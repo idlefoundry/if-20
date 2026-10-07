@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-10-06 23:42.
+Updated 2026-10-06 23:43.
 
 ## The plan
 
@@ -21,7 +21,7 @@ Updated 2026-10-06 23:42.
 
 | Task | Branch | Worktree | PID | Session | State |
 |---|---|---|---|---|---|
-| voice-first-run (`docs/work/voice-first-run.md`, re-briefs `voice-first-run-rebrief.md`, `-rebrief-2.md`) | `w/voice-first-run` | `~/Code/ms20-circuit-w-voice-first-run` | 289451 | `01a1143c-b455-72b1-abc0-59efcb768698` | resumed 23:28 (unit `ms20-w-voice-first-run-3`). Found: the `.ic` on the modulation generator's integrator output disagrees with the op-amp macro's internal state and jumps 17 V in 20 ns at release, collapsing the time step (the 21 ns failure). Now: no `.ic`, a kick per oscillator, cost measured on 50 ms, then 1.0 s |
+| voice-first-run (`docs/work/voice-first-run.md`, re-briefs `voice-first-run-rebrief.md`, `-rebrief-2.md`) | `w/voice-first-run` | `~/Code/ms20-circuit-w-voice-first-run` | 345143 | `01a1143c-b455-72b1-abc0-59efcb768698` | Without `.ic` and with kicks, a 5 ms run took more than 9 CPU minutes: the time step collapses somewhere. Stopped by the lead 23:42 and resumed (unit `ms20-w-voice-first-run-4`) to locate it from 0.2 ms and 1 ms runs' time vectors, and report without changing anything |
 | power (`docs/work/power.md`) | `w/power` | `~/Code/ms20-circuit-w-power` | 340399 | `01a11473-3592-7c12-8add-b50b54f3088c` | started 23:41 (unit `ms20-w-power`): the typed shape from the TR-808, the supply as its first section, run as a block under the voice's rail currents |
 
 Workers run as systemd user services (`systemctl --user status ms20-w-<task>`), `Nice=19` and
