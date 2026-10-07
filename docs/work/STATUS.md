@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-10-07 16:35.
+Updated 2026-10-07 16:21.
 
 ## The plan
 
@@ -21,6 +21,7 @@ Updated 2026-10-07 16:35.
 
 | Task | Branch | Worktree | PID | Session | State |
 |---|---|---|---|---|---|
+| convergence-3 (`docs/work/convergence-3.md`) | `w/convergence-3` | `~/Code/ms20-circuit-w-convergence-3` | 1456928 | `01a11806-23b2-73a3-aecc-ac83b58b9557` | started 16:20 (unit `ms20-w-convergence-3`): the owner's D42 answer, a 1 pF stray capacitance on every node, then the study again |
 | recordings (`docs/work/recordings.md`) | `w/recordings` (merged 16:20) | `~/Code/ms20-circuit-w-recordings` | (done) | `01a117b3-23d5-7562-9f14-9d74940c7159` | 16 WAVs measured, ready for the comparison (D44) |
 | calibration (`docs/work/calibration.md`) | `w/calibration` | `~/Code/ms20-circuit-w-calibration` | (waiting) | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | waits for the reference's solver settings (D41, D42); the filters moved to 634 Hz with D38's cards |
 
