@@ -1,0 +1,22 @@
+[package]
+name = "ms20-lab"
+description = "The MS-20 circuit lab: netlists written from the transcription, ngspice runs, the reference set and the checks against the service manual's figures"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ms20-circuit.workspace = true
+plugin-kit-spice.workspace = true
+libm.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true
