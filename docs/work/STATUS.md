@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-10-07 15:00.
+Updated 2026-10-07 14:50.
 
 ## The plan
 
@@ -21,9 +21,8 @@ Updated 2026-10-07 15:00.
 
 | Task | Branch | Worktree | PID | Session | State |
 |---|---|---|---|---|---|
-| convergence-2 (`docs/work/convergence-2.md`) | `w/convergence-2` (merged 14:45) | `~/Code/ms20-circuit-w-convergence-2` | (done) | `01a1174b-ecae-7f01-b58c-bd6c2e92c4c7` | 28 runs, no setting qualifies: 11 collapse, the 0.25 us baseline among them; the stuck rule (D42) |
-| calibration (`docs/work/calibration.md`) | `w/calibration` | `~/Code/ms20-circuit-w-calibration` | (waiting) | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | On D38's cards at the provisional default settings the VCOs jitter 0.12 to 0.35 % per cycle and the start guard rejects every note; waits for the study's ReferenceOptions (D41) |
-| patches (`docs/work/patches.md`) | `w/patches` (merged 14:58) | `~/Code/ms20-circuit-w-patches` | (done) | `01a11768-ff6c-7712-bf7e-f2612e4d3aac` | Cables as drawn, 35 jacks, fourteen manual patches converging, 88-note plan (D43, A28) |
+| recordings (`docs/work/recordings.md`) | `w/recordings` | `~/Code/ms20-circuit-w-recordings` | 505055 | `01a117b3-23d5-7562-9f14-9d74940c7159` | started 14:49 (unit `ms20-w-recordings`): measure what the approved recordings show, ready for the comparison |
+| calibration (`docs/work/calibration.md`) | `w/calibration` | `~/Code/ms20-circuit-w-calibration` | (waiting) | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | waits for the reference's solver settings (D41, D42); the filters moved to 634 Hz with D38's cards |
 
 omarchy rebooted at 11:58 on 2026-10-07 (not this project's doing); workers' units do not survive a reboot.
 Workers run as systemd user services (`systemctl --user status ms20-w-<task>`), `Nice=19` and
@@ -63,6 +62,8 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 - The photocoupler card's floor (D26); `w/esp-comparator`, merged 02:34: the comparator card in
   Norton form, the processor's converter tracking to 8.4 V (D27).
 - R169 4.3k by the owner's erratum (D35); recordings downloaded and hashed (D36).
+- `w/convergence-2` (merged 14:45): the second study, no setting qualifies (D42, stuck rule);
+  `w/patches` (merged 15:05): cables, 35 jacks, fourteen manual patches, 88-note plan (D43, A28).
 - `w/convergence` (all of it, merged 12:52): the first study, the smoothness localisation, D38, D39;
   `w/calibration` (merged 12:55): the factory adjustments, Trims::FACTORY (D37).
 - GitHub refused every push from 12:38 to about 13:25 ("Internal Server Error", over SSH and
