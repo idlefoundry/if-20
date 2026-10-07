@@ -1,4 +1,33 @@
-# Convergence study: blocked at D30 photocoupler startup
+# Convergence study: blocked at operating-point stepping
+
+The authorised D30 Norton follow-up is implemented in 63b054b. HTV_PHOTO
+now has a physical 0.02 ohm light-state resistor beside its 1 F capacitor
+and a target / tau current source. The unchanged device test passes; its
+dark and lit conductances are unchanged, and its 20 ms light state changes
+by -9.992007221626409e-16, at numerical roundoff. No other card, part, trim
+or solver option changed.
+
+B and C each reach 25.010 ms, but both gates fail. Neither operating point
+converges directly, by gmin or by source stepping; a transient operating-point
+fallback succeeds. The singular-matrix warning at x_mvca_photo.light is
+removed, but three warnings remain exactly:
+
+```text
+Warning: Dynamic gmin stepping failed
+Warning: True gmin stepping failed
+Warning: source stepping failed
+```
+
+B costs 3.661580 analysis CPU s and accepts 12631 points; C costs 5.448840
+CPU s and accepts 13947 points. C6 in C is 4.193254367616 V at 20 ms. The
+[Norton follow-up report](../work/convergence-d30-norton/README.md) retains
+every device delta, exact deck, log, bounded result and required check.
+The worker stopped at the remaining warnings, as instructed. No note, ladder,
+half-step proof or preview was run; no setting is proved. Formatting and
+workspace Clippy pass. Required debug workspace tests have 84 passes and
+the same warning-rejected voice gate; all 25 device tests pass.
+
+## Earlier D30 smoothing gate
 
 D30's authorised HTV_PHOTO smoothing is implemented in f84ab6b. Its
 unchanged device test passes: dark conductance is exactly 1e-8 S, lit

@@ -3,10 +3,11 @@
 These measurements retain the earlier twelve-section D23 note. The current
 whole voice uses D28's 20 ms previous-note hold and measures settling only
 after its 10 us release. D29 includes only its thirteen connected sections.
-With D30's photocoupler law, the moved gate reaches 25.010 ms and C6 is
-4.193 V at 20 ms, but startup warnings at the photocoupler light node still
-fail the gate. A replacement note has not been measured. See the
-[D30 report](../work/convergence-d30/README.md) for bounded evidence.
+With D30's Norton-form photocoupler state, the moved gate reaches 25.010 ms
+and C6 is 4.193 V at 20 ms. The light-node singular-matrix warning is gone,
+but failed gmin and source stepping still fail the gate. A replacement
+note has not been measured. See the
+[Norton follow-up report](../work/convergence-d30-norton/README.md) for bounded evidence.
 
 These are first-run measurements, at ngspice's default tolerances with Gear order 2
 and a 2 us maximum step, at 25 degrees Celsius. The operating point has no .ic

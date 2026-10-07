@@ -1,32 +1,36 @@
-The authorised D30 photocoupler card is implemented in f84ab6b; the worker has stopped at the gate.
-Only HTV_PHOTO changed; all other cards, typed parts, trims, controls, rails and options are unchanged.
-The LED half-wave is smooth at 1e-11 A and zero at zero current.
-The light law uses v0 = 1e-4 and v1 = 1e-6, subtracts its dark value and drops D26's floor.
-Its power-law derivative is bounded by approximately 11.0943 before division by lit_r.
+The authorised Norton-form HTV_PHOTO change is committed in 63b054b.
+A physical 0.02 ohm resistor connects light to ground beside its 1 F capacitor.
+The behavioural source supplies target / tau; the full-strength equation and 20 ms time constant are unchanged.
+D30's smooth LED drive and optical law remain, and no other card, part, trim or option changed.
 
-The unchanged photocoupler device test passes before and after, with its original 2 percent bounds.
-Dark conductance changes from 1.010298290853e-8 to exactly 1e-8 S, a -1.019332 percent change.
-Lit conductance changes from 3.333433333336e-4 to 3.328365197610e-4 S, or -0.152040 percent.
-The 20 ms conductance changes from 2.418003254894e-4 to 2.412969540375e-4 S, or -0.208176 percent.
-The native 20 ms light state changes from 0.632120411347 to 0.632120408187, a -3.1606483e-9 difference.
-Every fixture inherits a 120 CPU s limit and uses the kit's slots and timing lock.
+The unchanged photocoupler device test passes with its original 2 percent bounds.
+Against the retained smooth-only D30 result, dark and lit conductance change by exactly zero.
+They remain 1e-8 S and 3.3283651976101573e-4 S respectively.
+At 20 ms conductance is 2.4129695403746290e-4 S, a -2.439454888092385e-19 S change.
+The light state is 0.6321204081865371, a -9.992007221626409e-16 change.
+The dark state remains zero; the lit state changes by -1.110223024625157e-16.
+These differences are at numerical roundoff, and the test inherits a 120 CPU s limit.
 
-B and C both reach 25.010 ms on omarchy with ngspice 47, without a timestep collapse or transient abort.
-Both fail the existing voice gate because dynamic gmin, true gmin and source stepping fail.
-The log reports a singular matrix at x_mvca_photo.light; a transient operating-point fallback then finishes.
-No warning acceptance rule was relaxed, and no solver option was changed.
-B, with D23's early release, costs 3.652650 CPU s and accepts 12628 points.
-C, with D28's 20 ms hold, costs 5.768980 CPU s and accepts 13948 points.
-Their smallest saved steps are 15.782483 ns and 45.555299 ps respectively.
-Both fallback states begin with C6 at -0.000095235 V and its gate near -5.821297 V.
-At 20 ms B leaves C6 at -0.000093359 V; C recovers it to 4.193254367615 V.
-The B measuring harness stopped at the unrecovered stepping; B was reanalysed without rerunning it, then C ran once.
+B and C each ran once for 25.010 ms, under a 120 CPU s limit, on omarchy with ngspice 47.
+Both reach the end without a timestep collapse or transient abort, but both gates fail startup warnings.
+Neither operating point converges directly, by gmin or by source stepping; transient operating-point fallback succeeds.
+Both logs report exactly: Warning: Dynamic gmin stepping failed
+Both logs report exactly: Warning: True gmin stepping failed
+Both logs report exactly: Warning: source stepping failed
+The earlier singular-matrix warning at x_mvca_photo.light is gone; no replacement node is named.
+B costs 3.661580 analysis CPU s and accepts 12631 points, with 91 rejected points.
+C costs 5.448840 analysis CPU s and accepts 13947 points, with 576 rejected points.
+Their smallest saved steps are 15.979360 ns and 52.756376 ps respectively.
+C6 at 20 ms is -0.000093359036 V in B and 4.193254367616 V in C.
+Their initial fallback C6 voltage is -0.000095234879 V.
+The B and C decks differ from their previous D30 decks only in HTV_PHOTO.
+Default tolerances, Gear order 2 and the 2 us maximum step remain unchanged.
 
-The earlier transient aborts are absent, but the light-node startup warning remains unresolved.
-No full note, settling confirmation, note pitch or complete-note cost was measured.
-No ladder, half-step proof, trapezoidal cross-check or preview was started; no setting is selected or proved.
-docs/work/convergence-d30/README.md holds the before/after table and every retained deck, log and setting.
-Native rawfiles and CPU wrappers remain locally and are ignored; each run records its machine.
-The B and C decks differ from the previous comparison only in the photocoupler card.
-Formatting and workspace Clippy pass; all 25 device tests pass, and workspace tests have 84 passes and one startup-warning voice failure.
-No protected record, other branch, remote or machine setting was changed.
+The worker stopped at the remaining warnings, as instructed; no further remedy was tried.
+No note, settling confirmation, pitch, full-note cost, ladder, half-step proof or preview was measured.
+No reference or preview setting is selected or proved.
+docs/work/convergence-d30-norton/README.md holds all device deltas, exact warnings, decks, logs and costs.
+Native rawfiles and CPU wrappers remain locally and are ignored; every run records its machine.
+No protected record, other branch, remote or machine setting changed.
+Formatting and workspace Clippy pass; all 25 device tests pass.
+The required debug workspace tests finish with 84 passes and the same warning-rejected voice gate.
