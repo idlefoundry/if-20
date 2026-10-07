@@ -22,8 +22,8 @@ Updated 2026-10-06 23:09.
 | Task | Branch | Worktree | PID | Session | State |
 |---|---|---|---|---|---|
 | voice-first-run (`docs/work/voice-first-run.md`, re-brief `voice-first-run-rebrief.md`) | `w/voice-first-run` | `~/Code/ms20-circuit-w-voice-first-run` | 4063767 | `01a1143c-b455-72b1-abc0-59efcb768698` | resumed 22:57 as unit `ms20-w-voice-first-run`; the voice failed at 21 ns ("timestep too small", the sample-and-hold's JFET); re-briefed narrower |
-
 | devices (`docs/work/devices.md`) | `w/devices` | `~/Code/ms20-circuit-w-devices` | 92122 | `01a11455-1c85-7bd0-ac10-4d6d3a81675f` | started 23:08 as unit `ms20-w-devices`; models, cards and tests only, the blocks untouched |
+
 Workers run as systemd user services (`systemctl --user status ms20-w-<task>`), `Nice=19` and
 idle I/O, so they outlive the lead's session: the first two, started from the session with
 `setsid nohup`, were ended at 22:46 and 22:51 when the session restarted. Their output goes to
