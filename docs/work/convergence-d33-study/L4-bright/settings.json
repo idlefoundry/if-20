@@ -1,0 +1,187 @@
+{
+  "case": "Bright",
+  "setup": {
+    "panel": {
+      "portamento": 0.0,
+      "master_tune": 0.5,
+      "interval": 0.5,
+      "range_one": 1,
+      "range_two": 1,
+      "waveform_one": "Saw",
+      "waveform_two": "Saw",
+      "pulse_width": 0.0,
+      "mixer_one": 1.0,
+      "mixer_two": 1.0,
+      "pitch_mg_depth": 0.0,
+      "pitch_eg_depth": 0.0,
+      "high_pass": {
+        "cutoff": 0.0,
+        "peak": 0.0,
+        "eg_depth": 0.0,
+        "modulation_depth": 0.0
+      },
+      "low_pass": {
+        "cutoff": 1.0,
+        "peak": 0.0,
+        "eg_depth": 0.0,
+        "modulation_depth": 0.0
+      },
+      "eg1": {
+        "delay": 0.0,
+        "attack": 0.0,
+        "release": 0.0
+      },
+      "eg2": {
+        "hold": 0.0,
+        "attack": 0.0,
+        "decay": 0.0,
+        "sustain": 1.0,
+        "release": 0.0
+      },
+      "mg_rate": 0.5,
+      "mg_shape": 0.5,
+      "volume": 0.1,
+      "wheel": 0.5,
+      "button_pressed": false,
+      "esp_gain": 0.5,
+      "esp_low_cut": 0.5,
+      "esp_high_cut": 0.5,
+      "esp_cv_adjust": 0.5,
+      "esp_threshold": 0.5
+    },
+    "trims": {
+      "keyboard_ratio": 0.48486328125,
+      "keyboard_null": 0.241943359375,
+      "one_pitch": 0.389385714671,
+      "one_null": 0.0,
+      "two_pitch": 0.266937808247,
+      "two_null": 0.0,
+      "high_pass_cutoff": 0.515991210938,
+      "low_pass_cutoff": 0.516015625,
+      "eg1_null": 0.5,
+      "sample_hold_null": 0.328125,
+      "modulation_vca": 0.359375,
+      "noise": 0.7625066394028127,
+      "esp_null": 0.5,
+      "esp_frequency": 0.5
+    },
+    "key": 24,
+    "key_on_seconds": 0.070014,
+    "key_duration_seconds": 0.12,
+    "vco_kick_seconds": [
+      null,
+      null
+    ]
+  },
+  "solver": {
+    "method": "Gear",
+    "reltol": 0.00001,
+    "trtol": 1.0,
+    "maximum_step_seconds": 2e-6
+  },
+  "duration_seconds": 0.3,
+  "cpu_limit_seconds": 1200,
+  "machine": "omarchy",
+  "ngspice": "ngspice-47",
+  "commit": "151c20aad0058cc6eb9864fb257529090843a268",
+  "status": "collapse",
+  "wall_seconds": 5.10070542,
+  "statistics": {
+    "Total elapsed time (seconds)": 1.836,
+    "Number of lines in the deck": 1143.0,
+    "Netlist loading time": 0.00132626,
+    "Subckt and Param expansion time": 0.0023017,
+    "Netlist parsing time": 0.00182775,
+    "Nominal temperature": 27.0,
+    "Operating temperature": 25.0,
+    "Total iterations": 18723.0,
+    "Transient iterations": 15448.0,
+    "Circuit Equations": 585.0,
+    "Circuit original non-zeroes": 2200.0,
+    "Circuit fill-in non-zeroes": 882.0,
+    "Circuit total non-zeroes": 0.0,
+    "Transient timepoints": 2418.0,
+    "Accepted timepoints": 2101.0,
+    "Rejected timepoints": 565.0,
+    "Total analysis time (seconds)": 1.83013,
+    "Matrix load time": 1.21819,
+    "Matrix synchronize time": 0.0,
+    "Matrix reorder time": 0.00174765,
+    "Matrix factor time": 0.201591,
+    "Matrix solve time": 0.0782091,
+    "Transient analysis time": 1.61069,
+    "Transient load time": 0.996738,
+    "Transient sync time": 0.0,
+    "Transient factor time": 0.173052,
+    "Transient solve time": 0.0653056,
+    "Transient trunc time": 0.0672246,
+    "Transient iterations for the last time point": 1010.0,
+    "AC analysis time": 0.0,
+    "AC load time": 0.0,
+    "AC sync time": 0.0,
+    "AC factor time": 0.0,
+    "AC solve time": 0.0
+  },
+  "rejected_step_fraction": 0.21192798199549887,
+  "operating_point": {
+    "Err": "unaccepted voice diagnostic: doAnalyses: TRAN:  Timestep too small; time = 0.00242679, timestep = 2.5e-18: trouble with j2sk30ao-instance j_vco1_q5"
+  },
+  "child_cpu_seconds": 1.8359999999999999,
+  "child_exit_status": 0,
+  "collapse": {
+    "diagnostic": "doAnalyses: TRAN:  Timestep too small; time = 0.00242679, timestep = 2.5e-18: trouble with j2sk30ao-instance j_vco1_q5",
+    "time_seconds": 0.00242679,
+    "attempted_step_seconds": 2.5e-18,
+    "element": "j2sk30ao-instance j_vco1_q5",
+    "operating_point_stage": "transient operating-point fallback"
+  },
+  "partial_time_steps": {
+    "saved_points": 2101,
+    "saved_steps": 2100,
+    "reached_seconds": 0.0024267877621598787,
+    "smallest_steps": [
+      {
+        "step_seconds": 4.0962849431891435e-13,
+        "at_seconds": 0.0024267684598251074
+      },
+      {
+        "step_seconds": 4.0962849431891435e-13,
+        "at_seconds": 0.0024267684626925073
+      },
+      {
+        "step_seconds": 8.192569886378287e-13,
+        "at_seconds": 0.002426768460234736
+      },
+      {
+        "step_seconds": 8.192569886378287e-13,
+        "at_seconds": 0.002426768463102136
+      },
+      {
+        "step_seconds": 1.6385144109565264e-12,
+        "at_seconds": 0.002426768461053993
+      },
+      {
+        "step_seconds": 1.6385144109565264e-12,
+        "at_seconds": 0.0024267684639213928
+      },
+      {
+        "step_seconds": 3.2770288219130528e-12,
+        "at_seconds": 0.002426768436885906
+      },
+      {
+        "step_seconds": 3.2770288219130528e-12,
+        "at_seconds": 0.002426768465559907
+      },
+      {
+        "step_seconds": 6.5540576438261056e-12,
+        "at_seconds": 0.0024267684172237336
+      },
+      {
+        "step_seconds": 6.5540576438261056e-12,
+        "at_seconds": 0.002426768440162935
+      }
+    ],
+    "median_seconds": 1.9999999999998318e-6,
+    "maximum_seconds": 2.0000000000000486e-6
+  }
+}
