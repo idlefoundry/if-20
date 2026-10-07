@@ -212,36 +212,22 @@ fn plain_voice_contains_exactly_the_twelve_sections_and_modulation_vca() {
 
 #[test]
 fn cable_reachability_adds_connected_modules_transitively_without_rail_connections() {
+    use ms20_lab::patches::Jack::*;
     use voice::Cable;
-    let isolated = Cable {
-        ends: [Section::Noise, Section::SampleHold],
-    };
+    let isolated = Cable::new(J19, J2);
     assert_eq!(
         voice::sections(&[isolated]).expect("disconnected cable"),
         voice::sections(&[]).expect("plain")
     );
-    let connected = voice::sections(&[
-        isolated,
-        Cable {
-            ends: [Section::SampleHold, Section::TotalModulation],
-        },
-        Cable {
-            ends: [Section::SampleHold, Section::Wheel],
-        },
-    ])
-    .expect("connected cables");
+    let connected = voice::sections(&[isolated, Cable::new(J8, J4), Cable::new(J5, J28)])
+        .expect("connected cables");
     assert!(
         connected.contains(&Section::Noise)
             && connected.contains(&Section::SampleHold)
             && connected.contains(&Section::Wheel)
     );
     assert_eq!(connected.len(), 16);
-    assert!(
-        voice::sections(&[Cable {
-            ends: [Section::Power, Section::Vco1]
-        }])
-        .is_err()
-    );
+    assert!(voice::sections(&[Cable::new(J34, J26)]).is_err());
 }
 
 #[test]

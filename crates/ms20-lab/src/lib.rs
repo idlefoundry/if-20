@@ -16,4 +16,5 @@ pub mod calibrate;
 pub mod convergence;
 pub mod esp;
 pub mod isolate;
+pub mod patches;
 pub mod voice;

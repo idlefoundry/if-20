@@ -17,6 +17,9 @@ fn execute() -> Result<(), String> {
         .collect::<Vec<_>>()
         .as_slice()
     {
+        ["jacks"] => print!("{}", ms20_lab::patches::jack_table()),
+        ["manual-patches"] => println!("{}", serde_json::to_string_pretty(&ms20_lab::patches::manual()?).map_err(|e| e.to_string())?),
+        ["patch-gates", out] => ms20_lab::patches::gate_all(std::path::Path::new(out))?,
         ["parts", "power"] => print!("{}", netlist::parts_table(&parts(C23::Drawing))?),
         ["parts", name] => {
             let section = Section::ALL
@@ -131,7 +134,7 @@ fn execute() -> Result<(), String> {
                 serde_json::to_string_pretty(&results).map_err(|e| e.to_string())?
             );
         }
-        _ => return Err("usage: ms20-lab parts <section> | power-netlist | power | esp | esp-converter <Hz> | note <new-out-dir> | note-preview <new-out-dir> | note-prefix <new-out-dir> | note-analyse <out-dir> | convergence <new-out-dir> | isolate <new-out-dir> | calibrate <all|keyboard|hp|lp> <absolute-out-dir> | calibration-finish <trims-json> <absolute-out-dir> | calibration-joint <one|two> <trims-json> <absolute-out-dir> | calibration-check <trims-json> <absolute-out-dir> | calibration-sample <one|two|keyboard|hp|lp> <key> <nominal-Hz> <absolute-cache-dir>".into()),
+        _ => return Err("usage: ms20-lab jacks | manual-patches | patch-gates <new-out-dir> | parts <section> | power-netlist | power | esp | esp-converter <Hz> | note <new-out-dir> | note-preview <new-out-dir> | note-prefix <new-out-dir> | note-analyse <out-dir> | convergence <new-out-dir> | isolate <new-out-dir> | calibrate <all|keyboard|hp|lp> <absolute-out-dir> | calibration-finish <trims-json> <absolute-out-dir> | calibration-joint <one|two> <trims-json> <absolute-out-dir> | calibration-check <trims-json> <absolute-out-dir> | calibration-sample <one|two|keyboard|hp|lp> <key> <nominal-Hz> <absolute-cache-dir>".into()),
 
     }
     Ok(())
