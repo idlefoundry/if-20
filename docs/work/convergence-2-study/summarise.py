@@ -76,7 +76,7 @@ add('The voice uses D35\'s R169 4.3k, D37\'s `Trims::FACTORY`, D38\'s transistor
     'Every run uses ngspice 47, Gear order 2, nice 19 and idle I/O priority through '
     'plugin-kit-spice\'s four shared slots and shared timing lock. '
     'The CPU bound is 1,200 s for each run. Comparisons use only omarchy results. '
-    'Child CPU includes user and system time; ngspice\'s analysis CPU is listed separately. '
+    'Child CPU includes user and system time; ngspice\'s reported analysis time is listed separately. '
     'Rejected fraction is rejected / (accepted + rejected).')
 add()
 add('D28\'s previous key holds through 20 ms and releases by 20.010 ms. '
@@ -146,8 +146,8 @@ for (label, case), (s, e) in records.items():
     minimum = (steps.get('smallest_steps') or [{}])[0].get('step_seconds')
     rows.append([label, case, s['status'], 'omarchy', number(s['child_cpu_seconds']), number(st.get('Total analysis time (seconds)')),
                  number(st.get('Accepted timepoints'), 0), number(st.get('Rejected timepoints'), 0), number(s.get('rejected_step_fraction'), 3, 100),
-                 number(minimum, 6, 1e12), s['operating_point'].get('Ok', 'Failed')])
-table(['Rung', 'Case', 'Outcome', 'Machine', 'Child CPU s', 'Analysis CPU s', 'Accepted', 'Rejected', 'Rejected %', 'Smallest saved step, ps', 'Operating point'], rows)
+                 number(minimum, 6, 1e12), s['operating_point'].get('Ok', (s.get('collapse') or {}).get('operating_point_stage', 'Failed'))])
+table(['Rung', 'Case', 'Outcome', 'Machine', 'Child CPU s', 'Analysis time s', 'Accepted', 'Rejected', 'Rejected %', 'Smallest saved step, ps', 'Operating point'], rows)
 add('## Start guards')
 add()
 rows = []
@@ -212,6 +212,12 @@ for j, case in [(1, 'single-vco'), (3, 'self-oscillating')]:
     add()
     table(['Rung'] + [str(i) for i in range(1, 11)], [[label] + [number(v, 6) for v in
           (records[label, case][1].get('measures', {}).get('Ok', {}).get('harmonics_db_volts') or [None] * 10)] for label in LABELS])
+    if case == 'single-vco':
+        add('The completed single-VCO candidates have first harmonics near -94 dB re 1 V. '
+            'The completed informational L5 run has -32.267447 dB re 1 V. '
+            'This large difference is retained as a gap; the collapsed L3e baseline prevents '
+            'target comparisons. No additional experiment investigates its cause.')
+        add()
     add(f'## {case}: ten harmonic errors against L3e, dB')
     add()
     table(['Rung'] + [str(i) for i in range(1, 11)], [[label] + [number(v, 6) for v in
@@ -224,7 +230,7 @@ for (label, case), (s, _) in records.items():
         continue
     c = s['collapse']
     rows.append([label, case, 'Initial timepoint' if c.get('initial_timepoint') else number(c.get('time_seconds'), 9, 1e3),
-                 c.get('element'), number(c.get('attempted_step_seconds'), 21),
+                 c.get('element'), f"{c['attempted_step_seconds']:.12e}" if c.get('attempted_step_seconds') is not None else '—',
                  number((s.get('partial_time_steps') or {}).get('reached_seconds'), 9, 1e3)])
 table(['Rung', 'Case', 'Log time ms', 'Element', 'Attempted step s', 'Last saved time ms'], rows)
 add('## Choice, half-step proof and preview')

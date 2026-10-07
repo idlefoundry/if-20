@@ -1,4 +1,289 @@
-# Convergence study: no setting meets the D33 targets
+# Convergence of the calibrated voice
+
+The second study records all 28 planned runs: 17 complete, 11 collapse. Total child user plus system cost is 5896.836 CPU s on omarchy. Study status is **no-choice**.
+
+No independent candidate completes every case with its start guards. No reference setting is proved and no half-step simulation is added. The candidate gaps below are the result; no part, device card, trim or tolerance target is changed.
+
+The 0.25 us baseline itself fails in plain, single-vco, bright. Comparisons for those cases are unavailable. Missing comparisons never qualify a setting; absolute measures from completed candidates are retained below.
+
+## Circuit, runs and measurements
+
+The voice uses D35's R169 4.3k, D37's `Trims::FACTORY`, D38's transistor cards, the same thirteen electrically connected sections and ideal +15 V, -15 V and +18 V rails. Every run uses ngspice 47, Gear order 2, nice 19 and idle I/O priority through plugin-kit-spice's four shared slots and shared timing lock. The CPU bound is 1,200 s for each run. Comparisons use only omarchy results. Child CPU includes user and system time; ngspice's reported analysis time is listed separately. Rejected fraction is rejected / (accepted + rejected).
+
+D28's previous key holds through 20 ms and releases by 20.010 ms. The note presses at 70.014 ms and releases from 190.014 to 190.024 ms. Every candidate must have complete finite coverage and pass the existing checks for both oscillators steady and all envelope outputs released before the new key. The hold capacitor's voltage at 20 ms is recorded separately.
+
+Plain keeps the default patch. Single VCO keeps it with VCO2 mixer level 0; both oscillators remain electrically connected and running. Bright uses both highest ranges, sawtooth and open filters. Self-oscillating sets both mixer levels to 0, both filter cutoffs to 5 and low-pass peak to 10, using the complete existing `calibrate::panel(Procedure::LowPass)` factory 7-4 fixture. Its volume is 10, MG controls are 0 and waveforms are pulse and square; both VCOs remain connected.
+
+Both VCO periods use native rising midrange crossings from 130.014 to 185.014 ms. The self-oscillating filter period uses the existing calibration detector at `lp_out`: at least twenty native cycles, midpoint or Schmitt 25/75 percent crossings, and maximum relative period spread 0.1 percent. It rejects silent, non-repeating or drifting traces; a spectral peak alone cannot prove oscillation. Plain envelope times use native voltage crossings at `eg2_vca`, `eg2_vcf` and `eg1_vco`, with measured DC level and polarity and time-weighted baseline and sustain averages. Attack is 10 to 90 percent of the peak excursion; release is 90 to 10 percent of the sustained excursion. Decay is peak to within 10 percent of the peak-to-sustain difference, including EG2's overshoot above sustain. It is not applicable when the difference is at most 1 uV, or for EG1, which has no decay control. A disagreement about decay resolution fails selection.
+
+The resolved native low-pass periods in the D28 window correspond to 633.707170 to 633.738727 Hz. The brief expects about 500 Hz in the factory fixture. This difference is recorded for the lead; no further diagnosis or recalibration is part of this study.
+
+Harmonics and residual use `signal_output` only in the single-VCO and self-oscillating cases, avoiding the two-VCO beat. Audio uses the existing 768 kHz interpolation, 513-tap Blackman low-pass at 44 kHz and 96 kHz samples. Twenty measured periods and an 8192-point phase grid give the first ten absolute harmonic levels in dB re 1 V. Residual alignment over 130.014 to 185.014 ms uses the measured period and one constant phase offset, removes window DC and retains amplitude. Its reference is that case's steady RMS. There is no audio target for plain or bright.
+
+D40 targets are 58 ppm for each measured period, 0.1 percent for every applicable generator time, 0.1 dB for each of ten harmonics, and residual at most -60 dB. Preview requires each period within 1 cent, evaluated as the absolute base-2 log of the period ratio times 1200, residual at most -40 dB and every start guard. L3e is the comparison baseline; its self-comparison cannot select a reference. L0, L1, L3, L3h and L3q are candidates in that order; L5 is informational. A chosen candidate must pass the same targets against its own half step. There is no additional trapezoidal experiment in this brief.
+
+## Rungs
+
+| Rung | reltol | trtol | Maximum step, us | Role |
+| --- | --- | --- | --- | --- |
+| L0 | 0.001 | 7.0 | 4.00 | Candidate |
+| L1 | 0.001 | 7.0 | 2.00 | Candidate |
+| L3 | 0.0001 | 1.0 | 2.00 | Candidate |
+| L3h | 0.0001 | 1.0 | 1.00 | Candidate |
+| L3q | 0.0001 | 1.0 | 0.50 | Candidate |
+| L3e | 0.0001 | 1.0 | 0.25 | Baseline |
+| L5 | 1e-05 | 1.0 | 0.50 | Information |
+
+## Every run
+
+| Rung | Case | Outcome | Machine | Child CPU s | Analysis time s | Accepted | Rejected | Rejected % | Smallest saved step, ps | Operating point |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| L0 | plain | complete | omarchy | 88.939 | 89.160 | 143400 | 33742 | 19.048 | 78.173884 | transient operating-point fallback |
+| L0 | single-vco | complete | omarchy | 91.532 | 91.869 | 142919 | 33494 | 18.986 | 77.663570 | transient operating-point fallback |
+| L0 | bright | complete | omarchy | 209.474 | 210.405 | 257784 | 90418 | 25.967 | 65.718042 | transient operating-point fallback |
+| L0 | self-oscillating | complete | omarchy | 90.149 | 90.399 | 148363 | 36205 | 19.616 | 13.371429 | dynamic gmin stepping |
+| L1 | plain | complete | omarchy | 103.284 | 103.498 | 213922 | 32441 | 13.168 | 77.479967 | transient operating-point fallback |
+| L1 | single-vco | complete | omarchy | 102.695 | 102.892 | 214195 | 32446 | 13.155 | 76.156026 | transient operating-point fallback |
+| L1 | bright | complete | omarchy | 215.240 | 215.907 | 323276 | 88392 | 21.472 | 79.287132 | transient operating-point fallback |
+| L1 | self-oscillating | complete | omarchy | 98.690 | 98.883 | 217215 | 34423 | 13.680 | 26.961433 | dynamic gmin stepping |
+| L3 | plain | complete | omarchy | 310.894 | 312.136 | 683981 | 136199 | 16.606 | 0.011213 | dynamic gmin stepping |
+| L3 | single-vco | complete | omarchy | 268.518 | 271.439 | 593504 | 111432 | 15.807 | 9.906548 | transient operating-point fallback |
+| L3 | bright | collapse | omarchy | 67.111 | 67.337 | 138001 | 34084 | 19.806 | 0.004899 | dynamic gmin stepping |
+| L3 | self-oscillating | complete | omarchy | 236.393 | 236.848 | 631434 | 123705 | 16.382 | 0.059341 | dynamic gmin stepping |
+| L3h | plain | collapse | omarchy | 249.027 | 249.931 | 599393 | 98344 | 14.095 | 0.002276 | dynamic gmin stepping |
+| L3h | single-vco | complete | omarchy | 293.643 | 295.473 | 730149 | 107705 | 12.855 | 2.045988 | transient operating-point fallback |
+| L3h | bright | complete | omarchy | 403.475 | 406.529 | 992252 | 208058 | 17.334 | 0.010169 | dynamic gmin stepping |
+| L3h | self-oscillating | collapse | omarchy | 106.331 | 106.478 | 303054 | 47452 | 13.538 | 0.655552 | dynamic gmin stepping |
+| L3q | plain | collapse | omarchy | 337.554 | 339.198 | 862659 | 103816 | 10.742 | 0.007883 | dynamic gmin stepping |
+| L3q | single-vco | collapse | omarchy | 1.457 | 1.451 | 1469 | 310 | 17.426 | 0.017937 | transient operating-point fallback |
+| L3q | bright | complete | omarchy | 482.156 | 484.011 | 1269670 | 202713 | 13.768 | 0.012407 | dynamic gmin stepping |
+| L3q | self-oscillating | complete | omarchy | 333.921 | 335.659 | 1026701 | 112229 | 9.854 | 0.210172 | dynamic gmin stepping |
+| L3e | plain | collapse | omarchy | 98.113 | 98.263 | 303289 | 22209 | 6.823 | 0.102682 | dynamic gmin stepping |
+| L3e | single-vco | collapse | omarchy | 1.718 | 1.711 | 2573 | 290 | 10.129 | 0.012460 | transient operating-point fallback |
+| L3e | bright | collapse | omarchy | 414.699 | 415.479 | 1249639 | 131808 | 9.541 | 0.005190 | dynamic gmin stepping |
+| L3e | self-oscillating | complete | omarchy | 479.464 | 480.225 | 1626017 | 111171 | 6.399 | 0.059480 | dynamic gmin stepping |
+| L5 | plain | collapse | omarchy | 14.710 | 14.755 | 33216 | 3766 | 10.183 | 0.006631 | dynamic gmin stepping |
+| L5 | single-vco | complete | omarchy | 688.083 | 851.490 | 1705684 | 166847 | 8.910 | 0.003400 | dynamic gmin stepping |
+| L5 | bright | collapse | omarchy | 29.421 | 29.513 | 57931 | 8214 | 12.418 | 0.003379 | dynamic gmin stepping |
+| L5 | self-oscillating | collapse | omarchy | 80.145 | 105.134 | 165426 | 17684 | 9.658 | 0.009829 | dynamic gmin stepping |
+
+## Start guards
+
+| Rung | Case | C6 at 20 ms, V | VCO1 steady, ms | VCO2 steady, ms | EG1 released, ms | EG2 released, ms | Guard |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| L0 | plain | 4.194540667 | — | — | — | — | vco1_ramp is not steady over ten cycles: mean-period spread 0.0018381062696883887, cycle-to-cycle change 0.0021647666346709116 |
+| L0 | single-vco | 4.194540667 | — | — | — | — | vco1_ramp never meets the ten-cycle 0.1 percent limit |
+| L0 | bright | 4.194540667 | — | — | — | — | vco1_ramp is not steady over ten cycles: mean-period spread 0.001854890415682986, cycle-to-cycle change 0.002488938287641629 |
+| L0 | self-oscillating | 4.194540853 | — | — | — | — | vco1_ramp is not steady over ten cycles: mean-period spread 0.0009716798476870903, cycle-to-cycle change 0.0016543593941236168 |
+| L1 | plain | 4.194540667 | — | — | — | — | vco1_ramp never meets the ten-cycle 0.1 percent limit |
+| L1 | single-vco | 4.194540667 | — | — | — | — | vco1_ramp is not steady over ten cycles: mean-period spread 0.0026062873006322818, cycle-to-cycle change 0.0030496470059924174 |
+| L1 | bright | 4.194540667 | — | — | — | — | vco2_ramp never meets the ten-cycle 0.1 percent limit |
+| L1 | self-oscillating | 4.194540853 | — | — | — | — | vco1_ramp is not steady over ten cycles: mean-period spread 0.001091269013939744, cycle-to-cycle change 0.0017027360429894278 |
+| L3 | plain | 4.194540853 | 40.380693 | 40.298370 | 62.725157 | 50.591018 | Pass |
+| L3 | single-vco | 4.194540667 | 39.879476 | 39.872298 | 61.804548 | 49.662400 | Pass |
+| L3 | bright | — | — | — | — | — | Collapsed; ineligible |
+| L3 | self-oscillating | 4.194540853 | 40.612477 | 40.513233 | 62.724840 | 50.590098 | Pass |
+| L3h | plain | — | — | — | — | — | Collapsed; ineligible |
+| L3h | single-vco | 4.194540667 | 39.880650 | 39.873028 | 61.803446 | 49.662715 | Pass |
+| L3h | bright | 4.194540853 | 29.647408 | 24.839009 | 62.720618 | 50.590574 | Pass |
+| L3h | self-oscillating | — | — | — | — | — | Collapsed; ineligible |
+| L3q | plain | — | — | — | — | — | Collapsed; ineligible |
+| L3q | single-vco | — | — | — | — | — | Collapsed; ineligible |
+| L3q | bright | 4.194540853 | 30.122579 | 25.059916 | 62.721874 | 50.590021 | Pass |
+| L3q | self-oscillating | 4.194540853 | 40.532092 | 39.912563 | 62.720227 | 50.590451 | Pass |
+| L3e | plain | — | — | — | — | — | Collapsed; ineligible |
+| L3e | single-vco | — | — | — | — | — | Collapsed; ineligible |
+| L3e | bright | — | — | — | — | — | Collapsed; ineligible |
+| L3e | self-oscillating | 4.194540853 | 40.009224 | 39.915508 | 62.718307 | 50.590164 | Pass |
+| L5 | plain | — | — | — | — | — | Collapsed; ineligible |
+| L5 | single-vco | 4.194540853 | 40.005886 | 39.909046 | 62.717904 | 50.590188 | Pass |
+| L5 | bright | — | — | — | — | — | Collapsed; ineligible |
+| L5 | self-oscillating | — | — | — | — | — | Collapsed; ineligible |
+
+## Periods and comparisons against L3e
+
+| Rung | Case | VCO1 ms | VCO2 ms | Filter ms | VCO1 ppm | VCO2 ppm | Filter ppm | Largest harmonic error dB | Residual dB | Targets |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| L0 | plain | 1.904746312 | 1.899673803 | — | — | — | — | — | — | reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.0555037, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5 |
+| L0 | single-vco | 1.904656757 | 1.900687602 | — | — | — | — | — | — | reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.000578105, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5 |
+| L0 | bright | 0.954939193 | 0.476965832 | — | — | — | — | — | — | reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.205403, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5 |
+| L0 | self-oscillating | 1.904528707 | 1.902558469 | 1.578015916 | 28.894 | 1339.794 | 19.042 | 0.109958 | -72.751 | Miss |
+| L1 | plain | 1.904768055 | 1.900371720 | — | — | — | — | — | — | reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.0555037, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5 |
+| L1 | single-vco | 1.904763890 | 1.901425634 | — | — | — | — | — | — | reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.000578105, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5 |
+| L1 | bright | 0.955151241 | 0.477077004 | — | — | — | — | — | — | reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.205403, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5 |
+| L1 | self-oscillating | 1.904967719 | 1.904359564 | 1.577951079 | 259.410 | 2287.732 | 22.047 | 0.063954 | -64.251 | Miss |
+| L3 | plain | 1.904301238 | 1.899835019 | — | — | — | — | — | — | reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.0555037, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5 |
+| L3 | single-vco | 1.903795774 | 1.899327561 | — | — | — | — | — | — | reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.000578105, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5 |
+| L3 | bright | — | — | — | — | — | — | — | — | reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.205403, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5 |
+| L3 | self-oscillating | 1.904300708 | 1.899839815 | 1.577937338 | 90.823 | 91.067 | 30.754 | 0.065693 | -62.854 | Miss |
+| L3h | plain | — | — | — | — | — | — | — | — | reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.0555037, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5 |
+| L3h | single-vco | 1.903861894 | 1.899405207 | — | — | — | — | — | — | reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.000578105, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5 |
+| L3h | bright | 0.954874959 | 0.476830953 | — | — | — | — | — | — | reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.205403, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5 |
+| L3h | self-oscillating | — | — | — | — | — | — | — | — | candidate measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.118675, timestep = 1.25e-18: trouble with j2sk30ao-instance j_vco1_q5 |
+| L3q | plain | — | — | — | — | — | — | — | — | reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.0555037, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5 |
+| L3q | single-vco | — | — | — | — | — | — | — | — | reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.000578105, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5 |
+| L3q | bright | 0.954922021 | 0.476864420 | — | — | — | — | — | — | reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.205403, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5 |
+| L3q | self-oscillating | 1.904436629 | 1.899974343 | 1.577975756 | 19.454 | 20.263 | 6.409 | 0.074950 | -65.186 | Pass |
+| L3e | plain | — | — | — | — | — | — | — | — | reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.0555037, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5 |
+| L3e | single-vco | — | — | — | — | — | — | — | — | reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.000578105, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5 |
+| L3e | bright | — | — | — | — | — | — | — | — | reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.205403, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5 |
+| L3e | self-oscillating | 1.904473679 | 1.900012844 | 1.577985869 | 0.000 | 0.000 | 0.000 | 0.000000 | -211.650 | Self; baseline |
+| L5 | plain | — | — | — | — | — | — | — | — | reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.0555037, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5 |
+| L5 | single-vco | 1.904454542 | 1.899861619 | — | — | — | — | — | — | reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.000578105, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5 |
+| L5 | bright | — | — | — | — | — | — | — | — | reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.205403, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5 |
+| L5 | self-oscillating | — | — | — | — | — | — | — | — | candidate measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.0303866, timestep = 6.25e-19: trouble with j2sk30agr-instance j_vco1_q1 |
+
+## Plain generator times and errors against L3e
+
+| Rung | Node | Attack ms | Decay ms | Release ms | Attack error % | Decay error % | Release error % | Resolution |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| L0 | eg2_vca | 5.156656534 | 46.145131468 | 3.241871262 | — | — | — | Unavailable or mismatched |
+| L0 | eg2_vcf | 5.754374091 | 34.189070100 | 3.241779586 | — | — | — | Unavailable or mismatched |
+| L0 | eg1_vco | 1.678423117 | — | 8.638383741 | — | — | — | Unavailable or mismatched |
+| L1 | eg2_vca | 5.156932792 | 46.144227367 | 3.241875056 | — | — | — | Unavailable or mismatched |
+| L1 | eg2_vcf | 5.754791907 | 34.183075150 | 3.241782852 | — | — | — | Unavailable or mismatched |
+| L1 | eg1_vco | 1.678427848 | — | 8.638383209 | — | — | — | Unavailable or mismatched |
+| L3 | eg2_vca | 5.156950773 | 46.163260813 | 3.241872955 | — | — | — | Unavailable or mismatched |
+| L3 | eg2_vcf | 5.754837770 | 34.191216967 | 3.241781462 | — | — | — | Unavailable or mismatched |
+| L3 | eg1_vco | 1.678424591 | — | 8.638290895 | — | — | — | Unavailable or mismatched |
+| L3h | eg2_vca | — | — | — | — | — | — | Unavailable or mismatched |
+| L3h | eg2_vcf | — | — | — | — | — | — | Unavailable or mismatched |
+| L3h | eg1_vco | — | — | — | — | — | — | Unavailable or mismatched |
+| L3q | eg2_vca | — | — | — | — | — | — | Unavailable or mismatched |
+| L3q | eg2_vcf | — | — | — | — | — | — | Unavailable or mismatched |
+| L3q | eg1_vco | — | — | — | — | — | — | Unavailable or mismatched |
+| L3e | eg2_vca | — | — | — | — | — | — | Unavailable or mismatched |
+| L3e | eg2_vcf | — | — | — | — | — | — | Unavailable or mismatched |
+| L3e | eg1_vco | — | — | — | — | — | — | Unavailable or mismatched |
+| L5 | eg2_vca | — | — | — | — | — | — | Unavailable or mismatched |
+| L5 | eg2_vcf | — | — | — | — | — | — | Unavailable or mismatched |
+| L5 | eg1_vco | — | — | — | — | — | — | Unavailable or mismatched |
+
+## Gaps against the targets
+
+Positive values exceed the target; negative values are margin. Period gaps are ppm, envelope gaps are percentage points, harmonic and residual gaps are dB. Not applicable measures are shown as —; unavailable comparisons never pass.
+
+| Rung | Case | VCO1 gap | VCO2 gap | Filter gap | Largest time gap | Largest harmonic gap | Residual gap | Guard |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| L0 | plain | — | — | — | — | — | — | Fail |
+| L0 | single-vco | — | — | — | — | — | — | Fail |
+| L0 | bright | — | — | — | — | — | — | Fail |
+| L0 | self-oscillating | -29.106 | 1281.794 | -38.958 | — | 0.009958 | -12.751 | Fail |
+| L1 | plain | — | — | — | — | — | — | Fail |
+| L1 | single-vco | — | — | — | — | — | — | Fail |
+| L1 | bright | — | — | — | — | — | — | Fail |
+| L1 | self-oscillating | 201.410 | 2229.732 | -35.953 | — | -0.036046 | -4.251 | Fail |
+| L3 | plain | — | — | — | — | — | — | Pass |
+| L3 | single-vco | — | — | — | — | — | — | Pass |
+| L3 | bright | — | — | — | — | — | — | Fail |
+| L3 | self-oscillating | 32.823 | 33.067 | -27.246 | — | -0.034307 | -2.854 | Pass |
+| L3h | plain | — | — | — | — | — | — | Fail |
+| L3h | single-vco | — | — | — | — | — | — | Pass |
+| L3h | bright | — | — | — | — | — | — | Pass |
+| L3h | self-oscillating | — | — | — | — | — | — | Fail |
+| L3q | plain | — | — | — | — | — | — | Fail |
+| L3q | single-vco | — | — | — | — | — | — | Fail |
+| L3q | bright | — | — | — | — | — | — | Pass |
+| L3q | self-oscillating | -38.546 | -37.737 | -51.591 | — | -0.025050 | -5.186 | Pass |
+| L5 | plain | — | — | — | — | — | — | Fail |
+| L5 | single-vco | — | — | — | — | — | — | Pass |
+| L5 | bright | — | — | — | — | — | — | Fail |
+| L5 | self-oscillating | — | — | — | — | — | — | Fail |
+
+## single-vco: ten absolute harmonic levels, dB re 1 V
+
+| Rung | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| L0 | -94.085091 | -99.954941 | -104.056089 | -106.929846 | -108.603593 | -110.410750 | -112.628994 | -114.068997 | -114.891771 | -116.426468 |
+| L1 | -94.083089 | -99.956075 | -104.061995 | -106.925176 | -108.594312 | -110.417700 | -112.636806 | -114.045340 | -114.874096 | -116.438916 |
+| L3 | -94.010427 | -100.083971 | -104.265315 | -106.567043 | -108.539558 | -110.999597 | -112.369369 | -113.504420 | -115.543836 | -116.674289 |
+| L3h | -94.012948 | -100.076819 | -104.262301 | -106.584004 | -108.527881 | -110.984984 | -112.404012 | -113.493619 | -115.509161 | -116.728434 |
+| L3q | — | — | — | — | — | — | — | — | — | — |
+| L3e | — | — | — | — | — | — | — | — | — | — |
+| L5 | -32.267447 | -38.835819 | -42.615091 | -45.366420 | -47.588168 | -49.498522 | -51.201421 | -52.756595 | -54.205044 | -55.570430 |
+
+The completed single-VCO candidates have first harmonics near -94 dB re 1 V. The completed informational L5 run has -32.267447 dB re 1 V. This large difference is retained as a gap; the collapsed L3e baseline prevents target comparisons. No additional experiment investigates its cause.
+
+## single-vco: ten harmonic errors against L3e, dB
+
+| Rung | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| L0 | — | — | — | — | — | — | — | — | — | — |
+| L1 | — | — | — | — | — | — | — | — | — | — |
+| L3 | — | — | — | — | — | — | — | — | — | — |
+| L3h | — | — | — | — | — | — | — | — | — | — |
+| L3q | — | — | — | — | — | — | — | — | — | — |
+| L3e | — | — | — | — | — | — | — | — | — | — |
+| L5 | — | — | — | — | — | — | — | — | — | — |
+
+## self-oscillating: ten absolute harmonic levels, dB re 1 V
+
+| Rung | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| L0 | -3.240447 | -28.360451 | -20.408564 | -35.706621 | -32.624173 | -42.631945 | -42.704976 | -49.594529 | -50.819431 | -56.003013 |
+| L1 | -3.240527 | -28.409894 | -20.395494 | -35.726118 | -32.597748 | -42.690677 | -42.664616 | -49.642394 | -50.677590 | -55.985134 |
+| L3 | -3.239703 | -28.403981 | -20.402373 | -35.756216 | -32.593310 | -42.701775 | -42.630893 | -49.644625 | -50.737939 | -56.006429 |
+| L3h | — | — | — | — | — | — | — | — | — | — |
+| L3q | -3.240283 | -28.349088 | -20.397637 | -35.706646 | -32.609859 | -42.629914 | -42.626671 | -49.610142 | -50.774145 | -55.955324 |
+| L3e | -3.239792 | -28.345940 | -20.403426 | -35.701790 | -32.603485 | -42.636082 | -42.650112 | -49.610976 | -50.709473 | -56.030274 |
+| L5 | — | — | — | — | — | — | — | — | — | — |
+
+## self-oscillating: ten harmonic errors against L3e, dB
+
+| Rung | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| L0 | 0.000655 | 0.014512 | 0.005138 | 0.004831 | 0.020689 | 0.004137 | 0.054864 | 0.016446 | 0.109958 | 0.027260 |
+| L1 | 0.000735 | 0.063954 | 0.007932 | 0.024328 | 0.005736 | 0.054595 | 0.014505 | 0.031418 | 0.031883 | 0.045140 |
+| L3 | 0.000089 | 0.058041 | 0.001053 | 0.054426 | 0.010174 | 0.065693 | 0.019219 | 0.033649 | 0.028465 | 0.023845 |
+| L3h | — | — | — | — | — | — | — | — | — | — |
+| L3q | 0.000491 | 0.003148 | 0.005790 | 0.004856 | 0.006375 | 0.006168 | 0.023441 | 0.000833 | 0.064672 | 0.074950 |
+| L3e | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 |
+| L5 | — | — | — | — | — | — | — | — | — | — |
+
+## Collapses
+
+| Rung | Case | Log time ms | Element | Attempted step s | Last saved time ms |
+| --- | --- | --- | --- | --- | --- |
+| L3 | bright | 50.600600000 | j2sk30ao-instance j_vco1_q5 | 2.500000000000e-18 | 50.600603172 |
+| L3h | plain | 220.553000000 | j2sk30agr-instance j_keyboard_j23 | 1.250000000000e-18 | 220.552748688 |
+| L3h | self-oscillating | 118.675000000 | j2sk30ao-instance j_vco1_q5 | 1.250000000000e-18 | 118.675093236 |
+| L3q | plain | 230.292000000 | j2sk30ao-instance j_vco1_q5 | 6.250000000000e-19 | 230.291541703 |
+| L3q | single-vco | 0.578084000 | j2sk30ao-instance j_vco1_q5 | 6.250000000000e-19 | 0.578083831 |
+| L3e | plain | 55.503700000 | j2sk30ao-instance j_vco1_q5 | 3.125000000000e-19 | 55.503717769 |
+| L3e | single-vco | 0.578105000 | j2sk30ao-instance j_vco1_q5 | 3.125000000000e-19 | 0.578104908 |
+| L3e | bright | 205.403000000 | j2sk30ao-instance j_vco1_q5 | 3.125000000000e-19 | 205.403325999 |
+| L5 | plain | 5.724810000 | j2sk30agr-instance j_vco2_q12 | 6.250000000000e-19 | 5.724808745 |
+| L5 | bright | 8.147510000 | j2sk30ao-instance j_vco1_q5 | 6.250000000000e-19 | 8.147506423 |
+| L5 | self-oscillating | 30.386600000 | j2sk30agr-instance j_vco1_q1 | 6.250000000000e-19 | 30.386606000 |
+
+## Choice, half-step proof and preview
+
+No independent candidate meets every target and start guard against L3e; report measured gaps for the lead.
+
+```json
+{
+  "eligible_candidates": [],
+  "proofs": {}
+}
+```
+
+Both lab selections, `REFERENCE_OPTIONS` (ReferenceOptions) and `PREVIEW_OPTIONS` (PreviewOptions), are unset. `note` and `note-preview` refuse an unproved default before creating output. Explicit solver settings remain available to the bounded measurement API.
+
+## Excluded fixture attempts
+
+Six earlier self-oscillating fixture attempts are excluded: [three with high-pass cutoff 0](../work/convergence-2-study/excluded-open-high-pass/README.md), and [three with the correct filter settings but the remaining plain panel](../work/convergence-2-study/excluded-default-panel/README.md). Four completed or collapsed and two were deliberately cancelled by verified exact PID. Their child cost is 567.349 CPU s, separately from the 28 requested runs. A false spectral period on a non-oscillating drift prompted the native-cycle guard. No excluded measure qualifies a setting. The identical decks for the other cases were reused; their original evaluations remain beside the final reanalysis.
+
+## Reproduction and validation
+
+Build offline in this worktree with `CARGO_TARGET_DIR="$PWD/target/convergence-2" CARGO_BUILD_JOBS=4 ionice -c3 cargo build --offline -p ms20-lab --bin ms20-lab`. Run `ionice -c3 target/convergence-2/debug/ms20-lab convergence <absolute-output-directory>`. The existing output directory is reused only when machine, simulator, setup, solver, duration and the complete deck match. The simulator belongs to the kit; the accounting wrapper adds the CPU limit and child accounting. No ngspice executable is launched directly.
+
+[The run records](../work/convergence-2-study/README.md) retain exact decks, logs, settings, evaluations, child accounting and [the study metadata](../work/convergence-2-study/study.json). Native rawfiles stay local and ignored. `summarise.py` regenerates this document without simulations. The first study below is preserved from commit `1db0644`.
+
+The named tests `generator_crossings_measure_signed_dc_offset_envelopes_and_reject_invalid_data`, `comparisons_enforce_node_times_audio_and_pitch_targets_independently`, `convergence_measurements_reject_nan_short_missing_and_invalid_inputs`, `choice_excludes_baseline_self_comparison_and_requires_every_case_guard`, `filter_period_requires_twenty_native_cycles_and_rejects_drift_nan_short_and_missing_data`, `note_defaults_require_proved_reference_and_preview_choices_before_creating_output`, and the retained collapse and accounting tests enforce the measurements and fail-closed selection. [Required debug checks](../work/convergence-2-study/checks.md) record the final validation.
+
+## History: the first study (D33 and D34)
+
+### Convergence study: no setting meets the D33 targets
 
 No independent candidate meets every target and start guard against L3q.
 All thirty planned case/rung combinations are recorded: seventeen complete
@@ -47,7 +332,7 @@ low-pass cutoff 5 and peak 10, and the high-pass open.
 Self-oscillation remains **pending factory 7-4 calibration of VR8**. This
 study does not investigate that circuit question.
 
-## Measurements
+#### Measurements
 
 VCO periods use native rising midrange crossings over 130.014 to 185.014 ms.
 Audio uses the common 768 kHz interpolation, 513-tap Blackman low-pass at
@@ -82,7 +367,7 @@ L3h is L3's half step; L3q is L3h's half step.
 
 The record contains 30 attempted runs, including 7 reused runs and 23 new runs.
 
-## Rungs
+#### Rungs
 
 | Rung | reltol | trtol | Maximum step, us | Role |
 | --- | --- | --- | --- | --- |
@@ -97,7 +382,7 @@ The record contains 30 attempted runs, including 7 reused runs and 23 new runs.
 | L6 | 1e-06 | 1 | 1.000 | Information |
 | L7 | 1e-06 | 1 | 0.500 | Information |
 
-## Every run
+#### Every run
 
 | Rung | Case | Outcome | Analysis CPU s | Accepted | Rejected | Rejected fraction % | Minimum saved step, ps | Completed operating-point stage |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -132,7 +417,7 @@ The record contains 30 attempted runs, including 7 reused runs and 23 new runs.
 | L7 | Bright | Collapse | 0.551735 | 0 | 10 | 100.000 | — | failed transient operating-point fallback |
 | L7 | Driven low-pass | Collapse | 2.572490 | 5587 | 656 | 10.508 | 0.067526 | dynamic gmin stepping |
 
-## Start guards
+#### Start guards
 
 Times are absolute ms; envelopes include their 10 ms confirmation.
 
@@ -169,7 +454,7 @@ Times are absolute ms; envelopes include their 10 ms confirmation.
 | L7 | Bright | — | — | — | — | — | Collapsed; not eligible |
 | L7 | Driven low-pass | — | — | — | — | — | Collapsed; not eligible |
 
-## Absolute measures
+#### Absolute measures
 
 | Rung | Case | VCO1 period, ms | VCO2 period, ms | Output period, ms | Output Hz | Output Hz / VCO1 Hz | Attack, ms | Decay, ms | Release, ms |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -191,7 +476,7 @@ Times are absolute ms; envelopes include their 10 ms confirmation.
 | L3q | Bright | 0.908059285 | 0.454685347 | — | — | — | 0.948496969 | 3.268513963 | 62.994392830 |
 | L3q | Driven low-pass | 1.812488305 | 1.813603679 | 1.239048214 | 807.071096 | 1.462807 | 6.995401319 | 37.782321158 | 1.201840381 |
 
-## Every measure against L3q
+#### Every measure against L3q
 
 | Rung | Case | VCO1 ppm | VCO2 ppm | Output ppm | Attack % | Decay % | Release % | Largest harmonic error dB | Residual dB | Targets and guard |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -226,7 +511,7 @@ Times are absolute ms; envelopes include their 10 ms confirmation.
 | L7 | Bright | — | — | — | — | — | — | — | — | candidate measure unavailable: doAnalyses: TRAN:  Timestep too small; initial timepoint: trouble with j2sk30ao-instance j_mg_q17 |
 | L7 | Driven low-pass | — | — | — | — | — | — | — | — | candidate measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.000267524, timestep = 6.25e-19: trouble with j2sk30ao-instance j_vco1_q5 |
 
-## Gaps against the targets
+#### Gaps against the targets
 
 Positive values exceed the target; negative values are margin within it. Period gaps are ppm, envelope gaps are percentage points, harmonic and residual gaps are dB. Unavailable measures never pass.
 
@@ -263,7 +548,7 @@ Positive values exceed the target; negative values are margin within it. Period 
 | L7 | Bright | — | — | — | — | — | — | — | — | Unavailable; excluded |
 | L7 | Driven low-pass | — | — | — | — | — | — | — | — | Unavailable; excluded |
 
-## Plain: all ten harmonic levels, dB re 1 V
+#### Plain: all ten harmonic levels, dB re 1 V
 
 | Rung | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -273,7 +558,7 @@ Positive values exceed the target; negative values are margin within it. Period 
 | L3 | -39.697285 | -51.327812 | -53.325370 | -56.741143 | -59.476450 | -61.223374 | -63.330029 | -65.568315 | -67.258375 | -68.176887 |
 | L3q | -39.669633 | -51.417387 | -53.487544 | -56.399768 | -58.977148 | -60.717402 | -62.380906 | -63.631584 | -64.823209 | -65.780104 |
 
-## Plain: all ten harmonic errors against L3q, dB
+#### Plain: all ten harmonic errors against L3q, dB
 
 | Rung | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -283,7 +568,7 @@ Positive values exceed the target; negative values are margin within it. Period 
 | L3 | 0.027652 | 0.089575 | 0.162174 | 0.341375 | 0.499302 | 0.505971 | 0.949122 | 1.936731 | 2.435166 | 2.396783 |
 | L3q | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 |
 
-## Bright: all ten harmonic levels, dB re 1 V
+#### Bright: all ten harmonic levels, dB re 1 V
 
 | Rung | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -294,7 +579,7 @@ Positive values exceed the target; negative values are margin within it. Period 
 | L3h | -114.124795 | -103.317728 | -122.514538 | -108.135749 | -124.379711 | -113.306406 | -127.400505 | -120.902334 | -132.066898 | -120.432713 |
 | L3q | -114.227285 | -103.280809 | -122.879113 | -108.150533 | -124.677416 | -113.449653 | -127.542599 | -120.782703 | -131.615955 | -120.155277 |
 
-## Bright: all ten harmonic errors against L3q, dB
+#### Bright: all ten harmonic errors against L3q, dB
 
 | Rung | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -305,7 +590,7 @@ Positive values exceed the target; negative values are margin within it. Period 
 | L3h | 0.102490 | 0.036919 | 0.364575 | 0.014784 | 0.297705 | 0.143246 | 0.142094 | 0.119631 | 0.450943 | 0.277435 |
 | L3q | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 |
 
-## Driven low-pass: all ten harmonic levels, dB re 1 V
+#### Driven low-pass: all ten harmonic levels, dB re 1 V
 
 | Rung | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -316,7 +601,7 @@ Positive values exceed the target; negative values are margin within it. Period 
 | L3h | -39.156516 | -67.582999 | -68.891400 | -79.798673 | -79.340987 | -80.954748 | -84.867925 | -85.466739 | -87.241769 | -88.753993 |
 | L3q | -39.163467 | -68.292932 | -70.184950 | -79.337438 | -81.348548 | -87.437531 | -99.877670 | -101.444922 | -95.697059 | -94.367003 |
 
-## Driven low-pass: all ten harmonic errors against L3q, dB
+#### Driven low-pass: all ten harmonic errors against L3q, dB
 
 | Rung | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -327,7 +612,7 @@ Positive values exceed the target; negative values are margin within it. Period 
 | L3h | 0.006951 | 0.709933 | 1.293550 | 0.461236 | 2.007562 | 6.482783 | 15.009746 | 15.978183 | 8.455290 | 5.613010 |
 | L3q | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 |
 
-## Collapses
+#### Collapses
 
 | Rung | Case | Log time, ms | Element | Last saved time, ms | Attempted step, s |
 | --- | --- | --- | --- | --- | --- |
@@ -345,16 +630,16 @@ Positive values exceed the target; negative values are margin within it. Period 
 | L7 | Bright | Initial timepoint | j2sk30ao-instance j_mg_q17 | — | — |
 | L7 | Driven low-pass | 0.267524000 | j2sk30ao-instance j_vco1_q5 | 0.267523576 | 0.000000000000000000625 |
 
-## Choice and half-step proof
+#### Choice and half-step proof
 
 
 No reference or lab constant is proved. No independent candidate meets every target and start guard against L3q; report measured gaps for the lead.
 
-## Preview
+#### Preview
 
 No independent candidate is recorded meeting the preview residual and all start guards.
 
-## Trapezoidal cross-check
+#### Trapezoidal cross-check
 
 Not run before a reference choice is proved.
 

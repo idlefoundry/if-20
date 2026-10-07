@@ -20,7 +20,7 @@
           "sustain_volts": 4.93288667247063,
           "peak_excursion_volts": 5.404299118076478,
           "attack_10_to_90_seconds": 0.005156932792473465,
-          "decay_to_within_10_percent_of_sustain_seconds": null,
+          "decay_to_within_10_percent_of_sustain_seconds": 0.046144227367464194,
           "release_90_to_10_seconds": 0.0032418750561852283,
           "attack_10_percent_at_seconds": 0.08508282482450188,
           "attack_90_percent_at_seconds": 0.09023975761697535,
@@ -34,7 +34,7 @@
           "sustain_volts": 0.0022094068604624475,
           "peak_excursion_volts": 5.298070945776156,
           "attack_10_to_90_seconds": 0.005754791906755222,
-          "decay_to_within_10_percent_of_sustain_seconds": null,
+          "decay_to_within_10_percent_of_sustain_seconds": 0.034183075150112374,
           "release_90_to_10_seconds": 0.0032417828519941683,
           "attack_10_percent_at_seconds": 0.08448511618628347,
           "attack_90_percent_at_seconds": 0.0902399080930387,
@@ -60,5 +60,5 @@
     }
   },
   "hold_capacitor_at_20_ms_volts": 4.194540667041269,
-  "analysis_commit": "ef4999fa0a853454da5aab3f4bc5f8a931060c9f"
+  "analysis_commit": "7c8deea0ab1ac3676bce96329668a8349032f0f6"
 }

@@ -2,7 +2,7 @@
 
 Every run is made on omarchy, at nice 19 under idle I/O priority, through the pinned
 plugin-kit-spice runner and its four shared slots and shared timing lock. The runner's
-own log is `runner.log`, the live study record is `study.json`, and each case and rung
+own log is `runner.log`, the final study record is `study.json`, and each case and rung
 has its own directory. Each run requests 300 ms under a 1,200 CPU-second limit.
 Native rawfiles remain local and ignored; all text evidence is committed.
 
@@ -45,6 +45,13 @@ required check on commit `4383121`: 120 pass, zero fail, and the existing slow f
 re-derivation is ignored. No test skips for a missing ngspice tool. `fmt.log` and
 `clippy.log` retain the final formatting and Clippy results. See `checks.md`.
 
-On 2026-10-07, the launcher alone waited from 18:25:59 to 18:29:43 UTC while
+On 2026-10-07, the launcher alone waited from about 18:26 to 18:30 UTC while
 omarchy's one-minute load exceeded 24. The active simulator continued without a
 pause. The launcher resumed at load 18.38; every comparison stays on omarchy.
+
+The final study is `no-choice`: 28 runs, 17 complete and 11 collapse, with
+5896.836 child CPU seconds. Every run finishes below its 1200 CPU-second bound.
+Rejected fractions span 6.399480 to 25.967111 percent and match the retained counters.
+The L3e baseline collapses in plain, single-VCO and bright, so their comparisons
+are unavailable. L3q self-oscillating passes alone; no setting qualifies across
+all four cases and no half-step proof or preview speed-up is claimed.

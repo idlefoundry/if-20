@@ -1,0 +1,24 @@
+Study self-oscillating: SolverOptions { method: Gear, reltol: 0.0001, trtol: 1.0, maximum_step_seconds: 2e-6 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3-self-oscillating
+Reusing /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3-single-vco
+Reusing /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3-plain
+Study self-oscillating: SolverOptions { method: Gear, reltol: 0.0001, trtol: 1.0, maximum_step_seconds: 1e-6 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3h-self-oscillating
+Reusing /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3h-single-vco
+Reusing /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3h-bright
+Study self-oscillating: SolverOptions { method: Gear, reltol: 0.0001, trtol: 1.0, maximum_step_seconds: 5e-7 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3q-self-oscillating
+Reusing /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3q-bright
+Study bright: SolverOptions { method: Gear, reltol: 0.0001, trtol: 1.0, maximum_step_seconds: 2.5e-7 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3e-bright
+Study plain: SolverOptions { method: Gear, reltol: 0.0001, trtol: 1.0, maximum_step_seconds: 2.5e-7 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3e-plain
+Study self-oscillating: SolverOptions { method: Gear, reltol: 0.0001, trtol: 1.0, maximum_step_seconds: 2.5e-7 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3e-self-oscillating
+Study single-vco: SolverOptions { method: Gear, reltol: 0.0001, trtol: 1.0, maximum_step_seconds: 2.5e-7 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3e-single-vco
+Study self-oscillating: SolverOptions { method: Gear, reltol: 1e-5, trtol: 1.0, maximum_step_seconds: 5e-7 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L5-self-oscillating
+Study bright: SolverOptions { method: Gear, reltol: 1e-5, trtol: 1.0, maximum_step_seconds: 5e-7 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L5-bright
+Study plain: SolverOptions { method: Gear, reltol: 1e-5, trtol: 1.0, maximum_step_seconds: 5e-7 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L5-plain
+Study single-vco: SolverOptions { method: Gear, reltol: 1e-5, trtol: 1.0, maximum_step_seconds: 5e-7 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L5-single-vco
+Study self-oscillating: SolverOptions { method: Gear, reltol: 0.001, trtol: 7.0, maximum_step_seconds: 4e-6 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L0-self-oscillating
+Reusing /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L0-plain
+Reusing /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L0-single-vco
+Reusing /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L0-bright
+Study self-oscillating: SolverOptions { method: Gear, reltol: 0.001, trtol: 7.0, maximum_step_seconds: 2e-6 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L1-self-oscillating
+Reusing /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L1-single-vco
+Reusing /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L1-plain
+Reusing /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L1-bright
