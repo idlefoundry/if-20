@@ -613,21 +613,35 @@ pub fn joint_step(
 }
 
 fn pitch_position(t: &Trims, procedure: Procedure) -> [f64; 2] {
-    if procedure == Procedure::One {
-        [t.one_pitch, t.one_null]
-    } else {
-        [t.two_pitch, t.two_null]
-    }
+    [
+        if procedure == Procedure::One {
+            t.one_null
+        } else {
+            t.two_null
+        },
+        t.keyboard_null,
+    ]
 }
 fn set_pitch_position(t: &mut Trims, procedure: Procedure, x: [f64; 2]) {
     if procedure == Procedure::One {
-        t.one_pitch = x[0];
-        t.one_null = x[1];
+        t.one_null = x[0];
     } else {
-        t.two_pitch = x[0];
-        t.two_null = x[1];
+        t.two_null = x[0];
     }
+    t.keyboard_null = x[1];
 }
+fn halving_errors(ng: &Ngspice, root: &Path, trims: &Trims) -> Result<Vec<f64>, String> {
+    let v = [
+        voltage(ng, root, trims, 0)?,
+        voltage(ng, root, trims, 12)?,
+        voltage(ng, root, trims, 24)?,
+        voltage(ng, root, trims, 36)?,
+    ];
+    Ok(v.windows(2)
+        .map(|p| (2.0 * p[0] / p[1] - 1.0) / HALVING_RELATIVE)
+        .collect())
+}
+
 fn scale_panel(procedure: Procedure, sections: usize) -> (Panel, f64) {
     let mut p = panel(procedure);
     let scale = if procedure == Procedure::One {
@@ -680,7 +694,8 @@ fn joint_pitch(
     let mut constraints = vec![(eight, 0), (eight, 12), (eight, 24), (eight, 36), (8, 0)];
     for repeat in 1..=8 {
         let position = pitch_position(trims, procedure);
-        let errors = constraint_errors(ng, root, trims, procedure, &constraints)?;
+        let mut errors = constraint_errors(ng, root, trims, procedure, &constraints)?;
+        errors.extend(halving_errors(ng, root, trims)?);
         if errors.iter().all(|e| e.abs() <= 1.0) {
             let remaining = [8, 4, 2, 1]
                 .into_iter()
@@ -734,9 +749,16 @@ fn joint_pitch(
                     };
                 slopes[i][screw] = (r - e) / probes[screw].1;
             }
+            for (i, r) in halving_errors(ng, root, &probes[screw].0)?
+                .into_iter()
+                .enumerate()
+            {
+                let j = constraints.len() + i;
+                slopes[j][screw] = (r - errors[j]) / probes[screw].1;
+            }
         }
         let (next, predicted) = joint_step(position, &errors, &slopes)?;
-        adjustments.push(json!({"procedure":procedure,"joint_repeat":repeat,"constraints":constraints,"position":position,"normalised_errors":errors,"normalised_slopes":slopes,"next_position":next,"predicted_worst_normalised_error":predicted}));
+        adjustments.push(json!({"procedure":procedure,"variables":[if procedure==Procedure::One {"one_null"} else {"two_null"},"keyboard_null"],"joint_repeat":repeat,"constraints":constraints,"halving_constraints":[[0,12],[12,24],[24,36]],"position":position,"normalised_errors":errors,"normalised_slopes":slopes,"next_position":next,"predicted_worst_normalised_error":predicted}));
         save(root, "joint-progress.json", &json!(adjustments))?;
         eprintln!(
             "7-2 {procedure:?} joint repeat {repeat}: {position:?} -> {next:?}, predicted worst error {predicted:.9}"
@@ -824,7 +846,7 @@ fn pitch_pair(
             LOW_C_HZ * 8.0,
         )?;
         if low.abs() <= PITCH_CENTS && high.abs() <= PITCH_CENTS {
-            return joint_pitch(ng, root, trims, procedure, adjustments);
+            return Ok(());
         }
     }
     Err("VCO high/low adjustments did not settle in eight repeats".into())
@@ -1018,6 +1040,9 @@ pub fn execute(ng: &Ngspice, root: &Path, procedure: &str) -> Result<Trims, Stri
                 report["initial_range_misses"] = json!(provisional);
             }
             keyboard(ng, root, &mut trims, &mut adjustments)?;
+            for vco in [Procedure::One, Procedure::Two] {
+                joint_pitch(ng, root, &mut trims, vco, &mut adjustments)?;
+            }
             let after = targets(ng, root, &trims, false)?;
             let in_tune = after["pitch"]
                 .as_array()
