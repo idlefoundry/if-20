@@ -1,4 +1,5 @@
 use ms20_circuit::circuit::power::{C23, parts};
+use ms20_circuit::{Panel, Trims, circuit, part::Section};
 use ms20_lab::{netlist, power};
 use std::path::PathBuf;
 
@@ -17,6 +18,14 @@ fn execute() -> Result<(), String> {
         .as_slice()
     {
         ["parts", "power"] => print!("{}", netlist::parts_table(&parts(C23::Drawing))?),
+        ["parts", name] => {
+            let section = Section::ALL
+                .into_iter()
+                .find(|s| s.id() == *name)
+                .ok_or_else(|| format!("unknown section {name}"))?;
+            let parts = circuit::section(section, &Panel::default(), &Trims::default())?;
+            print!("{}", netlist::parts_table(&parts)?);
+        }
         ["power-netlist"] => print!("{}", power::netlist(power::Setup::default())?),
         ["power"] => {
             let ng = plugin_kit_spice::Ngspice::find().map_err(|e| e.to_string())?;
@@ -42,7 +51,7 @@ fn execute() -> Result<(), String> {
                 serde_json::to_string_pretty(&results).map_err(|e| e.to_string())?
             );
         }
-        _ => return Err("usage: ms20-lab parts power | power-netlist | power".into()),
+        _ => return Err("usage: ms20-lab parts <section> | power-netlist | power".into()),
     }
     Ok(())
 }

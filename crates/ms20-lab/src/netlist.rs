@@ -7,7 +7,12 @@ use std::{collections::HashSet, fmt::Write};
 pub fn element(p: &Part) -> String {
     let letter = match p.kind {
         Kind::Boundary { .. } => '*',
-        Kind::R(_) | Kind::Link(_) | Kind::Pot { .. } | Kind::Trim { .. } => 'r',
+        Kind::R(_)
+        | Kind::Link(_)
+        | Kind::Pot { .. }
+        | Kind::Trim { .. }
+        | Kind::Rheostat { .. } => 'r',
+        Kind::KeyContact => 's',
         Kind::C(_) | Kind::Ce(_) => 'c',
         Kind::Q(_) => 'q',
         Kind::D(_) => 'd',
@@ -61,7 +66,7 @@ fn validate(parts: &[Part]) -> Result<(), String> {
             Kind::R(v) | Kind::Link(v) | Kind::C(v) | Kind::Ce(v) if !v.is_finite() || v <= 0.0 => {
                 return Err(format!("invalid value for {}", p.refdes));
             }
-            Kind::Pot { r, pos, .. } | Kind::Trim { r, pos } => {
+            Kind::Pot { r, pos, .. } | Kind::Trim { r, pos } | Kind::Rheostat { r, pos, .. } => {
                 pot_halves(r, pos)?;
             }
             _ => (),
@@ -81,6 +86,13 @@ pub fn elements(parts: &[Part]) -> Result<String, String> {
             Kind::R(v) | Kind::Link(v) | Kind::C(v) | Kind::Ce(v) => {
                 format!("{id} {} {} {v:e}", n[0], n[1])
             }
+            Kind::Rheostat { r, pos, .. } => {
+                format!("{id} {} {} {:e}", n[0], n[1], (r * pos).max(POT_MIN))
+            }
+            Kind::KeyContact => format!(
+                ".model {id}_model SW(Ron=0.1 Roff=1e15 Vt=2.5 Vh=0)\n{id} {} {id}_model",
+                n.join(" ")
+            ),
             Kind::Q(m) | Kind::J(m) => format!("{id} {} {m}", n.join(" ")),
             Kind::D(m)
             | Kind::OpAmp(m)
@@ -133,6 +145,10 @@ pub fn value(kind: &Kind) -> String {
         }
         Kind::Pot { r, taper, pos } => format!("{r:e} ohm {}; fraction {pos}", taper.letter()),
         Kind::Trim { r, pos } => format!("{r:e} ohm; fraction {pos}"),
+        Kind::Rheostat { r, taper, pos } => {
+            format!("{r:e} ohm {}; rheostat fraction {pos}", taper.letter())
+        }
+        Kind::KeyContact => "Ideal key contact; 0.1 ohm closed".into(),
         Kind::Q(m)
         | Kind::D(m)
         | Kind::J(m)

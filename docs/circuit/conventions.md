@@ -1,8 +1,8 @@
 # Conventions of the transcription
 
 The typed parts, builder and section gathering follow `tr808-circuit`; the lab's
-element writer and parts table follow `tr808-lab`. Only the power section is
-filled at this commit. Requests for an unfinished section return an error.
+element writer and parts table follow `tr808-lab`. Power and the six pitch
+sections are filled. Requests for an unfinished section return an error.
 
 The selected source is `Korg_MS-20_Service_Manual.pdf`, identified by its SHA-256
 in `sources/manifest.tsv`. PDF page numbers count from one, including the cover;
@@ -29,6 +29,28 @@ and is removed in the netlist. `0` is common ground. No subcircuit port is named
 | `@raw` | `raw` | The rectified node labelled +18 V, ideal in the voice under D11. |
 | `0` | `0` | The centre tap and common ground. |
 
+The pitch sections share the following additional nets. Output jacks' sleeves
+are ground. Only an electrically closed normal or selected contact becomes a
+link; output jacks add no load. The waveform selector contacts belong to Mixer,
+while the comparator and shapers remain in their oscillator sections.
+
+| Net | Meaning |
+|---|---|
+| `key_pressed` | Ideal key-contact bench control; not an instrument voltage output. |
+| `keyboard_cv` | R46 output, J33 tip and J26 normal source. |
+| `keyboard_trigger` | D11/R82/R81 attenuated trigger, J32 tip. |
+| `keyboard_normal_trigger` | R80 output, envelope-trigger normal source. |
+| `vco1_cv`, `vco2_cv` | J26 and J24 tips, with the drawn unpatched normal chain. |
+| `total_modulation`, `external_pitch` | J4 and J6 tips. |
+| `mg_triangle`, `eg1_vco` | The absent MG and EG1 distribution normal sources at these benches. |
+| `to_vcf`, `exp_control` | Total-modulation follower and the shared exponential bus. |
+| `pulse_drive`, `vco2_comparator` | Full comparator outputs to the ring input diodes. |
+| `vco1_pulse`, `vco1_saw_wave`, `vco1_triangle` | VCO1 waveform-selector branch nodes. |
+| `vco2_saw` | One drawn wire at C12, IC6.a and SW-4; replaces saw/saw2 helper aliases. |
+| `vco2_vco2_pulse`, `vco2_vco2_reference` | VCO2's local attenuated pulse and comparator reference, reached by SW-4. |
+| `ring_wave`, `white` | Ring output and noise boundary at the selectors. |
+| `wave1`, `wave2`, `ext_signal`, `mixed` | Selector commons, J13 tip and IC8.a output. |
+
 `Part` records its board, section, drawing reference, chip instance, kind,
 terminal nodes, package pins and reading notes. Korg35 internal builders use
 `Parts::in_chip(section, instance)` so that two chips can both retain Mori's
@@ -44,6 +66,8 @@ KLM-127 references. Multiple amplifier halves later retain explicit package pins
 | Bipolar transistor. | Collector, base, emitter. |
 | JFET. | Drain, gate, source. |
 | Pot or trimmer. | Terminal 3, wiper, terminal 1. |
+| Rheostat. | The two electrically used track terminals; no undrawn terminal is invented. |
+| Ideal key contact. | Contact a, contact b, control positive, control negative. |
 | Amplifier or comparator. | Plus, minus, output, positive supply, negative supply/common. |
 | Fixed regulator. | Input, common, output; actual package pins are recorded separately. |
 | Other subcircuit. | Explicit node order and pin string supplied by its builder. |
@@ -60,3 +84,12 @@ power-netlist` writes its standalone bench. Each typed part produces an element
 line with its drawing reference; a pot produces two labelled resistor lines.
 The generated supply table is checked against the checked-in document and its
 netlist by `power_table_and_netlist_match_each_drawn_part`.
+
+`ms20-lab parts keyboard`, `vco1`, `vco2`, `ring`, `mixer` and `total`
+generate the six pitch tables. The pitch pages name their table, equivalence,
+inventory and 5 ms convergence tests. A two-terminal variable track retains
+its printed total, taper label and electrical resistance fraction. The
+voltage-controlled contact retains A3's idealisation with 0.1 ohm closed
+resistance under D16; its open resistance is 1e15 ohm. A 2.5 V threshold is
+only a bench convention for the 0/5 V contact control, not a drawn trigger
+threshold. Every assumed timing resistor and unnamed contact is labelled.

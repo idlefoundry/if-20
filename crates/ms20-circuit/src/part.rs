@@ -190,6 +190,10 @@ pub enum Kind {
     Pot { r: f64, taper: Taper, pos: f64 },
     /// Semi-fixed trimmer (linear): total ohm and its position as a pot's (3, 2, 1).
     Trim { r: f64, pos: f64 },
+    /// Two-terminal variable track, electrical fraction of total resistance (a, b).
+    Rheostat { r: f64, taper: Taper, pos: f64 },
+    /// Ideal voltage-controlled key contact (a, b, control+, control-).
+    KeyContact,
     /// Bipolar transistor of the named model (collector, base, emitter).
     Q(&'static str),
     /// Diode of the named model (anode, cathode).
@@ -218,9 +222,14 @@ impl Kind {
     pub fn arity(&self) -> usize {
         match self {
             Kind::Boundary { terminals, .. } => *terminals,
-            Kind::R(_) | Kind::C(_) | Kind::Ce(_) | Kind::D(_) | Kind::Link(_) => 2,
+            Kind::R(_)
+            | Kind::C(_)
+            | Kind::Ce(_)
+            | Kind::D(_)
+            | Kind::Link(_)
+            | Kind::Rheostat { .. } => 2,
             Kind::Pot { .. } | Kind::Trim { .. } | Kind::Q(_) | Kind::J(_) => 3,
-            Kind::Schmitt(_) => 4,
+            Kind::Schmitt(_) | Kind::KeyContact => 4,
             Kind::OpAmp(_) | Kind::Comparator(_) => 5,
             Kind::Regulator(_) => 3,
             Kind::Subcircuit { terminals, .. } => *terminals,
@@ -377,10 +386,15 @@ impl Parts {
             Kind::R(v) | Kind::C(v) | Kind::Ce(v) | Kind::Link(v) => {
                 assert!(v.is_finite() && v > 0.0, "invalid value for {refdes}")
             }
-            Kind::Pot { r, pos, .. } | Kind::Trim { r, pos } => assert!(
-                r.is_finite() && r > 2.0 * POT_MIN && pos.is_finite() && (0.0..=1.0).contains(&pos),
-                "invalid pot for {refdes}"
-            ),
+            Kind::Pot { r, pos, .. } | Kind::Trim { r, pos } | Kind::Rheostat { r, pos, .. } => {
+                assert!(
+                    r.is_finite()
+                        && r > 2.0 * POT_MIN
+                        && pos.is_finite()
+                        && (0.0..=1.0).contains(&pos),
+                    "invalid pot for {refdes}"
+                )
+            }
             _ => {}
         }
         let nodes = nodes.iter().map(|n| self.node(n)).collect();
