@@ -1,4 +1,4 @@
-# Re-brief: voice-first-run, 2026-10-06 23:05
+# Re-brief: voice-first-run, 2026-10-06 22:57
 
 Given to the worker by `codex exec resume`, after it stopped under the stop rule and its process
 was then ended by a restart of the lead's session (not by anything it did).

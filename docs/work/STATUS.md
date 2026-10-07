@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-10-06 23:08.
+Updated 2026-10-06 22:58.
 
 ## The plan
 
@@ -21,8 +21,8 @@ Updated 2026-10-06 23:08.
 
 | Task | Branch | Worktree | PID | Session | State |
 |---|---|---|---|---|---|
-| sources-audit (`docs/work/sources-audit.md`) | `w/sources-audit` | `~/Code/ms20-circuit-w-sources-audit` | 4063765 | `01a1143c-b33b-74f1-8f22-36774145b3ab` | resumed 23:06 as unit `ms20-w-sources-audit`; 25 sources (43.4 MB) copied and verified before the restart |
-| voice-first-run (`docs/work/voice-first-run.md`, re-brief `voice-first-run-rebrief.md`) | `w/voice-first-run` | `~/Code/ms20-circuit-w-voice-first-run` | 4063767 | `01a1143c-b455-72b1-abc0-59efcb768698` | resumed 23:06 as unit `ms20-w-voice-first-run`; the voice failed at 21 ns ("timestep too small", the sample-and-hold's JFET); re-briefed narrower |
+| sources-audit (`docs/work/sources-audit.md`) | `w/sources-audit` | `~/Code/ms20-circuit-w-sources-audit` | 4063765 | `01a1143c-b33b-74f1-8f22-36774145b3ab` | resumed 22:57 as unit `ms20-w-sources-audit`; 25 sources (43.4 MB) copied and verified before the restart |
+| voice-first-run (`docs/work/voice-first-run.md`, re-brief `voice-first-run-rebrief.md`) | `w/voice-first-run` | `~/Code/ms20-circuit-w-voice-first-run` | 4063767 | `01a1143c-b455-72b1-abc0-59efcb768698` | resumed 22:57 as unit `ms20-w-voice-first-run`; the voice failed at 21 ns ("timestep too small", the sample-and-hold's JFET); re-briefed narrower |
 
 Workers run as systemd user services (`systemctl --user status ms20-w-<task>`), `Nice=19` and
 idle I/O, so they outlive the lead's session: the first two, started from the session with
