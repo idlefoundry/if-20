@@ -1,0 +1,23 @@
+# Uniform replay and local-cut continuation
+
+The lead's 2026-10-07 instruction replaces the first study's dense native replay and
+jittered whole-L1 comparison. `../block-chain-continuation.md` records that correction;
+`../../circuit/block-chain.md` gives the groups, exact cut loads and current limitations.
+All evidence here was made on omarchy with ngspice 47 at nice 19 and idle I/O priority,
+through plugin-kit-spice's shared slots and timing lock. No part, device or trim changes.
+
+Run `ms20-lab block-chain-uniform <phase> <absolute-output-directory>` with the phase
+names documented in block-chain.md. Phase JSON preserves completed measurements and
+partial failures. Named subdirectories preserve every simulator log and compact run
+record. `experiments.json` is the stop ledger; inspecting one failed source cache in
+several dependent phases counts as one experiment. An unchanged failure is never
+rerun. Dense `cache/`, raw plots and machine-specific wrappers remain ignored locally.
+Run `python docs/work/block-chain-uniform-study/summarise.py` to regenerate the current
+convergence tables from compact evidence without starting a simulation. The native
+first study and two whole-voice studies remain below those tables as history.
+
+The final WAVs, if receiving settings qualify, are `voice.wav` and `voice-listen.wav`.
+The voltage file has one volt per sample unit, 96 kHz, 32-bit IEEE float, without gain
+normalisation. The listening file removes DC and applies 5 ms endpoint fades. A
+known oscillator reference gap or any unproved cut remains explicit in `note.json`.
+Neither file can approve a reference by itself.

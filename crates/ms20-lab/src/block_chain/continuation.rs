@@ -72,7 +72,32 @@ impl Session {
                 .as_array()
                 .ok_or("invalid experiment events")?
                 .iter()
-                .any(|event| event["phase"] == self.phase && event["experiment"] == name)
+                .any(|event| {
+                    if event["experiment"] == name
+                        && (name.starts_with("run:") || event["phase"] == self.phase)
+                    {
+                        return true;
+                    }
+                    // Preserve the ledger of drivers already in flight before
+                    // run identities replaced phase-local failure labels.
+                    if !name.starts_with("run:") {
+                        return false;
+                    }
+                    let Some(phase) = event["phase"].as_str() else {
+                        return false;
+                    };
+                    let Some(label) = event["experiment"].as_str() else {
+                        return false;
+                    };
+                    std::fs::read_to_string(self.out.join(format!("{phase}.json")))
+                        .ok()
+                        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+                        .is_some_and(|record| {
+                            let identity = &record["runs"][label]["failure"]["identity"];
+                            identity.is_object()
+                                && format!("run:{}", hash(identity.to_string().as_bytes())) == name
+                        })
+                })
         {
             let count = state["consecutive_unexplained_failures"]
                 .as_u64()
@@ -135,9 +160,17 @@ impl Session {
                 Ok(run)
             }
             Err(error) => {
-                self.record["runs"][label] = json!({"error":error,"failure":retain_failure(&self.out,&self.root,label,&error)?});
+                let failure = retain_failure(&self.out, &self.root, label, &error)?;
+                // Several dependent phases can inspect one failed source cache.
+                // That is one physics experiment, irrespective of its consumers.
+                let experiment = if failure["identity"].is_object() {
+                    format!("run:{}", hash(failure["identity"].to_string().as_bytes()))
+                } else {
+                    label.into()
+                };
+                self.record["runs"][label] = json!({"error":error,"failure":failure});
                 self.checkpoint()?;
-                self.stop_state(Some((label, false)))?;
+                self.stop_state(Some((&experiment, false)))?;
                 Err(error)
             }
         }
@@ -983,6 +1016,34 @@ mod tests {
         session
             .stop_state(Some(("first", false)))
             .expect("cached first");
+        session
+            .stop_state(Some(("run:shared", true)))
+            .expect("reset");
+        session
+            .stop_state(Some(("run:failed", false)))
+            .expect("one shared failure");
+        session.phase = "consumer".into();
+        session
+            .stop_state(Some(("run:failed", false)))
+            .expect("same failure in another phase");
+        session.stop_state(Some(("reset", true))).expect("reset");
+        let identity = json!({"fixture":"legacy"});
+        note::write_json(
+            &dir.path().join("legacy.json"),
+            &json!({"runs":{"old-label":{"failure":{"identity":identity}}}}),
+        )
+        .expect("legacy phase");
+        session.phase = "legacy".into();
+        session
+            .stop_state(Some(("old-label", false)))
+            .expect("one legacy failure");
+        session.phase = "consumer".into();
+        session
+            .stop_state(Some((
+                &format!("run:{}", hash(identity.to_string().as_bytes())),
+                false,
+            )))
+            .expect("same legacy failure inspected by new driver");
         session.stop_state(Some(("second", false))).expect("two");
         assert!(session.stop_state(Some(("third", false))).is_err());
         let error = session

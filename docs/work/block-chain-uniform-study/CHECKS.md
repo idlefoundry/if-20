@@ -1,0 +1,30 @@
+# Enforced checks
+
+The debug checks use this branch's target directory, four Cargo jobs, nice 19 and
+idle I/O priority, with offline dependencies and ngspice required. `fmt.log`,
+`clippy.log` and `tests.log` retain `cargo fmt --all -- --check`,
+`cargo clippy --offline --workspace --all-targets -- -D warnings` and
+`REQUIRE_NGSPICE=1 cargo test --offline --workspace`.
+
+The block_chain integration suite has eleven tests. The new named tests are
+`uniform_replay_integrates_irregular_native_traces_without_tiny_breakpoints`,
+`linear_base_current_and_actual_input_fixtures_keep_the_drawn_feedback_paths`,
+`local_pitch_cut_gate_rejects_excess_bias_nan_short_and_missing_nodes` and
+`local_envelope_cut_gate_scores_its_own_node_and_enforces_point_one_percent`.
+They enforce native time-weighted integration, uniform knots, subnanosecond pulse
+area retention, fixture feedback paths, the 55.159 nA load derivation, circuit
+sensitivity and each local envelope's own node and timing budget. Invalid vectors,
+NaN, missing nodes and bad rates fail. The existing group gate rejects a missing
+ngspice tool, incomplete traces, wrong rails and overly coarse solver steps; the
+cache test corrupts tool, log, vectors and hashes and requires rejection.
+
+The module test
+`third_unexplained_experiment_blocks_launch_and_cached_failure_is_not_counted_twice`
+enforces the three-failure launch block and deduplicates failed cache inspections
+across phase names, including evidence produced by an already-running old driver.
+All four groups and five local input fixtures are exercised in short native runs
+by `native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes`; these
+short runs prove construction and gates, not a held note or a local cut's accuracy.
+
+The workspace has 159 passing tests and one pre-existing ignored full factory
+calibration rederivation test. Its name and reason are retained in tests.log.
