@@ -3,6 +3,7 @@
 import json
 import math
 import subprocess
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -45,10 +46,12 @@ for label in LABELS:
 comparisons = STUDY['comparisons_against_baseline']
 complete = sum(s['status'] == 'complete' for s, _ in records.values())
 collapsed = sum(s['status'] == 'collapse' for s, _ in records.values())
+outcomes = Counter(s['status'] for s, _ in records.values())
+outcome_text = ', '.join(f'{count} {status}' for status, count in outcomes.items())
 cpu = sum(s['child_cpu_seconds'] for s, _ in records.values())
 add('# Convergence of the calibrated voice')
 add()
-add(f"The second study records all 28 planned runs: {complete} complete, {collapsed} collapse. "
+add(f"The second study records all 28 planned runs: {outcome_text}. "
     f"Total child user plus system cost is {cpu:.3f} CPU s on omarchy. "
     f"Study status is **{STUDY['status']}**.")
 add()
@@ -102,6 +105,15 @@ add('Both VCO periods use native rising midrange crossings from 130.014 to 185.0
     'not applicable when the difference is at most 1 uV, or for EG1, which has no decay control. '
     'A disagreement about decay resolution fails selection.')
 add()
+filter_frequencies = [e.get('measures', {}).get('Ok', {}).get('output_period_check', {}).get('frequency_hz')
+                      for (label, case), (s, e) in records.items() if case == 'self-oscillating']
+filter_frequencies = [value for value in filter_frequencies if value is not None]
+if filter_frequencies:
+    add(f'The resolved native low-pass periods in the D28 window correspond to '
+        f'{min(filter_frequencies):.6f} to {max(filter_frequencies):.6f} Hz. '
+        'The brief expects about 500 Hz in the factory fixture. This difference is '
+        'recorded for the lead; no further diagnosis or recalibration is part of this study.')
+    add()
 add('Harmonics and residual use `signal_output` only in the single-VCO and self-oscillating '
     'cases, avoiding the two-VCO beat. Audio uses the existing 768 kHz interpolation, '
     '513-tap Blackman low-pass at 44 kHz and 96 kHz samples. Twenty measured periods '
@@ -160,7 +172,7 @@ for i, label in enumerate(LABELS):
                      number(m.get('output_period_seconds'), 9, 1e3),
                      *[number(v) for v in c.get('vco_period_errors_ppm', [None, None])], number(c.get('output_period_error_ppm')),
                      number(max(c['harmonic_errors_db']) if c.get('harmonic_errors_db') else None, 6), number(c.get('residual_db')),
-                     'Self; baseline' if label == 'L3e' else 'Pass' if c.get('meets_reference_targets') else result.get('Err', 'Miss')])
+                     'Self; baseline' if label == 'L3e' and c else 'Pass' if c.get('meets_reference_targets') else result.get('Err', 'Miss')])
 table(['Rung', 'Case', 'VCO1 ms', 'VCO2 ms', 'Filter ms', 'VCO1 ppm', 'VCO2 ppm', 'Filter ppm', 'Largest harmonic error dB', 'Residual dB', 'Targets'], rows)
 add('## Plain generator times and errors against L3e')
 add()
