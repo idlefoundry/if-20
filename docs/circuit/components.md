@@ -127,7 +127,8 @@ section is GS with low confidence; the tests are assumption regressions.
 | `HTV_PHOTO`, HTV-P873-G35-201B proxy. | DLED electrical load; 100 MOhm dark resistance; added conductance (LED current / 1 mA)^0.7 / 3 kOhm, with 20 ms first-order light memory. A 1 pA-equivalent smooth positive light state prevents an undefined derivative at darkness. | `htv_photocoupler_retained_light_and_memory_assumptions` checks dark and illuminated conductance and the state after 20 ms. No historical curves establish this law, attack/release asymmetry or optical spectrum. |
 
 The supply regulators, transformer and rectifiers belong to the separately checked supply
-block. They are not voice-device claims made by this task. The Korg35 topology itself
+block. Their typed cards, cached sheet figures, named qualification tests and limits are
+recorded in [power.md](power.md). They are not voice-device claims made by this task. The Korg35 topology itself
 remains the filter block's transcription; these cards supply its individual devices.
 
 ## Evidence and reproduction

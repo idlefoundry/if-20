@@ -1,0 +1,576 @@
+//! The transcription's unit: a part, with the reference the service manual gives it, its kind and
+//! value, and the node on each of its terminals; and the builder each section's module uses to
+//! list its parts.
+//!
+//! Node names: a name written with a leading `@` is global (a rail, ground's `0`, or a net
+//! that sections share); every other name is local to its section and is written into
+//! the netlist with that section's prefix (`ac_a` becomes `power_ac_a`).
+//! `0` is always ground. `docs/circuit/conventions.md`
+//! lists the global nets.
+
+use serde::{Deserialize, Serialize};
+
+/// Kilo-, mega-, micro-, nano- and pico-: `4.7 * K`.
+pub const K: f64 = 1e3;
+pub const MEG: f64 = 1e6;
+pub const U: f64 = 1e-6;
+pub const N: f64 = 1e-9;
+pub const P: f64 = 1e-12;
+
+/// The smallest resistance a pot's section is given, ohm: a wiper at an end
+/// (`docs/circuit/conventions.md`).
+pub const POT_MIN: f64 = 0.1;
+
+/// A closed switch contact, ohm.
+pub const CLOSED: f64 = 0.1;
+
+/// The board identifies the drawing; Korg35 instances retain their own references.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
+pub enum Board {
+    Klm127Old,
+    Klm128,
+    Klm129,
+    Korg35,
+}
+
+/// Each block named by the early-production manifest.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Section {
+    Keyboard,
+    Vco1,
+    Vco2,
+    Ring,
+    Mixer,
+    HighPass,
+    LowPass,
+    VcaOutput,
+    Eg1,
+    Eg2,
+    ModulationGenerator,
+    TotalModulation,
+    Wheel,
+    Noise,
+    SampleHold,
+    ModulationVca,
+    ExternalSignalProcessor,
+    Power,
+}
+impl Section {
+    pub const ALL: [Self; 18] = [
+        Self::Keyboard,
+        Self::Vco1,
+        Self::Vco2,
+        Self::Ring,
+        Self::Mixer,
+        Self::HighPass,
+        Self::LowPass,
+        Self::VcaOutput,
+        Self::Eg1,
+        Self::Eg2,
+        Self::ModulationGenerator,
+        Self::TotalModulation,
+        Self::Wheel,
+        Self::Noise,
+        Self::SampleHold,
+        Self::ModulationVca,
+        Self::ExternalSignalProcessor,
+        Self::Power,
+    ];
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Keyboard => "keyboard",
+            Self::Vco1 => "vco1",
+            Self::Vco2 => "vco2",
+            Self::Ring => "ring",
+            Self::Mixer => "mixer",
+            Self::HighPass => "hp",
+            Self::LowPass => "lp",
+            Self::VcaOutput => "vca",
+            Self::Eg1 => "eg1",
+            Self::Eg2 => "eg2",
+            Self::ModulationGenerator => "mg",
+            Self::TotalModulation => "total",
+            Self::Wheel => "wheel",
+            Self::Noise => "noise",
+            Self::SampleHold => "sh",
+            Self::ModulationVca => "mvca",
+            Self::ExternalSignalProcessor => "esp",
+            Self::Power => "power",
+        }
+    }
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Keyboard => "Keyboard pitch, trigger and portamento",
+            Self::Vco1 => "VCO1",
+            Self::Vco2 => "VCO2",
+            Self::Ring => "Ring modulator",
+            Self::Mixer => "Waveform selectors and mixer",
+            Self::HighPass => "High-pass filter",
+            Self::LowPass => "Low-pass filter",
+            Self::VcaOutput => "VCA and main output",
+            Self::Eg1 => "EG1",
+            Self::Eg2 => "EG2",
+            Self::ModulationGenerator => "Modulation generator",
+            Self::TotalModulation => "Total modulation",
+            Self::Wheel => "Wheel and momentary switch",
+            Self::Noise => "Noise",
+            Self::SampleHold => "Sample-and-hold",
+            Self::ModulationVca => "Modulation VCA",
+            Self::ExternalSignalProcessor => "External signal processor",
+            Self::Power => "Power supply",
+        }
+    }
+    pub fn board(self) -> Board {
+        match self {
+            Self::Keyboard => Board::Klm127Old,
+            Self::Vco1 => Board::Klm127Old,
+            Self::Vco2 => Board::Klm127Old,
+            Self::Ring => Board::Klm127Old,
+            Self::Mixer => Board::Klm127Old,
+            Self::HighPass => Board::Klm127Old,
+            Self::LowPass => Board::Klm127Old,
+            Self::VcaOutput => Board::Klm127Old,
+            Self::Eg1 => Board::Klm127Old,
+            Self::Eg2 => Board::Klm127Old,
+            Self::ModulationGenerator => Board::Klm127Old,
+            Self::TotalModulation => Board::Klm127Old,
+            Self::Wheel => Board::Klm128,
+            Self::Noise => Board::Klm128,
+            Self::SampleHold => Board::Klm128,
+            Self::ModulationVca => Board::Klm128,
+            Self::ExternalSignalProcessor => Board::Klm129,
+            Self::Power => Board::Klm127Old,
+        }
+    }
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|s| s.id() == id)
+    }
+}
+
+/// A panel pot's taper.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum Taper {
+    /// "A": audio (logarithmic).
+    A,
+    /// "B": linear.
+    B,
+    /// "C": reverse audio.
+    C,
+}
+
+impl Taper {
+    // A taper letter is metadata, not an invented mechanical response curve.
+    pub fn letter(self) -> char {
+        match self {
+            Taper::A => 'A',
+            Taper::B => 'B',
+            Taper::C => 'C',
+        }
+    }
+}
+
+/// What a part is, with its value or model. The node order is given for each kind.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub enum Kind {
+    /// A drawn boundary part retained as connectivity and a netlist comment.
+    /// It is excluded electrically for the standalone secondary-driven bench.
+    Boundary {
+        description: &'static str,
+        terminals: usize,
+    },
+    /// Resistor, ohm (a, b).
+    R(f64),
+    /// Non-polar capacitor, F (a, b).
+    C(f64),
+    /// Polarised (electrolytic or tantalum) capacitor, F (+, -).
+    Ce(f64),
+    /// Panel potentiometer: total ohm, printed taper, and electrical wiper fraction (terminal 3, wiper 2, terminal 1). Turning
+    /// clockwise moves the wiper towards terminal 3.
+    Pot { r: f64, taper: Taper, pos: f64 },
+    /// Semi-fixed trimmer (linear): total ohm and its position as a pot's (3, 2, 1).
+    Trim { r: f64, pos: f64 },
+    /// Bipolar transistor of the named model (collector, base, emitter).
+    Q(&'static str),
+    /// Diode of the named model (anode, cathode).
+    D(&'static str),
+    /// N-channel JFET (drain, gate, source).
+    J(&'static str),
+    /// One amplifier of a dual op-amp (+, -, out, V+, V-).
+    OpAmp(&'static str),
+    /// One inverter of a CMOS hex Schmitt trigger (in, out, VDD, VSS).
+    Schmitt(&'static str),
+    /// A CMOS device or other typed subcircuit, with explicitly stated arity.
+    Subcircuit {
+        model: &'static str,
+        terminals: usize,
+    },
+    /// Fixed regulator (input, common, output); polarity is in the typed model.
+    Regulator(&'static str),
+    /// One comparator of a quad open-collector comparator (+, -, out, VCC, GND).
+    Comparator(&'static str),
+    /// A closed switch contact or a wire link, ohm (a, b).
+    Link(f64),
+}
+
+impl Kind {
+    /// How many nodes a part of this kind has.
+    pub fn arity(&self) -> usize {
+        match self {
+            Kind::Boundary { terminals, .. } => *terminals,
+            Kind::R(_) | Kind::C(_) | Kind::Ce(_) | Kind::D(_) | Kind::Link(_) => 2,
+            Kind::Pot { .. } | Kind::Trim { .. } | Kind::Q(_) | Kind::J(_) => 3,
+            Kind::Schmitt(_) => 4,
+            Kind::OpAmp(_) | Kind::Comparator(_) => 5,
+            Kind::Regulator(_) => 3,
+            Kind::Subcircuit { terminals, .. } => *terminals,
+        }
+    }
+}
+
+/// One part of the transcription.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Part {
+    /// The service manual's reference (`C23`, `IC16`), unique within a section.
+    pub refdes: String,
+    pub kind: Kind,
+    /// The node on each terminal, in the kind's order, with the section's prefix applied to
+    /// local names.
+    pub nodes: Vec<String>,
+    pub section: Section,
+    pub board: Board,
+    /// Empty for board parts; chip instance name for internal Korg35 parts.
+    pub instance: String,
+    /// The block of the section it belongs to (a subsection of the transcription's page).
+    pub block: &'static str,
+    /// The package pins of the nodes, where the drawing gives them (`"3,2,1,8,4"` for an
+    /// op-amp's +, -, out, V+, V-); empty otherwise.
+    pub pins: &'static str,
+    /// A remark for the parts table: a production change, an erratum, a reading.
+    pub note: &'static str,
+}
+
+impl Part {
+    pub fn board(&self) -> Board {
+        self.board
+    }
+}
+
+/// Anything that names a device model: a model's constant (`devices::Q2SC945`) or its name.
+pub trait Model {
+    fn model_name(&self) -> &'static str;
+}
+
+impl Model for &'static str {
+    fn model_name(&self) -> &'static str {
+        self
+    }
+}
+
+macro_rules! model_names {
+    ($($t:ty),*) => {$(
+        impl Model for $t {
+            fn model_name(&self) -> &'static str {
+                self.name
+            }
+        }
+        impl Model for &$t {
+            fn model_name(&self) -> &'static str {
+                self.name
+            }
+        }
+    )*};
+}
+
+model_names!(
+    crate::devices::Bjt,
+    crate::devices::Diode,
+    crate::devices::Jfet,
+    crate::devices::OpAmp,
+    crate::devices::Cmos,
+    crate::devices::Regulator,
+    crate::devices::Comparator
+);
+
+/// The builder a section's module lists its parts with.
+#[derive(Debug)]
+pub struct Parts {
+    pub section: Section,
+    pub parts: Vec<Part>,
+    block: &'static str,
+    board: Board,
+    instance: String,
+}
+
+impl Parts {
+    pub fn new(section: Section) -> Parts {
+        Parts {
+            section,
+            parts: Vec::new(),
+            block: "",
+            board: section.board(),
+            instance: String::new(),
+        }
+    }
+
+    /// Internal chip parts keep their own drawing references and node namespace.
+    pub fn in_chip(section: Section, instance: &str) -> Parts {
+        assert!(
+            !instance.is_empty()
+                && instance
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '_')
+        );
+        let mut p = Self::new(section);
+        p.board = Board::Korg35;
+        p.instance = instance.into();
+        p
+    }
+
+    /// Starts a block: the parts added after this belong to it.
+    pub fn block(&mut self, name: &'static str) {
+        self.block = name;
+    }
+
+    /// A node's netlist name: `@name` is global, `0` ground, anything else local.
+    pub fn node(&self, name: &str) -> String {
+        if let Some(g) = name.strip_prefix('@') {
+            g.to_string()
+        } else if name == "0" {
+            "0".to_string()
+        } else {
+            if self.instance.is_empty() {
+                format!("{}_{}", self.section.id(), name)
+            } else {
+                format!("{}_{}_{}", self.section.id(), self.instance, name)
+            }
+        }
+    }
+
+    /// Adds a part (the general form the helpers below use).
+    pub fn add(
+        &mut self,
+        refdes: &str,
+        kind: Kind,
+        nodes: &[&str],
+        pins: &'static str,
+        note: &'static str,
+    ) {
+        assert_eq!(
+            nodes.len(),
+            kind.arity(),
+            "{refdes}: {} nodes for {kind:?}",
+            nodes.len()
+        );
+        assert!(
+            !self.parts.iter().any(|p| p.refdes == refdes),
+            "{refdes} twice in {:?}",
+            self.section
+        );
+        assert!(
+            nodes.iter().all(|n| !n.is_empty()
+                && n.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || "_@".contains(c))),
+            "invalid node for {refdes}"
+        );
+        match kind {
+            Kind::R(v) | Kind::C(v) | Kind::Ce(v) | Kind::Link(v) => {
+                assert!(v.is_finite() && v > 0.0, "invalid value for {refdes}")
+            }
+            Kind::Pot { r, pos, .. } | Kind::Trim { r, pos } => assert!(
+                r.is_finite() && r > 2.0 * POT_MIN && pos.is_finite() && (0.0..=1.0).contains(&pos),
+                "invalid pot for {refdes}"
+            ),
+            _ => {}
+        }
+        let nodes = nodes.iter().map(|n| self.node(n)).collect();
+        self.parts.push(Part {
+            refdes: refdes.to_string(),
+            kind,
+            nodes,
+            section: self.section,
+            board: self.board,
+            instance: self.instance.clone(),
+            block: self.block,
+            pins,
+            note,
+        });
+    }
+
+    /// Resistor.
+    pub fn r(&mut self, refdes: &str, ohm: f64, a: &str, b: &str) {
+        self.add(refdes, Kind::R(ohm), &[a, b], "", "");
+    }
+
+    /// Non-polar capacitor.
+    pub fn c(&mut self, refdes: &str, farad: f64, a: &str, b: &str) {
+        self.add(refdes, Kind::C(farad), &[a, b], "", "");
+    }
+
+    /// Electrolytic or tantalum capacitor (+, -).
+    pub fn ce(&mut self, refdes: &str, farad: f64, plus: &str, minus: &str) {
+        self.add(refdes, Kind::Ce(farad), &[plus, minus], "", "");
+    }
+
+    /// Panel pot (terminal 3, wiper, terminal 1).
+    #[allow(clippy::too_many_arguments)]
+    pub fn pot(
+        &mut self,
+        refdes: &str,
+        ohm: f64,
+        taper: Taper,
+        pos: f64,
+        t3: &str,
+        wiper: &str,
+        t1: &str,
+    ) {
+        self.add(
+            refdes,
+            Kind::Pot { r: ohm, taper, pos },
+            &[t3, wiper, t1],
+            "",
+            "",
+        );
+    }
+
+    /// Trimmer (terminal 3, wiper, terminal 1), linear.
+    pub fn trim(&mut self, refdes: &str, ohm: f64, pos: f64, t3: &str, wiper: &str, t1: &str) {
+        self.add(refdes, Kind::Trim { r: ohm, pos }, &[t3, wiper, t1], "", "");
+    }
+
+    /// Bipolar transistor (collector, base, emitter).
+    pub fn q(&mut self, refdes: &str, model: impl Model, c: &str, b: &str, e: &str) {
+        self.add(refdes, Kind::Q(model.model_name()), &[c, b, e], "", "");
+    }
+
+    /// Diode (anode, cathode).
+    pub fn d(&mut self, refdes: &str, model: impl Model, anode: &str, cathode: &str) {
+        self.add(
+            refdes,
+            Kind::D(model.model_name()),
+            &[anode, cathode],
+            "",
+            "",
+        );
+    }
+
+    /// N-channel JFET (drain, gate, source).
+    pub fn j(&mut self, refdes: &str, model: impl Model, d: &str, g: &str, s: &str) {
+        self.add(refdes, Kind::J(model.model_name()), &[d, g, s], "", "");
+    }
+
+    /// One op-amp of a dual (+, -, out, V+, V-) with its pins (`"3,2,1,8,4"`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn oa(
+        &mut self,
+        refdes: &str,
+        model: impl Model,
+        plus: &str,
+        minus: &str,
+        out: &str,
+        vpos: &str,
+        vneg: &str,
+        pins: &'static str,
+    ) {
+        self.add(
+            refdes,
+            Kind::OpAmp(model.model_name()),
+            &[plus, minus, out, vpos, vneg],
+            pins,
+            "",
+        );
+    }
+
+    /// One Schmitt inverter (in, out, VDD, VSS) with its pins (`"1,2,14,7"`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn schmitt(
+        &mut self,
+        refdes: &str,
+        model: impl Model,
+        input: &str,
+        out: &str,
+        vdd: &str,
+        vss: &str,
+        pins: &'static str,
+    ) {
+        self.add(
+            refdes,
+            Kind::Schmitt(model.model_name()),
+            &[input, out, vdd, vss],
+            pins,
+            "",
+        );
+    }
+
+    /// One comparator of a quad (+, -, out, VCC, GND) with its pins.
+    #[allow(clippy::too_many_arguments)]
+    pub fn cmp(
+        &mut self,
+        refdes: &str,
+        model: impl Model,
+        plus: &str,
+        minus: &str,
+        out: &str,
+        vcc: &str,
+        gnd: &str,
+        pins: &'static str,
+    ) {
+        self.add(
+            refdes,
+            Kind::Comparator(model.model_name()),
+            &[plus, minus, out, vcc, gnd],
+            pins,
+            "",
+        );
+    }
+
+    /// A typed subcircuit with explicitly named pins.
+    pub fn subcircuit(
+        &mut self,
+        refdes: &str,
+        model: impl Model,
+        nodes: &[&str],
+        pins: &'static str,
+    ) {
+        self.add(
+            refdes,
+            Kind::Subcircuit {
+                model: model.model_name(),
+                terminals: nodes.len(),
+            },
+            nodes,
+            pins,
+            "",
+        );
+    }
+
+    /// A switch contact: present (as [`CLOSED`]) only when `closed`.
+    pub fn contact(&mut self, refdes: &str, closed: bool, a: &str, b: &str) {
+        if closed {
+            self.add(refdes, Kind::Link(CLOSED), &[a, b], "", "");
+        }
+    }
+
+    /// A wire link or jumper that the transcription keeps as a part.
+    pub fn link(&mut self, refdes: &str, a: &str, b: &str) {
+        self.add(refdes, Kind::Link(CLOSED), &[a, b], "", "");
+    }
+
+    /// Sets the last part's note.
+    pub fn note(&mut self, note: &'static str) {
+        if let Some(p) = self.parts.last_mut() {
+            p.note = note;
+        }
+    }
+
+    /// Sets the last part's pins.
+    pub fn pins(&mut self, pins: &'static str) {
+        if let Some(p) = self.parts.last_mut() {
+            p.pins = pins;
+        }
+    }
+
+    pub fn finish(self) -> Vec<Part> {
+        self.parts
+    }
+}
