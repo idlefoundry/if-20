@@ -1,0 +1,22 @@
+# Assumptions
+
+Everything the transcription and the lab take for granted, numbered, each with when to revisit
+it. Decisions are in `docs/decisions.md`; the open readings of the drawings are in
+`carryover.md` and each section's page.
+
+| # | Assumption | Revisit |
+|---|---|---|
+| A1 | **The voice runs from ideal +15 V and -15 V rails** (D4). The supply block holds them at +15.002 V and -15.003 V under the voice's draw at 50 and 60 Hz and with C23 at either reading (`power.md`). | If the voice's draw changes much (A10), or a recording shows mains hum or sag in the voice. |
+| A2 | **The raw +18 V node is an ideal +18 V source in the voice** (D11). In the supply block it carries 0.68 to 0.81 V of ripple peak to peak with C23 at the drawn 1000 uF (0.07 to 0.08 V at 10000 uF); its effect through the VCO buffers is not measured. | When the VCOs are calibrated: measure the pitch's sensitivity to the +18 V node. |
+| A3 | **The key contacts are ideal switches**, ramped over a few microseconds. | If a key's contact bounce or resistance matters to the trigger. |
+| A4 | **Every part at 25 C**, no thermal drift. | If tuning stability is ever modelled. |
+| A5 | **Panel and trimmer positions are electrical wiper fractions** (0 at terminal 1, 1 at terminal 3); a drawing's taper letter is kept as a label, and no logarithmic curve is invented for an "A" pot. End positions keep 0.1 ohm per segment. Trim defaults are midpoints until the adjustments are run. | When the reference set's control positions are chosen: a knob's mid position on an "A" pot needs a stated law, from a source or a recording. |
+| A6 | **The Korg35's transistors are generic** (2SC1623 and 2SA812: no sheet cached) with the archive's reverse beta of 4; its 2SK94 is from the family sheet, its rank assumed (D15, `components.md`). | When the two sheets are approved and fetched; against recordings of early units' filters. |
+| A7 | **The supply's secondary is 13.5 V RMS per half**, inferred from the reservoir's +18 V label, in ideal opposed phases at 50 or 60 Hz. | With a transformer specification or a unit's measured rails. |
+| A8 | **The fuse, switch and transformer are boundary records**, excluded electrically from the supply block. | Before any protection, power-on or mains model is claimed. |
+| A9 | **The supply's load is the voice's first operating point**, as resistors (84 mA on +15 V, 12 mA on -15 V, 3 mA on +18 V). | After the voice's final device cards (A1). |
+| A10 | **The regulators are behavioural proxies** from the LM340 (7815) and LM79 (7915) sheets for the drawing's parts; constant dropout, line relaxation, quiescent current and current limiting inferred. | With the original regulators' sheets or a unit's measurements. |
+| A11 | **The rectifiers are generic diodes**; their identity is unresolved. | When the annotation is certified. |
+| A12 | **C23 is the drawing's 1000 uF**; the parts list's 10000 uF is a named alternative (`carryover.md`, question 3). | With independent evidence; never by tuning. |
+| A13 | **The supply block is ideal apart from its parts**: 25 C, ideal capacitors, no winding loss, thermal, noise or leakage. | Before ripple or regulation in a real unit is claimed. |
+| A14 | **The keyboard divider is the archive's expansion to eighteen shunts** (D14). | With per-key pitches from recordings of real units. |
