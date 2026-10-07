@@ -30,3 +30,6 @@ it. Decisions are in `docs/decisions.md`; the open readings of the drawings are 
 | A22 | **R42 and R47 end at ideal virtual grounds** (D17), without IC5's finite input impedance. | When the output's impedance or loading is checked. |
 | A23 | **IC23 (EG) is powered from +15 V and ground** (pins 14 and 7), inferred. | With board evidence. |
 | A24 | **The modulation generator's short bench starts it with a 1 uA kick into its integrator** after 1.02 ms (10 us edges and plateau); a test condition like A18. | Before a reference: the note's own settling. |
+| A25 | **The noise is a seeded source** (seed 19800120) of Gaussian knots at 192 kHz through a 63-tap Hann-windowed low-pass at 20 kHz, an uncalibrated 3.5 mV standard deviation in series with the breakdown junction, linearly interpolated (images kept). | At calibration: its spectrum and level against the noise recordings. |
+| A26 | **KLM-129's IC2 is powered from +15 V and -15 V, IC4 from +15 V and ground**, inferred. | With board evidence. |
+| A27 | **The wheel's centre-tapped 10kB track is two equal 5k halves**; its drawn rails and the manual's +/-5 V are not reconciled. | Against the wheel's measured output on a real unit. |
