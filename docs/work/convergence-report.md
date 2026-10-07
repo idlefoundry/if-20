@@ -1,31 +1,31 @@
-All thirteen plain-voice sections complete 50 ms alone at both L6 and L3q, and the keyboard, VCO pair and total-modulation chain completes at L6.
-There are no native collapses in these twenty-seven runs. Each has a 120 CPU-second limit, and the native grid uses 56.358 CPU seconds in total.
-The fixtures use ideal rails, held-key CV, finite gate ramps and rounded VCO-like signals, with the native plain panel and trims.
-The complete fixtures, logs, counters, smallest steps, costs, activity and card audit are in docs/work/smoothness/README.md and its linked records.
+The authorised generic BJT experiment lowers both VCO reset peaks below the 2SC1685's 100 mA collector rating.
+Only Q2SC1623's RB, RE, RC and IKF change to 200 ohm, 0.3 ohm, 1 ohm and 0.4 A; all five cards of the generic set carry them.
+They are GS, borrowed from the cached NEC 2SC945 gain and noise curves and that proxy's generic resistances.
+The lead decides retention as proposed D38. No other card field, part, trim, option or start changes.
+The exact decks, logs, CPU accounting, counters, individual resets and checks are in docs/work/bjt-ohmic/README.md.
 
-Only the ring exceeds five percent rejected at L6: 21,864 rejected against 343,598 accepted, or 5.9826 percent; L3q rejects 6.5894 percent.
-The joined pitch chain rejects 4.3808 percent. The isolated VCOs reject 2.9281 and 2.2895 percent at L6.
-Their smallest accepted steps are 0.2505 and 0.9164 ps at resets; keyboard and joined-chain minima are 0.02535 ps at the 35.005 ms contact threshold.
-Those successful short runs do not prove smoothness or certify the longer full-voice, bright and driven-filter cases.
+Omarchy's load exceeded 150; Windows was idle. All four experimental runs use Windows ngspice 47 and a 1200 user CPU-second job limit.
+The full thirteen-section plain voice uses D28's 20 ms held-key start, the original 10 us ramps and the study's 300 ms duration.
+The new before L3q collapses at 134.408 ms, VCO1 Q5, with an attempted step of 6.25e-19 s.
+It costs 224.016 child CPU seconds, accepts 514022 points, rejects 59647 or 10.397459 percent, and saves a minimum step of 0.003414 ps.
+This Windows result differs from the earlier completed omarchy L3q; only the new Windows reset numbers form the controlled comparison.
 
-The ring's only native card families are its D1S1555 and protection diodes and its level-1 CD4011 MOS stages; its two behavioural input fixtures are analytic.
-The audit lists every reachable card and expression, MOS regions and Meyer capacitances, and junction charge continuation points.
-The op-amp max/abs representation is an algebraically smooth softplus; it is absent from the ring, as are JFETs, BJTs and the photocoupler.
+VCO1 Q3's saved collector peak falls from 543.474 to 30.165 mA; VCO2 Q10's from 530.038 to 29.997 mA.
+Before peaks exceed the 100 mA rating by factors of 5.435 and 5.300, and the sheet's separate 200 mA peak rating by 2.717 and 2.650.
+Timing-capacitor discharge, measured from 90 to 10 percent with the timing resistance unchanged at 10 ohm, rises from median 147.387 to 1263.573 ns and 72.511 to 617.033 ns.
+The minimum accepted steps within 2 us of complete resets rise from 0.009701 to 17.788993 ps and 0.155626 to 19.754011 ps.
+Every complete reset is retained: 74 and 75 before, 160 each after. The common 80 to 120 ms window confirms the current and duration changes.
 
-Three diagnostic substitutions keep the same L6 options and fixture and leave every production card unchanged.
-The primitive smooth MOS substitute hits 120.028 CPU seconds and exits 137 before writing a transient plot or final counters; it is inconclusive.
-The diode-only substitute completes with 5.8824 percent rejected and preserves the ring's 44 crossings and 1.302565 V swing.
-The final smooth NAND substitute retains input loading and native protection, and completes with 44 crossings and a 1.302555 V swing.
-It rejects 21.0224 percent, so it does not remove the problem. Its different propagation and charge dynamics limit causal inference.
-No uniquely necessary faulty family is proved. The three family diagnostics have not identified a cause, so the brief's stop rule ends the experiments here.
+After L3q and L3h both complete 300 ms through D31's accepted transient operating-point fallback, including exactly its three failed-stage warnings and completion.
+They cost 357.031 and 284.469 child CPU seconds, accept 998719 and 716877 points, and reject 10.066474 and 13.936410 percent.
+Their global minimum steps are 1.924697 and 1.922959 ps. Hold voltage at 20 ms is 4.193254358 V in both; both start guards pass before key-on at 70.014 ms.
+After L4 fails during operating-point recovery, with no accepted transient point: “Timestep too small; initial timepoint: trouble with j2sk30agr-instance j_vco2_q12”.
+It costs 0.421875 child CPU seconds; its six rejected startup points provide no transient step trace or hold measurement.
+Historically, omarchy's L3h collapsed at 297.580 ms and L4 at 2.42679 ms, both at VCO1 Q5; those comparisons cross machines.
+Thus the tested L3q and L3h transient collapses disappear, but L4 remains a failed start. No solver choice or convergence proof is made.
 
-Ring D1 loads VCO1 pulse_drive and D8 loads VCO2's comparator, even when the mixer selects saws.
-The ring's ideal input sources omit that reciprocal loading, and the prescribed joined pitch chain omits the ring.
-Consequently these isolated tests do not settle the loaded VCO/ring interaction; no additional coupled experiment or remedy was attempted.
-
-For future study measures, take attack, decay and release crossings at EG2's VCA and VCF outputs and the relevant EG1 distribution nodes, preserving D28's start guards.
-Use VCO1 saw alone for output harmonics and aligned residual by setting VCO2's mixer level to zero while keeping its oscillator connected and running.
-Measure both VCO periods independently. Keep the beating two-VCO note as a musical case, not a single-period waveform or EG timing reference.
-These are proposals only. The main study, production settings, parts, cards, trims and lead-owned records are unchanged.
-
-Workspace formatting, Clippy and all 107 tests pass with REQUIRE_NGSPICE=1. Four standalone Rust tests and five Python tests pass; all twenty-nine complete saved plots verify. Production-source hashes are unchanged.
+All 31 device tests pass before and after. The rank and Cob targets remain unchanged; 2SC1685 hFE is 365.056 to 370.034 and 2SA564 hFE 372.430 to 377.694.
+Their Cob changes from 3.500498941 to 3.500430528 pF. Formatting, Clippy, five Python measurement tests and the exact D31 recovery guard test pass.
+Full workspace testing fails in esp_converter_tracks_from_the_hysteresis_boundary_to_the_manual_cv_range at 1150 Hz: the final CV windows differ by 1.363689 mV against a 1 mV settling guard.
+The ESP suite has seven passes and one failure; later suites were not reached. Its exact error is retained, and no ESP investigation or remedy follows.
+The experimental change and bounded evidence are committed. Lead-owned records, study constants and solver choices remain unchanged; work stops here.

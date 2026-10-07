@@ -162,7 +162,7 @@ The generic Q2SC1623, Q2SA812 and Q2SC644R gain, VBE, Cob and reverse-beta
 checks also pass. The complete [before](devices-before.log) and
 [after](devices-after.log) logs retain every measured value and test name.
 The generated [input diff](input-diff.txt) has only the four authorised
-parameters in the five inherited model cards. All sections, drawn parts,
+parameters in the five cards of the generic set. All sections, drawn parts,
 trims, options, source timing, other models and saved probes are identical.
 The 10 ohm timing resistors remain unchanged.
 
@@ -190,7 +190,14 @@ vectors to the saved endpoint, and checks step and counter records; it performs
 no simulation. All three saved plots have been verified. L4 has none.
 
 Formatting and workspace Clippy pass. The five Python measurement tests and
-the standalone Rust D31 guard test pass. Full workspace tests are still running
-through the shared slots. The lead-owned records, solver choice and constants
-are unchanged. There were exactly four experimental simulations, and no remedy
-followed L4's failure.
+the standalone Rust D31 guard test pass. Full workspace testing stops on
+`esp_converter_tracks_from_the_hysteresis_boundary_to_the_manual_cv_range`:
+`converter CV did not settle within 1 mV between integer-cycle windows: previous 8.419066156 V, final 8.417702468 V, difference -0.001363689 V`.
+The six earlier converter tones completed; the final 1150 Hz tone fails the settling
+guard. The ESP suite ends with seven passes and one failure after 1051.33 s
+wall time, including shared-slot waits. Later suites were not run by Cargo.
+The failed measurement is outside this bounded reset experiment; no rerun,
+investigation, target adjustment or ESP change follows it.
+The lead-owned records, solver choice and constants are unchanged. There were
+exactly four experimental simulations, besides required qualification and
+workspace tests. No remedy followed either failure. Retention is pending D38.
