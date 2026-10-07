@@ -1,0 +1,23 @@
+   Compiling ms20-lab v0.1.0 (/home/idlewile/Code/ms20-circuit-w-convergence/crates/ms20-lab)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.27s
+     Running tests/voice.rs (target/convergence/debug/deps/voice-be6be09f7e2d9cc1)
+
+running 15 tests
+test cable_reachability_adds_connected_modules_transitively_without_rail_connections ... ok
+test plain_voice_contains_exactly_the_twelve_sections_and_modulation_vca ... ok
+test voice_homotopy_gate_rejects_added_singular_matrix ... ok
+test voice_homotopy_gate_rejects_missing_fallback_completion ... ok
+test hold_voltage_measurement_requires_finite_complete_coverage ... ok
+test audio_conversion_and_wav_fail_on_invalid_data ... ok
+test voice_is_typed_once_and_has_only_the_drawn_normals_and_loads ... ok
+test voice_validation_rejects_nan_short_missing_coarse_and_wrong_rails ... ok
+test voice_homotopy_gate_accepts_only_ordered_completed_stages ... ok
+test voice_runner_fails_on_missing_ngspice ... ok
+test startup_requires_ten_cycles_within_point_one_percent_and_rejects_invalid_ramps ... ok
+test output_pitch_and_envelope_recover_a_known_modulated_carrier ... ok
+test both_envelopes_must_settle_before_the_second_key_press ... ok
+test periodic_pitch_recovers_a_complex_wave_with_extra_mean_crossings ... ok
+test typed_voice_joins_and_runs_five_ms_after_previous_note_release ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.54s
+

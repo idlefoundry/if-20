@@ -450,6 +450,106 @@ fn j2sk30agr_rank_admittance_and_capacitances() {
         2.6e-12,
     );
 }
+
+fn j2sk30a_leakage(j: &Jfet) {
+    let Some(ng) = plugin_kit_spice::for_test(j.name) else {
+        return;
+    };
+    // Toshiba 2SK30A.pdf, p. 1: IGSS magnitude at most 1 nA at VGS -30 V,
+    // VDS 0, TA 25 C. This is a maximum, not a typical IS or a forward-gate fit.
+    let p = run(
+        &ng,
+        &format!("Vd d 0 0\nVs s 0 0\nVg g 0 -30\nJtest d g s {}", j.name),
+        &["op"],
+    )
+    .remove(0);
+    bounded(
+        "2SK30A reverse gate leakage",
+        scalar(&p, "i(vg)"),
+        0.0,
+        1e-9,
+    );
+}
+
+fn j2sk30a_ohmic(j: &Jfet) {
+    let Some(ng) = plugin_kit_spice::for_test(j.name) else {
+        return;
+    };
+    // GS: 1 ohm at each terminal. Measure external-to-intrinsic voltage drops
+    // divided by the actual branch currents; neither target reads the model fields.
+    let p = run(
+        &ng,
+        &format!(
+            "Vd d 0 10\nVs s 0 0\nVg g 0 0\nJtest d g s {}\n.save all @jtest[vgs] @jtest[vgd] @jtest[id] @jtest[is]",
+            j.name
+        ),
+        &["op"],
+    )
+    .remove(0);
+    typical(
+        "2SK30A drain ohmic resistance assumption regression",
+        (scalar(&p, "v(d)") + scalar(&p, "v(@jtest[vgd])")) / scalar(&p, "i(@jtest[id])"),
+        1.0,
+        1e-4,
+    );
+    typical(
+        "2SK30A source ohmic resistance assumption regression",
+        (-scalar(&p, "v(@jtest[vgs])") - scalar(&p, "v(s)")) / -scalar(&p, "i(@jtest[is])"),
+        1.0,
+        1e-4,
+    );
+}
+
+fn j2sk30a_forward_gate_assumption(j: &Jfet) {
+    let Some(ng) = plugin_kit_spice::for_test(j.name) else {
+        return;
+    };
+    // GS: IS 1e-14 A per junction, fixed emission coefficient one in ngspice
+    // level 1. At 25 C, 1 mA shared by two junctions gives about 0.63295 V,
+    // plus 0.5 mV across each assumed 1 ohm terminal. No Toshiba forward curve exists.
+    let p = run(
+        &ng,
+        &format!("Vd d 0 0\nVs s 0 0\nIg 0 g 1m\nJtest d g s {}", j.name),
+        &["op"],
+    )
+    .remove(0);
+    typical(
+        "2SK30A forward gate voltage assumption regression",
+        scalar(&p, "v(g)"),
+        0.63345,
+        0.001,
+    );
+}
+
+#[test]
+fn j2sk30ao_reverse_gate_leakage_limit() {
+    j2sk30a_leakage(&dv::J2SK30AO);
+}
+
+#[test]
+fn j2sk30agr_reverse_gate_leakage_limit() {
+    j2sk30a_leakage(&dv::J2SK30AGR);
+}
+
+#[test]
+fn j2sk30ao_terminal_ohmic_assumptions() {
+    j2sk30a_ohmic(&dv::J2SK30AO);
+}
+
+#[test]
+fn j2sk30agr_terminal_ohmic_assumptions() {
+    j2sk30a_ohmic(&dv::J2SK30AGR);
+}
+
+#[test]
+fn j2sk30ao_forward_gate_assumption() {
+    j2sk30a_forward_gate_assumption(&dv::J2SK30AO);
+}
+
+#[test]
+fn j2sk30agr_forward_gate_assumption() {
+    j2sk30a_forward_gate_assumption(&dv::J2SK30AGR);
+}
 #[test]
 fn j2sk94_rank_admittance_and_capacitances() {
     // 2SK94-NEC.pdf, p. 1, Electrical Characteristics / IDSS Classification, TA 25 C:

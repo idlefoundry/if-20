@@ -7,8 +7,15 @@ const OVERSAMPLE: usize = 8;
 
 /// Reject partial, mismatched, non-finite or inadequately sampled transient results.
 pub fn validate(plot: &Plot, duration: f64) -> Result<(), String> {
+    validate_with_step(plot, duration, 2e-6)
+}
+
+pub fn validate_with_step(plot: &Plot, duration: f64, maximum_step: f64) -> Result<(), String> {
     if !duration.is_finite() || duration <= 0.0 {
         return Err("invalid transient duration".into());
+    }
+    if !maximum_step.is_finite() || maximum_step <= 0.0 {
+        return Err("invalid maximum step".into());
     }
     let time = plot.get("time").ok_or("missing time vector")?;
     if time.len() < 4 || time[0] != 0.0 || *time.last().ok_or("empty time")? < duration - 1e-12 {
@@ -24,9 +31,9 @@ pub fn validate(plot: &Plot, duration: f64) -> Result<(), String> {
     }
     if time
         .windows(2)
-        .any(|t| t[1] <= t[0] || t[1] - t[0] > 2e-6 * (1.0 + 1e-8))
+        .any(|t| t[1] <= t[0] || t[1] - t[0] > maximum_step * (1.0 + 1e-8))
     {
-        return Err("non-monotonic time or step above 2 us".into());
+        return Err("non-monotonic time or step above requested maximum".into());
     }
     Ok(())
 }
@@ -34,7 +41,16 @@ pub fn validate(plot: &Plot, duration: f64) -> Result<(), String> {
 /// Linear interpolation at 768 kHz, followed by a 513-tap Blackman low-pass at 44 kHz.
 /// The centered filter extends endpoints constantly, without moving the note in time.
 pub fn from_plot(plot: &Plot, node: &str, duration: f64) -> Result<Vec<f32>, String> {
-    validate(plot, duration)?;
+    from_plot_with_step(plot, node, duration, 2e-6)
+}
+
+pub fn from_plot_with_step(
+    plot: &Plot,
+    node: &str,
+    duration: f64,
+    maximum_step: f64,
+) -> Result<Vec<f32>, String> {
+    validate_with_step(plot, duration, maximum_step)?;
     let time = plot.get("time").ok_or("missing time")?;
     let voltage = plot
         .get(node)

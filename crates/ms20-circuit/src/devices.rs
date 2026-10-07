@@ -67,6 +67,28 @@ pub struct Jfet {
     pub pb: f64,
 }
 
+/// Optional ohmic terminal resistances, kept separate from the unchanged device cards.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct JfetOhmic {
+    pub rd: f64,
+    pub rs: f64,
+}
+
+/// GS: Toshiba's 2SK30A sheet does not specify or identify the separate ohmic resistances.
+/// One ohm per terminal represents finite contacts with little change to the qualified
+/// channel anchors. These values are assumptions, not a fit or a convergence guarantee.
+pub const J2SK30A_OHMIC: JfetOhmic = JfetOhmic { rd: 1.0, rs: 1.0 };
+
+impl Jfet {
+    /// Only the 2SK30A cards acquire ohmic resistances; other cards retain their defaults.
+    pub fn ohmic(&self) -> Option<JfetOhmic> {
+        match self.name {
+            "J2SK30AO" | "J2SK30AGR" => Some(J2SK30A_OHMIC),
+            _ => None,
+        }
+    }
+}
+
 /// An operational amplifier as a behavioural macromodel (mc-79's): a transconductance input
 /// stage limited to the slew rate, one dominant pole, an output that saturates `vsat_*` short
 /// of the rails, an output resistance, and the inputs' bias current.
@@ -239,6 +261,9 @@ pub const DIODES: &[&Diode] = &[&D1S1555, &DLED, &DAVALANCHE];
 
 /// 2SK30A O: the TR-808's IDSS / VTO squared method, with the MS-20's rank.
 /// PB 2 V is assumed; CGS/CGD are derived at the two distinct sheet biases.
+/// The associated ohmic resistances are GS. IS 1e-14 A is GS, qualified against the
+/// sheet's DS gate-leakage ceiling of 1 nA at VGS -30 V, VDS 0, TA 25 C.
+/// ngspice level 1 fixes gate emission coefficient at one; Toshiba gives no forward curve.
 pub const J2SK30AO: Jfet = Jfet {
     name: "J2SK30AO",
     vto: -1.0,

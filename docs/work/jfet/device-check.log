@@ -1,0 +1,68 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.26
+   Compiling serde_core v1.0.229
+   Compiling typenum v1.20.1
+   Compiling cfg-if v1.0.5
+   Compiling zmij v1.0.23
+   Compiling serde v1.0.229
+   Compiling const-oid v0.10.2
+   Compiling libc v0.2.190
+   Compiling hybrid-array v0.4.15
+   Compiling syn v3.0.6
+   Compiling libm v0.2.16
+   Compiling block-buffer v0.12.1
+   Compiling crypto-common v0.2.2
+   Compiling hashbrown v0.17.1
+   Compiling equivalent v1.0.2
+   Compiling serde_json v1.0.151
+   Compiling indexmap v2.14.2
+   Compiling digest v0.11.3
+   Compiling getrandom v0.4.3
+   Compiling rustix v1.1.5
+   Compiling itoa v1.0.18
+   Compiling cpufeatures v0.3.1
+   Compiling memchr v2.8.3
+   Compiling sha2 v0.11.0
+   Compiling serde_derive v1.0.229
+   Compiling linux-raw-sys v0.12.1
+   Compiling bitflags v2.13.2
+   Compiling plugin-kit-spice v0.2.0 (https://github.com/idlefoundry/plugin-kit?rev=15e79be7117aa4a047205c07d2a3fed2344bc30e#15e79be7)
+   Compiling once_cell v1.21.4
+   Compiling fastrand v2.5.0
+   Compiling ms20-circuit v0.1.0 (/home/idlewile/Code/ms20-circuit-w-jfet/crates/ms20-circuit)
+   Compiling tempfile v3.27.0
+   Compiling ms20-lab v0.1.0 (/home/idlewile/Code/ms20-circuit-w-jfet/crates/ms20-lab)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.94s
+     Running tests/devices.rs (target/debug/deps/devices-e0bb0ae4ffccc550)
+
+running 8 tests
+2SK30A reverse gate leakage: 6.001999999992309e-11
+2SK30A reverse gate leakage: 6.001999999992309e-11
+test j2sk30agr_reverse_gate_leakage_limit ... ok
+test j2sk30ao_reverse_gate_leakage_limit ... ok
+2SK30A forward gate voltage assumption regression: 6.334438929563972e-1
+2SK30A drain ohmic resistance assumption regression: 9.999999999997283e-test j2sk30agr_forward_gate_assumption ... 1ok
+
+2SK30A source ohmic resistance assumption regression: 1e0
+test j2sk30ao_terminal_ohmic_assumptions ... ok
+2SK30A forward gate voltage assumption regression: 6.334438929563972e-1
+test j2sk30ao_forward_gate_assumption ... ok
+JFET IDSS rank: 4.590102317127531e-3
+JFET yfs at zero VGS: 4.144984496784563e-3
+JFET VGS(off) magnitude: 2.1997169628983344e0
+JFET Ciss at sheet bias: 8.199999989587017e-12
+JFET Crss at sheet bias: 2.5999999865498605e-12
+test j2sk30agr_rank_admittance_and_capacitances ... ok
+2SK30A drain ohmic resistance assumption regression: 9.9999999999994e-1
+2SK30A source ohmic resistance assumption regression: 1.0000000000000007e0
+test j2sk30agr_terminal_ohmic_assumptions ... ok
+JFET IDSS rank: 9.70167669702704e-4
+JFET yfs at zero VGS: 1.938420565409584e-3
+JFET VGS(off) magnitude: 9.898636207095455e-1
+JFET Ciss at sheet bias: 8.199999989560397e-12
+JFET Crss at sheet bias: 2.5999999865498605e-12
+test j2sk30ao_rank_admittance_and_capacitances ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 23 filtered out; finished in 0.79s
+

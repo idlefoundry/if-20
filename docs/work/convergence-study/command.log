@@ -1,0 +1,6 @@
+   Compiling ms20-lab v0.1.0 (/home/idlewile/Code/ms20-circuit-w-convergence/crates/ms20-lab)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.03s
+     Running `target/convergence/debug/ms20-lab convergence docs/work/convergence-study`
+Study plain: SolverOptions { method: Gear, reltol: 0.001, trtol: 7.0, maximum_step_seconds: 4e-6 }, docs/work/convergence-study/L0-plain
+Study lp-oscillation: SolverOptions { method: Gear, reltol: 0.001, trtol: 7.0, maximum_step_seconds: 4e-6 }, docs/work/convergence-study/L0-lp-oscillation
+fewer than five pitch periods

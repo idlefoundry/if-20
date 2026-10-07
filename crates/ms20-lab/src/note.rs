@@ -1,5 +1,5 @@
-//! Measured, CPU-bounded first note. Defaults are not a convergence study.
-use crate::{audio, measurements, voice};
+//! CPU-bounded note rendering with the solver settings recorded in each run.
+use crate::{audio, convergence::SolverOptions, measurements, voice};
 use plugin_kit_spice::{Ngspice, Plot};
 use serde_json::{Value, json};
 use std::{path::Path, process::Command, time::Instant};
@@ -64,6 +64,22 @@ pub fn measure(
     cpu_limit: u64,
     out: &Path,
 ) -> Result<(Plot, Value), String> {
+    measure_with_options(ng, setup, duration, cpu_limit, out, None)
+}
+
+pub fn measure_with_options(
+    ng: &Ngspice,
+    setup: &voice::Setup,
+    duration: f64,
+    cpu_limit: u64,
+    out: &Path,
+    options: Option<SolverOptions>,
+) -> Result<(Plot, Value), String> {
+    let statement = options
+        .map(SolverOptions::statement)
+        .transpose()?
+        .unwrap_or_else(|| voice::OPTIONS.into());
+    let maximum_step = options.map_or(2e-6, |o| o.maximum_step_seconds);
     let uptime_before = command("uptime", &[])?;
     let load = std::fs::read_to_string("/proc/loadavg").map_err(|e| e.to_string())?;
     let load: f64 = load
@@ -83,13 +99,15 @@ pub fn measure(
         "ngspice": ng.version, "ngspice_path": ng.path,
         "machine": {"hostname": command("hostname", &[])?, "kernel": command("uname", &["-a"])?, "cpu": std::fs::read_to_string("/proc/cpuinfo").map_err(|e| e.to_string())?.lines().find_map(|s| s.strip_prefix("model name").and_then(|s| s.split_once(':')).map(|(_,s)|s.trim().to_owned())).ok_or("missing CPU model")?},
         "settings_source": "git show 2c66ae6:crates/ms20-lab/src/blocks/voice.rs; Controls::default and Trims::default, with key timing measured here",
-        "setup": setup, "cables": [], "sections": voice::SECTIONS.iter().map(|s|s.id()).collect::<Vec<_>>(),
-        "omitted_sections": ["noise", "sample-and-hold", "modulation VCA", "wheel"],
-        "omitted_voice_load": "modulation VCA control input on EG1's J15 distribution branch; J15 has no normal contact",
+        "setup": setup, "cables": [], "sections": voice::sections(&[])?.iter().map(|s|s.id()).collect::<Vec<_>>(),
+        "section_selection": "D29: the twelve voice sections plus the permanently connected modulation VCA; cable reachability adds sections for later documented patches",
+        "omitted_sections": ["noise", "sh", "wheel", "esp", "power"],
+        "noise": null,
+        "eg1_load": "modulation VCA control input on EG1's J15 distribution branch; J15 has no normal contact",
         "output": "signal_output, the volume wiper; loaded by R42 and R47, 4.7k into virtual grounds; no external load",
         "duration_seconds": duration, "cpu_limit_seconds": cpu_limit,
-        "options": voice::OPTIONS, "temperature_celsius": 25, "maximum_step_seconds": 2e-6,
-        "initial_state": "D23: operating point with the note's key held; release begins at 10 us and completes at 20 us; no .ic or UIC",
+        "options": statement, "solver": options, "temperature_celsius": 25, "maximum_step_seconds": maximum_step,
+        "initial_state": "D28: previous note held from 0 to 20 ms of transient; release completes at 20.010 ms; settling measured after release; no .ic or UIC",
         "startup_kicks": {"amplitude_amperes": 1e-6, "vco_start_seconds": setup.vco_kick_seconds, "rise_seconds": 10e-6, "plateau_seconds": 10e-6, "fall_seconds": 10e-6, "nodes": ["vco1_ramp", "vco2_ramp"], "mg_kick": false},
         "ideal_rails_volts": {"vp": 15, "vn": -15, "raw": 18},
         "sample_rate_hz": audio::RATE, "volts_per_sample_unit": 1,
@@ -101,10 +119,17 @@ pub fn measure(
         out.display()
     );
     let start = Instant::now();
-    let result = voice::run(ng, setup, duration, &out, cpu_limit);
+    let deck = voice::deck_for_duration(setup, duration)?.replacen(voice::OPTIONS, &statement, 1);
+    let result = voice::run_deck(ng, &deck, duration, maximum_step, &out, cpu_limit);
     info["wall_seconds"] = json!(start.elapsed().as_secs_f64());
     info["uptime_after"] = json!(command("uptime", &[])?);
     let log = std::fs::read_to_string(out.join("ngspice.log")).map_err(|e| e.to_string())?;
+    info["operating_point"] = match voice::validate_log(&log) {
+        Ok(path) => {
+            json!({"path": path, "policy": "D31: exact ordered homotopy completing normally"})
+        }
+        Err(error) => json!({"error": error}),
+    };
     let stats = statistics(&log);
     info["ngspice_statistics"] = stats.clone();
     info["analysis_cpu_seconds"] = stats["Total analysis time (seconds)"].clone();
@@ -122,6 +147,7 @@ pub fn measure(
             {
                 info["partial_time_steps"] =
                     time_steps(plot).unwrap_or_else(|e| json!({"error":e}));
+                info["previous_note"] = previous_note(plot);
             }
             write_json(&out.join("settings.json"), &info)?;
             return Err(error);
@@ -150,10 +176,23 @@ pub fn measure(
     };
     info["cpu_seconds_per_audio_second"] = json!(cpu / duration);
     info["time_steps"] = time_steps(&plot)?;
+    info["previous_note"] = previous_note(&plot);
     info["status"] = json!("complete");
     write_json(&out.join("settings.json"), &info)?;
     eprintln!("{duration} s finished: {cpu:.3} CPU s, {accepted} accepted timepoints");
     Ok((plot, info))
+}
+
+fn previous_note(plot: &Plot) -> Value {
+    let voltage = measurements::voltage_at(plot, "keyboard_key_storage", voice::PREVIOUS_NOTE_HOLD);
+    match voltage {
+        Ok(v) => {
+            json!({"hold_capacitor_node":"keyboard_key_storage", "measured_at_seconds":voice::PREVIOUS_NOTE_HOLD, "hold_capacitor_volts":v})
+        }
+        Err(error) => {
+            json!({"hold_capacitor_node":"keyboard_key_storage", "measured_at_seconds":voice::PREVIOUS_NOTE_HOLD, "error":error})
+        }
+    }
 }
 
 pub fn prefix(out: &Path) -> Result<(), String> {
@@ -163,12 +202,28 @@ pub fn prefix(out: &Path) -> Result<(), String> {
         key_on_seconds: 10.0,
         ..Default::default()
     };
-    measure(&ng, &setup, 0.005, 120, &out.join("5ms"))?;
-    measure(&ng, &setup, 0.05, 120, &out.join("50ms"))?;
+    measure(
+        &ng,
+        &setup,
+        voice::GATE_DURATION,
+        120,
+        &out.join("25ms-gate"),
+    )?;
+    measure(
+        &ng,
+        &setup,
+        voice::PREVIOUS_NOTE_RELEASED + 0.05,
+        120,
+        &out.join("startup"),
+    )?;
     Ok(())
 }
 
 pub fn execute(out: &Path) -> Result<(), String> {
+    execute_with_options(out, None)
+}
+
+pub fn execute_with_options(out: &Path, options: Option<SolverOptions>) -> Result<(), String> {
     let ng = Ngspice::find().map_err(|e| e.to_string())?;
     std::fs::create_dir(out).map_err(|e| format!("fresh output directory: {e}"))?;
     let out = out.canonicalize().map_err(|e| e.to_string())?;
@@ -176,20 +231,29 @@ pub fn execute(out: &Path) -> Result<(), String> {
     // but commit only the decks, logs, settings and exported audio.
     std::fs::write(out.join(".gitignore"), "*.raw\nngspice-bounded.sh\n")
         .map_err(|e| e.to_string())?;
-    let mut summary = json!({"status":"running", "runs":[], "settings_source":"Controls::default() at 2c66ae6", "auxiliary_sections_pending":true});
+    let mut summary = json!({"status":"running", "runs":[], "settings_source":"Controls::default() at 2c66ae6", "auxiliary_sections_pending":false, "solver":options});
     write_json(&out.join("note.json"), &summary)?;
     let result = (|| -> Result<(), String> {
         let mut setup = voice::Setup {
             key_on_seconds: 10.0,
             ..Default::default()
         };
-        let (_, first) = measure(&ng, &setup, 0.005, 120, &out.join("5ms"))?;
+        let (_, first) = measure_with_options(
+            &ng,
+            &setup,
+            voice::GATE_DURATION,
+            120,
+            &out.join("25ms-gate"),
+            options,
+        )?;
         summary["runs"]
             .as_array_mut()
             .ok_or("run array")?
             .push(first);
         write_json(&out.join("note.json"), &summary)?;
-        let (mut plot, second) = measure(&ng, &setup, 0.05, 120, &out.join("50ms"))?;
+        let startup_end = voice::PREVIOUS_NOTE_RELEASED + 0.05;
+        let (mut plot, second) =
+            measure_with_options(&ng, &setup, startup_end, 120, &out.join("startup"), options)?;
         summary["runs"]
             .as_array_mut()
             .ok_or("run array")?
@@ -199,23 +263,31 @@ pub fn execute(out: &Path) -> Result<(), String> {
             json!({"node":name,"first_volts":y[0],"last_volts":y[y.len()-1],"minimum_volts":y.iter().copied().fold(f64::INFINITY,f64::min),"maximum_volts":y.iter().copied().fold(f64::NEG_INFINITY,f64::max)})
         }).collect();
         summary["startup_observations"] = json!(observations);
-        let mut measured_until = 0.05;
+        let mut measured_until = startup_end;
         for (i, node) in ["vco1_ramp", "vco2_ramp"].into_iter().enumerate() {
             let time = plot.vec("time");
-            let a = time.partition_point(|t| *t < 0.04);
+            let a = time.partition_point(|t| *t < startup_end - 0.01);
             let y = &plot.vec(node)[a..];
             let swing = y.iter().copied().fold(f64::NEG_INFINITY, f64::max)
                 - y.iter().copied().fold(f64::INFINITY, f64::min);
             // A full last 10 ms within 1 uV identifies equilibrium, rather
             // than merely failing the ten-cycle frequency requirement.
             if swing < 1e-6 {
-                setup.vco_kick_seconds[i] = Some(0.05002);
+                setup.vco_kick_seconds[i] = Some(startup_end + 20e-6);
             }
         }
         if setup.vco_kick_seconds.iter().any(Option::is_some) {
-            let (kicked, info) = measure(&ng, &setup, 0.1, 120, &out.join("startup-kicked"))?;
+            let kicked_end = voice::PREVIOUS_NOTE_RELEASED + 0.1;
+            let (kicked, info) = measure_with_options(
+                &ng,
+                &setup,
+                kicked_end,
+                120,
+                &out.join("startup-kicked"),
+                options,
+            )?;
             plot = kicked;
-            measured_until = 0.1;
+            measured_until = kicked_end;
             summary["runs"]
                 .as_array_mut()
                 .ok_or("run array")?
@@ -231,7 +303,8 @@ pub fn execute(out: &Path) -> Result<(), String> {
         summary["setup"] = json!(setup);
         summary["full_note_cpu_limit_seconds"] = json!(cpu_limit);
         write_json(&out.join("note.json"), &summary)?;
-        let (plot, full) = measure(&ng, &setup, duration, cpu_limit, &out.join("full"))?;
+        let (plot, full) =
+            measure_with_options(&ng, &setup, duration, cpu_limit, &out.join("full"), options)?;
         summary["runs"]
             .as_array_mut()
             .ok_or("run array")?
@@ -243,7 +316,14 @@ pub fn execute(out: &Path) -> Result<(), String> {
         if ready >= setup.key_on_seconds {
             return Err("key pressed before both startup conditions were met".into());
         }
-        export_audio(&plot, &setup, duration, &out, &mut summary)?;
+        export_audio(
+            &plot,
+            &setup,
+            duration,
+            &out,
+            &mut summary,
+            options.map_or(2e-6, |o| o.maximum_step_seconds),
+        )?;
         Ok(())
     })();
     summary["status"] = json!(if result.is_ok() { "complete" } else { "failed" });
@@ -261,8 +341,9 @@ fn export_audio(
     duration: f64,
     out: &Path,
     summary: &mut Value,
+    maximum_step: f64,
 ) -> Result<(), String> {
-    let samples = audio::from_plot(plot, "signal_output", duration)?;
+    let samples = audio::from_plot_with_step(plot, "signal_output", duration, maximum_step)?;
     let start = setup.key_on_seconds + 0.2;
     let end = setup.key_on_seconds + 0.45;
     let (cross_hz, spread, cross_periods) = audio::pitch(&samples, start, end)?;
@@ -332,8 +413,13 @@ pub fn analyse(out: &Path) -> Result<(), String> {
     if plots.len() != 1 {
         return Err("missing full transient".into());
     }
-    voice::validate(&plots[0], duration)?;
-    export_audio(&plots[0], &setup, duration, out, &mut summary)?;
+    let maximum_step = summary["runs"]
+        .as_array()
+        .and_then(|r| r.last())
+        .and_then(|r| r["maximum_step_seconds"].as_f64())
+        .ok_or("missing full-run maximum step")?;
+    voice::validate_with_step(&plots[0], duration, maximum_step)?;
+    export_audio(&plots[0], &setup, duration, out, &mut summary, maximum_step)?;
     summary["analysis_commit"] = json!(command("git", &["rev-parse", "HEAD"])?);
     summary["analysis_created_utc"] = json!(command("date", &["-u", "+%Y-%m-%dT%H:%M:%SZ"])?);
     write_json(&path, &summary)?;
@@ -343,10 +429,17 @@ pub fn analyse(out: &Path) -> Result<(), String> {
 fn write_timing(path: &Path, summary: &Value) -> Result<(), String> {
     use std::fmt::Write;
     let mut text = String::from(
-        "# Typed voice timing\n\nThese are first-run measurements, at ngspice's default tolerances with Gear order 2\nand a 2 us maximum step, at 25 degrees Celsius. The operating point has no .ic\nor UIC. Each run uses plugin-kit-spice's four slots and shared timing lock.\n\n",
+        "# Typed voice timing\n\nThese measurements use the solver setting recorded below, at 25 degrees Celsius.\nThe operating point has no .ic or UIC. Each run uses plugin-kit-spice's four slots and shared timing lock.\n\n",
     );
     if let Some(runs) = summary["runs"].as_array() {
         if let Some(run) = runs.first() {
+            writeln!(
+                text,
+                "Solver statement: `{}`; maximum step {} s.\n",
+                run["options"].as_str().unwrap_or("missing"),
+                run["maximum_step_seconds"]
+            )
+            .expect("write a string");
             writeln!(
                 text,
                 "The machine is {}, {}. The simulator is {}.\n",
@@ -376,7 +469,7 @@ fn write_timing(path: &Path, summary: &Value) -> Result<(), String> {
     }
     if !summary["full_run_startup"].is_null() {
         let startup = &summary["full_run_startup"];
-        writeln!(text,"\nD23 starts the operating point with the note's key held, releasing it from\n10 to 20 us. VCO1 and VCO2 meet their ten-cycle 0.1 percent period limits\nat {} s and {} s. EG1 and EG2 complete their 10 ms settling confirmations\nat {} s and {} s. The key is pressed at {} s and held for 0.5 s.\n",startup["oscillators"]["vco1_ramp"]["condition_met_at_seconds"],startup["oscillators"]["vco2_ramp"]["condition_met_at_seconds"],startup["envelopes"]["eg1"]["condition_met_at_seconds"],startup["envelopes"]["eg2"]["condition_met_at_seconds"],summary["setup"]["key_on_seconds"]).expect("write a string");
+        writeln!(text,"\nD28 holds the previous note from 0 to 20 ms of transient, releasing it from\n20.000 to 20.010 ms. Settling is measured after release. VCO1 and VCO2\nmeet their ten-cycle 0.1 percent period limits at {} s and {} s. EG1 and EG2\ncomplete their 10 ms settling confirmations at {} s and {} s. The key is\npressed at {} s and held for 0.5 s. C6 at 20 ms is {} V.\n",startup["oscillators"]["vco1_ramp"]["condition_met_at_seconds"],startup["oscillators"]["vco2_ramp"]["condition_met_at_seconds"],startup["envelopes"]["eg1"]["condition_met_at_seconds"],startup["envelopes"]["eg2"]["condition_met_at_seconds"],summary["setup"]["key_on_seconds"],summary["runs"].as_array().and_then(|r| r.last()).map(|r| &r["previous_note"]["hold_capacitor_volts"]).unwrap_or(&Value::Null)).expect("write a string");
     }
     if !summary["output_pitch"].is_null() {
         writeln!(text,"\nOutput pitch is {} Hz by normalised autocorrelation. VCO1 and VCO2\nare {} Hz and {} Hz. Output attack from 10 to 90 percent is {} s,\ndecay toward sustain is {} s, and release from 90 to 10 percent is {} s.\nThe 60 dB release cutoff is {} s after key-off, using one-period centred\nRMS with {} s resolution. The WAV lasts {} s. This is shorter than the\nsimulated duration because the full tail verifies that the cutoff stays\nbelow its threshold. The processing rate uses simulated duration.\n",summary["output_pitch"]["frequency_hz"],summary["vco1_ramp"]["frequency_hz"],summary["vco2_ramp"]["frequency_hz"],summary["envelope"]["attack_10_to_90_seconds"],summary["envelope"]["decay_to_within_10_percent_of_sustain_seconds"],summary["envelope"]["release_90_to_10_seconds"],summary["envelope"]["release_60_db_after_key_off_seconds"],summary["envelope"]["resolution_seconds"],summary["exported_duration_seconds"]).expect("write a string");
@@ -390,6 +483,6 @@ fn write_timing(path: &Path, summary: &Value) -> Result<(), String> {
             .unwrap_or("The full note and audio measurements completed.")
     )
     .expect("write a string");
-    text.push_str("\nThe output directory retains each exact executable deck, ngspice log and settings.\nThe rawfiles remain locally for diagnosis. KLM-128's noise, sample-and-hold,\nmodulation VCA and wheel are pending transcription; the other twelve sections\njoin as wired. The absent modulation VCA omits its EG1 control-branch load.\nThe headphones' R42 and R47 loads are present.\n");
+    text.push_str("\nThe output directory retains each exact executable deck, ngspice log and settings.\nThe rawfiles remain locally for diagnosis. D29 includes the twelve voice sections\nand KLM-128's modulation VCA, whose R22 loads EG1's J15 distribution branch.\nJ15 has no normal contact. Noise, sample-and-hold and wheel are unconnected\nand are excluded. The headphones' R42 and R47 loads are present.\n");
     std::fs::write(path, text).map_err(|e| e.to_string())
 }

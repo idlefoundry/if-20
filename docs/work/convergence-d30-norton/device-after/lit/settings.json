@@ -1,0 +1,13 @@
+{
+  "machine": "omarchy",
+  "ngspice": "ngspice-47",
+  "stage": "after",
+  "test": "htv_photocoupler_retained_light_and_memory_assumptions",
+  "cpu_limit_seconds": 120,
+  "limit_source": "ulimit -t inherited from cargo test by each ngspice process; kit owns slots and timing lock",
+  "original_cache": "target/convergence/d30-norton-device-after/def9e86c413d57b956543e779999fb98f34a145cbfc114b422cd6de2518f5ee3",
+  "measured": {
+    "conductance_siemens": 0.00033283651976101573,
+    "light_state": 0.999999995
+  }
+}

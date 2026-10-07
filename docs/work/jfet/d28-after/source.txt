@@ -1,0 +1,2 @@
+/home/idlewile/Code/ms20-circuit-w-jfet/docs/work/convergence-d28/gate/circuit.cir
+Machine: omarchy. Simulator: ngspice 47. Only save vectors and the two 2SK30A model cards change.

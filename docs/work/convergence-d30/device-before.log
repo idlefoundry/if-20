@@ -1,0 +1,11 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running tests/devices.rs (target/convergence/debug/deps/devices-e0bb0ae4ffccc550)
+
+running 1 test
+illuminated conductance assumption regression: 3.333433333335667e-4
+dark conductance assumption regression: 1.0102982908532989e-8
+20 ms optical state assumption regression: 2.4180032548940105e-4
+test htv_photocoupler_retained_light_and_memory_assumptions ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 24 filtered out; finished in 0.03s
+

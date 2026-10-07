@@ -1,0 +1,10 @@
+Reusing docs/work/convergence-driven-study/L0-plain
+Reusing docs/work/convergence-driven-study/L0-bright
+Study lp-driven: SolverOptions { method: Gear, reltol: 0.001, trtol: 7.0, maximum_step_seconds: 4e-6 }, docs/work/convergence-driven-study/L0-lp-driven
+Study plain: SolverOptions { method: Gear, reltol: 0.001, trtol: 7.0, maximum_step_seconds: 2e-6 }, docs/work/convergence-driven-study/L1-plain
+Study bright: SolverOptions { method: Gear, reltol: 0.001, trtol: 7.0, maximum_step_seconds: 2e-6 }, docs/work/convergence-driven-study/L1-bright
+Study lp-driven: SolverOptions { method: Gear, reltol: 0.001, trtol: 7.0, maximum_step_seconds: 2e-6 }, docs/work/convergence-driven-study/L1-lp-driven
+Study plain: SolverOptions { method: Gear, reltol: 0.0001, trtol: 7.0, maximum_step_seconds: 2e-6 }, docs/work/convergence-driven-study/L2-plain
+Study bright: SolverOptions { method: Gear, reltol: 0.0001, trtol: 7.0, maximum_step_seconds: 2e-6 }, docs/work/convergence-driven-study/L2-bright
+Study lp-driven: SolverOptions { method: Gear, reltol: 0.0001, trtol: 7.0, maximum_step_seconds: 2e-6 }, docs/work/convergence-driven-study/L2-lp-driven
+unaccepted voice diagnostic: doAnalyses: TRAN:  Timestep too small; time = 0.231022, timestep = 2.5e-18: trouble with j2sk30agr-instance j_keyboard_j23

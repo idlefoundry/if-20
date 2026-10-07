@@ -1,0 +1,46 @@
+{
+  "start_guard_passes": false,
+  "startup": {
+    "Err": "vco2_ramp is not steady over ten cycles: mean-period spread 0.0008063319239204336, cycle-to-cycle change 0.001086326327766285"
+  },
+  "measures": {
+    "Ok": {
+      "vco_periods_seconds": [
+        0.0009073677552371553,
+        0.0004545704203064259
+      ],
+      "output_period_seconds": null,
+      "output_primary_period_seconds": 0.0009073677552371553,
+      "envelope": {
+        "method": "centred one-period RMS, local mean removed",
+        "resolution_seconds": 0.00090625,
+        "peak_rms_volts": 0.039652023953741206,
+        "sustain_rms_volts": 0.00465065928056688,
+        "sustain_to_peak": 0.1172868069986144,
+        "attack_10_to_90_seconds": 0.0046708385743622904,
+        "attack_10_percent_at_seconds": 0.0852813429830963,
+        "attack_90_percent_at_seconds": 0.08995218155745859,
+        "decay_to_within_10_percent_of_sustain_seconds": 0.047091172553174826,
+        "decay_note": "Measured from output envelope peak.",
+        "release_90_to_10_seconds": 0.0012264053968946143,
+        "release_60_db_after_key_off_seconds": 0.01204849999999999,
+        "export_end_seconds": 0.2020625,
+        "threshold_60_db_rms_volts": 0.000039652023953741205
+      },
+      "harmonics_db_volts": [
+        -51.16595494983841,
+        -40.38756332095303,
+        -54.874427543264275,
+        -48.03251557332216,
+        -63.49947234731863,
+        -54.743794794409666,
+        -67.67685788674713,
+        -60.86430405788516,
+        -75.24962803561041,
+        -62.00109567161859
+      ]
+    }
+  },
+  "hold_capacitor_at_20_ms_volts": 4.193254589346267,
+  "analysis_commit": "35e6edfcb2a939397b4a4a2f3f049d2471026746"
+}
