@@ -111,6 +111,10 @@ pub const BASELINE: SolverOptions = SolverOptions {
     ..LADDER[3]
 };
 pub const BASELINE_INDEX: usize = 5;
+/// No selectable rung completes every calibrated case with its start guards.
+pub const REFERENCE_OPTIONS: Option<SolverOptions> = None;
+/// No selectable rung completes every case with the preview's start guards.
+pub const PREVIEW_OPTIONS: Option<SolverOptions> = None;
 #[derive(Debug, Clone, Copy, Serialize)]
 pub struct Rung {
     pub label: &'static str,
@@ -185,11 +189,7 @@ impl Case {
             Self::Plain => (),
             Self::SingleVco => setup.panel.mixer_two = 0.,
             Self::SelfOscillating => {
-                setup.panel.mixer_one = 0.;
-                setup.panel.mixer_two = 0.;
-                setup.panel.high_pass.cutoff = 0.5;
-                setup.panel.low_pass.cutoff = 0.5;
-                setup.panel.low_pass.peak = 1.;
+                setup.panel = crate::calibrate::panel(crate::calibrate::Procedure::LowPass);
             }
             Self::DrivenLowPass => {
                 setup.panel.waveform_one = WaveformOne::Saw;
@@ -415,6 +415,45 @@ pub fn output_period(
 
 /// Ten absolute harmonic amplitudes in dB re 1 V. Integrate exactly twenty
 /// periods on a common 8192-point phase grid, without amplitude normalisation.
+/// Factory self-oscillation requires the calibration's twenty steady native
+/// cycles. Spectral leakage from a drifting DC level is not a period.
+pub fn filter_period_measure(
+    plot: &Plot,
+    start: f64,
+    end: f64,
+    driving_frequency: f64,
+) -> Result<OutputPeriod, String> {
+    crate::power::validate_plots(std::slice::from_ref(plot), 1)?;
+    if !plot.complex.is_empty() {
+        return Err("filter period requires native real transient data".into());
+    }
+    if !driving_frequency.is_finite() || driving_frequency <= 0. {
+        return Err("invalid filter comparison frequency".into());
+    }
+    let native = Plot {
+        name: "native low-pass period".into(),
+        names: vec!["time".into(), "v(signal_output)".into()],
+        real: vec![
+            plot.get("time").ok_or("missing filter time")?.to_vec(),
+            plot.get("lp_out")
+                .ok_or("missing low-pass output")?
+                .to_vec(),
+        ],
+        complex: vec![],
+    };
+    let reading =
+        crate::calibrate::frequency(&native, start, end).map_err(|e| format!("lp_out: {e}"))?;
+    Ok(OutputPeriod {
+        period_seconds: 1. / reading.hz,
+        frequency_hz: reading.hz,
+        frequency_over_vco1: reading.hz / driving_frequency,
+        method: format!(
+            "native lp_out {}; {} complete cycles; maximum relative period spread {:.12e}",
+            reading.crossing_method, reading.cycles, reading.period_spread
+        ),
+    })
+}
+
 pub fn harmonics(samples: &[f32], start: f64, frequency: f64) -> Result<[f64; 10], String> {
     if !frequency.is_finite() || frequency <= 0. {
         return Err("invalid harmonic frequency".into());
@@ -664,17 +703,16 @@ pub fn measure(
     } else {
         vec![]
     };
-    let output_period_check = if matches!(case, Case::DrivenLowPass | Case::SelfOscillating) {
-        let filter_samples;
-        let period_samples = if case == Case::SelfOscillating {
-            filter_samples =
-                audio::from_plot_with_step(plot, "lp_out", DURATION, options.maximum_step_seconds)?;
-            &filter_samples
-        } else {
-            &samples
-        };
+    let output_period_check = if case == Case::SelfOscillating {
+        Some(filter_period_measure(
+            plot,
+            start,
+            end,
+            1. / vco_periods_seconds[0],
+        )?)
+    } else if case == Case::DrivenLowPass {
         Some(output_period_measure(
-            period_samples,
+            &samples,
             start,
             end,
             1. / vco_periods_seconds[0],
@@ -699,6 +737,9 @@ pub fn measure(
         }
     }
     let harmonics_db_volts = if case.measures_audio() {
+        if start + 20. * primary > end {
+            return Err("fewer than twenty steady harmonic periods".into());
+        }
         Some(harmonics(&samples, start, 1. / primary)?)
     } else {
         None

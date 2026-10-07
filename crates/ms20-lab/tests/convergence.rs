@@ -58,13 +58,10 @@ fn study_cases_keep_the_connected_voice_and_d28_start() {
         (1., 0.5)
     );
     assert_eq!((setup.panel.mixer_one, setup.panel.mixer_two), (0., 0.));
-    assert_eq!(
-        setup.panel.waveform_one,
-        ms20_circuit::panel::WaveformOne::Saw
-    );
     let factory = ms20_lab::calibrate::panel(ms20_lab::calibrate::Procedure::LowPass);
     assert_eq!(setup.panel.high_pass, factory.high_pass);
     assert_eq!(setup.panel.low_pass, factory.low_pass);
+    assert_eq!(setup.panel, factory);
     let single = Case::SingleVco.setup();
     assert_eq!((single.panel.mixer_one, single.panel.mixer_two), (1., 0.));
     assert_eq!(single.trims, ms20_circuit::Trims::FACTORY);
@@ -656,4 +653,70 @@ fn a_cpu_limited_rung_requires_cpu_and_exit_evidence_and_no_simulator_error() {
     ] {
         assert!(!convergence::cpu_limit_reached(status, cpu, 1200, log));
     }
+}
+
+#[test]
+fn filter_period_requires_twenty_native_cycles_and_rejects_drift_nan_short_and_missing_data() {
+    let time: Vec<f64> = (0..=150_000).map(|i| i as f64 * 2e-6).collect();
+    let values: Vec<f64> = time
+        .iter()
+        .map(|t| 0.3 + 0.02 * (std::f64::consts::TAU * 500. * t).sin())
+        .collect();
+    let plot = plugin_kit_spice::Plot {
+        name: "low-pass period".into(),
+        names: vec!["time".into(), "v(lp_out)".into()],
+        real: vec![time, values],
+        complex: vec![],
+    };
+    let reading =
+        convergence::filter_period_measure(&plot, 0.13, 0.185, 523.25).expect("native cycles");
+    assert!((reading.frequency_hz - 500.).abs() < 1e-8);
+    for bad in 0..7 {
+        let mut candidate = plot.clone();
+        match bad {
+            0 => {
+                candidate.real[1] = candidate.real[0]
+                    .iter()
+                    .map(|t| 0.3 * (-t / 0.1).exp())
+                    .collect()
+            }
+            1 => candidate.real[1][100] = f64::NAN,
+            2 => {
+                candidate.real[1].pop();
+            }
+            3 => candidate.names[1] = "missing".into(),
+            4 => {
+                for v in &mut candidate.real {
+                    v.truncate(1000);
+                }
+            }
+            5 => candidate.real[0][100] = candidate.real[0][99],
+            _ => candidate.complex = vec![vec![(f64::NAN, 0.)]; 2],
+        }
+        assert!(
+            convergence::filter_period_measure(&candidate, 0.13, 0.185, 523.25).is_err(),
+            "guard {bad}"
+        );
+    }
+    assert!(convergence::filter_period_measure(&plot, 0.13, 0.15, 523.25).is_err());
+    assert!(convergence::filter_period_measure(&plot, 0.13, 0.185, f64::NAN).is_err());
+}
+
+#[test]
+fn note_defaults_require_proved_reference_and_preview_choices_before_creating_output() {
+    assert!(convergence::REFERENCE_OPTIONS.is_none());
+    assert!(convergence::PREVIEW_OPTIONS.is_none());
+    let root = tempfile::tempdir().expect("note guard");
+    let output = root.path().join("note");
+    assert!(
+        ms20_lab::note::execute(&output)
+            .expect_err("unproved reference")
+            .contains("no reference solver is proved")
+    );
+    assert!(
+        ms20_lab::note::execute_preview(&output)
+            .expect_err("unproved preview")
+            .contains("no preview solver is proved")
+    );
+    assert!(!output.exists());
 }
