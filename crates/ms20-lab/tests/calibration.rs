@@ -94,3 +94,25 @@ fn calibration_requires_the_tool_even_with_a_populated_cache() {
         .is_err()
     );
 }
+
+#[test]
+#[ignore = "Slow: re-run service manual 7-2, 7-3 and 7-4 on the full voice, then compare the stored trims in cents, halving ratios and Hz."]
+fn factory_adjustments_are_rederived_and_match_stored_trims() {
+    let Some(ng) = plugin_kit_spice::for_test("MS-20 factory adjustment re-derivation") else {
+        return;
+    };
+    let root = std::env::var_os("MS20_CALIBRATION_CACHE")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| {
+            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("../../target/calibration-rederive")
+        });
+    let trims =
+        calibrate::execute(&ng, &root, "all").expect("factory procedures meet their targets");
+    calibrate::verify_stored(&ng, &root, &trims, &ms20_circuit::Trims::default())
+        .expect("stored positions match within the procedure's tolerance");
+    eprintln!(
+        "Factory adjustment re-derivation passed on {}: {trims:?}",
+        ms20_lab::power::machine()
+    );
+}

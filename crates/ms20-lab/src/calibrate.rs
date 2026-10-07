@@ -710,3 +710,84 @@ pub fn execute(ng: &Ngspice, root: &Path, procedure: &str) -> Result<Trims, Stri
     result?;
     Ok(trims)
 }
+
+/// Compare stored positions by what the procedures measure, rather than by an
+/// arbitrary tolerance on track position. Also enforce each stored target.
+pub fn verify_stored(
+    ng: &Ngspice,
+    root: &Path,
+    derived: &Trims,
+    stored: &Trims,
+) -> Result<(), String> {
+    for procedure in [Procedure::One, Procedure::Two] {
+        let p = panel(procedure);
+        for key in [0, 12, 24, 36] {
+            let target = LOW_C_HZ * 2.0_f64.powi((key / 12) as i32);
+            let d = measured(ng, root, &p, derived, key, target)?;
+            let s = measured(ng, root, &p, stored, key, target)?;
+            for error in [
+                cents(d.hz, target)?,
+                cents(s.hz, target)?,
+                cents(s.hz, d.hz)?,
+            ] {
+                if error.abs() > PITCH_CENTS {
+                    return Err(format!(
+                        "{procedure:?} key {key}: stored/derived pitch comparison {error:.9} cents, limit {PITCH_CENTS}"
+                    ));
+                }
+            }
+        }
+    }
+    let mut d = Vec::new();
+    let mut s = Vec::new();
+    for key in [0, 12, 24, 36] {
+        d.push(voltage(ng, root, derived, key)?);
+        s.push(voltage(ng, root, stored, key)?);
+    }
+    for (i, (d, s)) in d.windows(2).zip(s.windows(2)).enumerate() {
+        let d = 2.0 * d[0] / d[1];
+        let s = 2.0 * s[0] / s[1];
+        for error in [d - 1.0, s - 1.0, s - d] {
+            if !error.is_finite() || error.abs() > HALVING_RELATIVE {
+                return Err(format!(
+                    "halving pair {i}: stored/derived relative comparison {error}, limit {HALVING_RELATIVE}"
+                ));
+            }
+        }
+    }
+    for procedure in [Procedure::HighPass, Procedure::LowPass] {
+        let p = panel(procedure);
+        let d = measured(ng, root, &p, derived, 24, 500.0)?;
+        let s = measured(ng, root, &p, stored, 24, 500.0)?;
+        for error in [d.hz - 500.0, s.hz - 500.0, s.hz - d.hz] {
+            if error.abs() > FILTER_HZ {
+                return Err(format!(
+                    "{procedure:?}: stored/derived comparison {error:.9} Hz, limit {FILTER_HZ}"
+                ));
+            }
+        }
+    }
+    for procedure in [Procedure::One, Procedure::Two] {
+        for sections in [8, 4, 2, 1] {
+            let mut p = panel(procedure);
+            let scale = if procedure == Procedure::One {
+                p.range_one = sections;
+                2.0 / sections as f64
+            } else {
+                p.range_two = sections;
+                4.0 / sections as f64
+            };
+            for key in [0, 12, 24, 36] {
+                let target = LOW_C_HZ * 2.0_f64.powi((key / 12) as i32) * scale;
+                let s = measured(ng, root, &p, stored, key, target)?;
+                let error = cents(s.hz, target)?;
+                if error.abs() > 10.0 {
+                    return Err(format!(
+                        "stored {procedure:?}, range {sections}, key {key}: {error:.9} cents, limit 10"
+                    ));
+                }
+            }
+        }
+    }
+    Ok(())
+}

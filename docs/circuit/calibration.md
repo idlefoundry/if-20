@@ -149,3 +149,11 @@ startup configurations differ and are not a halving acceptance check.
 `calibration_selects_the_existing_contact_without_changing_voice_parts_or_solver`
 and `calibration_requires_the_tool_even_with_a_populated_cache` pass. These
 test the measurement and solver gates, not completed factory adjustment.
+
+`factory_adjustments_are_rederived_and_match_stored_trims` is ignored in the
+ordinary suite because it reruns the full procedures from `Trims::MIDPOINT`.
+It compares the result with the stored positions through circuit measurements:
+each C at 8′ within 2 cents of the target and re-derived reading, successive CV
+halving within 0.1 percent and the same difference from the re-derived ratios,
+and both filters within 1 Hz of 500 Hz and the re-derived reading. It also
+checks all stored octave settings to 10 cents. It has not been run yet.
