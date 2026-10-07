@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-10-07 00:36.
+Updated 2026-10-07 00:38.
 
 ## The plan
 
@@ -22,8 +22,7 @@ Updated 2026-10-07 00:36.
 | Task | Branch | Worktree | PID | Session | State |
 |---|---|---|---|---|---|
 | voice-first-run (`docs/work/voice-first-run.md`, re-briefs `voice-first-run-rebrief.md`, `-rebrief-2.md`) | `w/voice-first-run` | `~/Code/ms20-circuit-w-voice-first-run` | 486991 | `01a1143c-b455-72b1-abc0-59efcb768698` | A 0.2 ms run of the kicked voice used 3,000 CPU s without finishing: the step collapses before 0.2 ms, before the key press. Stopped by the lead 00:35 and resumed (unit `ms20-w-voice-first-run-5`) with a bounded method: CPU-limited runs of 2, 10 and 50 us, then the voice with one block left out at a time |
-| transcription review (Claude, three fresh reviewers) | none (packet in the lead's scratch: builders at `2c66ae6`, the voice netlist from `ee34482`, the supply at `a6f8d57`) | none | | | started 00:08. Done: KLM-128, KLM-129 and the supply (ten findings; R4 470 ohm and the modulation VCA's R14 checked by the lead), the pitch side (the VCOs' cascode JFET gates belong on ground, checked by the lead; R77 for R72). Running: the filters, VCA, EGs, MG and Korg35. Reports in `docs/circuit/review/` |
-| recordings search (Claude) | none | none | | | started 00:09: candidates of free recordings of original units, listed for the owner's approval; no downloads |
+| transcribe-pitch (`docs/work/transcribe-pitch.md`) | `w/transcribe-pitch` | `~/Code/ms20-circuit-w-transcribe-pitch` | 491100 | `01a114a7-275b-73c1-adea-4ce1e101f7ce` | started 00:37 (unit `ms20-w-transcribe-pitch`): keyboard, VCO1, VCO2, ring, mixer, total modulation as typed data with the review's fixes, tested against the reviewed netlist |
 
 Workers run as systemd user services (`systemctl --user status ms20-w-<task>`), `Nice=19` and
 idle I/O, so they outlive the lead's session: the first two, started from the session with
@@ -46,6 +45,10 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
   model leaves its sheet (D15). The blocks still use the archive's cards until switched.
 - `w/power`, merged 00:07: the typed shape from the TR-808 and the supply as a block (D16);
   `assumptions.md` A1 to A14.
+- The cross-vendor transcription review (00:08 to 00:34): thirteen findings, the three largest
+  checked by the lead against the scan (`review-transcription.md`, D17 to D19). The reviewed
+  netlist is the fixture `crates/ms20-lab/tests/fixtures/reviewed-voice.cir`.
+- Candidates of recordings of real units (`recordings-candidates.md`), for the owner's approval.
 
 ## Next
 
@@ -58,5 +61,5 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Waiting on the owner
 
-- Two data-sheet downloads for the Korg35's transistors (2SC1623, 2SA812), to ask at the next
-  milestone report.
+- Two data-sheet downloads for the Korg35's transistors (2SC1623, 2SA812), and the recordings
+  in `recordings-candidates.md`: asked at the milestone report of 2026-10-07 00:40.
