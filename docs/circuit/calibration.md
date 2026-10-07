@@ -294,16 +294,45 @@ still growing through 600 ms, so the earlier window had only 17 complete
 amplitude crossings. The bench now waits 750 ms plus ten nominal cycles
 before measuring at least twenty cycles with the unchanged period guard.
 
-Revised VCO1 C-1 is 130.851895 Hz at the previous candidate's settings,
-+0.517548 cents from equal temperament and +0.547701 cents from the earlier
-result. The remaining confirmations and joint pitch solution are running.
-The joint solve minimises the largest tolerance-normalised residual over
-both screws' complete travel, using measured finite differences. It checks
-every C on every scale and adds any missing constraint before acceptance.
+The previous candidate was replayed with the revised shared note and cards.
+These are complete output measurements, not isolated device comparisons.
 
-The first paired step, measured with D28 to D32, proposes VR1 fraction
-0.1693754983766945 and VR2 fraction 0. Its linear prediction has worst
-tolerance-normalised error 0.630126. This is provisional until direct
-measurements at the proposed pair and all remaining Cs/scales pass.
-The exact five constraints, both response columns and every source note
-are retained in `target/calibration-d32-joint/joint-progress.json`.
+| Key at 8 feet | VCO1 error | Change from earlier | VCO2 error | Change from earlier |
+|---|---|---|---|---|
+| C-1. | +0.517548 cents. | +0.547701 cents. | +0.310381 cents. | +0.559397 cents. |
+| C-2. | +0.990422 cents. | +0.165209 cents. | +0.629491 cents. | -0.000174 cents. |
+| C-3. | +1.218074 cents. | -0.135036 cents. | +0.978755 cents. | -0.239093 cents. |
+| C-4. | -0.038620 cents. | +0.141519 cents. | +0.008488 cents. | -0.005956 cents. |
+
+All eight measurements pass the unchanged 2 cent bound. Successive keyboard
+halving errors are -0.0960894, -0.0753970 and +0.0384766 percent, all within
+0.1 percent. The high-pass output is 500.034976 Hz, a change of -0.022993 Hz,
+and still passes. The low-pass output is 501.372642 Hz, a change of
++1.317196 Hz; it needs retuning to meet the 1 Hz bound. The full confirmation
+is `target/calibration-d32-confirm/confirmation.json`, made on omarchy.
+
+The original candidate's lowest 32-foot C remains outside its bound at
++12.016219 cents. A joint VR1/VR2 step proposed VR1 fraction
+0.1693754983766945 and VR2 fraction 0, predicting worst normalised error
+0.630126. Actual 8-foot C-1 was -6.791970 cents, so that proposal failed.
+A second proposal at VR1 0.16928623475260313 and VR2 0.20571254541283712
+gave 8-foot C-1 about -2.52 cents while 32-foot C-1 passed at about
++9.48 cents. The first-order prediction was inaccurate over the large move;
+the low screw's measured response changes with position. This search was
+stopped in favour of the requested low-screw and keyboard-null pair.
+
+The revised joint solve holds the VCO's high screw fixed and varies its low
+screw with keyboard null VR3. Its constraints include every 8-foot C,
+the lowest 32-foot C and all three successive keyboard halvings. It minimises
+the largest tolerance-normalised residual using measured finite differences,
+bounded by both screws' complete travel. Every proposal is measured again;
+the remaining Cs and scales must also pass before acceptance. A failed
+constraint on another scale is added to the next solve. A feasible linear
+prediction is not a proof that the nonlinear circuit is feasible.
+
+At VR1 0.1693754983766945, the first VR2/VR3 proposal is respectively
+0.19142939756643734 and 0.432755978340706. Its measured 8-foot errors are
+-1.575083, -0.399568, +0.319228 and -1.004120 cents; all pass. Its lowest
+32-foot C is 32.900420 Hz, +10.409259 cents, and fails. Further direct
+verification remains in progress. Every measured response and source note
+is retained under `target/calibration-d32-joint` on omarchy.
