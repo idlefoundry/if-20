@@ -1,12 +1,17 @@
 //! Section gathering follows tr808-circuit. Unfilled sections fail explicitly.
 
+pub mod esp;
 pub mod keyboard;
 pub mod mixer;
+pub mod modulation_vca;
+pub mod noise;
 pub mod power;
 pub mod ring;
+pub mod sample_hold;
 pub mod total;
 pub mod vco1;
 pub mod vco2;
+pub mod wheel;
 use crate::{
     Panel, Trims,
     part::{Part, Section},
@@ -21,6 +26,11 @@ pub fn section(section: Section, panel: &Panel, trims: &Trims) -> Result<Vec<Par
         Section::Ring => Ok(ring::parts()),
         Section::Mixer => Ok(mixer::parts(panel)),
         Section::TotalModulation => Ok(total::parts(panel)),
+        Section::Noise => Ok(noise::parts(trims)),
+        Section::SampleHold => Ok(sample_hold::parts(trims)),
+        Section::ModulationVca => Ok(modulation_vca::parts(trims)),
+        Section::Wheel => Ok(wheel::parts(panel)),
+        Section::ExternalSignalProcessor => Ok(esp::parts(panel, trims, esp::C5::Drawing)),
         _ => Err(format!(
             "{} has not been transcribed as typed parts",
             section.title()
