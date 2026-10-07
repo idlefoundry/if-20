@@ -1,0 +1,163 @@
+{
+  "start_guard_passes": true,
+  "startup": {
+    "Ok": {
+      "oscillators": {
+        "vco1_ramp": {
+          "frequency_hz": 1100.92417836941,
+          "swing_volts": 6.003992080708129,
+          "maximum_relative_period_spread": 3.508069697288896e-6,
+          "maximum_cycle_to_cycle_period_change": 6.43920961640454e-6,
+          "period_limit": 0.001,
+          "cycles": 10,
+          "steady_window_seconds": [
+            0.0609122350974636,
+            0.06999551276224439
+          ],
+          "condition_met_at_seconds": 0.029119973978502654,
+          "first_steady_window_seconds": [
+            0.020036705738722592,
+            0.029119973978502654
+          ]
+        },
+        "vco2_ramp": {
+          "frequency_hz": 2198.676037654742,
+          "swing_volts": 6.025545911086537,
+          "maximum_relative_period_spread": 3.496368368827163e-6,
+          "maximum_cycle_to_cycle_period_change": 5.515340740558372e-6,
+          "period_limit": 0.001,
+          "cycles": 10,
+          "steady_window_seconds": [
+            0.06507153959743792,
+            0.06961973124947715
+          ],
+          "condition_met_at_seconds": 0.024592075089432414,
+          "first_steady_window_seconds": [
+            0.020043733261232707,
+            0.024592075089432414
+          ]
+        }
+      },
+      "envelopes": {
+        "eg1": {
+          "condition_met_at_seconds": 0.06202067401610657,
+          "outputs": {
+            "eg1_negative": {
+              "released_plateau_volts": -7.499680774598372,
+              "excursion_volts": 7.4996853420583784,
+              "settling_tolerance_volts": 0.007499685342058379,
+              "settled_at_seconds": 0.051976674016106526,
+              "condition_met_at_seconds": 0.06197667401610653,
+              "confirmation_window_seconds": 0.01
+            },
+            "eg1_reverse": {
+              "released_plateau_volts": 4.999836524579211,
+              "excursion_volts": 4.999836528277588,
+              "settling_tolerance_volts": 0.004999836528277588,
+              "settled_at_seconds": 0.051976674016106526,
+              "condition_met_at_seconds": 0.06197667401610653,
+              "confirmation_window_seconds": 0.01
+            },
+            "eg1_vco": {
+              "released_plateau_volts": -4.966676035965784,
+              "excursion_volts": 4.966679060786864,
+              "settling_tolerance_volts": 0.004966679060786864,
+              "settled_at_seconds": 0.051976674016106526,
+              "condition_met_at_seconds": 0.06197667401610653,
+              "confirmation_window_seconds": 0.01
+            },
+            "eg1_j12": {
+              "released_plateau_volts": 0.00021281692928618105,
+              "excursion_volts": 4.999790224705716,
+              "settling_tolerance_volts": 0.004999790224705716,
+              "settled_at_seconds": 0.051976674016106526,
+              "condition_met_at_seconds": 0.06197667401610653,
+              "confirmation_window_seconds": 0.01
+            },
+            "eg1_mvca": {
+              "released_plateau_volts": 0.00019590597666059467,
+              "excursion_volts": 4.648206196436711,
+              "settling_tolerance_volts": 0.004648206196436712,
+              "settled_at_seconds": 0.05202067401610657,
+              "condition_met_at_seconds": 0.06202067401610657,
+              "confirmation_window_seconds": 0.01
+            }
+          }
+        },
+        "eg2": {
+          "condition_met_at_seconds": 0.04979256546079086,
+          "outputs": {
+            "eg2_vca": {
+              "released_plateau_volts": 9.00789108487352e-9,
+              "excursion_volts": 4.381870701678454,
+              "settling_tolerance_volts": 0.0043818707016784544,
+              "settled_at_seconds": 0.03932375179893373,
+              "condition_met_at_seconds": 0.04932375179893373,
+              "confirmation_window_seconds": 0.01
+            },
+            "eg2_vcf": {
+              "released_plateau_volts": -0.6864915713107415,
+              "excursion_volts": 3.0732668414127553,
+              "settling_tolerance_volts": 0.0030732668414127553,
+              "settled_at_seconds": 0.03979256546079086,
+              "condition_met_at_seconds": 0.04979256546079086,
+              "confirmation_window_seconds": 0.01
+            },
+            "eg2_reverse": {
+              "released_plateau_volts": 0.6996355219231825,
+              "excursion_volts": 3.1345646280543695,
+              "settling_tolerance_volts": 0.0031345646280543696,
+              "settled_at_seconds": 0.03979256546079086,
+              "condition_met_at_seconds": 0.04979256546079086,
+              "confirmation_window_seconds": 0.01
+            }
+          }
+        }
+      },
+      "all_conditions_met_at_seconds": 0.06202067401610657,
+      "measured_after_seconds": 0.02001,
+      "measured_until_seconds": 0.070014
+    }
+  },
+  "measures": {
+    "Ok": {
+      "vco_periods_seconds": [
+        0.0009080202621351367,
+        0.0004546677105381829
+      ],
+      "output_period_seconds": null,
+      "output_period_check": null,
+      "output_primary_period_seconds": 0.0009080202621351367,
+      "envelope": {
+        "method": "centred one-period RMS, local mean removed",
+        "resolution_seconds": 0.00090625,
+        "peak_rms_volts": 0.00044231237307251693,
+        "sustain_rms_volts": 4.912344603014513e-6,
+        "sustain_to_peak": 0.011106052875914317,
+        "attack_10_to_90_seconds": 0.0009484158653061403,
+        "attack_10_percent_at_seconds": 0.08423217652949182,
+        "attack_90_percent_at_seconds": 0.08518059239479796,
+        "decay_to_within_10_percent_of_sustain_seconds": 0.00326723629215675,
+        "decay_note": "Measured from output envelope peak.",
+        "release_90_to_10_seconds": 0.06312877303335843,
+        "release_60_db_after_key_off_seconds": 0.06055891666666663,
+        "export_end_seconds": 0.25057291666666665,
+        "threshold_60_db_rms_volts": 4.4231237307251695e-7
+      },
+      "harmonics_db_volts": [
+        -114.1247954966023,
+        -103.31772774189173,
+        -122.5145380333598,
+        -108.13574906912444,
+        -124.37971107314337,
+        -113.30640612183939,
+        -127.4005046740041,
+        -120.90233395427424,
+        -132.06689779867926,
+        -120.43271262298904
+      ]
+    }
+  },
+  "hold_capacitor_at_20_ms_volts": 4.193254360733117,
+  "analysis_commit": "d76dcb91d16e9c2ab28b727ff2197d68f551bf30"
+}
