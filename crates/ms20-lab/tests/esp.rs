@@ -132,7 +132,10 @@ fn esp_frequency_outputs_show_proportional_tracking_and_the_default_passband_lim
             assert!(r.zero_minimum_v < 0.0 && r.zero_maximum_v > 0.0);
         } else {
             assert!(r.filter_minimum_v > -threshold && r.filter_maximum_v < threshold);
-            assert!(r.zero_maximum_v < 0.0 && r.zero_maximum_v - r.zero_minimum_v < 0.001);
+            // Within R29/R30's hysteresis band either DC latch state is valid.
+            // A stationary collector must stay on one side of ground throughout.
+            assert!(r.zero_maximum_v < 0.0 || r.zero_minimum_v > 0.0);
+            assert!(r.zero_maximum_v - r.zero_minimum_v < 0.001);
             assert!(signal(i).abs() < 0.001);
         }
     }
