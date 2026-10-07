@@ -1,0 +1,5 @@
+*.raw
+*.exe
+*.rlib
+plugin-kit-spice.rs
+__pycache__/

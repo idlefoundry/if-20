@@ -1,0 +1,99 @@
+{
+  "diagnostic": "doAnalyses: TRAN:  Timestep too small; time = 5.32333e-06, timestep = 6.25e-19: trouble with j2sk30ao-instance j_vco1_q5",
+  "time_seconds": 5.32333e-6,
+  "attempted_step_seconds": 6.25e-19,
+  "element": "j2sk30ao-instance j_vco1_q5",
+  "operating_point_stage": "dynamic gmin stepping",
+  "statistics": {
+    "Total elapsed time (seconds)": 1.298,
+    "Number of lines in the deck": 1144.0,
+    "Netlist loading time": 0.0022578,
+    "Subckt and Param expansion time": 0.0036121,
+    "Netlist parsing time": 0.0029333,
+    "Nominal temperature": 27.0,
+    "Operating temperature": 25.0,
+    "Total iterations": 17941.0,
+    "Transient iterations": 31952.0,
+    "Circuit Equations": 651.0,
+    "Circuit original non-zeroes": 2472.0,
+    "Circuit fill-in non-zeroes": 861.0,
+    "Circuit total non-zeroes": 0.0,
+    "Transient timepoints": 835.0,
+    "Accepted timepoints": 598.0,
+    "Rejected timepoints": 237.0,
+    "Total analysis time (seconds)": 1.28844,
+    "Matrix load time": 0.941507,
+    "Matrix synchronize time": 0.0,
+    "Matrix reorder time": 0.0013438,
+    "Matrix factor time": 0.181933,
+    "Matrix solve time": 0.0786509,
+    "Transient analysis time": 2.321,
+    "Transient load time": 1.69564,
+    "Transient sync time": 0.0,
+    "Transient factor time": 0.327984,
+    "Transient solve time": 0.140091,
+    "Transient trunc time": 0.0092683,
+    "Transient iterations for the last time point": 808.0,
+    "AC analysis time": 0.0,
+    "AC load time": 0.0,
+    "AC sync time": 0.0,
+    "AC factor time": 0.0,
+    "AC solve time": 0.0
+  },
+  "rejected_step_fraction": 0.2838323353293413,
+  "time_steps": {
+    "saved_points": 598,
+    "saved_steps": 597,
+    "reached_seconds": 5.3233264883401454e-6,
+    "smallest_steps": [
+      {
+        "step_seconds": 1.3924177261236733e-14,
+        "at_seconds": 5.313383040433691e-6
+      },
+      {
+        "step_seconds": 2.165071947949921e-14,
+        "at_seconds": 5.319909450495803e-6
+      },
+      {
+        "step_seconds": 2.7848355369506413e-14,
+        "at_seconds": 5.313262874780862e-6
+      },
+      {
+        "step_seconds": 2.7848355369506413e-14,
+        "at_seconds": 5.313383054357868e-6
+      },
+      {
+        "step_seconds": 4.330143811196547e-14,
+        "at_seconds": 5.3199094721465224e-6
+      },
+      {
+        "step_seconds": 5.5696710739012827e-14,
+        "at_seconds": 5.3132629026292175e-6
+      },
+      {
+        "step_seconds": 5.5696710739012827e-14,
+        "at_seconds": 5.313383082206224e-6
+      },
+      {
+        "step_seconds": 5.639497844270791e-14,
+        "at_seconds": 5.31654175085504e-6
+      },
+      {
+        "step_seconds": 8.660287622393095e-14,
+        "at_seconds": 5.3199095154479606e-6
+      },
+      {
+        "step_seconds": 8.660287622393095e-14,
+        "at_seconds": 5.319931945592923e-6
+      }
+    ],
+    "median_seconds": 1.554583313309241e-11,
+    "maximum_seconds": 5.000000000000001e-7
+  },
+  "startup": {
+    "Err": "short readiness interval"
+  },
+  "hold_voltage_at_20_ms": {
+    "Err": "voltage measurement outside saved interval"
+  }
+}

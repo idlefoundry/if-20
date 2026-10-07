@@ -1,0 +1,38 @@
+Reusing docs/work/convergence-3-study/L0-plain
+L0 plain: "complete", 79.250 CPU s, guard false
+Reusing docs/work/convergence-3-study/L0-single-vco
+L0 single-vco: "complete", 74.438 CPU s, guard false
+Reusing docs/work/convergence-3-study/L0-bright
+L0 bright: "complete", 193.172 CPU s, guard false
+Reusing docs/work/convergence-3-study/L0-self-oscillating
+L0 self-oscillating: "complete", 80.625 CPU s, guard false
+Reusing docs/work/convergence-3-study/L1-plain
+L1 plain: "complete", 92.891 CPU s, guard false
+Reusing docs/work/convergence-3-study/L1-single-vco
+L1 single-vco: "complete", 94.734 CPU s, guard false
+Reusing docs/work/convergence-3-study/L1-bright
+L1 bright: "complete", 213.281 CPU s, guard false
+Reusing docs/work/convergence-3-study/L1-self-oscillating
+L1 self-oscillating: "complete", 96.719 CPU s, guard false
+L3 plain: "collapse", 32.344 CPU s, guard true
+L3 single-vco: "collapse", 31.109 CPU s, guard true
+L3 bright: "collapse", 94.672 CPU s, guard true
+L3 self-oscillating: "collapse", 60.656 CPU s, guard false
+L3h plain: "collapse", 41.328 CPU s, guard true
+L3h single-vco: "collapse", 40.484 CPU s, guard true
+L3h bright: "collapse", 95.703 CPU s, guard true
+L3h self-oscillating: "collapse", 12.250 CPU s, guard false
+L3q plain: "collapse", 53.016 CPU s, guard true
+Reusing docs/work/convergence-3-study/L3q-single-vco
+L3q single-vco: "complete", 373.000 CPU s, guard true
+L3q bright: "collapse", 103.172 CPU s, guard true
+L3q self-oscillating: "collapse", 12.953 CPU s, guard false
+L3e plain: "collapse", 82.172 CPU s, guard true
+L3e single-vco: "collapse", 82.156 CPU s, guard true
+Reusing docs/work/convergence-3-study/L3e-bright
+L3e bright: "complete", 670.500 CPU s, guard true
+L3e self-oscillating: "collapse", 137.109 CPU s, guard false
+L5 plain: "collapse", 324.734 CPU s, guard false
+L5 single-vco: "collapse", 1.297 CPU s, guard false
+L5 bright: "collapse", 957.359 CPU s, guard true
+L5 self-oscillating: "collapse", 8.172 CPU s, guard false

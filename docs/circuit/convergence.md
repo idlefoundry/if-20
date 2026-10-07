@@ -1,5 +1,12 @@
 # Convergence of the calibrated voice
 
+> **The third study (2026-10-07, D45)**, with a 1 pF stray capacitance on every node (D42's first
+> option), made the collapses worse: 18 of 28 runs collapsed against 11 here. Its code stays on the
+> branch `w/convergence-3` on the remote, not merged; its report and evidence are in
+> `docs/work/convergence-3-report.md` and `docs/work/convergence-3-study/`. The reference is now a
+> chain of blocks (D45, `docs/work/block-chain.md`).
+
+
 The second study records all 28 planned runs: 17 complete, 11 collapse. Total child user plus system cost is 5896.836 CPU s on omarchy. Study status is **no-choice**.
 
 No independent candidate completes every case with its start guards. No reference setting is proved and no half-step simulation is added. The candidate gaps below are the result; no part, device card, trim or tolerance target is changed.

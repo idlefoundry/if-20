@@ -1,0 +1,5 @@
+{
+  "source": "target/patch-runs/8463b82f62ed7a14142b04d3e17a0c7863e15a823752863c8ea8c25b43b53f84",
+  "machine": "omarchy",
+  "policy": "Revalidated completed native test run; no simulation repeated. Rawfiles remain in the source cache."
+}

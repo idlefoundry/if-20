@@ -1,0 +1,2 @@
+Err(Simulator("Warning: Dynamic gmin stepping failed\nWarning: True gmin stepping failed\nWarning: source stepping failed\ndoAnalyses: TRAN:  Timestep too small; time = 0.070019, timestep = 6.25e-19: trouble with j2sk30agr-instance j_vco1_q1\ntran simulation(s) aborted"))
+wall_seconds=53.5080103

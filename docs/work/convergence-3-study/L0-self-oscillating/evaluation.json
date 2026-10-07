@@ -1,0 +1,37 @@
+{
+  "start_guard_passes": false,
+  "startup": {
+    "Err": "vco1_ramp never meets the ten-cycle 0.1 percent limit"
+  },
+  "measures": {
+    "Ok": {
+      "vco_periods_seconds": [
+        0.001903023899953874,
+        0.0019033471267841167
+      ],
+      "output_period_seconds": 0.0015790284285296535,
+      "output_period_check": {
+        "period_seconds": 0.0015790284285296535,
+        "frequency_hz": 633.3008208922316,
+        "frequency_over_vco1": 1.2051865980183245,
+        "method": "native lp_out midpoint; 34 complete cycles; maximum relative period spread 2.576765538403e-4"
+      },
+      "output_primary_period_seconds": 0.0015790284285296535,
+      "envelope": {},
+      "harmonics_db_volts": [
+        -3.2456178321033056,
+        -28.426784169029755,
+        -20.420004507048702,
+        -35.788448300660434,
+        -32.64975917507183,
+        -42.726402358339335,
+        -42.6998411589576,
+        -49.75474436871287,
+        -50.845179366840185,
+        -56.15180126297682
+      ]
+    }
+  },
+  "hold_capacitor_at_20_ms_volts": 4.194540852963902,
+  "analysis_commit": "244c07d1a9b3fc3c44c079dbcd3f76de5ce5cd8e"
+}

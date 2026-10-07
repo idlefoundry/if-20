@@ -1,0 +1,2 @@
+Err(Simulator("doAnalyses: TRAN:  Timestep too small; time = 0.070019, timestep = 6.25e-19: trouble with j2sk94-instance j_hp_ic9_q4\ntran simulation(s) aborted"))
+wall_seconds=961.2931137

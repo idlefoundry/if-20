@@ -1,0 +1,196 @@
+{
+  "case": "SelfOscillating",
+  "setup": {
+    "panel": {
+      "portamento": 0.0,
+      "master_tune": 0.5,
+      "interval": 0.5,
+      "range_one": 2,
+      "range_two": 4,
+      "waveform_one": "Pulse",
+      "waveform_two": "Square",
+      "pulse_width": 0.0,
+      "mixer_one": 0.0,
+      "mixer_two": 0.0,
+      "pitch_mg_depth": 0.0,
+      "pitch_eg_depth": 0.0,
+      "high_pass": {
+        "cutoff": 0.5,
+        "peak": 0.0,
+        "eg_depth": 0.0,
+        "modulation_depth": 0.0
+      },
+      "low_pass": {
+        "cutoff": 0.5,
+        "peak": 1.0,
+        "eg_depth": 0.0,
+        "modulation_depth": 0.0
+      },
+      "eg1": {
+        "delay": 0.0,
+        "attack": 0.0,
+        "release": 0.0
+      },
+      "eg2": {
+        "hold": 0.0,
+        "attack": 0.0,
+        "decay": 0.0,
+        "sustain": 1.0,
+        "release": 0.0
+      },
+      "mg_rate": 0.0,
+      "mg_shape": 0.0,
+      "volume": 1.0,
+      "wheel": 0.0,
+      "button_pressed": false,
+      "esp_gain": 0.0,
+      "esp_low_cut": 0.0,
+      "esp_high_cut": 0.0,
+      "esp_cv_adjust": 0.0,
+      "esp_threshold": 0.0
+    },
+    "trims": {
+      "keyboard_ratio": 0.5,
+      "keyboard_null": 0.432755978340706,
+      "one_pitch": 0.1693754983766945,
+      "one_null": 0.19142939756643734,
+      "two_pitch": 0.06254595363555897,
+      "two_null": 0.2221656354273393,
+      "high_pass_cutoff": 0.37928061707257466,
+      "low_pass_cutoff": 0.38037253712937785,
+      "eg1_null": 0.5,
+      "sample_hold_null": 0.5,
+      "modulation_vca": 0.5,
+      "noise": 0.5,
+      "esp_null": 0.5,
+      "esp_frequency": 0.5
+    },
+    "key": 24,
+    "key_on_seconds": 0.070014,
+    "key_duration_seconds": 0.12,
+    "vco_kick_seconds": [
+      null,
+      null
+    ]
+  },
+  "solver": {
+    "method": "Gear",
+    "reltol": 0.0001,
+    "trtol": 1.0,
+    "maximum_step_seconds": 2e-6
+  },
+  "duration_seconds": 0.3,
+  "cpu_limit_seconds": 1200,
+  "cpu_limit_basis": "Windows job per-process user CPU",
+  "machine": "DESKTOP-KHN6H8K",
+  "ngspice": "ngspice-47",
+  "status": "collapse",
+  "stray_capacitance_farads": 1e-12,
+  "commit": "466bb9ac84d63b297d7b3846c16f424af25be596",
+  "child_cpu_seconds": 60.65625,
+  "child_exit_status": 0,
+  "wall_seconds": 60.873325099999995,
+  "user_cpu_seconds": 60.53125,
+  "system_cpu_seconds": 0.125,
+  "statistics": {
+    "Total elapsed time (seconds)": 60.757,
+    "Number of lines in the deck": 1145.0,
+    "Netlist loading time": 0.0021949,
+    "Subckt and Param expansion time": 0.003635,
+    "Netlist parsing time": 0.0029454,
+    "Nominal temperature": 27.0,
+    "Operating temperature": 25.0,
+    "Total iterations": 762861.0,
+    "Transient iterations": 1521220.0,
+    "Circuit Equations": 651.0,
+    "Circuit original non-zeroes": 2472.0,
+    "Circuit fill-in non-zeroes": 842.0,
+    "Circuit total non-zeroes": 0.0,
+    "Transient timepoints": 90838.0,
+    "Accepted timepoints": 72833.0,
+    "Rejected timepoints": 18005.0,
+    "Total analysis time (seconds)": 60.7494,
+    "Matrix load time": 41.5836,
+    "Matrix synchronize time": 0.0,
+    "Matrix reorder time": 0.0013376,
+    "Matrix factor time": 7.83529,
+    "Matrix solve time": 3.84252,
+    "Transient analysis time": 121.201,
+    "Transient load time": 82.9625,
+    "Transient sync time": 0.0,
+    "Transient factor time": 15.631,
+    "Transient solve time": 7.66791,
+    "Transient trunc time": 1.16838,
+    "Transient iterations for the last time point": 606.0,
+    "AC analysis time": 0.0,
+    "AC load time": 0.0,
+    "AC sync time": 0.0,
+    "AC factor time": 0.0,
+    "AC solve time": 0.0
+  },
+  "collapse": {
+    "diagnostic": "doAnalyses: TRAN:  Timestep too small; time = 0.0301605, timestep = 2.5e-18: trouble with j2sk30agr-instance j_vco1_q1",
+    "time_seconds": 0.0301605,
+    "attempted_step_seconds": 2.5e-18,
+    "element": "j2sk30agr-instance j_vco1_q1",
+    "operating_point_stage": "dynamic gmin stepping"
+  },
+  "rejected_step_fraction": 0.19821000022017218,
+  "operating_point": {
+    "Err": "unaccepted voice diagnostic: doAnalyses: TRAN:  Timestep too small; time = 0.0301605, timestep = 2.5e-18: trouble with j2sk30agr-instance j_vco1_q1"
+  },
+  "partial_time_steps": {
+    "saved_points": 72833,
+    "saved_steps": 72832,
+    "reached_seconds": 0.03016054353206842,
+    "smallest_steps": [
+      {
+        "step_seconds": 5.896325094845167e-15,
+        "at_seconds": 0.01169935722035131
+      },
+      {
+        "step_seconds": 5.9353563730546455e-15,
+        "at_seconds": 0.004085264822166878
+      },
+      {
+        "step_seconds": 8.423817199343375e-15,
+        "at_seconds": 0.026360381304471516
+      },
+      {
+        "step_seconds": 1.0403136685432912e-14,
+        "at_seconds": 0.004085255718767444
+      },
+      {
+        "step_seconds": 1.1792650189690335e-14,
+        "at_seconds": 0.011699357220357207
+      },
+      {
+        "step_seconds": 1.1870712746109291e-14,
+        "at_seconds": 0.004085264822172813
+      },
+      {
+        "step_seconds": 1.2145666417051615e-14,
+        "at_seconds": 0.007372971614461259
+      },
+      {
+        "step_seconds": 1.3929829512093761e-14,
+        "at_seconds": 0.01686354212250463
+      },
+      {
+        "step_seconds": 1.5338424974586928e-14,
+        "at_seconds": 0.005997404595205419
+      },
+      {
+        "step_seconds": 1.6851103845638704e-14,
+        "at_seconds": 0.02636038130447994
+      }
+    ],
+    "median_seconds": 1.3242858060147356e-9,
+    "maximum_seconds": 2.0000000000002655e-6
+  },
+  "startup": {
+    "Err": "short readiness interval"
+  },
+  "start_guard_passes": false,
+  "hold_capacitor_at_20_ms_volts": 4.194540852966237
+}

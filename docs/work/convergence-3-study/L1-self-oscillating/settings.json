@@ -1,0 +1,191 @@
+{
+  "case": "SelfOscillating",
+  "setup": {
+    "panel": {
+      "portamento": 0.0,
+      "master_tune": 0.5,
+      "interval": 0.5,
+      "range_one": 2,
+      "range_two": 4,
+      "waveform_one": "Pulse",
+      "waveform_two": "Square",
+      "pulse_width": 0.0,
+      "mixer_one": 0.0,
+      "mixer_two": 0.0,
+      "pitch_mg_depth": 0.0,
+      "pitch_eg_depth": 0.0,
+      "high_pass": {
+        "cutoff": 0.5,
+        "peak": 0.0,
+        "eg_depth": 0.0,
+        "modulation_depth": 0.0
+      },
+      "low_pass": {
+        "cutoff": 0.5,
+        "peak": 1.0,
+        "eg_depth": 0.0,
+        "modulation_depth": 0.0
+      },
+      "eg1": {
+        "delay": 0.0,
+        "attack": 0.0,
+        "release": 0.0
+      },
+      "eg2": {
+        "hold": 0.0,
+        "attack": 0.0,
+        "decay": 0.0,
+        "sustain": 1.0,
+        "release": 0.0
+      },
+      "mg_rate": 0.0,
+      "mg_shape": 0.0,
+      "volume": 1.0,
+      "wheel": 0.0,
+      "button_pressed": false,
+      "esp_gain": 0.0,
+      "esp_low_cut": 0.0,
+      "esp_high_cut": 0.0,
+      "esp_cv_adjust": 0.0,
+      "esp_threshold": 0.0
+    },
+    "trims": {
+      "keyboard_ratio": 0.5,
+      "keyboard_null": 0.432755978340706,
+      "one_pitch": 0.1693754983766945,
+      "one_null": 0.19142939756643734,
+      "two_pitch": 0.06254595363555897,
+      "two_null": 0.2221656354273393,
+      "high_pass_cutoff": 0.37928061707257466,
+      "low_pass_cutoff": 0.38037253712937785,
+      "eg1_null": 0.5,
+      "sample_hold_null": 0.5,
+      "modulation_vca": 0.5,
+      "noise": 0.5,
+      "esp_null": 0.5,
+      "esp_frequency": 0.5
+    },
+    "key": 24,
+    "key_on_seconds": 0.070014,
+    "key_duration_seconds": 0.12,
+    "vco_kick_seconds": [
+      null,
+      null
+    ]
+  },
+  "solver": {
+    "method": "Gear",
+    "reltol": 0.001,
+    "trtol": 7.0,
+    "maximum_step_seconds": 2e-6
+  },
+  "duration_seconds": 0.3,
+  "cpu_limit_seconds": 1200,
+  "cpu_limit_basis": "Windows job per-process user CPU",
+  "machine": "DESKTOP-KHN6H8K",
+  "ngspice": "ngspice-47",
+  "status": "complete",
+  "stray_capacitance_farads": 1e-12,
+  "commit": "466bb9ac84d63b297d7b3846c16f424af25be596",
+  "child_cpu_seconds": 96.71875,
+  "child_exit_status": 0,
+  "wall_seconds": 97.08268199999999,
+  "user_cpu_seconds": 96.046875,
+  "system_cpu_seconds": 0.671875,
+  "statistics": {
+    "Total elapsed time (seconds)": 96.724,
+    "Number of lines in the deck": 1145.0,
+    "Netlist loading time": 0.0031734,
+    "Subckt and Param expansion time": 0.0053951,
+    "Netlist parsing time": 0.0043377,
+    "Nominal temperature": 27.0,
+    "Operating temperature": 25.0,
+    "Total iterations": 1079517.0,
+    "Transient iterations": 1077291.0,
+    "Circuit Equations": 651.0,
+    "Circuit original non-zeroes": 2472.0,
+    "Circuit fill-in non-zeroes": 842.0,
+    "Circuit total non-zeroes": 0.0,
+    "Transient timepoints": 259828.0,
+    "Accepted timepoints": 223280.0,
+    "Rejected timepoints": 36548.0,
+    "Total analysis time (seconds)": 96.7133,
+    "Matrix load time": 62.0899,
+    "Matrix synchronize time": 0.0,
+    "Matrix reorder time": 0.0014024,
+    "Matrix factor time": 11.4258,
+    "Matrix solve time": 5.87933,
+    "Transient analysis time": 96.5756,
+    "Transient load time": 61.9882,
+    "Transient sync time": 0.0,
+    "Transient factor time": 11.4059,
+    "Transient solve time": 5.87064,
+    "Transient trunc time": 3.64881,
+    "Transient iterations for the last time point": 0.0,
+    "AC analysis time": 0.0,
+    "AC load time": 0.0,
+    "AC sync time": 0.0,
+    "AC factor time": 0.0,
+    "AC solve time": 0.0
+  },
+  "collapse": null,
+  "rejected_step_fraction": 0.1406622842803701,
+  "operating_point": {
+    "Ok": "dynamic gmin stepping"
+  },
+  "time_steps": {
+    "saved_points": 223280,
+    "saved_steps": 223279,
+    "reached_seconds": 0.3,
+    "smallest_steps": [
+      {
+        "step_seconds": 3.498543121871478e-11,
+        "at_seconds": 0.23437602231822877
+      },
+      {
+        "step_seconds": 6.997089019300518e-11,
+        "at_seconds": 0.2343760223532142
+      },
+      {
+        "step_seconds": 9.39780614439556e-11,
+        "at_seconds": 0.08781117307342036
+      },
+      {
+        "step_seconds": 1.0389410165512203e-10,
+        "at_seconds": 0.1011089178339709
+      },
+      {
+        "step_seconds": 1.1283773915238271e-10,
+        "at_seconds": 0.09731114199918423
+      },
+      {
+        "step_seconds": 1.1470556449122427e-10,
+        "at_seconds": 0.08781117316739842
+      },
+      {
+        "step_seconds": 1.2561260365195892e-10,
+        "at_seconds": 0.20580124420577137
+      },
+      {
+        "step_seconds": 1.2729976101022444e-10,
+        "at_seconds": 0.04226567136219491
+      },
+      {
+        "step_seconds": 1.2864112552968265e-10,
+        "at_seconds": 0.09731114211202196
+      },
+      {
+        "step_seconds": 1.288976564373101e-10,
+        "at_seconds": 0.032778175794119395
+      }
+    ],
+    "median_seconds": 2.000000000002e-6,
+    "maximum_seconds": 2.000000000002e-6
+  },
+  "hold_capacitor_at_20_ms_volts": 4.194540852965514,
+  "start_guard_passes": false,
+  "measures_resolved": true,
+  "startup": {
+    "Err": "vco1_ramp is not steady over ten cycles: mean-period spread 0.0014176819831805965, cycle-to-cycle change 0.0015753961970295105"
+  }
+}

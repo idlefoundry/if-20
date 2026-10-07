@@ -1,0 +1,2 @@
+Err(Simulator("doAnalyses: TRAN:  Timestep too small; time = 0.070019, timestep = 6.25e-19: trouble with j2sk30agr-instance j_vco2_q12\ntran simulation(s) aborted"))
+wall_seconds=103.790015
