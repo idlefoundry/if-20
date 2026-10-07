@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-10-07 04:10.
+Updated 2026-10-07 04:30.
 
 ## The plan
 
@@ -21,8 +21,8 @@ Updated 2026-10-07 04:10.
 
 | Task | Branch | Worktree | PID | Session | State |
 |---|---|---|---|---|---|
-| convergence (`docs/work/convergence.md`) | `w/convergence` | `~/Code/ms20-circuit-w-convergence` | 974429 | `01a11502-1a33-74d1-8f21-a7b68b1fedcb` | The plain voice (with the modulation VCA) plays its note under D31: 320 CPU s per second. The study's self-oscillating low-pass case found no oscillation at cutoff 5, peak 10 (pending calibration's 7-4). Resumed 04:09 (unit `ms20-w-convergence-9`) with a driven resonant case in its place |
-| calibration (`docs/work/calibration.md`) | `w/calibration` | `~/Code/ms20-circuit-w-calibration` | 787898 | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | running since 02:35: VCO1 tuned (C-1 -0.05, C-4 -0.24 cents), VCO2's high C done (VR6 near its track's end), low C in progress; then the keyboard ratios and the filters' 500 Hz |
+| convergence (`docs/work/convergence.md`) | `w/convergence` | `~/Code/ms20-circuit-w-convergence` | 995653 | `01a11502-1a33-74d1-8f21-a7b68b1fedcb` | At the loosest rung the plain case passes and the bright case misses the start guard (VCO2 jitter 0.109 %): a study result. Resumed 04:29 (unit `ms20-w-convergence-10`) up the ladder; stops only on errors, collapses or the stop rule |
+| calibration (`docs/work/calibration.md`) | `w/calibration` | `~/Code/ms20-circuit-w-calibration` | 787898 | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | running since 02:35: both VCOs and the keyboard pass the first adjustment pass; the filters' 500 Hz and the confirming pass next |
 
 Workers run as systemd user services (`systemctl --user status ms20-w-<task>`), `Nice=19` and
 idle I/O, so they outlive the lead's session: the first two, started from the session with
