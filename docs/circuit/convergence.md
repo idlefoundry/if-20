@@ -1,4 +1,23 @@
-# Convergence study: blocked at operating-point stepping
+# Convergence study: D31 note passed; ladder running
+
+Main's D31 decision is merged. The gate now accepts the exact ordered,
+completed operating-point homotopy, including transient fallback, and
+rejects added singular-matrix diagnostics or missing fallback completion
+in named tests. The unchanged D28 physical start is checked in every note.
+
+The thirteen-section note completes 1.570014 s in 502.906 CPU s on
+omarchy, or 320.319437 CPU seconds per simulated second. C6 at 20 ms is
+4.193254367616 V. Both VCOs and envelopes are ready before the key at
+70.014 ms. The [D31 note report](../work/convergence-d31-note/README.md)
+retains pitch, settling, every cost, deck, log and exported audio.
+
+The three 0.3 s cases and the stated eight-rung Gear ladder are implemented
+in `convergence.rs`, with common period, output-envelope, harmonic and
+period-aligned residual measures. Five named tests cover known values,
+amplitude-preserving alignment, targets, NaN and short input. The study
+is running. No reference or preview setting is selected or proved yet.
+
+## Earlier Norton gate, before D31
 
 The authorised D30 Norton follow-up is implemented in 63b054b. HTV_PHOTO
 now has a physical 0.02 ohm light-state resistor beside its 1 F capacitor

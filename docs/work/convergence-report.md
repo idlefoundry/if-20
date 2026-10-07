@@ -1,36 +1,27 @@
-The authorised Norton-form HTV_PHOTO change is committed in 63b054b.
-A physical 0.02 ohm resistor connects light to ground beside its 1 F capacitor.
-The behavioural source supplies target / tau; the full-strength equation and 20 ms time constant are unchanged.
-D30's smooth LED drive and optical law remain, and no other card, part, trim or option changed.
+Main's D30 and D31 decisions are merged; the ordered homotopy gate is implemented in 082c392.
+It accepts only a completed documented stage, including the exact transient fallback sequence.
+Named tests reject an added singular-matrix line and a missing fallback completion.
+Other warnings, errors, NaN, short vectors and short transients remain failures.
+All 15 voice tests pass with ngspice required; the kit's process, slots and lock are unchanged.
 
-The unchanged photocoupler device test passes with its original 2 percent bounds.
-Against the retained smooth-only D30 result, dark and lit conductance change by exactly zero.
-They remain 1e-8 S and 3.3283651976101573e-4 S respectively.
-At 20 ms conductance is 2.4129695403746290e-4 S, a -2.439454888092385e-19 S change.
-The light state is 0.6321204081865371, a -9.992007221626409e-16 change.
-The dark state remains zero; the lit state changes by -1.110223024625157e-16.
-These differences are at numerical roundoff, and the test inherits a 120 CPU s limit.
+The note ran once on omarchy with ngspice 47, at default tolerances, Gear order 2 and a 2 us maximum step.
+The D28 start holds the previous key through 20 ms, then releases it over 10 us.
+C6 is 4.193254367616 V at 20 ms in the gate, startup and full trace.
+VCO1 and VCO2 confirm steady cycles at 39.936125 and 39.965065 ms.
+EG1 and EG2 settle at 52.022598 and 39.787597 ms and confirm at 62.022598 and 49.787597 ms.
+The key is pressed at 70.014 ms, after both conditions, and no kick is needed.
+The full trace independently confirms the same physical start.
 
-B and C each ran once for 25.010 ms, under a 120 CPU s limit, on omarchy with ngspice 47.
-Both reach the end without a timestep collapse or transient abort, but both gates fail startup warnings.
-Neither operating point converges directly, by gmin or by source stepping; transient operating-point fallback succeeds.
-Both logs report exactly: Warning: Dynamic gmin stepping failed
-Both logs report exactly: Warning: True gmin stepping failed
-Both logs report exactly: Warning: source stepping failed
-The earlier singular-matrix warning at x_mvca_photo.light is gone; no replacement node is named.
-B costs 3.661580 analysis CPU s and accepts 12631 points, with 91 rejected points.
-C costs 5.448840 analysis CPU s and accepts 13947 points, with 576 rejected points.
-Their smallest saved steps are 15.979360 ns and 52.756376 ps respectively.
-C6 at 20 ms is -0.000093359036 V in B and 4.193254367616 V in C.
-Their initial fallback C6 voltage is -0.000095234879 V.
-The B and C decks differ from their previous D30 decks only in HTV_PHOTO.
-Default tolerances, Gear order 2 and the 2 us maximum step remain unchanged.
+Output pitch is 551.091954 Hz; VCO1 and VCO2 are 551.937315 and 551.169401 Hz.
+The full 1.570014 s costs 502.906 CPU s and accepts 1074778 points under a 1745 CPU s limit.
+That is 320.319437 CPU seconds per simulated second, 6.773146 percent above the prior rounded 300.
+The output rise is 425.510202 ms, with no separate decay at SUSTAIN 1; release is 1.865296 ms and 47.913083 ms to -60 dB.
+Those output measures include the two nearby VCOs' relative phase; their RMS window is 1.8125 ms.
+docs/work/convergence-d31-note/README.md retains every deck, log, cost, settling measure and audio export.
 
-The worker stopped at the remaining warnings, as instructed; no further remedy was tried.
-No note, settling confirmation, pitch, full-note cost, ladder, half-step proof or preview was measured.
-No reference or preview setting is selected or proved.
-docs/work/convergence-d30-norton/README.md holds all device deltas, exact warnings, decks, logs and costs.
-Native rawfiles and CPU wrappers remain locally and are ignored; every run records its machine.
-No protected record, other branch, remote or machine setting changed.
-Formatting and workspace Clippy pass; all 25 device tests pass.
-The required debug workspace tests finish with 84 passes and the same warning-rejected voice gate.
+The three 0.3 s cases and the eight-rung solver walk are implemented in the lab and are running.
+One measurement path checks periods, output envelope times, ten harmonics and period-aligned residual.
+Five convergence tests pass, including independent known values, each target, NaN and short-input rejection.
+The study runner's initial relative-path error was fixed before any circuit analysis started.
+No reference or preview setting is selected or proved yet.
+No part, card, trim, rail, protected record, other branch or remote was changed beyond the authorised merge.

@@ -1,0 +1,241 @@
+{
+  "created_utc": "2026-10-07T07:38:46Z",
+  "commit": "082c39220ebc773893f3065114137c00e987fb30",
+  "ngspice": "ngspice-47",
+  "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
+  "machine": {
+    "hostname": "omarchy",
+    "kernel": "Linux omarchy 7.2.5-3-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
+    "cpu": "AMD Ryzen 7 7800X3D 8-Core Processor"
+  },
+  "settings_source": "git show 2c66ae6:crates/ms20-lab/src/blocks/voice.rs; Controls::default and Trims::default, with key timing measured here",
+  "setup": {
+    "panel": {
+      "portamento": 0.0,
+      "master_tune": 0.5,
+      "interval": 0.5,
+      "range_one": 2,
+      "range_two": 4,
+      "waveform_one": "Saw",
+      "waveform_two": "Saw",
+      "pulse_width": 0.0,
+      "mixer_one": 1.0,
+      "mixer_two": 1.0,
+      "pitch_mg_depth": 0.0,
+      "pitch_eg_depth": 0.0,
+      "high_pass": {
+        "cutoff": 0.0,
+        "peak": 0.0,
+        "eg_depth": 0.0,
+        "modulation_depth": 0.0
+      },
+      "low_pass": {
+        "cutoff": 1.0,
+        "peak": 0.0,
+        "eg_depth": 0.0,
+        "modulation_depth": 0.0
+      },
+      "eg1": {
+        "delay": 0.0,
+        "attack": 0.0,
+        "release": 0.0
+      },
+      "eg2": {
+        "hold": 0.0,
+        "attack": 0.0,
+        "decay": 0.0,
+        "sustain": 1.0,
+        "release": 0.0
+      },
+      "mg_rate": 0.5,
+      "mg_shape": 0.5,
+      "volume": 0.1,
+      "wheel": 0.5,
+      "button_pressed": false,
+      "esp_gain": 0.5,
+      "esp_low_cut": 0.5,
+      "esp_high_cut": 0.5,
+      "esp_cv_adjust": 0.5,
+      "esp_threshold": 0.5
+    },
+    "trims": {
+      "keyboard_ratio": 0.48486328125,
+      "keyboard_null": 0.241943359375,
+      "one_pitch": 0.389385714671,
+      "one_null": 0.0,
+      "two_pitch": 0.266937808247,
+      "two_null": 0.0,
+      "high_pass_cutoff": 0.515991210938,
+      "low_pass_cutoff": 0.516015625,
+      "eg1_null": 0.5,
+      "sample_hold_null": 0.328125,
+      "modulation_vca": 0.359375,
+      "noise": 0.7625066394028127,
+      "esp_null": 0.5,
+      "esp_frequency": 0.5
+    },
+    "key": 24,
+    "key_on_seconds": 0.070014,
+    "key_duration_seconds": 0.5,
+    "vco_kick_seconds": [
+      null,
+      null
+    ]
+  },
+  "cables": [],
+  "sections": [
+    "keyboard",
+    "vco1",
+    "vco2",
+    "ring",
+    "mixer",
+    "total",
+    "hp",
+    "lp",
+    "vca",
+    "eg1",
+    "eg2",
+    "mg",
+    "mvca"
+  ],
+  "section_selection": "D29: the twelve voice sections plus the permanently connected modulation VCA; cable reachability adds sections for later documented patches",
+  "omitted_sections": [
+    "noise",
+    "sh",
+    "wheel",
+    "esp",
+    "power"
+  ],
+  "noise": null,
+  "eg1_load": "modulation VCA control input on EG1's J15 distribution branch; J15 has no normal contact",
+  "output": "signal_output, the volume wiper; loaded by R42 and R47, 4.7k into virtual grounds; no external load",
+  "duration_seconds": 1.570014,
+  "cpu_limit_seconds": 1745,
+  "options": ".options method=gear maxord=2",
+  "temperature_celsius": 25,
+  "maximum_step_seconds": 2e-6,
+  "initial_state": "D28: previous note held from 0 to 20 ms of transient; release completes at 20.010 ms; settling measured after release; no .ic or UIC",
+  "startup_kicks": {
+    "amplitude_amperes": 1e-6,
+    "vco_start_seconds": [
+      null,
+      null
+    ],
+    "rise_seconds": 0.00001,
+    "plateau_seconds": 0.00001,
+    "fall_seconds": 0.00001,
+    "nodes": [
+      "vco1_ramp",
+      "vco2_ramp"
+    ],
+    "mg_kick": false
+  },
+  "ideal_rails_volts": {
+    "vp": 15,
+    "vn": -15,
+    "raw": 18
+  },
+  "sample_rate_hz": 96000,
+  "volts_per_sample_unit": 1,
+  "uptime_before": "03:38:46 up 6 days, 14:21,  5 users,  load average: 2.33, 2.72, 3.90",
+  "status": "complete",
+  "wall_seconds": 504.731865181,
+  "uptime_after": "03:47:10 up 6 days, 14:30,  5 users,  load average: 3.76, 3.76, 3.95",
+  "operating_point": {
+    "path": "transient operating-point fallback",
+    "policy": "D31: exact ordered homotopy completing normally"
+  },
+  "ngspice_statistics": {
+    "Total elapsed time (seconds)": 502.912,
+    "Number of lines in the deck": 1143.0,
+    "Netlist loading time": 0.00129208,
+    "Subckt and Param expansion time": 0.0026407,
+    "Netlist parsing time": 0.00191096,
+    "Nominal temperature": 27.0,
+    "Operating temperature": 25.0,
+    "Total iterations": 5251502.0,
+    "Transient iterations": 5244189.0,
+    "Circuit Equations": 571.0,
+    "Circuit original non-zeroes": 2158.0,
+    "Circuit fill-in non-zeroes": 861.0,
+    "Circuit total non-zeroes": 0.0,
+    "Transient timepoints": 1201427.0,
+    "Accepted timepoints": 1074778.0,
+    "Rejected timepoints": 126674.0,
+    "Total analysis time (seconds)": 502.906,
+    "Matrix load time": 337.219,
+    "Matrix synchronize time": 0.0,
+    "Matrix reorder time": 0.00165771,
+    "Matrix factor time": 57.4481,
+    "Matrix solve time": 21.4076,
+    "Transient analysis time": 502.287,
+    "Transient load time": 336.741,
+    "Transient sync time": 0.0,
+    "Transient factor time": 57.3751,
+    "Transient solve time": 21.3785,
+    "Transient trunc time": 19.6597,
+    "Transient iterations for the last time point": 0.0,
+    "AC analysis time": 0.0,
+    "AC load time": 0.0,
+    "AC sync time": 0.0,
+    "AC factor time": 0.0,
+    "AC solve time": 0.0
+  },
+  "analysis_cpu_seconds": 502.906,
+  "accepted_timepoints": 1074778.0,
+  "cpu_seconds_per_audio_second": 320.31943664196626,
+  "time_steps": {
+    "saved_points": 1074778,
+    "saved_steps": 1074777,
+    "reached_seconds": 1.570014,
+    "smallest_steps": [
+      {
+        "step_seconds": 1.2385648062718246e-12,
+        "at_seconds": 1.1033622886181316
+      },
+      {
+        "step_seconds": 2.426725487225667e-12,
+        "at_seconds": 0.5617469268089421
+      },
+      {
+        "step_seconds": 2.4771296125436493e-12,
+        "at_seconds": 1.1033622886107004
+      },
+      {
+        "step_seconds": 2.4771296125436493e-12,
+        "at_seconds": 1.1033622886193701
+      },
+      {
+        "step_seconds": 2.9667379664033433e-12,
+        "at_seconds": 1.4280880849379367
+      },
+      {
+        "step_seconds": 4.853561996753797e-12,
+        "at_seconds": 0.5617469268113688
+      },
+      {
+        "step_seconds": 4.9540371804823735e-12,
+        "at_seconds": 1.1033622886131775
+      },
+      {
+        "step_seconds": 4.9540371804823735e-12,
+        "at_seconds": 1.1033622886218473
+      },
+      {
+        "step_seconds": 5.933697977411612e-12,
+        "at_seconds": 1.4280880849409034
+      },
+      {
+        "step_seconds": 6.894484982922222e-12,
+        "at_seconds": 0.5671820883773319
+      }
+    ],
+    "median_seconds": 1.999999999946489e-6,
+    "maximum_seconds": 2.0000000000575113e-6
+  },
+  "previous_note": {
+    "hold_capacitor_node": "keyboard_key_storage",
+    "measured_at_seconds": 0.02,
+    "hold_capacitor_volts": 4.1932543676156175
+  }
+}
