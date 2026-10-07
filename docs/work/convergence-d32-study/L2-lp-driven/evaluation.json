@@ -123,5 +123,5 @@
     "Err": "unsteady or ambiguous output period"
   },
   "hold_capacitor_at_20_ms_volts": 4.193254589328577,
-  "analysis_commit": "fbc58fb047c915c5c5744a7b05bce4124455b9f0"
+  "analysis_commit": "fab865f4fba2f76bf5a4f1f113d9709821a380ee"
 }

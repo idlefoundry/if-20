@@ -1,0 +1,103 @@
+{
+  "machine": "omarchy",
+  "ngspice": "ngspice-47",
+  "source": "retained partial plot0.raw; no new transient",
+  "case": "Plain",
+  "solver": {
+    "method": "Gear",
+    "reltol": 0.00001,
+    "trtol": 1.0,
+    "maximum_step_seconds": 2e-6
+  },
+  "requested_duration_seconds": 0.3,
+  "reached_seconds": 0.0024267880801685945,
+  "short_run_rejected": true,
+  "hold_voltage_at_20_ms": {
+    "Err": "voltage measurement outside saved interval"
+  },
+  "time_steps": {
+    "saved_points": 2099,
+    "saved_steps": 2098,
+    "reached_seconds": 0.0024267880801685945,
+    "smallest_steps": [
+      {
+        "step_seconds": 2.3235666862797544e-13,
+        "at_seconds": 0.0024267684713541447
+      },
+      {
+        "step_seconds": 4.647137709368199e-13,
+        "at_seconds": 0.0024267684715865013
+      },
+      {
+        "step_seconds": 9.294271081927707e-13,
+        "at_seconds": 0.0024267684704247176
+      },
+      {
+        "step_seconds": 9.294271081927707e-13,
+        "at_seconds": 0.002426768472051215
+      },
+      {
+        "step_seconds": 1.8588542163855415e-12,
+        "at_seconds": 0.002426768464848155
+      },
+      {
+        "step_seconds": 1.8588542163855415e-12,
+        "at_seconds": 0.0024267684729806422
+      },
+      {
+        "step_seconds": 3.717708432771083e-12,
+        "at_seconds": 0.002426768466707009
+      },
+      {
+        "step_seconds": 3.717708432771083e-12,
+        "at_seconds": 0.0024267684748394964
+      },
+      {
+        "step_seconds": 7.435417299223035e-12,
+        "at_seconds": 0.0024267684574127376
+      },
+      {
+        "step_seconds": 7.435417299223035e-12,
+        "at_seconds": 0.002426768478557205
+      }
+    ],
+    "median_seconds": 1.9999999999998318e-6,
+    "maximum_seconds": 2.0000000000000486e-6
+  },
+  "final_step_seconds": 1.6167741108581712e-9,
+  "final_saved_node_volts": {
+    "vp": 14.999999999984999,
+    "vn": -14.999999999984999,
+    "raw": 17.999999999982,
+    "keyboard_cv": 0.0028201471874256144,
+    "keyboard_key_storage": -0.00009584605294856722,
+    "keyboard_key_hold_gate": -5.933258136989078,
+    "keyboard_trigger": 5.098457087532146,
+    "keyboard_normal_trigger": 13.855968022758786,
+    "vco1_cv": 0.00282021717905763,
+    "vco2_cv": 0.0028202177872158067,
+    "vco1_ramp": 13.451869201923207,
+    "vco2_ramp": 13.44246203670234,
+    "wave1": 3.4140460531131334,
+    "wave2": 10.210863635378175,
+    "mixed": -13.622448399545666,
+    "exp_control": -4.554505179794072e-6,
+    "to_vcf": -0.26673681949042366,
+    "hp_out": 0.3515979825353584,
+    "lp_out": 0.3825646526040304,
+    "filter_negative": -3.1683528070272007,
+    "signal_output": -0.07297211664767958,
+    "eg1_trigger": 13.855968022152123,
+    "eg1_reverse": 1.8239110624587673,
+    "eg1_negative": -2.735733712357316,
+    "eg1_vco": -1.8117441899537605,
+    "eg1_j12": 3.176177522972671,
+    "eg1_mvca": 2.9557403851234745,
+    "eg2_trigger": 13.855968022354343,
+    "eg2_vca": 4.054693559796746,
+    "eg2_vcf": 3.28873347406806,
+    "eg2_reverse": -3.3550773292622518,
+    "mg_triangle": -0.2673456155211967,
+    "mg_pulse": 5.062507231343603
+  }
+}

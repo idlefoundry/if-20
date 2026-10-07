@@ -37,7 +37,11 @@ def record(directory):
 def comparison_rows(values, evaluations):
     rows = []
     for level, row in enumerate(values):
+        if not evaluations[level]:
+            continue
         for case, result in enumerate(row):
+            if case >= len(evaluations[level]):
+                continue
             if 'Ok' in result:
                 c = result['Ok']
                 errors = c['envelope_time_errors_percent']
@@ -53,6 +57,7 @@ def comparison_rows(values, evaluations):
 
 def main():
     study = read(ROOT / 'study.json')
+    native = read(ROOT/'native-periods.json') if (ROOT/'native-periods.json').exists() else {}
     records = []
     evaluations = []
     costs = []
@@ -81,7 +86,7 @@ def main():
                 number(stats.get('Accepted timepoints'), 0), number(stats.get('Rejected timepoints'), 0),
                 number(info.get('rejected_step_fraction'), 3, 100), number(minimum, 3, 1e12), op])
             failure = read(directory/'failure-evidence.json') if (directory/'failure-evidence.json').exists() else {}
-            startup = ev.get('startup', {}) if ev else {'Ok':failure['startup']} if failure else {}
+            startup = ev.get('startup', {}) if ev else {'Ok':failure['startup']} if failure.get('startup') else {}
             guard = ev.get('start_guard_passes', False)
             value = startup.get('Ok', {})
             oscillators = value.get('oscillators', {})
@@ -91,21 +96,22 @@ def main():
                 number(oscillators.get('vco2_ramp', {}).get('condition_met_at_seconds'), 6, 1000),
                 number(envelopes.get('eg1', {}).get('condition_met_at_seconds'), 6, 1000),
                 number(envelopes.get('eg2', {}).get('condition_met_at_seconds'), 6, 1000),
-                'Pass' if guard else 'Pre-key pass in partial trace; run aborted' if failure else startup.get('Err', 'No complete trace')])
+                'Pass' if guard else 'Pre-key pass in partial trace; run aborted' if failure.get('startup') else startup.get('Err', 'No complete trace')])
             m = ev.get('measures', {}).get('Ok')
             if m:
                 absolute.append([f'L{level}', name, *[number(v, 9, 1000) for v in m['vco_periods_seconds']],
                     number(m['output_period_seconds'], 9, 1000), *[number(m['envelope'][v], 9, 1000) for v in ENV]])
             elif ev:
-                absolute.append([f'L{level}', name, *['—'] * 5, ev['measures']['Err']])
+                partial = native.get('vco_periods_seconds', [])[native['levels'].index(level)][CASES.index(case)] if level in native.get('levels', []) else [None, None]
+                absolute.append([f'L{level}', name, *[number(v, 9, 1000) for v in partial], *['—'] * 4])
         records.append(data)
         evaluations.append([ev for _, ev in data])
         opts = study['ladder'][level]
         levels.append([f'L{level}', f"{opts['reltol']:g}", f"{opts['trtol']:g}", number(opts['maximum_step_seconds'], 3, 1e6)])
     report = '# Three-case convergence study\n\n'
     report += '''This study uses the D32 2SK30A cards merged from main at b158e24.
-The eight-rung walk begins at L2, completes L2 through L7, then reruns L0
-and L1 with these same cards. Previous-card runs remain historical.
+The planned eight-rung walk begins at L2 and would rerun L0 and L1 with
+these same cards after L7. It stops at L4 plain's simulator collapse. Previous-card runs remain historical.
 A measure or start-guard miss disqualifies a rung and continues the ladder.
 A simulator error or timestep collapse stops it. Each transient is bounded
 to 1200 CPU s through the kit's shared slots and timing lock, at nice 19
@@ -156,6 +162,9 @@ Preview uses at most -40 dB and must pass every start guard in all cases.
     report += '\n## Physical start\n\nTimes are absolute ms, measured after the previous release. Each VCO needs ten cycles within 0.1 percent of their mean and cycle to cycle; every envelope output needs its 10 ms released confirmation. All must be before the key.\n\n'
     report += table(['Rung', 'Case', 'C6 at 20 ms, V', 'VCO1 steady, ms', 'VCO2 steady, ms', 'EG1 released, ms', 'EG2 released, ms', 'Guard'], starts)
     report += '\n## Absolute measures\n\n' + table(['Rung', 'Case', 'VCO1 period, ms', 'VCO2 period, ms', 'Output period, ms', 'Attack, ms', 'Decay, ms', 'Release, ms'], absolute)
+    if native:
+        rows = [[f'L{level}', name, *[number(v, 3) for v in native['vco_period_errors_ppm'][i][j]]] for i, level in enumerate(native['levels']) for j, name in enumerate(NAMES)]
+        report += '\nNative VCO periods remain available for both driven runs. The independent output period reports `unsteady or ambiguous output period`; dependent envelope times, harmonic levels and aligned residual are withheld. Both misses disqualify a rung and the walk continues.\n\n' + table(['Rung', 'Case', 'VCO1 ppm against L3', 'VCO2 ppm against L3'], rows)
     for case, name in enumerate(NAMES):
         rows = []
         for level, data in enumerate(records):
@@ -164,18 +173,46 @@ Preview uses at most -40 dB and must pass every start guard in all cases.
             m = data[case][1].get('measures', {}).get('Ok')
             if m:
                 rows.append([f'L{level}', *[number(v) for v in m['harmonics_db_volts']]])
-        report += f'\n## {name}: ten harmonic levels, dB re 1 V\n\n' + table(['Rung', *map(str, range(1, 11))], rows)
+        report += f'\n## {name}: ten harmonic levels, dB re 1 V\n\n' + (table(['Rung', *map(str, range(1, 11))], rows) if rows else 'Unavailable because the independent output period is unresolved.\n')
     comparison_headers = ['Rung', 'Case', 'VCO1 ppm', 'VCO2 ppm', 'Output ppm', 'Attack error %', 'Decay error %', 'Release error %', 'Largest harmonic error dB', 'Residual dB', 'All targets and guard']
     bounded = read(ROOT/'bounded-comparisons.json') if (ROOT/'bounded-comparisons.json').exists() else {}
     comparisons = study.get('comparisons_against_tightest',bounded.get('comparisons'))
     tightest = study.get('tightest_measured_level',bounded.get('reference_level'))
     if comparisons:
-        report += f"\n## Errors against L{tightest}\n\nL{tightest} is the tightest completed all-case rung. Its self-comparison passes by construction; the half-step proof is reported separately. Partial traces are excluded.\n\n" + table(comparison_headers, comparison_rows(comparisons, evaluations))
+        report += '\n## Errors against the tightest completed measure set\n\nL3 is the tightest completed setting for plain and bright. Their self-comparisons pass by construction. No completed driven run has a resolved independent output period, so there is no common all-case measure set. Partial traces are excluded and no half-step proof exists.\n\n' + table(comparison_headers, comparison_rows(comparisons, evaluations))
         for case, name in enumerate(NAMES):
             rows = [[f'L{i}', *[number(v) for v in row[case]['Ok']['harmonic_errors_db']]] for i, row in enumerate(comparisons) if 'Ok' in row[case]]
-            report += f'\n## {name}: ten harmonic errors, dB\n\n' + table(['Rung', *map(str, range(1, 11))], rows)
+            report += f'\n## {name}: ten harmonic errors, dB\n\n' + (table(['Rung', *map(str, range(1, 11))], rows) if rows else 'Unavailable because the independent output period is unresolved.\n')
     else:
         report += '\nNo tightest all-case comparison is available yet.\n'
+    if (ROOT/'L4-plain/failure-evidence.json').exists():
+        report += '''
+## Simulator stop
+
+L4 plain's exact diagnostic is:
+
+```text
+doAnalyses: TRAN:  Timestep too small; time = 0.00242679, timestep = 2.5e-18: trouble with j2sk30ao-instance j_vco1_q5
+```
+
+The last saved time is 2.426788080169 ms. The operating-point fallback
+completes after the three accepted homotopy warnings; the subsequent
+transient fails. A zero process exit and final batch marker do not pass
+the log or coverage gates. The run reports 1.806880 analysis CPU s and
+1.813 child CPU s, with 2099 accepted and 567 rejected points (21.268 percent).
+Its minimum saved step is 0.232356669 ps and its final saved step is
+1.616774111 ns; neither is the attempted 2.5e-18 s step in the diagnostic.
+The trace ends before 20 ms, so C6's required hold check and the pre-key
+settling guards are unavailable. [Native evidence](L4-plain/failure-evidence.json)
+retains the finite partial trace's steps and final saved voltages.
+The cause is not established. No further simulation, remedy, card, part,
+trim or option change follows the collapse.
+
+The remaining L4 cases, L5 through L7 and the planned revised-card L0/L1
+runs are not started. No reference choice, proof, trapezoidal cross-check,
+preview setting, speed-up or approved lab constant is produced.
+The note's default solver options remain provisional.
+'''
     report += '\n## Half-step proof\n\n'
     proof_costs = []
     for label, proof in study.get('proofs', {}).items():

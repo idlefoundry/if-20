@@ -34,32 +34,43 @@ fn main() {
             .iter()
             .all(|r| r.as_ref().is_ok_and(|r| r.measured.is_ok()))
     });
-    let comparisons: Vec<Vec<_>> = runs
-        .iter()
-        .map(|level| {
-            Case::ALL
-                .into_iter()
-                .enumerate()
-                .map(
-                    |(j, case)| match (tightest.map(|i| &runs[i][j]), &level[j]) {
-                        (Some(Ok(reference)), Ok(candidate)) => {
-                            match (&reference.measured, &candidate.measured) {
-                                (Ok(a), Ok(b)) => convergence::compare(a, b, case),
-                                (_, Err(e)) => Err(e.clone()),
-                                _ => Err("reference measure unavailable".into()),
-                            }
-                        }
-                        (_, Err(e)) => Err(e.clone()),
-                        _ => Err("no completed common comparison rung".into()),
-                    },
-                )
-                .collect()
+    let by_case: Vec<_> = (0..3)
+        .map(|j| {
+            runs.iter()
+                .rposition(|level| level[j].as_ref().is_ok_and(|r| r.measured.is_ok()))
         })
         .collect();
+    let comparisons: Vec<Vec<_>> =
+        runs.iter()
+            .map(|level| {
+                Case::ALL
+                    .into_iter()
+                    .enumerate()
+                    .map(
+                        |(j, case)| match (by_case[j].map(|i| &runs[i][j]), &level[j]) {
+                            (Some(Ok(reference)), Ok(candidate)) => {
+                                match (&reference.measured, &candidate.measured) {
+                                    (Ok(a), Ok(b)) => convergence::compare(a, b, case),
+                                    (_, Err(e)) => Err(e.clone()),
+                                    _ => Err("reference measure unavailable".into()),
+                                }
+                            }
+                            (_, Err(e)) => Err(e.clone()),
+                            (None, Ok(candidate)) => {
+                                Err(candidate.measured.as_ref().err().cloned().unwrap_or_else(
+                                    || "no completed common comparison rung".into(),
+                                ))
+                            }
+                            _ => Err("no completed common comparison rung".into()),
+                        },
+                    )
+                    .collect()
+            })
+            .collect();
     note::write_json(
         &root.join("bounded-comparisons.json"),
         &json!({
-            "reference_level":tightest,"reference_is_proved":false,
+            "reference_level":tightest,"reference_levels_by_case":by_case,"reference_is_proved":false,
             "status":"retained-data comparison after the bounded simulator stop",
             "comparisons":comparisons
         }),

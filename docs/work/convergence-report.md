@@ -1,36 +1,36 @@
-The lead clarifies that numerical measure and start-guard misses are rung results, not study stops.
-The lab separates completed transients, start guards, measurements and CPU-limit outcomes and continues the stated ladder.
-Resume checks the exact deck, analysis, machine, simulator and options, preserving original settings and recording new evaluation files.
-Two L0 traces were reused, and seven new bounded study transients ran on omarchy with ngspice 47.
-Every study run uses nice 19, ionice class 3, the kit's shared slots and timing lock, and a 1200 CPU s limit.
-No CPU limit was reached; no part, card, trim, rail, protected record, other branch or remote changed.
-The driven case keeps VCO1 sawtooth at level 10, VCO2 at 0, low-pass cutoff 5 and peak 10, and the high-pass open.
-The self-oscillation check remains pending factory 7-4 calibration of VR8; its circuit question was not investigated.
+Main was merged into w/convergence at b158e24, including D32's revised 2SK30A cards.
+Seven new bounded transients ran on omarchy with ngspice 47, nice 19 and ionice class 3.
+Every run used the kit's shared slots and timing lock, with a 1200 CPU s bound.
+The walk starts at L2; L0 and L1 would be rerun on these cards after L7 to avoid mixing revisions.
+No CPU limit was reached, and no part, card, trim, rail, protected record, other branch or remote was edited.
+The self-oscillation check remains pending factory 7-4 calibration; that circuit question was not investigated.
 
-L0 uses Gear order 2, reltol 1e-3, trtol 7 and a 4 us maximum step; all three transients complete.
-Plain and driven pass their start guards; bright's 0.108633 percent adjacent-period jitter disqualifies the rung and the walk continues.
-Their reported analysis costs are 83.572300, 185.138000 and 86.446400 CPU s for plain, bright and driven.
-L1 keeps reltol 1e-3 and trtol 7 with a 2 us maximum step; all three guards pass and all measures resolve.
-Its plain, bright and driven costs are 98.057200, 195.622000 and 96.895100 CPU s.
-L2 uses reltol 1e-4, trtol 7 and a 2 us maximum step; plain and bright complete and pass their guards at 202.572000 and 311.690000 CPU s.
+L2 and L3 complete 300 ms in all three cases and pass every pre-key start guard.
+C6 at 20 ms is 4.193254589329 V for plain and driven, and 4.193254360736 V for bright.
+L2 costs 214.000, 442.370 and 186.935 CPU s for plain, bright and driven; rejected fractions are 16.395, 19.593 and 16.270 percent.
+L3 costs 251.879, 593.265 and 208.914 CPU s; rejected fractions are 15.608, 17.375 and 15.298 percent.
+The fraction is rejected / (accepted + rejected), with a named test rejecting missing, NaN and invalid counts.
+L2 driven reproduces the JFET worker's exact 450221 accepted and 87484 rejected points.
+Plain and driven use dynamic gmin; bright uses the accepted transient operating-point fallback.
+Both driven output periods report “unsteady or ambiguous output period”; these measure misses disqualify the rungs and the walk continues.
+Their native VCO periods remain reported; output-period-dependent envelope, harmonic and residual measures are withheld.
 
-L2 driven low-pass suffers an actual timestep collapse, a stop condition under the clarified rule.
-Its exact diagnostic is: doAnalyses: TRAN:  Timestep too small; time = 0.231022, timestep = 2.5e-18: trouble with j2sk30agr-instance j_keyboard_j23
-Dynamic gmin stepping completes; the transient aborts despite a zero process exit status and normal final batch marker.
-The log gate rejects the error, and the finite-data gate rejects the short coverage.
-The last saved time is 231.021561296756 ms; the run reports 144.563 CPU s, 302861 accepted and 56474 rejected points.
-Child CPU accounting records 144.389 s; its minimum saved step is 0.098365760 ps, distinct from the attempted step in the error.
-The retained partial trace confirms C6 at 20 ms is 4.193254589345 V and all pre-key start guards pass.
-VCO1 and VCO2 are steady at 39.754675 and 39.782329 ms; EG1 and EG2 confirm released at 62.727103 and 50.409734 ms.
-The collapse is about 41 ms after the new key finishes releasing; its cause is not established.
-No further rung, remedy, changed start, part, card or trim was tried.
+L4 plain suffers an actual timestep collapse, the required stop condition.
+The exact diagnostic is: doAnalyses: TRAN:  Timestep too small; time = 0.00242679, timestep = 2.5e-18: trouble with j2sk30ao-instance j_vco1_q5
+The operating-point fallback completes after the three accepted homotopy warnings; the transient then fails.
+Its last saved time is 2.426788080169 ms, before the 20 ms hold check or previous-key release.
+It reports 1.806880 analysis CPU s, 1.813 child CPU s, 2099 accepted and 567 rejected points, a 21.268 percent fraction.
+The minimum saved step is 0.232356669 ps and the final saved step is 1.616774111 ns, distinct from the attempted step in the error.
+The process exits zero and prints the final batch marker; the log and short-coverage gates still reject it.
+The hold voltage at 20 ms and start guards are unavailable for this short trace; its cause is not established.
+No further simulation or remedy follows the collapse.
 
-L1 is the tightest completed common rung, not an approved reference; its self-comparison passes by construction.
-Every completed run's periods, envelope times, ten harmonics and aligned residual against L1 are tabulated; the short run is excluded.
-The L2 plain and bright measurements differ materially from L1, without establishing why.
-L3 through L7, half-step proof and trapezoidal cross-check were not run after the simulator failure.
+Retained-data readers compare completed plain and bright against L3 and retain both driven VCO periods against L3.
+L2 misses the period targets in all three cases; plain and bright also miss harmonic and residual targets.
+There is no completed three-case measure set, and L3's plain/bright self-comparisons provide no convergence proof.
+The remaining L4 cases, L5 through L7, revised-card L0/L1 runs, half-step proof and trapezoidal cross-check are not started.
 No reference or preview setting, speed-up or approved constant is claimed; note defaults remain provisional.
-The note renderer can carry explicit solver options and their recorded step through export and retained-note reanalysis.
-docs/circuit/convergence.md and docs/work/convergence-driven-study/README.md retain all costs, measures, native evidence, exact decks and logs.
-All 96 required debug workspace tests pass with ngspice required; formatting and workspace Clippy pass.
-Eight convergence tests enforce every target, valid and finite input, known measurements, guard-miss disqualification and strict CPU-limit classification.
+docs/circuit/convergence.md and docs/work/convergence-d32-study/README.md hold every cost, rejected fraction, available measure and exact failure.
+Exact decks, logs, settings and native evidence are retained; rawfiles remain locally and are ignored.
+All 103 required debug workspace tests pass with ngspice required, including nine convergence tests and 31 device tests.
+Formatting and workspace Clippy pass; docs/work/convergence-d32-study/checks.md retains commands, named coverage and logs.

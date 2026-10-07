@@ -1,8 +1,8 @@
 # Three-case convergence study
 
 This study uses the D32 2SK30A cards merged from main at b158e24.
-The eight-rung walk begins at L2, completes L2 through L7, then reruns L0
-and L1 with these same cards. Previous-card runs remain historical.
+The planned eight-rung walk begins at L2 and would rerun L0 and L1 with
+these same cards after L7. It stops at L4 plain's simulator collapse. Previous-card runs remain historical.
 A measure or start-guard miss disqualifies a rung and continues the ladder.
 A simulator error or timestep collapse stops it. Each transient is bounded
 to 1200 CPU s through the kit's shared slots and timing lock, at nice 19
@@ -67,7 +67,10 @@ Preview uses at most -40 dB and must pass every start guard in all cases.
 | L2 | Plain | Completes | 214.000000 | 455216 | 89268 | 16.395 | 0.009 | dynamic gmin |
 | L2 | Bright | Completes | 442.370000 | 808963 | 197124 | 19.593 | 4.586 | transient fallback |
 | L2 | Driven low-pass | Completes | 186.935000 | 450221 | 87484 | 16.270 | 0.876 | dynamic gmin |
-| L3 | Plain | running | — | — | — | — | — | dynamic gmin (transient failed) |
+| L3 | Plain | Completes | 251.879000 | 617882 | 114272 | 15.608 | 0.007 | dynamic gmin |
+| L3 | Bright | Completes | 593.265000 | 1383451 | 290917 | 17.375 | 0.792 | transient fallback |
+| L3 | Driven low-pass | Completes | 208.914000 | 609461 | 110073 | 15.298 | 0.089 | dynamic gmin |
+| L4 | Plain | simulator-failure | 1.806880 | 2099 | 567 | 21.268 | 0.232 | transient fallback (transient failed) |
 
 ## Physical start
 
@@ -78,7 +81,10 @@ Times are absolute ms, measured after the previous release. Each VCO needs ten c
 | L2 | Plain | 4.193254589329 | 38.363882 | 39.701256 | 62.719476 | 50.408552 | Pass |
 | L2 | Bright | 4.193254360736 | 29.115911 | 24.589558 | 62.021243 | 49.791406 | Pass |
 | L2 | Driven low-pass | 4.193254589329 | 38.361346 | 39.699356 | 62.720030 | 50.408868 | Pass |
-| L3 | Plain | — | — | — | — | — | No complete trace |
+| L3 | Plain | 4.193254589329 | 39.681872 | 39.704389 | 62.726737 | 50.408602 | Pass |
+| L3 | Bright | 4.193254360736 | 29.119265 | 24.591841 | 62.020689 | 49.792815 | Pass |
+| L3 | Driven low-pass | 4.193254589329 | 39.679925 | 39.702427 | 62.727373 | 50.408969 | Pass |
+| L4 | Plain | — | — | — | — | — | No complete trace |
 
 ## Absolute measures
 
@@ -86,27 +92,97 @@ Times are absolute ms, measured after the previous release. Each VCO needs ten c
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | L2 | Plain | 1.812122805 | 1.813399182 | — | 4.256656784 | 47.198631190 | 2.088544922 |
 | L2 | Bright | 0.907793983 | 0.454565893 | — | 0.947966687 | 3.270470781 | 64.231570429 |
-| L2 | Driven low-pass | — | — | — | — | — | unsteady or ambiguous output period |
+| L2 | Driven low-pass | 1.812124331 | 1.813416409 | — | — | — | — |
+| L3 | Plain | 1.812356478 | 1.813476478 | — | 4.398672335 | 47.036006933 | 2.160332652 |
+| L3 | Bright | 0.907984286 | 0.454660275 | — | 0.948422474 | 3.266657294 | 63.204747838 |
+| L3 | Driven low-pass | 1.812354933 | 1.813470482 | — | — | — | — |
+
+Native VCO periods remain available for both driven runs. The independent output period reports `unsteady or ambiguous output period`; dependent envelope times, harmonic levels and aligned residual are withheld. Both misses disqualify a rung and the walk continues.
+
+| Rung | Case | VCO1 ppm against L3 | VCO2 ppm against L3 |
+| --- | --- | --- | --- |
+| L2 | Plain | 128.934 | 42.623 |
+| L2 | Bright | 209.589 | 207.589 |
+| L2 | Driven low-pass | 127.239 | 29.818 |
+| L3 | Plain | 0.000 | 0.000 |
+| L3 | Bright | 0.000 | 0.000 |
+| L3 | Driven low-pass | 0.000 | 0.000 |
 
 ## Plain: ten harmonic levels, dB re 1 V
 
 | Rung | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | L2 | -40.034265 | -51.608947 | -53.364168 | -54.955793 | -57.300467 | -60.674501 | -62.944036 | -62.874741 | -63.266959 | -65.111031 |
+| L3 | -39.697285 | -51.327812 | -53.325370 | -56.741143 | -59.476450 | -61.223374 | -63.330029 | -65.568315 | -67.258375 | -68.176887 |
 
 ## Bright: ten harmonic levels, dB re 1 V
 
 | Rung | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | L2 | -113.450850 | -103.558984 | -120.682236 | -108.141451 | -123.504403 | -112.785752 | -128.535182 | -120.014374 | -140.904900 | -121.541160 |
+| L3 | -114.034538 | -103.364112 | -122.206994 | -108.070061 | -124.131162 | -113.347204 | -127.399938 | -120.826994 | -132.605964 | -120.582840 |
 
 ## Driven low-pass: ten harmonic levels, dB re 1 V
 
+Unavailable because the independent output period is unresolved.
+
+## Errors against the tightest completed measure set
+
+L3 is the tightest completed setting for plain and bright. Their self-comparisons pass by construction. No completed driven run has a resolved independent output period, so there is no common all-case measure set. Partial traces are excluded and no half-step proof exists.
+
+| Rung | Case | VCO1 ppm | VCO2 ppm | Output ppm | Attack error % | Decay error % | Release error % | Largest harmonic error dB | Residual dB | All targets and guard |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| L2 | Plain | 128.934 | 42.623 | — | 3.2286 | 0.3457 | 3.3230 | 3.99142 | -14.459 | No |
+| L2 | Bright | 209.589 | 207.589 | — | 0.0481 | 0.1167 | 1.6246 | 8.29894 | -60.010 | No |
+| L2 | Driven low-pass | — | — | — | — | — | — | — | — | unsteady or ambiguous output period |
+| L3 | Plain | 0.000 | 0.000 | — | 0.0000 | 0.0000 | 0.0000 | 0.00000 | -205.483 | Yes |
+| L3 | Bright | 0.000 | 0.000 | — | 0.0000 | 0.0000 | 0.0000 | 0.00000 | -233.446 | Yes |
+| L3 | Driven low-pass | — | — | — | — | — | — | — | — | unsteady or ambiguous output period |
+| L4 | Plain | — | — | — | — | — | — | — | — | excluded run: "simulator-failure" |
+
+## Plain: ten harmonic errors, dB
+
 | Rung | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| L2 | 0.336979 | 0.281135 | 0.038798 | 1.785350 | 2.175983 | 0.548873 | 0.385993 | 2.693575 | 3.991416 | 3.065856 |
+| L3 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 |
 
+## Bright: ten harmonic errors, dB
 
-No tightest all-case comparison is available yet.
+| Rung | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| L2 | 0.583688 | 0.194872 | 1.524758 | 0.071390 | 0.626758 | 0.561452 | 1.135244 | 0.812620 | 8.298936 | 0.958321 |
+| L3 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 |
+
+## Driven low-pass: ten harmonic errors, dB
+
+Unavailable because the independent output period is unresolved.
+
+## Simulator stop
+
+L4 plain's exact diagnostic is:
+
+```text
+doAnalyses: TRAN:  Timestep too small; time = 0.00242679, timestep = 2.5e-18: trouble with j2sk30ao-instance j_vco1_q5
+```
+
+The last saved time is 2.426788080169 ms. The operating-point fallback
+completes after the three accepted homotopy warnings; the subsequent
+transient fails. A zero process exit and final batch marker do not pass
+the log or coverage gates. The run reports 1.806880 analysis CPU s and
+1.813 child CPU s, with 2099 accepted and 567 rejected points (21.268 percent).
+Its minimum saved step is 0.232356669 ps and its final saved step is
+1.616774111 ns; neither is the attempted 2.5e-18 s step in the diagnostic.
+The trace ends before 20 ms, so C6's required hold check and the pre-key
+settling guards are unavailable. [Native evidence](L4-plain/failure-evidence.json)
+retains the finite partial trace's steps and final saved voltages.
+The cause is not established. No further simulation, remedy, card, part,
+trim or option change follows the collapse.
+
+The remaining L4 cases, L5 through L7 and the planned revised-card L0/L1
+runs are not started. No reference choice, proof, trapezoidal cross-check,
+preview setting, speed-up or approved lab constant is produced.
+The note's default solver options remain provisional.
 
 ## Half-step proof
 
@@ -120,7 +196,7 @@ No preview setting is selected yet.
 ## Trapezoidal cross-check
 
 
-The recorded study status is **running**. 
+The recorded study status is **failed**. unaccepted voice diagnostic: doAnalyses: TRAN:  Timestep too small; time = 0.00242679, timestep = 2.5e-18: trouble with j2sk30ao-instance j_vco1_q5
 
 [Required debug checks](checks.md) retain commands, results and output. The [passing D31 note](../convergence-d31-note/README.md) retains the prerequisite full note, pitch, settling and cost.
 
