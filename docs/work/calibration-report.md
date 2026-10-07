@@ -25,12 +25,13 @@ holding VR1 fixed and including all three keyboard halving constraints.
 At VR1 0.1693754983766945, VR2 0.19142939756643734 and
 VR3 0.432755978340706, all four 8-foot Cs and keyboard halves pass.
 The lowest 32-foot C is 32.900420 Hz, +10.409259 cents, and fails ten cents.
-Its next local response measurements are in progress. Travel infeasibility
-has not been proved, and every C on every scale has not yet been accepted.
+The two-hour-on-one-failure rule stopped the search at 12:37 UTC.
+Travel infeasibility is unproved; other Cs and scales remain unqualified.
 No factory constants or archive override replacement has been adopted.
 The ignored re-derivation awaits a complete valid calibration.
 
-Formatting and Clippy pass. The required debug workspace tests are running.
+REQUIRE_NGSPICE=1 debug workspace tests passed 109, with one ignored.
+Formatting and Clippy pass. The ignored re-derivation was not rerun.
 All simulations use omarchy, nice 19, idle I/O and the kit's shared slots.
 Source notes and measurements remain under target/calibration-d32-confirm
 and target/calibration-d32-joint. The circuit calibration document has details.

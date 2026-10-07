@@ -267,7 +267,9 @@ replace those overrides when adopting its factory constants.
 and `calibration_requires_the_tool_even_with_a_populated_cache` pass. These
 test the measurement and solver gates, not completed factory adjustment.
 `calibration_uses_the_validated_serialized_end_time_and_still_rejects_short_notes`
-also passes. The calibration suite has six passing ordinary tests.
+also passes. The calibration suite has seven passing ordinary tests, including
+`joint_trim_solver_handles_coupled_constraints_and_complete_travel`, which
+checks coupled algebraic constraints, full travel and nonfinite rejection.
 
 `factory_adjustments_are_rederived_and_match_stored_trims` is ignored in the
 ordinary suite because it reruns the full procedures from `Trims::MIDPOINT`.
@@ -336,6 +338,18 @@ prediction is not a proof that the nonlinear circuit is feasible.
 At VR1 0.1693754983766945, the first VR2/VR3 proposal is respectively
 0.19142939756643734 and 0.432755978340706. Its measured 8-foot errors are
 -1.575083, -0.399568, +0.319228 and -1.004120 cents; all pass. Its lowest
-32-foot C is 32.900420 Hz, +10.409259 cents, and fails. Further direct
-verification remains in progress. Every measured response and source note
-is retained under `target/calibration-d32-joint` on omarchy.
+32-foot C is 32.900420 Hz, +10.409259 cents, and fails. The keyboard halving
+errors at this pair are -0.062487, -0.058604 and +0.046863 percent, all passing.
+The next finite-difference measurements were incomplete when the brief's
+two-hour-on-one-failure limit was reached, at 12:37 UTC on 2026-10-07.
+Only this worker's search and its simulator children were stopped, after
+their exact command lines were checked. Every completed source note and
+partial response is retained under `target/calibration-d32-joint` on omarchy;
+`stopped.json` records the last fully measured pair and its constraints.
+
+The travel limits have not been proved insufficient. The other Cs and scales
+have not been accepted at this pair, so factory constants and the archive
+override replacement remain unadopted. The ignored factory re-derivation
+was not rerun after this resume. The required debug workspace test run with
+`REQUIRE_NGSPICE=1` passed 109 tests with one ignored; its output is
+`target/calibration-d32-final-tests.log`. Formatting and Clippy also passed.
