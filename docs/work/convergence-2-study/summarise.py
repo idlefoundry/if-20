@@ -76,16 +76,17 @@ add()
 add('Plain keeps the default patch. Single VCO keeps it with VCO2 mixer level 0; '
     'both oscillators remain electrically connected and running. Bright uses both highest '
     'ranges, sawtooth and open filters. Self-oscillating sets both mixer levels to 0, '
-    'low-pass cutoff 5 and peak 10, with the high-pass open.')
+    'both filter cutoffs to 5 and low-pass peak to 10, matching factory 7-4.')
 add()
 add('Both VCO periods use native rising midrange crossings from 130.014 to 185.014 ms. '
-    'The self-oscillating filter period uses the same crossings at `lp_out`. '
+    'The self-oscillating filter period uses the existing independent Blackman spectral '
+    'detector at `lp_out`, with continuous peak interpolation. '
     'Plain envelope times use native voltage crossings at `eg2_vca`, `eg2_vcf` and '
     '`eg1_vco`, with measured DC level and polarity and time-weighted baseline and sustain '
     'averages. Attack is 10 to 90 percent of the peak excursion; release is 90 to '
     '10 percent of the sustained excursion. Decay is peak to within 10 percent of the '
-    'peak-to-sustain difference; it is not applicable at sustain 10 when no distinct decay '
-    'exceeds 10 percent of the peak excursion, or for EG1, which has no decay control. '
+    'peak-to-sustain difference, including EG2\'s overshoot above sustain. It is '
+    'not applicable when the difference is at most 1 uV, or for EG1, which has no decay control. '
     'A disagreement about decay resolution fails selection.')
 add()
 add('Harmonics and residual use `signal_output` only in the single-VCO and self-oscillating '
@@ -98,7 +99,8 @@ add('Harmonics and residual use `signal_output` only in the single-VCO and self-
 add()
 add('D40 targets are 58 ppm for each measured period, 0.1 percent for every applicable '
     'generator time, 0.1 dB for each of ten harmonics, and residual at most -60 dB. '
-    'Preview requires each period within 1 cent (577.79 ppm in period ratio), '
+    'Preview requires each period within 1 cent, evaluated as the absolute base-2 log '
+    'of the period ratio times 1200, '
     'residual at most -40 dB and every start guard. '
     'L3e is the comparison baseline; its self-comparison cannot select a reference. '
     'L0, L1, L3, L3h and L3q are candidates in that order; L5 is informational. '
@@ -118,7 +120,7 @@ for (label, case), (s, e) in records.items():
     steps = s.get('time_steps', s.get('partial_time_steps', {}))
     minimum = (steps.get('smallest_steps') or [{}])[0].get('step_seconds')
     rows.append([label, case, s['status'], 'omarchy', number(s['child_cpu_seconds']), number(st.get('Total analysis time (seconds)')),
-                 int(st['Accepted timepoints']), int(st['Rejected timepoints']), number(s.get('rejected_step_fraction'), 3, 100),
+                 number(st.get('Accepted timepoints'), 0), number(st.get('Rejected timepoints'), 0), number(s.get('rejected_step_fraction'), 3, 100),
                  number(minimum, 6, 1e12), s['operating_point'].get('Ok', 'Failed')])
 table(['Rung', 'Case', 'Outcome', 'Machine', 'Child CPU s', 'Analysis CPU s', 'Accepted', 'Rejected', 'Rejected %', 'Smallest saved step, ps', 'Operating point'], rows)
 add('## Start guards')
