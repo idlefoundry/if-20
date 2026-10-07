@@ -1,31 +1,35 @@
-Calibration has resumed under the lead's D37 instruction, after merging main.
-The merge also brings D35: R169 is 4.3k and EG2 reaches full sustain.
-The approved joint pitch and keyboard settings are now Trims::FACTORY.
-Voice::Setup uses those defaults, with all archive trim overrides removed.
-The D35 low-pass reading is 500.912573 Hz, within the 1 Hz target.
-VR8 therefore stays at 0.38037253712937785. High-pass is 500.354657 Hz.
-The full confirming procedure starts from the supplied joint solution.
-An independent derivation starts from midpoint trims and shares its cache.
-Every simulation uses the shared D28 startup, D31 gate and current lab solver.
+The lead's D37 and D35 are merged into w/calibration.
+R169 is 4.3k; EG2 reaches full sustain. No section part or card was edited here.
+The approved joint screws are Trims::FACTORY and the voice's defaults.
+All archive trim overrides are removed; six unrelated screws remain at midpoint.
+The confirming manual sequence takes one whole pass with no screw movement.
+All eight 8-foot Cs pass two cents; the largest error is +1.508085 cents.
+The largest successive keyboard half error is 0.062491 percent, below 0.1 percent.
+High-pass is 500.354657 Hz. Low-pass is 500.912573 Hz, below the 1 Hz error bound.
+VR8 therefore stays at 0.38037253712937785; D35 changes its reading by -0.460069 Hz.
+High-pass changes by +0.319681 Hz from its revised-card replay.
 
-D37's acceptance covers all eight 8-foot Cs, the three keyboard halves,
-and both 500 Hz filters. Every available scale is reported beside ten cents;
-an outlying scale measurement does not fail the adjustment or re-derivation.
-The ordinary target test rejects short, nonfinite and outside readings.
-The voice-default test rejects a return of the archive overrides.
-Nine calibration tests pass, with the slow re-derivation still ignored.
-Parts inventory commands and tests explicitly use midpoint trim positions.
+Every C at every available scale is tabulated beside ten cents in calibration.md.
+Of 31 steady readings, 30 pass and VCO1's 32-foot C-1 is +10.408412 cents.
+VCO2's 2-foot C-4 has an unsteady mean of -3.260392 cents, not an accepted pitch.
+Its period spread is 0.159526 percent; the saved VCO2 ramp also varies.
+Both are findings for the lead's checks table; their physical cause is unknown.
+No extra tuning target or looser measurement tolerance was introduced.
 
-All eight 8-foot Cs and all three halves pass with no screw movement.
-All-scale findings and the single ignored test are still running.
-The highest VCO2 scale note exceeded the original 1200 CPU-second allowance.
-It is repeated unchanged under a 3600 CPU-second allowance in the shared runner.
-The workspace suite previously passed 111, with one ignored, and is rerunning
-after that allowance change.
-Formatting and Clippy also pass.
-All files are made on omarchy, at nice 19 and idle I/O through kit slots.
-Native notes and result files are under target/calibration-d37 and
-target/calibration-d37-rederive; each cache hit repeats the shared gates.
-No device card, section part or lead-owned document was edited by this worker.
-For the circuit-plugin skill: separate the manual's adjustment targets from
-its subsequent checks, and retain every check as a measured finding.
+Every run uses the lab's shared D28 start, D31 gate and current solver.
+The highest scale note exceeded 1200 CPU seconds and completed with 3600 allowed.
+The CPU-limited test attempt was interrupted; its output is retained separately.
+The next attempt supplies completed notes to the final ignored test's cache.
+Its former scale-steadiness assertion is replaced by reporting under D37.
+The final ignored re-derivation is still running from electrical midpoints.
+It checks exactly the eight 8-foot Cs, three halves and two filters.
+Scale steadiness is reported; short, nonfinite and invalid native notes fail.
+Ten ordinary calibration tests and all 112 debug workspace tests pass.
+Formatting and Clippy pass. The workspace has one slow test ignored by default.
+
+All files are made on omarchy at nice 19 and idle I/O through the kit's slots.
+Native notes are under target/calibration-d37/cache, with the confirming record
+in target/calibration-d37-findings/result.json and final test output in
+target/calibration-d37-rederive-final-test.log. No lead-owned document was edited.
+For the circuit-plugin skill: distinguish adjustment targets from later checks,
+and retain a check's unsteady measurement as a finding without accepting it.
