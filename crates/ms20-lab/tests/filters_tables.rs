@@ -405,13 +405,13 @@ fn review_fixes_rank_alternatives_and_open_readings_remain_explicit() {
         find(&parts, ModulationGenerator, "R148").kind,
         Kind::R(48.0)
     );
-    assert_eq!(find(&parts, Eg2, "R169").kind, Kind::R(43000.0));
+    assert_eq!(find(&parts, Eg2, "R169").kind, Kind::R(4300.0));
     let drawing = circuit::eg2::parts(&Panel::default());
     let alternative = circuit::eg2::parts_with_sustain_feed(
         &Panel::default(),
-        circuit::eg2::SustainFeed::ArchiveHypothesis4k3,
+        circuit::eg2::SustainFeed::Printed43k,
     );
-    assert_eq!(find(&alternative, Eg2, "R169").kind, Kind::R(4300.0));
+    assert_eq!(find(&alternative, Eg2, "R169").kind, Kind::R(43000.0));
     for (a, b) in drawing.iter().zip(&alternative) {
         if a.refdes != "R169" {
             assert_eq!(a, b);

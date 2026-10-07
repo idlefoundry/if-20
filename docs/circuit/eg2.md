@@ -27,13 +27,14 @@ R184/R200/R183, C41 and D26 control the attack-to-decay changeover.
 
 The drawing gives both release and sustain the number VR31. The typed
 aliases `VR31.RELEASE` and `VR31.SUSTAIN` preserve that printed duplication
-with the distinct 1MA and 10KB values. R169 remains 43K as printed in both
-early scans, D13. `SustainFeed::ArchiveHypothesis4k3` is the explicit 4.3k
-alternative, never the default. The passive maximum with R168 2.7k,
+with the distinct 1MA and 10KB values. R169 is printed 43K in both early
+scans; the reference uses 4.3k, an erratum the owner approved (D35) on the
+manual's own figure of a 0 to 5 V sustain, and `SustainFeed::Printed43k`
+keeps the printed value as the named alternative. The passive maximum with R168 2.7k,
 the 10k sustain pot and R171/R172's 200k load is about 0.70 V for 43k,
-or 4.93 V for 4.3k. This explains the open conflict with page 2's 0 to
-5 V sustain specification; it does not prove an erratum or installed value.
-Changing it would need the owner's approval as a deviation.
+or 4.93 V for 4.3k. That is the evidence for the erratum: page 2 specifies the sustain
+as 0 to 5 V. No installed part has been measured; a recording of a real unit
+at SUSTAIN 10 would confirm it.
 
 IC20.a produces sustain minus envelope through R170 to J23 REVERSE OUT,
 `eg2_reverse`; IC20.b inverts it through R161 to `eg2_vcf`. That filter
@@ -112,7 +113,7 @@ analyses, ngspice version and machine determine each key.
 | R180 | 470 ohm | vp, eg2_attack_reference |  |  |
 | R179 | 680 ohm | eg2_attack_reference, 0 |  |  |
 | VR33 | 2e6 ohm A; rheostat fraction 0 | eg2_attack_reference, eg2_attack_terminal |  | Two-terminal drawn variable track; 0.1 ohm minimum under D16/T12, fraction is electrical. |
-| R169 | 43 kohm | vp, eg2_sustain_top |  | 43K printed in both early scans, D13. The named 4.3k hypothesis is not the default and needs owner approval as a deviation. |
+| R169 | 4.3 kohm | vp, eg2_sustain_top |  | Printed 43K in both early scans; 4.3k by erratum (owner, D35): the manual's 0 to 5 V sustain needs it (43K reaches about 0.7 V). 43K kept as SustainFeed::Printed43k. |
 | R168 | 2.7 kohm | eg2_sustain_top, 0 |  |  |
 | VR31.SUSTAIN | 1e4 ohm B; fraction 0 | eg2_sustain_top, eg2_sustain_wiper, 0 |  | Printed VR31 10KB duplicates the release track number; SUSTAIN is a stated alias, not a renumbering. |
 | R178 | 1 kohm | eg2_decay_source, eg2_decay_top |  |  |
