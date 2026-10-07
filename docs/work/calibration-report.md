@@ -2,7 +2,8 @@ Calibration has resumed under the lead's D37 instruction, after merging main.
 The merge also brings D35: R169 is 4.3k and EG2 reaches full sustain.
 The approved joint pitch and keyboard settings are now Trims::FACTORY.
 Voice::Setup uses those defaults, with all archive trim overrides removed.
-VR8 still has its previous value while the revised filter adjustment runs.
+The D35 low-pass reading is 500.912573 Hz, within the 1 Hz target.
+VR8 therefore stays at 0.38037253712937785. High-pass is 500.354657 Hz.
 The full confirming procedure starts from the supplied joint solution.
 An independent derivation starts from midpoint trims and shares its cache.
 Every simulation uses the shared D28 startup, D31 gate and current lab solver.
@@ -15,9 +16,10 @@ The voice-default test rejects a return of the archive overrides.
 Nine calibration tests pass, with the slow re-derivation still ignored.
 Parts inventory commands and tests explicitly use midpoint trim positions.
 
-The confirming pass, filter retuning and all-scale findings are running.
-The ignored test will run once after the final filter constant is adopted.
-Final workspace tests, formatting and Clippy will follow that constant change.
+The endpoints and all three keyboard halves pass with no screw movement.
+The middle Cs, all-scale findings and the single ignored test are running.
+Required debug workspace tests passed 111, with one ignored.
+Formatting and Clippy also pass.
 All files are made on omarchy, at nice 19 and idle I/O through kit slots.
 Native notes and result files are under target/calibration-d37 and
 target/calibration-d37-rederive; each cache hit repeats the shared gates.
