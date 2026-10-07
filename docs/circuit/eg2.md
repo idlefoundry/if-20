@@ -32,8 +32,9 @@ scans; the reference uses 4.3k, an erratum the owner approved (D35) on the
 manual's own figure of a 0 to 5 V sustain, and `SustainFeed::Printed43k`
 keeps the printed value as the named alternative. The passive maximum with R168 2.7k,
 the 10k sustain pot and R171/R172's 200k load is about 0.70 V for 43k,
-or 4.93 V for 4.3k. This explains the open conflict with page 2's 0 to
-5 V sustain specification; it does not prove an erratum or installed value.
+or 4.93 V for 4.3k. That is the evidence for the erratum: page 2 specifies the sustain
+as 0 to 5 V. No installed part has been measured; a recording of a real unit
+at SUSTAIN 10 would confirm it.
 Changing it would need the owner's approval as a deviation.
 
 IC20.a produces sustain minus envelope through R170 to J23 REVERSE OUT,
