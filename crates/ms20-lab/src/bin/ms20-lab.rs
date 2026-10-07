@@ -1,6 +1,6 @@
 use ms20_circuit::circuit::power::{C23, parts};
 use ms20_circuit::{Panel, Trims, circuit, part::Section};
-use ms20_lab::{netlist, power};
+use ms20_lab::{esp, netlist, power};
 use std::path::PathBuf;
 
 fn main() {
@@ -25,6 +25,17 @@ fn execute() -> Result<(), String> {
                 .ok_or_else(|| format!("unknown section {name}"))?;
             let parts = circuit::section(section, &Panel::default(), &Trims::default())?;
             print!("{}", netlist::parts_table(&parts)?);
+        }
+        ["esp"] => {
+            let ng = plugin_kit_spice::Ngspice::find().map_err(|e| e.to_string())?;
+            let root = std::env::var_os("MS20_AUX_CACHE")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| PathBuf::from("target/aux-runs"));
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&esp::measure(&ng, &root)?)
+                    .map_err(|e| e.to_string())?
+            );
         }
         ["power-netlist"] => print!("{}", power::netlist(power::Setup::default())?),
         ["power"] => {
@@ -51,7 +62,7 @@ fn execute() -> Result<(), String> {
                 serde_json::to_string_pretty(&results).map_err(|e| e.to_string())?
             );
         }
-        _ => return Err("usage: ms20-lab parts <section> | power-netlist | power".into()),
+        _ => return Err("usage: ms20-lab parts <section> | power-netlist | power | esp".into()),
     }
     Ok(())
 }

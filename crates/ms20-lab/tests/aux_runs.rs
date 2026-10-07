@@ -53,3 +53,43 @@ fn seeded_noise_is_inline_repeatable_and_in_series_with_breakdown() {
     assert!(deck.contains("d_noise_helper_avalanche noise_junction noise_emitter DAVALANCHE"));
     assert!(!deck.contains(".ic "));
 }
+
+#[test]
+fn esp_exception_rejects_every_other_warning_error_node_and_incomplete_recovery() {
+    let clean = "Warning: Dynamic gmin stepping failed\nWarning: True gmin stepping failed\nNote: Starting source stepping\nWarning: singular matrix:  check node x_esp_ic2_b.s\nNote: Source stepping completed\nngspice-47 done\n";
+    assert!(aux::validate_esp_log(clean).is_ok());
+    assert!(aux::validate_esp_log(&clean.replace(&format!("{}\n", aux::ESP_WARNING), "")).is_ok());
+    assert!(aux::validate_esp_log("ngspice-47 done\n").is_ok());
+    for old in [
+        "x_esp_ic2_b.s",
+        "Note: Source stepping completed",
+        "Note: Starting source stepping",
+        "ngspice-47 done",
+    ] {
+        assert!(aux::validate_esp_log(&clean.replace(old, "wrong")).is_err());
+    }
+    for extra in [
+        "Warning: other warning",
+        "Error: failure",
+        "timestep too small",
+        "doAnalyses: failed",
+        "Warning: singular matrix:  check node x_esp_ic2_c.s",
+        aux::ESP_WARNING,
+    ] {
+        assert!(aux::validate_esp_log(&format!("{clean}{extra}\n")).is_err());
+    }
+    for (a, b) in [
+        (
+            "Warning: Dynamic gmin stepping failed",
+            "Warning: True gmin stepping failed",
+        ),
+        ("Note: Starting source stepping", aux::ESP_WARNING),
+        (aux::ESP_WARNING, "Note: Source stepping completed"),
+    ] {
+        let changed = clean
+            .replace(a, "PLACEHOLDER")
+            .replace(b, a)
+            .replace("PLACEHOLDER", b);
+        assert!(aux::validate_esp_log(&changed).is_err());
+    }
+}

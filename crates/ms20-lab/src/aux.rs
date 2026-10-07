@@ -92,8 +92,121 @@ pub fn deck(section: Section, panel: &Panel, trims: &Trims) -> Result<String, St
 }
 pub fn run(ng: &Ngspice, section: Section, root: &Path) -> Result<Plot, String> {
     let deck = deck(section, &Panel::default(), &Trims::default())?;
-    let mut plots = power::run_cached(ng, &deck, &["tran 2u 5m 0 2u"], root)?;
+    let mut plots = if section == Section::ExternalSignalProcessor {
+        run_esp_cached(ng, &deck, &["tran 2u 5m 0 2u"], root)?
+    } else {
+        power::run_cached(ng, &deck, &["tran 2u 5m 0 2u"], root)?
+    };
     let p = plots.remove(0);
     pitch::validate_transient(&p)?;
     Ok(p)
+}
+
+/// The owner's expressly accepted ESP model limit. Spelling, spacing and node are exact.
+pub const ESP_WARNING: &str = "Warning: singular matrix:  check node x_esp_ic2_b.s";
+
+/// Source stepping may recover the two preceding gmin diagnostics. No other warning,
+/// error or incomplete stepping sequence is accepted, including a different state node.
+pub fn validate_esp_log(log: &str) -> Result<(), String> {
+    let mut singular = 0;
+    let mut phase = 0;
+    for line in log.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        match line {
+            "Warning: Dynamic gmin stepping failed" if phase == 0 => phase = 1,
+            "Warning: True gmin stepping failed" if phase == 1 => phase = 2,
+            "Note: Starting source stepping" if phase == 2 => phase = 3,
+            ESP_WARNING if phase == 3 && singular == 0 => singular += 1,
+            "Note: Source stepping completed" if phase == 3 => phase = 4,
+            _ => {
+                let lower = line.to_ascii_lowercase();
+                if [
+                    "warning",
+                    "error",
+                    "singular matrix",
+                    "timestep too small",
+                    "aborted",
+                    "unknown model",
+                    "unknown subckt",
+                    "could not find",
+                    "no such vector",
+                    "iteration limit reached",
+                    "doanalyses:",
+                    "source stepping failed",
+                    "starting source stepping",
+                    "source stepping completed",
+                ]
+                .iter()
+                .any(|bad| lower.contains(bad))
+                {
+                    return Err(format!("unaccepted ESP diagnostic: {line}"));
+                }
+            }
+        }
+    }
+    if phase != 0 && phase != 4 {
+        return Err("ESP recovery did not complete".into());
+    }
+    if !log.lines().any(|l| l.trim() == "ngspice-47 done") {
+        return Err("ESP simulator did not exit normally".into());
+    }
+    Ok(())
+}
+
+/// Uses the shared runner and slots unchanged. Recover its one explicitly allowed
+/// Simulator error only after checking the full log, normal completion and every rawfile.
+/// The policy is part of the cache key and logs are checked again on every cache read.
+pub fn run_esp_cached(
+    ng: &Ngspice,
+    deck: &str,
+    analyses: &[&str],
+    root: &Path,
+) -> Result<Vec<Plot>, String> {
+    use sha2::{Digest, Sha256};
+    if ng.version != plugin_kit_spice::REFERENCE || !ng.path.is_file() {
+        return Err("ESP requires an existing ngspice 47 executable".into());
+    }
+    if analyses.is_empty() || !deck.contains("x_esp_ic2_b ") {
+        return Err("ESP block and analysis required".into());
+    }
+    let key: String = Sha256::digest(format!(
+        "ESP warning policy 1\n{}\n{}\n{deck}\n{analyses:?}",
+        ng.version,
+        power::machine()
+    ))
+    .iter()
+    .map(|b| format!("{b:02x}"))
+    .collect();
+    let root = if root.is_absolute() {
+        root.to_path_buf()
+    } else {
+        std::env::current_dir()
+            .map_err(|e| e.to_string())?
+            .join(root)
+    };
+    let work = root.join(key);
+    if !work.join("complete").is_file() {
+        match ng.run(deck, analyses, &work) {
+            Ok(_) => (),
+            Err(plugin_kit_spice::Error::Simulator(message)) if message == ESP_WARNING => (),
+            Err(e) => return Err(format!("{e}; {}", work.display())),
+        }
+    }
+    let log = std::fs::read_to_string(work.join("ngspice.log")).map_err(|e| e.to_string())?;
+    validate_esp_log(&log)?;
+    let mut plots = Vec::new();
+    for i in 0..analyses.len() {
+        let bytes = std::fs::read(work.join(format!("plot{i}.raw"))).map_err(|e| e.to_string())?;
+        let mut p = plugin_kit_spice::parse_raw(&bytes).map_err(|e| e.to_string())?;
+        if p.len() != 1 {
+            return Err("ESP analysis has wrong plot count".into());
+        }
+        plots.push(p.remove(0));
+    }
+    power::validate_plots(&plots, analyses.len())?;
+    std::fs::write(
+        work.join("complete"),
+        format!("{} on {}; {ESP_WARNING}", ng.version, power::machine()),
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(plots)
 }

@@ -146,6 +146,126 @@ page 11 at 300 dpi: 750 x 800 +250 +640, +990 +440, +1770 +440,
 checks this section at default tolerances, Gear order 2, ideal rails and
 25 C, without `.ic`. This short test is not calibration or a reference note.
 
+## Measured response and specification
+
+These results were made on omarchy with ngspice 47 on 2026-10-07, using
+`ms20-lab esp` and `esp_preamp_gain_follows_the_drawn_level_track_feedback_and_coupling`.
+The fixtures use ideal +15/-15/+18 V rails, 25 C, Gear order 2 and default
+simulator tolerances. AC is 200 points per decade from 1 Hz to 100 kHz;
+transients use a maximum 5 us step. Each raw vector is checked for finite
+values, complete coverage and the requested grid. The service specification
+is PDF page 2, crop 560 x 490 +620 +220 at 150 dpi; the circuit and parts
+crops above were read at 300 dpi. Trims and control travel remain uncalibrated.
+
+The preamp sweep is a small-signal 1 kHz measurement, not an overload test.
+The manual gives input level 0 dB maximum, without a gain or dB reference
+in this entry. The test compares the drawn R51/VR7/R53/C17 and R49/R50
+network against an independent ideal-amplifier calculation. Finite gain
+changes the maximum by 2.6%. At mute, finite virtual-ground error is
+comparable with the 0.1 ohm end-stop feedthrough; the ideal second-stage
+prediction is inapplicable there. The mute output is instead checked below
+the first-stage residue multiplied by the drawn second-stage gain of 22.
+
+| SIG LEVEL fraction | First stage gain, V/V | Amplifier gain, V/V | Specification |
+|---|---:|---:|---|
+| 0 | 0.000158814 | 0.00000113638 | Input 0 dB maximum; no gain stated |
+| 0.5 | 0.648329 | 14.2555 | Same |
+| 1 | 210.730 | 4633.57 | Same |
+
+At maximum SIG LEVEL the J9 gain is 506.504 V/V, after R47/R46.
+The AC endpoints below set both filter controls to the listed electrical
+fraction. Natural frequencies come from the drawing; the -3 dB values are
+measured relative to each filter's own input, excluding the attenuators.
+The manual says LOW CUT 50..2500 Hz and HIGH CUT 100..5000 Hz, without
+defining the frequency criterion. The low-cut natural frequencies agree
+within 5.5%; their -3 dB frequencies are higher because Q is 0.5. Neither
+C5 reading makes the composite high-cut -3 dB travel equal the quoted
+range. The equal-capacitor natural frequencies give the closer comparison.
+`esp_audio_poles_and_cutoffs_follow_the_drawn_components_for_both_c5_readings`
+checks the measured crossings against both independently derived responses.
+
+| C5, nF | Cut fraction | Low natural, Hz | Low -3 dB, Hz | High natural 1 / 2, Hz | High composite -3 dB, Hz | Manual low / high, Hz |
+|---:|---:|---:|---:|---:|---:|---|
+| 150 | 0 | 47.283 | 73.471 | 104.023 / 32.895 | 44.541 | 50 / 100 |
+| 150 | 1 | 2411.318 | 3747.864 | 5304.900 / 1677.557 | 2270.127 | 2500 / 5000 |
+| 15 | 0 | 47.283 | 73.471 | 104.023 / 104.023 | 45.246 | 50 / 100 |
+| 15 | 1 | 2411.318 | 3747.864 | 5304.900 / 5304.900 | 2308.828 | 2500 / 5000 |
+
+The burst uses default controls and printed C5: 500 Hz, 0.4 V peak,
+20..120 ms, in a 300 ms run. The amplifier peak is 5.777 V. Attack is
+measured to 90% of the final envelope peak, and decay between 140 and
+162 ms. `esp_tone_burst_matches_the_drawing_discharge_and_trigger_levels`
+checks the drawing's R3/C1 time constant and the manual's output levels.
+
+| Measurement | Result | Drawing or specification |
+|---|---:|---|
+| ENV OUT peak | 4.059 V | 0..5 V |
+| Attack to 90% | 8.582 ms | No time stated |
+| Discharge time constant | 21.958 ms | R3 22k times C1 1u = 22 ms |
+| TRIG OUT before / active / released | 5.097 / -0.00000544 / 5.097 V | +5 V to ground |
+
+The following whole-block tone runs preserve all default controls and the
+accepted DC circuit, with a 0.4 V peak input and printed C5. Runs last
+400 ms; means and ripple use the final 100 ms and must settle within
+1 mV against the preceding 100 ms. The manual gives frequency proportional
+to voltage and CV OUT 0..8.4 V; it does not give a converter input frequency
+range or calibration slope. The tones span its 50..2500 Hz low-cut range.
+
+| Input, Hz | CV OUT mean, V | CV OUT min / max, V | IC5.a output min / max, V | Specification |
+|---:|---:|---:|---:|---|
+| 50 | 0.201405753 | 0.101508928 / 0.273850067 | -1.055270 / 1.086469 | Frequency proportional; 0..8.4 V |
+| 100 | 0.402837146 | 0.338802508 / 0.441559274 | -0.840341 / 0.871542 | Frequency proportional; 0..8.4 V |
+| 500 | -0.000004086 | -0.000004086 / -0.000004086 | 0.007635 / 0.023564 | Frequency proportional; 0..8.4 V |
+| 1000 | -0.000004086 | -0.000004086 / -0.000004086 | 0.015043 / 0.016156 | Frequency proportional; 0..8.4 V |
+| 2500 | -0.000004086 | -0.000004086 / -0.000004086 | 0.015586 / 0.015613 | Frequency proportional; 0..8.4 V |
+
+At 50 and 100 Hz the slope is 4.028 mV/Hz. IC2.a switches from
+-14.886 to +14.351 V. At 500 Hz and above the default filter leaves
+only a small signal about a +15.6 mV DC offset. R29/R30 give approximately
+-67 to +65 mV hysteresis, so IC2.a stays low and no timing pulses result.
+CV OUT stays at its untrimmed -4.086 uV quiescent offset. This is a measured
+loss of tracking at these controls, not a validated converter-wide range.
+`esp_frequency_outputs_show_proportional_tracking_and_the_default_passband_limit`
+checks the 2:1 low-frequency relation, the manual's 8.4 V response ceiling,
+and the drawing's hysteresis explanation for the stationary upper tones.
+It compares response above the quiescent offset, which is disclosed here;
+it does not claim the signed offset meets the manual's ideal zero exactly.
+
+The wider converter check remains open under the warning policy. A full
+block with minimum low cut, maximum high cut/gain and CV ADJUST warned
+at `x_esp_ic2_a.s`; the archive-style isolated converter warned at
+`x_esp_ic2_c.s`. A zero-DC series tone fixture at R33, retaining the full
+block and default controls, also warned at `x_esp_ic2_a.s`. Each completed
+source stepping and wrote its 400 ms run, but each was rejected before
+measurement by the exact-node gate. These are not accepted results, and
+no additional warning, `.ic`, `.nodeset` or changed tolerance was permitted.
+The shared-card proposal above needs the lead's separate model work before
+converter-only tracking across the wider range can be claimed.
+
+The standalone operating point provides additional DC evidence:
+
+| Comparator | Plus input, V | Minus input, V | Collector, V | Internal s, V relative to common |
+|---|---:|---:|---:|---:|
+| IC2.a | -0.067334 | 0.015850 | -14.8863 | 1 |
+| IC2.b | 0 | -14.8863 | 15 | 0 |
+| IC2.c | -14.1265 | -12.1994 | -14.9199 | 1 |
+| IC2.d | -15 | 15 | -14.9261 | 1 |
+
+IC2.b is off and its collector is held at +15 V by R31, corroborating the
+DC path audit. The warning still concerns its internal s node, whose
+absolute DC value is -15 V. Cache directories under `target/aux-runs` hold
+`circuit.cir`, `ngspice.log` and `plot0.raw`; the completed markers record
+omarchy. Accepted short/burst logs start 7cd1019d and c4226caf; accepted
+50/100/500/1000/2500 Hz logs start c9fec80d, 3fb80e7f, 81d765ad,
+e614b9d1 and 40e2bbe4. Rejected wider checks start 73dbc65a, 4f02a6db
+and 3b18bef6. AC logs start 6abd4ae, 22f23197, 8fa73667 and c4ca470c.
+`esp_exception_rejects_every_other_warning_error_node_and_incomplete_recovery`
+checks spelling, node, ordering, normal exit and other diagnostics.
+`esp_measurement_guards_reject_nan_short_missing_and_coarse_vectors` and
+`esp_ac_guard_rejects_nonfinite_short_missing_and_wrong_frequency_grid`
+mutate the raw-data guards; `esp_measurements_fail_on_missing_tool_and_invalid_tones`
+checks the missing-tool and invalid-input failures.
+
 <!-- generated esp parts -->
 | Part | Value or model | Nodes, in terminal order | Pins | Note |
 |---|---|---|---|---|
