@@ -1,0 +1,73 @@
+{
+  "status": "failed",
+  "ladder": [
+    {
+      "method": "Gear",
+      "reltol": 0.001,
+      "trtol": 7.0,
+      "maximum_step_seconds": 4e-6
+    },
+    {
+      "method": "Gear",
+      "reltol": 0.001,
+      "trtol": 7.0,
+      "maximum_step_seconds": 2e-6
+    },
+    {
+      "method": "Gear",
+      "reltol": 0.0001,
+      "trtol": 7.0,
+      "maximum_step_seconds": 2e-6
+    },
+    {
+      "method": "Gear",
+      "reltol": 0.0001,
+      "trtol": 1.0,
+      "maximum_step_seconds": 2e-6
+    },
+    {
+      "method": "Gear",
+      "reltol": 0.00001,
+      "trtol": 1.0,
+      "maximum_step_seconds": 2e-6
+    },
+    {
+      "method": "Gear",
+      "reltol": 0.00001,
+      "trtol": 1.0,
+      "maximum_step_seconds": 1e-6
+    },
+    {
+      "method": "Gear",
+      "reltol": 1e-6,
+      "trtol": 1.0,
+      "maximum_step_seconds": 1e-6
+    },
+    {
+      "method": "Gear",
+      "reltol": 1e-6,
+      "trtol": 1.0,
+      "maximum_step_seconds": 5e-7
+    }
+  ],
+  "cases": [
+    "Plain",
+    "Bright",
+    "DrivenLowPass"
+  ],
+  "runs": [
+    {
+      "level": 0,
+      "case": "Plain",
+      "directory": "docs/work/convergence-driven-study/L0-plain"
+    }
+  ],
+  "targets": {
+    "period_ppm": 10.0,
+    "envelope_time_percent": 0.1,
+    "harmonics_db": 0.1,
+    "residual_db": -70.0,
+    "preview_residual_db": -40.0
+  },
+  "error": "vco2_ramp is not steady over ten cycles: mean-period spread 0.0008063319239204336, cycle-to-cycle change 0.001086326327766285"
+}

@@ -1,34 +1,33 @@
-Main's D30 and D31 decisions are merged; the exact ordered homotopy gate is implemented in 082c392.
-Named tests reject an added singular-matrix warning and a missing fallback completion.
-All other warnings, errors, NaN, short vectors and short transients remain failures.
-D28's physical start is retained, and the kit's process, slots and lock are unchanged.
+The study now has the three authorised cases: plain, bright and driven low-pass near oscillation.
+The driven case uses VCO1 sawtooth at level 10, VCO2 at 0, low-pass cutoff 5 and peak 10, and the high-pass open.
+Its independent SIGNAL OUT period detector is implemented with finite-data and short-input guards.
+The new device-independent test recovers a known period through slow DC drift within 5 ppm.
+The six convergence tests enforce all measures, each target and the prescribed panel settings.
+The low-pass self-oscillation check is pending factory 7-4 calibration of VR8; its circuit question was not investigated.
 
-The note ran once on omarchy with ngspice 47 at default tolerances, Gear order 2 and a 2 us maximum step.
-C6 at 20 ms is 4.193254367616 V; the previous key releases from 20.000 to 20.010 ms.
-VCO1 and VCO2 confirm steady cycles at 39.936125 and 39.965065 ms.
-EG1 and EG2 settle at 52.022598 and 39.787597 ms and confirm at 62.022598 and 49.787597 ms.
-The key is pressed at 70.014 ms, after both conditions, without a kick; the full trace rechecks readiness.
-Output pitch is 551.091954 Hz; VCO1 and VCO2 are 551.937315 and 551.169401 Hz.
-The full 1.570014 s costs 502.906 CPU s and accepts 1074778 points under a 1745 CPU s limit.
-That is 320.319437 CPU seconds per simulated second, 6.773146 percent above the prior rounded 300.
-The output rise is 425.510202 ms, with no separate decay at SUSTAIN 1; release is 1.865296 ms and 47.913083 ms to -60 dB.
-Those output measures include the two nearby VCOs' relative phase; their RMS window is 1.8125 ms.
-docs/work/convergence-d31-note/README.md retains every deck, log, cost, settling measure and audio export.
+Exactly two new study transients ran, sequentially on omarchy with ngspice 47 under 1200 CPU s limits.
+Both use Gear order 2, reltol 1e-3, trtol 7 and a 4 us maximum step; both reach 0.3 s.
+Plain uses the accepted transient operating-point fallback; bright uses completed dynamic gmin stepping.
+Neither has a singular matrix, unaccepted warning, error, timestep collapse, NaN or short trace.
+Plain passes its startup guard, costing 83.572300 CPU s and accepting 136911 points.
+Its C6 is 4.193254367621 V at 20 ms, and all startup conditions meet by 62.023888 ms before the key at 70.014 ms.
+Its preliminary VCO periods are 1.811423018627 and 1.813882185237 ms.
 
-The common lab measures, three 0.3 s cases and eight-rung solver walk are implemented and tested.
-At the loosest rung, reltol 1e-3, trtol 7 and a 4 us maximum step, plain and low-pass transients reach 0.3 s.
-They cost 85.909500 and 85.746600 CPU s, accepting 136911 and 137101 points under 600 CPU s bounds.
-Both accept the exact D31 fallback and pass D28's startup checks, without other warnings or errors.
-The low-pass period check fails exactly with: fewer than five pitch periods
-The failed node is lp_out; both VCOs have about 30 measured periods in the same window.
-From 130.014 to 185.014 ms, lp_out falls from 0.323121852213 to 0.200983444162 V with zero rising midrange crossings.
-The entire 0.3 s trace also has no rising midrange crossings, so no self-oscillation period can be measured.
-The bounded run does not identify why the specified filter setting fails to oscillate.
-The worker stops at this first study failure, as instructed, without a remedy or tighter setting.
-Bright and the remaining rungs were not started; no reference, half-step proof, trapezoidal check or preview is claimed.
-No reference or preview constants are selected; the note's default options remain provisional.
-docs/work/convergence-study/README.md holds the costs, preliminary measures, failed trace and exact decks and logs.
-The initial relative-path launch error was fixed before any circuit analysis started.
-All 93 required debug workspace tests pass, with ngspice required; formatting and workspace Clippy pass.
-Five measurement tests enforce known values, alignment retaining amplitude, every target, NaN, missing and short inputs.
-No part, card, trim, rail, protected record, other branch or remote changed beyond the authorised main merge.
+Bright completes its transient but fails the unchanged pre-key physical guard.
+Its exact error is: vco2_ramp is not steady over ten cycles: mean-period spread 0.0008063319239204336, cycle-to-cycle change 0.001086326327766285
+It costs 185.138000 CPU s, accepts 217266 points, rejects 57626 and saves a minimum 26.686700 ps step.
+C6 is 4.193254589346 V at 20 ms; VCO1 passes, and both envelopes confirm released by 62.724291 ms.
+VCO2's final pre-key ten cycles span 65.266529 to 69.814077 ms.
+Two adjacent periods, 454.388131653161 and 454.881745443600 us, change by 0.108632633 percent against the 0.1 percent limit.
+It initially meets the period limits, but fails that final window; the cause of the variation is not established here.
+The retained native reader repeats the guard failure without starting another simulation.
+
+The worker stops at this failed guard; no driven-case transient, tighter rung, changed start, part, card or trim was tried.
+No tight all-case comparison, reference choice, half-step proof, trapezoidal check, preview setting or speed-up is claimed.
+No reference or preview constant is selected; the note's default options remain provisional.
+docs/circuit/convergence.md and docs/work/convergence-driven-study/README.md retain the ladder, costs, measures and pending calibration check.
+Every exact deck, log, setting, startup evidence and required check output is retained; native rawfiles remain locally and are ignored.
+The accepted full D31 note remains recorded: C6 4.193254367616 V, both VCOs steady by 39.965065 ms and envelopes confirmed by 62.022598 ms.
+Its output pitch is 551.091954 Hz; 502.906 CPU s for 1.570014 s is 320.319437 CPU s/s, 6.773146 percent above the prior rounded 300.
+Only study code, tests and reports changed; protected records, other branches and remotes remain untouched.
+All 94 required debug workspace tests pass with ngspice required; formatting and workspace Clippy pass.
