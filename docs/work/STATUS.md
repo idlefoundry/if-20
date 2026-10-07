@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-10-07 02:18.
+Updated 2026-10-07 02:25.
 
 ## The plan
 
@@ -21,7 +21,7 @@ Updated 2026-10-07 02:18.
 
 | Task | Branch | Worktree | PID | Session | State |
 |---|---|---|---|---|---|
-| convergence (`docs/work/convergence.md`) | `w/convergence` | `~/Code/ms20-circuit-w-convergence` | 761189 | `01a11502-1a33-74d1-8f21-a7b68b1fedcb` | started 02:17 (unit `ms20-w-convergence`): KLM-128's modules into the voice, then the solver ladder over three cases, the choice proved at half the step, and a preview setting |
+| convergence (`docs/work/convergence.md`) | `w/convergence` | `~/Code/ms20-circuit-w-convergence` | 774635 | `01a11502-1a33-74d1-8f21-a7b68b1fedcb` | KLM-128 joined; the photocoupler card's power-domain errors fixed by the lead (D26); the 5 ms gate still fails at 21.9 us at the keyboard's hold JFET J23, just after the held key's release. Resumed 02:24 (unit `ms20-w-convergence-2`) to find which KLM-128 section couples into it |
 | esp-comparator (`docs/work/esp-comparator.md`) | `w/esp-comparator` | `~/Code/ms20-circuit-w-esp-comparator` | 740044 | `01a114eb-c091-7073-b22e-e281adb8b61d` | The Norton card removed the singular-matrix warning, device tests unchanged. Resumed 02:03 (unit `ms20-w-esp-comparator-2`): admit exactly ngspice's recovered gmin-to-source-stepping sequence; then the converter's range |
 
 Workers run as systemd user services (`systemctl --user status ms20-w-<task>`), `Nice=19` and
