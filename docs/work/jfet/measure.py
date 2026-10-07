@@ -35,6 +35,7 @@ def measure(directory):
     log = (directory / "ngspice.log").read_text()
     requested = float(re.search(r"^tran \S+ (\S+)", deck, re.M)[1])
     devices = {}
+    all_series = {}
     for name in ("j_keyboard_j23", "j_vco1_q5", "j_vco2_q8", "j_sh_f1"):
         if f"i(@{name}[ig])" not in vectors:
             continue
@@ -43,6 +44,7 @@ def measure(directory):
         series.update({p + "_volts": vectors[f"v(@{name}[{p}])"] for p in ("vgs", "vgd")})
         for label, node in zip(("drain", "gate", "source"), terminals):
             series[label + "_volts"] = vectors[f"v({node})"] if node != "0" else [0.] * len(time)
+        all_series[name] = series
         # A fixed measurement window does not truncate or chunk the simulation.
         first = next(i for i, t in enumerate(time) if t >= time[-1] - 1e-6)
         first = max(1, first)
@@ -64,16 +66,40 @@ def measure(directory):
             for i in range(max(1, len(time) - 24), len(time)):
                 writer.writerow([time[i], time[i] - time[i-1], *[v[i] for v in series.values()]])
     failures = [line for line in log.splitlines() if re.search(r"timestep too small|Error:|Warning:", line, re.I)]
+    def statistic(label, convert):
+        return convert(re.search(r"^" + re.escape(label) + r" = (\S+)", log, re.M)[1])
+
     result = {
         "machine": "omarchy", "simulator": "ngspice 47",
         "deck_sha256": hashlib.sha256(deck.encode()).hexdigest(),
         "requested_seconds": requested, "saved_points": len(time),
+        "accepted_points": statistic("Accepted timepoints", int),
+        "rejected_points": statistic("Rejected timepoints", int),
+        "reported_analysis_cpu_seconds": statistic("Total analysis time (seconds)", float),
         "last_time_seconds": time[-1], "last_step_seconds": time[-1] - time[-2],
         "minimum_saved_step_seconds": min(b - a for a, b in zip(time, time[1:])),
         "full_coverage": time[-1] >= requested * (1 - 8 * sys.float_info.epsilon),
         "key_contact_last_volts": vectors["v(key_pressed)"][-1],
         "diagnostics": failures, "devices": devices,
     }
+    if directory.name == "l2-after":
+        original_failure = 0.231021561296756
+        index = next(i for i, t in enumerate(time) if t > original_failure) - 1
+        series = all_series["j_keyboard_j23"]
+        gate = series["gate_volts"]
+        result["j23_at_original_failure"] = {
+            "target_seconds": original_failure,
+            "preceding_native_seconds": time[index],
+            "following_native_seconds": time[index + 1],
+            "last": {key: data[index] for key, data in series.items()},
+            "preceding_native_step_gate_slope_volts_per_second":
+                abs((gate[index] - gate[index-1]) / (time[index] - time[index-1])),
+        }
+        with (directory / "j_keyboard_j23-original-failure.csv").open("w") as out:
+            writer = csv.writer(out, lineterminator="\n")
+            writer.writerow(["time_seconds", "step_seconds", *series])
+            for i in range(max(1, index - 12), min(len(time), index + 13)):
+                writer.writerow([time[i], time[i] - time[i-1], *[v[i] for v in series.values()]])
     (directory / "measures.json").write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
     print(json.dumps({"directory": str(directory), **{k: v for k, v in result.items() if k != "devices"},
                       "device_last_values": {k: v["last"] for k, v in devices.items()}}, indent=2))

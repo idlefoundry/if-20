@@ -1,0 +1,193 @@
+{
+  "machine": "omarchy",
+  "simulator": "ngspice 47",
+  "deck_sha256": "52724375836df53b5ddc731d8f77b0f4ca3a38e81876ffcbe7be407f4c69d0d3",
+  "requested_seconds": 0.3,
+  "saved_points": 450221,
+  "accepted_points": 450221,
+  "rejected_points": 87484,
+  "reported_analysis_cpu_seconds": 187.626,
+  "last_time_seconds": 0.3,
+  "last_step_seconds": 1.3083576066441616e-06,
+  "minimum_saved_step_seconds": 8.755496327950141e-13,
+  "full_coverage": true,
+  "key_contact_last_volts": 0.0,
+  "diagnostics": [],
+  "devices": {
+    "j_keyboard_j23": {
+      "terminals": {
+        "drain": "keyboard_key_channel",
+        "gate": "keyboard_key_hold_gate",
+        "source": "keyboard_key_storage"
+      },
+      "last": {
+        "id_amperes": 5.079709956068611e-12,
+        "ig_amperes": -1.4351230736419005e-11,
+        "is_amperes": 9.271520780350394e-12,
+        "vgs_volts": -9.26158856868414,
+        "vgd_volts": -5.069710747252977,
+        "drain_volts": -3.7530045871817576e-05,
+        "gate_volts": -5.069748277303929,
+        "source_volts": 4.191840291389483
+      },
+      "last_microsecond_ranges": {
+        "id_amperes": [
+          5.079709956068611e-12,
+          5.079709956068611e-12
+        ],
+        "ig_amperes": [
+          -1.4351230736419005e-11,
+          -1.4351230736419005e-11
+        ],
+        "is_amperes": [
+          9.271520780350394e-12,
+          9.271520780350394e-12
+        ],
+        "vgs_volts": [
+          -9.26158856868414,
+          -9.26158856868414
+        ],
+        "vgd_volts": [
+          -5.069710747252977,
+          -5.069710747252977
+        ],
+        "drain_volts": [
+          -3.7530045871817576e-05,
+          -3.7530045871817576e-05
+        ],
+        "gate_volts": [
+          -5.069748277303929,
+          -5.069748277303929
+        ],
+        "source_volts": [
+          4.191840291389483,
+          4.191840291389483
+        ]
+      },
+      "last_microsecond_maximum_gate_slope_volts_per_second": 1.7582212197501802e-07,
+      "maximum_gate_slope_at_seconds": 0.3
+    },
+    "j_vco1_q5": {
+      "terminals": {
+        "drain": "vco1_sink_drain",
+        "gate": "0",
+        "source": "vco1_sink_source"
+      },
+      "last": {
+        "id_amperes": 2.0552047041657562e-05,
+        "ig_amperes": 8.204770038042322e-09,
+        "is_amperes": -2.0560251811695606e-05,
+        "vgs_volts": -0.8547838745412486,
+        "vgd_volts": -11.184838203503626,
+        "drain_volts": 11.184858755550666,
+        "gate_volts": 0.0,
+        "source_volts": 0.8547633142894371
+      },
+      "last_microsecond_ranges": {
+        "id_amperes": [
+          2.0552047041657562e-05,
+          2.0552047041657562e-05
+        ],
+        "ig_amperes": [
+          8.204770038042322e-09,
+          8.204770038042322e-09
+        ],
+        "is_amperes": [
+          -2.0560251811695606e-05,
+          -2.0560251811695606e-05
+        ],
+        "vgs_volts": [
+          -0.8547838745412486,
+          -0.8547838745412486
+        ],
+        "vgd_volts": [
+          -11.184838203503626,
+          -11.184838203503626
+        ],
+        "drain_volts": [
+          11.184858755550666,
+          11.184858755550666
+        ],
+        "gate_volts": [
+          0.0,
+          0.0
+        ],
+        "source_volts": [
+          0.8547633142894371,
+          0.8547633142894371
+        ]
+      },
+      "last_microsecond_maximum_gate_slope_volts_per_second": 0.0,
+      "maximum_gate_slope_at_seconds": 0.3
+    },
+    "j_vco2_q8": {
+      "terminals": {
+        "drain": "vco2_sink_drain",
+        "gate": "0",
+        "source": "vco2_sink_source"
+      },
+      "last": {
+        "id_amperes": 9.98179873645308e-06,
+        "ig_amperes": 8.50334183761177e-09,
+        "is_amperes": -9.990302078290692e-06,
+        "vgs_volts": -0.8983638022685569,
+        "vgd_volts": -10.338565289689887,
+        "drain_volts": 10.338575271488624,
+        "gate_volts": 0.0,
+        "source_volts": 0.8983538119664789
+      },
+      "last_microsecond_ranges": {
+        "id_amperes": [
+          9.98179873645308e-06,
+          9.98179873645308e-06
+        ],
+        "ig_amperes": [
+          8.50334183761177e-09,
+          8.50334183761177e-09
+        ],
+        "is_amperes": [
+          -9.990302078290692e-06,
+          -9.990302078290692e-06
+        ],
+        "vgs_volts": [
+          -0.8983638022685569,
+          -0.8983638022685569
+        ],
+        "vgd_volts": [
+          -10.338565289689887,
+          -10.338565289689887
+        ],
+        "drain_volts": [
+          10.338575271488624,
+          10.338575271488624
+        ],
+        "gate_volts": [
+          0.0,
+          0.0
+        ],
+        "source_volts": [
+          0.8983538119664789,
+          0.8983538119664789
+        ]
+      },
+      "last_microsecond_maximum_gate_slope_volts_per_second": 0.0,
+      "maximum_gate_slope_at_seconds": 0.3
+    }
+  },
+  "j23_at_original_failure": {
+    "target_seconds": 0.231021561296756,
+    "preceding_native_seconds": 0.23102077914023988,
+    "following_native_seconds": 0.2310227791402399,
+    "last": {
+      "id_amperes": 5.079163626477048e-12,
+      "ig_amperes": -1.4350567122902785e-11,
+      "is_amperes": 9.271403496425736e-12,
+      "vgs_volts": -9.261596098452392,
+      "vgd_volts": -5.069712234525983,
+      "drain_volts": -3.753014667060688e-05,
+      "gate_volts": -5.0697497646777325,
+      "source_volts": 4.191846333783931
+    },
+    "preceding_native_step_gate_slope_volts_per_second": 0.00016214984910318134
+  }
+}
