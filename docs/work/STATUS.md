@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-10-07 08:45.
+Updated 2026-10-07 09:38.
 
 ## The plan
 
@@ -21,7 +21,7 @@ Updated 2026-10-07 08:45.
 
 | Task | Branch | Worktree | PID | Session | State |
 |---|---|---|---|---|---|
-| convergence (`docs/work/convergence.md`) | `w/convergence` | `~/Code/ms20-circuit-w-convergence` | 1402666 | `01a11502-1a33-74d1-8f21-a7b68b1fedcb` | Smoothness localisation: every section alone and the pitch chain run at reltol 1e-6; collapses need the full voice. Resumed 08:44 (unit `ms20-w-convergence-14`) to test one hypothesis: the generic BJT set's zero ohmic resistances make each VCO reset unphysically stiff |
+| convergence (`docs/work/convergence.md`) | `w/convergence` | `~/Code/ms20-circuit-w-convergence` | 2472866 | `01a11502-1a33-74d1-8f21-a7b68b1fedcb` | D38 adopted: resets 30 mA (were 543 mA), the 1 us and 0.5 us rungs complete; reltol 1e-5 still fails at the operating point. Resumed 09:37 (unit `ms20-w-convergence-15`) for the processor's settling window; then merge, then the study again on the calibrated voice |
 | calibration (`docs/work/calibration.md`) | `w/calibration` | `~/Code/ms20-circuit-w-calibration` | 1384672 | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | 8 feet within 1.3 cents, halving passes, high-pass 500.03 Hz; low-pass 501.37 Hz to retune; lowest 32-foot C +10.4 cents (a check, D37). Resumed 08:40 (unit `ms20-w-calibration-3`) to retune, adopt the constants, re-derive once |
 
 Workers run as systemd user services (`systemctl --user status ms20-w-<task>`), `Nice=19` and
@@ -66,6 +66,11 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Next
 
+- After calibration and D38 merge: the study again on the calibrated voice (D35, D37, D38), rungs
+  at reltol 1e-4 down to a 0.25 us step, its proposed measures (envelope at the EG nodes,
+  harmonics and residual with VCO2's level at 0), the self-oscillating filter case, targets set
+  from the real-time stage's scoring budgets; Windows when omarchy is loaded (its load reached 150
+  from other agents' work).
 - The sample-and-hold in the voice (its JFET F1 stops the joined solve; it passes alone), for the
   documented patches that use it (D29).
 - Then the checks against the manual's figures, the reference set's design, the preview.
