@@ -95,12 +95,14 @@ pub fn opamp(o: &OpAmp) -> String {
 /// Pin order: plus, minus, out, VCC, common (never a port named gnd).
 pub fn comparator(c: &Comparator) -> String {
     let r = c.tau / 1e-9;
+    // Norton form keeps the state's DC conductance during source stepping.
+    // At full source strength, Cs * ds/dt = (target - s) / r as before.
     format!(
         ".subckt {name} p n out vp vn\n\
         Ibp vp p {ib:e}\nIbn vp n {ib:e}\n\
         Cp p vn {cin:e}\nCn n vn {cin:e}\n\
-        Bs vn s I={{(max(.5*(1+tanh((v(n)-v(p))/{w:e})),.5*(1+tanh((min(v(p),v(n))-v(vp)+{top:e})/.05)))-v(s,vn))/{r:e}}}\n\
-        Cs s vn 1n\n\
+        Bs vn s I={{max(.5*(1+tanh((v(n)-v(p))/{w:e})),.5*(1+tanh((min(v(p),v(n))-v(vp)+{top:e})/.05)))/{r:e}}}\n\
+        Rs s vn {r:e}\nCs s vn 1n\n\
         Bo out vn I={{{sink:e}*v(s,vn)*tanh(v(out,vn)/{sat:e})}}\n\
         Co out vn {cout:e}\nRleak out vn 1e12\n.ends {name}\n",
         name = c.name,

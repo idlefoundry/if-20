@@ -82,6 +82,24 @@ supply-current accounting, noise, extra poles, output-current limit or short-cir
 | TL081 and CA3140 null wrappers; `TL081_NULL`, `CA3140_NULL`. | All GS, retained from the archive: two 5 kOhm internal legs to Vminus + 1 V; differential null voltage multiplied by 0.0125 into the effective non-inverting input. Pin order extends the amplifier with null1, null5. | Low. `tl081_null_ports_retained_assumptions` and `ca3140_null_ports_retained_assumptions` check 1.25 mV output correction for 0.1 V differential null voltage. These do not establish equivalence of the two dies' null circuits. |
 | NEC uPC339; `UPC339`. | Classic TI LM339 proxy, adapted from the TR-808 AN6912 method. `lm339.pdf` classic electrical and switching sections: outward IB 25 nA (DS), saturation about 150 mV at 4 mA (DS); maximum sink scale 16 mA (DS typical current at VOL 1.5 V), saturation scale 0.588 V (DS-derived in the bounded tanh law). Input decision width 1 mV, state time constant 0.43 us, Cin 3 pF, Cout 5 pF and output leakage resistance 1 TOhm are GS. Common-mode upper headroom 1.5 V is DS; the state forced low outside that range is GS. | Medium for the tested proxy; low for original NEC behaviour. `upc339_proxy_response_saturation_sink_and_bias` enforces VOL at most 400 mV at 4 mA, sink at least 6 mA at VOL 1.5 V, outward IB at most 250 nA, and typical anchors. Response uses VCC 5 V, 5.1 kOhm pull-up, total load 15 pF, 100 mV step and 5 mV overdrive; the measured rising crossing of 1.4 V is compared with the 1.3 us typical. Negative-common operation is also tested. The 0.3 us TTL-step response and temperature behaviour are not claimed. |
 
+The comparator's internal state is written in Norton form: a 430 ohm resistor
+from `s` to common, a 1 nF capacitor across it, and a behavioural current of
+target / 430 flowing into `s`. This retains the equation
+1 nF times dV(s,common)/dt = (target - V(s,common)) / 430 at full source
+strength. The resistor is a model element, not an additional board part.
+Its conductance remains during source stepping, where the previous behavioural
+feedback conductance could disappear. The processor's 5 ms run no longer reports
+a singular state node, although both gmin methods still fail before source stepping
+completes. The processor's diagnostic policy is recorded in [esp.md](esp.md).
+
+On omarchy with ngspice 47 on 2026-10-07, all 25 device tests pass before and
+after this change. The comparator response remains 1.387794 us, sink current
+15.806479 mA and outward bias 25 nA. Saturation at 4 mA differs by only
+2.8e-17 V, one floating-point rounding unit; the other measured figures are
+unchanged. Temporarily setting the card's state time constant to 1 us makes
+`upc339_proxy_response_saturation_sink_and_bias` fail at 3.162837 us against
+its unchanged 1.17 to 1.43 us response bounds. Restoring 0.43 us passes.
+
 ## CMOS gates and array
 
 The cached TI parts are proxies for MC14007, MC14069B and uPD4011C. The CD4007 card
