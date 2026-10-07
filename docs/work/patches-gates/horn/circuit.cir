@@ -1,0 +1,729 @@
+MS-20 typed connected plain voice
+.temp 25
+.options method=gear maxord=2
+* MS-20 devices: ms20-circuit::devices, components.md
+.model Q2SC945 NPN (IS=3.31e-14 BF=2.83e2 BR=5e0 VAF=5.5e1 IKF=4e-1 RB=2e2 RE=3e-1 RC=1e0 CJE=1e-11 VJE=7.5e-1 MJE=3.3e-1 CJC=6.2e-12 VJC=7.5e-1 MJC=3.3e-1 TF=6e-10 TR=5e-8 TNOM=25)
+.model Q2SC1583 NPN (IS=8.8e-14 BF=5.7e2 BR=5e0 VAF=1.1e2 IKF=1e-1 RB=1e2 RE=5e-1 RC=5e0 CJE=8e-12 VJE=7.5e-1 MJE=3.3e-1 CJC=5.2e-12 VJC=7.5e-1 MJC=3.3e-1 TF=8e-10 TR=6e-8 TNOM=25)
+.model Q2SC1685S NPN (IS=1e-14 BF=3.4e2 BR=4e0 VAF=1e2 IKF=4e-1 RB=2e2 RE=3e-1 RC=1e0 CJE=6e-12 VJE=7.5e-1 MJE=3.3e-1 CJC=8.428e-12 VJC=7.5e-1 MJC=3.3e-1 TF=3e-10 TR=1e-8 TNOM=25)
+.model Q2SA564S PNP (IS=1e-14 BF=3.6e2 BR=4e0 VAF=8e1 IKF=4e-1 RB=2e2 RE=3e-1 RC=1e0 CJE=6e-12 VJE=7.5e-1 MJE=3.3e-1 CJC=8.428e-12 VJC=7.5e-1 MJC=3.3e-1 TF=4e-10 TR=1e-8 TNOM=25)
+.model Q2SC1623 NPN (IS=1e-14 BF=2e2 BR=4e0 VAF=1e2 IKF=4e-1 RB=2e2 RE=3e-1 RC=1e0 CJE=6e-12 VJE=7.5e-1 MJE=3.3e-1 CJC=4e-12 VJC=7.5e-1 MJC=3.3e-1 TF=3e-10 TR=1e-8 TNOM=25)
+.model Q2SA812 PNP (IS=1e-14 BF=1.5e2 BR=4e0 VAF=8e1 IKF=4e-1 RB=2e2 RE=3e-1 RC=1e0 CJE=6e-12 VJE=7.5e-1 MJE=3.3e-1 CJC=4e-12 VJC=7.5e-1 MJC=3.3e-1 TF=4e-10 TR=1e-8 TNOM=25)
+.model Q2SC644R NPN (IS=1e-14 BF=2e2 BR=4e0 VAF=1e2 IKF=4e-1 RB=2e2 RE=3e-1 RC=1e0 CJE=6e-12 VJE=7.5e-1 MJE=3.3e-1 CJC=4e-12 VJC=7.5e-1 MJC=3.3e-1 TF=3e-10 TR=1e-8 TNOM=25)
+.model D1S1555 D (IS=2e-9 N=1.8e0 RS=1e0 CJO=4e-12 TT=5e-9 TNOM=25)
+.model DLED D (IS=1e-12 N=2.5e0 RS=1e1 CJO=5e-12 TT=0e0 TNOM=25 BV=5e0 IBV=1e-5)
+.model DAVALANCHE D (IS=1e-14 N=1.2e0 RS=1e5 CJO=4e-12 TT=0e0 TNOM=25 BV=7e0 IBV=1e-6)
+.model DRECTIFIER D (IS=5e-9 N=1.7e0 RS=1e-1 CJO=1e-11 TT=1e-6 TNOM=25 BV=2e2 IBV=1e-5)
+.subckt REG7815 input common out
+Eline probe common input common 1
+Rline probe state 1k
+Cline state common 1e-5
+Btarget target common V={min(max(1*v(input,common)-2,0),15+0.008026755852842809*0.5+0.00032*(v(state,common)-23)+0.00031622776601683794*(1*v(input,common)-v(state,common)))}
+Bpass input internal V={v(input,common)-1*v(target,common)+0.008026755852842809*i(Vsense)+1*1e6*max(1*i(Vsense)-(1.2+(2.4-1.2)*min(max(1*v(out,common)/15,0),1)),0)}
+Vsense internal out 0
+Bquiescent input common I={1*0.006*min(max(1*v(input,common),0),1)}
+Ranchor out common 1e12
+.ends REG7815
+.subckt REG7915 input common out
+Eline probe common input common -1
+Rline probe state 1k
+Cline state common 1e-5
+Btarget target common V={min(max(-1*v(input,common)-1.1,0),15+0.01003344481605351*0.5+0.0004*(v(state,common)-23)+0.00031622776601683794*(-1*v(input,common)-v(state,common)))}
+Bpass input internal V={v(input,common)--1*v(target,common)+0.01003344481605351*i(Vsense)+-1*1e6*max(-1*i(Vsense)-(2.2+(2.2-2.2)*min(max(-1*v(out,common)/15,0),1)),0)}
+Vsense internal out 0
+Bquiescent input common I={-1*0.0015*min(max(-1*v(input,common),0),1)}
+Ranchor out common 1e12
+.ends REG7915
+.model J2SK30AO NJF (VTO=-1e0 BETA=8.837e-4 LAMBDA=1e-2 CGS=1.8313267e-12 CGD=6.3686733e-12 PB=2e0 IS=1e-14 RD=1e0 RS=1e0 TNOM=25)
+.model J2SK30AGR NJF (VTO=-2.21e0 BETA=8.58e-4 LAMBDA=1e-2 CGS=1.8313267e-12 CGD=6.3686733e-12 PB=2e0 IS=1e-14 RD=1e0 RS=1e0 TNOM=25)
+.model J2SK94 NJF (VTO=-4.2e-1 BETA=1.35e-2 LAMBDA=5e-3 CGS=1.0907612e-11 CGD=8.6622168e-12 PB=1e0 IS=1e-14 TNOM=25)
+.subckt OA4558 p n out vp vn
+Ibp p vn -6e-8
+Ibn n vn -6e-8
+Bg 0 x I={5.5041084485947146e-5*tanh(1e-3*(v(p)-v(n))/5.5041084485947146e-5)}
+Rx x 0 1e8
+Cx x 0 5.3051647697298446e-11
+Bclamp x 0 I={.01*((max((v(x)-v(vp)+1),0)+.01*ln(1+exp(-abs(v(x)-v(vp)+1)/.01)))-(max((v(vn)+1-v(x)),0)+.01*ln(1+exp(-abs(v(vn)+1-v(x))/.01))))}
+Eo internal 0 x 0 1
+Ro internal out 7.5e1
+.ends OA4558
+.subckt OATL081 p n out vp vn
+Ibp p vn 6.5e-11
+Ibn n vn 6.5e-11
+Bg 0 x I={1.1008216897189426e-3*tanh(1e-3*(v(p)-v(n))/1.1008216897189426e-3)}
+Rx x 0 2e8
+Cx x 0 5.3051647697298446e-11
+Bclamp x 0 I={.01*((max((v(x)-v(vp)+1.5),0)+.01*ln(1+exp(-abs(v(x)-v(vp)+1.5)/.01)))-(max((v(vn)+1.5-v(x)),0)+.01*ln(1+exp(-abs(v(vn)+1.5-v(x))/.01))))}
+Eo internal 0 x 0 1
+Ro internal out 7.5e1
+.ends OATL081
+.subckt OATL082 p n out vp vn
+Ibp p vn 6.5e-11
+Ibn n vn 6.5e-11
+Bg 0 x I={1.1008216897189426e-3*tanh(1e-3*(v(p)-v(n))/1.1008216897189426e-3)}
+Rx x 0 2e8
+Cx x 0 5.3051647697298446e-11
+Bclamp x 0 I={.01*((max((v(x)-v(vp)+1.5),0)+.01*ln(1+exp(-abs(v(x)-v(vp)+1.5)/.01)))-(max((v(vn)+1.5-v(x)),0)+.01*ln(1+exp(-abs(v(vn)+1.5-v(x))/.01))))}
+Eo internal 0 x 0 1
+Ro internal out 7.5e1
+.ends OATL082
+.subckt OACA3140 p n out vp vn
+Ibp p vn 1e-11
+Ibn n vn 1e-11
+Bg 0 x I={3.278591827693044e-4*tanh(1e-3*(v(p)-v(n))/3.278591827693044e-4)}
+Rx x 0 1e8
+Cx x 0 3.53677651315323e-11
+Bclamp x 0 I={.01*((max((v(x)-v(vp)+1.61),0)+.01*ln(1+exp(-abs(v(x)-v(vp)+1.61)/.01)))-(max((v(vn)+0.168-v(x)),0)+.01*ln(1+exp(-abs(v(vn)+0.168-v(x))/.01))))}
+Eo internal 0 x 0 1
+Ro internal out 6e1
+.ends OACA3140
+.subckt UPC339 p n out vp vn
+Ibp vp p 2.5e-8
+Ibn vp n 2.5e-8
+Cp p vn 3e-12
+Cn n vn 3e-12
+Bs vn s I={max(.5*(1+tanh((v(n)-v(p))/1e-3)),.5*(1+tanh((min(v(p),v(n))-v(vp)+1.5e0)/.05)))/4.3e2}
+Rs s vn 4.3e2
+Cs s vn 1n
+Bo out vn I={1.6e-2*v(s,vn)*tanh(v(out,vn)/5.88e-1)}
+Co out vn 5e-12
+Rleak out vn 1e12
+.ends UPC339
+.model CD4007_N NMOS (LEVEL=1 VTO=1.5e0 KP=3.6e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4007_N2 NMOS (LEVEL=1 VTO=1.5e0 KP=7.2e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4007_P PMOS (LEVEL=1 VTO=-1.5e0 KP=3.6e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4007_PROTECT D (IS=1e-14 N=1 RS=10 CJO=0 TNOM=25)
+.subckt CD4007 p1 p2 p3 p4 p5 p6 vn p8 p9 p10 p11 p12 p13 vp
+Rp3 p3 g2 1e3
+Dp3hi p3 vp CD4007_PROTECT
+Dp3lo vn p3 CD4007_PROTECT
+Cp3 g2 vn 1e-11
+Rp3leak g2 vn 1e12
+Rp6 p6 g1 1e3
+Dp6hi p6 vp CD4007_PROTECT
+Dp6lo vn p6 CD4007_PROTECT
+Cp6 g1 vn 1e-11
+Rp6leak g1 vn 1e12
+Rp10 p10 g3 1e3
+Dp10hi p10 vp CD4007_PROTECT
+Dp10lo vn p10 CD4007_PROTECT
+Cp10 g3 vn 1e-11
+Rp10leak g3 vn 1e12
+Mp1 p13 g1 vp vp CD4007_P w=1u l=1u
+Mn1 p8 g1 vn vn CD4007_N w=1u l=1u
+Mp2 p1 g2 p2 vp CD4007_P w=1u l=1u
+Mn2 p5 g2 p4 vn CD4007_N w=1u l=1u
+Mp3 p12 g3 p11 vp CD4007_P w=1u l=1u
+Mn3 p12 g3 p9 vn CD4007_N w=1u l=1u
+Dp1hi p1 vp CD4007_PROTECT
+Dp1lo vn p1 CD4007_PROTECT
+Dp2hi p2 vp CD4007_PROTECT
+Dp2lo vn p2 CD4007_PROTECT
+Dp4hi p4 vp CD4007_PROTECT
+Dp4lo vn p4 CD4007_PROTECT
+Dp5hi p5 vp CD4007_PROTECT
+Dp5lo vn p5 CD4007_PROTECT
+Dp8hi p8 vp CD4007_PROTECT
+Dp8lo vn p8 CD4007_PROTECT
+Dp9hi p9 vp CD4007_PROTECT
+Dp9lo vn p9 CD4007_PROTECT
+Dp11hi p11 vp CD4007_PROTECT
+Dp11lo vn p11 CD4007_PROTECT
+Dp12hi p12 vp CD4007_PROTECT
+Dp12lo vn p12 CD4007_PROTECT
+Dp13hi p13 vp CD4007_PROTECT
+Dp13lo vn p13 CD4007_PROTECT
+.ends CD4007
+.model CD4011_N NMOS (LEVEL=1 VTO=1.5e0 KP=3.6e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4011_N2 NMOS (LEVEL=1 VTO=1.5e0 KP=7.2e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4011_P PMOS (LEVEL=1 VTO=-1.5e0 KP=3.6e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4011_PROTECT D (IS=1e-14 N=1 RS=10 CJO=0 TNOM=25)
+.subckt CD4011 a b out vp vn
+Ra a ga 1e3
+Dahi a vp CD4011_PROTECT
+Dalo vn a CD4011_PROTECT
+Ca ga vn 5e-12
+Raleak ga vn 1e12
+Rb b gb 1e3
+Dbhi b vp CD4011_PROTECT
+Dblo vn b CD4011_PROTECT
+Cb gb vn 5e-12
+Rbleak gb vn 1e12
+Mp1 nand ga vp vp CD4011_P w=1u l=1u
+Mp2 nand gb vp vp CD4011_P w=1u l=1u
+Mn1 nand ga series vn CD4011_N2 w=1u l=1u
+Mn2 series gb vn vn CD4011_N2 w=1u l=1u
+Cseries series vn 3e-12
+Rseries series vn 1e12
+Cnand nand vn 3e-12
+Mpbuf1 buffer nand vp vp CD4011_P w=1u l=1u
+Mnbuf1 buffer nand vn vn CD4011_N w=1u l=1u
+Mpbuf2 out buffer vp vp CD4011_P w=1u l=1u
+Mnbuf2 out buffer vn vn CD4011_N w=1u l=1u
+Cbuffer buffer vn 3e-12
+Cout out vn 3e-12
+.ends CD4011
+.model CD4069_N NMOS (LEVEL=1 VTO=1.5e0 KP=3.6e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4069_N2 NMOS (LEVEL=1 VTO=1.5e0 KP=7.2e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4069_P PMOS (LEVEL=1 VTO=-1.5e0 KP=3.6e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4069_PROTECT D (IS=1e-14 N=1 RS=10 CJO=0 TNOM=25)
+.subckt CD4069 in out vp vn
+Rin in gate 1e3
+Dinhi in vp CD4069_PROTECT
+Dinlo vn in CD4069_PROTECT
+Cin gate vn 1e-11
+Rinleak gate vn 1e12
+Mp1 out gate vp vp CD4069_P w=1u l=1u
+Mn1 out gate vn vn CD4069_N w=1u l=1u
+Cout out vn 3e-12
+.ends CD4069
+.subckt Q2SC1583PAIR b1 c1 e c2 b2
+Q1 c1 b1 e Q2SC1583
+Q2 c2 b2 e Q2SC1583
+.ends Q2SC1583PAIR
+.subckt TL081_NULL p n out vp vn null1 null5
+Breference reference vn V={1}
+Rnull1 null1 reference 5e3
+Rnull5 null5 reference 5e3
+Boffset effective p V={1.25e-2*(v(null1)-v(null5))}
+Xmain effective n out vp vn OATL081
+.ends TL081_NULL
+.subckt CA3140_NULL p n out vp vn null1 null5
+Breference reference vn V={1}
+Rnull1 null1 reference 5e3
+Rnull5 null5 reference 5e3
+Boffset effective p V={1.25e-2*(v(null1)-v(null5))}
+Xmain effective n out vp vn OACA3140
+.ends CA3140_NULL
+.subckt HTV_PHOTO an cat p1 p2
+Vsense an led 0
+Dled led cat DLED
+Blight 0 light I={((i(Vsense)+sqrt(i(Vsense)^2+1e-22))/2-5e-12)/(1e-3*2e-2)}
+Rlight light 0 2e-2
+Clight light 0 1
+Bphoto p1 p2 I={v(p1,p2)*(1/1e8+((1e-4+(v(light)+sqrt(v(light)^2+1e-12))/2)^0.7-(1e-4+5e-7)^0.7)/3e3)}
+.ends HTV_PHOTO
+v_rail_vp vp 0 15
+v_rail_vn vn 0 -15
+v_rail_raw raw 0 18
+r_keyboard_key_low_shunt keyboard_key0 0 6.8e3 $ KEY_LOW_SHUNT
+r_keyboard_key_series00 keyboard_key0 keyboard_key1 4.03e2 $ KEY_SERIES00
+r_keyboard_key_series01 keyboard_key1 keyboard_key2 4.27e2 $ KEY_SERIES01
+r_keyboard_key_series02 keyboard_key2 keyboard_key3 4.03e2 $ KEY_SERIES02
+r_keyboard_key_series03 keyboard_key3 keyboard_key4 4.27e2 $ KEY_SERIES03
+r_keyboard_key_series04 keyboard_key4 keyboard_key5 4.03e2 $ KEY_SERIES04
+r_keyboard_key_series05 keyboard_key5 keyboard_key6 4.27e2 $ KEY_SERIES05
+r_keyboard_key_series06 keyboard_key6 keyboard_key7 4.03e2 $ KEY_SERIES06
+r_keyboard_key_series07 keyboard_key7 keyboard_key8 4.27e2 $ KEY_SERIES07
+r_keyboard_key_series08 keyboard_key8 keyboard_key9 4.03e2 $ KEY_SERIES08
+r_keyboard_key_series09 keyboard_key9 keyboard_key10 4.27e2 $ KEY_SERIES09
+r_keyboard_key_series10 keyboard_key10 keyboard_key11 4.03e2 $ KEY_SERIES10
+r_keyboard_key_series11 keyboard_key11 keyboard_key12 4.27e2 $ KEY_SERIES11
+r_keyboard_key_series12 keyboard_key12 keyboard_key13 4.03e2 $ KEY_SERIES12
+r_keyboard_key_series13 keyboard_key13 keyboard_key14 4.27e2 $ KEY_SERIES13
+r_keyboard_key_series14 keyboard_key14 keyboard_key15 4.03e2 $ KEY_SERIES14
+r_keyboard_key_series15 keyboard_key15 keyboard_key16 4.27e2 $ KEY_SERIES15
+r_keyboard_key_series16 keyboard_key16 keyboard_key17 4.03e2 $ KEY_SERIES16
+r_keyboard_key_series17 keyboard_key17 keyboard_key18 4.27e2 $ KEY_SERIES17
+r_keyboard_key_series18 keyboard_key18 keyboard_key19 4.03e2 $ KEY_SERIES18
+r_keyboard_key_series19 keyboard_key19 keyboard_key20 4.27e2 $ KEY_SERIES19
+r_keyboard_key_series20 keyboard_key20 keyboard_key21 4.03e2 $ KEY_SERIES20
+r_keyboard_key_series21 keyboard_key21 keyboard_key22 4.27e2 $ KEY_SERIES21
+r_keyboard_key_series22 keyboard_key22 keyboard_key23 4.03e2 $ KEY_SERIES22
+r_keyboard_key_series23 keyboard_key23 keyboard_key24 4.27e2 $ KEY_SERIES23
+r_keyboard_key_series24 keyboard_key24 keyboard_key25 4.03e2 $ KEY_SERIES24
+r_keyboard_key_series25 keyboard_key25 keyboard_key26 4.27e2 $ KEY_SERIES25
+r_keyboard_key_series26 keyboard_key26 keyboard_key27 4.03e2 $ KEY_SERIES26
+r_keyboard_key_series27 keyboard_key27 keyboard_key28 4.27e2 $ KEY_SERIES27
+r_keyboard_key_series28 keyboard_key28 keyboard_key29 4.03e2 $ KEY_SERIES28
+r_keyboard_key_series29 keyboard_key29 keyboard_key30 4.27e2 $ KEY_SERIES29
+r_keyboard_key_series30 keyboard_key30 keyboard_key31 4.03e2 $ KEY_SERIES30
+r_keyboard_key_series31 keyboard_key31 keyboard_key32 4.27e2 $ KEY_SERIES31
+r_keyboard_key_series32 keyboard_key32 keyboard_key33 4.03e2 $ KEY_SERIES32
+r_keyboard_key_series33 keyboard_key33 keyboard_key34 4.27e2 $ KEY_SERIES33
+r_keyboard_key_series34 keyboard_key34 keyboard_key35 4.03e2 $ KEY_SERIES34
+r_keyboard_key_series35 keyboard_key35 keyboard_key36 4.27e2 $ KEY_SERIES35
+r_keyboard_key_shunt01 keyboard_key1 0 6.19e4 $ KEY_SHUNT01
+r_keyboard_key_shunt03 keyboard_key3 0 6.19e4 $ KEY_SHUNT03
+r_keyboard_key_shunt05 keyboard_key5 0 6.19e4 $ KEY_SHUNT05
+r_keyboard_key_shunt07 keyboard_key7 0 6.19e4 $ KEY_SHUNT07
+r_keyboard_key_shunt09 keyboard_key9 0 6.19e4 $ KEY_SHUNT09
+r_keyboard_key_shunt11 keyboard_key11 0 6.19e4 $ KEY_SHUNT11
+r_keyboard_key_shunt13 keyboard_key13 0 6.19e4 $ KEY_SHUNT13
+r_keyboard_key_shunt15 keyboard_key15 0 6.19e4 $ KEY_SHUNT15
+r_keyboard_key_shunt17 keyboard_key17 0 6.19e4 $ KEY_SHUNT17
+r_keyboard_key_shunt19 keyboard_key19 0 6.19e4 $ KEY_SHUNT19
+r_keyboard_key_shunt21 keyboard_key21 0 6.19e4 $ KEY_SHUNT21
+r_keyboard_key_shunt23 keyboard_key23 0 6.19e4 $ KEY_SHUNT23
+r_keyboard_key_shunt25 keyboard_key25 0 6.19e4 $ KEY_SHUNT25
+r_keyboard_key_shunt27 keyboard_key27 0 6.19e4 $ KEY_SHUNT27
+r_keyboard_key_shunt29 keyboard_key29 0 6.19e4 $ KEY_SHUNT29
+r_keyboard_key_shunt31 keyboard_key31 0 6.19e4 $ KEY_SHUNT31
+r_keyboard_key_shunt33 keyboard_key33 0 6.19e4 $ KEY_SHUNT33
+r_keyboard_key_shunt35 keyboard_key35 0 6.19e4 $ KEY_SHUNT35
+r_keyboard_key_terminal keyboard_key36 keyboard_keyboard_bus 4.03e2 $ KEY_TERMINAL
+.model s_keyboard_key24_model SW(Ron=0.1 Roff=1e15 Vt=2.5 Vh=0) $ KEY24
+s_keyboard_key24 vp keyboard_key24 key_pressed 0 s_keyboard_key24_model $ KEY24
+r_keyboard_r34 keyboard_keyboard_bus keyboard_key_plus 2.94e3 $ R34
+r_keyboard_r35 keyboard_key_plus 0 4.27e3 $ R35
+r_keyboard_vr4 keyboard_keyboard_bus keyboard_key_ratio_low 5e4 $ VR4
+r_keyboard_r33 keyboard_key_ratio_low 0 6.8e4 $ R33
+x_keyboard_ic4_a keyboard_key_plus keyboard_key_buffer keyboard_key_buffer vp vn OA4558 $ IC4.a
+r_keyboard_r30 keyboard_key_buffer keyboard_portamento_feed 6.8e2 $ R30
+r_keyboard_vr10 keyboard_portamento_feed keyboard_key_channel 1e-1 $ VR10
+r_keyboard_r31 keyboard_portamento_feed keyboard_key_hold_gate 1e7 $ R31
+c_keyboard_c7 keyboard_key_hold_gate 0 1e-10 $ C7
+j_keyboard_j23 keyboard_key_channel keyboard_key_hold_gate keyboard_key_storage J2SK30AGR $ J23
+x_keyboard_ic5 keyboard_key_storage keyboard_key_buffered keyboard_key_buffered vp vn keyboard_key_null1 keyboard_key_null5 CA3140_NULL $ IC5
+c_keyboard_c6 keyboard_key_storage 0 2.2e-7 $ C6
+r_keyboard_vr3u keyboard_key_null1 keyboard_key_null_wiper 5.67244021659294e3 $ VR3
+r_keyboard_vr3l keyboard_key_null_wiper keyboard_key_null5 4.32755978340706e3 $ VR3
+r_keyboard_r32 keyboard_key_null_wiper vn 1e3 $ R32
+r_keyboard_r46 keyboard_key_buffered keyboard_cv 1e2 $ R46
+r_keyboard_r141 keyboard_keyboard_bus keyboard_key_detect_minus 1e5 $ R141
+r_keyboard_r88 vp keyboard_key_detect_plus 3.3e4 $ R88
+r_keyboard_r87 keyboard_key_detect_plus 0 1e3 $ R87
+x_keyboard_ic13_a keyboard_key_detect_plus keyboard_key_detect_minus keyboard_key_detect vp vn OA4558 $ IC13.a
+r_keyboard_r85 keyboard_key_detect keyboard_key_trigger_delay 1e6 $ R85
+c_keyboard_c17 keyboard_key_trigger_delay 0 1e-8 $ C17
+r_keyboard_r84 keyboard_key_trigger_delay keyboard_key_trigger_plus 1e6 $ R84
+r_keyboard_r83 keyboard_key_trigger_drive keyboard_key_trigger_plus 1e7 $ R83
+x_keyboard_ic13_b keyboard_key_trigger_plus 0 keyboard_key_trigger_drive vp vn OA4558 $ IC13.b
+d_keyboard_d11 keyboard_key_trigger_drive keyboard_key_trigger_diode D1S1555 $ D11
+r_keyboard_r82 keyboard_key_trigger_diode keyboard_trigger 4.3e3 $ R82
+r_keyboard_r81 keyboard_trigger 0 2.7e3 $ R81
+r_keyboard_r80 keyboard_key_trigger_drive keyboard_normal_trigger 1e5 $ R80
+d_keyboard_led2 vp keyboard_key_led_cathode DLED $ LED2
+r_keyboard_r89 keyboard_key_led_cathode keyboard_key_trigger_drive 4.7e3 $ R89
+c_keyboard_c21 keyboard_keyboard_bus keyboard_key_edge_feed 1e-9 $ C21
+r_keyboard_r142 keyboard_key_edge_feed keyboard_key_edge_base 6.8e4 $ R142
+q_keyboard_q16 keyboard_key_edge_collector keyboard_key_edge_base 0 Q2SC1685S $ Q16
+r_keyboard_r140 vp keyboard_key_edge_collector 6.8e3 $ R140
+r_keyboard_r143 keyboard_key_edge_collector keyboard_key_edge_base 3.3e6 $ R143
+c_keyboard_c20 keyboard_key_edge_collector keyboard_key_edge_base 2.2e-11 $ C20
+c_keyboard_c19 keyboard_key_edge_collector keyboard_key_p15_base 2.2e-8 $ C19
+r_keyboard_r139 keyboard_key_p15_base 0 1e5 $ R139
+r_keyboard_r137 vp keyboard_key_p15_emitter 1e5 $ R137
+r_keyboard_r135 vp keyboard_key_p14_emitter 1e5 $ R135
+c_keyboard_c18 keyboard_key_p15_emitter keyboard_key_p14_emitter 1e-6 $ C18
+q_keyboard_q15 keyboard_key_p15_collector keyboard_key_p15_base keyboard_key_p15_emitter Q2SA564S $ Q15
+q_keyboard_q14 keyboard_key_p14_collector 0 keyboard_key_p14_emitter Q2SA564S $ Q14
+r_keyboard_r138 keyboard_key_p15_collector vn 4.7e4 $ R138
+r_keyboard_r136 keyboard_key_p14_collector vn 4.7e4 $ R136
+d_keyboard_d13 keyboard_key_p15_collector keyboard_key_hold_base D1S1555 $ D13
+d_keyboard_d12 keyboard_key_p14_collector keyboard_key_hold_base D1S1555 $ D12
+d_keyboard_d_hold_unnumbered keyboard_key_detect_diode keyboard_key_hold_base D1S1555 $ D_HOLD_UNNUMBERED
+q_keyboard_q13 keyboard_key_hold_gate keyboard_key_hold_base keyboard_key_hold_emitter Q2SC1685S $ Q13
+r_keyboard_r86 keyboard_key_detect keyboard_key_detect_diode 4.7e4 $ R86
+r_keyboard_r133 keyboard_key_hold_emitter keyboard_key_hold_base 1e5 $ R133
+r_keyboard_r134 keyboard_key_hold_emitter 0 4.7e3 $ R134
+r_keyboard_r132 keyboard_key_hold_emitter vn 6.8e3 $ R132
+r_keyboard_j26_normal keyboard_cv vco1_cv 1e-1 $ J26.normal
+r_keyboard_r207 vp vco1_cv 2.2e7 $ R207
+r_vco1_r25 vco1_cv vco1_ladder1 1e5 $ R25
+r_vco1_r27 vco1_ladder1 vco1_ladder2 1e5 $ R27
+r_vco1_r26 vco1_ladder2 vco1_ladder3 1e5 $ R26
+r_vco1_r24 vco1_ladder3 vco1_ladder4 1e5 $ R24
+r_vco1_r23 vco1_ladder4 vco1_ladder5 1e5 $ R23
+r_vco1_r22 vco1_ladder5 vco1_ladder6 1e5 $ R22
+r_vco1_r21 vco1_ladder6 vco1_ladder7 1e5 $ R21
+r_vco1_r20 vco1_ladder7 vco1_sum 1e5 $ R20
+r_vco1_vr2u vco1_null1 vco1_null_wiper 8.085706024335626e3 $ VR2
+r_vco1_vr2l vco1_null_wiper vco1_null5 1.9142939756643734e3 $ VR2
+r_vco1_r29 vco1_null_wiper vn 2.2e3 $ R29
+r_vco1_r203 vp vco1_small_reference 2.2e5 $ R203
+r_vco1_r201 vco1_small_reference 0 1e3 $ R201
+r_vco1_r202 vco1_small_reference vco1_sum 1e7 $ R202
+x_vco1_ic3 0 vco1_sum vco1_log_output vp vn vco1_null1 vco1_null5 TL081_NULL $ IC3
+q_vco1_q6_a vco1_sum exp_control vco1_common Q2SC1583 $ Q6.a
+q_vco1_q6_b vco1_sink_source vco1_pitch_control vco1_common Q2SC1583 $ Q6.b
+d_vco1_d5 vco1_common 0 D1S1555 $ D5
+r_vco1_r28 vco1_log_output vco1_common 1e4 $ R28
+c_vco1_c5 vco1_sum vco1_log_output 1e-10 $ C5
+r_vco1_vr1u vp vco1_pitch_trim_wiper 8.306245016233056e4 $ VR1
+r_vco1_vr1l vco1_pitch_trim_wiper vn 1.693754983766945e4 $ VR1
+r_vco1_r19 vco1_pitch_trim_wiper vco1_pitch_control 4.7e5 $ R19
+r_vco1_r18 vco1_pitch_control 0 1e2 $ R18
+j_vco1_q5 vco1_sink_drain 0 vco1_sink_source J2SK30AO $ Q5
+j_vco1_q1 raw vco1_ramp vco1_buffer J2SK30AGR $ Q1
+q_vco1_q2 vco1_reset_drive vco1_reset_drive vco1_divider Q2SC1685S $ Q2
+q_vco1_q3 vco1_reset_collector vco1_reset_drive vco1_ramp Q2SC1685S $ Q3
+q_vco1_q4 vco1_pullup_base vco1_reset_collector vp Q2SA564S $ Q4
+d_vco1_d4 vco1_pullup_base vco1_reset_drive D1S1555 $ D4
+r_vco1_r15 vco1_ramp vco1_sink_drain 1e4 $ R15
+r_vco1_r14 vco1_buffer 0 1e4 $ R14
+r_vco1_r17 vp vco1_divider 4.27e2 $ R17
+r_vco1_r16 vco1_divider 0 4.27e2 $ R16
+c_vco1_c2 vp vco1_timing_terminal 6.2e-9 $ C2
+r_vco1_timing_esr_assumed vco1_timing_terminal vco1_ramp 1e1 $ TIMING_ESR_ASSUMED
+c_vco1_c3 vp 0 1e-7 $ C3
+c_vco1_c4 vp 0 1e-5 $ C4
+c_vco1_c1 vco1_buffer vco1_saw 1e-5 $ C1
+r_vco1_r13 vco1_saw 0 1e4 $ R13
+r_vco1_r10 vp vco1_pw_reference 3e5 $ R10
+r_vco1_r11 vco1_pw_reference 0 1e5 $ R11
+r_vco1_vr9u vco1_pw_reference vco1_pw_wiper 9.999999e5 $ VR9
+r_vco1_vr9l vco1_pw_wiper vco1_pw_low 1e-1 $ VR9
+r_vco1_r12 vco1_pw_low 0 1e3 $ R12
+x_vco1_ic2_a vco1_pw_wiper vco1_saw pulse_drive vp vn OA4558 $ IC2.a
+r_vco1_r2 pulse_drive vco1_pulse 1e5 $ R2
+r_vco1_r1 vco1_pulse 0 6.8e3 $ R1
+r_vco1_r4 vco1_saw vco1_saw_wave 1e5 $ R4
+d_vco1_d2 vco1_saw vco1_positive_rectifier D1S1555 $ D2
+d_vco1_d3 vco1_negative_rectifier vco1_saw D1S1555 $ D3
+x_vco1_ic2_b vco1_negative_rectifier vco1_triangle_sum vco1_triangle_drive vp vn OA4558 $ IC2.b
+r_vco1_r8 vco1_positive_rectifier vco1_triangle_sum 1e5 $ R8
+r_vco1_r9 vco1_triangle_drive vco1_triangle_sum 1e5 $ R9
+r_vco1_r5 vco1_negative_rectifier 0 1e5 $ R5
+r_vco1_r6 vco1_triangle_drive vco1_triangle 1e4 $ R6
+r_vco1_r7 vco1_triangle vp 1e5 $ R7
+r_vco1_sw_2_contact vco1_ladder4 vco1_sum 1e-1 $ SW-2.contact
+r_vco2_r41 vco2_cv vco2_ladder1 1e5 $ R41
+r_vco2_r54 vco2_ladder1 vco2_ladder2 1e5 $ R54
+r_vco2_r52 vco2_ladder2 vco2_ladder3 1e5 $ R52
+r_vco2_r53 vco2_ladder3 vco2_ladder4 1e5 $ R53
+r_vco2_r48 vco2_ladder4 vco2_ladder5 1e5 $ R48
+r_vco2_r49 vco2_ladder5 vco2_ladder6 1e5 $ R49
+r_vco2_r50 vco2_ladder6 vco2_ladder7 1e5 $ R50
+r_vco2_r51 vco2_ladder7 vco2_sum 1e5 $ R51
+r_vco2_vr5u vco2_null1 vco2_null_wiper 7.778343645726607e3 $ VR5
+r_vco2_vr5l vco2_null_wiper vco2_null5 2.221656354273393e3 $ VR5
+r_vco2_r42 vco2_null_wiper vn 2.2e3 $ R42
+r_vco2_r205 vp vco2_small_reference 2.2e5 $ R205
+r_vco2_r204 vco2_small_reference 0 1e3 $ R204
+r_vco2_r206 vco2_small_reference vco2_sum 1e7 $ R206
+x_vco2_ic7 0 vco2_sum vco2_log_output vp vn vco2_null1 vco2_null5 TL081_NULL $ IC7
+q_vco2_q7_a vco2_sum exp_control vco2_common Q2SC1583 $ Q7.a
+q_vco2_q7_b vco2_sink_source vco2_pitch_control vco2_common Q2SC1583 $ Q7.b
+d_vco2_d6 vco2_common 0 D1S1555 $ D6
+r_vco2_r45 vco2_log_output vco2_common 1e4 $ R45
+c_vco2_c8 vco2_sum vco2_log_output 1e-10 $ C8
+r_vco2_vr6u vp vco2_pitch_trim_wiper 9.37454046364441e4 $ VR6
+r_vco2_vr6l vco2_pitch_trim_wiper vn 6.254595363555897e3 $ VR6
+r_vco2_r56 vco2_pitch_trim_wiper vco2_pitch_control 4.7e5 $ R56
+r_vco2_r47 vco2_pitch_control 0 1e2 $ R47
+r_vco2_vr2_pitchu vp vco2_interval_wiper 5e4 $ VR2.PITCH
+r_vco2_vr2_pitchl vco2_interval_wiper vn 5e4 $ VR2.PITCH
+r_vco2_r55 vco2_interval_wiper vco2_pitch_control 7.5e4 $ R55
+j_vco2_q8 vco2_sink_drain 0 vco2_sink_source J2SK30AO $ Q8
+j_vco2_q12 raw vco2_ramp vco2_buffer J2SK30AGR $ Q12
+q_vco2_q11 vco2_reset_drive vco2_reset_drive vco2_divider Q2SC1685S $ Q11
+q_vco2_q10 vco2_reset_collector vco2_reset_drive vco2_ramp Q2SC1685S $ Q10
+q_vco2_q9 vco2_pullup_base vco2_reset_collector vp Q2SA564S $ Q9
+d_vco2_d7 vco2_pullup_base vco2_reset_drive D1S1555 $ D7
+r_vco2_r59 vco2_ramp vco2_sink_drain 1e4 $ R59
+r_vco2_r60 vco2_buffer 0 1e4 $ R60
+r_vco2_r57 vp vco2_divider 4.27e2 $ R57
+r_vco2_r58 vco2_divider 0 4.27e2 $ R58
+c_vco2_c11 vp vco2_timing_terminal 3e-9 $ C11
+r_vco2_timing_esr_assumed vco2_timing_terminal vco2_ramp 1e1 $ TIMING_ESR_ASSUMED
+c_vco2_c10 vp 0 1e-7 $ C10
+c_vco2_c9 vp 0 1e-5 $ C9
+c_vco2_c12 vco2_buffer vco2_saw 1e-5 $ C12
+r_vco2_r61 vco2_saw 0 1e4 $ R61
+r_vco2_r70 vp vco2_vco2_reference 1e5 $ R70
+r_vco2_r69 vco2_vco2_reference 0 2.2e4 $ R69
+x_vco2_ic6_a vco2_vco2_reference vco2_saw vco2_comparator vp vn OA4558 $ IC6.a
+r_vco2_r63 vco2_comparator vco2_vco2_pulse 1e5 $ R63
+r_vco2_r64 vco2_vco2_pulse 0 6.8e3 $ R64
+r_vco2_scale2_contact vco2_ladder4 vco2_sum 1e-1 $ SCALE2.contact
+r_vco2_j24_normal vco1_cv vco2_cv 1e-1 $ J24.normal
+d_ring_d1 pulse_drive ring_ring_b D1S1555 $ D1
+d_ring_d8 vco2_comparator ring_ring_a D1S1555 $ D8
+r_ring_r3 ring_ring_b 0 1e5 $ R3
+r_ring_r68 ring_ring_a 0 1e5 $ R68
+x_ring_ic1_a ring_ring_a ring_ring_b ring_ring_first vp 0 CD4011 $ IC1.a
+x_ring_ic1_b ring_ring_first ring_ring_a ring_ring_upper vp 0 CD4011 $ IC1.b
+x_ring_ic1_c ring_ring_b ring_ring_first ring_ring_lower vp 0 CD4011 $ IC1.c
+x_ring_ic1_d ring_ring_lower ring_ring_upper ring_ring_logic vp 0 CD4011 $ IC1.d
+r_ring_r65 ring_ring_logic ring_wave 4.7e4 $ R65
+r_ring_r66 ring_wave vn 1e5 $ R66
+r_ring_r67 ring_wave 0 4.7e3 $ R67
+r_mixer_sw_1_signal vco1_saw_wave wave1 1e-1 $ SW-1.signal
+r_mixer_sw_4_signal vco2_saw wave2 1e-1 $ SW-4.signal
+r_mixer_vr13u wave1 mixer_mix1 1.0000000000582077e-1 $ VR13
+r_mixer_vr13l mixer_mix1 0 9.99999e4 $ VR13
+r_mixer_vr14u wave2 mixer_mix2 9.99999e4 $ VR14
+r_mixer_vr14l mixer_mix2 0 1e-1 $ VR14
+r_mixer_r75 mixer_mix1 mixer_mix_sum 1e5 $ R75
+r_mixer_r77 mixer_mix2 mixer_mix_sum 1e5 $ R77
+r_mixer_r90 ext_signal mixer_mix_sum 1e5 $ R90
+r_mixer_r73 mixed mixer_mix_sum 1e5 $ R73
+r_mixer_r74 mixer_mix_plus 0 3.3e4 $ R74
+x_mixer_ic8_a mixer_mix_plus mixer_mix_sum mixed vp vn OA4558 $ IC8.a
+r_mixer_j13_normal 0 ext_signal 1e-1 $ J13.normal
+r_total_r71 total_modulation total_mod_plus 1e4 $ R71
+r_total_r72 total_modulation 0 1e5 $ R72
+x_total_ic6_b total_mod_plus to_vcf to_vcf vp vn OA4558 $ IC6.b
+x_total_ic4_b total_exp_plus total_exp_sum total_exp_output vp vn OA4558 $ IC4.b
+r_total_vr15u to_vcf total_mg_wiper 9.899468453033446e4 $ VR15
+r_total_vr15l total_mg_wiper 0 1.0053154696655348e3 $ VR15
+r_total_r43 total_mg_wiper total_exp_sum 1e5 $ R43
+r_total_vr16u external_pitch total_eg_wiper 9.99999e4 $ VR16
+r_total_vr16l total_eg_wiper 0 1e-1 $ VR16
+r_total_r44 total_eg_wiper total_exp_sum 1e5 $ R44
+r_total_vr11u vp total_master_wiper 5e4 $ VR11
+r_total_vr11l total_master_wiper vn 5e4 $ VR11
+r_total_r36 total_master_wiper total_exp_sum 1e7 $ R36
+r_total_r37 total_exp_plus 0 3.3e4 $ R37
+r_total_r39 total_exp_output total_exp_sum 1.1e5 $ R39
+r_total_r40 total_exp_output exp_control 5.11e3 $ R40
+r_total_r38 exp_control 0 1e2 $ R38
+r_total_j4_normal mg_triangle total_modulation 1e-1 $ J4.normal
+r_total_j6_normal eg1_vco external_pitch 1e-1 $ J6.normal
+r_hp_r110 vn filter_negative 4.7e2 $ R110
+c_hp_c25 0 filter_negative 2.2e-4 $ C25
+r_hp_r105 filter_negative hp_p2 1.5e4 $ R105
+r_hp_r103 hp_p2 0 2.2e2 $ R103
+*_hp_ic9 hp_fc hp_p2 0 hp_p4 hp_p5 filter_negative hp_buffer vp Korg35 package; its internal typed parts follow $ IC9
+r_hp_r100 mixed hp_atten 2e4 $ R100
+r_hp_r104 hp_atten 0 4.7e1 $ R104
+c_hp_c15 hp_atten hp_p5 1e-9 $ C15
+c_hp_c26 hp_p4 hp_feedback 3.3e-9 $ C26
+r_hp_r107 hp_feedback 0 2.2e2 $ R107
+r_hp_r106 hp_feedback hp_peak_wiper 5.6e3 $ R106
+c_hp_c27 hp_feedback hp_peak_wiper 1e-9 $ C27
+x_hp_ic8_b hp_buffer hp_negative hp_gain_output vp vn OA4558 $ IC8.b
+r_hp_r99 hp_gain_output hp_negative 2.7e5 $ R99
+d_hp_d9 hp_gain_output hp_negative D1S1555 $ D9
+d_hp_d10 hp_negative hp_gain_output D1S1555 $ D10
+c_hp_c16 hp_negative hp_gain_ground 1e-5 $ C16
+r_hp_r101 hp_gain_ground 0 4.7e3 $ R101
+c_hp_c14 hp_gain_output hp_out 3.3e-5 $ C14
+r_hp_r92 hp_out hp_peak_wiper 2.2e3 $ R92
+r_hp_vr19u hp_out hp_peak_wiper 9.9999e3 $ VR19
+r_hp_vr19l hp_peak_wiper 0 1e-1 $ VR19
+r_hp_r93 hp_fc hp_control_minus 1e5 $ R93
+r_hp_r96 hp_sum 0 1e4 $ R96
+r_hp_r98 hp_control_minus 0 4.7e3 $ R98
+x_hp_ic12_a hp_sum hp_control_minus hp_fc vp vn OA4558 $ IC12.a
+r_hp_vr20u vp hp_cutoff_wiper 9.99999e4 $ VR20
+r_hp_vr20l hp_cutoff_wiper vn 1e-1 $ VR20
+r_hp_r91 hp_cutoff_wiper hp_sum 4.7e5 $ R91
+r_hp_vr7u vp hp_trim_wiper 6.207193829274253e4 $ VR7
+r_hp_vr7l hp_trim_wiper vn 3.792806170725747e4 $ VR7
+r_hp_r76 hp_trim_wiper hp_sum 1e6 $ R76
+r_hp_vr17u hp_eg hp_eg_wiper 9.99999e4 $ VR17
+r_hp_vr17l hp_eg_wiper 0 1e-1 $ VR17
+r_hp_r78 hp_eg_wiper hp_sum 1e5 $ R78
+r_hp_vr18u to_vcf hp_mg_wiper 9.99999e4 $ VR18
+r_hp_vr18l hp_mg_wiper 0 1e-1 $ VR18
+r_hp_r79 hp_mg_wiper hp_sum 1e5 $ R79
+r_hp_j14_normal eg2_vcf hp_eg 1e-1 $ J14.normal
+r_hp_r108 hp_out lp_input 2.2e3 $ R108
+r_hp_r109 lp_input 0 4.7e1 $ R109
+r_hp_ic9_r1 hp_fc hp_ic9_b1 4.7e4 $ R1
+r_hp_ic9_r2 hp_ic9_b1 hp_p2 6.8e2 $ R2
+r_hp_ic9_r3 vp hp_ic9_bias 4.7e5 $ R3
+q_hp_ic9_q1 hp_ic9_b1 hp_ic9_bias hp_ic9_unused_emitter Q2SC1623 $ Q1
+q_hp_ic9_q2 0 hp_ic9_bias hp_p4 Q2SC1623 $ Q2
+q_hp_ic9_q3 hp_p4 hp_ic9_bias hp_p5 Q2SC1623 $ Q3
+r_hp_ic9_r4 vp hp_ic9_drain 1e4 $ R4
+j_hp_ic9_q4 hp_ic9_drain hp_p5 hp_ic9_source J2SK94 $ Q4
+q_hp_ic9_q5 hp_buffer hp_ic9_drain vp Q2SA812 $ Q5
+r_hp_ic9_r5 hp_ic9_source hp_buffer 8.2e2 $ R5
+r_hp_ic9_r6 hp_ic9_source filter_negative 1e4 $ R6
+r_lp_r115 filter_negative lp_p2 1.5e4 $ R115
+r_lp_r112 lp_p2 0 2.2e2 $ R112
+*_lp_ic10 lp_fc lp_p2 lp_input lp_p4 lp_p5 filter_negative lp_buffer vp Korg35 package; its internal typed parts follow $ IC10
+c_lp_c28 lp_p5 0 1e-9 $ C28
+c_lp_c29 lp_p4 lp_feedback 3.3e-9 $ C29
+r_lp_r111 lp_feedback 0 2.2e2 $ R111
+r_lp_r113 lp_feedback lp_peak_wiper 5.6e3 $ R113
+c_lp_c30 lp_feedback lp_peak_wiper 1e-9 $ C30
+x_lp_ic11_a lp_buffer lp_negative lp_gain_output vp vn OA4558 $ IC11.a
+r_lp_r117 lp_gain_output lp_negative 2.7e5 $ R117
+d_lp_d21 lp_gain_output lp_negative D1S1555 $ D21
+d_lp_d20 lp_negative lp_gain_output D1S1555 $ D20
+c_lp_c31 lp_negative lp_gain_ground 1e-5 $ C31
+r_lp_r116 lp_gain_ground 0 4.7e3 $ R116
+c_lp_c32 lp_gain_output lp_out 3.3e-5 $ C32
+r_lp_r127 lp_out lp_peak_wiper 2.2e3 $ R127
+r_lp_vr22u lp_out lp_peak_wiper 8e3 $ VR22
+r_lp_vr22l lp_peak_wiper 0 2e3 $ VR22
+r_lp_r94 lp_fc lp_control_minus 1e5 $ R94
+r_lp_r95 lp_sum 0 1e4 $ R95
+r_lp_r97 lp_control_minus 0 4.7e3 $ R97
+x_lp_ic12_b lp_sum lp_control_minus lp_fc vp vn OA4558 $ IC12.b
+r_lp_vr21u vp lp_cutoff_wiper 6.5e4 $ VR21
+r_lp_vr21l lp_cutoff_wiper vn 3.5e4 $ VR21
+r_lp_r129 lp_cutoff_wiper lp_sum 4.7e5 $ R129
+r_lp_vr8u vp lp_trim_wiper 6.196274628706221e4 $ VR8
+r_lp_vr8l lp_trim_wiper vn 3.803725371293779e4 $ VR8
+r_lp_r128 lp_trim_wiper lp_sum 1e6 $ R128
+r_lp_vr24u lp_eg lp_eg_wiper 1.0000000000582077e-1 $ VR24
+r_lp_vr24l lp_eg_wiper 0 9.99999e4 $ VR24
+r_lp_r130 lp_eg_wiper lp_sum 1e5 $ R130
+r_lp_vr23u to_vcf lp_mg_wiper 9.99999e4 $ VR23
+r_lp_vr23l lp_mg_wiper 0 1e-1 $ VR23
+r_lp_r131 lp_mg_wiper lp_sum 1e5 $ R131
+r_lp_j21_normal eg2_vcf lp_eg 1e-1 $ J21.normal
+r_lp_ic10_r1 lp_fc lp_ic10_b1 4.7e4 $ R1
+r_lp_ic10_r2 lp_ic10_b1 lp_p2 6.8e2 $ R2
+r_lp_ic10_r3 vp lp_ic10_bias 4.7e5 $ R3
+q_lp_ic10_q1 lp_ic10_b1 lp_ic10_bias lp_ic10_unused_emitter Q2SC1623 $ Q1
+q_lp_ic10_q2 lp_input lp_ic10_bias lp_p4 Q2SC1623 $ Q2
+q_lp_ic10_q3 lp_p4 lp_ic10_bias lp_p5 Q2SC1623 $ Q3
+r_lp_ic10_r4 vp lp_ic10_drain 1e4 $ R4
+j_lp_ic10_q4 lp_ic10_drain lp_p5 lp_ic10_source J2SK94 $ Q4
+q_lp_ic10_q5 lp_buffer lp_ic10_drain vp Q2SA812 $ Q5
+r_lp_ic10_r5 lp_ic10_source lp_buffer 8.2e2 $ R5
+r_lp_ic10_r6 lp_ic10_source filter_negative 1e4 $ R6
+r_vca_r123 lp_out vca_collector 6.2e3 $ R123
+r_vca_r121 vca_collector 0 2.2e2 $ R121
+q_vca_q19 vca_collector vca_base vca_emitter Q2SC945 $ Q19
+x_vca_ic11_b 0 vca_sum vca_output_drive vp vn OA4558 $ IC11.b
+d_vca_d22 initial vca_control D1S1555 $ D22
+r_vca_r124 vca_control vca_base 1e6 $ R124
+r_vca_r125 eg2_vca vca_control 1e5 $ R125
+r_vca_r122 vca_control 0 1e6 $ R122
+r_vca_r120 vca_emitter 0 1e5 $ R120
+c_vca_c35 vca_sum vca_emitter 1e-5 $ C35
+r_vca_r118 vca_output_drive vca_sum 1.8e5 $ R118
+c_vca_c34 vca_output_drive vca_sum 1e-10 $ C34
+c_vca_c33 vca_output_drive vca_output_terminal 1e-6 $ C33
+r_vca_r119 vca_output_terminal vca_volume_top 1e3 $ R119
+r_vca_volume_unnumberedu vca_volume_top signal_output 9.09090909090909e3 $ VOLUME_UNNUMBERED
+r_vca_volume_unnumberedl signal_output 0 9.090909090909091e2 $ VOLUME_UNNUMBERED
+r_vca_r42 signal_output 0 4.7e3 $ R42
+r_vca_r47 signal_output 0 4.7e3 $ R47
+r_eg1_r158 vp eg1_trigger_pullup 2.2e5 $ R158
+d_eg1_d24 eg1_trigger_pullup eg1_trigger D1S1555 $ D24
+d_eg1_d23 eg1_trigger_pullup eg1_trigger_diode D1S1555 $ D23
+q_eg1_q20 eg1_trigger_collector eg1_trigger_base 0 Q2SC1685S $ Q20
+r_eg1_r157 eg1_trigger_diode eg1_trigger_base 1e5 $ R157
+r_eg1_r156 eg1_trigger_base 0 3.3e4 $ R156
+r_eg1_r155 vp eg1_trigger_collector 2.2e3 $ R155
+r_eg1_vr27 eg1_trigger_collector eg1_delay_cap_terminal 1e-1 $ VR27
+d_eg1_d25 eg1_delay_cap_terminal eg1_trigger_collector D1S1555 $ D25
+r_eg1_r194 eg1_delay_cap_terminal eg1_delay_cap 3.3e3 $ R194
+c_eg1_c39 eg1_delay_cap 0 6.8e-6 $ C39
+r_eg1_r167 eg1_delay_cap_terminal eg1_delay_gate 1e6 $ R167
+r_eg1_r166 eg1_delay_gate eg1_control 1e7 $ R166
+x_eg1_ic19 eg1_control vp eg1_first 0 eg1_control eg1_delay_gate 0 eg1_first eg1_attack_terminal eg1_control eg1_release_terminal eg1_env eg1_first vp CD4007 $ IC19
+r_eg1_r159 vp eg1_release_reference 1e3 $ R159
+r_eg1_r160 eg1_release_reference 0 2e3 $ R160
+r_eg1_vr29 eg1_release_reference eg1_release_terminal 1e-1 $ VR29
+r_eg1_vr28 eg1_attack_terminal 0 1e-1 $ VR28
+c_eg1_c38 eg1_env 0 3.3e-6 $ C38
+x_eg1_ic18_a eg1_env eg1_buffer eg1_buffer vp vn OATL082 $ IC18.a
+x_eg1_ic18_b 0 eg1_negative_sum eg1_negative vp vn OATL082 $ IC18.b
+r_eg1_r163 eg1_buffer eg1_negative_sum 2e4 $ R163
+r_eg1_r162 eg1_negative eg1_negative_sum 1.5e4 $ R162
+r_eg1_r164 eg1_buffer eg1_reverse 2.7e3 $ R164
+r_eg1_r165 eg1_reverse 0 2.7e3 $ R165
+r_eg1_j20_normal eg2_trigger eg1_trigger 1e-1 $ J20.normal
+r_eg1_r1 eg1_negative eg1_vco 1e3 $ R1
+r_eg1_r2 eg1_vco 0 2e3 $ R2
+r_eg1_r19 eg1_negative eg1_j12 1e3 $ R19
+r_eg1_r18 vp eg1_j12 2e3 $ R18
+r_eg1_r20 eg1_negative eg1_mvca 1e4 $ R20
+r_eg1_r21 vp eg1_mvca 2e4 $ R21
+r_eg2_r193 vp eg2_trigger_pullup 2.2e5 $ R193
+r_eg2_r187 eg2_trigger_diode eg2_trigger_base 1e5 $ R187
+r_eg2_r186 eg2_trigger_base 0 3.3e4 $ R186
+r_eg2_r185 vp eg2_trigger_collector 1e4 $ R185
+d_eg2_d31 eg2_trigger_pullup eg2_trigger D1S1555 $ D31
+d_eg2_d27 eg2_trigger_pullup eg2_trigger_diode D1S1555 $ D27
+q_eg2_q22 eg2_trigger_collector eg2_trigger_base 0 Q2SC1685S $ Q22
+x_eg2_ic23_a eg2_trigger_collector eg2_hold_charge vp 0 CD4069 $ IC23.a
+x_eg2_ic23_b eg2_hold_first_gate eg2_hold_first_drive vp 0 CD4069 $ IC23.b
+x_eg2_ic23_c eg2_hold_second_gate eg2_hold_logic vp 0 CD4069 $ IC23.c
+x_eg2_ic23_d eg2_hold_logic eg2_decay_gate vp 0 CD4069 $ IC23.d
+x_eg2_ic23_e eg2_attack_gate_input eg2_attack_gate vp 0 CD4069 $ IC23.e
+x_eg2_ic23_f eg2_trigger_pulse eg2_trigger_pulse_inverted vp 0 CD4069 $ IC23.f
+r_eg2_vr34 eg2_hold_charge eg2_hold_cap 1e-1 $ VR34
+c_eg2_c42 eg2_hold_cap 0 1e-5 $ C42
+d_eg2_d30 eg2_hold_cap eg2_hold_charge D1S1555 $ D30
+d_eg2_d28 eg2_trigger_ac eg2_trigger_pulse D1S1555 $ D28
+d_eg2_d29 eg2_hold_second_gate eg2_trigger_pulse_inverted D1S1555 $ D29
+r_eg2_r190 eg2_hold_cap eg2_hold_first_gate 1e6 $ R190
+r_eg2_r188 eg2_hold_first_gate eg2_hold_logic 1e7 $ R188
+r_eg2_r189 eg2_hold_first_drive eg2_hold_second_gate 1e5 $ R189
+c_eg2_c43 eg2_trigger_collector eg2_trigger_ac 2.2e-8 $ C43
+r_eg2_r191 eg2_trigger_ac 0 1e6 $ R191
+r_eg2_r192 eg2_trigger_pulse 0 1e6 $ R192
+r_eg2_r180 vp eg2_attack_reference 4.7e2 $ R180
+r_eg2_r179 eg2_attack_reference 0 6.8e2 $ R179
+r_eg2_vr33 eg2_attack_reference eg2_attack_terminal 1.1816024090123507e4 $ VR33
+r_eg2_r169 vp eg2_sustain_top 4.3e3 $ R169
+r_eg2_r168 eg2_sustain_top 0 2.7e3 $ R168
+r_eg2_vr31_sustainu eg2_sustain_top eg2_sustain_wiper 5e3 $ VR31.SUSTAIN
+r_eg2_vr31_sustainl eg2_sustain_wiper 0 5e3 $ VR31.SUSTAIN
+r_eg2_r178 eg2_decay_source eg2_decay_top 1e3 $ R178
+r_eg2_vr32 eg2_decay_top eg2_sustain_wiper 5.363205499799933e4 $ VR32
+r_eg2_vr31_release eg2_env eg2_release_sink 1e-1 $ VR31.RELEASE
+c_eg2_c40 eg2_env 0 6.8e-6 $ C40
+x_eg2_ic22 vp vp eg2_decay_gate eg2_decay_source eg2_shared eg2_hold_logic 0 eg2_release_sink eg2_shared eg2_attack_gate eg2_attack_terminal eg2_env vp vp CD4007 $ IC22
+x_eg2_ic21 eg2_env eg2_vca eg2_vca vp vn OATL081 $ IC21
+q_eg2_q21 eg2_comparator_collector eg2_comparator_base 0 Q2SC1685S $ Q21
+r_eg2_r181 eg2_vca eg2_comparator_base 4.3e4 $ R181
+r_eg2_r176 eg2_comparator_base vn 1.5e5 $ R176
+r_eg2_r182 eg2_comparator_base eg2_attack_gate 1e5 $ R182
+r_eg2_r184 vp eg2_comparator_collector 1e5 $ R184
+r_eg2_r200 eg2_comparator_collector eg2_c41_top 4.7e4 $ R200
+r_eg2_r183 eg2_c41_top eg2_attack_gate_input 1e5 $ R183
+c_eg2_c41 eg2_c41_top eg2_decay_gate 3.3e-9 $ C41
+d_eg2_d26 eg2_c41_top eg2_decay_gate D1S1555 $ D26
+x_eg2_ic20_a eg2_positive eg2_sum eg2_reverse_drive vp vn OA4558 $ IC20.a
+x_eg2_ic20_b 0 eg2_vcf_sum eg2_vcf_drive vp vn OA4558 $ IC20.b
+r_eg2_r171 eg2_sustain_wiper eg2_positive 1e5 $ R171
+r_eg2_r172 eg2_positive 0 1e5 $ R172
+r_eg2_r177 eg2_vca eg2_sum 1e5 $ R177
+r_eg2_r173 eg2_reverse_drive eg2_sum 1e5 $ R173
+r_eg2_r174 eg2_reverse_drive eg2_vcf_sum 1e4 $ R174
+r_eg2_r175 eg2_vcf_drive eg2_vcf_sum 1e4 $ R175
+r_eg2_r161 eg2_vcf_drive eg2_vcf 1e3 $ R161
+r_eg2_r170 eg2_reverse_drive eg2_reverse 1e3 $ R170
+r_eg2_j27_normal keyboard_normal_trigger eg2_trigger 1e-1 $ J27.normal
+j_mg_q17 mg_shape_top mg_gate17 mg_rate_feed J2SK30AO $ Q17
+j_mg_q18 mg_rate_feed mg_gate18 mg_shape_bottom J2SK30AO $ Q18
+x_mg_ic14 0 mg_integration_sum mg_triangle_drive vp vn OATL081 $ IC14
+x_mg_ic15_a mg_schmitt_plus 0 mg_square_drive vp vn OA4558 $ IC15.a
+x_mg_ic15_b 0 mg_square_drive mg_inverted_square vp vn OA4558 $ IC15.b
+r_mg_vr26u mg_shape_top mg_integration_sum 5e5 $ VR26
+r_mg_vr26l mg_integration_sum mg_shape_bottom 5e5 $ VR26
+c_mg_c22 mg_integration_sum mg_triangle_drive 1e-7 $ C22
+r_mg_r149 mg_triangle_drive mg_schmitt_plus 2e4 $ R149
+r_mg_r150 mg_square_drive mg_schmitt_plus 1e5 $ R150
+r_mg_r151 mg_inverted_square mg_gate17 1e7 $ R151
+r_mg_r153 mg_square_drive mg_gate18 1e7 $ R153
+r_mg_r147 mg_square_drive mg_rate_high 2.2e3 $ R147
+r_mg_vr25u mg_rate_high mg_rate_wiper 5.5e3 $ VR25
+r_mg_vr25l mg_rate_wiper mg_rate_low 4.5e3 $ VR25
+r_mg_r148 mg_rate_low 0 4.8e1 $ R148
+r_mg_r154 mg_rate_wiper mg_rate_feed 8.2e3 $ R154
+r_mg_r144 mg_triangle_drive mg_triangle 1e3 $ R144
+d_mg_d14 mg_square_drive mg_pulse_diode D1S1555 $ D14
+d_mg_led1 mg_led_anode vn DLED $ LED1
+r_mg_r145 mg_pulse_diode mg_pulse 4.3e3 $ R145
+r_mg_r146 mg_pulse 0 2.7e3 $ R146
+r_mg_r152 mg_inverted_square mg_led_anode 4.7e3 $ R152
+r_mvca_r17 mvca_input mvca_first_sum 1e5 $ R17
+r_mvca_r15 mvca_first_drive mvca_first_sum 7.5e4 $ R15
+r_mvca_r16 mvca_first_plus 0 4.7e4 $ R16
+x_mvca_ic3_a mvca_first_plus mvca_first_sum mvca_first_drive vp vn OA4558 $ IC3.a
+x_mvca_ic3_b 0 mvca_second_sum mvca_drive vp vn OA4558 $ IC3.b
+r_mvca_r14 mvca_second_sum mvca_feedback 2.2e3 $ R14
+r_mvca_r12 mvca_drive mvca_feedback 1e4 $ R12
+r_mvca_vr2 mvca_drive mvca_feedback 1.1e4 $ VR2
+r_mvca_r23 mvca_drive mvca_output 4.7e2 $ R23
+x_mvca_photo vp mvca_led_cathode mvca_first_drive mvca_second_sum HTV_PHOTO $ PHOTO
+r_mvca_r22 eg1_mvca mvca_base 1e4 $ R22
+r_mvca_r25 mvca_base 0 1e5 $ R25
+r_mvca_r26 mvca_emitter 0 1e3 $ R26
+r_mvca_r27 mvca_emitter vn 3.3e4 $ R27
+r_mvca_r24 mvca_led_cathode mvca_collector 1e3 $ R24
+q_mvca_tr1 mvca_collector mvca_base mvca_emitter Q2SC1685S $ TR1
+d_mvca_d2 0 mvca_base D1S1555 $ D2
+v_note_key key_pressed 0 PWL(0 5 20m 5 20.01m 0 1.000000000000e1 0 1.000001000000e1 5 1.050000000000e1 5 1.050001000000e1 0)
+.save v(vp) v(vn) v(raw) v(keyboard_cv) v(keyboard_key_storage) v(keyboard_key_hold_gate) v(keyboard_trigger) v(keyboard_normal_trigger) v(vco1_cv) v(vco2_cv) v(vco1_ramp) v(vco2_ramp) v(wave1) v(wave2) v(mixed) v(exp_control) v(to_vcf) v(hp_out) v(lp_out) v(filter_negative) v(signal_output) v(eg1_trigger) v(eg1_reverse) v(eg1_negative) v(eg1_vco) v(eg1_j12) v(eg1_mvca) v(eg2_trigger) v(eg2_vca) v(eg2_vcf) v(eg2_reverse) v(mg_triangle) v(mg_pulse)
+.save v(ext_signal) v(external_pitch) v(hp_eg) v(initial) v(lp_eg) v(mvca_input) v(mvca_output) v(total_modulation)
+.control
+set filetype=binary
+set noaskquit
+tran 2.000000000000e-6 2.500000000000e-2 0 2.000000000000e-6
+rusage all
+write plot0.raw all
+quit
+.endc
+.end

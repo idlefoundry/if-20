@@ -1,0 +1,407 @@
+{
+  "patch": {
+    "id": "organ",
+    "name": "Hammond Organ",
+    "manual_page": 31,
+    "law": "GenericTwoDecades",
+    "knobs": [
+      {
+        "control": "Portamento",
+        "drawn": {
+          "Number": 0.0
+        }
+      },
+      {
+        "control": "MasterTune",
+        "drawn": {
+          "Number": 0.0
+        }
+      },
+      {
+        "control": "Interval",
+        "drawn": {
+          "Number": 3.0
+        }
+      },
+      {
+        "control": "PulseWidth",
+        "drawn": {
+          "Pointer": {
+            "description": "lower-left pointer, minimum",
+            "chosen": 0.0
+          }
+        }
+      },
+      {
+        "control": "MixerOne",
+        "drawn": {
+          "Number": 8.0
+        }
+      },
+      {
+        "control": "MixerTwo",
+        "drawn": {
+          "Number": 10.0
+        }
+      },
+      {
+        "control": "PitchMg",
+        "drawn": {
+          "Number": 0.0
+        }
+      },
+      {
+        "control": "PitchEg",
+        "drawn": {
+          "Number": 0.0
+        }
+      },
+      {
+        "control": "HpCutoff",
+        "drawn": {
+          "Number": 0.0
+        }
+      },
+      {
+        "control": "HpPeak",
+        "drawn": {
+          "Number": 0.0
+        }
+      },
+      {
+        "control": "HpMg",
+        "drawn": {
+          "Number": 0.0
+        }
+      },
+      {
+        "control": "HpEg",
+        "drawn": {
+          "Number": 0.0
+        }
+      },
+      {
+        "control": "LpCutoff",
+        "drawn": {
+          "Number": 3.5
+        }
+      },
+      {
+        "control": "LpPeak",
+        "drawn": {
+          "Number": 5.0
+        }
+      },
+      {
+        "control": "LpMg",
+        "drawn": {
+          "Number": 7.0
+        }
+      },
+      {
+        "control": "LpEg",
+        "drawn": {
+          "Number": 5.0
+        }
+      },
+      {
+        "control": "Eg1Delay",
+        "drawn": {
+          "Unmarked": {
+            "chosen": 0.0
+          }
+        }
+      },
+      {
+        "control": "Eg1Attack",
+        "drawn": {
+          "Unmarked": {
+            "chosen": 0.0
+          }
+        }
+      },
+      {
+        "control": "Eg1Release",
+        "drawn": {
+          "Unmarked": {
+            "chosen": 0.0
+          }
+        }
+      },
+      {
+        "control": "Eg2Hold",
+        "drawn": {
+          "Number": 0.0
+        }
+      },
+      {
+        "control": "Eg2Attack",
+        "drawn": {
+          "Number": 0.0
+        }
+      },
+      {
+        "control": "Eg2Decay",
+        "drawn": {
+          "Number": 0.0
+        }
+      },
+      {
+        "control": "Eg2Sustain",
+        "drawn": {
+          "Number": 3.0
+        }
+      },
+      {
+        "control": "Eg2Release",
+        "drawn": {
+          "Number": 1.0
+        }
+      },
+      {
+        "control": "MgRate",
+        "drawn": {
+          "Unmarked": {
+            "chosen": 5.0
+          }
+        }
+      },
+      {
+        "control": "MgShape",
+        "drawn": {
+          "Unmarked": {
+            "chosen": 5.0
+          }
+        }
+      },
+      {
+        "control": "Volume",
+        "drawn": {
+          "Unmarked": {
+            "chosen": 5.0
+          }
+        }
+      },
+      {
+        "control": "Wheel",
+        "drawn": {
+          "Unmarked": {
+            "chosen": 5.0
+          }
+        }
+      },
+      {
+        "control": "EspGain",
+        "drawn": {
+          "Unmarked": {
+            "chosen": 5.0
+          }
+        }
+      },
+      {
+        "control": "EspLowCut",
+        "drawn": {
+          "Unmarked": {
+            "chosen": 5.0
+          }
+        }
+      },
+      {
+        "control": "EspHighCut",
+        "drawn": {
+          "Unmarked": {
+            "chosen": 5.0
+          }
+        }
+      },
+      {
+        "control": "EspCvAdjust",
+        "drawn": {
+          "Unmarked": {
+            "chosen": 5.0
+          }
+        }
+      },
+      {
+        "control": "EspThreshold",
+        "drawn": {
+          "Unmarked": {
+            "chosen": 5.0
+          }
+        }
+      }
+    ],
+    "reading": "The text asks for PITCH +5, but the figure says +3; the data retain the figure's +3. VCO2 is 4 feet. Blank MG/EG1/ESP knobs adopt Normal Setting.",
+    "patch": {
+      "panel": {
+        "portamento": 0.0,
+        "master_tune": 0.5,
+        "interval": 0.8,
+        "range_one": 4,
+        "range_two": 2,
+        "waveform_one": "Pulse",
+        "waveform_two": "Square",
+        "pulse_width": 0.0,
+        "mixer_one": 0.39202744500353265,
+        "mixer_two": 1.0,
+        "pitch_mg_depth": 0.0,
+        "pitch_eg_depth": 0.0,
+        "high_pass": {
+          "cutoff": 0.0,
+          "peak": 0.0,
+          "eg_depth": 0.0,
+          "modulation_depth": 0.0
+        },
+        "low_pass": {
+          "cutoff": 0.35,
+          "peak": 0.5,
+          "eg_depth": 0.09090909090909091,
+          "modulation_depth": 0.2436248920716747
+        },
+        "eg1": {
+          "delay": 0.0,
+          "attack": 0.0,
+          "release": 0.0
+        },
+        "eg2": {
+          "hold": 0.0,
+          "attack": 0.0,
+          "decay": 0.0,
+          "sustain": 0.3,
+          "release": 0.005908012045061754
+        },
+        "mg_rate": 0.5,
+        "mg_shape": 0.5,
+        "volume": 0.09090909090909091,
+        "wheel": 0.5,
+        "button_pressed": false,
+        "esp_gain": 0.5,
+        "esp_low_cut": 0.5,
+        "esp_high_cut": 0.5,
+        "esp_cv_adjust": 0.09090909090909091,
+        "esp_threshold": 0.5
+      },
+      "cables": [
+        {
+          "ends": [
+            "J33",
+            "J26"
+          ]
+        }
+      ]
+    }
+  },
+  "deck_sha256": "816e6e96574a7618916a74e8c3156d608a586240f65534c9274a36fc53342fc6",
+  "machine": "omarchy",
+  "ngspice": "ngspice-47",
+  "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
+  "duration_seconds": 0.025,
+  "options": ".options method=gear maxord=2",
+  "maximum_step_seconds": 2e-6,
+  "cpu_limit_seconds": 120,
+  "previous_note_hold_seconds": 0.02,
+  "sections": [
+    "keyboard",
+    "vco1",
+    "vco2",
+    "ring",
+    "mixer",
+    "total_modulation",
+    "high_pass",
+    "low_pass",
+    "vca_output",
+    "eg1",
+    "eg2",
+    "modulation_generator",
+    "modulation_vca"
+  ],
+  "status": "complete",
+  "wall_seconds": 12.73522814,
+  "statistics": {
+    "Total elapsed time (seconds)": 12.664,
+    "Number of lines in the deck": 1145.0,
+    "Netlist loading time": 0.00128441,
+    "Subckt and Param expansion time": 0.00229093,
+    "Netlist parsing time": 0.0018142,
+    "Nominal temperature": 27.0,
+    "Operating temperature": 25.0,
+    "Total iterations": 102637.0,
+    "Transient iterations": 100675.0,
+    "Circuit Equations": 651.0,
+    "Circuit original non-zeroes": 2468.0,
+    "Circuit fill-in non-zeroes": 821.0,
+    "Circuit total non-zeroes": 0.0,
+    "Transient timepoints": 23611.0,
+    "Accepted timepoints": 19835.0,
+    "Rejected timepoints": 3776.0,
+    "Total analysis time (seconds)": 12.6581,
+    "Matrix load time": 8.56816,
+    "Matrix synchronize time": 0.0,
+    "Matrix reorder time": 0.00114512,
+    "Matrix factor time": 1.36225,
+    "Matrix solve time": 0.550319,
+    "Transient analysis time": 12.4877,
+    "Transient load time": 8.4374,
+    "Transient sync time": 0.0,
+    "Transient factor time": 1.34024,
+    "Transient solve time": 0.541571,
+    "Transient trunc time": 0.411679,
+    "Transient iterations for the last time point": 0.0,
+    "AC analysis time": 0.0,
+    "AC load time": 0.0,
+    "AC sync time": 0.0,
+    "AC factor time": 0.0,
+    "AC solve time": 0.0
+  },
+  "operating_point": "dynamic gmin stepping",
+  "time_steps": {
+    "saved_points": 19835,
+    "saved_steps": 19834,
+    "reached_seconds": 0.025,
+    "smallest_steps": [
+      {
+        "step_seconds": 1.2435850960113015e-10,
+        "at_seconds": 0.012616048548586231
+      },
+      {
+        "step_seconds": 1.2698503012997797e-10,
+        "at_seconds": 0.016510545402211807
+      },
+      {
+        "step_seconds": 1.303041563538443e-10,
+        "at_seconds": 0.01651054527190765
+      },
+      {
+        "step_seconds": 1.3411379298777781e-10,
+        "at_seconds": 0.005477546125851417
+      },
+      {
+        "step_seconds": 1.357927936762593e-10,
+        "at_seconds": 0.005477545990058623
+      },
+      {
+        "step_seconds": 1.3826025567487132e-10,
+        "at_seconds": 0.012616052367613541
+      },
+      {
+        "step_seconds": 1.3925441008644235e-10,
+        "at_seconds": 0.012616048672944741
+      },
+      {
+        "step_seconds": 1.4073667405078982e-10,
+        "at_seconds": 0.012616052505873797
+      },
+      {
+        "step_seconds": 1.4269959346113748e-10,
+        "at_seconds": 0.012616052224913948
+      },
+      {
+        "step_seconds": 1.4421066077408007e-10,
+        "at_seconds": 0.012616048812199151
+      }
+    ],
+    "median_seconds": 1.9999999999985307e-6,
+    "maximum_seconds": 2.0000000000002655e-6
+  },
+  "hold_capacitor_volts_at_20_ms": 4.1945408529682515
+}

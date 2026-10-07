@@ -120,3 +120,251 @@ fn cables_reject_two_plugs_in_a_jack_self_connections_and_excluded_phones() {
         assert!(voice::deck_with_cables(&voice::Setup::default(), 0.025, &cables).is_err());
     }
 }
+
+#[test]
+fn manual_patch_data_preserve_drawn_numbers_ranges_cables_and_generic_audio_law() {
+    use Jack::*;
+    use patches::{AudioLaw, Control::*, DrawnPosition};
+    let patches = patches::manual().expect("manual patches");
+    assert_eq!(patches.len(), 14);
+    assert_eq!(
+        patches
+            .iter()
+            .filter(|p| (30..=39).contains(&p.manual_page))
+            .count(),
+        10
+    );
+    for p in &patches {
+        p.validate().expect("complete settings");
+        assert_eq!(p.knobs.len(), 33);
+        let roundtrip: patches::ManualPatch =
+            serde_json::from_str(&serde_json::to_string(p).expect("JSON"))
+                .expect("settings restored");
+        assert_eq!(*p, roundtrip);
+    }
+    let normal = &patches[0];
+    assert_eq!(normal.manual_page, 9);
+    assert_eq!(normal.patch.panel.range_one, 2);
+    assert_eq!(normal.patch.panel.range_two, 4);
+    assert_eq!(normal.patch.panel.master_tune, 0.5);
+    assert_eq!(normal.patch.panel.eg2.sustain, 1.0);
+    let organ = patches.iter().find(|p| p.id == "organ").expect("organ");
+    assert!(organ.reading.contains("figure says +3"));
+    assert_eq!(organ.patch.cables, [Cable::new(J33, J26)]);
+    let sh = patches.iter().find(|p| p.id == "sample-hold").expect("S/H");
+    assert_eq!(
+        sh.patch.cables,
+        [Cable::new(J19, J2), Cable::new(J7, J5), Cable::new(J8, J26)]
+    );
+    let ufo = patches.iter().find(|p| p.id == "ufo").expect("UFO");
+    assert!(ufo.knobs.iter().any(|k| k.control == MgRate
+        && k.drawn
+            == DrawnPosition::Range {
+                from: 0.,
+                to: 5.,
+                chosen: 0.
+            }));
+    assert!(
+        patches
+            .iter()
+            .find(|p| p.id == "horn")
+            .expect("horn")
+            .knobs
+            .iter()
+            .any(|k| k.control == LpCutoff
+                && k.drawn
+                    == DrawnPosition::Range {
+                        from: 3.,
+                        to: 4.,
+                        chosen: 3.5
+                    })
+    );
+    let delayed = patches
+        .iter()
+        .find(|p| p.id == "delayed-vibrato")
+        .expect("MVCA");
+    assert_eq!(
+        delayed.patch.cables,
+        [Cable::new(J3, J10), Cable::new(J16, J4)]
+    );
+    assert!(
+        delayed.knobs.iter().any(
+            |k| k.control == Eg1Delay && k.drawn == DrawnPosition::ExampleChoice { chosen: 3. }
+        )
+    );
+    assert_eq!(
+        AudioLaw::GenericTwoDecades.fraction(0.).expect("minimum"),
+        0.
+    );
+    assert_eq!(
+        AudioLaw::GenericTwoDecades.fraction(10.).expect("maximum"),
+        1.
+    );
+    assert!((AudioLaw::GenericTwoDecades.fraction(5.).expect("middle") - 1. / 11.).abs() < 1e-15);
+    assert_eq!(
+        LpCutoff
+            .electrical(5., AudioLaw::GenericTwoDecades)
+            .expect("B pot"),
+        0.5
+    );
+    for bad in [f64::NAN, f64::INFINITY, -0.1, 10.1] {
+        assert!(AudioLaw::GenericTwoDecades.fraction(bad).is_err());
+        assert!(
+            LpCutoff
+                .electrical(bad, AudioLaw::GenericTwoDecades)
+                .is_err()
+        );
+    }
+    for mutation in 0..5 {
+        let mut p = normal.clone();
+        match mutation {
+            0 => p.patch.panel.eg2.attack = f64::NAN,
+            1 => {
+                p.knobs.pop();
+            }
+            2 => p.knobs[0].drawn = DrawnPosition::Number(f64::NAN),
+            3 => p.knobs[1] = p.knobs[0].clone(),
+            _ => p.patch.panel.range_two = 3,
+        }
+        assert!(p.validate().is_err());
+        assert!(patches::gate_deck(&p).is_err());
+    }
+}
+
+fn synthetic_patch_plot() -> plugin_kit_spice::Plot {
+    let n = 12_501;
+    let mut names = vec!["time".into()];
+    let mut real = vec![(0..n).map(|i| i as f64 * 2e-6).collect()];
+    let normal = patches::manual().expect("patches").remove(0);
+    let selected = voice::sections_for_panel(&normal.patch.panel, &[]).expect("sections");
+    let mut nets: std::collections::BTreeSet<_> = JACKS
+        .iter()
+        .filter(|j| j.section.is_some_and(|s| selected.contains(&s)))
+        .map(|j| j.net)
+        .collect();
+    nets.extend(voice::SAVED.iter().copied());
+    for net in nets {
+        names.push(format!("v({net})"));
+        real.push(vec![
+            match net {
+                "vp" => 15.,
+                "vn" => -15.,
+                "raw" => 18.,
+                _ => 0.,
+            };
+            n
+        ]);
+    }
+    plugin_kit_spice::Plot {
+        name: "synthetic patch transient".into(),
+        names,
+        real,
+        complex: vec![],
+    }
+}
+
+#[test]
+fn patch_gate_rejects_nan_short_missing_auxiliary_and_missing_tools() {
+    let normal = patches::manual().expect("patches").remove(0);
+    let clean = synthetic_patch_plot();
+    patches::validate_gate(&clean, &normal).expect("finite complete vectors");
+    for mutation in 0..4 {
+        let mut plot = clean.clone();
+        let i = plot
+            .names
+            .iter()
+            .position(|n| n == "v(mvca_output)")
+            .expect("MVCA vector");
+        match mutation {
+            0 => plot.real[i][500] = f64::NAN,
+            1 => {
+                for vector in &mut plot.real {
+                    vector.pop();
+                }
+            }
+            2 => plot.names[i] = "missing".into(),
+            _ => {
+                plot.real[i].pop();
+            }
+        }
+        assert!(
+            patches::validate_gate(&plot, &normal).is_err(),
+            "mutation {mutation}"
+        );
+    }
+    let root = tempfile::tempdir().expect("run root");
+    let ng = plugin_kit_spice::Ngspice {
+        path: root.path().join("missing-ngspice"),
+        version: plugin_kit_spice::REFERENCE.into(),
+    };
+    assert!(patches::run_gate(&ng, &normal, &root.path().join("run")).is_err());
+}
+
+#[test]
+fn every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start() {
+    let Some(ng) = plugin_kit_spice::for_test("all fourteen manual patch gates") else {
+        return;
+    };
+    let root = tempfile::tempdir().expect("manual patch runs");
+    for patch in patches::manual().expect("patches") {
+        let deck = patches::gate_deck(&patch).expect("joined deck");
+        assert!(deck.contains("PWL(0 5 20m 5 20.01m 0"));
+        assert!(deck.contains(voice::OPTIONS));
+        assert!(
+            !deck.contains("reltol")
+                && !deck.contains("trtol")
+                && !deck.contains(".ic")
+                && !deck.contains("uic")
+        );
+        let info = patches::run_gate(&ng, &patch, &root.path().join(&patch.id))
+            .unwrap_or_else(|error| panic!("{}: {error}", patch.id));
+        if info["status"] != "complete" {
+            panic!(
+                "{}: {}; retained at {}",
+                patch.id,
+                info["error"],
+                root.keep().display()
+            );
+        }
+        assert_eq!(info["time_steps"]["reached_seconds"].as_f64(), Some(0.025));
+        assert!(
+            info["hold_capacitor_volts_at_20_ms"]
+                .as_f64()
+                .is_some_and(f64::is_finite)
+        );
+    }
+}
+
+#[test]
+fn retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs() {
+    let results: Vec<serde_json::Value> = serde_json::from_str(include_str!(
+        "../../../docs/work/patches-gates/results.json"
+    ))
+    .expect("gate evidence");
+    let patches = patches::manual().expect("manual patches");
+    assert_eq!(results.len(), patches.len());
+    for (patch, result) in patches.iter().zip(results) {
+        assert_eq!(
+            result["patch"],
+            serde_json::to_value(patch).expect("patch settings")
+        );
+        assert_eq!(
+            result["deck_sha256"],
+            patches::deck_hash(&patches::gate_deck(patch).expect("deck"))
+        );
+        assert_eq!(result["status"], "complete");
+        assert_eq!(result["duration_seconds"], 0.025);
+        assert_eq!(result["ngspice"], "ngspice-47");
+        assert_eq!(result["time_steps"]["reached_seconds"], 0.025);
+        assert!(
+            result["statistics"]["Total analysis time (seconds)"]
+                .as_f64()
+                .is_some_and(|v| v.is_finite() && v > 0.)
+        );
+        assert!(
+            result["time_steps"]["smallest_steps"][0]["step_seconds"]
+                .as_f64()
+                .is_some_and(|v| v.is_finite() && v > 0.)
+        );
+    }
+}

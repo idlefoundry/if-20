@@ -221,6 +221,24 @@ pub fn deck_with_cables(setup: &Setup, duration: f64, cables: &[Cable]) -> Resul
             .join(" ")
     )
     .expect("write a string");
+    let extra: std::collections::BTreeSet<_> = patches::JACKS
+        .iter()
+        .filter(|j| j.section.is_some_and(|section| selected.contains(&section)))
+        .map(|j| j.net)
+        .filter(|net| !SAVED.contains(net))
+        .collect();
+    if !extra.is_empty() {
+        writeln!(
+            s,
+            ".save {}",
+            extra
+                .iter()
+                .map(|net| format!("v({net})"))
+                .collect::<Vec<_>>()
+                .join(" ")
+        )
+        .expect("write a string");
+    }
     Ok(s)
 }
 
