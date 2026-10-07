@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-10-07 07:45.
+Updated 2026-10-07 08:05.
 
 ## The plan
 
@@ -60,6 +60,7 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
   300 CPU s per second of audio (D25); its first WAV sent to the owner.
 - The photocoupler card's floor (D26); `w/esp-comparator`, merged 02:34: the comparator card in
   Norton form, the processor's converter tracking to 8.4 V (D27).
+- R169 4.3k by the owner's erratum (D35); recordings downloaded and hashed (D36).
 - `w/convergence` as far as rung L2 (merged 05:31): the plain voice with the modulation VCA plays
   its note (320 CPU s per second), D28 to D31; `w/jfet` (merged 05:31): D32.
 
@@ -71,7 +72,6 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Waiting on the owner
 
-- Two data-sheet downloads for the Korg35's transistors (2SC1623, 2SA812), and the recordings
-  in `recordings-candidates.md`: asked at the milestone report of 2026-10-07 00:40.
-- R169: 43K as printed makes the sustain nearly silent (4.4 % of the peak at SUSTAIN 10); asked
-  02:18 whether to treat 4.3k as an erratum (D13).
+- The Korg35's two data sheets (2SC1623, 2SA812): alldatasheet's download asks for a security
+  code, which the lead does not complete (D36). The owner may fetch them into
+  `~/.cache/ms20-sources/`, or approve another free source.
