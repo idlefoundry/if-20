@@ -1,4 +1,4 @@
-//! Literal mapping to the reviewed voice, with T4/T7/T10/T12/T13 and D15 named.
+//! Literal mapping to the reviewed voice, with T4/T7/T10/T12/T13, D15 and D35 named.
 //! The Korg35 definition is expanded once for each chip. No parameter tolerance
 //! waives a value or connection change; pot endpoint differences are D16/T12.
 use ms20_circuit::{
@@ -151,7 +151,7 @@ eg2	R192	eg2	-	R192	-	=
 eg2	R180	eg2	-	R180	-	=
 eg2	R179	eg2	-	R179	-	=
 eg2	RVR33	eg2	-	VR33	-	T12
-eg2	R169	eg2	-	R169	-	=
+eg2	R169	eg2	-	R169	-	D35
 eg2	R168	eg2	-	R168	-	=
 eg2	Rsustain_hi	eg2	-	VR31.SUSTAIN	u	T12
 eg2	Rsustain_lo	eg2	-	VR31.SUSTAIN	l	T12
@@ -727,6 +727,12 @@ fn compare(parts: &[Part]) -> Result<(), String> {
                         return Err("changed contact".into());
                     }
                     0.1
+                } else if c[6] == "D35" {
+                    // The owner's R169 erratum: printed 43K in the reviewed netlist, 4.3k here.
+                    if c[4] != "R169" || legacy != 43000.0 {
+                        return Err(format!("unnamed D35 change {row}"));
+                    }
+                    4300.0
                 } else {
                     legacy
                 };
