@@ -1,0 +1,126 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: ms-20 smoothness localisation: ring; production cards
+
+Doing analysis at TEMP = 25.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+Note: Starting dynamic gmin stepping
+Warning: Dynamic gmin stepping failed
+Note: Starting true gmin stepping
+Warning: True gmin stepping failed
+Note: Starting source stepping
+Note: Source stepping completed
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vp                                          15
+vn                                         -15
+raw                                         18
+pulse_drive                                  0
+xsm_d_ring_d1.ai                   1.33074e-15
+ring_ring_b                        1.86692e-09
+vco2_comparator                        13.9998
+xsm_d_ring_d8.ai                       13.9997
+ring_ring_a                            13.4855
+x_ring_ic1_a.ga                        13.4855
+x_ring_ic1_a.xsm_dahi.ai               13.4855
+x_ring_ic1_a.xsm_dalo.ai                 1e-13
+x_ring_ic1_a.gb                    1.86692e-09
+x_ring_ic1_a.xsm_dbhi.ai           1.86702e-09
+x_ring_ic1_a.xsm_dblo.ai           6.97664e-20
+x_ring_ic1_a.nand                           15
+x_ring_ic1_a.series                    11.9851
+x_ring_ic1_a.buffer                3.08848e-09
+ring_ring_first                             15
+x_ring_ic1_b.ga                             15
+x_ring_ic1_b.xsm_dahi.ai                    15
+x_ring_ic1_b.xsm_dalo.ai                 1e-13
+x_ring_ic1_b.gb                        13.4855
+x_ring_ic1_b.xsm_dbhi.ai               13.4855
+x_ring_ic1_b.xsm_dblo.ai                 1e-13
+x_ring_ic1_b.nand                  9.59164e-06
+x_ring_ic1_b.series                5.08083e-06
+x_ring_ic1_b.buffer                         15
+ring_ring_upper                    3.09053e-09
+x_ring_ic1_c.ga                    1.86692e-09
+x_ring_ic1_c.xsm_dahi.ai           1.86702e-09
+x_ring_ic1_c.xsm_dalo.ai           6.97664e-20
+x_ring_ic1_c.gb                             15
+x_ring_ic1_c.xsm_dbhi.ai                    15
+x_ring_ic1_c.xsm_dblo.ai                 1e-13
+x_ring_ic1_c.nand                           15
+x_ring_ic1_c.series                          0
+x_ring_ic1_c.buffer                3.08848e-09
+ring_ring_lower                             15
+x_ring_ic1_d.ga                             15
+x_ring_ic1_d.xsm_dahi.ai                    15
+x_ring_ic1_d.xsm_dalo.ai                 1e-13
+x_ring_ic1_d.gb                    3.09053e-09
+x_ring_ic1_d.xsm_dbhi.ai           3.09063e-09
+x_ring_ic1_d.xsm_dblo.ai           7.45289e-20
+x_ring_ic1_d.nand                           15
+x_ring_ic1_d.series                    13.4997
+x_ring_ic1_d.buffer                3.08848e-09
+ring_ring_logic                        14.9375
+ring_wave                             0.687664
+b_fixture_pulse2#branch           -0.000134855
+b_fixture_pulse1#branch            1.33074e-15
+v_rail_raw#branch                            0
+v_rail_vn#branch                   0.000156877
+v_rail_vp#branch                  -0.000303232
+
+
+No. of Data Rows : 342350
+Total elapsed time (seconds) = 22.018 
+Total DRAM available = 63158.801 MB.
+DRAM currently available = 3805.754 MB.
+Maximum ngspice program size =  176.867 MB.
+Current ngspice program size =  160.719 MB.
+
+Shared ngspice pages =   11.148 MB.
+Text (code) pages =    5.996 MB.
+Stack = 0 bytes.
+Library pages =  151.133 MB.
+
+Number of lines in the deck = 383
+Netlist loading time = 0.00037544
+Subckt and Param expansion time = 0.000519361
+Netlist parsing time = 0.000374951
+
+Nominal temperature = 27
+Operating temperature = 25
+Total iterations = 797899
+Transient iterations = 795584
+Circuit Equations = 56
+Circuit original non-zeroes = 231
+Circuit fill-in non-zeroes = 44
+Circuit total non-zeroes = 0
+Transient timepoints = 363747
+Accepted timepoints = 342350
+Rejected timepoints = 21397
+Total analysis time (seconds) = 22.015
+Matrix load time = 13.5383
+Matrix synchronize time = 0
+Matrix reorder time = 3.21299E-05
+Matrix factor time = 0.623686
+Matrix solve time = 0.252562
+Transient analysis time = 21.9703
+Transient load time = 13.4973
+Transient sync time = 0
+Transient factor time = 0.622033
+Transient solve time = 0.251834
+Transient trunc time = 1.54829
+Transient iterations for the last time point = 0
+AC analysis time = 0
+AC load time = 0
+AC sync time = 0
+AC factor time = 0
+AC solve time = 0
+binary raw file "plot0.raw"
+ngspice-47 done

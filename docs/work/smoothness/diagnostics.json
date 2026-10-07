@@ -1,0 +1,292 @@
+{
+  "records": [
+    {
+      "diagnostics": [],
+      "outcome": "complete",
+      "section": "ring",
+      "rung": "L6",
+      "family": "cmos-gate",
+      "options": {
+        "method": "Gear",
+        "reltol": 1e-06,
+        "trtol": 1.0,
+        "maximum_step_seconds": 1e-06
+      },
+      "duration_seconds": 0.05,
+      "cpu_limit_seconds": 120,
+      "machine": "omarchy",
+      "ngspice": "ngspice-47",
+      "wall_seconds": 60.404330751,
+      "statistics": {
+        "Total elapsed time (seconds)": 7.8,
+        "Number of lines in the deck": 260.0,
+        "Netlist loading time": 0.00031932,
+        "Subckt and Param expansion time": 0.000236251,
+        "Netlist parsing time": 0.00016713,
+        "Nominal temperature": 27.0,
+        "Operating temperature": 25.0,
+        "Total iterations": 663384.0,
+        "Transient iterations": 663367.0,
+        "Circuit Equations": 44.0,
+        "Circuit original non-zeroes": 135.0,
+        "Circuit fill-in non-zeroes": 0.0,
+        "Circuit total non-zeroes": 0.0,
+        "Transient timepoints": 293811.0,
+        "Accepted timepoints": 232045.0,
+        "Rejected timepoints": 61766.0,
+        "Total analysis time (seconds)": 7.79741,
+        "Matrix load time": 5.03798,
+        "Matrix synchronize time": 0.0,
+        "Matrix reorder time": 1.05401e-05,
+        "Matrix factor time": 0.19302,
+        "Matrix solve time": 0.105441,
+        "Transient analysis time": 7.79704,
+        "Transient load time": 5.03783,
+        "Transient sync time": 0.0,
+        "Transient factor time": 0.193015,
+        "Transient solve time": 0.105437,
+        "Transient trunc time": 0.338847,
+        "Transient iterations for the last time point": 0.0,
+        "AC analysis time": 0.0,
+        "AC load time": 0.0,
+        "AC sync time": 0.0,
+        "AC factor time": 0.0,
+        "AC solve time": 0.0
+      },
+      "child_cpu_seconds": 7.9159999999999995,
+      "child_exit_status": 0,
+      "rejected_fraction": {
+        "Ok": 0.2102235791035734
+      },
+      "kit_result": {
+        "Ok": 1
+      },
+      "operating_point": {
+        "Ok": "direct"
+      },
+      "time_steps": {
+        "saved_points": 232045,
+        "saved_steps": 232044,
+        "reached_seconds": 0.05,
+        "smallest_steps": [
+          {
+            "step_seconds": 6.546693233024756e-13,
+            "at_seconds": 1.0000000000000002e-08
+          },
+          {
+            "step_seconds": 9.363759767566648e-13,
+            "at_seconds": 0.03709562223111911
+          },
+          {
+            "step_seconds": 9.36434957354848e-13,
+            "at_seconds": 0.017139163595529076
+          },
+          {
+            "step_seconds": 9.37035171677536e-13,
+            "at_seconds": 0.042538292768311316
+          },
+          {
+            "step_seconds": 9.372225218129415e-13,
+            "at_seconds": 0.04616673979311552
+          },
+          {
+            "step_seconds": 9.372294607068454e-13,
+            "at_seconds": 0.04798096330549621
+          },
+          {
+            "step_seconds": 9.373682385849236e-13,
+            "at_seconds": 0.03890984574378933
+          },
+          {
+            "step_seconds": 9.378348791999613e-13,
+            "at_seconds": 0.0098822695464702
+          },
+          {
+            "step_seconds": 9.37866104222529e-13,
+            "at_seconds": 0.011696493058902201
+          },
+          {
+            "step_seconds": 9.385695345920375e-13,
+            "at_seconds": 0.004439599009688381
+          }
+        ],
+        "median_seconds": 2.3910621989309266e-09,
+        "maximum_seconds": 1.000000000001e-06
+      },
+      "activity": {
+        "ring_wave": {
+          "minimum": -0.6148805713427576,
+          "maximum": 0.6876739435378164,
+          "swing_volts": 1.302554514880574,
+          "rising_midrange_crossings_after_10_ms": 44
+        }
+      },
+      "smallest_after_100_us": {
+        "step_seconds": 9.363759767566648e-13,
+        "at_seconds": 0.03709562223111911
+      },
+      "saved_plot_verified": true
+    },
+    {
+      "diagnostics": [
+        "Warning: Dynamic gmin stepping failed",
+        "Warning: True gmin stepping failed"
+      ],
+      "outcome": "complete",
+      "section": "ring",
+      "rung": "L6",
+      "family": "diode",
+      "options": {
+        "method": "Gear",
+        "reltol": 1e-06,
+        "trtol": 1.0,
+        "maximum_step_seconds": 1e-06
+      },
+      "duration_seconds": 0.05,
+      "cpu_limit_seconds": 120,
+      "machine": "omarchy",
+      "ngspice": "ngspice-47",
+      "wall_seconds": 154.797799948,
+      "statistics": {
+        "Total elapsed time (seconds)": 22.018,
+        "Number of lines in the deck": 383.0,
+        "Netlist loading time": 0.00037544,
+        "Subckt and Param expansion time": 0.000519361,
+        "Netlist parsing time": 0.000374951,
+        "Nominal temperature": 27.0,
+        "Operating temperature": 25.0,
+        "Total iterations": 797899.0,
+        "Transient iterations": 795584.0,
+        "Circuit Equations": 56.0,
+        "Circuit original non-zeroes": 231.0,
+        "Circuit fill-in non-zeroes": 44.0,
+        "Circuit total non-zeroes": 0.0,
+        "Transient timepoints": 363747.0,
+        "Accepted timepoints": 342350.0,
+        "Rejected timepoints": 21397.0,
+        "Total analysis time (seconds)": 22.015,
+        "Matrix load time": 13.5383,
+        "Matrix synchronize time": 0.0,
+        "Matrix reorder time": 3.21299e-05,
+        "Matrix factor time": 0.623686,
+        "Matrix solve time": 0.252562,
+        "Transient analysis time": 21.9703,
+        "Transient load time": 13.4973,
+        "Transient sync time": 0.0,
+        "Transient factor time": 0.622033,
+        "Transient solve time": 0.251834,
+        "Transient trunc time": 1.54829,
+        "Transient iterations for the last time point": 0.0,
+        "AC analysis time": 0.0,
+        "AC load time": 0.0,
+        "AC sync time": 0.0,
+        "AC factor time": 0.0,
+        "AC solve time": 0.0
+      },
+      "child_cpu_seconds": 22.407,
+      "child_exit_status": 0,
+      "rejected_fraction": {
+        "Ok": 0.058823852842772584
+      },
+      "kit_result": {
+        "Ok": 1
+      },
+      "operating_point": {
+        "Ok": "source stepping"
+      },
+      "time_steps": {
+        "saved_points": 342350,
+        "saved_steps": 342349,
+        "reached_seconds": 0.05,
+        "smallest_steps": [
+          {
+            "step_seconds": 6.665650282056799e-13,
+            "at_seconds": 1.0000000000000002e-08
+          },
+          {
+            "step_seconds": 1.3331300564097055e-12,
+            "at_seconds": 1.0000666565028208e-08
+          },
+          {
+            "step_seconds": 2.5088334187906014e-12,
+            "at_seconds": 0.046167461521460215
+          },
+          {
+            "step_seconds": 2.524341846665834e-12,
+            "at_seconds": 0.03709634405950902
+          },
+          {
+            "step_seconds": 2.654279573910401e-12,
+            "at_seconds": 0.029839450050812705
+          },
+          {
+            "step_seconds": 2.6662601128210653e-12,
+            "at_seconds": 1.0001999695084617e-08
+          },
+          {
+            "step_seconds": 2.928525477674526e-12,
+            "at_seconds": 0.03165367355335514
+          },
+          {
+            "step_seconds": 3.005491688856665e-12,
+            "at_seconds": 0.0389105675579852
+          },
+          {
+            "step_seconds": 3.0113897486749863e-12,
+            "at_seconds": 0.04253901454580889
+          },
+          {
+            "step_seconds": 3.0231531254060195e-12,
+            "at_seconds": 0.0018210690767123414
+          }
+        ],
+        "median_seconds": 3.3652325023836305e-10,
+        "maximum_seconds": 1.000000000001e-06
+      },
+      "activity": {
+        "ring_wave": {
+          "minimum": -0.6149004570608205,
+          "maximum": 0.6876643421125441,
+          "swing_volts": 1.3025647991733647,
+          "rising_midrange_crossings_after_10_ms": 44
+        }
+      },
+      "smallest_after_100_us": {
+        "step_seconds": 2.5088334187906014e-12,
+        "at_seconds": 0.046167461521460215
+      },
+      "saved_plot_verified": true
+    },
+    {
+      "diagnostics": [],
+      "outcome": "cpu-limit",
+      "section": "ring",
+      "rung": "L6",
+      "family": "mos",
+      "options": {
+        "method": "Gear",
+        "reltol": 1e-06,
+        "trtol": 1.0,
+        "maximum_step_seconds": 1e-06
+      },
+      "duration_seconds": 0.05,
+      "cpu_limit_seconds": 120,
+      "machine": "omarchy",
+      "ngspice": "ngspice-47",
+      "wall_seconds": 519.796072527,
+      "statistics": {},
+      "child_cpu_seconds": 120.028,
+      "child_exit_status": 137,
+      "rejected_fraction": {
+        "Err": "missing accepted"
+      },
+      "kit_result": {
+        "Err": "ngspice reported errors:\nexit status exit status: 137\nx_ring_ic1_c.buffer                1.89741e-10\nring_ring_lower                             15\nx_ring_ic1_d.ga                             15\nx_ring_ic1_d.gb                     3.2776e-09\nx_ring_ic1_d.nand                           15\nx_ring_ic1_d.series                     13.957\nx_ring_ic1_d.buffer                1.89739e-10\nring_ring_logic                        14.9375\nring_wave                             0.687665\nb_fixture_pulse2#branch           -0.000134855\nb_fixture_pulse1#branch            1.29265e-13\nv_rail_raw#branch                            0\nv_rail_vn#branch                   0.000156877\nv_rail_vp#branch                  -0.000303268\n\n******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Sep 28 19:09:49 UTC 2026\n******\n\nBatch mode\n\nComments and warnings go to log-file: /home/idlewile/Code/ms20-circuit-w-convergence/docs/work/smoothness/L6-ring-mos/ngspice.log\n"
+      },
+      "operating_point": {
+        "Err": "voice transient did not start and finish normally"
+      },
+      "saved_plot_verified": false
+    }
+  ]
+}

@@ -1,0 +1,105 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: ms-20 smoothness localisation: eg1; production cards
+
+Doing analysis at TEMP = 25.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vp                                          15
+vn                                         -15
+raw                                         18
+eg1_trigger_pullup                    0.265721
+eg1_trigger                          -0.215993
+eg1_trigger_diode                    0.0370693
+eg1_trigger_collector                       15
+eg1_trigger_base                    0.00919802
+eg1_delay_cap_terminal                      15
+eg1_delay_cap                               15
+eg1_delay_gate                              15
+eg1_control                                 15
+eg1_first                          1.23539e-08
+x_eg1_ic19.g2                      1.23539e-08
+x_eg1_ic19.g1                               15
+x_eg1_ic19.g3                               15
+eg1_env                           -7.19953e-09
+eg1_release_terminal                        10
+eg1_attack_terminal                 -1.997e-12
+eg1_release_reference                       10
+eg1_buffer                        -7.19948e-09
+x_eg1_ic18_a.x                    -1.01858e-08
+x_eg1_ic18_a.internal             -1.01858e-08
+eg1_negative_sum                   2.06248e-06
+x_eg1_ic18_b.x                       -0.412495
+x_eg1_ic18_b.internal                -0.412495
+eg1_negative                       4.58973e-06
+eg1_reverse                       -3.59974e-09
+eg2_trigger                             -0.216
+eg1_vco                            3.05982e-06
+eg1_j12                                      5
+eg1_mvca                                     5
+e.x_eg1_ic18_b.eo#branch                0.0055
+e.x_eg1_ic18_a.eo#branch            3.9817e-11
+v_fixture_eg1_gate#branch          6.66953e-05
+v_rail_raw#branch                            0
+v_rail_vn#branch                       2.6e-10
+v_rail_vp#branch                     -0.010567
+
+
+No. of Data Rows : 52323
+Total elapsed time (seconds) = 0.977 
+Total DRAM available = 63158.801 MB.
+DRAM currently available = 3861.418 MB.
+Maximum ngspice program size =   44.773 MB.
+Current ngspice program size =   29.688 MB.
+
+Shared ngspice pages =   10.883 MB.
+Text (code) pages =    5.996 MB.
+Stack = 0 bytes.
+Library pages =   19.039 MB.
+
+Number of lines in the deck = 253
+Netlist loading time = 0.00039575
+Subckt and Param expansion time = 0.000322591
+Netlist parsing time = 0.000232731
+
+Nominal temperature = 27
+Operating temperature = 25
+Total iterations = 105939
+Transient iterations = 105156
+Circuit Equations = 66
+Circuit original non-zeroes = 232
+Circuit fill-in non-zeroes = 14
+Circuit total non-zeroes = 0
+Transient timepoints = 52486
+Accepted timepoints = 52323
+Rejected timepoints = 163
+Total analysis time (seconds) = 0.973542
+Matrix load time = 0.566748
+Matrix synchronize time = 0
+Matrix reorder time = 3.77103E-05
+Matrix factor time = 0.0521104
+Matrix solve time = 0.0309861
+Transient analysis time = 0.968724
+Transient load time = 0.563193
+Transient sync time = 0
+Transient factor time = 0.0516859
+Transient solve time = 0.0307674
+Transient trunc time = 0.106286
+Transient iterations for the last time point = 0
+AC analysis time = 0
+AC load time = 0
+AC sync time = 0
+AC factor time = 0
+AC solve time = 0
+binary raw file "plot0.raw"
+ngspice-47 done

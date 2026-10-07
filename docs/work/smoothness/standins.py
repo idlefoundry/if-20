@@ -6,7 +6,7 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parent
-FAMILIES = ("jfet", "bjt", "diode", "mos", "opamp", "contact")
+FAMILIES = ("jfet", "bjt", "diode", "mos", "cmos-gate", "opamp", "contact")
 VT = 8.617333262e-5 * 298.15
 
 
@@ -135,6 +135,40 @@ def transform(deck, family):
             lines.append(line)
         if not used:
             raise ValueError(f"no {family} references")
+    elif family == "cmos-gate":
+        # One final, broader CMOS-family diagnostic after the primitive MOS stand-in
+        # hit its CPU bound. Keep the original input R/C, leakage and rail diodes;
+        # replace the MOS NAND/buffer chain and its internal storage by one smooth
+        # Norton gate. Its output resistance and capacitance use the native card's
+        # KP/VTO and Cout. This is not a fitted propagation or transistor model.
+        p = models["CD4011_N"][1]
+        rdrive = 1 / (p["KP"] * (15 - p["VTO"]))
+        replacing, retained = False, []
+        cout = None
+        for line in deck.splitlines():
+            tok = line.split()
+            if tok and tok[0].lower() == ".subckt" and tok[1] == "CD4011":
+                replacing = True
+                retained = [line]
+            elif replacing and tok and tok[0].lower() == ".ends":
+                if cout is None:
+                    raise ValueError("missing NAND output capacitance")
+                a = ".5*(1+tanh((v(ga,vn)-v(vp,vn)/2)/.1))"
+                b = ".5*(1+tanh((v(gb,vn)-v(vp,vn)/2)/.1))"
+                retained += [f"Btarget vn out I={{v(vp,vn)*(1-({a})*({b}))/{rdrive:.12e}}}",
+                             f"Rdrive out vn {rdrive:.12e}",f"Cout out vn {cout:.12e}",line]
+                lines += retained
+                used.add("CD4011")
+                replacing = False
+            elif replacing:
+                if tok and tok[0] == "Cout":
+                    cout = spice_number(tok[3])
+                if tok and tok[0] in ("Ra","Rb","Da"+"hi","Da"+"lo","Db"+"hi","Db"+"lo","Ca","Cb","Raleak","Rbleak"):
+                    retained.append(line)
+            else:
+                lines.append(line)
+        if replacing or not used:
+            raise ValueError("missing or unfinished NAND card")
     elif family == "opamp":
         current = None
         for line in deck.splitlines():
@@ -196,6 +230,20 @@ class StandinTests(unittest.TestCase):
             if gen:
                 result = gen(name, kind, p)
                 self.assertNotRegex(result, r"\b(min|max|abs|if)\(")
+
+    def test_gate_proxy_retains_protection_loading_and_fixture(self):
+        deck = (ROOT / "L6-ring-production/input.cir").read_text()
+        result, used = transform(deck,"cmos-gate")
+        self.assertEqual(used,["CD4011"])
+        for line in deck.splitlines():
+            if line.startswith(("D","b_fixture_","v_rail_",".options")):
+                self.assertIn(line,result.splitlines())
+        block = result.split(".subckt CD4011 a b out vp vn\n")[1].split(".ends CD4011")[0]
+        self.assertNotRegex(block,r"(?m)^M")
+        self.assertIn("Ra a ga",block)
+        self.assertIn("Rb b gb",block)
+        self.assertIn("Btarget vn out",block)
+        self.assertIn("Rdrive out vn",block)
 
     def test_missing_family_and_unknown_card_fail(self):
         with self.assertRaises(ValueError):

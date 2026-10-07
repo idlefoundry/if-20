@@ -370,6 +370,96 @@ fn run(
 fn convergence_cpu_limit(status: i32, cpu: f64, log: &str) -> bool {
     ms20_lab::convergence::cpu_limit_reached(status, cpu, CPU_LIMIT, log)
 }
+fn verify_records() -> Result<(), String> {
+    if std::fs::read_to_string(Path::new(ROOT).join("production-models.txt"))
+        .map_err(|e| e.to_string())?
+        != models::library()
+    {
+        return Err("production model snapshot differs from current library".into());
+    }
+    for entry in std::fs::read_dir(ROOT).map_err(|e| e.to_string())? {
+        let dir = entry.map_err(|e| e.to_string())?.path();
+        let path = dir.join("record.json");
+        if !path.exists() {
+            continue;
+        }
+        let mut r: Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).map_err(|e| e.to_string())?)
+                .map_err(|e| e.to_string())?;
+        let id = r["section"].as_str().ok_or("missing section")?.to_string();
+        let step = r["options"]["maximum_step_seconds"]
+            .as_f64()
+            .ok_or("missing maximum step")?;
+        let log = std::fs::read_to_string(dir.join("ngspice.log")).map_err(|e| e.to_string())?;
+        let stats = note::statistics(&log);
+        if stats != r["statistics"] || json!(fraction(&stats)) != r["rejected_fraction"] {
+            return Err("retained statistics differ".into());
+        }
+        if r["outcome"] == "cpu-limit" {
+            let status = r["child_exit_status"]
+                .as_i64()
+                .ok_or("missing exit status")?;
+            let cpu = r["child_cpu_seconds"].as_f64().ok_or("missing cpu")?;
+            if !cpu.is_finite() || !convergence_cpu_limit(status as i32, cpu, &log) {
+                return Err("inconsistent CPU limit record".into());
+            }
+            r["saved_plot_verified"] = json!(false);
+            note::write_json(&path, &r)?;
+            continue;
+        }
+        let bytes = std::fs::read(dir.join("plot0.raw")).map_err(|e| e.to_string())?;
+        let plots = plugin_kit_spice::parse_raw(&bytes).map_err(|e| e.to_string())?;
+        if plots.len() != 1 {
+            return Err("missing or extra retained plot".into());
+        }
+        let p = &plots[0];
+        let t = p.get("time").ok_or("missing retained time")?;
+        let end = if r["outcome"] == "complete" {
+            DURATION
+        } else {
+            *t.last().ok_or("empty retained time")?
+        };
+        validate(p, end, step, &id)?;
+        if r["outcome"] == "complete"
+            && (voice::validate_log(&log).is_err()
+                || stats["Accepted timepoints"].as_f64() != Some(t.len() as f64)
+                || r["child_exit_status"] != 0
+                || r["kit_result"]["Ok"] != 1)
+        {
+            return Err(format!("inconsistent completed record {}", dir.display()));
+        }
+        let w = t
+            .windows(2)
+            .filter(|w| w[0] >= 100e-6)
+            .min_by(|a, b| (a[1] - a[0]).total_cmp(&(b[1] - b[0])))
+            .ok_or("no interior step")?;
+        r["smallest_after_100_us"] = json!({"step_seconds":w[1]-w[0],"at_seconds":w[0]});
+        r["saved_plot_verified"] = json!(true);
+        note::write_json(&path, &r)?;
+    }
+    Ok(())
+}
+fn write_decks() -> Result<(), String> {
+    let mut jobs: Vec<_> = voice::SECTIONS
+        .iter()
+        .flat_map(|s| [(s.id(), "L6", LADDER[6]), (s.id(), "L3q", L3Q)])
+        .collect();
+    jobs.push(("pitch-pair", "L6", LADDER[6]));
+    for (id, label, options) in jobs {
+        let dir = PathBuf::from(ROOT).join(format!("{label}-{id}-production"));
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let path = dir.join("input.cir");
+        let deck = baseline(id, options)?;
+        if path.exists() {
+            if std::fs::read_to_string(&path).map_err(|e| e.to_string())? != deck {
+                return Err("existing baseline deck differs".into());
+            }
+        } else {
+            std::fs::write(path, deck).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}
 fn execute_baseline() -> Result<(), String> {
     let ng = Ngspice::find().map_err(|e| e.to_string())?;
     if ng.version != "ngspice-47" {
@@ -441,10 +531,14 @@ fn main() {
             let deck = std::fs::read_to_string(&args[4]).map_err(|e| e.to_string())?;
             run(&ng, &args[2], "L6", &args[3], &deck, LADDER[6]).map(|_| ())
         })()
+    } else if args.len() == 2 && args[1] == "verify" {
+        verify_records()
+    } else if args.len() == 2 && args[1] == "decks" {
+        write_decks()
     } else if args.len() == 1 {
         execute_baseline()
     } else {
-        Err("usage: diagnostic [one SECTION FAMILY DECK]".into())
+        Err("usage: diagnostic [decks | verify | one SECTION FAMILY DECK]".into())
     };
     if let Err(e) = result {
         eprintln!("{e}");

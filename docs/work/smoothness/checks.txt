@@ -1,0 +1,9 @@
+cargo fmt --all -- --check: passed.
+cargo clippy --workspace --all-targets --offline -- -D warnings: passed.
+REQUIRE_NGSPICE=1 cargo test --workspace --offline: passed; 107 tests, zero failures.
+All cargo commands used CARGO_BUILD_JOBS=4, CARGO_TARGET_DIR=target/convergence and ionice -c3 at nice 19.
+rustfmt --edition 2024 --check docs/work/smoothness/diagnostic.rs: passed.
+Standalone diagnostic Rust tests: four passed, zero failures.
+Standalone stand-in Python tests: five passed, zero failures.
+Saved-plot verification: 29 complete runs verified; the CPU-terminated MOS diagnostic has no transient plot or final counters and is recorded as failed.
+Production-source hashes: unchanged from the recorded provenance.

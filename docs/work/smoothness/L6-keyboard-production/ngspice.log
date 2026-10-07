@@ -1,0 +1,163 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: ms-20 smoothness localisation: keyboard; production cards
+
+Doing analysis at TEMP = 25.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vp                                          15
+vn                                         -15
+raw                                         18
+keyboard_key0                          3.64236
+keyboard_key1                          3.85822
+keyboard_key2                          4.11356
+keyboard_key3                          4.35454
+keyboard_key4                          4.63991
+keyboard_key5                          4.90924
+keyboard_key6                          5.22848
+keyboard_key7                          5.52977
+keyboard_key8                          5.88716
+keyboard_key9                          6.22445
+keyboard_key10                         6.62477
+keyboard_key11                         7.00259
+keyboard_key12                         7.45122
+keyboard_key13                         7.87463
+keyboard_key14                         8.37758
+keyboard_key15                         8.85226
+keyboard_key16                         9.41627
+keyboard_key17                         9.94858
+keyboard_key18                         10.5812
+keyboard_key19                         11.1783
+keyboard_key20                          11.888
+keyboard_key21                         12.5579
+keyboard_key22                         13.3543
+keyboard_key23                         14.1059
+keyboard_key24                         14.9996
+keyboard_key25                          14.157
+keyboard_key26                         13.3619
+keyboard_key27                         12.6115
+keyboard_key28                         11.9034
+keyboard_key29                         11.2351
+keyboard_key30                         10.6045
+keyboard_key31                         10.0093
+keyboard_key32                         9.44773
+keyboard_key33                         8.91773
+keyboard_key34                         8.41769
+keyboard_key35                         7.94575
+keyboard_key36                         7.50052
+keyboard_keyboard_bus                  7.08031
+key_pressed                                  5
+keyboard_key_plus                       4.1933
+keyboard_key_ratio_low                  4.1332
+keyboard_key_buffer                    4.19325
+x_keyboard_ic4_a.x                     4.19325
+x_keyboard_ic4_a.internal              4.19325
+keyboard_portamento_feed               4.19325
+keyboard_key_channel                   4.19325
+keyboard_key_hold_gate                 4.19311
+keyboard_key_storage                   4.19325
+x_keyboard_ic5.reference                   -14
+keyboard_key_null1                    -14.3273
+keyboard_key_null5                     -14.555
+x_keyboard_ic5.effective                4.1961
+keyboard_key_buffered                  4.19606
+x_keyboard_ic5.xmain.x                 4.19628
+x_keyboard_ic5.xmain.internal          4.19628
+keyboard_key_null_wiper               -14.8235
+keyboard_cv                            4.19569
+keyboard_key_detect_minus              7.08631
+keyboard_key_detect_plus              0.441235
+x_keyboard_ic13_a.x                   -13.9969
+x_keyboard_ic13_a.internal            -13.9969
+keyboard_key_detect                   -13.9969
+keyboard_key_trigger_delay            -13.9108
+keyboard_key_trigger_plus             -13.8247
+keyboard_key_trigger_drive            -13.5641
+x_keyboard_ic13_b.x                   -13.9969
+x_keyboard_ic13_b.internal            -13.9969
+keyboard_key_trigger_diode        -1.40803e-05
+keyboard_trigger                  -5.42198e-06
+keyboard_normal_trigger                -12.331
+keyboard_key_led_cathode               13.4989
+keyboard_key_edge_feed                0.646373
+keyboard_key_edge_base                0.646373
+keyboard_key_edge_collector            8.83102
+keyboard_key_p15_base                0.0361081
+keyboard_key_p15_emitter              0.634441
+keyboard_key_p14_emitter              0.598412
+keyboard_key_p15_collector            -8.26506
+keyboard_key_p14_collector            -8.24818
+keyboard_key_hold_base                -6.13105
+keyboard_key_detect_diode             -13.9968
+keyboard_key_hold_emitter             -6.13045
+vco1_cv                                4.19569
+b.x_keyboard_ic5.boffset#branch          -1e-11
+b.x_keyboard_ic5.breference#branch    -0.000176459
+e.x_keyboard_ic13_b.eo#branch       0.00577039
+e.x_keyboard_ic13_a.eo#branch      8.80722e-08
+e.x_keyboard_ic5.xmain.eo#branch    -3.70459e-06
+e.x_keyboard_ic4_a.eo#branch       5.99755e-08
+v_fixture_key#branch                         0
+v_rail_raw#branch                            0
+v_rail_vn#branch                    0.00159094
+v_rail_vp#branch                    -0.0115783
+
+
+No. of Data Rows : 54378
+Total elapsed time (seconds) = 1.382 
+Total DRAM available = 63158.801 MB.
+DRAM currently available = 6554.934 MB.
+Maximum ngspice program size =   70.129 MB.
+Current ngspice program size =   54.848 MB.
+
+Shared ngspice pages =   11.090 MB.
+Text (code) pages =    5.996 MB.
+Stack = 0 bytes.
+Library pages =   44.395 MB.
+
+Number of lines in the deck = 352
+Netlist loading time = 0.000524621
+Subckt and Param expansion time = 0.00040727
+Netlist parsing time = 0.00030042
+
+Nominal temperature = 27
+Operating temperature = 25
+Total iterations = 112166
+Transient iterations = 111754
+Circuit Equations = 104
+Circuit original non-zeroes = 329
+Circuit fill-in non-zeroes = 50
+Circuit total non-zeroes = 0
+Transient timepoints = 55107
+Accepted timepoints = 54378
+Rejected timepoints = 729
+Total analysis time (seconds) = 1.37869
+Matrix load time = 0.779799
+Matrix synchronize time = 0
+Matrix reorder time = 6.14E-05
+Matrix factor time = 0.1099
+Matrix solve time = 0.0524064
+Transient analysis time = 1.37418
+Transient load time = 0.776648
+Transient sync time = 0
+Transient factor time = 0.109488
+Transient solve time = 0.0522141
+Transient trunc time = 0.0651082
+Transient iterations for the last time point = 0
+AC analysis time = 0
+AC load time = 0
+AC sync time = 0
+AC factor time = 0
+AC solve time = 0
+binary raw file "plot0.raw"
+ngspice-47 done

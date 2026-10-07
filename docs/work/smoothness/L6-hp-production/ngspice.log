@@ -1,0 +1,111 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: ms-20 smoothness localisation: hp; production cards
+
+Doing analysis at TEMP = 25.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vp                                          15
+vn                                         -15
+raw                                         18
+filter_negative                       -13.9012
+hp_p2                                -0.219116
+mixed                                        0
+hp_atten                                     0
+hp_p5                               0.00642285
+hp_p4                               0.00610719
+hp_feedback                                  0
+hp_peak_wiper                                0
+hp_buffer                              1.46404
+hp_negative                            1.46402
+x_hp_ic8_b.x                            1.4482
+x_hp_ic8_b.internal                     1.4482
+hp_gain_output                          1.4482
+hp_gain_ground                               0
+hp_out                                       0
+hp_fc                                 -5.68444
+hp_control_minus                     -0.254906
+hp_sum                               -0.254963
+x_hp_ic12_a.x                         -5.69714
+x_hp_ic12_a.internal                  -5.69714
+hp_cutoff_wiper                            -15
+hp_trim_wiper                         0.461835
+hp_eg                             -0.000591999
+hp_eg_wiper                       -2.55554e-07
+to_vcf                                       0
+hp_mg_wiper                       -2.54962e-07
+eg2_vcf                              -0.000592
+lp_input                                     0
+hp_ic9_b1                            -0.276126
+hp_ic9_bias                           0.320679
+hp_ic9_unused_emitter                -0.275997
+hp_ic9_drain                            14.345
+hp_ic9_source                         0.355161
+b_fixture_total#branch            -2.54963e-12
+b_fixture_vcf#branch               5.91744e-09
+b_fixture_mixed#branch                       0
+e.x_hp_ic12_a.eo#branch            0.000169366
+e.x_hp_ic8_b.eo#branch                   6e-08
+v_rail_raw#branch                            0
+v_rail_vn#branch                    0.00296857
+v_rail_vp#branch                   -0.00205718
+
+
+No. of Data Rows : 54245
+Total elapsed time (seconds) = 0.825 
+Total DRAM available = 63158.801 MB.
+DRAM currently available = 4255.812 MB.
+Maximum ngspice program size =   47.887 MB.
+Current ngspice program size =   33.035 MB.
+
+Shared ngspice pages =   11.348 MB.
+Text (code) pages =    5.996 MB.
+Stack = 0 bytes.
+Library pages =   22.152 MB.
+
+Number of lines in the deck = 279
+Netlist loading time = 0.00038411
+Subckt and Param expansion time = 0.00023627
+Netlist parsing time = 0.0001673
+
+Nominal temperature = 27
+Operating temperature = 25
+Total iterations = 113130
+Transient iterations = 112275
+Circuit Equations = 47
+Circuit original non-zeroes = 155
+Circuit fill-in non-zeroes = 24
+Circuit total non-zeroes = 0
+Transient timepoints = 54636
+Accepted timepoints = 54245
+Rejected timepoints = 391
+Total analysis time (seconds) = 0.822057
+Matrix load time = 0.466637
+Matrix synchronize time = 0
+Matrix reorder time = 2.49899E-05
+Matrix factor time = 0.0532502
+Matrix solve time = 0.0217825
+Transient analysis time = 0.817006
+Transient load time = 0.462742
+Transient sync time = 0
+Transient factor time = 0.0528331
+Transient solve time = 0.0216066
+Transient trunc time = 0.0521057
+Transient iterations for the last time point = 0
+AC analysis time = 0
+AC load time = 0
+AC sync time = 0
+AC factor time = 0
+AC solve time = 0
+binary raw file "plot0.raw"
+ngspice-47 done

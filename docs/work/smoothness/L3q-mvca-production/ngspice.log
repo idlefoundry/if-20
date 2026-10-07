@@ -1,0 +1,94 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: ms-20 smoothness localisation: mvca; production cards
+
+Doing analysis at TEMP = 25.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vp                                          15
+vn                                         -15
+raw                                         18
+mvca_input                          0.00282002
+mvca_first_sum                      0.00282002
+mvca_first_drive                   -0.00167998
+mvca_first_plus                        0.00282
+x_mvca_ic3_a.x                     -0.00179491
+x_mvca_ic3_a.internal              -0.00179491
+mvca_second_sum                   -9.44878e-08
+x_mvca_ic3_b.x                      0.00944878
+x_mvca_ic3_b.internal               0.00944878
+mvca_drive                          0.00934286
+mvca_feedback                       0.00310699
+mvca_output                         0.00934286
+x_mvca_photo.led                            15
+mvca_led_cathode                       13.5403
+x_mvca_photo.light                     3.98227
+eg1_mvca                                4.6484
+mvca_base                                4.121
+mvca_emitter                           3.43515
+mvca_collector                         9.55807
+b_fixture_control#branch          -5.27401e-05
+v.x_mvca_photo.vsense#branch        0.00398227
+e.x_mvca_ic3_b.eo#branch          -1.41231e-06
+e.x_mvca_ic3_a.eo#branch           1.53231e-06
+v_rail_raw#branch                            0
+v_rail_vn#branch                   0.000558401
+v_rail_vp#branch                   -0.00398227
+
+
+No. of Data Rows : 100008
+Total elapsed time (seconds) = 1.484 
+Total DRAM available = 63158.801 MB.
+DRAM currently available = 4443.680 MB.
+Maximum ngspice program size =   51.926 MB.
+Current ngspice program size =   37.047 MB.
+
+Shared ngspice pages =   11.062 MB.
+Text (code) pages =    5.996 MB.
+Stack = 0 bytes.
+Library pages =   26.191 MB.
+
+Number of lines in the deck = 241
+Netlist loading time = 0.000369171
+Subckt and Param expansion time = 0.00025144
+Netlist parsing time = 0.00017573
+
+Nominal temperature = 27
+Operating temperature = 25
+Total iterations = 200029
+Transient iterations = 200014
+Circuit Equations = 32
+Circuit original non-zeroes = 84
+Circuit fill-in non-zeroes = 17
+Circuit total non-zeroes = 0
+Transient timepoints = 100008
+Accepted timepoints = 100008
+Rejected timepoints = 0
+Total analysis time (seconds) = 1.48129
+Matrix load time = 0.894436
+Matrix synchronize time = 0
+Matrix reorder time = 1.91199E-05
+Matrix factor time = 0.0507151
+Matrix solve time = 0.0244503
+Transient analysis time = 1.48096
+Transient load time = 0.894345
+Transient sync time = 0
+Transient factor time = 0.0507105
+Transient solve time = 0.0244474
+Transient trunc time = 0.0410064
+Transient iterations for the last time point = 0
+AC analysis time = 0
+AC load time = 0
+AC sync time = 0
+AC factor time = 0
+AC solve time = 0
+binary raw file "plot0.raw"
+ngspice-47 done

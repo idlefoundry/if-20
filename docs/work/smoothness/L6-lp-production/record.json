@@ -1,0 +1,127 @@
+{
+  "diagnostics": [],
+  "outcome": "complete",
+  "section": "lp",
+  "rung": "L6",
+  "family": "production",
+  "options": {
+    "method": "Gear",
+    "reltol": 1e-6,
+    "trtol": 1.0,
+    "maximum_step_seconds": 1e-6
+  },
+  "duration_seconds": 0.05,
+  "cpu_limit_seconds": 120,
+  "machine": "omarchy",
+  "ngspice": "ngspice-47",
+  "wall_seconds": 133.468266462,
+  "statistics": {
+    "Total elapsed time (seconds)": 0.797,
+    "Number of lines in the deck": 275.0,
+    "Netlist loading time": 0.00039573,
+    "Subckt and Param expansion time": 0.00025375,
+    "Netlist parsing time": 0.00017518,
+    "Nominal temperature": 27.0,
+    "Operating temperature": 25.0,
+    "Total iterations": 104604.0,
+    "Transient iterations": 103750.0,
+    "Circuit Equations": 45.0,
+    "Circuit original non-zeroes": 151.0,
+    "Circuit fill-in non-zeroes": 24.0,
+    "Circuit total non-zeroes": 0.0,
+    "Transient timepoints": 51870.0,
+    "Accepted timepoints": 51786.0,
+    "Rejected timepoints": 84.0,
+    "Total analysis time (seconds)": 0.793282,
+    "Matrix load time": 0.453818,
+    "Matrix synchronize time": 0.0,
+    "Matrix reorder time": 0.00002734,
+    "Matrix factor time": 0.0478371,
+    "Matrix solve time": 0.0217015,
+    "Transient analysis time": 0.78868,
+    "Transient load time": 0.450335,
+    "Transient sync time": 0.0,
+    "Transient factor time": 0.0474366,
+    "Transient solve time": 0.0215336,
+    "Transient trunc time": 0.0507232,
+    "Transient iterations for the last time point": 0.0,
+    "AC analysis time": 0.0,
+    "AC load time": 0.0,
+    "AC sync time": 0.0,
+    "AC factor time": 0.0,
+    "AC solve time": 0.0
+  },
+  "child_cpu_seconds": 0.851,
+  "child_exit_status": 0,
+  "rejected_fraction": {
+    "Ok": 0.0016194331983805667
+  },
+  "kit_result": {
+    "Ok": 1
+  },
+  "operating_point": {
+    "Ok": "dynamic gmin stepping"
+  },
+  "time_steps": {
+    "saved_points": 51786,
+    "saved_steps": 51785,
+    "reached_seconds": 0.05,
+    "smallest_steps": [
+      {
+        "step_seconds": 5.772069927632605e-11,
+        "at_seconds": 1.0000000000000002e-8
+      },
+      {
+        "step_seconds": 1.1544139855265044e-10,
+        "at_seconds": 1.0057720699276328e-8
+      },
+      {
+        "step_seconds": 2.3088279710530254e-10,
+        "at_seconds": 1.0173162097828978e-8
+      },
+      {
+        "step_seconds": 4.617655942106034e-10,
+        "at_seconds": 1.0404044894934281e-8
+      },
+      {
+        "step_seconds": 9.235311884212085e-10,
+        "at_seconds": 1.0865810489144884e-8
+      },
+      {
+        "step_seconds": 1.847062376842417e-9,
+        "at_seconds": 1.1789341677566093e-8
+      },
+      {
+        "step_seconds": 3.694124753684834e-9,
+        "at_seconds": 1.363640405440851e-8
+      },
+      {
+        "step_seconds": 7.388249507369665e-9,
+        "at_seconds": 1.7330528808093344e-8
+      },
+      {
+        "step_seconds": 8.986583721270672e-9,
+        "at_seconds": 2.4718778315463008e-8
+      },
+      {
+        "step_seconds": 9.296024432773922e-9,
+        "at_seconds": 8.76039729338089e-8
+      }
+    ],
+    "median_seconds": 1.000000000001e-6,
+    "maximum_seconds": 1.000000000001e-6
+  },
+  "activity": {
+    "lp_out": {
+      "minimum": -0.17959141980053062,
+      "maximum": 0.18954627340012897,
+      "swing_volts": 0.3691376932006596,
+      "rising_midrange_crossings_after_10_ms": 22
+    }
+  },
+  "smallest_after_100_us": {
+    "step_seconds": 2.598329263414634e-7,
+    "at_seconds": 0.02719635123454664
+  },
+  "saved_plot_verified": true
+}

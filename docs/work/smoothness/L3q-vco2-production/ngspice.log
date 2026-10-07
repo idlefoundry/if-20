@@ -1,0 +1,118 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: ms-20 smoothness localisation: vco2; production cards
+
+Doing analysis at TEMP = 25.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vp                                          15
+vn                                         -15
+raw                                         18
+vco2_cv                                4.19296
+vco2_ladder1                           3.14604
+vco2_ladder2                           2.09911
+vco2_ladder3                           1.05218
+vco2_ladder4                        0.00525642
+vco2_ladder5                        0.00525616
+vco2_ladder6                         0.0052559
+vco2_ladder7                        0.00525564
+vco2_sum                            0.00525537
+vco2_null1                            -14.2101
+vco2_null_wiper                       -14.6303
+vco2_null5                            -14.6302
+vco2_small_reference                 0.0678671
+x_vco2_ic7.reference                       -14
+x_vco2_ic7.effective                0.00525195
+x_vco2_ic7.xmain.x                   -0.684378
+x_vco2_ic7.xmain.internal            -0.684378
+vco2_log_output                       -0.68284
+exp_control                       -1.01017e-05
+vco2_common                          -0.477771
+vco2_sink_source                      0.897395
+vco2_pitch_control                 -0.00142819
+vco2_pitch_trim_wiper                 -6.71246
+vco2_interval_wiper               -0.000357047
+vco2_sink_drain                        8.33764
+vco2_ramp                              8.43758
+vco2_buffer                            9.62897
+vco2_reset_drive                       8.96859
+vco2_divider                           8.28358
+vco2_reset_collector                   14.3164
+vco2_pullup_base                       9.63925
+vco2_timing_terminal                   8.43758
+vco2_saw                                0.0005
+vco2_vco2_reference                      2.706
+x_vco2_ic6_a.x                         13.9969
+x_vco2_ic6_a.internal                  13.9969
+vco2_comparator                        13.9766
+vco2_vco2_pulse                       0.889894
+vco1_cv                                4.19296
+b.x_vco2_ic7.boffset#branch           -6.5e-11
+b.x_vco2_ic7.breference#branch    -0.000168066
+e.x_vco2_ic6_a.eo#branch          -0.000270633
+e.x_vco2_ic7.xmain.eo#branch       2.05069e-05
+v_fixture_exponential#branch      -1.83795e-08
+v_fixture_pitch#branch            -1.04693e-05
+v_rail_raw#branch                 -0.000962897
+v_rail_vn#branch                    0.00061034
+v_rail_vp#branch                    -0.0201965
+
+
+No. of Data Rows : 107130
+Total elapsed time (seconds) = 1.727 
+Total DRAM available = 63158.801 MB.
+DRAM currently available = 5660.742 MB.
+Maximum ngspice program size =   71.738 MB.
+Current ngspice program size =   56.727 MB.
+
+Shared ngspice pages =   10.996 MB.
+Text (code) pages =    5.996 MB.
+Stack = 0 bytes.
+Library pages =   46.004 MB.
+
+Number of lines in the deck = 266
+Netlist loading time = 0.00041366
+Subckt and Param expansion time = 0.00026458
+Netlist parsing time = 0.00018664
+
+Nominal temperature = 27
+Operating temperature = 25
+Total iterations = 224291
+Transient iterations = 224130
+Circuit Equations = 64
+Circuit original non-zeroes = 217
+Circuit fill-in non-zeroes = 25
+Circuit total non-zeroes = 0
+Transient timepoints = 109505
+Accepted timepoints = 107130
+Rejected timepoints = 2375
+Total analysis time (seconds) = 1.72255
+Matrix load time = 0.968777
+Matrix synchronize time = 0
+Matrix reorder time = 3.061E-05
+Matrix factor time = 0.126699
+Matrix solve time = 0.0556318
+Transient analysis time = 1.7213
+Transient load time = 0.968071
+Transient sync time = 0
+Transient factor time = 0.12661
+Transient solve time = 0.0555898
+Transient trunc time = 0.119402
+Transient iterations for the last time point = 0
+AC analysis time = 0
+AC load time = 0
+AC sync time = 0
+AC factor time = 0
+AC solve time = 0
+binary raw file "plot0.raw"
+ngspice-47 done

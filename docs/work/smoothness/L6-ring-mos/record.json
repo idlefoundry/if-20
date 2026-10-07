@@ -1,0 +1,31 @@
+{
+  "diagnostics": [],
+  "outcome": "cpu-limit",
+  "section": "ring",
+  "rung": "L6",
+  "family": "mos",
+  "options": {
+    "method": "Gear",
+    "reltol": 1e-6,
+    "trtol": 1.0,
+    "maximum_step_seconds": 1e-6
+  },
+  "duration_seconds": 0.05,
+  "cpu_limit_seconds": 120,
+  "machine": "omarchy",
+  "ngspice": "ngspice-47",
+  "wall_seconds": 519.796072527,
+  "statistics": {},
+  "child_cpu_seconds": 120.028,
+  "child_exit_status": 137,
+  "rejected_fraction": {
+    "Err": "missing accepted"
+  },
+  "kit_result": {
+    "Err": "ngspice reported errors:\nexit status exit status: 137\nx_ring_ic1_c.buffer                1.89741e-10\nring_ring_lower                             15\nx_ring_ic1_d.ga                             15\nx_ring_ic1_d.gb                     3.2776e-09\nx_ring_ic1_d.nand                           15\nx_ring_ic1_d.series                     13.957\nx_ring_ic1_d.buffer                1.89739e-10\nring_ring_logic                        14.9375\nring_wave                             0.687665\nb_fixture_pulse2#branch           -0.000134855\nb_fixture_pulse1#branch            1.29265e-13\nv_rail_raw#branch                            0\nv_rail_vn#branch                   0.000156877\nv_rail_vp#branch                  -0.000303268\n\n******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Sep 28 19:09:49 UTC 2026\n******\n\nBatch mode\n\nComments and warnings go to log-file: /home/idlewile/Code/ms20-circuit-w-convergence/docs/work/smoothness/L6-ring-mos/ngspice.log\n"
+  },
+  "operating_point": {
+    "Err": "voice transient did not start and finish normally"
+  },
+  "saved_plot_verified": false
+}
