@@ -26,6 +26,76 @@ fn synthetic() -> Plot {
     }
 }
 
+const FALLBACK_LOG: &str =
+    include_str!("../../../docs/work/convergence-d30-norton/voice-gates/C/ngspice.log");
+
+#[test]
+fn voice_homotopy_gate_accepts_only_ordered_completed_stages() {
+    assert_eq!(
+        voice::validate_log(FALLBACK_LOG).expect("D31 fallback"),
+        "transient operating-point fallback"
+    );
+    let sequence = "Note: Starting dynamic gmin stepping\nWarning: Dynamic gmin stepping failed\nNote: Starting true gmin stepping\nWarning: True gmin stepping failed\nNote: Starting source stepping\nWarning: source stepping failed\nNote: Transient op started\nNote: Transient op finished successfully";
+    assert!(FALLBACK_LOG.contains(sequence));
+    for (notes, path) in [
+        ("", "direct"),
+        (
+            "Note: Starting dynamic gmin stepping\nNote: Dynamic gmin stepping completed",
+            "dynamic gmin stepping",
+        ),
+        (
+            "Note: Starting dynamic gmin stepping\nWarning: Dynamic gmin stepping failed\nNote: Starting true gmin stepping\nNote: True gmin stepping completed",
+            "true gmin stepping",
+        ),
+        (
+            "Note: Starting dynamic gmin stepping\nWarning: Dynamic gmin stepping failed\nNote: Starting true gmin stepping\nWarning: True gmin stepping failed\nNote: Starting source stepping\nNote: Source stepping completed",
+            "source stepping",
+        ),
+    ] {
+        assert_eq!(
+            voice::validate_log(&FALLBACK_LOG.replace(sequence, notes)).expect("completed stage"),
+            path
+        );
+    }
+    let wrong_order = FALLBACK_LOG.replace(
+        "Note: Starting source stepping",
+        "Note: Starting true gmin stepping",
+    );
+    assert!(voice::validate_log(&wrong_order).is_err());
+    for added in [
+        "Warning: another warning",
+        "Error: failed",
+        "Timestep too small",
+        "v(light) NaN",
+        "Note: Unknown stepping completed",
+    ] {
+        assert!(
+            voice::validate_log(&format!("{FALLBACK_LOG}\n{added}\n")).is_err(),
+            "{added}"
+        );
+    }
+    assert!(voice::validate_log("").is_err());
+    assert!(voice::validate_log(&FALLBACK_LOG.replace("ngspice-47 done", "")).is_err());
+}
+
+#[test]
+fn voice_homotopy_gate_rejects_added_singular_matrix() {
+    assert!(
+        voice::validate_log(&format!(
+            "{FALLBACK_LOG}\nWarning: singular matrix: check node x_mvca_photo.light\n"
+        ))
+        .is_err()
+    );
+}
+
+#[test]
+fn voice_homotopy_gate_rejects_missing_fallback_completion() {
+    assert!(
+        voice::validate_log(&FALLBACK_LOG.replace("Note: Transient op finished successfully", ""))
+            .is_err()
+    );
+}
+
 #[test]
 fn typed_voice_joins_and_runs_five_ms_after_previous_note_release() {
     let Some(ng) =

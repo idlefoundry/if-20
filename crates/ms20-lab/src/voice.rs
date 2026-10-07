@@ -231,6 +231,114 @@ pub fn validate(plot: &Plot, duration: f64) -> Result<(), String> {
     Ok(())
 }
 
+/// D31 accepts only the ordered, completed operating-point homotopy.
+/// The rawfile still has to pass the full duration, finite-vector and rail guards.
+pub fn validate_log(log: &str) -> Result<&'static str, String> {
+    const DYNAMIC_START: &str = "Note: Starting dynamic gmin stepping";
+    const DYNAMIC_DONE: &str = "Note: Dynamic gmin stepping completed";
+    const DYNAMIC_FAILED: &str = "Warning: Dynamic gmin stepping failed";
+    const TRUE_START: &str = "Note: Starting true gmin stepping";
+    const TRUE_DONE: &str = "Note: True gmin stepping completed";
+    const TRUE_FAILED: &str = "Warning: True gmin stepping failed";
+    const SOURCE_START: &str = "Note: Starting source stepping";
+    const SOURCE_DONE: &str = "Note: Source stepping completed";
+    const SOURCE_FAILED: &str = "Warning: source stepping failed";
+    const TRANSIENT_START: &str = "Note: Transient op started";
+    const TRANSIENT_DONE: &str = "Note: Transient op finished successfully";
+    let known = [
+        DYNAMIC_START,
+        DYNAMIC_DONE,
+        DYNAMIC_FAILED,
+        TRUE_START,
+        TRUE_DONE,
+        TRUE_FAILED,
+        SOURCE_START,
+        SOURCE_DONE,
+        SOURCE_FAILED,
+        TRANSIENT_START,
+        TRANSIENT_DONE,
+    ];
+    let mut stages = Vec::new();
+    for line in log.lines().map(str::trim).filter(|line| !line.is_empty()) {
+        if known.contains(&line) {
+            stages.push(line);
+            continue;
+        }
+        let lower = line.to_ascii_lowercase();
+        if [
+            "warning",
+            "error",
+            "singular matrix",
+            "timestep too small",
+            "aborted",
+            "unknown model",
+            "unknown subckt",
+            "could not find",
+            "no such vector",
+            "iteration limit reached",
+            "doanalyses:",
+            "stepping",
+            "transient op",
+        ]
+        .iter()
+        .any(|bad| lower.contains(bad))
+        {
+            return Err(format!("unaccepted voice diagnostic: {line}"));
+        }
+        if line
+            .split(|c: char| !c.is_ascii_alphanumeric())
+            .any(|word| word.eq_ignore_ascii_case("nan"))
+        {
+            return Err("nonfinite voice diagnostic".into());
+        }
+    }
+    let paths: &[(&str, &[&str])] = &[
+        ("direct", &[]),
+        ("dynamic gmin stepping", &[DYNAMIC_START, DYNAMIC_DONE]),
+        (
+            "true gmin stepping",
+            &[DYNAMIC_START, DYNAMIC_FAILED, TRUE_START, TRUE_DONE],
+        ),
+        (
+            "source stepping",
+            &[
+                DYNAMIC_START,
+                DYNAMIC_FAILED,
+                TRUE_START,
+                TRUE_FAILED,
+                SOURCE_START,
+                SOURCE_DONE,
+            ],
+        ),
+        (
+            "transient operating-point fallback",
+            &[
+                DYNAMIC_START,
+                DYNAMIC_FAILED,
+                TRUE_START,
+                TRUE_FAILED,
+                SOURCE_START,
+                SOURCE_FAILED,
+                TRANSIENT_START,
+                TRANSIENT_DONE,
+            ],
+        ),
+    ];
+    let path = paths
+        .iter()
+        .find(|(_, expected)| *expected == stages)
+        .map(|(path, _)| *path)
+        .ok_or("voice operating-point homotopy is out of order or incomplete")?;
+    if !log
+        .lines()
+        .any(|line| line.trim() == "Initial Transient Solution")
+        || !log.lines().any(|line| line.trim() == "ngspice-47 done")
+    {
+        return Err("voice transient did not start and finish normally".into());
+    }
+    Ok(path)
+}
+
 /// The lab's CPU bound wraps the executable; the kit still owns process
 /// scheduling, its four machine-wide slots, timing lock, and rawfile reader.
 /// A limit is applied to each ngspice process, not to a wall-clock interval.
@@ -282,9 +390,27 @@ pub fn run(
     }
     let ng = bounded(ng, work, cpu_seconds)?;
     let analysis = format!("tran 2u {duration:.12e} 0 2u\nrusage all");
-    let mut plots = ng
-        .run(&deck_for_duration(setup, duration)?, &[&analysis], work)
-        .map_err(|e| e.to_string())?;
+    let result = ng.run(&deck_for_duration(setup, duration)?, &[&analysis], work);
+    let log = std::fs::read_to_string(work.join("ngspice.log")).map_err(|e| e.to_string())?;
+    let path = validate_log(&log)?;
+    let mut plots = match result {
+        Ok(plots) => plots,
+        // The pinned kit predates D31 and rejects these three warnings even
+        // when ngspice's transient operating-point fallback completes. Keep
+        // its process, slots and lock unchanged; accept only this exact error
+        // after checking the complete log, then read the existing rawfile.
+        Err(plugin_kit_spice::Error::Simulator(error))
+            if path == "transient operating-point fallback"
+                && error
+                    == "Warning: Dynamic gmin stepping failed\nWarning: True gmin stepping failed\nWarning: source stepping failed" =>
+        {
+            plugin_kit_spice::parse_raw(
+                &std::fs::read(work.join("plot0.raw")).map_err(|e| e.to_string())?,
+            )
+            .map_err(|e| e.to_string())?
+        }
+        Err(error) => return Err(error.to_string()),
+    };
     if plots.len() != 1 {
         return Err("missing or extra voice transient".into());
     }

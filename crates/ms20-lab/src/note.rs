@@ -107,6 +107,12 @@ pub fn measure(
     info["wall_seconds"] = json!(start.elapsed().as_secs_f64());
     info["uptime_after"] = json!(command("uptime", &[])?);
     let log = std::fs::read_to_string(out.join("ngspice.log")).map_err(|e| e.to_string())?;
+    info["operating_point"] = match voice::validate_log(&log) {
+        Ok(path) => {
+            json!({"path": path, "policy": "D31: exact ordered homotopy completing normally"})
+        }
+        Err(error) => json!({"error": error}),
+    };
     let stats = statistics(&log);
     info["ngspice_statistics"] = stats.clone();
     info["analysis_cpu_seconds"] = stats["Total analysis time (seconds)"].clone();
