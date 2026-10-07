@@ -3,7 +3,7 @@
 These measurements retain the earlier twelve-section D23 note. The current
 whole voice uses D28's 20 ms previous-note hold and measures settling only
 after its 10 us release. D29 includes only its thirteen connected sections.
-The moved gate fails before that release, at 5.320 ms at VCO1 reset JFET Q5,
+The moved gate fails before that release, at 5.320 ms at VCO1 cascode JFET Q5,
 so a replacement note has not been measured. See the
 [D29 report](../work/convergence-d29/README.md) for bounded evidence.
 

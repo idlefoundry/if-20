@@ -1,5 +1,18 @@
 # Convergence study: blocked at the D29 connected-voice gate
 
+The authorised three-run follow-up separates the release schedule and
+modulation-VCA addition. Twelve sections with D28's start pass 25.010 ms
+(A); thirteen with D23's start fail at VCO2 Q8 at 15.003473 us (B);
+thirteen with D28's start repeat the VCO1 Q5 failure at 5.320113 ms (C).
+The modulation-VCA addition brings failure in these gates; D28 alone does
+not. The device-level cause remains unidentified. All three and the old
+passing D23 note use dynamic gmin stepping. Their measured VCO1 operating
+points agree, so no different initial VCO1 state is demonstrated. The
+[comparison report](../work/convergence-start-comparison/README.md) holds
+all costs, solve-path notes and terminal states. Exactly three runs were
+made, with no remedy, altered option or extra transient. The worker stopped.
+The named diagnostic tests, formatting and workspace Clippy pass.
+
 Main's D29 decision was merged in 4e357b6 and implemented in be789cb.
 The plain voice now uses `voice::sections` with no cables, returning exactly
 the twelve voice sections and modulation VCA. Cable reachability adds

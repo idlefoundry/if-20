@@ -1,30 +1,33 @@
-The D29 connected-voice gate fails, and the worker has stopped as requested.
-Local main at 5ff3eb1 was merged in 4e357b6; be789cb implements D29's section selection.
-The plain deck contains exactly the twelve voice sections plus the modulation VCA.
-Its R22 retains the load on EG1's distribution branch; J15 has no normal contact.
-Noise, sample-and-hold, wheel and the noise fixture are excluded.
+The authorised three-run comparison is finished; the worker has stopped without a remedy.
+Commit e84752b adds the bounded diagnostic and its three passing tests.
+Exactly three simulations request 25.010 ms each on omarchy with ngspice 47.
+Each uses the kit's slots and timing lock at nice 19 under ionice class 3, bounded to 120 CPU s.
+Cards, typed parts, controls, trims, rails and solver options remain unchanged.
+All use Gear order 2, default tolerances and a 2 us maximum step.
+Only the modulation-VCA span and the previous key's release schedule distinguish the cases.
 
-The section-selection function computes reachability through cables' endpoint sections.
-It follows transitive connections, excludes disconnected cable pairs and rejects supply cables.
-Named tests enforce the exact plain list and those cable cases.
-Jack wiring and switched-normal removal remain later documented-patch work.
-D28's previous key stays held from 0 to 20 ms and releases over 10 us.
-Both envelopes and both VCOs are assessed only after 20.010 ms, before the next press.
+A, twelve sections with D28's 20 ms hold, passes; it costs 7.138110 CPU s with 17050 accepted points.
+B, thirteen with D23's release at 10 to 20 us, fails at 15.003473309 us at VCO2 Q8.
+B costs 0.421387 CPU s with 51 accepted points; its smallest saved step is 3.675057 fs.
+C, thirteen with D28's hold, repeats the VCO1 Q5 failure at 5.320112692 ms.
+C costs 1.718110 CPU s with 2710 accepted points; its smallest saved step is 22.840417 ps.
+A's smallest saved step is 43.926369 ps. All three retain their decks, logs and settings.
 
-On omarchy with ngspice 47, the 25.010 ms gate stops at 5.320112691679 ms.
-It reports Timestep too small at j2sk30ao-instance j_vco1_q5, VCO1's reset JFET.
-The attempted step is 2.5e-18 s; the smallest saved step is 22.840417057690 ps.
-Under a 120 CPU s limit, it reports 1.676180 analysis CPU s and 2710 accepted points.
-Dynamic gmin stepping completed; C6 starts at 4.193254589348 V and ends at 4.193254589344 V.
-The hold gate also remains near 4.19310929054 V while the key is still held.
-Naming Q5 does not identify its root cause.
+Adding the modulation VCA brings failure with D28 fixed; D28 alone passes this gate.
+Restoring the old release does not make the thirteen sections pass.
+This separates the addition's observed effect without diagnosing its device-level cause.
+All three operating points use dynamic gmin stepping, as does the retained passing D23 full note.
+No direct operating point or source-stepped point exists in the compared runs.
+B and C have exactly equal native initial values across the saved VCO1 state nodes.
+A differs by less than 23 pV; all three match the old passing note's printed log precision.
+No different VCO1 operating-point state is demonstrated; stepped versus direct cannot be compared.
 
-C6 at 20 ms, post-release settling times, note pitch and complete-note cost are unavailable.
-No startup prefix, full note, convergence ladder, half-step proof or preview was started.
-No reference or preview setting is proved; provisional options remain unchanged.
-docs/work/convergence-d29/README.md records the evidence, costs and native-point diagnostics.
-Every deck, log and settings file is retained; native rawfiles and CPU wrappers remain locally and are ignored.
-The required workspace test's gate deck and native data match the named gate byte for byte.
-That repeat reports 1.802350 analysis CPU s, 2710 accepted points and the same Q5 failure.
-Formatting and Clippy pass; required debug workspace tests have 84 passes and that one failure.
-The worktree is committed; no part, card, trim, option, protected record, remote or machine setting was changed by the worker.
+VCO1's reset uses Q2/Q3/Q4 regeneration; IC2.a is the separate pulse comparator.
+Q5 is the current-sink cascode, not the reset JFET as the earlier report called it.
+Its drain, grounded gate and source, C2's voltage and both networks' inputs and outputs are tabulated.
+docs/work/convergence-start-comparison/README.md links the side-by-side run and state tables.
+The old passing deck and log are at hand; its native rawfile is unavailable here.
+Native rawfiles for A, B and C remain locally and are ignored.
+The three diagnostic tests reject invalid data and enforce exactly the requested deck differences.
+Formatting and workspace Clippy pass; no fourth workspace-gate transient was run.
+No part, card, trim, option, protected record, other branch, remote or machine setting was changed.

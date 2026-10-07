@@ -1,0 +1,11 @@
+   Compiling ms20-lab v0.1.0 (/home/idlewile/Code/ms20-circuit-w-convergence/crates/ms20-lab)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.48s
+     Running unittests examples/start_comparison.rs (target/convergence/debug/examples/start_comparison-d3d2baa4437e9de3)
+
+running 3 tests
+test tests::native_operating_point_rejects_nan_short_missing_and_nonzero_initial_time ... ok
+test tests::operating_point_parser_requires_finite_complete_data_and_classifies_recovered_paths ... ok
+test tests::only_the_requested_section_and_start_changes_distinguish_the_three_decks ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
