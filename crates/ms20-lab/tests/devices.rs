@@ -1,6 +1,7 @@
 //! Isolated device qualification at the cached sheets' own test conditions.
 //! Published minima/maxima are hard bounds. Typical-only anchors use the explicitly
 //! documented numerical reproduction budget, never a fabricated manufacturing tolerance.
+//! Targets and fixture conditions belong to this test file, never to the model fields.
 
 use ms20_circuit::devices::{self as dv, Bjt, Cmos, CmosKind, Jfet, OpAmp};
 use ms20_lab::models;
@@ -153,24 +154,23 @@ fn crossing(p: &Plot, axis: &str, signal: &str, level: f64, after: f64, rising: 
 }
 
 fn bjt_dc(ng: &Ngspice, q: &Bjt, current: f64, vce: f64) -> (f64, f64) {
-    let s = if q.pnp { -1.0 } else { 1.0 };
+    // The test supplies signed VCE; reading q.pnp would let a wrong polarity pass.
+    let s = vce.signum();
     let body = format!(
         "Vref ref 0 {}\nIforce 0 c {}\nEservo drive 0 ref c 100k\nVsense drive b 0\nQtest c b 0 {}",
-        s * vce,
+        vce,
         s * current,
         q.name
     );
     let p = run(ng, &body, &["op"]).remove(0);
-    typical("enforced VCE", s * scalar(&p, "c"), vce, 1e-4);
+    typical("enforced VCE", s * scalar(&p, "c"), vce.abs(), 1e-4);
     let beta = s * current / scalar(&p, "i(vsense)");
     (beta, s * scalar(&p, "b"))
 }
 
 fn bjt_cob(ng: &Ngspice, q: &Bjt, vcb: f64) -> f64 {
-    let sign = if q.pnp { -1.0 } else { 1.0 };
     let body = format!(
-        "Vc c 0 DC {} AC 1\nQtest c 0 e {}\nRanchor e 0 1e15",
-        sign * vcb,
+        "Vc c 0 DC {vcb} AC 1\nQtest c 0 e {}\nRanchor e 0 1e15",
         q.name
     );
     let p = run(ng, &body, &["ac lin 1 1Meg 1Meg"]).remove(0);
@@ -179,6 +179,10 @@ fn bjt_cob(ng: &Ngspice, q: &Bjt, vcb: f64) -> f64 {
 
 #[test]
 fn q2sc945_gain_vbe_and_cob() {
+    // nec_2SC945.pdf, printed p. 258, Electrical Characteristics and hFE Classification,
+    // TA 25 C: P hFE 200..400 at VCE 6 V, IC 1 mA; Cob 3 pF typ at VCB 6 V,
+    // IE 0, 1 MHz. Printed p. 259, Base to Emitter Voltage curve at VCE 6 V,
+    // 25 C: VBE about 0.62 V at 1 mA; 0.60..0.64 V is the curve-reading interval.
     let Some(ng) = plugin_kit_spice::for_test("q2sc945") else {
         return;
     };
@@ -195,6 +199,10 @@ fn q2sc945_gain_vbe_and_cob() {
 
 #[test]
 fn q2sc1583_gain_vbe_cob_and_pair_matching() {
+    // 2SC1583.pdf, p. 1, Electrical Characteristics / hFE Classification, TA 25 C:
+    // G hFE 400..800, pair delta VBE <= 10 mV and hFE ratio 0.8..1 at VCE 6 V,
+    // IC 1 mA; Cob 2.5 pF typ at VCB 6 V, IE 0, 1 MHz. Page 2, Collector Current
+    // vs Base to Emitter Voltage, VCE 6 V, 25 C: 0.58..0.62 V at 1 mA is a reading interval.
     let Some(ng) = plugin_kit_spice::for_test("q2sc1583") else {
         return;
     };
@@ -224,6 +232,9 @@ fn q2sc1583_gain_vbe_cob_and_pair_matching() {
 
 #[test]
 fn q2sc1685s_rank_vbe_assumption_and_cob() {
+    // 2SC1685Q.pdf, p. 1, Electrical Characteristics / hFE Classification, TA 25 C:
+    // S hFE 290..460 at VCE 10 V, IC 2 mA; Cob 3.5 pF typ at VCB 10 V, IE 0,
+    // 1 MHz. VBE 0.60..0.70 V at 1 mA is GS; the sheet gives no VBE anchor.
     let Some(ng) = plugin_kit_spice::for_test("q2sc1685s") else {
         return;
     };
@@ -231,7 +242,7 @@ fn q2sc1685s_rank_vbe_assumption_and_cob() {
     bounded("2SC1685 S hFE", gain, 290.0, 460.0);
     let (_, vbe) = bjt_dc(&ng, &dv::Q2SC1685S, 1e-3, 10.0);
     bounded(
-        "2SC1685 assumed VBE (not specified in sheet)",
+        "2SC1685 VBE assumption regression (not specified in sheet)",
         vbe,
         0.60,
         0.70,
@@ -246,36 +257,50 @@ fn q2sc1685s_rank_vbe_assumption_and_cob() {
 
 #[test]
 fn q2sa564s_rank_vbe_assumption_and_cob() {
+    // 2SA564-original.pdf, p. 1 (printed p. 101), Electrical Characteristics /
+    // hFE Classification, TA 25 C: S hFE 260..520 at VCE -5 V, IC -2 mA;
+    // Cob 3.5 pF typ at VCB -10 V, IE 0, 1 MHz. VBE 0.60..0.70 V at 1 mA
+    // is GS; the p. 2 transfer curve is too coarse there for a data-sheet claim.
     let Some(ng) = plugin_kit_spice::for_test("q2sa564s") else {
         return;
     };
-    let (gain, _) = bjt_dc(&ng, &dv::Q2SA564S, 2e-3, 5.0);
+    let (gain, _) = bjt_dc(&ng, &dv::Q2SA564S, 2e-3, -5.0);
     bounded("2SA564 S hFE", gain, 260.0, 520.0);
-    let (_, vbe) = bjt_dc(&ng, &dv::Q2SA564S, 1e-3, 5.0);
+    let (_, vbe) = bjt_dc(&ng, &dv::Q2SA564S, 1e-3, -5.0);
     bounded(
-        "2SA564 assumed VBE (curve too coarse at 1 mA)",
+        "2SA564 VBE assumption regression (curve too coarse at 1 mA)",
         vbe,
         0.60,
         0.70,
     );
     typical(
         "2SA564 Cob at VCB -10 V",
-        bjt_cob(&ng, &dv::Q2SA564S, 10.0),
+        bjt_cob(&ng, &dv::Q2SA564S, -10.0),
         3.5e-12,
         0.02,
     );
 }
 
-fn generic_bjt(q: &Bjt) {
+// GS archive assumptions only; no cached sheets establish these regression targets.
+fn generic_bjt(q: &Bjt, sign: f64) {
     let Some(ng) = plugin_kit_spice::for_test(q.name) else {
         return;
     };
-    let (gain, vbe) = bjt_dc(&ng, q, 1e-3, 6.0);
-    bounded("generic forward gain assumption", gain, 140.0, 230.0);
-    bounded("generic VBE assumption", vbe, 0.60, 0.70);
-    bounded("generic Cob assumption", bjt_cob(&ng, q, 6.0), 1e-12, 3e-12);
+    let (gain, vbe) = bjt_dc(&ng, q, 1e-3, sign * 6.0);
+    bounded(
+        "generic forward gain assumption regression",
+        gain,
+        140.0,
+        230.0,
+    );
+    bounded("generic VBE assumption regression", vbe, 0.60, 0.70);
+    bounded(
+        "generic Cob assumption regression",
+        bjt_cob(&ng, q, sign * 6.0),
+        1e-12,
+        3e-12,
+    );
     // BR 4 must be retained for Korg35's reverse operation; this checks the law, not a sheet.
-    let sign = if q.pnp { -1.0 } else { 1.0 };
     let p = run(
         &ng,
         &format!(
@@ -288,7 +313,7 @@ fn generic_bjt(q: &Bjt) {
     )
     .remove(0);
     typical(
-        "generic reverse beta assumption",
+        "generic reverse beta assumption regression",
         scalar(&p, "i(ve)") / scalar(&p, "i(vbase)"),
         4.0,
         0.02,
@@ -296,20 +321,20 @@ fn generic_bjt(q: &Bjt) {
 }
 #[test]
 fn q2sc1623_generic_assumptions() {
-    generic_bjt(&dv::Q2SC1623);
+    generic_bjt(&dv::Q2SC1623, 1.0);
 }
 #[test]
 fn q2sa812_generic_assumptions() {
-    generic_bjt(&dv::Q2SA812);
+    generic_bjt(&dv::Q2SA812, -1.0);
 }
 #[test]
 fn q2sc644r_generic_assumptions() {
-    generic_bjt(&dv::Q2SC644R);
+    generic_bjt(&dv::Q2SC644R, 1.0);
 }
 
 fn jfet_figures(
     j: &Jfet,
-    rank: (f64, f64),
+    rank: (&str, f64, f64),
     cutoff_current: f64,
     cutoff: (f64, f64),
     cap_bias: (f64, f64),
@@ -321,12 +346,7 @@ fn jfet_figures(
     };
     let body = format!("Vd d 0 DC 10\nVg g 0 DC 0 AC 1\nJtest d g 0 {}", j.name);
     let plots = run(&ng, &body, &["op", "ac lin 1 1k 1k", "dc Vg 0 -5 -.001"]);
-    bounded(
-        "JFET IDSS rank",
-        -scalar(&plots[0], "i(vd)"),
-        rank.0,
-        rank.1,
-    );
+    bounded(rank.0, -scalar(&plots[0], "i(vd)"), rank.1, rank.2);
     let gm = -complex(&plots[1], "i(vd)", 1)[0].0;
     bounded(
         "JFET yfs at zero VGS",
@@ -403,9 +423,13 @@ fn jfet_figures(
 }
 #[test]
 fn j2sk30ao_rank_admittance_and_capacitances() {
+    // 2SK30A.pdf, p. 1, Electrical Characteristics / IDSS Classification, TA 25 C:
+    // O IDSS 0.6..1.4 mA at VDS 10 V, VGS 0; |VGS(off)| 0.4..5 V at ID 0.1 uA,
+    // VDS 10 V; yfs >= 1.2 mS at VGS 0, VDS 10 V, 1 kHz; Ciss 8.2 pF typ at
+    // VGS 0, VDS 0 and Crss 2.6 pF typ at VGD -10 V, VDS 0, both 1 MHz.
     jfet_figures(
         &dv::J2SK30AO,
-        (0.6e-3, 1.4e-3),
+        ("JFET IDSS rank", 0.6e-3, 1.4e-3),
         0.1e-6,
         (0.4, 5.0),
         (0.0, 0.0),
@@ -415,9 +439,10 @@ fn j2sk30ao_rank_admittance_and_capacitances() {
 }
 #[test]
 fn j2sk30agr_rank_admittance_and_capacitances() {
+    // 2SK30A.pdf, p. 1, same tables and conditions as O above, except GR IDSS 2.6..6.5 mA.
     jfet_figures(
         &dv::J2SK30AGR,
-        (2.6e-3, 6.5e-3),
+        ("JFET IDSS rank", 2.6e-3, 6.5e-3),
         0.1e-6,
         (0.4, 5.0),
         (0.0, 0.0),
@@ -427,9 +452,15 @@ fn j2sk30agr_rank_admittance_and_capacitances() {
 }
 #[test]
 fn j2sk94_rank_admittance_and_capacitances() {
+    // 2SK94-NEC.pdf, p. 1, Electrical Characteristics / IDSS Classification, TA 25 C:
+    // X2 IDSS 1..3 mA at VDS 10 V, VGS 0. Choosing X2 for Korg35 is GS; Korg's
+    // selected rank is unknown, so its IDSS check is an assumption regression.
+    // Family |VGS(off)| 0.13..1.5 V at ID 10 uA, VDS 10 V; yfs >= 4 mS at
+    // ID 0.5 mA and VGS 0, VDS 10 V, 1 kHz; Ciss/Crss 13/2.6 pF typ at
+    // VDS 10 V, VGS -0.1 V, 1 MHz.
     jfet_figures(
         &dv::J2SK94,
-        (1e-3, 3e-3),
+        ("2SK94 X2 IDSS rank assumption regression", 1e-3, 3e-3),
         10e-6,
         (0.13, 1.5),
         (10.0, -0.1),
@@ -438,14 +469,92 @@ fn j2sk94_rank_admittance_and_capacitances() {
     );
 }
 
-fn opamp_figures(
-    o: &OpAmp,
+// These test-owned figures are transcribed independently of dv::OpAmp.
+// Changes to a model must never alter its measurement target or fixture selection.
+#[derive(Clone, Copy)]
+enum BiasDirection {
+    SheetOutward,
+    AssumedInward,
+}
+
+struct OpAmpFigures {
+    gain_typ: f64,
     gain_min: f64,
-    bias_max: f64,
-    swing_pos: f64,
-    swing_neg: f64,
+    gbw_typ: f64,
+    slew_typ: f64,
     slew_min: Option<f64>,
-) {
+    bias_typ: f64,
+    bias_max: f64,
+    bias_direction: BiasDirection,
+    swing_pos_min: f64,
+    swing_neg_min: f64,
+    gain_output_endpoints: (f64, f64),
+    swing_10k_min: Option<f64>,
+}
+
+// upc4558.pdf, printed p. 3, ELECTRICAL CHARACTERISTICS, uPC4558C/G2:
+// TA 25 C, rails +/-15 V; AV 100,000 typ / 20,000 min, RL >= 2k, VO +/-10 V;
+// IB 60 nA typ / 500 nA max, outward PNP-input note; SR 1 V/us, AV 1;
+// swing >= +/-10 V at 2k and >= +/-12 V at 10k.
+// Printed p. 5 (PDF p. 7), OPEN LOOP FREQUENCY RESPONSE at +/-15 V and 25 C:
+// 0 dB intercept about 3 MHz is a curve-derived anchor, not a guaranteed table limit.
+const UPC4558_FIGURES: OpAmpFigures = OpAmpFigures {
+    gain_typ: 100_000.0,
+    gain_min: 20_000.0,
+    gbw_typ: 3e6,
+    slew_typ: 1e6,
+    slew_min: None,
+    bias_typ: 60e-9,
+    bias_max: 500e-9,
+    bias_direction: BiasDirection::SheetOutward,
+    swing_pos_min: 10.0,
+    swing_neg_min: 10.0,
+    gain_output_endpoints: (-10.0, 10.0),
+    swing_10k_min: Some(12.0),
+};
+
+// tl081.pdf, printed p. 14, section 5.8 ELECTRICAL CHARACTERISTICS (DC),
+// classic TL08xC NS/PS proxy, +/-15 V, 25 C: AOL 200 V/mV typ / 25 V/mV min;
+// GBW 3 MHz for NS/PS; IB 65 pA typ / 200 pA max, VO 0 V;
+// swing >= +/-10 V at RL >= 2k. Positive bias direction is GS, not a sheet claim.
+// Printed p. 16, section 5.9 ELECTRICAL CHARACTERISTICS (AC): SR 20 V/us typ,
+// 8 V/us min for C/AC/BC/I, VI 10 V, CL 100 pF, RL 2k, +/-15 V, 25 C.
+const TL08X_FIGURES: OpAmpFigures = OpAmpFigures {
+    gain_typ: 200_000.0,
+    gain_min: 25_000.0,
+    gbw_typ: 3e6,
+    slew_typ: 20e6,
+    slew_min: Some(8e6),
+    bias_typ: 65e-12,
+    bias_max: 200e-12,
+    bias_direction: BiasDirection::AssumedInward,
+    swing_pos_min: 10.0,
+    swing_neg_min: 10.0,
+    gain_output_endpoints: (-10.0, 10.0),
+    swing_10k_min: None,
+};
+
+// ca3140.pdf, printed pp. 3-4, Electrical Specifications, CA3140, +/-15 V, 25 C:
+// p. 3 typical-values table: fT 4.5 MHz, SR 9 V/us (figures 6, 30, 31);
+// equipment-design table: |II| 10 pA typ / 50 pA max; its direction is GS here.
+// p. 4 continued equipment-design table: AOL 100 kV/V typ / 20 kV/V min,
+// note 3, VO -14 to +12 V, RL 2k; VOM+ >= 12 V, |VOM-| >= 14 V, note 4, RL 2k.
+const CA3140_FIGURES: OpAmpFigures = OpAmpFigures {
+    gain_typ: 100_000.0,
+    gain_min: 20_000.0,
+    gbw_typ: 4.5e6,
+    slew_typ: 9e6,
+    slew_min: None,
+    bias_typ: 10e-12,
+    bias_max: 50e-12,
+    bias_direction: BiasDirection::AssumedInward,
+    swing_pos_min: 12.0,
+    swing_neg_min: 14.0,
+    gain_output_endpoints: (-14.0, 12.0),
+    swing_10k_min: None,
+};
+
+fn opamp_figures(o: &OpAmp, figures: &OpAmpFigures) {
     let Some(ng) = plugin_kit_spice::for_test(o.name) else {
         return;
     };
@@ -455,27 +564,54 @@ fn opamp_figures(
     );
     let p = run(&ng, &body, &["op", "ac lin 1 1Meg 1Meg"]);
     let gain = scalar(&p[0], "out") / 1e-6;
-    bounded("opamp loaded gain", gain, gain_min, 1e9);
-    typical("opamp typical gain", gain, o.a0, 0.05);
+    bounded("opamp loaded gain", gain, figures.gain_min, 1e9);
+    typical("opamp typical gain", gain, figures.gain_typ, 0.05);
     let a = complex(&p[1], "out", 1)[0];
-    typical("opamp gain bandwidth", a.0.hypot(a.1) * 1e6, o.gbw, 0.05);
-    let ib = -scalar(&p[0], "i(vin)");
-    bounded("opamp bias magnitude", ib.abs(), 0.0, bias_max);
-    typical("opamp bias direction and typical", ib / o.ib, 1.0, 0.02);
+    typical(
+        "opamp gain bandwidth",
+        a.0.hypot(a.1) * 1e6,
+        figures.gbw_typ,
+        0.05,
+    );
+    // Bias is measured separately with both inputs and the loaded output at 0 V.
+    let bias = run(
+        &ng,
+        &format!(
+            "Vp vp 0 15\nVn vn 0 -15\nVin p 0 0\nVminus n 0 0\nXtest p n out vp vn {}\nRL out 0 2k",
+            o.name
+        ),
+        &["op"],
+    )
+    .remove(0);
+    let ib = -scalar(&bias, "i(vin)");
+    bounded("opamp bias magnitude", ib.abs(), 0.0, figures.bias_max);
+    typical(
+        "opamp typical bias magnitude",
+        ib.abs(),
+        figures.bias_typ,
+        0.02,
+    );
+    match figures.bias_direction {
+        BiasDirection::SheetOutward => {
+            bounded("opamp outward bias direction", ib, -figures.bias_max, 0.0)
+        }
+        BiasDirection::AssumedInward => bounded(
+            "opamp inward bias direction assumption regression",
+            ib,
+            0.0,
+            figures.bias_max,
+        ),
+    }
     // Large-signal gain uses the sheet's output endpoints and a 2k load.
     let large = run(&ng, &body, &["dc Vin -.00025 .00025 .000000125"]).remove(0);
     assert_eq!(large.vec("out").len(), 4001);
-    let (negative, positive) = if o.name == "OACA3140" {
-        (-14.0, 12.0)
-    } else {
-        (-10.0, 10.0)
-    };
+    let (negative, positive) = figures.gain_output_endpoints;
     let low = crossing(&large, "v-sweep", "out", negative, -0.00025, true);
     let high = crossing(&large, "v-sweep", "out", positive, -0.00025, true);
     bounded(
         "opamp large-signal gain at sheet output endpoints",
         (positive - negative) / (high - low),
-        gain_min,
+        figures.gain_min,
         1e9,
     );
     let body = format!(
@@ -487,13 +623,13 @@ fn opamp_figures(
     bounded(
         "opamp positive swing at RL 2k",
         at(&p, "v-sweep", "out", 20.0),
-        swing_pos,
+        figures.swing_pos_min,
         15.0,
     );
     bounded(
         "opamp negative swing at RL 2k",
         -at(&p, "v-sweep", "out", -20.0),
-        swing_neg,
+        figures.swing_neg_min,
         15.0,
     );
     // Classic TL08x's stated CL 100 pF / RL 2k; the same fixture makes other models stricter.
@@ -509,12 +645,12 @@ fn opamp_figures(
     let tf1 = crossing(&p, "time", "out", 2.0, 40e-6, false);
     let tf2 = crossing(&p, "time", "out", -2.0, 40e-6, false);
     for sr in [4.0 / (t2 - t1), 4.0 / (tf2 - tf1)] {
-        if let Some(min) = slew_min {
+        if let Some(min) = figures.slew_min {
             bounded("opamp minimum slew", sr, min, 1e9);
         }
-        typical("opamp typical slew", sr, o.sr, 0.03);
+        typical("opamp typical slew", sr, figures.slew_typ, 0.03);
     }
-    if o.name == "OA4558" {
+    if let Some(min) = figures.swing_10k_min {
         let p = run(
             &ng,
             &format!(
@@ -524,24 +660,24 @@ fn opamp_figures(
             &["op"],
         )
         .remove(0);
-        bounded("4558 swing at RL 10k", scalar(&p, "out"), 12.0, 15.0);
+        bounded("opamp swing at RL 10k", scalar(&p, "out"), min, 15.0);
     }
 }
 #[test]
 fn oa4558_gain_bandwidth_slew_swing_and_outward_bias() {
-    opamp_figures(&dv::OA4558, 20000.0, 500e-9, 10.0, 10.0, None);
+    opamp_figures(&dv::OA4558, &UPC4558_FIGURES);
 }
 #[test]
 fn oatl081_gain_bandwidth_slew_swing_and_bias() {
-    opamp_figures(&dv::OATL081, 25000.0, 200e-12, 10.0, 10.0, Some(8e6));
+    opamp_figures(&dv::OATL081, &TL08X_FIGURES);
 }
 #[test]
 fn oatl082_gain_bandwidth_slew_swing_and_bias() {
-    opamp_figures(&dv::OATL082, 25000.0, 200e-12, 10.0, 10.0, Some(8e6));
+    opamp_figures(&dv::OATL082, &TL08X_FIGURES);
 }
 #[test]
 fn oaca3140_gain_bandwidth_slew_asymmetric_swing_and_bias() {
-    opamp_figures(&dv::OACA3140, 20000.0, 50e-12, 12.0, 14.0, None);
+    opamp_figures(&dv::OACA3140, &CA3140_FIGURES);
 }
 
 #[test]
@@ -549,7 +685,10 @@ fn upc339_proxy_response_saturation_sink_and_bias() {
     let Some(ng) = plugin_kit_spice::for_test("upc339") else {
         return;
     };
-    // Classic LM339 sheet sections 6.9 / 6.14; VCC 5 V, not the B revision.
+    // lm339.pdf, printed p. 10, section 6.10 Electrical Characteristics, classic LM339,
+    // VCC 5 V, TA 25 C: VOL 150 mV typ / 400 mV max at IOL 4 mA, VID -1 V;
+    // IOL >= 6 mA at VOL 1.5 V, VID -1 V; outward IIB 25 nA typ / 250 nA max
+    // at VO 1.4 V and zero common-mode input voltage. These are not the B revision's figures.
     let p = run(
         &ng,
         "Vp vp 0 5\nVplus p 0 0\nVminus n 0 1\nIload vp out 4m\nXtest p n out vp 0 UPC339",
@@ -558,6 +697,12 @@ fn upc339_proxy_response_saturation_sink_and_bias() {
     .remove(0);
     bounded("LM339 proxy VOL at 4 mA", scalar(&p, "out"), 0.0, 0.4);
     typical("LM339 proxy typical VOL", scalar(&p, "out"), 0.150, 0.05);
+    let p = run(
+        &ng,
+        "Vp vp 0 5\nVplus p 0 0\nVminus n 0 0\nVout out 0 1.4\nXtest p n out vp 0 UPC339",
+        &["op"],
+    )
+    .remove(0);
     bounded(
         "LM339 proxy outward bias",
         scalar(&p, "i(vplus)"),
@@ -582,6 +727,9 @@ fn upc339_proxy_response_saturation_sink_and_bias() {
         6e-3,
         1.0,
     );
+    // lm339.pdf, printed p. 12, section 6.14 Switching Characteristics, VCC 5 V,
+    // TA 25 C: 1.3 us typ for a 100 mV step, 5 mV overdrive, RL 5.1k to 5 V,
+    // total CL 15 pF; note 2 measures the crossing of 1.4 V.
     let p=run(&ng,"Vp vp 0 5\nVplus p 0 PWL(0 -.095 10u -.095 10.001u .005)\nVminus n 0 0\nRpull vp out 5.1k\nCload out 0 10p\nXtest p n out vp 0 UPC339",&["tran 2n 20u 0 2n"]).remove(0);
     assert!(p.vec("time").len() > 1000);
     at(&p, "time", "out", 20e-6);
@@ -592,18 +740,64 @@ fn upc339_proxy_response_saturation_sink_and_bias() {
         1.3e-6,
         0.10,
     );
-    // Shifting both rails demonstrates the supply-common port is not silently node 0.
+    // GS regression for reference translation: the 5 V sheet's saturation anchor is
+    // assumed to persist with a shifted common and 15 V supply; it is not a sheet condition.
     let p=run(&ng,"Vp vp 0 0\nVn vn 0 -15\nVplus p vn 0\nVminus n vn 1\nIload vp out 4m\nXtest p n out vp vn UPC339",&["op"]).remove(0);
     typical(
-        "comparator output relative to negative common",
+        "comparator shifted-common saturation assumption regression",
         scalar(&p, "out") - scalar(&p, "vn"),
         0.150,
         0.05,
     );
 }
 
-fn cmos_instance(m: &Cmos) -> String {
-    match m.kind {
+struct CmosFigures {
+    kind: CmosKind,
+    vil: f64,
+    vih: f64,
+    cin_typ: f64,
+    cin_max: f64,
+}
+
+// cd4007ub.pdf, printed p. 3-14, STATIC ELECTRICAL CHARACTERISTICS, 25 C, VDD 15 V:
+// VIL 2.5 V at VO 13.5 V; VIH 12.5 V at VO 1.5 V;
+// IOL/|IOH| 3.4 mA min / 6.8 mA typ at VO 1.5/13.5 V, VIN 15/0 V;
+// VOL <= 0.05 V, VOH >= 14.95 V. Printed p. 3-15, DYNAMIC ELECTRICAL
+// CHARACTERISTICS: CIN 10 pF typ / 15 pF max for any input.
+const CD4007_FIGURES: CmosFigures = CmosFigures {
+    kind: CmosKind::Array4007,
+    vil: 2.5,
+    vih: 12.5,
+    cin_typ: 10e-12,
+    cin_max: 15e-12,
+};
+
+// cd4069ub.pdf, printed pp. 5-6, section 6.6 ELECTRICAL CHARACTERISTICS - STATIC,
+// 25 C, VDD 15 V: VIL/VIH 2.5/12.5 V at VO 13.5/1.5 V; IOL/|IOH| 3.4 mA min,
+// 6.8 mA typ at VO 1.5/13.5 V, VIN 15/0 V; VOL <= 0.05 V, VOH >= 14.95 V.
+// Printed p. 4, section 6.5 ELECTRICAL CHARACTERISTICS: CIN 10 pF typ / 15 pF max.
+const CD4069_FIGURES: CmosFigures = CmosFigures {
+    kind: CmosKind::Inverter,
+    vil: 2.5,
+    vih: 12.5,
+    cin_typ: 10e-12,
+    cin_max: 15e-12,
+};
+
+// cd4011b.pdf, printed p. 3-27, STATIC ELECTRICAL CHARACTERISTICS, 25 C, VDD 15 V:
+// VIL/VIH 4/11 V at VO 13.5/1.5 V; IOL/|IOH| 3.4 mA min / 6.8 mA typ,
+// VO 1.5/13.5 V, VIN 15/0 V; VOL <= 0.05 V, VOH >= 14.95 V.
+// Printed p. 3-28, DYNAMIC ELECTRICAL CHARACTERISTICS: CIN 5 pF typ / 7.5 pF max.
+const CD4011_FIGURES: CmosFigures = CmosFigures {
+    kind: CmosKind::Nand,
+    vil: 4.0,
+    vih: 11.0,
+    cin_typ: 5e-12,
+    cin_max: 7.5e-12,
+};
+
+fn cmos_instance(m: &Cmos, kind: CmosKind) -> String {
+    match kind {
         CmosKind::Array4007 => format!(
             "Xtest unused1 vp b vn unused5 a vn out vn c vp unused12 out vp {}\nR1 unused1 0 1e12\nR5 unused5 0 1e12\nR12 unused12 0 1e12",
             m.name
@@ -613,15 +807,14 @@ fn cmos_instance(m: &Cmos) -> String {
     }
 }
 
-fn cmos_figures(m: &Cmos) {
+fn cmos_figures(m: &Cmos, figures: &CmosFigures) {
     let Some(ng) = plugin_kit_spice::for_test(m.name) else {
         return;
     };
-    let instance = cmos_instance(m);
+    let instance = cmos_instance(m, figures.kind);
     let base =
         format!("Vp vp 0 15\nVn vn 0 0\nVa a vn DC 0 AC 1\nVb b vn 15\nVc c vn 0\n{instance}");
-    let low = if m.kind == CmosKind::Nand { 4.0 } else { 2.5 };
-    let high = if m.kind == CmosKind::Nand { 11.0 } else { 12.5 };
+
     let p = run(
         &ng,
         &format!("{base}\nRL out vn 200k\nCL out vn 50p"),
@@ -631,13 +824,13 @@ fn cmos_figures(m: &Cmos) {
     assert_eq!(p.vec("out").len(), 1501);
     bounded(
         "CMOS output with input at VIL",
-        at(&p, "v-sweep", "out", low),
+        at(&p, "v-sweep", "out", figures.vil),
         13.5,
         15.001,
     );
     bounded(
         "CMOS output with input at VIH",
-        at(&p, "v-sweep", "out", high),
+        at(&p, "v-sweep", "out", figures.vih),
         -0.001,
         1.5,
     );
@@ -651,13 +844,8 @@ fn cmos_figures(m: &Cmos) {
     let p = run(&ng, &base, &["op", "ac lin 1 1Meg 1Meg"]);
     bounded("CMOS high endpoint", scalar(&p[0], "out"), 14.95, 15.001);
     let measured = -complex(&p[1], "i(va)", 1)[0].1 / (2.0 * std::f64::consts::PI * 1e6);
-    let max = if m.kind == CmosKind::Nand {
-        7.5e-12
-    } else {
-        15e-12
-    };
-    bounded("CMOS Cin maximum", measured, 0.0, max);
-    typical("CMOS Cin typical", measured, m.cin, 0.02);
+    bounded("CMOS Cin maximum", measured, 0.0, figures.cin_max);
+    typical("CMOS Cin typical", measured, figures.cin_typ, 0.02);
     for (vin, vout, sourcing) in [(15.0, 1.5, false), (0.0, 13.5, true)] {
         let body = format!(
             "Vp vp 0 15\nVn vn 0 0\nVa a vn {vin}\nVb b vn 15\nVc c vn 0\nVout out vn {vout}\n{instance}"
@@ -672,7 +860,7 @@ fn cmos_figures(m: &Cmos) {
     let body = format!("Vp vp 0 15\nVn vn 0 0\nVa a vn 16\nVb b vn 15\nVc c vn 0\n{instance}");
     let p = run(&ng, &body, &["op"]).remove(0);
     bounded(
-        "CMOS assumed upper protection current",
+        "CMOS upper protection current assumption regression",
         -scalar(&p, "i(va)"),
         1e-3,
         0.1,
@@ -680,12 +868,12 @@ fn cmos_figures(m: &Cmos) {
     let body = format!("Vp vp 0 15\nVn vn 0 0\nVa a vn -1\nVb b vn 15\nVc c vn 0\n{instance}");
     let p = run(&ng, &body, &["op"]).remove(0);
     bounded(
-        "CMOS assumed lower protection current",
+        "CMOS lower protection current assumption regression",
         scalar(&p, "i(va)"),
         1e-3,
         0.1,
     );
-    if m.kind == CmosKind::Nand {
+    if figures.kind == CmosKind::Nand {
         for (a, b, want_high) in [(0, 0, true), (0, 15, true), (15, 0, true), (15, 15, false)] {
             let body =
                 format!("Vp vp 0 15\nVn vn 0 0\nVa a vn {a}\nVb b vn {b}\nVc c vn 0\n{instance}");
@@ -701,18 +889,20 @@ fn cmos_figures(m: &Cmos) {
 }
 #[test]
 fn cd4007_15v_thresholds_drive_loading_and_protection() {
-    cmos_figures(&dv::CD4007);
+    cmos_figures(&dv::CD4007, &CD4007_FIGURES);
 }
 #[test]
 fn cd4069_15v_thresholds_drive_loading_and_protection() {
-    cmos_figures(&dv::CD4069);
+    cmos_figures(&dv::CD4069, &CD4069_FIGURES);
 }
 #[test]
 fn cd4011_15v_thresholds_drive_loading_protection_and_truth_table() {
-    cmos_figures(&dv::CD4011);
+    cmos_figures(&dv::CD4011, &CD4011_FIGURES);
 }
 
-fn diode_assumptions(d: &dv::Diode, current: f64, limits: (f64, f64)) {
+// GS from the archive's generic cards; no sheet supplies these capacitance targets.
+// Fixed test literals are passed below so changing CJO cannot move the regression target.
+fn diode_assumptions(d: &dv::Diode, current: f64, limits: (f64, f64), assumed_capacitance: f64) {
     let Some(ng) = plugin_kit_spice::for_test(d.name) else {
         return;
     };
@@ -723,7 +913,7 @@ fn diode_assumptions(d: &dv::Diode, current: f64, limits: (f64, f64)) {
     )
     .remove(0);
     bounded(
-        "generic diode forward drop assumption",
+        "generic diode forward drop assumption regression",
         scalar(&p, "an"),
         limits.0,
         limits.1,
@@ -735,29 +925,29 @@ fn diode_assumptions(d: &dv::Diode, current: f64, limits: (f64, f64)) {
     )
     .remove(0);
     typical(
-        "generic diode zero-bias capacitance",
+        "generic diode zero-bias capacitance assumption regression",
         -complex(&p, "i(vtest)", 1)[0].1 / (2.0 * std::f64::consts::PI * 1e3),
-        d.cjo,
+        assumed_capacitance,
         0.02,
     );
 }
 #[test]
-fn d1s1555_generic_drop_and_capacitance() {
-    diode_assumptions(&dv::D1S1555, 1e-3, (0.60, 0.65));
+fn d1s1555_drop_and_capacitance_assumption_regression() {
+    diode_assumptions(&dv::D1S1555, 1e-3, (0.60, 0.65), 4e-12);
 }
 #[test]
-fn gd4_203rd_generic_led_drop_and_capacitance() {
-    diode_assumptions(&dv::DLED, 1e-3, (1.30, 1.38));
+fn gd4_203rd_led_drop_and_capacitance_assumption_regression() {
+    diode_assumptions(&dv::DLED, 1e-3, (1.30, 1.38), 5e-12);
 }
 #[test]
-fn avalanche_generic_breakdown_and_capacitance() {
-    diode_assumptions(&dv::DAVALANCHE, 1e-6, (0.65, 0.70));
+fn avalanche_breakdown_and_capacitance_assumption_regression() {
+    diode_assumptions(&dv::DAVALANCHE, 1e-6, (0.65, 0.70), 4e-12);
     let Some(ng) = plugin_kit_spice::for_test("avalanche") else {
         return;
     };
     let p = run(&ng, "Iforce an 0 1u\nDtest an 0 DAVALANCHE", &["op"]).remove(0);
     bounded(
-        "generic noise avalanche assumption",
+        "generic noise avalanche assumption regression",
         -scalar(&p, "an"),
         7.0,
         7.2,
@@ -765,11 +955,17 @@ fn avalanche_generic_breakdown_and_capacitance() {
 }
 
 fn null_assumptions(m: &dv::NullPorts) {
+    // GS archive law: 0.1 V differential trim implies 1.25 mV correction at +/-15 V.
     let Some(ng) = plugin_kit_spice::for_test(m.name) else {
         return;
     };
     let p=run(&ng,&format!("Vp vp 0 15\nVn vn 0 -15\nVin p 0 0\nVtrim null1 null5 .1\nXtest p out out vp vn null1 null5 {}",m.name),&["op"]).remove(0);
-    typical("assumed null coupling", scalar(&p, "out"), 1.25e-3, 0.02);
+    typical(
+        "null coupling assumption regression",
+        scalar(&p, "out"),
+        1.25e-3,
+        0.02,
+    );
 }
 #[test]
 fn tl081_null_ports_retained_assumptions() {
@@ -782,6 +978,8 @@ fn ca3140_null_ports_retained_assumptions() {
 
 #[test]
 fn htv_photocoupler_retained_light_and_memory_assumptions() {
+    // GS archive law, no cached sheet: 100 Mohm dark, 3k light at LED current 1 mA,
+    // exponent 0.7 and memory 20 ms, measured with 1 V across the photoresistor.
     let Some(ng) = plugin_kit_spice::for_test("htv_photocoupler") else {
         return;
     };
@@ -792,7 +990,7 @@ fn htv_photocoupler_retained_light_and_memory_assumptions() {
     )
     .remove(0);
     typical(
-        "assumed illuminated conductance",
+        "illuminated conductance assumption regression",
         -scalar(&p, "i(vphoto)"),
         1.0 / 3000.0 + 1.0 / 100e6,
         0.02,
@@ -804,7 +1002,7 @@ fn htv_photocoupler_retained_light_and_memory_assumptions() {
     )
     .remove(0);
     typical(
-        "assumed dark conductance",
+        "dark conductance assumption regression",
         -scalar(&p, "i(vphoto)"),
         1.0 / 100e6,
         0.02,
@@ -818,7 +1016,7 @@ fn htv_photocoupler_retained_light_and_memory_assumptions() {
     at(&p, "time", "i(vphoto)", 0.061);
     let current = -at(&p, "time", "i(vphoto)", 0.0210005);
     typical(
-        "assumed 20 ms optical state",
+        "20 ms optical state assumption regression",
         current,
         (1.0 - (-1.0_f64).exp()).powf(0.7) / 3000.0 + 1.0 / 100e6,
         0.02,

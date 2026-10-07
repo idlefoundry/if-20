@@ -15,6 +15,13 @@ are model targets, not tolerances attributed to the manufacturer. Published mini
 maxima are enforced separately, without added slack. Curve-reading intervals and generic
 assumption checks are identified explicitly below and in their test names.
 
+All measurement targets and fixture choices are independent test literals or per-part
+tables in `crates/ms20-lab/tests/devices.rs`, with source file, page, table and conditions
+cited in comments. No target reads the production model's numeric fields. GS checks are
+named assumption regressions, including generic diode capacitance, inward TL08x/CA3140
+bias direction, the Korg35's assumed 2SK94 X2 rank, protection current, null coupling,
+optical response and comparator saturation with a shifted common and 15 V supply.
+
 The cached sources are identified by URL and SHA-256 in `sources/manifest.tsv`. The offline
 fetch check verified all 25 sources before modelling. No vendor SPICE card is copied.
 The owner's GPL precedents are the TR-808's `tr808-circuit/src/devices.rs` and
@@ -114,9 +121,9 @@ section is GS with low confidence; the tests are assumption regressions.
 
 | Card | Parameters | Named test |
 |---|---|---|
-| `D1S1555`. | IS 2 nA, N 1.8, RS 1 ohm, CJO 4 pF, TT 5 ns; reverse breakdown omitted. | `d1s1555_generic_drop_and_capacitance` checks forward drop 0.60 to 0.65 V at 1 mA and zero-bias capacitance. |
-| `DLED`, GD4-203RD electrical proxy. | IS 1 pA, N 2.5, RS 10 ohm, CJO 5 pF, TT 0, BV 5 V and IBV 10 uA. | `gd4_203rd_generic_led_drop_and_capacitance` checks forward drop 1.30 to 1.38 V at 1 mA and zero-bias capacitance. No light-output or breakdown accuracy is claimed. |
-| `DAVALANCHE`, noise emitter-base junction. | IS 1e-14 A, N 1.2, RS 100 kOhm, CJO 4 pF, TT 0, BV 7 V and IBV 1 uA, retained from the archive. | `avalanche_generic_breakdown_and_capacitance` checks the assumed forward drop and avalanche voltage at 1 uA. Capacitance is measured at 1 kHz so the large series resistance does not obscure the junction anchor. |
+| `D1S1555`. | IS 2 nA, N 1.8, RS 1 ohm, CJO 4 pF, TT 5 ns; reverse breakdown omitted. | `d1s1555_drop_and_capacitance_assumption_regression` checks forward drop 0.60 to 0.65 V at 1 mA and assumed zero-bias capacitance 4 pF. |
+| `DLED`, GD4-203RD electrical proxy. | IS 1 pA, N 2.5, RS 10 ohm, CJO 5 pF, TT 0, BV 5 V and IBV 10 uA. | `gd4_203rd_led_drop_and_capacitance_assumption_regression` checks forward drop 1.30 to 1.38 V at 1 mA and assumed zero-bias capacitance 5 pF. No light-output or breakdown accuracy is claimed. |
+| `DAVALANCHE`, noise emitter-base junction. | IS 1e-14 A, N 1.2, RS 100 kOhm, CJO 4 pF, TT 0, BV 7 V and IBV 1 uA, retained from the archive. | `avalanche_breakdown_and_capacitance_assumption_regression` checks the assumed forward drop and avalanche voltage at 1 uA, and assumed zero-bias capacitance 4 pF. Capacitance is measured at 1 kHz so the large series resistance does not obscure the junction anchor. |
 | `HTV_PHOTO`, HTV-P873-G35-201B proxy. | DLED electrical load; 100 MOhm dark resistance; added conductance (LED current / 1 mA)^0.7 / 3 kOhm, with 20 ms first-order light memory. A 1 pA-equivalent smooth positive light state prevents an undefined derivative at darkness. | `htv_photocoupler_retained_light_and_memory_assumptions` checks dark and illuminated conductance and the state after 20 ms. No historical curves establish this law, attack/release asymmetry or optical spectrum. |
 
 The supply regulators, transformer and rectifiers belong to the separately checked supply
@@ -133,6 +140,11 @@ CA3140 slew 9.000 V/us with output about +13.03 and -14.43 V into 2 kOhm; CMOS s
 sink about 6.988 mA; comparator saturation 0.150 V and response 1.388 us. This qualifies
 only the stated anchors. The unavailable sheets and unmeasured original-die effects remain
 limitations, not passing data-sheet claims.
+
+The lead's review exposed self-referenced typical-value checks; their targets are now
+independent. Seven separate source mutations fail the named assertions in
+`docs/work/devices-report.md`, with no simulation cache. Every mutation was restored
+before the next, and the original device parameters remain unchanged.
 
 `measurement_guards_reject_nonfinite_missing_and_short_results` injects NaN, missing plots,
 missing AC vectors, unequal sample lengths and an early-ending trace and requires failure.
