@@ -10,7 +10,6 @@ re-derives and compares positions in the procedures' units. The initial state
 is now explicitly Trims::MIDPOINT. No section part or device model changed.
 The manual's C labels are assumed to be keyboard ordinals C3 to C6 at 8 feet,
 in equal temperament with A at 440 Hz, as the archive's provisional convention.
-The independent scientific-C1-to-C4 interpretation was raised with the owner.
 
 Four opening measurement issues have identified causes and bounded fixes.
 A directly held C-2 operating point failed homotopy and left storage near zero;
@@ -18,7 +17,9 @@ the notes now hold previous key 24 at the operating point, then release/press.
 The hold network takes about 15 ms to acquire a changed key; CV uses 80 to 90 ms.
 EG2's actual decay distorted low-C output phase; pitch uses its later steady tail.
 Serialized endpoint rounding of 2.85e-14 s is handled by the validated final
-timestamp. No simulator tolerance, part value or model was changed.
+timestamp. The 32-foot lead-in now allows twelve nominal previous-note cycles;
+50 ms would provide fewer than ten. Its regression check passes. No simulator
+tolerance, part value or model was changed.
 
 Midpoint baselines are VCO1 C-1 at 141.838067 Hz and C-4 at 1132.740345 Hz;
 VCO2 C-1 is 145.965211 Hz and C-4 is 1165.124557 Hz. The keyboard's worst

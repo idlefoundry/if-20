@@ -96,6 +96,18 @@ fn calibration_selects_the_existing_contact_without_changing_voice_parts_or_solv
     assert!(deck.contains("v_calibration_previous key_pressed 0 PWL(0 5 10u 5 20u 0"));
     assert!(!deck.contains("kick") && !deck.contains(".ic") && !deck.contains("uic"));
     assert!(calibrate::deck(&p, &ms20_circuit::Trims::default(), 37).is_err());
+    let slow = ms20_circuit::Panel { range_one: 8, ..p };
+    let deck = calibrate::deck(&slow, &ms20_circuit::Trims::MIDPOINT, 0).expect("32' deck");
+    let press = deck
+        .lines()
+        .find(|line| line.starts_with("v_calibration_key "))
+        .expect("key source");
+    let fields: Vec<_> = press.split_whitespace().collect();
+    let before = fields[5].parse::<f64>().expect("32' lead-in");
+    assert!(
+        before * calibrate::LOW_C_HZ > 10.0,
+        "the slow previous note needs ten complete cycles before the new press"
+    );
 }
 
 #[test]

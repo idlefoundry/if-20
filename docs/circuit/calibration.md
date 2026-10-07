@@ -104,15 +104,20 @@ whole deck, analysis, ngspice version and machine. All runs go through
 `plugin-kit-spice`'s four slots and shared timing lock, at nice 19 and idle I/O.
 The executable must exist even on a cache read.
 
-The operating point holds the previous key 24, releases it at 10–20 µs and
-presses the requested key at 50–50.01 ms, following D23. A direct held C-2
+The operating point holds the previous key 24 and releases it at 10–20 µs,
+following D23. The requested press starts after the greater of 50 ms and
+twelve nominal previous-note cycles of the slower VCO; its edge lasts 10 µs.
+At 8′ this is 50–50.01 ms. At VCO1's 32′ setting, previous C-3 is only about
+131 Hz, so 50 ms cannot contain D23's required ten cycles. The lead-in becomes
+91.734 ms, and the actual readiness check still
+enforces ten measured cycles before the press. A direct held C-2
 operating point failed all three homotopies and started the hold capacitor
 near zero; that run is rejected. With previous key 24, the drawn hold/trigger
 network acquires C-2 about 15 ms after the press. CV is measured from 80 to
 90 ms and must stay within 0.1 percent of its positive mean for that interval.
 
 Pitch comes from interpolated rising midpoint crossings of SIGNAL OUT over
-at least twenty complete cycles, after the measured 300 ms EG2 decay tail,
+at least twenty complete cycles, after the press and measured 300 ms EG2 decay tail,
 then ten nominal cycles and at least 50 ms more. The first low-C trace had a
 steady VCO period but a 0.942 percent main-output period spread: EG2 fell from
 1.158 V to 0.700 V during its early window. That trace is rejected; the later

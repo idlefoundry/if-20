@@ -75,10 +75,19 @@ pub fn panel(procedure: Procedure) -> Panel {
     p
 }
 
+fn key_on_seconds(p: &Panel) -> f64 {
+    // Previous key 24 is C-3. At 32' its VCO1 period is about 7.6 ms,
+    // so the original 50 ms lead-in cannot contain ten complete cycles.
+    // Allow twelve nominal cycles of the slower VCO; readiness still checks
+    // the actual native periods and both released envelopes before the press.
+    let previous_hz = LOW_C_HZ * 4.0 * (2.0 / p.range_one as f64).min(4.0 / p.range_two as f64);
+    0.05_f64.max(12.0 / previous_hz)
+}
+
 /// Reuses every voice part; selects two of the already exposed contacts.
 /// D23's previous key 24 has a valid held-key operating point. Release it at
-/// 10--20 us, then press the requested key at 50 ms, rather than asking every
-/// requested note's equilibrium to initialise the keyboard's storage state.
+/// 10--20 us, then allow enough previous cycles before the requested press,
+/// rather than asking every requested note's equilibrium to initialise storage.
 pub fn deck(p: &Panel, trims: &Trims, key: usize) -> Result<String, String> {
     if key > 36 {
         return Err("calibration key must be in 0..=36".into());
@@ -113,10 +122,21 @@ pub fn deck(p: &Panel, trims: &Trims, key: usize) -> Result<String, String> {
         };
         s.push_str(&netlist::elements(&parts)?);
     }
-    if key == 24 {
-        s.push_str("v_calibration_key key_pressed 0 PWL(0 5 10u 5 20u 0 50m 0 50.01m 5)\n");
+    let key_on = key_on_seconds(p);
+    let (on, pressed) = if key_on == 0.05 {
+        // Preserve existing 8' cache keys and their exact PWL serialization.
+        ("50m".into(), "50.01m".into())
     } else {
-        s.push_str("v_calibration_previous key_pressed 0 PWL(0 5 10u 5 20u 0)\nv_calibration_key calibration_target 0 PWL(0 0 50m 0 50.01m 5)\n");
+        (format!("{key_on:.12e}"), format!("{:.12e}", key_on + 10e-6))
+    };
+    if key == 24 {
+        writeln!(
+            s,
+            "v_calibration_key key_pressed 0 PWL(0 5 10u 5 20u 0 {on} 0 {pressed} 5)"
+        )
+        .expect("string");
+    } else {
+        writeln!(s, "v_calibration_previous key_pressed 0 PWL(0 5 10u 5 20u 0)\nv_calibration_key calibration_target 0 PWL(0 0 {on} 0 {pressed} 5)").expect("string");
     }
     s.push_str("v_absent_white white 0 0\n");
     writeln!(
@@ -240,7 +260,7 @@ pub fn run(
     let mut plots = power::run_cached(ng, &deck(p, trims, key)?, &[&analysis], root)?;
     let plot = plots.remove(0);
     voice::validate(&plot, duration)?;
-    measurements::readiness(&plot, 0.05)?;
+    measurements::readiness(&plot, key_on_seconds(p))?;
     Ok(plot)
 }
 
@@ -258,7 +278,7 @@ pub fn measure(
     // At minimum DECAY the actual EG2 output still decays from about 5 V to
     // its loaded 0.7 V sustain. Its measured tail distorts low-C output phase
     // until about 300 ms. Allow that tail, then ten cycles, before measuring.
-    let start = 0.35001 + (10.0 / nominal_hz).max(0.05);
+    let start = key_on_seconds(p) + 0.30001 + (10.0 / nominal_hz).max(0.05);
     let duration = start + 24.0 / nominal_hz;
     let plot = run(ng, p, trims, key, duration, root)?;
     frequency_from_note(&plot, start, duration)
@@ -271,12 +291,13 @@ pub fn keyboard_voltage(
     key: usize,
     root: &Path,
 ) -> Result<f64, String> {
-    // The contact is pressed at 50 ms, but the drawn trigger/hold circuit takes
-    // about 15 ms to acquire a different key. Measure 80--90 ms, not that edge.
-    let plot = run(ng, p, trims, key, 0.09, root)?;
+    // The drawn trigger/hold circuit takes about 15 ms to acquire a different
+    // key. Measure 30--40 ms after the press, not that acquisition edge.
+    let key_on = key_on_seconds(p);
+    let plot = run(ng, p, trims, key, key_on + 0.04, root)?;
     let t = plot.get("time").ok_or("missing keyboard time")?;
     let y = plot.get("keyboard_cv").ok_or("missing KBD CV OUT")?;
-    let a = t.partition_point(|v| *v < 0.08);
+    let a = t.partition_point(|v| *v < key_on + 0.03);
     let y = &y[a..];
     let mean = y.iter().sum::<f64>() / y.len() as f64;
     if !mean.is_finite()
