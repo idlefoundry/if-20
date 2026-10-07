@@ -114,26 +114,48 @@ are the R17/VR2/R24 threshold and the R16 timing node. IC2.d output
 These paths are visible in the 1000 x 700 +2100 +1880 crop and are checked
 by `esp_dc_paths_and_comparator_pullups_match_the_drawing`.
 
-Newton and both gmin methods fail; source stepping completes. The known
-message is exactly `Warning: singular matrix:  check node x_esp_ic2_b.s`.
-This names the card's internal relaxation node, not its drawn collector.
-That node has a 1 nF capacitor and a behavioural feedback term
-(target minus v(s,vn))/430; the DC conductance is behavioural, not a
-physical resistor. A zero source-stepping multiplier may remove this
-conductance while the capacitor is open at DC. That is a plausible model
-homotopy limit, not a proven fault in the board's DC wiring. A proposed
-card change would put a real 430 ohm resistor from s to vn and retain only
-target/430 in the current source, preserving the state equation at full
-source strength. The shared comparator card has not been edited.
+On 2026-10-07 the comparator card was changed to Norton form: a physical
+430 ohm resistor from `s` to `vn`, its existing 1 nF capacitor, and a
+behavioural target / 430 current flowing into `s`. At full source strength
+this preserves the original state equation, while retaining a DC conductance
+during source stepping. Qualification and the response mutation are in
+[components.md](components.md). No board part, tolerance or initial condition
+was changed.
 
-The convergence and measurement runs retain the reached operating point.
-Only the exact singular warning and the preceding recovered Dynamic/True
-gmin diagnostics, in order and followed by Source stepping completed, are
-accepted. Any other warning or error, different state node, repeated singular
-warning, incomplete recovery, NaN, absent vector or short run fails. Rawfiles
-and complete logs are checked again on cache reads; the policy is hashed
-with the deck, analyses, ngspice version and machine. No tolerance or initial
-condition is changed to achieve this exception.
+The new default 5 ms processor run has no singular-matrix message at any
+state node. Newton and both gmin methods still fail before source stepping
+completes. Its complete diagnostic sequence is:
+
+```text
+Note: Starting dynamic gmin stepping
+Warning: Dynamic gmin stepping failed
+Note: Starting true gmin stepping
+Warning: True gmin stepping failed
+Note: Starting source stepping
+Note: Source stepping completed
+```
+
+The remaining warnings occur at the ends of the dynamic and true gmin
+methods, before source stepping starts. Neither identifies a node or a
+source-stepping multiplier. There is no reported failing source-stepping
+level or singular node to characterise. The log ends normally with
+`ngspice-47 done` and contains 2508 transient points. The evidence is
+`target/aux-runs/63439df59122354b62502e52029d67be20d5f1dd0c071ec680b470a54af807ae/`,
+made on omarchy with ngspice 47. IC2.a reaches the other valid hysteresis
+state: its collector is +14.3509 V and its internal state is 0 V relative
+to common. IC2.b is on, with collector -14.8889 V and internal state 1 V.
+
+The lead accepted the recovered homotopy sequence on 2026-10-07. Warning
+policy 3 admits only the exact dynamic gmin failure, then the exact true
+gmin failure, followed by starting and completing source stepping. Every
+singular-matrix warning, other warning, error, NaN diagnostic, incomplete
+stepping and abnormal exit is rejected. No simulator error is recovered.
+Rawfiles and complete logs are checked again on cache reads; the policy is
+hashed with the deck, analyses, ngspice version and machine. Nonfinite
+vectors, absent vectors and short runs remain failures in the measurement
+guards. `esp_log_accepts_only_ordered_gmin_failures_recovered_by_source_stepping`
+adds singular lines at each comparator node and removes the source completion
+line, and requires rejection; it also checks order, duplicates and other diagnostics.
 
 `aux_tables_match_code_and_netlist_part_for_part` checks the table and every
 emitted element. `reviewed_auxiliary_and_archive_esp_elements_map_both_ways_with_named_fixes`
@@ -144,10 +166,13 @@ classes and pins against literal source targets. Parts-list crops are PDF
 page 11 at 300 dpi: 750 x 800 +250 +640, +990 +440, +1770 +440,
 +300 +2040 and +1100 +1740. `each_auxiliary_section_converges_for_five_ms`
 checks this section at default tolerances, Gear order 2, ideal rails and
-25 C, without `.ic`. This short test is not calibration or a reference note.
+25 C, without `.ic`, and passes with the exact recovered sequence above.
+This short test is not calibration or a reference note.
 
 ## Measured response and specification
 
+The following earlier results are retained as the pre-Norton measurement record.
+Their named tests also run with the Norton card and warning policy 3.
 These results were made on omarchy with ngspice 47 on 2026-10-07, using
 `ms20-lab esp` and `esp_preamp_gain_follows_the_drawn_level_track_feedback_and_coupling`.
 The fixtures use ideal +15/-15/+18 V rails, 25 C, Gear order 2 and default
@@ -222,7 +247,10 @@ range or calibration slope. The tones span its 50..2500 Hz low-cut range.
 At 50 and 100 Hz the slope is 4.028 mV/Hz. IC2.a switches from
 -14.886 to +14.351 V. At 500 Hz and above the default filter leaves
 only a small signal about a +15.6 mV DC offset. R29/R30 give approximately
--67 to +65 mV hysteresis, so IC2.a stays low and no timing pulses result.
+-67 to +65 mV hysteresis, so IC2.a stays in one latch state and no timing
+pulses result. Either latch state is valid inside this band; the Norton
+card's operating point can select the high state. The test checks a
+stationary collector of either polarity, with the same 1 mV bound.
 CV OUT stays at its untrimmed -4.086 uV quiescent offset. This is a measured
 loss of tracking at these controls, not a validated converter-wide range.
 `esp_frequency_outputs_show_proportional_tracking_and_the_default_passband_limit`
@@ -239,10 +267,91 @@ block and default controls, also warned at `x_esp_ic2_a.s`. Each completed
 source stepping and wrote its 400 ms run, but each was rejected before
 measurement by the exact-node gate. These are not accepted results, and
 no additional warning, `.ic`, `.nodeset` or changed tolerance was permitted.
-The shared-card proposal above needs the lead's separate model work before
-converter-only tracking across the wider range can be claimed.
+The Norton change removes the default singular warning. The lead accepted
+only the recovered gmin sequence above; the wider converter measurement
+below uses this policy without a singular exception.
 
-The standalone operating point provides additional DC evidence:
+## Converter tracking with open filter controls
+
+These whole-processor measurements were made on omarchy with ngspice 47 on
+2026-10-07 using the Norton card and warning policy 3. No circuit part is
+removed or bypassed. SIG LEVEL is at fraction 0.5, LOW CUT at 0, HIGH CUT
+at 1 and CV ADJUST at 1; threshold and both trims stay at their midpoints.
+C5 remains the printed 150 nF. The input is a 0.4 V peak sine wave at J8,
+from the reached operating point, with ideal rails, 25 C, default tolerances
+and Gear order 2. The low cut and high cut settings let the listed tracking
+tones reach IC2.a through the full preamp and filter chain.
+
+Each tone runs once for 200 ms of settling plus two whole-cycle measurement
+windows. A window lasts at least 100 ms and three input cycles; its length
+is rounded up to a complete number of cycles. Maximum step is 5 us for
+these points. Final and preceding means must agree within 1 mV; every sample,
+rail, requested vector, time step and endpoint is checked. The initial 1 kHz
+fixture used 100 ms settling, and its consecutive means differed by 1.240 mV.
+The trace showed changing logic-pulse widths while the audio stage's mean
+was steady; the 200 ms fixture meets the same bound without changing any
+solver setting. The accepted 1 kHz difference is 0.714 mV, and the largest
+accepted difference among these points is also 0.714 mV.
+
+The manual's specification pages, PDF 2 and 3, give CV OUT 0 to 8.4 V and
+frequency proportional to voltage, without an input range, slope or accuracy.
+The table therefore finds this fixture's following range, rather than
+attributing an input range to Korg. The slope column is mean voltage divided
+by input frequency. Pulse counts are IC4's final rising edges over the final
+window, beside the two edges a followed input cycle should produce.
+
+| Input, Hz | CV OUT mean, V | CV OUT min / max, V | Mean / frequency, mV/Hz | Timing pulses / expected | Manual CV OUT |
+|---:|---:|---:|---:|---:|---|
+| 10.5 | -0.000013724 | -0.000013724 / -0.000013724 | No tracking | 0 / 6 | 0 to 8.4 V |
+| 10.6 | 0.078253611 | 0.000524479 / 0.223952937 | 7.382416 | 6 / 6 | 0 to 8.4 V |
+| 50 | 0.369215440 | 0.297867948 / 0.409978490 | 7.384309 | 10 / 10 | 0 to 8.4 V |
+| 100 | 0.738428130 | 0.698118843 / 0.758998117 | 7.384281 | 20 / 20 | 0 to 8.4 V |
+| 500 | 3.689357182 | 3.677621369 / 3.695012135 | 7.378714 | 100 / 100 | 0 to 8.4 V |
+| 1000 | 7.333335264 | 7.321550368 / 7.343484162 | 7.333335 | 200 / 200 | 0 to 8.4 V |
+| 1150 | 8.393006606 | 8.383042236 / 8.403555552 | 7.298267 | 230 / 230 | 0 to 8.4 V |
+
+At 10.5 Hz the filtered negative peak is -65.736 mV, above IC2.a's reached
+nominal resistor-feedback threshold of about -67.359 mV. The card's bias
+and smooth decision also affect the transition. It cannot complete crossings, and
+there are no timing pulses. At 10.6 Hz the negative peak is -67.616 mV;
+IC2.a follows at 10.599995 Hz and produces all six expected pulses. This
+brackets the lowest following frequency at these controls to 10.5..10.6 Hz.
+The quiescent -13.724 uV is disclosed rather than identified with an exact
+zero from the manual; the midpoint null trimmer remains uncalibrated.
+
+The 50 and 100 Hz means follow a 2:1 relation within 3 mV, the existing
+mean-settling budget propagated through that comparison. Mean voltage divided
+by frequency is about 7.384 mV/Hz in the lower range. It stays within a
+declared 1% model reproduction budget through 1 kHz, not a manufacturer's
+accuracy tolerance. At 1150 Hz the mean reaches 8.393 V, 99.917% of the
+manual's 8.4 V range, with all 230 timing pulses and a measured comparator
+frequency of 1150.000478 Hz. Tracking has not stopped at that point.
+The instantaneous peak is 8.4036 V, 3.6 mV above 8.4 V, because the CV
+contains ripple; an exact instantaneous ceiling is not claimed.
+
+The ratio falls by 1.165% between 100 and 1150 Hz. The incremental slope
+between 1000 and 1150 Hz is 7.064 mV/Hz, so exact proportionality is not
+claimed at the upper end. The manual supplies no linearity tolerance, and
+these trims are uncalibrated. Higher input frequencies and the converter's
+ultimate saturation frequency are not needed to reach the stated voltage
+range and are not inferred from this table.
+
+`esp_converter_tracks_from_the_hysteresis_boundary_to_the_manual_cv_range`
+checks all seven points, the lower loss and its hysteresis cause, the detected
+input frequency, each literal timing-pulse count, positive monotonic means,
+the 2:1 relation, the declared slope budget through 1 kHz and coverage of
+at least 99% of the manual's voltage range. It also enforces the 1 mV
+settling bound. `esp_measurements_fail_on_missing_tool_and_invalid_tones`
+covers the new fixture; the existing transient guard mutations cover NaN,
+short and missing vectors and coarse steps through its shared validator.
+
+Reproduce a point with `ms20-lab esp-converter <Hz>`; JSON records the machine,
+simulator, result, timing pulses and settling difference. Completed omarchy
+runs under `target/aux-runs` start 897b11d2, e6a423e0, cbedf3fe, 588f8e52,
+27083574, e3b3a9b3 and 49137a90 for the seven ascending frequencies above.
+Every cache read rechecks the log and measurement guards.
+
+The former card's standalone operating point provides historical DC evidence:
 
 | Comparator | Plus input, V | Minus input, V | Collector, V | Internal s, V relative to common |
 |---|---:|---:|---:|---:|
@@ -252,15 +361,15 @@ The standalone operating point provides additional DC evidence:
 | IC2.d | -15 | 15 | -14.9261 | 1 |
 
 IC2.b is off and its collector is held at +15 V by R31, corroborating the
-DC path audit. The warning still concerns its internal s node, whose
+DC path audit. The former warning concerned its internal s node, whose
 absolute DC value is -15 V. Cache directories under `target/aux-runs` hold
 `circuit.cir`, `ngspice.log` and `plot0.raw`; the completed markers record
 omarchy. Accepted short/burst logs start 7cd1019d and c4226caf; accepted
 50/100/500/1000/2500 Hz logs start c9fec80d, 3fb80e7f, 81d765ad,
 e614b9d1 and 40e2bbe4. Rejected wider checks start 73dbc65a, 4f02a6db
 and 3b18bef6. AC logs start 6abd4ae, 22f23197, 8fa73667 and c4ca470c.
-`esp_exception_rejects_every_other_warning_error_node_and_incomplete_recovery`
-checks spelling, node, ordering, normal exit and other diagnostics.
+The former exact-singular exception has been replaced by
+`esp_log_accepts_only_ordered_gmin_failures_recovered_by_source_stepping` above.
 `esp_measurement_guards_reject_nan_short_missing_and_coarse_vectors` and
 `esp_ac_guard_rejects_nonfinite_short_missing_and_wrong_frequency_grid`
 mutate the raw-data guards; `esp_measurements_fail_on_missing_tool_and_invalid_tones`
