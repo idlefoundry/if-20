@@ -64,4 +64,31 @@ The runner strips only the retained deck's control block and writes the same
 two-second transient plus `rusage all` through the kit. The production converter
 still uses its existing 200 ms wait and integer-cycle window of at least
 100 ms and three cycles; its 1 mV guard and every other acceptance check are
-unchanged. Full workspace checking is recorded below once complete.
+unchanged.
+
+The test launcher is retained as `checks-ngspice.sh`; the kit invokes it via
+`NGSPICE`, and it caps a process at 600 CPU seconds while preserving any
+existing lower limit, including the voice gate's 120 seconds. The initial
+workspace attempt tried to raise that inherited limit and exited before
+ngspice in the voice test. Its log is retained separately as
+`workspace-tests-initial.log`; the corrected full-suite rerun is authoritative.
+
+## Workspace checks
+
+`cargo fmt --all -- --check` and
+`cargo clippy --offline --workspace --all-targets -- -D warnings` pass in debug.
+`REQUIRE_NGSPICE=1 cargo test --offline --workspace --no-fail-fast` finishes with
+106 passes, one failure and no ignored tests. All 31 device tests, the actual
+D28 voice gate, every other suite and both doc-test targets pass. The sole
+failure is `esp_converter_tracks_from_the_hysteresis_boundary_to_the_manual_cv_range`:
+
+```text
+converter CV did not settle within 1 mV between integer-cycle windows: previous 8.419066156 V, final 8.417702468 V, difference -0.001363689 V
+```
+
+The full [test log](workspace-tests.log), [Clippy log](clippy.log) and
+[exit-status record](checks.json) are retained. Verified existing raw caches
+remain in this worktree; every cache key includes the complete deck, analysis,
+simulator and machine, and cache reads rerun the existing validators.
+No test target is skipped. Work stops with bounded negative evidence, rather
+than claiming a passing suite or changing any acceptance target.

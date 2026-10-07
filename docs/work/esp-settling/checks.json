@@ -1,0 +1,40 @@
+{
+  "machine": "omarchy",
+  "merge_commit": "3ba25bb",
+  "diagnostic_commit": "f23dc31",
+  "cargo_target_dir": "target/convergence",
+  "cargo_build_jobs": 4,
+  "nice": 19,
+  "ionice_class": 3,
+  "format": {
+    "command": "cargo fmt --all -- --check",
+    "exit_status": 0
+  },
+  "clippy": {
+    "command": "cargo clippy --offline --workspace --all-targets -- -D warnings",
+    "exit_status": 0
+  },
+  "production_changes": [],
+  "initial_workspace": {
+    "command": "REQUIRE_NGSPICE=1 cargo test --offline --workspace --no-fail-fast",
+    "status": "complete",
+    "exit_status": 101,
+    "passed": 105,
+    "failed": 2,
+    "ignored": 0,
+    "launcher_failure": "The outer 600 s wrapper attempted to raise the voice gate's existing hard 120 s CPU limit, then exited before ngspice."
+  },
+  "workspace": {
+    "command": "REQUIRE_NGSPICE=1 cargo test --offline --workspace --no-fail-fast",
+    "status": "complete",
+    "launcher": "600 s maximum, preserving any existing lower CPU limit",
+    "exit_status": 101,
+    "passed": 106,
+    "failed": 1,
+    "ignored": 0,
+    "failed_test": "esp_converter_tracks_from_the_hysteresis_boundary_to_the_manual_cv_range",
+    "sole_failure": "converter CV did not settle within 1 mV between integer-cycle windows: previous 8.419066156 V, final 8.417702468 V, difference -0.001363689 V"
+  },
+  "maximum_cpu_limit_seconds_per_simulator_process": 600,
+  "voice_gate_cpu_limit_seconds": 120
+}

@@ -1,31 +1,28 @@
-The authorised generic BJT experiment lowers both VCO reset peaks below the 2SC1685's 100 mA collector rating.
-Only Q2SC1623's RB, RE, RC and IKF change to 200 ohm, 0.3 ohm, 1 ohm and 0.4 A; all five cards of the generic set carry them.
-They are GS, borrowed from the cached NEC 2SC945 gain and noise curves and that proxy's generic resistances.
-The lead decides retention as proposed D38. No other card field, part, trim, option or start changes.
-The exact decks, logs, CPU accounting, counters, individual resets and checks are in docs/work/bjt-ohmic/README.md.
+Main is merged into w/convergence at 3ba25bb, including the adopted generic BJT set D38 and R169 correction D35.
+The requested converter settling change cannot be justified by the bounded evidence. Production timing and every guard remain unchanged.
+The retained deck, log, measurements and checks are in docs/work/esp-settling/README.md.
 
-Omarchy's load exceeded 150; Windows was idle. All four experimental runs use Windows ngspice 47 and a 1200 user CPU-second job limit.
-The full thirteen-section plain voice uses D28's 20 ms held-key start, the original 10 us ramps and the study's 300 ms duration.
-The new before L3q collapses at 134.408 ms, VCO1 Q5, with an attempted step of 6.25e-19 s.
-It costs 224.016 child CPU seconds, accepts 514022 points, rejects 59647 or 10.397459 percent, and saves a minimum step of 0.003414 ps.
-This Windows result differs from the earlier completed omarchy L3q; only the new Windows reset numbers form the controlled comparison.
+One 1150 Hz, 0.4 V peak converter run extends the reviewed 400 ms deck to two seconds on omarchy, ngspice 47.
+The ideal rails, panel, midpoint trims, printed C5, temperature, cards, Gear order 2, default tolerances and 5 us maximum step are unchanged.
+The kit owns the four shared slots and timing lock; the process has a 600 CPU-second limit.
+It completes with accepted ESP log, finite-vector, rail, saved-step and endpoint checks, using 308.325 child CPU seconds.
+There are 1691024 accepted and 500118 rejected points, a rejected fraction of 22.824536 percent; the minimum saved step is 71.566975 ps.
 
-VCO1 Q3's saved collector peak falls from 543.474 to 30.165 mA; VCO2 Q10's from 530.038 to 29.997 mA.
-Before peaks exceed the 100 mA rating by factors of 5.435 and 5.300, and the sheet's separate 200 mA peak rating by 2.717 and 2.650.
-Timing-capacitor discharge, measured from 90 to 10 percent with the timing resistance unchanged at 10 ohm, rises from median 147.387 to 1263.573 ns and 72.511 to 617.033 ns.
-The minimum accepted steps within 2 us of complete resets rise from 0.009701 to 17.788993 ps and 0.155626 to 19.754011 ps.
-Every complete reset is retained: 74 and 75 before, 160 each after. The common 80 to 120 ms window confirms the current and duration changes.
+The measurement window remains the stated constant 100 ms, exactly 115 cycles at 1150 Hz.
+Adjacent window means use time-weighted integration with linear interpolation on the native samples.
+The original 200–300 and 300–400 ms pair reproduces a -1.363694 mV difference against the unchanged 1 mV guard.
+The 500–600 and 600–700 ms pair differs by only -0.070489 mV, but the 700–800 and 800–900 ms pair then differs by 6.231341 mV.
+The final 1800–1900 and 1900–2000 ms pair still differs by 2.027549 mV. No persistent settling time is established within two seconds.
+Scanning pairs at each input-cycle boundary finds a worst later difference of 8.176168 mV.
+Later final means range from 8.413430680 to 8.423010787 V, also exceeding the test's separate 8.4 V mean-range ceiling.
+An isolated passing pair would conceal later drift and still miss that range guard; no wait is selected from it.
+These are observations within the bounded trace, not an assertion about infinite-time settling or a diagnosis of the remaining variation.
 
-After L3q and L3h both complete 300 ms through D31's accepted transient operating-point fallback, including exactly its three failed-stage warnings and completion.
-They cost 357.031 and 284.469 child CPU seconds, accept 998719 and 716877 points, and reject 10.066474 and 13.936410 percent.
-Their global minimum steps are 1.924697 and 1.922959 ps. Hold voltage at 20 ms is 4.193254358 V in both; both start guards pass before key-on at 70.014 ms.
-After L4 fails during operating-point recovery, with no accepted transient point: “Timestep too small; initial timepoint: trouble with j2sk30agr-instance j_vco2_q12”.
-It costs 0.421875 child CPU seconds; its six rejected startup points provide no transient step trace or hold measurement.
-Historically, omarchy's L3h collapsed at 297.580 ms and L4 at 2.42679 ms, both at VCO1 Q5; those comparisons cross machines.
-Thus the tested L3q and L3h transient collapses disappear, but L4 remains a failed start. No solver choice or convergence proof is made.
-
-All 31 device tests pass before and after. The rank and Cob targets remain unchanged; 2SC1685 hFE is 365.056 to 370.034 and 2SA564 hFE 372.430 to 377.694.
-Their Cob changes from 3.500498941 to 3.500430528 pF. Formatting, Clippy, five Python measurement tests and the exact D31 recovery guard test pass.
-Full workspace testing fails in esp_converter_tracks_from_the_hysteresis_boundary_to_the_manual_cv_range at 1150 Hz: the final CV windows differ by 1.363689 mV against a 1 mV settling guard.
-The ESP suite has seven passes and one failure; later suites were not reached. Its exact error is retained, and no ESP investigation or remedy follows.
-The experimental change and bounded evidence are committed. Lead-owned records, study constants and solver choices remain unchanged; work stops here.
+Formatting and Clippy pass. REQUIRE_NGSPICE=1 cargo test --offline --workspace --no-fail-fast finishes with 106 passes and one failure.
+All 31 device tests and the actual D28 voice gate pass. Only esp_converter_tracks_from_the_hysteresis_boundary_to_the_manual_cv_range fails.
+Its exact error remains: previous 8.419066156 V, final 8.417702468 V, difference -0.001363689 V.
+The first suite attempt's wrapper tried to raise the voice's inherited 120-second CPU limit and exited before ngspice; this launcher error is corrected.
+The authoritative full rerun preserves lower limits, including the voice's 120 seconds; other processes have a 600-second maximum.
+Every suite and doc test finishes. The full workspace cannot be reported as passing, and no longer wait is claimed to fix the converter.
+No guard, card, part, trim, solver option, calibration or study setting changes; no further circuit experiment follows.
+The bounded evidence and final report are committed; work stops here for the lead's next decision.
