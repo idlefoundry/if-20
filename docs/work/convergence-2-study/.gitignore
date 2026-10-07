@@ -1,0 +1,3 @@
+*.raw
+ngspice-bounded.sh
+ngspice-accounting.sh
