@@ -100,9 +100,12 @@ are 32′, 16′, 8′ and 4′; VCO2's drawn scales are 16′, 8′, 4′ and 2
 The high and low 8′ adjustments use a secant on electrical position; an
 escaped secant brackets a bisection with measured endpoints. The paired
 solve then minimises the largest absolute error divided by its own manual
-bound. Its initial constraints are all four Cs at 8′ and C-1 at the lowest
-scale. A bounded linear programme uses circuit-measured finite differences
-of both screws, and every proposed position is measured again. All remaining
+bound. After the manual's keyboard procedure, it holds the selected VCO high
+screw fixed and varies that VCO's low screw with keyboard null VR3. Its
+initial constraints are all four Cs at 8′, C-1 at the lowest scale, and all
+three successive keyboard halvings. A bounded linear programme uses
+circuit-measured finite differences of both screws, and every proposed
+position is measured again. All remaining
 Cs and scales are measured before acceptance; a miss joins the constraints.
 A linear prediction alone cannot establish physical feasibility or a range
 finding. The travel limits remain electrical fractions 0 through 1.
