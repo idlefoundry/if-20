@@ -1,11 +1,12 @@
 //! The typed voice as wired, with unpatched normals and ideal rails.
-use crate::{audio, aux, models, netlist, pitch, power};
+use crate::{audio, models, netlist, pitch, power};
 use ms20_circuit::{Panel, Trims, circuit, part::Section};
 use plugin_kit_spice::{Ngspice, Plot};
 use serde::{Deserialize, Serialize};
 use std::{fmt::Write, path::Path};
 
-pub const SECTIONS: [Section; 16] = [
+/// D29: the permanent signal connections of the plain, unpatched voice.
+pub const SECTIONS: [Section; 13] = [
     Section::Keyboard,
     Section::Vco1,
     Section::Vco2,
@@ -18,11 +19,40 @@ pub const SECTIONS: [Section; 16] = [
     Section::Eg1,
     Section::Eg2,
     Section::ModulationGenerator,
-    Section::Noise,
-    Section::SampleHold,
     Section::ModulationVca,
-    Section::Wheel,
 ];
+
+/// Endpoint sections for connectivity selection. Jack wiring and switched
+/// normal removal belong to the later documented-patch netlist builder.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub struct Cable {
+    pub ends: [Section; 2],
+}
+
+/// Include the plain voice and every section reachable through patch cables.
+/// A cable between two otherwise disconnected modules does not join the voice.
+/// Ideal rails and ground never make a section reachable (D4 and D29).
+pub fn sections(cables: &[Cable]) -> Result<Vec<Section>, String> {
+    if cables.iter().any(|c| c.ends.contains(&Section::Power)) {
+        return Err("the voice's ideal rails cannot be patched to the supply section".into());
+    }
+    let mut selected = SECTIONS.to_vec();
+    loop {
+        let previous = selected.len();
+        for cable in cables {
+            if cable.ends.iter().any(|s| selected.contains(s)) {
+                for section in cable.ends {
+                    if !selected.contains(&section) {
+                        selected.push(section);
+                    }
+                }
+            }
+        }
+        if selected.len() == previous {
+            return Ok(selected);
+        }
+    }
+}
 pub const OPTIONS: &str = ".options method=gear maxord=2";
 pub const PREVIOUS_NOTE_HOLD: f64 = 0.020;
 pub const CONTACT_EDGE: f64 = 10e-6;
@@ -124,13 +154,13 @@ pub fn deck_for_duration(setup: &Setup, duration: f64) -> Result<String, String>
     {
         return Err("voice bench requires key 24, settling, and a 0.5 s hold".into());
     }
-    let mut s = format!("MS-20 typed unpatched whole voice\n.temp 25\n{OPTIONS}\n");
+    let mut s = format!("MS-20 typed connected plain voice\n.temp 25\n{OPTIONS}\n");
     s.push_str(&models::library());
     for (rail, volts) in circuit::RAILS {
         writeln!(s, "v_rail_{rail} {rail} 0 {volts}").expect("write a string");
     }
     s.push_str(&netlist::elements(&circuit::parts(
-        &SECTIONS,
+        &sections(&[])?,
         &setup.panel,
         &setup.trims,
     )?)?);
@@ -163,7 +193,11 @@ pub fn deck_for_duration(setup: &Setup, duration: f64) -> Result<String, String>
     }
     // J15 has no normal contact: the drawn EG1 distribution branch and
     // modulation VCA control input share eg1_mvca directly.
-    s.push_str(&aux::noise_voltage(duration)?);
+    // No noise fixture in the plain voice: SW1 selects saw, and the noise
+    // section has no cable or signal connection to this patch (D29).
+    if !duration.is_finite() || duration <= 0.0 {
+        return Err("invalid voice duration".into());
+    }
     writeln!(
         s,
         ".save {}",

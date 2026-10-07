@@ -39,9 +39,11 @@ pub fn deck(extra: &[Section]) -> Result<String, String> {
         return Err("voice elements are not one unique span".into());
     }
     text = text.replacen(&full, &selected, 1);
-    if !extra.contains(&Section::Noise) {
-        text = text.replace(&aux::noise_voltage(DURATION)?, "v_absent_white white 0 0\n");
-    }
+    text.push_str(&if extra.contains(&Section::Noise) {
+        aux::noise_voltage(DURATION)?
+    } else {
+        "v_absent_white white 0 0\n".into()
+    });
     let save = text
         .lines()
         .find(|line| line.starts_with(".save "))
@@ -387,7 +389,7 @@ pub fn execute(out: &Path) -> Result<(), String> {
         }
     }
     // The negative control uses the production order, rather than AUXILIARY's test order.
-    runs.push(run(&ng, &voice::SECTIONS[12..], &out.join("whole"))?);
+    runs.push(run(&ng, &AUXILIARY, &out.join("whole"))?);
     note::write_json(&out.join("runs.json"), &json!(runs))?;
     let setup = voice::Setup::default();
     let base_nodes: BTreeSet<_> =

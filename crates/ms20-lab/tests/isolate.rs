@@ -23,7 +23,7 @@ fn isolation_decks_preserve_models_options_contacts_and_selected_typed_parts() {
         .expect("save");
     assert_eq!(
         isolate::deck(&voice::SECTIONS[12..]).expect("whole diagnostic"),
-        whole.replace(saved, ".save all")
+        whole.replace(saved, ".save all") + "v_absent_white white 0 0\n"
     );
     let base = isolate::deck(&[]).expect("base");
     assert!(base.contains("v_absent_white white 0 0") && !base.contains("v_noise_series "));

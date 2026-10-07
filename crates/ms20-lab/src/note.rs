@@ -83,9 +83,10 @@ pub fn measure(
         "ngspice": ng.version, "ngspice_path": ng.path,
         "machine": {"hostname": command("hostname", &[])?, "kernel": command("uname", &["-a"])?, "cpu": std::fs::read_to_string("/proc/cpuinfo").map_err(|e| e.to_string())?.lines().find_map(|s| s.strip_prefix("model name").and_then(|s| s.split_once(':')).map(|(_,s)|s.trim().to_owned())).ok_or("missing CPU model")?},
         "settings_source": "git show 2c66ae6:crates/ms20-lab/src/blocks/voice.rs; Controls::default and Trims::default, with key timing measured here",
-        "setup": setup, "cables": [], "sections": voice::SECTIONS.iter().map(|s|s.id()).collect::<Vec<_>>(),
-        "omitted_sections": [],
-        "noise": {"seed": crate::aux::NOISE_SEED, "rate_hz": crate::aux::NOISE_RATE, "standard_deviation_volts": crate::aux::NOISE_STD_VOLTS},
+        "setup": setup, "cables": [], "sections": voice::sections(&[])?.iter().map(|s|s.id()).collect::<Vec<_>>(),
+        "section_selection": "D29: the twelve voice sections plus the permanently connected modulation VCA; cable reachability adds sections for later documented patches",
+        "omitted_sections": ["noise", "sh", "wheel", "esp", "power"],
+        "noise": null,
         "eg1_load": "modulation VCA control input on EG1's J15 distribution branch; J15 has no normal contact",
         "output": "signal_output, the volume wiper; loaded by R42 and R47, 4.7k into virtual grounds; no external load",
         "duration_seconds": duration, "cpu_limit_seconds": cpu_limit,
@@ -426,6 +427,6 @@ fn write_timing(path: &Path, summary: &Value) -> Result<(), String> {
             .unwrap_or("The full note and audio measurements completed.")
     )
     .expect("write a string");
-    text.push_str("\nThe output directory retains each exact executable deck, ngspice log and settings.\nThe rawfiles remain locally for diagnosis. All sixteen voice sections join as wired,\nincluding KLM-128's noise, sample-and-hold, modulation VCA and wheel.\nThe modulation VCA loads EG1's J15 branch; there is no normal contact.\nThe headphones' R42 and R47 loads are present.\n");
+    text.push_str("\nThe output directory retains each exact executable deck, ngspice log and settings.\nThe rawfiles remain locally for diagnosis. D29 includes the twelve voice sections\nand KLM-128's modulation VCA, whose R22 loads EG1's J15 distribution branch.\nJ15 has no normal contact. Noise, sample-and-hold and wheel are unconnected\nand are excluded. The headphones' R42 and R47 loads are present.\n");
     std::fs::write(path, text).map_err(|e| e.to_string())
 }

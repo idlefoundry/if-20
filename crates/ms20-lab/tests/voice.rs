@@ -1,3 +1,4 @@
+use ms20_circuit::part::Section;
 use ms20_lab::{audio, measurements, voice};
 use plugin_kit_spice::Plot;
 
@@ -108,11 +109,69 @@ fn voice_is_typed_once_and_has_only_the_drawn_normals_and_loads() {
     for normal in ["J9.normal", "J15.normal", "J22.normal"] {
         assert!(!deck.contains(normal));
     }
-    for name in ["v_noise_series ", "r_mvca_r22 ", "r_sh_r4 ", "r_wheel_"] {
-        assert!(deck.lines().any(|line| line.starts_with(name)), "{name}");
+    assert!(deck.lines().any(|line| line.starts_with("r_mvca_r22 ")));
+    for name in ["v_noise_series ", "r_noise_", "r_sh_", "r_wheel_"] {
+        assert!(!deck.lines().any(|line| line.starts_with(name)), "{name}");
     }
     assert!(!deck.contains("v_absent_white"));
     assert!(!deck.contains("fixture") && !deck.contains("rload") && !deck.contains("vsecondary"));
+}
+
+#[test]
+fn plain_voice_contains_exactly_the_twelve_sections_and_modulation_vca() {
+    let expected = vec![
+        Section::Keyboard,
+        Section::Vco1,
+        Section::Vco2,
+        Section::Ring,
+        Section::Mixer,
+        Section::TotalModulation,
+        Section::HighPass,
+        Section::LowPass,
+        Section::VcaOutput,
+        Section::Eg1,
+        Section::Eg2,
+        Section::ModulationGenerator,
+        Section::ModulationVca,
+    ];
+    assert_eq!(
+        voice::sections(&[]).expect("plain connected sections"),
+        expected
+    );
+}
+
+#[test]
+fn cable_reachability_adds_connected_modules_transitively_without_rail_connections() {
+    use voice::Cable;
+    let isolated = Cable {
+        ends: [Section::Noise, Section::SampleHold],
+    };
+    assert_eq!(
+        voice::sections(&[isolated]).expect("disconnected cable"),
+        voice::sections(&[]).expect("plain")
+    );
+    let connected = voice::sections(&[
+        isolated,
+        Cable {
+            ends: [Section::SampleHold, Section::TotalModulation],
+        },
+        Cable {
+            ends: [Section::SampleHold, Section::Wheel],
+        },
+    ])
+    .expect("connected cables");
+    assert!(
+        connected.contains(&Section::Noise)
+            && connected.contains(&Section::SampleHold)
+            && connected.contains(&Section::Wheel)
+    );
+    assert_eq!(connected.len(), 16);
+    assert!(
+        voice::sections(&[Cable {
+            ends: [Section::Power, Section::Vco1]
+        }])
+        .is_err()
+    );
 }
 
 #[test]
