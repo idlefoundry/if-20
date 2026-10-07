@@ -1,0 +1,55 @@
+{
+  "machine": "omarchy",
+  "ngspice": "ngspice-47",
+  "merge_commit": "ca06896",
+  "wait_seconds": 0.2,
+  "window_seconds": 0.1,
+  "duration_seconds": 0.4,
+  "maximum_step_seconds": 5e-06,
+  "settling_guard_volts": 0.001,
+  "cpu_limit_seconds_for_new_runs": 600,
+  "candidates": [
+    {
+      "input_hz": 1000,
+      "settling_pass": true,
+      "previous_mean_volts": 7.34397043883585,
+      "final_mean_volts": 7.3443865445845224,
+      "final_minimum_volts": 7.3324494947478005,
+      "final_maximum_volts": 7.3538505618298275,
+      "difference_volts": 0.0004161057486724573,
+      "saved_points": 308363,
+      "cache_key": "b1c8e276aed1875597a8c85e63e87c6c17fc16108d161f0b373329d79bc1d5ac",
+      "child_cpu_seconds": null,
+      "cached_trace_reused": true,
+      "deck_sha256": "ca6873aeff7cb2f15824a760770f4f234417a29e3d0ec76fea4fb54145976b2c"
+    },
+    {
+      "input_hz": 1050,
+      "settling_pass": false,
+      "previous_mean_volts": 7.706578861934354,
+      "final_mean_volts": 7.70552906151605,
+      "final_minimum_volts": 7.694181560674423,
+      "final_maximum_volts": 7.715211766744235,
+      "difference_volts": -0.0010498004183032705,
+      "saved_points": 322925,
+      "cache_key": "8e5548d96b96da9fa51b6d15f611b369192070fd3f8652d12c66d373d9143882",
+      "child_cpu_seconds": 61.491,
+      "cached_trace_reused": false,
+      "deck_sha256": "0d537a76b203b036114b3eb71d304210e2d766eac10f7692fb5ce7f3d7c71033"
+    },
+    {
+      "input_hz": 1100,
+      "settling_pass": false,
+      "previous_mean_volts": 8.063600473243286,
+      "final_mean_volts": 8.065406393552102,
+      "final_minimum_volts": 8.05369666746727,
+      "final_maximum_volts": 8.07601355351722,
+      "difference_volts": 0.0018059203088167664,
+      "saved_points": 327873,
+      "cache_key": "f6b032b030eca5c56fe10d7e661bb9ea59fb8c921ce99f91ad3d92a1ccadd749",
+      "child_cpu_seconds": 58.483,
+      "cached_trace_reused": false,
+      "deck_sha256": "890328db5a870df2940114d9e423797ec6574a7ffb46f43a3d11274b303ae6d2"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "machine": "omarchy",
+  "ngspice": "ngspice-47",
+  "merge_commit": "ca06896",
+  "nice": 19,
+  "ionice_class": 3,
+  "cargo_build_jobs": 4,
+  "cargo_target_dir": "target/convergence",
+  "maximum_cpu_limit_seconds": 600,
+  "voice_gate_cpu_limit_seconds": 120,
+  "format": {
+    "command": "cargo fmt --all -- --check",
+    "exit_status": 0
+  },
+  "clippy": {
+    "command": "cargo clippy --offline --workspace --all-targets -- -D warnings",
+    "exit_status": 0
+  },
+  "workspace": {
+    "command": "REQUIRE_NGSPICE=1 cargo test --offline --workspace --no-fail-fast",
+    "exit_status": 0,
+    "passed": 107,
+    "failed": 0,
+    "ignored": 0
+  },
+  "asserted_converter_frequencies_hz": [
+    10.5,
+    10.6,
+    50,
+    100,
+    500,
+    1000
+  ],
+  "settling_guard_volts": 0.001,
+  "highest_passing_candidate_hz": 1000,
+  "ceiling_finding_hz": 1150
+}

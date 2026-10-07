@@ -1,0 +1,21 @@
+{
+  "machine": "omarchy",
+  "ngspice": "ngspice-47",
+  "frequency_hz": 100.0,
+  "cv_mean_v": 0.7386713453997361,
+  "cv_minimum_v": 0.6984436532281836,
+  "cv_maximum_v": 0.7591809777181959,
+  "logic_mean_v": 0.770280164883041,
+  "cv_quiescent_v": -0.000013723707334723451,
+  "filter_minimum_v": -2.763758460641994,
+  "filter_maximum_v": 2.7769172557439603,
+  "zero_minimum_v": -14.886407042262999,
+  "zero_maximum_v": 14.350905917156663,
+  "cv_slope_v_per_hz": 0.007386713453997361,
+  "detected_frequency_hz": 99.99999890401119,
+  "logic_rising_edges": 20,
+  "measured_cycles": 10,
+  "cv_drive_mean_v": 0.7702397603070138,
+  "settling_difference_v": 0.00003082562277922918,
+  "duration_seconds": 0.4
+}
