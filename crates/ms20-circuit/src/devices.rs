@@ -79,6 +79,8 @@ pub struct OpAmp {
     pub gbw: f64,
     /// Slew rate, V/s.
     pub sr: f64,
+    /// Load resistance used to specify the terminal slew rate, ohm.
+    pub sr_load: f64,
     /// How far short of each rail the output saturates, V.
     pub vsat_pos: f64,
     pub vsat_neg: f64,
@@ -274,6 +276,7 @@ pub const OA4558: OpAmp = OpAmp {
     a0: 1e5,
     gbw: 3e6,
     sr: 1e6,
+    sr_load: 2e3,
     vsat_pos: 1.0,
     vsat_neg: 1.0,
     rout: 75.0,
@@ -285,6 +288,7 @@ pub const OATL082: OpAmp = OpAmp {
     a0: 2e5,
     gbw: 3e6,
     sr: 20e6,
+    sr_load: 2e3,
     vsat_pos: 1.5,
     vsat_neg: 1.5,
     rout: 75.0,
@@ -301,6 +305,7 @@ pub const OACA3140: OpAmp = OpAmp {
     a0: 1e5,
     gbw: 4.5e6,
     sr: 9e6,
+    sr_load: 2e3,
     vsat_pos: 1.61,
     vsat_neg: 0.168,
     rout: 60.0,

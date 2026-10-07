@@ -85,7 +85,7 @@ pub fn opamp(o: &OpAmp) -> String {
         .ends {name}\n",
         name = o.name,
         ib = o.ib,
-        imax = o.sr * cx,
+        imax = o.sr * cx * (1.0 + o.rout / o.sr_load),
         rx = o.a0 / gm,
         rout = o.rout
     )
@@ -102,7 +102,7 @@ pub fn comparator(c: &Comparator) -> String {
         Bs vn s I={{(max(.5*(1+tanh((v(n)-v(p))/{w:e})),.5*(1+tanh((min(v(p),v(n))-v(vp)+{top:e})/.05)))-v(s,vn))/{r:e}}}\n\
         Cs s vn 1n\n\
         Bo out vn I={{{sink:e}*v(s,vn)*tanh(v(out,vn)/{sat:e})}}\n\
-        Co out vn {cout:e}\n.ends {name}\n",
+        Co out vn {cout:e}\nRleak out vn 1e12\n.ends {name}\n",
         name = c.name,
         ib = c.ib,
         cin = c.cin,
@@ -192,8 +192,8 @@ pub fn cmos(m: &Cmos) -> String {
                 co = m.cout
             )
             .expect("write a string");
-            inverter_stage(&mut s, m, "2", "nand", "buffer");
-            inverter_stage(&mut s, m, "3", "buffer", "out");
+            inverter_stage(&mut s, m, "buf1", "nand", "buffer");
+            inverter_stage(&mut s, m, "buf2", "buffer", "out");
             writeln!(
                 s,
                 "Cbuffer buffer vn {co:e}\nCout out vn {co:e}",
@@ -239,7 +239,7 @@ pub fn library() -> String {
         s,
         ".subckt {n} an cat p1 p2\nVsense an led 0\nDled led cat {led}\n\
         Blight 0 light I={{(max(i(Vsense),0)/{i:e}-v(light))/{tau:e}}}\nClight light 0 1\n\
-        Bphoto p1 p2 I={{v(p1,p2)*(1/{dark:e}+max(v(light),0)^{exp}/ {lit:e})}}\n.ends {n}",
+        Bphoto p1 p2 I={{v(p1,p2)*(1/{dark:e}+((v(light)+sqrt(v(light)^2+1e-18))/2)^{exp}/ {lit:e})}}\n.ends {n}",
         n = p.name,
         led = p.led.name,
         i = p.reference_i,
