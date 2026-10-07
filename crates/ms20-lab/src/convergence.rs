@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use std::{f64::consts::TAU, path::Path, time::Instant};
 
 pub const DURATION: f64 = 0.3;
-pub const CPU_LIMIT: u64 = 600;
+pub const CPU_LIMIT: u64 = 1200;
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
 pub enum Method {
@@ -101,15 +101,15 @@ pub const LADDER: [SolverOptions; 8] = [
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
 pub enum Case {
     Plain,
-    LowPassOscillation,
+    DrivenLowPass,
     Bright,
 }
 impl Case {
-    pub const ALL: [Self; 3] = [Self::Plain, Self::LowPassOscillation, Self::Bright];
+    pub const ALL: [Self; 3] = [Self::Plain, Self::Bright, Self::DrivenLowPass];
     pub fn id(self) -> &'static str {
         match self {
             Self::Plain => "plain",
-            Self::LowPassOscillation => "lp-oscillation",
+            Self::DrivenLowPass => "lp-driven",
             Self::Bright => "bright",
         }
     }
@@ -121,10 +121,12 @@ impl Case {
         };
         match self {
             Self::Plain => (),
-            Self::LowPassOscillation => {
+            Self::DrivenLowPass => {
+                setup.panel.waveform_one = WaveformOne::Saw;
+                setup.panel.high_pass.cutoff = 0.;
                 setup.panel.low_pass.peak = 1.;
                 setup.panel.low_pass.cutoff = 0.5;
-                setup.panel.mixer_one = 0.;
+                setup.panel.mixer_one = 1.;
                 setup.panel.mixer_two = 0.;
             }
             Self::Bright => {
@@ -214,6 +216,104 @@ fn check_samples(samples: &[f32], start: f64, end: f64) -> Result<(), String> {
         return Err("nonfinite, short or invalid comparison window".into());
     }
     Ok(())
+}
+
+/// Measure cycles at SIGNAL OUT, independently of the driving VCO's period.
+/// The approximate VCO frequency sizes a zero-phase bandpass: two centred
+/// one-period mean subtractions remove slow DC drift, followed by a Blackman
+/// low-pass at 1.4 times that frequency to select the fundamental. It neither
+/// changes the samples used for harmonics/residual nor substitutes a VCO period.
+pub fn output_period(
+    samples: &[f32],
+    start: f64,
+    end: f64,
+    approximate_frequency: f64,
+) -> Result<f64, String> {
+    check_samples(samples, start, end)?;
+    let rate = f64::from(audio::RATE);
+    if !approximate_frequency.is_finite()
+        || !(40. ..=5000.).contains(&approximate_frequency)
+        || end - start < 8. / approximate_frequency
+    {
+        return Err("invalid or short output period window".into());
+    }
+    let radius = (rate / approximate_frequency / 2.).round() as usize;
+    let mut values: Vec<f64> = samples.iter().map(|v| f64::from(*v)).collect();
+    for _ in 0..2 {
+        let mut sums = vec![0.; values.len() + 1];
+        for (i, value) in values.iter().enumerate() {
+            sums[i + 1] = sums[i] + value;
+        }
+        values = values
+            .iter()
+            .enumerate()
+            .map(|(i, value)| {
+                let left = i.saturating_sub(radius);
+                let right = (i + radius + 1).min(values.len());
+                value - (sums[right] - sums[left]) / (right - left) as f64
+            })
+            .collect();
+    }
+    let radius = (3. * rate / approximate_frequency).ceil() as usize;
+    let cutoff = 1.4 * approximate_frequency / rate;
+    let mut kernel: Vec<f64> = (0..=2 * radius)
+        .map(|i| {
+            let x = i as f64 - radius as f64;
+            let sinc = if x == 0. {
+                2. * cutoff
+            } else {
+                (TAU * cutoff * x).sin() / (std::f64::consts::PI * x)
+            };
+            let window = 0.42
+                + 0.5 * (std::f64::consts::PI * x / radius as f64).cos()
+                + 0.08 * (TAU * x / radius as f64).cos();
+            sinc * window
+        })
+        .collect();
+    let norm = kernel.iter().sum::<f64>();
+    for weight in &mut kernel {
+        *weight /= norm;
+    }
+    let first = (start * rate).ceil() as usize;
+    let last = (end * rate).floor() as usize;
+    if first <= radius || last + radius >= values.len() {
+        return Err("short output period filter margins".into());
+    }
+    let filtered: Vec<f64> = (first..=last)
+        .map(|i| {
+            values[i - radius..=i + radius]
+                .iter()
+                .zip(&kernel)
+                .map(|(v, w)| v * w)
+                .sum()
+        })
+        .collect();
+    if filtered.iter().any(|v| !v.is_finite())
+        || filtered.iter().map(|v| v.abs()).fold(0., f64::max) <= 1e-12
+    {
+        return Err("nonfinite or silent output period".into());
+    }
+    let crossings: Vec<f64> = filtered
+        .windows(2)
+        .enumerate()
+        .filter_map(|(i, pair)| {
+            (pair[0] <= 0. && pair[1] > 0.)
+                .then(|| (first as f64 + i as f64 - pair[0] / (pair[1] - pair[0])) / rate)
+        })
+        .collect();
+    if crossings.len() < 6 {
+        return Err("fewer than five output periods".into());
+    }
+    let periods: Vec<_> = crossings.windows(2).map(|p| p[1] - p[0]).collect();
+    let period = periods.iter().sum::<f64>() / periods.len() as f64;
+    if !period.is_finite()
+        || period <= 0.
+        || (period * approximate_frequency - 1.).abs() > 0.05
+        || periods.iter().any(|p| (p / period - 1.).abs() > 0.01)
+    {
+        return Err("unsteady or ambiguous output period".into());
+    }
+    Ok(period)
 }
 
 /// Ten absolute harmonic amplitudes in dB re 1 V. Integrate exactly twenty
@@ -335,7 +435,7 @@ pub fn aligned_residual(
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Measures {
     pub vco_periods_seconds: [f64; 2],
-    pub filter_period_seconds: Option<f64>,
+    pub output_period_seconds: Option<f64>,
     pub output_primary_period_seconds: f64,
     pub envelope: Value,
     pub harmonics_db_volts: [f64; 10],
@@ -362,18 +462,23 @@ pub fn measure(
         Ok(1. / hz)
     };
     let vco_periods_seconds = [period("vco1_ramp")?, period("vco2_ramp")?];
-    let filter_period_seconds = if case == Case::LowPassOscillation {
-        Some(period("lp_out")?)
-    } else {
-        None
-    };
-    let primary = filter_period_seconds.unwrap_or(vco_periods_seconds[0]);
     let samples = audio::from_plot_with_step(
         plot,
         "signal_output",
         DURATION,
         options.maximum_step_seconds,
     )?;
+    let output_period_seconds = if case == Case::DrivenLowPass {
+        Some(output_period(
+            &samples,
+            start,
+            end,
+            1. / vco_periods_seconds[0],
+        )?)
+    } else {
+        None
+    };
+    let primary = output_period_seconds.unwrap_or(vco_periods_seconds[0]);
     let envelope = measurements::envelope(
         &samples,
         1. / primary,
@@ -392,7 +497,7 @@ pub fn measure(
     Ok((
         Measures {
             vco_periods_seconds,
-            filter_period_seconds,
+            output_period_seconds,
             output_primary_period_seconds: primary,
             envelope,
             harmonics_db_volts,
@@ -404,7 +509,7 @@ pub fn measure(
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Comparison {
     pub vco_period_errors_ppm: [f64; 2],
-    pub filter_period_error_ppm: Option<f64>,
+    pub output_period_error_ppm: Option<f64>,
     pub envelope_time_errors_percent: [Option<f64>; 3],
     pub matching_resolved_envelope_times: bool,
     pub harmonic_errors_db: [f64; 10],
@@ -421,6 +526,11 @@ pub fn compare(
 ) -> Result<Comparison, String> {
     let (a, x) = reference;
     let (b, y) = candidate;
+    if case == Case::DrivenLowPass
+        && (a.output_period_seconds.is_none() || b.output_period_seconds.is_none())
+    {
+        return Err("missing driven output period".into());
+    }
     let relative = |a: f64, b: f64, unit: f64| -> Result<f64, String> {
         if !a.is_finite() || !b.is_finite() || a <= 0. || b <= 0. {
             return Err("invalid comparison measure".into());
@@ -435,10 +545,10 @@ pub fn compare(
         relative(a.vco_periods_seconds[0], b.vco_periods_seconds[0], 1e6)?,
         relative(a.vco_periods_seconds[1], b.vco_periods_seconds[1], 1e6)?,
     ];
-    let filter_period_error_ppm = match (a.filter_period_seconds, b.filter_period_seconds) {
+    let output_period_error_ppm = match (a.output_period_seconds, b.output_period_seconds) {
         (Some(a), Some(b)) => Some(relative(a, b, 1e6)?),
         (None, None) => None,
-        _ => return Err("missing filter period".into()),
+        _ => return Err("missing output period".into()),
     };
     let mut matching_resolved_envelope_times = true;
     let mut envelope_time_errors_percent = [None; 3];
@@ -490,7 +600,7 @@ pub fn compare(
         b.output_primary_period_seconds,
     )?;
     let meets_reference_targets = vco_period_errors_ppm.iter().all(|v| *v <= 10.)
-        && filter_period_error_ppm.is_none_or(|v| v <= 10.)
+        && output_period_error_ppm.is_none_or(|v| v <= 10.)
         && matching_resolved_envelope_times
         && envelope_time_errors_percent
             .iter()
@@ -500,7 +610,7 @@ pub fn compare(
         && residual_db <= -70.;
     Ok(Comparison {
         vco_period_errors_ppm,
-        filter_period_error_ppm,
+        output_period_error_ppm,
         envelope_time_errors_percent,
         matching_resolved_envelope_times,
         harmonic_errors_db,

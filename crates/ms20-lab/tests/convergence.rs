@@ -28,12 +28,17 @@ fn study_cases_keep_the_connected_voice_and_d28_start() {
         assert_eq!(setup.key_duration_seconds, 0.12);
         assert!(setup.key_on_seconds > voice::PREVIOUS_NOTE_RELEASED);
     }
-    let setup = Case::LowPassOscillation.setup();
+    let setup = Case::DrivenLowPass.setup();
     assert_eq!(
         (setup.panel.low_pass.peak, setup.panel.low_pass.cutoff),
         (1., 0.5)
     );
-    assert_eq!((setup.panel.mixer_one, setup.panel.mixer_two), (0., 0.));
+    assert_eq!((setup.panel.mixer_one, setup.panel.mixer_two), (1., 0.));
+    assert_eq!(
+        setup.panel.waveform_one,
+        ms20_circuit::panel::WaveformOne::Saw
+    );
+    assert_eq!(setup.panel.high_pass.cutoff, 0.);
     let setup = Case::Bright.setup();
     assert_eq!((setup.panel.range_one, setup.panel.range_two), (1, 1));
 }
@@ -140,7 +145,7 @@ fn comparisons_enforce_each_target_and_reject_invalid_measures() {
     let samples = waveform(500., 0., 1.);
     let measures = convergence::Measures {
         vco_periods_seconds: [0.002; 2],
-        filter_period_seconds: None,
+        output_period_seconds: None,
         output_primary_period_seconds: 0.002,
         envelope: serde_json::json!({"attack_10_to_90_seconds":0.003,"decay_to_within_10_percent_of_sustain_seconds":0.05,"release_90_to_10_seconds":0.002}),
         harmonics_db_volts: convergence::harmonics(&samples, 0.13, 500.).expect("levels"),
@@ -170,6 +175,18 @@ fn comparisons_enforce_each_target_and_reject_invalid_measures() {
             "target {changed}"
         );
     }
+    assert!(convergence::compare(&reference, &reference, Case::DrivenLowPass).is_err());
+    let mut driven = reference.clone();
+    driven.0.output_period_seconds = Some(0.002);
+    let mut candidate = driven.clone();
+    candidate.0.output_period_seconds = Some(0.002 * 1.00002);
+    assert!(
+        !convergence::compare(&driven, &candidate, Case::DrivenLowPass)
+            .expect("output target")
+            .meets_reference_targets
+    );
+    candidate.0.output_period_seconds = Some(f64::NAN);
+    assert!(convergence::compare(&driven, &candidate, Case::DrivenLowPass).is_err());
     let mut candidate = reference.clone();
     candidate.0.vco_periods_seconds[0] = f64::NAN;
     assert!(convergence::compare(&reference, &candidate, Case::Plain).is_err());
@@ -182,4 +199,20 @@ fn comparisons_enforce_each_target_and_reject_invalid_measures() {
     let mut candidate = reference.clone();
     candidate.0.envelope = serde_json::json!({});
     assert!(convergence::compare(&reference, &candidate, Case::Plain).is_err());
+}
+
+#[test]
+fn output_period_is_measured_independently_through_dc_drift() {
+    let mut samples = waveform(503.7, 0.2, 0.001);
+    for (i, value) in samples.iter_mut().enumerate() {
+        *value += (0.3 * (-(i as f64) / f64::from(audio::RATE) / 0.1).exp()) as f32;
+    }
+    let period = convergence::output_period(&samples, 0.13, 0.185, 500.).expect("output period");
+    assert!((period * 503.7 - 1.).abs() < 5e-6, "period {period}");
+    assert!(convergence::output_period(&samples[..1000], 0.13, 0.185, 500.).is_err());
+    assert!(convergence::output_period(&samples, 0.13, 0.131, 500.).is_err());
+    assert!(convergence::output_period(&samples, 0.13, 0.185, f64::NAN).is_err());
+    assert!(convergence::output_period(&vec![0.; 48_000], 0.13, 0.185, 500.).is_err());
+    samples[10] = f32::NAN;
+    assert!(convergence::output_period(&samples, 0.13, 0.185, 500.).is_err());
 }
