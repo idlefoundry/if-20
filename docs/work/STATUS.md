@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-10-07 02:45.
+Updated 2026-10-07 02:58.
 
 ## The plan
 
@@ -21,7 +21,7 @@ Updated 2026-10-07 02:45.
 
 | Task | Branch | Worktree | PID | Session | State |
 |---|---|---|---|---|---|
-| convergence (`docs/work/convergence.md`) | `w/convergence` | `~/Code/ms20-circuit-w-convergence` | 838246 | `01a11502-1a33-74d1-8f21-a7b68b1fedcb` | Isolation: KLM-128's sections push the operating point onto gmin or source stepping, where the keyboard's hold-gate network lands in its other stable state. Resumed 02:44 (unit `ms20-w-convergence-3`) with D28 (the previous note held 20 ms before release), then the study |
+| convergence (`docs/work/convergence.md`) | `w/convergence` | `~/Code/ms20-circuit-w-convergence` | 902849 | `01a11502-1a33-74d1-8f21-a7b68b1fedcb` | D28 holds the hold capacitor at 4.19 V; the gate then stopped at the unpatched sample-and-hold's JFET. Resumed 02:57 (unit `ms20-w-convergence-4`) with D29 (only connected sections in a note's netlist), then the study |
 | calibration (`docs/work/calibration.md`) | `w/calibration` | `~/Code/ms20-circuit-w-calibration` | 787898 | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | started 02:35 (unit `ms20-w-calibration`): the service manual's adjustments 7-2 to 7-4 on the voice, the trims as constants a test derives again |
 
 Workers run as systemd user services (`systemctl --user status ms20-w-<task>`), `Nice=19` and
@@ -63,6 +63,8 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Next
 
+- The sample-and-hold in the voice (its JFET F1 stops the joined solve; it passes alone), for the
+  documented patches that use it (D29).
 - Then the checks against the manual's figures, the reference set's design, the preview.
 
 ## Waiting on the owner
