@@ -344,3 +344,17 @@ fn pulse_edge_tracking_keeps_one_cycle_through_ac_coupling_and_fade() {
         );
     }
 }
+
+#[test]
+fn finite_reset_ramp_linearity_excludes_the_next_reset() {
+    let y: Vec<_> = (0..48000)
+        .map(|i| {
+            let p = (i as f64 * 100. / 48000.).fract();
+            if p < 0.8 { p / 0.8 } else { (1. - p) / 0.2 }
+        })
+        .collect();
+    let shape = measurements::waveform_shape(&y, 48000., 100., "saw").expect("long reset");
+    assert!(number(&shape, "ramp_r_squared") > 0.9999, "{shape}");
+    assert!(number(&shape, "ramp_normalized_rms_error") < 0.001);
+    assert!((number(&shape, "reset_10_to_90_seconds") - 0.0016).abs() < 2. / 48000.);
+}

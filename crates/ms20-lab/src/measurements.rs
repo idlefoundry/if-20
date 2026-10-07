@@ -763,7 +763,8 @@ pub fn waveform_shape(
         result["reset_10_to_90_seconds"] = json!((at(0.9)? - at(0.1)?) / BINS as f64 / frequency);
         result["reset_jump_fraction_of_cycle_swing"] = json!(jump);
         let reset_end = (start + length) % BINS;
-        let ramp: Vec<_> = (BINS / 10..BINS * 9 / 10)
+        let ramp_length = BINS - length;
+        let ramp: Vec<_> = (ramp_length / 10..ramp_length * 9 / 10)
             .map(|i| folded[(reset_end + i) % BINS])
             .collect();
         let n = ramp.len() as f64;
