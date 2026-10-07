@@ -6,7 +6,7 @@ own log is `runner.log`, the live study record is `study.json`, and each case an
 has its own directory. Each run requests 300 ms under a 1,200 CPU-second limit.
 Native rawfiles remain local and ignored; all text evidence is committed.
 
-The corrected factory fixture and measured-node tests are in commit `cd0f83d`. The source parts,
+The corrected factory fixture and measured-node tests are in commit `4383121`. The source parts,
 device cards, factory trims, ideal rails and D28 timing are unchanged. `settings.json`
 records the exact machine, simulator, setup, solver and source commit, the child CPU
 and exit status, ngspice's statistics, rejected fraction and operating-point outcome.
@@ -26,15 +26,21 @@ step 0.25 us) is the baseline, never a selectable self-comparison. L5 (reltol 1e
 maximum step 0.5 us) is informational. A collapse is a result, and the planned grid
 continues. No unplanned remedy or extra diagnostic follows a miss.
 
-The initial self-oscillating fixture left the high-pass cutoff at 0, rather than
-factory 7-4's 5. Its L0 and L1 runs are excluded, and its L3 run was deliberately
-terminated by exact PID 240039 after reading that process's command line. The
-other three L3 cases finish normally before the runner stops; their identical
-decks can be reused. The excluded fixture is neither a convergence pass nor a
-collapse result. Its records and the original launch log will be retained under
-`excluded-open-high-pass/` when the runner has finished.
+The complete factory 7-4 panel comes from `calibrate::panel(Procedure::LowPass)`.
+Its filter period requires the calibration detector's twenty steady native cycles
+at `lp_out`. A spectral peak in a drifting DC trace is not accepted as oscillation.
+Both solver selections are unset because every selectable rung has a known guard
+or collapse failure; `note` and `note-preview` refuse an unproved default.
 
-The first workspace check passed all 31 device tests before it was stopped during
-the queued ESP suite to correct the harness. `workspace-tests-initial.log` keeps
-that incomplete check. The required final check is separate and runs the corrected
-source with ngspice required; no incomplete check is counted as a workspace pass.
+Six earlier fixture attempts are retained separately in `excluded-open-high-pass/`
+and `excluded-default-panel/`. Four completed or collapsed and two were deliberately
+cancelled by verified exact PID. Their cost is excluded from the requested grid.
+No excluded measure is used in selection. The other three cases' identical decks
+are reused, with original evaluations retained separately from final reanalysis.
+
+`workspace-tests-initial.log` is the interrupted initial check, which passed all
+31 device tests. `workspace-tests-before-native-guard.log` is the complete check
+before the final cycle guard and note defaults. `workspace-tests.log` is the final
+required check on commit `4383121`: 120 pass, zero fail, and the existing slow factory
+re-derivation is ignored. No test skips for a missing ngspice tool. `fmt.log` and
+`clippy.log` retain the final formatting and Clippy results. See `checks.md`.

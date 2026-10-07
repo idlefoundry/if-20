@@ -76,11 +76,15 @@ add()
 add('Plain keeps the default patch. Single VCO keeps it with VCO2 mixer level 0; '
     'both oscillators remain electrically connected and running. Bright uses both highest '
     'ranges, sawtooth and open filters. Self-oscillating sets both mixer levels to 0, '
-    'both filter cutoffs to 5 and low-pass peak to 10, matching factory 7-4.')
+    'both filter cutoffs to 5 and low-pass peak to 10, using the complete existing '
+    '`calibrate::panel(Procedure::LowPass)` factory 7-4 fixture. Its volume is 10, '
+    'MG controls are 0 and waveforms are pulse and square; both VCOs remain connected.')
 add()
 add('Both VCO periods use native rising midrange crossings from 130.014 to 185.014 ms. '
-    'The self-oscillating filter period uses the existing independent Blackman spectral '
-    'detector at `lp_out`, with continuous peak interpolation. '
+    'The self-oscillating filter period uses the existing calibration detector at '
+    '`lp_out`: at least twenty native cycles, midpoint or Schmitt 25/75 percent '
+    'crossings, and maximum relative period spread 0.1 percent. It rejects silent, '
+    'non-repeating or drifting traces; a spectral peak alone cannot prove oscillation. '
     'Plain envelope times use native voltage crossings at `eg2_vca`, `eg2_vcf` and '
     '`eg1_vco`, with measured DC level and polarity and time-weighted baseline and sustain '
     'averages. Attack is 10 to 90 percent of the peak excursion; release is 90 to '
@@ -209,6 +213,23 @@ add()
 add('```json\n' + json.dumps({k: STUDY[k] for k in ['eligible_candidates', 'proofs', 'reference_label', 'reference_options',
     'preview_candidate_label', 'preview_candidate_options', 'preview_label', 'preview_options', 'preview_speedup_by_case', 'preview_speedup_total'] if k in STUDY}, indent=2) + '\n```')
 add()
+add('Both lab selections, `REFERENCE_OPTIONS` (ReferenceOptions) and '
+    '`PREVIEW_OPTIONS` (PreviewOptions), are unset. `note` and `note-preview` '
+    'refuse an unproved default before creating output. Explicit solver settings '
+    'remain available to the bounded measurement API.')
+add()
+add('## Excluded fixture attempts')
+add()
+add('Six earlier self-oscillating fixture attempts are excluded: '
+    '[three with high-pass cutoff 0](../work/convergence-2-study/excluded-open-high-pass/README.md), '
+    'and [three with the correct filter settings but the remaining plain panel]'
+    '(../work/convergence-2-study/excluded-default-panel/README.md). '
+    'Four completed or collapsed and two were deliberately cancelled by verified exact PID. '
+    'Their child cost is 567.349 CPU s, separately from the 28 requested runs. '
+    'A false spectral period on a non-oscillating drift prompted the native-cycle guard. '
+    'No excluded measure qualifies a setting. The identical decks for the other cases were reused; '
+    'their original evaluations remain beside the final reanalysis.')
+add()
 add('## Reproduction and validation')
 add()
 add('Build offline in this worktree with `CARGO_TARGET_DIR="$PWD/target/convergence-2" '
@@ -228,6 +249,8 @@ add('The named tests `generator_crossings_measure_signed_dc_offset_envelopes_and
     '`comparisons_enforce_node_times_audio_and_pitch_targets_independently`, '
     '`convergence_measurements_reject_nan_short_missing_and_invalid_inputs`, '
     '`choice_excludes_baseline_self_comparison_and_requires_every_case_guard`, '
+    '`filter_period_requires_twenty_native_cycles_and_rejects_drift_nan_short_and_missing_data`, '
+    '`note_defaults_require_proved_reference_and_preview_choices_before_creating_output`, '
     'and the retained collapse and accounting tests enforce the measurements and fail-closed selection. '
     '[Required debug checks](../work/convergence-2-study/checks.md) record the final validation.')
 add()

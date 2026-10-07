@@ -1,0 +1,167 @@
+{
+  "status": "failed",
+  "rungs": [
+    {
+      "label": "L0",
+      "options": {
+        "method": "Gear",
+        "reltol": 0.001,
+        "trtol": 7.0,
+        "maximum_step_seconds": 4e-6
+      }
+    },
+    {
+      "label": "L1",
+      "options": {
+        "method": "Gear",
+        "reltol": 0.001,
+        "trtol": 7.0,
+        "maximum_step_seconds": 2e-6
+      }
+    },
+    {
+      "label": "L3",
+      "options": {
+        "method": "Gear",
+        "reltol": 0.0001,
+        "trtol": 1.0,
+        "maximum_step_seconds": 2e-6
+      }
+    },
+    {
+      "label": "L3h",
+      "options": {
+        "method": "Gear",
+        "reltol": 0.0001,
+        "trtol": 1.0,
+        "maximum_step_seconds": 1e-6
+      }
+    },
+    {
+      "label": "L3q",
+      "options": {
+        "method": "Gear",
+        "reltol": 0.0001,
+        "trtol": 1.0,
+        "maximum_step_seconds": 5e-7
+      }
+    },
+    {
+      "label": "L3e",
+      "options": {
+        "method": "Gear",
+        "reltol": 0.0001,
+        "trtol": 1.0,
+        "maximum_step_seconds": 2.5e-7
+      }
+    },
+    {
+      "label": "L5",
+      "options": {
+        "method": "Gear",
+        "reltol": 0.00001,
+        "trtol": 1.0,
+        "maximum_step_seconds": 5e-7
+      }
+    }
+  ],
+  "execution_order": [
+    "L0",
+    "L1",
+    "L3",
+    "L3h",
+    "L3q",
+    "L3e",
+    "L5"
+  ],
+  "cases": [
+    "Plain",
+    "SingleVco",
+    "Bright",
+    "SelfOscillating"
+  ],
+  "runs": [
+    {
+      "label": "L0",
+      "case": "Plain",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L0-plain"
+    },
+    {
+      "label": "L0",
+      "case": "SingleVco",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L0-single-vco"
+    },
+    {
+      "label": "L0",
+      "case": "Bright",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L0-bright"
+    },
+    {
+      "label": "L0",
+      "case": "SelfOscillating",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L0-self-oscillating"
+    },
+    {
+      "label": "L1",
+      "case": "Plain",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L1-plain"
+    },
+    {
+      "label": "L1",
+      "case": "SingleVco",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L1-single-vco"
+    },
+    {
+      "label": "L1",
+      "case": "Bright",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L1-bright"
+    },
+    {
+      "label": "L1",
+      "case": "SelfOscillating",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L1-self-oscillating"
+    },
+    {
+      "label": "L3",
+      "case": "Plain",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3-plain"
+    },
+    {
+      "label": "L3",
+      "case": "SingleVco",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3-single-vco"
+    },
+    {
+      "label": "L3",
+      "case": "Bright",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3-bright"
+    },
+    {
+      "label": "L3",
+      "case": "SelfOscillating",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3-self-oscillating"
+    }
+  ],
+  "comparison_label": "L3e",
+  "selection_candidates": [
+    "L0",
+    "L1",
+    "L3",
+    "L3h",
+    "L3q"
+  ],
+  "informational_labels": [
+    "L5"
+  ],
+  "rejected_step_fraction_definition": "rejected / (accepted + rejected)",
+  "targets": {
+    "period_ppm": 58.0,
+    "envelope_time_percent": 0.1,
+    "harmonics_db": 0.1,
+    "residual_db": -60.0,
+    "preview_residual_db": -40.0
+  },
+  "proofs": {},
+  "policy": "D40: record all 28 planned runs. Other simulator errors stop. L3e self-comparison cannot select a reference.",
+  "error": "voice transient did not start and finish normally"
+}

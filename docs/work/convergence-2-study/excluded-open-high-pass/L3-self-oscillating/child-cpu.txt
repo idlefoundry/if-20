@@ -1,0 +1,2 @@
+Terminated                 '/home/idlewile/.local/opt/ngspice-47/bin/ngspice' "$@" 2> '/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3-self-oscillating/ngspice-stderr.txt'
+52.258 0.037
