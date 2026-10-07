@@ -98,7 +98,7 @@ pub fn measure_with_options(
         "commit": command("git", &["rev-parse", "HEAD"])?,
         "ngspice": ng.version, "ngspice_path": ng.path,
         "machine": {"hostname": command("hostname", &[])?, "kernel": command("uname", &["-a"])?, "cpu": std::fs::read_to_string("/proc/cpuinfo").map_err(|e| e.to_string())?.lines().find_map(|s| s.strip_prefix("model name").and_then(|s| s.split_once(':')).map(|(_,s)|s.trim().to_owned())).ok_or("missing CPU model")?},
-        "settings_source": "git show 2c66ae6:crates/ms20-lab/src/blocks/voice.rs; Controls::default and Trims::default, with key timing measured here",
+        "settings_source": "Panel from Controls::default at archive 2c66ae6; current Trims::FACTORY from service manual section 7 (D37); key timing measured here",
         "setup": setup, "cables": [], "sections": voice::sections(&[])?.iter().map(|s|s.id()).collect::<Vec<_>>(),
         "section_selection": "D29: the twelve voice sections plus the permanently connected modulation VCA; cable reachability adds sections for later documented patches",
         "omitted_sections": ["noise", "sh", "wheel", "esp", "power"],
@@ -231,7 +231,7 @@ pub fn execute_with_options(out: &Path, options: Option<SolverOptions>) -> Resul
     // but commit only the decks, logs, settings and exported audio.
     std::fs::write(out.join(".gitignore"), "*.raw\nngspice-bounded.sh\n")
         .map_err(|e| e.to_string())?;
-    let mut summary = json!({"status":"running", "runs":[], "settings_source":"Controls::default() at 2c66ae6", "auxiliary_sections_pending":false, "solver":options});
+    let mut summary = json!({"status":"running", "runs":[], "settings_source":"Panel from Controls::default at archive 2c66ae6; current Trims::FACTORY (D37)", "auxiliary_sections_pending":false, "solver":options});
     write_json(&out.join("note.json"), &summary)?;
     let result = (|| -> Result<(), String> {
         let mut setup = voice::Setup {
@@ -385,8 +385,8 @@ fn export_audio(
     summary["dc_removed_volts"] = json!(dc);
     summary["listening_fade_seconds"] = json!(0.005);
     summary["audio_format"] = json!({"sample_rate_hz":audio::RATE,"sample_type":"32-bit IEEE float","channels":1,"volts_per_sample_unit":1,"normalisation":false});
-    summary["archive_trims_intended"] = json!(
-        "Isolated factory candidates: keyboard octave ratios and null, VCO C3 to C6 at 1 to 8 V in 8-foot range, filters 500 Hz at cutoff 0.5 and peak 1. Concert C was an archive convention. These trims have not been recalibrated with these device models."
+    summary["factory_trim_source"] = json!(
+        "Trims::FACTORY: the service manual's 8-foot pitch, successive keyboard halving and 500 Hz filter adjustments. Other scales are reported checks under D37."
     );
     summary["machine"] = summary["runs"][0]["machine"].clone();
     summary["ngspice"] = summary["runs"][0]["ngspice"].clone();

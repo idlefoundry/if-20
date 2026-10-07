@@ -23,7 +23,7 @@ fn execute() -> Result<(), String> {
                 .into_iter()
                 .find(|s| s.id() == *name)
                 .ok_or_else(|| format!("unknown section {name}"))?;
-            let parts = circuit::section(section, &Panel::default(), &Trims::default())?;
+            let parts = circuit::section(section, &Panel::default(), &Trims::MIDPOINT)?;
             print!("{}", netlist::parts_table(&parts)?);
         }
         ["esp"] => {
@@ -58,6 +58,53 @@ fn execute() -> Result<(), String> {
             level.parse::<usize>().map_err(|e| e.to_string())?,
         )?,
         ["note-analyse", out] => ms20_lab::note::analyse(std::path::Path::new(out))?,
+        ["calibration-sample", procedure, key, nominal, out] => {
+            use ms20_lab::calibrate::{self, Procedure};
+            let procedure = match *procedure {
+                "one" => Procedure::One,
+                "two" => Procedure::Two,
+                "keyboard" => Procedure::Keyboard,
+                "hp" => Procedure::HighPass,
+                "lp" => Procedure::LowPass,
+                _ => return Err("unknown calibration procedure".into()),
+            };
+            let ng = plugin_kit_spice::Ngspice::find().map_err(|e| e.to_string())?;
+            let p = calibrate::panel(procedure);
+            let key = key.parse().map_err(|e: std::num::ParseIntError| e.to_string())?;
+            let root = std::path::Path::new(out);
+            if procedure == Procedure::Keyboard {
+                println!("{}", calibrate::keyboard_voltage(&ng, &p, &Trims::default(), key, root)?);
+            } else {
+                let nominal = nominal.parse().map_err(|e: std::num::ParseFloatError| e.to_string())?;
+                println!("{}", serde_json::to_string_pretty(&calibrate::measure(&ng, &p, &Trims::default(), key, nominal, root)?).map_err(|e| e.to_string())?);
+            }
+        }
+        ["calibration-from", procedure, trims, out] => {
+            let ng = plugin_kit_spice::Ngspice::find().map_err(|e|e.to_string())?;
+            let trims = serde_json::from_str(&std::fs::read_to_string(trims).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
+            println!("{}",serde_json::to_string_pretty(&ms20_lab::calibrate::execute_from(&ng,std::path::Path::new(out),procedure,trims)?).map_err(|e|e.to_string())?);
+        }
+        ["calibration-finish", trims, out] => {
+            let ng = plugin_kit_spice::Ngspice::find().map_err(|e|e.to_string())?;
+            let trims = serde_json::from_str(&std::fs::read_to_string(trims).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
+            println!("{}",serde_json::to_string_pretty(&ms20_lab::calibrate::execute_from(&ng,std::path::Path::new(out),"all",trims)?).map_err(|e|e.to_string())?);
+        }
+        ["calibration-joint", vco, trims, out] => {
+            let ng = plugin_kit_spice::Ngspice::find().map_err(|e| e.to_string())?;
+            let procedure=match *vco {"one"=>ms20_lab::calibrate::Procedure::One,"two"=>ms20_lab::calibrate::Procedure::Two,_=>return Err("joint pitch requires one or two".into())};
+            let trims=serde_json::from_str(&std::fs::read_to_string(trims).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
+            println!("{}",serde_json::to_string_pretty(&ms20_lab::calibrate::joint_candidate(&ng,std::path::Path::new(out),trims,procedure)?).map_err(|e|e.to_string())?);
+        }
+        ["calibration-check", trims, out] => {
+            let ng = plugin_kit_spice::Ngspice::find().map_err(|e| e.to_string())?;
+            let trims = serde_json::from_str(&std::fs::read_to_string(trims).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+            println!("{}", serde_json::to_string_pretty(&ms20_lab::calibrate::confirm(&ng, &trims, std::path::Path::new(out))?).map_err(|e| e.to_string())?);
+        }
+        ["calibrate", procedure, out] => {
+            let ng = plugin_kit_spice::Ngspice::find().map_err(|e| e.to_string())?;
+            let trims = ms20_lab::calibrate::execute(&ng, std::path::Path::new(out), procedure)?;
+            println!("{}", serde_json::to_string_pretty(&trims).map_err(|e| e.to_string())?);
+        }
         ["isolate", out] => ms20_lab::isolate::execute(std::path::Path::new(out))?,
         ["power"] => {
             let ng = plugin_kit_spice::Ngspice::find().map_err(|e| e.to_string())?;
@@ -83,7 +130,8 @@ fn execute() -> Result<(), String> {
                 serde_json::to_string_pretty(&results).map_err(|e| e.to_string())?
             );
         }
-        _ => return Err("usage: ms20-lab parts <section> | power-netlist | power | esp | esp-converter <Hz> | note <new-out-dir> | note-prefix <new-out-dir> | note-analyse <out-dir> | convergence <new-out-dir> | isolate <new-out-dir>".into()),
+        _ => return Err("usage: ms20-lab parts <section> | power-netlist | power | esp | esp-converter <Hz> | note <new-out-dir> | note-prefix <new-out-dir> | note-analyse <out-dir> | convergence <new-out-dir> | isolate <new-out-dir> | calibrate <all|keyboard|hp|lp> <absolute-out-dir> | calibration-finish <trims-json> <absolute-out-dir> | calibration-joint <one|two> <trims-json> <absolute-out-dir> | calibration-check <trims-json> <absolute-out-dir> | calibration-sample <one|two|keyboard|hp|lp> <key> <nominal-Hz> <absolute-cache-dir>".into()),
+
     }
     Ok(())
 }

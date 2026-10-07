@@ -5,7 +5,7 @@ use ms20_circuit::{
 use ms20_lab::{aux, netlist};
 use std::collections::{BTreeMap, BTreeSet};
 fn all() -> Vec<Part> {
-    circuit::parts(&aux::SECTIONS, &Panel::default(), &Trims::default()).expect("parts")
+    circuit::parts(&aux::SECTIONS, &Panel::default(), &Trims::MIDPOINT).expect("parts")
 }
 fn find<'a>(parts: &'a [Part], s: Section, id: &str) -> &'a Part {
     parts
@@ -43,7 +43,7 @@ fn aux_tables_match_code_and_netlist_part_for_part() {
         ),
     ] {
         let parts =
-            circuit::section(section, &Panel::default(), &Trims::default()).expect("section");
+            circuit::section(section, &Panel::default(), &Trims::MIDPOINT).expect("section");
         assert_eq!(parts.len(), count);
         let table = netlist::parts_table(&parts).expect("table");
         let start = format!("<!-- generated {} parts -->\n", section.id());

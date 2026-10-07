@@ -3,6 +3,7 @@ use crate::{audio, models, netlist, pitch, power};
 use ms20_circuit::{Panel, Trims, circuit, part::Section};
 use plugin_kit_spice::{Ngspice, Plot};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::{fmt::Write, path::Path};
 
 /// D29: the permanent signal connections of the plain, unpatched voice.
@@ -106,9 +107,7 @@ pub struct Setup {
 }
 impl Default for Setup {
     fn default() -> Self {
-        // Controls::default() and Trims::default() in the archive at 2c66ae6.
-        // These are isolated, provisional trim solutions, not a calibration of
-        // the reviewed transcription and its data-sheet device models.
+        // The archive's panel at 2c66ae6, with this circuit's factory trims.
         let mut panel = Panel::default();
         panel.high_pass.cutoff = 0.0;
         panel.low_pass.cutoff = 1.0;
@@ -116,20 +115,7 @@ impl Default for Setup {
         panel.eg2.sustain = 1.0;
         Self {
             panel,
-            trims: Trims {
-                keyboard_ratio: 0.48486328125,
-                keyboard_null: 0.241943359375,
-                one_pitch: 0.389385714671,
-                one_null: 0.0,
-                two_pitch: 0.266937808247,
-                two_null: 0.0,
-                high_pass_cutoff: 0.515991210938,
-                low_pass_cutoff: 0.516015625,
-                sample_hold_null: 0.328125,
-                modulation_vca: 0.359375,
-                noise: 0.762_506_639_402_812_7,
-                ..Trims::default()
-            },
+            trims: Trims::default(),
             key: 24,
             key_on_seconds: PREVIOUS_NOTE_RELEASED + 0.05,
             key_duration_seconds: 0.5,
@@ -143,7 +129,7 @@ pub fn deck(setup: &Setup) -> Result<String, String> {
 }
 
 pub fn deck_for_duration(setup: &Setup, duration: f64) -> Result<String, String> {
-    if setup.key != 24
+    if setup.key > 36
         || !setup.key_on_seconds.is_finite()
         || setup.key_on_seconds <= PREVIOUS_NOTE_RELEASED + 1e-3
         || !setup.key_duration_seconds.is_finite()
@@ -152,30 +138,44 @@ pub fn deck_for_duration(setup: &Setup, duration: f64) -> Result<String, String>
             !t.is_finite() || *t <= PREVIOUS_NOTE_RELEASED || *t + 30e-6 >= setup.key_on_seconds
         })
     {
-        return Err("voice bench requires key 24, settling, and a hold longer than 50 ms".into());
+        return Err(
+            "voice bench requires key 0..=36, settling, and a hold longer than 50 ms".into(),
+        );
     }
     let mut s = format!("MS-20 typed connected plain voice\n.temp 25\n{OPTIONS}\n");
     s.push_str(&models::library());
     for (rail, volts) in circuit::RAILS {
         writeln!(s, "v_rail_{rail} {rail} 0 {volts}").expect("write a string");
     }
-    s.push_str(&netlist::elements(&circuit::parts(
-        &sections(&[])?,
-        &setup.panel,
-        &setup.trims,
-    )?)?);
+    for section in sections(&[])? {
+        let parts = if section == Section::Keyboard && setup.key != 24 {
+            let mut parts = circuit::keyboard::parts_for_keys(
+                &setup.panel,
+                &setup.trims,
+                circuit::keyboard::Ladder::DrawingRegular18,
+                &[24, setup.key],
+            );
+            for part in &mut parts {
+                if part.refdes == format!("KEY{}", setup.key) {
+                    part.nodes[2] = "note_target".into();
+                }
+            }
+            parts
+        } else {
+            circuit::section(section, &setup.panel, &setup.trims)?
+        };
+        s.push_str(&netlist::elements(&parts)?);
+    }
     let on = setup.key_on_seconds;
     let off = on + setup.key_duration_seconds;
     // D28 holds the previous note through 20 ms of transient, so C6 can
     // settle through its own JFET regardless of the operating point's state.
     // Finite contact edges as in the typed pitch bench. No .ic or UIC.
-    writeln!(
-        s,
-        "v_note_key key_pressed 0 PWL(0 5 20m 5 20.01m 0 {on:.12e} 0 {:.12e} 5 {off:.12e} 5 {:.12e} 0)",
-        on + CONTACT_EDGE,
-        off + CONTACT_EDGE
-    )
-    .expect("write a string");
+    if setup.key == 24 {
+        writeln!(s, "v_note_key key_pressed 0 PWL(0 5 20m 5 20.01m 0 {on:.12e} 0 {:.12e} 5 {off:.12e} 5 {:.12e} 0)", on + CONTACT_EDGE, off + CONTACT_EDGE).expect("write a string");
+    } else {
+        writeln!(s, "v_note_previous key_pressed 0 PWL(0 5 20m 5 20.01m 0)\nv_note_key note_target 0 PWL(0 0 {on:.12e} 0 {:.12e} 5 {off:.12e} 5 {:.12e} 0)", on + CONTACT_EDGE, off + CONTACT_EDGE).expect("write a string");
+    }
     for ((name, node), kick) in [("vco1", "vco1_ramp"), ("vco2", "vco2_ramp")]
         .into_iter()
         .zip(setup.vco_kick_seconds)
@@ -446,6 +446,59 @@ pub fn run_deck(
     }
     let plot = plots.remove(0);
     validate_with_step(&plot, duration, maximum_step)?;
+    Ok(plot)
+}
+
+/// Hash-addressed notes use the same D28 builder and D31 runner as uncached notes.
+/// Cache reads recheck the exact log gate and all transient guards.
+pub fn run_cached(ng: &Ngspice, setup: &Setup, duration: f64, root: &Path) -> Result<Plot, String> {
+    if !ng.path.is_file() || ng.version != plugin_kit_spice::REFERENCE {
+        return Err("cached voice requires an existing ngspice 47 executable".into());
+    }
+    let deck = deck_for_duration(setup, duration)?;
+    let key = Sha256::digest(format!(
+        "{}\n{}\n{deck}\n{duration:.12e}\n2e-6",
+        ng.version,
+        power::machine()
+    ))
+    .iter()
+    .map(|b| format!("{b:02x}"))
+    .collect::<String>();
+    let work = root.join(key);
+    std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+    let cache_lock = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(work.join("cache.lock"))
+        .map_err(|e| e.to_string())?;
+    cache_lock.lock().map_err(|e| e.to_string())?;
+    let plot = if work.join("complete").is_file() {
+        validate_log(
+            &std::fs::read_to_string(work.join("ngspice.log")).map_err(|e| e.to_string())?,
+        )?;
+        let mut plots = plugin_kit_spice::parse_raw(
+            &std::fs::read(work.join("plot0.raw")).map_err(|e| e.to_string())?,
+        )
+        .map_err(|e| e.to_string())?;
+        if plots.len() != 1 {
+            return Err("cached note has wrong plot count".into());
+        }
+        plots.remove(0)
+    } else {
+        // The highest VCO2 scale runs both oscillators at about 4.2 and 1 kHz.
+        // Its valid note outlives the earlier 1200 CPU-second allowance.
+        // This process limit does not change the deck or numerical settings.
+        run_deck(ng, &deck, duration, 2e-6, &work, 3600)
+            .map_err(|e| format!("{e}; {}", work.display()))?
+    };
+    validate(&plot, duration)?;
+    std::fs::write(
+        work.join("complete"),
+        format!("{} on {}", ng.version, power::machine()),
+    )
+    .map_err(|e| e.to_string())?;
     Ok(plot)
 }
 

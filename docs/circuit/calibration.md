@@ -1,0 +1,285 @@
+# The service manual's adjustments on the circuit
+
+This is the calibration worker's record, on omarchy with ngspice 47. The source
+is `Korg_MS-20_Service_Manual.pdf`, section 7, PDF pages 13 and 14 (printed
+pages 12 and 13). Its Fig. 1 and Fig. 2 were read at 150 dpi in crops
+900 x 500 +110 +1000 and 900 x 520 +90 +480, respectively. The source and its
+hash are in [sources/manifest.tsv](sources/manifest.tsv); no file was downloaded.
+The TR-808's calibration record and decision D14 provide the method precedent.
+
+D37 distinguishes the 8-foot and keyboard adjustments from the other-scale
+checks. This run adopts the lead's joint pitch solution, repeats the low-pass
+filter with D35's R169 4.3k, and repeats the complete procedure until no screw
+moves. Its 500.912573 Hz reading already meets the 1 Hz bound without moving
+VR8. The final measurements are below. The earlier operating-point blocker
+and scale search are retained as history at the end.
+
+## Screws and electrical fractions
+
+The numbered screws in the adjustment figures correspond to the semi-fixed
+tracks in the OLD PRODUCTION drawing, PDF page 4. A fraction is electrical
+position under A5, with 0 at terminal 1 and 1 at terminal 3. VR4 uses only two
+track terminals; its fraction is resistance divided by 100 kΩ.
+
+| Figure and screw | Adjustment | KLM-127 designator | `Trims` field |
+|---|---|---|---|
+| Fig. 1, 1. | VCO1 high pitch. | VR1, 100 kΩ. | `one_pitch` |
+| Fig. 1, 2. | VCO1 low pitch. | VR2, 10 kΩ. | `one_null` |
+| Fig. 1, 3. | VCO2 high pitch. | VR6, 100 kΩ. | `two_pitch` |
+| Fig. 1, 4. | VCO2 low pitch. | VR5, 10 kΩ. | `two_null` |
+| Fig. 1, 5. | Keyboard high ratio. | VR4, 100 kΩ. | `keyboard_ratio` |
+| Fig. 1, 6. | Keyboard low null. | VR3, 10 kΩ. | `keyboard_null` |
+| Fig. 2, 1. | High-pass self-oscillation. | VR7, 100 kΩ. | `high_pass_cutoff` |
+| Fig. 2, 2. | Low-pass self-oscillation. | VR8, 100 kΩ. | `low_pass_cutoff` |
+
+VR2's name is duplicated in the source. Here the VCO1 null track is VR2; the
+VCO2 panel PITCH track is `VR2.PITCH`, as the reviewed transcription records.
+VR20 and VR21 are the panel cutoff tracks, not the filter screws. VR18 is
+the high-pass modulation-depth track.
+
+## The panels
+
+`calibrate::panel` supplies every setting below. Knobs marked 0 on a unipolar
+scale use fraction 0; those marked 10 use 1; cutoff 5 uses 0.5. A marked 0
+on the bipolar MASTER TUNE or PITCH scale means the electrical midpoint 0.5.
+No logarithmic taper is inferred. The normal-setting text supplies 0 for the
+unmarked knobs in Fig. 1. Fig. 2 retains these otherwise inactive controls.
+
+| Control | Fig. 1, 7-2 and 7-3 | Fig. 2, 7-4 | Reading or assumption |
+|---|---|---|---|
+| VCO1 waveform. | Pulse. | Pulse. | Fig. 1 shows a square pulse; Fig. 2 is unmarked. |
+| VCO1 pulse width. | 0. | 0. | Fig. 1 has a low-position pointer; Fig. 2 is unmarked. |
+| VCO1 scale. | 8′, two ladder sections. | 8′, two ladder sections. | Fig. 1 marks 8′; Fig. 2 is unmarked. |
+| VCO2 waveform. | Square. | Square. | The square contact grounds the comparator reference; Fig. 2 is unmarked. |
+| VCO2 PITCH. | 0.5. | 0.5. | Fig. 1 marks bipolar 0; Fig. 2 is unmarked. |
+| VCO2 scale. | 8′, four ladder sections. | 8′, four ladder sections. | Fig. 1 marks 8′; Fig. 2 is unmarked. |
+| VCO1 level. | 1 for VCO1 and keyboard; 0 for VCO2. | 0. | Fig. 1 leaves the levels unmarked; audibility and 7-2's VCO2 instruction set them. |
+| VCO2 level. | 0 for VCO1 and keyboard; 1 for VCO2. | 0. | 7-2 specifies 0 and 10 for the VCO2 procedure; 7-4 specifies both 0. |
+| Portamento. | 0. | 0. | Fig. 1 marks 0; Fig. 2 is unmarked. |
+| Master tune. | 0.5. | 0.5. | Fig. 1 marks bipolar 0; Fig. 2 is unmarked. |
+| Pitch MG/T.EXT depth. | 0. | 0. | Fig. 1 marks 0; Fig. 2 is unmarked. |
+| Pitch EG1/EXT depth. | 0. | 0. | Fig. 1 marks 0; Fig. 2 is unmarked. |
+| High-pass cutoff. | 0. | 0.5. | Fig. 1 is unmarked; normal-setting text supplies 0. Fig. 2 marks 5. |
+| Low-pass cutoff. | 1. | 0.5. | The figures mark 10 and 5, respectively. |
+| High-pass peak. | 0. | 1 for HP; 0 for LP. | The text's separate procedures override Fig. 2's two drawn 10s. |
+| Low-pass peak. | 0. | 0 for HP; 1 for LP. | The text's separate procedures override Fig. 2's two drawn 10s. |
+| High-pass MG/T.EXT depth. | 0. | 0. | Both figures mark 0. |
+| High-pass EG2/EXT depth. | 0. | 0. | Both figures mark 0. |
+| Low-pass MG/T.EXT depth. | 0. | 0. | Both figures mark 0. |
+| Low-pass EG2/EXT depth. | 0. | 0. | Both figures mark 0. |
+| EG1 delay, attack and release. | 0, 0 and 0. | 0, 0 and 0. | Unmarked; the normal-setting text supplies 0. |
+| EG2 hold, attack and decay. | 0, 0 and 0. | 0, 0 and 0. | Both figures mark 0. |
+| EG2 sustain and release. | 1 and 0. | 1 and 0. | Both figures mark 10 and 0. |
+| MG waveform/shape and frequency. | 0 and 0. | 0 and 0. | Unmarked; the normal-setting text supplies 0. |
+| Main volume. | 1. | 1. | Both figures mark 10. |
+| Wheel and button. | 0 and released. | 0 and released. | Unmarked and inactive in the current connected voice. |
+| ESP signal level, low cut, high cut, CV adjust and threshold. | All 0. | All 0. | Unmarked, unpatched and outside the voice. |
+
+There are no patch cables. D29 includes the twelve voice sections and the
+modulation VCA, whose input loads EG1. The ideal +15 V, -15 V and +18 V rails
+and the drawn main-output/phones input loads remain present. Noise, sample
+and hold, wheel and ESP remain outside the plain voice.
+
+## Targets and method
+
+The manual labels the four C keys by their order across the keyboard. This run
+assumes the archive's concert-C convention at 8′: the labels C-1, C-2, C-3 and
+C-4 correspond to scientific C3, C4, C5 and C6. Their targets are 130.812783,
+261.625565, 523.251131 and 1046.502261 Hz in equal temperament at A = 440 Hz.
+The manual does not give these absolute frequencies or scientific octave names;
+this is an assumption, not an authenticated WT-10A octave indication. The
+midpoint circuit's highest key measures 1132.722571 Hz; the much lower
+scientific-C1-to-C4 interpretation would require a separate octave assumption.
+
+`ms20-lab calibrate all <absolute-output-directory>` implements 7-2 for VCO1,
+then VCO2, then 7-3. It repeats that sequence until all four Cs at 8′ meet
+±2 cents and all successive CV halvings meet 0.1 percent, with a confirming
+whole pass, including both filter adjustments, that leaves every position
+unchanged. A first-pass pitch
+range miss with the unadjusted keyboard is recorded provisionally; 7-3 is
+performed and 7-2 retried before declaring an adjustment unreachable. Step
+7-4 sets both filters to 500 Hz ±1 Hz. Step 7-2e then measures every C on
+every available scale beside its ±10 cent check; a miss is a finding, not
+a failed calibration, under D37. VCO1's scales
+are 32′, 16′, 8′ and 4′; VCO2's drawn scales are 16′, 8′, 4′ and 2′.
+
+The high and low 8′ adjustments use a secant on electrical position; an
+escaped secant brackets a bisection with measured endpoints. The paired
+solve then minimises the largest absolute error divided by its own manual
+bound. After the manual's keyboard procedure, it holds the selected VCO high
+screw fixed and varies that VCO's low screw with keyboard null VR3. Its
+constraints are all four Cs at 8′ and all
+three successive keyboard halvings. A bounded linear programme uses
+circuit-measured finite differences of both screws, and every proposed
+position is measured again. The other scales are absent from the adjustment
+constraints. A linear prediction alone cannot establish physical feasibility.
+The travel limits remain electrical fractions 0 through 1.
+
+Every evaluation uses the shared note code: `voice::deck_for_duration` and
+`voice::run_cached`, the lab's Gear order 2, default tolerances and 2 µs
+maximum step. The cache key covers the deck, analysis duration, ngspice
+version and machine. Its per-deck lock prevents duplicate writers. Cache
+reads repeat D31's exact ordered homotopy gate and the complete transient
+guards. The executable must exist even for a cache read. The kit owns the
+four machine-wide slots and the shared timing lock. Heavy work runs on
+omarchy at nice 19 and idle I/O, with four Cargo build jobs.
+The original 1200 CPU-second allowance interrupted VCO2's highest 2-foot C.
+That same note was repeated with a 3600 CPU-second allowance; the deck, solver,
+measurement window and gates are unchanged. An incomplete note is not cached.
+
+D28 holds previous key 24 through 20 ms of transient, so the capacitor can
+acquire through its own JFET even if the operating point found the other
+stable state. Release completes at 20.010 ms. The requested key is pressed
+after another 50 ms or twelve nominal previous-note cycles, whichever is
+longer. At 8′ it starts at 70.010 ms; VCO1 at 32′ starts at 111.744 ms.
+Every run requires both actual VCO periods and both released envelopes to
+pass `measurements::readiness` after release and before the press. Keyboard
+voltage is measured 30 to 40 ms after the requested press and must remain
+positive and within 0.1 percent of its mean throughout that window.
+
+Pitch comes from interpolated rising midpoint crossings of SIGNAL OUT over
+at least twenty complete cycles, after the press, 750 ms of settling, and another ten nominal cycles or
+50 ms, whichever is longer. The first low-C trace had a
+steady VCO period but a 0.942 percent main-output period spread: EG2 fell from
+1.158 V to 0.700 V during its early window. That trace is rejected; the later
+window retains the same 0.1 percent maximum period spread check. Before the
+requested press, each run also enforces the lab's ten steady previous-note cycles
+and both released envelopes' settling through `measurements::readiness`.
+The period window ends at the validated trace's actual final timestamp: the
+lab's twelve-place scientific time formatting rounded one requested endpoint
+down by 2.85 × 10⁻¹⁴ s. Complete voice coverage retains its existing 1 ps bound;
+no shortened note is accepted to work around the rounding.
+At 32′ the main output has a secondary lobe that crosses its midpoint twice
+per fundamental period. The raw midpoint intervals alternate near 8.103 ms
+and 22.264 ms, despite a steady 30.367 ms VCO period and settled EG2. If
+midpoint crossings outnumber dominant-lobe crossings, or fail the period
+spread check, a Schmitt crossing arms below 25 percent of the full excursion
+and fires above 75 percent. The twenty-cycle and 0.1 percent checks still
+apply. The measurement records which crossing method was used.
+Missing tools, vectors, time coverage, coarse steps, NaN, silence and too few
+cycles fail. Keyboard step 7-3b follows successive halving, as 7-3c requires,
+instead of the conflicting C-2/C-4 wording described in carryover question 7.
+Filters are measured at the main output rather than the manual's PHONES jack;
+both carry the same self-oscillation. Their acceptance is 500 Hz ±1 Hz.
+
+## Supply, 7-1
+
+The separate [power block](power.md) already checks positive and negative
+ripple against the manual's 2 mV peak-to-peak maximum. Its maximum regulated
+ripple is 0.255 mV peak to peak, with +15.002 V and -15.003 V outputs at the
+documented proxy loads, 50 and 60 Hz, and both readings of C23. No supply
+simulation is inserted into the voice.
+
+## Adopted adjustments, with D35 and D37
+
+The confirming pass started from the lead's supplied joint solution and took 1 whole pass. No position moved. D35 makes R169 4.3k, so the full-sustain low-pass reading is already within 500 Hz ±1 Hz at its previous VR8 position; the numerical procedure therefore leaves it there. Both filter screws remain at their prior electrical fractions. All runs use omarchy and ngspice 47.
+
+| Trimmer | Electrical fraction |
+|---|---|
+| VR1, VCO1 high. | 0.1693754983766945. |
+| VR2, VCO1 low. | 0.19142939756643734. |
+| VR6, VCO2 high. | 0.06254595363555897. |
+| VR5, VCO2 low. | 0.2221656354273393. |
+| VR4, keyboard ratio. | 0.5. |
+| VR3, keyboard null. | 0.432755978340706. |
+| VR7, high-pass. | 0.37928061707257466. |
+| VR8, low-pass. | 0.38037253712937785. |
+
+These are `Trims::FACTORY` and the default used by `voice::Setup`, whose archive trim overrides are gone. The six positions outside these procedures remain at 0.5: EG1 null, sample-and-hold null, modulation VCA, noise, ESP null and ESP frequency. Parts inventory generation and its tests use `Trims::MIDPOINT` explicitly.
+
+The independent derivation starts at electrical midpoints. Its endpoint and keyboard readings before adjustment are below; the full eight-note table then gives the adopted settings after the confirming pass. The middle C keys have no measured midpoint baseline in this run.
+
+| Midpoint measurement | Reading | Error or target |
+|---|---|---|
+| VCO1, C-1, 8 feet. | 141.826666 Hz. | +139.950340 cents. |
+| VCO1, C-4, 8 feet. | 1132.717917 Hz. | +137.055840 cents. |
+| VCO2, C-1, 8 feet. | 145.938973 Hz. | +189.434024 cents. |
+| VCO2, C-4, 8 feet. | 1165.077318 Hz. | +185.820325 cents. |
+| C-1, KBD CV OUT. | 1.046053962 V. | -0.096156 percent from half the next voltage. |
+| C-2, KBD CV OUT. | 2.094121555 V. | -0.075421 percent from half the next voltage. |
+| C-3, KBD CV OUT. | 4.191404317 V. | +0.038454 percent from half the next voltage. |
+| C-4, KBD CV OUT. | 8.379586334 V. | No absolute-voltage target. |
+
+| VCO | Key at 8 feet | Target | Output | Error | Adjustment bound |
+|---|---|---|---|---|---|
+| VCO1. | C-1. | 130.812783 Hz. | 130.742458 Hz. | -0.930956 cents. | ±2 cents. |
+| VCO1. | C-2. | 261.625565 Hz. | 261.612794 Hz. | -0.084512 cents. | ±2 cents. |
+| VCO1. | C-3. | 523.251131 Hz. | 523.398922 Hz. | +0.488915 cents. | ±2 cents. |
+| VCO1. | C-4. | 1046.502261 Hz. | 1045.889058 Hz. | -1.014723 cents. | ±2 cents. |
+| VCO2. | C-1. | 130.812783 Hz. | 130.926784 Hz. | +1.508085 cents. | ±2 cents. |
+| VCO2. | C-2. | 261.625565 Hz. | 261.804938 Hz. | +1.186540 cents. | ±2 cents. |
+| VCO2. | C-3. | 523.251131 Hz. | 523.680831 Hz. | +1.421129 cents. | ±2 cents. |
+| VCO2. | C-4. | 1046.502261 Hz. | 1046.644915 Hz. | +0.235977 cents. | ±2 cents. |
+
+| Key | KBD CV OUT | Successive half error | Bound |
+|---|---|---|---|
+| C-1. | 1.046758478 V. | -0.062491 percent. | ±0.1 percent. |
+| C-2. | 2.094826035 V. | -0.058607 percent. | ±0.1 percent. |
+| C-3. | 4.192108957 V. | +0.046860 percent. | ±0.1 percent. |
+| C-4. | 8.380290892 V. | No absolute-voltage target. | Not specified. |
+
+| Filter | Before D35, revised-card replay | With D35 and the adopted trims | Change | Target |
+|---|---|---|---|---|
+| High-pass. | 500.034976 Hz. | 500.354657 Hz. | +0.319681 Hz. | 500 Hz ±1 Hz. |
+| Low-pass. | 501.372642 Hz. | 500.912573 Hz. | -0.460069 Hz. | 500 Hz ±1 Hz. |
+
+The comparison is a complete voice replay, rather than an isolated device measurement. Both filters were rechecked during the unchanged confirming pass. The native notes, logs, measured cycles and period spreads are retained under `target/calibration-d37/cache`; the procedure record is `target/calibration-d37-findings/result.json`.
+
+## Step 7-2e, the scale checks
+
+D37 makes these findings independent of calibration acceptance. Each measured C is listed beside the procedure’s 10-cent check. VCO2 offers 16, 8, 4 and 2 feet, rather than VCO1’s 32, 16, 8 and 4 feet. The same check is applied at every available position. No circuit part or card is changed to fit these results.
+
+| VCO | Scale | Key | Target | Output | Error | Check | Finding |
+|---|---|---|---|---|---|---|---|
+| VCO1. | 32 feet. | C-1. | 32.703196 Hz. | 32.900404 Hz. | +10.408412 cents. | ±10 cents. | Outside. |
+| VCO1. | 32 feet. | C-2. | 65.406391 Hz. | 65.656209 Hz. | +6.599788 cents. | ±10 cents. | Inside. |
+| VCO1. | 32 feet. | C-3. | 130.812783 Hz. | 131.176203 Hz. | +4.802999 cents. | ±10 cents. | Inside. |
+| VCO1. | 32 feet. | C-4. | 261.625565 Hz. | 261.989848 Hz. | +2.408862 cents. | ±10 cents. | Inside. |
+| VCO1. | 16 feet. | C-1. | 65.406391 Hz. | 65.516288 Hz. | +2.906403 cents. | ±10 cents. | Inside. |
+| VCO1. | 16 feet. | C-2. | 130.812783 Hz. | 130.989390 Hz. | +2.335723 cents. | ±10 cents. | Inside. |
+| VCO1. | 16 feet. | C-3. | 261.625565 Hz. | 261.972262 Hz. | +2.292650 cents. | ±10 cents. | Inside. |
+| VCO1. | 16 feet. | C-4. | 523.251131 Hz. | 523.454156 Hz. | +0.671603 cents. | ±10 cents. | Inside. |
+| VCO1. | 8 feet. | C-1. | 130.812783 Hz. | 130.742458 Hz. | -0.930956 cents. | ±10 cents. | Inside. |
+| VCO1. | 8 feet. | C-2. | 261.625565 Hz. | 261.612794 Hz. | -0.084512 cents. | ±10 cents. | Inside. |
+| VCO1. | 8 feet. | C-3. | 523.251131 Hz. | 523.398922 Hz. | +0.488915 cents. | ±10 cents. | Inside. |
+| VCO1. | 8 feet. | C-4. | 1046.502261 Hz. | 1045.889058 Hz. | -1.014723 cents. | ±10 cents. | Inside. |
+| VCO1. | 4 feet. | C-1. | 261.625565 Hz. | 260.954070 Hz. | -4.449142 cents. | ±10 cents. | Inside. |
+| VCO1. | 4 feet. | C-2. | 523.251131 Hz. | 522.474295 Hz. | -2.572154 cents. | ±10 cents. | Inside. |
+| VCO1. | 4 feet. | C-3. | 1046.502261 Hz. | 1045.480090 Hz. | -1.691810 cents. | ±10 cents. | Inside. |
+| VCO1. | 4 feet. | C-4. | 2093.004522 Hz. | 2088.919882 Hz. | -3.381922 cents. | ±10 cents. | Inside. |
+| VCO2. | 16 feet. | C-1. | 65.406391 Hz. | 65.676647 Hz. | +7.138636 cents. | ±10 cents. | Inside. |
+| VCO2. | 16 feet. | C-2. | 130.812783 Hz. | 131.138767 Hz. | +4.308858 cents. | ±10 cents. | Inside. |
+| VCO2. | 16 feet. | C-3. | 261.625565 Hz. | 262.126521 Hz. | +3.311766 cents. | ±10 cents. | Inside. |
+| VCO2. | 16 feet. | C-4. | 523.251131 Hz. | 523.643821 Hz. | +1.298773 cents. | ±10 cents. | Inside. |
+| VCO2. | 8 feet. | C-1. | 130.812783 Hz. | 130.926784 Hz. | +1.508085 cents. | ±10 cents. | Inside. |
+| VCO2. | 8 feet. | C-2. | 261.625565 Hz. | 261.804938 Hz. | +1.186540 cents. | ±10 cents. | Inside. |
+| VCO2. | 8 feet. | C-3. | 523.251131 Hz. | 523.680831 Hz. | +1.421129 cents. | ±10 cents. | Inside. |
+| VCO2. | 8 feet. | C-4. | 1046.502261 Hz. | 1046.644915 Hz. | +0.235977 cents. | ±10 cents. | Inside. |
+| VCO2. | 4 feet. | C-1. | 261.625565 Hz. | 261.246540 Hz. | -2.509914 cents. | ±10 cents. | Inside. |
+| VCO2. | 4 feet. | C-2. | 523.251131 Hz. | 522.888458 Hz. | -1.200357 cents. | ±10 cents. | Inside. |
+| VCO2. | 4 feet. | C-3. | 1046.502261 Hz. | 1046.380564 Hz. | -0.201336 cents. | ±10 cents. | Inside. |
+| VCO2. | 4 feet. | C-4. | 2093.004522 Hz. | 2091.710558 Hz. | -1.070637 cents. | ±10 cents. | Inside. |
+| VCO2. | 2 feet. | C-1. | 523.251131 Hz. | 521.645372 Hz. | -5.320998 cents. | ±10 cents. | Inside. |
+| VCO2. | 2 feet. | C-2. | 1046.502261 Hz. | 1044.483637 Hz. | -3.342645 cents. | ±10 cents. | Inside. |
+| VCO2. | 2 feet. | C-3. | 2093.004522 Hz. | 2090.309368 Hz. | -2.230740 cents. | ±10 cents. | Inside. |
+| VCO2. | 2 feet. | C-4. | 4186.009045 Hz. | 4178.133051 Hz. | -3.260392 cents. | ±10 cents. | Unsteady mean; not accepted. |
+
+Of the 31 steady scale readings, 1 is outside ten cents; the remaining scale reading is an unsteady finding. The largest magnitude is +10.408412 cents at VCO1, 32 feet, C-1. These are tracking findings at the adjusted 8-foot settings and the current device cards. Their physical or model cause is not established by this calibration; they do not prove a transcription error or insufficient screw travel. The lead can carry them into the checks table.
+
+The original 1200 CPU-second allowance interrupted VCO2’s highest 2-foot C before transient completion. That note was repeated with a 3600 CPU-second allowance through the same shared runner. The deck, solver settings, output window and all physical gates are unchanged. An incomplete note cannot become a cache hit.
+
+VCO2, 2 feet, C-4 has a diagnostic mean of 4178.133051 Hz (-3.260392 cents), but a 0.159526 percent period spread. It fails the unchanged 0.1 percent steadiness check and has no accepted pitch classification. The saved VCO2 ramp also varies, at 0.116641 percent over this window. Its cause is not established. D37 retains this off-scale finding without failing the adjustments; every 8-foot and filter adjustment still requires the same steadiness check.
+
+## Independent re-derivation and checks
+
+`factory_adjustments_are_rederived_and_match_stored_trims` starts from `Trims::MIDPOINT`, runs the manual’s ordered adjustments and requires a confirming pass with no position moved. Derived and stored positions each meet exactly the adjustment targets: every 8-foot C within 2 cents, each successive keyboard half within 0.1 percent, and both filters within 1 Hz of 500 Hz. These tolerance intervals admit multiple positions; no extra equality of their errors or track fractions is imposed. Other scales are measured and reported, with numerical misses retained as findings. Invalid data, incomplete notes, missing tools and rejected homotopy still fail.
+
+The final ignored re-derivation is still running. The earlier attempt continues to supply completed notes to its shared cache; its former assertion on scale steadiness is superseded by D37. The CPU-limited attempt was interrupted and retained separately.
+
+The required debug workspace suite passes 112 tests with one ignored. Its output is `target/calibration-d37-workspace-final-tests.log`. Formatting and Clippy pass. `factory_targets_require_every_adjustment_and_reject_nonfinite_or_outside_readings` enforces the complete adjustment set and its bounds; `voice_uses_factory_trims_without_archive_overrides` enforces the default handoff. `scale_statistics_report_jitter_but_adjustments_reject_it_and_both_reject_bad_data` enforces diagnostic reporting without weakening adjustment steadiness or accepting nonfinite and short traces. The existing period, serialized-time, tool and shared voice tests enforce their measurement gates.
+
+## Earlier blockers
+
+The first attempt rejected a fallback operating point whose hold capacitor was near -95 microvolts. D28’s previous key acquired 4.19454 V by 20 ms through the drawn JFET, resolving that blocker with D31’s exact recovered-stage gate. The former main-output window was still growing through 600 ms; the present 750 ms wait retains the unchanged twenty-cycle and 0.1 percent steadiness guards.
+
+The earlier card replay still passed all eight 8-foot notes, with largest change 0.559397 cents, but low-pass was 501.372642 Hz and the original lowest 32-foot C was +12.016219 cents. The joint VR2/VR3 candidate passed all 8-foot Cs and the keyboard halves, but its lowest 32-foot C was +10.409259 cents. The two-hour stop rule ended that search; insufficient travel was never proved. D37 then adopted that joint solution and classified the other scales as checks. The earlier native measurements remain under `target/calibration-d32-confirm` and `target/calibration-d32-joint`; their superseded rejected candidates are not defaults.
