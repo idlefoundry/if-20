@@ -296,10 +296,8 @@ pub fn output_period(
     let crossings: Vec<f64> = filtered
         .windows(2)
         .enumerate()
-        .filter_map(|(i, pair)| {
-            (pair[0] <= 0. && pair[1] > 0.)
-                .then(|| (first as f64 + i as f64 - pair[0] / (pair[1] - pair[0])) / rate)
-        })
+        .filter(|(_, pair)| pair[0] <= 0. && pair[1] > 0.)
+        .map(|(i, pair)| (first as f64 + i as f64 - pair[0] / (pair[1] - pair[0])) / rate)
         .collect();
     if crossings.len() < 6 {
         return Err("fewer than five output periods".into());
