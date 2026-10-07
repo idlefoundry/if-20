@@ -1,0 +1,78 @@
+# Convergence study: blocked at the whole-voice gate
+
+The study stopped on 2026-10-07 before the tolerance ladder. All sixteen typed
+voice sections are joined, including KLM-128's noise, sample-and-hold,
+modulation VCA and wheel. J15 has no normal contact; the modulation VCA's
+control input loads EG1's distribution branch as drawn. The noise uses the
+existing seed 19800120 and 192 kHz piecewise-linear source. No section part,
+device model, trim or solver tolerance was changed.
+
+## The prerequisite run
+
+The voice uses the archive's default patch described in `timing.md`, rather
+than the service manual's Fig. 1 setting. The operating point holds key 24;
+its initial release begins at 10 us and ends at 20 us, under D23. The 5 ms
+prefix schedules the next press at 10 s, outside the prefix.
+
+| Run | Machine and simulator | Method | Maximum step | CPU limit | Analysis CPU time | Accepted points | Last saved time | Result |
+|---|---|---|---|---|---|---|---|---|
+| Whole voice, 5 ms prefix | omarchy, ngspice 47 | Gear order 2, default tolerances | 2 us | 120 s | 1.65539 s | 477 | 21.9139938098 us | Failed. |
+
+The named test `typed_voice_joins_and_runs_five_ms`, the retained prefix,
+and the final workspace test reproduce the same failure time. The retained
+prefix ran through plugin-kit-spice's slots and shared timing lock, at nice 19
+under `ionice -c3`. Its [settings](../work/convergence-start/5ms/settings.json),
+[deck](../work/convergence-start/5ms/circuit.cir), and
+[log](../work/convergence-start/5ms/ngspice.log) preserve the run and cost.
+The other two executions are test reproductions, not ladder measurements;
+their CPU statistics were not retained.
+
+All three power-domain diagnostics name `b.x_mvca_photo.bphoto`:
+`Error: 0, -0.3 out of range for pwr`. The optical law raises its smoothed
+positive light state to 0.7, whose derivative needs a power of -0.3. Its
+expression `(light + sqrt(light * light + 1e-18)) / 2` rounds to zero at
+light = -1, so it does not protect that derivative at negative Newton
+iterates. The operating point recovers through dynamic gmin stepping, but
+the transient then stops with a 2.5e-18 s attempted step and names keyboard
+JFET J23. The connection between those two failures has not been isolated.
+
+The 50 ms prefix and full `ms20-lab note` were not started. Pitch, envelope
+times and the cost of a complete note therefore cannot be compared with the
+twelve-section note in `timing.md`. No partial result was accepted as audio.
+
+## The unexecuted ladder and targets
+
+The brief calls for a walk through reltol 1e-3, 1e-4, 1e-5 and 1e-6;
+trtol 7 and 1; maximum steps 4, 2, 1 and 0.5 us; Gear order 2 throughout,
+with trapezoidal integration at the chosen point as a cross-check.
+No combination in that ladder was run. There is no tightest completed
+setting for any of the three 0.3 s cases.
+
+| Case | Patch | Measures against the tightest completed setting |
+|---|---|---|
+| Default note | The lab's default patch. | Both VCO periods, output envelope times, ten harmonics, and aligned residual. |
+| Self-oscillating low-pass filter | PEAK at 10, CUTOFF at 5, both VCO levels at 0. | Filter period, output envelope times, ten harmonics, and aligned residual. |
+| Brightest note | Both VCOs at their highest range, sawtooth, filters open. | Both VCO periods, output envelope times, ten harmonics, and aligned residual. |
+
+The targets remain 10 ppm for periods, 0.1 percent for envelope times,
+0.1 dB for harmonic levels, and a residual at most -70 dB against the
+note's RMS after period alignment. None has been measured or proved here.
+The measuring code and its required NaN and short-input tests are not written.
+
+## Choice, proof and preview
+
+No reference or preview setting is selected. No proof at half the chosen
+maximum step or trapezoidal cross-check exists. The lab still carries its
+provisional Gear order 2, 2 us options; they are not convergence-approved
+constants. No preview speed-up or -40 dB residual is claimed.
+
+The worker stopped under the brief's scope rule: section parts and device
+cards are off limits. The lead should arrange review of the optical law's
+value and derivative at negative and zero Newton iterates, and then rerun
+the unchanged whole-voice gate before starting the convergence ladder.
+Tighter tolerances were not used to address the failure.
+
+Formatting and workspace Clippy pass. The required debug workspace tests
+with `REQUIRE_NGSPICE=1` finish with 77 tests passing and the whole-voice
+5 ms test failing. The [check record](../work/convergence-start/checks.md)
+links the complete test output. This study is incomplete.

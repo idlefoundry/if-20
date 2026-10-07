@@ -15,6 +15,8 @@ stopped at its first, 5 ms run and did not start its 50 ms run.
 machine, CPU limit, options, run cost and incomplete coverage. `5ms/ngspice.log`
 names `b.x_mvca_photo.bphoto` for all three power-domain errors. The partial
 `5ms/plot0.raw` remains locally and is ignored by Git. Its data are not audio.
+The settings record the base commit before the integration was committed;
+the integration and exact deck are now retained together in commit 71e61d5.
 
 The optical conductance contains `((v(light)+sqrt(v(light)^2+1e-18))/2)^0.7`.
 The derivative requires a power of -0.3. For a negative Newton iterate, the
