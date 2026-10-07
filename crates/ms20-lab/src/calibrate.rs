@@ -459,7 +459,14 @@ fn measured_jobs(
                     let mut result = Vec::new();
                     while let Some(&i) = order.get(next.fetch_add(1, Ordering::Relaxed)) {
                         let (p, trims, key, target) = &inputs[i];
-                        result.push((i, measure(ng, p, trims, *key, *target, &root.join("cache"))));
+                        let reading = measure(ng, p, trims, *key, *target, &root.join("cache"));
+                        if let Ok(f) = &reading {
+                            eprintln!(
+                                "key {key}, ranges {}/{}, main output {:.9} Hz over {} cycles",
+                                p.range_one, p.range_two, f.hz, f.cycles
+                            );
+                        }
+                        result.push((i, reading));
                     }
                     result
                 })
@@ -484,10 +491,6 @@ fn measured_jobs(
             root,
             json!({"panel":p,"trims":trims,"key":key,"nominal_hz":target,"frequency":result}),
         )?;
-        eprintln!(
-            "key {key}, main output {:.9} Hz over {} cycles",
-            result.hz, result.cycles
-        );
         results.push(result);
     }
     Ok(results)
