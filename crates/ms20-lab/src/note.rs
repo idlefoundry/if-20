@@ -84,8 +84,9 @@ pub fn measure(
         "machine": {"hostname": command("hostname", &[])?, "kernel": command("uname", &["-a"])?, "cpu": std::fs::read_to_string("/proc/cpuinfo").map_err(|e| e.to_string())?.lines().find_map(|s| s.strip_prefix("model name").and_then(|s| s.split_once(':')).map(|(_,s)|s.trim().to_owned())).ok_or("missing CPU model")?},
         "settings_source": "git show 2c66ae6:crates/ms20-lab/src/blocks/voice.rs; Controls::default and Trims::default, with key timing measured here",
         "setup": setup, "cables": [], "sections": voice::SECTIONS.iter().map(|s|s.id()).collect::<Vec<_>>(),
-        "omitted_sections": ["noise", "sample-and-hold", "modulation VCA", "wheel"],
-        "omitted_voice_load": "modulation VCA control input on EG1's J15 distribution branch; J15 has no normal contact",
+        "omitted_sections": [],
+        "noise": {"seed": crate::aux::NOISE_SEED, "rate_hz": crate::aux::NOISE_RATE, "standard_deviation_volts": crate::aux::NOISE_STD_VOLTS},
+        "eg1_load": "modulation VCA control input on EG1's J15 distribution branch; J15 has no normal contact",
         "output": "signal_output, the volume wiper; loaded by R42 and R47, 4.7k into virtual grounds; no external load",
         "duration_seconds": duration, "cpu_limit_seconds": cpu_limit,
         "options": voice::OPTIONS, "temperature_celsius": 25, "maximum_step_seconds": 2e-6,
@@ -176,7 +177,7 @@ pub fn execute(out: &Path) -> Result<(), String> {
     // but commit only the decks, logs, settings and exported audio.
     std::fs::write(out.join(".gitignore"), "*.raw\nngspice-bounded.sh\n")
         .map_err(|e| e.to_string())?;
-    let mut summary = json!({"status":"running", "runs":[], "settings_source":"Controls::default() at 2c66ae6", "auxiliary_sections_pending":true});
+    let mut summary = json!({"status":"running", "runs":[], "settings_source":"Controls::default() at 2c66ae6", "auxiliary_sections_pending":false});
     write_json(&out.join("note.json"), &summary)?;
     let result = (|| -> Result<(), String> {
         let mut setup = voice::Setup {
@@ -390,6 +391,6 @@ fn write_timing(path: &Path, summary: &Value) -> Result<(), String> {
             .unwrap_or("The full note and audio measurements completed.")
     )
     .expect("write a string");
-    text.push_str("\nThe output directory retains each exact executable deck, ngspice log and settings.\nThe rawfiles remain locally for diagnosis. KLM-128's noise, sample-and-hold,\nmodulation VCA and wheel are pending transcription; the other twelve sections\njoin as wired. The absent modulation VCA omits its EG1 control-branch load.\nThe headphones' R42 and R47 loads are present.\n");
+    text.push_str("\nThe output directory retains each exact executable deck, ngspice log and settings.\nThe rawfiles remain locally for diagnosis. All sixteen voice sections join as wired,\nincluding KLM-128's noise, sample-and-hold, modulation VCA and wheel.\nThe modulation VCA loads EG1's J15 branch; there is no normal contact.\nThe headphones' R42 and R47 loads are present.\n");
     std::fs::write(path, text).map_err(|e| e.to_string())
 }

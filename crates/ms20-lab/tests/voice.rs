@@ -96,6 +96,10 @@ fn voice_is_typed_once_and_has_only_the_drawn_normals_and_loads() {
     for normal in ["J9.normal", "J15.normal", "J22.normal"] {
         assert!(!deck.contains(normal));
     }
+    for name in ["v_noise_series ", "r_mvca_r22 ", "r_sh_r4 ", "r_wheel_"] {
+        assert!(deck.lines().any(|line| line.starts_with(name)), "{name}");
+    }
+    assert!(!deck.contains("v_absent_white"));
     assert!(!deck.contains("fixture") && !deck.contains("rload") && !deck.contains("vsecondary"));
 }
 

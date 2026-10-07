@@ -1,11 +1,11 @@
 //! The typed voice as wired, with unpatched normals and ideal rails.
-use crate::{audio, models, netlist, pitch, power};
+use crate::{audio, aux, models, netlist, pitch, power};
 use ms20_circuit::{Panel, Trims, circuit, part::Section};
 use plugin_kit_spice::{Ngspice, Plot};
 use serde::{Deserialize, Serialize};
 use std::{fmt::Write, path::Path};
 
-pub const SECTIONS: [Section; 12] = [
+pub const SECTIONS: [Section; 16] = [
     Section::Keyboard,
     Section::Vco1,
     Section::Vco2,
@@ -18,6 +18,10 @@ pub const SECTIONS: [Section; 12] = [
     Section::Eg1,
     Section::Eg2,
     Section::ModulationGenerator,
+    Section::Noise,
+    Section::SampleHold,
+    Section::ModulationVca,
+    Section::Wheel,
 ];
 pub const OPTIONS: &str = ".options method=gear maxord=2";
 pub const SAVED: &[&str] = &[
@@ -99,6 +103,10 @@ impl Default for Setup {
 }
 
 pub fn deck(setup: &Setup) -> Result<String, String> {
+    deck_for_duration(setup, pitch::DURATION)
+}
+
+pub fn deck_for_duration(setup: &Setup, duration: f64) -> Result<String, String> {
     if setup.key != 24
         || !setup.key_on_seconds.is_finite()
         || setup.key_on_seconds <= 1.05e-3
@@ -112,8 +120,7 @@ pub fn deck(setup: &Setup) -> Result<String, String> {
     {
         return Err("voice bench requires key 24, settling, and a 0.5 s hold".into());
     }
-    let mut s =
-        format!("MS-20 typed unpatched voice; auxiliary sections pending\n.temp 25\n{OPTIONS}\n");
+    let mut s = format!("MS-20 typed unpatched whole voice\n.temp 25\n{OPTIONS}\n");
     s.push_str(&models::library());
     for (rail, volts) in circuit::RAILS {
         writeln!(s, "v_rail_{rail} {rail} 0 {volts}").expect("write a string");
@@ -148,9 +155,9 @@ pub fn deck(setup: &Setup) -> Result<String, String> {
             .expect("write a string");
         }
     }
-    // The unselected white-noise selector branch has no voice load. No
-    // artificial load is added to EG1's open J15 distribution branch.
-    s.push_str("v_absent_white white 0 0\n");
+    // J15 has no normal contact: the drawn EG1 distribution branch and
+    // modulation VCA control input share eg1_mvca directly.
+    s.push_str(&aux::noise_voltage(duration)?);
     writeln!(
         s,
         ".save {}",
@@ -236,7 +243,7 @@ pub fn run(
     let ng = bounded(ng, work, cpu_seconds)?;
     let analysis = format!("tran 2u {duration:.12e} 0 2u\nrusage all");
     let mut plots = ng
-        .run(&deck(setup)?, &[&analysis], work)
+        .run(&deck_for_duration(setup, duration)?, &[&analysis], work)
         .map_err(|e| e.to_string())?;
     if plots.len() != 1 {
         return Err("missing or extra voice transient".into());
