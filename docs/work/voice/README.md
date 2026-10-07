@@ -1,13 +1,63 @@
-# The typed voice's first run
+# The typed voice's first note
 
-Made on omarchy with ngspice 47, on 2026-10-07. This directory records a
-startup failure. No WAV or output pitch and envelope measurement exists.
-The simulator finished both prefixes; the note command's startup guard failed.
+Made on omarchy with ngspice 47 on 2026-10-07, from the twelve typed voice
+sections. This is an uncalibrated first note at default solver tolerances,
+not the later convergence study or reference set. KLM-128's noise,
+sample-and-hold, modulation VCA and wheel are still pending. The phones'
+two 4.7k input loads are present; there is no external output load.
 
-`note.json` collects the settings, costs and observed keyboard CV and ramps.
-`5ms/` and `50ms/` retain the exact executable decks, logs and settings. Their
-native binary rawfiles remain locally and are ignored by Git. `timing.md` is
-the command's timing record; `../../circuit/timing.md` adds the interpretation.
+`voice.wav` is the volume wiper in volts: mono 96 kHz, 32-bit IEEE float,
+where 1.0 is 1 V. `voice-listen.wav` removes the mean DC and applies 5 ms
+fades at both ends, without normalising. Both files have 53984 frames and
+last 0.562333 s, including the previous-note release before the new key press.
+The native simulation continues to 1.550004 s to verify the release cutoff
+remains below its threshold. Native rawfiles are retained locally, ignored
+by Git. The exact decks, logs and settings are in `5ms/`, `50ms/` and `full/`.
+`note.json` collects every setting, the machine, costs and measurements.
+The earlier unpressed-key failure is retained in `../voice-unpressed/`.
+
+D23 starts the operating point with key 24 held. Its release begins at 10 us
+and finishes at 20 us, with no .ic or UIC. Both VCOs start without current
+kicks, and MG has no kick. A VCO kick is permitted only if its last 10 ms
+after release stay within 1 uV; neither needs one here. The key is pressed
+again at 50.004 ms, held for 0.5 s, then released with a 10 us contact edge.
+
+VCO1 first meets the ten-cycle period limit at 23.751 ms, and VCO2 at
+22.132 ms. Period deviation from the ten-cycle mean and cycle-to-cycle
+change must both be within 0.1 percent. Their last startup windows'
+cycle-to-cycle changes are 0.01684 and 0.01915 percent.
+Every EG1 output settles at 32.687 ms and is confirmed at 42.687 ms;
+every EG2 output settles at 20.419 ms and is confirmed at 30.419 ms.
+Settling means remaining within 0.1 percent of the released excursion,
+with a 1 uV floor, about its measured final plateau for 10 ms. EG1's and
+EG2's released outputs have nonzero plateaus, retained in the JSON.
+The full run independently confirms these same times before its key press.
+
+The output pitch is about 551.286 Hz by normalised autocorrelation, with
+correlation 0.999801. VCO1 and VCO2 are 551.892 and 551.118 Hz over
+0.250004 to 0.500004 s. Two detuned oscillators do not give one exact
+repeating period. The earlier mean-crossing estimate of 949.359 Hz
+counted extra waveform crossings and is retained only as a rejected
+diagnostic. The periodic estimator passes the complex-wave regression test.
+
+The output envelope uses centred one-period RMS, subtracting each window's
+mean, with 1.8125 ms resolution. Its 10 to 90 percent attack is 5.009 ms;
+the first 10 percent crossing is 14.960 ms after key press. Its decay from
+the peak to within 10 percent of the sustain excursion is 56.813 ms.
+The sustained RMS is 4.414 percent of the onset peak, despite SUSTAIN at 1.
+That is measured behaviour of the present circuit and models, not a level
+correction. Release from 90 to 10 percent is 1.940 ms; it remains 60 dB
+below the note's peak RMS from 12.329 ms after key-off. The threshold is
+49.020 uV RMS. Electrical envelope timing faster than one carrier period
+cannot be resolved precisely by this output measurement.
+
+The only solver options are Gear order 2 and a 2 us maximum step, at
+25 degrees Celsius. Each prefix has a 120 CPU second cap. The full run's
+cap is 2023 CPU seconds, four times the 50 ms measured rate times its
+requested duration, plus 30 CPU seconds. The full run takes 462.433 CPU
+seconds, or 298.343 CPU seconds per simulated second with the VCOs active.
+It accepts 1063686 points and finishes without a simulator error.
+The timing record distinguishes simulated duration from exported duration.
 
 The patch is `Controls::default()` at `2c66ae6`, rather than a newly inferred
 owner's-manual patch. Positions are electrical fractions, with no taper law.
@@ -33,35 +83,21 @@ convention at 1 to 8 V in the 8 foot VCO range, and 500 Hz filters at cutoff
 0.5 and peak 1. Key 24's earlier intended output pitch was 523.251 Hz; that
 intention is unverified here.
 
-The freely computed operating point has the key unpressed. The prefixes put
-the next key press at 10 s so that all their data precede the note. The hold
-is 0.5 s with 10 us contact edges. VCO1, VCO2 and MG receive 1 uA kicks at
-1.02 ms, with 10 us rise, plateau and fall. No .ic or UIC is present. The
-only solver choices are Gear order 2 and a 2 us maximum step, at 25 degrees
-Celsius. All other tolerances are ngspice's defaults. Each prefix is bounded
-by `ulimit -t 120`, inside the kit's slot and shared timing lock.
-
 Run `CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR=target ionice -c3 cargo run -p ms20-lab
---release -- note <new-out-dir>` from this worktree at nice 19. It writes its
-settings and logs before reporting a failure. A successful startup would press
-the key at 60 ms, hold 0.5 s, simulate up to 1 s after release, then export
-through the first sustained fall of 60 dB or the time limit. Its full-note CPU
-bound is four times the 50 ms measured rate times the requested duration, plus
-30 CPU seconds, with a 120 CPU second floor. No full-note path was run here.
+--release -- note <new-out-dir>` from this worktree at nice 19. It measures
+the prefixes, proves both settling conditions, runs the note and writes the
+WAVs, JSON and timing record. `note-analyse <out-dir>` reuses a locally
+retained full rawfile to run the same validation, measurements and export
+without another simulation. Pitch analysis added in commit 9d44c0a leaves both WAVs byte-identical
+to the initial export at simulation commit 5787d4b. The current timing
+record is generated by commit f70ad60.
 
-The WAV path reuses the earlier linear interpolation at 768 kHz and 513-tap
-Blackman low-pass at 44 kHz, producing mono 96 kHz 32-bit float samples where
-1.0 is 1 V. The listening path removes the mean DC and adds 5 ms end fades,
-without normalising. Output pitch uses rising mean crossings; both VCO ramps
-are also measured separately. The output envelope uses one-period centred RMS
-with each window's mean removed. Its timing resolution is one carrier period;
-with sustain at 1, a separate decay may not be resolved. These measurement
-paths pass the known-carrier synthetic test, but have no live note result.
-
-`typed_voice_joins_and_runs_five_ms` exercises the actual joined voice.
+`typed_voice_joins_and_runs_five_ms` runs the actual joined voice.
 `voice_validation_rejects_nan_short_missing_coarse_and_wrong_rails` and
-`voice_runner_fails_on_missing_ngspice` enforce the failure guards.
-`startup_requires_five_steady_cycles_and_rejects_stopped_or_invalid_ramps`
-enforces the startup requirement; the full note does not bypass it.
-`output_pitch_and_envelope_recover_a_known_modulated_carrier` checks the
-measurement path against a 500 Hz carrier with a known envelope.
+`voice_runner_fails_on_missing_ngspice` enforce its failure guards.
+`startup_requires_ten_cycles_within_point_one_percent_and_rejects_invalid_ramps`
+and `both_envelopes_must_settle_before_the_second_key_press` enforce D23.
+`periodic_pitch_recovers_a_complex_wave_with_extra_mean_crossings` rejects
+using extra crossings as the fundamental.
+`output_pitch_and_envelope_recover_a_known_modulated_carrier` checks
+pitch and envelope against an independent 500 Hz test signal.

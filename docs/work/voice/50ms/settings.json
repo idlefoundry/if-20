@@ -1,6 +1,6 @@
 {
-  "created_utc": "2026-10-07T05:43:53Z",
-  "commit": "bbbedb2962ea8a7e77be50dc2e394f6cf8b86a1e",
+  "created_utc": "2026-10-07T05:56:02Z",
+  "commit": "5787d4b81d42cab0e8801b42699fe6a1cb863ca2",
   "ngspice": "ngspice-47",
   "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
   "machine": {
@@ -75,7 +75,11 @@
     },
     "key": 24,
     "key_on_seconds": 10.0,
-    "key_duration_seconds": 0.5
+    "key_duration_seconds": 0.5,
+    "vco_kick_seconds": [
+      null,
+      null
+    ]
   },
   "cables": [],
   "sections": [
@@ -105,18 +109,21 @@
   "options": ".options method=gear maxord=2",
   "temperature_celsius": 25,
   "maximum_step_seconds": 2e-6,
-  "initial_state": "ngspice operating point; no .ic or UIC",
+  "initial_state": "D23: operating point with the note's key held; release begins at 10 us and completes at 20 us; no .ic or UIC",
   "startup_kicks": {
     "amplitude_amperes": 1e-6,
-    "start_seconds": 0.00102,
+    "vco_start_seconds": [
+      null,
+      null
+    ],
     "rise_seconds": 0.00001,
     "plateau_seconds": 0.00001,
     "fall_seconds": 0.00001,
     "nodes": [
       "vco1_ramp",
-      "vco2_ramp",
-      "mg_integration_sum"
-    ]
+      "vco2_ramp"
+    ],
+    "mg_kick": false
   },
   "ideal_rails_volts": {
     "vp": 15,
@@ -125,39 +132,39 @@
   },
   "sample_rate_hz": 96000,
   "volts_per_sample_unit": 1,
-  "uptime_before": "01:43:53 up 6 days, 12:27,  5 users,  load average: 9.68, 8.50, 7.57",
+  "uptime_before": "01:56:02 up 6 days, 12:39,  5 users,  load average: 4.00, 5.37, 6.53",
   "status": "complete",
-  "wall_seconds": 5.630384179,
-  "uptime_after": "01:43:59 up 6 days, 12:27,  5 users,  load average: 10.27, 8.64, 7.62",
+  "wall_seconds": 16.115342043,
+  "uptime_after": "01:56:18 up 6 days, 12:39,  5 users,  load average: 5.46, 5.61, 6.59",
   "ngspice_statistics": {
-    "Total elapsed time (seconds)": 5.6,
-    "Number of lines in the deck": 1105.0,
-    "Netlist loading time": 0.00127947,
-    "Subckt and Param expansion time": 0.00238198,
-    "Netlist parsing time": 0.00190274,
+    "Total elapsed time (seconds)": 16.074,
+    "Number of lines in the deck": 1102.0,
+    "Netlist loading time": 0.00125551,
+    "Subckt and Param expansion time": 0.00218314,
+    "Netlist parsing time": 0.00173364,
     "Nominal temperature": 27.0,
     "Operating temperature": 25.0,
-    "Total iterations": 51332.0,
-    "Transient iterations": 50374.0,
+    "Total iterations": 175691.0,
+    "Transient iterations": 173757.0,
     "Circuit Equations": 550.0,
     "Circuit original non-zeroes": 2086.0,
     "Circuit fill-in non-zeroes": 752.0,
     "Circuit total non-zeroes": 0.0,
-    "Transient timepoints": 25061.0,
-    "Accepted timepoints": 25044.0,
-    "Rejected timepoints": 17.0,
-    "Total analysis time (seconds)": 5.59354,
-    "Matrix load time": 3.23223,
+    "Transient timepoints": 40568.0,
+    "Accepted timepoints": 35633.0,
+    "Rejected timepoints": 4935.0,
+    "Total analysis time (seconds)": 16.0682,
+    "Matrix load time": 10.732,
     "Matrix synchronize time": 0.0,
-    "Matrix reorder time": 0.00104107,
-    "Matrix factor time": 0.532546,
-    "Matrix solve time": 0.210929,
-    "Transient analysis time": 5.51542,
-    "Transient load time": 3.17275,
+    "Matrix reorder time": 0.00105465,
+    "Matrix factor time": 1.72222,
+    "Matrix solve time": 0.730639,
+    "Transient analysis time": 15.9181,
+    "Transient load time": 10.6162,
     "Transient sync time": 0.0,
-    "Transient factor time": 0.523428,
-    "Transient solve time": 0.207053,
-    "Transient trunc time": 0.417802,
+    "Transient factor time": 1.70432,
+    "Transient solve time": 0.722704,
+    "Transient trunc time": 0.674527,
     "Transient iterations for the last time point": 0.0,
     "AC analysis time": 0.0,
     "AC load time": 0.0,
@@ -165,56 +172,56 @@
     "AC factor time": 0.0,
     "AC solve time": 0.0
   },
-  "analysis_cpu_seconds": 5.59354,
-  "accepted_timepoints": 25044.0,
-  "cpu_seconds_per_audio_second": 111.87079999999999,
+  "analysis_cpu_seconds": 16.0682,
+  "accepted_timepoints": 35633.0,
+  "cpu_seconds_per_audio_second": 321.364,
   "time_steps": {
-    "saved_points": 25044,
-    "saved_steps": 25043,
+    "saved_points": 35633,
+    "saved_steps": 35632,
     "reached_seconds": 0.05,
     "smallest_steps": [
       {
-        "step_seconds": 2e-8,
-        "at_seconds": 0.0
+        "step_seconds": 6.7999147979058705e-12,
+        "at_seconds": 0.029188909247097994
       },
       {
-        "step_seconds": 2e-8,
-        "at_seconds": 2e-8
+        "step_seconds": 8.267622697566424e-12,
+        "at_seconds": 0.016500796022942514
       },
       {
-        "step_seconds": 4e-8,
-        "at_seconds": 4e-8
+        "step_seconds": 1.3599829595811741e-11,
+        "at_seconds": 0.02918890925389791
       },
       {
-        "step_seconds": 8e-8,
-        "at_seconds": 8e-8
+        "step_seconds": 1.6535245395132847e-11,
+        "at_seconds": 0.016500796031210137
       },
       {
-        "step_seconds": 1.1731510454705482e-7,
-        "at_seconds": 0.00103
+        "step_seconds": 2.7199659191623482e-11,
+        "at_seconds": 0.029188909267497738
       },
       {
-        "step_seconds": 1.6e-7,
-        "at_seconds": 1.6e-7
+        "step_seconds": 3.3070490790265694e-11,
+        "at_seconds": 0.016500796047745382
       },
       {
-        "step_seconds": 1.9999999999989644e-7,
-        "at_seconds": 0.00102
+        "step_seconds": 4.285273524917699e-11,
+        "at_seconds": 0.011063560453774735
       },
       {
-        "step_seconds": 1.9999999999989644e-7,
-        "at_seconds": 0.0010400000000000001
+        "step_seconds": 4.4403244969792866e-11,
+        "at_seconds": 0.045501897982796684
       },
       {
-        "step_seconds": 1.9999999999989644e-7,
-        "at_seconds": 0.0010500000000000002
+        "step_seconds": 4.7633577637817837e-11,
+        "at_seconds": 0.043913266662224004
       },
       {
-        "step_seconds": 2.040681420848161e-7,
-        "at_seconds": 0.0010210498600866222
+        "step_seconds": 4.8783976858146616e-11,
+        "at_seconds": 0.040064291142118284
       }
     ],
-    "median_seconds": 2.0000000000002655e-6,
+    "median_seconds": 1.9999999999985307e-6,
     "maximum_seconds": 2.000000000002e-6
   }
 }

@@ -696,10 +696,7 @@ d_mg_led1 mg_led_anode vn DLED $ LED1
 r_mg_r145 mg_pulse_diode mg_pulse 4.3e3 $ R145
 r_mg_r146 mg_pulse 0 2.7e3 $ R146
 r_mg_r152 mg_inverted_square mg_led_anode 4.7e3 $ R152
-v_note_key key_pressed 0 PWL(0 0 1.000000000000e1 0 1.000001000000e1 5 1.050000000000e1 5 1.050001000000e1 0)
-i_note_vco1_kick 0 vco1_ramp PWL(0 0 1.02m 0 1.03m 1u 1.04m 1u 1.05m 0)
-i_note_vco2_kick 0 vco2_ramp PWL(0 0 1.02m 0 1.03m 1u 1.04m 1u 1.05m 0)
-i_note_mg_kick 0 mg_integration_sum PWL(0 0 1.02m 0 1.03m 1u 1.04m 1u 1.05m 0)
+v_note_key key_pressed 0 PWL(0 5 10u 5 20u 0 1.000000000000e1 0 1.000001000000e1 5 1.050000000000e1 5 1.050001000000e1 0)
 v_absent_white white 0 0
 .save v(vp) v(vn) v(raw) v(keyboard_cv) v(keyboard_trigger) v(keyboard_normal_trigger) v(vco1_cv) v(vco2_cv) v(vco1_ramp) v(vco2_ramp) v(wave1) v(wave2) v(mixed) v(exp_control) v(to_vcf) v(hp_out) v(lp_out) v(filter_negative) v(signal_output) v(eg1_trigger) v(eg1_reverse) v(eg1_negative) v(eg1_vco) v(eg1_j12) v(eg1_mvca) v(eg2_trigger) v(eg2_vca) v(eg2_vcf) v(eg2_reverse) v(mg_triangle) v(mg_pulse)
 .control
