@@ -1,0 +1,4 @@
+*.raw
+ngspice-bounded.sh
+ngspice-accounting.sh
+__pycache__/
