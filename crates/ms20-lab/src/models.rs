@@ -239,11 +239,14 @@ pub fn library() -> String {
             n=m.name,refv=m.reference_above_vn,r=m.rleg,k=m.coupling,amp=m.opamp.name).expect("write a string");
     }
     let p = dv::HTV_PHOTO;
+    // The light term's floor of 1e-12 keeps the power law's derivative finite where a negative
+    // Newton iterate cancels the smoothing to exactly zero (0^-0.3 stopped the joined voice at
+    // 22 us); it adds about 1e-12 S, a hundredth of the cell's dark conductance (D26).
     writeln!(
         s,
         ".subckt {n} an cat p1 p2\nVsense an led 0\nDled led cat {led}\n\
         Blight 0 light I={{(max(i(Vsense),0)/{i:e}-v(light))/{tau:e}}}\nClight light 0 1\n\
-        Bphoto p1 p2 I={{v(p1,p2)*(1/{dark:e}+((v(light)+sqrt(v(light)^2+1e-18))/2)^{exp}/ {lit:e})}}\n.ends {n}",
+        Bphoto p1 p2 I={{v(p1,p2)*(1/{dark:e}+((v(light)+sqrt(v(light)^2+1e-18))/2+1e-12)^{exp}/ {lit:e})}}\n.ends {n}",
         n = p.name,
         led = p.led.name,
         i = p.reference_i,
