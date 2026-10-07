@@ -168,12 +168,22 @@ The midpoint halving relative errors, from low to high, are −0.000961564,
 −0.000754249 and +0.000384579. All are inside the specified 0.1 percent bound;
 the low pair uses 96.16 percent of it. These tolerances admit nonzero errors.
 
-VCO1's first high/low pair now meets both endpoint targets. VR1 is
-0.17094121594283512 and VR2 is 0.30824434703931314. C-1 measures 130.809034 Hz
-(−0.049618 cents) and C-4 measures 1046.356937 Hz (−0.240427 cents), each over
-23 cycles. Maximum period spreads are 0.000044834 and 0.000331719. Intermediate
-Cs, other ranges, VCO2 and the filters remain pending; these are candidate
-positions, not adopted factory defaults.
+After the first pitch/keyboard pass, both VCOs meet all four 8′ targets.
+The keyboard screws remain at 0.5: their largest halving error is 0.0960852
+percent. VR1 is 0.17094121594283512 and VR2 is 0.30824434703931314. These are
+candidate positions until the confirming pass, filters and other scales pass.
+
+| Key | VCO1 output | VCO1 error | VCO2 output | VCO2 error |
+|---|---|---|---|---|
+| C-1. | 130.810504 Hz. | −0.030152 cents. | 130.793968 Hz. | −0.249015 cents. |
+| C-2. | 261.750302 Hz. | +0.825213 cents. | 261.720738 Hz. | +0.629666 cents. |
+| C-3. | 523.660257 Hz. | +1.353111 cents. | 523.619344 Hz. | +1.217848 cents. |
+| C-4. | 1046.393376 Hz. | −0.180139 cents. | 1046.510992 Hz. | +0.014443 cents. |
+
+Each reading covers 23 cycles. The largest relative period spread is
+0.000259645. Entering 7-4 with the pitch adjustments made and both filter
+screws at 0.5, the high-pass output is 789.794623 Hz over 37 cycles. Its
+adjustment and the remaining procedures are still running.
 
 `calibration_period_requires_twenty_steady_output_cycles_and_valid_complete_data`,
 `electrical_trim_solver_fails_closed_and_finds_a_bracketed_target`,

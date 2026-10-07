@@ -23,10 +23,11 @@ timestamp. No simulator tolerance, part value or model was changed.
 Midpoint baselines are VCO1 C-1 at 141.838067 Hz and C-4 at 1132.740345 Hz;
 VCO2 C-1 is 145.965211 Hz and C-4 is 1165.124557 Hz. The keyboard's worst
 halving error is 0.0961564 percent, inside 0.1 percent at midpoint positions.
-VCO1's first endpoint adjustment uses VR1 at 0.17094121594283512 and VR2 at
-0.30824434703931314: 130.809034 Hz and 1046.356937 Hz, errors of -0.049618 and
--0.240427 cents. VCO2, intermediate Cs, other scales and filters remain pending.
-Section 7-1 cites the existing power check. Candidate positions are not adopted.
+Both VCOs pass every C at 8 feet after the first ordered pitch/keyboard pass;
+the largest errors are +1.353111 cents for VCO1 and +1.217848 for VCO2.
+The keyboard screws remain at 0.5; its largest error is 0.0960852 percent.
+The high-pass starts at 789.794623 Hz. Filters, other scales and the confirming
+pass remain pending. Section 7-1 cites power.md. No candidate is adopted.
 
 The debug workspace suite passed with REQUIRE_NGSPICE=1: 83 passed and one
 ignored. Formatting and workspace Clippy with warnings denied passed. The added
