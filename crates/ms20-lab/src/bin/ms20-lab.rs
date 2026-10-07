@@ -17,6 +17,7 @@ fn execute() -> Result<(), String> {
         .collect::<Vec<_>>()
         .as_slice()
     {
+        ["jacks"] => print!("{}", ms20_lab::patches::jack_table()),
         ["parts", "power"] => print!("{}", netlist::parts_table(&parts(C23::Drawing))?),
         ["parts", name] => {
             let section = Section::ALL

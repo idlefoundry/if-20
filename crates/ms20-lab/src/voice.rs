@@ -1,5 +1,5 @@
 //! The typed voice as wired, with unpatched normals and ideal rails.
-use crate::{audio, models, netlist, pitch, power};
+use crate::{audio, aux, models, netlist, patches, pitch, power};
 use ms20_circuit::{Panel, Trims, circuit, part::Section};
 use plugin_kit_spice::{Ngspice, Plot};
 use serde::{Deserialize, Serialize};
@@ -23,26 +23,29 @@ pub const SECTIONS: [Section; 13] = [
     Section::ModulationVca,
 ];
 
-/// Endpoint sections for connectivity selection. Jack wiring and switched
-/// normal removal belong to the later documented-patch netlist builder.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
-pub struct Cable {
-    pub ends: [Section; 2],
-}
+pub use patches::Cable;
 
 /// Include the plain voice and every section reachable through patch cables.
 /// A cable between two otherwise disconnected modules does not join the voice.
 /// Ideal rails and ground never make a section reachable (D4 and D29).
 pub fn sections(cables: &[Cable]) -> Result<Vec<Section>, String> {
-    if cables.iter().any(|c| c.ends.contains(&Section::Power)) {
-        return Err("the voice's ideal rails cannot be patched to the supply section".into());
-    }
+    sections_for_panel(&Panel::default(), cables)
+}
+
+pub fn sections_for_panel(panel: &Panel, cables: &[Cable]) -> Result<Vec<Section>, String> {
+    patches::validate_cables(cables)?;
     let mut selected = SECTIONS.to_vec();
+    if panel.waveform_one == ms20_circuit::panel::WaveformOne::Noise {
+        selected.push(Section::Noise);
+    }
     loop {
         let previous = selected.len();
         for cable in cables {
-            if cable.ends.iter().any(|s| selected.contains(s)) {
-                for section in cable.ends {
+            let ends = cable
+                .ends
+                .map(|j| j.info().section.expect("validated jack"));
+            if ends.iter().any(|s| selected.contains(s)) {
+                for section in ends {
                     if !selected.contains(&section) {
                         selected.push(section);
                     }
@@ -129,6 +132,10 @@ pub fn deck(setup: &Setup) -> Result<String, String> {
 }
 
 pub fn deck_for_duration(setup: &Setup, duration: f64) -> Result<String, String> {
+    deck_with_cables(setup, duration, &[])
+}
+
+pub fn deck_with_cables(setup: &Setup, duration: f64, cables: &[Cable]) -> Result<String, String> {
     if setup.key > 36
         || !setup.key_on_seconds.is_finite()
         || setup.key_on_seconds <= PREVIOUS_NOTE_RELEASED + 1e-3
@@ -147,8 +154,9 @@ pub fn deck_for_duration(setup: &Setup, duration: f64) -> Result<String, String>
     for (rail, volts) in circuit::RAILS {
         writeln!(s, "v_rail_{rail} {rail} 0 {volts}").expect("write a string");
     }
-    for section in sections(&[])? {
-        let parts = if section == Section::Keyboard && setup.key != 24 {
+    let selected = sections_for_panel(&setup.panel, cables)?;
+    for &section in &selected {
+        let mut parts = if section == Section::Keyboard && setup.key != 24 {
             let mut parts = circuit::keyboard::parts_for_keys(
                 &setup.panel,
                 &setup.trims,
@@ -164,7 +172,12 @@ pub fn deck_for_duration(setup: &Setup, duration: f64) -> Result<String, String>
         } else {
             circuit::section(section, &setup.panel, &setup.trims)?
         };
+        parts.retain(|p| !patches::opened_normal(cables, section, &p.refdes));
         s.push_str(&netlist::elements(&parts)?);
+    }
+    s.push_str(&patches::cable_elements(cables, &selected)?);
+    if selected.contains(&Section::Noise) {
+        s.push_str(&aux::noise_voltage(duration)?);
     }
     let on = setup.key_on_seconds;
     let off = on + setup.key_duration_seconds;
