@@ -1,0 +1,95 @@
+{
+  "machine": "omarchy",
+  "ngspice": "ngspice-47",
+  "reviewed_source": "target/aux-runs/25511967aa7358e5cc616e31fda91ffd943f36b490c5205658c056f709f573d0/circuit.cir",
+  "duration_seconds": 2.0,
+  "maximum_step_seconds": 5e-6,
+  "cpu_limit_seconds": 600,
+  "wall_seconds": 428.287418354,
+  "child_cpu_user_system": "307.086 1.239\n",
+  "statistics": {
+    "Total elapsed time (seconds)": 328.806,
+    "Number of lines in the deck": 480.0,
+    "Netlist loading time": 0.00057605,
+    "Subckt and Param expansion time": 0.000742021,
+    "Netlist parsing time": 0.000563271,
+    "Nominal temperature": 27.0,
+    "Operating temperature": 25.0,
+    "Total iterations": 11596275.0,
+    "Transient iterations": 11593861.0,
+    "Circuit Equations": 144.0,
+    "Circuit original non-zeroes": 532.0,
+    "Circuit fill-in non-zeroes": 90.0,
+    "Circuit total non-zeroes": 0.0,
+    "Transient timepoints": 2191142.0,
+    "Accepted timepoints": 1691024.0,
+    "Rejected timepoints": 500118.0,
+    "Total analysis time (seconds)": 328.799,
+    "Matrix load time": 242.016,
+    "Matrix synchronize time": 0.0,
+    "Matrix reorder time": 0.00015678,
+    "Matrix factor time": 19.4503,
+    "Matrix solve time": 11.7706,
+    "Transient analysis time": 328.747,
+    "Transient load time": 241.971,
+    "Transient sync time": 0.0,
+    "Transient factor time": 19.447,
+    "Transient solve time": 11.7685,
+    "Transient trunc time": 9.22467,
+    "Transient iterations for the last time point": 0.0,
+    "AC analysis time": 0.0,
+    "AC load time": 0.0,
+    "AC sync time": 0.0,
+    "AC factor time": 0.0,
+    "AC solve time": 0.0
+  },
+  "steps": {
+    "saved_points": 1691024,
+    "saved_steps": 1691023,
+    "reached_seconds": 2.0,
+    "smallest_steps": [
+      {
+        "step_seconds": 7.156697456878192e-11,
+        "at_seconds": 1.924523594367777
+      },
+      {
+        "step_seconds": 7.158462711487346e-11,
+        "at_seconds": 0.31321946383662114
+      },
+      {
+        "step_seconds": 7.200029461529311e-11,
+        "at_seconds": 0.3071323186758105
+      },
+      {
+        "step_seconds": 7.208833530114589e-11,
+        "at_seconds": 1.409740983692545
+      },
+      {
+        "step_seconds": 7.378464506047067e-11,
+        "at_seconds": 0.7680023898365965
+      },
+      {
+        "step_seconds": 7.378614386155391e-11,
+        "at_seconds": 0.4297415188200486
+      },
+      {
+        "step_seconds": 7.522360512268733e-11,
+        "at_seconds": 1.4723492490630943
+      },
+      {
+        "step_seconds": 7.582645622505879e-11,
+        "at_seconds": 1.24539337413208
+      },
+      {
+        "step_seconds": 7.608602636821615e-11,
+        "at_seconds": 1.3914803317357007
+      },
+      {
+        "step_seconds": 7.629386011842598e-11,
+        "at_seconds": 1.0010441827740113
+      }
+    ],
+    "median_seconds": 4.291991151372798e-8,
+    "maximum_seconds": 5.000000000032756e-6
+  }
+}

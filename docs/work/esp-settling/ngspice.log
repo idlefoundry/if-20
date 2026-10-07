@@ -1,0 +1,190 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: ms-20 isolated typed esp measurements
+
+Doing analysis at TEMP = 25.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+Note: Starting dynamic gmin stepping
+Warning: Dynamic gmin stepping failed
+Note: Starting true gmin stepping
+Warning: True gmin stepping failed
+Note: Starting source stepping
+Note: Source stepping completed
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vp                                          15
+vn                                         -15
+raw                                         18
+esp_input                                    0
+esp_preamp_feed                    2.62855e-09
+esp_coupling_mid                   6.00027e-07
+esp_first_sum                      6.00027e-07
+esp_first                           -0.0599982
+x_esp_ic7_a.x                       -0.0600027
+x_esp_ic7_a.internal                -0.0600027
+esp_second_sum                     1.38338e-07
+x_esp_ic7_b.x                       -0.0138338
+x_esp_ic7_b.internal                -0.0138338
+esp_amplifier                       -0.0131999
+esp_second_feed                    1.38338e-07
+esp_amplifier_out                   -0.0014429
+esp_hp_feed                        -0.00785706
+esp_hp_mid                          0.00611994
+esp_hp_plus                            0.00612
+esp_hp_feedback_r                   0.00611994
+esp_hp_out                          0.00611994
+esp_hp_ground_r                          0.006
+x_esp_ic6_a.x                       0.00611094
+x_esp_ic6_a.internal                0.00611094
+esp_lp_one_before                   0.00623994
+esp_lp_one_mid                      0.00623994
+esp_lp_one_after                    0.00623995
+esp_lp_one_plus                     0.00635995
+esp_lp_one                          0.00635989
+x_esp_ic6_b.x                       0.00635089
+x_esp_ic6_b.internal                0.00635089
+esp_lp_two_before                   0.00647989
+esp_lp_two_mid                      0.00647989
+esp_lp_two_after                     0.0064799
+esp_lp_two_plus                      0.0065999
+esp_lp_two                          0.00659983
+x_esp_ic5_a.x                       0.00663243
+x_esp_ic5_a.internal                0.00663243
+esp_filter_out                      0.00140311
+esp_rectifier                       0.00130761
+esp_peak                            0.00130815
+esp_envelope_sum                    0.00130814
+x_esp_ic1_a.x                       0.00106025
+x_esp_ic1_a.internal                0.00106025
+esp_envelope_raw                   -0.00338372
+esp_threshold                          7.95575
+x_esp_ic1_b.x                          13.9969
+x_esp_ic1_b.internal                   13.9969
+esp_trigger_drive                      13.8521
+esp_trigger_diode                       13.214
+esp_trigger_led_cathode                13.9312
+esp_peak_led_cathode                   14.7693
+esp_peak_collector                     14.7693
+esp_peak_base                         -6.00203
+esp_envelope_out                   -0.00169186
+esp_threshold_top                      14.1334
+esp_threshold_bottom                   1.09347
+esp_threshold_wiper                    7.76097
+esp_trigger_out                        5.09683
+esp_zero_minus                      0.00684983
+esp_zero_plus                         0.064961
+esp_zero_out                           14.3509
+esp_inverted_out                      -14.8889
+esp_edge_one                               -15
+esp_edge_two                               -15
+esp_edge_one_diode                         -15
+esp_fv_base                                -15
+esp_edge_two_diode                         -15
+esp_fv_storage                        -12.1994
+esp_fv_pulse                          -14.9199
+esp_fv_threshold                      -14.1265
+esp_fv_trim_mid                        -14.393
+esp_fv_reference                      -14.9261
+esp_logic_input                        5.43378
+x_esp_ic2_a.s                              -15
+x_esp_ic2_b.s                              -14
+x_esp_ic2_c.s                              -14
+x_esp_ic2_d.s                              -14
+x_esp_ic4_a.gate                       5.43378
+esp_logic_2                            13.8367
+x_esp_ic4_b.gate                       13.8367
+esp_logic_4                         6.7594e-09
+x_esp_ic4_c.gate                    6.7594e-09
+esp_logic_6                                 15
+x_esp_ic4_d.gate                            15
+esp_logic_8                        6.17695e-09
+x_esp_ic4_e.gate                   6.17695e-09
+esp_logic_10                                15
+x_esp_ic4_f.gate                            15
+esp_logic_12                       -1.0286e-08
+esp_cv_before                     -6.60286e-07
+esp_cv_mid                        -7.16029e-06
+esp_cv_after                      -1.36603e-05
+esp_cv_plus                       -1.43103e-05
+esp_cv_drive                      -1.43102e-05
+x_esp_ic3.reference                        -14
+esp_cv_null1                          -14.2577
+esp_cv_null5                          -14.2577
+x_esp_ic3.effective               -1.43103e-05
+x_esp_ic3.xmain.x                 -1.43989e-05
+x_esp_ic3.xmain.internal          -1.43989e-05
+esp_cv_null_wiper                     -14.5155
+esp_cv_top                        -1.37238e-05
+esp_cv_bottom                     -1.24762e-06
+esp_cv_out                        -1.37237e-05
+b.x_esp_ic3.boffset#branch            -6.5e-11
+b.x_esp_ic3.breference#branch     -0.000103093
+e.x_esp_ic3.xmain.eo#branch        1.18262e-09
+e.x_esp_ic1_b.eo#branch            -0.00192986
+e.x_esp_ic1_a.eo#branch           -5.92529e-05
+e.x_esp_ic5_a.eo#branch           -4.34672e-07
+e.x_esp_ic6_b.eo#branch                1.2e-07
+e.x_esp_ic6_a.eo#branch                1.2e-07
+e.x_esp_ic7_b.eo#branch            8.45201e-06
+e.x_esp_ic7_a.eo#branch            5.99988e-08
+v_fixture_signal#branch             1.1948e-12
+v_rail_raw#branch                            0
+v_rail_vn#branch                    0.00721542
+v_rail_vp#branch                    -0.0116834
+
+
+No. of Data Rows : 1691024
+Total elapsed time (seconds) = 328.806 
+Total DRAM available = 63158.801 MB.
+DRAM currently available = 3966.957 MB.
+Maximum ngspice program size =  351.902 MB.
+Current ngspice program size =  337.086 MB.
+
+Shared ngspice pages =   11.090 MB.
+Text (code) pages =    5.996 MB.
+Stack = 0 bytes.
+Library pages =  326.168 MB.
+
+Number of lines in the deck = 480
+Netlist loading time = 0.00057605
+Subckt and Param expansion time = 0.000742021
+Netlist parsing time = 0.000563271
+
+Nominal temperature = 27
+Operating temperature = 25
+Total iterations = 11596275
+Transient iterations = 11593861
+Circuit Equations = 144
+Circuit original non-zeroes = 532
+Circuit fill-in non-zeroes = 90
+Circuit total non-zeroes = 0
+Transient timepoints = 2191142
+Accepted timepoints = 1691024
+Rejected timepoints = 500118
+Total analysis time (seconds) = 328.799
+Matrix load time = 242.016
+Matrix synchronize time = 0
+Matrix reorder time = 0.00015678
+Matrix factor time = 19.4503
+Matrix solve time = 11.7706
+Transient analysis time = 328.747
+Transient load time = 241.971
+Transient sync time = 0
+Transient factor time = 19.447
+Transient solve time = 11.7685
+Transient trunc time = 9.22467
+Transient iterations for the last time point = 0
+AC analysis time = 0
+AC load time = 0
+AC sync time = 0
+AC factor time = 0
+AC solve time = 0
+binary raw file "plot0.raw"
+ngspice-47 done
