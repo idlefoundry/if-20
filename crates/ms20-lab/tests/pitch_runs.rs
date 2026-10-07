@@ -76,3 +76,13 @@ fn convergence_validation_rejects_nan_short_missing_and_coarse_vectors() {
     bad.real[1][4] = 14.9;
     assert!(pitch::validate_transient(&bad).is_err());
 }
+
+#[test]
+fn pitch_runner_fails_on_a_missing_tool() {
+    let root = tempfile::tempdir().expect("missing-tool directory");
+    let ng = plugin_kit_spice::Ngspice {
+        path: root.path().join("missing-ngspice"),
+        version: plugin_kit_spice::REFERENCE.into(),
+    };
+    assert!(pitch::run(&ng, &[ms20_circuit::part::Section::Keyboard], root.path()).is_err());
+}
