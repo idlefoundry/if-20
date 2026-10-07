@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-10-07 12:40.
+Updated 2026-10-07 12:58.
 
 ## The plan
 
@@ -21,8 +21,8 @@ Updated 2026-10-07 12:40.
 
 | Task | Branch | Worktree | PID | Session | State |
 |---|---|---|---|---|---|
-| convergence (`docs/work/convergence.md`) | `w/convergence` | `~/Code/ms20-circuit-w-convergence` | 157243 | `01a11502-1a33-74d1-8f21-a7b68b1fedcb` | The converter at 1150 Hz never settles within 1 mV with D38 (ripple at its 8.4 V ceiling). Resumed 12:38 (unit `ms20-w-convergence-16`) with D39: assert up to the highest settling point, report 1150 Hz |
-| calibration (`docs/work/calibration.md`) | `w/calibration` | `~/Code/ms20-circuit-w-calibration` | (stopped by the reboot) | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | Done but for the slow re-derivation (killed by omarchy's reboot at 11:58): Trims::FACTORY adopted; 8 feet within 1.51 cents, halving 0.062 %, filters 500.35 and 500.91 Hz; findings: VCO1 32-foot C-1 +10.4 cents, VCO2 2-foot C-4 unsteady. Measured on the cards before D38, so to be confirmed after merging |
+| convergence-2 (`docs/work/convergence-2.md`) | `w/convergence-2` | `~/Code/ms20-circuit-w-convergence-2` | 215942 | `01a1174b-ecae-7f01-b58c-bd6c2e92c4c7` | started 12:56 (unit `ms20-w-convergence-2`): the study again on the calibrated voice (D35, D37, D38), four cases, reltol 1e-4 rungs to 0.25 us, D40's targets |
+| calibration (`docs/work/calibration.md`) | `w/calibration` | `~/Code/ms20-circuit-w-calibration` | 217285 | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | merged 12:55 (Trims::FACTORY); resumed 12:57 (unit `ms20-w-calibration-4`) to confirm on D38's cards and run the slow re-derivation to its end |
 
 omarchy rebooted at 11:58 on 2026-10-07 (not this project's doing); workers' units do not survive a reboot.
 Workers run as systemd user services (`systemctl --user status ms20-w-<task>`), `Nice=19` and
@@ -62,6 +62,11 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 - The photocoupler card's floor (D26); `w/esp-comparator`, merged 02:34: the comparator card in
   Norton form, the processor's converter tracking to 8.4 V (D27).
 - R169 4.3k by the owner's erratum (D35); recordings downloaded and hashed (D36).
+- `w/convergence` (all of it, merged 12:52): the first study, the smoothness localisation, D38, D39;
+  `w/calibration` (merged 12:55): the factory adjustments, Trims::FACTORY (D37).
+- **Not pushed since 12:38**: GitHub refuses every push to this repository with "Internal Server
+  Error" (even one adding no objects), while reads work and its status page says operational.
+  `main` is local; retried at each check.
 - `w/convergence` as far as rung L2 (merged 05:31): the plain voice with the modulation VCA plays
   its note (320 CPU s per second), D28 to D31; `w/jfet` (merged 05:31): D32.
 
