@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use std::{fmt::Write, io::Write as IoWrite, path::Path};
 
 pub const PITCH_CENTS: f64 = 2.0;
+pub const SCALE_CENTS: f64 = 10.0;
 pub const HALVING_RELATIVE: f64 = 0.001;
 pub const FILTER_HZ: f64 = 1.0;
 pub const MIN_CYCLES: usize = 20;
@@ -535,12 +536,37 @@ fn pitch_pair(
                         (Procedure::Two, false) => trims.two_null = fraction,
                         _ => return Err("pitch pair requires a VCO".into()),
                     }
-                    cents(measured(ng, root, &p, trims, key, target)?.hz, target)
+                    let error = cents(measured(ng, root, &p, trims, key, target)?.hz, target)?;
+                    if high {
+                        return Ok(error);
+                    }
+                    // The low screw must also leave C-1 on the lowest scale
+                    // within the manual's ten-cent limit. Solve the worse
+                    // signed error in units of its own acceptance bound, so
+                    // neither the two-cent nor ten-cent tolerance is changed.
+                    let mut lowest = p;
+                    let lowest_target = if procedure == Procedure::One {
+                        lowest.range_one = 8;
+                        LOW_C_HZ / 4.0
+                    } else {
+                        lowest.range_two = 8;
+                        LOW_C_HZ / 2.0
+                    };
+                    let scale_error = cents(
+                        measured(ng, root, &lowest, trims, 0, lowest_target)?.hz,
+                        lowest_target,
+                    )? / SCALE_CENTS;
+                    let pitch_error = error / PITCH_CENTS;
+                    Ok(if pitch_error.abs() >= scale_error.abs() {
+                        pitch_error
+                    } else {
+                        scale_error
+                    })
                 },
                 initial,
-                PITCH_CENTS,
+                if high { PITCH_CENTS } else { 1.0 },
             )?;
-            adjustments.push(json!({"procedure":procedure,"high":high,"repeat":repeat,"target_hz":target,"solution":s}));
+            adjustments.push(json!({"procedure":procedure,"high":high,"repeat":repeat,"target_hz":target,"residual_units":if high {"cents"} else {"signed error divided by its own 8-foot or lowest-scale tolerance"},"solution":s}));
             match (procedure, high) {
                 (Procedure::One, true) => trims.one_pitch = s.fraction,
                 (Procedure::One, false) => trims.one_null = s.fraction,
@@ -763,7 +789,7 @@ pub fn execute(ng: &Ngspice, root: &Path, procedure: &str) -> Result<Trims, Stri
                     let f = measured(ng, root, &p, &trims, key, target)?;
                     let error = cents(f.hz, target)?;
                     ranges.push(json!({"procedure":vco,"range_sections":sections,"key":key,"frequency":f,"target_hz":target,"cents":error}));
-                    if error.abs() > 10.0 {
+                    if error.abs() > SCALE_CENTS {
                         report["ranges"] = json!(ranges);
                         return Err(format!(
                             "{vco:?} range {sections}, key {key}: {error:.9} cents, exceeds 10 cents"
@@ -856,7 +882,7 @@ pub fn verify_stored(
                 let target = LOW_C_HZ * 2.0_f64.powi((key / 12) as i32) * scale;
                 let s = measured(ng, root, &p, stored, key, target)?;
                 let error = cents(s.hz, target)?;
-                if error.abs() > 10.0 {
+                if error.abs() > SCALE_CENTS {
                     return Err(format!(
                         "stored {procedure:?}, range {sections}, key {key}: {error:.9} cents, limit 10"
                     ));

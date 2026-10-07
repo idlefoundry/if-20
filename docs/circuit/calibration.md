@@ -97,7 +97,13 @@ are 32′, 16′, 8′ and 4′; VCO2's drawn scales are 16′, 8′, 4′ and 2
 
 The adjustment solver uses a secant on electrical position; if it leaves the
 track, measured endpoints bracket a bisection. An endpoint range miss is an
-error. Each evaluation runs a short note using the lab's current Gear order 2,
+error. The low/null adjustment evaluates C-1 at 8′ and at the lowest available
+scale together. It returns the signed error with the largest magnitude after
+dividing each by its own tolerance, 2 or 10 cents, and accepts magnitude at
+most one. This searches for a position within both unchanged tolerances,
+rather than accepting an 8′ solution that fails the later scale requirement.
+The high screw still targets C-4 at 8′ to 2 cents; all Cs and scales are then
+checked separately. Each evaluation runs a short note using the lab's current Gear order 2,
 default tolerances and 2 µs maximum step. The netlist uses `voice::OPTIONS`
 and `pitch::MAX_STEP` directly. `power::run_cached` keys complete runs by the
 whole deck, analysis, ngspice version and machine. All runs go through

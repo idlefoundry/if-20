@@ -104,6 +104,21 @@ fn electrical_trim_solver_fails_closed_and_finds_a_bracketed_target() {
     assert!(calibrate::solve(|_| Ok(f64::NAN), 0.5, 1.0).is_err());
     assert!(calibrate::solve(|_| Err("missing measurement".into()), 0.5, 1.0).is_err());
     assert!(calibrate::cents(f64::NAN, 440.0).is_err());
+    let errors = |x: f64| [(x - 0.25) * 20.0 / 2.0, (x - 0.45) * 40.0 / 10.0];
+    let s = calibrate::solve(
+        |x| {
+            let [pitch, scale] = errors(x);
+            Ok(if pitch.abs() >= scale.abs() {
+                pitch
+            } else {
+                scale
+            })
+        },
+        0.5,
+        1.0,
+    )
+    .expect("both original pitch tolerances have a feasible trim position");
+    assert!(errors(s.fraction).iter().all(|error| error.abs() <= 1.0));
 }
 
 #[test]
