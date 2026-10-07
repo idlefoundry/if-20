@@ -102,8 +102,12 @@ pub const RUNGS: [convergence::Rung; 7] = [
     },
 ];
 // Filled only after an independent candidate and its half step pass.
-pub const REFERENCE_OPTIONS: [Option<SolverOptions>; 4] = [None; 4];
-pub const PREVIEW_OPTIONS: [Option<SolverOptions>; 4] = [None; 4];
+pub const REFERENCE_OPTIONS: [Option<SolverOptions>; 4] =
+    [Some(convergence::LADDER[1]), None, None, None];
+pub const PREVIEW_OPTIONS: [Option<SolverOptions>; 4] =
+    [Some(convergence::LADDER[1]), None, None, None];
+/// Incomplete L1 chains and period/residual gaps prevent a reference.
+pub const CUTS_VALIDATED: bool = false;
 
 fn selected(setup: &voice::Setup, section: Section, ids: &[&str]) -> Result<Vec<Part>, String> {
     Ok(circuit::section(section, &setup.panel, &setup.trims)?
@@ -335,10 +339,7 @@ fn load_guard() -> Result<(), String> {
     Ok(())
 }
 
-/// The cache key includes both exact netlist and native replay hashes, plus
-/// machine, ngspice version, duration and solver settings. Cache reads recheck
-/// the tool, hashes, log, counters and full finite transient coverage.
-pub fn run(
+fn prepare(
     ng: &Ngspice,
     group: Group,
     setup: &voice::Setup,
@@ -346,7 +347,7 @@ pub fn run(
     options: SolverOptions,
     upstream: &[Run],
     root: &Path,
-) -> Result<Run, String> {
+) -> Result<(String, Value, PathBuf), String> {
     check_tool(ng)?;
     let deck = deck(group, setup, duration, options, upstream)?;
     let netlist_hash = hash(deck.as_bytes());
@@ -361,6 +362,19 @@ pub fn run(
     let input_hash = hash(input.as_bytes());
     let identity = json!({"netlist_sha256":netlist_hash,"input_sha256":input_hash,"machine":power::machine(),"ngspice":ng.version,"duration_seconds":duration,"solver":options});
     let work = root.join(hash(identity.to_string().as_bytes()));
+    Ok((deck, identity, work))
+}
+
+pub fn run(
+    ng: &Ngspice,
+    group: Group,
+    setup: &voice::Setup,
+    duration: f64,
+    options: SolverOptions,
+    upstream: &[Run],
+    root: &Path,
+) -> Result<Run, String> {
+    let (deck, identity, work) = prepare(ng, group, setup, duration, options, upstream, root)?;
     std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
     let lock = std::fs::OpenOptions::new()
         .create(true)
@@ -370,6 +384,22 @@ pub fn run(
         .open(work.join("cache.lock"))
         .map_err(|e| e.to_string())?;
     lock.lock().map_err(|e| e.to_string())?;
+    if work.join("failed.json").exists() && !work.join("complete.json").exists() {
+        let failure: Value = serde_json::from_str(
+            &std::fs::read_to_string(work.join("failed.json")).map_err(|e| e.to_string())?,
+        )
+        .map_err(|e| e.to_string())?;
+        let executable =
+            std::fs::read_to_string(work.join("circuit.cir")).map_err(|e| e.to_string())?;
+        if failure["identity"] != identity || !executable.starts_with(&deck) {
+            return Err("cached failed chain identity mismatch".into());
+        }
+        return Err(format!(
+            "{}; {}",
+            failure["error"].as_str().ok_or("missing cached failure")?,
+            work.display()
+        ));
+    }
     let mut record = json!({"identity":identity,"group":group,"setup":setup,"status":"running","cpu_limit_seconds":1200});
     let saved = saved(group);
     let plot = if work.join("complete.json").exists() {
@@ -420,6 +450,9 @@ pub fn run(
                 record["status"] = json!("failed");
                 record["error"] = json!(error);
                 record["collapse"] = json!(convergence::collapse_diagnostic(&log));
+                if let Ok(partial) = read_plot(&work) {
+                    record["partial_time_steps"] = json!(note::time_steps(&partial));
+                }
                 note::write_json(&work.join("failed.json"), &record)?;
                 return Err(format!("{error}; {}", work.display()));
             }
@@ -712,27 +745,55 @@ pub fn compare(
     })
 }
 
-fn prefix(plot: &Plot, before: f64) -> Result<Plot, String> {
-    let time = plot.get("time").ok_or("missing time")?;
-    if !before.is_finite() || time.last().is_none_or(|t| *t < before) {
-        return Err("short pre-key coverage".into());
-    }
-    let length = time.partition_point(|t| *t <= before);
-    let mut cut = plot.clone();
-    for v in &mut cut.real {
-        v.truncate(length);
-    }
-    Ok(cut)
-}
+// The public measurement entry points exclude the first 20 us. Translate
+// the released-key prefix so that their cutoff is exactly D28's release;
+// no data values, accepted points, thresholds or measurement code change.
 pub fn readiness(group: Group, plot: &Plot, before: f64) -> Result<Value, String> {
-    let cut = prefix(plot, before)?;
-    match group {
-        Group::Control => {
-            measurements::released_envelopes_after(&cut, voice::PREVIOUS_NOTE_RELEASED)
-        }
-        Group::Oscillators => measurements::startup_after(&cut, voice::PREVIOUS_NOTE_RELEASED),
-        _ => Ok(json!({"no_independent_start_guard":true})),
+    audio::validate_with_step(plot, before, before)?;
+    let time = plot.get("time").ok_or("missing time")?;
+    let origin = voice::PREVIOUS_NOTE_RELEASED - 20e-6;
+    let a = time.partition_point(|t| *t < origin);
+    let b = time.partition_point(|t| *t <= before);
+    let mut cut = plot.clone();
+    for values in &mut cut.real {
+        *values = values[a..b].to_vec();
     }
+    let time_index = cut
+        .names
+        .iter()
+        .position(|n| n == "time")
+        .ok_or("missing time")?;
+    for t in &mut cut.real[time_index] {
+        *t -= origin;
+    }
+    let mut result = match group {
+        Group::Control => measurements::released_envelopes(&cut)?,
+        Group::Oscillators => measurements::startup(&cut)?,
+        _ => json!({"no_independent_start_guard":true}),
+    };
+    fn absolute_times(value: &mut Value, origin: f64) {
+        if let Some(map) = value.as_object_mut() {
+            for (key, value) in map {
+                if key.ends_with("_at_seconds")
+                    && let Some(number) = value.as_f64()
+                {
+                    *value = json!(number + origin);
+                } else if key.ends_with("window_seconds")
+                    && let Some(numbers) = value.as_array_mut()
+                {
+                    for number in numbers {
+                        if let Some(t) = number.as_f64() {
+                            *number = json!(t + origin);
+                        }
+                    }
+                } else {
+                    absolute_times(value, origin);
+                }
+            }
+        }
+    }
+    absolute_times(&mut result, origin);
+    Ok(result)
 }
 fn read_plot(work: &Path) -> Result<Plot, String> {
     let mut plots = plugin_kit_spice::parse_raw(
@@ -760,136 +821,61 @@ pub fn execute_study(out: &Path) -> Result<(), String> {
     std::fs::create_dir_all(out).map_err(|e| e.to_string())?;
     let root = out.join("cache");
     let mut study = json!({"machine":power::machine(),"ngspice":ng.version,"targets":{"period_ppm":58.,"envelope_time_percent":0.1,"harmonic_db":0.1,"residual_db":-60.},"validation":{},"groups":{},"status":"running"});
-    let plain = chain(
-        &ng,
-        &Case::Plain.setup(),
-        convergence::DURATION,
-        [RUNGS[0].options; 4],
-        &root,
-    )?;
-    export(&plain, convergence::DURATION, out)?;
-    let single = chain(
-        &ng,
-        &Case::SingleVco.setup(),
-        convergence::DURATION,
-        [RUNGS[0].options; 4],
-        &root,
-    )?;
-    for (case, runs) in [(Case::Plain, &plain), (Case::SingleVco, &single)] {
-        let whole_dir = out.join(format!("whole-L1-{}", case.id()));
-        let whole = convergence::run(&ng, case, RUNGS[0].options, &whole_dir)?;
-        let plot = read_plot(&whole_dir)?;
+    let mut chains = Vec::new();
+    for case in [Case::Plain, Case::SingleVco] {
         let setup = case.setup();
-        let hz = frequency(&plot, &setup, "vco1_ramp")?;
-        let chain_hz = frequency(&runs[1].plot, &setup, "vco1_ramp")?;
-        let mut comparisons = serde_json::Map::new();
-        for (group, i) in Group::ALL.into_iter().zip(0..4) {
-            // Mixed/filtered audio with two VCOs is not a convergence metric.
-            if case == Case::Plain && i >= 1 {
-                continue;
-            }
-            let a = measure(group, &plot, &setup, convergence::DURATION, 2e-6, Some(hz))?;
-            let b = measure(
-                group,
-                &runs[i].plot,
-                &setup,
-                convergence::DURATION,
-                2e-6,
-                Some(chain_hz),
-            )?;
-            comparisons.insert(group.id().into(),json!({"whole":a.values,"chain":b.values,"comparison":compare(&a,&b,group,&setup)?,"chain_start_guard":readiness(group,&runs[i].plot,setup.key_on_seconds)}));
-        }
-        // Native periods are required for both default-note VCOs too.
-        let periods=(0..2).map(|i|{
-            let node=if i==0{"vco1_ramp"}else{"vco2_ramp"};
-            Ok(json!({"node":node,"whole_period_seconds":1./frequency(&plot,&setup,node)?,"chain_period_seconds":1./frequency(&runs[1].plot,&setup,node)?,"error_ppm":relative(1./frequency(&plot,&setup,node)?,1./frequency(&runs[1].plot,&setup,node)?,1e6)?}))
-        }).collect::<Result<Vec<Value>,String>>()?;
-        study["validation"][case.id()] =
-            json!({"comparisons":comparisons,"periods":periods,"whole_start_guard":whole.startup});
-        for run in runs {
-            retain(out, &format!("L1-{}-{}", case.id(), run.group.id()), run)?;
-        }
-        note::write_json(&out.join("study.json"), &study)?;
-    }
-    let setup = Case::SingleVco.setup();
-    let driving_hz = frequency(&single[1].plot, &setup, "vco1_ramp")?;
-    for (index, group) in Group::ALL.into_iter().enumerate() {
-        let mut measured = Vec::new();
         let mut runs = Vec::new();
-        let mut entries = serde_json::Map::new();
-        for rung in RUNGS {
-            let result = run(
+        for group in Group::ALL {
+            match run(
                 &ng,
                 group,
                 &setup,
                 convergence::DURATION,
-                rung.options,
-                &single[..index],
+                RUNGS[0].options,
+                &runs,
                 &root,
-            );
-            match result {
+            ) {
                 Ok(run) => {
-                    retain(out, &format!("{}-{}", rung.label, group.id()), &run)?;
-                    let values = measure(
-                        group,
-                        &run.plot,
-                        &setup,
-                        convergence::DURATION,
-                        rung.options.maximum_step_seconds,
-                        Some(driving_hz),
-                    );
-                    entries.insert(rung.label.into(),json!({"run":run.record,"start_guard":readiness(group,&run.plot,setup.key_on_seconds),"measures":values.as_ref().map(|m|&m.values)}));
-                    measured.push(values);
-                    runs.push(Some(run));
+                    retain(out, &format!("L1-{}-{}", case.id(), group.id()), &run)?;
+                    runs.push(run);
                 }
                 Err(error) => {
-                    entries.insert(rung.label.into(), json!({"error":error}));
-                    measured.push(Err(error));
-                    runs.push(None);
-                }
-            }
-            study["groups"][group.id()] = json!({"inputs":"fixed L1 single-VCO chain; all upstream accepted points","rungs":entries});
-            note::write_json(&out.join("study.json"), &study)?;
-        }
-        let baseline = &measured[4];
-        let mut chosen = None;
-        let mut preview = None;
-        for (i, rung) in RUNGS.iter().enumerate() {
-            let comparison = baseline.as_ref().map_err(Clone::clone).and_then(|a| {
-                measured[i]
-                    .as_ref()
-                    .map_err(Clone::clone)
-                    .and_then(|b| compare(a, b, group, &setup))
-            });
-            entries.get_mut(rung.label).ok_or("missing rung")?["comparison_to_L3e"] =
-                json!(comparison);
-            if i < 4
-                && let Ok(c) = &comparison
-                && let Some(run) = &runs[i]
-                && readiness(group, &run.plot, setup.key_on_seconds).is_ok()
-            {
-                if preview.is_none() && c.preview_pass {
-                    preview = Some(rung.options);
-                }
-                if chosen.is_none() && c.reference_pass {
-                    let proof = run_half(
-                        &ng,
-                        group,
-                        &setup,
-                        rung.options,
-                        &single[..index],
-                        (&root, out, rung.label),
-                        &measured[i],
-                    );
-                    entries.get_mut(rung.label).ok_or("missing rung")?["half_step_proof"] =
-                        json!(proof);
-                    if proof.as_ref().is_ok_and(|p| p.reference_pass) {
-                        chosen = Some(rung.options);
-                    }
+                    let failure = retain_failure(
+                        out,
+                        &root,
+                        &format!("L1-{}-{}", case.id(), group.id()),
+                        &error,
+                    )?;
+                    study["chains"][case.id()] =
+                        json!({"status":"failed","group":group,"failure":failure});
+                    break;
                 }
             }
         }
-        study["groups"][group.id()] = json!({"inputs":"fixed L1 single-VCO chain; all upstream accepted points","rungs":entries,"reference_options":chosen,"preview_options":preview});
+        if runs.len() == 4 {
+            study["chains"][case.id()] = json!({"status":"complete"});
+            let audio_out = out.join(case.id());
+            std::fs::create_dir_all(&audio_out).map_err(|e| e.to_string())?;
+            export(&runs, convergence::DURATION, &audio_out)?;
+        }
+        chains.push(runs);
+        note::write_json(&out.join("study.json"), &study)?;
+    }
+    for (case, runs) in [(Case::Plain, &chains[0]), (Case::SingleVco, &chains[1])] {
+        study["validation"][case.id()] = validate_case(&ng, case, runs, out)?;
+        note::write_json(&out.join("study.json"), &study)?;
+    }
+    let single = &chains[1];
+    let setup = Case::SingleVco.setup();
+    let driving_hz = frequency(&single[1].plot, &setup, "vco1_ramp")?;
+    for (index, group) in Group::ALL.into_iter().enumerate() {
+        if single.len() < index {
+            study["groups"][group.id()] =
+                json!({"error":"no complete L1 chain input; group study unavailable"});
+            continue;
+        }
+        study["groups"][group.id()] =
+            group_study(&ng, group, &setup, &single[..index], &root, out, driving_hz)?;
         note::write_json(&out.join("study.json"), &study)?;
     }
     study["status"] = json!("complete; see individual group choices and validation gaps");
@@ -942,4 +928,280 @@ fn run_half(
         group,
         setup,
     )
+}
+
+fn group_study(
+    ng: &Ngspice,
+    group: Group,
+    setup: &voice::Setup,
+    upstream: &[Run],
+    root: &Path,
+    out: &Path,
+    driving_hz: f64,
+) -> Result<Value, String> {
+    let mut measured = Vec::new();
+    let mut runs = Vec::new();
+    let mut entries = serde_json::Map::new();
+    for chunk in RUNGS.chunks(2) {
+        let results = std::thread::scope(|scope| {
+            let jobs = chunk
+                .iter()
+                .map(|rung| {
+                    scope.spawn(move || {
+                        run(
+                            ng,
+                            group,
+                            setup,
+                            convergence::DURATION,
+                            rung.options,
+                            upstream,
+                            root,
+                        )
+                    })
+                })
+                .collect::<Vec<_>>();
+            jobs.into_iter()
+                .map(|job| job.join().map_err(|_| "group worker panicked".to_string()))
+                .collect::<Result<Vec<_>, _>>()
+        })?;
+        for (rung, result) in chunk.iter().zip(results) {
+            match result {
+                Ok(run) => {
+                    retain(out, &format!("{}-{}", rung.label, group.id()), &run)?;
+                    let values = measure(
+                        group,
+                        &run.plot,
+                        setup,
+                        convergence::DURATION,
+                        rung.options.maximum_step_seconds,
+                        Some(driving_hz),
+                    );
+                    entries.insert(rung.label.into(),json!({"run":run.record,"start_guard":readiness(group,&run.plot,setup.key_on_seconds),"measures":values.as_ref().map(|m|&m.values)}));
+                    measured.push(values);
+                    runs.push(Some(run));
+                }
+                Err(error) => {
+                    let failure = retain_failure(
+                        out,
+                        root,
+                        &format!("{}-{}", rung.label, group.id()),
+                        &error,
+                    )?;
+                    entries.insert(rung.label.into(), json!({"error":error,"failure":failure}));
+                    measured.push(Err(error));
+                    runs.push(None);
+                }
+            }
+            note::write_json(
+                &out.join(format!("{}-study.json", group.id())),
+                &json!({"inputs":"fixed L1 single-VCO chain; all upstream accepted points","rungs":entries}),
+            )?;
+        }
+    }
+    let baseline = &measured[4];
+    let mut chosen = None;
+    let mut preview = None;
+    for (i, rung) in RUNGS.iter().enumerate() {
+        let comparison = baseline.as_ref().map_err(Clone::clone).and_then(|a| {
+            measured[i]
+                .as_ref()
+                .map_err(Clone::clone)
+                .and_then(|b| compare(a, b, group, setup))
+        });
+        entries.get_mut(rung.label).ok_or("missing rung")?["comparison_to_L3e"] = json!(comparison);
+        if i < 4
+            && let Ok(c) = &comparison
+            && let Some(run) = &runs[i]
+            && readiness(group, &run.plot, setup.key_on_seconds).is_ok()
+        {
+            if preview.is_none() && c.preview_pass {
+                preview = Some(rung.options);
+            }
+            if chosen.is_none() && c.reference_pass {
+                let proof = run_half(
+                    ng,
+                    group,
+                    setup,
+                    rung.options,
+                    upstream,
+                    (root, out, rung.label),
+                    &measured[i],
+                );
+                entries.get_mut(rung.label).ok_or("missing rung")?["half_step_proof"] =
+                    json!(proof);
+                if proof.as_ref().is_ok_and(|p| p.reference_pass) {
+                    chosen = Some(rung.options);
+                }
+            }
+        }
+    }
+    let result = json!({"inputs":"fixed L1 single-VCO chain; all upstream accepted points","rungs":entries,"reference_options":chosen,"preview_options":preview});
+    note::write_json(&out.join(format!("{}-study.json", group.id())), &result)?;
+    Ok(result)
+}
+
+pub fn execute_group_study(group: Group, out: &Path) -> Result<(), String> {
+    let ng = Ngspice::find().map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(out).map_err(|e| e.to_string())?;
+    let setup = Case::SingleVco.setup();
+    let root = out.join("cache");
+    let mut upstream = Vec::new();
+    for parent in Group::ALL.into_iter().take_while(|g| *g != group) {
+        upstream.push(run(
+            &ng,
+            parent,
+            &setup,
+            convergence::DURATION,
+            RUNGS[0].options,
+            &upstream,
+            &root,
+        )?);
+    }
+    let driving = if matches!(group, Group::Control | Group::Oscillators) {
+        1.
+    } else {
+        frequency(&upstream[1].plot, &setup, "vco1_ramp")?
+    };
+    group_study(&ng, group, &setup, &upstream, &root, out, driving)?;
+    Ok(())
+}
+
+fn retain_failure(out: &Path, root: &Path, label: &str, error: &str) -> Result<Value, String> {
+    let path = Path::new(error.rsplit("; ").next().unwrap_or(""));
+    let mut record = json!({"error":error});
+    if path.starts_with(root) && path.join("failed.json").is_file() {
+        record = serde_json::from_str(
+            &std::fs::read_to_string(path.join("failed.json")).map_err(|e| e.to_string())?,
+        )
+        .map_err(|e| e.to_string())?;
+        let dir = out.join(label);
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        std::fs::copy(path.join("ngspice.log"), dir.join("ngspice.log"))
+            .map_err(|e| e.to_string())?;
+        note::write_json(&dir.join("run.json"), &record)?;
+    }
+    Ok(record)
+}
+
+fn validate_case(ng: &Ngspice, case: Case, runs: &[Run], out: &Path) -> Result<Value, String> {
+    let whole_dir = out.join(format!("whole-L1-{}", case.id()));
+    let whole = convergence::run(ng, case, RUNGS[0].options, &whole_dir)?;
+    let plot = read_plot(&whole_dir)?;
+    let setup = case.setup();
+    let hz = frequency(&plot, &setup, "vco1_ramp")?;
+    let chain_hz = runs
+        .get(1)
+        .map(|r| frequency(&r.plot, &setup, "vco1_ramp"))
+        .transpose()?;
+    let mut comparisons = serde_json::Map::new();
+    for run in runs {
+        let group = run.group;
+        if case == Case::Plain && group != Group::Control {
+            continue;
+        }
+        let a = measure(group, &plot, &setup, convergence::DURATION, 2e-6, Some(hz))?;
+        let b = measure(
+            group,
+            &run.plot,
+            &setup,
+            convergence::DURATION,
+            2e-6,
+            chain_hz,
+        )?;
+        comparisons.insert(group.id().into(),json!({"whole":a.values,"chain":b.values,"comparison":compare(&a,&b,group,&setup)?,"chain_start_guard":readiness(group,&run.plot,setup.key_on_seconds)}));
+    }
+    let mut periods = Vec::new();
+    if let Some(oscillators) = runs.get(1) {
+        for node in ["vco1_ramp", "vco2_ramp"] {
+            let a = 1. / frequency(&plot, &setup, node)?;
+            let b = 1. / frequency(&oscillators.plot, &setup, node)?;
+            periods.push(json!({"node":node,"whole_period_seconds":a,"chain_period_seconds":b,"error_ppm":relative(a,b,1e6)?}));
+        }
+    }
+    let mut cut_voltages = serde_json::Map::new();
+    if let Some(control) = runs.first() {
+        let at = setup.key_on_seconds + 0.06;
+        for node in Group::Control.outputs() {
+            let a = measurements::voltage_at(&plot, node, at)?;
+            let b = measurements::voltage_at(&control.plot, node, at)?;
+            cut_voltages.insert(
+                (*node).into(),
+                json!({"at_seconds":at,"whole_volts":a,"chain_volts":b,"difference_volts":b-a}),
+            );
+        }
+    }
+    Ok(
+        json!({"comparisons":comparisons,"periods":periods,"whole_start_guard":whole.startup,"cut_voltages":cut_voltages,"missing_groups":Group::ALL.iter().filter(|g|!runs.iter().any(|r|r.group==**g)).collect::<Vec<_>>()}),
+    )
+}
+
+/// Read-only reanalysis of completed prefixes. It never starts a new rung
+/// and cannot turn an incomplete chain into a validation pass.
+pub fn analyse_available(out: &Path) -> Result<(), String> {
+    let ng = Ngspice::find().map_err(|e| e.to_string())?;
+    let root = out.join("cache");
+    let mut study = if out.join("study.json").exists() {
+        serde_json::from_str(
+            &std::fs::read_to_string(out.join("study.json")).map_err(|e| e.to_string())?,
+        )
+        .map_err(|e| e.to_string())?
+    } else {
+        json!({"machine":power::machine(),"ngspice":ng.version,"validation":{},"groups":{},"chains":{},"status":"incomplete"})
+    };
+    for case in [Case::Plain, Case::SingleVco] {
+        let setup = case.setup();
+        let mut runs = Vec::new();
+        for group in Group::ALL {
+            let (_, _, work) = prepare(
+                &ng,
+                group,
+                &setup,
+                convergence::DURATION,
+                RUNGS[0].options,
+                &runs,
+                &root,
+            )?;
+            if !work.join("complete.json").is_file() && !work.join("failed.json").is_file() {
+                break;
+            }
+            match run(
+                &ng,
+                group,
+                &setup,
+                convergence::DURATION,
+                RUNGS[0].options,
+                &runs,
+                &root,
+            ) {
+                Ok(run) => {
+                    retain(out, &format!("L1-{}-{}", case.id(), group.id()), &run)?;
+                    runs.push(run);
+                }
+                Err(error) => {
+                    study["chains"][case.id()] = json!({"status":"failed","group":group,"failure":retain_failure(out,&root,&format!("L1-{}-{}",case.id(),group.id()),&error)?});
+                    break;
+                }
+            }
+        }
+        let settings = out.join(format!("whole-L1-{}/settings.json", case.id()));
+        if settings.is_file() {
+            let settings: Value = serde_json::from_str(
+                &std::fs::read_to_string(settings).map_err(|e| e.to_string())?,
+            )
+            .map_err(|e| e.to_string())?;
+            if settings["status"] == "complete" {
+                study["validation"][case.id()] = validate_case(&ng, case, &runs, out)?;
+            }
+        }
+    }
+    for group in Group::ALL {
+        let path = out.join(format!("{}-study.json", group.id()));
+        if path.is_file() {
+            study["groups"][group.id()] = serde_json::from_str::<Value>(
+                &std::fs::read_to_string(path).map_err(|e| e.to_string())?,
+            )
+            .map_err(|e| e.to_string())?;
+        }
+    }
+    note::write_json(&out.join("study.json"), &study)
 }

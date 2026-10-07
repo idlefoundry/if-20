@@ -297,3 +297,55 @@ fn native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes() {
         .is_err()
     );
 }
+
+#[test]
+fn translated_group_readiness_matches_the_public_d28_gate_in_absolute_time() {
+    let time = (0..=25000).map(|i| i as f64 * 4e-6).collect::<Vec<_>>();
+    let mut names = vec!["time".into()];
+    names.extend(voice::SAVED.iter().map(|n| format!("v({n})")));
+    let mut real = vec![time.clone()];
+    for node in voice::SAVED {
+        real.push(
+            time.iter()
+                .map(|t| match *node {
+                    "vp" => 15.,
+                    "vn" => -15.,
+                    "raw" => 18.,
+                    "vco1_ramp" | "vco2_ramp" => 6. * (500. * t).fract(),
+                    "eg1_negative" | "eg1_reverse" | "eg1_vco" | "eg1_j12" | "eg1_mvca"
+                    | "eg2_vca" | "eg2_vcf" | "eg2_reverse" => {
+                        if *t < voice::PREVIOUS_NOTE_RELEASED {
+                            1.
+                        } else {
+                            (-(t - voice::PREVIOUS_NOTE_RELEASED) / 0.001).exp()
+                        }
+                    }
+                    _ => 0.,
+                })
+                .collect(),
+        );
+    }
+    let plot = Plot {
+        name: "D28 prefix".into(),
+        names,
+        real,
+        complex: vec![],
+    };
+    let whole = ms20_lab::measurements::readiness(&plot, 0.070014).expect("whole D28");
+    for (group, expected) in [
+        (Group::Control, "envelopes"),
+        (Group::Oscillators, "oscillators"),
+    ] {
+        let measured = block_chain::readiness(group, &plot, 0.070014).expect("group D28");
+        for node in whole[expected].as_object().expect("nodes").keys() {
+            let a = whole[expected][node]["condition_met_at_seconds"]
+                .as_f64()
+                .expect("whole time");
+            let b = measured[node]["condition_met_at_seconds"]
+                .as_f64()
+                .expect("group time");
+            assert!((a - b).abs() < 1e-12, "{node}: {a} != {b}");
+        }
+    }
+    assert!(block_chain::readiness(Group::Control, &plot, 0.021).is_err());
+}

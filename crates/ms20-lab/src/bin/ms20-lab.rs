@@ -17,6 +17,17 @@ fn execute() -> Result<(), String> {
         .collect::<Vec<_>>()
         .as_slice()
     {
+        ["block-chain-analyse", out] => ms20_lab::block_chain::analyse_available(std::path::Path::new(out))?,
+        ["block-chain-whole-l1", out] => {
+            let ng=plugin_kit_spice::Ngspice::find().map_err(|e|e.to_string())?;
+            for case in [ms20_lab::convergence::Case::Plain,ms20_lab::convergence::Case::SingleVco] {
+                ms20_lab::convergence::run(&ng,case,ms20_lab::convergence::LADDER[1],&std::path::Path::new(out).join(format!("whole-L1-{}",case.id())))?;
+            }
+        },
+        ["block-chain-group-study", group, out] => {
+            let group=ms20_lab::block_chain::Group::ALL.into_iter().find(|g|g.id()==*group).ok_or("unknown block group")?;
+            ms20_lab::block_chain::execute_group_study(group,std::path::Path::new(out))?;
+        },
         ["block-chain-study", out] => ms20_lab::block_chain::execute_study(std::path::Path::new(out))?,
         ["block-chain-l1", out] => ms20_lab::block_chain::execute_l1(std::path::Path::new(out))?,
         ["jacks"] => print!("{}", ms20_lab::patches::jack_table()),
