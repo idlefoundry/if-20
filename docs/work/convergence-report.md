@@ -1,29 +1,27 @@
-The authorised KLM-128 isolation sweep is finished, and the worker has stopped.
-It does not identify one auxiliary section as the cause of the original 21.914 us J23 failure.
-Commit 63d0cde adds the bounded diagnostic command and its three passing tests.
-The device models, typed parts, solver options and production voice remain as in 6013890.
+The D28 whole-voice gate fails, and the worker has stopped as requested.
+Local main at a986dfe was merged in e2ca49a; 1646b76 implements the held previous note.
+Key 24 stays held from 0 to 20 ms and releases over the same 10 us ramp.
+Both envelopes and both VCOs are assessed only after 20.010 ms, before the next press.
+The five-millisecond test now requests 25.010 ms and retains failed runs for diagnosis.
 
-Twelve runs requested 50 us on omarchy under a 30 CPU s limit through the kit.
-The twelve-section control passes. Each of the four single additions reaches 50 us with rejected startup warnings.
-Their fallback states leave the hold capacitor near zero, rather than D23's 4.193 V previous note.
-The wheel/noise and wheel/sample-and-hold pairs pass; noise/sample-and-hold and noise/modulation-VCA reach 50 us with warnings.
-Wheel/modulation-VCA stops at 15.006981 us at VCO1 Q5, with a smallest saved step of 22.114 fs.
-Sample-and-hold/modulation-VCA stops at 19.087413 us at sample-and-hold F1, with a 30.132 fs smallest step.
-The whole 50 us voice stops at 15.476262 us at F1, with a 9.150 fs smallest step.
-None of the twelve runs reproduces the keyboard J23 collapse. Total analysis cost is 7.185988 CPU s.
+On omarchy, ngspice 47 stops at 22.309937626152 us while the key is still held.
+It reports Timestep too small at j2sk30agr-instance j_sh_f1, the sample-and-hold JFET.
+The attempted step is 2.5e-18 s; the smallest saved step is 0.206179444042 ps.
+Under a 120 CPU s limit, it reports 0.637594 analysis CPU s and 111 accepted points.
+Dynamic gmin stepping completed; the initial and last saved C6 voltages are 4.193254589348 V.
+The saved hold gate also remains near 4.193109290541 V.
+This trace does not show the earlier near-zero hold state or keyboard release collapse.
+It does not identify the root cause of the named F1 failure.
 
-Wheel, noise and sample-and-hold share only ideal rails and ground with the twelve-section voice.
-Modulation VCA additionally loads EG1's eg1_mvca distribution branch through R22 10k; J15 has no normal contact.
-Noise is unselected, and sample-and-hold and wheel have no patch or normal into a voice signal.
-Noise knots at 10.416667, 15.625000, 20.833333 and 26.041667 us add shared solver breakpoints.
-There is no noise knot at 21.914 us, and the whole short run stops before the 15.625 us knot.
-The ideal key contact opens near 15 us, at the middle of its 10 to 20 us control ramp.
-Its bus edge drives the keyboard's C21/Q16 and Q15/Q14/Q13 hold-gate network independently of auxiliary patching.
-The shared solve, operating-point selection and adaptive time grid are implicated; a unique electrical cause is not proved.
+C6 at 20 ms, post-release settling times, note pitch and complete-note cost are unavailable.
+The saved transient ends before the requested voltage measurement and release.
+No startup prefix, full note, three-case ladder, half-step proof or preview was started.
+No reference or preview choice is proved; provisional options remain unchanged.
 
-docs/work/convergence-isolation/README.md holds the complete cost, step and fastest-node tables and coupling analysis.
-Every run retains its deck, log, settings and native-point keyboard CSV; rawfiles remain locally and are ignored.
-The sparse-window analysis was widened once and reanalysed from saved data, without rerunning any transient.
-Formatting and Clippy pass. Required debug workspace tests have 80 passes and the original 5 ms J23 failure.
-The power-domain errors are gone; the complete test log is retained with the isolation evidence.
-No further experiment, part, card, option, protected record, other branch, remote or machine setting was changed.
+docs/work/convergence-d28/README.md records the bounded evidence and its limits.
+Its gate directory retains the exact deck, log, settings and native-point diagnostics.
+Rawfiles and CPU wrappers remain locally and are ignored; each run uses the kit's slots and timing lock.
+docs/circuit/convergence.md records this failure and retains the earlier experiments.
+docs/circuit/timing.md labels the previous twelve-section measurements as historical.
+Formatting and Clippy pass; required debug workspace tests have 82 passes and the same F1 gate failure.
+No part, card, trim, solver option, protected record, remote or machine setting was changed by the worker.

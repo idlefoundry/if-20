@@ -1,4 +1,29 @@
-# Convergence study: blocked at the whole-voice gate
+# Convergence study: blocked at the D28 whole-voice gate
+
+Main's D28 amendment was merged in e2ca49a and implemented in 1646b76.
+The previous note now stays held for 20 ms, releases over the same 10 us
+edge, and both envelopes' settling and both VCOs' steady cycles are measured
+after 20.010 ms. The following note is scheduled only after both conditions.
+The five-millisecond gate now requests 25.010 ms of transient.
+
+That gate fails at 22.309937626152 us, while the previous key is still held,
+with `Timestep too small` at sample-and-hold JFET F1. It reports 0.637594
+analysis CPU seconds, 111 accepted points and 42 rejected points under a
+120 CPU s limit on omarchy. The smallest saved step is 0.206179444042 ps.
+C6 starts and ends at 4.193254589348 V in the partial trace. Its voltage at
+20 ms, post-release settling times, note pitch and full-note cost are
+unavailable because the run stops before release. The
+[D28 report](../work/convergence-d28/README.md) preserves the exact deck,
+log, settings, costs, native-point diagnostics and required check output.
+
+The worker stopped at this failed prerequisite, as requested. No new note,
+ladder case, solver setting, proof or preview was run. No reference setting
+is proved. Section parts, device cards, trims and options were unchanged
+by the worker. The records below describe the earlier attempts.
+Formatting and Clippy pass. The required debug workspace check has 82
+passing tests and the same F1 gate failure; no other test fails.
+
+## Earlier D26 isolation
 
 The lead's D26 photocoupler fix was merged in commit 6013890. The power-domain
 errors are gone, but the required 5 ms test still stops at 21.914 us at J23.

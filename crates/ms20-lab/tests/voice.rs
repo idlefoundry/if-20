@@ -40,7 +40,7 @@ fn typed_voice_joins_and_runs_five_ms_after_previous_note_release() {
             root.keep().display()
         ),
     };
-    assert!(plot.vec("time").len() >= (voice::GATE_DURATION / 2e-6).floor() as usize + 1);
+    assert!(plot.vec("time").len() > (voice::GATE_DURATION / 2e-6).floor() as usize);
     assert!(
         measurements::voltage_at(&plot, "keyboard_key_storage", voice::PREVIOUS_NOTE_HOLD).is_ok()
     );

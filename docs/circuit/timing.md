@@ -1,4 +1,10 @@
-# Typed voice timing
+# Historical twelve-section voice timing
+
+These measurements retain the earlier twelve-section D23 note. The current
+whole voice uses D28's 20 ms previous-note hold and measures settling only
+after its 10 us release. Its moved gate fails before that release, at
+22.310 us at sample-and-hold F1, so a replacement note has not been measured.
+See the [D28 report](../work/convergence-d28/README.md) for bounded evidence.
 
 These are first-run measurements, at ngspice's default tolerances with Gear order 2
 and a 2 us maximum step, at 25 degrees Celsius. The operating point has no .ic
