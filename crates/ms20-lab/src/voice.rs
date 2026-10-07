@@ -487,7 +487,10 @@ pub fn run_cached(ng: &Ngspice, setup: &Setup, duration: f64, root: &Path) -> Re
         }
         plots.remove(0)
     } else {
-        run_deck(ng, &deck, duration, 2e-6, &work, 1200)
+        // The highest VCO2 scale runs both oscillators at about 4.2 and 1 kHz.
+        // Its valid note outlives the earlier 1200 CPU-second allowance.
+        // This process limit does not change the deck or numerical settings.
+        run_deck(ng, &deck, duration, 2e-6, &work, 3600)
             .map_err(|e| format!("{e}; {}", work.display()))?
     };
     validate(&plot, duration)?;

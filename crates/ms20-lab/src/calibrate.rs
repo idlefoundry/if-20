@@ -465,6 +465,11 @@ fn measured_jobs(
                                 "key {key}, ranges {}/{}, main output {:.9} Hz over {} cycles",
                                 p.range_one, p.range_two, f.hz, f.cycles
                             );
+                        } else if let Err(error) = &reading {
+                            eprintln!(
+                                "key {key}, ranges {}/{} failed: {error}",
+                                p.range_one, p.range_two
+                            );
                         }
                         result.push((i, reading));
                     }
