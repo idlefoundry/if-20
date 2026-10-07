@@ -356,7 +356,7 @@ fn write_timing(path: &Path, summary: &Value) -> Result<(), String> {
             )
             .expect("write a string");
         }
-        text.push_str("| Audio seconds | Analysis CPU seconds | CPU seconds per audio second | Accepted points | Saved steps | CPU limit seconds |\n|---|---|---|---|---|---|\n");
+        text.push_str("| Simulated seconds | Analysis CPU seconds | CPU seconds per simulated second | Accepted points | Saved steps | CPU limit seconds |\n|---|---|---|---|---|---|\n");
         for run in runs {
             writeln!(
                 text,
@@ -373,6 +373,13 @@ fn write_timing(path: &Path, summary: &Value) -> Result<(), String> {
         for run in runs {
             writeln!(text,"\nFor the {} s run, uptime before was `{}`; uptime after was `{}`.\nThe smallest saved step was {} s at {} s. The wall time, including slot waits\nand parsing, was {} s.\n",run["duration_seconds"],run["uptime_before"].as_str().unwrap_or("missing"),run["uptime_after"].as_str().unwrap_or("missing"),run["time_steps"]["smallest_steps"][0]["step_seconds"],run["time_steps"]["smallest_steps"][0]["at_seconds"],run["wall_seconds"]).expect("write a string");
         }
+    }
+    if !summary["full_run_startup"].is_null() {
+        let startup = &summary["full_run_startup"];
+        writeln!(text,"\nD23 starts the operating point with the note's key held, releasing it from\n10 to 20 us. VCO1 and VCO2 meet their ten-cycle 0.1 percent period limits\nat {} s and {} s. EG1 and EG2 complete their 10 ms settling confirmations\nat {} s and {} s. The key is pressed at {} s and held for 0.5 s.\n",startup["oscillators"]["vco1_ramp"]["condition_met_at_seconds"],startup["oscillators"]["vco2_ramp"]["condition_met_at_seconds"],startup["envelopes"]["eg1"]["condition_met_at_seconds"],startup["envelopes"]["eg2"]["condition_met_at_seconds"],summary["setup"]["key_on_seconds"]).expect("write a string");
+    }
+    if !summary["output_pitch"].is_null() {
+        writeln!(text,"\nOutput pitch is {} Hz by normalised autocorrelation. VCO1 and VCO2\nare {} Hz and {} Hz. Output attack from 10 to 90 percent is {} s,\ndecay toward sustain is {} s, and release from 90 to 10 percent is {} s.\nThe 60 dB release cutoff is {} s after key-off, using one-period centred\nRMS with {} s resolution. The WAV lasts {} s. This is shorter than the\nsimulated duration because the full tail verifies that the cutoff stays\nbelow its threshold. The processing rate uses simulated duration.\n",summary["output_pitch"]["frequency_hz"],summary["vco1_ramp"]["frequency_hz"],summary["vco2_ramp"]["frequency_hz"],summary["envelope"]["attack_10_to_90_seconds"],summary["envelope"]["decay_to_within_10_percent_of_sustain_seconds"],summary["envelope"]["release_90_to_10_seconds"],summary["envelope"]["release_60_db_after_key_off_seconds"],summary["envelope"]["resolution_seconds"],summary["exported_duration_seconds"]).expect("write a string");
     }
     writeln!(
         text,
