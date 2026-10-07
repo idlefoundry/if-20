@@ -662,6 +662,28 @@ pub fn cpu_limit_reached(status: i32, cpu: f64, limit: u64, log: &str) -> bool {
         })
 }
 
+/// Rejected attempts divided by all attempted transient steps, not by
+/// accepted steps alone. Counts must come from ngspice's final accounting.
+pub fn rejected_step_fraction(statistics: &Value) -> Result<f64, String> {
+    let accepted = statistics["Accepted timepoints"]
+        .as_f64()
+        .ok_or("missing accepted step count")?;
+    let rejected = statistics["Rejected timepoints"]
+        .as_f64()
+        .ok_or("missing rejected step count")?;
+    if !accepted.is_finite()
+        || accepted < 2.
+        || accepted.fract() != 0.
+        || !rejected.is_finite()
+        || rejected < 0.
+        || rejected.fract() != 0.
+        || !(accepted + rejected).is_finite()
+    {
+        return Err("invalid transient step counts".into());
+    }
+    Ok(rejected / (accepted + rejected))
+}
+
 fn evaluate(
     plot: &Plot,
     case: Case,
@@ -808,6 +830,10 @@ pub fn run(
     info["wall_seconds"] = json!(start.elapsed().as_secs_f64());
     let log = std::fs::read_to_string(out.join("ngspice.log")).map_err(|e| e.to_string())?;
     info["statistics"] = note::statistics(&log);
+    match rejected_step_fraction(&info["statistics"]) {
+        Ok(fraction) => info["rejected_step_fraction"] = json!(fraction),
+        Err(error) => info["rejected_step_fraction_error"] = json!(error),
+    }
     info["operating_point"] = json!(voice::validate_log(&log));
     let status: i32 = std::fs::read_to_string(out.join("child-status.txt"))
         .map_err(|e| e.to_string())?
@@ -841,6 +867,7 @@ pub fn run(
         });
     }
     let result = result.and_then(|plot| {
+        rejected_step_fraction(&info["statistics"])?;
         let cpu = info["statistics"]["Total analysis time (seconds)"]
             .as_f64()
             .ok_or("missing analysis CPU")?;
@@ -895,6 +922,15 @@ fn comparison(
 /// Complete the eight rungs even when a numerical measure or start guard
 /// misses. Stop on simulator failures; keep every CPU-limited rung as a result.
 pub fn execute(root: &Path) -> Result<(), String> {
+    execute_from(root, 0)
+}
+
+/// Prioritize the resumed rung, then complete the remaining ladder with
+/// the same cards. Earlier rungs are rerun to make the loosest choice valid.
+pub fn execute_from(root: &Path, first_level: usize) -> Result<(), String> {
+    if first_level >= LADDER.len() {
+        return Err("first study rung outside the ladder".into());
+    }
     let ng = Ngspice::find().map_err(|e| e.to_string())?;
     if ng.version != plugin_kit_spice::REFERENCE {
         return Err("study requires ngspice 47".into());
@@ -905,13 +941,16 @@ pub fn execute(root: &Path) -> Result<(), String> {
         "*.raw\nngspice-bounded.sh\nngspice-accounting.sh\n",
     )
     .map_err(|e| e.to_string())?;
-    let mut summary = json!({"status":"running", "ladder":LADDER, "cases":Case::ALL, "runs":[],
+    let order: Vec<_> = (first_level..LADDER.len()).chain(0..first_level).collect();
+    let mut summary = json!({"status":"running", "ladder":LADDER, "execution_order":order, "cases":Case::ALL, "runs":[],
+        "rejected_step_fraction_definition":"rejected / (accepted + rejected)",
         "targets":{"period_ppm":10.,"envelope_time_percent":0.1,"harmonics_db":0.1,"residual_db":-70.,"preview_residual_db":-40.},
         "proofs":{},"trapezoidal_cross_check":{},"policy":"Measure and start-guard misses disqualify a rung and continue the stated ladder; simulator failures stop."});
     note::write_json(&root.join("study.json"), &summary)?;
     let result = (|| -> Result<(), String> {
-        let mut runs = Vec::new();
-        for (i, options) in LADDER.into_iter().enumerate() {
+        let mut runs = vec![None; LADDER.len()];
+        for i in order {
+            let options = LADDER[i];
             let mut level = Vec::new();
             for case in Case::ALL {
                 let out = root.join(format!("L{i}-{}", case.id()));
@@ -923,8 +962,12 @@ pub fn execute(root: &Path) -> Result<(), String> {
                 level.push(run(&ng, case, options, &out)?);
                 note::write_json(&root.join("study.json"), &summary)?;
             }
-            runs.push(level);
+            runs[i] = Some(level);
         }
+        let runs = runs
+            .into_iter()
+            .collect::<Option<Vec<_>>>()
+            .ok_or("incomplete ladder")?;
         if (0..3).any(|j| runs.iter().all(|l| l[j].timed_out)) {
             return Err("a case exceeded its CPU limit at every rung".into());
         }

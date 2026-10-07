@@ -53,6 +53,10 @@ fn execute() -> Result<(), String> {
         ["note-prefix", out] => ms20_lab::note::prefix(std::path::Path::new(out))?,
         ["note", out] => ms20_lab::note::execute(std::path::Path::new(out))?,
         ["convergence", out] => ms20_lab::convergence::execute(std::path::Path::new(out))?,
+        ["convergence-from", level, out] => ms20_lab::convergence::execute_from(
+            std::path::Path::new(out),
+            level.parse::<usize>().map_err(|e| e.to_string())?,
+        )?,
         ["note-analyse", out] => ms20_lab::note::analyse(std::path::Path::new(out))?,
         ["isolate", out] => ms20_lab::isolate::execute(std::path::Path::new(out))?,
         ["power"] => {

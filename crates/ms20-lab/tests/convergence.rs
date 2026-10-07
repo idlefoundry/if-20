@@ -18,6 +18,30 @@ fn waveform(frequency: f64, phase: f64, amplitude: f64) -> Vec<f32> {
 }
 
 #[test]
+fn rejected_fraction_uses_all_attempts_and_rejects_missing_or_invalid_counts() {
+    let counts = |accepted: f64, rejected: f64| {
+        serde_json::json!({
+            "Accepted timepoints":accepted,"Rejected timepoints":rejected
+        })
+    };
+    let fraction = convergence::rejected_step_fraction(&counts(450_221., 87_484.))
+        .expect("JFET task accounting");
+    assert!((fraction - 87_484. / 537_705.).abs() < 1e-15);
+    assert_eq!(convergence::rejected_step_fraction(&counts(2., 0.)), Ok(0.));
+    for bad in [
+        serde_json::json!({}),
+        serde_json::json!({"Accepted timepoints":2}),
+        counts(f64::NAN, 1.),
+        counts(2., f64::NAN),
+        counts(1., 0.),
+        counts(2., -1.),
+        counts(2.5, 1.),
+    ] {
+        assert!(convergence::rejected_step_fraction(&bad).is_err());
+    }
+}
+
+#[test]
 fn study_cases_keep_the_connected_voice_and_d28_start() {
     for case in Case::ALL {
         let setup = case.setup();
