@@ -124,6 +124,6 @@ pub fn parts(panel: &Panel, trims: &Trims) -> Vec<Part> {
     p.r("R109", 47.0, "@lp_input", "0");
     let mut result = rail_parts();
     result.extend(p.finish());
-    result.extend(super::korg35::parts(Section::HighPass, "IC9", pins));
+    result.extend(super::korg35::parts(Section::HighPass, "ic9", pins));
     result
 }

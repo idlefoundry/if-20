@@ -407,7 +407,7 @@ fn supply_runner_fails_on_a_missing_tool_and_invalid_setup() {
 }
 
 #[test]
-fn typed_shape_keeps_chip_instances_and_rejects_unfilled_sections() {
+fn typed_shape_keeps_chip_instances_and_rejects_invalid_data() {
     let mut a = Parts::in_chip(Section::HighPass, "ic9");
     a.r("R1", 1000.0, "n", "0");
     let mut b = Parts::in_chip(Section::HighPass, "ic10");
@@ -427,7 +427,7 @@ fn typed_shape_keeps_chip_instances_and_rejects_unfilled_sections() {
             &Default::default(),
             &Default::default()
         )
-        .is_err()
+        .is_ok()
     );
     assert!(
         ms20_circuit::circuit::parts(

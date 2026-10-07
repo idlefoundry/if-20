@@ -209,30 +209,30 @@ mg	Dled	mg	-	LED1	-	D15,T12
 mg	R145	mg	-	R145	-	=
 mg	R146	mg	-	R146	-	=
 mg	R152	mg	-	R152	-	=
-hp_core	R1	hp	IC9	R1	-	=
-hp_core	R2	hp	IC9	R2	-	=
-hp_core	R3	hp	IC9	R3	-	=
-hp_core	Q1	hp	IC9	Q1	-	D15,T12
-hp_core	Ranchor	hp	IC9	-	-	T12
-hp_core	Q2	hp	IC9	Q2	-	D15,T12
-hp_core	Q3	hp	IC9	Q3	-	D15,T12
-hp_core	R4	hp	IC9	R4	-	=
-hp_core	J4	hp	IC9	Q4	-	D15,T12
-hp_core	Q5	hp	IC9	Q5	-	D15,T12
-hp_core	R5	hp	IC9	R5	-	=
-hp_core	R6	hp	IC9	R6	-	=
-lp_core	R1	lp	IC10	R1	-	=
-lp_core	R2	lp	IC10	R2	-	=
-lp_core	R3	lp	IC10	R3	-	=
-lp_core	Q1	lp	IC10	Q1	-	D15,T12
-lp_core	Ranchor	lp	IC10	-	-	T12
-lp_core	Q2	lp	IC10	Q2	-	D15,T12
-lp_core	Q3	lp	IC10	Q3	-	D15,T12
-lp_core	R4	lp	IC10	R4	-	=
-lp_core	J4	lp	IC10	Q4	-	D15,T12
-lp_core	Q5	lp	IC10	Q5	-	D15,T12
-lp_core	R5	lp	IC10	R5	-	=
-lp_core	R6	lp	IC10	R6	-	=
+hp_core	R1	hp	ic9	R1	-	=
+hp_core	R2	hp	ic9	R2	-	=
+hp_core	R3	hp	ic9	R3	-	=
+hp_core	Q1	hp	ic9	Q1	-	D15,T12
+hp_core	Ranchor	hp	ic9	-	-	T12
+hp_core	Q2	hp	ic9	Q2	-	D15,T12
+hp_core	Q3	hp	ic9	Q3	-	D15,T12
+hp_core	R4	hp	ic9	R4	-	=
+hp_core	J4	hp	ic9	Q4	-	D15,T12
+hp_core	Q5	hp	ic9	Q5	-	D15,T12
+hp_core	R5	hp	ic9	R5	-	=
+hp_core	R6	hp	ic9	R6	-	=
+lp_core	R1	lp	ic10	R1	-	=
+lp_core	R2	lp	ic10	R2	-	=
+lp_core	R3	lp	ic10	R3	-	=
+lp_core	Q1	lp	ic10	Q1	-	D15,T12
+lp_core	Ranchor	lp	ic10	-	-	T12
+lp_core	Q2	lp	ic10	Q2	-	D15,T12
+lp_core	Q3	lp	ic10	Q3	-	D15,T12
+lp_core	R4	lp	ic10	R4	-	=
+lp_core	J4	lp	ic10	Q4	-	D15,T12
+lp_core	Q5	lp	ic10	Q5	-	D15,T12
+lp_core	R5	lp	ic10	R5	-	=
+lp_core	R6	lp	ic10	R6	-	=
 top	R110	hp	-	R110	-	=
 top	C25	hp	-	C25	-	T12
 top	R108	hp	-	R108	-	=
@@ -340,9 +340,9 @@ hp	trim_wiper	hp_trim_wiper
 hp	vn	vn
 hp	vp	vp
 hp_core	0	0
-hp_core	b1	hp_IC9_b1
-hp_core	bias	hp_IC9_bias
-hp_core	drain	hp_IC9_drain
+hp_core	b1	hp_ic9_b1
+hp_core	bias	hp_ic9_bias
+hp_core	drain	hp_ic9_drain
 hp_core	p1	hp_fc
 hp_core	p2	hp_p2
 hp_core	p3	0
@@ -351,8 +351,8 @@ hp_core	p5	hp_p5
 hp_core	p6	filter_negative
 hp_core	p7	hp_buffer
 hp_core	p8	vp
-hp_core	source	hp_IC9_source
-hp_core	unused_emitter	hp_IC9_unused_emitter
+hp_core	source	hp_ic9_source
+hp_core	unused_emitter	hp_ic9_unused_emitter
 lp	0	0
 lp	buf	lp_buffer
 lp	control_minus	lp_control_minus
@@ -379,9 +379,9 @@ lp	trim_wiper	lp_trim_wiper
 lp	vn	vn
 lp	vp	vp
 lp_core	0	0
-lp_core	b1	lp_IC10_b1
-lp_core	bias	lp_IC10_bias
-lp_core	drain	lp_IC10_drain
+lp_core	b1	lp_ic10_b1
+lp_core	bias	lp_ic10_bias
+lp_core	drain	lp_ic10_drain
 lp_core	p1	lp_fc
 lp_core	p2	lp_p2
 lp_core	p3	lp_input
@@ -390,8 +390,8 @@ lp_core	p5	lp_p5
 lp_core	p6	filter_negative
 lp_core	p7	lp_buffer
 lp_core	p8	vp
-lp_core	source	lp_IC10_source
-lp_core	unused_emitter	lp_IC10_unused_emitter
+lp_core	source	lp_ic10_source
+lp_core	unused_emitter	lp_ic10_unused_emitter
 mg	0	0
 mg	gate17	mg_gate17
 mg	gate18	mg_gate18
@@ -793,7 +793,7 @@ fn filter_equivalence_rejects_changed_values_nodes_models_missing_and_extra_part
     assert!(compare(&bad).is_err());
     let mut bad = parts.clone();
     bad.iter_mut()
-        .find(|p| p.refdes == "Q1" && p.instance == "IC9")
+        .find(|p| p.refdes == "Q1" && p.instance == "ic9")
         .expect("Q1")
         .nodes[2] = "hp_p2".into();
     assert!(compare(&bad).is_err());

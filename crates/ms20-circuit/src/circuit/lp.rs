@@ -109,6 +109,6 @@ pub fn parts(panel: &Panel, trims: &Trims) -> Vec<Part> {
     p.link("J21.normal", "@eg2_vcf", "@lp_eg");
     p.note("Drawn EG2 TO VCF normal; 0.1 ohm contact under D16/T12.");
     let mut result = p.finish();
-    result.extend(super::korg35::parts(Section::LowPass, "IC10", pins));
+    result.extend(super::korg35::parts(Section::LowPass, "ic10", pins));
     result
 }
