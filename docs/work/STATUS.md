@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-10-07 04:30.
+Updated 2026-10-07 05:12.
 
 ## The plan
 
@@ -21,7 +21,8 @@ Updated 2026-10-07 04:30.
 
 | Task | Branch | Worktree | PID | Session | State |
 |---|---|---|---|---|---|
-| convergence (`docs/work/convergence.md`) | `w/convergence` | `~/Code/ms20-circuit-w-convergence` | 995653 | `01a11502-1a33-74d1-8f21-a7b68b1fedcb` | At the loosest rung the plain case passes and the bright case misses the start guard (VCO2 jitter 0.109 %): a study result. Resumed 04:29 (unit `ms20-w-convergence-10`) up the ladder; stops only on errors, collapses or the stop rule |
+| convergence (`docs/work/convergence.md`) | `w/convergence` | `~/Code/ms20-circuit-w-convergence` | (stopped) | `01a11502-1a33-74d1-8f21-a7b68b1fedcb` | Stopped 05:08: rungs L0 and L1 complete every case (L1 passes every guard); at L2 (reltol 1e-4) the driven low-pass collapses at 231 ms at the keyboard's hold JFET J23. Waits for the 2SK30A card's task |
+| jfet (`docs/work/jfet.md`) | `w/jfet` | `~/Code/ms20-circuit-w-jfet` | 1028745 | `01a115a1-77a8-7332-8404-9aa29e9e3956` | started 05:11 (unit `ms20-w-jfet`): every collapse so far named a 2SK30A (F1, Q5, Q8, J23): characterise J23's, complete the card from its sheet (ohmic resistances, gate junction), test once |
 | calibration (`docs/work/calibration.md`) | `w/calibration` | `~/Code/ms20-circuit-w-calibration` | 787898 | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | running since 02:35: both VCOs and the keyboard pass the first adjustment pass; the filters' 500 Hz and the confirming pass next |
 
 Workers run as systemd user services (`systemctl --user status ms20-w-<task>`), `Nice=19` and
