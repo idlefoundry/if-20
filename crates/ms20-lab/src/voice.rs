@@ -412,6 +412,9 @@ pub fn run_deck(
         return Err("invalid voice duration".into());
     }
     let ng = bounded(ng, work, cpu_seconds)?;
+    // The kit changes into this directory before passing deck and log paths.
+    let absolute_work = work.canonicalize().map_err(|e| e.to_string())?;
+    let work = absolute_work.as_path();
     if !maximum_step.is_finite() || maximum_step <= 0.0 {
         return Err("invalid maximum step".into());
     }
