@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-10-07 13:30.
+Updated 2026-10-07 13:29.
 
 ## The plan
 
@@ -23,6 +23,7 @@ Updated 2026-10-07 13:30.
 |---|---|---|---|---|---|
 | convergence-2 (`docs/work/convergence-2.md`) | `w/convergence-2` | `~/Code/ms20-circuit-w-convergence-2` | 215942 | `01a1174b-ecae-7f01-b58c-bd6c2e92c4c7` | started 12:56 (unit `ms20-w-convergence-2`): the study again on the calibrated voice (D35, D37, D38), four cases, reltol 1e-4 rungs to 0.25 us, D40's targets |
 | calibration (`docs/work/calibration.md`) | `w/calibration` | `~/Code/ms20-circuit-w-calibration` | (waiting) | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | On D38's cards at the provisional default settings the VCOs jitter 0.12 to 0.35 % per cycle and the start guard rejects every note; waits for the study's ReferenceOptions (D41) |
+| patches (`docs/work/patches.md`) | `w/patches` | `~/Code/ms20-circuit-w-patches` | 260397 | `01a11768-ff6c-7712-bf7e-f2612e4d3aac` | started 13:28 (unit `ms20-w-patches`): patch cables, the owner's manual's patches, the reference set's plan |
 
 omarchy rebooted at 11:58 on 2026-10-07 (not this project's doing); workers' units do not survive a reboot.
 Workers run as systemd user services (`systemctl --user status ms20-w-<task>`), `Nice=19` and
