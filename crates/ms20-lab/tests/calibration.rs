@@ -47,6 +47,24 @@ fn calibration_period_requires_twenty_steady_output_cycles_and_valid_complete_da
 }
 
 #[test]
+fn scale_statistics_report_jitter_but_adjustments_reject_it_and_both_reject_bad_data() {
+    let mut plot = signal();
+    for t in &mut plot.real[0] {
+        *t += 5e-6 * ((std::f64::consts::PI * 500.0 * *t).cos() - 1.0);
+    }
+    let finding = calibrate::frequency_statistics(&plot, 0.0, 0.06)
+        .expect("a diagnostic mean and spread of a complete, finite note");
+    assert!(finding.cycles >= 20 && finding.period_spread > 0.001);
+    assert!(finding.hz.is_finite());
+    assert!(calibrate::frequency(&plot, 0.0, 0.06).is_err());
+    assert!(calibrate::frequency_statistics(&plot, 0.0, 0.03).is_err());
+    assert!(calibrate::frequency_statistics(&plot, 0.0, 0.061).is_err());
+    plot.real[1][5] = f64::NAN;
+    assert!(calibrate::frequency_statistics(&plot, 0.0, 0.06).is_err());
+    assert!(calibrate::frequency(&plot, 0.0, 0.06).is_err());
+}
+
+#[test]
 fn calibration_output_period_rejects_secondary_lobe_crossings_without_relaxing_steadiness() {
     let mut plot = signal();
     plot.real[1] = plot.real[0]

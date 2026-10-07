@@ -140,6 +140,19 @@ fn period_statistics(c: &[f64]) -> (f64, f64) {
 /// Period over at least twenty complete cycles of the native output trace.
 /// A 0.1 percent spread verifies steady pitch; it is not a tuning tolerance.
 pub fn frequency(plot: &Plot, start: f64, end: f64) -> Result<Frequency, String> {
+    let reading = frequency_statistics(plot, start, end)?;
+    if reading.period_spread > 0.001 {
+        return Err(format!(
+            "main output is not steady: period spread {}",
+            reading.period_spread
+        ));
+    }
+    Ok(reading)
+}
+
+/// Diagnostic mean and spread for a scale finding. All data and twenty-cycle
+/// guards still apply; an unsteady mean is reported, not accepted as tuned.
+pub fn frequency_statistics(plot: &Plot, start: f64, end: f64) -> Result<Frequency, String> {
     power::validate_plots(std::slice::from_ref(plot), 1)?;
     if !start.is_finite() || !end.is_finite() || start < 0.0 || end <= start {
         return Err("invalid calibration measurement interval".into());
@@ -183,8 +196,10 @@ pub fn frequency(plot: &Plot, start: f64, end: f64) -> Result<Frequency, String>
     }
     let cycles = c.len() - 1;
     let (period, spread) = period_statistics(&c);
-    if !period.is_finite() || period <= 0.0 || !spread.is_finite() || spread > 0.001 {
-        return Err(format!("main output is not steady: period spread {spread}"));
+    if !period.is_finite() || period <= 0.0 || !spread.is_finite() {
+        return Err(format!(
+            "invalid output period or spread: {period}, {spread}"
+        ));
     }
     Ok(Frequency {
         hz: 1.0 / period,
@@ -248,6 +263,24 @@ pub fn measure(
     nominal_hz: f64,
     root: &Path,
 ) -> Result<Frequency, String> {
+    measure_note(ng, p, trims, key, nominal_hz, root, Steadiness::Required)
+}
+
+#[derive(Clone, Copy)]
+enum Steadiness {
+    Required,
+    Reported,
+}
+
+fn measure_note(
+    ng: &Ngspice,
+    p: &Panel,
+    trims: &Trims,
+    key: usize,
+    nominal_hz: f64,
+    root: &Path,
+    steadiness: Steadiness,
+) -> Result<Frequency, String> {
     if !nominal_hz.is_finite() || nominal_hz <= 0.0 {
         return Err("invalid nominal calibration frequency".into());
     }
@@ -259,7 +292,17 @@ pub fn measure(
     let start = key_on_seconds(p) + 0.75001 + (10.0 / nominal_hz).max(0.05);
     let duration = start + 24.0 / nominal_hz;
     let plot = run(ng, p, trims, key, duration, root)?;
-    frequency_from_note(&plot, start, duration)
+    match steadiness {
+        Steadiness::Required => frequency_from_note(&plot, start, duration),
+        Steadiness::Reported => {
+            voice::validate(&plot, duration)?;
+            let end = *plot
+                .get("time")
+                .and_then(|t| t.last())
+                .ok_or("missing final note timestamp")?;
+            frequency_statistics(&plot, start, end)
+        }
+    }
 }
 
 pub fn keyboard_voltage(
@@ -445,21 +488,26 @@ fn measured_jobs(
     ng: &Ngspice,
     root: &Path,
     inputs: &[(Panel, Trims, usize, f64)],
+    steadiness: Steadiness,
 ) -> Result<Vec<Frequency>, String> {
     use std::sync::atomic::{AtomicUsize, Ordering};
     let mut order = (0..inputs.len()).collect::<Vec<_>>();
     order.sort_by(|&a, &b| inputs[b].3.total_cmp(&inputs[a].3));
     let next = AtomicUsize::new(0);
-    let mut readings = std::thread::scope(|scope| {
-        let jobs = (0..3.min(inputs.len()))
-            .map(|_| {
-                let order = &order;
-                let next = &next;
-                scope.spawn(move || {
+    let mut readings =
+        std::thread::scope(|scope| {
+            let jobs =
+                (0..3.min(inputs.len()))
+                    .map(|_| {
+                        let order = &order;
+                        let next = &next;
+                        scope.spawn(move || {
                     let mut result = Vec::new();
                     while let Some(&i) = order.get(next.fetch_add(1, Ordering::Relaxed)) {
                         let (p, trims, key, target) = &inputs[i];
-                        let reading = measure(ng, p, trims, *key, *target, &root.join("cache"));
+                        let reading = measure_note(
+                            ng, p, trims, *key, *target, &root.join("cache"), steadiness,
+                        );
                         if let Ok(f) = &reading {
                             eprintln!(
                                 "key {key}, ranges {}/{}, main output {:.9} Hz over {} cycles",
@@ -475,18 +523,18 @@ fn measured_jobs(
                     }
                     result
                 })
-            })
-            .collect::<Vec<_>>();
-        jobs.into_iter()
-            .map(|job| {
-                job.join()
-                    .map_err(|_| "calibration measurement thread panicked".to_owned())
-            })
-            .collect::<Result<Vec<_>, String>>()
-    })?
-    .into_iter()
-    .flatten()
-    .collect::<Vec<_>>();
+                    })
+                    .collect::<Vec<_>>();
+            jobs.into_iter()
+                .map(|job| {
+                    job.join()
+                        .map_err(|_| "calibration measurement thread panicked".to_owned())
+                })
+                .collect::<Result<Vec<_>, String>>()
+        })?
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>();
     readings.sort_by_key(|(i, _)| *i);
     let mut results = Vec::new();
     for (i, result) in readings {
@@ -513,6 +561,7 @@ fn measured_batch(
             .iter()
             .map(|&(p, key, target)| (p, *trims, key, target))
             .collect::<Vec<_>>(),
+        Steadiness::Required,
     )
 }
 
@@ -726,7 +775,7 @@ fn joint_pitch(
                 })
             })
             .collect::<Vec<_>>();
-        let response = measured_jobs(ng, root, &inputs)?;
+        let response = measured_jobs(ng, root, &inputs, Steadiness::Required)?;
         for screw in 0..2 {
             for (i, (&(sections, _), &e)) in constraints.iter().zip(&errors).enumerate() {
                 let (_, scale) = scale_panel(procedure, sections);
@@ -1096,11 +1145,16 @@ pub fn range_findings(ng: &Ngspice, root: &Path, trims: &Trims) -> Result<Value,
             }
         }
     }
-    measured_batch(ng, root, trims, &inputs)?.into_iter().zip(inputs).zip(labels)
+    let jobs = inputs
+        .iter()
+        .map(|&(p, key, target)| (p, *trims, key, target))
+        .collect::<Vec<_>>();
+    measured_jobs(ng, root, &jobs, Steadiness::Reported)?.into_iter().zip(inputs).zip(labels)
         .map(|((frequency, (_, _, target)), (procedure, sections, key))| {
             let error = cents(frequency.hz, target)?;
             let feet = if procedure == Procedure::One { sections * 4 } else { sections * 2 };
-            Ok(json!({"procedure":procedure,"range_sections":sections,"feet":feet,"key":key,"target_hz":target,"frequency":frequency,"cents":error,"manual_tolerance_cents":SCALE_CENTS,"within_manual_check":error.abs()<=SCALE_CENTS}))
+            let steady = frequency.period_spread <= 0.001;
+            Ok(json!({"procedure":procedure,"range_sections":sections,"feet":feet,"key":key,"target_hz":target,"frequency":frequency,"cents":error,"manual_tolerance_cents":SCALE_CENTS,"period_steady":steady,"mean_within_manual_check":error.abs()<=SCALE_CENTS,"within_manual_check":steady.then_some(error.abs()<=SCALE_CENTS)}))
         }).collect::<Result<Vec<_>, String>>().map(|rows| json!(rows))
 }
 
