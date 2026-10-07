@@ -16,7 +16,7 @@ The bench now allows 750 ms and ten nominal periods before the same unchanged
 
 Revised VCO1 C-1 to C-4 errors at 8 feet are +0.517548, +0.990422,
 +1.218074 and -0.038620 cents. All pass. The largest change is +0.547701 cents.
-VCO2 C-1 is 130.836237 Hz, +0.310391 cents, about +0.559407 cents from before.
+VCO2 C-1 is 130.836237 Hz, +0.310381 cents, about +0.559397 cents from before.
 The other VCO2, keyboard and filter confirmations are in progress.
 C-1 at 32 feet is 32.930973 Hz, +12.016219 cents: it still misses ten cents.
 The coupled pitch solve is also in progress. It minimises the largest error
