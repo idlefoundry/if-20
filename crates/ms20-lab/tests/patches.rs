@@ -368,3 +368,77 @@ fn retained_manual_gate_records_match_every_current_deck_and_complete_all_14_run
         );
     }
 }
+
+#[test]
+fn reference_plan_covers_controls_selectors_manual_patches_keyboard_and_button() {
+    let text = include_str!("../../../docs/circuit/reference-plan.md");
+    let rows: Vec<Vec<_>> = text
+        .lines()
+        .filter(|l| l.starts_with("| "))
+        .map(|l| l.split('|').map(str::trim).collect::<Vec<_>>())
+        .filter(|c| c.len() == 8 && c[5] == "L")
+        .collect();
+    assert_eq!(rows.len(), 88);
+    let mut names = std::collections::HashSet::new();
+    for row in &rows {
+        assert!(names.insert(row[1]));
+        assert!(row[4].parse::<usize>().expect("key") <= 36);
+        assert_eq!(row[6], "r T_i");
+    }
+    assert!(
+        rows.iter()
+            .any(|r| r[1] == "normal" && r[2] == "Default" && r[3] == "normal" && r[4] == "24")
+    );
+    let manual = patches::manual().expect("manual patches");
+    for knob in &manual[0].knobs {
+        if matches!(
+            knob.control,
+            patches::Control::EspGain
+                | patches::Control::EspLowCut
+                | patches::Control::EspHighCut
+                | patches::Control::EspCvAdjust
+                | patches::Control::EspThreshold
+        ) {
+            continue;
+        }
+        let default = knob
+            .control
+            .electrical(knob.drawn.chosen(), manual[0].law)
+            .expect("default fraction");
+        for fraction in [0., 0.5, 1.] {
+            if default == fraction {
+                continue;
+            }
+            let change = format!("normal; {:?} = {fraction}", knob.control);
+            assert!(
+                rows.iter()
+                    .any(|r| r[2] == "Control" && r[3] == change && r[4] == "24"),
+                "missing {change}"
+            );
+        }
+    }
+    for (selector, positions) in [
+        ("WaveformOne", vec!["Noise", "Pulse", "Triangle"]),
+        ("WaveformTwo", vec!["Ring", "Pulse", "Square"]),
+        ("RangeOne", vec!["1", "4", "8"]),
+        ("RangeTwo", vec!["1", "2", "8"]),
+    ] {
+        for value in positions {
+            let change = format!("normal; {selector} = {value}");
+            assert!(rows.iter().any(|r| r[2] == "Selector" && r[3] == change));
+        }
+    }
+    for patch in manual.iter().skip(1) {
+        assert!(rows.iter().any(|r| r[2] == "Manual" && r[3] == patch.id));
+    }
+    for key in [0, 12, 36] {
+        assert!(
+            rows.iter()
+                .any(|r| r[2] == "Keyboard" && r[3] == "normal" && r[4] == key.to_string())
+        );
+    }
+    for state in [false, true] {
+        let change = format!("normal; J31 to J27; button_pressed = {state}");
+        assert!(rows.iter().any(|r| r[2] == "Button" && r[3] == change));
+    }
+}
