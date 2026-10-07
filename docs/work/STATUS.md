@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-10-07 17:26.
+Updated 2026-10-07 18:27.
 
 ## The plan
 
@@ -22,7 +22,7 @@ Updated 2026-10-07 17:26.
 | Task | Branch | Worktree | PID | Session | State |
 |---|---|---|---|---|---|
 | convergence-3 (`docs/work/convergence-3.md`) | `w/convergence-3` (on the remote, not merged) | (removed) | (done) | `01a11806-23b2-73a3-aecc-ac83b58b9557` | D42 option 1 failed: 18 of 28 runs collapse with the stray capacitance; report and evidence in main (D45) |
-| block-chain (`docs/work/block-chain.md`) | `w/block-chain` | `~/Code/ms20-circuit-w-block-chain` | 1695907 | `01a1183e-c3fd-7ca2-b6e2-ba786e02c2ea` | started 17:22 (unit `ms20-w-block-chain`): D42 option 2, the reference as a chain of blocks, validated against the whole voice at L1, a setting per block |
+| block-chain (`docs/work/block-chain.md`) | `w/block-chain` | `~/Code/ms20-circuit-w-block-chain` | 1762019 | `01a1183e-c3fd-7ca2-b6e2-ba786e02c2ea` | Control proved at L1; oscillators preview only (residual -56.6 dB vs -60); filters collapsed on a replay of 824,699 points with sub-nanosecond spacing (the brief's fault). Resumed 18:26 (unit `ms20-w-block-chain-2`): uniform-grid replay checked by halving, the base-current load, local cut validation, the chain note |
 | recordings (`docs/work/recordings.md`) | `w/recordings` (merged 16:20) | `~/Code/ms20-circuit-w-recordings` | (done) | `01a117b3-23d5-7562-9f14-9d74940c7159` | 16 WAVs measured, ready for the comparison (D44) |
 | calibration (`docs/work/calibration.md`) | `w/calibration` | `~/Code/ms20-circuit-w-calibration` | (waiting) | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | waits for the reference's solver settings (D41, D42); the filters moved to 634 Hz with D38's cards |
 
