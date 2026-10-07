@@ -36,7 +36,7 @@ fn isolation_decks_preserve_models_options_contacts_and_selected_typed_parts() {
         let deck = isolate::deck(&[section]).expect("one section");
         assert!(deck.contains(prefix));
         assert!(deck.contains(voice::OPTIONS));
-        assert!(deck.contains("v_note_key key_pressed 0 PWL(0 5 10u 5 20u 0"));
+        assert!(deck.contains("v_note_key key_pressed 0 PWL(0 5 20m 5 20.01m 0"));
         assert!(!deck.contains(".ic ") && !deck.contains("reltol=") && !deck.contains("trtol="));
         assert_eq!(deck.contains("v_noise_series "), section == Section::Noise);
     }

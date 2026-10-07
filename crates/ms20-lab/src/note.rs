@@ -90,7 +90,7 @@ pub fn measure(
         "output": "signal_output, the volume wiper; loaded by R42 and R47, 4.7k into virtual grounds; no external load",
         "duration_seconds": duration, "cpu_limit_seconds": cpu_limit,
         "options": voice::OPTIONS, "temperature_celsius": 25, "maximum_step_seconds": 2e-6,
-        "initial_state": "D23: operating point with the note's key held; release begins at 10 us and completes at 20 us; no .ic or UIC",
+        "initial_state": "D28: previous note held from 0 to 20 ms of transient; release completes at 20.010 ms; settling measured after release; no .ic or UIC",
         "startup_kicks": {"amplitude_amperes": 1e-6, "vco_start_seconds": setup.vco_kick_seconds, "rise_seconds": 10e-6, "plateau_seconds": 10e-6, "fall_seconds": 10e-6, "nodes": ["vco1_ramp", "vco2_ramp"], "mg_kick": false},
         "ideal_rails_volts": {"vp": 15, "vn": -15, "raw": 18},
         "sample_rate_hz": audio::RATE, "volts_per_sample_unit": 1,
@@ -123,6 +123,7 @@ pub fn measure(
             {
                 info["partial_time_steps"] =
                     time_steps(plot).unwrap_or_else(|e| json!({"error":e}));
+                info["previous_note"] = previous_note(plot);
             }
             write_json(&out.join("settings.json"), &info)?;
             return Err(error);
@@ -151,10 +152,23 @@ pub fn measure(
     };
     info["cpu_seconds_per_audio_second"] = json!(cpu / duration);
     info["time_steps"] = time_steps(&plot)?;
+    info["previous_note"] = previous_note(&plot);
     info["status"] = json!("complete");
     write_json(&out.join("settings.json"), &info)?;
     eprintln!("{duration} s finished: {cpu:.3} CPU s, {accepted} accepted timepoints");
     Ok((plot, info))
+}
+
+fn previous_note(plot: &Plot) -> Value {
+    let voltage = measurements::voltage_at(plot, "keyboard_key_storage", voice::PREVIOUS_NOTE_HOLD);
+    match voltage {
+        Ok(v) => {
+            json!({"hold_capacitor_node":"keyboard_key_storage", "measured_at_seconds":voice::PREVIOUS_NOTE_HOLD, "hold_capacitor_volts":v})
+        }
+        Err(error) => {
+            json!({"hold_capacitor_node":"keyboard_key_storage", "measured_at_seconds":voice::PREVIOUS_NOTE_HOLD, "error":error})
+        }
+    }
 }
 
 pub fn prefix(out: &Path) -> Result<(), String> {
@@ -164,8 +178,20 @@ pub fn prefix(out: &Path) -> Result<(), String> {
         key_on_seconds: 10.0,
         ..Default::default()
     };
-    measure(&ng, &setup, 0.005, 120, &out.join("5ms"))?;
-    measure(&ng, &setup, 0.05, 120, &out.join("50ms"))?;
+    measure(
+        &ng,
+        &setup,
+        voice::GATE_DURATION,
+        120,
+        &out.join("25ms-gate"),
+    )?;
+    measure(
+        &ng,
+        &setup,
+        voice::PREVIOUS_NOTE_RELEASED + 0.05,
+        120,
+        &out.join("startup"),
+    )?;
     Ok(())
 }
 
@@ -184,13 +210,20 @@ pub fn execute(out: &Path) -> Result<(), String> {
             key_on_seconds: 10.0,
             ..Default::default()
         };
-        let (_, first) = measure(&ng, &setup, 0.005, 120, &out.join("5ms"))?;
+        let (_, first) = measure(
+            &ng,
+            &setup,
+            voice::GATE_DURATION,
+            120,
+            &out.join("25ms-gate"),
+        )?;
         summary["runs"]
             .as_array_mut()
             .ok_or("run array")?
             .push(first);
         write_json(&out.join("note.json"), &summary)?;
-        let (mut plot, second) = measure(&ng, &setup, 0.05, 120, &out.join("50ms"))?;
+        let startup_end = voice::PREVIOUS_NOTE_RELEASED + 0.05;
+        let (mut plot, second) = measure(&ng, &setup, startup_end, 120, &out.join("startup"))?;
         summary["runs"]
             .as_array_mut()
             .ok_or("run array")?
@@ -200,23 +233,25 @@ pub fn execute(out: &Path) -> Result<(), String> {
             json!({"node":name,"first_volts":y[0],"last_volts":y[y.len()-1],"minimum_volts":y.iter().copied().fold(f64::INFINITY,f64::min),"maximum_volts":y.iter().copied().fold(f64::NEG_INFINITY,f64::max)})
         }).collect();
         summary["startup_observations"] = json!(observations);
-        let mut measured_until = 0.05;
+        let mut measured_until = startup_end;
         for (i, node) in ["vco1_ramp", "vco2_ramp"].into_iter().enumerate() {
             let time = plot.vec("time");
-            let a = time.partition_point(|t| *t < 0.04);
+            let a = time.partition_point(|t| *t < startup_end - 0.01);
             let y = &plot.vec(node)[a..];
             let swing = y.iter().copied().fold(f64::NEG_INFINITY, f64::max)
                 - y.iter().copied().fold(f64::INFINITY, f64::min);
             // A full last 10 ms within 1 uV identifies equilibrium, rather
             // than merely failing the ten-cycle frequency requirement.
             if swing < 1e-6 {
-                setup.vco_kick_seconds[i] = Some(0.05002);
+                setup.vco_kick_seconds[i] = Some(startup_end + 20e-6);
             }
         }
         if setup.vco_kick_seconds.iter().any(Option::is_some) {
-            let (kicked, info) = measure(&ng, &setup, 0.1, 120, &out.join("startup-kicked"))?;
+            let kicked_end = voice::PREVIOUS_NOTE_RELEASED + 0.1;
+            let (kicked, info) =
+                measure(&ng, &setup, kicked_end, 120, &out.join("startup-kicked"))?;
             plot = kicked;
-            measured_until = 0.1;
+            measured_until = kicked_end;
             summary["runs"]
                 .as_array_mut()
                 .ok_or("run array")?
@@ -377,7 +412,7 @@ fn write_timing(path: &Path, summary: &Value) -> Result<(), String> {
     }
     if !summary["full_run_startup"].is_null() {
         let startup = &summary["full_run_startup"];
-        writeln!(text,"\nD23 starts the operating point with the note's key held, releasing it from\n10 to 20 us. VCO1 and VCO2 meet their ten-cycle 0.1 percent period limits\nat {} s and {} s. EG1 and EG2 complete their 10 ms settling confirmations\nat {} s and {} s. The key is pressed at {} s and held for 0.5 s.\n",startup["oscillators"]["vco1_ramp"]["condition_met_at_seconds"],startup["oscillators"]["vco2_ramp"]["condition_met_at_seconds"],startup["envelopes"]["eg1"]["condition_met_at_seconds"],startup["envelopes"]["eg2"]["condition_met_at_seconds"],summary["setup"]["key_on_seconds"]).expect("write a string");
+        writeln!(text,"\nD28 holds the previous note from 0 to 20 ms of transient, releasing it from\n20.000 to 20.010 ms. Settling is measured after release. VCO1 and VCO2\nmeet their ten-cycle 0.1 percent period limits at {} s and {} s. EG1 and EG2\ncomplete their 10 ms settling confirmations at {} s and {} s. The key is\npressed at {} s and held for 0.5 s. C6 at 20 ms is {} V.\n",startup["oscillators"]["vco1_ramp"]["condition_met_at_seconds"],startup["oscillators"]["vco2_ramp"]["condition_met_at_seconds"],startup["envelopes"]["eg1"]["condition_met_at_seconds"],startup["envelopes"]["eg2"]["condition_met_at_seconds"],summary["setup"]["key_on_seconds"],summary["runs"].as_array().and_then(|r| r.last()).map(|r| &r["previous_note"]["hold_capacitor_volts"]).unwrap_or(&Value::Null)).expect("write a string");
     }
     if !summary["output_pitch"].is_null() {
         writeln!(text,"\nOutput pitch is {} Hz by normalised autocorrelation. VCO1 and VCO2\nare {} Hz and {} Hz. Output attack from 10 to 90 percent is {} s,\ndecay toward sustain is {} s, and release from 90 to 10 percent is {} s.\nThe 60 dB release cutoff is {} s after key-off, using one-period centred\nRMS with {} s resolution. The WAV lasts {} s. This is shorter than the\nsimulated duration because the full tail verifies that the cutoff stays\nbelow its threshold. The processing rate uses simulated duration.\n",summary["output_pitch"]["frequency_hz"],summary["vco1_ramp"]["frequency_hz"],summary["vco2_ramp"]["frequency_hz"],summary["envelope"]["attack_10_to_90_seconds"],summary["envelope"]["decay_to_within_10_percent_of_sustain_seconds"],summary["envelope"]["release_90_to_10_seconds"],summary["envelope"]["release_60_db_after_key_off_seconds"],summary["envelope"]["resolution_seconds"],summary["exported_duration_seconds"]).expect("write a string");

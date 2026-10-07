@@ -24,11 +24,17 @@ pub const SECTIONS: [Section; 16] = [
     Section::Wheel,
 ];
 pub const OPTIONS: &str = ".options method=gear maxord=2";
+pub const PREVIOUS_NOTE_HOLD: f64 = 0.020;
+pub const CONTACT_EDGE: f64 = 10e-6;
+pub const PREVIOUS_NOTE_RELEASED: f64 = PREVIOUS_NOTE_HOLD + CONTACT_EDGE;
+pub const GATE_DURATION: f64 = PREVIOUS_NOTE_RELEASED + pitch::DURATION;
 pub const SAVED: &[&str] = &[
     "vp",
     "vn",
     "raw",
     "keyboard_cv",
+    "keyboard_key_storage",
+    "keyboard_key_hold_gate",
     "keyboard_trigger",
     "keyboard_normal_trigger",
     "vco1_cv",
@@ -95,7 +101,7 @@ impl Default for Setup {
                 ..Trims::default()
             },
             key: 24,
-            key_on_seconds: 0.02,
+            key_on_seconds: PREVIOUS_NOTE_RELEASED + 0.05,
             key_duration_seconds: 0.5,
             vco_kick_seconds: [None, None],
         }
@@ -109,14 +115,12 @@ pub fn deck(setup: &Setup) -> Result<String, String> {
 pub fn deck_for_duration(setup: &Setup, duration: f64) -> Result<String, String> {
     if setup.key != 24
         || !setup.key_on_seconds.is_finite()
-        || setup.key_on_seconds <= 1.05e-3
+        || setup.key_on_seconds <= PREVIOUS_NOTE_RELEASED + 1e-3
         || !setup.key_duration_seconds.is_finite()
         || setup.key_duration_seconds != 0.5
-        || setup
-            .vco_kick_seconds
-            .iter()
-            .flatten()
-            .any(|t| !t.is_finite() || *t <= 20e-6 || *t + 30e-6 >= setup.key_on_seconds)
+        || setup.vco_kick_seconds.iter().flatten().any(|t| {
+            !t.is_finite() || *t <= PREVIOUS_NOTE_RELEASED || *t + 30e-6 >= setup.key_on_seconds
+        })
     {
         return Err("voice bench requires key 24, settling, and a 0.5 s hold".into());
     }
@@ -132,12 +136,14 @@ pub fn deck_for_duration(setup: &Setup, duration: f64) -> Result<String, String>
     )?)?);
     let on = setup.key_on_seconds;
     let off = on + setup.key_duration_seconds;
+    // D28 holds the previous note through 20 ms of transient, so C6 can
+    // settle through its own JFET regardless of the operating point's state.
     // Finite contact edges as in the typed pitch bench. No .ic or UIC.
     writeln!(
         s,
-        "v_note_key key_pressed 0 PWL(0 5 10u 5 20u 0 {on:.12e} 0 {:.12e} 5 {off:.12e} 5 {:.12e} 0)",
-        on + 10e-6,
-        off + 10e-6
+        "v_note_key key_pressed 0 PWL(0 5 20m 5 20.01m 0 {on:.12e} 0 {:.12e} 5 {off:.12e} 5 {:.12e} 0)",
+        on + CONTACT_EDGE,
+        off + CONTACT_EDGE
     )
     .expect("write a string");
     for ((name, node), kick) in [("vco1", "vco1_ramp"), ("vco2", "vco2_ramp")]
@@ -254,5 +260,5 @@ pub fn run(
 }
 
 pub fn five_ms(ng: &Ngspice, root: &Path) -> Result<Plot, String> {
-    run(ng, &Setup::default(), pitch::DURATION, root, 120)
+    run(ng, &Setup::default(), GATE_DURATION, root, 120)
 }

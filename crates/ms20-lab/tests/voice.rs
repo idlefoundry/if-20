@@ -26,13 +26,24 @@ fn synthetic() -> Plot {
 }
 
 #[test]
-fn typed_voice_joins_and_runs_five_ms() {
-    let Some(ng) = plugin_kit_spice::for_test("typed whole voice, five milliseconds") else {
+fn typed_voice_joins_and_runs_five_ms_after_previous_note_release() {
+    let Some(ng) =
+        plugin_kit_spice::for_test("typed whole voice, five milliseconds after D28 release")
+    else {
         return;
     };
     let root = tempfile::tempdir().expect("voice run directory");
-    let plot = voice::five_ms(&ng, root.path()).expect("typed voice converges");
-    assert!(plot.vec("time").len() >= 2501);
+    let plot = match voice::five_ms(&ng, root.path()) {
+        Ok(plot) => plot,
+        Err(error) => panic!(
+            "typed voice did not converge: {error}; retained run at {}",
+            root.keep().display()
+        ),
+    };
+    assert!(plot.vec("time").len() >= (voice::GATE_DURATION / 2e-6).floor() as usize + 1);
+    assert!(
+        measurements::voltage_at(&plot, "keyboard_key_storage", voice::PREVIOUS_NOTE_HOLD).is_ok()
+    );
 }
 
 #[test]
@@ -74,7 +85,8 @@ fn voice_runner_fails_on_missing_ngspice() {
 #[test]
 fn voice_is_typed_once_and_has_only_the_drawn_normals_and_loads() {
     let deck = voice::deck(&voice::Setup::default()).expect("deck");
-    assert!(deck.contains("v_note_key key_pressed 0 PWL(0 5 10u 5 20u 0"));
+    assert!(deck.contains("v_note_key key_pressed 0 PWL(0 5 20m 5 20.01m 0"));
+    assert!(voice::Setup::default().key_on_seconds > voice::PREVIOUS_NOTE_RELEASED);
     assert!(
         !deck.contains("i_note_vco1_kick")
             && !deck.contains("i_note_vco2_kick")
@@ -176,7 +188,7 @@ fn startup_requires_ten_cycles_within_point_one_percent_and_rejects_invalid_ramp
 
 #[test]
 fn both_envelopes_must_settle_before_the_second_key_press() {
-    let time: Vec<_> = (0..=25_000).map(|i| f64::from(i) * 2e-6).collect();
+    let time: Vec<_> = (0..=35_000).map(|i| f64::from(i) * 2e-6).collect();
     let mut names = vec!["time".into(), "v(vco1_ramp)".into(), "v(vco2_ramp)".into()];
     let wave: Vec<_> = time
         .iter()
@@ -196,7 +208,7 @@ fn both_envelopes_must_settle_before_the_second_key_press() {
         names.push(format!("v({name})"));
         real.push(
             time.iter()
-                .map(|t| 2. + 5. * (-(*t - 20e-6).max(0.) / 0.002).exp())
+                .map(|t| 2. + 5. * (-(*t - voice::PREVIOUS_NOTE_RELEASED).max(0.) / 0.002).exp())
                 .collect(),
         );
     }
@@ -206,25 +218,49 @@ fn both_envelopes_must_settle_before_the_second_key_press() {
         real,
         complex: vec![],
     };
-    let result = measurements::readiness(&clean, 0.05).expect("released envelopes and steady VCOs");
+    let result = measurements::readiness(&clean, 0.07).expect("released envelopes and steady VCOs");
     let met = result["envelopes"]["eg1"]["condition_met_at_seconds"]
         .as_f64()
         .expect("time");
-    assert!((met - (0.002 * 1000_f64.ln() + 20e-6 + 0.01)).abs() < 10e-6);
-    assert!(met < 0.05);
+    assert!((met - (0.002 * 1000_f64.ln() + voice::PREVIOUS_NOTE_RELEASED + 0.01)).abs() < 10e-6);
+    assert!(met < 0.07);
     assert!(
-        measurements::readiness(&clean, 0.02).is_err(),
+        result["oscillators"]["vco1_ramp"]["first_steady_window_seconds"][0]
+            .as_f64()
+            .expect("first cycle")
+            >= voice::PREVIOUS_NOTE_RELEASED
+    );
+    assert!(
+        measurements::readiness(&clean, voice::PREVIOUS_NOTE_RELEASED + 0.01).is_err(),
         "release not confirmed yet"
     );
     let mut bad = clean.clone();
     bad.real[3][100] = f64::NAN;
-    assert!(measurements::readiness(&bad, 0.05).is_err());
+    assert!(measurements::readiness(&bad, 0.07).is_err());
     let mut bad = clean.clone();
     bad.names[3] = "missing".into();
-    assert!(measurements::readiness(&bad, 0.05).is_err());
+    assert!(measurements::readiness(&bad, 0.07).is_err());
     let mut bad = clean;
     bad.real[3].pop();
-    assert!(measurements::readiness(&bad, 0.05).is_err());
+    assert!(measurements::readiness(&bad, 0.07).is_err());
+}
+
+#[test]
+fn hold_voltage_measurement_requires_finite_complete_coverage() {
+    let clean = synthetic();
+    assert_eq!(
+        measurements::voltage_at(&clean, "vp", 0.001001).expect("interpolation"),
+        15.
+    );
+    assert!(measurements::voltage_at(&clean, "vp", 0.02).is_err());
+    assert!(measurements::voltage_at(&clean, "vp", f64::NAN).is_err());
+    assert!(measurements::voltage_at(&clean, "missing", 0.001).is_err());
+    let mut bad = clean.clone();
+    bad.real[1][1] = f64::NAN;
+    assert!(measurements::voltage_at(&bad, "vp", 0.001).is_err());
+    let mut bad = clean;
+    bad.real[1].pop();
+    assert!(measurements::voltage_at(&bad, "vp", 0.001).is_err());
 }
 
 #[test]
