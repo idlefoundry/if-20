@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-10-07 08:41.
+Updated 2026-10-07 08:45.
 
 ## The plan
 
@@ -21,7 +21,7 @@ Updated 2026-10-07 08:41.
 
 | Task | Branch | Worktree | PID | Session | State |
 |---|---|---|---|---|---|
-| convergence (`docs/work/convergence.md`) | `w/convergence` | `~/Code/ms20-circuit-w-convergence` | 1149146 | `01a11502-1a33-74d1-8f21-a7b68b1fedcb` | The study (thirty runs) proves no setting: not converged in the step at 1e-4, collapses tighter (D34). Resumed 07:44 (unit `ms20-w-convergence-13`) to localise the non-smooth models section by section at reltol 1e-6; report only |
+| convergence (`docs/work/convergence.md`) | `w/convergence` | `~/Code/ms20-circuit-w-convergence` | 1402666 | `01a11502-1a33-74d1-8f21-a7b68b1fedcb` | Smoothness localisation: every section alone and the pitch chain run at reltol 1e-6; collapses need the full voice. Resumed 08:44 (unit `ms20-w-convergence-14`) to test one hypothesis: the generic BJT set's zero ohmic resistances make each VCO reset unphysically stiff |
 | calibration (`docs/work/calibration.md`) | `w/calibration` | `~/Code/ms20-circuit-w-calibration` | 1384672 | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | 8 feet within 1.3 cents, halving passes, high-pass 500.03 Hz; low-pass 501.37 Hz to retune; lowest 32-foot C +10.4 cents (a check, D37). Resumed 08:40 (unit `ms20-w-calibration-3`) to retune, adopt the constants, re-derive once |
 
 Workers run as systemd user services (`systemctl --user status ms20-w-<task>`), `Nice=19` and
