@@ -1,0 +1,64 @@
+{
+  "start_guard_passes": false,
+  "startup": {
+    "Err": "vco1_ramp is not steady over ten cycles: mean-period spread 0.0018381062696883887, cycle-to-cycle change 0.0021647666346709116"
+  },
+  "measures": {
+    "Ok": {
+      "vco_periods_seconds": [
+        0.0019047463121553202,
+        0.0018996738028690156
+      ],
+      "output_period_seconds": null,
+      "output_period_check": null,
+      "output_primary_period_seconds": 0.0019047463121553202,
+      "envelope": {
+        "eg2_vca": {
+          "node": "eg2_vca",
+          "method": "linearly interpolated native signed voltage crossings; time-weighted baseline and sustain",
+          "baseline_volts": 1.676626906944289e-8,
+          "sustain_volts": 4.932884215512949,
+          "peak_excursion_volts": 5.404066794409447,
+          "attack_10_to_90_seconds": 0.005156656534403725,
+          "decay_to_within_10_percent_of_sustain_seconds": 0.04614513146823852,
+          "release_90_to_10_seconds": 0.0032418712615265854,
+          "attack_10_percent_at_seconds": 0.08508241766066539,
+          "attack_90_percent_at_seconds": 0.09023907419506912,
+          "release_90_percent_at_seconds": 0.200890895717425,
+          "release_10_percent_at_seconds": 0.20413276697895158
+        },
+        "eg2_vcf": {
+          "node": "eg2_vcf",
+          "method": "linearly interpolated native signed voltage crossings; time-weighted baseline and sustain",
+          "baseline_volts": -4.83134253147052,
+          "sustain_volts": 0.0022081091619912635,
+          "peak_excursion_volts": 5.297755087687787,
+          "attack_10_to_90_seconds": 0.005754374090660486,
+          "decay_to_within_10_percent_of_sustain_seconds": 0.03418907010045563,
+          "release_90_to_10_seconds": 0.003241779586134058,
+          "attack_10_percent_at_seconds": 0.08448473362594534,
+          "attack_90_percent_at_seconds": 0.09023910771660583,
+          "release_90_percent_at_seconds": 0.20089191111382942,
+          "release_10_percent_at_seconds": 0.20413369069996348
+        },
+        "eg1_vco": {
+          "node": "eg1_vco",
+          "method": "linearly interpolated native signed voltage crossings; time-weighted baseline and sustain",
+          "baseline_volts": -4.966767232767951,
+          "sustain_volts": 3.024841896293639e-6,
+          "peak_excursion_volts": 4.966770257609861,
+          "attack_10_to_90_seconds": 0.0016784231172878444,
+          "decay_to_within_10_percent_of_sustain_seconds": null,
+          "release_90_to_10_seconds": 0.008638383741413264,
+          "attack_10_percent_at_seconds": 0.07858615929988692,
+          "attack_90_percent_at_seconds": 0.08026458241717477,
+          "release_90_percent_at_seconds": 0.19895459157261736,
+          "release_10_percent_at_seconds": 0.20759297531403062
+        }
+      },
+      "harmonics_db_volts": null
+    }
+  },
+  "hold_capacitor_at_20_ms_volts": 4.1945406670507195,
+  "analysis_commit": "f7ee847a9ac8d81b0d7210414ced8cb83e51df6e"
+}

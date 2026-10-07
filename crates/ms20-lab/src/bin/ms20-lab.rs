@@ -52,6 +52,7 @@ fn execute() -> Result<(), String> {
         ["power-netlist"] => print!("{}", power::netlist(power::Setup::default())?),
         ["note-prefix", out] => ms20_lab::note::prefix(std::path::Path::new(out))?,
         ["note", out] => ms20_lab::note::execute(std::path::Path::new(out))?,
+        ["note-preview", out] => ms20_lab::note::execute_preview(std::path::Path::new(out))?,
         ["convergence", out] => ms20_lab::convergence::execute(std::path::Path::new(out))?,
         ["convergence-from", level, out] => ms20_lab::convergence::execute_from(
             std::path::Path::new(out),
@@ -130,7 +131,7 @@ fn execute() -> Result<(), String> {
                 serde_json::to_string_pretty(&results).map_err(|e| e.to_string())?
             );
         }
-        _ => return Err("usage: ms20-lab parts <section> | power-netlist | power | esp | esp-converter <Hz> | note <new-out-dir> | note-prefix <new-out-dir> | note-analyse <out-dir> | convergence <new-out-dir> | isolate <new-out-dir> | calibrate <all|keyboard|hp|lp> <absolute-out-dir> | calibration-finish <trims-json> <absolute-out-dir> | calibration-joint <one|two> <trims-json> <absolute-out-dir> | calibration-check <trims-json> <absolute-out-dir> | calibration-sample <one|two|keyboard|hp|lp> <key> <nominal-Hz> <absolute-cache-dir>".into()),
+        _ => return Err("usage: ms20-lab parts <section> | power-netlist | power | esp | esp-converter <Hz> | note <new-out-dir> | note-preview <new-out-dir> | note-prefix <new-out-dir> | note-analyse <out-dir> | convergence <new-out-dir> | isolate <new-out-dir> | calibrate <all|keyboard|hp|lp> <absolute-out-dir> | calibration-finish <trims-json> <absolute-out-dir> | calibration-joint <one|two> <trims-json> <absolute-out-dir> | calibration-check <trims-json> <absolute-out-dir> | calibration-sample <one|two|keyboard|hp|lp> <key> <nominal-Hz> <absolute-cache-dir>".into()),
 
     }
     Ok(())

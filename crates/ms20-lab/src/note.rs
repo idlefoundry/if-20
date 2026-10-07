@@ -223,7 +223,27 @@ pub fn execute(out: &Path) -> Result<(), String> {
     execute_with_options(out, None)
 }
 
+pub fn selected_options(preview: bool) -> Result<SolverOptions, String> {
+    let (kind, options) = if preview {
+        ("preview", crate::convergence::PREVIEW_OPTIONS)
+    } else {
+        ("reference", crate::convergence::REFERENCE_OPTIONS)
+    };
+    let options = options
+        .ok_or_else(|| format!("no {kind} solver is proved by the calibrated convergence study"))?;
+    options.statement()?;
+    Ok(options)
+}
+
+pub fn execute_preview(out: &Path) -> Result<(), String> {
+    execute_with_options(out, Some(selected_options(true)?))
+}
+
 pub fn execute_with_options(out: &Path, options: Option<SolverOptions>) -> Result<(), String> {
+    let options = Some(match options {
+        Some(options) => options,
+        None => selected_options(false)?,
+    });
     let ng = Ngspice::find().map_err(|e| e.to_string())?;
     std::fs::create_dir(out).map_err(|e| format!("fresh output directory: {e}"))?;
     let out = out.canonicalize().map_err(|e| e.to_string())?;

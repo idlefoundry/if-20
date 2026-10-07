@@ -1,0 +1,475 @@
+{
+  "status": "no-choice",
+  "rungs": [
+    {
+      "label": "L0",
+      "options": {
+        "method": "Gear",
+        "reltol": 0.001,
+        "trtol": 7.0,
+        "maximum_step_seconds": 4e-6
+      }
+    },
+    {
+      "label": "L1",
+      "options": {
+        "method": "Gear",
+        "reltol": 0.001,
+        "trtol": 7.0,
+        "maximum_step_seconds": 2e-6
+      }
+    },
+    {
+      "label": "L3",
+      "options": {
+        "method": "Gear",
+        "reltol": 0.0001,
+        "trtol": 1.0,
+        "maximum_step_seconds": 2e-6
+      }
+    },
+    {
+      "label": "L3h",
+      "options": {
+        "method": "Gear",
+        "reltol": 0.0001,
+        "trtol": 1.0,
+        "maximum_step_seconds": 1e-6
+      }
+    },
+    {
+      "label": "L3q",
+      "options": {
+        "method": "Gear",
+        "reltol": 0.0001,
+        "trtol": 1.0,
+        "maximum_step_seconds": 5e-7
+      }
+    },
+    {
+      "label": "L3e",
+      "options": {
+        "method": "Gear",
+        "reltol": 0.0001,
+        "trtol": 1.0,
+        "maximum_step_seconds": 2.5e-7
+      }
+    },
+    {
+      "label": "L5",
+      "options": {
+        "method": "Gear",
+        "reltol": 0.00001,
+        "trtol": 1.0,
+        "maximum_step_seconds": 5e-7
+      }
+    }
+  ],
+  "execution_order": [
+    "L3",
+    "L3h",
+    "L3q",
+    "L3e",
+    "L5",
+    "L0",
+    "L1"
+  ],
+  "cases": [
+    "Plain",
+    "SingleVco",
+    "Bright",
+    "SelfOscillating"
+  ],
+  "runs": [
+    {
+      "label": "L3",
+      "case": "Plain",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3-plain"
+    },
+    {
+      "label": "L3",
+      "case": "SingleVco",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3-single-vco"
+    },
+    {
+      "label": "L3",
+      "case": "Bright",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3-bright"
+    },
+    {
+      "label": "L3",
+      "case": "SelfOscillating",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3-self-oscillating"
+    },
+    {
+      "label": "L3h",
+      "case": "Plain",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3h-plain"
+    },
+    {
+      "label": "L3h",
+      "case": "SingleVco",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3h-single-vco"
+    },
+    {
+      "label": "L3h",
+      "case": "Bright",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3h-bright"
+    },
+    {
+      "label": "L3h",
+      "case": "SelfOscillating",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3h-self-oscillating"
+    },
+    {
+      "label": "L3q",
+      "case": "Plain",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3q-plain"
+    },
+    {
+      "label": "L3q",
+      "case": "SingleVco",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3q-single-vco"
+    },
+    {
+      "label": "L3q",
+      "case": "Bright",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3q-bright"
+    },
+    {
+      "label": "L3q",
+      "case": "SelfOscillating",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3q-self-oscillating"
+    },
+    {
+      "label": "L3e",
+      "case": "Plain",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3e-plain"
+    },
+    {
+      "label": "L3e",
+      "case": "SingleVco",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3e-single-vco"
+    },
+    {
+      "label": "L3e",
+      "case": "Bright",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3e-bright"
+    },
+    {
+      "label": "L3e",
+      "case": "SelfOscillating",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3e-self-oscillating"
+    },
+    {
+      "label": "L5",
+      "case": "Plain",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L5-plain"
+    },
+    {
+      "label": "L5",
+      "case": "SingleVco",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L5-single-vco"
+    },
+    {
+      "label": "L5",
+      "case": "Bright",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L5-bright"
+    },
+    {
+      "label": "L5",
+      "case": "SelfOscillating",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L5-self-oscillating"
+    },
+    {
+      "label": "L0",
+      "case": "Plain",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L0-plain"
+    },
+    {
+      "label": "L0",
+      "case": "SingleVco",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L0-single-vco"
+    },
+    {
+      "label": "L0",
+      "case": "Bright",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L0-bright"
+    },
+    {
+      "label": "L0",
+      "case": "SelfOscillating",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L0-self-oscillating"
+    },
+    {
+      "label": "L1",
+      "case": "Plain",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L1-plain"
+    },
+    {
+      "label": "L1",
+      "case": "SingleVco",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L1-single-vco"
+    },
+    {
+      "label": "L1",
+      "case": "Bright",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L1-bright"
+    },
+    {
+      "label": "L1",
+      "case": "SelfOscillating",
+      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L1-self-oscillating"
+    }
+  ],
+  "comparison_label": "L3e",
+  "selection_candidates": [
+    "L0",
+    "L1",
+    "L3",
+    "L3h",
+    "L3q"
+  ],
+  "informational_labels": [
+    "L5"
+  ],
+  "rejected_step_fraction_definition": "rejected / (accepted + rejected)",
+  "targets": {
+    "period_ppm": 58.0,
+    "envelope_time_percent": 0.1,
+    "harmonics_db": 0.1,
+    "residual_db": -60.0,
+    "preview_residual_db": -40.0
+  },
+  "proofs": {},
+  "policy": "D40: record all 28 planned runs. Other simulator errors stop. L3e self-comparison cannot select a reference.",
+  "informational_cases_all_collapsed": false,
+  "comparisons_against_baseline": [
+    [
+      {
+        "Err": "reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.0555037, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5"
+      },
+      {
+        "Err": "reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.000578105, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5"
+      },
+      {
+        "Err": "reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.205403, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5"
+      },
+      {
+        "Ok": {
+          "vco_period_errors_ppm": [
+            28.894125017053796,
+            1339.7940196135937
+          ],
+          "output_period_error_ppm": 19.04152318554786,
+          "envelope_time_errors_percent": {},
+          "matching_resolved_envelope_times": true,
+          "harmonic_errors_db": [
+            0.0006553203380699202,
+            0.014511509138511514,
+            0.005137909544551178,
+            0.004830688666842775,
+            0.02068855224405297,
+            0.004137436504429104,
+            0.05486405198932687,
+            0.016446467157976485,
+            0.10995792205459054,
+            0.027260184355633044
+          ],
+          "residual_db": -72.75106216327728,
+          "alignment_time_scale": 1.0000190415231855,
+          "alignment_offset_seconds": 0.00015386075095820525,
+          "meets_reference_targets": false,
+          "meets_preview_residual": false
+        }
+      }
+    ],
+    [
+      {
+        "Err": "reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.0555037, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5"
+      },
+      {
+        "Err": "reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.000578105, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5"
+      },
+      {
+        "Err": "reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.205403, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5"
+      },
+      {
+        "Ok": {
+          "vco_period_errors_ppm": [
+            259.4101930888382,
+            2287.7323712398033
+          ],
+          "output_period_error_ppm": 22.047060396546136,
+          "envelope_time_errors_percent": {},
+          "matching_resolved_envelope_times": true,
+          "harmonic_errors_db": [
+            0.0007346345126375553,
+            0.06395383865532978,
+            0.007932474326189265,
+            0.02432796809117832,
+            0.005736363373408437,
+            0.05459458431674591,
+            0.014504687980448239,
+            0.031418042546803804,
+            0.03188296576816185,
+            0.04514003311362558
+          ],
+          "residual_db": -64.2509894311707,
+          "alignment_time_scale": 0.9999779529396035,
+          "alignment_offset_seconds": 0.0011855636778740101,
+          "meets_reference_targets": false,
+          "meets_preview_residual": false
+        }
+      }
+    ],
+    [
+      {
+        "Err": "reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.0555037, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5"
+      },
+      {
+        "Err": "reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.000578105, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5"
+      },
+      {
+        "Err": "reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.205403, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5"
+      },
+      {
+        "Ok": {
+          "vco_period_errors_ppm": [
+            90.82322400721932,
+            91.06682839188363
+          ],
+          "output_period_error_ppm": 30.754498895557703,
+          "envelope_time_errors_percent": {},
+          "matching_resolved_envelope_times": true,
+          "harmonic_errors_db": [
+            0.00008918595871865165,
+            0.0580407662588307,
+            0.0010531443465282564,
+            0.05442627904959352,
+            0.010174474410426626,
+            0.06569346864750258,
+            0.019219104872433945,
+            0.033649423524629185,
+            0.028465441671109204,
+            0.02384489504211018
+          ],
+          "residual_db": -62.854194989375046,
+          "alignment_time_scale": 0.9999692455011044,
+          "alignment_offset_seconds": 0.0014808898533736604,
+          "meets_reference_targets": false,
+          "meets_preview_residual": true
+        }
+      }
+    ],
+    [
+      {
+        "Err": "reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.0555037, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5"
+      },
+      {
+        "Err": "reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.000578105, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5"
+      },
+      {
+        "Err": "reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.205403, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5"
+      },
+      {
+        "Err": "candidate measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.118675, timestep = 1.25e-18: trouble with j2sk30ao-instance j_vco1_q5"
+      }
+    ],
+    [
+      {
+        "Err": "reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.0555037, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5"
+      },
+      {
+        "Err": "reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.000578105, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5"
+      },
+      {
+        "Err": "reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.205403, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5"
+      },
+      {
+        "Ok": {
+          "vco_period_errors_ppm": [
+            19.45384369805847,
+            20.2630560155459
+          ],
+          "output_period_error_ppm": 6.4086697183496355,
+          "envelope_time_errors_percent": {},
+          "matching_resolved_envelope_times": true,
+          "harmonic_errors_db": [
+            0.0004912776179222256,
+            0.0031484926213920517,
+            0.0057895154318323705,
+            0.004856146566510233,
+            0.0063746770909176576,
+            0.006168237333533,
+            0.023440921264487713,
+            0.0008331953861784314,
+            0.06467204718665442,
+            0.07494975503828272
+          ],
+          "residual_db": -65.18586550097243,
+          "alignment_time_scale": 0.9999935913302817,
+          "alignment_offset_seconds": -0.0010921475879454292,
+          "meets_reference_targets": true,
+          "meets_preview_residual": true
+        }
+      }
+    ],
+    [
+      {
+        "Err": "reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.0555037, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5"
+      },
+      {
+        "Err": "reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.000578105, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5"
+      },
+      {
+        "Err": "reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.205403, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5"
+      },
+      {
+        "Ok": {
+          "vco_period_errors_ppm": [
+            0.0,
+            0.0
+          ],
+          "output_period_error_ppm": 0.0,
+          "envelope_time_errors_percent": {},
+          "matching_resolved_envelope_times": true,
+          "harmonic_errors_db": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "residual_db": -211.65040690282348,
+          "alignment_time_scale": 1.0,
+          "alignment_offset_seconds": -6.004703131235435e-15,
+          "meets_reference_targets": true,
+          "meets_preview_residual": true
+        }
+      }
+    ],
+    [
+      {
+        "Err": "reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.0555037, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5"
+      },
+      {
+        "Err": "reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.000578105, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5"
+      },
+      {
+        "Err": "reference measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.205403, timestep = 3.125e-19: trouble with j2sk30ao-instance j_vco1_q5"
+      },
+      {
+        "Err": "candidate measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.0303866, timestep = 6.25e-19: trouble with j2sk30agr-instance j_vco1_q1"
+      }
+    ]
+  ],
+  "baseline_guards_and_measures_pass": false,
+  "eligible_candidates": [],
+  "reason": "No independent candidate meets every target and start guard against L3e; report measured gaps for the lead."
+}

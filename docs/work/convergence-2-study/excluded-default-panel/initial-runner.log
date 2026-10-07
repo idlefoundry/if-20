@@ -1,0 +1,12 @@
+Study self-oscillating: SolverOptions { method: Gear, reltol: 0.0001, trtol: 1.0, maximum_step_seconds: 2e-6 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3-self-oscillating
+Reusing /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3-single-vco
+Reusing /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3-plain
+Study bright: SolverOptions { method: Gear, reltol: 0.0001, trtol: 1.0, maximum_step_seconds: 1e-6 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3h-bright
+Study plain: SolverOptions { method: Gear, reltol: 0.0001, trtol: 1.0, maximum_step_seconds: 1e-6 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3h-plain
+Study single-vco: SolverOptions { method: Gear, reltol: 0.0001, trtol: 1.0, maximum_step_seconds: 1e-6 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3h-single-vco
+Study self-oscillating: SolverOptions { method: Gear, reltol: 0.0001, trtol: 1.0, maximum_step_seconds: 1e-6 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3h-self-oscillating
+Study bright: SolverOptions { method: Gear, reltol: 0.0001, trtol: 1.0, maximum_step_seconds: 5e-7 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3q-bright
+Study plain: SolverOptions { method: Gear, reltol: 0.0001, trtol: 1.0, maximum_step_seconds: 5e-7 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3q-plain
+Study single-vco: SolverOptions { method: Gear, reltol: 0.0001, trtol: 1.0, maximum_step_seconds: 5e-7 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3q-single-vco
+Study self-oscillating: SolverOptions { method: Gear, reltol: 0.0001, trtol: 1.0, maximum_step_seconds: 5e-7 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3q-self-oscillating
+voice transient did not start and finish normally

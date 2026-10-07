@@ -52,17 +52,19 @@ fn study_cases_keep_the_connected_voice_and_d28_start() {
         assert_eq!(setup.key_duration_seconds, 0.12);
         assert!(setup.key_on_seconds > voice::PREVIOUS_NOTE_RELEASED);
     }
-    let setup = Case::DrivenLowPass.setup();
+    let setup = Case::SelfOscillating.setup();
     assert_eq!(
         (setup.panel.low_pass.peak, setup.panel.low_pass.cutoff),
         (1., 0.5)
     );
-    assert_eq!((setup.panel.mixer_one, setup.panel.mixer_two), (1., 0.));
-    assert_eq!(
-        setup.panel.waveform_one,
-        ms20_circuit::panel::WaveformOne::Saw
-    );
-    assert_eq!(setup.panel.high_pass.cutoff, 0.);
+    assert_eq!((setup.panel.mixer_one, setup.panel.mixer_two), (0., 0.));
+    let factory = ms20_lab::calibrate::panel(ms20_lab::calibrate::Procedure::LowPass);
+    assert_eq!(setup.panel.high_pass, factory.high_pass);
+    assert_eq!(setup.panel.low_pass, factory.low_pass);
+    assert_eq!(setup.panel, factory);
+    let single = Case::SingleVco.setup();
+    assert_eq!((single.panel.mixer_one, single.panel.mixer_two), (1., 0.));
+    assert_eq!(single.trims, ms20_circuit::Trims::FACTORY);
     let setup = Case::Bright.setup();
     assert_eq!((setup.panel.range_one, setup.panel.range_two), (1, 1));
 }
@@ -213,66 +215,217 @@ fn convergence_measurements_reject_nan_short_missing_and_invalid_inputs() {
     assert!(audio::validate_with_step(&bad, 0.3, f64::NAN).is_err());
 }
 
+fn envelope_measures() -> serde_json::Value {
+    convergence::ENVELOPE_NODES
+        .into_iter()
+        .map(|node| {
+            (
+                node.into(),
+                serde_json::json!({
+        "attack_10_to_90_seconds":0.003,"decay_to_within_10_percent_of_sustain_seconds":null,
+        "release_90_to_10_seconds":0.002}),
+            )
+        })
+        .collect::<serde_json::Map<_, _>>()
+        .into()
+}
+
 #[test]
-fn comparisons_enforce_each_target_and_reject_invalid_measures() {
+fn comparisons_enforce_node_times_audio_and_pitch_targets_independently() {
     let samples = waveform(500., 0., 1.);
     let measures = convergence::Measures {
         vco_periods_seconds: [0.002; 2],
         output_period_seconds: None,
         output_period_check: None,
         output_primary_period_seconds: 0.002,
-        envelope: serde_json::json!({"attack_10_to_90_seconds":0.003,"decay_to_within_10_percent_of_sustain_seconds":0.05,"release_90_to_10_seconds":0.002}),
-        harmonics_db_volts: convergence::harmonics(&samples, 0.13, 500.).expect("levels"),
+        envelope: envelope_measures(),
+        harmonics_db_volts: Some(convergence::harmonics(&samples, 0.13, 500.).expect("levels")),
     };
     let reference = (measures, samples);
-    assert!(
-        convergence::compare(&reference, &reference, Case::Plain)
-            .expect("self")
-            .meets_reference_targets
-    );
-    for changed in 0..4 {
-        let mut candidate = reference.clone();
-        match changed {
-            0 => candidate.0.vco_periods_seconds[1] *= 1.00002,
-            1 => candidate.0.envelope["attack_10_to_90_seconds"] = serde_json::json!(0.003006),
-            2 => candidate.0.harmonics_db_volts[9] += 0.2,
-            _ => {
-                for v in &mut candidate.1 {
-                    *v *= 1.01;
-                }
-            }
-        }
+    for case in [Case::Plain, Case::SingleVco, Case::Bright] {
         assert!(
-            !convergence::compare(&reference, &candidate, Case::Plain)
-                .expect("changed")
-                .meets_reference_targets,
-            "target {changed}"
+            convergence::compare(&reference, &reference, case)
+                .expect("self")
+                .meets_reference_targets
         );
     }
-    assert!(convergence::compare(&reference, &reference, Case::DrivenLowPass).is_err());
-    let mut driven = reference.clone();
-    driven.0.output_period_seconds = Some(0.002);
-    let mut candidate = driven.clone();
-    candidate.0.output_period_seconds = Some(0.002 * 1.00002);
+    for node in convergence::ENVELOPE_NODES {
+        for key in ["attack_10_to_90_seconds", "release_90_to_10_seconds"] {
+            let mut candidate = reference.clone();
+            candidate.0.envelope[node][key] =
+                serde_json::json!(reference.0.envelope[node][key].as_f64().expect("time") * 1.002);
+            assert!(
+                !convergence::compare(&reference, &candidate, Case::Plain)
+                    .expect("time target")
+                    .meets_reference_targets
+            );
+        }
+    }
+    let mut candidate = reference.clone();
+    candidate.0.vco_periods_seconds[1] *= 1.00006;
     assert!(
-        !convergence::compare(&driven, &candidate, Case::DrivenLowPass)
-            .expect("output target")
+        !convergence::compare(&reference, &candidate, Case::SingleVco)
+            .expect("pitch target")
             .meets_reference_targets
     );
-    candidate.0.output_period_seconds = Some(f64::NAN);
-    assert!(convergence::compare(&driven, &candidate, Case::DrivenLowPass).is_err());
-    let mut candidate = reference.clone();
-    candidate.0.vco_periods_seconds[0] = f64::NAN;
-    assert!(convergence::compare(&reference, &candidate, Case::Plain).is_err());
-    let mut candidate = reference.clone();
-    candidate.0.harmonics_db_volts[0] = f64::NAN;
-    assert!(convergence::compare(&reference, &candidate, Case::Plain).is_err());
-    let mut candidate = reference.clone();
-    candidate.1.truncate(1000);
-    assert!(convergence::compare(&reference, &candidate, Case::Plain).is_err());
-    let mut candidate = reference.clone();
-    candidate.0.envelope = serde_json::json!({});
-    assert!(convergence::compare(&reference, &candidate, Case::Plain).is_err());
+    assert!(
+        convergence::compare(&reference, &candidate, Case::SingleVco)
+            .expect("preview pitch")
+            .meets_preview_residual
+    );
+    candidate.0.vco_periods_seconds[1] = 0.002 * 1.0006;
+    assert!(
+        !convergence::compare(&reference, &candidate, Case::SingleVco)
+            .expect("preview pitch target")
+            .meets_preview_residual
+    );
+    candidate = reference.clone();
+    candidate.0.harmonics_db_volts.as_mut().expect("harmonics")[9] += 0.2;
+    assert!(
+        !convergence::compare(&reference, &candidate, Case::SingleVco)
+            .expect("harmonic target")
+            .meets_reference_targets
+    );
+    candidate = reference.clone();
+    for v in &mut candidate.1 {
+        *v *= 1.002;
+    }
+    assert!(
+        !convergence::compare(&reference, &candidate, Case::SingleVco)
+            .expect("residual target")
+            .meets_reference_targets
+    );
+    assert!(
+        convergence::compare(&reference, &candidate, Case::SingleVco)
+            .expect("preview residual")
+            .meets_preview_residual
+    );
+    assert!(convergence::compare(&reference, &reference, Case::SelfOscillating).is_err());
+    let mut oscillator = reference.clone();
+    oscillator.0.output_period_seconds = Some(0.002);
+    candidate = oscillator.clone();
+    candidate.0.output_period_seconds = Some(0.002 * 1.00006);
+    assert!(
+        !convergence::compare(&oscillator, &candidate, Case::SelfOscillating)
+            .expect("filter pitch")
+            .meets_reference_targets
+    );
+    for bad in 0..6 {
+        candidate = reference.clone();
+        match bad {
+            0 => candidate.0.vco_periods_seconds[0] = f64::NAN,
+            1 => candidate.0.harmonics_db_volts.as_mut().expect("harmonics")[0] = f64::NAN,
+            2 => candidate.1.truncate(1000),
+            3 => candidate.0.envelope = serde_json::json!({}),
+            4 => candidate.0.harmonics_db_volts = None,
+            _ => candidate.0.output_primary_period_seconds = f64::NAN,
+        }
+        let case = if bad == 3 {
+            Case::Plain
+        } else {
+            Case::SingleVco
+        };
+        assert!(
+            convergence::compare(&reference, &candidate, case).is_err(),
+            "invalid measure {bad}"
+        );
+    }
+    candidate = reference.clone();
+    candidate.0.envelope["eg2_vca"]["decay_to_within_10_percent_of_sustain_seconds"] =
+        serde_json::json!(0.01);
+    assert!(
+        !convergence::compare(&reference, &candidate, Case::Plain)
+            .expect("resolution mismatch")
+            .meets_reference_targets
+    );
+}
+
+#[test]
+fn generator_crossings_measure_signed_dc_offset_envelopes_and_reject_invalid_data() {
+    let time: Vec<f64> = (0..=15_000).map(|i| i as f64 * 20e-6).collect();
+    let envelope: Vec<f64> = time
+        .iter()
+        .map(|t| {
+            let excursion = if *t < 0.07 {
+                0.
+            } else if *t < 0.08 {
+                4. * (t - 0.07) / 0.01
+            } else if *t < 0.13 {
+                4. - 2. * (t - 0.08) / 0.05
+            } else if *t < 0.19 {
+                2.
+            } else {
+                2. * (1. - (t - 0.19) / 0.02).max(0.)
+            };
+            5. - excursion
+        })
+        .collect();
+    let plot = plugin_kit_spice::Plot {
+        name: "signed envelope".into(),
+        names: vec!["time".into(), "v(eg2_vca)".into()],
+        real: vec![time, envelope],
+        complex: vec![],
+    };
+    let measured =
+        convergence::generator_envelope(&plot, "eg2_vca", 0.07, 0.19).expect("known envelope");
+    for (key, expected) in [
+        ("attack_10_to_90_seconds", 0.008),
+        ("decay_to_within_10_percent_of_sustain_seconds", 0.045),
+        ("release_90_to_10_seconds", 0.016),
+    ] {
+        assert!(
+            (measured[key].as_f64().expect("crossing") - expected).abs() < 1e-10,
+            "{key}: {measured}"
+        );
+    }
+    assert_eq!(measured["baseline_volts"], 5.);
+    let mut overshoot = plot.clone();
+    overshoot.real[1] = overshoot.real[0]
+        .iter()
+        .map(|t| {
+            let excursion = if *t < 0.07 {
+                0.
+            } else if *t < 0.08 {
+                4. * (t - 0.07) / 0.01
+            } else if *t < 0.13 {
+                4. - 0.1 * (t - 0.08) / 0.05
+            } else if *t < 0.19 {
+                3.9
+            } else {
+                3.9 * (1. - (t - 0.19) / 0.02).max(0.)
+            };
+            5. - excursion
+        })
+        .collect();
+    let small = convergence::generator_envelope(&overshoot, "eg2_vca", 0.07, 0.19)
+        .expect("small overshoot");
+    assert!(
+        (small["decay_to_within_10_percent_of_sustain_seconds"]
+            .as_f64()
+            .expect("resolved decay")
+            - 0.045)
+            .abs()
+            < 1e-10
+    );
+
+    for bad in 0..5 {
+        let mut candidate = plot.clone();
+        match bad {
+            0 => candidate.real[1][100] = f64::NAN,
+            1 => {
+                candidate.real[1].pop();
+            }
+            2 => candidate.names[1] = "missing".into(),
+            3 => {
+                for v in &mut candidate.real {
+                    v.truncate(100);
+                }
+            }
+            _ => candidate.real[0][100] = candidate.real[0][99],
+        }
+        assert!(convergence::generator_envelope(&candidate, "eg2_vca", 0.07, 0.19).is_err());
+    }
+    assert!(convergence::generator_envelope(&plot, "eg2_vca", f64::NAN, 0.19).is_err());
 }
 
 #[test]
@@ -364,9 +517,8 @@ fn choice_excludes_baseline_self_comparison_and_requires_every_case_guard() {
         output_period_seconds: None,
         output_period_check: None,
         output_primary_period_seconds: 0.002,
-        envelope: serde_json::json!({"attack_10_to_90_seconds":0.003,
-            "decay_to_within_10_percent_of_sustain_seconds":0.05,"release_90_to_10_seconds":0.002}),
-        harmonics_db_volts: convergence::harmonics(&samples, 0.13, 500.).expect("levels"),
+        envelope: envelope_measures(),
+        harmonics_db_volts: Some(convergence::harmonics(&samples, 0.13, 500.).expect("levels")),
     };
     let measured = (m, samples);
     let c = convergence::compare(&measured, &measured, Case::Plain).expect("self comparison");
@@ -379,15 +531,15 @@ fn choice_excludes_baseline_self_comparison_and_requires_every_case_guard() {
     };
     let mut invalid = valid.clone();
     invalid.measured = Err("missing measures".into());
-    let mut runs = vec![vec![invalid; 3]; convergence::RUNGS.len()];
-    let comparisons = vec![vec![Ok(c); 3]; convergence::RUNGS.len()];
-    runs[5] = vec![valid.clone(); 3];
+    let mut runs = vec![vec![invalid; Case::ALL.len()]; convergence::RUNGS.len()];
+    let comparisons = vec![vec![Ok(c); Case::ALL.len()]; convergence::RUNGS.len()];
+    runs[5] = vec![valid.clone(); Case::ALL.len()];
     assert!(
         convergence::eligible_candidates(&runs, &comparisons)
             .expect("selection")
             .is_empty()
     );
-    runs[3] = vec![valid; 3];
+    runs[3] = vec![valid; Case::ALL.len()];
     assert_eq!(
         convergence::eligible_candidates(&runs, &comparisons).expect("selection"),
         vec![3]
@@ -424,6 +576,18 @@ fn a_completed_rung_can_be_measured_despite_a_failed_start_guard() {
                             0.
                         };
                         6. * (500. * t + jitter).fract()
+                    }
+                    "eg2_vca" | "eg2_vcf" | "eg1_vco" => {
+                        if *t < setup.key_on_seconds {
+                            0.
+                        } else if *t < setup.key_on_seconds + 0.01 {
+                            (t - setup.key_on_seconds) / 0.01
+                        } else if *t < setup.key_on_seconds + setup.key_duration_seconds {
+                            1.
+                        } else {
+                            (1. - (t - setup.key_on_seconds - setup.key_duration_seconds) / 0.02)
+                                .max(0.)
+                        }
                     }
                     "signal_output" => {
                         let envelope = if *t < setup.key_on_seconds + setup.key_duration_seconds {
@@ -489,4 +653,70 @@ fn a_cpu_limited_rung_requires_cpu_and_exit_evidence_and_no_simulator_error() {
     ] {
         assert!(!convergence::cpu_limit_reached(status, cpu, 1200, log));
     }
+}
+
+#[test]
+fn filter_period_requires_twenty_native_cycles_and_rejects_drift_nan_short_and_missing_data() {
+    let time: Vec<f64> = (0..=150_000).map(|i| i as f64 * 2e-6).collect();
+    let values: Vec<f64> = time
+        .iter()
+        .map(|t| 0.3 + 0.02 * (std::f64::consts::TAU * 500. * t).sin())
+        .collect();
+    let plot = plugin_kit_spice::Plot {
+        name: "low-pass period".into(),
+        names: vec!["time".into(), "v(lp_out)".into()],
+        real: vec![time, values],
+        complex: vec![],
+    };
+    let reading =
+        convergence::filter_period_measure(&plot, 0.13, 0.185, 523.25).expect("native cycles");
+    assert!((reading.frequency_hz - 500.).abs() < 1e-8);
+    for bad in 0..7 {
+        let mut candidate = plot.clone();
+        match bad {
+            0 => {
+                candidate.real[1] = candidate.real[0]
+                    .iter()
+                    .map(|t| 0.3 * (-t / 0.1).exp())
+                    .collect()
+            }
+            1 => candidate.real[1][100] = f64::NAN,
+            2 => {
+                candidate.real[1].pop();
+            }
+            3 => candidate.names[1] = "missing".into(),
+            4 => {
+                for v in &mut candidate.real {
+                    v.truncate(1000);
+                }
+            }
+            5 => candidate.real[0][100] = candidate.real[0][99],
+            _ => candidate.complex = vec![vec![(f64::NAN, 0.)]; 2],
+        }
+        assert!(
+            convergence::filter_period_measure(&candidate, 0.13, 0.185, 523.25).is_err(),
+            "guard {bad}"
+        );
+    }
+    assert!(convergence::filter_period_measure(&plot, 0.13, 0.15, 523.25).is_err());
+    assert!(convergence::filter_period_measure(&plot, 0.13, 0.185, f64::NAN).is_err());
+}
+
+#[test]
+fn note_defaults_require_proved_reference_and_preview_choices_before_creating_output() {
+    assert!(convergence::REFERENCE_OPTIONS.is_none());
+    assert!(convergence::PREVIEW_OPTIONS.is_none());
+    let root = tempfile::tempdir().expect("note guard");
+    let output = root.path().join("note");
+    assert!(
+        ms20_lab::note::execute(&output)
+            .expect_err("unproved reference")
+            .contains("no reference solver is proved")
+    );
+    assert!(
+        ms20_lab::note::execute_preview(&output)
+            .expect_err("unproved preview")
+            .contains("no preview solver is proved")
+    );
+    assert!(!output.exists());
 }

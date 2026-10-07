@@ -1,0 +1,21 @@
+{
+  "start_guard_passes": false,
+  "startup": {
+    "Err": "vco1_ramp is not steady over ten cycles: mean-period spread 0.001854890415682986, cycle-to-cycle change 0.002488938287641629"
+  },
+  "measures": {
+    "Ok": {
+      "vco_periods_seconds": [
+        0.000954939192968239,
+        0.0004769658323366098
+      ],
+      "output_period_seconds": null,
+      "output_period_check": null,
+      "output_primary_period_seconds": 0.000954939192968239,
+      "envelope": {},
+      "harmonics_db_volts": null
+    }
+  },
+  "hold_capacitor_at_20_ms_volts": 4.19454066704984,
+  "analysis_commit": "f7ee847a9ac8d81b0d7210414ced8cb83e51df6e"
+}

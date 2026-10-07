@@ -1,0 +1,13 @@
+Study single-vco: SolverOptions { method: Gear, reltol: 0.001, trtol: 7.0, maximum_step_seconds: 4e-6 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L0-single-vco
+Study self-oscillating: SolverOptions { method: Gear, reltol: 0.001, trtol: 7.0, maximum_step_seconds: 4e-6 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L0-self-oscillating
+Study plain: SolverOptions { method: Gear, reltol: 0.001, trtol: 7.0, maximum_step_seconds: 4e-6 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L0-plain
+Study bright: SolverOptions { method: Gear, reltol: 0.001, trtol: 7.0, maximum_step_seconds: 4e-6 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L0-bright
+Study plain: SolverOptions { method: Gear, reltol: 0.001, trtol: 7.0, maximum_step_seconds: 2e-6 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L1-plain
+Study single-vco: SolverOptions { method: Gear, reltol: 0.001, trtol: 7.0, maximum_step_seconds: 2e-6 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L1-single-vco
+Study bright: SolverOptions { method: Gear, reltol: 0.001, trtol: 7.0, maximum_step_seconds: 2e-6 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L1-bright
+Study self-oscillating: SolverOptions { method: Gear, reltol: 0.001, trtol: 7.0, maximum_step_seconds: 2e-6 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L1-self-oscillating
+Study single-vco: SolverOptions { method: Gear, reltol: 0.0001, trtol: 1.0, maximum_step_seconds: 2e-6 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3-single-vco
+Study bright: SolverOptions { method: Gear, reltol: 0.0001, trtol: 1.0, maximum_step_seconds: 2e-6 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3-bright
+Study plain: SolverOptions { method: Gear, reltol: 0.0001, trtol: 1.0, maximum_step_seconds: 2e-6 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3-plain
+Study self-oscillating: SolverOptions { method: Gear, reltol: 0.0001, trtol: 1.0, maximum_step_seconds: 2e-6 }, /home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3-self-oscillating
+voice transient did not start and finish normally

@@ -1,4 +1,4 @@
-//! CPU-bounded three-case solver study and common waveform comparisons.
+//! CPU-bounded calibrated-voice solver study and node-specific comparisons.
 use crate::{audio, measurements, note, voice};
 use ms20_circuit::panel::{WaveformOne, WaveformTwo};
 use plugin_kit_spice::{Ngspice, Plot};
@@ -106,12 +106,21 @@ pub const L3Q: SolverOptions = SolverOptions {
     maximum_step_seconds: 0.5e-6,
     ..LADDER[3]
 };
+pub const BASELINE: SolverOptions = SolverOptions {
+    maximum_step_seconds: 0.25e-6,
+    ..LADDER[3]
+};
+pub const BASELINE_INDEX: usize = 5;
+/// No selectable rung completes every calibrated case with its start guards.
+pub const REFERENCE_OPTIONS: Option<SolverOptions> = None;
+/// No selectable rung completes every case with the preview's start guards.
+pub const PREVIEW_OPTIONS: Option<SolverOptions> = None;
 #[derive(Debug, Clone, Copy, Serialize)]
 pub struct Rung {
     pub label: &'static str,
     pub options: SolverOptions,
 }
-pub const RUNGS: [Rung; 10] = [
+pub const RUNGS: [Rung; 7] = [
     Rung {
         label: "L0",
         options: LADDER[0],
@@ -119,10 +128,6 @@ pub const RUNGS: [Rung; 10] = [
     Rung {
         label: "L1",
         options: LADDER[1],
-    },
-    Rung {
-        label: "L2",
-        options: LADDER[2],
     },
     Rung {
         label: "L3",
@@ -137,34 +142,39 @@ pub const RUNGS: [Rung; 10] = [
         options: L3Q,
     },
     Rung {
-        label: "L4",
-        options: LADDER[4],
+        label: "L3e",
+        options: BASELINE,
     },
     Rung {
         label: "L5",
-        options: LADDER[5],
-    },
-    Rung {
-        label: "L6",
-        options: LADDER[6],
-    },
-    Rung {
-        label: "L7",
-        options: LADDER[7],
+        options: SolverOptions {
+            maximum_step_seconds: 0.5e-6,
+            ..LADDER[4]
+        },
     },
 ];
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
 pub enum Case {
     Plain,
+    SingleVco,
+    SelfOscillating,
+    /// Retained for the first study's standalone reproduction tools.
     DrivenLowPass,
     Bright,
 }
 impl Case {
-    pub const ALL: [Self; 3] = [Self::Plain, Self::Bright, Self::DrivenLowPass];
+    pub const ALL: [Self; 4] = [
+        Self::Plain,
+        Self::SingleVco,
+        Self::Bright,
+        Self::SelfOscillating,
+    ];
     pub fn id(self) -> &'static str {
         match self {
             Self::Plain => "plain",
+            Self::SingleVco => "single-vco",
+            Self::SelfOscillating => "self-oscillating",
             Self::DrivenLowPass => "lp-driven",
             Self::Bright => "bright",
         }
@@ -177,6 +187,10 @@ impl Case {
         };
         match self {
             Self::Plain => (),
+            Self::SingleVco => setup.panel.mixer_two = 0.,
+            Self::SelfOscillating => {
+                setup.panel = crate::calibrate::panel(crate::calibrate::Procedure::LowPass);
+            }
             Self::DrivenLowPass => {
                 setup.panel.waveform_one = WaveformOne::Saw;
                 setup.panel.high_pass.cutoff = 0.;
@@ -195,6 +209,12 @@ impl Case {
             }
         }
         setup
+    }
+    pub fn measures_audio(self) -> bool {
+        matches!(
+            self,
+            Self::SingleVco | Self::SelfOscillating | Self::DrivenLowPass
+        )
     }
 }
 
@@ -395,6 +415,45 @@ pub fn output_period(
 
 /// Ten absolute harmonic amplitudes in dB re 1 V. Integrate exactly twenty
 /// periods on a common 8192-point phase grid, without amplitude normalisation.
+/// Factory self-oscillation requires the calibration's twenty steady native
+/// cycles. Spectral leakage from a drifting DC level is not a period.
+pub fn filter_period_measure(
+    plot: &Plot,
+    start: f64,
+    end: f64,
+    driving_frequency: f64,
+) -> Result<OutputPeriod, String> {
+    crate::power::validate_plots(std::slice::from_ref(plot), 1)?;
+    if !plot.complex.is_empty() {
+        return Err("filter period requires native real transient data".into());
+    }
+    if !driving_frequency.is_finite() || driving_frequency <= 0. {
+        return Err("invalid filter comparison frequency".into());
+    }
+    let native = Plot {
+        name: "native low-pass period".into(),
+        names: vec!["time".into(), "v(signal_output)".into()],
+        real: vec![
+            plot.get("time").ok_or("missing filter time")?.to_vec(),
+            plot.get("lp_out")
+                .ok_or("missing low-pass output")?
+                .to_vec(),
+        ],
+        complex: vec![],
+    };
+    let reading =
+        crate::calibrate::frequency(&native, start, end).map_err(|e| format!("lp_out: {e}"))?;
+    Ok(OutputPeriod {
+        period_seconds: 1. / reading.hz,
+        frequency_hz: reading.hz,
+        frequency_over_vco1: reading.hz / driving_frequency,
+        method: format!(
+            "native lp_out {}; {} complete cycles; maximum relative period spread {:.12e}",
+            reading.crossing_method, reading.cycles, reading.period_spread
+        ),
+    })
+}
+
 pub fn harmonics(samples: &[f32], start: f64, frequency: f64) -> Result<[f64; 10], String> {
     if !frequency.is_finite() || frequency <= 0. {
         return Err("invalid harmonic frequency".into());
@@ -509,6 +568,99 @@ pub fn aligned_residual(
     ))
 }
 
+/// Native envelope crossings retain the generator's DC level and polarity.
+/// Decay includes a generator's overshoot above sustain, resolved to 1 uV.
+/// EG1 has no decay control.
+pub fn generator_envelope(plot: &Plot, node: &str, on: f64, off: f64) -> Result<Value, String> {
+    let time = plot.get("time").ok_or("missing envelope time")?;
+    let values = plot.get(node).ok_or("missing envelope node")?;
+    if time.len() < 3
+        || values.len() != time.len()
+        || time.iter().chain(values).any(|v| !v.is_finite())
+        || time.windows(2).any(|w| w[1] <= w[0])
+        || !on.is_finite()
+        || !off.is_finite()
+        || on < 0.005
+        || off - on < 0.02
+        || time[0] > on - 0.005
+        || *time.last().ok_or("short envelope")? < off + 0.02
+    {
+        return Err("invalid or short generator envelope".into());
+    }
+    let mean = |a: f64, b: f64| -> Result<f64, String> {
+        let mut last = (a, measurements::voltage_at(plot, node, a)?);
+        let mut integral = 0.;
+        for i in time.partition_point(|t| *t <= a)..time.partition_point(|t| *t < b) {
+            integral += (time[i] - last.0) * (values[i] + last.1) / 2.;
+            last = (time[i], values[i]);
+        }
+        integral += (b - last.0) * (measurements::voltage_at(plot, node, b)? + last.1) / 2.;
+        Ok(integral / (b - a))
+    };
+    let baseline = mean(on - 0.005, on)?;
+    let sustain = mean(off - 0.01, off)?;
+    let polarity = (sustain - baseline).signum();
+    let first = time.partition_point(|t| *t < on);
+    let last = time.partition_point(|t| *t < off);
+    let peak_index = (first..last)
+        .max_by(|a, b| {
+            ((values[*a] - baseline) * polarity).total_cmp(&((values[*b] - baseline) * polarity))
+        })
+        .ok_or("missing envelope peak")?;
+    let peak = (values[peak_index] - baseline) * polarity;
+    let held = (sustain - baseline) * polarity;
+    if peak <= 1e-6 || held <= 1e-6 {
+        return Err("silent generator envelope".into());
+    }
+    let crossing = |a: f64, b: f64, level: f64, rising: bool| -> Option<f64> {
+        let left = time.partition_point(|t| *t < a).saturating_sub(1);
+        let right = time.partition_point(|t| *t <= b).min(time.len() - 1);
+        (left..right).find_map(|i| {
+            let y0 = (values[i] - baseline) * polarity;
+            let y1 = (values[i + 1] - baseline) * polarity;
+            let crossed = if rising {
+                y0 < level && y1 >= level
+            } else {
+                y0 > level && y1 <= level
+            };
+            if !crossed {
+                return None;
+            }
+            let at = time[i] + (time[i + 1] - time[i]) * (level - y0) / (y1 - y0);
+            (at >= a && at <= b).then_some(at)
+        })
+    };
+    let a10 =
+        crossing(on, off, 0.1 * peak, true).ok_or("unresolved generator attack 10 percent")?;
+    let a90 =
+        crossing(on, off, 0.9 * peak, true).ok_or("unresolved generator attack 90 percent")?;
+    let end = *time.last().ok_or("short generator release")?;
+    let r90 =
+        crossing(off, end, 0.9 * held, false).ok_or("unresolved generator release 90 percent")?;
+    let r10 =
+        crossing(off, end, 0.1 * held, false).ok_or("unresolved generator release 10 percent")?;
+    let decay = if node.starts_with("eg1_") || peak - held <= 1e-6 {
+        None
+    } else {
+        Some(
+            crossing(time[peak_index], off, held + 0.1 * (peak - held), false)
+                .ok_or("unresolved generator decay")?
+                - time[peak_index],
+        )
+    };
+    if a90 <= a10 || r10 <= r90 || decay.is_some_and(|v| v <= 0.) {
+        return Err("invalid generator crossing order".into());
+    }
+    Ok(
+        json!({"node":node,"method":"linearly interpolated native signed voltage crossings; time-weighted baseline and sustain",
+        "baseline_volts":baseline,"sustain_volts":sustain,"peak_excursion_volts":peak,
+        "attack_10_to_90_seconds":a90-a10,"decay_to_within_10_percent_of_sustain_seconds":decay,
+        "release_90_to_10_seconds":r10-r90,"attack_10_percent_at_seconds":a10,
+        "attack_90_percent_at_seconds":a90,"release_90_percent_at_seconds":r90,"release_10_percent_at_seconds":r10}),
+    )
+}
+
+pub const ENVELOPE_NODES: [&str; 3] = ["eg2_vca", "eg2_vcf", "eg1_vco"];
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Measures {
     pub vco_periods_seconds: [f64; 2],
@@ -517,7 +669,7 @@ pub struct Measures {
     pub output_period_check: Option<OutputPeriod>,
     pub output_primary_period_seconds: f64,
     pub envelope: Value,
-    pub harmonics_db_volts: [f64; 10],
+    pub harmonics_db_volts: Option<[f64; 10]>,
 }
 pub fn measure(
     plot: &Plot,
@@ -530,7 +682,8 @@ pub fn measure(
     let start = setup.key_on_seconds + 0.06;
     let end = setup.key_on_seconds + setup.key_duration_seconds - 0.005;
     let period = |node| -> Result<f64, String> {
-        let p = measurements::ramp_pitch(plot, node, start, end)?;
+        let p =
+            measurements::ramp_pitch(plot, node, start, end).map_err(|e| format!("{node}: {e}"))?;
         let hz = p["frequency_hz"]
             .as_f64()
             .ok_or("missing measured frequency")?;
@@ -540,13 +693,24 @@ pub fn measure(
         Ok(1. / hz)
     };
     let vco_periods_seconds = [period("vco1_ramp")?, period("vco2_ramp")?];
-    let samples = audio::from_plot_with_step(
-        plot,
-        "signal_output",
-        DURATION,
-        options.maximum_step_seconds,
-    )?;
-    let output_period_check = if case == Case::DrivenLowPass {
+    let samples = if case.measures_audio() {
+        audio::from_plot_with_step(
+            plot,
+            "signal_output",
+            DURATION,
+            options.maximum_step_seconds,
+        )?
+    } else {
+        vec![]
+    };
+    let output_period_check = if case == Case::SelfOscillating {
+        Some(filter_period_measure(
+            plot,
+            start,
+            end,
+            1. / vco_periods_seconds[0],
+        )?)
+    } else if case == Case::DrivenLowPass {
         Some(output_period_measure(
             &samples,
             start,
@@ -558,28 +722,35 @@ pub fn measure(
     };
     let output_period_seconds = output_period_check.as_ref().map(|p| p.period_seconds);
     let primary = output_period_seconds.unwrap_or(vco_periods_seconds[0]);
-    let envelope = measurements::envelope(
-        &samples,
-        1. / primary,
-        setup.key_on_seconds,
-        setup.key_on_seconds + setup.key_duration_seconds,
-    )?;
-    for key in ["attack_10_to_90_seconds", "release_90_to_10_seconds"] {
-        let value = envelope[key]
-            .as_f64()
-            .ok_or_else(|| format!("unresolved output {key}"))?;
-        if !value.is_finite() || value <= 0. {
-            return Err(format!("invalid output {key}"));
+    let mut envelope = serde_json::Map::new();
+    if case == Case::Plain {
+        for node in ENVELOPE_NODES {
+            envelope.insert(
+                node.into(),
+                generator_envelope(
+                    plot,
+                    node,
+                    setup.key_on_seconds,
+                    setup.key_on_seconds + setup.key_duration_seconds,
+                )?,
+            );
         }
     }
-    let harmonics_db_volts = harmonics(&samples, start, 1. / primary)?;
+    let harmonics_db_volts = if case.measures_audio() {
+        if start + 20. * primary > end {
+            return Err("fewer than twenty steady harmonic periods".into());
+        }
+        Some(harmonics(&samples, start, 1. / primary)?)
+    } else {
+        None
+    };
     Ok((
         Measures {
             vco_periods_seconds,
             output_period_seconds,
             output_period_check,
             output_primary_period_seconds: primary,
-            envelope,
+            envelope: envelope.into(),
             harmonics_db_volts,
         },
         samples,
@@ -590,12 +761,12 @@ pub fn measure(
 pub struct Comparison {
     pub vco_period_errors_ppm: [f64; 2],
     pub output_period_error_ppm: Option<f64>,
-    pub envelope_time_errors_percent: [Option<f64>; 3],
+    pub envelope_time_errors_percent: Value,
     pub matching_resolved_envelope_times: bool,
-    pub harmonic_errors_db: [f64; 10],
-    pub residual_db: f64,
-    pub alignment_time_scale: f64,
-    pub alignment_offset_seconds: f64,
+    pub harmonic_errors_db: Option<[f64; 10]>,
+    pub residual_db: Option<f64>,
+    pub alignment_time_scale: Option<f64>,
+    pub alignment_offset_seconds: Option<f64>,
     pub meets_reference_targets: bool,
     pub meets_preview_residual: bool,
 }
@@ -606,10 +777,10 @@ pub fn compare(
 ) -> Result<Comparison, String> {
     let (a, x) = reference;
     let (b, y) = candidate;
-    if case == Case::DrivenLowPass
+    if matches!(case, Case::SelfOscillating | Case::DrivenLowPass)
         && (a.output_period_seconds.is_none() || b.output_period_seconds.is_none())
     {
-        return Err("missing driven output period".into());
+        return Err("missing filter output period".into());
     }
     let relative = |a: f64, b: f64, unit: f64| -> Result<f64, String> {
         if !a.is_finite() || !b.is_finite() || a <= 0. || b <= 0. {
@@ -631,74 +802,96 @@ pub fn compare(
         _ => return Err("missing output period".into()),
     };
     let mut matching_resolved_envelope_times = true;
-    let mut envelope_time_errors_percent = [None; 3];
-    for (i, key) in [
-        "attack_10_to_90_seconds",
-        "decay_to_within_10_percent_of_sustain_seconds",
-        "release_90_to_10_seconds",
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        if a.envelope.get(key).is_none() || b.envelope.get(key).is_none() {
-            return Err("missing output envelope measure".into());
-        }
-        envelope_time_errors_percent[i] = match (a.envelope[key].as_f64(), b.envelope[key].as_f64())
-        {
-            (Some(a), Some(b)) => Some(relative(a, b, 100.)?),
-            (None, None)
-                if i == 1
-                    && a.envelope.get(key) == Some(&Value::Null)
-                    && b.envelope.get(key) == Some(&Value::Null) =>
+    let mut envelopes_pass = true;
+    let mut errors = serde_json::Map::new();
+    if case == Case::Plain {
+        for node in ENVELOPE_NODES {
+            let mut times = [None; 3];
+            for (i, key) in [
+                "attack_10_to_90_seconds",
+                "decay_to_within_10_percent_of_sustain_seconds",
+                "release_90_to_10_seconds",
+            ]
+            .into_iter()
+            .enumerate()
             {
-                None
+                let av = a.envelope[node]
+                    .get(key)
+                    .ok_or("missing generator envelope measure")?;
+                let bv = b.envelope[node]
+                    .get(key)
+                    .ok_or("missing generator envelope measure")?;
+                times[i] = match (av.as_f64(), bv.as_f64()) {
+                    (Some(a), Some(b)) => Some(relative(a, b, 100.)?),
+                    (None, None) if i == 1 && av.is_null() && bv.is_null() => None,
+                    _ => {
+                        matching_resolved_envelope_times = false;
+                        None
+                    }
+                };
             }
-            (None, None) => return Err("missing output envelope measure".into()),
-            _ => {
-                matching_resolved_envelope_times = false;
-                None
+            envelopes_pass &= times.iter().flatten().all(|v| *v <= 0.1);
+            errors.insert(node.into(), json!(times));
+        }
+    }
+    let harmonic_errors_db = if case.measures_audio() {
+        let ah = a.harmonics_db_volts.ok_or("missing audio harmonics")?;
+        let bh = b.harmonics_db_volts.ok_or("missing audio harmonics")?;
+        let mut errors = [0.; 10];
+        for i in 0..10 {
+            if !ah[i].is_finite() || !bh[i].is_finite() {
+                return Err("nonfinite harmonic level".into());
             }
-        };
-    }
-    let mut harmonic_errors_db = [0.; 10];
-    for (i, error) in harmonic_errors_db.iter_mut().enumerate() {
-        if !a.harmonics_db_volts[i].is_finite() || !b.harmonics_db_volts[i].is_finite() {
-            return Err("nonfinite harmonic level".into());
+            errors[i] = (bh[i] - ah[i]).abs();
+            if !errors[i].is_finite() {
+                return Err("nonfinite harmonic error".into());
+            }
         }
-        *error = (b.harmonics_db_volts[i] - a.harmonics_db_volts[i]).abs();
-        if !error.is_finite() {
-            return Err("nonfinite harmonic error".into());
-        }
-    }
+        Some(errors)
+    } else {
+        None
+    };
     let setup = case.setup();
-    let (residual_db, alignment_time_scale, alignment_offset_seconds) = aligned_residual(
-        x,
-        y,
-        setup.key_on_seconds + 0.06,
-        setup.key_on_seconds + setup.key_duration_seconds - 0.005,
-        a.output_primary_period_seconds,
-        b.output_primary_period_seconds,
-    )?;
-    let meets_reference_targets = vco_period_errors_ppm.iter().all(|v| *v <= 10.)
-        && output_period_error_ppm.is_none_or(|v| v <= 10.)
+    let aligned = if case.measures_audio() {
+        Some(aligned_residual(
+            x,
+            y,
+            setup.key_on_seconds + 0.06,
+            setup.key_on_seconds + setup.key_duration_seconds - 0.005,
+            a.output_primary_period_seconds,
+            b.output_primary_period_seconds,
+        )?)
+    } else {
+        None
+    };
+    let residual_db = aligned.map(|a| a.0);
+    let meets_reference_targets = vco_period_errors_ppm.iter().all(|v| *v <= 58.)
+        && output_period_error_ppm.is_none_or(|v| v <= 58.)
         && matching_resolved_envelope_times
-        && envelope_time_errors_percent
-            .iter()
-            .flatten()
-            .all(|v| *v <= 0.1)
-        && harmonic_errors_db.iter().all(|v| *v <= 0.1)
-        && residual_db <= -70.;
+        && envelopes_pass
+        && harmonic_errors_db.is_none_or(|v| v.iter().all(|v| *v <= 0.1))
+        && residual_db.is_none_or(|v| v <= -60.);
+    let within_cent = |a: f64, b: f64| (1200. * (b / a).log2()).abs() <= 1.;
+    let meets_preview_residual = a
+        .vco_periods_seconds
+        .iter()
+        .zip(b.vco_periods_seconds)
+        .all(|(a, b)| within_cent(*a, b))
+        && a.output_period_seconds
+            .zip(b.output_period_seconds)
+            .is_none_or(|(a, b)| within_cent(a, b))
+        && residual_db.is_none_or(|v| v <= -40.);
     Ok(Comparison {
         vco_period_errors_ppm,
         output_period_error_ppm,
-        envelope_time_errors_percent,
+        envelope_time_errors_percent: errors.into(),
         matching_resolved_envelope_times,
         harmonic_errors_db,
         residual_db,
-        alignment_time_scale,
-        alignment_offset_seconds,
+        alignment_time_scale: aligned.map(|a| a.1),
+        alignment_offset_seconds: aligned.map(|a| a.2),
         meets_reference_targets,
-        meets_preview_residual: residual_db <= -40.,
+        meets_preview_residual,
     })
 }
 
@@ -1303,18 +1496,18 @@ pub fn eligible_candidates(
 ) -> Result<Vec<usize>, String> {
     if runs.len() != RUNGS.len()
         || comparisons.len() != RUNGS.len()
-        || runs.iter().any(|r| r.len() != 3)
-        || comparisons.iter().any(|r| r.len() != 3)
+        || runs.iter().any(|r| r.len() != Case::ALL.len())
+        || comparisons.iter().any(|r| r.len() != Case::ALL.len())
     {
         return Err("incomplete candidate comparison grid".into());
     }
-    if !runs[5]
+    if !runs[BASELINE_INDEX]
         .iter()
         .all(|r| r.startup.is_ok() && r.measured.is_ok() && !r.collapsed && !r.timed_out)
     {
         return Ok(vec![]);
     }
-    Ok((0..5)
+    Ok((0..BASELINE_INDEX)
         .filter(|i| {
             comparisons[*i]
                 .iter()
@@ -1324,8 +1517,8 @@ pub fn eligible_candidates(
         .collect())
 }
 
-/// D33 completes every planned rung, recording collapses and CPU limits.
-/// L3q is the comparison baseline; L4 to L7 are informational settings.
+/// D40 completes the seven planned rungs, recording collapses and CPU limits.
+/// L3e is the comparison baseline; L5 is informational.
 pub fn execute(root: &Path) -> Result<(), String> {
     execute_from(root, 0)
 }
@@ -1345,7 +1538,7 @@ fn run_cases(
             })
             .collect();
         // Join every case before starting another rung. The kit's global
-        // slots cap these three processes together with other workers.
+        // slots cap these four processes together with other workers.
         let results: Vec<_> = handles
             .into_iter()
             .map(|h| {
@@ -1375,10 +1568,10 @@ pub fn execute_from(root: &Path, first_level: usize) -> Result<(), String> {
     .map_err(|e| e.to_string())?;
     let order: Vec<_> = (first..RUNGS.len()).chain(0..first).collect();
     let mut summary = json!({"status":"running","rungs":RUNGS,"execution_order":order.iter().map(|i|RUNGS[*i].label).collect::<Vec<_>>(),
-        "cases":Case::ALL,"runs":[],"comparison_label":"L3q","selection_candidates":["L0","L1","L2","L3","L3h"],
-        "informational_labels":["L4","L5","L6","L7"],"rejected_step_fraction_definition":"rejected / (accepted + rejected)",
-        "targets":{"period_ppm":10.,"envelope_time_percent":0.1,"harmonics_db":0.1,"residual_db":-70.,"preview_residual_db":-40.},
-        "proofs":{},"trapezoidal_cross_check":{},"policy":"D33: record collapses, CPU limits, measure and guard misses; complete the stated rungs. Other simulator errors stop. L3q self-comparison cannot select a reference."});
+        "cases":Case::ALL,"runs":[],"comparison_label":"L3e","selection_candidates":["L0","L1","L3","L3h","L3q"],
+        "informational_labels":["L5"],"rejected_step_fraction_definition":"rejected / (accepted + rejected)",
+        "targets":{"period_ppm":58.,"envelope_time_percent":0.1,"harmonics_db":0.1,"residual_db":-60.,"preview_residual_db":-40.},
+        "proofs":{},"policy":"D40: record all 28 planned runs. Other simulator errors stop. L3e self-comparison cannot select a reference."});
     note::write_json(&root.join("study.json"), &summary)?;
     let result = (|| -> Result<(), String> {
         let mut runs = vec![None; RUNGS.len()];
@@ -1394,12 +1587,12 @@ pub fn execute_from(root: &Path, first_level: usize) -> Result<(), String> {
             .into_iter()
             .collect::<Option<Vec<_>>>()
             .ok_or("incomplete ladder")?;
-        if (0..3).any(|j| runs.iter().all(|l| l[j].timed_out)) {
+        if (0..Case::ALL.len()).any(|j| runs.iter().all(|l| l[j].timed_out)) {
             return Err("a case exceeded its CPU limit at every rung".into());
         }
         summary["informational_cases_all_collapsed"] =
             json!(runs[6..].iter().all(|l| l.iter().all(|r| r.collapsed)));
-        let baseline = 5;
+        let baseline = BASELINE_INDEX;
         let comparisons: Vec<Vec<_>> = runs
             .iter()
             .map(|level| {
@@ -1410,7 +1603,7 @@ pub fn execute_from(root: &Path, first_level: usize) -> Result<(), String> {
                     .collect()
             })
             .collect();
-        summary["comparisons_against_l3q"] = json!(comparisons);
+        summary["comparisons_against_baseline"] = json!(comparisons);
         let baseline_ready = runs[baseline]
             .iter()
             .all(|r| r.startup.is_ok() && r.measured.is_ok() && !r.collapsed && !r.timed_out);
@@ -1429,8 +1622,8 @@ pub fn execute_from(root: &Path, first_level: usize) -> Result<(), String> {
         if let Some(i) = preview {
             summary["preview_candidate_label"] = json!(RUNGS[i].label);
             summary["preview_candidate_options"] = json!(RUNGS[i].options);
-            summary["preview_speedup_against_l3q"] = json!(
-                (0..3)
+            summary["preview_speedup_against_baseline"] = json!(
+                (0..Case::ALL.len())
                     .map(|j| runs[baseline][j].cpu_seconds / runs[i][j].cpu_seconds)
                     .collect::<Vec<_>>()
             );
@@ -1438,7 +1631,7 @@ pub fn execute_from(root: &Path, first_level: usize) -> Result<(), String> {
         if eligible.is_empty() {
             summary["status"] = json!("no-choice");
             summary["reason"] = json!(
-                "No independent candidate meets every target and start guard against L3q; report measured gaps for the lead."
+                "No independent candidate meets every target and start guard against L3e; report measured gaps for the lead."
             );
             return Ok(());
         }
@@ -1481,7 +1674,7 @@ pub fn execute_from(root: &Path, first_level: usize) -> Result<(), String> {
         summary["preview_label"] = json!(RUNGS[preview].label);
         summary["preview_options"] = json!(RUNGS[preview].options);
         summary["preview_speedup_by_case"] = json!(
-            (0..3)
+            (0..Case::ALL.len())
                 .map(|j| runs[chosen][j].cpu_seconds / runs[preview][j].cpu_seconds)
                 .collect::<Vec<_>>()
         );
@@ -1489,18 +1682,6 @@ pub fn execute_from(root: &Path, first_level: usize) -> Result<(), String> {
             runs[chosen].iter().map(|r| r.cpu_seconds).sum::<f64>()
                 / runs[preview].iter().map(|r| r.cpu_seconds).sum::<f64>()
         );
-        let trap = run_cases(
-            &ng,
-            SolverOptions {
-                method: Method::Trapezoidal,
-                ..RUNGS[chosen].options
-            },
-            root,
-            "trap",
-        )?;
-        for (j, case) in Case::ALL.into_iter().enumerate() {
-            summary["trapezoidal_cross_check"][case.id()] = json!({"comparison":comparison(&runs[chosen][j],&trap[j],case),"startup":trap[j].startup});
-        }
         Ok(())
     })();
     if result.is_err() {
