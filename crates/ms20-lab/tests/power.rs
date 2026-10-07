@@ -419,7 +419,15 @@ fn typed_shape_keeps_chip_instances_and_rejects_unfilled_sections() {
     assert_eq!(a[0].board(), ms20_circuit::part::Board::Korg35);
     assert!(
         ms20_circuit::circuit::parts(&[Section::Vco1], &Default::default(), &Default::default())
-            .is_err()
+            .is_ok()
+    );
+    assert!(
+        ms20_circuit::circuit::parts(
+            &[Section::HighPass],
+            &Default::default(),
+            &Default::default()
+        )
+        .is_err()
     );
     assert!(
         ms20_circuit::circuit::parts(

@@ -55,7 +55,8 @@ pub struct Panel {
     pub portamento: f64,
     pub master_tune: f64,
     pub interval: f64,
-    /// Selector ladder indices; physical contact mapping belongs to the later sections.
+    /// Number of 100k ladder sections: 1/2/4/8 gives VCO1 4'/8'/16'/32'
+    /// and VCO2 2'/4'/8'/16'. Highest range has an open contact.
     pub range_one: usize,
     pub range_two: usize,
     pub waveform_one: WaveformOne,
