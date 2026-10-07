@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-10-07 02:05.
+Updated 2026-10-07 02:18.
 
 ## The plan
 
@@ -21,7 +21,7 @@ Updated 2026-10-07 02:05.
 
 | Task | Branch | Worktree | PID | Session | State |
 |---|---|---|---|---|---|
-| voice (`docs/work/voice.md`) | `w/voice` | `~/Code/ms20-circuit-w-voice` | 646897 | `01a114d9-a080-79d1-bcc4-e2cbccaec13b` | With D23's held-key start both settling conditions are met; the full note was running at 02:04 (about 7 CPU minutes, no error) |
+| convergence (`docs/work/convergence.md`) | `w/convergence` | `~/Code/ms20-circuit-w-convergence` | 761189 | `01a11502-1a33-74d1-8f21-a7b68b1fedcb` | started 02:17 (unit `ms20-w-convergence`): KLM-128's modules into the voice, then the solver ladder over three cases, the choice proved at half the step, and a preview setting |
 | esp-comparator (`docs/work/esp-comparator.md`) | `w/esp-comparator` | `~/Code/ms20-circuit-w-esp-comparator` | 740044 | `01a114eb-c091-7073-b22e-e281adb8b61d` | The Norton card removed the singular-matrix warning, device tests unchanged. Resumed 02:03 (unit `ms20-w-esp-comparator-2`): admit exactly ngspice's recovered gmin-to-source-stepping sequence; then the converter's range |
 
 Workers run as systemd user services (`systemctl --user status ms20-w-<task>`), `Nice=19` and
@@ -56,16 +56,17 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
   joined for 5 ms at default tolerances in 0.7 s (D22); `assumptions.md` A19 to A24.
 - `w/transcribe-aux`, merged 01:51: KLM-128's modules and KLM-129 typed; every section is now
   typed (D24); `assumptions.md` A25 to A27.
+- `w/voice`, merged 02:15: **the whole voice runs a note** from a held previous note (D23), about
+  300 CPU s per second of audio (D25); its first WAV sent to the owner.
 
 ## Next
 
-- When the voice worker stops: tell it to merge `main` and add KLM-128's modules to the voice.
-- The voice joined from the typed sections, one note from a settled operating point, timed
-  (`docs/circuit/timing.md`), its WAV for the owner; the reusable WAV and resampling code is in
-  `w/voice-first-run` (`crates/ms20-lab/src/audio.rs`, `run.rs`).
-- Then the convergence study, calibration (the adjustment procedures), the preview.
+- The calibration (`docs/work/calibration.md`) when the comparator worker frees its slot.
+- Then the checks against the manual's figures, the reference set's design, the preview.
 
 ## Waiting on the owner
 
 - Two data-sheet downloads for the Korg35's transistors (2SC1623, 2SA812), and the recordings
   in `recordings-candidates.md`: asked at the milestone report of 2026-10-07 00:40.
+- R169: 43K as printed makes the sustain nearly silent (4.4 % of the peak at SUSTAIN 10); asked
+  02:18 whether to treat 4.3k as an erratum (D13).
