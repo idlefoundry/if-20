@@ -26,8 +26,9 @@ halving error is 0.0961564 percent, inside 0.1 percent at midpoint positions.
 Both VCOs pass every C at 8 feet after the first ordered pitch/keyboard pass;
 the largest errors are +1.353111 cents for VCO1 and +1.217848 for VCO2.
 The keyboard screws remain at 0.5; its largest error is 0.0960852 percent.
-The high-pass starts at 789.794623 Hz. Filters, other scales and the confirming
-pass remain pending. Section 7-1 cites power.md. No candidate is adopted.
+The high-pass starts at 789.794623 Hz and passes at 500.057970 Hz, with VR7
+at 0.37928061707257466. Low-pass, other scales and the confirming pass remain
+pending. Section 7-1 cites power.md. No candidate is adopted.
 
 The debug workspace suite passed with REQUIRE_NGSPICE=1: 83 passed and one
 ignored. Formatting and workspace Clippy with warnings denied passed. The added

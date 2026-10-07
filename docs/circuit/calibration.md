@@ -181,9 +181,13 @@ candidate positions until the confirming pass, filters and other scales pass.
 | C-4. | 1046.393376 Hz. | −0.180139 cents. | 1046.510992 Hz. | +0.014443 cents. |
 
 Each reading covers 23 cycles. The largest relative period spread is
-0.000259645. Entering 7-4 with the pitch adjustments made and both filter
-screws at 0.5, the high-pass output is 789.794623 Hz over 37 cycles. Its
-adjustment and the remaining procedures are still running.
+0.000259645. VR6 is 0.06254595363555897 and VR5 is 0.2221656354273393.
+
+Entering 7-4 with the pitch adjustments made and both filter screws at 0.5,
+the high-pass output is 789.794623 Hz over 37 cycles. Its six evaluations
+finish at VR7 fraction 0.37928061707257466, with 500.057970 Hz over 23 cycles,
+period spread 0.000001617 and output swing 0.049906 V. This is inside ±1 Hz.
+The low-pass adjustment and remaining scale checks are still running.
 
 `calibration_period_requires_twenty_steady_output_cycles_and_valid_complete_data`,
 `electrical_trim_solver_fails_closed_and_finds_a_bracketed_target`,
