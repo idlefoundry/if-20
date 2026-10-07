@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-10-07 01:03.
+Updated 2026-10-07 01:13.
 
 ## The plan
 
@@ -22,7 +22,7 @@ Updated 2026-10-07 01:03.
 | Task | Branch | Worktree | PID | Session | State |
 |---|---|---|---|---|---|
 | transcribe-filters (`docs/work/transcribe-filters.md`) | `w/transcribe-filters` | `~/Code/ms20-circuit-w-transcribe-filters` | 532891 | `01a114bd-887f-70b3-ad8f-29804e3ca9d2` | started 01:02 (unit `ms20-w-transcribe-filters`): Korg35, high-pass, low-pass, VCA and output, EG1, EG2, modulation generator as typed data with the review's fixes |
-| transcribe-aux (`docs/work/transcribe-aux.md`) | `w/transcribe-aux` | `~/Code/ms20-circuit-w-transcribe-aux` | 532898 | `01a114bd-887f-7732-acb7-9f18c27e812f` | started 01:02 (unit `ms20-w-transcribe-aux`): noise, sample-and-hold, modulation VCA, wheel, and the external signal processor as a block |
+| transcribe-aux (`docs/work/transcribe-aux.md`) | `w/transcribe-aux` | `~/Code/ms20-circuit-w-transcribe-aux` | 554043 | `01a114bd-887f-7732-acb7-9f18c27e812f` | Stopped 01:10 on a source-stepping warning in the external signal processor's operating point (a comparator card's internal node), with its equivalence test, pages and measurements unfinished. Resumed 01:12 (unit `ms20-w-transcribe-aux-2`) to finish them and characterise the warning without editing the shared card |
 
 Workers run as systemd user services (`systemctl --user status ms20-w-<task>`), `Nice=19` and
 idle I/O, so they outlive the lead's session: the first two, started from the session with
