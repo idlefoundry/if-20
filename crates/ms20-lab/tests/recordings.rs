@@ -261,3 +261,86 @@ fn resonance_ridge_tracks_a_sweep_below_a_stronger_input_tone() {
         measurements::resonance_ridge(&[f64::NAN; 4096], rate, 2048, 1024, 1000., 20000.).is_err()
     );
 }
+
+#[test]
+fn recording_driver_checks_hashes_short_wavs_note_gaps_and_missing_tools() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let output = std::process::Command::new("python3")
+        .arg("-B")
+        .arg(root.join("scripts/test-measure-recordings.py"))
+        .output()
+        .expect("required Python driver test tool");
+    assert!(
+        output.status.success(),
+        "{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+#[test]
+fn recording_sources_regenerate_committed_data_and_tables() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let cache = std::env::var_os("MS20_RECORDINGS_CACHE")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| {
+            std::path::PathBuf::from(std::env::var_os("HOME").expect("source cache home"))
+                .join(".cache/ms20-sources")
+        });
+    let manifest = std::fs::read_to_string(root.join("docs/circuit/sources/recordings.tsv"))
+        .expect("manifest");
+    let present = manifest
+        .lines()
+        .skip(1)
+        .all(|line| cache.join(line.split('\t').next().expect("path")).is_file());
+    if !present && std::env::var_os("MS20_REQUIRE_RECORDINGS").is_none() {
+        eprintln!(
+            "Skipping private recordings: sources absent; set MS20_REQUIRE_RECORDINGS=1 to require them."
+        );
+        return;
+    }
+    let output = std::process::Command::new("python3")
+        .arg("-B")
+        .arg(root.join("scripts/measure-recordings.py"))
+        .arg("--binary")
+        .arg(env!("CARGO_BIN_EXE_measure-recording"))
+        .arg("--cache")
+        .arg(cache)
+        .arg("--check")
+        .output()
+        .expect("required recording regeneration tool");
+    assert!(
+        output.status.success(),
+        "{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[test]
+fn pulse_edge_tracking_keeps_one_cycle_through_ac_coupling_and_fade() {
+    let rate = 44100.;
+    let frequency = 65.;
+    let mut y = Vec::new();
+    let mut previous = 0.;
+    let mut out = 0.;
+    let alpha = (-1_f64 / (rate * 0.004)).exp();
+    for i in 0..88200 {
+        let t = i as f64 / rate;
+        let duty = 0.4 + 0.2 * t;
+        let input = if (t * frequency).fract() < duty {
+            1.
+        } else {
+            -1.
+        };
+        out = alpha * (out + input - previous);
+        previous = input;
+        y.push(out * (-t).exp());
+    }
+    let track = measurements::cycle_track(&y, rate, frequency).expect("coupled sweep");
+    for row in track.as_array().expect("rows") {
+        assert!(
+            (number(row, "frequency_hz") / frequency - 1.).abs() < 0.003,
+            "{row}"
+        );
+    }
+}

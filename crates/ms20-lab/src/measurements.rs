@@ -541,7 +541,7 @@ pub fn harmonic_ratios(samples: &[f64], rate: f64, frequency: f64) -> Result<Val
     Ok(json!(harmonics))
 }
 
-fn crossings_audio(samples: &[f64], rate: f64, frequency: f64) -> Result<Vec<f64>, String> {
+fn cycle_edges(samples: &[f64], rate: f64, frequency: f64) -> Result<Vec<f64>, String> {
     checked_audio(samples, rate, 32)?;
     if !frequency.is_finite()
         || frequency <= 0.
@@ -550,37 +550,52 @@ fn crossings_audio(samples: &[f64], rate: f64, frequency: f64) -> Result<Vec<f64
     {
         return Err("short cycles or invalid frequency".into());
     }
-    // A centred one-period moving mean follows the recording's DC and slow fade.
-    let width = (rate / frequency).round() as usize;
-    let mut sums = vec![0.];
-    for x in samples {
-        sums.push(sums.last().ok_or("sum")? + x);
-    }
-    let centered: Vec<_> = samples
-        .iter()
-        .enumerate()
-        .map(|(i, x)| {
-            let a = i.saturating_sub(width / 2);
-            let b = (i + width / 2 + 1).min(samples.len());
-            x - (sums[b] - sums[a]) / (b - a) as f64
-        })
-        .collect();
-    let mut crossings = Vec::new();
-    for i in width..samples.len() - width {
-        if centered[i - 1] <= 0. && centered[i] > 0. {
-            let at = i as f64 - 1. - centered[i - 1] / (centered[i] - centered[i - 1]);
-            if crossings
-                .last()
-                .is_none_or(|last| at - last > width as f64 * 0.6)
-            {
-                crossings.push(at);
-            }
+    let period = rate / frequency;
+    let derivative: Vec<_> = samples.windows(2).map(|w| w[1] - w[0]).collect();
+    let edge = |a: usize, b: usize| -> Result<f64, String> {
+        let k = (a..b)
+            .max_by(|a, b| derivative[*a].total_cmp(&derivative[*b]))
+            .ok_or("empty cycle edge interval")?;
+        if derivative[k] <= 0. {
+            return Err("cycle has no rising edge".into());
         }
+        let (left, center, right) = (derivative[k - 1], derivative[k], derivative[k + 1]);
+        let curvature = left - 2. * center + right;
+        let offset = if curvature < 0. {
+            0.5 * (left - right) / curvature
+        } else {
+            0.
+        };
+        if !offset.is_finite() || offset.abs() > 0.5 {
+            return Err("invalid cycle edge interpolation".into());
+        }
+        Ok(k as f64 + 0.5 + offset)
+    };
+    // A mean crossing can multiply when AC coupling and ringing move a pulse's
+    // threshold. Follow the strongest rising slope around each predicted period.
+    let first = edge(
+        (0.5 * period).ceil() as usize,
+        (2.5 * period).floor() as usize,
+    )?;
+    let mut edges = vec![first];
+    let mut previous = first;
+    loop {
+        let a = (previous + 0.8 * period).ceil() as usize;
+        let b = (previous + 1.2 * period).floor() as usize;
+        if b + 1 >= derivative.len() {
+            break;
+        }
+        let at = edge(a, b)?;
+        if at <= previous {
+            return Err("nonmonotonic cycle edges".into());
+        }
+        edges.push(at);
+        previous = at;
     }
-    if crossings.len() < 6 {
+    if edges.len() < 6 {
         return Err("fewer than five complete cycles".into());
     }
-    Ok(crossings)
+    Ok(edges)
 }
 
 fn interpolate(samples: &[f64], at: f64) -> f64 {
@@ -614,7 +629,7 @@ fn cycle_duty(samples: &[f64], a: f64, b: f64) -> f64 {
 
 /// Every resolved cycle's pitch and positive duty, gain independent and polarity explicit.
 pub fn cycle_track(samples: &[f64], rate: f64, frequency: f64) -> Result<Value, String> {
-    let crossings = crossings_audio(samples, rate, frequency)?;
+    let crossings = cycle_edges(samples, rate, frequency)?;
     let rows: Vec<_> = crossings
         .windows(2)
         .map(|c| {
