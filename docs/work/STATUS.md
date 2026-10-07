@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-10-07 09:38.
+Updated 2026-10-07 12:40.
 
 ## The plan
 
@@ -21,9 +21,10 @@ Updated 2026-10-07 09:38.
 
 | Task | Branch | Worktree | PID | Session | State |
 |---|---|---|---|---|---|
-| convergence (`docs/work/convergence.md`) | `w/convergence` | `~/Code/ms20-circuit-w-convergence` | 2472866 | `01a11502-1a33-74d1-8f21-a7b68b1fedcb` | D38 adopted: resets 30 mA (were 543 mA), the 1 us and 0.5 us rungs complete; reltol 1e-5 still fails at the operating point. Resumed 09:37 (unit `ms20-w-convergence-15`) for the processor's settling window; then merge, then the study again on the calibrated voice |
-| calibration (`docs/work/calibration.md`) | `w/calibration` | `~/Code/ms20-circuit-w-calibration` | 1384672 | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | 8 feet within 1.3 cents, halving passes, high-pass 500.03 Hz; low-pass 501.37 Hz to retune; lowest 32-foot C +10.4 cents (a check, D37). Resumed 08:40 (unit `ms20-w-calibration-3`) to retune, adopt the constants, re-derive once |
+| convergence (`docs/work/convergence.md`) | `w/convergence` | `~/Code/ms20-circuit-w-convergence` | 157243 | `01a11502-1a33-74d1-8f21-a7b68b1fedcb` | The converter at 1150 Hz never settles within 1 mV with D38 (ripple at its 8.4 V ceiling). Resumed 12:38 (unit `ms20-w-convergence-16`) with D39: assert up to the highest settling point, report 1150 Hz |
+| calibration (`docs/work/calibration.md`) | `w/calibration` | `~/Code/ms20-circuit-w-calibration` | (stopped by the reboot) | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | Done but for the slow re-derivation (killed by omarchy's reboot at 11:58): Trims::FACTORY adopted; 8 feet within 1.51 cents, halving 0.062 %, filters 500.35 and 500.91 Hz; findings: VCO1 32-foot C-1 +10.4 cents, VCO2 2-foot C-4 unsteady. Measured on the cards before D38, so to be confirmed after merging |
 
+omarchy rebooted at 11:58 on 2026-10-07 (not this project's doing); workers' units do not survive a reboot.
 Workers run as systemd user services (`systemctl --user status ms20-w-<task>`), `Nice=19` and
 idle I/O, so they outlive the lead's session: the first two, started from the session with
 `setsid nohup`, were ended at 22:46 and 22:51 when the session restarted. Their output goes to
