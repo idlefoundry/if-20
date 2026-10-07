@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-10-07 01:50.
+Updated 2026-10-07 01:53.
 
 ## The plan
 
@@ -22,7 +22,7 @@ Updated 2026-10-07 01:50.
 | Task | Branch | Worktree | PID | Session | State |
 |---|---|---|---|---|---|
 | voice (`docs/work/voice.md`) | `w/voice` | `~/Code/ms20-circuit-w-voice` | 646897 | `01a114d9-a080-79d1-bcc4-e2cbccaec13b` | The joined voice converges (5 ms 0.64 CPU s, 50 ms 5.6 CPU s, silent) but with no key held the hold capacitor sits at -2.86 V and the VCOs stall. Resumed 01:49 (unit `ms20-w-voice-2`) with D23: the operating point with the key held, released after t = 0, pressed again once settled |
-| transcribe-aux (`docs/work/transcribe-aux.md`) | `w/transcribe-aux` | `~/Code/ms20-circuit-w-transcribe-aux` | 554043 | `01a114bd-887f-7732-acb7-9f18c27e812f` | Stopped 01:10 on a source-stepping warning in the external signal processor's operating point (a comparator card's internal node), with its equivalence test, pages and measurements unfinished. Resumed 01:12 (unit `ms20-w-transcribe-aux-2`) to finish them and characterise the warning without editing the shared card |
+| esp-comparator (`docs/work/esp-comparator.md`) | `w/esp-comparator` | `~/Code/ms20-circuit-w-esp-comparator` | 715468 | `01a114eb-c091-7073-b22e-e281adb8b61d` | started 01:52 (unit `ms20-w-esp-comparator`): the comparator card's state node in Norton form; the processor's frequency-to-voltage range (the processor only, not in the voice) |
 
 Workers run as systemd user services (`systemctl --user status ms20-w-<task>`), `Nice=19` and
 idle I/O, so they outlive the lead's session: the first two, started from the session with
@@ -54,10 +54,12 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
   D21).
 - `w/transcribe-filters`, merged 01:30: the filter side typed; the twelve voice sections converge
   joined for 5 ms at default tolerances in 0.7 s (D22); `assumptions.md` A19 to A24.
+- `w/transcribe-aux`, merged 01:51: KLM-128's modules and KLM-129 typed; every section is now
+  typed (D24); `assumptions.md` A25 to A27.
 
 ## Next
 
-- Review and merge `w/transcribe-aux`; tell the voice worker to merge `main` and add KLM-128.
+- When the voice worker stops: tell it to merge `main` and add KLM-128's modules to the voice.
 - The voice joined from the typed sections, one note from a settled operating point, timed
   (`docs/circuit/timing.md`), its WAV for the owner; the reusable WAV and resampling code is in
   `w/voice-first-run` (`crates/ms20-lab/src/audio.rs`, `run.rs`).
