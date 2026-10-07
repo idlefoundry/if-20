@@ -1,0 +1,180 @@
+{
+  "case": "DrivenLowPass",
+  "setup": {
+    "panel": {
+      "portamento": 0.0,
+      "master_tune": 0.5,
+      "interval": 0.5,
+      "range_one": 2,
+      "range_two": 4,
+      "waveform_one": "Saw",
+      "waveform_two": "Saw",
+      "pulse_width": 0.0,
+      "mixer_one": 1.0,
+      "mixer_two": 0.0,
+      "pitch_mg_depth": 0.0,
+      "pitch_eg_depth": 0.0,
+      "high_pass": {
+        "cutoff": 0.0,
+        "peak": 0.0,
+        "eg_depth": 0.0,
+        "modulation_depth": 0.0
+      },
+      "low_pass": {
+        "cutoff": 0.5,
+        "peak": 1.0,
+        "eg_depth": 0.0,
+        "modulation_depth": 0.0
+      },
+      "eg1": {
+        "delay": 0.0,
+        "attack": 0.0,
+        "release": 0.0
+      },
+      "eg2": {
+        "hold": 0.0,
+        "attack": 0.0,
+        "decay": 0.0,
+        "sustain": 1.0,
+        "release": 0.0
+      },
+      "mg_rate": 0.5,
+      "mg_shape": 0.5,
+      "volume": 0.1,
+      "wheel": 0.5,
+      "button_pressed": false,
+      "esp_gain": 0.5,
+      "esp_low_cut": 0.5,
+      "esp_high_cut": 0.5,
+      "esp_cv_adjust": 0.5,
+      "esp_threshold": 0.5
+    },
+    "trims": {
+      "keyboard_ratio": 0.48486328125,
+      "keyboard_null": 0.241943359375,
+      "one_pitch": 0.389385714671,
+      "one_null": 0.0,
+      "two_pitch": 0.266937808247,
+      "two_null": 0.0,
+      "high_pass_cutoff": 0.515991210938,
+      "low_pass_cutoff": 0.516015625,
+      "eg1_null": 0.5,
+      "sample_hold_null": 0.328125,
+      "modulation_vca": 0.359375,
+      "noise": 0.7625066394028127,
+      "esp_null": 0.5,
+      "esp_frequency": 0.5
+    },
+    "key": 24,
+    "key_on_seconds": 0.070014,
+    "key_duration_seconds": 0.12,
+    "vco_kick_seconds": [
+      null,
+      null
+    ]
+  },
+  "solver": {
+    "method": "Gear",
+    "reltol": 0.0001,
+    "trtol": 7.0,
+    "maximum_step_seconds": 2e-6
+  },
+  "duration_seconds": 0.3,
+  "cpu_limit_seconds": 1200,
+  "machine": "omarchy",
+  "ngspice": "ngspice-47",
+  "commit": "35e6edfcb2a939397b4a4a2f3f049d2471026746",
+  "status": "simulator-failure",
+  "wall_seconds": 152.311959899,
+  "statistics": {
+    "Total elapsed time (seconds)": 144.569,
+    "Number of lines in the deck": 1143.0,
+    "Netlist loading time": 0.00127884,
+    "Subckt and Param expansion time": 0.00230177,
+    "Netlist parsing time": 0.00183293,
+    "Nominal temperature": 27.0,
+    "Operating temperature": 25.0,
+    "Total iterations": 1412429.0,
+    "Transient iterations": 2820962.0,
+    "Circuit Equations": 571.0,
+    "Circuit original non-zeroes": 2158.0,
+    "Circuit fill-in non-zeroes": 749.0,
+    "Circuit total non-zeroes": 0.0,
+    "Transient timepoints": 359335.0,
+    "Accepted timepoints": 302861.0,
+    "Rejected timepoints": 56474.0,
+    "Total analysis time (seconds)": 144.563,
+    "Matrix load time": 89.9585,
+    "Matrix synchronize time": 0.0,
+    "Matrix reorder time": 0.00107496,
+    "Matrix factor time": 13.9448,
+    "Matrix solve time": 5.55096,
+    "Transient analysis time": 288.799,
+    "Transient load time": 179.661,
+    "Transient sync time": 0.0,
+    "Transient factor time": 27.8528,
+    "Transient solve time": 11.0864,
+    "Transient trunc time": 5.92192,
+    "Transient iterations for the last time point": 606.0,
+    "AC analysis time": 0.0,
+    "AC load time": 0.0,
+    "AC sync time": 0.0,
+    "AC factor time": 0.0,
+    "AC solve time": 0.0
+  },
+  "operating_point": {
+    "Err": "unaccepted voice diagnostic: doAnalyses: TRAN:  Timestep too small; time = 0.231022, timestep = 2.5e-18: trouble with j2sk30agr-instance j_keyboard_j23"
+  },
+  "child_cpu_seconds": 144.389,
+  "child_exit_status": 0,
+  "error": "unaccepted voice diagnostic: doAnalyses: TRAN:  Timestep too small; time = 0.231022, timestep = 2.5e-18: trouble with j2sk30agr-instance j_keyboard_j23",
+  "partial_time_steps": {
+    "saved_points": 302861,
+    "saved_steps": 302860,
+    "reached_seconds": 0.231021561296756,
+    "smallest_steps": [
+      {
+        "step_seconds": 9.836575998178887e-14,
+        "at_seconds": 0.17414034518855454
+      },
+      {
+        "step_seconds": 1.5620837956475953e-13,
+        "at_seconds": 0.2310215612965998
+      },
+      {
+        "step_seconds": 1.9673151996357774e-13,
+        "at_seconds": 0.1741403451886529
+      },
+      {
+        "step_seconds": 3.934630399271555e-13,
+        "at_seconds": 0.17414034518816107
+      },
+      {
+        "step_seconds": 3.934630399271555e-13,
+        "at_seconds": 0.17414034518884963
+      },
+      {
+        "step_seconds": 3.973349427255357e-13,
+        "at_seconds": 0.1141489425390188
+      },
+      {
+        "step_seconds": 5.695999227839366e-13,
+        "at_seconds": 0.09782820801565956
+      },
+      {
+        "step_seconds": 6.543723896079712e-13,
+        "at_seconds": 0.0355351571924776
+      },
+      {
+        "step_seconds": 6.762923554504141e-13,
+        "at_seconds": 0.14497697802303763
+      },
+      {
+        "step_seconds": 7.629591403102154e-13,
+        "at_seconds": 0.09782820805154412
+      }
+    ],
+    "median_seconds": 7.982284649932225e-8,
+    "maximum_seconds": 2.000000000002e-6
+  }
+}

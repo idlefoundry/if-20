@@ -1,0 +1,13 @@
+{
+  "machine": "omarchy",
+  "ngspice": "ngspice-47",
+  "stage": "before",
+  "test": "htv_photocoupler_retained_light_and_memory_assumptions",
+  "cpu_limit_seconds": 120,
+  "limit_source": "ulimit -t inherited from cargo test by each ngspice process; kit owns slots and timing lock",
+  "original_cache": "target/convergence/d30-device-before/241bc0cf10b40bee39dc12f58a1374872968dc18773ef4a7fde7a63078e837e6",
+  "measured": {
+    "conductance_siemens": 0.0003333433333335667,
+    "light_state": 1.0
+  }
+}

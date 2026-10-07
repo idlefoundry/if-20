@@ -1,0 +1,529 @@
+{
+  "commit": "6013890b64a49b4774928aabaa891717e1de4718",
+  "created_utc": "2026-10-07T06:32:12Z",
+  "machine": "omarchy",
+  "kernel": "Linux omarchy 7.2.5-3-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
+  "ngspice": "ngspice-47",
+  "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
+  "cpu_limit_seconds": 30,
+  "duration_seconds": 0.00005,
+  "setup": {
+    "panel": {
+      "portamento": 0.0,
+      "master_tune": 0.5,
+      "interval": 0.5,
+      "range_one": 2,
+      "range_two": 4,
+      "waveform_one": "Saw",
+      "waveform_two": "Saw",
+      "pulse_width": 0.0,
+      "mixer_one": 1.0,
+      "mixer_two": 1.0,
+      "pitch_mg_depth": 0.0,
+      "pitch_eg_depth": 0.0,
+      "high_pass": {
+        "cutoff": 0.0,
+        "peak": 0.0,
+        "eg_depth": 0.0,
+        "modulation_depth": 0.0
+      },
+      "low_pass": {
+        "cutoff": 1.0,
+        "peak": 0.0,
+        "eg_depth": 0.0,
+        "modulation_depth": 0.0
+      },
+      "eg1": {
+        "delay": 0.0,
+        "attack": 0.0,
+        "release": 0.0
+      },
+      "eg2": {
+        "hold": 0.0,
+        "attack": 0.0,
+        "decay": 0.0,
+        "sustain": 1.0,
+        "release": 0.0
+      },
+      "mg_rate": 0.5,
+      "mg_shape": 0.5,
+      "volume": 0.1,
+      "wheel": 0.5,
+      "button_pressed": false,
+      "esp_gain": 0.5,
+      "esp_low_cut": 0.5,
+      "esp_high_cut": 0.5,
+      "esp_cv_adjust": 0.5,
+      "esp_threshold": 0.5
+    },
+    "trims": {
+      "keyboard_ratio": 0.48486328125,
+      "keyboard_null": 0.241943359375,
+      "one_pitch": 0.389385714671,
+      "one_null": 0.0,
+      "two_pitch": 0.266937808247,
+      "two_null": 0.0,
+      "high_pass_cutoff": 0.515991210938,
+      "low_pass_cutoff": 0.516015625,
+      "eg1_null": 0.5,
+      "sample_hold_null": 0.328125,
+      "modulation_vca": 0.359375,
+      "noise": 0.7625066394028127,
+      "esp_null": 0.5,
+      "esp_frequency": 0.5
+    },
+    "key": 24,
+    "key_on_seconds": 0.02,
+    "key_duration_seconds": 0.5,
+    "vco_kick_seconds": [
+      null,
+      null
+    ]
+  },
+  "base_sections": [
+    "keyboard",
+    "vco1",
+    "vco2",
+    "ring",
+    "mixer",
+    "total",
+    "hp",
+    "lp",
+    "vca",
+    "eg1",
+    "eg2",
+    "mg"
+  ],
+  "added_sections": [
+    "noise",
+    "mvca"
+  ],
+  "options": ".options method=gear maxord=2",
+  "maximum_step_seconds": 2e-6,
+  "saved": "all",
+  "uptime_before": "02:32:12 up 6 days, 13:15,  5 users,  load average: 4.65, 3.68, 3.92",
+  "status": "failed",
+  "wall_seconds": 0.654429795,
+  "uptime_after": "02:32:13 up 6 days, 13:15,  5 users,  load average: 4.65, 3.68, 3.92",
+  "analysis_cpu_seconds": 0.639011,
+  "accepted_timepoints": 133.0,
+  "ngspice_statistics": {
+    "Total elapsed time (seconds)": 0.645,
+    "Number of lines in the deck": 1187.0,
+    "Netlist loading time": 0.0013268,
+    "Subckt and Param expansion time": 0.00239763,
+    "Netlist parsing time": 0.00192161,
+    "Nominal temperature": 27.0,
+    "Operating temperature": 25.0,
+    "Total iterations": 6999.0,
+    "Transient iterations": 666.0,
+    "Circuit Equations": 592.0,
+    "Circuit original non-zeroes": 2224.0,
+    "Circuit fill-in non-zeroes": 907.0,
+    "Circuit total non-zeroes": 0.0,
+    "Transient timepoints": 172.0,
+    "Accepted timepoints": 133.0,
+    "Rejected timepoints": 72.0,
+    "Total analysis time (seconds)": 0.639011,
+    "Matrix load time": 0.479469,
+    "Matrix synchronize time": 0.0,
+    "Matrix reorder time": 0.00245052,
+    "Matrix factor time": 0.0756327,
+    "Matrix solve time": 0.0295534,
+    "Transient analysis time": 0.0711414,
+    "Transient load time": 0.0464387,
+    "Transient sync time": 0.0,
+    "Transient factor time": 0.00778514,
+    "Transient solve time": 0.00282182,
+    "Transient trunc time": 0.00730304,
+    "Transient iterations for the last time point": 0.0,
+    "AC analysis time": 0.0,
+    "AC load time": 0.0,
+    "AC sync time": 0.0,
+    "AC factor time": 0.0,
+    "AC solve time": 0.0
+  },
+  "error": "ngspice reported errors:\nWarning: Dynamic gmin stepping failed\nWarning: True gmin stepping failed\nWarning: singular matrix:  check node x_mvca_photo.light\nWarning: source stepping failed",
+  "keyboard_failure_reproduced": false,
+  "diagnostics": {
+    "time_steps": {
+      "saved_points": 133,
+      "saved_steps": 132,
+      "reached_seconds": 0.000049999999999999996,
+      "smallest_steps": [
+        {
+          "step_seconds": 5e-9,
+          "at_seconds": 0.0
+        },
+        {
+          "step_seconds": 5e-9,
+          "at_seconds": 5e-9
+        },
+        {
+          "step_seconds": 1e-8,
+          "at_seconds": 1e-8
+        },
+        {
+          "step_seconds": 2e-8,
+          "at_seconds": 2e-8
+        },
+        {
+          "step_seconds": 2.827980810638631e-8,
+          "at_seconds": 0.000015625
+        },
+        {
+          "step_seconds": 2.9166666666666246e-8,
+          "at_seconds": 0.000010416666666666668
+        },
+        {
+          "step_seconds": 3.7815621112386556e-8,
+          "at_seconds": 0.000019999999999999998
+        },
+        {
+          "step_seconds": 4e-8,
+          "at_seconds": 4e-8
+        },
+        {
+          "step_seconds": 4.136231958481139e-8,
+          "at_seconds": 0.000016466237051184222
+        },
+        {
+          "step_seconds": 4.166666666666655e-8,
+          "at_seconds": 9.999999999999999e-6
+        }
+      ],
+      "median_seconds": 2.4168321087272476e-7,
+      "maximum_seconds": 1.5999999999999982e-6
+    },
+    "requested_window_seconds": [
+      0.000019,
+      0.000024
+    ],
+    "observed_window_seconds": [
+      0.000019136797409453797,
+      0.00002396656273262686
+    ],
+    "fastest_voltage_nodes": [
+      {
+        "node": "v(keyboard_key_edge_collector)",
+        "maximum_abs_slope_volts_per_second": 1158718.9688603147,
+        "signed_slope_volts_per_second": 1158718.9688603147,
+        "interval_seconds": [
+          0.000019136797409453797,
+          0.00001931540185186798
+        ],
+        "delta_volts": 0.2069523553480357,
+        "step_seconds": 1.786044424141848e-7,
+        "range_volts": [
+          4.9631117045730235,
+          10.10317261112348
+        ],
+        "excursion_volts": 5.140060906550456
+      },
+      {
+        "node": "v(keyboard_key_p15_base)",
+        "maximum_abs_slope_volts_per_second": 1156855.9630277024,
+        "signed_slope_volts_per_second": 1156855.9630277024,
+        "interval_seconds": [
+          0.000019136797409453797,
+          0.00001931540185186798
+        ],
+        "delta_volts": 0.20661961423008757,
+        "step_seconds": 1.786044424141848e-7,
+        "range_volts": [
+          3.2482438607623694,
+          8.374007284348428
+        ],
+        "excursion_volts": 5.125763423586059
+      },
+      {
+        "node": "v(x_keyboard_ic13_a.x)",
+        "maximum_abs_slope_volts_per_second": 1039295.2480462417,
+        "signed_slope_volts_per_second": 1039295.2480462417,
+        "interval_seconds": [
+          0.000019136797409453797,
+          0.00001931540185186798
+        ],
+        "delta_volts": 0.18562274828101089,
+        "step_seconds": 1.786044424141848e-7,
+        "range_volts": [
+          -9.67545691145352,
+          -4.658099571353581
+        ],
+        "excursion_volts": 5.017357340099938
+      },
+      {
+        "node": "v(x_keyboard_ic13_a.internal)",
+        "maximum_abs_slope_volts_per_second": 1039295.2480452074,
+        "signed_slope_volts_per_second": 1039295.2480452074,
+        "interval_seconds": [
+          0.000019136797409453797,
+          0.00001931540185186798
+        ],
+        "delta_volts": 0.18562274828082614,
+        "step_seconds": 1.786044424141848e-7,
+        "range_volts": [
+          -9.675456911443844,
+          -4.658099571348923
+        ],
+        "excursion_volts": 5.017357340094921
+      },
+      {
+        "node": "v(keyboard_key_detect)",
+        "maximum_abs_slope_volts_per_second": 1039206.8747474169,
+        "signed_slope_volts_per_second": 1039206.8747474169,
+        "interval_seconds": [
+          0.000019136797409453797,
+          0.00001931540185186798
+        ],
+        "delta_volts": 0.18560696441725,
+        "step_seconds": 1.786044424141848e-7,
+        "range_volts": [
+          -9.674750227443015,
+          -4.6581128274396475
+        ],
+        "excursion_volts": 5.0166374000033676
+      },
+      {
+        "node": "v(keyboard_key_detect_diode)",
+        "maximum_abs_slope_volts_per_second": 1032715.6342662565,
+        "signed_slope_volts_per_second": 1032715.6342662565,
+        "interval_seconds": [
+          0.000019136797409453797,
+          0.00001931540185186798
+        ],
+        "delta_volts": 0.18444760003053595,
+        "step_seconds": 1.786044424141848e-7,
+        "range_volts": [
+          -9.757463102997532,
+          -4.956035888366253
+        ],
+        "excursion_volts": 4.801427214631278
+      },
+      {
+        "node": "v(key_pressed)",
+        "maximum_abs_slope_volts_per_second": 499999.9999995027,
+        "signed_slope_volts_per_second": -499999.9999995027,
+        "interval_seconds": [
+          0.00001931540185186798,
+          0.000019435679307557175
+        ],
+        "delta_volts": -0.06013872784453711,
+        "step_seconds": 1.2027745568919386e-7,
+        "range_volts": [
+          0.0,
+          0.4316012952726691
+        ],
+        "excursion_volts": 0.4316012952726691
+      },
+      {
+        "node": "v(mg_gate17)",
+        "maximum_abs_slope_volts_per_second": 210352.45370770973,
+        "signed_slope_volts_per_second": -210352.45370770973,
+        "interval_seconds": [
+          0.000019136797409453797,
+          0.00001931540185186798
+        ],
+        "delta_volts": -0.03756988270492112,
+        "step_seconds": 1.786044424141848e-7,
+        "range_volts": [
+          -5.054877014733988,
+          -4.050403122221357
+        ],
+        "excursion_volts": 1.0044738925126309
+      },
+      {
+        "node": "v(noise_pink_drive)",
+        "maximum_abs_slope_volts_per_second": 91984.58758922719,
+        "signed_slope_volts_per_second": 91984.58758922719,
+        "interval_seconds": [
+          0.000019136797409453797,
+          0.00001931540185186798
+        ],
+        "delta_volts": 0.016428855977072665,
+        "step_seconds": 1.786044424141848e-7,
+        "range_volts": [
+          2.0389619419559124,
+          2.483007850517371
+        ],
+        "excursion_volts": 0.44404590856145854
+      },
+      {
+        "node": "v(pink)",
+        "maximum_abs_slope_volts_per_second": 91984.58749724383,
+        "signed_slope_volts_per_second": 91984.58749724383,
+        "interval_seconds": [
+          0.000019136797409453797,
+          0.00001931540185186798
+        ],
+        "delta_volts": 0.01642885596064403,
+        "step_seconds": 1.786044424141848e-7,
+        "range_volts": [
+          2.0389619399169505,
+          2.4830078480343634
+        ],
+        "excursion_volts": 0.44404590811741285
+      },
+      {
+        "node": "v(x_noise_ic4_a.x)",
+        "maximum_abs_slope_volts_per_second": 91983.90078779988,
+        "signed_slope_volts_per_second": 91983.90078779988,
+        "interval_seconds": [
+          0.000019136797409453797,
+          0.00001931540185186798
+        ],
+        "delta_volts": 0.016428733311286692,
+        "step_seconds": 1.786044424141848e-7,
+        "range_volts": [
+          2.1914359668624996,
+          2.635478723792802
+        ],
+        "excursion_volts": 0.4440427569303025
+      },
+      {
+        "node": "v(x_noise_ic4_a.internal)",
+        "maximum_abs_slope_volts_per_second": 91983.90078770788,
+        "signed_slope_volts_per_second": 91983.90078770788,
+        "interval_seconds": [
+          0.000019136797409453797,
+          0.00001931540185186798
+        ],
+        "delta_volts": 0.01642873331127026,
+        "step_seconds": 1.786044424141848e-7,
+        "range_volts": [
+          2.191435966860308,
+          2.6354787237901665
+        ],
+        "excursion_volts": 0.4440427569298584
+      },
+      {
+        "node": "v(noise_collector)",
+        "maximum_abs_slope_volts_per_second": 72611.4688626756,
+        "signed_slope_volts_per_second": 72611.4688626756,
+        "interval_seconds": [
+          0.000019136797409453797,
+          0.00001931540185186798
+        ],
+        "delta_volts": 0.012968730909093118,
+        "step_seconds": 1.786044424141848e-7,
+        "range_volts": [
+          4.867839372805473,
+          5.201073234168379
+        ],
+        "excursion_volts": 0.3332338613629062
+      },
+      {
+        "node": "v(noise_ac)",
+        "maximum_abs_slope_volts_per_second": 72591.78613824608,
+        "signed_slope_volts_per_second": 72591.78613824608,
+        "interval_seconds": [
+          0.000019136797409453797,
+          0.00001931540185186798
+        ],
+        "delta_volts": 0.012965215487071191,
+        "step_seconds": 1.786044424141848e-7,
+        "range_volts": [
+          3.1449818538153522,
+          3.4781197402963926
+        ],
+        "excursion_volts": 0.33313788648104037
+      },
+      {
+        "node": "v(noise_white_sum)",
+        "maximum_abs_slope_volts_per_second": 64182.64399685936,
+        "signed_slope_volts_per_second": 64182.64399685936,
+        "interval_seconds": [
+          0.000019136797409453797,
+          0.00001931540185186798
+        ],
+        "delta_volts": 0.011463305343727193,
+        "step_seconds": 1.786044424141848e-7,
+        "range_volts": [
+          1.1774559682188503,
+          1.4720026588196917
+        ],
+        "excursion_volts": 0.2945466906008414
+      },
+      {
+        "node": "v(keyboard_key_channel)",
+        "maximum_abs_slope_volts_per_second": 31995.651320240977,
+        "signed_slope_volts_per_second": -31995.651320240977,
+        "interval_seconds": [
+          0.000019136797409453797,
+          0.00001931540185186798
+        ],
+        "delta_volts": -0.005714565463730316,
+        "step_seconds": 1.786044424141848e-7,
+        "range_volts": [
+          0.05536659967259725,
+          0.0626209255039787
+        ],
+        "excursion_volts": 0.007254325831381449
+      },
+      {
+        "node": "v(keyboard_portamento_feed)",
+        "maximum_abs_slope_volts_per_second": 31995.44586558173,
+        "signed_slope_volts_per_second": -31995.44586558173,
+        "interval_seconds": [
+          0.000019136797409453797,
+          0.00001931540185186798
+        ],
+        "delta_volts": -0.0057145287686154594,
+        "step_seconds": 1.786044424141848e-7,
+        "range_volts": [
+          0.05536659708432227,
+          0.06262090341874962
+        ],
+        "excursion_volts": 0.007254306334427356
+      },
+      {
+        "node": "v(keyboard_key_buffer)",
+        "maximum_abs_slope_volts_per_second": 30600.893236619853,
+        "signed_slope_volts_per_second": -30600.893236619853,
+        "interval_seconds": [
+          0.000019136797409453797,
+          0.00001931540185186798
+        ],
+        "delta_volts": -0.005465455473902488,
+        "step_seconds": 1.786044424141848e-7,
+        "range_volts": [
+          0.05575438684946158,
+          0.06287713710608087
+        ],
+        "excursion_volts": 0.0071227502566192855
+      },
+      {
+        "node": "v(x_keyboard_ic4_a.x)",
+        "maximum_abs_slope_volts_per_second": 30447.082287221674,
+        "signed_slope_volts_per_second": -30447.082287221674,
+        "interval_seconds": [
+          0.000019136797409453797,
+          0.00001931540185186798
+        ],
+        "delta_volts": -0.00543798415504803,
+        "step_seconds": 1.786044424141848e-7,
+        "range_volts": [
+          0.05579265778367757,
+          0.06290089817931523
+        ],
+        "excursion_volts": 0.007108240395637656
+      },
+      {
+        "node": "v(x_keyboard_ic4_a.internal)",
+        "maximum_abs_slope_volts_per_second": 30447.082287191217,
+        "signed_slope_volts_per_second": -30447.082287191217,
+        "interval_seconds": [
+          0.000019136797409453797,
+          0.00001931540185186798
+        ],
+        "delta_volts": -0.00543798415504259,
+        "step_seconds": 1.786044424141848e-7,
+        "range_volts": [
+          0.055792657783621774,
+          0.06290089817925232
+        ],
+        "excursion_volts": 0.007108240395630544
+      }
+    ]
+  }
+}

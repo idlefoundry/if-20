@@ -1,5 +1,5 @@
 //! First-note waveform measurements, with their resolution recorded explicitly.
-use crate::audio;
+use crate::{audio, voice};
 use plugin_kit_spice::Plot;
 use serde_json::{Value, json};
 
@@ -9,11 +9,15 @@ pub const SETTLING_WINDOW: f64 = 0.01;
 /// D23 requires ten measured cycles, within 0.1 percent both of their mean
 /// period and cycle to cycle. Record the first qualified window and the last.
 pub fn startup(plot: &Plot) -> Result<Value, String> {
+    startup_after(plot, 20e-6)
+}
+
+fn startup_after(plot: &Plot, after: f64) -> Result<Value, String> {
     let time = checked_time(plot)?;
     let mut result = serde_json::Map::new();
     for name in ["vco1_ramp", "vco2_ramp"] {
         let y = checked_vector(plot, name, time.len())?;
-        let first = time.partition_point(|v| *v < 20e-6);
+        let first = time.partition_point(|v| *v < after);
         let tail = &y[first..];
         let lo = tail.iter().copied().fold(f64::INFINITY, f64::min);
         let hi = tail.iter().copied().fold(f64::NEG_INFINITY, f64::max);
@@ -88,11 +92,16 @@ fn checked_vector<'a>(plot: &'a Plot, name: &str, length: usize) -> Result<&'a [
 /// excursion (at least 1 uV) around the measured final plateau for 10 ms.
 /// Released outputs can have a nonzero DC level; do not force them to zero.
 pub fn released_envelopes(plot: &Plot) -> Result<Value, String> {
+    released_envelopes_after(plot, 20e-6)
+}
+
+fn released_envelopes_after(plot: &Plot, after: f64) -> Result<Value, String> {
     let time = checked_time(plot)?;
     let end = *time.last().ok_or("short envelope settling")?;
-    if end < 2. * SETTLING_WINDOW {
+    if end - after < 2. * SETTLING_WINDOW {
         return Err("short envelope settling window".into());
     }
+    let first = time.partition_point(|t| *t < after);
     let tail = time.partition_point(|t| *t < end - SETTLING_WINDOW);
     let mut result = serde_json::Map::new();
     for (label, nodes) in [
@@ -113,14 +122,18 @@ pub fn released_envelopes(plot: &Plot) -> Result<Value, String> {
         for name in nodes {
             let y = checked_vector(plot, name, time.len())?;
             let plateau = y[tail..].iter().sum::<f64>() / (y.len() - tail) as f64;
-            let excursion = y.iter().map(|v| (*v - plateau).abs()).fold(0., f64::max);
+            let excursion = y[first..]
+                .iter()
+                .map(|v| (*v - plateau).abs())
+                .fold(0., f64::max);
             let tolerance = (excursion * 0.001).max(1e-6);
             let last_above = y
                 .iter()
                 .enumerate()
+                .skip(first)
                 .rfind(|(_, v)| (**v - plateau).abs() > tolerance)
                 .map(|(i, _)| i);
-            let index = last_above.map_or(time.partition_point(|t| *t < 20e-6), |i| i + 1);
+            let index = last_above.map_or(first, |i| i + 1);
             if index >= time.len() || end - time[index] < SETTLING_WINDOW {
                 return Err(format!("{name} has not settled for 10 ms"));
             }
@@ -137,9 +150,17 @@ pub fn released_envelopes(plot: &Plot) -> Result<Value, String> {
     Ok(result.into())
 }
 
-/// Verify both conditions using only data before the second key press.
+/// D28: verify both conditions after the previous release and before the
+/// second key press. Times remain absolute transient times.
 pub fn readiness(plot: &Plot, before: f64) -> Result<Value, String> {
     let time = checked_time(plot)?;
+    if plot
+        .real
+        .iter()
+        .any(|v| v.len() != time.len() || v.iter().any(|n| !n.is_finite()))
+    {
+        return Err("short or non-finite readiness vector".into());
+    }
     if !before.is_finite() || before <= 0. || *time.last().ok_or("short readiness")? < before - 2e-6
     {
         return Err("short readiness interval".into());
@@ -149,8 +170,8 @@ pub fn readiness(plot: &Plot, before: f64) -> Result<Value, String> {
     for v in &mut cut.real {
         v.truncate(length);
     }
-    let oscillators = startup(&cut)?;
-    let envelopes = released_envelopes(&cut)?;
+    let oscillators = startup_after(&cut, voice::PREVIOUS_NOTE_RELEASED)?;
+    let envelopes = released_envelopes_after(&cut, voice::PREVIOUS_NOTE_RELEASED)?;
     let mut met: f64 = 0.;
     for node in ["vco1_ramp", "vco2_ramp"] {
         met = met.max(
@@ -167,8 +188,23 @@ pub fn readiness(plot: &Plot, before: f64) -> Result<Value, String> {
         );
     }
     Ok(
-        json!({"oscillators":oscillators,"envelopes":envelopes,"all_conditions_met_at_seconds":met,"measured_until_seconds":cut.vec("time").last()}),
+        json!({"oscillators":oscillators,"envelopes":envelopes,"all_conditions_met_at_seconds":met,"measured_after_seconds":voice::PREVIOUS_NOTE_RELEASED,"measured_until_seconds":cut.vec("time").last()}),
     )
+}
+
+/// Interpolate a saved voltage only when the finite native data cover it.
+pub fn voltage_at(plot: &Plot, node: &str, at: f64) -> Result<f64, String> {
+    let time = checked_time(plot)?;
+    let values = checked_vector(plot, node, time.len())?;
+    if !at.is_finite() || at < time[0] || at > time[time.len() - 1] {
+        return Err("voltage measurement outside saved interval".into());
+    }
+    let b = time.partition_point(|t| *t < at);
+    if time[b] == at {
+        return Ok(values[b]);
+    }
+    let a = b - 1;
+    Ok(values[a] + (values[b] - values[a]) * (at - time[a]) / (time[b] - time[a]))
 }
 
 pub fn ramp_pitch(plot: &Plot, name: &str, start: f64, end: f64) -> Result<Value, String> {

@@ -1,0 +1,8 @@
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.01s
+     Running `target/convergence/debug/ms20-lab note docs/work/convergence-d31-note`
+Running 0.02501 s of the typed voice, bounded to 120 CPU s, in /home/idlewile/Code/ms20-circuit-w-convergence/docs/work/convergence-d31-note/25ms-gate
+0.02501 s finished: 5.422 CPU s, 13947 accepted timepoints
+Running 0.07001 s of the typed voice, bounded to 120 CPU s, in /home/idlewile/Code/ms20-circuit-w-convergence/docs/work/convergence-d31-note/startup
+0.07001 s finished: 19.113 CPU s, 43236 accepted timepoints
+Running 1.570014 s of the typed voice, bounded to 1745 CPU s, in /home/idlewile/Code/ms20-circuit-w-convergence/docs/work/convergence-d31-note/full
+1.570014 s finished: 502.906 CPU s, 1074778 accepted timepoints
