@@ -1,6 +1,6 @@
 //! Service manual section 7, on the lab's current typed voice and solver.
 //! The numbered C keys are ordinals; the absolute concert-C octave is explicit.
-use crate::{models, netlist, pitch, power, voice};
+use crate::{measurements, models, netlist, pitch, power, voice};
 use ms20_circuit::{Panel, Trims, circuit, panel::*, part::Section};
 use plugin_kit_spice::{Ngspice, Plot};
 use serde::{Deserialize, Serialize};
@@ -224,6 +224,7 @@ pub fn run(
     let mut plots = power::run_cached(ng, &deck(p, trims, key)?, &[&analysis], root)?;
     let plot = plots.remove(0);
     voice::validate(&plot, duration)?;
+    measurements::readiness(&plot, 0.05)?;
     Ok(plot)
 }
 
@@ -238,8 +239,10 @@ pub fn measure(
     if !nominal_hz.is_finite() || nominal_hz <= 0.0 {
         return Err("invalid nominal calibration frequency".into());
     }
-    // Release/repress and allow ten cycles after the press before measuring 24.
-    let start = 0.05001 + (10.0 / nominal_hz).max(0.05);
+    // At minimum DECAY the actual EG2 output still decays from about 5 V to
+    // its loaded 0.7 V sustain. Its measured tail distorts low-C output phase
+    // until about 300 ms. Allow that tail, then ten cycles, before measuring.
+    let start = 0.35001 + (10.0 / nominal_hz).max(0.05);
     let duration = start + 24.0 / nominal_hz;
     let plot = run(ng, p, trims, key, duration, root)?;
     frequency(&plot, start, duration)
@@ -576,11 +579,20 @@ fn filter(
     Ok(())
 }
 
-fn targets(ng: &Ngspice, root: &Path, trims: &Trims) -> Result<Value, String> {
+fn targets(
+    ng: &Ngspice,
+    root: &Path,
+    trims: &Trims,
+    endpoints_only: bool,
+) -> Result<Value, String> {
     let mut readings = Vec::new();
     for procedure in [Procedure::One, Procedure::Two] {
         let p = panel(procedure);
-        for key in [0, 12, 24, 36] {
+        for key in if endpoints_only {
+            vec![0, 36]
+        } else {
+            vec![0, 12, 24, 36]
+        } {
             let target = LOW_C_HZ * 2.0_f64.powi((key / 12) as i32);
             let f = measured(ng, root, &p, trims, key, target)?;
             readings.push(json!({"procedure":procedure,"key":key,"target_hz":target,"cents":cents(f.hz,target)?,"frequency":f}));
@@ -619,7 +631,7 @@ pub fn execute(ng: &Ngspice, root: &Path, procedure: &str) -> Result<Trims, Stri
         if procedure != "all" {
             return Err("calibration procedure must be all, keyboard, hp or lp".into());
         }
-        report["before"] = targets(ng, root, &trims)?;
+        report["before"] = targets(ng, root, &trims, true)?;
         for pass in 1..=8 {
             report["passes"] = json!(pass);
             let mut provisional = Vec::new();
@@ -636,7 +648,7 @@ pub fn execute(ng: &Ngspice, root: &Path, procedure: &str) -> Result<Trims, Stri
                 report["initial_range_misses"] = json!(provisional);
             }
             keyboard(ng, root, &mut trims, &mut adjustments)?;
-            let after = targets(ng, root, &trims)?;
+            let after = targets(ng, root, &trims, false)?;
             let in_tune = after["pitch"]
                 .as_array()
                 .ok_or("missing pitch checks")?

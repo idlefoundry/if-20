@@ -1,0 +1,151 @@
+# The service manual's adjustments on the circuit
+
+This is the calibration worker's record, on omarchy with ngspice 47. The source
+is `Korg_MS-20_Service_Manual.pdf`, section 7, PDF pages 13 and 14 (printed
+pages 12 and 13). Its Fig. 1 and Fig. 2 were read at 150 dpi in crops
+900 x 500 +110 +1000 and 900 x 520 +90 +480, respectively. The source and its
+hash are in [sources/manifest.tsv](sources/manifest.tsv); no file was downloaded.
+The TR-808's calibration record and decision D14 provide the method precedent.
+
+The calibration is being run. No factory trim constants or passing
+re-derivation are claimed by this provisional record.
+
+## Screws and electrical fractions
+
+The numbered screws in the adjustment figures correspond to the semi-fixed
+tracks in the OLD PRODUCTION drawing, PDF page 4. A fraction is electrical
+position under A5, with 0 at terminal 1 and 1 at terminal 3. VR4 uses only two
+track terminals; its fraction is resistance divided by 100 kΩ.
+
+| Figure and screw | Adjustment | KLM-127 designator | `Trims` field |
+|---|---|---|---|
+| Fig. 1, 1. | VCO1 high pitch. | VR1, 100 kΩ. | `one_pitch` |
+| Fig. 1, 2. | VCO1 low pitch. | VR2, 10 kΩ. | `one_null` |
+| Fig. 1, 3. | VCO2 high pitch. | VR6, 100 kΩ. | `two_pitch` |
+| Fig. 1, 4. | VCO2 low pitch. | VR5, 10 kΩ. | `two_null` |
+| Fig. 1, 5. | Keyboard high ratio. | VR4, 100 kΩ. | `keyboard_ratio` |
+| Fig. 1, 6. | Keyboard low null. | VR3, 10 kΩ. | `keyboard_null` |
+| Fig. 2, 1. | High-pass self-oscillation. | VR7, 100 kΩ. | `high_pass_cutoff` |
+| Fig. 2, 2. | Low-pass self-oscillation. | VR8, 100 kΩ. | `low_pass_cutoff` |
+
+VR2's name is duplicated in the source. Here the VCO1 null track is VR2; the
+VCO2 panel PITCH track is `VR2.PITCH`, as the reviewed transcription records.
+VR18 and VR21 are the panel cutoff tracks, not the filter screws.
+
+## The panels
+
+`calibrate::panel` supplies every setting below. Knobs marked 0 on a unipolar
+scale use fraction 0; those marked 10 use 1; cutoff 5 uses 0.5. A marked 0
+on the bipolar MASTER TUNE or PITCH scale means the electrical midpoint 0.5.
+No logarithmic taper is inferred. The normal-setting text supplies 0 for the
+unmarked knobs in Fig. 1. Fig. 2 retains these otherwise inactive controls.
+
+| Control | Fig. 1, 7-2 and 7-3 | Fig. 2, 7-4 | Reading or assumption |
+|---|---|---|---|
+| VCO1 waveform. | Pulse. | Pulse. | Fig. 1 shows a square pulse; Fig. 2 is unmarked. |
+| VCO1 pulse width. | 0. | 0. | Fig. 1 has a low-position pointer; Fig. 2 is unmarked. |
+| VCO1 scale. | 8′, two ladder sections. | 8′, two ladder sections. | Fig. 1 marks 8′; Fig. 2 is unmarked. |
+| VCO2 waveform. | Square. | Square. | The square contact grounds the comparator reference; Fig. 2 is unmarked. |
+| VCO2 PITCH. | 0.5. | 0.5. | Fig. 1 marks bipolar 0; Fig. 2 is unmarked. |
+| VCO2 scale. | 8′, four ladder sections. | 8′, four ladder sections. | Fig. 1 marks 8′; Fig. 2 is unmarked. |
+| VCO1 level. | 1 for VCO1 and keyboard; 0 for VCO2. | 0. | Fig. 1 leaves the levels unmarked; audibility and 7-2's VCO2 instruction set them. |
+| VCO2 level. | 0 for VCO1 and keyboard; 1 for VCO2. | 0. | 7-2 specifies 0 and 10 for the VCO2 procedure; 7-4 specifies both 0. |
+| Portamento. | 0. | 0. | Fig. 1 marks 0; Fig. 2 is unmarked. |
+| Master tune. | 0.5. | 0.5. | Fig. 1 marks bipolar 0; Fig. 2 is unmarked. |
+| Pitch MG/T.EXT depth. | 0. | 0. | Fig. 1 marks 0; Fig. 2 is unmarked. |
+| Pitch EG1/EXT depth. | 0. | 0. | Fig. 1 marks 0; Fig. 2 is unmarked. |
+| High-pass cutoff. | 0. | 0.5. | Fig. 1 is unmarked; normal-setting text supplies 0. Fig. 2 marks 5. |
+| Low-pass cutoff. | 1. | 0.5. | The figures mark 10 and 5, respectively. |
+| High-pass peak. | 0. | 1 for HP; 0 for LP. | The text's separate procedures override Fig. 2's two drawn 10s. |
+| Low-pass peak. | 0. | 0 for HP; 1 for LP. | The text's separate procedures override Fig. 2's two drawn 10s. |
+| High-pass MG/T.EXT depth. | 0. | 0. | Both figures mark 0. |
+| High-pass EG2/EXT depth. | 0. | 0. | Both figures mark 0. |
+| Low-pass MG/T.EXT depth. | 0. | 0. | Both figures mark 0. |
+| Low-pass EG2/EXT depth. | 0. | 0. | Both figures mark 0. |
+| EG1 delay, attack and release. | 0, 0 and 0. | 0, 0 and 0. | Unmarked; the normal-setting text supplies 0. |
+| EG2 hold, attack and decay. | 0, 0 and 0. | 0, 0 and 0. | Both figures mark 0. |
+| EG2 sustain and release. | 1 and 0. | 1 and 0. | Both figures mark 10 and 0. |
+| MG waveform/shape and frequency. | 0 and 0. | 0 and 0. | Unmarked; the normal-setting text supplies 0. |
+| Main volume. | 1. | 1. | Both figures mark 10. |
+| Wheel and button. | 0 and released. | 0 and released. | Unmarked and inactive in the current twelve-section voice. |
+| ESP signal level, low cut, high cut, CV adjust and threshold. | All 0. | All 0. | Unmarked, unpatched and outside the voice. |
+
+There are no patch cables. The current lab voice has twelve joined sections,
+ideal +15 V, -15 V and +18 V rails, and the drawn main-output/phones input
+loads. Its auxiliary sections remain outside this voice on this branch.
+
+## Targets and method
+
+The manual labels the four C keys by their order across the keyboard. This run
+assumes the archive's concert-C convention at 8′: the labels C-1, C-2, C-3 and
+C-4 correspond to scientific C3, C4, C5 and C6. Their targets are 130.812783,
+261.625565, 523.251131 and 1046.502261 Hz in equal temperament at A = 440 Hz.
+The manual does not give these absolute frequencies or scientific octave names;
+this is an assumption, not an authenticated WT-10A octave indication. The
+midpoint circuit's highest key measures 1132.722571 Hz; the much lower
+scientific-C1-to-C4 interpretation would require a separate octave assumption.
+
+`ms20-lab calibrate all <absolute-output-directory>` implements 7-2 for VCO1,
+then VCO2, then 7-3. It repeats that sequence until all four Cs at 8′ meet
+±2 cents and all successive CV halvings meet 0.1 percent. A first-pass pitch
+range miss with the unadjusted keyboard is recorded provisionally; 7-3 is
+performed and 7-2 retried before any final range finding. It then performs
+7-4 and checks every C on every available scale to ±10 cents. VCO1's scales
+are 32′, 16′, 8′ and 4′; VCO2's drawn scales are 16′, 8′, 4′ and 2′.
+
+The adjustment solver uses a secant on electrical position; if it leaves the
+track, measured endpoints bracket a bisection. An endpoint range miss is an
+error. Each evaluation runs a short note using the lab's current Gear order 2,
+default tolerances and 2 µs maximum step. The netlist uses `voice::OPTIONS`
+and `pitch::MAX_STEP` directly. `power::run_cached` keys complete runs by the
+whole deck, analysis, ngspice version and machine. All runs go through
+`plugin-kit-spice`'s four slots and shared timing lock, at nice 19 and idle I/O.
+The executable must exist even on a cache read.
+
+The operating point holds the previous key 24, releases it at 10–20 µs and
+presses the requested key at 50–50.01 ms, following D23. A direct held C-2
+operating point failed all three homotopies and started the hold capacitor
+near zero; that run is rejected. With previous key 24, the drawn hold/trigger
+network acquires C-2 about 15 ms after the press. CV is measured from 80 to
+90 ms and must stay within 0.1 percent of its positive mean for that interval.
+
+Pitch comes from interpolated rising midpoint crossings of SIGNAL OUT over
+at least twenty complete cycles, after the measured 300 ms EG2 decay tail,
+then ten nominal cycles and at least 50 ms more. The first low-C trace had a
+steady VCO period but a 0.942 percent main-output period spread: EG2 fell from
+1.158 V to 0.700 V during its early window. That trace is rejected; the later
+window retains the same 0.1 percent maximum period spread check. Before the
+requested press, each run also enforces D23's ten steady previous-note cycles
+and both released envelopes' settling through `measurements::readiness`.
+Missing tools, vectors, time coverage, coarse steps, NaN, silence and too few
+cycles fail. Keyboard step 7-3b follows successive halving, as 7-3c requires,
+instead of the conflicting C-2/C-4 wording described in carryover question 7.
+Filters are measured at the main output rather than the manual's PHONES jack;
+both carry the same self-oscillation. Their acceptance is 500 Hz ±1 Hz.
+
+## Supply, 7-1
+
+The separate [power block](power.md) already checks positive and negative
+ripple against the manual's 2 mV peak-to-peak maximum. Its maximum regulated
+ripple is 0.255 mV peak to peak, with +15.002 V and -15.003 V outputs at the
+documented proxy loads, 50 and 60 Hz, and both readings of C23. No supply
+simulation is inserted into the voice.
+
+## Results
+
+The committed solver starts at `Trims::MIDPOINT`. The initial checks and
+adjustments are being recorded in `target/calibration-full/measurements.jsonl`,
+with the partial/final result in `result.json`. The rawfiles, netlists and
+simulator logs remain under its hashed `cache/` on omarchy.
+
+At unadjusted midpoints, the earlier direct held-key baseline gave C-1 KBD CV
+OUT 1.046051829 V. The corrected previous-note baseline gives C-2 2.094121555 V.
+The earlier direct held C-4 VCO1 output is 1132.722571 Hz over 26 cycles, with
+maximum relative period spread 0.000493965 and output swing 0.262729 V. These
+startup configurations differ and are not a halving acceptance check.
+
+`calibration_period_requires_twenty_steady_output_cycles_and_valid_complete_data`,
+`electrical_trim_solver_fails_closed_and_finds_a_bracketed_target`,
+`calibration_selects_the_existing_contact_without_changing_voice_parts_or_solver`
+and `calibration_requires_the_tool_even_with_a_populated_cache` pass. These
+test the measurement and solver gates, not completed factory adjustment.
