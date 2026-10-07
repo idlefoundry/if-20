@@ -1,0 +1,395 @@
+//! Measured, CPU-bounded first note. Defaults are not a convergence study.
+use crate::{audio, measurements, voice};
+use plugin_kit_spice::{Ngspice, Plot};
+use serde_json::{Value, json};
+use std::{path::Path, process::Command, time::Instant};
+
+fn command(program: &str, args: &[&str]) -> Result<String, String> {
+    let out = Command::new(program)
+        .args(args)
+        .output()
+        .map_err(|e| format!("{program}: {e}"))?;
+    if !out.status.success() {
+        return Err(format!("{program}: {}", out.status));
+    }
+    Ok(String::from_utf8(out.stdout)
+        .map_err(|e| e.to_string())?
+        .trim()
+        .into())
+}
+pub fn write_json(path: &Path, value: &Value) -> Result<(), String> {
+    std::fs::write(
+        path,
+        serde_json::to_string_pretty(value).map_err(|e| e.to_string())? + "\n",
+    )
+    .map_err(|e| e.to_string())
+}
+
+pub fn statistics(log: &str) -> Value {
+    let mut values = serde_json::Map::new();
+    for line in log.lines() {
+        if let Some((key, value)) = line.split_once('=')
+            && let Ok(number) = value.trim().parse::<f64>()
+            && number.is_finite()
+        {
+            values.insert(key.trim().into(), json!(number));
+        }
+    }
+    values.into()
+}
+pub fn time_steps(plot: &Plot) -> Result<Value, String> {
+    let time = plot.get("time").ok_or("missing time")?;
+    if time.len() < 2
+        || time.iter().any(|v| !v.is_finite())
+        || time.windows(2).any(|w| w[1] <= w[0])
+    {
+        return Err("invalid time steps".into());
+    }
+    let mut steps: Vec<_> = time.windows(2).map(|w| (w[1] - w[0], w[0])).collect();
+    steps.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let smallest: Vec<_> = steps
+        .iter()
+        .take(10)
+        .map(|s| json!({"step_seconds": s.0, "at_seconds": s.1}))
+        .collect();
+    Ok(
+        json!({"saved_points": time.len(), "saved_steps": steps.len(), "reached_seconds": time.last(), "smallest_steps": smallest, "median_seconds": steps[steps.len()/2].0, "maximum_seconds": steps.last().ok_or("missing steps")?.0}),
+    )
+}
+
+pub fn measure(
+    ng: &Ngspice,
+    setup: &voice::Setup,
+    duration: f64,
+    cpu_limit: u64,
+    out: &Path,
+) -> Result<(Plot, Value), String> {
+    let uptime_before = command("uptime", &[])?;
+    let load = std::fs::read_to_string("/proc/loadavg").map_err(|e| e.to_string())?;
+    let load: f64 = load
+        .split_whitespace()
+        .next()
+        .ok_or("missing load")?
+        .parse::<f64>()
+        .map_err(|e| e.to_string())?;
+    if !load.is_finite() || load > 24.0 {
+        return Err(format!("wait for load below 24: {uptime_before}"));
+    }
+    std::fs::create_dir(out).map_err(|e| format!("fresh run directory: {e}"))?;
+    let out = out.canonicalize().map_err(|e| e.to_string())?;
+    let mut info = json!({
+        "created_utc": command("date", &["-u", "+%Y-%m-%dT%H:%M:%SZ"])?,
+        "commit": command("git", &["rev-parse", "HEAD"])?,
+        "ngspice": ng.version, "ngspice_path": ng.path,
+        "machine": {"hostname": command("hostname", &[])?, "kernel": command("uname", &["-a"])?, "cpu": std::fs::read_to_string("/proc/cpuinfo").map_err(|e| e.to_string())?.lines().find_map(|s| s.strip_prefix("model name").and_then(|s| s.split_once(':')).map(|(_,s)|s.trim().to_owned())).ok_or("missing CPU model")?},
+        "settings_source": "git show 2c66ae6:crates/ms20-lab/src/blocks/voice.rs; Controls::default and Trims::default, with key timing measured here",
+        "setup": setup, "cables": [], "sections": voice::SECTIONS.iter().map(|s|s.id()).collect::<Vec<_>>(),
+        "omitted_sections": ["noise", "sample-and-hold", "modulation VCA", "wheel"],
+        "omitted_voice_load": "modulation VCA control input on EG1's J15 distribution branch; J15 has no normal contact",
+        "output": "signal_output, the volume wiper; loaded by R42 and R47, 4.7k into virtual grounds; no external load",
+        "duration_seconds": duration, "cpu_limit_seconds": cpu_limit,
+        "options": voice::OPTIONS, "temperature_celsius": 25, "maximum_step_seconds": 2e-6,
+        "initial_state": "D23: operating point with the note's key held; release begins at 10 us and completes at 20 us; no .ic or UIC",
+        "startup_kicks": {"amplitude_amperes": 1e-6, "vco_start_seconds": setup.vco_kick_seconds, "rise_seconds": 10e-6, "plateau_seconds": 10e-6, "fall_seconds": 10e-6, "nodes": ["vco1_ramp", "vco2_ramp"], "mg_kick": false},
+        "ideal_rails_volts": {"vp": 15, "vn": -15, "raw": 18},
+        "sample_rate_hz": audio::RATE, "volts_per_sample_unit": 1,
+        "uptime_before": uptime_before, "status": "running"
+    });
+    write_json(&out.join("settings.json"), &info)?;
+    eprintln!(
+        "Running {duration} s of the typed voice, bounded to {cpu_limit} CPU s, in {}",
+        out.display()
+    );
+    let start = Instant::now();
+    let result = voice::run(ng, setup, duration, &out, cpu_limit);
+    info["wall_seconds"] = json!(start.elapsed().as_secs_f64());
+    info["uptime_after"] = json!(command("uptime", &[])?);
+    let log = std::fs::read_to_string(out.join("ngspice.log")).map_err(|e| e.to_string())?;
+    let stats = statistics(&log);
+    info["ngspice_statistics"] = stats.clone();
+    info["analysis_cpu_seconds"] = stats["Total analysis time (seconds)"].clone();
+    info["accepted_timepoints"] = stats["Accepted timepoints"].clone();
+    let plot = match result {
+        Ok(plot) => plot,
+        Err(error) => {
+            info["status"] = json!("failed");
+            info["error"] = json!(error);
+            // An aborted analysis may still write a partial rawfile. Report its
+            // actual coverage and smallest steps; never accept it as audio.
+            if let Ok(bytes) = std::fs::read(out.join("plot0.raw"))
+                && let Ok(plots) = plugin_kit_spice::parse_raw(&bytes)
+                && let Some(plot) = plots.first()
+            {
+                info["partial_time_steps"] =
+                    time_steps(plot).unwrap_or_else(|e| json!({"error":e}));
+            }
+            write_json(&out.join("settings.json"), &info)?;
+            return Err(error);
+        }
+    };
+    let checked = (|| -> Result<(f64, f64), String> {
+        let cpu = info["analysis_cpu_seconds"]
+            .as_f64()
+            .ok_or("ngspice did not report analysis CPU time")?;
+        let accepted = info["accepted_timepoints"]
+            .as_f64()
+            .ok_or("ngspice did not report accepted timepoints")?;
+        if cpu <= 0. || accepted < 2. {
+            return Err("invalid CPU time or accepted count".into());
+        }
+        Ok((cpu, accepted))
+    })();
+    let (cpu, accepted) = match checked {
+        Ok(values) => values,
+        Err(error) => {
+            info["status"] = json!("failed validation");
+            info["error"] = json!(error);
+            write_json(&out.join("settings.json"), &info)?;
+            return Err(error);
+        }
+    };
+    info["cpu_seconds_per_audio_second"] = json!(cpu / duration);
+    info["time_steps"] = time_steps(&plot)?;
+    info["status"] = json!("complete");
+    write_json(&out.join("settings.json"), &info)?;
+    eprintln!("{duration} s finished: {cpu:.3} CPU s, {accepted} accepted timepoints");
+    Ok((plot, info))
+}
+
+pub fn prefix(out: &Path) -> Result<(), String> {
+    let ng = Ngspice::find().map_err(|e| e.to_string())?;
+    std::fs::create_dir(out).map_err(|e| format!("fresh output directory: {e}"))?;
+    let setup = voice::Setup {
+        key_on_seconds: 10.0,
+        ..Default::default()
+    };
+    measure(&ng, &setup, 0.005, 120, &out.join("5ms"))?;
+    measure(&ng, &setup, 0.05, 120, &out.join("50ms"))?;
+    Ok(())
+}
+
+pub fn execute(out: &Path) -> Result<(), String> {
+    let ng = Ngspice::find().map_err(|e| e.to_string())?;
+    std::fs::create_dir(out).map_err(|e| format!("fresh output directory: {e}"))?;
+    let out = out.canonicalize().map_err(|e| e.to_string())?;
+    // Retain potentially large native rawfiles for diagnosis and regeneration,
+    // but commit only the decks, logs, settings and exported audio.
+    std::fs::write(out.join(".gitignore"), "*.raw\nngspice-bounded.sh\n")
+        .map_err(|e| e.to_string())?;
+    let mut summary = json!({"status":"running", "runs":[], "settings_source":"Controls::default() at 2c66ae6", "auxiliary_sections_pending":true});
+    write_json(&out.join("note.json"), &summary)?;
+    let result = (|| -> Result<(), String> {
+        let mut setup = voice::Setup {
+            key_on_seconds: 10.0,
+            ..Default::default()
+        };
+        let (_, first) = measure(&ng, &setup, 0.005, 120, &out.join("5ms"))?;
+        summary["runs"]
+            .as_array_mut()
+            .ok_or("run array")?
+            .push(first);
+        write_json(&out.join("note.json"), &summary)?;
+        let (mut plot, second) = measure(&ng, &setup, 0.05, 120, &out.join("50ms"))?;
+        summary["runs"]
+            .as_array_mut()
+            .ok_or("run array")?
+            .push(second.clone());
+        let observations:Vec<_>=["keyboard_cv","vco1_ramp","vco2_ramp"].into_iter().map(|name|{
+            let y=plot.vec(name);
+            json!({"node":name,"first_volts":y[0],"last_volts":y[y.len()-1],"minimum_volts":y.iter().copied().fold(f64::INFINITY,f64::min),"maximum_volts":y.iter().copied().fold(f64::NEG_INFINITY,f64::max)})
+        }).collect();
+        summary["startup_observations"] = json!(observations);
+        let mut measured_until = 0.05;
+        for (i, node) in ["vco1_ramp", "vco2_ramp"].into_iter().enumerate() {
+            let time = plot.vec("time");
+            let a = time.partition_point(|t| *t < 0.04);
+            let y = &plot.vec(node)[a..];
+            let swing = y.iter().copied().fold(f64::NEG_INFINITY, f64::max)
+                - y.iter().copied().fold(f64::INFINITY, f64::min);
+            // A full last 10 ms within 1 uV identifies equilibrium, rather
+            // than merely failing the ten-cycle frequency requirement.
+            if swing < 1e-6 {
+                setup.vco_kick_seconds[i] = Some(0.05002);
+            }
+        }
+        if setup.vco_kick_seconds.iter().any(Option::is_some) {
+            let (kicked, info) = measure(&ng, &setup, 0.1, 120, &out.join("startup-kicked"))?;
+            plot = kicked;
+            measured_until = 0.1;
+            summary["runs"]
+                .as_array_mut()
+                .ok_or("run array")?
+                .push(info);
+        }
+        summary["startup"] = measurements::readiness(&plot, measured_until)?;
+        setup.key_on_seconds = measured_until + 4e-6;
+        let duration = setup.key_on_seconds + setup.key_duration_seconds + 1.;
+        let cost = second["cpu_seconds_per_audio_second"]
+            .as_f64()
+            .ok_or("missing measured cost")?;
+        let cpu_limit = (4. * cost * duration + 30.).ceil().max(120.) as u64;
+        summary["setup"] = json!(setup);
+        summary["full_note_cpu_limit_seconds"] = json!(cpu_limit);
+        write_json(&out.join("note.json"), &summary)?;
+        let (plot, full) = measure(&ng, &setup, duration, cpu_limit, &out.join("full"))?;
+        summary["runs"]
+            .as_array_mut()
+            .ok_or("run array")?
+            .push(full);
+        summary["full_run_startup"] = measurements::readiness(&plot, setup.key_on_seconds)?;
+        let ready = summary["full_run_startup"]["all_conditions_met_at_seconds"]
+            .as_f64()
+            .ok_or("missing full-run readiness")?;
+        if ready >= setup.key_on_seconds {
+            return Err("key pressed before both startup conditions were met".into());
+        }
+        export_audio(&plot, &setup, duration, &out, &mut summary)?;
+        Ok(())
+    })();
+    summary["status"] = json!(if result.is_ok() { "complete" } else { "failed" });
+    if let Err(error) = &result {
+        summary["error"] = json!(error);
+    }
+    write_json(&out.join("note.json"), &summary)?;
+    write_timing(&out.join("timing.md"), &summary)?;
+    result
+}
+
+fn export_audio(
+    plot: &Plot,
+    setup: &voice::Setup,
+    duration: f64,
+    out: &Path,
+    summary: &mut Value,
+) -> Result<(), String> {
+    let samples = audio::from_plot(plot, "signal_output", duration)?;
+    let start = setup.key_on_seconds + 0.2;
+    let end = setup.key_on_seconds + 0.45;
+    let (cross_hz, spread, cross_periods) = audio::pitch(&samples, start, end)?;
+    summary["mean_crossing_diagnostic"] = json!({"frequency_hz":cross_hz,"maximum_relative_period_spread":spread,"periods":cross_periods,"accepted_as_pitch":false});
+    let (hz, correlation, periods) = audio::periodic_pitch(&samples, start, end)?;
+    summary["output_pitch"] = json!({"frequency_hz":hz,"normalised_correlation":correlation,"periods":periods,"window_seconds":[start,end],"method":"shortest strong normalised autocorrelation peak, with parabolic interpolation; two VCO pitches are also measured separately"});
+    for node in ["vco1_ramp", "vco2_ramp"] {
+        summary[node] = measurements::ramp_pitch(plot, node, start, end)?;
+    }
+    let frequency = summary["vco1_ramp"]["frequency_hz"]
+        .as_f64()
+        .ok_or("missing VCO pitch")?;
+    let envelope = measurements::envelope(
+        &samples,
+        frequency,
+        setup.key_on_seconds,
+        setup.key_on_seconds + setup.key_duration_seconds,
+    )?;
+    let end = envelope["export_end_seconds"]
+        .as_f64()
+        .unwrap_or(duration)
+        .min(duration);
+    let frames = (end * f64::from(audio::RATE)).ceil() as usize;
+    let samples = &samples[..frames.min(samples.len())];
+    let (mut listening, dc) = audio::remove_dc(samples)?;
+    let fade = (0.005 * f64::from(audio::RATE)) as usize;
+    let count = listening.len();
+    for (i, sample) in listening.iter_mut().enumerate() {
+        let gain = (i as f64 / fade as f64)
+            .min((count - 1 - i) as f64 / fade as f64)
+            .min(1.);
+        *sample *= gain as f32;
+    }
+    audio::write_wav(&out.join("voice.wav"), samples)?;
+    audio::write_wav(&out.join("voice-listen.wav"), &listening)?;
+    summary["envelope"] = envelope;
+    summary["exported_frames"] = json!(samples.len());
+    summary["exported_duration_seconds"] = json!(samples.len() as f64 / f64::from(audio::RATE));
+    summary["dc_removed_volts"] = json!(dc);
+    summary["listening_fade_seconds"] = json!(0.005);
+    summary["audio_format"] = json!({"sample_rate_hz":audio::RATE,"sample_type":"32-bit IEEE float","channels":1,"volts_per_sample_unit":1,"normalisation":false});
+    summary["archive_trims_intended"] = json!(
+        "Isolated factory candidates: keyboard octave ratios and null, VCO C3 to C6 at 1 to 8 V in 8-foot range, filters 500 Hz at cutoff 0.5 and peak 1. Concert C was an archive convention. These trims have not been recalibrated with these device models."
+    );
+    summary["machine"] = summary["runs"][0]["machine"].clone();
+    summary["ngspice"] = summary["runs"][0]["ngspice"].clone();
+    Ok(())
+}
+
+/// Reanalyse a retained native run without starting another simulation.
+pub fn analyse(out: &Path) -> Result<(), String> {
+    let path = out.join("note.json");
+    let mut summary: Value =
+        serde_json::from_str(&std::fs::read_to_string(&path).map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string())?;
+    let setup: voice::Setup =
+        serde_json::from_value(summary["setup"].clone()).map_err(|e| e.to_string())?;
+    let duration = summary["runs"]
+        .as_array()
+        .and_then(|r| r.last())
+        .and_then(|r| r["duration_seconds"].as_f64())
+        .ok_or("missing full run duration")?;
+    let plots = plugin_kit_spice::parse_raw(
+        &std::fs::read(out.join("full/plot0.raw")).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())?;
+    if plots.len() != 1 {
+        return Err("missing full transient".into());
+    }
+    voice::validate(&plots[0], duration)?;
+    export_audio(&plots[0], &setup, duration, out, &mut summary)?;
+    summary["analysis_commit"] = json!(command("git", &["rev-parse", "HEAD"])?);
+    summary["analysis_created_utc"] = json!(command("date", &["-u", "+%Y-%m-%dT%H:%M:%SZ"])?);
+    write_json(&path, &summary)?;
+    write_timing(&out.join("timing.md"), &summary)
+}
+
+fn write_timing(path: &Path, summary: &Value) -> Result<(), String> {
+    use std::fmt::Write;
+    let mut text = String::from(
+        "# Typed voice timing\n\nThese are first-run measurements, at ngspice's default tolerances with Gear order 2\nand a 2 us maximum step, at 25 degrees Celsius. The operating point has no .ic\nor UIC. Each run uses plugin-kit-spice's four slots and shared timing lock.\n\n",
+    );
+    if let Some(runs) = summary["runs"].as_array() {
+        if let Some(run) = runs.first() {
+            writeln!(
+                text,
+                "The machine is {}, {}. The simulator is {}.\n",
+                run["machine"]["hostname"].as_str().unwrap_or("unknown"),
+                run["machine"]["cpu"].as_str().unwrap_or("unknown"),
+                run["ngspice"].as_str().unwrap_or("unknown")
+            )
+            .expect("write a string");
+        }
+        text.push_str("| Simulated seconds | Analysis CPU seconds | CPU seconds per simulated second | Accepted points | Saved steps | CPU limit seconds |\n|---|---|---|---|---|---|\n");
+        for run in runs {
+            writeln!(
+                text,
+                "| {} | {} | {} | {} | {} | {} |",
+                run["duration_seconds"],
+                run["analysis_cpu_seconds"],
+                run["cpu_seconds_per_audio_second"],
+                run["accepted_timepoints"],
+                run["time_steps"]["saved_steps"],
+                run["cpu_limit_seconds"]
+            )
+            .expect("write a string");
+        }
+        for run in runs {
+            writeln!(text,"\nFor the {} s run, uptime before was `{}`; uptime after was `{}`.\nThe smallest saved step was {} s at {} s. The wall time, including slot waits\nand parsing, was {} s.\n",run["duration_seconds"],run["uptime_before"].as_str().unwrap_or("missing"),run["uptime_after"].as_str().unwrap_or("missing"),run["time_steps"]["smallest_steps"][0]["step_seconds"],run["time_steps"]["smallest_steps"][0]["at_seconds"],run["wall_seconds"]).expect("write a string");
+        }
+    }
+    if !summary["full_run_startup"].is_null() {
+        let startup = &summary["full_run_startup"];
+        writeln!(text,"\nD23 starts the operating point with the note's key held, releasing it from\n10 to 20 us. VCO1 and VCO2 meet their ten-cycle 0.1 percent period limits\nat {} s and {} s. EG1 and EG2 complete their 10 ms settling confirmations\nat {} s and {} s. The key is pressed at {} s and held for 0.5 s.\n",startup["oscillators"]["vco1_ramp"]["condition_met_at_seconds"],startup["oscillators"]["vco2_ramp"]["condition_met_at_seconds"],startup["envelopes"]["eg1"]["condition_met_at_seconds"],startup["envelopes"]["eg2"]["condition_met_at_seconds"],summary["setup"]["key_on_seconds"]).expect("write a string");
+    }
+    if !summary["output_pitch"].is_null() {
+        writeln!(text,"\nOutput pitch is {} Hz by normalised autocorrelation. VCO1 and VCO2\nare {} Hz and {} Hz. Output attack from 10 to 90 percent is {} s,\ndecay toward sustain is {} s, and release from 90 to 10 percent is {} s.\nThe 60 dB release cutoff is {} s after key-off, using one-period centred\nRMS with {} s resolution. The WAV lasts {} s. This is shorter than the\nsimulated duration because the full tail verifies that the cutoff stays\nbelow its threshold. The processing rate uses simulated duration.\n",summary["output_pitch"]["frequency_hz"],summary["vco1_ramp"]["frequency_hz"],summary["vco2_ramp"]["frequency_hz"],summary["envelope"]["attack_10_to_90_seconds"],summary["envelope"]["decay_to_within_10_percent_of_sustain_seconds"],summary["envelope"]["release_90_to_10_seconds"],summary["envelope"]["release_60_db_after_key_off_seconds"],summary["envelope"]["resolution_seconds"],summary["exported_duration_seconds"]).expect("write a string");
+    }
+    writeln!(
+        text,
+        "\nThe command ended with status {}. {}\n",
+        summary["status"].as_str().unwrap_or("unknown"),
+        summary["error"]
+            .as_str()
+            .unwrap_or("The full note and audio measurements completed.")
+    )
+    .expect("write a string");
+    text.push_str("\nThe output directory retains each exact executable deck, ngspice log and settings.\nThe rawfiles remain locally for diagnosis. KLM-128's noise, sample-and-hold,\nmodulation VCA and wheel are pending transcription; the other twelve sections\njoin as wired. The absent modulation VCA omits its EG1 control-branch load.\nThe headphones' R42 and R47 loads are present.\n");
+    std::fs::write(path, text).map_err(|e| e.to_string())
+}
