@@ -315,9 +315,32 @@ VCO2, 2 feet, C-4 has a diagnostic mean of 4178.133051 Hz (-3.260392 cents), but
 
 ## Independent re-derivation and checks
 
-`factory_adjustments_are_rederived_and_match_stored_trims` starts from `Trims::MIDPOINT`, runs the manual’s ordered adjustments and requires a confirming pass with no position moved. Derived and stored positions each meet exactly the adjustment targets: every 8-foot C within 2 cents, each successive keyboard half within 0.1 percent, and both filters within 1 Hz of 500 Hz. These tolerance intervals admit multiple positions; no extra equality of their errors or track fractions is imposed. Other scales are measured and reported, with numerical misses retained as findings. Invalid data, incomplete notes, missing tools and rejected homotopy still fail.
+`factory_adjustments_are_rederived_and_match_stored_trims` starts from `Trims::MIDPOINT`, runs the manual’s ordered adjustments and requires a confirming pass with no position moved. It requires derived and stored positions each to meet exactly the adjustment targets: every 8-foot C within 2 cents, each successive keyboard half within 0.1 percent, and both filters within 1 Hz of 500 Hz. These tolerance intervals admit multiple positions; no extra equality of their errors or track fractions is imposed. Other scales are measured and reported, with numerical misses retained as findings. Invalid data, incomplete notes, missing tools and rejected homotopy still fail.
 
-Omarchy's 11:58 reboot interrupted the former D35/D37 ignored re-derivation mid-solve; it never produced a passing result. Its completed notes remain in the historical cache, and its former assertion on scale steadiness is superseded by D37. The earlier CPU-limited attempt was interrupted and retained separately. A new ignored run on D38 starts from the midpoints and is recorded separately under `target/calibration-d38-test`.
+Omarchy's 11:58 reboot interrupted the former D35/D37 ignored re-derivation mid-solve; it never produced a passing result. Its completed notes remain in the historical cache, and its former assertion on scale steadiness is superseded by D37. The earlier CPU-limited attempt was interrupted and retained separately.
+
+The D38 ignored test was run once to its end on omarchy on 2026-10-07. Its
+one-minute load was 4.54 at launch, below the user's Windows threshold of 24.
+It started from `Trims::MIDPOINT` and failed after 551.95 seconds, exit 101,
+before the first adjustment. Both initial VCO1 endpoint notes report
+`vco1_ramp never meets the ten-cycle 0.1 percent limit`. The final test output
+is `FAILED. 0 passed; 1 failed; 0 ignored; 10 filtered out`. Its unchanged
+midpoint candidate and failure are in `target/calibration-d38-test/result.json`;
+the log is `target/calibration-d38-rederive-test.log`. This is a completed
+failing test, not an interrupted solve or a passing re-derivation. Its native
+notes share only the new D38 cache; no pre-D38 note is reused.
+
+The exact test invocation, with `REQUIRE_NGSPICE=1`, four Cargo jobs, the
+worktree's own target directory and idle I/O, was
+`cargo test --offline -p ms20-lab --test calibration factory_adjustments_are_rederived_and_match_stored_trims -- --ignored --exact --nocapture`.
+
+On the same D38 code, `REQUIRE_NGSPICE=1 cargo test --offline --workspace`
+passes 117 tests, with no failures and one ignored test by default, exit 0.
+The explicitly run ignored test's failure above is separate from that result.
+The workspace log is `target/calibration-d38-workspace-tests.log`.
+`cargo fmt --all -- --check` and
+`cargo clippy --offline --workspace --all-targets -- -D warnings` also pass.
+All checks ran on omarchy; no missing-tool skip was accepted.
 
 The D35/D37 debug workspace suite passed 112 tests with one ignored; its output is `target/calibration-d37-workspace-final-tests.log`. Those results precede D38. `factory_targets_require_every_adjustment_and_reject_nonfinite_or_outside_readings` enforces the complete adjustment set and its bounds; `voice_uses_factory_trims_without_archive_overrides` enforces the default handoff. `scale_statistics_report_jitter_but_adjustments_reject_it_and_both_reject_bad_data` enforces diagnostic reporting without weakening adjustment steadiness or accepting nonfinite and short traces. The existing period, serialized-time, tool and shared voice tests enforce their measurement gates.
 
