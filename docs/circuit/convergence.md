@@ -1,4 +1,26 @@
-# Convergence study: blocked at the D29 connected-voice gate
+# Convergence study: blocked at D30 photocoupler startup
+
+D30's authorised HTV_PHOTO smoothing is implemented in f84ab6b. Its
+unchanged device test passes: dark conductance is exactly 1e-8 S, lit
+conductance changes by -0.152040 percent, and the 20 ms conductance by
+-0.208176 percent. No other card, part, trim or option changed.
+
+Both thirteen-section B and C runs now reach 25.010 ms without a timestep
+collapse, but fail the voice's startup gate. Dynamic gmin, true gmin and
+source stepping fail with a singular-matrix warning at x_mvca_photo.light;
+a transient operating-point fallback finishes. C costs 5.768980 analysis
+CPU seconds and accepts 13948 points; C6 recovers to 4.193254367615 V at
+20 ms under D28. B costs 3.652650 CPU seconds, accepts 12628 points and
+leaves C6 near zero at 20 ms. The [D30 report](../work/convergence-d30/README.md)
+holds every device change, exact deck, log, cost and bounded measurement.
+
+The worker stopped at C's warning-rejected gate. No note, ladder, half-step
+proof or preview was started, and no setting is proved. The earlier records
+below describe the preceding attempts. Formatting and workspace Clippy pass.
+All 25 device tests pass; required debug workspace tests finish with 84
+passes and the same startup-warning voice failure.
+
+## Earlier D29 connected-voice gate
 
 The authorised three-run follow-up separates the release schedule and
 modulation-VCA addition. Twelve sections with D28's start pass 25.010 ms
