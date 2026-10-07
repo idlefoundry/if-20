@@ -114,26 +114,52 @@ are the R17/VR2/R24 threshold and the R16 timing node. IC2.d output
 These paths are visible in the 1000 x 700 +2100 +1880 crop and are checked
 by `esp_dc_paths_and_comparator_pullups_match_the_drawing`.
 
-Newton and both gmin methods fail; source stepping completes. The known
-message is exactly `Warning: singular matrix:  check node x_esp_ic2_b.s`.
-This names the card's internal relaxation node, not its drawn collector.
-That node has a 1 nF capacitor and a behavioural feedback term
-(target minus v(s,vn))/430; the DC conductance is behavioural, not a
-physical resistor. A zero source-stepping multiplier may remove this
-conductance while the capacitor is open at DC. That is a plausible model
-homotopy limit, not a proven fault in the board's DC wiring. A proposed
-card change would put a real 430 ohm resistor from s to vn and retain only
-target/430 in the current source, preserving the state equation at full
-source strength. The shared comparator card has not been edited.
+On 2026-10-07 the comparator card was changed to Norton form: a physical
+430 ohm resistor from `s` to `vn`, its existing 1 nF capacitor, and a
+behavioural target / 430 current flowing into `s`. At full source strength
+this preserves the original state equation, while retaining a DC conductance
+during source stepping. Qualification and the response mutation are in
+[components.md](components.md). No board part, tolerance or initial condition
+was changed.
 
-The convergence and measurement runs retain the reached operating point.
-Only the exact singular warning and the preceding recovered Dynamic/True
-gmin diagnostics, in order and followed by Source stepping completed, are
-accepted. Any other warning or error, different state node, repeated singular
-warning, incomplete recovery, NaN, absent vector or short run fails. Rawfiles
-and complete logs are checked again on cache reads; the policy is hashed
-with the deck, analyses, ngspice version and machine. No tolerance or initial
-condition is changed to achieve this exception.
+The new default 5 ms processor run has no singular-matrix message at any
+state node. Newton and both gmin methods still fail before source stepping
+completes. Its complete diagnostic sequence is:
+
+```text
+Note: Starting dynamic gmin stepping
+Warning: Dynamic gmin stepping failed
+Note: Starting true gmin stepping
+Warning: True gmin stepping failed
+Note: Starting source stepping
+Note: Source stepping completed
+```
+
+The remaining warnings occur at the ends of the dynamic and true gmin
+methods, before source stepping starts. Neither identifies a node or a
+source-stepping multiplier. There is no reported failing source-stepping
+level or singular node to characterise. The log ends normally with
+`ngspice-47 done` and contains 2508 transient points. The evidence is
+`target/aux-runs/63439df59122354b62502e52029d67be20d5f1dd0c071ec680b470a54af807ae/`,
+made on omarchy with ngspice 47. IC2.a reaches the other valid hysteresis
+state: its collector is +14.3509 V and its internal state is 0 V relative
+to common. IC2.b is on, with collector -14.8889 V and internal state 1 V.
+
+The worker brief requires accepting no warning at all after the singular
+warning disappears. `validate_esp_log` therefore rejects both recovered
+gmin warnings as well as every singular warning; there is no simulator-error
+exception. This deliberately leaves the processor's convergence and
+measurement tests failing on the remaining diagnostics. The range work
+stops here under that brief, without another form of the card or changes
+to solver settings. Admitting the exact recovered gmin sequence is a
+proposal for the lead, not an implemented exception.
+
+Rawfiles and complete logs are checked again on cache reads; warning policy
+2 is hashed with the deck, analyses, ngspice version and machine. Incomplete
+stepping, abnormal exit, NaN, absent vectors and short runs remain failures.
+`esp_log_rejects_all_warnings_errors_and_incomplete_stepping` checks these
+diagnostic rules, including both recovered gmin failures and every comparator
+state node.
 
 `aux_tables_match_code_and_netlist_part_for_part` checks the table and every
 emitted element. `reviewed_auxiliary_and_archive_esp_elements_map_both_ways_with_named_fixes`
@@ -144,10 +170,14 @@ classes and pins against literal source targets. Parts-list crops are PDF
 page 11 at 300 dpi: 750 x 800 +250 +640, +990 +440, +1770 +440,
 +300 +2040 and +1100 +1740. `each_auxiliary_section_converges_for_five_ms`
 checks this section at default tolerances, Gear order 2, ideal rails and
-25 C, without `.ic`. This short test is not calibration or a reference note.
+25 C, without `.ic`; it now fails at the strict diagnostic gate above.
+This short test is not calibration or a reference note.
 
 ## Measured response and specification
 
+The following results predate the Norton card and warning policy 2. They
+were accepted under the former exact-singular exception and are retained
+as that measurement record, not validation of the new strict gate.
 These results were made on omarchy with ngspice 47 on 2026-10-07, using
 `ms20-lab esp` and `esp_preamp_gain_follows_the_drawn_level_track_feedback_and_coupling`.
 The fixtures use ideal +15/-15/+18 V rails, 25 C, Gear order 2 and default
@@ -222,7 +252,10 @@ range or calibration slope. The tones span its 50..2500 Hz low-cut range.
 At 50 and 100 Hz the slope is 4.028 mV/Hz. IC2.a switches from
 -14.886 to +14.351 V. At 500 Hz and above the default filter leaves
 only a small signal about a +15.6 mV DC offset. R29/R30 give approximately
--67 to +65 mV hysteresis, so IC2.a stays low and no timing pulses result.
+-67 to +65 mV hysteresis, so IC2.a stays in one latch state and no timing
+pulses result. Either latch state is valid inside this band; the Norton
+card's operating point can select the high state. The test checks a
+stationary collector of either polarity, with the same 1 mV bound.
 CV OUT stays at its untrimmed -4.086 uV quiescent offset. This is a measured
 loss of tracking at these controls, not a validated converter-wide range.
 `esp_frequency_outputs_show_proportional_tracking_and_the_default_passband_limit`
@@ -239,10 +272,11 @@ block and default controls, also warned at `x_esp_ic2_a.s`. Each completed
 source stepping and wrote its 400 ms run, but each was rejected before
 measurement by the exact-node gate. These are not accepted results, and
 no additional warning, `.ic`, `.nodeset` or changed tolerance was permitted.
-The shared-card proposal above needs the lead's separate model work before
-converter-only tracking across the wider range can be claimed.
+The Norton change removes the default singular warning, but the strict
+diagnostic gate rejects its remaining gmin warnings. No new wider fixture
+was run after this stop condition. Converter-wide tracking remains open.
 
-The standalone operating point provides additional DC evidence:
+The former card's standalone operating point provides historical DC evidence:
 
 | Comparator | Plus input, V | Minus input, V | Collector, V | Internal s, V relative to common |
 |---|---:|---:|---:|---:|
@@ -252,15 +286,15 @@ The standalone operating point provides additional DC evidence:
 | IC2.d | -15 | 15 | -14.9261 | 1 |
 
 IC2.b is off and its collector is held at +15 V by R31, corroborating the
-DC path audit. The warning still concerns its internal s node, whose
+DC path audit. The former warning concerned its internal s node, whose
 absolute DC value is -15 V. Cache directories under `target/aux-runs` hold
 `circuit.cir`, `ngspice.log` and `plot0.raw`; the completed markers record
 omarchy. Accepted short/burst logs start 7cd1019d and c4226caf; accepted
 50/100/500/1000/2500 Hz logs start c9fec80d, 3fb80e7f, 81d765ad,
 e614b9d1 and 40e2bbe4. Rejected wider checks start 73dbc65a, 4f02a6db
 and 3b18bef6. AC logs start 6abd4ae, 22f23197, 8fa73667 and c4ca470c.
-`esp_exception_rejects_every_other_warning_error_node_and_incomplete_recovery`
-checks spelling, node, ordering, normal exit and other diagnostics.
+The former exact-singular exception has been replaced by
+`esp_log_rejects_all_warnings_errors_and_incomplete_stepping` above.
 `esp_measurement_guards_reject_nan_short_missing_and_coarse_vectors` and
 `esp_ac_guard_rejects_nonfinite_short_missing_and_wrong_frequency_grid`
 mutate the raw-data guards; `esp_measurements_fail_on_missing_tool_and_invalid_tones`

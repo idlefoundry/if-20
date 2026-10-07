@@ -102,49 +102,51 @@ pub fn run(ng: &Ngspice, section: Section, root: &Path) -> Result<Plot, String> 
     Ok(p)
 }
 
-/// The owner's expressly accepted ESP model limit. Spelling, spacing and node are exact.
-pub const ESP_WARNING: &str = "Warning: singular matrix:  check node x_esp_ic2_b.s";
-
-/// Source stepping may recover the two preceding gmin diagnostics. No other warning,
-/// error or incomplete stepping sequence is accepted, including a different state node.
+/// The Norton comparator no longer needs a singular-matrix exception. The worker brief
+/// requires no warning at all, including recovered gmin failures, and normal completion.
 pub fn validate_esp_log(log: &str) -> Result<(), String> {
-    let mut singular = 0;
-    let mut phase = 0;
     for line in log.lines().map(str::trim).filter(|l| !l.is_empty()) {
-        match line {
-            "Warning: Dynamic gmin stepping failed" if phase == 0 => phase = 1,
-            "Warning: True gmin stepping failed" if phase == 1 => phase = 2,
-            "Note: Starting source stepping" if phase == 2 => phase = 3,
-            ESP_WARNING if phase == 3 && singular == 0 => singular += 1,
-            "Note: Source stepping completed" if phase == 3 => phase = 4,
-            _ => {
-                let lower = line.to_ascii_lowercase();
-                if [
-                    "warning",
-                    "error",
-                    "singular matrix",
-                    "timestep too small",
-                    "aborted",
-                    "unknown model",
-                    "unknown subckt",
-                    "could not find",
-                    "no such vector",
-                    "iteration limit reached",
-                    "doanalyses:",
-                    "source stepping failed",
-                    "starting source stepping",
-                    "source stepping completed",
-                ]
-                .iter()
-                .any(|bad| lower.contains(bad))
-                {
-                    return Err(format!("unaccepted ESP diagnostic: {line}"));
-                }
-            }
+        let lower = line.to_ascii_lowercase();
+        if [
+            "warning",
+            "error",
+            "singular matrix",
+            "timestep too small",
+            "aborted",
+            "unknown model",
+            "unknown subckt",
+            "could not find",
+            "no such vector",
+            "iteration limit reached",
+            "doanalyses:",
+            "stepping failed",
+        ]
+        .iter()
+        .any(|bad| lower.contains(bad))
+        {
+            return Err(format!("unaccepted ESP diagnostic: {line}"));
         }
     }
-    if phase != 0 && phase != 4 {
-        return Err("ESP recovery did not complete".into());
+    for method in ["dynamic gmin", "true gmin", "source"] {
+        let start = format!("note: starting {method} stepping");
+        let complete = format!("note: {method} stepping completed");
+        let mut stepping = false;
+        for line in log.lines().map(|l| l.trim().to_ascii_lowercase()) {
+            if line == start {
+                if stepping {
+                    return Err("ESP stepping started twice".into());
+                }
+                stepping = true;
+            } else if line == complete {
+                if !stepping {
+                    return Err("ESP stepping completed without starting".into());
+                }
+                stepping = false;
+            }
+        }
+        if stepping {
+            return Err("ESP stepping did not complete".into());
+        }
     }
     if !log.lines().any(|l| l.trim() == "ngspice-47 done") {
         return Err("ESP simulator did not exit normally".into());
@@ -152,8 +154,8 @@ pub fn validate_esp_log(log: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Uses the shared runner and slots unchanged. Recover its one explicitly allowed
-/// Simulator error only after checking the full log, normal completion and every rawfile.
+/// Uses the shared runner and slots unchanged, with no simulator-error recovery.
+/// Check the full log, normal completion and every rawfile.
 /// The policy is part of the cache key and logs are checked again on every cache read.
 pub fn run_esp_cached(
     ng: &Ngspice,
@@ -169,7 +171,7 @@ pub fn run_esp_cached(
         return Err("ESP block and analysis required".into());
     }
     let key: String = Sha256::digest(format!(
-        "ESP warning policy 1\n{}\n{}\n{deck}\n{analyses:?}",
+        "ESP warning policy 2: no warnings\n{}\n{}\n{deck}\n{analyses:?}",
         ng.version,
         power::machine()
     ))
@@ -185,11 +187,8 @@ pub fn run_esp_cached(
     };
     let work = root.join(key);
     if !work.join("complete").is_file() {
-        match ng.run(deck, analyses, &work) {
-            Ok(_) => (),
-            Err(plugin_kit_spice::Error::Simulator(message)) if message == ESP_WARNING => (),
-            Err(e) => return Err(format!("{e}; {}", work.display())),
-        }
+        ng.run(deck, analyses, &work)
+            .map_err(|e| format!("{e}; {}", work.display()))?;
     }
     let log = std::fs::read_to_string(work.join("ngspice.log")).map_err(|e| e.to_string())?;
     validate_esp_log(&log)?;
@@ -205,7 +204,7 @@ pub fn run_esp_cached(
     power::validate_plots(&plots, analyses.len())?;
     std::fs::write(
         work.join("complete"),
-        format!("{} on {}; {ESP_WARNING}", ng.version, power::machine()),
+        format!("{} on {}; no warnings", ng.version, power::machine()),
     )
     .map_err(|e| e.to_string())?;
     Ok(plots)
