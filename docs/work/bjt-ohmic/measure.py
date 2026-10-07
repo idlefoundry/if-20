@@ -8,7 +8,9 @@ import math
 from pathlib import Path
 from statistics import median
 import sys
+import tempfile
 import unittest
+from unittest.mock import patch
 
 
 def read_raw(path):
@@ -79,6 +81,8 @@ def resets(t, terminal, current, vp):
         if t90 <= t10:
             raise ValueError("invalid discharge width")
         peak = max(range(a, b), key=lambda j: current[j])
+        if current[peak] <= 0.0:
+            raise ValueError("unresolved positive collector current")
         step = min(range(a, b - 1), key=lambda j: t[j + 1] - t[j])
         inner = [j for j in range(a, b - 1) if t10 <= t[j] and t[j + 1] <= t90]
         if len(inner) < 2:
@@ -135,9 +139,14 @@ def measure(work):
               "full_run_passes": record["outcome"] == "complete",
               "reset_neighbourhood_half_width_seconds": 2e-6}
     for oscillator, transistor in [(1, "q3"), (2, "q10")]:
+        current = vector(plot, f"@q_vco{oscillator}_{transistor}[ic]")
         events = resets(t, vector(plot, f"vco{oscillator}_timing_terminal"),
-                        vector(plot, f"@q_vco{oscillator}_{transistor}[ic]"), vector(plot, "vp"))
+                        current, vector(plot, "vp"))
         result[f"vco{oscillator}"] = summarise(events)
+        maximum = max(range(len(current)), key=lambda i: current[i])
+        result[f"vco{oscillator}"]["maximum_saved_collector_current"] = {
+            "amps": current[maximum], "at_seconds": t[maximum],
+            "includes_operating_point_and_incomplete_events": True}
         held = [e for e in events if 0.080 <= e["at_seconds"] <= 0.120]
         if len(held) < 20:
             raise ValueError("short steady held-note window")
@@ -186,6 +195,25 @@ class ResetTests(unittest.TestCase):
         t[100] = t[99]
         with self.assertRaises(ValueError):
             resets(t, v, i, vp)
+
+    def test_raw_reader_rejects_nonfinite_and_truncated_payload(self):
+        head = b"Flags: real\nNo. Variables: 1\nNo. Points: 2\nVariables:\n0 time time\nBinary:\n"
+        with tempfile.TemporaryDirectory() as work:
+            raw = Path(work) / "input.raw"
+            raw.write_bytes(head + array("d", [0.0, math.nan]).tobytes())
+            with self.assertRaises(ValueError):
+                read_raw(raw)
+            raw.write_bytes(head + array("d", [0.0]).tobytes())
+            with self.assertRaises(ValueError):
+                read_raw(raw)
+
+    def test_short_claimed_completion_cannot_pass(self):
+        with tempfile.TemporaryDirectory() as work:
+            (Path(work) / "record.json").write_text(json.dumps({
+                "outcome": "complete", "time_steps": {"reached_seconds": 0.12}}))
+            with patch(__name__ + ".read_raw", return_value={"time": [0.0, 0.12]}):
+                with self.assertRaises(ValueError):
+                    measure(work)
 
 
 if __name__ == "__main__":

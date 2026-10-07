@@ -1,0 +1,83 @@
+{
+  "diagnostics": [
+    "Warning: Dynamic gmin stepping failed",
+    "Warning: True gmin stepping failed",
+    "Warning: source stepping failed",
+    "Error: Transient op failed, timestep too small",
+    "Error: The operating point could not be simulated successfully.",
+    "Error: Finding the operating point for transient simulation failed ",
+    "doAnalyses: TRAN:  Timestep too small; initial timepoint: trouble with j2sk30agr-instance j_vco2_q12",
+    "tran simulation(s) aborted",
+    "MaWarning from checkvalid: vector @q_vco1_q3[ic] is not available or has zero length.",
+    "Error during 'write': no writable vector found."
+  ],
+  "outcome": "collapse",
+  "diagnostic": "doAnalyses: TRAN:  Timestep too small; initial timepoint: trouble with j2sk30agr-instance j_vco2_q12",
+  "initial_timepoint": true,
+  "element": "j2sk30agr-instance j_vco2_q12",
+  "section": "plain",
+  "rung": "L4",
+  "family": "after",
+  "options": {
+    "method": "Gear",
+    "reltol": 0.00001,
+    "trtol": 1.0,
+    "maximum_step_seconds": 2e-6
+  },
+  "duration_seconds": 0.3,
+  "cpu_limit_seconds": 1200,
+  "machine": "windows / DESKTOP-KHN6H8K",
+  "ngspice": "ngspice-47",
+  "wall_seconds": 0.8229558,
+  "transport": "native Windows plugin-kit-spice at 15e79be",
+  "statistics": {
+    "Total elapsed time (seconds)": 0.419,
+    "Number of lines in the deck": 1144.0,
+    "Netlist loading time": 0.0022052,
+    "Subckt and Param expansion time": 0.0031956,
+    "Netlist parsing time": 0.0025233,
+    "Nominal temperature": 27.0,
+    "Operating temperature": 25.0,
+    "Total iterations": 6687.0,
+    "Transient iterations": 0.0,
+    "Circuit Equations": 651.0,
+    "Circuit original non-zeroes": 2468.0,
+    "Circuit fill-in non-zeroes": 965.0,
+    "Circuit total non-zeroes": 0.0,
+    "Transient timepoints": 0.0,
+    "Accepted timepoints": 0.0,
+    "Rejected timepoints": 6.0,
+    "Total analysis time (seconds)": 0.411709,
+    "trix load time": 0.301913,
+    "Matrix synchronize time": 0.0,
+    "Matrix reorder time": 0.002014,
+    "Matrix factor time": 0.0628828,
+    "Matrix solve time": 0.0293823,
+    "Transient analysis time": 0.0,
+    "Transient load time": 0.0,
+    "Transient sync time": 0.0,
+    "Transient factor time": 0.0,
+    "Transient solve time": 0.0,
+    "Transient trunc time": 0.0006834,
+    "Transient iterations for the last time point": 6687.0,
+    "AC analysis time": 0.0,
+    "AC load time": 0.0,
+    "AC sync time": 0.0,
+    "AC factor time": 0.0,
+    "AC solve time": 0.0
+  },
+  "child_cpu_seconds": 0.421875,
+  "child_exit_status": 0,
+  "rejected_fraction": {
+    "Ok": 1.0
+  },
+  "kit_result": {
+    "Err": "ngspice reported errors:\nErr(Simulator(\"Warning: Dynamic gmin stepping failed\\nWarning: True gmin stepping failed\\nWarning: source stepping failed\\nError: Transient op failed, timestep too small\\nError: The operating point could not be simulated successfully.\\nError: Finding the operating point for transient simulation failed \\ndoAnalyses: TRAN:  Timestep too small; initial timepoint: trouble with j2sk30agr-instance j_vco2_q12\\ntran simulation(s) aborted\\nError during 'write': no writable vector found.\"))"
+  },
+  "operating_point": {
+    "Err": "unaccepted voice diagnostic: Error: Transient op failed, timestep too small"
+  },
+  "operating_point_start": {
+    "Err": "unaccepted voice diagnostic: Error: Transient op failed, timestep too small"
+  }
+}

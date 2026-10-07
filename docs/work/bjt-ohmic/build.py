@@ -18,3 +18,6 @@ for name in ["ms20_lab", "ms20_circuit", "plugin_kit_spice", "serde_json"]:
     lib = max(deps.glob(f"lib{name}-*.rlib"), key=lambda p: p.stat().st_mtime)
     args += ["--extern", f"{name}={lib}"]
 subprocess.run(args + ["-o", str(ROOT / "target/convergence/bjt-ohmic-runner")], check=True)
+tests = ROOT / "target/convergence/bjt-ohmic-tests"
+subprocess.run(args + ["--test", "-o", str(tests)], check=True)
+subprocess.run([str(tests)], check=True)

@@ -38,6 +38,15 @@ fn op_stage(log: &str) -> Result<&'static str, String> {
         .collect();
     voice::validate_log(&observed.join("\n"))
 }
+fn d31_native(log: &str, result: &str) -> bool {
+    let warnings = "Warning: Dynamic gmin stepping failed\nWarning: True gmin stepping failed\nWarning: source stepping failed";
+    let expected = format!(
+        "{:?}",
+        Err::<usize, _>(plugin_kit_spice::Error::Simulator(warnings.into()))
+    );
+    result.lines().next() == Some(expected.as_str())
+        && voice::validate_log(log) == Ok("transient operating-point fallback")
+}
 fn fraction(stats: &Value) -> Result<f64, String> {
     let a = stats["Accepted timepoints"]
         .as_f64()
@@ -181,8 +190,8 @@ fn run(
     record["machine"] = json!("windows / DESKTOP-KHN6H8K");
     record["ngspice"] = json!(ng.version);
     record["wall_seconds"] = json!(start.elapsed().as_secs_f64());
-    if native.exists() {
-        let saved = std::fs::read_to_string(native).map_err(|e| e.to_string())?;
+    let accepted_d31 = if native.exists() {
+        let saved = std::fs::read_to_string(&native).map_err(|e| e.to_string())?;
         record["wall_seconds"] = json!(
             saved
                 .lines()
@@ -194,7 +203,11 @@ fn run(
                 .map_err(|e| e.to_string())?
         );
         record["transport"] = json!("native Windows plugin-kit-spice at 15e79be");
-    }
+        d31_native(&log, &saved)
+    } else {
+        false
+    };
+    record["D31_accepted_kit_diagnostics"] = json!(accepted_d31);
     record["statistics"] = stats.clone();
     record["child_cpu_seconds"] = json!(cpu);
     record["child_exit_status"] = json!(status);
@@ -234,7 +247,7 @@ fn run(
             if fraction(&stats).is_err() {
                 return Err("missing completed statistics".into());
             }
-            if result.is_err()
+            if (result.is_err() && !accepted_d31)
                 || status != 0
                 || stats["Accepted timepoints"].as_f64() != Some(time.len() as f64)
             {
@@ -248,6 +261,28 @@ fn run(
     note::write_json(&out.join("record.json"), &record)?;
     eprintln!("{label} {id} {family}: {}", record["outcome"]);
     Ok(record)
+}
+#[test]
+fn native_d31_accepts_only_exact_completed_fallback() {
+    let log = "Note: Starting dynamic gmin stepping\nWarning: Dynamic gmin stepping failed\nNote: Starting true gmin stepping\nWarning: True gmin stepping failed\nNote: Starting source stepping\nWarning: source stepping failed\nNote: Transient op started\nNote: Transient op finished successfully\nInitial Transient Solution\nngspice-47 done\n";
+    let warnings = "Warning: Dynamic gmin stepping failed\nWarning: True gmin stepping failed\nWarning: source stepping failed";
+    let result = format!(
+        "{:?}\nwall_seconds=1\n",
+        Err::<usize, _>(plugin_kit_spice::Error::Simulator(warnings.into()))
+    );
+    assert!(d31_native(log, &result));
+    assert!(!d31_native(
+        &format!("{log}Warning: singular matrix\n"),
+        &result
+    ));
+    assert!(!d31_native(
+        &log.replace("Note: Transient op finished successfully\n", ""),
+        &result
+    ));
+    assert!(!d31_native(
+        log,
+        &result.replace("source stepping failed", "source stepping failed extra")
+    ));
 }
 fn convergence_cpu_limit(status: i32, cpu: f64, log: &str) -> bool {
     ms20_lab::convergence::cpu_limit_reached(status, cpu, CPU_LIMIT, log)
