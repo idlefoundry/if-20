@@ -69,12 +69,13 @@ unmarked knobs in Fig. 1. Fig. 2 retains these otherwise inactive controls.
 | EG2 sustain and release. | 1 and 0. | 1 and 0. | Both figures mark 10 and 0. |
 | MG waveform/shape and frequency. | 0 and 0. | 0 and 0. | Unmarked; the normal-setting text supplies 0. |
 | Main volume. | 1. | 1. | Both figures mark 10. |
-| Wheel and button. | 0 and released. | 0 and released. | Unmarked and inactive in the current twelve-section voice. |
+| Wheel and button. | 0 and released. | 0 and released. | Unmarked and inactive in the current connected voice. |
 | ESP signal level, low cut, high cut, CV adjust and threshold. | All 0. | All 0. | Unmarked, unpatched and outside the voice. |
 
-There are no patch cables. The current lab voice has twelve joined sections,
-ideal +15 V, -15 V and +18 V rails, and the drawn main-output/phones input
-loads. Its auxiliary sections remain outside this voice on this branch.
+There are no patch cables. D29 includes the twelve voice sections and the
+modulation VCA, whose input loads EG1. The ideal +15 V, -15 V and +18 V rails
+and the drawn main-output/phones input loads remain present. Noise, sample
+and hold, wheel and ESP remain outside the plain voice.
 
 ## Targets and method
 
@@ -274,3 +275,26 @@ checks all stored octave settings to 10 cents. It was run once here with
 pass one, at the same rejected operating point, before reaching the stored
 positions comparison: zero passed, one failed and six filtered out, in
 218.16 seconds. Its output is `target/calibration-rederive.log`.
+
+## Resumed with D28 to D32
+
+The lead merged the revised note startup, log gate and device cards into
+this branch. Calibration now calls the shared voice note builder and cached
+runner. The previous key 24 is held to 20 ms; its release completes at
+20.010 ms. Both VCOs and both envelopes must pass the note readiness gate
+after release and before the requested calibration key. The requested key
+uses its existing ladder contact; no circuit part or solver setting changes.
+
+The first revised note found the former fallback state, near -95 microvolts,
+and acquired 4.19454 V in the hold capacitor by 20 ms. It passed D31's exact
+ordered homotopy gate and the released-start checks. The main output was
+still growing through 600 ms, so the earlier window had only 17 complete
+amplitude crossings. The bench now waits 750 ms plus ten nominal cycles
+before measuring at least twenty cycles with the unchanged period guard.
+
+Revised VCO1 C-1 is 130.851895 Hz at the previous candidate's settings,
++0.517548 cents from equal temperament and +0.547701 cents from the earlier
+result. The remaining confirmations and joint pitch solution are running.
+The joint solve minimises the largest tolerance-normalised residual over
+both screws' complete travel, using measured finite differences. It checks
+every C on every scale and adds any missing constraint before acceptance.
