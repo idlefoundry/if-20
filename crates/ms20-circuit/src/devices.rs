@@ -176,10 +176,14 @@ pub const Q2SC1623: Bjt = Bjt {
     bf: 200.0,
     br: 4.0,
     vaf: 100.0,
-    ikf: 0.1,
-    rb: 0.0,
-    re: 0.0,
-    rc: 0.0,
+    // Experimental GS for this generic family, borrowed from Q2SC945 (TR-808 C1):
+    // NEC nec_2SC945.pdf, printed p. 259 hFE and p. 260 noise curves.
+    // RB/IKF are curve-derived in that proxy; RE/RC are generic there too.
+    // None is measured for 2SC1623 or its inherited NPN/PNP cards. Lead review pending.
+    ikf: 0.4,
+    rb: 200.0,
+    re: 0.3,
+    rc: 1.0,
     cje: 6e-12,
     vje: 0.75,
     mje: 0.33,
