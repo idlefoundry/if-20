@@ -51,17 +51,40 @@ cards; the noise junction's separate avalanche diode is described below.
 
 The method is the TR-808's J2SK30AY square-law channel, adapted for the MS-20's ranks.
 The sheet's IDSS is taken at VDS 10 V, so BETA includes the assumed channel-length factor
-there: IDSS = BETA times VTO squared times (1 + LAMBDA times 10 V). No series resistance
-is added. IS 1e-14 A is GS. The gate-charge potential PB is assumed; capacitance values are
+there: the zero-series-resistance relation is IDSS = BETA times VTO squared times
+(1 + LAMBDA times 10 V). The two 2SK30A cards now have GS RD 1 ohm and RS 1 ohm,
+so their measured IDSS includes the small terminal drops. 2SK94 retains no series resistance.
+IS 1e-14 A is GS. The gate-charge potential PB is assumed; capacitance values are
 scaled from each sheet's actual bias with C = C0 / sqrt(1 - Vgate / PB). This corrects the
 archive's subtraction of capacitances measured at different biases. It establishes two
 anchors, not the entire charge law, subthreshold behaviour or temperature dependence.
 
 | Part and card | Parameters and provenance | Confidence and qualification |
 |---|---|---|
-| 2SK30A O; `J2SK30AO`. | Toshiba's `2SK30A.pdf` pages 1 and 2: O IDSS 0.60 to 1.40 mA (DS); nominal about 0.97 mA and VTO -1 V (DC, cutoff-versus-IDSS curve); BETA 0.8837 mA/V² (DS-derived). LAMBDA 0.01 /V and PB 2 V are GS. CGS 1.8313267 pF and CGD 6.3686733 pF are DS-derived from Ciss 8.2 pF at VGS 0, VDS 0 and Crss 2.6 pF at VGD -10 V, VDS 0, both 1 MHz. | Medium at the anchors; low for original die and charge curve. `j2sk30ao_rank_admittance_and_capacitances` enforces O IDSS, cutoff magnitude 0.4 to 5 V at ID 0.1 uA and VDS 10 V, forward admittance at least 1.2 mS at VGS 0 and 1 kHz, and both capacitances separately. |
-| 2SK30A GR; `J2SK30AGR`. | The same source and charge parameters, with VTO -2.21 V (DC) and BETA 0.858 mA/V² (DS-derived) for nominal IDSS 4.61 mA in GR's 2.6 to 6.5 mA interval. | Medium at the anchors. `j2sk30agr_rank_admittance_and_capacitances` measures the same figures with GR's rank limits. O for the modulation generator is still an assignment inference; neither card authenticates that inference. |
+| 2SK30A O; `J2SK30AO`. | Toshiba's `2SK30A.pdf` pages 1 and 2: O IDSS 0.60 to 1.40 mA (DS); nominal about 0.97 mA and VTO -1 V (DC, cutoff-versus-IDSS curve); BETA 0.8837 mA/V² (DS-derived). LAMBDA 0.01 /V and PB 2 V are GS. CGS 1.8313267 pF and CGD 6.3686733 pF are DS-derived from Ciss 8.2 pF at VGS 0, VDS 0 and Crss 2.6 pF at VGD -10 V, VDS 0, both 1 MHz. RD 1 ohm, RS 1 ohm and IS 1e-14 A per junction are GS. Gate-leakage magnitude at most 1 nA at VGS -30 V, VDS 0 and 25 C is DS. | Medium at the anchors; low for original die, charge curve and contacts. `j2sk30ao_rank_admittance_and_capacitances` enforces O IDSS, cutoff magnitude 0.4 to 5 V at ID 0.1 uA and VDS 10 V, forward admittance at least 1.2 mS at VGS 0 and 1 kHz, and both capacitances separately. `j2sk30ao_reverse_gate_leakage_limit` enforces the sheet's independent ceiling. `j2sk30ao_terminal_ohmic_assumptions` measures each contact resistance against a literal 1 ohm target. `j2sk30ao_forward_gate_assumption` checks the assumed forward law at 1 mA gate current, both channel terminals grounded. |
+| 2SK30A GR; `J2SK30AGR`. | The same source, charge and ohmic parameters, with VTO -2.21 V (DC) and BETA 0.858 mA/V² (DS-derived) for nominal zero-resistance IDSS 4.61 mA in GR's 2.6 to 6.5 mA interval. | Medium at the anchors, low for contacts and the forward gate law. `j2sk30agr_rank_admittance_and_capacitances` measures the same figures with GR's rank limits. The named `j2sk30agr_reverse_gate_leakage_limit`, `j2sk30agr_terminal_ohmic_assumptions` and `j2sk30agr_forward_gate_assumption` tests qualify the added figures independently. O for the modulation generator is still an assignment inference; neither card authenticates that inference. |
 | Korg35 Q4, 2SK94; `J2SK94`. | `2SK94-NEC.pdf` page 1 supplies IDSS, cutoff, admittance and charge anchors. VTO -0.42 V and BETA 13.5 mA/V² are DS-derived to give IDSS 2.50 mA, forward admittance 5.32 mS at ID 0.5 mA and 11.91 mS at zero gate bias. X2's 1 to 3 mA rank is assumed; the selected Korg rank is unknown. LAMBDA 0.005 /V and PB 1 V are GS. CGS 10.907612 pF and CGD 8.6622168 pF are DS-derived to give Ciss 13 pF and Crss 2.6 pF at VDS 10 V, VGS -0.1 V and 1 MHz. | Medium at the family anchors; low for rank selection and original die. `j2sk94_rank_admittance_and_capacitances` enforces assumed X2 IDSS, cutoff magnitude 0.13 to 1.5 V at ID 10 uA, admittance at least 4 mS at both stated current conditions and both capacitances. The archive's approximately 2 mS / 4 pF / 2 pF card is replaced. |
+
+Toshiba gives no separate ohmic-resistance figure, typical reverse leakage or
+forward-gate characteristic. Page 2's unranked low-voltage drain-current curve
+does not separate contacts from channel shape or identify the nominal O and GR
+parts. Its adjacent dashed RS 1 to 10 kOhm lines are external source resistors.
+The finite 1 ohm contacts are therefore GS, not values derived from those lines.
+They are associated with these two cards in `J2SK30A_OHMIC`; the other cards
+and their generated text remain unchanged. The ngspice level 1 gate law fixes
+the emission coefficient at one; its documented parameter list has no `N`.
+The assumed forward target is 0.63345 V at 1 mA, with a 0.1 percent numerical
+reproduction budget. Each contact uses a 0.01 percent numerical budget.
+Neither budget is a manufacturer's tolerance. The leakage limit is enforced
+without slack; numerical minimum conductance contributes to that measured current.
+Breakdown, noise and power/temperature ratings remain unqualified.
+
+On omarchy with ngspice 47 on 2026-10-07, the eight 2SK30A tests pass.
+The revised O and GR IDSS are 0.970168 and 4.590102 mA; zero-gate
+admittances are 1.938421 and 4.144984 mS. Each terminal resistance measures
+1 ohm. The assumed forward voltage is 0.633444 V. The historical collapse
+evidence and the single revised-card retest are in
+[the JFET report](../work/jfet/README.md); these tests do not claim a solver remedy.
 
 ## Amplifiers, null ports and comparator
 
