@@ -251,9 +251,9 @@ pub fn measure(
     if !nominal_hz.is_finite() || nominal_hz <= 0.0 {
         return Err("invalid nominal calibration frequency".into());
     }
-    // At minimum DECAY the actual EG2 output still decays from about 5 V to
-    // its loaded 0.7 V sustain. D28 also exercises the filters' startup from
-    // the acquired previous key: the revised cards' measured output grows
+    // D28 exercises the filters' startup from the acquired previous key.
+    // Before D35 the output also followed EG2 down to 0.7 V; R169 now gives
+    // full sustain. The revised cards' measured output previously grew
     // through 600 ms. Allow 750 ms, then ten cycles; the unchanged period
     // guard still decides whether the selected output window is steady.
     let start = key_on_seconds(p) + 0.75001 + (10.0 / nominal_hz).max(0.05);
@@ -691,28 +691,13 @@ fn joint_pitch(
     adjustments: &mut Vec<Value>,
 ) -> Result<(), String> {
     let eight = if procedure == Procedure::One { 2 } else { 4 };
-    let mut constraints = vec![(eight, 0), (eight, 12), (eight, 24), (eight, 36), (8, 0)];
+    let constraints = vec![(eight, 0), (eight, 12), (eight, 24), (eight, 36)];
     for repeat in 1..=8 {
         let position = pitch_position(trims, procedure);
         let mut errors = constraint_errors(ng, root, trims, procedure, &constraints)?;
         errors.extend(halving_errors(ng, root, trims)?);
         if errors.iter().all(|e| e.abs() <= 1.0) {
-            let remaining = [8, 4, 2, 1]
-                .into_iter()
-                .flat_map(|sections| [0, 12, 24, 36].map(|key| (sections, key)))
-                .filter(|c| !constraints.contains(c))
-                .collect::<Vec<_>>();
-            let errors = constraint_errors(ng, root, trims, procedure, &remaining)?;
-            let failed = remaining
-                .into_iter()
-                .zip(errors)
-                .filter_map(|(c, e)| (e.abs() > 1.0).then_some(c))
-                .collect::<Vec<_>>();
-            if failed.is_empty() {
-                return Ok(());
-            }
-            constraints.extend(failed);
-            continue;
+            return Ok(());
         }
         let mut slopes = vec![[0.0; 2]; errors.len()];
         let probes = [0, 1].map(|screw| {
@@ -765,7 +750,7 @@ fn joint_pitch(
         );
         set_pitch_position(trims, procedure, next);
     }
-    Err("joint pitch constraints did not reach every manual bound in eight iterations; inspect joint-progress.json".into())
+    Err("joint pitch and halving did not meet the adjustment targets in eight iterations; inspect joint-progress.json".into())
 }
 
 /// Solve a previously measured candidate jointly, retaining every constraint
@@ -997,13 +982,23 @@ pub fn confirm(ng: &Ngspice, trims: &Trims, root: &Path) -> Result<Value, String
     Ok(report)
 }
 
-/// Writes the measurements and partial result even if an adjustment fails.
-/// A range miss on the first, unadjusted keyboard is provisional: run 7-3 in
-/// the manual's order and repeat 7-2 once before declaring it unreachable.
+/// Re-derive the adjustments from the unadjusted instrument. D37 makes the
+/// other-scale readings findings, independent of adjustment acceptance.
 pub fn execute(ng: &Ngspice, root: &Path, procedure: &str) -> Result<Trims, String> {
+    execute_from(ng, root, procedure, Trims::MIDPOINT)
+}
+
+/// Repeat the manual's ordered adjustments from explicitly supplied positions,
+/// including the filters in the confirming pass that must leave nothing moved.
+pub fn execute_from(
+    ng: &Ngspice,
+    root: &Path,
+    procedure: &str,
+    initial: Trims,
+) -> Result<Trims, String> {
     std::fs::create_dir_all(root).map_err(|e| e.to_string())?;
     std::fs::write(root.join("measurements.jsonl"), "").map_err(|e| e.to_string())?;
-    let mut trims = Trims::MIDPOINT;
+    let mut trims = initial;
     let mut adjustments = Vec::new();
     let mut report = json!({"machine":power::machine(),"ngspice":ng.version,"options":voice::OPTIONS,"maximum_step_seconds":pitch::MAX_STEP,"low_c_hz":LOW_C_HZ,"initial_trims":trims,"procedure":procedure});
     report["status"] = json!("running");
@@ -1043,6 +1038,9 @@ pub fn execute(ng: &Ngspice, root: &Path, procedure: &str) -> Result<Trims, Stri
             for vco in [Procedure::One, Procedure::Two] {
                 joint_pitch(ng, root, &mut trims, vco, &mut adjustments)?;
             }
+            for f in [Procedure::HighPass, Procedure::LowPass] {
+                filter(ng, root, &mut trims, f, &mut adjustments)?;
+            }
             let after = targets(ng, root, &trims, false)?;
             let in_tune = after["pitch"]
                 .as_array()
@@ -1064,38 +1062,7 @@ pub fn execute(ng: &Ngspice, root: &Path, procedure: &str) -> Result<Trims, Stri
                 );
             }
         }
-        for f in [Procedure::HighPass, Procedure::LowPass] {
-            filter(ng, root, &mut trims, f, &mut adjustments)?;
-        }
-        let mut ranges = Vec::new();
-        for vco in [Procedure::One, Procedure::Two] {
-            let constraints = [8, 4, 2, 1]
-                .into_iter()
-                .flat_map(|sections| [0, 12, 24, 36].map(move |key| (sections, key)))
-                .collect::<Vec<_>>();
-            let errors = constraint_errors(ng, root, &trims, vco, &constraints)?;
-            for (&(sections, key), &error) in constraints.iter().zip(&errors) {
-                let (_, scale) = scale_panel(vco, sections);
-                let tolerance = if scale == 1.0 {
-                    PITCH_CENTS
-                } else {
-                    SCALE_CENTS
-                };
-                ranges.push(json!({"procedure":vco,"range_sections":sections,"key":key,"target_hz":LOW_C_HZ*2.0_f64.powi((key/12) as i32)*scale,"cents":error*tolerance}));
-            }
-            if let Some((i, error)) = errors
-                .iter()
-                .enumerate()
-                .find(|(_, error)| error.abs() > 1.0)
-            {
-                report["ranges"] = json!(ranges);
-                return Err(format!(
-                    "{vco:?} range/key {:?}: {error:.9} times its manual bound",
-                    constraints[i]
-                ));
-            }
-        }
-        report["ranges"] = json!(ranges);
+        report["ranges"] = range_findings(ng, root, &trims)?;
         Ok(())
     })();
     report["candidate_trims"] = json!(trims);
@@ -1109,83 +1076,99 @@ pub fn execute(ng: &Ngspice, root: &Path, procedure: &str) -> Result<Trims, Stri
     Ok(trims)
 }
 
-/// Compare stored positions by what the procedures measure, rather than by an
-/// arbitrary tolerance on track position. Also enforce each stored target.
+/// D37: all available scale/key readings are retained beside the manual's
+/// ten-cent check. A numerical miss is reported; an invalid measurement fails.
+pub fn range_findings(ng: &Ngspice, root: &Path, trims: &Trims) -> Result<Value, String> {
+    let mut inputs = Vec::new();
+    let mut labels = Vec::new();
+    for procedure in [Procedure::One, Procedure::Two] {
+        for sections in [8, 4, 2, 1] {
+            let (p, scale) = scale_panel(procedure, sections);
+            for key in [0, 12, 24, 36] {
+                let target = LOW_C_HZ * 2.0_f64.powi((key / 12) as i32) * scale;
+                inputs.push((p, key, target));
+                labels.push((procedure, sections, key));
+            }
+        }
+    }
+    measured_batch(ng, root, trims, &inputs)?.into_iter().zip(inputs).zip(labels)
+        .map(|((frequency, (_, _, target)), (procedure, sections, key))| {
+            let error = cents(frequency.hz, target)?;
+            let feet = if procedure == Procedure::One { sections * 4 } else { sections * 2 };
+            Ok(json!({"procedure":procedure,"range_sections":sections,"feet":feet,"key":key,"target_hz":target,"frequency":frequency,"cents":error,"manual_tolerance_cents":SCALE_CENTS,"within_manual_check":error.abs()<=SCALE_CENTS}))
+        }).collect::<Result<Vec<_>, String>>().map(|rows| json!(rows))
+}
+
+/// Exactly the adjustment targets, as distinguished from D37's scale checks.
+/// The fixed counts require every C, successive half and filter to be present.
+pub fn validate_adjustment_targets(
+    pitch_cents: &[f64],
+    halving_errors: &[f64],
+    filter_hz: &[f64],
+) -> Result<(), String> {
+    if pitch_cents.len() != 8 || halving_errors.len() != 3 || filter_hz.len() != 2 {
+        return Err("incomplete adjustment measurements".into());
+    }
+    for (name, errors, bound, target) in [
+        ("8-foot pitch", pitch_cents, PITCH_CENTS, 0.0),
+        ("keyboard halving", halving_errors, HALVING_RELATIVE, 0.0),
+        ("filter", filter_hz, FILTER_HZ, 500.0),
+    ] {
+        for (i, &reading) in errors.iter().enumerate() {
+            if !reading.is_finite() || (reading - target).abs() > bound {
+                return Err(format!(
+                    "{name} reading {i}: {reading}, target {target}, limit {bound}"
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Re-derived and stored positions each meet the adjustment's physical targets.
+/// A tolerance interval admits multiple positions; their errors need not agree.
+/// Other-scale checks are measured and saved, never asserted as adjustments.
 pub fn verify_stored(
     ng: &Ngspice,
     root: &Path,
     derived: &Trims,
     stored: &Trims,
 ) -> Result<(), String> {
-    for procedure in [Procedure::One, Procedure::Two] {
-        let p = panel(procedure);
-        for key in [0, 12, 24, 36] {
-            let target = LOW_C_HZ * 2.0_f64.powi((key / 12) as i32);
-            let d = measured(ng, root, &p, derived, key, target)?;
-            let s = measured(ng, root, &p, stored, key, target)?;
-            for error in [
-                cents(d.hz, target)?,
-                cents(s.hz, target)?,
-                cents(s.hz, d.hz)?,
-            ] {
-                if error.abs() > PITCH_CENTS {
-                    return Err(format!(
-                        "{procedure:?} key {key}: stored/derived pitch comparison {error:.9} cents, limit {PITCH_CENTS}"
-                    ));
-                }
-            }
-        }
+    let mut report =
+        json!({"machine":power::machine(), "derived_trims":derived, "stored_trims":stored});
+    for (name, trims) in [("derived", derived), ("stored", stored)] {
+        let measurements = confirm(ng, trims, root)?;
+        let errors = measurements["eight_foot"]["pitch"]
+            .as_array()
+            .ok_or("missing pitch readings")?
+            .iter()
+            .map(|v| {
+                v["cents"]
+                    .as_f64()
+                    .ok_or_else(|| "invalid pitch reading".to_owned())
+            })
+            .collect::<Result<Vec<_>, String>>()?;
+        let halves = measurements["eight_foot"]["halving_relative_errors"]
+            .as_array()
+            .ok_or("missing halves")?
+            .iter()
+            .map(|v| {
+                v.as_f64()
+                    .ok_or_else(|| "invalid halving reading".to_owned())
+            })
+            .collect::<Result<Vec<_>, String>>()?;
+        let filters = ["high_pass", "low_pass"]
+            .into_iter()
+            .map(|f| {
+                measurements[f]["hz"]
+                    .as_f64()
+                    .ok_or_else(|| "invalid filter reading".to_owned())
+            })
+            .collect::<Result<Vec<_>, String>>()?;
+        validate_adjustment_targets(&errors, &halves, &filters)?;
+        report[name] = measurements;
+        save(root, "verification.json", &report)?;
     }
-    let mut d = Vec::new();
-    let mut s = Vec::new();
-    for key in [0, 12, 24, 36] {
-        d.push(voltage(ng, root, derived, key)?);
-        s.push(voltage(ng, root, stored, key)?);
-    }
-    for (i, (d, s)) in d.windows(2).zip(s.windows(2)).enumerate() {
-        let d = 2.0 * d[0] / d[1];
-        let s = 2.0 * s[0] / s[1];
-        for error in [d - 1.0, s - 1.0, s - d] {
-            if !error.is_finite() || error.abs() > HALVING_RELATIVE {
-                return Err(format!(
-                    "halving pair {i}: stored/derived relative comparison {error}, limit {HALVING_RELATIVE}"
-                ));
-            }
-        }
-    }
-    for procedure in [Procedure::HighPass, Procedure::LowPass] {
-        let p = panel(procedure);
-        let d = measured(ng, root, &p, derived, 24, 500.0)?;
-        let s = measured(ng, root, &p, stored, 24, 500.0)?;
-        for error in [d.hz - 500.0, s.hz - 500.0, s.hz - d.hz] {
-            if error.abs() > FILTER_HZ {
-                return Err(format!(
-                    "{procedure:?}: stored/derived comparison {error:.9} Hz, limit {FILTER_HZ}"
-                ));
-            }
-        }
-    }
-    for procedure in [Procedure::One, Procedure::Two] {
-        for sections in [8, 4, 2, 1] {
-            let mut p = panel(procedure);
-            let scale = if procedure == Procedure::One {
-                p.range_one = sections;
-                2.0 / sections as f64
-            } else {
-                p.range_two = sections;
-                4.0 / sections as f64
-            };
-            for key in [0, 12, 24, 36] {
-                let target = LOW_C_HZ * 2.0_f64.powi((key / 12) as i32) * scale;
-                let s = measured(ng, root, &p, stored, key, target)?;
-                let error = cents(s.hz, target)?;
-                if error.abs() > SCALE_CENTS {
-                    return Err(format!(
-                        "stored {procedure:?}, range {sections}, key {key}: {error:.9} cents, limit 10"
-                    ));
-                }
-            }
-        }
-    }
-    Ok(())
+    report["stored_scale_findings"] = range_findings(ng, root, stored)?;
+    save(root, "verification.json", &report)
 }

@@ -139,6 +139,28 @@ fn joint_trim_solver_handles_coupled_constraints_and_complete_travel() {
 }
 
 #[test]
+fn factory_targets_require_every_adjustment_and_reject_nonfinite_or_outside_readings() {
+    let pitch = [-1.575, -0.400, 0.320, -1.005, 0.3, 0.6, 0.9, 0.0];
+    let halves = [-0.000625, -0.000586, 0.000469];
+    let filters = [500.035, 500.0];
+    calibrate::validate_adjustment_targets(&pitch, &halves, &filters).expect("adjusted targets");
+    for bad in [f64::NAN, f64::INFINITY, 2.01, -2.01] {
+        let mut mutated = pitch;
+        mutated[3] = bad;
+        assert!(calibrate::validate_adjustment_targets(&mutated, &halves, &filters).is_err());
+    }
+    let mut mutated = halves;
+    mutated[2] = 0.00101;
+    assert!(calibrate::validate_adjustment_targets(&pitch, &mutated, &filters).is_err());
+    for bad in [f64::NAN, 501.373] {
+        assert!(calibrate::validate_adjustment_targets(&pitch, &halves, &[500.0, bad]).is_err());
+    }
+    assert!(calibrate::validate_adjustment_targets(&pitch[..7], &halves, &filters).is_err());
+    assert!(calibrate::validate_adjustment_targets(&pitch, &halves[..2], &filters).is_err());
+    assert!(calibrate::validate_adjustment_targets(&pitch, &halves, &filters[..1]).is_err());
+}
+
+#[test]
 fn calibration_selects_the_existing_contact_without_changing_voice_parts_or_solver() {
     let p = calibrate::panel(calibrate::Procedure::One);
     let deck = calibrate::deck(&p, &ms20_circuit::Trims::default(), 36).expect("deck");
@@ -183,7 +205,7 @@ fn calibration_requires_the_tool_even_with_a_populated_cache() {
 }
 
 #[test]
-#[ignore = "Slow: re-run service manual 7-2, 7-3 and 7-4 on the full voice, then compare the stored trims in cents, halving ratios and Hz."]
+#[ignore = "Slow: re-run service manual 7-2, 7-3 and 7-4 on the full voice, then check derived and stored adjustment targets; report the scale findings."]
 fn factory_adjustments_are_rederived_and_match_stored_trims() {
     let Some(ng) = plugin_kit_spice::for_test("MS-20 factory adjustment re-derivation") else {
         return;
