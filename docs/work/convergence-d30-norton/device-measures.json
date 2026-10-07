@@ -1,0 +1,53 @@
+{
+  "measurements": {
+    "before": {
+      "lit": {
+        "conductance_siemens": 0.00033283651976101573,
+        "light_state": 0.9999999950000001
+      },
+      "dark": {
+        "conductance_siemens": 1e-08,
+        "light_state": 0.0
+      },
+      "memory": {
+        "conductance_siemens": 0.00024129695403746315,
+        "light_state": 0.6321204081865381,
+        "measured_at_seconds": 0.0210005,
+        "time_after_led_ramp_midpoint_seconds": 0.02
+      }
+    },
+    "after": {
+      "lit": {
+        "conductance_siemens": 0.00033283651976101573,
+        "light_state": 0.999999995
+      },
+      "dark": {
+        "conductance_siemens": 1e-08,
+        "light_state": 0.0
+      },
+      "memory": {
+        "conductance_siemens": 0.0002412969540374629,
+        "light_state": 0.6321204081865371,
+        "measured_at_seconds": 0.0210005,
+        "time_after_led_ramp_midpoint_seconds": 0.02
+      }
+    }
+  },
+  "changes": {
+    "lit": {
+      "delta_siemens": 0.0,
+      "relative_delta_percent": 0.0,
+      "light_state_delta": -1.1102230246251565e-16
+    },
+    "dark": {
+      "delta_siemens": 0.0,
+      "relative_delta_percent": 0.0,
+      "light_state_delta": 0.0
+    },
+    "memory": {
+      "delta_siemens": -2.439454888092385e-19,
+      "relative_delta_percent": -9.992007221626409e-14,
+      "light_state_delta": -9.992007221626409e-16
+    }
+  }
+}

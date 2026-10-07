@@ -1,0 +1,13 @@
+   Compiling ms20-lab v0.1.0 (/home/idlewile/Code/ms20-circuit-w-convergence/crates/ms20-lab)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.33s
+     Running tests/convergence.rs (target/convergence/debug/deps/convergence-0b5301180ff0eb2b)
+
+running 5 tests
+test study_cases_keep_the_connected_voice_and_d28_start ... ok
+test harmonic_measurement_recovers_ten_independent_known_levels ... ok
+test convergence_measurements_reject_nan_short_missing_and_invalid_inputs ... ok
+test period_alignment_removes_frequency_and_phase_but_preserves_amplitude_error ... ok
+test comparisons_enforce_each_target_and_reject_invalid_measures ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s
+

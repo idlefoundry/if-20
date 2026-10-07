@@ -1,0 +1,182 @@
+{
+  "case": "Plain",
+  "setup": {
+    "panel": {
+      "portamento": 0.0,
+      "master_tune": 0.5,
+      "interval": 0.5,
+      "range_one": 2,
+      "range_two": 4,
+      "waveform_one": "Saw",
+      "waveform_two": "Saw",
+      "pulse_width": 0.0,
+      "mixer_one": 1.0,
+      "mixer_two": 1.0,
+      "pitch_mg_depth": 0.0,
+      "pitch_eg_depth": 0.0,
+      "high_pass": {
+        "cutoff": 0.0,
+        "peak": 0.0,
+        "eg_depth": 0.0,
+        "modulation_depth": 0.0
+      },
+      "low_pass": {
+        "cutoff": 1.0,
+        "peak": 0.0,
+        "eg_depth": 0.0,
+        "modulation_depth": 0.0
+      },
+      "eg1": {
+        "delay": 0.0,
+        "attack": 0.0,
+        "release": 0.0
+      },
+      "eg2": {
+        "hold": 0.0,
+        "attack": 0.0,
+        "decay": 0.0,
+        "sustain": 1.0,
+        "release": 0.0
+      },
+      "mg_rate": 0.5,
+      "mg_shape": 0.5,
+      "volume": 0.1,
+      "wheel": 0.5,
+      "button_pressed": false,
+      "esp_gain": 0.5,
+      "esp_low_cut": 0.5,
+      "esp_high_cut": 0.5,
+      "esp_cv_adjust": 0.5,
+      "esp_threshold": 0.5
+    },
+    "trims": {
+      "keyboard_ratio": 0.48486328125,
+      "keyboard_null": 0.241943359375,
+      "one_pitch": 0.389385714671,
+      "one_null": 0.0,
+      "two_pitch": 0.266937808247,
+      "two_null": 0.0,
+      "high_pass_cutoff": 0.515991210938,
+      "low_pass_cutoff": 0.516015625,
+      "eg1_null": 0.5,
+      "sample_hold_null": 0.328125,
+      "modulation_vca": 0.359375,
+      "noise": 0.7625066394028127,
+      "esp_null": 0.5,
+      "esp_frequency": 0.5
+    },
+    "key": 24,
+    "key_on_seconds": 0.070014,
+    "key_duration_seconds": 0.12,
+    "vco_kick_seconds": [
+      null,
+      null
+    ]
+  },
+  "solver": {
+    "method": "Gear",
+    "reltol": 0.0001,
+    "trtol": 7.0,
+    "maximum_step_seconds": 2e-6
+  },
+  "duration_seconds": 0.3,
+  "cpu_limit_seconds": 1200,
+  "machine": "omarchy",
+  "ngspice": "ngspice-47",
+  "commit": "6d0d82a0c2b47f9506f52e2dc78a05ce9844b81a",
+  "status": "complete",
+  "wall_seconds": 203.289608453,
+  "statistics": {
+    "Total elapsed time (seconds)": 202.578,
+    "Number of lines in the deck": 1143.0,
+    "Netlist loading time": 0.00129417,
+    "Subckt and Param expansion time": 0.00232055,
+    "Netlist parsing time": 0.00184997,
+    "Nominal temperature": 27.0,
+    "Operating temperature": 25.0,
+    "Total iterations": 2025509.0,
+    "Transient iterations": 2023461.0,
+    "Circuit Equations": 571.0,
+    "Circuit original non-zeroes": 2158.0,
+    "Circuit fill-in non-zeroes": 749.0,
+    "Circuit total non-zeroes": 0.0,
+    "Transient timepoints": 471373.0,
+    "Accepted timepoints": 396955.0,
+    "Rejected timepoints": 74418.0,
+    "Total analysis time (seconds)": 202.572,
+    "Matrix load time": 125.998,
+    "Matrix synchronize time": 0.0,
+    "Matrix reorder time": 0.00106347,
+    "Matrix factor time": 19.6403,
+    "Matrix solve time": 7.84012,
+    "Transient analysis time": 202.41,
+    "Transient load time": 125.871,
+    "Transient sync time": 0.0,
+    "Transient factor time": 19.6212,
+    "Transient solve time": 7.83217,
+    "Transient trunc time": 7.78017,
+    "Transient iterations for the last time point": 0.0,
+    "AC analysis time": 0.0,
+    "AC load time": 0.0,
+    "AC sync time": 0.0,
+    "AC factor time": 0.0,
+    "AC solve time": 0.0
+  },
+  "operating_point": {
+    "Ok": "dynamic gmin stepping"
+  },
+  "child_cpu_seconds": 202.29500000000002,
+  "child_exit_status": 0,
+  "time_steps": {
+    "saved_points": 396955,
+    "saved_steps": 396954,
+    "reached_seconds": 0.3,
+    "smallest_steps": [
+      {
+        "step_seconds": 4.7684078907650473e-14,
+        "at_seconds": 0.22696224466421092
+      },
+      {
+        "step_seconds": 9.536815781530095e-14,
+        "at_seconds": 0.2269622446642586
+      },
+      {
+        "step_seconds": 1.0641834635727321e-13,
+        "at_seconds": 0.018861711829123915
+      },
+      {
+        "step_seconds": 1.420807915764044e-13,
+        "at_seconds": 0.19589305646689759
+      },
+      {
+        "step_seconds": 1.641464741908294e-13,
+        "at_seconds": 0.19240573574524988
+      },
+      {
+        "step_seconds": 1.7094659021665848e-13,
+        "at_seconds": 0.24483708194221945
+      },
+      {
+        "step_seconds": 1.7483237080284653e-13,
+        "at_seconds": 0.24398683292869808
+      },
+      {
+        "step_seconds": 1.9070856005498626e-13,
+        "at_seconds": 0.22696224466435397
+      },
+      {
+        "step_seconds": 1.9695356456850277e-13,
+        "at_seconds": 0.29580493274312086
+      },
+      {
+        "step_seconds": 2.1283669271454642e-13,
+        "at_seconds": 0.018861711829230333
+      }
+    ],
+    "median_seconds": 7.584942754434998e-8,
+    "maximum_seconds": 2.000000000002e-6
+  },
+  "hold_capacitor_at_20_ms_volts": 4.193254589344171,
+  "start_guard_passes": true,
+  "measures_resolved": true
+}

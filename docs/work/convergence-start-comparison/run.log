@@ -1,0 +1,6 @@
+   Compiling ms20-lab v0.1.0 (/home/idlewile/Code/ms20-circuit-w-convergence/crates/ms20-lab)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.83s
+     Running `target/convergence/debug/examples/start_comparison docs/work/convergence-start-comparison`
+A: "passed", 0.02501 s, 7.13811 CPU s, "gmin stepping"
+B: "failed", 0.00001500347330915331 s, 0.421387 CPU s, "gmin stepping"
+C: "failed", 0.005320112691679236 s, 1.71811 CPU s, "gmin stepping"

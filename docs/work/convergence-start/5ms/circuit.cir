@@ -1,0 +1,1737 @@
+MS-20 typed unpatched whole voice
+.temp 25
+.options method=gear maxord=2
+* MS-20 devices: ms20-circuit::devices, components.md
+.model Q2SC945 NPN (IS=3.31e-14 BF=2.83e2 BR=5e0 VAF=5.5e1 IKF=4e-1 RB=2e2 RE=3e-1 RC=1e0 CJE=1e-11 VJE=7.5e-1 MJE=3.3e-1 CJC=6.2e-12 VJC=7.5e-1 MJC=3.3e-1 TF=6e-10 TR=5e-8 TNOM=25)
+.model Q2SC1583 NPN (IS=8.8e-14 BF=5.7e2 BR=5e0 VAF=1.1e2 IKF=1e-1 RB=1e2 RE=5e-1 RC=5e0 CJE=8e-12 VJE=7.5e-1 MJE=3.3e-1 CJC=5.2e-12 VJC=7.5e-1 MJC=3.3e-1 TF=8e-10 TR=6e-8 TNOM=25)
+.model Q2SC1685S NPN (IS=1e-14 BF=3.4e2 BR=4e0 VAF=1e2 IKF=1e-1 RB=0e0 RE=0e0 RC=0e0 CJE=6e-12 VJE=7.5e-1 MJE=3.3e-1 CJC=8.428e-12 VJC=7.5e-1 MJC=3.3e-1 TF=3e-10 TR=1e-8 TNOM=25)
+.model Q2SA564S PNP (IS=1e-14 BF=3.6e2 BR=4e0 VAF=8e1 IKF=1e-1 RB=0e0 RE=0e0 RC=0e0 CJE=6e-12 VJE=7.5e-1 MJE=3.3e-1 CJC=8.428e-12 VJC=7.5e-1 MJC=3.3e-1 TF=4e-10 TR=1e-8 TNOM=25)
+.model Q2SC1623 NPN (IS=1e-14 BF=2e2 BR=4e0 VAF=1e2 IKF=1e-1 RB=0e0 RE=0e0 RC=0e0 CJE=6e-12 VJE=7.5e-1 MJE=3.3e-1 CJC=4e-12 VJC=7.5e-1 MJC=3.3e-1 TF=3e-10 TR=1e-8 TNOM=25)
+.model Q2SA812 PNP (IS=1e-14 BF=1.5e2 BR=4e0 VAF=8e1 IKF=1e-1 RB=0e0 RE=0e0 RC=0e0 CJE=6e-12 VJE=7.5e-1 MJE=3.3e-1 CJC=4e-12 VJC=7.5e-1 MJC=3.3e-1 TF=4e-10 TR=1e-8 TNOM=25)
+.model Q2SC644R NPN (IS=1e-14 BF=2e2 BR=4e0 VAF=1e2 IKF=1e-1 RB=0e0 RE=0e0 RC=0e0 CJE=6e-12 VJE=7.5e-1 MJE=3.3e-1 CJC=4e-12 VJC=7.5e-1 MJC=3.3e-1 TF=3e-10 TR=1e-8 TNOM=25)
+.model D1S1555 D (IS=2e-9 N=1.8e0 RS=1e0 CJO=4e-12 TT=5e-9 TNOM=25)
+.model DLED D (IS=1e-12 N=2.5e0 RS=1e1 CJO=5e-12 TT=0e0 TNOM=25 BV=5e0 IBV=1e-5)
+.model DAVALANCHE D (IS=1e-14 N=1.2e0 RS=1e5 CJO=4e-12 TT=0e0 TNOM=25 BV=7e0 IBV=1e-6)
+.model DRECTIFIER D (IS=5e-9 N=1.7e0 RS=1e-1 CJO=1e-11 TT=1e-6 TNOM=25 BV=2e2 IBV=1e-5)
+.subckt REG7815 input common out
+Eline probe common input common 1
+Rline probe state 1k
+Cline state common 1e-5
+Btarget target common V={min(max(1*v(input,common)-2,0),15+0.008026755852842809*0.5+0.00032*(v(state,common)-23)+0.00031622776601683794*(1*v(input,common)-v(state,common)))}
+Bpass input internal V={v(input,common)-1*v(target,common)+0.008026755852842809*i(Vsense)+1*1e6*max(1*i(Vsense)-(1.2+(2.4-1.2)*min(max(1*v(out,common)/15,0),1)),0)}
+Vsense internal out 0
+Bquiescent input common I={1*0.006*min(max(1*v(input,common),0),1)}
+Ranchor out common 1e12
+.ends REG7815
+.subckt REG7915 input common out
+Eline probe common input common -1
+Rline probe state 1k
+Cline state common 1e-5
+Btarget target common V={min(max(-1*v(input,common)-1.1,0),15+0.01003344481605351*0.5+0.0004*(v(state,common)-23)+0.00031622776601683794*(-1*v(input,common)-v(state,common)))}
+Bpass input internal V={v(input,common)--1*v(target,common)+0.01003344481605351*i(Vsense)+-1*1e6*max(-1*i(Vsense)-(2.2+(2.2-2.2)*min(max(-1*v(out,common)/15,0),1)),0)}
+Vsense internal out 0
+Bquiescent input common I={-1*0.0015*min(max(-1*v(input,common),0),1)}
+Ranchor out common 1e12
+.ends REG7915
+.model J2SK30AO NJF (VTO=-1e0 BETA=8.837e-4 LAMBDA=1e-2 CGS=1.8313267e-12 CGD=6.3686733e-12 PB=2e0 IS=1e-14 TNOM=25)
+.model J2SK30AGR NJF (VTO=-2.21e0 BETA=8.58e-4 LAMBDA=1e-2 CGS=1.8313267e-12 CGD=6.3686733e-12 PB=2e0 IS=1e-14 TNOM=25)
+.model J2SK94 NJF (VTO=-4.2e-1 BETA=1.35e-2 LAMBDA=5e-3 CGS=1.0907612e-11 CGD=8.6622168e-12 PB=1e0 IS=1e-14 TNOM=25)
+.subckt OA4558 p n out vp vn
+Ibp p vn -6e-8
+Ibn n vn -6e-8
+Bg 0 x I={5.5041084485947146e-5*tanh(1e-3*(v(p)-v(n))/5.5041084485947146e-5)}
+Rx x 0 1e8
+Cx x 0 5.3051647697298446e-11
+Bclamp x 0 I={.01*((max((v(x)-v(vp)+1),0)+.01*ln(1+exp(-abs(v(x)-v(vp)+1)/.01)))-(max((v(vn)+1-v(x)),0)+.01*ln(1+exp(-abs(v(vn)+1-v(x))/.01))))}
+Eo internal 0 x 0 1
+Ro internal out 7.5e1
+.ends OA4558
+.subckt OATL081 p n out vp vn
+Ibp p vn 6.5e-11
+Ibn n vn 6.5e-11
+Bg 0 x I={1.1008216897189426e-3*tanh(1e-3*(v(p)-v(n))/1.1008216897189426e-3)}
+Rx x 0 2e8
+Cx x 0 5.3051647697298446e-11
+Bclamp x 0 I={.01*((max((v(x)-v(vp)+1.5),0)+.01*ln(1+exp(-abs(v(x)-v(vp)+1.5)/.01)))-(max((v(vn)+1.5-v(x)),0)+.01*ln(1+exp(-abs(v(vn)+1.5-v(x))/.01))))}
+Eo internal 0 x 0 1
+Ro internal out 7.5e1
+.ends OATL081
+.subckt OATL082 p n out vp vn
+Ibp p vn 6.5e-11
+Ibn n vn 6.5e-11
+Bg 0 x I={1.1008216897189426e-3*tanh(1e-3*(v(p)-v(n))/1.1008216897189426e-3)}
+Rx x 0 2e8
+Cx x 0 5.3051647697298446e-11
+Bclamp x 0 I={.01*((max((v(x)-v(vp)+1.5),0)+.01*ln(1+exp(-abs(v(x)-v(vp)+1.5)/.01)))-(max((v(vn)+1.5-v(x)),0)+.01*ln(1+exp(-abs(v(vn)+1.5-v(x))/.01))))}
+Eo internal 0 x 0 1
+Ro internal out 7.5e1
+.ends OATL082
+.subckt OACA3140 p n out vp vn
+Ibp p vn 1e-11
+Ibn n vn 1e-11
+Bg 0 x I={3.278591827693044e-4*tanh(1e-3*(v(p)-v(n))/3.278591827693044e-4)}
+Rx x 0 1e8
+Cx x 0 3.53677651315323e-11
+Bclamp x 0 I={.01*((max((v(x)-v(vp)+1.61),0)+.01*ln(1+exp(-abs(v(x)-v(vp)+1.61)/.01)))-(max((v(vn)+0.168-v(x)),0)+.01*ln(1+exp(-abs(v(vn)+0.168-v(x))/.01))))}
+Eo internal 0 x 0 1
+Ro internal out 6e1
+.ends OACA3140
+.subckt UPC339 p n out vp vn
+Ibp vp p 2.5e-8
+Ibn vp n 2.5e-8
+Cp p vn 3e-12
+Cn n vn 3e-12
+Bs vn s I={(max(.5*(1+tanh((v(n)-v(p))/1e-3)),.5*(1+tanh((min(v(p),v(n))-v(vp)+1.5e0)/.05)))-v(s,vn))/4.3e2}
+Cs s vn 1n
+Bo out vn I={1.6e-2*v(s,vn)*tanh(v(out,vn)/5.88e-1)}
+Co out vn 5e-12
+Rleak out vn 1e12
+.ends UPC339
+.model CD4007_N NMOS (LEVEL=1 VTO=1.5e0 KP=3.6e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4007_N2 NMOS (LEVEL=1 VTO=1.5e0 KP=7.2e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4007_P PMOS (LEVEL=1 VTO=-1.5e0 KP=3.6e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4007_PROTECT D (IS=1e-14 N=1 RS=10 CJO=0 TNOM=25)
+.subckt CD4007 p1 p2 p3 p4 p5 p6 vn p8 p9 p10 p11 p12 p13 vp
+Rp3 p3 g2 1e3
+Dp3hi p3 vp CD4007_PROTECT
+Dp3lo vn p3 CD4007_PROTECT
+Cp3 g2 vn 1e-11
+Rp3leak g2 vn 1e12
+Rp6 p6 g1 1e3
+Dp6hi p6 vp CD4007_PROTECT
+Dp6lo vn p6 CD4007_PROTECT
+Cp6 g1 vn 1e-11
+Rp6leak g1 vn 1e12
+Rp10 p10 g3 1e3
+Dp10hi p10 vp CD4007_PROTECT
+Dp10lo vn p10 CD4007_PROTECT
+Cp10 g3 vn 1e-11
+Rp10leak g3 vn 1e12
+Mp1 p13 g1 vp vp CD4007_P w=1u l=1u
+Mn1 p8 g1 vn vn CD4007_N w=1u l=1u
+Mp2 p1 g2 p2 vp CD4007_P w=1u l=1u
+Mn2 p5 g2 p4 vn CD4007_N w=1u l=1u
+Mp3 p12 g3 p11 vp CD4007_P w=1u l=1u
+Mn3 p12 g3 p9 vn CD4007_N w=1u l=1u
+Dp1hi p1 vp CD4007_PROTECT
+Dp1lo vn p1 CD4007_PROTECT
+Dp2hi p2 vp CD4007_PROTECT
+Dp2lo vn p2 CD4007_PROTECT
+Dp4hi p4 vp CD4007_PROTECT
+Dp4lo vn p4 CD4007_PROTECT
+Dp5hi p5 vp CD4007_PROTECT
+Dp5lo vn p5 CD4007_PROTECT
+Dp8hi p8 vp CD4007_PROTECT
+Dp8lo vn p8 CD4007_PROTECT
+Dp9hi p9 vp CD4007_PROTECT
+Dp9lo vn p9 CD4007_PROTECT
+Dp11hi p11 vp CD4007_PROTECT
+Dp11lo vn p11 CD4007_PROTECT
+Dp12hi p12 vp CD4007_PROTECT
+Dp12lo vn p12 CD4007_PROTECT
+Dp13hi p13 vp CD4007_PROTECT
+Dp13lo vn p13 CD4007_PROTECT
+.ends CD4007
+.model CD4011_N NMOS (LEVEL=1 VTO=1.5e0 KP=3.6e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4011_N2 NMOS (LEVEL=1 VTO=1.5e0 KP=7.2e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4011_P PMOS (LEVEL=1 VTO=-1.5e0 KP=3.6e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4011_PROTECT D (IS=1e-14 N=1 RS=10 CJO=0 TNOM=25)
+.subckt CD4011 a b out vp vn
+Ra a ga 1e3
+Dahi a vp CD4011_PROTECT
+Dalo vn a CD4011_PROTECT
+Ca ga vn 5e-12
+Raleak ga vn 1e12
+Rb b gb 1e3
+Dbhi b vp CD4011_PROTECT
+Dblo vn b CD4011_PROTECT
+Cb gb vn 5e-12
+Rbleak gb vn 1e12
+Mp1 nand ga vp vp CD4011_P w=1u l=1u
+Mp2 nand gb vp vp CD4011_P w=1u l=1u
+Mn1 nand ga series vn CD4011_N2 w=1u l=1u
+Mn2 series gb vn vn CD4011_N2 w=1u l=1u
+Cseries series vn 3e-12
+Rseries series vn 1e12
+Cnand nand vn 3e-12
+Mpbuf1 buffer nand vp vp CD4011_P w=1u l=1u
+Mnbuf1 buffer nand vn vn CD4011_N w=1u l=1u
+Mpbuf2 out buffer vp vp CD4011_P w=1u l=1u
+Mnbuf2 out buffer vn vn CD4011_N w=1u l=1u
+Cbuffer buffer vn 3e-12
+Cout out vn 3e-12
+.ends CD4011
+.model CD4069_N NMOS (LEVEL=1 VTO=1.5e0 KP=3.6e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4069_N2 NMOS (LEVEL=1 VTO=1.5e0 KP=7.2e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4069_P PMOS (LEVEL=1 VTO=-1.5e0 KP=3.6e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4069_PROTECT D (IS=1e-14 N=1 RS=10 CJO=0 TNOM=25)
+.subckt CD4069 in out vp vn
+Rin in gate 1e3
+Dinhi in vp CD4069_PROTECT
+Dinlo vn in CD4069_PROTECT
+Cin gate vn 1e-11
+Rinleak gate vn 1e12
+Mp1 out gate vp vp CD4069_P w=1u l=1u
+Mn1 out gate vn vn CD4069_N w=1u l=1u
+Cout out vn 3e-12
+.ends CD4069
+.subckt Q2SC1583PAIR b1 c1 e c2 b2
+Q1 c1 b1 e Q2SC1583
+Q2 c2 b2 e Q2SC1583
+.ends Q2SC1583PAIR
+.subckt TL081_NULL p n out vp vn null1 null5
+Breference reference vn V={1}
+Rnull1 null1 reference 5e3
+Rnull5 null5 reference 5e3
+Boffset effective p V={1.25e-2*(v(null1)-v(null5))}
+Xmain effective n out vp vn OATL081
+.ends TL081_NULL
+.subckt CA3140_NULL p n out vp vn null1 null5
+Breference reference vn V={1}
+Rnull1 null1 reference 5e3
+Rnull5 null5 reference 5e3
+Boffset effective p V={1.25e-2*(v(null1)-v(null5))}
+Xmain effective n out vp vn OACA3140
+.ends CA3140_NULL
+.subckt HTV_PHOTO an cat p1 p2
+Vsense an led 0
+Dled led cat DLED
+Blight 0 light I={(max(i(Vsense),0)/1e-3-v(light))/2e-2}
+Clight light 0 1
+Bphoto p1 p2 I={v(p1,p2)*(1/1e8+((v(light)+sqrt(v(light)^2+1e-18))/2)^0.7/ 3e3)}
+.ends HTV_PHOTO
+v_rail_vp vp 0 15
+v_rail_vn vn 0 -15
+v_rail_raw raw 0 18
+r_keyboard_key_low_shunt keyboard_key0 0 6.8e3 $ KEY_LOW_SHUNT
+r_keyboard_key_series00 keyboard_key0 keyboard_key1 4.03e2 $ KEY_SERIES00
+r_keyboard_key_series01 keyboard_key1 keyboard_key2 4.27e2 $ KEY_SERIES01
+r_keyboard_key_series02 keyboard_key2 keyboard_key3 4.03e2 $ KEY_SERIES02
+r_keyboard_key_series03 keyboard_key3 keyboard_key4 4.27e2 $ KEY_SERIES03
+r_keyboard_key_series04 keyboard_key4 keyboard_key5 4.03e2 $ KEY_SERIES04
+r_keyboard_key_series05 keyboard_key5 keyboard_key6 4.27e2 $ KEY_SERIES05
+r_keyboard_key_series06 keyboard_key6 keyboard_key7 4.03e2 $ KEY_SERIES06
+r_keyboard_key_series07 keyboard_key7 keyboard_key8 4.27e2 $ KEY_SERIES07
+r_keyboard_key_series08 keyboard_key8 keyboard_key9 4.03e2 $ KEY_SERIES08
+r_keyboard_key_series09 keyboard_key9 keyboard_key10 4.27e2 $ KEY_SERIES09
+r_keyboard_key_series10 keyboard_key10 keyboard_key11 4.03e2 $ KEY_SERIES10
+r_keyboard_key_series11 keyboard_key11 keyboard_key12 4.27e2 $ KEY_SERIES11
+r_keyboard_key_series12 keyboard_key12 keyboard_key13 4.03e2 $ KEY_SERIES12
+r_keyboard_key_series13 keyboard_key13 keyboard_key14 4.27e2 $ KEY_SERIES13
+r_keyboard_key_series14 keyboard_key14 keyboard_key15 4.03e2 $ KEY_SERIES14
+r_keyboard_key_series15 keyboard_key15 keyboard_key16 4.27e2 $ KEY_SERIES15
+r_keyboard_key_series16 keyboard_key16 keyboard_key17 4.03e2 $ KEY_SERIES16
+r_keyboard_key_series17 keyboard_key17 keyboard_key18 4.27e2 $ KEY_SERIES17
+r_keyboard_key_series18 keyboard_key18 keyboard_key19 4.03e2 $ KEY_SERIES18
+r_keyboard_key_series19 keyboard_key19 keyboard_key20 4.27e2 $ KEY_SERIES19
+r_keyboard_key_series20 keyboard_key20 keyboard_key21 4.03e2 $ KEY_SERIES20
+r_keyboard_key_series21 keyboard_key21 keyboard_key22 4.27e2 $ KEY_SERIES21
+r_keyboard_key_series22 keyboard_key22 keyboard_key23 4.03e2 $ KEY_SERIES22
+r_keyboard_key_series23 keyboard_key23 keyboard_key24 4.27e2 $ KEY_SERIES23
+r_keyboard_key_series24 keyboard_key24 keyboard_key25 4.03e2 $ KEY_SERIES24
+r_keyboard_key_series25 keyboard_key25 keyboard_key26 4.27e2 $ KEY_SERIES25
+r_keyboard_key_series26 keyboard_key26 keyboard_key27 4.03e2 $ KEY_SERIES26
+r_keyboard_key_series27 keyboard_key27 keyboard_key28 4.27e2 $ KEY_SERIES27
+r_keyboard_key_series28 keyboard_key28 keyboard_key29 4.03e2 $ KEY_SERIES28
+r_keyboard_key_series29 keyboard_key29 keyboard_key30 4.27e2 $ KEY_SERIES29
+r_keyboard_key_series30 keyboard_key30 keyboard_key31 4.03e2 $ KEY_SERIES30
+r_keyboard_key_series31 keyboard_key31 keyboard_key32 4.27e2 $ KEY_SERIES31
+r_keyboard_key_series32 keyboard_key32 keyboard_key33 4.03e2 $ KEY_SERIES32
+r_keyboard_key_series33 keyboard_key33 keyboard_key34 4.27e2 $ KEY_SERIES33
+r_keyboard_key_series34 keyboard_key34 keyboard_key35 4.03e2 $ KEY_SERIES34
+r_keyboard_key_series35 keyboard_key35 keyboard_key36 4.27e2 $ KEY_SERIES35
+r_keyboard_key_shunt01 keyboard_key1 0 6.19e4 $ KEY_SHUNT01
+r_keyboard_key_shunt03 keyboard_key3 0 6.19e4 $ KEY_SHUNT03
+r_keyboard_key_shunt05 keyboard_key5 0 6.19e4 $ KEY_SHUNT05
+r_keyboard_key_shunt07 keyboard_key7 0 6.19e4 $ KEY_SHUNT07
+r_keyboard_key_shunt09 keyboard_key9 0 6.19e4 $ KEY_SHUNT09
+r_keyboard_key_shunt11 keyboard_key11 0 6.19e4 $ KEY_SHUNT11
+r_keyboard_key_shunt13 keyboard_key13 0 6.19e4 $ KEY_SHUNT13
+r_keyboard_key_shunt15 keyboard_key15 0 6.19e4 $ KEY_SHUNT15
+r_keyboard_key_shunt17 keyboard_key17 0 6.19e4 $ KEY_SHUNT17
+r_keyboard_key_shunt19 keyboard_key19 0 6.19e4 $ KEY_SHUNT19
+r_keyboard_key_shunt21 keyboard_key21 0 6.19e4 $ KEY_SHUNT21
+r_keyboard_key_shunt23 keyboard_key23 0 6.19e4 $ KEY_SHUNT23
+r_keyboard_key_shunt25 keyboard_key25 0 6.19e4 $ KEY_SHUNT25
+r_keyboard_key_shunt27 keyboard_key27 0 6.19e4 $ KEY_SHUNT27
+r_keyboard_key_shunt29 keyboard_key29 0 6.19e4 $ KEY_SHUNT29
+r_keyboard_key_shunt31 keyboard_key31 0 6.19e4 $ KEY_SHUNT31
+r_keyboard_key_shunt33 keyboard_key33 0 6.19e4 $ KEY_SHUNT33
+r_keyboard_key_shunt35 keyboard_key35 0 6.19e4 $ KEY_SHUNT35
+r_keyboard_key_terminal keyboard_key36 keyboard_keyboard_bus 4.03e2 $ KEY_TERMINAL
+.model s_keyboard_key24_model SW(Ron=0.1 Roff=1e15 Vt=2.5 Vh=0) $ KEY24
+s_keyboard_key24 vp keyboard_key24 key_pressed 0 s_keyboard_key24_model $ KEY24
+r_keyboard_r34 keyboard_keyboard_bus keyboard_key_plus 2.94e3 $ R34
+r_keyboard_r35 keyboard_key_plus 0 4.27e3 $ R35
+r_keyboard_vr4 keyboard_keyboard_bus keyboard_key_ratio_low 4.8486328125e4 $ VR4
+r_keyboard_r33 keyboard_key_ratio_low 0 6.8e4 $ R33
+x_keyboard_ic4_a keyboard_key_plus keyboard_key_buffer keyboard_key_buffer vp vn OA4558 $ IC4.a
+r_keyboard_r30 keyboard_key_buffer keyboard_portamento_feed 6.8e2 $ R30
+r_keyboard_vr10 keyboard_portamento_feed keyboard_key_channel 1e-1 $ VR10
+r_keyboard_r31 keyboard_portamento_feed keyboard_key_hold_gate 1e7 $ R31
+c_keyboard_c7 keyboard_key_hold_gate 0 1e-10 $ C7
+j_keyboard_j23 keyboard_key_channel keyboard_key_hold_gate keyboard_key_storage J2SK30AGR $ J23
+x_keyboard_ic5 keyboard_key_storage keyboard_key_buffered keyboard_key_buffered vp vn keyboard_key_null1 keyboard_key_null5 CA3140_NULL $ IC5
+c_keyboard_c6 keyboard_key_storage 0 2.2e-7 $ C6
+r_keyboard_vr3u keyboard_key_null1 keyboard_key_null_wiper 7.58056640625e3 $ VR3
+r_keyboard_vr3l keyboard_key_null_wiper keyboard_key_null5 2.41943359375e3 $ VR3
+r_keyboard_r32 keyboard_key_null_wiper vn 1e3 $ R32
+r_keyboard_r46 keyboard_key_buffered keyboard_cv 1e2 $ R46
+r_keyboard_r141 keyboard_keyboard_bus keyboard_key_detect_minus 1e5 $ R141
+r_keyboard_r88 vp keyboard_key_detect_plus 3.3e4 $ R88
+r_keyboard_r87 keyboard_key_detect_plus 0 1e3 $ R87
+x_keyboard_ic13_a keyboard_key_detect_plus keyboard_key_detect_minus keyboard_key_detect vp vn OA4558 $ IC13.a
+r_keyboard_r85 keyboard_key_detect keyboard_key_trigger_delay 1e6 $ R85
+c_keyboard_c17 keyboard_key_trigger_delay 0 1e-8 $ C17
+r_keyboard_r84 keyboard_key_trigger_delay keyboard_key_trigger_plus 1e6 $ R84
+r_keyboard_r83 keyboard_key_trigger_drive keyboard_key_trigger_plus 1e7 $ R83
+x_keyboard_ic13_b keyboard_key_trigger_plus 0 keyboard_key_trigger_drive vp vn OA4558 $ IC13.b
+d_keyboard_d11 keyboard_key_trigger_drive keyboard_key_trigger_diode D1S1555 $ D11
+r_keyboard_r82 keyboard_key_trigger_diode keyboard_trigger 4.3e3 $ R82
+r_keyboard_r81 keyboard_trigger 0 2.7e3 $ R81
+r_keyboard_r80 keyboard_key_trigger_drive keyboard_normal_trigger 1e5 $ R80
+d_keyboard_led2 vp keyboard_key_led_cathode DLED $ LED2
+r_keyboard_r89 keyboard_key_led_cathode keyboard_key_trigger_drive 4.7e3 $ R89
+c_keyboard_c21 keyboard_keyboard_bus keyboard_key_edge_feed 1e-9 $ C21
+r_keyboard_r142 keyboard_key_edge_feed keyboard_key_edge_base 6.8e4 $ R142
+q_keyboard_q16 keyboard_key_edge_collector keyboard_key_edge_base 0 Q2SC1685S $ Q16
+r_keyboard_r140 vp keyboard_key_edge_collector 6.8e3 $ R140
+r_keyboard_r143 keyboard_key_edge_collector keyboard_key_edge_base 3.3e6 $ R143
+c_keyboard_c20 keyboard_key_edge_collector keyboard_key_edge_base 2.2e-11 $ C20
+c_keyboard_c19 keyboard_key_edge_collector keyboard_key_p15_base 2.2e-8 $ C19
+r_keyboard_r139 keyboard_key_p15_base 0 1e5 $ R139
+r_keyboard_r137 vp keyboard_key_p15_emitter 1e5 $ R137
+r_keyboard_r135 vp keyboard_key_p14_emitter 1e5 $ R135
+c_keyboard_c18 keyboard_key_p15_emitter keyboard_key_p14_emitter 1e-6 $ C18
+q_keyboard_q15 keyboard_key_p15_collector keyboard_key_p15_base keyboard_key_p15_emitter Q2SA564S $ Q15
+q_keyboard_q14 keyboard_key_p14_collector 0 keyboard_key_p14_emitter Q2SA564S $ Q14
+r_keyboard_r138 keyboard_key_p15_collector vn 4.7e4 $ R138
+r_keyboard_r136 keyboard_key_p14_collector vn 4.7e4 $ R136
+d_keyboard_d13 keyboard_key_p15_collector keyboard_key_hold_base D1S1555 $ D13
+d_keyboard_d12 keyboard_key_p14_collector keyboard_key_hold_base D1S1555 $ D12
+d_keyboard_d_hold_unnumbered keyboard_key_detect_diode keyboard_key_hold_base D1S1555 $ D_HOLD_UNNUMBERED
+q_keyboard_q13 keyboard_key_hold_gate keyboard_key_hold_base keyboard_key_hold_emitter Q2SC1685S $ Q13
+r_keyboard_r86 keyboard_key_detect keyboard_key_detect_diode 4.7e4 $ R86
+r_keyboard_r133 keyboard_key_hold_emitter keyboard_key_hold_base 1e5 $ R133
+r_keyboard_r134 keyboard_key_hold_emitter 0 4.7e3 $ R134
+r_keyboard_r132 keyboard_key_hold_emitter vn 6.8e3 $ R132
+r_keyboard_j26_normal keyboard_cv vco1_cv 1e-1 $ J26.normal
+r_keyboard_r207 vp vco1_cv 2.2e7 $ R207
+r_vco1_r25 vco1_cv vco1_ladder1 1e5 $ R25
+r_vco1_r27 vco1_ladder1 vco1_ladder2 1e5 $ R27
+r_vco1_r26 vco1_ladder2 vco1_ladder3 1e5 $ R26
+r_vco1_r24 vco1_ladder3 vco1_ladder4 1e5 $ R24
+r_vco1_r23 vco1_ladder4 vco1_ladder5 1e5 $ R23
+r_vco1_r22 vco1_ladder5 vco1_ladder6 1e5 $ R22
+r_vco1_r21 vco1_ladder6 vco1_ladder7 1e5 $ R21
+r_vco1_r20 vco1_ladder7 vco1_sum 1e5 $ R20
+r_vco1_vr2u vco1_null1 vco1_null_wiper 9.9999e3 $ VR2
+r_vco1_vr2l vco1_null_wiper vco1_null5 1e-1 $ VR2
+r_vco1_r29 vco1_null_wiper vn 2.2e3 $ R29
+r_vco1_r203 vp vco1_small_reference 2.2e5 $ R203
+r_vco1_r201 vco1_small_reference 0 1e3 $ R201
+r_vco1_r202 vco1_small_reference vco1_sum 1e7 $ R202
+x_vco1_ic3 0 vco1_sum vco1_log_output vp vn vco1_null1 vco1_null5 TL081_NULL $ IC3
+q_vco1_q6_a vco1_sum exp_control vco1_common Q2SC1583 $ Q6.a
+q_vco1_q6_b vco1_sink_source vco1_pitch_control vco1_common Q2SC1583 $ Q6.b
+d_vco1_d5 vco1_common 0 D1S1555 $ D5
+r_vco1_r28 vco1_log_output vco1_common 1e4 $ R28
+c_vco1_c5 vco1_sum vco1_log_output 1e-10 $ C5
+r_vco1_vr1u vp vco1_pitch_trim_wiper 6.10614285329e4 $ VR1
+r_vco1_vr1l vco1_pitch_trim_wiper vn 3.89385714671e4 $ VR1
+r_vco1_r19 vco1_pitch_trim_wiper vco1_pitch_control 4.7e5 $ R19
+r_vco1_r18 vco1_pitch_control 0 1e2 $ R18
+j_vco1_q5 vco1_sink_drain 0 vco1_sink_source J2SK30AO $ Q5
+j_vco1_q1 raw vco1_ramp vco1_buffer J2SK30AGR $ Q1
+q_vco1_q2 vco1_reset_drive vco1_reset_drive vco1_divider Q2SC1685S $ Q2
+q_vco1_q3 vco1_reset_collector vco1_reset_drive vco1_ramp Q2SC1685S $ Q3
+q_vco1_q4 vco1_pullup_base vco1_reset_collector vp Q2SA564S $ Q4
+d_vco1_d4 vco1_pullup_base vco1_reset_drive D1S1555 $ D4
+r_vco1_r15 vco1_ramp vco1_sink_drain 1e4 $ R15
+r_vco1_r14 vco1_buffer 0 1e4 $ R14
+r_vco1_r17 vp vco1_divider 4.27e2 $ R17
+r_vco1_r16 vco1_divider 0 4.27e2 $ R16
+c_vco1_c2 vp vco1_timing_terminal 6.2e-9 $ C2
+r_vco1_timing_esr_assumed vco1_timing_terminal vco1_ramp 1e1 $ TIMING_ESR_ASSUMED
+c_vco1_c3 vp 0 1e-7 $ C3
+c_vco1_c4 vp 0 1e-5 $ C4
+c_vco1_c1 vco1_buffer vco1_saw 1e-5 $ C1
+r_vco1_r13 vco1_saw 0 1e4 $ R13
+r_vco1_r10 vp vco1_pw_reference 3e5 $ R10
+r_vco1_r11 vco1_pw_reference 0 1e5 $ R11
+r_vco1_vr9u vco1_pw_reference vco1_pw_wiper 9.999999e5 $ VR9
+r_vco1_vr9l vco1_pw_wiper vco1_pw_low 1e-1 $ VR9
+r_vco1_r12 vco1_pw_low 0 1e3 $ R12
+x_vco1_ic2_a vco1_pw_wiper vco1_saw pulse_drive vp vn OA4558 $ IC2.a
+r_vco1_r2 pulse_drive vco1_pulse 1e5 $ R2
+r_vco1_r1 vco1_pulse 0 6.8e3 $ R1
+r_vco1_r4 vco1_saw vco1_saw_wave 1e5 $ R4
+d_vco1_d2 vco1_saw vco1_positive_rectifier D1S1555 $ D2
+d_vco1_d3 vco1_negative_rectifier vco1_saw D1S1555 $ D3
+x_vco1_ic2_b vco1_negative_rectifier vco1_triangle_sum vco1_triangle_drive vp vn OA4558 $ IC2.b
+r_vco1_r8 vco1_positive_rectifier vco1_triangle_sum 1e5 $ R8
+r_vco1_r9 vco1_triangle_drive vco1_triangle_sum 1e5 $ R9
+r_vco1_r5 vco1_negative_rectifier 0 1e5 $ R5
+r_vco1_r6 vco1_triangle_drive vco1_triangle 1e4 $ R6
+r_vco1_r7 vco1_triangle vp 1e5 $ R7
+r_vco1_sw_2_contact vco1_ladder2 vco1_sum 1e-1 $ SW-2.contact
+r_vco2_r41 vco2_cv vco2_ladder1 1e5 $ R41
+r_vco2_r54 vco2_ladder1 vco2_ladder2 1e5 $ R54
+r_vco2_r52 vco2_ladder2 vco2_ladder3 1e5 $ R52
+r_vco2_r53 vco2_ladder3 vco2_ladder4 1e5 $ R53
+r_vco2_r48 vco2_ladder4 vco2_ladder5 1e5 $ R48
+r_vco2_r49 vco2_ladder5 vco2_ladder6 1e5 $ R49
+r_vco2_r50 vco2_ladder6 vco2_ladder7 1e5 $ R50
+r_vco2_r51 vco2_ladder7 vco2_sum 1e5 $ R51
+r_vco2_vr5u vco2_null1 vco2_null_wiper 9.9999e3 $ VR5
+r_vco2_vr5l vco2_null_wiper vco2_null5 1e-1 $ VR5
+r_vco2_r42 vco2_null_wiper vn 2.2e3 $ R42
+r_vco2_r205 vp vco2_small_reference 2.2e5 $ R205
+r_vco2_r204 vco2_small_reference 0 1e3 $ R204
+r_vco2_r206 vco2_small_reference vco2_sum 1e7 $ R206
+x_vco2_ic7 0 vco2_sum vco2_log_output vp vn vco2_null1 vco2_null5 TL081_NULL $ IC7
+q_vco2_q7_a vco2_sum exp_control vco2_common Q2SC1583 $ Q7.a
+q_vco2_q7_b vco2_sink_source vco2_pitch_control vco2_common Q2SC1583 $ Q7.b
+d_vco2_d6 vco2_common 0 D1S1555 $ D6
+r_vco2_r45 vco2_log_output vco2_common 1e4 $ R45
+c_vco2_c8 vco2_sum vco2_log_output 1e-10 $ C8
+r_vco2_vr6u vp vco2_pitch_trim_wiper 7.330621917530001e4 $ VR6
+r_vco2_vr6l vco2_pitch_trim_wiper vn 2.6693780824699996e4 $ VR6
+r_vco2_r56 vco2_pitch_trim_wiper vco2_pitch_control 4.7e5 $ R56
+r_vco2_r47 vco2_pitch_control 0 1e2 $ R47
+r_vco2_vr2_pitchu vp vco2_interval_wiper 5e4 $ VR2.PITCH
+r_vco2_vr2_pitchl vco2_interval_wiper vn 5e4 $ VR2.PITCH
+r_vco2_r55 vco2_interval_wiper vco2_pitch_control 7.5e4 $ R55
+j_vco2_q8 vco2_sink_drain 0 vco2_sink_source J2SK30AO $ Q8
+j_vco2_q12 raw vco2_ramp vco2_buffer J2SK30AGR $ Q12
+q_vco2_q11 vco2_reset_drive vco2_reset_drive vco2_divider Q2SC1685S $ Q11
+q_vco2_q10 vco2_reset_collector vco2_reset_drive vco2_ramp Q2SC1685S $ Q10
+q_vco2_q9 vco2_pullup_base vco2_reset_collector vp Q2SA564S $ Q9
+d_vco2_d7 vco2_pullup_base vco2_reset_drive D1S1555 $ D7
+r_vco2_r59 vco2_ramp vco2_sink_drain 1e4 $ R59
+r_vco2_r60 vco2_buffer 0 1e4 $ R60
+r_vco2_r57 vp vco2_divider 4.27e2 $ R57
+r_vco2_r58 vco2_divider 0 4.27e2 $ R58
+c_vco2_c11 vp vco2_timing_terminal 3e-9 $ C11
+r_vco2_timing_esr_assumed vco2_timing_terminal vco2_ramp 1e1 $ TIMING_ESR_ASSUMED
+c_vco2_c10 vp 0 1e-7 $ C10
+c_vco2_c9 vp 0 1e-5 $ C9
+c_vco2_c12 vco2_buffer vco2_saw 1e-5 $ C12
+r_vco2_r61 vco2_saw 0 1e4 $ R61
+r_vco2_r70 vp vco2_vco2_reference 1e5 $ R70
+r_vco2_r69 vco2_vco2_reference 0 2.2e4 $ R69
+x_vco2_ic6_a vco2_vco2_reference vco2_saw vco2_comparator vp vn OA4558 $ IC6.a
+r_vco2_r63 vco2_comparator vco2_vco2_pulse 1e5 $ R63
+r_vco2_r64 vco2_vco2_pulse 0 6.8e3 $ R64
+r_vco2_scale2_contact vco2_ladder4 vco2_sum 1e-1 $ SCALE2.contact
+r_vco2_j24_normal vco1_cv vco2_cv 1e-1 $ J24.normal
+d_ring_d1 pulse_drive ring_ring_b D1S1555 $ D1
+d_ring_d8 vco2_comparator ring_ring_a D1S1555 $ D8
+r_ring_r3 ring_ring_b 0 1e5 $ R3
+r_ring_r68 ring_ring_a 0 1e5 $ R68
+x_ring_ic1_a ring_ring_a ring_ring_b ring_ring_first vp 0 CD4011 $ IC1.a
+x_ring_ic1_b ring_ring_first ring_ring_a ring_ring_upper vp 0 CD4011 $ IC1.b
+x_ring_ic1_c ring_ring_b ring_ring_first ring_ring_lower vp 0 CD4011 $ IC1.c
+x_ring_ic1_d ring_ring_lower ring_ring_upper ring_ring_logic vp 0 CD4011 $ IC1.d
+r_ring_r65 ring_ring_logic ring_wave 4.7e4 $ R65
+r_ring_r66 ring_wave vn 1e5 $ R66
+r_ring_r67 ring_wave 0 4.7e3 $ R67
+r_mixer_sw_1_signal vco1_saw_wave wave1 1e-1 $ SW-1.signal
+r_mixer_sw_4_signal vco2_saw wave2 1e-1 $ SW-4.signal
+r_mixer_vr13u wave1 mixer_mix1 1.0000000000582077e-1 $ VR13
+r_mixer_vr13l mixer_mix1 0 9.99999e4 $ VR13
+r_mixer_vr14u wave2 mixer_mix2 1.0000000000582077e-1 $ VR14
+r_mixer_vr14l mixer_mix2 0 9.99999e4 $ VR14
+r_mixer_r75 mixer_mix1 mixer_mix_sum 1e5 $ R75
+r_mixer_r77 mixer_mix2 mixer_mix_sum 1e5 $ R77
+r_mixer_r90 ext_signal mixer_mix_sum 1e5 $ R90
+r_mixer_r73 mixed mixer_mix_sum 1e5 $ R73
+r_mixer_r74 mixer_mix_plus 0 3.3e4 $ R74
+x_mixer_ic8_a mixer_mix_plus mixer_mix_sum mixed vp vn OA4558 $ IC8.a
+r_mixer_j13_normal 0 ext_signal 1e-1 $ J13.normal
+r_total_r71 total_modulation total_mod_plus 1e4 $ R71
+r_total_r72 total_modulation 0 1e5 $ R72
+x_total_ic6_b total_mod_plus to_vcf to_vcf vp vn OA4558 $ IC6.b
+x_total_ic4_b total_exp_plus total_exp_sum total_exp_output vp vn OA4558 $ IC4.b
+r_total_vr15u to_vcf total_mg_wiper 9.99999e4 $ VR15
+r_total_vr15l total_mg_wiper 0 1e-1 $ VR15
+r_total_r43 total_mg_wiper total_exp_sum 1e5 $ R43
+r_total_vr16u external_pitch total_eg_wiper 9.99999e4 $ VR16
+r_total_vr16l total_eg_wiper 0 1e-1 $ VR16
+r_total_r44 total_eg_wiper total_exp_sum 1e5 $ R44
+r_total_vr11u vp total_master_wiper 5e4 $ VR11
+r_total_vr11l total_master_wiper vn 5e4 $ VR11
+r_total_r36 total_master_wiper total_exp_sum 1e7 $ R36
+r_total_r37 total_exp_plus 0 3.3e4 $ R37
+r_total_r39 total_exp_output total_exp_sum 1.1e5 $ R39
+r_total_r40 total_exp_output exp_control 5.11e3 $ R40
+r_total_r38 exp_control 0 1e2 $ R38
+r_total_j4_normal mg_triangle total_modulation 1e-1 $ J4.normal
+r_total_j6_normal eg1_vco external_pitch 1e-1 $ J6.normal
+r_hp_r110 vn filter_negative 4.7e2 $ R110
+c_hp_c25 0 filter_negative 2.2e-4 $ C25
+r_hp_r105 filter_negative hp_p2 1.5e4 $ R105
+r_hp_r103 hp_p2 0 2.2e2 $ R103
+*_hp_ic9 hp_fc hp_p2 0 hp_p4 hp_p5 filter_negative hp_buffer vp Korg35 package; its internal typed parts follow $ IC9
+r_hp_r100 mixed hp_atten 2e4 $ R100
+r_hp_r104 hp_atten 0 4.7e1 $ R104
+c_hp_c15 hp_atten hp_p5 1e-9 $ C15
+c_hp_c26 hp_p4 hp_feedback 3.3e-9 $ C26
+r_hp_r107 hp_feedback 0 2.2e2 $ R107
+r_hp_r106 hp_feedback hp_peak_wiper 5.6e3 $ R106
+c_hp_c27 hp_feedback hp_peak_wiper 1e-9 $ C27
+x_hp_ic8_b hp_buffer hp_negative hp_gain_output vp vn OA4558 $ IC8.b
+r_hp_r99 hp_gain_output hp_negative 2.7e5 $ R99
+d_hp_d9 hp_gain_output hp_negative D1S1555 $ D9
+d_hp_d10 hp_negative hp_gain_output D1S1555 $ D10
+c_hp_c16 hp_negative hp_gain_ground 1e-5 $ C16
+r_hp_r101 hp_gain_ground 0 4.7e3 $ R101
+c_hp_c14 hp_gain_output hp_out 3.3e-5 $ C14
+r_hp_r92 hp_out hp_peak_wiper 2.2e3 $ R92
+r_hp_vr19u hp_out hp_peak_wiper 9.9999e3 $ VR19
+r_hp_vr19l hp_peak_wiper 0 1e-1 $ VR19
+r_hp_r93 hp_fc hp_control_minus 1e5 $ R93
+r_hp_r96 hp_sum 0 1e4 $ R96
+r_hp_r98 hp_control_minus 0 4.7e3 $ R98
+x_hp_ic12_a hp_sum hp_control_minus hp_fc vp vn OA4558 $ IC12.a
+r_hp_vr20u vp hp_cutoff_wiper 9.99999e4 $ VR20
+r_hp_vr20l hp_cutoff_wiper vn 1e-1 $ VR20
+r_hp_r91 hp_cutoff_wiper hp_sum 4.7e5 $ R91
+r_hp_vr7u vp hp_trim_wiper 4.840087890619999e4 $ VR7
+r_hp_vr7l hp_trim_wiper vn 5.159912109380001e4 $ VR7
+r_hp_r76 hp_trim_wiper hp_sum 1e6 $ R76
+r_hp_vr17u hp_eg hp_eg_wiper 9.99999e4 $ VR17
+r_hp_vr17l hp_eg_wiper 0 1e-1 $ VR17
+r_hp_r78 hp_eg_wiper hp_sum 1e5 $ R78
+r_hp_vr18u to_vcf hp_mg_wiper 9.99999e4 $ VR18
+r_hp_vr18l hp_mg_wiper 0 1e-1 $ VR18
+r_hp_r79 hp_mg_wiper hp_sum 1e5 $ R79
+r_hp_j14_normal eg2_vcf hp_eg 1e-1 $ J14.normal
+r_hp_r108 hp_out lp_input 2.2e3 $ R108
+r_hp_r109 lp_input 0 4.7e1 $ R109
+r_hp_ic9_r1 hp_fc hp_ic9_b1 4.7e4 $ R1
+r_hp_ic9_r2 hp_ic9_b1 hp_p2 6.8e2 $ R2
+r_hp_ic9_r3 vp hp_ic9_bias 4.7e5 $ R3
+q_hp_ic9_q1 hp_ic9_b1 hp_ic9_bias hp_ic9_unused_emitter Q2SC1623 $ Q1
+q_hp_ic9_q2 0 hp_ic9_bias hp_p4 Q2SC1623 $ Q2
+q_hp_ic9_q3 hp_p4 hp_ic9_bias hp_p5 Q2SC1623 $ Q3
+r_hp_ic9_r4 vp hp_ic9_drain 1e4 $ R4
+j_hp_ic9_q4 hp_ic9_drain hp_p5 hp_ic9_source J2SK94 $ Q4
+q_hp_ic9_q5 hp_buffer hp_ic9_drain vp Q2SA812 $ Q5
+r_hp_ic9_r5 hp_ic9_source hp_buffer 8.2e2 $ R5
+r_hp_ic9_r6 hp_ic9_source filter_negative 1e4 $ R6
+r_lp_r115 filter_negative lp_p2 1.5e4 $ R115
+r_lp_r112 lp_p2 0 2.2e2 $ R112
+*_lp_ic10 lp_fc lp_p2 lp_input lp_p4 lp_p5 filter_negative lp_buffer vp Korg35 package; its internal typed parts follow $ IC10
+c_lp_c28 lp_p5 0 1e-9 $ C28
+c_lp_c29 lp_p4 lp_feedback 3.3e-9 $ C29
+r_lp_r111 lp_feedback 0 2.2e2 $ R111
+r_lp_r113 lp_feedback lp_peak_wiper 5.6e3 $ R113
+c_lp_c30 lp_feedback lp_peak_wiper 1e-9 $ C30
+x_lp_ic11_a lp_buffer lp_negative lp_gain_output vp vn OA4558 $ IC11.a
+r_lp_r117 lp_gain_output lp_negative 2.7e5 $ R117
+d_lp_d21 lp_gain_output lp_negative D1S1555 $ D21
+d_lp_d20 lp_negative lp_gain_output D1S1555 $ D20
+c_lp_c31 lp_negative lp_gain_ground 1e-5 $ C31
+r_lp_r116 lp_gain_ground 0 4.7e3 $ R116
+c_lp_c32 lp_gain_output lp_out 3.3e-5 $ C32
+r_lp_r127 lp_out lp_peak_wiper 2.2e3 $ R127
+r_lp_vr22u lp_out lp_peak_wiper 9.9999e3 $ VR22
+r_lp_vr22l lp_peak_wiper 0 1e-1 $ VR22
+r_lp_r94 lp_fc lp_control_minus 1e5 $ R94
+r_lp_r95 lp_sum 0 1e4 $ R95
+r_lp_r97 lp_control_minus 0 4.7e3 $ R97
+x_lp_ic12_b lp_sum lp_control_minus lp_fc vp vn OA4558 $ IC12.b
+r_lp_vr21u vp lp_cutoff_wiper 1.0000000000582077e-1 $ VR21
+r_lp_vr21l lp_cutoff_wiper vn 9.99999e4 $ VR21
+r_lp_r129 lp_cutoff_wiper lp_sum 4.7e5 $ R129
+r_lp_vr8u vp lp_trim_wiper 4.83984375e4 $ VR8
+r_lp_vr8l lp_trim_wiper vn 5.16015625e4 $ VR8
+r_lp_r128 lp_trim_wiper lp_sum 1e6 $ R128
+r_lp_vr24u lp_eg lp_eg_wiper 9.99999e4 $ VR24
+r_lp_vr24l lp_eg_wiper 0 1e-1 $ VR24
+r_lp_r130 lp_eg_wiper lp_sum 1e5 $ R130
+r_lp_vr23u to_vcf lp_mg_wiper 9.99999e4 $ VR23
+r_lp_vr23l lp_mg_wiper 0 1e-1 $ VR23
+r_lp_r131 lp_mg_wiper lp_sum 1e5 $ R131
+r_lp_j21_normal eg2_vcf lp_eg 1e-1 $ J21.normal
+r_lp_ic10_r1 lp_fc lp_ic10_b1 4.7e4 $ R1
+r_lp_ic10_r2 lp_ic10_b1 lp_p2 6.8e2 $ R2
+r_lp_ic10_r3 vp lp_ic10_bias 4.7e5 $ R3
+q_lp_ic10_q1 lp_ic10_b1 lp_ic10_bias lp_ic10_unused_emitter Q2SC1623 $ Q1
+q_lp_ic10_q2 lp_input lp_ic10_bias lp_p4 Q2SC1623 $ Q2
+q_lp_ic10_q3 lp_p4 lp_ic10_bias lp_p5 Q2SC1623 $ Q3
+r_lp_ic10_r4 vp lp_ic10_drain 1e4 $ R4
+j_lp_ic10_q4 lp_ic10_drain lp_p5 lp_ic10_source J2SK94 $ Q4
+q_lp_ic10_q5 lp_buffer lp_ic10_drain vp Q2SA812 $ Q5
+r_lp_ic10_r5 lp_ic10_source lp_buffer 8.2e2 $ R5
+r_lp_ic10_r6 lp_ic10_source filter_negative 1e4 $ R6
+r_vca_r123 lp_out vca_collector 6.2e3 $ R123
+r_vca_r121 vca_collector 0 2.2e2 $ R121
+q_vca_q19 vca_collector vca_base vca_emitter Q2SC945 $ Q19
+x_vca_ic11_b 0 vca_sum vca_output_drive vp vn OA4558 $ IC11.b
+d_vca_d22 initial vca_control D1S1555 $ D22
+r_vca_r124 vca_control vca_base 1e6 $ R124
+r_vca_r125 eg2_vca vca_control 1e5 $ R125
+r_vca_r122 vca_control 0 1e6 $ R122
+r_vca_r120 vca_emitter 0 1e5 $ R120
+c_vca_c35 vca_sum vca_emitter 1e-5 $ C35
+r_vca_r118 vca_output_drive vca_sum 1.8e5 $ R118
+c_vca_c34 vca_output_drive vca_sum 1e-10 $ C34
+c_vca_c33 vca_output_drive vca_output_terminal 1e-6 $ C33
+r_vca_r119 vca_output_terminal vca_volume_top 1e3 $ R119
+r_vca_volume_unnumberedu vca_volume_top signal_output 9e3 $ VOLUME_UNNUMBERED
+r_vca_volume_unnumberedl signal_output 0 1e3 $ VOLUME_UNNUMBERED
+r_vca_r42 signal_output 0 4.7e3 $ R42
+r_vca_r47 signal_output 0 4.7e3 $ R47
+r_eg1_r158 vp eg1_trigger_pullup 2.2e5 $ R158
+d_eg1_d24 eg1_trigger_pullup eg1_trigger D1S1555 $ D24
+d_eg1_d23 eg1_trigger_pullup eg1_trigger_diode D1S1555 $ D23
+q_eg1_q20 eg1_trigger_collector eg1_trigger_base 0 Q2SC1685S $ Q20
+r_eg1_r157 eg1_trigger_diode eg1_trigger_base 1e5 $ R157
+r_eg1_r156 eg1_trigger_base 0 3.3e4 $ R156
+r_eg1_r155 vp eg1_trigger_collector 2.2e3 $ R155
+r_eg1_vr27 eg1_trigger_collector eg1_delay_cap_terminal 1e-1 $ VR27
+d_eg1_d25 eg1_delay_cap_terminal eg1_trigger_collector D1S1555 $ D25
+r_eg1_r194 eg1_delay_cap_terminal eg1_delay_cap 3.3e3 $ R194
+c_eg1_c39 eg1_delay_cap 0 6.8e-6 $ C39
+r_eg1_r167 eg1_delay_cap_terminal eg1_delay_gate 1e6 $ R167
+r_eg1_r166 eg1_delay_gate eg1_control 1e7 $ R166
+x_eg1_ic19 eg1_control vp eg1_first 0 eg1_control eg1_delay_gate 0 eg1_first eg1_attack_terminal eg1_control eg1_release_terminal eg1_env eg1_first vp CD4007 $ IC19
+r_eg1_r159 vp eg1_release_reference 1e3 $ R159
+r_eg1_r160 eg1_release_reference 0 2e3 $ R160
+r_eg1_vr29 eg1_release_reference eg1_release_terminal 1e-1 $ VR29
+r_eg1_vr28 eg1_attack_terminal 0 1e-1 $ VR28
+c_eg1_c38 eg1_env 0 3.3e-6 $ C38
+x_eg1_ic18_a eg1_env eg1_buffer eg1_buffer vp vn OATL082 $ IC18.a
+x_eg1_ic18_b 0 eg1_negative_sum eg1_negative vp vn OATL082 $ IC18.b
+r_eg1_r163 eg1_buffer eg1_negative_sum 2e4 $ R163
+r_eg1_r162 eg1_negative eg1_negative_sum 1.5e4 $ R162
+r_eg1_r164 eg1_buffer eg1_reverse 2.7e3 $ R164
+r_eg1_r165 eg1_reverse 0 2.7e3 $ R165
+r_eg1_j20_normal eg2_trigger eg1_trigger 1e-1 $ J20.normal
+r_eg1_r1 eg1_negative eg1_vco 1e3 $ R1
+r_eg1_r2 eg1_vco 0 2e3 $ R2
+r_eg1_r19 eg1_negative eg1_j12 1e3 $ R19
+r_eg1_r18 vp eg1_j12 2e3 $ R18
+r_eg1_r20 eg1_negative eg1_mvca 1e4 $ R20
+r_eg1_r21 vp eg1_mvca 2e4 $ R21
+r_eg2_r193 vp eg2_trigger_pullup 2.2e5 $ R193
+r_eg2_r187 eg2_trigger_diode eg2_trigger_base 1e5 $ R187
+r_eg2_r186 eg2_trigger_base 0 3.3e4 $ R186
+r_eg2_r185 vp eg2_trigger_collector 1e4 $ R185
+d_eg2_d31 eg2_trigger_pullup eg2_trigger D1S1555 $ D31
+d_eg2_d27 eg2_trigger_pullup eg2_trigger_diode D1S1555 $ D27
+q_eg2_q22 eg2_trigger_collector eg2_trigger_base 0 Q2SC1685S $ Q22
+x_eg2_ic23_a eg2_trigger_collector eg2_hold_charge vp 0 CD4069 $ IC23.a
+x_eg2_ic23_b eg2_hold_first_gate eg2_hold_first_drive vp 0 CD4069 $ IC23.b
+x_eg2_ic23_c eg2_hold_second_gate eg2_hold_logic vp 0 CD4069 $ IC23.c
+x_eg2_ic23_d eg2_hold_logic eg2_decay_gate vp 0 CD4069 $ IC23.d
+x_eg2_ic23_e eg2_attack_gate_input eg2_attack_gate vp 0 CD4069 $ IC23.e
+x_eg2_ic23_f eg2_trigger_pulse eg2_trigger_pulse_inverted vp 0 CD4069 $ IC23.f
+r_eg2_vr34 eg2_hold_charge eg2_hold_cap 1e-1 $ VR34
+c_eg2_c42 eg2_hold_cap 0 1e-5 $ C42
+d_eg2_d30 eg2_hold_cap eg2_hold_charge D1S1555 $ D30
+d_eg2_d28 eg2_trigger_ac eg2_trigger_pulse D1S1555 $ D28
+d_eg2_d29 eg2_hold_second_gate eg2_trigger_pulse_inverted D1S1555 $ D29
+r_eg2_r190 eg2_hold_cap eg2_hold_first_gate 1e6 $ R190
+r_eg2_r188 eg2_hold_first_gate eg2_hold_logic 1e7 $ R188
+r_eg2_r189 eg2_hold_first_drive eg2_hold_second_gate 1e5 $ R189
+c_eg2_c43 eg2_trigger_collector eg2_trigger_ac 2.2e-8 $ C43
+r_eg2_r191 eg2_trigger_ac 0 1e6 $ R191
+r_eg2_r192 eg2_trigger_pulse 0 1e6 $ R192
+r_eg2_r180 vp eg2_attack_reference 4.7e2 $ R180
+r_eg2_r179 eg2_attack_reference 0 6.8e2 $ R179
+r_eg2_vr33 eg2_attack_reference eg2_attack_terminal 1e-1 $ VR33
+r_eg2_r169 vp eg2_sustain_top 4.3e4 $ R169
+r_eg2_r168 eg2_sustain_top 0 2.7e3 $ R168
+r_eg2_vr31_sustainu eg2_sustain_top eg2_sustain_wiper 1.000000000003638e-1 $ VR31.SUSTAIN
+r_eg2_vr31_sustainl eg2_sustain_wiper 0 9.9999e3 $ VR31.SUSTAIN
+r_eg2_r178 eg2_decay_source eg2_decay_top 1e3 $ R178
+r_eg2_vr32 eg2_decay_top eg2_sustain_wiper 1e-1 $ VR32
+r_eg2_vr31_release eg2_env eg2_release_sink 1e-1 $ VR31.RELEASE
+c_eg2_c40 eg2_env 0 6.8e-6 $ C40
+x_eg2_ic22 vp vp eg2_decay_gate eg2_decay_source eg2_shared eg2_hold_logic 0 eg2_release_sink eg2_shared eg2_attack_gate eg2_attack_terminal eg2_env vp vp CD4007 $ IC22
+x_eg2_ic21 eg2_env eg2_vca eg2_vca vp vn OATL081 $ IC21
+q_eg2_q21 eg2_comparator_collector eg2_comparator_base 0 Q2SC1685S $ Q21
+r_eg2_r181 eg2_vca eg2_comparator_base 4.3e4 $ R181
+r_eg2_r176 eg2_comparator_base vn 1.5e5 $ R176
+r_eg2_r182 eg2_comparator_base eg2_attack_gate 1e5 $ R182
+r_eg2_r184 vp eg2_comparator_collector 1e5 $ R184
+r_eg2_r200 eg2_comparator_collector eg2_c41_top 4.7e4 $ R200
+r_eg2_r183 eg2_c41_top eg2_attack_gate_input 1e5 $ R183
+c_eg2_c41 eg2_c41_top eg2_decay_gate 3.3e-9 $ C41
+d_eg2_d26 eg2_c41_top eg2_decay_gate D1S1555 $ D26
+x_eg2_ic20_a eg2_positive eg2_sum eg2_reverse_drive vp vn OA4558 $ IC20.a
+x_eg2_ic20_b 0 eg2_vcf_sum eg2_vcf_drive vp vn OA4558 $ IC20.b
+r_eg2_r171 eg2_sustain_wiper eg2_positive 1e5 $ R171
+r_eg2_r172 eg2_positive 0 1e5 $ R172
+r_eg2_r177 eg2_vca eg2_sum 1e5 $ R177
+r_eg2_r173 eg2_reverse_drive eg2_sum 1e5 $ R173
+r_eg2_r174 eg2_reverse_drive eg2_vcf_sum 1e4 $ R174
+r_eg2_r175 eg2_vcf_drive eg2_vcf_sum 1e4 $ R175
+r_eg2_r161 eg2_vcf_drive eg2_vcf 1e3 $ R161
+r_eg2_r170 eg2_reverse_drive eg2_reverse 1e3 $ R170
+r_eg2_j27_normal keyboard_normal_trigger eg2_trigger 1e-1 $ J27.normal
+j_mg_q17 mg_shape_top mg_gate17 mg_rate_feed J2SK30AO $ Q17
+j_mg_q18 mg_rate_feed mg_gate18 mg_shape_bottom J2SK30AO $ Q18
+x_mg_ic14 0 mg_integration_sum mg_triangle_drive vp vn OATL081 $ IC14
+x_mg_ic15_a mg_schmitt_plus 0 mg_square_drive vp vn OA4558 $ IC15.a
+x_mg_ic15_b 0 mg_square_drive mg_inverted_square vp vn OA4558 $ IC15.b
+r_mg_vr26u mg_shape_top mg_integration_sum 5e5 $ VR26
+r_mg_vr26l mg_integration_sum mg_shape_bottom 5e5 $ VR26
+c_mg_c22 mg_integration_sum mg_triangle_drive 1e-7 $ C22
+r_mg_r149 mg_triangle_drive mg_schmitt_plus 2e4 $ R149
+r_mg_r150 mg_square_drive mg_schmitt_plus 1e5 $ R150
+r_mg_r151 mg_inverted_square mg_gate17 1e7 $ R151
+r_mg_r153 mg_square_drive mg_gate18 1e7 $ R153
+r_mg_r147 mg_square_drive mg_rate_high 2.2e3 $ R147
+r_mg_vr25u mg_rate_high mg_rate_wiper 5e3 $ VR25
+r_mg_vr25l mg_rate_wiper mg_rate_low 5e3 $ VR25
+r_mg_r148 mg_rate_low 0 4.8e1 $ R148
+r_mg_r154 mg_rate_wiper mg_rate_feed 8.2e3 $ R154
+r_mg_r144 mg_triangle_drive mg_triangle 1e3 $ R144
+d_mg_d14 mg_square_drive mg_pulse_diode D1S1555 $ D14
+d_mg_led1 mg_led_anode vn DLED $ LED1
+r_mg_r145 mg_pulse_diode mg_pulse 4.3e3 $ R145
+r_mg_r146 mg_pulse 0 2.7e3 $ R146
+r_mg_r152 mg_inverted_square mg_led_anode 4.7e3 $ R152
+r_noise_r31 vp noise_supply 1e5 $ R31
+c_noise_c5 noise_supply 0 9.999999999999999e-6 $ C5
+r_noise_r32 noise_supply noise_emitter 1e6 $ R32
+q_noise_tr3 noise_unused_collector 0 noise_emitter Q2SC644R $ TR3
+r_noise_helper_collector_anchor noise_unused_collector 0 1e15 $ HELPER.collector_anchor
+d_noise_helper_avalanche noise_junction noise_emitter DAVALANCHE $ HELPER.avalanche
+c_noise_c6 noise_emitter noise_base 1e-6 $ C6
+q_noise_tr2 noise_collector noise_base 0 Q2SC1685S $ TR2
+r_noise_r34 vp noise_collector 4.7e3 $ R34
+r_noise_r33 noise_collector noise_base 2.2e6 $ R33
+c_noise_c7 noise_collector noise_base 4.7e-11 $ C7
+c_noise_c8 noise_collector noise_ac 9.999999999999999e-6 $ C8
+r_noise_r36 noise_ac noise_white_sum 1e4 $ R36
+r_noise_vr3 noise_white_drive noise_white_sum 7.625066394028127e4 $ VR3
+x_noise_ic4_b 0 noise_white_sum noise_white_drive vp vn OA4558 $ IC4.b
+r_noise_r37 noise_white_drive white 1e3 $ R37
+r_noise_r35 noise_white_drive noise_pink_sum 6.8e3 $ R35
+x_noise_ic4_a 0 noise_pink_sum noise_pink_drive vp vn OA4558 $ IC4.a
+r_noise_r28 noise_pink_drive noise_pink_sum 2.2e5 $ R28
+c_noise_c2 noise_pink_drive noise_pink_sum 2.2000000000000002e-8 $ C2
+r_noise_r30 noise_pink_drive pink 1e3 $ R30
+c_noise_c3 vp 0 9.999999999999999e-5 $ C3
+c_noise_c4 0 vn 9.999999999999999e-5 $ C4
+r_sh_r10 sh_input 0 1e5 $ R10
+r_sh_r5 sh_input sh_buffer_input 1e4 $ R5
+x_sh_ic2_a sh_buffer_input sh_buffer sh_buffer vp vn OA4558 $ IC2.a
+r_sh_r4 sh_buffer sh_source 4.7e2 $ R4
+r_sh_r3 sh_source sh_gate 1e6 $ R3
+j_sh_f1 sh_source sh_gate sh_storage J2SK30AGR $ F1
+d_sh_d1 sh_gate sh_clock_drive D1S1555 $ D1
+x_sh_ic1 sh_storage sh_buffered sh_buffered vp vn sh_null1 sh_null5 CA3140_NULL $ IC1
+c_sh_c1 sh_storage 0 1.0000000000000001e-7 $ C1
+r_sh_vr1u sh_null1 sh_null_wiper 6.71875e3 $ VR1
+r_sh_vr1l sh_null_wiper sh_null5 3.28125e3 $ VR1
+r_sh_r11 sh_null_wiper vn 1e3 $ R11
+r_sh_r7 sh_buffered sh_output 1e3 $ R7
+r_sh_r38 vp sh_clock 2.2e5 $ R38
+r_sh_r13 sh_clock 0 1e5 $ R13
+r_sh_r8 sh_clock sh_comparator_plus 1e4 $ R8
+r_sh_r6 vp sh_clock_reference 1e4 $ R6
+r_sh_r9 sh_clock_reference 0 1e3 $ R9
+x_sh_ic2_b sh_comparator_plus sh_clock_reference sh_clock_drive vp vn OA4558 $ IC2.b
+r_mvca_r17 mvca_input mvca_first_sum 1e5 $ R17
+r_mvca_r15 mvca_first_drive mvca_first_sum 7.5e4 $ R15
+r_mvca_r16 mvca_first_plus 0 4.7e4 $ R16
+x_mvca_ic3_a mvca_first_plus mvca_first_sum mvca_first_drive vp vn OA4558 $ IC3.a
+x_mvca_ic3_b 0 mvca_second_sum mvca_drive vp vn OA4558 $ IC3.b
+r_mvca_r14 mvca_second_sum mvca_feedback 2.2e3 $ R14
+r_mvca_r12 mvca_drive mvca_feedback 1e4 $ R12
+r_mvca_vr2 mvca_drive mvca_feedback 7.90625e3 $ VR2
+r_mvca_r23 mvca_drive mvca_output 4.7e2 $ R23
+x_mvca_photo vp mvca_led_cathode mvca_first_drive mvca_second_sum HTV_PHOTO $ PHOTO
+r_mvca_r22 eg1_mvca mvca_base 1e4 $ R22
+r_mvca_r25 mvca_base 0 1e5 $ R25
+r_mvca_r26 mvca_emitter 0 1e3 $ R26
+r_mvca_r27 mvca_emitter vn 3.3e4 $ R27
+r_mvca_r24 mvca_led_cathode mvca_collector 1e3 $ R24
+q_mvca_tr1 mvca_collector mvca_base mvca_emitter Q2SC1685S $ TR1
+d_mvca_d2 0 mvca_base D1S1555 $ D2
+r_wheel_wheel_upper_half vp 0 5e3 $ WHEEL.upper_half
+r_wheel_wheel_loweru 0 wheel 1.000000000003638e-1 $ WHEEL.lower
+r_wheel_wheel_lowerl wheel vn 4.9999e3 $ WHEEL.lower
+r_wheel_helper_button_anchor button 0 1e15 $ HELPER.button_anchor
+v_note_key key_pressed 0 PWL(0 5 10u 5 20u 0 1.000000000000e1 0 1.000001000000e1 5 1.050000000000e1 5 1.050001000000e1 0)
+v_noise_series noise_junction 0 PWL(
++ 0.00000000000000000e0 -2.58004816800823074e-3
++ 5.20833333333333316e-6 -2.37914698145567927e-3
++ 1.04166666666666663e-5 -2.06691069613326554e-3
++ 1.56250000000000003e-5 -1.89568589544129428e-3
++ 2.08333333333333326e-5 -1.98971362593112306e-3
++ 2.60416666666666683e-5 -2.29115215820242628e-3
++ 3.12500000000000007e-5 -2.60109455933312883e-3
++ 3.64583333333333364e-5 -2.68904175138960297e-3
++ 4.16666666666666653e-5 -2.41783517671403459e-3
++ 4.68750000000000010e-5 -1.82761778307652389e-3
++ 5.20833333333333367e-5 -1.13416552749275187e-3
++ 5.72916666666666656e-5 -6.38356191037544153e-4
++ 6.25000000000000013e-5 -5.90936346347400760e-4
++ 6.77083333333333302e-5 -1.07293059148284679e-3
++ 7.29166666666666727e-5 -1.94341466935294316e-3
++ 7.81250000000000016e-5 -2.87769114045689691e-3
++ 8.33333333333333306e-5 -3.48169006020027701e-3
++ 8.85416666666666730e-5 -3.43966709587031428e-3
++ 9.37500000000000020e-5 -2.63387529326477958e-3
++ 9.89583333333333309e-5 -1.18824107144372467e-3
++ 1.04166666666666673e-4 5.79256542536287920e-4
++ 1.09375000000000002e-4 2.27383773498298063e-3
++ 1.14583333333333331e-4 3.56582637089012658e-3
++ 1.19791666666666660e-4 4.30400855501172734e-3
++ 1.25000000000000003e-4 4.55101331929208021e-3
++ 1.30208333333333332e-4 4.52923326679355483e-3
++ 1.35416666666666660e-4 4.50723513557112904e-3
++ 1.40624999999999989e-4 4.67229177887551039e-3
++ 1.45833333333333345e-4 5.03686453720713669e-3
++ 1.51041666666666674e-4 5.41782630460812577e-3
++ 1.56250000000000003e-4 5.50054847038078127e-3
++ 1.61458333333333332e-4 4.96282435953389594e-3
++ 1.66666666666666661e-4 3.61244929552340024e-3
++ 1.71874999999999990e-4 1.48654782115591687e-3
++ 1.77083333333333346e-4 -1.12764968108888439e-3
++ 1.82291666666666675e-4 -3.76166722850153432e-3
++ 1.87500000000000004e-4 -5.89952461169621946e-3
++ 1.92708333333333333e-4 -7.12567322640996013e-3
++ 1.97916666666666662e-4 -7.23528005566834859e-3
++ 2.03124999999999991e-4 -6.27588376632655376e-3
++ 2.08333333333333347e-4 -4.50937650601215129e-3
++ 2.13541666666666676e-4 -2.31695079424064669e-3
++ 2.18750000000000005e-4 -8.87735793811124483e-5
++ 2.23958333333333333e-4 1.86614195479783886e-3
++ 2.29166666666666662e-4 3.35839109183076268e-3
++ 2.34374999999999991e-4 4.30181436869675644e-3
++ 2.39583333333333320e-4 4.67036056365607421e-3
++ 2.44791666666666649e-4 4.46196895221780219e-3
++ 2.50000000000000005e-4 3.69261830244615704e-3
++ 2.55208333333333307e-4 2.42525362904646470e-3
++ 2.60416666666666663e-4 8.09547614496711199e-4
++ 2.65625000000000019e-4 -9.00597929527230303e-4
++ 2.70833333333333321e-4 -2.37357270942570526e-3
++ 2.76041666666666677e-4 -3.27656509672028451e-3
++ 2.81249999999999979e-4 -3.38307919101105397e-3
++ 2.86458333333333335e-4 -2.66813182847137507e-3
++ 2.91666666666666691e-4 -1.34048763230373109e-3
++ 2.96874999999999993e-4 2.12712187379932445e-4
++ 3.02083333333333349e-4 1.55179133330142667e-3
++ 3.07291666666666650e-4 2.33237430901238069e-3
++ 3.12500000000000007e-4 2.41381161679901125e-3
++ 3.17708333333333308e-4 1.88654998861069890e-3
++ 3.22916666666666664e-4 1.01058864859604036e-3
++ 3.28125000000000020e-4 9.23481642874010973e-5
++ 3.33333333333333322e-4 -6.45854715321432689e-4
++ 3.38541666666666678e-4 -1.14690803149502456e-3
++ 3.43749999999999980e-4 -1.51801158720668529e-3
++ 3.48958333333333336e-4 -1.95112726110067925e-3
++ 3.54166666666666692e-4 -2.60401111684063725e-3
++ 3.59374999999999994e-4 -3.49803089933446200e-3
++ 3.64583333333333350e-4 -4.47851963854475899e-3
++ 3.69791666666666652e-4 -5.25797739250014051e-3
++ 3.75000000000000008e-4 -5.52349042783235183e-3
++ 3.80208333333333310e-4 -5.06426014192553828e-3
++ 3.85416666666666666e-4 -3.86733939403777899e-3
++ 3.90625000000000022e-4 -2.14077450745363057e-3
++ 3.95833333333333324e-4 -2.55397233636032810e-4
++ 4.01041666666666680e-4 1.37035460482787079e-3
++ 4.06249999999999981e-4 2.40169270589384856e-3
++ 4.11458333333333337e-4 2.68663452803449658e-3
++ 4.16666666666666693e-4 2.28700427312524121e-3
++ 4.21874999999999995e-4 1.43431491328682411e-3
++ 4.27083333333333351e-4 4.30025698705291978e-4
++ 4.32291666666666653e-4 -4.67972866909081343e-4
++ 4.37500000000000009e-4 -1.12526013070412276e-3
++ 4.42708333333333311e-4 -1.54837427240290767e-3
++ 4.47916666666666667e-4 -1.83701527542808832e-3
++ 4.53125000000000023e-4 -2.09544555933875460e-3
++ 4.58333333333333325e-4 -2.34936597898063957e-3
++ 4.63541666666666681e-4 -2.50500536962822542e-3
++ 4.68749999999999983e-4 -2.37037757462496123e-3
++ 4.73958333333333339e-4 -1.73649456589608270e-3
++ 4.79166666666666641e-4 -4.89637567956729730e-4
++ 4.84374999999999997e-4 1.29391947999833875e-3
++ 4.89583333333333298e-4 3.31152723052021650e-3
++ 4.94791666666666709e-4 5.08145027392578347e-3
++ 5.00000000000000010e-4 6.07280229662564373e-3
++ 5.05208333333333312e-4 5.87829230658974602e-3
++ 5.10416666666666614e-4 4.36868524688950252e-3
++ 5.15625000000000024e-4 1.77054003293121973e-3
++ 5.20833333333333326e-4 -1.37013160522701598e-3
++ 5.26041666666666628e-4 -4.33508485307059713e-3
++ 5.31250000000000038e-4 -6.44555610054159660e-3
++ 5.36458333333333340e-4 -7.26775806454603608e-3
++ 5.41666666666666642e-4 -6.73805391488852684e-3
++ 5.46875000000000052e-4 -5.16324368479898800e-3
++ 5.52083333333333354e-4 -3.09473145284835938e-3
++ 5.57291666666666656e-4 -1.12359536411583711e-3
++ 5.62499999999999957e-4 3.24445316270666640e-4
++ 5.67708333333333368e-4 1.11538645397063854e-3
++ 5.72916666666666670e-4 1.41205683845048945e-3
++ 5.78124999999999971e-4 1.56404241748564336e-3
++ 5.83333333333333382e-4 1.93365063075560993e-3
++ 5.88541666666666683e-4 2.73312134340326050e-3
++ 5.93749999999999985e-4 3.93428891677830451e-3
++ 5.98958333333333287e-4 5.28438553123896770e-3
++ 6.04166666666666697e-4 6.41357617609624939e-3
++ 6.09374999999999999e-4 6.98065979567020697e-3
++ 6.14583333333333301e-4 6.79797298445955489e-3
++ 6.19791666666666711e-4 5.88192270439463066e-3
++ 6.25000000000000013e-4 4.41877341048662556e-3
++ 6.30208333333333315e-4 2.67663291406420450e-3
++ 6.35416666666666617e-4 9.10462027231098031e-4
++ 6.40625000000000027e-4 -7.01415790345518569e-4
++ 6.45833333333333329e-4 -2.07295808753201003e-3
++ 6.51041666666666631e-4 -3.18391678862544551e-3
++ 6.56250000000000041e-4 -4.03504736564139037e-3
++ 6.61458333333333343e-4 -4.61146047810693550e-3
++ 6.66666666666666644e-4 -4.87397879903565898e-3
++ 6.71874999999999946e-4 -4.78133807266079881e-3
++ 6.77083333333333356e-4 -4.32350875939896406e-3
++ 6.82291666666666658e-4 -3.54690456140914273e-3
++ 6.87499999999999960e-4 -2.55750318291248554e-3
++ 6.92708333333333370e-4 -1.49590395625283064e-3
++ 6.97916666666666672e-4 -5.03167298294787094e-4
++ 7.03124999999999974e-4 3.07141396208586589e-4
++ 7.08333333333333384e-4 8.63192190208870395e-4
++ 7.13541666666666686e-4 1.13103637604731935e-3
++ 7.18749999999999988e-4 1.10511385772657815e-3
++ 7.23958333333333290e-4 8.07107270996575924e-4
++ 7.29166666666666700e-4 2.94045178767179819e-4
++ 7.34375000000000002e-4 -3.30090221735043201e-4
++ 7.39583333333333304e-4 -9.13360328361293773e-4
++ 7.44791666666666714e-4 -1.27637569743899583e-3
++ 7.50000000000000016e-4 -1.25431309123661956e-3
++ 7.55208333333333317e-4 -7.52993901686829998e-4
++ 7.60416666666666619e-4 1.99543662881231863e-4
++ 7.65625000000000029e-4 1.43079949930470236e-3
++ 7.70833333333333331e-4 2.65095323331066219e-3
++ 7.76041666666666633e-4 3.53345776648336272e-3
++ 7.81250000000000043e-4 3.82744987254591109e-3
++ 7.86458333333333345e-4 3.45518018958977180e-3
++ 7.91666666666666647e-4 2.54916857379516599e-3
++ 7.96874999999999949e-4 1.41143793097221553e-3
++ 8.02083333333333359e-4 4.07046170493606801e-4
++ 8.07291666666666661e-4 -1.70235901918692589e-4
++ 8.12499999999999963e-4 -2.03453412061373309e-4
++ 8.17708333333333373e-4 2.15913781292983493e-4
++ 8.22916666666666675e-4 8.41049614169961705e-4
++ 8.28124999999999977e-4 1.38041120511507142e-3
++ 8.33333333333333387e-4 1.61749080977046560e-3
++ 8.38541666666666689e-4 1.48788363154504647e-3
++ 8.43749999999999990e-4 1.07870483534955666e-3
++ 8.48958333333333292e-4 5.55441580690798340e-4
++ 8.54166666666666703e-4 5.32181504184089409e-5
++ 8.59375000000000004e-4 -4.12340989280662678e-4
++ 8.64583333333333306e-4 -9.66499638774889324e-4
++ 8.69791666666666716e-4 -1.81423932145485843e-3
++ 8.75000000000000018e-4 -3.11660159105338038e-3
++ 8.80208333333333320e-4 -4.86094031489568614e-3
++ 8.85416666666666622e-4 -6.79365748055363403e-3
++ 8.90625000000000032e-4 -8.45525848001676614e-3
++ 8.95833333333333334e-4 -9.31622544972568814e-3
++ 9.01041666666666636e-4 -8.96673708389161481e-3
++ 9.06250000000000046e-4 -7.28646264587822206e-3
++ 9.11458333333333348e-4 -4.52327252075454458e-3
++ 9.16666666666666650e-4 -1.24234456069593894e-3
++ 9.21874999999999951e-4 1.84281538115764541e-3
++ 9.27083333333333362e-4 4.10196064276156271e-3
++ 9.32291666666666663e-4 5.19517207822435545e-3
++ 9.37499999999999965e-4 5.17203265029990769e-3
++ 9.42708333333333376e-4 4.42958351087122983e-3
++ 9.47916666666666677e-4 3.54589970772473898e-3
++ 9.53124999999999979e-4 3.05178646161874834e-3
++ 9.58333333333333281e-4 3.23227188429094005e-3
++ 9.63541666666666691e-4 4.03266120061010827e-3
++ 9.68749999999999993e-4 5.09858840242155293e-3
++ 9.73958333333333295e-4 5.92988764935566213e-3
++ 9.79166666666666597e-4 6.07900223880442330e-3
++ 9.84375000000000007e-4 5.31485233028917113e-3
++ 9.89583333333333417e-4 3.69432703706530771e-3
++ 9.94791666666666611e-4 1.52587293992044177e-3
++ 1.00000000000000002e-3 -7.48336210954387367e-4
++ 1.00520833333333343e-3 -2.70223004971047913e-3
++ 1.01041666666666662e-3 -4.04528151517268703e-3
++ 1.01562500000000003e-3 -4.67551096374606463e-3
++ 1.02083333333333323e-3 -4.66011238303928096e-3
++ 1.02604166666666664e-3 -4.16701589894924451e-3
++ 1.03125000000000005e-3 -3.38805205764658619e-3
++ 1.03645833333333324e-3 -2.48932950401898299e-3
++ 1.04166666666666665e-3 -1.60154002224147736e-3
++ 1.04687500000000006e-3 -8.37108871938826949e-4
++ 1.05208333333333326e-3 -3.05991922907563392e-4
++ 1.05729166666666667e-3 -1.07099744901214034e-4
++ 1.06250000000000008e-3 -2.96939165681060584e-4
++ 1.06770833333333327e-3 -8.52277268214672069e-4
++ 1.07291666666666668e-3 -1.64984167775028816e-3
++ 1.07812500000000009e-3 -2.48557639451693190e-3
++ 1.08333333333333328e-3 -3.13668555745929591e-3
++ 1.08854166666666669e-3 -3.44105129224357145e-3
++ 1.09375000000000010e-3 -3.35907642789260146e-3
++ 1.09895833333333330e-3 -2.98814412260358644e-3
++ 1.10416666666666671e-3 -2.51529622604534323e-3
++ 1.10937499999999990e-3 -2.12480116407413313e-3
++ 1.11458333333333331e-3 -1.90148142004768479e-3
++ 1.11979166666666672e-3 -1.77774641438528365e-3
++ 1.12499999999999991e-3 -1.55416965218473503e-3
++ 1.13020833333333333e-3 -9.90435884542308987e-4
++ 1.13541666666666674e-3 6.95426782014191568e-5
++ 1.14062499999999993e-3 1.59540304512581694e-3
++ 1.14583333333333334e-3 3.34093850254722031e-3
++ 1.15104166666666675e-3 4.90693674290515643e-3
++ 1.15624999999999994e-3 5.87389178443032713e-3
++ 1.16145833333333335e-3 5.95391829513920810e-3
++ 1.16666666666666676e-3 5.10218569833864599e-3
++ 1.17187499999999996e-3 3.54242076448210231e-3
++ 1.17708333333333337e-3 1.69585413451492448e-3
++ 1.18229166666666656e-3 4.47401010085949296e-5
++ 1.18749999999999997e-3 -1.02034382709904870e-3
++ 1.19270833333333338e-3 -1.31232442991678741e-3
++ 1.19791666666666657e-3 -8.79083465302678778e-4
++ 1.20312499999999998e-3 4.94203746844060308e-5
++ 1.20833333333333339e-3 1.16984555710578954e-3
++ 1.21354166666666659e-3 2.22236851860833440e-3
++ 1.21875000000000000e-3 3.06927797554463902e-3
++ 1.22395833333333341e-3 3.70371131645884366e-3
++ 1.22916666666666660e-3 4.19510512363949119e-3
++ 1.23437500000000001e-3 4.60891445118058463e-3
++ 1.23958333333333342e-3 4.94653822262069824e-3
++ 1.24479166666666662e-3 5.13575630658926439e-3
++ 1.25000000000000003e-3 5.06603120833895061e-3
++ 1.25520833333333344e-3 4.64503900253820066e-3
++ 1.26041666666666663e-3 3.85050318680981189e-3
++ 1.26562500000000004e-3 2.74799473243050483e-3
++ 1.27083333333333323e-3 1.46860596270414904e-3
++ 1.27604166666666664e-3 1.63282393823751008e-4
++ 1.28125000000000005e-3 -1.04250718210508451e-3
++ 1.28645833333333325e-3 -2.07032371188964120e-3
++ 1.29166666666666666e-3 -2.87989523508934723e-3
++ 1.29687500000000007e-3 -3.44888186216790868e-3
++ 1.30208333333333326e-3 -3.75814503171589993e-3
++ 1.30729166666666667e-3 -3.79592414405802202e-3
++ 1.31250000000000008e-3 -3.58350083765779804e-3
++ 1.31770833333333327e-3 -3.20460094460850616e-3
++ 1.32291666666666669e-3 -2.81477504525201420e-3
++ 1.32812500000000010e-3 -2.60877783520998413e-3
++ 1.33333333333333329e-3 -2.74827392584055469e-3
++ 1.33854166666666670e-3 -3.27249715498186336e-3
++ 1.34374999999999989e-3 -4.03629987055244971e-3
++ 1.34895833333333330e-3 -4.72175464219988690e-3
++ 1.35416666666666671e-3 -4.93804958138834710e-3
++ 1.35937499999999991e-3 -4.38087503835384983e-3
++ 1.36458333333333332e-3 -2.98823987316944534e-3
++ 1.36979166666666673e-3 -1.02291668306590746e-3
++ 1.37499999999999992e-3 9.68083733794747304e-4
++ 1.38020833333333333e-3 2.31953209913837027e-3
++ 1.38541666666666674e-3 2.49201345623853996e-3
++ 1.39062499999999993e-3 1.30196737955302986e-3
++ 1.39583333333333334e-3 -9.59855919197520635e-4
++ 1.40104166666666675e-3 -3.57584092437426577e-3
++ 1.40624999999999995e-3 -5.61272537106016073e-3
++ 1.41145833333333336e-3 -6.23591242036652428e-3
++ 1.41666666666666677e-3 -5.01010299496191646e-3
++ 1.42187499999999996e-3 -2.07120902627139485e-3
++ 1.42708333333333337e-3 1.89608004753918143e-3
++ 1.43229166666666657e-3 5.87819400944354468e-3
++ 1.43749999999999998e-3 8.87062121107753607e-3
++ 1.44270833333333339e-3 1.02066010325040681e-2
++ 1.44791666666666658e-3 9.75970743403360187e-3
++ 1.45312499999999999e-3 7.94900869740433787e-3
++ 1.45833333333333340e-3 5.55003421878917397e-3
++ 1.46354166666666659e-3 3.39208181481281783e-3
++ 1.46875000000000000e-3 2.06019602589336930e-3
++ 1.47395833333333341e-3 1.71421245543609412e-3
++ 1.47916666666666661e-3 2.08994129795549849e-3
++ 1.48437500000000002e-3 2.66560422658517881e-3
++ 1.48958333333333343e-3 2.91138514115706851e-3
++ 1.49479166666666662e-3 2.51487188866789113e-3
++ 1.50000000000000003e-3 1.49389031677793775e-3
++ 1.50520833333333344e-3 1.61738418420095801e-4
++ 1.51041666666666663e-3 -1.02607676240698033e-3
++ 1.51562500000000005e-3 -1.66806445646705916e-3
++ 1.52083333333333324e-3 -1.57439804025115535e-3
++ 1.52604166666666665e-3 -8.26962214548173811e-4
++ 1.53125000000000006e-3 2.71867375409297037e-4
++ 1.53645833333333325e-3 1.32795929633145338e-3
++ 1.54166666666666666e-3 2.00083208909740580e-3
++ 1.54687500000000007e-3 2.10665953804337969e-3
++ 1.55208333333333327e-3 1.64787627951940192e-3
++ 1.55729166666666668e-3 7.75283935475519839e-4
++ 1.56250000000000009e-3 -2.85916555431984252e-4
++ 1.56770833333333328e-3 -1.30687366209878645e-3
++ 1.57291666666666669e-3 -2.09272000835885891e-3
++ 1.57812500000000010e-3 -2.48836222124264273e-3
++ 1.58333333333333329e-3 -2.37744634894701545e-3
++ 1.58854166666666670e-3 -1.69249722464338988e-3
++ 1.59374999999999990e-3 -4.47607930925283189e-4
++ 1.59895833333333331e-3 1.21775224650531085e-3
++ 1.60416666666666672e-3 3.01674157331295731e-3
++ 1.60937499999999991e-3 4.54251188699478052e-3
++ 1.61458333333333332e-3 5.36153337271245631e-3
++ 1.61979166666666673e-3 5.15356553965853979e-3
++ 1.62499999999999993e-3 3.84305391195704929e-3
++ 1.63020833333333334e-3 1.66093078452078484e-3
++ 1.63541666666666675e-3 -9.00718697354631836e-4
++ 1.64062499999999994e-3 -3.23667479061294549e-3
++ 1.64583333333333335e-3 -4.82674315643295739e-3
++ 1.65104166666666676e-3 -5.40553401068854904e-3
++ 1.65624999999999995e-3 -5.03579159464933538e-3
++ 1.66145833333333336e-3 -4.05833525746907529e-3
++ 1.66666666666666677e-3 -2.93698562403782708e-3
++ 1.67187499999999997e-3 -2.06346018814266381e-3
++ 1.67708333333333338e-3 -1.60616128531599657e-3
++ 1.68229166666666657e-3 -1.46327237127270578e-3
++ 1.68749999999999998e-3 -1.34187414095764883e-3
++ 1.69270833333333339e-3 -9.21575309649792242e-4
++ 1.69791666666666658e-3 -2.57296579637259127e-5
++ 1.70312499999999999e-3 1.27421964490383524e-3
++ 1.70833333333333341e-3 2.66399955165239630e-3
++ 1.71354166666666660e-3 3.69779937528387330e-3
++ 1.71875000000000001e-3 3.96678759248949870e-3
++ 1.72395833333333342e-3 3.25520748591661769e-3
++ 1.72916666666666661e-3 1.62520359320212368e-3
++ 1.73437500000000002e-3 -5.94315888129567818e-4
++ 1.73958333333333343e-3 -2.90529034542551723e-3
++ 1.74479166666666663e-3 -4.78816213533861130e-3
++ 1.75000000000000004e-3 -5.84242289460593610e-3
++ 1.75520833333333323e-3 -5.88006577628890931e-3
++ 1.76041666666666664e-3 -4.94982708304160784e-3
++ 1.76562500000000005e-3 -3.29252001607137704e-3
++ 1.77083333333333324e-3 -1.26093851165259905e-3
++ 1.77604166666666665e-3 7.65043616479422280e-4
++ 1.78125000000000006e-3 2.45231498673939086e-3
++ 1.78645833333333326e-3 3.55865970481874334e-3
++ 1.79166666666666667e-3 3.94956142950536430e-3
++ 1.79687500000000008e-3 3.60248585599872318e-3
++ 1.80208333333333327e-3 2.60093818974531203e-3
++ 1.80729166666666668e-3 1.12025623473195200e-3
++ 1.81250000000000009e-3 -5.94458699316652295e-4
++ 1.81770833333333329e-3 -2.26104719763914807e-3
++ 1.82291666666666670e-3 -3.60341434371802593e-3
++ 1.82812500000000011e-3 -4.39935856743796979e-3
++ 1.83333333333333330e-3 -4.51909280727599491e-3
++ 1.83854166666666671e-3 -3.94496850034426784e-3
++ 1.84374999999999990e-3 -2.76988747376252309e-3
++ 1.84895833333333331e-3 -1.17428832232716962e-3
++ 1.85416666666666672e-3 6.08183800988911470e-4
++ 1.85937499999999992e-3 2.33014925788487459e-3
++ 1.86458333333333333e-3 3.76813938409671905e-3
++ 1.86979166666666674e-3 4.75761480676093178e-3
++ 1.87499999999999993e-3 5.22351768758670936e-3
++ 1.88020833333333334e-3 5.19525792736528092e-3
++ 1.88541666666666675e-3 4.80268712289893748e-3
++ 1.89062499999999994e-3 4.24856510477985769e-3
++ 1.89583333333333335e-3 3.76341268418701113e-3
++ 1.90104166666666676e-3 3.55670027546593857e-3
++ 1.90624999999999996e-3 3.77120250920402701e-3
++ 1.91145833333333337e-3 4.44936651213622292e-3
++ 1.91666666666666656e-3 5.52167826279476460e-3
++ 1.92187499999999997e-3 6.81857170494953608e-3
++ 1.92708333333333338e-3 8.10100814102107138e-3
++ 1.93229166666666658e-3 9.10556640592564102e-3
++ 1.93749999999999999e-3 9.59628821083760575e-3
++ 1.94270833333333340e-3 9.41734312140971898e-3
++ 1.94791666666666659e-3 8.53565867664267050e-3
++ 1.95312500000000000e-3 7.05904147727592392e-3
++ 1.95833333333333319e-3 5.22279802194394824e-3
++ 1.96354166666666682e-3 3.34331463570513958e-3
++ 1.96875000000000001e-3 1.74535782826600342e-3
++ 1.97395833333333321e-3 6.75553543775836711e-4
++ 1.97916666666666683e-3 2.28676961945766292e-4
++ 1.98437500000000003e-3 3.19114130939360979e-4
++ 1.98958333333333322e-3 7.12406630779936919e-4
++ 1.99479166666666685e-3 1.10823161547576377e-3
++ 2.00000000000000004e-3 1.24662626536687108e-3
++ 2.00520833333333324e-3 9.97035521858261964e-4
++ 2.01041666666666686e-3 3.93119549267684546e-4
++ 2.01562500000000006e-3 -4.02901420422794123e-4
++ 2.02083333333333325e-3 -1.18886123453472979e-3
++ 2.02604166666666688e-3 -1.82388743606799850e-3
++ 2.03125000000000007e-3 -2.28899823849734729e-3
++ 2.03645833333333326e-3 -2.67412167477492670e-3
++ 2.04166666666666646e-3 -3.09887572969981930e-3
++ 2.04687500000000008e-3 -3.60900879490687288e-3
++ 2.05208333333333328e-3 -4.10547446040128005e-3
++ 2.05729166666666647e-3 -4.35244328810411966e-3
++ 2.06250000000000010e-3 -4.07437835289421735e-3
++ 2.06770833333333329e-3 -3.10248997366599846e-3
++ 2.07291666666666648e-3 -1.50396721741576176e-3
++ 2.07812500000000011e-3 3.77690933178661810e-4
++ 2.08333333333333330e-3 2.00428366195278679e-3
++ 2.08854166666666650e-3 2.82733171710575649e-3
++ 2.09375000000000012e-3 2.50805635890260408e-3
++ 2.09895833333333332e-3 1.07943311564939358e-3
++ 2.10416666666666651e-3 -1.03076018489535654e-3
++ 2.10937500000000014e-3 -3.13121152502214431e-3
++ 2.11458333333333333e-3 -4.50303336750238446e-3
++ 2.11979166666666653e-3 -4.65325824874608749e-3
++ 2.12500000000000015e-3 -3.48617036617739811e-3
++ 2.13020833333333335e-3 -1.32854494417895797e-3
++ 2.13541666666666654e-3 1.19487142701356526e-3
++ 2.14062500000000017e-3 3.37943088740847971e-3
++ 2.14583333333333336e-3 4.66675460852615000e-3
++ 2.15104166666666655e-3 4.79692333742014806e-3
++ 2.15625000000000018e-3 3.84548752260226818e-3
++ 2.16145833333333337e-3 2.15120420895681267e-3
++ 2.16666666666666657e-3 1.80922211930527950e-4
++ 2.17187500000000019e-3 -1.60934345914875575e-3
++ 2.17708333333333339e-3 -2.87060531527723838e-3
++ 2.18229166666666658e-3 -3.39967786705897305e-3
++ 2.18750000000000021e-3 -3.13655752099327055e-3
++ 2.19270833333333340e-3 -2.14362821507333963e-3
++ 2.19791666666666659e-3 -5.85987459406543568e-4
++ 2.20312499999999979e-3 1.28558197278884931e-3
++ 2.20833333333333342e-3 3.15685391957336650e-3
++ 2.21354166666666661e-3 4.69451845946892120e-3
++ 2.21874999999999980e-3 5.61567183051379665e-3
++ 2.22395833333333343e-3 5.76395838662783697e-3
++ 2.22916666666666662e-3 5.16599578387697336e-3
++ 2.23437499999999982e-3 4.03661502110643725e-3
++ 2.23958333333333344e-3 2.72041494110917452e-3
++ 2.24479166666666664e-3 1.58863670351202320e-3
++ 2.24999999999999983e-3 9.25322594054367020e-4
++ 2.25520833333333346e-3 8.43121913284173717e-4
++ 2.26041666666666665e-3 1.25837766113453208e-3
++ 2.26562499999999984e-3 1.93121445925490830e-3
++ 2.27083333333333347e-3 2.55567165171063232e-3
++ 2.27604166666666666e-3 2.86413765298033484e-3
++ 2.28124999999999986e-3 2.70750172763759012e-3
++ 2.28645833333333348e-3 2.08758527035687608e-3
++ 2.29166666666666668e-3 1.13971330137171371e-3
++ 2.29687499999999987e-3 8.56387194548135236e-5
++ 2.30208333333333350e-3 -8.22290504898533616e-4
++ 2.30729166666666669e-3 -1.35388805648641746e-3
++ 2.31249999999999989e-3 -1.34627322722399010e-3
++ 2.31770833333333351e-3 -7.40674899173342422e-4
++ 2.32291666666666671e-3 3.95772253100054171e-4
++ 2.32812499999999990e-3 1.86649810203839799e-3
++ 2.33333333333333353e-3 3.36630366059734957e-3
++ 2.33854166666666672e-3 4.53546563342643958e-3
++ 2.34374999999999991e-3 5.04276154409438390e-3
++ 2.34895833333333354e-3 4.68060314706564545e-3
++ 2.35416666666666673e-3 3.44194083847116110e-3
++ 2.35937499999999993e-3 1.54699763933201901e-3
++ 2.36458333333333312e-3 -5.98695345390220764e-4
++ 2.36979166666666675e-3 -2.50886375161767095e-3
++ 2.37499999999999994e-3 -3.75278732689293681e-3
++ 2.38020833333333313e-3 -4.07655028908488100e-3
++ 2.38541666666666676e-3 -3.46971153542926375e-3
++ 2.39062499999999995e-3 -2.15757622406724048e-3
++ 2.39583333333333315e-3 -5.24430896434222634e-4
++ 2.40104166666666678e-3 9.98882313236875872e-4
++ 2.40624999999999997e-3 2.04596053987548925e-3
++ 2.41145833333333316e-3 2.38972461311256004e-3
++ 2.41666666666666679e-3 1.97088482071003466e-3
++ 2.42187499999999998e-3 8.84184263989416688e-4
++ 2.42708333333333318e-3 -6.59250153071433680e-4
++ 2.43229166666666680e-3 -2.37403035125673730e-3
++ 2.43750000000000000e-3 -3.94512517430278906e-3
++ 2.44270833333333319e-3 -5.07726215117515998e-3
++ 2.44791666666666682e-3 -5.54579967004133461e-3
++ 2.45312500000000001e-3 -5.24260879150566586e-3
++ 2.45833333333333320e-3 -4.20750040407643841e-3
++ 2.46354166666666683e-3 -2.62655653800209160e-3
++ 2.46875000000000002e-3 -7.90849053897228088e-4
++ 2.47395833333333322e-3 9.76849572019120559e-4
++ 2.47916666666666684e-3 2.40266704029868826e-3
++ 2.48437500000000004e-3 3.32318268118556416e-3
++ 2.48958333333333323e-3 3.70611472349182108e-3
++ 2.49479166666666686e-3 3.62593852723410272e-3
++ 2.50000000000000005e-3 3.21218859373866364e-3
++ 2.50520833333333325e-3 2.59197663044240332e-3
++ 2.51041666666666687e-3 1.85545344538985625e-3
++ 2.51562500000000007e-3 1.05586756429322699e-3
++ 2.52083333333333326e-3 2.38493777264904886e-4
++ 2.52604166666666645e-3 -5.20834866886362791e-4
++ 2.53125000000000008e-3 -1.09781571367475041e-3
++ 2.53645833333333327e-3 -1.34254596853684285e-3
++ 2.54166666666666647e-3 -1.14131673332362087e-3
++ 2.54687500000000009e-3 -4.91039993746242927e-4
++ 2.55208333333333329e-3 4.48500802275141617e-4
++ 2.55729166666666648e-3 1.35966703506405729e-3
++ 2.56250000000000011e-3 1.84264550181892166e-3
++ 2.56770833333333330e-3 1.54417497632296187e-3
++ 2.57291666666666649e-3 2.99021924427359757e-4
++ 2.57812500000000012e-3 -1.76925127670497307e-3
++ 2.58333333333333331e-3 -4.23420294153632488e-3
++ 2.58854166666666651e-3 -6.46052040258423069e-3
++ 2.59375000000000014e-3 -7.78395555242362373e-3
++ 2.59895833333333333e-3 -7.72357179597856457e-3
++ 2.60416666666666652e-3 -6.15850458463224233e-3
++ 2.60937500000000015e-3 -3.39855285544120572e-3
++ 2.61458333333333334e-3 -1.14180992419449023e-4
++ 2.61979166666666654e-3 2.85909396617089378e-3
++ 2.62500000000000016e-3 4.77978389889656581e-3
++ 2.63020833333333336e-3 5.23155666413577247e-3
++ 2.63541666666666655e-3 4.24871423086726780e-3
++ 2.64062500000000018e-3 2.29699174070348766e-3
++ 2.64583333333333337e-3 1.10560258466082655e-4
++ 2.65104166666666656e-3 -1.55715962082182626e-3
++ 2.65625000000000019e-3 -2.17668473952702893e-3
++ 2.66145833333333338e-3 -1.59909214969974965e-3
++ 2.66666666666666658e-3 -8.03709163256879124e-5
++ 2.67187500000000020e-3 1.83081933640448047e-3
++ 2.67708333333333340e-3 3.49725251208582444e-3
++ 2.68229166666666659e-3 4.40725314390286865e-3
++ 2.68749999999999978e-3 4.32583662825671966e-3
++ 2.69270833333333341e-3 3.33562625298734674e-3
++ 2.69791666666666661e-3 1.76551007252191586e-3
++ 2.70312499999999980e-3 4.32858157657946467e-5
++ 2.70833333333333343e-3 -1.46520184607865588e-3
++ 2.71354166666666662e-3 -2.56189701220247389e-3
++ 2.71874999999999981e-3 -3.23477028567659662e-3
++ 2.72395833333333344e-3 -3.59245159803473499e-3
++ 2.72916666666666663e-3 -3.75700219447747466e-3
++ 2.73437499999999983e-3 -3.77213902488850042e-3
++ 2.73958333333333345e-3 -3.57213836786346613e-3
++ 2.74479166666666665e-3 -3.02199557572462420e-3
++ 2.74999999999999984e-3 -2.00832070286168689e-3
++ 2.75520833333333347e-3 -5.41955579412628334e-4
++ 2.76041666666666666e-3 1.18281329304553750e-3
++ 2.76562499999999985e-3 2.81007872434732011e-3
++ 2.77083333333333348e-3 3.91917194200661935e-3
++ 2.77604166666666667e-3 4.16251741088356428e-3
++ 2.78124999999999987e-3 3.39103465920206903e-3
++ 2.78645833333333350e-3 1.71634128151780703e-3
++ 2.79166666666666669e-3 -5.12023481886019166e-4
++ 2.79687499999999988e-3 -2.80602502275201617e-3
++ 2.80208333333333351e-3 -4.67962418198470363e-3
++ 2.80729166666666670e-3 -5.78282031544914959e-3
++ 2.81249999999999990e-3 -5.98403075097548014e-3
++ 2.81770833333333352e-3 -5.38762209523173385e-3
++ 2.82291666666666672e-3 -4.29172248246001333e-3
++ 2.82812499999999991e-3 -3.09907791775652572e-3
++ 2.83333333333333354e-3 -2.20768613786073882e-3
++ 2.83854166666666673e-3 -1.90709142436841657e-3
++ 2.84374999999999992e-3 -2.30178193912761002e-3
++ 2.84895833333333312e-3 -3.27828105925755640e-3
++ 2.85416666666666674e-3 -4.52041454153927214e-3
++ 2.85937499999999994e-3 -5.57519309788279734e-3
++ 2.86458333333333313e-3 -5.96901766120834076e-3
++ 2.86979166666666676e-3 -5.34931283559146598e-3
++ 2.87499999999999995e-3 -3.61211561057386398e-3
++ 2.88020833333333314e-3 -9.71068553004921647e-4
++ 2.88541666666666677e-3 2.06747651744236278e-3
++ 2.89062499999999997e-3 4.82642180161214646e-3
++ 2.89583333333333316e-3 6.64544926801692408e-3
++ 2.90104166666666679e-3 7.07839361619881039e-3
++ 2.90624999999999998e-3 6.03426718544494006e-3
++ 2.91145833333333317e-3 3.81061955050060030e-3
++ 2.91666666666666680e-3 1.00074170880849246e-3
++ 2.92187499999999999e-3 -1.69142766591149642e-3
++ 2.92708333333333319e-3 -3.65511541454929421e-3
++ 2.93229166666666681e-3 -4.53148765416607792e-3
++ 2.93750000000000001e-3 -4.28068595967297065e-3
++ 2.94270833333333320e-3 -3.14299940774497369e-3
++ 2.94791666666666683e-3 -1.52037589472460021e-3
++ 2.95312500000000002e-3 1.71994391843721038e-4
++ 2.95833333333333321e-3 1.62341149189128330e-3
++ 2.96354166666666684e-3 2.67650538605436125e-3
++ 2.96875000000000003e-3 3.31145546805204898e-3
++ 2.97395833333333323e-3 3.58786873765107664e-3
++ 2.97916666666666686e-3 3.57764526133689566e-3
++ 2.98437500000000005e-3 3.32110379843610342e-3
++ 2.98958333333333324e-3 2.82293512143596713e-3
++ 2.99479166666666687e-3 2.08265582192958352e-3
++ 3.00000000000000006e-3 1.13692147461133975e-3
++ 3.00520833333333326e-3 9.61426543435559851e-5
++ 3.01041666666666688e-3 -8.45897704842568285e-4
++ 3.01562500000000008e-3 -1.44041320519844047e-3
++ 3.02083333333333327e-3 -1.44553287482095572e-3
++ 3.02604166666666646e-3 -7.04397092144556577e-4
++ 3.03125000000000009e-3 7.86193504320602233e-4
++ 3.03645833333333328e-3 2.83424109920287545e-3
++ 3.04166666666666648e-3 5.05759504566147267e-3
++ 3.04687500000000010e-3 6.94889600751259166e-3
++ 3.05208333333333330e-3 7.99531820639284851e-3
++ 3.05729166666666649e-3 7.82624389508318995e-3
++ 3.06250000000000012e-3 6.34547957044254759e-3
++ 3.06770833333333331e-3 3.79504502441082052e-3
++ 3.07291666666666650e-3 7.14317354020814845e-4
++ 3.07812500000000013e-3 -2.19972149436035514e-3
++ 3.08333333333333333e-3 -4.29393651015075317e-3
++ 3.08854166666666652e-3 -5.15813508450528937e-3
++ 3.09375000000000015e-3 -4.75078961738326956e-3
++ 3.09895833333333334e-3 -3.40363117760029282e-3
++ 3.10416666666666653e-3 -1.69661962314782491e-3
++ 3.10937500000000016e-3 -2.45389713586087021e-4
++ 3.11458333333333335e-3 5.14198797991617879e-4
++ 3.11979166666666655e-3 4.63694827327534669e-4
++ 3.12500000000000017e-3 -1.85394354674458633e-4
++ 3.13020833333333337e-3 -1.00377546503703833e-3
++ 3.13541666666666656e-3 -1.53633537285192512e-3
++ 3.14062500000000019e-3 -1.48653296802381588e-3
++ 3.14583333333333338e-3 -8.16117596059764256e-4
++ 3.15104166666666657e-3 2.66487148445542627e-4
++ 3.15625000000000020e-3 1.41665150675718168e-3
++ 3.16145833333333339e-3 2.30646006273779389e-3
++ 3.16666666666666659e-3 2.75036213641135629e-3
++ 3.17187500000000022e-3 2.75431885545418531e-3
++ 3.17708333333333341e-3 2.47182707526151730e-3
++ 3.18229166666666660e-3 2.10144471591373503e-3
++ 3.18749999999999980e-3 1.79022487392561762e-3
++ 3.19270833333333342e-3 1.58262860448569391e-3
++ 3.19791666666666662e-3 1.43137784631268829e-3
++ 3.20312499999999981e-3 1.25648648314989359e-3
++ 3.20833333333333344e-3 1.01477095395465606e-3
++ 3.21354166666666663e-3 7.41317908622798763e-4
++ 3.21874999999999982e-3 5.40182482675930853e-4
++ 3.22395833333333345e-3 5.32750922999926618e-4
++ 3.22916666666666664e-3 7.91234999601818237e-4
++ 3.23437499999999984e-3 1.29287872569081442e-3
++ 3.23958333333333346e-3 1.92040710132712622e-3
++ 3.24479166666666666e-3 2.50566367644657929e-3
++ 3.24999999999999985e-3 2.88844972121468559e-3
++ 3.25520833333333348e-3 2.96745621385812548e-3
++ 3.26041666666666667e-3 2.72302771236262705e-3
++ 3.26562499999999986e-3 2.19880827265188069e-3
++ 3.27083333333333349e-3 1.45807407600955950e-3
++ 3.27604166666666669e-3 5.39468102067278544e-4
++ 3.28124999999999988e-3 -5.61604173227353196e-4
++ 3.28645833333333351e-3 -1.87466791471371558e-3
++ 3.29166666666666670e-3 -3.41047704324416636e-3
++ 3.29687499999999989e-3 -5.11189860407277458e-3
++ 3.30208333333333352e-3 -6.82258632458850912e-3
++ 3.30729166666666671e-3 -8.28831399543698659e-3
++ 3.31249999999999991e-3 -9.19706189629574712e-3
++ 3.31770833333333353e-3 -9.24962799006377040e-3
++ 3.32291666666666673e-3 -8.24068209226725031e-3
++ 3.32812499999999992e-3 -6.13160670547816932e-3
++ 3.33333333333333355e-3 -3.09220557346930698e-3
++ 3.33854166666666674e-3 5.01956493233245821e-4
++ 3.34374999999999993e-3 4.12146069144012257e-3
++ 3.34895833333333313e-3 7.18510727373883416e-3
++ 3.35416666666666675e-3 9.19143052366425475e-3
++ 3.35937499999999995e-3 9.84464847963808544e-3
++ 3.36458333333333314e-3 9.13965281787475561e-3
++ 3.36979166666666677e-3 7.37183672437032728e-3
++ 3.37499999999999996e-3 5.06189611043803001e-3
++ 3.38020833333333316e-3 2.81862770205115656e-3
++ 3.38541666666666678e-3 1.17434826315039251e-3
++ 3.39062499999999998e-3 4.41205504652584222e-4
++ 3.39583333333333317e-3 6.36590695971321185e-4
++ 3.40104166666666680e-3 1.49436811103213622e-3
++ 3.40624999999999999e-3 2.55727828105688313e-3
++ 3.41145833333333318e-3 3.32437756081169515e-3
++ 3.41666666666666681e-3 3.40758129925669432e-3
++ 3.42187500000000000e-3 2.64876372968707481e-3
++ 3.42708333333333320e-3 1.16597393621042044e-3
++ 3.43229166666666682e-3 -6.84571679041141596e-4
++ 3.43750000000000002e-3 -2.41615501421023034e-3
++ 3.44270833333333321e-3 -3.55220467881424157e-3
++ 3.44791666666666684e-3 -3.76470960554670716e-3
++ 3.45312500000000003e-3 -2.97456132359093196e-3
++ 3.45833333333333322e-3 -1.38297601578153662e-3
++ 3.46354166666666685e-3 5.75336090691514054e-4
++ 3.46875000000000005e-3 2.34724974322842068e-3
++ 3.47395833333333324e-3 3.41909096601424739e-3
++ 3.47916666666666687e-3 3.46619534072379340e-3
++ 3.48437500000000006e-3 2.45256552694356851e-3
++ 3.48958333333333325e-3 6.51101830072734139e-4
++ 3.49479166666666688e-3 -1.43368458381201496e-3
++ 3.50000000000000007e-3 -3.21420565725277991e-3
++ 3.50520833333333327e-3 -4.19276927140143762e-3
++ 3.51041666666666646e-3 -4.11062356206933367e-3
++ 3.51562500000000009e-3 -3.02081545408476636e-3
++ 3.52083333333333328e-3 -1.26016597879665499e-3
++ 3.52604166666666647e-3 6.64060544574270289e-4
++ 3.53125000000000010e-3 2.23342496635545607e-3
++ 3.53645833333333329e-3 3.07279977152389097e-3
++ 3.54166666666666649e-3 3.05265731217921246e-3
++ 3.54687500000000011e-3 2.30535494065969328e-3
++ 3.55208333333333331e-3 1.15675438407778115e-3
++ 3.55729166666666650e-3 5.89160331843186909e-6
++ 3.56250000000000013e-3 -8.03594507123227449e-4
++ 3.56770833333333332e-3 -1.07607991110221426e-3
++ 3.57291666666666652e-3 -7.97576648959080628e-4
++ 3.57812500000000014e-3 -1.16122424585679316e-4
++ 3.58333333333333334e-3 7.12736028569700263e-4
++ 3.58854166666666653e-3 1.39622319262677286e-3
++ 3.59375000000000016e-3 1.67092775626058541e-3
++ 3.59895833333333335e-3 1.36118906141624910e-3
++ 3.60416666666666654e-3 4.27252246509845666e-4
++ 3.60937500000000017e-3 -1.00660388891230662e-3
++ 3.61458333333333336e-3 -2.65296874531873502e-3
++ 3.61979166666666656e-3 -4.10254201258987514e-3
++ 3.62500000000000018e-3 -4.91297025733878918e-3
++ 3.63020833333333338e-3 -4.73407887933873298e-3
++ 3.63541666666666657e-3 -3.43454969950167128e-3
++ 3.64062500000000020e-3 -1.18384414358988811e-3
++ 3.64583333333333339e-3 1.54748469871437391e-3
++ 3.65104166666666658e-3 4.08962668180892514e-3
++ 3.65625000000000021e-3 5.76179838277001907e-3
++ 3.66145833333333341e-3 6.09419320557691262e-3
++ 3.66666666666666660e-3 5.00439506462617249e-3
++ 3.67187499999999979e-3 2.84803474255755900e-3
++ 3.67708333333333342e-3 3.12696313260016942e-4
++ 3.68229166666666661e-3 -1.81219068902307339e-3
++ 3.68749999999999981e-3 -2.90621119398612677e-3
++ 3.69270833333333343e-3 -2.72929685844711936e-3
++ 3.69791666666666663e-3 -1.49397875897365365e-3
++ 3.70312499999999982e-3 2.28540797745611598e-4
++ 3.70833333333333345e-3 1.73048474813993630e-3
++ 3.71354166666666664e-3 2.43558877536680573e-3
++ 3.71874999999999983e-3 2.10861057674935175e-3
++ 3.72395833333333346e-3 9.29205477786705495e-4
++ 3.72916666666666665e-3 -5.91856730721868952e-4
++ 3.73437499999999985e-3 -1.82105479915790468e-3
++ 3.73958333333333347e-3 -2.24647976880881393e-3
++ 3.74479166666666667e-3 -1.66421081690457389e-3
++ 3.74999999999999986e-3 -2.44322020074484009e-4
++ 3.75520833333333349e-3 1.54196452354233280e-3
++ 3.76041666666666668e-3 3.09980828645544998e-3
++ 3.76562499999999988e-3 3.91592619775946345e-3
++ 3.77083333333333350e-3 3.71741483391679287e-3
++ 3.77604166666666670e-3 2.53252919514998336e-3
++ 3.78124999999999989e-3 6.42734091581277666e-4
++ 3.78645833333333352e-3 -1.53762231783615973e-3
++ 3.79166666666666671e-3 -3.60045143186139751e-3
++ 3.79687499999999990e-3 -5.24906628183997859e-3
++ 3.80208333333333353e-3 -6.33545633377579753e-3
++ 3.80729166666666672e-3 -6.83781391253642044e-3
++ 3.81249999999999992e-3 -6.81306413665195166e-3
++ 3.81770833333333354e-3 -6.35225239902764780e-3
++ 3.82291666666666674e-3 -5.56333790484702956e-3
++ 3.82812499999999993e-3 -4.58547027838615215e-3
++ 3.83333333333333312e-3 -3.60581478690373157e-3
++ 3.83854166666666675e-3 -2.85047933273195652e-3
++ 3.84374999999999994e-3 -2.53852252933640336e-3
++ 3.84895833333333314e-3 -2.80445201466206348e-3
++ 3.85416666666666676e-3 -3.62247584863406363e-3
++ 3.85937499999999996e-3 -4.77760032755087521e-3
++ 3.86458333333333315e-3 -5.91005502431405684e-3
++ 3.86979166666666678e-3 -6.62197824675760972e-3
++ 3.87499999999999997e-3 -6.61053261945679545e-3
++ 3.88020833333333317e-3 -5.78359706149774149e-3
++ 3.88541666666666679e-3 -4.31071375327462918e-3
++ 3.89062499999999999e-3 -2.58933584305642882e-3
++ 3.89583333333333318e-3 -1.12896953041896142e-3
++ 3.90104166666666681e-3 -3.87500813552605586e-4
++ 3.90625000000000000e-3 -6.19766033012922801e-4
++ 3.91145833333333363e-3 -1.78959160623228127e-3
++ 3.91666666666666639e-3 -3.57400014212036314e-3
++ 3.92187500000000001e-3 -5.45933225764373004e-3
++ 3.92708333333333364e-3 -6.89817359104772862e-3
++ 3.93229166666666640e-3 -7.47142445650884716e-3
++ 3.93750000000000003e-3 -7.00612637688042064e-3
++ 3.94270833333333365e-3 -5.61607679151421898e-3
++ 3.94791666666666641e-3 -3.65519330239959294e-3
++ 3.95312500000000004e-3 -1.60484364613517998e-3
++ 3.95833333333333367e-3 6.60744306224201190e-5
++ 3.96354166666666643e-3 1.02523017820452169e-3
++ 3.96875000000000006e-3 1.15270877321241349e-3
++ 3.97395833333333368e-3 5.50657004042438337e-4
++ 3.97916666666666644e-3 -5.06069102853919225e-4
++ 3.98437500000000007e-3 -1.65522613896173934e-3
++ 3.98958333333333370e-3 -2.54491773678762901e-3
++ 3.99479166666666646e-3 -2.91741733526558293e-3
++ 4.00000000000000008e-3 -2.66131871766926492e-3
++ 4.00520833333333371e-3 -1.83021560303233419e-3
++ 4.01041666666666647e-3 -6.29764858576736830e-4
++ 4.01562500000000010e-3 6.27040341530959370e-4
++ 4.02083333333333372e-3 1.59103621921245276e-3
++ 4.02604166666666648e-3 1.95926329835185552e-3
++ 4.03125000000000011e-3 1.55448177911009515e-3
++ 4.03645833333333374e-3 3.84148263220736124e-4
++ 4.04166666666666650e-3 -1.34294291856632540e-3
++ 4.04687500000000012e-3 -3.25470953672090139e-3
++ 4.05208333333333375e-3 -4.90741586487144534e-3
++ 4.05729166666666651e-3 -5.90764600278304193e-3
++ 4.06250000000000014e-3 -6.02953367913295311e-3
++ 4.06770833333333377e-3 -5.28410893614544852e-3
++ 4.07291666666666653e-3 -3.91251216857339996e-3
++ 4.07812500000000015e-3 -2.30347321893438570e-3
++ 4.08333333333333291e-3 -8.68017710756822328e-4
++ 4.08854166666666654e-3 8.39825662366986526e-5
++ 4.09375000000000017e-3 4.24339647108079555e-4
++ 4.09895833333333293e-3 2.18330240833432114e-4
++ 4.10416666666666655e-3 -3.27101217571817982e-4
++ 4.10937500000000018e-3 -9.51958304742013236e-4
++ 4.11458333333333294e-3 -1.43228027996555895e-3
++ 4.11979166666666657e-3 -1.63758939469735971e-3
++ 4.12500000000000019e-3 -1.53701850895304575e-3
++ 4.13020833333333295e-3 -1.16189003219295929e-3
++ 4.13541666666666658e-3 -5.50556743052076796e-4
++ 4.14062500000000021e-3 2.92426643535939959e-4
++ 4.14583333333333297e-3 1.39745722139657247e-3
++ 4.15104166666666659e-3 2.79019303953855196e-3
++ 4.15625000000000022e-3 4.42989608014877131e-3
++ 4.16145833333333298e-3 6.16003411851332762e-3
++ 4.16666666666666661e-3 7.70764586969657252e-3
++ 4.17187500000000024e-3 8.74083104533032729e-3
++ 4.17708333333333300e-3 8.97350419602251266e-3
++ 4.18229166666666662e-3 8.27893823076519472e-3
++ 4.18750000000000025e-3 6.76307460343155645e-3
++ 4.19270833333333301e-3 4.75814009477906925e-3
++ 4.19791666666666664e-3 2.72647604647967626e-3
++ 4.20312500000000026e-3 1.11438482859777975e-3
++ 4.20833333333333302e-3 2.11865864453462716e-4
++ 4.21354166666666665e-3 7.23670791373526838e-5
++ 4.21875000000000028e-3 5.17736883533645746e-4
++ 4.22395833333333304e-3 1.22213979781384506e-3
++ 4.22916666666666666e-3 1.83975062148909762e-3
++ 4.23437500000000029e-3 2.12234156798524459e-3
++ 4.23958333333333305e-3 1.98577883749492855e-3
++ 4.24479166666666668e-3 1.50858943579748194e-3
++ 4.25000000000000031e-3 8.74837119074088534e-4
++ 4.25520833333333307e-3 2.89782750632876533e-4
++ 4.26041666666666669e-3 -9.20881476084206747e-5
++ 4.26562500000000032e-3 -2.00710167341570743e-4
++ 4.27083333333333308e-3 -4.41318132341599666e-5
++ 4.27604166666666671e-3 3.22893080337471308e-4
++ 4.28125000000000033e-3 8.33596012133001234e-4
++ 4.28645833333333309e-3 1.42891532091178868e-3
++ 4.29166666666666672e-3 2.05902659233586334e-3
++ 4.29687500000000035e-3 2.67720391735300038e-3
++ 4.30208333333333311e-3 3.23400099125881624e-3
++ 4.30729166666666673e-3 3.67728147118176040e-3
++ 4.31250000000000036e-3 3.96147113483126360e-3
++ 4.31770833333333312e-3 4.06201874247460581e-3
++ 4.32291666666666675e-3 3.98659623055034381e-3
++ 4.32812500000000037e-3 3.77597799753452918e-3
++ 4.33333333333333313e-3 3.49059065732007122e-3
++ 4.33854166666666676e-3 3.18772175332516844e-3
++ 4.34375000000000039e-3 2.89800543921090803e-3
++ 4.34895833333333315e-3 2.61470022685712095e-3
++ 4.35416666666666678e-3 2.30327660756389236e-3
++ 4.35937500000000040e-3 1.92324425974464588e-3
++ 4.36458333333333316e-3 1.44893931446046570e-3
++ 4.36979166666666679e-3 8.83063197907632894e-4
++ 4.37500000000000042e-3 2.57713619066247122e-4
++ 4.38020833333333318e-3 -3.77014613255825955e-4
++ 4.38541666666666680e-3 -9.66613153954783231e-4
++ 4.39062500000000043e-3 -1.46416115318187610e-3
++ 4.39583333333333319e-3 -1.83233717970703947e-3
++ 4.40104166666666682e-3 -2.03388673021126466e-3
++ 4.40624999999999958e-3 -2.02051750574361528e-3
++ 4.41145833333333320e-3 -1.73187004329173624e-3
++ 4.41666666666666683e-3 -1.11393507173234612e-3
++ 4.42187499999999959e-3 -1.53489143950663327e-4
++ 4.42708333333333322e-3 1.08664941071202003e-3
++ 4.43229166666666684e-3 2.44957559490278703e-3
++ 4.43749999999999960e-3 3.69985901533468253e-3
++ 4.44270833333333323e-3 4.57734592743210336e-3
++ 4.44791666666666686e-3 4.87329616978422666e-3
++ 4.45312499999999962e-3 4.50103121582158885e-3
++ 4.45833333333333325e-3 3.53529499893244156e-3
++ 4.46354166666666687e-3 2.19892688811501157e-3
++ 4.46874999999999963e-3 7.97831675982703555e-4
++ 4.47395833333333326e-3 -3.72110593828935935e-4
++ 4.47916666666666689e-3 -1.11494489734026317e-3
++ 4.48437499999999965e-3 -1.38560310829883800e-3
++ 4.48958333333333327e-3 -1.28665391505935339e-3
++ 4.49479166666666690e-3 -1.01398056877057691e-3
++ 4.49999999999999966e-3 -7.75525373627225837e-4
++ 4.50520833333333329e-3 -7.10998639573159853e-4
++ 4.51041666666666691e-3 -8.41476809106468855e-4
++ 4.51562499999999967e-3 -1.06940485813127517e-3
++ 4.52083333333333330e-3 -1.22297049185255227e-3
++ 4.52604166666666693e-3 -1.13513104655677184e-3
++ 4.53124999999999969e-3 -7.31139515919027559e-4
++ 4.53645833333333331e-3 -8.53255636756793210e-5
++ 4.54166666666666694e-3 5.83523957890343288e-4
++ 4.54687499999999970e-3 9.81156606525957669e-4
++ 4.55208333333333333e-3 8.47036635741267477e-4
++ 4.55729166666666696e-3 6.83600712063036871e-5
++ 4.56249999999999972e-3 -1.24723226341735957e-3
++ 4.56770833333333334e-3 -2.77551078154888347e-3
++ 4.57291666666666697e-3 -4.06177608600983425e-3
++ 4.57812499999999973e-3 -4.65931957969961848e-3
++ 4.58333333333333336e-3 -4.27135056047524449e-3
++ 4.58854166666666698e-3 -2.84689315802364763e-3
++ 4.59374999999999974e-3 -5.92819517679309322e-4
++ 4.59895833333333337e-3 2.09709147199299171e-3
++ 4.60416666666666700e-3 4.75993052718154050e-3
++ 4.60937499999999976e-3 6.98173278544020857e-3
++ 4.61458333333333338e-3 8.47452382659572533e-3
++ 4.61979166666666701e-3 9.09320186368532332e-3
++ 4.62499999999999977e-3 8.80667119286152218e-3
++ 4.63020833333333340e-3 7.65585375040481360e-3
++ 4.63541666666666703e-3 5.73042415180474111e-3
++ 4.64062499999999978e-3 3.17829855671415912e-3
++ 4.64583333333333341e-3 2.32805489522934305e-4
++ 4.65104166666666704e-3 -2.76923957568413941e-3
++ 4.65624999999999980e-3 -5.40878703362340958e-3
++ 4.66145833333333343e-3 -7.26213805291650322e-3
++ 4.66666666666666705e-3 -8.01810189277164971e-3
++ 4.67187499999999981e-3 -7.59431197581357260e-3
++ 4.67708333333333344e-3 -6.20430192582781606e-3
++ 4.68229166666666707e-3 -4.33340182008151199e-3
++ 4.68749999999999983e-3 -2.60587759733993569e-3
++ 4.69270833333333345e-3 -1.58403260997259997e-3
++ 4.69791666666666708e-3 -1.57050116614689244e-3
++ 4.70312499999999984e-3 -2.48880314024701272e-3
++ 4.70833333333333347e-3 -3.89559325441427365e-3
++ 4.71354166666666709e-3 -5.12667248964279385e-3
++ 4.71874999999999985e-3 -5.53525129663766900e-3
++ 4.72395833333333348e-3 -4.73512532262717646e-3
++ 4.72916666666666624e-3 -2.75209268279057520e-3
++ 4.73437499999999987e-3 -2.32938346822276442e-5
++ 4.73958333333333350e-3 2.75622353833291983e-3
++ 4.74479166666666625e-3 4.88015213042224030e-3
++ 4.74999999999999988e-3 5.87655490014184212e-3
++ 4.75520833333333351e-3 5.65891355071218224e-3
++ 4.76041666666666627e-3 4.52698468096356631e-3
++ 4.76562499999999990e-3 3.02713629029397868e-3
++ 4.77083333333333352e-3 1.73299869867451790e-3
++ 4.77604166666666628e-3 1.03643645167395275e-3
++ 4.78124999999999991e-3 1.02596324546217485e-3
++ 4.78645833333333354e-3 1.49455346445891341e-3
++ 4.79166666666666630e-3 2.06552457206897857e-3
++ 4.79687499999999992e-3 2.37152595626269813e-3
++ 4.80208333333333355e-3 2.21039359216764755e-3
++ 4.80729166666666631e-3 1.61361422956340234e-3
++ 4.81249999999999994e-3 8.07295364314390695e-4
++ 4.81770833333333356e-3 9.45363635640270462e-5
++ 4.82291666666666632e-3 -2.80301462265758711e-4
++ 4.82812499999999995e-3 -2.28935631999040384e-4
++ 4.83333333333333358e-3 1.59314243835686993e-4
++ 4.83854166666666634e-3 6.77109707009790622e-4
++ 4.84374999999999997e-3 1.09846106453273507e-3
++ 4.84895833333333359e-3 1.26984293303385545e-3
++ 4.85416666666666635e-3 1.15809859710740842e-3
++ 4.85937499999999998e-3 8.39417204450255950e-4
++ 4.86458333333333361e-3 4.41575930293969449e-4
++ 4.86979166666666637e-3 7.34584982813935500e-5
++ 4.87499999999999999e-3 -2.14480024315547642e-4
++ 4.88020833333333362e-3 -4.27050351848149681e-4
++ 4.88541666666666638e-3 -5.88375452601305206e-4
++ 4.89062500000000001e-3 -6.97331953032957709e-4
++ 4.89583333333333363e-3 -7.06042931843948941e-4
++ 4.90104166666666639e-3 -5.35294825497652617e-4
++ 4.90625000000000002e-3 -1.20933349498304228e-4
++ 4.91145833333333365e-3 5.37334693090615162e-4
++ 4.91666666666666641e-3 1.35416872757008512e-3
++ 4.92187500000000003e-3 2.17643769869605179e-3
++ 4.92708333333333366e-3 2.83761597476745071e-3
++ 4.93229166666666642e-3 3.22657369241414549e-3
++ 4.93750000000000005e-3 3.33267508863548502e-3
++ 4.94270833333333368e-3 3.24161802780561885e-3
++ 4.94791666666666644e-3 3.08035423681533339e-3
++ 4.95312500000000006e-3 2.93622293185361646e-3
++ 4.95833333333333369e-3 2.79454397207224781e-3
++ 4.96354166666666645e-3 2.53205683932810916e-3
++ 4.96875000000000008e-3 1.98025082372686257e-3
++ 4.97395833333333370e-3 1.03445174240036930e-3
++ 4.97916666666666646e-3 -2.43077265324097725e-4
++ 4.98437500000000009e-3 -1.57999542831908338e-3
++ 4.98958333333333372e-3 -2.54401582795935792e-3
++ 4.99479166666666648e-3 -2.68410576696815782e-3
++ 5.00000000000000010e-3 -1.71044086977547661e-3
++ 5.00520833333333373e-3 3.59085362891014312e-4
++ 5.01041666666666649e-3 3.14657566776604643e-3
++ )
+.save v(vp) v(vn) v(raw) v(keyboard_cv) v(keyboard_trigger) v(keyboard_normal_trigger) v(vco1_cv) v(vco2_cv) v(vco1_ramp) v(vco2_ramp) v(wave1) v(wave2) v(mixed) v(exp_control) v(to_vcf) v(hp_out) v(lp_out) v(filter_negative) v(signal_output) v(eg1_trigger) v(eg1_reverse) v(eg1_negative) v(eg1_vco) v(eg1_j12) v(eg1_mvca) v(eg2_trigger) v(eg2_vca) v(eg2_vcf) v(eg2_reverse) v(mg_triangle) v(mg_pulse)
+.control
+set filetype=binary
+set noaskquit
+tran 2u 5.000000000000e-3 0 2u
+rusage all
+write plot0.raw all
+quit
+.endc
+.end

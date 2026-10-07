@@ -5,7 +5,8 @@ use plugin_kit_spice::{Ngspice, Plot};
 use serde::{Deserialize, Serialize};
 use std::{fmt::Write, path::Path};
 
-pub const SECTIONS: [Section; 12] = [
+/// D29: the permanent signal connections of the plain, unpatched voice.
+pub const SECTIONS: [Section; 13] = [
     Section::Keyboard,
     Section::Vco1,
     Section::Vco2,
@@ -18,13 +19,52 @@ pub const SECTIONS: [Section; 12] = [
     Section::Eg1,
     Section::Eg2,
     Section::ModulationGenerator,
+    Section::ModulationVca,
 ];
+
+/// Endpoint sections for connectivity selection. Jack wiring and switched
+/// normal removal belong to the later documented-patch netlist builder.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub struct Cable {
+    pub ends: [Section; 2],
+}
+
+/// Include the plain voice and every section reachable through patch cables.
+/// A cable between two otherwise disconnected modules does not join the voice.
+/// Ideal rails and ground never make a section reachable (D4 and D29).
+pub fn sections(cables: &[Cable]) -> Result<Vec<Section>, String> {
+    if cables.iter().any(|c| c.ends.contains(&Section::Power)) {
+        return Err("the voice's ideal rails cannot be patched to the supply section".into());
+    }
+    let mut selected = SECTIONS.to_vec();
+    loop {
+        let previous = selected.len();
+        for cable in cables {
+            if cable.ends.iter().any(|s| selected.contains(s)) {
+                for section in cable.ends {
+                    if !selected.contains(&section) {
+                        selected.push(section);
+                    }
+                }
+            }
+        }
+        if selected.len() == previous {
+            return Ok(selected);
+        }
+    }
+}
 pub const OPTIONS: &str = ".options method=gear maxord=2";
+pub const PREVIOUS_NOTE_HOLD: f64 = 0.020;
+pub const CONTACT_EDGE: f64 = 10e-6;
+pub const PREVIOUS_NOTE_RELEASED: f64 = PREVIOUS_NOTE_HOLD + CONTACT_EDGE;
+pub const GATE_DURATION: f64 = PREVIOUS_NOTE_RELEASED + pitch::DURATION;
 pub const SAVED: &[&str] = &[
     "vp",
     "vn",
     "raw",
     "keyboard_cv",
+    "keyboard_key_storage",
+    "keyboard_key_hold_gate",
     "keyboard_trigger",
     "keyboard_normal_trigger",
     "vco1_cv",
@@ -91,7 +131,7 @@ impl Default for Setup {
                 ..Trims::default()
             },
             key: 24,
-            key_on_seconds: 0.02,
+            key_on_seconds: PREVIOUS_NOTE_RELEASED + 0.05,
             key_duration_seconds: 0.5,
             vco_kick_seconds: [None, None],
         }
@@ -99,38 +139,41 @@ impl Default for Setup {
 }
 
 pub fn deck(setup: &Setup) -> Result<String, String> {
+    deck_for_duration(setup, pitch::DURATION)
+}
+
+pub fn deck_for_duration(setup: &Setup, duration: f64) -> Result<String, String> {
     if setup.key != 24
         || !setup.key_on_seconds.is_finite()
-        || setup.key_on_seconds <= 1.05e-3
+        || setup.key_on_seconds <= PREVIOUS_NOTE_RELEASED + 1e-3
         || !setup.key_duration_seconds.is_finite()
-        || setup.key_duration_seconds != 0.5
-        || setup
-            .vco_kick_seconds
-            .iter()
-            .flatten()
-            .any(|t| !t.is_finite() || *t <= 20e-6 || *t + 30e-6 >= setup.key_on_seconds)
+        || setup.key_duration_seconds <= 0.05
+        || setup.vco_kick_seconds.iter().flatten().any(|t| {
+            !t.is_finite() || *t <= PREVIOUS_NOTE_RELEASED || *t + 30e-6 >= setup.key_on_seconds
+        })
     {
-        return Err("voice bench requires key 24, settling, and a 0.5 s hold".into());
+        return Err("voice bench requires key 24, settling, and a hold longer than 50 ms".into());
     }
-    let mut s =
-        format!("MS-20 typed unpatched voice; auxiliary sections pending\n.temp 25\n{OPTIONS}\n");
+    let mut s = format!("MS-20 typed connected plain voice\n.temp 25\n{OPTIONS}\n");
     s.push_str(&models::library());
     for (rail, volts) in circuit::RAILS {
         writeln!(s, "v_rail_{rail} {rail} 0 {volts}").expect("write a string");
     }
     s.push_str(&netlist::elements(&circuit::parts(
-        &SECTIONS,
+        &sections(&[])?,
         &setup.panel,
         &setup.trims,
     )?)?);
     let on = setup.key_on_seconds;
     let off = on + setup.key_duration_seconds;
+    // D28 holds the previous note through 20 ms of transient, so C6 can
+    // settle through its own JFET regardless of the operating point's state.
     // Finite contact edges as in the typed pitch bench. No .ic or UIC.
     writeln!(
         s,
-        "v_note_key key_pressed 0 PWL(0 5 10u 5 20u 0 {on:.12e} 0 {:.12e} 5 {off:.12e} 5 {:.12e} 0)",
-        on + 10e-6,
-        off + 10e-6
+        "v_note_key key_pressed 0 PWL(0 5 20m 5 20.01m 0 {on:.12e} 0 {:.12e} 5 {off:.12e} 5 {:.12e} 0)",
+        on + CONTACT_EDGE,
+        off + CONTACT_EDGE
     )
     .expect("write a string");
     for ((name, node), kick) in [("vco1", "vco1_ramp"), ("vco2", "vco2_ramp")]
@@ -148,9 +191,13 @@ pub fn deck(setup: &Setup) -> Result<String, String> {
             .expect("write a string");
         }
     }
-    // The unselected white-noise selector branch has no voice load. No
-    // artificial load is added to EG1's open J15 distribution branch.
-    s.push_str("v_absent_white white 0 0\n");
+    // J15 has no normal contact: the drawn EG1 distribution branch and
+    // modulation VCA control input share eg1_mvca directly.
+    // No noise fixture in the plain voice: SW1 selects saw, and the noise
+    // section has no cable or signal connection to this patch (D29).
+    if !duration.is_finite() || duration <= 0.0 {
+        return Err("invalid voice duration".into());
+    }
     writeln!(
         s,
         ".save {}",
@@ -165,8 +212,12 @@ pub fn deck(setup: &Setup) -> Result<String, String> {
 }
 
 pub fn validate(plot: &Plot, duration: f64) -> Result<(), String> {
+    validate_with_step(plot, duration, 2e-6)
+}
+
+pub fn validate_with_step(plot: &Plot, duration: f64, maximum_step: f64) -> Result<(), String> {
     power::validate_plots(std::slice::from_ref(plot), 1)?;
-    audio::validate(plot, duration)?;
+    audio::validate_with_step(plot, duration, maximum_step)?;
     for name in SAVED {
         plot.get(name)
             .ok_or_else(|| format!("missing voice vector {name}"))?;
@@ -182,6 +233,114 @@ pub fn validate(plot: &Plot, duration: f64) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// D31 accepts only the ordered, completed operating-point homotopy.
+/// The rawfile still has to pass the full duration, finite-vector and rail guards.
+pub fn validate_log(log: &str) -> Result<&'static str, String> {
+    const DYNAMIC_START: &str = "Note: Starting dynamic gmin stepping";
+    const DYNAMIC_DONE: &str = "Note: Dynamic gmin stepping completed";
+    const DYNAMIC_FAILED: &str = "Warning: Dynamic gmin stepping failed";
+    const TRUE_START: &str = "Note: Starting true gmin stepping";
+    const TRUE_DONE: &str = "Note: True gmin stepping completed";
+    const TRUE_FAILED: &str = "Warning: True gmin stepping failed";
+    const SOURCE_START: &str = "Note: Starting source stepping";
+    const SOURCE_DONE: &str = "Note: Source stepping completed";
+    const SOURCE_FAILED: &str = "Warning: source stepping failed";
+    const TRANSIENT_START: &str = "Note: Transient op started";
+    const TRANSIENT_DONE: &str = "Note: Transient op finished successfully";
+    let known = [
+        DYNAMIC_START,
+        DYNAMIC_DONE,
+        DYNAMIC_FAILED,
+        TRUE_START,
+        TRUE_DONE,
+        TRUE_FAILED,
+        SOURCE_START,
+        SOURCE_DONE,
+        SOURCE_FAILED,
+        TRANSIENT_START,
+        TRANSIENT_DONE,
+    ];
+    let mut stages = Vec::new();
+    for line in log.lines().map(str::trim).filter(|line| !line.is_empty()) {
+        if known.contains(&line) {
+            stages.push(line);
+            continue;
+        }
+        let lower = line.to_ascii_lowercase();
+        if [
+            "warning",
+            "error",
+            "singular matrix",
+            "timestep too small",
+            "aborted",
+            "unknown model",
+            "unknown subckt",
+            "could not find",
+            "no such vector",
+            "iteration limit reached",
+            "doanalyses:",
+            "stepping",
+            "transient op",
+        ]
+        .iter()
+        .any(|bad| lower.contains(bad))
+        {
+            return Err(format!("unaccepted voice diagnostic: {line}"));
+        }
+        if line
+            .split(|c: char| !c.is_ascii_alphanumeric())
+            .any(|word| word.eq_ignore_ascii_case("nan"))
+        {
+            return Err("nonfinite voice diagnostic".into());
+        }
+    }
+    let paths: &[(&str, &[&str])] = &[
+        ("direct", &[]),
+        ("dynamic gmin stepping", &[DYNAMIC_START, DYNAMIC_DONE]),
+        (
+            "true gmin stepping",
+            &[DYNAMIC_START, DYNAMIC_FAILED, TRUE_START, TRUE_DONE],
+        ),
+        (
+            "source stepping",
+            &[
+                DYNAMIC_START,
+                DYNAMIC_FAILED,
+                TRUE_START,
+                TRUE_FAILED,
+                SOURCE_START,
+                SOURCE_DONE,
+            ],
+        ),
+        (
+            "transient operating-point fallback",
+            &[
+                DYNAMIC_START,
+                DYNAMIC_FAILED,
+                TRUE_START,
+                TRUE_FAILED,
+                SOURCE_START,
+                SOURCE_FAILED,
+                TRANSIENT_START,
+                TRANSIENT_DONE,
+            ],
+        ),
+    ];
+    let path = paths
+        .iter()
+        .find(|(_, expected)| *expected == stages)
+        .map(|(path, _)| *path)
+        .ok_or("voice operating-point homotopy is out of order or incomplete")?;
+    if !log
+        .lines()
+        .any(|line| line.trim() == "Initial Transient Solution")
+        || !log.lines().any(|line| line.trim() == "ngspice-47 done")
+    {
+        return Err("voice transient did not start and finish normally".into());
+    }
+    Ok(path)
 }
 
 /// The lab's CPU bound wraps the executable; the kit still owns process
@@ -227,6 +386,25 @@ pub fn run(
     work: &Path,
     cpu_seconds: u64,
 ) -> Result<Plot, String> {
+    run_deck(
+        ng,
+        &deck_for_duration(setup, duration)?,
+        duration,
+        2e-6,
+        work,
+        cpu_seconds,
+    )
+}
+
+/// A convergence deck changes only the stated panel, key timing and solver settings.
+pub fn run_deck(
+    ng: &Ngspice,
+    deck: &str,
+    duration: f64,
+    maximum_step: f64,
+    work: &Path,
+    cpu_seconds: u64,
+) -> Result<Plot, String> {
     if ng.version != plugin_kit_spice::REFERENCE {
         return Err("voice requires ngspice 47".into());
     }
@@ -234,18 +412,43 @@ pub fn run(
         return Err("invalid voice duration".into());
     }
     let ng = bounded(ng, work, cpu_seconds)?;
-    let analysis = format!("tran 2u {duration:.12e} 0 2u\nrusage all");
-    let mut plots = ng
-        .run(&deck(setup)?, &[&analysis], work)
-        .map_err(|e| e.to_string())?;
+    // The kit changes into this directory before passing deck and log paths.
+    let absolute_work = work.canonicalize().map_err(|e| e.to_string())?;
+    let work = absolute_work.as_path();
+    if !maximum_step.is_finite() || maximum_step <= 0.0 {
+        return Err("invalid maximum step".into());
+    }
+    let analysis =
+        format!("tran {maximum_step:.12e} {duration:.12e} 0 {maximum_step:.12e}\nrusage all");
+    let result = ng.run(deck, &[&analysis], work);
+    let log = std::fs::read_to_string(work.join("ngspice.log")).map_err(|e| e.to_string())?;
+    let path = validate_log(&log)?;
+    let mut plots = match result {
+        Ok(plots) => plots,
+        // The pinned kit predates D31 and rejects these three warnings even
+        // when ngspice's transient operating-point fallback completes. Keep
+        // its process, slots and lock unchanged; accept only this exact error
+        // after checking the complete log, then read the existing rawfile.
+        Err(plugin_kit_spice::Error::Simulator(error))
+            if path == "transient operating-point fallback"
+                && error
+                    == "Warning: Dynamic gmin stepping failed\nWarning: True gmin stepping failed\nWarning: source stepping failed" =>
+        {
+            plugin_kit_spice::parse_raw(
+                &std::fs::read(work.join("plot0.raw")).map_err(|e| e.to_string())?,
+            )
+            .map_err(|e| e.to_string())?
+        }
+        Err(error) => return Err(error.to_string()),
+    };
     if plots.len() != 1 {
         return Err("missing or extra voice transient".into());
     }
     let plot = plots.remove(0);
-    validate(&plot, duration)?;
+    validate_with_step(&plot, duration, maximum_step)?;
     Ok(plot)
 }
 
 pub fn five_ms(ng: &Ngspice, root: &Path) -> Result<Plot, String> {
-    run(ng, &Setup::default(), pitch::DURATION, root, 120)
+    run(ng, &Setup::default(), GATE_DURATION, root, 120)
 }

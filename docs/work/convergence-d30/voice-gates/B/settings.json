@@ -1,0 +1,260 @@
+{
+  "case": "B",
+  "commit": "f84ab6b6049ad53d2eaae0dfb3e23b14a0fa084d",
+  "created_utc": "2026-10-07T07:17:14Z",
+  "machine": "omarchy",
+  "kernel": "Linux omarchy 7.2.5-3-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
+  "ngspice": "ngspice-47",
+  "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
+  "cpu_limit_seconds": 120,
+  "duration_seconds": 0.02501,
+  "options": ".options method=gear maxord=2",
+  "maximum_step_seconds": 2e-6,
+  "sections": [
+    "keyboard",
+    "vco1",
+    "vco2",
+    "ring",
+    "mixer",
+    "total",
+    "hp",
+    "lp",
+    "vca",
+    "eg1",
+    "eg2",
+    "mg",
+    "mvca"
+  ],
+  "setup": {
+    "panel": {
+      "portamento": 0.0,
+      "master_tune": 0.5,
+      "interval": 0.5,
+      "range_one": 2,
+      "range_two": 4,
+      "waveform_one": "Saw",
+      "waveform_two": "Saw",
+      "pulse_width": 0.0,
+      "mixer_one": 1.0,
+      "mixer_two": 1.0,
+      "pitch_mg_depth": 0.0,
+      "pitch_eg_depth": 0.0,
+      "high_pass": {
+        "cutoff": 0.0,
+        "peak": 0.0,
+        "eg_depth": 0.0,
+        "modulation_depth": 0.0
+      },
+      "low_pass": {
+        "cutoff": 1.0,
+        "peak": 0.0,
+        "eg_depth": 0.0,
+        "modulation_depth": 0.0
+      },
+      "eg1": {
+        "delay": 0.0,
+        "attack": 0.0,
+        "release": 0.0
+      },
+      "eg2": {
+        "hold": 0.0,
+        "attack": 0.0,
+        "decay": 0.0,
+        "sustain": 1.0,
+        "release": 0.0
+      },
+      "mg_rate": 0.5,
+      "mg_shape": 0.5,
+      "volume": 0.1,
+      "wheel": 0.5,
+      "button_pressed": false,
+      "esp_gain": 0.5,
+      "esp_low_cut": 0.5,
+      "esp_high_cut": 0.5,
+      "esp_cv_adjust": 0.5,
+      "esp_threshold": 0.5
+    },
+    "trims": {
+      "keyboard_ratio": 0.48486328125,
+      "keyboard_null": 0.241943359375,
+      "one_pitch": 0.389385714671,
+      "one_null": 0.0,
+      "two_pitch": 0.266937808247,
+      "two_null": 0.0,
+      "high_pass_cutoff": 0.515991210938,
+      "low_pass_cutoff": 0.516015625,
+      "eg1_null": 0.5,
+      "sample_hold_null": 0.328125,
+      "modulation_vca": 0.359375,
+      "noise": 0.7625066394028127,
+      "esp_null": 0.5,
+      "esp_frequency": 0.5
+    },
+    "key": 24,
+    "key_on_seconds": 0.07001,
+    "key_duration_seconds": 0.5,
+    "vco_kick_seconds": [
+      null,
+      null
+    ]
+  },
+  "previous_release_seconds": [
+    0.00001,
+    0.00002
+  ],
+  "uptime_before": "03:17:14 up 6 days, 14:00,  5 users,  load average: 7.02, 5.39, 5.40",
+  "status": "failed",
+  "reanalysed_from_retained_files": true,
+  "wall_seconds": null,
+  "uptime_after": "03:18:27 up 6 days, 14:01,  5 users,  load average: 5.38, 5.28, 5.37",
+  "statistics": {
+    "Total elapsed time (seconds)": 3.659,
+    "Number of lines in the deck": 1143.0,
+    "Netlist loading time": 0.0012846,
+    "Subckt and Param expansion time": 0.00260783,
+    "Netlist parsing time": 0.00213312,
+    "Nominal temperature": 27.0,
+    "Operating temperature": 25.0,
+    "Total iterations": 33804.0,
+    "Transient iterations": 26415.0,
+    "Circuit Equations": 571.0,
+    "Circuit original non-zeroes": 2158.0,
+    "Circuit fill-in non-zeroes": 891.0,
+    "Circuit total non-zeroes": 0.0,
+    "Transient timepoints": 12694.0,
+    "Accepted timepoints": 12628.0,
+    "Rejected timepoints": 91.0,
+    "Total analysis time (seconds)": 3.65265,
+    "Matrix load time": 2.22485,
+    "Matrix synchronize time": 0.0,
+    "Matrix reorder time": 0.00216771,
+    "Matrix factor time": 0.380223,
+    "Matrix solve time": 0.143021,
+    "Transient analysis time": 3.01401,
+    "Transient load time": 1.73537,
+    "Transient sync time": 0.0,
+    "Transient factor time": 0.304242,
+    "Transient solve time": 0.11229,
+    "Transient trunc time": 0.216697,
+    "Transient iterations for the last time point": 0.0,
+    "AC analysis time": 0.0,
+    "AC load time": 0.0,
+    "AC sync time": 0.0,
+    "AC factor time": 0.0,
+    "AC solve time": 0.0
+  },
+  "operating_point": {
+    "path": "transient operating-point fallback (warnings rejected)",
+    "notes": [
+      "Note: Starting dynamic gmin stepping",
+      "Warning: Dynamic gmin stepping failed",
+      "Note: Starting true gmin stepping",
+      "Warning: True gmin stepping failed",
+      "Note: Starting source stepping",
+      "Warning: source stepping failed"
+    ]
+  },
+  "logged_operating_point_volts": {
+    "0": 0.0,
+    "exp_control": -4.58711e-6,
+    "keyboard_key_hold_gate": -5.8213,
+    "keyboard_key_storage": -0.0000952348,
+    "pulse_drive": -8.03068,
+    "vco1_buffer": 13.9508,
+    "vco1_cv": 0.00282083,
+    "vco1_divider": 7.51326,
+    "vco1_pullup_base": 8.57103,
+    "vco1_pw_wiper": 0.00354543,
+    "vco1_ramp": 13.452,
+    "vco1_reset_collector": 14.4225,
+    "vco1_reset_drive": 8.09258,
+    "vco1_saw": 10.5257,
+    "vco1_sink_drain": 13.452,
+    "vco1_sink_source": 0.999275,
+    "vco1_timing_terminal": 13.452,
+    "vp": 15.0
+  },
+  "error": "retained simulator startup warnings; no transient rerun",
+  "native_operating_point_volts": {
+    "0": 0.0,
+    "exp_control": -4.587113797257353e-6,
+    "keyboard_key_hold_gate": -5.8212972088522985,
+    "keyboard_key_storage": -0.00009523475012771093,
+    "pulse_drive": -8.030675420547748,
+    "vco1_buffer": 13.950770115054654,
+    "vco1_cv": 0.0028208280824648492,
+    "vco1_divider": 7.513263625600999,
+    "vco1_pullup_base": 8.571034530573474,
+    "vco1_pw_wiper": 0.003545428601019026,
+    "vco1_ramp": 13.452017063163764,
+    "vco1_reset_collector": 14.422492979877546,
+    "vco1_reset_drive": 8.092583919705362,
+    "vco1_saw": 10.525688859302761,
+    "vco1_sink_drain": 13.452011648968812,
+    "vco1_sink_source": 0.9992752026424441,
+    "vco1_timing_terminal": 13.452017279672486,
+    "vp": 14.999999999984999
+  },
+  "time_steps": {
+    "saved_points": 12628,
+    "saved_steps": 12627,
+    "reached_seconds": 0.02501,
+    "smallest_steps": [
+      {
+        "step_seconds": 1.5782483256052138e-8,
+        "at_seconds": 0.002425626317149461
+      },
+      {
+        "step_seconds": 1.6664080132716003e-8,
+        "at_seconds": 0.0024256096530693282
+      },
+      {
+        "step_seconds": 1.7320478330230815e-8,
+        "at_seconds": 0.002425592332590998
+      },
+      {
+        "step_seconds": 2e-8,
+        "at_seconds": 0.0
+      },
+      {
+        "step_seconds": 2e-8,
+        "at_seconds": 2e-8
+      },
+      {
+        "step_seconds": 2.375418856493533e-8,
+        "at_seconds": 0.0024256670639986573
+      },
+      {
+        "step_seconds": 2.4964365940346317e-8,
+        "at_seconds": 0.002425642099632717
+      },
+      {
+        "step_seconds": 3.2224445156107256e-8,
+        "at_seconds": 0.0024256908181872223
+      },
+      {
+        "step_seconds": 3.4993683889397026e-8,
+        "at_seconds": 0.0024257230426323784
+      },
+      {
+        "step_seconds": 3.584263509907523e-8,
+        "at_seconds": 0.002425556489955899
+      }
+    ],
+    "median_seconds": 2.0000000000000486e-6,
+    "maximum_seconds": 2.0000000000002655e-6
+  },
+  "hold_at_20_ms_volts": -0.00009335890578769772,
+  "hold_gate_at_20_ms_volts": -5.069753733303821,
+  "startup_diagnostics": [
+    "Note: Starting dynamic gmin stepping",
+    "Warning: Dynamic gmin stepping failed",
+    "Note: Starting true gmin stepping",
+    "Warning: True gmin stepping failed",
+    "Note: Starting source stepping",
+    "Warning: singular matrix:  check node x_mvca_photo.light",
+    "Warning: source stepping failed",
+    "Note: Transient op started",
+    "Note: Transient op finished successfully"
+  ]
+}
