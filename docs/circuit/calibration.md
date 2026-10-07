@@ -8,10 +8,11 @@ hash are in [sources/manifest.tsv](sources/manifest.tsv); no file was downloaded
 The TR-808's calibration record and decision D14 provide the method precedent.
 
 D37 distinguishes the 8-foot and keyboard adjustments from the other-scale
-checks. This run adopts the lead's joint pitch solution, retunes the low-pass
+checks. This run adopts the lead's joint pitch solution, repeats the low-pass
 filter with D35's R169 4.3k, and repeats the complete procedure until no screw
-moves. The earlier operating-point blocker and scale search below are history;
-the final D35/D37 measurements follow them.
+moves. Its 500.912573 Hz reading already meets the 1 Hz bound without moving
+VR8. The earlier operating-point blocker and scale search below are history;
+the final D35/D37 measurements are being completed.
 
 ## Screws and electrical fractions
 
@@ -122,6 +123,9 @@ reads repeat D31's exact ordered homotopy gate and the complete transient
 guards. The executable must exist even for a cache read. The kit owns the
 four machine-wide slots and the shared timing lock. Heavy work runs on
 omarchy at nice 19 and idle I/O, with four Cargo build jobs.
+The original 1200 CPU-second allowance interrupted VCO2's highest 2-foot C.
+That same note is repeated with a 3600 CPU-second allowance; the deck, solver,
+measurement window and gates are unchanged. An incomplete note is not cached.
 
 D28 holds previous key 24 through 20 ms of transient, so the capacitor can
 acquire through its own JFET even if the operating point found the other

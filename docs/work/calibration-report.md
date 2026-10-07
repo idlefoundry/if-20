@@ -16,9 +16,12 @@ The voice-default test rejects a return of the archive overrides.
 Nine calibration tests pass, with the slow re-derivation still ignored.
 Parts inventory commands and tests explicitly use midpoint trim positions.
 
-The endpoints and all three keyboard halves pass with no screw movement.
-The middle Cs, all-scale findings and the single ignored test are running.
-Required debug workspace tests passed 111, with one ignored.
+All eight 8-foot Cs and all three halves pass with no screw movement.
+All-scale findings and the single ignored test are still running.
+The highest VCO2 scale note exceeded the original 1200 CPU-second allowance.
+It is repeated unchanged under a 3600 CPU-second allowance in the shared runner.
+The workspace suite previously passed 111, with one ignored, and is rerunning
+after that allowance change.
 Formatting and Clippy also pass.
 All files are made on omarchy, at nice 19 and idle I/O through kit slots.
 Native notes and result files are under target/calibration-d37 and
