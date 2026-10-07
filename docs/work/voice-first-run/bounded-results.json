@@ -1,0 +1,2029 @@
+{
+  "machine": "omarchy, AMD Ryzen 7 7800X3D",
+  "cpu_limit_seconds": 120,
+  "results": [
+    {
+      "mode": "full",
+      "duration_seconds": 1e-05,
+      "status": "ngspice error",
+      "process_cpu_seconds": 0.362,
+      "analysis_cpu_seconds": 0.351724,
+      "accepted_steps": 21.0,
+      "wall_seconds": 0.366265478,
+      "uptime_before": "00:41:13 up 6 days, 11:24,  5 users,  load average: 1.10, 1.99, 3.26",
+      "uptime_after": "00:41:14 up 6 days, 11:24,  5 users,  load average: 1.10, 1.99, 3.26",
+      "error": "ngspice reported errors:\ndoAnalyses: TRAN:  Timestep too small; time = 3.7796e-10, timestep = 2.5e-18: trouble with ms_jgr_assumed-instance j.xsample.jf1\ntran simulation(s) aborted",
+      "directory": "bounded-10us",
+      "reached_seconds": 3.779602050781251e-10,
+      "minimum_seconds": 3.051757812501522e-14,
+      "minimum_interval_seconds": [
+        3.7792968750000006e-10,
+        3.779602050781251e-10
+      ],
+      "fastest_nodes_at_minimum_step": [
+        {
+          "node": "v(xone.buffer)",
+          "volts_per_second": -435205154.58636636,
+          "change_volts": -1.328140730549876e-05,
+          "from_volts": 9.069413548815474,
+          "to_volts": 9.069400267408168
+        },
+        {
+          "node": "v(xone.saw)",
+          "volts_per_second": -435205154.5592592,
+          "change_volts": -1.3281407304671514e-05,
+          "from_volts": -0.0008382242309545263,
+          "to_volts": -0.0008515056382591978
+        },
+        {
+          "node": "v(xone.positive_rectifier)",
+          "volts_per_second": -435202962.63586617,
+          "change_volts": -1.3281340412478124e-05,
+          "from_volts": -0.007938089881135053,
+          "to_volts": -0.00795137122154753
+        },
+        {
+          "node": "v(xone.negative_rectifier)",
+          "volts_per_second": -435200769.390416,
+          "change_volts": -1.3281273479938752e-05,
+          "from_volts": -0.007971345416401463,
+          "to_volts": -0.007984626689881402
+        },
+        {
+          "node": "v(lp_out)",
+          "volts_per_second": -370165932.41565275,
+          "change_volts": -1.1296567761713786e-05,
+          "from_volts": 1.5962265372484396e-07,
+          "to_volts": -1.1136945107988942e-05
+        },
+        {
+          "node": "v(xlp.raw)",
+          "volts_per_second": -370165932.41405374,
+          "change_volts": -1.1296567761664988e-05,
+          "from_volts": 1.4787856466040992,
+          "to_volts": 1.4787743500363375
+        },
+        {
+          "node": "v(xlp.gain_ground)",
+          "volts_per_second": -369387405.0002682,
+          "change_volts": -1.1272808990492322e-05,
+          "from_volts": 1.6037215599951082e-07,
+          "to_volts": -1.1112436834492811e-05
+        },
+        {
+          "node": "v(xlp.negative)",
+          "volts_per_second": -369387405.0002682,
+          "change_volts": -1.1272808990492322e-05,
+          "from_volts": 1.4576954297553841,
+          "to_volts": 1.4576841569463936
+        },
+        {
+          "node": "v(xhp.gain_ground)",
+          "volts_per_second": -271613784.81819254,
+          "change_volts": -8.288994898020263e-06,
+          "from_volts": 7.143072644488768e-08,
+          "to_volts": -8.217564171575376e-06
+        },
+        {
+          "node": "v(xhp.negative)",
+          "volts_per_second": -271613784.81819254,
+          "change_volts": -8.288994898020263e-06,
+          "from_volts": 1.4576099579897204,
+          "to_volts": 1.4576016689948224
+        }
+      ]
+    },
+    {
+      "mode": "full",
+      "duration_seconds": 2e-06,
+      "status": "ngspice error",
+      "process_cpu_seconds": 0.378,
+      "analysis_cpu_seconds": 0.365678,
+      "accepted_steps": 30.0,
+      "wall_seconds": 0.381144283,
+      "uptime_before": "00:41:13 up 6 days, 11:24,  5 users,  load average: 1.10, 1.99, 3.26",
+      "uptime_after": "00:41:14 up 6 days, 11:24,  5 users,  load average: 1.10, 1.99, 3.26",
+      "error": "ngspice reported errors:\ndoAnalyses: TRAN:  Timestep too small; time = 3.45825e-10, timestep = 2.5e-18: trouble with ms_jgr_assumed-instance j.xsample.jf1\ntran simulation(s) aborted",
+      "directory": "bounded-2us",
+      "reached_seconds": 3.458251953125002e-10,
+      "minimum_seconds": 2.4414062500001834e-14,
+      "minimum_interval_seconds": [
+        3.457519531250002e-10,
+        3.457763671875002e-10
+      ],
+      "fastest_nodes_at_minimum_step": [
+        {
+          "node": "v(xlp.gain_ground)",
+          "volts_per_second": -698795538.7375607,
+          "change_volts": -1.706043795746126e-05,
+          "from_volts": -4.415205439700642e-06,
+          "to_volts": -2.1475643397161903e-05
+        },
+        {
+          "node": "v(xlp.negative)",
+          "volts_per_second": -698795538.7375607,
+          "change_volts": -1.706043795746126e-05,
+          "from_volts": 1.4576908541777824,
+          "to_volts": 1.457673793739825
+        },
+        {
+          "node": "v(lp_out)",
+          "volts_per_second": -698544299.3596581,
+          "change_volts": -1.7054304183586685e-05,
+          "from_volts": -4.409962663118597e-06,
+          "to_volts": -2.1464266846705282e-05
+        },
+        {
+          "node": "v(xlp.raw)",
+          "volts_per_second": -698544299.3572563,
+          "change_volts": -1.7054304183528046e-05,
+          "from_volts": 1.4787810770187824,
+          "to_volts": 1.4787640227145988
+        },
+        {
+          "node": "v(xone.saw)",
+          "volts_per_second": -407813015.60900253,
+          "change_volts": -9.956372451392411e-06,
+          "from_volts": -0.0008350804430883022,
+          "to_volts": -0.0008450368155396947
+        },
+        {
+          "node": "v(xone.buffer)",
+          "volts_per_second": -407813015.55395323,
+          "change_volts": -9.956372450048434e-06,
+          "from_volts": 9.069416692603344,
+          "to_volts": 9.069406736230894
+        },
+        {
+          "node": "v(xone.positive_rectifier)",
+          "volts_per_second": -407810968.6551961,
+          "change_volts": -9.956322476934246e-06,
+          "from_volts": -0.007934946107333396,
+          "to_volts": -0.00794490242981033
+        },
+        {
+          "node": "v(xone.negative_rectifier)",
+          "volts_per_second": -407808920.5925699,
+          "change_volts": -9.956272475405287e-06,
+          "from_volts": -0.00796820165664617,
+          "to_volts": -0.007978157929121574
+        },
+        {
+          "node": "v(xone.triangle_sum)",
+          "volts_per_second": -203956466.76958168,
+          "change_volts": -4.979405926992114e-06,
+          "from_volts": -0.00796973844472507,
+          "to_volts": -0.007974717850652062
+        },
+        {
+          "node": "v(xone.saw_wave)",
+          "volts_per_second": -161812795.4499527,
+          "change_volts": -3.9505077014151575e-06,
+          "from_volts": -0.0011580525417173087,
+          "to_volts": -0.0011620030494187239
+        }
+      ]
+    },
+    {
+      "mode": "full",
+      "duration_seconds": 5e-05,
+      "status": "ngspice error",
+      "process_cpu_seconds": 1.7149999999999999,
+      "analysis_cpu_seconds": 1.70556,
+      "accepted_steps": 292.0,
+      "wall_seconds": 1.724179497,
+      "uptime_before": "00:41:13 up 6 days, 11:24,  5 users,  load average: 1.10, 1.99, 3.26",
+      "uptime_after": "00:41:15 up 6 days, 11:24,  5 users,  load average: 1.10, 1.99, 3.26",
+      "error": "ngspice reported errors:\ndoAnalyses: TRAN:  Timestep too small; time = 8.89828e-09, timestep = 2.5e-18: trouble with ms_jgr_assumed-instance j.xkeyboard.j23\ntran simulation(s) aborted",
+      "directory": "bounded-50us",
+      "reached_seconds": 8.898277282714817e-09,
+      "minimum_seconds": 3.814697265643704e-14,
+      "minimum_interval_seconds": [
+        3.3221435546875003e-09,
+        3.3221817016601568e-09
+      ],
+      "fastest_nodes_at_minimum_step": [
+        {
+          "node": "v(xhp.gain_ground)",
+          "volts_per_second": 637161941.6253134,
+          "change_volts": 2.4305799164903164e-05,
+          "from_volts": -1.370440760872782e-08,
+          "to_volts": 2.4292094757294436e-05
+        },
+        {
+          "node": "v(xhp.negative)",
+          "volts_per_second": 637161941.6194925,
+          "change_volts": 2.430579916468112e-05,
+          "from_volts": 1.4576098728545777,
+          "to_volts": 1.4576341786537423
+        },
+        {
+          "node": "v(xhp.raw)",
+          "volts_per_second": 636465711.3588407,
+          "change_volts": 2.4279240087965448e-05,
+          "from_volts": 1.478700087651037,
+          "to_volts": 1.478724366891125
+        },
+        {
+          "node": "v(hp_out)",
+          "volts_per_second": 636465711.3585807,
+          "change_volts": 2.4279240087955528e-05,
+          "from_volts": 0.00012178717685262715,
+          "to_volts": 0.00014606641694058268
+        },
+        {
+          "node": "v(xlp.gain_ground)",
+          "volts_per_second": 271985568.84989893,
+          "change_volts": 1.0375426057862569e-05,
+          "from_volts": -9.18712661501786e-09,
+          "to_volts": 1.0366238931247551e-05
+        },
+        {
+          "node": "v(xlp.negative)",
+          "volts_per_second": 271985568.84989893,
+          "change_volts": 1.0375426057862569e-05,
+          "from_volts": 1.457695260196095,
+          "to_volts": 1.457705635622153
+        },
+        {
+          "node": "v(lp_out)",
+          "volts_per_second": 271429308.9742056,
+          "change_volts": 1.0354206427594624e-05,
+          "from_volts": -1.1211914107267684e-08,
+          "to_volts": 1.0342994513487355e-05
+        },
+        {
+          "node": "v(xlp.raw)",
+          "volts_per_second": 271429308.96819663,
+          "change_volts": 1.0354206427365398e-05,
+          "from_volts": 1.4787854757695347,
+          "to_volts": 1.478795829975962
+        },
+        {
+          "node": "v(xone.saw)",
+          "volts_per_second": -127042720.40039891,
+          "change_volts": -4.846295181313394e-06,
+          "from_volts": -0.0008382963039212525,
+          "to_volts": -0.0008431425991025659
+        },
+        {
+          "node": "v(xone.buffer)",
+          "volts_per_second": -127042720.37309702,
+          "change_volts": -4.846295180271909e-06,
+          "from_volts": 9.069413476742485,
+          "to_volts": 9.069408630447304
+        }
+      ]
+    },
+    {
+      "mode": "omit:eg1",
+      "duration_seconds": 2e-06,
+      "status": "ngspice error",
+      "process_cpu_seconds": 0.464,
+      "analysis_cpu_seconds": 0.450791,
+      "accepted_steps": 58.0,
+      "wall_seconds": 0.46834903,
+      "uptime_before": "00:44:23 up 6 days, 11:27,  5 users,  load average: 2.82, 2.59, 3.27",
+      "uptime_after": "00:44:24 up 6 days, 11:27,  5 users,  load average: 2.82, 2.59, 3.27",
+      "error": "ngspice reported errors:\ndoAnalyses: TRAN:  Timestep too small; time = 1.26441e-09, timestep = 2.5e-18: trouble with ms_jgr_assumed-instance j.xsample.jf1\ntran simulation(s) aborted",
+      "directory": "omissions-2us/eg1",
+      "reached_seconds": 1.2644058227539067e-09,
+      "minimum_seconds": 1.5258789061499482e-15,
+      "minimum_interval_seconds": [
+        1.2644042968750006e-09,
+        1.2644058227539067e-09
+      ],
+      "fastest_nodes_at_minimum_step": [
+        {
+          "node": "v(xlp.gain_ground)",
+          "volts_per_second": -252562404345.77963,
+          "change_volts": -0.00038537964527773916,
+          "from_volts": 2.8709027946050014e-06,
+          "to_volts": -0.00038250874248313416
+        },
+        {
+          "node": "v(xlp.negative)",
+          "volts_per_second": -252562404345.63412,
+          "change_volts": -0.0003853796452775171,
+          "from_volts": 1.4576981402862519,
+          "to_volts": 1.4573127606409744
+        },
+        {
+          "node": "v(lp_out)",
+          "volts_per_second": -252136367961.86758,
+          "change_volts": -0.0003847295653462754,
+          "from_volts": 2.866951731222858e-06,
+          "to_volts": -0.0003818626136150525
+        },
+        {
+          "node": "v(xlp.raw)",
+          "volts_per_second": -252136367961.73682,
+          "change_volts": -0.00038472956534607583,
+          "from_volts": 1.4787883539353384,
+          "to_volts": 1.4784036243699923
+        },
+        {
+          "node": "v(xone.buffer)",
+          "volts_per_second": -100558357555.0279,
+          "change_volts": -0.00015343987663030134,
+          "from_volts": 9.069422890828196,
+          "to_volts": 9.069269450951566
+        },
+        {
+          "node": "v(xone.saw)",
+          "volts_per_second": -100558357554.80322,
+          "change_volts": -0.00015343987662995852,
+          "from_volts": -0.0008375788032111129,
+          "to_volts": -0.0009910186798410714
+        },
+        {
+          "node": "v(xone.positive_rectifier)",
+          "volts_per_second": -100557854698.95314,
+          "change_volts": -0.00015343910933282405,
+          "from_volts": -0.007937444535241173,
+          "to_volts": -0.008090883644573997
+        },
+        {
+          "node": "v(xone.negative_rectifier)",
+          "volts_per_second": -100557351597.99467,
+          "change_volts": -0.00015343834166168385,
+          "from_volts": -0.007970700153806567,
+          "to_volts": -0.008124138495468251
+        },
+        {
+          "node": "v(xone.triangle_sum)",
+          "volts_per_second": -50291491464.541435,
+          "change_volts": -7.673872598456394e-05,
+          "from_volts": -0.007970987674029446,
+          "to_volts": -0.00804772640001401
+        },
+        {
+          "node": "v(xone.saw_wave)",
+          "volts_per_second": -39159701864.37499,
+          "change_volts": -5.97529630459706e-05,
+          "from_volts": -0.0011591124336300489,
+          "to_volts": -0.0012188653966760195
+        }
+      ]
+    },
+    {
+      "mode": "omit:eg1dist",
+      "duration_seconds": 2e-06,
+      "status": "CPU limit: did not reach requested time",
+      "process_cpu_seconds": 120.059,
+      "analysis_cpu_seconds": null,
+      "accepted_steps": null,
+      "wall_seconds": 121.006363654,
+      "uptime_before": "00:44:23 up 6 days, 11:27,  5 users,  load average: 2.82, 2.59, 3.27",
+      "uptime_after": "00:46:24 up 6 days, 11:29,  5 users,  load average: 4.34, 3.22, 3.42",
+      "error": "ngspice reported errors:\nexit status exit status: 137\ne.xmg.x15b.eoutput#branch           -0.0029473\ne.xmg.x15a.eoutput#branch          -7.9268e-08\ne.xmg.x14.eoutput#branch          -1.75101e-07\ne.xkeyboard.x13b.eoutput#branch     -0.00174828\ne.xkeyboard.x13a.eoutput#branch    -0.000370036\ne.xkeyboard.x5.xmain.eoutput#branch     2.00429e-05\ne.xkeyboard.x4a.eoutput#branch     -5.8944e-07\nv.xvca.vphones_port#branch                   0\nv.xtwo.vsaw2_port#branch          -8.86644e-08\nv.xnoise.vnoise_random#branch                0\nv.xkeyboard.vpressed#branch                  0\nvraw#branch                        -0.00181331\nvn#branch                            0.0151995\nvp#branch                           -0.0753177\n\n******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Sep 28 19:09:49 UTC 2026\n******\n\nBatch mode\n\nComments and warnings go to log-file: /home/idlewile/Code/ms20-circuit-w-voice-first-run/docs/work/voice-first-run/omissions-2us/eg1dist/work/ngspice.log\n",
+      "directory": "omissions-2us/eg1dist",
+      "reached_seconds": null
+    },
+    {
+      "mode": "omit:eg2",
+      "duration_seconds": 2e-06,
+      "status": "CPU limit: did not reach requested time",
+      "process_cpu_seconds": 120.08099999999999,
+      "analysis_cpu_seconds": null,
+      "accepted_steps": null,
+      "wall_seconds": 121.095430475,
+      "uptime_before": "00:44:23 up 6 days, 11:27,  5 users,  load average: 2.82, 2.59, 3.27",
+      "uptime_after": "00:46:24 up 6 days, 11:29,  5 users,  load average: 4.34, 3.22, 3.42",
+      "error": "ngspice reported errors:\nexit status exit status: 137\ne.xmg.x15b.eoutput#branch          -0.00196328\ne.xmg.x15a.eoutput#branch         -8.39407e-08\ne.xmg.x14.eoutput#branch          -1.74537e-07\ne.xkeyboard.x13b.eoutput#branch     -0.00174828\ne.xkeyboard.x13a.eoutput#branch    -0.000370036\ne.xkeyboard.x5.xmain.eoutput#branch     2.00429e-05\ne.xkeyboard.x4a.eoutput#branch     -5.8944e-07\nv.xvca.vphones_port#branch                   0\nv.xtwo.vsaw2_port#branch          -8.86644e-08\nv.xnoise.vnoise_random#branch                0\nv.xkeyboard.vpressed#branch                  0\nvraw#branch                        -0.00181331\nvn#branch                            0.0141114\nvp#branch                           -0.0683629\n\n******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Sep 28 19:09:49 UTC 2026\n******\n\nBatch mode\n\nComments and warnings go to log-file: /home/idlewile/Code/ms20-circuit-w-voice-first-run/docs/work/voice-first-run/omissions-2us/eg2/work/ngspice.log\n",
+      "directory": "omissions-2us/eg2",
+      "reached_seconds": null
+    },
+    {
+      "mode": "omit:hp",
+      "duration_seconds": 2e-06,
+      "status": "CPU limit: did not reach requested time",
+      "process_cpu_seconds": 120.049,
+      "analysis_cpu_seconds": null,
+      "accepted_steps": null,
+      "wall_seconds": 244.122796087,
+      "uptime_before": "00:44:23 up 6 days, 11:27,  5 users,  load average: 2.82, 2.59, 3.27",
+      "uptime_after": "00:48:27 up 6 days, 11:31,  5 users,  load average: 4.31, 3.60, 3.54",
+      "error": "ngspice reported errors:\nexit status exit status: 137\ne.xmg.x15b.eoutput#branch           -0.0029473\ne.xmg.x15a.eoutput#branch          -7.9268e-08\ne.xmg.x14.eoutput#branch          -1.75101e-07\ne.xkeyboard.x13b.eoutput#branch     -0.00174828\ne.xkeyboard.x13a.eoutput#branch    -0.000370036\ne.xkeyboard.x5.xmain.eoutput#branch     2.00429e-05\ne.xkeyboard.x4a.eoutput#branch     -5.8944e-07\nv.xvca.vphones_port#branch                   0\nv.xtwo.vsaw2_port#branch          -8.86644e-08\nv.xnoise.vnoise_random#branch                0\nv.xkeyboard.vpressed#branch                  0\nvraw#branch                        -0.00181331\nvn#branch                            0.0125406\nvp#branch                           -0.0816947\n\n******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Sep 28 19:09:49 UTC 2026\n******\n\nBatch mode\n\nComments and warnings go to log-file: /home/idlewile/Code/ms20-circuit-w-voice-first-run/docs/work/voice-first-run/omissions-2us/hp/work/ngspice.log\n",
+      "directory": "omissions-2us/hp",
+      "reached_seconds": null
+    },
+    {
+      "mode": "omit:keyboard",
+      "duration_seconds": 2e-06,
+      "status": "complete",
+      "process_cpu_seconds": 0.20800000000000002,
+      "analysis_cpu_seconds": 0.195731,
+      "accepted_steps": 89.0,
+      "wall_seconds": 0.213521743,
+      "uptime_before": "00:44:23 up 6 days, 11:27,  5 users,  load average: 2.82, 2.59, 3.27",
+      "uptime_after": "00:44:23 up 6 days, 11:27,  5 users,  load average: 2.82, 2.59, 3.27",
+      "error": null,
+      "directory": "omissions-2us/keyboard",
+      "reached_seconds": 2e-06,
+      "minimum_seconds": 2.5000000000000007e-11,
+      "minimum_interval_seconds": [
+        0.0,
+        2.5000000000000007e-11
+      ],
+      "fastest_nodes_at_minimum_step": [
+        {
+          "node": "v(xnoise.noise_random)",
+          "volts_per_second": 515354.85441484384,
+          "change_volts": 1.28838713603711e-05,
+          "from_volts": 0.0,
+          "to_volts": 1.28838713603711e-05
+        },
+        {
+          "node": "v(xone.saw)",
+          "volts_per_second": -309.70226332256703,
+          "change_volts": -7.742556583064178e-09,
+          "from_volts": -0.0008382912008666249,
+          "to_volts": -0.000838298943423208
+        },
+        {
+          "node": "v(xone.buffer)",
+          "volts_per_second": -309.70220166182105,
+          "change_volts": -7.742555041545529e-09,
+          "from_volts": 8.807713208295187,
+          "to_volts": 8.807713200552632
+        },
+        {
+          "node": "v(xone.positive_rectifier)",
+          "volts_per_second": -309.69106515343896,
+          "change_volts": -7.742276628835976e-09,
+          "from_volts": -0.007938156855360562,
+          "to_volts": -0.00793816459763719
+        },
+        {
+          "node": "v(xone.negative_rectifier)",
+          "volts_per_second": -309.67974580520246,
+          "change_volts": -7.741993645130063e-09,
+          "from_volts": -0.007971412393948966,
+          "to_volts": -0.007971420135942611
+        },
+        {
+          "node": "v(xlp.raw)",
+          "volts_per_second": -178.2194658517255,
+          "change_volts": -4.455486646293139e-09,
+          "from_volts": 1.478785486981855,
+          "to_volts": 1.4787854825263684
+        },
+        {
+          "node": "v(lp_out)",
+          "volts_per_second": -178.21946374848565,
+          "change_volts": -4.455486593712142e-09,
+          "from_volts": 8.043081555603523e-20,
+          "to_volts": -4.4554865936317115e-09
+        },
+        {
+          "node": "v(xlp.negative)",
+          "volts_per_second": -157.19023416238537,
+          "change_volts": -3.9297558540596356e-09,
+          "from_volts": 1.4576952693834175,
+          "to_volts": 1.4576952654536617
+        },
+        {
+          "node": "v(xlp.gain_ground)",
+          "volts_per_second": -157.19021639881697,
+          "change_volts": -3.929755409970426e-09,
+          "from_volts": 0.0,
+          "to_volts": -3.929755409970426e-09
+        },
+        {
+          "node": "v(xone.triangle_sum)",
+          "volts_per_second": -154.8471773027415,
+          "change_volts": -3.871179432568539e-09,
+          "from_volts": -0.00797134420590515,
+          "to_volts": -0.007971348077084583
+        }
+      ]
+    },
+    {
+      "mode": "omit:lp",
+      "duration_seconds": 2e-06,
+      "status": "CPU limit: did not reach requested time",
+      "process_cpu_seconds": 120.048,
+      "analysis_cpu_seconds": null,
+      "accepted_steps": null,
+      "wall_seconds": 244.595574476,
+      "uptime_before": "00:44:23 up 6 days, 11:27,  5 users,  load average: 2.82, 2.59, 3.27",
+      "uptime_after": "00:48:28 up 6 days, 11:31,  5 users,  load average: 4.29, 3.61, 3.54",
+      "error": "ngspice reported errors:\nexit status exit status: 137\ne.xmg.x15b.eoutput#branch           -0.0029473\ne.xmg.x15a.eoutput#branch          -7.9268e-08\ne.xmg.x14.eoutput#branch          -1.75101e-07\ne.xkeyboard.x13b.eoutput#branch     -0.00174828\ne.xkeyboard.x13a.eoutput#branch    -0.000370036\ne.xkeyboard.x5.xmain.eoutput#branch     2.00429e-05\ne.xkeyboard.x4a.eoutput#branch     -5.8944e-07\nv.xvca.vphones_port#branch                   0\nv.xtwo.vsaw2_port#branch          -8.86644e-08\nv.xnoise.vnoise_random#branch                0\nv.xkeyboard.vpressed#branch                  0\nvraw#branch                        -0.00181331\nvn#branch                            0.0125686\nvp#branch                           -0.0816643\n\n******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Sep 28 19:09:49 UTC 2026\n******\n\nBatch mode\n\nComments and warnings go to log-file: /home/idlewile/Code/ms20-circuit-w-voice-first-run/docs/work/voice-first-run/omissions-2us/lp/work/ngspice.log\n",
+      "directory": "omissions-2us/lp",
+      "reached_seconds": null
+    },
+    {
+      "mode": "omit:manual",
+      "duration_seconds": 2e-06,
+      "status": "CPU limit: did not reach requested time",
+      "process_cpu_seconds": 120.03399999999999,
+      "analysis_cpu_seconds": null,
+      "accepted_steps": null,
+      "wall_seconds": 298.112206343,
+      "uptime_before": "00:44:23 up 6 days, 11:27,  5 users,  load average: 2.82, 2.59, 3.27",
+      "uptime_after": "00:49:21 up 6 days, 11:32,  5 users,  load average: 3.65, 3.55, 3.53",
+      "error": "ngspice reported errors:\nexit status exit status: 137\ne.xmg.x15b.eoutput#branch           -0.0029473\ne.xmg.x15a.eoutput#branch          -7.9268e-08\ne.xmg.x14.eoutput#branch          -1.75101e-07\ne.xkeyboard.x13b.eoutput#branch     -0.00174828\ne.xkeyboard.x13a.eoutput#branch    -0.000370036\ne.xkeyboard.x5.xmain.eoutput#branch     2.00429e-05\ne.xkeyboard.x4a.eoutput#branch     -5.8944e-07\nv.xvca.vphones_port#branch                   0\nv.xtwo.vsaw2_port#branch          -8.86644e-08\nv.xnoise.vnoise_random#branch                0\nv.xkeyboard.vpressed#branch                  0\nvraw#branch                        -0.00181331\nvn#branch                            0.0121995\nvp#branch                           -0.0805677\n\n******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Sep 28 19:09:49 UTC 2026\n******\n\nBatch mode\n\nComments and warnings go to log-file: /home/idlewile/Code/ms20-circuit-w-voice-first-run/docs/work/voice-first-run/omissions-2us/manual/work/ngspice.log\n",
+      "directory": "omissions-2us/manual",
+      "reached_seconds": null
+    },
+    {
+      "mode": "omit:mg",
+      "duration_seconds": 2e-06,
+      "status": "ngspice error",
+      "process_cpu_seconds": 0.484,
+      "analysis_cpu_seconds": 0.471712,
+      "accepted_steps": 29.0,
+      "wall_seconds": 0.488641003,
+      "uptime_before": "00:44:23 up 6 days, 11:27,  5 users,  load average: 2.82, 2.59, 3.27",
+      "uptime_after": "00:44:24 up 6 days, 11:27,  5 users,  load average: 2.82, 2.59, 3.27",
+      "error": "ngspice reported errors:\ndoAnalyses: TRAN:  Timestep too small; time = 9.27408e-10, timestep = 2.5e-18: trouble with ms_jgr_assumed-instance j.xkeyboard.j23\ntran simulation(s) aborted",
+      "directory": "omissions-2us/mg",
+      "reached_seconds": 9.274078369140629e-10,
+      "minimum_seconds": 3.0517578125066916e-15,
+      "minimum_interval_seconds": [
+        9.274047851562504e-10,
+        9.274078369140629e-10
+      ],
+      "fastest_nodes_at_minimum_step": [
+        {
+          "node": "v(xhp.gain_ground)",
+          "volts_per_second": -73101259983.36276,
+          "change_volts": -0.0002230873412583101,
+          "from_volts": -5.000095778751046e-06,
+          "to_volts": -0.00022808743703706114
+        },
+        {
+          "node": "v(xhp.negative)",
+          "volts_per_second": -73101259983.36276,
+          "change_volts": -0.0002230873412583101,
+          "from_volts": 1.457604886463232,
+          "to_volts": 1.4573817991219737
+        },
+        {
+          "node": "v(hp_out)",
+          "volts_per_second": -73100567467.55399,
+          "change_volts": -0.0002230852278677804,
+          "from_volts": 0.00011670046528278694,
+          "to_volts": -0.00010638476258499345
+        },
+        {
+          "node": "v(xhp.raw)",
+          "volts_per_second": -73100567467.53958,
+          "change_volts": -0.00022308522786773644,
+          "from_volts": 1.4786950009400606,
+          "to_volts": 1.4784719157121928
+        },
+        {
+          "node": "v(xlp.negative)",
+          "volts_per_second": -44246310848.15094,
+          "change_volts": -0.0001350290248054442,
+          "from_volts": 1.4577216072043533,
+          "to_volts": 1.4575865781795478
+        },
+        {
+          "node": "v(xlp.gain_ground)",
+          "volts_per_second": -44246310848.07818,
+          "change_volts": -0.00013502902480522216,
+          "from_volts": 2.633782095551318e-05,
+          "to_volts": -0.00010869120384970898
+        },
+        {
+          "node": "v(lp_out)",
+          "volts_per_second": -44243210783.46403,
+          "change_volts": -0.00013501956415881664,
+          "from_volts": 2.6293625064403066e-05,
+          "to_volts": -0.00010872593909441357
+        },
+        {
+          "node": "v(xlp.raw)",
+          "volts_per_second": -44243210783.43686,
+          "change_volts": -0.00013501956415873373,
+          "from_volts": 1.478811780609191,
+          "to_volts": 1.4786767610450322
+        },
+        {
+          "node": "v(xone.buffer)",
+          "volts_per_second": 19867929945.423477,
+          "change_volts": 6.063211042928174e-05,
+          "from_volts": 9.069404758219227,
+          "to_volts": 9.069465390329656
+        },
+        {
+          "node": "v(xone.saw)",
+          "volts_per_second": 19867929944.752262,
+          "change_volts": 6.0632110427233355e-05,
+          "from_volts": -0.000847645036521842,
+          "to_volts": -0.0007870129260946087
+        }
+      ]
+    },
+    {
+      "mode": "omit:mixer",
+      "duration_seconds": 2e-06,
+      "status": "complete",
+      "process_cpu_seconds": 1.156,
+      "analysis_cpu_seconds": 1.14236,
+      "accepted_steps": 303.0,
+      "wall_seconds": 123.45870356,
+      "uptime_before": "00:44:23 up 6 days, 11:27,  5 users,  load average: 2.82, 2.59, 3.27",
+      "uptime_after": "00:46:26 up 6 days, 11:29,  5 users,  load average: 4.34, 3.22, 3.42",
+      "error": null,
+      "directory": "omissions-2us/mixer",
+      "reached_seconds": 2e-06,
+      "minimum_seconds": 4.093185041359605e-13,
+      "minimum_interval_seconds": [
+        2.3373703380712614e-07,
+        2.3373744312563028e-07
+      ],
+      "fastest_nodes_at_minimum_step": [
+        {
+          "node": "v(xlp.gain_ground)",
+          "volts_per_second": 4183075.6360048004,
+          "change_volts": 1.7122102620170665e-06,
+          "from_volts": 3.956664818005606e-08,
+          "to_volts": 1.7517769101971226e-06
+        },
+        {
+          "node": "v(xlp.negative)",
+          "volts_per_second": 4183075.6360048004,
+          "change_volts": 1.7122102620170665e-06,
+          "from_volts": 1.4576953089501614,
+          "to_volts": 1.4576970211604234
+        },
+        {
+          "node": "v(lp_out)",
+          "volts_per_second": 4180386.76868991,
+          "change_volts": 1.7111096588699154e-06,
+          "from_volts": 4.0898469889223414e-08,
+          "to_volts": 1.7520081287591388e-06
+        },
+        {
+          "node": "v(xlp.raw)",
+          "volts_per_second": 4180386.7686483525,
+          "change_volts": 1.7111096588529051e-06,
+          "from_volts": 1.4787855278771753,
+          "to_volts": 1.4787872389868342
+        },
+        {
+          "node": "v(wave1)",
+          "volts_per_second": -3406977.944902246,
+          "change_volts": -1.394539116031596e-06,
+          "from_volts": -0.0008062266434261748,
+          "to_volts": -0.0008076211825422064
+        },
+        {
+          "node": "v(xone.saw_wave)",
+          "volts_per_second": -3406977.944902246,
+          "change_volts": -1.394539116031596e-06,
+          "from_volts": -0.0008062266434261748,
+          "to_volts": -0.0008076211825422064
+        },
+        {
+          "node": "v(xone.saw)",
+          "volts_per_second": -3406977.936300538,
+          "change_volts": -1.3945391125107579e-06,
+          "from_volts": -0.0008062266413906482,
+          "to_volts": -0.000807621180503159
+        },
+        {
+          "node": "v(xone.buffer)",
+          "volts_per_second": -3406977.930085398,
+          "change_volts": -1.3945391099667859e-06,
+          "from_volts": 9.069417121330615,
+          "to_volts": 9.069415726791505
+        },
+        {
+          "node": "v(xone.positive_rectifier)",
+          "volts_per_second": -3406959.1432183227,
+          "change_volts": -1.3945314201544573e-06,
+          "from_volts": -0.00793789921501701,
+          "to_volts": -0.007939293746437164
+        },
+        {
+          "node": "v(xone.negative_rectifier)",
+          "volts_per_second": -3406940.315343611,
+          "change_volts": -1.3945237135569444e-06,
+          "from_volts": -0.00797131508072794,
+          "to_volts": -0.007972709604441497
+        }
+      ]
+    },
+    {
+      "mode": "omit:mvca",
+      "duration_seconds": 2e-06,
+      "status": "CPU limit: did not reach requested time",
+      "process_cpu_seconds": 120.03999999999999,
+      "analysis_cpu_seconds": null,
+      "accepted_steps": null,
+      "wall_seconds": 132.50448995,
+      "uptime_before": "00:44:23 up 6 days, 11:27,  5 users,  load average: 2.82, 2.59, 3.27",
+      "uptime_after": "00:46:36 up 6 days, 11:29,  5 users,  load average: 4.29, 3.25, 3.43",
+      "error": "ngspice reported errors:\nexit status exit status: 137\ne.xmg.x15b.eoutput#branch           -0.0029473\ne.xmg.x15a.eoutput#branch          -7.9268e-08\ne.xmg.x14.eoutput#branch          -1.75101e-07\ne.xkeyboard.x13b.eoutput#branch     -0.00174828\ne.xkeyboard.x13a.eoutput#branch    -0.000370036\ne.xkeyboard.x5.xmain.eoutput#branch     2.00429e-05\ne.xkeyboard.x4a.eoutput#branch     -5.8944e-07\nv.xvca.vphones_port#branch                   0\nv.xtwo.vsaw2_port#branch          -8.86644e-08\nv.xnoise.vnoise_random#branch                0\nv.xkeyboard.vpressed#branch                  0\nvraw#branch                        -0.00181331\nvn#branch                            0.0147583\nvp#branch                           -0.0835674\n\n******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Sep 28 19:09:49 UTC 2026\n******\n\nBatch mode\n\nComments and warnings go to log-file: /home/idlewile/Code/ms20-circuit-w-voice-first-run/docs/work/voice-first-run/omissions-2us/mvca/work/ngspice.log\n",
+      "directory": "omissions-2us/mvca",
+      "reached_seconds": null
+    },
+    {
+      "mode": "omit:noise",
+      "duration_seconds": 2e-06,
+      "status": "complete",
+      "process_cpu_seconds": 0.278,
+      "analysis_cpu_seconds": 0.270467,
+      "accepted_steps": 16.0,
+      "wall_seconds": 121.079652812,
+      "uptime_before": "00:44:23 up 6 days, 11:27,  5 users,  load average: 2.82, 2.59, 3.27",
+      "uptime_after": "00:46:24 up 6 days, 11:29,  5 users,  load average: 4.34, 3.22, 3.42",
+      "error": null,
+      "directory": "omissions-2us/noise",
+      "reached_seconds": 2e-06,
+      "minimum_seconds": 2.0000000000000006e-10,
+      "minimum_interval_seconds": [
+        0.0,
+        2.0000000000000006e-10
+      ],
+      "fastest_nodes_at_minimum_step": [
+        {
+          "node": "v(eg2_trigger)",
+          "volts_per_second": 645.8014478738503,
+          "change_volts": 1.291602895747701e-07,
+          "from_volts": 13.445216964694815,
+          "to_volts": 13.445217093855105
+        },
+        {
+          "node": "v(keyboard_normal_trigger)",
+          "volts_per_second": 645.8014478738503,
+          "change_volts": 1.291602895747701e-07,
+          "from_volts": 13.445216964698831,
+          "to_volts": 13.445217093859121
+        },
+        {
+          "node": "v(eg1_trigger)",
+          "volts_per_second": 645.8014389920661,
+          "change_volts": 1.2916028779841326e-07,
+          "from_volts": 13.445216964692806,
+          "to_volts": 13.445217093853094
+        },
+        {
+          "node": "v(xeg1.trigger_pullup)",
+          "volts_per_second": 644.3897548891184,
+          "change_volts": 1.2887795097782373e-07,
+          "from_volts": 5.4873395830351495,
+          "to_volts": 5.4873397119131
+        },
+        {
+          "node": "v(xeg2.eg2_trigger_pullup)",
+          "volts_per_second": 644.3866507055416,
+          "change_volts": 1.2887733014110836e-07,
+          "from_volts": 5.461000196313625,
+          "to_volts": 5.461000325190955
+        },
+        {
+          "node": "v(xeg1.trigger_diode)",
+          "volts_per_second": 644.2583888599527,
+          "change_volts": 1.2885167777199058e-07,
+          "from_volts": 5.025687852482816,
+          "to_volts": 5.025687981334494
+        },
+        {
+          "node": "v(xeg2.eg2_trigger_diode)",
+          "volts_per_second": 644.2554489893835,
+          "change_volts": 1.2885108979787674e-07,
+          "from_volts": 4.999220483571934,
+          "to_volts": 4.999220612423024
+        },
+        {
+          "node": "v(xhp.gain_ground)",
+          "volts_per_second": 23.240199764629203,
+          "change_volts": 4.648039952925842e-09,
+          "from_volts": 0.0,
+          "to_volts": 4.648039952925842e-09
+        },
+        {
+          "node": "v(xhp.negative)",
+          "volts_per_second": 23.24019865440618,
+          "change_volts": 4.648039730881237e-09,
+          "from_volts": 1.4576098865584013,
+          "to_volts": 1.457609891206441
+        },
+        {
+          "node": "v(hp_out)",
+          "volts_per_second": 21.447729811781272,
+          "change_volts": 4.289545962356256e-09,
+          "from_volts": 0.00012180368497323563,
+          "to_volts": 0.00012180797451919799
+        }
+      ]
+    },
+    {
+      "mode": "omit:one",
+      "duration_seconds": 2e-06,
+      "status": "complete",
+      "process_cpu_seconds": 0.337,
+      "analysis_cpu_seconds": 0.325629,
+      "accepted_steps": 75.0,
+      "wall_seconds": 121.385453031,
+      "uptime_before": "00:44:23 up 6 days, 11:27,  5 users,  load average: 2.82, 2.59, 3.27",
+      "uptime_after": "00:46:24 up 6 days, 11:29,  5 users,  load average: 4.34, 3.22, 3.42",
+      "error": null,
+      "directory": "omissions-2us/one",
+      "reached_seconds": 2e-06,
+      "minimum_seconds": 2.0000000000000006e-10,
+      "minimum_interval_seconds": [
+        0.0,
+        2.0000000000000006e-10
+      ],
+      "fastest_nodes_at_minimum_step": [
+        {
+          "node": "v(xnoise.noise_random)",
+          "volts_per_second": 515354.85441484384,
+          "change_volts": 0.0001030709708829688,
+          "from_volts": 0.0,
+          "to_volts": 0.0001030709708829688
+        },
+        {
+          "node": "v(eg1_trigger)",
+          "volts_per_second": 143.20421293234628,
+          "change_volts": 2.8640842586469262e-08,
+          "from_volts": 13.445216964692667,
+          "to_volts": 13.44521699333351
+        },
+        {
+          "node": "v(eg2_trigger)",
+          "volts_per_second": 143.20421293234628,
+          "change_volts": 2.8640842586469262e-08,
+          "from_volts": 13.445216964694676,
+          "to_volts": 13.445216993335519
+        },
+        {
+          "node": "v(keyboard_normal_trigger)",
+          "volts_per_second": 143.20421293234628,
+          "change_volts": 2.8640842586469262e-08,
+          "from_volts": 13.445216964698693,
+          "to_volts": 13.445216993339535
+        },
+        {
+          "node": "v(xeg1.trigger_pullup)",
+          "volts_per_second": 142.89094796282595,
+          "change_volts": 2.8578189592565195e-08,
+          "from_volts": 5.4873395831195815,
+          "to_volts": 5.487339611697771
+        },
+        {
+          "node": "v(xeg2.eg2_trigger_pullup)",
+          "volts_per_second": 142.89085914498398,
+          "change_volts": 2.85781718289968e-08,
+          "from_volts": 5.461000196185168,
+          "to_volts": 5.46100022476334
+        },
+        {
+          "node": "v(xeg1.trigger_diode)",
+          "volts_per_second": 142.86182015155188,
+          "change_volts": 2.8572364030310382e-08,
+          "from_volts": 5.025687852566355,
+          "to_volts": 5.025687881138719
+        },
+        {
+          "node": "v(xeg2.eg2_trigger_diode)",
+          "volts_per_second": 142.8617713017388,
+          "change_volts": 2.8572354260347765e-08,
+          "from_volts": 4.999220483444831,
+          "to_volts": 4.999220512017185
+        },
+        {
+          "node": "v(xtwo.buffer)",
+          "volts_per_second": 80.67572387915331,
+          "change_volts": 1.6135144775830668e-08,
+          "from_volts": 9.06358556468318,
+          "to_volts": 9.063585580818325
+        },
+        {
+          "node": "v(xtwo.saw)",
+          "volts_per_second": 80.67571974292203,
+          "change_volts": 1.613514394858441e-08,
+          "from_volts": -0.0008866438332226429,
+          "to_volts": -0.0008866276980786943
+        }
+      ]
+    },
+    {
+      "mode": "omit:pitch",
+      "duration_seconds": 2e-06,
+      "status": "CPU limit: did not reach requested time",
+      "process_cpu_seconds": 120.03099999999999,
+      "analysis_cpu_seconds": null,
+      "accepted_steps": null,
+      "wall_seconds": 120.691909479,
+      "uptime_before": "00:44:23 up 6 days, 11:27,  5 users,  load average: 2.82, 2.59, 3.27",
+      "uptime_after": "00:46:24 up 6 days, 11:29,  5 users,  load average: 4.34, 3.22, 3.42",
+      "error": "ngspice reported errors:\nexit status exit status: 137\ne.xmg.x15b.eoutput#branch           -0.0029473\ne.xmg.x15a.eoutput#branch          -7.9268e-08\ne.xmg.x14.eoutput#branch           -8.0043e-08\ne.xkeyboard.x13b.eoutput#branch     -0.00174828\ne.xkeyboard.x13a.eoutput#branch    -0.000370036\ne.xkeyboard.x5.xmain.eoutput#branch     1.43595e-06\ne.xkeyboard.x4a.eoutput#branch     -5.8944e-07\nv.xvca.vphones_port#branch                   0\nv.xtwo.vsaw2_port#branch          -8.86644e-08\nv.xnoise.vnoise_random#branch                0\nv.xkeyboard.vpressed#branch                  0\nvraw#branch                        -0.00181882\nvn#branch                            0.0148995\nvp#branch                           -0.0832677\n\n******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Sep 28 19:09:49 UTC 2026\n******\n\nBatch mode\n\nComments and warnings go to log-file: /home/idlewile/Code/ms20-circuit-w-voice-first-run/docs/work/voice-first-run/omissions-2us/pitch/work/ngspice.log\n",
+      "directory": "omissions-2us/pitch",
+      "reached_seconds": null
+    },
+    {
+      "mode": "omit:sample",
+      "duration_seconds": 2e-06,
+      "status": "complete",
+      "process_cpu_seconds": 0.274,
+      "analysis_cpu_seconds": 0.26161,
+      "accepted_steps": 78.0,
+      "wall_seconds": 177.09117464,
+      "uptime_before": "00:44:23 up 6 days, 11:27,  5 users,  load average: 2.82, 2.59, 3.27",
+      "uptime_after": "00:47:20 up 6 days, 11:30,  5 users,  load average: 4.50, 3.45, 3.49",
+      "error": null,
+      "directory": "omissions-2us/sample",
+      "reached_seconds": 2e-06,
+      "minimum_seconds": 2.5000000000000017e-11,
+      "minimum_interval_seconds": [
+        2.0000000000000006e-10,
+        2.2500000000000008e-10
+      ],
+      "fastest_nodes_at_minimum_step": [
+        {
+          "node": "v(xnoise.noise_random)",
+          "volts_per_second": 515354.85441484355,
+          "change_volts": 1.2883871360371097e-05,
+          "from_volts": 0.0001030709708829688,
+          "to_volts": 0.0001159548422433399
+        },
+        {
+          "node": "v(xtwo.buffer)",
+          "volts_per_second": 392.3336322486645,
+          "change_volts": 9.80834080621662e-09,
+          "from_volts": 9.063662818405973,
+          "to_volts": 9.063662828214314
+        },
+        {
+          "node": "v(xtwo.saw)",
+          "volts_per_second": 392.3335761954122,
+          "change_volts": 9.808339404885312e-09,
+          "from_volts": -0.0008866436931512613,
+          "to_volts": -0.0008866338848118564
+        },
+        {
+          "node": "v(xtwo.saw2)",
+          "volts_per_second": 392.3335761954122,
+          "change_volts": 9.808339404885312e-09,
+          "from_volts": -0.0008866436931512613,
+          "to_volts": -0.0008866338848118564
+        },
+        {
+          "node": "v(wave2)",
+          "volts_per_second": 392.3335696685151,
+          "change_volts": 9.808339241712885e-09,
+          "from_volts": -0.0008866437018183352,
+          "to_volts": -0.0008866338934790935
+        },
+        {
+          "node": "v(xmixer.mix2)",
+          "volts_per_second": 392.3335631416181,
+          "change_volts": 9.808339078540458e-09,
+          "from_volts": -0.0008866437104854091,
+          "to_volts": -0.0008866339021463306
+        },
+        {
+          "node": "v(xone.saw)",
+          "volts_per_second": 275.53022711491997,
+          "change_volts": 6.888255677873004e-09,
+          "from_volts": -0.0008382906356660562,
+          "to_volts": -0.0008382837474103784
+        },
+        {
+          "node": "v(xone.buffer)",
+          "volts_per_second": 275.53021197945765,
+          "change_volts": 6.8882552994864454e-09,
+          "from_volts": 9.069418026586549,
+          "to_volts": 9.069418033474804
+        },
+        {
+          "node": "v(xone.positive_rectifier)",
+          "volts_per_second": 275.51956924276567,
+          "change_volts": 6.887989231069147e-09,
+          "from_volts": -0.007938156289243289,
+          "to_volts": -0.007938149401254058
+        },
+        {
+          "node": "v(xone.negative_rectifier)",
+          "volts_per_second": 275.5087639277896,
+          "change_volts": 6.8877190981947445e-09,
+          "from_volts": -0.007971411827972431,
+          "to_volts": -0.007971404940253333
+        }
+      ]
+    },
+    {
+      "mode": "omit:two",
+      "duration_seconds": 2e-06,
+      "status": "complete",
+      "process_cpu_seconds": 0.484,
+      "analysis_cpu_seconds": 0.476144,
+      "accepted_steps": 78.0,
+      "wall_seconds": 133.039196194,
+      "uptime_before": "00:44:23 up 6 days, 11:27,  5 users,  load average: 2.82, 2.59, 3.27",
+      "uptime_after": "00:46:36 up 6 days, 11:29,  5 users,  load average: 4.29, 3.25, 3.43",
+      "error": null,
+      "directory": "omissions-2us/two",
+      "reached_seconds": 2e-06,
+      "minimum_seconds": 2.0000000000000006e-10,
+      "minimum_interval_seconds": [
+        0.0,
+        2.0000000000000006e-10
+      ],
+      "fastest_nodes_at_minimum_step": [
+        {
+          "node": "v(xnoise.noise_random)",
+          "volts_per_second": 515354.85441484384,
+          "change_volts": 0.0001030709708829688,
+          "from_volts": 0.0,
+          "to_volts": 0.0001030709708829688
+        },
+        {
+          "node": "v(eg1_trigger)",
+          "volts_per_second": -117.75038721850703,
+          "change_volts": -2.355007744370141e-08,
+          "from_volts": 13.445216970114863,
+          "to_volts": 13.445216946564786
+        },
+        {
+          "node": "v(eg2_trigger)",
+          "volts_per_second": -117.75038721850703,
+          "change_volts": -2.355007744370141e-08,
+          "from_volts": 13.445216970116872,
+          "to_volts": 13.445216946566795
+        },
+        {
+          "node": "v(keyboard_normal_trigger)",
+          "volts_per_second": -117.75037833672283,
+          "change_volts": -2.3550075667344572e-08,
+          "from_volts": 13.445216970120889,
+          "to_volts": 13.445216946570813
+        },
+        {
+          "node": "v(xeg1.trigger_pullup)",
+          "volts_per_second": -117.49452522025192,
+          "change_volts": -2.349890504405039e-08,
+          "from_volts": 5.487339583229971,
+          "to_volts": 5.487339559731066
+        },
+        {
+          "node": "v(xeg2.eg2_trigger_pullup)",
+          "volts_per_second": -117.49257122772858,
+          "change_volts": -2.349851424554572e-08,
+          "from_volts": 5.461000196249201,
+          "to_volts": 5.461000172750687
+        },
+        {
+          "node": "v(xeg1.trigger_diode)",
+          "volts_per_second": -117.4705799300568,
+          "change_volts": -2.3494115986011366e-08,
+          "from_volts": 5.025687852675578,
+          "to_volts": 5.025687829181462
+        },
+        {
+          "node": "v(xeg2.eg2_trigger_diode)",
+          "volts_per_second": -117.46865258288605,
+          "change_volts": -2.3493730516577216e-08,
+          "from_volts": 4.999220483508188,
+          "to_volts": 4.999220460014458
+        },
+        {
+          "node": "v(xone.saw)",
+          "volts_per_second": 34.702257150753105,
+          "change_volts": 6.940451430150624e-09,
+          "from_volts": -0.0008382913372489919,
+          "to_volts": -0.0008382843967975617
+        },
+        {
+          "node": "v(xone.buffer)",
+          "volts_per_second": 34.70224996249271,
+          "change_volts": 6.940449992498543e-09,
+          "from_volts": 9.06936699045921,
+          "to_volts": 9.06936699739966
+        }
+      ]
+    },
+    {
+      "mode": "omit:vca",
+      "duration_seconds": 2e-06,
+      "status": "CPU limit: did not reach requested time",
+      "process_cpu_seconds": 120.014,
+      "analysis_cpu_seconds": null,
+      "accepted_steps": null,
+      "wall_seconds": 253.546719284,
+      "uptime_before": "00:44:23 up 6 days, 11:27,  5 users,  load average: 2.82, 2.59, 3.27",
+      "uptime_after": "00:48:37 up 6 days, 11:31,  5 users,  load average: 4.27, 3.62, 3.55",
+      "error": "ngspice reported errors:\nexit status exit status: 137\ne.xeg1.x18a.eoutput#branch         -0.00235184\ne.xmg.x15b.eoutput#branch           -0.0029473\ne.xmg.x15a.eoutput#branch          -7.9268e-08\ne.xmg.x14.eoutput#branch          -1.75101e-07\ne.xkeyboard.x13b.eoutput#branch     -0.00174828\ne.xkeyboard.x13a.eoutput#branch    -0.000370036\ne.xkeyboard.x5.xmain.eoutput#branch     2.00429e-05\ne.xkeyboard.x4a.eoutput#branch     -5.8944e-07\nv.xtwo.vsaw2_port#branch          -8.86644e-08\nv.xnoise.vnoise_random#branch                0\nv.xkeyboard.vpressed#branch                  0\nvraw#branch                        -0.00181331\nvn#branch                            0.0151995\nvp#branch                           -0.0835677\n\n******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Sep 28 19:09:49 UTC 2026\n******\n\nBatch mode\n\nComments and warnings go to log-file: /home/idlewile/Code/ms20-circuit-w-voice-first-run/docs/work/voice-first-run/omissions-2us/vca/work/ngspice.log\n",
+      "directory": "omissions-2us/vca",
+      "reached_seconds": null
+    },
+    {
+      "mode": "keep:keyboard",
+      "duration_seconds": 2e-06,
+      "status": "complete",
+      "process_cpu_seconds": 0.01,
+      "analysis_cpu_seconds": 0.00121582,
+      "accepted_steps": 16.0,
+      "wall_seconds": 0.011957209,
+      "uptime_before": "00:55:24 up 6 days, 11:38,  5 users,  load average: 1.85, 2.21, 2.94",
+      "uptime_after": "00:55:24 up 6 days, 11:38,  5 users,  load average: 1.85, 2.21, 2.94",
+      "error": null,
+      "directory": "isolations-2us/keyboard-alone",
+      "reached_seconds": 2e-06,
+      "minimum_seconds": 2.0000000000000006e-10,
+      "minimum_interval_seconds": [
+        0.0,
+        2.0000000000000006e-10
+      ],
+      "fastest_nodes_at_minimum_step": [
+        {
+          "node": "v(xkeyboard.key_buffered)",
+          "volts_per_second": -0.1514699476956593,
+          "change_volts": -3.029398953913187e-11,
+          "from_volts": -3.0922141316742655,
+          "to_volts": -3.0922141317045595
+        },
+        {
+          "node": "v(keyboard_cv)",
+          "volts_per_second": -0.15146772724961005,
+          "change_volts": -3.029354544992202e-11,
+          "from_volts": -3.0921318947283396,
+          "to_volts": -3.092131894758633
+        },
+        {
+          "node": "v(vco1_cv)",
+          "volts_per_second": -0.15146772724961005,
+          "change_volts": -3.029354544992202e-11,
+          "from_volts": -3.09213189390597,
+          "to_volts": -3.0921318939362634
+        },
+        {
+          "node": "v(vco2_cv)",
+          "volts_per_second": -0.15146772724961005,
+          "change_volts": -3.029354544992202e-11,
+          "from_volts": -3.09213189390597,
+          "to_volts": -3.0921318939362634
+        },
+        {
+          "node": "v(xkeyboard.key_p14_emitter)",
+          "volts_per_second": 0.0048211434844347405,
+          "change_volts": 9.642286968869485e-13,
+          "from_volts": 0.5984123623688851,
+          "to_volts": 0.5984123623698493
+        },
+        {
+          "node": "v(xkeyboard.key_p15_emitter)",
+          "volts_per_second": 0.0048211434844347405,
+          "change_volts": 9.642286968869485e-13,
+          "from_volts": 0.6344406248030845,
+          "to_volts": 0.6344406248040487
+        },
+        {
+          "node": "v(xkeyboard.key_edge_feed)",
+          "volts_per_second": 0.003223532551999141,
+          "change_volts": 6.447065103998284e-13,
+          "from_volts": 0.6463728491545461,
+          "to_volts": 0.6463728491551908
+        },
+        {
+          "node": "v(xkeyboard.key_detect_minus)",
+          "volts_per_second": 0.0032232203017734653,
+          "change_volts": 6.446440603546932e-13,
+          "from_volts": -0.00845641165063288,
+          "to_volts": -0.008456411649988236
+        },
+        {
+          "node": "v(xkeyboard.keyboard_bus)",
+          "volts_per_second": 0.003223220030722922,
+          "change_volts": 6.446440061445846e-13,
+          "from_volts": -0.0004564566061563544,
+          "to_volts": -0.0004564566055117104
+        },
+        {
+          "node": "v(xkeyboard.key36)",
+          "volts_per_second": 0.003052046462781454,
+          "change_volts": 6.10409292556291e-13,
+          "from_volts": -0.0004322158228881021,
+          "to_volts": -0.00043221582227769283
+        }
+      ]
+    },
+    {
+      "mode": "keep:keyboard,one,two,eg1,eg2",
+      "duration_seconds": 2e-06,
+      "status": "complete",
+      "process_cpu_seconds": 0.08,
+      "analysis_cpu_seconds": 0.0711484,
+      "accepted_steps": 46.0,
+      "wall_seconds": 0.834278671,
+      "uptime_before": "00:55:24 up 6 days, 11:38,  5 users,  load average: 1.85, 2.21, 2.94",
+      "uptime_after": "00:55:25 up 6 days, 11:38,  5 users,  load average: 1.85, 2.21, 2.94",
+      "error": null,
+      "directory": "isolations-2us/keyboard-neighbours",
+      "reached_seconds": 2e-06,
+      "minimum_seconds": 3.1249999999999763e-12,
+      "minimum_interval_seconds": [
+        2.656250000000001e-10,
+        2.687500000000001e-10
+      ],
+      "fastest_nodes_at_minimum_step": [
+        {
+          "node": "v(wave2)",
+          "volts_per_second": 27785.118277279464,
+          "change_volts": 8.682849461649766e-08,
+          "from_volts": -0.000799948124249994,
+          "to_volts": -0.0007998612957553775
+        },
+        {
+          "node": "v(xtwo.saw)",
+          "volts_per_second": 27785.118277279464,
+          "change_volts": 8.682849461649766e-08,
+          "from_volts": -0.000799948124249994,
+          "to_volts": -0.0007998612957553775
+        },
+        {
+          "node": "v(xtwo.saw2)",
+          "volts_per_second": 27785.118277279464,
+          "change_volts": 8.682849461649766e-08,
+          "from_volts": -0.000799948124249994,
+          "to_volts": -0.0007998612957553775
+        },
+        {
+          "node": "v(xtwo.buffer)",
+          "volts_per_second": 27785.117708845275,
+          "change_volts": 8.682849284014083e-08,
+          "from_volts": 9.103369552490276,
+          "to_volts": 9.10336963931877
+        },
+        {
+          "node": "v(xone.buffer)",
+          "volts_per_second": -11720.92595425065,
+          "change_volts": -3.6627893607033e-08,
+          "from_volts": 9.084802184500708,
+          "to_volts": 9.084802147872814
+        },
+        {
+          "node": "v(wave1)",
+          "volts_per_second": -11720.925635443169,
+          "change_volts": -3.6627892610759626e-08,
+          "from_volts": -0.0008061889123906109,
+          "to_volts": -0.0008062255402832216
+        },
+        {
+          "node": "v(xone.saw_wave)",
+          "volts_per_second": -11720.925635443169,
+          "change_volts": -3.6627892610759626e-08,
+          "from_volts": -0.0008061889123906109,
+          "to_volts": -0.0008062255402832216
+        },
+        {
+          "node": "v(xone.saw)",
+          "volts_per_second": -11720.925605848786,
+          "change_volts": -3.662789251827718e-08,
+          "from_volts": -0.0008061889103551796,
+          "to_volts": -0.0008062255382476979
+        },
+        {
+          "node": "v(xone.positive_rectifier)",
+          "volts_per_second": -11720.841723850217,
+          "change_volts": -3.662763038703165e-08,
+          "from_volts": -0.00793786153960212,
+          "to_volts": -0.007937898167232508
+        },
+        {
+          "node": "v(xone.negative_rectifier)",
+          "volts_per_second": -11720.757662203685,
+          "change_volts": -3.662736769438624e-08,
+          "from_volts": -0.007971277518378775,
+          "to_volts": -0.007971314145746469
+        }
+      ]
+    },
+    {
+      "mode": "keep:mixer",
+      "duration_seconds": 2e-06,
+      "status": "complete",
+      "process_cpu_seconds": 0.008,
+      "analysis_cpu_seconds": 0.00033705,
+      "accepted_steps": 16.0,
+      "wall_seconds": 0.511389613,
+      "uptime_before": "00:55:24 up 6 days, 11:38,  5 users,  load average: 1.85, 2.21, 2.94",
+      "uptime_after": "00:55:25 up 6 days, 11:38,  5 users,  load average: 1.85, 2.21, 2.94",
+      "error": null,
+      "directory": "isolations-2us/mixer-alone",
+      "reached_seconds": 2e-06,
+      "minimum_seconds": 2.0000000000000006e-10,
+      "minimum_interval_seconds": [
+        0.0,
+        2.0000000000000006e-10
+      ],
+      "fastest_nodes_at_minimum_step": [
+        {
+          "node": "v(xmixer.mix_sum)",
+          "volts_per_second": 8.996275946415719e-05,
+          "change_volts": 1.7992551892831443e-14,
+          "from_volts": -0.002640000813584575,
+          "to_volts": -0.0026400008135665826
+        },
+        {
+          "node": "v(wave1)",
+          "volts_per_second": 4.4981379732078594e-05,
+          "change_volts": 8.996275946415722e-15,
+          "from_volts": -0.0013200004101249683,
+          "to_volts": -0.001320000410115972
+        },
+        {
+          "node": "v(wave2)",
+          "volts_per_second": 4.4981379732078594e-05,
+          "change_volts": 8.996275946415722e-15,
+          "from_volts": -0.0013200004101249683,
+          "to_volts": -0.001320000410115972
+        },
+        {
+          "node": "v(xmixer.mix1)",
+          "volts_per_second": 4.4981379732078594e-05,
+          "change_volts": 8.996275946415722e-15,
+          "from_volts": -0.0013200004101249683,
+          "to_volts": -0.001320000410115972
+        },
+        {
+          "node": "v(xmixer.mix2)",
+          "volts_per_second": 4.4981379732078594e-05,
+          "change_volts": 8.996275946415722e-15,
+          "from_volts": -0.0013200004101249683,
+          "to_volts": -0.001320000410115972
+        },
+        {
+          "node": "v(nrail)",
+          "volts_per_second": -8.881784197001249e-06,
+          "change_volts": -1.7763568394002505e-15,
+          "from_volts": -14.999999999999998,
+          "to_volts": -15.0
+        },
+        {
+          "node": "v(xmixer.x8a.dominant)",
+          "volts_per_second": -3.5805776746333773e-07,
+          "change_volts": -7.161155349266757e-17,
+          "from_volts": 8.135759156857603e-05,
+          "to_volts": 8.135759156850441e-05
+        },
+        {
+          "node": "v(xmixer.x8a.internal)",
+          "volts_per_second": -3.5805776746333773e-07,
+          "change_volts": -7.161155349266757e-17,
+          "from_volts": 8.135759156857603e-05,
+          "to_volts": 8.135759156850441e-05
+        },
+        {
+          "node": "v(mixed)",
+          "volts_per_second": -3.129278520336286e-07,
+          "change_volts": -6.258557040672574e-17,
+          "from_volts": 7.999759236560095e-05,
+          "to_volts": 7.999759236553836e-05
+        },
+        {
+          "node": "v(ext_signal)",
+          "volts_per_second": 8.99623539636773e-13,
+          "change_volts": 1.7992470792735466e-22,
+          "from_volts": -2.6400007871845675e-11,
+          "to_volts": -2.640000787166575e-11
+        }
+      ]
+    },
+    {
+      "mode": "keep:one,two,mixer,hp",
+      "duration_seconds": 2e-06,
+      "status": "complete",
+      "process_cpu_seconds": 0.03,
+      "analysis_cpu_seconds": 0.0222505,
+      "accepted_steps": 16.0,
+      "wall_seconds": 0.032001808,
+      "uptime_before": "00:55:24 up 6 days, 11:38,  5 users,  load average: 1.85, 2.21, 2.94",
+      "uptime_after": "00:55:24 up 6 days, 11:38,  5 users,  load average: 1.85, 2.21, 2.94",
+      "error": null,
+      "directory": "isolations-2us/mixer-neighbours",
+      "reached_seconds": 2e-06,
+      "minimum_seconds": 2.0000000000000006e-10,
+      "minimum_interval_seconds": [
+        0.0,
+        2.0000000000000006e-10
+      ],
+      "fastest_nodes_at_minimum_step": [
+        {
+          "node": "v(xtwo.saw)",
+          "volts_per_second": 32.47842541838438,
+          "change_volts": 6.495685083676879e-09,
+          "from_volts": -0.0008866436993412582,
+          "to_volts": -0.0008866372036561745
+        },
+        {
+          "node": "v(xtwo.saw2)",
+          "volts_per_second": 32.47842541838438,
+          "change_volts": 6.495685083676879e-09,
+          "from_volts": -0.0008866436993412582,
+          "to_volts": -0.0008866372036561745
+        },
+        {
+          "node": "v(wave2)",
+          "volts_per_second": 32.478424878451705,
+          "change_volts": 6.495684975690343e-09,
+          "from_volts": -0.0008866437080083325,
+          "to_volts": -0.0008866372123233568
+        },
+        {
+          "node": "v(xmixer.mix2)",
+          "volts_per_second": 32.47842433797692,
+          "change_volts": 6.495684867595386e-09,
+          "from_volts": -0.0008866437166754068,
+          "to_volts": -0.0008866372209905393
+        },
+        {
+          "node": "v(xtwo.buffer)",
+          "volts_per_second": 32.47841995346334,
+          "change_volts": 6.495683990692669e-09,
+          "from_volts": 14.35074878149953,
+          "to_volts": 14.350748787995213
+        },
+        {
+          "node": "v(xone.saw)",
+          "volts_per_second": 22.75382807897293,
+          "change_volts": 4.550765615794587e-09,
+          "from_volts": -0.0008382912015766437,
+          "to_volts": -0.0008382866508110279
+        },
+        {
+          "node": "v(xone.buffer)",
+          "volts_per_second": 22.753816608656045,
+          "change_volts": 4.5507633217312105e-09,
+          "from_volts": 14.350748171224076,
+          "to_volts": 14.35074817577484
+        },
+        {
+          "node": "v(xone.positive_rectifier)",
+          "volts_per_second": 22.74805995482187,
+          "change_volts": 4.549611990964375e-09,
+          "from_volts": -0.007938156855327227,
+          "to_volts": -0.007938152305715237
+        },
+        {
+          "node": "v(xone.negative_rectifier)",
+          "volts_per_second": 22.742189780683425,
+          "change_volts": 4.548437956136686e-09,
+          "from_volts": -0.007971412393911883,
+          "to_volts": -0.007971407845473927
+        },
+        {
+          "node": "v(xhp.negative)",
+          "volts_per_second": 16.715623329943693,
+          "change_volts": 3.3431246659887393e-09,
+          "from_volts": 1.5343818243164111,
+          "to_volts": 1.5343818276595358
+        }
+      ]
+    },
+    {
+      "mode": "keep:noise",
+      "duration_seconds": 2e-06,
+      "status": "complete",
+      "process_cpu_seconds": 0.011,
+      "analysis_cpu_seconds": 0.00139679,
+      "accepted_steps": 75.0,
+      "wall_seconds": 0.013157339,
+      "uptime_before": "00:55:24 up 6 days, 11:38,  5 users,  load average: 1.85, 2.21, 2.94",
+      "uptime_after": "00:55:24 up 6 days, 11:38,  5 users,  load average: 1.85, 2.21, 2.94",
+      "error": null,
+      "directory": "isolations-2us/noise-alone",
+      "reached_seconds": 2e-06,
+      "minimum_seconds": 2.0000000000000006e-10,
+      "minimum_interval_seconds": [
+        0.0,
+        2.0000000000000006e-10
+      ],
+      "fastest_nodes_at_minimum_step": [
+        {
+          "node": "v(xnoise.noise_random)",
+          "volts_per_second": 515354.85441484384,
+          "change_volts": 0.0001030709708829688,
+          "from_volts": 0.0,
+          "to_volts": 0.0001030709708829688
+        },
+        {
+          "node": "v(xnoise.noise_collector)",
+          "volts_per_second": -0.7543476954197101,
+          "change_volts": -1.5086953908394207e-10,
+          "from_volts": 8.725668918806784,
+          "to_volts": 8.725668918655915
+        },
+        {
+          "node": "v(xnoise.noise_ac)",
+          "volts_per_second": -0.75434250833665,
+          "change_volts": -1.5086850166733003e-10,
+          "from_volts": -6.148896535027411e-08,
+          "to_volts": -6.163983385194144e-08
+        },
+        {
+          "node": "v(xnoise.white_sum)",
+          "volts_per_second": -0.6666453186728905,
+          "change_volts": -1.3332906373457813e-10,
+          "from_volts": -6.148896535027411e-08,
+          "to_volts": -6.162229441400869e-08
+        },
+        {
+          "node": "v(xnoise.avalanche_emitter)",
+          "volts_per_second": 0.16899370791634277,
+          "change_volts": 3.3798741583268566e-11,
+          "from_volts": 7.720075452817869,
+          "to_volts": 7.720075452851668
+        },
+        {
+          "node": "v(xnoise.noise_base)",
+          "volts_per_second": 0.16894485810325927,
+          "change_volts": 3.3788971620651864e-11,
+          "from_volts": 0.6564254099686302,
+          "to_volts": 0.6564254100024192
+        },
+        {
+          "node": "v(xnoise.x4a.dominant)",
+          "volts_per_second": 0.00250782467708932,
+          "change_volts": 5.015649354178642e-13,
+          "from_volts": 0.006148831290013772,
+          "to_volts": 0.006148831290515337
+        },
+        {
+          "node": "v(xnoise.x4a.internal)",
+          "volts_per_second": 0.00250782467708932,
+          "change_volts": 5.015649354178642e-13,
+          "from_volts": 0.006148831290013772,
+          "to_volts": 0.006148831290515337
+        },
+        {
+          "node": "v(white)",
+          "volts_per_second": 0.002051518677159691,
+          "change_volts": 4.103037354319383e-13,
+          "from_volts": 0.006099991626252362,
+          "to_volts": 0.006099991626662666
+        },
+        {
+          "node": "v(xnoise.white_drive)",
+          "volts_per_second": 0.002051518677159691,
+          "change_volts": 4.103037354319383e-13,
+          "from_volts": 0.006099991626252362,
+          "to_volts": 0.006099991626662666
+        }
+      ]
+    },
+    {
+      "mode": "keep:noise,one",
+      "duration_seconds": 2e-06,
+      "status": "complete",
+      "process_cpu_seconds": 0.013999999999999999,
+      "analysis_cpu_seconds": 0.00552909,
+      "accepted_steps": 75.0,
+      "wall_seconds": 0.015546779,
+      "uptime_before": "00:55:24 up 6 days, 11:38,  5 users,  load average: 1.85, 2.21, 2.94",
+      "uptime_after": "00:55:24 up 6 days, 11:38,  5 users,  load average: 1.85, 2.21, 2.94",
+      "error": null,
+      "directory": "isolations-2us/noise-neighbour",
+      "reached_seconds": 2e-06,
+      "minimum_seconds": 2.0000000000000006e-10,
+      "minimum_interval_seconds": [
+        0.0,
+        2.0000000000000006e-10
+      ],
+      "fastest_nodes_at_minimum_step": [
+        {
+          "node": "v(xnoise.noise_random)",
+          "volts_per_second": 515354.85441484384,
+          "change_volts": 0.0001030709708829688,
+          "from_volts": 0.0,
+          "to_volts": 0.0001030709708829688
+        },
+        {
+          "node": "v(xone.buffer)",
+          "volts_per_second": 16.581349626676452,
+          "change_volts": 3.316269925335291e-09,
+          "from_volts": 14.350748006590608,
+          "to_volts": 14.350748009906878
+        },
+        {
+          "node": "v(wave1)",
+          "volts_per_second": 16.581347967305025,
+          "change_volts": 3.316269593461006e-09,
+          "from_volts": -0.000806205344392335,
+          "to_volts": -0.0008062020281227416
+        },
+        {
+          "node": "v(xone.saw_wave)",
+          "volts_per_second": 16.581347967305025,
+          "change_volts": 3.316269593461006e-09,
+          "from_volts": -0.000806205344392335,
+          "to_volts": -0.0008062020281227416
+        },
+        {
+          "node": "v(xone.saw)",
+          "volts_per_second": 16.581347925563243,
+          "change_volts": 3.3162695851126495e-09,
+          "from_volts": -0.0008062053423568622,
+          "to_volts": -0.0008062020260872771
+        },
+        {
+          "node": "v(xone.positive_rectifier)",
+          "volts_per_second": 16.57714327786552,
+          "change_volts": 3.315428655573105e-09,
+          "from_volts": -0.007937877968804144,
+          "to_volts": -0.007937874653375488
+        },
+        {
+          "node": "v(xone.negative_rectifier)",
+          "volts_per_second": 16.572868155942384,
+          "change_volts": 3.3145736311884777e-09,
+          "from_volts": -0.007971293944570544,
+          "to_volts": -0.007971290629996913
+        },
+        {
+          "node": "v(xone.triangle_sum)",
+          "volts_per_second": 8.305424308366335,
+          "change_volts": 1.6610848616732676e-09,
+          "from_volts": -0.00797122575610586,
+          "to_volts": -0.007971224095020999
+        },
+        {
+          "node": "v(xnoise.avalanche_emitter)",
+          "volts_per_second": 1.7159695886448385,
+          "change_volts": 3.431939177289678e-10,
+          "from_volts": 7.720075442654525,
+          "to_volts": 7.720075442997719
+        },
+        {
+          "node": "v(xnoise.noise_base)",
+          "volts_per_second": 1.7159229592778042,
+          "change_volts": 3.4318459185556094e-10,
+          "from_volts": 0.6564254099686155,
+          "to_volts": 0.6564254103118001
+        }
+      ]
+    },
+    {
+      "mode": "keep:sample",
+      "duration_seconds": 2e-06,
+      "status": "complete",
+      "process_cpu_seconds": 0.009000000000000001,
+      "analysis_cpu_seconds": 0.00141179,
+      "accepted_steps": 16.0,
+      "wall_seconds": 0.510864784,
+      "uptime_before": "00:55:24 up 6 days, 11:38,  5 users,  load average: 1.85, 2.21, 2.94",
+      "uptime_after": "00:55:25 up 6 days, 11:38,  5 users,  load average: 1.85, 2.21, 2.94",
+      "error": null,
+      "directory": "isolations-2us/sample-alone",
+      "reached_seconds": 2e-06,
+      "minimum_seconds": 2.0000000000000006e-10,
+      "minimum_interval_seconds": [
+        0.0,
+        2.0000000000000006e-10
+      ],
+      "fastest_nodes_at_minimum_step": [
+        {
+          "node": "v(xsample.sh_buffer)",
+          "volts_per_second": 0.00039794556538907944,
+          "change_volts": 7.958911307781591e-14,
+          "from_volts": -0.008799912038934831,
+          "to_volts": -0.008799912038855242
+        },
+        {
+          "node": "v(sh_output)",
+          "volts_per_second": 0.0003186860497716991,
+          "change_volts": 6.373720995433985e-14,
+          "from_volts": -0.0069548770316726375,
+          "to_volts": -0.0069548770316089
+        },
+        {
+          "node": "v(xsample.sh_buffered)",
+          "volts_per_second": 0.0003186860497716991,
+          "change_volts": 6.373720995433985e-14,
+          "from_volts": -0.0069548770316726375,
+          "to_volts": -0.0069548770316089
+        },
+        {
+          "node": "v(nrail)",
+          "volts_per_second": -8.881784197001249e-06,
+          "change_volts": -1.7763568394002505e-15,
+          "from_volts": -14.999999999999998,
+          "to_volts": -15.0
+        },
+        {
+          "node": "v(xsample.sh_clock_drive)",
+          "volts_per_second": 8.881784197001249e-06,
+          "change_volts": 1.7763568394002505e-15,
+          "from_volts": 13.533032706113945,
+          "to_volts": 13.533032706113946
+        },
+        {
+          "node": "v(xsample.x2b.dominant)",
+          "volts_per_second": -8.881784197001249e-06,
+          "change_volts": -1.7763568394002505e-15,
+          "from_volts": 13.53303280679093,
+          "to_volts": 13.533032806790928
+        },
+        {
+          "node": "v(xsample.x2b.internal)",
+          "volts_per_second": -8.881784197001249e-06,
+          "change_volts": -1.7763568394002505e-15,
+          "from_volts": 13.53303280679093,
+          "to_volts": 13.533032806790928
+        },
+        {
+          "node": "v(xsample.sh_source)",
+          "volts_per_second": 5.6898930012039256e-06,
+          "change_volts": 1.1379786002407855e-15,
+          "from_volts": -0.008790495402330789,
+          "to_volts": -0.008790495402329651
+        },
+        {
+          "node": "v(xsample.x1.xmain.dominant)",
+          "volts_per_second": -1.8171228410857048e-06,
+          "change_volts": -3.634245682171411e-16,
+          "from_volts": -0.006954876531608534,
+          "to_volts": -0.006954876531608897
+        },
+        {
+          "node": "v(xsample.x1.xmain.internal)",
+          "volts_per_second": -1.8171228410857048e-06,
+          "change_volts": -3.634245682171411e-16,
+          "from_volts": -0.006954876531608534,
+          "to_volts": -0.006954876531608897
+        }
+      ]
+    },
+    {
+      "mode": "keep:keyboard,pitch,one,two,noise,mixer",
+      "duration_seconds": 2e-06,
+      "status": "complete",
+      "process_cpu_seconds": 61.361,
+      "analysis_cpu_seconds": 61.2593,
+      "accepted_steps": 40639.0,
+      "wall_seconds": 62.412813569,
+      "uptime_before": "00:55:24 up 6 days, 11:38,  5 users,  load average: 1.85, 2.21, 2.94",
+      "uptime_after": "00:56:26 up 6 days, 11:39,  5 users,  load average: 2.26, 2.26, 2.91",
+      "error": null,
+      "directory": "isolations-2us/vco-neighbours",
+      "reached_seconds": 2e-06,
+      "minimum_seconds": 1.9531249998719337e-13,
+      "minimum_interval_seconds": [
+        1.3698281250000152e-07,
+        1.369830078125015e-07
+      ],
+      "fastest_nodes_at_minimum_step": [
+        {
+          "node": "v(xone.saw)",
+          "volts_per_second": 3175433.8780593434,
+          "change_volts": 6.202019292677989e-07,
+          "from_volts": -0.00083781849871527,
+          "to_volts": -0.0008371982967860022
+        },
+        {
+          "node": "v(xone.buffer)",
+          "volts_per_second": 3175433.8672080236,
+          "change_volts": 6.202019271484005e-07,
+          "from_volts": 9.069368454932047,
+          "to_volts": 9.069369075133974
+        },
+        {
+          "node": "v(xone.positive_rectifier)",
+          "volts_per_second": 3175417.0825987644,
+          "change_volts": 6.201986489044048e-07,
+          "from_volts": -0.007937741449684147,
+          "to_volts": -0.007937121251035243
+        },
+        {
+          "node": "v(xone.negative_rectifier)",
+          "volts_per_second": 3175399.803336298,
+          "change_volts": 6.201952740484545e-07,
+          "from_volts": -0.007971106453628812,
+          "to_volts": -0.007970486258354764
+        },
+        {
+          "node": "v(xone.triangle_sum)",
+          "volts_per_second": 1588107.7299770773,
+          "change_volts": 3.101772909908096e-07,
+          "from_volts": -0.007970989703755,
+          "to_volts": -0.00797067952646401
+        },
+        {
+          "node": "v(xone.saw_wave)",
+          "volts_per_second": 1216907.259709988,
+          "change_volts": 2.3767719914652256e-07,
+          "from_volts": -0.0011592409894563187,
+          "to_volts": -0.0011590033122571722
+        },
+        {
+          "node": "v(wave1)",
+          "volts_per_second": 1216907.2401245437,
+          "change_volts": 2.3767719532124046e-07,
+          "from_volts": -0.0011592409926705436,
+          "to_volts": -0.0011590033154752224
+        },
+        {
+          "node": "v(xmixer.mix1)",
+          "volts_per_second": 1216907.2205402094,
+          "change_volts": 2.376771914961752e-07,
+          "from_volts": -0.0011592409958847685,
+          "to_volts": -0.0011590033186932723
+        },
+        {
+          "node": "v(xtwo.saw)",
+          "volts_per_second": 684108.0389662397,
+          "change_volts": 1.3361485135183256e-07,
+          "from_volts": -0.0008860659561344278,
+          "to_volts": -0.000885932341283076
+        },
+        {
+          "node": "v(xtwo.saw2)",
+          "volts_per_second": 684108.0389662397,
+          "change_volts": 1.3361485135183256e-07,
+          "from_volts": -0.0008860659561344278,
+          "to_volts": -0.000885932341283076
+        }
+      ]
+    },
+    {
+      "mode": "keep:one",
+      "duration_seconds": 2e-06,
+      "status": "complete",
+      "process_cpu_seconds": 0.01,
+      "analysis_cpu_seconds": 0.00255435,
+      "accepted_steps": 16.0,
+      "wall_seconds": 0.263052791,
+      "uptime_before": "00:55:24 up 6 days, 11:38,  5 users,  load average: 1.85, 2.21, 2.94",
+      "uptime_after": "00:55:24 up 6 days, 11:38,  5 users,  load average: 1.85, 2.21, 2.94",
+      "error": null,
+      "directory": "isolations-2us/vco1-alone",
+      "reached_seconds": 2e-06,
+      "minimum_seconds": 2.0000000000000006e-10,
+      "minimum_interval_seconds": [
+        0.0,
+        2.0000000000000006e-10
+      ],
+      "fastest_nodes_at_minimum_step": [
+        {
+          "node": "v(wave1)",
+          "volts_per_second": -37.44190860566903,
+          "change_volts": -7.488381721133808e-09,
+          "from_volts": -0.0008062053443924434,
+          "to_volts": -0.0008062128327741646
+        },
+        {
+          "node": "v(xone.saw_wave)",
+          "volts_per_second": -37.44190860566903,
+          "change_volts": -7.488381721133808e-09,
+          "from_volts": -0.0008062053443924434,
+          "to_volts": -0.0008062128327741646
+        },
+        {
+          "node": "v(xone.saw)",
+          "volts_per_second": -37.44190851134344,
+          "change_volts": -7.48838170226869e-09,
+          "from_volts": -0.0008062053423569706,
+          "to_volts": -0.0008062128307386729
+        },
+        {
+          "node": "v(xone.buffer)",
+          "volts_per_second": -37.441898470547116,
+          "change_volts": -7.488379694109426e-09,
+          "from_volts": 14.350748006590615,
+          "to_volts": 14.350747999102236
+        },
+        {
+          "node": "v(xone.positive_rectifier)",
+          "volts_per_second": -37.4324174521462,
+          "change_volts": -7.486483490429241e-09,
+          "from_volts": -0.007937877968687479,
+          "to_volts": -0.007937885455170969
+        },
+        {
+          "node": "v(xone.negative_rectifier)",
+          "volts_per_second": -37.42275696792806,
+          "change_volts": -7.484551393585614e-09,
+          "from_volts": -0.007971293944453285,
+          "to_volts": -0.007971301429004679
+        },
+        {
+          "node": "v(xone.triangle_sum)",
+          "volts_per_second": -18.755888508970024,
+          "change_volts": -3.751177701794006e-09,
+          "from_volts": -0.007971225755988605,
+          "to_volts": -0.007971229507166307
+        },
+        {
+          "node": "v(xone.ramp)",
+          "volts_per_second": -2.3646418156886275,
+          "change_volts": -4.729283631377257e-10,
+          "from_volts": 13.497095350855886,
+          "to_volts": 13.497095350382958
+        },
+        {
+          "node": "v(xone.reset_drive)",
+          "volts_per_second": -0.37074343595122616,
+          "change_volts": -7.414868719024525e-11,
+          "from_volts": 14.154504571374574,
+          "to_volts": 14.154504571300425
+        },
+        {
+          "node": "v(xone.divider)",
+          "volts_per_second": -0.36996183894189005,
+          "change_volts": -7.399236778837803e-11,
+          "from_volts": 13.412259637796444,
+          "to_volts": 13.412259637722451
+        }
+      ]
+    },
+    {
+      "mode": "keep:two",
+      "duration_seconds": 2e-06,
+      "status": "complete",
+      "process_cpu_seconds": 0.009000000000000001,
+      "analysis_cpu_seconds": 0.00129248,
+      "accepted_steps": 16.0,
+      "wall_seconds": 0.261035201,
+      "uptime_before": "00:55:24 up 6 days, 11:38,  5 users,  load average: 1.85, 2.21, 2.94",
+      "uptime_after": "00:55:24 up 6 days, 11:38,  5 users,  load average: 1.85, 2.21, 2.94",
+      "error": null,
+      "directory": "isolations-2us/vco2-alone",
+      "reached_seconds": 2e-06,
+      "minimum_seconds": 2.0000000000000006e-10,
+      "minimum_interval_seconds": [
+        0.0,
+        2.0000000000000006e-10
+      ],
+      "fastest_nodes_at_minimum_step": [
+        {
+          "node": "v(xtwo.buffer)",
+          "volts_per_second": 2.927782460915295,
+          "change_volts": 5.855564921830592e-10,
+          "from_volts": 14.350748173989535,
+          "to_volts": 14.350748174575092
+        },
+        {
+          "node": "v(wave2)",
+          "volts_per_second": 2.927781745341861,
+          "change_volts": 5.855563490683724e-10,
+          "from_volts": -0.0007999729570612136,
+          "to_volts": -0.0007999723715048646
+        },
+        {
+          "node": "v(xtwo.saw)",
+          "volts_per_second": 2.927781745341861,
+          "change_volts": 5.855563490683724e-10,
+          "from_volts": -0.0007999729570612136,
+          "to_volts": -0.0007999723715048646
+        },
+        {
+          "node": "v(xtwo.saw2)",
+          "volts_per_second": 2.927781745341861,
+          "change_volts": 5.855563490683724e-10,
+          "from_volts": -0.0007999729570612136,
+          "to_volts": -0.0007999723715048646
+        },
+        {
+          "node": "v(xtwo.ramp)",
+          "volts_per_second": 0.18522960942846106,
+          "change_volts": 3.7045921885692223e-11,
+          "from_volts": 13.497095525490712,
+          "to_volts": 13.497095525527758
+        },
+        {
+          "node": "v(xtwo.reset_drive)",
+          "volts_per_second": 0.029176661087149107,
+          "change_volts": 5.835332217429823e-12,
+          "from_volts": 14.154503421980095,
+          "to_volts": 14.15450342198593
+        },
+        {
+          "node": "v(xtwo.divider)",
+          "volts_per_second": 0.0291322521661641,
+          "change_volts": 5.8264504332328215e-12,
+          "from_volts": 13.41225849444007,
+          "to_volts": 13.412258494445897
+        },
+        {
+          "node": "v(xtwo.pullup_base)",
+          "volts_per_second": 0.009512390874988338,
+          "change_volts": 1.9024781749976682e-12,
+          "from_volts": 14.942662533652367,
+          "to_volts": 14.94266253365427
+        },
+        {
+          "node": "v(xtwo.reset_collector)",
+          "volts_per_second": 0.008464340339742192,
+          "change_volts": 1.6928680679484387e-12,
+          "from_volts": 14.252469117943036,
+          "to_volts": 14.25246911794473
+        },
+        {
+          "node": "v(xtwo.sink_drain)",
+          "volts_per_second": 0.0033245628472400304,
+          "change_volts": 6.649125694480063e-13,
+          "from_volts": 0.6533290013982872,
+          "to_volts": 0.6533290013989521
+        }
+      ]
+    }
+  ]
+}
