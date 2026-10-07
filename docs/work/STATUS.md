@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-10-07 05:34.
+Updated 2026-10-07 06:12.
 
 ## The plan
 
@@ -22,7 +22,7 @@ Updated 2026-10-07 05:34.
 | Task | Branch | Worktree | PID | Session | State |
 |---|---|---|---|---|---|
 | convergence (`docs/work/convergence.md`) | `w/convergence` | `~/Code/ms20-circuit-w-convergence` | 1047939 | `01a11502-1a33-74d1-8f21-a7b68b1fedcb` | Merged into main at L2 (05:31). Resumed 05:33 (unit `ms20-w-convergence-11`) with the 2SK30A cards' terminal resistances (D32): the ladder from L2, the choice, its proof at half the step, the preview setting |
-| calibration (`docs/work/calibration.md`) | `w/calibration` | `~/Code/ms20-circuit-w-calibration` | 787898 | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | running since 02:35: both VCOs and the keyboard pass the first adjustment pass; the filters' 500 Hz and the confirming pass next |
+| calibration (`docs/work/calibration.md`) | `w/calibration` | `~/Code/ms20-circuit-w-calibration` | 1073912 | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | First candidate: every C at 8' within 1.4 cents, keyboard halving 0.096 %, both filters 500.06 Hz; C-1 at 32' 12 cents sharp, then an operating point failed at one trim. Main (D28 to D32) merged into it; resumed 06:11 (unit `ms20-w-calibration-2`) for the joint 32' solve and the constants |
 
 Workers run as systemd user services (`systemctl --user status ms20-w-<task>`), `Nice=19` and
 idle I/O, so they outlive the lead's session: the first two, started from the session with
