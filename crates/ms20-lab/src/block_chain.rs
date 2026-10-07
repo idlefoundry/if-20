@@ -101,11 +101,16 @@ pub const RUNGS: [convergence::Rung; 7] = [
         options: convergence::LADDER[7],
     },
 ];
-// Filled only after an independent candidate and its half step pass.
+// Reference entries need an independent candidate and its half step.
+// Preview entries need the preview targets and start guards.
 pub const REFERENCE_OPTIONS: [Option<SolverOptions>; 4] =
     [Some(convergence::LADDER[1]), None, None, None];
-pub const PREVIEW_OPTIONS: [Option<SolverOptions>; 4] =
-    [Some(convergence::LADDER[1]), None, None, None];
+pub const PREVIEW_OPTIONS: [Option<SolverOptions>; 4] = [
+    Some(convergence::LADDER[1]),
+    Some(convergence::LADDER[3]),
+    None,
+    None,
+];
 /// Incomplete L1 chains and period/residual gaps prevent a reference.
 pub const CUTS_VALIDATED: bool = false;
 
@@ -665,6 +670,7 @@ pub fn compare(
         .collect::<Result<Vec<_>, _>>()?;
     let mut envelope_errors = serde_json::Map::new();
     let mut times_pass = true;
+    let mut valid_times = true;
     if group == Group::Control {
         for node in convergence::ENVELOPE_NODES {
             let mut errors = Vec::new();
@@ -686,6 +692,7 @@ pub fn compare(
                     }
                     _ => {
                         times_pass = false;
+                        valid_times = false;
                         errors.push(json!({"mismatched_resolution":true}));
                     }
                 }
@@ -708,6 +715,9 @@ pub fn compare(
                 return Err("nonfinite harmonic".into());
             }
             errors[i] = (ah[i] - bh[i]).abs();
+            if !errors[i].is_finite() {
+                return Err("harmonic comparison overflow".into());
+            }
         }
         let af = a.values.frequency_hz.ok_or("missing reference frequency")?;
         let bf = b.values.frequency_hz.ok_or("missing candidate frequency")?;
@@ -728,12 +738,12 @@ pub fn compare(
         && times_pass
         && harmonic_errors.is_none_or(|h| h.iter().all(|v| *v <= 0.1))
         && residual.is_none_or(|r| r <= -60.);
-    let preview_pass = a
-        .values
-        .periods_seconds
-        .iter()
-        .zip(&b.values.periods_seconds)
-        .all(|(a, b)| (1200. * (b / a).log2()).abs() <= 1.)
+    let preview_pass = valid_times
+        && a.values
+            .periods_seconds
+            .iter()
+            .zip(&b.values.periods_seconds)
+            .all(|(a, b)| (1200. * (b / a).log2()).abs() <= 1.)
         && residual.is_none_or(|r| r <= -40.);
     Ok(Comparison {
         period_errors_ppm: periods,
@@ -867,15 +877,25 @@ pub fn execute_study(out: &Path) -> Result<(), String> {
     }
     let single = &chains[1];
     let setup = Case::SingleVco.setup();
-    let driving_hz = frequency(&single[1].plot, &setup, "vco1_ramp")?;
+    let driving_hz = single
+        .get(1)
+        .map(|run| frequency(&run.plot, &setup, "vco1_ramp"))
+        .transpose()?;
     for (index, group) in Group::ALL.into_iter().enumerate() {
         if single.len() < index {
             study["groups"][group.id()] =
                 json!({"error":"no complete L1 chain input; group study unavailable"});
             continue;
         }
-        study["groups"][group.id()] =
-            group_study(&ng, group, &setup, &single[..index], &root, out, driving_hz)?;
+        study["groups"][group.id()] = group_study(
+            &ng,
+            group,
+            &setup,
+            &single[..index],
+            &root,
+            out,
+            driving_hz.unwrap_or(1.),
+        )?;
         note::write_json(&out.join("study.json"), &study)?;
     }
     study["status"] = json!("complete; see individual group choices and validation gaps");

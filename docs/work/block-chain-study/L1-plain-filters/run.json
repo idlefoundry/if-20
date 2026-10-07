@@ -1,0 +1,141 @@
+{
+  "identity": {
+    "netlist_sha256": "6eb513e096444bac2d7a0534b3590b4d6e0af8563fa38ce5cb768f22d2085fa5",
+    "input_sha256": "f87409b02103dc7d89b8878e66691d8929da2c889846ba6e679fa60ecdc3d038",
+    "machine": "omarchy",
+    "ngspice": "ngspice-47",
+    "duration_seconds": 0.3,
+    "solver": {
+      "method": "Gear",
+      "reltol": 0.001,
+      "trtol": 7.0,
+      "maximum_step_seconds": 2e-6
+    }
+  },
+  "group": "Filters",
+  "setup": {
+    "panel": {
+      "portamento": 0.0,
+      "master_tune": 0.5,
+      "interval": 0.5,
+      "range_one": 2,
+      "range_two": 4,
+      "waveform_one": "Saw",
+      "waveform_two": "Saw",
+      "pulse_width": 0.0,
+      "mixer_one": 1.0,
+      "mixer_two": 1.0,
+      "pitch_mg_depth": 0.0,
+      "pitch_eg_depth": 0.0,
+      "high_pass": {
+        "cutoff": 0.0,
+        "peak": 0.0,
+        "eg_depth": 0.0,
+        "modulation_depth": 0.0
+      },
+      "low_pass": {
+        "cutoff": 1.0,
+        "peak": 0.0,
+        "eg_depth": 0.0,
+        "modulation_depth": 0.0
+      },
+      "eg1": {
+        "delay": 0.0,
+        "attack": 0.0,
+        "release": 0.0
+      },
+      "eg2": {
+        "hold": 0.0,
+        "attack": 0.0,
+        "decay": 0.0,
+        "sustain": 1.0,
+        "release": 0.0
+      },
+      "mg_rate": 0.5,
+      "mg_shape": 0.5,
+      "volume": 0.1,
+      "wheel": 0.5,
+      "button_pressed": false,
+      "esp_gain": 0.5,
+      "esp_low_cut": 0.5,
+      "esp_high_cut": 0.5,
+      "esp_cv_adjust": 0.5,
+      "esp_threshold": 0.5
+    },
+    "trims": {
+      "keyboard_ratio": 0.5,
+      "keyboard_null": 0.432755978340706,
+      "one_pitch": 0.1693754983766945,
+      "one_null": 0.19142939756643734,
+      "two_pitch": 0.06254595363555897,
+      "two_null": 0.2221656354273393,
+      "high_pass_cutoff": 0.37928061707257466,
+      "low_pass_cutoff": 0.38037253712937785,
+      "eg1_null": 0.5,
+      "sample_hold_null": 0.5,
+      "modulation_vca": 0.5,
+      "noise": 0.5,
+      "esp_null": 0.5,
+      "esp_frequency": 0.5
+    },
+    "key": 24,
+    "key_on_seconds": 0.070014,
+    "key_duration_seconds": 0.12,
+    "vco_kick_seconds": [
+      null,
+      null
+    ]
+  },
+  "status": "failed",
+  "cpu_limit_seconds": 1200,
+  "wall_seconds": 1014.900561256,
+  "statistics": {
+    "Total elapsed time (seconds)": 1014.263,
+    "Number of lines in the deck": 347.0,
+    "Netlist loading time": 0.611592,
+    "Subckt and Param expansion time": 0.270466,
+    "Netlist parsing time": 0.26003,
+    "Nominal temperature": 27.0,
+    "Operating temperature": 25.0,
+    "Total iterations": 6676519.0,
+    "Transient iterations": 13351148.0,
+    "Circuit Equations": 103.0,
+    "Circuit original non-zeroes": 387.0,
+    "Circuit fill-in non-zeroes": 105.0,
+    "Circuit total non-zeroes": 0.0,
+    "Transient timepoints": 3323858.0,
+    "Accepted timepoints": 3323623.0,
+    "Rejected timepoints": 235.0,
+    "Total analysis time (seconds)": 1013.34,
+    "Matrix load time": 890.567,
+    "Matrix synchronize time": 0.0,
+    "Matrix reorder time": 0.00008905,
+    "Matrix factor time": 11.9285,
+    "Matrix solve time": 4.0616,
+    "Transient analysis time": 2026.67,
+    "Transient load time": 1781.12,
+    "Transient sync time": 0.0,
+    "Transient factor time": 23.8544,
+    "Transient solve time": 8.12219,
+    "Transient trunc time": 7.04183,
+    "Transient iterations for the last time point": 202.0,
+    "AC analysis time": 0.0,
+    "AC load time": 0.0,
+    "AC sync time": 0.0,
+    "AC factor time": 0.0,
+    "AC solve time": 0.0
+  },
+  "operating_point": {
+    "Err": "unaccepted voice diagnostic: doAnalyses: TRAN:  Timestep too small; time = 0.251535, timestep = 2.5e-18: trouble with j2sk94-instance j_hp_ic9_q4"
+  },
+  "error": "unaccepted voice diagnostic: doAnalyses: TRAN:  Timestep too small; time = 0.251535, timestep = 2.5e-18: trouble with j2sk94-instance j_hp_ic9_q4",
+  "collapse": {
+    "Ok": {
+      "diagnostic": "doAnalyses: TRAN:  Timestep too small; time = 0.251535, timestep = 2.5e-18: trouble with j2sk94-instance j_hp_ic9_q4",
+      "time_seconds": 0.251535,
+      "attempted_step_seconds": 2.5e-18,
+      "element": "j2sk94-instance j_hp_ic9_q4",
+      "operating_point_stage": "dynamic gmin stepping"
+    }
+  }
+}

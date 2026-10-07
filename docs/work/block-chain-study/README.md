@@ -22,3 +22,17 @@ including exact regeneration, pass with the original measurement provenance. The
 `translated_group_readiness_matches_the_public_d28_gate_in_absolute_time` test checks
 that using the public entry points preserves the D28 times. The recording files and
 measurement calculations were not changed.
+
+The study stopped at 2026-10-07 22:11:09 UTC after default L1, single-VCO L1 and
+single-VCO L3 filters collapsed without an identified cause. The driver had already
+advanced to its next prescribed pair before the worker saw the third result. L3q
+completed with a collapse and L3h was cancelled by exact own PIDs after a separate
+command-line check. Its record has no final counters or reached-time claim.
+L3e, L5 and L6 filters and every output rung were not run. `study.json` remains stopped,
+and no incomplete chain qualifies a reference or supplies a WAV.
+
+`summarise.py` regenerates the current section of `docs/circuit/convergence.md` from
+these compact records, preserving both earlier whole-voice studies as history. It
+starts no simulations. `reanalysis.log` confirms both whole runs were reused.
+`CHECKS.md` identifies the enforcing tests and final debug results. The initial failed
+workspace log is kept separately as `workspace-tests-initial.log`.

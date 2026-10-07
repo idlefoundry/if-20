@@ -349,3 +349,18 @@ fn translated_group_readiness_matches_the_public_d28_gate_in_absolute_time() {
     }
     assert!(block_chain::readiness(Group::Control, &plot, 0.021).is_err());
 }
+
+#[test]
+fn invalid_control_times_and_overflowing_harmonic_errors_never_qualify_preview() {
+    let setup = convergence::Case::SingleVco.setup();
+    let a = measured(Group::Control);
+    let mut b = a.clone();
+    b.values.envelopes["eg1_vco"]["attack_10_to_90_seconds"] = json!(null);
+    let compared = block_chain::compare(&a, &b, Group::Control, &setup).expect("unresolved time");
+    assert!(!compared.reference_pass && !compared.preview_pass);
+    let mut a = measured(Group::Oscillators);
+    let mut b = a.clone();
+    a.values.harmonics_db_volts.as_mut().expect("harmonics")[0] = f64::MAX;
+    b.values.harmonics_db_volts.as_mut().expect("harmonics")[0] = -f64::MAX;
+    assert!(block_chain::compare(&a, &b, Group::Oscillators, &setup).is_err());
+}
