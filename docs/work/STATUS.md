@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-10-07 16:25.
+Updated 2026-10-07 16:35.
 
 ## The plan
 
@@ -84,9 +84,6 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Waiting on the owner
 
-- **D42 (stuck rule): how to make the whole voice converge**: (1) a stray capacitance of about
-  1 pF on every node, (2) a block-chain reference, (3) a documented accuracy instead of a proof;
-  recommended (1) then (2). Asked 14:45.
 - The Korg35's two data sheets (2SC1623, 2SA812): alldatasheet's download asks for a security
   code, which the lead does not complete (D36). The owner may fetch them into
   `~/.cache/ms20-sources/`, or approve another free source.
