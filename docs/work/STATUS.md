@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-10-07 00:38.
+Updated 2026-10-07 01:03.
 
 ## The plan
 
@@ -21,8 +21,8 @@ Updated 2026-10-07 00:38.
 
 | Task | Branch | Worktree | PID | Session | State |
 |---|---|---|---|---|---|
-| voice-first-run (`docs/work/voice-first-run.md`, re-briefs `voice-first-run-rebrief.md`, `-rebrief-2.md`) | `w/voice-first-run` | `~/Code/ms20-circuit-w-voice-first-run` | 486991 | `01a1143c-b455-72b1-abc0-59efcb768698` | A 0.2 ms run of the kicked voice used 3,000 CPU s without finishing: the step collapses before 0.2 ms, before the key press. Stopped by the lead 00:35 and resumed (unit `ms20-w-voice-first-run-5`) with a bounded method: CPU-limited runs of 2, 10 and 50 us, then the voice with one block left out at a time |
-| transcribe-pitch (`docs/work/transcribe-pitch.md`) | `w/transcribe-pitch` | `~/Code/ms20-circuit-w-transcribe-pitch` | 491100 | `01a114a7-275b-73c1-adea-4ce1e101f7ce` | started 00:37 (unit `ms20-w-transcribe-pitch`): keyboard, VCO1, VCO2, ring, mixer, total modulation as typed data with the review's fixes, tested against the reviewed netlist |
+| transcribe-filters (`docs/work/transcribe-filters.md`) | `w/transcribe-filters` | `~/Code/ms20-circuit-w-transcribe-filters` | 532891 | `01a114bd-887f-70b3-ad8f-29804e3ca9d2` | started 01:02 (unit `ms20-w-transcribe-filters`): Korg35, high-pass, low-pass, VCA and output, EG1, EG2, modulation generator as typed data with the review's fixes |
+| transcribe-aux (`docs/work/transcribe-aux.md`) | `w/transcribe-aux` | `~/Code/ms20-circuit-w-transcribe-aux` | 532898 | `01a114bd-887f-7732-acb7-9f18c27e812f` | started 01:02 (unit `ms20-w-transcribe-aux`): noise, sample-and-hold, modulation VCA, wheel, and the external signal processor as a block |
 
 Workers run as systemd user services (`systemctl --user status ms20-w-<task>`), `Nice=19` and
 idle I/O, so they outlive the lead's session: the first two, started from the session with
@@ -49,15 +49,17 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
   checked by the lead against the scan (`review-transcription.md`, D17 to D19). The reviewed
   netlist is the fixture `crates/ms20-lab/tests/fixtures/reviewed-voice.cir`.
 - Candidates of recordings of real units (`recordings-candidates.md`), for the owner's approval.
+- `w/transcribe-pitch`, merged 01:00: the pitch side as typed data with the review's fixes (D20).
+- The archive's voice, ported and diagnosed (`w/voice-first-run`, kept on the remote, not merged:
+  D21).
 
 ## Next
 
-- Review each worker's report and branch when it finishes; merge what holds.
-- Then: the transcription as typed data, block by block (from the audit's verdicts); device
-  models against their data sheets; the supply as a block; the convergence study.
-- The independent transcription review is cross-vendor: the archive's three reviews were all
-  by the same model as its builder (GPT-6.1 Sol), so a Claude reviewer with fresh context
-  reviews the carried-over transcription.
+- Review and merge the two transcription branches.
+- Then the voice joined from the typed sections, one note from a settled operating point, timed
+  (`docs/circuit/timing.md`), its WAV for the owner; the reusable WAV and resampling code is in
+  `w/voice-first-run` (`crates/ms20-lab/src/audio.rs`, `run.rs`).
+- Then the convergence study, calibration (the adjustment procedures), the preview.
 
 ## Waiting on the owner
 
