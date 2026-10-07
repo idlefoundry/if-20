@@ -545,8 +545,9 @@ pub fn joint_step(
                             continue;
                         }
                         let scale = m[r][c];
-                        for q in c..4 {
-                            m[r][q] -= scale * m[c][q];
+                        let pivot = m[c];
+                        for (v, p) in m[r][c..].iter_mut().zip(&pivot[c..]) {
+                            *v -= scale * p;
                         }
                     }
                 }
@@ -684,6 +685,30 @@ fn joint_pitch(
         set_pitch_position(trims, procedure, next);
     }
     Err("joint pitch constraints did not reach every manual bound in eight iterations; inspect joint-progress.json".into())
+}
+
+/// Solve a previously measured candidate jointly, retaining every constraint
+/// and finite-difference evaluation before the complete midpoint re-derivation.
+pub fn joint_candidate(
+    ng: &Ngspice,
+    root: &Path,
+    mut trims: Trims,
+    procedure: Procedure,
+) -> Result<Trims, String> {
+    if !matches!(procedure, Procedure::One | Procedure::Two) {
+        return Err("joint pitch requires one or two".into());
+    }
+    std::fs::create_dir_all(root).map_err(|e| e.to_string())?;
+    let initial = trims;
+    let mut adjustments = Vec::new();
+    let result = joint_pitch(ng, root, &mut trims, procedure, &mut adjustments);
+    save(
+        root,
+        &format!("joint-result-{procedure:?}.json"),
+        &json!({"machine":power::machine(),"initial_trims":initial,"candidate_trims":trims,"adjustments":adjustments,"status":if result.is_ok(){"passed"}else{"failed"},"failure":result.as_ref().err()}),
+    )?;
+    result?;
+    Ok(trims)
 }
 
 fn pitch_pair(
