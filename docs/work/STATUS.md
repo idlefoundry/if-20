@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-10-06 23:43.
+Updated 2026-10-07 00:12.
 
 ## The plan
 
@@ -22,7 +22,8 @@ Updated 2026-10-06 23:43.
 | Task | Branch | Worktree | PID | Session | State |
 |---|---|---|---|---|---|
 | voice-first-run (`docs/work/voice-first-run.md`, re-briefs `voice-first-run-rebrief.md`, `-rebrief-2.md`) | `w/voice-first-run` | `~/Code/ms20-circuit-w-voice-first-run` | 345143 | `01a1143c-b455-72b1-abc0-59efcb768698` | Without `.ic` and with kicks, a 5 ms run took more than 9 CPU minutes: the time step collapses somewhere. Stopped by the lead 23:42 and resumed (unit `ms20-w-voice-first-run-4`) to locate it from 0.2 ms and 1 ms runs' time vectors, and report without changing anything |
-| power (`docs/work/power.md`) | `w/power` | `~/Code/ms20-circuit-w-power` | 340399 | `01a11473-3592-7c12-8add-b50b54f3088c` | started 23:41 (unit `ms20-w-power`): the typed shape from the TR-808, the supply as its first section, run as a block under the voice's rail currents |
+| transcription review (Claude, three fresh reviewers) | none (packet in the lead's scratch: builders at `2c66ae6`, the voice netlist from `ee34482`, the supply at `a6f8d57`) | none | | | started 00:10: the pitch side; the filters, VCA, EGs, MG and Korg35; KLM-128, KLM-129 and the supply. Cross-vendor, before any long render; no earlier reviews given |
+| recordings search (Claude) | none | none | | | started 00:11: candidates of free recordings of original units, listed for the owner's approval; no downloads |
 
 Workers run as systemd user services (`systemctl --user status ms20-w-<task>`), `Nice=19` and
 idle I/O, so they outlive the lead's session: the first two, started from the session with
@@ -43,6 +44,8 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
   (`docs/circuit/carryover.md`). Decisions D11 to D14 follow from it.
 - `w/devices`, merged 23:40: the device models from their sheets with 25 tests that fail when a
   model leaves its sheet (D15). The blocks still use the archive's cards until switched.
+- `w/power`, merged 00:08: the typed shape from the TR-808 and the supply as a block (D16);
+  `assumptions.md` A1 to A14.
 
 ## Next
 
