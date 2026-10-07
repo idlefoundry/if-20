@@ -1,5 +1,5 @@
 The calibration run is still in progress on omarchy, on branch w/calibration.
-Its current log is target/calibration-full-replay.log, its measurements are under
+Its current log is target/calibration-joint.log, its measurements are under
 target/calibration-full/measurements.jsonl and its rawfiles are in that
 directory's hashed cache. The first candidate is rejected; no defaults are adopted.
 
@@ -33,7 +33,7 @@ The worker is solving both low-key tolerances together. Section 7-1 cites power.
 
 The debug workspace suite passed with REQUIRE_NGSPICE=1: 83 passed and one
 ignored. Formatting and workspace Clippy with warnings denied passed. The added
-timestamp regression also passes; the calibration suite has five passed tests
-and one ignored slow re-derivation. Six calibration tests now pass; the slow test is pending.
+timestamp regression also passes; the calibration suite has six passed tests
+and one ignored slow re-derivation. The slow test is pending.
 All builds use a separate target directory, four Cargo jobs and idle I/O;
 all simulations use the kit's slots and timing lock at nice 19.
