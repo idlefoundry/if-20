@@ -103,7 +103,7 @@ fn execute() -> Result<(), String> {
                 serde_json::to_string_pretty(&results).map_err(|e| e.to_string())?
             );
         }
-        _ => return Err("usage: ms20-lab parts <section> | power-netlist | power | esp | esp-converter <Hz> | note <new-out-dir> | note-prefix <new-out-dir> | note-analyse <out-dir>".into()),
+        _ => return Err("usage: ms20-lab parts <section> | power-netlist | power | esp | esp-converter <Hz> | note <new-out-dir> | note-prefix <new-out-dir> | note-analyse <out-dir> | calibrate <all|keyboard|hp|lp> <absolute-out-dir> | calibration-sample <one|two|keyboard|hp|lp> <key> <nominal-Hz> <absolute-cache-dir>".into()),
     }
     Ok(())
 }

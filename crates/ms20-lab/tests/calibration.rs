@@ -47,6 +47,30 @@ fn calibration_period_requires_twenty_steady_output_cycles_and_valid_complete_da
 }
 
 #[test]
+fn calibration_uses_the_validated_serialized_end_time_and_still_rejects_short_notes() {
+    let mut plot = signal();
+    for name in ms20_lab::voice::SAVED {
+        if *name == "signal_output" {
+            continue;
+        }
+        plot.names.push(format!("v({name})"));
+        let voltage = match *name {
+            "vp" => 15.0,
+            "vn" => -15.0,
+            "raw" => 18.0,
+            _ => 0.0,
+        };
+        plot.real.push(vec![voltage; plot.real[0].len()]);
+    }
+    let f = calibrate::frequency_from_note(&plot, 0.0, 0.06 + 2.85e-14)
+        .expect("rounding of serialized end time");
+    assert!((f.hz - 500.0).abs() < 1e-8);
+    assert!(calibrate::frequency_from_note(&plot, 0.0, 0.060002).is_err());
+    plot.real[1][5] = f64::NAN;
+    assert!(calibrate::frequency_from_note(&plot, 0.0, 0.06).is_err());
+}
+
+#[test]
 fn electrical_trim_solver_fails_closed_and_finds_a_bracketed_target() {
     let s = calibrate::solve(|x| Ok(x * x - 0.09), 0.5, 1e-7).expect("secant");
     assert!((s.fraction - 0.3).abs() < 1e-6);

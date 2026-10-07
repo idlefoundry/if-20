@@ -200,6 +200,22 @@ pub fn cents(measured: f64, target: f64) -> Result<f64, String> {
     Ok(1200.0 * (measured / target).log2())
 }
 
+/// The lab validates complete coverage to 1 ps, since its deck writes times
+/// to twelve decimal places in scientific notation. Use the validated trace's
+/// actual final timestamp, not an unrounded Rust expression, for crossings.
+pub fn frequency_from_note(
+    plot: &Plot,
+    start: f64,
+    requested_duration: f64,
+) -> Result<Frequency, String> {
+    voice::validate(plot, requested_duration)?;
+    let end = *plot
+        .get("time")
+        .and_then(|t| t.last())
+        .ok_or("missing final note timestamp")?;
+    frequency(plot, start, end)
+}
+
 pub fn run(
     ng: &Ngspice,
     p: &Panel,
@@ -245,7 +261,7 @@ pub fn measure(
     let start = 0.35001 + (10.0 / nominal_hz).max(0.05);
     let duration = start + 24.0 / nominal_hz;
     let plot = run(ng, p, trims, key, duration, root)?;
-    frequency(&plot, start, duration)
+    frequency_from_note(&plot, start, duration)
 }
 
 pub fn keyboard_voltage(

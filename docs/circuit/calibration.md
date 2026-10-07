@@ -117,6 +117,10 @@ steady VCO period but a 0.942 percent main-output period spread: EG2 fell from
 window retains the same 0.1 percent maximum period spread check. Before the
 requested press, each run also enforces D23's ten steady previous-note cycles
 and both released envelopes' settling through `measurements::readiness`.
+The period window ends at the validated trace's actual final timestamp: the
+lab's twelve-place scientific time formatting rounded one requested endpoint
+down by 2.85 × 10⁻¹⁴ s. Complete voice coverage retains its existing 1 ps bound;
+no shortened note is accepted to work around the rounding.
 Missing tools, vectors, time coverage, coarse steps, NaN, silence and too few
 cycles fail. Keyboard step 7-3b follows successive halving, as 7-3c requires,
 instead of the conflicting C-2/C-4 wording described in carryover question 7.
