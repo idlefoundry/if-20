@@ -6,4 +6,6 @@ pub mod models;
 pub mod netlist;
 pub mod power;
 
+pub mod audio;
 pub mod pitch;
+pub mod voice;

@@ -1,0 +1,239 @@
+//! The typed voice as wired, with unpatched normals and ideal rails.
+use crate::{audio, models, netlist, pitch, power};
+use ms20_circuit::{Panel, Trims, circuit, part::Section};
+use plugin_kit_spice::{Ngspice, Plot};
+use serde::{Deserialize, Serialize};
+use std::{fmt::Write, path::Path};
+
+pub const SECTIONS: [Section; 12] = [
+    Section::Keyboard,
+    Section::Vco1,
+    Section::Vco2,
+    Section::Ring,
+    Section::Mixer,
+    Section::TotalModulation,
+    Section::HighPass,
+    Section::LowPass,
+    Section::VcaOutput,
+    Section::Eg1,
+    Section::Eg2,
+    Section::ModulationGenerator,
+];
+pub const OPTIONS: &str = ".options method=gear maxord=2";
+pub const SAVED: &[&str] = &[
+    "vp",
+    "vn",
+    "raw",
+    "keyboard_cv",
+    "keyboard_trigger",
+    "keyboard_normal_trigger",
+    "vco1_cv",
+    "vco2_cv",
+    "vco1_ramp",
+    "vco2_ramp",
+    "wave1",
+    "wave2",
+    "mixed",
+    "exp_control",
+    "to_vcf",
+    "hp_out",
+    "lp_out",
+    "filter_negative",
+    "signal_output",
+    "eg1_trigger",
+    "eg1_reverse",
+    "eg1_negative",
+    "eg1_vco",
+    "eg1_j12",
+    "eg1_mvca",
+    "eg2_trigger",
+    "eg2_vca",
+    "eg2_vcf",
+    "eg2_reverse",
+    "mg_triangle",
+    "mg_pulse",
+];
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Setup {
+    pub panel: Panel,
+    pub trims: Trims,
+    pub key: usize,
+    pub key_on_seconds: f64,
+    pub key_duration_seconds: f64,
+}
+impl Default for Setup {
+    fn default() -> Self {
+        // Controls::default() and Trims::default() in the archive at 2c66ae6.
+        // These are isolated, provisional trim solutions, not a calibration of
+        // the reviewed transcription and its data-sheet device models.
+        let mut panel = Panel::default();
+        panel.high_pass.cutoff = 0.0;
+        panel.low_pass.cutoff = 1.0;
+        panel.volume = 0.1;
+        panel.eg2.sustain = 1.0;
+        Self {
+            panel,
+            trims: Trims {
+                keyboard_ratio: 0.48486328125,
+                keyboard_null: 0.241943359375,
+                one_pitch: 0.389385714671,
+                one_null: 0.0,
+                two_pitch: 0.266937808247,
+                two_null: 0.0,
+                high_pass_cutoff: 0.515991210938,
+                low_pass_cutoff: 0.516015625,
+                sample_hold_null: 0.328125,
+                modulation_vca: 0.359375,
+                noise: 0.762_506_639_402_812_7,
+                ..Trims::default()
+            },
+            key: 24,
+            key_on_seconds: 0.02,
+            key_duration_seconds: 0.5,
+        }
+    }
+}
+
+pub fn deck(setup: &Setup) -> Result<String, String> {
+    if setup.key != 24
+        || !setup.key_on_seconds.is_finite()
+        || setup.key_on_seconds <= 1.05e-3
+        || !setup.key_duration_seconds.is_finite()
+        || setup.key_duration_seconds != 0.5
+    {
+        return Err("voice bench requires key 24, settling, and a 0.5 s hold".into());
+    }
+    let mut s =
+        format!("MS-20 typed unpatched voice; auxiliary sections pending\n.temp 25\n{OPTIONS}\n");
+    s.push_str(&models::library());
+    for (rail, volts) in circuit::RAILS {
+        writeln!(s, "v_rail_{rail} {rail} 0 {volts}").expect("write a string");
+    }
+    s.push_str(&netlist::elements(&circuit::parts(
+        &SECTIONS,
+        &setup.panel,
+        &setup.trims,
+    )?)?);
+    let on = setup.key_on_seconds;
+    let off = on + setup.key_duration_seconds;
+    // Finite contact edges as in the typed pitch bench. No .ic or UIC.
+    writeln!(
+        s,
+        "v_note_key key_pressed 0 PWL(0 0 {on:.12e} 0 {:.12e} 5 {off:.12e} 5 {:.12e} 0)",
+        on + 10e-6,
+        off + 10e-6
+    )
+    .expect("write a string");
+    for (name, node) in [
+        ("vco1", "vco1_ramp"),
+        ("vco2", "vco2_ramp"),
+        ("mg", "mg_integration_sum"),
+    ] {
+        writeln!(
+            s,
+            "i_note_{name}_kick 0 {node} PWL(0 0 1.02m 0 1.03m 1u 1.04m 1u 1.05m 0)"
+        )
+        .expect("write a string");
+    }
+    // The unselected white-noise selector branch has no voice load. No
+    // artificial load is added to EG1's open J15 distribution branch.
+    s.push_str("v_absent_white white 0 0\n");
+    writeln!(
+        s,
+        ".save {}",
+        SAVED
+            .iter()
+            .map(|n| format!("v({n})"))
+            .collect::<Vec<_>>()
+            .join(" ")
+    )
+    .expect("write a string");
+    Ok(s)
+}
+
+pub fn validate(plot: &Plot, duration: f64) -> Result<(), String> {
+    power::validate_plots(std::slice::from_ref(plot), 1)?;
+    audio::validate(plot, duration)?;
+    for name in SAVED {
+        plot.get(name)
+            .ok_or_else(|| format!("missing voice vector {name}"))?;
+    }
+    for (name, expected) in circuit::RAILS {
+        if plot
+            .get(name)
+            .ok_or("missing rail")?
+            .iter()
+            .any(|v| (*v - expected).abs() > 1e-9)
+        {
+            return Err(format!("{name} differs from its ideal rail"));
+        }
+    }
+    Ok(())
+}
+
+/// The lab's CPU bound wraps the executable; the kit still owns process
+/// scheduling, its four machine-wide slots, timing lock, and rawfile reader.
+/// A limit is applied to each ngspice process, not to a wall-clock interval.
+#[cfg(unix)]
+pub fn bounded(ng: &Ngspice, work: &Path, cpu_seconds: u64) -> Result<Ngspice, String> {
+    use std::os::unix::fs::PermissionsExt;
+    if cpu_seconds == 0 {
+        return Err("zero CPU limit".into());
+    }
+    std::fs::create_dir_all(work).map_err(|e| e.to_string())?;
+    let wrapper = work
+        .canonicalize()
+        .map_err(|e| e.to_string())?
+        .join("ngspice-bounded.sh");
+    let executable = ng
+        .path
+        .to_str()
+        .ok_or("ngspice path is not UTF-8")?
+        .replace('\'', "'\\''");
+    std::fs::write(
+        &wrapper,
+        format!("#!/bin/bash\nulimit -t {cpu_seconds} || exit 1\nexec '{executable}' \"$@\"\n"),
+    )
+    .map_err(|e| e.to_string())?;
+    std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o700))
+        .map_err(|e| e.to_string())?;
+    Ok(Ngspice {
+        path: wrapper,
+        version: ng.version.clone(),
+    })
+}
+#[cfg(not(unix))]
+pub fn bounded(_: &Ngspice, _: &Path, _: u64) -> Result<Ngspice, String> {
+    Err("this bounded first-note command requires Unix ulimit -t".into())
+}
+
+pub fn run(
+    ng: &Ngspice,
+    setup: &Setup,
+    duration: f64,
+    work: &Path,
+    cpu_seconds: u64,
+) -> Result<Plot, String> {
+    if ng.version != plugin_kit_spice::REFERENCE {
+        return Err("voice requires ngspice 47".into());
+    }
+    if !duration.is_finite() || duration <= 0.0 {
+        return Err("invalid voice duration".into());
+    }
+    let ng = bounded(ng, work, cpu_seconds)?;
+    let analysis = format!("tran 2u {duration:.12e} 0 2u\nrusage all");
+    let mut plots = ng
+        .run(&deck(setup)?, &[&analysis], work)
+        .map_err(|e| e.to_string())?;
+    if plots.len() != 1 {
+        return Err("missing or extra voice transient".into());
+    }
+    let plot = plots.remove(0);
+    validate(&plot, duration)?;
+    Ok(plot)
+}
+
+pub fn five_ms(ng: &Ngspice, root: &Path) -> Result<Plot, String> {
+    run(ng, &Setup::default(), pitch::DURATION, root, 120)
+}
