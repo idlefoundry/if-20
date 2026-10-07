@@ -1,6 +1,7 @@
 # Worker brief: the whole voice from the typed sections, one note, timed, heard
 
-Written 2026-10-07 by the lead for one Codex worker. Read `AGENTS.md`, `docs/brief.md`,
+Written 2026-10-07 by the lead for one Codex worker (amended before it started: KLM-128's modules join
+later). Read `AGENTS.md`, `docs/brief.md`,
 `docs/circuit/conventions.md`, `docs/decisions.md` (D17, D18, D20, D21) and
 `docs/work/voice-first-run-report.md` first; they hold the project's rules, and this brief adds
 to them.
@@ -17,9 +18,13 @@ the data-sheet device models, each converging alone. Join them and run one note.
    a jack has a normal only where the drawing draws one, D18), from ideal +15 V, -15 V and
    +18 V sources (D4, D11). In the voice: keyboard, VCO1, VCO2, ring, mixer, total modulation,
    high-pass, low-pass, VCA and output (with the headphone inputs' load, D17), EG1 with its
-   distribution, EG2, the modulation generator, the wheel, and KLM-128's noise, sample-and-hold
-   and modulation VCA as wired (unpatched). Not the supply and not the external signal processor
-   (D4). The main output is the volume wiper (D17).
+   distribution, EG2 and the modulation generator (all merged), and KLM-128's noise,
+   sample-and-hold, modulation VCA and wheel as wired (unpatched) once another worker's branch
+   `w/transcribe-aux` is merged into `main` (the lead will tell you; then merge `main` into your
+   branch and add them). Until then, run without them and say so: of them, only the modulation
+   VCA's control input loads the voice (one of EG1's distribution branches, through J15, which
+   has no normal contact, D18). Not the supply and not the external signal processor (D4). The
+   main output is the volume wiper (D17).
 2. **One note** with the panel at the owner's manual's basic patch, or, if it gives none you can
    cite, the archive's `Controls::default()` in `git show 2c66ae6:crates/ms20-lab/src/blocks/
    voice.rs` (say which, and list every control's position): the operating point computed by
