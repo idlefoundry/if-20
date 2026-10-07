@@ -438,43 +438,74 @@ fn measured(
     Ok(result)
 }
 
-/// Independent note measurements share the kit's global slots. Keep one of
-/// its four slots available, and serialize the report records after joining.
+/// Independent notes use three workers and the kit's machine-wide slots.
+/// Start the expensive high-frequency notes first; a worker takes another
+/// complete note as soon as it finishes, without a fixed batch barrier.
+fn measured_jobs(
+    ng: &Ngspice,
+    root: &Path,
+    inputs: &[(Panel, Trims, usize, f64)],
+) -> Result<Vec<Frequency>, String> {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let mut order = (0..inputs.len()).collect::<Vec<_>>();
+    order.sort_by(|&a, &b| inputs[b].3.total_cmp(&inputs[a].3));
+    let next = AtomicUsize::new(0);
+    let mut readings = std::thread::scope(|scope| {
+        let jobs = (0..3.min(inputs.len()))
+            .map(|_| {
+                let order = &order;
+                let next = &next;
+                scope.spawn(move || {
+                    let mut result = Vec::new();
+                    while let Some(&i) = order.get(next.fetch_add(1, Ordering::Relaxed)) {
+                        let (p, trims, key, target) = &inputs[i];
+                        result.push((i, measure(ng, p, trims, *key, *target, &root.join("cache"))));
+                    }
+                    result
+                })
+            })
+            .collect::<Vec<_>>();
+        jobs.into_iter()
+            .map(|job| {
+                job.join()
+                    .map_err(|_| "calibration measurement thread panicked".to_owned())
+            })
+            .collect::<Result<Vec<_>, String>>()
+    })?
+    .into_iter()
+    .flatten()
+    .collect::<Vec<_>>();
+    readings.sort_by_key(|(i, _)| *i);
+    let mut results = Vec::new();
+    for (i, result) in readings {
+        let result = result?;
+        let (p, trims, key, target) = &inputs[i];
+        event(
+            root,
+            json!({"panel":p,"trims":trims,"key":key,"nominal_hz":target,"frequency":result}),
+        )?;
+        eprintln!(
+            "key {key}, main output {:.9} Hz over {} cycles",
+            result.hz, result.cycles
+        );
+        results.push(result);
+    }
+    Ok(results)
+}
 fn measured_batch(
     ng: &Ngspice,
     root: &Path,
     trims: &Trims,
     inputs: &[(Panel, usize, f64)],
 ) -> Result<Vec<Frequency>, String> {
-    let mut results = Vec::new();
-    for group in inputs.chunks(3) {
-        let readings = std::thread::scope(|scope| {
-            let jobs = group
-                .iter()
-                .map(|(p, key, target)| {
-                    scope.spawn(move || measure(ng, p, trims, *key, *target, &root.join("cache")))
-                })
-                .collect::<Vec<_>>();
-            jobs.into_iter()
-                .map(|job| {
-                    job.join()
-                        .map_err(|_| "calibration measurement thread panicked".to_owned())?
-                })
-                .collect::<Result<Vec<_>, String>>()
-        })?;
-        for ((p, key, target), result) in group.iter().zip(readings) {
-            event(
-                root,
-                json!({"panel":p,"trims":trims,"key":key,"nominal_hz":target,"frequency":result}),
-            )?;
-            eprintln!(
-                "key {key}, main output {:.9} Hz over {} cycles",
-                result.hz, result.cycles
-            );
-            results.push(result);
-        }
-    }
-    Ok(results)
+    measured_jobs(
+        ng,
+        root,
+        &inputs
+            .iter()
+            .map(|&(p, key, target)| (p, *trims, key, target))
+            .collect::<Vec<_>>(),
+    )
 }
 
 fn voltage(ng: &Ngspice, root: &Path, trims: &Trims, key: usize) -> Result<f64, String> {
@@ -666,14 +697,39 @@ fn joint_pitch(
             continue;
         }
         let mut slopes = vec![[0.0; 2]; errors.len()];
-        for screw in 0..2 {
+        let probes = [0, 1].map(|screw| {
             let mut probe = *trims;
             let mut x = position;
             x[screw] += if x[screw] <= 0.95 { 0.05 } else { -0.05 };
             set_pitch_position(&mut probe, procedure, x);
-            let response = constraint_errors(ng, root, &probe, procedure, &constraints)?;
-            for (i, (&e, &r)) in errors.iter().zip(&response).enumerate() {
-                slopes[i][screw] = (r - e) / (x[screw] - position[screw]);
+            (probe, x[screw] - position[screw])
+        });
+        let inputs = probes
+            .iter()
+            .flat_map(|(probe, _)| {
+                constraints.iter().map(move |&(sections, key)| {
+                    let (p, scale) = scale_panel(procedure, sections);
+                    (
+                        p,
+                        *probe,
+                        key,
+                        LOW_C_HZ * 2.0_f64.powi((key / 12) as i32) * scale,
+                    )
+                })
+            })
+            .collect::<Vec<_>>();
+        let response = measured_jobs(ng, root, &inputs)?;
+        for screw in 0..2 {
+            for (i, (&(sections, _), &e)) in constraints.iter().zip(&errors).enumerate() {
+                let (_, scale) = scale_panel(procedure, sections);
+                let j = screw * constraints.len() + i;
+                let r = cents(response[j].hz, inputs[j].3)?
+                    / if scale == 1.0 {
+                        PITCH_CENTS
+                    } else {
+                        SCALE_CENTS
+                    };
+                slopes[i][screw] = (r - e) / probes[screw].1;
             }
         }
         let (next, predicted) = joint_step(position, &errors, &slopes)?;
@@ -985,27 +1041,30 @@ pub fn execute(ng: &Ngspice, root: &Path, procedure: &str) -> Result<Trims, Stri
         }
         let mut ranges = Vec::new();
         for vco in [Procedure::One, Procedure::Two] {
-            for sections in [8, 4, 2, 1] {
-                let mut p = panel(vco);
-                let scale = if vco == Procedure::One {
-                    p.range_one = sections;
-                    2.0 / sections as f64
+            let constraints = [8, 4, 2, 1]
+                .into_iter()
+                .flat_map(|sections| [0, 12, 24, 36].map(move |key| (sections, key)))
+                .collect::<Vec<_>>();
+            let errors = constraint_errors(ng, root, &trims, vco, &constraints)?;
+            for (&(sections, key), &error) in constraints.iter().zip(&errors) {
+                let (_, scale) = scale_panel(vco, sections);
+                let tolerance = if scale == 1.0 {
+                    PITCH_CENTS
                 } else {
-                    p.range_two = sections;
-                    4.0 / sections as f64
+                    SCALE_CENTS
                 };
-                for key in [0, 12, 24, 36] {
-                    let target = LOW_C_HZ * 2.0_f64.powi((key / 12) as i32) * scale;
-                    let f = measured(ng, root, &p, &trims, key, target)?;
-                    let error = cents(f.hz, target)?;
-                    ranges.push(json!({"procedure":vco,"range_sections":sections,"key":key,"frequency":f,"target_hz":target,"cents":error}));
-                    if error.abs() > SCALE_CENTS {
-                        report["ranges"] = json!(ranges);
-                        return Err(format!(
-                            "{vco:?} range {sections}, key {key}: {error:.9} cents, exceeds 10 cents"
-                        ));
-                    }
-                }
+                ranges.push(json!({"procedure":vco,"range_sections":sections,"key":key,"target_hz":LOW_C_HZ*2.0_f64.powi((key/12) as i32)*scale,"cents":error*tolerance}));
+            }
+            if let Some((i, error)) = errors
+                .iter()
+                .enumerate()
+                .find(|(_, error)| error.abs() > 1.0)
+            {
+                report["ranges"] = json!(ranges);
+                return Err(format!(
+                    "{vco:?} range/key {:?}: {error:.9} times its manual bound",
+                    constraints[i]
+                ));
             }
         }
         report["ranges"] = json!(ranges);
