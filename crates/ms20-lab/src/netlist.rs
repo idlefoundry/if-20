@@ -169,7 +169,11 @@ pub fn parts_table(parts: &[Part]) -> Result<String, String> {
         writeln!(
             s,
             "| {} | {} | {} | {} | {} |",
-            p.refdes,
+            if p.instance.is_empty() {
+                p.refdes.clone()
+            } else {
+                format!("{}.{}", p.instance.to_ascii_uppercase(), p.refdes)
+            },
             value(&p.kind),
             p.nodes.join(", "),
             p.pins,

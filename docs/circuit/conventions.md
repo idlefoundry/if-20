@@ -1,8 +1,9 @@
 # Conventions of the transcription
 
 The typed parts, builder and section gathering follow `tr808-circuit`; the lab's
-element writer and parts table follow `tr808-lab`. Power and the six pitch
-sections are filled. Requests for an unfinished section return an error.
+element writer and parts table follow `tr808-lab`. Power, the six pitch sections
+and the six filter, output, envelope and modulation-generator sections are
+filled. Requests for an unfinished section return an error.
 
 The selected source is `Korg_MS-20_Service_Manual.pdf`, identified by its SHA-256
 in `sources/manifest.tsv`. PDF page numbers count from one, including the cover;
@@ -78,6 +79,36 @@ wiper fractions: zero is terminal 1, one is terminal 3. No generic logarithmic
 curve is imposed on an A taper. End positions retain 0.1 ohm per segment while
 preserving total track resistance. Default trims are uncalibrated midpoints.
 The panel shape supplies names for later sections, not a calibrated patch.
+
+The filter-side sections add the following shared nets. The high-pass section
+owns the one R110/C25 pair and R108/R109 load; the isolated low-pass bench adds
+that rail pair once. Korg35 package records are boundaries with eight numbered
+terminals, followed by the internal typed parts in their chip namespaces. The
+parts table qualifies an internal reference as `IC9.R1` or `IC10.R1`. The
+emitted element and local nodes retain that same instance identity.
+
+| Net | Meaning |
+|---|---|
+| `filter_negative` | R110/C25 shared filtered negative rail, feeding R105, R115 and IC9/IC10 pin 6 only. |
+| `hp_out`, `lp_input`, `lp_out` | C14 output, R108/R109 junction at IC10 pin 3, and C32 output at the VCA input. |
+| `hp_eg`, `lp_eg` | J14 and J21 tips, normally fed by the sustain-cancelled EG2 TO VCF output. |
+| `hp_fc`, `hp_p2`, `hp_p4`, `hp_p5`, `hp_buffer` | IC9's external terminals shared with its internal typed parts. |
+| `lp_fc`, `lp_p2`, `lp_p4`, `lp_p5`, `lp_buffer` | IC10's external terminals shared with its internal typed parts. |
+| `initial` | J22 tip at D22's anode; no normal under D18/T7. |
+| `signal_output` | Volume wiper, J35 SIGNAL OUT and TO PHONES; R42/R47 load it under D17. |
+| `eg1_trigger`, `eg2_trigger` | J20 and J27 tips, with the drawn J27-to-J20 and keyboard-to-J27 normal chain. |
+| `eg1_reverse`, `eg1_negative` | J11 reverse output and the separate negative internal EG1 output. |
+| `eg1_j12`, `eg1_mvca` | Two distinct KLM-128 distribution branches, separate from `eg1_vco`. |
+| `eg2_vca`, `eg2_vcf`, `eg2_reverse` | Raw storage follower, sustain-cancelled TO VCF, and J23 reverse output. |
+| `mg_pulse` | J7 pulse output; the J3 triangle output remains `mg_triangle`. |
+
+`ms20-lab parts hp`, `lp`, `vca`, `eg1`, `eg2` and `mg` generate the six
+filter-side tables. Their pages name the table, equivalence, inventory and
+5 ms convergence tests. Each standalone bench and the twelve joined voice
+sections use the same typed parts. The joined bench substitutes zero at the
+absent noise boundary, replaces the pitch bench's absent MG/EG1 sources by
+their actual parts, and adds no external SIGNAL OUT load. Its short operating
+point and current kicks are test conditions, not a calibrated reference note.
 
 `ms20-lab parts power` generates the supply's Markdown parts table. `ms20-lab
 power-netlist` writes its standalone bench. Each typed part produces an element
