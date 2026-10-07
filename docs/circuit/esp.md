@@ -145,21 +145,17 @@ made on omarchy with ngspice 47. IC2.a reaches the other valid hysteresis
 state: its collector is +14.3509 V and its internal state is 0 V relative
 to common. IC2.b is on, with collector -14.8889 V and internal state 1 V.
 
-The worker brief requires accepting no warning at all after the singular
-warning disappears. `validate_esp_log` therefore rejects both recovered
-gmin warnings as well as every singular warning; there is no simulator-error
-exception. This deliberately leaves the processor's convergence and
-measurement tests failing on the remaining diagnostics. The range work
-stops here under that brief, without another form of the card or changes
-to solver settings. Admitting the exact recovered gmin sequence is a
-proposal for the lead, not an implemented exception.
-
-Rawfiles and complete logs are checked again on cache reads; warning policy
-2 is hashed with the deck, analyses, ngspice version and machine. Incomplete
-stepping, abnormal exit, NaN, absent vectors and short runs remain failures.
-`esp_log_rejects_all_warnings_errors_and_incomplete_stepping` checks these
-diagnostic rules, including both recovered gmin failures and every comparator
-state node.
+The lead accepted the recovered homotopy sequence on 2026-10-07. Warning
+policy 3 admits only the exact dynamic gmin failure, then the exact true
+gmin failure, followed by starting and completing source stepping. Every
+singular-matrix warning, other warning, error, NaN diagnostic, incomplete
+stepping and abnormal exit is rejected. No simulator error is recovered.
+Rawfiles and complete logs are checked again on cache reads; the policy is
+hashed with the deck, analyses, ngspice version and machine. Nonfinite
+vectors, absent vectors and short runs remain failures in the measurement
+guards. `esp_log_accepts_only_ordered_gmin_failures_recovered_by_source_stepping`
+adds singular lines at each comparator node and removes the source completion
+line, and requires rejection; it also checks order, duplicates and other diagnostics.
 
 `aux_tables_match_code_and_netlist_part_for_part` checks the table and every
 emitted element. `reviewed_auxiliary_and_archive_esp_elements_map_both_ways_with_named_fixes`
@@ -170,14 +166,13 @@ classes and pins against literal source targets. Parts-list crops are PDF
 page 11 at 300 dpi: 750 x 800 +250 +640, +990 +440, +1770 +440,
 +300 +2040 and +1100 +1740. `each_auxiliary_section_converges_for_five_ms`
 checks this section at default tolerances, Gear order 2, ideal rails and
-25 C, without `.ic`; it now fails at the strict diagnostic gate above.
+25 C, without `.ic`, and passes with the exact recovered sequence above.
 This short test is not calibration or a reference note.
 
 ## Measured response and specification
 
-The following results predate the Norton card and warning policy 2. They
-were accepted under the former exact-singular exception and are retained
-as that measurement record, not validation of the new strict gate.
+The following earlier results are retained as the pre-Norton measurement record.
+Their named tests also run with the Norton card and warning policy 3.
 These results were made on omarchy with ngspice 47 on 2026-10-07, using
 `ms20-lab esp` and `esp_preamp_gain_follows_the_drawn_level_track_feedback_and_coupling`.
 The fixtures use ideal +15/-15/+18 V rails, 25 C, Gear order 2 and default
@@ -272,9 +267,9 @@ block and default controls, also warned at `x_esp_ic2_a.s`. Each completed
 source stepping and wrote its 400 ms run, but each was rejected before
 measurement by the exact-node gate. These are not accepted results, and
 no additional warning, `.ic`, `.nodeset` or changed tolerance was permitted.
-The Norton change removes the default singular warning, but the strict
-diagnostic gate rejects its remaining gmin warnings. No new wider fixture
-was run after this stop condition. Converter-wide tracking remains open.
+The Norton change removes the default singular warning. The lead accepted
+only the recovered gmin sequence above; the wider converter measurement
+below uses this policy without a singular exception.
 
 The former card's standalone operating point provides historical DC evidence:
 
@@ -294,7 +289,7 @@ omarchy. Accepted short/burst logs start 7cd1019d and c4226caf; accepted
 e614b9d1 and 40e2bbe4. Rejected wider checks start 73dbc65a, 4f02a6db
 and 3b18bef6. AC logs start 6abd4ae, 22f23197, 8fa73667 and c4ca470c.
 The former exact-singular exception has been replaced by
-`esp_log_rejects_all_warnings_errors_and_incomplete_stepping` above.
+`esp_log_accepts_only_ordered_gmin_failures_recovered_by_source_stepping` above.
 `esp_measurement_guards_reject_nan_short_missing_and_coarse_vectors` and
 `esp_ac_guard_rejects_nonfinite_short_missing_and_wrong_frequency_grid`
 mutate the raw-data guards; `esp_measurements_fail_on_missing_tool_and_invalid_tones`

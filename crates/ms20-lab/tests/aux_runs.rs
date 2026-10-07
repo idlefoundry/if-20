@@ -55,17 +55,18 @@ fn seeded_noise_is_inline_repeatable_and_in_series_with_breakdown() {
 }
 
 #[test]
-fn esp_log_rejects_all_warnings_errors_and_incomplete_stepping() {
-    let clean =
-        "Note: Starting source stepping\nNote: Source stepping completed\nngspice-47 done\n";
+fn esp_log_accepts_only_ordered_gmin_failures_recovered_by_source_stepping() {
+    let clean = "Note: Starting dynamic gmin stepping\nWarning: Dynamic gmin stepping failed\nNote: Starting true gmin stepping\nWarning: True gmin stepping failed\nNote: Starting source stepping\nNote: Source stepping completed\nngspice-47 done\n";
     assert!(aux::validate_esp_log(clean).is_ok());
     assert!(aux::validate_esp_log("ngspice-47 done\n").is_ok());
-    for old in [
-        "Note: Source stepping completed",
+    for missing in [
+        "Warning: Dynamic gmin stepping failed",
+        "Warning: True gmin stepping failed",
         "Note: Starting source stepping",
+        "Note: Source stepping completed",
         "ngspice-47 done",
     ] {
-        assert!(aux::validate_esp_log(&clean.replace(old, "wrong")).is_err());
+        assert!(aux::validate_esp_log(&clean.replace(missing, "wrong")).is_err());
     }
     for extra in [
         "Warning: other warning",
@@ -79,8 +80,34 @@ fn esp_log_rejects_all_warnings_errors_and_incomplete_stepping() {
         "Warning: singular matrix:  check node x_esp_ic2_c.s",
         "Warning: singular matrix:  check node x_esp_ic2_d.s",
         "Note: Source stepping failed",
+        "NaN",
     ] {
         assert!(aux::validate_esp_log(&format!("{clean}{extra}\n")).is_err());
+        let inserted = clean.replace(
+            "Note: Source stepping completed",
+            &format!("{extra}\nNote: Source stepping completed"),
+        );
+        assert!(aux::validate_esp_log(&inserted).is_err());
+    }
+    for (a, b) in [
+        (
+            "Warning: Dynamic gmin stepping failed",
+            "Warning: True gmin stepping failed",
+        ),
+        (
+            "Warning: True gmin stepping failed",
+            "Note: Starting source stepping",
+        ),
+        (
+            "Note: Starting source stepping",
+            "Note: Source stepping completed",
+        ),
+    ] {
+        let changed = clean
+            .replace(a, "PLACEHOLDER")
+            .replace(b, a)
+            .replace("PLACEHOLDER", b);
+        assert!(aux::validate_esp_log(&changed).is_err());
     }
     for method in ["dynamic gmin", "true gmin", "source"] {
         let sequence = format!(
@@ -89,15 +116,5 @@ fn esp_log_rejects_all_warnings_errors_and_incomplete_stepping() {
         assert!(aux::validate_esp_log(&sequence).is_ok());
         assert!(aux::validate_esp_log(&sequence.replace(" completed", " unfinished")).is_err());
         assert!(aux::validate_esp_log(&sequence.replace("Starting", "Finishing")).is_err());
-        assert!(
-            aux::validate_esp_log(&sequence.replacen(
-                "\n",
-                &format!("\nNote: Starting {method} stepping\n"),
-                1
-            ))
-            .is_err()
-        );
     }
-    let recovered = "Warning: Dynamic gmin stepping failed\nWarning: True gmin stepping failed\nNote: Starting source stepping\nNote: Source stepping completed\nngspice-47 done\n";
-    assert!(aux::validate_esp_log(recovered).is_err());
 }

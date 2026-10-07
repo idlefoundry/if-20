@@ -102,10 +102,30 @@ pub fn run(ng: &Ngspice, section: Section, root: &Path) -> Result<Plot, String> 
     Ok(p)
 }
 
-/// The Norton comparator no longer needs a singular-matrix exception. The worker brief
-/// requires no warning at all, including recovered gmin failures, and normal completion.
+/// Admit only the lead's accepted, ordered gmin failures recovered by source stepping.
+/// No singular-matrix warning, other warning, error or incomplete recovery is accepted.
 pub fn validate_esp_log(log: &str) -> Result<(), String> {
+    let mut recovery = 0;
     for line in log.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        match line {
+            "Warning: Dynamic gmin stepping failed" if recovery == 0 => {
+                recovery = 1;
+                continue;
+            }
+            "Warning: True gmin stepping failed" if recovery == 1 => {
+                recovery = 2;
+                continue;
+            }
+            "Note: Starting source stepping" if recovery == 2 => {
+                recovery = 3;
+                continue;
+            }
+            "Note: Source stepping completed" if recovery == 3 => {
+                recovery = 4;
+                continue;
+            }
+            _ => (),
+        }
         let lower = line.to_ascii_lowercase();
         if [
             "warning",
@@ -126,6 +146,21 @@ pub fn validate_esp_log(log: &str) -> Result<(), String> {
         {
             return Err(format!("unaccepted ESP diagnostic: {line}"));
         }
+        if recovery != 0
+            && (lower.contains("starting source stepping")
+                || lower.contains("source stepping completed"))
+        {
+            return Err(format!("out-of-order ESP recovery: {line}"));
+        }
+        if line
+            .split(|c: char| !c.is_ascii_alphanumeric())
+            .any(|s| s.eq_ignore_ascii_case("nan"))
+        {
+            return Err("nonfinite ESP diagnostic".into());
+        }
+    }
+    if recovery != 0 && recovery != 4 {
+        return Err("ESP source recovery did not complete".into());
     }
     for method in ["dynamic gmin", "true gmin", "source"] {
         let start = format!("note: starting {method} stepping");
@@ -141,6 +176,8 @@ pub fn validate_esp_log(log: &str) -> Result<(), String> {
                 if !stepping {
                     return Err("ESP stepping completed without starting".into());
                 }
+                stepping = false;
+            } else if recovery == 4 && line == format!("warning: {method} stepping failed") {
                 stepping = false;
             }
         }
@@ -171,7 +208,7 @@ pub fn run_esp_cached(
         return Err("ESP block and analysis required".into());
     }
     let key: String = Sha256::digest(format!(
-        "ESP warning policy 2: no warnings\n{}\n{}\n{deck}\n{analyses:?}",
+        "ESP warning policy 3: exact recovered gmin sequence, no singular warnings\n{}\n{}\n{deck}\n{analyses:?}",
         ng.version,
         power::machine()
     ))
@@ -204,7 +241,11 @@ pub fn run_esp_cached(
     power::validate_plots(&plots, analyses.len())?;
     std::fs::write(
         work.join("complete"),
-        format!("{} on {}; no warnings", ng.version, power::machine()),
+        format!(
+            "{} on {}; exact recovered gmin sequence only",
+            ng.version,
+            power::machine()
+        ),
     )
     .map_err(|e| e.to_string())?;
     Ok(plots)
