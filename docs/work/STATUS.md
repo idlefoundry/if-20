@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-10-07 16:21.
+Updated 2026-10-07 17:23.
 
 ## The plan
 
@@ -21,7 +21,8 @@ Updated 2026-10-07 16:21.
 
 | Task | Branch | Worktree | PID | Session | State |
 |---|---|---|---|---|---|
-| convergence-3 (`docs/work/convergence-3.md`) | `w/convergence-3` | `~/Code/ms20-circuit-w-convergence-3` | 1456928 | `01a11806-23b2-73a3-aecc-ac83b58b9557` | started 16:20 (unit `ms20-w-convergence-3`): the owner's D42 answer, a 1 pF stray capacitance on every node, then the study again |
+| convergence-3 (`docs/work/convergence-3.md`) | `w/convergence-3` | `~/Code/ms20-circuit-w-convergence-3` | 1456928 | `01a11806-23b2-73a3-aecc-ac83b58b9557` | D42 option 1: the stray capacitance made it worse (18 of 28 runs collapse, against 11); finishing its tables. Its branch is merged as evidence only, the capacitance off by default (D45) |
+| block-chain (`docs/work/block-chain.md`) | `w/block-chain` | `~/Code/ms20-circuit-w-block-chain` | 1695907 | `01a1183e-c3fd-7ca2-b6e2-ba786e02c2ea` | started 17:22 (unit `ms20-w-block-chain`): D42 option 2, the reference as a chain of blocks, validated against the whole voice at L1, a setting per block |
 | recordings (`docs/work/recordings.md`) | `w/recordings` (merged 16:20) | `~/Code/ms20-circuit-w-recordings` | (done) | `01a117b3-23d5-7562-9f14-9d74940c7159` | 16 WAVs measured, ready for the comparison (D44) |
 | calibration (`docs/work/calibration.md`) | `w/calibration` | `~/Code/ms20-circuit-w-calibration` | (waiting) | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | waits for the reference's solver settings (D41, D42); the filters moved to 634 Hz with D38's cards |
 
