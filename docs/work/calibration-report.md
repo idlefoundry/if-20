@@ -20,10 +20,13 @@ EG2's actual decay distorted low-C output phase; pitch uses its later steady tai
 Serialized endpoint rounding of 2.85e-14 s is handled by the validated final
 timestamp. No simulator tolerance, part value or model was changed.
 
-The stable midpoint baselines measured so far are VCO1 C-1 at 141.838067 Hz,
-VCO1 C-4 at 1132.740345 Hz, and VCO2 C-1 at 145.965211 Hz.
-Each uses 25 complete cycles at SIGNAL OUT. The adjustment loops are pending.
-The C-2 CV baseline is 2.094121555 V. Section 7-1 cites the existing power check.
+Midpoint baselines are VCO1 C-1 at 141.838067 Hz and C-4 at 1132.740345 Hz;
+VCO2 C-1 is 145.965211 Hz and C-4 is 1165.124557 Hz. The keyboard's worst
+halving error is 0.0961564 percent, inside 0.1 percent at midpoint positions.
+VCO1's first endpoint adjustment uses VR1 at 0.17094121594283512 and VR2 at
+0.30824434703931314: 130.809034 Hz and 1046.356937 Hz, errors of -0.049618 and
+-0.240427 cents. VCO2, intermediate Cs, other scales and filters remain pending.
+Section 7-1 cites the existing power check. Candidate positions are not adopted.
 
 The debug workspace suite passed with REQUIRE_NGSPICE=1: 83 passed and one
 ignored. Formatting and workspace Clippy with warnings denied passed. The added

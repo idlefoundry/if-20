@@ -149,6 +149,31 @@ The earlier direct held C-4 VCO1 output is 1132.722571 Hz over 26 cycles, with
 maximum relative period spread 0.000493965 and output swing 0.262729 V. These
 startup configurations differ and are not a halving acceptance check.
 
+The corrected previous-note baseline, measured after the actual EG2 decay,
+gives the following midpoint values in the ordered run.
+
+| Measurement | Midpoint value | Target |
+|---|---|---|
+| VCO1 C-1. | 141.838067 Hz. | 130.812783 Hz. |
+| VCO1 C-4. | 1132.740345 Hz. | 1046.502261 Hz. |
+| VCO2 C-1. | 145.965211 Hz. | 130.812783 Hz. |
+| VCO2 C-4. | 1165.124557 Hz. | 1046.502261 Hz. |
+| C-1 KBD CV OUT. | 1.046053962 V. | Half of C-2. |
+| C-2 KBD CV OUT. | 2.094121555 V. | Half of C-3. |
+| C-3 KBD CV OUT. | 4.191404473 V. | Half of C-4. |
+| C-4 KBD CV OUT. | 8.379586334 V. | No absolute-voltage target in 7-3. |
+
+The midpoint halving relative errors, from low to high, are −0.000961564,
+−0.000754249 and +0.000384579. All are inside the specified 0.1 percent bound;
+the low pair uses 96.16 percent of it. These tolerances admit nonzero errors.
+
+VCO1's first high/low pair now meets both endpoint targets. VR1 is
+0.17094121594283512 and VR2 is 0.30824434703931314. C-1 measures 130.809034 Hz
+(−0.049618 cents) and C-4 measures 1046.356937 Hz (−0.240427 cents), each over
+23 cycles. Maximum period spreads are 0.000044834 and 0.000331719. Intermediate
+Cs, other ranges, VCO2 and the filters remain pending; these are candidate
+positions, not adopted factory defaults.
+
 `calibration_period_requires_twenty_steady_output_cycles_and_valid_complete_data`,
 `electrical_trim_solver_fails_closed_and_finds_a_bracketed_target`,
 `calibration_selects_the_existing_contact_without_changing_voice_parts_or_solver`
