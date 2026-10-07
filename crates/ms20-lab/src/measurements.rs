@@ -50,6 +50,13 @@ pub fn startup(plot: &Plot) -> Result<Value, String> {
                     - slice.iter().copied().fold(f64::INFINITY, f64::min)
             })
             .collect();
+        if periods.iter().any(|p| !p.is_finite() || *p <= 0.0)
+            || swings.iter().any(|s| !s.is_finite() || *s < 0.1)
+        {
+            return Err(format!(
+                "{name} has invalid periods or inadequate cycle swing"
+            ));
+        }
         let swing = swings.iter().sum::<f64>() / 5.;
         let swing_spread = swings
             .iter()

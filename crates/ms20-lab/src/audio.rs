@@ -166,5 +166,8 @@ pub fn pitch(samples: &[f32], start: f64, end: f64) -> Result<(f64, f64, usize),
         .iter()
         .map(|p| (p / period - 1.0).abs())
         .fold(0.0, f64::max);
+    if !period.is_finite() || period <= 0.0 || !spread.is_finite() {
+        return Err("invalid output pitch periods".into());
+    }
     Ok((1.0 / period, spread, periods.len()))
 }
