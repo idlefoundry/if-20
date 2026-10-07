@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-10-06 23:27.
+Updated 2026-10-06 23:29.
 
 ## The plan
 
@@ -21,7 +21,7 @@ Updated 2026-10-06 23:27.
 
 | Task | Branch | Worktree | PID | Session | State |
 |---|---|---|---|---|---|
-| voice-first-run (`docs/work/voice-first-run.md`, re-brief `voice-first-run-rebrief.md`) | `w/voice-first-run` | `~/Code/ms20-circuit-w-voice-first-run` | 4063767 | `01a1143c-b455-72b1-abc0-59efcb768698` | resumed 22:57 as unit `ms20-w-voice-first-run`; the voice failed at 21 ns ("timestep too small", the sample-and-hold's JFET); re-briefed narrower |
+| voice-first-run (`docs/work/voice-first-run.md`, re-briefs `voice-first-run-rebrief.md`, `-rebrief-2.md`) | `w/voice-first-run` | `~/Code/ms20-circuit-w-voice-first-run` | 289451 | `01a1143c-b455-72b1-abc0-59efcb768698` | resumed 23:28 (unit `ms20-w-voice-first-run-3`). Found: the `.ic` on the modulation generator's integrator output disagrees with the op-amp macro's internal state and jumps 17 V in 20 ns at release, collapsing the time step (the 21 ns failure). Now: no `.ic`, a kick per oscillator, cost measured on 50 ms, then 1.0 s |
 | devices (`docs/work/devices.md`) | `w/devices` | `~/Code/ms20-circuit-w-devices` | 285909 | `01a11455-1c85-7bd0-ac10-4d6d3a81675f` | finished 23:25 (25 tests); sent back 23:26 (unit `ms20-w-devices-2`): six checks took their target from the model's own field (the 4558's slew doubled still passed) |
 
 Workers run as systemd user services (`systemctl --user status ms20-w-<task>`), `Nice=19` and
