@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-10-07 01:53.
+Updated 2026-10-07 02:05.
 
 ## The plan
 
@@ -21,8 +21,8 @@ Updated 2026-10-07 01:53.
 
 | Task | Branch | Worktree | PID | Session | State |
 |---|---|---|---|---|---|
-| voice (`docs/work/voice.md`) | `w/voice` | `~/Code/ms20-circuit-w-voice` | 646897 | `01a114d9-a080-79d1-bcc4-e2cbccaec13b` | The joined voice converges (5 ms 0.64 CPU s, 50 ms 5.6 CPU s, silent) but with no key held the hold capacitor sits at -2.86 V and the VCOs stall. Resumed 01:49 (unit `ms20-w-voice-2`) with D23: the operating point with the key held, released after t = 0, pressed again once settled |
-| esp-comparator (`docs/work/esp-comparator.md`) | `w/esp-comparator` | `~/Code/ms20-circuit-w-esp-comparator` | 715468 | `01a114eb-c091-7073-b22e-e281adb8b61d` | started 01:52 (unit `ms20-w-esp-comparator`): the comparator card's state node in Norton form; the processor's frequency-to-voltage range (the processor only, not in the voice) |
+| voice (`docs/work/voice.md`) | `w/voice` | `~/Code/ms20-circuit-w-voice` | 646897 | `01a114d9-a080-79d1-bcc4-e2cbccaec13b` | With D23's held-key start both settling conditions are met; the full note was running at 02:04 (about 7 CPU minutes, no error) |
+| esp-comparator (`docs/work/esp-comparator.md`) | `w/esp-comparator` | `~/Code/ms20-circuit-w-esp-comparator` | 740044 | `01a114eb-c091-7073-b22e-e281adb8b61d` | The Norton card removed the singular-matrix warning, device tests unchanged. Resumed 02:03 (unit `ms20-w-esp-comparator-2`): admit exactly ngspice's recovered gmin-to-source-stepping sequence; then the converter's range |
 
 Workers run as systemd user services (`systemctl --user status ms20-w-<task>`), `Nice=19` and
 idle I/O, so they outlive the lead's session: the first two, started from the session with
