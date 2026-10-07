@@ -174,8 +174,8 @@ fn selected(setup: &voice::Setup, section: Section, ids: &[&str]) -> Result<Vec<
         .filter(|p| ids.contains(&p.refdes.as_str()) && p.instance.is_empty())
         .collect())
 }
-/// Drawn passive networks only. Active terminal approximations are documented
-/// in docs/circuit/block-chain.md and measured by the L1 comparison.
+/// Drawn passive networks and the derived linear base-current load. Local
+/// native input-stage comparisons are documented in docs/circuit/block-chain.md.
 pub fn loads(group: Group, setup: &voice::Setup) -> Result<String, String> {
     loads_with_stage(group, setup, None)
 }

@@ -247,7 +247,7 @@ fn modulation_comparison(model: &Run, actual: &Run, duration: f64) -> Result<Val
     let residual = convergence::aligned_residual(&ar, &br, start, end, a, b)?;
     let ppm = relative(a, b, 1e6)?;
     Ok(
-        json!({"node":"to_vcf","actual_period_seconds":a,"model_period_seconds":b,"period_error_ppm":ppm,"harmonic_errors_db":errors,"residual_db":residual.0,"phase_offset_seconds":residual.1,"passes":ppm<=58. && errors.iter().all(|e|*e<=0.1) && residual.0<=-60.}),
+        json!({"node":"to_vcf","actual_period_seconds":a,"model_period_seconds":b,"period_error_ppm":ppm,"harmonic_errors_db":errors,"residual_db":residual.0,"period_scale":residual.1,"phase_offset_seconds":residual.2,"passes":ppm<=58. && errors.iter().all(|e|*e<=0.1) && residual.0<=-60.}),
     )
 }
 
@@ -434,6 +434,513 @@ fn inputs(session: &mut Session) -> Result<(), String> {
     session.checkpoint()
 }
 
+fn phase_record(session: &Session, name: &str) -> Result<Value, String> {
+    serde_json::from_str(
+        &std::fs::read_to_string(session.out.join(format!("{name}.json")))
+            .map_err(|e| format!("missing {name} phase: {e}"))?,
+    )
+    .map_err(|e| e.to_string())
+}
+fn load_inputs(session: &mut Session) -> Result<Vec<Run>, String> {
+    let inputs = phase_record(session, "inputs")?;
+    let rate = inputs["replay_rate_hz"].as_f64().unwrap_or(REPLAY_HZ);
+    let setup = Case::SingleVco.setup();
+    let control = session.run(
+        "fixed-control-input",
+        Group::Control,
+        &setup,
+        convergence::DURATION,
+        RUNGS[0].options,
+        &[],
+        REPLAY_HZ,
+        None,
+    )?;
+    let oscillator = session.run(
+        "fixed-oscillator-input",
+        Group::Oscillators,
+        &setup,
+        convergence::DURATION,
+        RUNGS[1].options,
+        std::slice::from_ref(&control),
+        rate,
+        None,
+    )?;
+    readiness(Group::Control, &control.plot, setup.key_on_seconds)?;
+    readiness(Group::Oscillators, &oscillator.plot, setup.key_on_seconds)?;
+    session.record["fixed_input_replay_hz"] = json!(rate);
+    session.record["fixed_input_grid_proved"] = json!(inputs["replay_rate_hz"].as_f64().is_some());
+    session.checkpoint()?;
+    Ok(vec![control, oscillator])
+}
+
+#[derive(Clone, Copy)]
+struct Choice {
+    reference: Option<SolverOptions>,
+    preview: Option<SolverOptions>,
+}
+fn solver_ladder(
+    session: &mut Session,
+    group: Group,
+    setup: &voice::Setup,
+    upstream: &[Run],
+    driving: f64,
+    rate: f64,
+) -> Result<Choice, String> {
+    let mut values = Vec::new();
+    let mut guards = Vec::new();
+    let mut entries = json!({});
+    for rung in RUNGS {
+        match session.run(
+            &format!("{}-{}", group.id(), rung.label),
+            group,
+            setup,
+            convergence::DURATION,
+            rung.options,
+            upstream,
+            rate,
+            None,
+        ) {
+            Ok(run) => {
+                let guard = readiness(group, &run.plot, setup.key_on_seconds);
+                let measured = measured(&run, setup, Some(driving));
+                entries[rung.label] = json!({"run":run.record,"start_guard":guard,"measures":measured.as_ref().map(|v|&v.values)});
+                guards.push(guard.is_ok());
+                values.push(measured);
+            }
+            Err(error) => {
+                entries[rung.label] = json!({"error":error});
+                guards.push(false);
+                values.push(Err(error));
+                session.stop_state(None)?;
+            }
+        }
+        session.record["rungs"] = entries.clone();
+        session.checkpoint()?;
+    }
+    let mut choice = Choice {
+        reference: None,
+        preview: None,
+    };
+    for (index, rung) in RUNGS.iter().enumerate() {
+        let compared = values[4].as_ref().map_err(Clone::clone).and_then(|a| {
+            values[index]
+                .as_ref()
+                .map_err(Clone::clone)
+                .and_then(|b| compare(a, b, group, setup))
+        });
+        entries[rung.label]["comparison_to_L3e"] = json!(compared);
+        if index < 4
+            && guards[index]
+            && let Ok(comparison) = compared
+        {
+            if choice.preview.is_none() && comparison.preview_pass {
+                choice.preview = Some(rung.options);
+            }
+            if choice.reference.is_none() && comparison.reference_pass {
+                let half = session.run(
+                    &format!("{}-{}-half", group.id(), rung.label),
+                    group,
+                    setup,
+                    convergence::DURATION,
+                    rung.options.half_step(),
+                    upstream,
+                    rate,
+                    None,
+                );
+                let proof = half.and_then(|run| {
+                    readiness(group, &run.plot, setup.key_on_seconds)?;
+                    let measured = measured(&run, setup, Some(driving))?;
+                    compare(
+                        values[index].as_ref().map_err(Clone::clone)?,
+                        &measured,
+                        group,
+                        setup,
+                    )
+                });
+                entries[rung.label]["half_step_proof"] = json!(proof);
+                if proof.as_ref().is_ok_and(|p| p.reference_pass) {
+                    choice.reference = Some(rung.options);
+                }
+            }
+        }
+        session.record["rungs"] = entries.clone();
+        session.checkpoint()?;
+    }
+    session.record["reference_options"] = json!(choice.reference);
+    session.record["preview_options"] = json!(choice.preview);
+    session.checkpoint()?;
+    Ok(choice)
+}
+
+fn prove_chosen_grid(
+    session: &mut Session,
+    group: Group,
+    setup: &voice::Setup,
+    solver: SolverOptions,
+    upstream: &[Run],
+    driving: f64,
+    rate: f64,
+) -> Result<bool, String> {
+    let eight = session.run(
+        &format!("chosen-{}-8-MHz", group.id()),
+        group,
+        setup,
+        convergence::DURATION,
+        solver,
+        upstream,
+        REPLAY_HZ,
+        None,
+    )?;
+    let sixteen = session.run(
+        &format!("chosen-{}-16-MHz", group.id()),
+        group,
+        setup,
+        convergence::DURATION,
+        solver,
+        upstream,
+        2. * REPLAY_HZ,
+        None,
+    )?;
+    let anchor = compare(
+        &measured(&sixteen, setup, Some(driving))?,
+        &measured(&eight, setup, Some(driving))?,
+        group,
+        setup,
+    )?;
+    let model = session.run(
+        &format!("chosen-{}-grid", group.id()),
+        group,
+        setup,
+        convergence::DURATION,
+        solver,
+        upstream,
+        rate,
+        None,
+    )?;
+    let twice = session.run(
+        &format!("chosen-{}-double-grid", group.id()),
+        group,
+        setup,
+        convergence::DURATION,
+        solver,
+        upstream,
+        2. * rate,
+        None,
+    )?;
+    let values = measured(&model, setup, Some(driving))?;
+    let half = compare(
+        &measured(&twice, setup, Some(driving))?,
+        &values,
+        group,
+        setup,
+    )?;
+    let finest = compare(
+        &measured(&sixteen, setup, Some(driving))?,
+        &values,
+        group,
+        setup,
+    )?;
+    let pass = anchor.reference_pass && half.reference_pass && finest.reference_pass;
+    session.result(&format!("{}-chosen-grid-proof",group.id()),json!({"solver":solver,"rate_hz":rate,"8_against_16_MHz":anchor,"selected_against_double_rate":half,"selected_against_16_MHz":finest,"passes":pass}),pass)?;
+    Ok(pass)
+}
+
+fn group_phase(session: &mut Session, group: Group) -> Result<(), String> {
+    let setup = Case::SingleVco.setup();
+    let mut upstream = load_inputs(session)?;
+    if group == Group::Output {
+        let filters = phase_record(session, "filters")?;
+        let solver = serde_json::from_value::<SolverOptions>(filters["reference_options"].clone())
+            .map_err(|_| "filter reference setting unavailable")?;
+        let rate = filters["replay_rate_hz"]
+            .as_f64()
+            .ok_or("missing filter replay rate")?;
+        let filter = session.run(
+            "fixed-filter-input",
+            Group::Filters,
+            &setup,
+            convergence::DURATION,
+            solver,
+            &upstream,
+            rate,
+            None,
+        )?;
+        upstream.push(filter);
+    }
+    let driving = frequency(&upstream[1].plot, &setup, "vco1_ramp")?;
+    // Establish the grid at the time-refinement baseline, then re-prove it
+    // at the chosen solver after the prescribed ladder and half-step check.
+    let (rate, _) = grid_walk(
+        session,
+        group,
+        &setup,
+        convergence::BASELINE,
+        &upstream,
+        Some(driving),
+    )?;
+    let choice = solver_ladder(session, group, &setup, &upstream, driving, rate)?;
+    session.record["replay_rate_hz"] = json!(rate);
+    let solver = choice
+        .reference
+        .or(choice.preview)
+        .ok_or("no group setting or preview qualifies")?;
+    let proved = prove_chosen_grid(session, group, &setup, solver, &upstream, driving, rate)?;
+    session.record["chosen_grid_proved"] = json!(proved);
+    session.checkpoint()?;
+    if !proved {
+        return Err("chosen group setting misses replay-grid proof".into());
+    }
+    Ok(())
+}
+
+fn local_audio(session: &mut Session) -> Result<(), String> {
+    let setup = Case::SingleVco.setup();
+    let mut upstream = load_inputs(session)?;
+    let inputs = phase_record(session, "inputs")?;
+    let rate = inputs["replay_rate_hz"].as_f64().unwrap_or(REPLAY_HZ);
+    let model = session.run(
+        "mixed-model",
+        Group::Oscillators,
+        &setup,
+        convergence::DURATION,
+        convergence::BASELINE,
+        &upstream[..1],
+        rate,
+        None,
+    )?;
+    let actual = session.run(
+        "mixed-actual",
+        Group::Oscillators,
+        &setup,
+        convergence::DURATION,
+        convergence::BASELINE,
+        &upstream[..1],
+        rate,
+        Some(InputStage::Mixer),
+    )?;
+    let compared = compare(
+        &measured(&actual, &setup, None)?,
+        &measured(&model, &setup, None)?,
+        Group::Oscillators,
+        &setup,
+    )?;
+    let pass = compared.reference_pass
+        && readiness(Group::Oscillators, &actual.plot, setup.key_on_seconds).is_ok()
+        && readiness(Group::Oscillators, &model.plot, setup.key_on_seconds).is_ok();
+    session.result(
+        "mixed-load",
+        json!({"comparison":compared,"passes":pass}),
+        pass,
+    )?;
+    let filters = phase_record(session, "filters")?;
+    let filter_rate = filters["replay_rate_hz"]
+        .as_f64()
+        .ok_or("missing filter grid")?;
+    let driving = frequency(&upstream[1].plot, &setup, "vco1_ramp")?;
+    let model = session.run(
+        "lp-out-model",
+        Group::Filters,
+        &setup,
+        convergence::DURATION,
+        convergence::BASELINE,
+        &upstream,
+        filter_rate,
+        None,
+    )?;
+    let actual = session.run(
+        "lp-out-actual",
+        Group::Filters,
+        &setup,
+        convergence::DURATION,
+        convergence::BASELINE,
+        &upstream,
+        filter_rate,
+        Some(InputStage::VcaSignal),
+    )?;
+    let compared = compare(
+        &measured(&actual, &setup, Some(driving))?,
+        &measured(&model, &setup, Some(driving))?,
+        Group::Filters,
+        &setup,
+    )?;
+    let pass = compared.reference_pass;
+    session.result(
+        "lp-out-load",
+        json!({"comparison":compared,"passes":pass}),
+        pass,
+    )?;
+    upstream.push(model);
+    let model = session.run(
+        "eg2-vca-model",
+        Group::Control,
+        &setup,
+        convergence::DURATION,
+        convergence::BASELINE,
+        &[],
+        REPLAY_HZ,
+        None,
+    )?;
+    let actual = session.run(
+        "eg2-vca-actual",
+        Group::Control,
+        &setup,
+        convergence::DURATION,
+        convergence::BASELINE,
+        &upstream,
+        filter_rate,
+        Some(InputStage::VcaControl),
+    )?;
+    let compared = envelope_cut_comparison(&model.plot, &actual.plot, "eg2_vca", &setup)?;
+    let pass = compared["passes"] == true;
+    session.result("eg2-vca-load", compared, pass)
+}
+
+fn control_proof(session: &mut Session) -> Result<(), String> {
+    let setup = Case::SingleVco.setup();
+    let candidate = session.run(
+        "control-L1",
+        Group::Control,
+        &setup,
+        convergence::DURATION,
+        RUNGS[0].options,
+        &[],
+        REPLAY_HZ,
+        None,
+    )?;
+    let finest = session.run(
+        "control-L3e",
+        Group::Control,
+        &setup,
+        convergence::DURATION,
+        convergence::BASELINE,
+        &[],
+        REPLAY_HZ,
+        None,
+    )?;
+    let half = session.run(
+        "control-L1-half",
+        Group::Control,
+        &setup,
+        convergence::DURATION,
+        RUNGS[0].options.half_step(),
+        &[],
+        REPLAY_HZ,
+        None,
+    )?;
+    let a = measured(&candidate, &setup, None)?;
+    let baseline = compare(
+        &measured(&finest, &setup, None)?,
+        &a,
+        Group::Control,
+        &setup,
+    )?;
+    let proof = compare(&measured(&half, &setup, None)?, &a, Group::Control, &setup)?;
+    let pass = baseline.reference_pass
+        && proof.reference_pass
+        && readiness(Group::Control, &candidate.plot, setup.key_on_seconds).is_ok()
+        && readiness(Group::Control, &half.plot, setup.key_on_seconds).is_ok();
+    session.result(
+        "updated-control-timing",
+        json!({"against_L3e":baseline,"half_step_proof":proof,"passes":pass}),
+        pass,
+    )
+}
+
+fn note_phase(session: &mut Session) -> Result<(), String> {
+    let inputs = phase_record(session, "inputs")?;
+    let filters = phase_record(session, "filters")?;
+    let output = phase_record(session, "output")?;
+    if inputs["status"] != "complete"
+        || filters["chosen_grid_proved"] != true
+        || output["chosen_grid_proved"] != true
+    {
+        return Err("note requires the receiving groups' proved replay grids".into());
+    }
+    let rates = [
+        REPLAY_HZ,
+        inputs["replay_rate_hz"].as_f64().ok_or("oscillator grid")?,
+        filters["replay_rate_hz"].as_f64().ok_or("filter grid")?,
+        output["replay_rate_hz"].as_f64().ok_or("output grid")?,
+    ];
+    let solver = |value: &Value| {
+        serde_json::from_value::<SolverOptions>(value.clone())
+            .map_err(|e| format!("group solver unavailable: {e}"))
+    };
+    let options = [
+        RUNGS[0].options,
+        RUNGS[1].options,
+        solver(&filters["reference_options"])?,
+        solver(&output["reference_options"])?,
+    ];
+    let mut setup = Case::Plain.setup();
+    setup.key_duration_seconds = 0.5;
+    let duration = setup.key_on_seconds + setup.key_duration_seconds + 1.;
+    session.record["setup"] = json!(setup);
+    session.record["duration_seconds"] = json!(duration);
+    session.record["group_solvers"] = json!(options);
+    session.record["receiving_grid_rates_hz"] = json!(rates);
+    session.record["validated_reference"] = json!(false);
+    session.record["classification"] = json!(
+        "Default chain note with the oscillator reference residual gap and all local-cut results disclosed; not a promoted reference."
+    );
+    for phase in [
+        "local-control",
+        "local-filter-control",
+        "local-audio",
+        "control-proof",
+    ] {
+        session.record["local_checks"][phase] = phase_record(session, phase)
+            .unwrap_or_else(|e| json!({"status":"unavailable","error":e}));
+    }
+    session.checkpoint()?;
+    let mut runs = Vec::new();
+    for (index, group) in Group::ALL.into_iter().enumerate() {
+        let run = session.run(
+            &format!("note-{}", group.id()),
+            group,
+            &setup,
+            duration,
+            options[index],
+            &runs,
+            rates[index],
+            None,
+        )?;
+        readiness(group, &run.plot, setup.key_on_seconds)?;
+        runs.push(run);
+    }
+    let hz = frequency(&runs[1].plot, &setup, "vco1_ramp")?;
+    let samples = audio::from_plot_with_step(
+        &runs[3].plot,
+        "signal_output",
+        duration,
+        options[3].maximum_step_seconds,
+    )?;
+    let envelope = measurements::envelope(
+        &samples,
+        hz,
+        setup.key_on_seconds,
+        setup.key_on_seconds + setup.key_duration_seconds,
+    )?;
+    let end = envelope["export_end_seconds"]
+        .as_f64()
+        .unwrap_or(duration)
+        .min(duration);
+    let frames = (end * f64::from(audio::RATE)).ceil() as usize;
+    let samples = &samples[..frames.min(samples.len())];
+    let (mut listen, dc) = audio::remove_dc(samples)?;
+    let fade = (0.005 * f64::from(audio::RATE)) as usize;
+    let length = listen.len();
+    for (index, sample) in listen.iter_mut().enumerate() {
+        *sample *= (index as f64 / fade as f64)
+            .min((length - 1 - index) as f64 / fade as f64)
+            .min(1.) as f32;
+    }
+    audio::write_wav(&session.out.join("voice.wav"), samples)?;
+    audio::write_wav(&session.out.join("voice-listen.wav"), &listen)?;
+    session.record["audio"] = json!({"sample_rate_hz":audio::RATE,"sample_type":"32-bit IEEE float","volts_per_sample_unit":1,"normalisation":false,"full_release_trace_seconds":1.,"envelope":envelope,"exported_duration_seconds":samples.len() as f64/f64::from(audio::RATE),"dc_removed_volts":dc,"listening_fade_seconds":0.005,"voltage_wav_sha256":hash(&std::fs::read(session.out.join("voice.wav")).map_err(|e|e.to_string())?),"listening_wav_sha256":hash(&std::fs::read(session.out.join("voice-listen.wav")).map_err(|e|e.to_string())?)});
+    session.checkpoint()
+}
+
 pub fn execute(phase: &str, out: &Path) -> Result<(), String> {
     let mut session = Session::new(phase, out)?;
     session.stop_state(None)?;
@@ -441,6 +948,11 @@ pub fn execute(phase: &str, out: &Path) -> Result<(), String> {
         "local-control" => local_control(&mut session),
         "local-filter-control" => local_filter_control(&mut session),
         "inputs" => inputs(&mut session),
+        "filters" => group_phase(&mut session, Group::Filters),
+        "output" => group_phase(&mut session, Group::Output),
+        "local-audio" => local_audio(&mut session),
+        "control-proof" => control_proof(&mut session),
+        "note" => note_phase(&mut session),
         _ => Err("unknown uniform-chain phase".into()),
     };
     session.record["status"] = json!(if result.is_ok() { "complete" } else { "gap" });

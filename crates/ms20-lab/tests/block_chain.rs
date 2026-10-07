@@ -524,3 +524,64 @@ fn local_pitch_cut_gate_rejects_excess_bias_nan_short_and_missing_nodes() {
         assert!(compare(&model).is_err());
     }
 }
+
+#[test]
+fn local_envelope_cut_gate_scores_its_own_node_and_enforces_point_one_percent() {
+    let setup = voice::Setup {
+        key_on_seconds: 0.07,
+        key_duration_seconds: 0.12,
+        ..Default::default()
+    };
+    let time = (0..=15000).map(|i| i as f64 * 20e-6).collect::<Vec<_>>();
+    let make = |attack: f64| {
+        let values = time
+            .iter()
+            .map(|t| {
+                let excursion = if *t < 0.07 {
+                    0.
+                } else if *t < 0.07 + attack {
+                    4. * (t - 0.07) / attack
+                } else if *t < 0.13 {
+                    4. - 2. * (t - 0.07 - attack) / (0.06 - attack)
+                } else if *t < 0.19 {
+                    2.
+                } else {
+                    2. * (1. - (t - 0.19) / 0.02).max(0.)
+                };
+                5. - excursion
+            })
+            .collect();
+        Plot {
+            name: "local envelope".into(),
+            names: vec!["time".into(), "v(eg2_vcf)".into()],
+            real: vec![time.clone(), values],
+            complex: vec![],
+        }
+    };
+    let actual = make(0.01);
+    assert_eq!(
+        block_chain::continuation::envelope_cut_comparison(&actual, &actual, "eg2_vcf", &setup)
+            .expect("self")["passes"],
+        true
+    );
+    assert_eq!(
+        block_chain::continuation::envelope_cut_comparison(
+            &make(0.01002),
+            &actual,
+            "eg2_vcf",
+            &setup
+        )
+        .expect("changed attack")["passes"],
+        false
+    );
+    assert!(
+        block_chain::continuation::envelope_cut_comparison(&actual, &actual, "missing", &setup)
+            .is_err()
+    );
+    let mut bad = actual.clone();
+    bad.real[1][1] = f64::NAN;
+    assert!(
+        block_chain::continuation::envelope_cut_comparison(&bad, &actual, "eg2_vcf", &setup)
+            .is_err()
+    );
+}

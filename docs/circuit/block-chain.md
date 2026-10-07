@@ -1,100 +1,109 @@
 # The unpatched voice as a chain of blocks
 
-D45 authorizes this study after the whole voice failed to converge. The lab builds every
-group from the unchanged typed sections, device cards and factory trims. It runs ngspice 47
-through plugin-kit-spice, under its four machine-wide slots and shared timing lock. All
-results in this study are made on omarchy, at nice 19 and idle I/O priority. No stray
-capacitance, initial condition or unconditional oscillator kick is added.
+D45 divides the feed-forward voice into control, oscillators, filters and output.
+The lead's instruction of 2026-10-07 replaces native-point replay with uniform
+interval averages and replaces the jittered whole-L1 comparison with local input-stage
+comparisons. The first attempt remains in `docs/work/block-chain-study`, including
+`block-chain-first-study.md` and `report-first-study.md`. Its oscillator reference
+residual gap, -56.590509 dB against -60 dB at L3, remains a lead decision.
 
-The control group contains the keyboard, total modulation, modulation generator, EG1,
-EG1's KLM-128 distribution and its permanently connected modulation VCA, and EG2. The
-oscillator group contains both VCOs, the ring modulator, waveform selectors and mixer.
-The filter group contains both filters, including R108 and R109 and their shared
-R110 and C25 supply branch. The output group contains the VCA and volume network, with
-KLM-128 R42 and R47, each 4.7 kohm, loading the output as D17 specifies.
+The groups use unchanged typed sections, device cards and factory trims. Control
+contains keyboard, total modulation, modulation generator, EG1, its KLM-128
+distribution and modulation VCA, and EG2. Oscillators contain both VCOs, ring,
+selectors and mixer. Filters contain both filters, their R108 and R109 coupling
+and shared R110 and C25 rail. Output contains VCA, volume and D17's KLM-128 R42
+and R47 headphone loads. No extra capacitance, IC, UIC or kick is added.
 
-The chain follows control, oscillators, filters, output. Control also drives the filter
-and output groups directly. Every downstream cut is an ideal voltage source with one
-inline PWL pair at every accepted upstream time point, written with round-trip numeric
-precision. No knot is dropped and no audio-rate resampling is used as a drive. Each
-upstream run includes the following load. The approximations are subject to the L1
-comparison; an op-amp's finite open-loop output resistance does not disappear from the
-upstream simulation.
+## Uniform replay
 
-| Cut net | Upstream source impedance | Downstream network retained upstream | Reason and omitted active load |
+For spacing h = 1 / rate, a PWL knot at time k h has the time-weighted mean of
+the native piecewise-linear voltage over [(k - 1/2) h, (k + 1/2) h]. Endpoint
+bins are clipped to the simulated interval; a final duration knot covers a
+nonintegral last interval. Each native segment is integrated by its exact
+trapezoid area, with a streaming cursor and no subtraction of large cumulative
+integrals. This centered average attenuates high frequencies; it is not an ideal
+brick-wall filter. Values and times are written with round-trip precision.
+
+Replay starts at 8 MHz, h = 125 ns, against 16 MHz at the same receiving solver.
+Each coarser candidate is compared both with 16 MHz and with its double rate.
+The first miss ends coarsening. Filter and output then take the prescribed solver
+ladder at the selected rate and repeat the grid proof at the chosen solver.
+Changing only the replay hash holds the upstream native trace fixed. The original
+824,699-point mixed replay had 18,768 subnanosecond intervals; that native grid
+is no longer used to drive a group. Its collapse diagnosis is the lead's finding.
+
+## Loads and local fixtures
+
+Each upstream group retains the following cut model. Its local comparison replaces
+that model with the receiving group's native first active stage and passive network.
+All parts and devices in a fixture come from the unchanged drawn sections.
+
+| Cut | Upstream source impedance | Model load | Actual local fixture |
 | --- | --- | --- | --- |
-| `vco1_cv` | Keyboard IC5 follower, with its 60 ohm open-loop output resistance, through R46 100 ohm and J26 0.1 ohm. | Both native 100 kohm range ladders and selected range contacts, including VCO2's J24 0.1 ohm normal. Each logarithmic amplifier's summing node is at ideal virtual ground. | The follower drives large resistances. The logarithmic amplifiers' finite input offset and bias are omitted from the load equivalent. Their complete native cards remain downstream. |
-| `exp_control` | IC4.b's output through R40 5.11 kohm, shunted by R38 100 ohm: passive Thevenin resistance 98.08 ohm. | The drawn passive network is already in total modulation; the downstream connection is directly to Q6.a and Q7.a bases, with no passive input resistor. | The two matched-pair base loads are omitted upstream, not silently replaced by a resistor. This is an approximation requiring the native-period comparison. |
-| `to_vcf` | IC6.b follower, with 75 ohm open-loop output resistance and feedback. | Both filter modulation pots, R79 and R131, and their complete passive noninverting cutoff sums, including R96 and R95, cutoff and trim pot bias feeds. | The downstream op-amp noninverting inputs have high impedance. Their bias currents and input capacitance are omitted upstream. The pitch modulation pot remains native in control. |
-| `eg2_vcf` | IC20.b's feedback output through R161 1 kohm. | J14 and J21 normals, both envelope-depth pots, R78 and R130, and the same complete passive cutoff sums. | The drawn input resistors and pot loads remain. The cutoff amplifiers' high-impedance input cards are omitted upstream. |
-| `eg2_vca` | IC21 follower, with 75 ohm open-loop output resistance and feedback. | VCA R125 100 kohm in series with R122 1 Mohm to ground. | Q19's base branch through R124 1 Mohm is active and omitted upstream. The follower sees a very light load; its cost must be measured. |
-| `mixed` | IC8.a feedback output, with 75 ohm open-loop output resistance. | High-pass R100 20 kohm and R104 47 ohm, a 20.047 kohm passive DC load. | C15 1 nF couples the attenuator to an active filter terminal. Its extra current is omitted upstream. R104 limits the passive attenuator's impedance to at most 47 ohm, small against R100; that bound alone is not an accuracy proof. |
-| `lp_out` | IC11.a feedback output through C32 33 uF, with native peak feedback and VR22 10 kohm retained. | VCA R123 6.2 kohm and R121 220 ohm, a 6.42 kohm passive load. | Q19 also draws collector current; that active load is omitted upstream. This cut is after a coupling capacitor, not an ideal buffered output, and must be judged by the audio comparison. |
+| `vco1_cv` | IC5 feedback follower, R46 100 ohm and J26 0.1 ohm. | Both 100 kohm range ladders, contacts and J24 normal, with ideal logarithmic-amplifier summing grounds. | Both native logarithmic reference halves and feedback paths, range ladders, null and reference networks. |
+| `exp_control` | IC4.b through R40 5.11 kohm, shunted by R38 100 ohm; passive Thevenin resistance 98.08 ohm. | The derived linear matched-pair base current below. | Q6.a and Q7.a in those native feedback stages; Q6.b and Q7.b are the following oscillator output stage. |
+| `to_vcf` | IC6.b feedback follower. | Both modulation pots and full passive cutoff sums, including bias and trim feeds. | IC12.a with R93 and R98, and IC12.b with R94 and R97, attached to those sums. Their outputs terminate at the next stage boundary. |
+| `eg2_vcf` | IC20.b feedback output through R161 1 kohm. | J14 and J21 normals, depth pots, R78 and R130 and both passive cutoff sums. | The same two cutoff amplifiers and feedback networks. |
+| `eg2_vca` | IC21 feedback follower. | R125 100 kohm and R122 1 Mohm. | Native Q19, its emitter amplifier and complete VCA, volume and headphone loads; the signal input is replayed. |
+| `mixed` | IC8.a feedback output. | R100 20 kohm and R104 47 ohm. | Complete native high-pass input core, C15, feedback, shared rail branch and passive low-pass input load. Its control inputs are replayed. |
+| `lp_out` | IC11.a feedback output through C32 33 uF, with VR22 retained. | R123 6.2 kohm and R121 220 ohm. | Complete native VCA, including Q19's collector load; its envelope input is replayed. |
 
-These are passive-network cuts, not a claim of exact bidirectional equivalence. All
-active downstream devices remain native in the receiving group. A cut that misses D40
-must be reported before these results are used as a reference.
+The first pitch stages retain VCO1 VR2, R29, R203, R201, R202, IC3, Q6.a, D5,
+R28 and C5, and VCO2 VR5, R42, R205, R204, R206, IC7, Q7.a, D6, R45 and C8.
+Feedback-amplifier output impedance remains inside every upstream simulation.
+The passive mixer and VCA signal models omit active current and require measured
+local approval; low source impedance alone does not prove them.
 
-The cache key includes the exact group netlist hash and exact replay hash, ngspice
-version, machine, solver and duration. Reads require the executable to exist, an exact
-executable-deck hash, the complete D31 log, finite full-duration native vectors, the
-requested maximum step, ideal rails and valid accepted/rejected counters. The named tests
-in `crates/ms20-lab/tests/block_chain.rs` exercise native replay, reciprocal grouping,
-D40 targets, invalid inputs and cache corruption, with ngspice required here.
+The logarithmic stage forces each reference collector current approximately to
+I_C = V_CV / (100 kohm * range). The unchanged Q2SC1583 card has forward beta 570,
+so the two bases draw I_B,total = V_CV * [1 / (100 kohm * range_one) +
+1 / (100 kohm * range_two)] / 570. The model is a linear controlled current
+source from `exp_control` to ground, controlled by `vco1_cv`. Default ranges 2
+and 4 and V_CV = 4.1921 V give 55.1592105 nA. Through R38 || R40 this lowers
+`exp_control` by approximately 5.409 microvolts. It does not alter the source
+resistance or oscillator device cards. This is a derived approximation, not a
+measured pitch-cut approval; finite feedback error and other transistor effects
+remain for the local comparison to quantify.
 
-The bounded L1 study-note command is `ms20-lab block-chain-l1 <output-directory>`;
-validation and the group ladders use `block-chain-study`. A group can be run separately
-with `block-chain-group-study <control|oscillators|filters|output>`, whole L1 runs with
-`block-chain-whole-l1`, and completed prefixes reanalysed without simulations with
-`block-chain-analyse`. Each command takes the output directory last. The generic chain
-API takes explicit settings for all four groups and a full-duration note setup.
-The cache retains dense decks and raw plots locally; compact run records and logs are
-in `docs/work/block-chain-study`. Each process has a 1200 CPU-second bound. An unchanged
-failed deck is retained as a failure, rather than rerun when the chain is inspected.
+Local pitch voltages are projected through CV current proportionality and the
+matched pair's thermal voltage at 25 C to D40's 58 ppm target. Envelope cuts use
+their own native generator crossings and 0.1 percent timing target. The modulation
+cut uses native period, ten harmonics and aligned residual over twenty cycles.
+Audio cuts use the upstream group's single-VCO native periods, ten harmonics and
+aligned residual. D40's audio limits are 58 ppm, 0.1 dB and -60 dB. Full arrays,
+fixture and replay hashes, start guards, logs and machine are retained.
 
-## Results and available settings, 2026-10-07
+## Commands, evidence and current limits
 
-The [current convergence tables](convergence.md) report the complete measurements.
-Control timing chooses L1, reltol 1e-3, trtol 7 and maximum step 2 us, for reference and
-preview. The largest envelope error against the 0.25 us baseline is 0.022767 percent;
-its own 1 us proof gives 0.012401 percent, both below 0.1 percent, and start guards pass.
-This is an envelope timing choice, not a proof of modulation-generator phase or DC bias.
+Use `ms20-lab block-chain-uniform <phase> <output-directory>`, with phases
+`local-control`, `local-filter-control`, `inputs`, `control-proof`, `filters`,
+`output`, `local-audio` and `note`. Each complete native run is cached by exact
+deck and replay hashes, solver, replay method and rate, fixture, duration, machine
+and ngspice version. Cache reads validate the executable, deck, full D31 log,
+finite full-duration native vectors, step, rails and solver counters. Failed decks
+are retained and never rerun unchanged. Dense cache files are ignored by Git.
 
-Oscillators choose L3, reltol 1e-4, trtol 1 and maximum step 2 us, for preview only.
-Their period errors are 23.508 and 25.372 ppm and largest harmonic error 0.000729 dB,
-but the -56.591 dB residual misses the -60 dB reference target. No independent candidate
-passes every reference target, so no oscillator reference or half-step proof is selected.
-The L3e baseline cannot choose itself, and L5 and L6 are informational.
+All continuation runs use omarchy, ngspice 47, nice 19 and idle I/O priority
+through plugin-kit-spice's four slots and shared timing lock. Continuous studies
+have a 3600 CPU-second bound; longer control and note runs have 7200 seconds.
+The experiment ledger blocks launches after three consecutive unexplained failures.
+An identified grid-resolution miss ends the grid walk, without tightening a solver.
 
-The default L1 chain stops in the filter group at 251.535 ms. Single-VCO L1 and L3
-also stop there, naming high-pass or low-pass JFETs. No cause has been identified.
-The three-experiment stop rule was enacted. The driver had advanced to the next
-scheduled pair before the worker observed the third failure: L3q also collapsed at
-70.3806 ms and L3h was cancelled. L3e, L5 and L6 were not started. Filters have no
-baseline, reference or preview. Output has no complete native filter drive and no
-ladder results. The 2 ms chain test completes all groups, but proves no held note.
+The control timing proof with the corrected load passes at L1 and its 1 us half
+step. Maximum errors are 0.023359 percent against L3e and 0.021811 percent at
+half step. The native cutoff-amplifier fixture passes locally: envelope error
+0.000007690 percent, modulation period error 1.386031 ppm, maximum harmonic
+error 0.000957 dB and aligned residual -87.520314 dB.
 
-Both whole L1 runs complete. Available chain-prefix VCO period differences exceed
-58 ppm: 359.106 and 1063.709 ppm for default, 348.835 and 178.147 ppm for single VCO.
-Both whole and chain L1 oscillator start guards fail; these differences mix reset jitter
-with loading cost. Envelope time errors are at most 0.047223 percent and fit D40.
-The single-VCO oscillator-stage mixer diagnostic has 0.076125 dB largest harmonic error
-and -20.035274 dB residual. Final-output harmonics and residual are unavailable.
+The native pitch fixture collapses at 0.578063 ms, naming keyboard J23, before
+the key release. It reaches neither the comparison window nor an approved load
+model result. Its cause is unknown and it is not retried or changed. The other
+prescribed comparisons continue under the stop ledger. Oscillator replay, audio
+cuts, filter and output ladders and the default note remain in progress.
 
-One cut has an identified loading limitation. The omitted Q6.a and Q7.a base currents
-shift `exp_control` by 5.341 uV against the whole voice at 130.014 ms. Its 98.08 ohm
-source resistance implies 54.5 nA of omitted current. The default CV and range currents,
-divided by BF 570, independently estimate 55.2 nA:
-`(4.1921 V / (2 * 100 kohm) + 4.1921 V / (4 * 100 kohm)) / 570`.
-The shift corresponds to about
-208 ppm of exponential current at 25 C, already larger than D40's 58 ppm budget.
-A derived linear base-current load is a proposal for the lead, not a proved correction.
-The keyboard pitch cut differs by only 1.916 uV. The free-running MG phase differs;
-its default depth is zero, and modulated settings remain unvalidated.
-
-`REFERENCE_OPTIONS` records control's timing setting only. `PREVIEW_OPTIONS` records
-control and oscillator settings only; the filter and output entries remain absent.
-`CUTS_VALIDATED` remains false. The existing whole-voice note command still refuses
-unproved settings. No selected-settings chain note command is supplied, and the normal
-0.5 s held note with a 1 s release tail was not run. No WAV was written: a partial filter
-trace is not an output note. All remaining gaps are recorded in the worker report.
+Current tables are in [convergence.md](convergence.md); compact evidence is in
+`docs/work/block-chain-uniform-study`. A default note, if downstream settings
+qualify, holds 0.5 s, records a full 1 s release and exports to -60 dB or that
+limit. It remains explicitly an accuracy-gap render while the oscillator or cut
+gaps remain. `CUTS_VALIDATED` remains false and the whole-voice note command
+continues to refuse unproved reference settings.
