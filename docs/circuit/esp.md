@@ -271,6 +271,85 @@ The Norton change removes the default singular warning. The lead accepted
 only the recovered gmin sequence above; the wider converter measurement
 below uses this policy without a singular exception.
 
+## Converter tracking with open filter controls
+
+These whole-processor measurements were made on omarchy with ngspice 47 on
+2026-10-07 using the Norton card and warning policy 3. No circuit part is
+removed or bypassed. SIG LEVEL is at fraction 0.5, LOW CUT at 0, HIGH CUT
+at 1 and CV ADJUST at 1; threshold and both trims stay at their midpoints.
+C5 remains the printed 150 nF. The input is a 0.4 V peak sine wave at J8,
+from the reached operating point, with ideal rails, 25 C, default tolerances
+and Gear order 2. The low cut and high cut settings let the listed tracking
+tones reach IC2.a through the full preamp and filter chain.
+
+Each tone runs once for 200 ms of settling plus two whole-cycle measurement
+windows. A window lasts at least 100 ms and three input cycles; its length
+is rounded up to a complete number of cycles. Maximum step is 5 us for
+these points. Final and preceding means must agree within 1 mV; every sample,
+rail, requested vector, time step and endpoint is checked. The initial 1 kHz
+fixture used 100 ms settling, and its consecutive means differed by 1.240 mV.
+The trace showed changing logic-pulse widths while the audio stage's mean
+was steady; the 200 ms fixture meets the same bound without changing any
+solver setting. The accepted 1 kHz difference is 0.714 mV, and the largest
+accepted difference among these points is also 0.714 mV.
+
+The manual's specification pages, PDF 2 and 3, give CV OUT 0 to 8.4 V and
+frequency proportional to voltage, without an input range, slope or accuracy.
+The table therefore finds this fixture's following range, rather than
+attributing an input range to Korg. The slope column is mean voltage divided
+by input frequency. Pulse counts are IC4's final rising edges over the final
+window, beside the two edges a followed input cycle should produce.
+
+| Input, Hz | CV OUT mean, V | CV OUT min / max, V | Mean / frequency, mV/Hz | Timing pulses / expected | Manual CV OUT |
+|---:|---:|---:|---:|---:|---|
+| 10.5 | -0.000013724 | -0.000013724 / -0.000013724 | No tracking | 0 / 6 | 0 to 8.4 V |
+| 10.6 | 0.078253611 | 0.000524479 / 0.223952937 | 7.382416 | 6 / 6 | 0 to 8.4 V |
+| 50 | 0.369215440 | 0.297867948 / 0.409978490 | 7.384309 | 10 / 10 | 0 to 8.4 V |
+| 100 | 0.738428130 | 0.698118843 / 0.758998117 | 7.384281 | 20 / 20 | 0 to 8.4 V |
+| 500 | 3.689357182 | 3.677621369 / 3.695012135 | 7.378714 | 100 / 100 | 0 to 8.4 V |
+| 1000 | 7.333335264 | 7.321550368 / 7.343484162 | 7.333335 | 200 / 200 | 0 to 8.4 V |
+| 1150 | 8.393006606 | 8.383042236 / 8.403555552 | 7.298267 | 230 / 230 | 0 to 8.4 V |
+
+At 10.5 Hz the filtered negative peak is -65.736 mV, above IC2.a's reached
+negative threshold of about -67.359 mV. It cannot complete crossings, and
+there are no timing pulses. At 10.6 Hz the negative peak is -67.616 mV;
+IC2.a follows at 10.599995 Hz and produces all six expected pulses. This
+brackets the lowest following frequency at these controls to 10.5..10.6 Hz.
+The quiescent -13.724 uV is disclosed rather than identified with an exact
+zero from the manual; the midpoint null trimmer remains uncalibrated.
+
+The 50 and 100 Hz means follow a 2:1 relation within 3 mV, the existing
+mean-settling budget propagated through that comparison. Mean voltage divided
+by frequency is about 7.384 mV/Hz in the lower range. It stays within a
+declared 1% model reproduction budget through 1 kHz, not a manufacturer's
+accuracy tolerance. At 1150 Hz the mean reaches 8.393 V, 99.917% of the
+manual's 8.4 V range, with all 230 timing pulses and a measured comparator
+frequency of 1150.000478 Hz. Tracking has not stopped at that point.
+The instantaneous peak is 8.4036 V, 3.6 mV above 8.4 V, because the CV
+contains ripple; an exact instantaneous ceiling is not claimed.
+
+The ratio falls by 1.165% between 100 and 1150 Hz. The incremental slope
+between 1000 and 1150 Hz is 7.064 mV/Hz, so exact proportionality is not
+claimed at the upper end. The manual supplies no linearity tolerance, and
+these trims are uncalibrated. Higher input frequencies and the converter's
+ultimate saturation frequency are not needed to reach the stated voltage
+range and are not inferred from this table.
+
+`esp_converter_tracks_from_the_hysteresis_boundary_to_the_manual_cv_range`
+checks all seven points, the lower loss and its hysteresis cause, the detected
+input frequency, each literal timing-pulse count, positive monotonic means,
+the 2:1 relation, the declared through-1-kHz slope budget and coverage of
+at least 99% of the manual's voltage range. It also enforces the 1 mV
+settling bound. `esp_measurements_fail_on_missing_tool_and_invalid_tones`
+covers the new fixture; the existing transient guard mutations cover NaN,
+short and missing vectors and coarse steps through its shared validator.
+
+Reproduce a point with `ms20-lab esp-converter <Hz>`; JSON records the machine,
+simulator, result, timing pulses and settling difference. Completed omarchy
+runs under `target/aux-runs` start 897b11d2, e6a423e0, cbedf3fe, 588f8e52,
+27083574, e3b3a9b3 and 49137a90 for the seven ascending frequencies above.
+Every cache read rechecks the log and measurement guards.
+
 The former card's standalone operating point provides historical DC evidence:
 
 | Comparator | Plus input, V | Minus input, V | Collector, V | Internal s, V relative to common |

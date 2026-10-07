@@ -37,6 +37,18 @@ fn execute() -> Result<(), String> {
                     .map_err(|e| e.to_string())?
             );
         }
+        ["esp-converter", frequency] => {
+            let hz = frequency.parse::<f64>().map_err(|e| e.to_string())?;
+            let ng = plugin_kit_spice::Ngspice::find().map_err(|e| e.to_string())?;
+            let root = std::env::var_os("MS20_AUX_CACHE")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| PathBuf::from("target/aux-runs"));
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&esp::converter_frequency(&ng, hz, &root)?)
+                    .map_err(|e| e.to_string())?
+            );
+        }
         ["power-netlist"] => print!("{}", power::netlist(power::Setup::default())?),
         ["power"] => {
             let ng = plugin_kit_spice::Ngspice::find().map_err(|e| e.to_string())?;
@@ -62,7 +74,10 @@ fn execute() -> Result<(), String> {
                 serde_json::to_string_pretty(&results).map_err(|e| e.to_string())?
             );
         }
-        _ => return Err("usage: ms20-lab parts <section> | power-netlist | power | esp".into()),
+        _ => return Err(
+            "usage: ms20-lab parts <section> | power-netlist | power | esp | esp-converter <Hz>"
+                .into(),
+        ),
     }
     Ok(())
 }

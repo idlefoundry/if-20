@@ -140,6 +140,77 @@ fn esp_frequency_outputs_show_proportional_tracking_and_the_default_passband_lim
         }
     }
 }
+
+#[test]
+fn esp_converter_tracks_from_the_hysteresis_boundary_to_the_manual_cv_range() {
+    let Some(ng) = plugin_kit_spice::for_test("ESP converter range") else {
+        return;
+    };
+    let mut rows = Vec::new();
+    // Independent fixture frequencies and complete-cycle timing pulse counts.
+    for (hz, expected_pulses) in [
+        (10.5, 0),
+        (10.6, 6),
+        (50.0, 10),
+        (100.0, 20),
+        (500.0, 100),
+        (1000.0, 200),
+        (1150.0, 230),
+    ] {
+        let row = esp::converter_frequency(&ng, hz, &cache()).expect("converter measurement");
+        eprintln!("{}", serde_json::to_string(&row).expect("JSON"));
+        let r = &row.response;
+        assert!(
+            [
+                r.cv_mean_v,
+                r.cv_minimum_v,
+                r.cv_maximum_v,
+                r.cv_quiescent_v,
+                r.cv_slope_v_per_hz,
+                row.cv_drive_mean_v,
+                row.settling_difference_v
+            ]
+            .iter()
+            .all(|v| v.is_finite())
+        );
+        assert!(row.settling_difference_v.abs() <= 0.001);
+        assert_eq!(row.logic_rising_edges, expected_pulses);
+        if expected_pulses == 0 {
+            assert!(row.detected_frequency_hz.is_none());
+            assert!((r.cv_mean_v - r.cv_quiescent_v).abs() < 0.001);
+            // R29 220k / R30 1k and the reached low collector set the
+            // negative threshold; the filtered tone never crosses it.
+            assert!(r.filter_minimum_v > r.zero_minimum_v * 1000.0 / 221000.0);
+        } else {
+            let detected = row.detected_frequency_hz.expect("comparator must follow");
+            assert!(detected.is_finite() && detected > 0.0);
+            // Two interpolated crossings may each move by one 5 us sample.
+            assert!((detected.recip() - hz.recip()).abs() <= 10e-6);
+            assert!(r.zero_minimum_v < 0.0 && r.zero_maximum_v > 0.0);
+            // PDF p.2 gives CV OUT 0..8.4 V, without an accuracy or slope.
+            assert!((0.0..=8.4).contains(&r.cv_mean_v));
+        }
+        rows.push(row);
+    }
+    // Existing 1 mV mean-settling budget gives 3 mV for this 2:1 relation.
+    let signal = |i: usize| rows[i].response.cv_mean_v - rows[i].response.cv_quiescent_v;
+    assert!((signal(3) - 2.0 * signal(2)).abs() <= 0.003);
+    let reference_slope = signal(3) / 100.0;
+    // Declared 1% model reproduction budget through 1 kHz, not a manual tolerance.
+    for row in &rows[1..=5] {
+        let r = &row.response;
+        near(
+            (r.cv_mean_v - r.cv_quiescent_v) / r.frequency_hz,
+            reference_slope,
+            0.01,
+        );
+    }
+    for pair in rows[1..].windows(2) {
+        assert!(pair[1].response.cv_mean_v > pair[0].response.cv_mean_v);
+    }
+    // The final checked point covers at least 99% of the manual's voltage range.
+    assert!(rows[6].response.cv_mean_v >= 0.99 * 8.4);
+}
 #[test]
 fn esp_measurement_guards_reject_nan_short_missing_and_coarse_vectors() {
     let time: Vec<_> = (0..=1000).map(|i| f64::from(i) * 5e-6).collect();
@@ -191,8 +262,12 @@ fn esp_measurements_fail_on_missing_tool_and_invalid_tones() {
         version: plugin_kit_spice::REFERENCE.into(),
     };
     assert!(esp::preamp_gain(&ng, 0.5, tmp.path()).is_err());
+    assert!(esp::converter_frequency(&ng, 100.0, tmp.path()).is_err());
     for f in [f64::NAN, 0.0, 49.0, 2501.0] {
         assert!(esp::frequency(&ng, f, tmp.path()).is_err());
+    }
+    for f in [f64::NAN, 0.0, 0.5, 20001.0] {
+        assert!(esp::converter_frequency(&ng, f, tmp.path()).is_err());
     }
     assert!(aux::run_esp_cached(&ng, "", &[], tmp.path()).is_err());
 }
