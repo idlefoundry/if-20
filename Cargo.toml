@@ -15,6 +15,7 @@ ms20-circuit = { path = "crates/ms20-circuit" }
 # commit: Windows, four slots a machine, the timing lock and the lowest priority. A fix to it is
 # made there, never here.
 plugin-kit-spice = { git = "https://github.com/idlefoundry/plugin-kit", rev = "15e79be7117aa4a047205c07d2a3fed2344bc30e" }
+plugin-kit-analysis = { git = "https://github.com/idlefoundry/plugin-kit", rev = "15e79be7117aa4a047205c07d2a3fed2344bc30e" }
 libm = "0.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }

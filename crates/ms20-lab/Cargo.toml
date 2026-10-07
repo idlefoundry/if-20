@@ -10,6 +10,7 @@ publish.workspace = true
 [dependencies]
 ms20-circuit.workspace = true
 plugin-kit-spice.workspace = true
+plugin-kit-analysis.workspace = true
 libm.workspace = true
 serde.workspace = true
 serde_json.workspace = true
