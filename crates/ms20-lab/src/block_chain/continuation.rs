@@ -533,8 +533,8 @@ fn load_filter_inputs(session: &mut Session) -> Result<Vec<Run>, String> {
     }
     readiness(Group::Control, &control.plot, setup.key_on_seconds)?;
     readiness(Group::Oscillators, &oscillator.plot, setup.key_on_seconds)?;
-    retain(&session.out, "fixed-oscillator-input", &oscillator)?;
-    session.record["runs"]["fixed-oscillator-input"] = json!({"record":oscillator.record,"start_guard":readiness(Group::Oscillators,&oscillator.plot,setup.key_on_seconds)});
+    retain(&session.out, "archived-L3-oscillator-input", &oscillator)?;
+    session.record["runs"]["archived-L3-oscillator-input"] = json!({"record":oscillator.record,"start_guard":readiness(Group::Oscillators,&oscillator.plot,setup.key_on_seconds)});
     session.record["fixed_input_origin"] = json!(
         "First study's completed L3 native oscillator trace, held fixed for the receiving grid and solver comparisons; it predates the base-current correction."
     );

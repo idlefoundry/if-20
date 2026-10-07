@@ -1,0 +1,6 @@
+{
+  "machine": "omarchy",
+  "note": "The filters driver began before source retention names distinguished the archived trace; its fixed-oscillator-input entry maps to this immutable archived record and log.",
+  "filters_fixed_oscillator_input": "archived-L3-oscillator-input",
+  "original_record": "../block-chain-study/L3-oscillators/run.json"
+}
