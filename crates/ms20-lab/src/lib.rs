@@ -13,4 +13,5 @@ pub mod pitch;
 
 pub mod aux;
 pub mod esp;
+pub mod isolate;
 pub mod voice;
