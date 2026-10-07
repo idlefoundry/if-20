@@ -1,5 +1,18 @@
 # Convergence study: blocked at the whole-voice gate
 
+The lead's D26 photocoupler fix was merged in commit 6013890. The power-domain
+errors are gone, but the required 5 ms test still stops at 21.914 us at J23.
+The authorised follow-up ran the twelve-section control, four single additions,
+all six pairs, and the whole voice, each for 50 us under a 30 CPU s limit.
+No case reproduced the original J23 failure. Some used rejected fallback
+operating points, and three stopped earlier at other JFETs. The
+[isolation report](../work/convergence-isolation/README.md) holds all costs,
+smallest steps, fastest nodes, shared nets, noise knots and limits of the result.
+No reference setting or electrical cause is proved. Current required checks
+have 80 passes and the one 5 ms voice failure; formatting and Clippy pass.
+
+## Initial integration, before D26
+
 The study stopped on 2026-10-07 before the tolerance ladder. All sixteen typed
 voice sections are joined, including KLM-128's noise, sample-and-hold,
 modulation VCA and wheel. J15 has no normal contact; the modulation VCA's
@@ -7,7 +20,7 @@ control input loads EG1's distribution branch as drawn. The noise uses the
 existing seed 19800120 and 192 kHz piecewise-linear source. No section part,
 device model, trim or solver tolerance was changed.
 
-## The prerequisite run
+### The original prerequisite run
 
 The voice uses the archive's default patch described in `timing.md`, rather
 than the service manual's Fig. 1 setting. The operating point holds key 24;
@@ -66,7 +79,7 @@ maximum step or trapezoidal cross-check exists. The lab still carries its
 provisional Gear order 2, 2 us options; they are not convergence-approved
 constants. No preview speed-up or -40 dB residual is claimed.
 
-The worker stopped under the brief's scope rule: section parts and device
+The worker initially stopped under the brief's scope rule: section parts and device
 cards are off limits. The lead should arrange review of the optical law's
 value and derivative at negative and zero Newton iterates, and then rerun
 the unchanged whole-voice gate before starting the convergence ladder.
@@ -75,4 +88,5 @@ Tighter tolerances were not used to address the failure.
 Formatting and workspace Clippy pass. The required debug workspace tests
 with `REQUIRE_NGSPICE=1` finish with 77 tests passing and the whole-voice
 5 ms test failing. The [check record](../work/convergence-start/checks.md)
-links the complete test output. This study is incomplete.
+links the original test output. The current follow-up is linked at the start
+of this document. This study is incomplete.
