@@ -7,8 +7,9 @@ pages 12 and 13). Its Fig. 1 and Fig. 2 were read at 150 dpi in crops
 hash are in [sources/manifest.tsv](sources/manifest.tsv); no file was downloaded.
 The TR-808's calibration record and decision D14 provide the method precedent.
 
-The calibration is being run. No factory trim constants or passing
-re-derivation are claimed by this provisional record.
+The calibration stopped at an operating-point convergence failure during the
+lowest-scale adjustment. No factory trim defaults were adopted. The required
+ignored re-derivation was run once and reproduced the failure.
 
 ## Screws and electrical fractions
 
@@ -158,7 +159,7 @@ simulation is inserted into the voice.
 ## Results
 
 The committed solver starts at `Trims::MIDPOINT`. The initial checks and
-adjustments are being recorded in `target/calibration-full/measurements.jsonl`,
+adjustments are recorded in `target/calibration-full/measurements.jsonl`,
 with the partial/final result in `result.json`. The rawfiles, netlists and
 simulator logs remain under its hashed `cache/` on omarchy.
 
@@ -189,7 +190,7 @@ the low pair uses 96.16 percent of it. These tolerances admit nonzero errors.
 After the first pitch/keyboard pass, both VCOs meet all four 8′ targets.
 The keyboard screws remain at 0.5: their largest halving error is 0.0960852
 percent. VR1 is 0.17094121594283512 and VR2 is 0.30824434703931314. These are
-candidate positions until the confirming pass, filters and other scales pass.
+rejected candidate positions: the lowest-scale check below exceeds its tolerance.
 
 | Key | VCO1 output | VCO1 error | VCO2 output | VCO2 error |
 |---|---|---|---|---|
@@ -216,8 +217,42 @@ cycles at that scale. Only the worker's verified ngspice child was terminated.
 The updated ordered run confirms unchanged positions in its second pass.
 Its first scale check measures VCO1 C-1 at 32′ at 32.931327 Hz over 23 cycles,
 or +12.034810 cents against 32.703196 Hz. This exceeds ±10 cents, so the
-first endpoint-only trim pair is rejected. Checking whether the low/null
-adjustment can satisfy both the 8′ and lowest-scale tolerances is in progress.
+first endpoint-only trim pair is rejected. Its completed pitch/keyboard sequence
+took two passes, with the second leaving every position unchanged. The later
+attempt to satisfy both low-key tolerances stopped at a convergence failure.
+
+## The stopped low/null adjustment
+
+The joint low/null search holds VR1 at 0.17094121594283512, with the other
+trims at their initial midpoints. The output measurements below are on
+omarchy with the same Fig. 1 panel and unchanged lab solver constants.
+
+| VR2 fraction | C-1 at 8′ | Error against 130.812783 Hz | C-1 at 32′ | Error against 32.703196 Hz |
+|---|---|---|---|---|
+| 0.5. | 131.029179 Hz. | +2.861513 cents. | 32.989456 Hz. | +15.088057 cents. |
+| 0.6. | 131.142170 Hz. | +4.353783 cents. | 33.019302 Hz. | +16.653621 cents. |
+| 0.2741598953537886. | 130.768155 Hz. | −0.590718 cents. | 32.920244 Hz. | +11.452088 cents. |
+| 0. | 130.353758 Hz. | −6.085618 cents. | 32.810531 Hz. | +5.672783 cents. |
+| 1. | 131.706530 Hz. | +11.788019 cents. | 33.168488 Hz. | +24.457977 cents. |
+| 0.25. | 130.737338 Hz. | −0.998757 cents. | 32.912100 Hz. | +11.023766 cents. |
+| 0.125. | 130.565560 Hz. | −3.274949 cents. | 32.866554 Hz. | +8.626314 cents. |
+| 0.1875. | 130.655761 Hz. | −2.079342 cents. | Rejected operating point. | Not measured. |
+
+At VR2 fraction 0.1875 on the 32′ panel, dynamic gmin, true gmin and source
+stepping all fail. The simulator then reports a successful transient operating
+point, but its initial keyboard storage is −95.2349 µV and KBD CV OUT is
+−26.6767 µV, despite the held previous key 24. The kit rejects the three
+homotopy warnings; this trace is not a valid frequency measurement. Its
+netlist and log are in
+`target/calibration-full/cache/aa0972ea1de920f1ac01241d03a22419e4707697691fe827e0f2ecae84583e5c/`.
+
+The feasibility of alternate trim pairs remains unproved. Changing the lab
+solver or device cards is outside this worker's scope and belongs to the
+parallel convergence study. No further adjustment experiments were run.
+The other scales remain unmeasured; there is no complete factory calibration.
+`Trims::default()` still returns `Trims::MIDPOINT`, and the frozen archive
+overrides in `voice::Setup::default()` remain. A successful calibration must
+replace those overrides when adopting its factory constants.
 
 `calibration_period_requires_twenty_steady_output_cycles_and_valid_complete_data`,
 `calibration_output_period_rejects_secondary_lobe_crossings_without_relaxing_steadiness`,
@@ -225,6 +260,8 @@ adjustment can satisfy both the 8′ and lowest-scale tolerances is in progress.
 `calibration_selects_the_existing_contact_without_changing_voice_parts_or_solver`
 and `calibration_requires_the_tool_even_with_a_populated_cache` pass. These
 test the measurement and solver gates, not completed factory adjustment.
+`calibration_uses_the_validated_serialized_end_time_and_still_rejects_short_notes`
+also passes. The calibration suite has six passing ordinary tests.
 
 `factory_adjustments_are_rederived_and_match_stored_trims` is ignored in the
 ordinary suite because it reruns the full procedures from `Trims::MIDPOINT`.
@@ -232,4 +269,8 @@ It compares the result with the stored positions through circuit measurements:
 each C at 8′ within 2 cents of the target and re-derived reading, successive CV
 halving within 0.1 percent and the same difference from the re-derived ratios,
 and both filters within 1 Hz of 500 Hz and the re-derived reading. It also
-checks all stored octave settings to 10 cents. It has not been run yet.
+checks all stored octave settings to 10 cents. It was run once here with
+`REQUIRE_NGSPICE=1` and the full calibration cache. It fails at 7-2, VCO1,
+pass one, at the same rejected operating point, before reaching the stored
+positions comparison: zero passed, one failed and six filtered out, in
+218.16 seconds. Its output is `target/calibration-rederive.log`.

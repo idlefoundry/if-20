@@ -1,39 +1,40 @@
-The calibration run is still in progress on omarchy, on branch w/calibration.
-Its current log is target/calibration-joint.log, its measurements are under
-target/calibration-full/measurements.jsonl and its rawfiles are in that
-directory's hashed cache. The first candidate is rejected; no defaults are adopted.
+Calibration stopped on omarchy with ngspice 47, on branch w/calibration.
+No factory constants were adopted. Trims::default remains at midpoints;
+voice::Setup keeps its frozen archive overrides until calibration can finish.
 
-The worker added the manual's panel settings, electrical screw mapping, full
-voice note benches, secant/bisection adjustments and a slow ignored test that
-re-derives and compares positions in the procedures' units. The initial state
-is now explicitly Trims::MIDPOINT. No section part or device model changed.
-The manual's C labels are assumed to be keyboard ordinals C3 to C6 at 8 feet,
-in equal temperament with A at 440 Hz, as the archive's provisional convention.
+The first candidate passed every C at 8 feet after two pitch/keyboard passes,
+with the second unchanged. Worst errors were +1.353111 and +1.217848 cents.
+Keyboard screws stayed at 0.5; the worst halving error was 0.0960852 percent.
+Filters passed at 500.057970 Hz and 500.055445 Hz. Section 7-1 cites power.md.
+That candidate then failed C-1 at 32 feet: 32.931327 Hz, +12.034810 cents.
+Its positions and all before/after readings are in docs/circuit/calibration.md.
 
-Four opening measurement issues have identified causes and bounded fixes.
-A directly held C-2 operating point failed homotopy and left storage near zero;
-the notes now hold previous key 24 at the operating point, then release/press.
-The hold network takes about 15 ms to acquire a changed key; CV uses 80 to 90 ms.
-EG2's actual decay distorted low-C output phase; pitch uses its later steady tail.
-Serialized endpoint rounding of 2.85e-14 s is handled by the validated final
-timestamp. The 32-foot lead-in now allows twelve nominal previous-note cycles;
-50 ms would provide fewer than ten. Its regression check passes. No simulator
-tolerance, part value or model was changed.
+The low/null solver now checks both unchanged low-key bounds, 2 and 10 cents.
+Its bisection stopped at VR1 fraction 0.17094121594283512 and VR2 at 0.1875.
+On the 32-foot panel all three operating-point homotopies failed. The fallback
+initial storage was -95.2349 microvolts and KBD CV OUT was -26.6767 microvolts.
+The kit rejects those warnings. The failing deck and log are identified in
+docs/circuit/calibration.md. Lab solver settings and device cards belong to
+the convergence study, so the worker stopped under the brief's scope rule.
+Alternate trim-pair feasibility remains unproved; other scales are unmeasured.
 
-Midpoint baselines are VCO1 C-1 at 141.838067 Hz and C-4 at 1132.740345 Hz;
-VCO2 C-1 is 145.965211 Hz and C-4 is 1165.124557 Hz. The keyboard's worst
-halving error is 0.0961564 percent, inside 0.1 percent at midpoint positions.
-Both VCOs pass every C at 8 feet after the first ordered pitch/keyboard pass;
-the largest errors are +1.353111 cents for VCO1 and +1.217848 for VCO2.
-The keyboard screws remain at 0.5; its largest error is 0.0960852 percent.
-Both filters pass: high-pass at 500.057970 Hz and low-pass at 500.055445 Hz.
-The corrected replay confirms unchanged trims on pass two. Its first 32-foot
-check is +12.034810 cents sharp after rejecting secondary-lobe midpoint crossings.
-The worker is solving both low-key tolerances together. Section 7-1 cites power.md.
+The committed implementation has the manual panels, screw mapping, cached
+voice benches, secant/bisection solving and measurement gates. Bench fixes
+cover previous-key startup, 15 ms key acquisition, EG2 decay, serialized time
+rounding, enough previous cycles at 32 feet and secondary output crossings.
+No section part, device model or simulator tolerance changed. The C labels
+assume scientific C3 to C6 at 8 feet, equal temperament with A at 440 Hz.
+VCO2 uses its drawn 16-, 8-, 4- and 2-foot scales. The voice has twelve sections.
 
-The debug workspace suite passed with REQUIRE_NGSPICE=1: 83 passed and one
-ignored. Formatting and workspace Clippy with warnings denied passed. The added
-timestamp regression also passes; the calibration suite has six passed tests
-and one ignored slow re-derivation. The slow test is pending.
-All builds use a separate target directory, four Cargo jobs and idle I/O;
-all simulations use the kit's slots and timing lock at nice 19.
+Final REQUIRE_NGSPICE=1 debug workspace tests passed: 85 passed, one ignored.
+Formatting and workspace Clippy with warnings denied passed. The required
+factory_adjustments_are_rederived_and_match_stored_trims test was run once;
+it reproduced the convergence failure in 218.16 seconds, with one failed test.
+Logs are target/calibration-rederive.log and calibration-final-workspace-tests.log
+under target. Measurements and rawfiles are under target/calibration-full.
+All heavy work used nice 19, idle I/O, four Cargo jobs and the kit's slots/lock.
+
+The lead should include the failing deck in the convergence study, then finish
+calibration, adopt constants and replace the archive voice::Setup overrides.
+For the circuit-plugin skill: a valid previous-key operating point at one
+setting does not establish validity across scales and trim positions.
