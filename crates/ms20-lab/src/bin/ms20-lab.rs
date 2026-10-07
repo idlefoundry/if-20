@@ -75,6 +75,11 @@ fn execute() -> Result<(), String> {
                 println!("{}", serde_json::to_string_pretty(&calibrate::measure(&ng, &p, &Trims::default(), key, nominal, root)?).map_err(|e| e.to_string())?);
             }
         }
+        ["calibration-check", trims, out] => {
+            let ng = plugin_kit_spice::Ngspice::find().map_err(|e| e.to_string())?;
+            let trims = serde_json::from_str(&std::fs::read_to_string(trims).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+            println!("{}", serde_json::to_string_pretty(&ms20_lab::calibrate::confirm(&ng, &trims, std::path::Path::new(out))?).map_err(|e| e.to_string())?);
+        }
         ["calibrate", procedure, out] => {
             let ng = plugin_kit_spice::Ngspice::find().map_err(|e| e.to_string())?;
             let trims = ms20_lab::calibrate::execute(&ng, std::path::Path::new(out), procedure)?;
@@ -105,7 +110,7 @@ fn execute() -> Result<(), String> {
                 serde_json::to_string_pretty(&results).map_err(|e| e.to_string())?
             );
         }
-        _ => return Err("usage: ms20-lab parts <section> | power-netlist | power | esp | esp-converter <Hz> | note <new-out-dir> | note-prefix <new-out-dir> | note-analyse <out-dir> | convergence <new-out-dir> | isolate <new-out-dir> | calibrate <all|keyboard|hp|lp> <absolute-out-dir> | calibration-sample <one|two|keyboard|hp|lp> <key> <nominal-Hz> <absolute-cache-dir>".into()),
+        _ => return Err("usage: ms20-lab parts <section> | power-netlist | power | esp | esp-converter <Hz> | note <new-out-dir> | note-prefix <new-out-dir> | note-analyse <out-dir> | convergence <new-out-dir> | isolate <new-out-dir> | calibrate <all|keyboard|hp|lp> <absolute-out-dir> | calibration-check <trims-json> <absolute-out-dir> | calibration-sample <one|two|keyboard|hp|lp> <key> <nominal-Hz> <absolute-cache-dir>".into()),
 
     }
     Ok(())

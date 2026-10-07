@@ -1,11 +1,11 @@
 //! Service manual section 7, on the lab's current typed voice and solver.
 //! The numbered C keys are ordinals; the absolute concert-C octave is explicit.
-use crate::{measurements, models, netlist, pitch, power, voice};
-use ms20_circuit::{Panel, Trims, circuit, panel::*, part::Section};
+use crate::{measurements, pitch, power, voice};
+use ms20_circuit::{Panel, Trims, panel::*};
 use plugin_kit_spice::{Ngspice, Plot};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{fmt::Write, io::Write as IoWrite, path::Path};
+use std::{io::Write as IoWrite, path::Path};
 
 pub const PITCH_CENTS: f64 = 2.0;
 pub const SCALE_CENTS: f64 = 10.0;
@@ -82,75 +82,23 @@ fn key_on_seconds(p: &Panel) -> f64 {
     // Allow twelve nominal cycles of the slower VCO; readiness still checks
     // the actual native periods and both released envelopes before the press.
     let previous_hz = LOW_C_HZ * 4.0 * (2.0 / p.range_one as f64).min(4.0 / p.range_two as f64);
-    0.05_f64.max(12.0 / previous_hz)
+    voice::PREVIOUS_NOTE_RELEASED + 0.05_f64.max(12.0 / previous_hz)
 }
 
-/// Reuses every voice part; selects two of the already exposed contacts.
-/// D23's previous key 24 has a valid held-key operating point. Release it at
-/// 10--20 us, then allow enough previous cycles before the requested press,
-/// rather than asking every requested note's equilibrium to initialise storage.
+fn setup(p: &Panel, trims: &Trims, key: usize) -> voice::Setup {
+    voice::Setup {
+        panel: *p,
+        trims: *trims,
+        key,
+        key_on_seconds: key_on_seconds(p),
+        key_duration_seconds: 10.0,
+        vco_kick_seconds: [None, None],
+    }
+}
+
+/// The lab's shared note builder supplies the contacts, D28 start and sections.
 pub fn deck(p: &Panel, trims: &Trims, key: usize) -> Result<String, String> {
-    if key > 36 {
-        return Err("calibration key must be in 0..=36".into());
-    }
-    let mut s = format!(
-        "MS-20 factory adjustment, key {key}\n.temp 25\n{}\n",
-        voice::OPTIONS
-    );
-    s.push_str(&models::library());
-    for (rail, volts) in circuit::RAILS {
-        writeln!(s, "v_rail_{rail} {rail} 0 {volts}").expect("string");
-    }
-    for section in voice::SECTIONS {
-        let parts = if section == Section::Keyboard {
-            let keys = if key == 24 { vec![24] } else { vec![24, key] };
-            let mut parts = circuit::keyboard::parts_for_keys(
-                p,
-                trims,
-                circuit::keyboard::Ladder::DrawingRegular18,
-                &keys,
-            );
-            if key != 24 {
-                for part in &mut parts {
-                    if part.refdes == format!("KEY{key}") {
-                        part.nodes[2] = "calibration_target".into();
-                    }
-                }
-            }
-            parts
-        } else {
-            circuit::section(section, p, trims)?
-        };
-        s.push_str(&netlist::elements(&parts)?);
-    }
-    let key_on = key_on_seconds(p);
-    let (on, pressed) = if key_on == 0.05 {
-        // Preserve existing 8' cache keys and their exact PWL serialization.
-        ("50m".into(), "50.01m".into())
-    } else {
-        (format!("{key_on:.12e}"), format!("{:.12e}", key_on + 10e-6))
-    };
-    if key == 24 {
-        writeln!(
-            s,
-            "v_calibration_key key_pressed 0 PWL(0 5 10u 5 20u 0 {on} 0 {pressed} 5)"
-        )
-        .expect("string");
-    } else {
-        writeln!(s, "v_calibration_previous key_pressed 0 PWL(0 5 10u 5 20u 0)\nv_calibration_key calibration_target 0 PWL(0 0 {on} 0 {pressed} 5)").expect("string");
-    }
-    s.push_str("v_absent_white white 0 0\n");
-    writeln!(
-        s,
-        ".save {}",
-        voice::SAVED
-            .iter()
-            .map(|n| format!("v({n})"))
-            .collect::<Vec<_>>()
-            .join(" ")
-    )
-    .expect("string");
-    Ok(s)
+    voice::deck_for_duration(&setup(p, trims, key), pitch::DURATION)
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -287,14 +235,7 @@ pub fn run(
     if !duration.is_finite() || duration < 0.06 {
         return Err("invalid calibration duration".into());
     }
-    let analysis = format!(
-        "tran {:.12e} {duration:.12e} 0 {:.12e}\nrusage all",
-        pitch::MAX_STEP,
-        pitch::MAX_STEP
-    );
-    let mut plots = power::run_cached(ng, &deck(p, trims, key)?, &[&analysis], root)?;
-    let plot = plots.remove(0);
-    voice::validate(&plot, duration)?;
+    let plot = voice::run_cached(ng, &setup(p, trims, key), duration, root)?;
     measurements::readiness(&plot, key_on_seconds(p))?;
     Ok(plot)
 }
@@ -704,6 +645,21 @@ fn targets(
     Ok(
         json!({"pitch":readings,"keyboard_cv_volts":v,"halving_relative_errors":v.windows(2).map(|p|2.0*p[0]/p[1]-1.0).collect::<Vec<_>>()}),
     )
+}
+
+/// Repeat the previous candidate's eight-foot and filter readings on current cards.
+pub fn confirm(ng: &Ngspice, trims: &Trims, root: &Path) -> Result<Value, String> {
+    std::fs::create_dir_all(root).map_err(|e| e.to_string())?;
+    let mut report = json!({"machine":power::machine(), "trims":trims, "options":voice::OPTIONS});
+    report["eight_foot"] = targets(ng, root, trims, false)?;
+    for (name, procedure) in [
+        ("high_pass", Procedure::HighPass),
+        ("low_pass", Procedure::LowPass),
+    ] {
+        report[name] = json!(measured(ng, root, &panel(procedure), trims, 24, 500.0)?);
+        save(root, "confirmation.json", &report)?;
+    }
+    Ok(report)
 }
 
 /// Writes the measurements and partial result even if an adjustment fails.
