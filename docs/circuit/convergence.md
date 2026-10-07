@@ -1,21 +1,70 @@
-# Convergence study: D31 note passed; ladder running
+# Convergence study: stopped at the low-pass stress case
 
-Main's D31 decision is merged. The gate now accepts the exact ordered,
-completed operating-point homotopy, including transient fallback, and
-rejects added singular-matrix diagnostics or missing fallback completion
-in named tests. The unchanged D28 physical start is checked in every note.
+Main's D31 decision is merged. The gate accepts only an exact ordered,
+completed operating-point homotopy stage, including transient fallback.
+Named tests reject an added singular-matrix warning and a missing fallback
+completion. All finite-data and D28 physical-start checks remain.
 
-The thirteen-section note completes 1.570014 s in 502.906 CPU s on
-omarchy, or 320.319437 CPU seconds per simulated second. C6 at 20 ms is
-4.193254367616 V. Both VCOs and envelopes are ready before the key at
-70.014 ms. The [D31 note report](../work/convergence-d31-note/README.md)
-retains pitch, settling, every cost, deck, log and exported audio.
+The thirteen-section note passes: C6 is 4.193254367616 V at 20 ms, both
+VCOs are steady by 39.965065 ms, and both envelopes finish their release
+confirmations by 62.022598 ms, before the key at 70.014 ms. Output pitch
+is 551.091954 Hz. The full 1.570014 s costs 502.906 CPU s, or 320.319437
+CPU seconds per simulated second, 6.773146 percent above the prior rounded
+300. The [D31 note report](../work/convergence-d31-note/README.md) retains
+all settling, pitch, cost, decks, logs and audio.
 
-The three 0.3 s cases and the stated eight-rung Gear ladder are implemented
-in `convergence.rs`, with common period, output-envelope, harmonic and
-period-aligned residual measures. Five named tests cover known values,
-amplitude-preserving alignment, targets, NaN and short input. The study
-is running. No reference or preview setting is selected or proved yet.
+## Cases and bounded results
+
+Each case requests 0.3 s, including a 120 ms new-key hold and release.
+The plain case keeps the note's default panel. The low-pass case sets peak
+1, cutoff 0.5 and both VCO levels zero. The bright case specifies the
+highest ranges, sawtooth and open filters. All keep D28's 20 ms start,
+D29's thirteen connected sections, the existing cards and provisional trims.
+Each run has a 600 CPU s limit on omarchy through the shared kit.
+
+| Case at L0 | Result | CPU s | Accepted / rejected | Smallest saved step | C6 at 20 ms |
+|---|---|---|---|---|---|
+| plain | Completes and produces preliminary measures. | 85.909500 | 136911 / 27575 | 41.457587 ps | 4.193254367621 V |
+| lp-oscillation | Transient completes; filter period measurement fails. | 85.746600 | 137101 / 27585 | 42.204740 ps | 4.193254367629 V |
+
+Both completed transients use the accepted D31 fallback, with no other
+warning, error, timestep collapse, NaN or short trace. The low-pass case
+fails its period measurement: `fewer than five pitch periods` at `lp_out`.
+Its VCOs have 30 and 29 measured periods in the 130.014 to 185.014 ms
+window. The filter has zero rising midrange crossings and falls from
+0.323121852213 to 0.200983444162 V. The complete 0.3 s trace also has no
+rising midrange crossing of its filter output. It supplies no measurable
+self-oscillation period. The cause is not identified by this bounded run.
+The worker stops here, as instructed; no remedy or further run was tried.
+
+## Ladder, measures and choice
+
+The lab's common measures and five tests are implemented. Period targets
+are 10 ppm; output timing targets are 0.1 percent; the first ten harmonic
+levels must differ by at most 0.1 dB; the period-aligned steady residual
+must be at most -70 dB, or -40 dB for preview. The
+[study report](../work/convergence-study/README.md) defines each method and
+tabulates the plain case's preliminary periods, timings and harmonics.
+No comparison against a tight reference has been reached.
+
+| Rung | reltol | trtol | Maximum step | Result |
+|---|---|---|---|---|
+| L0 | 0.001 | 7 | 4 us | Plain measured; low-pass period failure; bright not run. |
+| L1 | 0.001 | 7 | 2 us | Not run after the measurement failure. |
+| L2 | 0.0001 | 7 | 2 us | Not run after the measurement failure. |
+| L3 | 0.0001 | 1 | 2 us | Not run after the measurement failure. |
+| L4 | 1e-05 | 1 | 2 us | Not run after the measurement failure. |
+| L5 | 1e-05 | 1 | 1 us | Not run after the measurement failure. |
+| L6 | 1e-06 | 1 | 1 us | Not run after the measurement failure. |
+| L7 | 1e-06 | 1 | 0.5 us | Not run after the measurement failure. |
+
+Bright and L1 through L7 were not run after the low-pass period failure.
+No setting, half-step proof, trapezoidal cross-check, preview speed-up or
+ReferenceOptions/PreviewOptions constant is produced or claimed. The
+note's existing default options remain provisional. All 93 required debug
+workspace tests pass, including the D31 mutations and measurement guards;
+formatting and workspace Clippy pass. Exact decks, logs, settings, costs,
+native trace summaries and check outputs are retained in the study report.
 
 ## Earlier Norton gate, before D31
 

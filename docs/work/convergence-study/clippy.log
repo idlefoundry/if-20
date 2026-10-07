@@ -1,0 +1,4 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on build directory
+    Checking ms20-lab v0.1.0 (/home/idlewile/Code/ms20-circuit-w-convergence/crates/ms20-lab)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.68s

@@ -45,7 +45,7 @@ rechecks readiness before its press.
 Output pitch is 551.091954 Hz by normalised autocorrelation; VCO1 and
 VCO2 are 551.937315 and 551.169401 Hz. The full note costs 320.319437
 CPU seconds per simulated second, 6.773146 percent above the prior
-rounded 300 CPU s/s, or 7.365948 percent above its recorded 298.343101.
+rounded 300 CPU s/s, or 7.366128 percent above its recorded 298.343101.
 The old twelve-section note's output was 551.286079 Hz; this is a
 -0.194125 Hz change. This comparison includes D28's changed start and
 D29's connected modulation-VCA load, as well as D30's card.
@@ -64,3 +64,7 @@ simulated interval. The smallest full-run saved step is 1.238565 ps.
 [raw audio](voice.wav), and [listening audio](voice-listen.wav) are retained.
 Native rawfiles and CPU wrappers remain locally and are ignored. No part,
 card, trim, rail, protected record or remote was changed by this step.
+
+All 93 required workspace tests, formatting and workspace Clippy pass.
+The subsequent study stops at an unmeasurable low-pass self-oscillation
+period; the [study report](../convergence-study/README.md) retains the bounded evidence.
