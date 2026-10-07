@@ -1,0 +1,48 @@
+use ms20_circuit::circuit::power::{C23, parts};
+use ms20_lab::{netlist, power};
+use std::path::PathBuf;
+
+fn main() {
+    if let Err(e) = execute() {
+        eprintln!("{e}");
+        std::process::exit(1);
+    }
+}
+fn execute() -> Result<(), String> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args
+        .iter()
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .as_slice()
+    {
+        ["parts", "power"] => print!("{}", netlist::parts_table(&parts(C23::Drawing))?),
+        ["power-netlist"] => print!("{}", power::netlist(power::Setup::default())?),
+        ["power"] => {
+            let ng = plugin_kit_spice::Ngspice::find().map_err(|e| e.to_string())?;
+            let root = std::env::var_os("MS20_POWER_CACHE")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| PathBuf::from("target/power-runs"));
+            let mut results = Vec::new();
+            for frequency_hz in [50.0, 60.0] {
+                for c23 in [C23::Drawing, C23::PartsList] {
+                    results.push(power::run(
+                        &ng,
+                        power::Setup {
+                            frequency_hz,
+                            c23,
+                            ..Default::default()
+                        },
+                        &root,
+                    )?);
+                }
+            }
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&results).map_err(|e| e.to_string())?
+            );
+        }
+        _ => return Err("usage: ms20-lab parts power | power-netlist | power".into()),
+    }
+    Ok(())
+}

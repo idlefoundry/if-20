@@ -3,3 +3,8 @@
 //! models written from data sheets. `docs/circuit/manifest.md` fixes the revision.
 
 pub mod devices;
+
+pub mod circuit;
+pub mod panel;
+pub mod part;
+pub use panel::{Panel, Trims};

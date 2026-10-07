@@ -215,6 +215,10 @@ pub fn library() -> String {
     for m in dv::DIODES {
         s.push_str(&diode(m));
     }
+    s.push_str(&diode(&dv::DRECTIFIER));
+    for m in dv::REGULATORS {
+        s.push_str(&regulator(m));
+    }
     for m in dv::JFETS {
         s.push_str(&jfet(m));
     }
@@ -250,4 +254,35 @@ pub fn library() -> String {
     )
     .expect("write a string");
     s
+}
+
+/// Input, common, output. The bounded pass current flows from the actual input
+/// to the output; the quiescent branch returns to common. No ideal output supply
+/// creates load current independently of the reservoir.
+pub fn regulator(r: &dv::Regulator) -> String {
+    let sign = if r.negative { -1.0 } else { 1.0 };
+    format!(
+        ".subckt {name} input common out\n\
+        Eline probe common input common {sign}\nRline probe state 1k\nCline state common {cap:e}\n\
+        Btarget target common V={{min(max({sign}*v(input,common)-{drop},0),\
+        {voltage}+{resistance}*{reference}+{dc}*(v(state,common)-{nominal})+\
+        {ac}*({sign}*v(input,common)-v(state,common)))}}\n\
+        Bpass input internal V={{v(input,common)-{sign}*v(target,common)+{resistance}*i(Vsense)+\
+        {sign}*1e6*max({sign}*i(Vsense)-({short}+({peak}-{short})*min(max({sign}*v(out,common)/{voltage},0),1)),0)}}\n\
+        Vsense internal out 0\n\
+        Bquiescent input common I={{{sign}*{iq}*min(max({sign}*v(input,common),0),1)}}\n\
+        Ranchor out common 1e12\n.ends {name}\n",
+        name = r.name,
+        cap = r.line_tau / 1e3,
+        drop = r.dropout,
+        voltage = r.voltage,
+        resistance = r.load_r,
+        reference = r.reference_load,
+        dc = r.line_gain,
+        nominal = r.input_nominal,
+        ac = r.ripple_gain,
+        short = r.short_current,
+        peak = r.peak_current,
+        iq = r.quiescent,
+    )
 }

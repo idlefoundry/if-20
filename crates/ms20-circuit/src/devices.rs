@@ -432,3 +432,71 @@ pub const HTV_PHOTO: Photocoupler = Photocoupler {
     exponent: 0.7,
     tau: 20e-3,
 };
+
+/// Supply rectifier with unqualified historical identity. The drawing's external
+/// connections are documented; these junction parameters are generic archive values.
+pub const DRECTIFIER: Diode = Diode {
+    name: "DRECTIFIER",
+    is: 5e-9,
+    n: 1.7,
+    rs: 0.1,
+    cjo: 10e-12,
+    tt: 1e-6,
+    bv: 200.0,
+    ibv: 10e-6,
+};
+
+/// Functional fixed regulator, not a reconstruction of the original die.
+/// Sheet-derived DC slopes and 120 Hz rejection, with an inferred line-state time
+/// constant. Thermal shutdown, noise, stability and safe-area protection are omitted.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Regulator {
+    pub name: &'static str,
+    pub negative: bool,
+    pub voltage: f64,
+    pub input_nominal: f64,
+    pub dropout: f64,
+    pub line_gain: f64,
+    pub ripple_gain: f64,
+    pub load_r: f64,
+    pub reference_load: f64,
+    pub quiescent: f64,
+    pub peak_current: f64,
+    pub short_current: f64,
+    pub line_tau: f64,
+}
+/// TI SNOSBT0L, PDF p. 8, LM340 / LM7815 (not LM340A), at 25 C.
+/// 4 mV line change over 17.5..30 V; 12 mV load change over 5 mA..1.5 A;
+/// 70 dB typical rejection at 120 Hz; 2 V dropout at 1 A; 2.4 A peak,
+/// 1.2 A short circuit. Quiescent 6 mA is an inference below the 8 mA maximum.
+pub const LM7815: Regulator = Regulator {
+    name: "REG7815",
+    negative: false,
+    voltage: 15.0,
+    input_nominal: 23.0,
+    dropout: 2.0,
+    line_gain: 4e-3 / 12.5,
+    ripple_gain: 0.00031622776601683794,
+    load_r: 12e-3 / 1.495,
+    reference_load: 0.5,
+    quiescent: 6e-3,
+    peak_current: 2.4,
+    short_current: 1.2,
+    line_tau: 10e-3,
+};
+/// TI SNOSBQ7C, PDF p. 3, LM7915C, at 25 C. 5 mV line change over
+/// -17.5..-30 V; 15 mV load change over 5 mA..1.5 A; 70 dB at 120 Hz;
+/// 1.1 V dropout at 1 A; 2.2 A peak; 1.5 mA quiescent current.
+/// No separate short-circuit current is printed: the peak limit is retained.
+pub const LM7915: Regulator = Regulator {
+    name: "REG7915",
+    negative: true,
+    dropout: 1.1,
+    line_gain: 5e-3 / 12.5,
+    load_r: 15e-3 / 1.495,
+    quiescent: 1.5e-3,
+    peak_current: 2.2,
+    short_current: 2.2,
+    ..LM7815
+};
+pub const REGULATORS: &[&Regulator] = &[&LM7815, &LM7915];

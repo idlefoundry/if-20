@@ -2,3 +2,5 @@
 //! through `plugin-kit-spice`, the reference set and the checks against the service manual.
 
 pub mod models;
+pub mod netlist;
+pub mod power;
