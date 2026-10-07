@@ -1,0 +1,23 @@
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running `target/convergence/debug/ms20-lab convergence-from 2 docs/work/convergence-d33-study`
+Reusing docs/work/convergence-d33-study/L2-plain
+Reusing docs/work/convergence-d33-study/L2-lp-driven
+Reusing docs/work/convergence-d33-study/L2-bright
+Reusing docs/work/convergence-d33-study/L3-lp-driven
+Reusing docs/work/convergence-d33-study/L3-plain
+Reusing docs/work/convergence-d33-study/L3-bright
+Study plain: SolverOptions { method: Gear, reltol: 0.0001, trtol: 1.0, maximum_step_seconds: 1e-6 }, docs/work/convergence-d33-study/L3h-plain
+Study bright: SolverOptions { method: Gear, reltol: 0.0001, trtol: 1.0, maximum_step_seconds: 1e-6 }, docs/work/convergence-d33-study/L3h-bright
+Study lp-driven: SolverOptions { method: Gear, reltol: 0.0001, trtol: 1.0, maximum_step_seconds: 1e-6 }, docs/work/convergence-d33-study/L3h-lp-driven
+Study bright: SolverOptions { method: Gear, reltol: 0.0001, trtol: 1.0, maximum_step_seconds: 5e-7 }, docs/work/convergence-d33-study/L3q-bright
+Study lp-driven: SolverOptions { method: Gear, reltol: 0.0001, trtol: 1.0, maximum_step_seconds: 5e-7 }, docs/work/convergence-d33-study/L3q-lp-driven
+Study plain: SolverOptions { method: Gear, reltol: 0.0001, trtol: 1.0, maximum_step_seconds: 5e-7 }, docs/work/convergence-d33-study/L3q-plain
+Study lp-driven: SolverOptions { method: Gear, reltol: 1e-5, trtol: 1.0, maximum_step_seconds: 2e-6 }, docs/work/convergence-d33-study/L4-lp-driven
+Study bright: SolverOptions { method: Gear, reltol: 1e-5, trtol: 1.0, maximum_step_seconds: 2e-6 }, docs/work/convergence-d33-study/L4-bright
+Study plain: SolverOptions { method: Gear, reltol: 1e-5, trtol: 1.0, maximum_step_seconds: 1e-6 }, docs/work/convergence-d33-study/L5-plain
+Study bright: SolverOptions { method: Gear, reltol: 1e-5, trtol: 1.0, maximum_step_seconds: 1e-6 }, docs/work/convergence-d33-study/L5-bright
+Study lp-driven: SolverOptions { method: Gear, reltol: 1e-5, trtol: 1.0, maximum_step_seconds: 1e-6 }, docs/work/convergence-d33-study/L5-lp-driven
+Study lp-driven: SolverOptions { method: Gear, reltol: 1e-6, trtol: 1.0, maximum_step_seconds: 1e-6 }, docs/work/convergence-d33-study/L6-lp-driven
+Study bright: SolverOptions { method: Gear, reltol: 1e-6, trtol: 1.0, maximum_step_seconds: 1e-6 }, docs/work/convergence-d33-study/L6-bright
+Study plain: SolverOptions { method: Gear, reltol: 1e-6, trtol: 1.0, maximum_step_seconds: 1e-6 }, docs/work/convergence-d33-study/L6-plain
+multiple or malformed collapse diagnostics

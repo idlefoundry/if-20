@@ -68,6 +68,55 @@ fn study_cases_keep_the_connected_voice_and_d28_start() {
 }
 
 #[test]
+fn initial_timepoint_collapse_is_a_failed_rung_with_exact_zero_point_accounting() {
+    let log = include_str!("../../../docs/work/convergence-d33-study/L6-bright/ngspice.log");
+    let evidence = convergence::collapse_diagnostic(log)
+        .expect("classified")
+        .expect("collapse");
+    assert_eq!(evidence["initial_timepoint"], true);
+    assert_eq!(evidence["time_seconds"], 0.);
+    assert!(evidence["attempted_step_seconds"].is_null());
+    assert_eq!(evidence["element"], "j2sk30ao-instance j_mg_q17");
+    assert!(voice::validate_log(log).is_err());
+    let stats = ms20_lab::note::statistics(log);
+    assert_eq!(
+        convergence::collapse_rejected_step_fraction(log, &stats),
+        Ok(1.)
+    );
+    assert!(convergence::rejected_step_fraction(&stats).is_err());
+    for bad in [
+        log.replace("tran simulation(s) aborted", ""),
+        log.replace("Error: Transient op failed, timestep too small", ""),
+        log.replace(
+            "ngspice-47 done",
+            "Warning: singular matrix\nngspice-47 done",
+        ),
+        log.replace("ngspice-47 done", "Error: unknown model\nngspice-47 done"),
+        log.replace(
+            "ngspice-47 done",
+            "Initial Transient Solution\nngspice-47 done",
+        ),
+        log.replace("No. of Data Rows : 0", "No. of Data Rows : 1"),
+        log.replace("ngspice-47 done", "NaN\nngspice-47 done"),
+        log.replace("ngspice-47 done", ""),
+    ] {
+        assert!(convergence::collapse_diagnostic(&bad).is_err());
+    }
+    for (key, value) in [
+        ("Accepted timepoints", 1.),
+        ("Transient timepoints", 1.),
+        ("Transient iterations", 1.),
+        ("Rejected timepoints", 0.),
+        ("Rejected timepoints", f64::NAN),
+        ("Rejected timepoints", 0.5),
+    ] {
+        let mut bad = stats.clone();
+        bad[key] = serde_json::json!(value);
+        assert!(convergence::collapse_rejected_step_fraction(log, &bad).is_err());
+    }
+}
+
+#[test]
 fn harmonic_measurement_recovers_ten_independent_known_levels() {
     let samples = waveform(500., 0.2, 1.);
     let levels = convergence::harmonics(&samples, 0.13, 500.).expect("harmonics");

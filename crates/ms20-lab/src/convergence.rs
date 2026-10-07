@@ -730,6 +730,88 @@ impl StudyRun {
 /// diagnostics still pass through D31's strict gate and remain errors.
 pub fn collapse_diagnostic(log: &str) -> Result<Option<Value>, String> {
     let lines: Vec<_> = log.lines().collect();
+    let initial: Vec<_> = lines
+        .iter()
+        .filter(|l| {
+            l.trim().starts_with(
+                "doAnalyses: TRAN:  Timestep too small; initial timepoint: trouble with ",
+            )
+        })
+        .collect();
+    if !initial.is_empty() {
+        if initial.len() != 1 {
+            return Err("duplicate initial-timepoint collapse".into());
+        }
+        let diagnostic = initial[0].trim();
+        let element = diagnostic
+            .strip_prefix("doAnalyses: TRAN:  Timestep too small; initial timepoint: trouble with ")
+            .ok_or("missing initial collapse element")?;
+        if element.is_empty() {
+            return Err("missing initial collapse element".into());
+        }
+        // This is a failed rung, never an accepted operating point. Its
+        // secondary write error follows from having no transient vectors.
+        let expected = [
+            "Note: Starting dynamic gmin stepping",
+            "Warning: Dynamic gmin stepping failed",
+            "Note: Starting true gmin stepping",
+            "Warning: True gmin stepping failed",
+            "Note: Starting source stepping",
+            "Warning: source stepping failed",
+            "Note: Transient op started",
+            "Error: Transient op failed, timestep too small",
+            "Error: The operating point could not be simulated successfully.",
+            "Error: Finding the operating point for transient simulation failed",
+            "No. of Data Rows : 0",
+            diagnostic,
+            "tran simulation(s) aborted",
+            "Warning from checkvalid: vector eg1_j12 is not available or has zero length.",
+            "Error during 'write': no writable vector found.",
+            "ngspice-47 done",
+        ];
+        let mut observed = Vec::new();
+        for line in lines.iter().map(|l| l.trim()) {
+            if line
+                .split(|c: char| !c.is_ascii_alphanumeric())
+                .any(|w| w.eq_ignore_ascii_case("nan"))
+            {
+                return Err("nonfinite initial collapse diagnostic".into());
+            }
+            let lower = line.to_ascii_lowercase();
+            if expected.contains(&line)
+                || [
+                    "warning",
+                    "error",
+                    "singular matrix",
+                    "timestep too small",
+                    "aborted",
+                    "doanalyses:",
+                    "stepping",
+                    "transient op",
+                    "initial transient solution",
+                    "no. of data rows",
+                    "ngspice-47 done",
+                    "unknown model",
+                    "unknown subckt",
+                    "could not find",
+                    "no such vector",
+                    "iteration limit reached",
+                ]
+                .iter()
+                .any(|s| lower.contains(s))
+            {
+                observed.push(line);
+            }
+        }
+        if observed != expected {
+            return Err("unrecognized or incomplete initial-timepoint collapse".into());
+        }
+        return Ok(Some(
+            json!({"diagnostic":diagnostic,"initial_timepoint":true,
+            "time_seconds":0.,"attempted_step_seconds":null,"element":element,
+            "operating_point_stage":"failed transient operating-point fallback"}),
+        ));
+    }
     let matches: Vec<_> = lines
         .iter()
         .enumerate()
@@ -794,6 +876,33 @@ fn collapsed_run(
     let Some(mut evidence) = collapse_diagnostic(log)? else {
         return Ok(None);
     };
+    if !cpu.is_finite() || cpu <= 0. {
+        return Err("invalid collapsed run cost".into());
+    }
+    if evidence["initial_timepoint"] == true {
+        if out.join("plot0.raw").exists() {
+            return Err("initial collapse unexpectedly has a transient rawfile".into());
+        }
+        let stats = note::statistics(log);
+        evidence["rejected_step_fraction"] = json!(collapse_rejected_step_fraction(log, &stats)?);
+        evidence["statistics"] = stats;
+        evidence["time_steps"] = json!({"saved_points":0,"saved_steps":0,"reached_seconds":null,"smallest_steps":[],"error":"no transient timepoints"});
+        let startup =
+            Err::<Value, _>("operating point failed before the first transient point".to_string());
+        evidence["startup"] = json!(startup);
+        evidence["hold_voltage_at_20_ms"] = json!({"Err":"no transient timepoints"});
+        note::write_json(&out.join("collapse.json"), &evidence)?;
+        return Ok(Some(StudyRun {
+            startup,
+            measured: Err(evidence["diagnostic"]
+                .as_str()
+                .ok_or("missing diagnostic")?
+                .into()),
+            cpu_seconds: cpu,
+            timed_out: false,
+            collapsed: true,
+        }));
+    }
     let mut plots = plugin_kit_spice::parse_raw(
         &std::fs::read(out.join("plot0.raw")).map_err(|e| e.to_string())?,
     )
@@ -877,6 +986,28 @@ pub fn rejected_step_fraction(statistics: &Value) -> Result<f64, String> {
     Ok(rejected / (accepted + rejected))
 }
 
+/// Zero accepted points are valid accounting only for the exact recorded
+/// initial-timepoint collapse, with zero transient iterations and timepoints.
+pub fn collapse_rejected_step_fraction(log: &str, statistics: &Value) -> Result<f64, String> {
+    if collapse_diagnostic(log)?.is_some_and(|v| v["initial_timepoint"] == true) {
+        let rejected = statistics["Rejected timepoints"]
+            .as_f64()
+            .ok_or("missing rejected steps")?;
+        if statistics["Accepted timepoints"] != 0.
+            || statistics["Transient timepoints"] != 0.
+            || statistics["Transient iterations"] != 0.
+            || !rejected.is_finite()
+            || rejected <= 0.
+            || rejected.fract() != 0.
+        {
+            return Err("invalid initial collapse accounting".into());
+        }
+        Ok(1.)
+    } else {
+        rejected_step_fraction(statistics)
+    }
+}
+
 fn evaluate(
     plot: &Plot,
     case: Case,
@@ -909,7 +1040,7 @@ pub fn retained(
     options: SolverOptions,
     out: &Path,
 ) -> Result<StudyRun, String> {
-    let info: Value = serde_json::from_str(
+    let mut info: Value = serde_json::from_str(
         &std::fs::read_to_string(out.join("settings.json")).map_err(|e| e.to_string())?,
     )
     .map_err(|e| e.to_string())?;
@@ -962,6 +1093,19 @@ pub fn retained(
         return Err("invalid CPU cost".into());
     }
     if let Some(run) = collapsed_run(&log, case, options, out, cpu)? {
+        if info["status"] == "running" {
+            let (status, child_cpu) = child_accounting(out)?;
+            info["status"] = json!("collapse");
+            info["statistics"] = stats;
+            info["child_exit_status"] = json!(status);
+            info["child_cpu_seconds"] = json!(child_cpu);
+            info["operating_point"] = json!(voice::validate_log(&log));
+            info["collapse"] = collapse_diagnostic(&log)?.ok_or("missing collapse")?;
+            info["rejected_step_fraction"] =
+                json!(collapse_rejected_step_fraction(&log, &info["statistics"])?);
+            info["recovered_after_recorder_interruption"] = json!(true);
+            note::write_json(&out.join("settings.json"), &info)?;
+        }
         return Ok(run);
     }
     voice::validate_log(&log)?;
@@ -975,6 +1119,29 @@ pub fn retained(
     }
     eprintln!("Reusing {}", out.display());
     evaluate(&plots.remove(0), case, options, out, cpu)
+}
+
+fn child_accounting(out: &Path) -> Result<(i32, f64), String> {
+    let status = std::fs::read_to_string(out.join("child-status.txt"))
+        .map_err(|e| e.to_string())?
+        .trim()
+        .parse::<i32>()
+        .map_err(|e| e.to_string())?;
+    let accounting =
+        std::fs::read_to_string(out.join("child-cpu.txt")).map_err(|e| e.to_string())?;
+    let cpu: f64 = accounting
+        .lines()
+        .last()
+        .ok_or("missing child CPU")?
+        .split_whitespace()
+        .map(|s| s.parse::<f64>().map_err(|e| e.to_string()))
+        .collect::<Result<Vec<_>, _>>()?
+        .iter()
+        .sum();
+    if !cpu.is_finite() || cpu <= 0. {
+        return Err("invalid child CPU".into());
+    }
+    Ok((status, cpu))
 }
 
 pub fn run(
@@ -1034,25 +1201,7 @@ pub fn run(
         Err(error) => info["rejected_step_fraction_error"] = json!(error),
     }
     info["operating_point"] = json!(voice::validate_log(&log));
-    let status: i32 = std::fs::read_to_string(out.join("child-status.txt"))
-        .map_err(|e| e.to_string())?
-        .trim()
-        .parse()
-        .map_err(|e: std::num::ParseIntError| e.to_string())?;
-    let accounting =
-        std::fs::read_to_string(out.join("child-cpu.txt")).map_err(|e| e.to_string())?;
-    let cpu: f64 = accounting
-        .lines()
-        .last()
-        .ok_or("missing child CPU")?
-        .split_whitespace()
-        .map(|s| s.parse::<f64>().map_err(|e| e.to_string()))
-        .collect::<Result<Vec<_>, _>>()?
-        .iter()
-        .sum();
-    if !cpu.is_finite() || cpu <= 0. {
-        return Err("invalid child CPU".into());
-    }
+    let (status, cpu) = child_accounting(out)?;
     info["child_cpu_seconds"] = json!(cpu);
     info["child_exit_status"] = json!(status);
     if cpu_limit_reached(status, cpu, CPU_LIMIT, &log) {
@@ -1066,11 +1215,27 @@ pub fn run(
             collapsed: false,
         });
     }
-    if result.is_err()
-        && let Some(run) = collapsed_run(&log, case, options, out, cpu)?
-    {
+    let collapsed = if result.is_err() {
+        match collapsed_run(&log, case, options, out, cpu) {
+            Ok(run) => run,
+            Err(error) => {
+                info["status"] = json!("simulator-failure");
+                info["error"] = json!(error);
+                note::write_json(&out.join("settings.json"), &info)?;
+                return Err(error);
+            }
+        }
+    } else {
+        None
+    };
+    if let Some(run) = collapsed {
         info["status"] = json!("collapse");
         info["collapse"] = collapse_diagnostic(&log)?.ok_or("missing collapse")?;
+        info["rejected_step_fraction"] =
+            json!(collapse_rejected_step_fraction(&log, &info["statistics"])?);
+        info.as_object_mut()
+            .ok_or("run metadata object")?
+            .remove("rejected_step_fraction_error");
         info["partial_time_steps"] = serde_json::from_str::<Value>(
             &std::fs::read_to_string(out.join("collapse.json")).map_err(|e| e.to_string())?,
         )

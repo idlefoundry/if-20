@@ -51,7 +51,7 @@ def main():
             reused += bool(info.get('retained_source_directory'))
             stats = info.get('statistics', {})
             steps = info.get('time_steps', info.get('partial_time_steps', collapse.get('time_steps', {})))
-            minimum = steps.get('smallest_steps', [{}])[0].get('step_seconds')
+            minimum = (steps.get('smallest_steps') or [{}])[0].get('step_seconds')
             op = collapse.get('operating_point_stage', info.get('operating_point', {}).get('Ok'))
             if not op:
                 log_path = ROOT/f'{label}-{case}'/'ngspice.log'
@@ -77,7 +77,7 @@ def main():
                 check = m.get('output_period_check') or {}
                 absolute.append([label, NAMES[j], *[n(p, 9, 1000) for p in m['vco_periods_seconds']], n(m['output_period_seconds'], 9, 1000), n(check.get('frequency_hz')), n(check.get('frequency_over_vco1')), *[n(m['envelope'][k], 9, 1000) for k in ENV]])
             if collapse:
-                failures.append([label, NAMES[j], n(collapse['time_seconds'], 9, 1000), collapse['element'], n(steps.get('reached_seconds'), 9, 1000), n(collapse['attempted_step_seconds'], 21)])
+                failures.append([label, NAMES[j], 'Initial timepoint' if collapse.get('initial_timepoint') else n(collapse['time_seconds'], 9, 1000), collapse['element'], n(steps.get('reached_seconds'), 9, 1000), n(collapse['attempted_step_seconds'], 21)])
     report = '''# D33 convergence study
 
 All runs use the unchanged D32 cards and the same thirteen connected sections,
@@ -92,9 +92,14 @@ accounting after a CPU limit is unavailable, never inferred as zero.
 
 A collapse is a rung result under D33. Its exact log, element, time, attempted
 and saved steps, cost and counters are recorded and excluded from selection.
-The strict note gate still rejects it. The study classifier removes exactly
-one collapse line and its abort marker before validating the other log lines;
-extra errors, singular matrices, NaN and incomplete homotopy are rejected.
+The strict note gate still rejects it. For a collapse after a completed operating point, the study classifier
+removes exactly one collapse line and its abort before validating other lines.
+The initial-timepoint form records the exact failed homotopy, zero data rows,
+abort and resulting unavailable-vector/write diagnostics as a failed rung.
+It requires zero accepted points, iterations and transient timepoints, positive
+integer rejected points and no rawfile. Its rejected fraction is 100 percent,
+with no saved or attempted step claimed. Every additional diagnostic or NaN
+is rejected. The note gate accepts neither form.
 No circuit remedy, altered start, part, card or trim is tried.
 
 The previous key is held from 0 to 20 ms and released over 10 us. The new key
