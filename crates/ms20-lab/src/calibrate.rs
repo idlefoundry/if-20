@@ -159,6 +159,33 @@ pub struct Frequency {
     pub period_spread: f64,
     pub swing_volts: f64,
     pub window_seconds: [f64; 2],
+    pub crossing_method: String,
+}
+
+fn schmitt_crossings(time: &[f64], y: &[f64], low: f64, high: f64) -> Vec<f64> {
+    let mut armed = false;
+    let mut crossings = Vec::new();
+    for i in 1..time.len() {
+        if y[i - 1] <= low {
+            armed = true;
+        }
+        if armed && y[i - 1] < high && y[i] >= high {
+            crossings.push(
+                time[i - 1] + (time[i] - time[i - 1]) * (high - y[i - 1]) / (y[i] - y[i - 1]),
+            );
+            armed = false;
+        }
+    }
+    crossings
+}
+
+fn period_statistics(c: &[f64]) -> (f64, f64) {
+    let period = (c[c.len() - 1] - c[0]) / (c.len() - 1) as f64;
+    let spread = c
+        .windows(2)
+        .map(|w| ((w[1] - w[0]) / period - 1.0).abs())
+        .fold(0.0, f64::max);
+    (period, spread)
 }
 
 /// Period over at least twenty complete cycles of the native output trace.
@@ -188,7 +215,17 @@ pub fn frequency(plot: &Plot, start: f64, end: f64) -> Result<Frequency, String>
     if !swing.is_finite() || swing < 1e-6 {
         return Err(format!("silent calibration output; swing {swing} V"));
     }
-    let c = plugin_kit_spice::crossings(t, y, (lo + hi) / 2.0, true);
+    let mut c = plugin_kit_spice::crossings(t, y, (lo + hi) / 2.0, true);
+    let dominant = schmitt_crossings(t, y, lo + swing * 0.25, lo + swing * 0.75);
+    let mut crossing_method = "midpoint";
+    if c.len() > dominant.len() + 1 || (c.len() > MIN_CYCLES && period_statistics(&c).1 > 0.001) {
+        // The low-C main output has a small secondary lobe that crosses its
+        // midpoint, but never reaches the upper quarter of its full excursion.
+        // A Schmitt crossing identifies the dominant lobe once per period.
+        // The same twenty-cycle and 0.1 percent gates apply to these crossings.
+        c = dominant;
+        crossing_method = "Schmitt 25/75 percent";
+    }
     if c.len() <= MIN_CYCLES {
         return Err(format!(
             "main output has {} complete cycles, need {MIN_CYCLES}",
@@ -196,11 +233,7 @@ pub fn frequency(plot: &Plot, start: f64, end: f64) -> Result<Frequency, String>
         ));
     }
     let cycles = c.len() - 1;
-    let period = (c[cycles] - c[0]) / cycles as f64;
-    let spread = c
-        .windows(2)
-        .map(|w| ((w[1] - w[0]) / period - 1.0).abs())
-        .fold(0.0, f64::max);
+    let (period, spread) = period_statistics(&c);
     if !period.is_finite() || period <= 0.0 || !spread.is_finite() || spread > 0.001 {
         return Err(format!("main output is not steady: period spread {spread}"));
     }
@@ -210,6 +243,7 @@ pub fn frequency(plot: &Plot, start: f64, end: f64) -> Result<Frequency, String>
         period_spread: spread,
         swing_volts: swing,
         window_seconds: [c[0], c[cycles]],
+        crossing_method: crossing_method.into(),
     })
 }
 

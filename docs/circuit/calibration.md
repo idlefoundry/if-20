@@ -128,6 +128,13 @@ The period window ends at the validated trace's actual final timestamp: the
 lab's twelve-place scientific time formatting rounded one requested endpoint
 down by 2.85 × 10⁻¹⁴ s. Complete voice coverage retains its existing 1 ps bound;
 no shortened note is accepted to work around the rounding.
+At 32′ the main output has a secondary lobe that crosses its midpoint twice
+per fundamental period. The raw midpoint intervals alternate near 8.103 ms
+and 22.264 ms, despite a steady 30.367 ms VCO period and settled EG2. If
+midpoint crossings outnumber dominant-lobe crossings, or fail the period
+spread check, a Schmitt crossing arms below 25 percent of the full excursion
+and fires above 75 percent. The twenty-cycle and 0.1 percent checks still
+apply. The measurement records which crossing method was used.
 Missing tools, vectors, time coverage, coarse steps, NaN, silence and too few
 cycles fail. Keyboard step 7-3b follows successive halving, as 7-3c requires,
 instead of the conflicting C-2/C-4 wording described in carryover question 7.
@@ -200,10 +207,14 @@ adjustments meet ±1 Hz.
 The original executable was stopped at its first 32′ probe after both filter
 adjustments completed, because its 50 ms lead-in could not satisfy ten previous
 cycles at that scale. Only the worker's verified ngspice child was terminated.
-The updated ordered run reuses the completed adjustment traces and extends
-that lead-in; confirming the unchanged pass and checking scales remain pending.
+The updated ordered run confirms unchanged positions in its second pass.
+Its first scale check measures VCO1 C-1 at 32′ at 32.931327 Hz over 23 cycles,
+or +12.034810 cents against 32.703196 Hz. This exceeds ±10 cents, so the
+first endpoint-only trim pair is rejected. Checking whether the low/null
+adjustment can satisfy both the 8′ and lowest-scale tolerances is in progress.
 
 `calibration_period_requires_twenty_steady_output_cycles_and_valid_complete_data`,
+`calibration_output_period_rejects_secondary_lobe_crossings_without_relaxing_steadiness`,
 `electrical_trim_solver_fails_closed_and_finds_a_bracketed_target`,
 `calibration_selects_the_existing_contact_without_changing_voice_parts_or_solver`
 and `calibration_requires_the_tool_even_with_a_populated_cache` pass. These

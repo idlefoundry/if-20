@@ -1,8 +1,7 @@
 The calibration run is still in progress on omarchy, on branch w/calibration.
 Its current log is target/calibration-full-replay.log, its measurements are under
 target/calibration-full/measurements.jsonl and its rawfiles are in that
-directory's hashed cache. The result file is written at the end of each pass;
-until then it can describe the preceding attempt. No factory defaults are adopted.
+directory's hashed cache. The first candidate is rejected; no defaults are adopted.
 
 The worker added the manual's panel settings, electrical screw mapping, full
 voice note benches, secant/bisection adjustments and a slow ignored test that
@@ -28,13 +27,13 @@ Both VCOs pass every C at 8 feet after the first ordered pitch/keyboard pass;
 the largest errors are +1.353111 cents for VCO1 and +1.217848 for VCO2.
 The keyboard screws remain at 0.5; its largest error is 0.0960852 percent.
 Both filters pass: high-pass at 500.057970 Hz and low-pass at 500.055445 Hz.
-The worker stopped only its verified first 32-foot child to replace the short
-lead-in. The cached replay, other scales and confirming pass remain pending.
-Section 7-1 cites power.md. No candidate is adopted.
+The corrected replay confirms unchanged trims on pass two. Its first 32-foot
+check is +12.034810 cents sharp after rejecting secondary-lobe midpoint crossings.
+The worker is solving both low-key tolerances together. Section 7-1 cites power.md.
 
 The debug workspace suite passed with REQUIRE_NGSPICE=1: 83 passed and one
 ignored. Formatting and workspace Clippy with warnings denied passed. The added
 timestamp regression also passes; the calibration suite has five passed tests
-and one ignored slow re-derivation. The slow test has not been run yet.
+and one ignored slow re-derivation. Six calibration tests now pass; the slow test is pending.
 All builds use a separate target directory, four Cargo jobs and idle I/O;
 all simulations use the kit's slots and timing lock at nice 19.

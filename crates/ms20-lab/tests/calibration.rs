@@ -47,6 +47,25 @@ fn calibration_period_requires_twenty_steady_output_cycles_and_valid_complete_da
 }
 
 #[test]
+fn calibration_output_period_rejects_secondary_lobe_crossings_without_relaxing_steadiness() {
+    let mut plot = signal();
+    plot.real[1] = plot.real[0]
+        .iter()
+        .map(|t| {
+            let phase = 2.0 * std::f64::consts::PI * 500.0 * t;
+            phase.sin() + 0.8 * (2.0 * phase).sin()
+        })
+        .collect();
+    let f = calibrate::frequency(&plot, 0.0, 0.06).expect("one dominant lobe per period");
+    assert!((f.hz - 500.0).abs() < 1e-8 && f.cycles >= 20);
+    assert_eq!(f.crossing_method, "Schmitt 25/75 percent");
+    for t in &mut plot.real[0] {
+        *t += 5e-6 * ((std::f64::consts::PI * 500.0 * *t).cos() - 1.0);
+    }
+    assert!(calibrate::frequency(&plot, 0.0, 0.06).is_err());
+}
+
+#[test]
 fn calibration_uses_the_validated_serialized_end_time_and_still_rejects_short_notes() {
     let mut plot = signal();
     for name in ms20_lab::voice::SAVED {
