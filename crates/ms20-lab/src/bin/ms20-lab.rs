@@ -53,6 +53,27 @@ fn execute() -> Result<(), String> {
         ["note-prefix", out] => ms20_lab::note::prefix(std::path::Path::new(out))?,
         ["note", out] => ms20_lab::note::execute(std::path::Path::new(out))?,
         ["note-analyse", out] => ms20_lab::note::analyse(std::path::Path::new(out))?,
+        ["calibration-sample", procedure, key, nominal, out] => {
+            use ms20_lab::calibrate::{self, Procedure};
+            let procedure = match *procedure {
+                "one" => Procedure::One,
+                "two" => Procedure::Two,
+                "keyboard" => Procedure::Keyboard,
+                "hp" => Procedure::HighPass,
+                "lp" => Procedure::LowPass,
+                _ => return Err("unknown calibration procedure".into()),
+            };
+            let ng = plugin_kit_spice::Ngspice::find().map_err(|e| e.to_string())?;
+            let p = calibrate::panel(procedure);
+            let key = key.parse().map_err(|e: std::num::ParseIntError| e.to_string())?;
+            let root = std::path::Path::new(out);
+            if procedure == Procedure::Keyboard {
+                println!("{}", calibrate::keyboard_voltage(&ng, &p, &Trims::default(), key, root)?);
+            } else {
+                let nominal = nominal.parse().map_err(|e: std::num::ParseFloatError| e.to_string())?;
+                println!("{}", serde_json::to_string_pretty(&calibrate::measure(&ng, &p, &Trims::default(), key, nominal, root)?).map_err(|e| e.to_string())?);
+            }
+        }
         ["power"] => {
             let ng = plugin_kit_spice::Ngspice::find().map_err(|e| e.to_string())?;
             let root = std::env::var_os("MS20_POWER_CACHE")

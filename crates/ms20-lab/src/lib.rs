@@ -12,5 +12,6 @@ pub mod note;
 pub mod pitch;
 
 pub mod aux;
+pub mod calibrate;
 pub mod esp;
 pub mod voice;
