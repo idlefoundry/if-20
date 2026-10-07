@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-10-06 23:29.
+Updated 2026-10-06 23:42.
 
 ## The plan
 
@@ -22,7 +22,7 @@ Updated 2026-10-06 23:29.
 | Task | Branch | Worktree | PID | Session | State |
 |---|---|---|---|---|---|
 | voice-first-run (`docs/work/voice-first-run.md`, re-briefs `voice-first-run-rebrief.md`, `-rebrief-2.md`) | `w/voice-first-run` | `~/Code/ms20-circuit-w-voice-first-run` | 289451 | `01a1143c-b455-72b1-abc0-59efcb768698` | resumed 23:28 (unit `ms20-w-voice-first-run-3`). Found: the `.ic` on the modulation generator's integrator output disagrees with the op-amp macro's internal state and jumps 17 V in 20 ns at release, collapsing the time step (the 21 ns failure). Now: no `.ic`, a kick per oscillator, cost measured on 50 ms, then 1.0 s |
-| devices (`docs/work/devices.md`) | `w/devices` | `~/Code/ms20-circuit-w-devices` | 285909 | `01a11455-1c85-7bd0-ac10-4d6d3a81675f` | finished 23:25 (25 tests); sent back 23:26 (unit `ms20-w-devices-2`): six checks took their target from the model's own field (the 4558's slew doubled still passed) |
+| power (`docs/work/power.md`) | `w/power` | `~/Code/ms20-circuit-w-power` | 340399 | `01a11473-3592-7c12-8add-b50b54f3088c` | started 23:41 (unit `ms20-w-power`): the typed shape from the TR-808, the supply as its first section, run as a block under the voice's rail currents |
 
 Workers run as systemd user services (`systemctl --user status ms20-w-<task>`), `Nice=19` and
 idle I/O, so they outlive the lead's session: the first two, started from the session with
@@ -41,6 +41,8 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
   fetch script failing closed (checked by the lead: exit 0 valid, exit 1 altered or missing), the
   drawing map confirmed from the scan's title blocks, the carry-over audit of eighteen blocks
   (`docs/circuit/carryover.md`). Decisions D11 to D14 follow from it.
+- `w/devices`, merged 23:40: the device models from their sheets with 25 tests that fail when a
+  model leaves its sheet (D15). The blocks still use the archive's cards until switched.
 
 ## Next
 
@@ -53,4 +55,5 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Waiting on the owner
 
-- Nothing.
+- Two data-sheet downloads for the Korg35's transistors (2SC1623, 2SA812), to ask at the next
+  milestone report.
