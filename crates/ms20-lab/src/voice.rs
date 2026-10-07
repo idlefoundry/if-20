@@ -147,12 +147,12 @@ pub fn deck_for_duration(setup: &Setup, duration: f64) -> Result<String, String>
         || !setup.key_on_seconds.is_finite()
         || setup.key_on_seconds <= PREVIOUS_NOTE_RELEASED + 1e-3
         || !setup.key_duration_seconds.is_finite()
-        || setup.key_duration_seconds != 0.5
+        || setup.key_duration_seconds <= 0.05
         || setup.vco_kick_seconds.iter().flatten().any(|t| {
             !t.is_finite() || *t <= PREVIOUS_NOTE_RELEASED || *t + 30e-6 >= setup.key_on_seconds
         })
     {
-        return Err("voice bench requires key 24, settling, and a 0.5 s hold".into());
+        return Err("voice bench requires key 24, settling, and a hold longer than 50 ms".into());
     }
     let mut s = format!("MS-20 typed connected plain voice\n.temp 25\n{OPTIONS}\n");
     s.push_str(&models::library());
@@ -212,8 +212,12 @@ pub fn deck_for_duration(setup: &Setup, duration: f64) -> Result<String, String>
 }
 
 pub fn validate(plot: &Plot, duration: f64) -> Result<(), String> {
+    validate_with_step(plot, duration, 2e-6)
+}
+
+pub fn validate_with_step(plot: &Plot, duration: f64, maximum_step: f64) -> Result<(), String> {
     power::validate_plots(std::slice::from_ref(plot), 1)?;
-    audio::validate(plot, duration)?;
+    audio::validate_with_step(plot, duration, maximum_step)?;
     for name in SAVED {
         plot.get(name)
             .ok_or_else(|| format!("missing voice vector {name}"))?;
@@ -382,6 +386,25 @@ pub fn run(
     work: &Path,
     cpu_seconds: u64,
 ) -> Result<Plot, String> {
+    run_deck(
+        ng,
+        &deck_for_duration(setup, duration)?,
+        duration,
+        2e-6,
+        work,
+        cpu_seconds,
+    )
+}
+
+/// A convergence deck changes only the stated panel, key timing and solver settings.
+pub fn run_deck(
+    ng: &Ngspice,
+    deck: &str,
+    duration: f64,
+    maximum_step: f64,
+    work: &Path,
+    cpu_seconds: u64,
+) -> Result<Plot, String> {
     if ng.version != plugin_kit_spice::REFERENCE {
         return Err("voice requires ngspice 47".into());
     }
@@ -389,8 +412,12 @@ pub fn run(
         return Err("invalid voice duration".into());
     }
     let ng = bounded(ng, work, cpu_seconds)?;
-    let analysis = format!("tran 2u {duration:.12e} 0 2u\nrusage all");
-    let result = ng.run(&deck_for_duration(setup, duration)?, &[&analysis], work);
+    if !maximum_step.is_finite() || maximum_step <= 0.0 {
+        return Err("invalid maximum step".into());
+    }
+    let analysis =
+        format!("tran {maximum_step:.12e} {duration:.12e} 0 {maximum_step:.12e}\nrusage all");
+    let result = ng.run(deck, &[&analysis], work);
     let log = std::fs::read_to_string(work.join("ngspice.log")).map_err(|e| e.to_string())?;
     let path = validate_log(&log)?;
     let mut plots = match result {
@@ -415,7 +442,7 @@ pub fn run(
         return Err("missing or extra voice transient".into());
     }
     let plot = plots.remove(0);
-    validate(&plot, duration)?;
+    validate_with_step(&plot, duration, maximum_step)?;
     Ok(plot)
 }
 

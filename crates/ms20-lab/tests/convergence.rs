@@ -1,0 +1,185 @@
+use ms20_lab::{
+    audio,
+    convergence::{self, Case, LADDER},
+    voice,
+};
+
+fn waveform(frequency: f64, phase: f64, amplitude: f64) -> Vec<f32> {
+    (0..48_000)
+        .map(|i| {
+            let angle =
+                std::f64::consts::TAU * frequency * i as f64 / f64::from(audio::RATE) + phase;
+            (amplitude
+                * (1..=10)
+                    .map(|h| (h as f64 * angle).sin() / h as f64)
+                    .sum::<f64>()) as f32
+        })
+        .collect()
+}
+
+#[test]
+fn study_cases_keep_the_connected_voice_and_d28_start() {
+    for case in Case::ALL {
+        let setup = case.setup();
+        let deck = convergence::deck(case, LADDER[0]).expect("deck");
+        assert_eq!(voice::sections(&[]).expect("sections").len(), 13);
+        assert!(deck.contains("v_note_key key_pressed 0 PWL(0 5 20m 5 20.01m 0"));
+        assert!(!deck.contains(".ic ") && !deck.contains("uic") && !deck.contains("kick"));
+        assert_eq!(setup.key_duration_seconds, 0.12);
+        assert!(setup.key_on_seconds > voice::PREVIOUS_NOTE_RELEASED);
+    }
+    let setup = Case::LowPassOscillation.setup();
+    assert_eq!(
+        (setup.panel.low_pass.peak, setup.panel.low_pass.cutoff),
+        (1., 0.5)
+    );
+    assert_eq!((setup.panel.mixer_one, setup.panel.mixer_two), (0., 0.));
+    let setup = Case::Bright.setup();
+    assert_eq!((setup.panel.range_one, setup.panel.range_two), (1, 1));
+}
+
+#[test]
+fn harmonic_measurement_recovers_ten_independent_known_levels() {
+    let samples = waveform(500., 0.2, 1.);
+    let levels = convergence::harmonics(&samples, 0.13, 500.).expect("harmonics");
+    for (h, level) in levels.iter().enumerate() {
+        assert!(
+            (level + 20. * ((h + 1) as f64).log10()).abs() < 0.001,
+            "harmonic {}: {level}",
+            h + 1
+        );
+    }
+}
+
+#[test]
+fn period_alignment_removes_frequency_and_phase_but_preserves_amplitude_error() {
+    let reference = waveform(500., 0., 1.);
+    let candidate = waveform(500.001, 0.2, 1.);
+    let (db, scale, _) =
+        convergence::aligned_residual(&reference, &candidate, 0.13, 0.185, 1. / 500., 1. / 500.001)
+            .expect("aligned");
+    assert!(db < -80., "residual {db}");
+    assert!((scale - 500. / 500.001).abs() < 1e-12);
+    let louder = waveform(500., 0., 1.01);
+    let (db, _, _) =
+        convergence::aligned_residual(&reference, &louder, 0.13, 0.185, 1. / 500., 1. / 500.)
+            .expect("amplitude error");
+    assert!((db + 40.).abs() < 0.001, "amplitude residual {db}");
+}
+
+#[test]
+fn convergence_measurements_reject_nan_short_missing_and_invalid_inputs() {
+    let samples = waveform(500., 0., 1.);
+    let mut bad = samples.clone();
+    bad[500] = f32::NAN;
+    assert!(convergence::harmonics(&bad, 0.13, 500.).is_err());
+    assert!(convergence::harmonics(&samples[..1000], 0.13, 500.).is_err());
+    assert!(convergence::harmonics(&samples, 0.13, f64::NAN).is_err());
+    assert!(convergence::aligned_residual(&samples, &bad, 0.13, 0.185, 0.002, 0.002).is_err());
+    assert!(
+        convergence::aligned_residual(&samples, &samples[..1000], 0.13, 0.185, 0.002, 0.002)
+            .is_err()
+    );
+    assert!(
+        convergence::aligned_residual(&samples, &samples, 0.13, 0.185, f64::NAN, 0.002).is_err()
+    );
+    assert!(convergence::aligned_residual(&samples, &samples, 0.13, 0.131, 0.002, 0.002).is_err());
+    assert!(
+        convergence::aligned_residual(&vec![0.; 48_000], &samples, 0.13, 0.185, 0.002, 0.002)
+            .is_err()
+    );
+    let mut options = LADDER[0];
+    options.reltol = f64::NAN;
+    assert!(options.statement().is_err());
+    let mut names = vec!["time".into()];
+    names.extend(voice::SAVED.iter().map(|s| format!("v({s})")));
+    let time: Vec<_> = (0..=75_000).map(|i| i as f64 * 4e-6).collect();
+    let mut real = vec![time];
+    real.extend(voice::SAVED.iter().map(|s| {
+        vec![
+            match *s {
+                "vp" => 15.,
+                "vn" => -15.,
+                "raw" => 18.,
+                _ => 0.,
+            };
+            75_001
+        ]
+    }));
+    let plot = plugin_kit_spice::Plot {
+        name: "guards".into(),
+        names,
+        real,
+        complex: vec![],
+    };
+    assert!(voice::validate_with_step(&plot, 0.3, 4e-6).is_ok());
+    assert!(voice::validate_with_step(&plot, 0.3, 2e-6).is_err());
+    assert!(
+        convergence::measure(&plot, Case::Plain, LADDER[0]).is_err(),
+        "stopped oscillators"
+    );
+    let mut bad = plot.clone();
+    bad.real[3][100] = f64::NAN;
+    assert!(convergence::measure(&bad, Case::Plain, LADDER[0]).is_err());
+    let mut bad = plot.clone();
+    bad.real[3].pop();
+    assert!(convergence::measure(&bad, Case::Plain, LADDER[0]).is_err());
+    let mut bad = plot.clone();
+    bad.names[3] = "missing".into();
+    assert!(convergence::measure(&bad, Case::Plain, LADDER[0]).is_err());
+    let mut bad = plot;
+    for v in &mut bad.real {
+        v.truncate(1000);
+    }
+    assert!(convergence::measure(&bad, Case::Plain, LADDER[0]).is_err());
+    assert!(audio::validate_with_step(&bad, 0.3, f64::NAN).is_err());
+}
+
+#[test]
+fn comparisons_enforce_each_target_and_reject_invalid_measures() {
+    let samples = waveform(500., 0., 1.);
+    let measures = convergence::Measures {
+        vco_periods_seconds: [0.002; 2],
+        filter_period_seconds: None,
+        output_primary_period_seconds: 0.002,
+        envelope: serde_json::json!({"attack_10_to_90_seconds":0.003,"decay_to_within_10_percent_of_sustain_seconds":0.05,"release_90_to_10_seconds":0.002}),
+        harmonics_db_volts: convergence::harmonics(&samples, 0.13, 500.).expect("levels"),
+    };
+    let reference = (measures, samples);
+    assert!(
+        convergence::compare(&reference, &reference, Case::Plain)
+            .expect("self")
+            .meets_reference_targets
+    );
+    for changed in 0..4 {
+        let mut candidate = reference.clone();
+        match changed {
+            0 => candidate.0.vco_periods_seconds[1] *= 1.00002,
+            1 => candidate.0.envelope["attack_10_to_90_seconds"] = serde_json::json!(0.003006),
+            2 => candidate.0.harmonics_db_volts[9] += 0.2,
+            _ => {
+                for v in &mut candidate.1 {
+                    *v *= 1.01;
+                }
+            }
+        }
+        assert!(
+            !convergence::compare(&reference, &candidate, Case::Plain)
+                .expect("changed")
+                .meets_reference_targets,
+            "target {changed}"
+        );
+    }
+    let mut candidate = reference.clone();
+    candidate.0.vco_periods_seconds[0] = f64::NAN;
+    assert!(convergence::compare(&reference, &candidate, Case::Plain).is_err());
+    let mut candidate = reference.clone();
+    candidate.0.harmonics_db_volts[0] = f64::NAN;
+    assert!(convergence::compare(&reference, &candidate, Case::Plain).is_err());
+    let mut candidate = reference.clone();
+    candidate.1.truncate(1000);
+    assert!(convergence::compare(&reference, &candidate, Case::Plain).is_err());
+    let mut candidate = reference.clone();
+    candidate.0.envelope = serde_json::json!({});
+    assert!(convergence::compare(&reference, &candidate, Case::Plain).is_err());
+}

@@ -52,6 +52,7 @@ fn execute() -> Result<(), String> {
         ["power-netlist"] => print!("{}", power::netlist(power::Setup::default())?),
         ["note-prefix", out] => ms20_lab::note::prefix(std::path::Path::new(out))?,
         ["note", out] => ms20_lab::note::execute(std::path::Path::new(out))?,
+        ["convergence", out] => ms20_lab::convergence::execute(std::path::Path::new(out))?,
         ["note-analyse", out] => ms20_lab::note::analyse(std::path::Path::new(out))?,
         ["isolate", out] => ms20_lab::isolate::execute(std::path::Path::new(out))?,
         ["power"] => {
@@ -78,7 +79,7 @@ fn execute() -> Result<(), String> {
                 serde_json::to_string_pretty(&results).map_err(|e| e.to_string())?
             );
         }
-        _ => return Err("usage: ms20-lab parts <section> | power-netlist | power | esp | esp-converter <Hz> | note <new-out-dir> | note-prefix <new-out-dir> | note-analyse <out-dir> | isolate <new-out-dir>".into()),
+        _ => return Err("usage: ms20-lab parts <section> | power-netlist | power | esp | esp-converter <Hz> | note <new-out-dir> | note-prefix <new-out-dir> | note-analyse <out-dir> | convergence <new-out-dir> | isolate <new-out-dir>".into()),
     }
     Ok(())
 }

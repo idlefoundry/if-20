@@ -12,6 +12,7 @@ pub mod note;
 pub mod pitch;
 
 pub mod aux;
+pub mod convergence;
 pub mod esp;
 pub mod isolate;
 pub mod voice;
