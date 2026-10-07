@@ -122,6 +122,23 @@ fn electrical_trim_solver_fails_closed_and_finds_a_bracketed_target() {
 }
 
 #[test]
+fn joint_trim_solver_handles_coupled_constraints_and_complete_travel() {
+    let position = [0.5, 0.5];
+    let slopes = [[2.0, 1.0], [1.0, -2.0], [1.0, 1.0]];
+    let errors = [-0.5, 0.0, -0.3];
+    let (x, worst) = calibrate::joint_step(position, &errors, &slopes).expect("joint solve");
+    assert!(worst < 0.02);
+    for (e, s) in errors.iter().zip(slopes) {
+        assert!((e + s[0] * (x[0] - 0.5) + s[1] * (x[1] - 0.5)).abs() <= worst + 1e-10);
+    }
+    let (x, worst) = calibrate::joint_step(position, &[3.0, 3.0], &[[1.0, 0.0], [0.0, 1.0]])
+        .expect("bounded finding");
+    assert_eq!(x, [0.0, 0.0]);
+    assert_eq!(worst, 2.5);
+    assert!(calibrate::joint_step(position, &[f64::NAN, 0.0], &[[1.0, 0.0], [0.0, 1.0]]).is_err());
+}
+
+#[test]
 fn calibration_selects_the_existing_contact_without_changing_voice_parts_or_solver() {
     let p = calibrate::panel(calibrate::Procedure::One);
     let deck = calibrate::deck(&p, &ms20_circuit::Trims::default(), 36).expect("deck");

@@ -252,9 +252,11 @@ pub fn measure(
         return Err("invalid nominal calibration frequency".into());
     }
     // At minimum DECAY the actual EG2 output still decays from about 5 V to
-    // its loaded 0.7 V sustain. Its measured tail distorts low-C output phase
-    // until about 300 ms. Allow that tail, then ten cycles, before measuring.
-    let start = key_on_seconds(p) + 0.30001 + (10.0 / nominal_hz).max(0.05);
+    // its loaded 0.7 V sustain. D28 also exercises the filters' startup from
+    // the acquired previous key: the revised cards' measured output grows
+    // through 600 ms. Allow 750 ms, then ten cycles; the unchanged period
+    // guard still decides whether the selected output window is steady.
+    let start = key_on_seconds(p) + 0.75001 + (10.0 / nominal_hz).max(0.05);
     let duration = start + 24.0 / nominal_hz;
     let plot = run(ng, p, trims, key, duration, root)?;
     frequency_from_note(&plot, start, duration)
@@ -436,6 +438,45 @@ fn measured(
     Ok(result)
 }
 
+/// Independent note measurements share the kit's global slots. Keep one of
+/// its four slots available, and serialize the report records after joining.
+fn measured_batch(
+    ng: &Ngspice,
+    root: &Path,
+    trims: &Trims,
+    inputs: &[(Panel, usize, f64)],
+) -> Result<Vec<Frequency>, String> {
+    let mut results = Vec::new();
+    for group in inputs.chunks(3) {
+        let readings = std::thread::scope(|scope| {
+            let jobs = group
+                .iter()
+                .map(|(p, key, target)| {
+                    scope.spawn(move || measure(ng, p, trims, *key, *target, &root.join("cache")))
+                })
+                .collect::<Vec<_>>();
+            jobs.into_iter()
+                .map(|job| {
+                    job.join()
+                        .map_err(|_| "calibration measurement thread panicked".to_owned())?
+                })
+                .collect::<Result<Vec<_>, String>>()
+        })?;
+        for ((p, key, target), result) in group.iter().zip(readings) {
+            event(
+                root,
+                json!({"panel":p,"trims":trims,"key":key,"nominal_hz":target,"frequency":result}),
+            )?;
+            eprintln!(
+                "key {key}, main output {:.9} Hz over {} cycles",
+                result.hz, result.cycles
+            );
+            results.push(result);
+        }
+    }
+    Ok(results)
+}
+
 fn voltage(ng: &Ngspice, root: &Path, trims: &Trims, key: usize) -> Result<f64, String> {
     let p = panel(Procedure::Keyboard);
     let volts = keyboard_voltage(ng, &p, trims, key, &root.join("cache"))?;
@@ -445,6 +486,204 @@ fn voltage(ng: &Ngspice, root: &Path, trims: &Trims, key: usize) -> Result<f64, 
     )?;
     eprintln!("key {key}, KBD CV OUT {volts:.12} V");
     Ok(volts)
+}
+
+/// Minimise the largest absolute, tolerance-normalised residual of a two-screw
+/// linearisation, including both screws' complete electrical travel.
+/// The optimum of this three-variable linear program is a vertex: enumerate
+/// triples of active residual/travel planes, rather than choosing one note.
+pub fn joint_step(
+    position: [f64; 2],
+    errors: &[f64],
+    slopes: &[[f64; 2]],
+) -> Result<([f64; 2], f64), String> {
+    if errors.len() < 2
+        || errors.len() != slopes.len()
+        || position
+            .iter()
+            .any(|x| !x.is_finite() || !(0.0..=1.0).contains(x))
+        || errors
+            .iter()
+            .chain(slopes.iter().flatten())
+            .any(|x| !x.is_finite())
+    {
+        return Err("invalid joint trim linearisation".into());
+    }
+    let mut planes = Vec::new();
+    for (&e, &[a, b]) in errors.iter().zip(slopes) {
+        planes.push([a, b, -1.0, -e]);
+        planes.push([-a, -b, -1.0, e]);
+    }
+    planes.extend([
+        [1.0, 0.0, 0.0, 1.0 - position[0]],
+        [-1.0, 0.0, 0.0, position[0]],
+        [0.0, 1.0, 0.0, 1.0 - position[1]],
+        [0.0, -1.0, 0.0, position[1]],
+        [0.0, 0.0, -1.0, 0.0],
+    ]);
+    let mut best: Option<[f64; 3]> = None;
+    for i in 0..planes.len() {
+        for j in i + 1..planes.len() {
+            for k in j + 1..planes.len() {
+                let mut m = [planes[i], planes[j], planes[k]];
+                let mut valid = true;
+                for c in 0..3 {
+                    let pivot = (c..3)
+                        .max_by(|&u, &v| m[u][c].abs().total_cmp(&m[v][c].abs()))
+                        .expect("pivot");
+                    m.swap(c, pivot);
+                    if m[c][c].abs() < 1e-12 {
+                        valid = false;
+                        break;
+                    }
+                    let scale = m[c][c];
+                    for v in &mut m[c][c..] {
+                        *v /= scale;
+                    }
+                    for r in 0..3 {
+                        if r == c {
+                            continue;
+                        }
+                        let scale = m[r][c];
+                        for q in c..4 {
+                            m[r][q] -= scale * m[c][q];
+                        }
+                    }
+                }
+                if !valid {
+                    continue;
+                }
+                let x = [m[0][3], m[1][3], m[2][3]];
+                // Roundoff allowance belongs only to algebraic feasibility;
+                // every accepted note is checked against the unchanged manual bound.
+                if x.iter().all(|v| v.is_finite())
+                    && planes
+                        .iter()
+                        .all(|p| p[0] * x[0] + p[1] * x[1] + p[2] * x[2] <= p[3] + 1e-9)
+                    && best.is_none_or(|b| x[2] < b[2])
+                {
+                    best = Some(x);
+                }
+            }
+        }
+    }
+    let x = best.ok_or("joint trim linear program has no bounded solution")?;
+    Ok((
+        [
+            (position[0] + x[0]).clamp(0.0, 1.0),
+            (position[1] + x[1]).clamp(0.0, 1.0),
+        ],
+        x[2].max(0.0),
+    ))
+}
+
+fn pitch_position(t: &Trims, procedure: Procedure) -> [f64; 2] {
+    if procedure == Procedure::One {
+        [t.one_pitch, t.one_null]
+    } else {
+        [t.two_pitch, t.two_null]
+    }
+}
+fn set_pitch_position(t: &mut Trims, procedure: Procedure, x: [f64; 2]) {
+    if procedure == Procedure::One {
+        t.one_pitch = x[0];
+        t.one_null = x[1];
+    } else {
+        t.two_pitch = x[0];
+        t.two_null = x[1];
+    }
+}
+fn scale_panel(procedure: Procedure, sections: usize) -> (Panel, f64) {
+    let mut p = panel(procedure);
+    let scale = if procedure == Procedure::One {
+        p.range_one = sections;
+        2.0 / sections as f64
+    } else {
+        p.range_two = sections;
+        4.0 / sections as f64
+    };
+    (p, scale)
+}
+fn constraint_errors(
+    ng: &Ngspice,
+    root: &Path,
+    trims: &Trims,
+    procedure: Procedure,
+    constraints: &[(usize, usize)],
+) -> Result<Vec<f64>, String> {
+    let inputs = constraints
+        .iter()
+        .map(|&(sections, key)| {
+            let (p, scale) = scale_panel(procedure, sections);
+            (p, key, LOW_C_HZ * 2.0_f64.powi((key / 12) as i32) * scale)
+        })
+        .collect::<Vec<_>>();
+    measured_batch(ng, root, trims, &inputs)?
+        .iter()
+        .zip(&inputs)
+        .zip(constraints)
+        .map(|((f, (_, _, target)), &(sections, _))| {
+            let (_, scale) = scale_panel(procedure, sections);
+            Ok(cents(f.hz, *target)?
+                / if scale == 1.0 {
+                    PITCH_CENTS
+                } else {
+                    SCALE_CENTS
+                })
+        })
+        .collect()
+}
+
+fn joint_pitch(
+    ng: &Ngspice,
+    root: &Path,
+    trims: &mut Trims,
+    procedure: Procedure,
+    adjustments: &mut Vec<Value>,
+) -> Result<(), String> {
+    let eight = if procedure == Procedure::One { 2 } else { 4 };
+    let mut constraints = vec![(eight, 0), (eight, 12), (eight, 24), (eight, 36), (8, 0)];
+    for repeat in 1..=8 {
+        let position = pitch_position(trims, procedure);
+        let errors = constraint_errors(ng, root, trims, procedure, &constraints)?;
+        if errors.iter().all(|e| e.abs() <= 1.0) {
+            let remaining = [8, 4, 2, 1]
+                .into_iter()
+                .flat_map(|sections| [0, 12, 24, 36].map(|key| (sections, key)))
+                .filter(|c| !constraints.contains(c))
+                .collect::<Vec<_>>();
+            let errors = constraint_errors(ng, root, trims, procedure, &remaining)?;
+            let failed = remaining
+                .into_iter()
+                .zip(errors)
+                .filter_map(|(c, e)| (e.abs() > 1.0).then_some(c))
+                .collect::<Vec<_>>();
+            if failed.is_empty() {
+                return Ok(());
+            }
+            constraints.extend(failed);
+            continue;
+        }
+        let mut slopes = vec![[0.0; 2]; errors.len()];
+        for screw in 0..2 {
+            let mut probe = *trims;
+            let mut x = position;
+            x[screw] += if x[screw] <= 0.95 { 0.05 } else { -0.05 };
+            set_pitch_position(&mut probe, procedure, x);
+            let response = constraint_errors(ng, root, &probe, procedure, &constraints)?;
+            for (i, (&e, &r)) in errors.iter().zip(&response).enumerate() {
+                slopes[i][screw] = (r - e) / (x[screw] - position[screw]);
+            }
+        }
+        let (next, predicted) = joint_step(position, &errors, &slopes)?;
+        adjustments.push(json!({"procedure":procedure,"joint_repeat":repeat,"constraints":constraints,"position":position,"normalised_errors":errors,"normalised_slopes":slopes,"next_position":next,"predicted_worst_normalised_error":predicted}));
+        save(root, "joint-progress.json", &json!(adjustments))?;
+        eprintln!(
+            "7-2 {procedure:?} joint repeat {repeat}: {position:?} -> {next:?}, predicted worst error {predicted:.9}"
+        );
+        set_pitch_position(trims, procedure, next);
+    }
+    Err("joint pitch constraints did not reach every manual bound in eight iterations; inspect joint-progress.json".into())
 }
 
 fn pitch_pair(
@@ -481,33 +720,12 @@ fn pitch_pair(
                     if high {
                         return Ok(error);
                     }
-                    // The low screw must also leave C-1 on the lowest scale
-                    // within the manual's ten-cent limit. Solve the worse
-                    // signed error in units of its own acceptance bound, so
-                    // neither the two-cent nor ten-cent tolerance is changed.
-                    let mut lowest = p;
-                    let lowest_target = if procedure == Procedure::One {
-                        lowest.range_one = 8;
-                        LOW_C_HZ / 4.0
-                    } else {
-                        lowest.range_two = 8;
-                        LOW_C_HZ / 2.0
-                    };
-                    let scale_error = cents(
-                        measured(ng, root, &lowest, trims, 0, lowest_target)?.hz,
-                        lowest_target,
-                    )? / SCALE_CENTS;
-                    let pitch_error = error / PITCH_CENTS;
-                    Ok(if pitch_error.abs() >= scale_error.abs() {
-                        pitch_error
-                    } else {
-                        scale_error
-                    })
+                    Ok(error)
                 },
                 initial,
-                if high { PITCH_CENTS } else { 1.0 },
+                PITCH_CENTS,
             )?;
-            adjustments.push(json!({"procedure":procedure,"high":high,"repeat":repeat,"target_hz":target,"residual_units":if high {"cents"} else {"signed error divided by its own 8-foot or lowest-scale tolerance"},"solution":s}));
+            adjustments.push(json!({"procedure":procedure,"high":high,"repeat":repeat,"target_hz":target,"residual_units":"cents","solution":s}));
             match (procedure, high) {
                 (Procedure::One, true) => trims.one_pitch = s.fraction,
                 (Procedure::One, false) => trims.one_null = s.fraction,
@@ -522,7 +740,7 @@ fn pitch_pair(
             LOW_C_HZ * 8.0,
         )?;
         if low.abs() <= PITCH_CENTS && high.abs() <= PITCH_CENTS {
-            return Ok(());
+            return joint_pitch(ng, root, trims, procedure, adjustments);
         }
     }
     Err("VCO high/low adjustments did not settle in eight repeats".into())
@@ -623,16 +841,27 @@ fn targets(
     trims: &Trims,
     endpoints_only: bool,
 ) -> Result<Value, String> {
+    let keys = if endpoints_only {
+        vec![0, 36]
+    } else {
+        vec![0, 12, 24, 36]
+    };
     let mut readings = Vec::new();
     for procedure in [Procedure::One, Procedure::Two] {
-        let p = panel(procedure);
-        for key in if endpoints_only {
-            vec![0, 36]
-        } else {
-            vec![0, 12, 24, 36]
-        } {
-            let target = LOW_C_HZ * 2.0_f64.powi((key / 12) as i32);
-            let f = measured(ng, root, &p, trims, key, target)?;
+        let inputs = keys
+            .iter()
+            .map(|&key| {
+                (
+                    panel(procedure),
+                    key,
+                    LOW_C_HZ * 2.0_f64.powi((key / 12) as i32),
+                )
+            })
+            .collect::<Vec<_>>();
+        for (f, (_, key, target)) in measured_batch(ng, root, trims, &inputs)?
+            .into_iter()
+            .zip(inputs)
+        {
             readings.push(json!({"procedure":procedure,"key":key,"target_hz":target,"cents":cents(f.hz,target)?,"frequency":f}));
         }
     }
