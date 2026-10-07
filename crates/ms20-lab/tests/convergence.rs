@@ -216,3 +216,89 @@ fn output_period_is_measured_independently_through_dc_drift() {
     samples[10] = f32::NAN;
     assert!(convergence::output_period(&samples, 0.13, 0.185, 500.).is_err());
 }
+
+#[test]
+fn a_completed_rung_can_be_measured_despite_a_failed_start_guard() {
+    let setup = Case::Plain.setup();
+    let time: Vec<f64> = (0..=75_000).map(|i| i as f64 * 4e-6).collect();
+    let mut names = vec!["time".into()];
+    names.extend(voice::SAVED.iter().map(|s| format!("v({s})")));
+    let mut real = vec![time.clone()];
+    for node in voice::SAVED {
+        real.push(
+            time.iter()
+                .map(|t| match *node {
+                    "vp" => 15.,
+                    "vn" => -15.,
+                    "raw" => 18.,
+                    "keyboard_key_storage" => 4.19,
+                    "vco1_ramp" => 6. * (500. * t).fract(),
+                    "vco2_ramp" => {
+                        let jitter = if (0.06..0.07).contains(t) {
+                            0.008 * (std::f64::consts::TAU * (t - 0.06) / 0.01).sin()
+                        } else {
+                            0.
+                        };
+                        6. * (500. * t + jitter).fract()
+                    }
+                    "signal_output" => {
+                        let envelope = if *t < setup.key_on_seconds + setup.key_duration_seconds {
+                            ((t - setup.key_on_seconds) / 0.01).clamp(0., 1.)
+                        } else {
+                            (-(t - setup.key_on_seconds - setup.key_duration_seconds) / 0.015).exp()
+                        };
+                        envelope * (std::f64::consts::TAU * 500. * t).sin()
+                    }
+                    _ => 0.,
+                })
+                .collect(),
+        );
+    }
+    let plot = plugin_kit_spice::Plot {
+        name: "guard miss".into(),
+        names,
+        real,
+        complex: vec![],
+    };
+    let startup = ms20_lab::measurements::readiness(&plot, setup.key_on_seconds);
+    assert!(startup.is_err(), "pre-key jitter must reject the start");
+    let measured =
+        convergence::measure(&plot, Case::Plain, LADDER[0]).expect("independent measures");
+    let comparison =
+        convergence::compare(&measured, &measured, Case::Plain).expect("self comparison");
+    assert!(comparison.meets_reference_targets);
+    let mut run = convergence::StudyRun {
+        startup,
+        measured: Ok(measured),
+        cpu_seconds: 1.,
+        timed_out: false,
+    };
+    assert!(!run.qualifies(&comparison, false) && !run.qualifies(&comparison, true));
+    run.startup = Ok(serde_json::json!({}));
+    assert!(run.qualifies(&comparison, false));
+    run.measured = Err("unresolved output period".into());
+    assert!(!run.qualifies(&comparison, false));
+}
+
+#[test]
+fn a_cpu_limited_rung_requires_cpu_and_exit_evidence_and_no_simulator_error() {
+    assert!(convergence::cpu_limit_reached(137, 1200., 1200, ""));
+    assert!(convergence::cpu_limit_reached(
+        152,
+        1200.,
+        1200,
+        "Warning: Dynamic gmin stepping failed"
+    ));
+    for (status, cpu, log) in [
+        (0, 1200., ""),
+        (137, 10., ""),
+        (137, f64::NAN, ""),
+        (137, 1200., "Timestep too small"),
+        (137, 1200., "Warning: singular matrix"),
+        (137, 1200., "Error: invalid model"),
+        (137, 1200., "Warning: unexpected warning"),
+        (137, 1200., "voltage NaN"),
+    ] {
+        assert!(!convergence::cpu_limit_reached(status, cpu, 1200, log));
+    }
+}

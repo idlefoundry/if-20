@@ -445,7 +445,6 @@ pub fn measure(
 ) -> Result<(Measures, Vec<f32>), String> {
     voice::validate_with_step(plot, DURATION, options.maximum_step_seconds)?;
     let setup = case.setup();
-    measurements::readiness(plot, setup.key_on_seconds)?;
     measurements::voltage_at(plot, "keyboard_key_storage", voice::PREVIOUS_NOTE_HOLD)?;
     let start = setup.key_on_seconds + 0.06;
     let end = setup.key_on_seconds + setup.key_duration_seconds - 0.005;
@@ -620,12 +619,152 @@ pub fn compare(
     })
 }
 
+/// A completed simulation can miss a start guard or a measure. Such a rung
+/// remains in the study; it cannot qualify as the reference or preview.
+#[derive(Debug, Clone)]
+pub struct StudyRun {
+    pub startup: Result<Value, String>,
+    pub measured: Result<(Measures, Vec<f32>), String>,
+    pub cpu_seconds: f64,
+    pub timed_out: bool,
+}
+impl StudyRun {
+    pub fn qualifies(&self, comparison: &Comparison, preview: bool) -> bool {
+        !self.timed_out
+            && self.startup.is_ok()
+            && self.measured.is_ok()
+            && if preview {
+                comparison.meets_preview_residual
+            } else {
+                comparison.meets_reference_targets
+            }
+    }
+}
+
+pub fn cpu_limit_reached(status: i32, cpu: f64, limit: u64, log: &str) -> bool {
+    matches!(status, 137 | 152)
+        && cpu.is_finite()
+        && cpu >= limit as f64 - 1.
+        && !log.lines().any(|line| {
+            let line = line.to_ascii_lowercase();
+            line.contains("singular matrix")
+                || line.contains("timestep too small")
+                || line.contains("error")
+                || line.split_whitespace().any(|w| w == "nan")
+                || (line.contains("warning:")
+                    && ![
+                        "warning: dynamic gmin stepping failed",
+                        "warning: true gmin stepping failed",
+                        "warning: source stepping failed",
+                    ]
+                    .iter()
+                    .any(|allowed| line.trim() == *allowed))
+        })
+}
+
+fn evaluate(
+    plot: &Plot,
+    case: Case,
+    options: SolverOptions,
+    out: &Path,
+    cpu: f64,
+) -> Result<StudyRun, String> {
+    voice::validate_with_step(plot, DURATION, options.maximum_step_seconds)?;
+    let startup = measurements::readiness(plot, case.setup().key_on_seconds);
+    let measured = measure(plot, case, options);
+    let evaluation = json!({"start_guard_passes":startup.is_ok(),"startup":startup,
+        "measures":measured.as_ref().map(|m| &m.0),
+        "hold_capacitor_at_20_ms_volts":measurements::voltage_at(plot,"keyboard_key_storage",voice::PREVIOUS_NOTE_HOLD)?,
+        "analysis_commit":std::process::Command::new("git").args(["rev-parse","HEAD"]).output().map_err(|e|e.to_string()).and_then(|o|String::from_utf8(o.stdout).map_err(|e|e.to_string()))?.trim()});
+    note::write_json(&out.join("evaluation.json"), &evaluation)?;
+    Ok(StudyRun {
+        startup,
+        measured,
+        cpu_seconds: cpu,
+        timed_out: false,
+    })
+}
+
+/// Resume only an identical deck, analysis, machine and simulator. Keep the
+/// original run metadata; reanalysis goes in a separate evaluation record.
+pub fn retained(
+    ng: &Ngspice,
+    case: Case,
+    options: SolverOptions,
+    out: &Path,
+) -> Result<StudyRun, String> {
+    let info: Value = serde_json::from_str(
+        &std::fs::read_to_string(out.join("settings.json")).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())?;
+    if info["machine"] != json!(crate::power::machine())
+        || info["ngspice"] != json!(ng.version)
+        || info["case"] != json!(case)
+        || info["setup"] != json!(case.setup())
+        || info["solver"] != json!(options)
+        || info["duration_seconds"] != json!(DURATION)
+    {
+        return Err("retained study provenance or options differ".into());
+    }
+    let expected = format!(
+        "{}\n.control\nset filetype=binary\nset noaskquit\ntran {:.12e} {:.12e} 0 {:.12e}\nrusage all\nwrite plot0.raw all\nquit\n.endc\n.end\n",
+        deck(case, options)?.trim_end(),
+        options.maximum_step_seconds,
+        DURATION,
+        options.maximum_step_seconds
+    );
+    if std::fs::read_to_string(out.join("circuit.cir")).map_err(|e| e.to_string())? != expected {
+        return Err("retained study deck differs".into());
+    }
+    let log = std::fs::read_to_string(out.join("ngspice.log")).map_err(|e| e.to_string())?;
+    if info["status"] == "cpu-limit" {
+        let status = info["child_exit_status"]
+            .as_i64()
+            .ok_or("missing exit status")? as i32;
+        let cpu = info["child_cpu_seconds"]
+            .as_f64()
+            .ok_or("missing child CPU")?;
+        let limit = info["cpu_limit_seconds"]
+            .as_u64()
+            .ok_or("missing CPU limit")?;
+        if !cpu_limit_reached(status, cpu, limit, &log) {
+            return Err("retained CPU-limit evidence is invalid".into());
+        }
+        return Ok(StudyRun {
+            startup: Err("CPU limit exceeded".into()),
+            measured: Err("CPU limit exceeded".into()),
+            cpu_seconds: cpu,
+            timed_out: true,
+        });
+    }
+    voice::validate_log(&log)?;
+    let stats = note::statistics(&log);
+    let cpu = stats["Total analysis time (seconds)"]
+        .as_f64()
+        .ok_or("missing CPU cost")?;
+    if !cpu.is_finite() || cpu <= 0. {
+        return Err("invalid CPU cost".into());
+    }
+    let mut plots = plugin_kit_spice::parse_raw(
+        &std::fs::read(out.join("plot0.raw")).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())?;
+    if plots.len() != 1 {
+        return Err("missing or extra retained transient".into());
+    }
+    eprintln!("Reusing {}", out.display());
+    evaluate(&plots.remove(0), case, options, out, cpu)
+}
+
 pub fn run(
     ng: &Ngspice,
     case: Case,
     options: SolverOptions,
     out: &Path,
-) -> Result<(Measures, Vec<f32>), String> {
+) -> Result<StudyRun, String> {
+    if out.join("settings.json").exists() {
+        return retained(ng, case, options, out);
+    }
     let load: f64 = std::fs::read_to_string("/proc/loadavg")
         .map_err(|e| e.to_string())?
         .split_whitespace()
@@ -641,10 +780,25 @@ pub fn run(
         "cpu_limit_seconds":CPU_LIMIT, "machine":crate::power::machine(), "ngspice":ng.version,
         "commit":std::process::Command::new("git").args(["rev-parse","HEAD"]).output().map_err(|e|e.to_string()).and_then(|o|String::from_utf8(o.stdout).map_err(|e|e.to_string()))?.trim(), "status":"running"});
     note::write_json(&out.join("settings.json"), &info)?;
+    // The kit still owns the process, slot and timing lock. The extra shell
+    // only accounts child CPU and exit status under voice's ulimit wrapper.
+    use std::os::unix::fs::PermissionsExt;
+    let absolute = out.canonicalize().map_err(|e| e.to_string())?;
+    let quote = |p: &Path| format!("'{}'", p.display().to_string().replace('\'', "'\\''"));
+    let wrapper = absolute.join("ngspice-accounting.sh");
+    std::fs::write(&wrapper,format!("#!/bin/bash\nTIMEFORMAT='%U %S'\n{{ time {} \"$@\" 2>{}; }} 2>{}\nstatus=$?\ncat {} >&2\nprintf '%s\\n' \"$status\" >{}\nexit \"$status\"\n",
+        quote(&ng.path),quote(&absolute.join("ngspice-stderr.txt")),quote(&absolute.join("child-cpu.txt")),
+        quote(&absolute.join("ngspice-stderr.txt")),quote(&absolute.join("child-status.txt")))).map_err(|e|e.to_string())?;
+    std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o700))
+        .map_err(|e| e.to_string())?;
+    let accounted = Ngspice {
+        path: wrapper,
+        version: ng.version.clone(),
+    };
     eprintln!("Study {}: {:?}, {}", case.id(), options, out.display());
     let start = Instant::now();
     let result = voice::run_deck(
-        ng,
+        &accounted,
         &deck(case, options)?,
         DURATION,
         options.maximum_step_seconds,
@@ -654,15 +808,47 @@ pub fn run(
     info["wall_seconds"] = json!(start.elapsed().as_secs_f64());
     let log = std::fs::read_to_string(out.join("ngspice.log")).map_err(|e| e.to_string())?;
     info["statistics"] = note::statistics(&log);
-    info["operating_point"] = json!(voice::validate_log(&log).map_err(|e| e.to_string()));
+    info["operating_point"] = json!(voice::validate_log(&log));
+    let status: i32 = std::fs::read_to_string(out.join("child-status.txt"))
+        .map_err(|e| e.to_string())?
+        .trim()
+        .parse()
+        .map_err(|e: std::num::ParseIntError| e.to_string())?;
+    let accounting =
+        std::fs::read_to_string(out.join("child-cpu.txt")).map_err(|e| e.to_string())?;
+    let cpu: f64 = accounting
+        .lines()
+        .last()
+        .ok_or("missing child CPU")?
+        .split_whitespace()
+        .map(|s| s.parse::<f64>().map_err(|e| e.to_string()))
+        .collect::<Result<Vec<_>, _>>()?
+        .iter()
+        .sum();
+    if !cpu.is_finite() || cpu <= 0. {
+        return Err("invalid child CPU".into());
+    }
+    info["child_cpu_seconds"] = json!(cpu);
+    info["child_exit_status"] = json!(status);
+    if cpu_limit_reached(status, cpu, CPU_LIMIT, &log) {
+        info["status"] = json!("cpu-limit");
+        note::write_json(&out.join("settings.json"), &info)?;
+        return Ok(StudyRun {
+            startup: Err("CPU limit exceeded".into()),
+            measured: Err("CPU limit exceeded".into()),
+            cpu_seconds: cpu,
+            timed_out: true,
+        });
+    }
     let result = result.and_then(|plot| {
-        for key in ["Total analysis time (seconds)", "Accepted timepoints"] {
-            let value = info["statistics"][key]
-                .as_f64()
-                .ok_or_else(|| format!("missing {key}"))?;
-            if !value.is_finite() || value <= 0. {
-                return Err(format!("invalid {key}"));
-            }
+        let cpu = info["statistics"]["Total analysis time (seconds)"]
+            .as_f64()
+            .ok_or("missing analysis CPU")?;
+        let points = info["statistics"]["Accepted timepoints"]
+            .as_f64()
+            .ok_or("missing accepted steps")?;
+        if !cpu.is_finite() || cpu <= 0. || !points.is_finite() || points < 2. {
+            return Err("invalid run statistics".into());
         }
         info["time_steps"] = note::time_steps(&plot)?;
         info["hold_capacitor_at_20_ms_volts"] = json!(measurements::voltage_at(
@@ -670,40 +856,58 @@ pub fn run(
             "keyboard_key_storage",
             voice::PREVIOUS_NOTE_HOLD
         )?);
-        info["startup"] = measurements::readiness(&plot, case.setup().key_on_seconds)?;
-        let measured = measure(&plot, case, options)?;
-        info["measures"] = json!(measured.0);
-        Ok(measured)
+        evaluate(&plot, case, options, out, cpu)
     });
-    if let Err(error) = &result {
-        info["status"] = json!("failed");
-        info["error"] = json!(error);
-        if let Ok(bytes) = std::fs::read(out.join("plot0.raw"))
-            && let Ok(plots) = plugin_kit_spice::parse_raw(&bytes)
-            && let Some(plot) = plots.first()
-        {
-            info["partial_time_steps"] =
-                note::time_steps(plot).unwrap_or_else(|e| json!({"error":e}));
+    match &result {
+        Ok(run) => {
+            info["status"] = json!("complete");
+            info["start_guard_passes"] = json!(run.startup.is_ok());
+            info["measures_resolved"] = json!(run.measured.is_ok());
         }
-    } else {
-        info["status"] = json!("complete");
+        Err(error) => {
+            info["status"] = json!("simulator-failure");
+            info["error"] = json!(error);
+            if let Ok(bytes) = std::fs::read(out.join("plot0.raw"))
+                && let Ok(plots) = plugin_kit_spice::parse_raw(&bytes)
+                && let Some(plot) = plots.first()
+            {
+                info["partial_time_steps"] =
+                    note::time_steps(plot).unwrap_or_else(|e| json!({"error":e}));
+            }
+        }
     }
     note::write_json(&out.join("settings.json"), &info)?;
     result
 }
 
-/// Run the stated walk once, stop at any simulator or measurement failure,
-/// then test the first all-case candidate at half the step and by trapezoid.
+fn comparison(
+    reference: &StudyRun,
+    candidate: &StudyRun,
+    case: Case,
+) -> Result<Comparison, String> {
+    match (&reference.measured, &candidate.measured) {
+        (Ok(a), Ok(b)) => compare(a, b, case),
+        (Err(e), _) => Err(format!("reference measure unavailable: {e}")),
+        (_, Err(e)) => Err(format!("candidate measure unavailable: {e}")),
+    }
+}
+
+/// Complete the eight rungs even when a numerical measure or start guard
+/// misses. Stop on simulator failures; keep every CPU-limited rung as a result.
 pub fn execute(root: &Path) -> Result<(), String> {
     let ng = Ngspice::find().map_err(|e| e.to_string())?;
     if ng.version != plugin_kit_spice::REFERENCE {
         return Err("study requires ngspice 47".into());
     }
-    std::fs::create_dir(root).map_err(|e| format!("fresh study root: {e}"))?;
-    std::fs::write(root.join(".gitignore"), "*.raw\nngspice-bounded.sh\n")
-        .map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(root).map_err(|e| e.to_string())?;
+    std::fs::write(
+        root.join(".gitignore"),
+        "*.raw\nngspice-bounded.sh\nngspice-accounting.sh\n",
+    )
+    .map_err(|e| e.to_string())?;
     let mut summary = json!({"status":"running", "ladder":LADDER, "cases":Case::ALL, "runs":[],
-        "targets":{"period_ppm":10.,"envelope_time_percent":0.1,"harmonics_db":0.1,"residual_db":-70.,"preview_residual_db":-40.}});
+        "targets":{"period_ppm":10.,"envelope_time_percent":0.1,"harmonics_db":0.1,"residual_db":-70.,"preview_residual_db":-40.},
+        "proofs":{},"trapezoidal_cross_check":{},"policy":"Measure and start-guard misses disqualify a rung and continue the stated ladder; simulator failures stop."});
     note::write_json(&root.join("study.json"), &summary)?;
     let result = (|| -> Result<(), String> {
         let mut runs = Vec::new();
@@ -711,72 +915,111 @@ pub fn execute(root: &Path) -> Result<(), String> {
             let mut level = Vec::new();
             for case in Case::ALL {
                 let out = root.join(format!("L{i}-{}", case.id()));
-                level.push(run(&ng, case, options, &out)?);
                 summary["runs"]
                     .as_array_mut()
                     .ok_or("run array")?
                     .push(json!({"level":i,"case":case,"directory":out}));
                 note::write_json(&root.join("study.json"), &summary)?;
+                level.push(run(&ng, case, options, &out)?);
+                note::write_json(&root.join("study.json"), &summary)?;
             }
             runs.push(level);
         }
-        let tightest = runs.last().ok_or("no completed ladder")?;
+        if (0..3).any(|j| runs.iter().all(|l| l[j].timed_out)) {
+            return Err("a case exceeded its CPU limit at every rung".into());
+        }
+        let tightest = runs
+            .iter()
+            .rposition(|l| l.iter().all(|r| r.measured.is_ok()))
+            .ok_or("no all-case rung has all measures")?;
+        summary["tightest_measured_level"] = json!(tightest);
         let comparisons: Vec<Vec<_>> = runs
             .iter()
             .map(|level| {
                 Case::ALL
                     .into_iter()
                     .enumerate()
-                    .map(|(j, case)| compare(&tightest[j], &level[j], case))
-                    .collect::<Result<_, _>>()
+                    .map(|(j, case)| comparison(&runs[tightest][j], &level[j], case))
+                    .collect()
             })
-            .collect::<Result<_, _>>()?;
+            .collect();
         summary["comparisons_against_tightest"] = json!(comparisons);
-        let chosen = comparisons
-            .iter()
-            .position(|level| level.iter().all(|c| c.meets_reference_targets))
-            .ok_or("no candidate meets all targets")?;
-        summary["candidate_level"] = json!(chosen);
-        summary["candidate_options"] = json!(LADDER[chosen]);
         note::write_json(&root.join("study.json"), &summary)?;
-        let mut proof = Vec::new();
-        for (j, case) in Case::ALL.into_iter().enumerate() {
-            let half = run(
-                &ng,
-                case,
-                LADDER[chosen].half_step(),
-                &root.join(format!("half-{}", case.id())),
-            )?;
-            proof.push(compare(&half, &runs[chosen][j], case)?);
-            summary["half_step_proof"] = json!(proof);
-            note::write_json(&root.join("study.json"), &summary)?;
+        let eligible: Vec<_> = (0..runs.len())
+            .filter(|i| {
+                comparisons[*i]
+                    .iter()
+                    .zip(&runs[*i])
+                    .all(|(c, r)| c.as_ref().is_ok_and(|c| r.qualifies(c, false)))
+            })
+            .collect();
+        let mut chosen = None;
+        for i in eligible {
+            let mut proof = Vec::new();
+            let mut proof_guards = Vec::new();
+            for (j, case) in Case::ALL.into_iter().enumerate() {
+                let options = LADDER[i].half_step();
+                let half = if let Some(k) = LADDER.iter().position(|o| *o == options) {
+                    runs[k][j].clone()
+                } else {
+                    run(
+                        &ng,
+                        case,
+                        options,
+                        &root.join(format!("half-L{i}-{}", case.id())),
+                    )?
+                };
+                proof.push(comparison(&half, &runs[i][j], case));
+                proof_guards.push(half.startup.is_ok());
+                summary["proofs"][format!("L{i}")] =
+                    json!({"comparisons":proof,"half_step_guards_pass":proof_guards});
+                note::write_json(&root.join("study.json"), &summary)?;
+            }
+            if proof
+                .iter()
+                .zip(&proof_guards)
+                .all(|(c, g)| *g && c.as_ref().is_ok_and(|c| c.meets_reference_targets))
+            {
+                chosen = Some(i);
+                break;
+            }
         }
-        if !proof.iter().all(|c| c.meets_reference_targets) {
-            return Err("candidate fails half-step proof; no setting is proved".into());
-        }
+        let chosen = chosen.ok_or("no ladder setting is proved at half the step")?;
+        summary["reference_level"] = json!(chosen);
         summary["reference_options"] = json!(LADDER[chosen]);
-        let mut trapezoidal = Vec::new();
+        note::write_json(&root.join("study.json"), &summary)?;
+        let preview = (0..runs.len())
+            .find(|i| {
+                comparisons[*i]
+                    .iter()
+                    .zip(&runs[*i])
+                    .all(|(c, r)| c.as_ref().is_ok_and(|c| r.qualifies(c, true)))
+            })
+            .ok_or("no preview meets residual and startup targets")?;
+        summary["preview_level"] = json!(preview);
+        summary["preview_options"] = json!(LADDER[preview]);
+        summary["preview_speedup_by_case"] = json!(
+            (0..3)
+                .map(|j| runs[chosen][j].cpu_seconds / runs[preview][j].cpu_seconds)
+                .collect::<Vec<_>>()
+        );
+        summary["preview_speedup_total"] = json!(
+            runs[chosen].iter().map(|r| r.cpu_seconds).sum::<f64>()
+                / runs[preview].iter().map(|r| r.cpu_seconds).sum::<f64>()
+        );
         for (j, case) in Case::ALL.into_iter().enumerate() {
-            let options = SolverOptions {
-                method: Method::Trapezoidal,
-                ..LADDER[chosen]
-            };
             let trap = run(
                 &ng,
                 case,
-                options,
+                SolverOptions {
+                    method: Method::Trapezoidal,
+                    ..LADDER[chosen]
+                },
                 &root.join(format!("trap-{}", case.id())),
             )?;
-            trapezoidal.push(compare(&runs[chosen][j], &trap, case)?);
-            summary["trapezoidal_cross_check"] = json!(trapezoidal);
+            summary["trapezoidal_cross_check"][case.id()] = json!({"comparison":comparison(&runs[chosen][j],&trap,case),"startup":trap.startup});
             note::write_json(&root.join("study.json"), &summary)?;
         }
-        let preview = comparisons
-            .iter()
-            .position(|level| level.iter().all(|c| c.meets_preview_residual))
-            .ok_or("no preview meets residual target")?;
-        summary["preview_level"] = json!(preview);
-        summary["preview_options"] = json!(LADDER[preview]);
         Ok(())
     })();
     summary["status"] = json!(if result.is_ok() { "complete" } else { "failed" });
