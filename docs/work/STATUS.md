@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-10-07 00:09.
+Updated 2026-10-07 00:36.
 
 ## The plan
 
@@ -21,8 +21,8 @@ Updated 2026-10-07 00:09.
 
 | Task | Branch | Worktree | PID | Session | State |
 |---|---|---|---|---|---|
-| voice-first-run (`docs/work/voice-first-run.md`, re-briefs `voice-first-run-rebrief.md`, `-rebrief-2.md`) | `w/voice-first-run` | `~/Code/ms20-circuit-w-voice-first-run` | 345143 | `01a1143c-b455-72b1-abc0-59efcb768698` | Without `.ic` and with kicks, a 5 ms run took more than 9 CPU minutes: the time step collapses somewhere. Stopped by the lead 23:42 and resumed (unit `ms20-w-voice-first-run-4`) to locate it from 0.2 ms and 1 ms runs' time vectors, and report without changing anything |
-| transcription review (Claude, three fresh reviewers) | none (packet in the lead's scratch: builders at `2c66ae6`, the voice netlist from `ee34482`, the supply at `a6f8d57`) | none | | | started 00:08: the pitch side; the filters, VCA, EGs, MG and Korg35; KLM-128, KLM-129 and the supply. Cross-vendor, before any long render; no earlier reviews given |
+| voice-first-run (`docs/work/voice-first-run.md`, re-briefs `voice-first-run-rebrief.md`, `-rebrief-2.md`) | `w/voice-first-run` | `~/Code/ms20-circuit-w-voice-first-run` | 486991 | `01a1143c-b455-72b1-abc0-59efcb768698` | A 0.2 ms run of the kicked voice used 3,000 CPU s without finishing: the step collapses before 0.2 ms, before the key press. Stopped by the lead 00:35 and resumed (unit `ms20-w-voice-first-run-5`) with a bounded method: CPU-limited runs of 2, 10 and 50 us, then the voice with one block left out at a time |
+| transcription review (Claude, three fresh reviewers) | none (packet in the lead's scratch: builders at `2c66ae6`, the voice netlist from `ee34482`, the supply at `a6f8d57`) | none | | | started 00:08. Done: KLM-128, KLM-129 and the supply (ten findings; R4 470 ohm and the modulation VCA's R14 checked by the lead), the pitch side (the VCOs' cascode JFET gates belong on ground, checked by the lead; R77 for R72). Running: the filters, VCA, EGs, MG and Korg35. Reports in `docs/circuit/review/` |
 | recordings search (Claude) | none | none | | | started 00:09: candidates of free recordings of original units, listed for the owner's approval; no downloads |
 
 Workers run as systemd user services (`systemctl --user status ms20-w-<task>`), `Nice=19` and
