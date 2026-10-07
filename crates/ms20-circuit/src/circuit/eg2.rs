@@ -5,15 +5,15 @@ use crate::{
     part::{Kind, Part, Parts, Section, Taper},
 };
 
-/// Unapproved archive hypothesis, available only through the explicitly named alternative.
+/// R169's value: 4.3k by the owner's erratum (D35, the default), or 43K as printed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SustainFeed {
-    Drawing43k,
-    ArchiveHypothesis4k3,
+    Printed43k,
+    Erratum4k3,
 }
 
 pub fn parts(panel: &Panel) -> Vec<Part> {
-    parts_with_sustain_feed(panel, SustainFeed::Drawing43k)
+    parts_with_sustain_feed(panel, SustainFeed::Erratum4k3)
 }
 
 pub fn parts_with_sustain_feed(panel: &Panel, feed: SustainFeed) -> Vec<Part> {
@@ -113,13 +113,13 @@ pub fn parts_with_sustain_feed(panel: &Panel, feed: SustainFeed) -> Vec<Part> {
     p.r(
         "R169",
         match feed {
-            SustainFeed::Drawing43k => 43000.0,
-            SustainFeed::ArchiveHypothesis4k3 => 4300.0,
+            SustainFeed::Printed43k => 43000.0,
+            SustainFeed::Erratum4k3 => 4300.0,
         },
         "@vp",
         "sustain_top",
     );
-    p.note("43K printed in both early scans, D13. The named 4.3k hypothesis is not the default and needs owner approval as a deviation.");
+    p.note("Printed 43K in both early scans; 4.3k by erratum (owner, D35): the manual's 0 to 5 V sustain needs it (43K reaches about 0.7 V). 43K kept as SustainFeed::Printed43k.");
     p.r("R168", 2700.0, "sustain_top", "0");
     p.pot(
         "VR31.SUSTAIN",
