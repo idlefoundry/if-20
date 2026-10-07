@@ -170,6 +170,7 @@ fn comparisons_enforce_each_target_and_reject_invalid_measures() {
     let measures = convergence::Measures {
         vco_periods_seconds: [0.002; 2],
         output_period_seconds: None,
+        output_period_check: None,
         output_primary_period_seconds: 0.002,
         envelope: serde_json::json!({"attack_10_to_90_seconds":0.003,"decay_to_within_10_percent_of_sustain_seconds":0.05,"release_90_to_10_seconds":0.002}),
         harmonics_db_volts: convergence::harmonics(&samples, 0.13, 500.).expect("levels"),
@@ -242,6 +243,116 @@ fn output_period_is_measured_independently_through_dc_drift() {
 }
 
 #[test]
+fn output_spectrum_recovers_a_resonant_line_independently_of_the_drive() {
+    let drive = 551.731;
+    let resonant = 805.271;
+    let samples: Vec<f32> = (0..48_000)
+        .map(|i| {
+            let t = i as f64 / f64::from(audio::RATE);
+            (0.001
+                * ((std::f64::consts::TAU * resonant * t + 0.7).sin()
+                    + 0.1 * (std::f64::consts::TAU * 2. * resonant * t - 0.3).sin()
+                    + 0.05 * (std::f64::consts::TAU * drive * t).sin())
+                + 0.3 * (-t / 0.1).exp()) as f32
+        })
+        .collect();
+    let p =
+        convergence::output_period_measure(&samples, 0.13, 0.185, drive).expect("resonant line");
+    assert!(
+        (p.frequency_hz / resonant - 1.).abs() < 5e-6,
+        "frequency {}",
+        p.frequency_hz
+    );
+    assert!((p.frequency_over_vco1 - resonant / drive).abs() < 1e-5);
+    assert!(
+        (p.frequency_over_vco1 - 1.).abs() > 0.1,
+        "the drive must not substitute for the output"
+    );
+}
+
+#[test]
+fn collapse_classification_keeps_other_errors_fatal_and_checks_the_abort() {
+    let line = "doAnalyses: TRAN:  Timestep too small; time = 0.00242679, timestep = 2.5e-18: trouble with j2sk30ao-instance j_vco1_q5";
+    let log = format!(
+        "Initial Transient Solution\n{line}\ntran simulation(s) aborted\nngspice-47 done\n"
+    );
+    let c = convergence::collapse_diagnostic(&log)
+        .expect("classified")
+        .expect("collapse");
+    assert_eq!(c["element"], "j2sk30ao-instance j_vco1_q5");
+    assert_eq!(c["time_seconds"], 0.00242679);
+    assert!(
+        voice::validate_log(&log).is_err(),
+        "the note gate still rejects a collapse"
+    );
+    for bad in [
+        log.replace("tran simulation(s) aborted\n", ""),
+        log.replace("0.00242679", "NaN"),
+        log.replace(
+            "ngspice-47 done",
+            "Warning: singular matrix\nngspice-47 done",
+        ),
+        log.replace("ngspice-47 done", "Error: unknown model\nngspice-47 done"),
+        log.replace("ngspice-47 done", ""),
+        log.replace(line, &format!("{line}\n{line}")),
+    ] {
+        assert!(convergence::collapse_diagnostic(&bad).is_err());
+    }
+    assert!(
+        convergence::collapse_diagnostic("ordinary log")
+            .expect("no collapse")
+            .is_none()
+    );
+    assert_eq!(convergence::L3H.half_step(), convergence::L3Q);
+    assert_eq!(LADDER[3].half_step(), convergence::L3H);
+}
+
+#[test]
+fn choice_excludes_baseline_self_comparison_and_requires_every_case_guard() {
+    let samples = waveform(500., 0., 1.);
+    let m = convergence::Measures {
+        vco_periods_seconds: [0.002; 2],
+        output_period_seconds: None,
+        output_period_check: None,
+        output_primary_period_seconds: 0.002,
+        envelope: serde_json::json!({"attack_10_to_90_seconds":0.003,
+            "decay_to_within_10_percent_of_sustain_seconds":0.05,"release_90_to_10_seconds":0.002}),
+        harmonics_db_volts: convergence::harmonics(&samples, 0.13, 500.).expect("levels"),
+    };
+    let measured = (m, samples);
+    let c = convergence::compare(&measured, &measured, Case::Plain).expect("self comparison");
+    let valid = convergence::StudyRun {
+        startup: Ok(serde_json::json!({})),
+        measured: Ok(measured.clone()),
+        cpu_seconds: 1.,
+        timed_out: false,
+        collapsed: false,
+    };
+    let mut invalid = valid.clone();
+    invalid.measured = Err("missing measures".into());
+    let mut runs = vec![vec![invalid; 3]; convergence::RUNGS.len()];
+    let comparisons = vec![vec![Ok(c); 3]; convergence::RUNGS.len()];
+    runs[5] = vec![valid.clone(); 3];
+    assert!(
+        convergence::eligible_candidates(&runs, &comparisons)
+            .expect("selection")
+            .is_empty()
+    );
+    runs[3] = vec![valid; 3];
+    assert_eq!(
+        convergence::eligible_candidates(&runs, &comparisons).expect("selection"),
+        vec![3]
+    );
+    runs[3][1].startup = Err("bright startup jitter".into());
+    assert!(
+        convergence::eligible_candidates(&runs, &comparisons)
+            .expect("selection")
+            .is_empty()
+    );
+    assert!(convergence::eligible_candidates(&runs[..5], &comparisons).is_err());
+}
+
+#[test]
 fn a_completed_rung_can_be_measured_despite_a_failed_start_guard() {
     let setup = Case::Plain.setup();
     let time: Vec<f64> = (0..=75_000).map(|i| i as f64 * 4e-6).collect();
@@ -296,10 +407,14 @@ fn a_completed_rung_can_be_measured_despite_a_failed_start_guard() {
         measured: Ok(measured),
         cpu_seconds: 1.,
         timed_out: false,
+        collapsed: false,
     };
     assert!(!run.qualifies(&comparison, false) && !run.qualifies(&comparison, true));
     run.startup = Ok(serde_json::json!({}));
     assert!(run.qualifies(&comparison, false));
+    run.collapsed = true;
+    assert!(!run.qualifies(&comparison, false) && !run.qualifies(&comparison, true));
+    run.collapsed = false;
     run.measured = Err("unresolved output period".into());
     assert!(!run.qualifies(&comparison, false));
 }
