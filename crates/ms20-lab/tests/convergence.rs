@@ -62,7 +62,9 @@ fn study_cases_keep_the_connected_voice_and_d28_start() {
         setup.panel.waveform_one,
         ms20_circuit::panel::WaveformOne::Saw
     );
-    assert_eq!(setup.panel.high_pass.cutoff, 0.);
+    let factory = ms20_lab::calibrate::panel(ms20_lab::calibrate::Procedure::LowPass);
+    assert_eq!(setup.panel.high_pass, factory.high_pass);
+    assert_eq!(setup.panel.low_pass, factory.low_pass);
     let single = Case::SingleVco.setup();
     assert_eq!((single.panel.mixer_one, single.panel.mixer_two), (1., 0.));
     assert_eq!(single.trims, ms20_circuit::Trims::FACTORY);
@@ -380,6 +382,35 @@ fn generator_crossings_measure_signed_dc_offset_envelopes_and_reject_invalid_dat
         );
     }
     assert_eq!(measured["baseline_volts"], 5.);
+    let mut overshoot = plot.clone();
+    overshoot.real[1] = overshoot.real[0]
+        .iter()
+        .map(|t| {
+            let excursion = if *t < 0.07 {
+                0.
+            } else if *t < 0.08 {
+                4. * (t - 0.07) / 0.01
+            } else if *t < 0.13 {
+                4. - 0.1 * (t - 0.08) / 0.05
+            } else if *t < 0.19 {
+                3.9
+            } else {
+                3.9 * (1. - (t - 0.19) / 0.02).max(0.)
+            };
+            5. - excursion
+        })
+        .collect();
+    let small = convergence::generator_envelope(&overshoot, "eg2_vca", 0.07, 0.19)
+        .expect("small overshoot");
+    assert!(
+        (small["decay_to_within_10_percent_of_sustain_seconds"]
+            .as_f64()
+            .expect("resolved decay")
+            - 0.045)
+            .abs()
+            < 1e-10
+    );
+
     for bad in 0..5 {
         let mut candidate = plot.clone();
         match bad {

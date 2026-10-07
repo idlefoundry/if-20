@@ -187,6 +187,7 @@ impl Case {
             Self::SelfOscillating => {
                 setup.panel.mixer_one = 0.;
                 setup.panel.mixer_two = 0.;
+                setup.panel.high_pass.cutoff = 0.5;
                 setup.panel.low_pass.cutoff = 0.5;
                 setup.panel.low_pass.peak = 1.;
             }
@@ -529,8 +530,8 @@ pub fn aligned_residual(
 }
 
 /// Native envelope crossings retain the generator's DC level and polarity.
-/// Decay is absent when peak and sustain differ by less than 10 percent of
-/// the peak excursion; EG1 has no decay control.
+/// Decay includes a generator's overshoot above sustain, resolved to 1 uV.
+/// EG1 has no decay control.
 pub fn generator_envelope(plot: &Plot, node: &str, on: f64, off: f64) -> Result<Value, String> {
     let time = plot.get("time").ok_or("missing envelope time")?;
     let values = plot.get(node).ok_or("missing envelope node")?;
@@ -599,7 +600,7 @@ pub fn generator_envelope(plot: &Plot, node: &str, on: f64, off: f64) -> Result<
         crossing(off, end, 0.9 * held, false).ok_or("unresolved generator release 90 percent")?;
     let r10 =
         crossing(off, end, 0.1 * held, false).ok_or("unresolved generator release 10 percent")?;
-    let decay = if node.starts_with("eg1_") || peak - held <= 0.1 * peak {
+    let decay = if node.starts_with("eg1_") || peak - held <= 1e-6 {
         None
     } else {
         Some(
@@ -642,7 +643,8 @@ pub fn measure(
     let start = setup.key_on_seconds + 0.06;
     let end = setup.key_on_seconds + setup.key_duration_seconds - 0.005;
     let period = |node| -> Result<f64, String> {
-        let p = measurements::ramp_pitch(plot, node, start, end)?;
+        let p =
+            measurements::ramp_pitch(plot, node, start, end).map_err(|e| format!("{node}: {e}"))?;
         let hz = p["frequency_hz"]
             .as_f64()
             .ok_or("missing measured frequency")?;
@@ -662,9 +664,17 @@ pub fn measure(
     } else {
         vec![]
     };
-    let output_period_check = if case == Case::DrivenLowPass {
+    let output_period_check = if matches!(case, Case::DrivenLowPass | Case::SelfOscillating) {
+        let filter_samples;
+        let period_samples = if case == Case::SelfOscillating {
+            filter_samples =
+                audio::from_plot_with_step(plot, "lp_out", DURATION, options.maximum_step_seconds)?;
+            &filter_samples
+        } else {
+            &samples
+        };
         Some(output_period_measure(
-            &samples,
+            period_samples,
             start,
             end,
             1. / vco_periods_seconds[0],
@@ -672,11 +682,7 @@ pub fn measure(
     } else {
         None
     };
-    let output_period_seconds = if case == Case::SelfOscillating {
-        Some(period("lp_out")?)
-    } else {
-        output_period_check.as_ref().map(|p| p.period_seconds)
-    };
+    let output_period_seconds = output_period_check.as_ref().map(|p| p.period_seconds);
     let primary = output_period_seconds.unwrap_or(vco_periods_seconds[0]);
     let mut envelope = serde_json::Map::new();
     if case == Case::Plain {
@@ -824,11 +830,15 @@ pub fn compare(
         && envelopes_pass
         && harmonic_errors_db.is_none_or(|v| v.iter().all(|v| *v <= 0.1))
         && residual_db.is_none_or(|v| v <= -60.);
-    let preview_period_ppm = (2_f64.powf(1. / 1200.) - 1.) * 1e6;
-    let meets_preview_residual = vco_period_errors_ppm
+    let within_cent = |a: f64, b: f64| (1200. * (b / a).log2()).abs() <= 1.;
+    let meets_preview_residual = a
+        .vco_periods_seconds
         .iter()
-        .all(|v| *v <= preview_period_ppm)
-        && output_period_error_ppm.is_none_or(|v| v <= preview_period_ppm)
+        .zip(b.vco_periods_seconds)
+        .all(|(a, b)| within_cent(*a, b))
+        && a.output_period_seconds
+            .zip(b.output_period_seconds)
+            .is_none_or(|(a, b)| within_cent(a, b))
         && residual_db.is_none_or(|v| v <= -40.);
     Ok(Comparison {
         vco_period_errors_ppm,
