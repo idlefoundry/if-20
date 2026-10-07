@@ -11,6 +11,11 @@ study, never by tightening tolerances to get past a failure, and the choice is p
 again at half the time step. The voice runs a note now (`ms20-lab note`), at ngspice's default
 tolerances with Gear order 2 and a 2 us maximum step, provisionally.
 
+0. **First, the whole voice:** KLM-128's noise, sample-and-hold, modulation VCA and wheel are
+   now typed and merged (D24); add them to the voice's sections in `crates/ms20-lab/src/voice.rs`
+   as wired and unpatched (the modulation VCA's control input loads one of EG1's distribution
+   branches through J15, which has no normal contact, D18). The voice's 5 ms test must still
+   pass; run `ms20-lab note` once and say what changed (pitch, envelope times, cost).
 1. **The cases:** the voice's note from `ms20-lab note` (the documented "normal setting" of the
    adjustment procedure, Fig. 1 of the service manual, PDF page 13, if the voice uses it; else
    the voice's default patch), plus two that stress the solver differently: the low-pass filter
