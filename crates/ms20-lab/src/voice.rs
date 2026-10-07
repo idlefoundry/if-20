@@ -247,9 +247,19 @@ pub fn validate(plot: &Plot, duration: f64) -> Result<(), String> {
 }
 
 pub fn validate_with_step(plot: &Plot, duration: f64, maximum_step: f64) -> Result<(), String> {
+    validate_nodes_with_step(plot, duration, maximum_step, SAVED)
+}
+
+/// Shared transient gate for the voice and its separately simulated groups.
+pub fn validate_nodes_with_step(
+    plot: &Plot,
+    duration: f64,
+    maximum_step: f64,
+    saved: &[&str],
+) -> Result<(), String> {
     power::validate_plots(std::slice::from_ref(plot), 1)?;
     audio::validate_with_step(plot, duration, maximum_step)?;
-    for name in SAVED {
+    for name in saved {
         plot.get(name)
             .ok_or_else(|| format!("missing voice vector {name}"))?;
     }
@@ -436,6 +446,19 @@ pub fn run_deck(
     work: &Path,
     cpu_seconds: u64,
 ) -> Result<Plot, String> {
+    run_deck_saved(ng, deck, duration, maximum_step, work, cpu_seconds, SAVED)
+}
+
+/// Keep the kit's slots, CPU bound and D31 homotopy policy at every block.
+pub fn run_deck_saved(
+    ng: &Ngspice,
+    deck: &str,
+    duration: f64,
+    maximum_step: f64,
+    work: &Path,
+    cpu_seconds: u64,
+    saved: &[&str],
+) -> Result<Plot, String> {
     if ng.version != plugin_kit_spice::REFERENCE {
         return Err("voice requires ngspice 47".into());
     }
@@ -476,7 +499,7 @@ pub fn run_deck(
         return Err("missing or extra voice transient".into());
     }
     let plot = plots.remove(0);
-    validate_with_step(&plot, duration, maximum_step)?;
+    validate_nodes_with_step(&plot, duration, maximum_step, saved)?;
     Ok(plot)
 }
 

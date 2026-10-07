@@ -17,6 +17,8 @@ fn execute() -> Result<(), String> {
         .collect::<Vec<_>>()
         .as_slice()
     {
+        ["block-chain-study", out] => ms20_lab::block_chain::execute_study(std::path::Path::new(out))?,
+        ["block-chain-l1", out] => ms20_lab::block_chain::execute_l1(std::path::Path::new(out))?,
         ["jacks"] => print!("{}", ms20_lab::patches::jack_table()),
         ["manual-patches"] => println!("{}", serde_json::to_string_pretty(&ms20_lab::patches::manual()?).map_err(|e| e.to_string())?),
         ["patch-gates", out] => ms20_lab::patches::gate_all(std::path::Path::new(out))?,
