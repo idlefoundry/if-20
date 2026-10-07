@@ -192,7 +192,16 @@ Entering 7-4 with the pitch adjustments made and both filter screws at 0.5,
 the high-pass output is 789.794623 Hz over 37 cycles. Its six evaluations
 finish at VR7 fraction 0.37928061707257466, with 500.057970 Hz over 23 cycles,
 period spread 0.000001617 and output swing 0.049906 V. This is inside ±1 Hz.
-The low-pass adjustment and remaining scale checks are still running.
+The low-pass starts at 787.576659 Hz, after the high-pass adjustment. Its six
+evaluations finish at VR8 fraction 0.38037253712937785, with 500.055445 Hz over
+23 cycles, period spread 0.000001836 and output swing 0.073839 V. Both filter
+adjustments meet ±1 Hz.
+
+The original executable was stopped at its first 32′ probe after both filter
+adjustments completed, because its 50 ms lead-in could not satisfy ten previous
+cycles at that scale. Only the worker's verified ngspice child was terminated.
+The updated ordered run reuses the completed adjustment traces and extends
+that lead-in; confirming the unchanged pass and checking scales remain pending.
 
 `calibration_period_requires_twenty_steady_output_cycles_and_valid_complete_data`,
 `electrical_trim_solver_fails_closed_and_finds_a_bracketed_target`,
