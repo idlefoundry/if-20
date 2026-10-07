@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-10-07 03:05.
+Updated 2026-10-07 03:15.
 
 ## The plan
 
@@ -21,7 +21,7 @@ Updated 2026-10-07 03:05.
 
 | Task | Branch | Worktree | PID | Session | State |
 |---|---|---|---|---|---|
-| convergence (`docs/work/convergence.md`) | `w/convergence` | `~/Code/ms20-circuit-w-convergence` | 911111 | `01a11502-1a33-74d1-8f21-a7b68b1fedcb` | With D29 the gate stops at 5.32 ms at VCO1's Q5. Resumed 03:04 (unit `ms20-w-convergence-5`) for three runs separating the modulation VCA's effect from D28's, comparing VCO1's operating point; report only |
+| convergence (`docs/work/convergence.md`) | `w/convergence` | `~/Code/ms20-circuit-w-convergence` | 925893 | `01a11502-1a33-74d1-8f21-a7b68b1fedcb` | The modulation VCA brings the failure (twelve sections with D28 pass; VCO1's operating point unchanged). Resumed 03:14 (unit `ms20-w-convergence-6`), authorised to rewrite the photocoupler card's expressions smoothly (D30), then the gate, the note and the study |
 | calibration (`docs/work/calibration.md`) | `w/calibration` | `~/Code/ms20-circuit-w-calibration` | 787898 | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | started 02:35 (unit `ms20-w-calibration`): the service manual's adjustments 7-2 to 7-4 on the voice, the trims as constants a test derives again |
 
 Workers run as systemd user services (`systemctl --user status ms20-w-<task>`), `Nice=19` and
