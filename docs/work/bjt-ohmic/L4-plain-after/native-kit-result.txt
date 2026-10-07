@@ -1,0 +1,2 @@
+Err(Simulator("Warning: Dynamic gmin stepping failed\nWarning: True gmin stepping failed\nWarning: source stepping failed\nError: Transient op failed, timestep too small\nError: The operating point could not be simulated successfully.\nError: Finding the operating point for transient simulation failed \ndoAnalyses: TRAN:  Timestep too small; initial timepoint: trouble with j2sk30agr-instance j_vco2_q12\ntran simulation(s) aborted\nError during 'write': no writable vector found."))
+wall_seconds=0.8229558

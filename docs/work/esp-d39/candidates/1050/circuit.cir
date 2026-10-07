@@ -1,0 +1,333 @@
+MS-20 isolated typed ESP measurements
+.temp 25
+.options method=gear maxord=2
+* MS-20 devices: ms20-circuit::devices, components.md
+.model Q2SC945 NPN (IS=3.31e-14 BF=2.83e2 BR=5e0 VAF=5.5e1 IKF=4e-1 RB=2e2 RE=3e-1 RC=1e0 CJE=1e-11 VJE=7.5e-1 MJE=3.3e-1 CJC=6.2e-12 VJC=7.5e-1 MJC=3.3e-1 TF=6e-10 TR=5e-8 TNOM=25)
+.model Q2SC1583 NPN (IS=8.8e-14 BF=5.7e2 BR=5e0 VAF=1.1e2 IKF=1e-1 RB=1e2 RE=5e-1 RC=5e0 CJE=8e-12 VJE=7.5e-1 MJE=3.3e-1 CJC=5.2e-12 VJC=7.5e-1 MJC=3.3e-1 TF=8e-10 TR=6e-8 TNOM=25)
+.model Q2SC1685S NPN (IS=1e-14 BF=3.4e2 BR=4e0 VAF=1e2 IKF=4e-1 RB=2e2 RE=3e-1 RC=1e0 CJE=6e-12 VJE=7.5e-1 MJE=3.3e-1 CJC=8.428e-12 VJC=7.5e-1 MJC=3.3e-1 TF=3e-10 TR=1e-8 TNOM=25)
+.model Q2SA564S PNP (IS=1e-14 BF=3.6e2 BR=4e0 VAF=8e1 IKF=4e-1 RB=2e2 RE=3e-1 RC=1e0 CJE=6e-12 VJE=7.5e-1 MJE=3.3e-1 CJC=8.428e-12 VJC=7.5e-1 MJC=3.3e-1 TF=4e-10 TR=1e-8 TNOM=25)
+.model Q2SC1623 NPN (IS=1e-14 BF=2e2 BR=4e0 VAF=1e2 IKF=4e-1 RB=2e2 RE=3e-1 RC=1e0 CJE=6e-12 VJE=7.5e-1 MJE=3.3e-1 CJC=4e-12 VJC=7.5e-1 MJC=3.3e-1 TF=3e-10 TR=1e-8 TNOM=25)
+.model Q2SA812 PNP (IS=1e-14 BF=1.5e2 BR=4e0 VAF=8e1 IKF=4e-1 RB=2e2 RE=3e-1 RC=1e0 CJE=6e-12 VJE=7.5e-1 MJE=3.3e-1 CJC=4e-12 VJC=7.5e-1 MJC=3.3e-1 TF=4e-10 TR=1e-8 TNOM=25)
+.model Q2SC644R NPN (IS=1e-14 BF=2e2 BR=4e0 VAF=1e2 IKF=4e-1 RB=2e2 RE=3e-1 RC=1e0 CJE=6e-12 VJE=7.5e-1 MJE=3.3e-1 CJC=4e-12 VJC=7.5e-1 MJC=3.3e-1 TF=3e-10 TR=1e-8 TNOM=25)
+.model D1S1555 D (IS=2e-9 N=1.8e0 RS=1e0 CJO=4e-12 TT=5e-9 TNOM=25)
+.model DLED D (IS=1e-12 N=2.5e0 RS=1e1 CJO=5e-12 TT=0e0 TNOM=25 BV=5e0 IBV=1e-5)
+.model DAVALANCHE D (IS=1e-14 N=1.2e0 RS=1e5 CJO=4e-12 TT=0e0 TNOM=25 BV=7e0 IBV=1e-6)
+.model DRECTIFIER D (IS=5e-9 N=1.7e0 RS=1e-1 CJO=1e-11 TT=1e-6 TNOM=25 BV=2e2 IBV=1e-5)
+.subckt REG7815 input common out
+Eline probe common input common 1
+Rline probe state 1k
+Cline state common 1e-5
+Btarget target common V={min(max(1*v(input,common)-2,0),15+0.008026755852842809*0.5+0.00032*(v(state,common)-23)+0.00031622776601683794*(1*v(input,common)-v(state,common)))}
+Bpass input internal V={v(input,common)-1*v(target,common)+0.008026755852842809*i(Vsense)+1*1e6*max(1*i(Vsense)-(1.2+(2.4-1.2)*min(max(1*v(out,common)/15,0),1)),0)}
+Vsense internal out 0
+Bquiescent input common I={1*0.006*min(max(1*v(input,common),0),1)}
+Ranchor out common 1e12
+.ends REG7815
+.subckt REG7915 input common out
+Eline probe common input common -1
+Rline probe state 1k
+Cline state common 1e-5
+Btarget target common V={min(max(-1*v(input,common)-1.1,0),15+0.01003344481605351*0.5+0.0004*(v(state,common)-23)+0.00031622776601683794*(-1*v(input,common)-v(state,common)))}
+Bpass input internal V={v(input,common)--1*v(target,common)+0.01003344481605351*i(Vsense)+-1*1e6*max(-1*i(Vsense)-(2.2+(2.2-2.2)*min(max(-1*v(out,common)/15,0),1)),0)}
+Vsense internal out 0
+Bquiescent input common I={-1*0.0015*min(max(-1*v(input,common),0),1)}
+Ranchor out common 1e12
+.ends REG7915
+.model J2SK30AO NJF (VTO=-1e0 BETA=8.837e-4 LAMBDA=1e-2 CGS=1.8313267e-12 CGD=6.3686733e-12 PB=2e0 IS=1e-14 RD=1e0 RS=1e0 TNOM=25)
+.model J2SK30AGR NJF (VTO=-2.21e0 BETA=8.58e-4 LAMBDA=1e-2 CGS=1.8313267e-12 CGD=6.3686733e-12 PB=2e0 IS=1e-14 RD=1e0 RS=1e0 TNOM=25)
+.model J2SK94 NJF (VTO=-4.2e-1 BETA=1.35e-2 LAMBDA=5e-3 CGS=1.0907612e-11 CGD=8.6622168e-12 PB=1e0 IS=1e-14 TNOM=25)
+.subckt OA4558 p n out vp vn
+Ibp p vn -6e-8
+Ibn n vn -6e-8
+Bg 0 x I={5.5041084485947146e-5*tanh(1e-3*(v(p)-v(n))/5.5041084485947146e-5)}
+Rx x 0 1e8
+Cx x 0 5.3051647697298446e-11
+Bclamp x 0 I={.01*((max((v(x)-v(vp)+1),0)+.01*ln(1+exp(-abs(v(x)-v(vp)+1)/.01)))-(max((v(vn)+1-v(x)),0)+.01*ln(1+exp(-abs(v(vn)+1-v(x))/.01))))}
+Eo internal 0 x 0 1
+Ro internal out 7.5e1
+.ends OA4558
+.subckt OATL081 p n out vp vn
+Ibp p vn 6.5e-11
+Ibn n vn 6.5e-11
+Bg 0 x I={1.1008216897189426e-3*tanh(1e-3*(v(p)-v(n))/1.1008216897189426e-3)}
+Rx x 0 2e8
+Cx x 0 5.3051647697298446e-11
+Bclamp x 0 I={.01*((max((v(x)-v(vp)+1.5),0)+.01*ln(1+exp(-abs(v(x)-v(vp)+1.5)/.01)))-(max((v(vn)+1.5-v(x)),0)+.01*ln(1+exp(-abs(v(vn)+1.5-v(x))/.01))))}
+Eo internal 0 x 0 1
+Ro internal out 7.5e1
+.ends OATL081
+.subckt OATL082 p n out vp vn
+Ibp p vn 6.5e-11
+Ibn n vn 6.5e-11
+Bg 0 x I={1.1008216897189426e-3*tanh(1e-3*(v(p)-v(n))/1.1008216897189426e-3)}
+Rx x 0 2e8
+Cx x 0 5.3051647697298446e-11
+Bclamp x 0 I={.01*((max((v(x)-v(vp)+1.5),0)+.01*ln(1+exp(-abs(v(x)-v(vp)+1.5)/.01)))-(max((v(vn)+1.5-v(x)),0)+.01*ln(1+exp(-abs(v(vn)+1.5-v(x))/.01))))}
+Eo internal 0 x 0 1
+Ro internal out 7.5e1
+.ends OATL082
+.subckt OACA3140 p n out vp vn
+Ibp p vn 1e-11
+Ibn n vn 1e-11
+Bg 0 x I={3.278591827693044e-4*tanh(1e-3*(v(p)-v(n))/3.278591827693044e-4)}
+Rx x 0 1e8
+Cx x 0 3.53677651315323e-11
+Bclamp x 0 I={.01*((max((v(x)-v(vp)+1.61),0)+.01*ln(1+exp(-abs(v(x)-v(vp)+1.61)/.01)))-(max((v(vn)+0.168-v(x)),0)+.01*ln(1+exp(-abs(v(vn)+0.168-v(x))/.01))))}
+Eo internal 0 x 0 1
+Ro internal out 6e1
+.ends OACA3140
+.subckt UPC339 p n out vp vn
+Ibp vp p 2.5e-8
+Ibn vp n 2.5e-8
+Cp p vn 3e-12
+Cn n vn 3e-12
+Bs vn s I={max(.5*(1+tanh((v(n)-v(p))/1e-3)),.5*(1+tanh((min(v(p),v(n))-v(vp)+1.5e0)/.05)))/4.3e2}
+Rs s vn 4.3e2
+Cs s vn 1n
+Bo out vn I={1.6e-2*v(s,vn)*tanh(v(out,vn)/5.88e-1)}
+Co out vn 5e-12
+Rleak out vn 1e12
+.ends UPC339
+.model CD4007_N NMOS (LEVEL=1 VTO=1.5e0 KP=3.6e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4007_N2 NMOS (LEVEL=1 VTO=1.5e0 KP=7.2e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4007_P PMOS (LEVEL=1 VTO=-1.5e0 KP=3.6e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4007_PROTECT D (IS=1e-14 N=1 RS=10 CJO=0 TNOM=25)
+.subckt CD4007 p1 p2 p3 p4 p5 p6 vn p8 p9 p10 p11 p12 p13 vp
+Rp3 p3 g2 1e3
+Dp3hi p3 vp CD4007_PROTECT
+Dp3lo vn p3 CD4007_PROTECT
+Cp3 g2 vn 1e-11
+Rp3leak g2 vn 1e12
+Rp6 p6 g1 1e3
+Dp6hi p6 vp CD4007_PROTECT
+Dp6lo vn p6 CD4007_PROTECT
+Cp6 g1 vn 1e-11
+Rp6leak g1 vn 1e12
+Rp10 p10 g3 1e3
+Dp10hi p10 vp CD4007_PROTECT
+Dp10lo vn p10 CD4007_PROTECT
+Cp10 g3 vn 1e-11
+Rp10leak g3 vn 1e12
+Mp1 p13 g1 vp vp CD4007_P w=1u l=1u
+Mn1 p8 g1 vn vn CD4007_N w=1u l=1u
+Mp2 p1 g2 p2 vp CD4007_P w=1u l=1u
+Mn2 p5 g2 p4 vn CD4007_N w=1u l=1u
+Mp3 p12 g3 p11 vp CD4007_P w=1u l=1u
+Mn3 p12 g3 p9 vn CD4007_N w=1u l=1u
+Dp1hi p1 vp CD4007_PROTECT
+Dp1lo vn p1 CD4007_PROTECT
+Dp2hi p2 vp CD4007_PROTECT
+Dp2lo vn p2 CD4007_PROTECT
+Dp4hi p4 vp CD4007_PROTECT
+Dp4lo vn p4 CD4007_PROTECT
+Dp5hi p5 vp CD4007_PROTECT
+Dp5lo vn p5 CD4007_PROTECT
+Dp8hi p8 vp CD4007_PROTECT
+Dp8lo vn p8 CD4007_PROTECT
+Dp9hi p9 vp CD4007_PROTECT
+Dp9lo vn p9 CD4007_PROTECT
+Dp11hi p11 vp CD4007_PROTECT
+Dp11lo vn p11 CD4007_PROTECT
+Dp12hi p12 vp CD4007_PROTECT
+Dp12lo vn p12 CD4007_PROTECT
+Dp13hi p13 vp CD4007_PROTECT
+Dp13lo vn p13 CD4007_PROTECT
+.ends CD4007
+.model CD4011_N NMOS (LEVEL=1 VTO=1.5e0 KP=3.6e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4011_N2 NMOS (LEVEL=1 VTO=1.5e0 KP=7.2e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4011_P PMOS (LEVEL=1 VTO=-1.5e0 KP=3.6e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4011_PROTECT D (IS=1e-14 N=1 RS=10 CJO=0 TNOM=25)
+.subckt CD4011 a b out vp vn
+Ra a ga 1e3
+Dahi a vp CD4011_PROTECT
+Dalo vn a CD4011_PROTECT
+Ca ga vn 5e-12
+Raleak ga vn 1e12
+Rb b gb 1e3
+Dbhi b vp CD4011_PROTECT
+Dblo vn b CD4011_PROTECT
+Cb gb vn 5e-12
+Rbleak gb vn 1e12
+Mp1 nand ga vp vp CD4011_P w=1u l=1u
+Mp2 nand gb vp vp CD4011_P w=1u l=1u
+Mn1 nand ga series vn CD4011_N2 w=1u l=1u
+Mn2 series gb vn vn CD4011_N2 w=1u l=1u
+Cseries series vn 3e-12
+Rseries series vn 1e12
+Cnand nand vn 3e-12
+Mpbuf1 buffer nand vp vp CD4011_P w=1u l=1u
+Mnbuf1 buffer nand vn vn CD4011_N w=1u l=1u
+Mpbuf2 out buffer vp vp CD4011_P w=1u l=1u
+Mnbuf2 out buffer vn vn CD4011_N w=1u l=1u
+Cbuffer buffer vn 3e-12
+Cout out vn 3e-12
+.ends CD4011
+.model CD4069_N NMOS (LEVEL=1 VTO=1.5e0 KP=3.6e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4069_N2 NMOS (LEVEL=1 VTO=1.5e0 KP=7.2e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4069_P PMOS (LEVEL=1 VTO=-1.5e0 KP=3.6e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4069_PROTECT D (IS=1e-14 N=1 RS=10 CJO=0 TNOM=25)
+.subckt CD4069 in out vp vn
+Rin in gate 1e3
+Dinhi in vp CD4069_PROTECT
+Dinlo vn in CD4069_PROTECT
+Cin gate vn 1e-11
+Rinleak gate vn 1e12
+Mp1 out gate vp vp CD4069_P w=1u l=1u
+Mn1 out gate vn vn CD4069_N w=1u l=1u
+Cout out vn 3e-12
+.ends CD4069
+.subckt Q2SC1583PAIR b1 c1 e c2 b2
+Q1 c1 b1 e Q2SC1583
+Q2 c2 b2 e Q2SC1583
+.ends Q2SC1583PAIR
+.subckt TL081_NULL p n out vp vn null1 null5
+Breference reference vn V={1}
+Rnull1 null1 reference 5e3
+Rnull5 null5 reference 5e3
+Boffset effective p V={1.25e-2*(v(null1)-v(null5))}
+Xmain effective n out vp vn OATL081
+.ends TL081_NULL
+.subckt CA3140_NULL p n out vp vn null1 null5
+Breference reference vn V={1}
+Rnull1 null1 reference 5e3
+Rnull5 null5 reference 5e3
+Boffset effective p V={1.25e-2*(v(null1)-v(null5))}
+Xmain effective n out vp vn OACA3140
+.ends CA3140_NULL
+.subckt HTV_PHOTO an cat p1 p2
+Vsense an led 0
+Dled led cat DLED
+Blight 0 light I={((i(Vsense)+sqrt(i(Vsense)^2+1e-22))/2-5e-12)/(1e-3*2e-2)}
+Rlight light 0 2e-2
+Clight light 0 1
+Bphoto p1 p2 I={v(p1,p2)*(1/1e8+((1e-4+(v(light)+sqrt(v(light)^2+1e-12))/2)^0.7-(1e-4+5e-7)^0.7)/3e3)}
+.ends HTV_PHOTO
+v_rail_vp vp 0 15
+v_rail_vn vn 0 -15
+v_rail_raw raw 0 18
+r_esp_r51 esp_input esp_preamp_feed 2.2e3 $ R51
+r_esp_vr7u esp_coupling_mid esp_first_sum 5e5 $ VR7
+r_esp_vr7l esp_first_sum esp_preamp_feed 5e5 $ VR7
+r_esp_r53 esp_first esp_first_sum 1e6 $ R53
+c_esp_c17 esp_first esp_first_sum 1e-10 $ C17
+x_esp_ic7_a 0 esp_first_sum esp_first vp vn OA4558 $ IC7.a
+x_esp_ic7_b 0 esp_second_sum esp_amplifier vp vn OA4558 $ IC7.b
+c_esp_c16 esp_coupling_mid esp_first 1e-6 $ C16
+c_esp_c15 esp_coupling_mid esp_second_feed 1e-6 $ C15
+r_esp_r50 esp_second_feed esp_second_sum 1e4 $ R50
+r_esp_r49 esp_amplifier esp_second_sum 2.2e5 $ R49
+r_esp_r47 esp_amplifier esp_amplifier_out 2.2e4 $ R47
+r_esp_r46 esp_amplifier_out 0 2.7e3 $ R46
+r_esp_r55 esp_amplifier esp_hp_feed 6.8e2 $ R55
+r_esp_r56 esp_hp_feed 0 1e3 $ R56
+c_esp_c12 esp_hp_feed esp_hp_mid 3.3000000000000004e-8 $ C12
+c_esp_c10 esp_hp_mid esp_hp_plus 3.3000000000000004e-8 $ C10
+r_esp_r52 esp_hp_mid esp_hp_feedback_r 2e3 $ R52
+r_esp_vr6_hp_feedback esp_hp_feedback_r esp_hp_out 1e5 $ VR6.hp_feedback
+r_esp_r45 esp_hp_plus esp_hp_ground_r 2e3 $ R45
+r_esp_vr6_hp_ground esp_hp_ground_r 0 1e5 $ VR6.hp_ground
+x_esp_ic6_a esp_hp_plus esp_hp_out esp_hp_out vp vn OA4558 $ IC6.a
+r_esp_r44 esp_hp_out esp_lp_one_before 2e3 $ R44
+r_esp_vr5_one_first esp_lp_one_before esp_lp_one_mid 1e-1 $ VR5.one_first
+r_esp_vr5_one_second esp_lp_one_mid esp_lp_one_after 1e-1 $ VR5.one_second
+r_esp_r42 esp_lp_one_after esp_lp_one_plus 2e3 $ R42
+c_esp_c8 esp_lp_one_mid esp_lp_one 1.5000000000000002e-8 $ C8
+c_esp_c9 esp_lp_one_plus 0 1.5000000000000002e-8 $ C9
+x_esp_ic6_b esp_lp_one_plus esp_lp_one esp_lp_one vp vn OA4558 $ IC6.b
+r_esp_r43 esp_lp_one esp_lp_two_before 2e3 $ R43
+r_esp_vr5_two_first esp_lp_two_before esp_lp_two_mid 1e-1 $ VR5.two_first
+r_esp_vr5_two_second esp_lp_two_mid esp_lp_two_after 1e-1 $ VR5.two_second
+r_esp_r41 esp_lp_two_after esp_lp_two_plus 2e3 $ R41
+c_esp_c5 esp_lp_two_mid esp_lp_two 1.5000000000000002e-7 $ C5
+c_esp_c7 esp_lp_two_plus 0 1.5000000000000002e-8 $ C7
+x_esp_ic5_a esp_lp_two_plus esp_lp_two esp_lp_two vp vn OA4558 $ IC5.a
+r_esp_r39 esp_lp_two esp_filter_out 1e4 $ R39
+r_esp_r40 esp_filter_out 0 2.7e3 $ R40
+d_esp_d4 esp_amplifier esp_rectifier D1S1555 $ D4
+x_esp_ic1_a esp_peak esp_envelope_sum esp_envelope_raw vp vn OA4558 $ IC1.a
+x_esp_ic1_b esp_threshold esp_envelope_raw esp_trigger_drive vp vn OA4558 $ IC1.b
+d_esp_d1 esp_trigger_drive esp_trigger_diode D1S1555 $ D1
+d_esp_led_trigger vp esp_trigger_led_cathode DLED $ LED.trigger
+d_esp_led_peak vp esp_peak_led_cathode DLED $ LED.peak
+q_esp_tr5 esp_peak_collector esp_peak_base 0 Q2SC1685S $ TR5
+r_esp_r48 esp_rectifier esp_peak 1e3 $ R48
+c_esp_c1 esp_peak 0 1e-6 $ C1
+r_esp_r3 esp_peak 0 2.2e4 $ R3
+r_esp_r4 esp_envelope_raw esp_envelope_sum 1e5 $ R4
+r_esp_r2 esp_envelope_sum 0 1e5 $ R2
+r_esp_r11 esp_envelope_raw esp_envelope_out 2.7e3 $ R11
+r_esp_r35 esp_envelope_out 0 2.7e3 $ R35
+r_esp_r20 vp esp_threshold_top 6.8e2 $ R20
+r_esp_r1 esp_threshold_bottom 0 8.2e2 $ R1
+r_esp_r21 esp_threshold_wiper esp_threshold 3.3e3 $ R21
+r_esp_r19 esp_trigger_drive esp_threshold 1e5 $ R19
+r_esp_r9 esp_trigger_diode esp_trigger_out 4.3e3 $ R9
+r_esp_r34 esp_trigger_out 0 2.7e3 $ R34
+r_esp_r8 esp_trigger_drive esp_trigger_led_cathode 4.7e3 $ R8
+r_esp_r7 esp_peak_led_cathode esp_peak_collector 2.7e3 $ R7
+r_esp_r5 esp_envelope_raw esp_peak_base 1e5 $ R5
+r_esp_r6 esp_peak_base vn 1.5e5 $ R6
+r_esp_vr3u esp_threshold_top esp_threshold_wiper 5e3 $ VR3
+r_esp_vr3l esp_threshold_wiper esp_threshold_bottom 5e3 $ VR3
+r_esp_r33 esp_lp_two esp_zero_minus 1e4 $ R33
+r_esp_r30 esp_zero_plus 0 1e3 $ R30
+r_esp_r29 esp_zero_out esp_zero_plus 2.2e5 $ R29
+r_esp_r28 vp esp_zero_out 1e4 $ R28
+r_esp_r31 vp esp_inverted_out 1e4 $ R31
+r_esp_r13 esp_edge_one vn 1.2e4 $ R13
+r_esp_r15 esp_edge_two vn 1.2e4 $ R15
+r_esp_r12 esp_edge_one_diode esp_fv_base 4.7e4 $ R12
+r_esp_r14 esp_edge_two_diode esp_fv_base 4.7e4 $ R14
+r_esp_r10 esp_fv_base vn 1e4 $ R10
+r_esp_r16 vp esp_fv_storage 2.2e5 $ R16
+r_esp_r23 esp_fv_storage esp_fv_pulse 2.2e4 $ R23
+r_esp_r17 vp esp_fv_threshold 2.2e6 $ R17
+r_esp_r24 esp_fv_pulse esp_fv_threshold 1e5 $ R24
+r_esp_r25 esp_fv_trim_mid esp_fv_reference 1e5 $ R25
+r_esp_r26 vp esp_fv_reference 1.5e4 $ R26
+r_esp_r27 esp_fv_pulse esp_logic_input 1e4 $ R27
+r_esp_r32 esp_logic_input vp 4.7e3 $ R32
+x_esp_ic2_a esp_zero_plus esp_zero_minus esp_zero_out vp vn UPC339 $ IC2.a
+x_esp_ic2_b 0 esp_zero_out esp_inverted_out vp vn UPC339 $ IC2.b
+x_esp_ic2_c esp_fv_threshold esp_fv_storage esp_fv_pulse vp vn UPC339 $ IC2.c
+x_esp_ic2_d vn vp esp_fv_reference vp vn UPC339 $ IC2.d
+c_esp_c3 esp_zero_out esp_edge_one 2.2e-10 $ C3
+c_esp_c4 esp_inverted_out esp_edge_two 2.2e-10 $ C4
+d_esp_d2 esp_edge_one esp_edge_one_diode D1S1555 $ D2
+d_esp_d3 esp_edge_two esp_edge_two_diode D1S1555 $ D3
+q_esp_tr2 esp_fv_storage esp_fv_base vn Q2SC1685S $ TR2
+c_esp_c2 esp_fv_storage vn 1.2000000000000002e-8 $ C2
+r_esp_vr2 esp_fv_threshold esp_fv_trim_mid 5e4 $ VR2
+x_esp_ic4_a esp_logic_input esp_logic_2 vp 0 CD4069 $ IC4.a
+x_esp_ic4_b esp_logic_2 esp_logic_4 vp 0 CD4069 $ IC4.b
+x_esp_ic4_c esp_logic_4 esp_logic_6 vp 0 CD4069 $ IC4.c
+x_esp_ic4_d esp_logic_6 esp_logic_8 vp 0 CD4069 $ IC4.d
+x_esp_ic4_e esp_logic_8 esp_logic_10 vp 0 CD4069 $ IC4.e
+x_esp_ic4_f esp_logic_10 esp_logic_12 vp 0 CD4069 $ IC4.f
+r_esp_r37 esp_logic_12 esp_cv_before 1e4 $ R37
+r_esp_vr6_cv_first esp_cv_before esp_cv_mid 1e5 $ VR6.cv_first
+r_esp_vr6_cv_second esp_cv_mid esp_cv_after 1e5 $ VR6.cv_second
+r_esp_r54 esp_cv_after esp_cv_plus 1e4 $ R54
+c_esp_c11 esp_cv_mid esp_cv_drive 5.6000000000000005e-8 $ C11
+c_esp_c6 esp_cv_plus 0 5.6000000000000005e-8 $ C6
+x_esp_ic3 esp_cv_plus esp_cv_drive esp_cv_drive vp vn esp_cv_null1 esp_cv_null5 TL081_NULL $ IC3
+r_esp_vr1u esp_cv_null1 esp_cv_null_wiper 5e3 $ VR1
+r_esp_vr1l esp_cv_null_wiper esp_cv_null5 5e3 $ VR1
+r_esp_r22 esp_cv_null_wiper vn 4.7e3 $ R22
+r_esp_r36 esp_cv_drive esp_cv_top 4.7e2 $ R36
+r_esp_r38 esp_cv_bottom 0 1e3 $ R38
+r_esp_vr4u esp_cv_top esp_cv_out 1.000000000003638e-1 $ VR4
+r_esp_vr4l esp_cv_out esp_cv_bottom 9.9999e3 $ VR4
+c_esp_c13 vp 0 9.999999999999999e-5 $ C13
+c_esp_c14 0 vn 9.999999999999999e-5 $ C14
+v_fixture_signal esp_input 0 SIN(0 .4 1.05000000000000000e3)
+.save v(vp) v(vn) v(raw) v(esp_input) v(esp_first) v(esp_amplifier) v(esp_amplifier_out) v(esp_hp_feed) v(esp_hp_out) v(esp_lp_one) v(esp_lp_two) v(esp_filter_out) v(esp_peak) v(esp_envelope_raw) v(esp_envelope_out) v(esp_trigger_out) v(esp_cv_out) v(esp_zero_out) v(esp_inverted_out) v(esp_fv_pulse) v(esp_fv_reference) v(esp_fv_storage) v(esp_logic_12)
+.save v(esp_cv_drive)
+.control
+set filetype=binary
+set noaskquit
+tran 5.00000000000000041e-6 4.00000000000000022e-1 0 5.00000000000000041e-6
+write plot0.raw all
+quit
+.endc
+.end

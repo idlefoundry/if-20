@@ -1,0 +1,232 @@
+   Compiling ms20-lab v0.1.0 (/home/idlewile/Code/ms20-circuit-w-convergence/crates/ms20-lab)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.98s
+     Running unittests src/lib.rs (target/convergence/debug/deps/ms20_circuit-361f4e1a136e5f13)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/convergence/debug/deps/ms20_lab-6b44fce38cd1bb80)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/ms20-lab.rs (target/convergence/debug/deps/ms20_lab-0e88610cd9ff8fe4)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/aux_equivalence.rs (target/convergence/debug/deps/aux_equivalence-7c297bb668feb823)
+
+running 2 tests
+test reviewed_auxiliary_and_archive_esp_elements_map_both_ways_with_named_fixes ... ok
+test auxiliary_equivalence_rejects_mutated_values_nodes_models_helpers_and_inventory ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/aux_runs.rs (target/convergence/debug/deps/aux_runs-25bdc53f0d5c9bd0)
+
+running 4 tests
+test esp_log_accepts_only_ordered_gmin_failures_recovered_by_source_stepping ... ok
+test seeded_noise_is_inline_repeatable_and_in_series_with_breakdown ... ok
+test each_auxiliary_section_converges_for_five_ms ... ok
+test auxiliary_runner_fails_on_missing_tool_and_invalid_inputs ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 58.03s
+
+     Running tests/aux_tables.rs (target/convergence/debug/deps/aux_tables-d3b977e5a9135fca)
+
+running 4 tests
+test wheel_track_and_button_states_preserve_the_drawn_total ... ok
+test aux_inventory_classes_and_package_pins_match_sources ... ok
+test esp_dc_paths_and_comparator_pullups_match_the_drawing ... ok
+test aux_tables_match_code_and_netlist_part_for_part ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/convergence.rs (target/convergence/debug/deps/convergence-0b5301180ff0eb2b)
+
+running 13 tests
+test a_cpu_limited_rung_requires_cpu_and_exit_evidence_and_no_simulator_error ... ok
+test collapse_classification_keeps_other_errors_fatal_and_checks_the_abort ... ok
+test rejected_fraction_uses_all_attempts_and_rejects_missing_or_invalid_counts ... ok
+test initial_timepoint_collapse_is_a_failed_rung_with_exact_zero_point_accounting ... ok
+test study_cases_keep_the_connected_voice_and_d28_start ... ok
+test harmonic_measurement_recovers_ten_independent_known_levels ... ok
+test output_spectrum_recovers_a_resonant_line_independently_of_the_drive ... ok
+test output_period_is_measured_independently_through_dc_drift ... ok
+test convergence_measurements_reject_nan_short_missing_and_invalid_inputs ... ok
+test choice_excludes_baseline_self_comparison_and_requires_every_case_guard ... ok
+test a_completed_rung_can_be_measured_despite_a_failed_start_guard ... ok
+test period_alignment_removes_frequency_and_phase_but_preserves_amplitude_error ... ok
+test comparisons_enforce_each_target_and_reject_invalid_measures ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.51s
+
+     Running tests/devices.rs (target/convergence/debug/deps/devices-e0bb0ae4ffccc550)
+
+running 31 tests
+test ca3140_null_ports_retained_assumptions ... ok
+test j2sk30agr_forward_gate_assumption ... ok
+test measurement_guards_reject_nonfinite_missing_and_short_results ... ok
+test gd4_203rd_led_drop_and_capacitance_assumption_regression ... ok
+test j2sk30ao_forward_gate_assumption ... ok
+test d1s1555_drop_and_capacitance_assumption_regression ... ok
+test j2sk30agr_terminal_ohmic_assumptions ... ok
+test j2sk30ao_terminal_ohmic_assumptions ... ok
+test j2sk30ao_reverse_gate_leakage_limit ... ok
+test j2sk30agr_reverse_gate_leakage_limit ... ok
+test cd4069_15v_thresholds_drive_loading_and_protection ... ok
+test htv_photocoupler_retained_light_and_memory_assumptions ... ok
+test cd4007_15v_thresholds_drive_loading_and_protection ... ok
+test j2sk30agr_rank_admittance_and_capacitances ... ok
+test j2sk30ao_rank_admittance_and_capacitances ... ok
+test q2sa812_generic_assumptions ... ok
+test q2sa564s_rank_vbe_assumption_and_cob ... ok
+test q2sc1583_gain_vbe_cob_and_pair_matching ... ok
+test avalanche_breakdown_and_capacitance_assumption_regression ... ok
+test q2sc1623_generic_assumptions ... ok
+test j2sk94_rank_admittance_and_capacitances ... ok
+test q2sc644r_generic_assumptions ... ok
+test tl081_null_ports_retained_assumptions ... ok
+test q2sc1685s_rank_vbe_assumption_and_cob ... ok
+test q2sc945_gain_vbe_and_cob ... ok
+test cd4011_15v_thresholds_drive_loading_protection_and_truth_table ... ok
+test upc339_proxy_response_saturation_sink_and_bias ... ok
+test oaca3140_gain_bandwidth_slew_asymmetric_swing_and_bias ... ok
+test oatl081_gain_bandwidth_slew_swing_and_bias ... ok
+test oa4558_gain_bandwidth_slew_swing_and_outward_bias ... ok
+test oatl082_gain_bandwidth_slew_swing_and_bias ... ok
+
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/esp.rs (target/convergence/debug/deps/esp-a8578901f3520c9b)
+
+running 8 tests
+test esp_ac_guard_rejects_nonfinite_short_missing_and_wrong_frequency_grid ... ok
+test esp_measurement_guards_reject_nan_short_missing_and_coarse_vectors ... ok
+test esp_measurements_fail_on_missing_tool_and_invalid_tones ... ok
+test esp_preamp_gain_follows_the_drawn_level_track_feedback_and_coupling ... ok
+test esp_audio_poles_and_cutoffs_follow_the_drawn_components_for_both_c5_readings ... ok
+test esp_tone_burst_matches_the_drawing_discharge_and_trigger_levels ... ok
+test esp_frequency_outputs_show_proportional_tracking_and_the_default_passband_limit ... ok
+test esp_converter_tracks_from_the_hysteresis_boundary_to_the_manual_cv_range ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.08s
+
+     Running tests/filters_equivalence.rs (target/convergence/debug/deps/filters_equivalence-3d1893b01bd1b442)
+
+running 2 tests
+test reviewed_filter_vca_envelope_mg_elements_and_typed_parts_are_bijective ... ok
+test filter_equivalence_rejects_changed_values_nodes_models_missing_and_extra_parts ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/filters_runs.rs (target/convergence/debug/deps/filters_runs-cbb66b29850fb859)
+
+running 4 tests
+test filter_convergence_validation_rejects_nan_short_missing_and_coarse_vectors ... ok
+test filter_benches_use_the_drawn_normals_shared_rail_and_current_kick ... ok
+test each_filter_side_section_and_all_twelve_voice_sections_converge_for_five_ms ... ok
+test filter_runner_fails_on_a_missing_tool has been running for over 60 seconds
+test filter_runner_fails_on_a_missing_tool ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 604.23s
+
+     Running tests/filters_tables.rs (target/convergence/debug/deps/filters_tables-49a80e132072fff1)
+
+running 3 tests
+test filter_inventory_classes_and_package_pins_match_sources ... ok
+test review_fixes_rank_alternatives_and_open_readings_remain_explicit ... ok
+test filter_side_tables_match_code_and_netlist_part_for_part ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/isolate.rs (target/convergence/debug/deps/isolate-a81623c1ea7acecb)
+
+running 3 tests
+test isolation_runner_rejects_missing_tool_before_using_retained_files ... ok
+test diagnostic_slopes_recover_known_signal_and_reject_nan_short_missing_or_bad_time ... ok
+test isolation_decks_preserve_models_options_contacts_and_selected_typed_parts ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/pitch_equivalence.rs (target/convergence/debug/deps/pitch_equivalence-1b657170efc270a2)
+
+running 2 tests
+test reviewed_pitch_elements_and_typed_parts_are_bijective_with_named_fixes ... ok
+test equivalence_rejects_changed_values_nodes_models_missing_and_extra_parts ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/pitch_runs.rs (target/convergence/debug/deps/pitch_runs-5e848b1b5c17df60)
+
+running 3 tests
+test convergence_validation_rejects_nan_short_missing_and_coarse_vectors ... ok
+test each_pitch_section_and_all_six_together_converge_for_five_ms ... ok
+test pitch_runner_fails_on_a_missing_tool has been running for over 60 seconds
+test pitch_runner_fails_on_a_missing_tool ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 121.55s
+
+     Running tests/pitch_tables.rs (target/convergence/debug/deps/pitch_tables-fe38622e834a089c)
+
+running 4 tests
+test range_and_waveform_contacts_follow_the_drawing ... ok
+test pitch_inventory_classes_and_package_pins_match_sources ... ok
+test pitch_tables_match_code_and_netlist_part_for_part ... ok
+test keyboard_seventeen_shunt_candidates_remove_only_the_named_interior_shunt ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/power.rs (target/convergence/debug/deps/power-4291d88692a8e4af)
+
+running 9 tests
+test power_table_and_netlist_match_each_drawn_part ... ok
+test typed_shape_keeps_chip_instances_and_rejects_invalid_data ... ok
+test ripple_measurement_matches_an_independent_sine ... ok
+test regulators_match_sheet_120_hz_ripple_rejection ... ok
+test regulators_match_sheet_current_limit_figures ... ok
+test regulators_match_sheet_dc_line_load_dropout_and_quiescent_figures ... ok
+test measurements_reject_nonfinite_missing_short_and_coarse_input ... ok
+test supply_converges_and_rails_meet_sheet_limits_in_all_four_cases ... ok
+test supply_runner_fails_on_a_missing_tool_and_invalid_setup has been running for over 60 seconds
+test supply_runner_fails_on_a_missing_tool_and_invalid_setup ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 62.78s
+
+     Running tests/voice.rs (target/convergence/debug/deps/voice-be6be09f7e2d9cc1)
+
+running 15 tests
+test cable_reachability_adds_connected_modules_transitively_without_rail_connections ... ok
+test plain_voice_contains_exactly_the_twelve_sections_and_modulation_vca ... ok
+test voice_homotopy_gate_rejects_added_singular_matrix ... ok
+test voice_homotopy_gate_rejects_missing_fallback_completion ... ok
+test voice_homotopy_gate_accepts_only_ordered_completed_stages ... ok
+test hold_voltage_measurement_requires_finite_complete_coverage ... ok
+test audio_conversion_and_wav_fail_on_invalid_data ... ok
+test voice_is_typed_once_and_has_only_the_drawn_normals_and_loads ... ok
+test voice_validation_rejects_nan_short_missing_coarse_and_wrong_rails ... ok
+test voice_runner_fails_on_missing_ngspice ... ok
+test startup_requires_ten_cycles_within_point_one_percent_and_rejects_invalid_ramps ... ok
+test output_pitch_and_envelope_recover_a_known_modulated_carrier ... ok
+test both_envelopes_must_settle_before_the_second_key_press ... ok
+test periodic_pitch_recovers_a_complex_wave_with_extra_mean_crossings ... ok
+test typed_voice_joins_and_runs_five_ms_after_previous_note_release ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 27.05s
+
+   Doc-tests ms20_circuit
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests ms20_lab
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

@@ -1,0 +1,12 @@
+{
+    "machine":  "DESKTOP-KHN6H8K",
+    "pid":  11604,
+    "command":  "C:\\Spice64\\bin\\ngspice_con.exe -b -o ngspice.log circuit.cir",
+    "cpu_limit_seconds":  1200,
+    "cpu_limit_basis":  "Windows job per-process user CPU",
+    "user_cpu_seconds":  0.40625,
+    "system_cpu_seconds":  0.015625,
+    "child_cpu_seconds":  0.421875,
+    "child_exit_status":  0,
+    "wall_seconds":  0.4412024
+}

@@ -1,0 +1,142 @@
+{
+  "diagnostics": [
+    "Warning: Dynamic gmin stepping failed",
+    "Warning: True gmin stepping failed"
+  ],
+  "outcome": "complete",
+  "section": "eg1",
+  "rung": "L3q",
+  "family": "production",
+  "options": {
+    "method": "Gear",
+    "reltol": 0.0001,
+    "trtol": 1.0,
+    "maximum_step_seconds": 5e-7
+  },
+  "duration_seconds": 0.05,
+  "cpu_limit_seconds": 120,
+  "machine": "omarchy",
+  "ngspice": "ngspice-47",
+  "wall_seconds": 25.084656377,
+  "statistics": {
+    "Total elapsed time (seconds)": 1.881,
+    "Number of lines in the deck": 253.0,
+    "Netlist loading time": 0.000402311,
+    "Subckt and Param expansion time": 0.00031065,
+    "Netlist parsing time": 0.00022588,
+    "Nominal temperature": 27.0,
+    "Operating temperature": 25.0,
+    "Total iterations": 203942.0,
+    "Transient iterations": 201353.0,
+    "Circuit Equations": 66.0,
+    "Circuit original non-zeroes": 232.0,
+    "Circuit fill-in non-zeroes": 14.0,
+    "Circuit total non-zeroes": 0.0,
+    "Transient timepoints": 100578.0,
+    "Accepted timepoints": 100436.0,
+    "Rejected timepoints": 142.0,
+    "Total analysis time (seconds)": 1.87839,
+    "Matrix load time": 1.07798,
+    "Matrix synchronize time": 0.0,
+    "Matrix reorder time": 0.0000389701,
+    "Matrix factor time": 0.125268,
+    "Matrix solve time": 0.0589247,
+    "Transient analysis time": 1.86337,
+    "Transient load time": 1.06632,
+    "Transient sync time": 0.0,
+    "Transient factor time": 0.123713,
+    "Transient solve time": 0.0581748,
+    "Transient trunc time": 0.204524,
+    "Transient iterations for the last time point": 0.0,
+    "AC analysis time": 0.0,
+    "AC load time": 0.0,
+    "AC sync time": 0.0,
+    "AC factor time": 0.0,
+    "AC solve time": 0.0
+  },
+  "child_cpu_seconds": 1.971,
+  "child_exit_status": 0,
+  "rejected_fraction": {
+    "Ok": 0.0014118395673010002
+  },
+  "kit_result": {
+    "Ok": 1
+  },
+  "operating_point": {
+    "Ok": "source stepping"
+  },
+  "time_steps": {
+    "saved_points": 100436,
+    "saved_steps": 100435,
+    "reached_seconds": 0.05,
+    "smallest_steps": [
+      {
+        "step_seconds": 2.0034856759720832e-10,
+        "at_seconds": 0.02002140609145128
+      },
+      {
+        "step_seconds": 2.0374253326127523e-10,
+        "at_seconds": 0.020021409296712225
+      },
+      {
+        "step_seconds": 2.0767545669264642e-10,
+        "at_seconds": 0.02002140972501576
+      },
+      {
+        "step_seconds": 2.116955673259202e-10,
+        "at_seconds": 0.020021410158307208
+      },
+      {
+        "step_seconds": 2.188796539848159e-10,
+        "at_seconds": 0.02002140907783257
+      },
+      {
+        "step_seconds": 2.2456100173817717e-10,
+        "at_seconds": 0.020021409500454758
+      },
+      {
+        "step_seconds": 2.2561599116732722e-10,
+        "at_seconds": 0.020021409932691216
+      },
+      {
+        "step_seconds": 2.5235442555060494e-10,
+        "at_seconds": 0.020021408825478145
+      },
+      {
+        "step_seconds": 2.5332854217130496e-10,
+        "at_seconds": 0.020021406291799847
+      },
+      {
+        "step_seconds": 2.561163225944796e-10,
+        "at_seconds": 0.020021410370002775
+      }
+    ],
+    "median_seconds": 5.000000000005e-7,
+    "maximum_seconds": 5.000000000005e-7
+  },
+  "activity": {
+    "eg1_negative": {
+      "minimum": -7.364428549297937,
+      "maximum": 4.590577761643783e-6,
+      "swing_volts": 7.364433139875699,
+      "rising_midrange_crossings_after_10_ms": 1
+    },
+    "eg1_vco": {
+      "minimum": -4.909619029592212,
+      "maximum": 3.060385172388932e-6,
+      "swing_volts": 4.909622089977384,
+      "rising_midrange_crossings_after_10_ms": 1
+    },
+    "eg1_mvca": {
+      "minimum": 0.0903809665271682,
+      "maximum": 5.00000302704682,
+      "swing_volts": 4.909622060519652,
+      "rising_midrange_crossings_after_10_ms": 1
+    }
+  },
+  "smallest_after_100_us": {
+    "step_seconds": 2.0034856759720832e-10,
+    "at_seconds": 0.02002140609145128
+  },
+  "saved_plot_verified": true
+}

@@ -1,0 +1,898 @@
+{
+  "status": "no-choice",
+  "rungs": [
+    {
+      "label": "L0",
+      "options": {
+        "method": "Gear",
+        "reltol": 0.001,
+        "trtol": 7.0,
+        "maximum_step_seconds": 4e-6
+      }
+    },
+    {
+      "label": "L1",
+      "options": {
+        "method": "Gear",
+        "reltol": 0.001,
+        "trtol": 7.0,
+        "maximum_step_seconds": 2e-6
+      }
+    },
+    {
+      "label": "L2",
+      "options": {
+        "method": "Gear",
+        "reltol": 0.0001,
+        "trtol": 7.0,
+        "maximum_step_seconds": 2e-6
+      }
+    },
+    {
+      "label": "L3",
+      "options": {
+        "method": "Gear",
+        "reltol": 0.0001,
+        "trtol": 1.0,
+        "maximum_step_seconds": 2e-6
+      }
+    },
+    {
+      "label": "L3h",
+      "options": {
+        "method": "Gear",
+        "reltol": 0.0001,
+        "trtol": 1.0,
+        "maximum_step_seconds": 1e-6
+      }
+    },
+    {
+      "label": "L3q",
+      "options": {
+        "method": "Gear",
+        "reltol": 0.0001,
+        "trtol": 1.0,
+        "maximum_step_seconds": 5e-7
+      }
+    },
+    {
+      "label": "L4",
+      "options": {
+        "method": "Gear",
+        "reltol": 0.00001,
+        "trtol": 1.0,
+        "maximum_step_seconds": 2e-6
+      }
+    },
+    {
+      "label": "L5",
+      "options": {
+        "method": "Gear",
+        "reltol": 0.00001,
+        "trtol": 1.0,
+        "maximum_step_seconds": 1e-6
+      }
+    },
+    {
+      "label": "L6",
+      "options": {
+        "method": "Gear",
+        "reltol": 1e-6,
+        "trtol": 1.0,
+        "maximum_step_seconds": 1e-6
+      }
+    },
+    {
+      "label": "L7",
+      "options": {
+        "method": "Gear",
+        "reltol": 1e-6,
+        "trtol": 1.0,
+        "maximum_step_seconds": 5e-7
+      }
+    }
+  ],
+  "execution_order": [
+    "L2",
+    "L3",
+    "L3h",
+    "L3q",
+    "L4",
+    "L5",
+    "L6",
+    "L7",
+    "L0",
+    "L1"
+  ],
+  "cases": [
+    "Plain",
+    "Bright",
+    "DrivenLowPass"
+  ],
+  "runs": [
+    {
+      "label": "L2",
+      "case": "Plain",
+      "directory": "docs/work/convergence-d33-study/L2-plain"
+    },
+    {
+      "label": "L2",
+      "case": "Bright",
+      "directory": "docs/work/convergence-d33-study/L2-bright"
+    },
+    {
+      "label": "L2",
+      "case": "DrivenLowPass",
+      "directory": "docs/work/convergence-d33-study/L2-lp-driven"
+    },
+    {
+      "label": "L3",
+      "case": "Plain",
+      "directory": "docs/work/convergence-d33-study/L3-plain"
+    },
+    {
+      "label": "L3",
+      "case": "Bright",
+      "directory": "docs/work/convergence-d33-study/L3-bright"
+    },
+    {
+      "label": "L3",
+      "case": "DrivenLowPass",
+      "directory": "docs/work/convergence-d33-study/L3-lp-driven"
+    },
+    {
+      "label": "L3h",
+      "case": "Plain",
+      "directory": "docs/work/convergence-d33-study/L3h-plain"
+    },
+    {
+      "label": "L3h",
+      "case": "Bright",
+      "directory": "docs/work/convergence-d33-study/L3h-bright"
+    },
+    {
+      "label": "L3h",
+      "case": "DrivenLowPass",
+      "directory": "docs/work/convergence-d33-study/L3h-lp-driven"
+    },
+    {
+      "label": "L3q",
+      "case": "Plain",
+      "directory": "docs/work/convergence-d33-study/L3q-plain"
+    },
+    {
+      "label": "L3q",
+      "case": "Bright",
+      "directory": "docs/work/convergence-d33-study/L3q-bright"
+    },
+    {
+      "label": "L3q",
+      "case": "DrivenLowPass",
+      "directory": "docs/work/convergence-d33-study/L3q-lp-driven"
+    },
+    {
+      "label": "L4",
+      "case": "Plain",
+      "directory": "docs/work/convergence-d33-study/L4-plain"
+    },
+    {
+      "label": "L4",
+      "case": "Bright",
+      "directory": "docs/work/convergence-d33-study/L4-bright"
+    },
+    {
+      "label": "L4",
+      "case": "DrivenLowPass",
+      "directory": "docs/work/convergence-d33-study/L4-lp-driven"
+    },
+    {
+      "label": "L5",
+      "case": "Plain",
+      "directory": "docs/work/convergence-d33-study/L5-plain"
+    },
+    {
+      "label": "L5",
+      "case": "Bright",
+      "directory": "docs/work/convergence-d33-study/L5-bright"
+    },
+    {
+      "label": "L5",
+      "case": "DrivenLowPass",
+      "directory": "docs/work/convergence-d33-study/L5-lp-driven"
+    },
+    {
+      "label": "L6",
+      "case": "Plain",
+      "directory": "docs/work/convergence-d33-study/L6-plain"
+    },
+    {
+      "label": "L6",
+      "case": "Bright",
+      "directory": "docs/work/convergence-d33-study/L6-bright"
+    },
+    {
+      "label": "L6",
+      "case": "DrivenLowPass",
+      "directory": "docs/work/convergence-d33-study/L6-lp-driven"
+    },
+    {
+      "label": "L7",
+      "case": "Plain",
+      "directory": "docs/work/convergence-d33-study/L7-plain"
+    },
+    {
+      "label": "L7",
+      "case": "Bright",
+      "directory": "docs/work/convergence-d33-study/L7-bright"
+    },
+    {
+      "label": "L7",
+      "case": "DrivenLowPass",
+      "directory": "docs/work/convergence-d33-study/L7-lp-driven"
+    },
+    {
+      "label": "L0",
+      "case": "Plain",
+      "directory": "docs/work/convergence-d33-study/L0-plain"
+    },
+    {
+      "label": "L0",
+      "case": "Bright",
+      "directory": "docs/work/convergence-d33-study/L0-bright"
+    },
+    {
+      "label": "L0",
+      "case": "DrivenLowPass",
+      "directory": "docs/work/convergence-d33-study/L0-lp-driven"
+    },
+    {
+      "label": "L1",
+      "case": "Plain",
+      "directory": "docs/work/convergence-d33-study/L1-plain"
+    },
+    {
+      "label": "L1",
+      "case": "Bright",
+      "directory": "docs/work/convergence-d33-study/L1-bright"
+    },
+    {
+      "label": "L1",
+      "case": "DrivenLowPass",
+      "directory": "docs/work/convergence-d33-study/L1-lp-driven"
+    }
+  ],
+  "comparison_label": "L3q",
+  "selection_candidates": [
+    "L0",
+    "L1",
+    "L2",
+    "L3",
+    "L3h"
+  ],
+  "informational_labels": [
+    "L4",
+    "L5",
+    "L6",
+    "L7"
+  ],
+  "rejected_step_fraction_definition": "rejected / (accepted + rejected)",
+  "targets": {
+    "period_ppm": 10.0,
+    "envelope_time_percent": 0.1,
+    "harmonics_db": 0.1,
+    "residual_db": -70.0,
+    "preview_residual_db": -40.0
+  },
+  "proofs": {},
+  "trapezoidal_cross_check": {},
+  "policy": "D33: record collapses, CPU limits, measure and guard misses; complete the stated rungs. Other simulator errors stop. L3q self-comparison cannot select a reference.",
+  "informational_cases_all_collapsed": true,
+  "comparisons_against_l3q": [
+    [
+      {
+        "Ok": {
+          "vco_period_errors_ppm": [
+            559.3748151996314,
+            227.65557028425752
+          ],
+          "output_period_error_ppm": null,
+          "envelope_time_errors_percent": [
+            15.411856565594473,
+            1.1446690295565665,
+            7.668051469907167
+          ],
+          "matching_resolved_envelope_times": true,
+          "harmonic_errors_db": [
+            0.11061026527164586,
+            0.16982859759783508,
+            0.9088045537557718,
+            0.017163031354975544,
+            1.4265745933115497,
+            1.2888772826341324,
+            0.500225194073117,
+            0.5632177279751005,
+            1.3688721575496032,
+            1.4793479312584736
+          ],
+          "residual_db": -18.114733838405925,
+          "alignment_time_scale": 0.9994406251848004,
+          "alignment_offset_seconds": 0.001431831506367069,
+          "meets_reference_targets": false,
+          "meets_preview_residual": false
+        }
+      },
+      {
+        "Ok": {
+          "vco_period_errors_ppm": [
+            745.7198105900176,
+            229.3216111891594
+          ],
+          "output_period_error_ppm": null,
+          "envelope_time_errors_percent": [
+            388.756151636999,
+            1348.1144629513255,
+            98.00617137378559
+          ],
+          "matching_resolved_envelope_times": true,
+          "harmonic_errors_db": [
+            63.12736683591686,
+            62.95488351344624,
+            67.89955883877667,
+            60.035489367388536,
+            60.786929462922615,
+            58.893710977803806,
+            59.834369801215146,
+            59.70911291350591,
+            55.5746389677976,
+            58.1349224813861
+          ],
+          "residual_db": 29.491522485062973,
+          "alignment_time_scale": 0.99925428018941,
+          "alignment_offset_seconds": 0.0009215599729738516,
+          "meets_reference_targets": false,
+          "meets_preview_residual": false
+        }
+      },
+      {
+        "Ok": {
+          "vco_period_errors_ppm": [
+            493.2360696781046,
+            276.62480984802505
+          ],
+          "output_period_error_ppm": 835.9727063769195,
+          "envelope_time_errors_percent": [
+            33.74654901840288,
+            8.54731125158934,
+            917.6722636469204
+          ],
+          "matching_resolved_envelope_times": true,
+          "harmonic_errors_db": [
+            0.01443544958480203,
+            1.3864600733966768,
+            1.344932649295714,
+            0.6589888484032258,
+            3.096770256557974,
+            6.396786223835676,
+            10.233360833090956,
+            11.828752564085278,
+            8.026258415900202,
+            0.6321345489152606
+          ],
+          "residual_db": -6.977595411332071,
+          "alignment_time_scale": 1.000835972706377,
+          "alignment_offset_seconds": 0.0008597300494205622,
+          "meets_reference_targets": false,
+          "meets_preview_residual": false
+        }
+      }
+    ],
+    [
+      {
+        "Ok": {
+          "vco_period_errors_ppm": [
+            304.2039884375569,
+            486.24930737672935
+          ],
+          "output_period_error_ppm": null,
+          "envelope_time_errors_percent": [
+            14.238489655333153,
+            0.3427809508891433,
+            4.135389377077248
+          ],
+          "matching_resolved_envelope_times": true,
+          "harmonic_errors_db": [
+            4.260257830687564,
+            6.291448961869058,
+            10.963345080431225,
+            4.214987432894709,
+            7.27096262368768,
+            4.424052165512869,
+            7.0348214738782175,
+            4.032839656131259,
+            6.799741637714831,
+            3.313309328606792
+          ],
+          "residual_db": -6.249719992704588,
+          "alignment_time_scale": 0.9996957960115624,
+          "alignment_offset_seconds": -0.0009142831715041036,
+          "meets_reference_targets": false,
+          "meets_preview_residual": false
+        }
+      },
+      {
+        "Ok": {
+          "vco_period_errors_ppm": [
+            534.9072814507805,
+            33.33417789996851
+          ],
+          "output_period_error_ppm": null,
+          "envelope_time_errors_percent": [
+            391.0689877750973,
+            1338.4216559258678,
+            98.16846387745308
+          ],
+          "matching_resolved_envelope_times": true,
+          "harmonic_errors_db": [
+            63.14533558525941,
+            62.87627057740438,
+            68.42848286714752,
+            60.14260703666715,
+            60.91674449223878,
+            58.632752887393295,
+            58.629651676612966,
+            60.07495652195063,
+            58.23993818653102,
+            58.113396754617554
+          ],
+          "residual_db": 29.479195318036417,
+          "alignment_time_scale": 0.9994650927185492,
+          "alignment_offset_seconds": 0.0009217543943463768,
+          "meets_reference_targets": false,
+          "meets_preview_residual": false
+        }
+      },
+      {
+        "Ok": {
+          "vco_period_errors_ppm": [
+            274.97729324921227,
+            493.0048853106772
+          ],
+          "output_period_error_ppm": 85.35826323319284,
+          "envelope_time_errors_percent": [
+            27.87215137093595,
+            9.765470157915868,
+            921.482210221466
+          ],
+          "matching_resolved_envelope_times": true,
+          "harmonic_errors_db": [
+            0.19961831573304778,
+            5.402471756027403,
+            0.1425392020797176,
+            0.8156222795939527,
+            5.063819803321962,
+            3.1456869879106364,
+            3.9121148540504436,
+            17.447291390999325,
+            5.590627559025592,
+            0.28763929096831475
+          ],
+          "residual_db": -1.9604145876132848,
+          "alignment_time_scale": 1.0000853582632332,
+          "alignment_offset_seconds": 0.00035574991543430425,
+          "meets_reference_targets": false,
+          "meets_preview_residual": false
+        }
+      }
+    ],
+    [
+      {
+        "Ok": {
+          "vco_period_errors_ppm": [
+            215.72835288674597,
+            114.7926181203074
+          ],
+          "output_period_error_ppm": null,
+          "envelope_time_errors_percent": [
+            15.282520119724941,
+            1.0375082947970515,
+            5.800352553234478
+          ],
+          "matching_resolved_envelope_times": true,
+          "harmonic_errors_db": [
+            0.3646318295205404,
+            0.19155965526319818,
+            0.12337555996626293,
+            1.4439753277831997,
+            1.6766809183199811,
+            0.04290161836948414,
+            0.5631299252660185,
+            0.7568433328535704,
+            1.556249982847696,
+            0.6690732875694891
+          ],
+          "residual_db": -17.80791794438341,
+          "alignment_time_scale": 0.9997842716471133,
+          "alignment_offset_seconds": -0.0004844313087540823,
+          "meets_reference_targets": false,
+          "meets_preview_residual": false
+        }
+      },
+      {
+        "Ok": {
+          "vco_period_errors_ppm": [
+            292.16354055983106,
+            262.71848679226827
+          ],
+          "output_period_error_ppm": null,
+          "envelope_time_errors_percent": [
+            0.05590751124140425,
+            0.05986873119354641,
+            1.9639487636440744
+          ],
+          "matching_resolved_envelope_times": true,
+          "harmonic_errors_db": [
+            0.7764349212066577,
+            0.2781749101982598,
+            2.196877028271814,
+            0.009082093956550352,
+            1.1730121626965229,
+            0.6639004057927878,
+            0.9925827681027073,
+            0.7683281874966639,
+            9.28894511260907,
+            1.3858830059462548
+          ],
+          "residual_db": -57.426393686695604,
+          "alignment_time_scale": 0.9997078364594402,
+          "alignment_offset_seconds": -0.0000380713262683946,
+          "meets_reference_targets": false,
+          "meets_preview_residual": true
+        }
+      },
+      {
+        "Ok": {
+          "vco_period_errors_ppm": [
+            200.81479663836,
+            103.2587197380419
+          ],
+          "output_period_error_ppm": 1305.7665526747808,
+          "envelope_time_errors_percent": [
+            7.805197614162029,
+            12.015228088182683,
+            675.6993483772592
+          ],
+          "matching_resolved_envelope_times": true,
+          "harmonic_errors_db": [
+            0.17720901869900985,
+            2.828315596478774,
+            0.22558166972781635,
+            4.810912527312922,
+            2.5311444745645417,
+            4.863323831884259,
+            13.963251239839494,
+            12.078786640394426,
+            5.033356880826474,
+            2.0465734391103325
+          ],
+          "residual_db": -4.190921258550807,
+          "alignment_time_scale": 1.0013057665526748,
+          "alignment_offset_seconds": 0.000026303247168282676,
+          "meets_reference_targets": false,
+          "meets_preview_residual": false
+        }
+      }
+    ],
+    [
+      {
+        "Ok": {
+          "vco_period_errors_ppm": [
+            86.80586587517247,
+            72.17243339241452
+          ],
+          "output_period_error_ppm": null,
+          "envelope_time_errors_percent": [
+            12.456076678019269,
+            0.6893806190658935,
+            9.436935609265372
+          ],
+          "matching_resolved_envelope_times": true,
+          "harmonic_errors_db": [
+            0.027652353128665652,
+            0.08957519465747765,
+            0.1621736788722643,
+            0.34137453461880796,
+            0.4993021847419641,
+            0.5059711292254505,
+            0.9491224661344475,
+            1.9367313096488346,
+            2.435166293536355,
+            2.3967828017599118
+          ],
+          "residual_db": -20.87899584140489,
+          "alignment_time_scale": 0.9999131941341248,
+          "alignment_offset_seconds": -0.0004863909232343963,
+          "meets_reference_targets": false,
+          "meets_preview_residual": false
+        }
+      },
+      {
+        "Ok": {
+          "vco_period_errors_ppm": [
+            82.59228229534621,
+            55.141214980514164
+          ],
+          "output_period_error_ppm": null,
+          "envelope_time_errors_percent": [
+            0.007853983402916764,
+            0.056804697076195954,
+            0.3339265582830153
+          ],
+          "matching_resolved_envelope_times": true,
+          "harmonic_errors_db": [
+            0.19274711931751654,
+            0.08330321972813692,
+            0.6721189580960072,
+            0.08047200019461798,
+            0.5462538657264702,
+            0.10244834007932013,
+            0.1426612161454841,
+            0.044291811523393676,
+            0.9900091566244384,
+            0.4275624928210817
+          ],
+          "residual_db": -66.13047883587467,
+          "alignment_time_scale": 0.9999174077177047,
+          "alignment_offset_seconds": -8.537187400222718e-6,
+          "meets_reference_targets": false,
+          "meets_preview_residual": true
+        }
+      },
+      {
+        "Ok": {
+          "vco_period_errors_ppm": [
+            73.58522546263569,
+            73.44329642244851
+          ],
+          "output_period_error_ppm": 143.01734753696672,
+          "envelope_time_errors_percent": [
+            28.146523368121613,
+            9.87223009007161,
+            884.7260734417994
+          ],
+          "matching_resolved_envelope_times": true,
+          "harmonic_errors_db": [
+            0.13916689643851754,
+            5.532863645020569,
+            0.462435001921051,
+            5.581387069527409,
+            0.03224676468330756,
+            6.599212045624824,
+            17.16244015906966,
+            10.196906360697781,
+            0.9340783731413183,
+            4.453942133354417
+          ],
+          "residual_db": -2.1286426784925783,
+          "alignment_time_scale": 1.000143017347537,
+          "alignment_offset_seconds": 0.00027332667718893335,
+          "meets_reference_targets": false,
+          "meets_preview_residual": false
+        }
+      }
+    ],
+    [
+      {
+        "Err": "candidate measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.29758, timestep = 1.25e-18: trouble with j2sk30ao-instance j_vco1_q5"
+      },
+      {
+        "Ok": {
+          "vco_period_errors_ppm": [
+            42.97396463615044,
+            38.78863052053649
+          ],
+          "output_period_error_ppm": null,
+          "envelope_time_errors_percent": [
+            0.008550710266042039,
+            0.03909027214136218,
+            0.21332089653598452
+          ],
+          "matching_resolved_envelope_times": true,
+          "harmonic_errors_db": [
+            0.10248971590772271,
+            0.036919117355466824,
+            0.36457500019068334,
+            0.0147839547712465,
+            0.2977045016862263,
+            0.14324640176882042,
+            0.14209424586076125,
+            0.1196313107572422,
+            0.4509428338570842,
+            0.2774352047598114
+          ],
+          "residual_db": -73.75090523605931,
+          "alignment_time_scale": 0.9999570260353638,
+          "alignment_offset_seconds": -5.686502285875385e-6,
+          "meets_reference_targets": false,
+          "meets_preview_residual": true
+        }
+      },
+      {
+        "Ok": {
+          "vco_period_errors_ppm": [
+            32.52399289943586,
+            32.83801494580185
+          ],
+          "output_period_error_ppm": 48.02649410695636,
+          "envelope_time_errors_percent": [
+            1.111561193894861,
+            0.005667101327888613,
+            0.8997788024019515
+          ],
+          "matching_resolved_envelope_times": true,
+          "harmonic_errors_db": [
+            0.006951243021511289,
+            0.7099326897426863,
+            1.2935497476497204,
+            0.4612355793480276,
+            2.007561524032681,
+            6.482782981019042,
+            15.009745687311224,
+            15.978182905675766,
+            8.455289863513627,
+            5.6130098195973375
+          ],
+          "residual_db": -33.31821188298961,
+          "alignment_time_scale": 1.000048026494107,
+          "alignment_offset_seconds": 0.00004605483539850458,
+          "meets_reference_targets": false,
+          "meets_preview_residual": false
+        }
+      }
+    ],
+    [
+      {
+        "Ok": {
+          "vco_period_errors_ppm": [
+            0.0,
+            0.0
+          ],
+          "output_period_error_ppm": null,
+          "envelope_time_errors_percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "matching_resolved_envelope_times": true,
+          "harmonic_errors_db": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "residual_db": -205.1484980622705,
+          "alignment_time_scale": 1.0,
+          "alignment_offset_seconds": -6.897155098994813e-15,
+          "meets_reference_targets": true,
+          "meets_preview_residual": true
+        }
+      },
+      {
+        "Ok": {
+          "vco_period_errors_ppm": [
+            0.0,
+            0.0
+          ],
+          "output_period_error_ppm": null,
+          "envelope_time_errors_percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "matching_resolved_envelope_times": true,
+          "harmonic_errors_db": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "residual_db": -233.44911265744093,
+          "alignment_time_scale": 1.0,
+          "alignment_offset_seconds": -3.455437870109216e-15,
+          "meets_reference_targets": true,
+          "meets_preview_residual": true
+        }
+      },
+      {
+        "Ok": {
+          "vco_period_errors_ppm": [
+            0.0,
+            0.0
+          ],
+          "output_period_error_ppm": 0.0,
+          "envelope_time_errors_percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "matching_resolved_envelope_times": true,
+          "harmonic_errors_db": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "residual_db": -211.57651224660873,
+          "alignment_time_scale": 1.0,
+          "alignment_offset_seconds": 4.7149462866360026e-15,
+          "meets_reference_targets": true,
+          "meets_preview_residual": true
+        }
+      }
+    ],
+    [
+      {
+        "Err": "candidate measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.00242679, timestep = 2.5e-18: trouble with j2sk30ao-instance j_vco1_q5"
+      },
+      {
+        "Err": "candidate measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.00242679, timestep = 2.5e-18: trouble with j2sk30ao-instance j_vco1_q5"
+      },
+      {
+        "Err": "candidate measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.00242677, timestep = 2.5e-18: trouble with j2sk30ao-instance j_vco1_q5"
+      }
+    ],
+    [
+      {
+        "Err": "candidate measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.00242679, timestep = 1.25e-18: trouble with j2sk30ao-instance j_vco1_q5"
+      },
+      {
+        "Err": "candidate measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.00242679, timestep = 1.25e-18: trouble with j2sk30ao-instance j_vco1_q5"
+      },
+      {
+        "Err": "candidate measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.00242677, timestep = 1.25e-18: trouble with j2sk30agr-instance j_keyboard_j23"
+      }
+    ],
+    [
+      {
+        "Err": "candidate measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 5.27235e-05, timestep = 1.25e-18: trouble with j2sk30ao-instance j_vco1_q5"
+      },
+      {
+        "Err": "candidate measure unavailable: doAnalyses: TRAN:  Timestep too small; initial timepoint: trouble with j2sk30ao-instance j_mg_q17"
+      },
+      {
+        "Err": "candidate measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.00096848, timestep = 1.25e-18: trouble with j2sk30ao-instance j_vco1_q5"
+      }
+    ],
+    [
+      {
+        "Err": "candidate measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.000273823, timestep = 6.25e-19: trouble with j2sk30ao-instance j_vco2_q8"
+      },
+      {
+        "Err": "candidate measure unavailable: doAnalyses: TRAN:  Timestep too small; initial timepoint: trouble with j2sk30ao-instance j_mg_q17"
+      },
+      {
+        "Err": "candidate measure unavailable: doAnalyses: TRAN:  Timestep too small; time = 0.000267524, timestep = 6.25e-19: trouble with j2sk30ao-instance j_vco1_q5"
+      }
+    ]
+  ],
+  "baseline_guards_and_measures_pass": true,
+  "eligible_candidates": [],
+  "reason": "No independent candidate meets every target and start guard against L3q; report measured gaps for the lead."
+}

@@ -1,0 +1,14 @@
+   Compiling ms20-circuit v0.1.0 (/home/idlewile/Code/ms20-circuit-w-convergence/crates/ms20-circuit)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.18s
+     Running unittests src/lib.rs (target/convergence/debug/deps/ms20_circuit-361f4e1a136e5f13)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests ms20_circuit
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

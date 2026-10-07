@@ -1,0 +1,2 @@
+/home/idlewile/Code/ms20-circuit-w-convergence/docs/work/smoothness/L6-ring-mos/ngspice-accounting.sh: line 3: 1179699 Killed                     '/home/idlewile/.local/opt/ngspice-47/bin/ngspice' "$@" 2> '/home/idlewile/Code/ms20-circuit-w-convergence/docs/work/smoothness/L6-ring-mos/stderr.txt'
+119.973 0.055

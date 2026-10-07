@@ -274,82 +274,105 @@ below uses this policy without a singular exception.
 ## Converter tracking with open filter controls
 
 These whole-processor measurements were made on omarchy with ngspice 47 on
-2026-10-07 using the Norton card and warning policy 3. No circuit part is
-removed or bypassed. SIG LEVEL is at fraction 0.5, LOW CUT at 0, HIGH CUT
-at 1 and CV ADJUST at 1; threshold and both trims stay at their midpoints.
-C5 remains the printed 150 nF. The input is a 0.4 V peak sine wave at J8,
-from the reached operating point, with ideal rails, 25 C, default tolerances
-and Gear order 2. The low cut and high cut settings let the listed tracking
-tones reach IC2.a through the full preamp and filter chain.
+2026-10-07 using D38's generic transistor set, the Norton comparator and
+warning policy 3. No circuit part is removed or bypassed. SIG LEVEL is at
+fraction 0.5, LOW CUT at 0, HIGH CUT at 1 and CV ADJUST at 1; threshold and
+both trims stay at their midpoints. C5 remains the printed 150 nF. The input
+is a 0.4 V peak sine wave at J8, from the reached operating point, with ideal
+rails, 25 C, default tolerances and Gear order 2.
 
-Each tone runs once for 200 ms of settling plus two whole-cycle measurement
-windows. A window lasts at least 100 ms and three input cycles; its length
-is rounded up to a complete number of cycles. Maximum step is 5 us for
-these points. Final and preceding means must agree within 1 mV; every sample,
-rail, requested vector, time step and endpoint is checked. The initial 1 kHz
-fixture used 100 ms settling, and its consecutive means differed by 1.240 mV.
-The trace showed changing logic-pulse widths while the audio stage's mean
-was steady; the 200 ms fixture meets the same bound without changing any
-solver setting. The accepted 1 kHz difference is 0.714 mV, and the largest
-accepted difference among these points is also 0.714 mV.
+Each tone uses a fixed 200 ms wait plus two whole-cycle measurement windows.
+A window lasts at least 100 ms and three input cycles; its length is rounded
+up to complete cycles. Maximum step is 5 us at these points. Final and
+preceding means must agree within the unchanged 1 mV guard. Every sample,
+rail, requested vector, time step and endpoint is checked. At 1 kHz the
+consecutive means differ by 0.416106 mV; the largest absolute difference
+among the asserted points is 0.667324 mV, at 500 Hz.
 
+D39 makes 1150 Hz a ceiling finding rather than an asserted point. The
+candidate measurements at 1000, 1050 and 1100 Hz identify 1000 Hz as the
+highest passing point among those probes. This selects a fixture endpoint;
+it does not establish a continuous input-frequency limit for Korg's unit.
 The manual's specification pages, PDF 2 and 3, give CV OUT 0 to 8.4 V and
 frequency proportional to voltage, without an input range, slope or accuracy.
-The table therefore finds this fixture's following range, rather than
-attributing an input range to Korg. The slope column is mean voltage divided
-by input frequency. Pulse counts are IC4's final rising edges over the final
-window, beside the two edges a followed input cycle should produce.
+For the following tones, the test retains its 0 to 8.4 V mean-range check.
 
-| Input, Hz | CV OUT mean, V | CV OUT min / max, V | Mean / frequency, mV/Hz | Timing pulses / expected | Manual CV OUT |
-|---:|---:|---:|---:|---:|---|
-| 10.5 | -0.000013724 | -0.000013724 / -0.000013724 | No tracking | 0 / 6 | 0 to 8.4 V |
-| 10.6 | 0.078253611 | 0.000524479 / 0.223952937 | 7.382416 | 6 / 6 | 0 to 8.4 V |
-| 50 | 0.369215440 | 0.297867948 / 0.409978490 | 7.384309 | 10 / 10 | 0 to 8.4 V |
-| 100 | 0.738428130 | 0.698118843 / 0.758998117 | 7.384281 | 20 / 20 | 0 to 8.4 V |
-| 500 | 3.689357182 | 3.677621369 / 3.695012135 | 7.378714 | 100 / 100 | 0 to 8.4 V |
-| 1000 | 7.333335264 | 7.321550368 / 7.343484162 | 7.333335 | 200 / 200 | 0 to 8.4 V |
-| 1150 | 8.393006606 | 8.383042236 / 8.403555552 | 7.298267 | 230 / 230 | 0 to 8.4 V |
+| Input, Hz | CV OUT mean, V | CV OUT min / max, V | Mean / frequency, mV/Hz | Timing pulses / input-cycle pulses | Final minus preceding mean, mV |
+|---:|---:|---:|---:|---:|---:|
+| 10.5 | -0.000013724 | -0.000013724 / -0.000013724 | No tracking | 0 / 6 | 0.000000 |
+| 10.6 | 0.078289540 | 0.000525086 / 0.223997497 | 7.385806 | 6 / 6 | 0.022150 |
+| 50 | 0.369344855 | 0.298082940 / 0.410071348 | 7.386897 | 10 / 10 | 0.081901 |
+| 100 | 0.738671345 | 0.698443653 / 0.759180978 | 7.386713 | 20 / 20 | 0.030826 |
+| 500 | 3.690194359 | 3.675621974 / 3.696561367 | 7.380389 | 100 / 100 | -0.667324 |
+| 1000 | 7.344386545 | 7.332449495 / 7.353850562 | 7.344387 | 200 / 200 | 0.416106 |
 
 At 10.5 Hz the filtered negative peak is -65.736 mV, above IC2.a's reached
 nominal resistor-feedback threshold of about -67.359 mV. The card's bias
-and smooth decision also affect the transition. It cannot complete crossings, and
-there are no timing pulses. At 10.6 Hz the negative peak is -67.616 mV;
-IC2.a follows at 10.599995 Hz and produces all six expected pulses. This
-brackets the lowest following frequency at these controls to 10.5..10.6 Hz.
-The quiescent -13.724 uV is disclosed rather than identified with an exact
-zero from the manual; the midpoint null trimmer remains uncalibrated.
+and smooth decision also affect the transition. It cannot complete crossings,
+and there are no timing pulses. At 10.6 Hz the negative peak is -67.616 mV;
+IC2.a follows at 10.600001 Hz and produces all six pulses. This brackets the
+lower following boundary at these controls to 10.5..10.6 Hz. The quiescent
+-13.724 uV is disclosed; the midpoint null trimmer remains uncalibrated.
 
 The 50 and 100 Hz means follow a 2:1 relation within 3 mV, the existing
 mean-settling budget propagated through that comparison. Mean voltage divided
-by frequency is about 7.384 mV/Hz in the lower range. It stays within a
-declared 1% model reproduction budget through 1 kHz, not a manufacturer's
-accuracy tolerance. At 1150 Hz the mean reaches 8.393 V, 99.917% of the
-manual's 8.4 V range, with all 230 timing pulses and a measured comparator
-frequency of 1150.000478 Hz. Tracking has not stopped at that point.
-The instantaneous peak is 8.4036 V, 3.6 mV above 8.4 V, because the CV
-contains ripple; an exact instantaneous ceiling is not claimed.
+by frequency is about 7.387 mV/Hz in the lower range. It stays within the
+declared 1% model reproduction budget through 1 kHz. Korg specifies
+proportional CV without a numerical linearity tolerance; the trims remain
+uncalibrated.
 
-The ratio falls by 1.165% between 100 and 1150 Hz. The incremental slope
-between 1000 and 1150 Hz is 7.064 mV/Hz, so exact proportionality is not
-claimed at the upper end. The manual supplies no linearity tolerance, and
-these trims are uncalibrated. Higher input frequencies and the converter's
-ultimate saturation frequency are not needed to reach the stated voltage
-range and are not inferred from this table.
+The two higher candidate probes complete normally, but their 200–300 ms and
+300–400 ms means miss the settling guard:
 
-`esp_converter_tracks_from_the_hysteresis_boundary_to_the_manual_cv_range`
-checks all seven points, the lower loss and its hysteresis cause, the detected
-input frequency, each literal timing-pulse count, positive monotonic means,
-the 2:1 relation, the declared slope budget through 1 kHz and coverage of
-at least 99% of the manual's voltage range. It also enforces the 1 mV
-settling bound. `esp_measurements_fail_on_missing_tool_and_invalid_tones`
-covers the new fixture; the existing transient guard mutations cover NaN,
-short and missing vectors and coarse steps through its shared validator.
+| Input, Hz | Preceding mean, V | Final mean, V | Difference, mV | 1 mV guard |
+|---:|---:|---:|---:|---|
+| 1000 | 7.343970439 | 7.344386545 | 0.416106 | Pass |
+| 1050 | 7.706578862 | 7.705529062 | -1.049800 | Miss |
+| 1100 | 8.063600473 | 8.065406394 | 1.805920 | Miss |
 
-Reproduce a point with `ms20-lab esp-converter <Hz>`; JSON records the machine,
-simulator, result, timing pulses and settling difference. Completed omarchy
-runs under `target/aux-runs` start 897b11d2, e6a423e0, cbedf3fe, 588f8e52,
-27083574, e3b3a9b3 and 49137a90 for the seven ascending frequencies above.
-Every cache read rechecks the log and measurement guards.
+The new 1050 and 1100 Hz traces have a 600 CPU-second limit and cost 61.491
+and 58.483 child CPU seconds, accepting 322925 and 327873 points. The existing
+1000 Hz trace is reused and revalidated. Exact candidate decks, logs and
+[records](../work/esp-d39/records.json) are retained in
+[the D39 check](../work/esp-d39/README.md).
+
+### The 1150 Hz ceiling finding
+
+Before D38, this fixture's 1150 Hz mean was 8.393006606 V. With D38's
+transistor card, the original 200–300 and 300–400 ms means are 8.419066156
+and 8.417702468 V, differing by -1.363689 mV. Extending the same circuit and
+options to two seconds does not establish persistent 1 mV settling.
+
+The fixed 100 ms windows are exactly 115 input cycles. Scanning adjacent
+windows at input-cycle boundaries after 200 ms finds a maximum mean change
+of 8.176168 mV, between 680.869565–780.869565 ms and
+780.869565–880.869565 ms. Later final-window means range from 8.413430680
+to 8.423010787 V, near and above the manual's 8.4 V ceiling. The final
+1800–1900 and 1900–2000 ms means are 8.417521897 and 8.419549446 V,
+still differing by 2.027549 mV. An isolated later pair can pass the guard
+and then miss it again. These numbers are a measured finding, not an
+acceptance assertion, a calibrated ceiling or an infinite-time claim.
+
+That two-second omarchy run costs 308.325 child CPU seconds, accepts 1691024
+points and rejects 500118, or 22.824536% of attempted steps. Its smallest
+saved step is 71.566975 ps. The [deck, log and full window record](../work/esp-settling/README.md)
+retain the evidence. D39 removes the earlier asserted 99% coverage of the
+manual's voltage range; the observed upper point is reported here instead.
+
+`esp_converter_tracks_settled_points_below_the_manual_cv_ceiling` checks
+all six settled fixture points, the lower loss and hysteresis cause, detected
+frequency, literal timing-pulse counts, positive monotonic means, the 2:1
+relation, the declared slope budget through 1 kHz and the unchanged 1 mV
+guard. `esp_measurements_fail_on_missing_tool_and_invalid_tones` covers
+invalid fixtures; `esp_measurement_guards_reject_nan_short_missing_and_coarse_vectors`
+covers finite input, complete vectors and saved steps through the shared
+validator. No failed probe is dynamically omitted by the test.
+
+Reproduce a point with `ms20-lab esp-converter <Hz>`; passing JSON records
+the machine, simulator, timing pulses and settling difference. Higher
+unsettled points still return the measurement guard's error. The retained
+two-second ceiling runner reproduces the extended 1150 Hz finding. Every
+cache read rechecks the log and measurement guards.
 
 The former card's standalone operating point provides historical DC evidence:
 

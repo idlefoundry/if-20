@@ -1,0 +1,171 @@
+{
+  "window_seconds": [
+    0.0,
+    0.13440795012217407
+  ],
+  "run_outcome": "collapse",
+  "full_run_passes": false,
+  "reset_neighbourhood_half_width_seconds": 2e-06,
+  "vco1": {
+    "reset_count": 74,
+    "maximum_peak": {
+      "at_seconds": 0.0875251258229915,
+      "peak_collector_amps": 0.5434739916768742,
+      "peak_at_seconds": 0.08752507092679467,
+      "rating_ratio_100_ma": 5.434739916768741,
+      "peak_rating_ratio_200_ma": 2.7173699583843707,
+      "capacitor_before_volts": 7.489517059114772,
+      "capacitor_after_volts": 1.4855641904368895,
+      "discharge_90_to_10_seconds": 1.473936075829796e-07,
+      "discharge_start_seconds": 0.08752507584440766,
+      "discharge_end_seconds": 0.08752522323801525,
+      "smallest_step_around_reset_seconds": 3.690242555975942e-13,
+      "smallest_step_at_seconds": 0.0875250695151671,
+      "smallest_step_during_discharge_seconds": 3.1749440576600563e-10
+    },
+    "smallest_step_reset": {
+      "at_seconds": 0.1129003279955168,
+      "peak_collector_amps": 0.5434499384751335,
+      "peak_at_seconds": 0.11290027319644678,
+      "rating_ratio_100_ma": 5.4344993847513345,
+      "peak_rating_ratio_200_ma": 2.7172496923756673,
+      "capacitor_before_volts": 7.489519452661742,
+      "capacitor_after_volts": 1.485548271265296,
+      "discharge_90_to_10_seconds": 1.4737779525930694e-07,
+      "discharge_start_seconds": 0.11290027805723123,
+      "discharge_end_seconds": 0.11290042543502649,
+      "smallest_step_around_reset_seconds": 9.700573677662305e-15,
+      "smallest_step_at_seconds": 0.11290027171673599,
+      "smallest_step_during_discharge_seconds": 3.368681167348342e-10
+    },
+    "median_peak_collector_amps": 0.5434589242758885,
+    "median_discharge_seconds": 1.4738664513846977e-07,
+    "minimum_discharge_seconds": 1.4728426789636928e-07,
+    "maximum_discharge_seconds": 1.474999799127609e-07,
+    "smallest_step_during_discharge_seconds": 5.997616249128757e-11,
+    "maximum_saved_collector_current": {
+      "amps": 0.5434739916768742,
+      "at_seconds": 0.08752507092679467,
+      "includes_operating_point_and_incomplete_events": true
+    },
+    "held_note_80_to_120_ms": {
+      "reset_count": 22,
+      "maximum_peak": {
+        "at_seconds": 0.0875251258229915,
+        "peak_collector_amps": 0.5434739916768742,
+        "peak_at_seconds": 0.08752507092679467,
+        "rating_ratio_100_ma": 5.434739916768741,
+        "peak_rating_ratio_200_ma": 2.7173699583843707,
+        "capacitor_before_volts": 7.489517059114772,
+        "capacitor_after_volts": 1.4855641904368895,
+        "discharge_90_to_10_seconds": 1.473936075829796e-07,
+        "discharge_start_seconds": 0.08752507584440766,
+        "discharge_end_seconds": 0.08752522323801525,
+        "smallest_step_around_reset_seconds": 3.690242555975942e-13,
+        "smallest_step_at_seconds": 0.0875250695151671,
+        "smallest_step_during_discharge_seconds": 3.1749440576600563e-10
+      },
+      "smallest_step_reset": {
+        "at_seconds": 0.1129003279955168,
+        "peak_collector_amps": 0.5434499384751335,
+        "peak_at_seconds": 0.11290027319644678,
+        "rating_ratio_100_ma": 5.4344993847513345,
+        "peak_rating_ratio_200_ma": 2.7172496923756673,
+        "capacitor_before_volts": 7.489519452661742,
+        "capacitor_after_volts": 1.485548271265296,
+        "discharge_90_to_10_seconds": 1.4737779525930694e-07,
+        "discharge_start_seconds": 0.11290027805723123,
+        "discharge_end_seconds": 0.11290042543502649,
+        "smallest_step_around_reset_seconds": 9.700573677662305e-15,
+        "smallest_step_at_seconds": 0.11290027171673599,
+        "smallest_step_during_discharge_seconds": 3.368681167348342e-10
+      },
+      "median_peak_collector_amps": 0.5434625358084311,
+      "median_discharge_seconds": 1.4738915901646443e-07,
+      "minimum_discharge_seconds": 1.4730297519249813e-07,
+      "maximum_discharge_seconds": 1.4743179233001058e-07,
+      "smallest_step_during_discharge_seconds": 3.0962982178195375e-10
+    }
+  },
+  "vco2": {
+    "reset_count": 75,
+    "maximum_peak": {
+      "at_seconds": 0.11428342191857827,
+      "peak_collector_amps": 0.5300382118797181,
+      "peak_at_seconds": 0.11428339606714327,
+      "rating_ratio_100_ma": 5.300382118797181,
+      "peak_rating_ratio_200_ma": 2.6501910593985905,
+      "capacitor_before_volts": 7.489008315112397,
+      "capacitor_after_volts": 1.4618049074806123,
+      "discharge_90_to_10_seconds": 7.252769988752572e-08,
+      "discharge_start_seconds": 0.1142833977128404,
+      "discharge_end_seconds": 0.1142834702405403,
+      "smallest_step_around_reset_seconds": 2.316563607607236e-12,
+      "smallest_step_at_seconds": 0.11428339477486597,
+      "smallest_step_during_discharge_seconds": 2.640782592600033e-10
+    },
+    "smallest_step_reset": {
+      "at_seconds": 0.06712515480500052,
+      "peak_collector_amps": 0.5300277133794884,
+      "peak_at_seconds": 0.06712512895804176,
+      "rating_ratio_100_ma": 5.300277133794884,
+      "peak_rating_ratio_200_ma": 2.650138566897442,
+      "capacitor_before_volts": 7.488945004026908,
+      "capacitor_after_volts": 1.4618051770654983,
+      "discharge_90_to_10_seconds": 7.251916776807033e-08,
+      "discharge_start_seconds": 0.06712513060902593,
+      "discharge_end_seconds": 0.0671252031281937,
+      "smallest_step_around_reset_seconds": 1.5562551247683132e-13,
+      "smallest_step_at_seconds": 0.06712512778887772,
+      "smallest_step_during_discharge_seconds": 2.577062868658331e-10
+    },
+    "median_peak_collector_amps": 0.529996565671917,
+    "median_discharge_seconds": 7.251079554154716e-08,
+    "minimum_discharge_seconds": 7.2452347704699e-08,
+    "maximum_discharge_seconds": 7.3334501639993e-08,
+    "smallest_step_during_discharge_seconds": 4.553760146741581e-12,
+    "maximum_saved_collector_current": {
+      "amps": 0.5300382118797181,
+      "at_seconds": 0.11428339606714327,
+      "includes_operating_point_and_incomplete_events": true
+    },
+    "held_note_80_to_120_ms": {
+      "reset_count": 22,
+      "maximum_peak": {
+        "at_seconds": 0.11428342191857827,
+        "peak_collector_amps": 0.5300382118797181,
+        "peak_at_seconds": 0.11428339606714327,
+        "rating_ratio_100_ma": 5.300382118797181,
+        "peak_rating_ratio_200_ma": 2.6501910593985905,
+        "capacitor_before_volts": 7.489008315112397,
+        "capacitor_after_volts": 1.4618049074806123,
+        "discharge_90_to_10_seconds": 7.252769988752572e-08,
+        "discharge_start_seconds": 0.1142833977128404,
+        "discharge_end_seconds": 0.1142834702405403,
+        "smallest_step_around_reset_seconds": 2.316563607607236e-12,
+        "smallest_step_at_seconds": 0.11428339477486597,
+        "smallest_step_during_discharge_seconds": 2.640782592600033e-10
+      },
+      "smallest_step_reset": {
+        "at_seconds": 0.11246979577290657,
+        "peak_collector_amps": 0.5299501964945654,
+        "peak_at_seconds": 0.11246976992158346,
+        "rating_ratio_100_ma": 5.299501964945654,
+        "peak_rating_ratio_200_ma": 2.649750982472827,
+        "capacitor_before_volts": 7.489001177213295,
+        "capacitor_after_volts": 1.4618054277859827,
+        "discharge_90_to_10_seconds": 7.25209324259346e-08,
+        "discharge_start_seconds": 0.11246977157529228,
+        "discharge_end_seconds": 0.11246984409622471,
+        "smallest_step_around_reset_seconds": 1.5981660439479128e-13,
+        "smallest_step_at_seconds": 0.11246976868894454,
+        "smallest_step_during_discharge_seconds": 4.433024780592376e-11
+      },
+      "median_peak_collector_amps": 0.5300042878285155,
+      "median_discharge_seconds": 7.252153508274795e-08,
+      "minimum_discharge_seconds": 7.245828601010196e-08,
+      "maximum_discharge_seconds": 7.25278681418251e-08,
+      "smallest_step_during_discharge_seconds": 4.553760146741581e-12
+    }
+  }
+}

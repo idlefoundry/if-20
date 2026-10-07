@@ -1,0 +1,245 @@
+{
+  "status": "failed",
+  "rungs": [
+    {
+      "label": "L0",
+      "options": {
+        "method": "Gear",
+        "reltol": 0.001,
+        "trtol": 7.0,
+        "maximum_step_seconds": 4e-6
+      }
+    },
+    {
+      "label": "L1",
+      "options": {
+        "method": "Gear",
+        "reltol": 0.001,
+        "trtol": 7.0,
+        "maximum_step_seconds": 2e-6
+      }
+    },
+    {
+      "label": "L2",
+      "options": {
+        "method": "Gear",
+        "reltol": 0.0001,
+        "trtol": 7.0,
+        "maximum_step_seconds": 2e-6
+      }
+    },
+    {
+      "label": "L3",
+      "options": {
+        "method": "Gear",
+        "reltol": 0.0001,
+        "trtol": 1.0,
+        "maximum_step_seconds": 2e-6
+      }
+    },
+    {
+      "label": "L3h",
+      "options": {
+        "method": "Gear",
+        "reltol": 0.0001,
+        "trtol": 1.0,
+        "maximum_step_seconds": 1e-6
+      }
+    },
+    {
+      "label": "L3q",
+      "options": {
+        "method": "Gear",
+        "reltol": 0.0001,
+        "trtol": 1.0,
+        "maximum_step_seconds": 5e-7
+      }
+    },
+    {
+      "label": "L4",
+      "options": {
+        "method": "Gear",
+        "reltol": 0.00001,
+        "trtol": 1.0,
+        "maximum_step_seconds": 2e-6
+      }
+    },
+    {
+      "label": "L5",
+      "options": {
+        "method": "Gear",
+        "reltol": 0.00001,
+        "trtol": 1.0,
+        "maximum_step_seconds": 1e-6
+      }
+    },
+    {
+      "label": "L6",
+      "options": {
+        "method": "Gear",
+        "reltol": 1e-6,
+        "trtol": 1.0,
+        "maximum_step_seconds": 1e-6
+      }
+    },
+    {
+      "label": "L7",
+      "options": {
+        "method": "Gear",
+        "reltol": 1e-6,
+        "trtol": 1.0,
+        "maximum_step_seconds": 5e-7
+      }
+    }
+  ],
+  "execution_order": [
+    "L2",
+    "L3",
+    "L3h",
+    "L3q",
+    "L4",
+    "L5",
+    "L6",
+    "L7",
+    "L0",
+    "L1"
+  ],
+  "cases": [
+    "Plain",
+    "Bright",
+    "DrivenLowPass"
+  ],
+  "runs": [
+    {
+      "label": "L2",
+      "case": "Plain",
+      "directory": "docs/work/convergence-d33-study/L2-plain"
+    },
+    {
+      "label": "L2",
+      "case": "Bright",
+      "directory": "docs/work/convergence-d33-study/L2-bright"
+    },
+    {
+      "label": "L2",
+      "case": "DrivenLowPass",
+      "directory": "docs/work/convergence-d33-study/L2-lp-driven"
+    },
+    {
+      "label": "L3",
+      "case": "Plain",
+      "directory": "docs/work/convergence-d33-study/L3-plain"
+    },
+    {
+      "label": "L3",
+      "case": "Bright",
+      "directory": "docs/work/convergence-d33-study/L3-bright"
+    },
+    {
+      "label": "L3",
+      "case": "DrivenLowPass",
+      "directory": "docs/work/convergence-d33-study/L3-lp-driven"
+    },
+    {
+      "label": "L3h",
+      "case": "Plain",
+      "directory": "docs/work/convergence-d33-study/L3h-plain"
+    },
+    {
+      "label": "L3h",
+      "case": "Bright",
+      "directory": "docs/work/convergence-d33-study/L3h-bright"
+    },
+    {
+      "label": "L3h",
+      "case": "DrivenLowPass",
+      "directory": "docs/work/convergence-d33-study/L3h-lp-driven"
+    },
+    {
+      "label": "L3q",
+      "case": "Plain",
+      "directory": "docs/work/convergence-d33-study/L3q-plain"
+    },
+    {
+      "label": "L3q",
+      "case": "Bright",
+      "directory": "docs/work/convergence-d33-study/L3q-bright"
+    },
+    {
+      "label": "L3q",
+      "case": "DrivenLowPass",
+      "directory": "docs/work/convergence-d33-study/L3q-lp-driven"
+    },
+    {
+      "label": "L4",
+      "case": "Plain",
+      "directory": "docs/work/convergence-d33-study/L4-plain"
+    },
+    {
+      "label": "L4",
+      "case": "Bright",
+      "directory": "docs/work/convergence-d33-study/L4-bright"
+    },
+    {
+      "label": "L4",
+      "case": "DrivenLowPass",
+      "directory": "docs/work/convergence-d33-study/L4-lp-driven"
+    },
+    {
+      "label": "L5",
+      "case": "Plain",
+      "directory": "docs/work/convergence-d33-study/L5-plain"
+    },
+    {
+      "label": "L5",
+      "case": "Bright",
+      "directory": "docs/work/convergence-d33-study/L5-bright"
+    },
+    {
+      "label": "L5",
+      "case": "DrivenLowPass",
+      "directory": "docs/work/convergence-d33-study/L5-lp-driven"
+    },
+    {
+      "label": "L6",
+      "case": "Plain",
+      "directory": "docs/work/convergence-d33-study/L6-plain"
+    },
+    {
+      "label": "L6",
+      "case": "Bright",
+      "directory": "docs/work/convergence-d33-study/L6-bright"
+    },
+    {
+      "label": "L6",
+      "case": "DrivenLowPass",
+      "directory": "docs/work/convergence-d33-study/L6-lp-driven"
+    }
+  ],
+  "comparison_label": "L3q",
+  "selection_candidates": [
+    "L0",
+    "L1",
+    "L2",
+    "L3",
+    "L3h"
+  ],
+  "informational_labels": [
+    "L4",
+    "L5",
+    "L6",
+    "L7"
+  ],
+  "rejected_step_fraction_definition": "rejected / (accepted + rejected)",
+  "targets": {
+    "period_ppm": 10.0,
+    "envelope_time_percent": 0.1,
+    "harmonics_db": 0.1,
+    "residual_db": -70.0,
+    "preview_residual_db": -40.0
+  },
+  "proofs": {},
+  "trapezoidal_cross_check": {},
+  "policy": "D33: record collapses, CPU limits, measure and guard misses; complete the stated rungs. Other simulator errors stop. L3q self-comparison cannot select a reference.",
+  "error": "multiple or malformed collapse diagnostics"
+}

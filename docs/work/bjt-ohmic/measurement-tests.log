@@ -1,0 +1,10 @@
+test_physical_capacitor_width_native_current_and_steps (__main__.ResetTests.test_physical_capacitor_width_native_current_and_steps) ... ok
+test_raw_reader_rejects_nonfinite_and_truncated_payload (__main__.ResetTests.test_raw_reader_rejects_nonfinite_and_truncated_payload) ... ok
+test_reject_missing_current_and_nonmonotonic_steps (__main__.ResetTests.test_reject_missing_current_and_nonmonotonic_steps) ... ok
+test_reject_nan_and_short (__main__.ResetTests.test_reject_nan_and_short) ... ok
+test_short_claimed_completion_cannot_pass (__main__.ResetTests.test_short_claimed_completion_cannot_pass) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 40.740s
+
+OK

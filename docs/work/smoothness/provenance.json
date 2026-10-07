@@ -1,0 +1,42 @@
+{
+  "production_revision": "ef6943dd5deb70d9e429728a65c43ca024281455",
+  "recorded_utc": "2026-10-07T12:11:36.454638+00:00",
+  "machine": "omarchy",
+  "kernel": "7.2.5-3-omarchy",
+  "cpu": "AMD Ryzen 7 7800X3D 8-Core Processor",
+  "nice": "19",
+  "file_sha256": {
+    "crates/ms20-lab/src/models.rs": "ff1d9a6965c87cb60ee89176d093f4dcfca5fe283aace5764e0851f0bf491882",
+    "crates/ms20-lab/src/netlist.rs": "73e0cffddbcd46bed90a9558a5d6286f8b87b31fda2d91bfc8885229b52e297c",
+    "crates/ms20-lab/src/voice.rs": "e8bf2b9462234c81b18d4562151f22f72704f149975f6e9eb26a0fb55e6e106d",
+    "crates/ms20-circuit/src/devices.rs": "20d231b3d9d9db38f789afe952912672d3c7fd28bf6dc50c8a70edc170b97626",
+    "crates/ms20-circuit/src/part.rs": "acfe02ae3982cf4cb24a153c5809bb363e2a62962706c19ff967981462f3ae7f",
+    "crates/ms20-circuit/src/circuit/eg1.rs": "ebd59eec002157604aa89554a5f11db60cbbe7f42ebc925671170c777f0217b8",
+    "crates/ms20-circuit/src/circuit/eg2.rs": "acf3956b079c63a4e3f1da135c1e88c3c70b1c320bdbc9e33fee94ec887dcf38",
+    "crates/ms20-circuit/src/circuit/esp.rs": "55b225042e73fccbef68ac58bba16fb509d4ebdc626311a6529a012f3cd608e4",
+    "crates/ms20-circuit/src/circuit/hp.rs": "9118321162d9abbda4280c7d251aceeff07d86ef6de767c0b62333e602cb0ff4",
+    "crates/ms20-circuit/src/circuit/keyboard.rs": "0b115e51f186649f47746ee0ad113201f5830bfb59ed182820d37ecc9230d852",
+    "crates/ms20-circuit/src/circuit/korg35.rs": "73a0077a7d31ec1c32c4dec298727d18452e83d82bdc5fa30564c3a7dae8f37d",
+    "crates/ms20-circuit/src/circuit/lp.rs": "44e1e4aac09a6f56829c1e3febe8a2abca6983f200075470724ac4bba0b10961",
+    "crates/ms20-circuit/src/circuit/mg.rs": "7df551c7430bc94937c9f246f24a1da37dc32c583794e240001a25b33926cf9a",
+    "crates/ms20-circuit/src/circuit/mixer.rs": "c864624ce3347f1389148d885d9d4119f594a012d67fd5882e81f655050638e5",
+    "crates/ms20-circuit/src/circuit/mod.rs": "006885d08c16c0ae2ec31fe363d89288d400215aec72896672283cfde5aad2fe",
+    "crates/ms20-circuit/src/circuit/modulation_vca.rs": "22e21d32948601a84bc7857bc56e16a1ed0c29bd02fa37ddace8d8ebeaf3cbc8",
+    "crates/ms20-circuit/src/circuit/noise.rs": "326a4f5bae27301f79be8d9f5419ec011dd8b1c373853e5ffab998056c334e21",
+    "crates/ms20-circuit/src/circuit/power.rs": "dea6866b51cf0b9a786bfb2dc3ae1ad3579c90946141d931d5a99c36e76f4e7a",
+    "crates/ms20-circuit/src/circuit/ring.rs": "e00443629ded760d2461b9e82d8f7c24eefd0405173ceab2e1ddad488fc9e6d3",
+    "crates/ms20-circuit/src/circuit/sample_hold.rs": "d327e7a555a987bda50ba79c5723096c87dace24d2f03d48aebfcea7f4745723",
+    "crates/ms20-circuit/src/circuit/total.rs": "3e0dadcde9b8fb5168494cb1883602ab25e3a38eb05352884eb43d4047ab88e7",
+    "crates/ms20-circuit/src/circuit/vca.rs": "594f135a7b38932bcfb06361e9da7d2899c6a8799afeba4e09030e678d7726fb",
+    "crates/ms20-circuit/src/circuit/vco1.rs": "780d968fa81876fc9975b2362e74a48e74305907704d8e548d739bf82e3a2afe",
+    "crates/ms20-circuit/src/circuit/vco2.rs": "3476030a43e952fa123db4055f896bb7724a6b91f2b3737e714758042fc104c1",
+    "crates/ms20-circuit/src/circuit/wheel.rs": "9c4464da3a8f7cf835dccc0af049c99f8824744bedf1b2028a10c31ee45d8c78"
+  },
+  "harness_parent_revision": "d2866f1e6fc890dd1791517aabb091621b7316bd",
+  "harness_source_sha256": {
+    "docs/work/smoothness/diagnostic.rs": "97ee16383674195545ab794aba30fe737d6f806a349535891e6e2b5ccc327646",
+    "docs/work/smoothness/standins.py": "74f4e26062ecdc35006b291cfa1bb364afce101d6779fadb075e327f9e96fa43",
+    "docs/work/smoothness/build.py": "0d76ab0796573071202ede1c267a57a28e1f4c0c04b4070d7cf59df091e4db33",
+    "docs/work/smoothness/audit.py": "b9a802424aa775c9d534e50ce374b7940f66391392fee587f8d35287c74053cb"
+  }
+}

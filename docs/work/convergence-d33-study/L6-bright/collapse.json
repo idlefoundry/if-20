@@ -1,0 +1,58 @@
+{
+  "diagnostic": "doAnalyses: TRAN:  Timestep too small; initial timepoint: trouble with j2sk30ao-instance j_mg_q17",
+  "initial_timepoint": true,
+  "time_seconds": 0.0,
+  "attempted_step_seconds": null,
+  "element": "j2sk30ao-instance j_mg_q17",
+  "operating_point_stage": "failed transient operating-point fallback",
+  "rejected_step_fraction": 1.0,
+  "statistics": {
+    "Total elapsed time (seconds)": 0.566,
+    "Number of lines in the deck": 1143.0,
+    "Netlist loading time": 0.00128644,
+    "Subckt and Param expansion time": 0.00230406,
+    "Netlist parsing time": 0.00183683,
+    "Nominal temperature": 27.0,
+    "Operating temperature": 25.0,
+    "Total iterations": 6499.0,
+    "Transient iterations": 0.0,
+    "Circuit Equations": 585.0,
+    "Circuit original non-zeroes": 2200.0,
+    "Circuit fill-in non-zeroes": 882.0,
+    "Circuit total non-zeroes": 0.0,
+    "Transient timepoints": 0.0,
+    "Accepted timepoints": 0.0,
+    "Rejected timepoints": 10.0,
+    "Total analysis time (seconds)": 0.560325,
+    "Matrix load time": 0.433326,
+    "Matrix synchronize time": 0.0,
+    "Matrix reorder time": 0.00168339,
+    "Matrix factor time": 0.0687629,
+    "Matrix solve time": 0.0265378,
+    "Transient analysis time": 0.0,
+    "Transient load time": 0.0,
+    "Transient sync time": 0.0,
+    "Transient factor time": 0.0,
+    "Transient solve time": 0.0,
+    "Transient trunc time": 0.003812,
+    "Transient iterations for the last time point": 6499.0,
+    "AC analysis time": 0.0,
+    "AC load time": 0.0,
+    "AC sync time": 0.0,
+    "AC factor time": 0.0,
+    "AC solve time": 0.0
+  },
+  "time_steps": {
+    "saved_points": 0,
+    "saved_steps": 0,
+    "reached_seconds": null,
+    "smallest_steps": [],
+    "error": "no transient timepoints"
+  },
+  "startup": {
+    "Err": "operating point failed before the first transient point"
+  },
+  "hold_voltage_at_20_ms": {
+    "Err": "no transient timepoints"
+  }
+}

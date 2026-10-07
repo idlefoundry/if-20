@@ -1,0 +1,247 @@
+   Compiling ms20-lab v0.1.0 (/home/idlewile/Code/ms20-circuit-w-convergence/crates/ms20-lab)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 47.64s
+     Running tests/devices.rs (target/convergence/debug/deps/devices-e0bb0ae4ffccc550)
+
+running 31 tests
+JFET IDSS rank: 9.70167669702704e-4
+JFET yfs at zero VGS: 1.938420565409584e-3
+JFET VGS(off) magnitude: 9.898636207095455e-1
+JFET Ciss at sheet bias: 8.199999989560397e-12
+generic diode forward drop assumption regression: 6.679299894581268e-1
+generic diode zero-bias capacitance assumption regression: 3.999973674507537e-12
+2SK30A reverse gate leakage: 6.001999999992309e-11
+test j2sk30ao_reverse_gate_leakage_limit ... ok
+2SK30A drain ohmic resistance assumption regression: 9.999999999997283e-1
+2SK30A source ohmic resistance assumption regression: 1e0
+test j2sk30ao_terminal_ohmic_assumptions ... ok
+
+thread 'measurement_guards_reject_nonfinite_missing_and_short_results' (1593333) panicked at crates/ms20-lab/tests/devices.rs:40:17:
+nonfinite result
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'measurement_guards_reject_nonfinite_missing_and_short_results' (1593333) panicked at crates/ms20-lab/tests/devices.rs:39:17:
+assertion `left == right` failed: short vector
+  left: 1
+ right: 2
+
+thread 'measurement_guards_reject_nonfinite_missing_and_short_results' (1593333) panicked at crates/ms20-lab/tests/devices.rs:31:5:
+assertion `left == right` failed: missing analysis
+  left: 0
+ right: 1
+
+thread 'measurement_guards_reject_nonfinite_missing_and_short_results' (1593333) panicked at crates/ms20-lab/tests/devices.rs:125:5:
+short plot ends at 1, needs 2
+
+thread 'measurement_guards_reject_nonfinite_missing_and_short_results' (1593333) panicked at crates/ms20-lab/tests/devices.rs:111:28:
+missing complex vector out: ["time", "v(out)"]
+
+thread 'measurement_guards_reject_nonfinite_missing_and_short_results' (1593333) panicked at crates/ms20-lab/tests/devices.rs:13:5:
+assertion failed: value.is_finite() && low.is_finite() && high.is_finite()
+test measurement_guards_reject_nonfinite_missing_and_short_results ... ok
+null coupling assumption regression: 1.249987500119e-3
+test ca3140_null_ports_retained_assumptions ... ok
+JFET Crss at sheet bias: 2.5999999865498605e-12
+test j2sk30ao_rank_admittance_and_capacitances ... ok
+opamp loaded gain: 9.708737864047562e4
+opamp typical gain: 9.708737864047562e4
+opamp gain bandwidth: 4.368932034370762e6
+test avalanche_breakdown_and_capacitance_assumption_regression has been running for over 60 seconds
+test cd4007_15v_thresholds_drive_loading_and_protection has been running for over 60 seconds
+test cd4011_15v_thresholds_drive_loading_protection_and_truth_table has been running for over 60 seconds
+test cd4069_15v_thresholds_drive_loading_and_protection has been running for over 60 seconds
+test d1s1555_drop_and_capacitance_assumption_regression has been running for over 60 seconds
+test gd4_203rd_led_drop_and_capacitance_assumption_regression has been running for over 60 seconds
+test htv_photocoupler_retained_light_and_memory_assumptions has been running for over 60 seconds
+test j2sk30agr_forward_gate_assumption has been running for over 60 seconds
+test j2sk30agr_rank_admittance_and_capacitances has been running for over 60 seconds
+test j2sk30agr_reverse_gate_leakage_limit has been running for over 60 seconds
+test j2sk30agr_terminal_ohmic_assumptions has been running for over 60 seconds
+test j2sk30ao_forward_gate_assumption has been running for over 60 seconds
+test j2sk94_rank_admittance_and_capacitances has been running for over 60 seconds
+test oa4558_gain_bandwidth_slew_swing_and_outward_bias has been running for over 60 seconds
+test oaca3140_gain_bandwidth_slew_asymmetric_swing_and_bias has been running for over 60 seconds
+test oatl081_gain_bandwidth_slew_swing_and_bias has been running for over 60 seconds
+2SK94 X2 IDSS rank assumption regression: 2.5004700100099996e-3
+JFET yfs at zero VGS: 1.1906999998999999e-2
+JFET VGS(off) magnitude: 3.93444025694245e-1
+JFET Ciss at sheet bias: 1.2999965327838476e-11
+JFET Crss at sheet bias: 2.5999653478321838e-12
+2SK94 yfs at ID 0.5 mA: 5.324460211041661e-3
+test j2sk94_rank_admittance_and_capacitances ... ok
+opamp loaded gain: 1.9277108433729637e5
+opamp typical gain: 1.9277108433729637e5
+opamp gain bandwidth: 2.8915662647325527e6
+opamp bias magnitude: 6.5e-11
+opamp typical bias magnitude: 6.5e-11
+opamp inward bias direction assumption regression: 6.5e-11
+opamp large-signal gain at sheet output endpoints: 1.927710841946588e5
+opamp positive swing at RL 2k: 1.3118143976581443e1
+opamp negative swing at RL 2k: 1.3118143985655289e1
+opamp minimum slew: 1.998140586843906e7
+opamp typical slew: 1.998140586843906e7
+opamp minimum slew: 1.9981405868452754e7
+opamp typical slew: 1.9981405868452754e7
+test oatl082_gain_bandwidth_slew_swing_and_bias ... ok
+enforced VCE: 4.9999933101035605e0
+2SA564 S hFE: 3.776940543621801e2
+enforced VCE: 4.999993497176839e0
+2SA564 VBE assumption regression (curve too coarse at 1 mA): 6.502823160844855e-1
+2SA564 Cob at VCB -10 V: 3.5004305280710887e-12
+test q2sa564s_rank_vbe_assumption_and_cob ... ok
+enforced VCE: 5.9999934929568415e0
+generic forward gain assumption regression: 1.5965636247064577e2
+generic VBE assumption regression: 6.507043158635497e-1
+generic Cob assumption regression: 1.9371237409533408e-12
+generic reverse beta assumption regression: 3.9685766106374145e0
+test q2sa812_generic_assumptions ... ok
+enforced VCE: 5.9999940544034684e0
+2SC1583 G hFE: 5.923402439302876e2
+2SC1583 curve VBE at 1 mA: 5.945596531964839e-1
+2SC1583 Cob at VCB 6 V: 2.5182689847150595e-12
+pair VBE mismatch: 0e0
+pair gain ratio: 1e0
+test q2sc1583_gain_vbe_cob_and_pair_matching ... ok
+opamp loaded gain: 1.9277108433729637e5
+opamp typical gain: 1.9277108433729637e5
+opamp gain bandwidth: 2.8915662647325527e6
+opamp bias magnitude: 6.5e-11
+opamp typical bias magnitude: 6.5e-11
+opamp inward bias direction assumption regression: 6.5e-11
+opamp large-signal gain at sheet output endpoints: 1.927710841946588e5
+opamp positive swing at RL 2k: 1.3118143976581443e1
+opamp negative swing at RL 2k: 1.3118143985655289e1
+opamp minimum slew: 1.998140586843906e7
+opamp typical slew: 1.998140586843906e7
+opamp minimum slew: 1.9981405868452754e7
+opamp typical slew: 1.9981405868452754e7
+test oatl081_gain_bandwidth_slew_swing_and_bias ... ok
+enforced VCE: 9.999993319308372e0
+2SC1685 S hFE: 3.7003378111061545e2
+enforced VCE: 9.999993506452576e0
+2SC1685 VBE assumption regression (not specified in sheet): 6.493547423742712e-1
+2SC1685 Cob at VCB 10 V: 3.5004305280721853e-12
+test q2sc1685s_rank_vbe_assumption_and_cob ... ok
+enforced VCE: 5.999993492723957e0
+generic forward gain assumption regression: 2.1019985024064962e2
+generic VBE assumption regression: 6.507276042830199e-1
+generic Cob assumption regression: 1.937123740953922e-12
+generic reverse beta assumption regression: 3.974861368256e0
+test q2sc644r_generic_assumptions ... ok
+enforced VCE: 5.999993813936198e0
+2SC945 P hFE: 3.099824525500801e2
+2SC945 curve VBE at 1 mA: 6.18606380186975e-1
+2SC945 Cob at VCB 6 V: 3.0025165951754857e-12
+test q2sc945_gain_vbe_and_cob ... ok
+test q2sc1623_generic_assumptions has been running for over 60 seconds
+test tl081_null_ports_retained_assumptions has been running for over 60 seconds
+generic diode forward drop assumption regression: 1.3410850955345928e0
+generic diode zero-bias capacitance assumption regression: 4.999999998342636e-12
+test gd4_203rd_led_drop_and_capacitance_assumption_regression ... ok
+LM339 proxy VOL at 4 mA: 1.501827333813141e-1
+LM339 proxy typical VOL: 1.501827333813141e-1
+LM339 proxy outward bias: 2.5000000000000002e-8
+LM339 proxy typical bias: 2.5000000000000002e-8
+LM339 proxy sink at 1.5 V: 1.5806479301544794e-2
+LM339 proxy 100 mV step / 5 mV overdrive response: 1.387794472722541e-6
+comparator shifted-common saturation assumption regression: 1.500356204871771e-1
+test upc339_proxy_response_saturation_sink_and_bias ... ok
+2SK30A reverse gate leakage: 6.001999999992309e-11
+test j2sk30agr_reverse_gate_leakage_limit ... ok
+CMOS output with input at VIL: 1.4928729997810038e1
+CMOS output with input at VIH: 5.227993530948952e-2
+CMOS low endpoint: 9.255909556929392e-9
+CMOS high endpoint: 1.49999999907344e1
+CMOS Cin maximum: 9.961359306468756e-12
+CMOS Cin typical: 9.961359306468756e-12
+CMOS drive at 1.5 V from rail: 6.988274955778568e-3
+CMOS typical drive at 15 V: 6.988274955778568e-3
+CMOS drive at 1.5 V from rail: 6.988274963999341e-3
+CMOS typical drive at 15 V: 6.988274963999341e-3
+CMOS upper protection current assumption regression: 2.65044763356043e-2
+CMOS lower protection current assumption regression: 2.6504476320604178e-2
+test cd4007_15v_thresholds_drive_loading_and_protection ... ok
+generic diode forward drop assumption regression: 6.07865137147341e-1
+generic diode zero-bias capacitance assumption regression: 4.000215890989399e-12
+test d1s1555_drop_and_capacitance_assumption_regression ... ok
+generic noise avalanche assumption regression: 7.100040991338e0
+test avalanche_breakdown_and_capacitance_assumption_regression ... ok
+2SK30A forward gate voltage assumption regression: 6.334438929563972e-1
+test j2sk30agr_forward_gate_assumption ... ok
+CMOS output with input at VIL: 1.4928730005339549e1
+CMOS output with input at VIH: 5.227992777085013e-2
+CMOS low endpoint: 3.0853031881891644e-9
+CMOS high endpoint: 1.4999999996911521e1
+CMOS Cin maximum: 9.961359306468531e-12
+CMOS Cin typical: 9.961359306468531e-12
+CMOS drive at 1.5 V from rail: 6.9882749797785e-3
+CMOS typical drive at 15 V: 6.9882749797785e-3
+CMOS drive at 1.5 V from rail: 6.988274987999997e-3
+CMOS typical drive at 15 V: 6.988274987999997e-3
+CMOS upper protection current assumption regression: 2.65044763356043e-2
+CMOS lower protection current assumption regression: 2.6504476320604178e-2
+test cd4069_15v_thresholds_drive_loading_and_protection ... ok
+illuminated conductance assumption regression: 3.3283651976101573e-4
+dark conductance assumption regression: 1e-8
+20 ms optical state assumption regression: 2.412969540374629e-4
+test htv_photocoupler_retained_light_and_memory_assumptions ... ok
+2SK30A forward gate voltage assumption regression: 6.334438929563972e-1
+test j2sk30ao_forward_gate_assumption ... ok
+CMOS output with input at VIL: 1.4984577332739068e1
+CMOS output with input at VIH: 3.0853031854870846e-9
+CMOS low endpoint: 3.08530318546963e-9
+CMOS high endpoint: 1.4999999996911521e1
+CMOS Cin maximum: 4.995758640435254e-12
+CMOS Cin typical: 4.995758640435254e-12
+CMOS drive at 1.5 V from rail: 6.988274986307207e-3
+CMOS typical drive at 15 V: 6.988274986307207e-3
+CMOS drive at 1.5 V from rail: 6.988274986307196e-3
+CMOS typical drive at 15 V: 6.988274986307196e-3
+CMOS upper protection current assumption regression: 2.65044763356043e-2
+CMOS lower protection current assumption regression: 2.6504476320604178e-2
+NAND truth table: 1.4999999996911521e1
+NAND truth table: 1.4999999996911521e1
+NAND truth table: 1.4999999996911521e1
+NAND truth table: 3.088477365701291e-9
+test cd4011_15v_thresholds_drive_loading_protection_and_truth_table ... ok
+null coupling assumption regression: 1.249993750006876e-3
+test tl081_null_ports_retained_assumptions ... ok
+2SK30A drain ohmic resistance assumption regression: 9.9999999999994e-1
+2SK30A source ohmic resistance assumption regression: 1.0000000000000007e0
+test j2sk30agr_terminal_ohmic_assumptions ... ok
+JFET IDSS rank: 4.590102317127531e-3
+JFET yfs at zero VGS: 4.144984496784563e-3
+JFET VGS(off) magnitude: 2.1997169628983344e0
+JFET Ciss at sheet bias: 8.199999989587017e-12
+JFET Crss at sheet bias: 2.5999999865498605e-12
+test j2sk30agr_rank_admittance_and_capacitances ... ok
+enforced VCE: 5.999993492723957e0
+generic forward gain assumption regression: 2.1019985024064962e2
+generic VBE assumption regression: 6.507276042830199e-1
+generic Cob assumption regression: 1.937123740953922e-12
+generic reverse beta assumption regression: 3.974861368256e0
+test q2sc1623_generic_assumptions ... ok
+opamp bias magnitude: 1e-11
+opamp typical bias magnitude: 1e-11
+opamp inward bias direction assumption regression: 1e-11
+opamp large-signal gain at sheet output endpoints: 9.708737314702755e4
+opamp positive swing at RL 2k: 1.3031444537474346e1
+opamp negative swing at RL 2k: 1.443144308374095e1
+opamp typical slew: 8.999999977412395e6
+opamp typical slew: 8.999999977418846e6
+test oaca3140_gain_bandwidth_slew_asymmetric_swing_and_bias ... ok
+opamp loaded gain: 9.638554215806954e4
+opamp typical gain: 9.638554215806954e4
+opamp gain bandwidth: 2.8915662628045725e6
+opamp bias magnitude: 6.000000000000001e-8
+opamp typical bias magnitude: 6.000000000000001e-8
+opamp outward bias direction: -6.000000000000001e-8
+opamp large-signal gain at sheet output endpoints: 9.638542801460263e4
+opamp positive swing at RL 2k: 1.3490967195708086e1
+opamp negative swing at RL 2k: 1.3490958521036049e1
+opamp typical slew: 9.999999534443282e5
+opamp typical slew: 9.999999518098596e5
+opamp swing at RL 10k: 1.3892683340520994e1
+test oa4558_gain_bandwidth_slew_swing_and_outward_bias ... ok
+
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 658.80s
+

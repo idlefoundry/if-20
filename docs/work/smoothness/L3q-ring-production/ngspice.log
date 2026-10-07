@@ -1,0 +1,102 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: ms-20 smoothness localisation: ring; production cards
+
+Doing analysis at TEMP = 25.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vp                                          15
+vn                                         -15
+raw                                         18
+pulse_drive                                  0
+ring_ring_b                        2.98907e-06
+vco2_comparator                        13.9998
+ring_ring_a                            13.4855
+x_ring_ic1_a.ga                        13.4855
+x_ring_ic1_a.gb                    2.98907e-06
+x_ring_ic1_a.nand                           15
+x_ring_ic1_a.series                    11.9851
+x_ring_ic1_a.buffer                3.08848e-09
+ring_ring_first                             15
+x_ring_ic1_b.ga                             15
+x_ring_ic1_b.gb                        13.4855
+x_ring_ic1_b.nand                  9.59137e-06
+x_ring_ic1_b.series                5.08068e-06
+x_ring_ic1_b.buffer                         15
+ring_ring_upper                    6.17695e-09
+x_ring_ic1_c.ga                    2.98907e-06
+x_ring_ic1_c.gb                             15
+x_ring_ic1_c.nand                           15
+x_ring_ic1_c.series               2.33024e-150
+x_ring_ic1_c.buffer                3.08848e-09
+ring_ring_lower                             15
+x_ring_ic1_d.ga                             15
+x_ring_ic1_d.gb                    6.17695e-09
+x_ring_ic1_d.nand                           15
+x_ring_ic1_d.series                    13.4997
+x_ring_ic1_d.buffer                3.08848e-09
+ring_ring_logic                        14.9375
+ring_wave                             0.687664
+b_fixture_pulse2#branch           -0.000134855
+b_fixture_pulse1#branch            1.29265e-13
+v_rail_raw#branch                            0
+v_rail_vn#branch                   0.000156877
+v_rail_vp#branch                  -0.000303232
+
+
+No. of Data Rows : 157197
+Total elapsed time (seconds) = 3.114 
+Total DRAM available = 63158.801 MB.
+DRAM currently available = 5584.359 MB.
+Maximum ngspice program size =   74.949 MB.
+Current ngspice program size =   60.051 MB.
+
+Shared ngspice pages =   11.242 MB.
+Text (code) pages =    5.996 MB.
+Stack = 0 bytes.
+Library pages =   49.215 MB.
+
+Number of lines in the deck = 295
+Netlist loading time = 0.00032605
+Subckt and Param expansion time = 0.00033918
+Netlist parsing time = 0.00024509
+
+Nominal temperature = 27
+Operating temperature = 25
+Total iterations = 359577
+Transient iterations = 359556
+Circuit Equations = 56
+Circuit original non-zeroes = 231
+Circuit fill-in non-zeroes = 50
+Circuit total non-zeroes = 0
+Transient timepoints = 168286
+Accepted timepoints = 157197
+Rejected timepoints = 11089
+Total analysis time (seconds) = 3.11112
+Matrix load time = 1.45578
+Matrix synchronize time = 0
+Matrix reorder time = 2.93697E-05
+Matrix factor time = 0.264311
+Matrix solve time = 0.121159
+Transient analysis time = 3.11072
+Transient load time = 1.4557
+Transient sync time = 0
+Transient factor time = 0.264295
+Transient solve time = 0.121151
+Transient trunc time = 0.980511
+Transient iterations for the last time point = 0
+AC analysis time = 0
+AC load time = 0
+AC sync time = 0
+AC factor time = 0
+AC solve time = 0
+binary raw file "plot0.raw"
+ngspice-47 done

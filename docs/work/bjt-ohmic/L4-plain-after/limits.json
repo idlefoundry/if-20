@@ -1,0 +1,6 @@
+{
+    "user_cpu_limit_seconds":  1200,
+    "flags":  8226,
+    "priority_class":  "BelowNormal",
+    "attached_existing_pid":  0
+}

@@ -1,0 +1,90 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: ms-20 smoothness localisation: ring; production cards
+
+Doing analysis at TEMP = 25.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vp                                          15
+vn                                         -15
+raw                                         18
+pulse_drive                                  0
+ring_ring_b                        2.98907e-06
+vco2_comparator                        13.9998
+ring_ring_a                            13.4855
+x_ring_ic1_a.ga                        13.4855
+x_ring_ic1_a.gb                    2.98907e-06
+ring_ring_first                             15
+x_ring_ic1_b.ga                             15
+x_ring_ic1_b.gb                        13.4855
+ring_ring_upper                    3.08848e-09
+x_ring_ic1_c.ga                    2.98907e-06
+x_ring_ic1_c.gb                             15
+ring_ring_lower                             15
+x_ring_ic1_d.ga                             15
+x_ring_ic1_d.gb                    3.08848e-09
+ring_ring_logic                        14.9376
+ring_wave                             0.687674
+b_fixture_pulse2#branch           -0.000134855
+b_fixture_pulse1#branch            1.29265e-13
+v_rail_raw#branch                            0
+v_rail_vn#branch                   0.000156877
+v_rail_vp#branch                  -4.80791e-11
+
+
+No. of Data Rows : 232045
+Total elapsed time (seconds) = 7.800 
+Total DRAM available = 63158.801 MB.
+DRAM currently available = 1919.273 MB.
+Maximum ngspice program size =   75.191 MB.
+Current ngspice program size =   60.348 MB.
+
+Shared ngspice pages =   11.180 MB.
+Text (code) pages =    5.996 MB.
+Stack = 0 bytes.
+Library pages =   49.457 MB.
+
+Number of lines in the deck = 260
+Netlist loading time = 0.00031932
+Subckt and Param expansion time = 0.000236251
+Netlist parsing time = 0.00016713
+
+Nominal temperature = 27
+Operating temperature = 25
+Total iterations = 663384
+Transient iterations = 663367
+Circuit Equations = 44
+Circuit original non-zeroes = 135
+Circuit fill-in non-zeroes = 0
+Circuit total non-zeroes = 0
+Transient timepoints = 293811
+Accepted timepoints = 232045
+Rejected timepoints = 61766
+Total analysis time (seconds) = 7.79741
+Matrix load time = 5.03798
+Matrix synchronize time = 0
+Matrix reorder time = 1.05401E-05
+Matrix factor time = 0.19302
+Matrix solve time = 0.105441
+Transient analysis time = 7.79704
+Transient load time = 5.03783
+Transient sync time = 0
+Transient factor time = 0.193015
+Transient solve time = 0.105437
+Transient trunc time = 0.338847
+Transient iterations for the last time point = 0
+AC analysis time = 0
+AC load time = 0
+AC sync time = 0
+AC factor time = 0
+AC solve time = 0
+binary raw file "plot0.raw"
+ngspice-47 done
