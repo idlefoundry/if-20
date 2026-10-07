@@ -10,13 +10,13 @@ Cargo was offline. No tool was missing and no test was skipped.
 
 | Check | Result | Output |
 |---|---|---|
-| `cargo test --offline --workspace` | Exit 0; all 106 tests pass, including twelve convergence tests and all 31 device tests. | [Workspace log](workspace-tests.log). |
+| `cargo test --offline --workspace` | Exit 0; all 107 tests pass, including thirteen convergence tests and all 31 device tests. | [Workspace log](workspace-tests.log). |
 | `cargo fmt --all -- --check` | Exit 0. | [Format log](format.log). |
 | `cargo clippy --offline --workspace --all-targets -- -D warnings` | Exit 0. | [Clippy log](clippy.log). |
 
 `rejected_fraction_uses_all_attempts_and_rejects_missing_or_invalid_counts`
 checks the JFET task's 87484 / (450221 + 87484) fraction and rejects
-NaN, missing counts, insufficient coverage, negative or fractional counts.
+NaN, missing counts, insufficient accepted counts, negative or fractional counts.
 `a_completed_rung_can_be_measured_despite_a_failed_start_guard` proves that
 a completed trace remains measurable after its start guard fails and is
 excluded from both reference and preview selection.
@@ -41,9 +41,17 @@ recovers a synthetic 805.271 Hz resonant output independently of its
 551.731 Hz driving oscillator, through harmonics and slow DC drift.
 `collapse_classification_keeps_other_errors_fatal_and_checks_the_abort`
 accepts a single recorded collapse with its abort and completed homotopy,
-but rejects missing or duplicated aborts, singular matrices, extra errors,
+but rejects missing aborts, duplicated collapse lines, singular matrices, extra errors,
 NaN and missing completion. The strict note gate still rejects the collapse.
 `choice_excludes_baseline_self_comparison_and_requires_every_case_guard`
 excludes L3q's self-comparison and requires the targets and start guards
 in every case of an independent candidate.
 No target, part, card, trim or guard was changed by this continuation.
+
+`initial_timepoint_collapse_is_a_failed_rung_with_exact_zero_point_accounting`
+uses the recorded L6 bright log. It enforces the exact failed homotopy,
+zero data rows and consequential write diagnostics, rejects missing markers,
+additional errors, singular matrices and NaN, and checks zero accepted and
+positive integer rejected counts. The strict note gate rejects this log.
+This correction changed the study recorder after its first interruption;
+the original interruption record is retained, and the transient was not rerun.

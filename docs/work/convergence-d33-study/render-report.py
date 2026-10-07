@@ -146,7 +146,7 @@ The chosen candidate must pass the same targets at half its maximum step.
 L3h is L3's half step; L3q is L3h's half step.
 
 '''
-    report += f"The record currently has {len(costs)} attempted runs, including {reused} reused runs.\n\n"
+    report += f"The record contains {len(costs)} attempted runs, including {reused} reused runs and {len(costs)-reused} new runs.\n\n"
     report += '## Rungs\n\n' + table(['Rung', 'reltol', 'trtol', 'Maximum step, us', 'Role'], [[r['label'], f"{r['options']['reltol']:g}", f"{r['options']['trtol']:g}", n(r['options']['maximum_step_seconds'], 3, 1e6), 'Baseline' if r['label']=='L3q' else 'Information' if r['label'] in study['informational_labels'] else 'Candidate'] for r in rungs])
     report += '\n## Every run\n\n' + table(['Rung', 'Case', 'Outcome', 'Analysis CPU s', 'Accepted', 'Rejected', 'Rejected fraction %', 'Minimum saved step, ps', 'Completed operating-point stage'], costs)
     report += '\n## Start guards\n\nTimes are absolute ms; envelopes include their 10 ms confirmation.\n\n' + table(['Rung', 'Case', 'C6 at 20 ms, V', 'VCO1 steady, ms', 'VCO2 steady, ms', 'EG1 released, ms', 'EG2 released, ms', 'Guard'], starts)
@@ -160,6 +160,7 @@ L3h is L3's half step; L3q is L3h's half step.
             c = result.get('Ok')
             if not c:
                 rows.append([label, NAMES[j], *['—']*8, result['Err']])
+                gaps.append([label, NAMES[j], *['—']*8, 'Unavailable; excluded'])
                 continue
             guard = records[label, CASES[j]][1].get('start_guard_passes', False)
             rows.append([label, NAMES[j], *[n(v, 3) for v in c['vco_period_errors_ppm']], n(c['output_period_error_ppm'], 3), *[n(v, 4) for v in c['envelope_time_errors_percent']], n(max(c['harmonic_errors_db']), 6), n(c['residual_db'], 3), 'Self; baseline only' if label=='L3q' else 'Pass' if c['meets_reference_targets'] and guard else 'Miss'])
@@ -195,7 +196,7 @@ L3h is L3's half step; L3q is L3h's half step.
         report += 'No independent candidate is recorded meeting the preview residual and all start guards.\n'
     report += '\n## Trapezoidal cross-check\n\n'
     report += json.dumps(study['trapezoidal_cross_check'], indent=2) + '\n' if study['trapezoidal_cross_check'] else 'Not run before a reference choice is proved.\n'
-    report += f"\nStudy status: **{study['status']}**. {study.get('error', '')}\n"
+    report += f"\nStudy status: **{study['status']}**." + (" " + study["error"] if study.get("error") else "") + "\n"
     report += '\n[Required debug checks](checks.md), [read-only reanalysis](reanalyse.rs), and [complete study metadata](study.json) retain the evidence.\n'
     if (ROOT/'workspace-tests.log').exists():
         checks=(ROOT/'workspace-tests.log').read_text();results=re.findall(r'test result: ok\. (\d+) passed; (\d+) failed; (\d+) ignored', checks)
