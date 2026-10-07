@@ -134,21 +134,25 @@ pub struct Trims {
 }
 impl Default for Trims {
     fn default() -> Self {
-        Self {
-            keyboard_ratio: 0.5,
-            keyboard_null: 0.5,
-            one_pitch: 0.5,
-            one_null: 0.5,
-            two_pitch: 0.5,
-            two_null: 0.5,
-            high_pass_cutoff: 0.5,
-            low_pass_cutoff: 0.5,
-            eg1_null: 0.5,
-            sample_hold_null: 0.5,
-            modulation_vca: 0.5,
-            noise: 0.5,
-            esp_null: 0.5,
-            esp_frequency: 0.5,
-        }
+        Self::MIDPOINT
     }
+}
+impl Trims {
+    /// The unadjusted instrument, and the starting point for re-derivation.
+    pub const MIDPOINT: Self = Self {
+        keyboard_ratio: 0.5,
+        keyboard_null: 0.5,
+        one_pitch: 0.5,
+        one_null: 0.5,
+        two_pitch: 0.5,
+        two_null: 0.5,
+        high_pass_cutoff: 0.5,
+        low_pass_cutoff: 0.5,
+        eg1_null: 0.5,
+        sample_hold_null: 0.5,
+        modulation_vca: 0.5,
+        noise: 0.5,
+        esp_null: 0.5,
+        esp_frequency: 0.5,
+    };
 }

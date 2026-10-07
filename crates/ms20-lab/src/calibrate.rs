@@ -4,12 +4,16 @@ use crate::{models, netlist, pitch, power, voice};
 use ms20_circuit::{Panel, Trims, circuit, panel::*, part::Section};
 use plugin_kit_spice::{Ngspice, Plot};
 use serde::{Deserialize, Serialize};
-use std::{fmt::Write, path::Path};
+use serde_json::{Value, json};
+use std::{fmt::Write, io::Write as IoWrite, path::Path};
 
 pub const PITCH_CENTS: f64 = 2.0;
 pub const HALVING_RELATIVE: f64 = 0.001;
 pub const FILTER_HZ: f64 = 1.0;
 pub const MIN_CYCLES: usize = 20;
+/// Manual C-1..C-4 are keyboard ordinals. The archive's explicit concert-C
+/// convention is C3..C6 at 8', with A = 440 Hz; no octave is read from the tuner.
+pub const LOW_C_HZ: f64 = 130.812_782_650_299_3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Procedure {
@@ -71,8 +75,10 @@ pub fn panel(procedure: Procedure) -> Panel {
     p
 }
 
-/// Reuses every voice part; only selects one of the already exposed contacts.
-/// Held-key operating point, release at 10--20 us, press at 50 ms (D23).
+/// Reuses every voice part; selects two of the already exposed contacts.
+/// D23's previous key 24 has a valid held-key operating point. Release it at
+/// 10--20 us, then press the requested key at 50 ms, rather than asking every
+/// requested note's equilibrium to initialise the keyboard's storage state.
 pub fn deck(p: &Panel, trims: &Trims, key: usize) -> Result<String, String> {
     if key > 36 {
         return Err("calibration key must be in 0..=36".into());
@@ -87,18 +93,32 @@ pub fn deck(p: &Panel, trims: &Trims, key: usize) -> Result<String, String> {
     }
     for section in voice::SECTIONS {
         let parts = if section == Section::Keyboard {
-            circuit::keyboard::parts_for_keys(
+            let keys = if key == 24 { vec![24] } else { vec![24, key] };
+            let mut parts = circuit::keyboard::parts_for_keys(
                 p,
                 trims,
                 circuit::keyboard::Ladder::DrawingRegular18,
-                &[key],
-            )
+                &keys,
+            );
+            if key != 24 {
+                for part in &mut parts {
+                    if part.refdes == format!("KEY{key}") {
+                        part.nodes[2] = "calibration_target".into();
+                    }
+                }
+            }
+            parts
         } else {
             circuit::section(section, p, trims)?
         };
         s.push_str(&netlist::elements(&parts)?);
     }
-    s.push_str("v_calibration_key key_pressed 0 PWL(0 5 10u 5 20u 0 50m 0 50.01m 5)\nv_absent_white white 0 0\n");
+    if key == 24 {
+        s.push_str("v_calibration_key key_pressed 0 PWL(0 5 10u 5 20u 0 50m 0 50.01m 5)\n");
+    } else {
+        s.push_str("v_calibration_previous key_pressed 0 PWL(0 5 10u 5 20u 0)\nv_calibration_key calibration_target 0 PWL(0 0 50m 0 50.01m 5)\n");
+    }
+    s.push_str("v_absent_white white 0 0\n");
     writeln!(
         s,
         ".save {}",
@@ -232,17 +252,21 @@ pub fn keyboard_voltage(
     key: usize,
     root: &Path,
 ) -> Result<f64, String> {
-    let plot = run(ng, p, trims, key, 0.07, root)?;
+    // The contact is pressed at 50 ms, but the drawn trigger/hold circuit takes
+    // about 15 ms to acquire a different key. Measure 80--90 ms, not that edge.
+    let plot = run(ng, p, trims, key, 0.09, root)?;
     let t = plot.get("time").ok_or("missing keyboard time")?;
     let y = plot.get("keyboard_cv").ok_or("missing KBD CV OUT")?;
-    let a = t.partition_point(|v| *v < 0.06);
+    let a = t.partition_point(|v| *v < 0.08);
     let y = &y[a..];
     let mean = y.iter().sum::<f64>() / y.len() as f64;
     if !mean.is_finite()
         || mean <= 0.0
         || y.iter().any(|v| (v / mean - 1.0).abs() > HALVING_RELATIVE)
     {
-        return Err("keyboard voltage is not positive and settled".into());
+        return Err(format!(
+            "keyboard voltage is not positive and settled; mean {mean:.12} V"
+        ));
     }
     Ok(mean)
 }
@@ -351,4 +375,326 @@ pub fn solve(
         r1 = eval(x1)?;
     }
     Err("trim secant exhausted its evaluations".into())
+}
+
+fn save(root: &Path, name: &str, value: &Value) -> Result<(), String> {
+    std::fs::create_dir_all(root).map_err(|e| e.to_string())?;
+    std::fs::write(
+        root.join(name),
+        serde_json::to_string_pretty(value).map_err(|e| e.to_string())? + "\n",
+    )
+    .map_err(|e| e.to_string())
+}
+
+fn event(root: &Path, value: Value) -> Result<(), String> {
+    let mut f = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(root.join("measurements.jsonl"))
+        .map_err(|e| e.to_string())?;
+    writeln!(
+        f,
+        "{}",
+        serde_json::to_string(&value).map_err(|e| e.to_string())?
+    )
+    .map_err(|e| e.to_string())
+}
+
+fn measured(
+    ng: &Ngspice,
+    root: &Path,
+    p: &Panel,
+    trims: &Trims,
+    key: usize,
+    target: f64,
+) -> Result<Frequency, String> {
+    let result = measure(ng, p, trims, key, target, &root.join("cache"))?;
+    event(
+        root,
+        json!({"panel":p,"trims":trims,"key":key,"nominal_hz":target,"frequency":result}),
+    )?;
+    eprintln!(
+        "key {key}, main output {:.9} Hz over {} cycles",
+        result.hz, result.cycles
+    );
+    Ok(result)
+}
+
+fn voltage(ng: &Ngspice, root: &Path, trims: &Trims, key: usize) -> Result<f64, String> {
+    let p = panel(Procedure::Keyboard);
+    let volts = keyboard_voltage(ng, &p, trims, key, &root.join("cache"))?;
+    event(
+        root,
+        json!({"panel":p,"trims":trims,"key":key,"keyboard_cv_volts":volts}),
+    )?;
+    eprintln!("key {key}, KBD CV OUT {volts:.12} V");
+    Ok(volts)
+}
+
+fn pitch_pair(
+    ng: &Ngspice,
+    root: &Path,
+    trims: &mut Trims,
+    procedure: Procedure,
+    adjustments: &mut Vec<Value>,
+) -> Result<(), String> {
+    let p = panel(procedure);
+    for repeat in 1..=8 {
+        for (high, key, target) in [(true, 36, 8.0 * LOW_C_HZ), (false, 0, LOW_C_HZ)] {
+            let initial = match (procedure, high) {
+                (Procedure::One, true) => trims.one_pitch,
+                (Procedure::One, false) => trims.one_null,
+                (Procedure::Two, true) => trims.two_pitch,
+                (Procedure::Two, false) => trims.two_null,
+                _ => return Err("pitch pair requires a VCO".into()),
+            };
+            eprintln!(
+                "7-2 {procedure:?}, {} screw, repeat {repeat}, target {target:.9} Hz",
+                if high { "high" } else { "low" }
+            );
+            let s = solve(
+                |fraction| {
+                    match (procedure, high) {
+                        (Procedure::One, true) => trims.one_pitch = fraction,
+                        (Procedure::One, false) => trims.one_null = fraction,
+                        (Procedure::Two, true) => trims.two_pitch = fraction,
+                        (Procedure::Two, false) => trims.two_null = fraction,
+                        _ => return Err("pitch pair requires a VCO".into()),
+                    }
+                    cents(measured(ng, root, &p, trims, key, target)?.hz, target)
+                },
+                initial,
+                PITCH_CENTS,
+            )?;
+            adjustments.push(json!({"procedure":procedure,"high":high,"repeat":repeat,"target_hz":target,"solution":s}));
+            match (procedure, high) {
+                (Procedure::One, true) => trims.one_pitch = s.fraction,
+                (Procedure::One, false) => trims.one_null = s.fraction,
+                (Procedure::Two, true) => trims.two_pitch = s.fraction,
+                (Procedure::Two, false) => trims.two_null = s.fraction,
+                _ => return Err("pitch pair requires a VCO".into()),
+            }
+        }
+        let low = cents(measured(ng, root, &p, trims, 0, LOW_C_HZ)?.hz, LOW_C_HZ)?;
+        let high = cents(
+            measured(ng, root, &p, trims, 36, LOW_C_HZ * 8.0)?.hz,
+            LOW_C_HZ * 8.0,
+        )?;
+        if low.abs() <= PITCH_CENTS && high.abs() <= PITCH_CENTS {
+            return Ok(());
+        }
+    }
+    Err("VCO high/low adjustments did not settle in eight repeats".into())
+}
+
+fn keyboard(
+    ng: &Ngspice,
+    root: &Path,
+    trims: &mut Trims,
+    adjustments: &mut Vec<Value>,
+) -> Result<(), String> {
+    for repeat in 1..=8 {
+        for (high, low_key, high_key) in [(true, 24, 36), (false, 0, 12)] {
+            eprintln!(
+                "7-3 {} screw, repeat {repeat}",
+                if high { "high" } else { "low" }
+            );
+            let initial = if high {
+                trims.keyboard_ratio
+            } else {
+                trims.keyboard_null
+            };
+            let s = solve(
+                |fraction| {
+                    if high {
+                        trims.keyboard_ratio = fraction;
+                    } else {
+                        trims.keyboard_null = fraction;
+                    }
+                    let low = voltage(ng, root, trims, low_key)?;
+                    let high = voltage(ng, root, trims, high_key)?;
+                    Ok(2.0 * low / high - 1.0)
+                },
+                initial,
+                HALVING_RELATIVE,
+            )?;
+            if high {
+                trims.keyboard_ratio = s.fraction;
+            } else {
+                trims.keyboard_null = s.fraction;
+            }
+            adjustments
+                .push(json!({"procedure":"Keyboard","high":high,"repeat":repeat,"solution":s}));
+        }
+        let v = [
+            voltage(ng, root, trims, 0)?,
+            voltage(ng, root, trims, 12)?,
+            voltage(ng, root, trims, 24)?,
+            voltage(ng, root, trims, 36)?,
+        ];
+        if v.windows(2)
+            .all(|p| (2.0 * p[0] / p[1] - 1.0).abs() <= HALVING_RELATIVE)
+        {
+            return Ok(());
+        }
+    }
+    Err("keyboard halving did not settle in eight repeats".into())
+}
+
+fn filter(
+    ng: &Ngspice,
+    root: &Path,
+    trims: &mut Trims,
+    procedure: Procedure,
+    adjustments: &mut Vec<Value>,
+) -> Result<(), String> {
+    let p = panel(procedure);
+    let high = procedure == Procedure::HighPass;
+    let initial = if high {
+        trims.high_pass_cutoff
+    } else {
+        trims.low_pass_cutoff
+    };
+    let s = solve(
+        |fraction| {
+            if high {
+                trims.high_pass_cutoff = fraction;
+            } else {
+                trims.low_pass_cutoff = fraction;
+            }
+            Ok(measured(ng, root, &p, trims, 24, 500.0)?.hz - 500.0)
+        },
+        initial,
+        FILTER_HZ,
+    )?;
+    if high {
+        trims.high_pass_cutoff = s.fraction;
+    } else {
+        trims.low_pass_cutoff = s.fraction;
+    }
+    adjustments.push(json!({"procedure":procedure,"target_hz":500.0,"solution":s}));
+    Ok(())
+}
+
+fn targets(ng: &Ngspice, root: &Path, trims: &Trims) -> Result<Value, String> {
+    let mut readings = Vec::new();
+    for procedure in [Procedure::One, Procedure::Two] {
+        let p = panel(procedure);
+        for key in [0, 12, 24, 36] {
+            let target = LOW_C_HZ * 2.0_f64.powi((key / 12) as i32);
+            let f = measured(ng, root, &p, trims, key, target)?;
+            readings.push(json!({"procedure":procedure,"key":key,"target_hz":target,"cents":cents(f.hz,target)?,"frequency":f}));
+        }
+    }
+    let v = [
+        voltage(ng, root, trims, 0)?,
+        voltage(ng, root, trims, 12)?,
+        voltage(ng, root, trims, 24)?,
+        voltage(ng, root, trims, 36)?,
+    ];
+    Ok(
+        json!({"pitch":readings,"keyboard_cv_volts":v,"halving_relative_errors":v.windows(2).map(|p|2.0*p[0]/p[1]-1.0).collect::<Vec<_>>()}),
+    )
+}
+
+/// Writes the measurements and partial result even if an adjustment fails.
+/// A range miss on the first, unadjusted keyboard is provisional: run 7-3 in
+/// the manual's order and repeat 7-2 once before declaring it unreachable.
+pub fn execute(ng: &Ngspice, root: &Path, procedure: &str) -> Result<Trims, String> {
+    std::fs::create_dir_all(root).map_err(|e| e.to_string())?;
+    std::fs::write(root.join("measurements.jsonl"), "").map_err(|e| e.to_string())?;
+    let mut trims = Trims::MIDPOINT;
+    let mut adjustments = Vec::new();
+    let mut report = json!({"machine":power::machine(),"ngspice":ng.version,"options":voice::OPTIONS,"maximum_step_seconds":pitch::MAX_STEP,"low_c_hz":LOW_C_HZ,"initial_trims":trims,"procedure":procedure});
+    let result = (|| {
+        if procedure == "keyboard" {
+            return keyboard(ng, root, &mut trims, &mut adjustments);
+        }
+        if procedure == "hp" {
+            return filter(ng, root, &mut trims, Procedure::HighPass, &mut adjustments);
+        }
+        if procedure == "lp" {
+            return filter(ng, root, &mut trims, Procedure::LowPass, &mut adjustments);
+        }
+        if procedure != "all" {
+            return Err("calibration procedure must be all, keyboard, hp or lp".into());
+        }
+        report["before"] = targets(ng, root, &trims)?;
+        for pass in 1..=8 {
+            report["passes"] = json!(pass);
+            let mut provisional = Vec::new();
+            for vco in [Procedure::One, Procedure::Two] {
+                if let Err(e) = pitch_pair(ng, root, &mut trims, vco, &mut adjustments) {
+                    if pass == 1 && e.contains("target outside trim range") {
+                        provisional.push(json!({"procedure":vco,"failure":e}));
+                    } else {
+                        return Err(format!("7-2 {vco:?}, pass {pass}: {e}"));
+                    }
+                }
+            }
+            if !provisional.is_empty() {
+                report["initial_range_misses"] = json!(provisional);
+            }
+            keyboard(ng, root, &mut trims, &mut adjustments)?;
+            let after = targets(ng, root, &trims)?;
+            let in_tune = after["pitch"]
+                .as_array()
+                .ok_or("missing pitch checks")?
+                .iter()
+                .all(|v| {
+                    v["cents"]
+                        .as_f64()
+                        .is_some_and(|x| x.is_finite() && x.abs() <= PITCH_CENTS)
+                });
+            report["after"] = after;
+            save(root, "result.json", &report)?;
+            if in_tune {
+                break;
+            }
+            if pass == 8 {
+                return Err(
+                    "ordered pitch/keyboard sequence did not settle in eight passes".into(),
+                );
+            }
+        }
+        for f in [Procedure::HighPass, Procedure::LowPass] {
+            filter(ng, root, &mut trims, f, &mut adjustments)?;
+        }
+        let mut ranges = Vec::new();
+        for vco in [Procedure::One, Procedure::Two] {
+            for sections in [8, 4, 2, 1] {
+                let mut p = panel(vco);
+                let scale = if vco == Procedure::One {
+                    p.range_one = sections;
+                    2.0 / sections as f64
+                } else {
+                    p.range_two = sections;
+                    4.0 / sections as f64
+                };
+                for key in [0, 12, 24, 36] {
+                    let target = LOW_C_HZ * 2.0_f64.powi((key / 12) as i32) * scale;
+                    let f = measured(ng, root, &p, &trims, key, target)?;
+                    let error = cents(f.hz, target)?;
+                    ranges.push(json!({"procedure":vco,"range_sections":sections,"key":key,"frequency":f,"target_hz":target,"cents":error}));
+                    if error.abs() > 10.0 {
+                        report["ranges"] = json!(ranges);
+                        return Err(format!(
+                            "{vco:?} range {sections}, key {key}: {error:.9} cents, exceeds 10 cents"
+                        ));
+                    }
+                }
+            }
+        }
+        report["ranges"] = json!(ranges);
+        Ok(())
+    })();
+    report["candidate_trims"] = json!(trims);
+    report["adjustments"] = json!(adjustments);
+    report["status"] = json!(if result.is_ok() { "passed" } else { "failed" });
+    if let Err(e) = &result {
+        report["failure"] = json!(e);
+    }
+    save(root, "result.json", &report)?;
+    result?;
+    Ok(trims)
 }

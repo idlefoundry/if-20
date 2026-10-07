@@ -67,9 +67,9 @@ fn electrical_trim_solver_fails_closed_and_finds_a_bracketed_target() {
 fn calibration_selects_the_existing_contact_without_changing_voice_parts_or_solver() {
     let p = calibrate::panel(calibrate::Procedure::One);
     let deck = calibrate::deck(&p, &ms20_circuit::Trims::default(), 36).expect("deck");
-    assert!(deck.contains("key36 key_pressed") && !deck.contains("key24 key_pressed"));
+    assert!(deck.contains("key36 calibration_target") && deck.contains("key24 key_pressed"));
     assert!(deck.contains(ms20_lab::voice::OPTIONS));
-    assert!(deck.contains("v_calibration_key key_pressed 0 PWL(0 5 10u 5 20u 0"));
+    assert!(deck.contains("v_calibration_previous key_pressed 0 PWL(0 5 10u 5 20u 0"));
     assert!(!deck.contains("kick") && !deck.contains(".ic") && !deck.contains("uic"));
     assert!(calibrate::deck(&p, &ms20_circuit::Trims::default(), 37).is_err());
 }

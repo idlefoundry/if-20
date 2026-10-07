@@ -74,6 +74,11 @@ fn execute() -> Result<(), String> {
                 println!("{}", serde_json::to_string_pretty(&calibrate::measure(&ng, &p, &Trims::default(), key, nominal, root)?).map_err(|e| e.to_string())?);
             }
         }
+        ["calibrate", procedure, out] => {
+            let ng = plugin_kit_spice::Ngspice::find().map_err(|e| e.to_string())?;
+            let trims = ms20_lab::calibrate::execute(&ng, std::path::Path::new(out), procedure)?;
+            println!("{}", serde_json::to_string_pretty(&trims).map_err(|e| e.to_string())?);
+        }
         ["power"] => {
             let ng = plugin_kit_spice::Ngspice::find().map_err(|e| e.to_string())?;
             let root = std::env::var_os("MS20_POWER_CACHE")
