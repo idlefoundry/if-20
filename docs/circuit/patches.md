@@ -90,9 +90,22 @@ logs and complete settings are in `docs/work/patches-gates/`; native rawfiles
 remain local and ignored. `retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs`
 checks the retained settings, deck hashes and measured coverage. The executable
 test `every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start`
-regenerates all fourteen gates; REQUIRE_NGSPICE makes a missing tool fatal.
+runs or revalidates all fourteen gates; REQUIRE_NGSPICE makes a missing tool fatal.
 `patch_gate_rejects_nan_short_missing_auxiliary_and_missing_tools` checks the
 invalid-input guards, including the MVCA's saved output.
+
+The native cache is under this worktree's `target/patch-runs`, or
+`MS20_PATCH_CACHE` when explicitly set. Entries are addressed by the machine,
+ngspice version and input deck hash, with an exclusive lock per entry. Every
+read checks the current settings and deck, diagnostic log, complete finite
+native vectors, measured statistics and recorded file hashes. Completed native
+runs can be imported only after the same validation. Failed or incomplete
+entries are rejected. A fresh simulation still requires omarchy's load below
+24 and the existing kit's slots. The test
+`cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool`
+enforces rejection of a changed deck, warning, truncated rawfile, NaN, changed
+measurement and missing tool. This follows the brief's requirement to cache
+ngspice results without accepting stale or damaged evidence.
 
 These are convergence gates, not settled reference notes. C6 is about 4.19454 V
 at 20 ms in thirteen patches. The UFO, with PORTAMENTO 10, is still at

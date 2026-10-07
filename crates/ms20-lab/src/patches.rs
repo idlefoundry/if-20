@@ -1179,3 +1179,131 @@ pub fn gate_all(out: &std::path::Path) -> Result<(), String> {
     }
     Ok(())
 }
+
+/// The cache is addressed by machine, ngspice version and the input deck's hash.
+/// A failed or incomplete entry is never silently retried or accepted.
+pub fn cache_work(
+    ng: &plugin_kit_spice::Ngspice,
+    patch: &ManualPatch,
+    root: &std::path::Path,
+) -> Result<std::path::PathBuf, String> {
+    let key = deck_hash(&format!(
+        "{}\n{}\n{}",
+        crate::power::machine(),
+        ng.version,
+        deck_hash(&gate_deck(patch)?)
+    ));
+    Ok(root.join(key))
+}
+
+pub fn run_gate_cached(
+    ng: &plugin_kit_spice::Ngspice,
+    patch: &ManualPatch,
+    root: &std::path::Path,
+) -> Result<serde_json::Value, String> {
+    use serde_json::json;
+    if !ng.path.is_file() || ng.version != plugin_kit_spice::REFERENCE {
+        return Err("cached patch gate requires an existing ngspice 47 executable".into());
+    }
+    std::fs::create_dir_all(root).map_err(|e| e.to_string())?;
+    let work = cache_work(ng, patch, root)?;
+    let lock = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(work.with_extension("lock"))
+        .map_err(|e| e.to_string())?;
+    lock.lock().map_err(|e| e.to_string())?;
+    if !work.exists() {
+        let info = run_gate(ng, patch, &work)?;
+        if info["status"] != "complete" {
+            return Err(format!(
+                "{} blocked: {}; {}",
+                patch.id,
+                info["error"],
+                work.display()
+            ));
+        }
+    }
+    let deck = gate_deck(patch)?;
+    let bytes = |name: &str| {
+        std::fs::read(work.join(name)).map_err(|e| format!("{name}: {e}; {}", work.display()))
+    };
+    let settings = bytes("settings.json")?;
+    let mut info: serde_json::Value =
+        serde_json::from_slice(&settings).map_err(|e| e.to_string())?;
+    if info["status"] != "complete"
+        || info["deck_sha256"] != deck_hash(&deck)
+        || info["patch"] != serde_json::to_value(patch).map_err(|e| e.to_string())?
+        || info["machine"] != crate::power::machine()
+        || info["ngspice"] != ng.version
+        || info["options"] != crate::voice::OPTIONS
+        || info["maximum_step_seconds"] != json!(2e-6)
+        || info["duration_seconds"] != json!(GATE_SECONDS)
+        || info["cpu_limit_seconds"] != json!(GATE_CPU_SECONDS)
+    {
+        return Err(format!("invalid cached patch settings; {}", work.display()));
+    }
+    let executable = bytes("circuit.cir")?;
+    let log = bytes("ngspice.log")?;
+    let raw = bytes("plot0.raw")?;
+    let log_text = std::str::from_utf8(&log).map_err(|e| e.to_string())?;
+    if !executable.starts_with(deck.as_bytes()) {
+        return Err("cached executable deck differs from the current patch".into());
+    }
+    crate::voice::validate_log(log_text)?;
+    let plots = plugin_kit_spice::parse_raw(&raw).map_err(|e| e.to_string())?;
+    if plots.len() != 1 {
+        return Err("cached patch has missing or extra transients".into());
+    }
+    let plot = &plots[0];
+    validate_gate(plot, patch)?;
+    if info["statistics"] != crate::note::statistics(log_text)
+        || !info["statistics"]["Total analysis time (seconds)"]
+            .as_f64()
+            .is_some_and(|v| v.is_finite() && v > 0.)
+        || info["time_steps"] != crate::note::time_steps(plot)?
+        || info["hold_capacitor_volts_at_20_ms"]
+            != json!(crate::measurements::voltage_at(
+                plot,
+                "keyboard_key_storage",
+                crate::voice::PREVIOUS_NOTE_HOLD
+            )?)
+    {
+        return Err("cached measurements differ from their native run".into());
+    }
+    let mut hashes = serde_json::Map::new();
+    for (name, data) in [
+        ("settings.json", settings),
+        ("circuit.cir", executable),
+        ("ngspice.log", log),
+        ("plot0.raw", raw),
+    ] {
+        use sha2::{Digest, Sha256};
+        hashes.insert(
+            name.into(),
+            json!(
+                Sha256::digest(data)
+                    .iter()
+                    .map(|b| format!("{b:02x}"))
+                    .collect::<String>()
+            ),
+        );
+    }
+    let checkpoint = work.join("verified.json");
+    if checkpoint.exists() {
+        let recorded: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&checkpoint).map_err(|e| e.to_string())?)
+                .map_err(|e| e.to_string())?;
+        if recorded != json!(hashes) {
+            return Err("cached patch files changed after validation".into());
+        }
+    } else {
+        // Also permits explicitly importing a prior completed, native gate.
+        // Every input, log and vector guard above still runs before it is marked.
+        crate::note::write_json(&checkpoint, &json!(hashes))?;
+    }
+    info["cache_directory"] = json!(work);
+    Ok(info)
+}

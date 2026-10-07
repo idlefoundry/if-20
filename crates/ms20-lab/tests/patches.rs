@@ -305,7 +305,7 @@ fn every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start() {
     let Some(ng) = plugin_kit_spice::for_test("all fourteen manual patch gates") else {
         return;
     };
-    let root = tempfile::tempdir().expect("manual patch runs");
+    let root = patch_cache();
     for patch in patches::manual().expect("patches") {
         let deck = patches::gate_deck(&patch).expect("joined deck");
         assert!(deck.contains("PWL(0 5 20m 5 20.01m 0"));
@@ -316,14 +316,14 @@ fn every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start() {
                 && !deck.contains(".ic")
                 && !deck.contains("uic")
         );
-        let info = patches::run_gate(&ng, &patch, &root.path().join(&patch.id))
+        let info = patches::run_gate_cached(&ng, &patch, &root)
             .unwrap_or_else(|error| panic!("{}: {error}", patch.id));
         if info["status"] != "complete" {
             panic!(
                 "{}: {}; retained at {}",
                 patch.id,
                 info["error"],
-                root.keep().display()
+                root.display()
             );
         }
         assert_eq!(info["time_steps"]["reached_seconds"].as_f64(), Some(0.025));
@@ -441,4 +441,75 @@ fn reference_plan_covers_controls_selectors_manual_patches_keyboard_and_button()
         let change = format!("normal; J31 to J27; button_pressed = {state}");
         assert!(rows.iter().any(|r| r[2] == "Button" && r[3] == change));
     }
+}
+
+fn patch_cache() -> std::path::PathBuf {
+    std::env::var_os("MS20_PATCH_CACHE")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| {
+            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/patch-runs")
+        })
+}
+
+#[test]
+fn cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool() {
+    let Some(ng) = plugin_kit_spice::for_test("cached patch guards") else {
+        return;
+    };
+    let patch = patches::manual().expect("patches").remove(0);
+    let cache = patch_cache();
+    patches::run_gate_cached(&ng, &patch, &cache).expect("valid source gate");
+    let source = patches::cache_work(&ng, &patch, &cache).expect("cache path");
+    let temp = tempfile::tempdir().expect("mutation cache");
+    let work = patches::cache_work(&ng, &patch, temp.path()).expect("isolated cache path");
+    std::fs::create_dir(&work).expect("directory");
+    for name in [
+        "settings.json",
+        "circuit.cir",
+        "ngspice.log",
+        "plot0.raw",
+        "verified.json",
+    ] {
+        std::fs::copy(source.join(name), work.join(name))
+            .expect("copy prior validated native gate");
+    }
+    patches::run_gate_cached(&ng, &patch, temp.path()).expect("copied cache revalidates");
+    for mutation in 0..5 {
+        let name = match mutation {
+            0 => "circuit.cir",
+            1 => "ngspice.log",
+            2 | 3 => "plot0.raw",
+            _ => "settings.json",
+        };
+        let path = work.join(name);
+        let clean = std::fs::read(&path).expect("original");
+        let mut bad = clean.clone();
+        match mutation {
+            0 => bad[0] = b'X',
+            1 => bad.extend_from_slice(b"\nWarning: unknown cached diagnostic\n"),
+            2 => {
+                bad.truncate(bad.len() - 8);
+            }
+            3 => {
+                let end = bad.len();
+                bad[end - 8..].copy_from_slice(&f64::NAN.to_le_bytes());
+            }
+            _ => {
+                let mut info: serde_json::Value = serde_json::from_slice(&bad).expect("settings");
+                info["hold_capacitor_volts_at_20_ms"] = serde_json::json!(0.0);
+                bad = serde_json::to_vec(&info).expect("mutated settings");
+            }
+        }
+        std::fs::write(&path, bad).expect("mutation");
+        assert!(
+            patches::run_gate_cached(&ng, &patch, temp.path()).is_err(),
+            "mutation {mutation}"
+        );
+        std::fs::write(path, clean).expect("restore");
+    }
+    let missing = plugin_kit_spice::Ngspice {
+        path: temp.path().join("missing-ngspice"),
+        version: ng.version,
+    };
+    assert!(patches::run_gate_cached(&missing, &patch, temp.path()).is_err());
 }
