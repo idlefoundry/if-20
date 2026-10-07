@@ -20,3 +20,7 @@ it. Decisions are in `docs/decisions.md`; the open readings of the drawings are 
 | A12 | **C23 is the drawing's 1000 uF**; the parts list's 10000 uF is a named alternative (`carryover.md`, question 3). | With independent evidence; never by tuning. |
 | A13 | **The supply block is ideal apart from its parts**: 25 C, ideal capacitors, no winding loss, thermal, noise or leakage. | Before ripple or regulation in a real unit is claimed. |
 | A14 | **The keyboard divider is the archive's expansion to eighteen shunts** (D14). | With per-key pitches from recordings of real units. |
+| A15 | **The VCOs' timing capacitors carry an added 10 ohm series resistance**, not printed on the drawing (the archive's, kept and disclosed in `vco1.md` and `vco2.md`). | Against the resets' shape in recordings, or drop it if nothing needs it. |
+| A16 | **The keyboard's IC1 is powered from +15 V and ground** (pins 14 and 7); the drawing doesn't show its supply. | With board evidence. |
+| A17 | **Q23 in the keyboard's hold circuit has its drain on the key channel and its source on the storage node.** | With its physical pins. |
+| A18 | **The sections' short tests start from 1 ms of settling, with 1 uA current kicks into the timing capacitors after t = 0 and no `.ic`**; the modulation generator and EG1 are absent from the pitch side's bench. These are test conditions, not the reference's. | Replace them with the note's and the calibration's conditions before a reference is claimed. |
