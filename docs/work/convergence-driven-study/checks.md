@@ -11,7 +11,7 @@ no tool was missing or test skipped.
 
 | Check | Exit status | Result | Output |
 |---|---|---|---|
-| `cargo test --offline --workspace` | 0 | All 94 tests pass, including all six convergence tests and all 15 voice tests. | [Workspace log](workspace-tests.log). |
+| `cargo test --offline --workspace` | 0 | All 96 tests pass, including all eight convergence tests and all 15 voice tests. | [Workspace log](workspace-tests.log). |
 | `cargo fmt --all -- --check` | 0 | Passes. | [Format log](format.log). |
 | `cargo clippy --offline --workspace --all-targets -- -D warnings` | 0 | Passes. | [Clippy log](clippy.log). |
 
@@ -28,5 +28,15 @@ period limits and envelope settling, plus the strict D31 log gate.
 The singular-matrix mutation and missing-fallback-completion mutation pass.
 No test limit, start condition or target was relaxed to pass.
 
-The required gate test is validation of the unchanged default voice, not
-a further study rung or remedy for the bright case's failed startup.
+The required gate test validates the unchanged default voice; it is not
+a further study rung or a remedy for the driven case's timestep collapse.
+
+`a_completed_rung_can_be_measured_despite_a_failed_start_guard` builds a
+complete finite trace with pre-key oscillator jitter and valid output
+measures. It proves the guard fails while measurement succeeds and that
+both reference and preview selection still reject the rung.
+`a_cpu_limited_rung_requires_cpu_and_exit_evidence_and_no_simulator_error`
+accepts only a matching signal exit and measured CPU exhaustion; it
+rejects NaN, low CPU, normal exit, timestep collapse, singular matrix,
+other errors and unaccepted warnings. The real L2 failed run exits zero;
+the existing log and short-trace gates reject it, as the record shows.

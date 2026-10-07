@@ -60,6 +60,46 @@
       "level": 0,
       "case": "Plain",
       "directory": "docs/work/convergence-driven-study/L0-plain"
+    },
+    {
+      "level": 0,
+      "case": "Bright",
+      "directory": "docs/work/convergence-driven-study/L0-bright"
+    },
+    {
+      "level": 0,
+      "case": "DrivenLowPass",
+      "directory": "docs/work/convergence-driven-study/L0-lp-driven"
+    },
+    {
+      "level": 1,
+      "case": "Plain",
+      "directory": "docs/work/convergence-driven-study/L1-plain"
+    },
+    {
+      "level": 1,
+      "case": "Bright",
+      "directory": "docs/work/convergence-driven-study/L1-bright"
+    },
+    {
+      "level": 1,
+      "case": "DrivenLowPass",
+      "directory": "docs/work/convergence-driven-study/L1-lp-driven"
+    },
+    {
+      "level": 2,
+      "case": "Plain",
+      "directory": "docs/work/convergence-driven-study/L2-plain"
+    },
+    {
+      "level": 2,
+      "case": "Bright",
+      "directory": "docs/work/convergence-driven-study/L2-bright"
+    },
+    {
+      "level": 2,
+      "case": "DrivenLowPass",
+      "directory": "docs/work/convergence-driven-study/L2-lp-driven"
     }
   ],
   "targets": {
@@ -69,5 +109,8 @@
     "residual_db": -70.0,
     "preview_residual_db": -40.0
   },
-  "error": "vco2_ramp is not steady over ten cycles: mean-period spread 0.0008063319239204336, cycle-to-cycle change 0.001086326327766285"
+  "proofs": {},
+  "trapezoidal_cross_check": {},
+  "policy": "Measure and start-guard misses disqualify a rung and continue the stated ladder; simulator failures stop.",
+  "error": "unaccepted voice diagnostic: doAnalyses: TRAN:  Timestep too small; time = 0.231022, timestep = 2.5e-18: trouble with j2sk30agr-instance j_keyboard_j23"
 }

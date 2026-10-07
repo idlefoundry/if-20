@@ -1,0 +1,278 @@
+{
+  "reference_level": 1,
+  "reference_options": {
+    "method": "Gear",
+    "reltol": 0.001,
+    "trtol": 7.0,
+    "maximum_step_seconds": 2e-6
+  },
+  "reference_is_proved": false,
+  "status": "bounded comparison after simulator stop",
+  "comparisons": [
+    [
+      {
+        "Ok": {
+          "vco_period_errors_ppm": [
+            176.00786565785677,
+            256.8634089059607
+          ],
+          "output_period_error_ppm": null,
+          "envelope_time_errors_percent": [
+            0.0029399318606904146,
+            0.01364222372821633,
+            0.4914954001371208
+          ],
+          "matching_resolved_envelope_times": true,
+          "harmonic_errors_db": [
+            0.18622172231087575,
+            0.622463385798099,
+            2.5618137302627417,
+            0.16328909442046324,
+            6.277474701102818,
+            0.6675665945194567,
+            4.197318634090294,
+            3.8697119095843675,
+            0.941082379259484,
+            9.148653310180734
+          ],
+          "residual_db": -58.0787028745052,
+          "alignment_time_scale": 0.9998239921343421,
+          "alignment_offset_seconds": -0.000029112798231741558,
+          "meets_reference_targets": false,
+          "meets_preview_residual": true
+        }
+      },
+      {
+        "Ok": {
+          "vco_period_errors_ppm": [
+            252.21659433194432,
+            292.96410399404226
+          ],
+          "output_period_error_ppm": null,
+          "envelope_time_errors_percent": [
+            0.11355823336318682,
+            0.19490641698742817,
+            2.528629526103232
+          ],
+          "matching_resolved_envelope_times": true,
+          "harmonic_errors_db": [
+            0.02549104995921425,
+            0.006768446121789395,
+            0.003950395664453765,
+            0.0002575072644788179,
+            0.029580488523116344,
+            0.020300377950327686,
+            0.04802310277118238,
+            0.09172081104949825,
+            0.26660237503953965,
+            0.11635665215329993
+          ],
+          "residual_db": -36.20268239190383,
+          "alignment_time_scale": 0.9997477834056681,
+          "alignment_offset_seconds": -0.000043587027865303626,
+          "meets_reference_targets": false,
+          "meets_preview_residual": false
+        }
+      },
+      {
+        "Ok": {
+          "vco_period_errors_ppm": [
+            187.424319295193,
+            214.96492274575286
+          ],
+          "output_period_error_ppm": 187.3376708002583,
+          "envelope_time_errors_percent": [
+            0.000905695673802942,
+            0.014216097295860486,
+            0.26911833272755814
+          ],
+          "matching_resolved_envelope_times": true,
+          "harmonic_errors_db": [
+            0.06141097904063031,
+            0.10645603673664539,
+            0.02305366344953086,
+            0.10277098329683554,
+            0.10344274530078224,
+            0.025674467040403215,
+            0.10107253993359677,
+            0.03315722012520439,
+            0.06647573290371156,
+            0.055044104371816616
+          ],
+          "residual_db": -65.62131604625974,
+          "alignment_time_scale": 0.9998126623291997,
+          "alignment_offset_seconds": -5.181873505313017e-6,
+          "meets_reference_targets": false,
+          "meets_preview_residual": true
+        }
+      }
+    ],
+    [
+      {
+        "Ok": {
+          "vco_period_errors_ppm": [
+            0.0,
+            0.0
+          ],
+          "output_period_error_ppm": null,
+          "envelope_time_errors_percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "matching_resolved_envelope_times": true,
+          "harmonic_errors_db": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "residual_db": -232.68591319099005,
+          "alignment_time_scale": 1.0,
+          "alignment_offset_seconds": -6.89421724429207e-15,
+          "meets_reference_targets": true,
+          "meets_preview_residual": true
+        }
+      },
+      {
+        "Ok": {
+          "vco_period_errors_ppm": [
+            0.0,
+            0.0
+          ],
+          "output_period_error_ppm": null,
+          "envelope_time_errors_percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "matching_resolved_envelope_times": true,
+          "harmonic_errors_db": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "residual_db": -202.99921353749323,
+          "alignment_time_scale": 1.0,
+          "alignment_offset_seconds": -3.4536771503257927e-15,
+          "meets_reference_targets": true,
+          "meets_preview_residual": true
+        }
+      },
+      {
+        "Ok": {
+          "vco_period_errors_ppm": [
+            0.0,
+            0.0
+          ],
+          "output_period_error_ppm": 0.0,
+          "envelope_time_errors_percent": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "matching_resolved_envelope_times": true,
+          "harmonic_errors_db": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "residual_db": -243.78999609957773,
+          "alignment_time_scale": 1.0,
+          "alignment_offset_seconds": -6.9071100076554205e-15,
+          "meets_reference_targets": true,
+          "meets_preview_residual": true
+        }
+      }
+    ],
+    [
+      {
+        "Ok": {
+          "vco_period_errors_ppm": [
+            212.20188302084608,
+            519.9372099387034
+          ],
+          "output_period_error_ppm": null,
+          "envelope_time_errors_percent": [
+            358.700610808303,
+            1360.6573440405327,
+            96.79039562642261
+          ],
+          "matching_resolved_envelope_times": true,
+          "harmonic_errors_db": [
+            58.54364386204278,
+            54.72349713951502,
+            61.68061398393709,
+            55.15539355696735,
+            72.83436746751573,
+            54.218693613105344,
+            60.04484971292867,
+            53.86415177149456,
+            51.141257848509454,
+            67.83003469914843
+          ],
+          "residual_db": 30.80030425693853,
+          "alignment_time_scale": 1.0002122018830208,
+          "alignment_offset_seconds": 0.001635312213712397,
+          "meets_reference_targets": false,
+          "meets_preview_residual": false
+        }
+      },
+      {
+        "Ok": {
+          "vco_period_errors_ppm": [
+            259.6449393650335,
+            292.99695940365746
+          ],
+          "output_period_error_ppm": null,
+          "envelope_time_errors_percent": [
+            0.21192875736579797,
+            2.985201798192172,
+            12.545824298977138
+          ],
+          "matching_resolved_envelope_times": true,
+          "harmonic_errors_db": [
+            1.6910793529869323,
+            0.5576734498586973,
+            2.2638624009008836,
+            0.49783338104994357,
+            3.5588640237733244,
+            0.19780167957059547,
+            1.331400341035092,
+            2.1991277453712215,
+            3.209880700184627,
+            0.4086278315841909
+          ],
+          "residual_db": -8.339229515028979,
+          "alignment_time_scale": 1.000259644939365,
+          "alignment_offset_seconds": 0.00029893094284700933,
+          "meets_reference_targets": false,
+          "meets_preview_residual": false
+        }
+      },
+      {
+        "Err": "simulator failure; partial trace is not an accepted study run"
+      }
+    ]
+  ]
+}

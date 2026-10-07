@@ -1,141 +1,226 @@
-# Driven low-pass convergence study: stopped at bright startup
+# Three-case convergence study
 
-The owner replaces the self-oscillation case with a driven low-pass case.
-The filter's self-oscillation check is pending the calibration worker's
-factory 7-4 adjustment of VR8; this study does not investigate that circuit
-question. The [passing D31 note](../convergence-d31-note/README.md) remains
-the prerequisite. Parts, cards, trims and rails are unchanged here.
+The lead clarifies that a numerical measure or start-guard miss is a rung result,
+not a study stop. The planned eight-rung walk includes the plain,
+bright and driven low-pass cases at every rung. The continuation stops
+at an actual timestep collapse in L2 driven low-pass; L3 through L7
+are not run after that simulator failure. Only simulator errors or timestep
+collapse stop the walk; a CPU-limited rung is recorded and disqualified.
+The study is bounded to 1200 CPU s per transient, through the kit's
+shared slots and timing lock, at nice 19 and ionice class 3 on omarchy.
+All comparisons use ngspice 47 on this one machine. Exact decks, logs,
+settings and native step summaries are retained. Native rawfiles and
+wrappers remain locally and are ignored. The two original L0 traces
+are reused after checking their exact decks, analyses, machine, simulator
+and options; original settings remain unchanged, with separate evaluation records.
 
-The three cases, in run order, are the plain note, the bright note and
-the driven low-pass note. Plain keeps the note's default panel and
-provisional trims. Bright uses both highest ranges, both sawtooth
-waveforms and open filters. Driven low-pass uses VCO1 sawtooth at level
-10 (electrical fraction 1), VCO2 at 0, low-pass cutoff 5 (0.5), peak
-10 (1), and the high-pass open (cutoff 0). Every case requests 0.3 s,
-with D28's previous key held until 20 ms and released over 10 us; the
-new key presses at 70.014 ms and releases from 190.014 to 190.024 ms.
-Both envelopes and both VCOs must meet the unchanged readiness check
-after the previous release and before that press. Only plain and bright ran.
+The cases each request 0.3 s, holding the previous key until 20 ms,
+releasing it from 20.000 to 20.010 ms, pressing the new key at 70.014 ms
+and releasing it from 190.014 to 190.024 ms. Plain uses the note's default
+panel and provisional trims. Bright sets both highest ranges, both sawtooth
+waveforms and open filters. Driven low-pass sets VCO1 sawtooth at level
+10 (fraction 1), VCO2 at 0, low-pass cutoff 5 (0.5), peak 10 (1) and the
+high-pass open (cutoff 0). D29's thirteen connected sections, all parts,
+cards, trims and rails remain unchanged. The low-pass self-oscillation
+check is pending factory 7-4 calibration of VR8, after which it will be
+added as a check of the choice. This study does not investigate that question.
 
-All actual runs are sequential on omarchy with ngspice 47, at nice 19
-under ionice class 3, through the kit's four slots and shared timing lock.
-Each has a 1200 CPU s bound. The larger bound allows for the later fine
-steps and brightest case; it changes no solver setting. L0 uses Gear
-order 2, reltol 1e-3, trtol 7 and a 4 us maximum step. Code is committed
-in d0caab4; bb75cb7 changes only equivalent iterator syntax for Clippy.
-
-| Run | Result | CPU s | Accepted / rejected | Smallest saved step | C6 at 20 ms |
-|---|---|---|---|---|---|
-| Plain L0 | Passes and produces preliminary measures. | 83.572300 | 136911 / 27575 | 41.457587 ps | 4.193254367621 V |
-| Bright L0 | Transient completes; pre-key VCO2 readiness fails. | 185.138000 | 217266 / 57626 | 26.686700 ps | 4.193254589346 V |
-
-Both transients reach 0.3 s and pass the exact D31 log gate, with no
-singular matrix, timestep collapse, unaccepted warning, error, NaN or
-short trace. Plain uses transient operating-point fallback; bright uses
-completed dynamic gmin stepping. Plain's startup conditions all meet
-by 62.023888 ms, before its key. Bright fails the physical-start check,
-not the simulator or its log gate. Its exact error is:
-
-```text
-vco2_ramp is not steady over ten cycles: mean-period spread 0.0008063319239204336, cycle-to-cycle change 0.001086326327766285
-```
-
-The [retained-trace reader](startup-evidence.rs) starts no simulation.
-The [native evidence](L0-bright/startup-evidence.json) repeats the same
-readiness failure and records both VCOs' first qualified and final windows.
-
-| Bright pre-key measure | VCO1 | VCO2 |
-|---|---|---|
-| First ten-cycle window meeting both period limits, ms | 20.207156 to 29.283913 | 24.795294 to 29.340971 |
-| Final ten-cycle window, ms | 60.145668 to 69.223416 | 65.266529 to 69.814077 |
-| Final window frequency, Hz | 1101.594734 | 2198.987162 |
-| Maximum period deviation from mean, percent | 0.028191192 | 0.080633192 |
-| Maximum adjacent-period change, percent | 0.037618097 | 0.108632633 |
-| Limit for each of the last two measures, percent | 0.1 | 0.1 |
-
-VCO2's 66.175640041073 ms crossing ends a 454.388131653161 us period;
-the following 66.630521786517 ms crossing ends a 454.881745443600 us
-period. Their change exceeds the adjacent-period limit. VCO2 had earlier
-qualified cycles, so the failed condition is the final pre-key window.
-The cause of that variation is not established by this bounded trace.
-Both envelopes are released: EG1 and EG2 confirm at 62.724291 and
-50.410886 ms. C6 at 20 ms remains 4.193254589346 V. The worker stops
-at the failed guard; no altered timing, tolerance, part or trim was tried.
-
-## Measuring code and preliminary plain measures
+## Methods and targets
 
 Native rising midrange crossings give each VCO's mean period over
-130.014 to 185.014 ms. The output is interpolated at 768 kHz, low-pass
-filtered at 44 kHz by the existing 513-tap Blackman kernel and sampled
-at 96 kHz. Output envelope timings use centred one-period RMS with the
-local mean removed. Harmonics integrate twenty primary periods on an
-8192-point phase grid, as absolute amplitudes in dB re 1 V.
-The period-aligned residual removes window DC, retains amplitude,
-and fits one constant phase offset with a 64-tap fractional-delay kernel;
-a second VCO is not separately warped. The driven case measures its own
-SIGNAL OUT period: two centred one-period moving-mean subtractions remove
-slow DC drift, followed by a zero-phase Blackman low-pass at 1.4 times
-the approximate driving frequency. Rising zero crossings then measure
-the output period independently. The bandpass is used only for detecting
-output cycles; harmonics and residual use the original bandlimited samples.
+130.014 to 185.014 ms. Output is interpolated at 768 kHz, filtered at
+44 kHz with the existing 513-tap Blackman kernel and sampled at 96 kHz.
+The driven output's independent cycle detector uses two centred one-period
+moving-mean subtractions to remove slow DC drift, then a zero-phase
+Blackman low-pass at 1.4 times the approximate driving frequency. Its
+rising zero crossings measure the period at SIGNAL OUT. That filter is
+used only for cycle detection, not for harmonics or the aligned residual.
 
-The new named test recovers a 503.7 Hz output through slow DC drift when
-given only an approximate 500 Hz filter-design frequency, within 5 ppm.
-It also rejects nonfinite frequency and samples, silence and short input.
-The case test enforces the prescribed driven panel; the comparison test
-enforces the driven output's separate 10 ppm target, rejects its omission
-and NaN, and retains every other target. All six convergence tests pass.
+Output envelope times use centred one-period RMS with local mean removed.
+The attack is the 10-to-90-percent rise, decay is the interval from peak
+to within 10 percent of sustain, and release is the 90-to-10-percent fall.
+An explicitly unresolved separate decay is not applicable when both runs
+resolve none. Harmonics integrate twenty primary periods on an 8192-point
+phase grid, as absolute amplitudes in dB re 1 V, without level normalisation.
+For plain and bright the primary period is VCO1's; for driven low-pass it
+is the measured output period. The residual aligns that period and one
+constant phase offset over 130.014 to 185.014 ms, using a 64-tap fractional-delay
+kernel. Each window's DC is removed; amplitude is retained, and the second
+VCO is not separately warped. Targets are 10 ppm for periods, 0.1 percent
+for envelope times, 0.1 dB for each harmonic and at most -70 dB for residual.
+Preview uses at most -40 dB and must pass every start guard in all cases.
 
-| Plain L0 preliminary measure | Value |
-|---|---|
-| VCO1 period | 1.811423018627e-3 s (552.052165 Hz) |
-| VCO2 period | 1.813882185237e-3 s (551.303722 Hz) |
-| Output attack, 10 to 90 percent | 1.079959 ms |
-| Output decay toward sustain | 3.187097 ms |
-| Output release, 90 to 10 percent | 65.341156 ms |
-| RMS window | 1.8125 ms |
+## Ladder
 
-| Harmonic | Plain L0 level, dB re 1 V |
-|---|---|
-| 1 | -98.426681748 |
-| 2 | -105.856918741 |
-| 3 | -117.951996497 |
-| 4 | -111.836781991 |
-| 5 | -126.512429732 |
-| 6 | -116.785842338 |
-| 7 | -120.153994454 |
-| 8 | -123.556506435 |
-| 9 | -117.592937799 |
-| 10 | -126.994248168 |
+| Rung | reltol | trtol | Maximum step, us |
+| --- | --- | --- | --- |
+| L0 | 0.001 | 7 | 4.000 |
+| L1 | 0.001 | 7 | 2.000 |
+| L2 | 0.0001 | 7 | 2.000 |
+| L3 | 0.0001 | 1 | 2.000 |
+| L4 | 1e-05 | 1 | 2.000 |
+| L5 | 1e-05 | 1 | 1.000 |
+| L6 | 1e-06 | 1 | 1.000 |
+| L7 | 1e-06 | 1 | 0.500 |
 
-These are preliminary output measures, not converged values or envelope
-capacitor timings. The bright output measures are not accepted after its
-startup failure. The driven case has no transient or measured output yet.
+## Every run
 
-## Ladder and unproved choice
+| Rung | Case | Transient | Analysis CPU s | Accepted | Rejected | Smallest saved step, ps | Completed operating-point stage |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| L0 | Plain | Completes | 83.572300 | 136911 | 27575 | 41.458 | transient fallback |
+| L0 | Bright | Completes | 185.138000 | 217266 | 57626 | 26.687 | dynamic gmin |
+| L0 | Driven low-pass | Completes | 86.446400 | 137132 | 27627 | 41.256 | transient fallback |
+| L1 | Plain | Completes | 98.057200 | 208329 | 26567 | 41.307 | transient fallback |
+| L1 | Bright | Completes | 195.622000 | 283781 | 54915 | 1.416 | dynamic gmin |
+| L1 | Driven low-pass | Completes | 96.895100 | 207910 | 26290 | 40.794 | transient fallback |
+| L2 | Plain | Completes | 202.572000 | 396955 | 74418 | 0.048 | dynamic gmin |
+| L2 | Bright | Completes | 311.690000 | 553152 | 126670 | 0.096 | dynamic gmin |
+| L2 | Driven low-pass | simulator-failure | 144.563000 | 302861 | 56474 | 0.098 | dynamic gmin (transient failed) |
 
-| Rung | reltol | trtol | Maximum step | Result |
-|---|---|---|---|---|
-| L0 | 1e-3 | 7 | 4 us | Plain measured; bright startup fails; driven low-pass not run. |
-| L1 | 1e-3 | 7 | 2 us | Not run after the failure. |
-| L2 | 1e-4 | 7 | 2 us | Not run after the failure. |
-| L3 | 1e-4 | 1 | 2 us | Not run after the failure. |
-| L4 | 1e-5 | 1 | 2 us | Not run after the failure. |
-| L5 | 1e-5 | 1 | 1 us | Not run after the failure. |
-| L6 | 1e-6 | 1 | 1 us | Not run after the failure. |
-| L7 | 1e-6 | 1 | 0.5 us | Not run after the failure. |
+## Physical start
 
-The targets remain 10 ppm for both VCO periods and the driven output
-period, 0.1 percent for output envelope times, 0.1 dB for each of ten
-harmonics and at most -70 dB for the aligned residual. Preview requires
-at most -40 dB. No tightest completed all-case rung exists, so no accuracy
-comparison, reference choice, half-step proof, trapezoidal cross-check,
-preview setting or speed-up is available. No reference or preview constants
-are selected; the lab's note keeps its provisional default setting.
-Self-oscillation remains pending calibration as a later check of the choice.
+Times are absolute ms, measured after the previous release. Each VCO needs ten cycles within 0.1 percent of their mean and cycle to cycle; every envelope output needs its 10 ms released confirmation. All must be before the key.
 
-Every exact deck, log, setting, CPU cost and native step summary is retained
-in [plain](L0-plain/settings.json), [bright](L0-bright/settings.json) and
-[study status](study.json). Rawfiles remain locally and are ignored.
-The [check record](checks.md) holds the required debug verification.
-All 94 required debug workspace tests, formatting and workspace Clippy pass.
+| Rung | Case | C6 at 20 ms, V | VCO1 steady, ms | VCO2 steady, ms | EG1 released, ms | EG2 released, ms | Guard |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| L0 | Plain | 4.193254367621 | 39.931582 | 39.961222 | 62.023888 | 49.788634 | Pass |
+| L0 | Bright | 4.193254589346 | — | — | — | — | vco2_ramp is not steady over ten cycles: mean-period spread 0.0008063319239204336, cycle-to-cycle change 0.001086326327766285 |
+| L0 | Driven low-pass | 4.193254367629 | 39.930655 | 39.962249 | 62.028014 | 49.789437 | Pass |
+| L1 | Plain | 4.193254367616 | 39.936123 | 39.964845 | 62.023097 | 49.787590 | Pass |
+| L1 | Bright | 4.193254589344 | 29.296241 | 24.802727 | 62.722307 | 50.408166 | Pass |
+| L1 | Driven low-pass | 4.193254367614 | 39.936218 | 39.964575 | 62.022929 | 49.787812 | Pass |
+| L2 | Plain | 4.193254589344 | 38.222035 | 38.248243 | 62.722574 | 50.410268 | Pass |
+| L2 | Bright | 4.193254589345 | 29.637728 | 24.678415 | 62.722858 | 50.409524 | Pass |
+| L2 | Driven low-pass | 4.193254589345 | 39.754675 | 39.782329 | 62.727103 | 50.409734 | Pre-key pass in partial trace; run aborted |
+
+L0 bright is a completed transient with a guard miss: its last pre-key VCO2 adjacent-period change is 0.108632633 percent, above 0.1 percent. [Retained native evidence](L0-bright/startup-evidence.json) contains the cycle times. This result is disqualified and the ladder continues.
+
+## Absolute measures
+
+| Rung | Case | VCO1 period, ms | VCO2 period, ms | Output period, ms | Attack, ms | Decay, ms | Release, ms |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| L0 | Plain | 1.811423019 | 1.813882185 | — | 1.079958882 | 3.187096872 | 65.341156162 |
+| L0 | Bright | 0.907367755 | 0.454570420 | — | 4.670838574 | 47.091172553 | 1.226405397 |
+| L0 | Driven low-pass | 1.811420017 | 1.813971220 | 1.814789075 | 1.191842200 | 15.409229157 | 76.164791843 |
+| L1 | Plain | 1.811741899 | 1.814348225 | — | 1.079927133 | 3.186662140 | 65.663891167 |
+| L1 | Bright | 0.907596666 | 0.454703632 | — | 4.676148726 | 46.999567380 | 1.258221148 |
+| L1 | Driven low-pass | 1.811759585 | 1.814361244 | 1.815129118 | 1.191852994 | 15.407038878 | 76.370318371 |
+| L2 | Plain | 1.812126354 | 1.813404878 | — | 4.953632354 | 46.546214579 | 2.107551123 |
+| L2 | Bright | 0.907832319 | 0.454570405 | — | 4.686058830 | 45.596535450 | 1.100366934 |
+
+## Plain: ten harmonic levels, dB re 1 V
+
+| Rung | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| L0 | -98.426682 | -105.856919 | -117.951996 | -111.836782 | -126.512430 | -116.785842 | -120.153994 | -123.556506 | -117.592938 | -126.994248 |
+| L1 | -98.240460 | -106.479382 | -115.390183 | -112.000071 | -132.789904 | -116.118276 | -124.351313 | -119.686795 | -118.534020 | -136.142901 |
+| L2 | -39.696816 | -51.755885 | -53.709569 | -56.844678 | -59.955537 | -61.899582 | -64.306463 | -65.822643 | -67.392762 | -68.312867 |
+
+## Bright: ten harmonic levels, dB re 1 V
+
+| Rung | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| L0 | -51.165955 | -40.387563 | -54.874428 | -48.032516 | -63.499472 | -54.743795 | -67.676858 | -60.864304 | -75.249628 | -62.001096 |
+| L1 | -51.191446 | -40.394332 | -54.870477 | -48.032258 | -63.529053 | -54.764095 | -67.724881 | -60.772583 | -74.983026 | -61.884739 |
+| L2 | -52.882525 | -40.952005 | -52.606615 | -47.534425 | -59.970189 | -54.961897 | -66.393481 | -58.573456 | -71.773145 | -61.476111 |
+
+## Driven low-pass: ten harmonic levels, dB re 1 V
+
+| Rung | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| L0 | -93.407993 | -99.250182 | -102.115965 | -105.209394 | -107.189955 | -108.395269 | -109.875404 | -111.210465 | -112.073062 | -112.933992 |
+| L1 | -93.469404 | -99.143726 | -102.139019 | -105.312165 | -107.086512 | -108.369595 | -109.976476 | -111.177308 | -112.006586 | -112.989036 |
+
+## Errors against L1
+
+L1 is the tightest completed all-case rung in this bounded record, not an approved reference. Its self-comparison passes by construction; no half-step proof exists. The failed partial trace is excluded.
+
+| Rung | Case | VCO1 ppm | VCO2 ppm | Output ppm | Attack error % | Decay error % | Release error % | Largest harmonic error dB | Residual dB | All targets and guard |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| L0 | Plain | 176.008 | 256.863 | — | 0.0029 | 0.0136 | 0.4915 | 9.14865 | -58.079 | No |
+| L0 | Bright | 252.217 | 292.964 | — | 0.1136 | 0.1949 | 2.5286 | 0.26660 | -36.203 | No |
+| L0 | Driven low-pass | 187.424 | 214.965 | 187.338 | 0.0009 | 0.0142 | 0.2691 | 0.10646 | -65.621 | No |
+| L1 | Plain | 0.000 | 0.000 | — | 0.0000 | 0.0000 | 0.0000 | 0.00000 | -232.686 | Yes |
+| L1 | Bright | 0.000 | 0.000 | — | 0.0000 | 0.0000 | 0.0000 | 0.00000 | -202.999 | Yes |
+| L1 | Driven low-pass | 0.000 | 0.000 | 0.000 | 0.0000 | 0.0000 | 0.0000 | 0.00000 | -243.790 | Yes |
+| L2 | Plain | 212.202 | 519.937 | — | 358.7006 | 1360.6573 | 96.7904 | 72.83437 | 30.800 | No |
+| L2 | Bright | 259.645 | 292.997 | — | 0.2119 | 2.9852 | 12.5458 | 3.55886 | -8.339 | No |
+| L2 | Driven low-pass | — | — | — | — | — | — | — | — | simulator failure; partial trace is not an accepted study run |
+
+## Plain: ten harmonic errors, dB
+
+| Rung | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| L0 | 0.186222 | 0.622463 | 2.561814 | 0.163289 | 6.277475 | 0.667567 | 4.197319 | 3.869712 | 0.941082 | 9.148653 |
+| L1 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 |
+| L2 | 58.543644 | 54.723497 | 61.680614 | 55.155394 | 72.834367 | 54.218694 | 60.044850 | 53.864152 | 51.141258 | 67.830035 |
+
+## Bright: ten harmonic errors, dB
+
+| Rung | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| L0 | 0.025491 | 0.006768 | 0.003950 | 0.000258 | 0.029580 | 0.020300 | 0.048023 | 0.091721 | 0.266602 | 0.116357 |
+| L1 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 |
+| L2 | 1.691079 | 0.557673 | 2.263862 | 0.497833 | 3.558864 | 0.197802 | 1.331400 | 2.199128 | 3.209881 | 0.408628 |
+
+## Driven low-pass: ten harmonic errors, dB
+
+| Rung | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| L0 | 0.061411 | 0.106456 | 0.023054 | 0.102771 | 0.103443 | 0.025674 | 0.101073 | 0.033157 | 0.066476 | 0.055044 |
+| L1 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 | 0.000000 |
+
+## Simulator failure and bounded evidence
+
+L2 driven low-pass fails at the log's rounded 231.022 ms:
+
+```text
+doAnalyses: TRAN:  Timestep too small; time = 0.231022, timestep = 2.5e-18: trouble with j2sk30agr-instance j_keyboard_j23
+```
+
+The last saved time is 231.021561296756 ms, short of the requested 300 ms.
+The run reports 144.563 analysis CPU s, accepts 302861 points and rejects
+56474, under its 1200 CPU s bound. Child CPU accounting records 144.389 s.
+Dynamic gmin stepping completes; the transient then aborts, despite a
+zero process exit status and normal final batch marker. The log gate
+rejects that error, and the finite-data gate rejects the short coverage.
+The smallest saved step is 0.098365760 ps at 174.140345188555 ms; the
+last saved step is 0.156208380 ps, while the error names an attempted
+2.5e-18 s step. Those are separate observations.
+
+[Retained native evidence](L2-lp-driven/failure-evidence.json) starts no
+transient. It shows C6 at 20 ms is 4.193254589345 V, VCO1 and VCO2 meet
+their start conditions at 39.754675 and 39.782329 ms, and EG1 and EG2
+confirm released at 62.727103 and 50.409734 ms, before the 70.014 ms key.
+The failure is later, 40.998 ms after the new key finishes releasing.
+The saved-node slopes in the final microsecond are numerical diagnostics
+near tiny saved steps, not a demonstrated cause or physical bandwidth.
+The cause of the timestep collapse is not established. No remedy, altered
+start, part, card, trim or additional rung was tried.
+
+[Bounded comparisons](bounded-comparisons.json) and [their reader](bounded-comparisons.rs)
+use only completed retained runs. The failed partial trace supplies no
+approved output period, harmonics, envelope timing or residual. The
+L2 plain and bright results differ materially from L1; the reported
+metrics do not establish why. Selection cannot use L1's self-comparison
+as proof of convergence.
+
+## Half-step proof
+
+
+No reference setting is proved yet.
+
+## Preview
+
+No preview setting is selected yet.
+
+## Trapezoidal cross-check
+
+
+The recorded study status is **failed**. unaccepted voice diagnostic: doAnalyses: TRAN:  Timestep too small; time = 0.231022, timestep = 2.5e-18: trouble with j2sk30agr-instance j_keyboard_j23
+
+[Required debug checks](checks.md) retain commands, results and output. The [passing D31 note](../convergence-d31-note/README.md) retains the prerequisite full note, pitch, settling and cost.
+
+The note renderer accepts explicit solver options and carries the recorded maximum step into export and retained-note reanalysis. Its default remains provisional; no approved reference or preview constant is created.
+
+All 96 required debug workspace tests pass. The check record retains formatting and Clippy results.
