@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-10-07 13:29.
+Updated 2026-10-07 14:46.
 
 ## The plan
 
@@ -21,7 +21,7 @@ Updated 2026-10-07 13:29.
 
 | Task | Branch | Worktree | PID | Session | State |
 |---|---|---|---|---|---|
-| convergence-2 (`docs/work/convergence-2.md`) | `w/convergence-2` | `~/Code/ms20-circuit-w-convergence-2` | 215942 | `01a1174b-ecae-7f01-b58c-bd6c2e92c4c7` | started 12:56 (unit `ms20-w-convergence-2`): the study again on the calibrated voice (D35, D37, D38), four cases, reltol 1e-4 rungs to 0.25 us, D40's targets |
+| convergence-2 (`docs/work/convergence-2.md`) | `w/convergence-2` (merged 14:45) | `~/Code/ms20-circuit-w-convergence-2` | (done) | `01a1174b-ecae-7f01-b58c-bd6c2e92c4c7` | 28 runs, no setting qualifies: 11 collapse, the 0.25 us baseline among them; the stuck rule (D42) |
 | calibration (`docs/work/calibration.md`) | `w/calibration` | `~/Code/ms20-circuit-w-calibration` | (waiting) | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | On D38's cards at the provisional default settings the VCOs jitter 0.12 to 0.35 % per cycle and the start guard rejects every note; waits for the study's ReferenceOptions (D41) |
 | patches (`docs/work/patches.md`) | `w/patches` | `~/Code/ms20-circuit-w-patches` | 260397 | `01a11768-ff6c-7712-bf7e-f2612e4d3aac` | started 13:28 (unit `ms20-w-patches`): patch cables, the owner's manual's patches, the reference set's plan |
 
@@ -83,6 +83,9 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Waiting on the owner
 
+- **D42 (stuck rule): how to make the whole voice converge**: (1) a stray capacitance of about
+  1 pF on every node, (2) a block-chain reference, (3) a documented accuracy instead of a proof;
+  recommended (1) then (2). Asked 14:45.
 - The Korg35's two data sheets (2SC1623, 2SA812): alldatasheet's download asks for a security
   code, which the lead does not complete (D36). The owner may fetch them into
   `~/.cache/ms20-sources/`, or approve another free source.
