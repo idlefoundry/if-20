@@ -17,6 +17,7 @@ fn execute() -> Result<(), String> {
         .collect::<Vec<_>>()
         .as_slice()
     {
+        ["block-chain-uniform",phase,out] => ms20_lab::block_chain::continuation::execute(phase,std::path::Path::new(out))?,
         ["block-chain-analyse", out] => ms20_lab::block_chain::analyse_available(std::path::Path::new(out))?,
         ["block-chain-whole-l1", out] => {
             let ng=plugin_kit_spice::Ngspice::find().map_err(|e|e.to_string())?;

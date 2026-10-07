@@ -1,4 +1,5 @@
-//! Feed-forward, unpatched voice with native-time replay and explicit cut loads.
+//! Feed-forward, unpatched voice with interval-averaged replay and explicit cut loads.
+pub mod continuation;
 use crate::{audio, convergence, measurements, models, netlist, note, power, voice};
 use convergence::{Case, SolverOptions};
 use ms20_circuit::{
@@ -113,6 +114,59 @@ pub const PREVIEW_OPTIONS: [Option<SolverOptions>; 4] = [
 ];
 /// Incomplete L1 chains and period/residual gaps prevent a reference.
 pub const CUTS_VALIDATED: bool = false;
+pub const REPLAY_HZ: f64 = 8_000_000.;
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+pub enum InputStage {
+    Pitch,
+    FilterControl,
+    Mixer,
+    VcaControl,
+    VcaSignal,
+}
+impl InputStage {
+    pub fn group(self) -> Group {
+        match self {
+            Self::Pitch | Self::FilterControl | Self::VcaControl => Group::Control,
+            Self::Mixer => Group::Oscillators,
+            Self::VcaSignal => Group::Filters,
+        }
+    }
+    fn extra_inputs(self) -> &'static [&'static str] {
+        match self {
+            Self::Mixer => &["to_vcf", "eg2_vcf"],
+            Self::VcaControl => &["lp_out"],
+            Self::VcaSignal => &["eg2_vca"],
+            _ => &[],
+        }
+    }
+}
+#[derive(Debug, Clone, Copy)]
+pub struct RunOptions {
+    pub replay_hz: f64,
+    pub input_stage: Option<InputStage>,
+    pub cpu_limit_seconds: u64,
+}
+impl Default for RunOptions {
+    fn default() -> Self {
+        Self {
+            replay_hz: REPLAY_HZ,
+            input_stage: None,
+            cpu_limit_seconds: 1200,
+        }
+    }
+}
+
+/// Default range current divided by the matched reference half's forward beta.
+/// This is a linear controlled-current load, not a changed circuit part.
+pub fn base_current_conductance(setup: &voice::Setup) -> Result<f64, String> {
+    let one = setup.panel.range_one as f64;
+    let two = setup.panel.range_two as f64;
+    if ![1., 2., 4., 8.].contains(&one) || ![1., 2., 4., 8.].contains(&two) {
+        return Err("invalid range for base-current load".into());
+    }
+    Ok((1. / (100_000. * one) + 1. / (100_000. * two)) / ms20_circuit::devices::Q2SC1583.bf)
+}
 
 fn selected(setup: &voice::Setup, section: Section, ids: &[&str]) -> Result<Vec<Part>, String> {
     Ok(circuit::section(section, &setup.panel, &setup.trims)?
@@ -123,6 +177,16 @@ fn selected(setup: &voice::Setup, section: Section, ids: &[&str]) -> Result<Vec<
 /// Drawn passive networks only. Active terminal approximations are documented
 /// in docs/circuit/block-chain.md and measured by the L1 comparison.
 pub fn loads(group: Group, setup: &voice::Setup) -> Result<String, String> {
+    loads_with_stage(group, setup, None)
+}
+pub fn loads_with_stage(
+    group: Group,
+    setup: &voice::Setup,
+    stage: Option<InputStage>,
+) -> Result<String, String> {
+    if stage.is_some_and(|s| s.group() != group) {
+        return Err("input stage belongs to another group".into());
+    }
     let mut parts = Vec::new();
     let mut extra = String::new();
     match group {
@@ -150,11 +214,23 @@ pub fn loads(group: Group, setup: &voice::Setup) -> Result<String, String> {
                     ids.push("J24.normal");
                 }
                 parts.extend(selected(setup, section, &ids)?);
+                if stage == Some(InputStage::Pitch) {
+                    parts.extend(continuation::pitch_stage(setup, section)?);
+                    continue;
+                }
                 writeln!(
                     extra,
                     "v_load_{}_sum {}_sum 0 0",
                     section.id(),
                     section.id()
+                )
+                .expect("string");
+            }
+            if stage != Some(InputStage::Pitch) {
+                writeln!(
+                    extra,
+                    "g_load_exponential exp_control 0 vco1_cv 0 {:.17e}",
+                    base_current_conductance(setup)?
                 )
                 .expect("string");
             }
@@ -192,19 +268,58 @@ pub fn loads(group: Group, setup: &voice::Setup) -> Result<String, String> {
                     "J21.normal",
                 ],
             )?);
+            if stage == Some(InputStage::FilterControl) {
+                parts.extend(selected(
+                    setup,
+                    Section::HighPass,
+                    &["IC12.a", "R93", "R98"],
+                )?);
+                parts.extend(selected(
+                    setup,
+                    Section::LowPass,
+                    &["IC12.b", "R94", "R97"],
+                )?);
+            }
             // Q19's base is omitted; this retains the passive path to ground.
-            parts.extend(selected(setup, Section::VcaOutput, &["R125", "R122"])?);
+            if stage == Some(InputStage::VcaControl) {
+                parts.extend(circuit::section(
+                    Section::VcaOutput,
+                    &setup.panel,
+                    &setup.trims,
+                )?);
+            } else {
+                parts.extend(selected(setup, Section::VcaOutput, &["R125", "R122"])?);
+            }
         }
-        Group::Oscillators => parts.extend(selected(setup, Section::HighPass, &["R100", "R104"])?),
-        Group::Filters => parts.extend(selected(setup, Section::VcaOutput, &["R123", "R121"])?),
+        Group::Oscillators => {
+            if stage == Some(InputStage::Mixer) {
+                parts.extend(circuit::section(
+                    Section::HighPass,
+                    &setup.panel,
+                    &setup.trims,
+                )?);
+            } else {
+                parts.extend(selected(setup, Section::HighPass, &["R100", "R104"])?);
+            }
+        }
+        Group::Filters => {
+            if stage == Some(InputStage::VcaSignal) {
+                parts.extend(circuit::section(
+                    Section::VcaOutput,
+                    &setup.panel,
+                    &setup.trims,
+                )?);
+            } else {
+                parts.extend(selected(setup, Section::VcaOutput, &["R123", "R121"])?);
+            }
+        }
         Group::Output => (),
     }
     Ok(netlist::elements(&parts)? + &extra)
 }
 
-/// One inline PWL pair for every accepted upstream point, with round-trip
-/// precision. It is never decimated or replaced by an audio-rate source.
-pub fn replay(plot: &Plot, node: &str, duration: f64) -> Result<String, String> {
+/// Archived first-study replay, retained only to inspect the original evidence.
+pub fn replay_native(plot: &Plot, node: &str, duration: f64) -> Result<String, String> {
     audio::validate_with_step(plot, duration, duration)?;
     let t = plot.get("time").ok_or("missing replay time")?;
     let y = plot
@@ -216,6 +331,78 @@ pub fn replay(plot: &Plot, node: &str, duration: f64) -> Result<String, String> 
     }
     s.push_str("+ )\n");
     Ok(s)
+}
+
+/// Exact trapezoidal integration of the native piecewise-linear trace over
+/// centered uniform bins. End bins are clipped to the simulated interval.
+pub fn uniform_points(
+    plot: &Plot,
+    node: &str,
+    duration: f64,
+    hz: f64,
+) -> Result<Vec<(f64, f64)>, String> {
+    audio::validate_with_step(plot, duration, duration)?;
+    if !hz.is_finite() || hz <= 0. {
+        return Err("invalid replay rate".into());
+    }
+    let cells = duration * hz;
+    if !cells.is_finite() || !(3. ..=100_000_000.).contains(&cells) {
+        return Err("invalid replay grid length".into());
+    }
+    let cells = if (cells - cells.round()).abs() < 1e-8 {
+        cells.round()
+    } else {
+        cells.ceil()
+    } as usize;
+    let t = plot.get("time").ok_or("missing replay time")?;
+    let y = plot.get(node).ok_or("missing replay node")?;
+    let mut result = Vec::with_capacity(cells + 1);
+    let mut index = 0;
+    let mut left = 0.;
+    for k in 0..=cells {
+        let center = (k as f64 / hz).min(duration);
+        let right = if k == cells {
+            duration
+        } else {
+            0.5 * (center + ((k + 1) as f64 / hz).min(duration))
+        };
+        let mut at = left;
+        let mut area = 0.;
+        while at < right {
+            while index + 1 < t.len() && t[index + 1] <= at {
+                index += 1;
+            }
+            if index + 1 == t.len() {
+                area += y[index] * (right - at);
+                break;
+            }
+            let end = right.min(t[index + 1]);
+            let value = |time: f64| {
+                y[index] + (y[index + 1] - y[index]) * (time - t[index]) / (t[index + 1] - t[index])
+            };
+            area += 0.5 * (value(at) + value(end)) * (end - at);
+            at = end;
+        }
+        let mean = area / (right - left);
+        if !mean.is_finite() {
+            return Err("replay integration overflow".into());
+        }
+        result.push((center, mean));
+        left = right;
+    }
+    Ok(result)
+}
+pub fn replay_at(plot: &Plot, node: &str, duration: f64, hz: f64) -> Result<String, String> {
+    let points = uniform_points(plot, node, duration, hz)?;
+    let mut s = format!("v_replay_{node} {node} 0 PWL(\n");
+    for (time, voltage) in points {
+        writeln!(s, "+ {time:.17e} {voltage:.17e}").expect("string");
+    }
+    s.push_str("+ )\n");
+    Ok(s)
+}
+pub fn replay(plot: &Plot, node: &str, duration: f64) -> Result<String, String> {
+    replay_at(plot, node, duration, REPLAY_HZ)
 }
 
 #[derive(Debug, Clone)]
@@ -232,6 +419,23 @@ pub fn deck(
     duration: f64,
     options: SolverOptions,
     upstream: &[Run],
+) -> Result<String, String> {
+    deck_with(
+        group,
+        setup,
+        duration,
+        options,
+        upstream,
+        RunOptions::default(),
+    )
+}
+pub fn deck_with(
+    group: Group,
+    setup: &voice::Setup,
+    duration: f64,
+    options: SolverOptions,
+    upstream: &[Run],
+    config: RunOptions,
 ) -> Result<String, String> {
     // Reuse the whole-voice input validation and exact D28 key sources.
     let whole = voice::deck_for_duration(setup, duration)?;
@@ -264,14 +468,19 @@ pub fn deck(
         }
         s.push_str(&netlist::elements(&parts)?);
     }
-    s.push_str(&loads(group, setup)?);
+    s.push_str(&loads_with_stage(group, setup, config.input_stage)?);
     for line in whole.lines().filter(|l| {
         (group == Group::Control && l.starts_with("v_note_"))
             || (group == Group::Oscillators && l.starts_with("i_note_"))
     }) {
         writeln!(s, "{line}").expect("string");
     }
-    for node in group.inputs() {
+    for node in group.inputs().iter().chain(
+        config
+            .input_stage
+            .into_iter()
+            .flat_map(|stage| stage.extra_inputs()),
+    ) {
         let parents: Vec<_> = upstream
             .iter()
             .filter(|r| r.group.outputs().contains(node))
@@ -279,7 +488,12 @@ pub fn deck(
         if parents.len() != 1 {
             return Err(format!("{node} needs exactly one upstream run"));
         }
-        s.push_str(&replay(&parents[0].plot, node, duration)?);
+        s.push_str(&replay_at(
+            &parents[0].plot,
+            node,
+            duration,
+            config.replay_hz,
+        )?);
     }
     let saved = saved(group);
     writeln!(
@@ -353,19 +567,39 @@ fn prepare(
     upstream: &[Run],
     root: &Path,
 ) -> Result<(String, Value, PathBuf), String> {
+    prepare_with(
+        ng,
+        group,
+        setup,
+        duration,
+        options,
+        upstream,
+        root,
+        RunOptions::default(),
+    )
+}
+#[allow(clippy::too_many_arguments)]
+fn prepare_with(
+    ng: &Ngspice,
+    group: Group,
+    setup: &voice::Setup,
+    duration: f64,
+    options: SolverOptions,
+    upstream: &[Run],
+    root: &Path,
+    config: RunOptions,
+) -> Result<(String, Value, PathBuf), String> {
     check_tool(ng)?;
-    let deck = deck(group, setup, duration, options, upstream)?;
-    let netlist_hash = hash(deck.as_bytes());
-    let mut input = String::new();
-    for node in group.inputs() {
-        let parent = upstream
-            .iter()
-            .find(|r| r.group.outputs().contains(node))
-            .ok_or("missing input")?;
-        input.push_str(&replay(&parent.plot, node, duration)?);
+    if !config.replay_hz.is_finite() || config.replay_hz <= 0. || config.cpu_limit_seconds == 0 {
+        return Err("invalid chain run options".into());
     }
+    let deck = deck_with(group, setup, duration, options, upstream, config)?;
+    let netlist_hash = hash(deck.as_bytes());
+    let input = deck.find("v_replay_").map_or("", |start| {
+        &deck[start..deck.rfind(".save ").expect("save")]
+    });
     let input_hash = hash(input.as_bytes());
-    let identity = json!({"netlist_sha256":netlist_hash,"input_sha256":input_hash,"machine":power::machine(),"ngspice":ng.version,"duration_seconds":duration,"solver":options});
+    let identity = json!({"netlist_sha256":netlist_hash,"input_sha256":input_hash,"machine":power::machine(),"ngspice":ng.version,"duration_seconds":duration,"solver":options,"replay":{"method":"centered native interval integration v1","rate_hz":config.replay_hz},"input_stage":config.input_stage});
     let work = root.join(hash(identity.to_string().as_bytes()));
     Ok((deck, identity, work))
 }
@@ -379,7 +613,30 @@ pub fn run(
     upstream: &[Run],
     root: &Path,
 ) -> Result<Run, String> {
-    let (deck, identity, work) = prepare(ng, group, setup, duration, options, upstream, root)?;
+    run_with(
+        ng,
+        group,
+        setup,
+        duration,
+        options,
+        upstream,
+        root,
+        RunOptions::default(),
+    )
+}
+#[allow(clippy::too_many_arguments)]
+pub fn run_with(
+    ng: &Ngspice,
+    group: Group,
+    setup: &voice::Setup,
+    duration: f64,
+    options: SolverOptions,
+    upstream: &[Run],
+    root: &Path,
+    config: RunOptions,
+) -> Result<Run, String> {
+    let (deck, identity, work) =
+        prepare_with(ng, group, setup, duration, options, upstream, root, config)?;
     std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
     let lock = std::fs::OpenOptions::new()
         .create(true)
@@ -405,7 +662,7 @@ pub fn run(
             work.display()
         ));
     }
-    let mut record = json!({"identity":identity,"group":group,"setup":setup,"status":"running","cpu_limit_seconds":1200});
+    let mut record = json!({"identity":identity,"group":group,"setup":setup,"status":"running","cpu_limit_seconds":config.cpu_limit_seconds});
     let saved = saved(group);
     let plot = if work.join("complete.json").exists() {
         record = serde_json::from_str(
@@ -442,7 +699,7 @@ pub fn run(
             duration,
             options.maximum_step_seconds,
             &work,
-            1200,
+            config.cpu_limit_seconds,
             &saved,
         );
         record["wall_seconds"] = json!(start.elapsed().as_secs_f64());

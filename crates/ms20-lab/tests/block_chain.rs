@@ -1,5 +1,5 @@
 use ms20_lab::{
-    block_chain::{self, Group, Measured, Measures},
+    block_chain::{self, Group, InputStage, Measured, Measures, RunOptions},
     convergence, voice,
 };
 use plugin_kit_spice::{Ngspice, Plot};
@@ -30,7 +30,7 @@ fn plot() -> Plot {
 #[test]
 fn replay_retains_every_native_knot_at_round_trip_precision_and_rejects_bad_input() {
     let p = plot();
-    let source = block_chain::replay(&p, "input", 2e-6).expect("replay");
+    let source = block_chain::replay_native(&p, "input", 2e-6).expect("replay");
     let knots = source
         .lines()
         .filter_map(|s| s.strip_prefix("+ "))
@@ -62,11 +62,98 @@ fn replay_retains_every_native_knot_at_round_trip_precision_and_rejects_bad_inpu
             _ => p.complex = vec![vec![(0., 0.); 5]],
         }
         assert!(
-            block_chain::replay(&p, "input", 2e-6).is_err(),
+            block_chain::replay_native(&p, "input", 2e-6).is_err(),
             "mutation {bad}"
         );
     }
-    assert!(block_chain::replay(&plot(), "input", f64::NAN).is_err());
+    assert!(block_chain::replay_native(&plot(), "input", f64::NAN).is_err());
+}
+#[test]
+fn uniform_replay_integrates_irregular_native_traces_without_tiny_breakpoints() {
+    let mut p = plot();
+    p.real[1] = p.real[0].iter().map(|t| t * 1e6).collect();
+    let points = block_chain::uniform_points(&p, "input", 2e-6, 8e6).expect("linear average");
+    assert_eq!(points.len(), 17);
+    for (i, (time, value)) in points.iter().enumerate() {
+        assert!((*time - i as f64 / 8e6).abs() < 1e-20);
+        let expected = match i {
+            0 => 0.03125,
+            16 => 1.96875,
+            _ => i as f64 / 8.,
+        };
+        assert!((*value - expected).abs() < 1e-12);
+    }
+    p.real[1] = vec![0., 1., 0., 0., 0.];
+    let points = block_chain::uniform_points(&p, "input", 2e-6, 8e6).expect("narrow pulse");
+    assert!((points[0].1 * 62.5e-9 - 1e-12).abs() < 1e-25);
+    assert!(points[1..].iter().all(|(_, v)| *v == 0.));
+    let source = block_chain::replay_at(&p, "input", 2e-6, 8e6).expect("source");
+    assert_eq!(
+        source
+            .lines()
+            .filter(|l| l.starts_with("+ ") && *l != "+ )")
+            .count(),
+        17
+    );
+    for hz in [0., -1., f64::NAN, f64::INFINITY, 1e20] {
+        assert!(block_chain::uniform_points(&p, "input", 2e-6, hz).is_err());
+    }
+    for bad in 0..4 {
+        let mut bad_plot = p.clone();
+        match bad {
+            0 => bad_plot.real[1][1] = f64::NAN,
+            1 => {
+                bad_plot.real[1].pop();
+            }
+            2 => bad_plot.real[0][1] = 0.,
+            _ => bad_plot.names[1] = "missing".into(),
+        }
+        assert!(block_chain::uniform_points(&bad_plot, "input", 2e-6, 8e6).is_err());
+    }
+}
+#[test]
+fn linear_base_current_and_actual_input_fixtures_keep_the_drawn_feedback_paths() {
+    let setup = voice::Setup::default();
+    let gm = block_chain::base_current_conductance(&setup).expect("base conductance");
+    assert!((gm * 4.1921 - 55.15921052631579e-9).abs() < 1e-20);
+    let model = block_chain::loads(Group::Control, &setup).expect("model");
+    assert!(model.contains("g_load_exponential exp_control 0 vco1_cv 0"));
+    let actual = block_chain::loads_with_stage(Group::Control, &setup, Some(InputStage::Pitch))
+        .expect("actual pitch");
+    assert!(
+        actual.contains("q_vco1_q6_a")
+            && actual.contains("x_vco1_ic3")
+            && actual.contains("c_vco1_c5")
+            && actual.contains("r_vco1_r28")
+    );
+    assert!(actual.contains("q_vco2_q7_a") && actual.contains("x_vco2_ic7"));
+    assert!(!actual.contains("v_load_vco1_sum") && !actual.contains("g_load_exponential"));
+    let actual =
+        block_chain::loads_with_stage(Group::Control, &setup, Some(InputStage::FilterControl))
+            .expect("cutoff amplifiers");
+    assert!(
+        actual.contains("x_hp_ic12_a")
+            && actual.contains("r_hp_r93")
+            && actual.contains("r_hp_r98")
+            && actual.contains("x_lp_ic12_b")
+    );
+    let actual = block_chain::loads_with_stage(Group::Oscillators, &setup, Some(InputStage::Mixer))
+        .expect("HP input");
+    assert!(
+        actual.contains("c_hp_c15")
+            && actual.contains("q_hp_ic9_q3")
+            && actual.contains("r_hp_r110")
+            && actual.contains("c_hp_c25")
+    );
+    let actual = block_chain::loads_with_stage(Group::Filters, &setup, Some(InputStage::VcaSignal))
+        .expect("VCA signal");
+    assert!(
+        actual.contains("q_vca_q19")
+            && actual.contains("x_vca_ic11_b")
+            && actual.contains("c_vca_c35")
+            && actual.contains("r_vca_r42")
+    );
+    assert!(block_chain::loads_with_stage(Group::Output, &setup, Some(InputStage::Pitch)).is_err());
 }
 #[test]
 fn groups_keep_reciprocal_connections_and_each_drawn_passive_load() {
@@ -244,6 +331,36 @@ fn native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes() {
         dir.path(),
     )
     .unwrap_or_else(|e| panic!("{e}; {}", dir.path().display()));
+    for run in &first {
+        eprintln!(
+            "uniform smoke {}: {} analysis CPU s, {} accepted",
+            run.group.id(),
+            run.record["statistics"]["Total analysis time (seconds)"],
+            run.record["statistics"]["Accepted timepoints"]
+        );
+    }
+    for stage in [
+        InputStage::Pitch,
+        InputStage::FilterControl,
+        InputStage::Mixer,
+        InputStage::VcaControl,
+        InputStage::VcaSignal,
+    ] {
+        block_chain::run_with(
+            &ng,
+            stage.group(),
+            &setup,
+            duration,
+            convergence::LADDER[1],
+            &first,
+            dir.path(),
+            RunOptions {
+                input_stage: Some(stage),
+                ..Default::default()
+            },
+        )
+        .expect("native attached input stage");
+    }
     let second = block_chain::chain(
         &ng,
         &setup,
@@ -363,4 +480,47 @@ fn invalid_control_times_and_overflowing_harmonic_errors_never_qualify_preview()
     a.values.harmonics_db_volts.as_mut().expect("harmonics")[0] = f64::MAX;
     b.values.harmonics_db_volts.as_mut().expect("harmonics")[0] = -f64::MAX;
     assert!(block_chain::compare(&a, &b, Group::Oscillators, &setup).is_err());
+}
+
+#[test]
+fn local_pitch_cut_gate_rejects_excess_bias_nan_short_and_missing_nodes() {
+    let time = (0..=100).map(|i| i as f64 * 2e-6).collect::<Vec<_>>();
+    let actual = Plot {
+        name: "constant controls".into(),
+        names: vec!["time".into(), "v(vco1_cv)".into(), "v(exp_control)".into()],
+        real: vec![
+            time.clone(),
+            vec![4.1921; time.len()],
+            vec![-10e-6; time.len()],
+        ],
+        complex: vec![],
+    };
+    let compare = |model: &Plot| {
+        block_chain::continuation::pitch_cut_comparison(model, &actual, 40e-6, 160e-6)
+    };
+    assert_eq!(compare(&actual).expect("self")["passes"], true);
+    let mut model = actual.clone();
+    model.real[2].fill(-4.6587576e-6);
+    let result = compare(&model).expect("missing base load");
+    assert_eq!(result["passes"], false);
+    assert!(
+        result["exp_control_equivalent_period_ppm"]
+            .as_f64()
+            .expect("projection")
+            > 200.
+    );
+    model = actual.clone();
+    model.real[1].fill(4.1921 * 1.0001);
+    assert_eq!(compare(&model).expect("CV error")["passes"], false);
+    for bad in 0..3 {
+        let mut model = actual.clone();
+        match bad {
+            0 => model.real[1][1] = f64::NAN,
+            1 => {
+                model.real[2].pop();
+            }
+            _ => model.names[1] = "missing".into(),
+        };
+        assert!(compare(&model).is_err());
+    }
 }
