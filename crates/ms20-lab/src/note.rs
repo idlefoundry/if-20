@@ -89,8 +89,8 @@ pub fn measure(
         "output": "signal_output, the volume wiper; loaded by R42 and R47, 4.7k into virtual grounds; no external load",
         "duration_seconds": duration, "cpu_limit_seconds": cpu_limit,
         "options": voice::OPTIONS, "temperature_celsius": 25, "maximum_step_seconds": 2e-6,
-        "initial_state": "ngspice operating point; no .ic or UIC",
-        "startup_kicks": {"amplitude_amperes": 1e-6, "start_seconds": 0.00102, "rise_seconds": 10e-6, "plateau_seconds": 10e-6, "fall_seconds": 10e-6, "nodes": ["vco1_ramp", "vco2_ramp", "mg_integration_sum"]},
+        "initial_state": "D23: operating point with the note's key held; release begins at 10 us and completes at 20 us; no .ic or UIC",
+        "startup_kicks": {"amplitude_amperes": 1e-6, "vco_start_seconds": setup.vco_kick_seconds, "rise_seconds": 10e-6, "plateau_seconds": 10e-6, "fall_seconds": 10e-6, "nodes": ["vco1_ramp", "vco2_ramp"], "mg_kick": false},
         "ideal_rails_volts": {"vp": 15, "vn": -15, "raw": 18},
         "sample_rate_hz": audio::RATE, "volts_per_sample_unit": 1,
         "uptime_before": uptime_before, "status": "running"
@@ -189,7 +189,7 @@ pub fn execute(out: &Path) -> Result<(), String> {
             .ok_or("run array")?
             .push(first);
         write_json(&out.join("note.json"), &summary)?;
-        let (plot, second) = measure(&ng, &setup, 0.05, 120, &out.join("50ms"))?;
+        let (mut plot, second) = measure(&ng, &setup, 0.05, 120, &out.join("50ms"))?;
         summary["runs"]
             .as_array_mut()
             .ok_or("run array")?
@@ -199,10 +199,30 @@ pub fn execute(out: &Path) -> Result<(), String> {
             json!({"node":name,"first_volts":y[0],"last_volts":y[y.len()-1],"minimum_volts":y.iter().copied().fold(f64::INFINITY,f64::min),"maximum_volts":y.iter().copied().fold(f64::NEG_INFINITY,f64::max)})
         }).collect();
         summary["startup_observations"] = json!(observations);
-        summary["startup"] = measurements::startup(&plot)?;
-        // Both oscillators' last five periods were measured before 50 ms;
-        // allow another 10 ms, then close the actual keyboard contact.
-        setup.key_on_seconds = 0.06;
+        let mut measured_until = 0.05;
+        for (i, node) in ["vco1_ramp", "vco2_ramp"].into_iter().enumerate() {
+            let time = plot.vec("time");
+            let a = time.partition_point(|t| *t < 0.04);
+            let y = &plot.vec(node)[a..];
+            let swing = y.iter().copied().fold(f64::NEG_INFINITY, f64::max)
+                - y.iter().copied().fold(f64::INFINITY, f64::min);
+            // A full last 10 ms within 1 uV identifies equilibrium, rather
+            // than merely failing the ten-cycle frequency requirement.
+            if swing < 1e-6 {
+                setup.vco_kick_seconds[i] = Some(0.05002);
+            }
+        }
+        if setup.vco_kick_seconds.iter().any(Option::is_some) {
+            let (kicked, info) = measure(&ng, &setup, 0.1, 120, &out.join("startup-kicked"))?;
+            plot = kicked;
+            measured_until = 0.1;
+            summary["runs"]
+                .as_array_mut()
+                .ok_or("run array")?
+                .push(info);
+        }
+        summary["startup"] = measurements::readiness(&plot, measured_until)?;
+        setup.key_on_seconds = measured_until + 4e-6;
         let duration = setup.key_on_seconds + setup.key_duration_seconds + 1.;
         let cost = second["cpu_seconds_per_audio_second"]
             .as_f64()
@@ -216,6 +236,13 @@ pub fn execute(out: &Path) -> Result<(), String> {
             .as_array_mut()
             .ok_or("run array")?
             .push(full);
+        summary["full_run_startup"] = measurements::readiness(&plot, setup.key_on_seconds)?;
+        let ready = summary["full_run_startup"]["all_conditions_met_at_seconds"]
+            .as_f64()
+            .ok_or("missing full-run readiness")?;
+        if ready >= setup.key_on_seconds {
+            return Err("key pressed before both startup conditions were met".into());
+        }
         let samples = audio::from_plot(&plot, "signal_output", duration)?;
         let start = setup.key_on_seconds + 0.2;
         let end = setup.key_on_seconds + 0.45;

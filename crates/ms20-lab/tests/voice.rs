@@ -74,6 +74,12 @@ fn voice_runner_fails_on_missing_ngspice() {
 #[test]
 fn voice_is_typed_once_and_has_only_the_drawn_normals_and_loads() {
     let deck = voice::deck(&voice::Setup::default()).expect("deck");
+    assert!(deck.contains("v_note_key key_pressed 0 PWL(0 5 10u 5 20u 0"));
+    assert!(
+        !deck.contains("i_note_vco1_kick")
+            && !deck.contains("i_note_vco2_kick")
+            && !deck.contains("i_note_mg_kick")
+    );
     assert!(
         !deck.contains(".ic")
             && !deck.contains("uic")
@@ -116,7 +122,7 @@ fn audio_conversion_and_wav_fail_on_invalid_data() {
 }
 
 #[test]
-fn startup_requires_five_steady_cycles_and_rejects_stopped_or_invalid_ramps() {
+fn startup_requires_ten_cycles_within_point_one_percent_and_rejects_invalid_ramps() {
     let time: Vec<_> = (0..=25_000).map(|i| f64::from(i) * 2e-6).collect();
     let wave: Vec<_> = time
         .iter()
@@ -151,9 +157,70 @@ fn startup_requires_five_steady_cycles_and_rejects_stopped_or_invalid_ramps() {
         v.truncate(1000);
     }
     assert!(measurements::startup(&bad).is_err());
+    let mut bad = clean.clone();
+    for t in &mut bad.real[0] {
+        *t += 2e-6 * ((std::f64::consts::PI * 500. * *t).cos() - 1.);
+    }
+    assert!(
+        measurements::startup(&bad).is_err(),
+        "alternating periods exceed 0.1 percent"
+    );
     assert!(measurements::ramp_pitch(&clean, "vco1_ramp", 0.01, 0.04).is_ok());
     assert!(measurements::ramp_pitch(&clean, "vco1_ramp", 0.01, 0.06).is_err());
     assert!(measurements::ramp_pitch(&clean, "missing", 0.01, 0.04).is_err());
+}
+
+#[test]
+fn both_envelopes_must_settle_before_the_second_key_press() {
+    let time: Vec<_> = (0..=25_000).map(|i| f64::from(i) * 2e-6).collect();
+    let mut names = vec!["time".into(), "v(vco1_ramp)".into(), "v(vco2_ramp)".into()];
+    let wave: Vec<_> = time
+        .iter()
+        .map(|t| 5. + 2. * (2. * std::f64::consts::PI * 500. * t).sin())
+        .collect();
+    let mut real = vec![time.clone(), wave.clone(), wave];
+    for name in [
+        "eg1_negative",
+        "eg1_reverse",
+        "eg1_vco",
+        "eg1_j12",
+        "eg1_mvca",
+        "eg2_vca",
+        "eg2_vcf",
+        "eg2_reverse",
+    ] {
+        names.push(format!("v({name})"));
+        real.push(
+            time.iter()
+                .map(|t| 2. + 5. * (-(*t - 20e-6).max(0.) / 0.002).exp())
+                .collect(),
+        );
+    }
+    let clean = Plot {
+        name: "known startup".into(),
+        names,
+        real,
+        complex: vec![],
+    };
+    let result = measurements::readiness(&clean, 0.05).expect("released envelopes and steady VCOs");
+    let met = result["envelopes"]["eg1"]["condition_met_at_seconds"]
+        .as_f64()
+        .expect("time");
+    assert!((met - (0.002 * 1000_f64.ln() + 20e-6 + 0.01)).abs() < 10e-6);
+    assert!(met < 0.05);
+    assert!(
+        measurements::readiness(&clean, 0.02).is_err(),
+        "release not confirmed yet"
+    );
+    let mut bad = clean.clone();
+    bad.real[3][100] = f64::NAN;
+    assert!(measurements::readiness(&bad, 0.05).is_err());
+    let mut bad = clean.clone();
+    bad.names[3] = "missing".into();
+    assert!(measurements::readiness(&bad, 0.05).is_err());
+    let mut bad = clean;
+    bad.real[3].pop();
+    assert!(measurements::readiness(&bad, 0.05).is_err());
 }
 
 #[test]

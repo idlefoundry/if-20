@@ -61,6 +61,8 @@ pub struct Setup {
     pub key: usize,
     pub key_on_seconds: f64,
     pub key_duration_seconds: f64,
+    /// D23: no kick unless the released-key startup leaves this VCO at equilibrium.
+    pub vco_kick_seconds: [Option<f64>; 2],
 }
 impl Default for Setup {
     fn default() -> Self {
@@ -91,6 +93,7 @@ impl Default for Setup {
             key: 24,
             key_on_seconds: 0.02,
             key_duration_seconds: 0.5,
+            vco_kick_seconds: [None, None],
         }
     }
 }
@@ -101,6 +104,11 @@ pub fn deck(setup: &Setup) -> Result<String, String> {
         || setup.key_on_seconds <= 1.05e-3
         || !setup.key_duration_seconds.is_finite()
         || setup.key_duration_seconds != 0.5
+        || setup
+            .vco_kick_seconds
+            .iter()
+            .flatten()
+            .any(|t| !t.is_finite() || *t <= 20e-6 || *t + 30e-6 >= setup.key_on_seconds)
     {
         return Err("voice bench requires key 24, settling, and a 0.5 s hold".into());
     }
@@ -120,21 +128,25 @@ pub fn deck(setup: &Setup) -> Result<String, String> {
     // Finite contact edges as in the typed pitch bench. No .ic or UIC.
     writeln!(
         s,
-        "v_note_key key_pressed 0 PWL(0 0 {on:.12e} 0 {:.12e} 5 {off:.12e} 5 {:.12e} 0)",
+        "v_note_key key_pressed 0 PWL(0 5 10u 5 20u 0 {on:.12e} 0 {:.12e} 5 {off:.12e} 5 {:.12e} 0)",
         on + 10e-6,
         off + 10e-6
     )
     .expect("write a string");
-    for (name, node) in [
-        ("vco1", "vco1_ramp"),
-        ("vco2", "vco2_ramp"),
-        ("mg", "mg_integration_sum"),
-    ] {
-        writeln!(
-            s,
-            "i_note_{name}_kick 0 {node} PWL(0 0 1.02m 0 1.03m 1u 1.04m 1u 1.05m 0)"
-        )
-        .expect("write a string");
+    for ((name, node), kick) in [("vco1", "vco1_ramp"), ("vco2", "vco2_ramp")]
+        .into_iter()
+        .zip(setup.vco_kick_seconds)
+    {
+        if let Some(t) = kick {
+            writeln!(
+                s,
+                "i_note_{name}_kick 0 {node} PWL(0 0 {t:.12e} 0 {:.12e} 1u {:.12e} 1u {:.12e} 0)",
+                t + 10e-6,
+                t + 20e-6,
+                t + 30e-6
+            )
+            .expect("write a string");
+        }
     }
     // The unselected white-noise selector branch has no voice load. No
     // artificial load is added to EG1's open J15 distribution branch.
