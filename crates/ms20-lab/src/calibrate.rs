@@ -650,7 +650,9 @@ pub fn execute(ng: &Ngspice, root: &Path, procedure: &str) -> Result<Trims, Stri
             return Err("calibration procedure must be all, keyboard, hp or lp".into());
         }
         report["before"] = targets(ng, root, &trims, true)?;
+        save(root, "result.json", &report)?;
         for pass in 1..=8 {
+            let before_pass = trims;
             report["passes"] = json!(pass);
             let mut provisional = Vec::new();
             for vco in [Procedure::One, Procedure::Two] {
@@ -678,7 +680,7 @@ pub fn execute(ng: &Ngspice, root: &Path, procedure: &str) -> Result<Trims, Stri
                 });
             report["after"] = after;
             save(root, "result.json", &report)?;
-            if in_tune {
+            if in_tune && trims == before_pass {
                 break;
             }
             if pass == 8 {

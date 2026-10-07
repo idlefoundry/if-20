@@ -133,6 +133,14 @@ fn factory_adjustments_are_rederived_and_match_stored_trims() {
         });
     let trims =
         calibrate::execute(&ng, &root, "all").expect("factory procedures meet their targets");
+    let report: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(root.join("result.json")).expect("re-derivation report"),
+    )
+    .expect("valid report");
+    assert!(
+        report["passes"].as_u64().expect("ordered passes") >= 2,
+        "a confirming pass must leave every adjusted position unchanged"
+    );
     calibrate::verify_stored(&ng, &root, &trims, &ms20_circuit::Trims::default())
         .expect("stored positions match within the procedure's tolerance");
     eprintln!(

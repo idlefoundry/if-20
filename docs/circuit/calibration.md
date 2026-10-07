@@ -87,7 +87,8 @@ scientific-C1-to-C4 interpretation would require a separate octave assumption.
 
 `ms20-lab calibrate all <absolute-output-directory>` implements 7-2 for VCO1,
 then VCO2, then 7-3. It repeats that sequence until all four Cs at 8′ meet
-±2 cents and all successive CV halvings meet 0.1 percent. A first-pass pitch
+±2 cents and all successive CV halvings meet 0.1 percent, with a confirming
+whole pass that leaves every position unchanged. A first-pass pitch
 range miss with the unadjusted keyboard is recorded provisionally; 7-3 is
 performed and 7-2 retried before any final range finding. It then performs
 7-4 and checks every C on every available scale to ±10 cents. VCO1's scales
