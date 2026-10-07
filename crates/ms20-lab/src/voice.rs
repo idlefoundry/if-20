@@ -107,9 +107,7 @@ pub struct Setup {
 }
 impl Default for Setup {
     fn default() -> Self {
-        // Controls::default() and Trims::default() in the archive at 2c66ae6.
-        // These are isolated, provisional trim solutions, not a calibration of
-        // the reviewed transcription and its data-sheet device models.
+        // The archive's panel at 2c66ae6, with this circuit's factory trims.
         let mut panel = Panel::default();
         panel.high_pass.cutoff = 0.0;
         panel.low_pass.cutoff = 1.0;
@@ -117,20 +115,7 @@ impl Default for Setup {
         panel.eg2.sustain = 1.0;
         Self {
             panel,
-            trims: Trims {
-                keyboard_ratio: 0.48486328125,
-                keyboard_null: 0.241943359375,
-                one_pitch: 0.389385714671,
-                one_null: 0.0,
-                two_pitch: 0.266937808247,
-                two_null: 0.0,
-                high_pass_cutoff: 0.515991210938,
-                low_pass_cutoff: 0.516015625,
-                sample_hold_null: 0.328125,
-                modulation_vca: 0.359375,
-                noise: 0.762_506_639_402_812_7,
-                ..Trims::default()
-            },
+            trims: Trims::default(),
             key: 24,
             key_on_seconds: PREVIOUS_NOTE_RELEASED + 0.05,
             key_duration_seconds: 0.5,

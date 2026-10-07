@@ -161,6 +161,15 @@ fn factory_targets_require_every_adjustment_and_reject_nonfinite_or_outside_read
 }
 
 #[test]
+fn voice_uses_factory_trims_without_archive_overrides() {
+    assert_eq!(
+        ms20_lab::voice::Setup::default().trims,
+        ms20_circuit::Trims::FACTORY
+    );
+    assert_eq!(ms20_circuit::Trims::default(), ms20_circuit::Trims::FACTORY);
+}
+
+#[test]
 fn calibration_selects_the_existing_contact_without_changing_voice_parts_or_solver() {
     let p = calibrate::panel(calibrate::Procedure::One);
     let deck = calibrate::deck(&p, &ms20_circuit::Trims::default(), 36).expect("deck");

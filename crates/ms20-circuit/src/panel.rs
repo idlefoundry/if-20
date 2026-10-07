@@ -114,7 +114,7 @@ impl Default for Panel {
     }
 }
 
-/// Named positions for later calibration; defaults are mid-track placeholders.
+/// Electrical trimmer fractions; defaults are the section 7 factory adjustments.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Trims {
     pub keyboard_ratio: f64,
@@ -134,10 +134,23 @@ pub struct Trims {
 }
 impl Default for Trims {
     fn default() -> Self {
-        Self::MIDPOINT
+        Self::FACTORY
     }
 }
 impl Trims {
+    /// D37's joint 8-foot and keyboard solution, with section 7-4 filter trims.
+    /// Sections outside these procedures retain their midpoint positions.
+    pub const FACTORY: Self = Self {
+        keyboard_null: 0.432755978340706,
+        one_pitch: 0.1693754983766945,
+        one_null: 0.19142939756643734,
+        two_pitch: 0.06254595363555897,
+        two_null: 0.2221656354273393,
+        high_pass_cutoff: 0.37928061707257466,
+        low_pass_cutoff: 0.38037253712937785,
+        ..Self::MIDPOINT
+    };
+
     /// The unadjusted instrument, and the starting point for re-derivation.
     pub const MIDPOINT: Self = Self {
         keyboard_ratio: 0.5,
