@@ -97,40 +97,42 @@ performed and 7-2 retried before any final range finding. It then performs
 7-4 and checks every C on every available scale to ±10 cents. VCO1's scales
 are 32′, 16′, 8′ and 4′; VCO2's drawn scales are 16′, 8′, 4′ and 2′.
 
-The adjustment solver uses a secant on electrical position; if it leaves the
-track, measured endpoints bracket a bisection. An endpoint range miss is an
-error. The low/null adjustment evaluates C-1 at 8′ and at the lowest available
-scale together. It returns the signed error with the largest magnitude after
-dividing each by its own tolerance, 2 or 10 cents, and accepts magnitude at
-most one. This searches for a position within both unchanged tolerances,
-rather than accepting an 8′ solution that fails the later scale requirement.
-The high screw still targets C-4 at 8′ to 2 cents; all Cs and scales are then
-checked separately. Each evaluation runs a short note using the lab's current Gear order 2,
-default tolerances and 2 µs maximum step. The netlist uses `voice::OPTIONS`
-and `pitch::MAX_STEP` directly. `power::run_cached` keys complete runs by the
-whole deck, analysis, ngspice version and machine. All runs go through
-`plugin-kit-spice`'s four slots and shared timing lock, at nice 19 and idle I/O.
-The executable must exist even on a cache read.
+The high and low 8′ adjustments use a secant on electrical position; an
+escaped secant brackets a bisection with measured endpoints. The paired
+solve then minimises the largest absolute error divided by its own manual
+bound. Its initial constraints are all four Cs at 8′ and C-1 at the lowest
+scale. A bounded linear programme uses circuit-measured finite differences
+of both screws, and every proposed position is measured again. All remaining
+Cs and scales are measured before acceptance; a miss joins the constraints.
+A linear prediction alone cannot establish physical feasibility or a range
+finding. The travel limits remain electrical fractions 0 through 1.
 
-The operating point holds the previous key 24 and releases it at 10–20 µs,
-following D23. The requested press starts after the greater of 50 ms and
-twelve nominal previous-note cycles of the slower VCO; its edge lasts 10 µs.
-At 8′ this is 50–50.01 ms. At VCO1's 32′ setting, previous C-3 is only about
-131 Hz, so 50 ms cannot contain D23's required ten cycles. The lead-in becomes
-91.734 ms, and the actual readiness check still
-enforces ten measured cycles before the press. A direct held C-2
-operating point failed all three homotopies and started the hold capacitor
-near zero; that run is rejected. With previous key 24, the drawn hold/trigger
-network acquires C-2 about 15 ms after the press. CV is measured from 80 to
-90 ms and must stay within 0.1 percent of its positive mean for that interval.
+Every evaluation uses the shared note code: `voice::deck_for_duration` and
+`voice::run_cached`, the lab's Gear order 2, default tolerances and 2 µs
+maximum step. The cache key covers the deck, analysis duration, ngspice
+version and machine. Its per-deck lock prevents duplicate writers. Cache
+reads repeat D31's exact ordered homotopy gate and the complete transient
+guards. The executable must exist even for a cache read. The kit owns the
+four machine-wide slots and the shared timing lock. Heavy work runs on
+omarchy at nice 19 and idle I/O, with four Cargo build jobs.
+
+D28 holds previous key 24 through 20 ms of transient, so the capacitor can
+acquire through its own JFET even if the operating point found the other
+stable state. Release completes at 20.010 ms. The requested key is pressed
+after another 50 ms or twelve nominal previous-note cycles, whichever is
+longer. At 8′ it starts at 70.010 ms; VCO1 at 32′ starts at 111.744 ms.
+Every run requires both actual VCO periods and both released envelopes to
+pass `measurements::readiness` after release and before the press. Keyboard
+voltage is measured 30 to 40 ms after the requested press and must remain
+positive and within 0.1 percent of its mean throughout that window.
 
 Pitch comes from interpolated rising midpoint crossings of SIGNAL OUT over
-at least twenty complete cycles, after the press and measured 300 ms EG2 decay tail,
-then ten nominal cycles and at least 50 ms more. The first low-C trace had a
+at least twenty complete cycles, after the press, 750 ms of settling, and another ten nominal cycles or
+50 ms, whichever is longer. The first low-C trace had a
 steady VCO period but a 0.942 percent main-output period spread: EG2 fell from
 1.158 V to 0.700 V during its early window. That trace is rejected; the later
 window retains the same 0.1 percent maximum period spread check. Before the
-requested press, each run also enforces D23's ten steady previous-note cycles
+requested press, each run also enforces the lab's ten steady previous-note cycles
 and both released envelopes' settling through `measurements::readiness`.
 The period window ends at the validated trace's actual final timestamp: the
 lab's twelve-place scientific time formatting rounded one requested endpoint
