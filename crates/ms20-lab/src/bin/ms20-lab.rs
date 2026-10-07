@@ -75,6 +75,11 @@ fn execute() -> Result<(), String> {
                 println!("{}", serde_json::to_string_pretty(&calibrate::measure(&ng, &p, &Trims::default(), key, nominal, root)?).map_err(|e| e.to_string())?);
             }
         }
+        ["calibration-from", procedure, trims, out] => {
+            let ng = plugin_kit_spice::Ngspice::find().map_err(|e|e.to_string())?;
+            let trims = serde_json::from_str(&std::fs::read_to_string(trims).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
+            println!("{}",serde_json::to_string_pretty(&ms20_lab::calibrate::execute_from(&ng,std::path::Path::new(out),procedure,trims)?).map_err(|e|e.to_string())?);
+        }
         ["calibration-finish", trims, out] => {
             let ng = plugin_kit_spice::Ngspice::find().map_err(|e|e.to_string())?;
             let trims = serde_json::from_str(&std::fs::read_to_string(trims).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
