@@ -719,8 +719,7 @@ fn group_phase(session: &mut Session, group: Group) -> Result<(), String> {
     let mut upstream = load_filter_inputs(session)?;
     if group == Group::Output {
         let filters = phase_record(session, "filters")?;
-        let solver = serde_json::from_value::<SolverOptions>(filters["reference_options"].clone())
-            .map_err(|_| "filter reference setting unavailable")?;
+        let solver = chosen_solver(&filters)?;
         let rate = filters["replay_rate_hz"]
             .as_f64()
             .ok_or("missing filter replay rate")?;
@@ -760,6 +759,16 @@ fn group_phase(session: &mut Session, group: Group) -> Result<(), String> {
         return Err("chosen group setting misses replay-grid proof".into());
     }
     Ok(())
+}
+
+fn chosen_solver(record: &Value) -> Result<SolverOptions, String> {
+    let setting = if record["reference_options"].is_null() {
+        &record["preview_options"]
+    } else {
+        &record["reference_options"]
+    };
+    serde_json::from_value(setting.clone())
+        .map_err(|_| "group reference or preview setting unavailable".into())
 }
 
 fn local_audio(session: &mut Session) -> Result<(), String> {
@@ -934,15 +943,11 @@ fn note_phase(session: &mut Session) -> Result<(), String> {
         filters["replay_rate_hz"].as_f64().ok_or("filter grid")?,
         output["replay_rate_hz"].as_f64().ok_or("output grid")?,
     ];
-    let solver = |value: &Value| {
-        serde_json::from_value::<SolverOptions>(value.clone())
-            .map_err(|e| format!("group solver unavailable: {e}"))
-    };
     let options = [
         RUNGS[0].options,
         RUNGS[1].options,
-        solver(&filters["reference_options"])?,
-        solver(&output["reference_options"])?,
+        chosen_solver(&filters)?,
+        chosen_solver(&output)?,
     ];
     let mut setup = Case::Plain.setup();
     setup.key_duration_seconds = 0.5;
@@ -950,6 +955,12 @@ fn note_phase(session: &mut Session) -> Result<(), String> {
     session.record["setup"] = json!(setup);
     session.record["duration_seconds"] = json!(duration);
     session.record["group_solvers"] = json!(options);
+    session.record["group_reference_qualified"] = json!([
+        true,
+        false,
+        filters["reference_options"].is_object(),
+        output["reference_options"].is_object()
+    ]);
     session.record["receiving_grid_rates_hz"] = json!(rates);
     session.record["validated_reference"] = json!(false);
     session.record["classification"] = json!(

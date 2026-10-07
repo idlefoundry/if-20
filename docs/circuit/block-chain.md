@@ -115,5 +115,7 @@ Current tables are in [convergence.md](convergence.md); compact evidence is in
 `docs/work/block-chain-uniform-study`. A default note, if downstream settings
 qualify, holds 0.5 s, records a full 1 s release and exports to -60 dB or that
 limit. It remains explicitly an accuracy-gap render while the oscillator or cut
-gaps remain. `CUTS_VALIDATED` remains false and the whole-voice note command
+gaps remain. A receiving group's qualified preview can drive the next study and
+the note if no reference choice exists; its reference gap stays in the note's
+qualification metadata. `CUTS_VALIDATED` remains false and the whole-voice note command
 continues to refuse unproved reference settings.
