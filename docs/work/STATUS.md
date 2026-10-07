@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-10-07 14:50.
+Updated 2026-10-07 16:25.
 
 ## The plan
 
@@ -21,7 +21,7 @@ Updated 2026-10-07 14:50.
 
 | Task | Branch | Worktree | PID | Session | State |
 |---|---|---|---|---|---|
-| recordings (`docs/work/recordings.md`) | `w/recordings` | `~/Code/ms20-circuit-w-recordings` | 505055 | `01a117b3-23d5-7562-9f14-9d74940c7159` | started 14:49 (unit `ms20-w-recordings`): measure what the approved recordings show, ready for the comparison |
+| recordings (`docs/work/recordings.md`) | `w/recordings` (merged 16:20) | `~/Code/ms20-circuit-w-recordings` | (done) | `01a117b3-23d5-7562-9f14-9d74940c7159` | 16 WAVs measured, ready for the comparison (D44) |
 | calibration (`docs/work/calibration.md`) | `w/calibration` | `~/Code/ms20-circuit-w-calibration` | (waiting) | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | waits for the reference's solver settings (D41, D42); the filters moved to 634 Hz with D38's cards |
 
 omarchy rebooted at 11:58 on 2026-10-07 (not this project's doing); workers' units do not survive a reboot.
