@@ -300,3 +300,10 @@ result. The remaining confirmations and joint pitch solution are running.
 The joint solve minimises the largest tolerance-normalised residual over
 both screws' complete travel, using measured finite differences. It checks
 every C on every scale and adds any missing constraint before acceptance.
+
+The first paired step, measured with D28 to D32, proposes VR1 fraction
+0.1693754983766945 and VR2 fraction 0. Its linear prediction has worst
+tolerance-normalised error 0.630126. This is provisional until direct
+measurements at the proposed pair and all remaining Cs/scales pass.
+The exact five constraints, both response columns and every source note
+are retained in `target/calibration-d32-joint/joint-progress.json`.
