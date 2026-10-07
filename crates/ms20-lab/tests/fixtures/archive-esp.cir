@@ -1,0 +1,120 @@
+* Literal archive esp.rs block output, source SHA-256 00b28f2eccc92943c326726ed1d18c03eb01735797a30729f3a8a7fc297b1c78.
+* audio_frontend Controls::default; envelope_trigger threshold 0.5; frequency_voltage CvControls::default; board_decoupling.
+* Bench sources and loads are excluded. The original builder and Net were compiled read-only to obtain this snapshot.
+R51 esp_input esp_preamp_feed 2.200000000000e3
+R7_hi esp_first esp_first_sum 5.000000000000e5
+R7_lo esp_first_sum esp_preamp_feed 5.000000000000e5
+R53 esp_first esp_first_sum 1.000000000000e6
+C17 esp_first esp_first_sum 1.000000000000e-10
+X7a 0 esp_first_sum vp vn esp_first MS4558
+X7b 0 esp_second_sum vp vn esp_amplifier MS4558
+C15 esp_first esp_coupling_mid 1.000000000000e-6
+C16 esp_coupling_mid esp_second_feed 1.000000000000e-6
+Rcoupling_anchor esp_coupling_mid 0 1.000000000000e15
+R50 esp_second_feed esp_second_sum 1.000000000000e4
+R49 esp_amplifier esp_second_sum 2.200000000000e5
+R47 esp_amplifier esp_amplifier_out 2.200000000000e4
+R46 esp_amplifier_out 0 2.700000000000e3
+RJ9normal esp_amplifier_out 0 1.000000000000e-3
+R55 esp_amplifier esp_hp_feed 6.800000000000e2
+R56 esp_hp_feed 0 1.000000000000e3
+C12 esp_hp_feed esp_hp_mid 3.300000000000e-8
+C10 esp_hp_mid esp_hp_plus 3.300000000000e-8
+R52 esp_hp_mid esp_hp_feedback_r 2.000000000000e3
+RVR6hp_feedback esp_hp_feedback_r esp_hp_out 1.000000000000e5
+R45 esp_hp_plus esp_hp_ground_r 2.000000000000e3
+RVR6hp_ground esp_hp_ground_r 0 1.000000000000e5
+X6a esp_hp_plus esp_hp_out vp vn esp_hp_out MS4558
+R44 esp_hp_out esp_lp_one_before 2.000000000000e3
+RVR5one_first esp_lp_one_before esp_lp_one_mid 1.000000000000e-3
+RVR5one_second esp_lp_one_mid esp_lp_one_after 1.000000000000e-3
+R42 esp_lp_one_after esp_lp_one_plus 2.000000000000e3
+C8 esp_lp_one_mid esp_lp_one 1.500000000000e-8
+C9 esp_lp_one_plus 0 1.500000000000e-8
+X6b esp_lp_one_plus esp_lp_one vp vn esp_lp_one MS4558
+R43 esp_lp_one esp_lp_two_before 2.000000000000e3
+RVR5two_first esp_lp_two_before esp_lp_two_mid 1.000000000000e-3
+RVR5two_second esp_lp_two_mid esp_lp_two_after 1.000000000000e-3
+R41 esp_lp_two_after esp_lp_two_plus 2.000000000000e3
+C5 esp_lp_two_mid esp_lp_two 1.500000000000e-8
+C7 esp_lp_two_plus 0 1.500000000000e-8
+X5a esp_lp_two_plus esp_lp_two vp vn esp_lp_two MS4558
+R39 esp_lp_two esp_filter_out 1.000000000000e4
+R40 esp_filter_out 0 2.700000000000e3
+D4 esp_amplifier esp_rectifier MS_D_ASSUMED
+X1a esp_peak esp_envelope_sum vp vn esp_envelope_raw MS4558
+X1b esp_threshold esp_envelope_raw vp vn esp_trigger_drive MS4558
+D1 esp_trigger_drive esp_trigger_diode MS_D_ASSUMED
+Dtrigger_LED vp esp_trigger_led_cathode MS_LED_ASSUMED
+Dpeak_LED vp esp_peak_led_cathode MS_LED_ASSUMED
+QTR5 esp_peak_collector esp_peak_base 0 MS_1685S_ASSUMED
+R48 esp_rectifier esp_peak 1.000000000000e3
+C1 esp_peak 0 1.000000000000e-6
+R3 esp_peak 0 2.200000000000e4
+R4 esp_envelope_raw esp_envelope_sum 1.000000000000e5
+R2 esp_envelope_sum 0 1.000000000000e5
+R11 esp_envelope_raw esp_envelope_out 2.700000000000e3
+R35 esp_envelope_out 0 2.700000000000e3
+R20 vp esp_threshold_top 6.800000000000e2
+R1 esp_threshold_bottom 0 8.200000000000e2
+R3_hi esp_threshold_top esp_threshold_wiper 5.000000000000e3
+R3_lo esp_threshold_wiper esp_threshold_bottom 5.000000000000e3
+R21 esp_threshold_wiper esp_threshold 3.300000000000e3
+R19 esp_trigger_drive esp_threshold 1.000000000000e5
+R9 esp_trigger_diode esp_trigger_out 4.300000000000e3
+R34 esp_trigger_out 0 2.700000000000e3
+R8 esp_trigger_drive esp_trigger_led_cathode 4.700000000000e3
+R7 esp_peak_led_cathode esp_peak_collector 2.700000000000e3
+R5 esp_envelope_raw esp_peak_base 1.000000000000e5
+R6 esp_peak_base vn 1.500000000000e5
+R33 esp_lp_two esp_zero_minus 1.000000000000e4
+R30 esp_zero_plus 0 1.000000000000e3
+R29 esp_zero_out esp_zero_plus 2.200000000000e5
+R28 vp esp_zero_out 1.000000000000e4
+R31 vp esp_inverted_out 1.000000000000e4
+X2a esp_zero_plus esp_zero_minus vp vn esp_zero_out MS339
+X2b 0 esp_zero_out vp vn esp_inverted_out MS339
+C3 esp_zero_out esp_edge_one 2.200000000000e-10
+C4 esp_inverted_out esp_edge_two 2.200000000000e-10
+R13 esp_edge_one vn 1.200000000000e4
+R15 esp_edge_two vn 1.200000000000e4
+D2 esp_edge_one esp_edge_one_diode MS_D_ASSUMED
+D3 esp_edge_two esp_edge_two_diode MS_D_ASSUMED
+QTR2 esp_fv_storage esp_fv_base vn MS_1685S_ASSUMED
+R12 esp_edge_one_diode esp_fv_base 4.700000000000e4
+R14 esp_edge_two_diode esp_fv_base 4.700000000000e4
+R10 esp_fv_base vn 1.000000000000e4
+C2 esp_fv_storage vn 1.200000000000e-8
+R16 vp esp_fv_storage 2.200000000000e5
+R23 esp_fv_storage esp_fv_pulse 2.200000000000e4
+R17 vp esp_fv_threshold 2.200000000000e6
+R24 esp_fv_pulse esp_fv_threshold 1.000000000000e5
+RVR2 esp_fv_threshold esp_fv_trim_mid 5.000000000000e4
+R25 esp_fv_trim_mid esp_fv_reference 1.000000000000e5
+R26 vp esp_fv_reference 1.500000000000e4
+X2c esp_fv_threshold esp_fv_storage vp vn esp_fv_pulse MS339
+X2d vn vp vp vn esp_fv_reference MS339
+R27 esp_fv_pulse esp_logic_input 1.000000000000e4
+R32 esp_logic_input vp 4.700000000000e3
+X4_0 esp_logic_input esp_logic_2 vp 0 MS4069
+X4_1 esp_logic_2 esp_logic_4 vp 0 MS4069
+X4_2 esp_logic_4 esp_logic_6 vp 0 MS4069
+X4_3 esp_logic_6 esp_logic_8 vp 0 MS4069
+X4_4 esp_logic_8 esp_logic_10 vp 0 MS4069
+X4_5 esp_logic_10 esp_logic_12 vp 0 MS4069
+R37 esp_logic_12 esp_cv_before 1.000000000000e4
+RVR6cv_first esp_cv_before esp_cv_mid 1.000000000000e5
+RVR6cv_second esp_cv_mid esp_cv_after 1.000000000000e5
+R54 esp_cv_after esp_cv_plus 1.000000000000e4
+C11 esp_cv_mid esp_cv_drive 5.600000000000e-8
+C6 esp_cv_plus 0 5.600000000000e-8
+X3 esp_cv_plus esp_cv_drive vp vn esp_cv_drive esp_cv_null1 esp_cv_null5 MSTL081NULL
+R1_hi esp_cv_null1 esp_cv_null_wiper 5.000000000000e3
+R1_lo esp_cv_null_wiper esp_cv_null5 5.000000000000e3
+R22 esp_cv_null_wiper vn 4.700000000000e3
+R36 esp_cv_drive esp_cv_top 4.700000000000e2
+R38 esp_cv_bottom 0 1.000000000000e3
+R4_hi esp_cv_top esp_cv_out 1.000000000000e-3
+R4_lo esp_cv_out esp_cv_bottom 1.000000000000e4
+C13 vp 0 1.000000000000e-4
+C14 0 vn 1.000000000000e-4

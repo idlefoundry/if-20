@@ -7,3 +7,6 @@ pub mod netlist;
 pub mod power;
 
 pub mod pitch;
+
+pub mod aux;
+pub mod esp;

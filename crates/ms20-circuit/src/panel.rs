@@ -130,6 +130,7 @@ pub struct Trims {
     pub modulation_vca: f64,
     pub noise: f64,
     pub esp_null: f64,
+    pub esp_frequency: f64,
 }
 impl Default for Trims {
     fn default() -> Self {
@@ -147,6 +148,7 @@ impl Default for Trims {
             modulation_vca: 0.5,
             noise: 0.5,
             esp_null: 0.5,
+            esp_frequency: 0.5,
         }
     }
 }

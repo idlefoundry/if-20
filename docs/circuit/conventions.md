@@ -124,3 +124,22 @@ voltage-controlled contact retains A3's idealisation with 0.1 ohm closed
 resistance under D16; its open resistance is 1e15 ohm. A 2.5 V threshold is
 only a bench convention for the 0/5 V contact control, not a drawn trigger
 threshold. Every assumed timing resistor and unnamed contact is labelled.
+
+The five auxiliary sections are filled. Their additional shared nets are
+`white`, `pink`, `sh_input`, `sh_clock`, `sh_output`, `mvca_input`,
+`eg1_mvca`, `mvca_output`, `wheel`, `button`, `esp_input`,
+`esp_amplifier_out`, `esp_filter_out`, `esp_envelope_out`,
+`esp_trigger_out` and `esp_cv_out`. `eg1_mvca` is the permanent J15
+control tip; the EG1 distribution resistors remain with EG1. ESP is a
+standalone block under D4. KLM-128 C3/C4 are retained once in Noise.
+
+`ms20-lab parts noise`, `sh`, `mvca`, `wheel` and `esp` generate the
+five auxiliary tables. `aux_tables_match_code_and_netlist_part_for_part`
+checks the pages. `reviewed_auxiliary_and_archive_esp_elements_map_both_ways_with_named_fixes`
+maps 188 legacy elements to 172 typed records, with every review fix and
+D15 replacement named. Pot halves and model helpers map to their track or
+package; removed undrawn contacts/anchors map to the corrected part.
+The ESP fixture records the archive source hash and exact block settings;
+its bench supplies and loads are excluded from the transcription comparison.
+An unspecified panel taper, ESP VR3, uses a Trim record solely for its
+electrical position; its note retains the panel role and unknown taper.

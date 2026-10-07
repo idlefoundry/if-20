@@ -2,18 +2,23 @@
 
 pub mod eg1;
 pub mod eg2;
+pub mod esp;
 pub mod hp;
 pub mod keyboard;
 mod korg35;
 pub mod lp;
 pub mod mg;
 pub mod mixer;
+pub mod modulation_vca;
+pub mod noise;
 pub mod power;
 pub mod ring;
+pub mod sample_hold;
 pub mod total;
 pub mod vca;
 pub mod vco1;
 pub mod vco2;
+pub mod wheel;
 use crate::{
     Panel, Trims,
     part::{Part, Section},
@@ -34,10 +39,11 @@ pub fn section(section: Section, panel: &Panel, trims: &Trims) -> Result<Vec<Par
         Section::Eg1 => Ok(eg1::parts(panel)),
         Section::Eg2 => Ok(eg2::parts(panel)),
         Section::ModulationGenerator => Ok(mg::parts(panel)),
-        _ => Err(format!(
-            "{} has not been transcribed as typed parts",
-            section.title()
-        )),
+        Section::Noise => Ok(noise::parts(trims)),
+        Section::SampleHold => Ok(sample_hold::parts(trims)),
+        Section::ModulationVca => Ok(modulation_vca::parts(trims)),
+        Section::Wheel => Ok(wheel::parts(panel)),
+        Section::ExternalSignalProcessor => Ok(esp::parts(panel, trims, esp::C5::Drawing)),
     }
 }
 pub fn parts(sections: &[Section], panel: &Panel, trims: &Trims) -> Result<Vec<Part>, String> {
