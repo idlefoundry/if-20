@@ -104,10 +104,33 @@ pub fn elements(parts: &[Part]) -> Result<String, String> {
 }
 
 pub fn value(kind: &Kind) -> String {
+    let units = |value: f64, scale: f64, unit: &str| {
+        let number = format!("{:.6}", value / scale);
+        format!(
+            "{} {unit}",
+            number.trim_end_matches('0').trim_end_matches('.')
+        )
+    };
     match kind {
         Kind::Boundary { description, .. } => (*description).into(),
-        Kind::R(v) | Kind::Link(v) => format!("{v:e} ohm"),
-        Kind::C(v) | Kind::Ce(v) => format!("{v:e} F"),
+        Kind::R(v) | Kind::Link(v) => {
+            if *v >= 1e6 {
+                units(*v, 1e6, "Mohm")
+            } else if *v >= 1e3 {
+                units(*v, 1e3, "kohm")
+            } else {
+                units(*v, 1.0, "ohm")
+            }
+        }
+        Kind::C(v) | Kind::Ce(v) => {
+            if *v >= 1e-6 {
+                units(*v, 1e-6, "uF")
+            } else if *v >= 1e-9 {
+                units(*v, 1e-9, "nF")
+            } else {
+                units(*v, 1e-12, "pF")
+            }
+        }
         Kind::Pot { r, taper, pos } => format!("{r:e} ohm {}; fraction {pos}", taper.letter()),
         Kind::Trim { r, pos } => format!("{r:e} ohm; fraction {pos}"),
         Kind::Q(m)

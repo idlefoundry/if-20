@@ -256,9 +256,12 @@ pub fn library() -> String {
     s
 }
 
-/// Input, common, output. The bounded pass current flows from the actual input
+/// Input, common, output. The series pass current flows from the actual input
 /// to the output; the quiescent branch returns to common. No ideal output supply
 /// creates load current independently of the reservoir.
+/// The 1 Mohm excess-current slope approximates a limit with a finite derivative.
+/// Positive foldback between the two printed current anchors is inferred. This
+/// model does not claim reverse-current, thermal, noise or stability behaviour.
 pub fn regulator(r: &dv::Regulator) -> String {
     let sign = if r.negative { -1.0 } else { 1.0 };
     format!(

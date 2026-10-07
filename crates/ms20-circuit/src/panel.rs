@@ -55,7 +55,7 @@ pub struct Panel {
     pub portamento: f64,
     pub master_tune: f64,
     pub interval: f64,
-    /// Selector contact indices, not inferred footage or frequency.
+    /// Selector ladder indices; physical contact mapping belongs to the later sections.
     pub range_one: usize,
     pub range_two: usize,
     pub waveform_one: WaveformOne,
@@ -71,7 +71,6 @@ pub struct Panel {
     pub eg2: Eg2,
     pub mg_rate: f64,
     pub mg_shape: f64,
-    pub total_modulation: f64,
     pub volume: f64,
     pub wheel: f64,
     pub button_pressed: bool,
@@ -102,7 +101,6 @@ impl Default for Panel {
             eg2: Eg2::default(),
             mg_rate: 0.5,
             mg_shape: 0.5,
-            total_modulation: 0.0,
             volume: 0.5,
             wheel: 0.5,
             button_pressed: false,

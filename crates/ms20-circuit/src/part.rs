@@ -1,11 +1,11 @@
-//! The transcription's unit: a part, with the reference the service notes give it, its kind and
+//! The transcription's unit: a part, with the reference the service manual gives it, its kind and
 //! value, and the node on each of its terminals; and the builder each section's module uses to
 //! list its parts.
 //!
 //! Node names: a name written with a leading `@` is global (a rail, ground's `0`, or a net
-//! that sections share, such as `@trig`, the common trigger line); every other name is local
-//! to its section and is written into the netlist with the section's prefix (`q46b` in the
-//! snare's section becomes `sd_q46b`). `0` is always ground. `docs/circuit/conventions.md`
+//! that sections share); every other name is local to its section and is written into
+//! the netlist with that section's prefix (`ac_a` becomes `power_ac_a`).
+//! `0` is always ground. `docs/circuit/conventions.md`
 //! lists the global nets.
 
 use serde::{Deserialize, Serialize};
@@ -18,7 +18,7 @@ pub const N: f64 = 1e-9;
 pub const P: f64 = 1e-12;
 
 /// The smallest resistance a pot's section is given, ohm: a wiper at an end
-/// (`docs/circuit/assumptions.md`).
+/// (`docs/circuit/conventions.md`).
 pub const POT_MIN: f64 = 0.1;
 
 /// A closed switch contact, ohm.

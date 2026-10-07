@@ -30,6 +30,8 @@ fn scalar(plot: &Plot, name: &str) -> f64 {
     v[0]
 }
 fn fixture(model: &dv::Regulator, negative: bool, input: f64, load: f64) -> String {
+    // A DC Newton hint selects the regulated branch of the positive foldback
+    // law with an ideal constant-current load. It is not a capacitor IC or UIC.
     let sign = if negative { -1.0 } else { 1.0 };
     let (ci, co) = if negative {
         (2.2e-6, 1e-6)
@@ -77,10 +79,13 @@ fn regulators_match_sheet_dc_line_load_dropout_and_quiescent_figures() {
         bounded("line regulation", line, 0.98 * line_typ, 1.02 * line_typ);
         let load = dc(&ng, r, negative, 23.0, 0.005).0 - dc(&ng, r, negative, 23.0, 1.5).0;
         bounded("load regulation", load, 0.98 * load_typ, 1.02 * load_typ);
-        let out = dc(&ng, r, negative, 15.0 + dropout, 1.0).0;
+        // Measure in dropout rather than at the nominal-output boundary: a
+        // regulator with too little dropout must fail this figure as well.
+        let input = 15.0 + dropout - 0.5;
+        let out = dc(&ng, r, negative, input, 1.0).0;
         bounded(
             "dropout at 1 A",
-            15.0 + dropout - out,
+            input - out,
             dropout - 0.02,
             dropout + 0.02,
         );
@@ -321,6 +326,20 @@ fn measurements_reject_nonfinite_missing_short_and_coarse_input() {
     bad.names[1] = "missing".into();
     assert!(power::measure(&bad, power::Setup::default(), 0.6).is_err());
     let mut bad = clean.clone();
+    bad.names[1] = "time".into();
+    assert!(power::measure(&bad, power::Setup::default(), 0.6).is_err());
+    let mut bad = clean.clone();
+    bad.complex = vec![vec![(f64::NAN, 0.0)]];
+    assert!(power::measure(&bad, power::Setup::default(), 0.6).is_err());
+    let mut bad = clean.clone();
+    bad.complex = bad
+        .real
+        .iter()
+        .map(|v| v.iter().map(|x| (*x, 0.0)).collect())
+        .collect();
+    bad.complex[1][25000].1 = f64::NAN;
+    assert!(power::measure(&bad, power::Setup::default(), 0.6).is_err());
+    let mut bad = clean.clone();
     bad.real[0][25000] = bad.real[0][24999];
     assert!(power::measure(&bad, power::Setup::default(), 0.6).is_err());
     let mut bad = clean;
@@ -329,10 +348,69 @@ fn measurements_reject_nonfinite_missing_short_and_coarse_input() {
 }
 
 #[test]
+fn ripple_measurement_matches_an_independent_sine() {
+    let t: Vec<f64> = (0..=30000).map(|i| i as f64 * 20e-6).collect();
+    let y: Vec<f64> = t
+        .iter()
+        .map(|t| 18.0 + 0.4 * (2.0 * std::f64::consts::PI * 100.0 * t).sin())
+        .collect();
+    let p = Plot {
+        name: "analytic sine".into(),
+        names: vec!["time".into(), "v(raw)".into()],
+        real: vec![t, y],
+        complex: vec![],
+    };
+    let r = power::rail(&p, "raw", 0.4, 0.6, 100.0).expect("known sine");
+    bounded("known sine DC", r.dc, 18.0 - 1e-10, 18.0 + 1e-10);
+    bounded(
+        "known sine peak to peak",
+        r.peak_to_peak,
+        0.8 - 1e-10,
+        0.8 + 1e-10,
+    );
+    bounded(
+        "known sine fundamental peak",
+        r.fundamental_peak,
+        0.4 - 1e-10,
+        0.4 + 1e-10,
+    );
+}
+
+#[test]
+fn supply_runner_fails_on_a_missing_tool_and_invalid_setup() {
+    // Even an object claiming version 47 must fail when its executable is absent.
+    let root = tempfile::tempdir().expect("missing-tool directory");
+    let ng = Ngspice {
+        path: root.path().join("missing-ngspice"),
+        version: plugin_kit_spice::REFERENCE.into(),
+    };
+    assert!(power::run(&ng, power::Setup::default(), root.path()).is_err());
+    for setup in [
+        power::Setup {
+            secondary_rms: f64::NAN,
+            ..Default::default()
+        },
+        power::Setup {
+            frequency_hz: 55.0,
+            ..Default::default()
+        },
+        power::Setup {
+            loads: power::Loads {
+                positive: 0.0,
+                ..Default::default()
+            },
+            ..Default::default()
+        },
+    ] {
+        assert!(power::netlist(setup).is_err());
+    }
+}
+
+#[test]
 fn typed_shape_keeps_chip_instances_and_rejects_unfilled_sections() {
     let mut a = Parts::in_chip(Section::HighPass, "ic9");
     a.r("R1", 1000.0, "n", "0");
-    let mut b = Parts::in_chip(Section::LowPass, "ic10");
+    let mut b = Parts::in_chip(Section::HighPass, "ic10");
     b.r("R1", 1000.0, "n", "0");
     let a = a.finish();
     let b = b.finish();

@@ -37,6 +37,7 @@ KLM-127 references. Multiple amplifier halves later retain explicit package pins
 
 | Kind | Terminal order |
 |---|---|
+| Boundary part, excluded electrically. | All drawn connection nodes, with a reason for exclusion; retained as a netlist comment. |
 | Resistor, non-polar capacitor, link. | a, b. |
 | Polarised capacitor. | Positive, negative, as drawn. |
 | Diode. | Anode, cathode. |

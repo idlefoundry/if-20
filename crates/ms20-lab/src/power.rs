@@ -99,6 +99,13 @@ pub fn machine() -> String {
         .unwrap_or_else(|_| std::env::consts::OS.into())
 }
 
+fn digest(text: &str) -> String {
+    Sha256::digest(text)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
 /// Cached by the complete deck, commands, simulator and machine. Invalid cache
 /// contents fail; every new simulation still goes through the shared runner.
 pub fn run_cached(
@@ -110,14 +117,11 @@ pub fn run_cached(
     if ng.version != plugin_kit_spice::REFERENCE {
         return Err(format!("need ngspice 47, found {}", ng.version));
     }
-    let key: String = Sha256::digest(format!(
+    let key = digest(&format!(
         "{}\n{}\n{deck}\n{analyses:?}",
         ng.version,
         machine()
-    ))
-    .iter()
-    .map(|b| format!("{b:02x}"))
-    .collect();
+    ));
     let work = root.join(key);
     let plots = if work.join("complete").is_file() {
         let mut result = Vec::new();
@@ -152,6 +156,10 @@ pub fn validate_plots(plots: &[Plot], count: usize) -> Result<(), String> {
         if p.names.is_empty() {
             return Err("empty plot".into());
         }
+        let unique: std::collections::HashSet<_> = p.names.iter().collect();
+        if unique.len() != p.names.len() {
+            return Err("ambiguous plot vectors".into());
+        }
         if !p.real.is_empty() {
             let n = p.real[0].len();
             if n == 0
@@ -162,10 +170,8 @@ pub fn validate_plots(plots: &[Plot], count: usize) -> Result<(), String> {
             {
                 return Err("nonfinite or short real plot".into());
             }
-        } else {
-            let Some(v) = p.complex.first() else {
-                return Err("empty plot".into());
-            };
+        }
+        if let Some(v) = p.complex.first() {
             let n = v.len();
             if n == 0
                 || p.complex.len() != p.names.len()
@@ -175,6 +181,17 @@ pub fn validate_plots(plots: &[Plot], count: usize) -> Result<(), String> {
             {
                 return Err("nonfinite or short complex plot".into());
             }
+            // The shared parser also supplies each complex vector's real part.
+            // Both representations must be finite, complete and consistent.
+            if !p.real.is_empty()
+                && p.real.iter().zip(&p.complex).any(|(re, c)| {
+                    re.len() != c.len() || re.iter().zip(c).any(|(a, (b, _))| a != b)
+                })
+            {
+                return Err("inconsistent complex and real plot".into());
+            }
+        } else if p.real.is_empty() {
+            return Err("empty plot".into());
         }
     }
     Ok(())
@@ -193,6 +210,8 @@ pub struct ResultRow {
     pub setup: Setup,
     pub machine: String,
     pub ngspice: String,
+    pub netlist_sha256: String,
+    pub analysis: String,
     pub settled_at: f64,
     pub measured_until: f64,
     pub step_seconds: f64,
@@ -326,6 +345,8 @@ pub fn measure(plot: &Plot, setup: Setup, end: f64) -> Result<ResultRow, String>
         setup,
         machine: machine(),
         ngspice: plugin_kit_spice::REFERENCE.into(),
+        netlist_sha256: digest(&netlist(setup)?),
+        analysis: format!("tran {MAX_STEP:e} {end:e} 0 {MAX_STEP:e}"),
         settled_at: start,
         measured_until: end,
         step_seconds: MAX_STEP,

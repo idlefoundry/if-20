@@ -1,0 +1,202 @@
+[
+  {
+    "setup": {
+      "frequency_hz": 50.0,
+      "secondary_rms": 13.5,
+      "c23": "Drawing",
+      "loads": {
+        "positive": 0.084,
+        "negative": 0.012,
+        "raw": 0.003
+      }
+    },
+    "machine": "omarchy",
+    "ngspice": "ngspice-47",
+    "netlist_sha256": "379f77c05c9664767f814fd8d75c9f00c52c278872d983152253fbe5de699908",
+    "analysis": "tran 2e-5 6.000000000000001e-1 0 2e-5",
+    "settled_at": 0.4000000000000001,
+    "measured_until": 0.6000000000000001,
+    "step_seconds": 0.00002,
+    "positive": {
+      "dc": 15.001707062714496,
+      "peak_to_peak": 0.00025497800921314706,
+      "fundamental_peak": 0.00009217851689581452,
+      "minimum": 15.001575610442165,
+      "maximum": 15.001830588451378
+    },
+    "negative": {
+      "dc": -15.00299027943937,
+      "peak_to_peak": 0.00008200174572081664,
+      "fundamental_peak": 0.00002892365214472753,
+      "minimum": -15.003029142748737,
+      "maximum": -15.002947141003016
+    },
+    "raw": {
+      "dc": 17.90002821349391,
+      "peak_to_peak": 0.8061641151993122,
+      "fundamental_peak": 0.2914207961065225,
+      "minimum": 17.48500448664485,
+      "maximum": 18.291168601844163
+    },
+    "raw_negative": {
+      "dc": -18.23495598003736,
+      "peak_to_peak": 0.25840011916324457,
+      "fundamental_peak": 0.09079498077346487,
+      "minimum": -18.36198464104517,
+      "maximum": -18.103584521881924
+    },
+    "positive_headroom": 2.4834288762026855,
+    "negative_headroom": 3.1006373793505926,
+    "settling_change": 1.1751063766496372e-7
+  },
+  {
+    "setup": {
+      "frequency_hz": 50.0,
+      "secondary_rms": 13.5,
+      "c23": "PartsList",
+      "loads": {
+        "positive": 0.084,
+        "negative": 0.012,
+        "raw": 0.003
+      }
+    },
+    "machine": "omarchy",
+    "ngspice": "ngspice-47",
+    "netlist_sha256": "a5a00426e6584b7a26c1c0161b20acbf0d2c10e458f2915605d8aad557ddf825",
+    "analysis": "tran 2e-5 6.000000000000001e-1 0 2e-5",
+    "settled_at": 0.4000000000000001,
+    "measured_until": 0.6000000000000001,
+    "step_seconds": 0.00002,
+    "positive": {
+      "dc": 15.001769491711006,
+      "peak_to_peak": 0.00002607060992154686,
+      "fundamental_peak": 9.268558489691468e-6,
+      "minimum": 15.001756394054505,
+      "maximum": 15.001782464664426
+    },
+    "negative": {
+      "dc": -15.002990279436592,
+      "peak_to_peak": 0.00008200170138117358,
+      "fundamental_peak": 0.00002892365318150704,
+      "minimum": -15.003029142746403,
+      "maximum": -15.002947141045022
+    },
+    "raw": {
+      "dc": 18.095127596371192,
+      "peak_to_peak": 0.082437342316517,
+      "fundamental_peak": 0.029302388322536316,
+      "minimum": 18.05377555290873,
+      "maximum": 18.136212895225245
+    },
+    "raw_negative": {
+      "dc": -18.234955972860025,
+      "peak_to_peak": 0.2584003627616873,
+      "fundamental_peak": 0.09079498599033928,
+      "minimum": -18.36198471425899,
+      "maximum": -18.103584351497304
+    },
+    "positive_headroom": 3.0520191588459333,
+    "negative_headroom": 3.1006372085459226,
+    "settling_change": 1.3060430354983055e-6
+  },
+  {
+    "setup": {
+      "frequency_hz": 60.0,
+      "secondary_rms": 13.5,
+      "c23": "Drawing",
+      "loads": {
+        "positive": 0.084,
+        "negative": 0.012,
+        "raw": 0.003
+      }
+    },
+    "machine": "omarchy",
+    "ngspice": "ngspice-47",
+    "netlist_sha256": "d85e091fd2a757a70f1ccce00e4c323b94569a1b6c4223fbdf95e2498d7d2838",
+    "analysis": "tran 2e-5 6.000000000000001e-1 0 2e-5",
+    "settled_at": 0.4000000000000001,
+    "measured_until": 0.6000000000000001,
+    "step_seconds": 0.00002,
+    "positive": {
+      "dc": 15.00172301141784,
+      "peak_to_peak": 0.000213654027811927,
+      "fundamental_peak": 0.0000769261118242079,
+      "minimum": 15.00161334025438,
+      "maximum": 15.001826994282192
+    },
+    "negative": {
+      "dc": -15.002995235636734,
+      "peak_to_peak": 0.00006838045281121197,
+      "fundamental_peak": 0.00002405885180971272,
+      "minimum": -15.00302791567333,
+      "maximum": -15.00295953522052
+    },
+    "raw": {
+      "dc": 17.949870153809197,
+      "peak_to_peak": 0.6755568357935324,
+      "fundamental_peak": 0.2432222190878295,
+      "minimum": 17.60351909166338,
+      "maximum": 18.279075927456912
+    },
+    "raw_negative": {
+      "dc": -18.247346572639255,
+      "peak_to_peak": 0.21570729209454242,
+      "fundamental_peak": 0.07568992688261225,
+      "minimum": -18.35365515263552,
+      "maximum": -18.137947860540976
+    },
+    "positive_headroom": 2.601905751337366,
+    "negative_headroom": 3.1349883239364154,
+    "settling_change": 2.455149541447099e-7
+  },
+  {
+    "setup": {
+      "frequency_hz": 60.0,
+      "secondary_rms": 13.5,
+      "c23": "PartsList",
+      "loads": {
+        "positive": 0.084,
+        "negative": 0.012,
+        "raw": 0.003
+      }
+    },
+    "machine": "omarchy",
+    "ngspice": "ngspice-47",
+    "netlist_sha256": "df68353be8b26bfd06c85964d80726c14a08a2ad3d83a2875394ec6218d78148",
+    "analysis": "tran 2e-5 6.000000000000001e-1 0 2e-5",
+    "settled_at": 0.4000000000000001,
+    "measured_until": 0.6000000000000001,
+    "step_seconds": 0.00002,
+    "positive": {
+      "dc": 15.001769749201848,
+      "peak_to_peak": 0.00002172163052449605,
+      "fundamental_peak": 7.723087806475738e-6,
+      "minimum": 15.001758844600191,
+      "maximum": 15.001780566230716
+    },
+    "negative": {
+      "dc": -15.00299523564662,
+      "peak_to_peak": 0.000068380332228557,
+      "fundamental_peak": 0.00002405885063076543,
+      "minimum": -15.003027915682807,
+      "maximum": -15.002959535350579
+    },
+    "raw": {
+      "dc": 18.09593229162281,
+      "peak_to_peak": 0.06868776852363112,
+      "fundamental_peak": 0.0244185818628082,
+      "minimum": 18.061494535470533,
+      "maximum": 18.130182303994165
+    },
+    "raw_negative": {
+      "dc": -18.247346598133383,
+      "peak_to_peak": 0.21570679759141242,
+      "fundamental_peak": 0.07568992692214907,
+      "minimum": -18.353655193510832,
+      "maximum": -18.13794839591942
+    },
+    "positive_headroom": 3.059735690870342,
+    "negative_headroom": 3.1349888595688675,
+    "settling_change": 1.2935323212559524e-7
+  }
+]
