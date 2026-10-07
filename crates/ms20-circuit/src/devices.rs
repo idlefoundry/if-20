@@ -1,0 +1,429 @@
+//! Device parameters at 25 C, written from the cached data sheets and the owner's labs.
+//! The structures and Q2SC945 are reused from tr808-circuit; Q2SC1583 is reused from mc79.
+//! Parameter provenance, scope and confidence are in docs/circuit/components.md.
+//! No vendor SPICE model is used. The voice's blocks are switched separately.
+
+/// Data-sheet test temperature, C.
+pub const TEMP_C: f64 = 25.0;
+/// A bipolar transistor's Gummel-Poon parameters (the subset the models use; the rest take
+/// SPICE's defaults).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Bjt {
+    pub name: &'static str,
+    pub pnp: bool,
+    /// Saturation current, A.
+    pub is: f64,
+    /// Ideal forward and reverse beta.
+    pub bf: f64,
+    pub br: f64,
+    /// Forward Early voltage, V.
+    pub vaf: f64,
+    /// Forward high-injection knee current, A.
+    pub ikf: f64,
+    /// Base, emitter and collector resistance, ohm.
+    pub rb: f64,
+    pub re: f64,
+    pub rc: f64,
+    /// Junction capacitances at zero bias (F), built-in potentials (V), grading.
+    pub cje: f64,
+    pub vje: f64,
+    pub mje: f64,
+    pub cjc: f64,
+    pub vjc: f64,
+    pub mjc: f64,
+    /// Forward and reverse transit times, s.
+    pub tf: f64,
+    pub tr: f64,
+    /// Emitter-base reverse breakdown, V (infinite: not modelled). Written as a diode in
+    /// parallel with the emitter junction where a model needs it.
+    pub bv_eb: f64,
+}
+
+/// A junction diode.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Diode {
+    pub name: &'static str,
+    pub is: f64,
+    pub n: f64,
+    pub rs: f64,
+    pub cjo: f64,
+    pub tt: f64,
+    /// Reverse breakdown, V (infinite: none).
+    pub bv: f64,
+    pub ibv: f64,
+}
+
+/// An N-channel JFET: SPICE level 1.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Jfet {
+    pub name: &'static str,
+    pub vto: f64,
+    pub beta: f64,
+    pub lambda: f64,
+    pub cgs: f64,
+    pub cgd: f64,
+    pub is: f64,
+    /// Gate junction potential, V (SPICE PB).
+    pub pb: f64,
+}
+
+/// An operational amplifier as a behavioural macromodel (mc-79's): a transconductance input
+/// stage limited to the slew rate, one dominant pole, an output that saturates `vsat_*` short
+/// of the rails, an output resistance, and the inputs' bias current.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct OpAmp {
+    pub name: &'static str,
+    /// Open-loop DC gain.
+    pub a0: f64,
+    /// Gain-bandwidth product, Hz.
+    pub gbw: f64,
+    /// Slew rate, V/s.
+    pub sr: f64,
+    /// How far short of each rail the output saturates, V.
+    pub vsat_pos: f64,
+    pub vsat_neg: f64,
+    /// Output resistance, ohm.
+    pub rout: f64,
+    /// Signed current into each input, A; negative means outward.
+    pub ib: f64,
+}
+
+/// 2SC945 (NEC), class P (hFE 200-400): the boards' default NPN ("ALL NPN TRANSISTORS ARE
+/// 2SC945(P)", p. 8). Components C1.
+pub const Q2SC945: Bjt = Bjt {
+    name: "Q2SC945",
+    pnp: false,
+    // DS: VBE 0.62 V typ at IC 1 mA, VCE 6 V.
+    is: 3.31e-14,
+    // DS: the geometric mean of class P.
+    bf: 283.0,
+    br: 5.0,
+    // DS: hoe 18 uS at IC 1 mA (IC / hoe).
+    vaf: 55.0,
+    // DC: hFE falls about 10 % from its peak by 100 mA.
+    ikf: 0.4,
+    // DC: the noise curve's 1.8 nV/rtHz floor taken as rbb' alone (an upper bound).
+    rb: 200.0,
+    re: 0.3,
+    rc: 1.0,
+    // GS / DC: from the fT-IC curve's low-current slope.
+    cje: 10e-12,
+    vje: 0.75,
+    mje: 0.33,
+    // DS: Cob 3.0 pF typ at VCB 6 V, referred to 0 V.
+    cjc: 6.2e-12,
+    vjc: 0.75,
+    mjc: 0.33,
+    // DS: fT 250 MHz typ at IE 10 mA.
+    tf: 0.6e-9,
+    tr: 50e-9,
+    bv_eb: f64::INFINITY,
+};
+
+/// 2SC1583-G (Mitsubishi): matched dual NPN, hFE class G (400..800). The two halves are
+/// identical in the model (`docs/circuit/assumptions.md`).
+pub const Q2SC1583: Bjt = Bjt {
+    name: "Q2SC1583",
+    pnp: false,
+    is: 8.8e-14,
+    bf: 570.0,
+    br: 5.0,
+    vaf: 110.0,
+    ikf: 0.1,
+    rb: 100.0,
+    re: 0.5,
+    rc: 5.0,
+    cje: 8e-12,
+    vje: 0.75,
+    mje: 0.33,
+    cjc: 5.2e-12,
+    vjc: 0.75,
+    mjc: 0.33,
+    tf: 0.8e-9,
+    tr: 60e-9,
+    bv_eb: f64::INFINITY,
+};
+
+/// The Korg35 NPN. All electrical values are generic; BR 4 is the archive's assumption.
+pub const Q2SC1623: Bjt = Bjt {
+    name: "Q2SC1623",
+    pnp: false,
+    is: 1e-14,
+    bf: 200.0,
+    br: 4.0,
+    vaf: 100.0,
+    ikf: 0.1,
+    rb: 0.0,
+    re: 0.0,
+    rc: 0.0,
+    cje: 6e-12,
+    vje: 0.75,
+    mje: 0.33,
+    cjc: 4e-12,
+    vjc: 0.75,
+    mjc: 0.33,
+    tf: 0.3e-9,
+    tr: 10e-9,
+    bv_eb: f64::INFINITY,
+};
+/// The Korg35 PNP, generic until its sheet is available.
+pub const Q2SA812: Bjt = Bjt {
+    name: "Q2SA812",
+    pnp: true,
+    bf: 150.0,
+    vaf: 80.0,
+    tf: 0.4e-9,
+    ..Q2SC1623
+};
+/// 2SC1685 S: hFE 290 to 460 at VCE 10 V, IC 2 mA; Cob 3.5 pF at VCB 10 V.
+pub const Q2SC1685S: Bjt = Bjt {
+    name: "Q2SC1685S",
+    bf: 340.0,
+    cjc: 8.428e-12,
+    ..Q2SC1623
+};
+/// 2SA564 S: hFE 260 to 520 at VCE -5 V, IC -2 mA; Cob 3.5 pF at VCB -10 V.
+/// The keyboard's A suffix changes breakdown ratings, which this card does not model.
+pub const Q2SA564S: Bjt = Bjt {
+    name: "Q2SA564S",
+    bf: 360.0,
+    cjc: 8.428e-12,
+    ..Q2SA812
+};
+/// The noise transistor's forward behaviour is generic. Its separately assumed avalanche
+/// junction is DAVALANCHE; stochastic injection belongs to the noise block.
+pub const Q2SC644R: Bjt = Bjt {
+    name: "Q2SC644R",
+    ..Q2SC1623
+};
+pub const BJTS: &[&Bjt] = &[
+    &Q2SC945, &Q2SC1583, &Q2SC1685S, &Q2SA564S, &Q2SC1623, &Q2SA812, &Q2SC644R,
+];
+
+/// The unqualified 1S1555 signal diode, retained from the archive.
+pub const D1S1555: Diode = Diode {
+    name: "D1S1555",
+    is: 2e-9,
+    n: 1.8,
+    rs: 1.0,
+    cjo: 4e-12,
+    tt: 5e-9,
+    bv: f64::INFINITY,
+    ibv: 0.0,
+};
+/// The unqualified GD4-203RD LED electrical load; no optical-output claim.
+pub const DLED: Diode = Diode {
+    name: "DLED",
+    is: 1e-12,
+    n: 2.5,
+    rs: 10.0,
+    cjo: 5e-12,
+    tt: 0.0,
+    bv: 5.0,
+    ibv: 10e-6,
+};
+/// The noise source's assumed emitter-base avalanche junction, retained from the archive.
+pub const DAVALANCHE: Diode = Diode {
+    name: "DAVALANCHE",
+    is: 1e-14,
+    n: 1.2,
+    rs: 100e3,
+    cjo: 4e-12,
+    tt: 0.0,
+    bv: 7.0,
+    ibv: 1e-6,
+};
+pub const DIODES: &[&Diode] = &[&D1S1555, &DLED, &DAVALANCHE];
+
+/// 2SK30A O: the TR-808's IDSS / VTO squared method, with the MS-20's rank.
+/// PB 2 V is assumed; CGS/CGD are derived at the two distinct sheet biases.
+pub const J2SK30AO: Jfet = Jfet {
+    name: "J2SK30AO",
+    vto: -1.0,
+    beta: 0.8837e-3,
+    lambda: 0.01,
+    cgs: 1.8313267e-12,
+    cgd: 6.3686733e-12,
+    pb: 2.0,
+    is: 1e-14,
+};
+/// 2SK30A GR: geometric-mean rank IDSS, and the sheet's VGS(off)-IDSS curve.
+pub const J2SK30AGR: Jfet = Jfet {
+    name: "J2SK30AGR",
+    vto: -2.21,
+    beta: 0.858e-3,
+    ..J2SK30AO
+};
+/// 2SK94: nominal X2 (Korg's selected rank is unknown), IDSS about 2.5 mA,
+/// gm at 0.5 mA about 5.3 mS; both sheet capacitances at VDS 10 V, VGS -0.1 V.
+pub const J2SK94: Jfet = Jfet {
+    name: "J2SK94",
+    vto: -0.42,
+    beta: 13.5e-3,
+    lambda: 0.005,
+    cgs: 10.907612e-12,
+    cgd: 8.6622168e-12,
+    pb: 1.0,
+    is: 1e-14,
+};
+pub const JFETS: &[&Jfet] = &[&J2SK30AO, &J2SK30AGR, &J2SK94];
+
+/// NEC uPC4558: TR-808 OA4558, with the sheet's outward PNP input bias direction.
+pub const OA4558: OpAmp = OpAmp {
+    name: "OA4558",
+    a0: 1e5,
+    gbw: 3e6,
+    sr: 1e6,
+    vsat_pos: 1.0,
+    vsat_neg: 1.0,
+    rout: 75.0,
+    ib: -60e-9,
+};
+/// Classic TL082 half: mc79 OATL082 structure; cached classic NS/PS package figures.
+pub const OATL082: OpAmp = OpAmp {
+    name: "OATL082",
+    a0: 2e5,
+    gbw: 3e6,
+    sr: 20e6,
+    vsat_pos: 1.5,
+    vsat_neg: 1.5,
+    rout: 75.0,
+    ib: 65e-12,
+};
+/// Classic TL081 single, sharing the specified classic NS/PS electrical figures.
+pub const OATL081: OpAmp = OpAmp {
+    name: "OATL081",
+    ..OATL082
+};
+/// CA3140: asymmetric swing and 60 ohm output; no short-circuit or overload claim.
+pub const OACA3140: OpAmp = OpAmp {
+    name: "OACA3140",
+    a0: 1e5,
+    gbw: 4.5e6,
+    sr: 9e6,
+    vsat_pos: 1.61,
+    vsat_neg: 0.168,
+    rout: 60.0,
+    ib: 10e-12,
+};
+pub const OPAMPS: &[&OpAmp] = &[&OA4558, &OATL081, &OATL082, &OACA3140];
+
+/// LM339-class open-collector comparator, adapted from the TR-808 AN6912 method.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Comparator {
+    pub name: &'static str,
+    pub isink: f64,
+    /// Saturation scale, V, in Isink * tanh(Vout / vsat).
+    pub vsat: f64,
+    pub vin_width: f64,
+    /// Relaxation time constant, s; not itself a propagation-delay claim.
+    pub tau: f64,
+    /// Outward input bias current, A.
+    pub ib: f64,
+    pub cin: f64,
+    pub cout: f64,
+    pub vcm_top: f64,
+}
+/// Original uPC339 represented by the classic TI LM339 proxy (not LM339B).
+pub const UPC339: Comparator = Comparator {
+    name: "UPC339",
+    isink: 16e-3,
+    vsat: 0.588,
+    vin_width: 1e-3,
+    tau: 0.43e-6,
+    ib: 25e-9,
+    cin: 3e-12,
+    cout: 5e-12,
+    vcm_top: 1.5,
+};
+pub const COMPARATORS: &[&Comparator] = &[&UPC339];
+
+/// CMOS function. Array4007 exposes all fourteen package pins.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CmosKind {
+    Array4007,
+    Nand,
+    Inverter,
+}
+/// CMOS square-law parameters and terminal loading. W/L is unity; no geometry is claimed.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Cmos {
+    pub name: &'static str,
+    pub kind: CmosKind,
+    pub vto: f64,
+    pub kp: f64,
+    pub lambda: f64,
+    pub cin: f64,
+    pub cout: f64,
+    /// Input-protection series resistance, ohm (4007 sheet figure 1).
+    pub protection_r: f64,
+}
+/// CD4007UB proxy for MC14007. Six MOS devices with the sheet's package topology.
+pub const CD4007: Cmos = Cmos {
+    name: "CD4007",
+    kind: CmosKind::Array4007,
+    vto: 1.5,
+    kp: 0.36e-3,
+    lambda: 0.01,
+    cin: 10e-12,
+    cout: 3e-12,
+    protection_r: 1e3,
+};
+/// CD4069UB proxy for MC14069B.
+pub const CD4069: Cmos = Cmos {
+    name: "CD4069",
+    kind: CmosKind::Inverter,
+    ..CD4007
+};
+/// CD4011B proxy for uPD4011C; 5 pF typical input capacitance, 7.5 pF maximum.
+pub const CD4011: Cmos = Cmos {
+    name: "CD4011",
+    kind: CmosKind::Nand,
+    cin: 5e-12,
+    ..CD4007
+};
+pub const CMOS: &[&Cmos] = &[&CD4007, &CD4011, &CD4069];
+
+/// A provisional amplifier offset-null interface, retained separately from its amplifier.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct NullPorts {
+    pub name: &'static str,
+    pub opamp: &'static OpAmp,
+    pub rleg: f64,
+    pub reference_above_vn: f64,
+    pub coupling: f64,
+}
+pub const TL081_NULL: NullPorts = NullPorts {
+    name: "TL081_NULL",
+    opamp: &OATL081,
+    rleg: 5e3,
+    reference_above_vn: 1.0,
+    coupling: 0.0125,
+};
+pub const CA3140_NULL: NullPorts = NullPorts {
+    name: "CA3140_NULL",
+    opamp: &OACA3140,
+    ..TL081_NULL
+};
+pub const NULL_PORTS: &[&NullPorts] = &[&TL081_NULL, &CA3140_NULL];
+
+/// Unqualified HTV-P873-G35-201B LED/photoresistor law from the archive.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Photocoupler {
+    pub name: &'static str,
+    pub led: &'static Diode,
+    pub dark_r: f64,
+    pub lit_r: f64,
+    pub reference_i: f64,
+    pub exponent: f64,
+    pub tau: f64,
+}
+pub const HTV_PHOTO: Photocoupler = Photocoupler {
+    name: "HTV_PHOTO",
+    led: &DLED,
+    dark_r: 100e6,
+    lit_r: 3e3,
+    reference_i: 1e-3,
+    exponent: 0.7,
+    tau: 20e-3,
+};
