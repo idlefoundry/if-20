@@ -634,6 +634,8 @@ pub fn execute(ng: &Ngspice, root: &Path, procedure: &str) -> Result<Trims, Stri
     let mut trims = Trims::MIDPOINT;
     let mut adjustments = Vec::new();
     let mut report = json!({"machine":power::machine(),"ngspice":ng.version,"options":voice::OPTIONS,"maximum_step_seconds":pitch::MAX_STEP,"low_c_hz":LOW_C_HZ,"initial_trims":trims,"procedure":procedure});
+    report["status"] = json!("running");
+    save(root, "result.json", &report)?;
     let result = (|| {
         if procedure == "keyboard" {
             return keyboard(ng, root, &mut trims, &mut adjustments);
