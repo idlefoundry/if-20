@@ -1,4 +1,4 @@
-use ms20_lab::{audio, voice};
+use ms20_lab::{audio, measurements, voice};
 use plugin_kit_spice::Plot;
 
 fn synthetic() -> Plot {
@@ -113,4 +113,92 @@ fn audio_conversion_and_wav_fail_on_invalid_data() {
     assert!(audio::pitch(&[f32::NAN; 100], 0., 0.001).is_err());
     assert!(audio::from_plot(&clean, "missing", 0.005).is_err());
     assert!(audio::from_plot(&clean, "signal_output", 0.006).is_err());
+}
+
+#[test]
+fn startup_requires_five_steady_cycles_and_rejects_stopped_or_invalid_ramps() {
+    let time: Vec<_> = (0..=25_000).map(|i| f64::from(i) * 2e-6).collect();
+    let wave: Vec<_> = time
+        .iter()
+        .map(|t| 5. + 2. * (2. * std::f64::consts::PI * 500. * t).sin())
+        .collect();
+    let clean = Plot {
+        name: "startup".into(),
+        names: vec!["time".into(), "v(vco1_ramp)".into(), "v(vco2_ramp)".into()],
+        real: vec![time, wave.clone(), wave],
+        complex: vec![],
+    };
+    let result = measurements::startup(&clean).expect("steady oscillators");
+    assert!(
+        (result["vco1_ramp"]["frequency_hz"]
+            .as_f64()
+            .expect("frequency")
+            - 500.)
+            .abs()
+            < 0.01
+    );
+    let mut bad = clean.clone();
+    bad.real[1].fill(8.);
+    assert!(measurements::startup(&bad).is_err());
+    let mut bad = clean.clone();
+    bad.real[1][50] = f64::NAN;
+    assert!(measurements::startup(&bad).is_err());
+    let mut bad = clean.clone();
+    bad.real[1].pop();
+    assert!(measurements::startup(&bad).is_err());
+    let mut bad = clean.clone();
+    for v in &mut bad.real {
+        v.truncate(1000);
+    }
+    assert!(measurements::startup(&bad).is_err());
+    assert!(measurements::ramp_pitch(&clean, "vco1_ramp", 0.01, 0.04).is_ok());
+    assert!(measurements::ramp_pitch(&clean, "vco1_ramp", 0.01, 0.06).is_err());
+    assert!(measurements::ramp_pitch(&clean, "missing", 0.01, 0.04).is_err());
+}
+
+#[test]
+fn output_pitch_and_envelope_recover_a_known_modulated_carrier() {
+    let rate = f64::from(audio::RATE);
+    let samples: Vec<_> = (0..48_000)
+        .map(|i| {
+            let t = f64::from(i) / rate;
+            let a = if t < 0.05 {
+                0.
+            } else if t < 0.10 {
+                (t - 0.05) / 0.05
+            } else if t < 0.15 {
+                1. - (t - 0.10) / 0.10
+            } else if t < 0.30 {
+                0.5
+            } else if t < 0.35 {
+                0.5 * (1. - (t - 0.30) / 0.05)
+            } else {
+                0.
+            };
+            (0.123 + a * (2. * std::f64::consts::PI * 500. * t).sin()) as f32
+        })
+        .collect();
+    let (pitch, spread, periods) = audio::pitch(&samples, 0.20, 0.29).expect("known carrier");
+    assert!((pitch - 500.).abs() < 0.01 && spread < 1e-5 && periods >= 40);
+    let env = measurements::envelope(&samples, 500., 0.05, 0.30).expect("known envelope");
+    assert!((env["attack_10_to_90_seconds"].as_f64().expect("attack") - 0.04).abs() < 0.003);
+    assert!((env["release_90_to_10_seconds"].as_f64().expect("release") - 0.04).abs() < 0.003);
+    assert!((env["sustain_to_peak"].as_f64().expect("sustain") - 0.5).abs() < 0.03);
+    assert!(
+        env["decay_to_within_10_percent_of_sustain_seconds"]
+            .as_f64()
+            .expect("decay")
+            > 0.04
+    );
+    assert!(
+        env["release_60_db_after_key_off_seconds"]
+            .as_f64()
+            .expect("tail")
+            < 0.06
+    );
+    assert!(measurements::envelope(&samples[..1000], 500., 0.05, 0.30).is_err());
+    assert!(measurements::envelope(&samples, f64::NAN, 0.05, 0.30).is_err());
+    let mut bad = samples;
+    bad[20] = f32::NAN;
+    assert!(measurements::envelope(&bad, 500., 0.05, 0.30).is_err());
 }

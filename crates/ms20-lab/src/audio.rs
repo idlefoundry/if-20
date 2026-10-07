@@ -11,7 +11,7 @@ pub fn validate(plot: &Plot, duration: f64) -> Result<(), String> {
         return Err("invalid transient duration".into());
     }
     let time = plot.get("time").ok_or("missing time vector")?;
-    if time.len() < 4 || time[0] > 2e-6 || *time.last().ok_or("empty time")? < duration - 1e-12 {
+    if time.len() < 4 || time[0] != 0.0 || *time.last().ok_or("empty time")? < duration - 1e-12 {
         return Err("short transient".into());
     }
     if plot.real.len() != plot.names.len() || !plot.complex.is_empty() {

@@ -7,5 +7,7 @@ pub mod netlist;
 pub mod power;
 
 pub mod audio;
+pub mod measurements;
+pub mod note;
 pub mod pitch;
 pub mod voice;

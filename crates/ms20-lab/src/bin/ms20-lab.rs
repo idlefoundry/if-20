@@ -27,6 +27,8 @@ fn execute() -> Result<(), String> {
             print!("{}", netlist::parts_table(&parts)?);
         }
         ["power-netlist"] => print!("{}", power::netlist(power::Setup::default())?),
+        ["note-prefix", out] => ms20_lab::note::prefix(std::path::Path::new(out))?,
+        ["note", out] => ms20_lab::note::execute(std::path::Path::new(out))?,
         ["power"] => {
             let ng = plugin_kit_spice::Ngspice::find().map_err(|e| e.to_string())?;
             let root = std::env::var_os("MS20_POWER_CACHE")
@@ -51,7 +53,7 @@ fn execute() -> Result<(), String> {
                 serde_json::to_string_pretty(&results).map_err(|e| e.to_string())?
             );
         }
-        _ => return Err("usage: ms20-lab parts <section> | power-netlist | power".into()),
+        _ => return Err("usage: ms20-lab parts <section> | power-netlist | power | note <new-out-dir> | note-prefix <new-out-dir>".into()),
     }
     Ok(())
 }
