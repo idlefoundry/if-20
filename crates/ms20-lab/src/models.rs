@@ -49,8 +49,12 @@ pub fn diode(d: &Diode) -> String {
 }
 
 pub fn jfet(j: &Jfet) -> String {
+    let ohmic = j
+        .ohmic()
+        .map(|r| format!(" RD={:e} RS={:e}", r.rd, r.rs))
+        .unwrap_or_default();
     format!(
-        ".model {} NJF (VTO={:e} BETA={:e} LAMBDA={:e} CGS={:e} CGD={:e} PB={:e} IS={:e} TNOM={})\n",
+        ".model {} NJF (VTO={:e} BETA={:e} LAMBDA={:e} CGS={:e} CGD={:e} PB={:e} IS={:e}{ohmic} TNOM={})\n",
         j.name,
         j.vto,
         j.beta,
