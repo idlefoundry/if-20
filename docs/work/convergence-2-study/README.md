@@ -44,3 +44,7 @@ before the final cycle guard and note defaults. `workspace-tests.log` is the fin
 required check on commit `4383121`: 120 pass, zero fail, and the existing slow factory
 re-derivation is ignored. No test skips for a missing ngspice tool. `fmt.log` and
 `clippy.log` retain the final formatting and Clippy results. See `checks.md`.
+
+On 2026-10-07, the launcher alone waited from 18:25:59 to 18:29:43 UTC while
+omarchy's one-minute load exceeded 24. The active simulator continued without a
+pause. The launcher resumed at load 18.38; every comparison stays on omarchy.
