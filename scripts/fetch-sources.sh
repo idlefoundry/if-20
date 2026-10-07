@@ -3,6 +3,10 @@
 # Set MS20_SOURCES to select a cache and MS20_SOURCES_OFFLINE=1 to forbid downloads.
 # Each new download requires the owner's approval through the lead.
 set -uo pipefail
+if (( $# != 0 )); then
+    echo "FAILED unexpected arguments; select the cache with MS20_SOURCES" >&2
+    exit 1
+fi
 here="$(cd "$(dirname "$0")/.." && pwd)" || exit 1
 cache="${MS20_SOURCES:-$HOME/.cache/ms20-sources}"
 manifest="$here/docs/circuit/sources/manifest.tsv"
