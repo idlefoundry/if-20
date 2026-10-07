@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-10-07 05:12.
+Updated 2026-10-07 05:34.
 
 ## The plan
 
@@ -21,8 +21,7 @@ Updated 2026-10-07 05:12.
 
 | Task | Branch | Worktree | PID | Session | State |
 |---|---|---|---|---|---|
-| convergence (`docs/work/convergence.md`) | `w/convergence` | `~/Code/ms20-circuit-w-convergence` | (stopped) | `01a11502-1a33-74d1-8f21-a7b68b1fedcb` | Stopped 05:08: rungs L0 and L1 complete every case (L1 passes every guard); at L2 (reltol 1e-4) the driven low-pass collapses at 231 ms at the keyboard's hold JFET J23. Waits for the 2SK30A card's task |
-| jfet (`docs/work/jfet.md`) | `w/jfet` | `~/Code/ms20-circuit-w-jfet` | 1028745 | `01a115a1-77a8-7332-8404-9aa29e9e3956` | started 05:11 (unit `ms20-w-jfet`): every collapse so far named a 2SK30A (F1, Q5, Q8, J23): characterise J23's, complete the card from its sheet (ohmic resistances, gate junction), test once |
+| convergence (`docs/work/convergence.md`) | `w/convergence` | `~/Code/ms20-circuit-w-convergence` | 1047939 | `01a11502-1a33-74d1-8f21-a7b68b1fedcb` | Merged into main at L2 (05:31). Resumed 05:33 (unit `ms20-w-convergence-11`) with the 2SK30A cards' terminal resistances (D32): the ladder from L2, the choice, its proof at half the step, the preview setting |
 | calibration (`docs/work/calibration.md`) | `w/calibration` | `~/Code/ms20-circuit-w-calibration` | 787898 | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | running since 02:35: both VCOs and the keyboard pass the first adjustment pass; the filters' 500 Hz and the confirming pass next |
 
 Workers run as systemd user services (`systemctl --user status ms20-w-<task>`), `Nice=19` and
@@ -61,6 +60,8 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
   300 CPU s per second of audio (D25); its first WAV sent to the owner.
 - The photocoupler card's floor (D26); `w/esp-comparator`, merged 02:34: the comparator card in
   Norton form, the processor's converter tracking to 8.4 V (D27).
+- `w/convergence` as far as rung L2 (merged 05:31): the plain voice with the modulation VCA plays
+  its note (320 CPU s per second), D28 to D31; `w/jfet` (merged 05:31): D32.
 
 ## Next
 
