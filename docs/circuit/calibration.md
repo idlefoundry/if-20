@@ -30,7 +30,8 @@ track terminals; its fraction is resistance divided by 100 kΩ.
 
 VR2's name is duplicated in the source. Here the VCO1 null track is VR2; the
 VCO2 panel PITCH track is `VR2.PITCH`, as the reviewed transcription records.
-VR18 and VR21 are the panel cutoff tracks, not the filter screws.
+VR20 and VR21 are the panel cutoff tracks, not the filter screws. VR18 is
+the high-pass modulation-depth track.
 
 ## The panels
 
