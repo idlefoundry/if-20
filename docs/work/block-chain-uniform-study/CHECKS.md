@@ -17,6 +17,8 @@ sensitivity and each local envelope's own node and timing budget. Invalid vector
 NaN, missing nodes and bad rates fail. The existing group gate rejects a missing
 ngspice tool, incomplete traces, wrong rails and overly coarse solver steps; the
 cache test corrupts tool, log, vectors and hashes and requires rejection.
+The same cache test validates the recorded-source reader, rejects missing tools,
+changed archived decks, invalid logs and incomplete raw plots, and never reruns them.
 
 The module test
 `third_unexplained_experiment_blocks_launch_and_cached_failure_is_not_counted_twice`

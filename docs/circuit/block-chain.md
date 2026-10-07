@@ -32,6 +32,14 @@ Changing only the replay hash holds the upstream native trace fixed. The origina
 824,699-point mixed replay had 18,768 subnanosecond intervals; that native grid
 is no longer used to drive a group. Its collapse diagnosis is the lead's finding.
 
+The filter and output studies reuse the first study's completed L3 single-VCO
+oscillator trace, after validating its exact archived deck, native vectors, log,
+machine and simulator. It predates the base-current correction and is held fixed
+for every receiving grid and solver comparison; it is not a new final-chain
+source approval. Their control input uses the corrected control model. The
+control-to-oscillator grid study proceeds independently. Archived sources are
+read from the sibling `block-chain-study` cache; no archived simulation is rerun.
+
 ## Loads and local fixtures
 
 Each upstream group retains the following cut model. Its local comparison replaces
@@ -99,7 +107,9 @@ The native pitch fixture collapses at 0.578063 ms, naming keyboard J23, before
 the key release. It reaches neither the comparison window nor an approved load
 model result. Its cause is unknown and it is not retried or changed. The other
 prescribed comparisons continue under the stop ledger. Oscillator replay, audio
-cuts, filter and output ladders and the default note remain in progress.
+cuts, filter and output ladders and the default note remain in progress. The mixer
+load comparison uses the oscillator group's existing tight L3 setting; its load
+cost and the separate convergence residual gap are reported independently.
 
 Current tables are in [convergence.md](convergence.md); compact evidence is in
 `docs/work/block-chain-uniform-study`. A default note, if downstream settings

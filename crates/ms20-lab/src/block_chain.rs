@@ -413,6 +413,57 @@ pub struct Run {
     pub work: PathBuf,
 }
 
+/// Read a completed recorded source without rebuilding it with a new replay
+/// method. This validates archived evidence; it never starts a simulation.
+pub fn load_recorded(ng: &Ngspice, record_path: &Path, root: &Path) -> Result<Run, String> {
+    check_tool(ng)?;
+    let record: Value =
+        serde_json::from_str(&std::fs::read_to_string(record_path).map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string())?;
+    let group: Group =
+        serde_json::from_value(record["group"].clone()).map_err(|e| e.to_string())?;
+    let identity = &record["identity"];
+    if record["status"] != "complete"
+        || identity["machine"] != power::machine()
+        || identity["ngspice"] != ng.version
+    {
+        return Err("recorded source status, machine or ngspice mismatch".into());
+    }
+    let work = root.join(hash(identity.to_string().as_bytes()));
+    let cached: Value = serde_json::from_str(
+        &std::fs::read_to_string(work.join("complete.json")).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())?;
+    if cached != record
+        || hash(&std::fs::read(work.join("circuit.cir")).map_err(|e| e.to_string())?)
+            != record["executable_deck_sha256"]
+                .as_str()
+                .ok_or("missing recorded deck hash")?
+    {
+        return Err("recorded source identity or deck mismatch".into());
+    }
+    let log = std::fs::read_to_string(work.join("ngspice.log")).map_err(|e| e.to_string())?;
+    voice::validate_log(&log)?;
+    convergence::rejected_step_fraction(&note::statistics(&log))?;
+    let plot = read_plot(&work)?;
+    voice::validate_nodes_with_step(
+        &plot,
+        identity["duration_seconds"]
+            .as_f64()
+            .ok_or("recorded source duration")?,
+        identity["solver"]["maximum_step_seconds"]
+            .as_f64()
+            .ok_or("recorded source step")?,
+        &saved(group),
+    )?;
+    Ok(Run {
+        group,
+        plot,
+        record,
+        work,
+    })
+}
+
 pub fn deck(
     group: Group,
     setup: &voice::Setup,

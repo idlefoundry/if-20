@@ -506,6 +506,42 @@ fn load_inputs(session: &mut Session) -> Result<Vec<Run>, String> {
     Ok(vec![control, oscillator])
 }
 
+fn load_filter_inputs(session: &mut Session) -> Result<Vec<Run>, String> {
+    let setup = Case::SingleVco.setup();
+    let control = session.run(
+        "fixed-control-input",
+        Group::Control,
+        &setup,
+        convergence::DURATION,
+        RUNGS[0].options,
+        &[],
+        REPLAY_HZ,
+        None,
+    )?;
+    let archive = session
+        .out
+        .parent()
+        .ok_or("missing study parent")?
+        .join("block-chain-study");
+    let oscillator = load_recorded(
+        &session.ng,
+        &archive.join("L3-oscillators/run.json"),
+        &archive.join("cache"),
+    )?;
+    if oscillator.group != Group::Oscillators || oscillator.record["setup"] != json!(setup) {
+        return Err("recorded oscillator fixture differs from the study setup".into());
+    }
+    readiness(Group::Control, &control.plot, setup.key_on_seconds)?;
+    readiness(Group::Oscillators, &oscillator.plot, setup.key_on_seconds)?;
+    retain(&session.out, "fixed-oscillator-input", &oscillator)?;
+    session.record["runs"]["fixed-oscillator-input"] = json!({"record":oscillator.record,"start_guard":readiness(Group::Oscillators,&oscillator.plot,setup.key_on_seconds)});
+    session.record["fixed_input_origin"] = json!(
+        "First study's completed L3 native oscillator trace, held fixed for the receiving grid and solver comparisons; it predates the base-current correction."
+    );
+    session.checkpoint()?;
+    Ok(vec![control, oscillator])
+}
+
 #[derive(Clone, Copy)]
 struct Choice {
     reference: Option<SolverOptions>,
@@ -680,7 +716,7 @@ fn prove_chosen_grid(
 
 fn group_phase(session: &mut Session, group: Group) -> Result<(), String> {
     let setup = Case::SingleVco.setup();
-    let mut upstream = load_inputs(session)?;
+    let mut upstream = load_filter_inputs(session)?;
     if group == Group::Output {
         let filters = phase_record(session, "filters")?;
         let solver = serde_json::from_value::<SolverOptions>(filters["reference_options"].clone())
@@ -731,12 +767,15 @@ fn local_audio(session: &mut Session) -> Result<(), String> {
     let mut upstream = load_inputs(session)?;
     let inputs = phase_record(session, "inputs")?;
     let rate = inputs["replay_rate_hz"].as_f64().unwrap_or(REPLAY_HZ);
+    // L3 is the oscillator group's chosen tight setting; its separate
+    // convergence residual gap remains explicit, independent of load cost.
+    let oscillator_solver = RUNGS[1].options;
     let model = session.run(
         "mixed-model",
         Group::Oscillators,
         &setup,
         convergence::DURATION,
-        convergence::BASELINE,
+        oscillator_solver,
         &upstream[..1],
         rate,
         None,
@@ -746,7 +785,7 @@ fn local_audio(session: &mut Session) -> Result<(), String> {
         Group::Oscillators,
         &setup,
         convergence::DURATION,
-        convergence::BASELINE,
+        oscillator_solver,
         &upstream[..1],
         rate,
         Some(InputStage::Mixer),

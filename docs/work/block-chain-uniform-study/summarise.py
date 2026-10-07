@@ -110,7 +110,7 @@ for phase in ['inputs', 'filters', 'output']:
         text += table(['Comparison', 'Period error, ppm', 'Envelope error, %', 'Maximum harmonic error, dB', 'Residual, dB', 'D40'], rows)
     else:
         text += 'No completed grid comparison is available.\n\n'
-    for key in ['replay_rate_hz', 'fixed_input_replay_hz', 'fixed_input_grid_proved', 'chosen_grid_proved', 'reference_options', 'preview_options']:
+    for key in ['fixed_input_origin', 'replay_rate_hz', 'fixed_input_replay_hz', 'fixed_input_grid_proved', 'chosen_grid_proved', 'reference_options', 'preview_options']:
         if key in d:
             text += f'{key}: `{json.dumps(d[key])}`.\n\n'
     if 'rungs' in d:

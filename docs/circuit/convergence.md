@@ -31,9 +31,9 @@ The prior oscillator L3 residual of -56.590509 dB remains an explicit reference 
 | local-filter-control | complete | — |
 | control-proof | complete | — |
 | inputs | running | — |
-| filters | Not run | — |
+| filters | running | — |
 | output | Not run | — |
-| local-audio | Not run | — |
+| local-audio | running | — |
 | note | Not run | — |
 
 ## Local cuts and corrected control timing
@@ -55,6 +55,12 @@ It does not reach the comparison window; the two pitch cuts remain unproved.
 
 No completed grid comparison is available.
 
+## Filters replay grid
+
+No completed grid comparison is available.
+
+fixed_input_origin: `"First study's completed L3 native oscillator trace, held fixed for the receiving grid and solver comparisons; it predates the base-current correction."`.
+
 ## Native runs
 
 | Phase | Run | Status | Replay, Hz | Analysis CPU, s | Wall, s | Accepted points | Reached, s |
@@ -67,6 +73,9 @@ No completed grid comparison is available.
 | control-proof | control-L3e | complete | 8000000 | 152.646 | 153.690 | 1202565 | 0.300000000 |
 | control-proof | control-L1-half | complete | 8000000 | 38.851 | 39.151 | 300440 | 0.300000000 |
 | inputs | input-control | complete | 8000000 | 19.560 | 19.721 | 150551 | 0.300000000 |
+| filters | fixed-control-input | complete | 8000000 | 19.560 | 19.721 | 150551 | 0.300000000 |
+| filters | fixed-oscillator-input | complete | — | 226.585 | 227.493 | 1259414 | 0.300000000 |
+| local-audio | fixed-control-input | complete | 8000000 | 19.560 | 19.721 | 150551 | 0.300000000 |
 
 ## Default chain note
 

@@ -374,9 +374,18 @@ fn native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes() {
         assert_eq!(a.record["identity"], b.record["identity"]);
     }
     let work = &first[0].work;
+    let recorded = work.join("complete.json");
+    let loaded = block_chain::load_recorded(&ng, &recorded, dir.path()).expect("recorded source");
+    assert_eq!(loaded.plot.real, first[0].plot.real);
+    let missing = Ngspice {
+        path: dir.path().join("missing"),
+        version: ng.version.clone(),
+    };
+    assert!(block_chain::load_recorded(&missing, &recorded, dir.path()).is_err());
     let path = work.join("circuit.cir");
     let original = std::fs::read(&path).expect("deck");
     std::fs::write(&path, b"changed").expect("corrupt");
+    assert!(block_chain::load_recorded(&ng, &recorded, dir.path()).is_err());
     assert!(
         block_chain::chain(
             &ng,
@@ -391,6 +400,7 @@ fn native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes() {
     let path = work.join("ngspice.log");
     let original = std::fs::read(&path).expect("log");
     std::fs::write(&path, b"Error: corrupt cache").expect("corrupt");
+    assert!(block_chain::load_recorded(&ng, &recorded, dir.path()).is_err());
     assert!(
         block_chain::chain(
             &ng,
@@ -403,6 +413,7 @@ fn native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes() {
     );
     std::fs::write(&path, &original).expect("restore");
     std::fs::write(work.join("plot0.raw"), b"short").expect("corrupt raw");
+    assert!(block_chain::load_recorded(&ng, &recorded, dir.path()).is_err());
     assert!(
         block_chain::chain(
             &ng,
