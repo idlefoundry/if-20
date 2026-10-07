@@ -17,15 +17,18 @@ requires every model from its data sheet and tested against it before anything l
 
 1. **Write the models as typed data** in `crates/ms20-circuit/src/devices.rs`, in the shape of
    `~/Code/808-circuit/crates/tr808-circuit/src/devices.rs` (`Bjt`, `Diode`, `Jfet`, `OpAmp`,
-   `Comparator`, and a CMOS gate type), with the netlist cards written in `crates/ms20-lab`.
+   `Comparator`, and a CMOS gate type), with the netlist cards written in a new
+   `crates/ms20-lab/src/models.rs`.
    Where the TR-808 or the SY-1 (`~/Code/mc-79/crates/mc79/src/devices.rs`) already has a
    data-sheet model of the same part, reuse it and cite it: the uPC4558 (`OA4558`), the
    2SC945 (`Q2SC945`, the VCA's selected transistor), the 2SK30A (the method of `J2SK30AY`, with
    the MS-20's ranks), the 2SC1583 (`Q2SC1583`), the TL08x (`OATL082`), the LM339-class
-   comparator. The rest from the cached sheets in `~/.cache/ms20-sources` (or the archive's
-   `~/.cache/daw-ms20-sources` if the new cache is not there yet): the 2SC1685 (rank S), the
+   comparator. The rest from the cached sheets in `~/.cache/ms20-sources`
+   (`docs/circuit/sources.md` lists them): the 2SC1685 (rank S), the
    2SA564 (rank S), the CA3140, the CD4007UB, CD4011B and CD4069UB at 15 V, the uPC339, the
-   2SK94. Which part sits where is in the archive's `docs/ms20/components.md` and the blocks.
+   2SK94. Which part sits where is in `docs/circuit/carryover.md` ("Device model provenance"),
+   the archive's `docs/ms20/components.md` and the archive's blocks
+   (`~/Code/ms20-reference/crates/daw-ms20-lab/src/devices.rs`, `logic.rs` and the block files).
 2. **Drop the behavioural power-on functions** (`MS_OP_ACTIVE`, `MS_COMP_ACTIVE` and the like):
    the voice runs from ideal rails and the parts are always powered.
 3. **A test per model** (`crates/ms20-lab/tests/devices.rs`) that measures in ngspice each
@@ -43,28 +46,25 @@ requires every model from its data sheet and tested against it before anything l
    each wanted file with its URL, size and why in your report, and model them meanwhile as
    generic parts of their kind, marked GS and low confidence. The Korg35's reverse-mode
    behaviour (its "BR4") is a separate question; keep the archive's value and mark it assumed.
-6. **The blocks use the new models**; each block's convergence test still passes; then measure
-   the peak currents of the VCOs' reset transistors (the archive saw 0.55 A and 0.26 A against
-   ratings of 100 and 200 mA, `docs/ms20/review.md` lines 888 to 890) and say whether they come
-   from the circuit as drawn or from a model.
+6. **Leave `crates/ms20-lab/src/blocks/` alone.** Another worker is porting the voice's blocks
+   there right now; switching the blocks to your models is the next task, after both branches
+   are merged. Your tests build their own small test circuits from your cards.
 
 ## Don't touch
 
-`docs/decisions.md`, `docs/work/STATUS.md` (the lead's), any part's value or connection in the
-blocks, `main`, any other branch, any remote, `~/Code/ms20-reference` (read only), other
+`docs/decisions.md`, `docs/work/STATUS.md` (the lead's), `crates/ms20-lab/src/blocks/`, `main`, any other branch, any remote, `~/Code/ms20-reference` (read only), other
 repositories, the machine's settings, other agents' processes. No push, no merge, no download.
 
 ## Done when
 
-- Every device in the voice's blocks has a model from `crates/ms20-circuit/src/devices.rs`, and
-  `docs/circuit/components.md` lists it with its provenance and confidence.
+- Every device the voice's blocks use has a model in `crates/ms20-circuit/src/devices.rs` with
+  its card in `crates/ms20-lab/src/models.rs`, and `docs/circuit/components.md` lists it with
+  its provenance and confidence.
 - `REQUIRE_NGSPICE=1 cargo test -p ms20-lab --test devices` passes, one named test per model's
   figures, each failing if its figure leaves the sheet's limits.
-- The blocks' convergence tests pass with the new models.
 - `cargo fmt --all -- --check` and `cargo clippy --workspace --all-targets -- -D warnings` pass.
 - `docs/work/devices-report.md`: at most 40 lines of plain prose: what was done, the evidence,
-  the models that miss their sheets and why, the data sheets wanted, the reset transistors'
-  currents, and the commits.
+  the models that miss their sheets and why, the data sheets wanted, and the commits.
 
 Commit as you go on your branch, `w/devices`; nothing left uncommitted at the end.
 
