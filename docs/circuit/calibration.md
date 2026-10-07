@@ -8,11 +8,54 @@ hash are in [sources/manifest.tsv](sources/manifest.tsv); no file was downloaded
 The TR-808's calibration record and decision D14 provide the method precedent.
 
 D37 distinguishes the 8-foot and keyboard adjustments from the other-scale
-checks. This run adopts the lead's joint pitch solution, repeats the low-pass
-filter with D35's R169 4.3k, and repeats the complete procedure until no screw
-moves. Its 500.912573 Hz reading already meets the 1 Hz bound without moving
-VR8. The final measurements are below. The earlier operating-point blocker
-and scale search are retained as history at the end.
+checks. The D35/D37 measurements below precede D38 and are historical. The
+attempt to confirm them after D38 fails the shared previous-note guard before
+an adjustment reading is accepted. The adopted constants remain in place,
+but their pitch, keyboard, filter and scale results are not confirmed on D38.
+
+## Confirmation after D38
+
+The code is `1db0644e9bd5d7b4ea98e327cbb2ef94dd43acdf`, including D38's
+generic transistor resistances, D39 and D40. Runs were made on omarchy with
+ngspice 47, Gear order 2, default tolerances and the lab's 2 µs maximum step.
+The ordered manual procedure started from `Trims::FACTORY`. Its initial VCO1
+C-1 and C-4 runs completed their native transients, but
+`measurements::readiness` rejected their previous-note periods. It ended with
+no adjustment and an unchanged candidate. A separate initial confirmation
+likewise rejected all four VCO1 notes. These are failures before the requested
+key press, not measured errors of those requested pitches.
+
+Both quantities below must be at most 0.1 percent over the final ten previous-
+note cycles. The shared guard tests both VCOs; it reports VCO1's failure first.
+
+| Requested key, VCO1 at 8 feet | Previous-note VCO1 maximum period deviation from its mean | Maximum adjacent-cycle change | Guard |
+|---|---|---|---|
+| C-1. | 0.124482 percent. | 0.141916 percent. | Each ≤0.1 percent; failed. |
+| C-2. | 0.112884 percent. | 0.166929 percent. | Each ≤0.1 percent; failed. |
+| C-3. | 0.102557 percent. | 0.153516 percent. | Each ≤0.1 percent; failed. |
+| C-4. | 0.090037 percent. | 0.137597 percent. | Each ≤0.1 percent; failed. |
+
+In the saved C-2 note, the held keyboard voltage spans 4.190623063 to
+4.190628122 V between release and the requested press, a 5.059 µV range.
+VCO1 has an earlier qualifying ten-cycle window, ending at 39.657 ms, but
+fails its final window. VCO2 has no qualifying ten-cycle window; its final
+period deviation is 0.269794 percent and adjacent-cycle change is
+0.351904 percent. This observation does not identify the cause of the jitter
+or justify changing the wait, solver or guard. No extra diagnostic simulation
+or tolerance change was made.
+
+Consequently there are no accepted D38 readings against the eight 8-foot
+±2-cent targets, three ±0.1-percent keyboard halvings or two 500 Hz ±1 Hz
+filter targets. No new screw positions can be adopted from this attempt.
+Step 7-2e was not reached; its ±10-cent scale checks remain unconfirmed on
+D38, rather than inheriting the historical numbers below. Neither a tracking
+miss nor insufficient screw travel has been established on D38.
+
+The native notes and logs are under `target/calibration-d38/cache`.
+`target/calibration-d38-initial-check.log` records the four failures, and
+`target/calibration-d38-sequence/result.json` records the failed ordered
+procedure and its unchanged starting and candidate positions. The read-only
+trace analysis is `target/calibration-d38/startup-finding.json`.
 
 ## Screws and electrical fractions
 
@@ -170,7 +213,7 @@ ripple is 0.255 mV peak to peak, with +15.002 V and -15.003 V outputs at the
 documented proxy loads, 50 and 60 Hz, and both readings of C23. No supply
 simulation is inserted into the voice.
 
-## Adopted adjustments, with D35 and D37
+## Historical adopted adjustments, with D35 and D37
 
 The confirming pass started from the lead's supplied joint solution and took 1 whole pass. No position moved. D35 makes R169 4.3k, so the full-sustain low-pass reading is already within 500 Hz ±1 Hz at its previous VR8 position; the numerical procedure therefore leaves it there. Both filter screws remain at their prior electrical fractions. All runs use omarchy and ngspice 47.
 
@@ -225,7 +268,7 @@ The independent derivation starts at electrical midpoints. Its endpoint and keyb
 
 The comparison is a complete voice replay, rather than an isolated device measurement. Both filters were rechecked during the unchanged confirming pass. The native notes, logs, measured cycles and period spreads are retained under `target/calibration-d37/cache`; the procedure record is `target/calibration-d37-findings/result.json`.
 
-## Step 7-2e, the scale checks
+## Historical step 7-2e, the scale checks before D38
 
 D37 makes these findings independent of calibration acceptance. Each measured C is listed beside the procedure’s 10-cent check. VCO2 offers 16, 8, 4 and 2 feet, rather than VCO1’s 32, 16, 8 and 4 feet. The same check is applied at every available position. No circuit part or card is changed to fit these results.
 
@@ -264,7 +307,7 @@ D37 makes these findings independent of calibration acceptance. Each measured C 
 | VCO2. | 2 feet. | C-3. | 2093.004522 Hz. | 2090.309368 Hz. | -2.230740 cents. | ±10 cents. | Inside. |
 | VCO2. | 2 feet. | C-4. | 4186.009045 Hz. | 4178.133051 Hz. | -3.260392 cents. | ±10 cents. | Unsteady mean; not accepted. |
 
-Of the 31 steady scale readings, 1 is outside ten cents; the remaining scale reading is an unsteady finding. The largest magnitude is +10.408412 cents at VCO1, 32 feet, C-1. These are tracking findings at the adjusted 8-foot settings and the current device cards. Their physical or model cause is not established by this calibration; they do not prove a transcription error or insufficient screw travel. The lead can carry them into the checks table.
+Of the 31 steady scale readings, 1 is outside ten cents; the remaining scale reading is an unsteady finding. The largest magnitude is +10.408412 cents at VCO1, 32 feet, C-1. These are historical tracking findings at the adjusted 8-foot settings and the cards before D38. Their physical or model cause is not established by this calibration; they do not prove a transcription error or insufficient screw travel. The lead can carry them into the checks table with that provenance.
 
 The original 1200 CPU-second allowance interrupted VCO2’s highest 2-foot C before transient completion. That note was repeated with a 3600 CPU-second allowance through the same shared runner. The deck, solver settings, output window and all physical gates are unchanged. An incomplete note cannot become a cache hit.
 
@@ -272,11 +315,34 @@ VCO2, 2 feet, C-4 has a diagnostic mean of 4178.133051 Hz (-3.260392 cents), but
 
 ## Independent re-derivation and checks
 
-`factory_adjustments_are_rederived_and_match_stored_trims` starts from `Trims::MIDPOINT`, runs the manual’s ordered adjustments and requires a confirming pass with no position moved. Derived and stored positions each meet exactly the adjustment targets: every 8-foot C within 2 cents, each successive keyboard half within 0.1 percent, and both filters within 1 Hz of 500 Hz. These tolerance intervals admit multiple positions; no extra equality of their errors or track fractions is imposed. Other scales are measured and reported, with numerical misses retained as findings. Invalid data, incomplete notes, missing tools and rejected homotopy still fail.
+`factory_adjustments_are_rederived_and_match_stored_trims` starts from `Trims::MIDPOINT`, runs the manual’s ordered adjustments and requires a confirming pass with no position moved. It requires derived and stored positions each to meet exactly the adjustment targets: every 8-foot C within 2 cents, each successive keyboard half within 0.1 percent, and both filters within 1 Hz of 500 Hz. These tolerance intervals admit multiple positions; no extra equality of their errors or track fractions is imposed. Other scales are measured and reported, with numerical misses retained as findings. Invalid data, incomplete notes, missing tools and rejected homotopy still fail.
 
-The final ignored re-derivation is still running. The earlier attempt continues to supply completed notes to its shared cache; its former assertion on scale steadiness is superseded by D37. The CPU-limited attempt was interrupted and retained separately.
+Omarchy's 11:58 reboot interrupted the former D35/D37 ignored re-derivation mid-solve; it never produced a passing result. Its completed notes remain in the historical cache, and its former assertion on scale steadiness is superseded by D37. The earlier CPU-limited attempt was interrupted and retained separately.
 
-The required debug workspace suite passes 112 tests with one ignored. Its output is `target/calibration-d37-workspace-final-tests.log`. Formatting and Clippy pass. `factory_targets_require_every_adjustment_and_reject_nonfinite_or_outside_readings` enforces the complete adjustment set and its bounds; `voice_uses_factory_trims_without_archive_overrides` enforces the default handoff. `scale_statistics_report_jitter_but_adjustments_reject_it_and_both_reject_bad_data` enforces diagnostic reporting without weakening adjustment steadiness or accepting nonfinite and short traces. The existing period, serialized-time, tool and shared voice tests enforce their measurement gates.
+The D38 ignored test was run once to its end on omarchy on 2026-10-07. Its
+one-minute load was 4.54 at launch, below the user's Windows threshold of 24.
+It started from `Trims::MIDPOINT` and failed after 551.95 seconds, exit 101,
+before the first adjustment. Both initial VCO1 endpoint notes report
+`vco1_ramp never meets the ten-cycle 0.1 percent limit`. The final test output
+is `FAILED. 0 passed; 1 failed; 0 ignored; 10 filtered out`. Its unchanged
+midpoint candidate and failure are in `target/calibration-d38-test/result.json`;
+the log is `target/calibration-d38-rederive-test.log`. This is a completed
+failing test, not an interrupted solve or a passing re-derivation. Its native
+notes share only the new D38 cache; no pre-D38 note is reused.
+
+The exact test invocation, with `REQUIRE_NGSPICE=1`, four Cargo jobs, the
+worktree's own target directory and idle I/O, was
+`cargo test --offline -p ms20-lab --test calibration factory_adjustments_are_rederived_and_match_stored_trims -- --ignored --exact --nocapture`.
+
+On the same D38 code, `REQUIRE_NGSPICE=1 cargo test --offline --workspace`
+passes 117 tests, with no failures and one ignored test by default, exit 0.
+The explicitly run ignored test's failure above is separate from that result.
+The workspace log is `target/calibration-d38-workspace-tests.log`.
+`cargo fmt --all -- --check` and
+`cargo clippy --offline --workspace --all-targets -- -D warnings` also pass.
+All checks ran on omarchy; no missing-tool skip was accepted.
+
+The D35/D37 debug workspace suite passed 112 tests with one ignored; its output is `target/calibration-d37-workspace-final-tests.log`. Those results precede D38. `factory_targets_require_every_adjustment_and_reject_nonfinite_or_outside_readings` enforces the complete adjustment set and its bounds; `voice_uses_factory_trims_without_archive_overrides` enforces the default handoff. `scale_statistics_report_jitter_but_adjustments_reject_it_and_both_reject_bad_data` enforces diagnostic reporting without weakening adjustment steadiness or accepting nonfinite and short traces. The existing period, serialized-time, tool and shared voice tests enforce their measurement gates.
 
 ## Earlier blockers
 

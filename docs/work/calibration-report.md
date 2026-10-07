@@ -1,35 +1,39 @@
-The lead's D37 and D35 are merged into w/calibration.
-R169 is 4.3k; EG2 reaches full sustain. No section part or card was edited here.
-The approved joint screws are Trims::FACTORY and the voice's defaults.
-All archive trim overrides are removed; six unrelated screws remain at midpoint.
-The confirming manual sequence takes one whole pass with no screw movement.
-All eight 8-foot Cs pass two cents; the largest error is +1.508085 cents.
-The largest successive keyboard half error is 0.062491 percent, below 0.1 percent.
-High-pass is 500.354657 Hz. Low-pass is 500.912573 Hz, below the 1 Hz error bound.
-VR8 therefore stays at 0.38037253712937785; D35 changes its reading by -0.460069 Hz.
-High-pass changes by +0.319681 Hz from its revised-card replay.
+The D38 confirmation is blocked by shared previous-note readiness.
+The tested code is 1db0644e9bd5d7b4ea98e327cbb2ef94dd43acdf, with D39 and D40.
+All new files were made on omarchy with ngspice 47 through the kit's slots.
+Gear order 2, default tolerances and the lab's 2 us maximum step were used.
+Heavy work ran at nice 19, idle I/O, four Cargo jobs and this worktree's target.
+No solver, card, section part, startup wait or measurement guard was changed.
 
-Every C at every available scale is tabulated beside ten cents in calibration.md.
-Of 31 steady readings, 30 pass and VCO1's 32-foot C-1 is +10.408412 cents.
-VCO2's 2-foot C-4 has an unsteady mean of -3.260392 cents, not an accepted pitch.
-Its period spread is 0.159526 percent; the saved VCO2 ramp also varies.
-Both are findings for the lead's checks table; their physical cause is unknown.
-No extra tuning target or looser measurement tolerance was introduced.
+The manual sequence started from Trims::FACTORY and ended before any screw moved.
+Initial VCO1 C-1 and C-4 native notes completed but failed shared readiness.
+An initial confirming measurement rejected all four VCO1 Cs at the same gate.
+Their previous-note period deviations were 0.124482, 0.112884, 0.102557
+and 0.090037 percent; adjacent changes were 0.141916, 0.166929, 0.153516
+and 0.137597 percent. Both quantities must be at most 0.1 percent.
+The C-2 note's held keyboard voltage spans only 5.059 microvolts.
+VCO1 has an early qualifying window but fails its final window.
+VCO2 has no qualifying window; its final deviations are 0.269794 and 0.351904 percent.
+The jitter's cause is unknown. No further diagnostic simulation was added.
 
-Every run uses the lab's shared D28 start, D31 gate and current solver.
-The highest scale note exceeded 1200 CPU seconds and completed with 3600 allowed.
-The CPU-limited test attempt was interrupted; its output is retained separately.
-The next attempt supplies completed notes to the final ignored test's cache.
-Its former scale-steadiness assertion is replaced by reporting under D37.
-The final ignored re-derivation is still running from electrical midpoints.
-It checks exactly the eight 8-foot Cs, three halves and two filters.
-Scale steadiness is reported; short, nonfinite and invalid native notes fail.
-Ten ordinary calibration tests and all 112 debug workspace tests pass.
-Formatting and Clippy pass. The workspace has one slow test ignored by default.
+The eight 8-foot targets, three keyboard halves and both filters are unconfirmed.
+Step 7-2e was not reached; its ten-cent scale checks have no accepted D38 result.
+Factory constants remain unchanged because no valid adjustment can be derived.
+Calibration.md marks all earlier pitch, filter and scale tables as pre-D38 history.
+The reboot interrupted the former slow test; no passing result was claimed.
 
-All files are made on omarchy at nice 19 and idle I/O through the kit's slots.
-Native notes are under target/calibration-d37/cache, with the confirming record
-in target/calibration-d37-findings/result.json and final test output in
-target/calibration-d37-rederive-final-test.log. No lead-owned document was edited.
-For the circuit-plugin skill: distinguish adjustment targets from later checks,
-and retain a check's unsteady measurement as a finding without accepting it.
+The midpoint re-derivation ran once to its end: FAILED, 0 passed, 1 failed,
+10 filtered out, exit 101, after 551.95 seconds on omarchy.
+Its launch load was 4.54, below the requested Windows threshold of 24.
+Both VCO1 endpoints fail: vco1_ramp never meets the ten-cycle 0.1 percent limit.
+Its candidate remains at midpoints, with no adjustment or scale finding.
+The ignored test's adjustment assertions and diagnostic scale reporting are unchanged.
+Formatting and Clippy pass; all ten ordinary calibration tests pass.
+REQUIRE_NGSPICE=1 debug workspace tests pass: 117 passed, 0 failed, 1 ignored.
+
+Factory failure is target/calibration-d38-sequence/result.json; midpoint failure is
+target/calibration-d38-test/result.json and target/calibration-d38-rederive-test.log.
+Native notes and startup-finding.json are under target/calibration-d38.
+Proposal: include this Factory panel in the lead's convergence cases before a remedy.
+For the circuit-plugin skill: a complete native transient can still fail readiness;
+retain that failure and provenance rather than accepting old-card calibration numbers.
