@@ -243,49 +243,7 @@ pub fn execute(out: &Path) -> Result<(), String> {
         if ready >= setup.key_on_seconds {
             return Err("key pressed before both startup conditions were met".into());
         }
-        let samples = audio::from_plot(&plot, "signal_output", duration)?;
-        let start = setup.key_on_seconds + 0.2;
-        let end = setup.key_on_seconds + 0.45;
-        let (hz, spread, periods) = audio::pitch(&samples, start, end)?;
-        summary["output_pitch"] = json!({"frequency_hz":hz,"maximum_relative_period_spread":spread,"periods":periods,"window_seconds":[start,end],"method":"rising local-mean crossings; beating from two VCOs can vary the periods"});
-        for node in ["vco1_ramp", "vco2_ramp"] {
-            summary[node] = measurements::ramp_pitch(&plot, node, start, end)?;
-        }
-        let frequency = summary["vco1_ramp"]["frequency_hz"]
-            .as_f64()
-            .ok_or("missing VCO pitch")?;
-        let envelope = measurements::envelope(
-            &samples,
-            frequency,
-            setup.key_on_seconds,
-            setup.key_on_seconds + setup.key_duration_seconds,
-        )?;
-        let end = envelope["export_end_seconds"]
-            .as_f64()
-            .unwrap_or(duration)
-            .min(duration);
-        let frames = (end * f64::from(audio::RATE)).ceil() as usize;
-        let samples = &samples[..frames.min(samples.len())];
-        let (mut listening, dc) = audio::remove_dc(samples)?;
-        let fade = (0.005 * f64::from(audio::RATE)) as usize;
-        let count = listening.len();
-        for (i, sample) in listening.iter_mut().enumerate() {
-            let gain = (i as f64 / fade as f64)
-                .min((count - 1 - i) as f64 / fade as f64)
-                .min(1.);
-            *sample *= gain as f32;
-        }
-        audio::write_wav(&out.join("voice.wav"), samples)?;
-        audio::write_wav(&out.join("voice-listen.wav"), &listening)?;
-        summary["envelope"] = envelope;
-        summary["exported_frames"] = json!(samples.len());
-        summary["exported_duration_seconds"] = json!(samples.len() as f64 / f64::from(audio::RATE));
-        summary["dc_removed_volts"] = json!(dc);
-        summary["listening_fade_seconds"] = json!(0.005);
-        summary["audio_format"] = json!({"sample_rate_hz":audio::RATE,"sample_type":"32-bit IEEE float","channels":1,"volts_per_sample_unit":1,"normalisation":false});
-        summary["archive_trims_intended"] = json!(
-            "Isolated factory candidates: keyboard octave ratios and null, VCO C3 to C6 at 1 to 8 V in 8-foot range, filters 500 Hz at cutoff 0.5 and peak 1. Concert C was an archive convention. These trims have not been recalibrated with these device models."
-        );
+        export_audio(&plot, &setup, duration, &out, &mut summary)?;
         Ok(())
     })();
     summary["status"] = json!(if result.is_ok() { "complete" } else { "failed" });
@@ -295,6 +253,91 @@ pub fn execute(out: &Path) -> Result<(), String> {
     write_json(&out.join("note.json"), &summary)?;
     write_timing(&out.join("timing.md"), &summary)?;
     result
+}
+
+fn export_audio(
+    plot: &Plot,
+    setup: &voice::Setup,
+    duration: f64,
+    out: &Path,
+    summary: &mut Value,
+) -> Result<(), String> {
+    let samples = audio::from_plot(plot, "signal_output", duration)?;
+    let start = setup.key_on_seconds + 0.2;
+    let end = setup.key_on_seconds + 0.45;
+    let (cross_hz, spread, cross_periods) = audio::pitch(&samples, start, end)?;
+    summary["mean_crossing_diagnostic"] = json!({"frequency_hz":cross_hz,"maximum_relative_period_spread":spread,"periods":cross_periods,"accepted_as_pitch":false});
+    let (hz, correlation, periods) = audio::periodic_pitch(&samples, start, end)?;
+    summary["output_pitch"] = json!({"frequency_hz":hz,"normalised_correlation":correlation,"periods":periods,"window_seconds":[start,end],"method":"shortest strong normalised autocorrelation peak, with parabolic interpolation; two VCO pitches are also measured separately"});
+    for node in ["vco1_ramp", "vco2_ramp"] {
+        summary[node] = measurements::ramp_pitch(plot, node, start, end)?;
+    }
+    let frequency = summary["vco1_ramp"]["frequency_hz"]
+        .as_f64()
+        .ok_or("missing VCO pitch")?;
+    let envelope = measurements::envelope(
+        &samples,
+        frequency,
+        setup.key_on_seconds,
+        setup.key_on_seconds + setup.key_duration_seconds,
+    )?;
+    let end = envelope["export_end_seconds"]
+        .as_f64()
+        .unwrap_or(duration)
+        .min(duration);
+    let frames = (end * f64::from(audio::RATE)).ceil() as usize;
+    let samples = &samples[..frames.min(samples.len())];
+    let (mut listening, dc) = audio::remove_dc(samples)?;
+    let fade = (0.005 * f64::from(audio::RATE)) as usize;
+    let count = listening.len();
+    for (i, sample) in listening.iter_mut().enumerate() {
+        let gain = (i as f64 / fade as f64)
+            .min((count - 1 - i) as f64 / fade as f64)
+            .min(1.);
+        *sample *= gain as f32;
+    }
+    audio::write_wav(&out.join("voice.wav"), samples)?;
+    audio::write_wav(&out.join("voice-listen.wav"), &listening)?;
+    summary["envelope"] = envelope;
+    summary["exported_frames"] = json!(samples.len());
+    summary["exported_duration_seconds"] = json!(samples.len() as f64 / f64::from(audio::RATE));
+    summary["dc_removed_volts"] = json!(dc);
+    summary["listening_fade_seconds"] = json!(0.005);
+    summary["audio_format"] = json!({"sample_rate_hz":audio::RATE,"sample_type":"32-bit IEEE float","channels":1,"volts_per_sample_unit":1,"normalisation":false});
+    summary["archive_trims_intended"] = json!(
+        "Isolated factory candidates: keyboard octave ratios and null, VCO C3 to C6 at 1 to 8 V in 8-foot range, filters 500 Hz at cutoff 0.5 and peak 1. Concert C was an archive convention. These trims have not been recalibrated with these device models."
+    );
+    summary["machine"] = summary["runs"][0]["machine"].clone();
+    summary["ngspice"] = summary["runs"][0]["ngspice"].clone();
+    Ok(())
+}
+
+/// Reanalyse a retained native run without starting another simulation.
+pub fn analyse(out: &Path) -> Result<(), String> {
+    let path = out.join("note.json");
+    let mut summary: Value =
+        serde_json::from_str(&std::fs::read_to_string(&path).map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string())?;
+    let setup: voice::Setup =
+        serde_json::from_value(summary["setup"].clone()).map_err(|e| e.to_string())?;
+    let duration = summary["runs"]
+        .as_array()
+        .and_then(|r| r.last())
+        .and_then(|r| r["duration_seconds"].as_f64())
+        .ok_or("missing full run duration")?;
+    let plots = plugin_kit_spice::parse_raw(
+        &std::fs::read(out.join("full/plot0.raw")).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())?;
+    if plots.len() != 1 {
+        return Err("missing full transient".into());
+    }
+    voice::validate(&plots[0], duration)?;
+    export_audio(&plots[0], &setup, duration, out, &mut summary)?;
+    summary["analysis_commit"] = json!(command("git", &["rev-parse", "HEAD"])?);
+    summary["analysis_created_utc"] = json!(command("date", &["-u", "+%Y-%m-%dT%H:%M:%SZ"])?);
+    write_json(&path, &summary)?;
+    write_timing(&out.join("timing.md"), &summary)
 }
 
 fn write_timing(path: &Path, summary: &Value) -> Result<(), String> {

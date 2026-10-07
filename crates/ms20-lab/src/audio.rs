@@ -171,3 +171,83 @@ pub fn pitch(samples: &[f32], start: f64, end: f64) -> Result<(f64, f64, usize),
     }
     Ok((1.0 / period, spread, periods.len()))
 }
+
+/// Normalised autocorrelation over 40 to 5000 Hz. Select the shortest strong
+/// local peak, rather than counting extra mean crossings in a complex wave.
+/// A parabolic fit locates the peak between samples. This measures one output
+/// period estimate; two detuned oscillators need their separate ramp pitches too.
+pub fn periodic_pitch(samples: &[f32], start: f64, end: f64) -> Result<(f64, f64, usize), String> {
+    if !start.is_finite()
+        || !end.is_finite()
+        || start < 0.
+        || end <= start
+        || samples.iter().any(|v| !v.is_finite())
+    {
+        return Err("invalid periodic pitch input".into());
+    }
+    let rate = f64::from(RATE);
+    let first = (start * rate).ceil() as usize;
+    let last = (end * rate).floor() as usize;
+    let input = samples
+        .get(first..last)
+        .ok_or("short periodic pitch input")?;
+    if input.len() < (0.05 * rate) as usize {
+        return Err("short periodic pitch window".into());
+    }
+    let mean = input.iter().map(|v| f64::from(*v)).sum::<f64>() / input.len() as f64;
+    let y: Vec<_> = input.iter().map(|v| f64::from(*v) - mean).collect();
+    let mut energy = vec![0.];
+    for v in &y {
+        energy.push(energy.last().ok_or("energy")? + v * v);
+    }
+    let total = *energy.last().ok_or("empty energy")?;
+    if !total.is_finite() || total / (input.len() as f64) < 1e-18 {
+        return Err("silent periodic pitch input".into());
+    }
+    let low = (rate / 5000.).ceil() as usize;
+    let high = ((rate / 40.).floor() as usize).min(input.len() / 5);
+    let mut correlation = vec![0.; high + 2];
+    for (lag, c) in correlation.iter_mut().enumerate().skip(low - 1) {
+        let n = y.len() - lag;
+        let dot = y[..n]
+            .iter()
+            .zip(&y[lag..])
+            .map(|(a, b)| a * b)
+            .sum::<f64>();
+        let denom = (energy[n] * (total - energy[lag])).sqrt();
+        if !denom.is_finite() || denom <= 0. {
+            return Err("invalid pitch correlation energy".into());
+        }
+        *c = dot / denom;
+        if !c.is_finite() {
+            return Err("non-finite pitch correlation".into());
+        }
+    }
+    let peaks: Vec<_> = (low..=high)
+        .filter(|i| correlation[*i] >= correlation[*i - 1] && correlation[*i] > correlation[*i + 1])
+        .collect();
+    let strongest = peaks
+        .iter()
+        .map(|i| correlation[*i])
+        .fold(f64::NEG_INFINITY, f64::max);
+    if strongest < 0.9 {
+        return Err("output has no strong periodic correlation".into());
+    }
+    let index = *peaks
+        .iter()
+        .find(|i| correlation[**i] >= strongest * 0.98)
+        .ok_or("missing periodic pitch peak")?;
+    let left = correlation[index - 1];
+    let center = correlation[index];
+    let right = correlation[index + 1];
+    let offset = 0.5 * (left - right) / (left - 2. * center + right);
+    let period = index as f64 + offset;
+    if !period.is_finite() || period <= 0. || offset.abs() > 0.5 {
+        return Err("invalid pitch peak interpolation".into());
+    }
+    Ok((
+        rate / period,
+        center,
+        (input.len() as f64 / period).floor() as usize,
+    ))
+}

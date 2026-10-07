@@ -247,6 +247,9 @@ fn output_pitch_and_envelope_recover_a_known_modulated_carrier() {
         .collect();
     let (pitch, spread, periods) = audio::pitch(&samples, 0.20, 0.29).expect("known carrier");
     assert!((pitch - 500.).abs() < 0.01 && spread < 1e-5 && periods >= 40);
+    let (periodic, correlation, cycles) =
+        audio::periodic_pitch(&samples, 0.20, 0.29).expect("periodic carrier");
+    assert!((periodic - 500.).abs() < 0.01 && correlation > 0.99 && cycles >= 40);
     let env = measurements::envelope(&samples, 500., 0.05, 0.30).expect("known envelope");
     assert!((env["attack_10_to_90_seconds"].as_f64().expect("attack") - 0.04).abs() < 0.003);
     assert!((env["release_90_to_10_seconds"].as_f64().expect("release") - 0.04).abs() < 0.003);
@@ -268,4 +271,23 @@ fn output_pitch_and_envelope_recover_a_known_modulated_carrier() {
     let mut bad = samples;
     bad[20] = f32::NAN;
     assert!(measurements::envelope(&bad, 500., 0.05, 0.30).is_err());
+}
+
+#[test]
+fn periodic_pitch_recovers_a_complex_wave_with_extra_mean_crossings() {
+    let rate = f64::from(audio::RATE);
+    let y: Vec<_> = (0..24_000)
+        .map(|i| {
+            let p = 2. * std::f64::consts::PI * 550. * f64::from(i) / rate;
+            (p.sin() + 1.2 * (2. * p).sin() + 0.8 * (3. * p).sin()) as f32
+        })
+        .collect();
+    let (hz, confidence, cycles) = audio::periodic_pitch(&y, 0., 0.25).expect("complex wave");
+    assert!((hz - 550.).abs() < 0.5 && confidence > 0.99 && cycles >= 130);
+    assert!((audio::pitch(&y, 0., 0.25).expect("mean crossings").0 - 550.).abs() > 100.);
+    assert!(audio::periodic_pitch(&y, 0., 0.3).is_err());
+    assert!(audio::periodic_pitch(&[0.; 24_000], 0., 0.25).is_err());
+    let mut bad = y;
+    bad[30] = f32::NAN;
+    assert!(audio::periodic_pitch(&bad, 0., 0.25).is_err());
 }
