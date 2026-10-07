@@ -24,3 +24,9 @@ it. Decisions are in `docs/decisions.md`; the open readings of the drawings are 
 | A16 | **The keyboard's IC1 is powered from +15 V and ground** (pins 14 and 7); the drawing doesn't show its supply. | With board evidence. |
 | A17 | **Q23 in the keyboard's hold circuit has its drain on the key channel and its source on the storage node.** | With its physical pins. |
 | A18 | **The sections' short tests start from 1 ms of settling, with 1 uA current kicks into the timing capacitors after t = 0 and no `.ic`**; the modulation generator and EG1 are absent from the pitch side's bench. These are test conditions, not the reference's. | Replace them with the note's and the calibration's conditions before a reference is claimed. |
+| A19 | **The volume track is 10kA**, inferred from the parts list's single "printed 10KA" entry; the drawing prints no value. | With original-unit or board evidence. |
+| A20 | **Q19 (the VCA) takes the reviewed Green/Blue branch (R124 1M) by default**; its 2SC945 card is not fitted to that colour rank. | At calibration, or with selected-device measurements. |
+| A21 | **The modulation generator's Q17 and Q18 are 2SK30A O**, with inferred drain and source; the rank is inferred from counts. | With board evidence and a real unit's rate and shape ranges. |
+| A22 | **R42 and R47 end at ideal virtual grounds** (D17), without IC5's finite input impedance. | When the output's impedance or loading is checked. |
+| A23 | **IC23 (EG) is powered from +15 V and ground** (pins 14 and 7), inferred. | With board evidence. |
+| A24 | **The modulation generator's short bench starts it with a 1 uA kick into its integrator** after 1.02 ms (10 us edges and plateau); a test condition like A18. | Before a reference: the note's own settling. |
