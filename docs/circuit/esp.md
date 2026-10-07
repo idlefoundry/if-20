@@ -311,7 +311,8 @@ window, beside the two edges a followed input cycle should produce.
 | 1150 | 8.393006606 | 8.383042236 / 8.403555552 | 7.298267 | 230 / 230 | 0 to 8.4 V |
 
 At 10.5 Hz the filtered negative peak is -65.736 mV, above IC2.a's reached
-negative threshold of about -67.359 mV. It cannot complete crossings, and
+nominal resistor-feedback threshold of about -67.359 mV. The card's bias
+and smooth decision also affect the transition. It cannot complete crossings, and
 there are no timing pulses. At 10.6 Hz the negative peak is -67.616 mV;
 IC2.a follows at 10.599995 Hz and produces all six expected pulses. This
 brackets the lowest following frequency at these controls to 10.5..10.6 Hz.
@@ -338,7 +339,7 @@ range and are not inferred from this table.
 `esp_converter_tracks_from_the_hysteresis_boundary_to_the_manual_cv_range`
 checks all seven points, the lower loss and its hysteresis cause, the detected
 input frequency, each literal timing-pulse count, positive monotonic means,
-the 2:1 relation, the declared through-1-kHz slope budget and coverage of
+the 2:1 relation, the declared slope budget through 1 kHz and coverage of
 at least 99% of the manual's voltage range. It also enforces the 1 mV
 settling bound. `esp_measurements_fail_on_missing_tool_and_invalid_tones`
 covers the new fixture; the existing transient guard mutations cover NaN,
