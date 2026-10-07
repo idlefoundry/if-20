@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$Run, [int]$ExistingPid = 0)
+param([Parameter(Mandatory=$true)][string]$Run, [int]$ExistingPid = 0, [switch]$KitOwnsLocks)
 $ErrorActionPreference = 'Stop'
 Set-Location $Run
 # Same Windows file locks as plugin-kit-spice, plus a process CPU limit.
@@ -27,6 +27,7 @@ public static class Limits {
  }
  [DllImport("kernel32.dll", SetLastError=true)] public static extern IntPtr CreateJobObject(IntPtr a, string n);
  [DllImport("kernel32.dll", SetLastError=true)] public static extern bool SetInformationJobObject(IntPtr j, int c, ref Extended e, uint n);
+ [DllImport("kernel32.dll", SetLastError=true)] public static extern bool QueryInformationJobObject(IntPtr j, int c, ref Extended e, uint n, IntPtr length);
  [DllImport("kernel32.dll", SetLastError=true)] public static extern bool AssignProcessToJobObject(IntPtr j, IntPtr p);
  [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr h);
  [DllImport("kernel32.dll", SetLastError=true)] public static extern bool LockFileEx(IntPtr h, uint f, uint r, uint lo, uint hi, ref Overlap o);
@@ -38,9 +39,11 @@ public static class Limits {
 $cache = Join-Path $env:USERPROFILE '.cache'
 $slots = Join-Path $cache 'ngspice-slots'
 [IO.Directory]::CreateDirectory($slots) | Out-Null
+$timing = $null
+$slot = $null
+if (-not $KitOwnsLocks) {
 $timing = [IO.File]::Open((Join-Path $cache 'daw-timing.lock'), 'OpenOrCreate', 'ReadWrite', 'ReadWrite')
 if (-not [Limits]::Lock($timing.SafeFileHandle.DangerousGetHandle(), 0)) { throw 'timing lock failed' }
-$slot = $null
 while ($null -eq $slot) {
  for ($i=0; $i -lt 4; $i++) {
   $candidate = [IO.File]::Open((Join-Path $slots "slot-$i.lock"), 'OpenOrCreate', 'ReadWrite', 'ReadWrite')
@@ -48,6 +51,7 @@ while ($null -eq $slot) {
   $candidate.Dispose()
  }
  if ($null -eq $slot) { Start-Sleep -Milliseconds 250 }
+}
 }
 $job = [Limits]::CreateJobObject([IntPtr]::Zero, $null)
 try {
@@ -59,6 +63,10 @@ try {
  $basic.PriorityClass = 0x4000
  $limit.BasicLimitInformation = $basic
  if (-not [Limits]::SetInformationJobObject($job, 9, [ref]$limit, [Runtime.InteropServices.Marshal]::SizeOf($limit))) { throw 'CPU limit failed' }
+ $actual = New-Object Limits+Extended
+ if (-not [Limits]::QueryInformationJobObject($job, 9, [ref]$actual, [Runtime.InteropServices.Marshal]::SizeOf($actual), [IntPtr]::Zero)) { throw 'CPU limit query failed' }
+ if ($actual.BasicLimitInformation.PerProcessUserTimeLimit -ne 1200L * 10000000L -or $actual.BasicLimitInformation.LimitFlags -ne 0x2022) { throw 'CPU limit not installed' }
+ [ordered]@{user_cpu_limit_seconds=1200; flags=$basic.LimitFlags; priority_class='BelowNormal'; attached_existing_pid=$ExistingPid} | ConvertTo-Json | Set-Content -Encoding ASCII limits.json
  $info = New-Object Diagnostics.ProcessStartInfo
  $info.FileName = 'C:\Spice64\bin\ngspice_con.exe'
  $info.Arguments = '-b -o ngspice.log circuit.cir'
@@ -95,6 +103,6 @@ try {
  }
 } finally {
  [Limits]::CloseHandle($job) | Out-Null
- $slot.Dispose()
- $timing.Dispose()
+ if ($null -ne $slot) { $slot.Dispose() }
+ if ($null -ne $timing) { $timing.Dispose() }
 }

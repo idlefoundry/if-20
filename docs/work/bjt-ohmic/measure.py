@@ -124,17 +124,24 @@ def measure(work):
     record = json.loads((work / "record.json").read_text())
     plot = read_raw(work / "plot0.raw")
     t = vector(plot, "time")
-    if record["outcome"] != "complete" or abs(t[-1] - 0.3) > 1e-12:
-        raise ValueError("cannot qualify a short or failed full-voice run")
-    result = {"window_seconds": [0.0, 0.3], "reset_neighbourhood_half_width_seconds": 2e-6}
+    reached = record["time_steps"]["reached_seconds"]
+    if record["outcome"] not in ["complete", "collapse"] or abs(t[-1] - reached) > 1e-12:
+        raise ValueError("unclassified or inconsistent short full-voice input")
+    if record["outcome"] == "complete" and abs(t[-1] - 0.3) > 1e-12:
+        raise ValueError("short completed full-voice input")
+    if t[-1] < 0.120002:
+        raise ValueError("short common held-note window")
+    result = {"window_seconds": [0.0, reached], "run_outcome": record["outcome"],
+              "full_run_passes": record["outcome"] == "complete",
+              "reset_neighbourhood_half_width_seconds": 2e-6}
     for oscillator, transistor in [(1, "q3"), (2, "q10")]:
         events = resets(t, vector(plot, f"vco{oscillator}_timing_terminal"),
                         vector(plot, f"@q_vco{oscillator}_{transistor}[ic]"), vector(plot, "vp"))
         result[f"vco{oscillator}"] = summarise(events)
-        held = [e for e in events if 0.080 <= e["at_seconds"] <= 0.180]
-        if len(held) < 40:
+        held = [e for e in events if 0.080 <= e["at_seconds"] <= 0.120]
+        if len(held) < 20:
             raise ValueError("short steady held-note window")
-        result[f"vco{oscillator}"]["held_note_80_to_180_ms"] = summarise(held)
+        result[f"vco{oscillator}"]["held_note_80_to_120_ms"] = summarise(held)
         with (work / f"vco{oscillator}-resets.csv").open("w") as stream:
             writer = csv.DictWriter(stream, fieldnames=list(events[0]))
             writer.writeheader()

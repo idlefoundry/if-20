@@ -2,19 +2,41 @@
 use ms20_lab::{
     audio,
     convergence::{self, Case, SolverOptions},
-    models, note, voice,
+    measurements, models, note, voice,
 };
 use plugin_kit_spice::{Ngspice, Plot};
 use serde_json::{Value, json};
-use std::{
-    path::{Path, PathBuf},
-    time::Instant,
-};
+use std::{path::PathBuf, time::Instant};
 const ROOT: &str = "docs/work/bjt-ohmic";
 const DURATION: f64 = convergence::DURATION;
 const CPU_LIMIT: u64 = convergence::CPU_LIMIT;
 fn validate(plot: &Plot, duration: f64, step: f64, _: &str) -> Result<(), String> {
     audio::validate_with_step(plot, duration, step)
+}
+fn start_checks(plot: &Plot, record: &mut Value) {
+    record["start_guard"] = json!(measurements::readiness(
+        plot,
+        Case::Plain.setup().key_on_seconds
+    ));
+    record["hold_at_20_ms_volts"] = json!(measurements::voltage_at(
+        plot,
+        "keyboard_key_storage",
+        voice::PREVIOUS_NOTE_HOLD
+    ));
+}
+fn op_stage(log: &str) -> Result<&'static str, String> {
+    let mut before = true;
+    let observed: Vec<_> = log
+        .lines()
+        .filter(|line| {
+            if line.trim() == "Initial Transient Solution" {
+                before = false;
+                return true;
+            }
+            before || line.trim() == "ngspice-47 done"
+        })
+        .collect();
+    voice::validate_log(&observed.join("\n"))
 }
 fn fraction(stats: &Value) -> Result<f64, String> {
     let a = stats["Accepted timepoints"]
@@ -98,25 +120,37 @@ fn run(
         }
         return Ok(saved);
     }
+    if out.join("input.cir").exists()
+        && std::fs::read_to_string(out.join("input.cir")).map_err(|e| e.to_string())? != deck
+    {
+        return Err("prepared input differs".into());
+    }
     std::fs::write(out.join("input.cir"), deck).map_err(|e| e.to_string())?;
-    let quote = |p: &Path| format!("'{}'", p.to_string_lossy().replace('\'', "'\\''"));
-    let wrapper = abs.join("ngspice-accounting.sh");
-    std::fs::write(&wrapper,format!("#!/bin/bash\nTIMEFORMAT='%U %S'\n{{ time {} \"$@\" 2>{}; }} 2>{}\nstatus=$?\ncat {} >&2\nprintf '%s\\n' \"$status\" >{}\nexit \"$status\"\n",quote(&ng.path),quote(&abs.join("stderr.txt")),quote(&abs.join("child-cpu.txt")),quote(&abs.join("stderr.txt")),quote(&abs.join("child-status.txt")))).map_err(|e|e.to_string())?;
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o700))
-        .map_err(|e| e.to_string())?;
-    let accounted = Ngspice {
-        path: ng.path.clone(),
-        version: ng.version.clone(),
-    };
-    let bounded = accounted;
     eprintln!("Run {label} {id} {family}");
     let start = Instant::now();
     let analysis = format!(
         "tran {:.12e} {:.12e} 0 {:.12e}\nrusage all",
         options.maximum_step_seconds, DURATION, options.maximum_step_seconds
     );
-    let result = bounded.run(deck, &[&analysis], &abs);
+    let native = out.join("native-kit-result.txt");
+    let result = if native.exists() {
+        let saved = std::fs::read_to_string(&native).map_err(|e| e.to_string())?;
+        if saved.starts_with("Ok(1)\n") {
+            plugin_kit_spice::parse_raw(
+                &std::fs::read(out.join("plot0.raw")).map_err(|e| e.to_string())?,
+            )
+        } else {
+            Err(plugin_kit_spice::Error::Simulator(
+                saved
+                    .lines()
+                    .next()
+                    .ok_or("missing native result")?
+                    .to_string(),
+            ))
+        }
+    } else {
+        ng.run(deck, &[&analysis], &abs)
+    };
     let log = std::fs::read_to_string(out.join("ngspice.log")).map_err(|e| e.to_string())?;
     let stats = note::statistics(&log);
     let cpu = std::fs::read_to_string(out.join("child-cpu.txt"))
@@ -147,12 +181,27 @@ fn run(
     record["machine"] = json!("windows / DESKTOP-KHN6H8K");
     record["ngspice"] = json!(ng.version);
     record["wall_seconds"] = json!(start.elapsed().as_secs_f64());
+    if native.exists() {
+        let saved = std::fs::read_to_string(native).map_err(|e| e.to_string())?;
+        record["wall_seconds"] = json!(
+            saved
+                .lines()
+                .last()
+                .ok_or("missing native wall time")?
+                .strip_prefix("wall_seconds=")
+                .ok_or("bad native wall time")?
+                .parse::<f64>()
+                .map_err(|e| e.to_string())?
+        );
+        record["transport"] = json!("native Windows plugin-kit-spice at 15e79be");
+    }
     record["statistics"] = stats.clone();
     record["child_cpu_seconds"] = json!(cpu);
     record["child_exit_status"] = json!(status);
     record["rejected_fraction"] = json!(fraction(&stats));
     record["kit_result"] = json!(result.as_ref().map(|p| p.len()).map_err(|e| e.to_string()));
     record["operating_point"] = json!(voice::validate_log(&log));
+    record["operating_point_start"] = json!(op_stage(&log));
     if convergence_cpu_limit(status, cpu, &log) {
         record["outcome"] = json!("cpu-limit");
     } else if out.join("plot0.raw").exists() {
@@ -170,6 +219,7 @@ fn run(
             .ok_or("missing saved time")?;
         validate(&plot, reached, options.maximum_step_seconds, id)?;
         record["time_steps"] = note::time_steps(&plot)?;
+        start_checks(&plot, &mut record);
 
         let time = plot.get("time").ok_or("missing time")?;
         let interior: Vec<_> = time.windows(2).filter(|w| w[0] >= 100e-6).collect();
@@ -204,7 +254,46 @@ fn convergence_cpu_limit(status: i32, cpu: f64, log: &str) -> bool {
 }
 fn main() -> Result<(), String> {
     let args: Vec<_> = std::env::args().collect();
-    if args.len() != 3 {
+    if args.len() == 3 && args[1] == "verify" {
+        let out = PathBuf::from(&args[2]);
+        let mut record: Value = serde_json::from_str(
+            &std::fs::read_to_string(out.join("record.json")).map_err(|e| e.to_string())?,
+        )
+        .map_err(|e| e.to_string())?;
+        let plots = plugin_kit_spice::parse_raw(
+            &std::fs::read(out.join("plot0.raw")).map_err(|e| e.to_string())?,
+        )
+        .map_err(|e| e.to_string())?;
+        if plots.len() != 1 {
+            return Err("missing or extra saved plot".into());
+        }
+        let p = &plots[0];
+        validate(
+            p,
+            record["time_steps"]["reached_seconds"]
+                .as_f64()
+                .ok_or("missing endpoint")?,
+            record["options"]["maximum_step_seconds"]
+                .as_f64()
+                .ok_or("missing step")?,
+            "plain",
+        )?;
+        if note::time_steps(p)? != record["time_steps"] {
+            return Err("saved steps differ".into());
+        }
+        let log = std::fs::read_to_string(out.join("ngspice.log")).map_err(|e| e.to_string())?;
+        if note::statistics(&log) != record["statistics"] {
+            return Err("saved counters differ".into());
+        }
+        record["operating_point_start"] = json!(op_stage(&log));
+        start_checks(p, &mut record);
+        record["saved_plot_verified"] = json!(true);
+        note::write_json(&out.join("record.json"), &record)?;
+        return Ok(());
+    }
+    let prepare = args.get(3).is_some_and(|s| s == "--prepare");
+    let collect = args.get(3).is_some_and(|s| s == "--collect");
+    if args.len() != 3 && !(args.len() == 4 && (prepare || collect)) {
         return Err("usage: runner before|after L3q|L3h|L4".into());
     }
     let phase = &args[1];
@@ -226,7 +315,24 @@ fn main() -> Result<(), String> {
     if !snapshot.exists() {
         std::fs::write(snapshot, models::library()).map_err(|e| e.to_string())?;
     }
-    let ng = Ngspice::find().map_err(|e| e.to_string())?;
+    if prepare {
+        if out.join("input.cir").exists() {
+            return Err("run input already exists".into());
+        }
+        std::fs::write(out.join("input.cir"), &deck).map_err(|e| e.to_string())?;
+        return Ok(());
+    }
+    let ng = if collect {
+        if !out.join("native-kit-result.txt").exists() {
+            return Err("missing native kit result".into());
+        }
+        Ngspice {
+            path: std::env::current_exe().map_err(|e| e.to_string())?,
+            version: "ngspice-47".into(),
+        }
+    } else {
+        Ngspice::find().map_err(|e| e.to_string())?
+    };
     if ng.version != "ngspice-47" {
         return Err(format!("unexpected simulator {}", ng.version));
     }

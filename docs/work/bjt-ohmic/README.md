@@ -23,13 +23,20 @@ The capacitor voltage is `15 - v(timing_terminal)`; discharge time is its
 90 to 10 percent excursion, linearly interpolated on accepted native steps.
 Each reset is detected by the bottom terminal's rising 11 V crossing, and its
 local endpoints and peak current use a 2 us neighbourhood on each side.
-Every complete reset is retained, with a separate 80 to 180 ms held-note summary.
+Every complete reset is retained, with a separate 80 to 120 ms held-note summary.
 Both the minimum step within the discharge and within that neighbourhood are
 reported; a nearby other event can contribute to the latter.
 
 `measure.py test` enforces a known synthetic capacitor discharge and native
 collector current, and rejects NaN, short input, missing probes and nonmonotonic
-time. Full-voice measurements reject short or failed runs.
+time. A classified collapse can yield partial reset evidence and is explicitly
+marked as a failed full run; an unclassified short run cannot yield measures.
+
+The initial Windows launcher did not retain assignments to a nested value-type
+limit structure. It was corrected and a bounded job attached to the same owned
+baseline process, without restarting its simulation. The attached job also set
+below-normal priority, verified on the live process. Both accounting records and
+the corrected attachment script are retained; no CPU bound was approached.
 
 The cached `2SC1685Q.pdf`, page 1, gives IC 100 mA and peak ICP 200 mA at 25 C.
 The borrowed Q2SC945's gain and noise curves are printed pages 259 and 260 of
