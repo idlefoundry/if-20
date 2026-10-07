@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Render the study's retained records without starting simulations."""
 import json
+import math
 import subprocess
 from pathlib import Path
 
@@ -21,6 +22,8 @@ def add(text=''):
 def number(value, digits=3, multiplier=1):
     if value is None:
         return '—'
+    if not math.isfinite(value):
+        raise ValueError('nonfinite table value')
     return f'{value * multiplier:.{digits}f}'
 
 
@@ -53,10 +56,16 @@ if 'reference_label' in STUDY:
     add(f"The reference is {STUDY['reference_label']}, proved at half its maximum step. "
         f"The preview is {STUDY['preview_label']}, with {STUDY['preview_speedup_total']:.3f} times the total throughput.")
 else:
-    add('No independent candidate meets every target and start guard against L3e. '
+    add('No independent candidate completes every case with its start guards. '
         'No reference setting is proved and no half-step simulation is added. '
         'The candidate gaps below are the result; no part, device card, trim or tolerance target is changed.')
 add()
+failed_baseline = [case for case in CASES if records['L3e', case][0]['status'] != 'complete']
+if failed_baseline:
+    add('The 0.25 us baseline itself fails in ' + ', '.join(failed_baseline) + '. '
+        'Comparisons for those cases are unavailable. Missing comparisons never qualify '
+        'a setting; absolute measures from completed candidates are retained below.')
+    add()
 add('## Circuit, runs and measurements')
 add()
 add('The voice uses D35\'s R169 4.3k, D37\'s `Trims::FACTORY`, D38\'s transistor cards, '
@@ -121,7 +130,7 @@ add()
 rows = []
 for (label, case), (s, e) in records.items():
     st = s['statistics']
-    steps = s.get('time_steps', s.get('partial_time_steps', {}))
+    steps = s.get('time_steps') or s.get('partial_time_steps') or {}
     minimum = (steps.get('smallest_steps') or [{}])[0].get('step_seconds')
     rows.append([label, case, s['status'], 'omarchy', number(s['child_cpu_seconds']), number(st.get('Total analysis time (seconds)')),
                  number(st.get('Accepted timepoints'), 0), number(st.get('Rejected timepoints'), 0), number(s.get('rejected_step_fraction'), 3, 100),
@@ -204,7 +213,7 @@ for (label, case), (s, _) in records.items():
     c = s['collapse']
     rows.append([label, case, 'Initial timepoint' if c.get('initial_timepoint') else number(c.get('time_seconds'), 9, 1e3),
                  c.get('element'), number(c.get('attempted_step_seconds'), 21),
-                 number(s.get('partial_time_steps', {}).get('reached_seconds'), 9, 1e3)])
+                 number((s.get('partial_time_steps') or {}).get('reached_seconds'), 9, 1e3)])
 table(['Rung', 'Case', 'Log time ms', 'Element', 'Attempted step s', 'Last saved time ms'], rows)
 add('## Choice, half-step proof and preview')
 add()
