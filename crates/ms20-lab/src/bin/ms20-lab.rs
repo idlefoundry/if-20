@@ -23,7 +23,7 @@ fn execute() -> Result<(), String> {
                 .into_iter()
                 .find(|s| s.id() == *name)
                 .ok_or_else(|| format!("unknown section {name}"))?;
-            let parts = circuit::section(section, &Panel::default(), &Trims::default())?;
+            let parts = circuit::section(section, &Panel::default(), &Trims::MIDPOINT)?;
             print!("{}", netlist::parts_table(&parts)?);
         }
         ["esp"] => {

@@ -7,9 +7,11 @@ pages 12 and 13). Its Fig. 1 and Fig. 2 were read at 150 dpi in crops
 hash are in [sources/manifest.tsv](sources/manifest.tsv); no file was downloaded.
 The TR-808's calibration record and decision D14 provide the method precedent.
 
-The calibration stopped at an operating-point convergence failure during the
-lowest-scale adjustment. No factory trim defaults were adopted. The required
-ignored re-derivation was run once and reproduced the failure.
+D37 distinguishes the 8-foot and keyboard adjustments from the other-scale
+checks. This run adopts the lead's joint pitch solution, retunes the low-pass
+filter with D35's R169 4.3k, and repeats the complete procedure until no screw
+moves. The earlier operating-point blocker and scale search below are history;
+the final D35/D37 measurements follow them.
 
 ## Screws and electrical fractions
 
@@ -91,10 +93,13 @@ scientific-C1-to-C4 interpretation would require a separate octave assumption.
 `ms20-lab calibrate all <absolute-output-directory>` implements 7-2 for VCO1,
 then VCO2, then 7-3. It repeats that sequence until all four Cs at 8′ meet
 ±2 cents and all successive CV halvings meet 0.1 percent, with a confirming
-whole pass that leaves every position unchanged. A first-pass pitch
+whole pass, including both filter adjustments, that leaves every position
+unchanged. A first-pass pitch
 range miss with the unadjusted keyboard is recorded provisionally; 7-3 is
-performed and 7-2 retried before any final range finding. It then performs
-7-4 and checks every C on every available scale to ±10 cents. VCO1's scales
+performed and 7-2 retried before declaring an adjustment unreachable. Step
+7-4 sets both filters to 500 Hz ±1 Hz. Step 7-2e then measures every C on
+every available scale beside its ±10 cent check; a miss is a finding, not
+a failed calibration, under D37. VCO1's scales
 are 32′, 16′, 8′ and 4′; VCO2's drawn scales are 16′, 8′, 4′ and 2′.
 
 The high and low 8′ adjustments use a secant on electrical position; an
@@ -102,13 +107,12 @@ escaped secant brackets a bisection with measured endpoints. The paired
 solve then minimises the largest absolute error divided by its own manual
 bound. After the manual's keyboard procedure, it holds the selected VCO high
 screw fixed and varies that VCO's low screw with keyboard null VR3. Its
-initial constraints are all four Cs at 8′, C-1 at the lowest scale, and all
+constraints are all four Cs at 8′ and all
 three successive keyboard halvings. A bounded linear programme uses
 circuit-measured finite differences of both screws, and every proposed
-position is measured again. All remaining
-Cs and scales are measured before acceptance; a miss joins the constraints.
-A linear prediction alone cannot establish physical feasibility or a range
-finding. The travel limits remain electrical fractions 0 through 1.
+position is measured again. The other scales are absent from the adjustment
+constraints. A linear prediction alone cannot establish physical feasibility.
+The travel limits remain electrical fractions 0 through 1.
 
 Every evaluation uses the shared note code: `voice::deck_for_duration` and
 `voice::run_cached`, the lab's Gear order 2, default tolerances and 2 µs
@@ -162,7 +166,7 @@ ripple is 0.255 mV peak to peak, with +15.002 V and -15.003 V outputs at the
 documented proxy loads, 50 and 60 Hz, and both readings of C23. No supply
 simulation is inserted into the voice.
 
-## Results
+## Earlier attempts, before D35 and D37
 
 The committed solver starts at `Trims::MIDPOINT`. The initial checks and
 adjustments are recorded in `target/calibration-full/measurements.jsonl`,
