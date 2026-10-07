@@ -1,4 +1,28 @@
-# Convergence study: blocked at the D28 whole-voice gate
+# Convergence study: blocked at the D29 connected-voice gate
+
+Main's D29 decision was merged in 4e357b6 and implemented in be789cb.
+The plain voice now uses `voice::sections` with no cables, returning exactly
+the twelve voice sections and modulation VCA. Cable reachability adds
+connected modules for later documented patches. The EG1 distribution-branch
+load through R22 remains, with no J15 normal contact; noise, sample-and-hold,
+wheel and the noise fixture are excluded. D28's 20 ms held-key start remains.
+
+The 25.010 ms gate fails at 5.320112691679 ms, before the previous key's
+release, with `Timestep too small` at VCO1 reset JFET Q5. It reports
+1.676180 analysis CPU seconds, 2710 accepted points and 40 rejected points
+under a 120 CPU s limit on omarchy. The smallest saved step is
+22.840417057690 ps. C6 remains near 4.193254589348 V through the partial
+trace. Its voltage at 20 ms, post-release settling, note pitch and full-note
+cost are unavailable. The [D29 report](../work/convergence-d29/README.md)
+preserves the exact deck, log, costs and bounded diagnostics.
+
+The worker stopped at this failed prerequisite, as requested. No full note,
+ladder, half-step proof or preview was started. No reference setting is
+proved. Parts, cards, trims and solver options were unchanged by the worker.
+Formatting and Clippy pass; required debug workspace tests have 84 passes
+and the same Q5 gate failure. The records below describe earlier attempts.
+
+## Earlier D28 whole-voice gate
 
 Main's D28 amendment was merged in e2ca49a and implemented in 1646b76.
 The previous note now stays held for 20 ms, releases over the same 10 us

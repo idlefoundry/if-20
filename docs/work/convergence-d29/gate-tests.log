@@ -1,0 +1,41 @@
+   Compiling ms20-lab v0.1.0 (/home/idlewile/Code/ms20-circuit-w-convergence/crates/ms20-lab)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.04s
+     Running tests/isolate.rs (target/convergence/debug/deps/isolate-a81623c1ea7acecb)
+
+running 3 tests
+test isolation_runner_rejects_missing_tool_before_using_retained_files ... ok
+test diagnostic_slopes_recover_known_signal_and_reject_nan_short_missing_or_bad_time ... ok
+test isolation_decks_preserve_models_options_contacts_and_selected_typed_parts ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/voice.rs (target/convergence/debug/deps/voice-be6be09f7e2d9cc1)
+
+running 12 tests
+test cable_reachability_adds_connected_modules_transitively_without_rail_connections ... ok
+test plain_voice_contains_exactly_the_twelve_sections_and_modulation_vca ... ok
+test hold_voltage_measurement_requires_finite_complete_coverage ... ok
+test audio_conversion_and_wav_fail_on_invalid_data ... ok
+test voice_is_typed_once_and_has_only_the_drawn_normals_and_loads ... ok
+test voice_validation_rejects_nan_short_missing_coarse_and_wrong_rails ... ok
+test voice_runner_fails_on_missing_ngspice ... ok
+test startup_requires_ten_cycles_within_point_one_percent_and_rejects_invalid_ramps ... ok
+test output_pitch_and_envelope_recover_a_known_modulated_carrier ... ok
+test both_envelopes_must_settle_before_the_second_key_press ... ok
+test periodic_pitch_recovers_a_complex_wave_with_extra_mean_crossings ... ok
+
+thread 'typed_voice_joins_and_runs_five_ms_after_previous_note_release' (905796) panicked at crates/ms20-lab/tests/voice.rs:39:23:
+typed voice did not converge: ngspice reported errors:
+doAnalyses: TRAN:  Timestep too small; time = 0.00532011, timestep = 2.5e-18: trouble with j2sk30ao-instance j_vco1_q5
+tran simulation(s) aborted; retained run at /tmp/.tmpIW63DI
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test typed_voice_joins_and_runs_five_ms_after_previous_note_release ... FAILED
+
+failures:
+
+failures:
+    typed_voice_joins_and_runs_five_ms_after_previous_note_release
+
+test result: FAILED. 11 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.70s
+
+error: test failed, to rerun pass `-p ms20-lab --test voice`
