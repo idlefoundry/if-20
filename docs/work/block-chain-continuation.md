@@ -53,3 +53,13 @@ with the same grid and solver. Complete old caches are reused; numerical failure
 remain blocked. The stop ledger records identified execution causes separately from
 unexplained circuit experiments and prevents launches after three of the latter.
 This is a fresh audit after the lead identified the first study's breakpoint cause.
+
+The lead's subsequent D47 instruction accepts the 100/200 kHz oscillator grid
+comparison and starts the stop audit afresh. D47 is provisional pending the owner:
+VCO-containing outputs use a -55 dB residual target; every other D40 target is
+unchanged. The lead attributes the -56 to -58 dB floor, including the prior
+-56.590509 dB solver comparison, to oscillator reset-timing noise. The old D40
+stop ledger, input result, convergence tables and report are archived separately.
+The audio pairs, receiving ladders, remaining local cuts and default note remain
+required, subject to the fresh stop rule. The local mixer fixture is independent
+of the coupled filter ladder and can be validated before filter settings qualify.

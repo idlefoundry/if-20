@@ -4,8 +4,9 @@ D45 divides the feed-forward voice into control, oscillators, filters and output
 The lead's instruction of 2026-10-07 replaces native-point replay with uniform
 interval averages and replaces the jittered whole-L1 comparison with local input-stage
 comparisons. The first attempt remains in `docs/work/block-chain-study`, including
-`block-chain-first-study.md` and `report-first-study.md`. Its oscillator reference
-residual gap, -56.590509 dB against -60 dB at L3, remains a lead decision.
+`block-chain-first-study.md` and `report-first-study.md`. Its oscillator
+L3 residual, -56.590509 dB, remains recorded. The lead attributes the residual floor
+to VCO reset-timing noise and provisionally accepts it under D47, pending the owner.
 
 The groups use unchanged typed sections, device cards and factory trims. Control
 contains keyboard, total modulation, modulation generator, EG1, its KLM-128
@@ -26,7 +27,7 @@ brick-wall filter. Values and times are written with round-trip precision.
 
 Control replay starts at 100 kHz against 200 kHz. Audio replay starts at 1 MHz
 against 2 MHz. Each pair holds the other cut's rate, upstream trace and receiving
-solver fixed. A D40 miss refines only that cut by one octave. Filter and output
+solver fixed. A D40 or provisional D47 miss refines only that cut by one octave. Filter and output
 then use the prescribed solver ladder at those rates and repeat each grid pair
 at the chosen solver. If that proof refines a source, its ladder is revalidated
 with the refined source. No tolerance changes answer a grid miss.
@@ -80,14 +81,15 @@ matched pair's thermal voltage at 25 C to D40's 58 ppm target. Envelope cuts use
 their own native generator crossings and 0.1 percent timing target. The modulation
 cut uses native period, ten harmonics and aligned residual over twenty cycles.
 Audio cuts use the upstream group's single-VCO native periods, ten harmonics and
-aligned residual. D40's audio limits are 58 ppm, 0.1 dB and -60 dB. Full arrays,
+aligned residual. D40 keeps 58 ppm and 0.1 dB; provisional D47 permits -55 dB residual only for
+outputs containing VCOs. Other residuals retain -60 dB. Full arrays,
 fixture and replay hashes, start guards, logs and machine are retained.
 
 ## Commands, evidence and current limits
 
 Use `ms20-lab block-chain-uniform <phase> <output-directory>`, with phases
 `local-control`, `local-filter-control`, `inputs`, `control-proof`, `filters`,
-`output`, `local-audio`, `note-control` and `note`. The independent `note-control`
+`output`, `local-mixer`, `local-audio`, `note-control` and `note`. The independent `note-control`
 phase prepares the prescribed note's control trace; the final note phase reuses
 its exact cache. Each complete native run is cached by exact
 deck and replay hashes, solver, replay method and rate, fixture, duration, machine
@@ -119,23 +121,27 @@ error 0.000957 dB and aligned residual -87.520314 dB.
 
 The native pitch fixture collapses at 0.578063 ms, naming keyboard J23, before
 the key release. It reaches neither the comparison window nor an approved load
-model result. Its cause is unknown and it is not retried or changed. The revised oscillator control-grid proof runs at L3, reltol 1e-4, trtol 1 and
-maximum step 2 us. The 100/200, 200/400 and 400/800 kHz pairs pass period and
-harmonic limits but have residuals -56.867741, -57.645210 and -56.200622 dB.
-Their causes remain unresolved; three consecutive misses trigger the stop rule.
-No 1.6 MHz source, receiving ladder or remaining local audio fixture is launched.
+model result. Its cause is unknown and it is not retried or changed.
 
-A read-only comparison of the 100/200 kHz sources in the held window finds about
-11.5 fV pitch-CV difference and 2.84 pV exponential-control difference, with
-projected period errors below 0.000111 ppm. Those differences do not explain the
-measured period errors. Changed breakpoint cadence also changes integration;
-this supports a numerical contribution but does not establish the residual cause.
-The original oscillator reference gap remains separate and is not promoted.
+The oscillator control-grid proof uses L3, reltol 1e-4, trtol 1 and a 2 us maximum
+step. The 100/200 kHz pair has maximum period error 18.957163 ppm, harmonic error
+0.015061 dB and residual -56.867741 dB. It passes under provisional D47, so the
+control grid is 100 kHz. The prior 200/400 and 400/800 kHz pairs and old D40 stop
+remain archived; their residuals did not improve consistently. The lead identifies
+that floor as oscillator reset-timing noise and restarts the stop audit.
+
+The local mixer load passes under D47 with the actual high-pass input stage attached:
+maximum period error 5.107817 ppm, harmonic error 0.015160 dB and residual
+-56.869660 dB. This proves the mixer load comparison, while source-grid proof
+still requires complete receiving traces. The filter audio pair at 1 and 2 MHz,
+with 100 kHz control and L3e, collapses at 62.62 and 62.85 ms respectively, naming
+high-pass Q4. It supplies no grid comparison. The prescribed filter ladder is
+recorded separately; incomplete traces cannot qualify a setting.
 
 Current tables are in [convergence.md](convergence.md); compact evidence is in
 `docs/work/block-chain-uniform-study`. The default control prefix completes for 1.570014 s, holding 0.5 s and recording
 a full 1 s release. Its exact cache is ready for reuse. The chain note and its
-WAV are unrun because the stop rule prevents the remaining simulations. The
+WAV require qualified receiving settings and their grid proofs. The
 implemented export trims at -60 dB or the 1 s release limit, with separate voltage
 and listening files, and discloses every accuracy gap. A receiving group's
 qualified preview may drive a diagnostic note while its reference gap stays in

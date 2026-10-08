@@ -1,0 +1,50 @@
+{
+  "consecutive_unexplained_failures": 3,
+  "events": [
+    {
+      "phase": "local-control",
+      "experiment": "pitch-actual",
+      "passes": false
+    },
+    {
+      "phase": "local-filter-control",
+      "experiment": "filter-control-inputs",
+      "passes": true
+    },
+    {
+      "phase": "control-proof",
+      "experiment": "updated-control-timing",
+      "passes": true
+    },
+    {
+      "phase": "inputs",
+      "experiment": "grid-oscillators-8000000",
+      "passes": false,
+      "identified_cause": "The lab-imposed 3600 CPU-second execution limit; this is retained as an execution failure, not an unexplained circuit experiment."
+    },
+    {
+      "phase": "filters",
+      "experiment": "run:63b8de98bf491fe6b7ba983d07b38bbf191662d9100629f41fb7f173560f9c12",
+      "passes": false,
+      "identified_cause": "The initial lab-imposed 3600 CPU-second execution limit; the same prescribed grid and solver continue under inherited limits."
+    },
+    {
+      "phase": "inputs",
+      "experiment": "grid-oscillators-control-100000-against-double",
+      "passes": false,
+      "cause_status": "Unresolved residual miss; the changed grid is a variable, not an established cause."
+    },
+    {
+      "phase": "inputs",
+      "experiment": "grid-oscillators-control-200000-against-double",
+      "passes": false,
+      "cause_status": "Unresolved residual miss; the changed grid is a variable, not an established cause."
+    },
+    {
+      "phase": "inputs",
+      "experiment": "grid-oscillators-control-400000-against-double",
+      "passes": false,
+      "cause_status": "Unresolved residual miss; the changed grid is a variable, not an established cause."
+    }
+  ]
+}

@@ -6,7 +6,7 @@ idle I/O priority, with offline dependencies and ngspice required. `fmt.log`,
 `cargo clippy --offline --workspace --all-targets -- -D warnings` and
 `REQUIRE_NGSPICE=1 cargo test --offline --workspace`.
 
-The block_chain integration suite has eleven tests. The new named tests are
+The block_chain integration suite has twelve tests. The new named tests are
 `uniform_replay_integrates_irregular_native_traces_without_tiny_breakpoints`,
 `linear_base_current_and_actual_input_fixtures_keep_the_drawn_feedback_paths`,
 `local_pitch_cut_gate_rejects_excess_bias_nan_short_and_missing_nodes` and
@@ -30,9 +30,15 @@ The module test
 `third_unexplained_experiment_blocks_launch_and_cached_failure_is_not_counted_twice`
 enforces the three-failure launch block and deduplicates failed cache inspections
 across phase names, including evidence produced by an already-running old driver.
+It also deduplicates an identical local comparison across phase names.
 All four groups and five local input fixtures are exercised in short native runs
 by `native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes`; these
 short runs prove construction and gates, not a held note or a local cut's accuracy.
 
-The workspace has 160 passing tests and one pre-existing ignored full factory
+The integration test
+`provisional_d47_applies_only_to_vco_residuals_with_other_budgets_unchanged`
+enforces the provisional -55 dB target for oscillator, filter and output audio,
+retains -60 dB for non-VCO outputs, and rejects a harmonic error above 0.1 dB.
+
+The workspace has 161 passing tests and one pre-existing ignored full factory
 calibration rederivation test. Its name and reason are retained in tests.log.

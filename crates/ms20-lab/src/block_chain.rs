@@ -114,6 +114,16 @@ pub const PREVIEW_OPTIONS: [Option<SolverOptions>; 4] = [
 ];
 /// Incomplete L1 chains and period/residual gaps prevent a reference.
 pub const CUTS_VALIDATED: bool = false;
+/// D47 is provisional pending the owner; all other D40 budgets stay fixed.
+pub const VCO_RESIDUAL_TARGET_DB: f64 = -55.;
+pub const OTHER_RESIDUAL_TARGET_DB: f64 = -60.;
+pub fn residual_target_db(group: Group) -> f64 {
+    if group == Group::Control {
+        OTHER_RESIDUAL_TARGET_DB
+    } else {
+        VCO_RESIDUAL_TARGET_DB
+    }
+}
 pub const CONTROL_REPLAY_HZ: f64 = 100_000.;
 pub const AUDIO_REPLAY_HZ: f64 = 1_000_000.;
 pub const REPLAY_HZ: f64 = AUDIO_REPLAY_HZ;
@@ -916,6 +926,7 @@ pub struct Comparison {
     pub envelope_time_errors_percent: Value,
     pub harmonic_errors_db: Option<[f64; 10]>,
     pub residual_db: Option<f64>,
+    pub residual_limit_db: f64,
     pub reference_pass: bool,
     pub preview_pass: bool,
 }
@@ -1095,7 +1106,7 @@ pub fn compare(
     let reference_pass = periods.iter().all(|p| *p <= 58.)
         && times_pass
         && harmonic_errors.is_none_or(|h| h.iter().all(|v| *v <= 0.1))
-        && residual.is_none_or(|r| r <= -60.);
+        && residual.is_none_or(|r| r <= residual_target_db(group));
     let preview_pass = valid_times
         && a.values
             .periods_seconds
@@ -1108,6 +1119,7 @@ pub fn compare(
         envelope_time_errors_percent: envelope_errors.into(),
         harmonic_errors_db: harmonic_errors,
         residual_db: residual,
+        residual_limit_db: residual_target_db(group),
         reference_pass,
         preview_pass,
     })
@@ -1188,7 +1200,7 @@ pub fn execute_study(out: &Path) -> Result<(), String> {
     let ng = Ngspice::find().map_err(|e| e.to_string())?;
     std::fs::create_dir_all(out).map_err(|e| e.to_string())?;
     let root = out.join("cache");
-    let mut study = json!({"machine":power::machine(),"ngspice":ng.version,"targets":{"period_ppm":58.,"envelope_time_percent":0.1,"harmonic_db":0.1,"residual_db":-60.},"validation":{},"groups":{},"status":"running"});
+    let mut study = json!({"machine":power::machine(),"ngspice":ng.version,"targets":{"period_ppm":58.,"envelope_time_percent":0.1,"harmonic_db":0.1,"vco_residual_db":VCO_RESIDUAL_TARGET_DB,"other_residual_db":OTHER_RESIDUAL_TARGET_DB,"provisional_d47":true},"validation":{},"groups":{},"status":"running"});
     let mut chains = Vec::new();
     for case in [Case::Plain, Case::SingleVco] {
         let setup = case.setup();

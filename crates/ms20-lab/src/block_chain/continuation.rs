@@ -77,7 +77,7 @@ impl Session {
         .map_err(|e| e.to_string())?;
         let ng = Ngspice::find().map_err(|e| e.to_string())?;
         check_tool(&ng)?;
-        let record = json!({"machine":power::machine(),"ngspice":ng.version,"phase":phase,"status":"running","runs":{},"results":{},"targets":{"period_ppm":58.,"envelope_time_percent":0.1,"harmonic_db":0.1,"residual_db":-60.},"oscillator_reference_gap":"The first study's L3 residual of -56.590509 dB remains unproved against -60 dB."});
+        let record = json!({"machine":power::machine(),"ngspice":ng.version,"phase":phase,"status":"running","runs":{},"results":{},"targets":{"period_ppm":58.,"envelope_time_percent":0.1,"harmonic_db":0.1,"vco_residual_db":VCO_RESIDUAL_TARGET_DB,"other_residual_db":OTHER_RESIDUAL_TARGET_DB},"residual_policy":"D47, provisional pending the owner: -55 dB only for outputs containing VCOs; all other D40 targets unchanged.","oscillator_reset_floor_db":-56.590509});
         Ok(Self {
             ng,
             root: out.join("cache"),
@@ -114,7 +114,9 @@ impl Session {
                 .iter()
                 .any(|event| {
                     if event["experiment"] == name
-                        && (name.starts_with("run:") || event["phase"] == self.phase)
+                        && (name.starts_with("run:")
+                            || name.starts_with("comparison:")
+                            || event["phase"] == self.phase)
                     {
                         return true;
                     }
@@ -226,9 +228,10 @@ impl Session {
         }
     }
     fn result(&mut self, label: &str, value: Value, pass: bool) -> Result<(), String> {
+        let experiment = format!("comparison:{label}:{}", hash(value.to_string().as_bytes()));
         self.record["results"][label] = value;
         self.checkpoint()?;
-        self.stop_state(Some((label, pass)))
+        self.stop_state(Some((&experiment, pass)))
     }
 }
 
@@ -337,7 +340,7 @@ fn modulation_comparison(model: &Run, actual: &Run, duration: f64) -> Result<Val
     let residual = convergence::aligned_residual(&ar, &br, start, end, a, b)?;
     let ppm = relative(a, b, 1e6)?;
     Ok(
-        json!({"node":"to_vcf","actual_period_seconds":a,"model_period_seconds":b,"period_error_ppm":ppm,"harmonic_errors_db":errors,"residual_db":residual.0,"period_scale":residual.1,"phase_offset_seconds":residual.2,"passes":ppm<=58. && errors.iter().all(|e|*e<=0.1) && residual.0<=-60.}),
+        json!({"node":"to_vcf","actual_period_seconds":a,"model_period_seconds":b,"period_error_ppm":ppm,"harmonic_errors_db":errors,"residual_db":residual.0,"period_scale":residual.1,"phase_offset_seconds":residual.2,"passes":ppm<=58. && errors.iter().all(|e|*e<=0.1) && residual.0<=OTHER_RESIDUAL_TARGET_DB}),
     )
 }
 
@@ -449,7 +452,7 @@ fn grid_pair(
             upstream,
             rates,
             None,
-        )?;
+        );
         let fine = session.run(
             &label(doubled),
             group,
@@ -459,7 +462,36 @@ fn grid_pair(
             upstream,
             doubled,
             None,
-        )?;
+        );
+        session.stop_state(None)?;
+        session.record["proposed_replay_rates_hz"] = json!(rates);
+        let (coarse, fine) = match (coarse, fine) {
+            (Ok(coarse), Ok(fine)) => (coarse, fine),
+            (Err(error), Ok(fine)) => {
+                readiness(group, &fine.plot, setup.key_on_seconds)?;
+                session.record["results"][format!(
+                    "{prefix}-{}-{}-{:.0}-incomplete-pair",
+                    group.id(),
+                    kind.id(),
+                    kind.rate(rates)
+                )] = json!({"passes":false,"coarse_error":error,"fine_identity":fine.record["identity"],"rates_hz":rates,"double_rates_hz":doubled,"solver":solver,"comparison_available":false});
+                session.checkpoint()?;
+                // The coarse source cannot pass a finite/full-trace check.
+                // Prove the next octave against its own double rate.
+                rates = doubled;
+                continue;
+            }
+            (coarse, Err(error)) => {
+                session.record["results"][format!(
+                    "{prefix}-{}-{}-{:.0}-incomplete-pair",
+                    group.id(),
+                    kind.id(),
+                    kind.rate(rates)
+                )] = json!({"passes":false,"coarse_error":coarse.err(),"fine_error":error,"rates_hz":rates,"double_rates_hz":doubled,"solver":solver,"comparison_available":false});
+                session.checkpoint()?;
+                return Err("Receiving grid pair is incomplete; retained numerical failures do not approve a grid.".into());
+            }
+        };
         readiness(group, &fine.plot, setup.key_on_seconds)?;
         readiness(group, &coarse.plot, setup.key_on_seconds)?;
         let comparison = compare(
@@ -475,7 +507,7 @@ fn grid_pair(
             kind.id(),
             kind.rate(rates)
         );
-        let value = json!({"comparison":comparison,"passes":pass,"rates_hz":rates,"double_rates_hz":doubled,"solver":solver,"identified_variable":format!("{} replay interval averaging",kind.id())});
+        let value = json!({"comparison":comparison,"passes":pass,"rates_hz":rates,"double_rates_hz":doubled,"solver":solver,"identified_variable":format!("{} replay interval averaging",kind.id()),"coarse_identity":coarse.record["identity"],"fine_identity":fine.record["identity"]});
         session.result(&name, value, pass)?;
         if pass {
             return Ok((rates, coarse));
@@ -504,21 +536,20 @@ fn grid_walk(
     driving: Option<f64>,
     rates: ReplayRates,
 ) -> Result<(ReplayRates, Run), String> {
-    let (rates, control) = grid_pair(
-        session,
-        prefix,
-        group,
-        setup,
-        solver,
-        upstream,
-        driving,
-        rates,
-        CutKind::Control,
-    )?;
     if group == Group::Oscillators {
-        return Ok((rates, control));
+        return grid_pair(
+            session,
+            prefix,
+            group,
+            setup,
+            solver,
+            upstream,
+            driving,
+            rates,
+            CutKind::Control,
+        );
     }
-    grid_pair(
+    let (rates, _) = grid_pair(
         session,
         prefix,
         group,
@@ -528,6 +559,17 @@ fn grid_walk(
         driving,
         rates,
         CutKind::Audio,
+    )?;
+    grid_pair(
+        session,
+        prefix,
+        group,
+        setup,
+        solver,
+        upstream,
+        driving,
+        rates,
+        CutKind::Control,
     )
 }
 
@@ -628,7 +670,43 @@ fn solver_ladder(
     let mut values = Vec::new();
     let mut guards = Vec::new();
     let mut entries = json!({});
-    for rung in RUNGS {
+    let baseline = session.run(
+        &format!(
+            "{}-L3e-c{:.0}-a{:.0}",
+            group.id(),
+            rate.control_hz,
+            rate.audio_hz
+        ),
+        group,
+        setup,
+        convergence::DURATION,
+        convergence::BASELINE,
+        upstream,
+        rate,
+        None,
+    );
+    session.stop_state(None)?;
+    let baseline_guard = baseline
+        .as_ref()
+        .is_ok_and(|run| readiness(group, &run.plot, setup.key_on_seconds).is_ok());
+    let baseline_identity = baseline
+        .as_ref()
+        .map(|run| run.record["identity"].clone())
+        .ok();
+    let baseline_measured = baseline.and_then(|run| {
+        entries["L3e"] =
+            json!({"run":run.record,"start_guard":readiness(group,&run.plot,setup.key_on_seconds)});
+        measured(&run, setup, Some(driving))
+    });
+    if let Err(error) = &baseline_measured {
+        entries["L3e"] = json!({"error":error});
+    }
+    for (index, rung) in RUNGS.into_iter().enumerate() {
+        if index == 4 {
+            guards.push(baseline_guard);
+            values.push(baseline_measured.clone());
+            continue;
+        }
         match session.run(
             &format!(
                 "{}-{}-c{:.0}-a{:.0}",
@@ -658,6 +736,14 @@ fn solver_ladder(
                 values.push(Err(error));
                 session.stop_state(None)?;
             }
+        }
+        if index < 4
+            && let (Ok(reference), Some(Ok(candidate))) = (&baseline_measured, values.last())
+        {
+            let comparison = compare(reference, candidate, group, setup)?;
+            let pass = comparison.reference_pass && baseline_guard && guards[index];
+            entries[rung.label]["comparison_to_L3e"] = json!({"Ok":comparison});
+            session.result(&format!("{}-{}-ladder-c{:.0}-a{:.0}",group.id(),rung.label,rate.control_hz,rate.audio_hz),json!({"comparison":comparison,"passes":pass,"baseline_identity":baseline_identity,"candidate_identity":entries[rung.label]["run"]["identity"]}),pass)?;
         }
         session.record["rungs"] = entries.clone();
         session.checkpoint()?;
@@ -768,7 +854,7 @@ fn group_phase(session: &mut Session, group: Group) -> Result<(), String> {
         upstream.push(filter);
     }
     let driving = frequency(&upstream[1].plot, &setup, "vco1_ramp")?;
-    let (mut rate, _) = grid_walk(
+    let preliminary = grid_walk(
         session,
         "grid",
         group,
@@ -777,7 +863,17 @@ fn group_phase(session: &mut Session, group: Group) -> Result<(), String> {
         &upstream,
         Some(driving),
         ReplayRates::default(),
-    )?;
+    );
+    let mut rate = match preliminary {
+        Ok((rate, _)) => rate,
+        Err(error) => {
+            session.record["preliminary_grid_error"] = json!(error);
+            session.checkpoint()?;
+            session.stop_state(None)?;
+            serde_json::from_value(session.record["proposed_replay_rates_hz"].clone())
+                .unwrap_or_default()
+        }
+    };
     loop {
         let choice = solver_ladder(session, group, &setup, &upstream, driving, rate)?;
         session.record["replay_rates_hz"] = json!(rate);
@@ -815,14 +911,14 @@ fn chosen_solver(record: &Value) -> Result<SolverOptions, String> {
         .map_err(|_| "group reference or preview setting unavailable".into())
 }
 
-fn local_audio(session: &mut Session) -> Result<(), String> {
+fn local_mixer(session: &mut Session) -> Result<(), String> {
     let setup = Case::SingleVco.setup();
-    let mut upstream = load_inputs(session)?;
+    let upstream = load_inputs(session)?;
     let inputs = phase_record(session, "inputs")?;
     let rate: ReplayRates = serde_json::from_value(inputs["replay_rates_hz"].clone())
         .map_err(|_| "missing proved input replay rates")?;
     // L3 is the oscillator group's chosen tight setting; its separate
-    // convergence residual gap remains explicit, independent of load cost.
+    // reset floor is provisionally accepted by D47, independent of load cost.
     let oscillator_solver = RUNGS[1].options;
     let model = session.run(
         "mixed-model",
@@ -855,9 +951,15 @@ fn local_audio(session: &mut Session) -> Result<(), String> {
         && readiness(Group::Oscillators, &model.plot, setup.key_on_seconds).is_ok();
     session.result(
         "mixed-load",
-        json!({"comparison":compared,"passes":pass}),
+        json!({"comparison":compared,"passes":pass,"model_identity":model.record["identity"],"actual_identity":actual.record["identity"]}),
         pass,
     )?;
+    Ok(())
+}
+
+fn local_signal(session: &mut Session) -> Result<(), String> {
+    let setup = Case::SingleVco.setup();
+    let upstream = load_inputs(session)?;
     let filters = phase_record(session, "filters")?;
     let filter_rate: ReplayRates = serde_json::from_value(filters["replay_rates_hz"].clone())
         .map_err(|_| "missing filter grids")?;
@@ -891,8 +993,27 @@ fn local_audio(session: &mut Session) -> Result<(), String> {
     let pass = compared.reference_pass;
     session.result(
         "lp-out-load",
-        json!({"comparison":compared,"passes":pass}),
+        json!({"comparison":compared,"passes":pass,"model_identity":model.record["identity"],"actual_identity":actual.record["identity"]}),
         pass,
+    )?;
+    Ok(())
+}
+
+fn local_vca_envelope(session: &mut Session) -> Result<(), String> {
+    let setup = Case::SingleVco.setup();
+    let mut upstream = load_inputs(session)?;
+    let filters = phase_record(session, "filters")?;
+    let filter_rate: ReplayRates = serde_json::from_value(filters["replay_rates_hz"].clone())
+        .map_err(|_| "missing filter grids")?;
+    let model = session.run(
+        "lp-out-model",
+        Group::Filters,
+        &setup,
+        convergence::DURATION,
+        convergence::BASELINE,
+        &upstream,
+        filter_rate,
+        None,
     )?;
     upstream.push(model);
     let model = session.run(
@@ -915,9 +1036,38 @@ fn local_audio(session: &mut Session) -> Result<(), String> {
         filter_rate,
         Some(InputStage::VcaControl),
     )?;
-    let compared = envelope_cut_comparison(&model.plot, &actual.plot, "eg2_vca", &setup)?;
+    let mut compared = envelope_cut_comparison(&model.plot, &actual.plot, "eg2_vca", &setup)?;
+    compared["model_identity"] = model.record["identity"].clone();
+    compared["actual_identity"] = actual.record["identity"].clone();
     let pass = compared["passes"] == true;
     session.result("eg2-vca-load", compared, pass)
+}
+
+fn local_audio(session: &mut Session) -> Result<(), String> {
+    type LocalCheck = fn(&mut Session) -> Result<(), String>;
+    let checks: [(&str, LocalCheck); 3] = [
+        ("mixed", local_mixer),
+        ("lp_out", local_signal),
+        ("eg2_vca", local_vca_envelope),
+    ];
+    let mut errors = Vec::new();
+    for (name, check) in checks {
+        session.stop_state(None)?;
+        if let Err(error) = check(session) {
+            session.record["local_check_errors"][name] = json!(error);
+            session.checkpoint()?;
+            errors.push(format!("{name}: {error}"));
+            session.stop_state(None)?;
+        }
+    }
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "Local checks retained with gaps: {}",
+            errors.join("; ")
+        ))
+    }
 }
 
 fn control_proof(session: &mut Session) -> Result<(), String> {
@@ -1035,7 +1185,7 @@ fn note_phase(session: &mut Session) -> Result<(), String> {
     session.record["receiving_grid_rates_hz"] = json!(rates);
     session.record["validated_reference"] = json!(false);
     session.record["classification"] = json!(
-        "Default chain note with the oscillator reference residual gap and all local-cut results disclosed; not a promoted reference."
+        "Default chain note under provisional D47, with all solver and local-cut qualifications disclosed; not an owner-approved reference."
     );
     for phase in [
         "local-control",
@@ -1104,6 +1254,7 @@ pub fn execute(phase: &str, out: &Path) -> Result<(), String> {
         "inputs" => inputs(&mut session),
         "filters" => group_phase(&mut session, Group::Filters),
         "output" => group_phase(&mut session, Group::Output),
+        "local-mixer" => local_mixer(&mut session),
         "local-audio" => local_audio(&mut session),
         "control-proof" => control_proof(&mut session),
         "note-control" => note_control(&mut session),
@@ -1146,6 +1297,24 @@ mod tests {
             phase: "gate".into(),
             record: json!({}),
         };
+        let evidence =
+            json!({"model_identity":"model", "actual_identity":"actual", "passes":false});
+        session
+            .result("shared-load", evidence.clone(), false)
+            .expect("one comparison");
+        session.phase = "consumer".into();
+        session
+            .result("shared-load", evidence, false)
+            .expect("same comparison in another phase");
+        let state: Value = serde_json::from_str(
+            &std::fs::read_to_string(dir.path().join("experiments.json")).expect("ledger"),
+        )
+        .expect("JSON");
+        assert_eq!(state["consecutive_unexplained_failures"], 1);
+        session
+            .stop_state(Some(("comparison-reset", true)))
+            .expect("reset");
+        session.phase = "gate".into();
         session.stop_state(Some(("first", false))).expect("one");
         session
             .stop_state(Some(("first", false)))

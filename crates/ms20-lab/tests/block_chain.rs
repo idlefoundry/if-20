@@ -315,6 +315,31 @@ fn group_comparisons_enforce_every_d40_target_and_reject_nan_short_and_missing_m
     assert!(block_chain::compare(&a, &b, Group::Oscillators, &setup).is_err());
 }
 #[test]
+fn provisional_d47_applies_only_to_vco_residuals_with_other_budgets_unchanged() {
+    let setup = convergence::Case::SingleVco.setup();
+    assert_eq!(block_chain::residual_target_db(Group::Control), -60.);
+    for group in [Group::Oscillators, Group::Filters, Group::Output] {
+        let a = measured(group);
+        let mut b = a.clone();
+        for sample in &mut b.samples {
+            *sample *= 1.0015;
+        }
+        b.values.harmonics_db_volts =
+            Some(convergence::harmonics(&b.samples, 0.13, 500.).expect("candidate harmonics"));
+        let result = block_chain::compare(&a, &b, group, &setup).expect("D47 residual");
+        let residual = result.residual_db.expect("audio residual");
+        assert!(residual > -60. && residual <= -55.);
+        assert_eq!(result.residual_limit_db, -55.);
+        assert!(result.reference_pass);
+        b.values.harmonics_db_volts.as_mut().expect("harmonics")[9] += 0.2;
+        assert!(
+            !block_chain::compare(&a, &b, group, &setup)
+                .expect("unchanged harmonic budget")
+                .reference_pass
+        );
+    }
+}
+#[test]
 fn native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes() {
     let Some(ng) = plugin_kit_spice::for_test("block chain native replay and cache") else {
         return;
