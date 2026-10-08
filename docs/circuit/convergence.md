@@ -32,12 +32,12 @@ The prior oscillator L3 residual of -56.590509 dB remains an explicit reference 
 | local-control | gap | unaccepted voice diagnostic: doAnalyses: TRAN:  Timestep too small; time = 0.000578063, timestep = 2.5e-18: trouble with j2sk30agr-instance j_keyboard_j23; /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/dc4368c783118e43a1082a3aa6b5fe556c4a151a629f5eb3ac8d80841c57c9e8 |
 | local-filter-control | complete | — |
 | control-proof | complete | — |
-| inputs | running | — |
-| filters | running | — |
-| output | Not run | — |
-| local-audio | running | — |
+| inputs | gap | Task stop rule: three experiments without an identified cause; no further simulation is launched. |
+| filters | not-run | Task stop rule: the three oscillator control-grid pairs miss the -60 dB residual limit without an established cause; no further simulation is launched. |
+| output | not-run | Task stop rule: the three oscillator control-grid pairs miss the -60 dB residual limit without an established cause; no further simulation is launched. |
+| local-audio | not-run | Task stop rule: the three oscillator control-grid pairs miss the -60 dB residual limit without an established cause; no further simulation is launched. |
 | note-control | complete | — |
-| note | Not run | — |
+| note | not-run | Task stop rule: the three oscillator control-grid pairs miss the -60 dB residual limit without an established cause; no further simulation is launched. |
 
 ## Local cuts and corrected control timing
 
@@ -56,37 +56,45 @@ It does not reach the comparison window; the two pitch cuts remain unproved.
 
 ## Inputs replay grid
 
-No completed grid comparison is available.
+| Comparison | Period error, ppm | Envelope error, % | Maximum harmonic error, dB | Residual, dB | D40 |
+| --- | --- | --- | --- | --- | --- |
+| grid-oscillators-control-100000-against-double | 18.957163 | — | 0.015061 | -56.867741 | Fail |
+| grid-oscillators-control-200000-against-double | 29.982664 | — | 0.014464 | -57.645210 | Fail |
+| grid-oscillators-control-400000-against-double | 20.249435 | — | 0.010715 | -56.200622 | Fail |
 
 ## Filters replay grid
 
 No completed grid comparison is available.
 
-fixed_input_origin: `"First study's completed L3 native oscillator trace, held fixed for the receiving grid and solver comparisons; it predates the base-current correction."`.
+## Output replay grid
+
+No completed grid comparison is available.
 
 ## Native runs
 
-| Phase | Run | Status | Replay, Hz | Analysis CPU, s | Wall, s | Accepted points | Reached, s |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| local-control | pitch-model | complete | 8000000 | 20.276 | 20.436 | 154124 | 0.300000000 |
-| local-control | pitch-actual | failed | 8000000 | 0.626 | 0.638 | 648 | — |
-| local-filter-control | filter-control-model | complete | 8000000 | 164.859 | 165.969 | 1260646 | 2.500000000 |
-| local-filter-control | filter-control-actual | complete | 8000000 | 177.689 | 178.798 | 1260721 | 2.500000000 |
-| control-proof | control-L1 | complete | 8000000 | 19.560 | 19.721 | 150551 | 0.300000000 |
-| control-proof | control-L3e | complete | 8000000 | 152.646 | 153.690 | 1202565 | 0.300000000 |
-| control-proof | control-L1-half | complete | 8000000 | 38.851 | 39.151 | 300440 | 0.300000000 |
-| inputs | input-control | complete | 8000000 | 19.560 | 19.721 | 150551 | 0.300000000 |
-| inputs | grid-oscillators-control-100000-1000000 | complete | 100000 | 73.682 | 74.133 | 723174 | 0.300000000 |
-| filters | fixed-control-input | complete | 8000000 | 19.560 | 19.721 | 150551 | 0.300000000 |
-| filters | archived-L3-oscillator-input | complete | — | 226.585 | 227.493 | 1259414 | 0.300000000 |
-| local-audio | fixed-control-input | complete | 8000000 | 19.560 | 19.721 | 150551 | 0.300000000 |
-| note-control | note-control | complete | 8000000 | 104.470 | 105.179 | 785849 | 1.570014000 |
+| Phase | Run | Status | Control replay, Hz | Audio replay, Hz | Analysis CPU, s | Wall, s | Accepted points | Reached, s |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| local-control | pitch-model | complete | — | — | 20.276 | 20.436 | 154124 | 0.300000000 |
+| local-control | pitch-actual | failed | — | — | 0.626 | 0.638 | 648 | — |
+| local-filter-control | filter-control-model | complete | — | — | 164.859 | 165.969 | 1260646 | 2.500000000 |
+| local-filter-control | filter-control-actual | complete | — | — | 177.689 | 178.798 | 1260721 | 2.500000000 |
+| control-proof | control-L1 | complete | — | — | 19.560 | 19.721 | 150551 | 0.300000000 |
+| control-proof | control-L3e | complete | — | — | 152.646 | 153.690 | 1202565 | 0.300000000 |
+| control-proof | control-L1-half | complete | — | — | 38.851 | 39.151 | 300440 | 0.300000000 |
+| inputs | input-control | complete | — | — | 19.560 | 19.721 | 150551 | 0.300000000 |
+| inputs | grid-oscillators-control-100000-1000000 | complete | 100000 | — | 73.682 | 74.133 | 723174 | 0.300000000 |
+| inputs | grid-oscillators-control-200000-1000000 | complete | 200000 | — | 108.924 | 109.451 | 849146 | 0.300000000 |
+| inputs | grid-oscillators-control-400000-1000000 | complete | 400000 | — | 169.033 | 169.754 | 1047741 | 0.300000000 |
+| inputs | grid-oscillators-control-800000-1000000 | complete | 800000 | — | 370.011 | 371.196 | 1655698 | 0.300000000 |
+| note-control | note-control | complete | — | — | 104.470 | 105.179 | 785849 | 1.570014000 |
+
+A dash denotes no replay at that cut. The no-input control records retain the old rate metadata for exact cache reuse; they have no PWL replay breakpoints.
 
 ## Initial execution-limit attempts
 
-inputs, grid-oscillators-8000000: the initial 3600 CPU-second cap ended after 3652.703 wall seconds, without a complete raw plot or timestep-collapse diagnostic. This identified execution-limit attempt is retained; it cannot supply D40 measures. The prescribed comparison continues with inherited unlimited CPU time.
+inputs, grid-oscillators-8000000: the initial 3600 CPU-second cap ended after 3652.703 wall seconds, without a complete raw plot or timestep-collapse diagnostic. This identified execution-limit attempt is retained; it cannot supply D40 measures. Its uncapped replacement was later stopped by the lead; both attempts remain retained.
 
-filters, grid-filters-8000000: the initial 3600 CPU-second cap ended after 3655.433 wall seconds, without a complete raw plot or timestep-collapse diagnostic. This identified execution-limit attempt is retained; it cannot supply D40 measures. The prescribed comparison continues with inherited unlimited CPU time.
+filters, grid-filters-8000000: the initial 3600 CPU-second cap ended after 3655.433 wall seconds, without a complete raw plot or timestep-collapse diagnostic. This identified execution-limit attempt is retained; it cannot supply D40 measures. Its uncapped replacement was later stopped by the lead; both attempts remain retained.
 
 ## Lead-terminated 8 MHz attempts
 

@@ -128,13 +128,23 @@ for phase, d in phases.items():
     for name, value in d['runs'].items():
         r = value.get('record') or value.get('failure')
         if not r:
-            rows.append([phase, name, 'Unavailable', '—', '—', '—', '—', '—'])
+            rows.append([phase, name, 'Unavailable', '—', '—', '—', '—', '—', '—'])
             continue
         s = r.get('statistics', {})
-        rows.append([phase, name, r['status'], number(r.get('identity', {}).get('replay', {}).get('rate_hz'), 0),
+        replay = r.get('identity', {}).get('replay', {})
+        group = r.get('group')
+        stage = r.get('identity', {}).get('input_stage')
+        if group == 'Control' and stage != 'VcaControl':
+            control_rate = audio_rate = None
+        elif group == 'Oscillators':
+            control_rate, audio_rate = replay.get('control_rate_hz', replay.get('rate_hz')), None
+        else:
+            control_rate, audio_rate = replay.get('control_rate_hz', replay.get('rate_hz')), replay.get('rate_hz')
+        rows.append([phase, name, r['status'], number(control_rate, 0), number(audio_rate, 0),
                      number(s.get('Total analysis time (seconds)'), 3), number(r.get('wall_seconds'), 3),
                      number(s.get('Accepted timepoints'), 0), number(r.get('time_steps', {}).get('reached_seconds'), 9)])
-text += table(['Phase', 'Run', 'Status', 'Replay, Hz', 'Analysis CPU, s', 'Wall, s', 'Accepted points', 'Reached, s'], rows)
+text += table(['Phase', 'Run', 'Status', 'Control replay, Hz', 'Audio replay, Hz', 'Analysis CPU, s', 'Wall, s', 'Accepted points', 'Reached, s'], rows)
+text += 'A dash denotes no replay at that cut. The no-input control records retain the old rate metadata for exact cache reuse; they have no PWL replay breakpoints.\n\n'
 text += '## Initial execution-limit attempts\n\n'
 for name in ['inputs', 'filters']:
     path = ROOT / f'{name}-cpu-limited.json'
@@ -143,7 +153,7 @@ for name in ['inputs', 'filters']:
         for label, value in d['runs'].items():
             if 'failure' in value and value['failure'].get('status') == 'failed':
                 r = value['failure']
-                text += f'{name}, {label}: the initial {r["cpu_limit_seconds"]} CPU-second cap ended after {number(r["wall_seconds"], 3)} wall seconds, without a complete raw plot or timestep-collapse diagnostic. This identified execution-limit attempt is retained; it cannot supply D40 measures. The prescribed comparison continues with inherited unlimited CPU time.\n\n'
+                text += f'{name}, {label}: the initial {r["cpu_limit_seconds"]} CPU-second cap ended after {number(r["wall_seconds"], 3)} wall seconds, without a complete raw plot or timestep-collapse diagnostic. This identified execution-limit attempt is retained; it cannot supply D40 measures. Its uncapped replacement was later stopped by the lead; both attempts remain retained.\n\n'
 text += '## Lead-terminated 8 MHz attempts\n\n'
 for name in ['oscillator', 'filter']:
     path = ROOT / f'lead-terminated-{name}-8-MHz' / 'run.json'

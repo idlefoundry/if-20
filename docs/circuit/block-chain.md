@@ -104,11 +104,12 @@ requires. The initial 3600-second cap was the worker's mistake: it terminated th
 8 MHz oscillator replay at 3652.703 wall seconds without a complete trace or a
 timestep diagnostic. That execution failure is retained separately and does not
 count as an unexplained circuit experiment. The original filter attempt also ended at its imposed cap, after 3655.433 wall
-seconds; it likewise produced no complete raw plot or timestep diagnostic. Both
-prescribed comparisons now continue under inherited limits, with terminated
-attempts retained separately.
+seconds; it likewise produced no complete raw plot or timestep diagnostic. Their uncapped replacements were later stopped by the lead because of the
+8 MHz breakpoint workload. All terminated attempts remain retained separately.
 The experiment ledger blocks launches after three consecutive unexplained failures.
-An identified grid-resolution miss ends the grid walk, without tightening a solver.
+A failed pair counts toward that rule unless its cause is established; changing
+the grid identifies a variable, not the cause. Octave refinement never changes
+solver tolerances and remains bounded by the stop rule.
 
 The control timing proof with the corrected load passes at L1 and its 1 us half
 step. Maximum errors are 0.023359 percent against L3e and 0.021811 percent at
@@ -118,17 +119,25 @@ error 0.000957 dB and aligned residual -87.520314 dB.
 
 The native pitch fixture collapses at 0.578063 ms, naming keyboard J23, before
 the key release. It reaches neither the comparison window nor an approved load
-model result. Its cause is unknown and it is not retried or changed. The other
-prescribed comparisons continue under the stop ledger. Oscillator replay, audio
-cuts, filter and output ladders and the default note remain in progress. The mixer
-load comparison uses the oscillator group's existing tight L3 setting; its load
-cost and the separate convergence residual gap are reported independently.
+model result. Its cause is unknown and it is not retried or changed. The revised oscillator control-grid proof runs at L3, reltol 1e-4, trtol 1 and
+maximum step 2 us. The 100/200, 200/400 and 400/800 kHz pairs pass period and
+harmonic limits but have residuals -56.867741, -57.645210 and -56.200622 dB.
+Their causes remain unresolved; three consecutive misses trigger the stop rule.
+No 1.6 MHz source, receiving ladder or remaining local audio fixture is launched.
+
+A read-only comparison of the 100/200 kHz sources in the held window finds about
+11.5 fV pitch-CV difference and 2.84 pV exponential-control difference, with
+projected period errors below 0.000111 ppm. Those differences do not explain the
+measured period errors. Changed breakpoint cadence also changes integration;
+this supports a numerical contribution but does not establish the residual cause.
+The original oscillator reference gap remains separate and is not promoted.
 
 Current tables are in [convergence.md](convergence.md); compact evidence is in
-`docs/work/block-chain-uniform-study`. A default note, if downstream settings
-qualify, holds 0.5 s, records a full 1 s release and exports to -60 dB or that
-limit. It remains explicitly an accuracy-gap render while the oscillator or cut
-gaps remain. A receiving group's qualified preview can drive the next study and
-the note if no reference choice exists; its reference gap stays in the note's
-qualification metadata. `CUTS_VALIDATED` remains false and the whole-voice note command
+`docs/work/block-chain-uniform-study`. The default control prefix completes for 1.570014 s, holding 0.5 s and recording
+a full 1 s release. Its exact cache is ready for reuse. The chain note and its
+WAV are unrun because the stop rule prevents the remaining simulations. The
+implemented export trims at -60 dB or the 1 s release limit, with separate voltage
+and listening files, and discloses every accuracy gap. A receiving group's
+qualified preview may drive a diagnostic note while its reference gap stays in
+metadata. `CUTS_VALIDATED` remains false and the whole-voice note command
 continues to refuse unproved reference settings.

@@ -1,0 +1,22 @@
+{
+  "kind": "Read-only analysis of the existing 100/200 kHz replay decks; no new simulation.",
+  "window_seconds": [
+    0.130014,
+    0.185014
+  ],
+  "sources": [
+    "9599a248f34339f2949e68009068dbd9db62ff0bd2ce9b7af7f1294034da6921",
+    "a1ae45e126d9f1915eb84aac10e71be9249c50e4b31e1712e12a452b896423b3"
+  ],
+  "voltage_comparisons": {
+    "vco1_cv": {
+      "maximum_voltage_difference": 1.1546319456101628e-14,
+      "maximum_local_equivalent_period_ppm": 2.7755575615628914e-09
+    },
+    "exp_control": {
+      "maximum_voltage_difference": 2.8385048946591917e-12,
+      "maximum_local_equivalent_period_ppm": 0.00011047956226731766
+    }
+  },
+  "inference": "These held-window voltage differences do not account for the measured period differences. The replay breakpoint cadence also changes the oscillator integration steps. This supports a numerical contribution, but does not identify the residual miss's cause."
+}

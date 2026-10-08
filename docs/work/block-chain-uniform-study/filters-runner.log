@@ -1,0 +1,1 @@
+Block filters SolverOptions { method: Gear, reltol: 0.0001, trtol: 1.0, maximum_step_seconds: 2.5e-7 } in /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/1875e646d8a7dd2b1d52b3b7cb0821c944cecade5e5d6ad9e26a89d2b9d04129

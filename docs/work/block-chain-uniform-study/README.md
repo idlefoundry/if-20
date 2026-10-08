@@ -25,7 +25,12 @@ first study and two whole-voice studies remain below those tables as history.
 
 The lead-terminated 8 MHz records and logs remain in the two
 `lead-terminated-*-8-MHz` directories and `*-lead-terminated.json` checkpoints.
-The current receiving studies use the corrected control and proved oscillator source.
+Revised receiving studies require the corrected control and proved oscillator source.
+The 100/200, 200/400 and 400/800 kHz oscillator pairs miss only the residual limit.
+The stop ledger has three consecutive unresolved misses; receiving ladders, local
+audio cuts and the full note are unrun. The default control prefix is complete.
+Old 8 MHz grid labels and fixed-input placeholders belong to retained attempts,
+identified by the earlier-checkpoint links and source-index.json.
 
 The final WAVs, if receiving settings qualify, are `voice.wav` and `voice-listen.wav`.
 The voltage file has one volt per sample unit, 96 kHz, 32-bit IEEE float, without gain

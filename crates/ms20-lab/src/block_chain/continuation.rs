@@ -476,15 +476,13 @@ fn grid_pair(
             kind.rate(rates)
         );
         let value = json!({"comparison":comparison,"passes":pass,"rates_hz":rates,"double_rates_hz":doubled,"solver":solver,"identified_variable":format!("{} replay interval averaging",kind.id())});
+        session.result(&name, value, pass)?;
         if pass {
-            session.result(&name, value, true)?;
             return Ok((rates, coarse));
         }
-        // The lead explicitly prescribes one octave finer for this cut only.
-        // A measured resolution miss has an identified variable, unlike a
-        // simulator collapse; it never changes tolerances or the other cut.
-        session.record["results"][&name] = value;
-        session.checkpoint()?;
+        // The lead prescribes one octave finer for this cut only. Merely
+        // changing the grid does not establish the cause of a residual miss;
+        // unresolved misses still count toward the shared stop rule.
         eprintln!(
             "{} {} replay misses D40 at {} Hz; refine that cut to {} Hz",
             group.id(),
@@ -570,8 +568,8 @@ fn phase_record(session: &Session, name: &str) -> Result<Value, String> {
 }
 fn load_inputs(session: &mut Session) -> Result<Vec<Run>, String> {
     let inputs = phase_record(session, "inputs")?;
-    let rate: ReplayRates =
-        serde_json::from_value(inputs["replay_rates_hz"].clone()).unwrap_or_default();
+    let rate: ReplayRates = serde_json::from_value(inputs["replay_rates_hz"].clone())
+        .map_err(|_| "missing proved input replay rates")?;
     let setup = Case::SingleVco.setup();
     let control = session.run(
         "fixed-control-input",
@@ -821,8 +819,8 @@ fn local_audio(session: &mut Session) -> Result<(), String> {
     let setup = Case::SingleVco.setup();
     let mut upstream = load_inputs(session)?;
     let inputs = phase_record(session, "inputs")?;
-    let rate: ReplayRates =
-        serde_json::from_value(inputs["replay_rates_hz"].clone()).unwrap_or_default();
+    let rate: ReplayRates = serde_json::from_value(inputs["replay_rates_hz"].clone())
+        .map_err(|_| "missing proved input replay rates")?;
     // L3 is the oscillator group's chosen tight setting; its separate
     // convergence residual gap remains explicit, independent of load cost.
     let oscillator_solver = RUNGS[1].options;
