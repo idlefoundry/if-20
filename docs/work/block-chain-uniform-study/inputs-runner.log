@@ -1,8 +1,0 @@
-Block oscillators SolverOptions { method: Gear, reltol: 0.0001, trtol: 1.0, maximum_step_seconds: 2e-6 } in /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/9599a248f34339f2949e68009068dbd9db62ff0bd2ce9b7af7f1294034da6921
-Block oscillators SolverOptions { method: Gear, reltol: 0.0001, trtol: 1.0, maximum_step_seconds: 2e-6 } in /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/a1ae45e126d9f1915eb84aac10e71be9249c50e4b31e1712e12a452b896423b3
-oscillators control replay misses D40 at 100000 Hz; refine that cut to 200000 Hz
-Block oscillators SolverOptions { method: Gear, reltol: 0.0001, trtol: 1.0, maximum_step_seconds: 2e-6 } in /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/222ed039a431e58d9a9d741d9fc30d7051d906cf5e5be3f59ca44c884bf9236c
-oscillators control replay misses D40 at 200000 Hz; refine that cut to 400000 Hz
-Block oscillators SolverOptions { method: Gear, reltol: 0.0001, trtol: 1.0, maximum_step_seconds: 2e-6 } in /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/63792ae6137de66ba912a4c8b61920400279ed81b2eb490759791ae6fc9fa308
-oscillators control replay misses D40 at 400000 Hz; refine that cut to 800000 Hz
-Task stop rule: three experiments without an identified cause; no further simulation is launched.

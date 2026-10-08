@@ -135,13 +135,19 @@ maximum period error 5.107817 ppm, harmonic error 0.015160 dB and residual
 -56.869660 dB. This proves the mixer load comparison, while source-grid proof
 still requires complete receiving traces. The filter audio pair at 1 and 2 MHz,
 with 100 kHz control and L3e, collapses at 62.62 and 62.85 ms respectively, naming
-high-pass Q4. It supplies no grid comparison. The prescribed filter ladder is
-recorded separately; incomplete traces cannot qualify a setting.
+high-pass Q4. It supplies no grid comparison. The prescribed filter ladder
+completes L1 and L3 for 0.3 s, but L3h collapses
+at 250.01 ms, naming low-pass Q4, and L3q at 125.03 ms, naming high-pass Q4.
+The complete candidates cannot be compared to the failed L3e baseline and supply
+no qualified filter reference or preview. Device names locate the failures but do
+not identify their cause. The fresh ledger reaches three unexplained failures
+since the passing mixer check: the 2 MHz member, L3h and L3q. It blocks L5, L6,
+half-step proofs, output studies and the remaining local VCA comparisons.
 
 Current tables are in [convergence.md](convergence.md); compact evidence is in
 `docs/work/block-chain-uniform-study`. The default control prefix completes for 1.570014 s, holding 0.5 s and recording
 a full 1 s release. Its exact cache is ready for reuse. The chain note and its
-WAV require qualified receiving settings and their grid proofs. The
+WAV are unrun because the fresh stop rule blocks the remaining simulations. The
 implemented export trims at -60 dB or the 1 s release limit, with separate voltage
 and listening files, and discloses every accuracy gap. A receiving group's
 qualified preview may drive a diagnostic note while its reference gap stays in

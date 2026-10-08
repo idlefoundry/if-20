@@ -1,7 +1,7 @@
 {
   "identity": {
-    "netlist_sha256": "b81785ab50b60f56f2573015a2ae3b180117dec3552ad09470034dece83385a1",
-    "input_sha256": "e798088f9b87a3923417735c71eef4c38d34019c49f41c21d6e4c3693886ae5f",
+    "netlist_sha256": "cd011bb09aba98db80c6b7656e282f9375388babdb4617ef5ca9580ea1388cf3",
+    "input_sha256": "dd6fc4c5f98453ce18545841077e1d71caa2c40324745f6fc6b5772d74382d02",
     "machine": "omarchy",
     "ngspice": "ngspice-47",
     "duration_seconds": 0.3,
@@ -13,9 +13,10 @@
     },
     "replay": {
       "method": "centered native interval integration v1",
-      "rate_hz": 8000000.0
+      "rate_hz": 100000.0
     },
-    "input_stage": null
+    "input_stage": null,
+    "execution_cpu_limit_seconds": 0
   },
   "group": "Oscillators",
   "setup": {
@@ -91,15 +92,97 @@
       null
     ]
   },
-  "status": "failed",
-  "cpu_limit_seconds": 3600,
-  "wall_seconds": 3652.702696651,
-  "statistics": {},
-  "operating_point": {
-    "Err": "voice transient did not start and finish normally"
+  "status": "complete",
+  "cpu_limit_seconds": 0,
+  "wall_seconds": 74.132669643,
+  "statistics": {
+    "Total elapsed time (seconds)": 73.734,
+    "Number of lines in the deck": 472.0,
+    "Netlist loading time": 0.0311176,
+    "Subckt and Param expansion time": 0.0162558,
+    "Netlist parsing time": 0.0142154,
+    "Nominal temperature": 27.0,
+    "Operating temperature": 25.0,
+    "Total iterations": 1899915.0,
+    "Transient iterations": 1899490.0,
+    "Circuit Equations": 203.0,
+    "Circuit original non-zeroes": 777.0,
+    "Circuit fill-in non-zeroes": 181.0,
+    "Circuit total non-zeroes": 0.0,
+    "Transient timepoints": 839030.0,
+    "Accepted timepoints": 723174.0,
+    "Rejected timepoints": 115856.0,
+    "Total analysis time (seconds)": 73.6824,
+    "Matrix load time": 48.1046,
+    "Matrix synchronize time": 0.0,
+    "Matrix reorder time": 0.000206388,
+    "Matrix factor time": 5.15864,
+    "Matrix solve time": 2.34608,
+    "Transient analysis time": 73.6735,
+    "Transient load time": 48.0985,
+    "Transient sync time": 0.0,
+    "Transient factor time": 5.15758,
+    "Transient solve time": 2.34557,
+    "Transient trunc time": 5.92941,
+    "Transient iterations for the last time point": 0.0,
+    "AC analysis time": 0.0,
+    "AC load time": 0.0,
+    "AC sync time": 0.0,
+    "AC factor time": 0.0,
+    "AC solve time": 0.0
   },
-  "error": "voice transient did not start and finish normally",
-  "collapse": {
-    "Ok": null
-  }
+  "operating_point": {
+    "Ok": "dynamic gmin stepping"
+  },
+  "rejected_step_fraction": 0.13808326281539396,
+  "time_steps": {
+    "saved_points": 723174,
+    "saved_steps": 723173,
+    "reached_seconds": 0.3,
+    "smallest_steps": [
+      {
+        "step_seconds": 3.4760597178440378e-12,
+        "at_seconds": 0.04562561853631256
+      },
+      {
+        "step_seconds": 6.9521263745819795e-12,
+        "at_seconds": 0.045625618539788616
+      },
+      {
+        "step_seconds": 8.571608700602695e-12,
+        "at_seconds": 0.05958000000000001
+      },
+      {
+        "step_seconds": 9.218570351521294e-12,
+        "at_seconds": 0.17869162246335388
+      },
+      {
+        "step_seconds": 1.0178247134007279e-11,
+        "at_seconds": 0.07413388030006414
+      },
+      {
+        "step_seconds": 1.0209777467906633e-11,
+        "at_seconds": 0.15585763333219427
+      },
+      {
+        "step_seconds": 1.0256268057062812e-11,
+        "at_seconds": 0.1710797834178159
+      },
+      {
+        "step_seconds": 1.0303563557911843e-11,
+        "at_seconds": 0.13112603345008805
+      },
+      {
+        "step_seconds": 1.0331430155829935e-11,
+        "at_seconds": 0.19201408216694357
+      },
+      {
+        "step_seconds": 1.0420025953195022e-11,
+        "at_seconds": 0.11210728969724681
+      }
+    ],
+    "median_seconds": 2.3789039738097983e-8,
+    "maximum_seconds": 2.000000000002e-6
+  },
+  "executable_deck_sha256": "65b64205a88e1e9169e84392e3e4dccc770b9073dc8b2eaf7fe4777cbb6de374"
 }

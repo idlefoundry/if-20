@@ -2,49 +2,36 @@
   "consecutive_unexplained_failures": 3,
   "events": [
     {
-      "phase": "local-control",
-      "experiment": "pitch-actual",
-      "passes": false
-    },
-    {
-      "phase": "local-filter-control",
-      "experiment": "filter-control-inputs",
-      "passes": true
-    },
-    {
-      "phase": "control-proof",
-      "experiment": "updated-control-timing",
-      "passes": true
-    },
-    {
       "phase": "inputs",
-      "experiment": "grid-oscillators-8000000",
-      "passes": false,
-      "identified_cause": "The lab-imposed 3600 CPU-second execution limit; this is retained as an execution failure, not an unexplained circuit experiment."
+      "experiment": "grid-oscillators-control-100000-against-double",
+      "passes": true
     },
     {
       "phase": "filters",
-      "experiment": "run:63b8de98bf491fe6b7ba983d07b38bbf191662d9100629f41fb7f173560f9c12",
-      "passes": false,
-      "identified_cause": "The initial lab-imposed 3600 CPU-second execution limit; the same prescribed grid and solver continue under inherited limits."
+      "experiment": "run:9d0db03a6122fe79288a955fa3e0df16c830617c241e790cea336016c9089483",
+      "passes": false
     },
     {
-      "phase": "inputs",
-      "experiment": "grid-oscillators-control-100000-against-double",
-      "passes": false,
-      "cause_status": "Unresolved residual miss; the changed grid is a variable, not an established cause."
+      "phase": "local-mixer",
+      "experiment": "comparison:mixed-load:0d5969577f5af31446028e93952b8d08e1942d4e1c8271e6a2b2972ab0c021ca",
+      "passes": true
     },
     {
-      "phase": "inputs",
-      "experiment": "grid-oscillators-control-200000-against-double",
-      "passes": false,
-      "cause_status": "Unresolved residual miss; the changed grid is a variable, not an established cause."
+      "phase": "filters",
+      "experiment": "run:6f37e0580e40b9bbb2ce5f361c92ef0f3cd3fb45a2739bf9338754685b99dd76",
+      "passes": false
     },
     {
-      "phase": "inputs",
-      "experiment": "grid-oscillators-control-400000-against-double",
-      "passes": false,
-      "cause_status": "Unresolved residual miss; the changed grid is a variable, not an established cause."
+      "phase": "filters",
+      "experiment": "run:cb7ef7964c43937579518470e59963c0db11e34e3aa0d68c15331c7597b1f83c",
+      "passes": false
+    },
+    {
+      "phase": "filters",
+      "experiment": "run:ec34c29b62d1d586c1f3b110154753705586d1ea8525974c8af806ab9792ad9e",
+      "passes": false
     }
-  ]
+  ],
+  "audit": "Fresh stop audit authorized by the lead under provisional D47.",
+  "previous_audit": "experiments-d40-stopped.json"
 }

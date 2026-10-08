@@ -156,3 +156,52 @@ v_rail_raw#branch                  -0.00199638
 v_rail_vn#branch                    0.00108622
 v_rail_vp#branch                    -0.0418832
 
+
+No. of Data Rows : 723174
+Total elapsed time (seconds) = 73.734 
+Total DRAM available = 63158.809 MB.
+DRAM currently available = 6233.285 MB.
+Maximum ngspice program size =  109.453 MB.
+Current ngspice program size =   94.555 MB.
+
+Shared ngspice pages =   11.215 MB.
+Text (code) pages =    5.996 MB.
+Stack = 0 bytes.
+Library pages =   83.719 MB.
+
+Number of lines in the deck = 472
+Netlist loading time = 0.0311176
+Subckt and Param expansion time = 0.0162558
+Netlist parsing time = 0.0142154
+
+Nominal temperature = 27
+Operating temperature = 25
+Total iterations = 1899915
+Transient iterations = 1899490
+Circuit Equations = 203
+Circuit original non-zeroes = 777
+Circuit fill-in non-zeroes = 181
+Circuit total non-zeroes = 0
+Transient timepoints = 839030
+Accepted timepoints = 723174
+Rejected timepoints = 115856
+Total analysis time (seconds) = 73.6824
+Matrix load time = 48.1046
+Matrix synchronize time = 0
+Matrix reorder time = 0.000206388
+Matrix factor time = 5.15864
+Matrix solve time = 2.34608
+Transient analysis time = 73.6735
+Transient load time = 48.0985
+Transient sync time = 0
+Transient factor time = 5.15758
+Transient solve time = 2.34557
+Transient trunc time = 5.92941
+Transient iterations for the last time point = 0
+AC analysis time = 0
+AC load time = 0
+AC sync time = 0
+AC factor time = 0
+AC solve time = 0
+binary raw file "plot0.raw"
+ngspice-47 done
