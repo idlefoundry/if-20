@@ -930,6 +930,35 @@ fn control_proof(session: &mut Session) -> Result<(), String> {
     )
 }
 
+fn default_note_setup() -> (voice::Setup, f64) {
+    let mut setup = Case::Plain.setup();
+    setup.key_duration_seconds = 0.5;
+    let duration = setup.key_on_seconds + setup.key_duration_seconds + 1.;
+    (setup, duration)
+}
+
+fn note_control(session: &mut Session) -> Result<(), String> {
+    let (setup, duration) = default_note_setup();
+    session.record["setup"] = json!(setup);
+    session.record["duration_seconds"] = json!(duration);
+    session.record["classification"] = json!(
+        "Control prefix of the prescribed default chain note; reused by the complete note phase."
+    );
+    session.checkpoint()?;
+    let run = session.run(
+        "note-control",
+        Group::Control,
+        &setup,
+        duration,
+        RUNGS[0].options,
+        &[],
+        REPLAY_HZ,
+        None,
+    )?;
+    readiness(Group::Control, &run.plot, setup.key_on_seconds)?;
+    Ok(())
+}
+
 fn note_phase(session: &mut Session) -> Result<(), String> {
     let inputs = phase_record(session, "inputs")?;
     let filters = phase_record(session, "filters")?;
@@ -952,9 +981,7 @@ fn note_phase(session: &mut Session) -> Result<(), String> {
         chosen_solver(&filters)?,
         chosen_solver(&output)?,
     ];
-    let mut setup = Case::Plain.setup();
-    setup.key_duration_seconds = 0.5;
-    let duration = setup.key_on_seconds + setup.key_duration_seconds + 1.;
+    let (setup, duration) = default_note_setup();
     session.record["setup"] = json!(setup);
     session.record["duration_seconds"] = json!(duration);
     session.record["group_solvers"] = json!(options);
@@ -1038,6 +1065,7 @@ pub fn execute(phase: &str, out: &Path) -> Result<(), String> {
         "output" => group_phase(&mut session, Group::Output),
         "local-audio" => local_audio(&mut session),
         "control-proof" => control_proof(&mut session),
+        "note-control" => note_control(&mut session),
         "note" => note_phase(&mut session),
         _ => Err("unknown uniform-chain phase".into()),
     };

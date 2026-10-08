@@ -27,6 +27,8 @@ times. The modulation cut uses native periods, ten harmonics and aligned residua
 twenty cycles. Audio cuts use the original single-VCO D40 measures on their own outputs.
 Every comparison retains its exact fixture and replay hashes and full simulator log.
 
+The independent note-control phase prepares the prescribed default note's control
+trace and the final note phase reuses its exact cache.
 Then filters and output use the prescribed ladder, a half-step reference proof and a
 preview choice. Their grid is proved again at the chosen setting. The existing oscillator
 reference residual gap stays explicit. A default chain note may be exported as an accuracy

@@ -85,7 +85,9 @@ fixture and replay hashes, start guards, logs and machine are retained.
 
 Use `ms20-lab block-chain-uniform <phase> <output-directory>`, with phases
 `local-control`, `local-filter-control`, `inputs`, `control-proof`, `filters`,
-`output`, `local-audio` and `note`. Each complete native run is cached by exact
+`output`, `local-audio`, `note-control` and `note`. The independent `note-control`
+phase prepares the prescribed note's control trace; the final note phase reuses
+its exact cache. Each complete native run is cached by exact
 deck and replay hashes, solver, replay method and rate, fixture, duration, machine
 and ngspice version. Cache reads validate the executable, deck, full D31 log,
 finite full-duration native vectors, step, rails and solver counters. Numerical failures are retained and never rerun unchanged. An identified

@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parent
 DOCUMENT = ROOT.parents[1] / 'circuit' / 'convergence.md'
 HISTORY = '<!-- First native-replay block-chain study, retained as history. -->'
 PHASES = ['local-control', 'local-filter-control', 'control-proof', 'inputs',
-          'filters', 'output', 'local-audio', 'note']
+          'filters', 'output', 'local-audio', 'note-control', 'note']
 
 
 def number(value, digits=6):

@@ -35,6 +35,7 @@ The prior oscillator L3 residual of -56.590509 dB remains an explicit reference 
 | filters | running | — |
 | output | Not run | — |
 | local-audio | running | — |
+| note-control | complete | — |
 | note | Not run | — |
 
 ## Local cuts and corrected control timing
@@ -77,6 +78,7 @@ fixed_input_origin: `"First study's completed L3 native oscillator trace, held f
 | filters | fixed-control-input | complete | 8000000 | 19.560 | 19.721 | 150551 | 0.300000000 |
 | filters | archived-L3-oscillator-input | complete | — | 226.585 | 227.493 | 1259414 | 0.300000000 |
 | local-audio | fixed-control-input | complete | 8000000 | 19.560 | 19.721 | 150551 | 0.300000000 |
+| note-control | note-control | complete | 8000000 | 104.470 | 105.179 | 785849 | 1.570014000 |
 
 ## Initial execution-limit attempts
 
