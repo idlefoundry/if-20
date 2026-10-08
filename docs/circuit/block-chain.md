@@ -73,7 +73,7 @@ resistance or oscillator device cards. This is a derived approximation, not a
 measured pitch-cut approval; finite feedback error and other transistor effects
 remain for the local comparison to quantify.
 
-Local pitch voltages are projected through CV current proportionality and the
+Local pitch voltages are projected through reciprocal CV-current period and the
 matched pair's thermal voltage at 25 C to D40's 58 ppm target. Envelope cuts use
 their own native generator crossings and 0.1 percent timing target. The modulation
 cut uses native period, ten harmonics and aligned residual over twenty cycles.
@@ -88,12 +88,21 @@ Use `ms20-lab block-chain-uniform <phase> <output-directory>`, with phases
 `output`, `local-audio` and `note`. Each complete native run is cached by exact
 deck and replay hashes, solver, replay method and rate, fixture, duration, machine
 and ngspice version. Cache reads validate the executable, deck, full D31 log,
-finite full-duration native vectors, step, rails and solver counters. Failed decks
-are retained and never rerun unchanged. Dense cache files are ignored by Git.
+finite full-duration native vectors, step, rails and solver counters. Numerical failures are retained and never rerun unchanged. An identified
+execution-limit failure can receive a new execution identity with inherited
+limits and identical physics; its terminated attempt remains retained. Complete
+older caches are revalidated and reused. Dense cache files are ignored by Git.
 
 All continuation runs use omarchy, ngspice 47, nice 19 and idle I/O priority
 through plugin-kit-spice's four slots and shared timing lock. Continuous studies
-have a 3600 CPU-second bound; longer control and note runs have 7200 seconds.
+now inherit the caller's unlimited CPU time and run as long as needed, as AGENTS
+requires. The initial 3600-second cap was the worker's mistake: it terminated the
+8 MHz oscillator replay at 3652.703 wall seconds without a complete trace or a
+timestep diagnostic. That execution failure is retained separately and does not
+count as an unexplained circuit experiment. The original filter attempt also ended at its imposed cap, after 3655.433 wall
+seconds; it likewise produced no complete raw plot or timestep diagnostic. Both
+prescribed comparisons now continue under inherited limits, with terminated
+attempts retained separately.
 The experiment ledger blocks launches after three consecutive unexplained failures.
 An identified grid-resolution miss ends the grid walk, without tightening a solver.
 

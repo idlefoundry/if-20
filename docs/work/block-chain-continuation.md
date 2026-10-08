@@ -32,9 +32,13 @@ preview choice. Their grid is proved again at the chosen setting. The existing o
 reference residual gap stays explicit. A default chain note may be exported as an accuracy
 gap render, with 0.5 s hold, a complete 1 s release trace and WAV trimmed at -60 dB if met.
 
-All AGENTS rules remain. The short enforcing test measures uniform replay's CPU cost;
-study runs have a 3600 CPU-second bound and longer control or note runs a 7200-second bound.
-These bound continuous simulations; they are not time chunks. A shared experiment ledger
-prevents another launch after three unexplained failures. Numerical collapses and failed
-local comparisons count; a measured coarsening miss ends its grid walk. This is a fresh
-audit after the lead identified the previous replay breakpoint cause.
+All AGENTS rules remain. Continuous simulations run as long as needed under the kit's
+slots and shared timing lock, with the caller's inherited unlimited CPU time.
+The worker's initial 3600 and 7200 CPU-second caps were an execution mistake, not a
+brief requirement. The 8 MHz oscillator replay was terminated at its imposed cap,
+without a complete raw plot or timestep diagnostic; its evidence is retained.
+An explicitly identified execution-limit failure receives a new execution identity,
+with the same grid and solver. Complete old caches are reused; numerical failures
+remain blocked. The stop ledger records identified execution causes separately from
+unexplained circuit experiments and prevents launches after three of the latter.
+This is a fresh audit after the lead identified the first study's breakpoint cause.

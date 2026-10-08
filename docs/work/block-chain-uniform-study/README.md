@@ -10,8 +10,10 @@ Run `ms20-lab block-chain-uniform <phase> <absolute-output-directory>` with the 
 names documented in block-chain.md. Phase JSON preserves completed measurements and
 partial failures. Named subdirectories preserve every simulator log and compact run
 record. `experiments.json` is the stop ledger; inspecting one failed source cache in
-several dependent phases counts as one experiment. An unchanged failure is never
-rerun. Dense `cache/`, raw plots and machine-specific wrappers remain ignored locally.
+several dependent phases counts as one experiment. An unchanged numerical failure is never rerun. The initial lab CPU cap was
+removed after it terminated a replay; `execution-limit-correction.json` records
+the cause and `*-cpu-limited.json` retains the old attempt. Identified execution
+failures receive an inherited-limits identity with the same grid and solver. Dense `cache/`, raw plots and machine-specific wrappers remain ignored locally.
 `source-index.json` maps the first filter driver's source entry to the separately
 retained `archived-L3-oscillator-input` record and log. This keeps the old native
 source distinct from the corrected control-to-oscillator replay source.

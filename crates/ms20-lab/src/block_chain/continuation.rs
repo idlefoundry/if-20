@@ -131,13 +131,9 @@ impl Session {
         stage: Option<InputStage>,
     ) -> Result<Run, String> {
         self.stop_state(None)?;
-        // The 2 ms enforcing test measured about 5.8 CPU s for oscillators at
-        // 8 MHz. This bound covers 16 MHz studies without truncating a note.
-        let limit = if duration > convergence::DURATION {
-            7200
-        } else {
-            3600
-        };
+        // AGENTS requires continuous simulations to run as long as needed.
+        // Zero keeps the caller's inherited limits; the kit still owns slots.
+        let limit = 0;
         let result = run_with(
             &self.ng,
             group,
@@ -208,7 +204,14 @@ pub fn pitch_cut_comparison(
         let t = start + (end - start) * k as f64 / points as f64;
         let a = measurements::voltage_at(actual, "vco1_cv", t)?;
         let b = measurements::voltage_at(model, "vco1_cv", t)?;
-        cv_ppm = cv_ppm.max(relative(a, b, 1e6)?);
+        if a <= 0. || b <= 0. {
+            return Err("pitch projection requires positive CV current".into());
+        }
+        let period_ppm = 1e6 * (a / b - 1.).abs();
+        if !period_ppm.is_finite() {
+            return Err("CV period projection overflow".into());
+        }
+        cv_ppm = cv_ppm.max(period_ppm);
         cv_delta = cv_delta.max((a - b).abs());
         let a = measurements::voltage_at(actual, "exp_control", t)?;
         let b = measurements::voltage_at(model, "exp_control", t)?;
@@ -221,7 +224,7 @@ pub fn pitch_cut_comparison(
         exp_delta = exp_delta.max(delta);
     }
     Ok(
-        json!({"window_seconds":[start,end],"method":"maximum 2 us-grid voltage difference projected through CV current proportionality and exp(delta V / thermal voltage)","vco1_cv_equivalent_period_ppm":cv_ppm,"exp_control_equivalent_period_ppm":exponential_ppm,"cv_maximum_difference_volts":cv_delta,"exp_maximum_difference_volts":exp_delta,"thermal_voltage_volts":thermal_voltage,"passes":cv_ppm<=58. && exponential_ppm<=58.}),
+        json!({"window_seconds":[start,end],"method":"maximum 2 us-grid voltage difference projected through reciprocal CV-current period and exp(abs(delta V) / thermal voltage)","vco1_cv_equivalent_period_ppm":cv_ppm,"exp_control_equivalent_period_ppm":exponential_ppm,"cv_maximum_difference_volts":cv_delta,"exp_maximum_difference_volts":exp_delta,"thermal_voltage_volts":thermal_voltage,"passes":cv_ppm<=58. && exponential_ppm<=58.}),
     )
 }
 

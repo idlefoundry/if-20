@@ -641,7 +641,7 @@ fn prepare_with(
     config: RunOptions,
 ) -> Result<(String, Value, PathBuf), String> {
     check_tool(ng)?;
-    if !config.replay_hz.is_finite() || config.replay_hz <= 0. || config.cpu_limit_seconds == 0 {
+    if !config.replay_hz.is_finite() || config.replay_hz <= 0. {
         return Err("invalid chain run options".into());
     }
     let deck = deck_with(group, setup, duration, options, upstream, config)?;
@@ -650,7 +650,10 @@ fn prepare_with(
         &deck[start..deck.rfind(".save ").expect("save")]
     });
     let input_hash = hash(input.as_bytes());
-    let identity = json!({"netlist_sha256":netlist_hash,"input_sha256":input_hash,"machine":power::machine(),"ngspice":ng.version,"duration_seconds":duration,"solver":options,"replay":{"method":"centered native interval integration v1","rate_hz":config.replay_hz},"input_stage":config.input_stage});
+    let mut identity = json!({"netlist_sha256":netlist_hash,"input_sha256":input_hash,"machine":power::machine(),"ngspice":ng.version,"duration_seconds":duration,"solver":options,"replay":{"method":"centered native interval integration v1","rate_hz":config.replay_hz},"input_stage":config.input_stage});
+    if config.cpu_limit_seconds == 0 {
+        identity["execution_cpu_limit_seconds"] = json!(0);
+    }
     let work = root.join(hash(identity.to_string().as_bytes()));
     Ok((deck, identity, work))
 }
@@ -686,8 +689,32 @@ pub fn run_with(
     root: &Path,
     config: RunOptions,
 ) -> Result<Run, String> {
-    let (deck, identity, work) =
+    let (deck, mut identity, mut work) =
         prepare_with(ng, group, setup, duration, options, upstream, root, config)?;
+    if config.cpu_limit_seconds == 0 {
+        let mut legacy = identity.clone();
+        legacy
+            .as_object_mut()
+            .ok_or("invalid run identity")?
+            .remove("execution_cpu_limit_seconds");
+        let legacy_work = root.join(hash(legacy.to_string().as_bytes()));
+        let failed = legacy_work.join("failed.json");
+        let failed_without_identified_limit = if failed.is_file() {
+            let record: Value =
+                serde_json::from_str(&std::fs::read_to_string(&failed).map_err(|e| e.to_string())?)
+                    .map_err(|e| e.to_string())?;
+            record["identified_execution_limit"] != true
+        } else {
+            false
+        };
+        // Reuse complete old evidence and keep numerical failures blocked.
+        // Only an explicitly identified execution-limit failure can receive
+        // the one new unlimited execution identity, with the same physics.
+        if legacy_work.join("complete.json").is_file() || failed_without_identified_limit {
+            identity = legacy;
+            work = legacy_work;
+        }
+    }
     std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
     let lock = std::fs::OpenOptions::new()
         .create(true)

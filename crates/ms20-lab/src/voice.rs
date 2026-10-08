@@ -449,7 +449,8 @@ pub fn run_deck(
     run_deck_saved(ng, deck, duration, maximum_step, work, cpu_seconds, SAVED)
 }
 
-/// Keep the kit's slots, CPU bound and D31 homotopy policy at every block.
+/// Keep the kit's slots and D31 homotopy policy at every block. A zero CPU
+/// bound leaves the child with the caller's inherited limits.
 pub fn run_deck_saved(
     ng: &Ngspice,
     deck: &str,
@@ -465,7 +466,15 @@ pub fn run_deck_saved(
     if !duration.is_finite() || duration <= 0.0 {
         return Err("invalid voice duration".into());
     }
-    let ng = bounded(ng, work, cpu_seconds)?;
+    std::fs::create_dir_all(work).map_err(|e| e.to_string())?;
+    let ng = if cpu_seconds == 0 {
+        Ngspice {
+            path: ng.path.clone(),
+            version: ng.version.clone(),
+        }
+    } else {
+        bounded(ng, work, cpu_seconds)?
+    };
     // The kit changes into this directory before passing deck and log paths.
     let absolute_work = work.canonicalize().map_err(|e| e.to_string())?;
     let work = absolute_work.as_path();
@@ -476,7 +485,10 @@ pub fn run_deck_saved(
         format!("tran {maximum_step:.12e} {duration:.12e} 0 {maximum_step:.12e}\nrusage all");
     let result = ng.run(deck, &[&analysis], work);
     let log = std::fs::read_to_string(work.join("ngspice.log")).map_err(|e| e.to_string())?;
-    let path = validate_log(&log)?;
+    let path = validate_log(&log).map_err(|diagnostic| match &result {
+        Err(error) => format!("{diagnostic}; ngspice process: {error}"),
+        Ok(_) => diagnostic,
+    })?;
     let mut plots = match result {
         Ok(plots) => plots,
         // The pinned kit predates D31 and rejects these three warnings even

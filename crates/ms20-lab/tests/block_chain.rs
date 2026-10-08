@@ -382,6 +382,88 @@ fn native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes() {
         version: ng.version.clone(),
     };
     assert!(block_chain::load_recorded(&missing, &recorded, dir.path()).is_err());
+    let unlimited = block_chain::run_with(
+        &ng,
+        Group::Control,
+        &setup,
+        duration,
+        convergence::LADDER[1],
+        &[],
+        &dir.path().join("inherited-limits"),
+        RunOptions {
+            cpu_limit_seconds: 0,
+            ..Default::default()
+        },
+    )
+    .expect("native run with inherited limits");
+    assert_eq!(unlimited.plot.real, first[0].plot.real);
+    assert_eq!(
+        unlimited.record["identity"]["execution_cpu_limit_seconds"],
+        0
+    );
+    let warm = block_chain::run_with(
+        &ng,
+        Group::Control,
+        &setup,
+        duration,
+        convergence::LADDER[1],
+        &[],
+        dir.path(),
+        RunOptions {
+            cpu_limit_seconds: 0,
+            ..Default::default()
+        },
+    )
+    .expect("reuse complete bounded evidence");
+    assert_eq!(warm.work, *work);
+    std::fs::rename(&recorded, work.join("complete-backup.json")).expect("hide complete");
+    let mut failed = first[0].record.clone();
+    failed["status"] = json!("failed");
+    failed["error"] = json!("controlled numerical failure");
+    let failed_path = work.join("failed.json");
+    std::fs::write(&failed_path, serde_json::to_vec(&failed).expect("failure"))
+        .expect("write failure");
+    assert!(
+        block_chain::run_with(
+            &ng,
+            Group::Control,
+            &setup,
+            duration,
+            convergence::LADDER[1],
+            &[],
+            dir.path(),
+            RunOptions {
+                cpu_limit_seconds: 0,
+                ..Default::default()
+            }
+        )
+        .expect_err("numerical failure remains blocked")
+        .contains("controlled numerical failure")
+    );
+    failed["identified_execution_limit"] = json!(true);
+    std::fs::write(
+        &failed_path,
+        serde_json::to_vec(&failed).expect("limit failure"),
+    )
+    .expect("write identified limit");
+    let recovered = block_chain::run_with(
+        &ng,
+        Group::Control,
+        &setup,
+        duration,
+        convergence::LADDER[1],
+        &[],
+        dir.path(),
+        RunOptions {
+            cpu_limit_seconds: 0,
+            ..Default::default()
+        },
+    )
+    .expect("identified execution limit can complete");
+    assert_eq!(recovered.plot.real, first[0].plot.real);
+    assert_ne!(recovered.work, *work);
+    std::fs::remove_file(failed_path).expect("restore no failure");
+    std::fs::rename(work.join("complete-backup.json"), &recorded).expect("restore complete");
     let path = work.join("circuit.cir");
     let original = std::fs::read(&path).expect("deck");
     std::fs::write(&path, b"changed").expect("corrupt");
@@ -523,6 +605,18 @@ fn local_pitch_cut_gate_rejects_excess_bias_nan_short_and_missing_nodes() {
     model = actual.clone();
     model.real[1].fill(4.1921 * 1.0001);
     assert_eq!(compare(&model).expect("CV error")["passes"], false);
+    model.real[1].fill(4.1921 * (1. - 57.999e-6));
+    assert_eq!(
+        compare(&model).expect("reciprocal period exceeds 58 ppm")["passes"],
+        false
+    );
+    model.real[1].fill(4.1921 * (1. + 57.999e-6));
+    assert_eq!(
+        compare(&model).expect("reciprocal period inside 58 ppm")["passes"],
+        true
+    );
+    model.real[1].fill(0.);
+    assert!(compare(&model).is_err());
     for bad in 0..3 {
         let mut model = actual.clone();
         match bad {
