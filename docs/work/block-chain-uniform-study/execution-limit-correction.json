@@ -16,5 +16,8 @@
   },
   "oscillator_replacement_cache_key": "f13fd7b019969f479a41d309037df5e3f63e6b756e8e8ddd59ce3c3a68a0e1fd",
   "oscillator_physics_identity_unchanged": true,
-  "oscillator_child_cpu_limits": "unlimited soft and hard, observed in /proc/1838232/limits"
+  "oscillator_child_cpu_limits": "unlimited soft and hard, observed in /proc/1838232/limits",
+  "filter_replacement_cache_key": "1875e646d8a7dd2b1d52b3b7cb0821c944cecade5e5d6ad9e26a89d2b9d04129",
+  "filter_physics_identity_unchanged": true,
+  "filter_child_cpu_limits": "Max cpu time              unlimited            unlimited            seconds   "
 }
