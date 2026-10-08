@@ -18,11 +18,14 @@ NaN, missing nodes and bad rates fail. The existing group gate rejects a missing
 ngspice tool, incomplete traces, wrong rails and overly coarse solver steps; the
 cache test corrupts tool, log, vectors and hashes and requires rejection.
 The same cache test proves that inherited CPU limits preserve the native vectors,
-reuses complete capped caches, refuses a numerical failure and permits an explicitly
+reuses complete capped caches, refuses a numerical failure or unchanged lead-terminated
+run, verifies separate 100 kHz control and 1 MHz audio knot counts, and permits an explicitly
 identified execution-limit failure under a new identity. It also validates the
 recorded-source reader, rejects missing tools,
 changed archived decks, invalid logs and incomplete raw plots, and never reruns them.
 
+The module test `refining_one_replay_cut_leaves_other_rate_unchanged` enforces
+100/200 kHz control and 1/2 MHz audio defaults and refinement of only one cut.
 The module test
 `third_unexplained_experiment_blocks_launch_and_cached_failure_is_not_counted_twice`
 enforces the three-failure launch block and deduplicates failed cache inspections
@@ -31,5 +34,5 @@ All four groups and five local input fixtures are exercised in short native runs
 by `native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes`; these
 short runs prove construction and gates, not a held note or a local cut's accuracy.
 
-The workspace has 159 passing tests and one pre-existing ignored full factory
+The workspace has 160 passing tests and one pre-existing ignored full factory
 calibration rederivation test. Its name and reason are retained in tests.log.

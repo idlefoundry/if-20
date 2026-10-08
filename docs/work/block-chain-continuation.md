@@ -1,10 +1,17 @@
 # Uniform replay and local cuts
 
-The lead's instruction of 2026-10-07 supersedes the original brief's native-point replay
-and L1 whole-voice comparison. This continuation uses centered averages of the native
-piecewise-linear trace over uniform intervals, starts at 8 MHz and proves replay against
-16 MHz at the receiving group's setting. Coarser rates are tested against both 16 MHz
-and their double rate; the first miss ends coarsening. The original study remains history.
+The lead's instructions of 2026-10-07 supersede the original native-point replay
+and L1 whole-voice comparison. Centered native interval averages drive uniform
+PWL sources. Control cuts start at 100 kHz against 200 kHz; audio cuts start at
+1 MHz against 2 MHz. Each pair holds all other inputs fixed and uses D40 on the
+receiving output. A miss refines only that cut by one octave. The chosen receiving
+solver repeats both pair proofs, and a changed source requires its ladder again.
+
+The original study and both lead-terminated 8 MHz runs remain history. The lead
+stopped the latter at 22:28 after about 2.3 and 1.6 hours without complete traces.
+Their every-grid-point breakpoints imposed excessive work for receiving bandwidth;
+records, hashes and full logs remain retained separately. Current receiving studies
+use the corrected control source and oscillator trace at its proved control rate.
 
 The exponential-control load is a linear controlled current of keyboard CV times
 `(1 / (100 kohm * range_one) + 1 / (100 kohm * range_two)) / 570`, using the unchanged

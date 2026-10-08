@@ -331,6 +331,27 @@ fn native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes() {
         dir.path(),
     )
     .unwrap_or_else(|e| panic!("{e}; {}", dir.path().display()));
+    let separate = block_chain::deck_with(
+        Group::Filters,
+        &setup,
+        duration,
+        convergence::LADDER[1],
+        &first[..2],
+        RunOptions {
+            replay_hz: 1_000_000.,
+            control_replay_hz: Some(100_000.),
+            ..Default::default()
+        },
+    )
+    .expect("independent replay rates");
+    for (node, count) in [("mixed", 2001), ("to_vcf", 201), ("eg2_vcf", 201)] {
+        let start = separate.find(&format!("v_replay_{node} ")).expect("source");
+        let source = separate[start..].split("+ )").next().expect("PWL");
+        assert_eq!(
+            source.lines().filter(|line| line.starts_with("+ ")).count(),
+            count
+        );
+    }
     for run in &first {
         eprintln!(
             "uniform smoke {}: {} analysis CPU s, {} accepted",
@@ -462,6 +483,35 @@ fn native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes() {
     .expect("identified execution limit can complete");
     assert_eq!(recovered.plot.real, first[0].plot.real);
     assert_ne!(recovered.work, *work);
+    std::fs::rename(
+        recovered.work.join("complete.json"),
+        recovered.work.join("complete-backup.json"),
+    )
+    .expect("hide inherited completion");
+    std::fs::write(recovered.work.join("terminated.json"), b"{}").expect("retain lead termination");
+    assert!(
+        block_chain::run_with(
+            &ng,
+            Group::Control,
+            &setup,
+            duration,
+            convergence::LADDER[1],
+            &[],
+            dir.path(),
+            RunOptions {
+                cpu_limit_seconds: 0,
+                ..Default::default()
+            }
+        )
+        .expect_err("terminated replay remains blocked")
+        .contains("lead-terminated")
+    );
+    std::fs::remove_file(recovered.work.join("terminated.json")).expect("restore termination");
+    std::fs::rename(
+        recovered.work.join("complete-backup.json"),
+        recovered.work.join("complete.json"),
+    )
+    .expect("restore inherited completion");
     std::fs::remove_file(failed_path).expect("restore no failure");
     std::fs::rename(work.join("complete-backup.json"), &recorded).expect("restore complete");
     let path = work.join("circuit.cir");

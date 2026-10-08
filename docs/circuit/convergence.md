@@ -2,8 +2,9 @@
 
 The lead's corrected instruction replaces native breakpoint replay and the jittered
 whole-L1 comparison. Upstream native traces are integrated into centered uniform
-interval means. Every initial replay comparison uses 8 MHz against 16 MHz with the
-same upstream trace and receiving solver. Coarsening stops at the first D40 miss.
+interval means. Control starts at 100 kHz against 200 kHz; audio starts at 1 MHz
+against 2 MHz. Each pair holds the other cut fixed. A D40 miss refines that cut
+alone by one octave, with unchanged upstream trace and receiving solver.
 The model loads, derivation, fixtures and commands are in [block-chain.md](block-chain.md).
 The original native-replay attempt and whole-voice studies remain below as history.
 
@@ -75,6 +76,7 @@ fixed_input_origin: `"First study's completed L3 native oscillator trace, held f
 | control-proof | control-L3e | complete | 8000000 | 152.646 | 153.690 | 1202565 | 0.300000000 |
 | control-proof | control-L1-half | complete | 8000000 | 38.851 | 39.151 | 300440 | 0.300000000 |
 | inputs | input-control | complete | 8000000 | 19.560 | 19.721 | 150551 | 0.300000000 |
+| inputs | grid-oscillators-control-100000-1000000 | complete | 100000 | 73.682 | 74.133 | 723174 | 0.300000000 |
 | filters | fixed-control-input | complete | 8000000 | 19.560 | 19.721 | 150551 | 0.300000000 |
 | filters | archived-L3-oscillator-input | complete | — | 226.585 | 227.493 | 1259414 | 0.300000000 |
 | local-audio | fixed-control-input | complete | 8000000 | 19.560 | 19.721 | 150551 | 0.300000000 |
@@ -85,6 +87,12 @@ fixed_input_origin: `"First study's completed L3 native oscillator trace, held f
 inputs, grid-oscillators-8000000: the initial 3600 CPU-second cap ended after 3652.703 wall seconds, without a complete raw plot or timestep-collapse diagnostic. This identified execution-limit attempt is retained; it cannot supply D40 measures. The prescribed comparison continues with inherited unlimited CPU time.
 
 filters, grid-filters-8000000: the initial 3600 CPU-second cap ended after 3655.433 wall seconds, without a complete raw plot or timestep-collapse diagnostic. This identified execution-limit attempt is retained; it cannot supply D40 measures. The prescribed comparison continues with inherited unlimited CPU time.
+
+## Lead-terminated 8 MHz attempts
+
+Oscillator: the lead stopped the unit at 22:28, as supplied by the lead. No complete trace exists. Exact identity, deck and log hashes are retained in `lead-terminated-oscillator-8-MHz/run.json`. The lead replaces the excessive breakpoint grids with separate control and audio pairs.
+
+Filter: the lead stopped the unit at 22:28, as supplied by the lead. No complete trace exists. Exact identity, deck and log hashes are retained in `lead-terminated-filter-8-MHz/run.json`. The lead replaces the excessive breakpoint grids with separate control and audio pairs.
 
 ## Default chain note
 

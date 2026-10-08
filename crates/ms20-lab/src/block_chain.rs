@@ -114,7 +114,10 @@ pub const PREVIEW_OPTIONS: [Option<SolverOptions>; 4] = [
 ];
 /// Incomplete L1 chains and period/residual gaps prevent a reference.
 pub const CUTS_VALIDATED: bool = false;
-pub const REPLAY_HZ: f64 = 8_000_000.;
+pub const CONTROL_REPLAY_HZ: f64 = 100_000.;
+pub const AUDIO_REPLAY_HZ: f64 = 1_000_000.;
+pub const REPLAY_HZ: f64 = AUDIO_REPLAY_HZ;
+const LEGACY_REPLAY_HZ: f64 = 8_000_000.;
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub enum InputStage {
@@ -144,6 +147,7 @@ impl InputStage {
 #[derive(Debug, Clone, Copy)]
 pub struct RunOptions {
     pub replay_hz: f64,
+    pub control_replay_hz: Option<f64>,
     pub input_stage: Option<InputStage>,
     pub cpu_limit_seconds: u64,
 }
@@ -151,6 +155,7 @@ impl Default for RunOptions {
     fn default() -> Self {
         Self {
             replay_hz: REPLAY_HZ,
+            control_replay_hz: Some(CONTROL_REPLAY_HZ),
             input_stage: None,
             cpu_limit_seconds: 1200,
         }
@@ -543,7 +548,11 @@ pub fn deck_with(
             &parents[0].plot,
             node,
             duration,
-            config.replay_hz,
+            if Group::Control.outputs().contains(node) {
+                config.control_replay_hz.unwrap_or(config.replay_hz)
+            } else {
+                config.replay_hz
+            },
         )?);
     }
     let saved = saved(group);
@@ -641,7 +650,12 @@ fn prepare_with(
     config: RunOptions,
 ) -> Result<(String, Value, PathBuf), String> {
     check_tool(ng)?;
-    if !config.replay_hz.is_finite() || config.replay_hz <= 0. {
+    if !config.replay_hz.is_finite()
+        || config.replay_hz <= 0.
+        || config
+            .control_replay_hz
+            .is_some_and(|hz| !hz.is_finite() || hz <= 0.)
+    {
         return Err("invalid chain run options".into());
     }
     let deck = deck_with(group, setup, duration, options, upstream, config)?;
@@ -651,6 +665,9 @@ fn prepare_with(
     });
     let input_hash = hash(input.as_bytes());
     let mut identity = json!({"netlist_sha256":netlist_hash,"input_sha256":input_hash,"machine":power::machine(),"ngspice":ng.version,"duration_seconds":duration,"solver":options,"replay":{"method":"centered native interval integration v1","rate_hz":config.replay_hz},"input_stage":config.input_stage});
+    if let Some(hz) = config.control_replay_hz {
+        identity["replay"]["control_rate_hz"] = json!(hz);
+    }
     if config.cpu_limit_seconds == 0 {
         identity["execution_cpu_limit_seconds"] = json!(0);
     }
@@ -724,6 +741,12 @@ pub fn run_with(
         .open(work.join("cache.lock"))
         .map_err(|e| e.to_string())?;
     lock.lock().map_err(|e| e.to_string())?;
+    if work.join("terminated.json").is_file() && !work.join("complete.json").is_file() {
+        return Err(format!(
+            "lead-terminated replay is not rerun unchanged; {}",
+            work.display()
+        ));
+    }
     if work.join("failed.json").exists() && !work.join("complete.json").exists() {
         let failure: Value = serde_json::from_str(
             &std::fs::read_to_string(work.join("failed.json")).map_err(|e| e.to_string())?,

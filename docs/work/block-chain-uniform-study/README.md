@@ -3,6 +3,8 @@
 The lead's 2026-10-07 instruction replaces the first study's dense native replay and
 jittered whole-L1 comparison. `../block-chain-continuation.md` records that correction;
 `../../circuit/block-chain.md` gives the groups, exact cut loads and current limitations.
+Control replay starts at 100/200 kHz; audio starts at 1/2 MHz. Each pair holds
+the other cut fixed, and a D40 miss refines that cut alone by one octave.
 All evidence here was made on omarchy with ngspice 47 at nice 19 and idle I/O priority,
 through plugin-kit-spice's shared slots and timing lock. No part, device or trim changes.
 
@@ -20,6 +22,10 @@ source distinct from the corrected control-to-oscillator replay source.
 Run `python docs/work/block-chain-uniform-study/summarise.py` to regenerate the current
 convergence tables from compact evidence without starting a simulation. The native
 first study and two whole-voice studies remain below those tables as history.
+
+The lead-terminated 8 MHz records and logs remain in the two
+`lead-terminated-*-8-MHz` directories and `*-lead-terminated.json` checkpoints.
+The current receiving studies use the corrected control and proved oscillator source.
 
 The final WAVs, if receiving settings qualify, are `voice.wav` and `voice-listen.wav`.
 The voltage file has one volt per sample unit, 96 kHz, 32-bit IEEE float, without gain

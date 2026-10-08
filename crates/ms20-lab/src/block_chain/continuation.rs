@@ -19,6 +19,46 @@ pub(super) fn pitch_stage(setup: &voice::Setup, section: Section) -> Result<Vec<
     Ok(parts)
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+struct ReplayRates {
+    control_hz: f64,
+    audio_hz: f64,
+}
+impl Default for ReplayRates {
+    fn default() -> Self {
+        Self {
+            control_hz: CONTROL_REPLAY_HZ,
+            audio_hz: AUDIO_REPLAY_HZ,
+        }
+    }
+}
+#[derive(Clone, Copy)]
+enum CutKind {
+    Control,
+    Audio,
+}
+impl CutKind {
+    fn id(self) -> &'static str {
+        match self {
+            Self::Control => "control",
+            Self::Audio => "audio",
+        }
+    }
+    fn rate(self, rates: ReplayRates) -> f64 {
+        match self {
+            Self::Control => rates.control_hz,
+            Self::Audio => rates.audio_hz,
+        }
+    }
+    fn double(self, mut rates: ReplayRates) -> ReplayRates {
+        match self {
+            Self::Control => rates.control_hz *= 2.,
+            Self::Audio => rates.audio_hz *= 2.,
+        }
+        rates
+    }
+}
+
 struct Session {
     ng: Ngspice,
     out: PathBuf,
@@ -127,13 +167,20 @@ impl Session {
         duration: f64,
         solver: SolverOptions,
         upstream: &[Run],
-        hz: f64,
+        rates: ReplayRates,
         stage: Option<InputStage>,
     ) -> Result<Run, String> {
         self.stop_state(None)?;
         // AGENTS requires continuous simulations to run as long as needed.
         // Zero keeps the caller's inherited limits; the kit still owns slots.
         let limit = 0;
+        let has_audio = group
+            .inputs()
+            .iter()
+            .chain(stage.into_iter().flat_map(|s| s.extra_inputs()))
+            .any(|node| !Group::Control.outputs().contains(node));
+        let has_inputs =
+            !group.inputs().is_empty() || stage.is_some_and(|s| !s.extra_inputs().is_empty());
         let result = run_with(
             &self.ng,
             group,
@@ -143,7 +190,14 @@ impl Session {
             upstream,
             &self.root,
             RunOptions {
-                replay_hz: hz,
+                replay_hz: if !has_inputs {
+                    LEGACY_REPLAY_HZ
+                } else if has_audio {
+                    rates.audio_hz
+                } else {
+                    rates.control_hz
+                },
+                control_replay_hz: has_audio.then_some(rates.control_hz),
                 input_stage: stage,
                 cpu_limit_seconds: limit,
             },
@@ -296,7 +350,7 @@ fn local_control(session: &mut Session) -> Result<(), String> {
         convergence::DURATION,
         RUNGS[1].options,
         &[],
-        REPLAY_HZ,
+        ReplayRates::default(),
         None,
     )?;
     let actual = session.run(
@@ -306,7 +360,7 @@ fn local_control(session: &mut Session) -> Result<(), String> {
         convergence::DURATION,
         RUNGS[1].options,
         &[],
-        REPLAY_HZ,
+        ReplayRates::default(),
         Some(InputStage::Pitch),
     )?;
     let compared = pitch_cut_comparison(
@@ -330,7 +384,7 @@ fn local_filter_control(session: &mut Session) -> Result<(), String> {
         duration,
         RUNGS[1].options,
         &[],
-        REPLAY_HZ,
+        ReplayRates::default(),
         None,
     )?;
     let actual = session.run(
@@ -340,7 +394,7 @@ fn local_filter_control(session: &mut Session) -> Result<(), String> {
         duration,
         RUNGS[1].options,
         &[],
-        REPLAY_HZ,
+        ReplayRates::default(),
         Some(InputStage::FilterControl),
     )?;
     let envelope = envelope_cut_comparison(&model.plot, &actual.plot, "eg2_vcf", &setup)?;
@@ -363,85 +417,120 @@ fn measured(run: &Run, setup: &voice::Setup, driving: Option<f64>) -> Result<Mea
     measure(run.group, &run.plot, setup, duration, step, driving)
 }
 
-fn grid_walk(
+#[allow(clippy::too_many_arguments)]
+fn grid_pair(
     session: &mut Session,
+    prefix: &str,
     group: Group,
     setup: &voice::Setup,
     solver: SolverOptions,
     upstream: &[Run],
     driving: Option<f64>,
-) -> Result<(f64, Run), String> {
-    let mut rate = REPLAY_HZ;
-    let mut last = session.run(
-        &format!("grid-{}-8000000", group.id()),
-        group,
-        setup,
-        convergence::DURATION,
-        solver,
-        upstream,
-        rate,
-        None,
-    )?;
-    let mut last_measured = measured(&last, setup, driving)?;
-    let fine = session.run(
-        &format!("grid-{}-16000000", group.id()),
-        group,
-        setup,
-        convergence::DURATION,
-        solver,
-        upstream,
-        2. * rate,
-        None,
-    )?;
-    readiness(group, &fine.plot, setup.key_on_seconds)?;
-    let fine_measured = measured(&fine, setup, driving)?;
-    let comparison = compare(&fine_measured, &last_measured, group, setup)?;
-    let pass =
-        comparison.reference_pass && readiness(group, &last.plot, setup.key_on_seconds).is_ok();
-    session.result(
-        &format!("grid-{}-8-against-16", group.id()),
-        json!({"comparison":comparison,"passes":pass}),
-        pass,
-    )?;
-    if !pass {
-        return Err(format!(
-            "{} 8 MHz replay misses D40 against 16 MHz; grid remains unproved",
-            group.id()
-        ));
-    }
+    mut rates: ReplayRates,
+    kind: CutKind,
+) -> Result<(ReplayRates, Run), String> {
     loop {
-        let next_rate = rate / 2.;
-        if next_rate < 96_000. {
-            break;
-        }
-        let next = session.run(
-            &format!("grid-{}-{next_rate:.0}", group.id()),
+        let doubled = kind.double(rates);
+        let label = |r: ReplayRates| {
+            format!(
+                "{prefix}-{}-{}-{:.0}-{:.0}",
+                group.id(),
+                kind.id(),
+                r.control_hz,
+                r.audio_hz
+            )
+        };
+        let coarse = session.run(
+            &label(rates),
             group,
             setup,
             convergence::DURATION,
             solver,
             upstream,
-            next_rate,
+            rates,
             None,
         )?;
-        let values = measured(&next, setup, driving)?;
-        let finest = compare(&fine_measured, &values, group, setup)?;
-        let half = compare(&last_measured, &values, group, setup)?;
-        let pass = finest.reference_pass
-            && half.reference_pass
-            && readiness(group, &next.plot, setup.key_on_seconds).is_ok();
-        session.record["results"][format!("grid-{}-{next_rate:.0}", group.id())] = json!({"against_16_MHz":finest,"against_double_rate":half,"passes":pass,"identified_variable":"replay grid resolution"});
-        session.checkpoint()?;
-        if !pass {
-            break;
+        let fine = session.run(
+            &label(doubled),
+            group,
+            setup,
+            convergence::DURATION,
+            solver,
+            upstream,
+            doubled,
+            None,
+        )?;
+        readiness(group, &fine.plot, setup.key_on_seconds)?;
+        readiness(group, &coarse.plot, setup.key_on_seconds)?;
+        let comparison = compare(
+            &measured(&fine, setup, driving)?,
+            &measured(&coarse, setup, driving)?,
+            group,
+            setup,
+        )?;
+        let pass = comparison.reference_pass;
+        let name = format!(
+            "{prefix}-{}-{}-{:.0}-against-double",
+            group.id(),
+            kind.id(),
+            kind.rate(rates)
+        );
+        let value = json!({"comparison":comparison,"passes":pass,"rates_hz":rates,"double_rates_hz":doubled,"solver":solver,"identified_variable":format!("{} replay interval averaging",kind.id())});
+        if pass {
+            session.result(&name, value, true)?;
+            return Ok((rates, coarse));
         }
-        last = next;
-        last_measured = values;
-        rate = next_rate;
+        // The lead explicitly prescribes one octave finer for this cut only.
+        // A measured resolution miss has an identified variable, unlike a
+        // simulator collapse; it never changes tolerances or the other cut.
+        session.record["results"][&name] = value;
+        session.checkpoint()?;
+        eprintln!(
+            "{} {} replay misses D40 at {} Hz; refine that cut to {} Hz",
+            group.id(),
+            kind.id(),
+            kind.rate(rates),
+            kind.rate(doubled)
+        );
+        rates = doubled;
     }
-    session.record["results"][format!("{}-grid-choice", group.id())] = json!({"rate_hz":rate,"coarsest_tested_passing_grid":true,"solver":solver,"status":"proved at double its rate and against 16 MHz"});
-    session.checkpoint()?;
-    Ok((rate, last))
+}
+#[allow(clippy::too_many_arguments)]
+fn grid_walk(
+    session: &mut Session,
+    prefix: &str,
+    group: Group,
+    setup: &voice::Setup,
+    solver: SolverOptions,
+    upstream: &[Run],
+    driving: Option<f64>,
+    rates: ReplayRates,
+) -> Result<(ReplayRates, Run), String> {
+    let (rates, control) = grid_pair(
+        session,
+        prefix,
+        group,
+        setup,
+        solver,
+        upstream,
+        driving,
+        rates,
+        CutKind::Control,
+    )?;
+    if group == Group::Oscillators {
+        return Ok((rates, control));
+    }
+    grid_pair(
+        session,
+        prefix,
+        group,
+        setup,
+        solver,
+        upstream,
+        driving,
+        rates,
+        CutKind::Audio,
+    )
 }
 
 fn inputs(session: &mut Session) -> Result<(), String> {
@@ -453,19 +542,21 @@ fn inputs(session: &mut Session) -> Result<(), String> {
         convergence::DURATION,
         RUNGS[0].options,
         &[],
-        REPLAY_HZ,
+        ReplayRates::default(),
         None,
     )?;
     readiness(Group::Control, &control.plot, setup.key_on_seconds)?;
     let (rate, _) = grid_walk(
         session,
+        "grid",
         Group::Oscillators,
         &setup,
         RUNGS[1].options,
         &[control],
         None,
+        ReplayRates::default(),
     )?;
-    session.record["replay_rate_hz"] = json!(rate);
+    session.record["replay_rates_hz"] = json!(rate);
     session.record["solver"] = json!(RUNGS[1].options);
     session.checkpoint()
 }
@@ -479,7 +570,8 @@ fn phase_record(session: &Session, name: &str) -> Result<Value, String> {
 }
 fn load_inputs(session: &mut Session) -> Result<Vec<Run>, String> {
     let inputs = phase_record(session, "inputs")?;
-    let rate = inputs["replay_rate_hz"].as_f64().unwrap_or(REPLAY_HZ);
+    let rate: ReplayRates =
+        serde_json::from_value(inputs["replay_rates_hz"].clone()).unwrap_or_default();
     let setup = Case::SingleVco.setup();
     let control = session.run(
         "fixed-control-input",
@@ -488,7 +580,7 @@ fn load_inputs(session: &mut Session) -> Result<Vec<Run>, String> {
         convergence::DURATION,
         RUNGS[0].options,
         &[],
-        REPLAY_HZ,
+        ReplayRates::default(),
         None,
     )?;
     let oscillator = session.run(
@@ -503,46 +595,23 @@ fn load_inputs(session: &mut Session) -> Result<Vec<Run>, String> {
     )?;
     readiness(Group::Control, &control.plot, setup.key_on_seconds)?;
     readiness(Group::Oscillators, &oscillator.plot, setup.key_on_seconds)?;
-    session.record["fixed_input_replay_hz"] = json!(rate);
-    session.record["fixed_input_grid_proved"] = json!(inputs["replay_rate_hz"].as_f64().is_some());
+    session.record["fixed_input_replay_rates_hz"] = json!(rate);
+    session.record["fixed_input_grid_proved"] = json!(inputs["status"] == "complete");
     session.checkpoint()?;
     Ok(vec![control, oscillator])
 }
 
 fn load_filter_inputs(session: &mut Session) -> Result<Vec<Run>, String> {
-    let setup = Case::SingleVco.setup();
-    let control = session.run(
-        "fixed-control-input",
-        Group::Control,
-        &setup,
-        convergence::DURATION,
-        RUNGS[0].options,
-        &[],
-        REPLAY_HZ,
-        None,
-    )?;
-    let archive = session
-        .out
-        .parent()
-        .ok_or("missing study parent")?
-        .join("block-chain-study");
-    let oscillator = load_recorded(
-        &session.ng,
-        &archive.join("L3-oscillators/run.json"),
-        &archive.join("cache"),
-    )?;
-    if oscillator.group != Group::Oscillators || oscillator.record["setup"] != json!(setup) {
-        return Err("recorded oscillator fixture differs from the study setup".into());
+    let inputs = phase_record(session, "inputs")?;
+    if inputs["status"] != "complete" {
+        return Err("receiving studies require the proved control-to-oscillator input grid".into());
     }
-    readiness(Group::Control, &control.plot, setup.key_on_seconds)?;
-    readiness(Group::Oscillators, &oscillator.plot, setup.key_on_seconds)?;
-    retain(&session.out, "archived-L3-oscillator-input", &oscillator)?;
-    session.record["runs"]["archived-L3-oscillator-input"] = json!({"record":oscillator.record,"start_guard":readiness(Group::Oscillators,&oscillator.plot,setup.key_on_seconds)});
+    let runs = load_inputs(session)?;
     session.record["fixed_input_origin"] = json!(
-        "First study's completed L3 native oscillator trace, held fixed for the receiving grid and solver comparisons; it predates the base-current correction."
+        "Corrected control model and oscillator trace at the proved control replay grid, held fixed for the receiving grid and solver comparisons."
     );
     session.checkpoint()?;
-    Ok(vec![control, oscillator])
+    Ok(runs)
 }
 
 #[derive(Clone, Copy)]
@@ -556,14 +625,20 @@ fn solver_ladder(
     setup: &voice::Setup,
     upstream: &[Run],
     driving: f64,
-    rate: f64,
+    rate: ReplayRates,
 ) -> Result<Choice, String> {
     let mut values = Vec::new();
     let mut guards = Vec::new();
     let mut entries = json!({});
     for rung in RUNGS {
         match session.run(
-            &format!("{}-{}", group.id(), rung.label),
+            &format!(
+                "{}-{}-c{:.0}-a{:.0}",
+                group.id(),
+                rung.label,
+                rate.control_hz,
+                rate.audio_hz
+            ),
             group,
             setup,
             convergence::DURATION,
@@ -610,7 +685,13 @@ fn solver_ladder(
             }
             if choice.reference.is_none() && comparison.reference_pass {
                 let half = session.run(
-                    &format!("{}-{}-half", group.id(), rung.label),
+                    &format!(
+                        "{}-{}-half-c{:.0}-a{:.0}",
+                        group.id(),
+                        rung.label,
+                        rate.control_hz,
+                        rate.audio_hz
+                    ),
                     group,
                     setup,
                     convergence::DURATION,
@@ -651,70 +732,21 @@ fn prove_chosen_grid(
     solver: SolverOptions,
     upstream: &[Run],
     driving: f64,
-    rate: f64,
-) -> Result<bool, String> {
-    let eight = session.run(
-        &format!("chosen-{}-8-MHz", group.id()),
+    rates: ReplayRates,
+) -> Result<ReplayRates, String> {
+    let (proved, _) = grid_walk(
+        session,
+        "chosen",
         group,
         setup,
-        convergence::DURATION,
         solver,
         upstream,
-        REPLAY_HZ,
-        None,
+        Some(driving),
+        rates,
     )?;
-    let sixteen = session.run(
-        &format!("chosen-{}-16-MHz", group.id()),
-        group,
-        setup,
-        convergence::DURATION,
-        solver,
-        upstream,
-        2. * REPLAY_HZ,
-        None,
-    )?;
-    let anchor = compare(
-        &measured(&sixteen, setup, Some(driving))?,
-        &measured(&eight, setup, Some(driving))?,
-        group,
-        setup,
-    )?;
-    let model = session.run(
-        &format!("chosen-{}-grid", group.id()),
-        group,
-        setup,
-        convergence::DURATION,
-        solver,
-        upstream,
-        rate,
-        None,
-    )?;
-    let twice = session.run(
-        &format!("chosen-{}-double-grid", group.id()),
-        group,
-        setup,
-        convergence::DURATION,
-        solver,
-        upstream,
-        2. * rate,
-        None,
-    )?;
-    let values = measured(&model, setup, Some(driving))?;
-    let half = compare(
-        &measured(&twice, setup, Some(driving))?,
-        &values,
-        group,
-        setup,
-    )?;
-    let finest = compare(
-        &measured(&sixteen, setup, Some(driving))?,
-        &values,
-        group,
-        setup,
-    )?;
-    let pass = anchor.reference_pass && half.reference_pass && finest.reference_pass;
-    session.result(&format!("{}-chosen-grid-proof",group.id()),json!({"solver":solver,"rate_hz":rate,"8_against_16_MHz":anchor,"selected_against_double_rate":half,"selected_against_16_MHz":finest,"passes":pass}),pass)?;
-    Ok(pass)
+    session.record["results"][format!("{}-chosen-grid-proof", group.id())] = json!({"solver":solver,"rates_hz":proved,"passes":true,"method":"Each cut against twice its own rate, holding the other cut fixed."});
+    session.checkpoint()?;
+    Ok(proved)
 }
 
 fn group_phase(session: &mut Session, group: Group) -> Result<(), String> {
@@ -723,9 +755,8 @@ fn group_phase(session: &mut Session, group: Group) -> Result<(), String> {
     if group == Group::Output {
         let filters = phase_record(session, "filters")?;
         let solver = chosen_solver(&filters)?;
-        let rate = filters["replay_rate_hz"]
-            .as_f64()
-            .ok_or("missing filter replay rate")?;
+        let rate: ReplayRates = serde_json::from_value(filters["replay_rates_hz"].clone())
+            .map_err(|_| "missing filter replay rates")?;
         let filter = session.run(
             "fixed-filter-input",
             Group::Filters,
@@ -739,29 +770,41 @@ fn group_phase(session: &mut Session, group: Group) -> Result<(), String> {
         upstream.push(filter);
     }
     let driving = frequency(&upstream[1].plot, &setup, "vco1_ramp")?;
-    // Establish the grid at the time-refinement baseline, then re-prove it
-    // at the chosen solver after the prescribed ladder and half-step check.
-    let (rate, _) = grid_walk(
+    let (mut rate, _) = grid_walk(
         session,
+        "grid",
         group,
         &setup,
         convergence::BASELINE,
         &upstream,
         Some(driving),
+        ReplayRates::default(),
     )?;
-    let choice = solver_ladder(session, group, &setup, &upstream, driving, rate)?;
-    session.record["replay_rate_hz"] = json!(rate);
-    let solver = choice
-        .reference
-        .or(choice.preview)
-        .ok_or("no group setting or preview qualifies")?;
-    let proved = prove_chosen_grid(session, group, &setup, solver, &upstream, driving, rate)?;
-    session.record["chosen_grid_proved"] = json!(proved);
-    session.checkpoint()?;
-    if !proved {
-        return Err("chosen group setting misses replay-grid proof".into());
+    loop {
+        let choice = solver_ladder(session, group, &setup, &upstream, driving, rate)?;
+        session.record["replay_rates_hz"] = json!(rate);
+        let solver = choice
+            .reference
+            .or(choice.preview)
+            .ok_or("no group setting or preview qualifies")?;
+        let proved = prove_chosen_grid(session, group, &setup, solver, &upstream, driving, rate)?;
+        if proved == rate {
+            session.record["chosen_grid_proved"] = json!(true);
+            session.checkpoint()?;
+            return Ok(());
+        }
+        // A refined cut changes the source, so its solver ladder is proved
+        // again with that exact source rather than promoting the old ladder.
+        let previous = json!({"rates_hz":rate,"rungs":session.record["rungs"],"reference_options":session.record["reference_options"],"preview_options":session.record["preview_options"]});
+        if !session.record["ladder_history"].is_array() {
+            session.record["ladder_history"] = json!([]);
+        }
+        session.record["ladder_history"]
+            .as_array_mut()
+            .ok_or("invalid ladder history")?
+            .push(previous);
+        rate = proved;
     }
-    Ok(())
 }
 
 fn chosen_solver(record: &Value) -> Result<SolverOptions, String> {
@@ -778,7 +821,8 @@ fn local_audio(session: &mut Session) -> Result<(), String> {
     let setup = Case::SingleVco.setup();
     let mut upstream = load_inputs(session)?;
     let inputs = phase_record(session, "inputs")?;
-    let rate = inputs["replay_rate_hz"].as_f64().unwrap_or(REPLAY_HZ);
+    let rate: ReplayRates =
+        serde_json::from_value(inputs["replay_rates_hz"].clone()).unwrap_or_default();
     // L3 is the oscillator group's chosen tight setting; its separate
     // convergence residual gap remains explicit, independent of load cost.
     let oscillator_solver = RUNGS[1].options;
@@ -817,9 +861,8 @@ fn local_audio(session: &mut Session) -> Result<(), String> {
         pass,
     )?;
     let filters = phase_record(session, "filters")?;
-    let filter_rate = filters["replay_rate_hz"]
-        .as_f64()
-        .ok_or("missing filter grid")?;
+    let filter_rate: ReplayRates = serde_json::from_value(filters["replay_rates_hz"].clone())
+        .map_err(|_| "missing filter grids")?;
     let driving = frequency(&upstream[1].plot, &setup, "vco1_ramp")?;
     let model = session.run(
         "lp-out-model",
@@ -861,7 +904,7 @@ fn local_audio(session: &mut Session) -> Result<(), String> {
         convergence::DURATION,
         convergence::BASELINE,
         &[],
-        REPLAY_HZ,
+        ReplayRates::default(),
         None,
     )?;
     let actual = session.run(
@@ -888,7 +931,7 @@ fn control_proof(session: &mut Session) -> Result<(), String> {
         convergence::DURATION,
         RUNGS[0].options,
         &[],
-        REPLAY_HZ,
+        ReplayRates::default(),
         None,
     )?;
     let finest = session.run(
@@ -898,7 +941,7 @@ fn control_proof(session: &mut Session) -> Result<(), String> {
         convergence::DURATION,
         convergence::BASELINE,
         &[],
-        REPLAY_HZ,
+        ReplayRates::default(),
         None,
     )?;
     let half = session.run(
@@ -908,7 +951,7 @@ fn control_proof(session: &mut Session) -> Result<(), String> {
         convergence::DURATION,
         RUNGS[0].options.half_step(),
         &[],
-        REPLAY_HZ,
+        ReplayRates::default(),
         None,
     )?;
     let a = measured(&candidate, &setup, None)?;
@@ -952,7 +995,7 @@ fn note_control(session: &mut Session) -> Result<(), String> {
         duration,
         RUNGS[0].options,
         &[],
-        REPLAY_HZ,
+        ReplayRates::default(),
         None,
     )?;
     readiness(Group::Control, &run.plot, setup.key_on_seconds)?;
@@ -970,10 +1013,10 @@ fn note_phase(session: &mut Session) -> Result<(), String> {
         return Err("note requires the receiving groups' proved replay grids".into());
     }
     let rates = [
-        REPLAY_HZ,
-        inputs["replay_rate_hz"].as_f64().ok_or("oscillator grid")?,
-        filters["replay_rate_hz"].as_f64().ok_or("filter grid")?,
-        output["replay_rate_hz"].as_f64().ok_or("output grid")?,
+        ReplayRates::default(),
+        serde_json::from_value(inputs["replay_rates_hz"].clone()).map_err(|_| "oscillator grid")?,
+        serde_json::from_value(filters["replay_rates_hz"].clone()).map_err(|_| "filter grids")?,
+        serde_json::from_value(output["replay_rates_hz"].clone()).map_err(|_| "output grids")?,
     ];
     let options = [
         RUNGS[0].options,
@@ -1081,6 +1124,18 @@ pub fn execute(phase: &str, out: &Path) -> Result<(), String> {
 mod tests {
     use super::*;
     #[test]
+    fn refining_one_replay_cut_leaves_other_rate_unchanged() {
+        let rates = ReplayRates::default();
+        assert_eq!(rates.control_hz, 100_000.);
+        assert_eq!(rates.audio_hz, 1_000_000.);
+        let control = CutKind::Control.double(rates);
+        assert_eq!(control.control_hz, 200_000.);
+        assert_eq!(control.audio_hz, rates.audio_hz);
+        let audio = CutKind::Audio.double(rates);
+        assert_eq!(audio.audio_hz, 2_000_000.);
+        assert_eq!(audio.control_hz, rates.control_hz);
+    }
+    #[test]
     fn third_unexplained_experiment_blocks_launch_and_cached_failure_is_not_counted_twice() {
         let dir = tempfile::tempdir().expect("ledger");
         let mut session = Session {
@@ -1135,7 +1190,7 @@ mod tests {
                 0.3,
                 RUNGS[0].options,
                 &[],
-                REPLAY_HZ,
+                ReplayRates::default(),
                 None,
             )
             .expect_err("must not launch");

@@ -24,21 +24,23 @@ trapezoid area, with a streaming cursor and no subtraction of large cumulative
 integrals. This centered average attenuates high frequencies; it is not an ideal
 brick-wall filter. Values and times are written with round-trip precision.
 
-Replay starts at 8 MHz, h = 125 ns, against 16 MHz at the same receiving solver.
-Each coarser candidate is compared both with 16 MHz and with its double rate.
-The first miss ends coarsening. Filter and output then take the prescribed solver
-ladder at the selected rate and repeat the grid proof at the chosen solver.
-Changing only the replay hash holds the upstream native trace fixed. The original
-824,699-point mixed replay had 18,768 subnanosecond intervals; that native grid
-is no longer used to drive a group. Its collapse diagnosis is the lead's finding.
+Control replay starts at 100 kHz against 200 kHz. Audio replay starts at 1 MHz
+against 2 MHz. Each pair holds the other cut's rate, upstream trace and receiving
+solver fixed. A D40 miss refines only that cut by one octave. Filter and output
+then use the prescribed solver ladder at those rates and repeat each grid pair
+at the chosen solver. If that proof refines a source, its ladder is revalidated
+with the refined source. No tolerance changes answer a grid miss.
 
-The filter and output studies reuse the first study's completed L3 single-VCO
-oscillator trace, after validating its exact archived deck, native vectors, log,
-machine and simulator. It predates the base-current correction and is held fixed
-for every receiving grid and solver comparison; it is not a new final-chain
-source approval. Their control input uses the corrected control model. The
-control-to-oscillator grid study proceeds independently. Archived sources are
-read from the sibling `block-chain-study` cache; no archived simulation is rerun.
+The receiving studies now use the corrected control model and the oscillator
+trace at its proved control replay rate. Each receiving comparison holds those
+native traces fixed. The initial native replay and later 8 MHz attempts remain
+history. The original native mixed replay had 824,699 points and 18,768
+subnanosecond intervals; its collapse diagnosis is the lead's finding.
+The lead stopped both uncapped 8 MHz runs at 22:28 after approximately 2.3 and
+1.6 hours without complete traces: every uniform PWL point still forced a
+breakpoint. Their records and full logs are retained in the study's
+`lead-terminated-oscillator-8-MHz` and `lead-terminated-filter-8-MHz` directories.
+The new control and audio grids retain interval integration of the native trace.
 
 ## Loads and local fixtures
 

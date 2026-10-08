@@ -37,8 +37,9 @@ text = '''# Convergence with uniform replay
 
 The lead's corrected instruction replaces native breakpoint replay and the jittered
 whole-L1 comparison. Upstream native traces are integrated into centered uniform
-interval means. Every initial replay comparison uses 8 MHz against 16 MHz with the
-same upstream trace and receiving solver. Coarsening stops at the first D40 miss.
+interval means. Control starts at 100 kHz against 200 kHz; audio starts at 1 MHz
+against 2 MHz. Each pair holds the other cut fixed. A D40 miss refines that cut
+alone by one octave, with unchanged upstream trace and receiving solver.
 The model loads, derivation, fixtures and commands are in [block-chain.md](block-chain.md).
 The original native-replay attempt and whole-voice studies remain below as history.
 
@@ -99,19 +100,13 @@ for phase in ['inputs', 'filters', 'output']:
     text += f'## {phase.capitalize()} replay grid\n\n'
     rows = []
     for name, value in d['results'].items():
-        if '-8-against-16' in name:
+        if 'comparison' in value:
             rows.append(comparison_row(name, value['comparison'], value['passes']))
-        elif 'against_16_MHz' in value:
-            rows.append(comparison_row(name + ' against 16 MHz', value['against_16_MHz'], value['passes']))
-            rows.append(comparison_row(name + ' against double rate', value['against_double_rate'], value['passes']))
-        elif '8_against_16_MHz' in value:
-            for key in ['8_against_16_MHz', 'selected_against_double_rate', 'selected_against_16_MHz']:
-                rows.append(comparison_row(name + ' ' + key, value[key]))
     if rows:
         text += table(['Comparison', 'Period error, ppm', 'Envelope error, %', 'Maximum harmonic error, dB', 'Residual, dB', 'D40'], rows)
     else:
         text += 'No completed grid comparison is available.\n\n'
-    for key in ['fixed_input_origin', 'replay_rate_hz', 'fixed_input_replay_hz', 'fixed_input_grid_proved', 'chosen_grid_proved', 'reference_options', 'preview_options']:
+    for key in ['fixed_input_origin', 'replay_rates_hz', 'fixed_input_replay_rates_hz', 'fixed_input_grid_proved', 'chosen_grid_proved', 'reference_options', 'preview_options']:
         if key in d:
             text += f'{key}: `{json.dumps(d[key])}`.\n\n'
     if 'rungs' in d:
@@ -149,6 +144,12 @@ for name in ['inputs', 'filters']:
             if 'failure' in value and value['failure'].get('status') == 'failed':
                 r = value['failure']
                 text += f'{name}, {label}: the initial {r["cpu_limit_seconds"]} CPU-second cap ended after {number(r["wall_seconds"], 3)} wall seconds, without a complete raw plot or timestep-collapse diagnostic. This identified execution-limit attempt is retained; it cannot supply D40 measures. The prescribed comparison continues with inherited unlimited CPU time.\n\n'
+text += '## Lead-terminated 8 MHz attempts\n\n'
+for name in ['oscillator', 'filter']:
+    path = ROOT / f'lead-terminated-{name}-8-MHz' / 'run.json'
+    if path.exists():
+        d = json.loads(path.read_text())
+        text += f'{name.capitalize()}: the lead stopped the unit at {d["reported_stop_time"]}. No complete trace exists. Exact identity, deck and log hashes are retained in `{path.relative_to(ROOT)}`. The lead replaces the excessive breakpoint grids with separate control and audio pairs.\n\n'
 text += '## Default chain note\n\n'
 if 'note' in phases and 'audio' in phases['note']:
     d = phases['note']

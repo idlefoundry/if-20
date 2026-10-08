@@ -1,0 +1,1 @@
+Block oscillators SolverOptions { method: Gear, reltol: 0.0001, trtol: 1.0, maximum_step_seconds: 2e-6 } in /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/f13fd7b019969f479a41d309037df5e3f63e6b756e8e8ddd59ce3c3a68a0e1fd
