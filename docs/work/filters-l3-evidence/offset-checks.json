@@ -69,5 +69,6 @@
     "offset/run.py": "73c30145f13c8868095b9d2911e0c8f1e80218fff661b996a35b5cd0c709da65",
     "offset/study.py": "74a1f21b2a87f199982042e744b267a8d3cce622edbbdcf567c6134cb660230e",
     "offset/test_protocol.py": "b43ea7918834cf5f7020b804e7611a57d29bef4576a8688d7a86d52be7277c79"
-  }
+  },
+  "protocol_commit": "d020d8b"
 }

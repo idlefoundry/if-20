@@ -1,0 +1,14 @@
+{
+  "machine": "omarchy",
+  "decision": "D54 with the lead's common 0.25 us offset",
+  "status": "A-complete",
+  "control_offset_seconds": 2.5e-07,
+  "source_commit": "404ad4850381eed0715506f72403db4d22949836",
+  "targets": {
+    "period_ppm": 58.0,
+    "harmonic_db": 0.1,
+    "vco_residual_db": -55.0
+  },
+  "phase": "A",
+  "A": "complete"
+}

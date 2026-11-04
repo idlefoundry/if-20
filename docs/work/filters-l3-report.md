@@ -1,4 +1,4 @@
-This report is in progress on 2026-11-04; the D54 cure and retained 2 MHz L3 run are still running.
+This report is in progress on 2026-11-04; the D54 cure passes and its conditional ladder remains to run.
 The branch w/filters-l3 starts at w/dyadic-grid commit 5f55f44; all preparation and runs use omarchy.
 Heavy work uses nice 19, idle I/O priority and four Cargo jobs, through the shared ngspice slots and timing lock.
 
@@ -15,7 +15,9 @@ The unchanged native traces are integrated between neighbouring knot midpoints, 
 There is no control knot at zero or the endpoint; PWL holds its first and last mean outside the offset knots.
 The cure keeps the original L3q solver, 1 MHz audio replay, cards, trims and all other fixture bytes.
 Its actual minimum written control/audio knot separation is 2.4999999997943334e-7 s.
-No numerical result or filter setting is claimed until A completes and the conditional ladder and proofs pass.
+A completes 0.3 s with 1,659,231 finite points and passes the complete log, hash, saved-node and step checks.
+Its child CPU is 393.959560 s, wall time 1912.541446 s, and ngspice's analysis counter 1857.01 s.
+This meets the cure prediction; no filter setting is chosen before the conditional ladder and proofs pass.
 
 Debug fmt and workspace clippy with warnings denied pass after the replay-writer change.
 REQUIRE_NGSPICE=1 workspace tests pass: 162 passed, one existing ignored test, and three named exclusions.
