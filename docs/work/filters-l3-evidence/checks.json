@@ -1,0 +1,53 @@
+{
+  "machine": "omarchy",
+  "recorded_utc": "2026-11-04T21:17:33.434875+00:00",
+  "source_commit": "66e20d6",
+  "environment": {
+    "CARGO_TARGET_DIR": "/home/idlewile/.cache/ms20-target-filters-l3",
+    "CARGO_BUILD_JOBS": "4",
+    "REQUIRE_NGSPICE": "1",
+    "MS20_CHAIN_SHARE_SLOTS": "1",
+    "MS20_SPICE_CACHE": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-ea8c8df4/target/test-cache",
+    "nice": 19,
+    "io_priority_class": 3
+  },
+  "checks": {
+    "fmt": {
+      "command": "cargo fmt --all -- --check",
+      "exit_code": 0,
+      "log": "fmt.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "clippy": {
+      "command": "cargo clippy --offline --workspace --all-targets -- -D warnings",
+      "exit_code": 0,
+      "log": "clippy.log",
+      "log_sha256": "a9126e3f5e92467f50bd59bf7e8f97f0ec78b9bba57faf721b8f8f670776bee5"
+    },
+    "workspace": {
+      "command": "cargo test --offline --workspace -- --skip every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start --skip retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs --skip cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool",
+      "exit_code": 0,
+      "log": "workspace-tests.log",
+      "log_sha256": "016a8289ced2cdcf96ad84e3487ad8253e6915638752abdff29dc295eef538c1",
+      "totals": {
+        "passed": 162,
+        "failed": 0,
+        "ignored": 1,
+        "measured": 0,
+        "filtered_out": 3
+      },
+      "named_exclusions": [
+        "every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start",
+        "retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs",
+        "cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool"
+      ]
+    },
+    "raw_validation": {
+      "command": "python3 docs/work/filters-l3-evidence/run.py test",
+      "exit_code": 0,
+      "log": "raw-tests.log",
+      "log_sha256": "d10ffbd9f0faa72cd6837063279524e199b59fbc3d035051302a1e8dbc4b36ad",
+      "passed": 1
+    }
+  }
+}
