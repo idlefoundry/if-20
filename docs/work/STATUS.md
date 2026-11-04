@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-11-04 12:30.
+Updated 2026-11-04.
 
 ## The plan
 
@@ -24,7 +24,7 @@ Updated 2026-11-04 12:30.
 | convergence-3 (`docs/work/convergence-3.md`) | `w/convergence-3` (on the remote, not merged) | (removed) | (done) | `01a11806-23b2-73a3-aecc-ac83b58b9557` | D42 option 1 failed: 18 of 28 runs collapse with the stray capacitance; report and evidence in main (D45) |
 | block-chain (`docs/work/block-chain.md`) | `w/block-chain` (not merged) | `~/Code/ms20-circuit-w-block-chain` | (stopped) | `01a1183e-c3fd-7ca2-b6e2-ba786e02c2ea` | Stopped 2026-10-07 23:31 on the stuck rule: control grid and mixer pass under D47; the filters collapse at tight tolerance (the 2 MHz grid member, L3h and L3q, naming the high-pass and low-pass Q4), no cause found. Output, VCA cuts and the chain's WAV not run |
 | recordings (`docs/work/recordings.md`) | `w/recordings` (merged 16:20) | `~/Code/ms20-circuit-w-recordings` | (done) | `01a117b3-23d5-7562-9f14-9d74940c7159` | 16 WAVs measured, ready for the comparison (D44) |
-| korg35-devices (`docs/work/korg35-devices.md`) | `w/korg35-devices` (from `w/block-chain`) | T3 delegate worktree | (T3 task) | see below | Started 2026-11-04: the Korg35's cards from their sheets, the 2SK94's ohmic resistances, the four failed filter cases once more |
+| korg35-devices (`docs/work/korg35-devices.md`) | `w/korg35-devices` (from `w/block-chain`, not merged) | `~/.t3/worktrees/ms20-circuit/t3-c90ede71` | (done) | see below | Done 2026-11-04: both cards from their sheets (ranks L5 and M5 proposed), the 2SK94's 1 ohm contacts, every other netlist byte-identical (named test). The four filter cases collapse at the same times as before (62.62, 62.85, 125.03, 250.01 ms, all naming the high-pass Q4), so the cards are not the cause. The fourteen patch gates' recorded deck hashes now need regenerating (load-gated) |
 | calibration-2 (`docs/work/calibration-2.md`) | `w/calibration-2` (from `w/block-chain`) | `~/.t3/worktrees/ms20-circuit/t3-ebc5ceed` | (T3 task) | see below | First pass stopped 12:15: at L3 the start guard holds (period spread 0.0075 % and 0.0094 % against 0.1 %); VCO2 C-1 failed on a 42.7 fs replay endpoint gap, fixed in 3a54846 (accepted). The two patch tests refuse under load (guard correct; skipped by name, the lead runs them later). Resumed 12:30 |
 | calibration (`docs/work/calibration.md`) | `w/calibration` (merged) | `~/Code/ms20-circuit-w-calibration` | (done) | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | Superseded by calibration-2 (D48) |
 
@@ -82,6 +82,16 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Next
 
+- **The filter collapses' signature (the lead's reading, 2026-11-04):** each starts just after the
+  simulated time crosses a power of two, at the point matching its maximum step: 62.5 ms at
+  0.25 us, 125 ms at 0.5 us, 250 ms at 1 us (and L3 at 2 us completes 0.3 s, short of 500 ms).
+  ngspice's minimum step is 1e-11 of the maximum step, and the time's floating-point spacing
+  doubles at each power of two, so a numerical cause, not a circuit one, is the candidate. The
+  control and audio replays share their coincident knots exactly (checked). The whole voice's
+  collapses (D42) are at scattered times and do not share the pattern. One decisive experiment is
+  proposed to the owner (the stuck rule): shift the run's start so the circuit's events move
+  against the power-of-two boundaries, and see which the collapse follows.
+
 - After calibration and D38 merge: the study again on the calibrated voice (D35, D37, D38), rungs
   at reltol 1e-4 down to a 0.25 us step, its proposed measures (envelope at the EG nodes,
   harmonics and residual with VCO2's level at 0), the self-oscillating filter case, targets set
@@ -93,4 +103,6 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Waiting on the owner
 
-- Nothing (D47 accepted and the data sheets downloaded on 2026-11-04).
+- The filters: the decisive experiment above, or D42's option 3 for the filters (their L3
+  setting, which completes, with a documented accuracy). Windows for the long runs (omarchy's
+  load is above 100).
