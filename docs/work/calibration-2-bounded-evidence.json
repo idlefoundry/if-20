@@ -1,6 +1,6 @@
 {
   "machine": "omarchy",
-  "status": "Second proposal under native validation; further candidate 1 of at most 4",
+  "status": "Further native VCO1 candidate 1: C-4 completed; remaining pitches and halves pending",
   "authorization": {
     "at_utc": "2026-11-04T22:02:56.208060+00:00",
     "machine": "omarchy",
@@ -201,5 +201,74 @@
   },
   "candidate_log": "target/calibration-2/pitch-candidates.json",
   "slow_test_log": "target/calibration-2-bounded-test.log",
-  "workspace_log": "target/calibration-2-bounded-workspace.log"
+  "workspace_log": "target/calibration-2-bounded-workspace.log",
+  "candidate_1_c4_checkpoint": {
+    "machine": "omarchy",
+    "cache_directory": "target/calibration-2/cache/b2e51e81a846f72d7541c4092857ab07edc5327efd9944054eccd571a58035b2",
+    "identity": {
+      "netlist_sha256": "b0908998de37aa6e91a6d8b39a83f769343d704ade8c4cbecd059cbb69d8ba93",
+      "input_sha256": "491aca9a9264e2f8d2b9c8f4d5024ac9c151e92302e9772ff6479a7ae6d635bc",
+      "machine": "omarchy",
+      "ngspice": "ngspice-47",
+      "duration_seconds": 0.2029435385978,
+      "solver": {
+        "method": "Gear",
+        "reltol": 0.0001,
+        "trtol": 1.0,
+        "maximum_step_seconds": 2e-06
+      },
+      "replay": {
+        "method": "centered native interval integration v1",
+        "rate_hz": 100000.0,
+        "control_rate_hz": 100000.0
+      },
+      "input_stage": null,
+      "execution_cpu_limit_seconds": 0
+    },
+    "start_guard": {
+      "Ok": {
+        "vco1_ramp": {
+          "frequency_hz": 523.6115621152107,
+          "swing_volts": 5.977617465762953,
+          "maximum_relative_period_spread": 6.135176359056693e-06,
+          "maximum_cycle_to_cycle_period_change": 6.353249404789096e-06,
+          "period_limit": 0.001,
+          "cycles": 10,
+          "steady_window_seconds": [
+            0.05046979178314846,
+            0.0695679185693551
+          ],
+          "condition_met_at_seconds": 0.04092069732086866,
+          "first_steady_window_seconds": [
+            0.021822741766547957,
+            0.04092069732086866
+          ]
+        },
+        "vco2_ramp": {
+          "frequency_hz": 523.5734638330201,
+          "swing_volts": 5.996937192134253,
+          "maximum_relative_period_spread": 2.1823245617502707e-05,
+          "maximum_cycle_to_cycle_period_change": 3.722054346344539e-05,
+          "period_limit": 0.001,
+          "cycles": 10,
+          "steady_window_seconds": [
+            0.04994751593834079,
+            0.06904703241648918
+          ],
+          "condition_met_at_seconds": 0.04039771491405912,
+          "first_steady_window_seconds": [
+            0.021298250691395543,
+            0.04039771491405912
+          ]
+        }
+      }
+    },
+    "output_measurement_from_test_log": {
+      "frequency_hz": 1045.98945167,
+      "cycles": 23,
+      "cents": -0.8485513567192493,
+      "precision": "Frequency printed to nine fractional decimal places; complete native vectors remain cached. Exact frequency statistics are appended to measurements.jsonl after the four-note batch completes."
+    },
+    "candidate_accepted": false
+  }
 }
