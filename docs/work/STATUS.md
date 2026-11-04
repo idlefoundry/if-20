@@ -28,6 +28,10 @@ Updated 2026-11-04.
 | calibration-2 (`docs/work/calibration-2.md`) | `w/calibration-2` (from `w/block-chain`) | T3 delegate worktree | (T3 task) | see below | Started 2026-11-04: 7-3 and 7-2 on the block chain's control and oscillator groups at L3 |
 | calibration (`docs/work/calibration.md`) | `w/calibration` (merged) | `~/Code/ms20-circuit-w-calibration` | (done) | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | Superseded by calibration-2 (D48) |
 
+T3 delegate tasks (2026-11-04, Codex GPT-6.1 Sol, extra high, each in its own T3 worktree):
+- korg35-devices: `node:delegated-task:command%3Amcp%3Afa0d873b-4f4f-4778-b0aa-54fd5224d408%3Adelegate-task%3Abe782905-f06e-4e61-ae85-04d135c9346c`
+- calibration-2: `node:delegated-task:command%3Amcp%3Afa0d873b-4f4f-4778-b0aa-54fd5224d408%3Adelegate-task%3A5ea5029c-1a0e-4a73-88aa-db943215fc3a`
+
 omarchy rebooted at 11:58 on 2026-10-07 (not this project's doing); workers' units do not survive a reboot.
 From 2026-11-04 workers run as T3 delegate tasks (Codex, GPT-6.1 Sol, extra high), each in its own
 T3 worktree; their task ids are below the table. Earlier workers ran as systemd user services (`systemctl --user status ms20-w-<task>`), `Nice=19` and
