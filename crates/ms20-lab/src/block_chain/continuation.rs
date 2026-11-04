@@ -1,6 +1,7 @@
 //! Local input-stage checks and the uniform-replay continuation of D45.
 use super::*;
 use std::fs::OpenOptions;
+mod korg35;
 
 pub(super) fn pitch_stage(setup: &voice::Setup, section: Section) -> Result<Vec<Part>, String> {
     let ids: &[&str] = match section {
@@ -853,14 +854,23 @@ fn group_phase(session: &mut Session, group: Group) -> Result<(), String> {
         )?;
         upstream.push(filter);
     }
-    let driving = frequency(&upstream[1].plot, &setup, "vco1_ramp")?;
+    qualify_group(session, group, &setup, &upstream)
+}
+
+fn qualify_group(
+    session: &mut Session,
+    group: Group,
+    setup: &voice::Setup,
+    upstream: &[Run],
+) -> Result<(), String> {
+    let driving = frequency(&upstream[1].plot, setup, "vco1_ramp")?;
     let preliminary = grid_walk(
         session,
         "grid",
         group,
-        &setup,
+        setup,
         convergence::BASELINE,
-        &upstream,
+        upstream,
         Some(driving),
         ReplayRates::default(),
     );
@@ -875,13 +885,13 @@ fn group_phase(session: &mut Session, group: Group) -> Result<(), String> {
         }
     };
     loop {
-        let choice = solver_ladder(session, group, &setup, &upstream, driving, rate)?;
+        let choice = solver_ladder(session, group, setup, upstream, driving, rate)?;
         session.record["replay_rates_hz"] = json!(rate);
         let solver = choice
             .reference
             .or(choice.preview)
             .ok_or("no group setting or preview qualifies")?;
-        let proved = prove_chosen_grid(session, group, &setup, solver, &upstream, driving, rate)?;
+        let proved = prove_chosen_grid(session, group, setup, solver, upstream, driving, rate)?;
         if proved == rate {
             session.record["chosen_grid_proved"] = json!(true);
             session.checkpoint()?;
@@ -1253,6 +1263,7 @@ pub fn execute(phase: &str, out: &Path) -> Result<(), String> {
         "local-filter-control" => local_filter_control(&mut session),
         "inputs" => inputs(&mut session),
         "filters" => group_phase(&mut session, Group::Filters),
+        "korg35-filters" => korg35::execute(&mut session),
         "output" => group_phase(&mut session, Group::Output),
         "local-mixer" => local_mixer(&mut session),
         "local-audio" => local_audio(&mut session),

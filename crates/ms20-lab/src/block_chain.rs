@@ -800,7 +800,11 @@ pub fn run_with(
         }
         plots.remove(0)
     } else {
-        load_guard()?;
+        // Unlimited uniform studies share the kit's slots even on a busy machine
+        // (D48). Retain the historical load gate for the older bounded studies.
+        if config.cpu_limit_seconds != 0 {
+            load_guard()?;
+        }
         note::write_json(&work.join("running.json"), &record)?;
         eprintln!("Block {} {:?} in {}", group.id(), options, work.display());
         let start = Instant::now();
