@@ -1527,5 +1527,13 @@
       ],
       "predicted_worst_normalised_error": 0.8971816391615448
     }
+  },
+  "tool_session_interruption": {
+    "at_utc": "2026-11-04T20:46:22.075491+00:00",
+    "machine": "omarchy",
+    "cause": "Tool session interrupted externally; neither calibration test nor its ngspice child remains. The running cache has no complete.json, failed.json or terminated.json. Resume the same unchanged procedure from complete caches.",
+    "interrupted_note": "target/calibration-2/cache/ffb74da94deba5c7b082a95f517fb67f1ac5a003decb309691f7469c51acf683",
+    "stop_deadline_utc": "2026-11-04T21:55:02.480974+00:00",
+    "resume_test_session": "5168"
   }
 }

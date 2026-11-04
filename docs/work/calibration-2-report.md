@@ -64,3 +64,5 @@ The first complete VCO1 check has C-3 at +2.066889 cents, requiring the paired s
 All four measurement guards pass; the 2-cent and 0.1 percent bounds remain unchanged.
 The measured paired step proposes VR2 at its endpoint and VR3 at 0.45282399331238754.
 Its linear prediction is inside all seven bounds; native validation remains pending.
+The tool session interrupted native VCO1 C-3 validation after the proposed C-4 passed.
+No simulator failure was recorded; the unchanged procedure resumes from complete caches.
