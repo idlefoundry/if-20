@@ -3,7 +3,7 @@
   "ngspice": "ngspice-47",
   "code": "3a54846",
   "resumption_record_commit": "f67af64",
-  "status": "First VCO1 paired candidate rejected at C-1; inherited second measured iteration in progress",
+  "status": "Second measured VCO1 paired candidate under native validation; no factory adoption",
   "authorization": {
     "machine": "omarchy",
     "at_utc": "2026-11-04T17:28:34.238064+00:00",
@@ -1632,5 +1632,104 @@
     ],
     "acceptance": "Rejected: native C-1 is -2.057937719169 cents, outside the unchanged 2-cent bound. The measured finite-difference iteration continues; no simulator or guard failure occurred.",
     "source": "target/calibration-2/measurements.jsonl"
+  },
+  "second_vco1_paired_proposal": {
+    "procedure": "One",
+    "variables": [
+      "one_null",
+      "keyboard_null"
+    ],
+    "joint_repeat": 2,
+    "constraints": [
+      [
+        2,
+        0
+      ],
+      [
+        2,
+        12
+      ],
+      [
+        2,
+        24
+      ],
+      [
+        2,
+        36
+      ]
+    ],
+    "halving_constraints": [
+      [
+        0,
+        12
+      ],
+      [
+        12,
+        24
+      ],
+      [
+        24,
+        36
+      ]
+    ],
+    "position": [
+      1.3877787807814457e-17,
+      0.45282399331238754
+    ],
+    "normalised_errors": [
+      -1.0289688595845503,
+      0.4095360340937308,
+      0.8652185351838936,
+      -0.4478945374809475,
+      -0.7264725800858463,
+      -0.6368027618324223,
+      0.44326127929794623
+    ],
+    "normalised_slopes": [
+      [
+        12.031365108393098,
+        -8.639443167217033
+      ],
+      [
+        5.272369716366943,
+        -4.357680848497591
+      ],
+      [
+        3.096380339010969,
+        -3.199967074547942
+      ],
+      [
+        1.6066032543250253,
+        -1.0686353194164713
+      ],
+      [
+        0.0,
+        -4.982844425773787
+      ],
+      [
+        0.0,
+        -2.4893024997818514
+      ],
+      [
+        0.0,
+        -1.2437815931054519
+      ]
+    ],
+    "next_position": [
+      0.03423242149996813,
+      0.482733340726496
+    ],
+    "predicted_worst_normalised_error": 0.8755062051267684
+  },
+  "static_checks": {
+    "source_unchanged_since": "3a54846",
+    "command": "cargo fmt --all -- --check && cargo clippy --offline --workspace --all-targets -- -D warnings",
+    "exit_code": 0,
+    "log": "target/calibration-2-resume-static-checks.log",
+    "profile": "debug",
+    "machine": "omarchy",
+    "nice": 19,
+    "ionice": "idle",
+    "cargo_build_jobs": 4
   }
 }

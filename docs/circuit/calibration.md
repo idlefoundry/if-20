@@ -236,6 +236,12 @@ C-1 remains outside ±2 cents, so this candidate is rejected. The inherited
 measured finite-difference iteration continues with these native residuals;
 no tolerance, guard or solver setting changes.
 
+The second paired step completes the fresh finite-difference notes and all
+three halving responses for each screw. It proposes VR2 at
+0.03423242149996813 and VR3 at 0.482733340726496, with predicted worst
+normalized error 0.875506205. The complete native validation remains pending;
+this prediction alone does not accept a trim solution.
+
 ## Confirmation after D38
 
 The code is `1db0644e9bd5d7b4ea98e327cbb2ef94dd43acdf`, including D38's
