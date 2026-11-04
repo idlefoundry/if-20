@@ -85,3 +85,6 @@ The trim path and D37 comparison are in calibration.md and calibration-2-bounded
 D37 labels 0.1694 as VR1 and 0.1914 as VR2; its lowest 32-foot C was +10.408412 cents.
 The bounded-run debug workspace passes 165 tests, with 1 ignored and the same 2 patch tests not run because of their load guard.
 The second proposal completes all four native Cs within 2 cents; the three half constraints remain pending at this checkpoint.
+VCO1 meets all four Cs and all three halvings on the first of four allowed further candidates.
+Its largest pitch error is +1.817955 cents; VR2 is 0.03423242149996813 and VR3 is 0.482733340726496.
+Every trim is farther than 0.02 from an endpoint; VCO2 and the unchanged whole pass continue before adoption.

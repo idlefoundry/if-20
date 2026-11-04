@@ -1,6 +1,6 @@
 {
   "machine": "omarchy",
-  "status": "Further native VCO1 candidate 1: all four Cs meet 2 cents; halving measurements pending",
+  "status": "VCO1 meets every pitch and half target on further candidate 1; VCO2 and whole-pass confirmation continue",
   "authorization": {
     "at_utc": "2026-11-04T22:02:56.208060+00:00",
     "machine": "omarchy",
@@ -558,5 +558,47 @@
       },
       "cents": -0.8485513573634537
     }
-  ]
+  ],
+  "candidate_results": [
+    {
+      "number": 1,
+      "trims": {
+        "keyboard_ratio": 0.5,
+        "keyboard_null": 0.482733340726496,
+        "one_pitch": 0.16177672336273563,
+        "one_null": 0.03423242149996813,
+        "two_pitch": 0.045931389071339764,
+        "two_null": 0.0853540621061285,
+        "high_pass_cutoff": 0.5,
+        "low_pass_cutoff": 0.5,
+        "eg1_null": 0.5,
+        "sample_hold_null": 0.5,
+        "modulation_vca": 0.5,
+        "noise": 0.5,
+        "esp_null": 0.5,
+        "esp_frequency": 0.5
+      },
+      "status": "targets met",
+      "pitch_cents": [
+        -1.7394175935380134,
+        0.9842169300684855,
+        1.8179545998324054,
+        -0.8485513573634537
+      ],
+      "halving_relative_errors": [
+        -0.0008756451039944046,
+        -0.0007113292896946399,
+        0.00040602312293658294
+      ]
+    }
+  ],
+  "candidate_finding": null,
+  "candidate_1_keyboard_volts": [
+    1.0462337280500118,
+    2.0943013207978693,
+    4.191584238234618,
+    8.379766097668782
+  ],
+  "vco1_targets_met": true,
+  "whole_procedure_confirmed": false
 }

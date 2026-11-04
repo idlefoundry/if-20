@@ -321,7 +321,14 @@ nine fractional decimal places); the complete native vectors remain cached.
 | Candidate | C-1 error | C-2 error | C-3 error | C-4 error | Three halving errors, percent | Acceptance |
 |---|---|---|---|---|---|---|
 | First joint candidate, historical. | -2.057938 cents. | +0.819072 cents. | +1.730437 cents. | -0.895789 cents. | -0.072647, -0.063680, +0.044326. | Rejected at C-1. |
-| Second proposal, further candidate 1. | -1.739418 cents. | +0.984217 cents. | +1.817955 cents. | -0.848551 cents. | Pending. | Pending halves. |
+| Second proposal, further candidate 1. | -1.739418 cents. | +0.984217 cents. | +1.817955 cents. | -0.848551 cents. | -0.087565, -0.071133, +0.040602. | VCO1 targets met. |
+
+Further candidate 1 completes every VCO1 adjustment constraint. Its four
+Cs stay within ±2 cents and all three native halvings within 0.1 percent.
+VR2 is 0.03423242149996813 and VR3 is 0.482733340726496; every trim
+remains farther than 0.02 from either endpoint. The VCO1 solve uses one
+of the four allowed further candidates. VCO2's four Cs at these keyboard
+settings and the unchanged whole pass remain to be checked before adoption.
 
 ## Confirmation after D38
 
