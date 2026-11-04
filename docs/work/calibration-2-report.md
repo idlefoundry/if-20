@@ -62,3 +62,5 @@ Procedure 7-3 follows, before all four Cs and the unchanged confirming pass.
 The first 7-3 pass meets all three half bounds with VR4 and VR3 unchanged at 0.5.
 The first complete VCO1 check has C-3 at +2.066889 cents, requiring the paired solve.
 All four measurement guards pass; the 2-cent and 0.1 percent bounds remain unchanged.
+The measured paired step proposes VR2 at its endpoint and VR3 at 0.45282399331238754.
+Its linear prediction is inside all seven bounds; native validation remains pending.

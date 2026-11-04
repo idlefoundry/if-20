@@ -222,6 +222,13 @@ C-3 exceeds the unchanged 2-cent bound, so the existing paired low-screw and
 keyboard-null solve continues with all four Cs and all three half constraints.
 This is an adjustment in progress, with no new factory positions adopted.
 
+The first paired step measures both screws' responses at all four Cs and
+all three halvings. Its bounded linear prediction proposes VR2 at its
+electrical endpoint (computed fraction 1.3877787807814457e-17) and VR3 at
+0.45282399331238754. The predicted largest error divided by its own bound
+is 0.897181639, below 1. This is not a physical acceptance: the candidate's
+complete native notes and all seven constraints still have to pass.
+
 ## Confirmation after D38
 
 The code is `1db0644e9bd5d7b4ea98e327cbb2ef94dd43acdf`, including D38's

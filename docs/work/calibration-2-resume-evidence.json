@@ -3,7 +3,7 @@
   "ngspice": "ngspice-47",
   "code": "3a54846",
   "resumption_record_commit": "f67af64",
-  "status": "VCO1 paired solve measuring finite-difference responses after the first four-C check",
+  "status": "First paired VCO1 candidate is under native validation; no factory adoption",
   "authorization": {
     "machine": "omarchy",
     "at_utc": "2026-11-04T17:28:34.238064+00:00",
@@ -1436,5 +1436,96 @@
     ],
     "pitch_bound_cents": 2.0,
     "halving_bound_relative": 0.001
+  },
+  "vco1_first_paired_proposal": {
+    "status": "linear prediction only; native validation pending",
+    "proposal": {
+      "procedure": "One",
+      "variables": [
+        "one_null",
+        "keyboard_null"
+      ],
+      "joint_repeat": 1,
+      "constraints": [
+        [
+          2,
+          0
+        ],
+        [
+          2,
+          12
+        ],
+        [
+          2,
+          24
+        ],
+        [
+          2,
+          36
+        ]
+      ],
+      "halving_constraints": [
+        [
+          0,
+          12
+        ],
+        [
+          12,
+          24
+        ],
+        [
+          24,
+          36
+        ]
+      ],
+      "position": [
+        0.09122110073417655,
+        0.5
+      ],
+      "normalised_errors": [
+        -0.3808238915705318,
+        0.7365641646410527,
+        1.0334445539269952,
+        -0.35894273395571713,
+        -0.9615645201418443,
+        -0.7542495482542044,
+        0.38457871147157263
+      ],
+      "normalised_slopes": [
+        [
+          10.132303746411738,
+          -8.646813958435349
+        ],
+        [
+          5.086639983393021,
+          -4.307591724272891
+        ],
+        [
+          2.5982649843009358,
+          -2.1356974482540307
+        ],
+        [
+          1.369475153124591,
+          -1.0660526530080452
+        ],
+        [
+          0.0,
+          -4.986849489447827
+        ],
+        [
+          0.0,
+          -2.4907175836208473
+        ],
+        [
+          0.0,
+          -1.2443426115060763
+        ]
+      ],
+      "next_position": [
+        1.3877787807814457e-17,
+        0.45282399331238754
+      ],
+      "predicted_worst_normalised_error": 0.8971816391615448
+    }
   }
 }
