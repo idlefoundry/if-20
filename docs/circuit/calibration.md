@@ -215,6 +215,13 @@ all four keyboard voltages and the three half errors are identical to the
 midpoint baseline above. Both groups' guards pass at these current positions.
 The four-C checks and confirming whole pass remain pending at this checkpoint.
 
+The first complete four-C check of VCO1, after both endpoint pairs and 7-3,
+gives errors of -0.761648, +1.473128, +2.066889 and -0.717885 cents for
+C-1 through C-4. Each note passes its start and output steadiness guards.
+C-3 exceeds the unchanged 2-cent bound, so the existing paired low-screw and
+keyboard-null solve continues with all four Cs and all three half constraints.
+This is an adjustment in progress, with no new factory positions adopted.
+
 ## Confirmation after D38
 
 The code is `1db0644e9bd5d7b4ea98e327cbb2ef94dd43acdf`, including D38's

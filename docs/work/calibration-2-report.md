@@ -60,3 +60,5 @@ Its positions remain provisional while VCO2, the keyboard and the full checks ru
 The first VCO2 pair meets both endpoint bounds at -0.853436 and -0.089381 cents.
 Procedure 7-3 follows, before all four Cs and the unchanged confirming pass.
 The first 7-3 pass meets all three half bounds with VR4 and VR3 unchanged at 0.5.
+The first complete VCO1 check has C-3 at +2.066889 cents, requiring the paired solve.
+All four measurement guards pass; the 2-cent and 0.1 percent bounds remain unchanged.
