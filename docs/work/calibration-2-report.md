@@ -1,0 +1,40 @@
+The pitch task stopped under the brief's scope rule. No screw was adjusted.
+Trims::FACTORY remains unchanged, and no new factory solution is claimed.
+The branch is w/calibration-2, from w/block-chain at 48ac382.
+
+Commit d98b223 adds pitch-chain calibration using the existing block runner.
+Control uses L1, oscillators L3, and control replay is 100 kHz.
+Every note checks both groups, including keyboard-voltage notes.
+The ten-cycle 0.1 percent start guard and adjustment tolerances are unchanged.
+All files were made on omarchy with ngspice 47 through the kit's shared slots.
+Builds and simulations used nice 19, idle I/O, four Cargo jobs and their own target.
+
+At midpoints, VCO1 C-1 is 142.417975 Hz and C-4 is 1135.175434 Hz.
+VCO2 C-4 is 1170.274256 Hz. Each accepted reading has 25 complete cycles.
+Their largest previous-note period deviation is 0.007511 percent.
+Their largest adjacent-cycle change is 0.009373 percent; both limits are 0.1 percent.
+VCO2 C-1 reports a timestep failure naming j_vco2_q8 at 389.923 ms.
+The first ignored test fails after 1959.75 seconds: 0 passed, 1 failed, exit 101.
+Its trace and both replay sources reach exactly 0.38992343744205726 s.
+The rounded tran stop asks for another 42.743586 femtoseconds.
+
+Commit 3a54846 matches new replay endpoints to the serialized tran stop.
+It reuses complete caches and keeps unidentified failures blocked.
+Its endpoint and cache-policy regression passes; native correction validation does not.
+The corrected ignored attempt reused the three accepted notes before being interrupted.
+Its driver and simulator were stopped by exact PIDs after separate command-line checks.
+The incomplete cache has terminated.json, with no numerical or passing result claimed.
+
+The required debug workspace run on d98b223 ends with 114 passed, 2 failed and 1 ignored.
+Both patch tests fail with "patch gate requires omarchy load below 24".
+They are cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool
+and every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start.
+I treated changing that separate patch workflow as outside this pitch brief and stopped.
+The patch code is untouched; Cargo's later test binaries were not run after its failure.
+Formatting and workspace Clippy pass on 3a54846. No final workspace pass is claimed.
+
+Sections 7-2 and 7-3 remain incomplete; 7-4 was not run, awaiting the filter group.
+Commit cc77259 records the method, all 32 unrun scale checks and compact JSON evidence.
+Native caches and all three run logs remain under target/calibration-2 and target/.
+Proposal: the lead resolves the patch load policy and reviews the endpoint fix before resuming.
+This report is committed separately after d98b223, 3a54846 and cc77259.
