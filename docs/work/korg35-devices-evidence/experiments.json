@@ -1,0 +1,10 @@
+{
+  "consecutive_unexplained_failures": 1,
+  "events": [
+    {
+      "phase": "korg35-filters",
+      "experiment": "comparison:korg35-four-filter-cases:117f10e36b9924703f139acb7830c89e8c06c12a3e8c77eb201260849ce2008f",
+      "passes": false
+    }
+  ]
+}

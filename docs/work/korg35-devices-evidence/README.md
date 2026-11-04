@@ -55,3 +55,51 @@ covers every section's element text and every other library definition;
 only IC9 and IC10 instantiate the three changed models. Unused definitions
 are still emitted in each common library, which is why those three unused
 lines also differ in otherwise unaffected decks.
+
+The existing uniform-study command has a bounded `korg35-filters` phase.
+`MS20_KORG35_SOURCE_STUDY` names the original uniform study, including its
+private cache. It verifies each retained failure record, body hash, input hash,
+solver, replay rates and machine before replacing exactly three model lines.
+The four cases form one batch through the existing voice runner and kit slots.
+Each native trace is allowed to run continuously for its recorded 0.3 seconds.
+The phase does not launch a ladder if any batch member fails. If all complete,
+it selects the recorded upstream source only when that source reproduces the
+exact revised fixture, then uses the existing receiving ladder and grid proofs.
+It stops before the output stage. Unlimited uniform runs use the shared slots
+on a busy machine; the older bounded studies retain their load-average gate.
+
+The implementation is f514cb8; the bounded study runner is cb61f0f. From this
+checkout, the recorded command was run with CARGO_BUILD_JOBS=4,
+CARGO_TARGET_DIR=/home/idlewile/.cache/ms20-target-korg35-devices,
+REQUIRE_NGSPICE=1 and MS20_KORG35_SOURCE_STUDY set to
+/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study.
+The command is `cargo run --offline -p ms20-lab --bin ms20-lab -- block-chain-uniform korg35-filters docs/work/korg35-devices-evidence`, under nice 19 and ionice class 3.
+`fixture-checks.json` independently compares all four executable decks, including
+analysis commands: exactly the three permitted model lines differ in each.
+Every other byte has a common SHA-256. The named replacement unit test also
+rejects missing or duplicate model definitions. `filter-command.log` retains
+the command's output; individual folders retain full simulator logs and records.
+Dense executable decks and raw files remain in the ignored cache, with their
+SHA-256s in the records. Analysis CPU time excludes slot waiting; wall time includes it.
+
+All 33 device tests, the section/library regression and the study unit tests pass
+in `device-tests.log`. The first workspace attempt stopped before a chain run
+at the historical load precheck; `workspace-tests-load-gate.log` retains that
+identified admission failure. Commit 919ba9f adds the explicit
+`MS20_CHAIN_SHARE_SLOTS=1` admission option for bounded chain checks. It keeps
+the old default precheck, rejects a nonfinite load, and preserves all four slots,
+the timing lock, priorities, CPU bounds and numerical settings. The final workspace
+command also sets that option, as D48 requires sharing the busy machine.
+
+The four members all collapsed, as recorded in `outcome.json`. L3h now names
+high-pass Q4 rather than the old low-pass Q4; the diagnostic times are unchanged.
+The phase stopped without a receiving ladder or any further filter experiment.
+The required workspace command exits 101 in `patches.rs`: two patch-cache tests
+reach that runner's old load precheck, and the retained-evidence test rejects
+the old deck hash after the permitted model changes. No new manual-patch
+simulation started. Updating all fourteen gate records would require a separate
+validation task after the four-case stop, so these assertions and records were
+left intact. The full workspace suite is not green, and later binaries were not
+run after its fail-fast exit. Fmt, clippy and the targeted qualification pass.
+The full simulator logs retain their original trailing spaces and final blank
+lines so the recorded byte hashes continue to identify the original output.

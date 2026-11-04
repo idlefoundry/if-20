@@ -1,0 +1,238 @@
+{
+  "machine": "omarchy",
+  "date": "2026-11-04",
+  "model_commit": "f514cb8",
+  "study_runner_commit": "cb61f0f",
+  "admission_commit": "919ba9f",
+  "status": "stopped after the single four-case experiment",
+  "cause_identified": false,
+  "filter_reference_options": null,
+  "filter_preview_options": null,
+  "filter_audio_grid_proved": false,
+  "ladder_launched": false,
+  "cases": [
+    {
+      "case": "grid-filters-audio-100000-1000000",
+      "machine": "omarchy",
+      "ngspice": "ngspice-47",
+      "collapse_seconds": 0.06262,
+      "device": "j2sk94-instance j_hp_ic9_q4",
+      "analysis_cpu_seconds": 245.352,
+      "wall_seconds": 495.651608913,
+      "identity": {
+        "netlist_sha256": "c333492f1a91c782960a2d0dfefdaa6a1def4331e24a18e7875b9a510da98ace",
+        "input_sha256": "be5ede1e8abbd9ead864b0ab4bf706619619d08192ab7c1329d0256ce337945b",
+        "machine": "omarchy",
+        "ngspice": "ngspice-47",
+        "duration_seconds": 0.3,
+        "solver": {
+          "method": "Gear",
+          "reltol": 0.0001,
+          "trtol": 1.0,
+          "maximum_step_seconds": 2.5e-07
+        },
+        "replay": {
+          "method": "centered native interval integration v1",
+          "rate_hz": 1000000.0,
+          "control_rate_hz": 100000.0
+        },
+        "input_stage": null,
+        "execution_cpu_limit_seconds": 0
+      },
+      "original_identity": {
+        "netlist_sha256": "e2a030ee5f9fdb69b4fa057da559e3c53b49028b9fa883b87038200ed5e31287",
+        "input_sha256": "be5ede1e8abbd9ead864b0ab4bf706619619d08192ab7c1329d0256ce337945b",
+        "machine": "omarchy",
+        "ngspice": "ngspice-47",
+        "duration_seconds": 0.3,
+        "solver": {
+          "method": "Gear",
+          "reltol": 0.0001,
+          "trtol": 1.0,
+          "maximum_step_seconds": 2.5e-07
+        },
+        "replay": {
+          "method": "centered native interval integration v1",
+          "rate_hz": 1000000.0,
+          "control_rate_hz": 100000.0
+        },
+        "input_stage": null,
+        "execution_cpu_limit_seconds": 0
+      },
+      "executable_deck_sha256": "e9bb8454c7242a12b03dec26252f8a1b23aa6b6fa81222501e72700799769197",
+      "log_sha256": "032be040911b4e66b44151a168f846931e968af2503a3d52535b229339174e70",
+      "raw_sha256": "f1f13b7df3f8992e7fbfc288127f65618c171d7c28332cb94ce616961640129e",
+      "record": "grid-filters-audio-100000-1000000/run.json",
+      "log": "grid-filters-audio-100000-1000000/ngspice.log"
+    },
+    {
+      "case": "grid-filters-audio-100000-2000000",
+      "machine": "omarchy",
+      "ngspice": "ngspice-47",
+      "collapse_seconds": 0.06285,
+      "device": "j2sk94-instance j_hp_ic9_q4",
+      "analysis_cpu_seconds": 409.159,
+      "wall_seconds": 918.867810953,
+      "identity": {
+        "netlist_sha256": "0d6975b405effdb39a337802e3622ce99be653275fff9bbf8b08ad6b218962cf",
+        "input_sha256": "69ee5e582c39b9365416ecee060cb90793d785518ebfed1a811b1501ca282d7e",
+        "machine": "omarchy",
+        "ngspice": "ngspice-47",
+        "duration_seconds": 0.3,
+        "solver": {
+          "method": "Gear",
+          "reltol": 0.0001,
+          "trtol": 1.0,
+          "maximum_step_seconds": 2.5e-07
+        },
+        "replay": {
+          "method": "centered native interval integration v1",
+          "rate_hz": 2000000.0,
+          "control_rate_hz": 100000.0
+        },
+        "input_stage": null,
+        "execution_cpu_limit_seconds": 0
+      },
+      "original_identity": {
+        "netlist_sha256": "34e12213c881369fb96c56358e79dd7d076058045ac3bf007a75b96e5d9296a6",
+        "input_sha256": "69ee5e582c39b9365416ecee060cb90793d785518ebfed1a811b1501ca282d7e",
+        "machine": "omarchy",
+        "ngspice": "ngspice-47",
+        "duration_seconds": 0.3,
+        "solver": {
+          "method": "Gear",
+          "reltol": 0.0001,
+          "trtol": 1.0,
+          "maximum_step_seconds": 2.5e-07
+        },
+        "replay": {
+          "method": "centered native interval integration v1",
+          "rate_hz": 2000000.0,
+          "control_rate_hz": 100000.0
+        },
+        "input_stage": null,
+        "execution_cpu_limit_seconds": 0
+      },
+      "executable_deck_sha256": "69c953876f5e085aa4b5f0877ae7bbd4934730f131193515abd0dc7ead2543bb",
+      "log_sha256": "81047391ade00795868d67098fd8aaadaa2587537a4490f9b938eb2fe3539e4d",
+      "raw_sha256": "99015d437437448faffa7c66beb00e007aca1f4252d7ddbb4f3335cb724c8f12",
+      "record": "grid-filters-audio-100000-2000000/run.json",
+      "log": "grid-filters-audio-100000-2000000/ngspice.log"
+    },
+    {
+      "case": "filters-L3h-c100000-a1000000",
+      "machine": "omarchy",
+      "ngspice": "ngspice-47",
+      "collapse_seconds": 0.25001,
+      "device": "j2sk94-instance j_hp_ic9_q4",
+      "analysis_cpu_seconds": 1445.67,
+      "wall_seconds": 1802.104644318,
+      "identity": {
+        "netlist_sha256": "c333492f1a91c782960a2d0dfefdaa6a1def4331e24a18e7875b9a510da98ace",
+        "input_sha256": "be5ede1e8abbd9ead864b0ab4bf706619619d08192ab7c1329d0256ce337945b",
+        "machine": "omarchy",
+        "ngspice": "ngspice-47",
+        "duration_seconds": 0.3,
+        "solver": {
+          "method": "Gear",
+          "reltol": 0.0001,
+          "trtol": 1.0,
+          "maximum_step_seconds": 1e-06
+        },
+        "replay": {
+          "method": "centered native interval integration v1",
+          "rate_hz": 1000000.0,
+          "control_rate_hz": 100000.0
+        },
+        "input_stage": null,
+        "execution_cpu_limit_seconds": 0
+      },
+      "original_identity": {
+        "netlist_sha256": "e2a030ee5f9fdb69b4fa057da559e3c53b49028b9fa883b87038200ed5e31287",
+        "input_sha256": "be5ede1e8abbd9ead864b0ab4bf706619619d08192ab7c1329d0256ce337945b",
+        "machine": "omarchy",
+        "ngspice": "ngspice-47",
+        "duration_seconds": 0.3,
+        "solver": {
+          "method": "Gear",
+          "reltol": 0.0001,
+          "trtol": 1.0,
+          "maximum_step_seconds": 1e-06
+        },
+        "replay": {
+          "method": "centered native interval integration v1",
+          "rate_hz": 1000000.0,
+          "control_rate_hz": 100000.0
+        },
+        "input_stage": null,
+        "execution_cpu_limit_seconds": 0
+      },
+      "executable_deck_sha256": "6a83665e56493b346c64526701bde2a6f638eea704311af901254aaca48d0af4",
+      "log_sha256": "c9033a7dcb53525624f3980fe60155aa1b10f1baa958df676088f0af76773294",
+      "raw_sha256": "5bcce0c9bafdd1ca80a40c5d249109fe310e6de84cd080edee4f18b1474a4527",
+      "record": "filters-L3h-c100000-a1000000/run.json",
+      "log": "filters-L3h-c100000-a1000000/ngspice.log"
+    },
+    {
+      "case": "filters-L3q-c100000-a1000000",
+      "machine": "omarchy",
+      "ngspice": "ngspice-47",
+      "collapse_seconds": 0.12503,
+      "device": "j2sk94-instance j_hp_ic9_q4",
+      "analysis_cpu_seconds": 360.341,
+      "wall_seconds": 930.75330423,
+      "identity": {
+        "netlist_sha256": "c333492f1a91c782960a2d0dfefdaa6a1def4331e24a18e7875b9a510da98ace",
+        "input_sha256": "be5ede1e8abbd9ead864b0ab4bf706619619d08192ab7c1329d0256ce337945b",
+        "machine": "omarchy",
+        "ngspice": "ngspice-47",
+        "duration_seconds": 0.3,
+        "solver": {
+          "method": "Gear",
+          "reltol": 0.0001,
+          "trtol": 1.0,
+          "maximum_step_seconds": 5e-07
+        },
+        "replay": {
+          "method": "centered native interval integration v1",
+          "rate_hz": 1000000.0,
+          "control_rate_hz": 100000.0
+        },
+        "input_stage": null,
+        "execution_cpu_limit_seconds": 0
+      },
+      "original_identity": {
+        "netlist_sha256": "e2a030ee5f9fdb69b4fa057da559e3c53b49028b9fa883b87038200ed5e31287",
+        "input_sha256": "be5ede1e8abbd9ead864b0ab4bf706619619d08192ab7c1329d0256ce337945b",
+        "machine": "omarchy",
+        "ngspice": "ngspice-47",
+        "duration_seconds": 0.3,
+        "solver": {
+          "method": "Gear",
+          "reltol": 0.0001,
+          "trtol": 1.0,
+          "maximum_step_seconds": 5e-07
+        },
+        "replay": {
+          "method": "centered native interval integration v1",
+          "rate_hz": 1000000.0,
+          "control_rate_hz": 100000.0
+        },
+        "input_stage": null,
+        "execution_cpu_limit_seconds": 0
+      },
+      "executable_deck_sha256": "41b6272552460ab292adb3203ff5ecc4c158bdbfd4520faee7f4c100eac33a2e",
+      "log_sha256": "cbe9ccd73920883900706c6ff4f68a93e3c425f2ecc5405ebf5dec066445ab36",
+      "raw_sha256": "c6ca4a957eee864a08a3b14985fbe1b915206310224b6dc58b67fd0f0e2a3d7d",
+      "record": "filters-L3q-c100000-a1000000/run.json",
+      "log": "filters-L3q-c100000-a1000000/ngspice.log"
+    }
+  ],
+  "unrun": [
+    "filter ladder",
+    "filter half-step proof",
+    "receiving grid qualification",
+    "output ladder",
+    "VCA cuts"
+  ]
+}

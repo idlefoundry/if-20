@@ -66,7 +66,7 @@ VAF to 80 V and TF to 0.4 ns. All these base values remain GS.
 The new NEC sheets were read as zoomed crops, not copied as SPICE models. Both give
 VCBO magnitude 60 V, VCEO 50 V and VEBO 5 V, but these BJT cards do not model
 breakdown; `bv_eb` remains infinite. The cutoff-current tests enforce the 0.1 uA
-ceilings at magnitude VCB 60 V and VEB 5 V, not avalanche behavior. NEC's PNP VBE
+ceilings at magnitude VCB 60 V and VEB 5 V, not avalanche behaviour. NEC's PNP VBE
 row omits the minus sign on VCE; its feature and transfer curve establish PNP bias.
 The proposed L5/M5 choices require the lead's acceptance and do not identify Korg's ranks.
 Typical hFE, fT and saturation voltage use 5 percent reproduction budgets; VBE uses
@@ -99,7 +99,7 @@ anchors, not the entire charge law, subthreshold behaviour or temperature depend
 |---|---|---|
 | 2SK30A O; `J2SK30AO`. | Toshiba's `2SK30A.pdf` pages 1 and 2: O IDSS 0.60 to 1.40 mA (DS); nominal about 0.97 mA and VTO -1 V (DC, cutoff-versus-IDSS curve); BETA 0.8837 mA/V² (DS-derived). LAMBDA 0.01 /V and PB 2 V are GS. CGS 1.8313267 pF and CGD 6.3686733 pF are DS-derived from Ciss 8.2 pF at VGS 0, VDS 0 and Crss 2.6 pF at VGD -10 V, VDS 0, both 1 MHz. RD 1 ohm, RS 1 ohm and IS 1e-14 A per junction are GS. Gate-leakage magnitude at most 1 nA at VGS -30 V, VDS 0 and 25 C is DS. | Medium at the anchors; low for original die, charge curve and contacts. `j2sk30ao_rank_admittance_and_capacitances` enforces O IDSS, cutoff magnitude 0.4 to 5 V at ID 0.1 uA and VDS 10 V, forward admittance at least 1.2 mS at VGS 0 and 1 kHz, and both capacitances separately. `j2sk30ao_reverse_gate_leakage_limit` enforces the sheet's independent ceiling. `j2sk30ao_terminal_ohmic_assumptions` measures each contact resistance against a literal 1 ohm target. `j2sk30ao_forward_gate_assumption` checks the assumed forward law at 1 mA gate current, both channel terminals grounded. |
 | 2SK30A GR; `J2SK30AGR`. | The same source, charge and ohmic parameters, with VTO -2.21 V (DC) and BETA 0.858 mA/V² (DS-derived) for nominal zero-resistance IDSS 4.61 mA in GR's 2.6 to 6.5 mA interval. | Medium at the anchors, low for contacts and the forward gate law. `j2sk30agr_rank_admittance_and_capacitances` measures the same figures with GR's rank limits. The named `j2sk30agr_reverse_gate_leakage_limit`, `j2sk30agr_terminal_ohmic_assumptions` and `j2sk30agr_forward_gate_assumption` tests qualify the added figures independently. O for the modulation generator is still an assignment inference; neither card authenticates that inference. |
-| Korg35 Q4, 2SK94; `J2SK94`. | `2SK94-NEC.pdf` page 1 supplies IDSS, cutoff, admittance and charge anchors. VTO -0.42 V and BETA 13.5 mA/V² are DS-derived to give IDSS 2.50 mA, forward admittance 5.32 mS at ID 0.5 mA and 11.91 mS at zero gate bias. RD 1 ohm and RS 1 ohm are GS under D48. X2's 1 to 3 mA rank is assumed; the selected Korg rank is unknown. LAMBDA 0.005 /V and PB 1 V are GS. CGS 11.11283566 pF and CGD 8.27463514 pF are DS-derived, including the finite contacts, to give Ciss 13 pF and Crss 2.6 pF at VDS 10 V, VGS -0.1 V and 1 MHz. | Medium at the family anchors; low for rank selection and original die. `j2sk94_rank_admittance_and_capacitances` enforces assumed X2 IDSS, cutoff magnitude 0.13 to 1.5 V at ID 10 uA, admittance at least 4 mS at both stated current conditions and both capacitances. `j2sk94_terminal_ohmic_assumptions` measures each contact against a literal 1 ohm target. The archive's approximately 2 mS / 4 pF / 2 pF card is replaced. |
+| Korg35 Q4, 2SK94; `J2SK94`. | `2SK94-NEC.pdf` page 1 supplies IDSS, cutoff, admittance and charge anchors. VTO -0.42 V and BETA 13.5 mA/V² retain their original DS derivation, before contact drops: IDSS 2.50 mA, forward admittance 5.32 mS at ID 0.5 mA and 11.91 mS at zero gate bias. RD 1 ohm and RS 1 ohm are GS under D48. X2's 1 to 3 mA rank is assumed; the selected Korg rank is unknown. LAMBDA 0.005 /V and PB 1 V are GS. CGS 11.11283566 pF and CGD 8.27463514 pF are DS-derived, including the finite contacts, to give Ciss 13 pF and Crss 2.6 pF at VDS 10 V, VGS -0.1 V and 1 MHz. | Medium at the family anchors; low for rank selection and original die. `j2sk94_rank_admittance_and_capacitances` enforces assumed X2 IDSS, cutoff magnitude 0.13 to 1.5 V at ID 10 uA, admittance at least 4 mS at both stated current conditions and both capacitances. `j2sk94_terminal_ohmic_assumptions` measures each contact against a literal 1 ohm target. The archive's approximately 2 mS / 4 pF / 2 pF card is replaced. |
 
 Toshiba gives no separate ohmic-resistance figure, typical reverse leakage or
 forward-gate characteristic. Page 2's unranked low-voltage drain-current curve
@@ -239,3 +239,11 @@ ionice -c3 cargo test --offline -p ms20-lab --test devices -- --test-threads=1` 
 ngspice version and machine; `complete` is written only after all analyses parse and pass
 finite/length checks. Unset the variable for a fresh run. A missing or wrong-version
 ngspice fails through `plugin-kit-spice::for_test` whenever `REQUIRE_NGSPICE=1` is set.
+
+On omarchy with ngspice 47 on 2026-11-04, the revised 2SK94 measures IDSS
+2.471075 mA, forward admittance 5.296218 mS at ID 0.5 mA and 11.697927 mS
+at VGS 0. Its unchanged charge targets measure Ciss 13.000005 pF and Crss
+2.600001 pF with both 1 ohm contacts. The new NEC cards measure hFE 201.4109
+and 199.9463, VBE magnitude 0.619385 and 0.619391 V, fT 248.8943 and
+179.6908 MHz, and VCE(sat) magnitude 0.149832 and 0.180349 V, respectively.
+These are isolated qualification results, not a convergence guarantee.

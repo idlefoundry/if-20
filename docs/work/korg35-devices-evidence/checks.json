@@ -1,0 +1,61 @@
+{
+  "machine": "omarchy",
+  "created_utc": "2026-11-04T18:11:49.571019+00:00",
+  "code_commit": "919ba9f320616da5abe65813c805e1fd8d8534c6",
+  "environment": {
+    "CARGO_TARGET_DIR": "/home/idlewile/.cache/ms20-target-korg35-devices",
+    "CARGO_BUILD_JOBS": "4",
+    "REQUIRE_NGSPICE": "1",
+    "MS20_CHAIN_SHARE_SLOTS": "1",
+    "nice": 19,
+    "io_priority_class": 3
+  },
+  "checks": {
+    "fmt": {
+      "command": "cargo fmt --all -- --check",
+      "exit_code": 0,
+      "log": "fmt.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "clippy": {
+      "command": "cargo clippy --offline --workspace --all-targets -- -D warnings",
+      "exit_code": 0,
+      "log": "clippy.log",
+      "log_sha256": "d652003dcec4b5064db7d6d48b663d12d52af497f19c02481ece955276703a44"
+    },
+    "targeted_qualification": {
+      "command": "REQUIRE_NGSPICE=1 cargo test --offline -p ms20-lab --test devices --test korg35_devices --lib -- --nocapture",
+      "exit_code": 0,
+      "log": "device-tests.log",
+      "log_sha256": "ae71a95bd9d72e2d9304ad39f956fa4a627085c3e12d8c1ecf97b488997c22c2"
+    },
+    "workspace": {
+      "command": "REQUIRE_NGSPICE=1 MS20_CHAIN_SHARE_SLOTS=1 cargo test --offline --workspace",
+      "exit_code": 101,
+      "log": "workspace-tests.log",
+      "log_sha256": "f589dcb18afa5a651231df1204d0f3d870e4ef6bbd79bb4d6fa4b4bb660c56bd",
+      "completed_test_totals": {
+        "passed": 114,
+        "failed": 3,
+        "ignored": 1
+      },
+      "status": "failed at manual-patch checks; later binaries not run",
+      "failures": {
+        "cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool": "Patch runner load precheck rejects the busy machine before a simulation starts.",
+        "every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start": "Patch runner load precheck rejects the busy machine before a simulation starts.",
+        "retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs": "Retained old-card deck hash differs from the deck with the three permitted model changes."
+      }
+    },
+    "first_workspace_attempt": {
+      "exit_code": 101,
+      "log": "workspace-tests-load-gate.log",
+      "cause": "Old bounded chain load precheck, resolved by the explicit shared-slot admission option."
+    }
+  },
+  "filter_study": {
+    "exit_code": 1,
+    "expected_status": "stopped after all four members collapsed",
+    "summary": "outcome.json",
+    "additional_experiments_launched": false
+  }
+}
