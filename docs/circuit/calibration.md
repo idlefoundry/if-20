@@ -205,6 +205,11 @@ C-4 is 1046.056430757 Hz (-0.737697 cents). Both endpoints meet ±2 cents at
 these provisional positions. VCO2, the keyboard procedure and all four Cs
 still have to be checked before a confirming unchanged pass or adoption.
 
+The first VCO2 pair uses VR6 at 0.045931389071339764 and VR5 at
+0.0853540621061285. Its C-1 is 130.748312563 Hz (-0.853436 cents), and its
+C-4 is 1046.448233275 Hz (-0.089381 cents). Both endpoints meet ±2 cents.
+These positions also remain provisional while 7-3 and all four Cs are checked.
+
 ## Confirmation after D38
 
 The code is `1db0644e9bd5d7b4ea98e327cbb2ef94dd43acdf`, including D38's

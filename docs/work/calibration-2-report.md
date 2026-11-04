@@ -57,3 +57,5 @@ cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool
 and every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start.
 The first VCO1 high/low pair meets both endpoint bounds at -0.762790 and -0.737697 cents.
 Its positions remain provisional while VCO2, the keyboard and the full checks run.
+The first VCO2 pair meets both endpoint bounds at -0.853436 and -0.089381 cents.
+Procedure 7-3 follows, before all four Cs and the unchanged confirming pass.
