@@ -24,10 +24,13 @@ Updated 2026-11-04.
 | convergence-3 (`docs/work/convergence-3.md`) | `w/convergence-3` (on the remote, not merged) | (removed) | (done) | `01a11806-23b2-73a3-aecc-ac83b58b9557` | D42 option 1 failed: 18 of 28 runs collapse with the stray capacitance; report and evidence in main (D45) |
 | block-chain (`docs/work/block-chain.md`) | `w/block-chain` (not merged) | `~/Code/ms20-circuit-w-block-chain` | (stopped) | `01a1183e-c3fd-7ca2-b6e2-ba786e02c2ea` | Stopped 2026-10-07 23:31 on the stuck rule: control grid and mixer pass under D47; the filters collapse at tight tolerance (the 2 MHz grid member, L3h and L3q, naming the high-pass and low-pass Q4), no cause found. Output, VCA cuts and the chain's WAV not run |
 | recordings (`docs/work/recordings.md`) | `w/recordings` (merged 16:20) | `~/Code/ms20-circuit-w-recordings` | (done) | `01a117b3-23d5-7562-9f14-9d74940c7159` | 16 WAVs measured, ready for the comparison (D44) |
-| calibration (`docs/work/calibration.md`) | `w/calibration` | `~/Code/ms20-circuit-w-calibration` | (waiting) | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | waits for the reference's solver settings (D41, D42); the filters moved to 634 Hz with D38's cards |
+| korg35-devices (`docs/work/korg35-devices.md`) | `w/korg35-devices` (from `w/block-chain`) | T3 delegate worktree | (T3 task) | see below | Started 2026-11-04: the Korg35's cards from their sheets, the 2SK94's ohmic resistances, the four failed filter cases once more |
+| calibration-2 (`docs/work/calibration-2.md`) | `w/calibration-2` (from `w/block-chain`) | T3 delegate worktree | (T3 task) | see below | Started 2026-11-04: 7-3 and 7-2 on the block chain's control and oscillator groups at L3 |
+| calibration (`docs/work/calibration.md`) | `w/calibration` (merged) | `~/Code/ms20-circuit-w-calibration` | (done) | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | Superseded by calibration-2 (D48) |
 
 omarchy rebooted at 11:58 on 2026-10-07 (not this project's doing); workers' units do not survive a reboot.
-Workers run as systemd user services (`systemctl --user status ms20-w-<task>`), `Nice=19` and
+From 2026-11-04 workers run as T3 delegate tasks (Codex, GPT-6.1 Sol, extra high), each in its own
+T3 worktree; their task ids are below the table. Earlier workers ran as systemd user services (`systemctl --user status ms20-w-<task>`), `Nice=19` and
 idle I/O, so they outlive the lead's session: the first two, started from the session with
 `setsid nohup`, were ended at 22:46 and 22:51 when the session restarted. Their output goes to
 `.lead/<task>/events.jsonl` and `last.md` in the checkout.
@@ -86,5 +89,4 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Waiting on the owner
 
-- The Korg35's two data sheets (2SC1623, 2SA812): the owner is downloading them from
-  alldatasheet (pages opened 2026-11-04); the lead then hashes them into the manifest.
+- Nothing (D47 accepted and the data sheets downloaded on 2026-11-04).

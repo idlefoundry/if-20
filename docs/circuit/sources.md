@@ -39,6 +39,8 @@ T means a third-party reading or photograph. W means web or simulator context.
 | D | `upc4558.pdf` | NEC’s March 2004 uPC4558 family sheet constrains amplifier behavior without authenticating the original die. |
 | P | `Korg_MS-20_Service_Manual-polynominal.pdf` | The later-production scan documents the OTA revision and supplies no early filter values. |
 | D | `2SK94-NEC.pdf` | The mirrored historical 2SK94 sheet constrains the Korg35 JFET family without identifying Korg’s selected rank. |
+| D | `2SC1623.pdf` | NEC's 2SC1623 sheet supplies the Korg35 NPN (Q1 to Q3); downloaded by the owner by hand on 2026-11-04. |
+| D | `2SA812.pdf` | NEC's 2SA812 sheet supplies the Korg35 PNP (Q5); downloaded by the owner by hand on 2026-11-04. |
 | D | `panasonic-NHG-A-20140502-ihs.pdf` | Panasonic’s modern capacitor sheet gives loss context without establishing original capacitor ESR. |
 
 Korg35 PDF page 2 is Mori's letter dated 5 December 2000; page 3 is his circuit
