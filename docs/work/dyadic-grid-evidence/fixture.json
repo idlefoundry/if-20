@@ -1,0 +1,100 @@
+{
+  "machine": "omarchy",
+  "baseline_deck": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c90ede71/docs/work/korg35-devices-evidence/cache/3c14e3430c6a63475b3bc866fe11e7cd37600b3192f559fe27dd7159362ec7e7/circuit.cir",
+  "baseline_executable_sha256": "41b6272552460ab292adb3203ff5ecc4c158bdbfd4520faee7f4c100eac33a2e",
+  "L3q_executable_sha256": "24bfb11a118269e30ded91c88e6dc5afeb34bacb2967e4c520d987749a80ff65",
+  "native_duration_seconds": 0.3,
+  "stop_seconds": 0.3000030517578125,
+  "endpoint_extension_seconds": 3.0517578125111022e-6,
+  "method": "Existing centered native interval integration v1, native endpoint held to common dyadic stop",
+  "other_fixture_bytes_identical": true,
+  "other_fixture_bytes_sha256": "fb6c7460df9d08c5584cf72bc14908dfeabf965d3085b1b2ff2ec671a8490996",
+  "unchanged_nondyadic_times": "L3q print increment and maximum step 5e-7 s; L3e 2.5e-7 s if permitted; fixed device model time constants",
+  "sources": [
+    {
+      "node": "mixed",
+      "exponent": 20,
+      "rate_hz": 1048576.0,
+      "knots": 314577,
+      "old_replay_sha256": "1e46459a4505a2b5780bfd1a073deb1f4fa2253de9e93fe89b97ff9d9507b895",
+      "new_replay_sha256": "e2a15da55fdb2fac1250d904d721f205ed7346b7a9014aa7c1c81c7f29823989",
+      "native_record": "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/fixed-oscillator-input/run.json",
+      "native_identity": {
+        "netlist_sha256": "cd011bb09aba98db80c6b7656e282f9375388babdb4617ef5ca9580ea1388cf3",
+        "input_sha256": "dd6fc4c5f98453ce18545841077e1d71caa2c40324745f6fc6b5772d74382d02",
+        "machine": "omarchy",
+        "ngspice": "ngspice-47",
+        "duration_seconds": 0.3,
+        "solver": {
+          "method": "Gear",
+          "reltol": 0.0001,
+          "trtol": 1.0,
+          "maximum_step_seconds": 2e-6
+        },
+        "replay": {
+          "method": "centered native interval integration v1",
+          "rate_hz": 100000.0
+        },
+        "input_stage": null,
+        "execution_cpu_limit_seconds": 0
+      },
+      "native_raw_sha256": "b0bc3d1ba341d4bd8d6f549ecaaaf943beb70c61f06215964ea890543bf0a0b3"
+    },
+    {
+      "node": "to_vcf",
+      "exponent": 17,
+      "rate_hz": 131072.0,
+      "knots": 39323,
+      "old_replay_sha256": "23acb125642412a0aefed0e30283170ff087102d428faaf72b44834671513845",
+      "new_replay_sha256": "00b24e48bd3721678b09a403ee262ff5b97fc44061340588d1098d05ca47252a",
+      "native_record": "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/fixed-control-input/run.json",
+      "native_identity": {
+        "netlist_sha256": "77f85e780eb1981a703382c29004f59781550f14262966566efc9a1994c13809",
+        "input_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "machine": "omarchy",
+        "ngspice": "ngspice-47",
+        "duration_seconds": 0.3,
+        "solver": {
+          "method": "Gear",
+          "reltol": 0.001,
+          "trtol": 7.0,
+          "maximum_step_seconds": 2e-6
+        },
+        "replay": {
+          "method": "centered native interval integration v1",
+          "rate_hz": 8000000.0
+        },
+        "input_stage": null
+      },
+      "native_raw_sha256": "f575143c4893da161ca7d86073f9256bbd5dfdf04e4f94944c5c29c4989348ca"
+    },
+    {
+      "node": "eg2_vcf",
+      "exponent": 17,
+      "rate_hz": 131072.0,
+      "knots": 39323,
+      "old_replay_sha256": "fe63fd3eaa8a8d1fa274d0385882cd6a52f71404704b6e0710a48e080fff502e",
+      "new_replay_sha256": "23aaa54b805b721156a7aae73b463297eec15ef054ce5734c854da65f39bfab8",
+      "native_record": "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/fixed-control-input/run.json",
+      "native_identity": {
+        "netlist_sha256": "77f85e780eb1981a703382c29004f59781550f14262966566efc9a1994c13809",
+        "input_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "machine": "omarchy",
+        "ngspice": "ngspice-47",
+        "duration_seconds": 0.3,
+        "solver": {
+          "method": "Gear",
+          "reltol": 0.001,
+          "trtol": 7.0,
+          "maximum_step_seconds": 2e-6
+        },
+        "replay": {
+          "method": "centered native interval integration v1",
+          "rate_hz": 8000000.0
+        },
+        "input_stage": null
+      },
+      "native_raw_sha256": "f575143c4893da161ca7d86073f9256bbd5dfdf04e4f94944c5c29c4989348ca"
+    }
+  ]
+}

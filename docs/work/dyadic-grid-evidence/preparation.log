@@ -1,0 +1,3 @@
+   Compiling ms20-lab v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-c5fa5f7a/crates/ms20-lab)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.31s
+     Running `/home/idlewile/.cache/ms20-target-dyadic-grid/debug/examples/dyadic_grid /home/idlewile/.t3/worktrees/ms20-circuit/t3-c90ede71/docs/work/korg35-devices-evidence/cache/3c14e3430c6a63475b3bc866fe11e7cd37600b3192f559fe27dd7159362ec7e7/circuit.cir /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study docs/work/dyadic-grid-evidence`
