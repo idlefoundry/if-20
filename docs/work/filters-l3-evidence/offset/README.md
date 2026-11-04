@@ -45,3 +45,7 @@ that a later cached pass cannot restart a stopped audit or launch a new case.
 ProtocolTests.test_one_collapsed_rung_does_not_abort_the_prescribed_ladder checks
 that one recorded collapse still permits the next rungs, including L5 and L6,
 while the complete cure supplies L3q without another simulator launch.
+
+native-source-audit.json records the actual native raw-file hashes and identities
+against the retained D51 manifest. Both control vectors and the mixed audio source
+agree exactly with that earlier record; the source traces were not regenerated.

@@ -12,7 +12,7 @@ D54 sets aside the L3 fallback because its coincident knots predict the same fai
 
 The lead clarified the offset before A started: every new control grid uses k / rate + 0.25 us.
 This keeps the same control input in both members of the 1/2 MHz audio comparison and the 100/200 kHz control comparison.
-The unchanged native traces are integrated between neighbouring knot midpoints, with boundary cells covering zero through 0.3 s.
+The native raw hashes and identities match D51; interval means use neighbouring knot midpoints and cover zero through 0.3 s.
 There is no control knot at zero or the endpoint; PWL holds its first and last mean outside the offset knots.
 The cure keeps the original L3q solver, 1 MHz audio replay, cards, trims and all other fixture bytes.
 Its actual minimum written control/audio knot separation is 2.4999999997943334e-7 s.

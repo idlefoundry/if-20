@@ -1,0 +1,35 @@
+{
+  "machine": "omarchy",
+  "source_manifest": "docs/work/dyadic-grid-evidence/fixture.json",
+  "source_manifest_sha256": "b3a0ca6192dc7c8af697dada36ef8bc6034510a5db3c4305576aae8c6e528929",
+  "sources": [
+    {
+      "node": "mixed",
+      "record": "docs/work/filters-l3-evidence/offset/sources/fixed-oscillator-input/run.json",
+      "raw": "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/9599a248f34339f2949e68009068dbd9db62ff0bd2ce9b7af7f1294034da6921/plot0.raw",
+      "expected_native_raw_sha256": "b0bc3d1ba341d4bd8d6f549ecaaaf943beb70c61f06215964ea890543bf0a0b3",
+      "actual_native_raw_sha256": "b0bc3d1ba341d4bd8d6f549ecaaaf943beb70c61f06215964ea890543bf0a0b3",
+      "identity_matches": true,
+      "passes": true
+    },
+    {
+      "node": "to_vcf",
+      "record": "docs/work/filters-l3-evidence/offset/sources/fixed-control-input/run.json",
+      "raw": "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/4b6113ce21c20858611248a478657493c1dc57cd0037fc887e4b7968f2789aff/plot0.raw",
+      "expected_native_raw_sha256": "f575143c4893da161ca7d86073f9256bbd5dfdf04e4f94944c5c29c4989348ca",
+      "actual_native_raw_sha256": "f575143c4893da161ca7d86073f9256bbd5dfdf04e4f94944c5c29c4989348ca",
+      "identity_matches": true,
+      "passes": true
+    },
+    {
+      "node": "eg2_vcf",
+      "record": "docs/work/filters-l3-evidence/offset/sources/fixed-control-input/run.json",
+      "raw": "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/4b6113ce21c20858611248a478657493c1dc57cd0037fc887e4b7968f2789aff/plot0.raw",
+      "expected_native_raw_sha256": "f575143c4893da161ca7d86073f9256bbd5dfdf04e4f94944c5c29c4989348ca",
+      "actual_native_raw_sha256": "f575143c4893da161ca7d86073f9256bbd5dfdf04e4f94944c5c29c4989348ca",
+      "identity_matches": true,
+      "passes": true
+    }
+  ],
+  "passes": true
+}
