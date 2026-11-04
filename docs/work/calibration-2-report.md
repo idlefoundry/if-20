@@ -66,3 +66,6 @@ The measured paired step proposes VR2 at its endpoint and VR3 at 0.4528239933123
 Its linear prediction is inside all seven bounds; native validation remains pending.
 The tool session interrupted native VCO1 C-3 validation after the proposed C-4 passed.
 No simulator failure was recorded; the unchanged procedure resumes from complete caches.
+The first paired candidate passes every guard but misses C-1 at -2.057938 cents.
+Its other Cs are +0.819072, +1.730437 and -0.895789 cents; all three halvings pass.
+The inherited measured iteration continues; the original two-hour deadline is unchanged.

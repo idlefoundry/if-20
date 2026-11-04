@@ -229,6 +229,13 @@ electrical endpoint (computed fraction 1.3877787807814457e-17) and VR3 at
 is 0.897181639, below 1. This is not a physical acceptance: the candidate's
 complete native notes and all seven constraints still have to pass.
 
+The first paired candidate completes all native measurements. Its C-1 through
+C-4 errors are -2.057938, +0.819072, +1.730437 and -0.895789 cents. All
+start and output guards pass, and all three keyboard halvings meet 0.1 percent.
+C-1 remains outside ±2 cents, so this candidate is rejected. The inherited
+measured finite-difference iteration continues with these native residuals;
+no tolerance, guard or solver setting changes.
+
 ## Confirmation after D38
 
 The code is `1db0644e9bd5d7b4ea98e327cbb2ef94dd43acdf`, including D38's

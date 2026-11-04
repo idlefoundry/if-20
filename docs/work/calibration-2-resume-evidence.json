@@ -3,7 +3,7 @@
   "ngspice": "ngspice-47",
   "code": "3a54846",
   "resumption_record_commit": "f67af64",
-  "status": "First paired VCO1 candidate is under native validation; no factory adoption",
+  "status": "First VCO1 paired candidate rejected at C-1; inherited second measured iteration in progress",
   "authorization": {
     "machine": "omarchy",
     "at_utc": "2026-11-04T17:28:34.238064+00:00",
@@ -1535,5 +1535,102 @@
     "interrupted_note": "target/calibration-2/cache/ffb74da94deba5c7b082a95f517fb67f1ac5a003decb309691f7469c51acf683",
     "stop_deadline_utc": "2026-11-04T21:55:02.480974+00:00",
     "resume_test_session": "5168"
+  },
+  "first_vco1_paired_native_validation": {
+    "trims": {
+      "keyboard_ratio": 0.5,
+      "keyboard_null": 0.45282399331238754,
+      "one_pitch": 0.16177672336273563,
+      "one_null": 1.3877787807814457e-17,
+      "two_pitch": 0.045931389071339764,
+      "two_null": 0.0853540621061285,
+      "high_pass_cutoff": 0.5,
+      "low_pass_cutoff": 0.5,
+      "eg1_null": 0.5,
+      "sample_hold_null": 0.5,
+      "modulation_vca": 0.5,
+      "noise": 0.5,
+      "esp_null": 0.5,
+      "esp_frequency": 0.5
+    },
+    "pitch": [
+      {
+        "key": 0,
+        "target_hz": 130.8127826502993,
+        "frequency": {
+          "hz": 130.6573763839882,
+          "cycles": 23,
+          "period_spread": 6.4521010370022225e-06,
+          "swing_volts": 1.5793039809804152,
+          "window_seconds": [
+            0.2076615063669173,
+            0.3836944303130207
+          ],
+          "crossing_method": "midpoint"
+        },
+        "cents": -2.0579377191691006
+      },
+      {
+        "key": 12,
+        "target_hz": 261.6255653005986,
+        "frequency": {
+          "hz": 261.7493734551803,
+          "cycles": 23,
+          "period_spread": 8.576945527916102e-06,
+          "swing_volts": 1.5793222044425645,
+          "window_seconds": [
+            0.18140229194724433,
+            0.2692726073424341
+          ],
+          "crossing_method": "midpoint"
+        },
+        "cents": 0.8190720681874616
+      },
+      {
+        "key": 24,
+        "target_hz": 523.2511306011972,
+        "frequency": {
+          "hz": 523.7744023234482,
+          "cycles": 23,
+          "period_spread": 1.2757516750561138e-05,
+          "swing_volts": 1.5794020732243554,
+          "window_seconds": [
+            0.18032850698970007,
+            0.2242405422055729
+          ],
+          "crossing_method": "midpoint"
+        },
+        "cents": 1.7304370703677872
+      },
+      {
+        "key": 36,
+        "target_hz": 1046.5022612023945,
+        "frequency": {
+          "hz": 1045.9609116346749,
+          "cycles": 23,
+          "period_spread": 2.0700516840777006e-05,
+          "swing_volts": 1.5794225850637296,
+          "window_seconds": [
+            0.18063647539740485,
+            0.2026258248502965
+          ],
+          "crossing_method": "midpoint"
+        },
+        "cents": -0.895789074961895
+      }
+    ],
+    "keyboard_cv_volts": [
+      1.046545913469469,
+      2.0946135062170823,
+      4.191896423654063,
+      8.380078283087746
+    ],
+    "halving_relative_errors": [
+      -0.0007264725800858463,
+      -0.0006368027618324223,
+      0.00044326127929794623
+    ],
+    "acceptance": "Rejected: native C-1 is -2.057937719169 cents, outside the unchanged 2-cent bound. The measured finite-difference iteration continues; no simulator or guard failure occurred.",
+    "source": "target/calibration-2/measurements.jsonl"
   }
 }
