@@ -1,11 +1,20 @@
 //! Service manual section 7, on the lab's current typed voice and solver.
 //! The numbered C keys are ordinals; the absolute concert-C octave is explicit.
-use crate::{measurements, pitch, power, voice};
+use crate::{block_chain, measurements, pitch, power, voice};
 use ms20_circuit::{Panel, Trims, panel::*};
 use plugin_kit_spice::{Ngspice, Plot};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{io::Write as IoWrite, path::Path};
+
+mod pitch_chain;
+use pitch_chain::{chain_note, run_source};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Source {
+    Voice,
+    PitchChain,
+}
 
 pub const PITCH_CENTS: f64 = 2.0;
 pub const SCALE_CENTS: f64 = 10.0;
@@ -263,7 +272,16 @@ pub fn measure(
     nominal_hz: f64,
     root: &Path,
 ) -> Result<Frequency, String> {
-    measure_note(ng, p, trims, key, nominal_hz, root, Steadiness::Required)
+    measure_note(
+        Source::Voice,
+        ng,
+        p,
+        trims,
+        key,
+        nominal_hz,
+        root,
+        Steadiness::Required,
+    )
 }
 
 #[derive(Clone, Copy)]
@@ -272,7 +290,9 @@ enum Steadiness {
     Reported,
 }
 
+#[allow(clippy::too_many_arguments)]
 fn measure_note(
+    source: Source,
     ng: &Ngspice,
     p: &Panel,
     trims: &Trims,
@@ -289,9 +309,26 @@ fn measure_note(
     // full sustain. The revised cards' measured output previously grew
     // through 600 ms. Allow 750 ms, then ten cycles; the unchanged period
     // guard still decides whether the selected output window is steady.
-    let start = key_on_seconds(p) + 0.75001 + (10.0 / nominal_hz).max(0.05);
+    // The two-group path has no slowly settling filter/output stage. Use
+    // the block chain's 60 ms post-press interval, then ten nominal cycles.
+    let settle = if source == Source::PitchChain {
+        0.06
+    } else {
+        0.75001
+    };
+    let start = key_on_seconds(p) + settle + (10.0 / nominal_hz).max(0.05);
     let duration = start + 24.0 / nominal_hz;
-    let plot = run(ng, p, trims, key, duration, root)?;
+    let plot = run_source(source, ng, p, trims, key, duration, root)?;
+    if source == Source::PitchChain {
+        let end = *plot
+            .get("time")
+            .and_then(|t| t.last())
+            .ok_or("missing final chain timestamp")?;
+        return match steadiness {
+            Steadiness::Required => frequency(&plot, start, end),
+            Steadiness::Reported => frequency_statistics(&plot, start, end),
+        };
+    }
     match steadiness {
         Steadiness::Required => frequency_from_note(&plot, start, duration),
         Steadiness::Reported => {
@@ -312,10 +349,26 @@ pub fn keyboard_voltage(
     key: usize,
     root: &Path,
 ) -> Result<f64, String> {
+    keyboard_voltage_source(Source::Voice, ng, p, trims, key, root)
+}
+
+fn keyboard_voltage_source(
+    source: Source,
+    ng: &Ngspice,
+    p: &Panel,
+    trims: &Trims,
+    key: usize,
+    root: &Path,
+) -> Result<f64, String> {
     // The drawn trigger/hold circuit takes about 15 ms to acquire a different
     // key. Measure 30--40 ms after the press, not that acquisition edge.
     let key_on = key_on_seconds(p);
-    let plot = run(ng, p, trims, key, key_on + 0.04, root)?;
+    let plot = if source == Source::PitchChain {
+        let [control, _] = chain_note(ng, &setup(p, trims, key), key_on + 0.04, root)?;
+        control.plot
+    } else {
+        run(ng, p, trims, key, key_on + 0.04, root)?
+    };
     let t = plot.get("time").ok_or("missing keyboard time")?;
     let y = plot.get("keyboard_cv").ok_or("missing KBD CV OUT")?;
     let a = t.partition_point(|v| *v < key_on + 0.03);
@@ -462,6 +515,7 @@ fn event(root: &Path, value: Value) -> Result<(), String> {
 }
 
 fn measured(
+    source: Source,
     ng: &Ngspice,
     root: &Path,
     p: &Panel,
@@ -469,7 +523,16 @@ fn measured(
     key: usize,
     target: f64,
 ) -> Result<Frequency, String> {
-    let result = measure(ng, p, trims, key, target, &root.join("cache"))?;
+    let result = measure_note(
+        source,
+        ng,
+        p,
+        trims,
+        key,
+        target,
+        &root.join("cache"),
+        Steadiness::Required,
+    )?;
     event(
         root,
         json!({"panel":p,"trims":trims,"key":key,"nominal_hz":target,"frequency":result}),
@@ -485,6 +548,7 @@ fn measured(
 /// Start the expensive high-frequency notes first; a worker takes another
 /// complete note as soon as it finishes, without a fixed batch barrier.
 fn measured_jobs(
+    source: Source,
     ng: &Ngspice,
     root: &Path,
     inputs: &[(Panel, Trims, usize, f64)],
@@ -497,7 +561,11 @@ fn measured_jobs(
     let mut readings =
         std::thread::scope(|scope| {
             let jobs =
-                (0..3.min(inputs.len()))
+                (0..if source == Source::PitchChain {
+                    1.min(inputs.len())
+                } else {
+                    3.min(inputs.len())
+                })
                     .map(|_| {
                         let order = &order;
                         let next = &next;
@@ -505,7 +573,7 @@ fn measured_jobs(
                     let mut result = Vec::new();
                     while let Some(&i) = order.get(next.fetch_add(1, Ordering::Relaxed)) {
                         let (p, trims, key, target) = &inputs[i];
-                        let reading = measure_note(
+                        let reading = measure_note(source,
                             ng, p, trims, *key, *target, &root.join("cache"), steadiness,
                         );
                         if let Ok(f) = &reading {
@@ -519,7 +587,9 @@ fn measured_jobs(
                                 p.range_one, p.range_two
                             );
                         }
+                        let failed = reading.is_err();
                         result.push((i, reading));
+                        if failed { break; }
                     }
                     result
                 })
@@ -549,12 +619,14 @@ fn measured_jobs(
     Ok(results)
 }
 fn measured_batch(
+    source: Source,
     ng: &Ngspice,
     root: &Path,
     trims: &Trims,
     inputs: &[(Panel, usize, f64)],
 ) -> Result<Vec<Frequency>, String> {
     measured_jobs(
+        source,
         ng,
         root,
         &inputs
@@ -565,9 +637,15 @@ fn measured_batch(
     )
 }
 
-fn voltage(ng: &Ngspice, root: &Path, trims: &Trims, key: usize) -> Result<f64, String> {
+fn voltage(
+    source: Source,
+    ng: &Ngspice,
+    root: &Path,
+    trims: &Trims,
+    key: usize,
+) -> Result<f64, String> {
     let p = panel(Procedure::Keyboard);
-    let volts = keyboard_voltage(ng, &p, trims, key, &root.join("cache"))?;
+    let volts = keyboard_voltage_source(source, ng, &p, trims, key, &root.join("cache"))?;
     event(
         root,
         json!({"panel":p,"trims":trims,"key":key,"keyboard_cv_volts":volts}),
@@ -684,12 +762,17 @@ fn set_pitch_position(t: &mut Trims, procedure: Procedure, x: [f64; 2]) {
     }
     t.keyboard_null = x[1];
 }
-fn halving_errors(ng: &Ngspice, root: &Path, trims: &Trims) -> Result<Vec<f64>, String> {
+fn halving_errors(
+    source: Source,
+    ng: &Ngspice,
+    root: &Path,
+    trims: &Trims,
+) -> Result<Vec<f64>, String> {
     let v = [
-        voltage(ng, root, trims, 0)?,
-        voltage(ng, root, trims, 12)?,
-        voltage(ng, root, trims, 24)?,
-        voltage(ng, root, trims, 36)?,
+        voltage(source, ng, root, trims, 0)?,
+        voltage(source, ng, root, trims, 12)?,
+        voltage(source, ng, root, trims, 24)?,
+        voltage(source, ng, root, trims, 36)?,
     ];
     Ok(v.windows(2)
         .map(|p| (2.0 * p[0] / p[1] - 1.0) / HALVING_RELATIVE)
@@ -708,6 +791,7 @@ fn scale_panel(procedure: Procedure, sections: usize) -> (Panel, f64) {
     (p, scale)
 }
 fn constraint_errors(
+    source: Source,
     ng: &Ngspice,
     root: &Path,
     trims: &Trims,
@@ -721,7 +805,7 @@ fn constraint_errors(
             (p, key, LOW_C_HZ * 2.0_f64.powi((key / 12) as i32) * scale)
         })
         .collect::<Vec<_>>();
-    measured_batch(ng, root, trims, &inputs)?
+    measured_batch(source, ng, root, trims, &inputs)?
         .iter()
         .zip(&inputs)
         .zip(constraints)
@@ -738,6 +822,7 @@ fn constraint_errors(
 }
 
 fn joint_pitch(
+    source: Source,
     ng: &Ngspice,
     root: &Path,
     trims: &mut Trims,
@@ -748,8 +833,8 @@ fn joint_pitch(
     let constraints = vec![(eight, 0), (eight, 12), (eight, 24), (eight, 36)];
     for repeat in 1..=8 {
         let position = pitch_position(trims, procedure);
-        let mut errors = constraint_errors(ng, root, trims, procedure, &constraints)?;
-        errors.extend(halving_errors(ng, root, trims)?);
+        let mut errors = constraint_errors(source, ng, root, trims, procedure, &constraints)?;
+        errors.extend(halving_errors(source, ng, root, trims)?);
         if errors.iter().all(|e| e.abs() <= 1.0) {
             return Ok(());
         }
@@ -775,7 +860,7 @@ fn joint_pitch(
                 })
             })
             .collect::<Vec<_>>();
-        let response = measured_jobs(ng, root, &inputs, Steadiness::Required)?;
+        let response = measured_jobs(source, ng, root, &inputs, Steadiness::Required)?;
         for screw in 0..2 {
             for (i, (&(sections, _), &e)) in constraints.iter().zip(&errors).enumerate() {
                 let (_, scale) = scale_panel(procedure, sections);
@@ -788,7 +873,7 @@ fn joint_pitch(
                     };
                 slopes[i][screw] = (r - e) / probes[screw].1;
             }
-            for (i, r) in halving_errors(ng, root, &probes[screw].0)?
+            for (i, r) in halving_errors(source, ng, root, &probes[screw].0)?
                 .into_iter()
                 .enumerate()
             {
@@ -819,9 +904,10 @@ pub fn joint_candidate(
         return Err("joint pitch requires one or two".into());
     }
     std::fs::create_dir_all(root).map_err(|e| e.to_string())?;
+    let source = Source::Voice;
     let initial = trims;
     let mut adjustments = Vec::new();
-    let result = joint_pitch(ng, root, &mut trims, procedure, &mut adjustments);
+    let result = joint_pitch(source, ng, root, &mut trims, procedure, &mut adjustments);
     save(
         root,
         &format!("joint-result-{procedure:?}.json"),
@@ -832,6 +918,7 @@ pub fn joint_candidate(
 }
 
 fn pitch_pair(
+    source: Source,
     ng: &Ngspice,
     root: &Path,
     trims: &mut Trims,
@@ -861,7 +948,10 @@ fn pitch_pair(
                         (Procedure::Two, false) => trims.two_null = fraction,
                         _ => return Err("pitch pair requires a VCO".into()),
                     }
-                    let error = cents(measured(ng, root, &p, trims, key, target)?.hz, target)?;
+                    let error = cents(
+                        measured(source, ng, root, &p, trims, key, target)?.hz,
+                        target,
+                    )?;
                     if high {
                         return Ok(error);
                     }
@@ -879,9 +969,12 @@ fn pitch_pair(
                 _ => return Err("pitch pair requires a VCO".into()),
             }
         }
-        let low = cents(measured(ng, root, &p, trims, 0, LOW_C_HZ)?.hz, LOW_C_HZ)?;
+        let low = cents(
+            measured(source, ng, root, &p, trims, 0, LOW_C_HZ)?.hz,
+            LOW_C_HZ,
+        )?;
         let high = cents(
-            measured(ng, root, &p, trims, 36, LOW_C_HZ * 8.0)?.hz,
+            measured(source, ng, root, &p, trims, 36, LOW_C_HZ * 8.0)?.hz,
             LOW_C_HZ * 8.0,
         )?;
         if low.abs() <= PITCH_CENTS && high.abs() <= PITCH_CENTS {
@@ -892,6 +985,7 @@ fn pitch_pair(
 }
 
 fn keyboard(
+    source: Source,
     ng: &Ngspice,
     root: &Path,
     trims: &mut Trims,
@@ -915,8 +1009,8 @@ fn keyboard(
                     } else {
                         trims.keyboard_null = fraction;
                     }
-                    let low = voltage(ng, root, trims, low_key)?;
-                    let high = voltage(ng, root, trims, high_key)?;
+                    let low = voltage(source, ng, root, trims, low_key)?;
+                    let high = voltage(source, ng, root, trims, high_key)?;
                     Ok(2.0 * low / high - 1.0)
                 },
                 initial,
@@ -931,10 +1025,10 @@ fn keyboard(
                 .push(json!({"procedure":"Keyboard","high":high,"repeat":repeat,"solution":s}));
         }
         let v = [
-            voltage(ng, root, trims, 0)?,
-            voltage(ng, root, trims, 12)?,
-            voltage(ng, root, trims, 24)?,
-            voltage(ng, root, trims, 36)?,
+            voltage(source, ng, root, trims, 0)?,
+            voltage(source, ng, root, trims, 12)?,
+            voltage(source, ng, root, trims, 24)?,
+            voltage(source, ng, root, trims, 36)?,
         ];
         if v.windows(2)
             .all(|p| (2.0 * p[0] / p[1] - 1.0).abs() <= HALVING_RELATIVE)
@@ -946,6 +1040,7 @@ fn keyboard(
 }
 
 fn filter(
+    source: Source,
     ng: &Ngspice,
     root: &Path,
     trims: &mut Trims,
@@ -966,7 +1061,7 @@ fn filter(
             } else {
                 trims.low_pass_cutoff = fraction;
             }
-            Ok(measured(ng, root, &p, trims, 24, 500.0)?.hz - 500.0)
+            Ok(measured(source, ng, root, &p, trims, 24, 500.0)?.hz - 500.0)
         },
         initial,
         FILTER_HZ,
@@ -981,6 +1076,7 @@ fn filter(
 }
 
 fn targets(
+    source: Source,
     ng: &Ngspice,
     root: &Path,
     trims: &Trims,
@@ -1003,7 +1099,7 @@ fn targets(
                 )
             })
             .collect::<Vec<_>>();
-        for (f, (_, key, target)) in measured_batch(ng, root, trims, &inputs)?
+        for (f, (_, key, target)) in measured_batch(source, ng, root, trims, &inputs)?
             .into_iter()
             .zip(inputs)
         {
@@ -1011,10 +1107,10 @@ fn targets(
         }
     }
     let v = [
-        voltage(ng, root, trims, 0)?,
-        voltage(ng, root, trims, 12)?,
-        voltage(ng, root, trims, 24)?,
-        voltage(ng, root, trims, 36)?,
+        voltage(source, ng, root, trims, 0)?,
+        voltage(source, ng, root, trims, 12)?,
+        voltage(source, ng, root, trims, 24)?,
+        voltage(source, ng, root, trims, 36)?,
     ];
     Ok(
         json!({"pitch":readings,"keyboard_cv_volts":v,"halving_relative_errors":v.windows(2).map(|p|2.0*p[0]/p[1]-1.0).collect::<Vec<_>>()}),
@@ -1023,14 +1119,31 @@ fn targets(
 
 /// Repeat the previous candidate's eight-foot and filter readings on current cards.
 pub fn confirm(ng: &Ngspice, trims: &Trims, root: &Path) -> Result<Value, String> {
+    confirm_on(Source::Voice, ng, trims, root)
+}
+
+fn confirm_on(source: Source, ng: &Ngspice, trims: &Trims, root: &Path) -> Result<Value, String> {
     std::fs::create_dir_all(root).map_err(|e| e.to_string())?;
     let mut report = json!({"machine":power::machine(), "trims":trims, "options":voice::OPTIONS});
-    report["eight_foot"] = targets(ng, root, trims, false)?;
+    report["eight_foot"] = targets(source, ng, root, trims, false)?;
+    if source == Source::PitchChain {
+        report["filters"] = json!("7-4 not run; awaiting the filter group");
+        save(root, "confirmation.json", &report)?;
+        return Ok(report);
+    }
     for (name, procedure) in [
         ("high_pass", Procedure::HighPass),
         ("low_pass", Procedure::LowPass),
     ] {
-        report[name] = json!(measured(ng, root, &panel(procedure), trims, 24, 500.0)?);
+        report[name] = json!(measured(
+            source,
+            ng,
+            root,
+            &panel(procedure),
+            trims,
+            24,
+            500.0
+        )?);
         save(root, "confirmation.json", &report)?;
     }
     Ok(report)
@@ -1052,32 +1165,58 @@ pub fn execute_from(
 ) -> Result<Trims, String> {
     std::fs::create_dir_all(root).map_err(|e| e.to_string())?;
     std::fs::write(root.join("measurements.jsonl"), "").map_err(|e| e.to_string())?;
+    let source = if procedure == "pitch-chain" {
+        Source::PitchChain
+    } else {
+        Source::Voice
+    };
     let mut trims = initial;
     let mut adjustments = Vec::new();
     let mut report = json!({"machine":power::machine(),"ngspice":ng.version,"options":voice::OPTIONS,"maximum_step_seconds":pitch::MAX_STEP,"low_c_hz":LOW_C_HZ,"initial_trims":trims,"procedure":procedure});
+    if source == Source::PitchChain {
+        report["options"] = json!({"control":block_chain::RUNGS[0].options,"oscillators":block_chain::RUNGS[1].options,"control_replay_hz":block_chain::CONTROL_REPLAY_HZ});
+        report["filters"] = json!("7-4 not run; awaiting the filter group");
+        report["pitch_node"] = json!("mixed; the selected VCO at the mixer output");
+    }
     report["status"] = json!("running");
     save(root, "result.json", &report)?;
     let result = (|| {
         if procedure == "keyboard" {
-            return keyboard(ng, root, &mut trims, &mut adjustments);
+            return keyboard(source, ng, root, &mut trims, &mut adjustments);
         }
         if procedure == "hp" {
-            return filter(ng, root, &mut trims, Procedure::HighPass, &mut adjustments);
+            return filter(
+                source,
+                ng,
+                root,
+                &mut trims,
+                Procedure::HighPass,
+                &mut adjustments,
+            );
         }
         if procedure == "lp" {
-            return filter(ng, root, &mut trims, Procedure::LowPass, &mut adjustments);
+            return filter(
+                source,
+                ng,
+                root,
+                &mut trims,
+                Procedure::LowPass,
+                &mut adjustments,
+            );
         }
-        if procedure != "all" {
-            return Err("calibration procedure must be all, keyboard, hp or lp".into());
+        if !matches!(procedure, "all" | "pitch-chain") {
+            return Err(
+                "calibration procedure must be all, pitch-chain, keyboard, hp or lp".into(),
+            );
         }
-        report["before"] = targets(ng, root, &trims, true)?;
+        report["before"] = targets(source, ng, root, &trims, true)?;
         save(root, "result.json", &report)?;
         for pass in 1..=8 {
             let before_pass = trims;
             report["passes"] = json!(pass);
             let mut provisional = Vec::new();
             for vco in [Procedure::One, Procedure::Two] {
-                if let Err(e) = pitch_pair(ng, root, &mut trims, vco, &mut adjustments) {
+                if let Err(e) = pitch_pair(source, ng, root, &mut trims, vco, &mut adjustments) {
                     if pass == 1 && e.contains("target outside trim range") {
                         provisional.push(json!({"procedure":vco,"failure":e}));
                     } else {
@@ -1088,14 +1227,16 @@ pub fn execute_from(
             if !provisional.is_empty() {
                 report["initial_range_misses"] = json!(provisional);
             }
-            keyboard(ng, root, &mut trims, &mut adjustments)?;
+            keyboard(source, ng, root, &mut trims, &mut adjustments)?;
             for vco in [Procedure::One, Procedure::Two] {
-                joint_pitch(ng, root, &mut trims, vco, &mut adjustments)?;
+                joint_pitch(source, ng, root, &mut trims, vco, &mut adjustments)?;
             }
-            for f in [Procedure::HighPass, Procedure::LowPass] {
-                filter(ng, root, &mut trims, f, &mut adjustments)?;
+            if source == Source::Voice {
+                for f in [Procedure::HighPass, Procedure::LowPass] {
+                    filter(source, ng, root, &mut trims, f, &mut adjustments)?;
+                }
             }
-            let after = targets(ng, root, &trims, false)?;
+            let after = targets(source, ng, root, &trims, false)?;
             let in_tune = after["pitch"]
                 .as_array()
                 .ok_or("missing pitch checks")?
@@ -1116,7 +1257,7 @@ pub fn execute_from(
                 );
             }
         }
-        report["ranges"] = range_findings(ng, root, &trims)?;
+        report["ranges"] = range_findings_on(source, ng, root, &trims)?;
         Ok(())
     })();
     report["candidate_trims"] = json!(trims);
@@ -1133,6 +1274,15 @@ pub fn execute_from(
 /// D37: all available scale/key readings are retained beside the manual's
 /// ten-cent check. A numerical miss is reported; an invalid measurement fails.
 pub fn range_findings(ng: &Ngspice, root: &Path, trims: &Trims) -> Result<Value, String> {
+    range_findings_on(Source::Voice, ng, root, trims)
+}
+
+fn range_findings_on(
+    source: Source,
+    ng: &Ngspice,
+    root: &Path,
+    trims: &Trims,
+) -> Result<Value, String> {
     let mut inputs = Vec::new();
     let mut labels = Vec::new();
     for procedure in [Procedure::One, Procedure::Two] {
@@ -1149,7 +1299,7 @@ pub fn range_findings(ng: &Ngspice, root: &Path, trims: &Trims) -> Result<Value,
         .iter()
         .map(|&(p, key, target)| (p, *trims, key, target))
         .collect::<Vec<_>>();
-    measured_jobs(ng, root, &jobs, Steadiness::Reported)?.into_iter().zip(inputs).zip(labels)
+    measured_jobs(source, ng, root, &jobs, Steadiness::Reported)?.into_iter().zip(inputs).zip(labels)
         .map(|((frequency, (_, _, target)), (procedure, sections, key))| {
             let error = cents(frequency.hz, target)?;
             let feet = if procedure == Procedure::One { sections * 4 } else { sections * 2 };
@@ -1168,17 +1318,12 @@ pub fn validate_adjustment_targets(
     if pitch_cents.len() != 8 || halving_errors.len() != 3 || filter_hz.len() != 2 {
         return Err("incomplete adjustment measurements".into());
     }
-    for (name, errors, bound, target) in [
-        ("8-foot pitch", pitch_cents, PITCH_CENTS, 0.0),
-        ("keyboard halving", halving_errors, HALVING_RELATIVE, 0.0),
-        ("filter", filter_hz, FILTER_HZ, 500.0),
-    ] {
-        for (i, &reading) in errors.iter().enumerate() {
-            if !reading.is_finite() || (reading - target).abs() > bound {
-                return Err(format!(
-                    "{name} reading {i}: {reading}, target {target}, limit {bound}"
-                ));
-            }
+    validate_pitch_targets(pitch_cents, halving_errors)?;
+    for (i, &reading) in filter_hz.iter().enumerate() {
+        if !reading.is_finite() || (reading - 500.0).abs() > FILTER_HZ {
+            return Err(format!(
+                "filter reading {i}: {reading}, target 500, limit {FILTER_HZ}"
+            ));
         }
     }
     Ok(())
@@ -1193,10 +1338,30 @@ pub fn verify_stored(
     derived: &Trims,
     stored: &Trims,
 ) -> Result<(), String> {
+    verify_stored_on(Source::Voice, ng, root, derived, stored)
+}
+
+/// D48 re-derives only 7-2 and 7-3; the filters remain explicitly unrun.
+pub fn verify_pitch_stored(
+    ng: &Ngspice,
+    root: &Path,
+    derived: &Trims,
+    stored: &Trims,
+) -> Result<(), String> {
+    verify_stored_on(Source::PitchChain, ng, root, derived, stored)
+}
+
+fn verify_stored_on(
+    source: Source,
+    ng: &Ngspice,
+    root: &Path,
+    derived: &Trims,
+    stored: &Trims,
+) -> Result<(), String> {
     let mut report =
         json!({"machine":power::machine(), "derived_trims":derived, "stored_trims":stored});
     for (name, trims) in [("derived", derived), ("stored", stored)] {
-        let measurements = confirm(ng, trims, root)?;
+        let measurements = confirm_on(source, ng, trims, root)?;
         let errors = measurements["eight_foot"]["pitch"]
             .as_array()
             .ok_or("missing pitch readings")?
@@ -1216,6 +1381,12 @@ pub fn verify_stored(
                     .ok_or_else(|| "invalid halving reading".to_owned())
             })
             .collect::<Result<Vec<_>, String>>()?;
+        if source == Source::PitchChain {
+            validate_pitch_targets(&errors, &halves)?;
+            report[name] = measurements;
+            save(root, "verification.json", &report)?;
+            continue;
+        }
         let filters = ["high_pass", "low_pass"]
             .into_iter()
             .map(|f| {
@@ -1228,6 +1399,26 @@ pub fn verify_stored(
         report[name] = measurements;
         save(root, "verification.json", &report)?;
     }
-    report["stored_scale_findings"] = range_findings(ng, root, stored)?;
+    report["stored_scale_findings"] = range_findings_on(source, ng, root, stored)?;
     save(root, "verification.json", &report)
+}
+
+/// Every 8-foot C and successive keyboard half is required for D48.
+pub fn validate_pitch_targets(pitch_cents: &[f64], halving_errors: &[f64]) -> Result<(), String> {
+    if pitch_cents.len() != 8 || halving_errors.len() != 3 {
+        return Err("incomplete pitch and keyboard measurements".into());
+    }
+    for (name, readings, bound) in [
+        ("8-foot pitch", pitch_cents, PITCH_CENTS),
+        ("keyboard halving", halving_errors, HALVING_RELATIVE),
+    ] {
+        for (i, &reading) in readings.iter().enumerate() {
+            if !reading.is_finite() || reading.abs() > bound {
+                return Err(format!(
+                    "{name} reading {i}: {reading}, target 0, limit {bound}"
+                ));
+            }
+        }
+    }
+    Ok(())
 }

@@ -614,20 +614,6 @@ fn check_tool(ng: &Ngspice) -> Result<(), String> {
     }
     Ok(())
 }
-fn load_guard() -> Result<(), String> {
-    let load = std::fs::read_to_string("/proc/loadavg").map_err(|e| e.to_string())?;
-    let load: f64 = load
-        .split_whitespace()
-        .next()
-        .ok_or("missing load")?
-        .parse::<f64>()
-        .map_err(|e| e.to_string())?;
-    if !load.is_finite() || load >= 24. {
-        return Err("omarchy load must be below 24".into());
-    }
-    Ok(())
-}
-
 fn prepare(
     ng: &Ngspice,
     group: Group,
@@ -705,6 +691,27 @@ pub fn run(
         RunOptions::default(),
     )
 }
+/// D48 explicitly runs on busy omarchy through the kit's slots, without waiting
+/// for another worker. All numerical, cache and start guards remain in force.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn run_calibration(
+    ng: &Ngspice,
+    group: Group,
+    setup: &voice::Setup,
+    duration: f64,
+    options: SolverOptions,
+    upstream: &[Run],
+    root: &Path,
+) -> Result<Run, String> {
+    let config = RunOptions {
+        replay_hz: CONTROL_REPLAY_HZ,
+        control_replay_hz: Some(CONTROL_REPLAY_HZ),
+        cpu_limit_seconds: 0,
+        ..RunOptions::default()
+    };
+    run_with(ng, group, setup, duration, options, upstream, root, config)
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn run_with(
     ng: &Ngspice,
@@ -800,7 +807,8 @@ pub fn run_with(
         }
         plots.remove(0)
     } else {
-        load_guard()?;
+        // The kit's four shared slots and timing lock govern concurrency.
+        // D48 explicitly permits this task and its checks on busy omarchy.
         note::write_json(&work.join("running.json"), &record)?;
         eprintln!("Block {} {:?} in {}", group.id(), options, work.display());
         let start = Instant::now();
