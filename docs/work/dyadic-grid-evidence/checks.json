@@ -1,0 +1,70 @@
+{
+  "machine": "omarchy",
+  "recorded_utc": "2026-11-04T20:45:29.661020+00:00",
+  "source_commit": "be3efb2",
+  "result_commit": "ad5beee",
+  "environment": {
+    "CARGO_TARGET_DIR": "/home/idlewile/.cache/ms20-target-dyadic-grid",
+    "CARGO_BUILD_JOBS": "4",
+    "REQUIRE_NGSPICE": "1",
+    "MS20_CHAIN_SHARE_SLOTS": "1",
+    "nice": 19,
+    "io_priority_class": 3
+  },
+  "checks": {
+    "fmt": {
+      "command": "cargo fmt --all -- --check",
+      "exit_code": 0,
+      "log": "fmt.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "clippy": {
+      "command": "cargo clippy --offline --workspace --all-targets -- -D warnings",
+      "exit_code": 0,
+      "log": "clippy.log",
+      "log_sha256": "59639588a6f1826f129cbcd121edc07279dab94786f5fa5bde6b3439b2e845cc"
+    },
+    "workspace": {
+      "command": "cargo test --offline --workspace -- --skip every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start --skip retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs --skip cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool",
+      "exit_code": 0,
+      "log": "workspace-tests.log",
+      "log_sha256": "cf09321820c19ca8f9d698af06a2038503c2c2bfcf7c69832f9254915c814d89",
+      "totals": {
+        "passed": 162,
+        "failed": 0,
+        "ignored": 1,
+        "measured": 0,
+        "filtered_out": 3
+      },
+      "named_exclusions": [
+        "every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start",
+        "retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs",
+        "cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool"
+      ]
+    },
+    "dyadic_unit_tests": {
+      "command": "cargo test --offline -p ms20-lab --example dyadic_grid",
+      "exit_code": 0,
+      "log": "preparation-checks.log",
+      "log_sha256": "499f7c0c28db5ab7768e19b3d2470440edde6eedce813611101ae6399ff4bd49",
+      "passed": 3
+    },
+    "existing_result_reader_tests": {
+      "command": "python3 docs/work/filter-time-evidence/experiment.py test",
+      "exit_code": 0,
+      "log": "raw-validation-tests.log",
+      "log_sha256": "44fe518bc65bc01b539d2f2df343430df63a56c8517badbee9992796d4af6fd9",
+      "passed": 4
+    }
+  },
+  "interrupted_workspace_attempt": {
+    "status": "interrupted before completion; not counted as a pass",
+    "reason": "The harness turn interruption ended the original test process during recordings.rs; all completed simulation caches were reused by the complete rerun.",
+    "log": "workspace-tests-interrupted.log",
+    "log_sha256": "8529e6ad1687fdfb12b4fbdbd7cc865d4faff514703b3e50171f0872e1010378"
+  },
+  "dyadic_experiments": 1,
+  "L3q_status": "collapsed",
+  "L3e_run": false,
+  "grid_halving_runs": 0
+}

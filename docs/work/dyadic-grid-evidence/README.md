@@ -51,3 +51,12 @@ and separately metered child user and system CPU including wrapper admission.
 The prior raw reader's named tests reject missing, truncated, nonfinite and
 nonmonotone data. Missing simulator output or an unexplained short run raises
 an error and leaves a running marker that prevents an accidental retry.
+
+L3q collapsed; `L3q.json` and `L3q-ngspice.log` retain the result. The raw
+endpoint is exactly 0.18029022216796875 s; the diagnostic prints 0.18029 s and
+names j2sk94-instance j_hp_ic9_q4. No L3e or grid-halving run followed.
+`checks.json` records the completed debug checks, named exclusions and hashes.
+The first workspace attempt was interrupted by the harness during the recording
+tests; its incomplete log is preserved separately. The complete rerun reused
+finished caches and passed all 162 tests, with one existing ignored test and
+the three briefed patch exclusions. This rerun did not repeat the experiment.
