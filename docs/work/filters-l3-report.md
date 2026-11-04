@@ -18,7 +18,9 @@ The cure keeps the original L3q solver, 1 MHz audio replay, cards, trims and all
 Its actual minimum written control/audio knot separation is 2.4999999997943334e-7 s.
 A completes 0.3 s with 1,659,231 finite points and passes the complete log, hash, saved-node and step checks.
 Its child CPU is 393.959560 s, wall time 1912.541446 s, and ngspice's analysis counter 1857.01 s.
-This meets the cure prediction; no filter setting is chosen before the conditional ladder and proofs pass.
+The offset L3e baseline also completes 0.3 s, with 2,197,717 finite points and child CPU 508.889841 s.
+Its wall time is 2232.640286 s and ngspice's analysis counter 2153.42 s; its full readback checks pass.
+This meets the cure prediction; the 200 kHz control member is running, and no filter setting is chosen yet.
 
 Debug fmt and workspace clippy with warnings denied pass after the replay-writer change.
 REQUIRE_NGSPICE=1 workspace tests pass: 162 passed, one existing ignored test, and three named exclusions.
