@@ -409,5 +409,23 @@
       -0.0007542495482542044,
       0.00038457871147157263
     ]
+  },
+  "workspace_check": {
+    "tested_head": "f7cfb44",
+    "source_unchanged_since": "3a54846",
+    "command": "REQUIRE_NGSPICE=1 cargo test --offline --workspace -- --skip cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool --skip every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start",
+    "exit_code": 0,
+    "counts": {
+      "passed": 163,
+      "failed": 0,
+      "ignored": 1,
+      "filtered_out": 2
+    },
+    "all_later_test_binaries": "ran",
+    "log": "target/calibration-2-workspace-resume.log",
+    "not_run_because_of_load_guard": [
+      "cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool",
+      "every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start"
+    ]
   }
 }

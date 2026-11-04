@@ -51,3 +51,7 @@ Its midpoint output is 146.762548065 Hz over 26 cycles, with 0.001464 percent sp
 This validates the accepted endpoint correction natively; the fresh failure count stays zero.
 The midpoint keyboard's three half errors are -0.096156, -0.075425 and +0.038458 percent.
 All meet 0.1 percent; the ordered VCO1 high/low adjustment starts from this baseline.
+The prescribed resumed workspace check passes: 163 passed, 0 failed and 1 ignored.
+Every later test binary runs; two tests are not run because of the load guard:
+cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool
+and every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start.

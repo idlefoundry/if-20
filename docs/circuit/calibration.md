@@ -189,6 +189,16 @@ their tuning targets. The middle Cs' pitch baselines are not measured here.
 All three midpoint halvings meet their bound. Section 7-2's ordered high and
 low screw adjustments follow this baseline, before 7-3 and the joint checks.
 
+The lead-prescribed resumed debug workspace check passes on the unchanged
+source from `3a54846`: 163 passed, 0 failed, 1 ignored and 2 filtered out.
+Every later test binary and the doc tests run. The two tests not run because
+of their load guard are
+`cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool`
+and `every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start`.
+The command uses `REQUIRE_NGSPICE=1 cargo test --offline --workspace` followed
+by `-- --skip` for each exact name. This ordinary suite result is separate
+from the slow re-derivation that is still running.
+
 ## Confirmation after D38
 
 The code is `1db0644e9bd5d7b4ea98e327cbb2ef94dd43acdf`, including D38's
