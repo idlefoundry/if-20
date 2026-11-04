@@ -1,0 +1,10 @@
+   Compiling ms20-lab v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-ea8c8df4/crates/ms20-lab)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.58s
+     Running unittests examples/filters_l3.rs (/home/idlewile/.cache/ms20-target-filters-l3/debug/examples/filters_l3-12652421f085fb3f)
+
+running 2 tests
+test tests::offset_interval_means_cover_the_native_window_and_reject_invalid_inputs ... ok
+test tests::written_offset_decks_keep_every_control_knot_more_than_one_picosecond_from_audio ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 18.42s
+

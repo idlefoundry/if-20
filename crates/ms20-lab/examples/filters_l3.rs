@@ -55,10 +55,11 @@ fn prepare(
     group: chain::Group,
     setup: &voice::Setup,
     duration: f64,
-    step: f64,
+    solver: convergence::SolverOptions,
     sources: Value,
 ) -> Result<(), String> {
     tool()?;
+    let step = solver.maximum_step_seconds;
     let work = out.join("cache").join(label);
     if work.exists() || out.join(format!("{label}.json")).exists() {
         return Err("refuse to overwrite a prepared or started case".into());
@@ -74,7 +75,7 @@ fn prepare(
             "machine":power::machine(),"ngspice":"ngspice-47","group":group,"setup":setup,
             "duration_seconds":duration,"maximum_step_seconds":step,
             "saved_variables":chain::saved(group).len()+1,
-            "solver":if step==1e-6 {convergence::L3H} else {convergence::LADDER[3]},
+            "solver":solver,"control_offset_seconds":0.,
             "control_hz":100_000.,"audio_hz":if label=="grid-2MHz" {2e6} else {1e6},
             "body_sha256":hash(body.as_bytes()),"executable_deck_sha256":hash(deck.as_bytes()),
             "sources":sources
@@ -123,7 +124,7 @@ fn prepare_short(baseline: &Path, study: &Path, out: &Path) -> Result<(), String
         chain::Group::Filters,
         &setup,
         SHORT,
-        2e-6,
+        convergence::LADDER[3],
         provenance.clone(),
     )?;
     let old = chain::replay_at(&upstream[1].plot, "mixed", SHORT, 1e6)?;
@@ -139,7 +140,7 @@ fn prepare_short(baseline: &Path, study: &Path, out: &Path) -> Result<(), String
         chain::Group::Filters,
         &setup,
         SHORT,
-        2e-6,
+        convergence::LADDER[3],
         provenance.clone(),
     )?;
     // Retain every 0.3 s PWL knot, so the shared prefix is exactly the same
@@ -151,7 +152,7 @@ fn prepare_short(baseline: &Path, study: &Path, out: &Path) -> Result<(), String
         chain::Group::Filters,
         &setup,
         WINDOW,
-        1e-6,
+        convergence::L3H,
         provenance,
     )
 }
@@ -291,19 +292,257 @@ fn prepare_note(study: &Path, out: &Path, group: chain::Group) -> Result<(), Str
         group,
         &setup,
         duration,
-        2e-6,
+        convergence::LADDER[3],
         json!({"control":upstream[0].record["identity"],"oscillator":upstream.get(1).map(|r|&r.record)}),
     )
 }
+const OFFSET: f64 = 0.25e-6;
+
+fn written_knots(deck: &str, node: &str) -> Result<Vec<f64>, String> {
+    let marker = format!("v_replay_{node} {node} 0 PWL(\n");
+    if deck.matches(&marker).count() != 1 {
+        return Err("missing or duplicate replay source".into());
+    }
+    let body = deck
+        .split_once(&marker)
+        .ok_or("missing source")?
+        .1
+        .split_once("+ )\n")
+        .ok_or("missing PWL end")?
+        .0;
+    let mut result = Vec::new();
+    for line in body.lines() {
+        let words: Vec<_> = line.split_whitespace().collect();
+        if words.len() != 3 || words[0] != "+" {
+            return Err("invalid written knot".into());
+        }
+        let time = words[1].parse::<f64>().map_err(|e| e.to_string())?;
+        let value = words[2].parse::<f64>().map_err(|e| e.to_string())?;
+        if !time.is_finite()
+            || !value.is_finite()
+            || time < 0.
+            || result.last().is_some_and(|last| time <= *last)
+        {
+            return Err("nonfinite or unordered written replay".into());
+        }
+        result.push(time);
+    }
+    if result.len() < 4 {
+        return Err("short written replay".into());
+    }
+    Ok(result)
+}
+fn separated_knots(deck: &str) -> Result<f64, String> {
+    let audio = written_knots(deck, "mixed")?;
+    let mut minimum = f64::INFINITY;
+    for node in ["to_vcf", "eg2_vcf"] {
+        let mut index = 0;
+        for control in written_knots(deck, node)? {
+            while index + 1 < audio.len() && audio[index + 1] <= control {
+                index += 1;
+            }
+            let mut distance = (audio[index] - control).abs();
+            if index + 1 < audio.len() {
+                distance = distance.min((audio[index + 1] - control).abs());
+            }
+            if distance <= 1e-12 {
+                return Err("control and audio knots lie within 1e-12 s".into());
+            }
+            minimum = minimum.min(distance);
+        }
+    }
+    Ok(minimum)
+}
+#[allow(clippy::too_many_arguments)]
+fn prepare_offset(
+    baseline: &Path,
+    study: &Path,
+    out: &Path,
+    label: &str,
+    rung: &str,
+    control_hz: f64,
+    audio_hz: f64,
+) -> Result<(), String> {
+    let base_rung = rung.strip_suffix("-half").unwrap_or(rung);
+    let mut solver = chain::RUNGS
+        .iter()
+        .find(|r| r.label == base_rung)
+        .ok_or("unknown prescribed filter rung")?
+        .options;
+    if rung.ends_with("-half") {
+        solver = solver.half_step();
+    }
+    if ![100_000., 200_000.].contains(&control_hz) || ![1e6, 2e6].contains(&audio_hz) {
+        return Err("only the briefed decimal grid pairs are authorised".into());
+    }
+    let original = std::fs::read_to_string(baseline).map_err(|e| e.to_string())?;
+    if hash(original.as_bytes()) != BASE_HASH {
+        return Err("D49 baseline changed".into());
+    }
+    let original_body = original.split_once(".control\n").ok_or("analysis")?.0;
+    let control = source(study, "fixed-control-input", out)?;
+    let oscillator = source(study, "fixed-oscillator-input", out)?;
+    let setup: voice::Setup =
+        serde_json::from_value(oscillator.record["setup"].clone()).map_err(|e| e.to_string())?;
+    let mut body = original_body.to_string();
+    let mut before = original_body.to_string();
+    let mut after_sources = Vec::new();
+    let mut provenance = Vec::new();
+    for (run, node, hz, offset) in [
+        (&oscillator, "mixed", audio_hz, 0.),
+        (&control, "to_vcf", control_hz, OFFSET),
+        (&control, "eg2_vcf", control_hz, OFFSET),
+    ] {
+        let old_hz = if node == "mixed" { 1e6 } else { 100_000. };
+        let old = chain::replay_at(&run.plot, node, SHORT, old_hz)?;
+        let new = chain::replay_at_offset(&run.plot, node, SHORT, hz, offset)?;
+        if body.matches(&old).count() != 1 {
+            return Err("original replay does not reproduce".into());
+        }
+        body = body.replacen(&old, &new, 1);
+        before = before.replacen(&old, "<replay>\n", 1);
+        provenance.push(json!({"node":node,"rate_hz":hz,"offset_seconds":offset,
+            "old_replay_sha256":hash(old.as_bytes()),"replay_sha256":hash(new.as_bytes()),"native_identity":run.record["identity"]}));
+        after_sources.push(new);
+    }
+    let mut after = body.clone();
+    for source in after_sources {
+        after = after.replacen(&source, "<replay>\n", 1);
+    }
+    if before != after {
+        return Err("fixture changed outside replays".into());
+    }
+    let old_options = convergence::L3Q.statement()?;
+    if body.matches(&old_options).count() != 1 {
+        return Err("original solver options changed".into());
+    }
+    body = body.replacen(&old_options, &solver.statement()?, 1);
+    let minimum = separated_knots(&body)?;
+    prepare(
+        out,
+        label,
+        &body,
+        chain::Group::Filters,
+        &setup,
+        SHORT,
+        solver,
+        json!({
+        "baseline":baseline,"baseline_sha256":BASE_HASH,"sources":provenance,
+        "other_fixture_bytes_identical":true,"other_fixture_bytes_sha256":hash(before.as_bytes())}),
+    )?;
+    let path = out.join(format!("{label}-fixture.json"));
+    let mut fixture = read(&path)?;
+    fixture["rung"] = json!(rung);
+    fixture["control_hz"] = json!(control_hz);
+    fixture["audio_hz"] = json!(audio_hz);
+    fixture["control_offset_seconds"] = json!(OFFSET);
+    fixture["minimum_written_control_audio_separation_seconds"] = json!(minimum);
+    fixture["endpoint_policy"] = json!(
+        "Offset grid has no zero or endpoint knot; native interval means use neighbour midpoints, with first and last cells clipped to [0, 0.3 s]. PWL holds each endpoint value beyond its first and last knots."
+    );
+    note::write_json(&path, &fixture)
+}
+
 fn main() -> Result<(), String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
-    match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice(){
-        ["prepare-short",baseline,study,out]=>prepare_short(Path::new(baseline),Path::new(study),Path::new(out)),
-        ["grid",out]=>compare(Path::new(out),"grid-1MHz","grid-2MHz",SHORT),
-        ["half",out]=>compare(Path::new(out),"grid-1MHz","half-240ms",WINDOW),
-        ["prepare-note-oscillators",study,out]=>prepare_note(Path::new(study),Path::new(out),chain::Group::Oscillators),
-        ["prepare-note-filters",study,out]=>prepare_note(Path::new(study),Path::new(out),chain::Group::Filters),
-        ["validate",out,label]=>validate(Path::new(out),label),
-        _=>Err("usage: filters_l3 prepare-short BASELINE STUDY OUT | grid OUT | half OUT | prepare-note-oscillators STUDY OUT | prepare-note-filters STUDY OUT | validate OUT CASE".into())
+    let words: Vec<_> = args.iter().map(String::as_str).collect();
+    match words.as_slice() {
+        ["prepare-short", baseline, study, out] => prepare_short(Path::new(baseline), Path::new(study), Path::new(out)),
+        ["prepare-offset", baseline, study, out, label, rung, control, audio] => prepare_offset(
+            Path::new(baseline), Path::new(study), Path::new(out), label, rung,
+            control.parse::<f64>().map_err(|e| e.to_string())?,
+            audio.parse::<f64>().map_err(|e| e.to_string())?),
+        ["compare", out, first, second] => compare(Path::new(out), first, second, SHORT),
+        ["grid", out] => compare(Path::new(out), "grid-1MHz", "grid-2MHz", SHORT),
+        ["half", out] => compare(Path::new(out), "grid-1MHz", "half-240ms", WINDOW),
+        ["prepare-note-oscillators", study, out] => prepare_note(Path::new(study), Path::new(out), chain::Group::Oscillators),
+        ["prepare-note-filters", study, out] => prepare_note(Path::new(study), Path::new(out), chain::Group::Filters),
+        ["validate", out, label] => validate(Path::new(out), label),
+        _ => Err("usage: filters_l3 prepare-short BASELINE STUDY OUT | prepare-offset BASELINE STUDY OUT CASE RUNG CONTROL_HZ AUDIO_HZ | compare OUT FIRST SECOND | grid OUT | half OUT | prepare-note-oscillators STUDY OUT | prepare-note-filters STUDY OUT | validate OUT CASE".into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn written_offset_decks_keep_every_control_knot_more_than_one_picosecond_from_audio() {
+        let p = Plot {
+            name: "linear native".into(),
+            names: vec![
+                "time".into(),
+                "v(mixed)".into(),
+                "v(to_vcf)".into(),
+                "v(eg2_vcf)".into(),
+            ],
+            real: vec![
+                vec![0., 0.1, 0.2, 0.3],
+                vec![0., 0.1, 0.2, 0.3],
+                vec![0., 0.1, 0.2, 0.3],
+                vec![0., 0.1, 0.2, 0.3],
+            ],
+            complex: vec![],
+        };
+        for control_hz in [100_000., 200_000.] {
+            for audio_hz in [1e6, 2e6] {
+                let mut deck = String::from("Written D54 grid fixture\n");
+                for (node, hz, offset) in [
+                    ("mixed", audio_hz, 0.),
+                    ("to_vcf", control_hz, OFFSET),
+                    ("eg2_vcf", control_hz, OFFSET),
+                ] {
+                    deck.push_str(
+                        &chain::replay_at_offset(&p, node, SHORT, hz, offset)
+                            .expect("interval means"),
+                    );
+                }
+                let file = tempfile::NamedTempFile::new().expect("written deck");
+                std::fs::write(file.path(), &deck).expect("write");
+                let written = std::fs::read_to_string(file.path()).expect("read written bytes");
+                assert!(separated_knots(&written).expect("all written knots") > 0.249999e-6);
+                let control = written_knots(&written, "to_vcf").expect("control");
+                assert_eq!(control[0], OFFSET);
+                assert!(*control.last().expect("last") < SHORT);
+                for time in [0., 1e-12] {
+                    let old = format!("+ {OFFSET:.17e}");
+                    let bad = written.replacen(&old, &format!("+ {time:.17e}"), 1);
+                    assert!(separated_knots(&bad).is_err());
+                }
+            }
+        }
+    }
+    #[test]
+    fn offset_interval_means_cover_the_native_window_and_reject_invalid_inputs() {
+        let mut p = Plot {
+            name: "ramp".into(),
+            names: vec!["time".into(), "v(x)".into()],
+            real: vec![vec![0., 0.1, 0.2, 0.3], vec![0., 0.1, 0.2, 0.3]],
+            complex: vec![],
+        };
+        let points = chain::uniform_points_offset(&p, "x", SHORT, 100_000., OFFSET).expect("means");
+        let step = 1e-5;
+        for (k, &(center, mean)) in points.iter().enumerate() {
+            let left = if k == 0 {
+                0.
+            } else {
+                0.5 * (points[k - 1].0 + center)
+            };
+            let right = if k + 1 == points.len() {
+                SHORT
+            } else {
+                0.5 * (center + points[k + 1].0)
+            };
+            assert!((mean - 0.5 * (left + right)).abs() < 1e-15);
+            assert!((center - (k as f64 * step + OFFSET)).abs() < 1e-15);
+        }
+        for offset in [f64::NAN, -OFFSET, step, f64::INFINITY] {
+            assert!(chain::uniform_points_offset(&p, "x", SHORT, 100_000., offset).is_err());
+        }
+        p.real[1][1] = f64::NAN;
+        assert!(chain::uniform_points_offset(&p, "x", SHORT, 100_000., OFFSET).is_err());
+        p.real[1][1] = 0.1;
+        p.real[1].pop();
+        assert!(chain::uniform_points_offset(&p, "x", SHORT, 100_000., OFFSET).is_err());
+        assert!(chain::uniform_points_offset(&p, "missing", SHORT, 100_000., OFFSET).is_err());
     }
 }

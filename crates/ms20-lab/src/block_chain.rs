@@ -356,9 +356,22 @@ pub fn uniform_points(
     duration: f64,
     hz: f64,
 ) -> Result<Vec<(f64, f64)>, String> {
+    uniform_points_offset(plot, node, duration, hz, 0.)
+}
+
+/// The same native interval means on an offset uniform grid. The first and
+/// last cells extend to the trace boundaries; PWL holds its endpoint values.
+/// A positive offset omits knots at zero and at the analysis endpoint.
+pub fn uniform_points_offset(
+    plot: &Plot,
+    node: &str,
+    duration: f64,
+    hz: f64,
+    offset: f64,
+) -> Result<Vec<(f64, f64)>, String> {
     audio::validate_with_step(plot, duration, duration)?;
-    if !hz.is_finite() || hz <= 0. {
-        return Err("invalid replay rate".into());
+    if !hz.is_finite() || hz <= 0. || !offset.is_finite() || offset < 0. || offset >= 1. / hz {
+        return Err("invalid replay rate or offset".into());
     }
     let cells = duration * hz;
     if !cells.is_finite() || !(3. ..=100_000_000.).contains(&cells) {
@@ -369,18 +382,28 @@ pub fn uniform_points(
     } else {
         cells.ceil()
     } as usize;
+    let centers: Vec<_> = (0..=cells)
+        .map(|k| {
+            if offset == 0. {
+                (k as f64 / hz).min(duration)
+            } else {
+                k as f64 / hz + offset
+            }
+        })
+        .take_while(|center| offset == 0. || *center < duration)
+        .collect();
+    if centers.len() < 4 {
+        return Err("short offset replay grid".into());
+    }
     let t = plot.get("time").ok_or("missing replay time")?;
     let y = plot.get(node).ok_or("missing replay node")?;
-    let mut result = Vec::with_capacity(cells + 1);
+    let mut result = Vec::with_capacity(centers.len());
     let mut index = 0;
     let mut left = 0.;
-    for k in 0..=cells {
-        let center = (k as f64 / hz).min(duration);
-        let right = if k == cells {
-            duration
-        } else {
-            0.5 * (center + ((k + 1) as f64 / hz).min(duration))
-        };
+    for (k, &center) in centers.iter().enumerate() {
+        let right = centers
+            .get(k + 1)
+            .map_or(duration, |next| 0.5 * (center + next));
         let mut at = left;
         let mut area = 0.;
         while at < right {
@@ -408,7 +431,17 @@ pub fn uniform_points(
     Ok(result)
 }
 pub fn replay_at(plot: &Plot, node: &str, duration: f64, hz: f64) -> Result<String, String> {
-    let points = uniform_points(plot, node, duration, hz)?;
+    replay_at_offset(plot, node, duration, hz, 0.)
+}
+
+pub fn replay_at_offset(
+    plot: &Plot,
+    node: &str,
+    duration: f64,
+    hz: f64,
+    offset: f64,
+) -> Result<String, String> {
+    let points = uniform_points_offset(plot, node, duration, hz, offset)?;
     let mut s = format!("v_replay_{node} {node} 0 PWL(\n");
     for (time, voltage) in points {
         writeln!(s, "+ {time:.17e} {voltage:.17e}").expect("string");
