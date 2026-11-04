@@ -38,3 +38,10 @@ cuts are outside this continuation. No full note or full-chain reference is prov
 Full logs, wait4 child CPU, wall time, raw hashes, fixture hashes and exact commands
 remain here; dense decks and raw files remain in ignored cache/. Every run records
 its actual offset, grid rates, solver and minimum written knot separation.
+
+ProtocolTests.test_three_distinct_misses_stop_duplicates_do_not_count_and_a_pass_resets
+checks deduplication, reset before the threshold, the exact three-miss stop, and
+that a later cached pass cannot restart a stopped audit or launch a new case.
+ProtocolTests.test_one_collapsed_rung_does_not_abort_the_prescribed_ladder checks
+that one recorded collapse still permits the next rungs, including L5 and L6,
+while the complete cure supplies L3q without another simulator launch.

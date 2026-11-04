@@ -20,6 +20,8 @@ def state():
 
 def event(label, passes):
     record = state()
+    if record["consecutive_unexplained_failures"] >= 3:
+        raise RuntimeError("three experiments without an identified cause; stop")
     if not any(e["experiment"] == label for e in record["events"]):
         record["events"].append({"experiment": label, "passes": passes})
         record["consecutive_unexplained_failures"] = 0 if passes else record["consecutive_unexplained_failures"] + 1
