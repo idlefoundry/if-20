@@ -330,6 +330,21 @@ remains farther than 0.02 from either endpoint. The VCO1 solve uses one
 of the four allowed further candidates. VCO2's four Cs at these keyboard
 settings and the unchanged whole pass remain to be checked before adoption.
 
+The complete ordered sequence finishes in two whole passes from midpoints.
+The second pass moves no screw. Every 8-foot C and all three halvings pass
+at the positions in further candidate 1; VCO2 needs no new joint proposal.
+The step 7-2e scale checks run next and do not enter the adjustment solve.
+
+| VCO at 8 feet | C-1 error | C-2 error | C-3 error | C-4 error | Bound |
+|---|---|---|---|---|---|
+| VCO1. | -1.739418 cents. | +0.984217 cents. | +1.817955 cents. | -0.848551 cents. | ±2 cents. |
+| VCO2. | -0.556628 cents. | +0.948927 cents. | +1.692647 cents. | -0.044469 cents. | ±2 cents. |
+
+The three relative half errors are -0.087565, -0.071133 and +0.040602
+percent, each inside ±0.1 percent. The accepted positions remain outside
+the 0.02 endpoint bands. Factory adoption and the ignored-test pass remain
+pending until the scale procedure completes.
+
 ## Confirmation after D38
 
 The code is `1db0644e9bd5d7b4ea98e327cbb2ef94dd43acdf`, including D38's

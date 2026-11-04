@@ -1,6 +1,6 @@
 {
   "machine": "omarchy",
-  "status": "VCO1 meets every pitch and half target on further candidate 1; VCO2 and whole-pass confirmation continue",
+  "status": "Both VCOs and keyboard confirmed after two whole passes, with no screw moving on the second; scale checks running",
   "authorization": {
     "at_utc": "2026-11-04T22:02:56.208060+00:00",
     "machine": "omarchy",
@@ -600,5 +600,174 @@
     8.379766097668782
   ],
   "vco1_targets_met": true,
-  "whole_procedure_confirmed": false
+  "whole_procedure_confirmed": true,
+  "confirmed_trims": {
+    "keyboard_ratio": 0.5,
+    "keyboard_null": 0.482733340726496,
+    "one_pitch": 0.16177672336273563,
+    "one_null": 0.03423242149996813,
+    "two_pitch": 0.045931389071339764,
+    "two_null": 0.0853540621061285,
+    "high_pass_cutoff": 0.5,
+    "low_pass_cutoff": 0.5,
+    "eg1_null": 0.5,
+    "sample_hold_null": 0.5,
+    "modulation_vca": 0.5,
+    "noise": 0.5,
+    "esp_null": 0.5,
+    "esp_frequency": 0.5
+  },
+  "confirmed_pitch_and_halves": {
+    "pitch": [
+      {
+        "procedure": "One",
+        "key": 0,
+        "target_hz": 130.8127826502993,
+        "cents": -1.7394175935380134,
+        "frequency": {
+          "hz": 130.6814175196384,
+          "cycles": 23,
+          "period_spread": 5.751015224486622e-06,
+          "swing_volts": 1.5793040169128654,
+          "window_seconds": [
+            0.21023278163189116,
+            0.38623332123840126
+          ],
+          "crossing_method": "midpoint"
+        }
+      },
+      {
+        "procedure": "One",
+        "key": 12,
+        "target_hz": 261.6255653005986,
+        "cents": 0.9842169300684855,
+        "frequency": {
+          "hz": 261.77434328865667,
+          "cycles": 23,
+          "period_spread": 7.736360651766638e-06,
+          "swing_volts": 1.57932266693045,
+          "window_seconds": [
+            0.1820166463072037,
+            0.26987858002863824
+          ],
+          "crossing_method": "midpoint"
+        }
+      },
+      {
+        "procedure": "One",
+        "key": 24,
+        "target_hz": 523.2511306011972,
+        "cents": 1.8179545998324054,
+        "frequency": {
+          "hz": 523.80088089252,
+          "cycles": 23,
+          "period_spread": 9.618358079110934e-06,
+          "swing_volts": 1.57939784406134,
+          "window_seconds": [
+            0.18162573806710072,
+            0.22553555349316418
+          ],
+          "crossing_method": "midpoint"
+        }
+      },
+      {
+        "procedure": "One",
+        "key": 36,
+        "target_hz": 1046.5022612023945,
+        "cents": -0.8485513573634537,
+        "frequency": {
+          "hz": 1045.9894516696108,
+          "cycles": 23,
+          "period_spread": 2.3611536420831136e-05,
+          "swing_volts": 1.5794241535249651,
+          "window_seconds": [
+            0.18067464995506496,
+            0.20266339942408432
+          ],
+          "crossing_method": "midpoint"
+        }
+      },
+      {
+        "procedure": "Two",
+        "key": 0,
+        "target_hz": 130.8127826502993,
+        "cents": -0.5566275732578728,
+        "frequency": {
+          "hz": 130.77073039431045,
+          "cycles": 23,
+          "period_spread": 2.401549694630578e-05,
+          "swing_volts": 1.5793021896402375,
+          "window_seconds": [
+            0.20976122019525703,
+            0.3856415561897762
+          ],
+          "crossing_method": "midpoint"
+        }
+      },
+      {
+        "procedure": "Two",
+        "key": 12,
+        "target_hz": 261.6255653005986,
+        "cents": 0.9489268279236793,
+        "frequency": {
+          "hz": 261.7690072399789,
+          "cycles": 23,
+          "period_spread": 2.0358077274407194e-05,
+          "swing_volts": 1.5793223177337912,
+          "window_seconds": [
+            0.18148976637937686,
+            0.26935349112855833
+          ],
+          "crossing_method": "midpoint"
+        }
+      },
+      {
+        "procedure": "Two",
+        "key": 24,
+        "target_hz": 523.2511306011972,
+        "cents": 1.692646700513883,
+        "frequency": {
+          "hz": 523.7629692001435,
+          "cycles": 23,
+          "period_spread": 1.9085377501948386e-05,
+          "swing_volts": 1.5794021956686373,
+          "window_seconds": [
+            0.18189151925830732,
+            0.2258045130217345
+          ],
+          "crossing_method": "midpoint"
+        }
+      },
+      {
+        "procedure": "Two",
+        "key": 36,
+        "target_hz": 1046.5022612023945,
+        "cents": -0.044468768845441986,
+        "frequency": {
+          "hz": 1046.4753809145989,
+          "cycles": 23,
+          "period_spread": 3.01029471609926e-05,
+          "swing_volts": 1.5794233436860976,
+          "window_seconds": [
+            0.18050090829386817,
+            0.202479447320652
+          ],
+          "crossing_method": "midpoint"
+        }
+      }
+    ],
+    "keyboard_cv_volts": [
+      1.0462337280500118,
+      2.0943013207978693,
+      4.191584238234618,
+      8.379766097668782
+    ],
+    "halving_relative_errors": [
+      -0.0008756451039944046,
+      -0.0007113292896946399,
+      0.00040602312293658294
+    ]
+  },
+  "ordered_passes": 2,
+  "source_of_unchanged_pass": "result.json passes = 2 and after targets, followed by entry into range_findings_on; execute_from reaches that stage only after an unchanged in-tune whole pass."
 }

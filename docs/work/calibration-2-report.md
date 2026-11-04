@@ -88,3 +88,5 @@ The second proposal completes all four native Cs within 2 cents; the three half 
 VCO1 meets all four Cs and all three halvings on the first of four allowed further candidates.
 Its largest pitch error is +1.817955 cents; VR2 is 0.03423242149996813 and VR3 is 0.482733340726496.
 Every trim is farther than 0.02 from an endpoint; VCO2 and the unchanged whole pass continue before adoption.
+Both VCOs and all three halvings pass after two whole passes from midpoints; the second pass moves no screw.
+VCO2 needs no new joint proposal. The 32 scale checks now run; 7-4 remains not run as directed.
