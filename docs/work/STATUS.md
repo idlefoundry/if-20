@@ -26,11 +26,13 @@ Updated 2026-11-04.
 | recordings (`docs/work/recordings.md`) | `w/recordings` (merged 16:20) | `~/Code/ms20-circuit-w-recordings` | (done) | `01a117b3-23d5-7562-9f14-9d74940c7159` | 16 WAVs measured, ready for the comparison (D44) |
 | korg35-devices (`docs/work/korg35-devices.md`) | `w/korg35-devices` (from `w/block-chain`, not merged) | `~/.t3/worktrees/ms20-circuit/t3-c90ede71` | (done) | see below | Done 2026-11-04: both cards from their sheets (ranks L5 and M5 proposed), the 2SK94's 1 ohm contacts, every other netlist byte-identical (named test). The four filter cases collapse at the same times as before (62.62, 62.85, 125.03, 250.01 ms, all naming the high-pass Q4), so the cards are not the cause. The fourteen patch gates' recorded deck hashes now need regenerating (load-gated) |
 | calibration-2 (`docs/work/calibration-2.md`) | `w/calibration-2` (from `w/block-chain`) | `~/.t3/worktrees/ms20-circuit/t3-ebc5ceed` | (T3 task) | see below | First pass stopped 12:15: at L3 the start guard holds (period spread 0.0075 % and 0.0094 % against 0.1 %); VCO2 C-1 failed on a 42.7 fs replay endpoint gap, fixed in 3a54846 (accepted). The two patch tests refuse under load (guard correct; skipped by name, the lead runs them later). Resumed 12:30 |
+| filter-time (`docs/work/filter-time.md`) | `w/filter-time` (from `w/korg35-devices`) | T3 delegate worktree | (T3 task) | see below | Started 2026-11-04 (D49): L3q with every replay delayed 20 ms; collapse at about 145 ms means the circuit, just after 125 ms means the clock; at most one documented cure run |
 | calibration (`docs/work/calibration.md`) | `w/calibration` (merged) | `~/Code/ms20-circuit-w-calibration` | (done) | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | Superseded by calibration-2 (D48) |
 
 T3 delegate tasks (2026-11-04, Codex GPT-6.1 Sol, extra high, each in its own T3 worktree):
 - korg35-devices: `node:delegated-task:command%3Amcp%3Afa0d873b-4f4f-4778-b0aa-54fd5224d408%3Adelegate-task%3Abe782905-f06e-4e61-ae85-04d135c9346c`
 - calibration-2: thread `thread:delegated-task:command%3Amcp%3Afa0d873b-4f4f-4778-b0aa-54fd5224d408%3Adelegate-task%3A5ea5029c-1a0e-4a73-88aa-db943215fc3a`, resumed as task `node:delegated-task:command%3Amcp%3Ad685d201-ad45-4f44-971f-b534fa1a96c7%3Athread-send%3A122c575f-f081-4efe-b271-d84a8e155547`
+- filter-time: `node:delegated-task:command%3Amcp%3A9f230e50-1ebc-4d9d-b1c9-b32657f00b45%3Adelegate-task%3A9aeb9e77-1877-4207-a72e-6b397f61e776`
 
 omarchy rebooted at 11:58 on 2026-10-07 (not this project's doing); workers' units do not survive a reboot.
 From 2026-11-04 workers run as T3 delegate tasks (Codex, GPT-6.1 Sol, extra high), each in its own
@@ -103,6 +105,4 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Waiting on the owner
 
-- The filters: the decisive experiment above, or D42's option 3 for the filters (their L3
-  setting, which completes, with a documented accuracy). Windows for the long runs (omarchy's
-  load is above 100).
+- Nothing (D49: the experiment chosen; D50: Windows allowed for long runs).
