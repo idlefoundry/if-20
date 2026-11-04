@@ -38,3 +38,11 @@ Commit cc77259 records the method, all 32 unrun scale checks and compact JSON ev
 Native caches and all three run logs remain under target/calibration-2 and target/.
 Proposal: the lead resolves the patch load policy and reviews the endpoint fix before resuming.
 This report is committed separately after d98b223, 3a54846 and cc77259.
+
+Resumption authorised by the lead on 2026-11-04 starts a fresh stop-rule count.
+The lead accepts 3a54846 and the identified 42.7 fs endpoint mismatch.
+The corrected VCO2 C-1 note is resumed from the existing cache; another failure stops it.
+The prior interrupted attempt and its termination marker remain retained separately.
+The two named patch tests are not run because of their correct load guard.
+The prescribed workspace command skips exactly those two tests and runs later binaries.
+The patch code and its guard remain unchanged under the lead's explicit instruction.
