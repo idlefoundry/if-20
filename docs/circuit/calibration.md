@@ -13,6 +13,139 @@ attempt to confirm them after D38 fails the shared previous-note guard before
 an adjustment reading is accepted. The adopted constants remain in place,
 but their pitch, keyboard, filter and scale results are not confirmed on D38.
 
+## Pitch adjustments on the block chain, D48
+
+The calibration-2 worker uses D48's two-group procedure on omarchy with
+ngspice 47. D47 was accepted by the owner on 2026-11-04, as the current
+`main` decision record states. The panel, screw mapping, concert-C octave
+assumption, adjustment bounds and D37's distinction between adjustment and
+scale checks below still apply. This does not approve the block chain's
+unresolved native pitch-load fixture or the full voice as a reference.
+
+`ms20-lab calibrate pitch-chain <absolute-output-directory>` starts from
+`Trims::MIDPOINT`. It retains the first calibration's numerical procedure:
+VCO1 high and low, VCO2 high and low, keyboard halving, then the paired
+8-foot and keyboard constraints, repeated until a whole pass moves no screw.
+The other scales are measured afterwards and never enter the adjustment
+constraints. Section 7-4 is not run; it awaits the filter group. Section 7-1
+remains the separate supply check below.
+
+Every note, including a keyboard-voltage note, runs control at L1 (Gear
+order 2, reltol 1e-3, trtol 7 and a 2 us maximum step) and oscillators at L3
+(Gear order 2, reltol 1e-4, trtol 1 and a 2 us maximum step). Control is
+replayed on D46's 100 kHz centered interval-average grid. Both groups use
+the block chain's existing sections, loads, runner and hash-addressed cache.
+A keyboard screw changes the control deck and its cache identity; oscillator
+screws alone can reuse that control trace. The test
+`keyboard_trim_changes_invalidate_control_decks_but_vco_screws_reuse_them`
+enforces this distinction.
+
+Both groups must pass `block_chain::readiness`: the released envelopes and
+both previous-note oscillators, with the unchanged ten-cycle 0.1 percent
+period-spread and adjacent-cycle limits. A rejected note stops the serial
+calibration measurements. Each complete run retains its start-guard result.
+Missing tools, nonfinite data, short coverage and unaccepted simulator logs
+still fail. The kit's four shared slots and shared timing lock govern these
+runs on busy omarchy; the former load-24 veto is removed under D48's explicit
+instruction to share the slots without waiting for other workers. Builds
+and simulations run at nice 19, idle I/O and four Cargo jobs, with the
+dedicated target directory `~/.cache/ms20-target-calibration-2`.
+
+Pitch is measured at the native mixer output `mixed`, with only the selected
+oscillator audible. The frequency helper calls this vector `signal_output`;
+neither filters nor the output group are simulated. Its measurement starts
+60 ms after the requested press, as the block chain does, followed by another
+ten nominal cycles or 50 ms, whichever is longer. It spans at least twenty
+complete cycles and keeps the 0.1 percent period-spread guard. The former
+750 ms filter/output settling interval is specific to the whole-voice path.
+Keyboard voltage still uses 30 to 40 ms after the requested press.
+
+### The first attempt's endpoint mismatch
+
+The first ignored re-derivation, on implementation `d98b223`, accepted these
+midpoint readings before any adjustment. Each has 25 complete output cycles;
+the targets are the same assumed 8-foot concert-C frequencies used below.
+
+| VCO and key | Target | Mixer output | Error |
+|---|---|---|---|
+| VCO1, C-1. | 130.812783 Hz. | 142.417975 Hz. | +147.153261 cents. |
+| VCO1, C-4. | 1046.502261 Hz. | 1135.175434 Hz. | +140.807814 cents. |
+| VCO2, C-4. | 1046.502261 Hz. | 1170.274256 Hz. | +193.525487 cents. |
+
+The largest previous-note period deviation among those three notes is
+0.007511 percent; the largest adjacent-cycle change is 0.009373 percent.
+Both are below 0.1 percent. Thus these L3 notes pass the start guard that
+blocked D41; they are unadjusted baselines, not calibrated pitches.
+
+The VCO2 C-1 run then reports `Timestep too small` at 389.923 ms, naming
+`j_vco2_q8`, and is rejected. Its partial trace reaches exactly the original
+requested duration, 0.38992343744205726 s. Both replay sources end there, but
+the shared runner's twelve-place `tran` command asks for 0.3899234374421 s,
+another 42.743586 femtoseconds. No pitch from that failed log is accepted.
+No screw moved, and no keyboard adjustment or scale check was reached.
+The ignored test exits 101 after 1959.75 s: 0 passed, 1 failed and 12 filtered
+out. Its log is `target/calibration-2-rederive-test.log`; its original result
+and measurements are retained as `target/calibration-2/before-endpoint-fix-*`.
+
+Commit `3a54846` makes new calibration replay endpoints use the same
+serialized duration as `tran`. Complete old caches are revalidated and reused.
+An old failed identity remains blocked unless its evidence reaches the exact
+requested endpoint, reports a timestep failure and has this positive rounded
+stop gap within the existing 1 ps coverage bound. The original failed identity
+is retained; its corrected endpoint has a different deck and duration hash.
+No solver rung, physical part, card, start guard or data tolerance changes.
+`calibration_stop_matches_replay_and_only_identified_endpoint_failures_are_retried`
+passes and checks endpoint agreement, complete-cache reuse and refusal to
+reclassify an earlier collapse or another diagnostic. The correction's native
+validation was interrupted by the stop below; it is not claimed to pass.
+
+### The workspace gate stops this task
+
+The required debug workspace run on `d98b223` ends with 114 passed, 2 failed
+and 1 ignored. Both failures are in `tests/patches.rs`:
+`cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool`
+and `every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start`.
+Each reports `patch gate requires omarchy load below 24`, before the relevant
+simulation. The log is `target/calibration-2-workspace-tests.log`. Cargo's
+default fail-fast behaviour leaves the subsequent test binaries unrun.
+
+The worker treated a change to that separate patch workflow as outside this
+pitch brief, and stopped under its scope rule. The patch code is untouched.
+No new calibration experiment was started after that finding. The corrected
+ignored-test attempt had revalidated the same three cached baseline pitches
+and was running VCO2 C-1 when stopped. The driver and its simulator were
+terminated by exact PIDs after their command lines were read separately.
+Its interrupted cache is marked `terminated.json`, rather than complete or
+a numerical failure. Its log is
+`target/calibration-2-rederive-serialized-test.log`; it has no passing test
+result and does not establish that the endpoint correction completes natively.
+
+No high or low screw was adjusted, and 7-3's keyboard adjustments were not
+reached. No new trim solution or claim of insufficient screw travel is made.
+`Trims::FACTORY` retains the D37 positions below; the midpoint candidate was
+never adopted. The three accepted midpoint readings are baseline measurements.
+The following table records every unrun post-adjustment scale check explicitly.
+
+| VCO | Scale | C-1 | C-2 | C-3 | C-4 | Manual check |
+|---|---|---|---|---|---|---|
+| VCO1. | 32 feet. | Not run. | Not run. | Not run. | Not run. | ±10 cents. |
+| VCO1. | 16 feet. | Not run. | Not run. | Not run. | Not run. | ±10 cents. |
+| VCO1. | 8 feet. | Not run. | Not run. | Not run. | Not run. | ±10 cents. |
+| VCO1. | 4 feet. | Not run. | Not run. | Not run. | Not run. | ±10 cents. |
+| VCO2. | 16 feet. | Not run. | Not run. | Not run. | Not run. | ±10 cents. |
+| VCO2. | 8 feet. | Not run. | Not run. | Not run. | Not run. | ±10 cents. |
+| VCO2. | 4 feet. | Not run. | Not run. | Not run. | Not run. | ±10 cents. |
+| VCO2. | 2 feet. | Not run. | Not run. | Not run. | Not run. | ±10 cents. |
+
+Sections 7-2 and 7-3 remain incomplete; 7-4 was not run, pending the filter
+group. On `3a54846`, the endpoint regression, `cargo fmt --all -- --check`
+and `cargo clippy --offline --workspace --all-targets -- -D warnings` pass.
+The ordinary calibration tests passed in the workspace run; the explicitly
+run slow test's first failure and subsequent interruption are separate results.
+The complete workspace suite has not passed on the final code. Compact
+evidence is in [calibration-2-evidence.json](../work/calibration-2-evidence.json),
+and the worker's report is [calibration-2-report.md](../work/calibration-2-report.md).
+
 ## Confirmation after D38
 
 The code is `1db0644e9bd5d7b4ea98e327cbb2ef94dd43acdf`, including D38's
