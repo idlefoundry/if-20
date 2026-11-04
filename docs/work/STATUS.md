@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-10-07 22:55.
+Updated 2026-11-04.
 
 ## The plan
 
@@ -22,7 +22,7 @@ Updated 2026-10-07 22:55.
 | Task | Branch | Worktree | PID | Session | State |
 |---|---|---|---|---|---|
 | convergence-3 (`docs/work/convergence-3.md`) | `w/convergence-3` (on the remote, not merged) | (removed) | (done) | `01a11806-23b2-73a3-aecc-ac83b58b9557` | D42 option 1 failed: 18 of 28 runs collapse with the stray capacitance; report and evidence in main (D45) |
-| block-chain (`docs/work/block-chain.md`) | `w/block-chain` | `~/Code/ms20-circuit-w-block-chain` | 1962879 | `01a1183e-c3fd-7ca2-b6e2-ba786e02c2ea` | Control grid at 100 kHz passes periods and harmonics; the residual floor of -56 to -58 dB is the VCOs' own (D47, provisional -55 dB, asked of the owner). Resumed 22:54 (unit `ms20-w-block-chain-4`): audio grids, filter and output ladders, local cuts, the chain note's WAV |
+| block-chain (`docs/work/block-chain.md`) | `w/block-chain` (not merged) | `~/Code/ms20-circuit-w-block-chain` | (stopped) | `01a1183e-c3fd-7ca2-b6e2-ba786e02c2ea` | Stopped 2026-10-07 23:31 on the stuck rule: control grid and mixer pass under D47; the filters collapse at tight tolerance (the 2 MHz grid member, L3h and L3q, naming the high-pass and low-pass Q4), no cause found. Output, VCA cuts and the chain's WAV not run |
 | recordings (`docs/work/recordings.md`) | `w/recordings` (merged 16:20) | `~/Code/ms20-circuit-w-recordings` | (done) | `01a117b3-23d5-7562-9f14-9d74940c7159` | 16 WAVs measured, ready for the comparison (D44) |
 | calibration (`docs/work/calibration.md`) | `w/calibration` | `~/Code/ms20-circuit-w-calibration` | (waiting) | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | waits for the reference's solver settings (D41, D42); the filters moved to 634 Hz with D38's cards |
 
@@ -86,8 +86,5 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Waiting on the owner
 
-- D47: the residual target for outputs that contain the VCOs, -55 dB rather than -60 (their own
-  reset-timing noise floor); asked 22:55; the work continues under it provisionally.
-- The Korg35's two data sheets (2SC1623, 2SA812): alldatasheet's download asks for a security
-  code, which the lead does not complete (D36). The owner may fetch them into
-  `~/.cache/ms20-sources/`, or approve another free source.
+- The Korg35's two data sheets (2SC1623, 2SA812): the owner is downloading them from
+  alldatasheet (pages opened 2026-11-04); the lead then hashes them into the manifest.
