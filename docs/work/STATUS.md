@@ -28,6 +28,8 @@ Updated 2026-11-04.
 | calibration-2 (`docs/work/calibration-2.md`) | `w/calibration-2` (from `w/block-chain`) | `~/.t3/worktrees/ms20-circuit/t3-ebc5ceed` | (T3 task) | see below | First pass stopped 12:15: at L3 the start guard holds (period spread 0.0075 % and 0.0094 % against 0.1 %); VCO2 C-1 failed on a 42.7 fs replay endpoint gap, fixed in 3a54846 (accepted). The two patch tests refuse under load (guard correct; skipped by name, the lead runs them later). Resumed 12:30 |
 | filter-time (`docs/work/filter-time.md`) | `w/filter-time` (from `w/korg35-devices`, not merged) | `~/.t3/worktrees/ms20-circuit/t3-626945ee` | (done) | see below | Done: the delayed L3q still collapsed at 125.03 ms; the collapse follows the clock (D51) |
 | dyadic-grid (`docs/work/dyadic-grid.md`) | `w/dyadic-grid` (from `w/filter-time`, not merged) | `~/.t3/worktrees/ms20-circuit/t3-c5fa5f7a` | (done) | see below | Done: dyadic L3q collapsed at 180.29 ms, naming the high-pass Q4 (D52) |
+| ngspice-mechanism (`docs/work/ngspice-mechanism.md`) | `w/ngspice-mechanism` (from `main`) | T3 delegate worktree | (T3 task, Claude Opus 5.5, research, no heavy simulation) | see below | Started 2026-11-04 (D53): ngspice 47's source read for the mechanism and cures |
+| filters-l3 (`docs/work/filters-l3.md`) | `w/filters-l3` (from `w/dyadic-grid`) | T3 delegate worktree | (T3 task) | see below | Started 2026-11-04 (D53): audio grid at L3, half step over 240 ms, the whole default note at L3 |
 | calibration (`docs/work/calibration.md`) | `w/calibration` (merged) | `~/Code/ms20-circuit-w-calibration` | (done) | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | Superseded by calibration-2 (D48) |
 
 T3 delegate tasks (2026-11-04, Codex GPT-6.1 Sol, extra high, each in its own T3 worktree):
@@ -35,6 +37,8 @@ T3 delegate tasks (2026-11-04, Codex GPT-6.1 Sol, extra high, each in its own T3
 - calibration-2: thread `thread:delegated-task:command%3Amcp%3Afa0d873b-4f4f-4778-b0aa-54fd5224d408%3Adelegate-task%3A5ea5029c-1a0e-4a73-88aa-db943215fc3a`, resumed as task `node:delegated-task:command%3Amcp%3Ad685d201-ad45-4f44-971f-b534fa1a96c7%3Athread-send%3A122c575f-f081-4efe-b271-d84a8e155547`
 - filter-time: `node:delegated-task:command%3Amcp%3A9f230e50-1ebc-4d9d-b1c9-b32657f00b45%3Adelegate-task%3A9aeb9e77-1877-4207-a72e-6b397f61e776`
 - dyadic-grid: `node:delegated-task:command%3Amcp%3A4b176b27-d0fe-472f-b12d-ac2d3189ed28%3Adelegate-task%3Aa7549b44-4e94-45fb-bb86-c77bad01ce3a`
+- ngspice-mechanism: `node:delegated-task:command%3Amcp%3Ab2145889-89bd-4f23-99e5-35cf27454a3c%3Adelegate-task%3A01ffade8-bc7d-41fa-a25e-91ec068e4bc1`
+- filters-l3: `node:delegated-task:command%3Amcp%3Ab2145889-89bd-4f23-99e5-35cf27454a3c%3Adelegate-task%3A4bcb5c22-1f1a-41f3-a659-db83f472960d`
 
 omarchy rebooted at 11:58 on 2026-10-07 (not this project's doing); workers' units do not survive a reboot.
 From 2026-11-04 workers run as T3 delegate tasks (Codex, GPT-6.1 Sol, extra high), each in its own
