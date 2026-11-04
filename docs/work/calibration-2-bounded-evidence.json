@@ -270,5 +270,26 @@
       "precision": "Frequency printed to nine fractional decimal places; complete native vectors remain cached. Exact frequency statistics are appended to measurements.jsonl after the four-note batch completes."
     },
     "candidate_accepted": false
+  },
+  "workspace_check": {
+    "source_commit": "a905cee",
+    "machine": "omarchy",
+    "profile": "debug",
+    "command": "REQUIRE_NGSPICE=1 cargo test --offline --workspace -- --skip cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool --skip every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start",
+    "exit_code": 0,
+    "counts": {
+      "passed": 165,
+      "failed": 0,
+      "ignored": 1,
+      "filtered_out": 2
+    },
+    "test_result_summaries": 25,
+    "doc_test_binaries": 2,
+    "all_later_test_binaries": "ran",
+    "not_run_because_of_load_guard": [
+      "cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool",
+      "every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start"
+    ],
+    "log": "target/calibration-2-bounded-workspace.log"
   }
 }

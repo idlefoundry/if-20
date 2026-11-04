@@ -306,6 +306,13 @@ Its historical VCO1 32-foot errors for C-1 through C-4 are +10.408412,
 32-foot result or conclusion about insufficient trim travel is inferred.
 Full positions are retained in [calibration-2-bounded-evidence.json](../work/calibration-2-bounded-evidence.json).
 
+The debug workspace check on the bounded-run source (`a905cee`) passes:
+165 passed, 0 failed, 1 ignored and 2 filtered out. All later test binaries
+and both doc-test binaries run. The same two named patch tests remain not
+run because of their load guard; patch code and its guard are unchanged.
+Formatting, Clippy and both candidate-limit tests pass. The ignored native
+re-derivation remains a separate running test at this checkpoint.
+
 ## Confirmation after D38
 
 The code is `1db0644e9bd5d7b4ea98e327cbb2ef94dd43acdf`, including D38's

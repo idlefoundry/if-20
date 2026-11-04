@@ -83,3 +83,4 @@ The second proposal resumes as candidate 1 of at most 4 further native VCO1 cand
 New candidates at or within 0.02 of a trim endpoint stop before measurement; the count survives restarts.
 The trim path and D37 comparison are in calibration.md and calibration-2-bounded-evidence.json.
 D37 labels 0.1694 as VR1 and 0.1914 as VR2; its lowest 32-foot C was +10.408412 cents.
+The bounded-run debug workspace passes 165 tests, with 1 ignored and the same 2 patch tests not run because of their load guard.
