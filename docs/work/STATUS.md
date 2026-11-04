@@ -27,7 +27,7 @@ Updated 2026-11-04.
 | korg35-devices (`docs/work/korg35-devices.md`) | `w/korg35-devices` (from `w/block-chain`, not merged) | `~/.t3/worktrees/ms20-circuit/t3-c90ede71` | (done) | see below | Done 2026-11-04: both cards from their sheets (ranks L5 and M5 proposed), the 2SK94's 1 ohm contacts, every other netlist byte-identical (named test). The four filter cases collapse at the same times as before (62.62, 62.85, 125.03, 250.01 ms, all naming the high-pass Q4), so the cards are not the cause. The fourteen patch gates' recorded deck hashes now need regenerating (load-gated) |
 | calibration-2 (`docs/work/calibration-2.md`) | `w/calibration-2` (from `w/block-chain`) | `~/.t3/worktrees/ms20-circuit/t3-ebc5ceed` | (T3 task) | see below | First pass stopped 12:15: at L3 the start guard holds (period spread 0.0075 % and 0.0094 % against 0.1 %); VCO2 C-1 failed on a 42.7 fs replay endpoint gap, fixed in 3a54846 (accepted). The two patch tests refuse under load (guard correct; skipped by name, the lead runs them later). Resumed 12:30 |
 | filter-time (`docs/work/filter-time.md`) | `w/filter-time` (from `w/korg35-devices`, not merged) | `~/.t3/worktrees/ms20-circuit/t3-626945ee` | (done) | see below | Done: the delayed L3q still collapsed at 125.03 ms; the collapse follows the clock (D51) |
-| dyadic-grid (`docs/work/dyadic-grid.md`) | `w/dyadic-grid` (from `w/filter-time`) | T3 delegate worktree | (T3 task) | see below | Started 2026-11-04 (D51): L3q, then L3e, with replay knots on 2^-20 s and 2^-17 s grids |
+| dyadic-grid (`docs/work/dyadic-grid.md`) | `w/dyadic-grid` (from `w/filter-time`, not merged) | `~/.t3/worktrees/ms20-circuit/t3-c5fa5f7a` | (done) | see below | Done: dyadic L3q collapsed at 180.29 ms, naming the high-pass Q4 (D52) |
 | calibration (`docs/work/calibration.md`) | `w/calibration` (merged) | `~/Code/ms20-circuit-w-calibration` | (done) | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | Superseded by calibration-2 (D48) |
 
 T3 delegate tasks (2026-11-04, Codex GPT-6.1 Sol, extra high, each in its own T3 worktree):
@@ -107,4 +107,7 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Waiting on the owner
 
-- Nothing (D49: the experiment chosen; D50: Windows allowed for long runs).
+- The filters after D52: (a) read ngspice 47's source to find the exact mechanism (a 13.1 MB
+  download from SourceForge, read only, never built or installed); (b) the filters at L3 (2 us,
+  which completes 0.3 s) with a documented accuracy, proved at half the step over the window
+  where the half-step run completes; (c) both.
