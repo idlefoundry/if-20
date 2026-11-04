@@ -59,3 +59,4 @@ The first VCO1 high/low pair meets both endpoint bounds at -0.762790 and -0.7376
 Its positions remain provisional while VCO2, the keyboard and the full checks run.
 The first VCO2 pair meets both endpoint bounds at -0.853436 and -0.089381 cents.
 Procedure 7-3 follows, before all four Cs and the unchanged confirming pass.
+The first 7-3 pass meets all three half bounds with VR4 and VR3 unchanged at 0.5.

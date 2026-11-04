@@ -210,6 +210,11 @@ The first VCO2 pair uses VR6 at 0.045931389071339764 and VR5 at
 C-4 is 1046.448233275 Hz (-0.089381 cents). Both endpoints meet ±2 cents.
 These positions also remain provisional while 7-3 and all four Cs are checked.
 
+The first 7-3 pass leaves VR4 and VR3 at 0.5. With both VCO pairs adjusted,
+all four keyboard voltages and the three half errors are identical to the
+midpoint baseline above. Both groups' guards pass at these current positions.
+The four-C checks and confirming whole pass remain pending at this checkpoint.
+
 ## Confirmation after D38
 
 The code is `1db0644e9bd5d7b4ea98e327cbb2ef94dd43acdf`, including D38's

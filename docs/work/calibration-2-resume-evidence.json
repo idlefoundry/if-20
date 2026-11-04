@@ -3,7 +3,7 @@
   "ngspice": "ngspice-47",
   "code": "3a54846",
   "resumption_record_commit": "f67af64",
-  "status": "Both first endpoint pairs pass; manual keyboard adjustment running",
+  "status": "First endpoint pairs and keyboard procedure pass; four-C joint checks running",
   "authorization": {
     "machine": "omarchy",
     "at_utc": "2026-11-04T17:28:34.238064+00:00",
@@ -787,6 +787,310 @@
           "crossing_method": "midpoint"
         },
         "cents": -0.08938098356349748
+      }
+    ]
+  },
+  "first_keyboard_procedure": {
+    "status": "all three halvings pass; both screw positions remain at 0.5; confirming whole pass pending",
+    "trims": {
+      "keyboard_ratio": 0.5,
+      "keyboard_null": 0.5,
+      "one_pitch": 0.16177672336273563,
+      "one_null": 0.09122110073417655,
+      "two_pitch": 0.045931389071339764,
+      "two_null": 0.0853540621061285,
+      "high_pass_cutoff": 0.5,
+      "low_pass_cutoff": 0.5,
+      "eg1_null": 0.5,
+      "sample_hold_null": 0.5,
+      "modulation_vca": 0.5,
+      "noise": 0.5,
+      "esp_null": 0.5,
+      "esp_frequency": 0.5
+    },
+    "keyboard_cv_volts": [
+      1.0460539597618124,
+      2.094121552509382,
+      4.1914044699467725,
+      8.379586329380327
+    ],
+    "halving_relative_errors": [
+      -0.0009615645201418443,
+      -0.0007542495482542044,
+      0.00038457871147157263
+    ],
+    "measurements": [
+      {
+        "panel": {
+          "portamento": 0.0,
+          "master_tune": 0.5,
+          "interval": 0.5,
+          "range_one": 2,
+          "range_two": 4,
+          "waveform_one": "Pulse",
+          "waveform_two": "Square",
+          "pulse_width": 0.0,
+          "mixer_one": 1.0,
+          "mixer_two": 0.0,
+          "pitch_mg_depth": 0.0,
+          "pitch_eg_depth": 0.0,
+          "high_pass": {
+            "cutoff": 0.0,
+            "peak": 0.0,
+            "eg_depth": 0.0,
+            "modulation_depth": 0.0
+          },
+          "low_pass": {
+            "cutoff": 1.0,
+            "peak": 0.0,
+            "eg_depth": 0.0,
+            "modulation_depth": 0.0
+          },
+          "eg1": {
+            "delay": 0.0,
+            "attack": 0.0,
+            "release": 0.0
+          },
+          "eg2": {
+            "hold": 0.0,
+            "attack": 0.0,
+            "decay": 0.0,
+            "sustain": 1.0,
+            "release": 0.0
+          },
+          "mg_rate": 0.0,
+          "mg_shape": 0.0,
+          "volume": 1.0,
+          "wheel": 0.0,
+          "button_pressed": false,
+          "esp_gain": 0.0,
+          "esp_low_cut": 0.0,
+          "esp_high_cut": 0.0,
+          "esp_cv_adjust": 0.0,
+          "esp_threshold": 0.0
+        },
+        "trims": {
+          "keyboard_ratio": 0.5,
+          "keyboard_null": 0.5,
+          "one_pitch": 0.16177672336273563,
+          "one_null": 0.09122110073417655,
+          "two_pitch": 0.045931389071339764,
+          "two_null": 0.0853540621061285,
+          "high_pass_cutoff": 0.5,
+          "low_pass_cutoff": 0.5,
+          "eg1_null": 0.5,
+          "sample_hold_null": 0.5,
+          "modulation_vca": 0.5,
+          "noise": 0.5,
+          "esp_null": 0.5,
+          "esp_frequency": 0.5
+        },
+        "key": 0,
+        "keyboard_cv_volts": 1.0460539597618124
+      },
+      {
+        "panel": {
+          "portamento": 0.0,
+          "master_tune": 0.5,
+          "interval": 0.5,
+          "range_one": 2,
+          "range_two": 4,
+          "waveform_one": "Pulse",
+          "waveform_two": "Square",
+          "pulse_width": 0.0,
+          "mixer_one": 1.0,
+          "mixer_two": 0.0,
+          "pitch_mg_depth": 0.0,
+          "pitch_eg_depth": 0.0,
+          "high_pass": {
+            "cutoff": 0.0,
+            "peak": 0.0,
+            "eg_depth": 0.0,
+            "modulation_depth": 0.0
+          },
+          "low_pass": {
+            "cutoff": 1.0,
+            "peak": 0.0,
+            "eg_depth": 0.0,
+            "modulation_depth": 0.0
+          },
+          "eg1": {
+            "delay": 0.0,
+            "attack": 0.0,
+            "release": 0.0
+          },
+          "eg2": {
+            "hold": 0.0,
+            "attack": 0.0,
+            "decay": 0.0,
+            "sustain": 1.0,
+            "release": 0.0
+          },
+          "mg_rate": 0.0,
+          "mg_shape": 0.0,
+          "volume": 1.0,
+          "wheel": 0.0,
+          "button_pressed": false,
+          "esp_gain": 0.0,
+          "esp_low_cut": 0.0,
+          "esp_high_cut": 0.0,
+          "esp_cv_adjust": 0.0,
+          "esp_threshold": 0.0
+        },
+        "trims": {
+          "keyboard_ratio": 0.5,
+          "keyboard_null": 0.5,
+          "one_pitch": 0.16177672336273563,
+          "one_null": 0.09122110073417655,
+          "two_pitch": 0.045931389071339764,
+          "two_null": 0.0853540621061285,
+          "high_pass_cutoff": 0.5,
+          "low_pass_cutoff": 0.5,
+          "eg1_null": 0.5,
+          "sample_hold_null": 0.5,
+          "modulation_vca": 0.5,
+          "noise": 0.5,
+          "esp_null": 0.5,
+          "esp_frequency": 0.5
+        },
+        "key": 12,
+        "keyboard_cv_volts": 2.094121552509382
+      },
+      {
+        "panel": {
+          "portamento": 0.0,
+          "master_tune": 0.5,
+          "interval": 0.5,
+          "range_one": 2,
+          "range_two": 4,
+          "waveform_one": "Pulse",
+          "waveform_two": "Square",
+          "pulse_width": 0.0,
+          "mixer_one": 1.0,
+          "mixer_two": 0.0,
+          "pitch_mg_depth": 0.0,
+          "pitch_eg_depth": 0.0,
+          "high_pass": {
+            "cutoff": 0.0,
+            "peak": 0.0,
+            "eg_depth": 0.0,
+            "modulation_depth": 0.0
+          },
+          "low_pass": {
+            "cutoff": 1.0,
+            "peak": 0.0,
+            "eg_depth": 0.0,
+            "modulation_depth": 0.0
+          },
+          "eg1": {
+            "delay": 0.0,
+            "attack": 0.0,
+            "release": 0.0
+          },
+          "eg2": {
+            "hold": 0.0,
+            "attack": 0.0,
+            "decay": 0.0,
+            "sustain": 1.0,
+            "release": 0.0
+          },
+          "mg_rate": 0.0,
+          "mg_shape": 0.0,
+          "volume": 1.0,
+          "wheel": 0.0,
+          "button_pressed": false,
+          "esp_gain": 0.0,
+          "esp_low_cut": 0.0,
+          "esp_high_cut": 0.0,
+          "esp_cv_adjust": 0.0,
+          "esp_threshold": 0.0
+        },
+        "trims": {
+          "keyboard_ratio": 0.5,
+          "keyboard_null": 0.5,
+          "one_pitch": 0.16177672336273563,
+          "one_null": 0.09122110073417655,
+          "two_pitch": 0.045931389071339764,
+          "two_null": 0.0853540621061285,
+          "high_pass_cutoff": 0.5,
+          "low_pass_cutoff": 0.5,
+          "eg1_null": 0.5,
+          "sample_hold_null": 0.5,
+          "modulation_vca": 0.5,
+          "noise": 0.5,
+          "esp_null": 0.5,
+          "esp_frequency": 0.5
+        },
+        "key": 24,
+        "keyboard_cv_volts": 4.1914044699467725
+      },
+      {
+        "panel": {
+          "portamento": 0.0,
+          "master_tune": 0.5,
+          "interval": 0.5,
+          "range_one": 2,
+          "range_two": 4,
+          "waveform_one": "Pulse",
+          "waveform_two": "Square",
+          "pulse_width": 0.0,
+          "mixer_one": 1.0,
+          "mixer_two": 0.0,
+          "pitch_mg_depth": 0.0,
+          "pitch_eg_depth": 0.0,
+          "high_pass": {
+            "cutoff": 0.0,
+            "peak": 0.0,
+            "eg_depth": 0.0,
+            "modulation_depth": 0.0
+          },
+          "low_pass": {
+            "cutoff": 1.0,
+            "peak": 0.0,
+            "eg_depth": 0.0,
+            "modulation_depth": 0.0
+          },
+          "eg1": {
+            "delay": 0.0,
+            "attack": 0.0,
+            "release": 0.0
+          },
+          "eg2": {
+            "hold": 0.0,
+            "attack": 0.0,
+            "decay": 0.0,
+            "sustain": 1.0,
+            "release": 0.0
+          },
+          "mg_rate": 0.0,
+          "mg_shape": 0.0,
+          "volume": 1.0,
+          "wheel": 0.0,
+          "button_pressed": false,
+          "esp_gain": 0.0,
+          "esp_low_cut": 0.0,
+          "esp_high_cut": 0.0,
+          "esp_cv_adjust": 0.0,
+          "esp_threshold": 0.0
+        },
+        "trims": {
+          "keyboard_ratio": 0.5,
+          "keyboard_null": 0.5,
+          "one_pitch": 0.16177672336273563,
+          "one_null": 0.09122110073417655,
+          "two_pitch": 0.045931389071339764,
+          "two_null": 0.0853540621061285,
+          "high_pass_cutoff": 0.5,
+          "low_pass_cutoff": 0.5,
+          "eg1_null": 0.5,
+          "sample_hold_null": 0.5,
+          "modulation_vca": 0.5,
+          "noise": 0.5,
+          "esp_null": 0.5,
+          "esp_frequency": 0.5
+        },
+        "key": 36,
+        "keyboard_cv_volts": 8.379586329380327
       }
     ]
   }
