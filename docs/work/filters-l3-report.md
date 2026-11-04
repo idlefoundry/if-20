@@ -1,4 +1,4 @@
-This report is in progress on 2026-11-04; the D54 cure passes and its conditional ladder remains to run.
+This report is in progress on 2026-11-04; the D54 cure passes and its conditional ladder is running.
 The branch w/filters-l3 starts at w/dyadic-grid commit 5f55f44; all preparation and runs use omarchy.
 Heavy work uses nice 19, idle I/O priority and four Cargo jobs, through the shared ngspice slots and timing lock.
 

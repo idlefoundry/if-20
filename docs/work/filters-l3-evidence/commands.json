@@ -35,7 +35,8 @@
         "validate",
         "docs/work/filters-l3-evidence",
         "grid-1MHz"
-      ]
+      ],
+      "execution_status": "completed and validated"
     },
     {
       "case": "grid-2MHz",
@@ -49,7 +50,8 @@
         "validate",
         "docs/work/filters-l3-evidence",
         "grid-2MHz"
-      ]
+      ],
+      "execution_status": "already running at D54; retain its result"
     },
     {
       "case": "half-240ms",
@@ -63,7 +65,8 @@
         "validate",
         "docs/work/filters-l3-evidence",
         "half-240ms"
-      ]
+      ],
+      "execution_status": "prepared, never run, set aside by D54"
     },
     {
       "case": "note-oscillators",
@@ -83,7 +86,8 @@
         "prepare-note-oscillators",
         "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study",
         "docs/work/filters-l3-evidence"
-      ]
+      ],
+      "execution_status": "prepared, never run, set aside by D54"
     },
     {
       "case": "note-filters",
@@ -103,7 +107,8 @@
         "prepare-note-filters",
         "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study",
         "docs/work/filters-l3-evidence"
-      ]
+      ],
+      "execution_status": "never prepared or run, set aside by D54"
     }
   ],
   "grid_comparison": [
@@ -116,5 +121,6 @@
     "half",
     "docs/work/filters-l3-evidence"
   ],
-  "conditional_stop": "The filter note is not prepared or run if the oscillator note collapses; no further circuit experiment follows a note collapse."
+  "conditional_stop": "The filter note is not prepared or run if the oscillator note collapses; no further circuit experiment follows a note collapse.",
+  "kind": "Original D53 reproduction recipe, superseded by D54 before the note runs; this is not a log of every planned command being executed."
 }
