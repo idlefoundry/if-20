@@ -77,3 +77,9 @@ The ignored test was interrupted by SIGTERM (Cargo 101), not a new guard or simu
 The debug workspace has 163 passed and 1 ignored; the two named patch tests above were not run because of their load guard.
 Formatting and workspace Clippy pass; all source files remain unchanged since 3a54846.
 Resumption commits run from f67af64 through acf6da4; 95bd5de records the native miss and 6c0ef58 the second proposal.
+
+The lead clarified that a closing measured iteration does not trigger the two-hour failure rule.
+The second proposal resumes as candidate 1 of at most 4 further native VCO1 candidates.
+New candidates at or within 0.02 of a trim endpoint stop before measurement; the count survives restarts.
+The trim path and D37 comparison are in calibration.md and calibration-2-bounded-evidence.json.
+D37 labels 0.1694 as VR1 and 0.1914 as VR2; its lowest 32-foot C was +10.408412 cents.

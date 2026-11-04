@@ -7,7 +7,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{io::Write as IoWrite, path::Path};
 
+mod candidate_limits;
 mod pitch_chain;
+use candidate_limits::CandidateWatch;
 use pitch_chain::{chain_note, run_source};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -828,15 +830,27 @@ fn joint_pitch(
     trims: &mut Trims,
     procedure: Procedure,
     adjustments: &mut Vec<Value>,
+    watch: &mut Option<CandidateWatch>,
 ) -> Result<(), String> {
     let eight = if procedure == Procedure::One { 2 } else { 4 };
     let constraints = vec![(eight, 0), (eight, 12), (eight, 24), (eight, 36)];
     for repeat in 1..=8 {
+        let candidate = watch
+            .as_mut()
+            .map(|w| w.begin(root, procedure, trims))
+            .transpose()?
+            .flatten();
         let position = pitch_position(trims, procedure);
         let mut errors = constraint_errors(source, ng, root, trims, procedure, &constraints)?;
         errors.extend(halving_errors(source, ng, root, trims)?);
+        if let (Some(w), Some(candidate)) = (watch.as_mut(), candidate) {
+            w.measured(root, candidate, &errors)?;
+        }
         if errors.iter().all(|e| e.abs() <= 1.0) {
             return Ok(());
+        }
+        if let (Some(w), Some(candidate)) = (watch.as_mut(), candidate) {
+            w.require_remaining(root, candidate)?;
         }
         let mut slopes = vec![[0.0; 2]; errors.len()];
         let probes = [0, 1].map(|screw| {
@@ -907,7 +921,15 @@ pub fn joint_candidate(
     let source = Source::Voice;
     let initial = trims;
     let mut adjustments = Vec::new();
-    let result = joint_pitch(source, ng, root, &mut trims, procedure, &mut adjustments);
+    let result = joint_pitch(
+        source,
+        ng,
+        root,
+        &mut trims,
+        procedure,
+        &mut adjustments,
+        &mut None,
+    );
     save(
         root,
         &format!("joint-result-{procedure:?}.json"),
@@ -1170,6 +1192,11 @@ pub fn execute_from(
     } else {
         Source::Voice
     };
+    let mut watch = if source == Source::PitchChain {
+        CandidateWatch::load(root)?
+    } else {
+        None
+    };
     let mut trims = initial;
     let mut adjustments = Vec::new();
     let mut report = json!({"machine":power::machine(),"ngspice":ng.version,"options":voice::OPTIONS,"maximum_step_seconds":pitch::MAX_STEP,"low_c_hz":LOW_C_HZ,"initial_trims":trims,"procedure":procedure});
@@ -1229,7 +1256,15 @@ pub fn execute_from(
             }
             keyboard(source, ng, root, &mut trims, &mut adjustments)?;
             for vco in [Procedure::One, Procedure::Two] {
-                joint_pitch(source, ng, root, &mut trims, vco, &mut adjustments)?;
+                joint_pitch(
+                    source,
+                    ng,
+                    root,
+                    &mut trims,
+                    vco,
+                    &mut adjustments,
+                    &mut watch,
+                )?;
             }
             if source == Source::Voice {
                 for f in [Procedure::HighPass, Procedure::LowPass] {

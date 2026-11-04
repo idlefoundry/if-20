@@ -1,0 +1,205 @@
+{
+  "machine": "omarchy",
+  "status": "Second proposal under native validation; further candidate 1 of at most 4",
+  "authorization": {
+    "at_utc": "2026-11-04T22:02:56.208060+00:00",
+    "machine": "omarchy",
+    "clarification": "A measured iteration that is closing in is progress, not a failure for the two-hour rule. The previous stop was premature.",
+    "policy": {
+      "resume_at": {
+        "keyboard_ratio": 0.5,
+        "keyboard_null": 0.482733340726496,
+        "one_pitch": 0.16177672336273563,
+        "one_null": 0.03423242149996813,
+        "two_pitch": 0.045931389071339764,
+        "two_null": 0.0853540621061285,
+        "high_pass_cutoff": 0.5,
+        "low_pass_cutoff": 0.5,
+        "eg1_null": 0.5,
+        "sample_hold_null": 0.5,
+        "modulation_vca": 0.5,
+        "noise": 0.5,
+        "esp_null": 0.5,
+        "esp_frequency": 0.5
+      },
+      "cached_predecessors": [
+        {
+          "keyboard_ratio": 0.5,
+          "keyboard_null": 0.5,
+          "one_pitch": 0.16177672336273563,
+          "one_null": 0.09122110073417655,
+          "two_pitch": 0.045931389071339764,
+          "two_null": 0.0853540621061285,
+          "high_pass_cutoff": 0.5,
+          "low_pass_cutoff": 0.5,
+          "eg1_null": 0.5,
+          "sample_hold_null": 0.5,
+          "modulation_vca": 0.5,
+          "noise": 0.5,
+          "esp_null": 0.5,
+          "esp_frequency": 0.5
+        },
+        {
+          "keyboard_ratio": 0.5,
+          "keyboard_null": 0.45282399331238754,
+          "one_pitch": 0.16177672336273563,
+          "one_null": 1.3877787807814457e-17,
+          "two_pitch": 0.045931389071339764,
+          "two_null": 0.0853540621061285,
+          "high_pass_cutoff": 0.5,
+          "low_pass_cutoff": 0.5,
+          "eg1_null": 0.5,
+          "sample_hold_null": 0.5,
+          "modulation_vca": 0.5,
+          "noise": 0.5,
+          "esp_null": 0.5,
+          "esp_frequency": 0.5
+        }
+      ],
+      "maximum_candidates": 4,
+      "minimum_end_distance": 0.02
+    },
+    "counting": "The second proposal is the first of at most four further native VCO1 candidates. Sensitivity probes do not count as candidate proposals.",
+    "history": "The two earlier completed candidates are revalidated from caches; the travel rule applies from the explicitly authorised second proposal forward.",
+    "interrupted_identity": "b2e51e81a846f72d7541c4092857ab07edc5327efd9944054eccd571a58035b2"
+  },
+  "historical_trim_path": [
+    {
+      "stage": "Electrical midpoints",
+      "trims": {
+        "keyboard_ratio": 0.5,
+        "keyboard_null": 0.5,
+        "one_pitch": 0.5,
+        "one_null": 0.5,
+        "two_pitch": 0.5,
+        "two_null": 0.5,
+        "high_pass_cutoff": 0.5,
+        "low_pass_cutoff": 0.5,
+        "eg1_null": 0.5,
+        "sample_hold_null": 0.5,
+        "modulation_vca": 0.5,
+        "noise": 0.5,
+        "esp_null": 0.5,
+        "esp_frequency": 0.5
+      }
+    },
+    {
+      "stage": "First VCO1 endpoint pair",
+      "trims": {
+        "keyboard_ratio": 0.5,
+        "keyboard_null": 0.5,
+        "one_pitch": 0.16177672336273563,
+        "one_null": 0.09122110073417655,
+        "two_pitch": 0.5,
+        "two_null": 0.5,
+        "high_pass_cutoff": 0.5,
+        "low_pass_cutoff": 0.5,
+        "eg1_null": 0.5,
+        "sample_hold_null": 0.5,
+        "modulation_vca": 0.5,
+        "noise": 0.5,
+        "esp_null": 0.5,
+        "esp_frequency": 0.5
+      }
+    },
+    {
+      "stage": "First VCO2 endpoint pair and keyboard pass",
+      "trims": {
+        "keyboard_ratio": 0.5,
+        "keyboard_null": 0.5,
+        "one_pitch": 0.16177672336273563,
+        "one_null": 0.09122110073417655,
+        "two_pitch": 0.045931389071339764,
+        "two_null": 0.0853540621061285,
+        "high_pass_cutoff": 0.5,
+        "low_pass_cutoff": 0.5,
+        "eg1_null": 0.5,
+        "sample_hold_null": 0.5,
+        "modulation_vca": 0.5,
+        "noise": 0.5,
+        "esp_null": 0.5,
+        "esp_frequency": 0.5
+      }
+    },
+    {
+      "stage": "First joint candidate, rejected",
+      "trims": {
+        "keyboard_ratio": 0.5,
+        "keyboard_null": 0.45282399331238754,
+        "one_pitch": 0.16177672336273563,
+        "one_null": 1.3877787807814457e-17,
+        "two_pitch": 0.045931389071339764,
+        "two_null": 0.0853540621061285,
+        "high_pass_cutoff": 0.5,
+        "low_pass_cutoff": 0.5,
+        "eg1_null": 0.5,
+        "sample_hold_null": 0.5,
+        "modulation_vca": 0.5,
+        "noise": 0.5,
+        "esp_null": 0.5,
+        "esp_frequency": 0.5
+      }
+    },
+    {
+      "stage": "Second proposal; further candidate 1",
+      "trims": {
+        "keyboard_ratio": 0.5,
+        "keyboard_null": 0.482733340726496,
+        "one_pitch": 0.16177672336273563,
+        "one_null": 0.03423242149996813,
+        "two_pitch": 0.045931389071339764,
+        "two_null": 0.0853540621061285,
+        "high_pass_cutoff": 0.5,
+        "low_pass_cutoff": 0.5,
+        "eg1_null": 0.5,
+        "sample_hold_null": 0.5,
+        "modulation_vca": 0.5,
+        "noise": 0.5,
+        "esp_null": 0.5,
+        "esp_frequency": 0.5
+      }
+    }
+  ],
+  "d37_comparison": {
+    "trims": {
+      "keyboard_ratio": 0.5,
+      "keyboard_null": 0.432755978340706,
+      "one_pitch": 0.1693754983766945,
+      "one_null": 0.19142939756643734,
+      "two_pitch": 0.06254595363555897,
+      "two_null": 0.2221656354273393,
+      "high_pass_cutoff": 0.37928061707257466,
+      "low_pass_cutoff": 0.38037253712937785,
+      "eg1_null": 0.5,
+      "sample_hold_null": 0.5,
+      "modulation_vca": 0.5,
+      "noise": 0.5,
+      "esp_null": 0.5,
+      "esp_frequency": 0.5
+    },
+    "source": "docs/circuit/calibration.md, Historical adopted adjustments, with D35 and D37; main docs/decisions.md D37",
+    "label_correction": "D37 has VR1 = 0.1693754983766945 and VR2 = 0.19142939756643734.",
+    "vco1_32_foot_cents": [
+      10.408412,
+      6.599788,
+      4.802999,
+      2.408862
+    ],
+    "lowest_32_foot_hz": 32.900404,
+    "lowest_32_foot_target_hz": 32.703196,
+    "provenance": "Historical whole-voice measurements before D38; current scale checks have not run."
+  },
+  "guard_checks": {
+    "tests": [
+      "resumed_candidates_stop_before_end_travel_and_keep_the_budget_across_restarts",
+      "resume_marker_accepts_only_named_cached_history_and_round_trips_real_positions"
+    ],
+    "passed": 2,
+    "fmt": "passed",
+    "clippy": "passed",
+    "log": "target/calibration-2-bounded-static.log"
+  },
+  "candidate_log": "target/calibration-2/pitch-candidates.json",
+  "slow_test_log": "target/calibration-2-bounded-test.log",
+  "workspace_log": "target/calibration-2-bounded-workspace.log"
+}

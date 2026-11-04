@@ -267,6 +267,45 @@ passes, and formatting and Clippy pass. Source files remain unchanged since
 [calibration-2-resume-evidence.json](../work/calibration-2-resume-evidence.json).
 No additional experiment was started after the stop.
 
+### Continuation with travel and candidate limits
+
+The lead clarified that a measured iteration closing in on its targets is
+progress, rather than a failure triggering the two-hour rule. The second
+proposal resumes as the first of at most four further native VCO1 candidates.
+A new candidate requiring any trim at or within 0.02 of either endpoint,
+or beyond its travel, stops before its notes run. The existing two completed
+historical candidates are replayed from their caches before those limits
+activate at the explicitly authorised second proposal. Sensitivity probes
+measure the screw responses; the cap counts the resulting candidate positions.
+
+The optional `pitch-candidate-limits.json` in the calibration root selects
+the resume position and named cached predecessors. `pitch-candidates.json`
+retains candidate positions, all four pitch errors, all three half errors,
+and a finding that blocks further automatic replay. The count survives a
+restart. The tests `resumed_candidates_stop_before_end_travel_and_keep_the_budget_across_restarts`
+and `resume_marker_accepts_only_named_cached_history_and_round_trips_real_positions`
+enforce these limits and reject incomplete or nonfinite candidate readings.
+No solver setting, physical part, start guard or manual tolerance changes.
+
+| Stage | VR1, VCO1 high | VR2, VCO1 low | VR6, VCO2 high | VR5, VCO2 low | VR4, keyboard ratio | VR3, keyboard null |
+|---|---|---|---|---|---|---|
+| D37 adopted joint solution. | 0.169375498376694. | 0.191429397566437. | 0.062545953635559. | 0.222165635427339. | 0.5. | 0.432755978340706. |
+| Electrical midpoints. | 0.5. | 0.5. | 0.5. | 0.5. | 0.5. | 0.5. |
+| First VCO1 endpoint pair. | 0.161776723362736. | 0.0912211007341766. | 0.5. | 0.5. | 0.5. | 0.5. |
+| First VCO2 endpoint pair and keyboard pass. | 0.161776723362736. | 0.0912211007341766. | 0.0459313890713398. | 0.0853540621061285. | 0.5. | 0.5. |
+| First joint candidate, rejected. | 0.161776723362736. | 1.38777878078145e-17. | 0.0459313890713398. | 0.0853540621061285. | 0.5. | 0.452823993312388. |
+| Second proposal; further candidate 1. | 0.161776723362736. | 0.0342324214999681. | 0.0459313890713398. | 0.0853540621061285. | 0.5. | 0.482733340726496. |
+
+The other eight trims stay at 0.5 throughout the current candidate path.
+D37 retained filter positions VR7 = 0.37928061707257466 and
+VR8 = 0.38037253712937785; its other six trims were 0.5. These filters
+are outside this continuation. D37 labels 0.1694 as VR1, with VR2 at 0.1914.
+Its historical VCO1 32-foot errors for C-1 through C-4 are +10.408412,
++6.599788, +4.802999 and +2.408862 cents. The lowest C is outside the
+10-cent scale check. Those whole-voice readings precede D38; no current
+32-foot result or conclusion about insufficient trim travel is inferred.
+Full positions are retained in [calibration-2-bounded-evidence.json](../work/calibration-2-bounded-evidence.json).
+
 ## Confirmation after D38
 
 The code is `1db0644e9bd5d7b4ea98e327cbb2ef94dd43acdf`, including D38's
