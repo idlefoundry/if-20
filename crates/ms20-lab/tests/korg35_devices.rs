@@ -1,0 +1,67 @@
+//! D48 changes only three model definitions, used solely inside IC9 and IC10.
+use ms20_circuit::{
+    Panel, Trims, circuit,
+    part::{Board, Kind, Section},
+};
+use ms20_lab::{models, netlist};
+use sha2::{Digest, Sha256};
+
+fn hash(s: &str) -> String {
+    Sha256::digest(s.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+#[test]
+fn all_sections_outside_korg35_chips_keep_byte_identical_netlists() {
+    // Captured by a temporary example compiled before any model edit, at w/block-chain
+    // 48ac382. Every element and every other model line is included in these hashes.
+    let before: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../docs/work/korg35-devices-evidence/netlists-before.json"
+    ))
+    .expect("baseline snapshots");
+    let changed = ["Q2SC1623", "Q2SA812", "J2SK94"];
+    let mut affected = 0;
+    for section in Section::ALL {
+        let parts = circuit::section(section, &Panel::default(), &Trims::FACTORY).expect("parts");
+        assert_eq!(
+            hash(&netlist::elements(&parts).expect("elements")),
+            before["sections"][section.id()]
+                .as_str()
+                .expect("section baseline"),
+            "{} elements changed",
+            section.id()
+        );
+        for p in parts {
+            if let Kind::Q(name) | Kind::J(name) = p.kind
+                && changed.contains(&name)
+            {
+                assert_eq!(p.board, Board::Korg35);
+                assert!(matches!(
+                    (section, p.instance.as_str()),
+                    (Section::HighPass, "ic9") | (Section::LowPass, "ic10")
+                ));
+                affected += 1;
+            }
+        }
+    }
+    assert_eq!(affected, 10, "five transistors in each of two chips");
+    // The writer includes unused global models in every deck. Exclude only the three
+    // permitted definitions; every other byte, including inherited cards, stays fixed.
+    let library: String = models::library()
+        .lines()
+        .filter(|line| {
+            !changed
+                .iter()
+                .any(|name| line.starts_with(&format!(".model {name} ")))
+        })
+        .map(|line| format!("{line}\n"))
+        .collect();
+    assert_eq!(
+        hash(&library),
+        before["other_model_library_sha256"]
+            .as_str()
+            .expect("model baseline")
+    );
+}

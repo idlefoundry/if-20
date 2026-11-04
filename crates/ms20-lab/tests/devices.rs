@@ -319,13 +319,236 @@ fn generic_bjt(q: &Bjt, sign: f64) {
         0.02,
     );
 }
-#[test]
-fn q2sc1623_generic_assumptions() {
-    generic_bjt(&dv::Q2SC1623, 1.0);
+fn bjt_ft(ng: &Ngspice, q: &Bjt, sign: f64) -> f64 {
+    // Exact sheet emitter current. The capacitor shorts the emitter only for AC;
+    // the collector voltage source then gives short-circuit common-emitter gain.
+    let body = format!(
+        "Ie e 0 {}\nBce c 0 V={{v(e)+({})}}\nVb b 0 DC 0 AC 1\nCe e 0 1\nQtest c b e {}",
+        sign * 10e-3,
+        sign * 6.0,
+        q.name
+    );
+    let plots = run(ng, &body, &["op", "ac dec 100 1Meg 10Gig"]);
+    typical(
+        "fT fixture emitter current",
+        -sign * scalar(&plots[0], "i(vb)") - sign * scalar(&plots[0], "i(bce)"),
+        10e-3,
+        1e-5,
+    );
+    let f = complex(&plots[1], "frequency", 401);
+    let c = complex(&plots[1], "i(bce)", 401);
+    let b = complex(&plots[1], "i(vb)", 401);
+    let gains: Vec<f64> = c
+        .iter()
+        .zip(&b)
+        .map(|(c, b)| {
+            let gain = c.0.hypot(c.1) / b.0.hypot(b.1);
+            assert!(gain.is_finite() && gain > 0.0);
+            gain.ln()
+        })
+        .collect();
+    let i = (1..gains.len())
+        .find(|i| gains[*i] <= 0.0 && gains[*i - 1] > 0.0)
+        .expect("no unity current-gain crossing");
+    (f[i - 1].0.ln() + (f[i].0.ln() - f[i - 1].0.ln()) * gains[i - 1] / (gains[i - 1] - gains[i]))
+        .exp()
 }
+
+fn korg35_bjt(
+    q: &Bjt,
+    sign: f64,
+    ft: f64,
+    cob: f64,
+    vbe_limits: (f64, f64),
+    sat: f64,
+    hoe_limits: (f64, f64),
+) {
+    let Some(ng) = plugin_kit_spice::for_test(q.name) else {
+        return;
+    };
+    let (gain, vbe) = bjt_dc(&ng, q, 1e-3, sign * 6.0);
+    bounded("proposed L5/M5 hFE rank", gain, 135.0, 270.0);
+    typical("sheet nominal hFE", gain, 200.0, 0.05);
+    bounded("sheet VBE bounds", vbe, vbe_limits.0, vbe_limits.1);
+    typical("sheet typical VBE", vbe, 0.62, 0.02);
+    typical(
+        "sheet Cob",
+        bjt_cob(&ng, q, sign * if sign > 0.0 { 6.0 } else { 10.0 }),
+        cob,
+        0.02,
+    );
+    typical("sheet fT at IE 10 mA", bjt_ft(&ng, q, sign), ft, 0.05);
+    let p = run(
+        &ng,
+        &format!(
+            "Ic 0 c {}\nIb 0 b {}\nQtest c b 0 {}",
+            sign * 0.1,
+            sign * 0.01,
+            q.name
+        ),
+        &["op"],
+    )
+    .remove(0);
+    let vce = sign * scalar(&p, "c");
+    bounded(
+        "sheet maximum VCE(sat) at IC 100 mA, IB 10 mA",
+        vce,
+        0.0,
+        0.3,
+    );
+    typical("sheet typical VCE(sat)", vce, sat, 0.05);
+    if sign > 0.0 {
+        let vbe = scalar(&p, "b");
+        bounded("2SC1623 maximum VBE(sat)", vbe, 0.0, 1.0);
+        typical("2SC1623 typical VBE(sat)", vbe, 0.86, 0.02);
+        let p = run(
+            &ng,
+            &format!(
+                "Ve e 0 DC .1 AC 1\nQtest c 0 e {}\nRanchor c 0 1e15",
+                q.name
+            ),
+            &["ac lin 1 1Meg 1Meg"],
+        )
+        .remove(0);
+        bounded(
+            "2SC1623 curve Cib at VEB 0.1 V",
+            -complex(&p, "i(ve)", 1)[0].1 / (2.0 * std::f64::consts::PI * 1e6),
+            18e-12,
+            22e-12,
+        );
+    } else {
+        // NEC 2SA812 p. 2, forced beta 10 saturation curve at 100 mA.
+        bounded("2SA812 curve VBE(sat)", -scalar(&p, "b"), 0.82, 0.90);
+    }
+    let p = run(
+        &ng,
+        &format!(
+            "Vc c 0 DC {} AC 1\nIb 0 b {}\nQtest c b 0 {}",
+            sign * 6.0,
+            sign * 1e-3 / gain,
+            q.name
+        ),
+        &["op", "ac lin 1 1k 1k"],
+    );
+    typical(
+        "output-admittance fixture IC",
+        -sign * scalar(&p[0], "i(vc)"),
+        1e-3,
+        1e-4,
+    );
+    bounded(
+        "sheet curve output admittance",
+        -complex(&p[1], "i(vc)", 1)[0].0,
+        hoe_limits.0,
+        hoe_limits.1,
+    );
+    let (high_gain, _) = bjt_dc(&ng, q, 100e-3, sign * 6.0);
+    bounded(
+        "sheet curve hFE at 100 mA divided by hFE at 1 mA",
+        high_gain / gain,
+        0.65,
+        0.90,
+    );
+    // The sheets specify 0.1 uA cutoff ceilings, not avalanche models or voltages.
+    let p = run(
+        &ng,
+        &format!(
+            "Vc c 0 {}\nQtest c 0 e {}\nRanchor e 0 1e15",
+            sign * 60.0,
+            q.name
+        ),
+        &["op"],
+    )
+    .remove(0);
+    bounded(
+        "sheet ICBO at |VCB| 60 V",
+        scalar(&p, "i(vc)").abs(),
+        0.0,
+        0.1e-6,
+    );
+    let p = run(
+        &ng,
+        &format!(
+            "Ve e 0 {}\nQtest c 0 e {}\nRanchor c 0 1e15",
+            sign * 5.0,
+            q.name
+        ),
+        &["op"],
+    )
+    .remove(0);
+    bounded(
+        "sheet IEBO at |VEB| 5 V",
+        scalar(&p, "i(ve)").abs(),
+        0.0,
+        0.1e-6,
+    );
+}
+
 #[test]
-fn q2sa812_generic_assumptions() {
-    generic_bjt(&dv::Q2SA812, -1.0);
+fn q2sc1623_sheet_gain_charge_bandwidth_and_saturation() {
+    // NEC TC-1481C p. 1, TA 25 C: hFE 90..600, proposed L5 135..270;
+    // VBE .55..65 V, typical .62 V at IC 1 mA, VCE 6 V; Cob 3 pF at
+    // VCB 6 V, IE 0, 1 MHz; fT 250 MHz at VCE 6 V, IE -10 mA.
+    // At IC 100 mA, IB 10 mA: VCE(sat) .15 V typ, .3 V max;
+    // VBE(sat) .86 V typ, 1 V max. Page 3: Cib about 20 pF at VEB .1 V;
+    // hoe about 20 uS at hfe 200, IC 1 mA, VCE 6 V, f 1 kHz (16..24 uS
+    // reading interval). Page 2 gain curve supplies the high-current ratio interval.
+    korg35_bjt(
+        &dv::Q2SC1623,
+        1.0,
+        250e6,
+        3e-12,
+        (0.55, 0.65),
+        0.15,
+        (16e-6, 24e-6),
+    );
+}
+
+#[test]
+fn q2sa812_sheet_gain_charge_bandwidth_and_saturation() {
+    // NEC D17119EJ2V0DS00 p. 1, TA 25 C: hFE 90..600, proposed M5 135..270;
+    // |VBE| .58..68 V, typical .62 V at |IC| 1 mA, |VCE| 6 V (the VBE row
+    // omits VCE's minus sign; feature and curve specify -6 V). Cob 4.5 pF at
+    // |VCB| 10 V, IE 0, 1 MHz; fT 180 MHz at |VCE| 6 V, |IE| 10 mA.
+    // |VCE(sat)| .18 V typ, .3 V max at |IC| 100 mA, |IB| 10 mA.
+    // Page 3: hoe 28 uS at |IE| 1 mA, |VCE| 6 V; 25..31 uS allows the
+    // IC/IE distinction and reading/model approximation. Page 2 gain rolloff.
+    korg35_bjt(
+        &dv::Q2SA812,
+        -1.0,
+        180e6,
+        4.5e-12,
+        (0.58, 0.68),
+        0.18,
+        (25e-6, 31e-6),
+    );
+}
+
+#[test]
+fn korg35_reverse_gain_assumption_regression() {
+    // Neither sheet identifies reverse beta. Preserve the explicit GS BR 4 for
+    // the Korg35's open-emitter/reverse use, independently of forward qualification.
+    let Some(ng) = plugin_kit_spice::for_test("korg35_reverse_gain") else {
+        return;
+    };
+    for (name, sign) in [("Q2SC1623", 1.0), ("Q2SA812", -1.0)] {
+        let p = run(
+            &ng,
+            &format!(
+                "Ve e 0 {}\nVbase b 0 {}\nQtest 0 b e {name}",
+                6.0 * sign,
+                0.40 * sign
+            ),
+            &["op"],
+        )
+        .remove(0);
+        typical(
+            "Korg35 reverse beta GS",
+            scalar(&p, "i(ve)") / scalar(&p, "i(vbase)"),
+            4.0,
+            0.02,
+        );
+    }
 }
 #[test]
 fn q2sc644r_generic_assumptions() {
@@ -539,6 +762,13 @@ fn j2sk30ao_terminal_ohmic_assumptions() {
 #[test]
 fn j2sk30agr_terminal_ohmic_assumptions() {
     j2sk30a_ohmic(&dv::J2SK30AGR);
+}
+
+#[test]
+fn j2sk94_terminal_ohmic_assumptions() {
+    // NEC pp. 2-3 give total channel resistance, not separated contact values.
+    // D48 applies D32's GS 1 ohm per terminal. The same fixture measures contacts.
+    j2sk30a_ohmic(&dv::J2SK94);
 }
 
 #[test]
