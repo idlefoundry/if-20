@@ -51,7 +51,7 @@
         "docs/work/filters-l3-evidence",
         "grid-2MHz"
       ],
-      "execution_status": "already running at D54; retain its result"
+      "execution_status": "completed, validated and compared with the completed 1 MHz member; retained D53 evidence"
     },
     {
       "case": "half-240ms",
@@ -122,5 +122,6 @@
     "docs/work/filters-l3-evidence"
   ],
   "conditional_stop": "The filter note is not prepared or run if the oscillator note collapses; no further circuit experiment follows a note collapse.",
-  "kind": "Original D53 reproduction recipe, superseded by D54 before the note runs; this is not a log of every planned command being executed."
+  "kind": "Original D53 reproduction recipe, superseded by D54 before the note runs; this is not a log of every planned command being executed.",
+  "grid_comparison_execution": "completed; both filter outputs pass D40/D47"
 }

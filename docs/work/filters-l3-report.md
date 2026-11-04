@@ -4,7 +4,8 @@ Heavy work uses nice 19, idle I/O priority and four Cargo jobs, through the shar
 
 The original 1 MHz L3 member completes 0.3 s, with 1,509,388 finite points.
 Its metered child CPU is 329.110538 s, wall time 548.913918 s, and ngspice's analysis counter 543.273 s.
-The 2 MHz member was already running when D54 arrived; its complete evidence will be retained.
+The 2 MHz member also completes 0.3 s, with 3,009,517 finite points, child CPU 1177.651517 s and wall time 5027.670087 s.
+The retained L3 audio pair passes on both outputs: worst period error 0.003946 ppm, harmonic error 0.001053 dB and residual -72.272883 dB.
 The prepared 240 ms half-step fixture was never run, and no whole-note simulation started.
 The unused oscillator-note fixture and its retained control prefix remain evidence, not a completed note.
 D54 sets aside the L3 fallback because its coincident knots predict the same failure beyond 0.5 s.
