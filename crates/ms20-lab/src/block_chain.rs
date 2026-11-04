@@ -622,7 +622,10 @@ fn load_guard() -> Result<(), String> {
         .ok_or("missing load")?
         .parse::<f64>()
         .map_err(|e| e.to_string())?;
-    if !load.is_finite() || load >= 24. {
+    // D48 explicitly authorises shared-slot work on the busy reference machine.
+    // This changes admission only; all simulator slots and timing locks remain.
+    let share_slots = std::env::var_os("MS20_CHAIN_SHARE_SLOTS").is_some_and(|value| value == "1");
+    if !load.is_finite() || (load >= 24. && !share_slots) {
         return Err("omarchy load must be below 24".into());
     }
     Ok(())
