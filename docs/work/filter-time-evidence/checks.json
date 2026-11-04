@@ -1,0 +1,55 @@
+{
+  "machine": "omarchy",
+  "recorded_utc": "2026-11-04T20:18:50Z",
+  "rust_sources_tree": "d14f377779e3f84c4b4f35d9ccf5a5ba8e3a5a93",
+  "python_script_sha256": "a0e85ce3582d19b6118bb02c05531f3347f5d6ae257f7956c48a9d34006a63c6",
+  "environment": {
+    "CARGO_TARGET_DIR": "/home/idlewile/.cache/ms20-target-filter-time",
+    "CARGO_BUILD_JOBS": "4",
+    "REQUIRE_NGSPICE": "1",
+    "MS20_CHAIN_SHARE_SLOTS": "1",
+    "nice": 19,
+    "io_priority_class": 3
+  },
+  "checks": {
+    "fmt": {
+      "command": "cargo fmt --all -- --check",
+      "exit_code": 0,
+      "log": "fmt.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "clippy": {
+      "command": "cargo clippy --offline --workspace --all-targets -- -D warnings",
+      "exit_code": 0,
+      "log": "clippy.log",
+      "log_sha256": "5f7ff23e612597d3beaef01251f8c832e74f12f7cdc50fe4181ea2433c5343d3"
+    },
+    "workspace": {
+      "command": "cargo test --offline --workspace -- --skip every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start --skip retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs --skip cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool",
+      "exit_code": 0,
+      "log": "workspace-tests.log",
+      "log_sha256": "b90c7fb709beac3c02a935efbe35e90667992eb6426b23754791b107cf8d2ea6",
+      "totals": {
+        "passed": 162,
+        "failed": 0,
+        "ignored": 1,
+        "measured": 0,
+        "filtered_out": 3
+      },
+      "named_exclusions": [
+        "every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start",
+        "retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs",
+        "cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool"
+      ]
+    },
+    "experiment": {
+      "command": "python3 docs/work/filter-time-evidence/experiment.py test",
+      "exit_code": 0,
+      "log": "experiment-tests.log",
+      "log_sha256": "a78fa7ab3175255043756d7573e11c57bc304336b42049f2ec17f31ab833efad",
+      "passed": 4
+    }
+  },
+  "filter_experiments": 1,
+  "cure_runs": 0
+}

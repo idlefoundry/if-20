@@ -13,7 +13,6 @@
   "start_utc": "2026-11-04T19:27:58Z",
   "returncode": 0,
   "wall_seconds": 602.9273581460584,
-  "analysis_cpu_seconds": 424.73,
   "log_sha256": "c6fb6fdf3514f065232b1b73f0b2bfca2fc1e8c1710c668b28706cc7dbdcb942",
   "raw": {
     "sha256": "7fcd88255461536957a930031e660ad8ab18769253589230b91065abdafa27e4",
@@ -25,5 +24,7 @@
   "collapse_seconds": 0.12503,
   "attempted_step_seconds": 6.25e-19,
   "element": "j2sk94-instance j_hp_ic9_q4",
-  "prediction": "clock"
+  "prediction": "clock",
+  "ngspice_total_analysis_seconds": 424.73,
+  "timing_basis": "ngspice rusage counter; process CPU was not separately metered"
 }

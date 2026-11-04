@@ -1,0 +1,54 @@
+{
+  "machine": "omarchy",
+  "manual_path": "/home/idlewile/.cache/ms20-sources/ngspice-manual.pdf",
+  "manual_sha256": "15a08f05e9551555989b3d7ce2d8a83bb826d62ee34168803d056009c57a3619",
+  "manual_version": "47+, September 28, 2026",
+  "read_after_clock_result": true,
+  "findings": [
+    {
+      "section": "11.1.4",
+      "pages": [
+        325,
+        326
+      ],
+      "finding": "No direct minimum-step or clock-precision setting found among the documented transient options; INTERP affects saved output only."
+    },
+    {
+      "section": "11.3.10",
+      "pages": [
+        337,
+        338
+      ],
+      "finding": "TMAX sets the maximum time step; the transient begins at time zero even with a nonzero output start time."
+    },
+    {
+      "section": "12.12",
+      "pages": [
+        383
+      ],
+      "finding": "newtrunc selects a voltage-based error estimator; no remedy for clock representation is documented here."
+    },
+    {
+      "section": "13.7",
+      "pages": [
+        463
+      ],
+      "finding": "Explicit TMAX overrides nostepsizelimit; numdgt controls printed precision."
+    },
+    {
+      "section": "12.10.2",
+      "pages": [
+        374
+      ],
+      "finding": "OpenMP builds use wall-clock ftime for timing rather than summing CPU usage across threads."
+    }
+  ],
+  "direct_documented_minimum_step_or_clock_precision_control_found": false,
+  "inference": "The experiment identifies clock dependence; a floating-point breakpoint/minimum-step interaction remains a hypothesis, not an identified code defect.",
+  "representable_spacing_at_raw_endpoint_seconds": 2.7755575615628914e-17,
+  "attempted_step_advances_raw_endpoint_in_binary64": false,
+  "proposed_cure": "Investigate an ngspice fix with representable-spacing-aware breakpoint comparisons and positive time increments that actually advance the clock, preserving this rung's ceiling and tolerances.",
+  "proposal_implemented_or_validated": false,
+  "optional_cure_runs": 0,
+  "reason_no_cure_run": "No documented direct clock-resolution remedy was found; changing the error estimator or maximum step does not document such a remedy at the unchanged rung."
+}

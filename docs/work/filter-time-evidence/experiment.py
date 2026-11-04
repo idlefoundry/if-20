@@ -11,6 +11,7 @@ import re
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 
@@ -139,11 +140,13 @@ def run():
     (ROOT / "ngspice.log").write_bytes(log_bytes)
     log = log_bytes.decode()
     collapse = re.search(r"doAnalyses: TRAN:  Timestep too small; time = ([\de.+-]+), timestep = ([\de.+-]+): trouble with ([^\n]+)", log)
-    cpu = float(re.search(r"Total analysis time \(seconds\) = ([\d.]+)", log)[1])
-    if not math.isfinite(cpu) or cpu <= 0 or "ngspice-47 done" not in log:
-        raise ValueError("missing simulator identity or CPU time")
+    analysis_seconds = float(re.search(r"Total analysis time \(seconds\) = ([\d.]+)", log)[1])
+    if not math.isfinite(analysis_seconds) or analysis_seconds <= 0 or "ngspice-47 done" not in log:
+        raise ValueError("missing simulator identity or analysis time")
     record.update({"returncode": result.returncode, "wall_seconds": time.monotonic() - start,
-                   "analysis_cpu_seconds": cpu, "log_sha256": digest(log_bytes),
+                   "ngspice_total_analysis_seconds": analysis_seconds,
+                   "timing_basis": "ngspice rusage counter; process CPU was not separately metered",
+                   "log_sha256": digest(log_bytes),
                    "raw": raw_summary(work / "plot0.raw")})
     if collapse:
         record.update({"status": "collapsed", "collapse_seconds": float(collapse[1]),
@@ -169,10 +172,35 @@ class ShiftTests(unittest.TestCase):
             with self.subTest(body=body), self.assertRaises(ValueError):
                 shift_points(body)
 
+    def test_raw_reader_checks_the_complete_finite_timeline(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "plot0.raw"
+            header = b"No. Variables: 10\nNo. Points: 2\nBinary:\n"
+            values = array.array("d", [0.] * 10 + [0.32] + [1.] * 9)
+            data = header + values.tobytes()
+            path.write_bytes(data)
+            result = raw_summary(path)
+            self.assertEqual(result["reached_seconds"], 0.32)
+            self.assertEqual(result["saved_points"], 2)
+            self.assertEqual(result["sha256"], digest(data))
+
+    def test_raw_reader_rejects_nonfinite_short_missing_and_nonmonotone_data(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "plot0.raw"
+            with self.assertRaises(FileNotFoundError):
+                raw_summary(path)
+            header = b"No. Variables: 10\nNo. Points: 2\nBinary:\n"
+            valid = [0.] * 10 + [0.32] + [1.] * 9
+            for values in [valid[:-1], valid[:12] + [math.nan] + valid[13:],
+                           valid[:10] + [0.] + valid[11:]]:
+                path.write_bytes(header + array.array("d", values).tobytes())
+                with self.assertRaises(ValueError):
+                    raw_summary(path)
+
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["test"]:
-        unittest.main(argv=[sys.argv[0]])
+        unittest.main(argv=[sys.argv[0]], verbosity=2)
     elif sys.argv[1:2] == ["prepare"]:
         prepare(Path(sys.argv[2]))
     elif sys.argv[1:] == ["run"]:
