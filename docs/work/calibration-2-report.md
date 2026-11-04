@@ -69,3 +69,11 @@ No simulator failure was recorded; the unchanged procedure resumes from complete
 The first paired candidate passes every guard but misses C-1 at -2.057938 cents.
 Its other Cs are +0.819072, +1.730437 and -0.895789 cents; all three halvings pass.
 The inherited measured iteration continues; the original two-hour deadline is unchanged.
+At 21:55 UTC I stopped under the two-hour rule, with the VCO1 four-C adjustment unresolved.
+The second measured step proposes VR2 = 0.03423242149996813 and VR3 = 0.482733340726496.
+Its first native pitch note was unfinished; no result or new factory positions are accepted.
+The confirming pass and all 32 scale checks were not reached; 7-4 remains not run as directed.
+The ignored test was interrupted by SIGTERM (Cargo 101), not a new guard or simulator failure.
+The debug workspace has 163 passed and 1 ignored; the two named patch tests above were not run because of their load guard.
+Formatting and workspace Clippy pass; all source files remain unchanged since 3a54846.
+Resumption commits run from f67af64 through acf6da4; 95bd5de records the native miss and 6c0ef58 the second proposal.
