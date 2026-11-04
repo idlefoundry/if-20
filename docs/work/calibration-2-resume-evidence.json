@@ -3,7 +3,7 @@
   "ngspice": "ngspice-47",
   "code": "3a54846",
   "resumption_record_commit": "f67af64",
-  "status": "Second measured VCO1 paired candidate under native validation; no factory adoption",
+  "status": "Stopped under the two-hour rule with VCO1 unresolved; no new factory constants",
   "authorization": {
     "machine": "omarchy",
     "at_utc": "2026-11-04T17:28:34.238064+00:00",
@@ -1731,5 +1731,133 @@
     "nice": 19,
     "ionice": "idle",
     "cargo_build_jobs": 4
+  },
+  "worker_stop": {
+    "machine": "omarchy",
+    "status": "stopped_under_two_hour_rule",
+    "stopped_at_utc": "2026-11-04T21:55:18.489830+00:00",
+    "first_four_c_miss_observed_at_utc": "2026-11-04T19:55:02.480974+00:00",
+    "deadline_utc": "2026-11-04T21:55:02.480974+00:00",
+    "reason": "VCO1 four-C and keyboard adjustment remains unresolved after two hours. The first paired native candidate missed C-1 at -2.057937719169 cents; the second candidate has not completed even its first requested pitch note.",
+    "driver_pid": 1207320,
+    "simulator_pid": 2104303,
+    "signal": "SIGTERM",
+    "inspection": "Both exact command lines were read in a separate command immediately before termination.",
+    "pending_run": {
+      "identity": {
+        "netlist_sha256": "b0908998de37aa6e91a6d8b39a83f769343d704ade8c4cbecd059cbb69d8ba93",
+        "input_sha256": "491aca9a9264e2f8d2b9c8f4d5024ac9c151e92302e9772ff6479a7ae6d635bc",
+        "machine": "omarchy",
+        "ngspice": "ngspice-47",
+        "duration_seconds": 0.2029435385978,
+        "solver": {
+          "method": "Gear",
+          "reltol": 0.0001,
+          "trtol": 1.0,
+          "maximum_step_seconds": 2e-06
+        },
+        "replay": {
+          "method": "centered native interval integration v1",
+          "rate_hz": 100000.0,
+          "control_rate_hz": 100000.0
+        },
+        "input_stage": null,
+        "execution_cpu_limit_seconds": 0
+      },
+      "group": "Oscillators",
+      "setup": {
+        "panel": {
+          "portamento": 0.0,
+          "master_tune": 0.5,
+          "interval": 0.5,
+          "range_one": 2,
+          "range_two": 4,
+          "waveform_one": "Pulse",
+          "waveform_two": "Square",
+          "pulse_width": 0.0,
+          "mixer_one": 1.0,
+          "mixer_two": 0.0,
+          "pitch_mg_depth": 0.0,
+          "pitch_eg_depth": 0.0,
+          "high_pass": {
+            "cutoff": 0.0,
+            "peak": 0.0,
+            "eg_depth": 0.0,
+            "modulation_depth": 0.0
+          },
+          "low_pass": {
+            "cutoff": 1.0,
+            "peak": 0.0,
+            "eg_depth": 0.0,
+            "modulation_depth": 0.0
+          },
+          "eg1": {
+            "delay": 0.0,
+            "attack": 0.0,
+            "release": 0.0
+          },
+          "eg2": {
+            "hold": 0.0,
+            "attack": 0.0,
+            "decay": 0.0,
+            "sustain": 1.0,
+            "release": 0.0
+          },
+          "mg_rate": 0.0,
+          "mg_shape": 0.0,
+          "volume": 1.0,
+          "wheel": 0.0,
+          "button_pressed": false,
+          "esp_gain": 0.0,
+          "esp_low_cut": 0.0,
+          "esp_high_cut": 0.0,
+          "esp_cv_adjust": 0.0,
+          "esp_threshold": 0.0
+        },
+        "trims": {
+          "keyboard_ratio": 0.5,
+          "keyboard_null": 0.482733340726496,
+          "one_pitch": 0.16177672336273563,
+          "one_null": 0.03423242149996813,
+          "two_pitch": 0.045931389071339764,
+          "two_null": 0.0853540621061285,
+          "high_pass_cutoff": 0.5,
+          "low_pass_cutoff": 0.5,
+          "eg1_null": 0.5,
+          "sample_hold_null": 0.5,
+          "modulation_vca": 0.5,
+          "noise": 0.5,
+          "esp_null": 0.5,
+          "esp_frequency": 0.5
+        },
+        "key": 36,
+        "key_on_seconds": 0.07001,
+        "key_duration_seconds": 10.0,
+        "vco_kick_seconds": [
+          null,
+          null
+        ]
+      },
+      "status": "running",
+      "cpu_limit_seconds": 0
+    },
+    "numerical_failure": false,
+    "factory_adopted": false,
+    "second_candidate_accepted": false,
+    "first_second_candidate_pitch_completed": false,
+    "slow_test": "Interrupted by the worker under the required stop rule; no passing result is claimed.",
+    "elapsed_since_first_four_c_miss_seconds": 7216.008856,
+    "pending_run_directory": "target/calibration-2/cache/b2e51e81a846f72d7541c4092857ab07edc5327efd9944054eccd571a58035b2",
+    "cache_policy": "The interrupted oscillator identity is marked terminated.json, not failed or complete. Its native pitch is not accepted.",
+    "ignored_test_exit_code": 101,
+    "ignored_test_cargo_diagnostic": "signal: 15, SIGTERM: termination signal",
+    "new_simulator_failure_records": [],
+    "new_rejected_start_guards": [],
+    "source_unchanged_since": "3a54846",
+    "factory_constants": "Unchanged D37 positions; no new solution is adopted.",
+    "confirming_unchanged_pass": "not reached",
+    "scale_checks": "All 32 post-adjustment checks remain not run; see the D48 table in docs/circuit/calibration.md.",
+    "section_7_4": "not run; awaiting the filter group",
+    "conclusion": "A complete current solution has not been established within the stop rule. No conclusion of insufficient trim travel is made."
   }
 }

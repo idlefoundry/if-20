@@ -242,6 +242,31 @@ three halving responses for each screw. It proposes VR2 at
 normalized error 0.875506205. The complete native validation remains pending;
 this prediction alone does not accept a trim solution.
 
+### The required two-hour stop
+
+The first four-C miss was observed at 19:55:02 UTC on 2026-11-04. It
+remained unresolved at 21:55 UTC, so the worker stopped under the brief's
+two-hour rule. The second candidate's C-4 control trace completed and passed
+its guard, but its oscillator note was unfinished. No pitch from that note
+is accepted. The driver and its simulator were terminated by exact PIDs
+after their command lines were read separately. The interrupted cache is
+marked `terminated.json`, rather than a numerical failure or a completed run.
+
+The resumption records no new simulator failure or rejected start guard.
+The first candidate's measured C-1 miss and the second candidate's pending
+validation establish no completed solution; they do not demonstrate
+insufficient screw travel. The confirming unchanged pass was not reached.
+All 32 post-adjustment scale checks in the D48 table above remain not run.
+Section 7-4 was not run, as directed. `Trims::FACTORY` retains the historical
+D37 positions, which this attempt does not confirm.
+
+The slow test was interrupted with SIGTERM; Cargo exits 101 and no passing
+re-derivation is claimed. The separate prescribed workspace check above
+passes, and formatting and Clippy pass. Source files remain unchanged since
+`3a54846`. The complete measured steps and stop record are retained in
+[calibration-2-resume-evidence.json](../work/calibration-2-resume-evidence.json).
+No additional experiment was started after the stop.
+
 ## Confirmation after D38
 
 The code is `1db0644e9bd5d7b4ea98e327cbb2ef94dd43acdf`, including D38's
