@@ -107,7 +107,4 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Waiting on the owner
 
-- The filters after D52: (a) read ngspice 47's source to find the exact mechanism (a 13.1 MB
-  download from SourceForge, read only, never built or installed); (b) the filters at L3 (2 us,
-  which completes 0.3 s) with a documented accuracy, proved at half the step over the window
-  where the half-step run completes; (c) both.
+- Nothing (D53: both ways forward for the filters).
