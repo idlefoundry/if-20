@@ -3,7 +3,7 @@
   "ngspice": "ngspice-47",
   "code": "3a54846",
   "resumption_record_commit": "f67af64",
-  "status": "calibration running after successful corrected VCO2 C-1 retry",
+  "status": "midpoint baseline complete; ordered adjustments running",
   "authorization": {
     "machine": "omarchy",
     "at_utc": "2026-11-04T17:28:34.238064+00:00",
@@ -326,5 +326,88 @@
       "every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start"
     ],
     "patch_code_and_guard": "unchanged"
+  },
+  "midpoint_baseline": {
+    "pitch": [
+      {
+        "procedure": "One",
+        "key": 0,
+        "target_hz": 130.8127826502993,
+        "cents": 147.1532611944387,
+        "frequency": {
+          "hz": 142.41797467871686,
+          "cycles": 25,
+          "period_spread": 7.6271276558959045e-06,
+          "swing_volts": 1.5793039456852789,
+          "window_seconds": [
+            0.20877621996821477,
+            0.3843158599356973
+          ],
+          "crossing_method": "midpoint"
+        }
+      },
+      {
+        "procedure": "One",
+        "key": 36,
+        "target_hz": 1046.5022612023945,
+        "cents": 140.80781366246492,
+        "frequency": {
+          "hz": 1135.1754337437765,
+          "cycles": 25,
+          "period_spread": 8.795819161711016e-05,
+          "swing_volts": 1.5794229516525746,
+          "window_seconds": [
+            0.18010955480338406,
+            0.2021325824842692
+          ],
+          "crossing_method": "midpoint"
+        }
+      },
+      {
+        "procedure": "Two",
+        "key": 0,
+        "target_hz": 130.8127826502993,
+        "cents": 199.17640077283355,
+        "frequency": {
+          "hz": 146.76254806485554,
+          "cycles": 26,
+          "period_spread": 1.4637445331810994e-05,
+          "swing_volts": 1.5793040020746982,
+          "window_seconds": [
+            0.2096641140146847,
+            0.3868210272927943
+          ],
+          "crossing_method": "midpoint"
+        }
+      },
+      {
+        "procedure": "Two",
+        "key": 36,
+        "target_hz": 1046.5022612023945,
+        "cents": 193.52548671556463,
+        "frequency": {
+          "hz": 1170.2742560249353,
+          "cycles": 25,
+          "period_spread": 0.00010463578737907042,
+          "swing_volts": 1.5794230925218047,
+          "window_seconds": [
+            0.18085116900243076,
+            0.20221368285018246
+          ],
+          "crossing_method": "midpoint"
+        }
+      }
+    ],
+    "keyboard_cv_volts": [
+      1.0460539597618124,
+      2.094121552509382,
+      4.1914044699467725,
+      8.379586329380327
+    ],
+    "halving_relative_errors": [
+      -0.0009615645201418443,
+      -0.0007542495482542044,
+      0.00038457871147157263
+    ]
   }
 }

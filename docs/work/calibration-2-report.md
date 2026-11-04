@@ -49,3 +49,5 @@ The patch code and its guard remain unchanged under the lead's explicit instruct
 The corrected VCO2 C-1 note completes at 0.3899234374421 s and passes both start guards.
 Its midpoint output is 146.762548065 Hz over 26 cycles, with 0.001464 percent spread.
 This validates the accepted endpoint correction natively; the fresh failure count stays zero.
+The midpoint keyboard's three half errors are -0.096156, -0.075425 and +0.038458 percent.
+All meet 0.1 percent; the ordered VCO1 high/low adjustment starts from this baseline.

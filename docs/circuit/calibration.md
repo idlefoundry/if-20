@@ -168,6 +168,27 @@ The resumed procedure uses the existing complete caches. Its log is
 `target/calibration-2-workspace-resume.log`. Evidence for the corrected note
 is in [calibration-2-resume-evidence.json](../work/calibration-2-resume-evidence.json).
 
+The complete resumed baseline uses electrical midpoints. All four endpoint
+pitches pass the native measurement and start guards, while remaining above
+their tuning targets. The middle Cs' pitch baselines are not measured here.
+
+| VCO | Key at 8 feet | Target | Mixer output | Error |
+|---|---|---|---|---|
+| VCO1. | C-1. | 130.812783 Hz. | 142.417975 Hz. | +147.153261 cents. |
+| VCO1. | C-4. | 1046.502261 Hz. | 1135.175434 Hz. | +140.807814 cents. |
+| VCO2. | C-1. | 130.812783 Hz. | 146.762548 Hz. | +199.176401 cents. |
+| VCO2. | C-4. | 1046.502261 Hz. | 1170.274256 Hz. | +193.525487 cents. |
+
+| Key | Midpoint KBD CV OUT | Successive-half error | Bound |
+|---|---|---|---|
+| C-1. | 1.046053959762 V. | -0.096156 percent. | ±0.1 percent. |
+| C-2. | 2.094121552509 V. | -0.075425 percent. | ±0.1 percent. |
+| C-3. | 4.191404469947 V. | +0.038458 percent. | ±0.1 percent. |
+| C-4. | 8.379586329380 V. | No absolute-voltage target. | Not specified. |
+
+All three midpoint halvings meet their bound. Section 7-2's ordered high and
+low screw adjustments follow this baseline, before 7-3 and the joint checks.
+
 ## Confirmation after D38
 
 The code is `1db0644e9bd5d7b4ea98e327cbb2ef94dd43acdf`, including D38's
