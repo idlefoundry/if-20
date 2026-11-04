@@ -199,6 +199,12 @@ The command uses `REQUIRE_NGSPICE=1 cargo test --offline --workspace` followed
 by `-- --skip` for each exact name. This ordinary suite result is separate
 from the slow re-derivation that is still running.
 
+The first VCO1 high/low pair uses VR1 at 0.16177672336273563 and VR2 at
+0.09122110073417655. Its C-1 is 130.755158614 Hz (-0.762790 cents), and its
+C-4 is 1046.056430757 Hz (-0.737697 cents). Both endpoints meet ±2 cents at
+these provisional positions. VCO2, the keyboard procedure and all four Cs
+still have to be checked before a confirming unchanged pass or adoption.
+
 ## Confirmation after D38
 
 The code is `1db0644e9bd5d7b4ea98e327cbb2ef94dd43acdf`, including D38's
