@@ -4,6 +4,10 @@
     {
       "experiment": "A:f664ddfb95c0fbf8b85df76de26dacef3f207613cd798fc3f17ae5023354d006",
       "passes": true
+    },
+    {
+      "experiment": "comparison:L3e-against-preliminary-control-200k",
+      "passes": true
     }
   ],
   "reset_reason": "D54 identifies the old breakpoint mechanism; the new audit starts with A."
