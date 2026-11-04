@@ -46,3 +46,6 @@ The prior interrupted attempt and its termination marker remain retained separat
 The two named patch tests are not run because of their correct load guard.
 The prescribed workspace command skips exactly those two tests and runs later binaries.
 The patch code and its guard remain unchanged under the lead's explicit instruction.
+The corrected VCO2 C-1 note completes at 0.3899234374421 s and passes both start guards.
+Its midpoint output is 146.762548065 Hz over 26 cycles, with 0.001464 percent spread.
+This validates the accepted endpoint correction natively; the fresh failure count stays zero.

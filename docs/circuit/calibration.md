@@ -146,6 +146,28 @@ The complete workspace suite has not passed on the final code. Compact
 evidence is in [calibration-2-evidence.json](../work/calibration-2-evidence.json),
 and the worker's report is [calibration-2-report.md](../work/calibration-2-report.md).
 
+### Lead-authorized resumption on 2026-11-04
+
+The lead accepts the identified endpoint correction in `3a54846` and permits
+the interrupted VCO2 C-1 note to run again, with a fresh stop-rule count.
+The two patch tests' load guard is correct and remains unchanged. The resumed
+workspace command skips exactly those two named tests, which are not run
+because of the load guard, so that every later test binary can run.
+
+The corrected VCO2 C-1 note completes at exactly 0.3899234374421 s and passes
+both start guards. Its mixer output is 146.762548065 Hz at midpoints over
+26 complete cycles, with 0.001464 percent period spread. The previous-note
+VCO1 period deviation and adjacent-cycle change are 0.001287 and 0.001530
+percent; VCO2's are 0.004454 and 0.004001 percent. Every spread remains below
+the unchanged 0.1 percent bound. Thus the accepted endpoint correction is
+now validated natively. The original failed and interrupted records remain
+retained, and no screw has yet been adjusted at this checkpoint.
+
+The resumed procedure uses the existing complete caches. Its log is
+`target/calibration-2-rederive-resume.log`; the workspace log is
+`target/calibration-2-workspace-resume.log`. Evidence for the corrected note
+is in [calibration-2-resume-evidence.json](../work/calibration-2-resume-evidence.json).
+
 ## Confirmation after D38
 
 The code is `1db0644e9bd5d7b4ea98e327cbb2ef94dd43acdf`, including D38's
