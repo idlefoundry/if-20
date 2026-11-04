@@ -321,7 +321,7 @@ nine fractional decimal places); the complete native vectors remain cached.
 | Candidate | C-1 error | C-2 error | C-3 error | C-4 error | Three halving errors, percent | Acceptance |
 |---|---|---|---|---|---|---|
 | First joint candidate, historical. | -2.057938 cents. | +0.819072 cents. | +1.730437 cents. | -0.895789 cents. | -0.072647, -0.063680, +0.044326. | Rejected at C-1. |
-| Second proposal, further candidate 1. | Pending. | +0.984217 cents. | +1.817955 cents. | -0.848551 cents. | Pending. | Pending C-1 and halves. |
+| Second proposal, further candidate 1. | -1.739418 cents. | +0.984217 cents. | +1.817955 cents. | -0.848551 cents. | Pending. | Pending halves. |
 
 ## Confirmation after D38
 

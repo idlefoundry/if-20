@@ -1,6 +1,6 @@
 {
   "machine": "omarchy",
-  "status": "Further native VCO1 candidate 1: C-2, C-3 and C-4 within bounds; C-1 and halves pending",
+  "status": "Further native VCO1 candidate 1: all four Cs meet 2 cents; halving measurements pending",
   "authorization": {
     "at_utc": "2026-11-04T22:02:56.208060+00:00",
     "machine": "omarchy",
@@ -491,6 +491,72 @@
         "execution_cpu_limit_seconds": 0
       },
       "cache_directory": "target/calibration-2/cache/b2e51e81a846f72d7541c4092857ab07edc5327efd9944054eccd571a58035b2"
+    }
+  ],
+  "candidate_1_pitch": [
+    {
+      "key": 0,
+      "target_hz": 130.8127826502993,
+      "frequency": {
+        "hz": 130.6814175196384,
+        "cycles": 23,
+        "period_spread": 5.751015224486622e-06,
+        "swing_volts": 1.5793040169128654,
+        "window_seconds": [
+          0.21023278163189116,
+          0.38623332123840126
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": -1.7394175935380134
+    },
+    {
+      "key": 12,
+      "target_hz": 261.6255653005986,
+      "frequency": {
+        "hz": 261.77434328865667,
+        "cycles": 23,
+        "period_spread": 7.736360651766638e-06,
+        "swing_volts": 1.57932266693045,
+        "window_seconds": [
+          0.1820166463072037,
+          0.26987858002863824
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": 0.9842169300684855
+    },
+    {
+      "key": 24,
+      "target_hz": 523.2511306011972,
+      "frequency": {
+        "hz": 523.80088089252,
+        "cycles": 23,
+        "period_spread": 9.618358079110934e-06,
+        "swing_volts": 1.57939784406134,
+        "window_seconds": [
+          0.18162573806710072,
+          0.22553555349316418
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": 1.8179545998324054
+    },
+    {
+      "key": 36,
+      "target_hz": 1046.5022612023945,
+      "frequency": {
+        "hz": 1045.9894516696108,
+        "cycles": 23,
+        "period_spread": 2.3611536420831136e-05,
+        "swing_volts": 1.5794241535249651,
+        "window_seconds": [
+          0.18067464995506496,
+          0.20266339942408432
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": -0.8485513573634537
     }
   ]
 }
