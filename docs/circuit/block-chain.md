@@ -184,10 +184,37 @@ Ngspice holds the first and last means outside those knot times. The named test
 checks exact linear means, boundary coverage and invalid input rejection.
 The original zero-offset writer is unchanged.
 
-The offset L3q cure completes 0.3 s. The conditional ladder and chosen-setting
-proofs are in progress; this section records no chosen setting yet. Exact
-commands and completed evidence are in
-`docs/work/filters-l3-evidence/offset`, with a compact
+The offset L3q cure completes 0.3 s, and every prescribed ladder rung completes
+and passes against L3e on both `hp_out` and `lp_out`. L3e uses reltol 1e-4,
+trtol 1 and a 0.25 us maximum step. The cure supplies L3q without another run.
+
+| Rung against L3e | reltol | trtol | Maximum step, us | Worst period error, ppm | Worst harmonic error, dB | Worst residual, dB |
+| --- | --- | --- | --- | --- | --- | --- |
+| L1 | 0.001 | 7 | 2 | 0.002677364 | 0.000689591 | -86.970032 |
+| L3 | 0.0001 | 1 | 2 | 0.001441976 | 0.000520198 | -89.761113 |
+| L3h | 0.0001 | 1 | 1 | 0.001441976 | 0.000520198 | -89.761113 |
+| L3q | 0.0001 | 1 | 0.5 | 0.001249438 | 0.000346248 | -93.044023 |
+| L5 | 1e-05 | 1 | 0.5 | 0.000715351 | 0.000229551 | -97.018842 |
+| L6 | 1e-06 | 1 | 0.5 | 0.000706987 | 0.000064283 | -102.356869 |
+
+The preliminary grids also pass at L3e. Each row reports the largest error
+across both outputs and all ten measured harmonics. The targets are 58 ppm,
+0.1 dB and -55 dB; a more negative residual is better. Native periods use
+rising mid-swing crossings over 0.130014 to 0.185014 s. Harmonics and the
+DC-removed, period-aligned residual use twenty cycles from 0.130014 s through
+the existing 96 kHz audio conversion. Envelope timing remains measured at the
+upstream generators; these results make no filter-output envelope timing claim.
+
+| L3e grid comparison | Worst period error, ppm | Worst harmonic error, dB | Worst residual, dB |
+| --- | --- | --- | --- |
+| 100/200 kHz control, fixed 1 MHz audio | 0.000111386 | 0.000007988 | -115.899006 |
+| 1/2 MHz audio, fixed 100 kHz control | 0.004413711 | 0.000791041 | -72.654600 |
+
+L1 passes its own 1 us half step, with worst period error 0.000000000 ppm,
+harmonic error 0.000000000 dB and residual -197.140586 dB. Its chosen-setting
+grid proofs are in progress; no final setting is qualified yet. These results cover the 0.3 s single-VCO fixture, not the whole
+1.570014 s default note. Exact commands, full logs, hashes, and separate child
+CPU and wall counters are in `docs/work/filters-l3-evidence/offset`, with a compact
 [worker report](../work/filters-l3-report.md). This continuation uses
 `cargo run -p ms20-lab --example filters_l3` and the evidence directory's
 `study.py`; the generic `block-chain-uniform` command still uses the historical
