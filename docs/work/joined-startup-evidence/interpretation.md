@@ -82,9 +82,10 @@ sections; both use reltol 1e-3, trtol 7 and a 2 us maximum step rather than L3's
 The earlier pitch-actual record failed at 0.578063 ms naming J23. It uses L3
 and the same key timing, but pre-D55 trims and only the native first pitch-input
 stages, rather than both complete oscillators/ring/mixer. Its retained record
-also shows transient fallback and tiny final accepted steps. Its original raw
-and executable deck are not present in the task's authorised caches, so their
-terminal histories and exact deck identity cannot be newly checked here. Nearby
+and log show transient fallback and tiny final accepted steps. This checkout
+lacks its recorded cache/dc4368c783118e43a1082a3aa6b5fe556c4a151a629f5eb3ac8d80841c57c9e8
+raw/deck. This audit uses the compact record/log without reverifying its native
+terminal histories or exact executable-deck identity. Nearby
 failure times and a different trouble label cannot establish a common cause.
 
 ## Proposed next action, requiring a separate brief
@@ -100,3 +101,10 @@ solver instrumentation; another accepted-state save cannot supply those facts.
 No follow-up was launched and no correction is proposed as established.
 D62 remains failed; readiness, cuts, matched comparison, full note and audio
 acceptance remain open. No new audio or listening-page change was made.
+
+The frozen pre-run protocol's manual section 13.5.85 citation is a numbering
+error: Save is section 13.5.70 in the cached manual, alongside .save in 11.6.1.
+Its save syntax and observation plan remain unchanged. The first offline parser
+attempt rejected ngspice's v(@device[voltage])/i(@device[current]) spelling;
+the parser now canonicalises those wrappers and requires all 42 device fields.
+The same rawfile was analysed; no transient was repeated for that parser repair.

@@ -10,6 +10,6 @@ test_retained_partial_trace_never_passes_completion (__main__.Checks.test_retain
 test_tool_gate_rejects_missing_and_wrong_tool (__main__.Checks.test_tool_gate_rejects_missing_and_wrong_tool) ... ok
 
 ----------------------------------------------------------------------
-Ran 10 tests in 0.024s
+Ran 10 tests in 0.026s
 
 OK
