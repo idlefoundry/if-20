@@ -1,0 +1,104 @@
+{
+  "machine": "omarchy",
+  "scope": "Written-deck input audit only; it does not assert that the ongoing final audio run has completed.",
+  "grid_pairs": [
+    {
+      "first": "L3e",
+      "second": "preliminary-control-200k",
+      "changed_sources": [
+        "to_vcf",
+        "eg2_vcf"
+      ],
+      "fixed_source_sha256": {
+        "mixed": "1e46459a4505a2b5780bfd1a073deb1f4fa2253de9e93fe89b97ff9d9507b895"
+      },
+      "identical_bytes_outside_changed_sources_sha256": "3465de2f4d3b9d05fe3a74c9e99b882d44f85fb644845677ed58b2fc8354bbf2",
+      "solver": {
+        "method": "Gear",
+        "reltol": 0.0001,
+        "trtol": 1.0,
+        "maximum_step_seconds": 2.5e-07
+      },
+      "control_offset_seconds": 2.5e-07,
+      "first_executable_deck_sha256": "26e6d2ed257934565f9bf37faeabe5fed0d19dc235e377c7506ffc6b53e1eef5",
+      "second_executable_deck_sha256": "d8151fba80afe8a38b0e97f5c7fa808db83086132a5bcefd289854b860e14b0d"
+    },
+    {
+      "first": "L3e",
+      "second": "preliminary-audio-2MHz",
+      "changed_sources": [
+        "mixed"
+      ],
+      "fixed_source_sha256": {
+        "to_vcf": "a108e289f7a0589655f4886719751538aefcb298df8ea9e42dcf537646810a84",
+        "eg2_vcf": "e01a8add0503cb52f3f9dad660a2f0f2fb49d715482c6ad73504f7e717e01372"
+      },
+      "identical_bytes_outside_changed_sources_sha256": "b095f9af899bf7d03016d92c1872a1beccf02a3069f2af0df52ce796f2944167",
+      "solver": {
+        "method": "Gear",
+        "reltol": 0.0001,
+        "trtol": 1.0,
+        "maximum_step_seconds": 2.5e-07
+      },
+      "control_offset_seconds": 2.5e-07,
+      "first_executable_deck_sha256": "26e6d2ed257934565f9bf37faeabe5fed0d19dc235e377c7506ffc6b53e1eef5",
+      "second_executable_deck_sha256": "b6ec3d32febf586ae9f06c0c3619e4d61bbf6b5d13c0ec85e0d1164af6e14c59"
+    },
+    {
+      "first": "L1",
+      "second": "chosen-control-200k",
+      "changed_sources": [
+        "to_vcf",
+        "eg2_vcf"
+      ],
+      "fixed_source_sha256": {
+        "mixed": "1e46459a4505a2b5780bfd1a073deb1f4fa2253de9e93fe89b97ff9d9507b895"
+      },
+      "identical_bytes_outside_changed_sources_sha256": "e42e5d7e3112bfc733377fcf1d1a4ae854a07b3f568c6fc9d46cc001f018583e",
+      "solver": {
+        "method": "Gear",
+        "reltol": 0.001,
+        "trtol": 7.0,
+        "maximum_step_seconds": 2e-06
+      },
+      "control_offset_seconds": 2.5e-07,
+      "first_executable_deck_sha256": "4f4a00a7ef73582653a6092b2706a6bbb2cb88a34b4c01b3f8c880142c42dc4f",
+      "second_executable_deck_sha256": "64731faa4106d375daa3bc2fb4ff76223d957ae4a1e541f753995d85f55a22bd"
+    },
+    {
+      "first": "L1",
+      "second": "chosen-audio-2MHz",
+      "changed_sources": [
+        "mixed"
+      ],
+      "fixed_source_sha256": {
+        "to_vcf": "a108e289f7a0589655f4886719751538aefcb298df8ea9e42dcf537646810a84",
+        "eg2_vcf": "e01a8add0503cb52f3f9dad660a2f0f2fb49d715482c6ad73504f7e717e01372"
+      },
+      "identical_bytes_outside_changed_sources_sha256": "c827029f0c1202dafa2f2ebc9599fc70868d69baee1eeaffa3721ec032d516c9",
+      "solver": {
+        "method": "Gear",
+        "reltol": 0.001,
+        "trtol": 7.0,
+        "maximum_step_seconds": 2e-06
+      },
+      "control_offset_seconds": 2.5e-07,
+      "first_executable_deck_sha256": "4f4a00a7ef73582653a6092b2706a6bbb2cb88a34b4c01b3f8c880142c42dc4f",
+      "second_executable_deck_sha256": "fd4eab9fe1a17991012484732dfd1a9dc7534efa26e1cbf479a7557d1b704079"
+    }
+  ],
+  "half_step": {
+    "first": "L1",
+    "second": "half-L1",
+    "fixed_source_sha256": {
+      "mixed": "1e46459a4505a2b5780bfd1a073deb1f4fa2253de9e93fe89b97ff9d9507b895",
+      "to_vcf": "a108e289f7a0589655f4886719751538aefcb298df8ea9e42dcf537646810a84",
+      "eg2_vcf": "e01a8add0503cb52f3f9dad660a2f0f2fb49d715482c6ad73504f7e717e01372"
+    },
+    "identical_body_sha256": "49df33347252eef2d07cd64e022f1e27f5f9b48a391b7decc7715c2c7813b268",
+    "maximum_steps_seconds": [
+      2e-06,
+      1e-06
+    ]
+  }
+}
