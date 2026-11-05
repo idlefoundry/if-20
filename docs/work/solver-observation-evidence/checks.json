@@ -102,12 +102,27 @@
       "child_system_cpu_seconds": 0.017559,
       "log": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7/docs/work/solver-observation-evidence/patch-scope-tests.log",
       "log_sha256": "1b979a66014d5380da97f3b07e09cfa1925a803c06950b7e01e31a2f607ec0d2"
+    },
+    "analysis-tests": {
+      "argv": [
+        "/usr/bin/python3",
+        "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7/docs/work/solver-observation-evidence/analyse.py",
+        "test"
+      ],
+      "cwd": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7",
+      "exit_code": 0,
+      "wall_seconds": 0.06813759985379875,
+      "child_user_cpu_seconds": 0.051565,
+      "child_system_cpu_seconds": 0.015857,
+      "log": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7/docs/work/solver-observation-evidence/analysis-tests.log",
+      "log_sha256": "aa62e40d65531e78908de792220386e3270ab13042d7947e71387a45048659a7"
     }
   },
   "status": "passed",
   "script_source_sha256": {
     "research.py": "32920851216bc7daa19b9b34e16cde91d1843cece72cdbfe87ff2d376a489a04",
     "make_patch.py": "56b7b45ee3e2c17134981710014584864c00adf771960281056fa4f46bb8b00f",
-    "checks.py": "b214c0a58cb7d799faca19470dd345aec8b09f45ea216f16fd5d74e7684adc3e"
+    "checks.py": "b214c0a58cb7d799faca19470dd345aec8b09f45ea216f16fd5d74e7684adc3e",
+    "analyse.py": "7edb9e4f86c14c51dc6723f8e1bee414c062008daefa2b99e810c3cb4e83d05a"
   }
 }
