@@ -85,6 +85,8 @@ def raw(path, minimum_end=0.0, wanted=(), keep_all=False):
         width = int(re.search(r'No\. Variables:\s*(\d+)', header)[1])
         names = [line.split()[1].lower() for line in header.split('Variables:\n')[1].splitlines()
                  if line.strip()]
+        # The native writer wraps voltage/current device asks in v()/i().
+        names = [n[2:-1] if re.fullmatch(r'[vi]\(@.+\)', n) else n for n in names]
         require(len(names) == width and len(set(names)) == width, 'invalid variable inventory')
         require(names[0] == 'time' and set(wanted) <= set(names), 'missing native vectors')
         row = struct.Struct('<' + str(width) + 'd')
@@ -139,6 +141,11 @@ def operating_path(log):
 
 def file_hashes(work):
     return {n: digest(work / n) for n in ('circuit.cir', 'ngspice.log', 'plot0.raw')}
+
+
+def reserve(work, allowance):
+    work.mkdir()  # Exclusive creation consumes the allowance, including an interrupted attempt.
+    save(work / 'allowance.json', allowance)
 
 
 def audit_retained():
@@ -196,8 +203,7 @@ def once():
     observed = instrument(deck)
     unchanged(deck, observed)
     work = CACHE / 'one-diagnostic'
-    work.mkdir()  # Exclusive directory creation consumes the allowance before starting anything.
-    save(work / 'allowance.json', {'status': 'consumed; no retry authorised',
+    reserve(work, {'status': 'consumed; no retry authorised',
          'protocol_sha256': digest(protocol), 'source_commit': subprocess.check_output(
              ['git', 'rev-parse', 'HEAD'], cwd=REPO, text=True).strip()})
     (work / 'circuit.cir').write_text(observed)
@@ -264,6 +270,12 @@ def analyse():
             'last_50_us_ranges': {p: [min(r[names.index(f'@{device}[{p}]')] for r in local),
                                       max(r[names.index(f'@{device}[{p}]')] for r in local)]
                                   for p in PARAMETERS}}
+        for boundary in (0.0, 1.0):
+            result['event_checks'][device][f'junction_crossings_at_{boundary}_V'] = {
+                p: [[a[0], b[0]] for a, b in zip(rows, rows[1:])
+                    if (a[names.index(f'@{device}[{p}]')] - boundary) *
+                       (b[names.index(f'@{device}[{p}]')] - boundary) < 0]
+                for p in ('vgs', 'vgd')}
     for node in ('mg_schmitt_plus', 'mg_square_drive', 'mg_inverted_square',
                  'keyboard_key_detect', 'keyboard_key_edge_collector', 'keyboard_key_hold_gate'):
         i = names.index(f'v({node})')
@@ -271,12 +283,58 @@ def analyse():
             [a[0], b[0]] for a, b in zip(rows, rows[1:]) if a[i] * b[i] < 0.0],
             'last_50_us_range': [min(r[i] for r in rows if r[0] >= rows[-1][0] - 50e-6),
                                 max(r[i] for r in rows if r[0] >= rows[-1][0] - 50e-6)]}
+    # Deep-cutoff Q17: ggd = gmin + a0*Cgd. Infer the scale of the Gear
+    # charge products, not any unrecorded rejected iterate or integration order.
+    precision = []
+    for r in rows[-32:]:
+        at = lambda p: r[names.index(f'@j_mg_q17[{p}]')]
+        cap = 6.3686733e-12 / math.sqrt(1 - at('vgd') / 2.0)
+        a0 = (at('ggd') - 1e-12) / cap
+        product = a0 * at('qgd')
+        precision.append({'seconds': r[0], 'Cgd_F': cap, 'a0_per_second': a0,
+                          'a0_times_Qgd_A': product, 'product_ulp_A': math.ulp(product),
+                          'saved_charge_current_A': at('cqgd')})
+    result['cutoff_charge_arithmetic'] = {'basis':
+        'jfetload.c:415-427,455-459; niinteg.c:43-67. ggd includes a0*Cgd. '
+        'The ulp of one charge product is an arithmetic scale, not an error bound.',
+        'last_32_accepted': precision}
+    # Retain the diagnostic quantities in git; the full 431-column raw stays in CACHE.
+    selected = lambda n: n in old_names or n.startswith('@') or n.startswith('v(mg_') or (
+        n.startswith('v(keyboard_') and not re.fullmatch(r'v\(keyboard_key\d+\)', n))
+    for field in ('initial', 'final'):
+        summary[field] = {n: v for n, v in summary[field].items() if selected(n)}
+    summary['last_32_accepted'] = [{n: v for n, v in s.items() if selected(n)}
+                                   for s in summary['last_32_accepted']]
+    summary['nearest_states'] = {t: {n: v for n, v in s.items() if selected(n)}
+                                  for t, s in summary['nearest_states'].items()}
     save(ROOT / 'observation.json', result)
     print(json.dumps({'complete': result['complete_0_3_seconds'], 'points': summary['points'],
                       'end': summary['reached_seconds'], 'observer_comparison': comparison}))
 
 
 class Checks(unittest.TestCase):
+    def test_consumed_allowance_cannot_be_reserved_twice(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory) / 'one'
+            reserve(work, {'status': 'consumed'})
+            with self.assertRaises(FileExistsError):
+                reserve(work, {'status': 'retry'})
+            self.assertEqual(read(work / 'allowance.json')['status'], 'consumed')
+
+    def test_observation_preserves_original_states_and_remains_incomplete(self):
+        result = read(ROOT / 'observation.json')
+        self.assertFalse(result['complete_0_3_seconds'])
+        self.assertTrue(result['observer_comparison']['same_accepted_times'])
+        self.assertTrue(all(x == 0 for x in
+            result['observer_comparison']['maximum_absolute_difference'].values()))
+        self.assertEqual(result['raw']['points'], 680)
+        for device in DEVICES:
+            self.assertFalse(any(t['to_seconds'] > result['raw']['reached_seconds'] - 50e-6
+                for t in result['event_checks'][device]['region_transitions']))
+        self.assertEqual(result['event_checks']['j_mg_q17']['final_region'], 'inverse:cutoff')
+        self.assertFalse(result['event_checks']['mg_schmitt_plus']['zero_crossing_intervals'])
+
     def test_logged_initialization_path_is_not_inferred_from_exit_status(self):
         self.assertEqual(operating_path((ORIGINAL / 'ngspice.log').read_text()), 'transient fallback')
 
@@ -322,6 +380,9 @@ class Checks(unittest.TestCase):
     def test_retained_partial_trace_never_passes_completion(self):
         with self.assertRaises(ValueError):
             raw(ORIGINAL / 'plot0.raw', minimum_end=0.3)
+
+    def test_instrumented_native_vectors_include_every_requested_device_state(self):
+        raw(CACHE / 'one-diagnostic/plot0.raw', wanted=OBSERVATIONS[1:])
 
 
 if __name__ == '__main__':
