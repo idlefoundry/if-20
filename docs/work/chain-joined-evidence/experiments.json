@@ -1,0 +1,12 @@
+{
+  "stop": {
+    "case": "joined-L3",
+    "reason": "RuntimeError('recorded collapse or invalid run; stop at this group')"
+  },
+  "events": [
+    {
+      "case": "joined-L3",
+      "passes": false
+    }
+  ]
+}
