@@ -1,0 +1,9 @@
+   Compiling ms20-lab v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-a021d8d8/crates/ms20-lab)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.30s
+     Running unittests examples/cmos_qualification.rs (/home/idlewile/.cache/ms20-target-cmos-qualification/debug/examples/cmos_qualification-e89cf6569909aa19)
+
+running 1 test
+test tests::candidate_changes_only_source_anchored_kp_and_cin_and_preserves_six_devices ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

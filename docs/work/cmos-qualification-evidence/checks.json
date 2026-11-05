@@ -1,0 +1,57 @@
+{
+  "machine": "omarchy",
+  "target": "/home/idlewile/.cache/ms20-target-cmos-qualification",
+  "priority": "nice 19, ionice -c3, CARGO_BUILD_JOBS=4",
+  "checks": [
+    {
+      "command": "cargo fmt --all -- --check",
+      "exit_code": 0,
+      "log": "fmt.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "command": "cargo clippy --offline --workspace --all-targets -- -D warnings",
+      "exit_code": 0,
+      "log": "clippy.log",
+      "log_sha256": "256d5931aca35dc6473a6f3da168956bbced4e5b7d29f28bb3291c4542c3c591"
+    },
+    {
+      "command": "REQUIRE_NGSPICE=1 MS20_CHAIN_SHARE_SLOTS=1 cargo test --offline --workspace --no-fail-fast -- --skip every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start --skip retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs --skip cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool",
+      "exit_code": 0,
+      "log": "workspace-tests.log",
+      "passed": 168,
+      "ignored": 1,
+      "filtered": 3,
+      "log_sha256": "d53bdce5228688cc84ec9f07f0e69a67fc4b13b337997b96405819908ccd96d6"
+    },
+    {
+      "command": "cargo test --offline -p ms20-lab --example cmos_qualification",
+      "exit_code": 0,
+      "log": "example.log",
+      "passed": 1,
+      "log_sha256": "a345406e7e01b702107d5711353b377955b5ca86fdd7afa3d6d0ab9d91d31118"
+    },
+    {
+      "command": "python3 scripts/qualify-cmos.py test",
+      "exit_code": 0,
+      "log": "python-tests.log",
+      "passed": 11,
+      "log_sha256": "967a381dc24f491aa6423077fe0a934d98ad3e76fe414593306ecf6bb5f1249f"
+    }
+  ],
+  "qualification": {
+    "baseline": false,
+    "candidate1": false,
+    "candidate_sets": 1,
+    "joined_runs": 0
+  },
+  "reviewed_inputs_sha256": {
+    "AGENTS.md": "d8ccadd0c8b5dc9f883298b489b8ea6799ae0574dfe45054cb6a8a4b46645643",
+    "docs/brief.md": "d3b166c6de4c2b933a08354e397768336d14f32a50006c0412db6264a13cfbda",
+    "docs/work/cmos-qualification.md": "a7ab7632ab6cea962cf4d4b7680606c678046edf52e9b93b17f57777668849b2",
+    "docs/work/motorola-source-sheets-report.md": "f4c3afe333024a22ccd3e8619e0fd7d88a0c2a32ed93b403a1f43d828d686013",
+    "docs/work/eg2-cmos-review-report.md": "ccfeb3c0502c913ad739d71ae662d643dc1fc14c70d0be52bc4ec5a8d4b5990e",
+    "docs/work/eg2-cmos-review-evidence/lead-addendum.md": "374c094b091224dc7a0896dca1c8df56ba6e72195f3a786bcc6a859175b63ac3",
+    "docs/work/eg2-node-qualification-report.md": "4d3c511eb1c1c2131b8e857926d9ff21e018f385196df6bc1b884f160f7ad7b7"
+  }
+}
