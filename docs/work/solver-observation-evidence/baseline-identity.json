@@ -1,0 +1,36 @@
+{
+  "exact_match": true,
+  "first_mismatching_row": null,
+  "stock_counters": {
+    "Total iterations": 11296,
+    "Transient iterations": 7866,
+    "Circuit Equations": 559,
+    "Circuit original non-zeroes": 2105,
+    "Circuit fill-in non-zeroes": 754,
+    "Transient timepoints": 863,
+    "Accepted timepoints": 680,
+    "Rejected timepoints": 325,
+    "Transient iterations for the last time point": 505,
+    "failure": "doAnalyses: TRAN:  Timestep too small; time = 0.000578052, timestep = 2.5e-18: trouble with j2sk30ao-instance j_mg_q17",
+    "initialization": "transient fallback"
+  },
+  "research_counters": {
+    "Total iterations": 11296,
+    "Transient iterations": 7866,
+    "Circuit Equations": 559,
+    "Circuit original non-zeroes": 2105,
+    "Circuit fill-in non-zeroes": 754,
+    "Transient timepoints": 863,
+    "Accepted timepoints": 680,
+    "Rejected timepoints": 325,
+    "Transient iterations for the last time point": 505,
+    "failure": "doAnalyses: TRAN:  Timestep too small; time = 0.000578052, timestep = 2.5e-18: trouble with j2sk30ao-instance j_mg_q17",
+    "initialization": "transient fallback"
+  },
+  "points": 680,
+  "voltage_vectors": 29,
+  "stock_final_seconds": 0.0005780519028110536,
+  "research_final_seconds": 0.0005780519028110536,
+  "all_values_finite": true,
+  "complete_0_3_seconds": false
+}

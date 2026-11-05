@@ -1,0 +1,113 @@
+{
+  "machine": "omarchy",
+  "profile": "debug",
+  "nice": 19,
+  "source_commit": "2c795b40fe9725cf367df1b4ff6cd58caa4f65bf",
+  "environment": {
+    "CARGO_TARGET_DIR": "/home/idlewile/.cache/ms20-target-solver-observation",
+    "CARGO_BUILD_JOBS": "4",
+    "REQUIRE_NGSPICE": "1",
+    "MS20_CHAIN_SHARE_SLOTS": "1",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "NGSPICE": "unset; stock simulator",
+  "exclusions": [
+    "every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start",
+    "retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs",
+    "cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool"
+  ],
+  "commands": {
+    "fmt": {
+      "argv": [
+        "cargo",
+        "fmt",
+        "--all",
+        "--",
+        "--check"
+      ],
+      "cwd": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7",
+      "exit_code": 0,
+      "wall_seconds": 0.2361854740884155,
+      "child_user_cpu_seconds": 0.20160699999999998,
+      "child_system_cpu_seconds": 0.035027,
+      "log": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7/docs/work/solver-observation-evidence/fmt.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "clippy": {
+      "argv": [
+        "cargo",
+        "clippy",
+        "--offline",
+        "--workspace",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "cwd": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7",
+      "exit_code": 0,
+      "wall_seconds": 5.877418115967885,
+      "child_user_cpu_seconds": 13.675057,
+      "child_system_cpu_seconds": 2.5949999999999998,
+      "log": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7/docs/work/solver-observation-evidence/clippy.log",
+      "log_sha256": "22563ae6d39b6b3ba40482a451908ade0c7b514df72b3cc19e941096582eefaa"
+    },
+    "workspace-tests": {
+      "argv": [
+        "cargo",
+        "test",
+        "--offline",
+        "--workspace",
+        "--no-fail-fast",
+        "--",
+        "--skip",
+        "every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start",
+        "--skip",
+        "retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs",
+        "--skip",
+        "cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool"
+      ],
+      "cwd": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7",
+      "exit_code": 0,
+      "wall_seconds": 222.45756366103888,
+      "child_user_cpu_seconds": 344.249327,
+      "child_system_cpu_seconds": 14.196717999999999,
+      "log": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7/docs/work/solver-observation-evidence/workspace-tests.log",
+      "log_sha256": "69bacb517a61ad0ae638f205c6faa8ae6979ba844fba6ed789981c9ce3b83865"
+    },
+    "script-tests": {
+      "argv": [
+        "/usr/bin/python3",
+        "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7/docs/work/solver-observation-evidence/research.py",
+        "test"
+      ],
+      "cwd": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7",
+      "exit_code": 0,
+      "wall_seconds": 0.17742124595679343,
+      "child_user_cpu_seconds": 0.111034,
+      "child_system_cpu_seconds": 0.023660999999999998,
+      "log": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7/docs/work/solver-observation-evidence/script-tests.log",
+      "log_sha256": "0aa5474e579e99cd4b5ebe022c14eecc99dc70bfb9892bd9b92d723501cef974"
+    },
+    "patch-scope-tests": {
+      "argv": [
+        "/usr/bin/python3",
+        "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7/docs/work/solver-observation-evidence/make_patch.py",
+        "test"
+      ],
+      "cwd": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7",
+      "exit_code": 0,
+      "wall_seconds": 0.14006579713895917,
+      "child_user_cpu_seconds": 0.093614,
+      "child_system_cpu_seconds": 0.017559,
+      "log": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7/docs/work/solver-observation-evidence/patch-scope-tests.log",
+      "log_sha256": "1b979a66014d5380da97f3b07e09cfa1925a803c06950b7e01e31a2f607ec0d2"
+    }
+  },
+  "status": "passed",
+  "script_source_sha256": {
+    "research.py": "32920851216bc7daa19b9b34e16cde91d1843cece72cdbfe87ff2d376a489a04",
+    "make_patch.py": "56b7b45ee3e2c17134981710014584864c00adf771960281056fa4f46bb8b00f",
+    "checks.py": "b214c0a58cb7d799faca19470dd345aec8b09f45ea216f16fd5d74e7684adc3e"
+  }
+}

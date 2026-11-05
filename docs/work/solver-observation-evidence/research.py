@@ -109,6 +109,17 @@ def build(label):
     if label == 'logging':
         subprocess.run(['patch', '-p1', '--batch', '-i', str(HERE / 'logging.patch')],
                        cwd=root / 'source', check=True)
+        import make_patch
+        original, observed = make_patch.scope()
+        expected_hashes = dict(provenance['original_source_files'])
+        for name, text in observed.items():
+            require((root / 'source' / name).read_text() == text, 'applied observation mismatch ' + name)
+            expected_hashes[name] = hashlib.sha256(text.encode()).hexdigest()
+        require(source_hashes(root / 'source') == expected_hashes, 'unexpected research source change')
+        provenance['observation_scope'] = {'original_bytes_restore_exactly': True,
+            'changed_files': {name: {'original': hashlib.sha256(original[name].encode()).hexdigest(),
+                'observed': expected_hashes[name]} for name in observed},
+            'patch_sha256': digest(HERE / 'logging.patch')}
     work = root / 'build'
     work.mkdir()
     env = environment()
@@ -241,6 +252,25 @@ class Tests(unittest.TestCase):
             path.mkdir()
             with self.assertRaises(FileExistsError):
                 path.mkdir()
+
+    def test_identity_gate_rejects_mismatched_vector_deck_and_counter(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            for name in ('circuit.cir', 'plot0.raw', 'ngspice.log'):
+                shutil.copyfile(ORIGINAL / name, work / name)
+            data = (work / 'plot0.raw').read_bytes()
+            offset = data.index(b'Binary:\n') + len(b'Binary:\n') + 8
+            value = struct.unpack('<d', data[offset:offset + 8])[0]
+            (work / 'plot0.raw').write_bytes(data[:offset] + struct.pack('<d', value + 1) + data[offset + 8:])
+            self.assertFalse(identity(work)['exact_match'])
+            shutil.copyfile(ORIGINAL / 'plot0.raw', work / 'plot0.raw')
+            (work / 'ngspice.log').write_text((ORIGINAL / 'ngspice.log').read_text().replace(
+                'Accepted timepoints = 680', 'Accepted timepoints = 679'))
+            self.assertFalse(identity(work)['exact_match'])
+            (work / 'circuit.cir').write_text('changed deck')
+            with self.assertRaisesRegex(ValueError, 'deck mismatch'):
+                identity(work)
 
 
 if __name__ == '__main__':
