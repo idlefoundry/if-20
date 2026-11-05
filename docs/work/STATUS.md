@@ -24,12 +24,13 @@ Updated 2026-11-04.
 | convergence-3 (`docs/work/convergence-3.md`) | `w/convergence-3` (on the remote, not merged) | (removed) | (done) | `01a11806-23b2-73a3-aecc-ac83b58b9557` | D42 option 1 failed: 18 of 28 runs collapse with the stray capacitance; report and evidence in main (D45) |
 | block-chain (`docs/work/block-chain.md`) | `w/block-chain` (not merged) | `~/Code/ms20-circuit-w-block-chain` | (stopped) | `01a1183e-c3fd-7ca2-b6e2-ba786e02c2ea` | Stopped 2026-10-07 23:31 on the stuck rule: control grid and mixer pass under D47; the filters collapse at tight tolerance (the 2 MHz grid member, L3h and L3q, naming the high-pass and low-pass Q4), no cause found. Output, VCA cuts and the chain's WAV not run |
 | recordings (`docs/work/recordings.md`) | `w/recordings` (merged 16:20) | `~/Code/ms20-circuit-w-recordings` | (done) | `01a117b3-23d5-7562-9f14-9d74940c7159` | 16 WAVs measured, ready for the comparison (D44) |
-| korg35-devices (`docs/work/korg35-devices.md`) | `w/korg35-devices` (from `w/block-chain`, not merged) | `~/.t3/worktrees/ms20-circuit/t3-c90ede71` | (done) | see below | Done 2026-11-04: both cards from their sheets (ranks L5 and M5 proposed), the 2SK94's 1 ohm contacts, every other netlist byte-identical (named test). The four filter cases collapse at the same times as before (62.62, 62.85, 125.03, 250.01 ms, all naming the high-pass Q4), so the cards are not the cause. The fourteen patch gates' recorded deck hashes now need regenerating (load-gated) |
+| korg35-devices (`docs/work/korg35-devices.md`) | `w/korg35-devices` (from `w/block-chain`, merged; its last commits to follow) | `~/.t3/worktrees/ms20-circuit/t3-c90ede71` | (done) | see below | Done 2026-11-04: both cards from their sheets (ranks L5 and M5 proposed), the 2SK94's 1 ohm contacts, every other netlist byte-identical (named test). The four filter cases collapse at the same times as before (62.62, 62.85, 125.03, 250.01 ms, all naming the high-pass Q4), so the cards are not the cause. The fourteen patch gates' recorded deck hashes now need regenerating (load-gated) |
 | calibration-2 (`docs/work/calibration-2.md`) | `w/calibration-2` (from `w/block-chain`, not merged) | `~/.t3/worktrees/ms20-circuit/t3-ebc5ceed` | (paused) | see below | 7-3 and 7-2 converged, Trims::FACTORY adopted (522af7f), 32 scale checks recorded (D55). Released 21:36 after the MC-79 lead's timing-lock window; running the re-deriving test and its workspace check |
 | filter-time (`docs/work/filter-time.md`) | `w/filter-time` (from `w/korg35-devices`, not merged) | `~/.t3/worktrees/ms20-circuit/t3-626945ee` | (done) | see below | Done: the delayed L3q still collapsed at 125.03 ms; the collapse follows the clock (D51) |
 | dyadic-grid (`docs/work/dyadic-grid.md`) | `w/dyadic-grid` (from `w/filter-time`, not merged) | `~/.t3/worktrees/ms20-circuit/t3-c5fa5f7a` | (done) | see below | Done: dyadic L3q collapsed at 180.29 ms, naming the high-pass Q4 (D52) |
 | ngspice-mechanism (`docs/work/ngspice-mechanism.md`) | `w/ngspice-mechanism` (from `main`, not merged) | T3 delegate worktree | (done) | see below | Done: the mechanism in ngspice's PWL breakpoint arithmetic, predicted to the bit by an emulator and reproduced by synthetic decks (D54) |
 | filters-l3 (`docs/work/filters-l3.md`) | `w/filters-l3` (merged locally) | `~/.t3/worktrees/ms20-circuit/t3-ea8c8df4` | (done) | see below | Done: the cure holds; the filters qualify at L1 on the 0.3 s fixture (D56) |
+| chain-note (`docs/work/chain-note.md`) | `w/chain-note` (from `main`) | T3 delegate worktree | (T3 task) | see below | Started 2026-11-04 22:05: L1's half step at 0.5 us, the output group, the default note as a chain on D55's trims, the chain against the whole voice at L1, the note's WAV (the first preview) |
 | calibration (`docs/work/calibration.md`) | `w/calibration` (merged) | `~/Code/ms20-circuit-w-calibration` | (done) | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | Superseded by calibration-2 (D48) |
 
 T3 delegate tasks (2026-11-04, Codex GPT-6.1 Sol, extra high, each in its own T3 worktree):
@@ -39,6 +40,7 @@ T3 delegate tasks (2026-11-04, Codex GPT-6.1 Sol, extra high, each in its own T3
 - dyadic-grid: `node:delegated-task:command%3Amcp%3A4b176b27-d0fe-472f-b12d-ac2d3189ed28%3Adelegate-task%3Aa7549b44-4e94-45fb-bb86-c77bad01ce3a`
 - ngspice-mechanism: `node:delegated-task:command%3Amcp%3Ab2145889-89bd-4f23-99e5-35cf27454a3c%3Adelegate-task%3A01ffade8-bc7d-41fa-a25e-91ec068e4bc1`
 - filters-l3: `node:delegated-task:command%3Amcp%3Ab2145889-89bd-4f23-99e5-35cf27454a3c%3Adelegate-task%3A4bcb5c22-1f1a-41f3-a659-db83f472960d`
+- chain-note: `node:delegated-task:command%3Amcp%3A7ca88efc-72a0-4253-b34d-d1976da4e54a%3Adelegate-task%3Ade40669b-1ef9-4df7-971a-aae52d713aff`
 
 omarchy rebooted at 11:58 on 2026-10-07 (not this project's doing); workers' units do not survive a reboot.
 From 2026-11-04 workers run as T3 delegate tasks (Codex, GPT-6.1 Sol, extra high), each in its own
@@ -95,9 +97,6 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
   `w/ngspice-mechanism`. On `main`: fmt and clippy pass, and `REQUIRE_NGSPICE=1 cargo test
   --workspace` passes 168 tests with one ignored and the three patch tests skipped by name (two
   load-gated, one with deck hashes stale after D49 and D55).
-- Next task after that: the output stage and the VCA cuts, with L1's half-step run at 0.5 us
-  (below the 1 us knot spacing, D56), then the whole default note through the chain and its WAV:
-  the first preview for the owner.
 
 - The fourteen manual patch gates regenerated on the new cards and trims (D49, D55), when the
   load allows.
