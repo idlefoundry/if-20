@@ -1,0 +1,28 @@
+{
+  "machine": "omarchy",
+  "new_transient_simulations": 0,
+  "source_record": "docs/work/chain-note-evidence/whole-L1.json",
+  "source_readiness_passes": false,
+  "validated_reference": false,
+  "debug_examples_passed": 19,
+  "artifact_tests_passed": 1,
+  "fmt": "passed",
+  "clippy": "passed --workspace --all-targets -- -D warnings",
+  "workspace_library_tests": "Retained worker checks pass 168 tests with one ignored and three authorized exclusions; no library or Cargo source was modified by the diagnostic exporter.",
+  "io_class": 3,
+  "nice": 19,
+  "cargo_build_jobs": 4,
+  "cargo_target_dir": "/home/idlewile/.cache/ms20-target-lead-diagnostic-listening",
+  "commands": [
+    "cargo test --offline --workspace --examples",
+    "cargo clippy --offline --workspace --all-targets -- -D warnings",
+    "cargo fmt --all -- --check",
+    "python -m unittest discover -s docs/work/diagnostic-listening-evidence -p test_*.py -v"
+  ],
+  "source_sha256": "1bb18c5bdd6d31df7908a13ffbe4fd561bc570e6469f23de7c753e6ab135d59d",
+  "logs": {
+    "examples.log": "960733b99faddd0e5594314aa5cd49dee4b16b0b0a2314ca095655ff313dbd2e",
+    "clippy.log": "e7e6503edec8550ab0a13ffac05e16d187f4dd5923f07d32f779ee0d86914925",
+    "wav-tests.log": "67c64a10c64363b52574471d0f8fadfca2480e272dc2d8a61b492175e0a87b08"
+  }
+}

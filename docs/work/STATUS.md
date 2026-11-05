@@ -30,7 +30,7 @@ Updated 2026-11-05.
 | dyadic-grid (`docs/work/dyadic-grid.md`) | `w/dyadic-grid` (from `w/filter-time`, not merged) | `~/.t3/worktrees/ms20-circuit/t3-c5fa5f7a` | (done) | see below | Done: dyadic L3q collapsed at 180.29 ms, naming the high-pass Q4 (D52) |
 | ngspice-mechanism (`docs/work/ngspice-mechanism.md`) | `w/ngspice-mechanism` (from `main`, not merged) | T3 delegate worktree | (done) | see below | Done: the mechanism in ngspice's PWL breakpoint arithmetic, predicted to the bit by an emulator and reproduced by synthetic decks (D54) |
 | filters-l3 (`docs/work/filters-l3.md`) | `w/filters-l3` (merged locally) | `~/.t3/worktrees/ms20-circuit/t3-ea8c8df4` | (done) | see below | Done: the cure holds; the filters qualify at L1 on the 0.3 s fixture (D56) |
-| chain-joined (`docs/work/chain-joined.md`) | T3 checkout branch | T3 worktree | (starting) | D61 | Joined-versus-split local control/oscillator fixture at existing L3; at most three diagnostic cases. No full render in this task. |
+| chain-joined (`docs/work/chain-joined.md`) | `t3/joined-split-control-fixture` (merged through `97b7b2e`) | `~/.t3/worktrees/ms20-circuit/t3-320052e4` | (done; stopped) | D62 | One native case: joined L3 collapsed at 0.578052 ms before readiness, naming MG Q17 without isolating cause. Other cases not launched. No cut acceptance; no further native run commissioned. |
 | chain-comparison (`docs/work/chain-comparison.md`) | `t3/chain-chain-comparison` (merged through `81abe0f`) | `~/.t3/worktrees/ms20-circuit/t3-c0597949` | (done) | D60 | Reviewed: different initialization paths; no replay defect. L3 histories pass readiness and periods, residual still fails. Four authorized cases completed; electrical-cut attribution unresolved. |
 | chain-note (`docs/work/chain-note.md`) | `w/chain-note` (merged through `c5dcec1`) | `~/.t3/worktrees/ms20-circuit/t3-fb85af63` | (done; stopped per brief) | see below | Reviewed 2026-11-05: filter 0.5 us refinement passes; output qualifies at L1 with active refinement and both grids. Default-note control L1 and oscillators L3 complete. Required all-L1 VCO-period comparison fails; startup states and reset jitter prevent attributing it to an electrical cut. Filter run intentionally stopped, no complete chain or WAV (D58). |
 | calibration (`docs/work/calibration.md`) | `w/calibration` (merged) | `~/Code/ms20-circuit-w-calibration` | (done) | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | Superseded by calibration-2 (D48) |
@@ -58,6 +58,10 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Accepted
 
+- D62/D63, 2026-11-05: the joined-fixture stop is retained. The earlier completed whole-L1
+  diagnostic is now available to hear, with a 96 kHz float raw file, a listening copy and
+  source/failure metadata. Its export launches no transient and grants no reference pass.
+  The 19 debug example tests, WAV artifact test, formatting and all-target Clippy pass.
 - `w/chain-note` through `c5dcec1`, reviewed and merged 2026-11-05: the filter
   refinement and output qualification pass (D58). The default-note comparison failed,
   and no preview WAV was produced. Retained source and check-log hashes match; the worker's
@@ -101,6 +105,13 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
   its note (320 CPU s per second), D28 to D31; `w/jfet` (merged 05:31): D32.
 
 ## Next
+
+- **D62:** the joined fixture collapsed before readiness; its brief is closed at the
+  recorded stop. No new native diagnostic or qualified full-note render is running.
+- **D63:** the retained whole-L1 single-VCO listening diagnostic is exported under
+  `preview/diagnostic-single-vco/`, with failed readiness and accuracy explicitly retained.
+  The raw and listening WAVs total 1,180,916 bytes. The default two-VCO chain
+  qualification remains blocked.
 
 - **D60/D61:** the bounded comparison is reviewed; the offline analytic phase gate passes.
   `docs/work/chain-joined.md` supplies the next local acceptance fixture. No measurement

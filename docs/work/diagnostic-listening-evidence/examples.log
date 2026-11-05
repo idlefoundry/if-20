@@ -1,0 +1,63 @@
+   Compiling ms20-lab v0.1.0 (/home/idlewile/Code/ms20-circuit-lead-diagnostic-listening/crates/ms20-lab)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.43s
+     Running unittests examples/alignment_audit.rs (/home/idlewile/.cache/ms20-target-lead-diagnostic-listening/debug/examples/alignment_audit-03493955371ae0f7)
+
+running 1 test
+test tests::converter_and_alignment_preserve_known_periodic_shapes_across_phase ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.04s
+
+     Running unittests examples/chain_joined.rs (/home/idlewile/.cache/ms20-target-lead-diagnostic-listening/debug/examples/chain_joined-00ed0a01b22e543b)
+
+running 4 tests
+test tests::steady_period_gate_rejects_unstable_nan_short_and_missing_native_data ... ok
+test tests::control_fixture_is_the_unchanged_group_and_native_readiness_rejects_bad_vectors ... ok
+test tests::joined_inventory_is_exactly_both_native_groups_and_all_drawn_external_loads ... ok
+test tests::split_preserves_the_oscillator_inventory_and_only_offsets_the_accepted_control_replay ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running unittests examples/chain_note.rs (/home/idlewile/.cache/ms20-target-lead-diagnostic-listening/debug/examples/chain_note-78f152f37b9ae0dd)
+
+running 5 tests
+test tests::the_full_note_keeps_the_d40_steady_window_and_actual_generator_key_off_separate ... ok
+test tests::the_default_and_single_vco_notes_have_identical_control_decks_for_cache_reuse ... ok
+test tests::whole_voice_column_metadata_includes_panel_normals_from_every_save_statement ... ok
+test tests::output_harmonics_use_the_drive_period_without_weakening_the_oscillator_amplitude_guard ... ok
+test tests::every_written_output_and_local_cut_replay_keeps_control_knots_away_from_audio ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.01s
+
+     Running unittests examples/diagnostic_wav.rs (/home/idlewile/.cache/ms20-target-lead-diagnostic-listening/debug/examples/diagnostic_wav-77cec98e52da4dd9)
+
+running 1 test
+test tests::diagnostic_listening_keeps_length_fades_and_rejects_nan_or_short_audio ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests examples/dyadic_grid.rs (/home/idlewile/.cache/ms20-target-lead-diagnostic-listening/debug/examples/dyadic_grid-cc80174b4aa6d739)
+
+running 3 tests
+test tests::dyadic_preparation_rejects_nonfinite_short_and_changed_native_endpoints ... ok
+test tests::dyadic_replay_keeps_centered_interval_means_and_endpoint_hold ... ok
+test tests::written_dyadic_knots_and_differences_are_exact_across_clock_boundaries ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running unittests examples/filters_l3.rs (/home/idlewile/.cache/ms20-target-lead-diagnostic-listening/debug/examples/filters_l3-12652421f085fb3f)
+
+running 2 tests
+test tests::offset_interval_means_cover_the_native_window_and_reject_invalid_inputs ... ok
+test tests::written_offset_decks_keep_every_control_knot_more_than_one_picosecond_from_audio ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.35s
+
+     Running unittests examples/start_comparison.rs (/home/idlewile/.cache/ms20-target-lead-diagnostic-listening/debug/examples/start_comparison-0bea317076cb1f8b)
+
+running 3 tests
+test tests::native_operating_point_rejects_nan_short_missing_and_nonzero_initial_time ... ok
+test tests::operating_point_parser_requires_finite_complete_data_and_classifies_recovered_paths ... ok
+test tests::only_the_requested_section_and_start_changes_distinguish_the_three_decks ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
