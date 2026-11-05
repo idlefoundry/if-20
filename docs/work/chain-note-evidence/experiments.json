@@ -12,6 +12,18 @@
     {
       "experiment": "output-L3e-against-output-preliminary-audio-Output",
       "passes": true
+    },
+    {
+      "experiment": "output-L1-against-output-L3e-Output",
+      "passes": true
+    },
+    {
+      "experiment": "output-L3-against-output-L3e-Output",
+      "passes": true
+    },
+    {
+      "experiment": "output-L3h-against-output-L3e-Output",
+      "passes": true
     }
   ]
 }
