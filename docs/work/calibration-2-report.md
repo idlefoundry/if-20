@@ -95,3 +95,5 @@ All 32 scale checks complete steadily: 31 are inside 10 cents; the lowest 32-foo
 D37 treats that as a finding; no other scale enters the adjustment solve and no claim of insufficient travel is made.
 Trims::FACTORY now stores the verified pitch positions, preserving the historical filter trims; 7-4 remains not run.
 The obsolete compiled stored-Factory check was replaced for recompilation after native derivation passed; the adopted-build test awaits lock free.
+During the requested pause, the lock-free retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs test fails on old deck hashes after the Factory update.
+Patch code, guard and evidence are untouched; regeneration of that separate evidence belongs to the lead.

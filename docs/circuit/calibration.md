@@ -422,6 +422,17 @@ The lead then requested a pause for another project to hold
 does not count against the limits. The stored-trim ignored test and final
 workspace simulations wait for the lead's explicit "lock free" message.
 
+A lock-free check during the requested pause finds a handoff blocker:
+`retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs`
+fails its deck-hash comparison after the factory update. `gate_deck` uses
+`voice::Setup::default()`, which now contains the new pitch trims. This test
+renders decks and compares records; it invokes no ngspice and takes no
+timing lock. The retained patch evidence is therefore stale for the changed
+decks. Patch code, its load guard and the evidence are untouched. Regenerating
+that separate evidence belongs to the lead when the patch workflow is allowed.
+This targeted failure is separate from the final workspace command, which
+remains deferred during the lock pause.
+
 ## Confirmation after D38
 
 The code is `1db0644e9bd5d7b4ea98e327cbb2ef94dd43acdf`, including D38's

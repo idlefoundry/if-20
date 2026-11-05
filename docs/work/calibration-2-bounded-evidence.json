@@ -1596,5 +1596,23 @@
     "profile": "debug",
     "log": "target/calibration-2-factory-static.log",
     "includes": "A denied resumption also preserves its retained measurement log."
+  },
+  "retained_patch_fixture_check": {
+    "source_commit": "522af7f",
+    "test": "retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs",
+    "command": "cargo test --offline -p ms20-lab --test patches retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs -- --exact",
+    "exit_code": 101,
+    "counts": {
+      "passed": 0,
+      "failed": 1,
+      "filtered_out": 11
+    },
+    "timing_lock": "not acquired; this test only renders decks and compares retained records",
+    "ngspice": "not invoked",
+    "failure": "The retained gate deck hash differs after adoption of the new Factory positions. gate_deck uses voice::Setup::default(), including Trims::FACTORY.",
+    "first_retained_hash": "240d4b35975c5f9300fbde917ab1f943a8e41285387c3723362cd289ab341e00",
+    "first_current_hash": "7f6c8459a247358c238d21984cb3122366c733ac3ccc3024455dbc1e0331f16b",
+    "patch_code_guard_and_evidence": "unchanged",
+    "log": "target/calibration-2-factory-retained-decks.log"
   }
 }
