@@ -185,6 +185,11 @@ capacitance. These are generic charge approximations, not qualified floating-nod
 behaviour. The named tests below do not cover the IC22 pins 5/9 series stack,
 its cutoff admittance, body effect or transient charge in the transfer region.
 The source review and retained-state addendum are in `docs/work/eg2-cmos-review-evidence/`.
+A subsequent frozen-bias qualification of IC22 pins 5/9 measures about 6 pS
+conductance and zero 1 MHz equivalent capacitance at the accepted bias just before
+the first Newton-rejected attempt. Both channels have zero gm/gds. This qualifies
+that local card measurement only; it supplies no real-chip charge value or fix
+(`docs/work/eg2-node-qualification-report.md`, D72).
 
 | Card | Data-sheet anchors | Named test |
 |---|---|---|

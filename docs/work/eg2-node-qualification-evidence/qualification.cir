@@ -1,0 +1,73 @@
+EG2 shared-node frozen-bias qualification, not a reference
+.temp 25
+.options method=gear maxord=2 reltol=1e-4 trtol=1
+.model CD4007_N NMOS (LEVEL=1 VTO=1.5e0 KP=3.6e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4007_N2 NMOS (LEVEL=1 VTO=1.5e0 KP=7.2e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4007_P PMOS (LEVEL=1 VTO=-1.5e0 KP=3.6e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4007_PROTECT D (IS=1e-14 N=1 RS=10 CJO=0 TNOM=25)
+.subckt CD4007 p1 p2 p3 p4 p5 p6 vn p8 p9 p10 p11 p12 p13 vp
+Rp3 p3 g2 1e3
+Dp3hi p3 vp CD4007_PROTECT
+Dp3lo vn p3 CD4007_PROTECT
+Cp3 g2 vn 1e-11
+Rp3leak g2 vn 1e12
+Rp6 p6 g1 1e3
+Dp6hi p6 vp CD4007_PROTECT
+Dp6lo vn p6 CD4007_PROTECT
+Cp6 g1 vn 1e-11
+Rp6leak g1 vn 1e12
+Rp10 p10 g3 1e3
+Dp10hi p10 vp CD4007_PROTECT
+Dp10lo vn p10 CD4007_PROTECT
+Cp10 g3 vn 1e-11
+Rp10leak g3 vn 1e12
+Mp1 p13 g1 vp vp CD4007_P w=1u l=1u
+Mn1 p8 g1 vn vn CD4007_N w=1u l=1u
+Mp2 p1 g2 p2 vp CD4007_P w=1u l=1u
+Mn2 p5 g2 p4 vn CD4007_N w=1u l=1u
+Mp3 p12 g3 p11 vp CD4007_P w=1u l=1u
+Mn3 p12 g3 p9 vn CD4007_N w=1u l=1u
+Dp1hi p1 vp CD4007_PROTECT
+Dp1lo vn p1 CD4007_PROTECT
+Dp2hi p2 vp CD4007_PROTECT
+Dp2lo vn p2 CD4007_PROTECT
+Dp4hi p4 vp CD4007_PROTECT
+Dp4lo vn p4 CD4007_PROTECT
+Dp5hi p5 vp CD4007_PROTECT
+Dp5lo vn p5 CD4007_PROTECT
+Dp8hi p8 vp CD4007_PROTECT
+Dp8lo vn p8 CD4007_PROTECT
+Dp9hi p9 vp CD4007_PROTECT
+Dp9lo vn p9 CD4007_PROTECT
+Dp11hi p11 vp CD4007_PROTECT
+Dp11lo vn p11 CD4007_PROTECT
+Dp12hi p12 vp CD4007_PROTECT
+Dp12lo vn p12 CD4007_PROTECT
+Dp13hi p13 vp CD4007_PROTECT
+Dp13lo vn p13 CD4007_PROTECT
+.ends CD4007
+X_dut vp vp decay_gate decay_source shared hold_logic 0 release_sink shared attack_gate attack_terminal env vp vp CD4007
+Vbias0 vp 0 DC 1.49999999999849987e+01 AC 0
+Vbias1 decay_gate 0 DC 1.60570191476051810e-01 AC 0
+Vbias2 decay_source 0 DC 4.92756809538511398e+00 AC 0
+Vport shared 0 DC 3.33109234962551204e+00 AC 1
+Vbias4 hold_logic 0 DC 1.21231687084001560e+01 AC 0
+Vbias5 release_sink 0 DC 5.30979476682721829e-01 AC 0
+Vbias6 attack_gate 0 DC 2.07991681047499455e+00 AC 0
+Vbias7 attack_terminal 0 DC 7.84319176564206355e+00 AC 0
+Vbias8 env 0 DC 5.31178010641845222e-01 AC 0
+Vbias9 x_dut.g1 0 DC 1.20967845357400332e+01 AC 0
+Vbias10 x_dut.g2 0 DC 1.65509847450758057e-01 AC 0
+Vbias11 x_dut.g3 0 DC 1.97139670040209447e+00 AC 0
+.save all i(vport) @m.x_dut.mn2[gm] @m.x_dut.mn2[gds] @m.x_dut.mn2[gmbs] @m.x_dut.mn2[vgs] @m.x_dut.mn2[vds] @m.x_dut.mn2[vbs] @m.x_dut.mn2[von] @m.x_dut.mn2[cgs] @m.x_dut.mn2[cgd] @m.x_dut.mn2[cgb] @m.x_dut.mn2[cbd] @m.x_dut.mn2[cbs] @m.x_dut.mn3[gm] @m.x_dut.mn3[gds] @m.x_dut.mn3[gmbs] @m.x_dut.mn3[vgs] @m.x_dut.mn3[vds] @m.x_dut.mn3[vbs] @m.x_dut.mn3[von] @m.x_dut.mn3[cgs] @m.x_dut.mn3[cgd] @m.x_dut.mn3[cgb] @m.x_dut.mn3[cbd] @m.x_dut.mn3[cbs]
+.control
+set filetype=binary
+set noaskquit
+op
+write op.raw all
+ac lin 1 1MEG 1MEG
+write ac.raw all
+rusage all
+quit
+.endc
+.end

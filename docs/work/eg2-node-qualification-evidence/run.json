@@ -1,0 +1,23 @@
+{
+  "command": [
+    "/home/idlewile/Code/ms20-circuit-lead-eg2-node-qualification/scripts/ngspice.sh",
+    "-b",
+    "-o",
+    "ngspice.log",
+    "circuit.cir"
+  ],
+  "returncode": 0,
+  "machine": "omarchy",
+  "tool": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Sep 28 19:09:49 UTC 2026\n******\n",
+  "wall_seconds": 0.020703396061435342,
+  "child_cpu_seconds": 0.013858000000000002,
+  "status": "completed frozen-bias qualification; no reference acceptance",
+  "sha256": {
+    "circuit.cir": "25a89c275d88985877aae41c6edac8547fb52561fe3fc369b26c507ef06e038b",
+    "allowance.json": "89b9911252fec92a84f5cb12975f79f92cc3462c18132c1e4f686fae7fbb4494",
+    "ngspice.log": "83bb9c1aa2bf36e4e031e3223ce1cd5d115385e6fdec13046d6b7860a5b6a602",
+    "op.raw": "59fdb0b1716674f2e828bdb21dff6a7266e973a34258930b4d7b66d82e02c2d7",
+    "ac.raw": "90081eb70d0f01aba336cc28c8cb93cbc30e412cc3deb96ef71ef0dc37c78957",
+    "console.log": "789763b753d471bc8812b18b6e62ddf39eb560722c63dee1b108e1f10b7832e6"
+  }
+}

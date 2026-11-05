@@ -1,0 +1,23 @@
+{
+  "machine": "omarchy",
+  "stock_simulator": true,
+  "new_native_invocations": 1,
+  "analyses": [
+    "OP",
+    "AC at 1 MHz"
+  ],
+  "transients": 0,
+  "unit_tests_passed": 4,
+  "fmt": "passed",
+  "scope": "Python-only fixture/analysis and documentation. No Rust, library, model or Cargo source changed. No extra stock workspace simulations run for this qualification.",
+  "source_sha256": "5547f1535a6b20bafeed0c3c00a23f6ff98e86f803044b2a6c65fbdc68402232",
+  "hashes": {
+    "protocol.md": "406cbe67b51ec47f1d0e3ea0c5447ab343a5e63dafc6cce6bd79458f8133e95b",
+    "fixture.json": "5771ebe7fbc15913884841a9aa4da0bd724d4afb9cc3fe2b692ef02814e53dec",
+    "run.json": "44acc8f26347aeba15366469c9355d9403b7d0aa7333a8364f27f78fb955892a",
+    "measurement.json": "1561369f242b01e68cb05cdc5578febca3ca695118c8f7ba7586a8e80d0963ea",
+    "tests.log": "9d654695c0a90577e252109954dd749137ace81d33f39cf1a31990e7f48cf31d",
+    "qualification.cir": "25a89c275d88985877aae41c6edac8547fb52561fe3fc369b26c507ef06e038b",
+    "ngspice.log": "83bb9c1aa2bf36e4e031e3223ce1cd5d115385e6fdec13046d6b7860a5b6a602"
+  }
+}

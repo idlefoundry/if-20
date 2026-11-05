@@ -1,0 +1,139 @@
+{
+  "validated_reference": false,
+  "hypothesis": "Weak shared-node termination in the unchanged current card",
+  "conductance_siemens": 6.000033803132965e-12,
+  "susceptance_siemens": -0.0,
+  "signed_equivalent_capacitance_farads": -0.0,
+  "falsification_bounds": {
+    "conductance_siemens": 1e-09,
+    "capacitance_farads": 1e-13
+  },
+  "hypothesis_falsified": false,
+  "channels": {
+    "mn2": {
+      "gm": {
+        "op": 0.0,
+        "ac_real": 0.0,
+        "ac_imag": 0.0
+      },
+      "gds": {
+        "op": 0.0,
+        "ac_real": 0.0,
+        "ac_imag": 0.0
+      },
+      "gmbs": {
+        "op": 0.0,
+        "ac_real": 0.0,
+        "ac_imag": 0.0
+      },
+      "vgs": {
+        "op": -4.762058247934356,
+        "ac_real": -4.762058247934356,
+        "ac_imag": 0.0
+      },
+      "vds": {
+        "op": -1.596475745759602,
+        "ac_real": -1.596475745759602,
+        "ac_imag": 0.0
+      },
+      "vbs": {
+        "op": -4.927568095385114,
+        "ac_real": -4.927568095385114,
+        "ac_imag": 0.0
+      },
+      "von": {
+        "op": 1.5,
+        "ac_real": 1.5,
+        "ac_imag": 0.0
+      },
+      "cgs": {
+        "op": 0.0,
+        "ac_real": 0.0,
+        "ac_imag": 0.0
+      },
+      "cgd": {
+        "op": 0.0,
+        "ac_real": 0.0,
+        "ac_imag": 0.0
+      },
+      "cgb": {
+        "op": 3.453143799689999e-16,
+        "ac_real": 3.453143799689999e-16,
+        "ac_imag": 0.0
+      },
+      "cbd": {
+        "op": 0.0,
+        "ac_real": 0.0,
+        "ac_imag": 0.0
+      },
+      "cbs": {
+        "op": 0.0,
+        "ac_real": 0.0,
+        "ac_imag": 0.0
+      }
+    },
+    "mn3": {
+      "gm": {
+        "op": 0.0,
+        "ac_real": 0.0,
+        "ac_imag": 0.0
+      },
+      "gds": {
+        "op": 0.0,
+        "ac_real": 0.0,
+        "ac_imag": 0.0
+      },
+      "gmbs": {
+        "op": 0.0,
+        "ac_real": 0.0,
+        "ac_imag": 0.0
+      },
+      "vgs": {
+        "op": -1.3596956492234171,
+        "ac_real": -1.3596956492234171,
+        "ac_imag": 0.0
+      },
+      "vds": {
+        "op": -2.7999143389836667,
+        "ac_real": -2.7999143389836667,
+        "ac_imag": 0.0
+      },
+      "vbs": {
+        "op": -3.331092349625512,
+        "ac_real": -3.331092349625512,
+        "ac_imag": 0.0
+      },
+      "von": {
+        "op": 1.5,
+        "ac_real": 1.5,
+        "ac_imag": 0.0
+      },
+      "cgs": {
+        "op": 0.0,
+        "ac_real": 0.0,
+        "ac_imag": 0.0
+      },
+      "cgd": {
+        "op": 1.8433548424783587e-16,
+        "ac_real": 1.8433548424783587e-16,
+        "ac_imag": 0.0
+      },
+      "cgb": {
+        "op": 3.440557679862307e-17,
+        "ac_real": 3.440557679862307e-17,
+        "ac_imag": 0.0
+      },
+      "cbd": {
+        "op": 0.0,
+        "ac_real": 0.0,
+        "ac_imag": 0.0
+      },
+      "cbs": {
+        "op": 0.0,
+        "ac_real": 0.0,
+        "ac_imag": 0.0
+      }
+    }
+  },
+  "limitation": "Local frozen-bias AC, not the full transient Jacobian or a real-device capacitance measurement. It cannot establish a model correction or reference pass."
+}

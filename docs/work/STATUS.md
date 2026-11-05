@@ -112,6 +112,11 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Next
 
+- **D72:** the single IC22 frozen-bias qualification completed. The current shared-node
+  card measures 6 pS and zero equivalent AC capacitance; H1 is not falsified. No model
+  correction is justified without physical charge evidence. All native allowances are
+  consumed, and no new simulation or download is commissioned.
+
 - **D71:** the owner approved the single stock frozen-bias OP/AC measurement. Its
   protocol and one-invocation ledger are under `eg2-node-qualification-evidence`.
 
@@ -187,4 +192,5 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Waiting on the owner
 
-- Nothing. The single qualification is approved in D71.
+- No pending approval request. D71 is complete; the next physical-data/qualification
+  scope must be made concrete before any source download or new experiment.

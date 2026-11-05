@@ -1,0 +1,27 @@
+{
+  "machine": "omarchy",
+  "source_raw_sha256": "f259df44c244fb8dafc564f6f3829b1c8a6e262891008359cfc216f66a99dec1",
+  "source_time_seconds": 0.0005780464391943401,
+  "source_points": 680,
+  "source_width": 431,
+  "bias_volts": {
+    "vp": 14.999999999984999,
+    "decay_gate": 0.1605701914760518,
+    "decay_source": 4.927568095385114,
+    "shared": 3.331092349625512,
+    "hold_logic": 12.123168708400156,
+    "release_sink": 0.5309794766827218,
+    "attack_gate": 2.0799168104749945,
+    "attack_terminal": 7.8431917656420636,
+    "env": 0.5311780106418452,
+    "x_dut.g1": 12.096784535740033,
+    "x_dut.g2": 0.16550984745075806,
+    "x_dut.g3": 1.9713967004020945
+  },
+  "card_sha256": "a4ac303d7a69717172fbc7981d1affbe91de39fd7d2309e1d01e4eb7686abf50",
+  "executable_deck_sha256": "25a89c275d88985877aae41c6edac8547fb52561fe3fc369b26c507ef06e038b",
+  "test_port": "shared, pins 5 and 9 together",
+  "frequency_hz": 1000000.0,
+  "fixture_conditions": "Every package channel voltage and internal gate voltage is independently frozen. Ideal sources absorb the original history-dependent gate currents; this is a local card measurement, not a new trajectory.",
+  "admittance_sign": "Y = -I(Vport) / V(shared), positive current enters the DUT."
+}

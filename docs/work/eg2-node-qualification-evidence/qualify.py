@@ -150,15 +150,49 @@ class QualificationTests(unittest.TestCase):
         for plot,bias in [({}, {'a':2.}),({'v(a)':complex(3,0)},{'a':2.}),({'v(a)':complex(float('nan'),0)},{'a':2.}),({'v(a)':complex(2,0)},{'a':float('inf')})]:
             with self.assertRaises(ValueError): verify_bias(plot,bias)
 
+    def test_retained_fixture_preserves_card_and_only_one_op_and_ac_analysis(self):
+        original=card((OLD/'circuit.cir').read_text())
+        fixture=(CACHE/'circuit.cir').read_text()
+        self.assertEqual(card(fixture),original)
+        self.assertEqual(fixture.count('\nop\n'),1)
+        self.assertEqual(fixture.count('\nac lin 1 1MEG 1MEG\n'),1)
+        self.assertNotIn('\ntran ',fixture)
+        self.assertEqual(fixture.count('Vport shared 0 DC '),1)
+        self.assertIn('shared hold_logic 0 release_sink shared attack_gate',fixture)
+        top=fixture.replace(original,'',1).split('.control')[0].splitlines()[1:]
+        self.assertTrue(all(not line or line.startswith('.') or line[0] in 'VX' for line in top))
+        op,_=read_raw(CACHE/'op.raw')
+        verify_bias(op,json.loads((ROOT/'fixture.json').read_text())['bias_volts'])
+
+    def test_consumed_allowance_and_missing_or_wrong_tool_prevent_another_run(self):
+        from unittest import mock
+        import tempfile
+        with tempfile.TemporaryDirectory() as temp:
+            cache=Path(temp)/'one-case';cache.mkdir()
+            correct=subprocess.CompletedProcess([],0,stdout='ngspice-47',stderr='')
+            with mock.patch(__name__+'.CACHE',cache), mock.patch('subprocess.run',return_value=correct) as run:
+                with self.assertRaises(ValueError): execute()
+                self.assertEqual(run.call_count,1)  # Version query only; never a second analysis.
+            cache=Path(temp)/'absent'
+            for response in [subprocess.CompletedProcess([],0,stdout='ngspice-46',stderr=''),None]:
+                with mock.patch(__name__+'.CACHE',cache):
+                    kwargs={'return_value':response} if response else {'side_effect':FileNotFoundError('missing tool')}
+                    with mock.patch('subprocess.run',**kwargs):
+                        with self.assertRaises((ValueError,FileNotFoundError)): execute()
+                    self.assertFalse(cache.exists())
+
     def test_stock_raw_parser_rejects_short_nonfinite_and_duplicate_data(self):
         import tempfile
         header=b'Flags: real\nNo. Variables: 1\nNo. Points: 1\nVariables:\n0 v(a) voltage\nBinary:\n'
         with tempfile.TemporaryDirectory() as temp:
             path=Path(temp)/'op.raw';path.write_bytes(header+struct.pack('<d',2.))
             self.assertEqual(read_raw(path)[0]['v(a)'],complex(2,0))
-            for data in [header,header+struct.pack('<d',float('nan')),header+struct.pack('<dd',2.,3.)]:
+            for data in [header,header+struct.pack('<d',float('nan')),header+struct.pack('<d',float('inf')),header+struct.pack('<dd',2.,3.),header.replace(b'Variables: 1',b'Variables: 2').replace(b'Binary:',b'1 v(a) voltage\nBinary:')+struct.pack('<dd',2.,3.)]:
                 path.write_bytes(data)
                 with self.assertRaises(ValueError): read_raw(path)
+            complex_header=header.replace(b'Flags: real',b'Flags: complex')
+            path.write_bytes(complex_header+struct.pack('<dd',2.,3.))
+            self.assertEqual(read_raw(path),({'v(a)':complex(2,3)},True))
 
 
 if __name__=='__main__':
