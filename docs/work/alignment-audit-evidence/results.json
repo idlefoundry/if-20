@@ -1,0 +1,79 @@
+{
+  "kind": "offline analytic waveform witness; no circuit simulation",
+  "frequency_hz": 523.8,
+  "phase_shift_seconds": 3.854166666666667e-6,
+  "native_step_seconds": 5e-7,
+  "window_seconds": [
+    0.130014,
+    0.185014
+  ],
+  "target_db": -55.0,
+  "results": [
+    {
+      "stage": "alignment_only",
+      "reference_measured_hz": 523.8,
+      "candidate_measured_hz": 523.8,
+      "harmonics": 1,
+      "highest_hz": 523.8,
+      "residual_db": -138.48837571764284,
+      "passes": true,
+      "alignment_scale": 1.0,
+      "offset_seconds": 0.001905271451282403
+    },
+    {
+      "stage": "converter_and_alignment",
+      "reference_measured_hz": 523.7999999999846,
+      "candidate_measured_hz": 523.7999999997646,
+      "harmonics": 1,
+      "highest_hz": 523.8,
+      "residual_db": -138.40120018236362,
+      "passes": true,
+      "alignment_scale": 1.00000000000042,
+      "offset_seconds": 0.0019052714516670784
+    },
+    {
+      "stage": "alignment_only",
+      "reference_measured_hz": 523.8,
+      "candidate_measured_hz": 523.8,
+      "harmonics": 10,
+      "highest_hz": 5238.0,
+      "residual_db": -133.10363325901358,
+      "passes": true,
+      "alignment_scale": 1.0,
+      "offset_seconds": 0.0019052714524864294
+    },
+    {
+      "stage": "converter_and_alignment",
+      "reference_measured_hz": 523.7999999999846,
+      "candidate_measured_hz": 523.7999999997646,
+      "harmonics": 10,
+      "highest_hz": 5238.0,
+      "residual_db": -131.84815368186202,
+      "passes": true,
+      "alignment_scale": 1.00000000000042,
+      "offset_seconds": 0.0019052714524872855
+    },
+    {
+      "stage": "alignment_only",
+      "reference_measured_hz": 523.8,
+      "candidate_measured_hz": 523.8,
+      "harmonics": 83,
+      "highest_hz": 43475.399999999994,
+      "residual_db": -104.73229026917905,
+      "passes": true,
+      "alignment_scale": 1.0,
+      "offset_seconds": -0.0019129797877626433
+    },
+    {
+      "stage": "converter_and_alignment",
+      "reference_measured_hz": 523.7999999999846,
+      "candidate_measured_hz": 523.7999999997646,
+      "harmonics": 83,
+      "highest_hz": 43475.399999999994,
+      "residual_db": -104.8301353983578,
+      "passes": true,
+      "alignment_scale": 1.00000000000042,
+      "offset_seconds": -0.0019129797879861867
+    }
+  ]
+}

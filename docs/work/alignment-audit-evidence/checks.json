@@ -1,0 +1,22 @@
+{
+  "machine": "omarchy",
+  "native_simulations_launched": 0,
+  "debug": true,
+  "nice": 19,
+  "cargo_build_jobs": 4,
+  "io_class": 3,
+  "source_sha256": "8626162011b03f39baf1c71ac5463dab6af8851ac453d20b47575db7e9a7b2cd",
+  "named_test": "converter_and_alignment_preserve_known_periodic_shapes_across_phase",
+  "commands": {
+    "witness": "cargo run --offline --example alignment_audit",
+    "test": "REQUIRE_NGSPICE=1 cargo test --offline -p ms20-lab --example alignment_audit",
+    "clippy": "cargo clippy --offline --workspace --all-targets -- -D warnings",
+    "fmt": "cargo fmt --all -- --check"
+  },
+  "outcomes": "All passed; the analytic witness does not validate native circuit waveforms or isolate the unresolved residual.",
+  "hashes": {
+    "results.json": "02219c21b5af603539647e257a37aab583b12ab442e46508643b3f5e73c3c96c",
+    "tests.log": "ecf61850ce19141dfadc75da227e5a997b7fa34de4d9b1ad164bcb03d8476dc8",
+    "clippy.log": "b14025c80619de60e0d4687e620b3b698037a4ee1490ab805495d9373003dfb7"
+  }
+}
