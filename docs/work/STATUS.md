@@ -30,7 +30,7 @@ Updated 2026-11-05.
 | dyadic-grid (`docs/work/dyadic-grid.md`) | `w/dyadic-grid` (from `w/filter-time`, not merged) | `~/.t3/worktrees/ms20-circuit/t3-c5fa5f7a` | (done) | see below | Done: dyadic L3q collapsed at 180.29 ms, naming the high-pass Q4 (D52) |
 | ngspice-mechanism (`docs/work/ngspice-mechanism.md`) | `w/ngspice-mechanism` (from `main`, not merged) | T3 delegate worktree | (done) | see below | Done: the mechanism in ngspice's PWL breakpoint arithmetic, predicted to the bit by an emulator and reproduced by synthetic decks (D54) |
 | filters-l3 (`docs/work/filters-l3.md`) | `w/filters-l3` (merged locally) | `~/.t3/worktrees/ms20-circuit/t3-ea8c8df4` | (done) | see below | Done: the cure holds; the filters qualify at L1 on the 0.3 s fixture (D56) |
-| eg2-cmos-review (`docs/work/eg2-cmos-review.md`) | T3 review branch | T3 worktree | (starting) | D69 | Fresh cross-vendor source review of EG2 CMOS wiring and model assumptions. Cached sources/results only; no builds or transients. |
+| eg2-cmos-review (`docs/work/eg2-cmos-review.md`) | `t3/eg2-cmos-review` (merged through `f8a92de`) | `~/.t3/worktrees/ms20-circuit/t3-cbb32a04` | (done) | D70 | Wiring matches; no sourced correction. Floating-node/charge qualification gap documented. Lead addendum finds both shared-node channel biases below threshold in retained accepted states; no new run. |
 | solver-observation (`docs/work/solver-observation.md`) | `t3/solver-observation-logging` (merged through `ac1cdd4`) | `~/.t3/worktrees/ms20-circuit/t3-58d2fff7` | (done) | D68 | Both runs reproduce stock exactly. EG2 inverter charge truncation precedes IC22 clamp/shared-node Newton failure and Q17 cancellation. Correction remains unproved; the two-run allowance is consumed. |
 | joined-startup (`docs/work/joined-startup.md`) | `t3/joined-startup-audit` (merged through `e113cc2`) | `~/.t3/worktrees/ms20-circuit/t3-ae08b105` | (done; stopped) | D66 | The one diagnostic reproduced every accepted time/voltage. Q17 was already in cutoff; cancellation is observed but the first rejection cause is unknown. Readiness and reference acceptance remain open. Further solver observation awaits owner approval. |
 | chain-joined (`docs/work/chain-joined.md`) | `t3/joined-split-control-fixture` (merged through `97b7b2e`) | `~/.t3/worktrees/ms20-circuit/t3-320052e4` | (done; stopped) | D62 | One native case: joined L3 collapsed at 0.578052 ms before readiness, naming MG Q17 without isolating cause. Other cases not launched. No cut acceptance; no further native run commissioned. |
@@ -112,6 +112,10 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Next
 
+- **D70:** one frozen-bias qualification of the unchanged IC22 shared node is proposed in
+  `docs/work/eg2-node-qualification-proposal.md`. It uses stock ngspice, no transient or
+  model change. The prior research allowance is exhausted; this new check awaits approval.
+
 - **D68/D69:** the matched solver trace locates the path in EG2 but does not justify a
   correction. The fresh offline CMOS/source review is the next step. Both research
   transient allowances are consumed; no additional simulation is commissioned.
@@ -180,4 +184,5 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Waiting on the owner
 
-- Nothing. The owner approved the bounded solver observation in D67.
+- Whether to authorize the single stock operating-point/AC node qualification described
+  in `eg2-node-qualification-proposal.md`. No extra run is authorized by D67.

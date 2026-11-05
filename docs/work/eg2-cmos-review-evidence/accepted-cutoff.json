@@ -1,0 +1,98 @@
+{
+  "method": "Bias inference for the unchanged LEVEL=1 card at TEMP=TNOM=25 C, GAMMA default 0 and VTO 1.5 V; effective NMOS source is the lower-potential channel terminal.",
+  "limitation": "These are accepted node biases, not saved MOS1 device-region flags or rejected iterates. This supports the cutoff hypothesis but does not measure capacitance or establish a correction.",
+  "machine": "omarchy",
+  "new_simulations": 0,
+  "raw_sha256": "f259df44c244fb8dafc564f6f3829b1c8a6e262891008359cfc216f66a99dec1",
+  "raw_points": 680,
+  "raw_variables": 431,
+  "both_off_accepted_samples_after_560us": 61,
+  "first_both_off_seconds": 0.0005775203591028246,
+  "last_both_off_seconds": 0.0005780518561612602,
+  "selected_states": [
+    {
+      "time_seconds": 0.0005609163180599947,
+      "accepted_voltages": {
+        "v(eg2_shared)": 4.927568056062296,
+        "v(eg2_env)": 0.5159903401817818,
+        "v(eg2_decay_source)": 4.9275680607181345,
+        "v(x_eg2_ic22.g2)": 15.00003600190195,
+        "v(x_eg2_ic22.g3)": -0.004535867258199863
+      },
+      "mn2_effective_vgs_volts": 10.072467945839655,
+      "mn3_effective_vgs_volts": -0.5205262074399817,
+      "both_biases_below_card_threshold": false,
+      "threshold_volts": 1.5
+    },
+    {
+      "time_seconds": 0.0005680540739083842,
+      "accepted_voltages": {
+        "v(eg2_shared)": 4.927568056062344,
+        "v(eg2_env)": 0.5224514548073187,
+        "v(eg2_decay_source)": 4.9275680607181735,
+        "v(x_eg2_ic22.g2)": 15.000036133575092,
+        "v(x_eg2_ic22.g3)": -0.0045280067784199095
+      },
+      "mn2_effective_vgs_volts": 10.072468077512749,
+      "mn3_effective_vgs_volts": -0.5269794615857386,
+      "both_biases_below_card_threshold": false,
+      "threshold_volts": 1.5
+    },
+    {
+      "time_seconds": 0.0005773580140450266,
+      "accepted_voltages": {
+        "v(eg2_shared)": 4.927561539259448,
+        "v(eg2_env)": 0.5307674929802689,
+        "v(eg2_decay_source)": 4.927562025798485,
+        "v(x_eg2_ic22.g2)": 13.649789955578987,
+        "v(x_eg2_ic22.g3)": -0.004858298831944566
+      },
+      "mn2_effective_vgs_volts": 8.722228416319538,
+      "mn3_effective_vgs_volts": -0.5356257918122135,
+      "both_biases_below_card_threshold": false,
+      "threshold_volts": 1.5
+    },
+    {
+      "time_seconds": 0.0005775203591028246,
+      "accepted_voltages": {
+        "v(eg2_shared)": 4.570189634809604,
+        "v(eg2_env)": 0.5308909090658819,
+        "v(eg2_decay_source)": 4.92758691466363,
+        "v(x_eg2_ic22.g2)": 6.018194042366132,
+        "v(x_eg2_ic22.g3)": -0.006465581123582361
+      },
+      "mn2_effective_vgs_volts": 1.4480044075565282,
+      "mn3_effective_vgs_volts": -0.5373564901894642,
+      "both_biases_below_card_threshold": true,
+      "threshold_volts": 1.5
+    },
+    {
+      "time_seconds": 0.0005780464391943401,
+      "accepted_voltages": {
+        "v(eg2_shared)": 3.331092349625512,
+        "v(eg2_env)": 0.5311780106418452,
+        "v(eg2_decay_source)": 4.927568095385114,
+        "v(x_eg2_ic22.g2)": 0.16550984745075806,
+        "v(x_eg2_ic22.g3)": 1.9713967004020945
+      },
+      "mn2_effective_vgs_volts": -3.165582502174754,
+      "mn3_effective_vgs_volts": 1.4402186897602491,
+      "both_biases_below_card_threshold": true,
+      "threshold_volts": 1.5
+    },
+    {
+      "time_seconds": 0.0005780519028110536,
+      "accepted_voltages": {
+        "v(eg2_shared)": 0.5566461280243441,
+        "v(eg2_env)": 0.5311793520242496,
+        "v(eg2_decay_source)": 4.927568095385114,
+        "v(x_eg2_ic22.g2)": 0.1628377370926134,
+        "v(x_eg2_ic22.g3)": 2.031551760194957
+      },
+      "mn2_effective_vgs_volts": -0.3938083909317307,
+      "mn3_effective_vgs_volts": 1.5003724081707075,
+      "both_biases_below_card_threshold": false,
+      "threshold_volts": 1.5
+    }
+  ]
+}

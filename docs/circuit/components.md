@@ -178,6 +178,13 @@ capacitors carry the input load. Input protection uses the sheet's rail-diode to
 IS 1e-14 A, N 1, RS 10 ohm and zero junction charge are GS. CD4007's exposed channel pads
 also have rail diodes; their resistance, substrate coupling and charge are unqualified.
 Output and internal-node capacitors 3 pF and 1 TOhm leakage resistors are GS.
+MOS1 GAMMA is left at its default zero, so body effect is absent. Junction
+capacitance parameters and pad-diode CJO are zero in the current card; the
+1 um by 1 um, 100 nm oxide geometry contributes under 1 fF of intrinsic gate
+capacitance. These are generic charge approximations, not qualified floating-node
+behaviour. The named tests below do not cover the IC22 pins 5/9 series stack,
+its cutoff admittance, body effect or transient charge in the transfer region.
+The source review and retained-state addendum are in `docs/work/eg2-cmos-review-evidence/`.
 
 | Card | Data-sheet anchors | Named test |
 |---|---|---|
