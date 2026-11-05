@@ -1,10 +1,8 @@
 # EG2 CMOS review at parent f973f39
 
 Fresh cross-vendor review (Claude Opus 5.5), read-only, on omarchy. No simulator, build,
-test run or download. All four cached sources and the cited ngspice 47 files rehash to
-the manifest, as do the retained D67 trace and history. Evidence, crops, arithmetic and
-line references: `eg2-cmos-review-evidence/`.
-
+test run or download. All four cached sources, the cited ngspice 47 files and the
+retained D67 trace and history rehash correctly. Evidence: `eg2-cmos-review-evidence/`.
 Result: no transcription or model defect is demonstrated. The wiring is faithful; the
 rejecting path runs through regimes the cards were never qualified for.
 
@@ -13,8 +11,7 @@ IC23's pins with the T13 erratum, the rails, the sustain network, gate 6 to `hol
 gate 3 to `decay_gate` and the D28, D29 and D30 orientations agree with page 4 crops,
 the parts list and the proxy pinouts (`eg2.rs:36-180`, `models.rs:158-180`). One gap,
 low severity and off the path: IC22 pin 14 at +15 V is inferred, with no assumption row
-like A23. The netlist's `mn2` is the decay channel (pins 5 and 4), `mn3` the attack-pair
-N-channel (12 and 9), and `dp9lo` the lower clamp on `eg2_shared`.
+like A23. Netlist `mn2` is the decay channel (pins 5/4), `dp9lo` the clamp on `eg2_shared`.
 
 Cards (classification). Pad clamps on the nine channel pins and the 1 kOhm input
 resistor follow CD4007UB figure 1 (data sheet); its 15 to 30 ohm output resistor is
