@@ -335,6 +335,27 @@ class Checks(unittest.TestCase):
         self.assertEqual(result['event_checks']['j_mg_q17']['final_region'], 'inverse:cutoff')
         self.assertFalse(result['event_checks']['mg_schmitt_plus']['zero_crossing_intervals'])
 
+    def test_cutoff_charge_products_reach_a_picamp_arithmetic_floor(self):
+        result = read(ROOT / 'observation.json')
+        tail = result['cutoff_charge_arithmetic']['last_32_accepted']
+        self.assertGreaterEqual(tail[-1]['product_ulp_A'], 1e-12)
+        self.assertEqual(tail[-1]['saved_charge_current_A'], 0.0)
+        self.assertGreater(abs(tail[-2]['saved_charge_current_A']), 1e-12)
+        self.assertTrue(all(s['@j_mg_q17[gm]'] == 0.0 and s['@j_mg_q17[gds]'] == 0.0
+                            for s in result['raw']['last_32_accepted']))
+
+    def test_original_and_observed_artifact_hashes_match_their_records(self):
+        recorded = read(ROOT / 'retained-audit.json')['joined']['sha256']
+        self.assertEqual(file_hashes(ORIGINAL), recorded)
+        observed = read(ROOT / 'diagnostic.json')
+        self.assertEqual(file_hashes(CACHE / 'one-diagnostic'), observed['sha256'])
+        old_log = (ORIGINAL / 'ngspice.log').read_text()
+        for counter in ('Total iterations', 'Transient iterations', 'Circuit Equations',
+                        'Accepted timepoints', 'Rejected timepoints',
+                        'Transient iterations for the last time point'):
+            self.assertEqual(observed['counters'][counter],
+                re.search(r'^' + counter + r'\s*=\s*([^\n]+)', old_log, re.M)[1])
+
     def test_logged_initialization_path_is_not_inferred_from_exit_status(self):
         self.assertEqual(operating_path((ORIGINAL / 'ngspice.log').read_text()), 'transient fallback')
 

@@ -1,13 +1,15 @@
 test_consumed_allowance_cannot_be_reserved_twice (__main__.Checks.test_consumed_allowance_cannot_be_reserved_twice) ... ok
+test_cutoff_charge_products_reach_a_picamp_arithmetic_floor (__main__.Checks.test_cutoff_charge_products_reach_a_picamp_arithmetic_floor) ... ok
 test_electrical_deck_and_solver_are_byte_identical_except_exact_saves (__main__.Checks.test_electrical_deck_and_solver_are_byte_identical_except_exact_saves) ... ok
 test_instrumented_native_vectors_include_every_requested_device_state (__main__.Checks.test_instrumented_native_vectors_include_every_requested_device_state) ... ok
 test_logged_initialization_path_is_not_inferred_from_exit_status (__main__.Checks.test_logged_initialization_path_is_not_inferred_from_exit_status) ... ok
 test_native_parser_rejects_nan_short_missing_and_incomplete_data (__main__.Checks.test_native_parser_rejects_nan_short_missing_and_incomplete_data) ... ok
 test_observation_preserves_original_states_and_remains_incomplete (__main__.Checks.test_observation_preserves_original_states_and_remains_incomplete) ... ok
+test_original_and_observed_artifact_hashes_match_their_records (__main__.Checks.test_original_and_observed_artifact_hashes_match_their_records) ... ok
 test_retained_partial_trace_never_passes_completion (__main__.Checks.test_retained_partial_trace_never_passes_completion) ... ok
 test_tool_gate_rejects_missing_and_wrong_tool (__main__.Checks.test_tool_gate_rejects_missing_and_wrong_tool) ... ok
 
 ----------------------------------------------------------------------
-Ran 8 tests in 0.020s
+Ran 10 tests in 0.024s
 
 OK
