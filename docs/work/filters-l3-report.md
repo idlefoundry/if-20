@@ -22,7 +22,8 @@ The offset L3e baseline also completes 0.3 s, with 2,197,717 finite points and c
 Its wall time is 2232.640286 s and ngspice's analysis counter 2153.42 s; its full readback checks pass.
 The 100/200 kHz control pair at L3e passes on both outputs: worst period error 0.000111386 ppm, harmonic error 0.000007989 dB and residual -115.899006 dB.
 The 200 kHz member uses child CPU 586.603438 s and wall time 2258.866884 s; its 2,287,700 saved points are finite.
-The 2 MHz audio member is running with the control replay held fixed; no filter setting is chosen yet.
+The 1/2 MHz audio pair at L3e passes on both outputs: worst period error 0.004414 ppm, harmonic error 0.000791041 dB and residual -72.654600 dB.
+Its 2 MHz member has 3,129,409 finite points, child CPU 1209.587691 s and wall time 3706.831529 s; the solver ladder is now running.
 
 Debug fmt and workspace clippy with warnings denied pass after the replay-writer change.
 REQUIRE_NGSPICE=1 workspace tests pass: 162 passed, one existing ignored test, and three named exclusions.
