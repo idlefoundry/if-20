@@ -100,3 +100,4 @@ Patch code, guard and evidence are untouched; regeneration of that separate evid
 
 The lead released the timing lock after the MC-79 grid finished at 21:34:55; the requested pause is excluded from the limits.
 The adopted-Factory ignored test resumes once from the retained caches; the lead now also excludes the stale retained-deck test from the workspace run.
+The adopted-build native readings pass all four stored VCO1 Cs; VCO2 and the complete ignored-test result remain pending at this checkpoint.

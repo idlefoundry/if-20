@@ -1628,5 +1628,76 @@
       "retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs"
     ],
     "retained_deck_hashes": "Lead regenerates stale records after D49 and D55; patch code, load guard and evidence remain unchanged."
+  },
+  "stored_factory_vco1_checkpoint": {
+    "status": "All four VCO1 Cs pass; the single ignored test is still running on VCO2.",
+    "readings": [
+      {
+        "key": 0,
+        "target_hz": 130.8127826502993,
+        "frequency": {
+          "hz": 130.68139261850146,
+          "cycles": 23,
+          "period_spread": 7.574782682762127e-06,
+          "swing_volts": 1.5793088613634128,
+          "window_seconds": [
+            0.2102326702024966,
+            0.3862332433456369
+          ],
+          "crossing_method": "midpoint"
+        },
+        "cents": -1.7397474774727077
+      },
+      {
+        "key": 12,
+        "target_hz": 261.6255653005986,
+        "frequency": {
+          "hz": 261.77443476315835,
+          "cycles": 23,
+          "period_spread": 7.724745841874991e-06,
+          "swing_volts": 1.579323400094136,
+          "window_seconds": [
+            0.18201663114423514,
+            0.269878534163181
+          ],
+          "crossing_method": "midpoint"
+        },
+        "cents": 0.9848218928858259
+      },
+      {
+        "key": 24,
+        "target_hz": 523.2511306011972,
+        "frequency": {
+          "hz": 523.8005536517892,
+          "cycles": 23,
+          "period_spread": 1.0855966760203728e-05,
+          "swing_volts": 1.5793986907946842,
+          "window_seconds": [
+            0.18162579634444515,
+            0.22553563920285855
+          ],
+          "crossing_method": "midpoint"
+        },
+        "cents": 1.8168730238114856
+      },
+      {
+        "key": 36,
+        "target_hz": 1046.5022612023945,
+        "frequency": {
+          "hz": 1045.9899720791875,
+          "cycles": 23,
+          "period_spread": 2.1558929453213693e-05,
+          "swing_volts": 1.579424658898731,
+          "window_seconds": [
+            0.18067458762682123,
+            0.2026633261558162
+          ],
+          "crossing_method": "midpoint"
+        },
+        "cents": -0.8476900192753203
+      }
+    ],
+    "log": "target/calibration-2-adopted-test.log",
+    "full_test_passed": false
   }
 }
