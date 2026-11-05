@@ -38,7 +38,7 @@
     "whole-L1-pitch-cuts.json",
     "prefix-native-diagnostic.json"
   ],
-  "first_failing_cut": "Control to oscillators, before downstream groups can affect this chain result.",
+  "first_failing_cut": "Oscillator group, with replayed controls and the modeled filter-input load; a unique electrical cut is not isolated.",
   "attribution": "Not isolated. Steady input projections are much smaller than the period errors, but L1 native reset jitter and different startup states confound an electrical-cut interpretation.",
   "missing_measures": [
     "All-L1 filter and output traces",

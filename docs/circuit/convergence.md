@@ -12,6 +12,11 @@ default note are retained in `docs/work/chain-note-evidence`.
 The output group also qualifies at L1 on that fixture, with its active
 0.25 us refinement and both grids proved again at L1. The
 [output results](block-chain.md#output-group-qualification) record its scope.
+The default note stops at the required all-L1 whole-voice comparison: its
+native VCO periods differ by 105.9 and 348.9 ppm against 58 ppm. The
+[stopped comparison](block-chain.md#default-note-stopped-at-the-required-whole-voice-comparison)
+records the L1 jitter and startup-state limits. No complete note or WAV is
+qualified by this continuation.
 The generated uniform-study tables below retain the historical zero-offset
 filter failures and their stop ledger. The owner accepted D47 on 2026-11-04;
 references below to its pending approval describe that earlier study.

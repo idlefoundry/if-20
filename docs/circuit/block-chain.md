@@ -375,3 +375,53 @@ and accepted step. The [complete study](../work/chain-note-evidence/output-study
 retains every harmonic and both grid proofs. Each comparison uses the D40
 steady window, 0.130014 to 0.185014 s; harmonics use twenty cycles and residuals
 the complete window through the existing 96 kHz conversion.
+
+### Default note stopped at the required whole-voice comparison
+
+The calibrated control and L3 oscillator groups complete the full note above.
+The same 1.570014 s single-VCO diagnostic also completes as a whole voice at L1
+and through the chain's L1 oscillator group. The native generator times agree
+within 0.010422 percent, but both native VCO periods exceed D40's 58 ppm limit.
+The steady measurement window was fixed before these runs at 0.130014 to
+0.185014 s; generator timing retains the actual key release at 0.570014 s.
+
+| Native period | All-L1 chain, ms | Whole voice at L1, ms | Error, ppm |
+| --- | --- | --- | --- |
+| VCO1 | 1.909832213 | 1.909630005 | 105.888627 |
+| VCO2 | 1.910335588 | 1.911002310 | 348.886192 |
+
+This is the first required divergence, in the oscillator group with replayed
+controls and the filter input load. It does not isolate one electrical cut.
+The represented steady input differences project to only 0.775 ppm from CV
+and 8.542 ppm from exponential control, whereas native cycle-period RMS
+variation ranges from 430 to 1205 ppm. Both L1 oscillator start guards fail.
+The initial CV also differs: 4.19158 V in the replayed group and -0.38220 V
+in the whole voice before the D28 held start settles. D41's loose-solver
+reset jitter and startup-state sensitivity confound attribution to a load
+approximation; the present evidence cannot separate them.
+
+The brief requires stopping at a cut over budget. No all-L1 filter or output
+run followed, and the calibrated full-note filter run was deliberately
+interrupted. This was not a reported timestep collapse. SIGINT skipped the
+batch write and rusage; the old runner then raised on the missing raw before
+retaining final child CPU or wall time. Those counters and final simulated
+time are unavailable; the last observed ngspice process CPU was 00:52:48.
+The corrected runner retains resource counters on validation exceptions and
+refuses further cases after the recorded stop; a named Python test enforces it.
+
+The whole-voice column validator initially counted only its first .save list.
+It now checks all 42 written columns, including eight panel normals. The
+original invalid metadata is retained, and the unchanged deck, raw and log
+pass the corrected native checks without a second simulation. The named test
+`whole_voice_column_metadata_includes_panel_normals_from_every_save_statement`
+enforces the complete list.
+
+The [result index](../work/chain-note-evidence/chain-note-results.json),
+[partial required comparison](../work/chain-note-evidence/whole-comparison.json)
+and [native diagnostic](../work/chain-note-evidence/prefix-native-diagnostic.json)
+retain the limits, logs, hashes and measured CPU times. The completed runs use
+6933.563042 s of child CPU, excluding historical inputs and the interrupted
+run. Dense decks and raw plots occupy approximately 3 GiB in this worktree's
+ignored `docs/work/chain-note-evidence/cache`. No WAV was exported, and the
+main-output comparison remains unmeasured. Further work needs the lead's
+decision on separating L1 numerical variation from electrical cut costs.
