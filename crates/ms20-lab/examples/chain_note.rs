@@ -230,27 +230,64 @@ fn prepare(out: &Path, label: &str, spec: &Value) -> Result<(), String> {
     let identity = json!({"deck_sha256":hash(deck.as_bytes()),"inputs_sha256":hash(inputs.as_bytes()),"native_sources":provenance.iter().map(|p|&p["raw_sha256"]).collect::<Vec<_>>(),"machine":power::machine(),"ngspice":tool()?.version});
     let key = hash(identity.to_string().as_bytes());
     let hashed = out.join("cache").join("by-hash").join(&key);
+    let mut reused = None;
     if hashed.exists() {
-        return Err(
-            "this deck and input identity is already cached; reuse its original label".into(),
-        );
+        for entry in std::fs::read_dir(out).map_err(|e| e.to_string())? {
+            let path = entry.map_err(|e| e.to_string())?.path();
+            let Some(name) = path
+                .file_name()
+                .and_then(|s| s.to_str())
+                .and_then(|s| s.strip_suffix("-fixture.json"))
+            else {
+                continue;
+            };
+            if read(&path)?["cache_key"] == key {
+                let (run, _) = artifact(out, name)?;
+                reused = Some((name.to_string(), run.record));
+                break;
+            }
+        }
+        if reused.is_none() {
+            return Err("an incomplete identical cache is never launched again".into());
+        }
+    } else {
+        std::fs::create_dir_all(&hashed).map_err(|e| e.to_string())?;
     }
-    std::fs::create_dir_all(&hashed).map_err(|e| e.to_string())?;
     #[cfg(unix)]
     std::os::unix::fs::symlink(Path::new("by-hash").join(&key), &work)
         .map_err(|e| e.to_string())?;
     #[cfg(not(unix))]
     return Err("chain-note evidence is made on omarchy".into());
-    std::fs::write(work.join("circuit.cir"), &deck).map_err(|e| e.to_string())?;
+    if reused.is_none() {
+        std::fs::write(work.join("circuit.cir"), &deck).map_err(|e| e.to_string())?;
+    }
     // Check the bytes read back from disk, rather than only the in-memory sources.
     let written = std::fs::read_to_string(work.join("circuit.cir")).map_err(|e| e.to_string())?;
     if separation(&written, &controls, &audios)? != minimum {
         return Err("written separation changed".into());
     }
+    if written != deck {
+        return Err("cached executable deck differs".into());
+    }
     let mut fixture = json!({"machine":power::machine(),"ngspice":tool()?.version,"group":group,"setup":setup,"solver":solver,"duration_seconds":duration,"maximum_step_seconds":step,"saved_variables":if whole {voice::SAVED.len()+1} else {chain::saved(group).len()+1},"whole_voice":whole,"control_hz":control_hz,"audio_hz":audio_hz,"control_offset_seconds":OFFSET,"has_audio_and_control":minimum.is_some(),"minimum_written_control_audio_separation_seconds":minimum,"executable_deck_sha256":hash(deck.as_bytes()),"body_sha256":hash(body.as_bytes()),"sources":provenance,"spec":spec,"source_commit":std::env::var("CHAIN_NOTE_COMMIT").ok()});
     fixture["cache_identity"] = identity;
     fixture["cache_key"] = json!(key);
-    note::write_json(&out.join(format!("{label}-fixture.json")), &fixture)
+    note::write_json(&out.join(format!("{label}-fixture.json")), &fixture)?;
+    if let Some((original, mut record)) = reused {
+        record["case"] = json!(label);
+        record["reused_from"] = json!(original);
+        record["original_cpu_seconds"] = json!(
+            number(&record, "child_user_cpu_seconds")?
+                + number(&record, "child_system_cpu_seconds")?
+        );
+        record["child_user_cpu_seconds"] = json!(0.);
+        record["child_system_cpu_seconds"] = json!(0.);
+        record["wall_seconds"] = json!(0.);
+        record["cpu_basis"] =
+            json!("Cache hit. CPU and wall time belong to the original run named in reused_from.");
+        note::write_json(&out.join(format!("{label}.json")), &record)?;
+    }
+    Ok(())
 }
 fn validate(root: &Path, label: &str) -> Result<(), String> {
     let (run, fixture) = artifact(root, label)?;
@@ -295,7 +332,9 @@ fn compare(
             let step = number(f, "maximum_step_seconds")?;
             let start = setup.key_on_seconds + 0.06;
             let end = setup.key_on_seconds + setup.key_duration_seconds - 0.005;
-            let mut m = if node.is_empty() {
+            let mut m = if group == chain::Group::Output {
+                output_measure(&run.plot, &setup, duration, step)?
+            } else if node.is_empty() {
                 chain::measure(group, &run.plot, &setup, duration, step, None)?
             } else {
                 let pitch = measurements::ramp_pitch(&run.plot, node, start, end)?;
@@ -325,6 +364,29 @@ fn compare(
     note::write_json(
         &root.join(format!("{first}-against-{second}-{}.json", group.id())),
         &json!({"first":first,"second":second,"other_root":other,"group":group,"outputs":outputs,"passes":passes,"first_deck_sha256":fa["executable_deck_sha256"],"second_deck_sha256":fb["executable_deck_sha256"],"machine":power::machine()}),
+    )
+}
+fn output_measure(
+    plot: &plugin_kit_spice::Plot,
+    setup: &voice::Setup,
+    duration: f64,
+    step: f64,
+) -> Result<chain::Measured, String> {
+    // Output has no oscillator. Its saved input supplies the driving period;
+    // the 0.1 V ramp guard remains at the oscillator measurement.
+    let pitch = measurements::ramp_pitch(
+        plot,
+        "lp_out",
+        setup.key_on_seconds + 0.06,
+        setup.key_on_seconds + setup.key_duration_seconds - 0.005,
+    )?;
+    chain::measure(
+        chain::Group::Output,
+        plot,
+        setup,
+        duration,
+        step,
+        Some(number(&pitch, "frequency_hz")?),
     )
 }
 fn export(root: &Path) -> Result<(), String> {
@@ -424,6 +486,71 @@ fn main() -> Result<(), String> {
 mod tests {
     use super::*;
     use plugin_kit_spice::Plot;
+    #[test]
+    fn output_harmonics_use_the_drive_period_without_weakening_the_oscillator_amplitude_guard() {
+        let setup = convergence::Case::SingleVco.setup();
+        let time: Vec<_> = (0..=60_000).map(|k| k as f64 * 5e-6).collect();
+        let signal: Vec<_> = time
+            .iter()
+            .map(|t| (std::f64::consts::TAU * 500. * t).sin())
+            .collect();
+        let mut plot = Plot {
+            name: "small output".into(),
+            names: vec!["time".into(), "v(lp_out)".into(), "v(signal_output)".into()],
+            real: vec![
+                time,
+                signal.iter().map(|v| v * 0.14).collect(),
+                signal.iter().map(|v| v * 0.033).collect(),
+            ],
+            complex: vec![],
+        };
+        assert!(measurements::ramp_pitch(&plot, "signal_output", 0.13, 0.18).is_err());
+        let measured = output_measure(&plot, &setup, 0.3, 5e-6).expect("attenuated output");
+        assert!(measured.values.periods_seconds.is_empty());
+        assert!((measured.values.frequency_hz.expect("drive frequency") - 500.).abs() < 1e-8);
+        assert!(
+            measured
+                .values
+                .harmonics_db_volts
+                .expect("harmonics")
+                .iter()
+                .all(|v| v.is_finite())
+        );
+        for mutation in 0..4 {
+            let clean = plot.clone();
+            match mutation {
+                0 => plot.real[2][100] = f64::NAN,
+                1 => {
+                    plot.real[2].pop();
+                }
+                2 => plot.names[1] = "missing drive".into(),
+                _ => plot.names[2] = "missing output".into(),
+            }
+            assert!(output_measure(&plot, &setup, 0.3, 5e-6).is_err());
+            plot = clean;
+        }
+    }
+    #[test]
+    fn the_default_and_single_vco_notes_have_identical_control_decks_for_cache_reuse() {
+        let plain = convergence::Case::Plain.setup();
+        let single = convergence::Case::SingleVco.setup();
+        assert_ne!(json!(plain), json!(single));
+        let deck = |setup| {
+            chain::deck_with(
+                chain::Group::Control,
+                setup,
+                0.3,
+                convergence::LADDER[1],
+                &[],
+                chain::RunOptions {
+                    cpu_limit_seconds: 0,
+                    ..Default::default()
+                },
+            )
+            .expect("control deck")
+        };
+        assert_eq!(deck(&plain), deck(&single));
+    }
     #[test]
     fn every_written_output_and_local_cut_replay_keeps_control_knots_away_from_audio() {
         let nodes = ["lp_out", "mixed", "to_vcf", "eg2_vcf", "eg2_vca"];

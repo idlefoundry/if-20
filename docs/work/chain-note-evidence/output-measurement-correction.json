@@ -1,0 +1,33 @@
+{
+  "cause": "The comparison incorrectly applied the VCO ramp amplitude gate to the attenuated main output. Output pitch is supplied by the driving oscillator, as in the existing continuation. Both simulations completed; no numerical retry is needed.",
+  "steady_window_seconds": [
+    0.130014,
+    0.185014
+  ],
+  "readings": {
+    "output-L3e": {
+      "v(lp_out)": {
+        "minimum_volts": -0.14367122554644665,
+        "maximum_volts": 0.1392636199123235,
+        "peak_to_peak_volts": 0.2829348454587701
+      },
+      "v(signal_output)": {
+        "minimum_volts": -0.033270907778692654,
+        "maximum_volts": 0.033128848460403613,
+        "peak_to_peak_volts": 0.06639975623909627
+      }
+    },
+    "output-preliminary-control": {
+      "v(lp_out)": {
+        "minimum_volts": -0.14367122554644665,
+        "maximum_volts": 0.1392636199123235,
+        "peak_to_peak_volts": 0.2829348454587701
+      },
+      "v(signal_output)": {
+        "minimum_volts": -0.033270908434363373,
+        "maximum_volts": 0.033128842797075224,
+        "peak_to_peak_volts": 0.0663997512314386
+      }
+    }
+  }
+}
