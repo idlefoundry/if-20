@@ -218,8 +218,9 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Waiting on the owner
 
-- D76 review is complete (D77). The next evidence path needs real MC14007 packages
-  and bench measurements; access to samples/equipment is not established. The
-  proposed handoff is `cmos-measurement-handoff.md`. No purchase, external service,
-  model revision, target-policy change or new native run is authorized by that plan.
-  D74 remains stopped; its failed verdict and ledger are unchanged.
+- The owner has an MS-20 but no isolated chips/bench equipment. Identify its version
+  and audio interface/recorder, then finalize a short main-output pilot using
+  `owner-ms20-reference.md` (D78). No capture has been received. Instrument-level
+  observations do not replace the separate terminal-charge measurements in D77.
+- D74 remains stopped. Its verdict and ledger are unchanged; no model revision,
+  target-policy change or new native run is authorized by the capture plan.
