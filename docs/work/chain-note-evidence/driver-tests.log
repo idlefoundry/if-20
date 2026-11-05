@@ -1,0 +1,11 @@
+   Compiling ms20-lab v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/crates/ms20-lab)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.73s
+     Running unittests examples/chain_note.rs (/home/idlewile/.cache/ms20-target-chain-note/debug/examples/chain_note-78f152f37b9ae0dd)
+
+running 3 tests
+test tests::the_default_and_single_vco_notes_have_identical_control_decks_for_cache_reuse ... ok
+test tests::output_harmonics_use_the_drive_period_without_weakening_the_oscillator_amplitude_guard ... ok
+test tests::every_written_output_and_local_cut_replay_keeps_control_knots_away_from_audio ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 23.77s
+

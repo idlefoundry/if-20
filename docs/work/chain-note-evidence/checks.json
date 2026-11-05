@@ -1,0 +1,37 @@
+{
+  "machine": "omarchy",
+  "source_commit": "014d95b4b6c5a7d80519454eeb6fd90f427ea810",
+  "profile": "debug",
+  "cargo_target_dir": "/home/idlewile/.cache/ms20-target-chain-note",
+  "cargo_build_jobs": 4,
+  "nice": 19,
+  "io_priority": "idle, ionice -c3",
+  "ngspice_required": true,
+  "commands": {
+    "fmt": "cargo fmt --all -- --check",
+    "clippy": "cargo clippy --offline --workspace --all-targets -- -D warnings",
+    "workspace": "REQUIRE_NGSPICE=1 MS20_CHAIN_SHARE_SLOTS=1 cargo test --offline --workspace --no-fail-fast -- --test-threads=1 --skip every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start --skip retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs --skip cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool",
+    "driver": "cargo test --offline -p ms20-lab --example chain_note",
+    "raw_gate": "python docs/work/filters-l3-evidence/run.py test"
+  },
+  "workspace_passed": 168,
+  "workspace_ignored": 1,
+  "workspace_excluded_by_name": 3,
+  "driver_passed": 3,
+  "raw_gate_passed": 1,
+  "exit_codes": {
+    "fmt": 0,
+    "clippy": 0,
+    "workspace": 0,
+    "driver": 0,
+    "raw_gate": 0
+  },
+  "log_sha256": {
+    "fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "clippy.log": "7323df26ded10e09a1d4ae74a7d4f02a83b80b367150a295dc23924e5af27c9b",
+    "workspace-tests.log": "57315b45a2dddd0524011051727a05a34ba2513c6bddc0faa6d8f8c8330e4c21",
+    "driver-tests.log": "437cfea48b6d87cea7ca23d94f487fb83c702f07de1e67a6bf18b85033b2d00e",
+    "raw-gate-tests.log": "24cefc2bc38a1c71e18591075993695fc72546b32ff6b5baab3d98032ce96fb5"
+  },
+  "scope": "The library sources are unchanged. The final example has its three explicit tests and workspace all-targets clippy; the workspace run verifies the unchanged library and integration suites."
+}

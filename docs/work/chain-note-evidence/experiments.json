@@ -8,6 +8,10 @@
     {
       "experiment": "output-L3e-against-output-preliminary-control-Output",
       "passes": true
+    },
+    {
+      "experiment": "output-L3e-against-output-preliminary-audio-Output",
+      "passes": true
     }
   ]
 }
