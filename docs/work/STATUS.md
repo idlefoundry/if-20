@@ -30,6 +30,7 @@ Updated 2026-11-05.
 | dyadic-grid (`docs/work/dyadic-grid.md`) | `w/dyadic-grid` (from `w/filter-time`, not merged) | `~/.t3/worktrees/ms20-circuit/t3-c5fa5f7a` | (done) | see below | Done: dyadic L3q collapsed at 180.29 ms, naming the high-pass Q4 (D52) |
 | ngspice-mechanism (`docs/work/ngspice-mechanism.md`) | `w/ngspice-mechanism` (from `main`, not merged) | T3 delegate worktree | (done) | see below | Done: the mechanism in ngspice's PWL breakpoint arithmetic, predicted to the bit by an emulator and reproduced by synthetic decks (D54) |
 | filters-l3 (`docs/work/filters-l3.md`) | `w/filters-l3` (merged locally) | `~/.t3/worktrees/ms20-circuit/t3-ea8c8df4` | (done) | see below | Done: the cure holds; the filters qualify at L1 on the 0.3 s fixture (D56) |
+| cmos-model-review (`docs/work/cmos-model-review.md`) | T3 review branch | T3 worktree | (starting) | D76 | Offline independent review of source gates, channel law and charge identifiability. No native runs or downloads. |
 | cmos-qualification (`docs/work/cmos-qualification.md`) | `t3/cmos-card-qualification` (reviewed through `f5c4918`) | `~/.t3/worktrees/ms20-circuit/t3-a021d8d8` | (done; stopped) | D75 | One candidate passes hard limits but fails typical reproduction gates. No joined run or audio; defaults unchanged. Native stop ledger remains latched. |
 | eg2-cmos-review (`docs/work/eg2-cmos-review.md`) | `t3/eg2-cmos-review` (merged through `f8a92de`) | `~/.t3/worktrees/ms20-circuit/t3-cbb32a04` | (done) | D70 | Wiring matches; no sourced correction. Floating-node/charge qualification gap documented. Lead addendum finds both shared-node channel biases below threshold in retained accepted states; no new run. |
 | solver-observation (`docs/work/solver-observation.md`) | `t3/solver-observation-logging` (merged through `ac1cdd4`) | `~/.t3/worktrees/ms20-circuit/t3-58d2fff7` | (done) | D68 | Both runs reproduce stock exactly. EG2 inverter charge truncation precedes IC22 clamp/shared-node Newton failure and Q17 cancellation. Correction remains unproved; the two-run allowance is consumed. |
@@ -212,7 +213,6 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Waiting on the owner
 
-- No pending approval request. D74 has stopped after failed qualification. The next
-  proposed work is an offline review of channel-law identifiability and terminal-charge
-  evidence. A new native candidate or joined diagnostic needs a concrete brief; the
+- No pending approval request. D74 has stopped after failed qualification. D76 authorizes
+  the offline review of channel-law identifiability and terminal-charge evidence. A new native candidate or joined diagnostic needs a concrete brief; the
   existing stop ledger is not reset. Both D73 downloads are complete.
