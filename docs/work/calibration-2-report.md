@@ -102,3 +102,6 @@ The lead released the timing lock after the MC-79 grid finished at 21:34:55; the
 The adopted-Factory ignored test resumes once from the retained caches; the lead now also excludes the stale retained-deck test from the workspace run.
 The adopted-build native readings pass all four stored VCO1 Cs; VCO2 and the complete ignored-test result remain pending at this checkpoint.
 The adopted Factory meets all eight native pitch targets and three halvings, with largest pitch error +1.816873 cents; the same ignored test continues through stored scale checks.
+The single adopted-Factory ignored test passes: 1 passed, 12 filtered out, exit 0, in 12635.21 seconds on omarchy.
+Its output is: Factory adjustment re-derivation passed on omarchy: Trims { keyboard_ratio: 0.5, keyboard_null: 0.482733340726496, one_pitch: 0.16177672336273563, one_null: 0.03423242149996813, two_pitch: 0.045931389071339764, two_null: 0.0853540621061285, high_pass_cutoff: 0.5, low_pass_cutoff: 0.5, eg1_null: 0.5, sample_hold_null: 0.5, modulation_vca: 0.5, noise: 0.5, esp_null: 0.5, esp_frequency: 0.5 }.
+All 32 stored scale readings are steady: 31 inside 10 cents; the lowest 32-foot C is +10.460658 cents; 7-4 remains not run.
