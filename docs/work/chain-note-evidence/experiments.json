@@ -44,6 +44,10 @@
     {
       "experiment": "output-L1-against-output-chosen-control-Output",
       "passes": true
+    },
+    {
+      "experiment": "output-L1-against-output-chosen-audio-Output",
+      "passes": true
     }
   ]
 }

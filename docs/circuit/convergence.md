@@ -9,6 +9,9 @@ The 1 us comparison was identical because of the audio breakpoints. D56's
 0.000194 dB and -97.918807 dB. Its [native evidence and calibrated note prefix](block-chain.md#chain-note-continuation-of-d56)
 use omarchy, ngspice 47 and measured child CPU times. The new output study and
 default note are retained in `docs/work/chain-note-evidence`.
+The output group also qualifies at L1 on that fixture, with its active
+0.25 us refinement and both grids proved again at L1. The
+[output results](block-chain.md#output-group-qualification) record its scope.
 The generated uniform-study tables below retain the historical zero-offset
 filter failures and their stop ledger. The owner accepted D47 on 2026-11-04;
 references below to its pending approval describe that earlier study.

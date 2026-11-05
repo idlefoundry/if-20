@@ -327,3 +327,51 @@ trace. Its record names the original run and charges no second simulation
 CPU time. The test
 `the_default_and_single_vco_notes_have_identical_control_decks_for_cache_reuse`
 enforces that equality.
+
+### Output group qualification
+
+The complete VCA, Q19 and its emitter amplifier, main output, volume network
+and D17 headphone input loads qualify at L1 on the retained 0.3 s single-VCO
+fixture. This is Gear order 2, reltol 1e-3, trtol 7 and a 2 us maximum step,
+with 100 kHz controls offset by 0.25 us and 1 MHz audio. The original filter
+and control traces and their original trims remain fixed throughout this
+qualification; the calibrated full note uses its own new inputs above.
+
+The output has its driving period at the saved LP input. Its main output's
+harmonics and aligned residual are scored; the VCO periods and generator
+times belong to their native groups. Applying the VCO's 0.1 V amplitude guard
+to the 66.4 mV main output interrupted the first measurement. The correction
+uses the saved input and remeasures the same raw files. The named test
+`output_harmonics_use_the_drive_period_without_weakening_the_oscillator_amplitude_guard`
+enforces this distinction and rejects NaN, short and missing vectors.
+
+| Output rung against L3e | Worst harmonic error, dB | Residual, dB |
+| --- | --- | --- |
+| L1 | 0.000480058 | -97.084970 |
+| L3 | 0.000478005 | -97.125775 |
+| L3h | 0.000478005 | -97.125775 |
+| L3q | 0.000333301 | -100.257268 |
+| L5 | 0.000324096 | -100.559067 |
+| L6 | 0.000177416 | -105.839068 |
+
+L1's largest accepted step is 0.329375 us. Its refinement uses a 0.25 us cap,
+below that maximum and the 1 us audio knot spacing, and passes with 0.000479816 dB
+and -97.087947 dB. The test
+`test_proof_refines_accepted_steps_below_audio_knots_and_rejects_invalid_inputs`
+enforces the selection. The orchestration was restarted after L3h completed
+to apply it; every completed run was reused and no simulation was interrupted.
+
+| Output replay proof | Worst harmonic error, dB | Residual, dB |
+| --- | --- | --- |
+| L3e, 100/200 kHz control | 0.000005501 | -133.664717 |
+| L3e, 1/2 MHz audio | 0.000761791 | -90.020496 |
+| L1, 100/200 kHz control | 0.000052176 | -116.256167 |
+| L1, 1/2 MHz audio | 0.001166915 | -87.855922 |
+
+All twelve output runs complete 0.3 s. They use 4470.337687 s of child CPU in
+total. The [result index](../work/chain-note-evidence/output-results.json)
+retains each solver, input separation, deck, raw and log hash, CPU, wall time
+and accepted step. The [complete study](../work/chain-note-evidence/output-study.json)
+retains every harmonic and both grid proofs. Each comparison uses the D40
+steady window, 0.130014 to 0.185014 s; harmonics use twenty cycles and residuals
+the complete window through the existing 96 kHz conversion.
