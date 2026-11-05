@@ -1,0 +1,9 @@
+{
+  "/home/idlewile/.cache/ms20-sources/ngspice-source/ngspice-47/src/maths/ni/niinteg.c": "b0925c863b3778ae9d581505bbd2d467a9382dfcb87c28657a911c6c650599c2",
+  "/home/idlewile/.cache/ms20-sources/ngspice-source/ngspice-47/src/maths/ni/nicomcof.c": "0a515093041014738e10783c03cee388f3ec45c06dc2147030c1e3f246ba9f81",
+  "/home/idlewile/.cache/ms20-sources/ngspice-source/ngspice-47/src/spicelib/analysis/cktterr.c": "e8c55f9f07b12e501eaa5113d9470ccf8304b8b1196563b2f7d36a9d6527c132",
+  "/home/idlewile/.cache/ms20-sources/ngspice-source/ngspice-47/src/spicelib/analysis/cktload.c": "80288e08e79ac19d9978d0448c7115c88c28efcd900fce7bd750f5f6f85a581a",
+  "/home/idlewile/.cache/ms20-sources/ngspice-source/ngspice-47/src/spicelib/devices/cktinit.c": "3c2c29c679499c95702e8bd52a04120457d5bb6ae5c59f3d314896daef213bc0",
+  "docs/work/block-chain-uniform-study/pitch-actual/run.json": "f9b5bf8743f8fc303187ec3897b7106c977729297d0face99e2bd3e9f515d4dd",
+  "docs/work/block-chain-uniform-study/pitch-actual/ngspice.log": "d172552e13d83a370ea3db4ee3710627ad2385c7382193aaa94809e7e35ec95b"
+}

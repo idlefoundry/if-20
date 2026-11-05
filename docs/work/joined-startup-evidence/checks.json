@@ -1,0 +1,124 @@
+{
+  "machine": "omarchy",
+  "source_commit": "4277d396dd318794d643b30d1dab45ca593c4d4a",
+  "profile": "debug",
+  "nice": 19,
+  "environment": {
+    "CARGO_TARGET_DIR": "/home/idlewile/.cache/ms20-target-joined-startup",
+    "CARGO_BUILD_JOBS": "4",
+    "REQUIRE_NGSPICE": "1",
+    "MS20_CHAIN_SHARE_SLOTS": "1",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "exclusions": [
+    "every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start",
+    "retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs",
+    "cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool"
+  ],
+  "commands": {
+    "fmt": {
+      "argv": [
+        "cargo",
+        "fmt",
+        "--all",
+        "--",
+        "--check"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 0.2390906459186226,
+      "log": "docs/work/joined-startup-evidence/fmt.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "clippy": {
+      "argv": [
+        "cargo",
+        "clippy",
+        "--offline",
+        "--workspace",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 4.90717375301756,
+      "log": "docs/work/joined-startup-evidence/clippy.log",
+      "log_sha256": "bce5e3d8f7cd20d6a95de683385e1b9647584c5912488b78b12968739a00f2b7"
+    },
+    "workspace-tests": {
+      "argv": [
+        "cargo",
+        "test",
+        "--offline",
+        "--workspace",
+        "--no-fail-fast",
+        "--",
+        "--skip",
+        "every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start",
+        "--skip",
+        "retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs",
+        "--skip",
+        "cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 187.2217724691145,
+      "log": "docs/work/joined-startup-evidence/workspace-tests.log",
+      "log_sha256": "8ccef45123ee3cceeedef1c3f453265d70144bd7a2ee998837ab584f50b4dac3"
+    },
+    "examples-tests": {
+      "argv": [
+        "cargo",
+        "test",
+        "--offline",
+        "--workspace",
+        "--examples"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 10.22138773999177,
+      "log": "docs/work/joined-startup-evidence/examples-tests.log",
+      "log_sha256": "846a3b672c01e14e9258d39ba21adcc07496a5ba21132d832603f761354b3170"
+    },
+    "python-tests": {
+      "argv": [
+        "python3",
+        "docs/work/joined-startup-evidence/audit.py",
+        "test"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 0.11241287481971085,
+      "log": "docs/work/joined-startup-evidence/python-tests.log",
+      "log_sha256": "da39ac3c6cf5fbbaeb4dd7044ebac04dc198731c87c6ab30edd8bfb00b23bf00"
+    }
+  },
+  "status": "passed",
+  "counts": {
+    "workspace-tests": {
+      "passed": 168,
+      "ignored": 1,
+      "filtered_out": 3
+    },
+    "examples-tests": {
+      "passed": 19,
+      "ignored": 0,
+      "filtered_out": 0
+    },
+    "python-tests": {
+      "passed": 10
+    }
+  },
+  "named_audit_tests": [
+    "test_consumed_allowance_cannot_be_reserved_twice",
+    "test_cutoff_charge_products_reach_a_picamp_arithmetic_floor",
+    "test_electrical_deck_and_solver_are_byte_identical_except_exact_saves",
+    "test_instrumented_native_vectors_include_every_requested_device_state",
+    "test_logged_initialization_path_is_not_inferred_from_exit_status",
+    "test_native_parser_rejects_nan_short_missing_and_incomplete_data",
+    "test_observation_preserves_original_states_and_remains_incomplete",
+    "test_original_and_observed_artifact_hashes_match_their_records",
+    "test_retained_partial_trace_never_passes_completion",
+    "test_tool_gate_rejects_missing_and_wrong_tool"
+  ],
+  "source_sha256": {
+    "docs/work/joined-startup-evidence/audit.py": "0b7fd1b7164055c1330470788fd40b0418a3e7faf59efc7f79c8dfe48c032768"
+  }
+}
