@@ -1,9 +1,11 @@
 # The unpatched voice as a chain of blocks
 
 D45 divides the feed-forward voice into control, oscillators, filters and output.
-The lead's instruction of 2026-10-07 replaces native-point replay with uniform
-interval averages and replaces the jittered whole-L1 comparison with local input-stage
-comparisons. The first attempt remains in `docs/work/block-chain-study`, including
+The continuation of 2026-10-07 replaced native-point replay with uniform
+interval averages and used local input-stage comparisons in place of the jittered
+whole-L1 comparison. The chain-note brief of 2026-11-04 requires the default note's
+whole-L1 comparison again, to measure the combined cuts. The first attempt remains
+in `docs/work/block-chain-study`, including
 `block-chain-first-study.md` and `report-first-study.md`. Its oscillator
 L3 residual, -56.590509 dB, remains recorded. The lead attributes the residual floor
 to VCO reset-timing noise. The owner accepted D47 on 2026-11-04.
@@ -149,9 +151,9 @@ with offset control knots, as described below.
 
 Current tables are in [convergence.md](convergence.md); compact evidence is in
 `docs/work/block-chain-uniform-study`. The default control prefix completes for 1.570014 s, holding 0.5 s and recording
-a full 1 s release. Its exact cache is ready for reuse. The chain note and its
-WAV are unrun; D54 sets aside the whole-note experiment, and the output stage and
-remaining VCA cuts belong to the next task. The
+a full 1 s release. This is the historical prefix on the earlier trims. D55's
+calibrated prefix is made again in the chain-note continuation below. D54 set
+aside the earlier whole-note experiment. The
 implemented export trims at -60 dB or the 1 s release limit, with separate voltage
 and listening files, and discloses every accuracy gap. A receiving group's
 qualified preview may drive a diagnostic note while its reference gap stays in
@@ -221,14 +223,16 @@ upstream generators; these results make no filter-output envelope timing claim.
 L1 is the first passing independent candidate. It is qualified for this 0.3 s
 single-VCO fixture at Gear order 2, reltol 1e-3, trtol 7 and a 2 us maximum
 step, with 100 kHz control replay offset by 0.25 us and 1 MHz audio replay.
-It passes L3e, its own 1 us half step, and both grid proofs repeated at L1.
+It passes L3e and both grid proofs repeated at L1. D56 identifies the 1 us
+comparison as uninformative: the audio knots already bound the steps below it.
+The 0.5 us comparison below supplies the further refinement.
 The following rounded values are the worst across both filter outputs; every
 comparison passes D40 and the owner-accepted D47 residual target.
 
 | L1 proof | Worst period error, ppm | Worst harmonic error, dB | Worst residual, dB |
 | --- | --- | --- | --- |
 | Against L3e | 0.002677364 | 0.000689591 | -86.970032 |
-| Own 1 us half step | 0.000000000 | 0.000000000 | -197.140586 |
+| Own 1 us cap, identical trace | 0.000000000 | 0.000000000 | -197.140586 |
 | 100/200 kHz control, fixed 1 MHz audio | 0.002929900 | 0.000070742 | -100.279326 |
 | 1/2 MHz audio, fixed 100 kHz control | 0.002464570 | 0.001099013 | -72.056250 |
 
@@ -267,13 +271,58 @@ hash and run-record path. Full logs, exact commands and individual harmonic
 arrays are beside it. Dense decks, raw files and exact copies of both native
 input caches remain in ignored local caches. The
 [worker report](../work/filters-l3-report.md) records checks, commits and the
-lead-requested timing-lock pause. The final audio run finished normally; only
-no-lock measurement and reporting followed it. No further simulation or work
-that takes the timing lock starts until the lead sends `lock free`.
+lead-requested timing-lock pause. That worker's final audio run finished normally;
+only no-lock measurement and reporting followed it. The new chain-note brief
+authorises the continuation below on omarchy through the shared slots.
 
 This continuation uses `cargo run -p ms20-lab --example filters_l3` and the
 evidence directory's `study.py`; the generic `block-chain-uniform` command
 still uses the historical zero-offset replay by default. No part, trim, device
-card, solver rung or ngspice installation changed. The output stage and remaining
-VCA cuts are the next task. `CUTS_VALIDATED` remains false, and no whole-chain
-reference or whole-note export is qualified.
+card, solver rung or ngspice installation changed. The output stage and complete
+note were pending at that checkpoint. `CUTS_VALIDATED` remains false.
+
+## Chain-note continuation of D56
+
+The filter comparison retains every byte of the D56 L1 deck and its inputs,
+changing only the transient maximum step from 2 us to 0.5 us. Both native
+outputs pass D40 and D47 over the same 0.3 s fixture and steady window.
+The new trace has 1,650,463 finite points and a largest accepted step of
+0.448786 us. Its child CPU time is 386.591366 s and wall time is 1383.510041 s.
+CPU means wait4 user plus system time, including wrapper and slot admission;
+ngspice's analysis counter is retained separately.
+
+| Filter output, 0.5 us against 2 us | Period error, ppm | Worst harmonic error, dB | Residual, dB |
+| --- | --- | --- | --- |
+| hp_out | 0.001901500 | 0.000052148 | -98.084204 |
+| lp_out | 0.002533490 | 0.000193554 | -97.918807 |
+
+The [native run](../work/chain-note-evidence/filter-half-0.5us.json) and
+[comparison](../work/chain-note-evidence/filter-half-0.5us-against-L1-filters.json)
+retain the deck, raw and log hashes and every harmonic. The original input
+files also have verified copies in this task's ignored cache;
+[retained-inputs.json](../work/chain-note-evidence/retained-inputs.json) maps them.
+
+The default note uses D55's current `Trims::FACTORY`, key 24, both default
+sawtooth mixer levels, the D28 held start, a key press at 0.070014 s, a 0.5 s
+hold and a complete 1 s release. Its control and oscillator traces are made
+again at L1 and L3 respectively; both complete 1.570014 s and pass their
+native start guards. Control uses 157.655762 s of child CPU and oscillators
+858.693163 s. Their records, full logs and guards are in
+`docs/work/chain-note-evidence/note-control*` and `note-oscillators*`.
+
+The bounded driver is `crates/ms20-lab/examples/chain_note.rs`, with the study
+phases in `docs/work/chain-note-evidence/study.py`. Control replays use a
+0.25 us offset and native interval means; audio replays retain the zero-offset
+grid. Preparation reads back every written replay knot and requires more than 1 ps
+between control and audio. The named test
+`every_written_output_and_local_cut_replay_keeps_control_knots_away_from_audio`
+enforces the four control/audio grid combinations and rejects coincident and
+nonfinite knots. The historical generic driver retains its old behaviour.
+
+New runs are cached by the executable deck, replay and native input hashes,
+machine and ngspice version. The default and single-VCO diagnostic have
+byte-identical control decks, so the latter reuses the calibrated control
+trace. Its record names the original run and charges no second simulation
+CPU time. The test
+`the_default_and_single_vco_notes_have_identical_control_decks_for_cache_reuse`
+enforces that equality.
