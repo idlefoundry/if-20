@@ -23,7 +23,7 @@ L3 passes both outputs: worst 0.001441976 ppm, 0.000520198 dB and -89.761112 dB;
 L3h completes with the same comparison values as L3; child CPU is 374.520654 s and wall time 813.844082 s, with 1,659,218 finite points.
 The reused L3q cure also passes: worst 0.001249439 ppm, 0.000346249 dB and -93.044023 dB; no second cure simulation runs.
 L5 passes both outputs: worst 0.000715351 ppm, 0.000229551 dB and -97.018842 dB; child CPU is 391.270723 s and wall time 1164.831815 s.
-L6 is running, followed by the chosen setting's half-step and grid proofs.
+L6 passes both outputs: worst 0.000706987 ppm, 0.000064283 dB and -102.356869 dB; child CPU is 306.041785 s and wall time 410.503454 s. L1's half step is running.
 No setting is chosen before the remaining ladder, half-step proof and chosen-setting grid proofs finish.
 
 Debug fmt, workspace clippy with warnings denied, and REQUIRE_NGSPICE=1 workspace tests pass after the replay-writer change.
