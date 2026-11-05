@@ -33,7 +33,7 @@ Excluded: cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_to
 Two offset-grid tests, two stopping-protocol tests and the raw-validation test pass; logs and hashes identify each check.
 
 Full logs, deck and raw hashes, source identities, exact commands and separate CPU and wall counters are in docs/work/filters-l3-evidence.
-Dense decks and raw files stay in ignored caches; no output-stage study, VCA proof or full-chain reference is included.
+Dense decks, raw results and verified native input copies stay in ignored caches; no output-stage study, VCA proof or full-chain reference is included.
 Implementation commits are 66e20d6, 404ad48 and d020d8b; a4644d8 records the completed cure.
 Evidence commits c82ccd1, 32f72e6, e89c8bd, 4da3743, 8d1a425 and 57071d4 retain the earlier completed phases.
 No part, trim, device card, solver rung or ngspice installation changed; nothing was pushed or merged.

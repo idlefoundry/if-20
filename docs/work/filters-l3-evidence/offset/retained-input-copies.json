@@ -1,0 +1,51 @@
+{
+  "machine": "omarchy",
+  "purpose": "Exact private input copies for reproduction; no simulation is rerun and no running fixture changes.",
+  "files": [
+    {
+      "source": "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/4b6113ce21c20858611248a478657493c1dc57cd0037fc887e4b7968f2789aff/complete.json",
+      "copy": "docs/work/filters-l3-evidence/offset/cache/retained-inputs/study/cache/4b6113ce21c20858611248a478657493c1dc57cd0037fc887e4b7968f2789aff/complete.json",
+      "sha256": "a70448c9e253f61979ad06d7be36c70e4e6c11fe2f553f8e31197d79176f0c68"
+    },
+    {
+      "source": "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/4b6113ce21c20858611248a478657493c1dc57cd0037fc887e4b7968f2789aff/circuit.cir",
+      "copy": "docs/work/filters-l3-evidence/offset/cache/retained-inputs/study/cache/4b6113ce21c20858611248a478657493c1dc57cd0037fc887e4b7968f2789aff/circuit.cir",
+      "sha256": "c08440a9c9f9cb917960250e989c672b15cf2c63b5ce9597eda5d29a6aee2c7b"
+    },
+    {
+      "source": "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/4b6113ce21c20858611248a478657493c1dc57cd0037fc887e4b7968f2789aff/ngspice.log",
+      "copy": "docs/work/filters-l3-evidence/offset/cache/retained-inputs/study/cache/4b6113ce21c20858611248a478657493c1dc57cd0037fc887e4b7968f2789aff/ngspice.log",
+      "sha256": "d03d484082f50a5c8e4520c86badd640dfa8a5886291dfbc78b0d1c51a8f883d"
+    },
+    {
+      "source": "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/4b6113ce21c20858611248a478657493c1dc57cd0037fc887e4b7968f2789aff/plot0.raw",
+      "copy": "docs/work/filters-l3-evidence/offset/cache/retained-inputs/study/cache/4b6113ce21c20858611248a478657493c1dc57cd0037fc887e4b7968f2789aff/plot0.raw",
+      "sha256": "f575143c4893da161ca7d86073f9256bbd5dfdf04e4f94944c5c29c4989348ca"
+    },
+    {
+      "source": "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/9599a248f34339f2949e68009068dbd9db62ff0bd2ce9b7af7f1294034da6921/complete.json",
+      "copy": "docs/work/filters-l3-evidence/offset/cache/retained-inputs/study/cache/9599a248f34339f2949e68009068dbd9db62ff0bd2ce9b7af7f1294034da6921/complete.json",
+      "sha256": "5d9af294e4ed687319b09cbdea551b44ecc96b768add110b1982a034ffbcded6"
+    },
+    {
+      "source": "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/9599a248f34339f2949e68009068dbd9db62ff0bd2ce9b7af7f1294034da6921/circuit.cir",
+      "copy": "docs/work/filters-l3-evidence/offset/cache/retained-inputs/study/cache/9599a248f34339f2949e68009068dbd9db62ff0bd2ce9b7af7f1294034da6921/circuit.cir",
+      "sha256": "65b64205a88e1e9169e84392e3e4dccc770b9073dc8b2eaf7fe4777cbb6de374"
+    },
+    {
+      "source": "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/9599a248f34339f2949e68009068dbd9db62ff0bd2ce9b7af7f1294034da6921/ngspice.log",
+      "copy": "docs/work/filters-l3-evidence/offset/cache/retained-inputs/study/cache/9599a248f34339f2949e68009068dbd9db62ff0bd2ce9b7af7f1294034da6921/ngspice.log",
+      "sha256": "ad100df5b41b97b3c68ce0635d9e15d73b1bb69443502b4ae884a1e24cf79577"
+    },
+    {
+      "source": "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/9599a248f34339f2949e68009068dbd9db62ff0bd2ce9b7af7f1294034da6921/plot0.raw",
+      "copy": "docs/work/filters-l3-evidence/offset/cache/retained-inputs/study/cache/9599a248f34339f2949e68009068dbd9db62ff0bd2ce9b7af7f1294034da6921/plot0.raw",
+      "sha256": "b0bc3d1ba341d4bd8d6f549ecaaaf943beb70c61f06215964ea890543bf0a0b3"
+    },
+    {
+      "source": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c90ede71/docs/work/korg35-devices-evidence/cache/3c14e3430c6a63475b3bc866fe11e7cd37600b3192f559fe27dd7159362ec7e7/circuit.cir",
+      "copy": "docs/work/filters-l3-evidence/offset/cache/retained-inputs/original-L3q.cir",
+      "sha256": "41b6272552460ab292adb3203ff5ecc4c158bdbfd4520faee7f4c100eac33a2e"
+    }
+  ]
+}

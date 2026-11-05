@@ -49,3 +49,8 @@ while the complete cure supplies L3q without another simulator launch.
 native-source-audit.json records the actual native raw-file hashes and identities
 against the retained D51 manifest. Both control vectors and the mixed audio source
 agree exactly with that earlier record; the source traces were not regenerated.
+
+The private cache/retained-inputs directory also keeps exact copies of both native
+input caches and the original D49 L3q deck. retained-input-copies.json records their
+original and copied paths and hashes. The copied study preserves the original
+record and cache-directory layout for the preparation example's STUDY argument.
