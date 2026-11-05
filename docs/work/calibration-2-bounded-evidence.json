@@ -1,6 +1,6 @@
 {
   "machine": "omarchy",
-  "status": "Adopted-Factory ignored re-deriving test passed once; final workspace check pending",
+  "status": "Complete: adopted Factory meets all adjustment targets, the ignored re-derivation passed once, and the authorized debug workspace check passed. 7-4 is not run.",
   "authorization": {
     "at_utc": "2026-11-04T22:02:56.208060+00:00",
     "machine": "omarchy",
@@ -1600,7 +1600,8 @@
     "profile": "debug",
     "log": "target/calibration-2-factory-static.log",
     "includes": "A denied resumption also preserves its retained measurement log.",
-    "rust_sources_unchanged_since": "522af7f; git diff --exit-code 522af7f -- crates Cargo.toml Cargo.lock passes after the ignored test."
+    "rust_sources_unchanged_since": "522af7f; git diff --exit-code 522af7f -- crates Cargo.toml Cargo.lock passes after the ignored test.",
+    "valid_for_final_source": "Formatting and workspace Clippy passed on 522af7f. Rust sources, Cargo.toml and Cargo.lock are unchanged since that commit."
   },
   "retained_patch_fixture_check": {
     "source_commit": "522af7f",
@@ -2666,5 +2667,70 @@
     "outside": 1,
     "unsteady": 0
   },
-  "stored_scale_maximum_period_spread": 0.0001741488782427414
+  "stored_scale_maximum_period_spread": 0.0001741488782427414,
+  "completion_workspace_check": {
+    "source_commit": "6d702c5",
+    "rust_source_commit": "522af7f",
+    "machine": "omarchy",
+    "profile": "debug",
+    "nice": 19,
+    "io_class": 3,
+    "cargo_build_jobs": 4,
+    "command": "nice -n19 ionice -c3 env CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR=/home/idlewile/.cache/ms20-target-calibration-2 REQUIRE_NGSPICE=1 cargo test --offline --workspace --no-fail-fast -- --skip cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool --skip every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start --skip retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs",
+    "exit_code": 0,
+    "counts": {
+      "passed": 164,
+      "failed": 0,
+      "ignored": 1,
+      "measured": 0,
+      "filtered_out": 3
+    },
+    "test_result_summaries": 25,
+    "test_binaries": 23,
+    "doc_test_binaries": 2,
+    "all_later_test_binaries": true,
+    "binary_headers": [
+      "Running unittests src/lib.rs (/home/idlewile/.cache/ms20-target-calibration-2/debug/deps/ms20_circuit-361f4e1a136e5f13)",
+      "Running unittests src/lib.rs (/home/idlewile/.cache/ms20-target-calibration-2/debug/deps/ms20_lab-d06dcb657effedcf)",
+      "Running unittests src/bin/measure-recording.rs (/home/idlewile/.cache/ms20-target-calibration-2/debug/deps/measure_recording-3c6f5cd162303d22)",
+      "Running unittests src/bin/ms20-lab.rs (/home/idlewile/.cache/ms20-target-calibration-2/debug/deps/ms20_lab-df5e98c8e4f75da1)",
+      "Running tests/aux_equivalence.rs (/home/idlewile/.cache/ms20-target-calibration-2/debug/deps/aux_equivalence-d523555d53d43274)",
+      "Running tests/aux_runs.rs (/home/idlewile/.cache/ms20-target-calibration-2/debug/deps/aux_runs-793770bc7512c429)",
+      "Running tests/aux_tables.rs (/home/idlewile/.cache/ms20-target-calibration-2/debug/deps/aux_tables-dda6a60e43d95ed1)",
+      "Running tests/block_chain.rs (/home/idlewile/.cache/ms20-target-calibration-2/debug/deps/block_chain-5d1ef06cd139b9a2)",
+      "Running tests/calibration.rs (/home/idlewile/.cache/ms20-target-calibration-2/debug/deps/calibration-e1eda320c019001f)",
+      "Running tests/convergence.rs (/home/idlewile/.cache/ms20-target-calibration-2/debug/deps/convergence-8fe47473cf545b55)",
+      "Running tests/devices.rs (/home/idlewile/.cache/ms20-target-calibration-2/debug/deps/devices-6cf5633118f23069)",
+      "Running tests/esp.rs (/home/idlewile/.cache/ms20-target-calibration-2/debug/deps/esp-86395d5e90273256)",
+      "Running tests/filters_equivalence.rs (/home/idlewile/.cache/ms20-target-calibration-2/debug/deps/filters_equivalence-662afde00efe4e3c)",
+      "Running tests/filters_runs.rs (/home/idlewile/.cache/ms20-target-calibration-2/debug/deps/filters_runs-ae68adc40928bf87)",
+      "Running tests/filters_tables.rs (/home/idlewile/.cache/ms20-target-calibration-2/debug/deps/filters_tables-e7692ff024be920e)",
+      "Running tests/isolate.rs (/home/idlewile/.cache/ms20-target-calibration-2/debug/deps/isolate-0016eb1d5c956e1d)",
+      "Running tests/patches.rs (/home/idlewile/.cache/ms20-target-calibration-2/debug/deps/patches-164251c7c03adc29)",
+      "Running tests/pitch_equivalence.rs (/home/idlewile/.cache/ms20-target-calibration-2/debug/deps/pitch_equivalence-9d95a4e2601ff302)",
+      "Running tests/pitch_runs.rs (/home/idlewile/.cache/ms20-target-calibration-2/debug/deps/pitch_runs-177a81c7244669db)",
+      "Running tests/pitch_tables.rs (/home/idlewile/.cache/ms20-target-calibration-2/debug/deps/pitch_tables-ecaccdbbad50dfbf)",
+      "Running tests/power.rs (/home/idlewile/.cache/ms20-target-calibration-2/debug/deps/power-d53bd5479f469487)",
+      "Running tests/recordings.rs (/home/idlewile/.cache/ms20-target-calibration-2/debug/deps/recordings-861b6ad053cac1f0)",
+      "Running tests/voice.rs (/home/idlewile/.cache/ms20-target-calibration-2/debug/deps/voice-4f9d4d7868bb5ae9)",
+      "Doc-tests ms20_circuit",
+      "Doc-tests ms20_lab"
+    ],
+    "exclusions": [
+      {
+        "name": "cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool",
+        "reason": "Not run as directed because of the load guard."
+      },
+      {
+        "name": "every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start",
+        "reason": "Not run as directed because of the load guard."
+      },
+      {
+        "name": "retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs",
+        "reason": "Not run as directed; the lead regenerates stale deck hashes after D49 and D55."
+      }
+    ],
+    "log": "target/calibration-2-completion-workspace.log"
+  },
+  "completed_at_utc": "2026-11-05T06:11:16.241998+00:00"
 }

@@ -500,6 +500,17 @@ The first two are load-gated patch tests. The lead regenerates the third's
 stale deck hashes after D49 and D55. Patch code, guards and evidence remain
 untouched here.
 
+
+The final debug workspace check passes: 164 passed, 0 failed, 1 ignored and
+3 filtered out, exit 0. All 23 test binaries and both doc-test binaries run.
+The command uses `REQUIRE_NGSPICE=1`, `cargo test --offline --workspace
+--no-fail-fast`, and the three named exclusions above; the full invocation
+and binary list are retained in `calibration-2-bounded-evidence.json`.
+The log is `target/calibration-2-completion-workspace.log`. Formatting and
+workspace Clippy with all targets and `-D warnings` passed on `522af7f`;
+the Rust sources and Cargo files remain unchanged since those checks.
+
+
 ## Confirmation after D38
 
 The code is `1db0644e9bd5d7b4ea98e327cbb2ef94dd43acdf`, including D38's
