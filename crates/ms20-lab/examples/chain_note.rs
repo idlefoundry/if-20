@@ -1,0 +1,469 @@
+//! Bounded D56 continuation: exact prepared decks, metered runs, native checks.
+use ms20_lab::{audio, block_chain as chain, convergence, measurements, note, power, voice};
+use plugin_kit_spice::Ngspice;
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use std::path::Path;
+
+const OFFSET: f64 = 0.25e-6;
+fn hash(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+fn read(path: &Path) -> Result<Value, String> {
+    serde_json::from_str(
+        &std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?,
+    )
+    .map_err(|e| e.to_string())
+}
+fn tool() -> Result<Ngspice, String> {
+    let ng = Ngspice::find().map_err(|e| e.to_string())?;
+    if ng.version != plugin_kit_spice::REFERENCE || power::machine() != "omarchy" {
+        return Err("chain-note requires omarchy and ngspice 47".into());
+    }
+    Ok(ng)
+}
+fn knots(deck: &str, node: &str) -> Result<Vec<f64>, String> {
+    let marker = format!("v_replay_{node} {node} 0 PWL(\n");
+    if deck.matches(&marker).count() != 1 {
+        return Err("missing or duplicate replay".into());
+    }
+    let body = deck
+        .split_once(&marker)
+        .ok_or("source")?
+        .1
+        .split_once("+ )\n")
+        .ok_or("PWL end")?
+        .0;
+    let mut times = Vec::new();
+    for line in body.lines() {
+        let words: Vec<_> = line.split_whitespace().collect();
+        if words.len() != 3 || words[0] != "+" {
+            return Err("invalid written knot".into());
+        }
+        let time: f64 = words[1].parse::<f64>().map_err(|e| e.to_string())?;
+        let value: f64 = words[2].parse::<f64>().map_err(|e| e.to_string())?;
+        if !time.is_finite()
+            || !value.is_finite()
+            || time < 0.
+            || times.last().is_some_and(|last| time <= *last)
+        {
+            return Err("nonfinite or unordered written replay".into());
+        }
+        times.push(time);
+    }
+    if times.len() < 4 {
+        return Err("short written replay".into());
+    }
+    Ok(times)
+}
+fn separation(deck: &str, controls: &[&str], audios: &[&str]) -> Result<Option<f64>, String> {
+    let mut minimum = f64::INFINITY;
+    for control in controls {
+        let controls = knots(deck, control)?;
+        for audio in audios {
+            let audio = knots(deck, audio)?;
+            let mut index = 0;
+            for &control in &controls {
+                while index + 1 < audio.len() && audio[index + 1] <= control {
+                    index += 1;
+                }
+                let mut distance = (audio[index] - control).abs();
+                if index + 1 < audio.len() {
+                    distance = distance.min((audio[index + 1] - control).abs());
+                }
+                if distance <= 1e-12 {
+                    return Err("D54: written control and audio knots within 1 ps".into());
+                }
+                minimum = minimum.min(distance);
+            }
+        }
+    }
+    Ok(minimum.is_finite().then_some(minimum))
+}
+fn artifact(root: &Path, label: &str) -> Result<(chain::Run, Value), String> {
+    tool()?;
+    let fixture = read(&root.join(format!("{label}-fixture.json")))?;
+    let record = read(&root.join(format!("{label}.json")))?;
+    let work = root.join("cache").join(label);
+    if record["status"] != "completed" || record["machine"] != power::machine() {
+        return Err("incomplete or foreign artifact".into());
+    }
+    for (file, key) in [
+        ("circuit.cir", "executable_deck_sha256"),
+        ("plot0.raw", "raw_sha256"),
+        ("ngspice.log", "log_sha256"),
+    ] {
+        let actual = hash(&std::fs::read(work.join(file)).map_err(|e| e.to_string())?);
+        if record[key] != actual || (file == "circuit.cir" && fixture[key] != actual) {
+            return Err(format!("{label}: changed {file}"));
+        }
+    }
+    let log = std::fs::read_to_string(work.join("ngspice.log")).map_err(|e| e.to_string())?;
+    voice::validate_log(&log)?;
+    convergence::rejected_step_fraction(&note::statistics(&log))?;
+    let mut plots = plugin_kit_spice::parse_raw(
+        &std::fs::read(work.join("plot0.raw")).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())?;
+    if plots.len() != 1 {
+        return Err("expected one native plot".into());
+    }
+    let plot = plots.remove(0);
+    let group: chain::Group =
+        serde_json::from_value(fixture["group"].clone()).map_err(|e| e.to_string())?;
+    let saved = if fixture["whole_voice"] == true {
+        voice::SAVED.to_vec()
+    } else {
+        chain::saved(group)
+    };
+    voice::validate_nodes_with_step(
+        &plot,
+        number(&fixture, "duration_seconds")?,
+        number(&fixture, "maximum_step_seconds")?,
+        &saved,
+    )?;
+    Ok((
+        chain::Run {
+            group,
+            plot,
+            record,
+            work,
+        },
+        fixture,
+    ))
+}
+fn number(value: &Value, key: &str) -> Result<f64, String> {
+    value[key].as_f64().ok_or_else(|| format!("missing {key}"))
+}
+fn source(value: &Value) -> Result<chain::Run, String> {
+    let root = Path::new(value["root"].as_str().ok_or("source root")?);
+    let label = value["label"].as_str().ok_or("source label")?;
+    if value["kind"] == "recorded" {
+        chain::load_recorded(
+            &tool()?,
+            &root.join(label).join("run.json"),
+            &root.join("cache"),
+        )
+    } else {
+        Ok(artifact(root, label)?.0)
+    }
+}
+fn prepare(out: &Path, label: &str, spec: &Value) -> Result<(), String> {
+    tool()?;
+    let group: chain::Group =
+        serde_json::from_value(spec["group"].clone()).map_err(|e| e.to_string())?;
+    let setup: voice::Setup =
+        serde_json::from_value(spec["setup"].clone()).map_err(|e| e.to_string())?;
+    let solver: convergence::SolverOptions =
+        serde_json::from_value(spec["solver"].clone()).map_err(|e| e.to_string())?;
+    let duration = number(spec, "duration_seconds")?;
+    let control_hz = number(spec, "control_hz")?;
+    let audio_hz = number(spec, "audio_hz")?;
+    if ![100_000., 200_000.].contains(&control_hz) || ![1e6, 2e6].contains(&audio_hz) {
+        return Err("unbriefed replay grid".into());
+    }
+    let sources = spec["sources"].as_array().ok_or("sources")?;
+    let upstream = sources.iter().map(source).collect::<Result<Vec<_>, _>>()?;
+    let stage = serde_json::from_value::<Option<chain::InputStage>>(spec["input_stage"].clone())
+        .map_err(|e| e.to_string())?;
+    let whole = spec["whole_voice"] == true;
+    let mut body = if whole {
+        voice::deck_for_duration(&setup, duration)?.replacen(
+            voice::OPTIONS,
+            &solver.statement()?,
+            1,
+        )
+    } else {
+        chain::deck_with(
+            group,
+            &setup,
+            duration,
+            solver,
+            &upstream,
+            chain::RunOptions {
+                replay_hz: audio_hz,
+                control_replay_hz: Some(control_hz),
+                input_stage: stage,
+                cpu_limit_seconds: 0,
+            },
+        )?
+    };
+    let mut controls = Vec::new();
+    let mut audios = Vec::new();
+    let mut provenance = Vec::new();
+    for run in &upstream {
+        let deck = std::fs::read(run.work.join("circuit.cir")).map_err(|e| e.to_string())?;
+        let raw = std::fs::read(run.work.join("plot0.raw")).map_err(|e| e.to_string())?;
+        provenance.push(json!({"source":sources[provenance.len()],"deck_sha256":hash(&deck),"raw_sha256":hash(&raw),"record":run.record}));
+        for &node in run.group.outputs() {
+            if !body.contains(&format!("v_replay_{node} ")) {
+                continue;
+            }
+            if run.group == chain::Group::Control {
+                let old = chain::replay_at(&run.plot, node, duration, control_hz)?;
+                let new = chain::replay_at_offset(&run.plot, node, duration, control_hz, OFFSET)?;
+                if body.matches(&old).count() != 1 {
+                    return Err("control replay replacement mismatch".into());
+                }
+                body = body.replacen(&old, &new, 1);
+                controls.push(node);
+            } else {
+                audios.push(node);
+            }
+        }
+    }
+    let minimum = separation(&body, &controls, &audios)?;
+    let work = out.join("cache").join(label);
+    if work.exists() || out.join(format!("{label}.json")).exists() {
+        return Err("refuse to overwrite prepared or started case".into());
+    }
+    let step = solver.maximum_step_seconds;
+    let deck = format!(
+        "{body}.control\nset filetype=binary\nset noaskquit\ntran {step:.12e} {duration:.12e} 0 {step:.12e}\nrusage all\nwrite plot0.raw all\nquit\n.endc\n.end\n"
+    );
+    let inputs = body.find("v_replay_").map_or("", |start| {
+        &body[start..body.rfind(".save ").expect("saved vectors")]
+    });
+    let identity = json!({"deck_sha256":hash(deck.as_bytes()),"inputs_sha256":hash(inputs.as_bytes()),"native_sources":provenance.iter().map(|p|&p["raw_sha256"]).collect::<Vec<_>>(),"machine":power::machine(),"ngspice":tool()?.version});
+    let key = hash(identity.to_string().as_bytes());
+    let hashed = out.join("cache").join("by-hash").join(&key);
+    if hashed.exists() {
+        return Err(
+            "this deck and input identity is already cached; reuse its original label".into(),
+        );
+    }
+    std::fs::create_dir_all(&hashed).map_err(|e| e.to_string())?;
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(Path::new("by-hash").join(&key), &work)
+        .map_err(|e| e.to_string())?;
+    #[cfg(not(unix))]
+    return Err("chain-note evidence is made on omarchy".into());
+    std::fs::write(work.join("circuit.cir"), &deck).map_err(|e| e.to_string())?;
+    // Check the bytes read back from disk, rather than only the in-memory sources.
+    let written = std::fs::read_to_string(work.join("circuit.cir")).map_err(|e| e.to_string())?;
+    if separation(&written, &controls, &audios)? != minimum {
+        return Err("written separation changed".into());
+    }
+    let mut fixture = json!({"machine":power::machine(),"ngspice":tool()?.version,"group":group,"setup":setup,"solver":solver,"duration_seconds":duration,"maximum_step_seconds":step,"saved_variables":if whole {voice::SAVED.len()+1} else {chain::saved(group).len()+1},"whole_voice":whole,"control_hz":control_hz,"audio_hz":audio_hz,"control_offset_seconds":OFFSET,"has_audio_and_control":minimum.is_some(),"minimum_written_control_audio_separation_seconds":minimum,"executable_deck_sha256":hash(deck.as_bytes()),"body_sha256":hash(body.as_bytes()),"sources":provenance,"spec":spec,"source_commit":std::env::var("CHAIN_NOTE_COMMIT").ok()});
+    fixture["cache_identity"] = identity;
+    fixture["cache_key"] = json!(key);
+    note::write_json(&out.join(format!("{label}-fixture.json")), &fixture)
+}
+fn validate(root: &Path, label: &str) -> Result<(), String> {
+    let (run, fixture) = artifact(root, label)?;
+    let setup: voice::Setup =
+        serde_json::from_value(fixture["setup"].clone()).map_err(|e| e.to_string())?;
+    let ready = chain::readiness(run.group, &run.plot, setup.key_on_seconds);
+    // D45's all-L1 diagnostic measures the cuts at that common setting even
+    // though D41 already rejects L1 as an oscillator reference setting.
+    if fixture["spec"]["start_guard_required"] != false {
+        ready.as_ref().map_err(Clone::clone)?;
+    }
+    note::write_json(
+        &root.join(format!("{label}-validation.json")),
+        &json!({"passes":true,"start_guard_passes":ready.is_ok(),"start_guard":ready,"time_steps":note::time_steps(&run.plot)?}),
+    )
+}
+fn compare(
+    group: chain::Group,
+    root: &Path,
+    first: &str,
+    other: &Path,
+    second: &str,
+) -> Result<(), String> {
+    let (a, fa) = artifact(root, first)?;
+    let (b, fb) = artifact(other, second)?;
+    if fa["setup"] != fb["setup"] || fa["duration_seconds"] != fb["duration_seconds"] {
+        return Err("comparison setups or durations differ".into());
+    }
+    let setup: voice::Setup =
+        serde_json::from_value(fa["setup"].clone()).map_err(|e| e.to_string())?;
+    let mut outputs = json!({});
+    let mut passes = true;
+    let nodes = match group {
+        chain::Group::Filters => vec!["hp_out", "lp_out"],
+        chain::Group::Output => vec!["signal_output"],
+        _ => vec![""],
+    };
+    for node in nodes {
+        let mut measured = Vec::new();
+        for (run, f) in [(&a, &fa), (&b, &fb)] {
+            let duration = number(f, "duration_seconds")?;
+            let step = number(f, "maximum_step_seconds")?;
+            let start = setup.key_on_seconds + 0.06;
+            let end = setup.key_on_seconds + setup.key_duration_seconds - 0.005;
+            let mut m = if node.is_empty() {
+                chain::measure(group, &run.plot, &setup, duration, step, None)?
+            } else {
+                let pitch = measurements::ramp_pitch(&run.plot, node, start, end)?;
+                let hz = number(&pitch, "frequency_hz")?;
+                let samples = audio::from_plot_with_step(&run.plot, node, duration, step)?;
+                chain::Measured {
+                    values: chain::Measures {
+                        periods_seconds: vec![1. / hz],
+                        envelopes: json!({}),
+                        harmonics_db_volts: Some(convergence::harmonics(&samples, start, hz)?),
+                        frequency_hz: Some(hz),
+                    },
+                    samples,
+                }
+            };
+            // The public comparison requires both oscillator periods only for that group.
+            if group == chain::Group::Control {
+                m.samples.clear();
+            }
+            measured.push(m);
+        }
+        let comparison = chain::compare(&measured[1], &measured[0], group, &setup)?;
+        passes &= comparison.reference_pass;
+        outputs[if node.is_empty() { group.id() } else { node }] =
+            json!({"first":measured[0].values,"second":measured[1].values,"comparison":comparison});
+    }
+    note::write_json(
+        &root.join(format!("{first}-against-{second}-{}.json", group.id())),
+        &json!({"first":first,"second":second,"other_root":other,"group":group,"outputs":outputs,"passes":passes,"first_deck_sha256":fa["executable_deck_sha256"],"second_deck_sha256":fb["executable_deck_sha256"],"machine":power::machine()}),
+    )
+}
+fn export(root: &Path) -> Result<(), String> {
+    let mut runs = Vec::new();
+    let mut fixtures = Vec::new();
+    for group in chain::Group::ALL {
+        let (run, fixture) = artifact(root, &format!("note-{}", group.id()))?;
+        if fixture["group"] != json!(group)
+            || fixture["setup"]["trims"] != json!(ms20_circuit::panel::Trims::FACTORY)
+        {
+            return Err("note group or factory trims changed".into());
+        }
+        if fixtures.first().is_some_and(|f: &Value| {
+            f["setup"] != fixture["setup"] || f["duration_seconds"] != fixture["duration_seconds"]
+        }) {
+            return Err("note setups differ".into());
+        }
+        fixtures.push(fixture);
+        runs.push(run);
+    }
+    let duration = number(&fixtures[0], "duration_seconds")?;
+    let setup: voice::Setup =
+        serde_json::from_value(fixtures[0]["setup"].clone()).map_err(|e| e.to_string())?;
+    if setup.key_duration_seconds != 0.5 || (duration - setup.key_on_seconds - 1.5).abs() > 1e-12 {
+        return Err("note must include a 0.5 s hold and a full 1 s release".into());
+    }
+    chain::export(&runs, duration, root)?;
+    let oscillator = measurements::ramp_pitch(
+        &runs[1].plot,
+        "vco1_ramp",
+        setup.key_on_seconds + 0.06,
+        setup.key_on_seconds + 0.495,
+    )?;
+    let samples = audio::from_plot_with_step(
+        &runs[3].plot,
+        "signal_output",
+        duration,
+        number(&fixtures[3], "maximum_step_seconds")?,
+    )?;
+    let envelope = measurements::envelope(
+        &samples,
+        number(&oscillator, "frequency_hz")?,
+        setup.key_on_seconds,
+        setup.key_on_seconds + 0.5,
+    )?;
+    let mut metadata = read(&root.join("audio.json"))?;
+    metadata["settings"] = json!(setup);
+    metadata["ngspice"] = json!(tool()?.version);
+    metadata["ngspice_executable"] = json!(tool()?.path);
+    metadata["volts_per_sample_unit"] = json!(1.);
+    metadata["sample_type"] = json!("32-bit IEEE float");
+    metadata["groups"] = json!(fixtures);
+    metadata["runs"] = json!(runs.iter().map(|r| &r.record).collect::<Vec<_>>());
+    metadata["envelope"] = envelope;
+    metadata["tail_policy"] = json!("The complete 1 s release is retained; no threshold trim.");
+    metadata["voltage_wav_sha256"] = json!(hash(
+        &std::fs::read(root.join("voice.wav")).map_err(|e| e.to_string())?
+    ));
+    metadata["listening_wav_sha256"] = json!(hash(
+        &std::fs::read(root.join("voice-listen.wav")).map_err(|e| e.to_string())?
+    ));
+    note::write_json(&root.join("note.json"), &metadata)
+}
+fn main() -> Result<(), String> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    match args.as_slice() {
+        ["settings", out] => {
+            let out = Path::new(out);
+            for (name, case) in [("plain", convergence::Case::Plain),("single-vco",convergence::Case::SingleVco)] {
+                let mut setup = case.setup(); setup.key_duration_seconds = 0.5;
+                note::write_json(&out.join(format!("{name}-setup.json")), &json!(setup))?;
+            }
+            note::write_json(&out.join("solvers.json"), &json!(chain::RUNGS))
+        }
+        ["prepare", out, label, spec] => prepare(Path::new(out),label,&read(Path::new(spec))?),
+        ["validate", root, label] => validate(Path::new(root),label),
+        ["export", root] => export(Path::new(root)),
+        ["envelope-cut", root, model, actual] => {
+            let root = Path::new(root);
+            let (a, fa) = artifact(root, model)?;
+            let (b, fb) = artifact(root, actual)?;
+            if fa["setup"] != fb["setup"] { return Err("envelope-cut setups differ".into()); }
+            let setup: voice::Setup = serde_json::from_value(fa["setup"].clone()).map_err(|e| e.to_string())?;
+            let result = chain::continuation::envelope_cut_comparison(&a.plot, &b.plot, "eg2_vca", &setup)?;
+            note::write_json(&root.join("local-vca-control-comparison.json"), &result)
+        }
+        ["compare", group, root, first, other, second] => {
+            let group = chain::Group::ALL.into_iter().find(|g|g.id()==*group).ok_or("unknown group")?;
+            compare(group,Path::new(root),first,Path::new(other),second)
+        }
+        _ => Err("usage: chain_note settings OUT | prepare OUT LABEL SPEC | validate ROOT LABEL | compare GROUP ROOT FIRST OTHER_ROOT SECOND".into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use plugin_kit_spice::Plot;
+    #[test]
+    fn every_written_output_and_local_cut_replay_keeps_control_knots_away_from_audio() {
+        let nodes = ["lp_out", "mixed", "to_vcf", "eg2_vcf", "eg2_vca"];
+        let p = Plot {
+            name: "linear".into(),
+            names: std::iter::once("time".to_string())
+                .chain(nodes.iter().map(|n| format!("v({n})")))
+                .collect(),
+            real: vec![vec![0., 0.1, 0.2, 0.3]; 6],
+            complex: vec![],
+        };
+        for control_hz in [100_000., 200_000.] {
+            for audio_hz in [1e6, 2e6] {
+                let mut deck = String::new();
+                for (node, hz, offset) in [
+                    ("lp_out", audio_hz, 0.),
+                    ("mixed", audio_hz, 0.),
+                    ("to_vcf", control_hz, OFFSET),
+                    ("eg2_vcf", control_hz, OFFSET),
+                    ("eg2_vca", control_hz, OFFSET),
+                ] {
+                    deck.push_str(
+                        &chain::replay_at_offset(&p, node, 0.3, hz, offset).expect("replay"),
+                    );
+                }
+                let file = tempfile::NamedTempFile::new().expect("written deck");
+                std::fs::write(file.path(), deck).expect("write");
+                let deck = std::fs::read_to_string(file.path()).expect("read");
+                assert!(
+                    separation(&deck, &nodes[2..], &nodes[..2])
+                        .expect("separation")
+                        .expect("mixed grids")
+                        > 0.249999e-6
+                );
+                for bad in ["0.00000000000000000e0", "NaN"] {
+                    let broken = deck.replacen(&format!("+ {OFFSET:.17e}"), &format!("+ {bad}"), 1);
+                    assert!(separation(&broken, &nodes[2..], &nodes[..2]).is_err());
+                }
+                assert!(separation(&deck.replace("+ )\n", ""), &nodes[2..], &nodes[..2]).is_err());
+            }
+        }
+    }
+}
