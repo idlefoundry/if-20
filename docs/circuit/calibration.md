@@ -433,6 +433,84 @@ that separate evidence belongs to the lead when the patch workflow is allowed.
 This targeted failure is separate from the final workspace command, which
 remains deferred during the lock pause.
 
+
+## Adopted Factory verification after the lead releases the lock
+
+The lead explicitly released the timing lock after the MC-79 grid finished at
+21:34:55. The requested pause is excluded from the limits. One invocation of
+`factory_adjustments_are_rederived_and_match_stored_trims` passed on the
+adopted Factory build on omarchy: 1 passed, 0 failed and 12 filtered out,
+exit 0, in 12635.21 seconds, including waits for shared ngspice slots.
+It resumed from midpoints using validated retained notes, completed two
+whole passes with no screw moved in the second, and checked derived and
+stored positions against every adjustment target. The largest stored
+pitch error is +1.816873 cents; the largest half error is 0.087565 percent.
+The debug build ran at nice 19 under idle I/O with four Cargo jobs and its
+own target directory. Its log is `target/calibration-2-adopted-test.log`;
+its complete stored readings are in `target/calibration-2/verification.json`
+and `docs/work/calibration-2-bounded-evidence.json`. Section 7-4 is not run.
+
+All 32 stored scale readings are steady: 31 inside ten cents and one outside.
+The greatest period spread is 0.017415 percent, below 0.1 percent. The lowest
+32-foot C is +10.460658 cents, against D37's +10.408412 cents. This remains
+a tracking finding; other scales are checked without entering the adjustment
+solve. This table uses the adopted stored Factory; the preceding D48 table
+uses the derived positions before Factory adoption.
+
+| VCO | Scale | Key | Target | Output | Error | Period spread | Finding |
+|---|---|---|---|---|---|---|---|
+| VCO1. | 32 feet. | C-1. | 32.703196 Hz. | 32.901397 Hz. | +10.460658 cents. | 0.000667 percent. | Outside. |
+| VCO1. | 32 feet. | C-2. | 65.406391 Hz. | 65.733412 Hz. | +8.634309 cents. | 0.000474 percent. | Inside. |
+| VCO1. | 32 feet. | C-3. | 130.812783 Hz. | 131.393184 Hz. | +7.664301 cents. | 0.000520 percent. | Inside. |
+| VCO1. | 32 feet. | C-4. | 261.625565 Hz. | 262.426302 Hz. | +5.290558 cents. | 0.001224 percent. | Inside. |
+| VCO1. | 16 feet. | C-1. | 65.406391 Hz. | 65.517544 Hz. | +2.939582 cents. | 0.000743 percent. | Inside. |
+| VCO1. | 16 feet. | C-2. | 130.812783 Hz. | 131.129547 Hz. | +4.187135 cents. | 0.000924 percent. | Inside. |
+| VCO1. | 16 feet. | C-3. | 261.625565 Hz. | 262.333173 Hz. | +4.676075 cents. | 0.000942 percent. | Inside. |
+| VCO1. | 16 feet. | C-4. | 523.251131 Hz. | 524.052455 Hz. | +2.649241 cents. | 0.001150 percent. | Inside. |
+| VCO1. | 8 feet. | C-1. | 130.812783 Hz. | 130.681393 Hz. | -1.739747 cents. | 0.000757 percent. | Inside. |
+| VCO1. | 8 feet. | C-2. | 261.625565 Hz. | 261.774435 Hz. | +0.984822 cents. | 0.000772 percent. | Inside. |
+| VCO1. | 8 feet. | C-3. | 523.251131 Hz. | 523.800554 Hz. | +1.816873 cents. | 0.001086 percent. | Inside. |
+| VCO1. | 8 feet. | C-4. | 1046.502261 Hz. | 1045.989972 Hz. | -0.847690 cents. | 0.002156 percent. | Inside. |
+| VCO1. | 4 feet. | C-1. | 261.625565 Hz. | 260.813617 Hz. | -5.381195 cents. | 0.000806 percent. | Inside. |
+| VCO1. | 4 feet. | C-2. | 523.251131 Hz. | 522.553373 Hz. | -2.310149 cents. | 0.001263 percent. | Inside. |
+| VCO1. | 4 feet. | C-3. | 1046.502261 Hz. | 1045.227068 Hz. | -2.110846 cents. | 0.001976 percent. | Inside. |
+| VCO1. | 4 feet. | C-4. | 2093.004522 Hz. | 2084.952814 Hz. | -6.672835 cents. | 0.005447 percent. | Inside. |
+| VCO2. | 16 feet. | C-1. | 65.406391 Hz. | 65.625669 Hz. | +5.794325 cents. | 0.001616 percent. | Inside. |
+| VCO2. | 16 feet. | C-2. | 130.812783 Hz. | 131.161830 Hz. | +4.613296 cents. | 0.002642 percent. | Inside. |
+| VCO2. | 16 feet. | C-3. | 261.625565 Hz. | 262.257692 Hz. | +4.177878 cents. | 0.003955 percent. | Inside. |
+| VCO2. | 16 feet. | C-4. | 523.251131 Hz. | 523.942100 Hz. | +2.284642 cents. | 0.002442 percent. | Inside. |
+| VCO2. | 8 feet. | C-1. | 130.812783 Hz. | 130.770528 Hz. | -0.559301 cents. | 0.001811 percent. | Inside. |
+| VCO2. | 8 feet. | C-2. | 261.625565 Hz. | 261.769127 Hz. | +0.949719 cents. | 0.006447 percent. | Inside. |
+| VCO2. | 8 feet. | C-3. | 523.251131 Hz. | 523.763923 Hz. | +1.695799 cents. | 0.002048 percent. | Inside. |
+| VCO2. | 8 feet. | C-4. | 1046.502261 Hz. | 1046.472485 Hz. | -0.049259 cents. | 0.002905 percent. | Inside. |
+| VCO2. | 4 feet. | C-1. | 261.625565 Hz. | 260.952924 Hz. | -4.456749 cents. | 0.002006 percent. | Inside. |
+| VCO2. | 4 feet. | C-2. | 523.251131 Hz. | 522.710946 Hz. | -1.788185 cents. | 0.002035 percent. | Inside. |
+| VCO2. | 4 feet. | C-3. | 1046.502261 Hz. | 1045.981390 Hz. | -0.861895 cents. | 0.002486 percent. | Inside. |
+| VCO2. | 4 feet. | C-4. | 2093.004522 Hz. | 2089.012719 Hz. | -3.304983 cents. | 0.005850 percent. | Inside. |
+| VCO2. | 2 feet. | C-1. | 523.251131 Hz. | 520.951156 Hz. | -7.626494 cents. | 0.002137 percent. | Inside. |
+| VCO2. | 2 feet. | C-2. | 1046.502261 Hz. | 1043.616457 Hz. | -4.780596 cents. | 0.003078 percent. | Inside. |
+| VCO2. | 2 feet. | C-3. | 2093.004522 Hz. | 2087.477010 Hz. | -4.578144 cents. | 0.010631 percent. | Inside. |
+| VCO2. | 2 feet. | C-4. | 4186.009045 Hz. | 4164.952420 Hz. | -8.730497 cents. | 0.017415 percent. | Inside. |
+
+The lead authorizes three exclusions from the following workspace check:
+`cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool`,
+`every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start`, and
+`retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs`.
+The first two are load-gated patch tests. The lead regenerates the third's
+stale deck hashes after D49 and D55. Patch code, guards and evidence remain
+untouched here.
+
+
+The final debug workspace check passes: 164 passed, 0 failed, 1 ignored and
+3 filtered out, exit 0. All 23 test binaries and both doc-test binaries run.
+The command uses `REQUIRE_NGSPICE=1`, `cargo test --offline --workspace
+--no-fail-fast`, and the three named exclusions above; the full invocation
+and binary list are retained in `calibration-2-bounded-evidence.json`.
+The log is `target/calibration-2-completion-workspace.log`. Formatting and
+workspace Clippy with all targets and `-D warnings` passed on `522af7f`;
+the Rust sources and Cargo files remain unchanged since those checks.
+
+
 ## Confirmation after D38
 
 The code is `1db0644e9bd5d7b4ea98e327cbb2ef94dd43acdf`, including D38's

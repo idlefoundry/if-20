@@ -97,3 +97,17 @@ Trims::FACTORY now stores the verified pitch positions, preserving the historica
 The obsolete compiled stored-Factory check was replaced for recompilation after native derivation passed; the adopted-build test awaits lock free.
 During the requested pause, the lock-free retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs test fails on old deck hashes after the Factory update.
 Patch code, guard and evidence are untouched; regeneration of that separate evidence belongs to the lead.
+
+The lead released the timing lock after the MC-79 grid finished at 21:34:55; the requested pause is excluded from the limits.
+The adopted-Factory ignored test resumes once from the retained caches; the lead now also excludes the stale retained-deck test from the workspace run.
+The adopted-build native readings pass all four stored VCO1 Cs; VCO2 and the complete ignored-test result remain pending at this checkpoint.
+The adopted Factory meets all eight native pitch targets and three halvings, with largest pitch error +1.816873 cents; the same ignored test continues through stored scale checks.
+The single adopted-Factory ignored test passes: 1 passed, 12 filtered out, exit 0, in 12635.21 seconds on omarchy.
+Its output is: Factory adjustment re-derivation passed on omarchy: Trims { keyboard_ratio: 0.5, keyboard_null: 0.482733340726496, one_pitch: 0.16177672336273563, one_null: 0.03423242149996813, two_pitch: 0.045931389071339764, two_null: 0.0853540621061285, high_pass_cutoff: 0.5, low_pass_cutoff: 0.5, eg1_null: 0.5, sample_hold_null: 0.5, modulation_vca: 0.5, noise: 0.5, esp_null: 0.5, esp_frequency: 0.5 }.
+All 32 stored scale readings are steady: 31 inside 10 cents; the lowest 32-foot C is +10.460658 cents; 7-4 remains not run.
+The final debug workspace check passes 164 tests, with 1 ignored, 3 filtered out and exit 0; every later test binary and both doc-test binaries run.
+cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool and every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start are not run because of the load guard, as directed.
+retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs is not run as directed; the lead regenerates its stale deck hashes after D49 and D55.
+Formatting and workspace Clippy with all targets and warnings denied pass on 522af7f; the Rust sources and Cargo files remain unchanged since that check.
+Commits 25d79fa and 8fdbf19 record resumption; 92d89a2 and 6d702c5 confirm stored targets and the complete ignored test; this final commit records the workspace result.
+For the circuit-plugin skill, closing measured iterations are progress; count failures separately from native candidates and travel limits.
