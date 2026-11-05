@@ -1,0 +1,12 @@
+   Compiling ms20-lab v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-320052e4/crates/ms20-lab)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.88s
+     Running unittests examples/chain_joined.rs (/home/idlewile/.cache/ms20-target-chain-joined/debug/examples/chain_joined-00ed0a01b22e543b)
+
+running 4 tests
+test tests::steady_period_gate_rejects_unstable_nan_short_and_missing_native_data ... ok
+test tests::joined_inventory_is_exactly_both_native_groups_and_all_drawn_external_loads ... ok
+test tests::control_fixture_is_the_unchanged_group_and_native_readiness_rejects_bad_vectors ... ok
+test tests::split_preserves_the_oscillator_inventory_and_only_offsets_the_accepted_control_replay ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+
