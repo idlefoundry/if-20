@@ -21,7 +21,7 @@ Candidate 1 changes only Cin to 5 pF and effective KP to the respective 15 V
 10/8.8 mA anchors, retaining generic VTO, LAMBDA, protection and charge assumptions.
 It measures 4.995759 pF and 10.000000/8.800000 mA at the selected 15 V points.
 All declared hard bounds pass, but typical transfer, low-voltage drive and timing
-gates still fail. The unchanged square-law channel is insufficient; targets stay fixed.
+gates still fail. This KP/Cin candidate is insufficient; targets stay fixed.
 Both frozen-stack cases give 6.000033803e-12 S and zero local capacitance.
 Junction/body charge remains unidentified; no physical capacitor follows from Cin
 or switching intercepts. No clamp was removed and no convergence fit was made.
