@@ -8,10 +8,430 @@ hash are in [sources/manifest.tsv](sources/manifest.tsv); no file was downloaded
 The TR-808's calibration record and decision D14 provide the method precedent.
 
 D37 distinguishes the 8-foot and keyboard adjustments from the other-scale
-checks. The D35/D37 measurements below precede D38 and are historical. The
-attempt to confirm them after D38 fails the shared previous-note guard before
-an adjustment reading is accepted. The adopted constants remain in place,
-but their pitch, keyboard, filter and scale results are not confirmed on D38.
+checks. The D35/D37 measurements below precede D38 and are historical.
+The D38 confirmation at loose settings failed the previous-note guard.
+The current pitch and keyboard positions come from the D48 two-group
+procedure below. D37's filter positions remain in place; section 7-4 has
+not been run in this continuation.
+
+## Pitch adjustments on the block chain, D48
+
+The calibration-2 worker uses D48's two-group procedure on omarchy with
+ngspice 47. D47 was accepted by the owner on 2026-11-04, as the current
+`main` decision record states. The panel, screw mapping, concert-C octave
+assumption, adjustment bounds and D37's distinction between adjustment and
+scale checks below still apply. This does not approve the block chain's
+unresolved native pitch-load fixture or the full voice as a reference.
+
+`ms20-lab calibrate pitch-chain <absolute-output-directory>` starts from
+`Trims::MIDPOINT`. It retains the first calibration's numerical procedure:
+VCO1 high and low, VCO2 high and low, keyboard halving, then the paired
+8-foot and keyboard constraints, repeated until a whole pass moves no screw.
+The other scales are measured afterwards and never enter the adjustment
+constraints. Section 7-4 is not run; it awaits the filter group. Section 7-1
+remains the separate supply check below.
+
+Every note, including a keyboard-voltage note, runs control at L1 (Gear
+order 2, reltol 1e-3, trtol 7 and a 2 us maximum step) and oscillators at L3
+(Gear order 2, reltol 1e-4, trtol 1 and a 2 us maximum step). Control is
+replayed on D46's 100 kHz centered interval-average grid. Both groups use
+the block chain's existing sections, loads, runner and hash-addressed cache.
+A keyboard screw changes the control deck and its cache identity; oscillator
+screws alone can reuse that control trace. The test
+`keyboard_trim_changes_invalidate_control_decks_but_vco_screws_reuse_them`
+enforces this distinction.
+
+Both groups must pass `block_chain::readiness`: the released envelopes and
+both previous-note oscillators, with the unchanged ten-cycle 0.1 percent
+period-spread and adjacent-cycle limits. A rejected note stops the serial
+calibration measurements. Each complete run retains its start-guard result.
+Missing tools, nonfinite data, short coverage and unaccepted simulator logs
+still fail. The kit's four shared slots and shared timing lock govern these
+runs on busy omarchy; the former load-24 veto is removed under D48's explicit
+instruction to share the slots without waiting for other workers. Builds
+and simulations run at nice 19, idle I/O and four Cargo jobs, with the
+dedicated target directory `~/.cache/ms20-target-calibration-2`.
+
+Pitch is measured at the native mixer output `mixed`, with only the selected
+oscillator audible. The frequency helper calls this vector `signal_output`;
+neither filters nor the output group are simulated. Its measurement starts
+60 ms after the requested press, as the block chain does, followed by another
+ten nominal cycles or 50 ms, whichever is longer. It spans at least twenty
+complete cycles and keeps the 0.1 percent period-spread guard. The former
+750 ms filter/output settling interval is specific to the whole-voice path.
+Keyboard voltage still uses 30 to 40 ms after the requested press.
+
+### The first attempt's endpoint mismatch
+
+The first ignored re-derivation, on implementation `d98b223`, accepted these
+midpoint readings before any adjustment. Each has 25 complete output cycles;
+the targets are the same assumed 8-foot concert-C frequencies used below.
+
+| VCO and key | Target | Mixer output | Error |
+|---|---|---|---|
+| VCO1, C-1. | 130.812783 Hz. | 142.417975 Hz. | +147.153261 cents. |
+| VCO1, C-4. | 1046.502261 Hz. | 1135.175434 Hz. | +140.807814 cents. |
+| VCO2, C-4. | 1046.502261 Hz. | 1170.274256 Hz. | +193.525487 cents. |
+
+The largest previous-note period deviation among those three notes is
+0.007511 percent; the largest adjacent-cycle change is 0.009373 percent.
+Both are below 0.1 percent. Thus these L3 notes pass the start guard that
+blocked D41; they are unadjusted baselines, not calibrated pitches.
+
+The VCO2 C-1 run then reports `Timestep too small` at 389.923 ms, naming
+`j_vco2_q8`, and is rejected. Its partial trace reaches exactly the original
+requested duration, 0.38992343744205726 s. Both replay sources end there, but
+the shared runner's twelve-place `tran` command asks for 0.3899234374421 s,
+another 42.743586 femtoseconds. No pitch from that failed log is accepted.
+No screw moved, and no keyboard adjustment or scale check was reached.
+The ignored test exits 101 after 1959.75 s: 0 passed, 1 failed and 12 filtered
+out. Its log is `target/calibration-2-rederive-test.log`; its original result
+and measurements are retained as `target/calibration-2/before-endpoint-fix-*`.
+
+Commit `3a54846` makes new calibration replay endpoints use the same
+serialized duration as `tran`. Complete old caches are revalidated and reused.
+An old failed identity remains blocked unless its evidence reaches the exact
+requested endpoint, reports a timestep failure and has this positive rounded
+stop gap within the existing 1 ps coverage bound. The original failed identity
+is retained; its corrected endpoint has a different deck and duration hash.
+No solver rung, physical part, card, start guard or data tolerance changes.
+`calibration_stop_matches_replay_and_only_identified_endpoint_failures_are_retried`
+passes and checks endpoint agreement, complete-cache reuse and refusal to
+reclassify an earlier collapse or another diagnostic. The correction's native
+validation was interrupted by the stop below; it is not claimed to pass.
+
+### The workspace gate stops this task
+
+The required debug workspace run on `d98b223` ends with 114 passed, 2 failed
+and 1 ignored. Both failures are in `tests/patches.rs`:
+`cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool`
+and `every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start`.
+Each reports `patch gate requires omarchy load below 24`, before the relevant
+simulation. The log is `target/calibration-2-workspace-tests.log`. Cargo's
+default fail-fast behaviour leaves the subsequent test binaries unrun.
+
+The worker treated a change to that separate patch workflow as outside this
+pitch brief, and stopped under its scope rule. The patch code is untouched.
+No new calibration experiment was started after that finding. The corrected
+ignored-test attempt had revalidated the same three cached baseline pitches
+and was running VCO2 C-1 when stopped. The driver and its simulator were
+terminated by exact PIDs after their command lines were read separately.
+Its interrupted cache is marked `terminated.json`, rather than complete or
+a numerical failure. Its log is
+`target/calibration-2-rederive-serialized-test.log`; it has no passing test
+result and does not establish that the endpoint correction completes natively.
+
+No high or low screw was adjusted, and 7-3's keyboard adjustments were not
+reached. No new trim solution or claim of insufficient screw travel is made.
+`Trims::FACTORY` retains the D37 positions below; the midpoint candidate was
+never adopted. The three accepted midpoint readings are baseline measurements.
+The following table records every unrun post-adjustment scale check explicitly.
+
+| VCO | Scale | C-1 | C-2 | C-3 | C-4 | Manual check |
+|---|---|---|---|---|---|---|
+| VCO1. | 32 feet. | Not run. | Not run. | Not run. | Not run. | ±10 cents. |
+| VCO1. | 16 feet. | Not run. | Not run. | Not run. | Not run. | ±10 cents. |
+| VCO1. | 8 feet. | Not run. | Not run. | Not run. | Not run. | ±10 cents. |
+| VCO1. | 4 feet. | Not run. | Not run. | Not run. | Not run. | ±10 cents. |
+| VCO2. | 16 feet. | Not run. | Not run. | Not run. | Not run. | ±10 cents. |
+| VCO2. | 8 feet. | Not run. | Not run. | Not run. | Not run. | ±10 cents. |
+| VCO2. | 4 feet. | Not run. | Not run. | Not run. | Not run. | ±10 cents. |
+| VCO2. | 2 feet. | Not run. | Not run. | Not run. | Not run. | ±10 cents. |
+
+Sections 7-2 and 7-3 remain incomplete; 7-4 was not run, pending the filter
+group. On `3a54846`, the endpoint regression, `cargo fmt --all -- --check`
+and `cargo clippy --offline --workspace --all-targets -- -D warnings` pass.
+The ordinary calibration tests passed in the workspace run; the explicitly
+run slow test's first failure and subsequent interruption are separate results.
+The complete workspace suite has not passed on the final code. Compact
+evidence is in [calibration-2-evidence.json](../work/calibration-2-evidence.json),
+and the worker's report is [calibration-2-report.md](../work/calibration-2-report.md).
+
+### Lead-authorized resumption on 2026-11-04
+
+The lead accepts the identified endpoint correction in `3a54846` and permits
+the interrupted VCO2 C-1 note to run again, with a fresh stop-rule count.
+The two patch tests' load guard is correct and remains unchanged. The resumed
+workspace command skips exactly those two named tests, which are not run
+because of the load guard, so that every later test binary can run.
+
+The corrected VCO2 C-1 note completes at exactly 0.3899234374421 s and passes
+both start guards. Its mixer output is 146.762548065 Hz at midpoints over
+26 complete cycles, with 0.001464 percent period spread. The previous-note
+VCO1 period deviation and adjacent-cycle change are 0.001287 and 0.001530
+percent; VCO2's are 0.004454 and 0.004001 percent. Every spread remains below
+the unchanged 0.1 percent bound. Thus the accepted endpoint correction is
+now validated natively. The original failed and interrupted records remain
+retained, and no screw has yet been adjusted at this checkpoint.
+
+The resumed procedure uses the existing complete caches. Its log is
+`target/calibration-2-rederive-resume.log`; the workspace log is
+`target/calibration-2-workspace-resume.log`. Evidence for the corrected note
+is in [calibration-2-resume-evidence.json](../work/calibration-2-resume-evidence.json).
+
+The complete resumed baseline uses electrical midpoints. All four endpoint
+pitches pass the native measurement and start guards, while remaining above
+their tuning targets. The middle Cs' pitch baselines are not measured here.
+
+| VCO | Key at 8 feet | Target | Mixer output | Error |
+|---|---|---|---|---|
+| VCO1. | C-1. | 130.812783 Hz. | 142.417975 Hz. | +147.153261 cents. |
+| VCO1. | C-4. | 1046.502261 Hz. | 1135.175434 Hz. | +140.807814 cents. |
+| VCO2. | C-1. | 130.812783 Hz. | 146.762548 Hz. | +199.176401 cents. |
+| VCO2. | C-4. | 1046.502261 Hz. | 1170.274256 Hz. | +193.525487 cents. |
+
+| Key | Midpoint KBD CV OUT | Successive-half error | Bound |
+|---|---|---|---|
+| C-1. | 1.046053959762 V. | -0.096156 percent. | ±0.1 percent. |
+| C-2. | 2.094121552509 V. | -0.075425 percent. | ±0.1 percent. |
+| C-3. | 4.191404469947 V. | +0.038458 percent. | ±0.1 percent. |
+| C-4. | 8.379586329380 V. | No absolute-voltage target. | Not specified. |
+
+All three midpoint halvings meet their bound. Section 7-2's ordered high and
+low screw adjustments follow this baseline, before 7-3 and the joint checks.
+
+The lead-prescribed resumed debug workspace check passes on the unchanged
+source from `3a54846`: 163 passed, 0 failed, 1 ignored and 2 filtered out.
+Every later test binary and the doc tests run. The two tests not run because
+of their load guard are
+`cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool`
+and `every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start`.
+The command uses `REQUIRE_NGSPICE=1 cargo test --offline --workspace` followed
+by `-- --skip` for each exact name. This ordinary suite result is separate
+from the slow re-derivation that is still running.
+
+The first VCO1 high/low pair uses VR1 at 0.16177672336273563 and VR2 at
+0.09122110073417655. Its C-1 is 130.755158614 Hz (-0.762790 cents), and its
+C-4 is 1046.056430757 Hz (-0.737697 cents). Both endpoints meet ±2 cents at
+these provisional positions. VCO2, the keyboard procedure and all four Cs
+still have to be checked before a confirming unchanged pass or adoption.
+
+The first VCO2 pair uses VR6 at 0.045931389071339764 and VR5 at
+0.0853540621061285. Its C-1 is 130.748312563 Hz (-0.853436 cents), and its
+C-4 is 1046.448233275 Hz (-0.089381 cents). Both endpoints meet ±2 cents.
+These positions also remain provisional while 7-3 and all four Cs are checked.
+
+The first 7-3 pass leaves VR4 and VR3 at 0.5. With both VCO pairs adjusted,
+all four keyboard voltages and the three half errors are identical to the
+midpoint baseline above. Both groups' guards pass at these current positions.
+The four-C checks and confirming whole pass remain pending at this checkpoint.
+
+The first complete four-C check of VCO1, after both endpoint pairs and 7-3,
+gives errors of -0.761648, +1.473128, +2.066889 and -0.717885 cents for
+C-1 through C-4. Each note passes its start and output steadiness guards.
+C-3 exceeds the unchanged 2-cent bound, so the existing paired low-screw and
+keyboard-null solve continues with all four Cs and all three half constraints.
+This is an adjustment in progress, with no new factory positions adopted.
+
+The first paired step measures both screws' responses at all four Cs and
+all three halvings. Its bounded linear prediction proposes VR2 at its
+electrical endpoint (computed fraction 1.3877787807814457e-17) and VR3 at
+0.45282399331238754. The predicted largest error divided by its own bound
+is 0.897181639, below 1. This is not a physical acceptance: the candidate's
+complete native notes and all seven constraints still have to pass.
+
+The first paired candidate completes all native measurements. Its C-1 through
+C-4 errors are -2.057938, +0.819072, +1.730437 and -0.895789 cents. All
+start and output guards pass, and all three keyboard halvings meet 0.1 percent.
+C-1 remains outside ±2 cents, so this candidate is rejected. The inherited
+measured finite-difference iteration continues with these native residuals;
+no tolerance, guard or solver setting changes.
+
+The second paired step completes the fresh finite-difference notes and all
+three halving responses for each screw. It proposes VR2 at
+0.03423242149996813 and VR3 at 0.482733340726496, with predicted worst
+normalized error 0.875506205. The complete native validation remains pending;
+this prediction alone does not accept a trim solution.
+
+### The required two-hour stop
+
+The first four-C miss was observed at 19:55:02 UTC on 2026-11-04. It
+remained unresolved at 21:55 UTC, so the worker stopped under the brief's
+two-hour rule. The second candidate's C-4 control trace completed and passed
+its guard, but its oscillator note was unfinished. No pitch from that note
+is accepted. The driver and its simulator were terminated by exact PIDs
+after their command lines were read separately. The interrupted cache is
+marked `terminated.json`, rather than a numerical failure or a completed run.
+
+The resumption records no new simulator failure or rejected start guard.
+The first candidate's measured C-1 miss and the second candidate's pending
+validation establish no completed solution; they do not demonstrate
+insufficient screw travel. The confirming unchanged pass was not reached.
+All 32 post-adjustment scale checks in the D48 table above remain not run.
+Section 7-4 was not run, as directed. `Trims::FACTORY` retains the historical
+D37 positions, which this attempt does not confirm.
+
+The slow test was interrupted with SIGTERM; Cargo exits 101 and no passing
+re-derivation is claimed. The separate prescribed workspace check above
+passes, and formatting and Clippy pass. Source files remain unchanged since
+`3a54846`. The complete measured steps and stop record are retained in
+[calibration-2-resume-evidence.json](../work/calibration-2-resume-evidence.json).
+No additional experiment was started after the stop.
+
+### Continuation with travel and candidate limits
+
+The lead clarified that a measured iteration closing in on its targets is
+progress, rather than a failure triggering the two-hour rule. The second
+proposal resumes as the first of at most four further native VCO1 candidates.
+A new candidate requiring any trim at or within 0.02 of either endpoint,
+or beyond its travel, stops before its notes run. The existing two completed
+historical candidates are replayed from their caches before those limits
+activate at the explicitly authorised second proposal. Sensitivity probes
+measure the screw responses; the cap counts the resulting candidate positions.
+
+The optional `pitch-candidate-limits.json` in the calibration root selects
+the resume position and named cached predecessors. `pitch-candidates.json`
+retains candidate positions, all four pitch errors, all three half errors,
+and a finding that blocks further automatic replay. The count survives a
+restart. The tests `resumed_candidates_stop_before_end_travel_and_keep_the_budget_across_restarts`
+and `resume_marker_accepts_only_named_cached_history_and_round_trips_real_positions`
+enforce these limits and reject incomplete or nonfinite candidate readings.
+No solver setting, physical part, start guard or manual tolerance changes.
+
+| Stage | VR1, VCO1 high | VR2, VCO1 low | VR6, VCO2 high | VR5, VCO2 low | VR4, keyboard ratio | VR3, keyboard null |
+|---|---|---|---|---|---|---|
+| D37 adopted joint solution. | 0.169375498376694. | 0.191429397566437. | 0.062545953635559. | 0.222165635427339. | 0.5. | 0.432755978340706. |
+| Electrical midpoints. | 0.5. | 0.5. | 0.5. | 0.5. | 0.5. | 0.5. |
+| First VCO1 endpoint pair. | 0.161776723362736. | 0.0912211007341766. | 0.5. | 0.5. | 0.5. | 0.5. |
+| First VCO2 endpoint pair and keyboard pass. | 0.161776723362736. | 0.0912211007341766. | 0.0459313890713398. | 0.0853540621061285. | 0.5. | 0.5. |
+| First joint candidate, rejected. | 0.161776723362736. | 1.38777878078145e-17. | 0.0459313890713398. | 0.0853540621061285. | 0.5. | 0.452823993312388. |
+| Second proposal; further candidate 1. | 0.161776723362736. | 0.0342324214999681. | 0.0459313890713398. | 0.0853540621061285. | 0.5. | 0.482733340726496. |
+
+The other eight trims stay at 0.5 throughout the current candidate path.
+D37 retained filter positions VR7 = 0.37928061707257466 and
+VR8 = 0.38037253712937785; its other six trims were 0.5. These filters
+are outside this continuation. D37 labels 0.1694 as VR1, with VR2 at 0.1914.
+Its historical VCO1 32-foot errors for C-1 through C-4 are +10.408412,
++6.599788, +4.802999 and +2.408862 cents. The lowest C is outside the
+10-cent scale check. Those whole-voice readings precede D38; no current
+32-foot result or conclusion about insufficient trim travel is inferred.
+Full positions are retained in [calibration-2-bounded-evidence.json](../work/calibration-2-bounded-evidence.json).
+
+The debug workspace check on the bounded-run source (`a905cee`) passes:
+165 passed, 0 failed, 1 ignored and 2 filtered out. All later test binaries
+and both doc-test binaries run. The same two named patch tests remain not
+run because of their load guard; patch code and its guard are unchanged.
+Formatting, Clippy and both candidate-limit tests pass. The ignored native
+re-derivation remains a separate running test at this checkpoint.
+
+The following table distinguishes the native pitch readings from complete
+candidate acceptance. Pending cells have no accepted reading. The current
+partial row uses the accepted per-note log entries (frequency printed to
+nine fractional decimal places); the complete native vectors remain cached.
+
+| Candidate | C-1 error | C-2 error | C-3 error | C-4 error | Three halving errors, percent | Acceptance |
+|---|---|---|---|---|---|---|
+| First joint candidate, historical. | -2.057938 cents. | +0.819072 cents. | +1.730437 cents. | -0.895789 cents. | -0.072647, -0.063680, +0.044326. | Rejected at C-1. |
+| Second proposal, further candidate 1. | -1.739418 cents. | +0.984217 cents. | +1.817955 cents. | -0.848551 cents. | -0.087565, -0.071133, +0.040602. | VCO1 targets met. |
+
+Further candidate 1 completes every VCO1 adjustment constraint. Its four
+Cs stay within ±2 cents and all three native halvings within 0.1 percent.
+VR2 is 0.03423242149996813 and VR3 is 0.482733340726496; every trim
+remains farther than 0.02 from either endpoint. The VCO1 solve uses one
+of the four allowed further candidates. VCO2's four Cs at these keyboard
+settings and the unchanged whole pass remain to be checked before adoption.
+
+The complete ordered sequence finishes in two whole passes from midpoints.
+The second pass moves no screw. Every 8-foot C and all three halvings pass
+at the positions in further candidate 1; VCO2 needs no new joint proposal.
+The step 7-2e scale checks run next and do not enter the adjustment solve.
+
+| VCO at 8 feet | C-1 error | C-2 error | C-3 error | C-4 error | Bound |
+|---|---|---|---|---|---|
+| VCO1. | -1.739418 cents. | +0.984217 cents. | +1.817955 cents. | -0.848551 cents. | ±2 cents. |
+| VCO2. | -0.556628 cents. | +0.948927 cents. | +1.692647 cents. | -0.044469 cents. | ±2 cents. |
+
+The three relative half errors are -0.087565, -0.071133 and +0.040602
+percent, each inside ±0.1 percent. The accepted positions remain outside
+the 0.02 endpoint bands. Factory adoption and the ignored-test pass remain
+pending until the scale procedure completes.
+
+### Current step 7-2e and the factory handoff
+
+The native derivation completes all 32 scale readings. Every start guard
+and output steadiness check passes; the largest output period spread is
+0.017212 percent against 0.1 percent. There are 31 readings inside
+±10 cents and one outside. Under D37 this is a tracking finding, independent
+of the accepted 8-foot adjustments. No other-scale reading is used to
+adjust a screw.
+
+| VCO | Scale | Key | Target | Mixer output | Error | Period spread | Check |
+|---|---|---|---|---|---|---|---|
+| VCO1. | 32 feet. | C-1. | 32.703196 Hz. | 32.901432136 Hz. | +10.462517 cents. | 0.000583 percent. | Outside ±10 cents. |
+| VCO1. | 32 feet. | C-2. | 65.406391 Hz. | 65.733331050 Hz. | +8.632173 cents. | 0.000573 percent. | Inside ±10 cents. |
+| VCO1. | 32 feet. | C-3. | 130.812783 Hz. | 131.393233343 Hz. | +7.664947 cents. | 0.000572 percent. | Inside ±10 cents. |
+| VCO1. | 32 feet. | C-4. | 261.625565 Hz. | 262.426515961 Hz. | +5.291971 cents. | 0.000766 percent. | Inside ±10 cents. |
+| VCO1. | 16 feet. | C-1. | 65.406391 Hz. | 65.517579671 Hz. | +2.940533 cents. | 0.000974 percent. | Inside ±10 cents. |
+| VCO1. | 16 feet. | C-2. | 130.812783 Hz. | 131.129655270 Hz. | +4.188561 cents. | 0.000665 percent. | Inside ±10 cents. |
+| VCO1. | 16 feet. | C-3. | 261.625565 Hz. | 262.333482622 Hz. | +4.678119 cents. | 0.000496 percent. | Inside ±10 cents. |
+| VCO1. | 16 feet. | C-4. | 523.251131 Hz. | 524.052204557 Hz. | +2.648415 cents. | 0.001234 percent. | Inside ±10 cents. |
+| VCO1. | 8 feet. | C-1. | 130.812783 Hz. | 130.681417520 Hz. | -1.739418 cents. | 0.000575 percent. | Inside ±10 cents. |
+| VCO1. | 8 feet. | C-2. | 261.625565 Hz. | 261.774343289 Hz. | +0.984217 cents. | 0.000774 percent. | Inside ±10 cents. |
+| VCO1. | 8 feet. | C-3. | 523.251131 Hz. | 523.800880893 Hz. | +1.817955 cents. | 0.000962 percent. | Inside ±10 cents. |
+| VCO1. | 8 feet. | C-4. | 1046.502261 Hz. | 1045.989451670 Hz. | -0.848551 cents. | 0.002361 percent. | Inside ±10 cents. |
+| VCO1. | 4 feet. | C-1. | 261.625565 Hz. | 260.814052679 Hz. | -5.378303 cents. | 0.001046 percent. | Inside ±10 cents. |
+| VCO1. | 4 feet. | C-2. | 523.251131 Hz. | 522.553176569 Hz. | -2.310799 cents. | 0.001227 percent. | Inside ±10 cents. |
+| VCO1. | 4 feet. | C-3. | 1046.502261 Hz. | 1045.226805687 Hz. | -2.111279 cents. | 0.002023 percent. | Inside ±10 cents. |
+| VCO1. | 4 feet. | C-4. | 2093.004522 Hz. | 2084.953520522 Hz. | -6.672248 cents. | 0.005255 percent. | Inside ±10 cents. |
+| VCO2. | 16 feet. | C-1. | 65.406391 Hz. | 65.625469879 Hz. | +5.789075 cents. | 0.001354 percent. | Inside ±10 cents. |
+| VCO2. | 16 feet. | C-2. | 130.812783 Hz. | 131.161868250 Hz. | +4.613799 cents. | 0.002690 percent. | Inside ±10 cents. |
+| VCO2. | 16 feet. | C-3. | 261.625565 Hz. | 262.256767969 Hz. | +4.171777 cents. | 0.003641 percent. | Inside ±10 cents. |
+| VCO2. | 16 feet. | C-4. | 523.251131 Hz. | 523.943360508 Hz. | +2.288805 cents. | 0.002385 percent. | Inside ±10 cents. |
+| VCO2. | 8 feet. | C-1. | 130.812783 Hz. | 130.770730394 Hz. | -0.556628 cents. | 0.002402 percent. | Inside ±10 cents. |
+| VCO2. | 8 feet. | C-2. | 261.625565 Hz. | 261.769007240 Hz. | +0.948927 cents. | 0.002036 percent. | Inside ±10 cents. |
+| VCO2. | 8 feet. | C-3. | 523.251131 Hz. | 523.762969200 Hz. | +1.692647 cents. | 0.001909 percent. | Inside ±10 cents. |
+| VCO2. | 8 feet. | C-4. | 1046.502261 Hz. | 1046.475380915 Hz. | -0.044469 cents. | 0.003010 percent. | Inside ±10 cents. |
+| VCO2. | 4 feet. | C-1. | 261.625565 Hz. | 260.953291964 Hz. | -4.454306 cents. | 0.002176 percent. | Inside ±10 cents. |
+| VCO2. | 4 feet. | C-2. | 523.251131 Hz. | 522.710617560 Hz. | -1.789271 cents. | 0.001763 percent. | Inside ±10 cents. |
+| VCO2. | 4 feet. | C-3. | 1046.502261 Hz. | 1045.981829384 Hz. | -0.861167 cents. | 0.002927 percent. | Inside ±10 cents. |
+| VCO2. | 4 feet. | C-4. | 2093.004522 Hz. | 2089.018937132 Hz. | -3.299830 cents. | 0.004411 percent. | Inside ±10 cents. |
+| VCO2. | 2 feet. | C-1. | 523.251131 Hz. | 520.952642720 Hz. | -7.621552 cents. | 0.002376 percent. | Inside ±10 cents. |
+| VCO2. | 2 feet. | C-2. | 1046.502261 Hz. | 1043.620059088 Hz. | -4.774620 cents. | 0.003863 percent. | Inside ±10 cents. |
+| VCO2. | 2 feet. | C-3. | 2093.004522 Hz. | 2087.473340004 Hz. | -4.581188 cents. | 0.010925 percent. | Inside ±10 cents. |
+| VCO2. | 2 feet. | C-4. | 4186.009045 Hz. | 4164.952278123 Hz. | -8.730556 cents. | 0.017212 percent. | Inside ±10 cents. |
+
+The VCO1 32-foot check compares with D37 as follows. These are different
+cards, solver settings and measurement paths: D37 used the whole voice
+before D38, while the current readings use the proved two groups. The
+comparison does not identify a cause or prove insufficient screw travel.
+
+| Key at 32 feet | D37 error | Current error | Current minus D37 |
+|---|---|---|---|
+| C-1. | +10.408412 cents. | +10.462517 cents. | +0.054105 cents. |
+| C-2. | +6.599788 cents. | +8.632173 cents. | +2.032385 cents. |
+| C-3. | +4.802999 cents. | +7.664947 cents. | +2.861948 cents. |
+| C-4. | +2.408862 cents. | +5.291971 cents. | +2.883109 cents. |
+
+The lowest C remains outside ten cents, at +10.462517 cents compared with
+D37's +10.408412 cents. Its current period spread is 0.000583 percent,
+so this is a steady tracking finding. The adopted pitch and keyboard
+positions are those in further candidate 1. `Trims::FACTORY` now stores
+them, preserving D37's two filter positions and every other midpoint.
+Section 7-4 remains not run.
+
+The native procedure's passed result and measurements are archived in
+`target/calibration-2/derived-before-factory-adoption`. The older test binary
+was stopped after derivation to replace its obsolete stored-Factory check
+with the adopted build; this is not a numerical failure. The confirmation
+report now labels its actual control L1 and oscillator L3 settings. A denied
+bounded resumption retains its prior measurement log as well as its count.
+Both candidate-limit tests, formatting and Clippy pass on the updated source.
+
+The lead then requested a pause for another project to hold
+`~/.cache/daw-timing.lock` exclusively. No native run was active. The pause
+does not count against the limits. The stored-trim ignored test and final
+workspace simulations wait for the lead's explicit "lock free" message.
+
+A lock-free check during the requested pause finds a handoff blocker:
+`retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs`
+fails its deck-hash comparison after the factory update. `gate_deck` uses
+`voice::Setup::default()`, which now contains the new pitch trims. This test
+renders decks and compares records; it invokes no ngspice and takes no
+timing lock. The retained patch evidence is therefore stale for the changed
+decks. Patch code, its load guard and the evidence are untouched. Regenerating
+that separate evidence belongs to the lead when the patch workflow is allowed.
+This targeted failure is separate from the final workspace command, which
+remains deferred during the lock pause.
 
 ## Confirmation after D38
 
@@ -228,7 +648,7 @@ The confirming pass started from the lead's supplied joint solution and took 1 w
 | VR7, high-pass. | 0.37928061707257466. |
 | VR8, low-pass. | 0.38037253712937785. |
 
-These are `Trims::FACTORY` and the default used by `voice::Setup`, whose archive trim overrides are gone. The six positions outside these procedures remain at 0.5: EG1 null, sample-and-hold null, modulation VCA, noise, ESP null and ESP frequency. Parts inventory generation and its tests use `Trims::MIDPOINT` explicitly.
+These were the D35/D37 factory positions. D48 updates the pitch and keyboard values above and retains the two filter values. `voice::Setup` uses `Trims::FACTORY`, whose archive trim overrides are gone. The six positions outside these procedures remain at 0.5: EG1 null, sample-and-hold null, modulation VCA, noise, ESP null and ESP frequency. Parts inventory generation and its tests use `Trims::MIDPOINT` explicitly.
 
 The independent derivation starts at electrical midpoints. Its endpoint and keyboard readings before adjustment are below; the full eight-note table then gives the adopted settings after the confirming pass. The middle C keys have no measured midpoint baseline in this run.
 

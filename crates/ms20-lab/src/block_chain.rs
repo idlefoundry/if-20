@@ -741,6 +741,124 @@ pub fn run(
         RunOptions::default(),
     )
 }
+/// D48 explicitly runs on busy omarchy through the kit's slots, without waiting
+/// for another worker. All numerical, cache and start guards remain in force.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn run_calibration(
+    ng: &Ngspice,
+    group: Group,
+    setup: &voice::Setup,
+    duration: f64,
+    options: SolverOptions,
+    upstream: &[Run],
+    root: &Path,
+) -> Result<Run, String> {
+    let config = RunOptions {
+        replay_hz: CONTROL_REPLAY_HZ,
+        control_replay_hz: Some(CONTROL_REPLAY_HZ),
+        cpu_limit_seconds: 0,
+        ..RunOptions::default()
+    };
+    let (_, _, original_work) =
+        prepare_with(ng, group, setup, duration, options, upstream, root, config)?;
+    let duration = calibration_duration(duration, &original_work)?;
+    run_with(ng, group, setup, duration, options, upstream, root, config)
+}
+
+/// The shared runner writes `tran` times with twelve decimal places. A replay
+/// ending just before that rounded stop can force a femtosecond final interval.
+/// Use the same representable stop for new calibration replays. Complete old
+/// evidence is reused; only an identified endpoint failure gets a new identity.
+fn calibration_duration(duration: f64, original_work: &Path) -> Result<f64, String> {
+    if !duration.is_finite() || duration <= 0.0 {
+        return Err("invalid calibration duration".into());
+    }
+    if original_work.join("complete.json").is_file() {
+        return Ok(duration);
+    }
+    let serialized = format!("{duration:.12e}")
+        .parse::<f64>()
+        .map_err(|e| e.to_string())?;
+    let failure_path = original_work.join("failed.json");
+    if failure_path.is_file() {
+        let failure: Value = serde_json::from_str(
+            &std::fs::read_to_string(failure_path).map_err(|e| e.to_string())?,
+        )
+        .map_err(|e| e.to_string())?;
+        let reached = failure["partial_time_steps"]["Ok"]["reached_seconds"].as_f64();
+        let identified_endpoint = reached == Some(duration)
+            && serialized > duration
+            && serialized - duration <= 1e-12
+            && failure["error"]
+                .as_str()
+                .is_some_and(|error| error.contains("Timestep too small"));
+        if !identified_endpoint {
+            // run_with revalidates and refuses the original failed identity.
+            return Ok(duration);
+        }
+    }
+    Ok(serialized)
+}
+
+#[cfg(test)]
+mod calibration_endpoint_tests {
+    use super::*;
+
+    #[test]
+    fn calibration_stop_matches_replay_and_only_identified_endpoint_failures_are_retried() {
+        let root = tempfile::tempdir().expect("endpoint evidence");
+        let duration = 0.389_923_437_442_057_26;
+        let stop = 0.389_923_437_442_1;
+        let selected = calibration_duration(duration, root.path()).expect("serialized stop");
+        assert_eq!(selected, stop);
+        let time = vec![0.0, 0.1, 0.2, selected];
+        let plot = Plot {
+            name: "endpoint regression".into(),
+            names: vec!["time".into(), "v(vco1_cv)".into()],
+            real: vec![time, vec![4.0; 4]],
+            complex: vec![],
+        };
+        let replay = replay_at(&plot, "vco1_cv", selected, CONTROL_REPLAY_HZ).expect("replay");
+        let last = replay.lines().rev().nth(1).expect("final replay knot");
+        let replay_stop: f64 = last
+            .split_whitespace()
+            .nth(1)
+            .expect("knot time")
+            .parse()
+            .expect("time");
+        let tran_stop: f64 = format!("{selected:.12e}").parse().expect("runner stop");
+        assert_eq!(replay_stop, tran_stop);
+        assert_ne!(duration, tran_stop, "the old replay left a 42.7 fs gap");
+        let mut failure = json!({"error":"Timestep too small", "partial_time_steps":{"Ok":{"reached_seconds":duration}}});
+        let failed = root.path().join("failed.json");
+        let write = |value: &Value| std::fs::write(&failed, value.to_string()).expect("failure");
+        write(&failure);
+        assert_eq!(
+            calibration_duration(duration, root.path()).expect("identified endpoint"),
+            stop
+        );
+        failure["partial_time_steps"]["Ok"]["reached_seconds"] = json!(0.3);
+        write(&failure);
+        assert_eq!(
+            calibration_duration(duration, root.path()).expect("earlier collapse stays blocked"),
+            duration
+        );
+        failure["partial_time_steps"]["Ok"]["reached_seconds"] = json!(duration);
+        failure["error"] = json!("unknown diagnostic");
+        write(&failure);
+        assert_eq!(
+            calibration_duration(duration, root.path()).expect("other errors stay blocked"),
+            duration
+        );
+        std::fs::write(root.path().join("complete.json"), "{}").expect("complete marker");
+        assert_eq!(
+            calibration_duration(duration, root.path()).expect("complete evidence is reused"),
+            duration
+        );
+        assert!(calibration_duration(f64::NAN, root.path()).is_err());
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn run_with(
     ng: &Ngspice,

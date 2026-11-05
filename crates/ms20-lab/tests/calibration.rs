@@ -179,6 +179,53 @@ fn factory_targets_require_every_adjustment_and_reject_nonfinite_or_outside_read
 }
 
 #[test]
+fn pitch_targets_require_all_cs_and_halves_without_filter_measurements() {
+    let pitch = [0.0; 8];
+    let halves = [0.0; 3];
+    calibrate::validate_pitch_targets(&pitch, &halves).expect("pitch-only targets");
+    for bad in [f64::NAN, f64::INFINITY, 2.01, -2.01] {
+        let mut changed = pitch;
+        changed[7] = bad;
+        assert!(calibrate::validate_pitch_targets(&changed, &halves).is_err());
+    }
+    for bad in [f64::NAN, f64::INFINITY, 0.00101, -0.00101] {
+        let mut changed = halves;
+        changed[2] = bad;
+        assert!(calibrate::validate_pitch_targets(&pitch, &changed).is_err());
+    }
+    assert!(calibrate::validate_pitch_targets(&pitch[..7], &halves).is_err());
+    assert!(calibrate::validate_pitch_targets(&pitch, &halves[..2]).is_err());
+}
+
+#[test]
+fn pitch_chain_requires_the_tool_and_records_failure_before_any_adjustment() {
+    let root = tempfile::tempdir().expect("calibration output");
+    let ng = plugin_kit_spice::Ngspice {
+        path: root.path().join("missing"),
+        version: plugin_kit_spice::REFERENCE.into(),
+    };
+    assert!(calibrate::execute(&ng, root.path(), "pitch-chain").is_err());
+    let report: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(root.path().join("result.json")).expect("failure report"),
+    )
+    .expect("valid report");
+    assert_eq!(report["status"], "failed");
+    assert_eq!(
+        report["adjustments"].as_array().expect("adjustments").len(),
+        0
+    );
+    assert_eq!(report["candidate_trims"], report["initial_trims"]);
+    assert_eq!(report["options"]["control_replay_hz"], 100_000.0);
+    assert_eq!(report["options"]["oscillators"]["reltol"], 1e-4);
+    assert!(
+        report["filters"]
+            .as_str()
+            .expect("filter status")
+            .contains("not run")
+    );
+}
+
+#[test]
 fn voice_uses_factory_trims_without_archive_overrides() {
     assert_eq!(
         ms20_lab::voice::Setup::default().trims,
@@ -232,7 +279,7 @@ fn calibration_requires_the_tool_even_with_a_populated_cache() {
 }
 
 #[test]
-#[ignore = "Slow: re-run service manual 7-2, 7-3 and 7-4 on the full voice, then check derived and stored adjustment targets; report the scale findings."]
+#[ignore = "Slow: re-run service manual 7-2 and 7-3 on the proved control and oscillator groups, then check derived and stored pitch targets; report the scale findings. 7-4 awaits the filter group."]
 fn factory_adjustments_are_rederived_and_match_stored_trims() {
     let Some(ng) = plugin_kit_spice::for_test("MS-20 factory adjustment re-derivation") else {
         return;
@@ -243,8 +290,8 @@ fn factory_adjustments_are_rederived_and_match_stored_trims() {
             std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
                 .join("../../target/calibration-rederive")
         });
-    let trims =
-        calibrate::execute(&ng, &root, "all").expect("factory procedures meet their targets");
+    let trims = calibrate::execute(&ng, &root, "pitch-chain")
+        .expect("factory pitch procedures meet their targets");
     let report: serde_json::Value = serde_json::from_str(
         &std::fs::read_to_string(root.join("result.json")).expect("re-derivation report"),
     )
@@ -253,7 +300,7 @@ fn factory_adjustments_are_rederived_and_match_stored_trims() {
         report["passes"].as_u64().expect("ordered passes") >= 2,
         "a confirming pass must leave every adjusted position unchanged"
     );
-    calibrate::verify_stored(&ng, &root, &trims, &ms20_circuit::Trims::default())
+    calibrate::verify_pitch_stored(&ng, &root, &trims, &ms20_circuit::Trims::default())
         .expect("stored positions match within the procedure's tolerance");
     eprintln!(
         "Factory adjustment re-derivation passed on {}: {trims:?}",

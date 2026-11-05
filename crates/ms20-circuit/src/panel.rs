@@ -138,14 +138,14 @@ impl Default for Trims {
     }
 }
 impl Trims {
-    /// D37's joint 8-foot and keyboard solution, with section 7-4 filter trims.
+    /// D48's control/oscillator pitch solution; D37's filter positions await 7-4.
     /// Sections outside these procedures retain their midpoint positions.
     pub const FACTORY: Self = Self {
-        keyboard_null: 0.432755978340706,
-        one_pitch: 0.1693754983766945,
-        one_null: 0.19142939756643734,
-        two_pitch: 0.06254595363555897,
-        two_null: 0.2221656354273393,
+        keyboard_null: 0.482733340726496,
+        one_pitch: 0.16177672336273563,
+        one_null: 0.03423242149996813,
+        two_pitch: 0.045931389071339764,
+        two_null: 0.0853540621061285,
         high_pass_cutoff: 0.37928061707257466,
         low_pass_cutoff: 0.38037253712937785,
         ..Self::MIDPOINT
