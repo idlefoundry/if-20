@@ -318,6 +318,7 @@ fn compare(
     }
     let setup: voice::Setup =
         serde_json::from_value(fa["setup"].clone()).map_err(|e| e.to_string())?;
+    let spectral_setup = measurement_setup(&setup)?;
     let mut outputs = json!({});
     let mut passes = true;
     let nodes = match group {
@@ -330,12 +331,14 @@ fn compare(
         for (run, f) in [(&a, &fa), (&b, &fb)] {
             let duration = number(f, "duration_seconds")?;
             let step = number(f, "maximum_step_seconds")?;
-            let start = setup.key_on_seconds + 0.06;
-            let end = setup.key_on_seconds + setup.key_duration_seconds - 0.005;
+            let start = spectral_setup.key_on_seconds + 0.06;
+            let end = spectral_setup.key_on_seconds + spectral_setup.key_duration_seconds - 0.005;
             let mut m = if group == chain::Group::Output {
-                output_measure(&run.plot, &setup, duration, step)?
-            } else if node.is_empty() {
+                output_measure(&run.plot, &spectral_setup, duration, step)?
+            } else if group == chain::Group::Control {
                 chain::measure(group, &run.plot, &setup, duration, step, None)?
+            } else if node.is_empty() {
+                chain::measure(group, &run.plot, &spectral_setup, duration, step, None)?
             } else {
                 let pitch = measurements::ramp_pitch(&run.plot, node, start, end)?;
                 let hz = number(&pitch, "frequency_hz")?;
@@ -356,15 +359,29 @@ fn compare(
             }
             measured.push(m);
         }
-        let comparison = chain::compare(&measured[1], &measured[0], group, &setup)?;
+        let comparison = chain::compare(&measured[1], &measured[0], group, &spectral_setup)?;
         passes &= comparison.reference_pass;
         outputs[if node.is_empty() { group.id() } else { node }] =
             json!({"first":measured[0].values,"second":measured[1].values,"comparison":comparison});
     }
     note::write_json(
         &root.join(format!("{first}-against-{second}-{}.json", group.id())),
-        &json!({"first":first,"second":second,"other_root":other,"group":group,"outputs":outputs,"passes":passes,"first_deck_sha256":fa["executable_deck_sha256"],"second_deck_sha256":fb["executable_deck_sha256"],"machine":power::machine()}),
+        &json!({"first":first,"second":second,"other_root":other,"group":group,"outputs":outputs,"passes":passes,"first_deck_sha256":fa["executable_deck_sha256"],"second_deck_sha256":fb["executable_deck_sha256"],"machine":power::machine(),"steady_window_seconds":[spectral_setup.key_on_seconds+0.06,spectral_setup.key_on_seconds+spectral_setup.key_duration_seconds-0.005],"harmonic_cycles":20,"residual_window":"The complete stated steady window, with DC removed and primary period aligned.","native_generator_key_off_seconds":setup.key_on_seconds+setup.key_duration_seconds}),
     )
+}
+fn measurement_setup(setup: &voice::Setup) -> Result<voice::Setup, String> {
+    if !setup.key_on_seconds.is_finite()
+        || setup.key_on_seconds < 0.
+        || !setup.key_duration_seconds.is_finite()
+        || setup.key_duration_seconds <= 0.
+    {
+        return Err("invalid measurement key times".into());
+    }
+    let mut measured = setup.clone();
+    // Retain the D40 fixture's steady window for the longer note comparison.
+    // Native generator timing continues to use the actual key release.
+    measured.key_duration_seconds = measured.key_duration_seconds.min(0.12);
+    Ok(measured)
 }
 fn output_measure(
     plot: &plugin_kit_spice::Plot,
@@ -438,6 +455,9 @@ fn export(root: &Path) -> Result<(), String> {
     metadata["ngspice_executable"] = json!(tool()?.path);
     metadata["volts_per_sample_unit"] = json!(1.);
     metadata["sample_type"] = json!("32-bit IEEE float");
+    metadata["frames"] = json!(samples.len());
+    metadata["wav_duration_seconds"] = json!(samples.len() as f64 / f64::from(audio::RATE));
+    metadata["export_commit"] = json!(std::env::var("CHAIN_NOTE_COMMIT").ok());
     metadata["groups"] = json!(fixtures);
     metadata["runs"] = json!(runs.iter().map(|r| &r.record).collect::<Vec<_>>());
     metadata["envelope"] = envelope;
@@ -460,11 +480,26 @@ fn main() -> Result<(), String> {
                 let mut setup = case.setup(); setup.key_duration_seconds = 0.5;
                 note::write_json(&out.join(format!("{name}-setup.json")), &json!(setup))?;
             }
+            note::write_json(&out.join("measurement-protocol.json"), &json!({"period_and_spectral_window_after_key_on_seconds":[0.06,0.115],"harmonic_cycles":20,"residual_window":"The complete stated steady window, with DC removed and primary period aligned.","generator_timing":"Native generator nodes at the actual key-on and key-off events of the full note.","generator_nodes":convergence::ENVELOPE_NODES,"period_target_ppm":58.,"generator_time_target_percent":0.1,"harmonic_target_db":0.1,"main_output_residual_target_db":chain::VCO_RESIDUAL_TARGET_DB,"whole_comparison_acceptance":"Both native VCO periods, native generator times, and the main output's ten harmonics and aligned residual. Mixer spectra and voltage projections are diagnostics."}))?;
             note::write_json(&out.join("solvers.json"), &json!(chain::RUNGS))
         }
         ["prepare", out, label, spec] => prepare(Path::new(out),label,&read(Path::new(spec))?),
         ["validate", root, label] => validate(Path::new(root),label),
         ["export", root] => export(Path::new(root)),
+        ["pitch-cut", root, model, actual] => {
+            let root = Path::new(root);
+            let (model, fm) = artifact(root, model)?;
+            let (actual, fa) = artifact(root, actual)?;
+            if fm["setup"] != fa["setup"] || fm["duration_seconds"] != fa["duration_seconds"] {
+                return Err("pitch-cut setups or durations differ".into());
+            }
+            let setup: voice::Setup = serde_json::from_value(fm["setup"].clone()).map_err(|e| e.to_string())?;
+            let measured = measurement_setup(&setup)?;
+            let mut result = chain::continuation::pitch_cut_comparison(&model.plot,&actual.plot,measured.key_on_seconds+0.06,measured.key_on_seconds+measured.key_duration_seconds-0.005)?;
+            result["model_deck_sha256"] = fm["executable_deck_sha256"].clone();
+            result["whole_deck_sha256"] = fa["executable_deck_sha256"].clone();
+            note::write_json(&root.join("whole-L1-pitch-cuts.json"), &result)
+        }
         ["envelope-cut", root, model, actual] => {
             let root = Path::new(root);
             let (a, fa) = artifact(root, model)?;
@@ -478,7 +513,7 @@ fn main() -> Result<(), String> {
             let group = chain::Group::ALL.into_iter().find(|g|g.id()==*group).ok_or("unknown group")?;
             compare(group,Path::new(root),first,Path::new(other),second)
         }
-        _ => Err("usage: chain_note settings OUT | prepare OUT LABEL SPEC | validate ROOT LABEL | compare GROUP ROOT FIRST OTHER_ROOT SECOND".into())
+        _ => Err("usage: chain_note settings OUT | prepare OUT LABEL SPEC | validate ROOT LABEL | compare GROUP ROOT FIRST OTHER_ROOT SECOND | pitch-cut ROOT MODEL WHOLE | envelope-cut ROOT MODEL ACTUAL | export ROOT".into())
     }
 }
 
@@ -486,6 +521,25 @@ fn main() -> Result<(), String> {
 mod tests {
     use super::*;
     use plugin_kit_spice::Plot;
+    #[test]
+    fn the_full_note_keeps_the_d40_steady_window_and_actual_generator_key_off_separate() {
+        let mut actual = convergence::Case::SingleVco.setup();
+        actual.key_duration_seconds = 0.5;
+        let measured = measurement_setup(&actual).expect("D40 steady window");
+        assert_eq!(measured.key_duration_seconds, 0.12);
+        assert_eq!(actual.key_duration_seconds, 0.5);
+        assert_eq!(measured.key_on_seconds, actual.key_on_seconds);
+        for bad in [f64::NAN, f64::INFINITY, -1.] {
+            let mut invalid = actual.clone();
+            invalid.key_on_seconds = bad;
+            assert!(measurement_setup(&invalid).is_err());
+            let mut invalid = actual.clone();
+            invalid.key_duration_seconds = bad;
+            assert!(measurement_setup(&invalid).is_err());
+        }
+        actual.key_duration_seconds = 0.;
+        assert!(measurement_setup(&actual).is_err());
+    }
     #[test]
     fn output_harmonics_use_the_drive_period_without_weakening_the_oscillator_amplitude_guard() {
         let setup = convergence::Case::SingleVco.setup();

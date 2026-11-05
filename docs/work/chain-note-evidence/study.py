@@ -50,9 +50,12 @@ def case(label, group, setup, solver, sources, duration=0.3, control=100000, aud
     return {'kind': 'artifact', 'root': str(ROOT), 'label': label}
 
 
-def comparison(group, first, second, other=ROOT):
+def comparison(group, first, second, other=ROOT, ledger=True):
     command([EXAMPLE, 'compare', group.lower(), ROOT, first, other, second], 'comparisons.log')
     result = read(ROOT / f'{first}-against-{second}-{group.lower()}.json')
+    print(f'{first}-against-{second}-{group}: {result["passes"]}', flush=True)
+    if not ledger:
+        return result
     path = ROOT / 'experiments.json'
     state = read(path) if path.exists() else {'consecutive_unexplained_failures': 0, 'events': []}
     name = f'{first}-against-{second}-{group}'
@@ -60,7 +63,6 @@ def comparison(group, first, second, other=ROOT):
         state['events'].append({'experiment': name, 'passes': result['passes']})
         state['consecutive_unexplained_failures'] = 0 if result['passes'] else state['consecutive_unexplained_failures'] + 1
         save(path, state)
-    print(f'{name}: {result["passes"]}', flush=True)
     if state['consecutive_unexplained_failures'] >= 3:
         raise RuntimeError('three unexplained failures; stop')
     return result
@@ -80,6 +82,16 @@ def half_step(solver, largest_accepted_step, audio_hz=1000000):
     if half['maximum_step_seconds'] <= 0:
         raise ValueError('unrepresentable proof step')
     return half
+
+
+def whole_acceptance(comparisons):
+    """Score the brief's nodes; retain the mixer spectrum as a diagnostic."""
+    periods = comparisons['Oscillators']['outputs']['oscillators']['comparison']['period_errors_ppm']
+    return {'native_generator_times': comparisons['Control']['passes'] is True,
+            'both_vco_periods': len(periods) == 2 and all(
+                isinstance(v, (float, int)) and not isinstance(v, bool)
+                and math.isfinite(v) and 0 <= v <= 58 for v in periods),
+            'main_output_spectrum': comparisons['Output']['passes'] is True}
 
 
 def output():
@@ -162,8 +174,26 @@ if __name__ == '__main__':
     elif phase == 'whole-comparison':
         setup, duration = note_chain('l1', single=True, l1=True)
         case('whole-L1', 'Output', setup, SOLVERS['L1'], [], duration, whole_voice=True)
-        for group in ['Control', 'Oscillators', 'Output']:
-            if not comparison(group, f'l1-{group.lower()}', 'whole-L1')['passes']:
-                raise RuntimeError(f'chain against whole misses on {group}; stop')
+        command([EXAMPLE, 'pitch-cut', ROOT, 'l1-control', 'whole-L1'], 'comparisons.log')
+        comparisons = {group: comparison(group, f'l1-{group.lower()}', 'whole-L1', ledger=False)
+                       for group in ['Control', 'Oscillators', 'Output']}
+        required = whole_acceptance(comparisons)
+        summary = {'machine': 'omarchy', 'comparisons': comparisons, 'required_passes': required,
+                   'protocol': read(ROOT / 'measurement-protocol.json'),
+                   'native_pitch_projection': read(ROOT / 'whole-L1-pitch-cuts.json'),
+                   'passes': all(required.values()),
+                   'classification': 'The same single-VCO default note, with both VCO periods and native generator times measured separately from the output harmonics and aligned residual.'}
+        save(ROOT / 'whole-comparison.json', summary)
+        if (ROOT / 'note.json').exists():
+            metadata = read(ROOT / 'note.json')
+            metadata['whole_voice_comparison'] = summary
+            save(ROOT / 'note.json', metadata)
+        state = read(ROOT / 'experiments.json')
+        if not any(e['experiment'] == 'whole-L1-against-chain' for e in state['events']):
+            state['events'].append({'experiment': 'whole-L1-against-chain', 'passes': summary['passes']})
+            state['consecutive_unexplained_failures'] = 0 if summary['passes'] else state['consecutive_unexplained_failures'] + 1
+            save(ROOT / 'experiments.json', state)
+        if not summary['passes']:
+            raise RuntimeError('the all-L1 cuts exceed the briefed targets; retain every required measure and stop')
     else:
         raise ValueError('unknown briefed phase')

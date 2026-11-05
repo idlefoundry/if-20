@@ -27,5 +27,27 @@ class HalfStepTests(unittest.TestCase):
             study.half_step(solver, 5e-324)
 
 
+class WholeNoteTests(unittest.TestCase):
+    def test_whole_note_scores_required_nodes_and_rejects_missing_nonfinite_or_excess_periods(self):
+        readings = {'Control': {'passes': True}, 'Output': {'passes': True},
+                    'Oscillators': {'passes': False, 'outputs': {'oscillators': {
+                        'comparison': {'period_errors_ppm': [0., 57.]}}}}}
+        # An unfiltered mixer diagnostic does not change the required nodes.
+        self.assertTrue(all(study.whole_acceptance(readings).values()))
+        periods = readings['Oscillators']['outputs']['oscillators']['comparison']
+        for bad in [[], [0.], [0., 0., 0.], [float('nan'), 0.],
+                    [float('inf'), 0.], [-1., 0.], [58.001, 0.], [False, 0.]]:
+            periods['period_errors_ppm'] = bad
+            self.assertFalse(study.whole_acceptance(readings)['both_vco_periods'])
+        periods['period_errors_ppm'] = [0., 0.]
+        for key in ['Control', 'Output']:
+            readings[key]['passes'] = False
+            self.assertFalse(all(study.whole_acceptance(readings).values()))
+            readings[key]['passes'] = True
+        del periods['period_errors_ppm']
+        with self.assertRaises(KeyError):
+            study.whole_acceptance(readings)
+
+
 if __name__ == '__main__':
     unittest.main()

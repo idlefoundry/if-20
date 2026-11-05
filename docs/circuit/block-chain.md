@@ -208,9 +208,10 @@ trtol 1 and a 0.25 us maximum step. The cure supplies L3q without another run.
 The preliminary grids also pass at L3e. Each row reports the largest error
 across both outputs and all ten measured harmonics. The targets are 58 ppm,
 0.1 dB and -55 dB; a more negative residual is better. Native periods use
-rising mid-swing crossings over 0.130014 to 0.185014 s. Harmonics and the
-DC-removed, period-aligned residual use twenty cycles from 0.130014 s through
-the existing 96 kHz audio conversion. Envelope timing remains measured at the
+rising mid-swing crossings over 0.130014 to 0.185014 s. Harmonics use twenty
+cycles from 0.130014 s through the existing 96 kHz audio conversion. The
+DC-removed, period-aligned residual uses the complete stated steady window,
+0.130014 to 0.185014 s. Envelope timing remains measured at the
 upstream generators; these results make no filter-output envelope timing claim.
 
 | L3e grid comparison | Worst period error, ppm | Worst harmonic error, dB | Worst residual, dB |
