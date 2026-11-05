@@ -25,7 +25,38 @@
         "key": "c822604dd0e578556d5e2111157614efc19070487a3e60f96e59240a21f1f349",
         "status": "complete"
       }
+    },
+    "candidate1": {
+      "4007-5": {
+        "key": "d630b3ca677d2d8e4f6671291f29cebb72314a2aa95eeaa6e85d2104f6002e08",
+        "status": "complete"
+      },
+      "4007-10": {
+        "key": "5d84b333aebd08a7a79e18bb1425e625c1712400a62176a5520f5167087e60c0",
+        "status": "complete"
+      },
+      "4007-15": {
+        "key": "c169f4b3167730e7d26411fab088bad05b59c4ef6fd6bda39660afb497743dd6",
+        "status": "complete"
+      },
+      "4069-5": {
+        "key": "eadfb812b99007bb23b464fcfc1b43b0156cc4c690a9cac88e00d50f4a234569",
+        "status": "complete"
+      },
+      "4069-10": {
+        "key": "4e8eb64598dce8ca93fb598437811707c65fac826279ae7f6d0b3e1d03d9e2fc",
+        "status": "complete"
+      },
+      "4069-15": {
+        "key": "11efb003207970f2746d2001af643b8a856a419fc08bff518a696524bde931ea",
+        "status": "complete"
+      }
     }
   },
-  "joined_runs": 0
+  "joined_runs": 0,
+  "qualification": {
+    "baseline": false,
+    "candidate1": false
+  },
+  "stopped": "candidate1 failed source qualification; no additional candidate or joined run"
 }

@@ -238,6 +238,7 @@ def reserve(ledger, phase):
     require(phase in ('baseline', 'candidate1', 'candidate2'), 'unbriefed phase')
     ledger.setdefault('phases', {})
     if phase not in ledger['phases']:
+        require(not ledger.get('stopped'), 'native candidate work has stopped')
         require(phase == 'baseline' or 'baseline' in ledger['phases'], 'baseline must precede candidates')
         require(sum(p.startswith('candidate') for p in ledger['phases']) < 2 or phase == 'baseline', 'candidate allowance exhausted')
         ledger['phases'][phase] = {}
@@ -246,14 +247,84 @@ def reserve(ledger, phase):
 
 
 def reserve_joined(ledger, qualification):
-    require(qualification['passed'] and qualification['cases'] == 6, 'source gates have not all passed')
+    require(not ledger.get('stopped'), 'qualification failure stops joined work')
+    require(qualification['passed'] and qualification['cases'] == 6 and len(qualification['results']) == 6,
+            'source gates have not all passed')
+    require({r['label'] for r in qualification['results']} == {f'{f}-{s}' for f, s in MATRIX}, 'incomplete joined prerequisites')
+    for result in qualification['results']:
+        require(result['passed'] and result['gates'], 'failed source case')
+        for measured in result['gates']:
+            require(gate(measured['label'], measured['value'], measured['low'], measured['high'])['passed'], 'failed source gate')
     require(ledger.get('joined_runs', 0) == 0, 'joined allowance consumed')
     ledger['joined_runs'] = 1
+
+
+def record_verdict(ledger, phase, passed):
+    require(type(passed) is bool, 'invalid qualification verdict')
+    entries = ledger['phases'][phase]
+    require(set(entries) == {f'{f}-{s}' for f, s in MATRIX}, 'incomplete matrix verdict')
+    require(all(entry['status'] == 'complete' for entry in entries.values()), 'incomplete native case')
+    ledger.setdefault('qualification', {})[phase] = passed
+    if phase.startswith('candidate') and not passed:
+        ledger['stopped'] = phase + ' failed source qualification; no additional candidate or joined run'
 
 
 def validate_log(log):
     require(not re.search(r'error|warning|timestep too small|singular matrix|doanalyses:|\bnan\b', log, re.I), 'native log failure')
     require('Total analysis time' in log and 'Total iterations' in log, 'missing native resource counters')
+
+
+def stock_tool():
+    version = subprocess.run([str(REPO/'scripts/ngspice.sh'), '--version'], check=True, capture_output=True, text=True)
+    require('ngspice-47' in version.stdout+version.stderr, 'requires stock ngspice 47')
+    tool = Path(os.environ.get('NGSPICE', str(Path.home()/'.local/opt/ngspice-47/bin/ngspice'))).resolve()
+    require(tool.is_file(), 'missing native tool')
+    return tool, version
+
+
+def same_native_inputs(first, second):
+    # The historical harness hash is provenance. Identical executable decks,
+    # models, sources, protocol, wrapper, binary and version reuse their results
+    # when only offline audit tests have been added to the harness.
+    return {k: v for k, v in first.items() if k != 'fixture_script_sha256'} == {
+        k: v for k, v in second.items() if k != 'fixture_script_sha256'}
+
+
+def audit_phase(phase, family=None):
+    """Recheck complete native caches without authorizing another analysis."""
+    report = json.loads((EVIDENCE/(phase+'.json')).read_text())
+    require(report['phase'] == phase and report['cases'] == 6 and len(report['results']) == 6, 'incomplete matrix')
+    require(report['identity']['source_sha256'] == source_hashes(), 'changed sources')
+    tool = Path(os.environ.get('NGSPICE', str(Path.home()/'.local/opt/ngspice-47/bin/ngspice'))).resolve()
+    require(digest(tool) == report['identity']['tool_sha256'], 'missing or changed native tool')
+    require(digest(PROTOCOL) == report['identity']['protocol_sha256'], 'changed protocol')
+    require(digest(REPO/'scripts/ngspice.sh') == report['identity']['wrapper_sha256'], 'changed native wrapper')
+    ledger = json.loads((CACHE/'ledger.json').read_text())
+    require(ledger['joined_runs'] == 0 and len(ledger['phases']) <= 3, 'unexpected allowance')
+    require(set(r['label'] for r in report['results']) == {f'{f}-{s}' for f, s in MATRIX}, 'wrong matrix inventory')
+    for result in report['results']:
+        f, supply = result['label'].split('-')
+        if family is not None and f != family:
+            continue
+        work = Path(result['cache'])
+        record = json.loads((work/'record.json').read_text())
+        require(record == result['record'] and record['returncode'] == 0, 'changed native record')
+        entry = ledger['phases'][phase][result['label']]
+        require(entry == {'key': work.name, 'status': 'complete'}, 'incomplete ledger entry')
+        require(sha(json.dumps(record['inputs'], sort_keys=True).encode()) == work.name, 'wrong cache key')
+        for name, expected in record['sha256'].items():
+            require(digest(work/name) == expected, 'changed cached '+name)
+        require(digest(work/'circuit.cir') == record['inputs']['deck_sha256'], 'wrong deck identity')
+        deck = (work/'circuit.cir').read_text()
+        start = deck.index('.model ')
+        end = deck.index('\n.ends ', start)
+        end = deck.index('\n', end+1)
+        require(sha(deck[start:end+1].encode()) == record['inputs']['model_sha256'], 'wrong model identity')
+        validate_log((work/'ngspice.log').read_text())
+        measured = measurements(f, int(supply), {name: raw(work/(name+'.raw')) for name in ('op', 'ac', 'dc', 'tran')})
+        require(all(measured[k] == result[k] for k in measured), 'changed source measurements or gates')
+    require(report['passed'] == all(r['passed'] for r in report['results']), 'inconsistent qualification verdict')
+    return report
 
 
 def run(phase):
@@ -265,9 +336,7 @@ def run(phase):
     for file in files:
         subprocess.run(['git', 'ls-files', '--error-unmatch', file], cwd=REPO, check=True, capture_output=True)
     sources = source_hashes()
-    tool = Path(os.environ.get('NGSPICE', str(Path.home()/'.local/opt/ngspice-47/bin/ngspice'))).resolve()
-    version = subprocess.run([str(REPO/'scripts/ngspice.sh'), '--version'], check=True, capture_output=True, text=True)
-    require('ngspice-47' in version.stdout+version.stderr, 'requires stock ngspice 47')
+    tool, version = stock_tool()
     exported = subprocess.run(['cargo', 'run', '--offline', '-q', '-p', 'ms20-lab', '--example', 'cmos_qualification', '--', phase],
                               cwd=REPO, check=True, capture_output=True, text=True)
     cards = json.loads(exported.stdout)
@@ -293,9 +362,11 @@ def run(phase):
         work = CACHE/'native'/key
         entry = ledger['phases'][phase].get(label)
         if entry is not None:
-            require(entry['key'] == key and entry['status'] == 'complete', 'changed or incomplete case; no retry: '+label)
+            require(entry['status'] == 'complete', 'incomplete case; no retry: '+label)
+            work = CACHE/'native'/entry['key']
             record = json.loads((work/'record.json').read_text())
-            require(record['inputs'] == inputs and record['returncode'] == 0, 'changed cache identity')
+            require(same_native_inputs(record['inputs'], inputs) and record['returncode'] == 0, 'changed cache identity')
+            require(sha(json.dumps(record['inputs'], sort_keys=True).encode()) == work.name, 'wrong cache key')
             for name, expected in record['sha256'].items():
                 require(digest(work/name) == expected, 'changed cached '+name)
         else:
@@ -326,12 +397,40 @@ def run(phase):
         results.append(measured)
         print(label, 'PASS' if measured['passed'] else 'FAIL', ', '.join(g['label'] for g in measured['gates'] if not g['passed']), flush=True)
     report = dict(phase=phase, identity=identity, cases=len(results), passed=all(r['passed'] for r in results), results=results)
+    record_verdict(ledger, phase, report['passed'])
+    save(ledger_path, ledger)
     save(EVIDENCE/(phase+'.json'), report)
     save(EVIDENCE/'ledger.json', ledger)
     return report
 
 
 class SourceGateTests(unittest.TestCase):
+    def test_mc14007_source_targets_recheck_each_native_pair_and_frozen_stack(self):
+        for phase in ('baseline', 'candidate1'):
+            audit_phase(phase, '4007')
+
+    def test_mc14069_source_targets_recheck_native_loading_drive_and_switching(self):
+        for phase in ('baseline', 'candidate1'):
+            audit_phase(phase, '4069')
+
+    def test_source_gate_mutations_detect_changed_drive_loading_and_missing_native_output(self):
+        report = json.loads((EVIDENCE/'candidate1.json').read_text())
+        case = next(r for r in report['results'] if r['label'] == '4069-15')
+        work = Path(case['cache'])
+        plots = {name: raw(work/(name+'.raw')) for name in ('op', 'ac', 'dc', 'tran')}
+        clean = measurements('4069', 15, plots)
+        gates = {g['label']: g for g in clean['gates']}
+        self.assertTrue(gates['sink_drive_typical']['passed'])
+        self.assertTrue(gates['input_capacitance_max']['passed'])
+        plots['op']['i(voutsink)'][0] *= .5
+        plots['ac']['i(vcin)'][0] *= 2
+        mutated = {g['label']: g for g in measurements('4069', 15, plots)['gates']}
+        self.assertFalse(mutated['sink_drive_typical']['passed'])
+        self.assertFalse(mutated['input_capacitance_max']['passed'])
+        del plots['tran']['v(s0out)']
+        with self.assertRaises(ValueError):
+            measurements('4069', 15, plots)
+
     def test_source_bounds_reject_nan_and_do_not_accept_typical_or_maximum_misses(self):
         self.assertFalse(gate('Cin maximum', 10e-12, 0, 7.5e-12)['passed'])
         self.assertFalse(gate('drive typical', 6.8e-3, 9.5e-3, 10.5e-3)['passed'])
@@ -393,12 +492,36 @@ class SourceGateTests(unittest.TestCase):
         reserve(ledger, 'candidate2')
         with self.assertRaises(ValueError):
             reserve(ledger, 'candidate3')
-        for qualification in ({'passed': False, 'cases': 6}, {'passed': True, 'cases': 5}):
+        for qualification in ({'passed': False, 'cases': 6}, {'passed': True, 'cases': 5}, {'passed': True, 'cases': 6, 'results': []}):
             with self.assertRaises(ValueError):
                 reserve_joined(ledger, qualification)
-        reserve_joined(ledger, {'passed': True, 'cases': 6})
+        qualified = {'passed': True, 'cases': 6, 'results': [
+            {'label': f'{f}-{s}', 'passed': True, 'gates': [gate('example', 1., 0., 2.)]} for f, s in MATRIX]}
+        reserve_joined(ledger, qualified)
         with self.assertRaises(ValueError):
-            reserve_joined(ledger, {'passed': True, 'cases': 6})
+            reserve_joined(ledger, qualified)
+
+    def test_complete_native_identity_reuses_only_identical_deck_model_source_and_tool(self):
+        original = dict(deck='one', model='one', source='one', tool='one', fixture_script_sha256='old')
+        changed_audit = dict(original, fixture_script_sha256='new')
+        self.assertTrue(same_native_inputs(original, changed_audit))
+        for field in ('deck', 'model', 'source', 'tool'):
+            self.assertFalse(same_native_inputs(original, dict(changed_audit, **{field: 'changed'})))
+
+    def test_failed_candidate_latches_native_stop_and_incomplete_matrix_never_passes(self):
+        ledger = {'phases': {'baseline': {}, 'candidate1': {}}}
+        with self.assertRaises(ValueError):
+            record_verdict(ledger, 'candidate1', True)
+        ledger['phases']['candidate1'] = {f'{f}-{s}': {'status': 'complete'} for f, s in MATRIX}
+        ledger['phases']['candidate1']['4007-5']['status'] = 'reserved'
+        with self.assertRaises(ValueError):
+            record_verdict(ledger, 'candidate1', True)
+        ledger['phases']['candidate1']['4007-5']['status'] = 'complete'
+        record_verdict(ledger, 'candidate1', False)
+        with self.assertRaises(ValueError):
+            reserve(ledger, 'candidate2')
+        with self.assertRaises(ValueError):
+            reserve_joined(ledger, {'passed': True, 'cases': 6, 'results': []})
 
     def test_native_log_and_missing_tool_fail_closed(self):
         good = 'Total analysis time = 1\nTotal iterations = 5\n'
@@ -406,12 +529,12 @@ class SourceGateTests(unittest.TestCase):
         for bad in ('', good+'\nWarning: bad', good+'\nError: bad', good+'\nNaN'):
             with self.assertRaises(ValueError):
                 validate_log(bad)
-        with mock.patch('os.nice', return_value=19), mock.patch.dict(os.environ, {
-                'CARGO_BUILD_JOBS': '4', 'CARGO_TARGET_DIR': str(Path.home()/'.cache/ms20-target-cmos-qualification')}), \
-                mock.patch(__name__+'.source_hashes', return_value={}), \
-                mock.patch('subprocess.run', side_effect=FileNotFoundError('missing tool')):
+        with mock.patch('subprocess.run', side_effect=FileNotFoundError('missing tool')):
             with self.assertRaises(FileNotFoundError):
-                run('baseline')
+                stock_tool()
+        with mock.patch('subprocess.run', return_value=subprocess.CompletedProcess([], 0, stdout='ngspice-46', stderr='')):
+            with self.assertRaises(ValueError):
+                stock_tool()
 
 
 if __name__ == '__main__':
