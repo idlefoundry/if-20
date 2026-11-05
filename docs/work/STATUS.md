@@ -30,6 +30,7 @@ Updated 2026-11-05.
 | dyadic-grid (`docs/work/dyadic-grid.md`) | `w/dyadic-grid` (from `w/filter-time`, not merged) | `~/.t3/worktrees/ms20-circuit/t3-c5fa5f7a` | (done) | see below | Done: dyadic L3q collapsed at 180.29 ms, naming the high-pass Q4 (D52) |
 | ngspice-mechanism (`docs/work/ngspice-mechanism.md`) | `w/ngspice-mechanism` (from `main`, not merged) | T3 delegate worktree | (done) | see below | Done: the mechanism in ngspice's PWL breakpoint arithmetic, predicted to the bit by an emulator and reproduced by synthetic decks (D54) |
 | filters-l3 (`docs/work/filters-l3.md`) | `w/filters-l3` (merged locally) | `~/.t3/worktrees/ms20-circuit/t3-ea8c8df4` | (done) | see below | Done: the cure holds; the filters qualify at L1 on the 0.3 s fixture (D56) |
+| cmos-qualification (`docs/work/cmos-qualification.md`) | T3 checkout branch | T3 worktree | (starting) | D74 | Source-to-test qualification of current/candidate MC cards. At most two evidence-derived candidates and one conditional joined check; no default adoption or full note before review. |
 | eg2-cmos-review (`docs/work/eg2-cmos-review.md`) | `t3/eg2-cmos-review` (merged through `f8a92de`) | `~/.t3/worktrees/ms20-circuit/t3-cbb32a04` | (done) | D70 | Wiring matches; no sourced correction. Floating-node/charge qualification gap documented. Lead addendum finds both shared-node channel biases below threshold in retained accepted states; no new run. |
 | solver-observation (`docs/work/solver-observation.md`) | `t3/solver-observation-logging` (merged through `ac1cdd4`) | `~/.t3/worktrees/ms20-circuit/t3-58d2fff7` | (done) | D68 | Both runs reproduce stock exactly. EG2 inverter charge truncation precedes IC22 clamp/shared-node Newton failure and Q17 cancellation. Correction remains unproved; the two-run allowance is consumed. |
 | joined-startup (`docs/work/joined-startup.md`) | `t3/joined-startup-audit` (merged through `e113cc2`) | `~/.t3/worktrees/ms20-circuit/t3-ae08b105` | (done; stopped) | D66 | The one diagnostic reproduced every accepted time/voltage. Q17 was already in cutoff; cancellation is observed but the first rejection cause is unknown. Readiness and reference acceptance remain open. Further solver observation awaits owner approval. |
@@ -116,6 +117,11 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
   its note (320 CPU s per second), D28 to D31; `w/jfet` (merged 05:31): D32.
 
 ## Next
+
+- **D74:** the owner authorized source-based CMOS candidate qualification, including
+  the compact device matrix and one joined check only after all stated gates pass.
+  `docs/work/cmos-qualification.md` is the scope. Charge uncertainty stays explicit;
+  the lead reviews adoption and the next full-note phase.
 
 - **D73:** review the MC-family data against the TI-derived card before a revision:
   input loading and protection differ, while isolated-node junction charge remains
