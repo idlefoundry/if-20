@@ -25,7 +25,7 @@ Updated 2026-11-04.
 | block-chain (`docs/work/block-chain.md`) | `w/block-chain` (not merged) | `~/Code/ms20-circuit-w-block-chain` | (stopped) | `01a1183e-c3fd-7ca2-b6e2-ba786e02c2ea` | Stopped 2026-10-07 23:31 on the stuck rule: control grid and mixer pass under D47; the filters collapse at tight tolerance (the 2 MHz grid member, L3h and L3q, naming the high-pass and low-pass Q4), no cause found. Output, VCA cuts and the chain's WAV not run |
 | recordings (`docs/work/recordings.md`) | `w/recordings` (merged 16:20) | `~/Code/ms20-circuit-w-recordings` | (done) | `01a117b3-23d5-7562-9f14-9d74940c7159` | 16 WAVs measured, ready for the comparison (D44) |
 | korg35-devices (`docs/work/korg35-devices.md`) | `w/korg35-devices` (from `w/block-chain`, not merged) | `~/.t3/worktrees/ms20-circuit/t3-c90ede71` | (done) | see below | Done 2026-11-04: both cards from their sheets (ranks L5 and M5 proposed), the 2SK94's 1 ohm contacts, every other netlist byte-identical (named test). The four filter cases collapse at the same times as before (62.62, 62.85, 125.03, 250.01 ms, all naming the high-pass Q4), so the cards are not the cause. The fourteen patch gates' recorded deck hashes now need regenerating (load-gated) |
-| calibration-2 (`docs/work/calibration-2.md`) | `w/calibration-2` (from `w/block-chain`, not merged) | `~/.t3/worktrees/ms20-circuit/t3-ebc5ceed` | (paused) | see below | 7-3 and 7-2 converged, Trims::FACTORY adopted (522af7f), 32 scale checks recorded (D55). Paused for the MC-79 lead's exclusive timing lock (21:09); the re-deriving test and workspace run follow "lock free" |
+| calibration-2 (`docs/work/calibration-2.md`) | `w/calibration-2` (from `w/block-chain`, not merged) | `~/.t3/worktrees/ms20-circuit/t3-ebc5ceed` | (paused) | see below | 7-3 and 7-2 converged, Trims::FACTORY adopted (522af7f), 32 scale checks recorded (D55). Released 21:36 after the MC-79 lead's timing-lock window; running the re-deriving test and its workspace check |
 | filter-time (`docs/work/filter-time.md`) | `w/filter-time` (from `w/korg35-devices`, not merged) | `~/.t3/worktrees/ms20-circuit/t3-626945ee` | (done) | see below | Done: the delayed L3q still collapsed at 125.03 ms; the collapse follows the clock (D51) |
 | dyadic-grid (`docs/work/dyadic-grid.md`) | `w/dyadic-grid` (from `w/filter-time`, not merged) | `~/.t3/worktrees/ms20-circuit/t3-c5fa5f7a` | (done) | see below | Done: dyadic L3q collapsed at 180.29 ms, naming the high-pass Q4 (D52) |
 | ngspice-mechanism (`docs/work/ngspice-mechanism.md`) | `w/ngspice-mechanism` (from `main`, not merged) | T3 delegate worktree | (done) | see below | Done: the mechanism in ngspice's PWL breakpoint arithmetic, predicted to the bit by an emulator and reproduced by synthetic decks (D54) |
@@ -90,19 +90,15 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Next
 
-- **Merged locally, not yet pushed** (2026-11-04): `w/filters-l3` (with `w/block-chain`,
-  `w/korg35-devices`, `w/filter-time`, `w/dyadic-grid`), `w/calibration-2` (one conflict in
-  `block_chain.rs`'s load guard, resolved to the filter branch's version) and
-  `w/ngspice-mechanism`. fmt and clippy pass; the workspace tests run after "lock free", then
-  `main` is pushed.
+- **Merged and pushed** (2026-11-04 22:00): `w/filters-l3` (with `w/block-chain`,
+  `w/korg35-devices`, `w/filter-time`, `w/dyadic-grid`), `w/calibration-2` and
+  `w/ngspice-mechanism`. On `main`: fmt and clippy pass, and `REQUIRE_NGSPICE=1 cargo test
+  --workspace` passes 168 tests with one ignored and the three patch tests skipped by name (two
+  load-gated, one with deck hashes stale after D49 and D55).
 - Next task after that: the output stage and the VCA cuts, with L1's half-step run at 0.5 us
   (below the 1 us knot spacing, D56), then the whole default note through the chain and its WAV:
   the first preview for the owner.
 
-- **Timing-lock pause (2026-11-04 21:09):** the MC-79 lead holds `~/.cache/daw-timing.lock`
-  exclusively for about 20 minutes; filters-l3 and calibration-2 start nothing that takes it until
-  the lead sends them "lock free" (on the MC-79 lead's post in this thread, or at 22:15 at the
-  latest).
 - The fourteen manual patch gates regenerated on the new cards and trims (D49, D55), when the
   load allows.
 
