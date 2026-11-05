@@ -302,10 +302,9 @@ def make_deck(template, trace, rung):
     return deck, solver
 
 
-def prepare():
+def prepare(version):
     check((ROOT / 'protocol.md').is_file() and (ROOT / 'retained-audit.json').is_file(), 'commit audit and protocol first')
     subprocess.run(['git', 'diff', '--exit-code', 'HEAD', '--', str(ROOT / 'protocol.md'), str(ROOT / 'retained-audit.json')], cwd=REPO, check=True)
-    version = tool_version()
     _, template, _, original = artifact(OLD, 'l1-oscillators')
     for history in ['control', 'whole']:
         source_label = 'l1-control' if history == 'control' else 'whole-L1'
@@ -367,11 +366,20 @@ def analyse():
     save(ROOT / 'results.json', result)
 
 
-if __name__ == '__main__':
-    check((len(sys.argv) == 2 and sys.argv[1] in ['audit', 'prepare', 'analyse']) or
-          (len(sys.argv) == 3 and sys.argv[1] == 'run'), 'usage: compare.py audit|prepare|analyse|run CASE')
+def execute(arguments):
+    check((len(arguments) == 1 and arguments[0] in ['audit', 'prepare', 'analyse']) or
+          (len(arguments) == 2 and arguments[0] == 'run'), 'usage: compare.py audit|prepare|analyse|run CASE')
     check(socket.gethostname() == 'omarchy' and os.nice(0) == 19, 'run on omarchy at nice 19')
-    if sys.argv[1] == 'run':
-        run_case(sys.argv[2])
+    # Even cached/read-only command entry points fail closed on a missing tool.
+    # This is only the wrapper's version query, never a transient diagnostic.
+    version = tool_version()
+    if arguments[0] == 'run':
+        run_case(arguments[1])
+    elif arguments[0] == 'prepare':
+        prepare(version)
     else:
-        globals()[sys.argv[1]]()
+        globals()[arguments[0]]()
+
+
+if __name__ == '__main__':
+    execute(sys.argv[1:])

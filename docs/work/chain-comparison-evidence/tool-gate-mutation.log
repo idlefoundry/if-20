@@ -1,0 +1,91 @@
+test_every_command_including_read_only_modes_requires_the_tool_before_cache_access (test_compare.ComparisonTests.test_every_command_including_read_only_modes_requires_the_tool_before_cache_access) ... 
+  test_every_command_including_read_only_modes_requires_the_tool_before_cache_access (test_compare.ComparisonTests.test_every_command_including_read_only_modes_requires_the_tool_before_cache_access) (command=['audit']) ... ERROR
+  test_every_command_including_read_only_modes_requires_the_tool_before_cache_access (test_compare.ComparisonTests.test_every_command_including_read_only_modes_requires_the_tool_before_cache_access) (command=['analyse']) ... ERROR
+  test_every_command_including_read_only_modes_requires_the_tool_before_cache_access (test_compare.ComparisonTests.test_every_command_including_read_only_modes_requires_the_tool_before_cache_access) (command=['prepare']) ... ERROR
+  test_every_command_including_read_only_modes_requires_the_tool_before_cache_access (test_compare.ComparisonTests.test_every_command_including_read_only_modes_requires_the_tool_before_cache_access) (command=['run', 'control-L1']) ... ERROR
+test_every_command_including_read_only_modes_requires_the_tool_before_cache_access (test_compare.ComparisonTests.test_every_command_including_read_only_modes_requires_the_tool_before_cache_access) ... FAIL
+
+======================================================================
+ERROR: test_every_command_including_read_only_modes_requires_the_tool_before_cache_access (test_compare.ComparisonTests.test_every_command_including_read_only_modes_requires_the_tool_before_cache_access) (command=['audit'])
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/docs/work/chain-comparison-evidence/test_compare.py", line 154, in test_every_command_including_read_only_modes_requires_the_tool_before_cache_access
+    study.execute(command)
+    ~~~~~~~~~~~~~^^^^^^^^^
+  File "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/docs/work/chain-comparison-evidence/compare.py", line 381, in execute
+    globals()[arguments[0]]()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/docs/work/chain-comparison-evidence/compare.py", line 243, in audit
+    trace, deck, log, provenance = artifact(OLD, label)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: not enough values to unpack (expected 4, got 0)
+
+======================================================================
+ERROR: test_every_command_including_read_only_modes_requires_the_tool_before_cache_access (test_compare.ComparisonTests.test_every_command_including_read_only_modes_requires_the_tool_before_cache_access) (command=['analyse'])
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/docs/work/chain-comparison-evidence/test_compare.py", line 154, in test_every_command_including_read_only_modes_requires_the_tool_before_cache_access
+    study.execute(command)
+    ~~~~~~~~~~~~~^^^^^^^^^
+  File "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/docs/work/chain-comparison-evidence/compare.py", line 381, in execute
+    globals()[arguments[0]]()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/docs/work/chain-comparison-evidence/compare.py", line 358, in analyse
+    trace, _, log, provenance = artifact(ROOT, label)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: not enough values to unpack (expected 4, got 0)
+
+======================================================================
+ERROR: test_every_command_including_read_only_modes_requires_the_tool_before_cache_access (test_compare.ComparisonTests.test_every_command_including_read_only_modes_requires_the_tool_before_cache_access) (command=['prepare'])
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/docs/work/chain-comparison-evidence/test_compare.py", line 154, in test_every_command_including_read_only_modes_requires_the_tool_before_cache_access
+    study.execute(command)
+    ~~~~~~~~~~~~~^^^^^^^^^
+  File "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/docs/work/chain-comparison-evidence/compare.py", line 379, in execute
+    prepare(version)
+    ~~~~~~~^^^^^^^^^
+  File "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/docs/work/chain-comparison-evidence/compare.py", line 308, in prepare
+    _, template, _, original = artifact(OLD, 'l1-oscillators')
+    ^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: not enough values to unpack (expected 4, got 0)
+
+======================================================================
+ERROR: test_every_command_including_read_only_modes_requires_the_tool_before_cache_access (test_compare.ComparisonTests.test_every_command_including_read_only_modes_requires_the_tool_before_cache_access) (command=['run', 'control-L1'])
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/docs/work/chain-comparison-evidence/test_compare.py", line 154, in test_every_command_including_read_only_modes_requires_the_tool_before_cache_access
+    study.execute(command)
+    ~~~~~~~~~~~~~^^^^^^^^^
+  File "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/docs/work/chain-comparison-evidence/compare.py", line 377, in execute
+    run_case(arguments[1])
+    ~~~~~~~~^^^^^^^^^^^^^^
+  File "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/docs/work/chain-comparison-evidence/compare.py", line 344, in run_case
+    check(not (ROOT / (label + '.json')).exists(), 'never repeat a started case')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/docs/work/chain-comparison-evidence/compare.py", line 43, in check
+    raise ValueError(message)
+ValueError: never repeat a started case
+
+======================================================================
+FAIL: test_every_command_including_read_only_modes_requires_the_tool_before_cache_access (test_compare.ComparisonTests.test_every_command_including_read_only_modes_requires_the_tool_before_cache_access)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/docs/work/chain-comparison-evidence/test_compare.py", line 155, in test_every_command_including_read_only_modes_requires_the_tool_before_cache_access
+    cache.assert_not_called()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/unittest/mock.py", line 947, in assert_not_called
+    raise AssertionError(msg)
+AssertionError: Expected 'artifact' to not have been called. Called 3 times.
+Calls: [call(PosixPath('/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence'), 'l1-control'),
+ call().__iter__(),
+ call(PosixPath('/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/docs/work/chain-comparison-evidence'), 'control-L1'),
+ call().__iter__(),
+ call(PosixPath('/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence'), 'l1-oscillators'),
+ call().__iter__()].
+
+----------------------------------------------------------------------
+Ran 1 test in 0.006s
+
+FAILED (failures=1, errors=4)
+Expected regression failure: removing the command tool gate lets audit reach the cache with a missing tool.

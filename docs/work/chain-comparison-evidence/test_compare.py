@@ -144,6 +144,16 @@ class ComparisonTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 study.tool_version()
 
+    def test_every_command_including_read_only_modes_requires_the_tool_before_cache_access(self):
+        with patch.object(study.socket, 'gethostname', return_value='omarchy'), \
+             patch.object(study.os, 'nice', return_value=19), \
+             patch.object(study, 'tool_version', side_effect=FileNotFoundError('ngspice')), \
+             patch.object(study, 'artifact') as cache:
+            for command in [['audit'], ['analyse'], ['prepare'], ['run', 'control-L1']]:
+                with self.subTest(command=command), self.assertRaises(FileNotFoundError):
+                    study.execute(command)
+            cache.assert_not_called()
+
     def test_diagnostics_refuse_fifth_case_repeated_or_failed_predecessor(self):
         with patch.object(study.subprocess, 'run') as command:
             with self.assertRaises(ValueError):

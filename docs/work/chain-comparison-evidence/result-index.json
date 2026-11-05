@@ -38,7 +38,8 @@
     0.13001400000000002,
     0.185014
   ],
-  "new_tests": "python-tests.log",
+  "new_tests": "python-final-checks.log",
   "physical_or_library_changes": false,
-  "d40_or_d47_changes": false
+  "d40_or_d47_changes": false,
+  "checks": "checks.json"
 }
