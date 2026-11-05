@@ -32,7 +32,7 @@ def run(root, label):
         raise ValueError("D54 written-deck separation proof is missing")
     for path in root.glob("*.json"):
         old = json.loads(path.read_text())
-        if old.get("executable_deck_sha256") == fixture["executable_deck_sha256"] and "status" in old:
+        if isinstance(old, dict) and old.get("executable_deck_sha256") == fixture["executable_deck_sha256"] and "status" in old:
             raise ValueError("a completed, failed or running deck is never repeated")
     meter.ROOT = root
     meter.REPO = REPO
