@@ -460,6 +460,26 @@ pub const CD4011: Cmos = Cmos {
 };
 pub const CMOS: &[&Cmos] = &[&CD4007, &CD4011, &CD4069];
 
+/// D74 isolated candidate 1, not adopted: ON Semiconductor MC14007UB/D (2014),
+/// page 3 Cin and 15 V drive anchor. KP = 10 mA / 19.411875 V squared.
+/// All other fields, body effect and junction charge retain generic TI-proxy
+/// assumptions. See docs/work/cmos-qualification-candidate1.md for limits.
+pub const MC14007_CANDIDATE1: Cmos = Cmos {
+    name: "MC14007_CANDIDATE1",
+    kp: 0.010 / 19.411875,
+    cin: 5e-12,
+    ..CD4007
+};
+/// D74 isolated candidate 1, not adopted: MC14069UB/D (2014), page 3.
+/// KP = 8.8 mA / 19.411875 V squared; only KP and Cin differ from the proxy.
+/// No local channel-pad charge or vintage-die qualification is claimed.
+pub const MC14069_CANDIDATE1: Cmos = Cmos {
+    name: "MC14069_CANDIDATE1",
+    kp: 0.0088 / 19.411875,
+    cin: 5e-12,
+    ..CD4069
+};
+
 /// A provisional amplifier offset-null interface, retained separately from its amplifier.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct NullPorts {

@@ -1,0 +1,2015 @@
+{
+  "phase": "baseline",
+  "identity": {
+    "machine": "omarchy",
+    "tool_sha256": "9639f50106e4ee605f5b2b7d6a902ad4debf3f8be2b1cd861207cf06c568e2f4",
+    "tool_version": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Sep 28 19:09:49 UTC 2026\n******\n",
+    "wrapper_sha256": "f151866798fcc5b3a035f56e88760b5df75c74ce9ebe47ca1c1efd2d8b6ada1e",
+    "source_sha256": {
+      "mc14007ub-onsemi.pdf": "4686f00a31b70df123a652128b87be8c498ffccb9868756a80e07cad9c779bf5",
+      "mc14069ub-onsemi.pdf": "cb55d2717aeb536997d5debb780fb6fc15851d992bc1ba403a662d6f17421a5b",
+      "cd4007ub.pdf": "0fa7a22b4643e9f19f6eaaf772f03307a552465f1beed0c8f10aa0ce9df706d6",
+      "cd4069ub.pdf": "daa9e62c039a9539731221922e552d67311ddce7d144c9bd3f556e9e97862eac"
+    },
+    "protocol_sha256": "a1a20a356b06c9c7247bef85f01a729f58569969e877f42c99df553721b0729a",
+    "fixture_script_sha256": "b1336c8735406d15d010d612b11234c030f44b6fba7cb0487dddd5dc926e4261",
+    "cards_sha256": "639d1bc7d8fb62cfe9334468b7186373e628c289a7667501bd9e952c477425fc",
+    "commit": "f2d64da9ed074690c0f0d6095f72a6dbb0f4950d"
+  },
+  "cases": 6,
+  "passed": false,
+  "results": [
+    {
+      "gates": [
+        {
+          "label": "input_capacitance_max",
+          "value": 9.961359306455427e-12,
+          "low": 0,
+          "high": 7.5e-12,
+          "passed": false
+        },
+        {
+          "label": "input_capacitance_typical",
+          "value": 9.961359306455427e-12,
+          "low": 4.95e-12,
+          "high": 5.05e-12,
+          "passed": false
+        },
+        {
+          "label": "pair0_rail_high",
+          "value": 4.999999988071222,
+          "low": 4.95,
+          "high": 5,
+          "passed": true
+        },
+        {
+          "label": "pair0_rail_low",
+          "value": 1.1928571393685106e-08,
+          "low": 0,
+          "high": 0.05,
+          "passed": true
+        },
+        {
+          "label": "pair0_vil",
+          "value": 4.999999983299687,
+          "low": 4.5,
+          "high": 5,
+          "passed": true
+        },
+        {
+          "label": "pair0_vih",
+          "value": 1.669999994254485e-08,
+          "low": 0,
+          "high": 0.5,
+          "passed": true
+        },
+        {
+          "label": "pair0_vil_typical",
+          "value": 4.73736803171156,
+          "low": 4.5,
+          "high": 5,
+          "passed": true
+        },
+        {
+          "label": "pair0_vih_typical",
+          "value": 0.26263195140613815,
+          "low": 0,
+          "high": 0.5,
+          "passed": true
+        },
+        {
+          "label": "pair0_input_leakage_0",
+          "value": 5.009999998126033e-12,
+          "low": 0,
+          "high": 1e-07,
+          "passed": true
+        },
+        {
+          "label": "pair0_input_leakage_-1",
+          "value": 1.0010040828641506e-11,
+          "low": 0,
+          "high": 1e-07,
+          "passed": true
+        },
+        {
+          "label": "pair0_rise_max",
+          "value": 1.2367567879636793e-07,
+          "low": 0,
+          "high": 1.8000000000000002e-07,
+          "passed": true
+        },
+        {
+          "label": "pair0_rise_typical",
+          "value": 1.2367567879636793e-07,
+          "low": 8.95e-08,
+          "high": 9.050000000000001e-08,
+          "passed": false
+        },
+        {
+          "label": "pair0_fall_max",
+          "value": 1.2367571085851126e-07,
+          "low": 0,
+          "high": 1.5000000000000002e-07,
+          "passed": true
+        },
+        {
+          "label": "pair0_fall_typical",
+          "value": 1.2367571085851126e-07,
+          "low": 7.45e-08,
+          "high": 7.550000000000001e-08,
+          "passed": false
+        },
+        {
+          "label": "pair0_plh_max",
+          "value": 7.61658910339324e-08,
+          "low": 0,
+          "high": 1.2500000000000002e-07,
+          "passed": true
+        },
+        {
+          "label": "pair0_plh_typical",
+          "value": 7.61658910339324e-08,
+          "low": 5.9500000000000003e-08,
+          "high": 6.05e-08,
+          "passed": false
+        },
+        {
+          "label": "pair0_phl_max",
+          "value": 7.616577491429197e-08,
+          "low": 0,
+          "high": 1.2500000000000002e-07,
+          "passed": true
+        },
+        {
+          "label": "pair0_phl_typical",
+          "value": 7.616577491429197e-08,
+          "low": 5.9500000000000003e-08,
+          "high": 6.05e-08,
+          "passed": false
+        },
+        {
+          "label": "pair1_rail_high",
+          "value": 4.999999988071221,
+          "low": 4.95,
+          "high": 5,
+          "passed": true
+        },
+        {
+          "label": "pair1_rail_low",
+          "value": 1.192857139368511e-08,
+          "low": 0,
+          "high": 0.05,
+          "passed": true
+        },
+        {
+          "label": "pair1_vil",
+          "value": 4.999999983299739,
+          "low": 4.5,
+          "high": 5,
+          "passed": true
+        },
+        {
+          "label": "pair1_vih",
+          "value": 1.6699999942544843e-08,
+          "low": 0,
+          "high": 0.5,
+          "passed": true
+        },
+        {
+          "label": "pair1_vil_typical",
+          "value": 4.737368031711586,
+          "low": 4.5,
+          "high": 5,
+          "passed": true
+        },
+        {
+          "label": "pair1_vih_typical",
+          "value": 0.2626319514061337,
+          "low": 0,
+          "high": 0.5,
+          "passed": true
+        },
+        {
+          "label": "pair1_input_leakage_0",
+          "value": 5.009999998126033e-12,
+          "low": 0,
+          "high": 1e-07,
+          "passed": true
+        },
+        {
+          "label": "pair1_input_leakage_-1",
+          "value": 1.0010040828641506e-11,
+          "low": 0,
+          "high": 1e-07,
+          "passed": true
+        },
+        {
+          "label": "pair1_rise_max",
+          "value": 1.2367567879636942e-07,
+          "low": 0,
+          "high": 1.8000000000000002e-07,
+          "passed": true
+        },
+        {
+          "label": "pair1_rise_typical",
+          "value": 1.2367567879636942e-07,
+          "low": 8.95e-08,
+          "high": 9.050000000000001e-08,
+          "passed": false
+        },
+        {
+          "label": "pair1_fall_max",
+          "value": 1.2367571085851147e-07,
+          "low": 0,
+          "high": 1.5000000000000002e-07,
+          "passed": true
+        },
+        {
+          "label": "pair1_fall_typical",
+          "value": 1.2367571085851147e-07,
+          "low": 7.45e-08,
+          "high": 7.550000000000001e-08,
+          "passed": false
+        },
+        {
+          "label": "pair1_plh_max",
+          "value": 7.616589103393219e-08,
+          "low": 0,
+          "high": 1.2500000000000002e-07,
+          "passed": true
+        },
+        {
+          "label": "pair1_plh_typical",
+          "value": 7.616589103393219e-08,
+          "low": 5.9500000000000003e-08,
+          "high": 6.05e-08,
+          "passed": false
+        },
+        {
+          "label": "pair1_phl_max",
+          "value": 7.616577491429239e-08,
+          "low": 0,
+          "high": 1.2500000000000002e-07,
+          "passed": true
+        },
+        {
+          "label": "pair1_phl_typical",
+          "value": 7.616577491429239e-08,
+          "low": 5.9500000000000003e-08,
+          "high": 6.05e-08,
+          "passed": false
+        },
+        {
+          "label": "pair2_rail_high",
+          "value": 4.999999992047501,
+          "low": 4.95,
+          "high": 5,
+          "passed": true
+        },
+        {
+          "label": "pair2_rail_low",
+          "value": 7.952380940497561e-09,
+          "low": 0,
+          "high": 0.05,
+          "passed": true
+        },
+        {
+          "label": "pair2_vil",
+          "value": 4.9999999888664854,
+          "low": 4.5,
+          "high": 5,
+          "passed": true
+        },
+        {
+          "label": "pair2_vih",
+          "value": 1.1133333313504206e-08,
+          "low": 0,
+          "high": 0.5,
+          "passed": true
+        },
+        {
+          "label": "pair2_vil_typical",
+          "value": 4.737368044195014,
+          "low": 4.5,
+          "high": 5,
+          "passed": true
+        },
+        {
+          "label": "pair2_vih_typical",
+          "value": 0.2626319389227523,
+          "low": 0,
+          "high": 0.5,
+          "passed": true
+        },
+        {
+          "label": "pair2_input_leakage_0",
+          "value": 5.009999998126033e-12,
+          "low": 0,
+          "high": 1e-07,
+          "passed": true
+        },
+        {
+          "label": "pair2_input_leakage_-1",
+          "value": 1.0010040828641506e-11,
+          "low": 0,
+          "high": 1e-07,
+          "passed": true
+        },
+        {
+          "label": "pair2_rise_max",
+          "value": 1.2367567861494047e-07,
+          "low": 0,
+          "high": 1.8000000000000002e-07,
+          "passed": true
+        },
+        {
+          "label": "pair2_rise_typical",
+          "value": 1.2367567861494047e-07,
+          "low": 8.95e-08,
+          "high": 9.050000000000001e-08,
+          "passed": false
+        },
+        {
+          "label": "pair2_fall_max",
+          "value": 1.236757106770677e-07,
+          "low": 0,
+          "high": 1.5000000000000002e-07,
+          "passed": true
+        },
+        {
+          "label": "pair2_fall_typical",
+          "value": 1.236757106770677e-07,
+          "low": 7.45e-08,
+          "high": 7.550000000000001e-08,
+          "passed": false
+        },
+        {
+          "label": "pair2_plh_max",
+          "value": 7.616589121344706e-08,
+          "low": 0,
+          "high": 1.2500000000000002e-07,
+          "passed": true
+        },
+        {
+          "label": "pair2_plh_typical",
+          "value": 7.616589121344706e-08,
+          "low": 5.9500000000000003e-08,
+          "high": 6.05e-08,
+          "passed": false
+        },
+        {
+          "label": "pair2_phl_max",
+          "value": 7.616577509379667e-08,
+          "low": 0,
+          "high": 1.2500000000000002e-07,
+          "passed": true
+        },
+        {
+          "label": "pair2_phl_typical",
+          "value": 7.616577509379667e-08,
+          "low": 5.9500000000000003e-08,
+          "high": 6.05e-08,
+          "passed": false
+        },
+        {
+          "label": "sink_drive_min",
+          "value": 0.0004771007866771204,
+          "low": 0.00051,
+          "high": 1.0,
+          "passed": false
+        },
+        {
+          "label": "sink_drive_typical",
+          "value": 0.0004771007866771204,
+          "low": 0.00095,
+          "high": 0.00105,
+          "passed": false
+        },
+        {
+          "label": "source_drive_min",
+          "value": 0.0004771007873999311,
+          "low": 0.00051,
+          "high": 1.0,
+          "passed": false
+        },
+        {
+          "label": "source_drive_typical",
+          "value": 0.0004771007873999311,
+          "low": 0.00095,
+          "high": 0.00105,
+          "passed": false
+        },
+        {
+          "label": "mid_drive_min",
+          "value": 0.002075624999999748,
+          "low": 0.0024,
+          "high": 1.0,
+          "passed": false
+        },
+        {
+          "label": "mid_drive_typical",
+          "value": 0.002075624999999748,
+          "low": 0.00495,
+          "high": 0.00505,
+          "passed": false
+        },
+        {
+          "label": "package_quiescent_max",
+          "value": 6.180472973682516e-11,
+          "low": 0,
+          "high": 2.5e-07,
+          "passed": true
+        }
+      ],
+      "diagnostics": {
+        "pair0_dynamic_current_a": 0.0002500381036729789,
+        "pair1_dynamic_current_a": 0.000250038103673101,
+        "pair2_dynamic_current_a": 0.00025003809821292565,
+        "package_quiescent_a": 6.180472973682516e-11,
+        "package_quiescent_typical_a": 5e-10,
+        "dynamic_formula_a": 0.0007000000103007883
+      },
+      "passed": false,
+      "label": "4007-5",
+      "cache": "/home/idlewile/.cache/ms20-cmos-qualification/native/e1050ae11cd0c69645e382247c936a2f35c834c8649f1c6dcf62471781a8f9d9",
+      "record": {
+        "inputs": {
+          "machine": "omarchy",
+          "tool_sha256": "9639f50106e4ee605f5b2b7d6a902ad4debf3f8be2b1cd861207cf06c568e2f4",
+          "tool_version": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Sep 28 19:09:49 UTC 2026\n******\n",
+          "wrapper_sha256": "f151866798fcc5b3a035f56e88760b5df75c74ce9ebe47ca1c1efd2d8b6ada1e",
+          "source_sha256": {
+            "mc14007ub-onsemi.pdf": "4686f00a31b70df123a652128b87be8c498ffccb9868756a80e07cad9c779bf5",
+            "mc14069ub-onsemi.pdf": "cb55d2717aeb536997d5debb780fb6fc15851d992bc1ba403a662d6f17421a5b",
+            "cd4007ub.pdf": "0fa7a22b4643e9f19f6eaaf772f03307a552465f1beed0c8f10aa0ce9df706d6",
+            "cd4069ub.pdf": "daa9e62c039a9539731221922e552d67311ddce7d144c9bd3f556e9e97862eac"
+          },
+          "protocol_sha256": "a1a20a356b06c9c7247bef85f01a729f58569969e877f42c99df553721b0729a",
+          "fixture_script_sha256": "b1336c8735406d15d010d612b11234c030f44b6fba7cb0487dddd5dc926e4261",
+          "cards_sha256": "639d1bc7d8fb62cfe9334468b7186373e628c289a7667501bd9e952c477425fc",
+          "deck_sha256": "35f42e016dffd5a44aeb2ae3b22b6f5e9b4709a6874c0c4cfb4f318de7a969ab",
+          "model_sha256": "a4ac303d7a69717172fbc7981d1affbe91de39fd7d2309e1d01e4eb7686abf50"
+        },
+        "commit": "f2d64da9ed074690c0f0d6095f72a6dbb0f4950d",
+        "command": [
+          "/home/idlewile/.t3/worktrees/ms20-circuit/t3-a021d8d8/scripts/ngspice.sh",
+          "-b",
+          "-o",
+          "ngspice.log",
+          "circuit.cir"
+        ],
+        "returncode": 0,
+        "wall_seconds": 1.2644325459841639,
+        "child_cpu_seconds": 1.2583290000000034,
+        "child_maxrss_kib": 684468,
+        "sha256": {
+          "circuit.cir": "35f42e016dffd5a44aeb2ae3b22b6f5e9b4709a6874c0c4cfb4f318de7a969ab",
+          "ngspice.log": "d738572816f28e434b69aa9863b9e54f6cea19bda3abe89a42bac06fd4ad4323",
+          "op.raw": "2504c679063b48513f082c2439109bcaabed767df5da98969adb5f2d0085d8e1",
+          "ac.raw": "27ea006588b3386ffe214dcf9c0067335c0b6d597f7303842113792fd648a5ad",
+          "dc.raw": "f0dfff7f613ee4f2d441b7a27197357f9bef662de9a6497af3c772ea479de482",
+          "tran.raw": "861cc6b31da275a394fe63d766d239ab64ac285fe68b3be5181ff9b51213a278",
+          "console.log": "789763b753d471bc8812b18b6e62ddf39eb560722c63dee1b108e1f10b7832e6"
+        }
+      }
+    },
+    {
+      "gates": [
+        {
+          "label": "input_capacitance_max",
+          "value": 9.961359306465987e-12,
+          "low": 0,
+          "high": 7.5e-12,
+          "passed": false
+        },
+        {
+          "label": "input_capacitance_typical",
+          "value": 9.961359306465987e-12,
+          "low": 4.95e-12,
+          "high": 5.05e-12,
+          "passed": false
+        },
+        {
+          "label": "pair0_rail_high",
+          "value": 9.9999999901861,
+          "low": 9.95,
+          "high": 10,
+          "passed": true
+        },
+        {
+          "label": "pair0_rail_low",
+          "value": 9.813725483242114e-09,
+          "low": 0,
+          "high": 0.05,
+          "passed": true
+        },
+        {
+          "label": "pair0_vil",
+          "value": 9.97882018635313,
+          "low": 9.0,
+          "high": 10,
+          "passed": true
+        },
+        {
+          "label": "pair0_vih",
+          "value": 0.021179814527165632,
+          "low": 0,
+          "high": 1.0,
+          "passed": true
+        },
+        {
+          "label": "pair0_vil_typical",
+          "value": 8.524827614168991,
+          "low": 9.0,
+          "high": 10,
+          "passed": false
+        },
+        {
+          "label": "pair0_vih_typical",
+          "value": 1.4751724017951708,
+          "low": 0,
+          "high": 1.0,
+          "passed": false
+        },
+        {
+          "label": "pair0_input_leakage_0",
+          "value": 1.0009999999671914e-11,
+          "low": 0,
+          "high": 1e-07,
+          "passed": true
+        },
+        {
+          "label": "pair0_input_leakage_-1",
+          "value": 2.0010205298293116e-11,
+          "low": 0,
+          "high": 1e-07,
+          "passed": true
+        },
+        {
+          "label": "pair0_rise_max",
+          "value": 4.972849392147978e-08,
+          "low": 0,
+          "high": 9.000000000000001e-08,
+          "passed": true
+        },
+        {
+          "label": "pair0_rise_typical",
+          "value": 4.972849392147978e-08,
+          "low": 4.45e-08,
+          "high": 4.5500000000000004e-08,
+          "passed": false
+        },
+        {
+          "label": "pair0_fall_max",
+          "value": 4.972853114872054e-08,
+          "low": 0,
+          "high": 8e-08,
+          "passed": true
+        },
+        {
+          "label": "pair0_fall_typical",
+          "value": 4.972853114872054e-08,
+          "low": 3.95e-08,
+          "high": 4.0500000000000005e-08,
+          "passed": false
+        },
+        {
+          "label": "pair0_plh_max",
+          "value": 3.658716110472833e-08,
+          "low": 0,
+          "high": 7.500000000000001e-08,
+          "passed": true
+        },
+        {
+          "label": "pair0_plh_typical",
+          "value": 3.658716110472833e-08,
+          "low": 2.9500000000000003e-08,
+          "high": 3.05e-08,
+          "passed": false
+        },
+        {
+          "label": "pair0_phl_max",
+          "value": 3.658715761478064e-08,
+          "low": 0,
+          "high": 7.500000000000001e-08,
+          "passed": true
+        },
+        {
+          "label": "pair0_phl_typical",
+          "value": 3.658715761478064e-08,
+          "low": 2.9500000000000003e-08,
+          "high": 3.05e-08,
+          "passed": false
+        },
+        {
+          "label": "pair1_rail_high",
+          "value": 9.9999999901861,
+          "low": 9.95,
+          "high": 10,
+          "passed": true
+        },
+        {
+          "label": "pair1_rail_low",
+          "value": 9.813725483242116e-09,
+          "low": 0,
+          "high": 0.05,
+          "passed": true
+        },
+        {
+          "label": "pair1_vil",
+          "value": 9.97882018635313,
+          "low": 9.0,
+          "high": 10,
+          "passed": true
+        },
+        {
+          "label": "pair1_vih",
+          "value": 0.021179814527165625,
+          "low": 0,
+          "high": 1.0,
+          "passed": true
+        },
+        {
+          "label": "pair1_vil_typical",
+          "value": 8.524827614169087,
+          "low": 9.0,
+          "high": 10,
+          "passed": false
+        },
+        {
+          "label": "pair1_vih_typical",
+          "value": 1.4751724017951893,
+          "low": 0,
+          "high": 1.0,
+          "passed": false
+        },
+        {
+          "label": "pair1_input_leakage_0",
+          "value": 1.0009999999671914e-11,
+          "low": 0,
+          "high": 1e-07,
+          "passed": true
+        },
+        {
+          "label": "pair1_input_leakage_-1",
+          "value": 2.0010205298293116e-11,
+          "low": 0,
+          "high": 1e-07,
+          "passed": true
+        },
+        {
+          "label": "pair1_rise_max",
+          "value": 4.972849392147957e-08,
+          "low": 0,
+          "high": 9.000000000000001e-08,
+          "passed": true
+        },
+        {
+          "label": "pair1_rise_typical",
+          "value": 4.972849392147957e-08,
+          "low": 4.45e-08,
+          "high": 4.5500000000000004e-08,
+          "passed": false
+        },
+        {
+          "label": "pair1_fall_max",
+          "value": 4.972853114872054e-08,
+          "low": 0,
+          "high": 8e-08,
+          "passed": true
+        },
+        {
+          "label": "pair1_fall_typical",
+          "value": 4.972853114872054e-08,
+          "low": 3.95e-08,
+          "high": 4.0500000000000005e-08,
+          "passed": false
+        },
+        {
+          "label": "pair1_plh_max",
+          "value": 3.658716110472833e-08,
+          "low": 0,
+          "high": 7.500000000000001e-08,
+          "passed": true
+        },
+        {
+          "label": "pair1_plh_typical",
+          "value": 3.658716110472833e-08,
+          "low": 2.9500000000000003e-08,
+          "high": 3.05e-08,
+          "passed": false
+        },
+        {
+          "label": "pair1_phl_max",
+          "value": 3.658715761478064e-08,
+          "low": 0,
+          "high": 7.500000000000001e-08,
+          "passed": true
+        },
+        {
+          "label": "pair1_phl_typical",
+          "value": 3.658715761478064e-08,
+          "low": 2.9500000000000003e-08,
+          "high": 3.05e-08,
+          "passed": false
+        },
+        {
+          "label": "pair2_rail_high",
+          "value": 9.999999993457429,
+          "low": 9.95,
+          "high": 10,
+          "passed": true
+        },
+        {
+          "label": "pair2_rail_low",
+          "value": 6.542483659593865e-09,
+          "low": 0,
+          "high": 0.05,
+          "passed": true
+        },
+        {
+          "label": "pair2_vil",
+          "value": 9.978820190621748,
+          "low": 9.0,
+          "high": 10,
+          "passed": true
+        },
+        {
+          "label": "pair2_vih",
+          "value": 0.02117981025860549,
+          "low": 0,
+          "high": 1.0,
+          "passed": true
+        },
+        {
+          "label": "pair2_vil_typical",
+          "value": 8.524827621544201,
+          "low": 9.0,
+          "high": 10,
+          "passed": false
+        },
+        {
+          "label": "pair2_vih_typical",
+          "value": 1.4751723944200883,
+          "low": 0,
+          "high": 1.0,
+          "passed": false
+        },
+        {
+          "label": "pair2_input_leakage_0",
+          "value": 1.0009999999671914e-11,
+          "low": 0,
+          "high": 1e-07,
+          "passed": true
+        },
+        {
+          "label": "pair2_input_leakage_-1",
+          "value": 2.0010205298293116e-11,
+          "low": 0,
+          "high": 1e-07,
+          "passed": true
+        },
+        {
+          "label": "pair2_rise_max",
+          "value": 4.972849388200233e-08,
+          "low": 0,
+          "high": 9.000000000000001e-08,
+          "passed": true
+        },
+        {
+          "label": "pair2_rise_typical",
+          "value": 4.972849388200233e-08,
+          "low": 4.45e-08,
+          "high": 4.5500000000000004e-08,
+          "passed": false
+        },
+        {
+          "label": "pair2_fall_max",
+          "value": 4.972853110924054e-08,
+          "low": 0,
+          "high": 8e-08,
+          "passed": true
+        },
+        {
+          "label": "pair2_fall_typical",
+          "value": 4.972853110924054e-08,
+          "low": 3.95e-08,
+          "high": 4.0500000000000005e-08,
+          "passed": false
+        },
+        {
+          "label": "pair2_plh_max",
+          "value": 3.6587161131266294e-08,
+          "low": 0,
+          "high": 7.500000000000001e-08,
+          "passed": true
+        },
+        {
+          "label": "pair2_plh_typical",
+          "value": 3.6587161131266294e-08,
+          "low": 2.9500000000000003e-08,
+          "high": 3.05e-08,
+          "passed": false
+        },
+        {
+          "label": "pair2_phl_max",
+          "value": 3.658715764131776e-08,
+          "low": 0,
+          "high": 7.500000000000001e-08,
+          "passed": true
+        },
+        {
+          "label": "pair2_phl_typical",
+          "value": 3.658715764131776e-08,
+          "low": 2.9500000000000003e-08,
+          "high": 3.05e-08,
+          "passed": false
+        },
+        {
+          "label": "sink_drive_min",
+          "value": 0.0014924249711910087,
+          "low": 0.0013,
+          "high": 1.0,
+          "passed": true
+        },
+        {
+          "label": "sink_drive_typical",
+          "value": 0.0014924249711910087,
+          "low": 0.00245,
+          "high": 0.00255,
+          "passed": false
+        },
+        {
+          "label": "source_drive_min",
+          "value": 0.0014924249729997285,
+          "low": 0.0013,
+          "high": 1.0,
+          "passed": true
+        },
+        {
+          "label": "source_drive_typical",
+          "value": 0.0014924249729997285,
+          "low": 0.00245,
+          "high": 0.00255,
+          "passed": false
+        },
+        {
+          "label": "package_quiescent_max",
+          "value": 1.2347176406302118e-10,
+          "low": 0,
+          "high": 5e-07,
+          "passed": true
+        }
+      ],
+      "diagnostics": {
+        "pair0_dynamic_current_a": 0.0005055357857841606,
+        "pair1_dynamic_current_a": 0.0005055357857843037,
+        "pair2_dynamic_current_a": 0.0005055357734374054,
+        "package_quiescent_a": 1.2347176406302118e-10,
+        "package_quiescent_typical_a": 1e-09,
+        "dynamic_formula_a": 0.0014000000205786273
+      },
+      "passed": false,
+      "label": "4007-10",
+      "cache": "/home/idlewile/.cache/ms20-cmos-qualification/native/9c25006a61ea171e3f1bd3e82cd78999cbecdc155bcbee60e2486c9312eff062",
+      "record": {
+        "inputs": {
+          "machine": "omarchy",
+          "tool_sha256": "9639f50106e4ee605f5b2b7d6a902ad4debf3f8be2b1cd861207cf06c568e2f4",
+          "tool_version": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Sep 28 19:09:49 UTC 2026\n******\n",
+          "wrapper_sha256": "f151866798fcc5b3a035f56e88760b5df75c74ce9ebe47ca1c1efd2d8b6ada1e",
+          "source_sha256": {
+            "mc14007ub-onsemi.pdf": "4686f00a31b70df123a652128b87be8c498ffccb9868756a80e07cad9c779bf5",
+            "mc14069ub-onsemi.pdf": "cb55d2717aeb536997d5debb780fb6fc15851d992bc1ba403a662d6f17421a5b",
+            "cd4007ub.pdf": "0fa7a22b4643e9f19f6eaaf772f03307a552465f1beed0c8f10aa0ce9df706d6",
+            "cd4069ub.pdf": "daa9e62c039a9539731221922e552d67311ddce7d144c9bd3f556e9e97862eac"
+          },
+          "protocol_sha256": "a1a20a356b06c9c7247bef85f01a729f58569969e877f42c99df553721b0729a",
+          "fixture_script_sha256": "b1336c8735406d15d010d612b11234c030f44b6fba7cb0487dddd5dc926e4261",
+          "cards_sha256": "639d1bc7d8fb62cfe9334468b7186373e628c289a7667501bd9e952c477425fc",
+          "deck_sha256": "db3a9be5a9366415228d4c7f734c41fc9c0dff8dc375fa3d28b5f5a3d3ec9486",
+          "model_sha256": "a4ac303d7a69717172fbc7981d1affbe91de39fd7d2309e1d01e4eb7686abf50"
+        },
+        "commit": "f2d64da9ed074690c0f0d6095f72a6dbb0f4950d",
+        "command": [
+          "/home/idlewile/.t3/worktrees/ms20-circuit/t3-a021d8d8/scripts/ngspice.sh",
+          "-b",
+          "-o",
+          "ngspice.log",
+          "circuit.cir"
+        ],
+        "returncode": 0,
+        "wall_seconds": 1.1851560771465302,
+        "child_cpu_seconds": 1.174666000000001,
+        "child_maxrss_kib": 684468,
+        "sha256": {
+          "circuit.cir": "db3a9be5a9366415228d4c7f734c41fc9c0dff8dc375fa3d28b5f5a3d3ec9486",
+          "ngspice.log": "2a65e84d3099dd135b92ee128cfdd2a560502c192d6e920da292ec97889c56b0",
+          "op.raw": "a7c315d2ed7e4fe90f83a6d5aca1d219a4faa12333cb9c7d2f104f518707e6bb",
+          "ac.raw": "e10b45761171734b5c7045a6f1968573261eb8319b59f22dc4d738b8d433b634",
+          "dc.raw": "96af4bfaa98eb766d94aa60e997c9e129cc5bdd01abd7e4bd1851ed97c30861d",
+          "tran.raw": "fcd6c01cba6af020125a5a80ad7a8fb48c25e949b27f8e6d2f43d3d1acc2cc6f",
+          "console.log": "789763b753d471bc8812b18b6e62ddf39eb560722c63dee1b108e1f10b7832e6"
+        }
+      }
+    },
+    {
+      "gates": [
+        {
+          "label": "input_capacitance_max",
+          "value": 9.961359306468741e-12,
+          "low": 0,
+          "high": 7.5e-12,
+          "passed": false
+        },
+        {
+          "label": "input_capacitance_typical",
+          "value": 9.961359306468741e-12,
+          "low": 4.95e-12,
+          "high": 5.05e-12,
+          "passed": false
+        },
+        {
+          "label": "pair0_rail_high",
+          "value": 14.9999999907344,
+          "low": 14.95,
+          "high": 15,
+          "passed": true
+        },
+        {
+          "label": "pair0_rail_low",
+          "value": 9.265432097627126e-09,
+          "low": 0,
+          "high": 0.05,
+          "passed": true
+        },
+        {
+          "label": "pair0_vil",
+          "value": 14.947653840508098,
+          "low": 13.5,
+          "high": 15,
+          "passed": true
+        },
+        {
+          "label": "pair0_vih",
+          "value": 0.0523461611360545,
+          "low": 0,
+          "high": 1.5,
+          "passed": true
+        },
+        {
+          "label": "pair0_vil_typical",
+          "value": 12.185460041714522,
+          "low": 13.5,
+          "high": 15,
+          "passed": false
+        },
+        {
+          "label": "pair0_vih_typical",
+          "value": 2.8145399882826503,
+          "low": 0,
+          "high": 1.5,
+          "passed": false
+        },
+        {
+          "label": "pair0_input_leakage_0",
+          "value": 1.500999999978235e-11,
+          "low": 0,
+          "high": 1e-07,
+          "passed": true
+        },
+        {
+          "label": "pair0_input_leakage_-1",
+          "value": 3.001031714799929e-11,
+          "low": 0,
+          "high": 1e-07,
+          "passed": true
+        },
+        {
+          "label": "pair0_rise_max",
+          "value": 3.299358887155982e-08,
+          "low": 0,
+          "high": 7e-08,
+          "passed": true
+        },
+        {
+          "label": "pair0_rise_typical",
+          "value": 3.299358887155982e-08,
+          "low": 3.4500000000000005e-08,
+          "high": 3.55e-08,
+          "passed": false
+        },
+        {
+          "label": "pair0_fall_max",
+          "value": 3.299361118290274e-08,
+          "low": 0,
+          "high": 6.000000000000001e-08,
+          "passed": true
+        },
+        {
+          "label": "pair0_fall_typical",
+          "value": 3.299361118290274e-08,
+          "low": 2.9500000000000003e-08,
+          "high": 3.05e-08,
+          "passed": false
+        },
+        {
+          "label": "pair0_plh_max",
+          "value": 2.7223187701749507e-08,
+          "low": 0,
+          "high": 5.5e-08,
+          "passed": true
+        },
+        {
+          "label": "pair0_plh_typical",
+          "value": 2.7223187701749507e-08,
+          "low": 2.45e-08,
+          "high": 2.55e-08,
+          "passed": false
+        },
+        {
+          "label": "pair0_phl_max",
+          "value": 2.7223219397412168e-08,
+          "low": 0,
+          "high": 5.5e-08,
+          "passed": true
+        },
+        {
+          "label": "pair0_phl_typical",
+          "value": 2.7223219397412168e-08,
+          "low": 2.45e-08,
+          "high": 2.55e-08,
+          "passed": false
+        },
+        {
+          "label": "pair1_rail_high",
+          "value": 14.9999999907344,
+          "low": 14.95,
+          "high": 15,
+          "passed": true
+        },
+        {
+          "label": "pair1_rail_low",
+          "value": 9.265432097627126e-09,
+          "low": 0,
+          "high": 0.05,
+          "passed": true
+        },
+        {
+          "label": "pair1_vil",
+          "value": 14.94765384050815,
+          "low": 13.5,
+          "high": 15,
+          "passed": true
+        },
+        {
+          "label": "pair1_vih",
+          "value": 0.05234616113605442,
+          "low": 0,
+          "high": 1.5,
+          "passed": true
+        },
+        {
+          "label": "pair1_vil_typical",
+          "value": 12.185460041714476,
+          "low": 13.5,
+          "high": 15,
+          "passed": false
+        },
+        {
+          "label": "pair1_vih_typical",
+          "value": 2.814539988282638,
+          "low": 0,
+          "high": 1.5,
+          "passed": false
+        },
+        {
+          "label": "pair1_input_leakage_0",
+          "value": 1.500999999978235e-11,
+          "low": 0,
+          "high": 1e-07,
+          "passed": true
+        },
+        {
+          "label": "pair1_input_leakage_-1",
+          "value": 3.001031714799929e-11,
+          "low": 0,
+          "high": 1e-07,
+          "passed": true
+        },
+        {
+          "label": "pair1_rise_max",
+          "value": 3.299358887156003e-08,
+          "low": 0,
+          "high": 7e-08,
+          "passed": true
+        },
+        {
+          "label": "pair1_rise_typical",
+          "value": 3.299358887156003e-08,
+          "low": 3.4500000000000005e-08,
+          "high": 3.55e-08,
+          "passed": false
+        },
+        {
+          "label": "pair1_fall_max",
+          "value": 3.299361118290253e-08,
+          "low": 0,
+          "high": 6.000000000000001e-08,
+          "passed": true
+        },
+        {
+          "label": "pair1_fall_typical",
+          "value": 3.299361118290253e-08,
+          "low": 2.9500000000000003e-08,
+          "high": 3.05e-08,
+          "passed": false
+        },
+        {
+          "label": "pair1_plh_max",
+          "value": 2.7223187701749507e-08,
+          "low": 0,
+          "high": 5.5e-08,
+          "passed": true
+        },
+        {
+          "label": "pair1_plh_typical",
+          "value": 2.7223187701749507e-08,
+          "low": 2.45e-08,
+          "high": 2.55e-08,
+          "passed": false
+        },
+        {
+          "label": "pair1_phl_max",
+          "value": 2.7223219397412168e-08,
+          "low": 0,
+          "high": 5.5e-08,
+          "passed": true
+        },
+        {
+          "label": "pair1_phl_typical",
+          "value": 2.7223219397412168e-08,
+          "low": 2.45e-08,
+          "high": 2.55e-08,
+          "passed": false
+        },
+        {
+          "label": "pair2_rail_high",
+          "value": 14.99999999382294,
+          "low": 14.95,
+          "high": 15,
+          "passed": true
+        },
+        {
+          "label": "pair2_rail_low",
+          "value": 6.176954734287198e-09,
+          "low": 0,
+          "high": 0.05,
+          "passed": true
+        },
+        {
+          "label": "pair2_vil",
+          "value": 14.947653844282257,
+          "low": 13.5,
+          "high": 15,
+          "passed": true
+        },
+        {
+          "label": "pair2_vih",
+          "value": 0.052346157361976564,
+          "low": 0,
+          "high": 1.5,
+          "passed": true
+        },
+        {
+          "label": "pair2_vil_typical",
+          "value": 12.185460047720118,
+          "low": 13.5,
+          "high": 15,
+          "passed": false
+        },
+        {
+          "label": "pair2_vih_typical",
+          "value": 2.8145399822771537,
+          "low": 0,
+          "high": 1.5,
+          "passed": false
+        },
+        {
+          "label": "pair2_input_leakage_0",
+          "value": 1.500999999978235e-11,
+          "low": 0,
+          "high": 1e-07,
+          "passed": true
+        },
+        {
+          "label": "pair2_input_leakage_-1",
+          "value": 3.001031714799929e-11,
+          "low": 0,
+          "high": 1e-07,
+          "passed": true
+        },
+        {
+          "label": "pair2_rise_max",
+          "value": 3.299358885189277e-08,
+          "low": 0,
+          "high": 7e-08,
+          "passed": true
+        },
+        {
+          "label": "pair2_rise_typical",
+          "value": 3.299358885189277e-08,
+          "low": 3.4500000000000005e-08,
+          "high": 3.55e-08,
+          "passed": false
+        },
+        {
+          "label": "pair2_fall_max",
+          "value": 3.2993611163234634e-08,
+          "low": 0,
+          "high": 6.000000000000001e-08,
+          "passed": true
+        },
+        {
+          "label": "pair2_fall_typical",
+          "value": 3.2993611163234634e-08,
+          "low": 2.9500000000000003e-08,
+          "high": 3.05e-08,
+          "passed": false
+        },
+        {
+          "label": "pair2_plh_max",
+          "value": 2.7223187712598305e-08,
+          "low": 0,
+          "high": 5.5e-08,
+          "passed": true
+        },
+        {
+          "label": "pair2_plh_typical",
+          "value": 2.7223187712598305e-08,
+          "low": 2.45e-08,
+          "high": 2.55e-08,
+          "passed": false
+        },
+        {
+          "label": "pair2_phl_max",
+          "value": 2.722321940826012e-08,
+          "low": 0,
+          "high": 5.5e-08,
+          "passed": true
+        },
+        {
+          "label": "pair2_phl_typical",
+          "value": 2.722321940826012e-08,
+          "low": 2.45e-08,
+          "high": 2.55e-08,
+          "passed": false
+        },
+        {
+          "label": "sink_drive_min",
+          "value": 0.006988274955778584,
+          "low": 0.0034,
+          "high": 1.0,
+          "passed": true
+        },
+        {
+          "label": "sink_drive_typical",
+          "value": 0.006988274955778584,
+          "low": 0.0095,
+          "high": 0.0105,
+          "passed": false
+        },
+        {
+          "label": "source_drive_min",
+          "value": 0.006988274963999341,
+          "low": 0.0034,
+          "high": 1.0,
+          "passed": true
+        },
+        {
+          "label": "source_drive_typical",
+          "value": 0.006988274963999341,
+          "low": 0.0095,
+          "high": 0.0105,
+          "passed": false
+        },
+        {
+          "label": "package_quiescent_max",
+          "value": 1.8513877930725897e-10,
+          "low": 0,
+          "high": 1e-06,
+          "passed": true
+        }
+      ],
+      "diagnostics": {
+        "pair0_dynamic_current_a": 0.0007823969978649821,
+        "pair1_dynamic_current_a": 0.0007823969978650444,
+        "pair2_dynamic_current_a": 0.0007823969788150798,
+        "package_quiescent_a": 1.8513877930725897e-10,
+        "package_quiescent_typical_a": 1.5e-09,
+        "dynamic_formula_a": 0.0022000000308564634,
+        "stack_conductance_s": 6.000033803132965e-12,
+        "stack_signed_capacitance_f": -0.0
+      },
+      "passed": false,
+      "label": "4007-15",
+      "cache": "/home/idlewile/.cache/ms20-cmos-qualification/native/fd7536c4fc4677bb08fafc29e1e5b9677e151ebff90eeae4ef552d64a5fb25fe",
+      "record": {
+        "inputs": {
+          "machine": "omarchy",
+          "tool_sha256": "9639f50106e4ee605f5b2b7d6a902ad4debf3f8be2b1cd861207cf06c568e2f4",
+          "tool_version": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Sep 28 19:09:49 UTC 2026\n******\n",
+          "wrapper_sha256": "f151866798fcc5b3a035f56e88760b5df75c74ce9ebe47ca1c1efd2d8b6ada1e",
+          "source_sha256": {
+            "mc14007ub-onsemi.pdf": "4686f00a31b70df123a652128b87be8c498ffccb9868756a80e07cad9c779bf5",
+            "mc14069ub-onsemi.pdf": "cb55d2717aeb536997d5debb780fb6fc15851d992bc1ba403a662d6f17421a5b",
+            "cd4007ub.pdf": "0fa7a22b4643e9f19f6eaaf772f03307a552465f1beed0c8f10aa0ce9df706d6",
+            "cd4069ub.pdf": "daa9e62c039a9539731221922e552d67311ddce7d144c9bd3f556e9e97862eac"
+          },
+          "protocol_sha256": "a1a20a356b06c9c7247bef85f01a729f58569969e877f42c99df553721b0729a",
+          "fixture_script_sha256": "b1336c8735406d15d010d612b11234c030f44b6fba7cb0487dddd5dc926e4261",
+          "cards_sha256": "639d1bc7d8fb62cfe9334468b7186373e628c289a7667501bd9e952c477425fc",
+          "deck_sha256": "ed2d26ab6da782277957fe35185fb0d44fabb2ce4a6f96ce213abdd6b83c6f87",
+          "model_sha256": "a4ac303d7a69717172fbc7981d1affbe91de39fd7d2309e1d01e4eb7686abf50"
+        },
+        "commit": "f2d64da9ed074690c0f0d6095f72a6dbb0f4950d",
+        "command": [
+          "/home/idlewile/.t3/worktrees/ms20-circuit/t3-a021d8d8/scripts/ngspice.sh",
+          "-b",
+          "-o",
+          "ngspice.log",
+          "circuit.cir"
+        ],
+        "returncode": 0,
+        "wall_seconds": 1.3552995640784502,
+        "child_cpu_seconds": 1.3489399999999998,
+        "child_maxrss_kib": 684468,
+        "sha256": {
+          "circuit.cir": "ed2d26ab6da782277957fe35185fb0d44fabb2ce4a6f96ce213abdd6b83c6f87",
+          "ngspice.log": "c7d3607277d1c8c837948703cfdcda63ca6609e40a7aba8f8ea0d3607250902d",
+          "op.raw": "344a39597007af708916c1dab57e80c3f6171fab15e194924a212fc69fc1ba3f",
+          "ac.raw": "329a3166a912756ef910c20b7f5e01e1b18305ecb6b48d5b91e7b6b62d61cf1d",
+          "dc.raw": "48b1933f9ac239fe0b08ecfe35ca720cc09d3feec5c6ea7ee7941f6ca1ff3f85",
+          "tran.raw": "ec8faef2db59c998e8c2f855be2ad11d44c1cf85b768a15c08defa0a2b5dde52",
+          "console.log": "789763b753d471bc8812b18b6e62ddf39eb560722c63dee1b108e1f10b7832e6"
+        }
+      }
+    },
+    {
+      "gates": [
+        {
+          "label": "input_capacitance_max",
+          "value": 9.961359306452912e-12,
+          "low": 0,
+          "high": 7.5e-12,
+          "passed": false
+        },
+        {
+          "label": "input_capacitance_typical",
+          "value": 9.961359306452912e-12,
+          "low": 4.95e-12,
+          "high": 5.05e-12,
+          "passed": false
+        },
+        {
+          "label": "pair0_rail_high",
+          "value": 4.999999996023809,
+          "low": 4.95,
+          "high": 5,
+          "passed": true
+        },
+        {
+          "label": "pair0_rail_low",
+          "value": 3.976190476431633e-09,
+          "low": 0,
+          "high": 0.05,
+          "passed": true
+        },
+        {
+          "label": "pair0_vil",
+          "value": 4.999999994433333,
+          "low": 4.5,
+          "high": 5,
+          "passed": true
+        },
+        {
+          "label": "pair0_vih",
+          "value": 5.566666666683351e-09,
+          "low": 0,
+          "high": 0.5,
+          "passed": true
+        },
+        {
+          "label": "pair0_vil_typical",
+          "value": 4.737368056678275,
+          "low": 4.5,
+          "high": 5,
+          "passed": true
+        },
+        {
+          "label": "pair0_vih_typical",
+          "value": 0.2626319264393709,
+          "low": 0,
+          "high": 0.5,
+          "passed": true
+        },
+        {
+          "label": "pair0_input_leakage_0",
+          "value": 5.009999998126033e-12,
+          "low": 0,
+          "high": 1e-07,
+          "passed": true
+        },
+        {
+          "label": "pair0_input_leakage_-1",
+          "value": 1.0010115132630393e-11,
+          "low": 0,
+          "high": 1e-07,
+          "passed": true
+        },
+        {
+          "label": "pair0_rise_max",
+          "value": 1.3086274087228663e-07,
+          "low": 0,
+          "high": 2.0000000000000002e-07,
+          "passed": true
+        },
+        {
+          "label": "pair0_rise_typical",
+          "value": 1.3086274087228663e-07,
+          "low": 9.950000000000001e-08,
+          "high": 1.005e-07,
+          "passed": false
+        },
+        {
+          "label": "pair0_fall_max",
+          "value": 1.3086276835167297e-07,
+          "low": 0,
+          "high": 2.0000000000000002e-07,
+          "passed": true
+        },
+        {
+          "label": "pair0_fall_typical",
+          "value": 1.3086276835167297e-07,
+          "low": 9.950000000000001e-08,
+          "high": 1.005e-07,
+          "passed": false
+        },
+        {
+          "label": "pair0_plh_max",
+          "value": 7.948738394560843e-08,
+          "low": 0,
+          "high": 1.2500000000000002e-07,
+          "passed": true
+        },
+        {
+          "label": "pair0_plh_typical",
+          "value": 7.948738394560843e-08,
+          "low": 6.45e-08,
+          "high": 6.55e-08,
+          "passed": false
+        },
+        {
+          "label": "pair0_phl_max",
+          "value": 7.948727797967847e-08,
+          "low": 0,
+          "high": 1.2500000000000002e-07,
+          "passed": true
+        },
+        {
+          "label": "pair0_phl_typical",
+          "value": 7.948727797967847e-08,
+          "low": 6.45e-08,
+          "high": 6.55e-08,
+          "passed": false
+        },
+        {
+          "label": "sink_drive_min",
+          "value": 0.0004771007950771202,
+          "low": 0.00051,
+          "high": 1.0,
+          "passed": false
+        },
+        {
+          "label": "sink_drive_typical",
+          "value": 0.0004771007950771202,
+          "low": 0.000875,
+          "high": 0.000885,
+          "passed": false
+        },
+        {
+          "label": "source_drive_min",
+          "value": 0.00047710079579999995,
+          "low": 0.00051,
+          "high": 1.0,
+          "passed": false
+        },
+        {
+          "label": "source_drive_typical",
+          "value": 0.00047710079579999995,
+          "low": 0.000875,
+          "high": 0.000885,
+          "passed": false
+        },
+        {
+          "label": "mid_drive_min",
+          "value": 0.002075625000000001,
+          "low": 0.0024,
+          "high": 1.0,
+          "passed": false
+        },
+        {
+          "label": "mid_drive_typical",
+          "value": 0.002075625000000001,
+          "low": 0.004150000000000001,
+          "high": 0.00425,
+          "passed": false
+        },
+        {
+          "label": "package_quiescent_max",
+          "value": 6.011999058308515e-11,
+          "low": 0,
+          "high": 2.5e-07,
+          "passed": true
+        }
+      ],
+      "diagnostics": {
+        "pair0_dynamic_current_a": 0.00026502685731356125,
+        "package_quiescent_a": 6.011999058308515e-11,
+        "package_quiescent_typical_a": 5e-10,
+        "dynamic_formula_a": 0.0003000000100199984
+      },
+      "passed": false,
+      "label": "4069-5",
+      "cache": "/home/idlewile/.cache/ms20-cmos-qualification/native/ee4090f29b5b9047d7a990c14f5f7d97b031f032dc9af16fe157e3048ff4ea18",
+      "record": {
+        "inputs": {
+          "machine": "omarchy",
+          "tool_sha256": "9639f50106e4ee605f5b2b7d6a902ad4debf3f8be2b1cd861207cf06c568e2f4",
+          "tool_version": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Sep 28 19:09:49 UTC 2026\n******\n",
+          "wrapper_sha256": "f151866798fcc5b3a035f56e88760b5df75c74ce9ebe47ca1c1efd2d8b6ada1e",
+          "source_sha256": {
+            "mc14007ub-onsemi.pdf": "4686f00a31b70df123a652128b87be8c498ffccb9868756a80e07cad9c779bf5",
+            "mc14069ub-onsemi.pdf": "cb55d2717aeb536997d5debb780fb6fc15851d992bc1ba403a662d6f17421a5b",
+            "cd4007ub.pdf": "0fa7a22b4643e9f19f6eaaf772f03307a552465f1beed0c8f10aa0ce9df706d6",
+            "cd4069ub.pdf": "daa9e62c039a9539731221922e552d67311ddce7d144c9bd3f556e9e97862eac"
+          },
+          "protocol_sha256": "a1a20a356b06c9c7247bef85f01a729f58569969e877f42c99df553721b0729a",
+          "fixture_script_sha256": "b1336c8735406d15d010d612b11234c030f44b6fba7cb0487dddd5dc926e4261",
+          "cards_sha256": "639d1bc7d8fb62cfe9334468b7186373e628c289a7667501bd9e952c477425fc",
+          "deck_sha256": "5cef208dd9a91f6923086ec705b4be2c694ed378c968662849e61c9e3ecd5a30",
+          "model_sha256": "6b57bd7a8a258c637a22eecfea7226d61ea6cb3723738e96aaeee0a1d320b2ce"
+        },
+        "commit": "f2d64da9ed074690c0f0d6095f72a6dbb0f4950d",
+        "command": [
+          "/home/idlewile/.t3/worktrees/ms20-circuit/t3-a021d8d8/scripts/ngspice.sh",
+          "-b",
+          "-o",
+          "ngspice.log",
+          "circuit.cir"
+        ],
+        "returncode": 0,
+        "wall_seconds": 0.21648558182641864,
+        "child_cpu_seconds": 0.21545799999999948,
+        "child_maxrss_kib": 684468,
+        "sha256": {
+          "circuit.cir": "5cef208dd9a91f6923086ec705b4be2c694ed378c968662849e61c9e3ecd5a30",
+          "ngspice.log": "edf2c6c9f1e0c59afb45a4fe469a07c94e46dc31e986ad12f0585b671b1def48",
+          "op.raw": "13cc23de97f11360c762ba03ec58dc404e8afe79b6d895ec778d7df6d2070a25",
+          "ac.raw": "823c5745b0821d035862aeba7f2831504d4cfd1309628bab6ea534a9fd551ca4",
+          "dc.raw": "b084388397fe7c91252df866f3b67a4dae4276d7c896310af80d4d0d4f8d2c74",
+          "tran.raw": "3e35b1b4e14ab33935bcb01c0f7a76c6717de6378a057780334bf131bdf1c762",
+          "console.log": "789763b753d471bc8812b18b6e62ddf39eb560722c63dee1b108e1f10b7832e6"
+        }
+      }
+    },
+    {
+      "gates": [
+        {
+          "label": "input_capacitance_max",
+          "value": 9.961359306465507e-12,
+          "low": 0,
+          "high": 7.5e-12,
+          "passed": false
+        },
+        {
+          "label": "input_capacitance_typical",
+          "value": 9.961359306465507e-12,
+          "low": 4.95e-12,
+          "high": 5.05e-12,
+          "passed": false
+        },
+        {
+          "label": "pair0_rail_high",
+          "value": 9.999999996728757,
+          "low": 9.95,
+          "high": 10,
+          "passed": true
+        },
+        {
+          "label": "pair0_rail_low",
+          "value": 3.271241831882251e-09,
+          "low": 0,
+          "high": 0.05,
+          "passed": true
+        },
+        {
+          "label": "pair0_vil",
+          "value": 9.978820194890355,
+          "low": 9.0,
+          "high": 10,
+          "passed": true
+        },
+        {
+          "label": "pair0_vih",
+          "value": 0.021179805990045444,
+          "low": 0,
+          "high": 1.0,
+          "passed": true
+        },
+        {
+          "label": "pair0_vil_typical",
+          "value": 8.524827628919423,
+          "low": 9.0,
+          "high": 10,
+          "passed": false
+        },
+        {
+          "label": "pair0_vih_typical",
+          "value": 1.4751723870449949,
+          "low": 0,
+          "high": 1.0,
+          "passed": false
+        },
+        {
+          "label": "pair0_input_leakage_0",
+          "value": 1.0009999999671914e-11,
+          "low": 0,
+          "high": 1e-07,
+          "passed": true
+        },
+        {
+          "label": "pair0_input_leakage_-1",
+          "value": 2.0010279891402583e-11,
+          "low": 0,
+          "high": 1e-07,
+          "passed": true
+        },
+        {
+          "label": "pair0_rise_max",
+          "value": 5.232790023742005e-08,
+          "low": 0,
+          "high": 1.0000000000000001e-07,
+          "passed": true
+        },
+        {
+          "label": "pair0_rise_typical",
+          "value": 5.232790023742005e-08,
+          "low": 4.95e-08,
+          "high": 5.05e-08,
+          "passed": false
+        },
+        {
+          "label": "pair0_fall_max",
+          "value": 5.232793938860213e-08,
+          "low": 0,
+          "high": 1.0000000000000001e-07,
+          "passed": true
+        },
+        {
+          "label": "pair0_fall_typical",
+          "value": 5.232793938860213e-08,
+          "low": 4.95e-08,
+          "high": 5.05e-08,
+          "passed": false
+        },
+        {
+          "label": "pair0_plh_max",
+          "value": 3.7791646565260725e-08,
+          "low": 0,
+          "high": 7.500000000000001e-08,
+          "passed": true
+        },
+        {
+          "label": "pair0_plh_typical",
+          "value": 3.7791646565260725e-08,
+          "low": 3.95e-08,
+          "high": 4.0500000000000005e-08,
+          "passed": false
+        },
+        {
+          "label": "pair0_phl_max",
+          "value": 3.7791637251588616e-08,
+          "low": 0,
+          "high": 7.500000000000001e-08,
+          "passed": true
+        },
+        {
+          "label": "pair0_phl_typical",
+          "value": 3.7791637251588616e-08,
+          "low": 3.95e-08,
+          "high": 4.0500000000000005e-08,
+          "passed": false
+        },
+        {
+          "label": "sink_drive_min",
+          "value": 0.001492424989191,
+          "low": 0.0013,
+          "high": 1.0,
+          "passed": true
+        },
+        {
+          "label": "sink_drive_typical",
+          "value": 0.001492424989191,
+          "low": 0.0022450000000000005,
+          "high": 0.002255,
+          "passed": false
+        },
+        {
+          "label": "source_drive_min",
+          "value": 0.0014924249909999965,
+          "low": 0.0013,
+          "high": 1.0,
+          "passed": true
+        },
+        {
+          "label": "source_drive_typical",
+          "value": 0.0014924249909999965,
+          "low": 0.0022450000000000005,
+          "high": 0.002255,
+          "passed": false
+        },
+        {
+          "label": "package_quiescent_max",
+          "value": 1.201200180989126e-10,
+          "low": 0,
+          "high": 5e-07,
+          "passed": true
+        }
+      ],
+      "diagnostics": {
+        "pair0_dynamic_current_a": 0.000535300058200115,
+        "package_quiescent_a": 1.201200180989126e-10,
+        "package_quiescent_typical_a": 1e-09,
+        "dynamic_formula_a": 0.000600000020020003
+      },
+      "passed": false,
+      "label": "4069-10",
+      "cache": "/home/idlewile/.cache/ms20-cmos-qualification/native/3b00742b123521615f3c2e63b6c35d6d7092889c6299bd0fdf254d2b753ab3da",
+      "record": {
+        "inputs": {
+          "machine": "omarchy",
+          "tool_sha256": "9639f50106e4ee605f5b2b7d6a902ad4debf3f8be2b1cd861207cf06c568e2f4",
+          "tool_version": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Sep 28 19:09:49 UTC 2026\n******\n",
+          "wrapper_sha256": "f151866798fcc5b3a035f56e88760b5df75c74ce9ebe47ca1c1efd2d8b6ada1e",
+          "source_sha256": {
+            "mc14007ub-onsemi.pdf": "4686f00a31b70df123a652128b87be8c498ffccb9868756a80e07cad9c779bf5",
+            "mc14069ub-onsemi.pdf": "cb55d2717aeb536997d5debb780fb6fc15851d992bc1ba403a662d6f17421a5b",
+            "cd4007ub.pdf": "0fa7a22b4643e9f19f6eaaf772f03307a552465f1beed0c8f10aa0ce9df706d6",
+            "cd4069ub.pdf": "daa9e62c039a9539731221922e552d67311ddce7d144c9bd3f556e9e97862eac"
+          },
+          "protocol_sha256": "a1a20a356b06c9c7247bef85f01a729f58569969e877f42c99df553721b0729a",
+          "fixture_script_sha256": "b1336c8735406d15d010d612b11234c030f44b6fba7cb0487dddd5dc926e4261",
+          "cards_sha256": "639d1bc7d8fb62cfe9334468b7186373e628c289a7667501bd9e952c477425fc",
+          "deck_sha256": "d497fafbd0144bf90c1bbc77afbda56d2d21378301ff15035059f64a06d1a7e8",
+          "model_sha256": "6b57bd7a8a258c637a22eecfea7226d61ea6cb3723738e96aaeee0a1d320b2ce"
+        },
+        "commit": "f2d64da9ed074690c0f0d6095f72a6dbb0f4950d",
+        "command": [
+          "/home/idlewile/.t3/worktrees/ms20-circuit/t3-a021d8d8/scripts/ngspice.sh",
+          "-b",
+          "-o",
+          "ngspice.log",
+          "circuit.cir"
+        ],
+        "returncode": 0,
+        "wall_seconds": 0.2143374641891569,
+        "child_cpu_seconds": 0.2132139999999989,
+        "child_maxrss_kib": 684468,
+        "sha256": {
+          "circuit.cir": "d497fafbd0144bf90c1bbc77afbda56d2d21378301ff15035059f64a06d1a7e8",
+          "ngspice.log": "a7d3b439b3c7361e2c0821d3fc3686831e4d7ae28c64a789d81290b2a3ed4619",
+          "op.raw": "c19488dc69d8ce3fd13b18c0498aa7195d3a8344942bfabd8b4f12f3be2e191a",
+          "ac.raw": "d0ad3e6e3ac469700c2bd5fdc5a1d9c8e47a6694fe2321a2c37a99c929dae069",
+          "dc.raw": "e9f042a61416388299aa661c09dc82adbbd1b62dfc2db3efaf5068510d635103",
+          "tran.raw": "24f1ea71f652726f5b04c9238245d4c97f89f4bd3808ff3e8714f7e854e8db58",
+          "console.log": "789763b753d471bc8812b18b6e62ddf39eb560722c63dee1b108e1f10b7832e6"
+        }
+      }
+    },
+    {
+      "gates": [
+        {
+          "label": "input_capacitance_max",
+          "value": 9.961359306468531e-12,
+          "low": 0,
+          "high": 7.5e-12,
+          "passed": false
+        },
+        {
+          "label": "input_capacitance_typical",
+          "value": 9.961359306468531e-12,
+          "low": 4.95e-12,
+          "high": 5.05e-12,
+          "passed": false
+        },
+        {
+          "label": "pair0_rail_high",
+          "value": 14.999999996911521,
+          "low": 14.95,
+          "high": 15,
+          "passed": true
+        },
+        {
+          "label": "pair0_rail_low",
+          "value": 3.088477368426424e-09,
+          "low": 0,
+          "high": 0.05,
+          "passed": true
+        },
+        {
+          "label": "pair0_vil",
+          "value": 14.94765384805631,
+          "low": 13.5,
+          "high": 15,
+          "passed": true
+        },
+        {
+          "label": "pair0_vih",
+          "value": 0.05234615358789875,
+          "low": 0,
+          "high": 1.5,
+          "passed": true
+        },
+        {
+          "label": "pair0_vil_typical",
+          "value": 12.185460053725715,
+          "low": 13.5,
+          "high": 15,
+          "passed": false
+        },
+        {
+          "label": "pair0_vih_typical",
+          "value": 2.8145399762716705,
+          "low": 0,
+          "high": 1.5,
+          "passed": false
+        },
+        {
+          "label": "pair0_input_leakage_0",
+          "value": 1.500999999978235e-11,
+          "low": 0,
+          "high": 1e-07,
+          "passed": true
+        },
+        {
+          "label": "pair0_input_leakage_-1",
+          "value": 3.0010391741108755e-11,
+          "low": 0,
+          "high": 1e-07,
+          "passed": true
+        },
+        {
+          "label": "pair0_rise_max",
+          "value": 3.45409620607422e-08,
+          "low": 0,
+          "high": 8e-08,
+          "passed": true
+        },
+        {
+          "label": "pair0_rise_typical",
+          "value": 3.45409620607422e-08,
+          "low": 3.95e-08,
+          "high": 4.0500000000000005e-08,
+          "passed": false
+        },
+        {
+          "label": "pair0_fall_max",
+          "value": 3.454098926017123e-08,
+          "low": 0,
+          "high": 8e-08,
+          "passed": true
+        },
+        {
+          "label": "pair0_fall_typical",
+          "value": 3.454098926017123e-08,
+          "low": 3.95e-08,
+          "high": 4.0500000000000005e-08,
+          "passed": false
+        },
+        {
+          "label": "pair0_plh_max",
+          "value": 2.79897580772584e-08,
+          "low": 0,
+          "high": 5.5e-08,
+          "passed": true
+        },
+        {
+          "label": "pair0_plh_typical",
+          "value": 2.79897580772584e-08,
+          "low": 2.9500000000000003e-08,
+          "high": 3.05e-08,
+          "passed": false
+        },
+        {
+          "label": "pair0_phl_max",
+          "value": 2.7989785604111193e-08,
+          "low": 0,
+          "high": 5.5e-08,
+          "passed": true
+        },
+        {
+          "label": "pair0_phl_typical",
+          "value": 2.7989785604111193e-08,
+          "low": 2.9500000000000003e-08,
+          "high": 3.05e-08,
+          "passed": false
+        },
+        {
+          "label": "sink_drive_min",
+          "value": 0.0069882749797785,
+          "low": 0.0034,
+          "high": 1.0,
+          "passed": true
+        },
+        {
+          "label": "sink_drive_typical",
+          "value": 0.0069882749797785,
+          "low": 0.00875,
+          "high": 0.00885,
+          "passed": false
+        },
+        {
+          "label": "source_drive_min",
+          "value": 0.006988274987999997,
+          "low": 0.0034,
+          "high": 1.0,
+          "passed": true
+        },
+        {
+          "label": "source_drive_typical",
+          "value": 0.006988274987999997,
+          "low": 0.00875,
+          "high": 0.00885,
+          "passed": false
+        },
+        {
+          "label": "package_quiescent_max",
+          "value": 1.8012003000222876e-10,
+          "low": 0,
+          "high": 1e-06,
+          "passed": true
+        }
+      ],
+      "diagnostics": {
+        "pair0_dynamic_current_a": 0.0008262439213025875,
+        "package_quiescent_a": 1.8012003000222876e-10,
+        "package_quiescent_typical_a": 1.5e-09,
+        "dynamic_formula_a": 0.000900000030020005
+      },
+      "passed": false,
+      "label": "4069-15",
+      "cache": "/home/idlewile/.cache/ms20-cmos-qualification/native/c822604dd0e578556d5e2111157614efc19070487a3e60f96e59240a21f1f349",
+      "record": {
+        "inputs": {
+          "machine": "omarchy",
+          "tool_sha256": "9639f50106e4ee605f5b2b7d6a902ad4debf3f8be2b1cd861207cf06c568e2f4",
+          "tool_version": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Sep 28 19:09:49 UTC 2026\n******\n",
+          "wrapper_sha256": "f151866798fcc5b3a035f56e88760b5df75c74ce9ebe47ca1c1efd2d8b6ada1e",
+          "source_sha256": {
+            "mc14007ub-onsemi.pdf": "4686f00a31b70df123a652128b87be8c498ffccb9868756a80e07cad9c779bf5",
+            "mc14069ub-onsemi.pdf": "cb55d2717aeb536997d5debb780fb6fc15851d992bc1ba403a662d6f17421a5b",
+            "cd4007ub.pdf": "0fa7a22b4643e9f19f6eaaf772f03307a552465f1beed0c8f10aa0ce9df706d6",
+            "cd4069ub.pdf": "daa9e62c039a9539731221922e552d67311ddce7d144c9bd3f556e9e97862eac"
+          },
+          "protocol_sha256": "a1a20a356b06c9c7247bef85f01a729f58569969e877f42c99df553721b0729a",
+          "fixture_script_sha256": "b1336c8735406d15d010d612b11234c030f44b6fba7cb0487dddd5dc926e4261",
+          "cards_sha256": "639d1bc7d8fb62cfe9334468b7186373e628c289a7667501bd9e952c477425fc",
+          "deck_sha256": "227f722e0a041553fb9aad7738def600806938d18ccf2be7f2984fd1bf894a28",
+          "model_sha256": "6b57bd7a8a258c637a22eecfea7226d61ea6cb3723738e96aaeee0a1d320b2ce"
+        },
+        "commit": "f2d64da9ed074690c0f0d6095f72a6dbb0f4950d",
+        "command": [
+          "/home/idlewile/.t3/worktrees/ms20-circuit/t3-a021d8d8/scripts/ngspice.sh",
+          "-b",
+          "-o",
+          "ngspice.log",
+          "circuit.cir"
+        ],
+        "returncode": 0,
+        "wall_seconds": 0.20866017299704254,
+        "child_cpu_seconds": 0.20766100000000165,
+        "child_maxrss_kib": 684468,
+        "sha256": {
+          "circuit.cir": "227f722e0a041553fb9aad7738def600806938d18ccf2be7f2984fd1bf894a28",
+          "ngspice.log": "6d969ab7926c8609c19de22d05a01f351e60f976609ebabb573cea218842ff29",
+          "op.raw": "0e91d9f7c682f6721b10fec0987c2607d84a1bddfd5613414bd4981c6f723787",
+          "ac.raw": "2b81a39907ef37db7930b34ded30a227f05586e4b9c79c92e25f990b1df637bf",
+          "dc.raw": "11b155ad435b59422459956b44cc582acf1e43342fb49868c7441d058f2fffc3",
+          "tran.raw": "a4f4423cf5d0da778fc79604d4465c6738547683efa54d22bbee0c9d9c24179c",
+          "console.log": "789763b753d471bc8812b18b6e62ddf39eb560722c63dee1b108e1f10b7832e6"
+        }
+      }
+    }
+  ]
+}
