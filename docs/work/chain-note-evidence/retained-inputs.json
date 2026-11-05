@@ -1,0 +1,125 @@
+{
+  "machine": "omarchy",
+  "files": [
+    {
+      "original": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-ea8c8df4/docs/work/filters-l3-evidence/offset/L1-fixture.json",
+      "retained": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/cache/historical/filters/L1-fixture.json",
+      "sha256": "aa3803bd934f80c1d94565f0ef97e22fbca56a1f9375c149b64f8d26de79dbb5",
+      "machine": "omarchy"
+    },
+    {
+      "original": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-ea8c8df4/docs/work/filters-l3-evidence/offset/L1.json",
+      "retained": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/cache/historical/filters/L1.json",
+      "sha256": "8fb8a310fa6488c4a52c68a8ed6d4b47b3ff4e962c8f0e44ad4a8bb7c5aaf2fa",
+      "machine": "omarchy"
+    },
+    {
+      "original": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-ea8c8df4/docs/work/filters-l3-evidence/offset/cache/L1/circuit.cir",
+      "retained": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/cache/historical/filters/cache/L1/circuit.cir",
+      "sha256": "4f4a00a7ef73582653a6092b2706a6bbb2cb88a34b4c01b3f8c880142c42dc4f",
+      "machine": "omarchy"
+    },
+    {
+      "original": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-ea8c8df4/docs/work/filters-l3-evidence/offset/cache/L1/plot0.raw",
+      "retained": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/cache/historical/filters/cache/L1/plot0.raw",
+      "sha256": "9b80ae5648c0936c29aba6ad67fe2d05d24cc6d876fcca926e618d6c78c3c7b5",
+      "machine": "omarchy"
+    },
+    {
+      "original": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-ea8c8df4/docs/work/filters-l3-evidence/offset/cache/L1/ngspice.log",
+      "retained": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/cache/historical/filters/cache/L1/ngspice.log",
+      "sha256": "7fc0ea139085eefa29bd21536cae34d6fedb1144afdc1f78849f6a84f21a5b7d",
+      "machine": "omarchy"
+    },
+    {
+      "original": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-ea8c8df4/docs/work/filters-l3-evidence/offset/L3e-fixture.json",
+      "retained": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/cache/historical/filters/L3e-fixture.json",
+      "sha256": "517f70cd42de1e284271aa9ee52ee000a75e5a766c5298474ac86508e6a648c8",
+      "machine": "omarchy"
+    },
+    {
+      "original": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-ea8c8df4/docs/work/filters-l3-evidence/offset/L3e.json",
+      "retained": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/cache/historical/filters/L3e.json",
+      "sha256": "d640784437f002731f973217ccba200d2592ca768305d67188286b1f9408d564",
+      "machine": "omarchy"
+    },
+    {
+      "original": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-ea8c8df4/docs/work/filters-l3-evidence/offset/cache/L3e/circuit.cir",
+      "retained": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/cache/historical/filters/cache/L3e/circuit.cir",
+      "sha256": "26e6d2ed257934565f9bf37faeabe5fed0d19dc235e377c7506ffc6b53e1eef5",
+      "machine": "omarchy"
+    },
+    {
+      "original": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-ea8c8df4/docs/work/filters-l3-evidence/offset/cache/L3e/plot0.raw",
+      "retained": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/cache/historical/filters/cache/L3e/plot0.raw",
+      "sha256": "b6c474f3fd9fc1fd85719de08e9e94ba068462b1455f966b49237c09a1e5a8fd",
+      "machine": "omarchy"
+    },
+    {
+      "original": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-ea8c8df4/docs/work/filters-l3-evidence/offset/cache/L3e/ngspice.log",
+      "retained": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/cache/historical/filters/cache/L3e/ngspice.log",
+      "sha256": "97fef014d16d0acb680fffee447b48988a7fab1081fbb7b8819940c14a654996",
+      "machine": "omarchy"
+    },
+    {
+      "original": "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/4b6113ce21c20858611248a478657493c1dc57cd0037fc887e4b7968f2789aff/circuit.cir",
+      "retained": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/cache/historical/chain-study/cache/4b6113ce21c20858611248a478657493c1dc57cd0037fc887e4b7968f2789aff/circuit.cir",
+      "sha256": "c08440a9c9f9cb917960250e989c672b15cf2c63b5ce9597eda5d29a6aee2c7b",
+      "machine": "omarchy"
+    },
+    {
+      "original": "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/4b6113ce21c20858611248a478657493c1dc57cd0037fc887e4b7968f2789aff/plot0.raw",
+      "retained": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/cache/historical/chain-study/cache/4b6113ce21c20858611248a478657493c1dc57cd0037fc887e4b7968f2789aff/plot0.raw",
+      "sha256": "f575143c4893da161ca7d86073f9256bbd5dfdf04e4f94944c5c29c4989348ca",
+      "machine": "omarchy"
+    },
+    {
+      "original": "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/4b6113ce21c20858611248a478657493c1dc57cd0037fc887e4b7968f2789aff/ngspice.log",
+      "retained": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/cache/historical/chain-study/cache/4b6113ce21c20858611248a478657493c1dc57cd0037fc887e4b7968f2789aff/ngspice.log",
+      "sha256": "d03d484082f50a5c8e4520c86badd640dfa8a5886291dfbc78b0d1c51a8f883d",
+      "machine": "omarchy"
+    },
+    {
+      "original": "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/4b6113ce21c20858611248a478657493c1dc57cd0037fc887e4b7968f2789aff/complete.json",
+      "retained": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/cache/historical/chain-study/cache/4b6113ce21c20858611248a478657493c1dc57cd0037fc887e4b7968f2789aff/complete.json",
+      "sha256": "a70448c9e253f61979ad06d7be36c70e4e6c11fe2f553f8e31197d79176f0c68",
+      "machine": "omarchy"
+    },
+    {
+      "original": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-ea8c8df4/docs/work/filters-l3-evidence/offset/sources/fixed-control-input/run.json",
+      "retained": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/cache/historical/chain-study/fixed-control-input/run.json",
+      "sha256": "a70448c9e253f61979ad06d7be36c70e4e6c11fe2f553f8e31197d79176f0c68",
+      "machine": "omarchy"
+    },
+    {
+      "original": "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/9599a248f34339f2949e68009068dbd9db62ff0bd2ce9b7af7f1294034da6921/circuit.cir",
+      "retained": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/cache/historical/chain-study/cache/9599a248f34339f2949e68009068dbd9db62ff0bd2ce9b7af7f1294034da6921/circuit.cir",
+      "sha256": "65b64205a88e1e9169e84392e3e4dccc770b9073dc8b2eaf7fe4777cbb6de374",
+      "machine": "omarchy"
+    },
+    {
+      "original": "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/9599a248f34339f2949e68009068dbd9db62ff0bd2ce9b7af7f1294034da6921/plot0.raw",
+      "retained": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/cache/historical/chain-study/cache/9599a248f34339f2949e68009068dbd9db62ff0bd2ce9b7af7f1294034da6921/plot0.raw",
+      "sha256": "b0bc3d1ba341d4bd8d6f549ecaaaf943beb70c61f06215964ea890543bf0a0b3",
+      "machine": "omarchy"
+    },
+    {
+      "original": "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/9599a248f34339f2949e68009068dbd9db62ff0bd2ce9b7af7f1294034da6921/ngspice.log",
+      "retained": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/cache/historical/chain-study/cache/9599a248f34339f2949e68009068dbd9db62ff0bd2ce9b7af7f1294034da6921/ngspice.log",
+      "sha256": "ad100df5b41b97b3c68ce0635d9e15d73b1bb69443502b4ae884a1e24cf79577",
+      "machine": "omarchy"
+    },
+    {
+      "original": "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/9599a248f34339f2949e68009068dbd9db62ff0bd2ce9b7af7f1294034da6921/complete.json",
+      "retained": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/cache/historical/chain-study/cache/9599a248f34339f2949e68009068dbd9db62ff0bd2ce9b7af7f1294034da6921/complete.json",
+      "sha256": "5d9af294e4ed687319b09cbdea551b44ecc96b768add110b1982a034ffbcded6",
+      "machine": "omarchy"
+    },
+    {
+      "original": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-ea8c8df4/docs/work/filters-l3-evidence/offset/sources/fixed-oscillator-input/run.json",
+      "retained": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/cache/historical/chain-study/fixed-oscillator-input/run.json",
+      "sha256": "5d9af294e4ed687319b09cbdea551b44ecc96b768add110b1982a034ffbcded6",
+      "machine": "omarchy"
+    }
+  ]
+}

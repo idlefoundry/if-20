@@ -1,0 +1,440 @@
+{
+  "machine": "omarchy",
+  "ngspice": "ngspice-47",
+  "group": "Output",
+  "setup": {
+    "panel": {
+      "portamento": 0.0,
+      "master_tune": 0.5,
+      "interval": 0.5,
+      "range_one": 2,
+      "range_two": 4,
+      "waveform_one": "Saw",
+      "waveform_two": "Saw",
+      "pulse_width": 0.0,
+      "mixer_one": 1.0,
+      "mixer_two": 0.0,
+      "pitch_mg_depth": 0.0,
+      "pitch_eg_depth": 0.0,
+      "high_pass": {
+        "cutoff": 0.0,
+        "peak": 0.0,
+        "eg_depth": 0.0,
+        "modulation_depth": 0.0
+      },
+      "low_pass": {
+        "cutoff": 1.0,
+        "peak": 0.0,
+        "eg_depth": 0.0,
+        "modulation_depth": 0.0
+      },
+      "eg1": {
+        "delay": 0.0,
+        "attack": 0.0,
+        "release": 0.0
+      },
+      "eg2": {
+        "hold": 0.0,
+        "attack": 0.0,
+        "decay": 0.0,
+        "sustain": 1.0,
+        "release": 0.0
+      },
+      "mg_rate": 0.5,
+      "mg_shape": 0.5,
+      "volume": 0.1,
+      "wheel": 0.5,
+      "button_pressed": false,
+      "esp_gain": 0.5,
+      "esp_low_cut": 0.5,
+      "esp_high_cut": 0.5,
+      "esp_cv_adjust": 0.5,
+      "esp_threshold": 0.5
+    },
+    "trims": {
+      "keyboard_ratio": 0.5,
+      "keyboard_null": 0.432755978340706,
+      "one_pitch": 0.1693754983766945,
+      "one_null": 0.19142939756643734,
+      "two_pitch": 0.06254595363555897,
+      "two_null": 0.2221656354273393,
+      "high_pass_cutoff": 0.37928061707257466,
+      "low_pass_cutoff": 0.38037253712937785,
+      "eg1_null": 0.5,
+      "sample_hold_null": 0.5,
+      "modulation_vca": 0.5,
+      "noise": 0.5,
+      "esp_null": 0.5,
+      "esp_frequency": 0.5
+    },
+    "key": 24,
+    "key_on_seconds": 0.070014,
+    "key_duration_seconds": 0.12,
+    "vco_kick_seconds": [
+      null,
+      null
+    ]
+  },
+  "solver": {
+    "method": "Gear",
+    "reltol": 0.0001,
+    "trtol": 1.0,
+    "maximum_step_seconds": 2.5e-7
+  },
+  "duration_seconds": 0.3,
+  "maximum_step_seconds": 2.5e-7,
+  "saved_variables": 7,
+  "whole_voice": false,
+  "control_hz": 100000.0,
+  "audio_hz": 1000000.0,
+  "control_offset_seconds": 2.5e-7,
+  "has_audio_and_control": true,
+  "minimum_written_control_audio_separation_seconds": 2.4999999997943334e-7,
+  "executable_deck_sha256": "b4014f0387eaef84020bca134dfd46f072e7a2f9ec9cbf270a50826eaa7ce066",
+  "body_sha256": "31c9fed91d1a21460e62b5a684832685130b8160631371db0ebdb0c5a1ac558a",
+  "sources": [
+    {
+      "source": {
+        "kind": "recorded",
+        "root": "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study",
+        "label": "fixed-control-input"
+      },
+      "deck_sha256": "c08440a9c9f9cb917960250e989c672b15cf2c63b5ce9597eda5d29a6aee2c7b",
+      "raw_sha256": "f575143c4893da161ca7d86073f9256bbd5dfdf04e4f94944c5c29c4989348ca",
+      "record": {
+        "identity": {
+          "netlist_sha256": "77f85e780eb1981a703382c29004f59781550f14262966566efc9a1994c13809",
+          "input_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "machine": "omarchy",
+          "ngspice": "ngspice-47",
+          "duration_seconds": 0.3,
+          "solver": {
+            "method": "Gear",
+            "reltol": 0.001,
+            "trtol": 7.0,
+            "maximum_step_seconds": 2e-6
+          },
+          "replay": {
+            "method": "centered native interval integration v1",
+            "rate_hz": 8000000.0
+          },
+          "input_stage": null
+        },
+        "group": "Control",
+        "setup": {
+          "panel": {
+            "portamento": 0.0,
+            "master_tune": 0.5,
+            "interval": 0.5,
+            "range_one": 2,
+            "range_two": 4,
+            "waveform_one": "Saw",
+            "waveform_two": "Saw",
+            "pulse_width": 0.0,
+            "mixer_one": 1.0,
+            "mixer_two": 0.0,
+            "pitch_mg_depth": 0.0,
+            "pitch_eg_depth": 0.0,
+            "high_pass": {
+              "cutoff": 0.0,
+              "peak": 0.0,
+              "eg_depth": 0.0,
+              "modulation_depth": 0.0
+            },
+            "low_pass": {
+              "cutoff": 1.0,
+              "peak": 0.0,
+              "eg_depth": 0.0,
+              "modulation_depth": 0.0
+            },
+            "eg1": {
+              "delay": 0.0,
+              "attack": 0.0,
+              "release": 0.0
+            },
+            "eg2": {
+              "hold": 0.0,
+              "attack": 0.0,
+              "decay": 0.0,
+              "sustain": 1.0,
+              "release": 0.0
+            },
+            "mg_rate": 0.5,
+            "mg_shape": 0.5,
+            "volume": 0.1,
+            "wheel": 0.5,
+            "button_pressed": false,
+            "esp_gain": 0.5,
+            "esp_low_cut": 0.5,
+            "esp_high_cut": 0.5,
+            "esp_cv_adjust": 0.5,
+            "esp_threshold": 0.5
+          },
+          "trims": {
+            "keyboard_ratio": 0.5,
+            "keyboard_null": 0.432755978340706,
+            "one_pitch": 0.1693754983766945,
+            "one_null": 0.19142939756643734,
+            "two_pitch": 0.06254595363555897,
+            "two_null": 0.2221656354273393,
+            "high_pass_cutoff": 0.37928061707257466,
+            "low_pass_cutoff": 0.38037253712937785,
+            "eg1_null": 0.5,
+            "sample_hold_null": 0.5,
+            "modulation_vca": 0.5,
+            "noise": 0.5,
+            "esp_null": 0.5,
+            "esp_frequency": 0.5
+          },
+          "key": 24,
+          "key_on_seconds": 0.070014,
+          "key_duration_seconds": 0.12,
+          "vco_kick_seconds": [
+            null,
+            null
+          ]
+        },
+        "status": "complete",
+        "cpu_limit_seconds": 3600,
+        "wall_seconds": 19.720652985,
+        "statistics": {
+          "Total elapsed time (seconds)": 19.565,
+          "Number of lines in the deck": 746.0,
+          "Netlist loading time": 0.000941891,
+          "Subckt and Param expansion time": 0.00138828,
+          "Netlist parsing time": 0.00108349,
+          "Nominal temperature": 27.0,
+          "Operating temperature": 25.0,
+          "Total iterations": 307150.0,
+          "Transient iterations": 306158.0,
+          "Circuit Equations": 386.0,
+          "Circuit original non-zeroes": 1402.0,
+          "Circuit fill-in non-zeroes": 438.0,
+          "Circuit total non-zeroes": 0.0,
+          "Transient timepoints": 150910.0,
+          "Accepted timepoints": 150551.0,
+          "Rejected timepoints": 359.0,
+          "Total analysis time (seconds)": 19.5599,
+          "Matrix load time": 11.3759,
+          "Matrix synchronize time": 0.0,
+          "Matrix reorder time": 0.00042879,
+          "Matrix factor time": 1.68288,
+          "Matrix solve time": 0.759256,
+          "Transient analysis time": 19.5147,
+          "Transient load time": 11.3415,
+          "Transient sync time": 0.0,
+          "Transient factor time": 1.67745,
+          "Transient solve time": 0.756866,
+          "Transient trunc time": 1.22712,
+          "Transient iterations for the last time point": 0.0,
+          "AC analysis time": 0.0,
+          "AC load time": 0.0,
+          "AC sync time": 0.0,
+          "AC factor time": 0.0,
+          "AC solve time": 0.0
+        },
+        "operating_point": {
+          "Ok": "dynamic gmin stepping"
+        },
+        "rejected_step_fraction": 0.002378901331919687,
+        "time_steps": {
+          "saved_points": 150551,
+          "saved_steps": 150550,
+          "reached_seconds": 0.3,
+          "smallest_steps": [
+            {
+              "step_seconds": 1.6934322555339776e-8,
+              "at_seconds": 0.1900192503228811
+            },
+            {
+              "step_seconds": 1.6934327367462698e-8,
+              "at_seconds": 0.020005250322889894
+            },
+            {
+              "step_seconds": 1.7648515954205024e-8,
+              "at_seconds": 0.19001923267436516
+            },
+            {
+              "step_seconds": 1.7648518271795588e-8,
+              "at_seconds": 0.020005232674371622
+            },
+            {
+              "step_seconds": 1.9481738500193302e-8,
+              "at_seconds": 0.19001926725720367
+            },
+            {
+              "step_seconds": 1.948174134860925e-8,
+              "at_seconds": 0.02000526725721726
+            },
+            {
+              "step_seconds": 2.0000000000000004e-8,
+              "at_seconds": 0.0
+            },
+            {
+              "step_seconds": 2.0000000000000004e-8,
+              "at_seconds": 2.0000000000000004e-8
+            },
+            {
+              "step_seconds": 2.2805562074207364e-8,
+              "at_seconds": 0.030711324404481693
+            },
+            {
+              "step_seconds": 2.375074802454802e-8,
+              "at_seconds": 0.03071130065373367
+            }
+          ],
+          "median_seconds": 2.000000000002e-6,
+          "maximum_seconds": 2.000000000002e-6
+        },
+        "executable_deck_sha256": "c08440a9c9f9cb917960250e989c672b15cf2c63b5ce9597eda5d29a6aee2c7b"
+      }
+    },
+    {
+      "source": {
+        "kind": "artifact",
+        "root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-ea8c8df4/docs/work/filters-l3-evidence/offset",
+        "label": "L1"
+      },
+      "deck_sha256": "4f4a00a7ef73582653a6092b2706a6bbb2cb88a34b4c01b3f8c880142c42dc4f",
+      "raw_sha256": "9b80ae5648c0936c29aba6ad67fe2d05d24cc6d876fcca926e618d6c78c3c7b5",
+      "record": {
+        "machine": "omarchy",
+        "case": "L1",
+        "status": "completed",
+        "command": [
+          "/home/idlewile/.t3/worktrees/ms20-circuit/t3-ea8c8df4/scripts/ngspice.sh",
+          "-b",
+          "-o",
+          "ngspice.log",
+          "circuit.cir"
+        ],
+        "executable_deck_sha256": "4f4a00a7ef73582653a6092b2706a6bbb2cb88a34b4c01b3f8c880142c42dc4f",
+        "start_utc": "2026-11-05T00:23:47Z",
+        "nice": 19,
+        "returncode": 0,
+        "wall_seconds": 955.3617496429943,
+        "child_user_cpu_seconds": 382.243625,
+        "child_system_cpu_seconds": 2.7431039999999998,
+        "cpu_basis": "wait4 cumulative child CPU, including wrapper and slot admission",
+        "log_sha256": "7fc0ea139085eefa29bd21536cae34d6fedb1144afdc1f78849f6a84f21a5b7d",
+        "raw_sha256": "9b80ae5648c0936c29aba6ad67fe2d05d24cc6d876fcca926e618d6c78c3c7b5",
+        "ngspice_total_analysis_seconds": 952.799,
+        "raw": {
+          "saved_points": 1650390,
+          "saved_variables": 10,
+          "all_values_finite": true,
+          "reached_seconds": 0.3
+        }
+      }
+    }
+  ],
+  "spec": {
+    "group": "Output",
+    "setup": {
+      "panel": {
+        "portamento": 0.0,
+        "master_tune": 0.5,
+        "interval": 0.5,
+        "range_one": 2,
+        "range_two": 4,
+        "waveform_one": "Saw",
+        "waveform_two": "Saw",
+        "pulse_width": 0.0,
+        "mixer_one": 1.0,
+        "mixer_two": 0.0,
+        "pitch_mg_depth": 0.0,
+        "pitch_eg_depth": 0.0,
+        "high_pass": {
+          "cutoff": 0.0,
+          "peak": 0.0,
+          "eg_depth": 0.0,
+          "modulation_depth": 0.0
+        },
+        "low_pass": {
+          "cutoff": 1.0,
+          "peak": 0.0,
+          "eg_depth": 0.0,
+          "modulation_depth": 0.0
+        },
+        "eg1": {
+          "delay": 0.0,
+          "attack": 0.0,
+          "release": 0.0
+        },
+        "eg2": {
+          "hold": 0.0,
+          "attack": 0.0,
+          "decay": 0.0,
+          "sustain": 1.0,
+          "release": 0.0
+        },
+        "mg_rate": 0.5,
+        "mg_shape": 0.5,
+        "volume": 0.1,
+        "wheel": 0.5,
+        "button_pressed": false,
+        "esp_gain": 0.5,
+        "esp_low_cut": 0.5,
+        "esp_high_cut": 0.5,
+        "esp_cv_adjust": 0.5,
+        "esp_threshold": 0.5
+      },
+      "trims": {
+        "keyboard_ratio": 0.5,
+        "keyboard_null": 0.432755978340706,
+        "one_pitch": 0.1693754983766945,
+        "one_null": 0.19142939756643734,
+        "two_pitch": 0.06254595363555897,
+        "two_null": 0.2221656354273393,
+        "high_pass_cutoff": 0.37928061707257466,
+        "low_pass_cutoff": 0.38037253712937785,
+        "eg1_null": 0.5,
+        "sample_hold_null": 0.5,
+        "modulation_vca": 0.5,
+        "noise": 0.5,
+        "esp_null": 0.5,
+        "esp_frequency": 0.5
+      },
+      "key": 24,
+      "key_on_seconds": 0.070014,
+      "key_duration_seconds": 0.12,
+      "vco_kick_seconds": [
+        null,
+        null
+      ]
+    },
+    "solver": {
+      "method": "Gear",
+      "reltol": 0.0001,
+      "trtol": 1.0,
+      "maximum_step_seconds": 2.5e-7
+    },
+    "duration_seconds": 0.3,
+    "control_hz": 100000,
+    "audio_hz": 1000000,
+    "sources": [
+      {
+        "kind": "recorded",
+        "root": "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study",
+        "label": "fixed-control-input"
+      },
+      {
+        "kind": "artifact",
+        "root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-ea8c8df4/docs/work/filters-l3-evidence/offset",
+        "label": "L1"
+      }
+    ]
+  },
+  "source_commit": "bf17699f6d4823c84074697e3ca93fa928a1e586",
+  "cache_identity": {
+    "deck_sha256": "b4014f0387eaef84020bca134dfd46f072e7a2f9ec9cbf270a50826eaa7ce066",
+    "inputs_sha256": "657707124c619101e37274db377ad0b489ceb63708481cd2c134d227d0314359",
+    "native_sources": [
+      "f575143c4893da161ca7d86073f9256bbd5dfdf04e4f94944c5c29c4989348ca",
+      "9b80ae5648c0936c29aba6ad67fe2d05d24cc6d876fcca926e618d6c78c3c7b5"
+    ],
+    "machine": "omarchy",
+    "ngspice": "ngspice-47"
+  },
+  "cache_key": "701fabd9c6cba62f51dcef15acf3cf78c4b30d29b54f26ad13bbb5636b1a0192"
+}
