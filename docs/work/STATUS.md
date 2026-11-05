@@ -3,7 +3,7 @@
 The lead's working state, updated at every change, so the owner or the next lead can pick it
 up. The plan is `docs/brief.md`; decisions are in `docs/decisions.md`.
 
-Updated 2026-11-04.
+Updated 2026-11-05.
 
 ## The plan
 
@@ -25,7 +25,7 @@ Updated 2026-11-04.
 | block-chain (`docs/work/block-chain.md`) | `w/block-chain` (not merged) | `~/Code/ms20-circuit-w-block-chain` | (stopped) | `01a1183e-c3fd-7ca2-b6e2-ba786e02c2ea` | Stopped 2026-10-07 23:31 on the stuck rule: control grid and mixer pass under D47; the filters collapse at tight tolerance (the 2 MHz grid member, L3h and L3q, naming the high-pass and low-pass Q4), no cause found. Output, VCA cuts and the chain's WAV not run |
 | recordings (`docs/work/recordings.md`) | `w/recordings` (merged 16:20) | `~/Code/ms20-circuit-w-recordings` | (done) | `01a117b3-23d5-7562-9f14-9d74940c7159` | 16 WAVs measured, ready for the comparison (D44) |
 | korg35-devices (`docs/work/korg35-devices.md`) | `w/korg35-devices` (from `w/block-chain`, merged; its last commits to follow) | `~/.t3/worktrees/ms20-circuit/t3-c90ede71` | (done) | see below | Done 2026-11-04: both cards from their sheets (ranks L5 and M5 proposed), the 2SK94's 1 ohm contacts, every other netlist byte-identical (named test). The four filter cases collapse at the same times as before (62.62, 62.85, 125.03, 250.01 ms, all naming the high-pass Q4), so the cards are not the cause. The fourteen patch gates' recorded deck hashes now need regenerating (load-gated) |
-| calibration-2 (`docs/work/calibration-2.md`) | `w/calibration-2` (from `w/block-chain`, not merged) | `~/.t3/worktrees/ms20-circuit/t3-ebc5ceed` | (paused) | see below | 7-3 and 7-2 converged, Trims::FACTORY adopted (522af7f), 32 scale checks recorded (D55). Released 21:36 after the MC-79 lead's timing-lock window; running the re-deriving test and its workspace check |
+| calibration-2 (`docs/work/calibration-2.md`) | `w/calibration-2` (merged through `7efbca8`) | `~/.t3/worktrees/ms20-circuit/t3-ebc5ceed` | (done) | see below | Done 2026-11-05: adopted-Factory re-derivation passed once; all eight pitch targets and three halvings pass. All 32 scale readings are steady, with the known lowest 32-foot C at +10.460658 cents. Worker workspace: 164 passed, one ignored, three authorized exclusions; formatting and Clippy pass. Lead reviewed the logs and retained measurements (D57). |
 | filter-time (`docs/work/filter-time.md`) | `w/filter-time` (from `w/korg35-devices`, not merged) | `~/.t3/worktrees/ms20-circuit/t3-626945ee` | (done) | see below | Done: the delayed L3q still collapsed at 125.03 ms; the collapse follows the clock (D51) |
 | dyadic-grid (`docs/work/dyadic-grid.md`) | `w/dyadic-grid` (from `w/filter-time`, not merged) | `~/.t3/worktrees/ms20-circuit/t3-c5fa5f7a` | (done) | see below | Done: dyadic L3q collapsed at 180.29 ms, naming the high-pass Q4 (D52) |
 | ngspice-mechanism (`docs/work/ngspice-mechanism.md`) | `w/ngspice-mechanism` (from `main`, not merged) | T3 delegate worktree | (done) | see below | Done: the mechanism in ngspice's PWL breakpoint arithmetic, predicted to the bit by an emulator and reproduced by synthetic decks (D54) |
@@ -56,6 +56,10 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Accepted
 
+- `w/calibration-2` completion through `7efbca8`, reviewed and merged 2026-11-05: D55's
+  pitch calibration now has its passing adopted-Factory re-derivation and stored scale checks
+  (D57). This completion adds records only; code and trims were already merged. Filter
+  procedure 7-4 remains open.
 - The repository, the brief, the decisions D1 to D9 (2026-10-06).
 - `w/sources-audit`, merged 23:04: 25 sources pinned (43.4 MB, `~/.cache/ms20-sources`), the
   fetch script failing closed (checked by the lead: exit 0 valid, exit 1 altered or missing), the
