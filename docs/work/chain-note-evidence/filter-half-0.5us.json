@@ -1,0 +1,29 @@
+{
+  "machine": "omarchy",
+  "case": "filter-half-0.5us",
+  "status": "completed",
+  "command": [
+    "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/scripts/ngspice.sh",
+    "-b",
+    "-o",
+    "ngspice.log",
+    "circuit.cir"
+  ],
+  "executable_deck_sha256": "3a229ce64caaa039b5280a513c17a861cb4782d07f4578bcc1b4fce1e8c61d2e",
+  "start_utc": "2026-11-05T02:51:21Z",
+  "nice": 19,
+  "returncode": 0,
+  "wall_seconds": 1383.5100408559665,
+  "child_user_cpu_seconds": 383.563081,
+  "child_system_cpu_seconds": 3.028285,
+  "cpu_basis": "wait4 cumulative child CPU, including wrapper and slot admission",
+  "log_sha256": "2821ccca4d101cd4884713327cc54b754a66ab08d4b204bdceab3b6a3318ea07",
+  "raw_sha256": "94d06ab1fff00273b5f6af539415005ad2f9dbfc79ebeee5d7858b87ada43903",
+  "ngspice_total_analysis_seconds": 1379.03,
+  "raw": {
+    "saved_points": 1650463,
+    "saved_variables": 10,
+    "all_values_finite": true,
+    "reached_seconds": 0.3
+  }
+}
