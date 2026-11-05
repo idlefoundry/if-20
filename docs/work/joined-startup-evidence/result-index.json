@@ -1,0 +1,23 @@
+{
+  "parent_commit": "2c333ad46668cc0a4de2a721c94b0cb68f66bcd0",
+  "protocol_commit": "8ba4ae8da30d17eb74ced5dd0eba2afe277c41ce",
+  "diagnostic_transients": 1,
+  "status": "collapsed; cause of initial contraction unestablished",
+  "native_cache": "/home/idlewile/.cache/ms20-joined-startup/one-diagnostic",
+  "files": {
+    "docs/work/joined-startup-evidence/additional-source-provenance.json": "42fb733ed109f04de2f53684b6beaae87a6774d0667eb7bbcd372b601174203b",
+    "docs/work/joined-startup-evidence/audit.py": "0b7fd1b7164055c1330470788fd40b0418a3e7faf59efc7f79c8dfe48c032768",
+    "docs/work/joined-startup-evidence/checks.json": "5c8436885bc912b98851ae7d72fe58722524197eee7b7349d9c36d9bd90d3e07",
+    "docs/work/joined-startup-evidence/clippy.log": "bce5e3d8f7cd20d6a95de683385e1b9647584c5912488b78b12968739a00f2b7",
+    "docs/work/joined-startup-evidence/diagnostic.json": "66b0e8083292c05a8c3174d2d6009a7b8c8b3fa3dbb0e7514020c578dab63395",
+    "docs/work/joined-startup-evidence/examples-tests.log": "846a3b672c01e14e9258d39ba21adcc07496a5ba21132d832603f761354b3170",
+    "docs/work/joined-startup-evidence/fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "docs/work/joined-startup-evidence/interpretation.md": "b7cdda4a3fe498bb7109d7df6adfa9e0badd6641cb4025536a611c82084f332b",
+    "docs/work/joined-startup-evidence/observation.json": "ab23d9a11a1cfbbe49e2df20e95ac3d727bf276a85ac6181ac3cd2f13963e44a",
+    "docs/work/joined-startup-evidence/protocol.md": "cdf124206a185b811086d0de773c6ee99f05e40982949bfa69ef9d3318f571cc",
+    "docs/work/joined-startup-evidence/python-tests.log": "da39ac3c6cf5fbbaeb4dd7044ebac04dc198731c87c6ab30edd8bfb00b23bf00",
+    "docs/work/joined-startup-evidence/retained-audit.json": "ac044cda704b1517dad8a7c3028e8b1b2fe3082456d14ad285fb149543547ff9",
+    "docs/work/joined-startup-evidence/workspace-tests.log": "8ccef45123ee3cceeedef1c3f453265d70144bd7a2ee998837ab584f50b4dac3",
+    "docs/work/joined-startup-report.md": "da8daba27b69a88747e31a6844f0159e392b009cb27358adf48f498399ff08cc"
+  }
+}

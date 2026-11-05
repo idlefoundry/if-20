@@ -33,6 +33,6 @@ Ngspice 47 ran through the shared wrapper at nice 19 under idle I/O.
 Child CPU was 0.995314 s; wall time was 1.006337 s. Hashes and counters are retained.
 Fmt, offline all-target Clippy and debug workspace tests pass: 168 passed,
 one existing ignored and exactly the three authorised exclusions in checks.json.
-All 18 example tests and 10 named Python audit tests pass.
+All 19 example tests and 10 named Python audit tests pass.
 Commits 8ba4ae8, 612cee7 and 4277d39 retain protocol, observation and diagnosis;
 this final handoff commit retains verification and the evidence index.
