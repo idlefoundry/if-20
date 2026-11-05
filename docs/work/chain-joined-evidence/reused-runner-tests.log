@@ -1,0 +1,8 @@
+test_missing_raw_retains_child_cpu_wall_and_failure_instead_of_running_state (test_runner.MeterFailureTests.test_missing_raw_retains_child_cpu_wall_and_failure_instead_of_running_state) ... ok
+test_proof_refines_accepted_steps_below_audio_knots_and_rejects_invalid_inputs (test_study.HalfStepTests.test_proof_refines_accepted_steps_below_audio_knots_and_rejects_invalid_inputs) ... ok
+test_whole_note_scores_required_nodes_and_rejects_missing_nonfinite_or_excess_periods (test_study.WholeNoteTests.test_whole_note_scores_required_nodes_and_rejects_missing_nonfinite_or_excess_periods) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.002s
+
+OK

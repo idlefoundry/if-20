@@ -1,0 +1,4 @@
+{
+  "passes": false,
+  "reason": "Native collapse at 0.578052 ms precedes the 20 ms held check, 70.014 ms readiness deadline and 130.014 ms measurement window."
+}

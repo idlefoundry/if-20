@@ -1,0 +1,182 @@
+{
+  "machine": "omarchy",
+  "source_commit": "5b7349b94aa1eb0d7b8f8bf9529fe4cea7679b1a",
+  "profile": "debug",
+  "priority_prefix": [
+    "nice",
+    "-n",
+    "19",
+    "ionice",
+    "-c3"
+  ],
+  "environment": {
+    "CARGO_TARGET_DIR": "/home/idlewile/.cache/ms20-target-chain-joined",
+    "CARGO_BUILD_JOBS": "4",
+    "REQUIRE_NGSPICE": "1",
+    "MS20_CHAIN_SHARE_SLOTS": "1",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "exclusions": [
+    "every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start",
+    "retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs",
+    "cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool"
+  ],
+  "status": "passed",
+  "commands": {
+    "fmt": {
+      "argv": [
+        "cargo",
+        "fmt",
+        "--all",
+        "--",
+        "--check"
+      ],
+      "exit_code": 0,
+      "log": "docs/work/chain-joined-evidence/fmt.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "clippy": {
+      "argv": [
+        "cargo",
+        "clippy",
+        "--offline",
+        "--workspace",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_code": 0,
+      "log": "docs/work/chain-joined-evidence/clippy.log",
+      "log_sha256": "33c79c2e40afee7d8198165401828e7a6345e7992358eab79c0e6f75b4c755d2"
+    },
+    "workspace-tests": {
+      "argv": [
+        "cargo",
+        "test",
+        "--offline",
+        "--workspace",
+        "--no-fail-fast",
+        "--",
+        "--skip",
+        "every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start",
+        "--skip",
+        "retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs",
+        "--skip",
+        "cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool"
+      ],
+      "exit_code": 0,
+      "log": "docs/work/chain-joined-evidence/workspace-tests.log",
+      "log_sha256": "7360482092365f3a095152138dced34af810e96b184c88a69083e1f19b5e0125"
+    },
+    "examples-tests": {
+      "argv": [
+        "cargo",
+        "test",
+        "--offline",
+        "--workspace",
+        "--examples"
+      ],
+      "exit_code": 0,
+      "log": "docs/work/chain-joined-evidence/examples-tests.log",
+      "log_sha256": "f6f4c2ca9e8895550d574803bffdf21b46d0ca444f57c4a6081d1c6b93e33fc2"
+    },
+    "fixture-tests": {
+      "argv": [
+        "cargo",
+        "test",
+        "--offline",
+        "-p",
+        "ms20-lab",
+        "--example",
+        "chain_joined"
+      ],
+      "exit_code": 0,
+      "log": "docs/work/chain-joined-evidence/fixture-tests.log",
+      "log_sha256": "93cc26f831ec3bd7fa8c101170f6dd7ae226b716e724e7e53a953aa2f31e8d05"
+    },
+    "runner-tests": {
+      "argv": [
+        "python3",
+        "docs/work/chain-joined-evidence/run.py",
+        "test"
+      ],
+      "exit_code": 0,
+      "log": "docs/work/chain-joined-evidence/runner-tests.log",
+      "log_sha256": "fe008aab760eb03ccac7578e2b84665b1b50b0d7f855b17a0c7a8d039435b658"
+    },
+    "reused-analysis-tests": {
+      "argv": [
+        "python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "docs/work/chain-comparison-evidence",
+        "-p",
+        "test_*.py",
+        "-v"
+      ],
+      "exit_code": 0,
+      "log": "docs/work/chain-joined-evidence/reused-analysis-tests.log",
+      "log_sha256": "f4e619a0bfd19219fedc9ed7c75658c7c779184c60324c5f0d49c4870a64a472"
+    },
+    "raw-gate-tests": {
+      "argv": [
+        "python3",
+        "docs/work/filters-l3-evidence/run.py",
+        "test"
+      ],
+      "exit_code": 0,
+      "log": "docs/work/chain-joined-evidence/raw-gate-tests.log",
+      "log_sha256": "d10ffbd9f0faa72cd6837063279524e199b59fbc3d035051302a1e8dbc4b36ad"
+    },
+    "reused-runner-tests": {
+      "argv": [
+        "python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "docs/work/chain-note-evidence",
+        "-p",
+        "test_*.py",
+        "-v"
+      ],
+      "exit_code": 0,
+      "log": "docs/work/chain-joined-evidence/reused-runner-tests.log",
+      "log_sha256": "b7a4f30f2309c68950705b7c404fdf7099a3619e21bb3dfd5e51dc57d9bd4263"
+    }
+  },
+  "counts": {
+    "workspace": {
+      "passed": 168,
+      "ignored": 1,
+      "filtered_out": 3
+    },
+    "examples": {
+      "passed": 18,
+      "ignored": 0,
+      "filtered_out": 0
+    },
+    "python": {
+      "new_runner": 2,
+      "reused_analysis": 9,
+      "raw_gate": 1,
+      "reused_runner": 3
+    }
+  },
+  "new_named_tests": [
+    "joined_inventory_is_exactly_both_native_groups_and_all_drawn_external_loads",
+    "control_fixture_is_the_unchanged_group_and_native_readiness_rejects_bad_vectors",
+    "split_preserves_the_oscillator_inventory_and_only_offsets_the_accepted_control_replay",
+    "steady_period_gate_rejects_unstable_nan_short_and_missing_native_data",
+    "test_runner_rejects_unbriefed_repeated_stopped_and_missing_readiness_cases",
+    "test_tool_gate_rejects_missing_and_wrong_tool"
+  ],
+  "source_sha256": {
+    "crates/ms20-lab/examples/chain_joined.rs": "a6b40aff608dbad9540b34320130bc42d9074adb625573c4d80a83e349d6d2b0",
+    "run.py": "fb00b968d97c5c9e376fe7c2aa7dd31521f7e29c70f9a6f93f38f04e54805ee9",
+    "failure_audit.py": "ec169d00fae8ed90880b22be69ad6ed13750e8dd238e9e0dfafe02ec07e2de0a"
+  }
+}

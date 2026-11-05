@@ -1,0 +1,144 @@
+{
+  "prepared_deck_sha256": "cce198e735f4b42dc91ea654972b7c3e5979f3484a512aeb9677403239f6626a",
+  "candidates": [
+    {
+      "fixture": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-320052e4/docs/work/chain-comparison-evidence/control-L1-fixture.json",
+      "sha256": "d41786c8ccc14c786ddd66b62220d6cbf3a54deab75131b21b2bd668263169c1",
+      "deck_sha256": "cc1e920ab418257dcc02bbd8239bd4f44a9a7cc68ce8ed62dca1b0ea32e2c6b1",
+      "identical": false
+    },
+    {
+      "fixture": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-320052e4/docs/work/chain-comparison-evidence/control-L3-fixture.json",
+      "sha256": "ff329737b3433bc5fcf540546b14771b14a2e846661dde1b802198ccafa64b2f",
+      "deck_sha256": "ffa0adcae51d4d73cfc5f9c5cf0785c398043de018119644be6e02f75d4c8fdc",
+      "identical": false
+    },
+    {
+      "fixture": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-320052e4/docs/work/chain-comparison-evidence/whole-L1-fixture.json",
+      "sha256": "5d130b3f89be64727189ace0b1b754cbca504559c75421ad6f6ae9109d83f3be",
+      "deck_sha256": "d45933bebdfeed775c65c40baabfc16a1a52a74396fb2a66d388439b138af1ab",
+      "identical": false
+    },
+    {
+      "fixture": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-320052e4/docs/work/chain-comparison-evidence/whole-L3-fixture.json",
+      "sha256": "656711249fff11e66218546beec05fdcfebd9bab78e3d600a409a02731006dc2",
+      "deck_sha256": "345f9f10943b709d887dc68247f7470f49f8cc6b3e72fac598e55036eefd72c0",
+      "identical": false
+    },
+    {
+      "fixture": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/filter-half-0.5us-fixture.json",
+      "sha256": "26e7ac93bb5d3eb0fa82618a9750c94ed2f050ba081b94acafe21ec099969cca",
+      "deck_sha256": "3a229ce64caaa039b5280a513c17a861cb4782d07f4578bcc1b4fce1e8c61d2e",
+      "identical": false
+    },
+    {
+      "fixture": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/l1-control-fixture.json",
+      "sha256": "6e6a9ca22c7502bb3a4b904c703281492b06554bbb3e80ab54a42f111e530c50",
+      "deck_sha256": "3ec694b2599e3ad9a104e7d8a632d753e1445685da302047ff2a0983c1bf84fa",
+      "identical": false
+    },
+    {
+      "fixture": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/l1-oscillators-fixture.json",
+      "sha256": "5190ec5e0a03ce56790438e6b1a3fb3fc429e4f77c6f1ffa146af9d314153b8d",
+      "deck_sha256": "6286e85864ced68f1b57d322fd7860d0890e4d42ffc1d6623fb640a1009f3f5c",
+      "identical": false
+    },
+    {
+      "fixture": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/note-control-fixture.json",
+      "sha256": "f4f39de8fdf0b3f551188ef0e7874f298412d14a5dce642e4a8b973784402813",
+      "deck_sha256": "3ec694b2599e3ad9a104e7d8a632d753e1445685da302047ff2a0983c1bf84fa",
+      "identical": false
+    },
+    {
+      "fixture": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/note-filters-fixture.json",
+      "sha256": "56778015876706c465e97d602a7881fc8d4238bb767f28eec6b7eb92e6c42657",
+      "deck_sha256": "7f63ab43f797a3bbea8b4d2be8058d5ef7cc983a78bac5ccacea4a02a3959e7a",
+      "identical": false
+    },
+    {
+      "fixture": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/note-oscillators-fixture.json",
+      "sha256": "bd514ad49f9c61b3205776b8abf177fa18944397a06d6e178178cb36ccab6cc9",
+      "deck_sha256": "89a6c9070cd274494ee4faf387b4825201ca574f442ff6023b769e2197970000",
+      "identical": false
+    },
+    {
+      "fixture": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/output-L1-fixture.json",
+      "sha256": "779e77c477737e4976d57801b98fff01e524a6a1ae694eec6e08c0c9d408d941",
+      "deck_sha256": "6308e89e7f2432b47b887a9376d97b0aa8ef4d5d96d00fc3a7a238afab0763ce",
+      "identical": false
+    },
+    {
+      "fixture": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/output-L3-fixture.json",
+      "sha256": "35250883d935b2e49ae11672ecccb14c146b826f2f227a4fcc6fabe9f2d538b7",
+      "deck_sha256": "335c70c23548bb5dbbce7852f1f5857a7fd7a839b297f99aa6acb3e61adba387",
+      "identical": false
+    },
+    {
+      "fixture": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/output-L3e-fixture.json",
+      "sha256": "363104a2e16675bb1c3a9a8311a0c4a0c14d826489f3c2dab8d8b36c353e2b87",
+      "deck_sha256": "b4014f0387eaef84020bca134dfd46f072e7a2f9ec9cbf270a50826eaa7ce066",
+      "identical": false
+    },
+    {
+      "fixture": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/output-L3h-fixture.json",
+      "sha256": "8c7330467ba7958567a88e92aa2433848d56c8fb9dcdf0a370998e7ccc371af8",
+      "deck_sha256": "02393a2be97277f4bdd3e59d8f98d4dca96722fc6531e9d0934840775df53f5a",
+      "identical": false
+    },
+    {
+      "fixture": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/output-L3q-fixture.json",
+      "sha256": "b6d6b81e81e429741781bd23db33a4dd464fda98f7d52f05658460218d46b27b",
+      "deck_sha256": "d6676fa10ee09243860e80d78eab832a5cd236aae1ee593d84ea9872f139a843",
+      "identical": false
+    },
+    {
+      "fixture": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/output-L5-fixture.json",
+      "sha256": "75fb77bd53209c9e316782a2a5c1abdd2047b841afe6fda0b12799f2036db379",
+      "deck_sha256": "ace5353580df54d56af310c0c21c9d4343e2071fad69108e029da6c6e345e7a9",
+      "identical": false
+    },
+    {
+      "fixture": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/output-L6-fixture.json",
+      "sha256": "13b65dcc6ec4505dfc4a9ae55279b78cd774b97fa025fb76f9caf0ffa184984d",
+      "deck_sha256": "0478caca61dac88293e406ac57891a5d537ec412711cdff7b31ad0ec8246a8fe",
+      "identical": false
+    },
+    {
+      "fixture": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/output-chosen-audio-fixture.json",
+      "sha256": "5489a63d1be5c16f72c7b23ed4d2adb87e183b6fb34712fde4faf75ea88e429e",
+      "deck_sha256": "1440c79ec28961392f79421c80cc13814b7f114bc4ae3a3530459d4a7167954e",
+      "identical": false
+    },
+    {
+      "fixture": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/output-chosen-control-fixture.json",
+      "sha256": "bfedd1afb8e3fdb93e50833e48f0ef081f02ca49ea1f735e76d018e15c30fea0",
+      "deck_sha256": "7324b590dc0f3b84387983040e3c56e9a79bcd90f19ed40e31943a9eb691c855",
+      "identical": false
+    },
+    {
+      "fixture": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/output-half-fixture.json",
+      "sha256": "c7151420d23e86e5d52d8833d6f8f2aa4355d29072b75dd5e4f70d7492b5567f",
+      "deck_sha256": "504828523877d2125bb0a07b0b40d197f34b84f2f0ea3e2f518cc95acadd9801",
+      "identical": false
+    },
+    {
+      "fixture": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/output-preliminary-audio-fixture.json",
+      "sha256": "e65979217b53a2ce82abdfb6a8a5c1344de204365f549a6b8f4ed924c50d2c6a",
+      "deck_sha256": "8c7d554ccf8de0cd8cb3247b5e5e07a14b4123b0f7ac5f229cc7d92e6968e995",
+      "identical": false
+    },
+    {
+      "fixture": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/output-preliminary-control-fixture.json",
+      "sha256": "634838437059510c4d126cba3a50d955b6e628accdb6e65b8533b840a7ded229",
+      "deck_sha256": "3d03aa175cb7b72b388b8699a49732221e544d22d4391cbb3de32a92089eb186",
+      "identical": false
+    },
+    {
+      "fixture": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/whole-L1-fixture.json",
+      "sha256": "6a035353edb1ba5c0343126571f6257c68447cf70cb3685c0fc76718268d7bc6",
+      "deck_sha256": "cbdf450ce71e5c0063e8d33c9048b7741a32f907e113d80d284aef0ea8c5a51b",
+      "identical": false
+    }
+  ],
+  "result": "No complete identical retained deck. Prior comparison oscillators use L1 sources; prior long control is L1."
+}

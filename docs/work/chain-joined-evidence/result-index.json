@@ -1,0 +1,36 @@
+{
+  "outcome": "Stopped at the first native collapse; matched comparison unavailable.",
+  "new_diagnostic_transients": 1,
+  "cases": {
+    "joined-L3": {
+      "status": "collapsed",
+      "record": "joined-L3.json",
+      "fixture": "joined-L3-fixture.json",
+      "native_readiness": "joined-L3-validation.json",
+      "cache": "/home/idlewile/.cache/ms20-chain-joined/native/joined-L3",
+      "record_sha256": "30bf0d938b3bec28a82a0c9493583218e49ef7823ac0bf215889ef2fa11bc40b"
+    },
+    "control-L3": {
+      "status": "not prepared or run; stop rule"
+    },
+    "split-L3": {
+      "status": "not prepared or run; stop rule"
+    }
+  },
+  "protocol": "protocol.md",
+  "protocol_commit": "a0aa508",
+  "implementation_commit": "4540f5d",
+  "collapse_commit": "5b7349b",
+  "failure_audit": "failure-audit.json",
+  "interpretation": "interpretation.md",
+  "checks": "checks.json",
+  "native_source_provenance": "retained-cache-audit.json",
+  "native_hashes": {
+    "executable_deck_sha256": "cce198e735f4b42dc91ea654972b7c3e5979f3484a512aeb9677403239f6626a",
+    "raw_sha256": "1e7fd1c9e7bd337c20b1d4461076de21b02da6746f3f0ba2a502e628b6eb118d",
+    "log_sha256": "ea435931a0b76727b9a818e59e5e2435d8902bc8a7f18226dd369426b3468282"
+  },
+  "child_cpu_seconds": 1.2419360000000002,
+  "wall_seconds": 1.3298935149796307,
+  "no_reference_acceptance": true
+}
