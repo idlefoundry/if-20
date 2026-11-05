@@ -15,6 +15,32 @@ def linear():
 
 
 class ComparisonTests(unittest.TestCase):
+    def test_selecting_controls_preserves_whole_voice_provenance_and_rechecks_hashes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            work = root / 'cache/whole'
+            work.mkdir(parents=True)
+            (work / 'circuit.cir').write_text('.save v(vco1_cv) v(exp_control)\n')
+            header = b'No. Variables: 3\nNo. Points: 4\nVariables:\n0 time time\n1 v(vco1_cv) voltage\n2 v(exp_control) voltage\nBinary:\n'
+            (work / 'plot0.raw').write_bytes(header + array.array('d', [0., 4., 0., 1., 4., 0., 2., 4., 0., 3., 4., 0.]).tobytes())
+            (work / 'ngspice.log').write_text('Initial Transient Solution\nvco1_cv 4\nexp_control 0\nNo. of Data Rows : 4\nngspice-47 done\n')
+            record = {'status': 'completed', 'machine': 'omarchy'}
+            for name, key in [('circuit.cir', 'executable_deck_sha256'), ('plot0.raw', 'raw_sha256'), ('ngspice.log', 'log_sha256')]:
+                record[key] = study.digest(work / name)
+            fixture = {'group': 'Output', 'whole_voice': True, 'machine': 'omarchy',
+                       'duration_seconds': 3., 'maximum_step_seconds': 1.,
+                       'saved_variables': 3, 'executable_deck_sha256': record['executable_deck_sha256']}
+            study.save(root / 'whole.json', record)
+            study.save(root / 'whole-fixture.json', fixture)
+            trace, _, _, provenance = study.artifact(root, 'whole')
+            self.assertIn('v(vco1_cv)', trace)
+            self.assertEqual(provenance['fixture'], fixture)
+            self.assertEqual(provenance['fixture']['group'], 'Output')
+            self.assertIs(provenance['fixture']['whole_voice'], True)
+            (work / 'circuit.cir').write_text('.save v(vco1_cv)\n')
+            with self.assertRaises(ValueError):
+                study.artifact(root, 'whole')
+
     def test_full_raw_validation_rejects_nan_in_unselected_columns_short_missing_and_bad_time(self):
         header = b'No. Variables: 2\nNo. Points: 4\nVariables:\n0 time time\n1 v(unselected) voltage\nBinary:\n'
         valid = [0., 1., 1., 2., 2., 3., 3., 4.]

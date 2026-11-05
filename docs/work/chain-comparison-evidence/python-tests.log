@@ -1,0 +1,13 @@
+test_centered_replay_preserves_first_cell_mean_and_rejects_invalid_history (test_compare.ComparisonTests.test_centered_replay_preserves_first_cell_mean_and_rejects_invalid_history) ... ok
+test_cycle_sequences_reject_nan_short_missing_and_stopped_input (test_compare.ComparisonTests.test_cycle_sequences_reject_nan_short_missing_and_stopped_input) ... ok
+test_diagnostics_refuse_fifth_case_repeated_or_failed_predecessor (test_compare.ComparisonTests.test_diagnostics_refuse_fifth_case_repeated_or_failed_predecessor) ... ok
+test_full_raw_validation_rejects_nan_in_unselected_columns_short_missing_and_bad_time (test_compare.ComparisonTests.test_full_raw_validation_rejects_nan_in_unselected_columns_short_missing_and_bad_time) ... ok
+test_selecting_controls_preserves_whole_voice_provenance_and_rechecks_hashes (test_compare.ComparisonTests.test_selecting_controls_preserves_whole_voice_provenance_and_rechecks_hashes) ... ok
+test_tool_gate_rejects_missing_wrapper_or_wrong_ngspice_version (test_compare.ComparisonTests.test_tool_gate_rejects_missing_wrapper_or_wrong_ngspice_version) ... ok
+test_written_decks_hold_circuit_load_panel_and_inputs_fixed_across_solvers (test_compare.ComparisonTests.test_written_decks_hold_circuit_load_panel_and_inputs_fixed_across_solvers) ... ok
+test_written_replay_separation_rejects_d54_collision_nan_and_short_input (test_compare.ComparisonTests.test_written_replay_separation_rejects_d54_collision_nan_and_short_input) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 1.139s
+
+OK

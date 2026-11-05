@@ -1,0 +1,207 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: ms-20 block chain oscillators
+
+Doing analysis at TEMP = 25.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vp                                          15
+vn                                         -15
+raw                                         18
+vco1_cv                              -0.382198
+vco1_ladder1                         -0.367957
+vco1_ladder2                         -0.353715
+vco1_ladder3                         -0.353715
+vco1_ladder4                         -0.353715
+vco1_ladder5                         -0.353715
+vco1_ladder6                         -0.353715
+vco1_ladder7                         -0.353715
+vco1_sum                             -0.353715
+vco1_null1                            -14.2184
+vco1_null_wiper                       -14.6402
+vco1_null5                            -14.5992
+vco1_small_reference                 0.0678313
+x_vco1_ic3.reference                       -14
+x_vco1_ic3.effective                0.00476027
+x_vco1_ic3.xmain.x                     13.5343
+x_vco1_ic3.xmain.internal              13.5343
+vco1_log_output                        13.4382
+exp_control                       -4.50465e-06
+vco1_common                           0.619627
+vco1_sink_source                      0.999943
+vco1_pitch_control                  -0.0020979
+vco1_pitch_trim_wiper                 -9.86221
+vco1_sink_drain                         8.0212
+vco1_ramp                               8.0212
+vco1_buffer                            9.23545
+vco1_reset_drive                       7.86778
+vco1_divider                               7.5
+vco1_reset_collector                   14.6342
+vco1_pullup_base                        7.9707
+vco1_timing_terminal                    8.0212
+vco1_saw                           0.000628712
+vco1_pw_reference                      3.48862
+vco1_pw_wiper                       0.00354543
+vco1_pw_low                         0.00354507
+x_vco1_ic2_a.x                         13.9643
+x_vco1_ic2_a.internal                  13.9643
+pulse_drive                            13.9444
+vco1_pulse                            0.887847
+vco1_saw_wave                      0.000869567
+vco1_positive_rectifier             0.00595384
+vco1_negative_rectifier             0.00597549
+vco1_triangle_sum                   0.00597559
+x_vco1_ic2_b.x                      -0.0102344
+x_vco1_ic2_b.internal               -0.0102344
+vco1_triangle_drive                -2.6574e-06
+vco1_triangle                          1.36363
+vco2_cv                              -0.382198
+vco2_ladder1                         -0.371949
+vco2_ladder2                           -0.3617
+vco2_ladder3                         -0.351451
+vco2_ladder4                         -0.341202
+vco2_ladder5                         -0.341202
+vco2_ladder6                         -0.341202
+vco2_ladder7                         -0.341202
+vco2_sum                             -0.341202
+vco2_null1                            -14.2308
+vco2_null_wiper                        -14.653
+vco2_null5                            -14.5578
+vco2_small_reference                 0.0678326
+x_vco2_ic7.reference                       -14
+x_vco2_ic7.effective                0.00408738
+x_vco2_ic7.xmain.x                     13.5331
+x_vco2_ic7.xmain.internal              13.5331
+vco2_log_output                        13.4369
+vco2_common                           0.619624
+vco2_sink_source                      0.999943
+vco2_pitch_control                 -0.00286806
+vco2_pitch_trim_wiper                 -13.4962
+vco2_interval_wiper               -0.000717016
+vco2_sink_drain                        8.01965
+vco2_ramp                              8.01965
+vco2_buffer                            9.23399
+vco2_reset_drive                       7.86778
+vco2_divider                               7.5
+vco2_reset_collector                   14.6342
+vco2_pullup_base                       7.97071
+vco2_timing_terminal                   8.01965
+vco2_saw                           0.000545455
+vco2_vco2_reference                      2.706
+x_vco2_ic6_a.x                         13.9969
+x_vco2_ic6_a.internal                  13.9969
+vco2_comparator                         13.977
+vco2_vco2_pulse                       0.889919
+ring_ring_b                            13.4303
+ring_ring_a                            13.4627
+x_ring_ic1_a.ga                        13.4627
+x_ring_ic1_a.gb                        13.4303
+x_ring_ic1_a.nand                  0.000300987
+x_ring_ic1_a.series                0.000150697
+x_ring_ic1_a.buffer                         15
+ring_ring_first                    9.26543e-09
+x_ring_ic1_b.ga                    9.26543e-09
+x_ring_ic1_b.gb                        13.4627
+x_ring_ic1_b.nand                           15
+x_ring_ic1_b.series                          0
+x_ring_ic1_b.buffer                3.08848e-09
+ring_ring_upper                             15
+x_ring_ic1_c.ga                        13.4303
+x_ring_ic1_c.gb                    9.26543e-09
+x_ring_ic1_c.nand                           15
+x_ring_ic1_c.series                      11.93
+x_ring_ic1_c.buffer                3.08848e-09
+ring_ring_lower                             15
+x_ring_ic1_d.ga                             15
+x_ring_ic1_d.gb                             15
+x_ring_ic1_d.nand                  6.17695e-09
+x_ring_ic1_d.series                3.08848e-09
+x_ring_ic1_d.buffer                         15
+ring_ring_logic                    -0.00267981
+ring_wave                            -0.614881
+wave1                              0.000869567
+wave2                              0.000545454
+mixer_mix1                         0.000869567
+mixer_mix2                         2.52544e-09
+mixer_mix_sum                       0.00197999
+ext_signal                         1.97999e-09
+mixed                               0.00105039
+mixer_mix_plus                         0.00198
+x_mixer_ic8_a.x                     0.00105362
+x_mixer_ic8_a.internal              0.00105362
+hp_atten                           2.46262e-06
+b.x_vco2_ic7.boffset#branch           -6.5e-11
+b.x_vco2_ic7.breference#branch     -0.00015772
+b.x_vco1_ic3.boffset#branch           -6.5e-11
+b.x_vco1_ic3.breference#branch    -0.000163524
+e.x_mixer_ic8_a.eo#branch         -4.31002e-08
+e.x_vco2_ic6_a.eo#branch          -0.000265497
+e.x_vco2_ic7.xmain.eo#branch       -0.00128173
+e.x_vco1_ic2_b.eo#branch           0.000136423
+e.x_vco1_ic2_a.eo#branch          -0.000264869
+e.x_vco1_ic3.xmain.eo#branch       -0.00128185
+v_replay_exp_control#branch       -2.70673e-08
+v_replay_vco1_cv#branch            2.44907e-07
+v_rail_raw#branch                  -0.00184694
+v_rail_vn#branch                    0.00108833
+v_rail_vp#branch                    -0.0364588
+
+
+No. of Data Rows : 666422
+Total elapsed time (seconds) = 78.739 
+Total DRAM available = 63159.172 MB.
+DRAM currently available = 3231.004 MB.
+Maximum ngspice program size =  105.199 MB.
+Current ngspice program size =   90.176 MB.
+
+Shared ngspice pages =   11.051 MB.
+Text (code) pages =    5.996 MB.
+Stack = 0 bytes.
+Library pages =   79.461 MB.
+
+Number of lines in the deck = 472
+Netlist loading time = 0.0311037
+Subckt and Param expansion time = 0.016851
+Netlist parsing time = 0.015233
+
+Nominal temperature = 27
+Operating temperature = 25
+Total iterations = 1750439
+Transient iterations = 1750234
+Circuit Equations = 203
+Circuit original non-zeroes = 777
+Circuit fill-in non-zeroes = 181
+Circuit total non-zeroes = 0
+Transient timepoints = 772279
+Accepted timepoints = 666422
+Rejected timepoints = 105857
+Total analysis time (seconds) = 78.6778
+Matrix load time = 52.5709
+Matrix synchronize time = 0
+Matrix reorder time = 0.000211351
+Matrix factor time = 5.31776
+Matrix solve time = 2.41214
+Transient analysis time = 78.6731
+Transient load time = 52.5679
+Transient sync time = 0
+Transient factor time = 5.31722
+Transient solve time = 2.41188
+Transient trunc time = 5.76263
+Transient iterations for the last time point = 0
+AC analysis time = 0
+AC load time = 0
+AC sync time = 0
+AC factor time = 0
+AC solve time = 0
+binary raw file "plot0.raw"
+ngspice-47 done
