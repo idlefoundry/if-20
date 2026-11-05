@@ -1,0 +1,63 @@
+{
+  "machine": "omarchy",
+  "source_commit": "2c364992e26b4c0c16d572fa3362642628cb09af",
+  "nice": 19,
+  "io_priority": "ionice -c3",
+  "profile": "debug",
+  "environment": {
+    "CARGO_TARGET_DIR": "/home/idlewile/.cache/ms20-target-chain-comparison",
+    "CARGO_BUILD_JOBS": "4",
+    "REQUIRE_NGSPICE": "1",
+    "MS20_CHAIN_SHARE_SLOTS": "1",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "MS20_AUX_CACHE": "/home/idlewile/.cache/ms20-chain-comparison-630a20b/verification/aux",
+    "MS20_PITCH_CACHE": "/home/idlewile/.cache/ms20-chain-comparison-630a20b/verification/pitch",
+    "MS20_FILTERS_CACHE": "/home/idlewile/.cache/ms20-chain-comparison-630a20b/verification/filters",
+    "MS20_POWER_CACHE": "/home/idlewile/.cache/ms20-chain-comparison-630a20b/verification/power",
+    "MS20_DEVICES_CACHE": "/home/idlewile/.cache/ms20-chain-comparison-630a20b/verification/devices"
+  },
+  "commands": {
+    "fmt": {
+      "argv": [
+        "cargo",
+        "fmt",
+        "--all",
+        "--",
+        "--check"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 0.24983510514721274,
+      "child_cpu_seconds": 0.244853,
+      "log": "docs/work/chain-comparison-evidence/fmt-checks.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "clippy": {
+      "argv": [
+        "cargo",
+        "clippy",
+        "--offline",
+        "--workspace",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 0.23726219008676708,
+      "child_cpu_seconds": 0.09368499999999996,
+      "log": "docs/work/chain-comparison-evidence/clippy-checks.log",
+      "log_sha256": "d7dae192715495fa89ccbe279af3efb9792c1dae1768228e369035e68a1df673"
+    }
+  },
+  "status": "interrupted",
+  "command_session_exit_status": 143,
+  "signal": 15,
+  "last_test": "esp_converter_tracks_settled_points_below_the_manual_cv_ceiling",
+  "interpretation": "The command session ended before the orchestrator could collect cargo or child counters. No assertion failure is recorded in the partial workspace log; the source of SIGTERM is unknown. Required verification is resumed in a separate user service. Diagnostic cases are not repeated.",
+  "unavailable": [
+    "workspace exit status",
+    "final workspace wall time",
+    "final workspace child CPU"
+  ],
+  "cache_snapshot": "/home/idlewile/.cache/ms20-chain-comparison-630a20b/verification-interrupted"
+}

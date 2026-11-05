@@ -1,0 +1,166 @@
+   Compiling ms20-lab v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/crates/ms20-lab)
+   Compiling ms20-circuit v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/crates/ms20-circuit)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 17.79s
+     Running unittests src/lib.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/ms20_circuit-361f4e1a136e5f13)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/ms20_lab-d06dcb657effedcf)
+
+running 7 tests
+test block_chain::calibration_endpoint_tests::calibration_stop_matches_replay_and_only_identified_endpoint_failures_are_retried ... ok
+test block_chain::continuation::korg35::tests::korg35_replacement_changes_only_three_model_definitions ... ok
+test block_chain::continuation::tests::refining_one_replay_cut_leaves_other_rate_unchanged ... ok
+test block_chain::continuation::tests::third_unexplained_experiment_blocks_launch_and_cached_failure_is_not_counted_twice ... ok
+test calibrate::candidate_limits::tests::resume_marker_accepts_only_named_cached_history_and_round_trips_real_positions ... ok
+test calibrate::candidate_limits::tests::resumed_candidates_stop_before_end_travel_and_keep_the_budget_across_restarts ... ok
+test calibrate::pitch_chain::tests::keyboard_trim_changes_invalidate_control_decks_but_vco_screws_reuse_them ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running unittests src/bin/measure-recording.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/measure_recording-3c6f5cd162303d22)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/ms20-lab.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/ms20_lab-df5e98c8e4f75da1)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/aux_equivalence.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/aux_equivalence-d523555d53d43274)
+
+running 2 tests
+test auxiliary_equivalence_rejects_mutated_values_nodes_models_helpers_and_inventory ... ok
+test reviewed_auxiliary_and_archive_esp_elements_map_both_ways_with_named_fixes ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/aux_runs.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/aux_runs-793770bc7512c429)
+
+running 4 tests
+test auxiliary_runner_fails_on_missing_tool_and_invalid_inputs ... ok
+test each_auxiliary_section_converges_for_five_ms ... ok
+test esp_log_accepts_only_ordered_gmin_failures_recovered_by_source_stepping ... ok
+test seeded_noise_is_inline_repeatable_and_in_series_with_breakdown ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.57s
+
+     Running tests/aux_tables.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/aux_tables-dda6a60e43d95ed1)
+
+running 4 tests
+test aux_inventory_classes_and_package_pins_match_sources ... ok
+test aux_tables_match_code_and_netlist_part_for_part ... ok
+test esp_dc_paths_and_comparator_pullups_match_the_drawing ... ok
+test wheel_track_and_button_states_preserve_the_drawn_total ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/block_chain.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/block_chain-5d1ef06cd139b9a2)
+
+running 12 tests
+test group_comparisons_enforce_every_d40_target_and_reject_nan_short_and_missing_measures ... ok
+test group_transient_gate_rejects_nan_short_missing_tool_coarse_and_wrong_rails ... ok
+test groups_keep_reciprocal_connections_and_each_drawn_passive_load ... ok
+test invalid_control_times_and_overflowing_harmonic_errors_never_qualify_preview ... ok
+test linear_base_current_and_actual_input_fixtures_keep_the_drawn_feedback_paths ... ok
+test local_envelope_cut_gate_scores_its_own_node_and_enforces_point_one_percent ... ok
+test local_pitch_cut_gate_rejects_excess_bias_nan_short_and_missing_nodes ... ok
+test native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes ... ok
+test provisional_d47_applies_only_to_vco_residuals_with_other_budgets_unchanged ... ok
+test replay_retains_every_native_knot_at_round_trip_precision_and_rejects_bad_input ... ok
+test translated_group_readiness_matches_the_public_d28_gate_in_absolute_time ... ok
+test uniform_replay_integrates_irregular_native_traces_without_tiny_breakpoints ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.66s
+
+     Running tests/calibration.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/calibration-e1eda320c019001f)
+
+running 13 tests
+test calibration_output_period_rejects_secondary_lobe_crossings_without_relaxing_steadiness ... ok
+test calibration_period_requires_twenty_steady_output_cycles_and_valid_complete_data ... ok
+test calibration_requires_the_tool_even_with_a_populated_cache ... ok
+test calibration_selects_the_existing_contact_without_changing_voice_parts_or_solver ... ok
+test calibration_uses_the_validated_serialized_end_time_and_still_rejects_short_notes ... ok
+test electrical_trim_solver_fails_closed_and_finds_a_bracketed_target ... ok
+test factory_adjustments_are_rederived_and_match_stored_trims ... ignored, Slow: re-run service manual 7-2 and 7-3 on the proved control and oscillator groups, then check derived and stored pitch targets; report the scale findings. 7-4 awaits the filter group.
+test factory_targets_require_every_adjustment_and_reject_nonfinite_or_outside_readings ... ok
+test joint_trim_solver_handles_coupled_constraints_and_complete_travel ... ok
+test pitch_chain_requires_the_tool_and_records_failure_before_any_adjustment ... ok
+test pitch_targets_require_all_cs_and_halves_without_filter_measurements ... ok
+test scale_statistics_report_jitter_but_adjustments_reject_it_and_both_reject_bad_data ... ok
+test voice_uses_factory_trims_without_archive_overrides ... ok
+
+test result: ok. 12 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/convergence.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/convergence-8fe47473cf545b55)
+
+running 16 tests
+test a_completed_rung_can_be_measured_despite_a_failed_start_guard ... ok
+test a_cpu_limited_rung_requires_cpu_and_exit_evidence_and_no_simulator_error ... ok
+test choice_excludes_baseline_self_comparison_and_requires_every_case_guard ... ok
+test collapse_classification_keeps_other_errors_fatal_and_checks_the_abort ... ok
+test comparisons_enforce_node_times_audio_and_pitch_targets_independently ... ok
+test convergence_measurements_reject_nan_short_missing_and_invalid_inputs ... ok
+test filter_period_requires_twenty_native_cycles_and_rejects_drift_nan_short_and_missing_data ... ok
+test generator_crossings_measure_signed_dc_offset_envelopes_and_reject_invalid_data ... ok
+test harmonic_measurement_recovers_ten_independent_known_levels ... ok
+test initial_timepoint_collapse_is_a_failed_rung_with_exact_zero_point_accounting ... ok
+test note_defaults_require_proved_reference_and_preview_choices_before_creating_output ... ok
+test output_period_is_measured_independently_through_dc_drift ... ok
+test output_spectrum_recovers_a_resonant_line_independently_of_the_drive ... ok
+test period_alignment_removes_frequency_and_phase_but_preserves_amplitude_error ... ok
+test rejected_fraction_uses_all_attempts_and_rejects_missing_or_invalid_counts ... ok
+test study_cases_keep_the_connected_voice_and_d28_start ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.29s
+
+     Running tests/devices.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/devices-6cf5633118f23069)
+
+running 33 tests
+test avalanche_breakdown_and_capacitance_assumption_regression ... ok
+test ca3140_null_ports_retained_assumptions ... ok
+test cd4007_15v_thresholds_drive_loading_and_protection ... ok
+test cd4011_15v_thresholds_drive_loading_protection_and_truth_table ... ok
+test cd4069_15v_thresholds_drive_loading_and_protection ... ok
+test d1s1555_drop_and_capacitance_assumption_regression ... ok
+test gd4_203rd_led_drop_and_capacitance_assumption_regression ... ok
+test htv_photocoupler_retained_light_and_memory_assumptions ... ok
+test j2sk30agr_forward_gate_assumption ... ok
+test j2sk30agr_rank_admittance_and_capacitances ... ok
+test j2sk30agr_reverse_gate_leakage_limit ... ok
+test j2sk30agr_terminal_ohmic_assumptions ... ok
+test j2sk30ao_forward_gate_assumption ... ok
+test j2sk30ao_rank_admittance_and_capacitances ... ok
+test j2sk30ao_reverse_gate_leakage_limit ... ok
+test j2sk30ao_terminal_ohmic_assumptions ... ok
+test j2sk94_rank_admittance_and_capacitances ... ok
+test j2sk94_terminal_ohmic_assumptions ... ok
+test korg35_reverse_gain_assumption_regression ... ok
+test measurement_guards_reject_nonfinite_missing_and_short_results ... ok
+test oa4558_gain_bandwidth_slew_swing_and_outward_bias ... ok
+test oaca3140_gain_bandwidth_slew_asymmetric_swing_and_bias ... ok
+test oatl081_gain_bandwidth_slew_swing_and_bias ... ok
+test oatl082_gain_bandwidth_slew_swing_and_bias ... ok
+test q2sa564s_rank_vbe_assumption_and_cob ... ok
+test q2sa812_sheet_gain_charge_bandwidth_and_saturation ... ok
+test q2sc1583_gain_vbe_cob_and_pair_matching ... ok
+test q2sc1623_sheet_gain_charge_bandwidth_and_saturation ... ok
+test q2sc1685s_rank_vbe_assumption_and_cob ... ok
+test q2sc644r_generic_assumptions ... ok
+test q2sc945_gain_vbe_and_cob ... ok
+test tl081_null_ports_retained_assumptions ... ok
+test upc339_proxy_response_saturation_sink_and_bias ... ok
+
+test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.70s
+
+     Running tests/esp.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/esp-86395d5e90273256)
+
+running 8 tests
+test esp_ac_guard_rejects_nonfinite_short_missing_and_wrong_frequency_grid ... ok
+test esp_audio_poles_and_cutoffs_follow_the_drawn_components_for_both_c5_readings ... ok
+test esp_converter_tracks_settled_points_below_the_manual_cv_ceiling ... 

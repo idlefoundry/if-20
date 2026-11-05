@@ -1,0 +1,351 @@
+{
+  "machine": "omarchy",
+  "ngspice": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Sep 28 19:09:49 UTC 2026\n******",
+  "group": "Oscillators",
+  "setup": {
+    "panel": {
+      "portamento": 0.0,
+      "master_tune": 0.5,
+      "interval": 0.5,
+      "range_one": 2,
+      "range_two": 4,
+      "waveform_one": "Saw",
+      "waveform_two": "Saw",
+      "pulse_width": 0.0,
+      "mixer_one": 1.0,
+      "mixer_two": 0.0,
+      "pitch_mg_depth": 0.0,
+      "pitch_eg_depth": 0.0,
+      "high_pass": {
+        "cutoff": 0.0,
+        "peak": 0.0,
+        "eg_depth": 0.0,
+        "modulation_depth": 0.0
+      },
+      "low_pass": {
+        "cutoff": 1.0,
+        "peak": 0.0,
+        "eg_depth": 0.0,
+        "modulation_depth": 0.0
+      },
+      "eg1": {
+        "delay": 0.0,
+        "attack": 0.0,
+        "release": 0.0
+      },
+      "eg2": {
+        "hold": 0.0,
+        "attack": 0.0,
+        "decay": 0.0,
+        "sustain": 1.0,
+        "release": 0.0
+      },
+      "mg_rate": 0.5,
+      "mg_shape": 0.5,
+      "volume": 0.1,
+      "wheel": 0.5,
+      "button_pressed": false,
+      "esp_gain": 0.5,
+      "esp_low_cut": 0.5,
+      "esp_high_cut": 0.5,
+      "esp_cv_adjust": 0.5,
+      "esp_threshold": 0.5
+    },
+    "trims": {
+      "keyboard_ratio": 0.5,
+      "keyboard_null": 0.482733340726496,
+      "one_pitch": 0.16177672336273563,
+      "one_null": 0.03423242149996813,
+      "two_pitch": 0.045931389071339764,
+      "two_null": 0.0853540621061285,
+      "high_pass_cutoff": 0.37928061707257466,
+      "low_pass_cutoff": 0.38037253712937785,
+      "eg1_null": 0.5,
+      "sample_hold_null": 0.5,
+      "modulation_vca": 0.5,
+      "noise": 0.5,
+      "esp_null": 0.5,
+      "esp_frequency": 0.5
+    },
+    "key": 24,
+    "key_on_seconds": 0.070014,
+    "key_duration_seconds": 0.5,
+    "vco_kick_seconds": [
+      null,
+      null
+    ]
+  },
+  "solver": {
+    "method": "Gear",
+    "reltol": 0.001,
+    "trtol": 7.0,
+    "maximum_step_seconds": 2e-06
+  },
+  "duration_seconds": 0.3,
+  "maximum_step_seconds": 2e-06,
+  "saved_variables": 11,
+  "saved_nodes": [
+    "exp_control",
+    "mixed",
+    "raw",
+    "vco1_cv",
+    "vco1_ramp",
+    "vco2_ramp",
+    "vn",
+    "vp",
+    "wave1",
+    "wave2"
+  ],
+  "whole_voice": false,
+  "control_hz": 100000.0,
+  "audio_hz": 1000000,
+  "control_offset_seconds": 2.5e-07,
+  "has_audio_and_control": false,
+  "minimum_written_control_audio_separation_seconds": null,
+  "executable_deck_sha256": "cc1e920ab418257dcc02bbd8239bd4f44a9a7cc68ce8ed62dca1b0ea32e2c6b1",
+  "source": {
+    "root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+    "label": "l1-control",
+    "work": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/cache/by-hash/aebf4e0c7e58d8d597f77d75fb50191d6d719a3376b4bbde400dca3c151dba17",
+    "fixture": {
+      "machine": "omarchy",
+      "ngspice": "ngspice-47",
+      "group": "Control",
+      "setup": {
+        "panel": {
+          "portamento": 0.0,
+          "master_tune": 0.5,
+          "interval": 0.5,
+          "range_one": 2,
+          "range_two": 4,
+          "waveform_one": "Saw",
+          "waveform_two": "Saw",
+          "pulse_width": 0.0,
+          "mixer_one": 1.0,
+          "mixer_two": 0.0,
+          "pitch_mg_depth": 0.0,
+          "pitch_eg_depth": 0.0,
+          "high_pass": {
+            "cutoff": 0.0,
+            "peak": 0.0,
+            "eg_depth": 0.0,
+            "modulation_depth": 0.0
+          },
+          "low_pass": {
+            "cutoff": 1.0,
+            "peak": 0.0,
+            "eg_depth": 0.0,
+            "modulation_depth": 0.0
+          },
+          "eg1": {
+            "delay": 0.0,
+            "attack": 0.0,
+            "release": 0.0
+          },
+          "eg2": {
+            "hold": 0.0,
+            "attack": 0.0,
+            "decay": 0.0,
+            "sustain": 1.0,
+            "release": 0.0
+          },
+          "mg_rate": 0.5,
+          "mg_shape": 0.5,
+          "volume": 0.1,
+          "wheel": 0.5,
+          "button_pressed": false,
+          "esp_gain": 0.5,
+          "esp_low_cut": 0.5,
+          "esp_high_cut": 0.5,
+          "esp_cv_adjust": 0.5,
+          "esp_threshold": 0.5
+        },
+        "trims": {
+          "keyboard_ratio": 0.5,
+          "keyboard_null": 0.482733340726496,
+          "one_pitch": 0.16177672336273563,
+          "one_null": 0.03423242149996813,
+          "two_pitch": 0.045931389071339764,
+          "two_null": 0.0853540621061285,
+          "high_pass_cutoff": 0.37928061707257466,
+          "low_pass_cutoff": 0.38037253712937785,
+          "eg1_null": 0.5,
+          "sample_hold_null": 0.5,
+          "modulation_vca": 0.5,
+          "noise": 0.5,
+          "esp_null": 0.5,
+          "esp_frequency": 0.5
+        },
+        "key": 24,
+        "key_on_seconds": 0.070014,
+        "key_duration_seconds": 0.5,
+        "vco_kick_seconds": [
+          null,
+          null
+        ]
+      },
+      "solver": {
+        "method": "Gear",
+        "reltol": 0.001,
+        "trtol": 7.0,
+        "maximum_step_seconds": 2e-06
+      },
+      "duration_seconds": 1.570014,
+      "maximum_step_seconds": 2e-06,
+      "saved_variables": 19,
+      "whole_voice": false,
+      "control_hz": 100000.0,
+      "audio_hz": 1000000.0,
+      "control_offset_seconds": 2.5e-07,
+      "has_audio_and_control": false,
+      "minimum_written_control_audio_separation_seconds": null,
+      "executable_deck_sha256": "3ec694b2599e3ad9a104e7d8a632d753e1445685da302047ff2a0983c1bf84fa",
+      "body_sha256": "13c74ba71962080171a6d44b3b4c853f2745627da623453151bc55245463ce2c",
+      "sources": [],
+      "spec": {
+        "group": "Control",
+        "setup": {
+          "panel": {
+            "portamento": 0.0,
+            "master_tune": 0.5,
+            "interval": 0.5,
+            "range_one": 2,
+            "range_two": 4,
+            "waveform_one": "Saw",
+            "waveform_two": "Saw",
+            "pulse_width": 0.0,
+            "mixer_one": 1.0,
+            "mixer_two": 0.0,
+            "pitch_mg_depth": 0.0,
+            "pitch_eg_depth": 0.0,
+            "high_pass": {
+              "cutoff": 0.0,
+              "peak": 0.0,
+              "eg_depth": 0.0,
+              "modulation_depth": 0.0
+            },
+            "low_pass": {
+              "cutoff": 1.0,
+              "peak": 0.0,
+              "eg_depth": 0.0,
+              "modulation_depth": 0.0
+            },
+            "eg1": {
+              "delay": 0.0,
+              "attack": 0.0,
+              "release": 0.0
+            },
+            "eg2": {
+              "hold": 0.0,
+              "attack": 0.0,
+              "decay": 0.0,
+              "sustain": 1.0,
+              "release": 0.0
+            },
+            "mg_rate": 0.5,
+            "mg_shape": 0.5,
+            "volume": 0.1,
+            "wheel": 0.5,
+            "button_pressed": false,
+            "esp_gain": 0.5,
+            "esp_low_cut": 0.5,
+            "esp_high_cut": 0.5,
+            "esp_cv_adjust": 0.5,
+            "esp_threshold": 0.5
+          },
+          "trims": {
+            "keyboard_ratio": 0.5,
+            "keyboard_null": 0.482733340726496,
+            "one_pitch": 0.16177672336273563,
+            "one_null": 0.03423242149996813,
+            "two_pitch": 0.045931389071339764,
+            "two_null": 0.0853540621061285,
+            "high_pass_cutoff": 0.37928061707257466,
+            "low_pass_cutoff": 0.38037253712937785,
+            "eg1_null": 0.5,
+            "sample_hold_null": 0.5,
+            "modulation_vca": 0.5,
+            "noise": 0.5,
+            "esp_null": 0.5,
+            "esp_frequency": 0.5
+          },
+          "key": 24,
+          "key_on_seconds": 0.070014,
+          "key_duration_seconds": 0.5,
+          "vco_kick_seconds": [
+            null,
+            null
+          ]
+        },
+        "solver": {
+          "method": "Gear",
+          "reltol": 0.001,
+          "trtol": 7.0,
+          "maximum_step_seconds": 2e-06
+        },
+        "duration_seconds": 1.570014,
+        "control_hz": 100000,
+        "audio_hz": 1000000,
+        "sources": [],
+        "start_guard_required": false
+      },
+      "source_commit": "5a3d2ff6bd153f942d36b2b6384d746e9f36ae67",
+      "cache_identity": {
+        "deck_sha256": "3ec694b2599e3ad9a104e7d8a632d753e1445685da302047ff2a0983c1bf84fa",
+        "inputs_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "native_sources": [],
+        "machine": "omarchy",
+        "ngspice": "ngspice-47"
+      },
+      "cache_key": "aebf4e0c7e58d8d597f77d75fb50191d6d719a3376b4bbde400dca3c151dba17"
+    },
+    "record": {
+      "machine": "omarchy",
+      "case": "l1-control",
+      "status": "completed",
+      "command": [
+        "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/scripts/ngspice.sh",
+        "-b",
+        "-o",
+        "ngspice.log",
+        "circuit.cir"
+      ],
+      "executable_deck_sha256": "3ec694b2599e3ad9a104e7d8a632d753e1445685da302047ff2a0983c1bf84fa",
+      "start_utc": "2026-11-05T03:31:04Z",
+      "nice": 19,
+      "returncode": 0,
+      "wall_seconds": 0.0,
+      "child_user_cpu_seconds": 0.0,
+      "child_system_cpu_seconds": 0.0,
+      "cpu_basis": "Cache hit. CPU and wall time belong to the original run named in reused_from.",
+      "log_sha256": "7a15ca5a93ecbed1fe8307e3d56a9253c09fd324bf0300c0531bdf9b8a787133",
+      "raw_sha256": "9cbe2faeaa655ce57d78d450bafe903e6a667242b6279f20865cfa6e9bcaca0d",
+      "ngspice_total_analysis_seconds": 361.8,
+      "raw": {
+        "saved_points": 785849,
+        "saved_variables": 19,
+        "all_values_finite": true,
+        "reached_seconds": 1.570014
+      },
+      "reused_from": "note-control",
+      "original_cpu_seconds": 157.655762
+    },
+    "raw_validation": {
+      "points": 785849,
+      "variables": 19,
+      "all_columns_finite": true,
+      "reached_seconds": 1.570014,
+      "maximum_step_seconds": 2.0000000000575113e-06
+    }
+  },
+  "selected_source_nodes": [
+    "vco1_cv",
+    "exp_control"
+  ],
+  "history": "control",
+  "spec": {
+    "start_guard_required": false
+  },
+  "source_commit": "11aa42afe13814a173e07840f320b9273adef8a2",
+  "reuse_audit": "Retained oscillator decks run 1.570014 s; the old L3 also has mixer_two = 1. None is an identical 0.3 s single-VCO executable deck."
+}

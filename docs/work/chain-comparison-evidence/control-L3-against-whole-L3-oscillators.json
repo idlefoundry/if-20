@@ -1,0 +1,84 @@
+{
+  "first": "control-L3",
+  "second": "whole-L3",
+  "other_root": "docs/work/chain-comparison-evidence",
+  "group": "Oscillators",
+  "outputs": {
+    "oscillators": {
+      "first": {
+        "periods_seconds": [
+          0.0019091177788592944,
+          0.0019092487645057843
+        ],
+        "envelopes": {},
+        "harmonics_db_volts": [
+          -4.844550140275478,
+          -10.884606762170995,
+          -14.40667981860329,
+          -16.91200951609293,
+          -18.85270486741821,
+          -20.43960116145184,
+          -21.781152494656016,
+          -22.941825231288266,
+          -23.965468081778027,
+          -24.879442363762386
+        ],
+        "frequency_hz": 523.8021514825052
+      },
+      "second": {
+        "periods_seconds": [
+          0.0019091187778755895,
+          0.0019092629768477465
+        ],
+        "envelopes": {},
+        "harmonics_db_volts": [
+          -4.845153697010998,
+          -10.895574247151865,
+          -14.398287210411594,
+          -16.885228766939154,
+          -18.8489020023273,
+          -20.437853994890727,
+          -21.754881685079024,
+          -22.91139567154937,
+          -23.95899486171807,
+          -24.8734080017191
+        ],
+        "frequency_hz": 523.8018773838526
+      },
+      "comparison": {
+        "period_errors_ppm": [
+          0.5232866109317058,
+          7.443889152303207
+        ],
+        "envelope_time_errors_percent": {},
+        "harmonic_errors_db": [
+          0.0006035567355198168,
+          0.010967484980870523,
+          0.008392608191696738,
+          0.02678074915377593,
+          0.0038028650909112116,
+          0.0017471665611132892,
+          0.02627080957699235,
+          0.03042955973889505,
+          0.006473220059955764,
+          0.0060343620432874445
+        ],
+        "residual_db": -32.13984883926574,
+        "residual_limit_db": -55.0,
+        "reference_pass": false,
+        "preview_pass": false
+      }
+    }
+  },
+  "passes": false,
+  "first_deck_sha256": "ffa0adcae51d4d73cfc5f9c5cf0785c398043de018119644be6e02f75d4c8fdc",
+  "second_deck_sha256": "345f9f10943b709d887dc68247f7470f49f8cc6b3e72fac598e55036eefd72c0",
+  "machine": "omarchy",
+  "steady_window_seconds": [
+    0.13001400000000002,
+    0.185014
+  ],
+  "harmonic_cycles": 20,
+  "residual_window": "The complete stated steady window, with DC removed and primary period aligned.",
+  "native_generator_key_off_seconds": 0.570014
+}

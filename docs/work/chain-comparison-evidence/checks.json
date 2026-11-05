@@ -1,0 +1,187 @@
+{
+  "machine": "omarchy",
+  "source_commit": "2c24dfb193aaaabf54747b19dbf7294b78ccee29",
+  "nice": 19,
+  "io_priority": "systemd IOSchedulingClass=idle",
+  "profile": "debug",
+  "environment": {
+    "CARGO_TARGET_DIR": "/home/idlewile/.cache/ms20-target-chain-comparison",
+    "CARGO_BUILD_JOBS": "4",
+    "REQUIRE_NGSPICE": "1",
+    "MS20_CHAIN_SHARE_SLOTS": "1",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "MS20_AUX_CACHE": "/home/idlewile/.cache/ms20-chain-comparison-630a20b/verification/aux",
+    "MS20_PITCH_CACHE": "/home/idlewile/.cache/ms20-chain-comparison-630a20b/verification/pitch",
+    "MS20_FILTERS_CACHE": "/home/idlewile/.cache/ms20-chain-comparison-630a20b/verification/filters",
+    "MS20_POWER_CACHE": "/home/idlewile/.cache/ms20-chain-comparison-630a20b/verification/power",
+    "MS20_DEVICES_CACHE": "/home/idlewile/.cache/ms20-chain-comparison-630a20b/verification/devices"
+  },
+  "commands": {
+    "fmt": {
+      "argv": [
+        "cargo",
+        "fmt",
+        "--all",
+        "--",
+        "--check"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 0.23476468306034803,
+      "child_cpu_seconds": 0.232162,
+      "log": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/docs/work/chain-comparison-evidence/fmt-checks.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "clippy": {
+      "argv": [
+        "cargo",
+        "clippy",
+        "--offline",
+        "--workspace",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 0.07880046893842518,
+      "child_cpu_seconds": 0.079251,
+      "log": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/docs/work/chain-comparison-evidence/clippy-checks.log",
+      "log_sha256": "02db5a66fa0c60ca8618bd08aac556eac4f3ec863e8630a0d353dba6a0f6e126"
+    },
+    "workspace": {
+      "argv": [
+        "cargo",
+        "test",
+        "--offline",
+        "--workspace",
+        "--no-fail-fast",
+        "--",
+        "--test-threads=1",
+        "--skip",
+        "every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start",
+        "--skip",
+        "retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs",
+        "--skip",
+        "cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 167.26349202892743,
+      "child_cpu_seconds": 166.361443,
+      "log": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/docs/work/chain-comparison-evidence/workspace-checks.log",
+      "log_sha256": "c2400d35bbb930db90bf7c5a1d4356979078658caec8f5e8d07b67f8aae0760f",
+      "counts": {
+        "passed": 168,
+        "ignored": 1,
+        "filtered_out": 3
+      }
+    },
+    "examples": {
+      "argv": [
+        "cargo",
+        "test",
+        "--offline",
+        "--workspace",
+        "--examples",
+        "--",
+        "--test-threads=1"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 6.5512895761057734,
+      "child_cpu_seconds": 12.233095999999987,
+      "log": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/docs/work/chain-comparison-evidence/examples-checks.log",
+      "log_sha256": "b0a12e80eca162c9069b443480795ec1e27725cdfd0440df587907a1c1e3bf60",
+      "counts": {
+        "passed": 13,
+        "ignored": 0,
+        "filtered_out": 0
+      }
+    },
+    "python": {
+      "argv": [
+        "python",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/docs/work/chain-comparison-evidence",
+        "-p",
+        "test_*.py",
+        "-v"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 0.9289618560578674,
+      "child_cpu_seconds": 0.9072810000000064,
+      "log": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/docs/work/chain-comparison-evidence/python-checks.log",
+      "log_sha256": "f8e8e196ef2e54edbb18889549ef565835b967154c8d1fba2a35dd4d61b6acda"
+    },
+    "raw-gate": {
+      "argv": [
+        "python",
+        "docs/work/filters-l3-evidence/run.py",
+        "test"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 0.04310857900418341,
+      "child_cpu_seconds": 0.042574999999993146,
+      "log": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/docs/work/chain-comparison-evidence/raw-gate-checks.log",
+      "log_sha256": "d10ffbd9f0faa72cd6837063279524e199b59fbc3d035051302a1e8dbc4b36ad"
+    },
+    "runner": {
+      "argv": [
+        "python",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "docs/work/chain-note-evidence",
+        "-p",
+        "test_*.py",
+        "-v"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 0.06299712392501533,
+      "child_cpu_seconds": 0.06234299999999804,
+      "log": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/docs/work/chain-comparison-evidence/runner-checks.log",
+      "log_sha256": "cacafc89f8297b9e0baa87a993eb932fe669c7312fc47baf897277bba44234a9"
+    }
+  },
+  "status": "passed",
+  "exclusions": [
+    "every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start",
+    "retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs",
+    "cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool"
+  ],
+  "interrupted_attempt": "checks-interrupted.json",
+  "final_python_check": {
+    "argv": [
+      "python",
+      "-m",
+      "unittest",
+      "discover",
+      "-s",
+      "docs/work/chain-comparison-evidence",
+      "-p",
+      "test_*.py",
+      "-v"
+    ],
+    "exit_code": 0,
+    "passed": 9,
+    "log": "python-final-checks.log",
+    "log_sha256": "498580b8754604ff19d705a0e18ed47fb07b9b59095dcdea75957a9124dc61fa",
+    "scope": "A final current-tool gate was added to every command, including read-only modes. The nine tests pass after this Python-only change.",
+    "child_cpu_seconds": null,
+    "cpu_basis": "Not collected for this short final unit-test invocation."
+  },
+  "mutation_witness": {
+    "log": "tool-gate-mutation.log",
+    "log_sha256": "0366ecd196ecf9df2072dcf1b329fff55bc5f42de52d9b201564262afd16e6a6",
+    "expected_failed_test": "test_every_command_including_read_only_modes_requires_the_tool_before_cache_access",
+    "mutation": "The current tool-version gate is removed in an in-memory copy. The named test rejects it before any native simulation."
+  },
+  "checked_final_python_sha256": {
+    "compare.py": "d4dd20fc8a9f5ccf4d47afd380aadafe659227eaacdae6d125efa3acba66b7f8",
+    "test_compare.py": "ade6214f746d6730c3e0fa6406df348050cbde0f7e614a5514c0dcde8744114e",
+    "verify.py": "5a0acc086057a8f5cb7afcabd81cefd4f51ae9131eb7a074152d318094e2d998"
+  },
+  "rust_sources_unchanged_after_workspace_checks": true
+}

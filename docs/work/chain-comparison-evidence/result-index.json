@@ -1,0 +1,45 @@
+{
+  "machine": "omarchy",
+  "protocol_commit": "11aa42a",
+  "l1_evidence_commit": "41eb4f5",
+  "diagnostic_transients_authorized": 4,
+  "diagnostic_transients_completed": 4,
+  "all_completed_without_collapse": true,
+  "new_cache": "/home/idlewile/.cache/ms20-chain-comparison-630a20b",
+  "total_child_cpu_seconds": 238.883114,
+  "pairs": {
+    "L1": {
+      "period_errors_ppm": [
+        28.914420000969443,
+        681.7947746055042
+      ],
+      "maximum_harmonic_error_db": 0.026817544960195505,
+      "residual_db": -26.497034856493077,
+      "passes": false
+    },
+    "L3": {
+      "period_errors_ppm": [
+        0.5232866109317058,
+        7.443889152303207
+      ],
+      "maximum_harmonic_error_db": 0.03042955973889505,
+      "residual_db": -32.13984883926574,
+      "passes": false
+    }
+  },
+  "whole_l1_acceptance": "Still failed. No full chain acceptance, filter/output note, or WAV is claimed.",
+  "native_start_guards": {
+    "control-L1": false,
+    "whole-L1": false,
+    "control-L3": true,
+    "whole-L3": true
+  },
+  "window_seconds": [
+    0.13001400000000002,
+    0.185014
+  ],
+  "new_tests": "python-final-checks.log",
+  "physical_or_library_changes": false,
+  "d40_or_d47_changes": false,
+  "checks": "checks.json"
+}

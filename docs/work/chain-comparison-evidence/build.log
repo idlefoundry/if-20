@@ -1,0 +1,32 @@
+   Compiling typenum v1.20.1
+   Compiling serde_core v1.0.229
+   Compiling cfg-if v1.0.5
+   Compiling hashbrown v0.17.1
+   Compiling const-oid v0.10.2
+   Compiling equivalent v1.0.2
+   Compiling libm v0.2.16
+   Compiling indexmap v2.14.2
+   Compiling hybrid-array v0.4.15
+   Compiling zmij v1.0.23
+   Compiling crypto-common v0.2.2
+   Compiling block-buffer v0.12.1
+   Compiling libc v0.2.190
+   Compiling serde v1.0.229
+   Compiling digest v0.11.3
+   Compiling linux-raw-sys v0.12.1
+   Compiling bitflags v2.13.2
+   Compiling itoa v1.0.18
+   Compiling memchr v2.8.3
+   Compiling cpufeatures v0.3.1
+   Compiling sha2 v0.11.0
+   Compiling rustix v1.1.5
+   Compiling plugin-kit-analysis v0.2.0 (https://github.com/idlefoundry/plugin-kit?rev=15e79be7117aa4a047205c07d2a3fed2344bc30e#15e79be7)
+   Compiling serde_json v1.0.151
+   Compiling ms20-circuit v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/crates/ms20-circuit)
+   Compiling getrandom v0.4.3
+   Compiling fastrand v2.5.0
+   Compiling plugin-kit-spice v0.2.0 (https://github.com/idlefoundry/plugin-kit?rev=15e79be7117aa4a047205c07d2a3fed2344bc30e#15e79be7)
+   Compiling once_cell v1.21.4
+   Compiling ms20-lab v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/crates/ms20-lab)
+   Compiling tempfile v3.27.0
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 10.62s

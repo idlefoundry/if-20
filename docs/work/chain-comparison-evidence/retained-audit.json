@@ -1,0 +1,3555 @@
+{
+  "machine": "omarchy",
+  "no_new_transient": true,
+  "window_seconds": [
+    0.13001400000000002,
+    0.185014
+  ],
+  "sources": {
+    "l1-control": {
+      "provenance": {
+        "root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+        "label": "l1-control",
+        "work": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/cache/by-hash/aebf4e0c7e58d8d597f77d75fb50191d6d719a3376b4bbde400dca3c151dba17",
+        "fixture": {
+          "machine": "omarchy",
+          "ngspice": "ngspice-47",
+          "group": "Control",
+          "setup": {
+            "panel": {
+              "portamento": 0.0,
+              "master_tune": 0.5,
+              "interval": 0.5,
+              "range_one": 2,
+              "range_two": 4,
+              "waveform_one": "Saw",
+              "waveform_two": "Saw",
+              "pulse_width": 0.0,
+              "mixer_one": 1.0,
+              "mixer_two": 0.0,
+              "pitch_mg_depth": 0.0,
+              "pitch_eg_depth": 0.0,
+              "high_pass": {
+                "cutoff": 0.0,
+                "peak": 0.0,
+                "eg_depth": 0.0,
+                "modulation_depth": 0.0
+              },
+              "low_pass": {
+                "cutoff": 1.0,
+                "peak": 0.0,
+                "eg_depth": 0.0,
+                "modulation_depth": 0.0
+              },
+              "eg1": {
+                "delay": 0.0,
+                "attack": 0.0,
+                "release": 0.0
+              },
+              "eg2": {
+                "hold": 0.0,
+                "attack": 0.0,
+                "decay": 0.0,
+                "sustain": 1.0,
+                "release": 0.0
+              },
+              "mg_rate": 0.5,
+              "mg_shape": 0.5,
+              "volume": 0.1,
+              "wheel": 0.5,
+              "button_pressed": false,
+              "esp_gain": 0.5,
+              "esp_low_cut": 0.5,
+              "esp_high_cut": 0.5,
+              "esp_cv_adjust": 0.5,
+              "esp_threshold": 0.5
+            },
+            "trims": {
+              "keyboard_ratio": 0.5,
+              "keyboard_null": 0.482733340726496,
+              "one_pitch": 0.16177672336273563,
+              "one_null": 0.03423242149996813,
+              "two_pitch": 0.045931389071339764,
+              "two_null": 0.0853540621061285,
+              "high_pass_cutoff": 0.37928061707257466,
+              "low_pass_cutoff": 0.38037253712937785,
+              "eg1_null": 0.5,
+              "sample_hold_null": 0.5,
+              "modulation_vca": 0.5,
+              "noise": 0.5,
+              "esp_null": 0.5,
+              "esp_frequency": 0.5
+            },
+            "key": 24,
+            "key_on_seconds": 0.070014,
+            "key_duration_seconds": 0.5,
+            "vco_kick_seconds": [
+              null,
+              null
+            ]
+          },
+          "solver": {
+            "method": "Gear",
+            "reltol": 0.001,
+            "trtol": 7.0,
+            "maximum_step_seconds": 2e-06
+          },
+          "duration_seconds": 1.570014,
+          "maximum_step_seconds": 2e-06,
+          "saved_variables": 19,
+          "whole_voice": false,
+          "control_hz": 100000.0,
+          "audio_hz": 1000000.0,
+          "control_offset_seconds": 2.5e-07,
+          "has_audio_and_control": false,
+          "minimum_written_control_audio_separation_seconds": null,
+          "executable_deck_sha256": "3ec694b2599e3ad9a104e7d8a632d753e1445685da302047ff2a0983c1bf84fa",
+          "body_sha256": "13c74ba71962080171a6d44b3b4c853f2745627da623453151bc55245463ce2c",
+          "sources": [],
+          "spec": {
+            "group": "Control",
+            "setup": {
+              "panel": {
+                "portamento": 0.0,
+                "master_tune": 0.5,
+                "interval": 0.5,
+                "range_one": 2,
+                "range_two": 4,
+                "waveform_one": "Saw",
+                "waveform_two": "Saw",
+                "pulse_width": 0.0,
+                "mixer_one": 1.0,
+                "mixer_two": 0.0,
+                "pitch_mg_depth": 0.0,
+                "pitch_eg_depth": 0.0,
+                "high_pass": {
+                  "cutoff": 0.0,
+                  "peak": 0.0,
+                  "eg_depth": 0.0,
+                  "modulation_depth": 0.0
+                },
+                "low_pass": {
+                  "cutoff": 1.0,
+                  "peak": 0.0,
+                  "eg_depth": 0.0,
+                  "modulation_depth": 0.0
+                },
+                "eg1": {
+                  "delay": 0.0,
+                  "attack": 0.0,
+                  "release": 0.0
+                },
+                "eg2": {
+                  "hold": 0.0,
+                  "attack": 0.0,
+                  "decay": 0.0,
+                  "sustain": 1.0,
+                  "release": 0.0
+                },
+                "mg_rate": 0.5,
+                "mg_shape": 0.5,
+                "volume": 0.1,
+                "wheel": 0.5,
+                "button_pressed": false,
+                "esp_gain": 0.5,
+                "esp_low_cut": 0.5,
+                "esp_high_cut": 0.5,
+                "esp_cv_adjust": 0.5,
+                "esp_threshold": 0.5
+              },
+              "trims": {
+                "keyboard_ratio": 0.5,
+                "keyboard_null": 0.482733340726496,
+                "one_pitch": 0.16177672336273563,
+                "one_null": 0.03423242149996813,
+                "two_pitch": 0.045931389071339764,
+                "two_null": 0.0853540621061285,
+                "high_pass_cutoff": 0.37928061707257466,
+                "low_pass_cutoff": 0.38037253712937785,
+                "eg1_null": 0.5,
+                "sample_hold_null": 0.5,
+                "modulation_vca": 0.5,
+                "noise": 0.5,
+                "esp_null": 0.5,
+                "esp_frequency": 0.5
+              },
+              "key": 24,
+              "key_on_seconds": 0.070014,
+              "key_duration_seconds": 0.5,
+              "vco_kick_seconds": [
+                null,
+                null
+              ]
+            },
+            "solver": {
+              "method": "Gear",
+              "reltol": 0.001,
+              "trtol": 7.0,
+              "maximum_step_seconds": 2e-06
+            },
+            "duration_seconds": 1.570014,
+            "control_hz": 100000,
+            "audio_hz": 1000000,
+            "sources": [],
+            "start_guard_required": false
+          },
+          "source_commit": "5a3d2ff6bd153f942d36b2b6384d746e9f36ae67",
+          "cache_identity": {
+            "deck_sha256": "3ec694b2599e3ad9a104e7d8a632d753e1445685da302047ff2a0983c1bf84fa",
+            "inputs_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "native_sources": [],
+            "machine": "omarchy",
+            "ngspice": "ngspice-47"
+          },
+          "cache_key": "aebf4e0c7e58d8d597f77d75fb50191d6d719a3376b4bbde400dca3c151dba17"
+        },
+        "record": {
+          "machine": "omarchy",
+          "case": "l1-control",
+          "status": "completed",
+          "command": [
+            "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/scripts/ngspice.sh",
+            "-b",
+            "-o",
+            "ngspice.log",
+            "circuit.cir"
+          ],
+          "executable_deck_sha256": "3ec694b2599e3ad9a104e7d8a632d753e1445685da302047ff2a0983c1bf84fa",
+          "start_utc": "2026-11-05T03:31:04Z",
+          "nice": 19,
+          "returncode": 0,
+          "wall_seconds": 0.0,
+          "child_user_cpu_seconds": 0.0,
+          "child_system_cpu_seconds": 0.0,
+          "cpu_basis": "Cache hit. CPU and wall time belong to the original run named in reused_from.",
+          "log_sha256": "7a15ca5a93ecbed1fe8307e3d56a9253c09fd324bf0300c0531bdf9b8a787133",
+          "raw_sha256": "9cbe2faeaa655ce57d78d450bafe903e6a667242b6279f20865cfa6e9bcaca0d",
+          "ngspice_total_analysis_seconds": 361.8,
+          "raw": {
+            "saved_points": 785849,
+            "saved_variables": 19,
+            "all_values_finite": true,
+            "reached_seconds": 1.570014
+          },
+          "reused_from": "note-control",
+          "original_cpu_seconds": 157.655762
+        },
+        "raw_validation": {
+          "points": 785849,
+          "variables": 19,
+          "all_columns_finite": true,
+          "reached_seconds": 1.570014,
+          "maximum_step_seconds": 2.0000000000575113e-06
+        }
+      },
+      "operating_point": {
+        "path": "gmin stepping",
+        "printed_node_volts": {
+          "vp": 15.0,
+          "vn": -15.0,
+          "raw": 18.0,
+          "keyboard_key0": 3.64236,
+          "keyboard_key1": 3.85822,
+          "keyboard_key2": 4.11356,
+          "keyboard_key3": 4.35454,
+          "keyboard_key4": 4.63991,
+          "keyboard_key5": 4.90924,
+          "keyboard_key6": 5.22848,
+          "keyboard_key7": 5.52977,
+          "keyboard_key8": 5.88716,
+          "keyboard_key9": 6.22445,
+          "keyboard_key10": 6.62477,
+          "keyboard_key11": 7.00259,
+          "keyboard_key12": 7.45122,
+          "keyboard_key13": 7.87463,
+          "keyboard_key14": 8.37758,
+          "keyboard_key15": 8.85226,
+          "keyboard_key16": 9.41627,
+          "keyboard_key17": 9.94858,
+          "keyboard_key18": 10.5812,
+          "keyboard_key19": 11.1783,
+          "keyboard_key20": 11.888,
+          "keyboard_key21": 12.5579,
+          "keyboard_key22": 13.3543,
+          "keyboard_key23": 14.1059,
+          "keyboard_key24": 14.9996,
+          "keyboard_key25": 14.1571,
+          "keyboard_key26": 13.3622,
+          "keyboard_key27": 12.6119,
+          "keyboard_key28": 11.904,
+          "keyboard_key29": 11.2358,
+          "keyboard_key30": 10.6054,
+          "keyboard_key31": 10.0104,
+          "keyboard_key32": 9.449,
+          "keyboard_key33": 8.91916,
+          "keyboard_key34": 8.4193,
+          "keyboard_key35": 7.94754,
+          "keyboard_key36": 7.5025,
+          "keyboard_keyboard_bus": 7.08248,
+          "key_pressed": 5.0,
+          "keyboard_key_plus": 4.19458,
+          "keyboard_key_ratio_low": 4.08143,
+          "keyboard_key_buffer": 4.19454,
+          "x_keyboard_ic4_a.x": 4.19454,
+          "x_keyboard_ic4_a.internal": 4.19454,
+          "keyboard_portamento_feed": 4.19454,
+          "keyboard_key_channel": 4.19454,
+          "keyboard_key_hold_gate": 4.1944,
+          "keyboard_key_storage": 4.19454,
+          "x_keyboard_ic5.reference": -14.0,
+          "keyboard_key_null1": -14.4096,
+          "keyboard_key_null5": -14.424,
+          "x_keyboard_ic5.effective": 4.19472,
+          "keyboard_key_buffered": 4.19468,
+          "x_keyboard_ic5.xmain.x": 4.19654,
+          "x_keyboard_ic5.xmain.internal": 4.19654,
+          "keyboard_key_null_wiper": -14.8333,
+          "keyboard_cv": 4.19158,
+          "keyboard_key_detect_minus": 7.08848,
+          "keyboard_key_detect_plus": 0.441235,
+          "x_keyboard_ic13_a.x": -13.9969,
+          "x_keyboard_ic13_a.internal": -13.9969,
+          "keyboard_key_detect": -13.9969,
+          "keyboard_key_trigger_delay": -13.9101,
+          "keyboard_key_trigger_plus": -13.8232,
+          "keyboard_key_trigger_drive": -13.5552,
+          "x_keyboard_ic13_b.x": -13.9969,
+          "x_keyboard_ic13_b.internal": -13.9969,
+          "keyboard_key_trigger_diode": -1.40949e-05,
+          "keyboard_trigger": -5.4366e-06,
+          "keyboard_normal_trigger": -0.216045,
+          "keyboard_key_led_cathode": 13.4989,
+          "keyboard_key_edge_feed": 0.647073,
+          "keyboard_key_edge_base": 0.647073,
+          "keyboard_key_edge_collector": 8.81017,
+          "keyboard_key_p15_base": 0.036073,
+          "keyboard_key_p15_emitter": 0.634496,
+          "keyboard_key_p14_emitter": 0.598503,
+          "keyboard_key_p15_collector": -8.26507,
+          "keyboard_key_p14_collector": -8.24821,
+          "keyboard_key_hold_base": -6.13105,
+          "keyboard_key_detect_diode": -13.9968,
+          "keyboard_key_hold_emitter": -6.13045,
+          "vco1_cv": 4.19158,
+          "total_modulation": -0.00114703,
+          "total_mod_plus": -0.000547034,
+          "to_vcf": -0.000547029,
+          "x_total_ic6_b.x": -0.00055276,
+          "x_total_ic6_b.internal": -0.00055276,
+          "total_exp_plus": 0.00198,
+          "total_exp_sum": 0.00198,
+          "x_total_ic4_b.x": -0.000247194,
+          "x_total_ic4_b.internal": -0.000247194,
+          "total_exp_output": -0.00024227,
+          "total_mg_wiper": 1.43297e-09,
+          "external_pitch": 3.02436e-06,
+          "total_eg_wiper": 1.98302e-09,
+          "total_master_wiper": 4.93766e-06,
+          "exp_control": -1.00595e-05,
+          "mg_triangle": -0.00114704,
+          "eg1_vco": 3.02437e-06,
+          "mg_shape_top": -4.66162e-06,
+          "mg_gate17": -9.32553,
+          "mg_rate_feed": 3.72161e-05,
+          "mg_gate18": 9.25633e-05,
+          "mg_shape_bottom": 3.71739e-05,
+          "mg_integration_sum": 6.14221e-09,
+          "x_mg_ic14.x": -0.00122844,
+          "x_mg_ic14.internal": -0.00122844,
+          "mg_triangle_drive": -0.00121851,
+          "mg_schmitt_plus": 8.8704e-10,
+          "x_mg_ic15_a.x": 8.8704e-05,
+          "x_mg_ic15_a.internal": 8.8704e-05,
+          "mg_square_drive": 9.25649e-05,
+          "x_mg_ic15_b.x": -9.25648,
+          "x_mg_ic15_b.internal": -9.25648,
+          "mg_inverted_square": -9.32572,
+          "mg_rate_high": 7.58624e-05,
+          "mg_rate_wiper": 3.79022e-05,
+          "mg_rate_low": 3.60401e-07,
+          "mg_pulse_diode": 2.80419e-08,
+          "mg_led_anode": -13.6648,
+          "mg_pulse": 1.08162e-08,
+          "eg1_trigger_pullup": 0.265689,
+          "eg1_trigger": -0.216025,
+          "eg1_trigger_diode": 0.037055,
+          "eg1_trigger_collector": 15.0,
+          "eg1_trigger_base": 0.00919448,
+          "eg1_delay_cap_terminal": 15.0,
+          "eg1_delay_cap": 15.0,
+          "eg1_delay_gate": 15.0,
+          "eg1_control": 15.0,
+          "eg1_first": 1.23539e-08,
+          "x_eg1_ic19.g2": 1.23539e-08,
+          "x_eg1_ic19.g1": 15.0,
+          "x_eg1_ic19.g3": 15.0,
+          "eg1_env": -7.19953e-09,
+          "eg1_release_terminal": 10.0,
+          "eg1_attack_terminal": -1.997e-12,
+          "eg1_release_reference": 10.0,
+          "eg1_buffer": -7.19948e-09,
+          "x_eg1_ic18_a.x": -1.01366e-08,
+          "x_eg1_ic18_a.internal": -1.01366e-08,
+          "eg1_negative_sum": 2.04936e-06,
+          "x_eg1_ic18_b.x": -0.409871,
+          "x_eg1_ic18_b.internal": -0.409871,
+          "eg1_negative": 4.56677e-06,
+          "eg1_reverse": -3.59974e-09,
+          "eg2_trigger": -0.216032,
+          "eg1_j12": 5.0,
+          "eg1_mvca": 4.65016,
+          "eg2_trigger_pullup": 0.265683,
+          "eg2_trigger_diode": 0.0370521,
+          "eg2_trigger_base": 0.00919374,
+          "eg2_trigger_collector": 15.0,
+          "x_eg2_ic23_a.gate": 15.0,
+          "eg2_hold_charge": 5.89624e-09,
+          "eg2_hold_first_gate": 1.36516e-05,
+          "x_eg2_ic23_b.gate": 1.36516e-05,
+          "eg2_hold_first_drive": 15.0,
+          "eg2_hold_second_gate": 15.0,
+          "x_eg2_ic23_c.gate": 15.0,
+          "eg2_hold_logic": 9.54614e-09,
+          "x_eg2_ic23_d.gate": 9.54614e-09,
+          "eg2_decay_gate": 15.0,
+          "eg2_attack_gate_input": 0.0112941,
+          "x_eg2_ic23_e.gate": 0.0112941,
+          "eg2_attack_gate": 14.9705,
+          "eg2_trigger_pulse": 1.44126e-05,
+          "x_eg2_ic23_f.gate": 1.44126e-05,
+          "eg2_trigger_pulse_inverted": 15.0,
+          "eg2_hold_cap": 5.89761e-09,
+          "eg2_trigger_ac": 5.97382e-07,
+          "eg2_attack_reference": 8.86957,
+          "eg2_attack_terminal": 8.86957,
+          "eg2_sustain_top": 4.92762,
+          "eg2_sustain_wiper": 4.92757,
+          "eg2_decay_source": 4.92757,
+          "eg2_decay_top": 4.92757,
+          "eg2_env": 4.92757,
+          "eg2_release_sink": 4.92757,
+          "x_eg2_ic22.g2": 15.0,
+          "x_eg2_ic22.g1": 9.54614e-09,
+          "x_eg2_ic22.g3": 14.9705,
+          "eg2_shared": 4.92757,
+          "eg2_vca": 4.92754,
+          "x_eg2_ic21.x": 4.93714,
+          "x_eg2_ic21.internal": 4.93714,
+          "eg2_comparator_collector": 0.0111972,
+          "eg2_comparator_base": 0.673448,
+          "eg2_c41_top": 0.0112926,
+          "eg2_positive": 2.46678,
+          "eg2_sum": 2.46678,
+          "x_eg2_ic20_a.x": -0.00182507,
+          "x_eg2_ic20_a.internal": -0.00182507,
+          "eg2_reverse_drive": 2.48114e-05,
+          "eg2_vcf_sum": 6.30404e-09,
+          "x_eg2_ic20_b.x": -0.000630404,
+          "x_eg2_ic20_b.internal": -0.000630404,
+          "eg2_vcf_drive": -0.000624799,
+          "eg2_vcf": -0.000612548,
+          "eg2_reverse": 2.48114e-05,
+          "mvca_input": 0.00282002,
+          "mvca_first_sum": 0.00282002,
+          "mvca_first_drive": -0.00167998,
+          "mvca_first_plus": 0.00282,
+          "x_mvca_ic3_a.x": -0.00179494,
+          "x_mvca_ic3_a.internal": -0.00179494,
+          "mvca_second_sum": -1.06146e-07,
+          "x_mvca_ic3_b.x": 0.0106146,
+          "x_mvca_ic3_b.internal": 0.0106146,
+          "mvca_drive": 0.0105086,
+          "mvca_feedback": 0.00310811,
+          "mvca_output": 0.0105086,
+          "x_mvca_photo.led": 15.0,
+          "mvca_led_cathode": 13.5403,
+          "x_mvca_photo.light": 3.98428,
+          "mvca_base": 4.1254,
+          "mvca_emitter": 3.43681,
+          "mvca_collector": 9.556,
+          "vco1_ladder1": 2.09579,
+          "vco1_ladder2": 2.09579e-06,
+          "vco1_ladder3": 1.74649e-06,
+          "vco1_ladder4": 1.39719e-06,
+          "vco1_ladder5": 1.04789e-06,
+          "vco1_ladder6": 6.98596e-07,
+          "vco1_ladder7": 3.49298e-07,
+          "vco1_sum": 0.0,
+          "vco2_cv": 4.19158,
+          "vco2_ladder1": 3.14369,
+          "vco2_ladder2": 2.09579,
+          "vco2_ladder3": 1.0479,
+          "vco2_ladder4": 1.04789e-06,
+          "vco2_ladder5": 7.85921e-07,
+          "vco2_ladder6": 5.23947e-07,
+          "vco2_ladder7": 2.61974e-07,
+          "vco2_sum": 0.0,
+          "hp_sum": -0.287992,
+          "hp_cutoff_wiper": -15.0,
+          "hp_trim_wiper": -3.54491,
+          "hp_eg": -0.000612548,
+          "hp_eg_wiper": -2.88604e-07,
+          "hp_mg_wiper": -2.88538e-07,
+          "lp_sum": 0.230768,
+          "lp_cutoff_wiper": 15.0,
+          "lp_trim_wiper": -3.50087,
+          "lp_eg": -0.000612548,
+          "lp_eg_wiper": 2.30155e-07,
+          "lp_mg_wiper": 2.30221e-07,
+          "vca_control": 4.47958,
+          "v.x_mvca_photo.vsense#branch": 0.00398428,
+          "b.x_keyboard_ic5.boffset#branch": -1e-11,
+          "b.x_keyboard_ic5.breference#branch": -0.000166708,
+          "e.x_mvca_ic3_b.eo#branch": -1.41282e-06,
+          "e.x_mvca_ic3_a.eo#branch": 1.53282e-06,
+          "e.x_eg2_ic20_b.eo#branch": 7.47309e-08,
+          "e.x_eg2_ic20_a.eo#branch": 2.46651e-05,
+          "e.x_eg2_ic21.eo#branch": -0.00012802,
+          "e.x_eg1_ic18_b.eo#branch": 0.00546501,
+          "e.x_eg1_ic18_a.eo#branch": 3.91611e-11,
+          "e.x_mg_ic15_b.eo#branch": -0.000923212,
+          "e.x_mg_ic15_a.eo#branch": 5.14783e-08,
+          "e.x_mg_ic14.eo#branch": 1.32396e-07,
+          "e.x_total_ic4_b.eo#branch": 6.56449e-08,
+          "e.x_total_ic6_b.eo#branch": 7.64103e-08,
+          "e.x_keyboard_ic13_b.eo#branch": 0.00588956,
+          "e.x_keyboard_ic13_a.eo#branch": 8.8817e-08,
+          "e.x_keyboard_ic5.xmain.eo#branch": -3.09456e-05,
+          "e.x_keyboard_ic4_a.eo#branch": 5.99755e-08,
+          "v_note_key#branch": 0.0,
+          "v_load_vco2_sum#branch": 1.04789e-05,
+          "v_load_vco1_sum#branch": 2.09579e-05,
+          "v_rail_raw#branch": 0.0,
+          "v_rail_vn#branch": 0.00471201,
+          "v_rail_vp#branch": -0.0434224
+        }
+      },
+      "native_initial_volts": {
+        "v(vco1_cv)": 4.19158114367962,
+        "v(exp_control)": -1.0059478196379389e-05,
+        "v(keyboard_key_storage)": 4.194540852967566,
+        "v(keyboard_cv)": 4.191584238234729
+      },
+      "key_sources": [
+        "v_note_key key_pressed 0 PWL(0 5 20m 5 20.01m 0 7.001400000000e-2 0 7.002400000000e-2 5 5.700140000000e-1 5 5.700240000000e-1 0)"
+      ],
+      "complete_input_history": {
+        "complete_native_csv": "/home/idlewile/.cache/ms20-chain-comparison-630a20b/l1-control-complete-native-inputs.csv",
+        "sha256": "b0b01a5dacca29cebb24372f8ae144446710f37ada4ee3dde0bbcb18968a4d28",
+        "columns": [
+          "vco1_cv",
+          "exp_control",
+          "keyboard_key_storage",
+          "keyboard_cv"
+        ],
+        "samples": 785849,
+        "window_seconds": [
+          0.0,
+          1.570014
+        ],
+        "milestones_volts": {
+          "0.0": {
+            "vco1_cv": 4.19158114367962,
+            "exp_control": -1.0059478196379389e-05,
+            "keyboard_key_storage": 4.194540852967566,
+            "keyboard_cv": 4.191584238234729
+          },
+          "1e-05": {
+            "vco1_cv": 4.191581143679605,
+            "exp_control": -1.0059478196167078e-05,
+            "keyboard_key_storage": 4.194540852967551,
+            "keyboard_cv": 4.1915842382347135
+          },
+          "0.001": {
+            "vco1_cv": 4.191581143680001,
+            "exp_control": -1.0059478196167588e-05,
+            "keyboard_key_storage": 4.194540852967948,
+            "keyboard_cv": 4.191584238235109
+          },
+          "0.02": {
+            "vco1_cv": 4.191581143679929,
+            "exp_control": -1.0059478196167627e-05,
+            "keyboard_key_storage": 4.194540852967874,
+            "keyboard_cv": 4.191584238235037
+          },
+          "0.02001": {
+            "vco1_cv": 4.190096541873204,
+            "exp_control": -1.0057562266424201e-05,
+            "keyboard_key_storage": 4.1930551151506785,
+            "keyboard_cv": 4.190099635308113
+          },
+          "0.070014": {
+            "vco1_cv": 4.190095093487706,
+            "exp_control": -9.952268006720729e-06,
+            "keyboard_key_storage": 4.193053665480945,
+            "keyboard_cv": 4.190098186921523
+          },
+          "0.13001400000000002": {
+            "vco1_cv": 4.191581143678759,
+            "exp_control": -1.0084830736140259e-05,
+            "keyboard_key_storage": 4.194540852966704,
+            "keyboard_cv": 4.191584238233867
+          },
+          "0.185014": {
+            "vco1_cv": 4.19158114367883,
+            "exp_control": -1.0022185609453874e-05,
+            "keyboard_key_storage": 4.1945408529667745,
+            "keyboard_cv": 4.191584238233938
+          },
+          "0.3": {
+            "vco1_cv": 4.191581143679479,
+            "exp_control": -1.0018904259365745e-05,
+            "keyboard_key_storage": 4.194540852967426,
+            "keyboard_cv": 4.191584238234587
+          },
+          "0.570014": {
+            "vco1_cv": 4.191581143679792,
+            "exp_control": -1.0048859980974466e-05,
+            "keyboard_key_storage": 4.194540852967737,
+            "keyboard_cv": 4.1915842382349
+          },
+          "1.570014": {
+            "vco1_cv": 4.19001191820744,
+            "exp_control": -9.921564040998497e-06,
+            "keyboard_key_storage": 4.192970426545663,
+            "keyboard_cv": 4.190015011578497
+          }
+        },
+        "native_interval_extrema": [
+          {
+            "window_seconds": [
+              0.0,
+              1e-05
+            ],
+            "extrema_volts": {
+              "vco1_cv": [
+                4.191581143679602,
+                4.191581143679622
+              ],
+              "exp_control": [
+                -1.0059478196379389e-05,
+                -1.0059478196155716e-05
+              ],
+              "keyboard_key_storage": [
+                4.194540852967547,
+                4.194540852967569
+              ],
+              "keyboard_cv": [
+                4.19158423823471,
+                4.19158423823473
+              ]
+            }
+          },
+          {
+            "window_seconds": [
+              1e-05,
+              0.001
+            ],
+            "extrema_volts": {
+              "vco1_cv": [
+                4.191581143679518,
+                4.191581143680012
+              ],
+              "exp_control": [
+                -1.0059478196167603e-05,
+                -1.0059478196166966e-05
+              ],
+              "keyboard_key_storage": [
+                4.194540852967465,
+                4.1945408529679575
+              ],
+              "keyboard_cv": [
+                4.1915842382346264,
+                4.19158423823512
+              ]
+            }
+          },
+          {
+            "window_seconds": [
+              0.001,
+              0.02
+            ],
+            "extrema_volts": {
+              "vco1_cv": [
+                4.19158114367988,
+                4.191581143680072
+              ],
+              "exp_control": [
+                -1.0059478196167681e-05,
+                -1.0059478196167434e-05
+              ],
+              "keyboard_key_storage": [
+                4.194540852967826,
+                4.194540852968018
+              ],
+              "keyboard_cv": [
+                4.191584238234988,
+                4.19158423823518
+              ]
+            }
+          },
+          {
+            "window_seconds": [
+              0.02,
+              0.02001
+            ],
+            "extrema_volts": {
+              "vco1_cv": [
+                4.19009640896159,
+                4.191581143679929
+              ],
+              "exp_control": [
+                -1.0059478196167627e-05,
+                -1.0057562094959117e-05
+              ],
+              "keyboard_key_storage": [
+                4.193054994521391,
+                4.194540852967874
+              ],
+              "keyboard_cv": [
+                4.190099502396399,
+                4.191584238235037
+              ]
+            }
+          },
+          {
+            "window_seconds": [
+              0.02001,
+              0.070014
+            ],
+            "extrema_volts": {
+              "vco1_cv": [
+                4.190095093487706,
+                4.190100152791936
+              ],
+              "exp_control": [
+                -1.0076851621199673e-05,
+                -9.952268006720729e-06
+              ],
+              "keyboard_key_storage": [
+                4.193053665480945,
+                4.193058728660287
+              ],
+              "keyboard_cv": [
+                4.190098186921523,
+                4.19010324622957
+              ]
+            }
+          },
+          {
+            "window_seconds": [
+              0.070014,
+              0.13001400000000002
+            ],
+            "extrema_volts": {
+              "vco1_cv": [
+                4.190090899998,
+                4.191581143680235
+              ],
+              "exp_control": [
+                -1.0084828947650845e-05,
+                -9.93264689998784e-06
+              ],
+              "keyboard_key_storage": [
+                4.193049468785097,
+                4.1945408529681805
+              ],
+              "keyboard_cv": [
+                4.190093993428652,
+                4.191584238235343
+              ]
+            }
+          },
+          {
+            "window_seconds": [
+              0.13001400000000002,
+              0.185014
+            ],
+            "extrema_volts": {
+              "vco1_cv": [
+                4.191581143678661,
+                4.191581143678925
+              ],
+              "exp_control": [
+                -1.0117412643442558e-05,
+                -1.0022190013546388e-05
+              ],
+              "keyboard_key_storage": [
+                4.1945408529666075,
+                4.19454085296687
+              ],
+              "keyboard_cv": [
+                4.191584238233769,
+                4.191584238234033
+              ]
+            }
+          },
+          {
+            "window_seconds": [
+              0.185014,
+              0.3
+            ],
+            "extrema_volts": {
+              "vco1_cv": [
+                4.19158114367871,
+                4.191581143679667
+              ],
+              "exp_control": [
+                -1.0117415769494911e-05,
+                -1.0002122218587996e-05
+              ],
+              "keyboard_key_storage": [
+                4.194540852966655,
+                4.194540852967613
+              ],
+              "keyboard_cv": [
+                4.191584238233818,
+                4.191584238234775
+              ]
+            }
+          },
+          {
+            "window_seconds": [
+              0.3,
+              0.570014
+            ],
+            "extrema_volts": {
+              "vco1_cv": [
+                4.191581143678845,
+                4.191581143679889
+              ],
+              "exp_control": [
+                -1.011741598654827e-05,
+                -1.0002124265017591e-05
+              ],
+              "keyboard_key_storage": [
+                4.1945408529667905,
+                4.194540852967835
+              ],
+              "keyboard_cv": [
+                4.191584238233953,
+                4.191584238234997
+              ]
+            }
+          },
+          {
+            "window_seconds": [
+              0.570014,
+              1.570014
+            ],
+            "extrema_volts": {
+              "vco1_cv": [
+                4.19001191820744,
+                4.191581143679792
+              ],
+              "exp_control": [
+                -1.0048859980974466e-05,
+                -9.895244933962272e-06
+              ],
+              "keyboard_key_storage": [
+                4.192970426545663,
+                4.194540852967737
+              ],
+              "keyboard_cv": [
+                4.190015011578497,
+                4.1915842382349
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "l1-oscillators": {
+      "provenance": {
+        "root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+        "label": "l1-oscillators",
+        "work": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/cache/by-hash/b00ce3ad2ee11ad23ac55d079f52e08e976cb484728165b1ed87536c753ae730",
+        "fixture": {
+          "machine": "omarchy",
+          "ngspice": "ngspice-47",
+          "group": "Oscillators",
+          "setup": {
+            "panel": {
+              "portamento": 0.0,
+              "master_tune": 0.5,
+              "interval": 0.5,
+              "range_one": 2,
+              "range_two": 4,
+              "waveform_one": "Saw",
+              "waveform_two": "Saw",
+              "pulse_width": 0.0,
+              "mixer_one": 1.0,
+              "mixer_two": 0.0,
+              "pitch_mg_depth": 0.0,
+              "pitch_eg_depth": 0.0,
+              "high_pass": {
+                "cutoff": 0.0,
+                "peak": 0.0,
+                "eg_depth": 0.0,
+                "modulation_depth": 0.0
+              },
+              "low_pass": {
+                "cutoff": 1.0,
+                "peak": 0.0,
+                "eg_depth": 0.0,
+                "modulation_depth": 0.0
+              },
+              "eg1": {
+                "delay": 0.0,
+                "attack": 0.0,
+                "release": 0.0
+              },
+              "eg2": {
+                "hold": 0.0,
+                "attack": 0.0,
+                "decay": 0.0,
+                "sustain": 1.0,
+                "release": 0.0
+              },
+              "mg_rate": 0.5,
+              "mg_shape": 0.5,
+              "volume": 0.1,
+              "wheel": 0.5,
+              "button_pressed": false,
+              "esp_gain": 0.5,
+              "esp_low_cut": 0.5,
+              "esp_high_cut": 0.5,
+              "esp_cv_adjust": 0.5,
+              "esp_threshold": 0.5
+            },
+            "trims": {
+              "keyboard_ratio": 0.5,
+              "keyboard_null": 0.482733340726496,
+              "one_pitch": 0.16177672336273563,
+              "one_null": 0.03423242149996813,
+              "two_pitch": 0.045931389071339764,
+              "two_null": 0.0853540621061285,
+              "high_pass_cutoff": 0.37928061707257466,
+              "low_pass_cutoff": 0.38037253712937785,
+              "eg1_null": 0.5,
+              "sample_hold_null": 0.5,
+              "modulation_vca": 0.5,
+              "noise": 0.5,
+              "esp_null": 0.5,
+              "esp_frequency": 0.5
+            },
+            "key": 24,
+            "key_on_seconds": 0.070014,
+            "key_duration_seconds": 0.5,
+            "vco_kick_seconds": [
+              null,
+              null
+            ]
+          },
+          "solver": {
+            "method": "Gear",
+            "reltol": 0.001,
+            "trtol": 7.0,
+            "maximum_step_seconds": 2e-06
+          },
+          "duration_seconds": 1.570014,
+          "maximum_step_seconds": 2e-06,
+          "saved_variables": 11,
+          "whole_voice": false,
+          "control_hz": 100000.0,
+          "audio_hz": 1000000.0,
+          "control_offset_seconds": 2.5e-07,
+          "has_audio_and_control": false,
+          "minimum_written_control_audio_separation_seconds": null,
+          "executable_deck_sha256": "6286e85864ced68f1b57d322fd7860d0890e4d42ffc1d6623fb640a1009f3f5c",
+          "body_sha256": "74476aa45c1c3cc101dea68e98fe147e2a68c0d937b147329f345f06e2c74fdc",
+          "sources": [
+            {
+              "source": {
+                "kind": "artifact",
+                "root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+                "label": "l1-control"
+              },
+              "deck_sha256": "3ec694b2599e3ad9a104e7d8a632d753e1445685da302047ff2a0983c1bf84fa",
+              "raw_sha256": "9cbe2faeaa655ce57d78d450bafe903e6a667242b6279f20865cfa6e9bcaca0d",
+              "record": {
+                "machine": "omarchy",
+                "case": "l1-control",
+                "status": "completed",
+                "command": [
+                  "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/scripts/ngspice.sh",
+                  "-b",
+                  "-o",
+                  "ngspice.log",
+                  "circuit.cir"
+                ],
+                "executable_deck_sha256": "3ec694b2599e3ad9a104e7d8a632d753e1445685da302047ff2a0983c1bf84fa",
+                "start_utc": "2026-11-05T03:31:04Z",
+                "nice": 19,
+                "returncode": 0,
+                "wall_seconds": 0.0,
+                "child_user_cpu_seconds": 0.0,
+                "child_system_cpu_seconds": 0.0,
+                "cpu_basis": "Cache hit. CPU and wall time belong to the original run named in reused_from.",
+                "log_sha256": "7a15ca5a93ecbed1fe8307e3d56a9253c09fd324bf0300c0531bdf9b8a787133",
+                "raw_sha256": "9cbe2faeaa655ce57d78d450bafe903e6a667242b6279f20865cfa6e9bcaca0d",
+                "ngspice_total_analysis_seconds": 361.8,
+                "raw": {
+                  "saved_points": 785849,
+                  "saved_variables": 19,
+                  "all_values_finite": true,
+                  "reached_seconds": 1.570014
+                },
+                "reused_from": "note-control",
+                "original_cpu_seconds": 157.655762
+              }
+            }
+          ],
+          "spec": {
+            "group": "Oscillators",
+            "setup": {
+              "panel": {
+                "portamento": 0.0,
+                "master_tune": 0.5,
+                "interval": 0.5,
+                "range_one": 2,
+                "range_two": 4,
+                "waveform_one": "Saw",
+                "waveform_two": "Saw",
+                "pulse_width": 0.0,
+                "mixer_one": 1.0,
+                "mixer_two": 0.0,
+                "pitch_mg_depth": 0.0,
+                "pitch_eg_depth": 0.0,
+                "high_pass": {
+                  "cutoff": 0.0,
+                  "peak": 0.0,
+                  "eg_depth": 0.0,
+                  "modulation_depth": 0.0
+                },
+                "low_pass": {
+                  "cutoff": 1.0,
+                  "peak": 0.0,
+                  "eg_depth": 0.0,
+                  "modulation_depth": 0.0
+                },
+                "eg1": {
+                  "delay": 0.0,
+                  "attack": 0.0,
+                  "release": 0.0
+                },
+                "eg2": {
+                  "hold": 0.0,
+                  "attack": 0.0,
+                  "decay": 0.0,
+                  "sustain": 1.0,
+                  "release": 0.0
+                },
+                "mg_rate": 0.5,
+                "mg_shape": 0.5,
+                "volume": 0.1,
+                "wheel": 0.5,
+                "button_pressed": false,
+                "esp_gain": 0.5,
+                "esp_low_cut": 0.5,
+                "esp_high_cut": 0.5,
+                "esp_cv_adjust": 0.5,
+                "esp_threshold": 0.5
+              },
+              "trims": {
+                "keyboard_ratio": 0.5,
+                "keyboard_null": 0.482733340726496,
+                "one_pitch": 0.16177672336273563,
+                "one_null": 0.03423242149996813,
+                "two_pitch": 0.045931389071339764,
+                "two_null": 0.0853540621061285,
+                "high_pass_cutoff": 0.37928061707257466,
+                "low_pass_cutoff": 0.38037253712937785,
+                "eg1_null": 0.5,
+                "sample_hold_null": 0.5,
+                "modulation_vca": 0.5,
+                "noise": 0.5,
+                "esp_null": 0.5,
+                "esp_frequency": 0.5
+              },
+              "key": 24,
+              "key_on_seconds": 0.070014,
+              "key_duration_seconds": 0.5,
+              "vco_kick_seconds": [
+                null,
+                null
+              ]
+            },
+            "solver": {
+              "method": "Gear",
+              "reltol": 0.001,
+              "trtol": 7.0,
+              "maximum_step_seconds": 2e-06
+            },
+            "duration_seconds": 1.570014,
+            "control_hz": 100000,
+            "audio_hz": 1000000,
+            "sources": [
+              {
+                "kind": "artifact",
+                "root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+                "label": "l1-control"
+              }
+            ],
+            "start_guard_required": false
+          },
+          "source_commit": "5a3d2ff6bd153f942d36b2b6384d746e9f36ae67",
+          "cache_identity": {
+            "deck_sha256": "6286e85864ced68f1b57d322fd7860d0890e4d42ffc1d6623fb640a1009f3f5c",
+            "inputs_sha256": "fdc5ae6af898adc08b9efac73949c919536474b894fb15e55ca8a54581e655b8",
+            "native_sources": [
+              "9cbe2faeaa655ce57d78d450bafe903e6a667242b6279f20865cfa6e9bcaca0d"
+            ],
+            "machine": "omarchy",
+            "ngspice": "ngspice-47"
+          },
+          "cache_key": "b00ce3ad2ee11ad23ac55d079f52e08e976cb484728165b1ed87536c753ae730"
+        },
+        "record": {
+          "machine": "omarchy",
+          "case": "l1-oscillators",
+          "status": "completed",
+          "command": [
+            "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/scripts/ngspice.sh",
+            "-b",
+            "-o",
+            "ngspice.log",
+            "circuit.cir"
+          ],
+          "executable_deck_sha256": "6286e85864ced68f1b57d322fd7860d0890e4d42ffc1d6623fb640a1009f3f5c",
+          "start_utc": "2026-11-05T05:27:32Z",
+          "nice": 19,
+          "returncode": 0,
+          "wall_seconds": 534.2124055158347,
+          "child_user_cpu_seconds": 460.699082,
+          "child_system_cpu_seconds": 1.318037,
+          "cpu_basis": "wait4 cumulative child CPU, including wrapper and slot admission",
+          "log_sha256": "9e7f2292bbb4f6f76f70578d9382029a94d91e855fa5d60f59ff58ff3108751c",
+          "raw_sha256": "7e1f82c4280a1264ea0ccde2a344bce77ed9d106692d195d1a9db0a377bb58bd",
+          "ngspice_total_analysis_seconds": 462.774,
+          "raw": {
+            "saved_points": 1539449,
+            "saved_variables": 11,
+            "all_values_finite": true,
+            "reached_seconds": 1.570014
+          }
+        },
+        "raw_validation": {
+          "points": 1539449,
+          "variables": 11,
+          "all_columns_finite": true,
+          "reached_seconds": 1.570014,
+          "maximum_step_seconds": 2.0000000000575113e-06
+        }
+      },
+      "operating_point": {
+        "path": "gmin stepping",
+        "printed_node_volts": {
+          "vp": 15.0,
+          "vn": -15.0,
+          "raw": 18.0,
+          "vco1_cv": 4.19158,
+          "vco1_ladder1": 2.09817,
+          "vco1_ladder2": 0.00476688,
+          "vco1_ladder3": 0.00476653,
+          "vco1_ladder4": 0.00476618,
+          "vco1_ladder5": 0.00476583,
+          "vco1_ladder6": 0.00476548,
+          "vco1_ladder7": 0.00476513,
+          "vco1_sum": 0.00476478,
+          "vco1_null1": -14.2184,
+          "vco1_null_wiper": -14.6402,
+          "vco1_null5": -14.5992,
+          "vco1_small_reference": 0.067867,
+          "x_vco1_ic3.reference": -14.0,
+          "x_vco1_ic3.effective": 0.00476027,
+          "x_vco1_ic3.xmain.x": -0.903286,
+          "x_vco1_ic3.xmain.internal": -0.903286,
+          "vco1_log_output": -0.900251,
+          "exp_control": -1.00595e-05,
+          "vco1_common": -0.495577,
+          "vco1_sink_source": 0.857303,
+          "vco1_pitch_control": -0.00210128,
+          "vco1_pitch_trim_wiper": -9.86221,
+          "vco1_sink_drain": 9.00168,
+          "vco1_ramp": 9.19623,
+          "vco1_buffer": 10.3468,
+          "vco1_reset_drive": 9.74456,
+          "vco1_divider": 9.03627,
+          "vco1_reset_collector": 14.2933,
+          "vco1_pullup_base": 10.4499,
+          "vco1_timing_terminal": 9.19623,
+          "vco1_saw": 0.000628712,
+          "vco1_pw_reference": 3.48862,
+          "vco1_pw_wiper": 0.00354543,
+          "vco1_pw_low": 0.00354507,
+          "x_vco1_ic2_a.x": 13.9643,
+          "x_vco1_ic2_a.internal": 13.9643,
+          "pulse_drive": 13.9444,
+          "vco1_pulse": 0.887847,
+          "vco1_saw_wave": 0.000869567,
+          "vco1_positive_rectifier": 0.00595384,
+          "vco1_negative_rectifier": 0.00597549,
+          "vco1_triangle_sum": 0.00597559,
+          "x_vco1_ic2_b.x": -0.0102344,
+          "x_vco1_ic2_b.internal": -0.0102344,
+          "vco1_triangle_drive": -2.6574e-06,
+          "vco1_triangle": 1.36363,
+          "vco2_cv": 4.19158,
+          "vco2_ladder1": 3.14471,
+          "vco2_ladder2": 2.09784,
+          "vco2_ladder3": 1.05096,
+          "vco2_ladder4": 0.00409182,
+          "vco2_ladder5": 0.00409156,
+          "vco2_ladder6": 0.00409129,
+          "vco2_ladder7": 0.00409103,
+          "vco2_sum": 0.00409077,
+          "vco2_null1": -14.2308,
+          "vco2_null_wiper": -14.653,
+          "vco2_null5": -14.5578,
+          "vco2_small_reference": 0.067867,
+          "x_vco2_ic7.reference": -14.0,
+          "x_vco2_ic7.effective": 0.00408738,
+          "x_vco2_ic7.xmain.x": -0.678872,
+          "x_vco2_ic7.xmain.internal": -0.678872,
+          "vco2_log_output": -0.677375,
+          "vco2_common": -0.47777,
+          "vco2_sink_source": 0.900224,
+          "vco2_pitch_control": -0.00286971,
+          "vco2_pitch_trim_wiper": -13.4962,
+          "vco2_interval_wiper": -0.000717427,
+          "vco2_sink_drain": 8.32298,
+          "vco2_ramp": 8.41747,
+          "vco2_buffer": 9.60996,
+          "vco2_reset_drive": 8.94704,
+          "vco2_divider": 8.26032,
+          "vco2_reset_collector": 14.3149,
+          "vco2_pullup_base": 9.6162,
+          "vco2_timing_terminal": 8.41747,
+          "vco2_saw": 0.000545455,
+          "vco2_vco2_reference": 2.706,
+          "x_vco2_ic6_a.x": 13.9969,
+          "x_vco2_ic6_a.internal": 13.9969,
+          "vco2_comparator": 13.977,
+          "vco2_vco2_pulse": 0.889919,
+          "ring_ring_b": 13.4303,
+          "ring_ring_a": 13.4627,
+          "x_ring_ic1_a.ga": 13.4627,
+          "x_ring_ic1_a.gb": 13.4303,
+          "x_ring_ic1_a.nand": 0.000300987,
+          "x_ring_ic1_a.series": 0.000150697,
+          "x_ring_ic1_a.buffer": 15.0,
+          "ring_ring_first": 9.26543e-09,
+          "x_ring_ic1_b.ga": 9.26543e-09,
+          "x_ring_ic1_b.gb": 13.4627,
+          "x_ring_ic1_b.nand": 15.0,
+          "x_ring_ic1_b.series": 0.0,
+          "x_ring_ic1_b.buffer": 3.08848e-09,
+          "ring_ring_upper": 15.0,
+          "x_ring_ic1_c.ga": 13.4303,
+          "x_ring_ic1_c.gb": 9.26543e-09,
+          "x_ring_ic1_c.nand": 15.0,
+          "x_ring_ic1_c.series": 11.93,
+          "x_ring_ic1_c.buffer": 3.08848e-09,
+          "ring_ring_lower": 15.0,
+          "x_ring_ic1_d.ga": 15.0,
+          "x_ring_ic1_d.gb": 15.0,
+          "x_ring_ic1_d.nand": 6.17695e-09,
+          "x_ring_ic1_d.series": 3.08848e-09,
+          "x_ring_ic1_d.buffer": 15.0,
+          "ring_ring_logic": -0.00267981,
+          "ring_wave": -0.614881,
+          "wave1": 0.000869567,
+          "wave2": 0.000545454,
+          "mixer_mix1": 0.000869567,
+          "mixer_mix2": 2.52544e-09,
+          "mixer_mix_sum": 0.00197999,
+          "ext_signal": 1.97999e-09,
+          "mixed": 0.00105039,
+          "mixer_mix_plus": 0.00198,
+          "x_mixer_ic8_a.x": 0.00105362,
+          "x_mixer_ic8_a.internal": 0.00105362,
+          "hp_atten": 2.46262e-06,
+          "b.x_vco2_ic7.boffset#branch": -6.5e-11,
+          "b.x_vco2_ic7.breference#branch": -0.00015772,
+          "b.x_vco1_ic3.boffset#branch": -6.5e-11,
+          "b.x_vco1_ic3.breference#branch": -0.000163524,
+          "e.x_mixer_ic8_a.eo#branch": -4.31002e-08,
+          "e.x_vco2_ic6_a.eo#branch": -0.000265497,
+          "e.x_vco2_ic7.xmain.eo#branch": 1.99605e-05,
+          "e.x_vco1_ic2_b.eo#branch": 0.000136423,
+          "e.x_vco1_ic2_a.eo#branch": -0.000264869,
+          "e.x_vco1_ic3.xmain.eo#branch": 4.04674e-05,
+          "v_replay_exp_control#branch": -5.5123e-08,
+          "v_replay_vco1_cv#branch": -3.14028e-05,
+          "v_rail_raw#branch": -0.00199568,
+          "v_rail_vn#branch": 0.00108833,
+          "v_rail_vp#branch": -0.0418662
+        }
+      },
+      "native_initial_volts": {
+        "v(vco1_cv)": 4.19158114367962,
+        "v(exp_control)": -1.0059478196170573e-05,
+        "v(vco1_ramp)": 9.19622697828728,
+        "v(vco2_ramp)": 8.417465132972584
+      },
+      "key_sources": [],
+      "complete_input_history": {
+        "complete_native_csv": "/home/idlewile/.cache/ms20-chain-comparison-630a20b/l1-oscillators-complete-native-inputs.csv",
+        "sha256": "a0686feccd3ceb63873d99fb04371134f6e2359f75cd29890125b2e6ed2f3f9b",
+        "columns": [
+          "vco1_cv",
+          "exp_control"
+        ],
+        "samples": 1539449,
+        "window_seconds": [
+          0.0,
+          1.570014
+        ],
+        "milestones_volts": {
+          "0.0": {
+            "vco1_cv": 4.19158114367962,
+            "exp_control": -1.0059478196170573e-05
+          },
+          "1e-05": {
+            "vco1_cv": 4.191581143679609,
+            "exp_control": -1.0059478196167268e-05
+          },
+          "0.001": {
+            "vco1_cv": 4.191581143680001,
+            "exp_control": -1.0059478196167588e-05
+          },
+          "0.02": {
+            "vco1_cv": 4.191580345022953,
+            "exp_control": -1.0059477165265465e-05
+          },
+          "0.02001": {
+            "vco1_cv": 4.190190471500815,
+            "exp_control": -1.0057683343414723e-05
+          },
+          "0.070014": {
+            "vco1_cv": 4.190094988527057,
+            "exp_control": -9.952267871263674e-06
+          },
+          "0.13001400000000002": {
+            "vco1_cv": 4.191581143678756,
+            "exp_control": -1.0084830736140004e-05
+          },
+          "0.185014": {
+            "vco1_cv": 4.191581143678829,
+            "exp_control": -1.0022185609453856e-05
+          },
+          "0.3": {
+            "vco1_cv": 4.191581143679478,
+            "exp_control": -1.0018904259365716e-05
+          },
+          "0.570014": {
+            "vco1_cv": 4.1912686560147305,
+            "exp_control": -1.0048456701395026e-05
+          },
+          "1.570014": {
+            "vco1_cv": 4.190011918590485,
+            "exp_control": -9.921574197038589e-06
+          }
+        },
+        "native_interval_extrema": [
+          {
+            "window_seconds": [
+              0.0,
+              1e-05
+            ],
+            "extrema_volts": {
+              "vco1_cv": [
+                4.1915811436796115,
+                4.19158114367962
+              ],
+              "exp_control": [
+                -1.0059478196170573e-05,
+                -1.005947819616785e-05
+              ]
+            }
+          },
+          {
+            "window_seconds": [
+              1e-05,
+              0.001
+            ],
+            "extrema_volts": {
+              "vco1_cv": [
+                4.191581143679523,
+                4.191581143680012
+              ],
+              "exp_control": [
+                -1.00594781961676e-05,
+                -1.0059478196166973e-05
+              ]
+            }
+          },
+          {
+            "window_seconds": [
+              0.001,
+              0.02
+            ],
+            "extrema_volts": {
+              "vco1_cv": [
+                4.191580447414877,
+                4.191581143680065
+              ],
+              "exp_control": [
+                -1.0059478196167675e-05,
+                -1.0059477297432397e-05
+              ]
+            }
+          },
+          {
+            "window_seconds": [
+              0.02,
+              0.02001
+            ],
+            "extrema_volts": {
+              "vco1_cv": [
+                4.190368657788476,
+                4.191580324544569
+              ],
+              "exp_control": [
+                -1.005947713883208e-05,
+                -1.005791331718618e-05
+              ]
+            }
+          },
+          {
+            "window_seconds": [
+              0.02001,
+              0.070014
+            ],
+            "extrema_volts": {
+              "vco1_cv": [
+                4.190095009584852,
+                4.190154834243282
+              ],
+              "exp_control": [
+                -1.0076838386587394e-05,
+                -9.952269639632083e-06
+              ]
+            }
+          },
+          {
+            "window_seconds": [
+              0.070014,
+              0.13001400000000002
+            ],
+            "extrema_volts": {
+              "vco1_cv": [
+                4.1900909001062105,
+                4.1915811436802315
+              ],
+              "exp_control": [
+                -1.0084828986682565e-05,
+                -9.932662014797063e-06
+              ]
+            }
+          },
+          {
+            "window_seconds": [
+              0.13001400000000002,
+              0.185014
+            ],
+            "extrema_volts": {
+              "vco1_cv": [
+                4.191581143678666,
+                4.19158114367892
+              ],
+              "exp_control": [
+                -1.0117411801979742e-05,
+                -1.0022187350380743e-05
+              ]
+            }
+          },
+          {
+            "window_seconds": [
+              0.185014,
+              0.3
+            ],
+            "extrema_volts": {
+              "vco1_cv": [
+                4.191581143678714,
+                4.191581143679662
+              ],
+              "exp_control": [
+                -1.011741452096627e-05,
+                -1.0002123466968264e-05
+              ]
+            }
+          },
+          {
+            "window_seconds": [
+              0.3,
+              0.570014
+            ],
+            "extrema_volts": {
+              "vco1_cv": [
+                4.191331153547726,
+                4.191581143679884
+              ],
+              "exp_control": [
+                -1.0117414634481922e-05,
+                -1.000212615157489e-05
+              ]
+            }
+          },
+          {
+            "window_seconds": [
+              0.570014,
+              1.570014
+            ],
+            "extrema_volts": {
+              "vco1_cv": [
+                4.190011918590485,
+                4.191164493459692
+              ],
+              "exp_control": [
+                -1.0048319373155102e-05,
+                -9.89524614954838e-06
+              ]
+            }
+          }
+        ]
+      },
+      "native_cycles": {
+        "vco1_ramp": {
+          "window_seconds": [
+            0.13001400000000002,
+            0.185014
+          ],
+          "level_volts": 10.504179620563999,
+          "crossings_seconds": [
+            0.13130389607649326,
+            0.13321336834254704,
+            0.1351245685179779,
+            0.1370342691390516,
+            0.13894538566386588,
+            0.14085727388102123,
+            0.1427687684584127,
+            0.14467801451423798,
+            0.1465870884564572,
+            0.14849656812949544,
+            0.15040617883325527,
+            0.15231608401281865,
+            0.1542257016425045,
+            0.15613522729554413,
+            0.15804693241827766,
+            0.15995659352376124,
+            0.16186622722752536,
+            0.16377603821615208,
+            0.16568559121457405,
+            0.16759541063388086,
+            0.16950479623019207,
+            0.1714148107840063,
+            0.17332399451811034,
+            0.17523322491669688,
+            0.17714260751225117,
+            0.17905193200844252,
+            0.1809613617022012,
+            0.18287025342426894,
+            0.18477919804499993
+          ],
+          "periods_seconds": [
+            0.0019094722660537855,
+            0.001911200175430866,
+            0.0019097006210736789,
+            0.0019111165248142936,
+            0.0019118882171553497,
+            0.0019114945773914538,
+            0.0019092460558252922,
+            0.0019090739422192304,
+            0.001909479673038228,
+            0.0019096107037598342,
+            0.0019099051795633815,
+            0.0019096176296858336,
+            0.0019095256530396454,
+            0.0019117051227335313,
+            0.0019096611054835733,
+            0.0019096337037641242,
+            0.00190981098862672,
+            0.001909552998421965,
+            0.0019098194193068185,
+            0.0019093855963112083,
+            0.0019100145538142321,
+            0.0019091837341040363,
+            0.0019092303985865366,
+            0.0019093825955542876,
+            0.0019093244961913558,
+            0.0019094296937586797,
+            0.0019088917220677348,
+            0.0019089446207309901
+          ],
+          "mean_period_seconds": 0.0019098322131609524,
+          "cycles": 28,
+          "rms_period_spread_ppm": 429.7341918744149,
+          "maximum_period_spread_ppm": 1076.536451856347,
+          "maximum_adjacent_change_ppm": 1176.315953367757
+        },
+        "vco2_ramp": {
+          "window_seconds": [
+            0.13001400000000002,
+            0.185014
+          ],
+          "level_volts": 10.519985858835456,
+          "crossings_seconds": [
+            0.13136976340091341,
+            0.133280778642382,
+            0.1351961226023859,
+            0.13710659034000086,
+            0.13901633493229806,
+            0.14092923781895436,
+            0.14283968984860904,
+            0.1447496125015292,
+            0.14665910123289683,
+            0.14856891143560785,
+            0.1504787106245412,
+            0.15238889855225315,
+            0.15429925175832016,
+            0.15621012353645236,
+            0.15811961954067352,
+            0.16002934136293132,
+            0.1619390441423523,
+            0.16384941294722438,
+            0.16575817599958304,
+            0.16766854039079263,
+            0.16957939074102893,
+            0.17149075777429065,
+            0.17340014967962297,
+            0.17530985623543158,
+            0.17721970579940005,
+            0.17913028373908513,
+            0.18103978095748857,
+            0.18294952211555734,
+            0.18485915985550166
+          ],
+          "periods_seconds": [
+            0.0019110152414685833,
+            0.0019153439600038957,
+            0.0019104677376149681,
+            0.0019097445922972023,
+            0.001912902886656298,
+            0.0019104520296546745,
+            0.0019099226529201707,
+            0.00190948873136762,
+            0.0019098102027110264,
+            0.0019097991889333588,
+            0.0019101879277119427,
+            0.0019103532060670003,
+            0.001910871778132206,
+            0.0019094960042211617,
+            0.0019097218222577927,
+            0.0019097027794209853,
+            0.0019103688048720813,
+            0.001908763052358653,
+            0.0019103643912095902,
+            0.001910850350236304,
+            0.0019113670332617239,
+            0.0019093919053323194,
+            0.0019097065558086046,
+            0.0019098495639684743,
+            0.0019105779396850764,
+            0.0019094972184034442,
+            0.0019097411580687729,
+            0.0019096377399443198
+          ],
+          "mean_period_seconds": 0.0019103355876638661,
+          "cycles": 28,
+          "rms_period_spread_ppm": 646.34610669234,
+          "maximum_period_spread_ppm": 2621.7238334309554,
+          "maximum_adjacent_change_ppm": 2545.8729558516247
+        }
+      }
+    },
+    "whole-L1": {
+      "provenance": {
+        "root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+        "label": "whole-L1",
+        "work": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/cache/by-hash/be3875ca207592e4aaef3c1b92398c9ec25430e844db0d3959febbb06017a5d3",
+        "fixture": {
+          "machine": "omarchy",
+          "ngspice": "ngspice-47",
+          "group": "Output",
+          "setup": {
+            "panel": {
+              "portamento": 0.0,
+              "master_tune": 0.5,
+              "interval": 0.5,
+              "range_one": 2,
+              "range_two": 4,
+              "waveform_one": "Saw",
+              "waveform_two": "Saw",
+              "pulse_width": 0.0,
+              "mixer_one": 1.0,
+              "mixer_two": 0.0,
+              "pitch_mg_depth": 0.0,
+              "pitch_eg_depth": 0.0,
+              "high_pass": {
+                "cutoff": 0.0,
+                "peak": 0.0,
+                "eg_depth": 0.0,
+                "modulation_depth": 0.0
+              },
+              "low_pass": {
+                "cutoff": 1.0,
+                "peak": 0.0,
+                "eg_depth": 0.0,
+                "modulation_depth": 0.0
+              },
+              "eg1": {
+                "delay": 0.0,
+                "attack": 0.0,
+                "release": 0.0
+              },
+              "eg2": {
+                "hold": 0.0,
+                "attack": 0.0,
+                "decay": 0.0,
+                "sustain": 1.0,
+                "release": 0.0
+              },
+              "mg_rate": 0.5,
+              "mg_shape": 0.5,
+              "volume": 0.1,
+              "wheel": 0.5,
+              "button_pressed": false,
+              "esp_gain": 0.5,
+              "esp_low_cut": 0.5,
+              "esp_high_cut": 0.5,
+              "esp_cv_adjust": 0.5,
+              "esp_threshold": 0.5
+            },
+            "trims": {
+              "keyboard_ratio": 0.5,
+              "keyboard_null": 0.482733340726496,
+              "one_pitch": 0.16177672336273563,
+              "one_null": 0.03423242149996813,
+              "two_pitch": 0.045931389071339764,
+              "two_null": 0.0853540621061285,
+              "high_pass_cutoff": 0.37928061707257466,
+              "low_pass_cutoff": 0.38037253712937785,
+              "eg1_null": 0.5,
+              "sample_hold_null": 0.5,
+              "modulation_vca": 0.5,
+              "noise": 0.5,
+              "esp_null": 0.5,
+              "esp_frequency": 0.5
+            },
+            "key": 24,
+            "key_on_seconds": 0.070014,
+            "key_duration_seconds": 0.5,
+            "vco_kick_seconds": [
+              null,
+              null
+            ]
+          },
+          "solver": {
+            "method": "Gear",
+            "reltol": 0.001,
+            "trtol": 7.0,
+            "maximum_step_seconds": 2e-06
+          },
+          "duration_seconds": 1.570014,
+          "maximum_step_seconds": 2e-06,
+          "saved_variables": 42,
+          "whole_voice": true,
+          "control_hz": 100000.0,
+          "audio_hz": 1000000.0,
+          "control_offset_seconds": 2.5e-07,
+          "has_audio_and_control": false,
+          "minimum_written_control_audio_separation_seconds": null,
+          "executable_deck_sha256": "cbdf450ce71e5c0063e8d33c9048b7741a32f907e113d80d284aef0ea8c5a51b",
+          "body_sha256": "fe299cd25ec9251e9a1199143e6bd14ca5f4a29c143e451568107c22f6f00e19",
+          "sources": [],
+          "spec": {
+            "group": "Output",
+            "setup": {
+              "panel": {
+                "portamento": 0.0,
+                "master_tune": 0.5,
+                "interval": 0.5,
+                "range_one": 2,
+                "range_two": 4,
+                "waveform_one": "Saw",
+                "waveform_two": "Saw",
+                "pulse_width": 0.0,
+                "mixer_one": 1.0,
+                "mixer_two": 0.0,
+                "pitch_mg_depth": 0.0,
+                "pitch_eg_depth": 0.0,
+                "high_pass": {
+                  "cutoff": 0.0,
+                  "peak": 0.0,
+                  "eg_depth": 0.0,
+                  "modulation_depth": 0.0
+                },
+                "low_pass": {
+                  "cutoff": 1.0,
+                  "peak": 0.0,
+                  "eg_depth": 0.0,
+                  "modulation_depth": 0.0
+                },
+                "eg1": {
+                  "delay": 0.0,
+                  "attack": 0.0,
+                  "release": 0.0
+                },
+                "eg2": {
+                  "hold": 0.0,
+                  "attack": 0.0,
+                  "decay": 0.0,
+                  "sustain": 1.0,
+                  "release": 0.0
+                },
+                "mg_rate": 0.5,
+                "mg_shape": 0.5,
+                "volume": 0.1,
+                "wheel": 0.5,
+                "button_pressed": false,
+                "esp_gain": 0.5,
+                "esp_low_cut": 0.5,
+                "esp_high_cut": 0.5,
+                "esp_cv_adjust": 0.5,
+                "esp_threshold": 0.5
+              },
+              "trims": {
+                "keyboard_ratio": 0.5,
+                "keyboard_null": 0.482733340726496,
+                "one_pitch": 0.16177672336273563,
+                "one_null": 0.03423242149996813,
+                "two_pitch": 0.045931389071339764,
+                "two_null": 0.0853540621061285,
+                "high_pass_cutoff": 0.37928061707257466,
+                "low_pass_cutoff": 0.38037253712937785,
+                "eg1_null": 0.5,
+                "sample_hold_null": 0.5,
+                "modulation_vca": 0.5,
+                "noise": 0.5,
+                "esp_null": 0.5,
+                "esp_frequency": 0.5
+              },
+              "key": 24,
+              "key_on_seconds": 0.070014,
+              "key_duration_seconds": 0.5,
+              "vco_kick_seconds": [
+                null,
+                null
+              ]
+            },
+            "solver": {
+              "method": "Gear",
+              "reltol": 0.001,
+              "trtol": 7.0,
+              "maximum_step_seconds": 2e-06
+            },
+            "duration_seconds": 1.570014,
+            "control_hz": 100000,
+            "audio_hz": 1000000,
+            "sources": [],
+            "whole_voice": true,
+            "start_guard_required": false
+          },
+          "source_commit": "5a3d2ff6bd153f942d36b2b6384d746e9f36ae67",
+          "cache_identity": {
+            "deck_sha256": "cbdf450ce71e5c0063e8d33c9048b7741a32f907e113d80d284aef0ea8c5a51b",
+            "inputs_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "native_sources": [],
+            "machine": "omarchy",
+            "ngspice": "ngspice-47"
+          },
+          "cache_key": "be3875ca207592e4aaef3c1b92398c9ec25430e844db0d3959febbb06017a5d3",
+          "saved_nodes": [
+            "eg1_j12",
+            "eg1_mvca",
+            "eg1_negative",
+            "eg1_reverse",
+            "eg1_trigger",
+            "eg1_vco",
+            "eg2_reverse",
+            "eg2_trigger",
+            "eg2_vca",
+            "eg2_vcf",
+            "exp_control",
+            "ext_signal",
+            "external_pitch",
+            "filter_negative",
+            "hp_eg",
+            "hp_out",
+            "initial",
+            "keyboard_cv",
+            "keyboard_key_hold_gate",
+            "keyboard_key_storage",
+            "keyboard_normal_trigger",
+            "keyboard_trigger",
+            "lp_eg",
+            "lp_out",
+            "mg_pulse",
+            "mg_triangle",
+            "mixed",
+            "mvca_input",
+            "mvca_output",
+            "raw",
+            "signal_output",
+            "to_vcf",
+            "total_modulation",
+            "vco1_cv",
+            "vco1_ramp",
+            "vco2_cv",
+            "vco2_ramp",
+            "vn",
+            "vp",
+            "wave1",
+            "wave2"
+          ],
+          "metadata_correction": {
+            "utc": "2026-11-05T05:48:02Z",
+            "cause": "The prepared whole voice has two .save statements: 33 core voltage nodes and 8 panel-normal nodes. The fixture incorrectly expected only the core list plus time.",
+            "initial_expected_variables": 34,
+            "written_expected_variables": 42,
+            "raw_columns_match_all_written_saves": true,
+            "simulation_repeated": false,
+            "deck_raw_and_log_hashes_unchanged": true,
+            "raw_summary": {
+              "saved_points": 1054883,
+              "saved_variables": 42,
+              "all_values_finite": true,
+              "reached_seconds": 1.570014
+            }
+          }
+        },
+        "record": {
+          "machine": "omarchy",
+          "case": "whole-L1",
+          "status": "completed",
+          "command": [
+            "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/scripts/ngspice.sh",
+            "-b",
+            "-o",
+            "ngspice.log",
+            "circuit.cir"
+          ],
+          "executable_deck_sha256": "cbdf450ce71e5c0063e8d33c9048b7741a32f907e113d80d284aef0ea8c5a51b",
+          "start_utc": "2026-11-05T05:27:31Z",
+          "nice": 19,
+          "returncode": 0,
+          "wall_seconds": 608.2160110699479,
+          "child_user_cpu_seconds": 597.178347,
+          "child_system_cpu_seconds": 1.089598,
+          "cpu_basis": "wait4 cumulative child CPU, including wrapper and slot admission",
+          "log_sha256": "5f49d932b55af01ec2b2f01c4fdbf2c1feed85084fa3174631e491acd4f284ba",
+          "raw_sha256": "aaa6edd23d52a186b9ab4e9cb1898c87c7218a6755e3254f48d496ab6e47a0f5",
+          "ngspice_total_analysis_seconds": 601.028,
+          "raw": {
+            "saved_points": 1054883,
+            "saved_variables": 42,
+            "all_values_finite": true,
+            "reached_seconds": 1.570014
+          },
+          "metadata_correction": "whole-L1-column-validation/correction.json"
+        },
+        "raw_validation": {
+          "points": 1054883,
+          "variables": 42,
+          "all_columns_finite": true,
+          "reached_seconds": 1.570014,
+          "maximum_step_seconds": 2.0000000000575113e-06
+        }
+      },
+      "operating_point": {
+        "path": "transient fallback",
+        "printed_node_volts": {
+          "vp": 15.0,
+          "vn": -15.0,
+          "raw": 18.0,
+          "keyboard_key0": 3.64236,
+          "keyboard_key1": 3.85822,
+          "keyboard_key2": 4.11356,
+          "keyboard_key3": 4.35454,
+          "keyboard_key4": 4.63991,
+          "keyboard_key5": 4.90924,
+          "keyboard_key6": 5.22848,
+          "keyboard_key7": 5.52977,
+          "keyboard_key8": 5.88716,
+          "keyboard_key9": 6.22445,
+          "keyboard_key10": 6.62477,
+          "keyboard_key11": 7.00259,
+          "keyboard_key12": 7.45122,
+          "keyboard_key13": 7.87463,
+          "keyboard_key14": 8.37758,
+          "keyboard_key15": 8.85225,
+          "keyboard_key16": 9.41627,
+          "keyboard_key17": 9.94858,
+          "keyboard_key18": 10.5812,
+          "keyboard_key19": 11.1783,
+          "keyboard_key20": 11.888,
+          "keyboard_key21": 12.5579,
+          "keyboard_key22": 13.3543,
+          "keyboard_key23": 14.1059,
+          "keyboard_key24": 14.9996,
+          "keyboard_key25": 14.1408,
+          "keyboard_key26": 13.3284,
+          "keyboard_key27": 12.5616,
+          "keyboard_key28": 11.8358,
+          "keyboard_key29": 11.1509,
+          "keyboard_key30": 10.502,
+          "keyboard_key31": 9.88967,
+          "keyboard_key32": 9.30905,
+          "keyboard_key33": 8.76107,
+          "keyboard_key34": 8.24089,
+          "keyboard_key35": 7.74995,
+          "keyboard_key36": 7.28323,
+          "keyboard_keyboard_bus": 6.84274,
+          "key_pressed": 5.0,
+          "keyboard_key_plus": 4.0526,
+          "keyboard_key_ratio_low": 3.94327,
+          "keyboard_key_buffer": 4.05245,
+          "x_keyboard_ic4_a.x": 4.05253,
+          "x_keyboard_ic4_a.internal": 4.05253,
+          "keyboard_portamento_feed": 4.0517,
+          "keyboard_key_channel": 4.0517,
+          "keyboard_key_hold_gate": -5.64208,
+          "keyboard_key_storage": -0.382742,
+          "x_keyboard_ic5.reference": -14.0,
+          "keyboard_key_null1": -14.4096,
+          "keyboard_key_null5": -14.424,
+          "x_keyboard_ic5.effective": -0.382562,
+          "keyboard_key_buffered": -0.382558,
+          "x_keyboard_ic5.xmain.x": -0.382773,
+          "x_keyboard_ic5.xmain.internal": -0.382773,
+          "keyboard_key_null_wiper": -14.8333,
+          "keyboard_cv": -0.382199,
+          "keyboard_key_detect_minus": 6.84874,
+          "keyboard_key_detect_plus": 0.441235,
+          "x_keyboard_ic13_a.x": -3.8806,
+          "x_keyboard_ic13_a.internal": -3.8806,
+          "keyboard_key_detect": -3.8809,
+          "keyboard_key_trigger_delay": 6.48797,
+          "keyboard_key_trigger_plus": 7.21237,
+          "keyboard_key_trigger_drive": 13.8564,
+          "x_keyboard_ic13_b.x": 13.9969,
+          "x_keyboard_ic13_b.internal": 13.9969,
+          "keyboard_key_trigger_diode": 13.2183,
+          "keyboard_trigger": 5.09848,
+          "keyboard_normal_trigger": 13.8559,
+          "keyboard_key_led_cathode": 13.9331,
+          "keyboard_key_edge_feed": 6.5462,
+          "keyboard_key_edge_base": 0.693798,
+          "keyboard_key_edge_collector": 0.0580018,
+          "keyboard_key_p15_base": -4.50385,
+          "keyboard_key_p15_emitter": -3.87792,
+          "keyboard_key_p14_emitter": -3.89412,
+          "keyboard_key_p15_collector": -4.45077,
+          "keyboard_key_p14_collector": -15.0032,
+          "keyboard_key_hold_base": -4.97088,
+          "keyboard_key_detect_diode": -4.55875,
+          "keyboard_key_hold_emitter": -5.64809,
+          "vco1_cv": -0.382198,
+          "vco1_ladder1": -0.189249,
+          "vco1_ladder2": 0.00369918,
+          "vco1_ladder3": 0.00369922,
+          "vco1_ladder4": 0.00369925,
+          "vco1_ladder5": 0.00369928,
+          "vco1_ladder6": 0.00369931,
+          "vco1_ladder7": 0.00369934,
+          "vco1_sum": 0.00369938,
+          "vco1_null1": -14.2184,
+          "vco1_null_wiper": -14.6402,
+          "vco1_null5": -14.5992,
+          "vco1_small_reference": 0.0678669,
+          "x_vco1_ic3.reference": -14.0,
+          "x_vco1_ic3.effective": 0.00476027,
+          "x_vco1_ic3.xmain.x": 6.60822,
+          "x_vco1_ic3.xmain.internal": 6.60822,
+          "vco1_log_output": 6.56323,
+          "exp_control": -4.50369e-06,
+          "vco1_common": 0.58368,
+          "vco1_sink_source": 0.999663,
+          "vco1_pitch_control": -0.00209779,
+          "vco1_pitch_trim_wiper": -9.86221,
+          "vco1_sink_drain": 11.4936,
+          "vco1_ramp": 11.4936,
+          "vco1_buffer": 12.2141,
+          "vco1_reset_drive": 8.08928,
+          "vco1_divider": 7.51216,
+          "vco1_reset_collector": 14.4247,
+          "vco1_pullup_base": 8.5637,
+          "vco1_timing_terminal": 11.4936,
+          "vco1_saw": 6.78651,
+          "vco1_pw_reference": 3.48862,
+          "vco1_pw_wiper": 0.00354543,
+          "vco1_pw_low": 0.00354507,
+          "x_vco1_ic2_a.x": -3.91951,
+          "x_vco1_ic2_a.internal": -3.91951,
+          "pulse_drive": -3.91661,
+          "vco1_pulse": -0.249372,
+          "vco1_saw_wave": 2.26284,
+          "vco1_positive_rectifier": 6.30743,
+          "vco1_negative_rectifier": 0.00618941,
+          "vco1_triangle_sum": 0.00624847,
+          "x_vco1_ic2_b.x": -6.32018,
+          "x_vco1_ic2_b.internal": -6.32018,
+          "vco1_triangle_drive": -6.30093,
+          "vco1_triangle": -4.36448,
+          "vco2_cv": -0.382198,
+          "vco2_ladder1": -0.285763,
+          "vco2_ladder2": -0.189328,
+          "vco2_ladder3": -0.0928924,
+          "vco2_ladder4": 0.00354278,
+          "vco2_ladder5": 0.00354281,
+          "vco2_ladder6": 0.00354283,
+          "vco2_ladder7": 0.00354286,
+          "vco2_sum": 0.00354288,
+          "vco2_null1": -14.2308,
+          "vco2_null_wiper": -14.653,
+          "vco2_null5": -14.5578,
+          "vco2_small_reference": 0.0678669,
+          "x_vco2_ic7.reference": -14.0,
+          "x_vco2_ic7.effective": 0.00408738,
+          "x_vco2_ic7.xmain.x": 6.49698,
+          "x_vco2_ic7.xmain.internal": 6.49698,
+          "vco2_log_output": 6.45288,
+          "vco2_common": 0.582815,
+          "vco2_sink_source": 0.999626,
+          "vco2_pitch_control": -0.002868,
+          "vco2_pitch_trim_wiper": -13.4962,
+          "vco2_interval_wiper": -0.000717001,
+          "vco2_sink_drain": 11.4877,
+          "vco2_ramp": 11.4877,
+          "vco2_buffer": 12.2226,
+          "vco2_reset_drive": 8.08928,
+          "vco2_divider": 7.51216,
+          "vco2_reset_collector": 14.4247,
+          "vco2_pullup_base": 8.5637,
+          "vco2_timing_terminal": 11.4877,
+          "vco2_saw": 6.79515,
+          "vco2_vco2_reference": 2.706,
+          "x_vco2_ic6_a.x": -3.88059,
+          "x_vco2_ic6_a.internal": -3.88059,
+          "vco2_comparator": -3.87772,
+          "vco2_vco2_pulse": -0.246896,
+          "ring_ring_b": -0.203873,
+          "ring_ring_a": -0.204272,
+          "x_ring_ic1_a.ga": -0.204324,
+          "x_ring_ic1_a.gb": -0.203927,
+          "x_ring_ic1_a.nand": 15.0,
+          "x_ring_ic1_a.series": 0.0479026,
+          "x_ring_ic1_a.buffer": 3.08848e-09,
+          "ring_ring_first": 15.0,
+          "x_ring_ic1_b.ga": 15.0,
+          "x_ring_ic1_b.gb": -0.204324,
+          "x_ring_ic1_b.nand": 15.0,
+          "x_ring_ic1_b.series": 13.4986,
+          "x_ring_ic1_b.buffer": 3.08848e-09,
+          "ring_ring_upper": 15.0,
+          "x_ring_ic1_c.ga": -0.203927,
+          "x_ring_ic1_c.gb": 15.0,
+          "x_ring_ic1_c.nand": 15.0,
+          "x_ring_ic1_c.series": -6.01393e-20,
+          "x_ring_ic1_c.buffer": 3.08848e-09,
+          "ring_ring_lower": 15.0,
+          "x_ring_ic1_d.ga": 15.0,
+          "x_ring_ic1_d.gb": 15.0,
+          "x_ring_ic1_d.nand": 6.17695e-09,
+          "x_ring_ic1_d.series": 3.08848e-09,
+          "x_ring_ic1_d.buffer": 15.0,
+          "ring_ring_logic": -0.00267981,
+          "ring_wave": -0.614881,
+          "wave1": 2.26284,
+          "wave2": 6.79514,
+          "mixer_mix1": 2.26283,
+          "mixer_mix2": 6.79714e-06,
+          "mixer_mix_sum": 0.00200132,
+          "ext_signal": 2.00131e-09,
+          "mixed": -2.26084,
+          "mixer_mix_plus": 0.00198,
+          "x_mixer_ic8_a.x": -2.27099,
+          "x_mixer_ic8_a.internal": -2.27099,
+          "total_modulation": -0.000745978,
+          "total_mod_plus": -0.000145978,
+          "to_vcf": -0.00014098,
+          "x_total_ic6_b.x": -0.000145797,
+          "x_total_ic6_b.internal": -0.000145797,
+          "total_exp_plus": 0.00198,
+          "total_exp_sum": 0.00198,
+          "x_total_ic4_b.x": -0.000247267,
+          "x_total_ic4_b.internal": -0.000247267,
+          "total_exp_output": -0.000242263,
+          "total_mg_wiper": 1.83902e-09,
+          "external_pitch": -0.00743679,
+          "total_eg_wiper": -5.45679e-09,
+          "total_master_wiper": 4.93766e-06,
+          "mg_triangle": -0.000745985,
+          "eg1_vco": -0.0074368,
+          "filter_negative": -6.46069,
+          "hp_p2": -0.115362,
+          "hp_atten": -0.0053017,
+          "hp_p5": 0.0170878,
+          "hp_p4": 0.00609902,
+          "hp_feedback": 5.64088e-06,
+          "hp_peak_wiper": 1.85688e-05,
+          "hp_buffer": 0.879983,
+          "hp_negative": 0.879978,
+          "x_hp_ic8_b.x": 1.22162,
+          "x_hp_ic8_b.internal": 1.22162,
+          "hp_gain_output": 1.19632,
+          "hp_gain_ground": 0.0145712,
+          "hp_out": 0.334869,
+          "hp_fc": -6.40742,
+          "hp_control_minus": -0.287361,
+          "hp_sum": -0.287505,
+          "x_hp_ic12_a.x": -6.42194,
+          "x_hp_ic12_a.internal": -6.42194,
+          "hp_cutoff_wiper": -15.0,
+          "hp_trim_wiper": -3.54489,
+          "hp_eg": -4.82426,
+          "hp_eg_wiper": -5.11176e-06,
+          "hp_mg_wiper": -2.87645e-07,
+          "eg2_vcf": -4.82427,
+          "lp_input": 0.0079679,
+          "hp_ic9_b1": -0.18428,
+          "hp_ic9_bias": 0.383763,
+          "hp_ic9_unused_emitter": -0.184113,
+          "hp_ic9_drain": 14.3984,
+          "hp_ic9_source": 0.371161,
+          "lp_p2": -0.0676294,
+          "lp_p5": 0.0140481,
+          "lp_p4": 0.0139238,
+          "lp_feedback": 2.86028e-05,
+          "lp_peak_wiper": 1.71942e-05,
+          "lp_buffer": 0.876698,
+          "lp_negative": 0.87666,
+          "x_lp_ic11_a.x": 1.18855,
+          "x_lp_ic11_a.internal": 1.18855,
+          "lp_gain_output": 1.17186,
+          "lp_gain_ground": 0.0109996,
+          "lp_out": 0.310089,
+          "lp_fc": 5.14338,
+          "lp_control_minus": 0.231157,
+          "lp_sum": 0.231255,
+          "x_lp_ic12_b.x": 5.15526,
+          "x_lp_ic12_b.internal": 5.15526,
+          "lp_cutoff_wiper": 15.0,
+          "lp_trim_wiper": -3.50086,
+          "lp_eg": -4.82426,
+          "lp_eg_wiper": -4.593e-06,
+          "lp_mg_wiper": 2.31114e-07,
+          "lp_ic10_b1": 0.0131534,
+          "lp_ic10_bias": 0.550974,
+          "lp_ic10_unused_emitter": 0.0133045,
+          "lp_ic10_drain": 14.3984,
+          "lp_ic10_source": 0.368123,
+          "vca_collector": 0.0106263,
+          "vca_base": 0.0035662,
+          "vca_emitter": 1.41928e-05,
+          "vca_sum": 1.42434e-05,
+          "x_vca_ic11_b.x": -0.00635867,
+          "x_vca_ic11_b.internal": -0.00635867,
+          "vca_output_drive": -0.00632863,
+          "initial": 0.00647236,
+          "vca_control": 0.00647237,
+          "eg2_vca": 0.00741023,
+          "vca_output_terminal": -0.0036267,
+          "vca_volume_top": -0.0032878,
+          "signal_output": -0.000237733,
+          "eg1_trigger_pullup": 5.49245,
+          "eg1_trigger": 13.8559,
+          "eg1_trigger_diode": 5.03082,
+          "eg1_trigger_collector": 1.85737,
+          "eg1_trigger_base": 0.708958,
+          "eg1_delay_cap_terminal": 1.85751,
+          "eg1_delay_cap": 6.5888,
+          "eg1_delay_gate": 3.69955,
+          "eg1_control": 7.7806e-05,
+          "eg1_first": 14.7126,
+          "x_eg1_ic19.g2": 14.712,
+          "x_eg1_ic19.g1": 3.70176,
+          "x_eg1_ic19.g3": 7.78564e-05,
+          "eg1_env": 0.0152121,
+          "eg1_release_terminal": 6.63114,
+          "eg1_attack_terminal": 1.501e-12,
+          "eg1_release_reference": 6.63165,
+          "eg1_buffer": 0.0151294,
+          "x_eg1_ic18_a.x": 0.015396,
+          "x_eg1_ic18_a.internal": 0.015396,
+          "eg1_negative_sum": 6.65726e-05,
+          "x_eg1_ic18_b.x": -0.42176,
+          "x_eg1_ic18_b.internal": -0.42176,
+          "eg1_negative": -0.0112296,
+          "eg1_reverse": 0.0075647,
+          "eg2_trigger": 13.8559,
+          "eg1_j12": 4.99251,
+          "eg1_mvca": 4.64325,
+          "eg2_trigger_pullup": 5.46434,
+          "eg2_trigger_diode": 5.00258,
+          "eg2_trigger_base": 0.667941,
+          "eg2_trigger_collector": 0.0811069,
+          "x_eg2_ic23_a.gate": 0.0811069,
+          "eg2_hold_charge": 6.4902,
+          "eg2_hold_first_gate": 6.16669,
+          "x_eg2_ic23_b.gate": 6.16699,
+          "eg2_hold_first_drive": 13.1068,
+          "eg2_hold_second_gate": 13.0491,
+          "x_eg2_ic23_c.gate": 13.0486,
+          "eg2_hold_logic": 0.0103078,
+          "x_eg2_ic23_d.gate": 0.0103294,
+          "eg2_decay_gate": 15.0001,
+          "eg2_attack_gate_input": 14.9227,
+          "x_eg2_ic23_e.gate": 14.9227,
+          "eg2_attack_gate": -0.00516567,
+          "eg2_trigger_pulse": -0.217819,
+          "x_eg2_ic23_f.gate": -0.218,
+          "eg2_trigger_pulse_inverted": 15.0,
+          "eg2_hold_cap": 6.48716,
+          "eg2_trigger_ac": -3.40308,
+          "eg2_attack_reference": 7.15361,
+          "eg2_attack_terminal": 7.15299,
+          "eg2_sustain_top": 4.92762,
+          "eg2_sustain_wiper": 4.92757,
+          "eg2_decay_source": 4.92757,
+          "eg2_decay_top": 4.92757,
+          "eg2_env": 0.00745853,
+          "eg2_release_sink": 0.00745853,
+          "x_eg2_ic22.g2": 15.0001,
+          "x_eg2_ic22.g1": 0.0103294,
+          "x_eg2_ic22.g3": -0.00516569,
+          "eg2_shared": 4.92757,
+          "x_eg2_ic21.x": 0.00994313,
+          "x_eg2_ic21.internal": 0.00994313,
+          "eg2_comparator_collector": 14.9489,
+          "eg2_comparator_base": -2.50191,
+          "eg2_c41_top": 14.9249,
+          "eg2_positive": 2.46678,
+          "eg2_sum": 2.46678,
+          "x_eg2_ic20_a.x": 4.9589,
+          "x_eg2_ic20_a.internal": 4.9589,
+          "eg2_reverse_drive": 4.92016,
+          "eg2_vcf_sum": 1.05279e-06,
+          "x_eg2_ic20_b.x": -4.9649,
+          "x_eg2_ic20_b.internal": -4.9649,
+          "eg2_vcf_drive": -4.92075,
+          "eg2_reverse": 4.92016,
+          "mg_shape_top": 1.1022,
+          "mg_gate17": 0.152123,
+          "mg_rate_feed": 3.60531,
+          "mg_gate18": 3.87892,
+          "mg_shape_bottom": 3.60215,
+          "mg_integration_sum": 3.84977e-05,
+          "x_mg_ic14.x": -0.00716396,
+          "x_mg_ic14.internal": -0.00716396,
+          "mg_triangle_drive": -0.000813445,
+          "mg_schmitt_plus": 1.50314,
+          "x_mg_ic15_a.x": 9.16809,
+          "x_mg_ic15_a.internal": 9.16809,
+          "mg_square_drive": 9.0169,
+          "x_mg_ic15_b.x": -10.2345,
+          "x_mg_ic15_b.internal": -10.2345,
+          "mg_inverted_square": -10.2886,
+          "mg_rate_high": 7.38826,
+          "mg_rate_wiper": 3.68681,
+          "mg_rate_low": 0.0350568,
+          "mg_pulse_diode": 8.40043,
+          "mg_led_anode": -13.6826,
+          "mg_pulse": 3.24016,
+          "mvca_input": 0.00282002,
+          "mvca_first_sum": 0.00282002,
+          "mvca_first_drive": -0.00167998,
+          "mvca_first_plus": 0.00282,
+          "x_mvca_ic3_a.x": -0.00172155,
+          "x_mvca_ic3_a.internal": -0.00172155,
+          "mvca_second_sum": -5.84813e-08,
+          "x_mvca_ic3_b.x": 0.00326229,
+          "x_mvca_ic3_b.internal": 0.00326229,
+          "mvca_drive": 0.00322972,
+          "mvca_feedback": 0.000955228,
+          "mvca_output": 0.00322972,
+          "x_mvca_photo.led": 15.0,
+          "mvca_led_cathode": 13.5404,
+          "x_mvca_photo.light": 0.838587,
+          "mvca_base": 4.11935,
+          "mvca_emitter": 3.4308,
+          "mvca_collector": 9.56233,
+          "v.x_mvca_photo.vsense#branch": 0.00397812,
+          "b.x_vco2_ic7.boffset#branch": -6.5e-11,
+          "b.x_vco2_ic7.breference#branch": -0.00015772,
+          "b.x_vco1_ic3.boffset#branch": -6.5e-11,
+          "b.x_vco1_ic3.breference#branch": -0.000163524,
+          "b.x_keyboard_ic5.boffset#branch": -1e-11,
+          "b.x_keyboard_ic5.breference#branch": -0.000166708,
+          "e.x_mvca_ic3_b.eo#branch": -4.34221e-07,
+          "e.x_mvca_ic3_a.eo#branch": 5.54221e-07,
+          "e.x_mg_ic15_b.eo#branch": -0.000721074,
+          "e.x_mg_ic15_a.eo#branch": -0.00201594,
+          "e.x_mg_ic14.eo#branch": 8.46735e-05,
+          "e.x_eg2_ic20_b.eo#branch": 0.000588561,
+          "e.x_eg2_ic20_a.eo#branch": -0.000516549,
+          "e.x_eg2_ic21.eo#branch": -3.3772e-05,
+          "e.x_eg1_ic18_b.eo#branch": 0.00547374,
+          "e.x_eg1_ic18_a.eo#branch": -3.55495e-06,
+          "e.x_vca_ic11_b.eo#branch": 4.00615e-07,
+          "e.x_lp_ic12_b.eo#branch": -0.000158276,
+          "e.x_lp_ic11_a.eo#branch": -0.00022253,
+          "e.x_hp_ic12_a.eo#branch": 0.000193608,
+          "e.x_hp_ic8_b.eo#branch": -0.000337322,
+          "e.x_total_ic4_b.eo#branch": 6.67306e-08,
+          "e.x_total_ic6_b.eo#branch": 6.42288e-08,
+          "e.x_mixer_ic8_a.eo#branch": 0.000135405,
+          "e.x_vco2_ic6_a.eo#branch": 3.82465e-05,
+          "e.x_vco2_ic7.xmain.eo#branch": -0.000587965,
+          "e.x_vco1_ic2_b.eo#branch": 0.000256717,
+          "e.x_vco1_ic2_a.eo#branch": 3.86032e-05,
+          "e.x_vco1_ic3.xmain.eo#branch": -0.000599878,
+          "e.x_keyboard_ic13_b.eo#branch": -0.00187268,
+          "e.x_keyboard_ic13_a.eo#branch": -4.05345e-06,
+          "e.x_keyboard_ic5.xmain.eo#branch": 3.59302e-06,
+          "e.x_keyboard_ic4_a.eo#branch": -1.05093e-06,
+          "v_note_key#branch": 0.0,
+          "v_rail_raw#branch": -0.00397791,
+          "v_rail_vn#branch": 0.0237544,
+          "v_rail_vp#branch": -0.127185
+        }
+      },
+      "native_initial_volts": {
+        "v(vco1_cv)": -0.38219817391598826,
+        "v(exp_control)": -4.503690830056181e-06,
+        "v(vco1_ramp)": 11.493581515560736,
+        "v(vco2_ramp)": 11.487728176854501,
+        "v(keyboard_key_storage)": -0.3827415782238175,
+        "v(keyboard_key_hold_gate)": -5.642079364023135,
+        "v(keyboard_cv)": -0.3821985332190843
+      },
+      "key_sources": [
+        "v_note_key key_pressed 0 PWL(0 5 20m 5 20.01m 0 7.001400000000e-2 0 7.002400000000e-2 5 5.700140000000e-1 5 5.700240000000e-1 0)"
+      ],
+      "complete_input_history": {
+        "complete_native_csv": "/home/idlewile/.cache/ms20-chain-comparison-630a20b/whole-L1-complete-native-inputs.csv",
+        "sha256": "e89ff974372bf38c04742e9df42be6416b485ea45690335c2c28ae2e3b638c0e",
+        "columns": [
+          "vco1_cv",
+          "exp_control",
+          "keyboard_key_storage",
+          "keyboard_key_hold_gate",
+          "keyboard_cv"
+        ],
+        "samples": 1054883,
+        "window_seconds": [
+          0.0,
+          1.570014
+        ],
+        "milestones_volts": {
+          "0.0": {
+            "vco1_cv": -0.38219817391598826,
+            "exp_control": -4.503690830056181e-06,
+            "keyboard_key_storage": -0.3827415782238175,
+            "keyboard_key_hold_gate": -5.642079364023135,
+            "keyboard_cv": -0.3821985332190843
+          },
+          "1e-05": {
+            "vco1_cv": -0.3821984325872375,
+            "exp_control": -4.507260940718384e-06,
+            "keyboard_key_storage": -0.38274182831568404,
+            "keyboard_key_hold_gate": -5.699279049836205,
+            "keyboard_cv": -0.3821987918899236
+          },
+          "0.001": {
+            "vco1_cv": -0.3824645522268238,
+            "exp_control": -7.300781307906494e-06,
+            "keyboard_key_storage": -0.38274288512931004,
+            "keyboard_key_hold_gate": -5.928610018222743,
+            "keyboard_cv": -0.38246464673289904
+          },
+          "0.02": {
+            "vco1_cv": 4.191584357913529,
+            "exp_control": -1.0010190637483961e-05,
+            "keyboard_key_storage": 4.194540667040962,
+            "keyboard_key_hold_gate": 4.193887002554287,
+            "keyboard_cv": 4.191587449067289
+          },
+          "0.02001": {
+            "vco1_cv": 4.190125253135098,
+            "exp_control": -1.0007120502908397e-05,
+            "keyboard_key_storage": 4.193080446095874,
+            "keyboard_key_hold_gate": -5.924248750210476,
+            "keyboard_cv": 4.19012834318819
+          },
+          "0.070014": {
+            "vco1_cv": 4.190121900691661,
+            "exp_control": -9.99810599621959e-06,
+            "keyboard_key_storage": 4.193077090576393,
+            "keyboard_key_hold_gate": -5.073816425957495,
+            "keyboard_cv": 4.190124990741932
+          },
+          "0.13001400000000002": {
+            "vco1_cv": 4.191584390404382,
+            "exp_control": -1.0013597429191754e-05,
+            "keyboard_key_storage": 4.194540699555633,
+            "keyboard_key_hold_gate": 4.194311469663514,
+            "keyboard_cv": 4.191587481558168
+          },
+          "0.185014": {
+            "vco1_cv": 4.19158439040455,
+            "exp_control": -1.0087331762821923e-05,
+            "keyboard_key_storage": 4.194540699555823,
+            "keyboard_key_hold_gate": 4.194311469228533,
+            "keyboard_cv": 4.191587481558336
+          },
+          "0.3": {
+            "vco1_cv": 4.191584390404416,
+            "exp_control": -1.005050368293066e-05,
+            "keyboard_key_storage": 4.194540699555672,
+            "keyboard_key_hold_gate": 4.1943114692356644,
+            "keyboard_cv": 4.1915874815582015
+          },
+          "0.570014": {
+            "vco1_cv": 4.191584390404311,
+            "exp_control": -1.0113990496921814e-05,
+            "keyboard_key_storage": 4.1945406995555725,
+            "keyboard_key_hold_gate": 4.194311469535929,
+            "keyboard_cv": 4.191587481558097
+          },
+          "1.570014": {
+            "vco1_cv": 4.18997648870209,
+            "exp_control": -9.986655289861736e-06,
+            "keyboard_key_storage": 4.192931567301156,
+            "keyboard_key_hold_gate": -5.073815925135977,
+            "keyboard_cv": 4.1899795786426415
+          }
+        },
+        "native_interval_extrema": [
+          {
+            "window_seconds": [
+              0.0,
+              1e-05
+            ],
+            "extrema_volts": {
+              "vco1_cv": [
+                -0.382198456160251,
+                -0.38219817391598826
+              ],
+              "exp_control": [
+                -4.5069108310941596e-06,
+                -4.503690830056181e-06
+              ],
+              "keyboard_key_storage": [
+                -0.382741852552712,
+                -0.3827415782238175
+              ],
+              "keyboard_key_hold_gate": [
+                -5.704971466956337,
+                -5.642079364023135
+              ],
+              "keyboard_cv": [
+                -0.3821988154634411,
+                -0.3821985332190843
+              ]
+            }
+          },
+          {
+            "window_seconds": [
+              1e-05,
+              0.001
+            ],
+            "extrema_volts": {
+              "vco1_cv": [
+                -0.3824645520725043,
+                -0.382198420949434
+              ],
+              "exp_control": [
+                -1.1470638700685648e-05,
+                -4.507261763644478e-06
+              ],
+              "keyboard_key_storage": [
+                -0.38274351370128323,
+                -0.3827418166935248
+              ],
+              "keyboard_key_hold_gate": [
+                -6.087677227333922,
+                -5.6965873818795805
+              ],
+              "keyboard_cv": [
+                -0.38246464657867313,
+                -0.382198780252026
+              ]
+            }
+          },
+          {
+            "window_seconds": [
+              0.001,
+              0.02
+            ],
+            "extrema_volts": {
+              "vco1_cv": [
+                -0.3824657913157288,
+                4.191584357913529
+              ],
+              "exp_control": [
+                -6.843633113705049e-05,
+                -1.7085682805256468e-06
+              ],
+              "keyboard_key_storage": [
+                -0.3827441216845495,
+                4.194540667040962
+              ],
+              "keyboard_key_hold_gate": [
+                -6.101165927493047,
+                4.193887002554287
+              ],
+              "keyboard_cv": [
+                -0.3824658858192609,
+                4.191587449067289
+              ]
+            }
+          },
+          {
+            "window_seconds": [
+              0.02,
+              0.02001
+            ],
+            "extrema_volts": {
+              "vco1_cv": [
+                4.190125136566929,
+                4.191584358058137
+              ],
+              "exp_control": [
+                -1.0011719927347268e-05,
+                -1.0001224636042835e-05
+              ],
+              "keyboard_key_storage": [
+                4.193080339997372,
+                4.194540667186177
+              ],
+              "keyboard_key_hold_gate": [
+                -5.955685386901184,
+                4.209235015304899
+              ],
+              "keyboard_cv": [
+                4.190128226620154,
+                4.191587449211897
+              ]
+            }
+          },
+          {
+            "window_seconds": [
+              0.02001,
+              0.070014
+            ],
+            "extrema_volts": {
+              "vco1_cv": [
+                4.190121900691661,
+                4.190128802896906
+              ],
+              "exp_control": [
+                -1.0024370868174027e-05,
+                -9.782546460582728e-06
+              ],
+              "keyboard_key_storage": [
+                4.193077090576393,
+                4.193083998068387
+              ],
+              "keyboard_key_hold_gate": [
+                -5.924248750210459,
+                -4.838565609075284
+              ],
+              "keyboard_cv": [
+                4.190124990741932,
+                4.190131892952385
+              ]
+            }
+          },
+          {
+            "window_seconds": [
+              0.070014,
+              0.13001400000000002
+            ],
+            "extrema_volts": {
+              "vco1_cv": [
+                4.190117425532862,
+                4.191584390903631
+              ],
+              "exp_control": [
+                -1.0113885122794499e-05,
+                -9.850431467215465e-06
+              ],
+              "keyboard_key_storage": [
+                4.193072611997224,
+                4.1945406995563514
+              ],
+              "keyboard_key_hold_gate": [
+                -6.121103567931759,
+                4.194311469683891
+              ],
+              "keyboard_cv": [
+                4.190120515579756,
+                4.19158748205699
+              ]
+            }
+          },
+          {
+            "window_seconds": [
+              0.13001400000000002,
+              0.185014
+            ],
+            "extrema_volts": {
+              "vco1_cv": [
+                4.191584390373333,
+                4.191584390903488
+              ],
+              "exp_control": [
+                -1.013171089530799e-05,
+                -9.869666111060604e-06
+              ],
+              "keyboard_key_storage": [
+                4.194540699555372,
+                4.194540699555921
+              ],
+              "keyboard_key_hold_gate": [
+                4.194311469224656,
+                4.194311469873689
+              ],
+              "keyboard_cv": [
+                4.191587481527149,
+                4.191587482056847
+              ]
+            }
+          },
+          {
+            "window_seconds": [
+              0.185014,
+              0.3
+            ],
+            "extrema_volts": {
+              "vco1_cv": [
+                4.191584390373353,
+                4.191584390903039
+              ],
+              "exp_control": [
+                -1.0132163053432556e-05,
+                -9.852243300679449e-06
+              ],
+              "keyboard_key_storage": [
+                4.194540699555282,
+                4.194540699555967
+              ],
+              "keyboard_key_hold_gate": [
+                4.194311469224254,
+                4.194311469836353
+              ],
+              "keyboard_cv": [
+                4.1915874815271685,
+                4.191587482056391
+              ]
+            }
+          },
+          {
+            "window_seconds": [
+              0.3,
+              0.570014
+            ],
+            "extrema_volts": {
+              "vco1_cv": [
+                4.191584390373267,
+                4.191584390904342
+              ],
+              "exp_control": [
+                -1.013169894457245e-05,
+                -9.852462207398879e-06
+              ],
+              "keyboard_key_storage": [
+                4.19454069955537,
+                4.194540699555947
+              ],
+              "keyboard_key_hold_gate": [
+                4.194311469224576,
+                4.194311470025038
+              ],
+              "keyboard_cv": [
+                4.191587481527082,
+                4.191587482057692
+              ]
+            }
+          },
+          {
+            "window_seconds": [
+              0.570014,
+              1.570014
+            ],
+            "extrema_volts": {
+              "vco1_cv": [
+                4.18997648870209,
+                4.191584390404331
+              ],
+              "exp_control": [
+                -1.0128549602663197e-05,
+                -9.744315871546557e-06
+              ],
+              "keyboard_key_storage": [
+                4.192931567301156,
+                4.194540699555592
+              ],
+              "keyboard_key_hold_gate": [
+                -5.959817724452975,
+                4.209678681771081
+              ],
+              "keyboard_cv": [
+                4.1899795786426415,
+                4.191587481558116
+              ]
+            }
+          }
+        ]
+      },
+      "native_cycles": {
+        "vco1_ramp": {
+          "window_seconds": [
+            0.13001400000000002,
+            0.185014
+          ],
+          "level_volts": 10.510238914377311,
+          "crossings_seconds": [
+            0.13171170210518618,
+            0.13362619066505257,
+            0.13553538916663055,
+            0.1374462934034785,
+            0.13935577094553578,
+            0.14126572184669967,
+            0.14317577767549658,
+            0.1450849032766194,
+            0.14699484876340385,
+            0.1489037766840434,
+            0.15081292106734273,
+            0.15272232348731846,
+            0.15463164830964132,
+            0.1565409539194191,
+            0.1584508337212791,
+            0.16036003218669637,
+            0.16226967269974135,
+            0.16417859725369585,
+            0.16608772280860298,
+            0.16799700402966367,
+            0.16990610833585068,
+            0.17181511472571143,
+            0.17372444497526968,
+            0.1756341595853585,
+            0.17754468746017546,
+            0.17945353276355225,
+            0.18136271427138073,
+            0.18327171224184807
+          ],
+          "periods_seconds": [
+            0.0019144885598663952,
+            0.0019091985015779744,
+            0.001910904236847949,
+            0.0019094775420572807,
+            0.001909950901163887,
+            0.0019100558287969138,
+            0.0019091256011228297,
+            0.0019099454867844423,
+            0.0019089279206395415,
+            0.0019091443832993382,
+            0.0019094024199757254,
+            0.0019093248223228665,
+            0.0019093056097777839,
+            0.0019098798018599983,
+            0.0019091984654172611,
+            0.0019096405130449856,
+            0.0019089245539544997,
+            0.0019091255549071318,
+            0.0019092812210606824,
+            0.001909104306187015,
+            0.0019090063898607457,
+            0.0019093302495582498,
+            0.0019097146100888196,
+            0.001910527874816964,
+            0.0019088453033767883,
+            0.0019091815078284835,
+            0.001908997970467341
+          ],
+          "mean_period_seconds": 0.0019096300050615517,
+          "cycles": 27,
+          "rms_period_spread_ppm": 560.778689624369,
+          "maximum_period_spread_ppm": 2544.238827398848,
+          "maximum_adjacent_change_ppm": 2763.170488096267
+        },
+        "vco2_ramp": {
+          "window_seconds": [
+            0.13001400000000002,
+            0.185014
+          ],
+          "level_volts": 10.525157438676494,
+          "crossings_seconds": [
+            0.13189911032060342,
+            0.13381055951294588,
+            0.13572725253079854,
+            0.1376376920293378,
+            0.13955503568634917,
+            0.1414653565673876,
+            0.14338243021474145,
+            0.14529285784939514,
+            0.14720315490093178,
+            0.1491134443387561,
+            0.15102586984116562,
+            0.15293737149471856,
+            0.1548478200557828,
+            0.156758156518241,
+            0.1586678448229827,
+            0.16057747827569221,
+            0.16248649767997533,
+            0.16439661108556383,
+            0.1663073789710245,
+            0.16821678034252033,
+            0.17012889987928645,
+            0.17203851601850695,
+            0.17394927569186822,
+            0.17585854796813577,
+            0.17776857935066795,
+            0.17967722363631117,
+            0.18158646729393182,
+            0.18349617269012533
+          ],
+          "periods_seconds": [
+            0.001911449192342457,
+            0.0019166930178526609,
+            0.0019104394985392514,
+            0.0019173436570113778,
+            0.0019103208810384298,
+            0.0019170736473538563,
+            0.001910427634653683,
+            0.0019102970515366413,
+            0.001910289437824314,
+            0.001912425502409526,
+            0.0019115016535529439,
+            0.0019104485610642319,
+            0.0019103364624581953,
+            0.0019096883047417246,
+            0.0019096334527095027,
+            0.0019090194042831188,
+            0.0019101134055884983,
+            0.001910767885460657,
+            0.001909401371495839,
+            0.0019121195367661215,
+            0.0019096161392204991,
+            0.0019107596733612675,
+            0.001909272276267554,
+            0.001910031382532179,
+            0.0019086442856432184,
+            0.0019092436576206573,
+            0.0019097053961935062
+          ],
+          "mean_period_seconds": 0.001911002309982293,
+          "cycles": 27,
+          "rms_period_spread_ppm": 1205.2797313749572,
+          "maximum_period_spread_ppm": 3318.3356168435816,
+          "maximum_adjacent_change_ppm": 3662.7632961190316
+        }
+      }
+    },
+    "note-oscillators": {
+      "provenance": {
+        "root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+        "label": "note-oscillators",
+        "work": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/cache/by-hash/f735c873923521caf1973ed36899bf958c02e1194cc071e7188763bb58fdf74a",
+        "fixture": {
+          "machine": "omarchy",
+          "ngspice": "ngspice-47",
+          "group": "Oscillators",
+          "setup": {
+            "panel": {
+              "portamento": 0.0,
+              "master_tune": 0.5,
+              "interval": 0.5,
+              "range_one": 2,
+              "range_two": 4,
+              "waveform_one": "Saw",
+              "waveform_two": "Saw",
+              "pulse_width": 0.0,
+              "mixer_one": 1.0,
+              "mixer_two": 1.0,
+              "pitch_mg_depth": 0.0,
+              "pitch_eg_depth": 0.0,
+              "high_pass": {
+                "cutoff": 0.0,
+                "peak": 0.0,
+                "eg_depth": 0.0,
+                "modulation_depth": 0.0
+              },
+              "low_pass": {
+                "cutoff": 1.0,
+                "peak": 0.0,
+                "eg_depth": 0.0,
+                "modulation_depth": 0.0
+              },
+              "eg1": {
+                "delay": 0.0,
+                "attack": 0.0,
+                "release": 0.0
+              },
+              "eg2": {
+                "hold": 0.0,
+                "attack": 0.0,
+                "decay": 0.0,
+                "sustain": 1.0,
+                "release": 0.0
+              },
+              "mg_rate": 0.5,
+              "mg_shape": 0.5,
+              "volume": 0.1,
+              "wheel": 0.5,
+              "button_pressed": false,
+              "esp_gain": 0.5,
+              "esp_low_cut": 0.5,
+              "esp_high_cut": 0.5,
+              "esp_cv_adjust": 0.5,
+              "esp_threshold": 0.5
+            },
+            "trims": {
+              "keyboard_ratio": 0.5,
+              "keyboard_null": 0.482733340726496,
+              "one_pitch": 0.16177672336273563,
+              "one_null": 0.03423242149996813,
+              "two_pitch": 0.045931389071339764,
+              "two_null": 0.0853540621061285,
+              "high_pass_cutoff": 0.37928061707257466,
+              "low_pass_cutoff": 0.38037253712937785,
+              "eg1_null": 0.5,
+              "sample_hold_null": 0.5,
+              "modulation_vca": 0.5,
+              "noise": 0.5,
+              "esp_null": 0.5,
+              "esp_frequency": 0.5
+            },
+            "key": 24,
+            "key_on_seconds": 0.070014,
+            "key_duration_seconds": 0.5,
+            "vco_kick_seconds": [
+              null,
+              null
+            ]
+          },
+          "solver": {
+            "method": "Gear",
+            "reltol": 0.0001,
+            "trtol": 1.0,
+            "maximum_step_seconds": 2e-06
+          },
+          "duration_seconds": 1.570014,
+          "maximum_step_seconds": 2e-06,
+          "saved_variables": 11,
+          "whole_voice": false,
+          "control_hz": 100000.0,
+          "audio_hz": 1000000.0,
+          "control_offset_seconds": 2.5e-07,
+          "has_audio_and_control": false,
+          "minimum_written_control_audio_separation_seconds": null,
+          "executable_deck_sha256": "89a6c9070cd274494ee4faf387b4825201ca574f442ff6023b769e2197970000",
+          "body_sha256": "f3e8f9b47305c17e6296898ef42a7edd5f2a0ef8720aa82c0f3d6a0b77757daf",
+          "sources": [
+            {
+              "source": {
+                "kind": "artifact",
+                "root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+                "label": "note-control"
+              },
+              "deck_sha256": "3ec694b2599e3ad9a104e7d8a632d753e1445685da302047ff2a0983c1bf84fa",
+              "raw_sha256": "9cbe2faeaa655ce57d78d450bafe903e6a667242b6279f20865cfa6e9bcaca0d",
+              "record": {
+                "machine": "omarchy",
+                "case": "note-control",
+                "status": "completed",
+                "command": [
+                  "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/scripts/ngspice.sh",
+                  "-b",
+                  "-o",
+                  "ngspice.log",
+                  "circuit.cir"
+                ],
+                "executable_deck_sha256": "3ec694b2599e3ad9a104e7d8a632d753e1445685da302047ff2a0983c1bf84fa",
+                "start_utc": "2026-11-05T03:31:04Z",
+                "nice": 19,
+                "returncode": 0,
+                "wall_seconds": 667.2816101629287,
+                "child_user_cpu_seconds": 152.877294,
+                "child_system_cpu_seconds": 4.778468,
+                "cpu_basis": "wait4 cumulative child CPU, including wrapper and slot admission",
+                "log_sha256": "7a15ca5a93ecbed1fe8307e3d56a9253c09fd324bf0300c0531bdf9b8a787133",
+                "raw_sha256": "9cbe2faeaa655ce57d78d450bafe903e6a667242b6279f20865cfa6e9bcaca0d",
+                "ngspice_total_analysis_seconds": 361.8,
+                "raw": {
+                  "saved_points": 785849,
+                  "saved_variables": 19,
+                  "all_values_finite": true,
+                  "reached_seconds": 1.570014
+                }
+              }
+            }
+          ],
+          "spec": {
+            "group": "Oscillators",
+            "setup": {
+              "panel": {
+                "portamento": 0.0,
+                "master_tune": 0.5,
+                "interval": 0.5,
+                "range_one": 2,
+                "range_two": 4,
+                "waveform_one": "Saw",
+                "waveform_two": "Saw",
+                "pulse_width": 0.0,
+                "mixer_one": 1.0,
+                "mixer_two": 1.0,
+                "pitch_mg_depth": 0.0,
+                "pitch_eg_depth": 0.0,
+                "high_pass": {
+                  "cutoff": 0.0,
+                  "peak": 0.0,
+                  "eg_depth": 0.0,
+                  "modulation_depth": 0.0
+                },
+                "low_pass": {
+                  "cutoff": 1.0,
+                  "peak": 0.0,
+                  "eg_depth": 0.0,
+                  "modulation_depth": 0.0
+                },
+                "eg1": {
+                  "delay": 0.0,
+                  "attack": 0.0,
+                  "release": 0.0
+                },
+                "eg2": {
+                  "hold": 0.0,
+                  "attack": 0.0,
+                  "decay": 0.0,
+                  "sustain": 1.0,
+                  "release": 0.0
+                },
+                "mg_rate": 0.5,
+                "mg_shape": 0.5,
+                "volume": 0.1,
+                "wheel": 0.5,
+                "button_pressed": false,
+                "esp_gain": 0.5,
+                "esp_low_cut": 0.5,
+                "esp_high_cut": 0.5,
+                "esp_cv_adjust": 0.5,
+                "esp_threshold": 0.5
+              },
+              "trims": {
+                "keyboard_ratio": 0.5,
+                "keyboard_null": 0.482733340726496,
+                "one_pitch": 0.16177672336273563,
+                "one_null": 0.03423242149996813,
+                "two_pitch": 0.045931389071339764,
+                "two_null": 0.0853540621061285,
+                "high_pass_cutoff": 0.37928061707257466,
+                "low_pass_cutoff": 0.38037253712937785,
+                "eg1_null": 0.5,
+                "sample_hold_null": 0.5,
+                "modulation_vca": 0.5,
+                "noise": 0.5,
+                "esp_null": 0.5,
+                "esp_frequency": 0.5
+              },
+              "key": 24,
+              "key_on_seconds": 0.070014,
+              "key_duration_seconds": 0.5,
+              "vco_kick_seconds": [
+                null,
+                null
+              ]
+            },
+            "solver": {
+              "method": "Gear",
+              "reltol": 0.0001,
+              "trtol": 1.0,
+              "maximum_step_seconds": 2e-06
+            },
+            "duration_seconds": 1.570014,
+            "control_hz": 100000,
+            "audio_hz": 1000000,
+            "sources": [
+              {
+                "kind": "artifact",
+                "root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+                "label": "note-control"
+              }
+            ],
+            "start_guard_required": true
+          },
+          "source_commit": "5d184009fd42bb31ce62fe6787bc21b58d77541d",
+          "cache_identity": {
+            "deck_sha256": "89a6c9070cd274494ee4faf387b4825201ca574f442ff6023b769e2197970000",
+            "inputs_sha256": "fdc5ae6af898adc08b9efac73949c919536474b894fb15e55ca8a54581e655b8",
+            "native_sources": [
+              "9cbe2faeaa655ce57d78d450bafe903e6a667242b6279f20865cfa6e9bcaca0d"
+            ],
+            "machine": "omarchy",
+            "ngspice": "ngspice-47"
+          },
+          "cache_key": "f735c873923521caf1973ed36899bf958c02e1194cc071e7188763bb58fdf74a"
+        },
+        "record": {
+          "machine": "omarchy",
+          "case": "note-oscillators",
+          "status": "completed",
+          "command": [
+            "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/scripts/ngspice.sh",
+            "-b",
+            "-o",
+            "ngspice.log",
+            "circuit.cir"
+          ],
+          "executable_deck_sha256": "89a6c9070cd274494ee4faf387b4825201ca574f442ff6023b769e2197970000",
+          "start_utc": "2026-11-05T03:45:32Z",
+          "nice": 19,
+          "returncode": 0,
+          "wall_seconds": 1794.1253267340362,
+          "child_user_cpu_seconds": 853.022206,
+          "child_system_cpu_seconds": 5.670957,
+          "cpu_basis": "wait4 cumulative child CPU, including wrapper and slot admission",
+          "log_sha256": "52fafe226192351c6b247152324a5d8a7564f92661a90b7cfb466c7c5c0af438",
+          "raw_sha256": "b9d6df9a07a904702f56f64a1cce1ff76a666bd01675529997cbcddf2399efda",
+          "ngspice_total_analysis_seconds": 1766.82,
+          "raw": {
+            "saved_points": 3105455,
+            "saved_variables": 11,
+            "all_values_finite": true,
+            "reached_seconds": 1.570014
+          }
+        },
+        "raw_validation": {
+          "points": 3105455,
+          "variables": 11,
+          "all_columns_finite": true,
+          "reached_seconds": 1.570014,
+          "maximum_step_seconds": 2.0000000000575113e-06
+        }
+      },
+      "operating_point": {
+        "path": "gmin stepping",
+        "printed_node_volts": {
+          "vp": 15.0,
+          "vn": -15.0,
+          "raw": 18.0,
+          "vco1_cv": 4.19158,
+          "vco1_ladder1": 2.09817,
+          "vco1_ladder2": 0.00476688,
+          "vco1_ladder3": 0.00476653,
+          "vco1_ladder4": 0.00476618,
+          "vco1_ladder5": 0.00476583,
+          "vco1_ladder6": 0.00476548,
+          "vco1_ladder7": 0.00476513,
+          "vco1_sum": 0.00476478,
+          "vco1_null1": -14.2184,
+          "vco1_null_wiper": -14.6402,
+          "vco1_null5": -14.5992,
+          "vco1_small_reference": 0.067867,
+          "x_vco1_ic3.reference": -14.0,
+          "x_vco1_ic3.effective": 0.00476027,
+          "x_vco1_ic3.xmain.x": -0.903286,
+          "x_vco1_ic3.xmain.internal": -0.903286,
+          "vco1_log_output": -0.900251,
+          "exp_control": -1.00595e-05,
+          "vco1_common": -0.495577,
+          "vco1_sink_source": 0.857303,
+          "vco1_pitch_control": -0.00210128,
+          "vco1_pitch_trim_wiper": -9.86221,
+          "vco1_sink_drain": 9.00168,
+          "vco1_ramp": 9.19623,
+          "vco1_buffer": 10.3468,
+          "vco1_reset_drive": 9.74456,
+          "vco1_divider": 9.03627,
+          "vco1_reset_collector": 14.2933,
+          "vco1_pullup_base": 10.4499,
+          "vco1_timing_terminal": 9.19623,
+          "vco1_saw": 0.000628712,
+          "vco1_pw_reference": 3.48862,
+          "vco1_pw_wiper": 0.00354543,
+          "vco1_pw_low": 0.00354507,
+          "x_vco1_ic2_a.x": 13.9643,
+          "x_vco1_ic2_a.internal": 13.9643,
+          "pulse_drive": 13.9444,
+          "vco1_pulse": 0.887847,
+          "vco1_saw_wave": 0.000869569,
+          "vco1_positive_rectifier": 0.00595384,
+          "vco1_negative_rectifier": 0.00597549,
+          "vco1_triangle_sum": 0.00597559,
+          "x_vco1_ic2_b.x": -0.0102344,
+          "x_vco1_ic2_b.internal": -0.0102344,
+          "vco1_triangle_drive": -2.6574e-06,
+          "vco1_triangle": 1.36363,
+          "vco2_cv": 4.19158,
+          "vco2_ladder1": 3.14471,
+          "vco2_ladder2": 2.09784,
+          "vco2_ladder3": 1.05096,
+          "vco2_ladder4": 0.00409182,
+          "vco2_ladder5": 0.00409156,
+          "vco2_ladder6": 0.00409129,
+          "vco2_ladder7": 0.00409103,
+          "vco2_sum": 0.00409077,
+          "vco2_null1": -14.2308,
+          "vco2_null_wiper": -14.653,
+          "vco2_null5": -14.5578,
+          "vco2_small_reference": 0.067867,
+          "x_vco2_ic7.reference": -14.0,
+          "x_vco2_ic7.effective": 0.00408738,
+          "x_vco2_ic7.xmain.x": -0.678872,
+          "x_vco2_ic7.xmain.internal": -0.678872,
+          "vco2_log_output": -0.677375,
+          "vco2_common": -0.47777,
+          "vco2_sink_source": 0.900224,
+          "vco2_pitch_control": -0.00286971,
+          "vco2_pitch_trim_wiper": -13.4962,
+          "vco2_interval_wiper": -0.000717427,
+          "vco2_sink_drain": 8.32298,
+          "vco2_ramp": 8.41747,
+          "vco2_buffer": 9.60996,
+          "vco2_reset_drive": 8.94704,
+          "vco2_divider": 8.26032,
+          "vco2_reset_collector": 14.3149,
+          "vco2_pullup_base": 9.6162,
+          "vco2_timing_terminal": 8.41747,
+          "vco2_saw": 0.000664999,
+          "vco2_vco2_reference": 2.706,
+          "x_vco2_ic6_a.x": 13.9969,
+          "x_vco2_ic6_a.internal": 13.9969,
+          "vco2_comparator": 13.977,
+          "vco2_vco2_pulse": 0.889919,
+          "ring_ring_b": 13.4303,
+          "ring_ring_a": 13.4627,
+          "x_ring_ic1_a.ga": 13.4627,
+          "x_ring_ic1_a.gb": 13.4303,
+          "x_ring_ic1_a.nand": 0.000300987,
+          "x_ring_ic1_a.series": 0.000150697,
+          "x_ring_ic1_a.buffer": 15.0,
+          "ring_ring_first": 9.26543e-09,
+          "x_ring_ic1_b.ga": 9.26543e-09,
+          "x_ring_ic1_b.gb": 13.4627,
+          "x_ring_ic1_b.nand": 15.0,
+          "x_ring_ic1_b.series": 0.0,
+          "x_ring_ic1_b.buffer": 3.08848e-09,
+          "ring_ring_upper": 15.0,
+          "x_ring_ic1_c.ga": 13.4303,
+          "x_ring_ic1_c.gb": 9.26543e-09,
+          "x_ring_ic1_c.nand": 15.0,
+          "x_ring_ic1_c.series": 11.93,
+          "x_ring_ic1_c.buffer": 3.08848e-09,
+          "ring_ring_lower": 15.0,
+          "x_ring_ic1_d.ga": 15.0,
+          "x_ring_ic1_d.gb": 15.0,
+          "x_ring_ic1_d.nand": 6.17695e-09,
+          "x_ring_ic1_d.series": 3.08848e-09,
+          "x_ring_ic1_d.buffer": 15.0,
+          "ring_ring_logic": -0.00267981,
+          "ring_wave": -0.614881,
+          "wave1": 0.000869569,
+          "wave2": 0.000665,
+          "mixer_mix1": 0.000869569,
+          "mixer_mix2": 0.000665001,
+          "mixer_mix_sum": 0.00198,
+          "ext_signal": 1.97999e-09,
+          "mixed": 0.000385413,
+          "mixer_mix_plus": 0.00198,
+          "x_mixer_ic8_a.x": 0.000385659,
+          "x_mixer_ic8_a.internal": 0.000385659,
+          "hp_atten": 9.03596e-07,
+          "b.x_vco2_ic7.boffset#branch": -6.5e-11,
+          "b.x_vco2_ic7.breference#branch": -0.00015772,
+          "b.x_vco1_ic3.boffset#branch": -6.5e-11,
+          "b.x_vco1_ic3.breference#branch": -0.000163524,
+          "e.x_mixer_ic8_a.eo#branch": -3.27961e-09,
+          "e.x_vco2_ic6_a.eo#branch": -0.000265497,
+          "e.x_vco2_ic7.xmain.eo#branch": 1.99605e-05,
+          "e.x_vco1_ic2_b.eo#branch": 0.000136423,
+          "e.x_vco1_ic2_a.eo#branch": -0.000264869,
+          "e.x_vco1_ic3.xmain.eo#branch": 4.04674e-05,
+          "v_replay_exp_control#branch": -5.5123e-08,
+          "v_replay_vco1_cv#branch": -3.14028e-05,
+          "v_rail_raw#branch": -0.00199568,
+          "v_rail_vn#branch": 0.00108833,
+          "v_rail_vp#branch": -0.0418662
+        }
+      },
+      "native_initial_volts": {
+        "v(vco1_cv)": 4.19158114367962,
+        "v(exp_control)": -1.0059478196170573e-05,
+        "v(vco1_ramp)": 9.196226978336869,
+        "v(vco2_ramp)": 8.417465133403635
+      },
+      "key_sources": [],
+      "native_cycles": {
+        "vco1_ramp": {
+          "window_seconds": [
+            0.13001400000000002,
+            0.185014
+          ],
+          "level_volts": 10.499752285885846,
+          "crossings_seconds": [
+            0.1315149218401327,
+            0.13342403379397616,
+            0.13533315462961307,
+            0.13724227683304227,
+            0.1391513925445239,
+            0.1410605267649713,
+            0.14296966671892178,
+            0.14487879505534612,
+            0.1467879105524223,
+            0.14869702839488572,
+            0.1506061391373706,
+            0.152515251647402,
+            0.15442436140920238,
+            0.1563334867468818,
+            0.15824261672744827,
+            0.1601517224094922,
+            0.16206085597640643,
+            0.16396999288781908,
+            0.16587910479216567,
+            0.16778824343875104,
+            0.1696973595922142,
+            0.1716064602263913,
+            0.17351556163991988,
+            0.1754246758624392,
+            0.17733378483997297,
+            0.17924290526747674,
+            0.1811520292258142,
+            0.1830611551296896,
+            0.18497029701897244
+          ],
+          "periods_seconds": [
+            0.0019091119538434675,
+            0.0019091208356369072,
+            0.0019091222034292032,
+            0.0019091157114816404,
+            0.0019091342204473893,
+            0.0019091399539504783,
+            0.0019091283364243428,
+            0.0019091154970761748,
+            0.0019091178424634203,
+            0.0019091107424848708,
+            0.0019091125100314243,
+            0.001909109761800365,
+            0.0019091253376794237,
+            0.0019091299805664708,
+            0.0019091056820439156,
+            0.001909133566914245,
+            0.0019091369114126455,
+            0.0019091119043465887,
+            0.0019091386465853732,
+            0.0019091161534631473,
+            0.0019091006341771244,
+            0.0019091014135285689,
+            0.0019091142225193258,
+            0.0019091089775337688,
+            0.0019091204275037688,
+            0.0019091239583374497,
+            0.0019091259038754027,
+            0.001909141889282845
+          ],
+          "mean_period_seconds": 0.0019091205421014196,
+          "cycles": 28,
+          "rms_period_spread_ppm": 5.987244643592269,
+          "maximum_period_spread_ppm": 11.181683374328344,
+          "maximum_adjacent_change_ppm": 14.606247622506174
+        },
+        "vco2_ramp": {
+          "window_seconds": [
+            0.13001400000000002,
+            0.185014
+          ],
+          "level_volts": 10.510013457630379,
+          "crossings_seconds": [
+            0.13089571846239131,
+            0.1328049815077952,
+            0.13471421012049165,
+            0.1366235157730329,
+            0.13853280418358097,
+            0.1404420497477158,
+            0.14235128675914363,
+            0.144260585938787,
+            0.14616986863804748,
+            0.14807912635142917,
+            0.14998838109519963,
+            0.15189765748867273,
+            0.15380685114261913,
+            0.15571609961847832,
+            0.15762531503984833,
+            0.15953451553072262,
+            0.1614437728561114,
+            0.1633530072910096,
+            0.16526221858366308,
+            0.16717145647609585,
+            0.1690807256783797,
+            0.17098996922075832,
+            0.17289921772378417,
+            0.1748084904702001,
+            0.176717696878707,
+            0.17862693048225892,
+            0.18053617722713536,
+            0.1824454045408348,
+            0.18435463344135797
+          ],
+          "periods_seconds": [
+            0.0019092630454038972,
+            0.0019092286126964342,
+            0.0019093056525412433,
+            0.0019092884105480767,
+            0.001909245564134826,
+            0.001909237011427839,
+            0.001909299179643359,
+            0.001909282699260495,
+            0.0019092577133816846,
+            0.001909254743770461,
+            0.0019092763934731027,
+            0.0019091936539464005,
+            0.0019092484758591877,
+            0.001909215421370014,
+            0.0019092004908742854,
+            0.001909257325388769,
+            0.0019092344348982104,
+            0.0019092112926534788,
+            0.0019092378924327746,
+            0.0019092692022838476,
+            0.0019092435423786192,
+            0.0019092485030258455,
+            0.0019092727464159465,
+            0.0019092064085068916,
+            0.001909233603551913,
+            0.0019092467448764416,
+            0.0019092273136994409,
+            0.0019092289005231688
+          ],
+          "mean_period_seconds": 0.0019092469635345233,
+          "cycles": 28,
+          "rms_period_spread_ppm": 14.758465469255253,
+          "maximum_period_spread_ppm": 30.739347942398965,
+          "maximum_adjacent_change_ppm": 43.33554166646714
+        }
+      }
+    }
+  },
+  "same_d28_key_schedule": true,
+  "replay_audit": {
+    "vco1_cv": {
+      "retained_first_knot": [
+        2.5e-07,
+        4.1915811436796195
+      ],
+      "source_native_first_volts": 4.19158114367962,
+      "whole_native_first_volts": -0.38219817391598826,
+      "matched_nonterminal_cells": 29999,
+      "maximum_mean_difference_volts": 0.0
+    },
+    "exp_control": {
+      "retained_first_knot": [
+        2.5e-07,
+        -1.0059478196170573e-05
+      ],
+      "source_native_first_volts": -1.0059478196379389e-05,
+      "whole_native_first_volts": -4.503690830056181e-06,
+      "matched_nonterminal_cells": 29999,
+      "maximum_mean_difference_volts": 0.0
+    }
+  },
+  "cause": "The key schedules agree. The isolated control solves by dynamic gmin; the whole voice reaches a different hold-gate state through transient operating-point fallback. D28 permits this and settles it through the held key. The replay holds the centered first-cell mean before its first 0.25 us knot; it is not a held-key circuit or an asserted common operating point. No startup/replay defect is demonstrated."
+}

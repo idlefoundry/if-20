@@ -1,0 +1,18 @@
+{
+  "consecutive_unexplained_failures": 2,
+  "events": [
+    {
+      "experiment": "L1 history pair",
+      "passes": false,
+      "native_collapse": false
+    },
+    {
+      "experiment": "L3 history pair",
+      "passes": false,
+      "native_collapse": false
+    }
+  ],
+  "stop": {
+    "reason": "All four authorized diagnostic cases completed. The bounded comparison is finished; no additional native case is authorized."
+  }
+}
