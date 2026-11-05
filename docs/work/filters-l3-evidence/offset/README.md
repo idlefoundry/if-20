@@ -4,6 +4,13 @@ both members of every control and audio grid pair. This holds the other input
 fixed, including between the 1 MHz and 2 MHz audio grids. No note simulation ran.
 The unused 240 ms and note fixtures are retained in the parent evidence directory.
 
+pair-input-audit.json retains hashes from the actual written decks for all four
+preliminary and chosen grid pairs. Removing only each pair's prescribed variable
+PWL sources leaves identical executable bytes. Both audio pairs have byte-identical
+control replays at 0.25 us; both control pairs retain the exact audio replay.
+The L1 half-step pair retains every replay and the complete circuit body, with
+only the analysis maximum step halved.
+
 The existing native interval integration is generalised to offset knot centres.
 Every mean integrates the unchanged native trace between neighbouring knot
 midpoints. The first cell begins at zero and the last ends at 0.3 s. Control

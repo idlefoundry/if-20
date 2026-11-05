@@ -176,6 +176,12 @@ The unit test
 `written_offset_decks_keep_every_control_knot_more_than_one_picosecond_from_audio`
 enforces this on all four grid combinations, and preparation checks every deck.
 
+The retained `pair-input-audit.json` records hashes from the actual executable
+decks. Both audio pairs have byte-identical control replays, solver and fixture;
+removing only their changed audio replay leaves identical deck bytes. The two
+control pairs likewise hold their audio replay fixed. The half-step pair holds
+every replay and the complete circuit body fixed, changing only the analysis step.
+
 Control interval means are recomputed from the same native piecewise-linear
 traces. Neighbouring knot midpoints bound the cells; the first begins at zero
 and the last ends at 0.3 s. There is no control knot at zero or at the endpoint.
