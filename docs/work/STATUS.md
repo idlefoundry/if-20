@@ -218,10 +218,10 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Waiting on the owner
 
-- The owner's instrument is a faithful MS-20 clone; matching its sound is the final
-  benchmark (D79), overriding the original-only capture restriction for this unit.
-  Identify maker/build and audio interface/recorder, then finalize D78's main-output
-  pilot using `owner-ms20-reference.md`. No capture has been received. Internal
-  terminal-charge parameters remain unidentified by instrument recordings alone.
+- Behringer MS-20 clone and MOTU 828 identified (D80). The first ready-to-record
+  recipe is `behringer-motu-pilot.md`: one dry mono take and a panel photo, with
+  model/filter-switch details recorded alongside it. No audio has been received.
+  Check the pilot before requesting a larger set. D79's final sound benchmark is
+  the owner's actual clone; hidden terminal-charge values remain unidentified.
 - D74 remains stopped. Its verdict and ledger are unchanged; no model revision,
   target-policy change or new native run is authorized by the capture plan.

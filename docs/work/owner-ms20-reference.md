@@ -1,7 +1,9 @@
 # Reference capture from the owner's MS-20 clone
 
 The owner has a faithful MS-20 clone and has chosen matching this unit's sound as
-our final benchmark (D79). Maker/build, revision and recording chain remain unknown.
+our final benchmark (D79). The owner identifies a Behringer clone and MOTU 828
+(D80); exact model revisions are not yet confirmed. The first capture recipe is
+[behringer-motu-pilot.md](behringer-motu-pilot.md).
 Prepare repeatable captures from this actual unit, with every setting recorded.
 No separate MC14007 packages or bench equipment are available. The isolated-chip
 handoff remains a separate evidence path.
@@ -27,7 +29,8 @@ Use one oscillator, a steady waveform and zero modulation, with filters opened
 and resonance low. Capture a held note and its release, then several repeated
 presses of the same key with space between them. Record the actual settings;
 these are not assumed to equal electrical wiper fractions in the simulation.
-Finalize exact panel instructions after the instrument version is known.
+Use the D80 pilot recipe and record the model labels/filter-switch position with
+the first panel photo; finalize later captures from that evidence.
 
 Use an unprocessed lossless WAV at the recorder's native sample rate (48 or
 96 kHz if available), with clipping avoided and gain fixed within a take. Keep
