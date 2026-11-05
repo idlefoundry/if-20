@@ -1,0 +1,74 @@
+{
+  "machine": "omarchy",
+  "source_commit": "5d184009fd42bb31ce62fe6787bc21b58d77541d",
+  "rungs": {},
+  "status": "running",
+  "preliminary-control": {
+    "first": "output-L3e",
+    "second": "output-preliminary-control",
+    "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+    "group": "Output",
+    "outputs": {
+      "signal_output": {
+        "first": {
+          "periods_seconds": [],
+          "envelopes": {},
+          "harmonics_db_volts": [
+            -32.39010903887093,
+            -38.94550994071498,
+            -42.73131172269083,
+            -45.497358595763586,
+            -47.73830862750334,
+            -49.670041486490064,
+            -51.39916110337382,
+            -52.98483821029869,
+            -54.466380167476686,
+            -55.86600107334433
+          ],
+          "frequency_hz": 525.2595633165101
+        },
+        "second": {
+          "periods_seconds": [],
+          "envelopes": {},
+          "harmonics_db_volts": [
+            -32.390109179930825,
+            -38.94551034035756,
+            -42.731312505868395,
+            -45.497359896339155,
+            -47.738310534646885,
+            -49.67004402380421,
+            -51.39916439928288,
+            -52.984842241352126,
+            -54.46638485143346,
+            -55.86600657453658
+          ],
+          "frequency_hz": 525.2595633165101
+        },
+        "comparison": {
+          "period_errors_ppm": [],
+          "envelope_time_errors_percent": {},
+          "harmonic_errors_db": [
+            1.410598926554485e-07,
+            3.9964258036206957e-07,
+            7.83177561913817e-07,
+            1.300575569018747e-06,
+            1.9071435417572502e-06,
+            2.5373141454565484e-06,
+            3.2959090603412733e-06,
+            4.0310534359377925e-06,
+            4.683956774442777e-06,
+            5.501192248402731e-06
+          ],
+          "residual_db": -133.66471720647394,
+          "residual_limit_db": -55.0,
+          "reference_pass": true,
+          "preview_pass": true
+        }
+      }
+    },
+    "passes": true,
+    "first_deck_sha256": "b4014f0387eaef84020bca134dfd46f072e7a2f9ec9cbf270a50826eaa7ce066",
+    "second_deck_sha256": "3d03aa175cb7b72b388b8699a49732221e544d22d4391cbb3de32a92089eb186",
+    "machine": "omarchy"
+  }
+}

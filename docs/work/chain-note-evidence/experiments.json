@@ -4,6 +4,10 @@
     {
       "experiment": "filter-half-0.5us-against-L1-Filters",
       "passes": true
+    },
+    {
+      "experiment": "output-L3e-against-output-preliminary-control-Output",
+      "passes": true
     }
   ]
 }
