@@ -1,0 +1,6 @@
+test_proof_refines_accepted_steps_below_audio_knots_and_rejects_invalid_inputs (test_study.HalfStepTests.test_proof_refines_accepted_steps_below_audio_knots_and_rejects_invalid_inputs) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+OK

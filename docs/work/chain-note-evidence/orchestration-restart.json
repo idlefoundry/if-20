@@ -1,0 +1,15 @@
+{
+  "utc": "2026-11-05T04:37:53Z",
+  "reason": "Output L1 has a 0.329375 us maximum accepted step. A 0.5 us proof would leave it unconstrained, so the proof is selected at 0.25 us before it is launched.",
+  "orchestrator_pid": 4003631,
+  "observed_command": "python docs/work/chain-note-evidence/study.py output",
+  "signals": [
+    "STOP to orchestration only, while output-L3h continued",
+    "TERM followed by CONT after output-L3h completed"
+  ],
+  "last_run": "output-L3h",
+  "last_run_status": "completed",
+  "last_run_deck_sha256": "02393a2be97277f4bdd3e59d8f98d4dca96722fc6531e9d0934840775df53f5a",
+  "simulation_interrupted": false,
+  "restart_policy": "Every completed case is revalidated and reused; no physical run is repeated."
+}

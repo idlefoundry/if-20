@@ -1,6 +1,7 @@
 """The chain-note brief's fixed studies. Never retry a recorded failure."""
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -65,6 +66,22 @@ def comparison(group, first, second, other=ROOT):
     return result
 
 
+def half_step(solver, largest_accepted_step, audio_hz=1000000):
+    """Refine below both the knot spacing and the existing accepted steps."""
+    if any(not math.isfinite(v) or v <= 0 for v in
+           [solver['maximum_step_seconds'], largest_accepted_step, audio_hz]):
+        raise ValueError('nonfinite or nonpositive proof input')
+    if not 0 < largest_accepted_step <= solver['maximum_step_seconds'] * (1 + 1e-8):
+        raise ValueError('invalid native maximum step')
+    half = solver.copy()
+    half['maximum_step_seconds'] = min(solver['maximum_step_seconds'] / 2, 0.5 / audio_hz)
+    while half['maximum_step_seconds'] >= largest_accepted_step:
+        half['maximum_step_seconds'] /= 2
+    if half['maximum_step_seconds'] <= 0:
+        raise ValueError('unrepresentable proof step')
+    return half
+
+
 def output():
     setup = read(OLD / 'L1-fixture.json')['setup']
     sources = [{'kind': 'recorded', 'root': str(STUDY), 'label': 'fixed-control-input'},
@@ -83,8 +100,12 @@ def output():
         summary['rungs'][rung] = comparison('Output', f'output-{rung}', baseline['label'])
         save(ROOT / 'output-study.json', summary)
     chosen = next(r for r in ['L1', 'L3', 'L3h', 'L3q'] if summary['rungs'][r]['passes'])
-    half = SOLVERS[chosen].copy()
-    half['maximum_step_seconds'] = min(half['maximum_step_seconds']/2, 0.5e-6)
+    largest = read(ROOT / f'output-{chosen}-validation.json')['time_steps']['maximum_seconds']
+    half = half_step(SOLVERS[chosen], largest)
+    summary['half_step_selection'] = {'largest_candidate_accepted_step_seconds': largest,
+                                    'solver': half,
+                                    'reason': 'The proof cap is below the audio knots and below the existing maximum accepted step, so it constrains the integrator.'}
+    save(ROOT / 'output-study.json', summary)
     case('output-half', 'Output', setup, half, sources)
     summary['half_step'] = comparison('Output', f'output-{chosen}', 'output-half')
     if not summary['half_step']['passes']:
