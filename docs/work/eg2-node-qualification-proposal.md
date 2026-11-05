@@ -1,7 +1,7 @@
 # Proposal: one frozen-bias IC22 node qualification
 
 Prepared 2026-11-05 after the source review and lead's accepted-state addendum.
-Status: proposed; no additional simulator invocation is authorized by this file.
+Status: approved by the owner on 2026-11-05 ("yes, go ahead"), recorded in D71.
 
 The current card is unqualified in the floating shared-node regime identified
 by the retained trace. Before changing it or commissioning another whole-circuit

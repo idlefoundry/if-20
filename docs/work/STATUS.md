@@ -112,6 +112,9 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Next
 
+- **D71:** the owner approved the single stock frozen-bias OP/AC measurement. Its
+  protocol and one-invocation ledger are under `eg2-node-qualification-evidence`.
+
 - **D70:** one frozen-bias qualification of the unchanged IC22 shared node is proposed in
   `docs/work/eg2-node-qualification-proposal.md`. It uses stock ngspice, no transient or
   model change. The prior research allowance is exhausted; this new check awaits approval.
@@ -184,5 +187,4 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Waiting on the owner
 
-- Whether to authorize the single stock operating-point/AC node qualification described
-  in `eg2-node-qualification-proposal.md`. No extra run is authorized by D67.
+- Nothing. The single qualification is approved in D71.
