@@ -97,3 +97,6 @@ Trims::FACTORY now stores the verified pitch positions, preserving the historica
 The obsolete compiled stored-Factory check was replaced for recompilation after native derivation passed; the adopted-build test awaits lock free.
 During the requested pause, the lock-free retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs test fails on old deck hashes after the Factory update.
 Patch code, guard and evidence are untouched; regeneration of that separate evidence belongs to the lead.
+
+The lead released the timing lock after the MC-79 grid finished at 21:34:55; the requested pause is excluded from the limits.
+The adopted-Factory ignored test resumes once from the retained caches; the lead now also excludes the stale retained-deck test from the workspace run.

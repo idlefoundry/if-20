@@ -1,6 +1,6 @@
 {
   "machine": "omarchy",
-  "status": "Native derivation and all 32 scale checks complete; factory pitch constants adopted; stored-trim test and final workspace paused by lead",
+  "status": "Lead released timing lock; adopted-Factory ignored re-deriving test resumes from retained caches",
   "authorization": {
     "at_utc": "2026-11-04T22:02:56.208060+00:00",
     "machine": "omarchy",
@@ -1587,7 +1587,11 @@
       "ignored re-deriving test with the adopted Factory build",
       "workspace tests that simulate"
     ],
-    "permitted_work": "Documentation, commits and operations that take no timing lock."
+    "permitted_work": "Documentation, commits and operations that take no timing lock.",
+    "released_at_utc": "2026-11-05T02:36:06.830344+00:00",
+    "release_authority": "Lead: lock free. The MC-79 lead grid finished at 21:34:55; timing lock may be taken again.",
+    "status": "released explicitly by lead",
+    "wait_seconds_excluded": 1593.036904
   },
   "factory_static_checks": {
     "tests_passed": 2,
@@ -1614,5 +1618,15 @@
     "first_current_hash": "7f6c8459a247358c238d21984cb3122366c733ac3ccc3024455dbc1e0331f16b",
     "patch_code_guard_and_evidence": "unchanged",
     "log": "target/calibration-2-factory-retained-decks.log"
+  },
+  "completion_authorization": {
+    "at_utc": "2026-11-05T02:36:51.813664+00:00",
+    "lead_message": "lock free; finish the ignored re-derivation once, then workspace checks with three named exclusions",
+    "workspace_exclusions": [
+      "cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool",
+      "every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start",
+      "retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs"
+    ],
+    "retained_deck_hashes": "Lead regenerates stale records after D49 and D55; patch code, load guard and evidence remain unchanged."
   }
 }
