@@ -272,6 +272,17 @@ mod tests {
         w.measured(root.path(), second, &[0.0; 7]).unwrap();
         assert!(w.require_remaining(root.path(), second).is_err());
         assert!(CandidateWatch::load(root.path()).is_err());
+        let retained = "Retained native measurements.\n";
+        std::fs::write(root.path().join("measurements.jsonl"), retained).unwrap();
+        let missing = Ngspice {
+            path: root.path().join("missing"),
+            version: plugin_kit_spice::REFERENCE.into(),
+        };
+        assert!(execute_from(&missing, root.path(), "pitch-chain", Trims::MIDPOINT).is_err());
+        assert_eq!(
+            std::fs::read_to_string(root.path().join("measurements.jsonl")).unwrap(),
+            retained
+        );
 
         for endpoint in [-0.1, 0.0, 0.019, 0.02, 0.98, 1.0, 1.1, f64::NAN] {
             let root = tempfile::tempdir().unwrap();

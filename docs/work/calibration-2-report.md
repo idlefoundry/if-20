@@ -90,3 +90,8 @@ Its largest pitch error is +1.817955 cents; VR2 is 0.03423242149996813 and VR3 i
 Every trim is farther than 0.02 from an endpoint; VCO2 and the unchanged whole pass continue before adoption.
 Both VCOs and all three halvings pass after two whole passes from midpoints; the second pass moves no screw.
 VCO2 needs no new joint proposal. The 32 scale checks now run; 7-4 remains not run as directed.
+The lead requested a pause for another project to hold daw-timing.lock exclusively; no native run was active, and the wait does not count against the limits.
+All 32 scale checks complete steadily: 31 are inside 10 cents; the lowest 32-foot C is +10.462517 cents, versus D37 +10.408412.
+D37 treats that as a finding; no other scale enters the adjustment solve and no claim of insufficient travel is made.
+Trims::FACTORY now stores the verified pitch positions, preserving the historical filter trims; 7-4 remains not run.
+The obsolete compiled stored-Factory check was replaced for recompilation after native derivation passed; the adopted-build test awaits lock free.

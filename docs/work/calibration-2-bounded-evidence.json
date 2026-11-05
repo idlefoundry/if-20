@@ -1,6 +1,6 @@
 {
   "machine": "omarchy",
-  "status": "Both VCOs and keyboard confirmed after two whole passes, with no screw moving on the second; scale checks running",
+  "status": "Native derivation and all 32 scale checks complete; factory pitch constants adopted; stored-trim test and final workspace paused by lead",
   "authorization": {
     "at_utc": "2026-11-04T22:02:56.208060+00:00",
     "machine": "omarchy",
@@ -187,7 +187,41 @@
     ],
     "lowest_32_foot_hz": 32.900404,
     "lowest_32_foot_target_hz": 32.703196,
-    "provenance": "Historical whole-voice measurements before D38; current scale checks have not run."
+    "provenance": "Historical whole-voice measurements before D38; current scale checks have not run.",
+    "current_32_foot_comparison": [
+      {
+        "key": 0,
+        "d37_cents": 10.408412,
+        "current_cents": 10.462517332645861,
+        "current_minus_d37_cents": 0.054105332645860926,
+        "current_period_spread": 5.827550514814206e-06,
+        "current_within_manual_check": false
+      },
+      {
+        "key": 12,
+        "d37_cents": 6.599788,
+        "current_cents": 8.632172560008893,
+        "current_minus_d37_cents": 2.032384560008893,
+        "current_period_spread": 5.731384481455493e-06,
+        "current_within_manual_check": true
+      },
+      {
+        "key": 24,
+        "d37_cents": 4.802999,
+        "current_cents": 7.664947279598044,
+        "current_minus_d37_cents": 2.861948279598044,
+        "current_period_spread": 5.718324253334295e-06,
+        "current_within_manual_check": true
+      },
+      {
+        "key": 36,
+        "d37_cents": 2.408862,
+        "current_cents": 5.291970721242011,
+        "current_minus_d37_cents": 2.883108721242011,
+        "current_period_spread": 7.655274212092777e-06,
+        "current_within_manual_check": true
+      }
+    ]
   },
   "guard_checks": {
     "tests": [
@@ -769,5 +803,798 @@
     ]
   },
   "ordered_passes": 2,
-  "source_of_unchanged_pass": "result.json passes = 2 and after targets, followed by entry into range_findings_on; execute_from reaches that stage only after an unchanged in-tune whole pass."
+  "source_of_unchanged_pass": "result.json passes = 2 and after targets, followed by entry into range_findings_on; execute_from reaches that stage only after an unchanged in-tune whole pass.",
+  "native_derivation_status": "passed",
+  "scale_findings": [
+    {
+      "procedure": "One",
+      "range_sections": 8,
+      "feet": 32,
+      "key": 0,
+      "target_hz": 32.70319566257483,
+      "frequency": {
+        "hz": 32.901432136369095,
+        "cycles": 24,
+        "period_spread": 5.827550514814206e-06,
+        "swing_volts": 1.5793039178213995,
+        "window_seconds": [
+          0.4795504610046363,
+          1.2090019906683103
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": 10.462517332645861,
+      "manual_tolerance_cents": 10.0,
+      "period_steady": true,
+      "mean_within_manual_check": false,
+      "within_manual_check": false
+    },
+    {
+      "procedure": "One",
+      "range_sections": 8,
+      "feet": 32,
+      "key": 12,
+      "target_hz": 65.40639132514966,
+      "frequency": {
+        "hz": 65.73333105011427,
+        "cycles": 23,
+        "period_spread": 5.731384481455493e-06,
+        "swing_volts": 1.5793045953106808,
+        "window_seconds": [
+          0.3293289564355729,
+          0.6792275487108539
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": 8.632172560008893,
+      "manual_tolerance_cents": 10.0,
+      "period_steady": true,
+      "mean_within_manual_check": true,
+      "within_manual_check": true
+    },
+    {
+      "procedure": "One",
+      "range_sections": 8,
+      "feet": 32,
+      "key": 24,
+      "target_hz": 130.8127826502993,
+      "frequency": {
+        "hz": 131.393233342978,
+        "cycles": 24,
+        "period_spread": 5.718324253334295e-06,
+        "swing_volts": 1.5793039938569122,
+        "window_seconds": [
+          0.24822483469525533,
+          0.43088264278307664
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": 7.664947279598044,
+      "manual_tolerance_cents": 10.0,
+      "period_steady": true,
+      "mean_within_manual_check": true,
+      "within_manual_check": true
+    },
+    {
+      "procedure": "One",
+      "range_sections": 8,
+      "feet": 32,
+      "key": 36,
+      "target_hz": 261.6255653005986,
+      "frequency": {
+        "hz": 262.4265159613533,
+        "cycles": 23,
+        "period_spread": 7.655274212092777e-06,
+        "swing_volts": 1.5793221664472892,
+        "window_seconds": [
+          0.2226930968223666,
+          0.3103366793153306
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": 5.291970721242011,
+      "manual_tolerance_cents": 10.0,
+      "period_steady": true,
+      "mean_within_manual_check": true,
+      "within_manual_check": true
+    },
+    {
+      "procedure": "One",
+      "range_sections": 4,
+      "feet": 16,
+      "key": 0,
+      "target_hz": 65.40639132514966,
+      "frequency": {
+        "hz": 65.51757967114492,
+        "cycles": 23,
+        "period_spread": 9.739342486936309e-06,
+        "swing_volts": 1.5793023256292154,
+        "window_seconds": [
+          0.28478752385114975,
+          0.6358383428137068
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": 2.9405325130233626,
+      "manual_tolerance_cents": 10.0,
+      "period_steady": true,
+      "mean_within_manual_check": true,
+      "within_manual_check": true
+    },
+    {
+      "procedure": "One",
+      "range_sections": 4,
+      "feet": 16,
+      "key": 12,
+      "target_hz": 130.8127826502993,
+      "frequency": {
+        "hz": 131.12965526997647,
+        "cycles": 24,
+        "period_spread": 6.649530105873325e-06,
+        "swing_volts": 1.5793041581212537,
+        "window_seconds": [
+          0.20650028508581797,
+          0.3895252457675766
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": 4.1885609705107205,
+      "manual_tolerance_cents": 10.0,
+      "period_steady": true,
+      "mean_within_manual_check": true,
+      "within_manual_check": true
+    },
+    {
+      "procedure": "One",
+      "range_sections": 4,
+      "feet": 16,
+      "key": 24,
+      "target_hz": 261.6255653005986,
+      "frequency": {
+        "hz": 262.33348262182534,
+        "cycles": 23,
+        "period_spread": 4.955644188786579e-06,
+        "swing_volts": 1.5793209523789433,
+        "window_seconds": [
+          0.183351636198327,
+          0.27102630040867615
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": 4.6781187233324175,
+      "manual_tolerance_cents": 10.0,
+      "period_steady": true,
+      "mean_within_manual_check": true,
+      "within_manual_check": true
+    },
+    {
+      "procedure": "One",
+      "range_sections": 4,
+      "feet": 16,
+      "key": 36,
+      "target_hz": 523.2511306011972,
+      "frequency": {
+        "hz": 524.0522045574255,
+        "cycles": 23,
+        "period_spread": 1.2341237377810899e-05,
+        "swing_volts": 1.5794005527040067,
+        "window_seconds": [
+          0.18110854791096062,
+          0.2249973051759435
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": 2.6484147099478856,
+      "manual_tolerance_cents": 10.0,
+      "period_steady": true,
+      "mean_within_manual_check": true,
+      "within_manual_check": true
+    },
+    {
+      "procedure": "One",
+      "range_sections": 2,
+      "feet": 8,
+      "key": 0,
+      "target_hz": 130.8127826502993,
+      "frequency": {
+        "hz": 130.6814175196384,
+        "cycles": 23,
+        "period_spread": 5.751015224486622e-06,
+        "swing_volts": 1.5793040169128654,
+        "window_seconds": [
+          0.21023278163189116,
+          0.38623332123840126
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": -1.7394175935380134,
+      "manual_tolerance_cents": 10.0,
+      "period_steady": true,
+      "mean_within_manual_check": true,
+      "within_manual_check": true
+    },
+    {
+      "procedure": "One",
+      "range_sections": 2,
+      "feet": 8,
+      "key": 12,
+      "target_hz": 261.6255653005986,
+      "frequency": {
+        "hz": 261.77434328865667,
+        "cycles": 23,
+        "period_spread": 7.736360651766638e-06,
+        "swing_volts": 1.57932266693045,
+        "window_seconds": [
+          0.1820166463072037,
+          0.26987858002863824
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": 0.9842169300684855,
+      "manual_tolerance_cents": 10.0,
+      "period_steady": true,
+      "mean_within_manual_check": true,
+      "within_manual_check": true
+    },
+    {
+      "procedure": "One",
+      "range_sections": 2,
+      "feet": 8,
+      "key": 24,
+      "target_hz": 523.2511306011972,
+      "frequency": {
+        "hz": 523.80088089252,
+        "cycles": 23,
+        "period_spread": 9.618358079110934e-06,
+        "swing_volts": 1.57939784406134,
+        "window_seconds": [
+          0.18162573806710072,
+          0.22553555349316418
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": 1.8179545998324054,
+      "manual_tolerance_cents": 10.0,
+      "period_steady": true,
+      "mean_within_manual_check": true,
+      "within_manual_check": true
+    },
+    {
+      "procedure": "One",
+      "range_sections": 2,
+      "feet": 8,
+      "key": 36,
+      "target_hz": 1046.5022612023945,
+      "frequency": {
+        "hz": 1045.9894516696108,
+        "cycles": 23,
+        "period_spread": 2.3611536420831136e-05,
+        "swing_volts": 1.5794241535249651,
+        "window_seconds": [
+          0.18067464995506496,
+          0.20266339942408432
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": -0.8485513573634537,
+      "manual_tolerance_cents": 10.0,
+      "period_steady": true,
+      "mean_within_manual_check": true,
+      "within_manual_check": true
+    },
+    {
+      "procedure": "One",
+      "range_sections": 1,
+      "feet": 4,
+      "key": 0,
+      "target_hz": 261.6255653005986,
+      "frequency": {
+        "hz": 260.81405267923384,
+        "cycles": 23,
+        "period_spread": 1.0461936369665636e-05,
+        "swing_volts": 1.5793178497352862,
+        "window_seconds": [
+          0.18075149774720167,
+          0.2689369301030529
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": -5.378303493557875,
+      "manual_tolerance_cents": 10.0,
+      "period_steady": true,
+      "mean_within_manual_check": true,
+      "within_manual_check": true
+    },
+    {
+      "procedure": "One",
+      "range_sections": 1,
+      "feet": 4,
+      "key": 12,
+      "target_hz": 523.2511306011972,
+      "frequency": {
+        "hz": 522.5531765694885,
+        "cycles": 23,
+        "period_spread": 1.226592588587927e-05,
+        "swing_volts": 1.5794012954263545,
+        "window_seconds": [
+          0.18045751233533583,
+          0.22447217157249288
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": -2.310799363684306,
+      "manual_tolerance_cents": 10.0,
+      "period_steady": true,
+      "mean_within_manual_check": true,
+      "within_manual_check": true
+    },
+    {
+      "procedure": "One",
+      "range_sections": 1,
+      "feet": 4,
+      "key": 24,
+      "target_hz": 1046.5022612023945,
+      "frequency": {
+        "hz": 1045.226805687076,
+        "cycles": 23,
+        "period_spread": 2.0229670170124336e-05,
+        "swing_volts": 1.5794226301530618,
+        "window_seconds": [
+          0.1808327946070745,
+          0.20283758808812288
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": -2.1112794432200115,
+      "manual_tolerance_cents": 10.0,
+      "period_steady": true,
+      "mean_within_manual_check": true,
+      "within_manual_check": true
+    },
+    {
+      "procedure": "One",
+      "range_sections": 1,
+      "feet": 4,
+      "key": 36,
+      "target_hz": 2093.004522404789,
+      "frequency": {
+        "hz": 2084.953520521868,
+        "cycles": 23,
+        "period_spread": 5.2550520147964797e-05,
+        "swing_volts": 1.5794223890967256,
+        "window_seconds": [
+          0.18029413273460138,
+          0.19132555371047189
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": -6.6722478772200535,
+      "manual_tolerance_cents": 10.0,
+      "period_steady": true,
+      "mean_within_manual_check": true,
+      "within_manual_check": true
+    },
+    {
+      "procedure": "Two",
+      "range_sections": 8,
+      "feet": 16,
+      "key": 0,
+      "target_hz": 65.40639132514966,
+      "frequency": {
+        "hz": 65.62546987948507,
+        "cycles": 23,
+        "period_spread": 1.3538037388127755e-05,
+        "swing_volts": 1.5793048194982027,
+        "window_seconds": [
+          0.28497460438671746,
+          0.6354482854473988
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": 5.789074544324239,
+      "manual_tolerance_cents": 10.0,
+      "period_steady": true,
+      "mean_within_manual_check": true,
+      "within_manual_check": true
+    },
+    {
+      "procedure": "Two",
+      "range_sections": 8,
+      "feet": 16,
+      "key": 12,
+      "target_hz": 130.8127826502993,
+      "frequency": {
+        "hz": 131.16186825005312,
+        "cycles": 23,
+        "period_spread": 2.6898625233195972e-05,
+        "swing_volts": 1.579302317862941,
+        "window_seconds": [
+          0.21086452493097235,
+          0.38622036811057486
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": 4.613799327149768,
+      "manual_tolerance_cents": 10.0,
+      "period_steady": true,
+      "mean_within_manual_check": true,
+      "within_manual_check": true
+    },
+    {
+      "procedure": "Two",
+      "range_sections": 8,
+      "feet": 16,
+      "key": 24,
+      "target_hz": 261.6255653005986,
+      "frequency": {
+        "hz": 262.25676796883414,
+        "cycles": 23,
+        "period_spread": 3.6414321102351543e-05,
+        "swing_volts": 1.579319554542973,
+        "window_seconds": [
+          0.18353265720160558,
+          0.27123296777179173
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": 4.171776792204705,
+      "manual_tolerance_cents": 10.0,
+      "period_steady": true,
+      "mean_within_manual_check": true,
+      "within_manual_check": true
+    },
+    {
+      "procedure": "Two",
+      "range_sections": 8,
+      "feet": 16,
+      "key": 36,
+      "target_hz": 523.2511306011972,
+      "frequency": {
+        "hz": 523.9433605084379,
+        "cycles": 23,
+        "period_spread": 2.385097520951618e-05,
+        "swing_volts": 1.5794023973147542,
+        "window_seconds": [
+          0.1811868576712717,
+          0.22508473239131904
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": 2.2888053173042877,
+      "manual_tolerance_cents": 10.0,
+      "period_steady": true,
+      "mean_within_manual_check": true,
+      "within_manual_check": true
+    },
+    {
+      "procedure": "Two",
+      "range_sections": 4,
+      "feet": 8,
+      "key": 0,
+      "target_hz": 130.8127826502993,
+      "frequency": {
+        "hz": 130.77073039431045,
+        "cycles": 23,
+        "period_spread": 2.401549694630578e-05,
+        "swing_volts": 1.5793021896402375,
+        "window_seconds": [
+          0.20976122019525703,
+          0.3856415561897762
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": -0.5566275732578728,
+      "manual_tolerance_cents": 10.0,
+      "period_steady": true,
+      "mean_within_manual_check": true,
+      "within_manual_check": true
+    },
+    {
+      "procedure": "Two",
+      "range_sections": 4,
+      "feet": 8,
+      "key": 12,
+      "target_hz": 261.6255653005986,
+      "frequency": {
+        "hz": 261.7690072399789,
+        "cycles": 23,
+        "period_spread": 2.0358077274407194e-05,
+        "swing_volts": 1.5793223177337912,
+        "window_seconds": [
+          0.18148976637937686,
+          0.26935349112855833
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": 0.9489268279236793,
+      "manual_tolerance_cents": 10.0,
+      "period_steady": true,
+      "mean_within_manual_check": true,
+      "within_manual_check": true
+    },
+    {
+      "procedure": "Two",
+      "range_sections": 4,
+      "feet": 8,
+      "key": 24,
+      "target_hz": 523.2511306011972,
+      "frequency": {
+        "hz": 523.7629692001435,
+        "cycles": 23,
+        "period_spread": 1.9085377501948386e-05,
+        "swing_volts": 1.5794021956686373,
+        "window_seconds": [
+          0.18189151925830732,
+          0.2258045130217345
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": 1.692646700513883,
+      "manual_tolerance_cents": 10.0,
+      "period_steady": true,
+      "mean_within_manual_check": true,
+      "within_manual_check": true
+    },
+    {
+      "procedure": "Two",
+      "range_sections": 4,
+      "feet": 8,
+      "key": 36,
+      "target_hz": 1046.5022612023945,
+      "frequency": {
+        "hz": 1046.4753809145989,
+        "cycles": 23,
+        "period_spread": 3.01029471609926e-05,
+        "swing_volts": 1.5794233436860976,
+        "window_seconds": [
+          0.18050090829386817,
+          0.202479447320652
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": -0.044468768845441986,
+      "manual_tolerance_cents": 10.0,
+      "period_steady": true,
+      "mean_within_manual_check": true,
+      "within_manual_check": true
+    },
+    {
+      "procedure": "Two",
+      "range_sections": 2,
+      "feet": 4,
+      "key": 0,
+      "target_hz": 261.6255653005986,
+      "frequency": {
+        "hz": 260.95329196356266,
+        "cycles": 23,
+        "period_spread": 2.175754847222322e-05,
+        "swing_volts": 1.5793215343277685,
+        "window_seconds": [
+          0.1805043347153731,
+          0.2686427131467574
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": -4.454306243844817,
+      "manual_tolerance_cents": 10.0,
+      "period_steady": true,
+      "mean_within_manual_check": true,
+      "within_manual_check": true
+    },
+    {
+      "procedure": "Two",
+      "range_sections": 2,
+      "feet": 4,
+      "key": 12,
+      "target_hz": 523.2511306011972,
+      "frequency": {
+        "hz": 522.7106175602447,
+        "cycles": 23,
+        "period_spread": 1.7627746684345524e-05,
+        "swing_volts": 1.5794033580174096,
+        "window_seconds": [
+          0.18049071092200944,
+          0.2244921128972604
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": -1.7892712910427753,
+      "manual_tolerance_cents": 10.0,
+      "period_steady": true,
+      "mean_within_manual_check": true,
+      "within_manual_check": true
+    },
+    {
+      "procedure": "Two",
+      "range_sections": 2,
+      "feet": 4,
+      "key": 24,
+      "target_hz": 1046.5022612023945,
+      "frequency": {
+        "hz": 1045.9818293840926,
+        "cycles": 23,
+        "period_spread": 2.9273088480996634e-05,
+        "swing_volts": 1.579422556228065,
+        "window_seconds": [
+          0.18084031616315066,
+          0.20282922586872665
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": -0.8611671712996395,
+      "manual_tolerance_cents": 10.0,
+      "period_steady": true,
+      "mean_within_manual_check": true,
+      "within_manual_check": true
+    },
+    {
+      "procedure": "Two",
+      "range_sections": 2,
+      "feet": 4,
+      "key": 36,
+      "target_hz": 2093.004522404789,
+      "frequency": {
+        "hz": 2089.0189371321753,
+        "cycles": 23,
+        "period_spread": 4.4114905290104645e-05,
+        "swing_volts": 1.5794233309225056,
+        "window_seconds": [
+          0.18028289714642368,
+          0.1912928499961449
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": -3.299829895822897,
+      "manual_tolerance_cents": 10.0,
+      "period_steady": true,
+      "mean_within_manual_check": true,
+      "within_manual_check": true
+    },
+    {
+      "procedure": "Two",
+      "range_sections": 1,
+      "feet": 2,
+      "key": 0,
+      "target_hz": 523.2511306011972,
+      "frequency": {
+        "hz": 520.9526427195374,
+        "cycles": 23,
+        "period_spread": 2.3761517949472122e-05,
+        "swing_volts": 1.5794011157132068,
+        "window_seconds": [
+          0.1805713841849652,
+          0.22472127059293645
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": -7.621552441244397,
+      "manual_tolerance_cents": 10.0,
+      "period_steady": true,
+      "mean_within_manual_check": true,
+      "within_manual_check": true
+    },
+    {
+      "procedure": "Two",
+      "range_sections": 1,
+      "feet": 2,
+      "key": 12,
+      "target_hz": 1046.5022612023945,
+      "frequency": {
+        "hz": 1043.6200590881513,
+        "cycles": 23,
+        "period_spread": 3.8634734387699154e-05,
+        "swing_volts": 1.5794219253772384,
+        "window_seconds": [
+          0.18076893053095738,
+          0.20280760236340178
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": -4.774619696446054,
+      "manual_tolerance_cents": 10.0,
+      "period_steady": true,
+      "mean_within_manual_check": true,
+      "within_manual_check": true
+    },
+    {
+      "procedure": "Two",
+      "range_sections": 1,
+      "feet": 2,
+      "key": 24,
+      "target_hz": 2093.004522404789,
+      "frequency": {
+        "hz": 2087.473340004203,
+        "cycles": 23,
+        "period_spread": 0.00010925209554524251,
+        "swing_volts": 1.5794219923157955,
+        "window_seconds": [
+          0.18027801433266918,
+          0.19129611911955652
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": -4.581187704568772,
+      "manual_tolerance_cents": 10.0,
+      "period_steady": true,
+      "mean_within_manual_check": true,
+      "within_manual_check": true
+    },
+    {
+      "procedure": "Two",
+      "range_sections": 1,
+      "feet": 2,
+      "key": 36,
+      "target_hz": 4186.009044809578,
+      "frequency": {
+        "hz": 4164.95227812342,
+        "cycles": 23,
+        "period_spread": 0.0001721164411403464,
+        "swing_volts": 1.5794283485570695,
+        "window_seconds": [
+          0.1802140117858011,
+          0.1857362839426295
+        ],
+        "crossing_method": "midpoint"
+      },
+      "cents": -8.730556231245856,
+      "manual_tolerance_cents": 10.0,
+      "period_steady": true,
+      "mean_within_manual_check": true,
+      "within_manual_check": true
+    }
+  ],
+  "scale_counts": {
+    "inside": 31,
+    "outside": 1,
+    "unsteady": 0
+  },
+  "adopted_factory_trims": {
+    "keyboard_ratio": 0.5,
+    "keyboard_null": 0.482733340726496,
+    "one_pitch": 0.16177672336273563,
+    "one_null": 0.03423242149996813,
+    "two_pitch": 0.045931389071339764,
+    "two_null": 0.0853540621061285,
+    "high_pass_cutoff": 0.37928061707257466,
+    "low_pass_cutoff": 0.38037253712937785,
+    "eg1_null": 0.5,
+    "sample_hold_null": 0.5,
+    "modulation_vca": 0.5,
+    "noise": 0.5,
+    "esp_null": 0.5,
+    "esp_frequency": 0.5
+  },
+  "factory_source_updated": true,
+  "stored_trims_verification": "not yet run with the adopted build",
+  "factory_build_transition": {
+    "at_utc": "2026-11-05T02:03:55.236162+00:00",
+    "reason": "Native procedures and all 32 scales completed. Replace the binary that still embeds D37 Factory with one containing the newly verified pitch constants. This is a build transition, not a numerical failure or a stop-rule finding.",
+    "driver_pid": 2405928,
+    "simulator_pid": 2552267,
+    "inspection": "Both exact command lines were read separately immediately before SIGTERM.",
+    "unaccepted_old_factory_work": "cache/9341d464f45a932d4515072fc22674e6922be4e7729ac86e1c40d4eb86643597",
+    "derived_result": "derived-before-factory-adoption/result.json"
+  },
+  "lead_requested_pause": {
+    "at_utc": "2026-11-05T02:09:33.793440+00:00",
+    "machine": "omarchy",
+    "requested_by": "lead",
+    "reason": "Another project needs ~/.cache/daw-timing.lock exclusively for about 20 minutes.",
+    "resumption_requires": "The lead explicitly sends lock free. Elapsed time alone does not authorise resuming.",
+    "native_runs_in_progress": "none; the native derivation had completed and the obsolete stored-Factory check had already been stopped for recompilation.",
+    "not_counted_against_limits": true,
+    "deferred": [
+      "ignored re-deriving test with the adopted Factory build",
+      "workspace tests that simulate"
+    ],
+    "permitted_work": "Documentation, commits and operations that take no timing lock."
+  },
+  "factory_static_checks": {
+    "tests_passed": 2,
+    "fmt": "passed",
+    "clippy": "passed",
+    "profile": "debug",
+    "log": "target/calibration-2-factory-static.log",
+    "includes": "A denied resumption also preserves its retained measurement log."
+  }
 }

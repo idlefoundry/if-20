@@ -8,10 +8,11 @@ hash are in [sources/manifest.tsv](sources/manifest.tsv); no file was downloaded
 The TR-808's calibration record and decision D14 provide the method precedent.
 
 D37 distinguishes the 8-foot and keyboard adjustments from the other-scale
-checks. The D35/D37 measurements below precede D38 and are historical. The
-attempt to confirm them after D38 fails the shared previous-note guard before
-an adjustment reading is accepted. The adopted constants remain in place,
-but their pitch, keyboard, filter and scale results are not confirmed on D38.
+checks. The D35/D37 measurements below precede D38 and are historical.
+The D38 confirmation at loose settings failed the previous-note guard.
+The current pitch and keyboard positions come from the D48 two-group
+procedure below. D37's filter positions remain in place; section 7-4 has
+not been run in this continuation.
 
 ## Pitch adjustments on the block chain, D48
 
@@ -345,6 +346,82 @@ percent, each inside ±0.1 percent. The accepted positions remain outside
 the 0.02 endpoint bands. Factory adoption and the ignored-test pass remain
 pending until the scale procedure completes.
 
+### Current step 7-2e and the factory handoff
+
+The native derivation completes all 32 scale readings. Every start guard
+and output steadiness check passes; the largest output period spread is
+0.017212 percent against 0.1 percent. There are 31 readings inside
+±10 cents and one outside. Under D37 this is a tracking finding, independent
+of the accepted 8-foot adjustments. No other-scale reading is used to
+adjust a screw.
+
+| VCO | Scale | Key | Target | Mixer output | Error | Period spread | Check |
+|---|---|---|---|---|---|---|---|
+| VCO1. | 32 feet. | C-1. | 32.703196 Hz. | 32.901432136 Hz. | +10.462517 cents. | 0.000583 percent. | Outside ±10 cents. |
+| VCO1. | 32 feet. | C-2. | 65.406391 Hz. | 65.733331050 Hz. | +8.632173 cents. | 0.000573 percent. | Inside ±10 cents. |
+| VCO1. | 32 feet. | C-3. | 130.812783 Hz. | 131.393233343 Hz. | +7.664947 cents. | 0.000572 percent. | Inside ±10 cents. |
+| VCO1. | 32 feet. | C-4. | 261.625565 Hz. | 262.426515961 Hz. | +5.291971 cents. | 0.000766 percent. | Inside ±10 cents. |
+| VCO1. | 16 feet. | C-1. | 65.406391 Hz. | 65.517579671 Hz. | +2.940533 cents. | 0.000974 percent. | Inside ±10 cents. |
+| VCO1. | 16 feet. | C-2. | 130.812783 Hz. | 131.129655270 Hz. | +4.188561 cents. | 0.000665 percent. | Inside ±10 cents. |
+| VCO1. | 16 feet. | C-3. | 261.625565 Hz. | 262.333482622 Hz. | +4.678119 cents. | 0.000496 percent. | Inside ±10 cents. |
+| VCO1. | 16 feet. | C-4. | 523.251131 Hz. | 524.052204557 Hz. | +2.648415 cents. | 0.001234 percent. | Inside ±10 cents. |
+| VCO1. | 8 feet. | C-1. | 130.812783 Hz. | 130.681417520 Hz. | -1.739418 cents. | 0.000575 percent. | Inside ±10 cents. |
+| VCO1. | 8 feet. | C-2. | 261.625565 Hz. | 261.774343289 Hz. | +0.984217 cents. | 0.000774 percent. | Inside ±10 cents. |
+| VCO1. | 8 feet. | C-3. | 523.251131 Hz. | 523.800880893 Hz. | +1.817955 cents. | 0.000962 percent. | Inside ±10 cents. |
+| VCO1. | 8 feet. | C-4. | 1046.502261 Hz. | 1045.989451670 Hz. | -0.848551 cents. | 0.002361 percent. | Inside ±10 cents. |
+| VCO1. | 4 feet. | C-1. | 261.625565 Hz. | 260.814052679 Hz. | -5.378303 cents. | 0.001046 percent. | Inside ±10 cents. |
+| VCO1. | 4 feet. | C-2. | 523.251131 Hz. | 522.553176569 Hz. | -2.310799 cents. | 0.001227 percent. | Inside ±10 cents. |
+| VCO1. | 4 feet. | C-3. | 1046.502261 Hz. | 1045.226805687 Hz. | -2.111279 cents. | 0.002023 percent. | Inside ±10 cents. |
+| VCO1. | 4 feet. | C-4. | 2093.004522 Hz. | 2084.953520522 Hz. | -6.672248 cents. | 0.005255 percent. | Inside ±10 cents. |
+| VCO2. | 16 feet. | C-1. | 65.406391 Hz. | 65.625469879 Hz. | +5.789075 cents. | 0.001354 percent. | Inside ±10 cents. |
+| VCO2. | 16 feet. | C-2. | 130.812783 Hz. | 131.161868250 Hz. | +4.613799 cents. | 0.002690 percent. | Inside ±10 cents. |
+| VCO2. | 16 feet. | C-3. | 261.625565 Hz. | 262.256767969 Hz. | +4.171777 cents. | 0.003641 percent. | Inside ±10 cents. |
+| VCO2. | 16 feet. | C-4. | 523.251131 Hz. | 523.943360508 Hz. | +2.288805 cents. | 0.002385 percent. | Inside ±10 cents. |
+| VCO2. | 8 feet. | C-1. | 130.812783 Hz. | 130.770730394 Hz. | -0.556628 cents. | 0.002402 percent. | Inside ±10 cents. |
+| VCO2. | 8 feet. | C-2. | 261.625565 Hz. | 261.769007240 Hz. | +0.948927 cents. | 0.002036 percent. | Inside ±10 cents. |
+| VCO2. | 8 feet. | C-3. | 523.251131 Hz. | 523.762969200 Hz. | +1.692647 cents. | 0.001909 percent. | Inside ±10 cents. |
+| VCO2. | 8 feet. | C-4. | 1046.502261 Hz. | 1046.475380915 Hz. | -0.044469 cents. | 0.003010 percent. | Inside ±10 cents. |
+| VCO2. | 4 feet. | C-1. | 261.625565 Hz. | 260.953291964 Hz. | -4.454306 cents. | 0.002176 percent. | Inside ±10 cents. |
+| VCO2. | 4 feet. | C-2. | 523.251131 Hz. | 522.710617560 Hz. | -1.789271 cents. | 0.001763 percent. | Inside ±10 cents. |
+| VCO2. | 4 feet. | C-3. | 1046.502261 Hz. | 1045.981829384 Hz. | -0.861167 cents. | 0.002927 percent. | Inside ±10 cents. |
+| VCO2. | 4 feet. | C-4. | 2093.004522 Hz. | 2089.018937132 Hz. | -3.299830 cents. | 0.004411 percent. | Inside ±10 cents. |
+| VCO2. | 2 feet. | C-1. | 523.251131 Hz. | 520.952642720 Hz. | -7.621552 cents. | 0.002376 percent. | Inside ±10 cents. |
+| VCO2. | 2 feet. | C-2. | 1046.502261 Hz. | 1043.620059088 Hz. | -4.774620 cents. | 0.003863 percent. | Inside ±10 cents. |
+| VCO2. | 2 feet. | C-3. | 2093.004522 Hz. | 2087.473340004 Hz. | -4.581188 cents. | 0.010925 percent. | Inside ±10 cents. |
+| VCO2. | 2 feet. | C-4. | 4186.009045 Hz. | 4164.952278123 Hz. | -8.730556 cents. | 0.017212 percent. | Inside ±10 cents. |
+
+The VCO1 32-foot check compares with D37 as follows. These are different
+cards, solver settings and measurement paths: D37 used the whole voice
+before D38, while the current readings use the proved two groups. The
+comparison does not identify a cause or prove insufficient screw travel.
+
+| Key at 32 feet | D37 error | Current error | Current minus D37 |
+|---|---|---|---|
+| C-1. | +10.408412 cents. | +10.462517 cents. | +0.054105 cents. |
+| C-2. | +6.599788 cents. | +8.632173 cents. | +2.032385 cents. |
+| C-3. | +4.802999 cents. | +7.664947 cents. | +2.861948 cents. |
+| C-4. | +2.408862 cents. | +5.291971 cents. | +2.883109 cents. |
+
+The lowest C remains outside ten cents, at +10.462517 cents compared with
+D37's +10.408412 cents. Its current period spread is 0.000583 percent,
+so this is a steady tracking finding. The adopted pitch and keyboard
+positions are those in further candidate 1. `Trims::FACTORY` now stores
+them, preserving D37's two filter positions and every other midpoint.
+Section 7-4 remains not run.
+
+The native procedure's passed result and measurements are archived in
+`target/calibration-2/derived-before-factory-adoption`. The older test binary
+was stopped after derivation to replace its obsolete stored-Factory check
+with the adopted build; this is not a numerical failure. The confirmation
+report now labels its actual control L1 and oscillator L3 settings. A denied
+bounded resumption retains its prior measurement log as well as its count.
+Both candidate-limit tests, formatting and Clippy pass on the updated source.
+
+The lead then requested a pause for another project to hold
+`~/.cache/daw-timing.lock` exclusively. No native run was active. The pause
+does not count against the limits. The stored-trim ignored test and final
+workspace simulations wait for the lead's explicit "lock free" message.
+
 ## Confirmation after D38
 
 The code is `1db0644e9bd5d7b4ea98e327cbb2ef94dd43acdf`, including D38's
@@ -560,7 +637,7 @@ The confirming pass started from the lead's supplied joint solution and took 1 w
 | VR7, high-pass. | 0.37928061707257466. |
 | VR8, low-pass. | 0.38037253712937785. |
 
-These are `Trims::FACTORY` and the default used by `voice::Setup`, whose archive trim overrides are gone. The six positions outside these procedures remain at 0.5: EG1 null, sample-and-hold null, modulation VCA, noise, ESP null and ESP frequency. Parts inventory generation and its tests use `Trims::MIDPOINT` explicitly.
+These were the D35/D37 factory positions. D48 updates the pitch and keyboard values above and retains the two filter values. `voice::Setup` uses `Trims::FACTORY`, whose archive trim overrides are gone. The six positions outside these procedures remain at 0.5: EG1 null, sample-and-hold null, modulation VCA, noise, ESP null and ESP frequency. Parts inventory generation and its tests use `Trims::MIDPOINT` explicitly.
 
 The independent derivation starts at electrical midpoints. Its endpoint and keyboard readings before adjustment are below; the full eight-note table then gives the adopted settings after the confirming pass. The middle C keys have no measured midpoint baseline in this run.
 

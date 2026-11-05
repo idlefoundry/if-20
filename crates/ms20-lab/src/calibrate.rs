@@ -1149,6 +1149,8 @@ fn confirm_on(source: Source, ng: &Ngspice, trims: &Trims, root: &Path) -> Resul
     let mut report = json!({"machine":power::machine(), "trims":trims, "options":voice::OPTIONS});
     report["eight_foot"] = targets(source, ng, root, trims, false)?;
     if source == Source::PitchChain {
+        report["options"] = json!({"control":block_chain::RUNGS[0].options,"oscillators":block_chain::RUNGS[1].options,"control_replay_hz":block_chain::CONTROL_REPLAY_HZ});
+        report["pitch_node"] = json!("mixed; the selected VCO at the mixer output");
         report["filters"] = json!("7-4 not run; awaiting the filter group");
         save(root, "confirmation.json", &report)?;
         return Ok(report);
@@ -1186,7 +1188,6 @@ pub fn execute_from(
     initial: Trims,
 ) -> Result<Trims, String> {
     std::fs::create_dir_all(root).map_err(|e| e.to_string())?;
-    std::fs::write(root.join("measurements.jsonl"), "").map_err(|e| e.to_string())?;
     let source = if procedure == "pitch-chain" {
         Source::PitchChain
     } else {
@@ -1197,6 +1198,7 @@ pub fn execute_from(
     } else {
         None
     };
+    std::fs::write(root.join("measurements.jsonl"), "").map_err(|e| e.to_string())?;
     let mut trims = initial;
     let mut adjustments = Vec::new();
     let mut report = json!({"machine":power::machine(),"ngspice":ng.version,"options":voice::OPTIONS,"maximum_step_seconds":pitch::MAX_STEP,"low_c_hz":LOW_C_HZ,"initial_trims":trims,"procedure":procedure});
