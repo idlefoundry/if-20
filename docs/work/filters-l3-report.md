@@ -1,40 +1,37 @@
-This report is in progress on 2026-11-04; the D54 cure passes and its conditional ladder is running.
-The branch w/filters-l3 starts at w/dyadic-grid commit 5f55f44; all preparation and runs use omarchy.
-Heavy work uses nice 19, idle I/O priority and four Cargo jobs, through the shared ngspice slots and timing lock.
+This report remains in progress on 2026-11-04; the offset solver ladder is running.
+Branch w/filters-l3 starts at w/dyadic-grid commit 5f55f44; every run uses omarchy and ngspice 47.
+Heavy work uses nice 19, idle I/O priority, four Cargo jobs, shared slots and the shared timing lock.
 
-The original 1 MHz L3 member completes 0.3 s, with 1,509,388 finite points.
-Its metered child CPU is 329.110538 s, wall time 548.913918 s, and ngspice's analysis counter 543.273 s.
-The 2 MHz member also completes 0.3 s, with 3,009,517 finite points, child CPU 1177.651517 s and wall time 5027.670087 s.
-The retained L3 audio pair passes on both outputs: worst period error 0.003946 ppm, harmonic error 0.001053 dB and residual -72.272883 dB.
-The prepared 240 ms half-step fixture was never run, and no whole-note simulation started.
-The unused oscillator-note fixture and its retained control prefix remain evidence, not a completed note.
-D54 sets aside the L3 fallback because its coincident knots predict the same failure beyond 0.5 s.
+D54 sets aside the prepared 240 ms half-step fixture and the whole-note experiment; neither was run.
+The oscillator-note fixture was prepared before D54 but never simulated; no filter-note fixture was prepared.
+The original L3 audio pair is retained and passes both outputs: worst 0.003946 ppm, 0.001053 dB and -72.272883 dB.
+Its 1 MHz and 2 MHz members use child CPU 329.110538 s and 1177.651517 s, respectively, and complete 0.3 s.
 
-The lead clarified the offset before A started: every new control grid uses k / rate + 0.25 us.
-This keeps the same control input in both members of the 1/2 MHz audio comparison and the 100/200 kHz control comparison.
-The native raw hashes and identities match D51; interval means use neighbouring knot midpoints and cover zero through 0.3 s.
-There is no control knot at zero or the endpoint; PWL holds its first and last mean outside the offset knots.
-The cure keeps the original L3q solver, 1 MHz audio replay, cards, trims and all other fixture bytes.
-Its actual minimum written control/audio knot separation is 2.4999999997943334e-7 s.
-A completes 0.3 s with 1,659,231 finite points and passes the complete log, hash, saved-node and step checks.
-Its child CPU is 393.959560 s, wall time 1912.541446 s, and ngspice's analysis counter 1857.01 s.
-The offset L3e baseline also completes 0.3 s, with 2,197,717 finite points and child CPU 508.889841 s.
-Its wall time is 2232.640286 s and ngspice's analysis counter 2153.42 s; its full readback checks pass.
-The 100/200 kHz control pair at L3e passes on both outputs: worst period error 0.000111386 ppm, harmonic error 0.000007989 dB and residual -115.899006 dB.
-The 200 kHz member uses child CPU 586.603438 s and wall time 2258.866884 s; its 2,287,700 saved points are finite.
-The 1/2 MHz audio pair at L3e passes on both outputs: worst period error 0.004414 ppm, harmonic error 0.000791041 dB and residual -72.654600 dB.
-Its 2 MHz member has 3,129,409 finite points, child CPU 1209.587691 s and wall time 3706.831529 s; the solver ladder is now running.
+The lead fixed a common 0.25 us control offset before A started, unchanged across every grid pair and rung.
+Native raw hashes and identities match D51 exactly; the unchanged traces supply recomputed native interval means.
+Neighbouring knot midpoints define the cells, clipped to zero and 0.3 s; no control knot is added at either endpoint.
+The actual minimum written control/audio separation is 2.4999999997943334e-7 s.
 
-Debug fmt and workspace clippy with warnings denied pass after the replay-writer change.
-REQUIRE_NGSPICE=1 workspace tests pass: 162 passed, one existing ignored test, and three named exclusions.
-Excluded as briefed: every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start.
-Excluded as briefed: retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs.
-Excluded as briefed: cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool.
-Two written-grid and interval-mean tests and two stopping-protocol tests pass; the existing raw validation test also passes.
-The protocol keeps a single failed rung in the walk, counts distinct misses, and blocks all launches after the third.
+A, the offset L3q cure, completes 0.3 s with 1,659,231 finite points; child CPU is 393.959560 s and wall time 1912.541446 s.
+The L3e baseline completes with 2,197,717 finite points; child CPU is 508.889841 s and wall time 2232.640286 s.
+The 100/200 kHz control pair passes both outputs: worst 0.000111386 ppm, 0.000007989 dB and -115.899006 dB.
+Its 200 kHz member uses child CPU 586.603438 s and wall time 2258.866884 s, with 2,287,700 finite points.
+The 1/2 MHz audio pair also passes: worst 0.004414 ppm, 0.000791041 dB and -72.654600 dB.
+Its 2 MHz member uses child CPU 1209.587691 s and wall time 3706.831529 s, with 3,129,409 finite points.
+L1 completes and passes against L3e on both outputs: worst 0.002678 ppm, 0.000689591 dB and -86.970032 dB.
+Its child CPU is 384.986729 s and wall time 955.361750 s, with 1,650,390 finite points.
+L3 is running; L3h, L5 and L6 remain, and the complete cure supplies L3q without another simulation.
+No setting is chosen before the remaining ladder, half-step proof and chosen-setting grid proofs finish.
 
-Full logs, hashes, CPU and wall counters, exact commands and source identities are in docs/work/filters-l3-evidence.
-Dense decks and raw files remain in its ignored cache directories; no output-stage or VCA study or full-chain reference is included.
-Commit 66e20d6 prepares the original study; c82ccd1 records its completed 1 MHz member and initial checks.
-Commit 404ad48 prepares the quarter-microsecond cure; d020d8b records the updated checks and stopping protocol.
-No part, trim, card, solver rung or ngspice installation changed; nothing was pushed or merged.
+Debug fmt, workspace clippy with warnings denied, and REQUIRE_NGSPICE=1 workspace tests pass after the replay-writer change.
+The workspace totals are 162 passed, one existing ignored test, and the three exclusions briefed by the lead.
+Excluded: every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start.
+Excluded: retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs.
+Excluded: cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool.
+Two offset-grid tests, two stopping-protocol tests and the raw-validation test pass; logs and hashes identify each check.
+
+Full logs, deck and raw hashes, source identities, exact commands and separate CPU and wall counters are in docs/work/filters-l3-evidence.
+Dense decks and raw files stay in ignored caches; no output-stage study, VCA proof or full-chain reference is included.
+Implementation commits are 66e20d6, 404ad48 and d020d8b; a4644d8 records the completed cure.
+Evidence commits c82ccd1, 32f72e6, e89c8bd, 4da3743, 8d1a425 and 57071d4 retain the earlier completed phases.
+No part, trim, device card, solver rung or ngspice installation changed; nothing was pushed or merged.

@@ -12,6 +12,10 @@
     {
       "experiment": "comparison:L3e-against-preliminary-audio-2MHz",
       "passes": true
+    },
+    {
+      "experiment": "comparison:L1-against-L3e",
+      "passes": true
     }
   ],
   "reset_reason": "D54 identifies the old breakpoint mechanism; the new audit starts with A."
