@@ -1,0 +1,13 @@
+{
+  "reason": "The lead reserves the shared timing lock exclusively for another project for about 20 minutes after chosen-audio-2MHz finishes.",
+  "requested_utc": "2026-11-05T02:10:36.660958+00:00",
+  "status": "controller-paused-current-simulation-continues",
+  "controller_pid": 2327687,
+  "controller_command": "python3 docs/work/filters-l3-evidence/offset/study.py B",
+  "current_simulation_pid": 2576524,
+  "current_case": "chosen-audio-2MHz",
+  "instruction": "Let the current simulation finish normally; start no new ngspice run or timing-lock work until the lead sends lock free.",
+  "stop_rule": "This requested pause does not count toward the stop rule.",
+  "scope": "Only the controller is suspended; the simulation and its logging/metering process continue normally.",
+  "resume_condition": "An explicit lock free instruction from the lead."
+}

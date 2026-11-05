@@ -37,4 +37,4 @@ Full logs, deck and raw hashes, source identities, exact commands and separate C
 Dense decks, raw results and verified native input copies stay in ignored caches; no output-stage study, VCA proof or full-chain reference is included.
 Implementation commits are 66e20d6, 404ad48 and d020d8b; a4644d8 records the completed cure.
 Evidence commits c82ccd1, 32f72e6, e89c8bd, 4da3743, 8d1a425 and 57071d4 retain the earlier completed phases.
-No part, trim, device card, solver rung or ngspice installation changed; nothing was pushed or merged.
+The lead requested a timing-lock pause after the current final audio run; it continues normally, and the pause is excluded from the stop audit. No part, trim, device card, solver rung or ngspice installation changed; nothing was pushed or merged.
