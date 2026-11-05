@@ -24,6 +24,26 @@
     {
       "experiment": "output-L3h-against-output-L3e-Output",
       "passes": true
+    },
+    {
+      "experiment": "output-L3q-against-output-L3e-Output",
+      "passes": true
+    },
+    {
+      "experiment": "output-L5-against-output-L3e-Output",
+      "passes": true
+    },
+    {
+      "experiment": "output-L6-against-output-L3e-Output",
+      "passes": true
+    },
+    {
+      "experiment": "output-L1-against-output-half-Output",
+      "passes": true
+    },
+    {
+      "experiment": "output-L1-against-output-chosen-control-Output",
+      "passes": true
     }
   ]
 }
