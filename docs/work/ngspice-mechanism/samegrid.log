@@ -1,0 +1,77 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: synthetic replays, control knots on the audio grid
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vp                                          15
+vn                                         -15
+audio                                -0.271528
+a                                    -0.271528
+s                                     -0.17303
+control                              -0.642042
+b                                    -0.642018
+control2                             -0.642042
+v_control2#branch                  4.69012e-06
+v_control#branch                   2.37051e-09
+v_audio#branch                     1.53964e-11
+vn#branch                            0.0014827
+vp#branch                          -0.00148739
+
+ Reference value :  2.95916e-02 Reference value :  6.19096e-02 Reference value :  9.38816e-02 Reference value :  1.25455e-01
+No. of Data Rows : 253308
+Total elapsed time (seconds) = 1.371 
+Total DRAM available = 63159.172 MB.
+DRAM currently available = 5166.934 MB.
+Maximum ngspice program size =   56.430 MB.
+Current ngspice program size =   41.160 MB.
+
+Shared ngspice pages =   10.820 MB.
+Text (code) pages =    5.996 MB.
+Stack = 0 bytes.
+Library pages =   30.691 MB.
+
+Number of lines in the deck = 20
+Netlist loading time = 0.0115178
+Subckt and Param expansion time = 0.00424762
+Netlist parsing time = 0.00415454
+
+Nominal temperature = 27
+Operating temperature = 27
+Total iterations = 506626
+Transient iterations = 506614
+Circuit Equations = 17
+Circuit original non-zeroes = 43
+Circuit fill-in non-zeroes = 0
+Circuit total non-zeroes = 0
+Transient timepoints = 253308
+Accepted timepoints = 253308
+Rejected timepoints = 0
+Total analysis time (seconds) = 1.33295
+Matrix load time = 0.374574
+Matrix synchronize time = 0
+Matrix reorder time = 6.21984E-06
+Matrix factor time = 0.0900487
+Matrix solve time = 0.0692991
+Transient analysis time = 1.3328
+Transient load time = 0.374564
+Transient sync time = 0
+Transient factor time = 0.0900464
+Transient solve time = 0.0692971
+Transient trunc time = 0.147313
+Transient iterations for the last time point = 0
+AC analysis time = 0
+AC load time = 0
+AC sync time = 0
+AC factor time = 0
+AC solve time = 0
+ngspice-47 done

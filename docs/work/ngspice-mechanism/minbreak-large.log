@@ -1,0 +1,81 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: synthetic replays on the decimal grid, minbreak 3e-6
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vp                                          15
+vn                                         -15
+audio                                -0.271528
+a                                    -0.271528
+s                                     -0.17303
+control                              -0.642042
+b                                    -0.642018
+control2                             -0.642042
+v_control2#branch                  4.69012e-06
+v_control#branch                   2.37051e-09
+v_audio#branch                     1.53964e-11
+vn#branch                            0.0014827
+vp#branch                          -0.00148739
+
+ Reference value :  3.06846e-02 Reference value :  6.28826e-02 Reference value :  9.58156e-02doAnalyses: TRAN:  Timestep too small; time = 0.12503, timestep = 6.25e-19: trouble with j2sk94-instance j_q4
+
+
+tran simulation(s) aborted
+
+No. of Data Rows : 250458
+Total elapsed time (seconds) = 2.278 
+Total DRAM available = 63159.172 MB.
+DRAM currently available = 4961.980 MB.
+Maximum ngspice program size =   55.941 MB.
+Current ngspice program size =   40.488 MB.
+
+Shared ngspice pages =   10.719 MB.
+Text (code) pages =    5.996 MB.
+Stack = 0 bytes.
+Library pages =   30.203 MB.
+
+Number of lines in the deck = 20
+Netlist loading time = 0.00352098
+Subckt and Param expansion time = 0.00212753
+Netlist parsing time = 0.00205828
+
+Nominal temperature = 27
+Operating temperature = 27
+Total iterations = 501128
+Transient iterations = 1002232
+Circuit Equations = 17
+Circuit original non-zeroes = 43
+Circuit fill-in non-zeroes = 0
+Circuit total non-zeroes = 0
+Transient timepoints = 250460
+Accepted timepoints = 250458
+Rejected timepoints = 2
+Total analysis time (seconds) = 2.26132
+Matrix load time = 0.705254
+Matrix synchronize time = 0
+Matrix reorder time = 7.32997E-06
+Matrix factor time = 0.148748
+Matrix solve time = 0.0970198
+Transient analysis time = 4.52213
+Transient load time = 1.41049
+Transient sync time = 0
+Transient factor time = 0.297491
+Transient solve time = 0.194036
+Transient trunc time = 0.205424
+Transient iterations for the last time point = 202
+AC analysis time = 0
+AC load time = 0
+AC sync time = 0
+AC factor time = 0
+AC solve time = 0
+ngspice-47 done
