@@ -1,7 +1,7 @@
 # Offline CMOS source/model review at parent 74aeb60
 
-Conclusion: cached sources justify no channel or terminal-charge correction. D74's failure stands,
-but its typical targets describe no consistent device and pin 5/9 charge is not in any data sheet.
+Conclusion: no quantitatively qualified replacement follows from the cached sources. D74 stands.
+Typical targets exceed the source precision; the sheets do not quantify pin 5/9 charge.
 Findings (citations, equations and calculations: cmos-model-review-evidence/findings.md):
 1. All four sheets match the manifest; relevant pages were read whole. Hard limits, conditions,
    polarities and the array topology (MC14007 figure 2 equals models.rs) are read correctly.
@@ -15,15 +15,15 @@ Findings (citations, equations and calculations: cmos-model-review-evidence/find
    MOS1's own RS/RD: thresholds 0 to 2.5 V with 13 to 93 ohm all fit the three MC14007 drive
    typicals. A fit, not identification.
 5. No N/P pair from those families meets the typical 10 and 15 V transfer gates (zero of 23.7
-   million pairs): drive and transfer typicals are jointly unattainable by MOS1 with sources on
-   rails. ON minima and TI typicals show the same sub-square scaling, so it is not a misprint.
+   million midpoint-beta pairs, fixed lambda and finite grid); this is not a general MOS1 proof.
+   TI typicals also show weaker scaling; ratios of separate minima cannot constrain one device.
 6. D72's 6.000033803e-12 S is six simulator gmin terms (cached mos1load.c 430-446), not leakage.
    Cin belongs to gate inputs, not pins 5/9. Switching intercepts and dynamic current imply 10 to
    147 pF that vary with direction and supply: no pad capacitor follows.
 7. At D72's frozen bias IC22's sources sit about 3.3, 0.5 and 7.2 V off their bulk rails, so the
-   card's GAMMA 0 is material; no cached source constrains body effect.
-Supported: a pin 5/9 junction to VSS and body effect exist; N and P differ. Unsupported: any value
-for junction charge, GAMMA, RS/RD, KP or VTO, and any protection change on pins 5/9.
+   card's GAMMA 0 leaves that regime unqualified; its effect size is not established.
+Supported qualitatively: terminal junctions, body effect and unequal N/P behaviour. Their values
+are not identified; D74's conditional KP/Cin fit is not a qualified full-card replacement.
 
 Next path: bench-characterize two or three real MC14007 packages (Motorola-era date codes
 preferred; a current ON part recorded separately). Minimum: (a) pins 5 and 9 capacitance against

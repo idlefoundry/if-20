@@ -69,24 +69,29 @@ Omissions and mismatches in the frozen protocol (record only; protocol unchanged
   575 of those grid points also meet the 5 V mid-swing source point. MC14069 has a narrow
   family (1.52 to 1.78 V, 70 to 79 ohm) and none meeting its mid point with RS. Three anchors
   cannot identify three parameters with no check left: this is a fit, not identification.
-- Sub-square near-rail scaling is cross-vendor, not a misprint: the MC minima (3.4/0.51 = 6.67),
-  -55 C and 125 C minima (6.56, 6.67) and the TI CD4007UB typicals (6.8/1 = 6.8) all fall below
-  11.13. A constant-mobility square law with sources on the rails cannot reproduce any of them.
+- The TI CD4007UB typical-current ratio (6.8/1 = 6.8) also falls below 11.13. That
+  supports a broader typical-model mismatch. The MC ratios of separately specified minima
+  (6.67 at 25 C, 6.56 at -55 C, 6.67 at 125 C) are not measured ratios of one device: a
+  model can exceed one minimum by more than another. They cannot establish a channel-law
+  contradiction or rule out a misprint. The frozen candidate meets all hard limits.
 - Typical transfer: for identical N and P with lambda 0, the output at 0.45 VDD reaches
   0.9 VDD only if the threshold is at least 1.043, 2.086 and 3.129 V at 5, 10 and 15 V
   (lambda 0.01: 1.082, 2.237, 3.456 V); exact 0.45/0.55 fractions need a threshold that scales
   with VDD. No pair of N and P members of the drive-fitting RS or RD families (lambda 0.01,
   grid 0.02 V by 1 ohm) meets the one-sided 10 and 15 V transfer gates (CALC: zero feasible
-  pairs of 3349 and 3539 members). The typical drive and transfer anchors together are not a
-  consistent description of any MOS1 device with rail-referenced sources, series resistance
-  included. TI CD4069UB figure 1 (min/max transfer) spans several volts of switching input at
+  pairs of 3349 and 3539 members). Each member uses the midpoint of its allowed beta
+  interval, lambda is fixed at 0.01, thresholds/resistances are on a finite grid, and RS
+  and RD families are evaluated separately. This excludes only the tested combinations,
+  not all beta values, continuous parameters, mixed RS/RD or general MOS1 networks.
+  TI CD4069UB figure 1 (min/max transfer) spans several volts of switching input at
   15 V, which is the scale of real spread around such typicals (proxy evidence).
 - Independent N/P parameters: supported qualitatively by figures 3/4 and rise/fall, not
   identified (no separate N and P table entries). Body bias: every sheet test has the source on
   its rail, so GAMMA/PHI are completely unconstrained by the cached data. Loading: the protocol
   measures forced-output currents and unloaded transfer; loading cannot explain the near-rail
   ratio. Switching: rise/fall/delay depend on N/P strength, input edge and crossover; candidate
-  timing misses follow from the channel, not from a missing capacitor.
+  asymmetric timing cannot be reproduced by the symmetric card alone. This does not
+  attribute every timing miss or the joined collapse to a unique physical cause.
 - Not concluded: that all MOS1 networks fail, that a higher-level model (MOS2/3 or BSIM) would
   be physical, or that vintage Motorola die behave like the 2014 sheet.
 
@@ -119,7 +124,9 @@ Omissions and mismatches in the frozen protocol (record only; protocol unchanged
 ## 4. Typical-anchor reproduction
 
 Exact reproduction is not physically warranted: the sheet labels typicals as indications, its
-own figures differ from its table by -24 to +30 percent at the same conditions, its switching
-typicals are formula roundings with one 50 ns table/formula conflict, and the drive and transfer
-typicals are jointly unattainable by MOS1 with series resistance. D74's verdict under its frozen
+own drawn figures differ from its table by -24 to +30 percent at the same conditions, and its
+switching typicals are formula roundings with one 50 ns table/formula conflict. Vector extraction
+measures the drawing exactly, not the underlying silicon; drafting offsets and ambiguous labels
+limit its physical precision. The finite model search supplies no general impossibility proof.
+D74's verdict under its frozen
 protocol stands as recorded; this review does not re-score it.
