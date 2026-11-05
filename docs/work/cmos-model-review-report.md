@@ -1,9 +1,7 @@
 # Offline CMOS source/model review at parent 74aeb60
 
-Conclusion: cached sources justify no channel or terminal-charge correction. D74's failure stands
-under its frozen protocol, but its typical targets do not describe one consistent device, and pin
-5/9 charge cannot be answered from data sheets. Next: one real-device measurement, below.
-
+Conclusion: cached sources justify no channel or terminal-charge correction. D74's failure stands,
+but its typical targets describe no consistent device and pin 5/9 charge is not in any data sheet.
 Findings (citations, equations and calculations: cmos-model-review-evidence/findings.md):
 1. All four sheets match the manifest; relevant pages were read whole. Hard limits, conditions,
    polarities and the array topology (MC14007 figure 2 equals models.rs) are read correctly.
@@ -24,7 +22,6 @@ Findings (citations, equations and calculations: cmos-model-review-evidence/find
    147 pF that vary with direction and supply: no pad capacitor follows.
 7. At D72's frozen bias IC22's sources sit about 3.3, 0.5 and 7.2 V off their bulk rails, so the
    card's GAMMA 0 is material; no cached source constrains body effect.
-
 Supported: a pin 5/9 junction to VSS and body effect exist; N and P differ. Unsupported: any value
 for junction charge, GAMMA, RS/RD, KP or VTO, and any protection change on pins 5/9.
 
@@ -37,7 +34,6 @@ for one N and one P. Acceptance before a candidate: parameters from (a) to (c) p
 data within unit spread (hard limits, one measured 50 pF edge, one bench transient of the isolated
 IC22 stack with pins 5/9 floating). Then a new brief for candidate and joined run, with deck-
 difference proof; a collapse still stops it. Without measurements the card stays generic.
-
 Proposed policy (owner/lead, prospective only): measured data with their spread become targets,
 hard limits stay gates, sheet typicals are reported. D74 and candidate 1 stay failed, unrescored.
 Verification: 9 offline tests pass, two reproducing retained native values; git diff --check clean.
