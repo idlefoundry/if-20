@@ -1,7 +1,9 @@
 # Convergence with uniform replay
 
-The D54 filter continuation and its common 0.25 us control offset are documented
-in [block-chain.md](block-chain.md#d54-filter-continuation-with-offset-control-knots).
+The D54 filter continuation qualifies L1 for the 0.3 s single-VCO fixture, with
+100 kHz control replay offset by 0.25 us and 1 MHz audio replay. Its ladder,
+half-step and both repeated grid proofs are documented in
+[block-chain.md](block-chain.md#d54-filter-continuation-with-offset-control-knots).
 The generated uniform-study tables below retain the historical zero-offset
 filter failures and their stop ledger. The owner accepted D47 on 2026-11-04;
 references below to its pending approval describe that earlier study.

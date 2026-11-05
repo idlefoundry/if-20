@@ -216,14 +216,64 @@ upstream generators; these results make no filter-output envelope timing claim.
 | 100/200 kHz control, fixed 1 MHz audio | 0.000111386 | 0.000007988 | -115.899006 |
 | 1/2 MHz audio, fixed 100 kHz control | 0.004413711 | 0.000791041 | -72.654600 |
 
-L1 passes its own 1 us half step, with worst period error 0.000000000 ppm,
-harmonic error 0.000000000 dB and residual -197.140586 dB. Its chosen-setting
-control-grid proof also passes, with worst period error 0.002929900 ppm,
-harmonic error 0.000070742 dB and residual -100.279326 dB. The final audio-grid
-proof is in progress; no final setting is qualified yet. These results cover the 0.3 s single-VCO fixture, not the whole
-1.570014 s default note. Exact commands, full logs, hashes, and separate child
-CPU and wall counters are in `docs/work/filters-l3-evidence/offset`, with a compact
-[worker report](../work/filters-l3-report.md). This continuation uses
-`cargo run -p ms20-lab --example filters_l3` and the evidence directory's
-`study.py`; the generic `block-chain-uniform` command still uses the historical
-zero-offset replay by default.
+### Chosen filter setting and its scope
+
+L1 is the first passing independent candidate. It is qualified for this 0.3 s
+single-VCO fixture at Gear order 2, reltol 1e-3, trtol 7 and a 2 us maximum
+step, with 100 kHz control replay offset by 0.25 us and 1 MHz audio replay.
+It passes L3e, its own 1 us half step, and both grid proofs repeated at L1.
+The following rounded values are the worst across both filter outputs; every
+comparison passes D40 and the owner-accepted D47 residual target.
+
+| L1 proof | Worst period error, ppm | Worst harmonic error, dB | Worst residual, dB |
+| --- | --- | --- | --- |
+| Against L3e | 0.002677364 | 0.000689591 | -86.970032 |
+| Own 1 us half step | 0.000000000 | 0.000000000 | -197.140586 |
+| 100/200 kHz control, fixed 1 MHz audio | 0.002929900 | 0.000070742 | -100.279326 |
+| 1/2 MHz audio, fixed 100 kHz control | 0.002464570 | 0.001099013 | -72.056250 |
+
+All twelve offset runs finish 0.3 s. Revalidation checks complete finite native
+vectors, saved steps, rails, full logs and exact deck and raw hashes. Filters
+have no independent startup guard; this proof does not add one. The steady
+comparison window is stated above. This is a proof over the fixture window,
+not the whole 1.570014 s default note or every patch. D54 sets aside both the
+prepared 240 ms fallback comparison and the whole-note experiment; neither ran.
+The completed original zero-offset L3 audio pair is retained separately.
+
+### Run records and CPU time
+
+The following child CPU counters use wait4 user plus system time, including the
+wrapper and slot admission. Wall time includes admission and parsing. Ngspice's
+separate total-analysis counter is retained without calling it CPU time.
+
+| Offset case | Child CPU, s | Wall, s | Saved points |
+| --- | --- | --- | --- |
+| cure-L3q | 393.959560 | 1912.541446 | 1,659,231 |
+| L3e | 508.889841 | 2232.640286 | 2,197,717 |
+| preliminary-control-200k | 586.603438 | 2258.866884 | 2,287,700 |
+| preliminary-audio-2MHz | 1209.587691 | 3706.831529 | 3,129,409 |
+| L1 | 384.986729 | 955.361750 | 1,650,390 |
+| L3 | 388.097763 | 1414.647714 | 1,659,218 |
+| L3h | 374.520654 | 813.844082 | 1,659,218 |
+| L5 | 391.270723 | 1164.831815 | 1,674,560 |
+| L6 | 306.041785 | 410.503454 | 1,707,482 |
+| half-L1 | 324.663120 | 395.780175 | 1,650,390 |
+| chosen-control-200k | 390.003612 | 457.846248 | 1,800,348 |
+| chosen-audio-2MHz | 856.110620 | 947.085455 | 3,120,010 |
+
+The [compact result index](../work/filters-l3-evidence/offset/results.json)
+contains every solver, rate, offset, knot separation, deck hash, raw hash, log
+hash and run-record path. Full logs, exact commands and individual harmonic
+arrays are beside it. Dense decks, raw files and exact copies of both native
+input caches remain in ignored local caches. The
+[worker report](../work/filters-l3-report.md) records checks, commits and the
+lead-requested timing-lock pause. The final audio run finished normally; only
+no-lock measurement and reporting followed it. No further simulation or work
+that takes the timing lock starts until the lead sends `lock free`.
+
+This continuation uses `cargo run -p ms20-lab --example filters_l3` and the
+evidence directory's `study.py`; the generic `block-chain-uniform` command
+still uses the historical zero-offset replay by default. No part, trim, device
+card, solver rung or ngspice installation changed. The output stage and remaining
+VCA cuts are the next task. `CUTS_VALIDATED` remains false, and no whole-chain
+reference or whole-note export is qualified.

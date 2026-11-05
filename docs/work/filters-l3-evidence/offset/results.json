@@ -1,0 +1,326 @@
+{
+  "machine": "omarchy",
+  "ngspice": "ngspice-47",
+  "scope": "The 0.3 s single-VCO filter fixture only. No whole default note, output stage, remaining VCA cuts or full-chain reference is qualified.",
+  "chosen_rung": "L1",
+  "chosen_solver": {
+    "method": "Gear",
+    "reltol": 0.001,
+    "trtol": 7.0,
+    "maximum_step_seconds": 2e-06
+  },
+  "control_hz": 100000,
+  "audio_hz": 1000000,
+  "control_offset_seconds": 2.5e-07,
+  "targets": {
+    "period_ppm": 58.0,
+    "harmonic_db": 0.1,
+    "vco_residual_db": -55.0
+  },
+  "chosen_proofs": {
+    "L1-against-L3e": {
+      "record": "L1-against-L3e.json",
+      "worst_period_error_ppm": 0.0026773642192168268,
+      "worst_harmonic_error_db": 0.0006895908961723762,
+      "worst_residual_db": -86.9700324063173,
+      "passes_both_outputs": true
+    },
+    "L1-against-half-L1": {
+      "record": "L1-against-half-L1.json",
+      "worst_period_error_ppm": 0.0,
+      "worst_harmonic_error_db": 0.0,
+      "worst_residual_db": -197.14058588971145,
+      "passes_both_outputs": true
+    },
+    "L1-against-chosen-control-200k": {
+      "record": "L1-against-chosen-control-200k.json",
+      "worst_period_error_ppm": 0.0029298995452009535,
+      "worst_harmonic_error_db": 7.074217482738732e-05,
+      "worst_residual_db": -100.27932588582362,
+      "passes_both_outputs": true
+    },
+    "L1-against-chosen-audio-2MHz": {
+      "record": "L1-against-chosen-audio-2MHz.json",
+      "worst_period_error_ppm": 0.0024645703255998797,
+      "worst_harmonic_error_db": 0.0010990127451293574,
+      "worst_residual_db": -72.05624998900001,
+      "passes_both_outputs": true
+    }
+  },
+  "runs": [
+    {
+      "case": "cure-L3q",
+      "rung": "L3q",
+      "solver": {
+        "method": "Gear",
+        "reltol": 0.0001,
+        "trtol": 1.0,
+        "maximum_step_seconds": 5e-07
+      },
+      "control_hz": 100000.0,
+      "audio_hz": 1000000.0,
+      "control_offset_seconds": 2.5e-07,
+      "minimum_written_knot_separation_seconds": 2.4999999997943334e-07,
+      "points": 1659231,
+      "reached_seconds": 0.3,
+      "child_cpu_seconds": 393.95956,
+      "wall_seconds": 1912.5414456019644,
+      "executable_deck_sha256": "f664ddfb95c0fbf8b85df76de26dacef3f207613cd798fc3f17ae5023354d006",
+      "raw_sha256": "43459ed1b5d2aa960ae0158d07ddbe062f9477903ac5345b2e72b544e8335d63",
+      "log_sha256": "ef8716ffb94f215cf8f355bfa728db9d753c2e99df4c3d0f013a24125761d3ce",
+      "record": "cure-L3q.json"
+    },
+    {
+      "case": "L3e",
+      "rung": "L3e",
+      "solver": {
+        "method": "Gear",
+        "reltol": 0.0001,
+        "trtol": 1.0,
+        "maximum_step_seconds": 2.5e-07
+      },
+      "control_hz": 100000.0,
+      "audio_hz": 1000000.0,
+      "control_offset_seconds": 2.5e-07,
+      "minimum_written_knot_separation_seconds": 2.4999999997943334e-07,
+      "points": 2197717,
+      "reached_seconds": 0.3,
+      "child_cpu_seconds": 508.889841,
+      "wall_seconds": 2232.6402863760013,
+      "executable_deck_sha256": "26e6d2ed257934565f9bf37faeabe5fed0d19dc235e377c7506ffc6b53e1eef5",
+      "raw_sha256": "b6c474f3fd9fc1fd85719de08e9e94ba068462b1455f966b49237c09a1e5a8fd",
+      "log_sha256": "97fef014d16d0acb680fffee447b48988a7fab1081fbb7b8819940c14a654996",
+      "record": "L3e.json"
+    },
+    {
+      "case": "preliminary-control-200k",
+      "rung": "L3e",
+      "solver": {
+        "method": "Gear",
+        "reltol": 0.0001,
+        "trtol": 1.0,
+        "maximum_step_seconds": 2.5e-07
+      },
+      "control_hz": 200000.0,
+      "audio_hz": 1000000.0,
+      "control_offset_seconds": 2.5e-07,
+      "minimum_written_knot_separation_seconds": 2.4999999997943334e-07,
+      "points": 2287700,
+      "reached_seconds": 0.3,
+      "child_cpu_seconds": 586.603438,
+      "wall_seconds": 2258.8668835000135,
+      "executable_deck_sha256": "d8151fba80afe8a38b0e97f5c7fa808db83086132a5bcefd289854b860e14b0d",
+      "raw_sha256": "04fd1b83fdd89751ba9ef7a5dbdce9b92eea944a5000330b0e19385c7c2f48bb",
+      "log_sha256": "e76c93550c5fa659cc5e76466a578627728e1f5981af435ac751ff96a67bc0b4",
+      "record": "preliminary-control-200k.json"
+    },
+    {
+      "case": "preliminary-audio-2MHz",
+      "rung": "L3e",
+      "solver": {
+        "method": "Gear",
+        "reltol": 0.0001,
+        "trtol": 1.0,
+        "maximum_step_seconds": 2.5e-07
+      },
+      "control_hz": 100000.0,
+      "audio_hz": 2000000.0,
+      "control_offset_seconds": 2.5e-07,
+      "minimum_written_knot_separation_seconds": 2.4999999997943334e-07,
+      "points": 3129409,
+      "reached_seconds": 0.3,
+      "child_cpu_seconds": 1209.5876910000002,
+      "wall_seconds": 3706.83152869693,
+      "executable_deck_sha256": "b6ec3d32febf586ae9f06c0c3619e4d61bbf6b5d13c0ec85e0d1164af6e14c59",
+      "raw_sha256": "80361a152a3c7329daa753170402e3e0ca25fa3ba976321cf67c3eb09fef0627",
+      "log_sha256": "cd945ac7d1627bc43ae326d747151e2705bd16f9b40219c356c41848a2faf2a2",
+      "record": "preliminary-audio-2MHz.json"
+    },
+    {
+      "case": "L1",
+      "rung": "L1",
+      "solver": {
+        "method": "Gear",
+        "reltol": 0.001,
+        "trtol": 7.0,
+        "maximum_step_seconds": 2e-06
+      },
+      "control_hz": 100000.0,
+      "audio_hz": 1000000.0,
+      "control_offset_seconds": 2.5e-07,
+      "minimum_written_knot_separation_seconds": 2.4999999997943334e-07,
+      "points": 1650390,
+      "reached_seconds": 0.3,
+      "child_cpu_seconds": 384.986729,
+      "wall_seconds": 955.3617496429943,
+      "executable_deck_sha256": "4f4a00a7ef73582653a6092b2706a6bbb2cb88a34b4c01b3f8c880142c42dc4f",
+      "raw_sha256": "9b80ae5648c0936c29aba6ad67fe2d05d24cc6d876fcca926e618d6c78c3c7b5",
+      "log_sha256": "7fc0ea139085eefa29bd21536cae34d6fedb1144afdc1f78849f6a84f21a5b7d",
+      "record": "L1.json"
+    },
+    {
+      "case": "L3",
+      "rung": "L3",
+      "solver": {
+        "method": "Gear",
+        "reltol": 0.0001,
+        "trtol": 1.0,
+        "maximum_step_seconds": 2e-06
+      },
+      "control_hz": 100000.0,
+      "audio_hz": 1000000.0,
+      "control_offset_seconds": 2.5e-07,
+      "minimum_written_knot_separation_seconds": 2.4999999997943334e-07,
+      "points": 1659218,
+      "reached_seconds": 0.3,
+      "child_cpu_seconds": 388.097763,
+      "wall_seconds": 1414.6477139198687,
+      "executable_deck_sha256": "c54db5c019eed1bfbf8fb4861f3921b3e532dad8f22ea68b3538bc19594ca1b0",
+      "raw_sha256": "db00e08467600ad15fff41e5741e4ea8bb631615f5ca98b355fc77c7b1b265d1",
+      "log_sha256": "31ea48f90d5812871ed8aa56e1a9960a64831129a6b3d5bb030b8c5993b1e898",
+      "record": "L3.json"
+    },
+    {
+      "case": "L3h",
+      "rung": "L3h",
+      "solver": {
+        "method": "Gear",
+        "reltol": 0.0001,
+        "trtol": 1.0,
+        "maximum_step_seconds": 1e-06
+      },
+      "control_hz": 100000.0,
+      "audio_hz": 1000000.0,
+      "control_offset_seconds": 2.5e-07,
+      "minimum_written_knot_separation_seconds": 2.4999999997943334e-07,
+      "points": 1659218,
+      "reached_seconds": 0.3,
+      "child_cpu_seconds": 374.520654,
+      "wall_seconds": 813.8440821159165,
+      "executable_deck_sha256": "7e70af1f4aab43f99513673858d9167b64f69d61f41305f22a4030a0fe179f12",
+      "raw_sha256": "eb0c1292fa09c7b21fc0e801944b1a83a2aa6eb225ac6819e00d9c087398c714",
+      "log_sha256": "b086de526a51a5d8b6e3d42d90107b3b4d687026dc3c278936e31712fe5e29a6",
+      "record": "L3h.json"
+    },
+    {
+      "case": "L5",
+      "rung": "L5",
+      "solver": {
+        "method": "Gear",
+        "reltol": 1e-05,
+        "trtol": 1.0,
+        "maximum_step_seconds": 5e-07
+      },
+      "control_hz": 100000.0,
+      "audio_hz": 1000000.0,
+      "control_offset_seconds": 2.5e-07,
+      "minimum_written_knot_separation_seconds": 2.4999999997943334e-07,
+      "points": 1674560,
+      "reached_seconds": 0.3,
+      "child_cpu_seconds": 391.27072300000003,
+      "wall_seconds": 1164.8318149400875,
+      "executable_deck_sha256": "c8d89321a922e8cab1f39aca36288878f5c0ec7d59baf53812ef777c8510c1c3",
+      "raw_sha256": "f5c356f1d45e62b2a403ece97a329677a82ba110bad4cc8b9fead36dddad9e85",
+      "log_sha256": "8f6b338fa163d5c837c3cd43f528cbe1b786f4cdb1b3888100a954de567fd103",
+      "record": "L5.json"
+    },
+    {
+      "case": "L6",
+      "rung": "L6",
+      "solver": {
+        "method": "Gear",
+        "reltol": 1e-06,
+        "trtol": 1.0,
+        "maximum_step_seconds": 5e-07
+      },
+      "control_hz": 100000.0,
+      "audio_hz": 1000000.0,
+      "control_offset_seconds": 2.5e-07,
+      "minimum_written_knot_separation_seconds": 2.4999999997943334e-07,
+      "points": 1707482,
+      "reached_seconds": 0.3,
+      "child_cpu_seconds": 306.04178499999995,
+      "wall_seconds": 410.5034539231565,
+      "executable_deck_sha256": "3d664953dce66339da452a4d115125f36c78f66dca29a43f2db3c858ec37d464",
+      "raw_sha256": "7bf0f9ae236bd4c308e03735ed4091741c6107a463cbe886d2ec8fbc7690d79b",
+      "log_sha256": "3eef25f91beee12ee4200a0efb420bf90ab61f4ce9ab2f8439379d7084feaf54",
+      "record": "L6.json"
+    },
+    {
+      "case": "half-L1",
+      "rung": "L1-half",
+      "solver": {
+        "method": "Gear",
+        "reltol": 0.001,
+        "trtol": 7.0,
+        "maximum_step_seconds": 1e-06
+      },
+      "control_hz": 100000.0,
+      "audio_hz": 1000000.0,
+      "control_offset_seconds": 2.5e-07,
+      "minimum_written_knot_separation_seconds": 2.4999999997943334e-07,
+      "points": 1650390,
+      "reached_seconds": 0.3,
+      "child_cpu_seconds": 324.66312,
+      "wall_seconds": 395.78017499600537,
+      "executable_deck_sha256": "6748cc74719e0277b1b07b7211a383ddf7f1abe2429a3aa55b20f7d6feab9670",
+      "raw_sha256": "09ccb810c56295d4f02821ed681cec5caa1db2229476f718b454f0b4ab728959",
+      "log_sha256": "468e77283787b1dee80786c136b09f700ae6a4ea7b96117825ba951000266414",
+      "record": "half-L1.json"
+    },
+    {
+      "case": "chosen-control-200k",
+      "rung": "L1",
+      "solver": {
+        "method": "Gear",
+        "reltol": 0.001,
+        "trtol": 7.0,
+        "maximum_step_seconds": 2e-06
+      },
+      "control_hz": 200000.0,
+      "audio_hz": 1000000.0,
+      "control_offset_seconds": 2.5e-07,
+      "minimum_written_knot_separation_seconds": 2.4999999997943334e-07,
+      "points": 1800348,
+      "reached_seconds": 0.3,
+      "child_cpu_seconds": 390.00361200000003,
+      "wall_seconds": 457.8462483289186,
+      "executable_deck_sha256": "64731faa4106d375daa3bc2fb4ff76223d957ae4a1e541f753995d85f55a22bd",
+      "raw_sha256": "28e0fb7c95579747c0482d51b996d261a7818dcb032c8627e85eced193531915",
+      "log_sha256": "ec4e08bff7331fc5469a894ff901e76dc1b8155325b75465024bd7e0ea626ece",
+      "record": "chosen-control-200k.json"
+    },
+    {
+      "case": "chosen-audio-2MHz",
+      "rung": "L1",
+      "solver": {
+        "method": "Gear",
+        "reltol": 0.001,
+        "trtol": 7.0,
+        "maximum_step_seconds": 2e-06
+      },
+      "control_hz": 100000.0,
+      "audio_hz": 2000000.0,
+      "control_offset_seconds": 2.5e-07,
+      "minimum_written_knot_separation_seconds": 2.4999999997943334e-07,
+      "points": 3120010,
+      "reached_seconds": 0.3,
+      "child_cpu_seconds": 856.1106199999999,
+      "wall_seconds": 947.0854548159987,
+      "executable_deck_sha256": "fd4eab9fe1a17991012484732dfd1a9dc7534efa26e1cbf479a7557d1b704079",
+      "raw_sha256": "9682bc9e442ab26fa1cbdf584d5c4f7cb0b9c8f8bbd358dae7f33133a6fda811",
+      "log_sha256": "1d0be55c8d8593cd98c298d01f7d286e73edc45142ed4e15515cfea02a57f706",
+      "record": "chosen-audio-2MHz.json"
+    }
+  ],
+  "total_child_cpu_seconds": 6114.735536,
+  "total_wall_seconds_including_admission": 16670.780836857855,
+  "cpu_basis": "wait4 cumulative child CPU for each simulation, including wrapper and slot admission; preparation, validation and measurement are separate commands.",
+  "control_offset_rule": "A common 0.25 us in every pair member, rung and half step.",
+  "fixed_input_audit": "pair-input-audit.json",
+  "pause": "lead-requested-pause.json",
+  "implementation_commit": "404ad4850381eed0715506f72403db4d22949836",
+  "phase_source_commits": {
+    "B": "a4644d80728eda2a5ce3fa05869d9c57bc2d276f"
+  }
+}

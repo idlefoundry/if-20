@@ -61,3 +61,11 @@ The private cache/retained-inputs directory also keeps exact copies of both nati
 input caches and the original D49 L3q deck. retained-input-copies.json records their
 original and copied paths and hashes. The copied study preserves the original
 record and cache-directory layout for the preparation example's STUDY argument.
+
+results.json indexes all twelve completed offset runs and the four passing L1
+proofs. L1 is qualified only for the 0.3 s single-VCO filter fixture. The lead
+requested a timing-lock pause after the final audio run; that run finished
+normally, and only no-lock measurements and reporting followed. No further
+simulation or timing-lock work starts until an explicit lock free instruction.
+The requested pause is recorded in lead-requested-pause.json and is excluded
+from the experiment stop audit.

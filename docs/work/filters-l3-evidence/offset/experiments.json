@@ -36,6 +36,10 @@
     {
       "experiment": "comparison:L1-against-chosen-control-200k",
       "passes": true
+    },
+    {
+      "experiment": "comparison:L1-against-chosen-audio-2MHz",
+      "passes": true
     }
   ],
   "reset_reason": "D54 identifies the old breakpoint mechanism; the new audit starts with A."
