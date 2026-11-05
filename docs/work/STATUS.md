@@ -30,7 +30,7 @@ Updated 2026-11-05.
 | dyadic-grid (`docs/work/dyadic-grid.md`) | `w/dyadic-grid` (from `w/filter-time`, not merged) | `~/.t3/worktrees/ms20-circuit/t3-c5fa5f7a` | (done) | see below | Done: dyadic L3q collapsed at 180.29 ms, naming the high-pass Q4 (D52) |
 | ngspice-mechanism (`docs/work/ngspice-mechanism.md`) | `w/ngspice-mechanism` (from `main`, not merged) | T3 delegate worktree | (done) | see below | Done: the mechanism in ngspice's PWL breakpoint arithmetic, predicted to the bit by an emulator and reproduced by synthetic decks (D54) |
 | filters-l3 (`docs/work/filters-l3.md`) | `w/filters-l3` (merged locally) | `~/.t3/worktrees/ms20-circuit/t3-ea8c8df4` | (done) | see below | Done: the cure holds; the filters qualify at L1 on the 0.3 s fixture (D56) |
-| chain-note (`docs/work/chain-note.md`) | `w/chain-note` (from `main`) | T3 delegate worktree | (T3 task) | see below | Started 2026-11-04 22:05: L1's half step at 0.5 us, the output group, the default note as a chain on D55's trims, the chain against the whole voice at L1, the note's WAV (the first preview) |
+| chain-note (`docs/work/chain-note.md`) | `w/chain-note` (merged through `c5dcec1`) | `~/.t3/worktrees/ms20-circuit/t3-fb85af63` | (done; stopped per brief) | see below | Reviewed 2026-11-05: filter 0.5 us refinement passes; output qualifies at L1 with active refinement and both grids. Default-note control L1 and oscillators L3 complete. Required all-L1 VCO-period comparison fails; startup states and reset jitter prevent attributing it to an electrical cut. Filter run intentionally stopped, no complete chain or WAV (D58). |
 | calibration (`docs/work/calibration.md`) | `w/calibration` (merged) | `~/Code/ms20-circuit-w-calibration` | (done) | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | Superseded by calibration-2 (D48) |
 
 T3 delegate tasks (2026-11-04, Codex GPT-6.1 Sol, extra high, each in its own T3 worktree):
@@ -56,6 +56,10 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Accepted
 
+- `w/chain-note` through `c5dcec1`, reviewed and merged 2026-11-05: the filter
+  refinement and output qualification pass (D58). The default-note comparison failed,
+  and no preview WAV was produced. Retained source and check-log hashes match; the worker's
+  workspace log confirms 168 passed, one ignored and three authorized patch exclusions.
 - `w/calibration-2` completion through `7efbca8`, reviewed and merged 2026-11-05: D55's
   pitch calibration now has its passing adopted-Factory re-derivation and stored scale checks
   (D57). This completion adds records only; code and trims were already merged. Filter
@@ -95,6 +99,12 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
   its note (320 CPU s per second), D28 to D31; `w/jfet` (merged 05:31): D32.
 
 ## Next
+
+- **Preview blocked (D58):** the all-L1 comparison does not isolate electrical-cut error
+  because both oscillator start guards fail and initial control states differ. Review a
+  comparison that separates those effects before authorizing another native experiment.
+  The chain-note task has stopped; no render is running for that task. Its cache remains
+  in `~/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/cache`.
 
 - **Merged and pushed** (2026-11-04 22:00): `w/filters-l3` (with `w/block-chain`,
   `w/korg35-devices`, `w/filter-time`, `w/dyadic-grid`), `w/calibration-2` and
