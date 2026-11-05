@@ -30,6 +30,7 @@ Updated 2026-11-05.
 | dyadic-grid (`docs/work/dyadic-grid.md`) | `w/dyadic-grid` (from `w/filter-time`, not merged) | `~/.t3/worktrees/ms20-circuit/t3-c5fa5f7a` | (done) | see below | Done: dyadic L3q collapsed at 180.29 ms, naming the high-pass Q4 (D52) |
 | ngspice-mechanism (`docs/work/ngspice-mechanism.md`) | `w/ngspice-mechanism` (from `main`, not merged) | T3 delegate worktree | (done) | see below | Done: the mechanism in ngspice's PWL breakpoint arithmetic, predicted to the bit by an emulator and reproduced by synthetic decks (D54) |
 | filters-l3 (`docs/work/filters-l3.md`) | `w/filters-l3` (merged locally) | `~/.t3/worktrees/ms20-circuit/t3-ea8c8df4` | (done) | see below | Done: the cure holds; the filters qualify at L1 on the 0.3 s fixture (D56) |
+| chain-comparison (`docs/work/chain-comparison.md`) | T3 checkout branch | T3 worktree | (starting) | see below | Authorized 2026-11-05 (D59): audit the startup mismatch and isolate input history from L1 reset timing; at most four diagnostic runs. No render in this task. |
 | chain-note (`docs/work/chain-note.md`) | `w/chain-note` (merged through `c5dcec1`) | `~/.t3/worktrees/ms20-circuit/t3-fb85af63` | (done; stopped per brief) | see below | Reviewed 2026-11-05: filter 0.5 us refinement passes; output qualifies at L1 with active refinement and both grids. Default-note control L1 and oscillators L3 complete. Required all-L1 VCO-period comparison fails; startup states and reset jitter prevent attributing it to an electrical cut. Filter run intentionally stopped, no complete chain or WAV (D58). |
 | calibration (`docs/work/calibration.md`) | `w/calibration` (merged) | `~/Code/ms20-circuit-w-calibration` | (done) | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | Superseded by calibration-2 (D48) |
 
@@ -99,6 +100,10 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
   its note (320 CPU s per second), D28 to D31; `w/jfet` (merged 05:31): D32.
 
 ## Next
+
+- **Comparison continuation authorized (D59):** `docs/work/chain-comparison.md` audits
+  the existing traces and permits a bounded paired diagnostic at L1 and existing L3.
+  The lead reviews it before the full note and WAV resume.
 
 - **Preview blocked (D58):** the all-L1 comparison does not isolate electrical-cut error
   because both oscillator start guards fail and initial control states differ. Review a
