@@ -1,0 +1,520 @@
+--- a/src/spicelib/analysis/dctran.c
++++ b/src/spicelib/analysis/dctran.c
+@@ -371,6 +371,12 @@
+     }
+     /* end LTRA code addition */
+ 
++
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=accepted time=%a delta=%a order=%d mode=%d accepted=%d\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, ckt->CKTstat->STATaccepted);
++    }
++/* MS20 OBSERVATION END */
+     error = CKTaccept(ckt);
+     /* check if current breakpoint is outdated; if so, clear */
+     if (ckt->CKTtime > ckt->CKTbreaks[0])
+@@ -678,9 +684,21 @@
+ #endif
+         olddelta=ckt->CKTdelta;
+         /* time abort? */
++
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=attempt-start time=%a delta=%a order=%d mode=%d\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode);
++    }
++/* MS20 OBSERVATION END */
+         ckt->CKTtime += ckt->CKTdelta;
+         ckt->CKTdeltaOld[0]=ckt->CKTdelta;
+         NIcomCof(ckt);
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=attempt-coefficients time=%a delta=%a order=%d mode=%d method=%d a0=%a a1=%a a2=%a a3=%a a4=%a a5=%a a6=%a h0=%a h1=%a h2=%a\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, ckt->CKTintegrateMethod, ckt->CKTag[0], ckt->CKTag[1], ckt->CKTag[2], ckt->CKTag[3], ckt->CKTag[4], ckt->CKTag[5], ckt->CKTag[6], ckt->CKTdeltaOld[0], ckt->CKTdeltaOld[1], ckt->CKTdeltaOld[2]);
++    }
++/* MS20 OBSERVATION END */
++
+ #ifdef PREDICTOR
+         error = NIpred(ckt);
+ #endif /* PREDICTOR */
+@@ -707,6 +725,12 @@
+ #endif
+         /* Central solver step */
+         converged = NIiter(ckt,ckt->CKTtranMaxIter);
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=newton-return time=%a delta=%a order=%d mode=%d code=%d noncon=%d device=%s node=%d\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, converged, ckt->CKTnoncon, ckt->CKTtroubleElt ? ckt->CKTtroubleElt->GENname : "none", ckt->CKTtroubleNode);
++    }
++/* MS20 OBSERVATION END */
++
+ 
+         ckt->CKTstat->STATtimePts ++;
+         ckt->CKTmode = (ckt->CKTmode&MODEUIC)|MODETRAN | MODEINITPRED;
+@@ -723,6 +747,12 @@
+ 
+         /* If no convergence in Central solver step */
+         if(converged != 0) {
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=reject-newton time=%a delta=%a order=%d mode=%d code=%d\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, converged);
++    }
++/* MS20 OBSERVATION END */
++
+ 
+ #ifndef SHARED_MODULE
+             ckt->CKTtime = ckt->CKTtime -ckt->CKTdelta;
+@@ -749,6 +779,12 @@
+                - new delta by difference between by retracted time and breakpoint */
+ 
+         past_breakpoint:
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=reject-breakpoint time=%a delta=%a order=%d mode=%d breakpoint=%a\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, g_mif_info.breakpoint.current);
++    }
++/* MS20 OBSERVATION END */
++
+             ckt->CKTsaveDelta = ckt->CKTdelta;
+             ckt->CKTtime -= ckt->CKTdelta;
+             ckt->CKTdelta = g_mif_info.breakpoint.current - ckt->CKTtime;
+@@ -794,6 +830,12 @@
+             /* Scan through all devices, estimate the truncation error,
+                and reduce the time step, if necessary.*/
+             error = CKTtrunc(ckt,&newdelta);
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=trunc-result time=%a delta=%a order=%d mode=%d proposed=%a code=%d\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, newdelta, error);
++    }
++/* MS20 OBSERVATION END */
++
+             if(error) {
+                 UPDATE_STATS(DOING_TRAN);
+                 return(error);
+@@ -877,6 +919,12 @@
+                 goto chkStep;  /* line 987 */
+ #endif
+             } else {
++
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=reject-truncation time=%a delta=%a order=%d mode=%d proposed=%a\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, newdelta);
++    }
++/* MS20 OBSERVATION END */
+                 /* not (newdelta > .9 * ckt->CKTdelta): reject the step
+                 - redo the time
+                 - apply the new (reduced) delta */
+--- a/src/maths/ni/niiter.c
++++ b/src/maths/ni/niiter.c
+@@ -69,6 +69,12 @@
+     for (;;) {
+ 
+         ckt->CKTnoncon = 0;
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=iteration-start time=%a delta=%a order=%d mode=%d iteration=%d\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, iterno + 1);
++    }
++/* MS20 OBSERVATION END */
++
+ 
+ #ifdef NEWPRED
+         if (!(ckt->CKTmode & MODEINITPRED))
+@@ -79,6 +85,12 @@
+             /* printf("loaded, noncon is %d\n", ckt->CKTnoncon); */
+             /* fflush(stdout); */
+             iterno++;
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=iteration-loaded time=%a delta=%a order=%d mode=%d iteration=%d noncon=%d code=%d\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, iterno, ckt->CKTnoncon, error);
++    }
++/* MS20 OBSERVATION END */
++
+             if (error) {
+                 ckt->CKTstat->STATnumIter += iterno;
+ #ifdef STEPDEBUG
+@@ -269,6 +281,12 @@
+             ckt->CKTrhsOld[0] = 0;
+ 
+             if (iterno > maxIter) {
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=iteration-limit time=%a delta=%a order=%d mode=%d iteration=%d limit=%d\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, iterno, maxIter);
++    }
++/* MS20 OBSERVATION END */
++
+                 ckt->CKTstat->STATnumIter += iterno;
+                 /* we don't use this info during transient analysis */
+                 if (ckt->CKTcurrentAnalysis != DOING_TRAN) {
+@@ -289,6 +307,12 @@
+             else
+                 ckt->CKTnoncon = 1;
+ 
++
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=iteration-tested time=%a delta=%a order=%d mode=%d iteration=%d noncon=%d\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, iterno, ckt->CKTnoncon);
++    }
++/* MS20 OBSERVATION END */
+ #ifdef STEPDEBUG
+             printf("noncon is %d\n", ckt->CKTnoncon);
+ #endif
+--- a/src/spicelib/analysis/cktload.c
++++ b/src/spicelib/analysis/cktload.c
+@@ -73,6 +73,12 @@
+             td0 = SPfrontEnd->IFseconds();
+ #endif
+             error = DEVices[i]->DEVload (ckt->CKThead[i], ckt);
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (ckt->CKTnoncon || error)) {
++        fprintf(stderr, "MS20OBS kind=load-type time=%a delta=%a order=%d mode=%d type=%s noncon=%d device=%s code=%d\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, DEVices[i]->DEVpublic.name, ckt->CKTnoncon, ckt->CKTtroubleElt ? ckt->CKTtroubleElt->GENname : "none", error);
++    }
++/* MS20 OBSERVATION END */
++
+ #ifdef PER_DEVICE_STATS
+             ckt->CKTstat->devTimes[i] += SPfrontEnd->IFseconds() - td0;
+             ckt->CKTstat->devCounts[i]++;
+--- a/src/maths/ni/niconv.c
++++ b/src/maths/ni/niconv.c
+@@ -42,6 +42,12 @@
+         new =  ckt->CKTrhs [i] ;
+         old =  ckt->CKTrhsOld [i] ;
+         if (isnan(new)) {
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=node-nan time=%a delta=%a order=%d mode=%d node=%s\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, node->name);
++    }
++/* MS20 OBSERVATION END */
++
+             if (ft_ngdebug && nancount < 10) {
+                 fprintf(stderr, "Warning: non-convergence, node %s is nan\n", CKTnodName(ckt, i));
+                 nancount++;
+@@ -56,6 +62,12 @@
+             tol =  ckt->CKTreltol * (MAX(fabs(old),fabs(new))) +
+                     ckt->CKTvoltTol;
+             if (fabs(new-old) >tol ) {
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=node-convergence time=%a delta=%a order=%d mode=%d node=%s new=%a old=%a tol=%a\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, node->name, new, old, tol);
++    }
++/* MS20 OBSERVATION END */
++
+ #ifdef STEPDEBUG
+                 printf(" non-convergence at node (type=3) %s (fabs(new-old)>tol --> fabs(%g-%g)>%g)\n",CKTnodName(ckt,i),new,old,tol);
+                 printf("    reltol: %g    voltTol: %g   (tol=reltol*(MAX(fabs(old),fabs(new))) + voltTol)\n",ckt->CKTreltol,ckt->CKTvoltTol);
+@@ -68,6 +80,12 @@
+             tol =  ckt->CKTreltol * (MAX(fabs(old),fabs(new))) +
+                     ckt->CKTabstol;
+             if (fabs(new-old) >tol ) {
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=node-convergence time=%a delta=%a order=%d mode=%d node=%s new=%a old=%a tol=%a\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, node->name, new, old, tol);
++    }
++/* MS20 OBSERVATION END */
++
+ #ifdef STEPDEBUG
+                 printf(" non-convergence at node (type=%d) %s (fabs(new-old)>tol --> fabs(%g-%g)>%g)\n",node->type,CKTnodName(ckt,i),new,old,tol);
+                 printf("    reltol: %g    abstol: %g   (tol=reltol*(MAX(fabs(old),fabs(new))) + abstol)\n",ckt->CKTreltol,ckt->CKTabstol);
+--- a/src/spicelib/analysis/cktop.c
++++ b/src/spicelib/analysis/cktop.c
+@@ -131,6 +131,12 @@
+ 
+         if (DEVices[i] && DEVices[i]->DEVconvTest && ckt->CKThead[i]) {
+             int error = DEVices[i]->DEVconvTest (ckt->CKThead[i], ckt);
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (ckt->CKTnoncon || error)) {
++        fprintf(stderr, "MS20OBS kind=device-convergence-type time=%a delta=%a order=%d mode=%d type=%s noncon=%d code=%d\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, DEVices[i]->DEVpublic.name, ckt->CKTnoncon, error);
++    }
++/* MS20 OBSERVATION END */
++
+             if (error)
+                 return error;
+         }
+--- a/src/spicelib/devices/jfet/jfetload.c
++++ b/src/spicelib/devices/jfet/jfetload.c
+@@ -206,6 +206,12 @@
+                 /*
+                  *  limit nonlinear branch voltages 
+                  */
++
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=jfet-unlimited time=%a delta=%a order=%d mode=%d device=%s vgs=%a vgd=%a old-vgs=%a old-vgd=%a\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, here->JFETname, vgs, vgd, ckt->CKTstate0[here->JFETvgs], ckt->CKTstate0[here->JFETvgd]);
++    }
++/* MS20 OBSERVATION END */
+                 ichk1=1;
+                 vgs = DEVpnjlim(vgs,*(ckt->CKTstate0 + here->JFETvgs),
+                         (here->JFETtemp*CONSTKoverQ), here->JFETvcrit, &icheck);
+@@ -214,6 +220,12 @@
+                 if (ichk1 == 1) {
+                     icheck=1;
+                 }
++
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=jfet-after-pn-limit time=%a delta=%a order=%d mode=%d device=%s vgs=%a vgd=%a limiter=%d pn-limit-gd=%d\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, here->JFETname, vgs, vgd, icheck, ichk1);
++    }
++/* MS20 OBSERVATION END */
+                 vgs = DEVfetlim(vgs,*(ckt->CKTstate0 + here->JFETvgs),
+                         here->JFETtThreshold);
+                 vgd = DEVfetlim(vgd,*(ckt->CKTstate0 + here->JFETvgd),
+@@ -473,6 +485,18 @@
+                     }
+                 }
+             }
++
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=jfet-evaluated time=%a delta=%a order=%d mode=%d device=%s vgs=%a vgd=%a cg=%a cd=%a gm=%a gds=%a qgs=%a qgd=%a cqgs=%a cqgd=%a limiter=%d\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, here->JFETname, vgs, vgd, cg, cd, gm, gds, ckt->CKTstate0[here->JFETqgs], ckt->CKTstate0[here->JFETqgd], ckt->CKTstate0[here->JFETcqgs], ckt->CKTstate0[here->JFETcqgd], icheck);
++    }
++/* MS20 OBSERVATION END */
++
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (!(ckt->CKTmode & (MODEINITSMSIG | MODEINITTRAN | MODEINITJCT | MODEINITFIX)))) {
++        fprintf(stderr, "MS20OBS kind=jfet-predictions time=%a delta=%a order=%d mode=%d device=%s pn-limit-gd=%d cghat=%a cdhat=%a cg=%a cd=%a gate-tol=%a drain-tol=%a\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, here->JFETname, ichk1, cghat, cdhat, cg, cd, ckt->CKTreltol * MAX(fabs(cghat), fabs(cg)) + ckt->CKTabstol, ckt->CKTreltol * MAX(fabs(cdhat), fabs(cd)) + ckt->CKTabstol);
++    }
++/* MS20 OBSERVATION END */
+             /*
+              *  check convergence 
+              */
+@@ -483,6 +507,12 @@
+                     MAX(fabs(cghat), fabs(cg)) + ckt->CKTabstol) ||
+                    (fabs(cdhat-cd) > ckt->CKTreltol *
+                     MAX(fabs(cdhat), fabs(cd)) + ckt->CKTabstol)) {
++
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=jfet-flag time=%a delta=%a order=%d mode=%d device=%s noncon=%d limiter=%d\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, here->JFETname, ckt->CKTnoncon, icheck);
++    }
++/* MS20 OBSERVATION END */
+                     ckt->CKTnoncon++;
+                     ckt->CKTtroubleElt = (GENinstance *) here;
+                 }
+--- a/src/spicelib/devices/bjt/bjtload.c
++++ b/src/spicelib/devices/bjt/bjtload.c
+@@ -834,7 +834,13 @@
+              */
+             if ( (!(ckt->CKTmode & MODEINITFIX))||(!(here->BJToff))) {
+                 if (icheck == 1) {
+-                    ckt->CKTnoncon++;
++                    
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=bjt-load-flag time=%a delta=%a order=%d mode=%d device=%s noncon=%d limiter=%d vbe=%a vbc=%a\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, here->BJTname, ckt->CKTnoncon, icheck, vbe, vbc);
++    }
++/* MS20 OBSERVATION END */
++ckt->CKTnoncon++;
+                     ckt->CKTtroubleElt = (GENinstance *) here;
+                 }
+             }
+--- a/src/spicelib/devices/dio/dioload.c
++++ b/src/spicelib/devices/dio/dioload.c
+@@ -714,12 +714,24 @@
+             if ( (!(ckt->CKTmode & MODEINITFIX)) || (!(here->DIOoff))  ) {
+                 if (!model->DIOresistSWGiven) {
+                     if ((Check_th == 1) || (Check_dio == 1)) {
+-                        ckt->CKTnoncon++;
++                        
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=dio-load-flag time=%a delta=%a order=%d mode=%d device=%s noncon=%d limiter=%d thermal-limit=%d vd=%a cd=%a\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, here->DIOname, ckt->CKTnoncon, Check_dio, Check_th, vd, cd);
++    }
++/* MS20 OBSERVATION END */
++ckt->CKTnoncon++;
+                         ckt->CKTtroubleElt = (GENinstance *) here;
+                     }
+                 } else {
+                     if ((Check_th == 1) || (Check_dio == 1) || (Check_dio_sw == 1)) {
+-                        ckt->CKTnoncon++;
++                        
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=dio-load-flag time=%a delta=%a order=%d mode=%d device=%s noncon=%d limiter=%d thermal-limit=%d vd=%a cd=%a\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, here->DIOname, ckt->CKTnoncon, Check_dio, Check_th, vd, cd);
++    }
++/* MS20 OBSERVATION END */
++ckt->CKTnoncon++;
+                         ckt->CKTtroubleElt = (GENinstance *) here;
+                     }
+                 }
+--- a/src/spicelib/devices/sw/swload.c
++++ b/src/spicelib/devices/sw/swload.c
+@@ -92,7 +92,13 @@
+                 }
+ 
+                 if (current_state != old_current_state) {
+-                    ckt->CKTnoncon++;       /* ensure one more iteration */
++                    
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=sw-load-flag time=%a delta=%a order=%d mode=%d device=%s noncon=%d previous=%d current=%d\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, here->SWname, ckt->CKTnoncon, old_current_state, current_state);
++    }
++/* MS20 OBSERVATION END */
++ckt->CKTnoncon++;       /* ensure one more iteration */
+                     ckt->CKTtroubleElt = (GENinstance *) here;
+                 }
+ 
+--- a/src/spicelib/devices/bjt/bjtconv.c
++++ b/src/spicelib/devices/bjt/bjtconv.c
+@@ -62,14 +62,26 @@
+              */
+             tol=ckt->CKTreltol*MAX(fabs(cchat),fabs(cc))+ckt->CKTabstol;
+             if (fabs(cchat-cc) > tol) {
+-                ckt->CKTnoncon++;
++                
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=bjt-convergence-flag time=%a delta=%a order=%d mode=%d device=%s noncon=%d cchat=%a cc=%a cbhat=%a cb=%a tol=%a\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, here->BJTname, ckt->CKTnoncon, cchat, cc, cbhat, cb, tol);
++    }
++/* MS20 OBSERVATION END */
++ckt->CKTnoncon++;
+                 ckt->CKTtroubleElt = (GENinstance *) here;
+                 return(OK); /* no reason to continue - we've failed... */
+             } else {
+                 tol=ckt->CKTreltol*MAX(fabs(cbhat),fabs(cb))+
+                     ckt->CKTabstol;
+                 if (fabs(cbhat-cb) > tol) {
+-                    ckt->CKTnoncon++;
++                    
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=bjt-convergence-flag time=%a delta=%a order=%d mode=%d device=%s noncon=%d cchat=%a cc=%a cbhat=%a cb=%a tol=%a\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, here->BJTname, ckt->CKTnoncon, cchat, cc, cbhat, cb, tol);
++    }
++/* MS20 OBSERVATION END */
++ckt->CKTnoncon++;
+                     ckt->CKTtroubleElt = (GENinstance *) here;
+                     return(OK); /* no reason to continue - we've failed... */
+                 }
+--- a/src/spicelib/devices/dio/dioconv.c
++++ b/src/spicelib/devices/dio/dioconv.c
+@@ -69,7 +69,13 @@
+             tol=ckt->CKTreltol*
+                     MAX(fabs(cdhat),fabs(cd))+ckt->CKTabstol;
+             if (fabs(cdhat-cd) > tol) {
+-                ckt->CKTnoncon++;
++                
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=dio-convergence-flag time=%a delta=%a order=%d mode=%d device=%s noncon=%d cdhat=%a cd=%a tol=%a\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, here->DIOname, ckt->CKTnoncon, cdhat, cd, tol);
++    }
++/* MS20 OBSERVATION END */
++ckt->CKTnoncon++;
+                 ckt->CKTtroubleElt = (GENinstance *) here;
+                 return(OK); /* don't need to check any more device */
+             }
+@@ -77,7 +83,13 @@
+                 tol=ckt->CKTreltol*
+                         MAX(fabs(cdhatsw),fabs(cdsw))+ckt->CKTabstol;
+                 if (fabs(cdhatsw-cdsw) > tol) {
+-                    ckt->CKTnoncon++;
++                    
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=dio-convergence-flag time=%a delta=%a order=%d mode=%d device=%s noncon=%d cdhat=%a cd=%a tol=%a\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, here->DIOname, ckt->CKTnoncon, cdhat, cd, tol);
++    }
++/* MS20 OBSERVATION END */
++ckt->CKTnoncon++;
+                     ckt->CKTtroubleElt = (GENinstance *) here;
+                     return(OK); /* no reason to continue - we've failed... */
+                 }
+--- a/src/spicelib/devices/asrc/asrcconv.c
++++ b/src/spicelib/devices/asrc/asrcconv.c
+@@ -49,7 +49,13 @@
+                     + ckt->CKTabstol;
+ 
+             if (diff > tol) {
+-                ckt->CKTnoncon++;
++                
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=asrc-convergence-flag time=%a delta=%a order=%d mode=%d device=%s noncon=%d previous=%a rhs=%a diff=%a tol=%a\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, here->ASRCname, ckt->CKTnoncon, prev, rhs, diff, tol);
++    }
++/* MS20 OBSERVATION END */
++ckt->CKTnoncon++;
+                 ckt->CKTtroubleElt = (GENinstance *) here;
+                 return(OK);
+             }
+--- a/src/spicelib/analysis/ckttrunc.c
++++ b/src/spicelib/analysis/ckttrunc.c
+@@ -37,6 +37,12 @@
+                 debugtemp = timetemp;
+ #endif /* STEPDEBUG */
+                 error = DEVices[i]->DEVtrunc(ckt->CKThead[i], ckt, &timetemp);
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=trunc-type time=%a delta=%a order=%d mode=%d type=%s proposed=%a code=%d\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, DEVices[i]->DEVpublic.name, timetemp, error);
++    }
++/* MS20 OBSERVATION END */
++
+                 if (error) {
+                     ckt->CKTstat->STATtranTruncTime += SPfrontEnd->IFseconds()
+                         - startTime;
+--- a/src/spicelib/analysis/cktterr.c
++++ b/src/spicelib/analysis/cktterr.c
+@@ -74,6 +74,12 @@
+     } else if (ckt->CKTorder > 3) {
+         del = exp(log(del)/ckt->CKTorder);
+     }
++
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=charge-truncation time=%a delta=%a order=%d mode=%d qcap=%d proposed=%a previous-limit=%a volttol=%a chargetol=%a tol=%a difference=%a factor=%a q0=%a q1=%a q2=%a\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, qcap, del, *timeStep, volttol, chargetol, tol, diff[0], factor, ckt->CKTstates[0][qcap], ckt->CKTstates[1][qcap], ckt->CKTstates[2][qcap]);
++    }
++/* MS20 OBSERVATION END */
+     *timeStep = MIN(*timeStep,del);
+     return;
+ }
+--- a/src/spicelib/devices/cap/captrunc.c
++++ b/src/spicelib/devices/cap/captrunc.c
+@@ -23,6 +23,12 @@
+         for(here = CAPinstances(model); here != NULL ;
+                 here = CAPnextInstance(here)) {
+ 
++
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=charge-map time=%a delta=%a order=%d mode=%d device=%s qcap=%d\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, here->CAPname, here->CAPqcap);
++    }
++/* MS20 OBSERVATION END */
+             CKTterr(here->CAPqcap,ckt,timeStep);
+         }
+     }
+--- a/src/spicelib/devices/bjt/bjttrunc.c
++++ b/src/spicelib/devices/bjt/bjttrunc.c
+@@ -27,6 +27,12 @@
+     for( ; model != NULL; model = BJTnextModel(model)) {
+         for(here=BJTinstances(model);here!=NULL;here = BJTnextInstance(here)){
+ 
++
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=charge-map time=%a delta=%a order=%d mode=%d device=%s qbe=%d qbc=%d qsub=%d\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, here->BJTname, here->BJTqbe, here->BJTqbc, here->BJTqsub);
++    }
++/* MS20 OBSERVATION END */
+             CKTterr(here->BJTqbe,ckt,timeStep);
+             CKTterr(here->BJTqbc,ckt,timeStep);
+             CKTterr(here->BJTqsub,ckt,timeStep);
+--- a/src/spicelib/devices/dio/diotrunc.c
++++ b/src/spicelib/devices/dio/diotrunc.c
+@@ -20,6 +20,12 @@
+ 
+     for( ; model != NULL; model = DIOnextModel(model)) {
+         for(here=DIOinstances(model);here!=NULL;here = DIOnextInstance(here)){
++
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=charge-map time=%a delta=%a order=%d mode=%d device=%s capCharge=%d\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, here->DIOname, here->DIOcapCharge);
++    }
++/* MS20 OBSERVATION END */
+             CKTterr(here->DIOcapCharge,ckt,timeStep);
+             if (model->DIOresistSWGiven) CKTterr(here->DIOcapChargeSW,ckt,timeStep);
+             if (model->DIOsoftRevRecParam!=0 && here->DIOtTransitTime!=0)
+--- a/src/spicelib/devices/jfet/jfettrun.c
++++ b/src/spicelib/devices/jfet/jfettrun.c
+@@ -21,6 +21,12 @@
+     for( ; model != NULL; model = JFETnextModel(model)) {
+         for(here=JFETinstances(model);here!=NULL;here = JFETnextInstance(here)){
+ 
++
++/* MS20 OBSERVATION BEGIN */
++    if ((ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP) && (1)) {
++        fprintf(stderr, "MS20OBS kind=charge-map time=%a delta=%a order=%d mode=%d device=%s qgs=%d qgd=%d\n", ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, (int)ckt->CKTmode, here->JFETname, here->JFETqgs, here->JFETqgd);
++    }
++/* MS20 OBSERVATION END */
+             CKTterr(here->JFETqgs,ckt,timeStep);
+             CKTterr(here->JFETqgd,ckt,timeStep);
+         }

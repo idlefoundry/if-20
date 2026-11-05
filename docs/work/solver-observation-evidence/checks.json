@@ -1,0 +1,145 @@
+{
+  "machine": "omarchy",
+  "profile": "debug",
+  "nice": 19,
+  "source_commit": "2c795b40fe9725cf367df1b4ff6cd58caa4f65bf",
+  "environment": {
+    "CARGO_TARGET_DIR": "/home/idlewile/.cache/ms20-target-solver-observation",
+    "CARGO_BUILD_JOBS": "4",
+    "REQUIRE_NGSPICE": "1",
+    "MS20_CHAIN_SHARE_SLOTS": "1",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "NGSPICE": "unset; stock simulator",
+  "exclusions": [
+    "every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start",
+    "retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs",
+    "cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool"
+  ],
+  "commands": {
+    "fmt": {
+      "argv": [
+        "cargo",
+        "fmt",
+        "--all",
+        "--",
+        "--check"
+      ],
+      "cwd": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7",
+      "exit_code": 0,
+      "wall_seconds": 0.2361854740884155,
+      "child_user_cpu_seconds": 0.20160699999999998,
+      "child_system_cpu_seconds": 0.035027,
+      "log": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7/docs/work/solver-observation-evidence/fmt.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "clippy": {
+      "argv": [
+        "cargo",
+        "clippy",
+        "--offline",
+        "--workspace",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "cwd": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7",
+      "exit_code": 0,
+      "wall_seconds": 5.877418115967885,
+      "child_user_cpu_seconds": 13.675057,
+      "child_system_cpu_seconds": 2.5949999999999998,
+      "log": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7/docs/work/solver-observation-evidence/clippy.log",
+      "log_sha256": "22563ae6d39b6b3ba40482a451908ade0c7b514df72b3cc19e941096582eefaa"
+    },
+    "workspace-tests": {
+      "argv": [
+        "cargo",
+        "test",
+        "--offline",
+        "--workspace",
+        "--no-fail-fast",
+        "--",
+        "--skip",
+        "every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start",
+        "--skip",
+        "retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs",
+        "--skip",
+        "cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool"
+      ],
+      "cwd": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7",
+      "exit_code": 0,
+      "wall_seconds": 222.45756366103888,
+      "child_user_cpu_seconds": 344.249327,
+      "child_system_cpu_seconds": 14.196717999999999,
+      "log": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7/docs/work/solver-observation-evidence/workspace-tests.log",
+      "log_sha256": "69bacb517a61ad0ae638f205c6faa8ae6979ba844fba6ed789981c9ce3b83865"
+    },
+    "script-tests": {
+      "argv": [
+        "/usr/bin/python3",
+        "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7/docs/work/solver-observation-evidence/research.py",
+        "test"
+      ],
+      "cwd": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7",
+      "exit_code": 0,
+      "wall_seconds": 0.11781662097200751,
+      "child_user_cpu_seconds": 0.09740199999999999,
+      "child_system_cpu_seconds": 0.019077999999999998,
+      "log": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7/docs/work/solver-observation-evidence/script-tests.log",
+      "log_sha256": "1feb535e39ae4a0c3a1662a61e6524c0525b77936763dbbf6b77c12d876122ad"
+    },
+    "patch-scope-tests": {
+      "argv": [
+        "/usr/bin/python3",
+        "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7/docs/work/solver-observation-evidence/make_patch.py",
+        "test"
+      ],
+      "cwd": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7",
+      "exit_code": 0,
+      "wall_seconds": 0.0885060338769108,
+      "child_user_cpu_seconds": 0.075635,
+      "child_system_cpu_seconds": 0.011944999999999997,
+      "log": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7/docs/work/solver-observation-evidence/patch-scope-tests.log",
+      "log_sha256": "b6c75f2b2d2e83bb96e6a75cb79bf9a25a95dd77113ff2d8ca96ea8619b1e4b8"
+    },
+    "analysis-tests": {
+      "argv": [
+        "/usr/bin/python3",
+        "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7/docs/work/solver-observation-evidence/analyse.py",
+        "test"
+      ],
+      "cwd": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7",
+      "exit_code": 0,
+      "wall_seconds": 0.07144698104821146,
+      "child_user_cpu_seconds": 0.060774999999999996,
+      "child_system_cpu_seconds": 0.009955000000000006,
+      "log": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7/docs/work/solver-observation-evidence/analysis-tests.log",
+      "log_sha256": "1c8e801e30adb0bf233bc84844b59797f249eb874a932b945536fb52393ca91b"
+    }
+  },
+  "status": "passed",
+  "script_source_sha256": {
+    "research.py": "750ed99dbf0fe98aceb9152e5feb07d0da65950c7fa17859a662f0cd418189c2",
+    "make_patch.py": "56b7b45ee3e2c17134981710014584864c00adf771960281056fa4f46bb8b00f",
+    "analyse.py": "7237242678f5112c708df93319e11d6ac41967df9514540738205ada1a9af1e7",
+    "checks.py": "c34f1a17ea1381e61ba61946fcc5cdc132550d900d486bf74c5e93285ca39564"
+  },
+  "final_script_verification_commit": "59340578b38ab361794e77c3f7963b7b2050c0c9",
+  "counts": {
+    "workspace-tests": {
+      "passed": 168,
+      "ignored": 1,
+      "filtered": 3
+    },
+    "script-tests": {
+      "passed": 7
+    },
+    "patch-scope-tests": {
+      "passed": 3
+    },
+    "analysis-tests": {
+      "passed": 4
+    }
+  }
+}

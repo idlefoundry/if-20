@@ -1,0 +1,30 @@
+{
+  "argv": [
+    "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7/scripts/ngspice.sh",
+    "-b",
+    "-o",
+    "ngspice.log",
+    "circuit.cir"
+  ],
+  "cwd": "/home/idlewile/.cache/ms20-solver-observation/logging/one-run",
+  "exit_code": 0,
+  "wall_seconds": 11.747392636956647,
+  "child_user_cpu_seconds": 3.1902630000000003,
+  "child_system_cpu_seconds": 8.189758000000001,
+  "log": "/home/idlewile/.cache/ms20-solver-observation/logging/one-run/console.log",
+  "log_sha256": "a7b746848977d387ddec403943961e529849d2165a9f2742a59eb18c32dad871",
+  "machine": "omarchy",
+  "tool": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Thu Nov  5 18:03:16 UTC 2026\n******",
+  "environment": {
+    "NGSPICE": "/home/idlewile/.cache/ms20-solver-observation/logging/build/src/ngspice",
+    "SPICE_SCRIPTS": "/home/idlewile/.cache/ms20-solver-observation/logging/runtime"
+  },
+  "sha256": {
+    "allowance.json": "331e092571d74d51046b8f1f1910939f00fecd995f6f53fd3b6113e98d17f6bb",
+    "circuit.cir": "cce198e735f4b42dc91ea654972b7c3e5979f3484a512aeb9677403239f6626a",
+    "console.log": "a7b746848977d387ddec403943961e529849d2165a9f2742a59eb18c32dad871",
+    "ngspice.log": "13eb6f87585b6f7ba712b6d8d07c88ec69ff479132da8f2429fa5bb90c5500cf",
+    "plot0.raw": "8f0fc3e93ffe453b8dae9be49642bc90fc8d5a31796e14dc6cc145cf37784105"
+  },
+  "build_record_sha256": "56390fc2e61450cc0ecad8cc262ff5ee69dd17d4f09afe643664cc36f22f97bf"
+}

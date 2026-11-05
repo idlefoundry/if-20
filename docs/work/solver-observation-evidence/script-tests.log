@@ -1,0 +1,12 @@
+test_allowance_cannot_be_reserved_twice (__main__.Tests.test_allowance_cannot_be_reserved_twice) ... ok
+test_identity_gate_rejects_mismatched_vector_deck_and_counter (__main__.Tests.test_identity_gate_rejects_mismatched_vector_deck_and_counter) ... ok
+test_prerequisite_gate_rejects_missing_tool (__main__.Tests.test_prerequisite_gate_rejects_missing_tool) ... ok
+test_research_features_match_except_date_and_local_paths (__main__.Tests.test_research_features_match_except_date_and_local_paths) ... ok
+test_retained_failure_counters_are_required (__main__.Tests.test_retained_failure_counters_are_required) ... ok
+test_stock_identity_is_exact_but_incomplete (__main__.Tests.test_stock_identity_is_exact_but_incomplete) ... ok
+test_stock_parser_rejects_nan_short_and_missing_data (__main__.Tests.test_stock_parser_rejects_nan_short_and_missing_data) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.031s
+
+OK
