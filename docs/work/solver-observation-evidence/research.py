@@ -272,6 +272,19 @@ class Tests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'deck mismatch'):
                 identity(work)
 
+    def test_research_features_match_except_date_and_local_paths(self):
+        headers = []
+        for label in ('baseline', 'logging'):
+            text = (CACHE / label / 'build/src/include/ngspice/config.h').read_text()
+            headers.append([line for line in text.splitlines() if not line.startswith((
+                '#define NGSPICEBINDIR ', '#define NGSPICEBUILDDATE ',
+                '#define NGSPICEDATADIR ', '#define NGSPICELIBDIR '))])
+        self.assertEqual(headers[0], headers[1])
+        baseline = read(HERE / 'baseline-build.json')
+        logging = read(HERE / 'logging-build.json')
+        for key in ('compiler', 'cxx_compiler', 'CFLAGS', 'LDFLAGS', 'build_jobs'):
+            self.assertEqual(baseline[key], logging[key])
+
 
 if __name__ == '__main__':
     if sys.argv[1:] == ['test']:

@@ -3,6 +3,6 @@ test_committed_diff_is_exactly_the_reviewed_insertions (__main__.Tests.test_comm
 test_solver_mutation_cannot_hide_in_observer_block (__main__.Tests.test_solver_mutation_cannot_hide_in_observer_block) ... ok
 
 ----------------------------------------------------------------------
-Ran 3 tests in 0.016s
+Ran 3 tests in 0.009s
 
 OK

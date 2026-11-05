@@ -83,11 +83,11 @@
       ],
       "cwd": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7",
       "exit_code": 0,
-      "wall_seconds": 0.17742124595679343,
-      "child_user_cpu_seconds": 0.111034,
-      "child_system_cpu_seconds": 0.023660999999999998,
+      "wall_seconds": 0.11781662097200751,
+      "child_user_cpu_seconds": 0.09740199999999999,
+      "child_system_cpu_seconds": 0.019077999999999998,
       "log": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7/docs/work/solver-observation-evidence/script-tests.log",
-      "log_sha256": "0aa5474e579e99cd4b5ebe022c14eecc99dc70bfb9892bd9b92d723501cef974"
+      "log_sha256": "1feb535e39ae4a0c3a1662a61e6524c0525b77936763dbbf6b77c12d876122ad"
     },
     "patch-scope-tests": {
       "argv": [
@@ -97,11 +97,11 @@
       ],
       "cwd": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7",
       "exit_code": 0,
-      "wall_seconds": 0.14006579713895917,
-      "child_user_cpu_seconds": 0.093614,
-      "child_system_cpu_seconds": 0.017559,
+      "wall_seconds": 0.0885060338769108,
+      "child_user_cpu_seconds": 0.075635,
+      "child_system_cpu_seconds": 0.011944999999999997,
       "log": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7/docs/work/solver-observation-evidence/patch-scope-tests.log",
-      "log_sha256": "1b979a66014d5380da97f3b07e09cfa1925a803c06950b7e01e31a2f607ec0d2"
+      "log_sha256": "b6c75f2b2d2e83bb96e6a75cb79bf9a25a95dd77113ff2d8ca96ea8619b1e4b8"
     },
     "analysis-tests": {
       "argv": [
@@ -111,18 +111,35 @@
       ],
       "cwd": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7",
       "exit_code": 0,
-      "wall_seconds": 0.06813759985379875,
-      "child_user_cpu_seconds": 0.051565,
-      "child_system_cpu_seconds": 0.015857,
+      "wall_seconds": 0.07144698104821146,
+      "child_user_cpu_seconds": 0.060774999999999996,
+      "child_system_cpu_seconds": 0.009955000000000006,
       "log": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7/docs/work/solver-observation-evidence/analysis-tests.log",
-      "log_sha256": "aa62e40d65531e78908de792220386e3270ab13042d7947e71387a45048659a7"
+      "log_sha256": "1c8e801e30adb0bf233bc84844b59797f249eb874a932b945536fb52393ca91b"
     }
   },
   "status": "passed",
   "script_source_sha256": {
-    "research.py": "32920851216bc7daa19b9b34e16cde91d1843cece72cdbfe87ff2d376a489a04",
+    "research.py": "750ed99dbf0fe98aceb9152e5feb07d0da65950c7fa17859a662f0cd418189c2",
     "make_patch.py": "56b7b45ee3e2c17134981710014584864c00adf771960281056fa4f46bb8b00f",
-    "checks.py": "b214c0a58cb7d799faca19470dd345aec8b09f45ea216f16fd5d74e7684adc3e",
-    "analyse.py": "7edb9e4f86c14c51dc6723f8e1bee414c062008daefa2b99e810c3cb4e83d05a"
+    "analyse.py": "7237242678f5112c708df93319e11d6ac41967df9514540738205ada1a9af1e7",
+    "checks.py": "c34f1a17ea1381e61ba61946fcc5cdc132550d900d486bf74c5e93285ca39564"
+  },
+  "final_script_verification_commit": "59340578b38ab361794e77c3f7963b7b2050c0c9",
+  "counts": {
+    "workspace-tests": {
+      "passed": 168,
+      "ignored": 1,
+      "filtered": 3
+    },
+    "script-tests": {
+      "passed": 7
+    },
+    "patch-scope-tests": {
+      "passed": 3
+    },
+    "analysis-tests": {
+      "passed": 4
+    }
   }
 }
