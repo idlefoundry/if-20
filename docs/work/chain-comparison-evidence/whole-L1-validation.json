@@ -1,0 +1,56 @@
+{
+  "passes": true,
+  "start_guard_passes": false,
+  "start_guard": {
+    "Err": "vco1_ramp never meets the ten-cycle 0.1 percent limit"
+  },
+  "time_steps": {
+    "saved_points": 303676,
+    "saved_steps": 303675,
+    "reached_seconds": 0.3,
+    "smallest_steps": [
+      {
+        "step_seconds": 5.367567501579629e-11,
+        "at_seconds": 0.20617025000000003
+      },
+      {
+        "step_seconds": 7.714026639682459e-11,
+        "at_seconds": 0.09561155928274943
+      },
+      {
+        "step_seconds": 7.835793125465784e-11,
+        "at_seconds": 0.12227499129906086
+      },
+      {
+        "step_seconds": 8.485273594871501e-11,
+        "at_seconds": 0.0841927328466902
+      },
+      {
+        "step_seconds": 8.76945460692724e-11,
+        "at_seconds": 0.14324009084777184
+      },
+      {
+        "step_seconds": 8.855893796066994e-11,
+        "at_seconds": 0.12227499121050192
+      },
+      {
+        "step_seconds": 9.366349015826891e-11,
+        "at_seconds": 0.029039088288979487
+      },
+      {
+        "step_seconds": 9.746332907401012e-11,
+        "at_seconds": 0.0956115591852861
+      },
+      {
+        "step_seconds": 1.034300006752531e-10,
+        "at_seconds": 0.029039088185549487
+      },
+      {
+        "step_seconds": 1.0637078717845583e-10,
+        "at_seconds": 0.0956115593598897
+      }
+    ],
+    "median_seconds": 8.000000000230045e-7,
+    "maximum_seconds": 2.000000000002e-6
+  }
+}
