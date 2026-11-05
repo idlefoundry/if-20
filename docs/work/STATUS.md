@@ -58,6 +58,9 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Accepted
 
+- D64: listening previews always use https://[tailnet-host-redacted]:8443/ .
+  The private page and browser audio were verified from oma-laptop. Source is in
+  `preview/listening/`; `scripts/publish-listening.sh` stages future updates.
 - D62/D63, 2026-11-05: the joined-fixture stop is retained. The earlier completed whole-L1
   diagnostic is now available to hear, with a 96 kHz float raw file, a listening copy and
   source/failure metadata. Its export launches no transient and grants no reference pass.

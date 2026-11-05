@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Stage only this project's listening page. Tailscale Serve owns the stable URL.
+set -euo pipefail
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+output=${MS20_LISTENING_ROOT:-"$HOME/.local/share/ms20-listening"}
+command -v ffmpeg >/dev/null
+command -v python3 >/dev/null
+install -d -m 755 "$output/diagnostic"
+install -m 644 "$repo/preview/listening/index.html" "$output/index.html"
+for pair in 'diagnostic-raw.wav:raw.wav' 'diagnostic-listen.wav:listening-original.wav' 'diagnostic.json:diagnostic.json'; do
+  install -m 644 "$repo/preview/diagnostic-single-vco/${pair%%:*}" "$output/diagnostic/${pair#*:}"
+done
+gain=$(python3 - "$output/diagnostic/diagnostic.json" <<'PY'
+import json, math, sys
+with open(sys.argv[1]) as stream:
+    peak = json.load(stream)['listening_peak']
+if not math.isfinite(peak) or peak <= 0:
+    raise SystemExit('invalid listening peak')
+print(10 ** (-3 / 20) / peak)
+PY
+)
+ffmpeg -v error -nostdin -y -i "$output/diagnostic/listening-original.wav" \
+  -af "volume=$gain" -ar 48000 -c:a pcm_s16le "$output/diagnostic/listen.wav"
+python3 - "$output/diagnostic" "$gain" <<'PY'
+import array, hashlib, json, math, pathlib, socket, sys, wave
+root = pathlib.Path(sys.argv[1])
+with wave.open(str(root/'listen.wav')) as stream:
+    if (stream.getnchannels(), stream.getsampwidth(), stream.getframerate()) != (1, 2, 48000):
+        raise SystemExit('wrong browser audio format')
+    frames = stream.getnframes()
+    values = array.array('h', stream.readframes(frames))
+    if sys.byteorder != 'little':
+        values.byteswap()
+    if frames < 48000 or len(values) != frames or not 0 < max(map(abs, values)) < 32767:
+        raise SystemExit('short, silent or clipped browser audio')
+record = {'kind':'Browser listening derivative; accuracy unvalidated',
+          'sample_rate_hz':48000, 'bits':16, 'channels':1,
+          'gain':float(sys.argv[2]), 'gain_db':20*math.log10(float(sys.argv[2])),
+          'target_peak_dbfs':-3, 'frames':frames, 'machine':socket.gethostname(),
+          'source_sha256':hashlib.sha256((root/'listening-original.wav').read_bytes()).hexdigest(),
+          'sha256':hashlib.sha256((root/'listen.wav').read_bytes()).hexdigest()}
+(root/'playback.json').write_text(json.dumps(record,indent=2)+'\n')
+print(f'Listening page staged at {root.parent}')
+PY

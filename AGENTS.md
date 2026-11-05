@@ -58,3 +58,12 @@ invented acronyms. Records short; experiments in reports, not in `decisions.md`.
 Three experiments in a row without an identified cause, two hours on one failure, or anything
 outside your task: stop, commit, and write your report. Never answer a failure by tightening
 tolerances or by adding experiments.
+
+## Deliver listening previews
+
+The owner switches machines. Always publish audio previews on the project's private
+Tailscale listening page: https://[tailnet-host-redacted]:8443/ . Keep that page
+current and deliver its URL. A local file link, localhost URL or copy to one laptop
+is not sufficient. Stage updates with scripts/publish-listening.sh and verify the
+page and its audio from another tailnet machine before handing back. Retain honest
+validation labels. Never enable public Funnel for this page.

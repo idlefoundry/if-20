@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>MS-20 circuit · Listening room</title>
+<style>
+:root{font:17px/1.6 system-ui,sans-serif;color:#f1eee6;background:#141817;accent-color:#a5d3b4}*{box-sizing:border-box}body{margin:0}main{max-width:780px;margin:auto;padding:64px 24px 48px}.eyebrow{font-size:.75rem;letter-spacing:.16em;text-transform:uppercase;color:#a5d3b4}h1{font-size:clamp(2.2rem,7vw,3.8rem);line-height:1.1;letter-spacing:-.04em;font-weight:550;margin:18px 0}header p{color:#b3bdb7;max-width:570px;margin-bottom:40px}.card{border:1px solid #3d4943;background:#1c2420;border-radius:18px;padding:30px}.badge{display:inline-block;background:#3c3422;color:#eed29d;border:1px solid #665635;border-radius:99px;padding:3px 11px;font-size:.72rem}h2{font-size:1.45rem;letter-spacing:-.02em;font-weight:550;margin:16px 0 8px}.description{color:#c5cec8;margin:0 0 24px}audio{display:block;width:100%;margin:18px 0}.actions{display:flex;align-items:center;gap:24px;flex-wrap:wrap;margin:20px 0}button{font:inherit;background:#b3ddc1;color:#15251b;border:0;border-radius:8px;padding:10px 20px;cursor:pointer;font-weight:600}button:hover{background:#ccecd5}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #f2d9a5;outline-offset:4px}label{display:flex;gap:10px;align-items:center;font-size:.9rem}input{width:18px;height:18px}.small{font-size:.8rem;color:#aab8af}.notice{border-left:2px solid #9b8558;padding-left:15px;color:#d2c6b1;font-size:.87rem;margin-top:26px}.downloads{display:flex;gap:20px;flex-wrap:wrap;margin-top:24px;font-size:.83rem}a{color:#b3ddc1;text-underline-offset:4px}footer{margin-top:28px;font-size:.78rem;color:#9eada3}#status{min-height:1.5em}.error{color:#eed29d}@media(max-width:480px){main{padding-top:36px}.card{padding:22px}h1{font-size:2.6rem}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="eyebrow">MS-20 circuit · Voice lab</div>
+<h1>Listening room</h1>
+<p>Listen here from any device on your Tailscale network. New previews will appear on this page.</p>
+</header>
+<article class="card" aria-labelledby="note-title">
+<span class="badge">Diagnostic · accuracy unvalidated</span>
+<h2 id="note-title">A single sawtooth note</h2>
+<p class="description">One oscillator through the whole voice circuit. The key is held for half a second, followed by the full recorded release.</p>
+<audio id="player" controls preload="metadata">
+<source src="diagnostic/listen.wav" type="audio/wav">
+Your browser cannot play this audio. <a href="diagnostic/listen.wav">Download the listening WAV.</a>
+</audio>
+<div class="actions">
+<button id="play" type="button">Play from start</button>
+<label><input id="repeat" type="checkbox"> Repeat</label>
+</div>
+<div id="status" class="small" role="status" aria-live="polite">Ready to listen.</div>
+<p class="small">The browser copy has its listening level raised. DC and the earlier startup preparation are removed, with short fades and the complete release kept.</p>
+<p class="notice">The oscillator steadiness and accuracy checks failed. This is listening access to an existing diagnostic; the validated two-oscillator default preview is still pending.</p>
+<nav class="downloads" aria-label="Audio downloads">
+<a href="diagnostic/listen.wav" download>Listening WAV</a>
+<a href="diagnostic/raw.wav" download>Raw 96 kHz float WAV</a>
+<a href="diagnostic/diagnostic.json">Source and validation record</a>
+</nav>
+</article>
+<footer>The raw recording keeps its original voltage scale: 1.0 = 1 V. Recorded on omarchy with ngspice 47. Updated 5 November 2026.</footer>
+</main>
+<script>
+const player=document.getElementById('player');
+const status=document.getElementById('status');
+document.getElementById('repeat').addEventListener('change',event=>{player.loop=event.target.checked;});
+document.getElementById('play').addEventListener('click',async()=>{
+  try{player.currentTime=0;await player.play();}catch(error){status.textContent='Playback could not start. Try the audio controls or download the listening WAV.';}
+});
+player.addEventListener('playing',()=>{status.textContent='Playing.';});
+player.addEventListener('pause',()=>{if(!player.ended)status.textContent='Paused.';});
+player.addEventListener('ended',()=>{status.textContent='Finished. Play again or turn on Repeat.';});
+player.addEventListener('error',()=>{status.textContent='Audio could not load. Use the listening WAV download below.';status.classList.add('error');});
+</script>
+</body>
+</html>

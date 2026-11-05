@@ -1,5 +1,10 @@
 # Listening diagnostic and default-note preview
 
+[Open the private listening page](https://[tailnet-host-redacted]:8443/).
+This is the standing delivery URL, verified from oma-laptop. Browser playback
+uses a 48 kHz, 16-bit derivative raised to a comfortable listening level; the
+96 kHz originals and all validation labels are retained.
+
 | Note | How it was made and current status |
 | --- | --- |
 | Whole-circuit single-VCO diagnostic, key 24, D55 trims, VCO1 sawtooth audible, mixer_two zero, 0.5 s hold and 1 s release | Exported on omarchy from the complete retained whole-L1 run made with ngspice 47. L1 is Gear order 2, reltol 1e-3, trtol 7 and 2 us maximum step. This is unvalidated listening audio: oscillator readiness and the chain-versus-whole period comparison failed. No new transient was run. |
