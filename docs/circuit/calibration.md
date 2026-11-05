@@ -433,6 +433,28 @@ that separate evidence belongs to the lead when the patch workflow is allowed.
 This targeted failure is separate from the final workspace command, which
 remains deferred during the lock pause.
 
+
+## Adopted Factory verification after the lead releases the lock
+
+The lead explicitly released the timing lock after the MC-79 grid finished at
+21:34:55. The requested pause is excluded from the limits. One invocation of
+`factory_adjustments_are_rederived_and_match_stored_trims` resumes on the
+adopted Factory build, using the retained calibration cache. Its midpoint
+derivation again completes two whole passes and all 32 derived scale checks.
+The stored positions meet all eight 8-foot pitch targets and all three
+successive keyboard halves. Their largest pitch error is +1.816873 cents;
+the largest half error is 0.087565 percent. The stored scale checks continue
+in that same invocation, so a full ignored-test pass remains pending at this
+checkpoint. `calibration-2-bounded-evidence.json` retains the stored confirmation.
+
+The lead authorizes three exclusions from the following workspace check:
+`cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool`,
+`every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start`, and
+`retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs`.
+The first two are load-gated patch tests. The lead regenerates the third's
+stale deck hashes after D49 and D55. Patch code, guards and evidence remain
+untouched here.
+
 ## Confirmation after D38
 
 The code is `1db0644e9bd5d7b4ea98e327cbb2ef94dd43acdf`, including D38's
