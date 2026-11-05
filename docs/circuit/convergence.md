@@ -1,5 +1,11 @@
 # Convergence with uniform replay
 
+The D54 filter continuation and its common 0.25 us control offset are documented
+in [block-chain.md](block-chain.md#d54-filter-continuation-with-offset-control-knots).
+The generated uniform-study tables below retain the historical zero-offset
+filter failures and their stop ledger. The owner accepted D47 on 2026-11-04;
+references below to its pending approval describe that earlier study.
+
 The lead's corrected instruction replaces native breakpoint replay and the jittered
 whole-L1 comparison. Upstream native traces are integrated into centered uniform
 interval means. Control starts at 100 kHz against 200 kHz; audio starts at 1 MHz

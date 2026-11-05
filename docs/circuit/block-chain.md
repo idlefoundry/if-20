@@ -6,7 +6,7 @@ interval averages and replaces the jittered whole-L1 comparison with local input
 comparisons. The first attempt remains in `docs/work/block-chain-study`, including
 `block-chain-first-study.md` and `report-first-study.md`. Its oscillator
 L3 residual, -56.590509 dB, remains recorded. The lead attributes the residual floor
-to VCO reset-timing noise and provisionally accepts it under D47, pending the owner.
+to VCO reset-timing noise. The owner accepted D47 on 2026-11-04.
 
 The groups use unchanged typed sections, device cards and factory trims. Control
 contains keyboard, total modulation, modulation generator, EG1, its KLM-128
@@ -27,7 +27,7 @@ brick-wall filter. Values and times are written with round-trip precision.
 
 Control replay starts at 100 kHz against 200 kHz. Audio replay starts at 1 MHz
 against 2 MHz. Each pair holds the other cut's rate, upstream trace and receiving
-solver fixed. A D40 or provisional D47 miss refines only that cut by one octave. Filter and output
+solver fixed. A D40 or D47 miss refines only that cut by one octave. Filter and output
 then use the prescribed solver ladder at those rates and repeat each grid pair
 at the chosen solver. If that proof refines a source, its ladder is revalidated
 with the refined source. No tolerance changes answer a grid miss.
@@ -81,7 +81,7 @@ matched pair's thermal voltage at 25 C to D40's 58 ppm target. Envelope cuts use
 their own native generator crossings and 0.1 percent timing target. The modulation
 cut uses native period, ten harmonics and aligned residual over twenty cycles.
 Audio cuts use the upstream group's single-VCO native periods, ten harmonics and
-aligned residual. D40 keeps 58 ppm and 0.1 dB; provisional D47 permits -55 dB residual only for
+aligned residual. D40 keeps 58 ppm and 0.1 dB; D47 permits -55 dB residual only for
 outputs containing VCOs. Other residuals retain -60 dB. Full arrays,
 fixture and replay hashes, start guards, logs and machine are retained.
 
@@ -125,7 +125,7 @@ model result. Its cause is unknown and it is not retried or changed.
 
 The oscillator control-grid proof uses L3, reltol 1e-4, trtol 1 and a 2 us maximum
 step. The 100/200 kHz pair has maximum period error 18.957163 ppm, harmonic error
-0.015061 dB and residual -56.867741 dB. It passes under provisional D47, so the
+0.015061 dB and residual -56.867741 dB. It passes under D47, so the
 control grid is 100 kHz. The prior 200/400 and 400/800 kHz pairs and old D40 stop
 remain archived; their residuals did not improve consistently. The lead identifies
 that floor as oscillator reset-timing noise and restarts the stop audit.
@@ -133,23 +133,62 @@ that floor as oscillator reset-timing noise and restarts the stop audit.
 The local mixer load passes under D47 with the actual high-pass input stage attached:
 maximum period error 5.107817 ppm, harmonic error 0.015160 dB and residual
 -56.869660 dB. This proves the mixer load comparison, while source-grid proof
-still requires complete receiving traces. The filter audio pair at 1 and 2 MHz,
+still requires complete receiving traces. In the historical zero-offset study,
+the filter audio pair at 1 and 2 MHz,
 with 100 kHz control and L3e, collapses at 62.62 and 62.85 ms respectively, naming
 high-pass Q4. It supplies no grid comparison. The prescribed filter ladder
 completes L1 and L3 for 0.3 s, but L3h collapses
 at 250.01 ms, naming low-pass Q4, and L3q at 125.03 ms, naming high-pass Q4.
 The complete candidates cannot be compared to the failed L3e baseline and supply
-no qualified filter reference or preview. Device names locate the failures but do
-not identify their cause. The fresh ledger reaches three unexplained failures
+no qualified filter reference or preview. At that time device names located the
+failures without identifying their cause. That study's ledger reached three unexplained failures
 since the passing mixer check: the 2 MHz member, L3h and L3q. It blocks L5, L6,
-half-step proofs, output studies and the remaining local VCA comparisons.
+half-step proofs, output studies and the remaining local VCA comparisons. D54
+subsequently identified the breakpoint mechanism and restarted the filter audit
+with offset control knots, as described below.
 
 Current tables are in [convergence.md](convergence.md); compact evidence is in
 `docs/work/block-chain-uniform-study`. The default control prefix completes for 1.570014 s, holding 0.5 s and recording
 a full 1 s release. Its exact cache is ready for reuse. The chain note and its
-WAV are unrun because the fresh stop rule blocks the remaining simulations. The
+WAV are unrun; D54 sets aside the whole-note experiment, and the output stage and
+remaining VCA cuts belong to the next task. The
 implemented export trims at -60 dB or the 1 s release limit, with separate voltage
 and listening files, and discloses every accuracy gap. A receiving group's
 qualified preview may drive a diagnostic note while its reference gap stays in
 metadata. `CUTS_VALIDATED` remains false and the whole-voice note command
 continues to refuse unproved reference settings.
+
+## D54 filter continuation with offset control knots
+
+D54 identifies coincident control and audio PWL knots as the cause of the
+clock-dependent collapses. Ngspice's breakpoint arithmetic can separate their
+breakpoints by two ulps; its next step then cannot advance simulated time.
+The source analysis and synthetic reproductions are retained on
+`w/ngspice-mechanism` in `docs/work/ngspice-mechanism-report.md`.
+
+The bounded continuation uses the D49 Korg35 cards, original native sources and
+original trims from `w/dyadic-grid`. Control knots are at k / rate + 0.25 us for
+both 100 kHz and 200 kHz. Audio knots stay at k / rate for both 1 MHz and 2 MHz.
+The same offset is held in both members of every comparison, so an audio-grid
+comparison holds its control input fixed. Every written control knot must be
+more than 1 ps from every audio knot; the actual minimum is approximately 0.25 us.
+The unit test
+`written_offset_decks_keep_every_control_knot_more_than_one_picosecond_from_audio`
+enforces this on all four grid combinations, and preparation checks every deck.
+
+Control interval means are recomputed from the same native piecewise-linear
+traces. Neighbouring knot midpoints bound the cells; the first begins at zero
+and the last ends at 0.3 s. There is no control knot at zero or at the endpoint.
+Ngspice holds the first and last means outside those knot times. The named test
+`offset_interval_means_cover_the_native_window_and_reject_invalid_inputs`
+checks exact linear means, boundary coverage and invalid input rejection.
+The original zero-offset writer is unchanged.
+
+The offset L3q cure completes 0.3 s. The conditional ladder and chosen-setting
+proofs are in progress; this section records no chosen setting yet. Exact
+commands and completed evidence are in
+`docs/work/filters-l3-evidence/offset`, with a compact
+[worker report](../work/filters-l3-report.md). This continuation uses
+`cargo run -p ms20-lab --example filters_l3` and the evidence directory's
+`study.py`; the generic `block-chain-uniform` command still uses the historical
+zero-offset replay by default.
