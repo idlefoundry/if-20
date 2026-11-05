@@ -138,7 +138,7 @@ impl Default for Trims {
     }
 }
 impl Trims {
-    /// D48's control/oscillator pitch solution; D37's filter positions await 7-4.
+    /// D55's control/oscillator pitch solution; D37's filter positions await 7-4.
     /// Sections outside these procedures retain their midpoint positions.
     pub const FACTORY: Self = Self {
         keyboard_null: 0.482733340726496,

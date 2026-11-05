@@ -13,6 +13,19 @@ fn hash(s: &str) -> String {
         .collect()
 }
 
+/// The factory trims when the baseline was captured (D37), before D55's calibration moved
+/// the pitch trims. This test isolates D49's card change, so it holds the trims fixed.
+const D37_TRIMS: Trims = Trims {
+    keyboard_null: 0.432755978340706,
+    one_pitch: 0.1693754983766945,
+    one_null: 0.19142939756643734,
+    two_pitch: 0.06254595363555897,
+    two_null: 0.2221656354273393,
+    high_pass_cutoff: 0.37928061707257466,
+    low_pass_cutoff: 0.38037253712937785,
+    ..Trims::MIDPOINT
+};
+
 #[test]
 fn all_sections_outside_korg35_chips_keep_byte_identical_netlists() {
     // Captured by a temporary example compiled before any model edit, at w/block-chain
@@ -24,7 +37,7 @@ fn all_sections_outside_korg35_chips_keep_byte_identical_netlists() {
     let changed = ["Q2SC1623", "Q2SA812", "J2SK94"];
     let mut affected = 0;
     for section in Section::ALL {
-        let parts = circuit::section(section, &Panel::default(), &Trims::FACTORY).expect("parts");
+        let parts = circuit::section(section, &Panel::default(), &D37_TRIMS).expect("parts");
         assert_eq!(
             hash(&netlist::elements(&parts).expect("elements")),
             before["sections"][section.id()]
