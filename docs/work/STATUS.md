@@ -30,6 +30,7 @@ Updated 2026-11-05.
 | dyadic-grid (`docs/work/dyadic-grid.md`) | `w/dyadic-grid` (from `w/filter-time`, not merged) | `~/.t3/worktrees/ms20-circuit/t3-c5fa5f7a` | (done) | see below | Done: dyadic L3q collapsed at 180.29 ms, naming the high-pass Q4 (D52) |
 | ngspice-mechanism (`docs/work/ngspice-mechanism.md`) | `w/ngspice-mechanism` (from `main`, not merged) | T3 delegate worktree | (done) | see below | Done: the mechanism in ngspice's PWL breakpoint arithmetic, predicted to the bit by an emulator and reproduced by synthetic decks (D54) |
 | filters-l3 (`docs/work/filters-l3.md`) | `w/filters-l3` (merged locally) | `~/.t3/worktrees/ms20-circuit/t3-ea8c8df4` | (done) | see below | Done: the cure holds; the filters qualify at L1 on the 0.3 s fixture (D56) |
+| solver-observation (`docs/work/solver-observation.md`) | T3 checkout branch | T3 worktree | (starting) | D67 | Owner approved separate research builds and at most two matched runs. First baseline must reproduce stock accepted sequence/failure before one observation-only logging twin. No remedy or full render in this task. |
 | joined-startup (`docs/work/joined-startup.md`) | `t3/joined-startup-audit` (merged through `e113cc2`) | `~/.t3/worktrees/ms20-circuit/t3-ae08b105` | (done; stopped) | D66 | The one diagnostic reproduced every accepted time/voltage. Q17 was already in cutoff; cancellation is observed but the first rejection cause is unknown. Readiness and reference acceptance remain open. Further solver observation awaits owner approval. |
 | chain-joined (`docs/work/chain-joined.md`) | `t3/joined-split-control-fixture` (merged through `97b7b2e`) | `~/.t3/worktrees/ms20-circuit/t3-320052e4` | (done; stopped) | D62 | One native case: joined L3 collapsed at 0.578052 ms before readiness, naming MG Q17 without isolating cause. Other cases not launched. No cut acceptance; no further native run commissioned. |
 | chain-comparison (`docs/work/chain-comparison.md`) | `t3/chain-chain-comparison` (merged through `81abe0f`) | `~/.t3/worktrees/ms20-circuit/t3-c0597949` | (done) | D60 | Reviewed: different initialization paths; no replay defect. L3 histories pass readiness and periods, residual still fails. Four authorized cases completed; electrical-cut attribution unresolved. |
@@ -110,6 +111,10 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Next
 
+- **D67:** the owner approved the temporary source-build exception and bounded research
+  observation. `docs/work/solver-observation.md` governs execution; no new permission
+  is needed within that exact scope. Stock ngspice and the reference stay unchanged.
+
 - **D66:** the startup audit is reviewed and stopped. The remaining cause needs rejected
   Newton-iteration observations unavailable in the saved traces. The bounded proposal
   `docs/work/solver-observation-proposal.md` requests an exception to D53 for temporary
@@ -170,6 +175,4 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Waiting on the owner
 
-- Whether to allow the temporary observation-only ngspice research build and at most
-  two matched diagnostic runs described in `solver-observation-proposal.md` (D66).
-  D53 currently authorizes source reading only; the installed simulator stays unchanged.
+- Nothing. The owner approved the bounded solver observation in D67.

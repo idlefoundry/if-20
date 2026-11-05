@@ -1,7 +1,8 @@
 # Proposal: observe rejected solver iterations
 
 Prepared 2026-11-05 after the joined-startup audit through e113cc2.
-Status: awaiting owner approval. No build or new run is authorized by this file.
+Status: approved by the owner on 2026-11-05 ("yes, proceed"), as D67 records.
+The limits below are the approved scope; the worker brief is solver-observation.md.
 
 ## Why the previous observation cannot answer the remaining question
 
