@@ -1,0 +1,9 @@
+test_raw_reader_checks_the_complete_finite_timeline (__main__.ShiftTests.test_raw_reader_checks_the_complete_finite_timeline) ... ok
+test_raw_reader_rejects_nonfinite_short_missing_and_nonmonotone_data (__main__.ShiftTests.test_raw_reader_rejects_nonfinite_short_missing_and_nonmonotone_data) ... ok
+test_shift_holds_initial_value_and_preserves_every_voltage (__main__.ShiftTests.test_shift_holds_initial_value_and_preserves_every_voltage) ... ok
+test_shift_rejects_nan_short_and_nonmonotone_inputs (__main__.ShiftTests.test_shift_rejects_nan_short_and_nonmonotone_inputs) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.001s
+
+OK

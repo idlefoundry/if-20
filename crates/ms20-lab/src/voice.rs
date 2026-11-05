@@ -247,9 +247,19 @@ pub fn validate(plot: &Plot, duration: f64) -> Result<(), String> {
 }
 
 pub fn validate_with_step(plot: &Plot, duration: f64, maximum_step: f64) -> Result<(), String> {
+    validate_nodes_with_step(plot, duration, maximum_step, SAVED)
+}
+
+/// Shared transient gate for the voice and its separately simulated groups.
+pub fn validate_nodes_with_step(
+    plot: &Plot,
+    duration: f64,
+    maximum_step: f64,
+    saved: &[&str],
+) -> Result<(), String> {
     power::validate_plots(std::slice::from_ref(plot), 1)?;
     audio::validate_with_step(plot, duration, maximum_step)?;
-    for name in SAVED {
+    for name in saved {
         plot.get(name)
             .ok_or_else(|| format!("missing voice vector {name}"))?;
     }
@@ -436,13 +446,35 @@ pub fn run_deck(
     work: &Path,
     cpu_seconds: u64,
 ) -> Result<Plot, String> {
+    run_deck_saved(ng, deck, duration, maximum_step, work, cpu_seconds, SAVED)
+}
+
+/// Keep the kit's slots and D31 homotopy policy at every block. A zero CPU
+/// bound leaves the child with the caller's inherited limits.
+pub fn run_deck_saved(
+    ng: &Ngspice,
+    deck: &str,
+    duration: f64,
+    maximum_step: f64,
+    work: &Path,
+    cpu_seconds: u64,
+    saved: &[&str],
+) -> Result<Plot, String> {
     if ng.version != plugin_kit_spice::REFERENCE {
         return Err("voice requires ngspice 47".into());
     }
     if !duration.is_finite() || duration <= 0.0 {
         return Err("invalid voice duration".into());
     }
-    let ng = bounded(ng, work, cpu_seconds)?;
+    std::fs::create_dir_all(work).map_err(|e| e.to_string())?;
+    let ng = if cpu_seconds == 0 {
+        Ngspice {
+            path: ng.path.clone(),
+            version: ng.version.clone(),
+        }
+    } else {
+        bounded(ng, work, cpu_seconds)?
+    };
     // The kit changes into this directory before passing deck and log paths.
     let absolute_work = work.canonicalize().map_err(|e| e.to_string())?;
     let work = absolute_work.as_path();
@@ -453,7 +485,10 @@ pub fn run_deck(
         format!("tran {maximum_step:.12e} {duration:.12e} 0 {maximum_step:.12e}\nrusage all");
     let result = ng.run(deck, &[&analysis], work);
     let log = std::fs::read_to_string(work.join("ngspice.log")).map_err(|e| e.to_string())?;
-    let path = validate_log(&log)?;
+    let path = validate_log(&log).map_err(|diagnostic| match &result {
+        Err(error) => format!("{diagnostic}; ngspice process: {error}"),
+        Ok(_) => diagnostic,
+    })?;
     let mut plots = match result {
         Ok(plots) => plots,
         // The pinned kit predates D31 and rejects these three warnings even
@@ -476,7 +511,7 @@ pub fn run_deck(
         return Err("missing or extra voice transient".into());
     }
     let plot = plots.remove(0);
-    validate_with_step(&plot, duration, maximum_step)?;
+    validate_nodes_with_step(&plot, duration, maximum_step, saved)?;
     Ok(plot)
 }
 

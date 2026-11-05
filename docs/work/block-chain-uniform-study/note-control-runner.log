@@ -1,0 +1,1 @@
+Block control SolverOptions { method: Gear, reltol: 0.001, trtol: 7.0, maximum_step_seconds: 2e-6 } in /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/7e668c3a7630bc829c35ece74fd52462f86bde20270850432b31d90a70af65ea

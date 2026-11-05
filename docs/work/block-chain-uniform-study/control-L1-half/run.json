@@ -1,0 +1,187 @@
+{
+  "identity": {
+    "netlist_sha256": "77f85e780eb1981a703382c29004f59781550f14262966566efc9a1994c13809",
+    "input_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "machine": "omarchy",
+    "ngspice": "ngspice-47",
+    "duration_seconds": 0.3,
+    "solver": {
+      "method": "Gear",
+      "reltol": 0.001,
+      "trtol": 7.0,
+      "maximum_step_seconds": 1e-6
+    },
+    "replay": {
+      "method": "centered native interval integration v1",
+      "rate_hz": 8000000.0
+    },
+    "input_stage": null
+  },
+  "group": "Control",
+  "setup": {
+    "panel": {
+      "portamento": 0.0,
+      "master_tune": 0.5,
+      "interval": 0.5,
+      "range_one": 2,
+      "range_two": 4,
+      "waveform_one": "Saw",
+      "waveform_two": "Saw",
+      "pulse_width": 0.0,
+      "mixer_one": 1.0,
+      "mixer_two": 0.0,
+      "pitch_mg_depth": 0.0,
+      "pitch_eg_depth": 0.0,
+      "high_pass": {
+        "cutoff": 0.0,
+        "peak": 0.0,
+        "eg_depth": 0.0,
+        "modulation_depth": 0.0
+      },
+      "low_pass": {
+        "cutoff": 1.0,
+        "peak": 0.0,
+        "eg_depth": 0.0,
+        "modulation_depth": 0.0
+      },
+      "eg1": {
+        "delay": 0.0,
+        "attack": 0.0,
+        "release": 0.0
+      },
+      "eg2": {
+        "hold": 0.0,
+        "attack": 0.0,
+        "decay": 0.0,
+        "sustain": 1.0,
+        "release": 0.0
+      },
+      "mg_rate": 0.5,
+      "mg_shape": 0.5,
+      "volume": 0.1,
+      "wheel": 0.5,
+      "button_pressed": false,
+      "esp_gain": 0.5,
+      "esp_low_cut": 0.5,
+      "esp_high_cut": 0.5,
+      "esp_cv_adjust": 0.5,
+      "esp_threshold": 0.5
+    },
+    "trims": {
+      "keyboard_ratio": 0.5,
+      "keyboard_null": 0.432755978340706,
+      "one_pitch": 0.1693754983766945,
+      "one_null": 0.19142939756643734,
+      "two_pitch": 0.06254595363555897,
+      "two_null": 0.2221656354273393,
+      "high_pass_cutoff": 0.37928061707257466,
+      "low_pass_cutoff": 0.38037253712937785,
+      "eg1_null": 0.5,
+      "sample_hold_null": 0.5,
+      "modulation_vca": 0.5,
+      "noise": 0.5,
+      "esp_null": 0.5,
+      "esp_frequency": 0.5
+    },
+    "key": 24,
+    "key_on_seconds": 0.070014,
+    "key_duration_seconds": 0.12,
+    "vco_kick_seconds": [
+      null,
+      null
+    ]
+  },
+  "status": "complete",
+  "cpu_limit_seconds": 3600,
+  "wall_seconds": 39.151030784,
+  "statistics": {
+    "Total elapsed time (seconds)": 38.855,
+    "Number of lines in the deck": 746.0,
+    "Netlist loading time": 0.0009589,
+    "Subckt and Param expansion time": 0.00139417,
+    "Netlist parsing time": 0.00108628,
+    "Nominal temperature": 27.0,
+    "Operating temperature": 25.0,
+    "Total iterations": 606329.0,
+    "Transient iterations": 605337.0,
+    "Circuit Equations": 386.0,
+    "Circuit original non-zeroes": 1402.0,
+    "Circuit fill-in non-zeroes": 438.0,
+    "Circuit total non-zeroes": 0.0,
+    "Transient timepoints": 300736.0,
+    "Accepted timepoints": 300440.0,
+    "Rejected timepoints": 296.0,
+    "Total analysis time (seconds)": 38.8506,
+    "Matrix load time": 22.4537,
+    "Matrix synchronize time": 0.0,
+    "Matrix reorder time": 0.00043524,
+    "Matrix factor time": 3.4341,
+    "Matrix solve time": 1.48795,
+    "Transient analysis time": 38.8037,
+    "Transient load time": 22.4185,
+    "Transient sync time": 0.0,
+    "Transient factor time": 3.4283,
+    "Transient solve time": 1.48552,
+    "Transient trunc time": 2.45608,
+    "Transient iterations for the last time point": 0.0,
+    "AC analysis time": 0.0,
+    "AC load time": 0.0,
+    "AC sync time": 0.0,
+    "AC factor time": 0.0,
+    "AC solve time": 0.0
+  },
+  "operating_point": {
+    "Ok": "dynamic gmin stepping"
+  },
+  "rejected_step_fraction": 0.000984251968503937,
+  "time_steps": {
+    "saved_points": 300440,
+    "saved_steps": 300439,
+    "reached_seconds": 0.3,
+    "smallest_steps": [
+      {
+        "step_seconds": 1.0000000000000002e-8,
+        "at_seconds": 0.0
+      },
+      {
+        "step_seconds": 1.0000000000000002e-8,
+        "at_seconds": 1.0000000000000002e-8
+      },
+      {
+        "step_seconds": 1.7027677212677617e-8,
+        "at_seconds": 0.1900192104242602
+      },
+      {
+        "step_seconds": 1.702767811820327e-8,
+        "at_seconds": 0.02000521042426103
+      },
+      {
+        "step_seconds": 1.725862422419233e-8,
+        "at_seconds": 0.19001919316563598
+      },
+      {
+        "step_seconds": 1.7258625105431857e-8,
+        "at_seconds": 0.020005193165635926
+      },
+      {
+        "step_seconds": 2.0000000000000004e-8,
+        "at_seconds": 2.0000000000000004e-8
+      },
+      {
+        "step_seconds": 2.060136108927857e-8,
+        "at_seconds": 0.19001922745193742
+      },
+      {
+        "step_seconds": 2.0601364284639212e-8,
+        "at_seconds": 0.02000522745193915
+      },
+      {
+        "step_seconds": 2.0985335743434197e-8,
+        "at_seconds": 0.03071158135921725
+      }
+    ],
+    "median_seconds": 1.000000000001e-6,
+    "maximum_seconds": 1.000000000001e-6
+  },
+  "executable_deck_sha256": "1a9c87347317c84d7aa6ef64a0265c7ce697b42b4ca4d305d7f96a9453ba9466"
+}

@@ -1,0 +1,56 @@
+{
+  "machine": "omarchy",
+  "ngspice": "ngspice-47",
+  "status": "stopped",
+  "residual_policy": "D47 is provisional pending the owner: VCO-containing outputs -55 dB, all other D40 targets unchanged.",
+  "accepted_control_replay_hz": 100000,
+  "mixer_load_passes": true,
+  "filter_audio_grid_proved": false,
+  "filter_reference_options": null,
+  "filter_preview_options": null,
+  "output_reference_options": null,
+  "output_preview_options": null,
+  "filter_control_replay_hz": 100000,
+  "attempted_filter_audio_replay_hz": [
+    1000000,
+    2000000
+  ],
+  "stop_reason": "Fresh D47 stop rule: the 2 MHz filter pair member, L3h and L3q fail without an identified cause after the passing local mixer check; no further simulation is launched.",
+  "consecutive_unexplained_failures": 3,
+  "stop_experiments": [
+    {
+      "cache_identity": "6f37e0580e40b9bbb2ce5f361c92ef0f3cd3fb45a2739bf9338754685b99dd76",
+      "setting": "L3e, audio 2 MHz",
+      "diagnostic_time_seconds": 0.06285,
+      "diagnostic_device": "j_hp_ic9_q4"
+    },
+    {
+      "cache_identity": "cb7ef7964c43937579518470e59963c0db11e34e3aa0d68c15331c7597b1f83c",
+      "setting": "L3h, audio 1 MHz",
+      "diagnostic_time_seconds": 0.25001,
+      "diagnostic_device": "j_lp_ic10_q4"
+    },
+    {
+      "cache_identity": "ec34c29b62d1d586c1f3b110154753705586d1ea8525974c8af806ab9792ad9e",
+      "setting": "L3q, audio 1 MHz",
+      "diagnostic_time_seconds": 0.12503,
+      "diagnostic_device": "j_hp_ic9_q4"
+    }
+  ],
+  "complete_unqualified_filter_rungs": [
+    "L1",
+    "L3"
+  ],
+  "unrun": [
+    "filter L5/L6 and half-step proof",
+    "filter-to-output grid",
+    "output ladder",
+    "lp_out local load",
+    "eg2_vca local load",
+    "default chain note",
+    "voltage WAV",
+    "DC-removed listening WAV with 5 ms fades"
+  ],
+  "retained_default_control_prefix": "note-control.json",
+  "previous_stop_audit": "experiments-d40-stopped.json"
+}

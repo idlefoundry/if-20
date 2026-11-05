@@ -1,0 +1,7 @@
+{
+  "decision": "D54 and the lead's common-offset clarification, 2026-11-04",
+  "whole_note": "No note simulation started. The oscillator fixture was prepared while the L3 audio-grid comparison ran; it is retained but unused. No filter-note fixture was prepared.",
+  "half_step_240_ms": "Prepared but never run; set aside when D54 superseded the L3 fallback.",
+  "L3_grid": "Both already briefed members completed 0.3 s and pass D40/D47 on hp_out and lp_out. Their retained comparison does not qualify a note beyond the predicted 0.5 s boundary.",
+  "replacement": "One L3q cure at 100 kHz control and 1 MHz audio; control knots offset by 0.25 us as clarified before A started. Only if it completes, the prescribed filter ladder and grid proofs use the same offset."
+}

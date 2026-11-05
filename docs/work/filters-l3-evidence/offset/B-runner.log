@@ -1,0 +1,22 @@
+Running L3e: L3e, control 100000 Hz, audio 1000000 Hz, offset 0.25 us
+Running preliminary-control-200k: L3e, control 200000 Hz, audio 1000000 Hz, offset 0.25 us
+Comparison L3e against preliminary-control-200k: passes True
+Running preliminary-audio-2MHz: L3e, control 100000 Hz, audio 2000000 Hz, offset 0.25 us
+Comparison L3e against preliminary-audio-2MHz: passes True
+Running L1: L1, control 100000 Hz, audio 1000000 Hz, offset 0.25 us
+Comparison L1 against L3e: passes True
+Running L3: L3, control 100000 Hz, audio 1000000 Hz, offset 0.25 us
+Comparison L3 against L3e: passes True
+Running L3h: L3h, control 100000 Hz, audio 1000000 Hz, offset 0.25 us
+Comparison L3h against L3e: passes True
+Comparison cure-L3q against L3e: passes True
+Running L5: L5, control 100000 Hz, audio 1000000 Hz, offset 0.25 us
+Comparison L5 against L3e: passes True
+Running L6: L6, control 100000 Hz, audio 1000000 Hz, offset 0.25 us
+Comparison L6 against L3e: passes True
+Running half-L1: L1-half, control 100000 Hz, audio 1000000 Hz, offset 0.25 us
+Comparison L1 against half-L1: passes True
+Running chosen-control-200k: L1, control 200000 Hz, audio 1000000 Hz, offset 0.25 us
+Comparison L1 against chosen-control-200k: passes True
+Running chosen-audio-2MHz: L1, control 100000 Hz, audio 2000000 Hz, offset 0.25 us
+Comparison L1 against chosen-audio-2MHz: passes True

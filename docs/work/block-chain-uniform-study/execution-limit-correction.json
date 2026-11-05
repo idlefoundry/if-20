@@ -1,0 +1,23 @@
+{
+  "machine": "omarchy",
+  "attempt_cache_key": "1357e91fbc0ed98bda8678d0d96171c73c515677aea800c73c763ed8016ab320",
+  "execution_limit_evidence": {
+    "cpu_limit_seconds": 3600,
+    "wall_seconds": 3652.702696651,
+    "last_observed_cpu_fraction": 0.985,
+    "inference": "Termination at the imposed CPU limit is consistent with the observed CPU fraction and wall duration; no complete raw plot or timestep collapse was produced."
+  },
+  "correction": "The same prescribed grid and solver receive an unlimited execution identity; complete old caches are reused and numerical failures remain blocked.",
+  "filter_attempt_cache_key": "63b8de98bf491fe6b7ba983d07b38bbf191662d9100629f41fb7f173560f9c12",
+  "filter_execution_limit_evidence": {
+    "cpu_limit_seconds": 3600,
+    "wall_seconds": 3655.43315737,
+    "inference": "Abrupt termination at the imposed CPU limit, with no complete raw plot, final statistics or timestep-collapse diagnostic."
+  },
+  "oscillator_replacement_cache_key": "f13fd7b019969f479a41d309037df5e3f63e6b756e8e8ddd59ce3c3a68a0e1fd",
+  "oscillator_physics_identity_unchanged": true,
+  "oscillator_child_cpu_limits": "unlimited soft and hard, observed in /proc/1838232/limits",
+  "filter_replacement_cache_key": "1875e646d8a7dd2b1d52b3b7cb0821c944cecade5e5d6ad9e26a89d2b9d04129",
+  "filter_physics_identity_unchanged": true,
+  "filter_child_cpu_limits": "Max cpu time              unlimited            unlimited            seconds   "
+}

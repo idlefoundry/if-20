@@ -17,6 +17,20 @@ fn execute() -> Result<(), String> {
         .collect::<Vec<_>>()
         .as_slice()
     {
+        ["block-chain-uniform",phase,out] => ms20_lab::block_chain::continuation::execute(phase,std::path::Path::new(out))?,
+        ["block-chain-analyse", out] => ms20_lab::block_chain::analyse_available(std::path::Path::new(out))?,
+        ["block-chain-whole-l1", out] => {
+            let ng=plugin_kit_spice::Ngspice::find().map_err(|e|e.to_string())?;
+            for case in [ms20_lab::convergence::Case::Plain,ms20_lab::convergence::Case::SingleVco] {
+                ms20_lab::convergence::run(&ng,case,ms20_lab::convergence::LADDER[1],&std::path::Path::new(out).join(format!("whole-L1-{}",case.id())))?;
+            }
+        },
+        ["block-chain-group-study", group, out] => {
+            let group=ms20_lab::block_chain::Group::ALL.into_iter().find(|g|g.id()==*group).ok_or("unknown block group")?;
+            ms20_lab::block_chain::execute_group_study(group,std::path::Path::new(out))?;
+        },
+        ["block-chain-study", out] => ms20_lab::block_chain::execute_study(std::path::Path::new(out))?,
+        ["block-chain-l1", out] => ms20_lab::block_chain::execute_l1(std::path::Path::new(out))?,
         ["jacks"] => print!("{}", ms20_lab::patches::jack_table()),
         ["manual-patches"] => println!("{}", serde_json::to_string_pretty(&ms20_lab::patches::manual()?).map_err(|e| e.to_string())?),
         ["patch-gates", out] => ms20_lab::patches::gate_all(std::path::Path::new(out))?,
@@ -134,7 +148,7 @@ fn execute() -> Result<(), String> {
                 serde_json::to_string_pretty(&results).map_err(|e| e.to_string())?
             );
         }
-        _ => return Err("usage: ms20-lab jacks | manual-patches | patch-gates <new-out-dir> | parts <section> | power-netlist | power | esp | esp-converter <Hz> | note <new-out-dir> | note-preview <new-out-dir> | note-prefix <new-out-dir> | note-analyse <out-dir> | convergence <new-out-dir> | isolate <new-out-dir> | calibrate <all|keyboard|hp|lp> <absolute-out-dir> | calibration-finish <trims-json> <absolute-out-dir> | calibration-joint <one|two> <trims-json> <absolute-out-dir> | calibration-check <trims-json> <absolute-out-dir> | calibration-sample <one|two|keyboard|hp|lp> <key> <nominal-Hz> <absolute-cache-dir>".into()),
+        _ => return Err("usage: ms20-lab block-chain-uniform <local-control|local-filter-control|inputs|control-proof|filters|output|local-mixer|local-audio|note-control|note> <out-dir> | block-chain-l1 <out-dir> | block-chain-study <out-dir> | block-chain-group-study <control|oscillators|filters|output> <out-dir> | block-chain-whole-l1 <out-dir> | block-chain-analyse <out-dir> | jacks | manual-patches | patch-gates <new-out-dir> | parts <section> | power-netlist | power | esp | esp-converter <Hz> | note <new-out-dir> | note-preview <new-out-dir> | note-prefix <new-out-dir> | note-analyse <out-dir> | convergence <new-out-dir> | isolate <new-out-dir> | calibrate <all|keyboard|hp|lp> <absolute-out-dir> | calibration-finish <trims-json> <absolute-out-dir> | calibration-joint <one|two> <trims-json> <absolute-out-dir> | calibration-check <trims-json> <absolute-out-dir> | calibration-sample <one|two|keyboard|hp|lp> <key> <nominal-Hz> <absolute-cache-dir>".into()),
 
     }
     Ok(())

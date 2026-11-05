@@ -1,0 +1,8 @@
+   Compiling ms20-lab v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-c90ede71/crates/ms20-lab)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 35s
+     Running `/home/idlewile/.cache/ms20-target-korg35-devices/debug/ms20-lab block-chain-uniform korg35-filters docs/work/korg35-devices-evidence`
+D48 filters-L3h-c100000-a1000000 on omarchy in /home/idlewile/.t3/worktrees/ms20-circuit/t3-c90ede71/docs/work/korg35-devices-evidence/cache/e0b47fd4d826baea9200cdc0c09ad4ce98e4dc862fc8f600e4b9bd4830847f91
+D48 grid-filters-audio-100000-1000000 on omarchy in /home/idlewile/.t3/worktrees/ms20-circuit/t3-c90ede71/docs/work/korg35-devices-evidence/cache/ce12c723df0b50d5d2a97720c1011d18cade6aa748f386f166207e0e09e49831
+D48 grid-filters-audio-100000-2000000 on omarchy in /home/idlewile/.t3/worktrees/ms20-circuit/t3-c90ede71/docs/work/korg35-devices-evidence/cache/b6cc67b38d4bf10449d9895b95f6fdb4f699c1bb6de18ed7656f04f0a94423e5
+D48 filters-L3q-c100000-a1000000 on omarchy in /home/idlewile/.t3/worktrees/ms20-circuit/t3-c90ede71/docs/work/korg35-devices-evidence/cache/3c14e3430c6a63475b3bc866fe11e7cd37600b3192f559fe27dd7159362ec7e7
+D48: a member of the four-case filter experiment failed; stop without further diagnosis or ladder runs.

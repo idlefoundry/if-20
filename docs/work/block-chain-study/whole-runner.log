@@ -1,0 +1,2 @@
+Study plain: SolverOptions { method: Gear, reltol: 0.001, trtol: 7.0, maximum_step_seconds: 2e-6 }, /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-study/whole-L1-plain
+Study single-vco: SolverOptions { method: Gear, reltol: 0.001, trtol: 7.0, maximum_step_seconds: 2e-6 }, /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-study/whole-L1-single-vco

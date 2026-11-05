@@ -1,0 +1,36 @@
+{
+  "machine": "omarchy",
+  "source_deck": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c90ede71/docs/work/korg35-devices-evidence/cache/3c14e3430c6a63475b3bc866fe11e7cd37600b3192f559fe27dd7159362ec7e7/circuit.cir",
+  "source_executable_sha256": "41b6272552460ab292adb3203ff5ecc4c158bdbfd4520faee7f4c100eac33a2e",
+  "shifted_executable_sha256": "f01570620a3b10bb955c6588f9532ee79904cf97e5cbf124021950d2fe028e7a",
+  "delay_seconds": 0.02,
+  "duration_seconds": 0.32,
+  "all_other_fixture_bytes_identical": true,
+  "all_other_fixture_bytes_sha256": "874e9e7889b80d1f72efadc91059979337db03028c9c34f715d7a1e43527858d",
+  "sources": [
+    {
+      "source": "v_replay_mixed",
+      "original_points": 300001,
+      "shifted_points": 300002,
+      "initial_value": "1.05038626415582411e-3",
+      "original_points_sha256": "3ea84cd1ccf5ca6cd00e012bb154d8d89c5f96b883b0faf206e1573ca4efab4a",
+      "shifted_points_sha256": "d1d8f095bfbd44f4ef821c83d615d5f27e95a1d0052e7cee722a14d23added14"
+    },
+    {
+      "source": "v_replay_to_vcf",
+      "original_points": 30001,
+      "shifted_points": 30002,
+      "initial_value": "-5.47028886997797986e-4",
+      "original_points_sha256": "683d2e31437f46bf652e59daf3d5eadfe984adac69ebf0b6f376e8cffcb1d493",
+      "shifted_points_sha256": "3f496bfdd842f05a184c5c37bf2781f9930303dc0f25958c7de60cdb01e8a3fa"
+    },
+    {
+      "source": "v_replay_eg2_vcf",
+      "original_points": 30001,
+      "shifted_points": 30002,
+      "initial_value": "-6.12548372624816830e-4",
+      "original_points_sha256": "20b9a49a82094a51fa633676bea0d35aab06a60375b3e6e7300e5b004cb05d3a",
+      "shifted_points_sha256": "5b1315b174fcd09f715f01b10918a23a7fd35d4317771bf4c65c8603e419f2f2"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "consecutive_unexplained_failures": 3,
+  "events": [
+    {
+      "phase": "inputs",
+      "experiment": "grid-oscillators-control-100000-against-double",
+      "passes": true
+    },
+    {
+      "phase": "filters",
+      "experiment": "run:9d0db03a6122fe79288a955fa3e0df16c830617c241e790cea336016c9089483",
+      "passes": false
+    },
+    {
+      "phase": "local-mixer",
+      "experiment": "comparison:mixed-load:0d5969577f5af31446028e93952b8d08e1942d4e1c8271e6a2b2972ab0c021ca",
+      "passes": true
+    },
+    {
+      "phase": "filters",
+      "experiment": "run:6f37e0580e40b9bbb2ce5f361c92ef0f3cd3fb45a2739bf9338754685b99dd76",
+      "passes": false
+    },
+    {
+      "phase": "filters",
+      "experiment": "run:cb7ef7964c43937579518470e59963c0db11e34e3aa0d68c15331c7597b1f83c",
+      "passes": false
+    },
+    {
+      "phase": "filters",
+      "experiment": "run:ec34c29b62d1d586c1f3b110154753705586d1ea8525974c8af806ab9792ad9e",
+      "passes": false
+    }
+  ],
+  "audit": "Fresh stop audit authorized by the lead under provisional D47.",
+  "previous_audit": "experiments-d40-stopped.json"
+}

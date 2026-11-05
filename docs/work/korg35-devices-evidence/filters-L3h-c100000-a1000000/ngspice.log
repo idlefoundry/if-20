@@ -1,0 +1,145 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: ms-20 block chain filters
+
+Doing analysis at TEMP = 25.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vp                                          15
+vn                                         -15
+raw                                         18
+filter_negative                       -12.9491
+hp_p2                                -0.208683
+mixed                               0.00105039
+hp_atten                           2.46262e-06
+hp_p5                               0.00647634
+hp_p4                               0.00614668
+hp_feedback                        1.76124e-10
+hp_peak_wiper                      4.65928e-09
+hp_buffer                              1.39425
+hp_negative                            1.39424
+x_hp_ic8_b.x                           1.37841
+x_hp_ic8_b.internal                    1.37841
+hp_gain_output                         1.37841
+hp_gain_ground                               0
+hp_out                             8.40258e-05
+hp_fc                                 -6.40918
+hp_control_minus                      -0.28744
+hp_sum                               -0.287504
+x_hp_ic12_a.x                         -6.42356
+x_hp_ic12_a.internal                  -6.42356
+hp_cutoff_wiper                            -15
+hp_trim_wiper                         -3.54489
+hp_eg                             -0.000612548
+hp_eg_wiper                       -2.88116e-07
+to_vcf                            -0.000547029
+hp_mg_wiper                       -2.88051e-07
+eg2_vcf                           -0.000612548
+lp_input                           0.000186532
+hp_ic9_b1                            -0.276138
+hp_ic9_bias                             0.2921
+hp_ic9_unused_emitter                -0.275971
+hp_ic9_drain                           14.3796
+hp_ic9_source                         0.358187
+lp_p2                                 -0.15733
+lp_p5                               0.00635678
+lp_p4                               0.00621147
+lp_feedback                                  0
+lp_peak_wiper                                0
+lp_buffer                              1.39412
+lp_negative                            1.39411
+x_lp_ic11_a.x                          1.37828
+x_lp_ic11_a.internal                   1.37828
+lp_gain_output                         1.37828
+lp_gain_ground                               0
+lp_out                                       0
+lp_fc                                  5.14444
+lp_control_minus                      0.231204
+lp_sum                                0.231256
+x_lp_ic12_b.x                          5.15644
+x_lp_ic12_b.internal                   5.15644
+lp_cutoff_wiper                             15
+lp_trim_wiper                         -3.50086
+lp_eg                             -0.000612548
+lp_eg_wiper                        2.30643e-07
+lp_mg_wiper                        2.30708e-07
+lp_ic10_b1                          -0.0637307
+lp_ic10_bias                          0.500523
+lp_ic10_unused_emitter              -0.0635669
+lp_ic10_drain                          14.3796
+lp_ic10_source                        0.358067
+vca_collector                                0
+e.x_lp_ic12_b.eo#branch           -0.000159944
+e.x_lp_ic11_a.eo#branch                  6e-08
+e.x_hp_ic12_a.eo#branch            0.000191708
+e.x_hp_ic8_b.eo#branch                   6e-08
+v_replay_eg2_vcf#branch            1.22504e-08
+v_replay_to_vcf#branch               1.094e-08
+v_replay_mixed#branch             -5.23962e-08
+v_rail_raw#branch                            0
+v_rail_vn#branch                    0.00559875
+v_rail_vp#branch                   -0.00395224
+
+
+No. of Data Rows : 1257787
+doAnalyses: TRAN:  Timestep too small; time = 0.25001, timestep = 1.25e-18: trouble with j2sk94-instance j_hp_ic9_q4
+
+
+tran simulation(s) aborted
+Total elapsed time (seconds) = 1452.978 
+Total DRAM available = 63159.172 MB.
+DRAM currently available = 1419.074 MB.
+Maximum ngspice program size =  233.441 MB.
+Current ngspice program size =   90.902 MB.
+
+Shared ngspice pages =   11.199 MB.
+Text (code) pages =    5.996 MB.
+Stack = 0 bytes.
+Library pages =  207.703 MB.
+
+Number of lines in the deck = 347
+Netlist loading time = 6.49654
+Subckt and Param expansion time = 0.406788
+Netlist parsing time = 0.37091
+
+Nominal temperature = 27
+Operating temperature = 25
+Total iterations = 2520074
+Transient iterations = 5038244
+Circuit Equations = 107
+Circuit original non-zeroes = 399
+Circuit fill-in non-zeroes = 120
+Circuit total non-zeroes = 0
+Transient timepoints = 1259463
+Accepted timepoints = 1257787
+Rejected timepoints = 1676
+Total analysis time (seconds) = 1445.67
+Matrix load time = 1189.55
+Matrix synchronize time = 0
+Matrix reorder time = 0.00012466
+Matrix factor time = 36.6581
+Matrix solve time = 13.7711
+Transient analysis time = 2891.23
+Transient load time = 2379.01
+Transient sync time = 0
+Transient factor time = 73.3127
+Transient solve time = 27.5406
+Transient trunc time = 19.0472
+Transient iterations for the last time point = 202
+AC analysis time = 0
+AC load time = 0
+AC sync time = 0
+AC factor time = 0
+AC solve time = 0
+binary raw file "plot0.raw"
+ngspice-47 done

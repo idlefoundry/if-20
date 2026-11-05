@@ -79,11 +79,15 @@ pub struct JfetOhmic {
 /// channel anchors. These values are assumptions, not a fit or a convergence guarantee.
 pub const J2SK30A_OHMIC: JfetOhmic = JfetOhmic { rd: 1.0, rs: 1.0 };
 
+/// GS under D48: NEC gives total channel resistance, not separate contact values.
+pub const J2SK94_OHMIC: JfetOhmic = JfetOhmic { rd: 1.0, rs: 1.0 };
+
 impl Jfet {
-    /// Only the 2SK30A cards acquire ohmic resistances; other cards retain their defaults.
+    /// Finite contacts for the qualified 2SK30A and 2SK94 cards.
     pub fn ohmic(&self) -> Option<JfetOhmic> {
         match self.name {
             "J2SK30AO" | "J2SK30AGR" => Some(J2SK30A_OHMIC),
+            "J2SK94" => Some(J2SK94_OHMIC),
             _ => None,
         }
     }
@@ -168,9 +172,9 @@ pub const Q2SC1583: Bjt = Bjt {
     bv_eb: f64::INFINITY,
 };
 
-/// The Korg35 NPN. All electrical values are generic; BR 4 is the archive's assumption.
-pub const Q2SC1623: Bjt = Bjt {
-    name: "Q2SC1623",
+/// D38's generic NPN base, frozen for the non-Korg35 devices that inherited it.
+const GENERIC_NPN_D38: Bjt = Bjt {
+    name: "GENERIC_NPN_D38",
     pnp: false,
     is: 1e-14,
     bf: 200.0,
@@ -194,21 +198,58 @@ pub const Q2SC1623: Bjt = Bjt {
     tr: 10e-9,
     bv_eb: f64::INFINITY,
 };
-/// The Korg35 PNP, generic until its sheet is available.
-pub const Q2SA812: Bjt = Bjt {
-    name: "Q2SA812",
+/// D38's generic PNP base, frozen independently of the Korg35's revised PNP.
+const GENERIC_PNP_D38: Bjt = Bjt {
+    name: "GENERIC_PNP_D38",
     pnp: true,
     bf: 150.0,
     vaf: 80.0,
     tf: 0.4e-9,
-    ..Q2SC1623
+    ..GENERIC_NPN_D38
+};
+
+/// NEC TC-1481C, pp. 1-3. Proposed L5 rank includes the sheet's nominal hFE 200.
+/// IS/BF reproduce 0.62 V and hFE 200 at IC 1 mA, VCE 6 V; CJC gives 3 pF
+/// at VCB 6 V. VAF follows hoe about 20 uS at hfe 200, and IKF the gain rolloff.
+/// CJE follows the input-capacitance curve. TF follows fT 250 MHz at IE 10 mA.
+/// RB/RC share the saturation constraints with GS RE 0.3 ohm and BR 4; the
+/// decomposition is not uniquely identified by the sheet. TR and junction shape are GS.
+pub const Q2SC1623: Bjt = Bjt {
+    name: "Q2SC1623",
+    is: 3.07e-14,
+    bf: 180.0,
+    vaf: 44.0,
+    ikf: 0.3,
+    rb: 7.5,
+    rc: 0.73,
+    cje: 21e-12,
+    cjc: 6.2e-12,
+    tf: 0.54e-9,
+    ..GENERIC_NPN_D38
+};
+/// NEC D17119EJ2V0DS00, pp. 1-3. Proposed M5 rank includes nominal hFE 200.
+/// IS/BF give VBE 0.62 V and hFE 200 at IC 1 mA, |VCE| 6 V. VAF follows
+/// hoe 28 uS at IE 1 mA; IKF follows the gain rolloff. CJC gives 4.5 pF at
+/// |VCB| 10 V; TF follows fT 180 MHz at IE 10 mA. RC is constrained by
+/// VCE(sat) 0.18 V together with GS BR 4 and RE 0.3 ohm. RB/CJE/TR are GS.
+pub const Q2SA812: Bjt = Bjt {
+    name: "Q2SA812",
+    is: 2.92e-14,
+    bf: 170.0,
+    vaf: 29.7,
+    ikf: 0.2,
+    rb: 7.5,
+    rc: 1.0,
+    cjc: 10.83592058e-12,
+    tf: 0.84e-9,
+    ..GENERIC_PNP_D38
 };
 /// 2SC1685 S: hFE 290 to 460 at VCE 10 V, IC 2 mA; Cob 3.5 pF at VCB 10 V.
 pub const Q2SC1685S: Bjt = Bjt {
     name: "Q2SC1685S",
     bf: 340.0,
     cjc: 8.428e-12,
-    ..Q2SC1623
+    ..GENERIC_NPN_D38
 };
 /// 2SA564 S: hFE 260 to 520 at VCE -5 V, IC -2 mA; Cob 3.5 pF at VCB -10 V.
 /// The keyboard's A suffix changes breakdown ratings, which this card does not model.
@@ -216,13 +257,13 @@ pub const Q2SA564S: Bjt = Bjt {
     name: "Q2SA564S",
     bf: 360.0,
     cjc: 8.428e-12,
-    ..Q2SA812
+    ..GENERIC_PNP_D38
 };
 /// The noise transistor's forward behaviour is generic. Its separately assumed avalanche
 /// junction is DAVALANCHE; stochastic injection belongs to the noise block.
 pub const Q2SC644R: Bjt = Bjt {
     name: "Q2SC644R",
-    ..Q2SC1623
+    ..GENERIC_NPN_D38
 };
 pub const BJTS: &[&Bjt] = &[
     &Q2SC945, &Q2SC1583, &Q2SC1685S, &Q2SA564S, &Q2SC1623, &Q2SA812, &Q2SC644R,
@@ -292,8 +333,9 @@ pub const J2SK94: Jfet = Jfet {
     vto: -0.42,
     beta: 13.5e-3,
     lambda: 0.005,
-    cgs: 10.907612e-12,
-    cgd: 8.6622168e-12,
+    // DS-derived terminal charge anchors, including the GS 1 ohm contacts.
+    cgs: 11.11283566e-12,
+    cgd: 8.27463514e-12,
     pb: 1.0,
     is: 1e-14,
 };

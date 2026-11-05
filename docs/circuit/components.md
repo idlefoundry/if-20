@@ -37,16 +37,21 @@ cards have TNOM 25 C. No collector or emitter breakdown, thermal network, noise 
 or rank-dependent VCA selection is claimed. The Bjt field `bv_eb` is infinite for all these
 cards; the noise junction's separate avalanche diode is described below.
 
-The bounded reset-current experiment gives the generic Q2SC1623 family RB 200 ohm,
-RE 0.3 ohm, RC 1 ohm and IKF 0.4 A, inherited by Q2SC1685S, Q2SA564S, Q2SA812
-and Q2SC644R. All four are **GS for these target devices**, borrowed from the
+D38 gave the former generic family RB 200 ohm, RE 0.3 ohm, RC 1 ohm and
+IKF 0.4 A. The named GENERIC_NPN_D38 and GENERIC_PNP_D38 bases now retain
+those exact values for Q2SC1685S, Q2SA564S and Q2SC644R, independently of the
+Korg35 cards revised under D48. These values are **GS for those target devices**, borrowed from the
 Q2SC945 proxy rather than measured on them. The cached NEC
 [2SC945 sheet](https://www.es.co.th/Schemetic/PDF/2SC945-NEC.PDF), printed pages
 259 and 260, supplies that proxy's gain and noise curves; its emitter and collector
 resistances are themselves GS. The cached file is `~/.cache/808-sources/datasheets/nec_2SC945.pdf`,
 SHA256 `98cfb80b291fe50e3eb1fc81e7441e923ebfd908a8909b1da8d49265f3580899`.
-Retention awaits the lead's decision; [the experiment](../work/bjt-ohmic/README.md)
-records the before and after evidence. No rank, capacitance or other card field changes.
+D38 accepted that retention; [the experiment](../work/bjt-ohmic/README.md)
+records the before and after evidence. Every non-Korg35 model retains identical text.
+The frozen NPN base has IS 1e-14 A, BF 200, BR 4, VAF 100 V, CJE 6 pF,
+CJC 4 pF, TF 0.3 ns and TR 10 ns; its junction potentials are 0.75 V and
+grading coefficients 0.33. The frozen PNP base changes polarity, BF to 150,
+VAF to 80 V and TF to 0.4 ns. All these base values remain GS.
 
 | Part and card | Parameters and provenance | Confidence and qualification |
 |---|---|---|
@@ -54,9 +59,28 @@ records the before and after evidence. No rank, capacitance or other card field 
 | Matched VCO 2SC1583 G; `Q2SC1583`, `Q2SC1583PAIR`. | Reused SY-1 C3: IS 8.8e-14 A (DC, VBE about 0.60 V at 1 mA); BF 570 (DS rank constraint); CJC 5.2 pF (DS, Cob 2.5 pF at VCB 6 V); TF 0.8 ns (DC, transit-frequency context). VAF 110 V, IKF 0.1 A, RB 100 ohm, RE 0.5 ohm, RC 5 ohm, CJE 8 pF, BR 5 and TR 60 ns are GS. The package exposes b1, c1, common emitter, c2, b2. | Medium at the tested operating point. `q2sc1583_gain_vbe_cob_and_pair_matching` enforces G hFE 400 to 800 at IC 1 mA and VCE 6 V, VBE 0.58 to 0.62 V from the coarse page 2 curve, Cob 2.5 pF, pair VBE mismatch at most 10 mV and gain ratio 0.8 to 1.0. Identical halves and common fixed temperature are assumptions; the typical mismatch is not reproduced. |
 | Reset and switching 2SC1685 S; `Q2SC1685S`. | `2SC1685Q.pdf` page 1 supplies S hFE 290 to 460 at IC 2 mA, VCE 10 V, and Cob 3.5 pF at VCB 10 V, IE 0, 1 MHz. BF 340 is GS, retained from the archive inside the rank bounds. CJC 8.428 pF is DS, scaled from the Cob test point. IS 1e-14 A, BR 4, VAF 100 V, IKF 0.4 A, RB 200 ohm, RE 0.3 ohm, RC 1 ohm, CJE 6 pF, TF 0.3 ns and TR 10 ns are GS; the experimental ohmic and knee values are borrowed as described above. | Medium for rank and capacitance anchors; low elsewhere. The recovered sheet lacks a maker imprint. `q2sc1685s_rank_vbe_assumption_and_cob` enforces rank and Cob; VBE 0.60 to 0.70 V at 1 mA is an assumption regression because the sheet gives no VBE figure. |
 | Keyboard and VCO 2SA564 or 2SA564A S; `Q2SA564S`. | `2SA564-original.pdf` page 1 supplies S hFE 260 to 520 at IC -2 mA and VCE -5 V, and Cob 3.5 pF at VCB -10 V. BF 360 is GS within that rank; CJC 8.428 pF is DS. The rest is the Korg35 PNP's GS set below. | Medium for rank and Cob; low for untested behaviour. `q2sa564s_rank_vbe_assumption_and_cob` enforces those points and checks an assumed VBE magnitude of 0.60 to 0.70 V at 1 mA. Page 2's VBE curve is too coarse at 1 mA for a stronger claim. Non-A and A breakdown differences remain unmodelled. |
-| Korg35 Q1 to Q3, 2SC1623; `Q2SC1623`. | Mori's letter identifies the devices; no cached sheet exists. All GS: IS 1e-14 A, BF 200, BR 4, VAF 100 V, IKF 0.4 A, RB 200 ohm, RE 0.3 ohm, RC 1 ohm, CJE 6 pF, CJC 4 pF, TF 0.3 ns, TR 10 ns. The experimental ohmic and knee values are borrowed as described above. | Low electrical confidence. `q2sc1623_generic_assumptions` checks generic forward gain, VBE, Cob and reverse beta. BR 4 is retained from the archive, not established by a sheet or by a transistor measurement. |
-| Korg35 Q5, 2SA812; `Q2SA812`. | Mori's identity is documented, but no cached sheet exists. All GS: the NPN set above with PNP polarity, BF 150, VAF 80 V and TF 0.4 ns. BR remains 4. | Low. `q2sa812_generic_assumptions` is an assumption regression, not a data-sheet qualification. |
-| Auxiliary noise 2SC644 R; `Q2SC644R`. | Identity from the service manual; the forward card uses the generic NPN set above. The separately assumed emitter-base avalanche law uses `DAVALANCHE`. | Low. `q2sc644r_generic_assumptions` checks the generic card only. Stochastic current, seed and noise spectrum remain the noise block's responsibility. |
+| Korg35 Q1 to Q3, 2SC1623; `Q2SC1623`. | NEC `2SC1623.pdf`, TC-1481C, pages 1 to 3. IS 3.07e-14 A and BF 180 are DS-derived for VBE 0.62 V and hFE 200 at IC 1 mA, VCE 6 V. Proposed L5 rank, 135 to 270, includes that typical gain without assuming Korg's selection. VAF 44 V is DC from hoe about 20 uS at hfe 200; IKF 0.3 A is DC from the high-current gain rolloff. CJC 6.2 pF is DS-derived from Cob 3 pF at VCB 6 V; CJE 21 pF is DC from Cib about 20 pF at VEB 0.1 V. TF 0.54 ns is DS-derived from fT 250 MHz at IE 10 mA. RB 7.5 ohm and RC 0.73 ohm jointly reproduce VBE(sat) 0.86 V and VCE(sat) 0.15 V at IC 100 mA, IB 10 mA, conditional on GS RE 0.3 ohm and BR 4. TR 10 ns and junction shape remain GS. | Medium at the tested anchors; low for rank and the underdetermined resistance decomposition. `q2sc1623_sheet_gain_charge_bandwidth_and_saturation` enforces the proposed rank, nominal gain, VBE bounds, both saturation voltages and limits, fT, Cob, Cib, output admittance, high-current gain ratio and cutoff-current ceilings. `korg35_reverse_gain_assumption_regression` preserves GS reverse beta. |
+| Korg35 Q5, 2SA812; `Q2SA812`. | NEC `2SA812.pdf`, D17119EJ2V0DS00, pages 1 to 3. IS 2.92e-14 A and BF 170 are DS-derived for magnitude VBE 0.62 V and hFE 200 at magnitude IC 1 mA, VCE 6 V. Proposed M5 rank, 135 to 270, includes the typical gain; Korg's rank is unknown. VAF 29.7 V is DS-derived from hoe 28 uS at magnitude IE 1 mA; IKF 0.2 A is DC from gain rolloff. CJC 10.83592058 pF is DS-derived from Cob 4.5 pF at magnitude VCB 10 V; TF 0.84 ns is DS-derived from fT 180 MHz at magnitude IE 10 mA. RC 1 ohm reproduces magnitude VCE(sat) 0.18 V conditional on GS RE 0.3 ohm and BR 4. RB 7.5 ohm also meets the saturation VBE curve, but its separate value remains GS. CJE 6 pF, TR 10 ns and junction shape remain GS. | Medium at the tested anchors; low for rank and separate contact values. `q2sa812_sheet_gain_charge_bandwidth_and_saturation` enforces the proposed rank, nominal gain, VBE bounds, saturation limit and typical, saturation VBE curve interval, fT, Cob, output admittance, high-current gain ratio and cutoff-current ceilings. `korg35_reverse_gain_assumption_regression` preserves GS reverse beta. |
+| Auxiliary noise 2SC644 R; `Q2SC644R`. | Identity from the service manual; the forward card uses the unchanged GENERIC_NPN_D38 set. The separately assumed emitter-base avalanche law uses `DAVALANCHE`. | Low. `q2sc644r_generic_assumptions` checks the generic card only. Stochastic current, seed and noise spectrum remain the noise block's responsibility. |
+
+The new NEC sheets were read as zoomed crops, not copied as SPICE models. Both give
+VCBO magnitude 60 V, VCEO 50 V and VEBO 5 V, but these BJT cards do not model
+breakdown; `bv_eb` remains infinite. The cutoff-current tests enforce the 0.1 uA
+ceilings at magnitude VCB 60 V and VEB 5 V, not avalanche behaviour. NEC's PNP VBE
+row omits the minus sign on VCE; its feature and transfer curve establish PNP bias.
+The proposed L5/M5 choices require the lead's acceptance and do not identify Korg's ranks.
+Typical hFE, fT and saturation voltage use 5 percent reproduction budgets; VBE uses
+2 percent. Curve intervals are stated in the tests. No budget is a production tolerance.
+IS and BF include the Early effect and the finite ohmic drops at the stated bias.
+CJC is Cob times (1 + magnitude VCB / 0.75 V) to the power 0.33; TF includes the
+junction-charge contribution to short-circuit current gain, rather than equating it to
+1 / (2 pi fT). The saturation figures constrain combinations of RB, RE, RC and BR,
+not their individual physical values. See [the derivation evidence](../work/korg35-devices-evidence/README.md).
+`all_sections_outside_korg35_chips_keep_byte_identical_netlists` compares every section's
+elements and every other model definition with hashes captured at block-chain commit
+48ac382 before editing. It also proves only IC9 and IC10 use the three changed cards.
+The common library still includes unused model definitions in every deck; those three
+unused lines necessarily change there too, without changing other sections' devices.
 
 ## JFETs
 
@@ -64,7 +88,8 @@ The method is the TR-808's J2SK30AY square-law channel, adapted for the MS-20's 
 The sheet's IDSS is taken at VDS 10 V, so BETA includes the assumed channel-length factor
 there: the zero-series-resistance relation is IDSS = BETA times VTO squared times
 (1 + LAMBDA times 10 V). The two 2SK30A cards now have GS RD 1 ohm and RS 1 ohm,
-so their measured IDSS includes the small terminal drops. 2SK94 retains no series resistance.
+so their measured IDSS includes the small terminal drops. D48 gives 2SK94 the same
+GS RD 1 ohm and RS 1 ohm, without changing its other parameters.
 IS 1e-14 A is GS. The gate-charge potential PB is assumed; capacitance values are
 scaled from each sheet's actual bias with C = C0 / sqrt(1 - Vgate / PB). This corrects the
 archive's subtraction of capacitances measured at different biases. It establishes two
@@ -74,15 +99,17 @@ anchors, not the entire charge law, subthreshold behaviour or temperature depend
 |---|---|---|
 | 2SK30A O; `J2SK30AO`. | Toshiba's `2SK30A.pdf` pages 1 and 2: O IDSS 0.60 to 1.40 mA (DS); nominal about 0.97 mA and VTO -1 V (DC, cutoff-versus-IDSS curve); BETA 0.8837 mA/V² (DS-derived). LAMBDA 0.01 /V and PB 2 V are GS. CGS 1.8313267 pF and CGD 6.3686733 pF are DS-derived from Ciss 8.2 pF at VGS 0, VDS 0 and Crss 2.6 pF at VGD -10 V, VDS 0, both 1 MHz. RD 1 ohm, RS 1 ohm and IS 1e-14 A per junction are GS. Gate-leakage magnitude at most 1 nA at VGS -30 V, VDS 0 and 25 C is DS. | Medium at the anchors; low for original die, charge curve and contacts. `j2sk30ao_rank_admittance_and_capacitances` enforces O IDSS, cutoff magnitude 0.4 to 5 V at ID 0.1 uA and VDS 10 V, forward admittance at least 1.2 mS at VGS 0 and 1 kHz, and both capacitances separately. `j2sk30ao_reverse_gate_leakage_limit` enforces the sheet's independent ceiling. `j2sk30ao_terminal_ohmic_assumptions` measures each contact resistance against a literal 1 ohm target. `j2sk30ao_forward_gate_assumption` checks the assumed forward law at 1 mA gate current, both channel terminals grounded. |
 | 2SK30A GR; `J2SK30AGR`. | The same source, charge and ohmic parameters, with VTO -2.21 V (DC) and BETA 0.858 mA/V² (DS-derived) for nominal zero-resistance IDSS 4.61 mA in GR's 2.6 to 6.5 mA interval. | Medium at the anchors, low for contacts and the forward gate law. `j2sk30agr_rank_admittance_and_capacitances` measures the same figures with GR's rank limits. The named `j2sk30agr_reverse_gate_leakage_limit`, `j2sk30agr_terminal_ohmic_assumptions` and `j2sk30agr_forward_gate_assumption` tests qualify the added figures independently. O for the modulation generator is still an assignment inference; neither card authenticates that inference. |
-| Korg35 Q4, 2SK94; `J2SK94`. | `2SK94-NEC.pdf` page 1 supplies IDSS, cutoff, admittance and charge anchors. VTO -0.42 V and BETA 13.5 mA/V² are DS-derived to give IDSS 2.50 mA, forward admittance 5.32 mS at ID 0.5 mA and 11.91 mS at zero gate bias. X2's 1 to 3 mA rank is assumed; the selected Korg rank is unknown. LAMBDA 0.005 /V and PB 1 V are GS. CGS 10.907612 pF and CGD 8.6622168 pF are DS-derived to give Ciss 13 pF and Crss 2.6 pF at VDS 10 V, VGS -0.1 V and 1 MHz. | Medium at the family anchors; low for rank selection and original die. `j2sk94_rank_admittance_and_capacitances` enforces assumed X2 IDSS, cutoff magnitude 0.13 to 1.5 V at ID 10 uA, admittance at least 4 mS at both stated current conditions and both capacitances. The archive's approximately 2 mS / 4 pF / 2 pF card is replaced. |
+| Korg35 Q4, 2SK94; `J2SK94`. | `2SK94-NEC.pdf` page 1 supplies IDSS, cutoff, admittance and charge anchors. VTO -0.42 V and BETA 13.5 mA/V² retain their original DS derivation, before contact drops: IDSS 2.50 mA, forward admittance 5.32 mS at ID 0.5 mA and 11.91 mS at zero gate bias. RD 1 ohm and RS 1 ohm are GS under D48. X2's 1 to 3 mA rank is assumed; the selected Korg rank is unknown. LAMBDA 0.005 /V and PB 1 V are GS. CGS 11.11283566 pF and CGD 8.27463514 pF are DS-derived, including the finite contacts, to give Ciss 13 pF and Crss 2.6 pF at VDS 10 V, VGS -0.1 V and 1 MHz. | Medium at the family anchors; low for rank selection and original die. `j2sk94_rank_admittance_and_capacitances` enforces assumed X2 IDSS, cutoff magnitude 0.13 to 1.5 V at ID 10 uA, admittance at least 4 mS at both stated current conditions and both capacitances. `j2sk94_terminal_ohmic_assumptions` measures each contact against a literal 1 ohm target. The archive's approximately 2 mS / 4 pF / 2 pF card is replaced. |
 
 Toshiba gives no separate ohmic-resistance figure, typical reverse leakage or
 forward-gate characteristic. Page 2's unranked low-voltage drain-current curve
 does not separate contacts from channel shape or identify the nominal O and GR
 parts. Its adjacent dashed RS 1 to 10 kOhm lines are external source resistors.
 The finite 1 ohm contacts are therefore GS, not values derived from those lines.
-They are associated with these two cards in `J2SK30A_OHMIC`; the other cards
-and their generated text remain unchanged. The ngspice level 1 gate law fixes
+They are associated with those two cards in `J2SK30A_OHMIC`. NEC's 2SK94 sheet,
+printed pages 442 and 443, also gives total channel resistance rather than separate
+contact values; `J2SK94_OHMIC` therefore uses the same GS values. Its pre-existing
+rank, cutoff, admittance and capacitance assertions are unchanged. The ngspice level 1 gate law fixes
 the emission coefficient at one; its documented parameter list has no `N`.
 The assumed forward target is 0.63345 V at 1 mA, with a 0.1 percent numerical
 reproduction budget. Each contact uses a 0.01 percent numerical budget.
@@ -212,3 +239,11 @@ ionice -c3 cargo test --offline -p ms20-lab --test devices -- --test-threads=1` 
 ngspice version and machine; `complete` is written only after all analyses parse and pass
 finite/length checks. Unset the variable for a fresh run. A missing or wrong-version
 ngspice fails through `plugin-kit-spice::for_test` whenever `REQUIRE_NGSPICE=1` is set.
+
+On omarchy with ngspice 47 on 2026-11-04, the revised 2SK94 measures IDSS
+2.471075 mA, forward admittance 5.296218 mS at ID 0.5 mA and 11.697927 mS
+at VGS 0. Its unchanged charge targets measure Ciss 13.000005 pF and Crss
+2.600001 pF with both 1 ohm contacts. The new NEC cards measure hFE 201.4109
+and 199.9463, VBE magnitude 0.619385 and 0.619391 V, fT 248.8943 and
+179.6908 MHz, and VCE(sat) magnitude 0.149832 and 0.180349 V, respectively.
+These are isolated qualification results, not a convergence guarantee.

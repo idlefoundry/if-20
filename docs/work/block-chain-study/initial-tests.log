@@ -1,0 +1,13 @@
+   Compiling ms20-lab v0.1.0 (/home/idlewile/Code/ms20-circuit-w-block-chain/crates/ms20-lab)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.62s
+     Running tests/block_chain.rs (target/block-chain/debug/deps/block_chain-5d1ef06cd139b9a2)
+
+running 5 tests
+test replay_retains_every_native_knot_at_round_trip_precision_and_rejects_bad_input ... ok
+test group_transient_gate_rejects_nan_short_missing_tool_coarse_and_wrong_rails ... ok
+test groups_keep_reciprocal_connections_and_each_drawn_passive_load ... ok
+test group_comparisons_enforce_every_d40_target_and_reject_nan_short_and_missing_measures ... ok
+test native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.20s
+

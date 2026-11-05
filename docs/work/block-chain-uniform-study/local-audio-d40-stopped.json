@@ -1,0 +1,11 @@
+{
+  "machine": "omarchy",
+  "ngspice": "ngspice-47",
+  "phase": "local-audio",
+  "status": "not-run",
+  "error": "Task stop rule: the three oscillator control-grid pairs miss the -60 dB residual limit without an established cause; no further simulation is launched.",
+  "runs": {},
+  "results": {},
+  "protocol": "Control 100/200 kHz and audio 1/2 MHz, refining only a failing cut by one octave.",
+  "earlier_checkpoint": "local-audio-lead-terminated.json"
+}

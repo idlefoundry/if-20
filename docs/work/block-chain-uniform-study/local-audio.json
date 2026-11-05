@@ -1,0 +1,13 @@
+{
+  "machine": "omarchy",
+  "ngspice": "ngspice-47",
+  "phase": "local-audio",
+  "status": "not-run",
+  "error": "Fresh D47 stop rule: the 2 MHz filter pair member, L3h and L3q fail without an identified cause after the passing local mixer check; no further simulation is launched.",
+  "runs": {},
+  "results": {},
+  "protocol": "Control 100/200 kHz and audio 1/2 MHz, refining only a failing cut by one octave.",
+  "earlier_checkpoint": "local-audio-lead-terminated.json",
+  "earlier_d40_stop": "local-audio-d40-stopped.json",
+  "completed_independent_mixer_check": "local-mixer.json"
+}

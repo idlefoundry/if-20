@@ -1,0 +1,3 @@
+Block control SolverOptions { method: Gear, reltol: 0.001, trtol: 7.0, maximum_step_seconds: 2e-6 } in /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/4b6113ce21c20858611248a478657493c1dc57cd0037fc887e4b7968f2789aff
+Block oscillators SolverOptions { method: Gear, reltol: 0.0001, trtol: 1.0, maximum_step_seconds: 2e-6 } in /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/1357e91fbc0ed98bda8678d0d96171c73c515677aea800c73c763ed8016ab320
+voice transient did not start and finish normally; /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/1357e91fbc0ed98bda8678d0d96171c73c515677aea800c73c763ed8016ab320

@@ -1,0 +1,74 @@
+{
+  "machine": "omarchy",
+  "recorded_utc": "2026-11-04T21:49:35.719908+00:00",
+  "source_commit": "404ad48",
+  "environment": {
+    "CARGO_TARGET_DIR": "/home/idlewile/.cache/ms20-target-filters-l3",
+    "CARGO_BUILD_JOBS": "4",
+    "REQUIRE_NGSPICE": "1",
+    "MS20_CHAIN_SHARE_SLOTS": "1",
+    "MS20_SPICE_CACHE": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-ea8c8df4/target/test-cache",
+    "nice": 19,
+    "io_priority_class": 3
+  },
+  "checks": {
+    "fmt": {
+      "command": "cargo fmt --all -- --check",
+      "exit_code": 0,
+      "log": "offset-fmt.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "clippy": {
+      "command": "cargo clippy --offline --workspace --all-targets -- -D warnings",
+      "exit_code": 0,
+      "log": "offset-clippy.log",
+      "log_sha256": "27d964e8328b0895a410df13b951c621dcd279c488a7371643cf1107aecb8815"
+    },
+    "workspace": {
+      "command": "cargo test --offline --workspace -- --skip every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start --skip retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs --skip cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool",
+      "exit_code": 0,
+      "log": "offset-workspace-tests.log",
+      "log_sha256": "435d8d16b6802bdf371485219785c29c8f54f64b8bc4524848540d91652f8c06",
+      "totals": {
+        "passed": 162,
+        "failed": 0,
+        "ignored": 1,
+        "measured": 0,
+        "filtered_out": 3
+      },
+      "named_exclusions": [
+        "every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start",
+        "retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs",
+        "cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool"
+      ]
+    },
+    "raw_validation": {
+      "command": "python3 docs/work/filters-l3-evidence/run.py test",
+      "exit_code": 0,
+      "log": "raw-tests.log",
+      "log_sha256": "d10ffbd9f0faa72cd6837063279524e199b59fbc3d035051302a1e8dbc4b36ad",
+      "passed": 1
+    },
+    "offset_unit_tests": {
+      "command": "cargo test --offline -p ms20-lab --example filters_l3",
+      "exit_code": 0,
+      "log": "offset-unit-tests.log",
+      "log_sha256": "a4806cc150a49d967e460f939ed70d793f274b61ce25a401766c2fcb525a359b",
+      "passed": 2
+    },
+    "protocol_tests": {
+      "command": "python3 docs/work/filters-l3-evidence/offset/test_protocol.py",
+      "exit_code": 0,
+      "log": "offset/protocol-tests.log",
+      "log_sha256": "cbe4b84d897ac017db0552ccb3a31855ff0fb172bc344c967c4c4c92eb19e624",
+      "passed": 2
+    }
+  },
+  "scope": "Updated Rust replay writer and D54 protocol; every run remains on omarchy as the lead reconfirmed.",
+  "protocol_sources_sha256": {
+    "offset/run.py": "73c30145f13c8868095b9d2911e0c8f1e80218fff661b996a35b5cd0c709da65",
+    "offset/study.py": "74a1f21b2a87f199982042e744b267a8d3cce622edbbdcf567c6134cb660230e",
+    "offset/test_protocol.py": "b43ea7918834cf5f7020b804e7611a57d29bef4576a8688d7a86d52be7277c79"
+  },
+  "protocol_commit": "d020d8b"
+}

@@ -1,0 +1,23 @@
+   Compiling ms20-lab v0.1.0 (/home/idlewile/Code/ms20-circuit-w-block-chain/crates/ms20-lab)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.13s
+     Running tests/recordings.rs (target/block-chain/debug/deps/recordings-861b6ad053cac1f0)
+
+running 15 tests
+test banded_spectrogram_recovers_modulation_beneath_an_audio_component ... ok
+test cycle_track_follows_a_known_pulse_width_sweep ... ok
+test all_recording_measures_reject_nan_short_silent_and_invalid_rate ... ok
+test finite_reset_ramp_linearity_excludes_the_next_reset ... ok
+test pulse_edge_tracking_keeps_one_cycle_through_ac_coupling_and_fade ... ok
+test reset_uses_its_local_jump_when_ac_coupling_moves_the_wave_maximum ... ok
+test harmonics_mark_above_nyquist_and_do_not_hide_short_or_nan_input ... ok
+test resonance_ridge_tracks_a_sweep_below_a_stronger_input_tone ... ok
+test spectrogram_recovers_a_chirp_and_flags_the_window_width ... ok
+test recording_driver_checks_hashes_short_wavs_note_gaps_and_missing_tools ... ok
+test noise_density_slope_distinguishes_white_and_pink_synthetic_spectra ... ok
+test high_note_fractional_period_does_not_select_two_cycles ... ok
+test fundamental_selection_rejects_the_octave_trap_and_shape_measures_asymmetry ... ok
+test recording_pitch_harmonics_and_shapes_recover_synthetic_waves_independent_of_gain ... ok
+test recording_sources_regenerate_committed_data_and_tables ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.54s
+

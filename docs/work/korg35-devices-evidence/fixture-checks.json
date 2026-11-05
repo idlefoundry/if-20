@@ -1,0 +1,50 @@
+{
+  "filters-L3h-c100000-a1000000": {
+    "machine": "omarchy",
+    "changed_models": [
+      "Q2SC1623",
+      "Q2SA812",
+      "J2SK94"
+    ],
+    "original_executable_sha256": "e56de6d987f1ea4850c924c5cecab5b292a22b98800e505b3467292a3e6b2b29",
+    "revised_executable_sha256": "6a83665e56493b346c64526701bde2a6f638eea704311af901254aaca48d0af4",
+    "all_other_fixture_bytes_sha256": "6c840969770270a944514b6413ce0af3a4007036659c837174d248c93fbac29c",
+    "all_other_fixture_bytes_identical": true
+  },
+  "grid-filters-audio-100000-1000000": {
+    "machine": "omarchy",
+    "changed_models": [
+      "Q2SC1623",
+      "Q2SA812",
+      "J2SK94"
+    ],
+    "original_executable_sha256": "96be6aa7b8afd36ce2bb94c5b17581aef1d3d8a8696bc0fc9391e2e621a6583d",
+    "revised_executable_sha256": "e9bb8454c7242a12b03dec26252f8a1b23aa6b6fa81222501e72700799769197",
+    "all_other_fixture_bytes_sha256": "e82654794e64edf1685ef08094cb999af50e1f0a6a743c1a64609560d1ac76bc",
+    "all_other_fixture_bytes_identical": true
+  },
+  "grid-filters-audio-100000-2000000": {
+    "machine": "omarchy",
+    "changed_models": [
+      "Q2SC1623",
+      "Q2SA812",
+      "J2SK94"
+    ],
+    "original_executable_sha256": "0d58c704fd67568a7e2cb49cfcf9f4b28e5ccd2bd9f446b5e575ea24b220142b",
+    "revised_executable_sha256": "69c953876f5e085aa4b5f0877ae7bbd4934730f131193515abd0dc7ead2543bb",
+    "all_other_fixture_bytes_sha256": "a36c9496dc4752e8402d82f1ac2ee6d00f5e98811b7b725d1323b7f90490d6fe",
+    "all_other_fixture_bytes_identical": true
+  },
+  "filters-L3q-c100000-a1000000": {
+    "machine": "omarchy",
+    "changed_models": [
+      "Q2SC1623",
+      "Q2SA812",
+      "J2SK94"
+    ],
+    "original_executable_sha256": "5f94de01a32e7b07c2c21b152aa057dc26302e479df21aef99df054e45d387b0",
+    "revised_executable_sha256": "41b6272552460ab292adb3203ff5ecc4c158bdbfd4520faee7f4c100eac33a2e",
+    "all_other_fixture_bytes_sha256": "283e2a5860403376cbdb3cc171a76d417d46a60595db7604de7dfb8e6bbc3517",
+    "all_other_fixture_bytes_identical": true
+  }
+}

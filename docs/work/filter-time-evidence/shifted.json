@@ -1,0 +1,30 @@
+{
+  "machine": "omarchy",
+  "status": "collapsed",
+  "command": [
+    "/home/idlewile/.t3/worktrees/ms20-circuit/t3-626945ee/scripts/ngspice.sh",
+    "-b",
+    "-o",
+    "ngspice.log",
+    "circuit.cir"
+  ],
+  "executable_deck_sha256": "f01570620a3b10bb955c6588f9532ee79904cf97e5cbf124021950d2fe028e7a",
+  "nice": 19,
+  "start_utc": "2026-11-04T19:27:58Z",
+  "returncode": 0,
+  "wall_seconds": 602.9273581460584,
+  "log_sha256": "c6fb6fdf3514f065232b1b73f0b2bfca2fc1e8c1710c668b28706cc7dbdcb942",
+  "raw": {
+    "sha256": "7fcd88255461536957a930031e660ad8ab18769253589230b91065abdafa27e4",
+    "saved_points": 568385,
+    "saved_variables": 10,
+    "all_values_finite": true,
+    "reached_seconds": 0.12502999999999997
+  },
+  "collapse_seconds": 0.12503,
+  "attempted_step_seconds": 6.25e-19,
+  "element": "j2sk94-instance j_hp_ic9_q4",
+  "prediction": "clock",
+  "ngspice_total_analysis_seconds": 424.73,
+  "timing_basis": "ngspice rusage counter; process CPU was not separately metered"
+}

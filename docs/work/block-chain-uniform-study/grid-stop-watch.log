@@ -1,0 +1,2 @@
+Ledger lock held until the already-running 400/800 kHz pair resolves; no later source may launch before the result is counted.
+Third pair failed; consecutive unresolved failures: 3

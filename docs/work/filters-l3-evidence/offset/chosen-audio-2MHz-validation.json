@@ -1,0 +1,55 @@
+{
+  "passes": true,
+  "readiness": {
+    "no_independent_start_guard": true
+  },
+  "time_steps": {
+    "saved_points": 3120010,
+    "saved_steps": 3120009,
+    "reached_seconds": 0.3,
+    "smallest_steps": [
+      {
+        "step_seconds": 2.5e-9,
+        "at_seconds": 0.0
+      },
+      {
+        "step_seconds": 2.5e-9,
+        "at_seconds": 2.5e-9
+      },
+      {
+        "step_seconds": 5e-9,
+        "at_seconds": 5e-9
+      },
+      {
+        "step_seconds": 1e-8,
+        "at_seconds": 1e-8
+      },
+      {
+        "step_seconds": 1.3347048744005718e-8,
+        "at_seconds": 0.28623025
+      },
+      {
+        "step_seconds": 1.3356592498681152e-8,
+        "at_seconds": 0.28242025000000004
+      },
+      {
+        "step_seconds": 1.3362283141082898e-8,
+        "at_seconds": 0.14718050000000005
+      },
+      {
+        "step_seconds": 1.3408314070151306e-8,
+        "at_seconds": 0.27861025000000006
+      },
+      {
+        "step_seconds": 1.3443213986441549e-8,
+        "at_seconds": 0.25575025000000007
+      },
+      {
+        "step_seconds": 1.344718553175639e-8,
+        "at_seconds": 0.29004025
+      }
+    ],
+    "median_seconds": 1.1755210921338133e-7,
+    "maximum_seconds": 2.6651392218135506e-7
+  }
+}

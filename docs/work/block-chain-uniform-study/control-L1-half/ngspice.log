@@ -1,0 +1,344 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: ms-20 block chain control
+
+Doing analysis at TEMP = 25.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vp                                          15
+vn                                         -15
+raw                                         18
+keyboard_key0                          3.64236
+keyboard_key1                          3.85822
+keyboard_key2                          4.11356
+keyboard_key3                          4.35454
+keyboard_key4                          4.63991
+keyboard_key5                          4.90924
+keyboard_key6                          5.22848
+keyboard_key7                          5.52977
+keyboard_key8                          5.88716
+keyboard_key9                          6.22445
+keyboard_key10                         6.62477
+keyboard_key11                         7.00259
+keyboard_key12                         7.45122
+keyboard_key13                         7.87463
+keyboard_key14                         8.37758
+keyboard_key15                         8.85226
+keyboard_key16                         9.41627
+keyboard_key17                         9.94858
+keyboard_key18                         10.5812
+keyboard_key19                         11.1783
+keyboard_key20                          11.888
+keyboard_key21                         12.5579
+keyboard_key22                         13.3543
+keyboard_key23                         14.1059
+keyboard_key24                         14.9996
+keyboard_key25                         14.1571
+keyboard_key26                         13.3622
+keyboard_key27                         12.6119
+keyboard_key28                          11.904
+keyboard_key29                         11.2358
+keyboard_key30                         10.6054
+keyboard_key31                         10.0104
+keyboard_key32                           9.449
+keyboard_key33                         8.91916
+keyboard_key34                          8.4193
+keyboard_key35                         7.94754
+keyboard_key36                          7.5025
+keyboard_keyboard_bus                  7.08248
+key_pressed                                  5
+keyboard_key_plus                      4.19458
+keyboard_key_ratio_low                 4.08143
+keyboard_key_buffer                    4.19454
+x_keyboard_ic4_a.x                     4.19454
+x_keyboard_ic4_a.internal              4.19454
+keyboard_portamento_feed               4.19454
+keyboard_key_channel                   4.19454
+keyboard_key_hold_gate                  4.1944
+keyboard_key_storage                   4.19454
+x_keyboard_ic5.reference                   -14
+keyboard_key_null1                    -14.3901
+keyboard_key_null5                    -14.4464
+x_keyboard_ic5.effective               4.19524
+keyboard_key_buffered                   4.1952
+x_keyboard_ic5.xmain.x                 4.19706
+x_keyboard_ic5.xmain.internal          4.19706
+keyboard_key_null_wiper               -14.8327
+keyboard_cv                            4.19211
+keyboard_key_detect_minus              7.08848
+keyboard_key_detect_plus              0.441235
+x_keyboard_ic13_a.x                   -13.9969
+x_keyboard_ic13_a.internal            -13.9969
+keyboard_key_detect                   -13.9969
+keyboard_key_trigger_delay            -13.9101
+keyboard_key_trigger_plus             -13.8232
+keyboard_key_trigger_drive            -13.5552
+x_keyboard_ic13_b.x                   -13.9969
+x_keyboard_ic13_b.internal            -13.9969
+keyboard_key_trigger_diode        -1.40949e-05
+keyboard_trigger                   -5.4366e-06
+keyboard_normal_trigger              -0.216045
+keyboard_key_led_cathode               13.4989
+keyboard_key_edge_feed                0.647073
+keyboard_key_edge_base                0.647073
+keyboard_key_edge_collector            8.81017
+keyboard_key_p15_base                 0.036073
+keyboard_key_p15_emitter              0.634496
+keyboard_key_p14_emitter              0.598503
+keyboard_key_p15_collector            -8.26507
+keyboard_key_p14_collector            -8.24821
+keyboard_key_hold_base                -6.13105
+keyboard_key_detect_diode             -13.9968
+keyboard_key_hold_emitter             -6.13045
+vco1_cv                                 4.1921
+total_modulation                   -0.00114703
+total_mod_plus                    -0.000547034
+to_vcf                            -0.000547029
+x_total_ic6_b.x                    -0.00055276
+x_total_ic6_b.internal             -0.00055276
+total_exp_plus                         0.00198
+total_exp_sum                          0.00198
+x_total_ic4_b.x                   -0.000247193
+x_total_ic4_b.internal            -0.000247193
+total_exp_output                   -0.00024227
+total_mg_wiper                     1.43297e-09
+external_pitch                     3.02436e-06
+total_eg_wiper                     1.98302e-09
+total_master_wiper                 4.93766e-06
+exp_control                       -1.00602e-05
+mg_triangle                        -0.00114704
+eg1_vco                            3.02437e-06
+mg_shape_top                      -4.66162e-06
+mg_gate17                             -9.32553
+mg_rate_feed                       3.72161e-05
+mg_gate18                          9.25633e-05
+mg_shape_bottom                    3.71739e-05
+mg_integration_sum                 6.14221e-09
+x_mg_ic14.x                        -0.00122844
+x_mg_ic14.internal                 -0.00122844
+mg_triangle_drive                  -0.00121851
+mg_schmitt_plus                     8.8704e-10
+x_mg_ic15_a.x                       8.8704e-05
+x_mg_ic15_a.internal                8.8704e-05
+mg_square_drive                    9.25649e-05
+x_mg_ic15_b.x                         -9.25648
+x_mg_ic15_b.internal                  -9.25648
+mg_inverted_square                    -9.32572
+mg_rate_high                       7.58624e-05
+mg_rate_wiper                      3.79022e-05
+mg_rate_low                        3.60401e-07
+mg_pulse_diode                     2.80419e-08
+mg_led_anode                          -13.6648
+mg_pulse                           1.08162e-08
+eg1_trigger_pullup                    0.265689
+eg1_trigger                          -0.216025
+eg1_trigger_diode                     0.037055
+eg1_trigger_collector                       15
+eg1_trigger_base                    0.00919448
+eg1_delay_cap_terminal                      15
+eg1_delay_cap                               15
+eg1_delay_gate                              15
+eg1_control                                 15
+eg1_first                          1.23539e-08
+x_eg1_ic19.g2                      1.23539e-08
+x_eg1_ic19.g1                               15
+x_eg1_ic19.g3                               15
+eg1_env                           -7.19953e-09
+eg1_release_terminal                        10
+eg1_attack_terminal                 -1.997e-12
+eg1_release_reference                       10
+eg1_buffer                        -7.19948e-09
+x_eg1_ic18_a.x                    -1.01366e-08
+x_eg1_ic18_a.internal             -1.01366e-08
+eg1_negative_sum                   2.04936e-06
+x_eg1_ic18_b.x                       -0.409871
+x_eg1_ic18_b.internal                -0.409871
+eg1_negative                       4.56677e-06
+eg1_reverse                       -3.59974e-09
+eg2_trigger                          -0.216032
+eg1_j12                                      5
+eg1_mvca                               4.65016
+eg2_trigger_pullup                    0.265683
+eg2_trigger_diode                    0.0370521
+eg2_trigger_base                    0.00919374
+eg2_trigger_collector                       15
+x_eg2_ic23_a.gate                           15
+eg2_hold_charge                    5.89624e-09
+eg2_hold_first_gate                1.36516e-05
+x_eg2_ic23_b.gate                  1.36516e-05
+eg2_hold_first_drive                        15
+eg2_hold_second_gate                        15
+x_eg2_ic23_c.gate                           15
+eg2_hold_logic                     9.54614e-09
+x_eg2_ic23_d.gate                  9.54614e-09
+eg2_decay_gate                              15
+eg2_attack_gate_input                0.0112941
+x_eg2_ic23_e.gate                    0.0112941
+eg2_attack_gate                        14.9705
+eg2_trigger_pulse                  1.44126e-05
+x_eg2_ic23_f.gate                  1.44126e-05
+eg2_trigger_pulse_inverted                  15
+eg2_hold_cap                       5.89761e-09
+eg2_trigger_ac                     5.97382e-07
+eg2_attack_reference                   8.86957
+eg2_attack_terminal                    8.86957
+eg2_sustain_top                        4.92762
+eg2_sustain_wiper                      4.92757
+eg2_decay_source                       4.92757
+eg2_decay_top                          4.92757
+eg2_env                                4.92757
+eg2_release_sink                       4.92757
+x_eg2_ic22.g2                               15
+x_eg2_ic22.g1                      9.54614e-09
+x_eg2_ic22.g3                          14.9705
+eg2_shared                             4.92757
+eg2_vca                                4.92754
+x_eg2_ic21.x                           4.93714
+x_eg2_ic21.internal                    4.93714
+eg2_comparator_collector             0.0111972
+eg2_comparator_base                   0.673448
+eg2_c41_top                          0.0112926
+eg2_positive                           2.46678
+eg2_sum                                2.46678
+x_eg2_ic20_a.x                     -0.00182507
+x_eg2_ic20_a.internal              -0.00182507
+eg2_reverse_drive                  2.48114e-05
+eg2_vcf_sum                        6.30404e-09
+x_eg2_ic20_b.x                    -0.000630404
+x_eg2_ic20_b.internal             -0.000630404
+eg2_vcf_drive                     -0.000624799
+eg2_vcf                           -0.000612548
+eg2_reverse                        2.48114e-05
+mvca_input                          0.00282002
+mvca_first_sum                      0.00282002
+mvca_first_drive                   -0.00167998
+mvca_first_plus                        0.00282
+x_mvca_ic3_a.x                     -0.00179494
+x_mvca_ic3_a.internal              -0.00179494
+mvca_second_sum                   -1.06146e-07
+x_mvca_ic3_b.x                       0.0106146
+x_mvca_ic3_b.internal                0.0106146
+mvca_drive                           0.0105086
+mvca_feedback                       0.00310811
+mvca_output                          0.0105086
+x_mvca_photo.led                            15
+mvca_led_cathode                       13.5403
+x_mvca_photo.light                     3.98428
+mvca_base                               4.1254
+mvca_emitter                           3.43681
+mvca_collector                           9.556
+vco1_ladder1                           2.09605
+vco1_ladder2                       2.09605e-06
+vco1_ladder3                       1.74671e-06
+vco1_ladder4                       1.39737e-06
+vco1_ladder5                       1.04803e-06
+vco1_ladder6                       6.98684e-07
+vco1_ladder7                       3.49342e-07
+vco1_sum                                     0
+vco2_cv                                 4.1921
+vco2_ladder1                           3.14408
+vco2_ladder2                           2.09605
+vco2_ladder3                           1.04803
+vco2_ladder4                       1.04803e-06
+vco2_ladder5                       7.86019e-07
+vco2_ladder6                       5.24013e-07
+vco2_ladder7                       2.62006e-07
+vco2_sum                                     0
+hp_sum                               -0.287992
+hp_cutoff_wiper                            -15
+hp_trim_wiper                         -3.54491
+hp_eg                             -0.000612548
+hp_eg_wiper                       -2.88604e-07
+hp_mg_wiper                       -2.88538e-07
+lp_sum                                0.230768
+lp_cutoff_wiper                             15
+lp_trim_wiper                         -3.50087
+lp_eg                             -0.000612548
+lp_eg_wiper                        2.30155e-07
+lp_mg_wiper                        2.30221e-07
+vca_control                            4.47958
+v.x_mvca_photo.vsense#branch        0.00398428
+b.x_keyboard_ic5.boffset#branch          -1e-11
+b.x_keyboard_ic5.breference#branch    -0.000167297
+e.x_mvca_ic3_b.eo#branch          -1.41282e-06
+e.x_mvca_ic3_a.eo#branch           1.53282e-06
+e.x_eg2_ic20_b.eo#branch           7.47309e-08
+e.x_eg2_ic20_a.eo#branch           2.46651e-05
+e.x_eg2_ic21.eo#branch             -0.00012802
+e.x_eg1_ic18_b.eo#branch            0.00546501
+e.x_eg1_ic18_a.eo#branch           3.91611e-11
+e.x_mg_ic15_b.eo#branch           -0.000923212
+e.x_mg_ic15_a.eo#branch            5.14783e-08
+e.x_mg_ic14.eo#branch              1.32396e-07
+e.x_total_ic4_b.eo#branch          6.56447e-08
+e.x_total_ic6_b.eo#branch          7.64103e-08
+e.x_keyboard_ic13_b.eo#branch       0.00588956
+e.x_keyboard_ic13_a.eo#branch       8.8817e-08
+e.x_keyboard_ic5.xmain.eo#branch    -3.09495e-05
+e.x_keyboard_ic4_a.eo#branch       5.99755e-08
+v_note_key#branch                            0
+v_load_vco2_sum#branch             1.04803e-05
+v_load_vco1_sum#branch             2.09605e-05
+v_rail_raw#branch                            0
+v_rail_vn#branch                    0.00471201
+v_rail_vp#branch                    -0.0434224
+
+
+No. of Data Rows : 300440
+Total elapsed time (seconds) = 38.855 
+Total DRAM available = 63158.809 MB.
+DRAM currently available = 1634.270 MB.
+Maximum ngspice program size =   73.555 MB.
+Current ngspice program size =   59.082 MB.
+
+Shared ngspice pages =   11.457 MB.
+Text (code) pages =    5.996 MB.
+Stack = 0 bytes.
+Library pages =   47.820 MB.
+
+Number of lines in the deck = 746
+Netlist loading time = 0.0009589
+Subckt and Param expansion time = 0.00139417
+Netlist parsing time = 0.00108628
+
+Nominal temperature = 27
+Operating temperature = 25
+Total iterations = 606329
+Transient iterations = 605337
+Circuit Equations = 386
+Circuit original non-zeroes = 1402
+Circuit fill-in non-zeroes = 438
+Circuit total non-zeroes = 0
+Transient timepoints = 300736
+Accepted timepoints = 300440
+Rejected timepoints = 296
+Total analysis time (seconds) = 38.8506
+Matrix load time = 22.4537
+Matrix synchronize time = 0
+Matrix reorder time = 0.00043524
+Matrix factor time = 3.4341
+Matrix solve time = 1.48795
+Transient analysis time = 38.8037
+Transient load time = 22.4185
+Transient sync time = 0
+Transient factor time = 3.4283
+Transient solve time = 1.48552
+Transient trunc time = 2.45608
+Transient iterations for the last time point = 0
+AC analysis time = 0
+AC load time = 0
+AC sync time = 0
+AC factor time = 0
+AC solve time = 0
+binary raw file "plot0.raw"
+ngspice-47 done

@@ -1,0 +1,36 @@
+{
+  "status": "not run",
+  "reason": "No complete native upstream filter trace; task stop rule.",
+  "rungs": {
+    "L1": {
+      "status": "not run",
+      "reason": "Missing complete filter input."
+    },
+    "L3": {
+      "status": "not run",
+      "reason": "Missing complete filter input."
+    },
+    "L3h": {
+      "status": "not run",
+      "reason": "Missing complete filter input."
+    },
+    "L3q": {
+      "status": "not run",
+      "reason": "Missing complete filter input."
+    },
+    "L3e": {
+      "status": "not run",
+      "reason": "Missing complete filter input."
+    },
+    "L5": {
+      "status": "not run",
+      "reason": "Missing complete filter input."
+    },
+    "L6": {
+      "status": "not run",
+      "reason": "Missing complete filter input."
+    }
+  },
+  "reference_options": null,
+  "preview_options": null
+}
