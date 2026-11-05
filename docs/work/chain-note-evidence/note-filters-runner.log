@@ -1,0 +1,17 @@
+Traceback (most recent call last):
+  File "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/scripts/run-chain-note.py", line 52, in <module>
+    run(Path(sys.argv[1]), sys.argv[2])
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/scripts/run-chain-note.py", line 40, in run
+    meter.run(label)
+    ~~~~~~~~~^^^^^^^
+  File "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/filters-l3-evidence/run.py", line 89, in run
+    "raw_sha256": digest((work / "plot0.raw").read_bytes())})
+                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 777, in read_bytes
+    with self.open(mode='rb', buffering=0) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 771, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/cache/note-filters/plot0.raw'

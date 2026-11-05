@@ -1,5 +1,5 @@
 {
-  "consecutive_unexplained_failures": 0,
+  "consecutive_unexplained_failures": 1,
   "events": [
     {
       "experiment": "filter-half-0.5us-against-L1-Filters",
@@ -48,6 +48,22 @@
     {
       "experiment": "output-L1-against-output-chosen-audio-Output",
       "passes": true
+    },
+    {
+      "experiment": "whole-L1-against-all-L1-chain-required-native-periods",
+      "passes": false,
+      "period_errors_ppm": [
+        105.8886270455,
+        348.8861917874
+      ],
+      "target_ppm": 58.0,
+      "diagnostic": "prefix-native-diagnostic.json",
+      "identified_observation": "Native L1 cycle variation and different startup states confound attribution to electrical cuts; no physical cause is isolated."
     }
-  ]
+  ],
+  "stop": {
+    "reason": "Required whole-L1 comparison exceeds the 58 ppm period budget at both oscillators. Stop under the worker brief.",
+    "record": "chain-note-results.json",
+    "no_more_simulations": true
+  }
 }

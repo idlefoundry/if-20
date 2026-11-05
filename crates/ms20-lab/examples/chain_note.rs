@@ -114,16 +114,26 @@ fn artifact(root: &Path, label: &str) -> Result<(chain::Run, Value), String> {
     let plot = plots.remove(0);
     let group: chain::Group =
         serde_json::from_value(fixture["group"].clone()).map_err(|e| e.to_string())?;
-    let saved = if fixture["whole_voice"] == true {
-        voice::SAVED.to_vec()
-    } else {
-        chain::saved(group)
-    };
+    let saved = saved_nodes(
+        &std::fs::read_to_string(work.join("circuit.cir")).map_err(|e| e.to_string())?,
+    )?;
+    if fixture["saved_variables"] != json!(saved.len() + 1) {
+        return Err("fixture column count differs from the written saves".into());
+    }
+    let expected: std::collections::BTreeSet<_> = std::iter::once("time".to_string())
+        .chain(saved.iter().map(|n| format!("v({n})")))
+        .collect();
+    let actual: std::collections::BTreeSet<_> =
+        plot.names.iter().map(|n| n.to_ascii_lowercase()).collect();
+    if expected != actual || actual.len() != plot.names.len() {
+        return Err("raw columns differ from the complete written save list".into());
+    }
+    let saved_refs: Vec<_> = saved.iter().map(String::as_str).collect();
     voice::validate_nodes_with_step(
         &plot,
         number(&fixture, "duration_seconds")?,
         number(&fixture, "maximum_step_seconds")?,
-        &saved,
+        &saved_refs,
     )?;
     Ok((
         chain::Run {
@@ -137,6 +147,23 @@ fn artifact(root: &Path, label: &str) -> Result<(chain::Run, Value), String> {
 }
 fn number(value: &Value, key: &str) -> Result<f64, String> {
     value[key].as_f64().ok_or_else(|| format!("missing {key}"))
+}
+fn saved_nodes(deck: &str) -> Result<Vec<String>, String> {
+    let mut nodes = std::collections::BTreeSet::new();
+    for line in deck.lines().filter_map(|line| line.strip_prefix(".save ")) {
+        for word in line.split_whitespace() {
+            let node = word
+                .strip_prefix("v(")
+                .and_then(|s| s.strip_suffix(')'))
+                .filter(|s| !s.is_empty())
+                .ok_or("expected a written voltage save")?;
+            nodes.insert(node.to_ascii_lowercase());
+        }
+    }
+    if nodes.is_empty() {
+        return Err("missing written saves".into());
+    }
+    Ok(nodes.into_iter().collect())
 }
 fn source(value: &Value) -> Result<chain::Run, String> {
     let root = Path::new(value["root"].as_str().ok_or("source root")?);
@@ -269,7 +296,8 @@ fn prepare(out: &Path, label: &str, spec: &Value) -> Result<(), String> {
     if written != deck {
         return Err("cached executable deck differs".into());
     }
-    let mut fixture = json!({"machine":power::machine(),"ngspice":tool()?.version,"group":group,"setup":setup,"solver":solver,"duration_seconds":duration,"maximum_step_seconds":step,"saved_variables":if whole {voice::SAVED.len()+1} else {chain::saved(group).len()+1},"whole_voice":whole,"control_hz":control_hz,"audio_hz":audio_hz,"control_offset_seconds":OFFSET,"has_audio_and_control":minimum.is_some(),"minimum_written_control_audio_separation_seconds":minimum,"executable_deck_sha256":hash(deck.as_bytes()),"body_sha256":hash(body.as_bytes()),"sources":provenance,"spec":spec,"source_commit":std::env::var("CHAIN_NOTE_COMMIT").ok()});
+    let written_saved = saved_nodes(&deck)?;
+    let mut fixture = json!({"machine":power::machine(),"ngspice":tool()?.version,"group":group,"setup":setup,"solver":solver,"duration_seconds":duration,"maximum_step_seconds":step,"saved_variables":written_saved.len()+1,"saved_nodes":written_saved,"whole_voice":whole,"control_hz":control_hz,"audio_hz":audio_hz,"control_offset_seconds":OFFSET,"has_audio_and_control":minimum.is_some(),"minimum_written_control_audio_separation_seconds":minimum,"executable_deck_sha256":hash(deck.as_bytes()),"body_sha256":hash(body.as_bytes()),"sources":provenance,"spec":spec,"source_commit":std::env::var("CHAIN_NOTE_COMMIT").ok()});
     fixture["cache_identity"] = identity;
     fixture["cache_key"] = json!(key);
     note::write_json(&out.join(format!("{label}-fixture.json")), &fixture)?;
@@ -293,7 +321,16 @@ fn validate(root: &Path, label: &str) -> Result<(), String> {
     let (run, fixture) = artifact(root, label)?;
     let setup: voice::Setup =
         serde_json::from_value(fixture["setup"].clone()).map_err(|e| e.to_string())?;
-    let ready = chain::readiness(run.group, &run.plot, setup.key_on_seconds);
+    let ready = if fixture["whole_voice"] == true {
+        chain::readiness(chain::Group::Control, &run.plot, setup.key_on_seconds).and_then(
+            |control| {
+                chain::readiness(chain::Group::Oscillators, &run.plot, setup.key_on_seconds)
+                    .map(|oscillators| json!({"control":control,"oscillators":oscillators}))
+            },
+        )
+    } else {
+        chain::readiness(run.group, &run.plot, setup.key_on_seconds)
+    };
     // D45's all-L1 diagnostic measures the cuts at that common setting even
     // though D41 already rejects L1 as an oscillator reference setting.
     if fixture["spec"]["start_guard_required"] != false {
@@ -521,6 +558,44 @@ fn main() -> Result<(), String> {
 mod tests {
     use super::*;
     use plugin_kit_spice::Plot;
+    #[test]
+    fn whole_voice_column_metadata_includes_panel_normals_from_every_save_statement() {
+        let Some(_) = plugin_kit_spice::for_test("whole-voice prepared columns") else {
+            return;
+        };
+        let root = tempfile::tempdir().expect("prepared whole voice");
+        let spec = json!({"group":chain::Group::Output,"setup":convergence::Case::SingleVco.setup(),"solver":convergence::LADDER[1],"duration_seconds":0.3,"control_hz":100000.,"audio_hz":1000000.,"sources":[],"whole_voice":true});
+        prepare(root.path(), "whole", &spec).expect("prepare without a transient run");
+        let fixture = read(&root.path().join("whole-fixture.json")).expect("fixture");
+        let nodes = saved_nodes(
+            &std::fs::read_to_string(root.path().join("cache/whole/circuit.cir")).expect("deck"),
+        )
+        .expect("all save statements");
+        assert_eq!(fixture["saved_variables"], 42);
+        assert_eq!(nodes.len() + 1, 42);
+        for node in voice::SAVED {
+            assert!(nodes.iter().any(|n| n == node));
+        }
+        for node in [
+            "ext_signal",
+            "external_pitch",
+            "hp_eg",
+            "initial",
+            "lp_eg",
+            "mvca_input",
+            "mvca_output",
+            "total_modulation",
+        ] {
+            assert!(nodes.iter().any(|n| n == node));
+        }
+        assert_eq!(
+            saved_nodes(".save v(a)\n.save v(b) v(a)\n").expect("union"),
+            vec!["a", "b"]
+        );
+        for bad in ["", ".save v()\n", ".save i(a)\n"] {
+            assert!(saved_nodes(bad).is_err());
+        }
+    }
     #[test]
     fn the_full_note_keeps_the_d40_steady_window_and_actual_generator_key_off_separate() {
         let mut actual = convergence::Case::SingleVco.setup();

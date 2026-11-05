@@ -1,0 +1,52 @@
+{
+  "status": "stopped_at_required_native_period_failure",
+  "machine": "omarchy",
+  "ngspice": "ngspice-47",
+  "protocol": {
+    "period_and_spectral_window_after_key_on_seconds": [
+      0.06,
+      0.115
+    ],
+    "harmonic_cycles": 20,
+    "residual_window": "The complete stated steady window, with DC removed and primary period aligned.",
+    "generator_timing": "Native generator nodes at the actual key-on and key-off events of the full note.",
+    "generator_nodes": [
+      "eg2_vca",
+      "eg2_vcf",
+      "eg1_vco"
+    ],
+    "period_target_ppm": 58.0,
+    "generator_time_target_percent": 0.1,
+    "harmonic_target_db": 0.1,
+    "main_output_residual_target_db": -55.0,
+    "whole_comparison_acceptance": "Both native VCO periods, native generator times, and the main output's ten harmonics and aligned residual. Mixer spectra and voltage projections are diagnostics."
+  },
+  "required_passes": {
+    "native_generator_times": true,
+    "both_vco_periods": false,
+    "main_output_spectrum": null
+  },
+  "passes": false,
+  "period_errors_ppm": [
+    105.88862704552504,
+    348.886191787412
+  ],
+  "period_target_ppm": 58.0,
+  "envelope_maximum_time_error_percent": 0.010421581988229178,
+  "native_generator_key_off_seconds": 0.570014,
+  "diagnostics": [
+    "whole-L1-pitch-cuts.json",
+    "prefix-native-diagnostic.json"
+  ],
+  "first_failing_cut": "Control to oscillators, before downstream groups can affect this chain result.",
+  "attribution": "Not isolated. Steady input projections are much smaller than the period errors, but L1 native reset jitter and different startup states confound an electrical-cut interpretation.",
+  "missing_measures": [
+    "All-L1 filter and output traces",
+    "Main-output harmonics and aligned residual"
+  ],
+  "oscillator_start_guards_pass": {
+    "chain": false,
+    "whole_voice": false
+  },
+  "no_new_physical_experiment_after_failure": true
+}

@@ -1,0 +1,15 @@
+{
+  "machine": "omarchy",
+  "case": "note-filters",
+  "status": "running",
+  "command": [
+    "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/scripts/ngspice.sh",
+    "-b",
+    "-o",
+    "ngspice.log",
+    "circuit.cir"
+  ],
+  "executable_deck_sha256": "7f63ab43f797a3bbea8b4d2be8058d5ef7cc983a78bac5ccacea4a02a3959e7a",
+  "start_utc": "2026-11-05T04:19:15Z",
+  "nice": 19
+}

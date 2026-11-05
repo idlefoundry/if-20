@@ -32,6 +32,9 @@ def command(args, log):
 
 
 def case(label, group, setup, solver, sources, duration=0.3, control=100000, audio=1000000, **extra):
+    ledger = ROOT / 'experiments.json'
+    if ledger.exists() and read(ledger).get('stop'):
+        raise RuntimeError('the study has a recorded stop; no further cases')
     spec = dict(group=group, setup=setup, solver=solver, duration_seconds=duration,
                 control_hz=control, audio_hz=audio, sources=sources, **extra)
     spec_path = ROOT / f'{label}-spec.json'
@@ -173,7 +176,8 @@ if __name__ == '__main__':
         note_chain('note')
     elif phase == 'whole-comparison':
         setup, duration = note_chain('l1', single=True, l1=True)
-        case('whole-L1', 'Output', setup, SOLVERS['L1'], [], duration, whole_voice=True)
+        case('whole-L1', 'Output', setup, SOLVERS['L1'], [], duration,
+             whole_voice=True, start_guard_required=False)
         command([EXAMPLE, 'pitch-cut', ROOT, 'l1-control', 'whole-L1'], 'comparisons.log')
         comparisons = {group: comparison(group, f'l1-{group.lower()}', 'whole-L1', ledger=False)
                        for group in ['Control', 'Oscillators', 'Output']}

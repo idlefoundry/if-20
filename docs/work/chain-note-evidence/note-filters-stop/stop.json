@@ -1,0 +1,8 @@
+{
+  "stopped_after": "l1-oscillators-against-whole-L1-oscillators.json",
+  "no_simulation_repeated": true,
+  "lost_counters": true,
+  "runner_correction": "scripts/run-chain-note.py now retains resource counters and invalid status even when final raw/log validation raises; test_missing_raw_retains_child_cpu_wall_and_failure_instead_of_running_state enforces it.",
+  "raw_missing": "Batch SIGINT skipped the deck control block write; no final time or device was saved. No timestep collapse was reported.",
+  "runner_error_log": "note-filters-runner.log"
+}

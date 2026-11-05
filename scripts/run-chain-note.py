@@ -6,7 +6,9 @@ An existing run, including a failure, is never launched a second time.
 import importlib.util
 import json
 from pathlib import Path
+import resource
 import sys
+import time
 
 REPO = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location(
@@ -22,6 +24,8 @@ def run(root, label):
     state = json.loads(state_path.read_text()) if state_path.exists() else {
         "consecutive_unexplained_failures": 0, "events": []
     }
+    if state.get("stop"):
+        raise RuntimeError("study stopped: " + state["stop"]["reason"])
     if state["consecutive_unexplained_failures"] >= 3:
         raise RuntimeError("three unexplained failures; no further experiment")
     fixture = json.loads((root / f"{label}-fixture.json").read_text())
@@ -37,7 +41,29 @@ def run(root, label):
     meter.ROOT = root
     meter.REPO = REPO
     meter.CASES = [label]
-    meter.run(label)
+    before = resource.getrusage(resource.RUSAGE_CHILDREN)
+    start = time.monotonic()
+    try:
+        meter.run(label)
+    except BaseException as error:
+        # A batch interrupt can skip both write and rusage. Preserve wait4
+        # counters even if the shared validator then raises for a missing file.
+        after = resource.getrusage(resource.RUSAGE_CHILDREN)
+        path = root / f"{label}.json"
+        record = json.loads(path.read_text()) if path.exists() else {
+            "case": label, "status": "invalid", "executable_deck_sha256": fixture["executable_deck_sha256"]
+        }
+        if record["status"] == "running":
+            record["status"] = "invalid"
+        record.setdefault("child_user_cpu_seconds", after.ru_utime - before.ru_utime)
+        record.setdefault("child_system_cpu_seconds", after.ru_stime - before.ru_stime)
+        record.setdefault("wall_seconds", time.monotonic() - start)
+        record.setdefault("cpu_basis", "wait4 cumulative child CPU, including wrapper and slot admission")
+        record["validation_exception"] = repr(error)
+        record["artifact_presence"] = {name: (root / 'cache' / label / name).exists()
+                                       for name in ['circuit.cir', 'ngspice.log', 'plot0.raw']}
+        meter.save(path, record)
+        raise
     result = json.loads((root / f"{label}.json").read_text())
     if result["status"] != "completed":
         state["events"].append({"experiment": label, "passes": False})

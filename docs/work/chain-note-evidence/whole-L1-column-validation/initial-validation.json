@@ -1,0 +1,58 @@
+{
+  "passes": true,
+  "start_guard_passes": true,
+  "start_guard": {
+    "Ok": {
+      "no_independent_start_guard": true
+    }
+  },
+  "time_steps": {
+    "saved_points": 1054883,
+    "saved_steps": 1054882,
+    "reached_seconds": 1.570014,
+    "smallest_steps": [
+      {
+        "step_seconds": 5.272615677398562e-12,
+        "at_seconds": 0.36656962496990514
+      },
+      {
+        "step_seconds": 1.0545231354797124e-11,
+        "at_seconds": 0.36656962497517775
+      },
+      {
+        "step_seconds": 2.109046270959425e-11,
+        "at_seconds": 0.366569624985723
+      },
+      {
+        "step_seconds": 4.2180869908037266e-11,
+        "at_seconds": 0.36656962500681345
+      },
+      {
+        "step_seconds": 7.719269667916251e-11,
+        "at_seconds": 0.6252962165523887
+      },
+      {
+        "step_seconds": 7.879208396843751e-11,
+        "at_seconds": 0.8449036206178864
+      },
+      {
+        "step_seconds": 7.939537916001882e-11,
+        "at_seconds": 1.5362221312781206
+      },
+      {
+        "step_seconds": 8.100742299177455e-11,
+        "at_seconds": 0.94611337684081
+      },
+      {
+        "step_seconds": 8.222722502893021e-11,
+        "at_seconds": 0.9518417267590744
+      },
+      {
+        "step_seconds": 8.436179532722576e-11,
+        "at_seconds": 0.3665696250489943
+      }
+    ],
+    "median_seconds": 1.999999999946489e-6,
+    "maximum_seconds": 2.0000000000575113e-6
+  }
+}

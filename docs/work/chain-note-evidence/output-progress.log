@@ -1,0 +1,43 @@
+Running output-L3e
+Running output-preliminary-control
+Traceback (most recent call last):
+  File "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/study.py", line 136, in <module>
+    output()
+    ~~~~~~^^
+  File "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/study.py", line 76, in output
+    result = comparison('Output', 'output-L3e', f'output-{name}')
+  File "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/study.py", line 53, in comparison
+    command([EXAMPLE, 'compare', group.lower(), ROOT, first, other, second], 'comparisons.log')
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/study.py", line 30, in command
+    subprocess.run(args, cwd=REPO, stdout=output, stderr=subprocess.STDOUT, check=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/subprocess.py", line 578, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['/home/idlewile/.cache/ms20-target-chain-note/debug/examples/chain_note', 'compare', 'output', '/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence', 'output-L3e', '/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence', 'output-preliminary-control']' returned non-zero exit status 1.
+output-L3e-against-output-preliminary-control-Output: True
+Running output-preliminary-audio
+output-L3e-against-output-preliminary-audio-Output: True
+Running output-L1
+output-L1-against-output-L3e-Output: True
+Running output-L3
+output-L3-against-output-L3e-Output: True
+Running output-L3h
+output-L3e-against-output-preliminary-control-Output: True
+output-L3e-against-output-preliminary-audio-Output: True
+output-L1-against-output-L3e-Output: True
+output-L3-against-output-L3e-Output: True
+output-L3h-against-output-L3e-Output: True
+Running output-L3q
+output-L3q-against-output-L3e-Output: True
+Running output-L5
+output-L5-against-output-L3e-Output: True
+Running output-L6
+output-L6-against-output-L3e-Output: True
+Running output-half
+output-L1-against-output-half-Output: True
+Running output-chosen-control
+output-L1-against-output-chosen-control-Output: True
+Running output-chosen-audio
+output-L1-against-output-chosen-audio-Output: True

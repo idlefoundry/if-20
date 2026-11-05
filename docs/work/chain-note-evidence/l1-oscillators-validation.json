@@ -1,0 +1,56 @@
+{
+  "passes": true,
+  "start_guard_passes": false,
+  "start_guard": {
+    "Err": "vco1_ramp is not steady over ten cycles: mean-period spread 0.0007383573548467304, cycle-to-cycle change 0.0010015617413026145"
+  },
+  "time_steps": {
+    "saved_points": 1539449,
+    "saved_steps": 1539448,
+    "reached_seconds": 1.570014,
+    "smallest_steps": [
+      {
+        "step_seconds": 4.791733676512422e-11,
+        "at_seconds": 0.580501208148043
+      },
+      {
+        "step_seconds": 6.596245771817166e-11,
+        "at_seconds": 0.5805012081959603
+      },
+      {
+        "step_seconds": 6.627765003486275e-11,
+        "at_seconds": 0.5805012080817653
+      },
+      {
+        "step_seconds": 7.252953793113193e-11,
+        "at_seconds": 0.5805012082619228
+      },
+      {
+        "step_seconds": 7.740874607975456e-11,
+        "at_seconds": 1.1179016946629659
+      },
+      {
+        "step_seconds": 7.839839888390543e-11,
+        "at_seconds": 1.412122806789234
+      },
+      {
+        "step_seconds": 7.841971516597823e-11,
+        "at_seconds": 1.1255416950723505
+      },
+      {
+        "step_seconds": 7.857792194698732e-11,
+        "at_seconds": 0.8791019713346705
+      },
+      {
+        "step_seconds": 7.865344486823744e-11,
+        "at_seconds": 0.1304819713415494
+      },
+      {
+        "step_seconds": 7.920719635734486e-11,
+        "at_seconds": 0.5161730020957213
+      }
+    ],
+    "median_seconds": 8.68888113625399e-7,
+    "maximum_seconds": 2.0000000000575113e-6
+  }
+}

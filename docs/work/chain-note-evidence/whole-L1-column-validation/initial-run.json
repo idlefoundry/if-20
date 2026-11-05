@@ -1,0 +1,24 @@
+{
+  "machine": "omarchy",
+  "case": "whole-L1",
+  "status": "invalid",
+  "command": [
+    "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/scripts/ngspice.sh",
+    "-b",
+    "-o",
+    "ngspice.log",
+    "circuit.cir"
+  ],
+  "executable_deck_sha256": "cbdf450ce71e5c0063e8d33c9048b7741a32f907e113d80d284aef0ea8c5a51b",
+  "start_utc": "2026-11-05T05:27:31Z",
+  "nice": 19,
+  "returncode": 0,
+  "wall_seconds": 608.2160110699479,
+  "child_user_cpu_seconds": 597.178347,
+  "child_system_cpu_seconds": 1.089598,
+  "cpu_basis": "wait4 cumulative child CPU, including wrapper and slot admission",
+  "log_sha256": "5f49d932b55af01ec2b2f01c4fdbf2c1feed85084fa3174631e491acd4f284ba",
+  "raw_sha256": "aaa6edd23d52a186b9ab4e9cb1898c87c7218a6755e3254f48d496ab6e47a0f5",
+  "ngspice_total_analysis_seconds": 601.028,
+  "error": "short or unexpected raw file"
+}

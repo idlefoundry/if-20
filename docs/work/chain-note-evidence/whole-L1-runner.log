@@ -1,0 +1,17 @@
+Traceback (most recent call last):
+  File "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/scripts/run-chain-note.py", line 52, in <module>
+    run(Path(sys.argv[1]), sys.argv[2])
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/scripts/run-chain-note.py", line 40, in run
+    meter.run(label)
+    ~~~~~~~~~^^^^^^^
+  File "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/filters-l3-evidence/run.py", line 105, in run
+    record["raw"] = raw_summary(work / "plot0.raw", fixture["saved_variables"],
+                    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        fixture["maximum_step_seconds"],
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        fixture["duration_seconds"] if record["status"] == "completed" else None)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/filters-l3-evidence/run.py", line 37, in raw_summary
+    raise ValueError("short or unexpected raw file")
+ValueError: short or unexpected raw file

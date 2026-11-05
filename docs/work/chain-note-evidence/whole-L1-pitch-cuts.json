@@ -1,0 +1,15 @@
+{
+  "window_seconds": [
+    0.13001400000000002,
+    0.185014
+  ],
+  "method": "maximum 2 us-grid voltage difference projected through reciprocal CV-current period and exp(abs(delta V) / thermal voltage)",
+  "vco1_cv_equivalent_period_ppm": 0.7747000612123855,
+  "exp_control_equivalent_period_ppm": 2.7749601582844443,
+  "cv_maximum_difference_volts": 3.247218168134225e-6,
+  "exp_maximum_difference_volts": 7.129578450314902e-8,
+  "thermal_voltage_volts": 0.02569257912108585,
+  "passes": true,
+  "model_deck_sha256": "3ec694b2599e3ad9a104e7d8a632d753e1445685da302047ff2a0983c1bf84fa",
+  "whole_deck_sha256": "cbdf450ce71e5c0063e8d33c9048b7741a32f907e113d80d284aef0ea8c5a51b"
+}

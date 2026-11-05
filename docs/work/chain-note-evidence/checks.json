@@ -1,6 +1,6 @@
 {
   "machine": "omarchy",
-  "source_commit": "014d95b4b6c5a7d80519454eeb6fd90f427ea810",
+  "source_commit": "d0d9e3af606e5b4626ed5ad43818d9f9dabbbf21",
   "profile": "debug",
   "cargo_target_dir": "/home/idlewile/.cache/ms20-target-chain-note",
   "cargo_build_jobs": 4,
@@ -11,14 +11,14 @@
     "fmt": "cargo fmt --all -- --check",
     "clippy": "cargo clippy --offline --workspace --all-targets -- -D warnings",
     "workspace": "REQUIRE_NGSPICE=1 MS20_CHAIN_SHARE_SLOTS=1 cargo test --offline --workspace --no-fail-fast -- --test-threads=1 --skip every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start --skip retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs --skip cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool",
-    "driver": "cargo test --offline -p ms20-lab --example chain_note",
+    "driver": "REQUIRE_NGSPICE=1 cargo test --offline -p ms20-lab --example chain_note",
     "raw_gate": "python docs/work/filters-l3-evidence/run.py test",
-    "proof_selection": "python -m unittest discover -s docs/work/chain-note-evidence -p test_study.py -v"
+    "proof_selection": "PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s docs/work/chain-note-evidence -p 'test_*.py' -v"
   },
   "workspace_passed": 168,
   "workspace_ignored": 1,
   "workspace_excluded_by_name": 3,
-  "driver_passed": 4,
+  "driver_passed": 5,
   "raw_gate_passed": 1,
   "exit_codes": {
     "fmt": 0,
@@ -30,19 +30,21 @@
   },
   "log_sha256": {
     "fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "clippy.log": "4d2ebb3365aece2622f2925d4d63282b2c0b17d30eed32ea38bbe14930e97952",
+    "clippy.log": "c8b51cc96e7aa17a0f47b484e5568b410000dc245498da381503609cfb53b403",
     "workspace-tests.log": "57315b45a2dddd0524011051727a05a34ba2513c6bddc0faa6d8f8c8330e4c21",
-    "driver-tests.log": "a16d3d9ba93cf87564ef06b59df8c7f42821350f18948b8f08d85fbafd57f3e1",
+    "driver-tests.log": "137018b878635f4584bf691de50c87a991be8f6e363d8953d2fc04dc0cbc90df",
     "raw-gate-tests.log": "24cefc2bc38a1c71e18591075993695fc72546b32ff6b5baab3d98032ce96fb5",
-    "half-step-tests.log": "4d6c1bc01bb0ae674b093fb33ff4c7e0782f649fdb7240962f75a967d3b79df2"
+    "study-tests.log": "cacafc89f8297b9e0baa87a993eb932fe669c7312fc47baf897277bba44234a9"
   },
-  "scope": "The library sources are unchanged. The final example has its four explicit tests and workspace all-targets clippy; the workspace run verifies the unchanged library and integration suites. The two Python study tests enforce active step refinement and acceptance at the briefed nodes.",
+  "scope": "The circuit and lab library sources remain unchanged from 425ec94. The complete workspace run has 168 passing tests, one existing ignore and the three briefed patch exclusions. The current example has five passing explicit tests; final workspace all-targets clippy and fmt pass. Three Python tests enforce active refinement, required-node acceptance, and resource retention plus refusal to launch after a recorded stop.",
   "proof_selection_python_passed": 1,
-  "study_driver_python_passed": 2,
+  "study_driver_python_passed": 3,
   "whole_acceptance_python_passed": 1,
   "checked_source_sha256": {
-    "crates/ms20-lab/examples/chain_note.rs": "891753c4bb8a335aa5cea3eeb8323e48fc4057debcb2eb539c7377d9e85aad4b",
-    "docs/work/chain-note-evidence/study.py": "9a5aa135aa16c8dd340c8ec537dda1f1442058cca09cb015b412383e9e09132e",
-    "docs/work/chain-note-evidence/test_study.py": "b50a6b1a33c98853205f9b0a0c58f121bfdd63d84d7971b2896b17fd8b4084b3"
+    "crates/ms20-lab/examples/chain_note.rs": "7121f241ccbb3ab66b869ea60250b57ff9972ab396193ee48e2b33f0265eaf59",
+    "scripts/run-chain-note.py": "b2878a4f48848c97a39f31ec22808cc7ede307fd6cc0a84e501cfe23bd52e046",
+    "docs/work/chain-note-evidence/study.py": "9ea36f442617e987e892089dbbb93f7129e81d019de2bca84c792f6d1cc7725d",
+    "docs/work/chain-note-evidence/test_study.py": "b50a6b1a33c98853205f9b0a0c58f121bfdd63d84d7971b2896b17fd8b4084b3",
+    "docs/work/chain-note-evidence/test_runner.py": "6630076a8e6a7e9203818424ffc5ac78062c501bd05b8022aae2ff0875b4c260"
   }
 }
