@@ -1,9 +1,19 @@
-# Reference capture from the owner's MS-20
+# Reference capture from the owner's MS-20 clone
 
-The owner has an MS-20 available, but no separate MC14007 packages or bench
-measurement equipment. Instrument version and recording chain remain unknown.
-Use this as a source of instrument-level observations, with each setting recorded.
-The isolated-chip handoff remains a separate, unavailable evidence path.
+The owner has a faithful MS-20 clone and has chosen matching this unit's sound as
+our final benchmark (D79). Maker/build, revision and recording chain remain unknown.
+Prepare repeatable captures from this actual unit, with every setting recorded.
+No separate MC14007 packages or bench equipment are available. The isolated-chip
+handoff remains a separate evidence path.
+
+D79 supersedes the frozen brief's original-units-only restriction for this owner's
+clone. The existing service-manual transcription remains the circuit baseline;
+record any differences found in this clone before proposing model changes. Its
+faithfulness is the owner's description, not an independently established topology.
+Use measured behaviour and listening comparisons against this unit for the final
+sound benchmark; label the source as this clone. Preserve the earlier original-unit
+recordings and their provenance. Numerical capture/acceptance rules will be written
+before scoring; D79 does not re-score failed device or solver checks.
 
 ## First session, after identifying the instrument and recording chain
 
@@ -43,9 +53,10 @@ Instrument recordings cannot uniquely identify internal junction capacitance,
 body-effect parameters or the cause of a numerical collapse. They can test a
 candidate's observable behaviour and help reject explanations inconsistent with
 this unit. No model revision, new simulation or target change follows automatically.
-For a vintage unit, identify early/late filter production if possible from external
-history; do not assume it from the MS-20 name. Other versions are kept separately
-and do not automatically validate the project's early-production reference.
+Identify the clone maker/build, filter implementation and any known modifications
+from available external documentation or owner knowledge. Its measured sound is
+the chosen final benchmark even if its implementation differs from the baseline.
+Record those differences explicitly rather than attributing them to vintage parts.
 
 Hash and retain owner-supplied originals with provenance when provided. No file
 has been received or measured yet. Publish any resulting listening previews on

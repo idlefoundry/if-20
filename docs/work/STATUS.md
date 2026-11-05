@@ -218,9 +218,10 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Waiting on the owner
 
-- The owner has an MS-20 but no isolated chips/bench equipment. Identify its version
-  and audio interface/recorder, then finalize a short main-output pilot using
-  `owner-ms20-reference.md` (D78). No capture has been received. Instrument-level
-  observations do not replace the separate terminal-charge measurements in D77.
+- The owner's instrument is a faithful MS-20 clone; matching its sound is the final
+  benchmark (D79), overriding the original-only capture restriction for this unit.
+  Identify maker/build and audio interface/recorder, then finalize D78's main-output
+  pilot using `owner-ms20-reference.md`. No capture has been received. Internal
+  terminal-charge parameters remain unidentified by instrument recordings alone.
 - D74 remains stopped. Its verdict and ledger are unchanged; no model revision,
   target-policy change or new native run is authorized by the capture plan.

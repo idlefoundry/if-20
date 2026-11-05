@@ -20,6 +20,9 @@ the work in progress is in [`docs/work/STATUS.md`](docs/work/STATUS.md).
 ## Status
 
 Started 2026-10-06. No reference yet; see `docs/work/STATUS.md`.
+The owner's MS-20 clone is the final sound benchmark (D79). The
+[capture plan](docs/work/owner-ms20-reference.md) starts with identifying that
+unit and recording chain; no owner capture has been received yet.
 
 ## Licence
 
