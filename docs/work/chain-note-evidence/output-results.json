@@ -1,0 +1,172 @@
+{
+  "machine": "omarchy",
+  "ngspice": "ngspice-47",
+  "scope": "Output group on the 0.3 s single-VCO D56 fixture with its retained original inputs. The calibrated full note is a separate run.",
+  "chosen_rung": "L1",
+  "chosen_solver": {
+    "method": "Gear",
+    "reltol": 0.001,
+    "trtol": 7.0,
+    "maximum_step_seconds": 2e-06
+  },
+  "control_hz": 100000,
+  "audio_hz": 1000000,
+  "control_offset_seconds": 2.5e-07,
+  "half_step_selection": {
+    "largest_candidate_accepted_step_seconds": 3.293750001631679e-07,
+    "solver": {
+      "method": "Gear",
+      "reltol": 0.001,
+      "trtol": 7.0,
+      "maximum_step_seconds": 2.5e-07
+    },
+    "reason": "The proof cap is below the audio knots and below the existing maximum accepted step, so it constrains the integrator."
+  },
+  "child_cpu_total_seconds": 4470.337687,
+  "runs": {
+    "output-L3e": {
+      "record": "output-L3e.json",
+      "fixture": "output-L3e-fixture.json",
+      "cpu_seconds": 395.590933,
+      "wall_seconds": 1686.572173882043,
+      "saved_points": 2190010,
+      "maximum_accepted_step_seconds": 2.500000000071889e-07,
+      "deck_sha256": "b4014f0387eaef84020bca134dfd46f072e7a2f9ec9cbf270a50826eaa7ce066",
+      "raw_sha256": "32d3ce499c989c463a5c37423aa406d82a21cf7f14aa81a1de0c572afaea9c42",
+      "log_sha256": "b94f2457d6309749a0cf185be3a4a66a56ca49cf8ebd5239661e7470c9c46226",
+      "control_audio_separation_seconds": 2.4999999997943334e-07
+    },
+    "output-preliminary-control": {
+      "record": "output-preliminary-control.json",
+      "fixture": "output-preliminary-control-fixture.json",
+      "cpu_seconds": 425.61933799999997,
+      "wall_seconds": 901.6709729051217,
+      "saved_points": 2280012,
+      "maximum_accepted_step_seconds": 2.500000000071889e-07,
+      "deck_sha256": "3d03aa175cb7b72b388b8699a49732221e544d22d4391cbb3de32a92089eb186",
+      "raw_sha256": "f57afc4c8bf50b5f9eaf8456f5329e7fe4254e13ba51259203a37fe88426394a",
+      "log_sha256": "22240c32fa5fc5ccd8982fe550ee1394be559305c77aa8f8919d75c9ce0608a4",
+      "control_audio_separation_seconds": 2.4999999997943334e-07
+    },
+    "output-preliminary-audio": {
+      "record": "output-preliminary-audio.json",
+      "fixture": "output-preliminary-audio-fixture.json",
+      "cpu_seconds": 873.22258,
+      "wall_seconds": 1485.1883468739688,
+      "saved_points": 3120011,
+      "maximum_accepted_step_seconds": 2.382674085896902e-07,
+      "deck_sha256": "8c7d554ccf8de0cd8cb3247b5e5e07a14b4123b0f7ac5f229cc7d92e6968e995",
+      "raw_sha256": "f145f9d80110f609b50a20e5f008093b659ae57027a59fc7ac810acdc63fdfc2",
+      "log_sha256": "f4d2aea78e1227ced668da79d1d3edb04684e88f53185ec0031fede6a16177ab",
+      "control_audio_separation_seconds": 2.4999999997943334e-07
+    },
+    "output-L1": {
+      "record": "output-L1.json",
+      "fixture": "output-L1-fixture.json",
+      "cpu_seconds": 219.87982499999998,
+      "wall_seconds": 274.8700239069294,
+      "saved_points": 1650005,
+      "maximum_accepted_step_seconds": 3.293750001631679e-07,
+      "deck_sha256": "6308e89e7f2432b47b887a9376d97b0aa8ef4d5d96d00fc3a7a238afab0763ce",
+      "raw_sha256": "248f0a873bfbeb9269f8e6bd87cd988dee7e3492f8a3995d15c7fa1631ea572f",
+      "log_sha256": "fa338be2128830b8b6ae3f07e31d4ecf807f41f84994ff30041a99f7687098fb",
+      "control_audio_separation_seconds": 2.4999999997943334e-07
+    },
+    "output-L3": {
+      "record": "output-L3.json",
+      "fixture": "output-L3-fixture.json",
+      "cpu_seconds": 230.5995,
+      "wall_seconds": 397.584101555869,
+      "saved_points": 1650025,
+      "maximum_accepted_step_seconds": 5.114570493965076e-07,
+      "deck_sha256": "335c70c23548bb5dbbce7852f1f5857a7fd7a839b297f99aa6acb3e61adba387",
+      "raw_sha256": "a863b0d84d638c160251cc1f45771207565484e7e7ef4f3a9abf4d4742d28044",
+      "log_sha256": "e2ee2375dd8bd0d91f27319751f9e5aeb1965041a4c0e192c1e7cbda4ada1fac",
+      "control_audio_separation_seconds": 2.4999999997943334e-07
+    },
+    "output-L3h": {
+      "record": "output-L3h.json",
+      "fixture": "output-L3h-fixture.json",
+      "cpu_seconds": 243.107256,
+      "wall_seconds": 304.8832161449827,
+      "saved_points": 1650025,
+      "maximum_accepted_step_seconds": 5.114570493965076e-07,
+      "deck_sha256": "02393a2be97277f4bdd3e59d8f98d4dca96722fc6531e9d0934840775df53f5a",
+      "raw_sha256": "97be48a365301fe4818bb2c87c23102cac9a89bfcc7ff41ec9ae3285ab746920",
+      "log_sha256": "0c0a8bd88970a966d6d8700ca3ff491df8ff4ba22d5576448c8cd427172df7d1",
+      "control_audio_separation_seconds": 2.4999999997943334e-07
+    },
+    "output-L3q": {
+      "record": "output-L3q.json",
+      "fixture": "output-L3q-fixture.json",
+      "cpu_seconds": 273.577611,
+      "wall_seconds": 337.6195156390313,
+      "saved_points": 1650025,
+      "maximum_accepted_step_seconds": 4.916173220459452e-07,
+      "deck_sha256": "d6676fa10ee09243860e80d78eab832a5cd236aae1ee593d84ea9872f139a843",
+      "raw_sha256": "8a642a3b2a3da61137205ff9d15f6cbd7d65b44633084d679fad97b4df674959",
+      "log_sha256": "2259ecbcf46f29c732faaeda309092f8515a392108aed488c0b4b065ac1614e2",
+      "control_audio_separation_seconds": 2.4999999997943334e-07
+    },
+    "output-L5": {
+      "record": "output-L5.json",
+      "fixture": "output-L5-fixture.json",
+      "cpu_seconds": 276.923381,
+      "wall_seconds": 398.62147563300095,
+      "saved_points": 1652076,
+      "maximum_accepted_step_seconds": 4.989255706910889e-07,
+      "deck_sha256": "ace5353580df54d56af310c0c21c9d4343e2071fad69108e029da6c6e345e7a9",
+      "raw_sha256": "19ee894597657005c74c640b97d2d407c80e143298da885422ae7013bbdfc3e0",
+      "log_sha256": "6e41d7d67d1f0819536dbaddabcfb11d4d1be44de2eb09c2ad824979f1208f7c",
+      "control_audio_separation_seconds": 2.4999999997943334e-07
+    },
+    "output-L6": {
+      "record": "output-L6.json",
+      "fixture": "output-L6-fixture.json",
+      "cpu_seconds": 254.05716900000002,
+      "wall_seconds": 351.8071376141161,
+      "saved_points": 1661098,
+      "maximum_accepted_step_seconds": 4.996859968298129e-07,
+      "deck_sha256": "0478caca61dac88293e406ac57891a5d537ec412711cdff7b31ad0ec8246a8fe",
+      "raw_sha256": "1e619ea50cf94fd466f5be727047d0569ded831728e5225a0dc8a924e682a57f",
+      "log_sha256": "d7a6abdef5a7f8bfb4f7c3715e2c6d52c049f21272e1cbe5ee390641229d9449",
+      "control_audio_separation_seconds": 2.4999999997943334e-07
+    },
+    "output-half": {
+      "record": "output-half.json",
+      "fixture": "output-half-fixture.json",
+      "cpu_seconds": 288.04100700000004,
+      "wall_seconds": 562.3004857860506,
+      "saved_points": 2190006,
+      "maximum_accepted_step_seconds": 2.500000000071889e-07,
+      "deck_sha256": "504828523877d2125bb0a07b0b40d197f34b84f2f0ea3e2f518cc95acadd9801",
+      "raw_sha256": "29a3d3d3414479ab1bd896b66e7fe9e07caa52580ea296c1cfabeada28f9d7f9",
+      "log_sha256": "980b1fae008020498008c6c928fa3349844578a56347f2609d97857e310f0072",
+      "control_audio_separation_seconds": 2.4999999997943334e-07
+    },
+    "output-chosen-control": {
+      "record": "output-chosen-control.json",
+      "fixture": "output-chosen-control-fixture.json",
+      "cpu_seconds": 252.37740399999998,
+      "wall_seconds": 349.0508837089874,
+      "saved_points": 1800005,
+      "maximum_accepted_step_seconds": 3.293750001631679e-07,
+      "deck_sha256": "7324b590dc0f3b84387983040e3c56e9a79bcd90f19ed40e31943a9eb691c855",
+      "raw_sha256": "460f6e096dd042dcf35fd2d0a7969adfc6feb03a1ec75e9acd6ba9b63dfc9e40",
+      "log_sha256": "375fdfbcc6196c1e6cab9841e32de021bcb1f8255a1686b72ee44237818a4de6",
+      "control_audio_separation_seconds": 2.4999999997943334e-07
+    },
+    "output-chosen-audio": {
+      "record": "output-chosen-audio.json",
+      "fixture": "output-chosen-audio-fixture.json",
+      "cpu_seconds": 737.341683,
+      "wall_seconds": 770.1845672309864,
+      "saved_points": 3120006,
+      "maximum_accepted_step_seconds": 1.4850000007449182e-07,
+      "deck_sha256": "1440c79ec28961392f79421c80cc13814b7f114bc4ae3a3530459d4a7167954e",
+      "raw_sha256": "5637e00f304836bcd3dd8d40d1bfac0c1bea23c15434ac2e5bd9799b1b033357",
+      "log_sha256": "ee24cf1887277d133e862cbbd1e14b3a5a6d13aa93d5033a4a0de80552b20552",
+      "control_audio_separation_seconds": 2.4999999997943334e-07
+    }
+  }
+}

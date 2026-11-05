@@ -1,15 +1,29 @@
 # Convergence with uniform replay
 
 The D54 filter continuation qualifies L1 for the 0.3 s single-VCO fixture, with
-100 kHz control replay offset by 0.25 us and 1 MHz audio replay. Its ladder,
-half-step and both repeated grid proofs are documented in
+100 kHz control replay offset by 0.25 us and 1 MHz audio replay. Its ladder
+and both repeated grid proofs are documented in
 [block-chain.md](block-chain.md#d54-filter-continuation-with-offset-control-knots).
+The 1 us comparison was identical because of the audio breakpoints. D56's
+0.5 us refinement now passes both filter outputs: worst 0.002534 ppm,
+0.000194 dB and -97.918807 dB. Its [native evidence and calibrated note prefix](block-chain.md#chain-note-continuation-of-d56)
+use omarchy, ngspice 47 and measured child CPU times. The new output study and
+default note are retained in `docs/work/chain-note-evidence`.
+The output group also qualifies at L1 on that fixture, with its active
+0.25 us refinement and both grids proved again at L1. The
+[output results](block-chain.md#output-group-qualification) record its scope.
+The default note stops at the required all-L1 whole-voice comparison: its
+native VCO periods differ by 105.9 and 348.9 ppm against 58 ppm. The
+[stopped comparison](block-chain.md#default-note-stopped-at-the-required-whole-voice-comparison)
+records the L1 jitter and startup-state limits. No complete note or WAV is
+qualified by this continuation.
 The generated uniform-study tables below retain the historical zero-offset
 filter failures and their stop ledger. The owner accepted D47 on 2026-11-04;
 references below to its pending approval describe that earlier study.
 
-The lead's corrected instruction replaces native breakpoint replay and the jittered
-whole-L1 comparison. Upstream native traces are integrated into centered uniform
+The historical continuation replaced native breakpoint replay and the jittered
+whole-L1 comparison with local fixtures. The chain-note brief now requires the
+default note's whole-L1 comparison again. Upstream native traces are integrated into centered uniform
 interval means. Control starts at 100 kHz against 200 kHz; audio starts at 1 MHz
 against 2 MHz. Each pair holds the other cut fixed. A target miss refines that cut
 alone by one octave, with unchanged upstream trace and receiving solver.

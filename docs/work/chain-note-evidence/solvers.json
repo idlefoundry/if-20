@@ -1,0 +1,65 @@
+[
+  {
+    "label": "L1",
+    "options": {
+      "method": "Gear",
+      "reltol": 0.001,
+      "trtol": 7.0,
+      "maximum_step_seconds": 2e-6
+    }
+  },
+  {
+    "label": "L3",
+    "options": {
+      "method": "Gear",
+      "reltol": 0.0001,
+      "trtol": 1.0,
+      "maximum_step_seconds": 2e-6
+    }
+  },
+  {
+    "label": "L3h",
+    "options": {
+      "method": "Gear",
+      "reltol": 0.0001,
+      "trtol": 1.0,
+      "maximum_step_seconds": 1e-6
+    }
+  },
+  {
+    "label": "L3q",
+    "options": {
+      "method": "Gear",
+      "reltol": 0.0001,
+      "trtol": 1.0,
+      "maximum_step_seconds": 5e-7
+    }
+  },
+  {
+    "label": "L3e",
+    "options": {
+      "method": "Gear",
+      "reltol": 0.0001,
+      "trtol": 1.0,
+      "maximum_step_seconds": 2.5e-7
+    }
+  },
+  {
+    "label": "L5",
+    "options": {
+      "method": "Gear",
+      "reltol": 0.00001,
+      "trtol": 1.0,
+      "maximum_step_seconds": 5e-7
+    }
+  },
+  {
+    "label": "L6",
+    "options": {
+      "method": "Gear",
+      "reltol": 1e-6,
+      "trtol": 1.0,
+      "maximum_step_seconds": 5e-7
+    }
+  }
+]

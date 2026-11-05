@@ -1,0 +1,793 @@
+{
+  "machine": "omarchy",
+  "source_commit": "d5b5acf3dcbc4c435c8e4f64be9bcbd5abd0639f",
+  "rungs": {
+    "L1": {
+      "first": "output-L1",
+      "second": "output-L3e",
+      "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+      "group": "Output",
+      "outputs": {
+        "signal_output": {
+          "first": {
+            "periods_seconds": [],
+            "envelopes": {},
+            "harmonics_db_volts": [
+              -32.39012091260003,
+              -38.94554323850881,
+              -42.73137923707131,
+              -45.49747110255238,
+              -47.73847443081578,
+              -49.670266475662174,
+              -51.39944893093041,
+              -52.98519049077555,
+              -54.46679691796122,
+              -55.86648113107613
+            ],
+            "frequency_hz": 525.2595633165101
+          },
+          "second": {
+            "periods_seconds": [],
+            "envelopes": {},
+            "harmonics_db_volts": [
+              -32.39010903887093,
+              -38.94550994071498,
+              -42.73131172269083,
+              -45.497358595763586,
+              -47.73830862750334,
+              -49.670041486490064,
+              -51.39916110337382,
+              -52.98483821029869,
+              -54.466380167476686,
+              -55.86600107334433
+            ],
+            "frequency_hz": 525.2595633165101
+          },
+          "comparison": {
+            "period_errors_ppm": [],
+            "envelope_time_errors_percent": {},
+            "harmonic_errors_db": [
+              1.1873729100386754e-05,
+              3.329779383420828e-05,
+              6.751438047558622e-05,
+              0.00011250678879548559,
+              0.00016580331243432056,
+              0.00022498917211066782,
+              0.0002878275565905142,
+              0.0003522804768607557,
+              0.000416750484532713,
+              0.00048005773179937705
+            ],
+            "residual_db": -97.08497039406691,
+            "residual_limit_db": -55.0,
+            "reference_pass": true,
+            "preview_pass": true
+          }
+        }
+      },
+      "passes": true,
+      "first_deck_sha256": "6308e89e7f2432b47b887a9376d97b0aa8ef4d5d96d00fc3a7a238afab0763ce",
+      "second_deck_sha256": "b4014f0387eaef84020bca134dfd46f072e7a2f9ec9cbf270a50826eaa7ce066",
+      "machine": "omarchy"
+    },
+    "L3": {
+      "first": "output-L3",
+      "second": "output-L3e",
+      "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+      "group": "Output",
+      "outputs": {
+        "signal_output": {
+          "first": {
+            "periods_seconds": [],
+            "envelopes": {},
+            "harmonics_db_volts": [
+              -32.39012088804049,
+              -38.9455431732678,
+              -42.73137904723025,
+              -45.497470743154324,
+              -47.73847387939252,
+              -49.67026570168636,
+              -51.39944792064849,
+              -52.98518915935909,
+              -54.466795189433206,
+              -55.86647907876244
+            ],
+            "frequency_hz": 525.2595633165101
+          },
+          "second": {
+            "periods_seconds": [],
+            "envelopes": {},
+            "harmonics_db_volts": [
+              -32.39010903887093,
+              -38.94550994071498,
+              -42.73131172269083,
+              -45.497358595763586,
+              -47.73830862750334,
+              -49.670041486490064,
+              -51.39916110337382,
+              -52.98483821029869,
+              -54.466380167476686,
+              -55.86600107334433
+            ],
+            "frequency_hz": 525.2595633165101
+          },
+          "comparison": {
+            "period_errors_ppm": [],
+            "envelope_time_errors_percent": {},
+            "harmonic_errors_db": [
+              1.1849169560207429e-05,
+              3.3232552823392325e-05,
+              6.732453941538097e-05,
+              0.00011214739073750479,
+              0.00016525188917881906,
+              0.00022421519629745035,
+              0.00028681727467017026,
+              0.0003509490603974541,
+              0.00041502195652043383,
+              0.0004780054181097171
+            ],
+            "residual_db": -97.12577505687148,
+            "residual_limit_db": -55.0,
+            "reference_pass": true,
+            "preview_pass": true
+          }
+        }
+      },
+      "passes": true,
+      "first_deck_sha256": "335c70c23548bb5dbbce7852f1f5857a7fd7a839b297f99aa6acb3e61adba387",
+      "second_deck_sha256": "b4014f0387eaef84020bca134dfd46f072e7a2f9ec9cbf270a50826eaa7ce066",
+      "machine": "omarchy"
+    },
+    "L3h": {
+      "first": "output-L3h",
+      "second": "output-L3e",
+      "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+      "group": "Output",
+      "outputs": {
+        "signal_output": {
+          "first": {
+            "periods_seconds": [],
+            "envelopes": {},
+            "harmonics_db_volts": [
+              -32.39012088804049,
+              -38.9455431732678,
+              -42.73137904723025,
+              -45.497470743154324,
+              -47.73847387939252,
+              -49.67026570168636,
+              -51.39944792064849,
+              -52.98518915935909,
+              -54.466795189433206,
+              -55.86647907876244
+            ],
+            "frequency_hz": 525.2595633165101
+          },
+          "second": {
+            "periods_seconds": [],
+            "envelopes": {},
+            "harmonics_db_volts": [
+              -32.39010903887093,
+              -38.94550994071498,
+              -42.73131172269083,
+              -45.497358595763586,
+              -47.73830862750334,
+              -49.670041486490064,
+              -51.39916110337382,
+              -52.98483821029869,
+              -54.466380167476686,
+              -55.86600107334433
+            ],
+            "frequency_hz": 525.2595633165101
+          },
+          "comparison": {
+            "period_errors_ppm": [],
+            "envelope_time_errors_percent": {},
+            "harmonic_errors_db": [
+              1.1849169560207429e-05,
+              3.3232552823392325e-05,
+              6.732453941538097e-05,
+              0.00011214739073750479,
+              0.00016525188917881906,
+              0.00022421519629745035,
+              0.00028681727467017026,
+              0.0003509490603974541,
+              0.00041502195652043383,
+              0.0004780054181097171
+            ],
+            "residual_db": -97.12577505687148,
+            "residual_limit_db": -55.0,
+            "reference_pass": true,
+            "preview_pass": true
+          }
+        }
+      },
+      "passes": true,
+      "first_deck_sha256": "02393a2be97277f4bdd3e59d8f98d4dca96722fc6531e9d0934840775df53f5a",
+      "second_deck_sha256": "b4014f0387eaef84020bca134dfd46f072e7a2f9ec9cbf270a50826eaa7ce066",
+      "machine": "omarchy"
+    },
+    "L3q": {
+      "first": "output-L3q",
+      "second": "output-L3e",
+      "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+      "group": "Output",
+      "outputs": {
+        "signal_output": {
+          "first": {
+            "periods_seconds": [],
+            "envelopes": {},
+            "harmonics_db_volts": [
+              -32.39011727125237,
+              -38.94553281974688,
+              -42.73135800733594,
+              -45.49743576310098,
+              -47.73842249490944,
+              -49.67019624910502,
+              -51.399359496994144,
+              -52.98508152747129,
+              -54.466668685328834,
+              -55.86633437397195
+            ],
+            "frequency_hz": 525.2595633165101
+          },
+          "second": {
+            "periods_seconds": [],
+            "envelopes": {},
+            "harmonics_db_volts": [
+              -32.39010903887093,
+              -38.94550994071498,
+              -42.73131172269083,
+              -45.497358595763586,
+              -47.73830862750334,
+              -49.670041486490064,
+              -51.39916110337382,
+              -52.98483821029869,
+              -54.466380167476686,
+              -55.86600107334433
+            ],
+            "frequency_hz": 525.2595633165101
+          },
+          "comparison": {
+            "period_errors_ppm": [],
+            "envelope_time_errors_percent": {},
+            "harmonic_errors_db": [
+              8.232381439654546e-06,
+              2.2879031902789393e-05,
+              4.628464510858521e-05,
+              7.716733739471238e-05,
+              0.00011386740609964363,
+              0.00015476261495450672,
+              0.00019839362032314511,
+              0.00024331717259684638,
+              0.000288517852148118,
+              0.0003333006276236006
+            ],
+            "residual_db": -100.25726767711524,
+            "residual_limit_db": -55.0,
+            "reference_pass": true,
+            "preview_pass": true
+          }
+        }
+      },
+      "passes": true,
+      "first_deck_sha256": "d6676fa10ee09243860e80d78eab832a5cd236aae1ee593d84ea9872f139a843",
+      "second_deck_sha256": "b4014f0387eaef84020bca134dfd46f072e7a2f9ec9cbf270a50826eaa7ce066",
+      "machine": "omarchy"
+    },
+    "L5": {
+      "first": "output-L5",
+      "second": "output-L3e",
+      "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+      "group": "Output",
+      "outputs": {
+        "signal_output": {
+          "first": {
+            "periods_seconds": [],
+            "envelopes": {},
+            "harmonics_db_volts": [
+              -32.39011713916475,
+              -38.9455324356648,
+              -42.73135720649725,
+              -45.497434337670875,
+              -47.73842028357335,
+              -49.67019306681956,
+              -51.39935506159291,
+              -52.98507575383919,
+              -54.466661347120606,
+              -55.86632516895926
+            ],
+            "frequency_hz": 525.2595633165101
+          },
+          "second": {
+            "periods_seconds": [],
+            "envelopes": {},
+            "harmonics_db_volts": [
+              -32.39010903887093,
+              -38.94550994071498,
+              -42.73131172269083,
+              -45.497358595763586,
+              -47.73830862750334,
+              -49.670041486490064,
+              -51.39916110337382,
+              -52.98483821029869,
+              -54.466380167476686,
+              -55.86600107334433
+            ],
+            "frequency_hz": 525.2595633165101
+          },
+          "comparison": {
+            "period_errors_ppm": [],
+            "envelope_time_errors_percent": {},
+            "harmonic_errors_db": [
+              8.100293818813498e-06,
+              2.2494949824647392e-05,
+              4.5483806417223605e-05,
+              7.574190728831809e-05,
+              0.00011165607000407363,
+              0.00015158032949358358,
+              0.00019395821908574362,
+              0.00023754354049998483,
+              0.00028117964392038175,
+              0.0003240956149284102
+            ],
+            "residual_db": -100.559066791987,
+            "residual_limit_db": -55.0,
+            "reference_pass": true,
+            "preview_pass": true
+          }
+        }
+      },
+      "passes": true,
+      "first_deck_sha256": "ace5353580df54d56af310c0c21c9d4343e2071fad69108e029da6c6e345e7a9",
+      "second_deck_sha256": "b4014f0387eaef84020bca134dfd46f072e7a2f9ec9cbf270a50826eaa7ce066",
+      "machine": "omarchy"
+    },
+    "L6": {
+      "first": "output-L6",
+      "second": "output-L3e",
+      "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+      "group": "Output",
+      "outputs": {
+        "signal_output": {
+          "first": {
+            "periods_seconds": [],
+            "envelopes": {},
+            "harmonics_db_volts": [
+              -32.390115906577954,
+              -38.9455267539224,
+              -42.73134420769579,
+              -45.49741109958031,
+              -47.7383838609385,
+              -49.67014046215795,
+              -51.39928336405532,
+              -52.98498201965604,
+              -54.46654258198492,
+              -55.86617848894569
+            ],
+            "frequency_hz": 525.2595633165101
+          },
+          "second": {
+            "periods_seconds": [],
+            "envelopes": {},
+            "harmonics_db_volts": [
+              -32.39010903887093,
+              -38.94550994071498,
+              -42.73131172269083,
+              -45.497358595763586,
+              -47.73830862750334,
+              -49.670041486490064,
+              -51.39916110337382,
+              -52.98483821029869,
+              -54.466380167476686,
+              -55.86600107334433
+            ],
+            "frequency_hz": 525.2595633165101
+          },
+          "comparison": {
+            "period_errors_ppm": [],
+            "envelope_time_errors_percent": {},
+            "harmonic_errors_db": [
+              6.8677070217404435e-06,
+              1.6813207423638232e-05,
+              3.248500495800499e-05,
+              5.250381672539106e-05,
+              7.523343515458691e-05,
+              9.897566788907852e-05,
+              0.00012226068150056335,
+              0.00014380935734692457,
+              0.0001624145082317341,
+              0.0001774156013638617
+            ],
+            "residual_db": -105.8390676346796,
+            "residual_limit_db": -55.0,
+            "reference_pass": true,
+            "preview_pass": true
+          }
+        }
+      },
+      "passes": true,
+      "first_deck_sha256": "0478caca61dac88293e406ac57891a5d537ec412711cdff7b31ad0ec8246a8fe",
+      "second_deck_sha256": "b4014f0387eaef84020bca134dfd46f072e7a2f9ec9cbf270a50826eaa7ce066",
+      "machine": "omarchy"
+    }
+  },
+  "status": "complete",
+  "preliminary-control": {
+    "first": "output-L3e",
+    "second": "output-preliminary-control",
+    "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+    "group": "Output",
+    "outputs": {
+      "signal_output": {
+        "first": {
+          "periods_seconds": [],
+          "envelopes": {},
+          "harmonics_db_volts": [
+            -32.39010903887093,
+            -38.94550994071498,
+            -42.73131172269083,
+            -45.497358595763586,
+            -47.73830862750334,
+            -49.670041486490064,
+            -51.39916110337382,
+            -52.98483821029869,
+            -54.466380167476686,
+            -55.86600107334433
+          ],
+          "frequency_hz": 525.2595633165101
+        },
+        "second": {
+          "periods_seconds": [],
+          "envelopes": {},
+          "harmonics_db_volts": [
+            -32.390109179930825,
+            -38.94551034035756,
+            -42.731312505868395,
+            -45.497359896339155,
+            -47.738310534646885,
+            -49.67004402380421,
+            -51.39916439928288,
+            -52.984842241352126,
+            -54.46638485143346,
+            -55.86600657453658
+          ],
+          "frequency_hz": 525.2595633165101
+        },
+        "comparison": {
+          "period_errors_ppm": [],
+          "envelope_time_errors_percent": {},
+          "harmonic_errors_db": [
+            1.410598926554485e-07,
+            3.9964258036206957e-07,
+            7.83177561913817e-07,
+            1.300575569018747e-06,
+            1.9071435417572502e-06,
+            2.5373141454565484e-06,
+            3.2959090603412733e-06,
+            4.0310534359377925e-06,
+            4.683956774442777e-06,
+            5.501192248402731e-06
+          ],
+          "residual_db": -133.66471720647394,
+          "residual_limit_db": -55.0,
+          "reference_pass": true,
+          "preview_pass": true
+        }
+      }
+    },
+    "passes": true,
+    "first_deck_sha256": "b4014f0387eaef84020bca134dfd46f072e7a2f9ec9cbf270a50826eaa7ce066",
+    "second_deck_sha256": "3d03aa175cb7b72b388b8699a49732221e544d22d4391cbb3de32a92089eb186",
+    "machine": "omarchy"
+  },
+  "preliminary-audio": {
+    "first": "output-L3e",
+    "second": "output-preliminary-audio",
+    "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+    "group": "Output",
+    "outputs": {
+      "signal_output": {
+        "first": {
+          "periods_seconds": [],
+          "envelopes": {},
+          "harmonics_db_volts": [
+            -32.39010903887093,
+            -38.94550994071498,
+            -42.73131172269083,
+            -45.497358595763586,
+            -47.73830862750334,
+            -49.670041486490064,
+            -51.39916110337382,
+            -52.98483821029869,
+            -54.466380167476686,
+            -55.86600107334433
+          ],
+          "frequency_hz": 525.2595633165101
+        },
+        "second": {
+          "periods_seconds": [],
+          "envelopes": {},
+          "harmonics_db_volts": [
+            -32.39010372464308,
+            -38.94548380811301,
+            -42.731250575247145,
+            -45.497247634888026,
+            -47.73813217316221,
+            -49.66978318650927,
+            -51.398803864311745,
+            -52.984364360828366,
+            -54.46577157593445,
+            -55.865239282313595
+          ],
+          "frequency_hz": 525.2595636733938
+        },
+        "comparison": {
+          "period_errors_ppm": [],
+          "envelope_time_errors_percent": {},
+          "harmonic_errors_db": [
+            5.3142278488849115e-06,
+            2.6132601966821767e-05,
+            6.114744368801439e-05,
+            0.00011096087555984013,
+            0.00017645434113688907,
+            0.0002582999807927422,
+            0.0003572390620760757,
+            0.00047384947032469427,
+            0.0006085915422389121,
+            0.0007617910307331499
+          ],
+          "residual_db": -90.0204956630418,
+          "residual_limit_db": -55.0,
+          "reference_pass": true,
+          "preview_pass": true
+        }
+      }
+    },
+    "passes": true,
+    "first_deck_sha256": "b4014f0387eaef84020bca134dfd46f072e7a2f9ec9cbf270a50826eaa7ce066",
+    "second_deck_sha256": "8c7d554ccf8de0cd8cb3247b5e5e07a14b4123b0f7ac5f229cc7d92e6968e995",
+    "machine": "omarchy"
+  },
+  "half_step_selection": {
+    "largest_candidate_accepted_step_seconds": 3.293750001631679e-07,
+    "solver": {
+      "method": "Gear",
+      "reltol": 0.001,
+      "trtol": 7.0,
+      "maximum_step_seconds": 2.5e-07
+    },
+    "reason": "The proof cap is below the audio knots and below the existing maximum accepted step, so it constrains the integrator."
+  },
+  "half_step": {
+    "first": "output-L1",
+    "second": "output-half",
+    "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+    "group": "Output",
+    "outputs": {
+      "signal_output": {
+        "first": {
+          "periods_seconds": [],
+          "envelopes": {},
+          "harmonics_db_volts": [
+            -32.39012091260003,
+            -38.94554323850881,
+            -42.73137923707131,
+            -45.49747110255238,
+            -47.73847443081578,
+            -49.670266475662174,
+            -51.39944893093041,
+            -52.98519049077555,
+            -54.46679691796122,
+            -55.86648113107613
+          ],
+          "frequency_hz": 525.2595633165101
+        },
+        "second": {
+          "periods_seconds": [],
+          "envelopes": {},
+          "harmonics_db_volts": [
+            -32.39010904098691,
+            -38.94550994570129,
+            -42.73131172958116,
+            -45.49735860940715,
+            -47.73830864056266,
+            -49.67004155747658,
+            -51.39916121730074,
+            -52.98483831527037,
+            -54.4663802978381,
+            -55.86600131524351
+          ],
+          "frequency_hz": 525.2595633165101
+        },
+        "comparison": {
+          "period_errors_ppm": [],
+          "envelope_time_errors_percent": {},
+          "harmonic_errors_db": [
+            1.1871613125435942e-05,
+            3.329280752240038e-05,
+            6.750749015083102e-05,
+            0.00011249314523098519,
+            0.00016579025312069007,
+            0.0002249181855944471,
+            0.000287713629674613,
+            0.0003521755051778541,
+            0.0004166201231186051,
+            0.00047981583261957894
+          ],
+          "residual_db": -97.08794707492359,
+          "residual_limit_db": -55.0,
+          "reference_pass": true,
+          "preview_pass": true
+        }
+      }
+    },
+    "passes": true,
+    "first_deck_sha256": "6308e89e7f2432b47b887a9376d97b0aa8ef4d5d96d00fc3a7a238afab0763ce",
+    "second_deck_sha256": "504828523877d2125bb0a07b0b40d197f34b84f2f0ea3e2f518cc95acadd9801",
+    "machine": "omarchy",
+    "steady_window_seconds": [
+      0.13001400000000002,
+      0.185014
+    ],
+    "harmonic_cycles": 20,
+    "residual_window": "The complete stated steady window, with DC removed and primary period aligned.",
+    "native_generator_key_off_seconds": 0.19001400000000002
+  },
+  "chosen-control": {
+    "first": "output-L1",
+    "second": "output-chosen-control",
+    "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+    "group": "Output",
+    "outputs": {
+      "signal_output": {
+        "first": {
+          "periods_seconds": [],
+          "envelopes": {},
+          "harmonics_db_volts": [
+            -32.39012091260003,
+            -38.94554323850881,
+            -42.73137923707131,
+            -45.49747110255238,
+            -47.73847443081578,
+            -49.670266475662174,
+            -51.39944893093041,
+            -52.98519049077555,
+            -54.46679691796122,
+            -55.86648113107613
+          ],
+          "frequency_hz": 525.2595633165101
+        },
+        "second": {
+          "periods_seconds": [],
+          "envelopes": {},
+          "harmonics_db_volts": [
+            -32.3901196247124,
+            -38.94553960616511,
+            -42.73137185310689,
+            -45.4974587902602,
+            -47.73845630446435,
+            -49.67024196676686,
+            -51.399417624693044,
+            -52.98515214484852,
+            -54.46675162274246,
+            -55.86642895483575
+          ],
+          "frequency_hz": 525.2595633165101
+        },
+        "comparison": {
+          "period_errors_ppm": [],
+          "envelope_time_errors_percent": {},
+          "harmonic_errors_db": [
+            1.2878876347599544e-06,
+            3.632343698711793e-06,
+            7.38396441590794e-06,
+            1.2312292184901708e-05,
+            1.8126351427838472e-05,
+            2.4508895315022983e-05,
+            3.1306237367800804e-05,
+            3.83459270310027e-05,
+            4.529521876150966e-05,
+            5.21762403806747e-05
+          ],
+          "residual_db": -116.25616723805365,
+          "residual_limit_db": -55.0,
+          "reference_pass": true,
+          "preview_pass": true
+        }
+      }
+    },
+    "passes": true,
+    "first_deck_sha256": "6308e89e7f2432b47b887a9376d97b0aa8ef4d5d96d00fc3a7a238afab0763ce",
+    "second_deck_sha256": "7324b590dc0f3b84387983040e3c56e9a79bcd90f19ed40e31943a9eb691c855",
+    "machine": "omarchy",
+    "steady_window_seconds": [
+      0.13001400000000002,
+      0.185014
+    ],
+    "harmonic_cycles": 20,
+    "residual_window": "The complete stated steady window, with DC removed and primary period aligned.",
+    "native_generator_key_off_seconds": 0.19001400000000002
+  },
+  "chosen-audio": {
+    "first": "output-L1",
+    "second": "output-chosen-audio",
+    "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+    "group": "Output",
+    "outputs": {
+      "signal_output": {
+        "first": {
+          "periods_seconds": [],
+          "envelopes": {},
+          "harmonics_db_volts": [
+            -32.39012091260003,
+            -38.94554323850881,
+            -42.73137923707131,
+            -45.49747110255238,
+            -47.73847443081578,
+            -49.670266475662174,
+            -51.39944893093041,
+            -52.98519049077555,
+            -54.46679691796122,
+            -55.86648113107613
+          ],
+          "frequency_hz": 525.2595633165101
+        },
+        "second": {
+          "periods_seconds": [],
+          "envelopes": {},
+          "harmonics_db_volts": [
+            -32.390105593072434,
+            -38.945489122829564,
+            -42.731261391107665,
+            -45.497265633865126,
+            -47.73815862321208,
+            -49.66981897169349,
+            -51.39884947848728,
+            -52.98441993652693,
+            -54.46583699479311,
+            -55.86531421584824
+          ],
+          "frequency_hz": 525.2595636733938
+        },
+        "comparison": {
+          "period_errors_ppm": [],
+          "envelope_time_errors_percent": {},
+          "harmonic_errors_db": [
+            1.5319527598478544e-05,
+            5.4115679247956905e-05,
+            0.00011784596364350364,
+            0.0002054686872554612,
+            0.0003158076036982038,
+            0.00044750396868664666,
+            0.0005994524431329751,
+            0.0007705542486178274,
+            0.0009599231681107767,
+            0.001166915227891252
+          ],
+          "residual_db": -87.85592248224884,
+          "residual_limit_db": -55.0,
+          "reference_pass": true,
+          "preview_pass": true
+        }
+      }
+    },
+    "passes": true,
+    "first_deck_sha256": "6308e89e7f2432b47b887a9376d97b0aa8ef4d5d96d00fc3a7a238afab0763ce",
+    "second_deck_sha256": "1440c79ec28961392f79421c80cc13814b7f114bc4ae3a3530459d4a7167954e",
+    "machine": "omarchy",
+    "steady_window_seconds": [
+      0.13001400000000002,
+      0.185014
+    ],
+    "harmonic_cycles": 20,
+    "residual_window": "The complete stated steady window, with DC removed and primary period aligned.",
+    "native_generator_key_off_seconds": 0.19001400000000002
+  },
+  "chosen_rung": "L1",
+  "chosen_solver": {
+    "method": "Gear",
+    "reltol": 0.001,
+    "trtol": 7.0,
+    "maximum_step_seconds": 2e-06
+  }
+}

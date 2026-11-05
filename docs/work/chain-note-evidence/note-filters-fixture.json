@@ -1,0 +1,283 @@
+{
+  "machine": "omarchy",
+  "ngspice": "ngspice-47",
+  "group": "Filters",
+  "setup": {
+    "panel": {
+      "portamento": 0.0,
+      "master_tune": 0.5,
+      "interval": 0.5,
+      "range_one": 2,
+      "range_two": 4,
+      "waveform_one": "Saw",
+      "waveform_two": "Saw",
+      "pulse_width": 0.0,
+      "mixer_one": 1.0,
+      "mixer_two": 1.0,
+      "pitch_mg_depth": 0.0,
+      "pitch_eg_depth": 0.0,
+      "high_pass": {
+        "cutoff": 0.0,
+        "peak": 0.0,
+        "eg_depth": 0.0,
+        "modulation_depth": 0.0
+      },
+      "low_pass": {
+        "cutoff": 1.0,
+        "peak": 0.0,
+        "eg_depth": 0.0,
+        "modulation_depth": 0.0
+      },
+      "eg1": {
+        "delay": 0.0,
+        "attack": 0.0,
+        "release": 0.0
+      },
+      "eg2": {
+        "hold": 0.0,
+        "attack": 0.0,
+        "decay": 0.0,
+        "sustain": 1.0,
+        "release": 0.0
+      },
+      "mg_rate": 0.5,
+      "mg_shape": 0.5,
+      "volume": 0.1,
+      "wheel": 0.5,
+      "button_pressed": false,
+      "esp_gain": 0.5,
+      "esp_low_cut": 0.5,
+      "esp_high_cut": 0.5,
+      "esp_cv_adjust": 0.5,
+      "esp_threshold": 0.5
+    },
+    "trims": {
+      "keyboard_ratio": 0.5,
+      "keyboard_null": 0.482733340726496,
+      "one_pitch": 0.16177672336273563,
+      "one_null": 0.03423242149996813,
+      "two_pitch": 0.045931389071339764,
+      "two_null": 0.0853540621061285,
+      "high_pass_cutoff": 0.37928061707257466,
+      "low_pass_cutoff": 0.38037253712937785,
+      "eg1_null": 0.5,
+      "sample_hold_null": 0.5,
+      "modulation_vca": 0.5,
+      "noise": 0.5,
+      "esp_null": 0.5,
+      "esp_frequency": 0.5
+    },
+    "key": 24,
+    "key_on_seconds": 0.070014,
+    "key_duration_seconds": 0.5,
+    "vco_kick_seconds": [
+      null,
+      null
+    ]
+  },
+  "solver": {
+    "method": "Gear",
+    "reltol": 0.001,
+    "trtol": 7.0,
+    "maximum_step_seconds": 2e-6
+  },
+  "duration_seconds": 1.570014,
+  "maximum_step_seconds": 2e-6,
+  "saved_variables": 10,
+  "whole_voice": false,
+  "control_hz": 100000.0,
+  "audio_hz": 1000000.0,
+  "control_offset_seconds": 2.5e-7,
+  "has_audio_and_control": true,
+  "minimum_written_control_audio_separation_seconds": 2.4999999997943334e-7,
+  "executable_deck_sha256": "7f63ab43f797a3bbea8b4d2be8058d5ef7cc983a78bac5ccacea4a02a3959e7a",
+  "body_sha256": "e9449a4b27e970d3faa23cf48e62e0daac02dcab7ee58e7079644b7370422c22",
+  "sources": [
+    {
+      "source": {
+        "kind": "artifact",
+        "root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+        "label": "note-control"
+      },
+      "deck_sha256": "3ec694b2599e3ad9a104e7d8a632d753e1445685da302047ff2a0983c1bf84fa",
+      "raw_sha256": "9cbe2faeaa655ce57d78d450bafe903e6a667242b6279f20865cfa6e9bcaca0d",
+      "record": {
+        "machine": "omarchy",
+        "case": "note-control",
+        "status": "completed",
+        "command": [
+          "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/scripts/ngspice.sh",
+          "-b",
+          "-o",
+          "ngspice.log",
+          "circuit.cir"
+        ],
+        "executable_deck_sha256": "3ec694b2599e3ad9a104e7d8a632d753e1445685da302047ff2a0983c1bf84fa",
+        "start_utc": "2026-11-05T03:31:04Z",
+        "nice": 19,
+        "returncode": 0,
+        "wall_seconds": 667.2816101629287,
+        "child_user_cpu_seconds": 152.877294,
+        "child_system_cpu_seconds": 4.778468,
+        "cpu_basis": "wait4 cumulative child CPU, including wrapper and slot admission",
+        "log_sha256": "7a15ca5a93ecbed1fe8307e3d56a9253c09fd324bf0300c0531bdf9b8a787133",
+        "raw_sha256": "9cbe2faeaa655ce57d78d450bafe903e6a667242b6279f20865cfa6e9bcaca0d",
+        "ngspice_total_analysis_seconds": 361.8,
+        "raw": {
+          "saved_points": 785849,
+          "saved_variables": 19,
+          "all_values_finite": true,
+          "reached_seconds": 1.570014
+        }
+      }
+    },
+    {
+      "source": {
+        "kind": "artifact",
+        "root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+        "label": "note-oscillators"
+      },
+      "deck_sha256": "89a6c9070cd274494ee4faf387b4825201ca574f442ff6023b769e2197970000",
+      "raw_sha256": "b9d6df9a07a904702f56f64a1cce1ff76a666bd01675529997cbcddf2399efda",
+      "record": {
+        "machine": "omarchy",
+        "case": "note-oscillators",
+        "status": "completed",
+        "command": [
+          "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/scripts/ngspice.sh",
+          "-b",
+          "-o",
+          "ngspice.log",
+          "circuit.cir"
+        ],
+        "executable_deck_sha256": "89a6c9070cd274494ee4faf387b4825201ca574f442ff6023b769e2197970000",
+        "start_utc": "2026-11-05T03:45:32Z",
+        "nice": 19,
+        "returncode": 0,
+        "wall_seconds": 1794.1253267340362,
+        "child_user_cpu_seconds": 853.022206,
+        "child_system_cpu_seconds": 5.670957,
+        "cpu_basis": "wait4 cumulative child CPU, including wrapper and slot admission",
+        "log_sha256": "52fafe226192351c6b247152324a5d8a7564f92661a90b7cfb466c7c5c0af438",
+        "raw_sha256": "b9d6df9a07a904702f56f64a1cce1ff76a666bd01675529997cbcddf2399efda",
+        "ngspice_total_analysis_seconds": 1766.82,
+        "raw": {
+          "saved_points": 3105455,
+          "saved_variables": 11,
+          "all_values_finite": true,
+          "reached_seconds": 1.570014
+        }
+      }
+    }
+  ],
+  "spec": {
+    "group": "Filters",
+    "setup": {
+      "panel": {
+        "portamento": 0.0,
+        "master_tune": 0.5,
+        "interval": 0.5,
+        "range_one": 2,
+        "range_two": 4,
+        "waveform_one": "Saw",
+        "waveform_two": "Saw",
+        "pulse_width": 0.0,
+        "mixer_one": 1.0,
+        "mixer_two": 1.0,
+        "pitch_mg_depth": 0.0,
+        "pitch_eg_depth": 0.0,
+        "high_pass": {
+          "cutoff": 0.0,
+          "peak": 0.0,
+          "eg_depth": 0.0,
+          "modulation_depth": 0.0
+        },
+        "low_pass": {
+          "cutoff": 1.0,
+          "peak": 0.0,
+          "eg_depth": 0.0,
+          "modulation_depth": 0.0
+        },
+        "eg1": {
+          "delay": 0.0,
+          "attack": 0.0,
+          "release": 0.0
+        },
+        "eg2": {
+          "hold": 0.0,
+          "attack": 0.0,
+          "decay": 0.0,
+          "sustain": 1.0,
+          "release": 0.0
+        },
+        "mg_rate": 0.5,
+        "mg_shape": 0.5,
+        "volume": 0.1,
+        "wheel": 0.5,
+        "button_pressed": false,
+        "esp_gain": 0.5,
+        "esp_low_cut": 0.5,
+        "esp_high_cut": 0.5,
+        "esp_cv_adjust": 0.5,
+        "esp_threshold": 0.5
+      },
+      "trims": {
+        "keyboard_ratio": 0.5,
+        "keyboard_null": 0.482733340726496,
+        "one_pitch": 0.16177672336273563,
+        "one_null": 0.03423242149996813,
+        "two_pitch": 0.045931389071339764,
+        "two_null": 0.0853540621061285,
+        "high_pass_cutoff": 0.37928061707257466,
+        "low_pass_cutoff": 0.38037253712937785,
+        "eg1_null": 0.5,
+        "sample_hold_null": 0.5,
+        "modulation_vca": 0.5,
+        "noise": 0.5,
+        "esp_null": 0.5,
+        "esp_frequency": 0.5
+      },
+      "key": 24,
+      "key_on_seconds": 0.070014,
+      "key_duration_seconds": 0.5,
+      "vco_kick_seconds": [
+        null,
+        null
+      ]
+    },
+    "solver": {
+      "method": "Gear",
+      "reltol": 0.001,
+      "trtol": 7.0,
+      "maximum_step_seconds": 2e-6
+    },
+    "duration_seconds": 1.570014,
+    "control_hz": 100000,
+    "audio_hz": 1000000,
+    "sources": [
+      {
+        "kind": "artifact",
+        "root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+        "label": "note-control"
+      },
+      {
+        "kind": "artifact",
+        "root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+        "label": "note-oscillators"
+      }
+    ],
+    "start_guard_required": true
+  },
+  "source_commit": "014d95b4b6c5a7d80519454eeb6fd90f427ea810",
+  "cache_identity": {
+    "deck_sha256": "7f63ab43f797a3bbea8b4d2be8058d5ef7cc983a78bac5ccacea4a02a3959e7a",
+    "inputs_sha256": "2134f037cf5e8ccfebcdd357cf2c0235b951130612697baa452e1ba7bb711d14",
+    "native_sources": [
+      "9cbe2faeaa655ce57d78d450bafe903e6a667242b6279f20865cfa6e9bcaca0d",
+      "b9d6df9a07a904702f56f64a1cce1ff76a666bd01675529997cbcddf2399efda"
+    ],
+    "machine": "omarchy",
+    "ngspice": "ngspice-47"
+  },
+  "cache_key": "b25f72bfccb92da853e421fc2edb70a5d05db1e51619cace77d0384d20d921ca"
+}

@@ -1,0 +1,144 @@
+{
+  "first": "l1-control",
+  "second": "whole-L1",
+  "other_root": "docs/work/chain-note-evidence",
+  "group": "Control",
+  "outputs": {
+    "control": {
+      "first": {
+        "periods_seconds": [],
+        "envelopes": {
+          "eg2_vca": {
+            "node": "eg2_vca",
+            "method": "linearly interpolated native signed voltage crossings; time-weighted baseline and sustain",
+            "baseline_volts": 1.6779631836323384e-8,
+            "sustain_volts": 4.9275432903721885,
+            "peak_excursion_volts": 5.40428022896482,
+            "attack_10_to_90_seconds": 0.005156910267296588,
+            "decay_to_within_10_percent_of_sustain_seconds": 0.048146947272169074,
+            "release_90_to_10_seconds": 0.0032416743301404427,
+            "attack_10_percent_at_seconds": 0.08486917030718652,
+            "attack_90_percent_at_seconds": 0.09002608057448311,
+            "release_90_percent_at_seconds": 0.5808965075415016,
+            "release_10_percent_at_seconds": 0.584138181871642
+          },
+          "eg2_vcf": {
+            "node": "eg2_vcf",
+            "method": "linearly interpolated native signed voltage crossings; time-weighted baseline and sustain",
+            "baseline_volts": -4.831342600978305,
+            "sustain_volts": -0.0006125483392911163,
+            "peak_excursion_volts": 5.297970869751749,
+            "attack_10_to_90_seconds": 0.005754643116629252,
+            "decay_to_within_10_percent_of_sustain_seconds": 0.035290870144653444,
+            "release_90_to_10_seconds": 0.003241674387862714,
+            "attack_10_percent_at_seconds": 0.08427147963448445,
+            "attack_90_percent_at_seconds": 0.0900261227511137,
+            "release_90_percent_at_seconds": 0.5808967215680833,
+            "release_10_percent_at_seconds": 0.584138395955946
+          },
+          "eg1_vco": {
+            "node": "eg1_vco",
+            "method": "linearly interpolated native signed voltage crossings; time-weighted baseline and sustain",
+            "baseline_volts": -4.966751874735063,
+            "sustain_volts": 3.0243668709052674e-6,
+            "peak_excursion_volts": 4.966754899101947,
+            "attack_10_to_90_seconds": 0.0016784250563741387,
+            "decay_to_within_10_percent_of_sustain_seconds": null,
+            "release_90_to_10_seconds": 0.008638293374481298,
+            "attack_10_percent_at_seconds": 0.07857809859343078,
+            "attack_90_percent_at_seconds": 0.08025652364980491,
+            "release_90_percent_at_seconds": 0.5789598027152416,
+            "release_10_percent_at_seconds": 0.5875980960897229
+          }
+        },
+        "harmonics_db_volts": null,
+        "frequency_hz": null
+      },
+      "second": {
+        "periods_seconds": [],
+        "envelopes": {
+          "eg2_vca": {
+            "node": "eg2_vca",
+            "method": "linearly interpolated native signed voltage crossings; time-weighted baseline and sustain",
+            "baseline_volts": 1.676632001814392e-8,
+            "sustain_volts": 4.92754313698249,
+            "peak_excursion_volts": 5.404294605156646,
+            "attack_10_to_90_seconds": 0.005156927409951426,
+            "decay_to_within_10_percent_of_sustain_seconds": 0.048148107960302944,
+            "release_90_to_10_seconds": 0.0032416744396622788,
+            "attack_10_percent_at_seconds": 0.0850828306922861,
+            "attack_90_percent_at_seconds": 0.09023975810223753,
+            "release_90_percent_at_seconds": 0.580896420450013,
+            "release_10_percent_at_seconds": 0.5841380948896753
+          },
+          "eg2_vcf": {
+            "node": "eg2_vcf",
+            "method": "linearly interpolated native signed voltage crossings; time-weighted baseline and sustain",
+            "baseline_volts": -4.831342531470441,
+            "sustain_volts": -0.0006126151068251924,
+            "peak_excursion_volts": 5.298041677845741,
+            "attack_10_to_90_seconds": 0.005754759547906413,
+            "decay_to_within_10_percent_of_sustain_seconds": 0.03528719266093894,
+            "release_90_to_10_seconds": 0.0032416746234534832,
+            "attack_10_percent_at_seconds": 0.08448511605896791,
+            "attack_90_percent_at_seconds": 0.09023987560687433,
+            "release_90_percent_at_seconds": 0.5808966343940956,
+            "release_10_percent_at_seconds": 0.584138309017549
+          },
+          "eg1_vco": {
+            "node": "eg1_vco",
+            "method": "linearly interpolated native signed voltage crossings; time-weighted baseline and sustain",
+            "baseline_volts": -4.966767189626444,
+            "sustain_volts": 3.024841894766155e-6,
+            "peak_excursion_volts": 4.966770214468354,
+            "attack_10_to_90_seconds": 0.001678427136798985,
+            "decay_to_within_10_percent_of_sustain_seconds": null,
+            "release_90_to_10_seconds": 0.008638385940480942,
+            "attack_10_percent_at_seconds": 0.07858666480579656,
+            "attack_90_percent_at_seconds": 0.08026509194259554,
+            "release_90_percent_at_seconds": 0.5789597820772273,
+            "release_10_percent_at_seconds": 0.5875981680177083
+          }
+        },
+        "harmonics_db_volts": null,
+        "frequency_hz": null
+      },
+      "comparison": {
+        "period_errors_ppm": [],
+        "envelope_time_errors_percent": {
+          "eg2_vca": [
+            0.00033241993681043525,
+            0.002410661982454876,
+            3.3785575337397233e-6
+          ],
+          "eg2_vcf": [
+            0.0020232170639289393,
+            0.010421581988229178,
+            7.267563728596826e-6
+          ],
+          "eg1_vco": [
+            0.00012395085855487764,
+            null,
+            0.0010715659184534765
+          ]
+        },
+        "harmonic_errors_db": null,
+        "residual_db": null,
+        "residual_limit_db": -60.0,
+        "reference_pass": true,
+        "preview_pass": true
+      }
+    }
+  },
+  "passes": true,
+  "first_deck_sha256": "3ec694b2599e3ad9a104e7d8a632d753e1445685da302047ff2a0983c1bf84fa",
+  "second_deck_sha256": "cbdf450ce71e5c0063e8d33c9048b7741a32f907e113d80d284aef0ea8c5a51b",
+  "machine": "omarchy",
+  "steady_window_seconds": [
+    0.13001400000000002,
+    0.185014
+  ],
+  "harmonic_cycles": 20,
+  "residual_window": "The complete stated steady window, with DC removed and primary period aligned.",
+  "native_generator_key_off_seconds": 0.570014
+}

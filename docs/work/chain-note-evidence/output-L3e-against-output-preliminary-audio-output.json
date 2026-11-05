@@ -1,0 +1,68 @@
+{
+  "first": "output-L3e",
+  "second": "output-preliminary-audio",
+  "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+  "group": "Output",
+  "outputs": {
+    "signal_output": {
+      "first": {
+        "periods_seconds": [],
+        "envelopes": {},
+        "harmonics_db_volts": [
+          -32.39010903887093,
+          -38.94550994071498,
+          -42.73131172269083,
+          -45.497358595763586,
+          -47.73830862750334,
+          -49.670041486490064,
+          -51.39916110337382,
+          -52.98483821029869,
+          -54.466380167476686,
+          -55.86600107334433
+        ],
+        "frequency_hz": 525.2595633165101
+      },
+      "second": {
+        "periods_seconds": [],
+        "envelopes": {},
+        "harmonics_db_volts": [
+          -32.39010372464308,
+          -38.94548380811301,
+          -42.731250575247145,
+          -45.497247634888026,
+          -47.73813217316221,
+          -49.66978318650927,
+          -51.398803864311745,
+          -52.984364360828366,
+          -54.46577157593445,
+          -55.865239282313595
+        ],
+        "frequency_hz": 525.2595636733938
+      },
+      "comparison": {
+        "period_errors_ppm": [],
+        "envelope_time_errors_percent": {},
+        "harmonic_errors_db": [
+          5.3142278488849115e-6,
+          0.000026132601966821767,
+          0.00006114744368801439,
+          0.00011096087555984013,
+          0.00017645434113688907,
+          0.0002582999807927422,
+          0.0003572390620760757,
+          0.00047384947032469427,
+          0.0006085915422389121,
+          0.0007617910307331499
+        ],
+        "residual_db": -90.0204956630418,
+        "residual_limit_db": -55.0,
+        "reference_pass": true,
+        "preview_pass": true
+      }
+    }
+  },
+  "passes": true,
+  "first_deck_sha256": "b4014f0387eaef84020bca134dfd46f072e7a2f9ec9cbf270a50826eaa7ce066",
+  "second_deck_sha256": "8c7d554ccf8de0cd8cb3247b5e5e07a14b4123b0f7ac5f229cc7d92e6968e995",
+  "machine": "omarchy"
+}

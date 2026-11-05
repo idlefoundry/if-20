@@ -1,0 +1,131 @@
+{
+  "passes": true,
+  "start_guard_passes": true,
+  "start_guard": {
+    "Ok": {
+      "eg1": {
+        "condition_met_at_seconds": 0.06272191140868667,
+        "outputs": {
+          "eg1_negative": {
+            "released_plateau_volts": -7.499629135927448,
+            "excursion_volts": 7.499633702793761,
+            "settling_tolerance_volts": 0.007499633702793761,
+            "settled_at_seconds": 0.05267991140868663,
+            "condition_met_at_seconds": 0.06267991140868663,
+            "confirmation_window_seconds": 0.01
+          },
+          "eg1_reverse": {
+            "released_plateau_volts": 4.99980209652475,
+            "excursion_volts": 4.999802100191269,
+            "settling_tolerance_volts": 0.00499980210019127,
+            "settled_at_seconds": 0.05267991140868663,
+            "condition_met_at_seconds": 0.06267991140868663,
+            "confirmation_window_seconds": 0.01
+          },
+          "eg1_vco": {
+            "released_plateau_volts": -4.966641844750279,
+            "excursion_volts": 4.966644869178189,
+            "settling_tolerance_volts": 0.004966644869178189,
+            "settled_at_seconds": 0.05267991140868663,
+            "condition_met_at_seconds": 0.06267991140868663,
+            "confirmation_window_seconds": 0.01
+          },
+          "eg1_j12": {
+            "released_plateau_volts": 0.00024724271502724456,
+            "excursion_volts": 4.999755801862514,
+            "settling_tolerance_volts": 0.004999755801862514,
+            "settled_at_seconds": 0.05267991140868663,
+            "condition_met_at_seconds": 0.06267991140868663,
+            "confirmation_window_seconds": 0.01
+          },
+          "eg1_mvca": {
+            "released_plateau_volts": 0.00022835310436192943,
+            "excursion_volts": 4.649934196280698,
+            "settling_tolerance_volts": 0.004649934196280699,
+            "settled_at_seconds": 0.05272191140868667,
+            "condition_met_at_seconds": 0.06272191140868667,
+            "confirmation_window_seconds": 0.01
+          }
+        }
+      },
+      "eg2": {
+        "condition_met_at_seconds": 0.05058963685197297,
+        "outputs": {
+          "eg2_vca": {
+            "released_plateau_volts": 1.7392336666848432e-8,
+            "excursion_volts": 4.9275432729188235,
+            "settling_tolerance_volts": 0.004927543272918823,
+            "settled_at_seconds": 0.04058963685197297,
+            "condition_met_at_seconds": 0.05058963685197297,
+            "confirmation_window_seconds": 0.01
+          },
+          "eg2_vcf": {
+            "released_plateau_volts": -4.831342600377561,
+            "excursion_volts": 4.830730052006032,
+            "settling_tolerance_volts": 0.004830730052006032,
+            "settled_at_seconds": 0.04058963685197297,
+            "condition_met_at_seconds": 0.05058963685197297,
+            "confirmation_window_seconds": 0.01
+          },
+          "eg2_reverse": {
+            "released_plateau_volts": 4.927468798762637,
+            "excursion_volts": 4.927443987400087,
+            "settling_tolerance_volts": 0.004927443987400087,
+            "settled_at_seconds": 0.04058963685197297,
+            "condition_met_at_seconds": 0.05058963685197297,
+            "confirmation_window_seconds": 0.01
+          }
+        }
+      }
+    }
+  },
+  "time_steps": {
+    "saved_points": 785849,
+    "saved_steps": 785848,
+    "reached_seconds": 1.570014,
+    "smallest_steps": [
+      {
+        "step_seconds": 1.6934325608453094e-8,
+        "at_seconds": 0.5700192503228866
+      },
+      {
+        "step_seconds": 1.6934327367462698e-8,
+        "at_seconds": 0.020005250322889894
+      },
+      {
+        "step_seconds": 1.7648517425250532e-8,
+        "at_seconds": 0.5700192326743692
+      },
+      {
+        "step_seconds": 1.7648518271795588e-8,
+        "at_seconds": 0.020005232674371622
+      },
+      {
+        "step_seconds": 1.9481740332061293e-8,
+        "at_seconds": 0.5700192672572122
+      },
+      {
+        "step_seconds": 1.948174134860925e-8,
+        "at_seconds": 0.02000526725721726
+      },
+      {
+        "step_seconds": 2.0000000000000004e-8,
+        "at_seconds": 0.0
+      },
+      {
+        "step_seconds": 2.0000000000000004e-8,
+        "at_seconds": 2.0000000000000004e-8
+      },
+      {
+        "step_seconds": 2.2714910841159508e-8,
+        "at_seconds": 0.5807254382716093
+      },
+      {
+        "step_seconds": 2.2805562074207364e-8,
+        "at_seconds": 0.030711324404481693
+      }
+    ],
+    "median_seconds": 2.000000000002e-6,
+    "maximum_seconds": 2.0000000000575113e-6
+  }
+}

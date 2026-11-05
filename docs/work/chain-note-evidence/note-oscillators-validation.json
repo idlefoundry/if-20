@@ -1,0 +1,91 @@
+{
+  "passes": true,
+  "start_guard_passes": true,
+  "start_guard": {
+    "Ok": {
+      "vco1_ramp": {
+        "frequency_hz": 523.6123386650039,
+        "swing_volts": 5.977620932125727,
+        "maximum_relative_period_spread": 5.875780533903807e-6,
+        "maximum_cycle_to_cycle_period_change": 5.0344310524863545e-6,
+        "period_limit": 0.001,
+        "cycles": 10,
+        "steady_window_seconds": [
+          0.049411827451250986,
+          0.06850992591374308
+        ],
+        "condition_met_at_seconds": 0.03986281891647976,
+        "first_steady_window_seconds": [
+          0.02076492931445439,
+          0.03986281891647976
+        ]
+      },
+      "vco2_ramp": {
+        "frequency_hz": 523.580706799487,
+        "swing_volts": 5.996837532493226,
+        "maximum_relative_period_spread": 0.000015716717533531543,
+        "maximum_cycle_to_cycle_period_change": 0.000017569577078102583,
+        "period_limit": 0.001,
+        "cycles": 10,
+        "steady_window_seconds": [
+          0.05069635291519027,
+          0.06979560517971202
+        ],
+        "condition_met_at_seconds": 0.03923691409421675,
+        "first_steady_window_seconds": [
+          0.02013758690543067,
+          0.03923691409421675
+        ]
+      }
+    }
+  },
+  "time_steps": {
+    "saved_points": 3105455,
+    "saved_steps": 3105454,
+    "reached_seconds": 1.570014,
+    "smallest_steps": [
+      {
+        "step_seconds": 7.785549982486373e-12,
+        "at_seconds": 1.5497244626478264
+      },
+      {
+        "step_seconds": 7.960077041957447e-12,
+        "at_seconds": 0.218447705833889
+      },
+      {
+        "step_seconds": 9.959311153551198e-12,
+        "at_seconds": 0.3485548231500171
+      },
+      {
+        "step_seconds": 1.0009174045144675e-11,
+        "at_seconds": 0.09828343277971124
+      },
+      {
+        "step_seconds": 1.0095285718492164e-11,
+        "at_seconds": 0.1442673547717472
+      },
+      {
+        "step_seconds": 1.0120737581331696e-11,
+        "at_seconds": 0.2550023475302064
+      },
+      {
+        "step_seconds": 1.0138195838393926e-11,
+        "at_seconds": 0.15190444299950648
+      },
+      {
+        "step_seconds": 1.0149048268459637e-11,
+        "at_seconds": 0.18817996100453552
+      },
+      {
+        "step_seconds": 1.0152684248865285e-11,
+        "at_seconds": 0.2282736931172896
+      },
+      {
+        "step_seconds": 1.0181577803081154e-11,
+        "at_seconds": 0.2053631799116465
+      }
+    ],
+    "median_seconds": 5.6351204813509526e-8,
+    "maximum_seconds": 2.0000000000575113e-6
+  }
+}

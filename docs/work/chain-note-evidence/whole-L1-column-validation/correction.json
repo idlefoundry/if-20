@@ -1,0 +1,16 @@
+{
+  "utc": "2026-11-05T05:48:02Z",
+  "cause": "The prepared whole voice has two .save statements: 33 core voltage nodes and 8 panel-normal nodes. The fixture incorrectly expected only the core list plus time.",
+  "initial_expected_variables": 34,
+  "written_expected_variables": 42,
+  "raw_columns_match_all_written_saves": true,
+  "simulation_repeated": false,
+  "deck_raw_and_log_hashes_unchanged": true,
+  "raw_summary": {
+    "saved_points": 1054883,
+    "saved_variables": 42,
+    "all_values_finite": true,
+    "reached_seconds": 1.570014
+  },
+  "readiness_correction": "The whole voice is evaluated with both native control and oscillator start guards, rather than the output group no-independent-guard result. start_guard_required=false permits recording this explicitly requested all-L1 diagnostic without qualifying L1 as a reference."
+}

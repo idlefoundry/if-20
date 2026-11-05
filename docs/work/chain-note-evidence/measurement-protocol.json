@@ -1,0 +1,19 @@
+{
+  "period_and_spectral_window_after_key_on_seconds": [
+    0.06,
+    0.115
+  ],
+  "harmonic_cycles": 20,
+  "residual_window": "The complete stated steady window, with DC removed and primary period aligned.",
+  "generator_timing": "Native generator nodes at the actual key-on and key-off events of the full note.",
+  "generator_nodes": [
+    "eg2_vca",
+    "eg2_vcf",
+    "eg1_vco"
+  ],
+  "period_target_ppm": 58.0,
+  "generator_time_target_percent": 0.1,
+  "harmonic_target_db": 0.1,
+  "main_output_residual_target_db": -55.0,
+  "whole_comparison_acceptance": "Both native VCO periods, native generator times, and the main output's ten harmonics and aligned residual. Mixer spectra and voltage projections are diagnostics."
+}
