@@ -212,7 +212,9 @@ upstream generators; these results make no filter-output envelope timing claim.
 
 L1 passes its own 1 us half step, with worst period error 0.000000000 ppm,
 harmonic error 0.000000000 dB and residual -197.140586 dB. Its chosen-setting
-grid proofs are in progress; no final setting is qualified yet. These results cover the 0.3 s single-VCO fixture, not the whole
+control-grid proof also passes, with worst period error 0.002929900 ppm,
+harmonic error 0.000070742 dB and residual -100.279326 dB. The final audio-grid
+proof is in progress; no final setting is qualified yet. These results cover the 0.3 s single-VCO fixture, not the whole
 1.570014 s default note. Exact commands, full logs, hashes, and separate child
 CPU and wall counters are in `docs/work/filters-l3-evidence/offset`, with a compact
 [worker report](../work/filters-l3-report.md). This continuation uses

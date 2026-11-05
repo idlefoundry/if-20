@@ -1648,5 +1648,195 @@
       "envelope_timing": "Unchanged native generators, measured at their generators by D40; no filter-output envelope timing claim.",
       "classification": "Audio-grid comparison over complete 0.3 s traces."
     }
+  },
+  "chosen_rung": "L1",
+  "chosen_solver": {
+    "method": "Gear",
+    "reltol": 0.001,
+    "trtol": 7.0,
+    "maximum_step_seconds": 2e-06
+  },
+  "chosen_grid_proofs": {
+    "chosen-control-200k": {
+      "first": "L1",
+      "second": "chosen-control-200k",
+      "trace_window_seconds": [
+        0.0,
+        0.3
+      ],
+      "steady_window_seconds": [
+        0.13001400000000002,
+        0.185014
+      ],
+      "outputs": {
+        "hp_out": {
+          "first": {
+            "periods_seconds": [
+              0.0019043427247706418
+            ],
+            "envelopes": {},
+            "harmonics_db_volts": [
+              -22.007001594430484,
+              -28.182582277722506,
+              -31.743085130381438,
+              -34.266046442450374,
+              -36.21943604580237,
+              -37.81889980043607,
+              -39.17467296718689,
+              -40.35198519859124,
+              -41.39508935631735,
+              -42.3315985321939
+            ],
+            "frequency_hz": 525.1155619167446
+          },
+          "second": {
+            "periods_seconds": [
+              0.0019043427290289367
+            ],
+            "envelopes": {},
+            "harmonics_db_volts": [
+              -22.007001097401915,
+              -28.182581338813605,
+              -31.74308352222713,
+              -34.26604388638946,
+              -36.21943217126616,
+              -37.818894346293405,
+              -39.174665681247326,
+              -40.35197589775821,
+              -41.395077793758446,
+              -42.33158440909748
+            ],
+            "frequency_hz": 525.1155607425353
+          },
+          "pitch_readings": [
+            {
+              "frequency_hz": 525.1155619167446,
+              "periods": 28,
+              "maximum_relative_period_spread": 0.00016089378065475834,
+              "window_seconds": [
+                0.13001400000000002,
+                0.185014
+              ]
+            },
+            {
+              "frequency_hz": 525.1155607425353,
+              "periods": 28,
+              "maximum_relative_period_spread": 0.00016091491839231864,
+              "window_seconds": [
+                0.13001400000000002,
+                0.185014
+              ]
+            }
+          ],
+          "comparison": {
+            "period_errors_ppm": [
+              0.002236096863228454
+            ],
+            "envelope_time_errors_percent": {},
+            "harmonic_errors_db": [
+              4.970285694128052e-07,
+              9.389089008493556e-07,
+              1.6081543066093218e-06,
+              2.5560609131503043e-06,
+              3.87453620476208e-06,
+              5.454142666394546e-06,
+              7.285939567225341e-06,
+              9.300833028191846e-06,
+              1.1562558903221998e-05,
+              1.4123096420348702e-05
+            ],
+            "residual_db": -100.27932588582362,
+            "residual_limit_db": -55.0,
+            "reference_pass": true,
+            "preview_pass": true
+          }
+        },
+        "lp_out": {
+          "first": {
+            "periods_seconds": [
+              0.0019038206420659346
+            ],
+            "envelopes": {},
+            "harmonics_db_volts": [
+              -20.067670850395963,
+              -26.51761801918694,
+              -30.184634198286602,
+              -32.79027693637789,
+              -34.8332536031948,
+              -36.535371543597705,
+              -38.00823684938604,
+              -39.31668470792954,
+              -40.504653207390476,
+              -41.59884063175668
+            ],
+            "frequency_hz": 525.2595637973797
+          },
+          "second": {
+            "periods_seconds": [
+              0.001903820647643938
+            ],
+            "envelopes": {},
+            "harmonics_db_volts": [
+              -20.067669556574515,
+              -26.51761447367089,
+              -30.184626876383625,
+              -32.79026433626021,
+              -34.83323438726427,
+              -36.53534442404667,
+              -38.008200509552445,
+              -39.316637927444475,
+              -40.504594957209015,
+              -41.59876988958185
+            ],
+            "frequency_hz": 525.2595622584219
+          },
+          "pitch_readings": [
+            {
+              "frequency_hz": 525.2595637973797,
+              "periods": 28,
+              "maximum_relative_period_spread": 0.00014256568415671467,
+              "window_seconds": [
+                0.13001400000000002,
+                0.185014
+              ]
+            },
+            {
+              "frequency_hz": 525.2595622584219,
+              "periods": 28,
+              "maximum_relative_period_spread": 0.00014252483278354156,
+              "window_seconds": [
+                0.13001400000000002,
+                0.185014
+              ]
+            }
+          ],
+          "comparison": {
+            "period_errors_ppm": [
+              0.0029298995452009535
+            ],
+            "envelope_time_errors_percent": {},
+            "harmonic_errors_db": [
+              1.2938214482005606e-06,
+              3.5455160514175077e-06,
+              7.321902977253103e-06,
+              1.2600117685224177e-05,
+              1.9215930528559966e-05,
+              2.71195510350708e-05,
+              3.6339833592080595e-05,
+              4.678048506434607e-05,
+              5.825018146055072e-05,
+              7.074217482738732e-05
+            ],
+            "residual_db": -103.83354199409501,
+            "residual_limit_db": -55.0,
+            "reference_pass": true,
+            "preview_pass": true
+          }
+        }
+      },
+      "passes": true,
+      "envelope_timing": "Unchanged native generators, measured at their generators by D40; no filter-output envelope timing claim.",
+      "classification": "Audio-grid comparison over complete 0.3 s traces."
+    }
   }
 }

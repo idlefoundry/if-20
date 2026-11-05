@@ -24,7 +24,7 @@ L3h completes with the same comparison values as L3; child CPU is 374.520654 s a
 The reused L3q cure also passes: worst 0.001249439 ppm, 0.000346249 dB and -93.044023 dB; no second cure simulation runs.
 L5 passes both outputs: worst 0.000715351 ppm, 0.000229551 dB and -97.018842 dB; child CPU is 391.270723 s and wall time 1164.831815 s.
 L6 passes both outputs: worst 0.000706987 ppm, 0.000064283 dB and -102.356869 dB; child CPU is 306.041785 s and wall time 410.503454 s.
-L1 passes its own 1 us half step: worst 0.000000000 ppm, 0.000000000 dB and -197.140586 dB; its chosen-setting grid proofs remain.
+L1 passes its own 1 us half step: worst 0.000000000 ppm, 0.000000000 dB and -197.140586 dB; its control grid also passes, with worst 0.002929900 ppm, 0.000070742 dB and -100.279326 dB. The final audio grid proof is running.
 
 Debug fmt, workspace clippy with warnings denied, and REQUIRE_NGSPICE=1 workspace tests pass after the replay-writer change.
 The workspace totals are 162 passed, one existing ignored test, and the three exclusions briefed by the lead.

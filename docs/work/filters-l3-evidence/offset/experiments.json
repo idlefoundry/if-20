@@ -32,6 +32,10 @@
     {
       "experiment": "comparison:L1-against-half-L1",
       "passes": true
+    },
+    {
+      "experiment": "comparison:L1-against-chosen-control-200k",
+      "passes": true
     }
   ],
   "reset_reason": "D54 identifies the old breakpoint mechanism; the new audit starts with A."
