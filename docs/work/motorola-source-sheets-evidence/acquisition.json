@@ -1,0 +1,47 @@
+{
+  "date": "2026-11-05",
+  "machine": "omarchy",
+  "authorization": "Owner: yes, please download them. The two specifically requested MC-family sheets only.",
+  "files": [
+    {
+      "file": "mc14007ub-onsemi.pdf",
+      "requested_url": "https://www.onsemi.com/pdf/datasheet/mc14007ub-d.pdf",
+      "retrieved_url": "https://www.farnell.com/datasheets/1878534.pdf",
+      "publisher": "ON Semiconductor",
+      "publication": "MC14007UB/D",
+      "revision": "July 2014, revision 11",
+      "pages": 7,
+      "bytes": 118755,
+      "sha256": "4686f00a31b70df123a652128b87be8c498ffccb9868756a80e07cad9c779bf5"
+    },
+    {
+      "file": "mc14069ub-onsemi.pdf",
+      "requested_url": "https://www.onsemi.com/pdf/datasheet/mc14069ub-d.pdf",
+      "retrieved_url": "https://static.chipdip.ru/lib/852/DOC011852820.pdf",
+      "publisher": "ON Semiconductor",
+      "publication": "MC14069UB/D",
+      "revision": "August 2014, revision 11",
+      "pages": 6,
+      "bytes": 112525,
+      "sha256": "cb55d2717aeb536997d5debb780fb6fc15851d992bc1ba403a662d6f17421a5b"
+    }
+  ],
+  "failed_routes": [
+    "Official onsemi URLs: HTTP 403; Mouser URLs: non-PDF responses; dtsheet HTML route: HTTP 403. Rejected responses were not cached as documents."
+  ],
+  "validation": [
+    "PDF magic and bounded size before exclusive cache creation",
+    "SHA-256 and byte count",
+    "pdfinfo: unencrypted, no JavaScript, seven and six pages respectively",
+    "Visual inspection: both first pages and pages 2 to 4",
+    "Full text extraction and relevant charge/switching term inspection"
+  ],
+  "current_manifest_files": 30,
+  "current_manifest_bytes": 57108176,
+  "models_changed": false,
+  "new_simulations": 0,
+  "regeneration_check": "Both mirror hashes reproduced with curl. Farnell required the Mozilla/5.0 user agent; fetch-sources.sh now supplies that header.",
+  "offline_cache_verification": "MS20_SOURCES_OFFLINE=1 scripts/fetch-sources.sh: Verified 30 of 30 sources; exit 0.",
+  "fetcher_tests": "Six named offline tests pass, covering browser user agent, valid cache, offline missing data, cache/download mismatches and missing curl.",
+  "fetcher_sha256": "98f59ea593d8980ec79ed0728289c12281d650df2fade02f351196fc054da900"
+}

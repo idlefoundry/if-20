@@ -61,6 +61,11 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Accepted
 
+- D73: both requested MC-family sheets are cached and pinned, with public mirror URLs
+  and 2014 revision 11 provenance recorded. All 30 sources verify offline. The fetcher
+  supplies the browser user agent required by Farnell; six offline tests pass. Initial
+  reading adds qualification anchors but no isolated pins 5/9 junction capacitance.
+  No model or simulation changed. See `motorola-source-sheets-report.md`.
 - D64: listening previews always use https://[tailnet-host-redacted]:8443/ .
   The private page and browser audio were verified from oma-laptop. Source is in
   `preview/listening/`; `scripts/publish-listening.sh` stages future updates.
@@ -111,6 +116,10 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
   its note (320 CPU s per second), D28 to D31; `w/jfet` (merged 05:31): D32.
 
 ## Next
+
+- **D73:** review the MC-family data against the TI-derived card before a revision:
+  input loading and protection differ, while isolated-node junction charge remains
+  unspecified. No numerical correction or native run is commissioned.
 
 - **D72:** the single IC22 frozen-bias qualification completed. The current shared-node
   card measures 6 pS and zero equivalent AC capacitance; H1 is not falsified. No model
@@ -192,5 +201,5 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Waiting on the owner
 
-- No pending approval request. D71 is complete; the next physical-data/qualification
-  scope must be made concrete before any source download or new experiment.
+- No pending approval request. Both D73 downloads are complete. A card revision or
+  new experiment needs a concrete source-backed scope.

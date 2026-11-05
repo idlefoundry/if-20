@@ -1,0 +1,11 @@
+test_corrupt_existing_cache_is_retained_and_never_redownloaded (test_fetch_sources.SourceFetchTests.test_corrupt_existing_cache_is_retained_and_never_redownloaded) ... ok
+test_downloaded_hash_mismatch_is_rejected_without_installing_it (test_fetch_sources.SourceFetchTests.test_downloaded_hash_mismatch_is_rejected_without_installing_it) ... ok
+test_missing_approved_source_uses_browser_user_agent_and_validates_hash (test_fetch_sources.SourceFetchTests.test_missing_approved_source_uses_browser_user_agent_and_validates_hash) ... ok
+test_missing_curl_fails_even_with_an_offline_cache (test_fetch_sources.SourceFetchTests.test_missing_curl_fails_even_with_an_offline_cache) ... ok
+test_offline_missing_source_fails_without_network_call (test_fetch_sources.SourceFetchTests.test_offline_missing_source_fails_without_network_call) ... ok
+test_valid_cache_is_verified_offline_without_network_call (test_fetch_sources.SourceFetchTests.test_valid_cache_is_verified_offline_without_network_call) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.074s
+
+OK

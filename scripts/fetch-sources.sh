@@ -42,7 +42,7 @@ while IFS=$'\t' read -r path url sha tag notes || [[ -n "$path" ]]; do
         fi
         mkdir -p "$(dirname "$dest")" || exit 1
         temporary="$(mktemp "$dest.partial.XXXXXX")" || exit 1
-        if ! curl --fail --location --silent --show-error --max-filesize 500000000 -o "$temporary" "$url"; then
+        if ! curl --fail --location --silent --show-error --user-agent 'Mozilla/5.0' --max-filesize 500000000 -o "$temporary" "$url"; then
             echo "FAILED fetch: $path" >&2
             rm -f -- "$temporary"
             temporary=""

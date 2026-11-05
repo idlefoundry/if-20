@@ -1,10 +1,13 @@
 # Sources
 
-The [manifest](sources/manifest.tsv) pins 25 files, totalling 43,389,282 bytes
-(43.4 MB, below the 500 MB limit). On 2026-10-06, on omarchy, every file was
-copied, never moved, from `~/.cache/daw-ms20-sources` to `~/.cache/ms20-sources`.
-The archive hash was checked before copying and the destination hash afterwards.
-No file was downloaded. The archive and its cache were left unchanged.
+The [manifest](sources/manifest.tsv) now pins 30 files, totalling 57,108,176 bytes
+(57.1 MB, below the 500 MB limit), verified on omarchy on 2026-11-05.
+The initial 25 files totalled 43,389,282 bytes. On 2026-10-06 they were copied,
+never moved, from `~/.cache/daw-ms20-sources` to `~/.cache/ms20-sources`, with
+both hashes checked and no download. Later acquisitions were approved separately.
+The two MC-family sheets added on 2026-11-05 are ON Semiconductor revision 11
+from 2014, retrieved from public mirrors after the publisher returned HTTP 403.
+They are manufacturer documents for the named family, not vintage-die authentication.
 
 The manifest follows the TR-808's `path`, `url`, `sha256`, `tag`, `notes` shape.
 P means Korg's own document, including a mirror of its scan. D means a data sheet;
@@ -39,23 +42,12 @@ T means a third-party reading or photograph. W means web or simulator context.
 | D | `upc4558.pdf` | NEC’s March 2004 uPC4558 family sheet constrains amplifier behavior without authenticating the original die. |
 | P | `Korg_MS-20_Service_Manual-polynominal.pdf` | The later-production scan documents the OTA revision and supplies no early filter values. |
 | D | `2SK94-NEC.pdf` | The mirrored historical 2SK94 sheet constrains the Korg35 JFET family without identifying Korg’s selected rank. |
-| D | `2SC1623.pdf` | NEC's 2SC1623 sheet supplies the Korg35 NPN (Q1 to Q3); downloaded by the owner by hand on 2026-11-04. |
-| D | `2SA812.pdf` | NEC's 2SA812 sheet supplies the Korg35 PNP (Q5); downloaded by the owner by hand on 2026-11-04. |
 | D | `panasonic-NHG-A-20140502-ihs.pdf` | Panasonic’s modern capacitor sheet gives loss context without establishing original capacitor ESR. |
-
-Korg35 PDF page 2 is Mori's letter dated 5 December 2000; page 3 is his circuit
-drawing. Page 1 states an educational-use condition, and the letter restricts
-use to personal interest and prohibits economic advantage. Under D5, keep the
-scan and all crops in the private cache or scratch directory, never re-host them,
-and describe the circuit in our own words. The lead revisits this before release.
-
-The primary service manual fixes the early revision. The alternative early scan
-is a legibility aid, not an independent bill of materials. The Polynominal scan
-contains the later OTA drawing and is retained only to identify that revision.
-The wiring photograph's production revision is unknown. The Stinchcombe study
-contains MS-10 examples and a substituted JFET; those values are not MS-20 evidence.
-The cached simulator manual is a development snapshot, not proof of an installed
-ngspice build. None of these data sheets supplies permission to copy a vendor model.
+| D | `2SC1623.pdf` | NEC's 2SC1623 sheet supplies the Korg35 NPN's ratings, gain and capacitance; the owner downloaded it by hand (the site asks for a security code), so the script verifies but cannot fetch it. |
+| D | `2SA812.pdf` | NEC's 2SA812 sheet supplies the Korg35 PNP's ratings, gain and capacitance; the owner downloaded it by hand (the site asks for a security code), so the script verifies but cannot fetch it. |
+| T | `ngspice-source/ngspice-47.tar.gz` | ngspice 47's source, read only (never built or installed) to find how the transient analysis handles breakpoints and its minimum step (D53); approved by the owner on 2026-11-04. |
+| D | `mc14007ub-onsemi.pdf` | ON Semiconductor MC14007UB/D July 2014, revision 11, manufacturer data for the MC family; public mirror, not proof of vintage Motorola die parameters. Owner approved 2026-11-05. |
+| D | `mc14069ub-onsemi.pdf` | ON Semiconductor MC14069UB/D August 2014, revision 11, manufacturer data for the MC family; public mirror, not proof of vintage Motorola die parameters. Owner approved 2026-11-05. |
 
 ## Cache verification and fetching
 
