@@ -20,6 +20,14 @@
     {
       "experiment": "comparison:L3-against-L3e",
       "passes": true
+    },
+    {
+      "experiment": "comparison:L3h-against-L3e",
+      "passes": true
+    },
+    {
+      "experiment": "comparison:cure-L3q-against-L3e",
+      "passes": true
     }
   ],
   "reset_reason": "D54 identifies the old breakpoint mechanism; the new audit starts with A."

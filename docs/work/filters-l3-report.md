@@ -18,18 +18,18 @@ The 100/200 kHz control pair passes both outputs: worst 0.000111386 ppm, 0.00000
 Its 200 kHz member uses child CPU 586.603438 s and wall time 2258.866884 s, with 2,287,700 finite points.
 The 1/2 MHz audio pair also passes: worst 0.004414 ppm, 0.000791041 dB and -72.654600 dB.
 Its 2 MHz member uses child CPU 1209.587691 s and wall time 3706.831529 s, with 3,129,409 finite points.
-L1 completes and passes against L3e on both outputs: worst 0.002678 ppm, 0.000689591 dB and -86.970032 dB.
-Its child CPU is 384.986729 s and wall time 955.361750 s, with 1,650,390 finite points.
-L3 also passes both outputs: worst 0.001441976 ppm, 0.000520198 dB and -89.761112 dB, with child CPU 388.097763 s.
-Its 1,659,218 points are finite and wall time is 1414.647714 s; L3h is running, and L5 and L6 remain.
-The complete cure supplies L3q without another simulation.
+L1 passes both outputs: worst 0.002678 ppm, 0.000689591 dB and -86.970032 dB; child CPU 384.986729 s, wall 955.361750 s and 1,650,390 finite points.
+L3 passes both outputs: worst 0.001441976 ppm, 0.000520198 dB and -89.761112 dB; child CPU 388.097763 s, wall 1414.647714 s and 1,659,218 finite points.
+L3h completes with the same comparison values as L3; child CPU is 374.520654 s and wall time 813.844082 s, with 1,659,218 finite points.
+The reused L3q cure also passes: worst 0.001249439 ppm, 0.000346249 dB and -93.044023 dB; no second cure simulation runs.
+L5 is running and L6 remains, followed by the chosen setting's half-step and grid proofs.
 No setting is chosen before the remaining ladder, half-step proof and chosen-setting grid proofs finish.
 
 Debug fmt, workspace clippy with warnings denied, and REQUIRE_NGSPICE=1 workspace tests pass after the replay-writer change.
 The workspace totals are 162 passed, one existing ignored test, and the three exclusions briefed by the lead.
-Excluded: every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start.
-Excluded: retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs.
-Excluded: cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool.
+I excluded every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start as briefed.
+I excluded retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs as briefed.
+I excluded cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool as briefed.
 Two offset-grid tests, two stopping-protocol tests and the raw-validation test pass; logs and hashes identify each check.
 
 Full logs, deck and raw hashes, source identities, exact commands and separate CPU and wall counters are in docs/work/filters-l3-evidence.
