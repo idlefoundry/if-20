@@ -1,6 +1,6 @@
 from pathlib import Path
 import runpy,tempfile,struct,math
-r=Path.home()/'Documents/MS20 Reference 2026-11-06'
+r=Path.home()/'Code/MS20 Reference 2026-11-06'
 f=runpy.run_path(str(r/'capture.py'))['inspect_wav']
 p=next((r/'media').glob('*.wav'));data=p.read_bytes();assert f(p,96000)['digital_silence']
 with tempfile.TemporaryDirectory(prefix='ms20-wav-check-') as t:

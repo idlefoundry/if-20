@@ -8,7 +8,7 @@ import unittest
 
 class StoredPattern(unittest.TestCase):
     def test_stored_eg2_pattern_matches_declared_timing(self):
-        root=Path.home()/'Documents/MS20 Reference 2026-11-06'
+        root=Path.home()/'Code/MS20 Reference 2026-11-06'
         meta=json.loads((root/'capture-setup.json').read_text())
         tracks=set()
         for mode,count in [('OSC',4),('FILTER',1),('ENV',3),('EG2',7)]:

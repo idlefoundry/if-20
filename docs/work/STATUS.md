@@ -219,7 +219,7 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 ## Waiting on the owner
 
 - D81 recording setup is staged on the Mac: desktop MS20 Record.command and MS20
-  Recording Guide.html; project ~/Documents/MS20 Reference 2026-11-06. Hardware is
+  Recording Guide.html; project ~/Code/MS20 Reference 2026-11-06. Hardware is
   K-2 MK II and MOTU 828ES. D83 priority: targeted EG2 diagnostic, filters, oscillators, general envelopes. Fifteen mono
   returns and three short note patterns are prepared; MIDI controls notes, ES-3
   outputs stay unpatched. The guide gives six exact ES-6 return connections.

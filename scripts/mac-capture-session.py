@@ -9,7 +9,7 @@ import tomllib
 from pathlib import Path
 import subprocess
 
-ROOT = Path.home() / 'Documents/MS20 Reference 2026-11-06'
+ROOT = Path.home() / 'Code/MS20 Reference 2026-11-06'
 BIN = '/Applications/Ohr.app/Contents/Resources/bin/daw'
 META = json.loads((ROOT/'capture-setup.json').read_text())
 

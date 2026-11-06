@@ -58,3 +58,11 @@ launch the desktop shortcut directly from Finder and permit Terminal audio input
 if prompted. No synth test notes, ES-3 signal or further recording were sent while
 capture was known to be blocked. Retained connected-preflight.json is explicitly
 failed/pending; no useful synth recording or listening preview has been produced.
+
+## Location change (D84)
+
+Moved the capture session to ~/Code/MS20 Reference 2026-11-06 on the owner's
+request. Updated active scripts, setup metadata, launcher and guides; historical
+receipts retain their original provenance. The idle recorder was stopped before
+the move; no active recording child was present. Reopen the desktop shortcut to
+use the new path. The directory rename preserves media hashes.
