@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Prepare only the dedicated K-2 capture project through Ohr's public CLI."""
 import json
+from fractions import Fraction
 from pathlib import Path
 import subprocess
 
@@ -40,7 +41,8 @@ def main():
         meta['tracks'].append(track)
     mp = ensure('port', 'K2 MIDI via 828ES', '--kind', 'midi-out', '--channels', '1', '--device', 'coremidi:out:-323940793')
     cli('ports', 'map', mp, 'coremidi:out:-323940793')
-    for name, length, notes in [('OSC', 60, [(6+12*i, 6, k) for i,k in enumerate([36,48,60,72])]), ('FILTER',60,[(6,44,60)]), ('ENV',80,[(6,10,60),(30,4,60),(44,16,60)])]:
+    diagnostic=[(str(Fraction(t)*2),str(Fraction(d)*2),60) for t,d in [('3','5'),('8.02','2'),('10.22','2'),('14.22','3'),('20','0.1'),('20.12','0.1'),('23','2')]]
+    for name, length, notes in [('OSC', 60, [(6+12*i, 6, k) for i,k in enumerate([36,48,60,72])]), ('FILTER',60,[(6,44,60)]), ('ENV',80,[(6,10,60),(30,4,60),(44,16,60)]), ('EG2',120,diagnostic)]:
         mt = ensure('track', f'K2 {name} note sequence')
         ensure('device', f'K2 {name} MIDI only', '--kind', 'external-instrument', '--track', mt, '--hw', json.dumps(dict(midi_out=mp, midi_channel=1)))
         before = {x['name'] for x in cli('list','clip')}
@@ -52,7 +54,7 @@ def main():
         cli('set',clip+'/mute','true')
         meta[name] = dict(clip=clip, beats=length, midi_track=mt)
     (ROOT/'capture-setup.json').write_text(json.dumps(meta,indent=2)+'\n')
-    print(json.dumps(dict(tracks=len(meta['tracks']), clips={k:meta[k] for k in ['OSC','FILTER','ENV']})))
+    print(json.dumps(dict(tracks=len(meta['tracks']), clips={k:meta[k] for k in ['OSC','FILTER','ENV','EG2']})))
 
 
 if __name__ == '__main__':

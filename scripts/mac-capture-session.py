@@ -63,7 +63,7 @@ def capture(mode,label):
     stamp=datetime.datetime.now().strftime('%Y%m%d-%H%M%S-%f')
     receipt=ROOT/'capture-receipts'/f'{stamp}.json';receipt.parent.mkdir(exist_ok=True)
     before={x['id'] for x in cli('list','clip')}
-    for m in ['OSC','FILTER','ENV']:
+    for m in ['OSC','FILTER','ENV','EG2']:
         cli('set',META[m]['clip']+'/mute','false' if m==mode else 'true')
     args=['play','--from','0','--to',str(META[mode]['beats']),'--sample-rate','48000','--block','256']
     for t in META['tracks']:args+=['--record',t]
@@ -88,19 +88,19 @@ def capture(mode,label):
         elif main['clipped']:print('MAIN AUDIO CLIPS: lower synth volume and repeat this take.')
         print('SAVED:',receipt.name,'COMPLETE' if good else 'NEEDS REVIEW (files retained)')
     finally:
-        for m in ['OSC','FILTER','ENV']:cli('set',META[m]['clip']+'/mute','true')
+        for m in ['OSC','FILTER','ENV','EG2']:cli('set',META[m]['clip']+'/mute','true')
 
 
 def main():
     print('MS20 / K-2 MK II REFERENCE CAPTURE\n48 kHz; 15 mono returns; MASTER MUTED; all input monitoring OFF.\nMOTU MIDI OUT -> K-2 MIDI IN, MIDI channel 1. ES-3 outputs stay UNPATCHED.\n')
     print('First choose L and hold a note to verify a real signal on Analog 1.\n')
     while True:
-        action=input('L=levels  1=oscillators(30s)  2=filters(30s)  3=envelopes(40s)  Q=quit: ').strip().upper()
+        action=input('L=levels  1=oscillators(30s)  2=filters(30s)  D=EG2 diagnostic(60s)  3=general envelopes(40s)  Q=quit: ').strip().upper()
         if action=='Q':return
         try:
             if action=='L':levels()
-            elif action in ['1','2','3']:
-                mode={'1':'OSC','2':'FILTER','3':'ENV'}[action]
+            elif action in ['1','2','3','D']:
+                mode={'1':'OSC','2':'FILTER','3':'ENV','D':'EG2'}[action]
                 label=input('Take label (oscillator/waveform, filter revision/settings, or EG settings): ').strip()
                 if not label:
                     print('A label is required; no recording started.');continue

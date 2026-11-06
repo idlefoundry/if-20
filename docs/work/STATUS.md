@@ -231,4 +231,7 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 - Private guide URL works from oma-laptop. Mac DNS resolves the private hostname
   to public addresses and fails on port 8443; the local desktop guide avoids that
   issue during recording. No DNS settings were changed.
+- D82 adds menu D: three 60-second EG2 hold/decay/retrigger observations, the
+  first envelope block after oscillators/filters. See `eg2-hardware-capture.md`;
+  hidden-node charge and numerical causality remain unmeasured.
 - D74 remains stopped. Its verdict/ledger, models and solver settings are unchanged.

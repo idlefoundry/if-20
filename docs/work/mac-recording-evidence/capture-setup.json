@@ -125,5 +125,10 @@
     "clip": "cl_kpzv6zh0fghmq2y98zsh",
     "beats": 80,
     "midi_track": "tr_aycfejzpnnt821m4defy"
+  },
+  "EG2": {
+    "clip": "cl_xegwwxtgwctgd53zq6rv",
+    "beats": 120,
+    "midi_track": "tr_g03x5nvaspkv7x0fr9z0"
   }
 }
