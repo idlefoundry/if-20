@@ -218,10 +218,17 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 
 ## Waiting on the owner
 
-- Behringer MS-20 clone and MOTU 828 identified (D80). The first ready-to-record
-  recipe is `behringer-motu-pilot.md`: one dry mono take and a panel photo, with
-  model/filter-switch details recorded alongside it. No audio has been received.
-  Check the pilot before requesting a larger set. D79's final sound benchmark is
-  the owner's actual clone; hidden terminal-charge values remain unidentified.
-- D74 remains stopped. Its verdict and ledger are unchanged; no model revision,
-  target-policy change or new native run is authorized by the capture plan.
+- D81 recording setup is staged on the Mac: desktop MS20 Record.command and MS20
+  Recording Guide.html; project ~/Documents/MS20 Reference 2026-11-06. Hardware is
+  K-2 MK II and MOTU 828ES. Priority: oscillators, filters, envelopes. Fifteen mono
+  returns and three short note patterns are prepared; MIDI controls notes, ES-3
+  outputs stay unpatched. The guide gives six exact ES-6 return connections.
+- Not ready to assert real-input capture: the remote two-second test wrote all
+  takes with no overruns but all samples were zero. macOS logs SSH microphone
+  denial. Launch the shortcut directly from Finder, grant Terminal microphone
+  access if needed, and verify a held note with L. Optical clock/module assignment
+  and ES-6 DC coupling must also be checked. No synth recording has been received.
+- Private guide URL works from oma-laptop. Mac DNS resolves the private hostname
+  to public addresses and fails on port 8443; the local desktop guide avoids that
+  issue during recording. No DNS settings were changed.
+- D74 remains stopped. Its verdict/ledger, models and solver settings are unchanged.

@@ -1,0 +1,129 @@
+{
+  "root": "/Users/idlewile/Documents/MS20 Reference 2026-11-06",
+  "device": "com_motu_driver_proaudio_device:0001f2fffe015df2",
+  "rig": "rig_1a1b2f7e5670000",
+  "inputs": [
+    {
+      "name": "K2 Main Audio",
+      "channel": 3,
+      "port": "pp_e5pkjnyjnxe5d213jjgm",
+      "track": "tr_9s6amtsavn3jgyfdeser"
+    },
+    {
+      "name": "ADAT A 1",
+      "channel": 11,
+      "port": "pp_sdsjyk4ev60e5gzyerxn",
+      "track": "tr_gyc45pe4td1js4r69485"
+    },
+    {
+      "name": "ADAT A 2",
+      "channel": 12,
+      "port": "pp_2nz0r5wgz7bfjjwfnb36",
+      "track": "tr_rz3nhtf48tybk1dw3ydh"
+    },
+    {
+      "name": "ADAT A 3",
+      "channel": 13,
+      "port": "pp_e1kbqrvxvj5mm26wbkp3",
+      "track": "tr_28w1x9cpr4mwdaesk623"
+    },
+    {
+      "name": "ADAT A 4",
+      "channel": 14,
+      "port": "pp_k1r72af7yg4za1r4c6wc",
+      "track": "tr_3qj4fvxmcy8thmcgk3dy"
+    },
+    {
+      "name": "ADAT A 5",
+      "channel": 15,
+      "port": "pp_rghc2q0b38613qwgh965",
+      "track": "tr_62a01xzqg7rah5j1tq3p"
+    },
+    {
+      "name": "ADAT A 6",
+      "channel": 16,
+      "port": "pp_q0w3hpbm0q6ndz920wgd",
+      "track": "tr_t8asdymrxhz1sd9beckr"
+    },
+    {
+      "name": "ADAT A 7",
+      "channel": 17,
+      "port": "pp_s85yw6ct1q33qghbv2b2",
+      "track": "tr_4xcn0b67mfya30w4xrp4"
+    },
+    {
+      "name": "ADAT A 8",
+      "channel": 18,
+      "port": "pp_jarvsy0kt444ct9v23eg",
+      "track": "tr_g592qeskzwbe8gb9vsg4"
+    },
+    {
+      "name": "ADAT B 1",
+      "channel": 19,
+      "port": "pp_00jgh57xavyqse3enszh",
+      "track": "tr_48y7hd0v5q1tt1dt2bmy"
+    },
+    {
+      "name": "ADAT B 2",
+      "channel": 20,
+      "port": "pp_sz8wpsh94xv3nnyedph2",
+      "track": "tr_yfay0hey5hp4022xebej"
+    },
+    {
+      "name": "ADAT B 3",
+      "channel": 21,
+      "port": "pp_c2zvgnm2vzrjep8v95vg",
+      "track": "tr_nxtzz1pw4zvg8tm4ev9q"
+    },
+    {
+      "name": "ADAT B 4",
+      "channel": 22,
+      "port": "pp_n0rrt4cc15kzc7qgnd29",
+      "track": "tr_n3js0nqqevkbjrf8f3b3"
+    },
+    {
+      "name": "ADAT B 5",
+      "channel": 23,
+      "port": "pp_0jqf1ps0j9vbcyqm8tkb",
+      "track": "tr_qaa9rk06w9cvshhhwhy3"
+    },
+    {
+      "name": "ADAT B 6",
+      "channel": 24,
+      "port": "pp_j51am1axjman04gs3nkz",
+      "track": "tr_e5gg60xj3xxacxj80rz6"
+    }
+  ],
+  "tracks": [
+    "tr_9s6amtsavn3jgyfdeser",
+    "tr_gyc45pe4td1js4r69485",
+    "tr_rz3nhtf48tybk1dw3ydh",
+    "tr_28w1x9cpr4mwdaesk623",
+    "tr_3qj4fvxmcy8thmcgk3dy",
+    "tr_62a01xzqg7rah5j1tq3p",
+    "tr_t8asdymrxhz1sd9beckr",
+    "tr_4xcn0b67mfya30w4xrp4",
+    "tr_g592qeskzwbe8gb9vsg4",
+    "tr_48y7hd0v5q1tt1dt2bmy",
+    "tr_yfay0hey5hp4022xebej",
+    "tr_nxtzz1pw4zvg8tm4ev9q",
+    "tr_n3js0nqqevkbjrf8f3b3",
+    "tr_qaa9rk06w9cvshhhwhy3",
+    "tr_e5gg60xj3xxacxj80rz6"
+  ],
+  "OSC": {
+    "clip": "cl_fdzdm53ctp2nw9m79wc0",
+    "beats": 60,
+    "midi_track": "tr_73xe4p3dqmcd1nb3mfs8"
+  },
+  "FILTER": {
+    "clip": "cl_xc7x72bj8xa7fctqeee6",
+    "beats": 60,
+    "midi_track": "tr_xem3ghd2agpaazqnxp40"
+  },
+  "ENV": {
+    "clip": "cl_kpzv6zh0fghmq2y98zsh",
+    "beats": 80,
+    "midi_track": "tr_aycfejzpnnt821m4defy"
+  }
+}

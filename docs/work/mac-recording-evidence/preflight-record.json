@@ -1,0 +1,1261 @@
+{
+  "stream": {
+    "backend": "coreaudio",
+    "device": "828ES",
+    "sample_rate": 48000,
+    "block": 256,
+    "inputs": 28,
+    "outputs": 24,
+    "input_latency": 280,
+    "output_latency": 280,
+    "priority": null
+  },
+  "stats": {
+    "callbacks": 563,
+    "frames": 144128,
+    "xruns": 0,
+    "midi_dropped": 0,
+    "midi_late": 0,
+    "input_channels": 28
+  },
+  "frames": 96000,
+  "latency": 0,
+  "midi_sent": 0,
+  "capture_overruns": 0,
+  "takes": [
+    {
+      "track": "tr_9s6amtsavn3jgyfdeser",
+      "source": "pp_e5pkjnyjnxe5d213jjgm",
+      "position": "0/1",
+      "length": "4/1",
+      "sample_rate": 48000,
+      "compensation": 560
+    },
+    {
+      "track": "tr_gyc45pe4td1js4r69485",
+      "source": "pp_sdsjyk4ev60e5gzyerxn",
+      "position": "0/1",
+      "length": "4/1",
+      "sample_rate": 48000,
+      "compensation": 560
+    },
+    {
+      "track": "tr_rz3nhtf48tybk1dw3ydh",
+      "source": "pp_2nz0r5wgz7bfjjwfnb36",
+      "position": "0/1",
+      "length": "4/1",
+      "sample_rate": 48000,
+      "compensation": 560
+    },
+    {
+      "track": "tr_28w1x9cpr4mwdaesk623",
+      "source": "pp_e1kbqrvxvj5mm26wbkp3",
+      "position": "0/1",
+      "length": "4/1",
+      "sample_rate": 48000,
+      "compensation": 560
+    },
+    {
+      "track": "tr_3qj4fvxmcy8thmcgk3dy",
+      "source": "pp_k1r72af7yg4za1r4c6wc",
+      "position": "0/1",
+      "length": "4/1",
+      "sample_rate": 48000,
+      "compensation": 560
+    },
+    {
+      "track": "tr_62a01xzqg7rah5j1tq3p",
+      "source": "pp_rghc2q0b38613qwgh965",
+      "position": "0/1",
+      "length": "4/1",
+      "sample_rate": 48000,
+      "compensation": 560
+    },
+    {
+      "track": "tr_t8asdymrxhz1sd9beckr",
+      "source": "pp_q0w3hpbm0q6ndz920wgd",
+      "position": "0/1",
+      "length": "4/1",
+      "sample_rate": 48000,
+      "compensation": 560
+    },
+    {
+      "track": "tr_4xcn0b67mfya30w4xrp4",
+      "source": "pp_s85yw6ct1q33qghbv2b2",
+      "position": "0/1",
+      "length": "4/1",
+      "sample_rate": 48000,
+      "compensation": 560
+    },
+    {
+      "track": "tr_g592qeskzwbe8gb9vsg4",
+      "source": "pp_jarvsy0kt444ct9v23eg",
+      "position": "0/1",
+      "length": "4/1",
+      "sample_rate": 48000,
+      "compensation": 560
+    },
+    {
+      "track": "tr_48y7hd0v5q1tt1dt2bmy",
+      "source": "pp_00jgh57xavyqse3enszh",
+      "position": "0/1",
+      "length": "4/1",
+      "sample_rate": 48000,
+      "compensation": 560
+    },
+    {
+      "track": "tr_yfay0hey5hp4022xebej",
+      "source": "pp_sz8wpsh94xv3nnyedph2",
+      "position": "0/1",
+      "length": "4/1",
+      "sample_rate": 48000,
+      "compensation": 560
+    },
+    {
+      "track": "tr_nxtzz1pw4zvg8tm4ev9q",
+      "source": "pp_c2zvgnm2vzrjep8v95vg",
+      "position": "0/1",
+      "length": "4/1",
+      "sample_rate": 48000,
+      "compensation": 560
+    },
+    {
+      "track": "tr_n3js0nqqevkbjrf8f3b3",
+      "source": "pp_n0rrt4cc15kzc7qgnd29",
+      "position": "0/1",
+      "length": "4/1",
+      "sample_rate": 48000,
+      "compensation": 560
+    },
+    {
+      "track": "tr_qaa9rk06w9cvshhhwhy3",
+      "source": "pp_0jqf1ps0j9vbcyqm8tkb",
+      "position": "0/1",
+      "length": "4/1",
+      "sample_rate": 48000,
+      "compensation": 560
+    },
+    {
+      "track": "tr_e5gg60xj3xxacxj80rz6",
+      "source": "pp_j51am1axjman04gs3nkz",
+      "position": "0/1",
+      "length": "4/1",
+      "sample_rate": 48000,
+      "compensation": 560
+    }
+  ],
+  "warnings": [],
+  "recorded": {
+    "media": [
+      {
+        "track": "tr_9s6amtsavn3jgyfdeser",
+        "hash": "2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711",
+        "path": "media/2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711.wav"
+      },
+      {
+        "track": "tr_gyc45pe4td1js4r69485",
+        "hash": "2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711",
+        "path": "media/2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711.wav"
+      },
+      {
+        "track": "tr_rz3nhtf48tybk1dw3ydh",
+        "hash": "2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711",
+        "path": "media/2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711.wav"
+      },
+      {
+        "track": "tr_28w1x9cpr4mwdaesk623",
+        "hash": "2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711",
+        "path": "media/2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711.wav"
+      },
+      {
+        "track": "tr_3qj4fvxmcy8thmcgk3dy",
+        "hash": "2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711",
+        "path": "media/2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711.wav"
+      },
+      {
+        "track": "tr_62a01xzqg7rah5j1tq3p",
+        "hash": "2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711",
+        "path": "media/2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711.wav"
+      },
+      {
+        "track": "tr_t8asdymrxhz1sd9beckr",
+        "hash": "2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711",
+        "path": "media/2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711.wav"
+      },
+      {
+        "track": "tr_4xcn0b67mfya30w4xrp4",
+        "hash": "2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711",
+        "path": "media/2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711.wav"
+      },
+      {
+        "track": "tr_g592qeskzwbe8gb9vsg4",
+        "hash": "2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711",
+        "path": "media/2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711.wav"
+      },
+      {
+        "track": "tr_48y7hd0v5q1tt1dt2bmy",
+        "hash": "2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711",
+        "path": "media/2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711.wav"
+      },
+      {
+        "track": "tr_yfay0hey5hp4022xebej",
+        "hash": "2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711",
+        "path": "media/2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711.wav"
+      },
+      {
+        "track": "tr_nxtzz1pw4zvg8tm4ev9q",
+        "hash": "2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711",
+        "path": "media/2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711.wav"
+      },
+      {
+        "track": "tr_n3js0nqqevkbjrf8f3b3",
+        "hash": "2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711",
+        "path": "media/2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711.wav"
+      },
+      {
+        "track": "tr_qaa9rk06w9cvshhhwhy3",
+        "hash": "2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711",
+        "path": "media/2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711.wav"
+      },
+      {
+        "track": "tr_e5gg60xj3xxacxj80rz6",
+        "hash": "2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711",
+        "path": "media/2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711.wav"
+      }
+    ],
+    "transaction": {
+      "seq": 62,
+      "kind": "tx",
+      "dry_run": false,
+      "created": [
+        "me_1c8vg4yfs1z1pqg59as6",
+        "cl_a4rdc0qr2n96vxvt2d5x",
+        "cl_wjnmx93p1c4cdsgr04js",
+        "me_rpbkhydb0k3xja96hs54",
+        "cl_rajab6rr8x4chzptse00",
+        "cl_8zmh54vt4w0njgnqa85n",
+        "me_g76k7fbrq486v5achb6a",
+        "cl_dcpg2w0rt9wbv2bbgwhq",
+        "cl_m5kz3sjz250vy5wfn03g",
+        "me_60z8mtqhnptnpg9twpjf",
+        "cl_1e83x8fbwjw1s51cjrqx",
+        "cl_658xmpbc4z3dzympcwrx",
+        "me_n37x5wnakybrg1e2xxa3",
+        "cl_jxkcq2yx3xtt5chkd9st",
+        "cl_d4d88yy3ec4qhkv90jne",
+        "me_ygcjd33axytq8cy9aqny",
+        "cl_aytapydb377nq5qbc5df",
+        "cl_sytexrjb8abqj49a5yn3",
+        "me_w67gp2drb7h2p84cvgtt",
+        "cl_qvwrjse7e3hvwz2d7997",
+        "cl_pyacebt25srx9nw7qgcw",
+        "me_8h7awe30smm3v2b6zckj",
+        "cl_96fa3dhqqs79vcqy86tz",
+        "cl_heavh359ah6s1krt3bdq",
+        "me_s8rasjq76467nqjfnjq7",
+        "cl_24smjys7t1xj2cs82468",
+        "cl_t2js60xm8f29789v7try",
+        "me_swwfvwz03bckt4qbdn1f",
+        "cl_vwk40yt16f6jdrv9rct8",
+        "cl_6bcgjawhpepd866y7m7t",
+        "me_smx3vwpq9gx0yqamk7c7",
+        "cl_x7fqt21j9ntays7z17ry",
+        "cl_vknqagh780t91rh5x87a",
+        "me_413wp5ztqa3780bw35k6",
+        "cl_esnadc3mzn72xmhxwymf",
+        "cl_1pkqvsnj9syfky5799m7",
+        "me_77073a6jqkw9thdtk1b2",
+        "cl_9x7gkfnys4s5gqbd2zaj",
+        "cl_6tyawadq9g98sgmt5n68",
+        "me_63ht2f7kds0ezwfb9q5q",
+        "cl_791rqs7g6b8t824e7bjm",
+        "cl_r8n6zq4d2vwwm1j05vsq",
+        "me_jmxyjfvt2xdnmbwf08zm",
+        "cl_j1dz1veag9fe689tfsrk",
+        "cl_ww3hdz7nbmynnxyhaxv8"
+      ],
+      "summary": [
+        "Clip cl_1e83 \"Take 1\" added",
+        "Clip cl_1pkq \"Take 1\" added",
+        "Clip cl_24sm \"Take 1\" added",
+        "Clip cl_658x \"Take 1\" added",
+        "Clip cl_6bcg \"Take 1\" added",
+        "Clip cl_6tya \"Take 1\" added",
+        "Clip cl_791r \"Take 1\" added",
+        "Clip cl_8zmh \"Take 1\" added",
+        "Clip cl_96fa \"Take 1\" added",
+        "Clip cl_9x7g \"Take 1\" added",
+        "Clip cl_a4rd \"Take 1\" added",
+        "Clip cl_ayta \"Take 1\" added",
+        "Clip cl_d4d8 \"Take 1\" added",
+        "Clip cl_dcpg \"Take 1\" added",
+        "Clip cl_esna \"Take 1\" added",
+        "Clip cl_heav \"Take 1\" added",
+        "Clip cl_j1dz \"Take 1\" added",
+        "Clip cl_jxkc \"Take 1\" added",
+        "Clip cl_m5kz \"Take 1\" added",
+        "Clip cl_pyac \"Take 1\" added",
+        "Clip cl_qvwr \"Take 1\" added",
+        "Clip cl_r8n6 \"Take 1\" added",
+        "Clip cl_raja \"Take 1\" added",
+        "Clip cl_syte \"Take 1\" added",
+        "Clip cl_t2js \"Take 1\" added",
+        "Clip cl_vknq \"Take 1\" added",
+        "Clip cl_vwk4 \"Take 1\" added",
+        "Clip cl_wjnm \"Take 1\" added",
+        "Clip cl_ww3h \"Take 1\" added",
+        "Clip cl_x7fq \"Take 1\" added",
+        "Media reference me_1c8v added",
+        "Media reference me_413w added",
+        "Media reference me_60z8 added",
+        "Media reference me_63ht added",
+        "Media reference me_7707 added",
+        "Media reference me_8h7a added",
+        "Media reference me_g76k added",
+        "Media reference me_jmxy added",
+        "Media reference me_n37x added",
+        "Media reference me_rpbk added",
+        "Media reference me_s8ra added",
+        "Media reference me_smx3 added",
+        "Media reference me_swwf added",
+        "Media reference me_w67g added",
+        "Media reference me_ygcj added"
+      ],
+      "diff": {
+        "changes": [
+          {
+            "op": "create",
+            "id": "cl_1e83x8fbwjw1s51cjrqx",
+            "value": {
+              "anchor": "beats",
+              "annotations": [],
+              "gain": 0.75,
+              "id": "cl_1e83x8fbwjw1s51cjrqx",
+              "kind": "audio",
+              "lane": 1,
+              "length": "4/1",
+              "media": "me_60z8mtqhnptnpg9twpjf",
+              "mute": false,
+              "name": "Take 1",
+              "notes": [],
+              "order": "1/1",
+              "pass": 1,
+              "placement": "arrangement",
+              "position": "0/1",
+              "reverse": false,
+              "take": 1,
+              "track": "tr_28w1x9cpr4mwdaesk623",
+              "warp": []
+            }
+          },
+          {
+            "op": "create",
+            "id": "cl_1pkqvsnj9syfky5799m7",
+            "value": {
+              "anchor": "beats",
+              "annotations": [],
+              "gain": 0.75,
+              "id": "cl_1pkqvsnj9syfky5799m7",
+              "kind": "audio",
+              "length": "4/1",
+              "media": "me_413wp5ztqa3780bw35k6",
+              "mute": false,
+              "name": "Take 1",
+              "notes": [],
+              "order": "2/1",
+              "pass": 1,
+              "placement": "arrangement",
+              "position": "0/1",
+              "reverse": false,
+              "take": 1,
+              "track": "tr_nxtzz1pw4zvg8tm4ev9q",
+              "warp": []
+            }
+          },
+          {
+            "op": "create",
+            "id": "cl_24smjys7t1xj2cs82468",
+            "value": {
+              "anchor": "beats",
+              "annotations": [],
+              "gain": 0.75,
+              "id": "cl_24smjys7t1xj2cs82468",
+              "kind": "audio",
+              "lane": 1,
+              "length": "4/1",
+              "media": "me_s8rasjq76467nqjfnjq7",
+              "mute": false,
+              "name": "Take 1",
+              "notes": [],
+              "order": "1/1",
+              "pass": 1,
+              "placement": "arrangement",
+              "position": "0/1",
+              "reverse": false,
+              "take": 1,
+              "track": "tr_g592qeskzwbe8gb9vsg4",
+              "warp": []
+            }
+          },
+          {
+            "op": "create",
+            "id": "cl_658xmpbc4z3dzympcwrx",
+            "value": {
+              "anchor": "beats",
+              "annotations": [],
+              "gain": 0.75,
+              "id": "cl_658xmpbc4z3dzympcwrx",
+              "kind": "audio",
+              "length": "4/1",
+              "media": "me_60z8mtqhnptnpg9twpjf",
+              "mute": false,
+              "name": "Take 1",
+              "notes": [],
+              "order": "2/1",
+              "pass": 1,
+              "placement": "arrangement",
+              "position": "0/1",
+              "reverse": false,
+              "take": 1,
+              "track": "tr_28w1x9cpr4mwdaesk623",
+              "warp": []
+            }
+          },
+          {
+            "op": "create",
+            "id": "cl_6bcgjawhpepd866y7m7t",
+            "value": {
+              "anchor": "beats",
+              "annotations": [],
+              "gain": 0.75,
+              "id": "cl_6bcgjawhpepd866y7m7t",
+              "kind": "audio",
+              "length": "4/1",
+              "media": "me_swwfvwz03bckt4qbdn1f",
+              "mute": false,
+              "name": "Take 1",
+              "notes": [],
+              "order": "2/1",
+              "pass": 1,
+              "placement": "arrangement",
+              "position": "0/1",
+              "reverse": false,
+              "take": 1,
+              "track": "tr_48y7hd0v5q1tt1dt2bmy",
+              "warp": []
+            }
+          },
+          {
+            "op": "create",
+            "id": "cl_6tyawadq9g98sgmt5n68",
+            "value": {
+              "anchor": "beats",
+              "annotations": [],
+              "gain": 0.75,
+              "id": "cl_6tyawadq9g98sgmt5n68",
+              "kind": "audio",
+              "length": "4/1",
+              "media": "me_77073a6jqkw9thdtk1b2",
+              "mute": false,
+              "name": "Take 1",
+              "notes": [],
+              "order": "2/1",
+              "pass": 1,
+              "placement": "arrangement",
+              "position": "0/1",
+              "reverse": false,
+              "take": 1,
+              "track": "tr_n3js0nqqevkbjrf8f3b3",
+              "warp": []
+            }
+          },
+          {
+            "op": "create",
+            "id": "cl_791rqs7g6b8t824e7bjm",
+            "value": {
+              "anchor": "beats",
+              "annotations": [],
+              "gain": 0.75,
+              "id": "cl_791rqs7g6b8t824e7bjm",
+              "kind": "audio",
+              "lane": 1,
+              "length": "4/1",
+              "media": "me_63ht2f7kds0ezwfb9q5q",
+              "mute": false,
+              "name": "Take 1",
+              "notes": [],
+              "order": "1/1",
+              "pass": 1,
+              "placement": "arrangement",
+              "position": "0/1",
+              "reverse": false,
+              "take": 1,
+              "track": "tr_qaa9rk06w9cvshhhwhy3",
+              "warp": []
+            }
+          },
+          {
+            "op": "create",
+            "id": "cl_8zmh54vt4w0njgnqa85n",
+            "value": {
+              "anchor": "beats",
+              "annotations": [],
+              "gain": 0.75,
+              "id": "cl_8zmh54vt4w0njgnqa85n",
+              "kind": "audio",
+              "length": "4/1",
+              "media": "me_rpbkhydb0k3xja96hs54",
+              "mute": false,
+              "name": "Take 1",
+              "notes": [],
+              "order": "2/1",
+              "pass": 1,
+              "placement": "arrangement",
+              "position": "0/1",
+              "reverse": false,
+              "take": 1,
+              "track": "tr_gyc45pe4td1js4r69485",
+              "warp": []
+            }
+          },
+          {
+            "op": "create",
+            "id": "cl_96fa3dhqqs79vcqy86tz",
+            "value": {
+              "anchor": "beats",
+              "annotations": [],
+              "gain": 0.75,
+              "id": "cl_96fa3dhqqs79vcqy86tz",
+              "kind": "audio",
+              "lane": 1,
+              "length": "4/1",
+              "media": "me_8h7awe30smm3v2b6zckj",
+              "mute": false,
+              "name": "Take 1",
+              "notes": [],
+              "order": "1/1",
+              "pass": 1,
+              "placement": "arrangement",
+              "position": "0/1",
+              "reverse": false,
+              "take": 1,
+              "track": "tr_4xcn0b67mfya30w4xrp4",
+              "warp": []
+            }
+          },
+          {
+            "op": "create",
+            "id": "cl_9x7gkfnys4s5gqbd2zaj",
+            "value": {
+              "anchor": "beats",
+              "annotations": [],
+              "gain": 0.75,
+              "id": "cl_9x7gkfnys4s5gqbd2zaj",
+              "kind": "audio",
+              "lane": 1,
+              "length": "4/1",
+              "media": "me_77073a6jqkw9thdtk1b2",
+              "mute": false,
+              "name": "Take 1",
+              "notes": [],
+              "order": "1/1",
+              "pass": 1,
+              "placement": "arrangement",
+              "position": "0/1",
+              "reverse": false,
+              "take": 1,
+              "track": "tr_n3js0nqqevkbjrf8f3b3",
+              "warp": []
+            }
+          },
+          {
+            "op": "create",
+            "id": "cl_a4rdc0qr2n96vxvt2d5x",
+            "value": {
+              "anchor": "beats",
+              "annotations": [],
+              "gain": 0.75,
+              "id": "cl_a4rdc0qr2n96vxvt2d5x",
+              "kind": "audio",
+              "lane": 1,
+              "length": "4/1",
+              "media": "me_1c8vg4yfs1z1pqg59as6",
+              "mute": false,
+              "name": "Take 1",
+              "notes": [],
+              "order": "1/1",
+              "pass": 1,
+              "placement": "arrangement",
+              "position": "0/1",
+              "reverse": false,
+              "take": 1,
+              "track": "tr_9s6amtsavn3jgyfdeser",
+              "warp": []
+            }
+          },
+          {
+            "op": "create",
+            "id": "cl_aytapydb377nq5qbc5df",
+            "value": {
+              "anchor": "beats",
+              "annotations": [],
+              "gain": 0.75,
+              "id": "cl_aytapydb377nq5qbc5df",
+              "kind": "audio",
+              "lane": 1,
+              "length": "4/1",
+              "media": "me_ygcjd33axytq8cy9aqny",
+              "mute": false,
+              "name": "Take 1",
+              "notes": [],
+              "order": "1/1",
+              "pass": 1,
+              "placement": "arrangement",
+              "position": "0/1",
+              "reverse": false,
+              "take": 1,
+              "track": "tr_62a01xzqg7rah5j1tq3p",
+              "warp": []
+            }
+          },
+          {
+            "op": "create",
+            "id": "cl_d4d88yy3ec4qhkv90jne",
+            "value": {
+              "anchor": "beats",
+              "annotations": [],
+              "gain": 0.75,
+              "id": "cl_d4d88yy3ec4qhkv90jne",
+              "kind": "audio",
+              "length": "4/1",
+              "media": "me_n37x5wnakybrg1e2xxa3",
+              "mute": false,
+              "name": "Take 1",
+              "notes": [],
+              "order": "2/1",
+              "pass": 1,
+              "placement": "arrangement",
+              "position": "0/1",
+              "reverse": false,
+              "take": 1,
+              "track": "tr_3qj4fvxmcy8thmcgk3dy",
+              "warp": []
+            }
+          },
+          {
+            "op": "create",
+            "id": "cl_dcpg2w0rt9wbv2bbgwhq",
+            "value": {
+              "anchor": "beats",
+              "annotations": [],
+              "gain": 0.75,
+              "id": "cl_dcpg2w0rt9wbv2bbgwhq",
+              "kind": "audio",
+              "lane": 1,
+              "length": "4/1",
+              "media": "me_g76k7fbrq486v5achb6a",
+              "mute": false,
+              "name": "Take 1",
+              "notes": [],
+              "order": "1/1",
+              "pass": 1,
+              "placement": "arrangement",
+              "position": "0/1",
+              "reverse": false,
+              "take": 1,
+              "track": "tr_rz3nhtf48tybk1dw3ydh",
+              "warp": []
+            }
+          },
+          {
+            "op": "create",
+            "id": "cl_esnadc3mzn72xmhxwymf",
+            "value": {
+              "anchor": "beats",
+              "annotations": [],
+              "gain": 0.75,
+              "id": "cl_esnadc3mzn72xmhxwymf",
+              "kind": "audio",
+              "lane": 1,
+              "length": "4/1",
+              "media": "me_413wp5ztqa3780bw35k6",
+              "mute": false,
+              "name": "Take 1",
+              "notes": [],
+              "order": "1/1",
+              "pass": 1,
+              "placement": "arrangement",
+              "position": "0/1",
+              "reverse": false,
+              "take": 1,
+              "track": "tr_nxtzz1pw4zvg8tm4ev9q",
+              "warp": []
+            }
+          },
+          {
+            "op": "create",
+            "id": "cl_heavh359ah6s1krt3bdq",
+            "value": {
+              "anchor": "beats",
+              "annotations": [],
+              "gain": 0.75,
+              "id": "cl_heavh359ah6s1krt3bdq",
+              "kind": "audio",
+              "length": "4/1",
+              "media": "me_8h7awe30smm3v2b6zckj",
+              "mute": false,
+              "name": "Take 1",
+              "notes": [],
+              "order": "2/1",
+              "pass": 1,
+              "placement": "arrangement",
+              "position": "0/1",
+              "reverse": false,
+              "take": 1,
+              "track": "tr_4xcn0b67mfya30w4xrp4",
+              "warp": []
+            }
+          },
+          {
+            "op": "create",
+            "id": "cl_j1dz1veag9fe689tfsrk",
+            "value": {
+              "anchor": "beats",
+              "annotations": [],
+              "gain": 0.75,
+              "id": "cl_j1dz1veag9fe689tfsrk",
+              "kind": "audio",
+              "lane": 1,
+              "length": "4/1",
+              "media": "me_jmxyjfvt2xdnmbwf08zm",
+              "mute": false,
+              "name": "Take 1",
+              "notes": [],
+              "order": "1/1",
+              "pass": 1,
+              "placement": "arrangement",
+              "position": "0/1",
+              "reverse": false,
+              "take": 1,
+              "track": "tr_e5gg60xj3xxacxj80rz6",
+              "warp": []
+            }
+          },
+          {
+            "op": "create",
+            "id": "cl_jxkcq2yx3xtt5chkd9st",
+            "value": {
+              "anchor": "beats",
+              "annotations": [],
+              "gain": 0.75,
+              "id": "cl_jxkcq2yx3xtt5chkd9st",
+              "kind": "audio",
+              "lane": 1,
+              "length": "4/1",
+              "media": "me_n37x5wnakybrg1e2xxa3",
+              "mute": false,
+              "name": "Take 1",
+              "notes": [],
+              "order": "1/1",
+              "pass": 1,
+              "placement": "arrangement",
+              "position": "0/1",
+              "reverse": false,
+              "take": 1,
+              "track": "tr_3qj4fvxmcy8thmcgk3dy",
+              "warp": []
+            }
+          },
+          {
+            "op": "create",
+            "id": "cl_m5kz3sjz250vy5wfn03g",
+            "value": {
+              "anchor": "beats",
+              "annotations": [],
+              "gain": 0.75,
+              "id": "cl_m5kz3sjz250vy5wfn03g",
+              "kind": "audio",
+              "length": "4/1",
+              "media": "me_g76k7fbrq486v5achb6a",
+              "mute": false,
+              "name": "Take 1",
+              "notes": [],
+              "order": "2/1",
+              "pass": 1,
+              "placement": "arrangement",
+              "position": "0/1",
+              "reverse": false,
+              "take": 1,
+              "track": "tr_rz3nhtf48tybk1dw3ydh",
+              "warp": []
+            }
+          },
+          {
+            "op": "create",
+            "id": "cl_pyacebt25srx9nw7qgcw",
+            "value": {
+              "anchor": "beats",
+              "annotations": [],
+              "gain": 0.75,
+              "id": "cl_pyacebt25srx9nw7qgcw",
+              "kind": "audio",
+              "length": "4/1",
+              "media": "me_w67gp2drb7h2p84cvgtt",
+              "mute": false,
+              "name": "Take 1",
+              "notes": [],
+              "order": "2/1",
+              "pass": 1,
+              "placement": "arrangement",
+              "position": "0/1",
+              "reverse": false,
+              "take": 1,
+              "track": "tr_t8asdymrxhz1sd9beckr",
+              "warp": []
+            }
+          },
+          {
+            "op": "create",
+            "id": "cl_qvwrjse7e3hvwz2d7997",
+            "value": {
+              "anchor": "beats",
+              "annotations": [],
+              "gain": 0.75,
+              "id": "cl_qvwrjse7e3hvwz2d7997",
+              "kind": "audio",
+              "lane": 1,
+              "length": "4/1",
+              "media": "me_w67gp2drb7h2p84cvgtt",
+              "mute": false,
+              "name": "Take 1",
+              "notes": [],
+              "order": "1/1",
+              "pass": 1,
+              "placement": "arrangement",
+              "position": "0/1",
+              "reverse": false,
+              "take": 1,
+              "track": "tr_t8asdymrxhz1sd9beckr",
+              "warp": []
+            }
+          },
+          {
+            "op": "create",
+            "id": "cl_r8n6zq4d2vwwm1j05vsq",
+            "value": {
+              "anchor": "beats",
+              "annotations": [],
+              "gain": 0.75,
+              "id": "cl_r8n6zq4d2vwwm1j05vsq",
+              "kind": "audio",
+              "length": "4/1",
+              "media": "me_63ht2f7kds0ezwfb9q5q",
+              "mute": false,
+              "name": "Take 1",
+              "notes": [],
+              "order": "2/1",
+              "pass": 1,
+              "placement": "arrangement",
+              "position": "0/1",
+              "reverse": false,
+              "take": 1,
+              "track": "tr_qaa9rk06w9cvshhhwhy3",
+              "warp": []
+            }
+          },
+          {
+            "op": "create",
+            "id": "cl_rajab6rr8x4chzptse00",
+            "value": {
+              "anchor": "beats",
+              "annotations": [],
+              "gain": 0.75,
+              "id": "cl_rajab6rr8x4chzptse00",
+              "kind": "audio",
+              "lane": 1,
+              "length": "4/1",
+              "media": "me_rpbkhydb0k3xja96hs54",
+              "mute": false,
+              "name": "Take 1",
+              "notes": [],
+              "order": "1/1",
+              "pass": 1,
+              "placement": "arrangement",
+              "position": "0/1",
+              "reverse": false,
+              "take": 1,
+              "track": "tr_gyc45pe4td1js4r69485",
+              "warp": []
+            }
+          },
+          {
+            "op": "create",
+            "id": "cl_sytexrjb8abqj49a5yn3",
+            "value": {
+              "anchor": "beats",
+              "annotations": [],
+              "gain": 0.75,
+              "id": "cl_sytexrjb8abqj49a5yn3",
+              "kind": "audio",
+              "length": "4/1",
+              "media": "me_ygcjd33axytq8cy9aqny",
+              "mute": false,
+              "name": "Take 1",
+              "notes": [],
+              "order": "2/1",
+              "pass": 1,
+              "placement": "arrangement",
+              "position": "0/1",
+              "reverse": false,
+              "take": 1,
+              "track": "tr_62a01xzqg7rah5j1tq3p",
+              "warp": []
+            }
+          },
+          {
+            "op": "create",
+            "id": "cl_t2js60xm8f29789v7try",
+            "value": {
+              "anchor": "beats",
+              "annotations": [],
+              "gain": 0.75,
+              "id": "cl_t2js60xm8f29789v7try",
+              "kind": "audio",
+              "length": "4/1",
+              "media": "me_s8rasjq76467nqjfnjq7",
+              "mute": false,
+              "name": "Take 1",
+              "notes": [],
+              "order": "2/1",
+              "pass": 1,
+              "placement": "arrangement",
+              "position": "0/1",
+              "reverse": false,
+              "take": 1,
+              "track": "tr_g592qeskzwbe8gb9vsg4",
+              "warp": []
+            }
+          },
+          {
+            "op": "create",
+            "id": "cl_vknqagh780t91rh5x87a",
+            "value": {
+              "anchor": "beats",
+              "annotations": [],
+              "gain": 0.75,
+              "id": "cl_vknqagh780t91rh5x87a",
+              "kind": "audio",
+              "length": "4/1",
+              "media": "me_smx3vwpq9gx0yqamk7c7",
+              "mute": false,
+              "name": "Take 1",
+              "notes": [],
+              "order": "2/1",
+              "pass": 1,
+              "placement": "arrangement",
+              "position": "0/1",
+              "reverse": false,
+              "take": 1,
+              "track": "tr_yfay0hey5hp4022xebej",
+              "warp": []
+            }
+          },
+          {
+            "op": "create",
+            "id": "cl_vwk40yt16f6jdrv9rct8",
+            "value": {
+              "anchor": "beats",
+              "annotations": [],
+              "gain": 0.75,
+              "id": "cl_vwk40yt16f6jdrv9rct8",
+              "kind": "audio",
+              "lane": 1,
+              "length": "4/1",
+              "media": "me_swwfvwz03bckt4qbdn1f",
+              "mute": false,
+              "name": "Take 1",
+              "notes": [],
+              "order": "1/1",
+              "pass": 1,
+              "placement": "arrangement",
+              "position": "0/1",
+              "reverse": false,
+              "take": 1,
+              "track": "tr_48y7hd0v5q1tt1dt2bmy",
+              "warp": []
+            }
+          },
+          {
+            "op": "create",
+            "id": "cl_wjnmx93p1c4cdsgr04js",
+            "value": {
+              "anchor": "beats",
+              "annotations": [],
+              "gain": 0.75,
+              "id": "cl_wjnmx93p1c4cdsgr04js",
+              "kind": "audio",
+              "length": "4/1",
+              "media": "me_1c8vg4yfs1z1pqg59as6",
+              "mute": false,
+              "name": "Take 1",
+              "notes": [],
+              "order": "2/1",
+              "pass": 1,
+              "placement": "arrangement",
+              "position": "0/1",
+              "reverse": false,
+              "take": 1,
+              "track": "tr_9s6amtsavn3jgyfdeser",
+              "warp": []
+            }
+          },
+          {
+            "op": "create",
+            "id": "cl_ww3hdz7nbmynnxyhaxv8",
+            "value": {
+              "anchor": "beats",
+              "annotations": [],
+              "gain": 0.75,
+              "id": "cl_ww3hdz7nbmynnxyhaxv8",
+              "kind": "audio",
+              "length": "4/1",
+              "media": "me_jmxyjfvt2xdnmbwf08zm",
+              "mute": false,
+              "name": "Take 1",
+              "notes": [],
+              "order": "2/1",
+              "pass": 1,
+              "placement": "arrangement",
+              "position": "0/1",
+              "reverse": false,
+              "take": 1,
+              "track": "tr_e5gg60xj3xxacxj80rz6",
+              "warp": []
+            }
+          },
+          {
+            "op": "create",
+            "id": "cl_x7fqt21j9ntays7z17ry",
+            "value": {
+              "anchor": "beats",
+              "annotations": [],
+              "gain": 0.75,
+              "id": "cl_x7fqt21j9ntays7z17ry",
+              "kind": "audio",
+              "lane": 1,
+              "length": "4/1",
+              "media": "me_smx3vwpq9gx0yqamk7c7",
+              "mute": false,
+              "name": "Take 1",
+              "notes": [],
+              "order": "1/1",
+              "pass": 1,
+              "placement": "arrangement",
+              "position": "0/1",
+              "reverse": false,
+              "take": 1,
+              "track": "tr_yfay0hey5hp4022xebej",
+              "warp": []
+            }
+          },
+          {
+            "op": "create",
+            "id": "me_1c8vg4yfs1z1pqg59as6",
+            "value": {
+              "channels": 1,
+              "duration": "2/1",
+              "filename": "take-1-tr_9s6amtsavn3jgyfdeser.wav",
+              "hash": "2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711",
+              "id": "me_1c8vg4yfs1z1pqg59as6",
+              "sample_rate": 48000,
+              "source": "recorded from pp_e5pkjnyjnxe5d213jjgm (compensation 560 frames)"
+            }
+          },
+          {
+            "op": "create",
+            "id": "me_413wp5ztqa3780bw35k6",
+            "value": {
+              "channels": 1,
+              "duration": "2/1",
+              "filename": "take-1-tr_nxtzz1pw4zvg8tm4ev9q.wav",
+              "hash": "2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711",
+              "id": "me_413wp5ztqa3780bw35k6",
+              "sample_rate": 48000,
+              "source": "recorded from pp_c2zvgnm2vzrjep8v95vg (compensation 560 frames)"
+            }
+          },
+          {
+            "op": "create",
+            "id": "me_60z8mtqhnptnpg9twpjf",
+            "value": {
+              "channels": 1,
+              "duration": "2/1",
+              "filename": "take-1-tr_28w1x9cpr4mwdaesk623.wav",
+              "hash": "2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711",
+              "id": "me_60z8mtqhnptnpg9twpjf",
+              "sample_rate": 48000,
+              "source": "recorded from pp_e1kbqrvxvj5mm26wbkp3 (compensation 560 frames)"
+            }
+          },
+          {
+            "op": "create",
+            "id": "me_63ht2f7kds0ezwfb9q5q",
+            "value": {
+              "channels": 1,
+              "duration": "2/1",
+              "filename": "take-1-tr_qaa9rk06w9cvshhhwhy3.wav",
+              "hash": "2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711",
+              "id": "me_63ht2f7kds0ezwfb9q5q",
+              "sample_rate": 48000,
+              "source": "recorded from pp_0jqf1ps0j9vbcyqm8tkb (compensation 560 frames)"
+            }
+          },
+          {
+            "op": "create",
+            "id": "me_77073a6jqkw9thdtk1b2",
+            "value": {
+              "channels": 1,
+              "duration": "2/1",
+              "filename": "take-1-tr_n3js0nqqevkbjrf8f3b3.wav",
+              "hash": "2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711",
+              "id": "me_77073a6jqkw9thdtk1b2",
+              "sample_rate": 48000,
+              "source": "recorded from pp_n0rrt4cc15kzc7qgnd29 (compensation 560 frames)"
+            }
+          },
+          {
+            "op": "create",
+            "id": "me_8h7awe30smm3v2b6zckj",
+            "value": {
+              "channels": 1,
+              "duration": "2/1",
+              "filename": "take-1-tr_4xcn0b67mfya30w4xrp4.wav",
+              "hash": "2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711",
+              "id": "me_8h7awe30smm3v2b6zckj",
+              "sample_rate": 48000,
+              "source": "recorded from pp_s85yw6ct1q33qghbv2b2 (compensation 560 frames)"
+            }
+          },
+          {
+            "op": "create",
+            "id": "me_g76k7fbrq486v5achb6a",
+            "value": {
+              "channels": 1,
+              "duration": "2/1",
+              "filename": "take-1-tr_rz3nhtf48tybk1dw3ydh.wav",
+              "hash": "2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711",
+              "id": "me_g76k7fbrq486v5achb6a",
+              "sample_rate": 48000,
+              "source": "recorded from pp_2nz0r5wgz7bfjjwfnb36 (compensation 560 frames)"
+            }
+          },
+          {
+            "op": "create",
+            "id": "me_jmxyjfvt2xdnmbwf08zm",
+            "value": {
+              "channels": 1,
+              "duration": "2/1",
+              "filename": "take-1-tr_e5gg60xj3xxacxj80rz6.wav",
+              "hash": "2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711",
+              "id": "me_jmxyjfvt2xdnmbwf08zm",
+              "sample_rate": 48000,
+              "source": "recorded from pp_j51am1axjman04gs3nkz (compensation 560 frames)"
+            }
+          },
+          {
+            "op": "create",
+            "id": "me_n37x5wnakybrg1e2xxa3",
+            "value": {
+              "channels": 1,
+              "duration": "2/1",
+              "filename": "take-1-tr_3qj4fvxmcy8thmcgk3dy.wav",
+              "hash": "2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711",
+              "id": "me_n37x5wnakybrg1e2xxa3",
+              "sample_rate": 48000,
+              "source": "recorded from pp_k1r72af7yg4za1r4c6wc (compensation 560 frames)"
+            }
+          },
+          {
+            "op": "create",
+            "id": "me_rpbkhydb0k3xja96hs54",
+            "value": {
+              "channels": 1,
+              "duration": "2/1",
+              "filename": "take-1-tr_gyc45pe4td1js4r69485.wav",
+              "hash": "2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711",
+              "id": "me_rpbkhydb0k3xja96hs54",
+              "sample_rate": 48000,
+              "source": "recorded from pp_sdsjyk4ev60e5gzyerxn (compensation 560 frames)"
+            }
+          },
+          {
+            "op": "create",
+            "id": "me_s8rasjq76467nqjfnjq7",
+            "value": {
+              "channels": 1,
+              "duration": "2/1",
+              "filename": "take-1-tr_g592qeskzwbe8gb9vsg4.wav",
+              "hash": "2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711",
+              "id": "me_s8rasjq76467nqjfnjq7",
+              "sample_rate": 48000,
+              "source": "recorded from pp_jarvsy0kt444ct9v23eg (compensation 560 frames)"
+            }
+          },
+          {
+            "op": "create",
+            "id": "me_smx3vwpq9gx0yqamk7c7",
+            "value": {
+              "channels": 1,
+              "duration": "2/1",
+              "filename": "take-1-tr_yfay0hey5hp4022xebej.wav",
+              "hash": "2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711",
+              "id": "me_smx3vwpq9gx0yqamk7c7",
+              "sample_rate": 48000,
+              "source": "recorded from pp_sz8wpsh94xv3nnyedph2 (compensation 560 frames)"
+            }
+          },
+          {
+            "op": "create",
+            "id": "me_swwfvwz03bckt4qbdn1f",
+            "value": {
+              "channels": 1,
+              "duration": "2/1",
+              "filename": "take-1-tr_48y7hd0v5q1tt1dt2bmy.wav",
+              "hash": "2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711",
+              "id": "me_swwfvwz03bckt4qbdn1f",
+              "sample_rate": 48000,
+              "source": "recorded from pp_00jgh57xavyqse3enszh (compensation 560 frames)"
+            }
+          },
+          {
+            "op": "create",
+            "id": "me_w67gp2drb7h2p84cvgtt",
+            "value": {
+              "channels": 1,
+              "duration": "2/1",
+              "filename": "take-1-tr_t8asdymrxhz1sd9beckr.wav",
+              "hash": "2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711",
+              "id": "me_w67gp2drb7h2p84cvgtt",
+              "sample_rate": 48000,
+              "source": "recorded from pp_q0w3hpbm0q6ndz920wgd (compensation 560 frames)"
+            }
+          },
+          {
+            "op": "create",
+            "id": "me_ygcjd33axytq8cy9aqny",
+            "value": {
+              "channels": 1,
+              "duration": "2/1",
+              "filename": "take-1-tr_62a01xzqg7rah5j1tq3p.wav",
+              "hash": "2f80217ed947d5a99a7b1ddc177153e184066ddff495e2847a142c9d2ffc9711",
+              "id": "me_ygcjd33axytq8cy9aqny",
+              "sample_rate": 48000,
+              "source": "recorded from pp_rghc2q0b38613qwgh965 (compensation 560 frames)"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "host": "default"
+}
