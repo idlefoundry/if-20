@@ -93,9 +93,9 @@ def capture(mode,label):
 
 def main():
     print('MS20 / K-2 MK II REFERENCE CAPTURE\n48 kHz; 15 mono returns; MASTER MUTED; all input monitoring OFF.\nMOTU MIDI OUT -> K-2 MIDI IN, MIDI channel 1. ES-3 outputs stay UNPATCHED.\n')
-    print('First choose L and hold a note to verify a real signal on Analog 1.\n')
+    print('First verify a real input signal and DC coupling. Then priority: D diagnostic -> 2 filters -> 1 oscillators -> 3 general envelopes.\n')
     while True:
-        action=input('L=levels  1=oscillators(30s)  2=filters(30s)  D=EG2 diagnostic(60s)  3=general envelopes(40s)  Q=quit: ').strip().upper()
+        action=input('L=levels  D=EG2 diagnostic(60s)  2=filters(30s)  1=oscillators(30s)  3=general envelopes(40s)  Q=quit: ').strip().upper()
         if action=='Q':return
         try:
             if action=='L':levels()

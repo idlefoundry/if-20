@@ -15,8 +15,8 @@ measure its capacitance or distinguish a unique transistor correction. A running
 instrument is not a reproduction of the solver's computed startup trajectory.
 No opening the case, internal probing, guessed capacitor or SPICE run is included.
 
-Keep the established oscillator, filter, envelope order. Make this the first
-ENVELOPE block, before optional general envelope takes; reserve about 5 minutes
+D83 makes this the FIRST capture block after signal and DC-coupling checks,
+followed by filters, oscillators and general envelopes. Reserve about 5 minutes
 for three one-minute recordings and control changes. If severely time-limited,
 record A and B, then retain C for another session. Envelopes are also recorded
 during all oscillator/filter takes, so preserve those original files.

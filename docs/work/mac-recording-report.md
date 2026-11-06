@@ -1,7 +1,7 @@
 # Mac recording setup, 6 November 2026
 
-The owner confirmed K-2 MK II. Session priority is oscillators, filters, envelopes;
-each short take stands alone so the evening can stop after any completed take.
+The owner confirmed K-2 MK II. D83 now orders the session: targeted EG2 diagnostic,
+filters, oscillators, general envelopes. Each short take stands alone.
 The Mac is idlewile-macbook-3.local, user idlewile, macOS 27.0. The attached interface
 is an 828ES at 48 kHz, with 28 CoreAudio inputs and 24 outputs. About 11 GiB is free.
 No package, driver, firmware, plug-in or system-audio-default change was made.
