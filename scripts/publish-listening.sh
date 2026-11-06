@@ -8,6 +8,7 @@ command -v python3 >/dev/null
 install -d -m 755 "$output/diagnostic"
 install -m 644 "$repo/preview/listening/index.html" "$output/index.html"
 install -m 644 "$repo/preview/listening/recording.html" "$output/recording.html"
+install -m 644 "$repo/preview/listening/k2-jack-map.png" "$output/k2-jack-map.png"
 for pair in 'diagnostic-raw.wav:raw.wav' 'diagnostic-listen.wav:listening-original.wav' 'diagnostic.json:diagnostic.json'; do
   install -m 644 "$repo/preview/diagnostic-single-vco/${pair%%:*}" "$output/diagnostic/${pair#*:}"
 done

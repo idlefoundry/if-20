@@ -223,6 +223,8 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
   K-2 MK II and MOTU 828ES. D83 priority: targeted EG2 diagnostic, filters, oscillators, general envelopes. Fifteen mono
   returns and three short note patterns are prepared; MIDI controls notes, ES-3
   outputs stay unpatched. The guide gives six exact ES-6 return connections.
+  The owner's photo is annotated at `k2-jack-map.png` on the private listening
+  service and copied to the Mac desktop as MS20 Jack Map.png.
 - Not ready to assert real-input capture: the remote two-second test wrote all
   takes with no overruns but all samples were zero. macOS logs SSH microphone
   denial. Launch the shortcut directly from Finder, grant Terminal microphone
