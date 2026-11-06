@@ -40,3 +40,21 @@ with the correct hostname, but ordinary Mac DNS resolves public Funnel addresses
 and fails at :8443; no DNS settings were changed. A desktop HTML copy is provided.
 No synth capture or new listening preview exists. Readiness is pending the desktop
 permission/input-level check and physical patching. No SPICE/model/solver change.
+
+## Connected preflight, 18:40 EST
+
+After the owner reported all cables connected, queried the running desktop menu's
+levels and the MOTU hardware datastore/meters. The 828ES is selected with 16 bound
+ports and no mapping gaps. The hardware meters show input activity. MOTU Computer
+inputs 3 and 11 to 16 route directly from Analog 1 and ADAT A 1 to 6 respectively;
+ADAT A is in standard ADAT mode and interface clock lock is reported.
+The desktop-menu level test still receives exact digital silence on every input,
+with zero xruns. The fresh TCC log says the audio child is attributed to
+sshd-keygen-wrapper and policy disallows a Microphone prompt. This remains a
+recording-access failure, not a successful wire/MIDI/DC-coupling verification.
+The live menu was an older remotely launched instance; current desktop files
+contain the updated diagnostic-first menu. Asked the owner to quit that instance,
+launch the desktop shortcut directly from Finder and permit Terminal audio input
+if prompted. No synth test notes, ES-3 signal or further recording were sent while
+capture was known to be blocked. Retained connected-preflight.json is explicitly
+failed/pending; no useful synth recording or listening preview has been produced.

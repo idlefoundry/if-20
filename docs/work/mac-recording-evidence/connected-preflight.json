@@ -1,0 +1,73 @@
+{
+  "machine": "idlewile-macbook-3.local",
+  "timestamp": "2026-11-06 18:40 EST",
+  "device": {
+    "backend": "coreaudio",
+    "device": "828ES",
+    "sample_rate": 48000,
+    "block": 128,
+    "inputs": 28,
+    "outputs": 24,
+    "input_latency": 152,
+    "output_latency": 152,
+    "priority": null
+  },
+  "stats": {
+    "callbacks": 750,
+    "frames": 96000,
+    "xruns": 0,
+    "midi_dropped": 0,
+    "midi_late": 0,
+    "input_channels": 28
+  },
+  "inputs": [
+    {
+      "channel": 3,
+      "name": "Analog 1",
+      "peak_db": -200.0,
+      "rms_db": -200.0
+    },
+    {
+      "channel": 11,
+      "name": "ADAT A 1",
+      "peak_db": -200.0,
+      "rms_db": -200.0
+    },
+    {
+      "channel": 12,
+      "name": "ADAT A 2",
+      "peak_db": -200.0,
+      "rms_db": -200.0
+    },
+    {
+      "channel": 13,
+      "name": "ADAT A 3",
+      "peak_db": -200.0,
+      "rms_db": -200.0
+    },
+    {
+      "channel": 14,
+      "name": "ADAT A 4",
+      "peak_db": -200.0,
+      "rms_db": -200.0
+    },
+    {
+      "channel": 15,
+      "name": "ADAT A 5",
+      "peak_db": -200.0,
+      "rms_db": -200.0
+    },
+    {
+      "channel": 16,
+      "name": "ADAT A 6",
+      "peak_db": -200.0,
+      "rms_db": -200.0
+    }
+  ],
+  "all_inputs_digital_silence": true,
+  "hardware_meter_activity_observed": true,
+  "microphone_denial": "macOS log: Policy disallows prompt for /usr/libexec/sshd-keygen-wrapper; access to kTCCServiceMicrophone denied",
+  "physical_jack_mapping_verified": false,
+  "midi_response_verified": false,
+  "dc_coupling_verified": false
+}

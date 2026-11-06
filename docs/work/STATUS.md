@@ -225,6 +225,11 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
   outputs stay unpatched. The guide gives six exact ES-6 return connections.
   The owner's photo is annotated at `k2-jack-map.png` on the private listening
   service and copied to the Mac desktop as MS20 Jack Map.png.
+- Connected preflight at 18:40 EST: hardware-meter activity is visible and MOTU
+  routes match Analog 1 / ADAT A 1–6. The running menu still has SSH-attributed
+  Microphone denial and zero host input. The owner must quit the old remote menu
+  and launch the desktop shortcut directly from Finder. MIDI response, physical
+  jack mapping and DC coupling remain unverified; no test notes were emitted.
 - Not ready to assert real-input capture: the remote two-second test wrote all
   takes with no overruns but all samples were zero. macOS logs SSH microphone
   denial. Launch the shortcut directly from Finder, grant Terminal microphone
