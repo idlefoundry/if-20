@@ -1,0 +1,75 @@
+# The real-time model's cost: first figures (deliverable 1 of `docs/brief-realtime.md`)
+
+Started 2026-11-07 (D105). **Preliminary:** way A only (device level, unreduced), each figure one
+run on omarchy at nice 19, **not** under the exclusive timing lock; the load average was about 1.5
+throughout. The brief's measured table (the median of five runs of 2 s or more under the lock, the
+worst block, way B) is still to come. The figures are far enough from the budgets that the lock
+would not change the conclusion.
+
+## What was run
+
+Each path is the lab's own isolated bench (`ms20-lab`'s `filters::deck_with`), its typed parts
+converted by `crates/ms20/src/adapt.rs` and run on plugin-kit's circuit engine
+(`plugin-kit-circuit`, its full network, its modal state space with the devices as ports, and
+its stepper: Newton on every device's controls each step). Nothing reduced, nothing replaced.
+
+- **REV 1 filters** (D87's calibrated build): high-pass, low-pass and VCA, LP 7 PEAK 7, HP 0, driven
+  at the high-pass input by the takes' drive (`period.txt`, drive 1) as `filter_drive` drives
+  ngspice, 0.45 s at 192 kHz (`examples/filters_drive.rs --reference 0 0 0.7 0.7`).
+- **REV 2 filters** (D95 and D97's KLM-307 build), the same (`--rev2-reference`).
+- **EG2** (drawing, factory trims), the diagnostic B pattern (`jobs/eg2-diag.txt`: HOLD 0, ATTACK 0,
+  DECAY 0.175, SUSTAIN 0.5, RELEASE 0.215), 36 s at 48 kHz, a sample with a trigger edge in 16
+  sub-steps (`examples/eg2_notes.rs`).
+
+## Fidelity against fresh ngspice runs (smoke)
+
+Compared by `scripts/realtime/compare_drive.py` and `compare_eg2.py`.
+
+| Path | Output | Harmonics 1 to 20 (dB, largest) | Note |
+|---|---|---|---|
+| REV 1 | low-pass out | 0.035 | the drive itself reads 0.021: the comparison's resampling of 192 kHz samples |
+| REV 1 | signal out | 0.020 | |
+| REV 2 | low-pass out | 0.049 | |
+| REV 2 | signal out | 0.056 | |
+
+The differences rise smoothly with the harmonic's number, as the drive's own column does, so most of
+each is the linear interpolation of the engine's samples, not the model.
+
+**EG2:** `eg2_vca` within 3 to 5 mV of ngspice between events (rms 2.9 mV over 36 s), but 0.30 V off
+just after the retrigger at 5.07 s and 52 mV around the short notes at 17 s; `eg2_reverse` (a
+switching node) 5.8 V off at the retrigger. **158 steps stopped at the Newton cap**, which the brief
+forbids. Both are open: the stepper's switching handling for the CMOS envelope (its edges, sub-steps
+and the cap), and ngspice's own 100 us maximum step on this bench, which bounds what the comparison
+can show at an edge.
+
+## Cost (way A)
+
+| Path | Network | Rate | Newton iterations a step | Time a step | Per 48 kHz output sample |
+|---|---|---|---|---|---|
+| REV 1 filters and VCA | 100 nodes, 26 devices | 192 kHz | 2.9 | 56 us | **224 us** |
+| REV 2 filters and VCA | 304 nodes, 94 devices | 192 kHz | 3.1 | 1098 us | **4.4 ms** |
+| EG2 | 97 nodes, 68 devices | 48 kHz | 2.0 | 329 us | **329 us**; worst 256-sample block 536 ms |
+
+Against the brief's budgets for the whole voice: **HI** about 2.7 to 3.7 us a sample (13 to 18 % of a
+core), **Reference** about 21 us a sample (one core). Way A is 10 times over the whole voice's
+Reference budget for REV 1's filters alone, 200 times for REV 2's, 16 times for EG2; against HI, 60 to
+1200 times.
+
+## Why, and what would change it
+
+The stepper's work each Newton iteration is a dense factorisation of the devices' coupled controls
+(the ports after the linear network is eliminated), so it grows with the cube of the ports: 71 for
+REV 1, 289 for REV 2 (thirteen transistors and four diodes in each LM13600 section), and EG2's CMOS
+chips are expanded into 23 MOS transistors and 40 junction diodes. The costs follow that.
+
+Options, each to be measured before it is chosen (none is built yet):
+
+1. **The TR-808's remaining performance engines**: its reduced stepper (`fast`) and live engine
+   (`live`, its D131 to D136), which K-CIRCUIT staged to "move when an instrument needs them".
+   Moving them into the kit is reuse, not a new solver; what they buy here is to be measured.
+2. **Fewer ports at the same circuit** (way B): each LM13600 section as one transconductance device
+   (the kit has one, `Ota`) fitted to its transistor-level transfer and checked against it; the
+   protection and pad diodes of the CMOS chips, which conduct only beyond the rails, out of Newton
+   until they turn on; the op-amps' 3 MHz pole as an ideal amplifier where the circuit allows.
+3. **A lower rate for the filters** with the oversampling only where the nonlinearity needs it
+   (the kit's `over`), measured by the same harmonics.
