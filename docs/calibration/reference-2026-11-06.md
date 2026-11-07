@@ -465,8 +465,18 @@ and its diode limiters, unlike REV 1's. The reference's heights (LP 6 and 8: 11.
 within 1.6 dB rms at LP 6, the high-pass's within 8 to 14 dB (its peaks are off frequency at the drawn
 sum, and the reference's REV 2 high-pass is not explained). At VR 0 (the PEAK gain's most, 5.5) the
 filters already oscillate at PEAK 7. VR1 and VR2's factory setting is not in hand, and the PEAK pot's law
-is unknown for both types: no calibration is proposed before the next session's PEAK takes, which should
-include REV 2 at the same marks.
+is unknown for both types.
+
+**Calibrated, provisionally (D97).** The owner set the dial's marks exactly as the panel mock-up drew them,
+so a mark is a position, and a knob law cannot add octaves between marks 0 and 10: the extra range is
+electrical. So REV 2 is calibrated as REV 1 was, by its cutoff sum: `Build::REFERENCE_2026_11_06_REV2`
+(the KLM-307 filters, RCUT_SUM 220K high-pass and 240K low-pass, every other D87 to D90 option) with
+`Trims::REFERENCE_2026_11_06` (FCA ADJ 0.360 and 0.484; VR1 0.3 and VR2 0.4). At the takes' drive
+(`rev2_peak_trims_fit.json`) the peaks land on the takes' harmonics (HP 6 and 8: 1039 and 5976 Hz; LP 6
+and 8: 1299 and 6236 Hz); the heights: LP 6 and 8, 11.6 and 14.5 dB (reference 11.5 and 15.0), shapes
+within 4.3 and 3.1 dB rms; HP 6 and 8, 15.6 and 18.3 dB (19.0 and 16.9), shapes 10 to 13 dB rms off
+(not explained). The PEAK trims rest on one PEAK mark; the next session's REV 2 PEAK takes refit them.
+`ms20-lab voice-netlist --reference-rev2 [--klm307-vca]` prints the voice so built.
 
 ## How to reproduce
 

@@ -87,6 +87,34 @@ pub enum Filters {
     Klm307,
 }
 
+/// The KLM-307's cutoff sum resistor (the later KLM-127's 270K into node 5 and node 9). The hardware
+/// reference's REV 2 dial is steeper, as its REV 1 dial is (D86); D97 fits 220K (high-pass) and 240K
+/// (low-pass), both E24.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum Klm307CutoffSum {
+    #[default]
+    Drawing,
+    Reference20261106,
+}
+impl Klm307CutoffSum {
+    pub fn ohms(self, high_pass: bool) -> f64 {
+        match (self, high_pass) {
+            (Self::Drawing, _) => 270000.0,
+            (Self::Reference20261106, true) => 220000.0,
+            (Self::Reference20261106, false) => 240000.0,
+        }
+    }
+}
+
+/// Which production's VCA: the early Q19 stage (the transcription) or the KLM-307's 2SC945 pair (D97,
+/// a switch beside FILTER TYPE: whether the hardware reference's FILTER TYPE also moves it is unknown).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum Vca {
+    #[default]
+    Early,
+    Klm307,
+}
+
 /// Recorded departures from the drawing. `DRAWING` is the transcription (D79's benchmark) and the
 /// default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -98,6 +126,10 @@ pub struct Build {
     pub vco2_saw: Vco2Saw,
     #[serde(default)]
     pub filters: Filters,
+    #[serde(default)]
+    pub klm307_cutoff_sum: Klm307CutoffSum,
+    #[serde(default)]
+    pub vca: Vca,
 }
 impl Build {
     pub const DRAWING: Self = Self {
@@ -105,6 +137,8 @@ impl Build {
         vco2_pulse: Vco2Pulse::Drawing,
         vco2_saw: Vco2Saw::Drawing,
         filters: Filters::Korg35,
+        klm307_cutoff_sum: Klm307CutoffSum::Drawing,
+        vca: Vca::Early,
     };
     /// The hardware reference of 2026-11-06: the filters' cutoff sum (D86, D87; pair with
     /// `Trims::REFERENCE_2026_11_06`) and VCO 2's pulse threshold and saw level (D89, D90, D94).
@@ -113,6 +147,13 @@ impl Build {
         vco2_pulse: Vco2Pulse::Reference20261106,
         vco2_saw: Vco2Saw::Reference20261106,
         filters: Filters::Korg35,
+        klm307_cutoff_sum: Klm307CutoffSum::Reference20261106,
+        vca: Vca::Early,
+    };
+    /// `REFERENCE_2026_11_06` with the KLM-307 filters (FILTER TYPE REV 2, D97).
+    pub const REFERENCE_2026_11_06_REV2: Self = Self {
+        filters: Filters::Klm307,
+        ..Self::REFERENCE_2026_11_06
     };
     /// The later production's KLM-307 filters as drawn, everything else as `DRAWING` (D93).
     pub const KLM307: Self = Self {
@@ -140,13 +181,16 @@ pub fn section_with(
         Section::TotalModulation => Ok(total::parts(panel)),
         Section::HighPass => Ok(match build.filters {
             Filters::Korg35 => hp::parts(panel, trims, build.cutoff_sum),
-            Filters::Klm307 => klm307::hp_parts(panel, trims),
+            Filters::Klm307 => klm307::hp_parts(panel, trims, build.klm307_cutoff_sum),
         }),
         Section::LowPass => Ok(match build.filters {
             Filters::Korg35 => lp::parts(panel, trims, build.cutoff_sum),
-            Filters::Klm307 => klm307::lp_parts(panel, trims),
+            Filters::Klm307 => klm307::lp_parts(panel, trims, build.klm307_cutoff_sum),
         }),
-        Section::VcaOutput => Ok(vca::parts(panel)),
+        Section::VcaOutput => Ok(match build.vca {
+            Vca::Early => vca::parts(panel),
+            Vca::Klm307 => klm307::vca_parts(panel),
+        }),
         Section::Eg1 => Ok(eg1::parts(panel)),
         Section::Eg2 => Ok(eg2::parts(panel)),
         Section::ModulationGenerator => Ok(mg::parts(panel)),

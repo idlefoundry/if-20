@@ -4,9 +4,10 @@
 //! VCA open) with the bench's 500 Hz source replaced by one repeating PWL at the high-pass input, and
 //! a transient writing the low-pass and signal outputs; run it with scripts/ngspice.sh.
 //!
-//!     cargo run -p ms20-lab --example filter_drive -- [--reference|--rev2] HP_CUTOFF HP_PEAK LP_CUTOFF LP_PEAK PERIOD.txt SCALE STOP OUT.csv [VR7 VR8 [VR1 VR2]]
+//!     cargo run -p ms20-lab --example filter_drive -- [--klm307-vca] [--reference|--rev2|--rev2-reference] HP_CUTOFF HP_PEAK LP_CUTOFF LP_PEAK PERIOD.txt SCALE STOP OUT.csv [VR7 VR8 [VR1 VR2]]
 //!
-//! The optional trims override the build's: the cutoff trims, then the KLM-307's PEAK trims (fractions).
+//! `--klm307-vca` builds the KLM-307's VCA in place of the early one (D97). The optional trims override
+//! the build's: the cutoff trims, then the KLM-307's PEAK trims (fractions).
 //!
 //! Each control is the pot's electrical fraction, 0 to 1. PERIOD.txt holds one period of the drive
 //! as lines of "time volts", the first at time 0 (`drive_period.py` writes it from the circuit's own
@@ -21,13 +22,18 @@ use std::fmt::Write;
 
 fn main() -> Result<(), String> {
     let mut a: Vec<String> = std::env::args().skip(1).collect();
+    let klm307_vca = a.first().is_some_and(|x| x == "--klm307-vca");
+    if klm307_vca {
+        a.remove(0);
+    }
     let reference = a.first().is_some_and(|x| x == "--reference");
-    let rev2 = a.first().is_some_and(|x| x == "--rev2");
+    let rev2_reference = a.first().is_some_and(|x| x == "--rev2-reference");
+    let rev2 = rev2_reference || a.first().is_some_and(|x| x == "--rev2");
     if reference || rev2 {
         a.remove(0);
     }
     if ![8, 10, 12].contains(&a.len()) {
-        return Err("usage: filter_drive [--reference|--rev2] HP_CUTOFF HP_PEAK LP_CUTOFF LP_PEAK PERIOD.txt SCALE STOP OUT.csv [VR7 VR8 [VR1 VR2]]".into());
+        return Err("usage: filter_drive [--klm307-vca] [--reference|--rev2|--rev2-reference] HP_CUTOFF HP_PEAK LP_CUTOFF LP_PEAK PERIOD.txt SCALE STOP OUT.csv [VR7 VR8 [VR1 VR2]]".into());
     }
     let num = |i: usize| -> Result<f64, String> {
         let v: f64 = a[i]
@@ -72,18 +78,32 @@ fn main() -> Result<(), String> {
     }
     let (mut trims, build) = if reference {
         (Trims::REFERENCE_2026_11_06, Build::REFERENCE_2026_11_06)
+    } else if rev2_reference {
+        (
+            Trims::REFERENCE_2026_11_06,
+            Build::REFERENCE_2026_11_06_REV2,
+        )
     } else if rev2 {
         (Trims::FACTORY, Build::KLM307)
     } else {
         (Trims::FACTORY, Build::DRAWING)
     };
     if a.len() >= 10 {
-        trims.high_pass_cutoff = fraction(8)?;
-        trims.low_pass_cutoff = fraction(9)?;
+        if rev2 {
+            trims.klm307_hp_cutoff = fraction(8)?;
+            trims.klm307_lp_cutoff = fraction(9)?;
+        } else {
+            trims.high_pass_cutoff = fraction(8)?;
+            trims.low_pass_cutoff = fraction(9)?;
+        }
     }
     if a.len() == 12 {
         trims.klm307_hp_peak = fraction(10)?;
         trims.klm307_lp_peak = fraction(11)?;
+    }
+    let mut build = build;
+    if klm307_vca {
+        build.vca = ms20_circuit::circuit::Vca::Klm307;
     }
     let deck = ms20_lab::filters::deck_with(
         &[Section::HighPass, Section::LowPass, Section::VcaOutput],

@@ -60,7 +60,12 @@ fn on(board: Board, parts: Vec<Part>) -> Vec<Part> {
 /// shows the later KLM-127 inside its dashed boxes: values and tapers printed, no designators. The
 /// pots keep the early drawing's numbers (VR7 and VR8 trims; VR17 to VR24 knobs) so the
 /// panel reads the same; the resistors are named by role.
-fn control(section: Section, filter: &crate::panel::Filter, trim: f64) -> Vec<Part> {
+fn control(
+    section: Section,
+    filter: &crate::panel::Filter,
+    trim: f64,
+    sum: super::Klm307CutoffSum,
+) -> Vec<Part> {
     let hp = section == Section::HighPass;
     let mut p = Parts::new(section);
     p.block("cutoff sum, the later KLM-127 (KLM-307 drawing)");
@@ -95,7 +100,10 @@ fn control(section: Section, filter: &crate::panel::Filter, trim: f64) -> Vec<Pa
         "cutoff_wiper",
         "@vn",
     );
-    p.r("RCUT_SUM", 270000.0, "cutoff_wiper", "sum");
+    p.r("RCUT_SUM", sum.ohms(hp), "cutoff_wiper", "sum");
+    if sum != super::Klm307CutoffSum::Drawing {
+        p.note("Not the drawing's 270K: fitted to the hardware reference's REV 2 dial (D97).");
+    }
     let eg = if hp { "@hp_eg" } else { "@lp_eg" };
     p.pot(
         veg,
@@ -196,10 +204,10 @@ fn peak(p: &mut Parts, n: &[&str; 3], diodes: [&str; 6], ic: &str, trim: f64) {
 
 /// FILTER TYPE REV 2's high-pass: IC-1's two LM13600 sections as the Sallen-Key's two resistors,
 /// the input through C2, C1 to the PEAK amplifier.
-pub fn hp_parts(panel: &Panel, trims: &Trims) -> Vec<Part> {
+pub fn hp_parts(panel: &Panel, trims: &Trims, sum: super::Klm307CutoffSum) -> Vec<Part> {
     let s = Section::HighPass;
     let mut result = super::hp::rail_parts();
-    result.extend(control(s, &panel.high_pass, trims.high_pass_cutoff));
+    result.extend(control(s, &panel.high_pass, trims.klm307_hp_cutoff, sum));
     let mut p = Parts::new(s);
     p.block("KLM-307 high-pass exponential converter");
     exponential(
@@ -290,9 +298,9 @@ pub fn hp_parts(panel: &Panel, trims: &Trims) -> Vec<Part> {
 
 /// FILTER TYPE REV 2's low-pass: IC-3's sections, the input through R19 at the first section's
 /// inverting input, C4 to the PEAK amplifier and C5 to ground.
-pub fn lp_parts(panel: &Panel, trims: &Trims) -> Vec<Part> {
+pub fn lp_parts(panel: &Panel, trims: &Trims, sum: super::Klm307CutoffSum) -> Vec<Part> {
     let s = Section::LowPass;
-    let mut result = control(s, &panel.low_pass, trims.low_pass_cutoff);
+    let mut result = control(s, &panel.low_pass, trims.klm307_lp_cutoff, sum);
     let mut p = Parts::new(s);
     p.block("KLM-307 low-pass exponential converter");
     exponential(
@@ -375,5 +383,69 @@ pub fn lp_parts(panel: &Panel, trims: &Trims) -> Vec<Part> {
             "@lp_y_buffer",
         ),
     ));
+    result
+}
+
+/// The KLM-307's VCA (D97, a switch beside FILTER TYPE): the low-pass's output through R38 over R39 to
+/// Q3's collector; Q3 and Q4 (a selected 2SC945 pair) with their bases joined, Q4's collector at Q3's
+/// emitter, which C8 couples into IC-5's virtual ground; IC-5's feedback R41 with C9 and R42 in series
+/// across it; out through C10 and R43 to VOLUME (10KB). The bases from EG2 through R47, R48 to ground,
+/// D15 from INITIAL GAIN, through R44 (the green and blue rank; R45 for orange and yellow).
+pub fn vca_parts(panel: &Panel) -> Vec<Part> {
+    let s = Section::VcaOutput;
+    let mut p = Parts::new(s);
+    p.block("KLM-307 VCA");
+    p.r("R38", 3300.0, "@lp_out", "collector");
+    p.r("R39", 220.0, "collector", "0");
+    p.q("Q3", dv::Q2SC945, "collector", "base", "emitter");
+    p.q("Q4", dv::Q2SC945, "emitter", "base", "0");
+    p.note("2SC945 L, a selected pair; the boards' class P card (no rank card).");
+    p.r("R40", 100000.0, "emitter", "0");
+    p.ce("C8", 10e-6, "emitter", "sum");
+    p.note("10 uF / 16 V, positive toward Q3's emitter as drawn.");
+    p.oa(
+        "IC5.b",
+        dv::OA4558,
+        "0",
+        "sum",
+        "output_drive",
+        "@vp",
+        "@vn",
+        "5,6,7,8,4",
+    );
+    p.r("R41", 100000.0, "output_drive", "sum");
+    p.c("C9", 4.7e-9, "output_drive", "c9_r42");
+    p.r("R42.KLM307", 100000.0, "c9_r42", "sum");
+    p.note(
+        "The KLM-307's R42; suffixed because KLM-128's R42 loads SIGNAL OUT in the same section.",
+    );
+    p.ce("C10", 10e-6, "output_drive", "output_terminal");
+    p.note("10 uF / 16 V, positive at IC-5's output as drawn.");
+    p.r("R43", 1000.0, "output_terminal", "volume_top");
+    p.r("R44", 330000.0, "control", "base");
+    p.note("Fitted for the green and blue rank (R45 240K cut), as the early VCA defaults to its green and blue R124.");
+    p.r("R47.KLM307", 47000.0, "@eg2_vca", "control");
+    p.note(
+        "Printed 47K under the symbol and R47 100K beside it (klm307.md, reading 7); 47K taken.",
+    );
+    p.r("R48", 1000000.0, "control", "0");
+    p.d("D15", dv::D1S1555, "@initial", "control");
+    p.note("Diode type not printed; the boards' 1S1555 assumed.");
+    let mut result = on(Board::Klm307, p.finish());
+    let mut panel_side = Parts::new(s);
+    panel_side.block("POWER/VOLUME and SIGNAL OUT / TO PHONES, the later KLM-127");
+    panel_side.pot(
+        "VOLUME_UNNUMBERED",
+        10000.0,
+        Taper::B,
+        panel.volume,
+        "volume_top",
+        "@signal_output",
+        "0",
+    );
+    panel_side
+        .note("10KB as the KLM-307 drawing prints it (the early drawing's inventory gives 10KA).");
+    result.extend(on(Board::Klm127New, panel_side.finish()));
+    result.extend(super::vca::klm128_load());
     result
 }

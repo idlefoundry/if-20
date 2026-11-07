@@ -16,13 +16,14 @@ use ms20_circuit::{Panel, Trims, circuit::Build, part::Section};
 fn main() -> Result<(), String> {
     let mut a: Vec<String> = std::env::args().skip(1).collect();
     let reference = a.first().is_some_and(|x| x == "--reference");
-    let rev2 = a.first().is_some_and(|x| x == "--rev2");
+    let rev2_reference = a.first().is_some_and(|x| x == "--rev2-reference");
+    let rev2 = rev2_reference || a.first().is_some_and(|x| x == "--rev2");
     if reference || rev2 {
         a.remove(0);
     }
     if a.len() != 5 && a.len() != 7 {
         return Err(
-            "usage: filter_ac [--reference|--rev2] HP_CUTOFF HP_PEAK LP_CUTOFF LP_PEAK OUT.csv [VR7 VR8]"
+            "usage: filter_ac [--reference|--rev2|--rev2-reference] HP_CUTOFF HP_PEAK LP_CUTOFF LP_PEAK OUT.csv [VR7 VR8]"
                 .into(),
         );
     }
@@ -42,14 +43,24 @@ fn main() -> Result<(), String> {
     panel.low_pass.peak = f(3)?;
     let (mut trims, build) = if reference {
         (Trims::REFERENCE_2026_11_06, Build::REFERENCE_2026_11_06)
+    } else if rev2_reference {
+        (
+            Trims::REFERENCE_2026_11_06,
+            Build::REFERENCE_2026_11_06_REV2,
+        )
     } else if rev2 {
         (Trims::FACTORY, Build::KLM307)
     } else {
         (Trims::FACTORY, Build::DRAWING)
     };
     if a.len() == 7 {
-        trims.high_pass_cutoff = f(5)?;
-        trims.low_pass_cutoff = f(6)?;
+        if rev2 {
+            trims.klm307_hp_cutoff = f(5)?;
+            trims.klm307_lp_cutoff = f(6)?;
+        } else {
+            trims.high_pass_cutoff = f(5)?;
+            trims.low_pass_cutoff = f(6)?;
+        }
     }
     let deck = ms20_lab::filters::deck_with(
         &[Section::HighPass, Section::LowPass],

@@ -69,6 +69,22 @@ fn execute() -> Result<(), String> {
         ["power-netlist"] => print!("{}", power::netlist(power::Setup::default())?),
         // The plain voice's default note; --reference builds D87's calibrated filters.
         ["voice-netlist"] => print!("{}", voice::deck(&voice::Setup::default())?),
+        // FILTER TYPE REV 2 (D97), its VCA switch on with --klm307-vca.
+        ["voice-netlist", "--reference-rev2", rest @ ..] if rest.is_empty() || rest == ["--klm307-vca"] => print!(
+            "{}",
+            voice::deck(&voice::Setup {
+                build: circuit::Build {
+                    vca: if rest.is_empty() {
+                        circuit::Vca::Early
+                    } else {
+                        circuit::Vca::Klm307
+                    },
+                    ..circuit::Build::REFERENCE_2026_11_06_REV2
+                },
+                trims: Trims::REFERENCE_2026_11_06,
+                ..Default::default()
+            })?
+        ),
         ["voice-netlist", "--reference"] => print!(
             "{}",
             voice::deck(&voice::Setup {

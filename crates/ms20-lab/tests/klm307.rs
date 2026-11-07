@@ -151,3 +151,81 @@ fn the_voice_builds_either_filter_and_old_trims_read_the_middle() {
     assert_eq!((read.klm307_hp_peak, read.klm307_lp_peak), (0.5, 0.5));
     assert_eq!(read, Trims::FACTORY);
 }
+
+#[test]
+fn the_reference_builds_rev2_and_the_vca_switch_is_its_own() {
+    use ms20_circuit::circuit::Vca;
+    let rev2 = circuit::parts_with(
+        &[Section::HighPass, Section::LowPass, Section::VcaOutput],
+        &Panel::default(),
+        &Trims::REFERENCE_2026_11_06,
+        Build::REFERENCE_2026_11_06_REV2,
+    )
+    .expect("REV 2 reference");
+    let value = |section: Section, refdes: &str| {
+        rev2.iter()
+            .find(|p| p.section == section && p.refdes == refdes)
+            .map(|p| match p.kind {
+                Kind::R(v) => v,
+                ref k => panic!("{refdes}: {k:?}"),
+            })
+            .expect(refdes)
+    };
+    // D97: the cutoff sums fitted to the REV 2 dial; the early VCA unless the VCA switch says otherwise.
+    assert_eq!(value(Section::HighPass, "RCUT_SUM"), 220e3);
+    assert_eq!(value(Section::LowPass, "RCUT_SUM"), 240e3);
+    assert!(rev2.iter().any(|p| p.refdes == "Q19"));
+    let later = circuit::parts_with(
+        &[Section::VcaOutput],
+        &Panel::default(),
+        &Trims::FACTORY,
+        Build {
+            vca: Vca::Klm307,
+            ..Build::DRAWING
+        },
+    )
+    .expect("KLM-307 VCA");
+    assert!(later.iter().all(|p| p.refdes != "Q19"));
+    for refdes in [
+        "Q3",
+        "Q4",
+        "R38",
+        "R39",
+        "R41",
+        "R42.KLM307",
+        "R44",
+        "R47.KLM307",
+        "D15",
+        "R42",
+        "R47",
+    ] {
+        assert_eq!(
+            later.iter().filter(|p| p.refdes == refdes).count(),
+            1,
+            "{refdes}"
+        );
+    }
+    // The KLM-128 loads are the same parts behind either VCA.
+    let early = circuit::parts_with(
+        &[Section::VcaOutput],
+        &Panel::default(),
+        &Trims::FACTORY,
+        Build::DRAWING,
+    )
+    .expect("early VCA");
+    let load = |parts: &[ms20_circuit::part::Part]| -> Vec<_> {
+        parts
+            .iter()
+            .filter(|p| p.board == Board::Klm128)
+            .cloned()
+            .collect()
+    };
+    assert_eq!(load(&early), load(&later));
+    assert_eq!(
+        (
+            Trims::REFERENCE_2026_11_06.klm307_hp_peak,
+            Trims::REFERENCE_2026_11_06.klm307_lp_peak
+        ),
+        (0.3, 0.4)
+    );
+}

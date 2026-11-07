@@ -28,7 +28,7 @@ def response(p):
 
 
 take = {(t['kind'], t['mark']): t for t in FILT['takes'] if t['filter_type'] == 'REV 2' and t['peak'] == 7}
-opens = {d: response(RUNS / f'open-d{d}.csv') for d in ('1', '0.01')}
+opens = {d: response(RUNS / f'open-d{d}.csv') for d in ('1', '0.01') if (RUNS / f'open-d{d}.csv').exists()}
 out = []
 for p in sorted(RUNS.glob('*-vr*-d*.csv')):
     m = re.fullmatch(r'(lp|hp)(\d+)-vr([0-9.]+)-d([0-9.]+)', p.stem)
