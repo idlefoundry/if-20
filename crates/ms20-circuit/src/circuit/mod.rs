@@ -23,11 +23,13 @@ use crate::{
     Panel, Trims,
     part::{Part, Section},
 };
+use serde::{Deserialize, Serialize};
 
 /// The cutoff knob's summing resistor in each filter (R91 high-pass, R129 low-pass).
 /// The drawing prints 470 kΩ; D86 fits 430 kΩ to the hardware reference's steeper dial.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum CutoffSum {
+    #[default]
     Drawing,
     Reference20261106,
 }
@@ -40,8 +42,9 @@ impl CutoffSum {
     }
 }
 
-/// Recorded departures from the drawing. `DRAWING` is the transcription (D79's benchmark).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Recorded departures from the drawing. `DRAWING` is the transcription (D79's benchmark) and the
+/// default.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Build {
     pub cutoff_sum: CutoffSum,
 }

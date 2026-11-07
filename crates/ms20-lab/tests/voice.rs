@@ -446,3 +446,56 @@ fn periodic_pitch_recovers_a_complex_wave_with_extra_mean_crossings() {
     bad[30] = f32::NAN;
     assert!(audio::periodic_pitch(&bad, 0., 0.25).is_err());
 }
+
+#[test]
+fn voice_builds_the_calibrated_filters_only_when_asked() {
+    use ms20_circuit::{Trims, circuit::Build};
+    let drawing = voice::deck(&voice::Setup::default()).expect("drawing");
+    let explicit = voice::deck(&voice::Setup {
+        build: Build::DRAWING,
+        ..Default::default()
+    })
+    .expect("explicit drawing");
+    assert_eq!(drawing, explicit);
+    let changed = |deck: &str| -> Vec<String> {
+        let other: Vec<_> = drawing.lines().collect();
+        let lines: Vec<_> = deck.lines().collect();
+        assert_eq!(lines.len(), other.len());
+        lines
+            .iter()
+            .zip(&other)
+            .filter(|(a, b)| a != b)
+            .map(|(a, _)| a.to_string())
+            .collect()
+    };
+    // D87: R91 and R129 at 430 kΩ and nothing else, until the calibrated trims are paired.
+    let resistors = voice::deck(&voice::Setup {
+        build: Build::REFERENCE_2026_11_06,
+        ..Default::default()
+    })
+    .expect("calibrated resistors");
+    let lines = changed(&resistors);
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    for (name, line) in ["r_hp_r91 ", "r_lp_r129 "].iter().zip(&lines) {
+        assert!(line.starts_with(name) && line.contains(" 4.3e5 "), "{line}");
+    }
+    let calibrated = voice::deck(&voice::Setup {
+        build: Build::REFERENCE_2026_11_06,
+        trims: Trims::REFERENCE_2026_11_06,
+        ..Default::default()
+    })
+    .expect("calibrated");
+    let lines = changed(&calibrated);
+    assert!(
+        lines
+            .iter()
+            .all(|l| l.starts_with("r_hp_") || l.starts_with("r_lp_")),
+        "{lines:?}"
+    );
+    assert_eq!(lines.len(), 6, "{lines:?}");
+    // Older saved setups have no build and read as the drawing.
+    let mut saved = serde_json::to_value(voice::Setup::default()).expect("json");
+    saved.as_object_mut().expect("object").remove("build");
+    let read: voice::Setup = serde_json::from_value(saved).expect("old setup");
+    assert_eq!(read.build, Build::DRAWING);
+}

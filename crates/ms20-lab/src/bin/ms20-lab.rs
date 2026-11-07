@@ -1,6 +1,6 @@
 use ms20_circuit::circuit::power::{C23, parts};
 use ms20_circuit::{Panel, Trims, circuit, part::Section};
-use ms20_lab::{esp, netlist, power};
+use ms20_lab::{esp, netlist, power, voice};
 use std::path::PathBuf;
 
 fn main() {
@@ -67,6 +67,16 @@ fn execute() -> Result<(), String> {
             );
         }
         ["power-netlist"] => print!("{}", power::netlist(power::Setup::default())?),
+        // The plain voice's default note; --reference builds D87's calibrated filters.
+        ["voice-netlist"] => print!("{}", voice::deck(&voice::Setup::default())?),
+        ["voice-netlist", "--reference"] => print!(
+            "{}",
+            voice::deck(&voice::Setup {
+                build: circuit::Build::REFERENCE_2026_11_06,
+                trims: Trims::REFERENCE_2026_11_06,
+                ..Default::default()
+            })?
+        ),
         ["note-prefix", out] => ms20_lab::note::prefix(std::path::Path::new(out))?,
         ["note", out] => ms20_lab::note::execute(std::path::Path::new(out))?,
         ["note-preview", out] => ms20_lab::note::execute_preview(std::path::Path::new(out))?,

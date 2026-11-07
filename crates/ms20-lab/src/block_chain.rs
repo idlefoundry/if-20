@@ -184,10 +184,12 @@ pub fn base_current_conductance(setup: &voice::Setup) -> Result<f64, String> {
 }
 
 fn selected(setup: &voice::Setup, section: Section, ids: &[&str]) -> Result<Vec<Part>, String> {
-    Ok(circuit::section(section, &setup.panel, &setup.trims)?
-        .into_iter()
-        .filter(|p| ids.contains(&p.refdes.as_str()) && p.instance.is_empty())
-        .collect())
+    Ok(
+        circuit::section_with(section, &setup.panel, &setup.trims, setup.build)?
+            .into_iter()
+            .filter(|p| ids.contains(&p.refdes.as_str()) && p.instance.is_empty())
+            .collect(),
+    )
 }
 /// Drawn passive networks and the derived linear base-current load. Local
 /// native input-stage comparisons are documented in docs/circuit/block-chain.md.
@@ -297,10 +299,11 @@ pub fn loads_with_stage(
             }
             // Q19's base is omitted; this retains the passive path to ground.
             if stage == Some(InputStage::VcaControl) {
-                parts.extend(circuit::section(
+                parts.extend(circuit::section_with(
                     Section::VcaOutput,
                     &setup.panel,
                     &setup.trims,
+                    setup.build,
                 )?);
             } else {
                 parts.extend(selected(setup, Section::VcaOutput, &["R125", "R122"])?);
@@ -308,10 +311,11 @@ pub fn loads_with_stage(
         }
         Group::Oscillators => {
             if stage == Some(InputStage::Mixer) {
-                parts.extend(circuit::section(
+                parts.extend(circuit::section_with(
                     Section::HighPass,
                     &setup.panel,
                     &setup.trims,
+                    setup.build,
                 )?);
             } else {
                 parts.extend(selected(setup, Section::HighPass, &["R100", "R104"])?);
@@ -319,10 +323,11 @@ pub fn loads_with_stage(
         }
         Group::Filters => {
             if stage == Some(InputStage::VcaSignal) {
-                parts.extend(circuit::section(
+                parts.extend(circuit::section_with(
                     Section::VcaOutput,
                     &setup.panel,
                     &setup.trims,
+                    setup.build,
                 )?);
             } else {
                 parts.extend(selected(setup, Section::VcaOutput, &["R123", "R121"])?);
@@ -551,7 +556,7 @@ pub fn deck_with(
         writeln!(s, "v_rail_{rail} {rail} 0 {volts}").expect("string");
     }
     for &section in group.sections() {
-        let mut parts = circuit::section(section, &setup.panel, &setup.trims)?;
+        let mut parts = circuit::section_with(section, &setup.panel, &setup.trims, setup.build)?;
         if section == Section::Keyboard && setup.key != 24 {
             parts = circuit::keyboard::parts_for_keys(
                 &setup.panel,

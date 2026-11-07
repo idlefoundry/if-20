@@ -107,6 +107,11 @@ pub struct Setup {
     pub key_duration_seconds: f64,
     /// D23: no kick unless the released-key startup leaves this VCO at equilibrium.
     pub vco_kick_seconds: [Option<f64>; 2],
+    /// Recorded departures from the drawing (D87): `Build::DRAWING`, the default, or
+    /// `Build::REFERENCE_2026_11_06` with `Trims::REFERENCE_2026_11_06` for the filters calibrated
+    /// to the hardware reference. Absent from older saved setups, which read as the drawing.
+    #[serde(default)]
+    pub build: circuit::Build,
 }
 impl Default for Setup {
     fn default() -> Self {
@@ -123,6 +128,7 @@ impl Default for Setup {
             key_on_seconds: PREVIOUS_NOTE_RELEASED + 0.05,
             key_duration_seconds: 0.5,
             vco_kick_seconds: [None, None],
+            build: circuit::Build::DRAWING,
         }
     }
 }
@@ -170,7 +176,7 @@ pub fn deck_with_cables(setup: &Setup, duration: f64, cables: &[Cable]) -> Resul
             }
             parts
         } else {
-            circuit::section(section, &setup.panel, &setup.trims)?
+            circuit::section_with(section, &setup.panel, &setup.trims, setup.build)?
         };
         parts.retain(|p| !patches::opened_normal(cables, section, &p.refdes));
         s.push_str(&netlist::elements(&parts)?);

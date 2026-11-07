@@ -104,6 +104,7 @@ fn setup(p: &Panel, trims: &Trims, key: usize) -> voice::Setup {
         key_on_seconds: key_on_seconds(p),
         key_duration_seconds: 10.0,
         vco_kick_seconds: [None, None],
+        build: ms20_circuit::circuit::Build::DRAWING,
     }
 }
 
