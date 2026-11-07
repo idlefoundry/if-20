@@ -7,13 +7,20 @@
 //!
 //! Each argument is the pot's electrical fraction, 0 to 1 (the panel's marks 0 to 10 over ten);
 //! VR7 and VR8, the cutoff trims, default to their factory positions (`Trims::FACTORY`).
-use ms20_circuit::{Panel, Trims, part::Section};
+//! A leading `--reference` builds D86's calibration instead: `Trims::REFERENCE_2026_11_06` and
+//! R91 and R129 at 430 kΩ (`Build::REFERENCE_2026_11_06`); VR7 and VR8 still override the trims.
+use ms20_circuit::{Panel, Trims, circuit::Build, part::Section};
 
 fn main() -> Result<(), String> {
-    let a: Vec<String> = std::env::args().skip(1).collect();
+    let mut a: Vec<String> = std::env::args().skip(1).collect();
+    let reference = a.first().is_some_and(|x| x == "--reference");
+    if reference {
+        a.remove(0);
+    }
     if a.len() != 5 && a.len() != 7 {
         return Err(
-            "usage: filter_ac HP_CUTOFF HP_PEAK LP_CUTOFF LP_PEAK OUT.csv [VR7 VR8]".into(),
+            "usage: filter_ac [--reference] HP_CUTOFF HP_PEAK LP_CUTOFF LP_PEAK OUT.csv [VR7 VR8]"
+                .into(),
         );
     }
     let f = |i: usize| -> Result<f64, String> {
@@ -30,16 +37,21 @@ fn main() -> Result<(), String> {
     panel.high_pass.peak = f(1)?;
     panel.low_pass.cutoff = f(2)?;
     panel.low_pass.peak = f(3)?;
-    let mut trims = Trims::FACTORY;
+    let (mut trims, build) = if reference {
+        (Trims::REFERENCE_2026_11_06, Build::REFERENCE_2026_11_06)
+    } else {
+        (Trims::FACTORY, Build::DRAWING)
+    };
     if a.len() == 7 {
         trims.high_pass_cutoff = f(5)?;
         trims.low_pass_cutoff = f(6)?;
     }
-    let deck = ms20_lab::filters::deck(
+    let deck = ms20_lab::filters::deck_with(
         &[Section::HighPass, Section::LowPass],
         false,
         &panel,
         &trims,
+        build,
     )?;
     let source = "v_fixture_high_pass mixed 0 SIN(0 .001 500)";
     if !deck.contains(source) {

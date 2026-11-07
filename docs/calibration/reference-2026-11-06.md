@@ -115,7 +115,12 @@ mark. They fit equally; only a measurement of the knob (photographs of its marks
 the CUTOFF jack's voltage at each mark) separates them. Nor can a hand-set mark be trusted to better
 than about a tenth of a mark, which here is about 150 cents; the 36 and 80 cents left are within that.
 
-### Proposed (needs the owner)
+### Proposed, and applied
+
+**Applied (D87, owner, 2026-11-07):** item 1 with the resistors. R91 and R129 at 430 kΩ and VR7 0.4115,
+VR8 0.4491 are `circuit::Build::REFERENCE_2026_11_06` with `Trims::REFERENCE_2026_11_06`, beside the drawing
+(still the default). Sweep them with `filter_ac --reference`; `run_ac2.sh`'s sed edit is no longer needed for
+430 kΩ.
 
 1. **Calibrate the filters' cutoff to the reference**: VR8 0.4491 and VR7 0.4115 as calibrated trims
    beside `Trims::FACTORY` (which stays, with the service manual's checks), and the knob's extra range

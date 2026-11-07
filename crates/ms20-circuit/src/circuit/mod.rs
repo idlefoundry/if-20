@@ -24,7 +24,46 @@ use crate::{
     part::{Part, Section},
 };
 
+/// The cutoff knob's summing resistor in each filter (R91 high-pass, R129 low-pass).
+/// The drawing prints 470 kΩ; D86 fits 430 kΩ to the hardware reference's steeper dial.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CutoffSum {
+    Drawing,
+    Reference20261106,
+}
+impl CutoffSum {
+    pub fn ohms(self) -> f64 {
+        match self {
+            Self::Drawing => 470000.0,
+            Self::Reference20261106 => 430000.0,
+        }
+    }
+}
+
+/// Recorded departures from the drawing. `DRAWING` is the transcription (D79's benchmark).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Build {
+    pub cutoff_sum: CutoffSum,
+}
+impl Build {
+    pub const DRAWING: Self = Self {
+        cutoff_sum: CutoffSum::Drawing,
+    };
+    /// D86: the hardware reference of 2026-11-06; pair with `Trims::REFERENCE_2026_11_06`.
+    pub const REFERENCE_2026_11_06: Self = Self {
+        cutoff_sum: CutoffSum::Reference20261106,
+    };
+}
+
 pub fn section(section: Section, panel: &Panel, trims: &Trims) -> Result<Vec<Part>, String> {
+    section_with(section, panel, trims, Build::DRAWING)
+}
+pub fn section_with(
+    section: Section,
+    panel: &Panel,
+    trims: &Trims,
+    build: Build,
+) -> Result<Vec<Part>, String> {
     match section {
         Section::Power => Ok(power::parts(power::C23::Drawing)),
         Section::Keyboard => Ok(keyboard::parts(panel, trims)),
@@ -33,8 +72,8 @@ pub fn section(section: Section, panel: &Panel, trims: &Trims) -> Result<Vec<Par
         Section::Ring => Ok(ring::parts()),
         Section::Mixer => Ok(mixer::parts(panel)),
         Section::TotalModulation => Ok(total::parts(panel)),
-        Section::HighPass => Ok(hp::parts(panel, trims)),
-        Section::LowPass => Ok(lp::parts(panel, trims)),
+        Section::HighPass => Ok(hp::parts(panel, trims, build.cutoff_sum)),
+        Section::LowPass => Ok(lp::parts(panel, trims, build.cutoff_sum)),
         Section::VcaOutput => Ok(vca::parts(panel)),
         Section::Eg1 => Ok(eg1::parts(panel)),
         Section::Eg2 => Ok(eg2::parts(panel)),
@@ -47,12 +86,20 @@ pub fn section(section: Section, panel: &Panel, trims: &Trims) -> Result<Vec<Par
     }
 }
 pub fn parts(sections: &[Section], panel: &Panel, trims: &Trims) -> Result<Vec<Part>, String> {
+    parts_with(sections, panel, trims, Build::DRAWING)
+}
+pub fn parts_with(
+    sections: &[Section],
+    panel: &Panel,
+    trims: &Trims,
+    build: Build,
+) -> Result<Vec<Part>, String> {
     let mut result = Vec::new();
     for (i, &s) in sections.iter().enumerate() {
         if sections[..i].contains(&s) {
             return Err(format!("duplicate section {}", s.id()));
         }
-        result.extend(section(s, panel, trims)?);
+        result.extend(section_with(s, panel, trims, build)?);
     }
     Ok(result)
 }

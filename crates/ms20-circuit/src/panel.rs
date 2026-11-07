@@ -151,6 +151,15 @@ impl Trims {
         ..Self::MIDPOINT
     };
 
+    /// D86: the cutoff trims fitted to the hardware reference of 2026-11-06 (REV 1 filters'
+    /// PEAK 7 resonances at marks 5 to 8), with R91 and R129 at 430 kΩ
+    /// (`circuit::Build::REFERENCE_2026_11_06`). Other trims as `FACTORY`.
+    pub const REFERENCE_2026_11_06: Self = Self {
+        high_pass_cutoff: 0.4115,
+        low_pass_cutoff: 0.4491,
+        ..Self::FACTORY
+    };
+
     /// The unadjusted instrument, and the starting point for re-derivation.
     pub const MIDPOINT: Self = Self {
         keyboard_ratio: 0.5,

@@ -21,6 +21,22 @@ pub fn deck(
     panel: &Panel,
     trims: &Trims,
 ) -> Result<String, String> {
+    deck_with(
+        sections,
+        joined_pitch,
+        panel,
+        trims,
+        circuit::Build::DRAWING,
+    )
+}
+/// As `deck`, with the filters built to `build` (D86); the joined pitch side stays drawn.
+pub fn deck_with(
+    sections: &[Section],
+    joined_pitch: bool,
+    panel: &Panel,
+    trims: &Trims,
+    build: circuit::Build,
+) -> Result<String, String> {
     if sections.is_empty() || sections.iter().any(|s| !SECTIONS.contains(s)) {
         return Err("filter-side bench needs its named sections".into());
     }
@@ -60,8 +76,8 @@ pub fn deck(
         }
         isolated
     };
-    s.push_str(&netlist::elements(&circuit::parts(
-        sections, panel, trims,
+    s.push_str(&netlist::elements(&circuit::parts_with(
+        sections, panel, trims, build,
     )?)?);
     if has(Section::LowPass) && !has(Section::HighPass) {
         s.push_str(&netlist::elements(&circuit::hp::rail_parts())?);

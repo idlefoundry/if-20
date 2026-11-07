@@ -15,7 +15,7 @@ pub fn rail_parts() -> Vec<Part> {
     p.finish()
 }
 
-pub fn parts(panel: &Panel, trims: &Trims) -> Vec<Part> {
+pub fn parts(panel: &Panel, trims: &Trims, cutoff_sum: super::CutoffSum) -> Vec<Part> {
     let mut p = Parts::new(Section::HighPass);
     p.block("high-pass core and peak feedback");
     p.r("R105", 15000.0, "@filter_negative", "p2");
@@ -87,7 +87,7 @@ pub fn parts(panel: &Panel, trims: &Trims) -> Vec<Part> {
         "cutoff_wiper",
         "@vn",
     );
-    p.r("R91", 470000.0, "cutoff_wiper", "sum");
+    p.r("R91", cutoff_sum.ohms(), "cutoff_wiper", "sum");
     p.trim(
         "VR7",
         100000.0,
