@@ -1,0 +1,157 @@
+{
+  "passes": true,
+  "start_guard": {
+    "Ok": {
+      "control": {
+        "eg1": {
+          "condition_met_at_seconds": 0.06272263096589323,
+          "outputs": {
+            "eg1_negative": {
+              "released_plateau_volts": -7.499628989007134,
+              "excursion_volts": 7.499633555898492,
+              "settling_tolerance_volts": 0.007499633555898492,
+              "settled_at_seconds": 0.05268063096589319,
+              "condition_met_at_seconds": 0.06268063096589319,
+              "confirmation_window_seconds": 0.01
+            },
+            "eg1_reverse": {
+              "released_plateau_volts": 4.999801998579872,
+              "excursion_volts": 4.999802002297902,
+              "settling_tolerance_volts": 0.0049998020022979026,
+              "settled_at_seconds": 0.05268063096589319,
+              "condition_met_at_seconds": 0.06268063096589319,
+              "confirmation_window_seconds": 0.01
+            },
+            "eg1_vco": {
+              "released_plateau_volts": -4.9666417474520435,
+              "excursion_volts": 4.966644771896539,
+              "settling_tolerance_volts": 0.004966644771896539,
+              "settled_at_seconds": 0.05268063096589319,
+              "condition_met_at_seconds": 0.06268063096589319,
+              "confirmation_window_seconds": 0.01
+            },
+            "eg1_j12": {
+              "released_plateau_volts": 0.00024734066191542164,
+              "excursion_volts": 4.999755703932323,
+              "settling_tolerance_volts": 0.004999755703932323,
+              "settled_at_seconds": 0.05268063096589319,
+              "condition_met_at_seconds": 0.06268063096589319,
+              "confirmation_window_seconds": 0.01
+            },
+            "eg1_mvca": {
+              "released_plateau_volts": 0.0002284454214945898,
+              "excursion_volts": 4.649934103972755,
+              "settling_tolerance_volts": 0.0046499341039727545,
+              "settled_at_seconds": 0.05272263096589323,
+              "condition_met_at_seconds": 0.06272263096589323,
+              "confirmation_window_seconds": 0.01
+            }
+          }
+        },
+        "eg2": {
+          "condition_met_at_seconds": 0.05059049736249271,
+          "outputs": {
+            "eg2_vca": {
+              "released_plateau_volts": 1.739318140126881e-8,
+              "excursion_volts": 4.927543272900894,
+              "settling_tolerance_volts": 0.004927543272900894,
+              "settled_at_seconds": 0.040590497362492706,
+              "condition_met_at_seconds": 0.05059049736249271,
+              "confirmation_window_seconds": 0.01
+            },
+            "eg2_vcf": {
+              "released_plateau_volts": -4.83134260037679,
+              "excursion_volts": 4.8307300519962055,
+              "settling_tolerance_volts": 0.004830730051996206,
+              "settled_at_seconds": 0.040590497362492706,
+              "condition_met_at_seconds": 0.05059049736249271,
+              "confirmation_window_seconds": 0.01
+            },
+            "eg2_reverse": {
+              "released_plateau_volts": 4.927468798761851,
+              "excursion_volts": 4.927443987390069,
+              "settling_tolerance_volts": 0.004927443987390069,
+              "settled_at_seconds": 0.040590497362492706,
+              "condition_met_at_seconds": 0.05059049736249271,
+              "confirmation_window_seconds": 0.01
+            }
+          }
+        }
+      },
+      "held_storage_volts": 4.194540852967872,
+      "held_keyboard_volts": 4.191584238235036
+    }
+  },
+  "time_steps": {
+    "saved_points": 154226,
+    "saved_steps": 154225,
+    "reached_seconds": 0.3,
+    "smallest_steps": [
+      {
+        "step_seconds": 5.1848206283899856e-11,
+        "at_seconds": 0.07001900011209983
+      },
+      {
+        "step_seconds": 5.4589555098516485e-11,
+        "at_seconds": 0.07001899999792441
+      },
+      {
+        "step_seconds": 5.662501023628863e-11,
+        "at_seconds": 0.07001900016394803
+      },
+      {
+        "step_seconds": 5.958586402066146e-11,
+        "at_seconds": 0.07001900005251396
+      },
+      {
+        "step_seconds": 9.170424142279643e-11,
+        "at_seconds": 0.07001900022057304
+      },
+      {
+        "step_seconds": 1.436909757845939e-10,
+        "at_seconds": 0.07001900031227729
+      },
+      {
+        "step_seconds": 1.8288191794280095e-10,
+        "at_seconds": 0.028291430875824697
+      },
+      {
+        "step_seconds": 2.0394719246752402e-10,
+        "at_seconds": 0.19830459328604702
+      },
+      {
+        "step_seconds": 2.043621938341289e-10,
+        "at_seconds": 0.1983045934899942
+      },
+      {
+        "step_seconds": 2.0439530623583835e-10,
+        "at_seconds": 0.19830459308165171
+      }
+    ],
+    "median_seconds": 2.000000000002e-6,
+    "maximum_seconds": 2.000000000002e-6
+  },
+  "initial_volts": {
+    "time": 0.0,
+    "v(eg1_j12)": 5.000003044516096,
+    "v(eg1_mvca)": 4.650162549330259,
+    "v(eg1_negative)": 4.566774144888752e-6,
+    "v(eg1_reverse)": -3.59973859424047e-9,
+    "v(eg1_vco)": 3.0243668709382937e-6,
+    "v(eg2_reverse)": 0.000024811372889284354,
+    "v(eg2_vca)": 4.927543290291992,
+    "v(eg2_vcf)": -0.0006125483816653819,
+    "v(exp_control)": -0.00001005947819637969,
+    "v(key_pressed)": 5.0,
+    "v(keyboard_cv)": 4.191584238234961,
+    "v(keyboard_key_hold_gate)": 4.194395512823685,
+    "v(keyboard_key_storage)": 4.194540852967798,
+    "v(mg_pulse)": 1.0816152571431362e-8,
+    "v(mg_triangle)": -0.0011470415616288618,
+    "v(raw)": 18.0,
+    "v(to_vcf)": -0.0005470288869978418,
+    "v(vco1_cv)": 4.191581143679853,
+    "v(vn)": -15.0,
+    "v(vp)": 15.0
+  }
+}

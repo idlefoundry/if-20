@@ -1,0 +1,9 @@
+{
+ "machine": "omarchy",
+ "case": "split-L3",
+ "status": "completed",
+ "executable_deck_sha256": "6f6d599a5871664e9bd86e3e609b767974fc1b038659bb6c78893c48c85fc22f",
+ "log_sha256": "e61b137c7ceaa3a72848873f3a2e5f8c1f859b1c3c2fc66db751e2238b602855",
+ "raw_sha256": "48415c8454ac7f9b6d6b619b387776173432e78539272cda39e09d0c81b67463",
+ "note": "written by the EG2 junction task (D99) after scripts/ngspice.sh -b circuit.cir"
+}

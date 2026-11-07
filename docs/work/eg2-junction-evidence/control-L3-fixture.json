@@ -1,0 +1,166 @@
+{
+  "machine": "omarchy",
+  "ngspice": "ngspice-47",
+  "group": "Control",
+  "joined": false,
+  "whole_voice": false,
+  "setup": {
+    "panel": {
+      "portamento": 0.0,
+      "master_tune": 0.5,
+      "interval": 0.5,
+      "range_one": 2,
+      "range_two": 4,
+      "waveform_one": "Saw",
+      "waveform_two": "Saw",
+      "pulse_width": 0.0,
+      "mixer_one": 1.0,
+      "mixer_two": 0.0,
+      "pitch_mg_depth": 0.0,
+      "pitch_eg_depth": 0.0,
+      "high_pass": {
+        "cutoff": 0.0,
+        "peak": 0.0,
+        "eg_depth": 0.0,
+        "modulation_depth": 0.0
+      },
+      "low_pass": {
+        "cutoff": 1.0,
+        "peak": 0.0,
+        "eg_depth": 0.0,
+        "modulation_depth": 0.0
+      },
+      "eg1": {
+        "delay": 0.0,
+        "attack": 0.0,
+        "release": 0.0
+      },
+      "eg2": {
+        "hold": 0.0,
+        "attack": 0.0,
+        "decay": 0.0,
+        "sustain": 1.0,
+        "release": 0.0
+      },
+      "mg_rate": 0.5,
+      "mg_shape": 0.5,
+      "volume": 0.1,
+      "wheel": 0.5,
+      "button_pressed": false,
+      "esp_gain": 0.5,
+      "esp_low_cut": 0.5,
+      "esp_high_cut": 0.5,
+      "esp_cv_adjust": 0.5,
+      "esp_threshold": 0.5
+    },
+    "trims": {
+      "keyboard_ratio": 0.5,
+      "keyboard_null": 0.482733340726496,
+      "one_pitch": 0.16177672336273563,
+      "one_null": 0.03423242149996813,
+      "two_pitch": 0.045931389071339764,
+      "two_null": 0.0853540621061285,
+      "high_pass_cutoff": 0.37928061707257466,
+      "low_pass_cutoff": 0.38037253712937785,
+      "eg1_null": 0.5,
+      "sample_hold_null": 0.5,
+      "modulation_vca": 0.5,
+      "noise": 0.5,
+      "esp_null": 0.5,
+      "esp_frequency": 0.5,
+      "klm307_hp_peak": 0.5,
+      "klm307_lp_peak": 0.5,
+      "klm307_hp_cutoff": 0.5,
+      "klm307_lp_cutoff": 0.5
+    },
+    "key": 24,
+    "key_on_seconds": 0.070014,
+    "key_duration_seconds": 0.12,
+    "vco_kick_seconds": [
+      null,
+      null
+    ],
+    "build": {
+      "cutoff_sum": "Drawing",
+      "vco2_pulse": "Drawing",
+      "vco2_saw": "Drawing",
+      "filters": "Korg35",
+      "klm307_cutoff_sum": "Drawing",
+      "vca": "Early"
+    }
+  },
+  "solver": {
+    "method": "Gear",
+    "reltol": 0.0001,
+    "trtol": 1.0,
+    "maximum_step_seconds": 2e-6
+  },
+  "duration_seconds": 0.3,
+  "maximum_step_seconds": 2e-6,
+  "saved_nodes": [
+    "eg1_j12",
+    "eg1_mvca",
+    "eg1_negative",
+    "eg1_reverse",
+    "eg1_vco",
+    "eg2_reverse",
+    "eg2_vca",
+    "eg2_vcf",
+    "exp_control",
+    "key_pressed",
+    "keyboard_cv",
+    "keyboard_key_hold_gate",
+    "keyboard_key_storage",
+    "mg_pulse",
+    "mg_triangle",
+    "raw",
+    "to_vcf",
+    "vco1_cv",
+    "vn",
+    "vp"
+  ],
+  "saved_variables": 21,
+  "executable_deck_sha256": "529ec0b17ca4230e7c52453e1933a7bf242cd9c8ecf47d35ec76cf973a6aad2c",
+  "sources": [],
+  "inventory": [
+    {
+      "section": "keyboard",
+      "typed_parts": 112,
+      "elements_sha256": "e65d8fc98a761cdf657713d51b385bdec904fc7724b3f45f02d47736b553c117"
+    },
+    {
+      "section": "total",
+      "typed_parts": 16,
+      "elements_sha256": "34e5d4bda6d6c6d0bc6d03a5fab98979691a08c1832a7194942f60ab566b52ee"
+    },
+    {
+      "section": "mg",
+      "typed_parts": 21,
+      "elements_sha256": "ab64aa9a7d2f1f3e36a88e9599b58974554099020aaa05ce42cf170d84c67660"
+    },
+    {
+      "section": "eg1",
+      "typed_parts": 32,
+      "elements_sha256": "614c7620d87d24482a410394a56dd76c8d42f01872f7dfa4c0d3a83fe72f7f1f"
+    },
+    {
+      "section": "eg2",
+      "typed_parts": 56,
+      "elements_sha256": "fc2f7f3a5eefae062eb17f37ca2aaea274a30d9ff8510bd106f281d2ed809046"
+    },
+    {
+      "section": "mvca",
+      "typed_parts": 17,
+      "elements_sha256": "0c77867bef6192c223d8015ff427429e2ba21710628bf581253cd42a9bde6ad6"
+    }
+  ],
+  "external_control_loads_sha256": "0b5bee36b30bf65116e30984abc7e204314d9d50369baba316661744e4506d99",
+  "mixer_load_sha256": "56caeca7479c2abd851823279a9f5f8328b8fef6c18f057882b5bf4c3cd997f1",
+  "source_commit": "7c34482d03d3c78cbfbac21b6ec97802c87de622-dirty-d99",
+  "control_hz": 100000.0,
+  "control_offset_seconds": 2.5e-7,
+  "has_audio_and_control": false,
+  "spec": {
+    "start_guard_required": true
+  }
+}

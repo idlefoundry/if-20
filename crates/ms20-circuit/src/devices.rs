@@ -498,6 +498,10 @@ pub struct Cmos {
     pub cout: f64,
     /// Input-protection series resistance, ohm (4007 sheet figure 1).
     pub protection_r: f64,
+    /// Zero-bias capacitance of each drain or source pad's junction to a rail, F (the 4007's channel
+    /// pads: their diffusions' junctions to the substrate and well, D99). The input pins' protection
+    /// diodes keep none: `cin` already holds the input capacitance.
+    pub junction_c: f64,
 }
 /// CD4007UB proxy for MC14007. Six MOS devices with the sheet's package topology.
 pub const CD4007: Cmos = Cmos {
@@ -509,11 +513,16 @@ pub const CD4007: Cmos = Cmos {
     cin: 10e-12,
     cout: 3e-12,
     protection_r: 1e3,
+    // D99: MC14007UB/D page 3, Cin 5.0 pF typical (7.5 maximum) for a pad of gate and two junctions,
+    // taken as two equal junctions; a pad's junctions were zero, which left IC22's pins 5 and 9
+    // without charge when both channels cut off (D72) and stopped the joined L3 run (D62, D68).
+    junction_c: 2.5e-12,
 };
 /// CD4069UB proxy for MC14069B.
 pub const CD4069: Cmos = Cmos {
     name: "CD4069",
     kind: CmosKind::Inverter,
+    junction_c: 0.0,
     ..CD4007
 };
 /// CD4011B proxy for uPD4011C; 5 pF typical input capacitance, 7.5 pF maximum.
@@ -521,6 +530,7 @@ pub const CD4011: Cmos = Cmos {
     name: "CD4011",
     kind: CmosKind::Nand,
     cin: 5e-12,
+    junction_c: 0.0,
     ..CD4007
 };
 pub const CMOS: &[&Cmos] = &[&CD4007, &CD4011, &CD4069];

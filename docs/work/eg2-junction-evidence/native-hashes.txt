@@ -1,0 +1,9 @@
+529ec0b17ca4230e7c52453e1933a7bf242cd9c8ecf47d35ec76cf973a6aad2c  ~/.cache/k2b-work/eg2fix/final/chain/cache/control-L3/circuit.cir
+0816db4250529bd546443fb8f2ec06234728c46b56124300f2f8ca1ea2d859d9  ~/.cache/k2b-work/eg2fix/final/chain/cache/joined-L3/circuit.cir
+6f6d599a5871664e9bd86e3e609b767974fc1b038659bb6c78893c48c85fc22f  ~/.cache/k2b-work/eg2fix/final/chain/cache/split-L3/circuit.cir
+9a20db6f019561cb4421364bdc123a3111db69986516fe49f006bcf4b7732bc0  ~/.cache/k2b-work/eg2fix/final/chain/cache/control-L3/ngspice.log
+bcc5113437d055ee5167a2e483573d0aa7723fea5af0f539d66e23e1f4c81d32  ~/.cache/k2b-work/eg2fix/final/chain/cache/joined-L3/ngspice.log
+e61b137c7ceaa3a72848873f3a2e5f8c1f859b1c3c2fc66db751e2238b602855  ~/.cache/k2b-work/eg2fix/final/chain/cache/split-L3/ngspice.log
+1784f76fdd239cd0c8ddebc93a926f0554ec54d6689dabf1213563bf2b3606e5  ~/.cache/k2b-work/eg2fix/final/chain/cache/control-L3/plot0.raw
+e7380f22babca73d50508311e8c8b4a4b022be3ca78ac63fd01b2a961fb26c06  ~/.cache/k2b-work/eg2fix/final/chain/cache/joined-L3/plot0.raw
+48415c8454ac7f9b6d6b619b387776173432e78539272cda39e09d0c81b67463  ~/.cache/k2b-work/eg2fix/final/chain/cache/split-L3/plot0.raw

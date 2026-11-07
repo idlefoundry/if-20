@@ -61,7 +61,8 @@ fn all_sections_outside_korg35_chips_keep_byte_identical_netlists() {
     }
     assert_eq!(affected, 10, "five transistors in each of two chips");
     // The writer includes unused global models in every deck. Exclude only the three
-    // permitted definitions; every other byte, including inherited cards, stays fixed.
+    // permitted definitions and D99's CD4007 channel-pad junctions (a model of their own,
+    // sourced from the MC14007UB sheet); every other byte, including inherited cards, stays fixed.
     let library: String = models::library()
         .lines()
         .filter(|line| {
@@ -69,6 +70,8 @@ fn all_sections_outside_korg35_chips_keep_byte_identical_netlists() {
                 .iter()
                 .any(|name| line.starts_with(&format!(".model {name} ")))
         })
+        .filter(|line| !line.starts_with(".model CD4007_JUNCTION "))
+        .map(|line| line.replace(" CD4007_JUNCTION", " CD4007_PROTECT"))
         .map(|line| format!("{line}\n"))
         .collect();
     assert_eq!(
