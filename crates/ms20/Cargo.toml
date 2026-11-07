@@ -1,0 +1,19 @@
+[package]
+name = "ms20"
+description = "The MS-20's voice in real time: the transcription's typed parts run on plugin-kit's circuit engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ms20-circuit.workspace = true
+plugin-kit-circuit.workspace = true
+
+[dev-dependencies]
+ms20-lab = { path = "../ms20-lab" }
+plugin-kit-spice.workspace = true
+
+[lints]
+workspace = true

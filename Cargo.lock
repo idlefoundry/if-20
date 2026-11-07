@@ -147,6 +147,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
+name = "ms20"
+version = "0.1.0"
+dependencies = [
+ "ms20-circuit",
+ "ms20-lab",
+ "plugin-kit-circuit",
+ "plugin-kit-spice",
+]
+
+[[package]]
 name = "ms20-circuit"
 version = "0.1.0"
 dependencies = [
@@ -177,6 +187,15 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 name = "plugin-kit-analysis"
 version = "0.2.0"
 source = "git+https://github.com/idlefoundry/plugin-kit?rev=15e79be7117aa4a047205c07d2a3fed2344bc30e#15e79be7117aa4a047205c07d2a3fed2344bc30e"
+dependencies = [
+ "libm",
+ "serde",
+]
+
+[[package]]
+name = "plugin-kit-circuit"
+version = "0.3.1"
+source = "git+https://github.com/idlefoundry/plugin-kit?rev=38b686e7751e92436386b9d2d79347582e31f7c6#38b686e7751e92436386b9d2d79347582e31f7c6"
 dependencies = [
  "libm",
  "serde",

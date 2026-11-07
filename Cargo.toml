@@ -16,6 +16,10 @@ ms20-circuit = { path = "crates/ms20-circuit" }
 # made there, never here.
 plugin-kit-spice = { git = "https://github.com/idlefoundry/plugin-kit", rev = "15e79be7117aa4a047205c07d2a3fed2344bc30e" }
 plugin-kit-analysis = { git = "https://github.com/idlefoundry/plugin-kit", rev = "15e79be7117aa4a047205c07d2a3fed2344bc30e" }
+# The shared real-time circuit engine (K-CIRCUIT), at the commit of plugin-kit's pull request 23
+# (K-CIRCUIT-MS20: MOS transistors, JFET contacts, the op-amp's card constants, the junction
+# start) until it merges.
+plugin-kit-circuit = { git = "https://github.com/idlefoundry/plugin-kit", rev = "38b686e7751e92436386b9d2d79347582e31f7c6" }
 libm = "0.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
@@ -34,6 +38,9 @@ unwrap_used = "warn"
 # The lab resamples and filters seconds of 96 kHz audio and parses large rawfiles: unoptimised,
 # the tests take far longer than the simulations they check.
 [profile.dev.package.ms20-lab]
+opt-level = 3
+
+[profile.dev.package.plugin-kit-circuit]
 opt-level = 3
 
 [profile.dev.package.libm]
