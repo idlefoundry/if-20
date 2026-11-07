@@ -1,0 +1,267 @@
+{
+ "marks": [
+  {
+   "kind": "lp",
+   "mark": 0,
+   "REV 1": {
+    "peak7": null
+   },
+   "REV 2": {
+    "peak7": null
+   }
+  },
+  {
+   "kind": "lp",
+   "mark": 2,
+   "REV 1": {
+    "peak7": {
+     "hz": 259.8415109521376,
+     "height_db": -25.18094202947653,
+     "at_harmonic_hz": 259.8415109521376,
+     "edge": true
+    }
+   },
+   "REV 2": {
+    "peak7": null
+   }
+  },
+  {
+   "kind": "lp",
+   "mark": 4,
+   "REV 1": {
+    "peak7": {
+     "hz": 259.8415109521376,
+     "height_db": 8.143579652624087,
+     "at_harmonic_hz": 259.8415109521376,
+     "edge": true
+    }
+   },
+   "REV 2": {
+    "peak7": {
+     "hz": 259.8373475930936,
+     "height_db": 11.18324614277972,
+     "at_harmonic_hz": 259.8373475930936,
+     "edge": true
+    }
+   }
+  },
+  {
+   "kind": "lp",
+   "mark": 6,
+   "REV 1": {
+    "peak7": {
+     "hz": 1519.274764778067,
+     "height_db": 12.208079005559709,
+     "at_harmonic_hz": 1559.0490657128255,
+     "edge": false
+    }
+   },
+   "REV 2": {
+    "peak7": {
+     "hz": 1194.2587622453775,
+     "height_db": 11.525844852360901,
+     "at_harmonic_hz": 1299.1867379654682,
+     "edge": false
+    }
+   }
+  },
+  {
+   "kind": "lp",
+   "mark": 8,
+   "REV 1": {
+    "peak7": {
+     "hz": 8315.904473940212,
+     "height_db": 11.836506875125515,
+     "at_harmonic_hz": 8314.928350468403,
+     "edge": false
+    }
+   },
+   "REV 2": {
+    "peak7": {
+     "hz": 6182.903362095273,
+     "height_db": 14.978456795886022,
+     "at_harmonic_hz": 6236.096342234247,
+     "edge": false
+    }
+   }
+  },
+  {
+   "kind": "lp",
+   "mark": 10,
+   "REV 1": {
+    "peak7": {
+     "hz": 19747.954832362455,
+     "height_db": 11.841134452798093,
+     "at_harmonic_hz": 19747.954832362455,
+     "edge": true
+    }
+   },
+   "REV 2": {
+    "peak7": {
+     "hz": 15956.995444694787,
+     "height_db": 7.693598995018789,
+     "at_harmonic_hz": 15850.078203178711,
+     "edge": false
+    }
+   }
+  },
+  {
+   "kind": "hp",
+   "mark": 0,
+   "REV 1": {
+    "peak7": {
+     "hz": 15591.699133940521,
+     "height_db": 0.38053672275620115,
+     "at_harmonic_hz": 15590.490657128255,
+     "edge": false
+    }
+   },
+   "REV 2": {
+    "peak7": {
+     "hz": 259.8373475930936,
+     "height_db": 0.3396899059930434,
+     "at_harmonic_hz": 259.8373475930936,
+     "edge": true
+    }
+   }
+  },
+  {
+   "kind": "hp",
+   "mark": 2,
+   "REV 1": {
+    "peak7": {
+     "hz": 259.8415109521376,
+     "height_db": 0.8435471729040499,
+     "at_harmonic_hz": 259.8415109521376,
+     "edge": true
+    }
+   },
+   "REV 2": {
+    "peak7": {
+     "hz": 259.8373475930936,
+     "height_db": 0.8758708684133648,
+     "at_harmonic_hz": 259.8373475930936,
+     "edge": true
+    }
+   }
+  },
+  {
+   "kind": "hp",
+   "mark": 4,
+   "REV 1": {
+    "peak7": {
+     "hz": 259.8415109521376,
+     "height_db": 11.144156187915923,
+     "at_harmonic_hz": 259.8415109521376,
+     "edge": true
+    }
+   },
+   "REV 2": {
+    "peak7": {
+     "hz": 259.8373475930936,
+     "height_db": 15.397786562901835,
+     "at_harmonic_hz": 259.8373475930936,
+     "edge": true
+    }
+   }
+  },
+  {
+   "kind": "hp",
+   "mark": 6,
+   "REV 1": {
+    "peak7": {
+     "hz": 1304.6739992672026,
+     "height_db": 18.767726102532812,
+     "at_harmonic_hz": 1299.2075547606878,
+     "edge": false
+    }
+   },
+   "REV 2": {
+    "peak7": {
+     "hz": 1024.658035712417,
+     "height_db": 18.964248777344885,
+     "at_harmonic_hz": 1039.3493903723745,
+     "edge": false
+    }
+   }
+  },
+  {
+   "kind": "hp",
+   "mark": 8,
+   "REV 1": {
+    "peak7": {
+     "hz": 7768.023211325927,
+     "height_db": 10.233438036235682,
+     "at_harmonic_hz": 7795.245328564128,
+     "edge": false
+    }
+   },
+   "REV 2": {
+    "peak7": {
+     "hz": 5872.7558418827975,
+     "height_db": 16.902460599271077,
+     "at_harmonic_hz": 5976.258994641154,
+     "edge": false
+    }
+   }
+  },
+  {
+   "kind": "hp",
+   "mark": 10,
+   "REV 1": {
+    "peak7": {
+     "hz": 19747.954832362455,
+     "height_db": 3.7376409537385546,
+     "at_harmonic_hz": 19747.954832362455,
+     "edge": true
+    }
+   },
+   "REV 2": {
+    "peak7": {
+     "hz": 15457.947533949204,
+     "height_db": 12.642891103921308,
+     "at_harmonic_hz": 15330.403507992523,
+     "edge": false
+    }
+   }
+  }
+ ],
+ "cents_a_mark": [
+  {
+   "kind": "lp",
+   "rev": "REV 1",
+   "marks": [
+    6,
+    8
+   ],
+   "cents_a_mark": 1471.4942263566377
+  },
+  {
+   "kind": "lp",
+   "rev": "REV 2",
+   "marks": [
+    6,
+    8
+   ],
+   "cents_a_mark": 1423.3013968747784
+  },
+  {
+   "kind": "hp",
+   "rev": "REV 1",
+   "marks": [
+    6,
+    8
+   ],
+   "cents_a_mark": 1544.3148888262588
+  },
+  {
+   "kind": "hp",
+   "rev": "REV 2",
+   "marks": [
+    6,
+    8
+   ],
+   "cents_a_mark": 1511.337088369362
+  }
+ ]
+}

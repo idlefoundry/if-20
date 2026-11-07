@@ -2,8 +2,8 @@
 
 See `docs/calibration/reference-2026-11-06.md`. In order:
 
-1. `analyze_reference.py SESSION OUT`: the measurements, from the capture project (numpy, scipy; run on
-   the Mac, where they are installed: omarchy has neither, and no packages are added there).
+1. `analyze_reference.py SESSION OUT`: the measurements, from the capture project (numpy, scipy; on the
+   Mac or omarchy, which has both since 2026-11-07).
 2. `run_ac.sh` and `run_ac2.sh` (omarchy): one AC sweep of the drawn filters through
    `cargo run -p ms20-lab --example filter_ac` and `scripts/ngspice.sh`, into `/tmp/k2ac/runs*/`;
    `run_ac2.sh` also sets R91 and R129 in the printed deck. Each run's deck, log and CSV are kept.
@@ -14,3 +14,8 @@ See `docs/calibration/reference-2026-11-06.md`. In order:
 
 These are one night's working scripts, kept so the numbers can be reproduced; a lasting calibration
 tool belongs in the lab (`calibrate.rs`) once the owner has decided the adaptation.
+
+Added 2026-11-07 (the report's "Added 2026-11-07"): `drive_period.py`, `run_drive.sh` and
+`compare_drive.py` (the filters at the takes' drive, `examples/filter_drive.rs`); `run_eg2.sh`,
+`compare_eg2.py` and `compare_eg2_diag.py` (`examples/eg2_times.rs`); `compare_vco2.py`
+(`examples/vco2_wave.rs`). Their job lists are in `jobs/`.

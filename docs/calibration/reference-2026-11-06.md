@@ -135,17 +135,19 @@ VR8 0.4491 are `circuit::Build::REFERENCE_2026_11_06` with `Trims::REFERENCE_202
 ## Still differs
 
 - **Resonance height.** At PEAK 7 the reference's peak stands 10 to 19 dB above its open response; the
-  circuit's small-signal peak 21 to 25 dB. Part of this is the reference's filter saturating under a
-  full saw (its peak harmonic was as loud as the whole open note), which an AC sweep does not see;
-  part may be the PEAK pot's law (only marks 0 and 7 were taken). A transient render at the take's
-  drive, and PEAK at more marks, are needed before any change.
+  circuit's small-signal peak 21 to 25 dB. **Driven by the takes' signal (2026-11-07, below), the
+  calibrated circuit's peak falls to the reference's at LP 6 to 8 and HP 4, 6 and 7, within 2.3 dB**: the
+  saturation at the drawn drive explains the height. Whether the reference's drive is the drawn one, and
+  how much is a PEAK law instead, takes PEAK at more marks and two levels (the next session).
 - **The floor with the low-pass shut.** At LP marks 0 to 2 the reference's response flattens at about
   40 dB below the open note at every harmonic; the drawn circuit keeps falling (55 dB and more). Signal
   reaches the reference's output around the filter (its own feedthrough, or the board's). Not
   investigated.
 - **The high-pass's top end.** From HP mark 7 up, the reference's response falls 5 to 10 dB above
   8 kHz relative to its open take, which the circuit does not do; this also pulls a fit of the PEAK 0
-  shapes towards a higher VR7 (0.65) than the resonant peaks support. Not explained.
+  shapes towards a higher VR7 (0.65) than the resonant peaks support. Not explained. The drawn drive
+  does not explain it (2026-11-07: above 8 kHz at HP 7, the reference -8.1 dB, the circuit -1.0 dB at
+  small signal and -1.8 dB driven); it also lowers the reference's PEAK 7 peaks at HP 8 and 9.
 - **Some takes look misset or are not linear**: HP mark 4 at PEAK 0, in both revisions, falls 11 to
   30 dB above 12 kHz, unlike its neighbours (a knob moved while setting HP?); LP 10 in the first, 22 s
   take is darker above 3 kHz than LP 9 (it was the first take of the block; the open reference is the
@@ -219,9 +221,10 @@ transcription.
   fraction of about 0.155 on both tracks: one law for both, and about where an audio taper's middle
   sits. The circuit's timing (C38 and the tracks) needs no change for this; the knob's law needs the
   other marks (a later session: EG1 and EG2 times at every mark).
-- At mark 0 the reference is slower than the drawn circuit's end of track: attack 2.6 against 1.8 ms,
-  release 13.4 against 3.9 ms. A resistance in series with the tracks, or the release path's
-  minimum, on the reference; not investigated.
+- At mark 0 the reference's attack is slower than the drawn circuit's end of track (2.65 against 1.66
+  ms, measured with one code on 2026-11-07); its release is not: the 3.9 ms above was the circuit's fall
+  alone, from its start. From the gate's end both take 13.4 to 13.8 ms to 63 %, with different shapes
+  (see "EG1 at mark 0, measured again").
 
 ## The EG2 diagnostic (D82)
 
@@ -240,6 +243,197 @@ its end except the last general-envelope take (EG2's release almost, not quite, 
   these takes: the decay is still running when the note ends.
 - These describe the running unit's behaviour; they do not measure IC22's shared node (D82).
 
+## Added 2026-11-07: resonance at the takes' drive, VCO 2, EG2, REV 2
+
+Written by a Claude agent on the owner's instruction of 2026-11-07, from the same takes. Circuit runs on
+omarchy (ngspice 47, `scripts/ngspice.sh`), kept on the lab share in `circuit-sweeps/2026-11-07-omarchy/`.
+Nothing in the transcription, the trims or the defaults is changed; the proposals are D89 to D91.
+
+### Resonance at the takes' drive
+
+**Method** (`examples/filter_drive.rs`, `run_drive.sh`, `drive_period.py`, `compare_drive.py`). The
+calibrated filters (D87) and the VCA, at VOLUME 10 and held open, driven at the high-pass's input by the
+circuit's own VCO 1 saw at LEVEL 5 (`vco1_pw 0 saw`, the mixer's output: 0.976 V peak to peak, VR13 at
+0.5) repeated at the takes' 259.84 Hz (its 50 us reset kept, its ramp stretched), as one PWL source.
+0.45 s with a 1 us maximum step; the last 0.2 s fitted at every harmonic as the takes are, and each
+setting over the open setting (HP 0, LP 10, peaks 0) at the same drive. The drive scaled by 0.01 (small
+signal), 0.4, 0.5, 1 (the drawn drive) and 2. Checks: the two halves of each window agree within 0.3 dB
+at the first 20 harmonics; the small-signal transient agrees with `filter_ac --reference` within 0.76 dB,
+the largest at the peak's harmonic, where the AC sweep's 48 points a decade are interpolated.
+
+**PEAK 7, the highest harmonic's response, dB over the open take** (at the signal output; the low-pass's
+own output is within 0.6 dB):
+
+| Filter, mark | Reference | Small signal | Drive 0.5 | Drive 1 (drawn) | Drive 2 |
+|---|---|---|---|---|---|
+| LP 4 | 8.1 | 13.2 | 12.1 | 9.8 | 6.4 |
+| LP 6 | 12.2 | 21.3 | 18.5 | **13.4** | 4.2 |
+| LP 7 | 11.7 | 21.0 | 17.7 | **11.2** | 2.4 |
+| LP 8 | 11.8 | 20.7 | 17.2 | **10.5** | 2.9 |
+| LP 9 | 5.5 | 21.8 | 19.1 | 14.2 | 6.7 |
+| HP 4 | 11.1 | 24.5 | 16.0 | **11.5** | 6.8 |
+| HP 6 | 18.8 | 20.4 | 19.6 | **17.7** | 14.4 |
+| HP 7 | 17.6 | 23.2 | 22.2 | **19.9** | 16.3 |
+| HP 8 | 10.2 | 22.4 | 21.5 | 19.5 | 15.7 |
+| HP 9 | 6.1 | 19.9 | 19.3 | 18.1 | 14.6 |
+
+- **How much of the gap it explains.** At the drawn drive, all of the height: at LP 6 to 8 and HP 4, 6 and
+  7 the circuit's peak is within 2.3 dB of the reference's (the small-signal gap there is 1.6 to 13.4 dB,
+  9 dB at LP 6 to 8). At half the drive, a third (LP 7: 3.3 of 9.3 dB). LP 9 and HP 8 and 9 sit in the
+  reference's loss above 8 kHz ("Still differs"), which the drive does not explain; at LP and HP 3 to 5
+  the peak is on the lowest harmonics and the takes are compressed throughout.
+- **The shape is not settled by it.** The reference's response looks like a lower-Q filter: its skirts
+  below the peak follow the small-signal circuit (LP 7, 10th harmonic: 5.3 dB, small signal 6.3, driven
+  3.7) while above the peak the driven circuit fills in (30th harmonic: reference -7.0 dB, small signal
+  -10.2, driven -2.4). By rms over every usable harmonic, half the drawn drive fits best (LP 7: 2.6 dB;
+  LP 8: 1.9; the drawn drive 4.7 and 3.7; small signal 2.8 and 2.3).
+- **What it rests on.** The reference's drive in volts was not measured: LEVEL 5 is taken as VR13's
+  electrical 0.5. VCO 2's square against VCO 1's saw (below) says both LEVEL pots give the same fraction
+  at mark 5, not what it is. So two explanations remain: saturation at a drive near the drawn one, or a
+  PEAK law that gives less resonance at mark 7 (with some saturation). No change is proposed.
+
+**PEAK at every mark** (drive 0.01, 0.4 and 1; * where the output is mostly not the note's harmonics,
+the filter oscillating on its own):
+
+| | PEAK 0 | 2 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|
+| LP 7, small signal | -0.1 | 1.4 | 6.2 | 8.9 | 12.9 | 21.0 | 35.7* | 26.8* | 43.1* |
+| LP 7, drive 0.4 | -0.1 | 1.2 | 5.6 | 8.2 | 11.7 | 18.7 | 38.3 | 28.7* | 32.7* |
+| LP 7, drive 1 | -0.1 | 0.9 | 3.9 | 5.4 | 7.5 | 11.2 | 28.0 | 34.0 | 23.8* |
+| HP 6, small signal | -0.1 | 3.6 | 8.7 | 11.6 | 15.2 | 20.4 | 17.3* | 22.4* | 21.5* |
+| HP 6, drive 1 | -0.8 | 2.5 | 7.4 | 10.0 | 13.3 | 17.7 | 22.4 | 17.5* | 28.3 |
+
+(LP 5 starts to oscillate at the same PEAK; all in `drive_vs_reference.json`.) The drawn filters oscillate on their own from
+PEAK 7 to 8 at a linear pot; driven, they lock to the note there. At PEAK 4 and below the drive changes the
+peak by 2.3 dB or less; at PEAK 5 to 7 by 3.5 to 10 dB. **So the next session needs PEAK at every mark at two
+levels** (LEVEL 5 and 2: at LP 7, PEAK 7 the circuit's two differ by 7.5 dB, a PEAK law by nothing), **PEAK
+6 to 10 with no input** (the onset of oscillation, the law's most direct mark), and **LEVEL at every mark
+at PEAK 7** (the saturation curve, which gives the drive in volts). That is the plan's "peak" block
+(`reference-session-2-plan.md`).
+
+### VCO 2 against the drawn circuit
+
+`examples/vco2_wave.rs` (the isolated VCO 2 and mixer bench at LEVEL 0.5, 8 feet, about 500 Hz; 0.6 s
+transients) and `compare_vco2.py`; the reference's MIDI 48 to 72.
+
+| Harmonic, dB re the fundamental | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+|---|---|---|---|---|---|---|---|---|
+| Saw, reference (MIDI 60) | -6.0 | -9.6 | -12.1 | -14.1 | -15.7 | -17.1 | -18.3 | -19.3 |
+| Saw, circuit | -6.0 | -9.6 | -12.1 | -14.0 | -15.6 | -16.9 | -18.1 | -19.1 |
+| Square, reference (MIDI 60) | -45.9 | -9.5 | -46.6 | -14.1 | -46.2 | -17.1 | -46.5 | -19.4 |
+| Square, circuit | -37.4 | -9.6 | -37.5 | -14.1 | -37.5 | -17.1 | -37.6 | -19.4 |
+| Pulse, reference (MIDI 60) | -0.1 | -0.4 | -0.7 | -1.2 | -1.8 | -2.5 | -3.3 | -4.2 |
+| Pulse, circuit (drawn) | 0.0 | 0.0 | 0.0 | 0.0 | -0.1 | -0.1 | -0.1 | -0.1 |
+| Pulse, circuit with R69 20 kΩ | -0.1 | -0.3 | -0.6 | -1.0 | -1.5 | -2.0 | -2.7 | -3.5 |
+
+- **The saw and the square match.** The saw within 0.2 dB; the square's odd harmonics within 0.1 dB, its
+  even ones say a duty within 0.5 % of half in both (the reference's moves from note to note, -33 to -46
+  dB).
+- **The drawn pulse does not form.** IC6.a compares the saw with R70 and R69's 2.705 V; the saw's peak is
+  2.749 V, above the threshold for about 1 % of the period, and the 4558 cannot slew in that time: its
+  output dips from 14.0 to 9.7 V and never goes low. At the mixer the drawn pulse is 31.1 dB below VCO 1's
+  saw; the reference's is 5.5 dB below, about 5.7 % wide (5.2 % at MIDI 36 to 6.3 % at 72). With R69 at
+  20 kΩ (2.50 V; a scratch deck) the circuit's pulse is 4.8 % wide and 6.8 dB below, and its harmonics
+  follow the reference's (above); 18 kΩ gives 8.3 % and -4.3 dB. The second service scan
+  (`Korg_MS-20_Service_Manual-polynominal.pdf`, page 4) draws the same R70, R69, IC6, R63 and R64: the
+  reference departs from the drawing here. A threshold this close to the saw's peak hangs on parts'
+  tolerances (D89).
+- **The drawn VCO 2 saw is 6.8 dB louder than the reference's**, against everything else. At the mixer,
+  relative to VCO 1's saw at the same LEVEL: VCO 1 triangle -1.8 dB (reference -2.2), VCO 1 pulse -0.9
+  (0.0), VCO 2 square +1.0 (+1.4), **VCO 2 saw +6.8 (0.0)**. VCO 1's saw reaches VR13 through R4 (100 kΩ);
+  VCO 2's is drawn straight to VR14 (`vco2.md`, `mixer.md`). Both scans draw it so (the second, page 4: C12
+  to SW-4 directly). A 100 kΩ resistor there, as R4, would make the two saws equal (D90).
+- Pitch: VCO 2 sits 33 to 35 cents below VCO 1 with PITCH straight up and tracks as VCO 1 (1201 to 1204
+  cents an octave); PITCH set by eye cannot say more.
+
+### EG2 against the drawn circuit
+
+`examples/eg2_times.rs` (the isolated EG2 bench under the takes' own notes: the ENV clip's three notes
+and the EG2 clip's seven, 2.95 s earlier; 100 us steps), `compare_eg2.py` and `compare_eg2_diag.py`. Both
+sides through the same code: analyze_reference.py's `edges`, and the release's delay from the gate's end
+to 2 % down with its time constant after it. EG2's buffer `eg2_vca` (IC21) stands for the reference's EG2
+OUT, which the drawing does not have (it has EG2 REVERSE OUT only).
+
+| Setting | Reference | Drawn circuit |
+|---|---|---|
+| All 0: attack 10 to 90 % | 4.2 ms, a straight ramp | 5.15 ms, a straight ramp |
+| All 0: release, delay then time constant | 5.8 ms, then 1.38 ms | 2.5 ms, then 1.45 ms |
+| SUSTAIN 10: attack peak over the level held | 1.00 (no overshoot) | 1.10 (overshoots 10 %) |
+| SUSTAIN 5: attack peak over the level held | 1.95 (5 s note), 2.00 (8 s note) | 2.16, 2.20 |
+| ATTACK 5: attack 10 to 90 % | 0.948 s | track 0.097 |
+| DECAY 5 (SUSTAIN 5): to 63 % | 1.155 s (5 s note), 1.230 s (8 s note) | track 0.17 to 0.18 |
+| RELEASE 5: to 63 %, time constant | 1.46 s, 1.50 s | track 0.215 |
+
+- **The times at mark 5** are the drawn tracks at about 0.097 (attack, 2 MΩ), 0.175 (decay, 1 MΩ) and
+  0.215 (release, 1 MΩ), against EG1's 0.155 for both. Different fractions for one mark on drawn A
+  tapers, or C40 (6.8 uF tantalum) off its value; only the other marks can say (the next session).
+- **The decay's early shape differs**: with DECAY 5 the reference leaves 90 % of its swing 352 ms after
+  the attack, the circuit after 493 ms, though both reach 63 % together.
+- **SUSTAIN's top.** The circuit's SUSTAIN 10 holds 9 % below its attack's peak, the reference's 2 % above
+  it; SUSTAIN 5 is half of SUSTAIN 10 in both (VR31 linear, as drawn). R169 sets the top: by the owner's
+  erratum 4.3 kΩ (D35). In scratch decks, 3.9 kΩ gives ratios 1.03 and 2.03, **3.6 kΩ 1.00 and 1.93**
+  (SUSTAIN 10 then 2.5 % above the peak), nearest the reference's 1.00 and 1.95 (D91). The attack's threshold (R181, R176, R182)
+  would do the same from the other side; the ES-6 in volts would tell which.
+- **The diagnostic (D82)**: levels at each note's start as fractions of the swing, notes 1 to 7.
+
+| Take | Reference | Circuit |
+|---|---|---|
+| A (0/0/0/10/0), time above 90 %, ms | 5953, 2772, 1987, 2987, 179, 92, 1987 | 5961, 2781, 1990, 2990, 184, 94, 1990 |
+| B (0/0/5/5/5), level at each start | 0, 0.51, 0.54, 0.16, 0.09, 0.91, 0.14 | 0, 0.46, 0.49, 0.14, 0.07, 0.95, 0.14 |
+| C (HOLD 5), level at each start | 0, 0.51, 0.60, 0.53, 0.38, 0.93, 0.42 | HOLD 0.155: 0, 0.46, 0.54, 0.47, 0.35, 0.95, 0.39 |
+
+  The drawn EG2, isolated, repeats the reference's retriggers and HOLD: each retrigger starts from where
+  the release had reached, and HOLD 5 is the hold track at about 0.155 to 0.2 (at 0.2 and above the hold
+  outlasts every gap). This is the isolated bench, not the joined voice whose IC22 node failed (D68 to
+  D77); it says nothing about that node's charge.
+
+### EG1 at mark 0, measured again
+
+With the same code on both (`compare_eg2.py`, which also reads `eg1_times 0 0`): from the gate's end the
+reference's EG1 falls to 63 % in 13.4 ms, the circuit's in 13.8 ms. They differ in shape: the reference
+waits 3.7 ms (the MIDI note-off's latency included) and falls with a time constant of 8.1 ms; the circuit
+waits 9.3 ms and falls with 3.7 ms. The attack: 2.65 ms against 1.66 ms, both shaped as an RC charge. The
+earlier "release 13.4 against 3.9 ms" set the circuit's fall from its own start against the reference's
+from the gate. A resistance at the tracks' end would slow both edges; the next session's marks 0 to 2
+show whether a constant is added to every mark.
+
+### The full voice with the calibrated filters
+
+`voice::Setup` has a `build` (D88): `Build::DRAWING`, the default, or `Build::REFERENCE_2026_11_06`, which
+with `Trims::REFERENCE_2026_11_06` builds R91 and R129 at 430 kΩ and the calibrated VR7 and VR8 into the
+whole voice and the block chain's groups (the pitch side stays drawn). `ms20-lab voice-netlist
+[--reference]` prints the voice's default note either way; they differ in exactly those six lines
+(`voice_builds_the_calibrated_filters_only_when_asked`). Saved setups without the field read as the
+drawing. No full-voice note has been run with it.
+
+### FILTER TYPE REV 2, from the takes alone
+
+The owner asked for REV 2 next (2026-11-07): the reference offers it as a switch, and its 24 takes (even
+marks) are audio evidence. **No drawing of it is in the source cache.** D3 named the later production's
+filters (KLM-307, on the LM13600) as a possible second revision; the cached scan once noted as that
+revision draws the Korg35 filters (corrected in `docs/circuit/sources.md`), and there is no LM13600 or
+LM13700 data sheet. A transcription needs both (D93). What the takes say meanwhile (`compare_rev2.py`,
+`rev2_vs_rev1.json`; PEAK 7, the peak refined between harmonics):
+
+| Mark | LP, REV 1 | LP, REV 2 | HP, REV 1 | HP, REV 2 |
+|---|---|---|---|---|
+| 6 | 1519 Hz, 12.2 dB | 1194 Hz, 11.5 dB | 1305 Hz, 18.8 dB | 1025 Hz, 19.0 dB |
+| 8 | 8316 Hz, 11.8 dB | 6183 Hz, 15.0 dB | 7768 Hz, 10.2 dB | 5873 Hz, 16.9 dB |
+| 10 | above 19.7 kHz | 15957 Hz, 7.7 dB | above 19.7 kHz | 15458 Hz, 12.6 dB |
+
+- REV 2 sits 417 to 513 cents (4 to 5 semitones) below REV 1 at the same mark, in both filters, and moves
+  as many octaves a mark between 6 and 8 (low-pass 1423 cents a mark against 1471; high-pass 1510 against
+  1544): the same CUTOFF dial and control sum, a different filter core.
+- REV 2's high-pass keeps its peak at marks 8 and 10 (16.9 and 12.6 dB) where REV 1's falls (10.2 and
+  3.7): REV 1's top-end loss is not shared by REV 2, so it belongs to the REV 1 filter, not the output.
+- With the peak on the fundamental (mark 4) REV 2 stands higher than REV 1 (11.2 and 15.4 dB against 8.1
+  and 11.1).
+
+Once the drawing is in hand: transcribe the KLM-307 filters as a second filter build beside the Korg35
+pair (`circuit::Build`), model the LM13600 from its sheet, review, then calibrate against these takes
+with the same method (`filter_ac`, `filter_drive`), including D87's question of the CUTOFF sum, which
+REV 2's matching octaves a mark bear on. The next session's REV 2 takes would follow the transcription.
+
 ## How to reproduce
 
 ```
@@ -255,17 +449,33 @@ scripts/calibration/reference-2026-11-06/run_ac2.sh NAME HP_CUT HP_PEAK LP_CUT L
 The sweeps (about 3300 small CSV files) are on the lab share beside the session,
 `/mnt/lab/artifacts/ms20/calibration/session-2026-11-06/circuit-sweeps/`.
 
+The comparisons of 2026-11-07 (omarchy; numpy and scipy are installed there now; `analyze_reference.py`
+reproduces the committed measurements to 1.5e-4 relative, the Mac's and omarchy's arithmetic):
+
+```
+S=scripts/calibration/reference-2026-11-06; C=<capture project>; F=docs/calibration/reference-2026-11-06
+cargo build -p ms20-lab --examples                   # CARGO_TARGET_DIR its own; the scripts default to ~/.cache/target-ms20-k2
+# resonance at the drive: the drive's period, then each job of $S/jobs/drive.txt through run_drive.sh
+cargo run -q -p ms20-lab --example vco1_pw -- 0 saw OUT/mix-saw.csv > OUT/mix-saw.cir
+scripts/ngspice.sh -b OUT/mix-saw.cir
+python3 $S/drive_period.py OUT/mix-saw.csv 259.8415 RUNS/period.txt
+xargs -P4 -L1 $S/run_drive.sh RUNS < $S/jobs/drive.txt
+python3 $S/compare_drive.py RUNS $F/filters.json $F/drive_vs_reference.json
+# VCO 2: vco2_wave saw|square|pulse into RUNS/{saw,square,pulse}.csv, then
+python3 $S/compare_vco2.py RUNS $F/oscillators.json $F/vco2_vs_circuit.json
+# EG2: xargs -P4 -L1 $S/run_eg2.sh RUNS < $S/jobs/eg2.txt (and jobs/eg2-diag.txt); eg1_times 0 0 for EG1 at mark 0
+python3 $S/compare_eg2.py $C RUNS EG1_RUN.csv $F/eg2_vs_circuit.json
+python3 $S/compare_eg2_diag.py RUNS $F/eg2.json $F/eg2_diag_vs_circuit.json
+```
+
+Every run of 2026-11-07 (decks, logs, gzipped CSVs, the job lists) is on the share in
+`circuit-sweeps/2026-11-07-omarchy/`, with the scratch decks for D89 and D91 marked as such.
+
 ## The next session
 
-What these takes cannot settle, in the order it would pay off:
-
-1. **The CUTOFF knobs' dials**: a photograph of each knob at every printed mark (square on), so a
-   steeper dial can be told from R129 and R91 (D86).
-2. **PEAK at every mark** for both filters, at two cutoffs, and the same takes at a lower mixer level
-   (VCO 1 LEVEL 2), to separate the PEAK pot's law from the filter's saturation.
-3. **EG1 and EG2 times at every mark** (attack, decay, release, hold), each alone from home: the laws
-   of VR27 to VR29 and EG2's tracks, of which only marks 0 and 5 are known.
-4. **PW at its printed positions** and the oscillators' PITCH and MASTER TUNE at their marks.
-5. The low-pass shut with VCO 1 LEVEL at 0 (the floor's source: the filter, or the board around it).
-
-Each can use the same staged takes (`k2stage.py`), the 5 s filter clip, and one picture per stage.
+Planned in `reference-session-2-plan.md` (stage list `scripts/calibration/reference-session-2/stages.py`),
+waiting for the owner's OK (D92): PEAK at every mark at two levels and without input, LEVEL at every
+mark, each CUTOFF mark by self-oscillation with photographs of the dials, PW at every mark, every EG1 and
+EG2 time knob at every mark, the low-pass's floor with and without input, the high-pass's top end at two
+levels, and the takes that looked misset; 198 takes, about 2 h 20 min, in two tiers. PITCH and MASTER TUNE
+are left for later.

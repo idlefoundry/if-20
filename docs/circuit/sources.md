@@ -40,7 +40,7 @@ T means a third-party reading or photograph. W means web or simulator context.
 | D | `2SC1685Q.pdf` | The historical 2SC1684 and 2SC1685 scan constrains reset and switching transistor ranks; its maker imprint is absent. |
 | D | `2SA564-original.pdf` | The historical 2SA564 and 2SA564A scan constrains PNP ranks without resolving the drawing’s suffix conflict. |
 | D | `upc4558.pdf` | NEC’s March 2004 uPC4558 family sheet constrains amplifier behavior without authenticating the original die. |
-| P | `Korg_MS-20_Service_Manual-polynominal.pdf` | The later-production scan documents the OTA revision and supplies no early filter values. |
+| P | `Korg_MS-20_Service_Manual-polynominal.pdf` | A third scan of the service manual (11 pages). Corrected 2026-11-07: it draws the Korg35 filters (IC9, IC10 KORG35 on page 4; KORG35 x 2 in its parts list), not the OTA revision; no cached source draws the KLM-307 board. |
 | D | `2SK94-NEC.pdf` | The mirrored historical 2SK94 sheet constrains the Korg35 JFET family without identifying Korg’s selected rank. |
 | D | `panasonic-NHG-A-20140502-ihs.pdf` | Panasonic’s modern capacitor sheet gives loss context without establishing original capacitor ESR. |
 | D | `2SC1623.pdf` | NEC's 2SC1623 sheet supplies the Korg35 NPN's ratings, gain and capacitance; the owner downloaded it by hand (the site asks for a security code), so the script verifies but cannot fetch it. |
