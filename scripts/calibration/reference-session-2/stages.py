@@ -76,6 +76,13 @@ for m in M:
 for m in snake(M, True):
     add('cutoff', 1, f'CUT-HP{m:02d}-self', 'FMARK', hp_cut=m, hp_peak=10, lvl1=0)
 
+# 2b. FILTER TYPE REV 2 (the KLM-307 filters, D95): PEAK at every mark at LP 7 at LEVEL 5, and each LP CUTOFF
+#     mark oscillating on its own, so its PEAK trims and dial can be fitted as REV 1's
+for pk in M:
+    add('rev2', 2, f'R2-PK-LP07-L5-pk{pk:02d}', 'FMARK', lp_cut=7, lp_peak=pk, ftype=1)
+for m in snake(M, True):
+    add('rev2', 2, f'R2-CUT-LP{m:02d}-self', 'FMARK', lp_cut=m, lp_peak=10, lvl1=0, ftype=1)
+
 # 3. PW at every mark: VCO 1 PULSE
 for m in M:
     add('pw', 1, f'PW-{m:02d}', 'FMARK', wave1=2, pw=m)

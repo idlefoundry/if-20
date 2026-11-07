@@ -1,6 +1,7 @@
 # The second session at the hardware reference: the plan
 
-**Status: proposed, waiting for the owner's OK (D92). Nothing is recorded before it.** Written
+**Status: proposed; the session is deferred about ten days (D94). Nothing is recorded before the
+owner's OK.** Written
 2026-11-07 from the session of 2026-11-06 (`reference-2026-11-06.md`) and its comparisons with the
 circuit. The stage list is code: `scripts/calibration/reference-session-2/stages.py` (run it for
 the list and the time of each block).
@@ -35,15 +36,16 @@ a dial printed over more travel from R91 and R129 (D86, D87) and from a steeper 
 | check | 1 | the open take again: the rig and the unit as on 2026-11-06 |
 | peak | 71 | PEAK's law against the filter's saturation (below) |
 | cutoff | 22 | each CUTOFF mark by the filter's own oscillation, nothing driving it |
+| rev2 | 22 | FILTER TYPE REV 2: PEAK at every mark and each LP CUTOFF mark self-oscillating (tier 2) |
 | pw | 11 | VCO 1's PW at every mark |
 | eg | 67 | every EG1 and EG2 time knob at every mark; SUSTAIN's law; EG1 at 0 again |
 | leak | 5 | the floor with the low-pass shut, and where it comes from |
 | hp-top | 11 | the high-pass losing its top from mark 7, at two levels |
 | retake | 10 | the takes that looked misset |
-| **total** | **198** | **about 2 h 22 min** at 30 s to set a take; tier 1 only: 159 takes, 1 h 49 min |
+| **total** | **220** | **about 2 h 35 min** at 30 s to set a take; tier 1 only: 159 takes, 1 h 49 min |
 
-Tier 2 (39 takes: EG2 SUSTAIN, HOLD, EG1 DELAY and the LEVEL 2 retakes at PEAK 7) can go to another
-evening. The blocks are independent: the session can stop after any block.
+Tier 2 (61 takes: REV 2, EG2 SUSTAIN, HOLD, EG1 DELAY and the LEVEL 2 retakes at PEAK 7) can go to
+another evening. The blocks are independent: the session can stop after any block.
 
 ### peak (71 takes)
 
@@ -71,6 +73,13 @@ LP CUTOFF every mark at PEAK 10 and VCO 1 LEVEL 0, then HP CUTOFF every mark the
 own pitch is its cutoff, with no harmonic grid to interpolate on and no drive. With the
 photographs, it gives each dial's law from mark 0 to 10, which the PEAK 7 takes resolve only from
 about mark 4 to 9.
+
+### rev2 (22 takes, tier 2)
+
+FILTER TYPE REV 2, now transcribed (D95): LP CUTOFF 7 with PEAK at every mark at LEVEL 5, then LP
+CUTOFF at every mark with PEAK 10 and VCO 1 LEVEL 0. REV 2's resonance hardly depends on the level in
+the circuit, so one level is enough; these fit its PEAK trims VR1 and VR2 (whose factory setting is not
+in hand) and its dial, which bears on D96.
 
 ### pw (11 takes)
 

@@ -84,7 +84,7 @@ fn control(section: Section, filter: &crate::panel::Filter, trim: f64) -> Vec<Pa
         "mg_wiper",
         "0",
     );
-    p.note("FROM T.EXT: 100KB on the high-pass, 100KA on the low-pass, as printed.");
+    p.note("FROM T.EXT (printed T.TEX): 100KB on the high-pass, 100KA on the low-pass, as printed. The low-pass's EG pot has no printed value; 100KA as the high-pass's.");
     p.r("RMG_SUM", 47000.0, "mg_wiper", "sum");
     p.pot(
         vcut,
@@ -317,7 +317,7 @@ pub fn lp_parts(panel: &Panel, trims: &Trims) -> Vec<Part> {
     p.c("C5", 2.2e-9, "y", "0");
     p.r("R28", 10000.0, "y_buffer", "@vn");
     p.ce("C7", 33e-6, "@lp_out", "y_buffer");
-    p.note("33 uF / 16 V, positive at node 6 as drawn. R38 and R39 to the KLM-307's VCA are not built (the voice keeps the early VCA).");
+    p.note("33 uF / 16 V, positive toward R29 and R38 as drawn (node 6 is its buffer side). R38 and R39 to the KLM-307's VCA are not built (the voice keeps the early VCA).");
     p.block("KLM-307 low-pass PEAK");
     p.r("R29", 8200.0, "@lp_out", "peak_top");
     peak(

@@ -434,10 +434,39 @@ LM13700 data sheet. A transcription needs both (D93). What the takes say meanwhi
 - With the peak on the fundamental (mark 4) REV 2 stands higher than REV 1 (11.2 and 15.4 dB against 8.1
   and 11.1).
 
-Once the drawing is in hand: transcribe the KLM-307 filters as a second filter build beside the Korg35
-pair (`circuit::Build`), model the LM13600 from its sheet, review, then calibrate against these takes
-with the same method (`filter_ac`, `filter_drive`), including D87's question of the CUTOFF sum, which
-REV 2's matching octaves a mark bear on. The next session's REV 2 takes would follow the transcription.
+**The KLM-307 transcribed (D95).** With the owner's approval (D94) Korg's KLM-307 drawing and TI's LM13700
+sheet are in the cache; the filters are typed as `Build::KLM307` (`docs/circuit/klm307.md`), reviewed
+independently with no wiring error found, the LM13600 modelled from TI's equivalent circuit (gm 10.2 mS
+and 500 uA peak output at 500 uA bias, against the sheet's 9.6 mS and 500 uA).
+
+**Its cutoff against the takes** (`fit_rev2.py`, `fit_rev2.json`; AC, PEAK 7 peaks at marks 6 and 8, the
+FCA ADJ trims swept, the cutoff sum resistor drawn and two smaller):
+
+| Filter | Cutoff sum | Best FCA ADJ | rms | Cents a mark | Reference |
+|---|---|---|---|---|---|
+| Low-pass | 270K (drawn) | 0.56 | 151 cents | 1280 | 1423 |
+| Low-pass | 240K | 0.48 | 54 cents | 1420 | 1423 |
+| High-pass | 270K (drawn) | 0.50 | 237 cents | 1274 | 1510 |
+| High-pass | 220K | 0.36 | 47 cents | 1542 | 1510 |
+
+The drawn REV 2, like the drawn REV 1, moves about nine tenths of the reference's octaves a mark (REV 1:
+1326 against 1447 low-pass). The two types sum the knob through different networks (470K into IC12 on
+the early board, 270K into a 2.2K divider on the KLM-307), so a common cause (the CUTOFF pots or their
+dial, which both types share on the reference) explains both with one change, where resistors would take
+two (D87's 430K, and 240K or 220K here). Two marks set by hand give the slope only to about 100 cents a
+mark, so this leans on, and does not settle, D87's question: the dial photographs do.
+
+**Its resonance at the takes' drive** (`compare_rev2_drive.py`, `rev2_drive_vs_reference.json`; the drawn
+cutoff sum at its best trims, the PEAK trims VR1 and VR2 swept): with the trims at their middle the peak
+hardly depends on the drive (HP 6: 11.4 dB at small signal, 11.0 driven; LP 6: 10.6 and 11.2): the 10K
+over 220R dividers keep the LM13600s near their linear range, and REV 2's height is set by the PEAK gain
+and its diode limiters, unlike REV 1's. The reference's heights (LP 6 and 8: 11.5 and 15.0 dB; HP 6 and 8:
+19.0 and 16.9) ask VR2 near 0.4 and VR1 near 0.1 to 0.35; the low-pass's shape then follows the takes
+within 1.6 dB rms at LP 6, the high-pass's within 8 to 14 dB (its peaks are off frequency at the drawn
+sum, and the reference's REV 2 high-pass is not explained). At VR 0 (the PEAK gain's most, 5.5) the
+filters already oscillate at PEAK 7. VR1 and VR2's factory setting is not in hand, and the PEAK pot's law
+is unknown for both types: no calibration is proposed before the next session's PEAK takes, which should
+include REV 2 at the same marks.
 
 ## How to reproduce
 
@@ -479,8 +508,8 @@ Every run of 2026-11-07 (decks, logs, gzipped CSVs, the job lists) is on the sha
 ## The next session
 
 Planned in `reference-session-2-plan.md` (stage list `scripts/calibration/reference-session-2/stages.py`),
-waiting for the owner's OK (D92): PEAK at every mark at two levels and without input, LEVEL at every
+waiting for the owner's OK (D92, D94): PEAK at every mark at two levels and without input, LEVEL at every
 mark, each CUTOFF mark by self-oscillation with photographs of the dials, PW at every mark, every EG1 and
 EG2 time knob at every mark, the low-pass's floor with and without input, the high-pass's top end at two
-levels, and the takes that looked misset; 198 takes, about 2 h 20 min, in two tiers. PITCH and MASTER TUNE
-are left for later.
+levels, the takes that looked misset and REV 2's PEAK and dial; 220 takes, about 2 h 35 min, in two tiers.
+Deferred about ten days (D94). PITCH and MASTER TUNE are left for later.

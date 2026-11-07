@@ -4,7 +4,9 @@
 //! VCA open) with the bench's 500 Hz source replaced by one repeating PWL at the high-pass input, and
 //! a transient writing the low-pass and signal outputs; run it with scripts/ngspice.sh.
 //!
-//!     cargo run -p ms20-lab --example filter_drive -- [--reference|--rev2] HP_CUTOFF HP_PEAK LP_CUTOFF LP_PEAK PERIOD.txt SCALE STOP OUT.csv
+//!     cargo run -p ms20-lab --example filter_drive -- [--reference|--rev2] HP_CUTOFF HP_PEAK LP_CUTOFF LP_PEAK PERIOD.txt SCALE STOP OUT.csv [VR7 VR8 [VR1 VR2]]
+//!
+//! The optional trims override the build's: the cutoff trims, then the KLM-307's PEAK trims (fractions).
 //!
 //! Each control is the pot's electrical fraction, 0 to 1. PERIOD.txt holds one period of the drive
 //! as lines of "time volts", the first at time 0 (`drive_period.py` writes it from the circuit's own
@@ -24,8 +26,8 @@ fn main() -> Result<(), String> {
     if reference || rev2 {
         a.remove(0);
     }
-    if a.len() != 8 {
-        return Err("usage: filter_drive [--reference|--rev2] HP_CUTOFF HP_PEAK LP_CUTOFF LP_PEAK PERIOD.txt SCALE STOP OUT.csv".into());
+    if ![8, 10, 12].contains(&a.len()) {
+        return Err("usage: filter_drive [--reference|--rev2] HP_CUTOFF HP_PEAK LP_CUTOFF LP_PEAK PERIOD.txt SCALE STOP OUT.csv [VR7 VR8 [VR1 VR2]]".into());
     }
     let num = |i: usize| -> Result<f64, String> {
         let v: f64 = a[i]
@@ -68,13 +70,21 @@ fn main() -> Result<(), String> {
     if knots.len() < 3 || knots[0].0 != 0.0 || knots.windows(2).any(|k| k[1].0 <= k[0].0) {
         return Err("the period needs three or more knots, the first at 0, times rising".into());
     }
-    let (trims, build) = if reference {
+    let (mut trims, build) = if reference {
         (Trims::REFERENCE_2026_11_06, Build::REFERENCE_2026_11_06)
     } else if rev2 {
         (Trims::FACTORY, Build::KLM307)
     } else {
         (Trims::FACTORY, Build::DRAWING)
     };
+    if a.len() >= 10 {
+        trims.high_pass_cutoff = fraction(8)?;
+        trims.low_pass_cutoff = fraction(9)?;
+    }
+    if a.len() == 12 {
+        trims.klm307_hp_peak = fraction(10)?;
+        trims.klm307_lp_peak = fraction(11)?;
+    }
     let deck = ms20_lab::filters::deck_with(
         &[Section::HighPass, Section::LowPass, Section::VcaOutput],
         false,
