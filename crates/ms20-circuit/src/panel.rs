@@ -131,6 +131,15 @@ pub struct Trims {
     pub noise: f64,
     pub esp_null: f64,
     pub esp_frequency: f64,
+    /// The KLM-307's PEAK gain semi-fixed resistors VR1 (high-pass) and VR2 (low-pass), as fractions of
+    /// their 2.2K tracks (D93); absent from older saved trims, which read the middle.
+    #[serde(default = "middle")]
+    pub klm307_hp_peak: f64,
+    #[serde(default = "middle")]
+    pub klm307_lp_peak: f64,
+}
+fn middle() -> f64 {
+    0.5
 }
 impl Default for Trims {
     fn default() -> Self {
@@ -176,5 +185,7 @@ impl Trims {
         noise: 0.5,
         esp_null: 0.5,
         esp_frequency: 0.5,
+        klm307_hp_peak: 0.5,
+        klm307_lp_peak: 0.5,
     };
 }

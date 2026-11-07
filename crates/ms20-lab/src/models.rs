@@ -212,6 +212,25 @@ pub fn cmos(m: &Cmos) -> String {
     s
 }
 
+/// The library for a build: `library`, and the KLM-307's cards when its filters are built (D93).
+pub fn library_for(build: ms20_circuit::circuit::Build) -> String {
+    library() + &klm307_cards(build)
+}
+/// The KLM-307's cards when `build` has its filters, else nothing.
+pub fn klm307_cards(build: ms20_circuit::circuit::Build) -> String {
+    let mut s = String::new();
+    if build.filters == ms20_circuit::circuit::Filters::Klm307 {
+        s.push_str("* KLM-307 filters: ms20-circuit::devices::KLM307_BJTS and KLM307_DIODES\n");
+        for m in dv::KLM307_BJTS {
+            s.push_str(&bjt(m));
+        }
+        for m in dv::KLM307_DIODES {
+            s.push_str(&diode(m));
+        }
+    }
+    s
+}
+
 /// The library for all devices used by the voice, including provisional null and optical laws.
 pub fn library() -> String {
     let mut s = String::from("* MS-20 devices: ms20-circuit::devices, components.md\n");

@@ -551,7 +551,7 @@ pub fn deck_with(
         group.id(),
         options.statement()?
     );
-    s.push_str(&models::library());
+    s.push_str(&models::library_for(setup.build));
     for (rail, volts) in circuit::RAILS {
         writeln!(s, "v_rail_{rail} {rail} 0 {volts}").expect("string");
     }

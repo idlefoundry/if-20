@@ -65,12 +65,13 @@ pub fn deck_with(
         if !has(Section::Eg1) {
             joined.push_str("v_fixture_eg1 eg1_vco 0 0\n");
         }
+        joined.push_str(&models::klm307_cards(build));
         joined
     } else {
         let mut isolated = String::from(
             "MS-20 typed filters, VCA, envelopes and MG; 5 ms bench\n.temp 25\n.options method=gear maxord=2\n",
         );
-        isolated.push_str(&models::library());
+        isolated.push_str(&models::library_for(build));
         for (rail, volts) in circuit::RAILS {
             writeln!(isolated, "v_rail_{rail} {rail} 0 {volts}").expect("write a string");
         }

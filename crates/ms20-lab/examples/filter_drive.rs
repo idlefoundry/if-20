@@ -4,13 +4,14 @@
 //! VCA open) with the bench's 500 Hz source replaced by one repeating PWL at the high-pass input, and
 //! a transient writing the low-pass and signal outputs; run it with scripts/ngspice.sh.
 //!
-//!     cargo run -p ms20-lab --example filter_drive -- [--reference] HP_CUTOFF HP_PEAK LP_CUTOFF LP_PEAK PERIOD.txt SCALE STOP OUT.csv
+//!     cargo run -p ms20-lab --example filter_drive -- [--reference|--rev2] HP_CUTOFF HP_PEAK LP_CUTOFF LP_PEAK PERIOD.txt SCALE STOP OUT.csv
 //!
 //! Each control is the pot's electrical fraction, 0 to 1. PERIOD.txt holds one period of the drive
 //! as lines of "time volts", the first at time 0 (`drive_period.py` writes it from the circuit's own
 //! VCO 1 and mixer); SCALE multiplies its volts. The transient runs to STOP seconds with a 1 us
 //! maximum step and writes from STOP - 0.2 s. `--reference` builds D87's calibrated filters
-//! (`Build::REFERENCE_2026_11_06`, `Trims::REFERENCE_2026_11_06`); otherwise the drawing at factory
+//! (`Build::REFERENCE_2026_11_06`, `Trims::REFERENCE_2026_11_06`), `--rev2` the KLM-307's (`Build::KLM307`,
+//! D93); otherwise the drawing at factory
 //! trims. One PWL source and no other time-varying source, so D54's coincident breakpoints cannot
 //! arise.
 use ms20_circuit::{Panel, Trims, circuit::Build, part::Section};
@@ -19,11 +20,12 @@ use std::fmt::Write;
 fn main() -> Result<(), String> {
     let mut a: Vec<String> = std::env::args().skip(1).collect();
     let reference = a.first().is_some_and(|x| x == "--reference");
-    if reference {
+    let rev2 = a.first().is_some_and(|x| x == "--rev2");
+    if reference || rev2 {
         a.remove(0);
     }
     if a.len() != 8 {
-        return Err("usage: filter_drive [--reference] HP_CUTOFF HP_PEAK LP_CUTOFF LP_PEAK PERIOD.txt SCALE STOP OUT.csv".into());
+        return Err("usage: filter_drive [--reference|--rev2] HP_CUTOFF HP_PEAK LP_CUTOFF LP_PEAK PERIOD.txt SCALE STOP OUT.csv".into());
     }
     let num = |i: usize| -> Result<f64, String> {
         let v: f64 = a[i]
@@ -68,6 +70,8 @@ fn main() -> Result<(), String> {
     }
     let (trims, build) = if reference {
         (Trims::REFERENCE_2026_11_06, Build::REFERENCE_2026_11_06)
+    } else if rev2 {
+        (Trims::FACTORY, Build::KLM307)
     } else {
         (Trims::FACTORY, Build::DRAWING)
     };

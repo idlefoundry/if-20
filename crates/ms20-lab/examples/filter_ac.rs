@@ -9,17 +9,20 @@
 //! VR7 and VR8, the cutoff trims, default to their factory positions (`Trims::FACTORY`).
 //! A leading `--reference` builds D86's calibration instead: `Trims::REFERENCE_2026_11_06` and
 //! R91 and R129 at 430 kΩ (`Build::REFERENCE_2026_11_06`); VR7 and VR8 still override the trims.
+//! `--rev2` builds the later production's KLM-307 filters (`Build::KLM307`, D93) at factory trims,
+//! VR7 and VR8 then being their FCA ADJ trims.
 use ms20_circuit::{Panel, Trims, circuit::Build, part::Section};
 
 fn main() -> Result<(), String> {
     let mut a: Vec<String> = std::env::args().skip(1).collect();
     let reference = a.first().is_some_and(|x| x == "--reference");
-    if reference {
+    let rev2 = a.first().is_some_and(|x| x == "--rev2");
+    if reference || rev2 {
         a.remove(0);
     }
     if a.len() != 5 && a.len() != 7 {
         return Err(
-            "usage: filter_ac [--reference] HP_CUTOFF HP_PEAK LP_CUTOFF LP_PEAK OUT.csv [VR7 VR8]"
+            "usage: filter_ac [--reference|--rev2] HP_CUTOFF HP_PEAK LP_CUTOFF LP_PEAK OUT.csv [VR7 VR8]"
                 .into(),
         );
     }
@@ -39,6 +42,8 @@ fn main() -> Result<(), String> {
     panel.low_pass.peak = f(3)?;
     let (mut trims, build) = if reference {
         (Trims::REFERENCE_2026_11_06, Build::REFERENCE_2026_11_06)
+    } else if rev2 {
+        (Trims::FACTORY, Build::KLM307)
     } else {
         (Trims::FACTORY, Build::DRAWING)
     };

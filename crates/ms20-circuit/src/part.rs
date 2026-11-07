@@ -31,6 +31,12 @@ pub enum Board {
     Klm128,
     Klm129,
     Korg35,
+    /// The later production's panel-side filter controls, as the KLM-307 drawing shows them (D93).
+    Klm127New,
+    /// The later production's filter board (D93).
+    Klm307,
+    /// TI's LM13700 equivalent circuit inside each LM13600 section (D93).
+    Lm13600,
 }
 
 /// Each block named by the early-production manifest.
@@ -324,6 +330,10 @@ impl Parts {
 
     /// Internal chip parts keep their own drawing references and node namespace.
     pub fn in_chip(section: Section, instance: &str) -> Parts {
+        Self::in_package(section, instance, Board::Korg35)
+    }
+    /// Parts inside a package instance of `board`'s drawing (the Korg35, an LM13600 section).
+    pub fn in_package(section: Section, instance: &str, board: Board) -> Parts {
         assert!(
             !instance.is_empty()
                 && instance
@@ -331,7 +341,7 @@ impl Parts {
                     .all(|c| c.is_ascii_alphanumeric() || c == '_')
         );
         let mut p = Self::new(section);
-        p.board = Board::Korg35;
+        p.board = board;
         p.instance = instance.into();
         p
     }

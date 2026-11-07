@@ -156,7 +156,7 @@ pub fn deck_with_cables(setup: &Setup, duration: f64, cables: &[Cable]) -> Resul
         );
     }
     let mut s = format!("MS-20 typed connected plain voice\n.temp 25\n{OPTIONS}\n");
-    s.push_str(&models::library());
+    s.push_str(&models::library_for(setup.build));
     for (rail, volts) in circuit::RAILS {
         writeln!(s, "v_rail_{rail} {rail} 0 {volts}").expect("write a string");
     }

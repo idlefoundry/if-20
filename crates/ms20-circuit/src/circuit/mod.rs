@@ -5,6 +5,7 @@ pub mod eg2;
 pub mod esp;
 pub mod hp;
 pub mod keyboard;
+pub mod klm307;
 mod korg35;
 pub mod lp;
 pub mod mg;
@@ -77,6 +78,15 @@ impl Vco2Saw {
     }
 }
 
+/// Which production's filters: the early Korg35 pair (the transcription, D3) or the later KLM-307's
+/// LM13600 pair (FILTER TYPE REV 2 on the hardware reference, D93).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum Filters {
+    #[default]
+    Korg35,
+    Klm307,
+}
+
 /// Recorded departures from the drawing. `DRAWING` is the transcription (D79's benchmark) and the
 /// default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -86,12 +96,15 @@ pub struct Build {
     pub vco2_pulse: Vco2Pulse,
     #[serde(default)]
     pub vco2_saw: Vco2Saw,
+    #[serde(default)]
+    pub filters: Filters,
 }
 impl Build {
     pub const DRAWING: Self = Self {
         cutoff_sum: CutoffSum::Drawing,
         vco2_pulse: Vco2Pulse::Drawing,
         vco2_saw: Vco2Saw::Drawing,
+        filters: Filters::Korg35,
     };
     /// The hardware reference of 2026-11-06: the filters' cutoff sum (D86, D87; pair with
     /// `Trims::REFERENCE_2026_11_06`) and VCO 2's pulse threshold and saw level (D89, D90, D94).
@@ -99,6 +112,12 @@ impl Build {
         cutoff_sum: CutoffSum::Reference20261106,
         vco2_pulse: Vco2Pulse::Reference20261106,
         vco2_saw: Vco2Saw::Reference20261106,
+        filters: Filters::Korg35,
+    };
+    /// The later production's KLM-307 filters as drawn, everything else as `DRAWING` (D93).
+    pub const KLM307: Self = Self {
+        filters: Filters::Klm307,
+        ..Self::DRAWING
     };
 }
 
@@ -119,8 +138,14 @@ pub fn section_with(
         Section::Ring => Ok(ring::parts()),
         Section::Mixer => Ok(mixer::parts_with(panel, build.vco2_saw)),
         Section::TotalModulation => Ok(total::parts(panel)),
-        Section::HighPass => Ok(hp::parts(panel, trims, build.cutoff_sum)),
-        Section::LowPass => Ok(lp::parts(panel, trims, build.cutoff_sum)),
+        Section::HighPass => Ok(match build.filters {
+            Filters::Korg35 => hp::parts(panel, trims, build.cutoff_sum),
+            Filters::Klm307 => klm307::hp_parts(panel, trims),
+        }),
+        Section::LowPass => Ok(match build.filters {
+            Filters::Korg35 => lp::parts(panel, trims, build.cutoff_sum),
+            Filters::Klm307 => klm307::lp_parts(panel, trims),
+        }),
         Section::VcaOutput => Ok(vca::parts(panel)),
         Section::Eg1 => Ok(eg1::parts(panel)),
         Section::Eg2 => Ok(eg2::parts(panel)),
