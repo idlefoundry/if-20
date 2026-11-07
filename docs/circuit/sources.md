@@ -1,7 +1,7 @@
 # Sources
 
-The [manifest](sources/manifest.tsv) now pins 30 files, totalling 57,108,176 bytes
-(57.1 MB, below the 500 MB limit), verified on omarchy on 2026-11-05.
+The [manifest](sources/manifest.tsv) now pins 32 files, totalling 59,057,008 bytes
+(59.1 MB, below the 500 MB limit), verified on omarchy on 2026-11-07.
 The initial 25 files totalled 43,389,282 bytes. On 2026-10-06 they were copied,
 never moved, from `~/.cache/daw-ms20-sources` to `~/.cache/ms20-sources`, with
 both hashes checked and no download. Later acquisitions were approved separately.
@@ -40,13 +40,15 @@ T means a third-party reading or photograph. W means web or simulator context.
 | D | `2SC1685Q.pdf` | The historical 2SC1684 and 2SC1685 scan constrains reset and switching transistor ranks; its maker imprint is absent. |
 | D | `2SA564-original.pdf` | The historical 2SA564 and 2SA564A scan constrains PNP ranks without resolving the drawing’s suffix conflict. |
 | D | `upc4558.pdf` | NEC’s March 2004 uPC4558 family sheet constrains amplifier behavior without authenticating the original die. |
-| P | `Korg_MS-20_Service_Manual-polynominal.pdf` | The later-production scan documents the OTA revision and supplies no early filter values. |
+| P | `Korg_MS-20_Service_Manual-polynominal.pdf` | A third scan of the service manual (11 pages). Corrected 2026-11-07: it draws the Korg35 filters (IC9, IC10 KORG35 on page 4; KORG35 x 2 in its parts list), not the OTA revision; no cached source draws the KLM-307 board. |
 | D | `2SK94-NEC.pdf` | The mirrored historical 2SK94 sheet constrains the Korg35 JFET family without identifying Korg’s selected rank. |
 | D | `panasonic-NHG-A-20140502-ihs.pdf` | Panasonic’s modern capacitor sheet gives loss context without establishing original capacitor ESR. |
 | D | `2SC1623.pdf` | NEC's 2SC1623 sheet supplies the Korg35 NPN's ratings, gain and capacitance; the owner downloaded it by hand (the site asks for a security code), so the script verifies but cannot fetch it. |
 | D | `2SA812.pdf` | NEC's 2SA812 sheet supplies the Korg35 PNP's ratings, gain and capacitance; the owner downloaded it by hand (the site asks for a security code), so the script verifies but cannot fetch it. |
 | T | `ngspice-source/ngspice-47.tar.gz` | ngspice 47's source, read only (never built or installed) to find how the transient analysis handles breakpoints and its minimum step (D53); approved by the owner on 2026-11-04. |
 | D | `mc14007ub-onsemi.pdf` | ON Semiconductor MC14007UB/D July 2014, revision 11, manufacturer data for the MC family; public mirror, not proof of vintage Motorola die parameters. Owner approved 2026-11-05. |
+| P | `KLM-307.GIF` | Korg's drawing of the later production's KLM-307 board: the LM13600 high-pass and low-pass and the 2SC945 pair VCA (FILTER TYPE REV 2, D93). Public mirror; owner approved 2026-11-07. |
+| D | `lm13700.pdf` | TI LM13700 revision F, the LM13600's proxy; the sheet says only the buffers' input bias (independent of IABC in the LM13700) differs. Owner approved 2026-11-07. |
 | D | `mc14069ub-onsemi.pdf` | ON Semiconductor MC14069UB/D August 2014, revision 11, manufacturer data for the MC family; public mirror, not proof of vintage Motorola die parameters. Owner approved 2026-11-05. |
 
 ## Cache verification and fetching

@@ -170,11 +170,26 @@ pub fn cmos(m: &Cmos) -> String {
                 n = m.name
             )
             .expect("write a string");
+            // The channel pads' diodes are the diffusions' junctions to the substrate and well; with a
+            // junction charge (D99) they get their own card, so the input pins' protection, whose
+            // capacitance `cin` already holds, keeps its own.
+            let pad_model = if m.junction_c == 0.0 {
+                format!("{}_PROTECT", m.name)
+            } else {
+                writeln!(
+                    s,
+                    ".model {n}_JUNCTION D (IS=1e-14 N=1 RS=10 CJO={cj:e} TNOM={t})",
+                    n = m.name,
+                    cj = m.junction_c,
+                    t = dv::TEMP_C
+                )
+                .expect("write a string");
+                format!("{}_JUNCTION", m.name)
+            };
             for pad in ["p1", "p2", "p4", "p5", "p8", "p9", "p11", "p12", "p13"] {
                 writeln!(
                     s,
-                    "D{pad}hi {pad} vp {n}_PROTECT\nD{pad}lo vn {pad} {n}_PROTECT",
-                    n = m.name
+                    "D{pad}hi {pad} vp {pad_model}\nD{pad}lo vn {pad} {pad_model}"
                 )
                 .expect("write a string");
             }
@@ -209,6 +224,25 @@ pub fn cmos(m: &Cmos) -> String {
         }
     }
     writeln!(s, ".ends {}", m.name).expect("write a string");
+    s
+}
+
+/// The library for a build: `library`, and the KLM-307's cards when its filters are built (D93).
+pub fn library_for(build: ms20_circuit::circuit::Build) -> String {
+    library() + &klm307_cards(build)
+}
+/// The KLM-307's cards when `build` has its filters, else nothing.
+pub fn klm307_cards(build: ms20_circuit::circuit::Build) -> String {
+    let mut s = String::new();
+    if build.filters == ms20_circuit::circuit::Filters::Klm307 {
+        s.push_str("* KLM-307 filters: ms20-circuit::devices::KLM307_BJTS and KLM307_DIODES\n");
+        for m in dv::KLM307_BJTS {
+            s.push_str(&bjt(m));
+        }
+        for m in dv::KLM307_DIODES {
+            s.push_str(&diode(m));
+        }
+    }
     s
 }
 

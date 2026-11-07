@@ -265,9 +265,57 @@ pub const Q2SC644R: Bjt = Bjt {
     name: "Q2SC644R",
     ..GENERIC_NPN_D38
 };
+/// 2SA798 (F rank), the KLM-307's dual PNP exponential pair (D93). No sheet is cached: the generic
+/// PNP, both halves identical (a matched pair).
+pub const Q2SA798: Bjt = Bjt {
+    name: "Q2SA798",
+    ..GENERIC_PNP_D38
+};
+/// The LM13600's integrated NPN (D93), from TI's LM13700 sheet (SNOSBW2F) where it speaks: IS gives
+/// VBE 0.65 V at 250 uA; BF 130 gives the 26 kOhm typical input resistance at IABC 500 uA (4 BF VT /
+/// IABC; the sheet's 0.4 uA typical input bias current would ask BF 600, so the two typicals disagree
+/// and the small-signal one is kept). The rest is generic for a small integrated NPN.
+pub const QLM13600N: Bjt = Bjt {
+    name: "QLM13600N",
+    pnp: false,
+    is: 2.6e-15,
+    bf: 130.0,
+    br: 4.0,
+    vaf: 100.0,
+    ikf: 0.02,
+    rb: 100.0,
+    re: 1.0,
+    rc: 50.0,
+    cje: 1e-12,
+    vje: 0.75,
+    mje: 0.33,
+    cjc: 0.5e-12,
+    vjc: 0.75,
+    mjc: 0.33,
+    tf: 0.5e-9,
+    tr: 10e-9,
+    bv_eb: f64::INFINITY,
+};
+/// The LM13600's integrated lateral PNP (its current mirrors): generic for a lateral PNP, slow and of
+/// low gain; the sheet gives no number for it.
+pub const QLM13600P: Bjt = Bjt {
+    name: "QLM13600P",
+    pnp: true,
+    is: 1e-15,
+    bf: 50.0,
+    vaf: 50.0,
+    rc: 100.0,
+    cje: 0.5e-12,
+    cjc: 1e-12,
+    tf: 20e-9,
+    ..QLM13600N
+};
 pub const BJTS: &[&Bjt] = &[
     &Q2SC945, &Q2SC1583, &Q2SC1685S, &Q2SA564S, &Q2SC1623, &Q2SA812, &Q2SC644R,
 ];
+/// The KLM-307 filters' cards, written only into decks that build them, so every other deck keeps
+/// its bytes (D93).
+pub const KLM307_BJTS: &[&Bjt] = &[&Q2SA798, &QLM13600N, &QLM13600P];
 
 /// The unqualified 1S1555 signal diode, retained from the archive.
 pub const D1S1555: Diode = Diode {
@@ -302,7 +350,24 @@ pub const DAVALANCHE: Diode = Diode {
     bv: 7.0,
     ibv: 1e-6,
 };
+/// The LM13600's mirror diodes, matched to its transistors' emitter junctions (D93).
+pub const DLM13600N: Diode = Diode {
+    name: "DLM13600N",
+    is: 2.6e-15,
+    n: 1.0,
+    rs: 1.0,
+    cjo: 1e-12,
+    tt: 0.0,
+    bv: f64::INFINITY,
+    ibv: 0.0,
+};
+pub const DLM13600P: Diode = Diode {
+    name: "DLM13600P",
+    is: 1e-15,
+    ..DLM13600N
+};
 pub const DIODES: &[&Diode] = &[&D1S1555, &DLED, &DAVALANCHE];
+pub const KLM307_DIODES: &[&Diode] = &[&DLM13600N, &DLM13600P];
 
 /// 2SK30A O: the TR-808's IDSS / VTO squared method, with the MS-20's rank.
 /// PB 2 V is assumed; CGS/CGD are derived at the two distinct sheet biases.
@@ -433,6 +498,10 @@ pub struct Cmos {
     pub cout: f64,
     /// Input-protection series resistance, ohm (4007 sheet figure 1).
     pub protection_r: f64,
+    /// Zero-bias capacitance of each drain or source pad's junction to a rail, F (the 4007's channel
+    /// pads: their diffusions' junctions to the substrate and well, D99). The input pins' protection
+    /// diodes keep none: `cin` already holds the input capacitance.
+    pub junction_c: f64,
 }
 /// CD4007UB proxy for MC14007. Six MOS devices with the sheet's package topology.
 pub const CD4007: Cmos = Cmos {
@@ -444,11 +513,16 @@ pub const CD4007: Cmos = Cmos {
     cin: 10e-12,
     cout: 3e-12,
     protection_r: 1e3,
+    // D99: MC14007UB/D page 3, Cin 5.0 pF typical (7.5 maximum) for a pad of gate and two junctions,
+    // taken as two equal junctions; a pad's junctions were zero, which left IC22's pins 5 and 9
+    // without charge when both channels cut off (D72) and stopped the joined L3 run (D62, D68).
+    junction_c: 2.5e-12,
 };
 /// CD4069UB proxy for MC14069B.
 pub const CD4069: Cmos = Cmos {
     name: "CD4069",
     kind: CmosKind::Inverter,
+    junction_c: 0.0,
     ..CD4007
 };
 /// CD4011B proxy for uPD4011C; 5 pF typical input capacitance, 7.5 pF maximum.
@@ -456,6 +530,7 @@ pub const CD4011: Cmos = Cmos {
     name: "CD4011",
     kind: CmosKind::Nand,
     cin: 5e-12,
+    junction_c: 0.0,
     ..CD4007
 };
 pub const CMOS: &[&Cmos] = &[&CD4007, &CD4011, &CD4069];

@@ -5,6 +5,10 @@ use crate::{
     part::{Part, Parts, Section, Taper},
 };
 pub fn parts(panel: &Panel, trims: &Trims) -> Vec<Part> {
+    parts_with(panel, trims, super::Vco2Pulse::Drawing)
+}
+/// As `parts`, with R69 built to `pulse` (D89).
+pub fn parts_with(panel: &Panel, trims: &Trims, pulse: super::Vco2Pulse) -> Vec<Part> {
     let mut p = Parts::new(Section::Vco2);
     p.block("range ladder and current converter");
     p.r("R41", 100000.0, "@vco2_cv", "ladder1");
@@ -114,7 +118,10 @@ pub fn parts(panel: &Panel, trims: &Trims) -> Vec<Part> {
     p.r("R61", 10000.0, "@vco2_saw", "0");
     p.block("pulse comparator");
     p.r("R70", 100000.0, "@vp", "vco2_reference");
-    p.r("R69", 22000.0, "vco2_reference", "0");
+    p.r("R69", pulse.r69_ohms(), "vco2_reference", "0");
+    if pulse != super::Vco2Pulse::Drawing {
+        p.note("Not the drawing's 22K: D89 fits 20K to the hardware reference of 2026-11-06.");
+    }
     p.oa(
         "IC6.a",
         dv::OA4558,

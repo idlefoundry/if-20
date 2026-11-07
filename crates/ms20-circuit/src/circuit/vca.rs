@@ -61,15 +61,23 @@ pub fn parts_for_rank(panel: &Panel, rank: Rank) -> Vec<Part> {
     );
     p.note("No designator, value or taper is printed here. 10kA is inferred from the single Printed 10KA inventory entry; fraction is electrical (A5).");
     let mut result = p.finish();
+    result.extend(klm128_load());
+    result
+}
+
+/// SIGNAL OUT's load on KLM-128, the same behind either VCA.
+pub fn klm128_load() -> Vec<Part> {
     let mut load = Parts::new(Section::VcaOutput);
     load.block("KLM-128 headphone input load, D17/T4");
     for id in ["R42", "R47"] {
         load.r(id, 4700.0, "@signal_output", "0");
         load.note("KLM-128 IC5 input resistor, its summing terminal approximated by virtual ground under D17; amplifier outside the reference scope.");
     }
-    result.extend(load.finish().into_iter().map(|mut p| {
-        p.board = Board::Klm128;
-        p
-    }));
-    result
+    load.finish()
+        .into_iter()
+        .map(|mut p| {
+            p.board = Board::Klm128;
+            p
+        })
+        .collect()
 }

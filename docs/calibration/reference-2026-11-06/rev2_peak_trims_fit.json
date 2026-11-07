@@ -1,0 +1,225 @@
+{
+ "f0_hz": 259.8373475930936,
+ "runs": [
+  {
+   "kind": "hp",
+   "mark": 6,
+   "vr": 0.1,
+   "drive": 1.0,
+   "max_db": 16.624146284961277,
+   "max_at_hz": 1039.3493903723745,
+   "reference_max_db": 18.964248777344885,
+   "reference_at_hz": 1039.3493903723745,
+   "rms_difference_db": 9.566368504940003
+  },
+  {
+   "kind": "hp",
+   "mark": 6,
+   "vr": 0.2,
+   "drive": 1.0,
+   "max_db": 17.194984687705055,
+   "max_at_hz": 1039.3493903723745,
+   "reference_max_db": 18.964248777344885,
+   "reference_at_hz": 1039.3493903723745,
+   "rms_difference_db": 10.528058485575173
+  },
+  {
+   "kind": "hp",
+   "mark": 6,
+   "vr": 0.3,
+   "drive": 1.0,
+   "max_db": 15.612521719835325,
+   "max_at_hz": 1039.3493903723745,
+   "reference_max_db": 18.964248777344885,
+   "reference_at_hz": 1039.3493903723745,
+   "rms_difference_db": 12.901681280241043
+  },
+  {
+   "kind": "hp",
+   "mark": 6,
+   "vr": 0.4,
+   "drive": 1.0,
+   "max_db": 13.725138614229353,
+   "max_at_hz": 1039.3493903723745,
+   "reference_max_db": 18.964248777344885,
+   "reference_at_hz": 1039.3493903723745,
+   "rms_difference_db": 13.52287286753552
+  },
+  {
+   "kind": "hp",
+   "mark": 6,
+   "vr": 0.5,
+   "drive": 1.0,
+   "max_db": 12.173122513118342,
+   "max_at_hz": 1039.3493903723745,
+   "reference_max_db": 18.964248777344885,
+   "reference_at_hz": 1039.3493903723745,
+   "rms_difference_db": 13.692879808868904
+  },
+  {
+   "kind": "hp",
+   "mark": 8,
+   "vr": 0.1,
+   "drive": 1.0,
+   "max_db": 29.19849659072081,
+   "max_at_hz": 5716.42164704806,
+   "reference_max_db": 16.902460599271077,
+   "reference_at_hz": 5976.258994641154,
+   "rms_difference_db": 8.608372461341716
+  },
+  {
+   "kind": "hp",
+   "mark": 8,
+   "vr": 0.2,
+   "drive": 1.0,
+   "max_db": 28.16339090573331,
+   "max_at_hz": 5716.42164704806,
+   "reference_max_db": 16.902460599271077,
+   "reference_at_hz": 5976.258994641154,
+   "rms_difference_db": 10.281415999657664
+  },
+  {
+   "kind": "hp",
+   "mark": 8,
+   "vr": 0.3,
+   "drive": 1.0,
+   "max_db": 18.326428391948177,
+   "max_at_hz": 5716.42164704806,
+   "reference_max_db": 16.902460599271077,
+   "reference_at_hz": 5976.258994641154,
+   "rms_difference_db": 10.065162369607762
+  },
+  {
+   "kind": "hp",
+   "mark": 8,
+   "vr": 0.4,
+   "drive": 1.0,
+   "max_db": 14.929052612155573,
+   "max_at_hz": 5976.258994641154,
+   "reference_max_db": 16.902460599271077,
+   "reference_at_hz": 5976.258994641154,
+   "rms_difference_db": 10.090735760574262
+  },
+  {
+   "kind": "hp",
+   "mark": 8,
+   "vr": 0.5,
+   "drive": 1.0,
+   "max_db": 12.935762196124783,
+   "max_at_hz": 5976.258994641154,
+   "reference_max_db": 16.902460599271077,
+   "reference_at_hz": 5976.258994641154,
+   "rms_difference_db": 10.138552686567655
+  },
+  {
+   "kind": "lp",
+   "mark": 6,
+   "vr": 0.1,
+   "drive": 1.0,
+   "max_db": 14.17428598424863,
+   "max_at_hz": 1039.3493903723745,
+   "reference_max_db": 11.525844852360901,
+   "reference_at_hz": 1299.1867379654682,
+   "rms_difference_db": 4.885543503890209
+  },
+  {
+   "kind": "lp",
+   "mark": 6,
+   "vr": 0.2,
+   "drive": 1.0,
+   "max_db": 14.307790217041997,
+   "max_at_hz": 1299.1867379654682,
+   "reference_max_db": 11.525844852360901,
+   "reference_at_hz": 1299.1867379654682,
+   "rms_difference_db": 4.28783522023292
+  },
+  {
+   "kind": "lp",
+   "mark": 6,
+   "vr": 0.3,
+   "drive": 1.0,
+   "max_db": 13.10998495727463,
+   "max_at_hz": 1299.1867379654682,
+   "reference_max_db": 11.525844852360901,
+   "reference_at_hz": 1299.1867379654682,
+   "rms_difference_db": 4.339499747460496
+  },
+  {
+   "kind": "lp",
+   "mark": 6,
+   "vr": 0.4,
+   "drive": 1.0,
+   "max_db": 11.606066838481492,
+   "max_at_hz": 1299.1867379654682,
+   "reference_max_db": 11.525844852360901,
+   "reference_at_hz": 1299.1867379654682,
+   "rms_difference_db": 4.295742646783871
+  },
+  {
+   "kind": "lp",
+   "mark": 6,
+   "vr": 0.5,
+   "drive": 1.0,
+   "max_db": 10.190610840452443,
+   "max_at_hz": 1299.1867379654682,
+   "reference_max_db": 11.525844852360901,
+   "reference_at_hz": 1299.1867379654682,
+   "rms_difference_db": 4.830507614240889
+  },
+  {
+   "kind": "lp",
+   "mark": 8,
+   "vr": 0.1,
+   "drive": 1.0,
+   "max_db": 35.17531477148,
+   "max_at_hz": 5976.258994641154,
+   "reference_max_db": 14.978456795886022,
+   "reference_at_hz": 6236.096342234247,
+   "rms_difference_db": 9.337644370921224
+  },
+  {
+   "kind": "lp",
+   "mark": 8,
+   "vr": 0.2,
+   "drive": 1.0,
+   "max_db": 31.125416961187593,
+   "max_at_hz": 6236.096342234247,
+   "reference_max_db": 14.978456795886022,
+   "reference_at_hz": 6236.096342234247,
+   "rms_difference_db": 5.477430419814311
+  },
+  {
+   "kind": "lp",
+   "mark": 8,
+   "vr": 0.3,
+   "drive": 1.0,
+   "max_db": 18.07964805421473,
+   "max_at_hz": 6236.096342234247,
+   "reference_max_db": 14.978456795886022,
+   "reference_at_hz": 6236.096342234247,
+   "rms_difference_db": 2.7869729243562182
+  },
+  {
+   "kind": "lp",
+   "mark": 8,
+   "vr": 0.4,
+   "drive": 1.0,
+   "max_db": 14.540580080711024,
+   "max_at_hz": 6236.096342234247,
+   "reference_max_db": 14.978456795886022,
+   "reference_at_hz": 6236.096342234247,
+   "rms_difference_db": 3.0718669368079246
+  },
+  {
+   "kind": "lp",
+   "mark": 8,
+   "vr": 0.5,
+   "drive": 1.0,
+   "max_db": 12.479315315257102,
+   "max_at_hz": 6236.096342234247,
+   "reference_max_db": 14.978456795886022,
+   "reference_at_hz": 6236.096342234247,
+   "rms_difference_db": 6.435175082964665
+  }
+ ]
+}

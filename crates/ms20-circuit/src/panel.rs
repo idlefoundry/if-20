@@ -131,6 +131,21 @@ pub struct Trims {
     pub noise: f64,
     pub esp_null: f64,
     pub esp_frequency: f64,
+    /// The KLM-307's PEAK gain semi-fixed resistors VR1 (high-pass) and VR2 (low-pass), as fractions of
+    /// their 2.2K tracks (D93); absent from older saved trims, which read the middle.
+    #[serde(default = "middle")]
+    pub klm307_hp_peak: f64,
+    #[serde(default = "middle")]
+    pub klm307_lp_peak: f64,
+    /// The KLM-307 build's FCA ADJ trims (the later KLM-127's VR7 and VR8), kept apart from the early
+    /// filters' so one set of trims serves both FILTER TYPEs (D97); absent from older saved trims.
+    #[serde(default = "middle")]
+    pub klm307_hp_cutoff: f64,
+    #[serde(default = "middle")]
+    pub klm307_lp_cutoff: f64,
+}
+fn middle() -> f64 {
+    0.5
 }
 impl Default for Trims {
     fn default() -> Self {
@@ -151,6 +166,22 @@ impl Trims {
         ..Self::MIDPOINT
     };
 
+    /// D86: the cutoff trims fitted to the hardware reference of 2026-11-06 (REV 1 filters'
+    /// PEAK 7 resonances at marks 5 to 8), with R91 and R129 at 430 kΩ
+    /// (`circuit::Build::REFERENCE_2026_11_06`); D97: the KLM-307's FCA ADJ trims with its 220K and
+    /// 240K cutoff sums, and its PEAK trims (provisional). Other trims as `FACTORY`.
+    pub const REFERENCE_2026_11_06: Self = Self {
+        high_pass_cutoff: 0.4115,
+        low_pass_cutoff: 0.4491,
+        klm307_hp_cutoff: 0.360,
+        klm307_lp_cutoff: 0.484,
+        // Provisional (D97): fitted to PEAK 7 at marks 6 and 8 only, at the drawn drive; the next
+        // session's PEAK takes refit them.
+        klm307_hp_peak: 0.3,
+        klm307_lp_peak: 0.4,
+        ..Self::FACTORY
+    };
+
     /// The unadjusted instrument, and the starting point for re-derivation.
     pub const MIDPOINT: Self = Self {
         keyboard_ratio: 0.5,
@@ -167,5 +198,9 @@ impl Trims {
         noise: 0.5,
         esp_null: 0.5,
         esp_frequency: 0.5,
+        klm307_hp_peak: 0.5,
+        klm307_lp_peak: 0.5,
+        klm307_hp_cutoff: 0.5,
+        klm307_lp_cutoff: 0.5,
     };
 }

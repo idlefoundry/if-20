@@ -5,7 +5,7 @@ use crate::{
     part::{Kind, Part, Parts, Section, Taper},
 };
 
-pub fn parts(panel: &Panel, trims: &Trims) -> Vec<Part> {
+pub fn parts(panel: &Panel, trims: &Trims, cutoff_sum: super::CutoffSum) -> Vec<Part> {
     let mut p = Parts::new(Section::LowPass);
     p.block("low-pass core and peak feedback");
     p.r("R115", 15000.0, "@filter_negative", "p2");
@@ -76,7 +76,7 @@ pub fn parts(panel: &Panel, trims: &Trims) -> Vec<Part> {
         "cutoff_wiper",
         "@vn",
     );
-    p.r("R129", 470000.0, "cutoff_wiper", "sum");
+    p.r("R129", cutoff_sum.ohms(), "cutoff_wiper", "sum");
     p.trim(
         "VR8",
         100000.0,

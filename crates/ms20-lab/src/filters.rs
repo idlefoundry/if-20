@@ -21,6 +21,22 @@ pub fn deck(
     panel: &Panel,
     trims: &Trims,
 ) -> Result<String, String> {
+    deck_with(
+        sections,
+        joined_pitch,
+        panel,
+        trims,
+        circuit::Build::DRAWING,
+    )
+}
+/// As `deck`, with the filters built to `build` (D86); the joined pitch side stays drawn.
+pub fn deck_with(
+    sections: &[Section],
+    joined_pitch: bool,
+    panel: &Panel,
+    trims: &Trims,
+    build: circuit::Build,
+) -> Result<String, String> {
     if sections.is_empty() || sections.iter().any(|s| !SECTIONS.contains(s)) {
         return Err("filter-side bench needs its named sections".into());
     }
@@ -49,19 +65,20 @@ pub fn deck(
         if !has(Section::Eg1) {
             joined.push_str("v_fixture_eg1 eg1_vco 0 0\n");
         }
+        joined.push_str(&models::klm307_cards(build));
         joined
     } else {
         let mut isolated = String::from(
             "MS-20 typed filters, VCA, envelopes and MG; 5 ms bench\n.temp 25\n.options method=gear maxord=2\n",
         );
-        isolated.push_str(&models::library());
+        isolated.push_str(&models::library_for(build));
         for (rail, volts) in circuit::RAILS {
             writeln!(isolated, "v_rail_{rail} {rail} 0 {volts}").expect("write a string");
         }
         isolated
     };
-    s.push_str(&netlist::elements(&circuit::parts(
-        sections, panel, trims,
+    s.push_str(&netlist::elements(&circuit::parts_with(
+        sections, panel, trims, build,
     )?)?);
     if has(Section::LowPass) && !has(Section::HighPass) {
         s.push_str(&netlist::elements(&circuit::hp::rail_parts())?);

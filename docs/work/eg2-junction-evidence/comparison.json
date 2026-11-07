@@ -1,0 +1,213 @@
+{
+  "passes": false,
+  "window_seconds": [
+    0.130014,
+    0.185014
+  ],
+  "results": [
+    {
+      "group": "Oscillators",
+      "joined": {
+        "periods_seconds": [
+          0.001908571584109117,
+          0.0019087163775924755
+        ],
+        "envelopes": {},
+        "harmonics_db_volts": [
+          -4.81042306156499,
+          -10.877580224312222,
+          -14.420004538995425,
+          -16.89036493023911,
+          -18.788706505977114,
+          -20.368408297752985,
+          -21.741575641959354,
+          -22.936357465929124,
+          -23.95655872242564,
+          -24.83422290561026
+        ],
+        "frequency_hz": 523.9520531092786
+      },
+      "split": {
+        "periods_seconds": [
+          0.001909120193115731,
+          0.0019092563440160696
+        ],
+        "envelopes": {},
+        "harmonics_db_volts": [
+          -4.84459144020292,
+          -10.884732415026479,
+          -14.406918290849278,
+          -16.91235317220017,
+          -18.85310833044076,
+          -20.43998737713627,
+          -21.78142448408031,
+          -22.94188703819717,
+          -23.96524922671688,
+          -24.87891448938327
+        ],
+        "frequency_hz": 523.8014890869576
+      },
+      "comparison": {
+        "period_errors_ppm": [
+          287.4448153695752,
+          282.89505446332794
+        ],
+        "envelope_time_errors_percent": {},
+        "harmonic_errors_db": [
+          0.0341683786379301,
+          0.0071521907142564345,
+          0.013086248146146673,
+          0.021988241961061306,
+          0.06440182446364773,
+          0.07157907938328378,
+          0.03984884212095707,
+          0.005529572268045513,
+          0.008690504291241297,
+          0.04469158377300886
+        ],
+        "residual_db": -20.95310073328891,
+        "residual_limit_db": -55.0,
+        "reference_pass": false,
+        "preview_pass": false
+      }
+    },
+    {
+      "group": "Control",
+      "joined": {
+        "periods_seconds": [],
+        "envelopes": {
+          "eg2_vca": {
+            "node": "eg2_vca",
+            "method": "linearly interpolated native signed voltage crossings; time-weighted baseline and sustain",
+            "baseline_volts": 1.6766326617659556e-8,
+            "sustain_volts": 4.932886743362636,
+            "peak_excursion_volts": 5.404313370694031,
+            "attack_10_to_90_seconds": 0.0051569529055495444,
+            "decay_to_within_10_percent_of_sustain_seconds": 0.04614390248054176,
+            "release_90_to_10_seconds": 0.003241878878747523,
+            "attack_10_percent_at_seconds": 0.08508343229824121,
+            "attack_90_percent_at_seconds": 0.09024038520379075,
+            "release_90_percent_at_seconds": 0.20089593865256805,
+            "release_10_percent_at_seconds": 0.20413781753131557
+          },
+          "eg2_vcf": {
+            "node": "eg2_vcf",
+            "method": "linearly interpolated native signed voltage crossings; time-weighted baseline and sustain",
+            "baseline_volts": -4.831342531459265,
+            "sustain_volts": 0.0022094446285209073,
+            "peak_excursion_volts": 5.298115297973055,
+            "attack_10_to_90_seconds": 0.005754838486633593,
+            "decay_to_within_10_percent_of_sustain_seconds": 0.03418034457239688,
+            "release_90_to_10_seconds": 0.0032417866670414464,
+            "attack_10_percent_at_seconds": 0.08448573752991498,
+            "attack_90_percent_at_seconds": 0.09024057601654857,
+            "release_90_percent_at_seconds": 0.20089695407178276,
+            "release_10_percent_at_seconds": 0.2041387407388242
+          },
+          "eg1_vco": {
+            "node": "eg1_vco",
+            "method": "linearly interpolated native signed voltage crossings; time-weighted baseline and sustain",
+            "baseline_volts": -4.966767184886891,
+            "sustain_volts": 3.0248418962926314e-6,
+            "peak_excursion_volts": 4.966770209728801,
+            "attack_10_to_90_seconds": 0.0016784282620124213,
+            "decay_to_within_10_percent_of_sustain_seconds": null,
+            "release_90_to_10_seconds": 0.008638388881661602,
+            "attack_10_percent_at_seconds": 0.0785872981265493,
+            "attack_90_percent_at_seconds": 0.08026572638856172,
+            "release_90_percent_at_seconds": 0.19895928245243952,
+            "release_10_percent_at_seconds": 0.20759767133410112
+          }
+        },
+        "harmonics_db_volts": null,
+        "frequency_hz": null
+      },
+      "split": {
+        "periods_seconds": [],
+        "envelopes": {
+          "eg2_vca": {
+            "node": "eg2_vca",
+            "method": "linearly interpolated native signed voltage crossings; time-weighted baseline and sustain",
+            "baseline_volts": 1.677964581677092e-8,
+            "sustain_volts": 4.932832662094708,
+            "peak_excursion_volts": 5.4043139833900815,
+            "attack_10_to_90_seconds": 0.005156953623595792,
+            "decay_to_within_10_percent_of_sustain_seconds": 0.04616329892358953,
+            "release_90_to_10_seconds": 0.0032418769628197452,
+            "attack_10_percent_at_seconds": 0.08487098488022979,
+            "attack_90_percent_at_seconds": 0.09002793850382558,
+            "release_90_percent_at_seconds": 0.200895954296846,
+            "release_10_percent_at_seconds": 0.20413783125966575
+          },
+          "eg2_vcf": {
+            "node": "eg2_vcf",
+            "method": "linearly interpolated native signed voltage crossings; time-weighted baseline and sustain",
+            "baseline_volts": -4.831342600978343,
+            "sustain_volts": 0.0021808656223794433,
+            "peak_excursion_volts": 5.298115866346295,
+            "attack_10_to_90_seconds": 0.005754837791391132,
+            "decay_to_within_10_percent_of_sustain_seconds": 0.034191247430449045,
+            "release_90_to_10_seconds": 0.0032417855659976347,
+            "attack_10_percent_at_seconds": 0.08427329146513683,
+            "attack_90_percent_at_seconds": 0.09002812925652796,
+            "release_90_percent_at_seconds": 0.2008969619650095,
+            "release_10_percent_at_seconds": 0.20413874753100714
+          },
+          "eg1_vco": {
+            "node": "eg1_vco",
+            "method": "linearly interpolated native signed voltage crossings; time-weighted baseline and sustain",
+            "baseline_volts": -4.966751863808868,
+            "sustain_volts": 3.0243668723053493e-6,
+            "peak_excursion_volts": 4.9667548881757515,
+            "attack_10_to_90_seconds": 0.0016784255123126063,
+            "decay_to_within_10_percent_of_sustain_seconds": null,
+            "release_90_to_10_seconds": 0.00863829679698025,
+            "attack_10_percent_at_seconds": 0.07857982481842139,
+            "attack_90_percent_at_seconds": 0.080258250330734,
+            "release_90_percent_at_seconds": 0.1989593825351964,
+            "release_10_percent_at_seconds": 0.20759767933217665
+          }
+        },
+        "harmonics_db_volts": null,
+        "frequency_hz": null
+      },
+      "comparison": {
+        "period_errors_ppm": [],
+        "envelope_time_errors_percent": {
+          "eg2_vca": [
+            0.000013923847297370173,
+            0.04203468281849254,
+            0.00005909930164138544
+          ],
+          "eg2_vcf": [
+            0.000012081007350062123,
+            0.03189803434857641,
+            0.000033964104517725247
+          ],
+          "eg1_vco": [
+            0.00016382587669783177,
+            null,
+            0.0010659937010659704
+          ]
+        },
+        "harmonic_errors_db": null,
+        "residual_db": null,
+        "residual_limit_db": -60.0,
+        "reference_pass": true,
+        "preview_pass": true
+      }
+    }
+  ],
+  "alignment": {
+    "residual_db": -20.95310073328891,
+    "scale": 1.0002874448153696,
+    "offset_seconds": -0.001444351389917664
+  },
+  "unaligned_dc_removed_residual_db": 3.3466847639261994,
+  "targets": {
+    "period_ppm": 58.0,
+    "harmonics_db": 0.1,
+    "timings_percent": 0.1,
+    "residual_db": -55.0
+  }
+}

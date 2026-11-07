@@ -5,6 +5,10 @@ use crate::{
     part::{Part, Parts, Section, Taper},
 };
 pub fn parts(panel: &Panel) -> Vec<Part> {
+    parts_with(panel, super::Vco2Saw::Drawing)
+}
+/// As `parts`, with VCO 2's saw reaching SW-4 as `saw` builds it (D90).
+pub fn parts_with(panel: &Panel, saw: super::Vco2Saw) -> Vec<Part> {
     use crate::panel::{WaveformOne, WaveformTwo};
     let mut p = Parts::new(Section::Mixer);
     p.block("waveform selectors");
@@ -19,8 +23,15 @@ pub fn parts(panel: &Panel) -> Vec<Part> {
     let two = match panel.waveform_two {
         WaveformTwo::Ring => "@ring_wave",
         WaveformTwo::Pulse | WaveformTwo::Square => "@vco2_vco2_pulse",
-        WaveformTwo::Saw => "@vco2_saw",
+        WaveformTwo::Saw => match saw.series_ohms() {
+            None => "@vco2_saw",
+            Some(_) => "saw2_series",
+        },
     };
+    if let (WaveformTwo::Saw, Some(ohms)) = (panel.waveform_two, saw.series_ohms()) {
+        p.r("SAW2_SERIES_REFERENCE", ohms, "@vco2_saw", "saw2_series");
+        p.note("Absent from the drawing: D90's resistor for the hardware reference of 2026-11-06, as VCO 1's R4; only while SW-4 selects the saw.");
+    }
     p.link("SW-4.signal", two, "@wave2");
     p.note("Left pole ring/pulse/square/saw; saw/saw2 are one drawn wire, no zero-volt helper source (T12).");
     if matches!(panel.waveform_two, WaveformTwo::Ring | WaveformTwo::Square) {

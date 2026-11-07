@@ -16,10 +16,19 @@ pub const DURATION: f64 = 5e-3;
 pub const MAX_STEP: f64 = 2e-6;
 
 pub fn deck(sections: &[Section], panel: &Panel, trims: &Trims) -> Result<String, String> {
+    deck_with(sections, panel, trims, circuit::Build::DRAWING)
+}
+/// As `deck`, with the sections built to `build` (D89, D90).
+pub fn deck_with(
+    sections: &[Section],
+    panel: &Panel,
+    trims: &Trims,
+    build: circuit::Build,
+) -> Result<String, String> {
     if sections.is_empty() || sections.iter().any(|s| !SECTIONS.contains(s)) {
         return Err("pitch bench needs pitch sections only".into());
     }
-    let parts = circuit::parts(sections, panel, trims)?;
+    let parts = circuit::parts_with(sections, panel, trims, build)?;
     let has = |s| sections.contains(&s);
     let mut s = String::from(
         "MS-20 typed pitch sections; 5 ms convergence bench\n.temp 25\n.options method=gear maxord=2\n",
