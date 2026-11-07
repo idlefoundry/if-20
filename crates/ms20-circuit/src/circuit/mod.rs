@@ -42,19 +42,63 @@ impl CutoffSum {
     }
 }
 
+/// VCO 2's pulse threshold, IC6's divider R70 over R69. The drawing prints R69 22 kΩ, which leaves the
+/// threshold 54 mV under the saw's peak, so the drawn pulse never forms; D89 fits 20 kΩ to the hardware
+/// reference's pulse (about 5 % wide).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum Vco2Pulse {
+    #[default]
+    Drawing,
+    Reference20261106,
+}
+impl Vco2Pulse {
+    pub fn r69_ohms(self) -> f64 {
+        match self {
+            Self::Drawing => 22000.0,
+            Self::Reference20261106 => 20000.0,
+        }
+    }
+}
+
+/// VCO 2's saw on its way to SW-4. The drawing connects it directly; the hardware reference's saw is as
+/// loud as VCO 1's, which reaches its level pot through R4 (100 kΩ), so D90 adds the same 100 kΩ.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum Vco2Saw {
+    #[default]
+    Drawing,
+    Reference20261106,
+}
+impl Vco2Saw {
+    pub fn series_ohms(self) -> Option<f64> {
+        match self {
+            Self::Drawing => None,
+            Self::Reference20261106 => Some(100000.0),
+        }
+    }
+}
+
 /// Recorded departures from the drawing. `DRAWING` is the transcription (D79's benchmark) and the
 /// default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Build {
     pub cutoff_sum: CutoffSum,
+    #[serde(default)]
+    pub vco2_pulse: Vco2Pulse,
+    #[serde(default)]
+    pub vco2_saw: Vco2Saw,
 }
 impl Build {
     pub const DRAWING: Self = Self {
         cutoff_sum: CutoffSum::Drawing,
+        vco2_pulse: Vco2Pulse::Drawing,
+        vco2_saw: Vco2Saw::Drawing,
     };
-    /// D86: the hardware reference of 2026-11-06; pair with `Trims::REFERENCE_2026_11_06`.
+    /// The hardware reference of 2026-11-06: the filters' cutoff sum (D86, D87; pair with
+    /// `Trims::REFERENCE_2026_11_06`) and VCO 2's pulse threshold and saw level (D89, D90, D94).
     pub const REFERENCE_2026_11_06: Self = Self {
         cutoff_sum: CutoffSum::Reference20261106,
+        vco2_pulse: Vco2Pulse::Reference20261106,
+        vco2_saw: Vco2Saw::Reference20261106,
     };
 }
 
@@ -71,9 +115,9 @@ pub fn section_with(
         Section::Power => Ok(power::parts(power::C23::Drawing)),
         Section::Keyboard => Ok(keyboard::parts(panel, trims)),
         Section::Vco1 => Ok(vco1::parts(panel, trims)),
-        Section::Vco2 => Ok(vco2::parts(panel, trims)),
+        Section::Vco2 => Ok(vco2::parts_with(panel, trims, build.vco2_pulse)),
         Section::Ring => Ok(ring::parts()),
-        Section::Mixer => Ok(mixer::parts(panel)),
+        Section::Mixer => Ok(mixer::parts_with(panel, build.vco2_saw)),
         Section::TotalModulation => Ok(total::parts(panel)),
         Section::HighPass => Ok(hp::parts(panel, trims, build.cutoff_sum)),
         Section::LowPass => Ok(lp::parts(panel, trims, build.cutoff_sum)),

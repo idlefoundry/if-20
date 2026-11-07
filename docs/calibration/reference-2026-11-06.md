@@ -343,6 +343,11 @@ transients) and `compare_vco2.py`; the reference's MIDI 48 to 72.
   (0.0), VCO 2 square +1.0 (+1.4), **VCO 2 saw +6.8 (0.0)**. VCO 1's saw reaches VR13 through R4 (100 kΩ);
   VCO 2's is drawn straight to VR14 (`vco2.md`, `mixer.md`). Both scans draw it so (the second, page 4: C12
   to SW-4 directly). A 100 kΩ resistor there, as R4, would make the two saws equal (D90).
+- **Applied as options (D94).** `Build::REFERENCE_2026_11_06` now also sets R69 to 20 kΩ and puts
+  `SAW2_SERIES_REFERENCE` (100 kΩ, not on the drawing) between VCO 2's saw and SW-4; the drawing stays the
+  default. Run through `vco2_wave --reference` (`vco2_reference_build_vs_circuit.json`), VCO 2 against VCO 1's
+  saw: saw 0.0 dB (reference 0.0), square +1.0 (+1.4), pulse -6.8 (-5.5), the pulse's harmonics within 0.7 dB
+  of the reference's to the 9th. `ms20-lab voice-netlist --reference` includes them.
 - Pitch: VCO 2 sits 33 to 35 cents below VCO 1 with PITCH straight up and tracks as VCO 1 (1201 to 1204
   cents an octave); PITCH set by eye cannot say more.
 

@@ -448,7 +448,7 @@ fn periodic_pitch_recovers_a_complex_wave_with_extra_mean_crossings() {
 }
 
 #[test]
-fn voice_builds_the_calibrated_filters_only_when_asked() {
+fn voice_builds_the_calibrated_options_only_when_asked() {
     use ms20_circuit::{Trims, circuit::Build};
     let drawing = voice::deck(&voice::Setup::default()).expect("drawing");
     let explicit = voice::deck(&voice::Setup {
@@ -457,42 +457,58 @@ fn voice_builds_the_calibrated_filters_only_when_asked() {
     })
     .expect("explicit drawing");
     assert_eq!(drawing, explicit);
-    let changed = |deck: &str| -> Vec<String> {
-        let other: Vec<_> = drawing.lines().collect();
-        let lines: Vec<_> = deck.lines().collect();
-        assert_eq!(lines.len(), other.len());
-        lines
-            .iter()
-            .zip(&other)
-            .filter(|(a, b)| a != b)
-            .map(|(a, _)| a.to_string())
-            .collect()
+    // The lines a deck has that the drawing's lacks, and the drawing's it lacks.
+    let changed = |deck: &str| -> (Vec<String>, Vec<String>) {
+        let a: std::collections::BTreeSet<_> = deck.lines().collect();
+        let b: std::collections::BTreeSet<_> = drawing.lines().collect();
+        (
+            a.difference(&b).map(|l| l.to_string()).collect(),
+            b.difference(&a).map(|l| l.to_string()).collect(),
+        )
     };
-    // D87: R91 and R129 at 430 kΩ and nothing else, until the calibrated trims are paired.
+    // D87, D89, D90: R91 and R129 at 430 kΩ, R69 at 20 kΩ and VCO 2's saw through 100 kΩ (the default
+    // panel selects VCO 2's saw), and nothing else until the calibrated trims are paired.
     let resistors = voice::deck(&voice::Setup {
         build: Build::REFERENCE_2026_11_06,
         ..Default::default()
     })
-    .expect("calibrated resistors");
-    let lines = changed(&resistors);
-    assert_eq!(lines.len(), 2, "{lines:?}");
-    for (name, line) in ["r_hp_r91 ", "r_lp_r129 "].iter().zip(&lines) {
-        assert!(line.starts_with(name) && line.contains(" 4.3e5 "), "{line}");
-    }
+    .expect("calibrated parts");
+    let (added, removed) = changed(&resistors);
+    let has = |prefix: &str, value: &str| {
+        added
+            .iter()
+            .any(|l| l.starts_with(prefix) && l.contains(value))
+    };
+    assert!(
+        has("r_hp_r91 ", " 4.3e5 ") && has("r_lp_r129 ", " 4.3e5 "),
+        "{added:?}"
+    );
+    assert!(has("r_vco2_r69 ", " 2e4 "), "{added:?}");
+    assert!(
+        has(
+            "r_mixer_saw2_series_reference vco2_saw mixer_saw2_series ",
+            " 1e5 "
+        ),
+        "{added:?}"
+    );
+    assert!(
+        has("r_mixer_sw_4_signal mixer_saw2_series wave2 ", ""),
+        "{added:?}"
+    );
+    assert_eq!(added.len(), 5, "{added:?}");
+    assert_eq!(removed.len(), 4, "{removed:?}");
     let calibrated = voice::deck(&voice::Setup {
         build: Build::REFERENCE_2026_11_06,
         trims: Trims::REFERENCE_2026_11_06,
         ..Default::default()
     })
     .expect("calibrated");
-    let lines = changed(&calibrated);
-    assert!(
-        lines
-            .iter()
-            .all(|l| l.starts_with("r_hp_") || l.starts_with("r_lp_")),
-        "{lines:?}"
+    let (added, removed) = changed(&calibrated);
+    assert_eq!(
+        (added.len(), removed.len()),
+        (9, 8),
+        "{added:?} {removed:?}"
     );
-    assert_eq!(lines.len(), 6, "{lines:?}");
     // Older saved setups have no build and read as the drawing.
     let mut saved = serde_json::to_value(voice::Setup::default()).expect("json");
     saved.as_object_mut().expect("object").remove("build");
