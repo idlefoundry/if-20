@@ -249,3 +249,18 @@ scripts/calibration/reference-2026-11-06/run_ac2.sh NAME HP_CUT HP_PEAK LP_CUT L
 
 The sweeps (about 3300 small CSV files) are on the lab share beside the session,
 `/mnt/lab/artifacts/ms20/calibration/session-2026-11-06/circuit-sweeps/`.
+
+## The next session
+
+What these takes cannot settle, in the order it would pay off:
+
+1. **The CUTOFF knobs' dials**: a photograph of each knob at every printed mark (square on), so a
+   steeper dial can be told from R129 and R91 (D86).
+2. **PEAK at every mark** for both filters, at two cutoffs, and the same takes at a lower mixer level
+   (VCO 1 LEVEL 2), to separate the PEAK pot's law from the filter's saturation.
+3. **EG1 and EG2 times at every mark** (attack, decay, release, hold), each alone from home: the laws
+   of VR27 to VR29 and EG2's tracks, of which only marks 0 and 5 are known.
+4. **PW at its printed positions** and the oscillators' PITCH and MASTER TUNE at their marks.
+5. The low-pass shut with VCO 1 LEVEL at 0 (the floor's source: the filter, or the board around it).
+
+Each can use the same staged takes (`k2stage.py`), the 5 s filter clip, and one picture per stage.
