@@ -4,16 +4,20 @@
 //! sub-steps) to STOP seconds, writing `time v(eg2_vca) v(eg2_reverse) v(trigger)` every sample.
 //! Prints the stepper's counters and the stepping's wall time.
 //!
-//!     cargo run -p ms20 --release --example eg2_notes -- HOLD ATTACK DECAY SUSTAIN RELEASE NOTES STOP OUT.csv [RATE]
+//!     cargo run -p ms20 --release --example eg2_notes -- [--live] HOLD ATTACK DECAY SUSTAIN RELEASE NOTES STOP OUT.csv [RATE]
 //!
 //! HOLD to RELEASE are the pots' electrical fractions; NOTES "on:off,on:off,..." in seconds. RATE
-//! defaults to 48 kHz.
+//! defaults to 48 kHz. `--live`: the kit's live engine instead of the full stepper, with
+//! `MS20_LIVE_BLOCKS` Newton by blocks and `MS20_LIVE_RETRY` a failed sample taken again in
+//! `MS20_RETRY_SUB` sub-steps (16). `MS20_CAPPED` prints each capped sample's time,
+//! `MS20_BLOCKS` each 256-sample block slower than 20 ms.
 
 use ms20::adapt;
 use ms20_circuit::circuit::{self, Build};
 use ms20_circuit::part::Section;
 use ms20_circuit::{Panel, Trims};
 use plugin_kit_circuit::dc::{Init, operating_point_with};
+use plugin_kit_circuit::live::Live;
 use plugin_kit_circuit::net::Net;
 use plugin_kit_circuit::run::Stepper;
 use plugin_kit_circuit::ss::{Modal, System};
@@ -25,7 +29,12 @@ const EDGE: f64 = 10e-6;
 const SUB: usize = 16;
 
 fn main() -> Result<(), String> {
-    let a: Vec<String> = std::env::args().skip(1).collect();
+    let mut a: Vec<String> = std::env::args().skip(1).collect();
+    // `--live`: the live engine (`plugin_kit_circuit::live`) instead of the full stepper.
+    let live = a.first().is_some_and(|x| x == "--live");
+    if live {
+        a.remove(0);
+    }
     if a.len() != 8 && a.len() != 9 {
         return Err(
             "usage: eg2_notes HOLD ATTACK DECAY SUSTAIN RELEASE NOTES STOP OUT.csv [RATE]".into(),
@@ -89,7 +98,37 @@ fn main() -> Result<(), String> {
     let probes = ["eg2_vca", "eg2_reverse"];
     let sys = System::new(&net, &op, &u0, &probes);
     let h = 1.0 / rate;
-    let mut s = Stepper::with_sub(&sys, Modal::new(&sys), h, SUB);
+    let modal = Modal::new(&sys);
+    // (A sample taken again, `Live::set_retry`, in the edge rate's sub-steps.)
+    let retry_sub: usize = std::env::var("MS20_RETRY_SUB")
+        .ok()
+        .and_then(|x| x.parse().ok())
+        .unwrap_or(SUB);
+    let mut l = live.then(|| {
+        let none = vec![false; sys.slots.len()];
+        Live::with_levels(
+            &sys,
+            &modal,
+            h,
+            (SUB, SUB, SUB, retry_sub),
+            &vec![true; sys.slots.len()],
+            &none,
+            &none,
+            &[1],
+        )
+    });
+    if let Some(l) = l.as_mut()
+        && std::env::var_os("MS20_LIVE_BLOCKS").is_some()
+    {
+        l.set_blocks(true);
+    }
+    if let Some(l) = l.as_mut()
+        && std::env::var_os("MS20_LIVE_RETRY").is_some()
+    {
+        l.set_retry(true);
+    }
+
+    let mut s = Stepper::with_sub(&sys, modal, h, SUB);
     let ny = s.y.len();
 
     let n = (stop * rate).round() as usize;
@@ -100,15 +139,35 @@ fn main() -> Result<(), String> {
     for k in 1..=n {
         let (t0, t) = ((k - 1) as f64 * h, k as f64 * h);
         let edge = knots.iter().any(|kn| kn.0 > t0 && kn.0 <= t);
-        if edge {
-            s.step_fine(|f, u| {
-                u[0] = 1.0;
-                u[1] = trigger(t0 + f * h);
-            });
+        let capped_before = l.as_ref().map_or(s.counters.capped, |l| l.counters.capped);
+        let y = if let Some(l) = l.as_mut() {
+            if edge {
+                for j in 1..=SUB {
+                    l.step_sub(&[1.0, trigger(t0 + j as f64 / SUB as f64 * h)]);
+                }
+            } else {
+                l.step(&[1.0, trigger(t)]);
+            }
+            l.end_sample();
+            [l.y[l.probe_at(0)], l.y[l.probe_at(1)]]
         } else {
-            s.step(&[1.0, trigger(t)]);
+            if edge {
+                s.step_fine(|f, u| {
+                    u[0] = 1.0;
+                    u[1] = trigger(t0 + f * h);
+                });
+            } else {
+                s.step(&[1.0, trigger(t)]);
+            }
+            [s.y[ny - 2], s.y[ny - 1]]
+        };
+        let capped_now = l.as_ref().map_or(s.counters.capped, |l| l.counters.capped);
+        if capped_now > capped_before && std::env::var_os("MS20_CAPPED").is_some() {
+            eprintln!(
+                "capped at {t:.6} s (edge {edge}): {}",
+                capped_now - capped_before
+            );
         }
-        let y = &s.y[ny - 2..];
         out.push_str(&format!(
             "{t:.12e} {:.9e} {:.9e} {:.9e}\n",
             y[0],
@@ -116,11 +175,26 @@ fn main() -> Result<(), String> {
             trigger(t)
         ));
         if k % 256 == 0 {
-            worst_block = worst_block.max(block.elapsed().as_secs_f64());
+            let b = block.elapsed().as_secs_f64();
+            if std::env::var_os("MS20_BLOCKS").is_some() && b > 0.02 {
+                eprintln!("block ending {t:.4} s: {:.1} ms", b * 1e3);
+            }
+            worst_block = worst_block.max(b);
             block = std::time::Instant::now();
         }
     }
     let wall = started.elapsed().as_secs_f64();
+    if let Some(l) = &l {
+        s.counters = l.counters.clone();
+        s.y.clone_from(&l.y);
+        eprintln!(
+            "live: {}, {} factorisations, blocks {:?}",
+            l.shape(),
+            l.factorisations,
+            l.block_sizes()
+        );
+        eprintln!("live parts, s: {:.3?}", plugin_kit_circuit::live::prof());
+    }
     if s.y.iter().any(|v| !v.is_finite()) {
         return Err("a non-finite output".into());
     }

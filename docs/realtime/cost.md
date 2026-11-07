@@ -73,3 +73,44 @@ Options, each to be measured before it is chosen (none is built yet):
    until they turn on; the op-amps' 3 MHz pole as an ideal amplifier where the circuit allows.
 3. **A lower rate for the filters** with the oversampling only where the nonlinearity needs it
    (the kit's `over`), measured by the same harmonics.
+
+## Option 1: the TR-808's live engine (D106)
+
+The owner's order, 2026-11-07: option 1 first, then option 2, option 3 later. The live engine
+(`plugin_kit_circuit::live`, plugin-kit pull request #24, K-CIRCUIT-LIVE) steps the same equations
+for speed: the modes packed, Newton over the controls alone with its Jacobian kept while they stay
+near, Woodbury corrections, and Newton by blocks (the Jacobian split where its couplings are under
+0.05). The benches take `--live` (`MS20_LIVE_BLOCKS` for blocks, `MS20_LIVE_RETRY` for the retry
+below). One run each on omarchy at nice 19, not under the lock; the load average was 4 to 25 from
+other work, so these are upper bounds.
+
+| Path | Full stepper | Live | Live, Newton by blocks | Per 48 kHz output sample, best |
+|---|---|---|---|---|
+| REV 1 filters and VCA, 192 kHz | 56 us a step | 7.5 us | 9.8 us (with the `prof` timers) | **30 us** |
+| REV 2 filters and VCA, 192 kHz | 1098 us | 258 us | 76 us | **304 us** |
+| EG2, 48 kHz | 329 us | 29 us | 18.6 us; worst 256-sample block 63 ms | **18.6 us** |
+
+On REV 2 without blocks, 81 % of the time was new Jacobians (152 controls, one about every three
+steps); blocks factor 59 small ones instead. Fidelity is the full stepper's: REV 1 within 0.035 dB
+of ngspice on harmonics 1 to 20, REV 2 within 0.041 dB, blocks within 4 uV of the dense solve.
+
+**EG2's edges, found and fixed in the kit.** The capped steps fell about 2.4 ms after each gate edge,
+where the hold latch (IC23.b and c, two inverters closed by R188, 10 Mohm) snaps. Every sample in 16
+sub-steps removed the error, so it was the step. Its root was the kit's MOS limiting: each of a
+transistor's four controls limited alone by 0.5 V a step, which on a latch cycles between two drain
+voltages (a two-gate latch in the kit's tests stuck at 5.47 V with every step capped, at 1/64 of a
+sample too). The kit now limits them as `mos1load.c` does (`DEVfetlim`, `DEVlimvds`, the source
+side's `DEVpnjlim`). Fourteen samples still failed at the snap, where no step of a microsecond
+converges, and the live engine now takes such a sample again in 16 sub-steps from its start
+(`Live::set_retry`). Over the 36 s pattern:
+
+| EG2 against ngspice | Before (D105) | Live, MOS limiting and retry |
+|---|---|---|
+| Capped steps | 158 (full), 217 (live) | 0 (22 samples taken again) |
+| `eg2_vca`, largest | 0.30 V at the retrigger | 9.3 mV (rms 0.81 mV) |
+| `eg2_reverse`, largest | 5.8 V at the retrigger | 19 mV |
+
+**Still over budget.** For the whole voice at Reference (about 21 us a sample), REV 1's filters alone
+take 30 us and REV 2's 304 us; EG2's worst block, 63 ms for 256 samples (5.3 ms of audio), comes from
+the 40 ms after each gate edge, when its 127 controls move every sample. Way B (option 2) reduces
+the controls: the LM13600 sections, the CMOS chips' pad and protection diodes, the op-amps.

@@ -8,15 +8,16 @@ of 2026-11-05.
 
 ## The real-time stage (branch `w/realtime`, `docs/brief-realtime.md`)
 
-- The shared engine is plugin-kit's `plugin-kit-circuit` (D102, D103; plugin-kit pull request #22
-  merged); the MS-20's additions are pull request #23 (`circuit-ms20`, K-CIRCUIT-MS20), open, waiting
-  for the owner's go to merge. `Cargo.toml` pins its commit until then.
+- The shared engine is plugin-kit's `plugin-kit-circuit` (D102, D103; plugin-kit pull requests #22
+  and #23 merged on the owner's go). The TR-808's live engine, ngspice's MOS limiting and the retry
+  are pull request #24 (`circuit-live`, K-CIRCUIT-LIVE), open; `Cargo.toml` pins its commit.
 - The crate `ms20` (D104): the adapter from the typed parts to the engine, its three costly paths'
   operating points matched to ngspice node by node.
-- Deliverable 1, the cost (D105, `docs/realtime/cost.md`): way A run and smoke-compared for REV 1,
-  REV 2 and EG2. Faithful for the filters (within 0.06 dB on harmonics 1 to 20), EG2 within 5 mV
-  between events but not at its edges, with 158 capped steps; 10 to 200 times over the Reference
-  budget. Waiting on the owner's choice among the options there; way B and the timed table to follow.
+- Deliverable 1, the cost (D105, D106, `docs/realtime/cost.md`). The owner chose the order: option
+  1 (the TR-808's engines, done: D106), then option 2 (fewer ports), option 3 later. On the live
+  engine REV 1's filters cost 7.5 us a 192 kHz step, REV 2's 76 us, EG2 18.6 us a sample; EG2 now
+  has no capped step and follows ngspice within 9 mV. Still above the Reference budget (about 21
+  us a sample for the voice). Next: way B, then the timed table under the lock.
 
 ## The plan
 

@@ -5,16 +5,19 @@
 //! v(signal_output)` from STOP - 0.2 s as `filter_drive`'s transient writes them. Prints the
 //! stepper's counters and the stepping's wall time.
 //!
-//!     cargo run -p ms20 --release --example filters_drive -- [--reference|--rev2-reference] HP_CUTOFF HP_PEAK LP_CUTOFF LP_PEAK PERIOD.txt SCALE STOP OUT.csv [RATE]
+//!     cargo run -p ms20 --release --example filters_drive -- [--live] [--reference|--rev2-reference] HP_CUTOFF HP_PEAK LP_CUTOFF LP_PEAK PERIOD.txt SCALE STOP OUT.csv [RATE]
 //!
 //! Without a flag the drawing at factory trims; `--reference` D87's calibrated REV 1 filters,
-//! `--rev2-reference` the KLM-307's (D95, D97). RATE defaults to 192 kHz.
+//! `--rev2-reference` the KLM-307's (D95, D97). RATE defaults to 192 kHz. `--live`: the kit's live
+//! engine instead of the full stepper (`MS20_LIVE_BLOCKS`: Newton by blocks); with the kit's
+//! `prof` feature it prints the time in each of its parts.
 
 use ms20::adapt;
 use ms20_circuit::circuit::{self, Build};
 use ms20_circuit::part::Section;
 use ms20_circuit::{Panel, Trims};
 use plugin_kit_circuit::dc::{Init, operating_point_with};
+use plugin_kit_circuit::live::Live;
 use plugin_kit_circuit::net::Net;
 use plugin_kit_circuit::run::Stepper;
 use plugin_kit_circuit::ss::{Modal, System};
@@ -22,6 +25,11 @@ use std::io::Write;
 
 fn main() -> Result<(), String> {
     let mut a: Vec<String> = std::env::args().skip(1).collect();
+    // `--live`: the live engine (`plugin_kit_circuit::live`) instead of the full stepper.
+    let live = a.first().is_some_and(|x| x == "--live");
+    if live {
+        a.remove(0);
+    }
     let (build, trims) = match a.first().map(String::as_str) {
         Some("--reference") => (Build::REFERENCE_2026_11_06, Trims::REFERENCE_2026_11_06),
         Some("--rev2-reference") => (
@@ -116,6 +124,21 @@ fn main() -> Result<(), String> {
     let sys = System::new(&net, &op, &held, &probes);
     let modal = Modal::new(&sys);
     let h = 1.0 / rate;
+    let mut l = live.then(|| {
+        Live::new(
+            &sys,
+            &modal,
+            h,
+            1,
+            &vec![true; sys.slots.len()],
+            &(1..held.len()).collect::<Vec<_>>(),
+        )
+    });
+    if let Some(l) = l.as_mut()
+        && std::env::var_os("MS20_LIVE_BLOCKS").is_some()
+    {
+        l.set_blocks(true);
+    }
     let mut s = Stepper::new(&sys, modal, h);
     let ny = s.y.len();
 
@@ -127,9 +150,14 @@ fn main() -> Result<(), String> {
     for k in 1..=n {
         let t = k as f64 * h;
         u[k_drive] = drive(t);
-        s.step(&u);
+        let y = if let Some(l) = l.as_mut() {
+            l.step(&u);
+            [l.y[l.probe_at(0)], l.y[l.probe_at(1)]]
+        } else {
+            s.step(&u);
+            [s.y[ny - 2], s.y[ny - 1]]
+        };
         if k >= first {
-            let y = &s.y[ny - 2..];
             out.push_str(&format!(
                 "{t:.12e} {:.9e} {:.9e} {:.9e}\n",
                 u[k_drive], y[0], y[1]
@@ -137,6 +165,20 @@ fn main() -> Result<(), String> {
         }
     }
     let wall = started.elapsed().as_secs_f64();
+    if let Some(l) = &l {
+        s.counters = l.counters.clone();
+        s.y.clone_from(&l.y);
+        eprintln!(
+            "live: {}, {} factorisations, blocks {:?}",
+            l.shape(),
+            l.factorisations,
+            l.block_sizes()
+        );
+        // The parts' seconds (zeros without the kit's `prof` feature): the free state, the
+        // outputs' free part, the devices, Newton's solves, the pots, the state's end, the
+        // probes, new Jacobians.
+        eprintln!("live parts, s: {:.3?}", plugin_kit_circuit::live::prof());
+    }
     if s.y.iter().any(|v| !v.is_finite()) {
         return Err("a non-finite output".into());
     }
