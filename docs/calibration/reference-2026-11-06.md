@@ -165,8 +165,28 @@ than about a tenth of a mark, which here is about 150 cents; the 36 and 80 cents
   3 dB of the fundamental).
 - KBD CV OUT doubles each octave (0.048, 0.096, 0.191 of full scale a step): an exponential, Hz-per-volt
   output, as its label says.
-- Harmonic spectra of every waveform at every note are in the file, for comparison with a VCO render
-  of the circuit (not done tonight).
+- Harmonic spectra of every waveform at every note are in the file.
+
+**Against the drawn VCO 1** (`crates/ms20-lab/examples/vco1_pw.rs`: the isolated VCO 1 and mixer
+bench, 0.6 s transients so that the saw's coupling settles, harmonics of the mixer's output; the bench
+runs at 500 Hz, the reference at MIDI 48, and the shapes are compared relative to each fundamental):
+
+| Harmonic | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|
+| Saw, reference (dB re the fundamental) | -5.8 | -9.3 | -11.8 | -13.8 | -15.4 | -16.7 | -17.9 |
+| Saw, circuit | -6.0 | -9.6 | -12.1 | -14.0 | -15.6 | -16.9 | -18.1 |
+| Triangle, reference | -24.9 | -21.0 | -31.3 | -32.0 | -36.0 | -39.3 | -40.0 |
+| Triangle, circuit | -26.1 | -21.9 | -31.3 | -34.6 | -35.8 | -43.9 | -40.4 |
+| Pulse, reference (PW straight up) | -2.3 | -7.4 | -20.7 | -16.8 | -12.3 | -13.7 | -21.0 |
+| Pulse, circuit at PW 0.45 (duty 0.795) | -2.1 | -6.2 | -14.7 | -24.3 | -13.9 | -12.9 | -15.9 |
+
+- The saw matches within 0.3 dB and the triangle within a few dB, its even harmonics included (both
+  triangles are slightly asymmetric in the same way). No change is suggested.
+- The drawn PW gives a square at travel 0 (duty 0.537), 0.70 at 0.30, 0.83 at 0.50, 0.98 at 0.75 and no
+  pulse at 1 (the threshold above the saw's peak). The reference's pulse with PW straight up matches
+  travel 0.43 to 0.45 (duty about 0.78; a duty and its complement give the same harmonics). Straight up
+  by eye and one take cannot say whether that is the knob's setting or its law: PW at its printed
+  positions is for a later session.
 
 ## The envelopes
 
