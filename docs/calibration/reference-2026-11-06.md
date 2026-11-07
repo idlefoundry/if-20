@@ -200,6 +200,24 @@ runs at 500 Hz, the reference at MIDI 48, and the shapes are compared relative t
 
 EG1 REV OUT is -1.003 times EG1 OUT on the converter, and EG2 REV OUT -1.08 to -1.09 times EG2 OUT.
 
+**Against the drawn EG1** (`crates/ms20-lab/examples/eg1_times.rs`: the isolated EG1 bench, a 4 s
+trigger, 7 s transients; times from the buffer's swing). VR28 (attack) and VR29 (release) are 2 MΩ
+A-taper rheostats whose resistance is the track's electrical fraction times 2 MΩ; no law is in the
+transcription.
+
+| Track fraction | 0 | 0.10 | 0.125 | 0.15 | 0.175 | 0.20 |
+|---|---|---|---|---|---|---|
+| Attack, 10 to 90 % | 1.8 ms | 1.44 s | 1.75 s | 2.02 s | 2.24 s | 2.41 s |
+| Release, to 37 % | 3.9 ms | 0.68 s | 0.85 s | 1.02 s | 1.18 s | 1.35 s |
+
+- The reference at mark 5 (attack 2.07 to 2.12 s, release 1.03 to 1.06 s) is the drawn circuit at a
+  fraction of about 0.155 on both tracks: one law for both, and about where an audio taper's middle
+  sits. The circuit's timing (C38 and the tracks) needs no change for this; the knob's law needs the
+  other marks (a later session: EG1 and EG2 times at every mark).
+- At mark 0 the reference is slower than the drawn circuit's end of track: attack 2.6 against 1.8 ms,
+  release 13.4 against 3.9 ms. A resistance in series with the tracks, or the release path's
+  minimum, on the reference; not investigated.
+
 ## The EG2 diagnostic (D82)
 
 `eg2.json`. The same pattern in each take: a 5 s note, retriggers after 20 ms, 200 ms and 2 s gaps, a
