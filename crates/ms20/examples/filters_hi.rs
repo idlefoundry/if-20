@@ -146,7 +146,7 @@ fn cost(
             k += 1;
             drive.at(k as f64 / (4.0 * RATE), scale)
         });
-        Ok(f.process(input)?[2])
+        f.process(input)
     };
     for _ in 0..2400 {
         black_box(tick(&mut f)?);

@@ -1,7 +1,8 @@
 //! A reduced REV 1 filter candidate, for the cost-first gate in D108.
 //!
 //! The circuit's linear network, including the devices' small-signal conductances and
-//! capacitances, is discretised by the kit's modal exponential and first-order hold. The
+//! capacitances, is formed with the kit's modal exponential and first-order hold. Its live
+//! engine then folds fast modes algebraically, another approximation to be measured. The
 //! two signal transistors in each Korg35, the four PEAK diodes and Q19 retain their full
 //! nonlinear current and charge equations. The bias transistor, JFET/PNP buffers, op-amp
 //! slew and rail clamps, and the open INITIAL jack's diode stay at their operating-point
@@ -101,7 +102,7 @@ pub struct Prototype {
     live: Live,
     u: [f64; 5],
     probes: [usize; 3],
-    decimators: [[Half; 2]; 3],
+    decimators: [Half; 2],
     native_rate: f64,
 }
 
@@ -129,12 +130,10 @@ impl Prototype {
         let native_rate = sample_rate * OVERSAMPLE as f64;
         let live = Live::new(&sys, &modal, 1.0 / native_rate, 1, &keep, &[1]);
         let probes = std::array::from_fn(|p| live.probe_at(p));
-        let decimators = std::array::from_fn(|p| {
-            std::array::from_fn(|_| {
-                let mut half = Half::new();
-                half.fill(live.y[probes[p]]);
-                half
-            })
+        let decimators = std::array::from_fn(|_| {
+            let mut half = Half::new();
+            half.fill(live.y[probes[2]]);
+            half
         });
         Ok(Self {
             live,
@@ -158,8 +157,10 @@ impl Prototype {
         }
         self.u[1] = mixed;
         let before = self.live.counters.capped;
+        let rounds_before = self.live.counters.rounds_capped;
         self.live.step(&self.u);
-        if self.live.counters.capped != before {
+        if self.live.counters.capped != before || self.live.counters.rounds_capped != rounds_before
+        {
             return Err(format!(
                 "filter Newton solve stopped at its iteration cap at native step {}: {:?}",
                 self.live.counters.steps, self.live.counters
@@ -173,17 +174,15 @@ impl Prototype {
     }
 
     /// Four native input samples in time order; one decimated host sample out.
-    pub fn process(&mut self, mixed: [f64; OVERSAMPLE]) -> Result<[f64; 3], String> {
-        let mut native = [[0.0; 3]; OVERSAMPLE];
+    pub fn process(&mut self, mixed: [f64; OVERSAMPLE]) -> Result<f64, String> {
+        let mut native = [0.0; OVERSAMPLE];
         for (out, input) in native.iter_mut().zip(mixed) {
-            *out = self.step_native(input)?;
+            *out = self.step_native(input)?[2];
         }
-        Ok(std::array::from_fn(|p| {
-            let [first, second] = &mut self.decimators[p];
-            let a = first.push(native[0][p], native[1][p]);
-            let b = first.push(native[2][p], native[3][p]);
-            second.push(a, b)
-        }))
+        let [first, second] = &mut self.decimators;
+        let a = first.push(native[0], native[1]);
+        let b = first.push(native[2], native[3]);
+        Ok(second.push(a, b))
     }
 
     pub fn counters(&self) -> &Counters {
@@ -196,7 +195,7 @@ impl Prototype {
 
     /// Delay at the host rate, including the first stage's half-sample alignment.
     pub fn latency(&self) -> f64 {
-        self.decimators[0][0].delay() as f64 / 2.0 + self.decimators[0][1].delay() as f64
+        self.decimators[0].delay() as f64 / 2.0 + self.decimators[1].delay() as f64
     }
 
     pub fn shape(&self) -> String {
