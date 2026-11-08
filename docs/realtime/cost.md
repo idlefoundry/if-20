@@ -215,8 +215,95 @@ for that new stall; context switches alone do not account for interrupt time.
 
 These results support a machine delay as the old outlier's cause by elimination, but do
 not retroactively establish its exact block or scheduler event. The old 2.511 ms remains
-recorded, not discarded. Subsequent acceptance measurements retain per-block identities,+CPU time and work, and must themselves meet the 1.813 ms wall-time limit. The selected
+recorded, not discarded. Subsequent acceptance measurements retain per-block identities,
+CPU time and work, and must themselves meet the 1.813 ms wall-time limit. The selected
 largest wall/CPU/work/delay rows are in `eg2-hi-block-audit-2026-11-08.csv`; the full trace
 is on omarchy at `~/.cache/ms20-rt-eg2-hi/cost-audit.txt`. The exclusive lock covered all
 25 paced runs, from 16:17:05 (load 0.99, 3.74, 5.46) to 16:17:58 (0.54, 3.20, 5.18),
 at nice 19 and idle I/O priority as before.
+
+### Continuation: contour rate and the remaining logic
+
+The CA-72's `ControlPart::tick_for` (`github/main:crates/ca72/src/voice.rs`) ticks
+Potato's contours every eight host samples and interpolates their outputs. Its contour
+code locates a flip-flop's peak crossing within the tick. EG2's `RateTiming` likewise
+solves at one eighth of 48 kHz, but predicts a cubic segment from the present state so
+it adds no interpolation delay. An event discards the unused prediction and restarts
+at the interpolated present. The step is third-order exponential Rosenbrock integration;
+the affine current is integrated exponentially and the midpoint residual corrects its
+curvature. Each interval uses three four-node solves. No table is built while stepping.
+
+Diagnostic B's gate-supplied ngspice comparison still passes the 1 mV VCA and 0.1 %
+crossing-time targets (`fidelity.md`). A 10 uV change between supplied gate inputs starts
+a fresh prediction during analog transitions; quiet intervals use the contour rate.
+The input is still supplied for this precursor: this does not certify an event generator.
+
+The same five-run paced matrix, exclusive timing lock, release with `debug = 1`, 256
+frames at 48 kHz, nice 19 and idle I/O priority gives:
+
+| Timing network, every eight samples | Median mean, us/host sample | Worst block, us | Worst supplied-edge block, us |
+|---|---:|---:|---:|
+| Minimum | 0.064442 | 43.050 | 28.220 |
+| Diagnostic B | 0.059822 | 77.060 | 24.400 |
+| Middle | 0.051553 | 30.480 | 21.890 |
+| Maximum | 0.052646 | 29.420 | 21.370 |
+| Fast retriggers, 1 ms period | 0.078959 | 43.380 | 43.380 |
+
+All 9,850 blocks allocated zero times and no solve capped. The largest wall block is
+diagnostic B/run 1/block 161, samples 41,216 to 41,471: 77.060 us wall, 17.210 us thread
+CPU, 96 solves and 224 iterations. This measured precursor is under 0.15 us and the
+1.813 ms worst-block limit. The raw runs are in `eg2-hi-rate-eight-2026-11-08.csv`.
+Uptime inside the lock was 16:25:44 (load 0.98, 1.60, 3.63) to 16:26:37 (0.56, 1.39,
+3.44). Reproduce with `MS20_EG2_STRIDE=8 MS20_EG2_AUDIT=1 scripts/realtime/bench_eg2_timing.sh`.
+
+**The next method exceeds the lead's new 0.3 us ceiling.** `eg2_logic::Logic` separates
+the event circuitry from C40: Q22, C43 and its pulse memory, all six IC23 inverters,
+the hold latch and C42, Q21 and C41, and IC22's input loading/protection are built from
+the typed parts on the shared live engine. The reverse-biased protection diodes retain
+their operating-point linearisation. The buffered C40 voltage is a free boundary input;
+the timing channels and output amplifiers are absent. The prepared circuit has 59 nodes,
+20 moving devices, 58 controls and 18 modes. It uses Newton by blocks and the existing
+failed-tick retry, with storage reserved before timing.
+
+This event-circuit candidate was timed at **one tick per sixteen host samples**. Five
+2.1013 s runs per completed setting used the same pacing and exclusive lock. The source
+trigger is held low/high for 0.25 s each, and the free C40 boundary ramps to 5.4 V over
+0.225 s, exercising Q21. These are cost stimuli, not ngspice fidelity certification.
+
+| Event circuit only, every sixteen samples | Median mean, us/host sample | Worst block, ms |
+|---|---:|---:|
+| Diagnostic B controls | 1.522396 | 11.605442 |
+| HOLD middle, other controls as diagnostic B | 1.499450 | 12.757252 |
+| Fast retriggers, 1 ms low and 1 ms high | Failed at the Newton cap | Not accepted |
+
+The worst block is **HOLD middle/run 1/block 0**, samples 0 to 255: 12.757252 ms wall,
+12.712302 ms thread CPU, one context switch, zero allocations, 271 steps and 1,663
+Newton iterations. This is model work, not an allocation or a table build. One retry
+replaces a coarse tick with 256 substeps, increasing 16 ordinary ticks to 271 steps in
+that block. Each completed run has nine such retries, 8,599 steps and zero capped steps.
+Diagnostic B/run 1/block 0 similarly takes 11.524822 ms wall, 11.469076 ms CPU, 271
+steps and 1,539 iterations. Even diagnostic B's 385 blocks without retries in run 1
+average 0.942327 us/host sample wall (0.940078 us thread CPU); the mean failure is not
+confined to the retry bursts. All 3,940 completed blocks allocated zero times.
+
+The separate fast-case reproduction fails at **run 1/block 2/sample 752** (15.6667 ms),
+with one capped step after 4,128 steps, 17,710 Newton iterations and 16 retries. The
+error is returned, not hidden. Both the mean and worst-block requirements fail; event
+localisation and coupling the timing network would add work. Model development stopped
+at this measurement under the lead's instruction to stop above 0.3 us after reduction.
+This result rejects this shared-engine event-circuit method, not all possible EG2 models.
+
+Rows and identified worst blocks are in `eg2-hi-logic-sixteen-2026-11-08.csv` and
+`eg2-hi-logic-blocks-2026-11-08.csv`. The lock covered 16:31:58 (load 0.25, 0.77, 2.58)
+to 16:32:19 (0.31, 0.75, 2.53). The fast failure was reproduced under the exclusive lock
+at 16:35:42 (0.20, 0.50, 2.07). The complete logs are on omarchy in
+`~/.cache/ms20-rt-eg2-hi/{cost-logic-sixteen,logic-fast-failure}.txt`.
+Reproduce with `MS20_EG2_EXAMPLE=eg2_logic_cost MS20_EG2_STRIDE=16 scripts/realtime/bench_eg2_timing.sh`;
+`MS20_EG2_CASE=fast-retriggers` selects the failing case by itself.
+
+The timing network reduction succeeded; the remaining bottleneck is the event circuit's
+coupled analog CMOS solves and their retry bursts. A future method would need a compact
+hybrid/integrated description of the event circuit, including its charge memory and
+latch thresholds, or prepared circuit-derived maps with demonstrated error bounds. Merely
+giving this method a 0.3 us slice cannot cover its 1.5 us subtotal or its 12.8 ms burst.
+No new event method, larger slice or reference change was adopted after this stop.

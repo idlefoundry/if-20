@@ -70,3 +70,52 @@ Reproduce with `REQUIRE_NGSPICE=1 cargo test -p ms20 --test eg2_boundary -- --no
 Set `MS20_EG2_HI_EVIDENCE` to a private output directory to retain the deck, log, raw plot,
 and `model.csv`/`ngspice.csv` for `compare_eg2.py`. The first run's files are on omarchy in
 `~/.cache/ms20-rt-eg2-hi/diagnostic-b`; all figures above are enforced by the named test.
+
+### Continuation: the timing network at its contour rate
+
+`RateTiming` now prepares one cubic interval per eight samples, using third-order
+exponential integration and the circuit current's analytic slope. A switching event
+restarts the prediction at its interpolated present, rather than waiting for the next
+contour tick. The CA-72 precedent and paced results are in `cost.md`. Constant-gate
+interpolation differs from fine timing steps by 2.772129 uV, bounded at 3 uV by
+`constant_gate_contour_interpolation_matches_fine_timing_steps`. That is a numerical
+check; the fidelity reference remains ngspice.
+
+`diagnostic_b_contour_rate_timing_with_ngspice_gate_voltages` repeats the full 36 s
+diagnostic B comparison, with gate changes above 10 uV restarting the prediction during
+the reference's analog transitions. The same reference-knot splitting, 100 us ngspice
+maximum step and output sampling apply. No time shift or voltage alignment is used.
+
+| Output or quantity | First contour-rate figure | Test ceiling |
+|---|---:|---:|
+| `eg2_vca`, largest difference | 0.986943 mV | 1.000 mV |
+| `eg2_vca`, rms | 0.068693 mV | 0.071 mV |
+| `eg2_reverse`, largest difference | 20.461468 mV | 21 mV |
+| `eg2_reverse`, rms | 0.091760 mV | 0.095 mV |
+| C40, largest difference | 0.948072 mV | 0.980 mV |
+| C40, rms | 0.072525 mV | 0.075 mV |
+| 1 V rising, time difference | 0.829633 us; 0.010193 % | 0.86 us; 0.0105 % |
+| 1 V falling, time difference | 59.592740 us; 0.003675 % | 61 us; 0.0038 % |
+| 4 V rising, time difference | 0.465284 us; 0.004290 % | 0.48 us; 0.0045 % |
+| 4 V falling, time difference | 107.327631 us; 0.013457 % | 109 us; 0.014 % |
+
+There are zero capped solves (726,126 four-node solves, including analog event restarts).
+The supplied-gate VCA remains within 1 mV and crossing times within 0.1 %. The reverse
+output's edge comparison still misses 1 mV; its cause and interpretation are unchanged
+from the first comparison above. The old regression ceilings also hold the new figures;
+none was relaxed. `contour_events_discard_the_unused_prediction_without_a_delay` checks
+events between contour ticks; `contour_rate_and_step_inputs_fail_closed` rejects invalid
+rates and inputs. Direct and contour-rate tests use separate evidence directories.
+
+The event-generator candidate in `eg2_logic.rs` retains Q22/C43 pulse memory, the hold
+latch and Q21/C41 on the shared device engine, with C40 as an ideal buffered boundary.
+Its resting-state/cap guard is checked by
+`event_circuit_rest_is_finite_and_its_cap_guard_fails_closed`. At a sixteen-sample contour
+rate, however, its subtotal is about 1.5 us/host sample, its worst block is 12.757 ms of
+actual model work, and fast retriggers reach the Newton cap. These fail the lead's new
+0.3 us ceiling and the brief's 1.813 ms worst-block bound (`cost.md`).
+
+The worker therefore stopped before coupling/localising that event circuit or running
+the individual-control ngspice matrix. The complete HI envelope is **not accepted**.
+The gate-supplied contour-rate comparison certifies only the timing precursor; it is
+not evidence that a complete model's hold or retrigger timing meets the brief.
