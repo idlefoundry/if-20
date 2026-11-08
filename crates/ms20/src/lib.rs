@@ -3,4 +3,5 @@
 //! to the lab's ngspice reference.
 
 pub mod adapt;
+pub mod hi;
 pub mod lm13600;
