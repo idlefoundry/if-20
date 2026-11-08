@@ -1,0 +1,7 @@
+Date: 2026-11-08. Machine: omarchy. Baseline: c3cd57b. Branch: w/patch-gates.
+Command: cargo fmt --all -- --check
+Scheduling: nice 19, ionice -c3. CARGO_BUILD_JOBS=4 for Cargo commands.
+CARGO_TARGET_DIR=/home/idlewile/.cache/ms20-target-patch-gates; CARGO_NET_OFFLINE=true.
+MS20_PATCH_CACHE=/home/idlewile/.cache/ms20-patch-gates-native-c889e0ad for tests.
+Exit status: 0.
+
