@@ -2,7 +2,7 @@
 //! Build --release (workspace debug = 1), then run under the exclusive daw-timing.lock.
 //! Five 2.1 s runs per setting; 256 frames, 48 kHz, one caller thread, no audio device.
 
-use ms20::hi::eg2::{Gates, Timing};
+use ms20::hi::eg2::{Gates, RateTiming, Timing};
 use ms20_circuit::{Panel, Trims, circuit::Build};
 use std::{
     hint::black_box,
@@ -20,6 +20,10 @@ static ALLOCATOR: audit::Allocator = audit::Allocator;
 
 fn main() -> Result<(), String> {
     let audit = std::env::var_os("MS20_EG2_AUDIT").is_some();
+    let stride: usize = std::env::var("MS20_EG2_STRIDE")
+        .unwrap_or("0".into())
+        .parse()
+        .map_err(|_| "invalid stride")?;
     let settings = [
         ("minimum", [0.0; 5], false),
         ("diagnostic-B", [0.0, 0.0, 0.175, 0.5, 0.215], false),
@@ -79,6 +83,8 @@ fn main() -> Result<(), String> {
             .collect();
         for run in 1..=5 {
             let mut model = Timing::new(&panel, &Trims::FACTORY, Build::DRAWING)?;
+            let mut reduced =
+                RateTiming::new(&panel, &Trims::FACTORY, Build::DRAWING, RATE, stride.max(1))?;
             // Warm code/data without carrying a different starting state into the measurement.
             for &g in gates.iter().take(4096) {
                 black_box(model.step(g, 1.0 / RATE)?);
@@ -89,6 +95,7 @@ fn main() -> Result<(), String> {
             let mut worst = Duration::ZERO;
             let mut edge_worst = Duration::ZERO;
             let mut checksum = 0.0;
+            let mut previous = gates[0];
             let mut trace = Vec::with_capacity(BLOCKS);
             for block in 0..BLOCKS {
                 let at = block * FRAMES;
@@ -98,7 +105,11 @@ fn main() -> Result<(), String> {
                         a.attack != b.attack || a.decay != b.decay || a.hold != b.hold
                     }
                 });
-                let before = model.counters();
+                let before = if stride == 0 {
+                    model.counters()
+                } else {
+                    reduced.counters()
+                };
                 let stamp = if audit {
                     audit::stamp()
                 } else {
@@ -106,13 +117,25 @@ fn main() -> Result<(), String> {
                 };
                 let lap = Instant::now();
                 for &g in &gates[at..at + FRAMES] {
-                    let y = model.step(black_box(g), black_box(1.0 / RATE))?;
+                    let event = g.attack != previous.attack
+                        || g.decay != previous.decay
+                        || g.hold != previous.hold;
+                    let y = if stride == 0 {
+                        model.step(black_box(g), black_box(1.0 / RATE))
+                    } else {
+                        reduced.step(black_box(g), black_box(1.0 / RATE), event)
+                    }?;
+                    previous = g;
                     checksum += black_box(y.vca + y.reverse);
                 }
                 let elapsed = lap.elapsed();
                 if audit {
                     let end = audit::stamp();
-                    let after = model.counters();
+                    let after = if stride == 0 {
+                        model.counters()
+                    } else {
+                        reduced.counters()
+                    };
                     trace.push((
                         block,
                         edge,
@@ -136,7 +159,11 @@ fn main() -> Result<(), String> {
                     std::thread::sleep(wait);
                 }
             }
-            let c = model.counters();
+            let c = if stride == 0 {
+                model.counters()
+            } else {
+                reduced.counters()
+            };
             if c.capped != 0 || !checksum.is_finite() {
                 return Err("invalid timing run".into());
             }

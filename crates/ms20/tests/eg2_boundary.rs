@@ -2,7 +2,7 @@
 //! The diagnostic pattern includes its short notes and retriggers. The original 100 us
 //! ngspice maximum step limits an interpolated comparison at switching edges.
 
-use ms20::hi::eg2::{Gates, Timing};
+use ms20::hi::eg2::{Gates, RateTiming, Timing};
 use ms20_circuit::{Panel, Trims, circuit::Build, part::Section};
 use plugin_kit_spice::{Ngspice, Plot};
 use std::{fmt::Write as _, io::Write as _};
@@ -109,6 +109,15 @@ fn interp(time: &[f64], values: &[f64], at: f64) -> f64 {
 
 #[test]
 fn diagnostic_b_timing_network_with_ngspice_gate_voltages() {
+    check_diagnostic(None);
+}
+
+#[test]
+fn diagnostic_b_contour_rate_timing_with_ngspice_gate_voltages() {
+    check_diagnostic(Some(8));
+}
+
+fn check_diagnostic(every: Option<usize>) {
     let Some(ng) = plugin_kit_spice::for_test("HI EG2 timing-network precursor") else {
         return;
     };
@@ -116,7 +125,8 @@ fn diagnostic_b_timing_network_with_ngspice_gate_voltages() {
     let temporary = std::env::temp_dir().join(format!("ms20-eg2-hi-{}", std::process::id()));
     let work = std::env::var_os("MS20_EG2_HI_EVIDENCE")
         .map(std::path::PathBuf::from)
-        .unwrap_or(temporary);
+        .unwrap_or(temporary)
+        .join(every.map_or_else(|| "direct".into(), |n| format!("every-{n}")));
     let plot = run(&ng, &panel, &notes, stop, &work).expect("ngspice EG2");
     let time = plot.get("time").expect("time");
     let cols: Vec<_> = NAMES
@@ -124,6 +134,14 @@ fn diagnostic_b_timing_network_with_ngspice_gate_voltages() {
         .map(|n| plot.get(n).expect("validated column"))
         .collect();
     let mut m = Timing::new(&panel, &Trims::FACTORY, Build::DRAWING).expect("timing model");
+    let mut reduced = every.map(|n| {
+        RateTiming::new(&panel, &Trims::FACTORY, Build::DRAWING, RATE, n).expect("contour model")
+    });
+    let mut previous_gates = Gates {
+        attack: 15.0,
+        decay: 0.0,
+        hold: 15.0,
+    };
     let mut model_csv = std::io::BufWriter::new(
         std::fs::File::create(work.join("model.csv")).expect("model output"),
     );
@@ -160,7 +178,18 @@ fn diagnostic_b_timing_network_with_ngspice_gate_voltages() {
                     decay: interp(time, cols[3], mid),
                     hold: interp(time, cols[4], mid),
                 };
-                let output = m.step(gates, h).expect("converged timing step");
+                let event = (gates.attack - previous_gates.attack)
+                    .abs()
+                    .max((gates.decay - previous_gates.decay).abs())
+                    .max((gates.hold - previous_gates.hold).abs())
+                    > 0.00001;
+                let output = if let Some(m) = &mut reduced {
+                    m.step(gates, h, event)
+                } else {
+                    m.step(gates, h)
+                }
+                .expect("converged timing step");
+                previous_gates = gates;
                 y = [output.vca, output.reverse];
             }
             at = to;
@@ -210,7 +239,8 @@ fn diagnostic_b_timing_network_with_ngspice_gate_voltages() {
     }
     model_csv.flush().expect("flush model");
     spice_csv.flush().expect("flush ngspice");
-    assert_eq!(m.counters().capped, 0);
+    let counters = reduced.as_ref().map_or(m.counters(), |m| m.counters());
+    assert_eq!(counters.capped, 0);
     for i in 0..3 {
         eprintln!(
             "{}: max {:.9e} V at {:.9} s, rms {:.9e} V",
@@ -272,7 +302,7 @@ fn diagnostic_b_timing_network_with_ngspice_gate_voltages() {
         "{} points, {} samples, counters {:?}, evidence {}",
         time.len(),
         samples,
-        m.counters(),
+        counters,
         work.display()
     );
 }
