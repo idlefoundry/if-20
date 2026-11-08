@@ -127,8 +127,11 @@ series resistance is left out: they carry about 10 uA, so it drops 10 uV beside 
   warping about the knob's `w0`. The VCA keeps `2 / step`.
 - **Newton:** the analytic Jacobian (`analytic_jacobians_match_central_differences`: 2.8e-10 of
   each row's largest entry, at the operating point and every control moved 20 mV, PEAK 10); a step
-  starts from the line through the last two solutions, or from the last where that line was the
-  worse guess the step before (a filter oscillating at a few samples a period); each update at
+  starts from the line through the last two solutions, from the last solution, or from one
+  oscillation period back (the period from the limiting diodes' control crossing its mean, steady
+  within 5 %, the history interpolated by a cubic through four steps), whichever guessed best at
+  the step before: a filter oscillating near 33 kHz, under six samples a period, then solves in
+  1.17 iterations instead of 6 (cost.md, the optimisation round); each update at
   most 0.1 V; converged when the update is under 1e-5 V, then the outputs and charges taken to
   first order from the last evaluation (the remaining error is about the update's square over
   `2 n vt`, 2e-9 V). The tolerance study (`newton_tolerance_changes_nothing_measurable`) holds the

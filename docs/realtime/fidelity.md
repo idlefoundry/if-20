@@ -5,7 +5,8 @@
 **A HI candidate: its fidelity is held below by named tests; it misses its CPU slice
 ([cost.md](cost.md#hi-the-rev-1-filters-from-their-own-equations-rt-filter-hi-2)).** The model is
 `ms20::hi::rev1` ([filter-hi.md](filter-hi.md)), at 192 kHz (four times 48 kHz), each filter
-prewarped. The reference is ngspice 47 on omarchy, the lab's bench (`filters::deck_with` of the
+prewarped. Every figure below holds unchanged, to the digits given, with the optimisation round's
+best combination (the period start, `Options::DEFAULT` from 1c5a53c): `rt-filter-hi-2/study/best-tests.log`. The reference is ngspice 47 on omarchy, the lab's bench (`filters::deck_with` of the
 high-pass, low-pass and VCA) at `Build::REFERENCE_2026_11_06` and `Trims::REFERENCE_2026_11_06`.
 Every test requires that no Newton solve reaches its cap, and fails on NaN, short input or a
 missing ngspice under `REQUIRE_NGSPICE=1`. The tests share their bench in `tests/common`.
