@@ -16,9 +16,9 @@ ms20-circuit = { path = "crates/ms20-circuit" }
 # made there, never here.
 plugin-kit-spice = { git = "https://github.com/idlefoundry/plugin-kit", rev = "15e79be7117aa4a047205c07d2a3fed2344bc30e" }
 plugin-kit-analysis = { git = "https://github.com/idlefoundry/plugin-kit", rev = "15e79be7117aa4a047205c07d2a3fed2344bc30e" }
-# The shared real-time circuit engine (K-CIRCUIT), at the commit of plugin-kit's pull request 24
-# (K-CIRCUIT-LIVE: the live engine, MOS limiting as ngspice's, the retry) until it merges.
-plugin-kit-circuit = { git = "https://github.com/idlefoundry/plugin-kit", rev = "5f70789e05420b23e39c0d3717f1d7fc62b40cbd" }
+# The shared real-time circuit engine (K-CIRCUIT), at the way-B branch (circuit-wayb, K-CIRCUIT-OTA)
+# after pull request 24 (K-CIRCUIT-LIVE), until its own pull request merges.
+plugin-kit-circuit = { git = "https://github.com/idlefoundry/plugin-kit", rev = "f3973bea670d984731f75a36402e190da76a485f" }
 libm = "0.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }

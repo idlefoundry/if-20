@@ -10,7 +10,11 @@
 //! Without a flag the drawing at factory trims; `--reference` D87's calibrated REV 1 filters,
 //! `--rev2-reference` the KLM-307's (D95, D97). RATE defaults to 192 kHz. `--live`: the kit's live
 //! engine instead of the full stepper (`MS20_LIVE_BLOCKS`: Newton by blocks); with the kit's
-//! `prof` feature it prints the time in each of its parts.
+//! `prof` feature it prints the time in each of its parts. `MS20_LM13600=ota`: the LM13600
+//! sections' amplifiers as the kit's transconductance device (D107). `MS20_STILL=A,B,...`: the
+//! devices whose names (refdes and role) contain any of A, B, ... held at their operating point's
+//! linearisation in the live engine (not moving). `MS20_ACTIVITY`: the full stepper's largest
+//! nonlinear remainder of each device over the run, printed at its end.
 
 use ms20::adapt;
 use ms20_circuit::circuit::{self, Build};
@@ -95,7 +99,13 @@ fn main() -> Result<(), String> {
     let deck = ms20_lab::filters::deck_with(&sections, false, &panel, &trims, build)?;
     // The bench's fixtures, each a source at its value; the high-pass input's is the drive.
     let typed = circuit::parts_with(&sections, &panel, &trims, build)?;
-    let mut parts = adapt::parts(&typed)?;
+    // `MS20_LM13600=ota`: each LM13600 section's amplifier as the kit's transconductance device
+    // (`adapt::LM13600_OTA`, D107) instead of its transistors.
+    let lm13600 = match std::env::var("MS20_LM13600").as_deref() {
+        Ok("ota") => adapt::Lm13600::Ota,
+        _ => adapt::Lm13600::Transistors,
+    };
+    let mut parts = adapt::parts_with(&typed, lm13600)?;
     let mut inputs = Vec::new();
     let mut held = vec![1.0];
     let mut drive_input = None;
@@ -124,13 +134,36 @@ fn main() -> Result<(), String> {
     let sys = System::new(&net, &op, &held, &probes);
     let modal = Modal::new(&sys);
     let h = 1.0 / rate;
+    let still: Vec<String> = std::env::var("MS20_STILL")
+        .map(|v| v.split(',').map(str::to_string).collect())
+        .unwrap_or_default();
+    let moving: Vec<bool> = sys
+        .slots
+        .iter()
+        .map(|s| {
+            let name = format!("{} {}", s.refdes, s.role);
+            !still
+                .iter()
+                .any(|p| !p.is_empty() && name.contains(p.as_str()))
+        })
+        .collect();
+    if !still.is_empty() {
+        let names: Vec<String> = sys
+            .slots
+            .iter()
+            .zip(&moving)
+            .filter(|(_, m)| !**m)
+            .map(|(s, _)| format!("{} {}", s.refdes, s.role).trim().to_string())
+            .collect();
+        eprintln!("held still: {}", names.join(", "));
+    }
     let mut l = live.then(|| {
         Live::new(
             &sys,
             &modal,
             h,
             1,
-            &vec![true; sys.slots.len()],
+            &moving,
             &(1..held.len()).collect::<Vec<_>>(),
         )
     });
@@ -140,6 +173,9 @@ fn main() -> Result<(), String> {
         l.set_blocks(true);
     }
     let mut s = Stepper::new(&sys, modal, h);
+    if std::env::var_os("MS20_ACTIVITY").is_some() {
+        s.activity = Some(vec![0.0; sys.slots.len()]);
+    }
     let ny = s.y.len();
 
     let n = (stop * rate).round() as usize;
@@ -165,6 +201,14 @@ fn main() -> Result<(), String> {
         }
     }
     let wall = started.elapsed().as_secs_f64();
+    if let Some(act) = &s.activity {
+        let names = s.device_names();
+        let mut order: Vec<usize> = (0..act.len()).collect();
+        order.sort_by(|&i, &j| act[j].total_cmp(&act[i]));
+        for i in order {
+            eprintln!("activity {:.3e} A {}", act[i], names[i]);
+        }
+    }
     if let Some(l) = &l {
         s.counters = l.counters.clone();
         s.y.clone_from(&l.y);

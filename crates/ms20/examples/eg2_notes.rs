@@ -10,7 +10,10 @@
 //! defaults to 48 kHz. `--live`: the kit's live engine instead of the full stepper, with
 //! `MS20_LIVE_BLOCKS` Newton by blocks and `MS20_LIVE_RETRY` a failed sample taken again in
 //! `MS20_RETRY_SUB` sub-steps (16). `MS20_CAPPED` prints each capped sample's time,
-//! `MS20_BLOCKS` each 256-sample block slower than 20 ms.
+//! `MS20_BLOCKS` each 256-sample block slower than 20 ms. `MS20_STILL=pads`: the CMOS chips' pad and
+//! input-protection diodes held at their operating point's linearisation in the live engine (not
+//! moving, out of Newton; D107). `MS20_ACTIVITY`: the full stepper's largest nonlinear remainder
+//! of each device over the run, printed at its end.
 
 use ms20::adapt;
 use ms20_circuit::circuit::{self, Build};
@@ -104,6 +107,24 @@ fn main() -> Result<(), String> {
         .ok()
         .and_then(|x| x.parse().ok())
         .unwrap_or(SUB);
+    // A CMOS chip's pad or protection diode: `D<port>hi` or `D<port>lo` of its expansion.
+    let pad = |r: &str| {
+        r.rsplit_once('.')
+            .is_some_and(|(_, d)| d.starts_with('D') && (d.ends_with("hi") || d.ends_with("lo")))
+    };
+    let still_pads = std::env::var("MS20_STILL").is_ok_and(|v| v == "pads");
+    let moving: Vec<bool> = sys
+        .slots
+        .iter()
+        .map(|s| !(still_pads && pad(&s.refdes)))
+        .collect();
+    if still_pads {
+        eprintln!(
+            "held still: {} pad and protection diodes of {} devices",
+            moving.iter().filter(|m| !**m).count(),
+            moving.len()
+        );
+    }
     let mut l = live.then(|| {
         let none = vec![false; sys.slots.len()];
         Live::with_levels(
@@ -111,7 +132,7 @@ fn main() -> Result<(), String> {
             &modal,
             h,
             (SUB, SUB, SUB, retry_sub),
-            &vec![true; sys.slots.len()],
+            &moving,
             &none,
             &none,
             &[1],
@@ -129,6 +150,9 @@ fn main() -> Result<(), String> {
     }
 
     let mut s = Stepper::with_sub(&sys, modal, h, SUB);
+    if std::env::var_os("MS20_ACTIVITY").is_some() {
+        s.activity = Some(vec![0.0; sys.slots.len()]);
+    }
     let ny = s.y.len();
 
     let n = (stop * rate).round() as usize;
@@ -184,6 +208,23 @@ fn main() -> Result<(), String> {
         }
     }
     let wall = started.elapsed().as_secs_f64();
+    if let Some(act) = &s.activity {
+        let names = s.device_names();
+        let mut order: Vec<usize> = (0..act.len()).collect();
+        order.sort_by(|&i, &j| act[j].total_cmp(&act[i]));
+        for i in order {
+            eprintln!(
+                "activity {:.3e} A {}{}",
+                act[i],
+                names[i],
+                if pad(&sys.slots[i].refdes) {
+                    " (pad)"
+                } else {
+                    ""
+                }
+            );
+        }
+    }
     if let Some(l) = &l {
         s.counters = l.counters.clone();
         s.y.clone_from(&l.y);

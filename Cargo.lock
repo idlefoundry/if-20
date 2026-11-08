@@ -195,7 +195,7 @@ dependencies = [
 [[package]]
 name = "plugin-kit-circuit"
 version = "0.3.1"
-source = "git+https://github.com/idlefoundry/plugin-kit?rev=5f70789e05420b23e39c0d3717f1d7fc62b40cbd#5f70789e05420b23e39c0d3717f1d7fc62b40cbd"
+source = "git+https://github.com/idlefoundry/plugin-kit?rev=f3973bea670d984731f75a36402e190da76a485f#f3973bea670d984731f75a36402e190da76a485f"
 dependencies = [
  "libm",
  "serde",

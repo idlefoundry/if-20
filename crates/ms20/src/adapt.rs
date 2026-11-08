@@ -13,6 +13,11 @@
 //!   `Q2SC1583PAIR` into its two transistors;
 //! - a drawn boundary is left out, as the netlist comments it out.
 //!
+//! [`parts_with`] with [`Lm13600::Ota`] instead takes each LM13600 section's amplifier (its bias
+//! mirror, input pair and output mirrors, 11 transistors and 4 diodes) as the kit's
+//! transconductance device on [`LM13600_OTA`], fitted to those transistors (D107); its Darlington
+//! buffer stays as its two transistors. That is a fit beside the drawn circuit, not the drawing.
+//!
 //! The parts the engine has no model for here (the key contacts' switches, the regulators, the
 //! comparators, whose state the lab references to their negative rail and the kit's to ground,
 //! the null-port op-amps and the photocoupler) are refused with an error, not approximated.
@@ -150,6 +155,34 @@ fn mos(m: &md::Cmos) -> [kd::Mos; 3] {
     ]
 }
 
+/// How an LM13600 section reaches the engine: as its transistors (the drawing's equivalent
+/// circuit, the default) or its amplifier as one transconductance device (D107).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Lm13600 {
+    #[default]
+    Transistors,
+    Ota,
+}
+
+/// The LM13600 section's amplifier as the kit's transconductance device, fitted to the section's
+/// transistors (`examples/lm13600_fit.rs`, D107). Pins: bias input, inputs, V-, output, V+.
+pub const LM13600_OTA: kd::Ota = kd::Ota {
+    name: "LM13600_OTA",
+    pins: &["iabc", "in-", "in+", "v-", "out", "v+"],
+    gm_per_i: 1.0 / (2.0 * kd::VT),
+    gain: 0.959,
+    i_knee: 6e-3,
+    beta_in: 150.0,
+    vbias: 1.24,
+    rout: 1e10,
+    cout: 2e-12,
+};
+
+/// The parts of an LM13600 section's amplifier that [`Lm13600::Ota`] replaces.
+const LM13600_AMPLIFIER: &[&str] = &[
+    "Q1", "Q2", "D1", "Q4", "Q5", "D4", "Q6", "Q7", "D6", "Q10", "Q11", "D5", "Q8", "Q9",
+];
+
 /// Every device card the voice uses, both filter types' included, in the kit's form.
 pub fn library() -> kd::Library {
     static LIBRARY: OnceLock<kd::Library> = OnceLock::new();
@@ -175,6 +208,7 @@ pub fn library() -> kd::Library {
             jfets: refs(md::JFETS.iter().map(|j| jfet(j)).collect()),
             opamps: refs(md::OPAMPS.iter().map(|o| opamp(o)).collect()),
             mos: refs(mosfets),
+            otas: refs(vec![LM13600_OTA]),
             ..kd::Library::default()
         }
     })
@@ -397,6 +431,32 @@ fn cmos(
 
 /// The parts in the engine's form, as the lab's netlist writes them for ngspice.
 pub fn parts(parts: &[mp::Part]) -> Result<Vec<kp::Part>, String> {
+    parts_with(parts, Lm13600::Transistors)
+}
+
+/// An LM13600 section's amplifier as [`LM13600_OTA`] on its pins, read from its transistors'
+/// terminals: the bias input and V- from Q1, the inputs from Q4's and Q5's bases, the output
+/// from Q11's collector and V+ from Q6's emitter.
+fn lm13600_ota(section: &[&mp::Part]) -> Result<Vec<String>, String> {
+    let terminal = |r: &str, i: usize| -> Result<String, String> {
+        section
+            .iter()
+            .find(|p| p.refdes == r)
+            .map(|p| p.nodes[i].clone())
+            .ok_or_else(|| format!("an LM13600 section without its {r}"))
+    };
+    Ok(vec![
+        terminal("Q1", 0)?,
+        terminal("Q4", 1)?,
+        terminal("Q5", 1)?,
+        terminal("Q1", 2)?,
+        terminal("Q11", 0)?,
+        terminal("Q6", 2)?,
+    ])
+}
+
+/// [`parts`], with the LM13600 sections as `lm13600` says.
+pub fn parts_with(parts: &[mp::Part], lm13600: Lm13600) -> Result<Vec<kp::Part>, String> {
     let library = library();
     let mut result = Vec::new();
     let mut seen = std::collections::HashSet::new();
@@ -419,6 +479,25 @@ pub fn parts(parts: &[mp::Part]) -> Result<Vec<kp::Part>, String> {
             parts: Vec::new(),
         };
         let nodes = p.nodes.clone();
+        if lm13600 == Lm13600::Ota
+            && p.board == mp::Board::Lm13600
+            && LM13600_AMPLIFIER.contains(&p.refdes.as_str())
+        {
+            if p.refdes == "Q1" {
+                let section: Vec<&mp::Part> = parts
+                    .iter()
+                    .filter(|q| {
+                        q.board == mp::Board::Lm13600
+                            && q.section == p.section
+                            && q.instance == p.instance
+                    })
+                    .collect();
+                out.refdes = format!("{}_OTA", p.instance);
+                out.push("", kp::Kind::Ota(LM13600_OTA.name), lm13600_ota(&section)?);
+                result.extend(out.parts);
+            }
+            continue;
+        }
         match p.kind {
             mp::Kind::Boundary { .. } => {}
             mp::Kind::R(v) => out.push("", kp::Kind::R(v), nodes),
