@@ -190,10 +190,8 @@ fn harmonics_at_the_takes_drive_match_ngspice() {
                             ));
                         }
                     }
-                    None if i > 0 => {
-                        if first > c.first[i - 1] {
-                            failures.push(format!("{} {name}: first harmonic {first} dB", c.name));
-                        }
+                    None if i > 0 && first > c.first[i - 1] => {
+                        failures.push(format!("{} {name}: first harmonic {first} dB", c.name));
                     }
                     None => {}
                 }

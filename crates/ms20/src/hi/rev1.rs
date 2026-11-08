@@ -19,6 +19,9 @@
 //! and cards. The shared negative rail C25 is a slow state fed by both filters' currents a
 //! step late. Building is not for the audio thread; stepping allocates nothing.
 
+// The step's loops index several arrays at once, written as their equations read.
+#![allow(clippy::needless_range_loop)]
+
 use super::lin::{Lin, Reduced};
 use crate::adapt;
 use ms20_circuit::devices as md;
@@ -284,8 +287,11 @@ pub trait Devices<const P: usize> {
     /// histories: `h_n = 2 c q_n - h_(n-1)`).
     fn recompanion(&mut self, c: f64);
     /// At `p`: `dy/dp`, the charges' `dq/dp`, and how the histories enter `y`.
-    fn linear(&mut self, p: &[f64; P]) -> ([[f64; P]; P], [[f64; P]; P], [[f64; P]; P]);
+    fn linear(&mut self, p: &[f64; P]) -> Linear<P>;
 }
+
+/// A block's devices linearised: `dy/dp`, `dq/dp`, and `dy/dh` of the charges' histories.
+pub type Linear<const P: usize> = ([[f64; P]; P], [[f64; P]; P], [[f64; P]; P]);
 
 /// How each charge's history enters a transistor's outputs `[ic - iqbc, ib + iqbe + iqbc]`
 /// (each charge current `c q - h`), at controls and charges `at`.
@@ -401,7 +407,7 @@ impl Devices<6> for Korg35Devices {
         self.hq_prev = self.hq;
     }
 
-    fn linear(&mut self, p: &[f64; 6]) -> ([[f64; 6]; 6], [[f64; 6]; 6], [[f64; 6]; 6]) {
+    fn linear(&mut self, p: &[f64; 6]) -> Linear<6> {
         let (mut y, mut f) = ([0.0; 6], [[0.0; 6]; 6]);
         self.eval(p, &mut y, &mut f);
         let mut dq = [[0.0; 6]; 6];
@@ -466,7 +472,7 @@ impl Devices<2> for VcaDevices {
         self.hq_prev = self.hq;
     }
 
-    fn linear(&mut self, p: &[f64; 2]) -> ([[f64; 2]; 2], [[f64; 2]; 2], [[f64; 2]; 2]) {
+    fn linear(&mut self, p: &[f64; 2]) -> Linear<2> {
         let (mut y, mut f) = ([0.0; 2], [[0.0; 2]; 2]);
         self.eval(p, &mut y, &mut f);
         let mut gh = [[0.0; 2]; 2];

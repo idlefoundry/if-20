@@ -189,8 +189,7 @@ pub fn run<const N: usize>(
     assert!(columns.iter().all(|c| c.len() == columns[0].len()));
     assert!(columns.iter().flat_map(|c| c.iter()).all(|v| v.is_finite()));
     let mut rows = Vec::<[f64; N]>::new();
-    for i in 0..columns[0].len() {
-        let time = columns[0][i];
+    for (i, &time) in columns[0].iter().enumerate() {
         if let Some(last) = rows.last() {
             assert!(time >= last[0]);
             if time == last[0] {

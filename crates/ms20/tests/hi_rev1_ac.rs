@@ -146,13 +146,6 @@ fn corner(all: &[(f64, f64)], low_pass: bool) -> Feature {
     Feature::None
 }
 
-fn grid(lo: f64, hi: f64, per_decade: usize) -> Vec<f64> {
-    let n = ((hi / lo).log10() * per_decade as f64).round() as usize;
-    (0..=n)
-        .map(|i| lo * 10f64.powf(i as f64 / per_decade as f64))
-        .collect()
-}
-
 #[test]
 fn resonance_at_every_cutoff_and_peak_mark_matches_ngspice() {
     let Some(ng) = ngspice() else { return };
@@ -191,7 +184,6 @@ fn resonance_at_every_cutoff_and_peak_mark_matches_ngspice() {
                         let mut model = Rev1::new(rate, &p, Controls::default()).expect("model");
                         let rail = model.fneg;
                         let coarse = ac(ng, &p, rail, "ac dec 400 5 60000", &[v]).remove(0);
-                        let k = usize::from(lp);
                         let own = |m: &mut Rev1, f: f64| {
                             let r = m.small_signal(f);
                             if lp {

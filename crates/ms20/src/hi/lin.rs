@@ -243,7 +243,7 @@ impl Lin {
             }
         }
         let lu = Lu::new(&g);
-        if !(lu.rcond > 1e-18) {
+        if lu.rcond.is_nan() || lu.rcond <= 1e-18 {
             let empty: Vec<&str> = (0..n)
                 .filter(|&i| (0..n).all(|j| g[(i, j)] == 0.0) || (0..n).all(|j| g[(j, i)] == 0.0))
                 .map(|i| self.names[i].as_str())
