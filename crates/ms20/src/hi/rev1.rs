@@ -502,6 +502,9 @@ pub struct Block<const S: usize, const P: usize, const U: usize, const O: usize>
     pub tol: f64,
     /// Each capacitor's companion conductance.
     gcap: [f64; S],
+    /// Whether the next step starts from the last solution rather than the line through the
+    /// last two.
+    hold: bool,
 }
 
 fn rows<const R: usize, const C: usize>(m: &plugin_kit_circuit::la::Mat) -> [[f64; C]; R] {
@@ -534,6 +537,7 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
             y: [0.0; P],
             tol: TOL,
             gcap: std::array::from_fn(|i| r.gcap[i]),
+            hold: false,
         }
     }
 
@@ -571,7 +575,13 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
             }
             p0[i] = s;
         }
-        let mut p: [f64; P] = std::array::from_fn(|i| 2.0 * self.p1[i] - self.p2[i]);
+        // The start: the last two solutions' line, or the last solution where that line has
+        // been the worse guess (a filter oscillating at a few samples a period).
+        let mut p: [f64; P] = if self.hold {
+            self.p1
+        } else {
+            std::array::from_fn(|i| 2.0 * self.p1[i] - self.p2[i])
+        };
         let (mut y, mut f) = ([0.0; P], [[0.0; P]; P]);
         let mut it = 0;
         loop {
@@ -655,6 +665,12 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
         }
         self.h_prev = self.h;
         self.h = h;
+        let (mut line, mut last) = (0.0f64, 0.0f64);
+        for i in 0..P {
+            line = line.max((p[i] - 2.0 * self.p1[i] + self.p2[i]).abs());
+            last = last.max((p[i] - self.p1[i]).abs());
+        }
+        self.hold = last < line;
         self.p2 = self.p1;
         self.p1 = p;
         self.y = y;
@@ -1792,6 +1808,91 @@ fn prewarp<const S: usize, D: Devices<6>>(
     }
     let w = std::f64::consts::TAU * fa.min(PREWARP_MAX);
     w / (w / (2.0 * rate)).tan()
+}
+
+/// The path as the plug-in would run it: the host's samples at the high-pass's input
+/// upsampled by [`Up2`] stages, the filters and VCA at `factor` times the host's rate, SIGNAL OUT
+/// decimated by the kit's `over::Half` stages.
+#[derive(Debug, Clone)]
+pub struct Path {
+    pub model: Rev1,
+    up: Vec<super::up::Up2>,
+    down: Vec<plugin_kit_circuit::over::Half>,
+    factor: usize,
+    buf: [f64; 8],
+}
+
+impl Path {
+    /// `factor` 2, 4 or 8.
+    pub fn new(
+        host: f64,
+        factor: usize,
+        panel: &Panel,
+        controls: Controls,
+    ) -> Result<Path, String> {
+        if ![2, 4, 8].contains(&factor) {
+            return Err("the oversampling factor is 2, 4 or 8".into());
+        }
+        let mut model = Rev1::new(host * factor as f64, panel, controls)?;
+        let stages = factor.trailing_zeros() as usize;
+        let rest = model.step(0.0)[2];
+        let up = (0..stages).map(|_| super::up::Up2::new()).collect();
+        let down = (0..stages)
+            .map(|_| {
+                let mut h = plugin_kit_circuit::over::Half::new();
+                h.fill(rest);
+                h
+            })
+            .collect();
+        Ok(Path {
+            model,
+            up,
+            down,
+            factor,
+            buf: [0.0; 8],
+        })
+    }
+
+    /// The delay at the host's rate, samples (up and down).
+    pub fn latency(&self) -> f64 {
+        let mut d = 0.0;
+        let mut scale = 1.0;
+        for (u, h) in self.up.iter().zip(&self.down) {
+            // Each stage's delay at its lower rate.
+            d += (u.delay() + h.delay() as f64) * scale;
+            scale *= 0.5;
+        }
+        d
+    }
+
+    /// One host sample in, one out.
+    #[inline]
+    pub fn process(&mut self, x: f64) -> f64 {
+        let n = self.factor;
+        // Up: each stage doubles the samples in `buf`.
+        self.buf[0] = x;
+        let mut len = 1;
+        for u in &mut self.up {
+            for i in (0..len).rev() {
+                let (a, b) = u.push(self.buf[i]);
+                self.buf[2 * i] = a;
+                self.buf[2 * i + 1] = b;
+            }
+            len *= 2;
+        }
+        debug_assert_eq!(len, n);
+        for i in 0..n {
+            self.buf[i] = self.model.step(self.buf[i])[2];
+        }
+        // Down: each stage halves them.
+        for h in &mut self.down {
+            len /= 2;
+            for i in 0..len {
+                self.buf[i] = h.push(self.buf[2 * i], self.buf[2 * i + 1]);
+            }
+        }
+        self.buf[0]
+    }
 }
 
 fn check(c: &Controls) -> Result<(), String> {

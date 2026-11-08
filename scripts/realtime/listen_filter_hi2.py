@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""The HI REV 1 filters' listening comparison (examples/listen_filter_hi2.rs's files) as 16-bit
+48 kHz WAVs and a record, for preview/rt-filter-hi-2.
+
+    listen_filter_hi2.py IN_DIR OUT_DIR MODEL_COMMIT
+
+lp7-peak7: SIGNAL OUT over 0.25 to 0.45 s, fifty whole periods of the drive repeated to three
+seconds. eg2-sweep: 0.05 to 0.35 s once, the sweep itself. ngspice's samples are interpolated
+linearly at 1 MHz and resampled to 48 kHz by scipy's resample_poly; the model's are its own 48 kHz
+output, its decimator's delay removed. DC removed, 10 ms end fades, one gain shared by each pair.
+"""
+import hashlib, json, pathlib, socket, sys, wave
+import numpy as np
+from scipy.signal import resample_poly
+
+src, out, commit = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), sys.argv[3]
+out.mkdir(parents=True, exist_ok=True)
+F0 = 259.8415
+record = {'kind': 'HI REV 1 filters and VCA from their own equations beside ngspice 47; a listening derivative',
+          'machine': socket.gethostname(), 'model_commit': commit, 'ngspice': 'ngspice-47',
+          'sample_rate_hz': 48000, 'bits': 16, 'cases': []}
+
+def model(name):
+    lines = (src / f'{name}-model.txt').read_text().splitlines()
+    delay = float(lines[0].split('delay')[1].split()[0])
+    y = np.array([float(v) for v in lines[1:]])
+    t = (np.arange(len(y)) + 1) / 48000 - delay / 48000
+    return t, y
+
+def ngspice(name, t0, t1):
+    d = np.loadtxt(src / f'{name}-ngspice.txt')
+    d = d[np.concatenate([[True], np.diff(d[:, 0]) > 0])]
+    fine = np.arange(t0, t1, 1 / 1e6)
+    x = np.interp(fine, d[:, 0], d[:, 1])
+    return t0 + np.arange(len(x) // 125 * 6) / 48000, resample_poly(x, 6, 125)[: len(x) // 125 * 6]
+
+def window(t, y, t0, t1):
+    k = (t >= t0) & (t < t1)
+    return np.interp(np.arange(t0, t1, 1 / 48000), t[k], y[k])
+
+for name, (t0, t1), loop in [('lp7-peak7', (0.25, 0.45), True), ('eg2-sweep', (0.05, 0.35), False)]:
+    tm, ym = model(name)
+    tn, yn = ngspice(name, t0 - 0.002, t1 + 0.002)
+    if loop:
+        n = int(round(50 / F0 * 48000))
+        t1 = t0 + 50 / F0
+    a, b = window(tm, ym, t0, t1), window(tn, yn, t0, t1)
+    pair = []
+    for x in (a, b):
+        x = x - x.mean()
+        if loop:
+            x = np.tile(x, int(np.ceil(3 * 48000 / len(x))))[: 3 * 48000]
+        pair.append(x)
+    gain = 10 ** (-3 / 20) / max(np.abs(p).max() for p in pair)
+    files = []
+    for label, x in zip(('model', 'ngspice'), pair):
+        x = x * gain
+        f = int(0.01 * 48000)
+        ramp = np.linspace(0, 1, f)
+        x[:f] *= ramp
+        x[-f:] *= ramp[::-1]
+        pcm = np.round(np.clip(x, -1, 1) * 32767).astype('<i2')
+        path = out / f'{name}-{label}.wav'
+        with wave.open(str(path), 'wb') as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(48000); w.writeframes(pcm.tobytes())
+        files.append({'name': path.name, 'sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
+                      'source_sha256': hashlib.sha256((src / f'{name}-{label}.txt').read_bytes()).hexdigest()})
+    rms = lambda x: float(np.sqrt(np.mean(x ** 2)))
+    record['cases'].append({'name': name, 'window_s': [t0, t1], 'looped_to_3_s': loop,
+                            'shared_gain': float(gain), 'files': files,
+                            'difference_db_under_signal': 20 * np.log10(rms(pair[0] - pair[1]) / rms(pair[1]))})
+(out / 'record.json').write_text(json.dumps(record, indent=2) + '\n')
+print(json.dumps([(c['name'], round(c['difference_db_under_signal'], 1)) for c in record['cases']]))

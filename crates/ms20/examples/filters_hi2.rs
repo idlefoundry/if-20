@@ -1,0 +1,175 @@
+//! The REV 1 filters and VCA at HI from their own equations (`ms20::hi::rev1::Path`), paced at
+//! 256 frames and 48 kHz on one thread. This opens no audio device.
+//!
+//!     filters_hi2 cost PERIOD SECONDS FACTOR
+//!     filters_hi2 render PERIOD SCALE HP_CUTOFF HP_PEAK LP_CUTOFF LP_PEAK VOLUME SECONDS OUT.raw
+//!
+//! `cost` runs each case five times for SECONDS, the oversampling FACTOR (2, 4 or 8) with the
+//! path's interpolator and the kit's decimator, and prints one CSV row a run; invoke it through
+//! `scripts/realtime/bench_filter_hi2.sh` for the exclusive timing lock. The drive is the
+//! calibration's period sampled at 48 kHz (the mixer's output as the host would give it),
+//! computed before each block and not timed. `render` writes SIGNAL OUT at 48 kHz as raw
+//! little-endian f64 for the listening comparison.
+use ms20::hi::rev1::{Controls, Path};
+use ms20_circuit::Panel;
+use std::{
+    hint::black_box,
+    io::Write,
+    time::{Duration, Instant},
+};
+
+const RATE: f64 = 48_000.0;
+const BLOCK: usize = 256;
+
+fn number(s: &str) -> Result<f64, String> {
+    s.parse::<f64>()
+        .ok()
+        .filter(|v| v.is_finite())
+        .ok_or_else(|| format!("not a finite number: {s}"))
+}
+
+fn knots(path: &str) -> Result<Vec<(f64, f64)>, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+    let mut k = Vec::new();
+    for line in text.lines().filter(|s| !s.trim().is_empty()) {
+        let w = line
+            .split_whitespace()
+            .map(number)
+            .collect::<Result<Vec<_>, _>>()?;
+        if w.len() != 2 {
+            return Err("drive rows need a time and a voltage".into());
+        }
+        k.push((w[0], w[1]));
+    }
+    if k.len() < 3 || k[0].0 != 0.0 || k.windows(2).any(|w| w[1].0 <= w[0].0) {
+        return Err("the drive needs three knots from zero, rising in time".into());
+    }
+    Ok(k)
+}
+
+fn at(k: &[(f64, f64)], t: f64, scale: f64) -> f64 {
+    let tp = t % k[k.len() - 1].0;
+    let i = k.partition_point(|x| x.0 <= tp).clamp(1, k.len() - 1);
+    let ((t0, v0), (t1, v1)) = (k[i - 1], k[i]);
+    scale * (v0 + (v1 - v0) * (tp - t0) / (t1 - t0))
+}
+
+fn panel(v: [f64; 4], volume: f64) -> Panel {
+    let mut p = Panel::default();
+    (p.high_pass.cutoff, p.high_pass.peak) = (v[0], v[1]);
+    (p.low_pass.cutoff, p.low_pass.peak) = (v[2], v[3]);
+    p.volume = volume;
+    p
+}
+
+fn main() -> Result<(), String> {
+    let a: Vec<String> = std::env::args().skip(1).collect();
+    match a.first().map(String::as_str) {
+        Some("cost") if a.len() == 4 => {
+            let k = knots(&a[1])?;
+            let seconds = number(&a[2])?;
+            let factor = number(&a[3])? as usize;
+            if !(2.0..=60.0).contains(&seconds) {
+                return Err("the duration is 2 to 60 s".into());
+            }
+            println!("case,factor,run,blocks,mean_us_a_sample,worst_block_us,solves,iterations,most,capped");
+            let mut capped = 0;
+            for (name, p, scale) in [
+                ("default", Panel::default(), 1.0),
+                ("lp7_peak7_drive1", panel([0.0, 0.0, 0.7, 0.7], 1.0), 1.0),
+                ("high_peak10_drive2", panel([1.0; 4], 1.0), 2.0),
+            ] {
+                for run in 1..=5 {
+                    capped += cost(name, run, &k, scale, &p, seconds, factor)?;
+                }
+            }
+            if capped > 0 {
+                return Err(format!("{capped} capped solves"));
+            }
+            Ok(())
+        }
+        Some("render") if a.len() == 10 => {
+            let k = knots(&a[1])?;
+            let scale = number(&a[2])?;
+            let v = [number(&a[3])?, number(&a[4])?, number(&a[5])?, number(&a[6])?];
+            let p = panel(v, number(&a[7])?);
+            let seconds = number(&a[8])?;
+            let mut path = Path::new(RATE, 4, &p, Controls::default())?;
+            let mut out = std::io::BufWriter::new(
+                std::fs::File::create(&a[9]).map_err(|e| e.to_string())?,
+            );
+            for n in 0..(seconds * RATE) as usize {
+                let y = path.process(at(&k, n as f64 / RATE, scale));
+                out.write_all(&y.to_le_bytes()).map_err(|e| e.to_string())?;
+            }
+            out.flush().map_err(|e| e.to_string())?;
+            let c = path.model.total();
+            eprintln!("latency {} samples; {c:?}", path.latency());
+            if c.capped > 0 {
+                return Err("capped solves".into());
+            }
+            Ok(())
+        }
+        _ => Err("usage: filters_hi2 cost PERIOD SECONDS FACTOR | render PERIOD SCALE HP_CUTOFF HP_PEAK LP_CUTOFF LP_PEAK VOLUME SECONDS OUT.raw".into()),
+    }
+}
+
+fn cost(
+    name: &str,
+    run: usize,
+    k: &[(f64, f64)],
+    scale: f64,
+    p: &Panel,
+    seconds: f64,
+    factor: usize,
+) -> Result<u64, String> {
+    let mut path = Path::new(RATE, factor, p, Controls::default())?;
+    let mut n = 0usize;
+    let mut input = [0.0; BLOCK];
+    let mut fill = |input: &mut [f64; BLOCK]| {
+        for x in input.iter_mut() {
+            *x = at(k, n as f64 / RATE, scale);
+            n += 1;
+        }
+    };
+    // 50 ms to settle, untimed.
+    for _ in 0..(0.05 * RATE / BLOCK as f64).ceil() as usize {
+        fill(&mut input);
+        for &x in &input {
+            black_box(path.process(x));
+        }
+    }
+    let before = path.model.total();
+    let blocks = (seconds * RATE / BLOCK as f64).ceil() as usize;
+    let (mut total, mut worst) = (Duration::ZERO, Duration::ZERO);
+    let mut checksum = 0.0;
+    let start = Instant::now();
+    for b in 0..blocks {
+        fill(&mut input);
+        let t = Instant::now();
+        for &x in &input {
+            checksum += black_box(path.process(x));
+        }
+        let e = t.elapsed();
+        total += e;
+        worst = worst.max(e);
+        let deadline = start + Duration::from_secs_f64((b + 1) as f64 * BLOCK as f64 / RATE);
+        if let Some(wait) = deadline.checked_duration_since(Instant::now()) {
+            std::thread::sleep(wait);
+        }
+    }
+    if !checksum.is_finite() {
+        return Err("non-finite output".into());
+    }
+    let c = path.model.total();
+    println!(
+        "{name},{factor},{run},{blocks},{:.4},{:.1},{},{},{},{}",
+        total.as_secs_f64() * 1e6 / (blocks * BLOCK) as f64,
+        worst.as_secs_f64() * 1e6,
+        c.steps - before.steps,
+        c.iterations - before.iterations,
+        c.most,
+        c.capped
+    );
+    Ok(c.capped)
+}
