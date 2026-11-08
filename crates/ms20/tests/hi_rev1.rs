@@ -132,14 +132,26 @@ fn harmonics_at_the_takes_drive_match_ngspice() {
             assert_eq!(n.capped, 0, "{}: capped solves {n:?}", c.name);
             let a = resample(&rows, stop - 0.2).expect("model window");
             let b = resample(&reference, stop - 0.2).expect("ngspice window");
-            let mut line = format!("{}: iterations {:.3} a solve, most {};", c.name, n.iterations as f64 / n.steps as f64, n.most);
+            let mut line = format!(
+                "{}: iterations {:.3} a solve, most {};",
+                c.name,
+                n.iterations as f64 / n.steps as f64,
+                n.most
+            );
             for (i, name) in ["mixed", "lp_out", "signal_output"].iter().enumerate() {
                 let ha = harmonics(&a[i], f0(&k)).expect("model harmonics");
                 let hb = harmonics(&b[i], f0(&k)).expect("ngspice harmonics");
                 let w = worst_db(&ha, &hb);
-                line.push_str(&format!(" {name} {w:.6} dB (h1 {:.6} / {:.6})", ha[0], hb[0]));
+                line.push_str(&format!(
+                    " {name} {w:.6} dB (h1 {:.6} / {:.6})",
+                    ha[0], hb[0]
+                ));
                 if std::env::var_os("MS20_HI_DETAIL").is_some() {
-                    let d: Vec<String> = ha.iter().zip(&hb).map(|(a, b)| format!("{:+.4}", 20.0 * (a / b).log10())).collect();
+                    let d: Vec<String> = ha
+                        .iter()
+                        .zip(&hb)
+                        .map(|(a, b)| format!("{:+.4}", 20.0 * (a / b).log10()))
+                        .collect();
                     line.push_str(&format!("\n    {name}: {}", d.join(" ")));
                 }
                 if w > c.ceilings[i] {

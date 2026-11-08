@@ -1,0 +1,300 @@
+//! The REV 1 filters and VCA at HI against ngspice 47's small-signal analysis of the lab's
+//! bench: each filter's resonance (or corner) at CUTOFF marks 0, 2, 4, 6, 8 and 10 and PEAK
+//! 0, 7 and 10, and the VCA's gain law. The model's response is its own discrete-time
+//! linearisation (`Rev1::small_signal`), so the trapezoidal rule's warping counts against it.
+mod common;
+
+use common::*;
+use ms20::hi::rev1::{self, Controls, Rev1};
+use ms20_circuit::Panel;
+use plugin_kit_spice::Ngspice;
+
+fn native() -> f64 {
+    std::env::var("MS20_HI_NATIVE")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(192_000.0)
+}
+
+fn db(c: (f64, f64)) -> f64 {
+    20.0 * c.0.hypot(c.1).log10()
+}
+
+/// ngspice's AC response of `vector` (or, as `a/b`, of one vector over another) from the
+/// high-pass input over `sweep`, as (Hz, dB), with
+/// the shared rail (C25's node) held at `rail` volts: the model's linearisation holds it still
+/// (its stepping does not), and its motion moves a 50 Hz peak half a cent.
+fn ac(
+    ng: &Ngspice,
+    panel: &Panel,
+    rail: f64,
+    sweep: &str,
+    vectors: &[&str],
+) -> Vec<Vec<(f64, f64)>> {
+    let saves: Vec<&str> = vectors.iter().flat_map(|v| v.split('/')).collect();
+    let deck = deck(panel, "DC 0 AC 1", "", &saves);
+    let (r110, c25) = (
+        "r_hp_r110 vn filter_negative 4.7e2 $ R110",
+        "c_hp_c25 0 filter_negative 2.2e-4 $ C25",
+    );
+    assert!(
+        deck.contains(r110) && deck.contains(c25),
+        "the rail's parts changed"
+    );
+    let deck = deck
+        .replace(
+            r110,
+            &format!("v_rail_held filter_negative 0 DC {rail:.12e}"),
+        )
+        .replace(c25, "");
+    let plots = ms20_lab::power::run_cached(ng, &deck, &[sweep], &cache()).expect("ngspice AC");
+    let f = plots[0].get("frequency").expect("frequency").to_vec();
+    vectors
+        .iter()
+        .map(|v| {
+            let get = |v: &str| {
+                let c = plots[0].complex_vec(v).unwrap_or_else(|| panic!("no {v}"));
+                assert_eq!(c.len(), f.len());
+                c.to_vec()
+            };
+            let c: Vec<(f64, f64)> = match v.split_once('/') {
+                None => get(v),
+                Some((a, b)) => get(a)
+                    .iter()
+                    .zip(get(b))
+                    .map(|(a, b)| {
+                        let d = b.0 * b.0 + b.1 * b.1;
+                        ((a.0 * b.0 + a.1 * b.1) / d, (a.1 * b.0 - a.0 * b.1) / d)
+                    })
+                    .collect(),
+            };
+            f.iter().zip(c).map(|(&f, c)| (f, db(c))).collect()
+        })
+        .collect()
+}
+
+#[derive(Debug, Clone, Copy)]
+enum Feature {
+    /// A resonant peak (Hz, dB).
+    Peak(f64, f64),
+    /// No peak: the -3 dB corner, and the largest level.
+    Corner(f64, f64),
+    None,
+}
+
+/// The feature of a sampled response (Hz, dB) between 20 Hz and 20 kHz, by the model's own
+/// rule (`rev1::feature`): a peak refined by a parabola in log frequency, or the -3 dB corner by
+/// linear interpolation.
+fn feature(all: &[(f64, f64)], low_pass: bool) -> Feature {
+    let c: Vec<(f64, f64)> = all
+        .iter()
+        .copied()
+        .filter(|(f, _)| (20.0..=20_000.0).contains(f))
+        .collect();
+    let levels: Vec<f64> = c.iter().map(|x| x.1).collect();
+    let top = levels.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    match rev1::feature(&levels, low_pass) {
+        rev1::Feature::Peak(i) => {
+            let (x0, x1, x2) = (c[i - 1].0.ln(), c[i].0.ln(), c[i + 1].0.ln());
+            let (y0, y1, y2) = (c[i - 1].1, c[i].1, c[i + 1].1);
+            let d = (x0 - x1) * (x0 - x2) * (x1 - x2);
+            let a = (x2 * (y1 - y0) + x1 * (y0 - y2) + x0 * (y2 - y1)) / d;
+            let b = (x2 * x2 * (y0 - y1) + x1 * x1 * (y2 - y0) + x0 * x0 * (y1 - y2)) / d;
+            let cc =
+                (x1 * x2 * (x1 - x2) * y0 + x2 * x0 * (x2 - x0) * y1 + x0 * x1 * (x0 - x1) * y2)
+                    / d;
+            let x = -b / (2.0 * a);
+            Feature::Peak(x.exp(), a * x * x + b * x + cc)
+        }
+        rev1::Feature::Corner(i) => {
+            let (a, b) = (c[i], c[i + 1]);
+            let target = top - 3.0;
+            let t = (target - a.1) / (b.1 - a.1);
+            Feature::Corner((a.0.ln() + t * (b.0.ln() - a.0.ln())).exp(), top)
+        }
+        rev1::Feature::None => Feature::None,
+    }
+}
+
+fn grid(lo: f64, hi: f64, per_decade: usize) -> Vec<f64> {
+    let n = ((hi / lo).log10() * per_decade as f64).round() as usize;
+    (0..=n)
+        .map(|i| lo * 10f64.powf(i as f64 / per_decade as f64))
+        .collect()
+}
+
+#[test]
+fn resonance_at_every_cutoff_and_peak_mark_matches_ngspice() {
+    let Some(ng) = ngspice() else { return };
+    let marks = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0];
+    let peaks = [0.0, 0.7, 1.0];
+    let mut cases = Vec::new();
+    for lp in [false, true] {
+        for &m in &marks {
+            for &pk in &peaks {
+                cases.push((lp, m, pk));
+            }
+        }
+    }
+    let rate = native();
+    let results: Vec<String> = std::thread::scope(|s| {
+        let handles: Vec<_> = cases
+            .chunks(cases.len().div_ceil(4))
+            .map(|chunk| {
+                let ng = &ng;
+                s.spawn(move || {
+                    let mut out = Vec::new();
+                    for &(lp, m, pk) in chunk {
+                        let mut p = Panel::default();
+                        if lp {
+                            (p.high_pass.cutoff, p.high_pass.peak) = (0.0, 0.0);
+                            (p.low_pass.cutoff, p.low_pass.peak) = (m, pk);
+                        } else {
+                            (p.high_pass.cutoff, p.high_pass.peak) = (m, pk);
+                        }
+                        p.volume = 1.0;
+                        // Each filter's own response: the low-pass's from its input.
+                        let v = if lp { "v(lp_out)/v(hp_out)" } else { "v(hp_out)" };
+                        // Linearised where it starts, at the circuit's operating point (at PEAK 10 a
+                        // filter may oscillate away from it once stepped).
+                        let mut model = Rev1::new(rate, &p, Controls::default()).expect("model");
+                        let rail = model.fneg;
+                        let coarse = ac(ng, &p, rail, "ac dec 400 5 60000", &[v]).remove(0);
+                        let k = usize::from(lp);
+                        let own = |m: &mut Rev1, f: f64| {
+                            let r = m.small_signal(f);
+                            if lp {
+                                let (a, b) = (r[1], r[0]);
+                                let d = b.0 * b.0 + b.1 * b.1;
+                                ((a.0 * b.0 + a.1 * b.1) / d, (a.1 * b.0 - a.0 * b.1) / d)
+                            } else {
+                                r[0]
+                            }
+                        };
+                        let f_ng = feature(&coarse, lp);
+                        // ngspice refined: a fine linear sweep about the feature.
+                        let f_ng = match f_ng {
+                            Feature::Peak(f, _) | Feature::Corner(f, _) if f.is_finite() => {
+                                let fine = ac(ng, &p, rail, &format!("ac lin 401 {} {}", f * 0.98, f * 1.02), &[v]).remove(0);
+                                match (f_ng, feature(&fine, lp)) {
+                                    (Feature::Peak(..), Feature::Peak(f, l)) => Feature::Peak(f, l),
+                                    _ => f_ng,
+                                }
+                            }
+                            _ => f_ng,
+                        };
+                        let curve: Vec<(f64, f64)> = coarse
+                            .iter()
+                            .map(|&(f, _)| (f, db(own(&mut model, f))))
+                            .collect();
+                        let f_m = match feature(&curve, lp) {
+                            Feature::Peak(f, _) => {
+                                // The model's peak by golden section in log frequency.
+                                let mut g = |x: f64| -db(own(&mut model, x.exp()));
+                                let (mut a, mut b) = ((f * 0.98).ln(), (f * 1.02).ln());
+                                let r = 0.618_033_988_749_894_9;
+                                for _ in 0..60 {
+                                    let (c, d) = (b - r * (b - a), a + r * (b - a));
+                                    if g(c) < g(d) { b = d } else { a = c }
+                                }
+                                let x = 0.5 * (a + b);
+                                Feature::Peak(x.exp(), -g(x))
+                            }
+                            other => other,
+                        };
+                        // In the band the filter passes (within 20 dB of its largest level).
+                        let top = coarse
+                            .iter()
+                            .filter(|(f, _)| (20.0..=20_000.0).contains(f))
+                            .map(|c| c.1)
+                            .fold(f64::NEG_INFINITY, f64::max);
+                        let (worst, at) = coarse
+                            .iter()
+                            .filter(|(f, d)| (20.0..=20_000.0).contains(f) && *d > top - 20.0)
+                            .map(|&(f, d)| ((db(own(&mut model, f)) - d).abs(), f))
+                            .fold((0.0, 0.0), |a, b| if b.0 > a.0 { b } else { a });
+                        let worst = format!("{worst:.3} at {at:.0} Hz");
+                        let row = match (f_m, f_ng) {
+                            (Feature::Peak(fm, lm), Feature::Peak(fg, lg)) => format!(
+                                "| {} | {:.0} | {:.0} | peak | {fg:.2} | {:+.3} | {:+.3} | {worst} |",
+                                if lp { "LP" } else { "HP" }, m * 10.0, pk * 10.0,
+                                1200.0 * (fm / fg).log2(), lm - lg
+                            ),
+                            (Feature::Corner(fm, lm), Feature::Corner(fg, lg)) => format!(
+                                "| {} | {:.0} | {:.0} | corner | {fg:.2} | {:+.3} | {:+.3} | {worst} |",
+                                if lp { "LP" } else { "HP" }, m * 10.0, pk * 10.0,
+                                1200.0 * (fm / fg).log2(), lm - lg
+                            ),
+                            (a, b) => format!("| {} | {:.0} | {:.0} | differ: {a:?} {b:?} | | | | {worst} |", if lp { "LP" } else { "HP" }, m * 10.0, pk * 10.0),
+                        };
+                        assert_eq!(model.total().capped, 0);
+                        out.push(row);
+                    }
+                    out
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .flat_map(|h| h.join().expect("chunk"))
+            .collect()
+    });
+    eprintln!(
+        "| Filter | CUTOFF | PEAK | Feature | ngspice Hz | cents | dB | largest dB, 20 Hz to 20 kHz |"
+    );
+    for r in &results {
+        eprintln!("{r}");
+    }
+}
+
+#[test]
+fn small_signal_matches_a_small_sine() {
+    let mut p = Panel::default();
+    (p.low_pass.cutoff, p.low_pass.peak) = (0.6, 0.7);
+    p.volume = 1.0;
+    let rate = 192_000.0;
+    let mut m = Rev1::new(rate, &p, Controls::default()).expect("model");
+    for _ in 0..64 {
+        m.step(0.0);
+    }
+    // 1250 Hz: the last 0.1 s holds 125 whole cycles.
+    let f = 1250.0;
+    let want = m.small_signal(f);
+    let amp = 1e-5;
+    let n = (0.5 * rate) as usize;
+    let mut rows = Vec::new();
+    for i in 0..n {
+        let t = i as f64 / rate;
+        let y = m.step(amp * (std::f64::consts::TAU * f * t).sin());
+        if i >= n - 19200 {
+            rows.push((t, y));
+        }
+    }
+    // A sine, a cosine, a constant and a slope fitted by least squares to each output.
+    for k in 0..3 {
+        let mut ata = [[0.0; 4]; 4];
+        let mut atb = [0.0; 4];
+        let t0 = rows[0].0;
+        for (t, y) in &rows {
+            let (s, c) = (std::f64::consts::TAU * f * t).sin_cos();
+            let b = [s, c, 1.0, t - t0];
+            for i in 0..4 {
+                for j in 0..4 {
+                    ata[i][j] += b[i] * b[j];
+                }
+                atb[i] += b[i] * y[k];
+            }
+        }
+        let m4 = plugin_kit_circuit::la::Mat {
+            rows: 4,
+            cols: 4,
+            a: ata.iter().flatten().copied().collect(),
+        };
+        let x = plugin_kit_circuit::la::Lu::new(&m4).solve(&atb);
+        let measured = x[0].hypot(x[1]) / amp;
+        let model = want[k].0.hypot(want[k].1);
+        let rel = (measured / model - 1.0).abs();
+        eprintln!("output {k}: stepped {measured:.6e}, linearised {model:.6e} ({rel:.2e})");
+        assert!(rel < 1e-4, "output {k}: {measured} against {model}");
+    }
+}

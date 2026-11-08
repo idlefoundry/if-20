@@ -120,7 +120,10 @@ impl Lin {
     }
 
     pub fn c(&mut self, name: &str, a: &str, b: &str, farad: f64) {
-        assert!(farad.is_finite() && farad > 0.0, "capacitor {name}: {farad}");
+        assert!(
+            farad.is_finite() && farad > 0.0,
+            "capacitor {name}: {farad}"
+        );
         self.cap_nodes.push((a.into(), b.into()));
         let (a, b) = (self.node(a), self.node(b));
         self.els.push(El::C(a, b, farad));
@@ -270,7 +273,11 @@ impl Lin {
                     sum.abs() > 1e-15 * g[(i, i)].abs()
                 });
                 if !grounded {
-                    islands.push(comp.iter().map(|&i| self.names[i].clone()).collect::<Vec<_>>());
+                    islands.push(
+                        comp.iter()
+                            .map(|&i| self.names[i].clone())
+                            .collect::<Vec<_>>(),
+                    );
                 }
             }
             return Err(format!(

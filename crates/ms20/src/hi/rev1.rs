@@ -26,6 +26,7 @@ use ms20_circuit::part::{Kind, Part, Section};
 use ms20_circuit::{Panel, Trims, circuit};
 use plugin_kit_circuit::dc::{Init, operating_point_with};
 use plugin_kit_circuit::dev::{self, BjtP, Depletion, OpIn};
+use plugin_kit_circuit::la::{Lu, Mat};
 use plugin_kit_circuit::net::Net;
 use std::collections::HashMap;
 
@@ -77,8 +78,7 @@ pub struct Counters {
 /// A transistor with its emitter open (each Korg35's Q1): its emitter current is zero, so
 /// `cbe (1 / qb + 1 / bf) = cbc / qb` and the base current is
 /// `is (e^(v / vt) - 1) (1 / br + 1 / (bf + qb))` at the collector junction's voltage `v`,
-/// `qb` the Early factor `1 / (1 - v / vaf)` (the high-injection term, 2e-8 of this current at
-/// 30 uA, left out). Its emitter junction follows the collector's at `v + vt ln(bf / (bf + qb))`,
+/// `qb` the base charge (Early effect and high injection). Its emitter junction follows the collector's at `v + vt ln(bf / (bf + qb))`,
 /// so both junctions' charges ride on `v`.
 #[derive(Debug, Clone, Copy)]
 pub struct OpenEmitter {
@@ -86,6 +86,7 @@ pub struct OpenEmitter {
     bf: f64,
     br: f64,
     inv_vaf: f64,
+    oik: f64,
     vt: f64,
     tf: f64,
     tr: f64,
@@ -101,6 +102,11 @@ impl OpenEmitter {
             br: m.br,
             inv_vaf: if m.vaf.is_finite() && m.vaf > 0.0 {
                 1.0 / m.vaf
+            } else {
+                0.0
+            },
+            oik: if m.ikf.is_finite() && m.ikf > 0.0 {
+                1.0 / m.ikf
             } else {
                 0.0
             },
@@ -120,29 +126,37 @@ impl OpenEmitter {
         let dev_ = ev / self.vt;
         let q1 = 1.0 / (1.0 - v * self.inv_vaf);
         let dq1 = q1 * q1 * self.inv_vaf;
-        let s = self.bf + q1;
+        // The base charge with high injection, from the emitter junction's current at the
+        // Early factor alone (one step of its fixed point: the next moves it 1e-7).
+        let s1 = self.bf + q1;
+        let cbe0 = self.is * e1 * self.bf / s1;
+        let dcbe0 = self.is * self.bf * (dev_ / s1 - e1 * dq1 / (s1 * s1));
+        let sq = (1.0 + 4.0 * self.oik * cbe0).sqrt();
+        let qb = q1 * (1.0 + sq) / 2.0;
+        let dqb = dq1 * (1.0 + sq) / 2.0 + q1 * self.oik * dcbe0 / sq;
+        let s = self.bf + qb;
         let k = 1.0 / self.br + 1.0 / s;
         // GMIN across each junction: in the base current, and in the emitter's balance
-        // (which takes back `q1 / (bf + q1)` of the emitter junction's).
-        let gm = dev::GMIN * (2.0 - q1 / s);
+        // (which takes back `qb / (bf + qb)` of the emitter junction's).
+        let gm = dev::GMIN * (2.0 - qb / s);
         let i = self.is * e1 * k + gm * v;
-        let g = self.is * (dev_ * k - e1 * dq1 / (s * s)) + gm;
+        let g = self.is * (dev_ * k - e1 * dqb / (s * s)) + gm;
         // The emitter junction: cbe = is e1 bf / (bf + qb), its diffusion charge tf cbe / qb.
         let a = self.bf / s;
-        let da = -self.bf * dq1 / (s * s);
-        let x = q1 / self.bf;
+        let da = -self.bf * dqb / (s * s);
+        let x = qb / self.bf;
         // ln(bf / (bf + qb)) = -ln(1 + x), x about 0.006: three terms leave 1e-10 of vt.
         let ln_a = -(x - x * x / 2.0 + x * x * x / 3.0);
-        let dln_a = -(1.0 - x + x * x) * dq1 / self.bf;
+        let dln_a = -(1.0 - x + x * x) * dqb / self.bf;
         let vbe = v + self.vt * ln_a;
         let (qde, cde) = self.be.qc(vbe);
         let (qdc, cdc) = self.bc.qc(v);
         let cbe = self.is * e1 * a;
         let dcbe = self.is * (dev_ * a + e1 * da);
-        let q = self.tr * self.is * e1 + qdc + self.tf * cbe / q1 + qde;
+        let q = self.tr * self.is * e1 + qdc + self.tf * cbe / qb + qde;
         let c = self.tr * self.is * dev_
             + cdc
-            + self.tf * (dcbe / q1 - cbe * dq1 / (q1 * q1))
+            + self.tf * (dcbe / qb - cbe * dqb / (qb * qb))
             + cde * (1.0 + self.vt * dln_a);
         (i, g, q, c)
     }
@@ -166,7 +180,10 @@ pub struct DiodePair {
 impl DiodePair {
     pub fn new(d: &md::Diode) -> Result<DiodePair, String> {
         if d.bv.is_finite() || d.ibv != 0.0 {
-            return Err(format!("{}: a pair with breakdown is not this model", d.name));
+            return Err(format!(
+                "{}: a pair with breakdown is not this model",
+                d.name
+            ));
         }
         let vte = d.n * dev::vt();
         Ok(DiodePair {
@@ -229,13 +246,14 @@ impl DiodePair {
 /// The Korg35 block's devices: Q2 and Q3 (controls `[vbe, vbc]` each), Q1 and the diode pair.
 #[derive(Debug, Clone)]
 pub struct Korg35Devices {
-    q2: BjtP,
+    pub(crate) q2: BjtP,
     q3: BjtP,
     q1: OpenEmitter,
     d: DiodePair,
     /// The charges' companion factor and histories `[qbe2, qbc2, qbe3, qbc3, q1, qd]`.
     c: f64,
     hq: [f64; 6],
+    hq_prev: [f64; 6],
     q: [f64; 6],
     dq: [[f64; 2]; 6],
 }
@@ -246,6 +264,7 @@ pub struct VcaDevices {
     q19: BjtP,
     c: f64,
     hq: [f64; 2],
+    hq_prev: [f64; 2],
     q: [f64; 2],
     dq: [[f64; 2]; 2],
 }
@@ -261,6 +280,19 @@ pub trait Devices<const P: usize> {
     fn commit(&mut self, dp: &[f64; P]);
     /// The histories at rest at `p` (a DC operating point).
     fn rest(&mut self, p: &[f64; P]);
+    /// A new companion factor `c`, each charge's value and current kept (from its last two
+    /// histories: `h_n = 2 c q_n - h_(n-1)`).
+    fn recompanion(&mut self, c: f64);
+    /// At `p`: `dy/dp`, the charges' `dq/dp`, and how the histories enter `y`.
+    fn linear(&mut self, p: &[f64; P]) -> ([[f64; P]; P], [[f64; P]; P], [[f64; P]; P]);
+}
+
+/// How each charge's history enters a transistor's outputs `[ic - iqbc, ib + iqbe + iqbc]`
+/// (each charge current `c q - h`), at controls and charges `at`.
+fn bjt_histories<const P: usize>(gh: &mut [[f64; P]; P], at: usize) {
+    gh[at][at + 1] = 1.0;
+    gh[at + 1][at] = -1.0;
+    gh[at + 1][at + 1] = -1.0;
 }
 
 /// One transistor's outputs `[ic - iqbc, ib + iqbe + iqbc]` and their Jacobian at controls
@@ -334,7 +366,20 @@ impl Devices<6> for Korg35Devices {
         self.dq[5] = [cq, 0.0];
     }
 
+    fn recompanion(&mut self, c: f64) {
+        for i in 0..6 {
+            let (q, iq) = (
+                (self.hq[i] + self.hq_prev[i]) / (2.0 * self.c),
+                (self.hq[i] - self.hq_prev[i]) / 2.0,
+            );
+            self.hq[i] = c * q + iq;
+            self.hq_prev[i] = c * q - iq;
+        }
+        self.c = c;
+    }
+
     fn commit(&mut self, dp: &[f64; 6]) {
+        self.hq_prev = self.hq;
         // Each charge's controls: Q2's two, Q3's two, then one each.
         let at = [0, 0, 2, 2, 4, 5];
         for i in 0..6 {
@@ -353,6 +398,25 @@ impl Devices<6> for Korg35Devices {
         for i in 0..6 {
             self.hq[i] = self.c * self.q[i];
         }
+        self.hq_prev = self.hq;
+    }
+
+    fn linear(&mut self, p: &[f64; 6]) -> ([[f64; 6]; 6], [[f64; 6]; 6], [[f64; 6]; 6]) {
+        let (mut y, mut f) = ([0.0; 6], [[0.0; 6]; 6]);
+        self.eval(p, &mut y, &mut f);
+        let mut dq = [[0.0; 6]; 6];
+        for (i, at) in [0, 0, 2, 2, 4, 5].into_iter().enumerate() {
+            dq[i][at] = self.dq[i][0];
+            if i < 4 {
+                dq[i][at + 1] = self.dq[i][1];
+            }
+        }
+        let mut gh = [[0.0; 6]; 6];
+        bjt_histories(&mut gh, 0);
+        bjt_histories(&mut gh, 2);
+        gh[4][4] = -1.0;
+        gh[5][5] = -1.0;
+        (f, dq, gh)
     }
 }
 
@@ -373,7 +437,20 @@ impl Devices<2> for VcaDevices {
         );
     }
 
+    fn recompanion(&mut self, c: f64) {
+        for i in 0..2 {
+            let (q, iq) = (
+                (self.hq[i] + self.hq_prev[i]) / (2.0 * self.c),
+                (self.hq[i] - self.hq_prev[i]) / 2.0,
+            );
+            self.hq[i] = c * q + iq;
+            self.hq_prev[i] = c * q - iq;
+        }
+        self.c = c;
+    }
+
     fn commit(&mut self, dp: &[f64; 2]) {
+        self.hq_prev = self.hq;
         for i in 0..2 {
             let q = self.q[i] - self.dq[i][0] * dp[0] - self.dq[i][1] * dp[1];
             self.hq[i] = 2.0 * self.c * q - self.hq[i];
@@ -386,6 +463,15 @@ impl Devices<2> for VcaDevices {
         for i in 0..2 {
             self.hq[i] = self.c * self.q[i];
         }
+        self.hq_prev = self.hq;
+    }
+
+    fn linear(&mut self, p: &[f64; 2]) -> ([[f64; 2]; 2], [[f64; 2]; 2], [[f64; 2]; 2]) {
+        let (mut y, mut f) = ([0.0; 2], [[0.0; 2]; 2]);
+        self.eval(p, &mut y, &mut f);
+        let mut gh = [[0.0; 2]; 2];
+        bjt_histories(&mut gh, 0);
+        (f, self.dq, gh)
     }
 }
 
@@ -412,6 +498,10 @@ pub struct Block<const S: usize, const P: usize, const U: usize, const O: usize>
     p2: [f64; P],
     /// The last step's device outputs, for diagnostics.
     pub y: [f64; P],
+    /// Newton's tolerance, V ([`TOL`] unless a study sets it).
+    pub tol: f64,
+    /// Each capacitor's companion conductance.
+    gcap: [f64; S],
 }
 
 fn rows<const R: usize, const C: usize>(m: &plugin_kit_circuit::la::Mat) -> [[f64; C]; R] {
@@ -442,6 +532,8 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
             p1: [0.0; P],
             p2: [0.0; P],
             y: [0.0; P],
+            tol: TOL,
+            gcap: std::array::from_fn(|i| r.gcap[i]),
         }
     }
 
@@ -449,10 +541,18 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
     /// history is its own voltage and current, whatever the network around it.
     pub fn retarget(&mut self, r: &Reduced) {
         let mut b = Block::new(r);
-        b.h = self.h;
+        // Each capacitor's voltage and current from its last two histories, then its history
+        // at the new conductance.
+        for i in 0..S {
+            let v = (self.h[i] + self.h_prev[i]) / (2.0 * self.gcap[i]);
+            let cur = (self.h[i] - self.h_prev[i]) / 2.0;
+            b.h[i] = b.gcap[i] * v + cur;
+            b.h_prev[i] = b.gcap[i] * v - cur;
+        }
         b.p1 = self.p1;
         b.p2 = self.p2;
         b.y = self.y;
+        b.tol = self.tol;
         *self = b;
     }
 
@@ -505,8 +605,8 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
             for i in 0..P {
                 p[i] -= r[i];
             }
-            if big <= TOL || it >= CAP || !big.is_finite() {
-                if big > TOL || !big.is_finite() {
+            if big <= self.tol || it >= CAP || !big.is_finite() {
+                if big > self.tol || !big.is_finite() {
                     n.capped += 1;
                 }
                 for &(at, n) in D::BLOCKS {
@@ -560,6 +660,129 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
         self.y = y;
         o
     }
+}
+
+impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P, U, O> {
+    /// The step's linearisation about its last solution, for input `input` and output `out`:
+    /// `x' = A x + B u`, `o = C x + D u`, the state `x` the capacitors' and charges' histories.
+    pub fn linearised<D: Devices<P>>(
+        &self,
+        d: &mut D,
+        input: usize,
+        out: usize,
+        c: f64,
+    ) -> (Mat, Vec<f64>, Vec<f64>, f64) {
+        let (f, dq, gh) = d.linear(&self.p1);
+        let n = S + P;
+        // M = (I - K F)^-1.
+        let mut ikf = Mat::zeros(P, P);
+        for i in 0..P {
+            for j in 0..P {
+                let mut v = if i == j { 1.0 } else { 0.0 };
+                for l in 0..P {
+                    v -= self.k[i][l] * f[l][j];
+                }
+                ikf[(i, j)] = v;
+            }
+        }
+        let m = Lu::new(&ikf).inverse();
+        // dp = M (Ap dh + Bp du + K Gh dhq); dy = F dp + Gh dhq.
+        let mut dp_x = Mat::zeros(P, n);
+        let mut dp_u = vec![0.0; P];
+        for i in 0..P {
+            for l in 0..P {
+                for j in 0..S {
+                    dp_x[(i, j)] += m[(i, l)] * self.ap[l][j];
+                }
+                let mut kg = [0.0; P];
+                for (q, kg) in kg.iter_mut().enumerate() {
+                    for r in 0..P {
+                        *kg += self.k[l][r] * gh[r][q];
+                    }
+                }
+                for q in 0..P {
+                    dp_x[(i, S + q)] += m[(i, l)] * kg[q];
+                }
+                dp_u[i] += m[(i, l)] * self.bp[l][input];
+            }
+        }
+        let mut dy_x = Mat::zeros(P, n);
+        let mut dy_u = vec![0.0; P];
+        for i in 0..P {
+            for l in 0..P {
+                for j in 0..n {
+                    dy_x[(i, j)] += f[i][l] * dp_x[(l, j)];
+                }
+                dy_u[i] += f[i][l] * dp_u[l];
+            }
+            for q in 0..P {
+                dy_x[(i, S + q)] += gh[i][q];
+            }
+        }
+        let mut a = Mat::zeros(n, n);
+        let mut b = vec![0.0; n];
+        for i in 0..S {
+            for j in 0..S {
+                a[(i, j)] += self.phi[i][j];
+            }
+            for l in 0..P {
+                for j in 0..n {
+                    a[(i, j)] += self.psi[i][l] * dy_x[(l, j)];
+                }
+                b[i] += self.psi[i][l] * dy_u[l];
+            }
+            b[i] += self.gam[i][input];
+        }
+        for i in 0..P {
+            for l in 0..P {
+                for j in 0..n {
+                    a[(S + i, j)] += 2.0 * c * dq[i][l] * dp_x[(l, j)];
+                }
+                b[S + i] += 2.0 * c * dq[i][l] * dp_u[l];
+            }
+            a[(S + i, S + i)] -= 1.0;
+        }
+        let mut cc = vec![0.0; n];
+        let mut dd = self.bo[out][input];
+        for j in 0..S {
+            cc[j] += self.ao[out][j];
+        }
+        for l in 0..P {
+            for j in 0..n {
+                cc[j] += self.ko[out][l] * dy_x[(l, j)];
+            }
+            dd += self.ko[out][l] * dy_u[l];
+        }
+        (a, b, cc, dd)
+    }
+}
+
+/// `C (z I - A)^-1 B + D` at `z = e^(j w)`, `w` radians a step.
+pub fn response(sys: &(Mat, Vec<f64>, Vec<f64>, f64), w: f64) -> (f64, f64) {
+    let (a, b, c, d) = sys;
+    let n = b.len();
+    // (z I - A) as a real 2n system: [Re -Im; Im Re].
+    let (zr, zi) = (w.cos(), w.sin());
+    let mut m = Mat::zeros(2 * n, 2 * n);
+    for i in 0..n {
+        for j in 0..n {
+            let re = if i == j { zr } else { 0.0 } - a[(i, j)];
+            let im = if i == j { zi } else { 0.0 };
+            m[(i, j)] = re;
+            m[(i, n + j)] = -im;
+            m[(n + i, j)] = im;
+            m[(n + i, n + j)] = re;
+        }
+    }
+    let mut rhs = vec![0.0; 2 * n];
+    rhs[..n].copy_from_slice(b);
+    let x = Lu::new(&m).solve(&rhs);
+    let (mut re, mut im) = (*d, 0.0);
+    for i in 0..n {
+        re += c[i] * x[i];
+        im += c[i] * x[n + i];
+    }
+    (re, im)
 }
 
 /// Solves `a x = b` in place (`b` becomes `x`), partial pivoting.
@@ -752,7 +975,13 @@ impl Point {
             .collect();
         let names: Vec<&str> = inputs.iter().map(String::as_str).collect();
         let net = Net::build(&parts, &adapt::opts(&names), &adapt::circuit());
-        let u = vec![1.0, 0.0, controls.eg2_vcf, controls.to_vcf, controls.eg2_vca];
+        let u = vec![
+            1.0,
+            0.0,
+            controls.eg2_vcf,
+            controls.to_vcf,
+            controls.eg2_vca,
+        ];
         let op = operating_point_with(&net, &u, Init::Junctions)?;
         if op.x.iter().any(|v| !v.is_finite()) {
             return Err("non-finite operating point".into());
@@ -915,17 +1144,52 @@ const LP: Korg35 = Korg35 {
 
 /// The parts each filter's control sum (IC12) is built from, and the shared rail's.
 pub const HP_CONTROL: [&str; 13] = [
-    "R93", "R96", "R98", "IC12.a", "VR20", "R91", "VR7", "R76", "VR17", "R78", "VR18", "R79",
+    "R93",
+    "R96",
+    "R98",
+    "IC12.a",
+    "VR20",
+    "R91",
+    "VR7",
+    "R76",
+    "VR17",
+    "R78",
+    "VR18",
+    "R79",
     "J14.normal",
 ];
 pub const LP_CONTROL: [&str; 13] = [
-    "R94", "R95", "R97", "IC12.b", "VR21", "R129", "VR8", "R128", "VR24", "R130", "VR23", "R131",
+    "R94",
+    "R95",
+    "R97",
+    "IC12.b",
+    "VR21",
+    "R129",
+    "VR8",
+    "R128",
+    "VR24",
+    "R130",
+    "VR23",
+    "R131",
     "J21.normal",
 ];
 pub const RAIL: [&str; 2] = ["R110", "C25"];
 pub const VCA_LINEAR: [&str; 15] = [
-    "R123", "R121", "IC11.b", "R124", "R125", "R122", "R120", "C35", "R118", "C34", "C33", "R119",
-    "VOLUME_UNNUMBERED", "R42", "R47",
+    "R123",
+    "R121",
+    "IC11.b",
+    "R124",
+    "R125",
+    "R122",
+    "R120",
+    "C35",
+    "R118",
+    "C34",
+    "C33",
+    "R119",
+    "VOLUME_UNNUMBERED",
+    "R42",
+    "R47",
 ];
 /// The VCA's parts left out: D22, whose anode is J22's open tip (no current, no charge path).
 pub const VCA_OPEN: [&str; 1] = ["D22"];
@@ -956,8 +1220,17 @@ fn buffer(l: &mut Lin, parts: &Parts, k: &Korg35, point: &Point) -> Result<Linea
     let Kind::Q(q5name) = q5.kind else {
         return Err("Q5 is not a transistor".into());
     };
-    internal(l, q5, bjt_card(q5name)?);
-    point.linearise(l, q5, "")?;
+    let [c5, b5, _] = internal(l, q5, bjt_card(q5name)?);
+    let pnp = point.linearise(l, q5, "")?;
+    // Q5's collector junction charge at its operating point's capacitance (it moves HP 8
+    // PEAK 7's resonance half a cent in ngspice); its emitter junction's, on a node held by
+    // 3.3 kohm, moves nothing in the band (0.00 cent there) and is left out.
+    l.c(
+        &format!("{}.Q5.Cbc", k.ic),
+        &b5,
+        &c5,
+        pnp.dcharge[pnp.nv + 1],
+    );
     Ok(jfet)
 }
 
@@ -1072,6 +1345,7 @@ fn korg35_lin(
         d: DiodePair::new(dcard)?,
         c,
         hq: [0.0; 6],
+        hq_prev: [0.0; 6],
         q: [0.0; 6],
         dq: [[0.0; 2]; 6],
     };
@@ -1094,6 +1368,7 @@ fn vca_lin(parts: &Parts, c: f64) -> Result<(Lin, VcaDevices), String> {
             q19,
             c,
             hq: [0.0; 2],
+            hq_prev: [0.0; 2],
             q: [0.0; 2],
             dq: [[0.0; 2]; 2],
         },
@@ -1117,15 +1392,16 @@ fn fc(parts: &Parts, section: Section, list: &[&str]) -> Result<[f64; 3], String
         "lp_fc"
     };
     l.read(&[(out, 1.0)]);
-    let r = l.reduce(0.0).map_err(|e| format!("{} control: {e}", section.id()))?;
+    let r = l
+        .reduce(0.0)
+        .map_err(|e| format!("{} control: {e}", section.id()))?;
     Ok([r.bo[(0, 0)], r.bo[(0, 1)], r.bo[(0, 2)]])
 }
 
-
 // --- The path ------------------------------------------------------------------------------
 
-/// The high-pass Korg35: 7 capacitors, 6 controls, 4 inputs (1, mixed, hp_fc, the rail), 2 reads.
-pub type Korg35Block = Block<7, 6, 4, 2>;
+/// A Korg35: 8 capacitors, 6 controls, 4 inputs (1, its input, its pin 1, the rail), 2 reads.
+pub type Korg35Block = Block<8, 6, 4, 2>;
 /// The VCA: 4 capacitors, 2 controls, 3 inputs (1, lp_out, eg2_vca), 1 read.
 pub type VcaBlock = Block<4, 2, 3, 1>;
 
@@ -1151,6 +1427,9 @@ pub struct Rev1 {
     /// The solves' counts: high-pass, low-pass, VCA.
     pub counters: [Counters; 3],
     rate: f64,
+    /// Each block's companion factor, and whether the filters are prewarped.
+    c: [f64; 3],
+    warp: bool,
     lins: [Lin; 3],
     /// The last step's inputs to each block.
     pub inputs: ([f64; 4], [f64; 4], [f64; 3]),
@@ -1180,6 +1459,11 @@ impl Rev1 {
     /// The path at `rate` Hz (its own step: the host's rate times the oversampling), at
     /// `panel` and `controls`, from the circuit's operating point.
     pub fn new(rate: f64, panel: &Panel, controls: Controls) -> Result<Rev1, String> {
+        Rev1::with(rate, panel, controls, true)
+    }
+
+    /// As [`Rev1::new`], each filter prewarped ([`prewarp`]) when `warp`.
+    pub fn with(rate: f64, panel: &Panel, controls: Controls, warp: bool) -> Result<Rev1, String> {
         if !rate.is_finite() || !(8_000.0..=1_000_000.0).contains(&rate) {
             return Err("the filters' rate must be finite, 8 kHz to 1 MHz".into());
         }
@@ -1192,30 +1476,16 @@ impl Rev1 {
         )?;
         let parts = Parts { all: &typed };
         let point = Point::new(&typed, controls)?;
-        let c = 2.0 * rate;
-        let (hl, mut hpd) = korg35_lin(&parts, &HP, &point, c)?;
-        let (ll, mut lpd) = korg35_lin(&parts, &LP, &point, c)?;
-        let (vl, mut vcad) = vca_lin(&parts, c)?;
-        let (hr, lr, vr) = (
-            hl.reduce(c).map_err(|e| format!("high-pass: {e}"))?,
-            ll.reduce(c).map_err(|e| format!("low-pass: {e}"))?,
-            vl.reduce(c).map_err(|e| format!("VCA: {e}"))?,
-        );
-        let mut hp = Korg35Block::new(&hr);
-        let mut lp = Korg35Block::new(&lr);
-        let mut vca = VcaBlock::new(&vr);
-        start(&mut hp, &mut hpd, &hl, &hr, &point)?;
-        start(&mut lp, &mut lpd, &ll, &lr, &point)?;
-        start(&mut vca, &mut vcad, &vl, &vr, &point)?;
+        let b = Built::new(&parts, &point, rate, warp)?;
         let r110 = value(&parts, Section::HighPass, "R110")?;
         let c25 = value(&parts, Section::HighPass, "C25")?;
         let mut f = Rev1 {
-            hp,
-            hpd,
-            lp,
-            lpd,
-            vca,
-            vcad,
+            hp: b.hp,
+            hpd: b.hpd,
+            lp: b.lp,
+            lpd: b.lpd,
+            vca: b.vca,
+            vcad: b.vcad,
             fc_hp: fc(&parts, Section::HighPass, &HP_CONTROL)?,
             fc_lp: fc(&parts, Section::LowPass, &LP_CONTROL)?,
             controls,
@@ -1226,15 +1496,18 @@ impl Rev1 {
             vn: point.v("vn")?,
             counters: [Counters::default(); 3],
             rate,
-            lins: [hl, ll, vl],
+            c: b.c,
+            warp,
+            lins: b.lins,
             inputs: ([0.0; 4], [0.0; 4], [0.0; 3]),
         };
         f.set_controls(controls)?;
         Ok(f)
     }
 
-    /// New pots and switches (CUTOFF, PEAK, the depths, VOLUME): the blocks' equations rebuilt,
-    /// their states kept. Not for the audio thread (it builds from the transcription).
+    /// New pots and switches (CUTOFF, PEAK, the depths, VOLUME): the blocks' equations rebuilt
+    /// (and the filters prewarped again), their states kept. Not for the audio thread (it
+    /// builds from the transcription and finds the new operating point).
     pub fn set_panel(&mut self, panel: &Panel) -> Result<(), String> {
         let typed = circuit::parts_with(
             &[Section::HighPass, Section::LowPass, Section::VcaOutput],
@@ -1244,17 +1517,23 @@ impl Rev1 {
         )?;
         let parts = Parts { all: &typed };
         let point = Point::new(&typed, self.controls)?;
-        let c = 2.0 * self.rate;
-        let (hl, _) = korg35_lin(&parts, &HP, &point, c)?;
-        let (ll, _) = korg35_lin(&parts, &LP, &point, c)?;
-        let (vl, _) = vca_lin(&parts, c)?;
-        self.hp.retarget(&hl.reduce(c)?);
-        self.lp.retarget(&ll.reduce(c)?);
-        self.vca.retarget(&vl.reduce(c)?);
+        let b = Built::new(&parts, &point, self.rate, self.warp)?;
+        self.hp.retarget(&b.reduced[0]);
+        self.lp.retarget(&b.reduced[1]);
+        self.vca.retarget(&b.reduced[2]);
+        self.hpd.recompanion(b.c[0]);
+        self.lpd.recompanion(b.c[1]);
+        self.vcad.recompanion(b.c[2]);
+        self.c = b.c;
         self.fc_hp = fc(&parts, Section::HighPass, &HP_CONTROL)?;
         self.fc_lp = fc(&parts, Section::LowPass, &LP_CONTROL)?;
-        self.lins = [hl, ll, vl];
+        self.lins = b.lins;
         self.set_controls(self.controls)
+    }
+
+    /// Each block's companion factor (`2 rate`, or a filter's prewarped one).
+    pub fn companions(&self) -> [f64; 3] {
+        self.c
     }
 
     pub fn set_controls(&mut self, controls: Controls) -> Result<(), String> {
@@ -1263,6 +1542,27 @@ impl Rev1 {
         let at = |k: &[f64; 3]| k[0] + k[1] * controls.eg2_vcf + k[2] * controls.to_vcf;
         self.fc = [at(&self.fc_hp), at(&self.fc_lp)];
         Ok(())
+    }
+
+    /// Newton's tolerance for every block (a study's; [`TOL`] otherwise).
+    pub fn set_tolerance(&mut self, tol: f64) {
+        self.hp.tol = tol;
+        self.lp.tol = tol;
+        self.vca.tol = tol;
+    }
+
+    /// The small-signal response at `hz` from the high-pass's input to
+    /// `[hp_out, lp_out, signal_output]`, as (re, im): the model's own discrete-time
+    /// linearisation about its last step (the trapezoidal rule's warping included).
+    pub fn small_signal(&mut self, hz: f64) -> [(f64, f64); 3] {
+        let c = self.c;
+        let w = std::f64::consts::TAU * hz / self.rate;
+        let h = response(&self.hp.linearised(&mut self.hpd, 1, 0, c[0]), w);
+        let l = response(&self.lp.linearised(&mut self.lpd, 1, 0, c[1]), w);
+        let v = response(&self.vca.linearised(&mut self.vcad, 1, 0, c[2]), w);
+        let mul = |a: (f64, f64), b: (f64, f64)| (a.0 * b.0 - a.1 * b.1, a.0 * b.1 + a.1 * b.0);
+        let hl = mul(h, l);
+        [h, hl, mul(hl, v)]
     }
 
     /// The filters' control voltages at pin 1 (IC12's outputs), V.
@@ -1292,7 +1592,7 @@ impl Rev1 {
 
     /// Every node of a block (0 high-pass, 1 low-pass, 2 VCA) at the last step, by name.
     pub fn nodes(&self, block: usize) -> Result<Vec<(String, f64)>, String> {
-        let c = 2.0 * self.rate;
+        let c = self.c[block];
         let l = &self.lins[block];
         let v = match block {
             0 => l.solve_nodes(c, &self.hp.h_prev, &self.inputs.0, &self.hp.y)?,
@@ -1315,8 +1615,179 @@ impl Rev1 {
     }
 }
 
+/// The three blocks built at an operating point and started there, each filter prewarped.
+struct Built {
+    hp: Korg35Block,
+    hpd: Korg35Devices,
+    lp: Korg35Block,
+    lpd: Korg35Devices,
+    vca: VcaBlock,
+    vcad: VcaDevices,
+    reduced: [Reduced; 3],
+    c: [f64; 3],
+    lins: [Lin; 3],
+}
+
+impl Built {
+    fn new(parts: &Parts, point: &Point, rate: f64, warp: bool) -> Result<Built, String> {
+        let c0 = 2.0 * rate;
+        let (hl, mut hpd) = korg35_lin(parts, &HP, point, c0)?;
+        let (ll, mut lpd) = korg35_lin(parts, &LP, point, c0)?;
+        let (vl, mut vcad) = vca_lin(parts, c0)?;
+        let mut hr = hl.reduce(c0).map_err(|e| format!("high-pass: {e}"))?;
+        let mut lr = ll.reduce(c0).map_err(|e| format!("low-pass: {e}"))?;
+        let vr = vl.reduce(c0).map_err(|e| format!("VCA: {e}"))?;
+        let mut hp = Korg35Block::new(&hr);
+        let mut lp = Korg35Block::new(&lr);
+        let mut vca = VcaBlock::new(&vr);
+        start(&mut hp, &mut hpd, &hl, &hr, point)?;
+        start(&mut lp, &mut lpd, &ll, &lr, point)?;
+        start(&mut vca, &mut vcad, &vl, &vr, point)?;
+        let mut c = [c0; 3];
+        if warp {
+            for k in 0..2 {
+                let (b, d, l, r) = if k == 0 {
+                    (&mut hp, &mut hpd, &hl, &mut hr)
+                } else {
+                    (&mut lp, &mut lpd, &ll, &mut lr)
+                };
+                let ck = prewarp(b, d, rate, c0, k == 1);
+                if ck != c0 {
+                    *r = l.reduce(ck)?;
+                    *b = Korg35Block::new(r);
+                    d.c = ck;
+                    start(b, d, l, r, point)?;
+                    c[k] = ck;
+                }
+            }
+        }
+        Ok(Built {
+            hp,
+            hpd,
+            lp,
+            lpd,
+            vca,
+            vcad,
+            reduced: [hr, lr, vr],
+            c,
+            lins: [hl, ll, vl],
+        })
+    }
+}
+
+/// The highest frequency a filter is prewarped at, Hz (above it the band would bend).
+pub const PREWARP_MAX: f64 = 20_000.0;
+
+/// A filter's response feature, from its level (dB) on a rising frequency grid: its resonant
+/// peak, or its -3 dB corner where it has none.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Feature {
+    /// The grid index of the largest level.
+    Peak(usize),
+    /// The grid index after which the level crosses 3 dB under the passband's.
+    Corner(usize),
+    None,
+}
+
+/// The feature of a filter's response (a low-pass's passband at the grid's start, a
+/// high-pass's at its end): a peak where the largest level is inside the grid and 1 dB over
+/// the passband's end, otherwise the -3 dB corner from the largest level, falling away from
+/// the passband. The tests find ngspice's features by the same rule.
+pub fn feature(levels: &[f64], low_pass: bool) -> Feature {
+    let n = levels.len();
+    if n < 4 {
+        return Feature::None;
+    }
+    let (imax, &max) = levels
+        .iter()
+        .enumerate()
+        .max_by(|a, b| a.1.total_cmp(b.1))
+        .expect("levels");
+    let pass = if low_pass { levels[0] } else { levels[n - 1] };
+    if imax > 0 && imax < n - 1 && max > pass + 1.0 {
+        return Feature::Peak(imax);
+    }
+    let target = max - 3.0;
+    if low_pass {
+        (imax..n - 1)
+            .find(|&i| levels[i] >= target && levels[i + 1] < target)
+            .map_or(Feature::None, Feature::Corner)
+    } else {
+        (1..=imax)
+            .rev()
+            .find(|&i| levels[i] >= target && levels[i - 1] < target)
+            .map_or(Feature::None, |i| Feature::Corner(i - 1))
+    }
+}
+
+/// A filter's companion factor prewarped as the CA-72's filter is: the trapezoidal rule maps
+/// the continuous circuit's frequency `w` to `(2 / step) atan(w step / 2)`; with the factor
+/// `w0 / tan(w0 step / 2)` in place of `2 / step` the frequency `w0` maps to itself. `w0` is
+/// the block's small-signal [`feature`] (its resonance, or its corner) between 20 Hz and
+/// [`PREWARP_MAX`], found on its own linearisation and mapped back through the bilinear map
+/// (exact for the trapezoidal rule). Under modulation the factor stays the knob's.
+fn prewarp<const S: usize, D: Devices<6>>(
+    b: &Block<S, 6, 4, 2>,
+    d: &mut D,
+    rate: f64,
+    c0: f64,
+    low_pass: bool,
+) -> f64 {
+    let sys = b.linearised(d, 1, 0, c0);
+    let level = |hz: f64| {
+        let (re, im) = response(&sys, std::f64::consts::TAU * hz / rate);
+        20.0 * re.hypot(im).log10()
+    };
+    let top = (0.45 * rate).min(PREWARP_MAX);
+    let n = (200.0 * (top / 20.0).log10()) as usize;
+    let freqs: Vec<f64> = (0..=n)
+        .map(|i| 20.0 * (top / 20.0).powf(i as f64 / n as f64))
+        .collect();
+    let levels: Vec<f64> = freqs.iter().map(|&f| level(f)).collect();
+    let fd = match feature(&levels, low_pass) {
+        Feature::Peak(i) => {
+            // By golden section in log frequency.
+            let (mut lo, mut hi) = (freqs[i - 1].ln(), freqs[i + 1].ln());
+            let r = 0.618_033_988_749_894_9;
+            for _ in 0..50 {
+                let (x1, x2) = (hi - r * (hi - lo), lo + r * (hi - lo));
+                if level(x1.exp()) > level(x2.exp()) {
+                    hi = x2;
+                } else {
+                    lo = x1;
+                }
+            }
+            (0.5 * (lo + hi)).exp()
+        }
+        Feature::Corner(i) => {
+            let target = levels.iter().copied().fold(f64::NEG_INFINITY, f64::max) - 3.0;
+            let (mut lo, mut hi) = (freqs[i], freqs[i + 1]);
+            for _ in 0..50 {
+                let mid = (lo * hi).sqrt();
+                if (level(mid) - target) * (level(lo) - target) <= 0.0 {
+                    hi = mid;
+                } else {
+                    lo = mid;
+                }
+            }
+            (lo * hi).sqrt()
+        }
+        Feature::None => return c0,
+    };
+    // The continuous circuit's frequency that the model shows at fd.
+    let fa = rate / std::f64::consts::PI * (std::f64::consts::PI * fd / rate).tan();
+    if std::env::var_os("MS20_HI_PREWARP_TRACE").is_some() {
+        eprintln!("prewarp: model {fd:.4} Hz, circuit {fa:.4} Hz");
+    }
+    let w = std::f64::consts::TAU * fa.min(PREWARP_MAX);
+    w / (w / (2.0 * rate)).tan()
+}
+
 fn check(c: &Controls) -> Result<(), String> {
-    if [c.eg2_vcf, c.to_vcf, c.eg2_vca].iter().all(|v| v.is_finite()) {
+    if [c.eg2_vcf, c.to_vcf, c.eg2_vca]
+        .iter()
+        .all(|v| v.is_finite())
+    {
         Ok(())
     } else {
         Err("the filters' controls must be finite".into())
@@ -1378,7 +1849,10 @@ mod tests {
             let qf = o[2] + o[3];
             // (The charge leaves out GMIN's microvolt shift of the emitter junction.)
             let relq = (q - qf).abs() / qf.abs();
-            assert!(relq < 1e-5, "charge at {v}: {q:e} against {qf:e} ({relq:e})");
+            assert!(
+                relq < 1e-5,
+                "charge at {v}: {q:e} against {qf:e} ({relq:e})"
+            );
         }
     }
 
@@ -1400,6 +1874,88 @@ mod tests {
                 assert!(rel < 1e-12, "at {v} output {k}: {got:e} against {want:e}");
             }
             v += 0.0137;
+        }
+    }
+
+    /// Each block's analytic `dy/dp` (the devices' currents with their charges' companions)
+    /// against central differences, at the operating point and with every control moved by
+    /// +-20 mV, at a high CUTOFF with PEAK 10.
+    #[test]
+    fn analytic_jacobians_match_central_differences() {
+        let mut panel = Panel::default();
+        (panel.high_pass.cutoff, panel.high_pass.peak) = (0.8, 1.0);
+        (panel.low_pass.cutoff, panel.low_pass.peak) = (0.3, 0.7);
+        let mut f = Rev1::new(192_000.0, &panel, Controls::default()).expect("model");
+        let mut worst = 0.0f64;
+        fn check<const P: usize, D: Devices<P>>(d: &mut D, p0: [f64; P], worst: &mut f64) {
+            for delta in [-0.02, 0.0, 0.02] {
+                let p: [f64; P] = std::array::from_fn(|i| p0[i] + delta);
+                let (mut y, mut f) = ([0.0; P], [[0.0; P]; P]);
+                d.eval(&p, &mut y, &mut f);
+                let scale = f.iter().flatten().fold(0.0f64, |m, v| m.max(v.abs()));
+                for j in 0..P {
+                    let eps = 1e-6;
+                    let (mut hi, mut lo) = (p, p);
+                    hi[j] += eps;
+                    lo[j] -= eps;
+                    let (mut yh, mut yl, mut s) = ([0.0; P], [0.0; P], [[0.0; P]; P]);
+                    d.eval(&hi, &mut yh, &mut s);
+                    d.eval(&lo, &mut yl, &mut s);
+                    for i in 0..P {
+                        let numeric = (yh[i] - yl[i]) / (2.0 * eps);
+                        assert!(numeric.is_finite() && f[i][j].is_finite());
+                        // Each entry against its row's largest, and its own size.
+                        let row = f[i]
+                            .iter()
+                            .fold(0.0f64, |m, v| m.max(v.abs()))
+                            .max(1e-12 * scale);
+                        let e = (numeric - f[i][j]).abs() / row;
+                        *worst = worst.max(e);
+                        assert!(
+                            e < 2e-5,
+                            "[{i},{j}] at {delta}: {:e} against {numeric:e}",
+                            f[i][j]
+                        );
+                    }
+                }
+            }
+        }
+        check(&mut f.hpd, f.hp.p1, &mut worst);
+        check(&mut f.lpd, f.lp.p1, &mut worst);
+        check(&mut f.vcad, f.vca.p1, &mut worst);
+        eprintln!("largest Jacobian error, scaled by its row: {worst:e}");
+    }
+
+    /// Newton's tolerance [`TOL`] against a solve converged to 1e-12 V, on a saw at the takes'
+    /// pitch at LP 7 PEAK 7 and at both PEAKs 10: the outputs agree within 3e-7 of their range
+    /// (-130 dB; found 2.1e-7).
+    #[test]
+    fn newton_tolerance_changes_nothing_measurable() {
+        for (hp, lp, scale) in [((0.0, 0.0), (0.7, 0.7), 1.0), ((0.5, 1.0), (0.5, 1.0), 2.0)] {
+            let mut panel = Panel::default();
+            (panel.high_pass.cutoff, panel.high_pass.peak) = hp;
+            (panel.low_pass.cutoff, panel.low_pass.peak) = lp;
+            panel.volume = 1.0;
+            let mut a = Rev1::new(192_000.0, &panel, Controls::default()).expect("model");
+            let mut b = a.clone();
+            b.set_tolerance(1e-12);
+            let (mut worst, mut range) = (0.0f64, 0.0f64);
+            for n in 0..19_200 {
+                let t = n as f64 / 192_000.0;
+                // A saw at the takes' pitch and level, close enough to their drive here.
+                let x = scale * 0.5 * (2.0 * (t * 259.8415).fract() - 1.0);
+                let (ya, yb) = (a.step(x), b.step(x));
+                for k in 0..3 {
+                    worst = worst.max((ya[k] - yb[k]).abs());
+                    range = range.max(yb[k].abs());
+                }
+            }
+            assert_eq!(a.total().capped + b.total().capped, 0);
+            eprintln!(
+                "tolerance {TOL:e} against 1e-12: {worst:e} of {range:e} ({:e})",
+                worst / range
+            );
+            assert!(worst < 3e-7 * range, "{worst:e} of {range:e}");
         }
     }
 }

@@ -158,7 +158,12 @@ pub fn cache() -> std::path::PathBuf {
 }
 
 /// One transient's columns as rows `[time, v(a), v(b), ...]`, duplicate times dropped.
-pub fn run<const N: usize>(ng: &Ngspice, deck: &str, tran: &str, names: [&str; N]) -> Vec<[f64; N]> {
+pub fn run<const N: usize>(
+    ng: &Ngspice,
+    deck: &str,
+    tran: &str,
+    names: [&str; N],
+) -> Vec<[f64; N]> {
     let plots: Vec<Plot> =
         ms20_lab::power::run_cached(ng, deck, &[tran], &cache()).expect("ngspice 47 transient");
     assert_eq!(plots.len(), 1);
