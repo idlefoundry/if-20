@@ -239,7 +239,7 @@ mod tests {
                         let relative = (numeric - analytic).abs() / analytic.abs().max(floor);
                         worst = worst.max(relative);
                         assert!(
-                            relative < 2e-5,
+                            relative < 6e-6,
                             "{} [{o},{c}]: {relative:e}, analytic {analytic:e}, numeric {numeric:e}",
                             slot.refdes
                         );

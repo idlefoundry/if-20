@@ -1,0 +1,9 @@
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.02s
+ 16:11:46 up 19 days, 20:19, 10 users,  load average: 2.83, 9.04, 7.30
+plugin_kit_circuit::dc: an operating point accepted on ngspice's criterion (RELTOL 1e-5, VNTOL 1 uV, its last 19 iterations), not on the tighter one
+plugin_kit_circuit::dc: an operating point accepted on ngspice's criterion (RELTOL 1e-5, VNTOL 1 uV, its last 19 iterations), not on the tighter one
+plugin_kit_circuit::dc: an operating point accepted on ngspice's criterion (RELTOL 1e-5, VNTOL 1 uV, its last 19 iterations), not on the tighter one
+plugin_kit_circuit::dc: an operating point accepted on ngspice's criterion (RELTOL 1e-5, VNTOL 1 uV, its last 19 iterations), not on the tighter one
+plugin_kit_circuit::dc: an operating point accepted on ngspice's criterion (RELTOL 1e-5, VNTOL 1 uV, its last 19 iterations), not on the tighter one
+Error: "filter Newton solve stopped at its iteration cap at native step 3060: Counters { steps: 3060, iterations: 53409, capped: 1, resteps: 0, missed: 0, rounds_capped: 0 }"
+ 16:12:07 up 19 days, 20:19, 10 users,  load average: 2.16, 8.49, 7.15

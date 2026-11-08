@@ -114,3 +114,64 @@ converges, and the live engine now takes such a sample again in 16 sub-steps fro
 take 30 us and REV 2's 304 us; EG2's worst block, 63 ms for 256 samples (5.3 ms of audio), comes from
 the 40 ms after each gate edge, when its 127 controls move every sample. Way B (option 2) reduces
 the controls: the LM13600 sections, the CMOS chips' pad and protection diodes, the op-amps.
+
+## HI: the REV 1 filters
+
+**Rejected cost-first candidate, omarchy, 2026-11-08.** The fixed-panel prototype in
+`ms20::hi::filter::Prototype` does not meet the 1.2 us a 48 kHz sample slice. No HI quality mode
+has been enabled. Its remaining fidelity work stops at this gate, as the worker brief requires.
+
+The candidate reads the default REV 1 build, trims, parts and device cards from `ms20-circuit`.
+It keeps Q2 and Q3 of both Korg35s, all four PEAK diodes and Q19 nonlinear: nine devices,
+14 controls, including their charges. The bias and buffer devices, op-amp slew and rail clamps,
+and the open INITIAL diode keep their operating-point linearisations. The kit forms the linear
+state space with the junction capacitances included; its live engine folds 20 of the 43 modes
+algebraically. Those approximations require qualification. This is a reduction of the shared
+engine, rather than a completed solve using each filter's circuit structure.
+
+The path runs at 192 kHz, then decimates SIGNAL OUT with two kit `over::Half` stages. Its delay
+is 31.5 host samples. The kit has no interpolator at this revision; the bench supplies four
+samples of the calibration's repeating PWL drive a host sample. HP and LP probes are retained
+for measurement, but their diagnostic outputs are not decimated in the timed path. Moving
+controls and state transfer between preparations are not implemented; their cost is excluded.
+
+The matrix was in `examples/filters_hi.rs` before measurement: default panel, LP CUTOFF 7 and
+PEAK 7 with HP 0, then both CUTOFFs and PEAKs at 10; drive scales 1, 1 and 2 respectively.
+The latter is the calibration jobs' hottest drive. VOLUME is the default 0.5 in the first case
+and 1 in the others; EG2 holds the VCA at 5 V throughout. Each case has five 2 s runs, each
+375 blocks of 256 frames, paced at 48 kHz, one voice on one thread. Preparation and 50 ms of
+warm-up precede timing. Input evaluation, finite/cap checks and SIGNAL OUT decimation are timed.
+
+Production code: `182fbf4`, release with `debug = 1`, nice 19, idle I/O, four build jobs.
+`scripts/realtime/bench_filter_hi.sh` builds first, waits for the exclusive timing lock, and
+records uptime before and after even on failure. Two consecutive quieter passes are retained
+in [rt-filter-hi](rt-filter-hi/README.md). Ordinary background applications remained open.
+An earlier run overlapped heavy DAW activity and is excluded. These are elapsed wall times,
+including scheduling, rather than an assertion about an isolated core's intrinsic cost.
+
+| Case | Median mean, pass A (us a sample) | Median mean, pass B | Ceiling | Largest block across both (ms) | Result |
+|---|---:|---:|---:|---:|---|
+| Default, drive 1 | 7.365027 | 7.400232 | 1.2 | 3.125770 | Misses the slice. |
+| LP 7, PEAK 7, drive 1 | 8.358711 | 8.370819 | 1.2 | 3.472489 | Misses the slice. |
+| Both CUTOFFs and PEAKs 10, drive 2 | Not timed | Not timed | Zero capped solves | Not timed | Rejected in warm-up at native step 3060, 15.9375 ms. |
+
+The larger repeated medians exceed the slice by 6.200232 and 7.170819 us a sample: 6.17 and
+6.98 times its cost. Even the smallest measured mean is 7.070526 us. The first two cases have
+zero capped solves; the last reaches one Newton cap and returns an error, with 53,409 total
+iterations at that point. No worst-block or moving-control acceptance is claimed.
+
+The remaining representation still carries 43 modes and 14 coupled controls. A solve which
+eliminates the circuit's algebraic nodes by its structure could reduce that work, but its cost
+and fidelity have not been measured here. These figures establish this candidate's failure,
+not a lower bound for every possible block model. The recommendation to the lead is to keep
+it out of HI and seek a new bounded implementation brief after review. Increasing the CPU
+slice alone would not qualify its frozen nonlinearities or its capped high-PEAK case.
+
+Reproduce the timing with:
+
+```sh
+bash scripts/realtime/bench_filter_hi.sh crates/ms20/tests/fixtures/rt-filter-hi-period.txt 2
+```
+
+It intentionally exits nonzero for this candidate. Fidelity and the workspace check failure
+are recorded in [fidelity.md](fidelity.md).
