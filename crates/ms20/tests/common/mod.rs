@@ -120,6 +120,11 @@ pub fn worst_db(a: &[f64; 20], b: &[f64; 20]) -> f64 {
         .fold(0.0, f64::max)
 }
 
+/// The solve's options under study (`MS20_HI_OPTIONS`; the defaults without it).
+pub fn options() -> ms20::hi::rev1::Options {
+    ms20::hi::rev1::Options::from_env().expect("MS20_HI_OPTIONS")
+}
+
 /// ngspice 47, or `None` (a skip) when it is missing and `REQUIRE_NGSPICE=1` is not set.
 pub fn ngspice() -> Option<Ngspice> {
     match Ngspice::find() {

@@ -1,0 +1,9 @@
+selected filter device Jacobian largest scaled error: 4.846500512203179e-6
+largest Jacobian error, scaled by its row: 2.8284424706065897e-10
+largest gm vd / imax 0.0322 (tanh error 3.5e-4); internal node 1.671 V
+tolerance 1e-5 against 1e-12: 5.5802510919023e-6 of 4.214933127804077e-1 (1.3239239918403012e-5)
+thread 'hi::rev1::tests::newton_tolerance_changes_nothing_measurable' (1405355) panicked at crates/ms20/src/hi/rev1.rs:2569:13:
+test hi::rev1::tests::newton_tolerance_changes_nothing_measurable ... FAILED
+    hi::rev1::tests::newton_tolerance_changes_nothing_measurable
+test result: FAILED. 9 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.51s
+tests exit 101

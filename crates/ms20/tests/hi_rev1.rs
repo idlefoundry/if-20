@@ -30,12 +30,12 @@ fn panel(hp: (f64, f64), lp: (f64, f64), volume: f64) -> Panel {
 fn model_drive(panel: &Panel, scale: f64, stop: f64) -> (Vec<[f64; 4]>, ms20::hi::rev1::Counters) {
     let k = knots();
     let rate = native();
-    let mut m = Rev1::with(
+    let mut m = Rev1::with_options(
         rate,
         panel,
         Controls::default(),
-        true,
         scale * drive(&k, 0.0),
+        options(),
     )
     .expect("model");
     let mut rows = Vec::new();
@@ -249,7 +249,9 @@ fn self_oscillation_pitch_matches_ngspice() {
                             .into_iter()
                             .map(|r| (r[0], r[1]))
                             .collect();
-                    let mut model = Rev1::new(rate, &p, Controls::default()).expect("model");
+                    let mut model =
+                        Rev1::with_options(rate, &p, Controls::default(), 0.0, options())
+                            .expect("model");
                     let k = usize::from(!hp);
                     let mut rows = Vec::new();
                     for n in 1..=(0.5 * rate) as usize {
@@ -329,7 +331,8 @@ fn a_cutoff_sweep_follows_ngspice() {
         ["time", "v(lp_out)", "v(signal_output)"],
     );
     let rate = native();
-    let mut m = Rev1::with(rate, &p, Controls::default(), true, drive(&k, 0.0)).expect("model");
+    let mut m = Rev1::with_options(rate, &p, Controls::default(), drive(&k, 0.0), options())
+        .expect("model");
     let mut rows = Vec::new();
     for n in 1..=(0.36 * rate) as usize {
         let t = n as f64 / rate;

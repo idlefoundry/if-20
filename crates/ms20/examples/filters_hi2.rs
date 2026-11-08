@@ -10,7 +10,7 @@
 //! calibration's period sampled at 48 kHz (the mixer's output as the host would give it),
 //! computed before each block and not timed. `render` writes SIGNAL OUT at 48 kHz as raw
 //! little-endian f64 for the listening comparison.
-use ms20::hi::rev1::{Controls, Path};
+use ms20::hi::rev1::{Controls, Options, Path};
 use ms20_circuit::Panel;
 use std::{
     hint::black_box,
@@ -134,7 +134,7 @@ fn cost(
     seconds: f64,
     factor: usize,
 ) -> Result<u64, String> {
-    let mut path = Path::new(RATE, factor, p, Controls::default())?;
+    let mut path = Path::with_options(RATE, factor, p, Controls::default(), Options::from_env()?)?;
     let mut n = 0usize;
     let mut input = [0.0; BLOCK];
     let mut fill = |input: &mut [f64; BLOCK]| {

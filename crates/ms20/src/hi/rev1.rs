@@ -43,10 +43,103 @@ pub const TRIMS: Trims = Trims::REFERENCE_2026_11_06;
 /// the outputs; the tolerance study (`newton_tolerance_changes_nothing_measurable`) holds the
 /// outputs to a fully converged solve's.
 pub const TOL: f64 = 1e-5;
+/// Diagnostics: print each Newton iteration.
+pub static TRACE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// Newton's iteration cap a step; reaching it is counted, and every test requires none.
 pub const CAP: usize = 40;
-/// The largest Newton update a junction takes in one iteration, V.
-const LIMIT: f64 = 0.1;
+
+/// The solve's and devices' choices, for the optimisation study (`docs/realtime/cost.md`):
+/// [`Options::DEFAULT`] is the model the fidelity figures were first held to.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Options {
+    /// Q2's and Q3's depletion charges.
+    pub charges: Charges,
+    /// Newton's first guess.
+    pub start: Start,
+    /// The largest Newton update a junction takes in one iteration, V.
+    pub limit: f64,
+    /// Reuse the factorised Jacobian while no control has moved more than this since it was
+    /// factorised, V (a chord step); 0: a new Jacobian every iteration.
+    pub chord: f64,
+    /// Guess the limiting diodes' voltage from their extrapolated current.
+    pub current_guess: bool,
+    /// Limit the diodes' Newton update along their exponential by their current.
+    pub current_limit: bool,
+    /// Also guess one oscillation period back (a self-oscillating filter).
+    pub period: bool,
+}
+
+/// Q2's and Q3's depletion charges.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Charges {
+    /// ngspice's law, its power `(1 - v / vj)^-m` by `exp` and `log`.
+    Full,
+    /// The same law, the power from a cubic table on 1 mV ([`DepletionTable`]).
+    Table,
+    /// Each linear at its operating point's capacitance.
+    Linear,
+    /// Left out (the transit charges kept).
+    None,
+}
+
+/// Newton's first guess at a step.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Start {
+    /// The line through the last two solutions, or the last where the line guessed worse.
+    Line,
+    /// The parabola through the last three, or the last where it guessed worse.
+    Parabola,
+}
+
+impl Options {
+    pub const DEFAULT: Options = Options {
+        charges: Charges::Full,
+        start: Start::Line,
+        limit: 0.1,
+        chord: 0.0,
+        current_guess: false,
+        current_limit: false,
+        period: false,
+    };
+
+    /// [`Options::DEFAULT`] with `MS20_HI_OPTIONS` (`charges=table,start=parabola,limit=0.5,
+    /// chord=0.001`) applied, for the studies; an unknown item is an error.
+    pub fn from_env() -> Result<Options, String> {
+        let mut o = Options::DEFAULT;
+        let Ok(text) = std::env::var("MS20_HI_OPTIONS") else {
+            return Ok(o);
+        };
+        for item in text.split(',').filter(|s| !s.is_empty()) {
+            let (k, v) = item.split_once('=').ok_or(format!("option {item}"))?;
+            let num = || v.parse::<f64>().ok().filter(|x| x.is_finite() && *x >= 0.0);
+            match (k, v) {
+                ("charges", "full") => o.charges = Charges::Full,
+                ("charges", "table") => o.charges = Charges::Table,
+                ("charges", "linear") => o.charges = Charges::Linear,
+                ("charges", "none") => o.charges = Charges::None,
+                ("start", "line") => o.start = Start::Line,
+                ("start", "parabola") => o.start = Start::Parabola,
+                ("limit", _) => o.limit = num().filter(|x| *x > 0.0).ok_or("limit")?,
+                ("chord", _) => o.chord = num().ok_or("chord")?,
+                ("current", "1") => o.current_guess = true,
+                ("current", "0") => o.current_guess = false,
+                ("climit", "1") => o.current_limit = true,
+                ("climit", "0") => o.current_limit = false,
+                ("period", "1") => o.period = true,
+                ("period", "0") => o.period = false,
+                _ => return Err(format!("unknown option {item}")),
+            }
+        }
+        Ok(o)
+    }
+}
+
+impl Default for Options {
+    fn default() -> Options {
+        Options::DEFAULT
+    }
+}
 
 /// The voltages at the blocks' control inputs, V.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -165,6 +258,93 @@ impl OpenEmitter {
     }
 }
 
+/// A junction's depletion charge and capacitance by ngspice's law (its linear extension above
+/// `fc vj`, fc 0.5), the power `(1 - v / vj)^-m` below it from a cubic Hermite table on 1 mV
+/// down to -3 V (exact `exp` and `log` beyond): `table_is_the_depletion_law` holds it within
+/// 1e-10 of the kit's `Depletion`.
+#[derive(Debug, Clone)]
+pub struct DepletionTable {
+    cj0: f64,
+    vj: f64,
+    m: f64,
+    fcp: f64,
+    k1: f64,
+    f1: f64,
+    czf2: f64,
+    f3: f64,
+    mh: f64,
+    lo: f64,
+    inv_step: f64,
+    step: f64,
+    /// `(power, its slope)` at each grid point.
+    g: Vec<(f64, f64)>,
+}
+
+impl DepletionTable {
+    pub fn new(cj0: f64, vj: f64, m: f64) -> DepletionTable {
+        let fc = 0.5;
+        let xfc = libm::log(1.0 - fc);
+        let f2 = libm::exp((1.0 + m) * xfc);
+        let (lo, step) = (-3.0, 1e-3);
+        let fcp = fc * vj;
+        let n = ((fcp - lo) / step).ceil() as usize + 2;
+        let g = (0..n)
+            .map(|i| {
+                let v = lo + i as f64 * step;
+                let arg = 1.0 - v / vj;
+                let p = libm::exp(-m * libm::log(arg));
+                (p, m / (vj - v) * p)
+            })
+            .collect();
+        DepletionTable {
+            cj0,
+            vj,
+            m,
+            fcp,
+            k1: vj * cj0 / (1.0 - m),
+            f1: vj * (1.0 - libm::exp((1.0 - m) * xfc)) / (1.0 - m),
+            czf2: cj0 / f2,
+            f3: 1.0 - fc * (1.0 + m),
+            mh: m / (2.0 * vj),
+            lo,
+            inv_step: 1.0 / step,
+            step,
+            g,
+        }
+    }
+
+    /// (charge, capacitance) at `v`.
+    #[inline]
+    pub fn qc(&self, v: f64) -> (f64, f64) {
+        if self.cj0 == 0.0 {
+            return (0.0, 0.0);
+        }
+        if v >= self.fcp {
+            return (
+                self.cj0 * self.f1
+                    + self.czf2
+                        * (self.f3 * (v - self.fcp) + self.mh * (v * v - self.fcp * self.fcp)),
+                self.czf2 * (self.f3 + self.m * v / self.vj),
+            );
+        }
+        let arg = 1.0 - v / self.vj;
+        let x = (v - self.lo) * self.inv_step;
+        let p = if x >= 0.0 {
+            let i = x as usize;
+            let t = x - i as f64;
+            let ((a, da), (b, db)) = (self.g[i], self.g[i + 1]);
+            let (t2, t3) = (t * t, t * t * t);
+            (2.0 * t3 - 3.0 * t2 + 1.0) * a
+                + (t3 - 2.0 * t2 + t) * self.step * da
+                + (3.0 * t2 - 2.0 * t3) * b
+                + (t3 - t2) * self.step * db
+        } else {
+            libm::exp(-self.m * libm::log(arg))
+        };
+        (self.k1 * (1.0 - arg * p), self.cj0 * p)
+    }
+}
+
 /// An antiparallel pair of junction diodes without breakdown or series resistance (D9 with
 /// D10, D20 with D21; their 1 ohm RS, a 10 uV drop at the 10 uA they carry, left out):
 /// ngspice's diode (`dioload.c`, the cubic below `-3 n vt`, GMIN across each) at `v` less the
@@ -174,7 +354,7 @@ impl OpenEmitter {
 #[derive(Debug, Clone, Copy)]
 pub struct DiodePair {
     is: f64,
-    vte: f64,
+    pub(crate) vte: f64,
     inv_vte: f64,
     tt: f64,
     cj0: f64,
@@ -228,6 +408,22 @@ impl DiodePair {
         (cd, gd, self.tt * cd + qd, self.tt * gd + cdep)
     }
 
+    /// The pair's exponential law `2 is sinh(v / n vt)` and its slope at `v`.
+    #[inline]
+    pub fn static_at(&self, v: f64) -> (f64, f64) {
+        let e = libm::exp(v * self.inv_vte);
+        (
+            self.is * (e - 1.0 / e),
+            self.is * (e + 1.0 / e) * self.inv_vte,
+        )
+    }
+
+    /// The voltage at which the pair's exponential law `2 is sinh(v / n vt)` carries `i`.
+    #[inline]
+    pub fn voltage(&self, i: f64) -> f64 {
+        self.vte * libm::asinh(i / (2.0 * self.is))
+    }
+
     /// The pair's (current, conductance, charge, capacitance) at `v` across it.
     #[inline]
     pub fn eval(&self, v: f64) -> (f64, f64, f64, f64) {
@@ -251,6 +447,19 @@ impl DiodePair {
 pub struct Korg35Devices {
     pub(crate) q2: BjtP,
     q3: BjtP,
+    /// Q2's and Q3's depletion charges, when not the kit's own ([`Charges`]): the law (emitter
+    /// junction, collector junction), and each junction's operating point (voltage, charge,
+    /// capacitance) for [`Charges::Linear`].
+    charges: Charges,
+    /// The diodes' static current at the last two solutions, and whether to guess their
+    /// voltage from it ([`Options::current_guess`]).
+    id: [f64; 2],
+    id_now: f64,
+    current_guess: bool,
+    current_limit: bool,
+    dep: Option<Box<[DepletionTable; 2]>>,
+    laws: [Depletion; 2],
+    at_rest: [[(f64, f64, f64); 2]; 2],
     q1: OpenEmitter,
     d: DiodePair,
     /// The charges' companion factor and histories `[qbe2, qbc2, qbe3, qbc3, q1, qd]`.
@@ -283,6 +492,13 @@ pub trait Devices<const P: usize> {
     fn commit(&mut self, dp: &[f64; P]);
     /// The histories at rest at `p` (a DC operating point).
     fn rest(&mut self, p: &[f64; P]);
+    /// Refines Newton's first guess `p` where a device knows better (none by default).
+    fn guess(&self, _p: &mut [f64; P]) {}
+    /// Limits Newton's update from `old` to `new` where a device's law would overshoot;
+    /// returns whether it did (none by default).
+    fn limit(&self, _old: &[f64; P], _new: &mut [f64; P]) -> bool {
+        false
+    }
     /// A new companion factor `c`, each charge's value and current kept (from its last two
     /// histories: `h_n = 2 c q_n - h_(n-1)`).
     fn recompanion(&mut self, c: f64);
@@ -315,9 +531,15 @@ fn bjt_into<const P: usize>(
     at: usize,
     y: &mut [f64; P],
     f: &mut [[f64; P]; P],
+    extra: [(f64, f64); 2],
 ) {
     let (mut out, mut jac) = ([0.0; 4], [0.0; 8]);
     m.eval(&p[at..at + 2], &mut out, &mut jac);
+    // Depletion charges the device's own law leaves out (its emitter's, its collector's).
+    out[2] += extra[0].0;
+    jac[4] += extra[0].1;
+    out[3] += extra[1].0;
+    jac[7] += extra[1].1;
     let iqbe = c * out[2] - hq[0];
     let iqbc = c * out[3] - hq[1];
     y[at] = out[0] - iqbc;
@@ -337,6 +559,17 @@ impl Devices<6> for Korg35Devices {
     #[inline]
     fn eval(&mut self, p: &[f64; 6], y: &mut [f64; 6], f: &mut [[f64; 6]; 6]) {
         let c = self.c;
+        let extra = |k: usize, at: usize| -> [(f64, f64); 2] {
+            match (self.charges, &self.dep) {
+                (Charges::Table, Some(t)) => [t[0].qc(p[at]), t[1].qc(p[at + 1])],
+                (Charges::Linear, _) => std::array::from_fn(|j| {
+                    let (v0, q0, c0) = self.at_rest[k][j];
+                    (q0 + c0 * (p[at + j] - v0), c0)
+                }),
+                _ => [(0.0, 0.0); 2],
+            }
+        };
+        let (e2, e3) = (extra(0, 0), extra(1, 2));
         bjt_into(
             &self.q2,
             c,
@@ -347,6 +580,7 @@ impl Devices<6> for Korg35Devices {
             0,
             y,
             f,
+            e2,
         );
         bjt_into(
             &self.q3,
@@ -358,6 +592,7 @@ impl Devices<6> for Korg35Devices {
             2,
             y,
             f,
+            e3,
         );
         let (i, g, q, cq) = self.q1.eval(p[4]);
         y[4] = i + c * q - self.hq[4];
@@ -366,6 +601,7 @@ impl Devices<6> for Korg35Devices {
         self.dq[4] = [cq, 0.0];
         // The pair: D9 (or D21) forward at +v, D10 (or D20) at -v.
         let (i, g, q, cq) = self.d.eval(p[5]);
+        self.id_now = i;
         y[5] = i + c * q - self.hq[5];
         f[5][5] = g + c * cq;
         self.q[5] = q;
@@ -384,7 +620,37 @@ impl Devices<6> for Korg35Devices {
         self.c = c;
     }
 
+    fn limit(&self, old: &[f64; 6], new: &mut [f64; 6]) -> bool {
+        // The pair's update outward along its exponential taken to the voltage its current
+        // would reach on its tangent at the old voltage (the overshoot otherwise comes back one
+        // `n vt` an iteration).
+        if !self.current_limit {
+            return false;
+        }
+        let (v0, v1) = (old[5], new[5]);
+        if v1.abs() <= 3.0 * self.d.vte || v1.abs() <= v0.abs() && v0 * v1 > 0.0 {
+            return false;
+        }
+        let (i0, g0) = self.d.static_at(v0);
+        let v = self.d.voltage(i0 + g0 * (v1 - v0));
+        if v.abs() < v1.abs() && v * v1 > 0.0 {
+            new[5] = v;
+            true
+        } else {
+            false
+        }
+    }
+
+    fn guess(&self, p: &mut [f64; 6]) {
+        if self.current_guess {
+            // The pair's current moves smoothly where its voltage jumps (a clipper's): the
+            // voltage at the current extrapolated from the last two, through the pair's law.
+            p[5] = self.d.voltage(2.0 * self.id[0] - self.id[1]);
+        }
+    }
+
     fn commit(&mut self, dp: &[f64; 6]) {
+        self.id = [self.id_now, self.id[0]];
         self.hq_prev = self.hq;
         // Each charge's controls: Q2's two, Q3's two, then one each.
         let at = [0, 0, 2, 2, 4, 5];
@@ -399,6 +665,13 @@ impl Devices<6> for Korg35Devices {
     }
 
     fn rest(&mut self, p: &[f64; 6]) {
+        for k in 0..2 {
+            for j in 0..2 {
+                let v = p[2 * k + j];
+                let (q, c) = self.laws[j].qc(v);
+                self.at_rest[k][j] = (v, q, c);
+            }
+        }
         let (mut y, mut f) = ([0.0; 6], [[0.0; 6]; 6]);
         self.eval(p, &mut y, &mut f);
         for i in 0..6 {
@@ -440,6 +713,7 @@ impl Devices<2> for VcaDevices {
             0,
             y,
             f,
+            [(0.0, 0.0); 2],
         );
     }
 
@@ -487,6 +761,17 @@ impl Devices<2> for VcaDevices {
 /// constant first), `O` outputs.
 #[derive(Debug, Clone)]
 pub struct Block<const S: usize, const P: usize, const U: usize, const O: usize> {
+    /// The reduced equations, each stored by columns (`at[j][i]` is row `i`, column `j`), so
+    /// their products run down a column at a time and the compiler vectorises them.
+    apt: [[f64; P]; S],
+    bpt: [[f64; P]; U],
+    kt: [[f64; P]; P],
+    phit: [[f64; S]; S],
+    gamt: [[f64; S]; U],
+    psit: [[f64; S]; P],
+    aot: [[f64; O]; S],
+    bot: [[f64; O]; U],
+    kot: [[f64; O]; P],
     ap: [[f64; S]; P],
     bp: [[f64; U]; P],
     k: [[f64; P]; P],
@@ -508,9 +793,27 @@ pub struct Block<const S: usize, const P: usize, const U: usize, const O: usize>
     pub tol: f64,
     /// Each capacitor's companion conductance.
     gcap: [f64; S],
-    /// Whether the next step starts from the last solution rather than the line through the
-    /// last two.
-    hold: bool,
+    /// The next step's first guess: 0 the last solution, 1 the line through the last two, 2
+    /// the parabola through the last three (whichever guessed best at this step).
+    guess: u8,
+    p3: [f64; P],
+    /// The options' Newton limit, guesses allowed (1 or 2) and chord tolerance.
+    limit: f64,
+    order: u8,
+    chord: f64,
+    /// Whether to guess one oscillation period back ([`Options::period`]): the solutions'
+    /// history, the step count, the last control's mean and its last two rising crossings
+    /// of it (in steps).
+    periodic: bool,
+    hist: [[f64; P]; 32],
+    count: u64,
+    mean: f64,
+    crossings: [f64; 2],
+    /// The last factorised Jacobian (LU with its pivots) and the controls it was taken at.
+    lu: [[f64; P]; P],
+    piv: [usize; P],
+    p_lu: [f64; P],
+    have_lu: bool,
 }
 
 fn rows<const R: usize, const C: usize>(m: &plugin_kit_circuit::la::Mat) -> [[f64; C]; R] {
@@ -524,7 +827,30 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
         let bc: [[f64; U]; S] = rows(&r.bc);
         let kc: [[f64; P]; S] = rows(&r.kc);
         assert_eq!(r.gcap.len(), S);
+        fn t<const R: usize, const C: usize>(m: &[[f64; C]; R]) -> [[f64; R]; C] {
+            std::array::from_fn(|j| std::array::from_fn(|i| m[i][j]))
+        }
+        let (ap, bp, k): ([[f64; S]; P], [[f64; U]; P], [[f64; P]; P]) =
+            (rows(&r.ap), rows(&r.bp), rows(&r.k));
+        let phi: [[f64; S]; S] = std::array::from_fn(|i| {
+            std::array::from_fn(|j| 2.0 * r.gcap[i] * ac[i][j] - if i == j { 1.0 } else { 0.0 })
+        });
+        let gam: [[f64; U]; S] =
+            std::array::from_fn(|i| std::array::from_fn(|j| 2.0 * r.gcap[i] * bc[i][j]));
+        let psi: [[f64; P]; S] =
+            std::array::from_fn(|i| std::array::from_fn(|j| 2.0 * r.gcap[i] * kc[i][j]));
+        let (ao, bo, ko): ([[f64; S]; O], [[f64; U]; O], [[f64; P]; O]) =
+            (rows(&r.ao), rows(&r.bo), rows(&r.ko));
         Block {
+            apt: t(&ap),
+            bpt: t(&bp),
+            kt: t(&k),
+            phit: t(&phi),
+            gamt: t(&gam),
+            psit: t(&psi),
+            aot: t(&ao),
+            bot: t(&bo),
+            kot: t(&ko),
             ap: rows(&r.ap),
             bp: rows(&r.bp),
             k: rows(&r.k),
@@ -543,8 +869,82 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
             y: [0.0; P],
             tol: TOL,
             gcap: std::array::from_fn(|i| r.gcap[i]),
-            hold: false,
+            guess: 1,
+            p3: [0.0; P],
+            periodic: false,
+            hist: [[0.0; P]; 32],
+            count: 0,
+            mean: 0.0,
+            crossings: [f64::NAN; 2],
+            limit: Options::DEFAULT.limit,
+            order: 1,
+            chord: 0.0,
+            lu: [[0.0; P]; P],
+            piv: [0; P],
+            p_lu: [0.0; P],
+            have_lu: false,
         }
+    }
+
+    /// The block with the solve's `options`.
+    pub fn with(mut self, o: Options) -> Self {
+        self.limit = o.limit;
+        self.order = match o.start {
+            Start::Line => 1,
+            Start::Parabola => 2,
+        };
+        self.chord = o.chord;
+        self.periodic = o.period;
+        self
+    }
+
+    /// The guess one oscillation period back: the period from the last control's last two
+    /// rising crossings of its mean, steady within 5 %, between 3 and 28 steps; the solutions'
+    /// history interpolated there by the cubic through four steps.
+    fn period_guess(&self) -> Option<[f64; P]> {
+        if !self.periodic {
+            return None;
+        }
+        let t = self.crossings[1] - self.crossings[0];
+        let last = self.count as f64 - self.crossings[1];
+        if !(3.0..=28.0).contains(&t) || !(0.0..=1.5 * t).contains(&last) {
+            return None;
+        }
+        // The step being solved is `count`; one period back lies between steps.
+        let back = self.count as f64 - t;
+        let k = back.floor();
+        let x = back - k;
+        let at = |j: f64| -> &[f64; P] { &self.hist[(j as u64 % 32) as usize] };
+        if self.count < 34 || k + 2.0 > self.count as f64 - 1.0 {
+            return None;
+        }
+        let (a, b, c, d) = (at(k - 1.0), at(k), at(k + 1.0), at(k + 2.0));
+        // Lagrange's cubic through steps k - 1 to k + 2, at k + x.
+        let w = [
+            -x * (x - 1.0) * (x - 2.0) / 6.0,
+            (x + 1.0) * (x - 1.0) * (x - 2.0) / 2.0,
+            -(x + 1.0) * x * (x - 2.0) / 2.0,
+            (x + 1.0) * x * (x - 1.0) / 6.0,
+        ];
+        Some(std::array::from_fn(|i| {
+            w[0] * a[i] + w[1] * b[i] + w[2] * c[i] + w[3] * d[i]
+        }))
+    }
+
+    /// Records the step's solution and the last control's crossings.
+    fn track(&mut self, p: &[f64; P]) {
+        if !self.periodic {
+            return;
+        }
+        let v = p[P - 1];
+        let prev = self.hist[((self.count + 31) % 32) as usize][P - 1];
+        self.mean += 0.01 * (v - self.mean);
+        if self.count > 0 && prev < self.mean && v >= self.mean {
+            let at = self.count as f64 - 1.0 + (self.mean - prev) / (v - prev);
+            self.crossings = [self.crossings[1], at];
+        }
+        self.hist[(self.count % 32) as usize] = *p;
+        self.count += 1;
     }
 
     /// The same block with new equations (a pot moved), its state kept: each capacitor's
@@ -563,6 +963,15 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
         b.p2 = self.p2;
         b.y = self.y;
         b.tol = self.tol;
+        b.p3 = self.p3;
+        b.limit = self.limit;
+        b.order = self.order;
+        b.chord = self.chord;
+        b.periodic = self.periodic;
+        b.hist = self.hist;
+        b.count = self.count;
+        b.mean = self.mean;
+        b.crossings = self.crossings;
         *self = b;
     }
 
@@ -571,55 +980,76 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
     #[inline]
     pub fn step<D: Devices<P>>(&mut self, d: &mut D, u: &[f64; U], n: &mut Counters) -> [f64; O] {
         let mut p0 = [0.0; P];
-        for i in 0..P {
-            let mut s = 0.0;
-            for j in 0..S {
-                s += self.ap[i][j] * self.h[j];
-            }
-            for j in 0..U {
-                s += self.bp[i][j] * u[j];
-            }
-            p0[i] = s;
+        for j in 0..S {
+            axpy(&mut p0, &self.apt[j], self.h[j]);
         }
-        // The start: the last two solutions' line, or the last solution where that line has
-        // been the worse guess (a filter oscillating at a few samples a period).
-        let mut p: [f64; P] = if self.hold {
-            self.p1
-        } else {
-            std::array::from_fn(|i| 2.0 * self.p1[i] - self.p2[i])
+        for j in 0..U {
+            axpy(&mut p0, &self.bpt[j], u[j]);
+        }
+        // The first guess: the last solution, or the line or parabola through the last ones,
+        // whichever guessed best at the step before (a filter oscillating at a few samples a
+        // period is better held).
+        let period = self.period_guess();
+        let mut p: [f64; P] = match (self.guess, period) {
+            (0, _) => self.p1,
+            (1, _) => std::array::from_fn(|i| 2.0 * self.p1[i] - self.p2[i]),
+            (3, Some(q)) => q,
+            _ => std::array::from_fn(|i| 3.0 * (self.p1[i] - self.p2[i]) + self.p3[i]),
         };
+        d.guess(&mut p);
         let (mut y, mut f) = ([0.0; P], [[0.0; P]; P]);
         let mut it = 0;
         loop {
             d.eval(&p, &mut y, &mut f);
             it += 1;
-            let mut r = [0.0; P];
-            let mut jm = [[0.0; P]; P];
-            for i in 0..P {
-                let mut s = p[i] - p0[i];
-                for l in 0..P {
-                    s -= self.k[i][l] * y[l];
-                }
-                r[i] = s;
-                // `I - K dy/dp`, each column through its device's block alone.
+            let mut r: [f64; P] = std::array::from_fn(|i| p[i] - p0[i]);
+            for l in 0..P {
+                axpy(&mut r, &self.kt[l], -y[l]);
+            }
+            let moved = (0..P).fold(0.0f64, |m, i| m.max((p[i] - self.p_lu[i]).abs()));
+            if !(self.have_lu && moved < self.chord) {
+                // `I - K dy/dp`, each column through its device's block alone, built by
+                // columns and turned to rows for the factorisation.
+                let mut cols = [[0.0; P]; P];
                 for &(at, n) in D::BLOCKS {
                     for j in at..at + n {
-                        let mut s = if i == j { 1.0 } else { 0.0 };
+                        cols[j][j] = 1.0;
                         for l in at..at + n {
-                            s -= self.k[i][l] * f[l][j];
+                            axpy(&mut cols[j], &self.kt[l], -f[l][j]);
                         }
-                        jm[i][j] = s;
                     }
                 }
+                let mut jm: [[f64; P]; P] =
+                    std::array::from_fn(|i| std::array::from_fn(|j| cols[j][i]));
+                factor(&mut jm, &mut self.piv);
+                self.lu = jm;
+                self.p_lu = p;
+                self.have_lu = true;
             }
-            solve(&mut jm, &mut r);
+            back(&self.lu, &self.piv, &mut r);
             let big = r.iter().fold(0.0f64, |m, v| m.max(v.abs()));
-            if big > LIMIT {
-                let s = LIMIT / big;
+            if TRACE.load(std::sync::atomic::Ordering::Relaxed) {
+                eprintln!(
+                    "P{P} it {it} big {big:.3e} r {:.2e} {:.2e} {:.2e} {:.2e} {:.2e} p {:.4?}",
+                    r[0],
+                    r[1 % P],
+                    r[2 % P],
+                    r[(P - 2) % P],
+                    r[P - 1],
+                    p
+                );
+            }
+            if big > self.limit {
+                let s = self.limit / big;
                 r.iter_mut().for_each(|v| *v *= s);
             }
+            let before = p;
             for i in 0..P {
                 p[i] -= r[i];
+            }
+            let limited = d.limit(&before, &mut p);
+            if limited && it < CAP {
+                continue;
             }
             if big <= self.tol || it >= CAP || !big.is_finite() {
                 if big > self.tol || !big.is_finite() {
@@ -642,41 +1072,36 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
         n.iterations += it as u64;
         n.most = n.most.max(it);
         let mut o = [0.0; O];
-        for (i, o) in o.iter_mut().enumerate() {
-            let mut s = 0.0;
-            for j in 0..S {
-                s += self.ao[i][j] * self.h[j];
-            }
-            for j in 0..U {
-                s += self.bo[i][j] * u[j];
-            }
-            for j in 0..P {
-                s += self.ko[i][j] * y[j];
-            }
-            *o = s;
-        }
         let mut h = [0.0; S];
-        for (i, h) in h.iter_mut().enumerate() {
-            let mut s = 0.0;
-            for j in 0..S {
-                s += self.phi[i][j] * self.h[j];
-            }
-            for j in 0..U {
-                s += self.gam[i][j] * u[j];
-            }
-            for j in 0..P {
-                s += self.psi[i][j] * y[j];
-            }
-            *h = s;
+        for j in 0..S {
+            axpy(&mut o, &self.aot[j], self.h[j]);
+            axpy(&mut h, &self.phit[j], self.h[j]);
+        }
+        for j in 0..U {
+            axpy(&mut o, &self.bot[j], u[j]);
+            axpy(&mut h, &self.gamt[j], u[j]);
+        }
+        for j in 0..P {
+            axpy(&mut o, &self.kot[j], y[j]);
+            axpy(&mut h, &self.psit[j], y[j]);
         }
         self.h_prev = self.h;
         self.h = h;
-        let (mut line, mut last) = (0.0f64, 0.0f64);
+        let mut err = [0.0f64, 0.0, 0.0, f64::INFINITY];
         for i in 0..P {
-            line = line.max((p[i] - 2.0 * self.p1[i] + self.p2[i]).abs());
-            last = last.max((p[i] - self.p1[i]).abs());
+            err[0] = err[0].max((p[i] - self.p1[i]).abs());
+            err[1] = err[1].max((p[i] - 2.0 * self.p1[i] + self.p2[i]).abs());
+            err[2] = err[2].max((p[i] - 3.0 * (self.p1[i] - self.p2[i]) - self.p3[i]).abs());
         }
-        self.hold = last < line;
+        if let Some(q) = period {
+            err[3] = (0..P).fold(0.0f64, |m, i| m.max((p[i] - q[i]).abs()));
+        }
+        self.guess = (0..=self.order as usize)
+            .chain(self.periodic.then_some(3))
+            .min_by(|&a, &b| err[a].total_cmp(&err[b]))
+            .unwrap_or(1) as u8;
+        self.track(&p);
+        self.p3 = self.p2;
         self.p2 = self.p1;
         self.p1 = p;
         self.y = y;
@@ -807,39 +1232,64 @@ pub fn response(sys: &(Mat, Vec<f64>, Vec<f64>, f64), w: f64) -> (f64, f64) {
     (re, im)
 }
 
-/// Solves `a x = b` in place (`b` becomes `x`), partial pivoting.
+/// `y += a x`, element by element (the compiler vectorises it).
+#[inline(always)]
+fn axpy<const N: usize>(y: &mut [f64; N], a: &[f64; N], x: f64) {
+    for i in 0..N {
+        y[i] += a[i] * x;
+    }
+}
+
+/// Factorises `a` in place (LU, partial pivoting), its row order in `piv`.
 #[inline]
-fn solve<const P: usize>(a: &mut [[f64; P]; P], b: &mut [f64; P]) {
+fn factor<const P: usize>(a: &mut [[f64; P]; P], piv: &mut [usize; P]) {
+    for (i, v) in piv.iter_mut().enumerate() {
+        *v = i;
+    }
     for k in 0..P {
-        let mut piv = k;
+        let mut p = k;
         let mut best = a[k][k].abs();
         for i in k + 1..P {
             if a[i][k].abs() > best {
                 best = a[i][k].abs();
-                piv = i;
+                p = i;
             }
         }
-        if piv != k {
-            a.swap(k, piv);
-            b.swap(k, piv);
+        if p != k {
+            a.swap(k, p);
+            piv.swap(k, p);
         }
         let inv = 1.0 / a[k][k];
         for i in k + 1..P {
             let m = a[i][k] * inv;
+            a[i][k] = m;
             if m != 0.0 {
                 for j in k + 1..P {
                     a[i][j] -= m * a[k][j];
                 }
-                b[i] -= m * b[k];
             }
         }
+    }
+}
+
+/// Solves with [`factor`]'s result in place.
+#[inline]
+fn back<const P: usize>(lu: &[[f64; P]; P], piv: &[usize; P], b: &mut [f64; P]) {
+    let x: [f64; P] = std::array::from_fn(|i| b[piv[i]]);
+    *b = x;
+    for i in 0..P {
+        let mut s = b[i];
+        for j in 0..i {
+            s -= lu[i][j] * b[j];
+        }
+        b[i] = s;
     }
     for i in (0..P).rev() {
         let mut s = b[i];
         for j in i + 1..P {
-            s -= a[i][j] * b[j];
+            s -= lu[i][j] * b[j];
         }
-        b[i] = s / a[i][i];
+        b[i] = s / lu[i][i];
     }
 }
 
@@ -1263,6 +1713,9 @@ fn korg35_lin(
     k: &Korg35,
     point: &Point,
     c: f64,
+    charges: Charges,
+    current_guess: bool,
+    current_limit: bool,
 ) -> Result<(Lin, Korg35Devices), String> {
     let mut l = Lin::new(&k.inputs);
     l.fixed("vp", 15.0);
@@ -1360,9 +1813,41 @@ fn korg35_lin(
         (&nb, 1.0 / rb),
         (fneg, -1.0 / rb),
     ]);
+    // Q2 and Q3 share a card: their depletion charges as the options choose.
+    let Kind::Q(qname) = parts.get(k.section, &ic("Q2"))?.kind else {
+        return Err("Q2 is not a transistor".into());
+    };
+    let card = bjt_card(qname)?;
+    let (q2, q3) = if charges == Charges::Full {
+        (q2, q3)
+    } else {
+        let bare = md::Bjt {
+            cje: 0.0,
+            cjc: 0.0,
+            ..*card
+        };
+        let b = BjtP::new(&adapt::bjt(&bare));
+        (b, b)
+    };
     let devices = Korg35Devices {
         q2,
         q3,
+        charges,
+        dep: (charges == Charges::Table).then(|| {
+            Box::new([
+                DepletionTable::new(card.cje, card.vje, card.mje),
+                DepletionTable::new(card.cjc, card.vjc, card.mjc),
+            ])
+        }),
+        laws: [
+            Depletion::new(card.cje, card.vje, card.mje),
+            Depletion::new(card.cjc, card.vjc, card.mjc),
+        ],
+        at_rest: [[(0.0, 0.0, 0.0); 2]; 2],
+        id: [0.0; 2],
+        id_now: 0.0,
+        current_guess,
+        current_limit,
         q1: OpenEmitter::new(q1m),
         d: DiodePair::new(dcard)?,
         c,
@@ -1452,6 +1937,7 @@ pub struct Rev1 {
     /// Each block's companion factor, and whether the filters are prewarped.
     c: [f64; 3],
     warp: bool,
+    options: Options,
     lins: [Lin; 3],
     /// The last step's inputs to each block.
     pub inputs: ([f64; 4], [f64; 4], [f64; 3]),
@@ -1484,6 +1970,17 @@ impl Rev1 {
         Rev1::with(rate, panel, controls, true, 0.0)
     }
 
+    /// As [`Rev1::with`] with the solve's and devices' `options`.
+    pub fn with_options(
+        rate: f64,
+        panel: &Panel,
+        controls: Controls,
+        input: f64,
+        options: Options,
+    ) -> Result<Rev1, String> {
+        Rev1::build(rate, panel, controls, true, input, options)
+    }
+
     /// As [`Rev1::new`], each filter prewarped ([`prewarp`]) when `warp`, at rest with `input`
     /// held at the high-pass's input (as ngspice starts a transient at its sources' first
     /// values).
@@ -1493,6 +1990,17 @@ impl Rev1 {
         controls: Controls,
         warp: bool,
         input: f64,
+    ) -> Result<Rev1, String> {
+        Rev1::build(rate, panel, controls, warp, input, Options::DEFAULT)
+    }
+
+    fn build(
+        rate: f64,
+        panel: &Panel,
+        controls: Controls,
+        warp: bool,
+        input: f64,
+        options: Options,
     ) -> Result<Rev1, String> {
         if !rate.is_finite() || !(8_000.0..=1_000_000.0).contains(&rate) {
             return Err("the filters' rate must be finite, 8 kHz to 1 MHz".into());
@@ -1509,7 +2017,7 @@ impl Rev1 {
             return Err("the filters' input must be finite".into());
         }
         let point = Point::new(&typed, controls, input)?;
-        let b = Built::new(&parts, &point, rate, warp)?;
+        let b = Built::new(&parts, &point, rate, warp, options)?;
         let r110 = value(&parts, Section::HighPass, "R110")?;
         let c25 = value(&parts, Section::HighPass, "C25")?;
         let mut f = Rev1 {
@@ -1531,6 +2039,7 @@ impl Rev1 {
             rate,
             c: b.c,
             warp,
+            options,
             lins: b.lins,
             inputs: ([0.0; 4], [0.0; 4], [0.0; 3]),
         };
@@ -1550,7 +2059,7 @@ impl Rev1 {
         )?;
         let parts = Parts { all: &typed };
         let point = Point::new(&typed, self.controls, 0.0)?;
-        let b = Built::new(&parts, &point, self.rate, self.warp)?;
+        let b = Built::new(&parts, &point, self.rate, self.warp, self.options)?;
         self.hp.retarget(&b.reduced[0]);
         self.lp.retarget(&b.reduced[1]);
         self.vca.retarget(&b.reduced[2]);
@@ -1662,17 +2171,39 @@ struct Built {
 }
 
 impl Built {
-    fn new(parts: &Parts, point: &Point, rate: f64, warp: bool) -> Result<Built, String> {
+    fn new(
+        parts: &Parts,
+        point: &Point,
+        rate: f64,
+        warp: bool,
+        o: Options,
+    ) -> Result<Built, String> {
         let c0 = 2.0 * rate;
-        let (hl, mut hpd) = korg35_lin(parts, &HP, point, c0)?;
-        let (ll, mut lpd) = korg35_lin(parts, &LP, point, c0)?;
+        let (hl, mut hpd) = korg35_lin(
+            parts,
+            &HP,
+            point,
+            c0,
+            o.charges,
+            o.current_guess,
+            o.current_limit,
+        )?;
+        let (ll, mut lpd) = korg35_lin(
+            parts,
+            &LP,
+            point,
+            c0,
+            o.charges,
+            o.current_guess,
+            o.current_limit,
+        )?;
         let (vl, mut vcad) = vca_lin(parts, c0)?;
         let mut hr = hl.reduce(c0).map_err(|e| format!("high-pass: {e}"))?;
         let mut lr = ll.reduce(c0).map_err(|e| format!("low-pass: {e}"))?;
         let vr = vl.reduce(c0).map_err(|e| format!("VCA: {e}"))?;
-        let mut hp = Korg35Block::new(&hr);
-        let mut lp = Korg35Block::new(&lr);
-        let mut vca = VcaBlock::new(&vr);
+        let mut hp = Korg35Block::new(&hr).with(o);
+        let mut lp = Korg35Block::new(&lr).with(o);
+        let mut vca = VcaBlock::new(&vr).with(o);
         start(&mut hp, &mut hpd, &hl, &hr, point)?;
         start(&mut lp, &mut lpd, &ll, &lr, point)?;
         start(&mut vca, &mut vcad, &vl, &vr, point)?;
@@ -1687,7 +2218,7 @@ impl Built {
                 let ck = prewarp(b, d, rate, c0, k == 1);
                 if ck != c0 {
                     *r = l.reduce(ck)?;
-                    *b = Korg35Block::new(r);
+                    *b = Korg35Block::new(r).with(o);
                     d.c = ck;
                     start(b, d, l, r, point)?;
                     c[k] = ck;
@@ -1863,10 +2394,21 @@ impl Path {
         panel: &Panel,
         controls: Controls,
     ) -> Result<Path, String> {
+        Path::with_options(host, factor, panel, controls, Options::DEFAULT)
+    }
+
+    /// As [`Path::new`] with the solve's and devices' `options`.
+    pub fn with_options(
+        host: f64,
+        factor: usize,
+        panel: &Panel,
+        controls: Controls,
+        options: Options,
+    ) -> Result<Path, String> {
         if ![2, 4, 8].contains(&factor) {
             return Err("the oversampling factor is 2, 4 or 8".into());
         }
-        let mut model = Rev1::new(host * factor as f64, panel, controls)?;
+        let mut model = Rev1::with_options(host * factor as f64, panel, controls, 0.0, options)?;
         let stages = factor.trailing_zeros() as usize;
         let rest = model.step(0.0)[2];
         let up = (0..stages).map(|_| super::up::Up2::new()).collect();
@@ -2030,7 +2572,9 @@ mod tests {
         let mut panel = Panel::default();
         (panel.high_pass.cutoff, panel.high_pass.peak) = (0.8, 1.0);
         (panel.low_pass.cutoff, panel.low_pass.peak) = (0.3, 0.7);
-        let mut f = Rev1::new(192_000.0, &panel, Controls::default()).expect("model");
+        let o = Options::from_env().expect("options");
+        let mut f =
+            Rev1::with_options(192_000.0, &panel, Controls::default(), 0.0, o).expect("model");
         let mut worst = 0.0f64;
         fn check<const P: usize, D: Devices<P>>(d: &mut D, p0: [f64; P], worst: &mut f64) {
             for delta in [-0.02, 0.0, 0.02] {
@@ -2081,7 +2625,9 @@ mod tests {
             (panel.high_pass.cutoff, panel.high_pass.peak) = hp;
             (panel.low_pass.cutoff, panel.low_pass.peak) = lp;
             panel.volume = 1.0;
-            let mut a = Rev1::new(192_000.0, &panel, Controls::default()).expect("model");
+            let o = Options::from_env().expect("options");
+            let mut a =
+                Rev1::with_options(192_000.0, &panel, Controls::default(), 0.0, o).expect("model");
             let mut b = a.clone();
             b.set_tolerance(1e-12);
             let (mut worst, mut range) = (0.0f64, 0.0f64);
@@ -2113,7 +2659,9 @@ mod tests {
         (panel.high_pass.cutoff, panel.high_pass.peak) = (0.6, 1.0);
         (panel.low_pass.cutoff, panel.low_pass.peak) = (0.8, 1.0);
         panel.volume = 1.0;
-        let mut f = Rev1::new(192_000.0, &panel, Controls::default()).expect("model");
+        let o = Options::from_env().expect("options");
+        let mut f =
+            Rev1::with_options(192_000.0, &panel, Controls::default(), 0.0, o).expect("model");
         let card = &md::OA4558;
         let input = OpIn::new(&adapt::opamp(card));
         let amps = [

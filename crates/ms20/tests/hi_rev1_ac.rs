@@ -181,7 +181,7 @@ fn resonance_at_every_cutoff_and_peak_mark_matches_ngspice() {
                         let v = if lp { "v(lp_out)/v(hp_out)" } else { "v(hp_out)" };
                         // Linearised where it starts, at the circuit's operating point (at PEAK 10 a
                         // filter may oscillate away from it once stepped).
-                        let mut model = Rev1::new(rate, &p, Controls::default()).expect("model");
+                        let mut model = Rev1::with_options(rate, &p, Controls::default(), 0.0, options()).expect("model");
                         let rail = model.fneg;
                         let coarse = ac(ng, &p, rail, "ac dec 400 5 60000", &[v]).remove(0);
                         let own = |m: &mut Rev1, f: f64| {
@@ -315,7 +315,7 @@ fn small_signal_matches_a_small_sine() {
     (p.low_pass.cutoff, p.low_pass.peak) = (0.6, 0.7);
     p.volume = 1.0;
     let rate = 192_000.0;
-    let mut m = Rev1::new(rate, &p, Controls::default()).expect("model");
+    let mut m = Rev1::with_options(rate, &p, Controls::default(), 0.0, options()).expect("model");
     for _ in 0..64 {
         m.step(0.0);
     }
@@ -389,7 +389,8 @@ fn vca_law_matches_ngspice() {
                         eg2_vca: v,
                         ..Controls::default()
                     };
-                    let mut m = Rev1::new(native(), p, controls).expect("model");
+                    let mut m =
+                        Rev1::with_options(native(), p, controls, 0.0, options()).expect("model");
                     let r = m.small_signal(1000.0);
                     (v, ng_db, db(r[2]) - db(r[1]))
                 })
