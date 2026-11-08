@@ -31,6 +31,27 @@ of 2026-11-05.
 8. The preview for the owner to hear; then the precise reference on the idle machine.
 9. The second review; recordings of real units.
 
+## The real-time stage (2026-11-08)
+
+The brief is `docs/brief-realtime.md`; this branch is `w/realtime`. The `ms20` crate has the
+device-level engine's adapter (Reference, D104 to D107) and benches for the filters and EG2 only.
+D108: HI is built as the CA-72's was, a real-time model per block held to ngspice; deliverable 1 is
+finished on the costliest paths as HI prototypes against their CPU slices (of HI's whole-voice
+budget of about 2.7 to 3.7 us a 48 kHz sample).
+
+| Task | Branch | Slice | State |
+|---|---|---|---|
+| rt-filter-hi (`docs/work/rt-filter-hi.md`) | `w/rt-filter-hi` | 1.2 us a sample, REV 1 filters and VCA | Done, rejected at the slice (D109): the shared engine reduced costs 7.4 to 8.4 us; harmonics within 0.036 dB; capped at both PEAKs 10. Pushed. |
+| rt-filter-hi-2 (`docs/work/rt-filter-hi-2.md`) | `w/rt-filter-hi-2` | 1.2 us a sample | Started 2026-11-08 (Claude Opus 5.5): the Korg35s from their own equations. T3 task `node:delegated-task:command%3Amcp%3A4deb3f92-69c5-4457-aa0d-b92048f91899%3Adelegate-task%3A456a6d59-2686-4b7f-90b5-94cd8b5aa348` |
+| rt-eg2-hi (`docs/work/rt-eg2-hi.md`) | `w/rt-eg2-hi` (pushed) | 0.15 us a sample, EG2 | Second pass: the contour at its own rate fits (0.052 to 0.079 us, 0.987 mV, no caps), accepted as EG2's core; the event circuit on the shared engine costs 1.52 us with a 12.8 ms retry burst. Resumed 2026-11-08: the events as a hybrid automaton (thresholds, RC in closed form, event times from the closed form), a 1 us ngspice edge bench, complete EG2 at 0.15 us (0.2 acceptable) |
+
+Done (on `main`, merged here 2026-11-08): patch-gates (`docs/work/patch-gates.md`), all fourteen manual patch gates complete on the current reference; the three patch tests pass again on `main` and here, so workers no longer skip them; T3 task `node:delegated-task:command%3Amcp%3A4deb3f92-69c5-4457-aa0d-b92048f91899%3Adelegate-task%3A1c775891-b5ba-48aa-a189-512f3a2c3fd5`.
+
+Next, once both report: the remaining blocks' HI models (keyboard and portamento, the VCOs with
+the ring and mixer, the MG, EG1, noise, REV 2's filters), the voice as their sum, the scenarios,
+the paced bench, and a first listening preview on the Tailscale page (`AGENTS.md`). Then the
+plug-in (stage 2). Plugin-kit work goes to workers in the plugin-kit project.
+
 ## Workers
 
 | Task | Branch | Worktree | PID | Session | State |

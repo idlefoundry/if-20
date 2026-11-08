@@ -1,0 +1,36 @@
+Date: 2026-11-08. Machine: omarchy. Baseline: c3cd57b. Branch: w/patch-gates.
+Command: cargo build -p ms20-lab --bin ms20-lab
+Scheduling: nice 19, ionice -c3. CARGO_BUILD_JOBS=4 for Cargo commands.
+CARGO_TARGET_DIR=/home/idlewile/.cache/ms20-target-patch-gates; CARGO_NET_OFFLINE=true.
+MS20_PATCH_CACHE=/home/idlewile/.cache/ms20-patch-gates-native-c889e0ad for tests.
+Exit status: 0.
+
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.26
+   Compiling serde_core v1.0.229
+   Compiling typenum v1.20.1
+   Compiling serde v1.0.229
+   Compiling zmij v1.0.23
+   Compiling libm v0.2.16
+   Compiling hybrid-array v0.4.15
+   Compiling syn v3.0.6
+   Compiling serde_json v1.0.151
+   Compiling const-oid v0.10.2
+   Compiling equivalent v1.0.2
+   Compiling hashbrown v0.17.1
+   Compiling crypto-common v0.2.2
+   Compiling block-buffer v0.12.1
+   Compiling indexmap v2.14.2
+   Compiling digest v0.11.3
+   Compiling cpufeatures v0.3.1
+   Compiling memchr v2.8.3
+   Compiling itoa v1.0.18
+   Compiling cfg-if v1.0.5
+   Compiling sha2 v0.11.0
+   Compiling serde_derive v1.0.229
+   Compiling plugin-kit-spice v0.2.0 (https://github.com/idlefoundry/plugin-kit?rev=15e79be7117aa4a047205c07d2a3fed2344bc30e#15e79be7)
+   Compiling plugin-kit-analysis v0.2.0 (https://github.com/idlefoundry/plugin-kit?rev=15e79be7117aa4a047205c07d2a3fed2344bc30e#15e79be7)
+   Compiling ms20-circuit v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-c889e0ad/crates/ms20-circuit)
+   Compiling ms20-lab v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-c889e0ad/crates/ms20-lab)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 10.66s
