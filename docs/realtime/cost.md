@@ -175,3 +175,59 @@ bash scripts/realtime/bench_filter_hi.sh crates/ms20/tests/fixtures/rt-filter-hi
 
 It intentionally exits nonzero for this candidate. Fidelity and the workspace check failure
 are recorded in [fidelity.md](fidelity.md).
+
+## HI: the REV 1 filters from their own equations (rt-filter-hi-2)
+
+**Measured 2026-11-08 on omarchy; misses the 1.2 us a sample slice about five times at the
+default panel and seventeen times at the costliest settings.** The model is
+[filter-hi.md](filter-hi.md)'s: each Korg35 and the VCA as its linear network reduced onto its
+nonlinear devices' junctions (six controls a filter, two in the VCA), the trapezoidal rule,
+Newton with the analytic Jacobian, at four times 48 kHz behind an interpolator and the kit's
+decimator (`rev1::Path`). Every solve converged; none reached the cap. Its fidelity is in
+[fidelity.md](fidelity.md).
+
+The bench (`examples/filters_hi2.rs`, `scripts/realtime/bench_filter_hi2.sh`) times the whole
+path, interpolation and decimation included, paced at 256 frames and 48 kHz on one thread under
+the exclusive timing lock, five 2 s runs a case after 50 ms untimed; the drive is the
+calibration's period sampled at 48 kHz and computed outside the timed span. Cases as the first
+worker's: the default panel at drive 1; LP CUTOFF 7, PEAK 7 (HP 0) at drive 1; both CUTOFFs and
+PEAKs at 10 with the calibration's hottest drive (2). Another program's DAW helpers (nice -8,
+five to seven cores) ran beside every pass and do not take the lock; the load average was 13 to
+20, so these figures are upper bounds. Runs and logs are in [rt-filter-hi-2](rt-filter-hi-2/README.md).
+
+| Case, four times | Pass C median (us a sample) | Pass D median | Pass D on a CPU | Slice | Worst block, C and D (us) | Iterations a solve |
+|---|---:|---:|---:|---:|---:|---:|
+| Default, drive 1 | 6.94 | 6.14 | 5.83 | 1.2 | 3525 | 1.53 |
+| LP 7, PEAK 7, drive 1 | 6.32 | 6.11 | 6.13 | 1.2 | 3304 | 1.66 |
+| Both CUTOFFs and PEAKs 10, drive 2 | 20.35 | 20.78 | 20.60 | 1.2 | 7721 | 6.00 |
+
+At eight times (pass A of `cost-8x`, the code before the interpolator's last change) the medians
+are 11.68, 10.72 and 23.91 us. The costliest case barely grows there: its oscillation (about
+33 kHz) takes fewer iterations when better resolved (4.4 a solve against 6.0). A 256-frame
+block lasts 5333 us; the costliest case's worst block, 7.7 ms, overruns it on its own.
+
+**What costs it** (the same build under the lock, the default panel driven by a saw):
+a step of all three blocks takes 0.90 to 1.0 us at 1.06 iterations a solve, four of them a host
+sample; of each step, the two Korg35s' device evaluations take 0.35 to 0.4 us (160 to 190 ns
+each: Q2 and Q3 with four exponentials and, below 0.375 V a junction, four powers for their
+depletion charges, Q1 and the diodes one exponential each); the Newton linear algebra (a 6 by 6
+system a filter an iteration) and the eight histories' update take the rest. Interpolation and
+decimation take 280 ns a host sample, most of it the kit's two decimators. The costliest
+setting costs three to four times more for its iterations: a filter oscillating at 33 kHz is
+sampled six times a period, so each step's start is far from its solution.
+
+**What would change it** (none measured yet):
+1. Twice the host's rate instead of four: about half the cost, but the warping that the
+   prewarping does not remove grows fourfold by its square law (estimated: harmonics near
+   0.16 dB, mark 8's self-oscillation near 25 cents), outside the brief's aims.
+2. Both filters solved side by side in SIMD lanes, as the CA-72 pairs its filters
+   (`tick_pair`): the high-pass's output reaching the low-pass a step late is a pure delay of
+   5 us, not a loop. Perhaps 1.6 times on the filters' part.
+3. Cheaper devices: the depletion charges' powers by a table exact to 1e-12, or held at their
+   step's start; fewer device evaluations by reusing the Jacobian (a chord step).
+4. A slice nearer the measured cost: this model at four times is about 6 us a sample at the
+   default panel on a loaded omarchy, more than the brief's whole HI voice (2.7 to 3.7 us) and
+   the CA-72's HI voice in its worst case (3.9 to 4.7 us, its `numerics.md`) for these three
+   blocks.
+Even all of 1 to 3 together are unlikely to reach 1.2 us without losing the fidelity measured
+here; that choice is the owner's.
