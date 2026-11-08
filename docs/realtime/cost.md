@@ -114,3 +114,76 @@ converges, and the live engine now takes such a sample again in 16 sub-steps fro
 take 30 us and REV 2's 304 us; EG2's worst block, 63 ms for 256 samples (5.3 ms of audio), comes from
 the 40 ms after each gate edge, when its 127 controls move every sample. Way B (option 2) reduces
 the controls: the LM13600 sections, the CMOS chips' pad and protection diodes, the op-amps.
+
+## HI: EG2
+
+**Stopped at the 0.15 us slice, 2026-11-08.** The C40 timing-network precursor alone costs
+0.35 to 0.53 us per 48 kHz sample, with the hold latch, trigger pulse and comparator supplied
+for free. This method therefore misses the slice before completing EG2. It is not a shipping
+HI model, and this result does not rule out a different circuit-derived method.
+
+`ms20::hi::eg2::Timing` retains IC22's four timing channels: the attack PMOS, the two series
+decay NMOS devices through their shared node, and the release NMOS. It uses plugin-kit's
+MOS equations, with their source dependence, saturation and channel-length modulation. The
+attack and sustain dividers are eliminated analytically, including the sustain wiper's
+load and movement as decay current enters it. Values, electrical pot positions, the IC22
+card and IC21's input current come through `ms20-circuit`'s build/trims interface. EG2 has
+no trimmer. Four algebraic nodes use one scalar, one 2 by 2 and another scalar Newton solve
+together; the cap is 32 iterations and returns an error, with a counter. C40 uses exponential
+midpoint, exact for affine current. Successful steps allocate nothing.
+
+This precursor omits the gate-generating circuitry, the channels' junction charge and
+reverse leakage, and the output amplifiers' dynamics. It uses 1 pS regularisation on the
+shared and decay nodes. Its limited ngspice comparison is in `fidelity.md`; fidelity for the
+complete envelope and the individual control ends and middles is **not established**.
+
+### Paced measurement
+
+`examples/eg2_timing_cost.rs`, model commit `a5504f6`, omarchy, AMD Ryzen 7 7800X3D, release
+with `debug = 1`, nice 19, `ionice -c3`, `CARGO_BUILD_JOBS=4`, its own target directory.
+The exclusive `~/.cache/daw-timing.lock` was acquired normally and held for all runs.
+Each setting has five independently initialised runs of 394 blocks (2.1013 s), 256 frames
+at 48 kHz, paced by sleeping to block deadlines; no audio device or real-time priority.
+Construction, input preparation and warm-up are outside the measured intervals. The
+measured loop includes output consumption and `black_box`; no CSV formatting is timed.
+
+Gate voltages are synthetic: release, attack, decay and release every half second, or
+every millisecond for fast retriggers. They are not a simulation of the missing logic.
+HOLD changes no part of this reduced network. Controls in the first, third and fourth rows
+are all at 0, 0.5 and 1; the other two use diagnostic B's controls.
+
+| Setting | Median mean, us/sample | Times the 0.15 us slice | Worst block, us | Worst block containing a supplied gate edge, us |
+|---|---:|---:|---:|---:|
+| Minimum | 0.446950 | 2.98 | 487.489 | 163.780 |
+| Diagnostic B | 0.534884 | 3.57 | 2510.878 | 192.610 |
+| Middle | 0.369666 | 2.46 | 426.689 | 168.560 |
+| Maximum | 0.347845 | 2.32 | 207.740 | 123.470 |
+| Fast retriggers | 0.386814 | 2.58 | 161.010 | 161.010 |
+
+Every run had zero capped solves. The worst blocks include scheduler delays; none was
+discarded. Diagnostic B's 2.511 ms worst block exceeds even the brief's entire HI voice
+bound of 34 % of 5.333 ms, or 1.813 ms. The largest supplied-edge block was 0.193 ms.
+The 32-iteration cap is exercised by
+`hi::eg2::tests::every_algebraic_iteration_cap_is_counted_and_fails`.
+
+`uptime`, inside the lock before and after (omarchy's local time):
+
+```text
+16:02:00 up 19 days, 20:09, 10 users, load average: 0.70, 3.42, 3.93
+16:02:52 up 19 days, 20:10, 10 users, load average: 2.29, 3.51, 3.93
+```
+
+All 25 runs, their iteration counts and consumed-output checksums are in
+`eg2-hi-cost-2026-11-08.csv`. Reproduce with `scripts/realtime/bench_eg2_timing.sh`, which
+builds first, waits for the exclusive lock, and records both uptimes. It never breaks a lock.
+
+### What would change the result
+
+The direct nonlinear timing solve must become at least 3.57 times cheaper on diagnostic B
+just to use the whole EG2 slice; the missing pulse, hold latch and comparator still need
+time. An analytically integrated channel law or a prepared current/time-coordinate table
+could replace those repeated solves, but would need its own error bounds against ngspice,
+with the latch and C43's retrigger memory retained. Raising the slice to 0.54 us would cover
+only this precursor's median, not a faithful complete EG2 or a guaranteed worst block.
+No alternative method, calibration change or larger slice was adopted. The worker stopped
+model development on the first paced result as the brief requires.

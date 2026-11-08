@@ -245,9 +245,10 @@ fn diagnostic_b_timing_network_with_ngspice_gate_voltages() {
         for (&model, &reference) in pair[0].iter().zip(&pair[1]) {
             let anchor = note_times
                 .iter()
-                .map(|&(on, off)| if i % 2 == 0 { on } else { off })
-                .filter(|t| *t < reference)
-                .next_back()
+                // A decay can cross a level while the first key is still held,
+                // before there has been any gate-off event.
+                .flat_map(|&(on, off)| [on, off])
+                .rfind(|t| *t < reference)
                 .expect("preceding gate edge");
             let difference = (model - reference).abs();
             absolute = absolute.max(difference);
