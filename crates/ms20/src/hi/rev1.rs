@@ -1752,7 +1752,8 @@ pub fn feature(levels: &[f64], low_pass: bool) -> Feature {
 /// `w0 / tan(w0 step / 2)` in place of `2 / step` the frequency `w0` maps to itself. `w0` is
 /// the block's small-signal [`feature`] (its resonance, or its corner) between 20 Hz and
 /// [`PREWARP_MAX`], found on its own linearisation and mapped back through the bilinear map
-/// (exact for the trapezoidal rule). Under modulation the factor stays the knob's.
+/// (exact for the trapezoidal rule); where PEAK makes it oscillate by itself, its growing pole
+/// pair's frequency instead. Under modulation the factor stays the knob's.
 fn prewarp<const S: usize, D: Devices<6>>(
     b: &Block<S, 6, 4, 2>,
     d: &mut D,
@@ -1761,6 +1762,32 @@ fn prewarp<const S: usize, D: Devices<6>>(
     low_pass: bool,
 ) -> f64 {
     let sys = b.linearised(d, 1, 0, c0);
+    // Where PEAK makes the filter oscillate by itself (a pole pair in the right half plane, in
+    // the band), its oscillation is what is heard: prewarp at that pair's frequency.
+    {
+        use plugin_kit_circuit::la::C64;
+        let e = plugin_kit_circuit::la::eig(&sys.0);
+        let mut unstable: Option<f64> = None;
+        for (&re, &im) in e.d.iter().zip(&e.e) {
+            let z = C64::new(re, im);
+            let den = z + C64::ONE;
+            if im <= 0.0 || den.abs() < 1e-12 || z.abs() <= 1.0 {
+                continue;
+            }
+            let s = ((z - C64::ONE) / den).scale(c0);
+            let f = s.abs() / std::f64::consts::TAU;
+            if (20.0..=PREWARP_MAX).contains(&f) && unstable.is_none_or(|u| f < u) {
+                unstable = Some(f);
+            }
+        }
+        if let Some(fa) = unstable {
+            if std::env::var_os("MS20_HI_PREWARP_TRACE").is_some() {
+                eprintln!("prewarp: oscillation's pair {fa:.4} Hz");
+            }
+            let w = std::f64::consts::TAU * fa;
+            return w / (w / (2.0 * rate)).tan();
+        }
+    }
     let level = |hz: f64| {
         let (re, im) = response(&sys, std::f64::consts::TAU * hz / rate);
         20.0 * re.hypot(im).log10()
@@ -2069,5 +2096,50 @@ mod tests {
             );
             assert!(worst < 3e-7 * range, "{worst:e} of {range:e}");
         }
+    }
+
+    /// The op-amps' input stages taken as their slope: each one's `gm vd / imax` stays small
+    /// (the `tanh`'s relative error is about its square over 3) at both PEAKs 10 and high CUTOFF
+    /// under twice the takes' level, and its internal node far inside the clamps.
+    #[test]
+    fn op_amp_inputs_stay_within_their_linear_range() {
+        let mut panel = Panel::default();
+        (panel.high_pass.cutoff, panel.high_pass.peak) = (0.6, 1.0);
+        (panel.low_pass.cutoff, panel.low_pass.peak) = (0.8, 1.0);
+        panel.volume = 1.0;
+        let mut f = Rev1::new(192_000.0, &panel, Controls::default()).expect("model");
+        let card = &md::OA4558;
+        let input = OpIn::new(&adapt::opamp(card));
+        let amps = [
+            (0, "hp_buffer", "hp_negative", "x_hp_ic8_b#x"),
+            (1, "lp_buffer", "lp_negative", "x_lp_ic11_a#x"),
+            (2, "0", "vca_sum", "x_vca_ic11_b#x"),
+        ];
+        let (mut worst, mut xmax) = (0.0f64, 0.0f64);
+        for n in 0..19_200 {
+            let t = n as f64 / 192_000.0;
+            f.step(2.0 * 0.5 * (2.0 * (t * 259.8415).fract() - 1.0));
+            if n % 16 == 0 {
+                let nodes: Vec<_> = (0..3).map(|b| f.nodes(b).expect("nodes")).collect();
+                let v = |b: usize, name: &str| {
+                    if name == "0" {
+                        0.0
+                    } else {
+                        nodes[b].iter().find(|x| x.0 == name).expect("node").1
+                    }
+                };
+                for &(b, plus, minus, x) in &amps {
+                    worst = worst.max((input.gm * (v(b, plus) - v(b, minus)) / input.imax).abs());
+                    xmax = xmax.max(v(b, x).abs());
+                }
+            }
+        }
+        assert_eq!(f.total().capped, 0);
+        eprintln!(
+            "largest gm vd / imax {worst:.4} (tanh error {:.1e}); internal node {xmax:.3} V",
+            worst * worst / 3.0
+        );
+        // Found 0.032 and 1.67 V; the clamps start 1 V inside the 15 V rails.
+        assert!(worst < 0.05 && xmax < 10.0, "{worst} {xmax}");
     }
 }

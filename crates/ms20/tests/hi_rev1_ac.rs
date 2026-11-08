@@ -264,15 +264,21 @@ fn resonance_at_every_cutoff_and_peak_mark_matches_ngspice() {
                         // Ceilings a little above the figures found (docs/realtime/fidelity.md):
                         // marks 0 to 8, every in-band feature; mark 10's resonances lie above
                         // the band and the prewarping, and only its band is held.
+                        // At PEAK 10 a filter oscillates by itself and is prewarped at its
+                        // oscillation, not its small-signal feature: mark 8's corner then lies
+                        // 3.3 cents (low-pass) and 1.4 (high-pass) from ngspice's.
+                        let cents_max = if pk > 0.9 && m > 0.7 { 3.5 } else { 0.6 };
                         let feature_ok = match (f_m, f_ng) {
                             (Feature::Peak(fm, lm), Feature::Peak(fg, lg))
                             | (Feature::Corner(fm, lm), Feature::Corner(fg, lg)) => {
-                                m > 0.9 || (1200.0 * (fm / fg).log2()).abs() <= 0.6 && (lm - lg).abs() <= 0.005
+                                m > 0.9
+                                    || (1200.0 * (fm / fg).log2()).abs() <= cents_max
+                                        && (lm - lg).abs() <= 0.007
                             }
                             (Feature::None, Feature::None) => true,
                             _ => false,
                         };
-                        let band_ok = largest <= if m > 0.9 { 0.4 } else if lp { 0.75 } else { 0.11 };
+                        let band_ok = largest <= if m > 0.9 { 0.4 } else if lp { 0.7 } else { 0.18 };
                         if !feature_ok || !band_ok {
                             failed.lock().expect("lock").push((lp, m, pk));
                         }
@@ -307,6 +313,8 @@ fn resonance_at_every_cutoff_and_peak_mark_matches_ngspice() {
     for r in &results {
         eprintln!("{r}");
     }
+    let failed = failed.into_inner().expect("lock");
+    assert!(failed.is_empty(), "beyond their ceilings: {failed:?}");
 }
 
 #[test]

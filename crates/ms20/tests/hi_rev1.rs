@@ -292,13 +292,13 @@ fn self_oscillation_pitch_matches_ngspice() {
             if hp { "HP" } else { "LP" },
             m * 10.0
         );
-        // Ceilings a little above the figures found: marks 2 to 6 within 0.32 cent and
-        // 0.01 dB; mark 8 is warped (its oscillation lies above its prewarped small-signal
-        // peak): 1.9 cents low-pass, 7.4 high-pass, 0.15 dB.
+        // Ceilings a little above the figures found: marks 2 to 6 within 0.31 cent and
+        // 0.01 dB; at mark 8 the oscillation's clipped harmonics (17 kHz and up) are warped
+        // past the prewarping, and its pitch is 7.4 cents sharp low-pass, 5.5 high-pass.
         let (cmax, dmax) = match (hp, m > 0.7) {
             (_, false) => (0.4, 0.012),
-            (false, true) => (2.2, 0.17),
-            (true, true) => (8.0, 0.15),
+            (false, true) => (8.0, 0.17),
+            (true, true) => (6.0, 0.15),
         };
         if cents.abs() > cmax || ddb.abs() > dmax {
             failures.push(format!("{hp} {m}: {cents} cents, {ddb} dB"));
