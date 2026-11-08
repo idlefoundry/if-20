@@ -31,6 +31,24 @@ of 2026-11-05.
 8. The preview for the owner to hear; then the precise reference on the idle machine.
 9. The second review; recordings of real units.
 
+## The real-time stage (2026-11-08)
+
+The brief is `docs/brief-realtime.md`; this branch is `w/realtime`. The `ms20` crate has the
+device-level engine's adapter (Reference, D104 to D107) and benches for the filters and EG2 only.
+D108: HI is built as the CA-72's was, a real-time model per block held to ngspice; deliverable 1 is
+finished on the costliest paths as HI prototypes against their CPU slices (of HI's whole-voice
+budget of about 2.7 to 3.7 us a 48 kHz sample).
+
+| Task | Branch | Slice | State |
+|---|---|---|---|
+| rt-filter-hi (`docs/work/rt-filter-hi.md`) | `w/rt-filter-hi` | 1.2 us a sample, REV 1 filters and VCA | Started 2026-11-08, T3 task `node:delegated-task:command%3Amcp%3A4deb3f92-69c5-4457-aa0d-b92048f91899%3Adelegate-task%3Abe23e769-348e-43ff-b5ec-b8c70d50dead` |
+| rt-eg2-hi (`docs/work/rt-eg2-hi.md`) | `w/rt-eg2-hi` | 0.15 us a sample, EG2 | Started 2026-11-08, T3 task `node:delegated-task:command%3Amcp%3A4deb3f92-69c5-4457-aa0d-b92048f91899%3Adelegate-task%3Ab566e2b7-9994-46fe-ace0-929e35634e6a` |
+
+Next, once both report: the remaining blocks' HI models (keyboard and portamento, the VCOs with
+the ring and mixer, the MG, EG1, noise, REV 2's filters), the voice as their sum, the scenarios,
+the paced bench, and a first listening preview on the Tailscale page (`AGENTS.md`). Then the
+plug-in (stage 2). Plugin-kit work goes to workers in the plugin-kit project.
+
 ## Workers
 
 | Task | Branch | Worktree | PID | Session | State |
