@@ -187,3 +187,36 @@ with the latch and C43's retrigger memory retained. Raising the slice to 0.54 us
 only this precursor's median, not a faithful complete EG2 or a guaranteed worst block.
 No alternative method, calibration change or larger slice was adopted. The worker stopped
 model development on the first paced result as the brief requires.
+
+### Continuation: audit of the 2.511 ms block
+
+The lead restarted the task on 2026-11-08: retain 0.15 us as the target, report a faithful
+complete model at up to 0.3 us, and first investigate the old worst block. The original
+record identifies **diagnostic B, run 4, a block without a supplied gate edge**. It did not
+retain the block index or thread CPU time. Its exact historical ordinal and scheduler
+state cannot be recovered; the earlier record does not prove that the machine caused it.
+
+Before changing the model, the same code and stimuli were replayed with per-block
+thread CPU clocks, context switches, allocation counts and solver work. These diagnostics
+are confined to the example; no unsafe code enters the model. Set `MS20_EG2_AUDIT=1` on
+`eg2_timing_cost` to reproduce them. All 9,850 blocks allocated zero times and each ran
+exactly 768 solves. Diagnostic B used 1,080 to 1,799 iterations per block; its aggregate
+iteration count and checksum match the old runs. There is no table build or first-call
+initialisation in a measured block: construction and warm-up precede timing. Thus neither
+an allocation nor a burst of different model work explains the old outlier.
+
+The replay's largest block was **minimum, run 2, block 200 (zero based), samples 51,200 to
+51,455**, with no supplied edge: 240.540 us wall, 224.079 us thread CPU, two context
+switches, zero allocations, 768 solves and 1,633 iterations. Diagnostic B's worst wall
+block was 173.280 us. The largest work burst was fast retriggers, run 1, block 13:
+1,899 iterations, 159.280 us wall. Maximum, run 1, block 383 took 236.090 us wall but
+82.929 us thread CPU with the ordinary 1,280 iterations. Time outside thread CPU accounts
+for that new stall; context switches alone do not account for interrupt time.
+
+These results support a machine delay as the old outlier's cause by elimination, but do
+not retroactively establish its exact block or scheduler event. The old 2.511 ms remains
+recorded, not discarded. Subsequent acceptance measurements retain per-block identities,+CPU time and work, and must themselves meet the 1.813 ms wall-time limit. The selected
+largest wall/CPU/work/delay rows are in `eg2-hi-block-audit-2026-11-08.csv`; the full trace
+is on omarchy at `~/.cache/ms20-rt-eg2-hi/cost-audit.txt`. The exclusive lock covered all
+25 paced runs, from 16:17:05 (load 0.99, 3.74, 5.46) to 16:17:58 (0.54, 3.20, 5.18),
+at nice 19 and idle I/O priority as before.

@@ -13,6 +13,7 @@ ms20-circuit.workspace = true
 plugin-kit-circuit.workspace = true
 
 [dev-dependencies]
+libc = "0.2"
 ms20-lab = { path = "../ms20-lab" }
 plugin-kit-spice.workspace = true
 

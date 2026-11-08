@@ -13,7 +13,13 @@ const RATE: f64 = 48_000.0;
 const FRAMES: usize = 256;
 const BLOCKS: usize = 394;
 
+#[path = "support/eg2_audit.rs"]
+mod audit;
+#[global_allocator]
+static ALLOCATOR: audit::Allocator = audit::Allocator;
+
 fn main() -> Result<(), String> {
+    let audit = std::env::var_os("MS20_EG2_AUDIT").is_some();
     let settings = [
         ("minimum", [0.0; 5], false),
         ("diagnostic-B", [0.0, 0.0, 0.175, 0.5, 0.215], false),
@@ -83,6 +89,7 @@ fn main() -> Result<(), String> {
             let mut worst = Duration::ZERO;
             let mut edge_worst = Duration::ZERO;
             let mut checksum = 0.0;
+            let mut trace = Vec::with_capacity(BLOCKS);
             for block in 0..BLOCKS {
                 let at = block * FRAMES;
                 let edge = (at..at + FRAMES).any(|i| {
@@ -91,12 +98,32 @@ fn main() -> Result<(), String> {
                         a.attack != b.attack || a.decay != b.decay || a.hold != b.hold
                     }
                 });
+                let before = model.counters();
+                let stamp = if audit {
+                    audit::stamp()
+                } else {
+                    audit::Stamp::default()
+                };
                 let lap = Instant::now();
                 for &g in &gates[at..at + FRAMES] {
                     let y = model.step(black_box(g), black_box(1.0 / RATE))?;
                     checksum += black_box(y.vca + y.reverse);
                 }
                 let elapsed = lap.elapsed();
+                if audit {
+                    let end = audit::stamp();
+                    let after = model.counters();
+                    trace.push((
+                        block,
+                        edge,
+                        elapsed.as_nanos(),
+                        end.ns - stamp.ns,
+                        end.switches - stamp.switches,
+                        end.allocations - stamp.allocations,
+                        after.solves - before.solves,
+                        after.iterations - before.iterations,
+                    ));
+                }
                 sum += elapsed;
                 worst = worst.max(elapsed);
                 if edge {
@@ -121,6 +148,12 @@ fn main() -> Result<(), String> {
                 c.iterations as f64 / c.solves as f64,
                 c.capped
             );
+            for (block, edge, wall, cpu, switches, allocations, solves, iterations) in trace {
+                eprintln!(
+                    "block,{name},{run},{block},{},{edge},{wall},{cpu},{switches},{allocations},{solves},{iterations}",
+                    block * FRAMES
+                );
+            }
         }
     }
     Ok(())
