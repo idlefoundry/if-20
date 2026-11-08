@@ -966,7 +966,7 @@ struct Point {
 }
 
 impl Point {
-    fn new(typed: &[Part], controls: Controls) -> Result<Point, String> {
+    fn new(typed: &[Part], controls: Controls, input: f64) -> Result<Point, String> {
         let mut parts = adapt::parts(typed)?;
         let sources = ["mixed", "eg2_vcf", "to_vcf", "eg2_vca"];
         let inputs: Vec<String> = sources
@@ -977,7 +977,7 @@ impl Point {
         let net = Net::build(&parts, &adapt::opts(&names), &adapt::circuit());
         let u = vec![
             1.0,
-            0.0,
+            input,
             controls.eg2_vcf,
             controls.to_vcf,
             controls.eg2_vca,
@@ -1459,11 +1459,19 @@ impl Rev1 {
     /// The path at `rate` Hz (its own step: the host's rate times the oversampling), at
     /// `panel` and `controls`, from the circuit's operating point.
     pub fn new(rate: f64, panel: &Panel, controls: Controls) -> Result<Rev1, String> {
-        Rev1::with(rate, panel, controls, true)
+        Rev1::with(rate, panel, controls, true, 0.0)
     }
 
-    /// As [`Rev1::new`], each filter prewarped ([`prewarp`]) when `warp`.
-    pub fn with(rate: f64, panel: &Panel, controls: Controls, warp: bool) -> Result<Rev1, String> {
+    /// As [`Rev1::new`], each filter prewarped ([`prewarp`]) when `warp`, at rest with `input`
+    /// held at the high-pass's input (as ngspice starts a transient at its sources' first
+    /// values).
+    pub fn with(
+        rate: f64,
+        panel: &Panel,
+        controls: Controls,
+        warp: bool,
+        input: f64,
+    ) -> Result<Rev1, String> {
         if !rate.is_finite() || !(8_000.0..=1_000_000.0).contains(&rate) {
             return Err("the filters' rate must be finite, 8 kHz to 1 MHz".into());
         }
@@ -1475,7 +1483,10 @@ impl Rev1 {
             BUILD,
         )?;
         let parts = Parts { all: &typed };
-        let point = Point::new(&typed, controls)?;
+        if !input.is_finite() {
+            return Err("the filters' input must be finite".into());
+        }
+        let point = Point::new(&typed, controls, input)?;
         let b = Built::new(&parts, &point, rate, warp)?;
         let r110 = value(&parts, Section::HighPass, "R110")?;
         let c25 = value(&parts, Section::HighPass, "C25")?;
@@ -1516,7 +1527,7 @@ impl Rev1 {
             BUILD,
         )?;
         let parts = Parts { all: &typed };
-        let point = Point::new(&typed, self.controls)?;
+        let point = Point::new(&typed, self.controls, 0.0)?;
         let b = Built::new(&parts, &point, self.rate, self.warp)?;
         self.hp.retarget(&b.reduced[0]);
         self.lp.retarget(&b.reduced[1]);
@@ -1690,7 +1701,7 @@ pub enum Feature {
 }
 
 /// The feature of a filter's response (a low-pass's passband at the grid's start, a
-/// high-pass's at its end): a peak where the largest level is inside the grid and 1 dB over
+/// high-pass's at its end): a peak where the largest level is inside the grid and 3 dB over
 /// the passband's end, otherwise the -3 dB corner from the largest level, falling away from
 /// the passband. The tests find ngspice's features by the same rule.
 pub fn feature(levels: &[f64], low_pass: bool) -> Feature {
@@ -1704,7 +1715,7 @@ pub fn feature(levels: &[f64], low_pass: bool) -> Feature {
         .max_by(|a, b| a.1.total_cmp(b.1))
         .expect("levels");
     let pass = if low_pass { levels[0] } else { levels[n - 1] };
-    if imax > 0 && imax < n - 1 && max > pass + 1.0 {
+    if imax > 0 && imax < n - 1 && max > pass + 3.0 {
         return Feature::Peak(imax);
     }
     let target = max - 3.0;

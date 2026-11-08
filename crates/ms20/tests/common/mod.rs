@@ -75,9 +75,19 @@ pub fn resample<const N: usize>(rows: &[[f64; N]], start: f64) -> Result<Vec<Vec
     Ok(out)
 }
 
-/// Harmonics 1 to 20 of `f0` (Hann window, mean removed).
+/// Harmonics 1 to 20 of `f0` (Hann window, mean removed), of the comparison's window at
+/// [`FFT_RATE`].
 pub fn harmonics(x: &[f64], f0: f64) -> Result<[f64; 20], String> {
-    if x.len() != WINDOW || x.iter().any(|v| !v.is_finite()) || !f0.is_finite() || f0 <= 0.0 {
+    if x.len() != WINDOW {
+        return Err("short harmonic input".into());
+    }
+    harmonics_at(x, FFT_RATE, f0)
+}
+
+/// Harmonics 1 to 20 of `f0` of samples `x` at `rate` (Hann window, mean removed): a model's
+/// own samples, with no resampling.
+pub fn harmonics_at(x: &[f64], rate: f64, f0: f64) -> Result<[f64; 20], String> {
+    if x.len() < 1000 || x.iter().any(|v| !v.is_finite()) || !f0.is_finite() || f0 <= 0.0 {
         return Err("short or non-finite harmonic input".into());
     }
     let mean = x.iter().sum::<f64>() / x.len() as f64;
@@ -89,7 +99,7 @@ pub fn harmonics(x: &[f64], f0: f64) -> Result<[f64; 20], String> {
         let mut re = 0.0;
         let mut im = 0.0;
         for (i, (&x, &w)) in x.iter().zip(&w).enumerate() {
-            let phase = std::f64::consts::TAU * (h + 1) as f64 * f0 * i as f64 / FFT_RATE;
+            let phase = std::f64::consts::TAU * (h + 1) as f64 * f0 * i as f64 / rate;
             let (s, c) = phase.sin_cos();
             re += (x - mean) * w * c;
             im += (x - mean) * w * s;

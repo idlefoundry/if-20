@@ -116,6 +116,36 @@ fn feature(all: &[(f64, f64)], low_pass: bool) -> Feature {
     }
 }
 
+/// The -3 dB corner of a sampled response from its largest level in the band, falling away
+/// from the passband, whatever its peak.
+fn corner(all: &[(f64, f64)], low_pass: bool) -> Feature {
+    let c: Vec<(f64, f64)> = all
+        .iter()
+        .copied()
+        .filter(|(f, _)| (20.0..=20_000.0).contains(f))
+        .collect();
+    let (imax, top) = c
+        .iter()
+        .enumerate()
+        .max_by(|a, b| a.1.1.total_cmp(&b.1.1))
+        .map(|(i, x)| (i, x.1))
+        .expect("band");
+    let target = top - 3.0;
+    let idx: Vec<usize> = if low_pass {
+        (imax..c.len() - 1).collect()
+    } else {
+        (1..=imax).rev().map(|i| i - 1).collect()
+    };
+    for i in idx {
+        let (a, b) = (c[i], c[i + 1]);
+        if (a.1 - target) * (b.1 - target) <= 0.0 {
+            let t = (target - a.1) / (b.1 - a.1);
+            return Feature::Corner((a.0.ln() + t * (b.0.ln() - a.0.ln())).exp(), top);
+        }
+    }
+    Feature::None
+}
+
 fn grid(lo: f64, hi: f64, per_decade: usize) -> Vec<f64> {
     let n = ((hi / lo).log10() * per_decade as f64).round() as usize;
     (0..=n)
@@ -137,11 +167,12 @@ fn resonance_at_every_cutoff_and_peak_mark_matches_ngspice() {
         }
     }
     let rate = native();
+    let failed = std::sync::Mutex::new(Vec::new());
     let results: Vec<String> = std::thread::scope(|s| {
         let handles: Vec<_> = cases
             .chunks(cases.len().div_ceil(4))
             .map(|chunk| {
-                let ng = &ng;
+                let (ng, failed) = (&ng, &failed);
                 s.spawn(move || {
                     let mut out = Vec::new();
                     for &(lp, m, pk) in chunk {
@@ -187,8 +218,19 @@ fn resonance_at_every_cutoff_and_peak_mark_matches_ngspice() {
                             .iter()
                             .map(|&(f, _)| (f, db(own(&mut model, f))))
                             .collect();
-                        let f_m = match feature(&curve, lp) {
-                            Feature::Peak(f, _) => {
+                        // The model's feature of the kind ngspice's is (near a rule's edge the
+                        // two may classify differently).
+                        let f_m = match f_ng {
+                            Feature::Peak(..) => {
+                                let band: Vec<&(f64, f64)> = curve
+                                    .iter()
+                                    .filter(|(f, _)| (20.0..=20_000.0).contains(f))
+                                    .collect();
+                                let f = band
+                                    .iter()
+                                    .max_by(|a, b| a.1.total_cmp(&b.1))
+                                    .expect("band")
+                                    .0;
                                 // The model's peak by golden section in log frequency.
                                 let mut g = |x: f64| -db(own(&mut model, x.exp()));
                                 let (mut a, mut b) = ((f * 0.98).ln(), (f * 1.02).ln());
@@ -200,7 +242,11 @@ fn resonance_at_every_cutoff_and_peak_mark_matches_ngspice() {
                                 let x = 0.5 * (a + b);
                                 Feature::Peak(x.exp(), -g(x))
                             }
-                            other => other,
+                            Feature::Corner(..) => match feature(&curve, lp) {
+                                c @ Feature::Corner(..) => c,
+                                _ => corner(&curve, lp),
+                            },
+                            Feature::None => Feature::None,
                         };
                         // In the band the filter passes (within 20 dB of its largest level).
                         let top = coarse
@@ -208,12 +254,28 @@ fn resonance_at_every_cutoff_and_peak_mark_matches_ngspice() {
                             .filter(|(f, _)| (20.0..=20_000.0).contains(f))
                             .map(|c| c.1)
                             .fold(f64::NEG_INFINITY, f64::max);
-                        let (worst, at) = coarse
+                        let (worst_db_in_band, at) = coarse
                             .iter()
                             .filter(|(f, d)| (20.0..=20_000.0).contains(f) && *d > top - 20.0)
                             .map(|&(f, d)| ((db(own(&mut model, f)) - d).abs(), f))
                             .fold((0.0, 0.0), |a, b| if b.0 > a.0 { b } else { a });
-                        let worst = format!("{worst:.3} at {at:.0} Hz");
+                        let worst = format!("{worst_db_in_band:.3} at {at:.0} Hz");
+                        let largest = worst_db_in_band;
+                        // Ceilings a little above the figures found (docs/realtime/fidelity.md):
+                        // marks 0 to 8, every in-band feature; mark 10's resonances lie above
+                        // the band and the prewarping, and only its band is held.
+                        let feature_ok = match (f_m, f_ng) {
+                            (Feature::Peak(fm, lm), Feature::Peak(fg, lg))
+                            | (Feature::Corner(fm, lm), Feature::Corner(fg, lg)) => {
+                                m > 0.9 || (1200.0 * (fm / fg).log2()).abs() <= 0.6 && (lm - lg).abs() <= 0.005
+                            }
+                            (Feature::None, Feature::None) => true,
+                            _ => false,
+                        };
+                        let band_ok = largest <= if m > 0.9 { 0.4 } else if lp { 0.75 } else { 0.11 };
+                        if !feature_ok || !band_ok {
+                            failed.lock().expect("lock").push((lp, m, pk));
+                        }
                         let row = match (f_m, f_ng) {
                             (Feature::Peak(fm, lm), Feature::Peak(fg, lg)) => format!(
                                 "| {} | {:.0} | {:.0} | peak | {fg:.2} | {:+.3} | {:+.3} | {worst} |",
@@ -297,4 +359,49 @@ fn small_signal_matches_a_small_sine() {
         eprintln!("output {k}: stepped {measured:.6e}, linearised {model:.6e} ({rel:.2e})");
         assert!(rel < 1e-4, "output {k}: {measured} against {model}");
     }
+}
+
+/// The VCA's small-signal gain from LP OUT to SIGNAL OUT at 1 kHz against EG2's voltage at
+/// eg2_vca, against ngspice's AC analysis at each voltage's operating point.
+#[test]
+fn vca_law_matches_ngspice() {
+    let Some(ng) = ngspice() else { return };
+    let volts = [0.5, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0];
+    let p = Panel::default();
+    let rows: Vec<(f64, f64, f64)> = std::thread::scope(|s| {
+        let hs: Vec<_> = volts
+            .iter()
+            .map(|&v| {
+                let (ng, p) = (&ng, &p);
+                s.spawn(move || {
+                    let base = deck(p, "DC 0 AC 1", "", &["v(lp_out)", "v(signal_output)"]);
+                    let fixture = "v_fixture_vca_envelope eg2_vca 0 5";
+                    assert_eq!(base.matches(fixture).count(), 1);
+                    let deck =
+                        base.replace(fixture, &format!("v_fixture_vca_envelope eg2_vca 0 {v}"));
+                    let plots =
+                        ms20_lab::power::run_cached(ng, &deck, &["ac lin 1 1000 1000"], &cache())
+                            .expect("ngspice AC");
+                    let get = |n: &str| plots[0].complex_vec(n).expect("vector")[0];
+                    let (a, b) = (get("v(signal_output)"), get("v(lp_out)"));
+                    let ng_db = db(a) - db(b);
+                    let controls = Controls {
+                        eg2_vca: v,
+                        ..Controls::default()
+                    };
+                    let mut m = Rev1::new(native(), p, controls).expect("model");
+                    let r = m.small_signal(1000.0);
+                    (v, ng_db, db(r[2]) - db(r[1]))
+                })
+            })
+            .collect();
+        hs.into_iter().map(|h| h.join().expect("case")).collect()
+    });
+    let mut worst = 0.0f64;
+    for (v, g, m) in &rows {
+        eprintln!("| {v} | {g:.4} | {:+.6} |", m - g);
+        worst = worst.max((m - g).abs());
+    }
+    eprintln!("VCA law: largest difference {worst:.6} dB");
+    assert!(worst < 2e-4, "{worst}");
 }

@@ -30,7 +30,14 @@ fn panel(hp: (f64, f64), lp: (f64, f64), volume: f64) -> Panel {
 fn model_drive(panel: &Panel, scale: f64, stop: f64) -> (Vec<[f64; 4]>, ms20::hi::rev1::Counters) {
     let k = knots();
     let rate = native();
-    let mut m = Rev1::new(rate, panel, Controls::default()).expect("model");
+    let mut m = Rev1::with(
+        rate,
+        panel,
+        Controls::default(),
+        true,
+        scale * drive(&k, 0.0),
+    )
+    .expect("model");
     let mut rows = Vec::new();
     for n in 1..=(stop * rate).round() as usize {
         let t = n as f64 / rate;
@@ -50,8 +57,13 @@ struct Case {
     lp: (f64, f64),
     volume: f64,
     scale: f64,
-    /// Ceilings, dB: the drive's own resampling, LP OUT, SIGNAL OUT.
-    ceilings: [f64; 3],
+    /// Ceilings, dB, on harmonics 1 to 20 of [the drive, LP OUT, SIGNAL OUT]: through the
+    /// harness's 400 kHz resampling (`compare_drive.py`'s, whose own floor is the drive's
+    /// figure), then on the model's own samples. `None`: the filter oscillates by itself
+    /// beside the drive, so the output is not periodic in it, and only the first harmonic is
+    /// held (its ceiling the last of the three).
+    ceilings: Option<([f64; 3], [f64; 3])>,
+    first: [f64; 2],
 }
 
 const CASES: [Case; 5] = [
@@ -61,7 +73,8 @@ const CASES: [Case; 5] = [
         lp: (0.5, 0.0),
         volume: 0.5,
         scale: 1.0,
-        ceilings: [1.0, 1.0, 1.0],
+        ceilings: Some(([0.024, 0.065, 0.072], [5e-5, 0.045, 0.052])),
+        first: [0.02, 0.02],
     },
     Case {
         name: "HP 0, LP 7 PEAK 7, drive 1",
@@ -69,7 +82,8 @@ const CASES: [Case; 5] = [
         lp: (0.7, 0.7),
         volume: 1.0,
         scale: 1.0,
-        ceilings: [1.0, 1.0, 1.0],
+        ceilings: Some(([0.024, 0.056, 0.066], [5e-5, 0.035, 0.046])),
+        first: [0.02, 0.02],
     },
     Case {
         name: "HP 3 PEAK 7, LP 6 PEAK 7, drive 2",
@@ -77,7 +91,8 @@ const CASES: [Case; 5] = [
         lp: (0.6, 0.7),
         volume: 1.0,
         scale: 2.0,
-        ceilings: [1.0, 1.0, 1.0],
+        ceilings: Some(([0.024, 0.034, 0.040], [5e-5, 0.012, 0.018])),
+        first: [0.02, 0.02],
     },
     Case {
         name: "HP 0, LP 5 PEAK 10, drive 2",
@@ -85,7 +100,8 @@ const CASES: [Case; 5] = [
         lp: (0.5, 1.0),
         volume: 1.0,
         scale: 2.0,
-        ceilings: [1.0, 1.0, 1.0],
+        ceilings: None,
+        first: [0.012, 0.013],
     },
     Case {
         name: "both CUTOFF and PEAK 10, drive 2",
@@ -93,7 +109,10 @@ const CASES: [Case; 5] = [
         lp: (1.0, 1.0),
         volume: 1.0,
         scale: 2.0,
-        ceilings: [1.0, 1.0, 1.0],
+        // Its oscillation (33 kHz in ngspice) is above the band and the prewarping; only its
+        // solves are held here.
+        ceilings: None,
+        first: [f64::INFINITY, f64::INFINITY],
     },
 ];
 
@@ -138,28 +157,247 @@ fn harmonics_at_the_takes_drive_match_ngspice() {
                 n.iterations as f64 / n.steps as f64,
                 n.most
             );
+            // The model's own samples over the same 0.2 s, without resampling.
+            let rate = native();
+            let own: Vec<&[f64; 4]> = rows
+                .iter()
+                .filter(|r| r[0] > stop - 0.2 + 0.5 / rate && r[0] <= stop + 0.5 / rate)
+                .collect();
             for (i, name) in ["mixed", "lp_out", "signal_output"].iter().enumerate() {
                 let ha = harmonics(&a[i], f0(&k)).expect("model harmonics");
                 let hb = harmonics(&b[i], f0(&k)).expect("ngspice harmonics");
-                let w = worst_db(&ha, &hb);
+                let x: Vec<f64> = own.iter().map(|r| r[i + 1]).collect();
+                let hn = harmonics_at(&x, rate, f0(&k)).expect("native harmonics");
+                let (w, wn) = (worst_db(&ha, &hb), worst_db(&hn, &hb));
+                let first = (20.0 * (hn[0] / hb[0]).log10()).abs();
                 line.push_str(&format!(
-                    " {name} {w:.6} dB (h1 {:.6} / {:.6})",
-                    ha[0], hb[0]
+                    " {name} {w:.6} dB, own samples {wn:.6} dB, first {first:.6} dB;"
                 ));
                 if std::env::var_os("MS20_HI_DETAIL").is_some() {
-                    let d: Vec<String> = ha
+                    let d: Vec<String> = hn
                         .iter()
                         .zip(&hb)
                         .map(|(a, b)| format!("{:+.4}", 20.0 * (a / b).log10()))
                         .collect();
                     line.push_str(&format!("\n    {name}: {}", d.join(" ")));
                 }
-                if w > c.ceilings[i] {
-                    failures.push(format!("{} {name}: {w} dB > {}", c.name, c.ceilings[i]));
+                match c.ceilings {
+                    Some((harness, native)) => {
+                        if w > harness[i] || wn > native[i] {
+                            failures.push(format!(
+                                "{} {name}: {w} dB (ceiling {}), own samples {wn} dB (ceiling {})",
+                                c.name, harness[i], native[i]
+                            ));
+                        }
+                    }
+                    None if i > 0 => {
+                        if first > c.first[i - 1] {
+                            failures.push(format!("{} {name}: first harmonic {first} dB", c.name));
+                        }
+                    }
+                    None => {}
                 }
             }
             eprintln!("{line}");
         }
     });
     assert!(failures.is_empty(), "{failures:#?}");
+}
+
+/// The pitch of the rising zero crossings of `y - mean` over rows `(t, y)`.
+fn pitch(rows: &[(f64, f64)]) -> f64 {
+    let mean = rows.iter().map(|r| r.1).sum::<f64>() / rows.len() as f64;
+    let mut cross = Vec::new();
+    for w in rows.windows(2) {
+        let (a, b) = ((w[0].0, w[0].1 - mean), (w[1].0, w[1].1 - mean));
+        if a.1 < 0.0 && b.1 >= 0.0 {
+            cross.push(a.0 + (b.0 - a.0) * (-a.1) / (b.1 - a.1));
+        }
+    }
+    assert!(cross.len() > 4, "no oscillation");
+    (cross.len() - 1) as f64 / (cross[cross.len() - 1] - cross[0])
+}
+
+/// Each filter at PEAK 10 and CUTOFF marks 2, 4, 6 and 8 oscillates by itself after a 10 mV,
+/// 10 us kick at 1 ms; its pitch over 0.4 to 0.5 s against ngspice's, in cents.
+#[test]
+fn self_oscillation_pitch_matches_ngspice() {
+    let Some(ng) = ngspice() else { return };
+    let cases: Vec<(bool, f64)> = [false, true]
+        .into_iter()
+        .flat_map(|hp| [0.2, 0.4, 0.6, 0.8].map(|m| (hp, m)))
+        .collect();
+    let rate = native();
+    let results: Vec<(bool, f64, f64, f64, f64)> = std::thread::scope(|s| {
+        let handles: Vec<_> = cases
+            .iter()
+            .map(|&(hp, m)| {
+                let ng = &ng;
+                s.spawn(move || {
+                    let p = if hp {
+                        panel((m, 1.0), (1.0, 0.0), 1.0)
+                    } else {
+                        panel((0.0, 0.0), (m, 1.0), 1.0)
+                    };
+                    let v = if hp { "v(hp_out)" } else { "v(lp_out)" };
+                    let deck = deck(
+                        &p,
+                        "PWL(0 0 1m 0 1.0001m 10m 1.01m 10m 1.0101m 0)",
+                        "",
+                        &[v],
+                    );
+                    let reference: Vec<(f64, f64)> =
+                        run(ng, &deck, "tran 1u 0.5 0.4 1u", ["time", v])
+                            .into_iter()
+                            .map(|r| (r[0], r[1]))
+                            .collect();
+                    let mut model = Rev1::new(rate, &p, Controls::default()).expect("model");
+                    let k = usize::from(!hp);
+                    let mut rows = Vec::new();
+                    for n in 1..=(0.5 * rate) as usize {
+                        let t = n as f64 / rate;
+                        let x = if (0.001..0.00101).contains(&t) {
+                            0.01
+                        } else {
+                            0.0
+                        };
+                        let y = model.step(x)[k];
+                        assert!(y.is_finite());
+                        if t >= 0.4 {
+                            rows.push((t, y));
+                        }
+                    }
+                    assert_eq!(model.total().capped, 0, "capped solves");
+                    let amp = |r: &[(f64, f64)]| r.iter().fold(0.0f64, |m, x| m.max(x.1.abs()));
+                    (
+                        hp,
+                        m,
+                        pitch(&rows),
+                        pitch(&reference),
+                        20.0 * (amp(&rows) / amp(&reference)).log10(),
+                    )
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .map(|h| h.join().expect("case"))
+            .collect()
+    });
+    let mut failures = Vec::new();
+    for (hp, m, fm, fg, ddb) in results {
+        let cents = 1200.0 * (fm / fg).log2();
+        eprintln!(
+            "| {} | {:.0} | {fg:.3} | {cents:+.3} | {ddb:+.3} |",
+            if hp { "HP" } else { "LP" },
+            m * 10.0
+        );
+        // Ceilings a little above the figures found: marks 2 to 6 within 0.32 cent and
+        // 0.01 dB; mark 8 is warped (its oscillation lies above its prewarped small-signal
+        // peak): 1.9 cents low-pass, 7.4 high-pass, 0.15 dB.
+        let (cmax, dmax) = match (hp, m > 0.7) {
+            (_, false) => (0.4, 0.012),
+            (false, true) => (2.2, 0.17),
+            (true, true) => (8.0, 0.15),
+        };
+        if cents.abs() > cmax || ddb.abs() > dmax {
+            failures.push(format!("{hp} {m}: {cents} cents, {ddb} dB"));
+        }
+    }
+    assert!(failures.is_empty(), "{failures:?}");
+}
+
+/// Controls moving: EG2 sweeps the low-pass (LP 3, PEAK 7, its EG depth full) from 0 to 8 V
+/// over 0.3 s under the takes' drive; each 10 ms window's level against ngspice's, and the
+/// difference's level relative to the window's.
+#[test]
+fn a_cutoff_sweep_follows_ngspice() {
+    let Some(ng) = ngspice() else { return };
+    let k = knots();
+    let mut p = panel((0.0, 0.0), (0.3, 0.7), 1.0);
+    p.low_pass.eg_depth = 1.0;
+    let ramp = |t: f64| 8.0 * ((t - 0.05) / 0.3).clamp(0.0, 1.0);
+    let base = deck(&p, &pwl(&k, 1.0), "", &["v(lp_out)", "v(signal_output)"]);
+    let fixture = "v_fixture_filter_envelope eg2_vcf 0 0";
+    assert_eq!(base.matches(fixture).count(), 1);
+    let deck = base.replace(
+        fixture,
+        "v_fixture_filter_envelope eg2_vcf 0 PWL(0 0 0.05 0 0.35 8)",
+    );
+    let reference = run(
+        &ng,
+        &deck,
+        "tran 1u 0.36 0.04 1u",
+        ["time", "v(lp_out)", "v(signal_output)"],
+    );
+    let rate = native();
+    let mut m = Rev1::with(rate, &p, Controls::default(), true, drive(&k, 0.0)).expect("model");
+    let mut rows = Vec::new();
+    for n in 1..=(0.36 * rate) as usize {
+        let t = n as f64 / rate;
+        m.set_controls(Controls {
+            eg2_vcf: ramp(t),
+            ..Controls::default()
+        })
+        .expect("controls");
+        let y = m.step(drive(&k, t));
+        if t >= 0.04 {
+            rows.push([t, y[1], y[2]]);
+        }
+    }
+    assert_eq!(m.total().capped, 0, "capped solves");
+    if let Some(path) = std::env::var_os("MS20_HI_DUMP") {
+        use std::io::Write;
+        let mut f = std::fs::File::create(&path).expect("dump");
+        for r in &rows {
+            writeln!(f, "m {} {} {}", r[0], r[1], r[2]).expect("dump");
+        }
+        for r in &reference {
+            writeln!(f, "n {} {} {}", r[0], r[1], r[2]).expect("dump");
+        }
+    }
+    // Both at 400 kHz over 0.05 to 0.35 s.
+    let at = |r: &[[f64; 3]], c: usize| -> Vec<f64> {
+        let mut out = Vec::new();
+        let mut j = 1;
+        for i in 0..120_000 {
+            let t = 0.05 + i as f64 / FFT_RATE;
+            while j < r.len() - 1 && r[j][0] <= t {
+                j += 1;
+            }
+            let (a, b) = (r[j - 1], r[j]);
+            out.push(a[c] + (b[c] - a[c]) * (t - a[0]) / (b[0] - a[0]));
+        }
+        out
+    };
+    let (mut level, mut diff) = (0.0f64, f64::NEG_INFINITY);
+    for c in 1..3 {
+        let (a, b) = (at(&rows, c), at(&reference, c));
+        for w in 0..30 {
+            let r = w * 4000..(w + 1) * 4000;
+            let rms = |x: &[f64]| (x.iter().map(|v| v * v).sum::<f64>() / x.len() as f64).sqrt();
+            let d: Vec<f64> = a[r.clone()]
+                .iter()
+                .zip(&b[r.clone()])
+                .map(|(x, y)| x - y)
+                .collect();
+            let (lw, dw) = (
+                20.0 * (rms(&a[r.clone()]) / rms(&b[r.clone()])).log10(),
+                20.0 * (rms(&d) / rms(&b[r.clone()])).log10(),
+            );
+            if std::env::var_os("MS20_HI_DETAIL").is_some() {
+                eprintln!(
+                    "  output {c} window {w}: {lw:+.4} dB, difference {dw:.1} dB (eg2_vcf {:.2} V)",
+                    ramp(0.05 + (w as f64 + 0.5) * 0.01)
+                );
+            }
+            level = level.max(lw.abs());
+            diff = diff.max(dw);
+        }
+    }
+    eprintln!(
+        "cutoff sweep: window levels within {level:.4} dB; difference at most {diff:.1} dB under the window"
+    );
+    // Found 0.0442 dB and -23.6 dB.
+    assert!(level < 0.05 && diff < -22.0, "{level} {diff}");
 }
