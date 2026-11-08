@@ -68,7 +68,7 @@ fn name(s: String) -> &'static str {
     Box::leak(s.into_boxed_str())
 }
 
-fn bjt(m: &md::Bjt) -> kd::Bjt {
+pub(crate) fn bjt(m: &md::Bjt) -> kd::Bjt {
     kd::Bjt {
         name: m.name,
         pnp: m.pnp,
@@ -92,7 +92,7 @@ fn bjt(m: &md::Bjt) -> kd::Bjt {
     }
 }
 
-fn diode(d: &md::Diode) -> kd::Diode {
+pub(crate) fn diode(d: &md::Diode) -> kd::Diode {
     kd::Diode {
         name: d.name,
         is: d.is,
@@ -121,7 +121,7 @@ fn jfet(j: &md::Jfet) -> kd::Jfet {
     }
 }
 
-fn opamp(o: &md::OpAmp) -> kd::OpAmp {
+pub(crate) fn opamp(o: &md::OpAmp) -> kd::OpAmp {
     kd::OpAmp {
         name: o.name,
         a0: o.a0,

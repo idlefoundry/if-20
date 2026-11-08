@@ -10,6 +10,7 @@ publish.workspace = true
 [dependencies]
 ms20-circuit.workspace = true
 plugin-kit-circuit.workspace = true
+libm.workspace = true
 
 [dev-dependencies]
 ms20-lab = { path = "../ms20-lab" }
