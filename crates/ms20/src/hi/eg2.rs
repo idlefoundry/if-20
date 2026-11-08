@@ -284,6 +284,40 @@ pub struct RateTiming {
 }
 
 impl RateTiming {
+    pub(super) fn present(&self) -> Output {
+        let v = if self.ready {
+            self.at(self.elapsed)
+        } else {
+            [self.timing.env, self.timing.sustain_v]
+        };
+        Output {
+            vca: v[0],
+            reverse: v[1] - v[0],
+        }
+    }
+    pub(super) fn restart(&mut self, g: Gates) -> Result<(), String> {
+        if self.ready {
+            self.timing.env = self.at(self.elapsed)[0];
+        }
+        self.ready = false;
+        self.prepare(g)
+    }
+    pub(super) fn polynomial(&mut self, g: Gates) -> Result<([f64; 4], f64), String> {
+        if !self.ready || self.elapsed >= self.h {
+            self.prepare(g)?;
+        }
+        let s = self.elapsed / self.h;
+        let c = self.curve[0];
+        Ok((
+            [
+                c[0] + s * (c[1] + s * (c[2] + s * c[3])),
+                (c[1] + s * (2.0 * c[2] + s * 3.0 * c[3])) / self.h,
+                (c[2] + 3.0 * c[3] * s) / (self.h * self.h),
+                c[3] / (self.h * self.h * self.h),
+            ],
+            self.h - self.elapsed,
+        ))
+    }
     pub fn new(
         panel: &Panel,
         trims: &Trims,

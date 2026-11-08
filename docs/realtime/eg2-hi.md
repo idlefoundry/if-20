@@ -84,28 +84,76 @@ approximations, whose effect must be bounded by the fine-grid event comparison.
 
 ## Q21, C41 and the attack gate
 
-Q21's base network is reduced to its Thevenin source. The attack inverter's finite on
-conductance is derived from KP and its overdrive; its small output drop is retained in
-the base-feedback resistance. Q21's RB, RE, RC, Early effect and high-injection charge
-law are retained in the prepared DC transfer. At each storage voltage and C40 voltage,
-the current through R200 is calculated. A piecewise-affine table supplies:
+Write E for C40's voltage, X for the C41/input storage voltage, and P for the
+inverter's input behind R183. The unloaded inverter transfer T(P) is prepared from
+the complementary MOS currents. It is divided into 0.25 V output commutation bands,
+with a linear source in each band and finite output resistance from the channel
+Jacobian at its centre. Outside commutation it uses the on conductance KP(VDD-VTO).
+This retains finite commutation instead of making the feedback change infinitely
+fast at half rail. It is a piecewise-linear approximation of the card, not a fitted
+switch delay. Each band boundary is another closed-form event and restarts C40.
+The C40 prediction uses that band's representative gate voltage; the comparator's
+internal feedback uses its continuously varying source.
+
+Q21's base network is reduced to its Thevenin source through R181, R176 and
+R182 plus that inverter resistance. Its collector sees R184 || R200. At preparation,
+the two intrinsic junction voltages z = (Vbe,Vbc) solve:
 
 ```text
-dX/dt = aX X + cX E(t) + bX
+Fb = Vbe + RE (Ic+Ib) + (RB+RbTh) Ib - VbTh = 0
+Fc = Vbe-Vbc + RE (Ic+Ib) + (RC+RcTh) Ic - VcTh = 0
 ```
 
-The contour's prediction E(t) is cubic. Its RC convolution is therefore a cubic plus an
-exponential, evaluated in closed form. The inverter input follows through R183 and its
-input protection resistance/Cin: its solution adds the fast input-pole exponential.
-Its crossing of the card's midpoint switches the attack state and restarts C40.
-An extremum is located before bracketing a crossing, so a rise and fall inside one
-contour interval cannot silently cancel each other.
+Ic, Ib, Qbe, Qbc and their derivatives are the card's Gummel-Poon equations,
+including Early effect and high injection. The nonlinear solve is preparation only;
+it counts iterations and returns an error at its 96-iteration cap. Terminal-charge
+currents add a matrix C zdot to those equations. With qbe and qbc denoting their
+row-vector derivatives, its rows are:
 
-The reduced C41 capacitance includes the inverter's Cin. Charge sharing at a decay-gate
-step is retained. This is a low-frequency reduction of the coupled input capacitor,
-not the exact two-capacitor network at all frequencies. The negative input-protection
-clamp is a piecewise resistor law during reset. These and instantaneous output switching
-are explicit approximations awaiting measured bounds; they are not changes to the cards.
+```text
+Cb = RE qbe + (RB+RbTh) (qbe+qbc)
+Cc = RE qbe - (RC+RcTh) qbc
+```
+
+Let J = d(Fb,Fc)/dz. For each unit Thevenin-source perturbation, the DC response is
+zdc = J^-1 u and its first charge correction is -J^-1 C zdc. The external collector
+voltage also contains RE Qbedot - RC Qbcdot. Applying that voltage expression to the
+DC response and its first correction gives collector charge moments Le and Lx for
+E and X. The larger real eigenvalue of J^-1 C supplies a retained charge-relaxation
+time tauQ; for a complex pair the low-frequency relaxation 2 det/trace is used.
+Retaining only this mode discards the other intrinsic charge mode. This is an
+approximation; the full nonlinear transistor transient has not been made exact.
+
+An equivalent-E coordinate analytically eliminates the changed base-feedback
+resistance and source inside a commutation band. The resulting local model is:
+
+```text
+Xdot = A X + B P + C E(t) + D + Y
+Pdot = (X-P)/tauP
+tauQ Ydot = -Y + le Edot + lx Xdot + lp Pdot
+tauP = (R183+Rprotection) Cin
+```
+
+Here le, lx and lp are the transformed collector moments divided by
+R200 (C41+Cin). Runtime retains Y across boundaries. The contour prediction E(t)
+is cubic, so this constant-coefficient three-state system has an exact local
+solution: three exponential modes convolved with cubic forcing. Analytic cubic
+eigenvalues and spectral projectors evaluate it, including conjugate modes.
+Brent roots are bracketed on that closed form, capped at 64, counted, and fatal at
+the cap. The root never retries a smaller integration step. Extrema are located
+before bracketing a logical crossing, so a rise and fall within one contour interval
+cannot cancel unseen. The midpoint event includes the loaded inverter's transfer.
+
+The reduced C41 capacitance includes Cin; a decay-gate step shares charge by
+C41/(C41+Cin). This is a low-frequency reduction of the coupled input capacitor,
+not the exact two-capacitor network at every frequency. The negative input clamp
+is a resistor branch with its card's protection resistance; its diode knee is
+approximated at -0.6 V. These, the finite transfer cells, representative C40 gate
+voltage, discarded Q21 mode and dominant latch mode are explicit approximations.
+Their combined measured effect on the short fine bench is 3.987231 mV VCA and
+3.783681 mV reverse after segment alignment: the candidate fails 1 mV. The largest
+individual event offset is 8.193254 us, within one sample. The voltage miss has not
+been isolated to one approximation. Its complete cost also fails; see cost.md.
 
 ## Edge bench and comparison contract
 
