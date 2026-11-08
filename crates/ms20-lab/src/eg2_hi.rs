@@ -8,7 +8,7 @@ use std::{fmt::Write, path::Path};
 
 pub const EDGE: f64 = 10e-6;
 pub const FINE: f64 = 1e-6;
-pub const NAMES: [&str; 12] = [
+pub const NAMES: [&str; 18] = [
     "eg2_vca",
     "eg2_reverse",
     "eg2_attack_gate",
@@ -21,6 +21,12 @@ pub const NAMES: [&str; 12] = [
     "eg2_trigger_collector",
     "eg2_comparator_collector",
     "eg2_hold_first_gate",
+    "eg2_comparator_base",
+    "eg2_trigger_ac",
+    "eg2_hold_second_gate",
+    "eg2_trigger_pulse_inverted",
+    "eg2_hold_first_drive",
+    "eg2_hold_charge",
 ];
 const FIXTURE: &str = "v_fixture_gate keyboard_normal_trigger 0 PWL(0 5 1m 5 1.01m 0 3m 0 3.01m 5)";
 
@@ -192,4 +198,184 @@ pub fn run(
         }
     }
     Ok((fine, intervals))
+}
+
+/// The reference's gate edges: crossings of half the 15 V rail, named as the model's.
+pub fn reference_events(p: &Plot) -> Result<Vec<(f64, &'static str)>, String> {
+    let t = p.get("time").ok_or("time")?;
+    let mut out = Vec::new();
+    for (name, up, down) in [
+        ("eg2_trigger_collector", "TriggerOn", "TriggerOff"),
+        ("eg2_hold_logic", "HoldOn", "HoldOff"),
+        ("eg2_attack_gate", "AttackOff", "AttackOn"),
+    ] {
+        let v = p.get(name).ok_or_else(|| format!("missing {name}"))?;
+        for k in 1..t.len() {
+            if (v[k - 1] < 7.5 && v[k] >= 7.5) || (v[k - 1] > 7.5 && v[k] <= 7.5) {
+                let at = t[k - 1] + (7.5 - v[k - 1]) / (v[k] - v[k - 1]) * (t[k] - t[k - 1]);
+                out.push((at, if v[k] > v[k - 1] { up } else { down }));
+            }
+        }
+    }
+    out.sort_by(|a, b| a.0.total_cmp(&b.0));
+    Ok(out)
+}
+
+/// One between-event segment's comparison.
+#[derive(Debug, Clone)]
+pub struct Segment {
+    pub from: f64,
+    pub to: f64,
+    pub shift: f64,
+    pub vca: f64,
+    pub reverse: f64,
+    /// Reference times of each output's largest difference.
+    pub vca_at: f64,
+    pub reverse_at: f64,
+    pub points: usize,
+}
+
+/// The edge comparison: events matched one to one by type, each offset gated on its own;
+/// between events, segment starts aligned by translation only (no stretching or level
+/// change) and one host sample excluded at each end; also the unaligned difference.
+/// `aligned` compares the model's own host-rate samples with the reference interpolated
+/// at those instants (the reference is continuous; the model has no value between its
+/// samples). `aligned_native` instead interpolates the model at the reference's native
+/// points, as the earlier rounds did; across a fast step between two host samples that
+/// interpolation, not the model, makes a difference, so it is reported, not gated.
+#[derive(Debug, Clone)]
+pub struct Comparison {
+    pub reference: Vec<(f64, &'static str)>,
+    pub offsets: Vec<f64>,
+    pub segments: Vec<Segment>,
+    pub aligned: [f64; 2],
+    pub aligned_native: [f64; 2],
+    pub absolute: [f64; 2],
+    pub points: usize,
+}
+
+fn interpolate(t: &[f64], v: &[f64], at: f64) -> f64 {
+    if at <= t[0] {
+        return v[0];
+    }
+    if at >= t[t.len() - 1] {
+        return v[v.len() - 1];
+    }
+    let k = t.partition_point(|x| *x < at).clamp(1, t.len() - 1);
+    v[k - 1] + (v[k] - v[k - 1]) * (at - t[k - 1]) / (t[k] - t[k - 1])
+}
+
+/// `model` holds the model's events; `times`, `vca` and `reverse` its host-rate output.
+pub fn compare(
+    p: &Plot,
+    model: &[(f64, &'static str)],
+    times: &[f64],
+    vca: &[f64],
+    reverse: &[f64],
+    stop: f64,
+    sample: f64,
+) -> Result<Comparison, String> {
+    let reference = reference_events(p)?;
+    if model.len() != reference.len() {
+        return Err(format!(
+            "event count: model {} against reference {}: {model:?} / {reference:?}",
+            model.len(),
+            reference.len()
+        ));
+    }
+    let mut offsets = Vec::new();
+    for ((tm, em), (tr, er)) in model.iter().zip(&reference) {
+        if em != er {
+            return Err(format!(
+                "event sequence: model {em} at {tm}, reference {er} at {tr}"
+            ));
+        }
+        offsets.push(tm - tr);
+    }
+    if times.len() != vca.len() || times.len() != reverse.len() || times.len() < 2 {
+        return Err("short or mismatched model output".into());
+    }
+    if [vca, reverse]
+        .iter()
+        .any(|v| !v.iter().all(|x| x.is_finite()))
+    {
+        return Err("non-finite model output".into());
+    }
+    let rt = p.get("time").ok_or("time")?;
+    let refs = [
+        p.get("eg2_vca").ok_or("vca")?,
+        p.get("eg2_reverse").ok_or("reverse")?,
+    ];
+    let mut absolute = [0.0f64; 2];
+    for (i, values) in [vca, reverse].iter().enumerate() {
+        for (&t, &v) in times.iter().zip(values.iter()) {
+            absolute[i] = absolute[i].max((v - interpolate(rt, refs[i], t)).abs());
+        }
+    }
+    let mut pairs = vec![(0.0, 0.0)];
+    pairs.extend(model.iter().zip(&reference).map(|(a, b)| (a.0, b.0)));
+    pairs.push((stop, stop));
+    let mut segments = Vec::new();
+    let mut aligned = [0.0f64; 2];
+    let mut aligned_native = [0.0f64; 2];
+    let mut points = 0;
+    for w in pairs.windows(2) {
+        let ((tm, tr), (tm1, tr1)) = (w[0], w[1]);
+        let shift = tm - tr;
+        let lo = tr + sample;
+        let hi = tr1.min(tm1 - shift) - sample;
+        let mut seg = Segment {
+            from: tr,
+            to: tr1,
+            shift,
+            vca: 0.0,
+            reverse: 0.0,
+            vca_at: tr,
+            reverse_at: tr,
+            points: 0,
+        };
+        // The model's samples, the reference interpolated at their aligned instants.
+        for (k, &at) in times
+            .iter()
+            .enumerate()
+            .take(times.partition_point(|t| *t < hi + shift))
+            .skip(times.partition_point(|t| *t < lo + shift))
+        {
+            let e0 = (vca[k] - interpolate(rt, refs[0], at - shift)).abs();
+            let e1 = (reverse[k] - interpolate(rt, refs[1], at - shift)).abs();
+            if e0 > seg.vca {
+                seg.vca = e0;
+                seg.vca_at = at - shift;
+            }
+            if e1 > seg.reverse {
+                seg.reverse = e1;
+                seg.reverse_at = at - shift;
+            }
+            seg.points += 1;
+        }
+        for (k, &at) in rt
+            .iter()
+            .enumerate()
+            .take(rt.partition_point(|t| *t < hi))
+            .skip(rt.partition_point(|t| *t < lo))
+        {
+            aligned_native[0] =
+                aligned_native[0].max((interpolate(times, vca, at + shift) - refs[0][k]).abs());
+            aligned_native[1] =
+                aligned_native[1].max((interpolate(times, reverse, at + shift) - refs[1][k]).abs());
+        }
+        aligned[0] = aligned[0].max(seg.vca);
+        aligned[1] = aligned[1].max(seg.reverse);
+        points += seg.points;
+        segments.push(seg);
+    }
+    Ok(Comparison {
+        reference,
+        offsets,
+        segments,
+        aligned,
+        aligned_native,
+        absolute,
+        points,
+    })
 }

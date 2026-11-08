@@ -46,7 +46,7 @@ pub struct Output {
 }
 
 /// The isolated timing-network candidate. Construct and change controls off the audio thread.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Timing {
     n: MosP,
     p: MosP,
@@ -274,7 +274,7 @@ impl Timing {
 /// Contour-rate timing solve, with cubic interpolation and explicit event restarts.
 /// A prediction assumes constant gates; an event discards its unused future and restarts
 /// at the interpolated present. This introduces no output delay.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct RateTiming {
     timing: Timing,
     h: f64,
