@@ -1,0 +1,342 @@
+//! EG2's C40 timing network, with IC22's three gate voltages supplied at its boundary.
+//!
+//! This is a cost-first precursor, not a complete HI envelope: the hold latch, Q21, Q22,
+//! C41 and C43 still belong to the caller. It cannot replace EG2 in a voice. IC22's four
+//! conducting channels retain the shared node and the source-dependent square law, using
+//! plugin-kit's MOS equations. Only reverse-biased junction leakage/charge and IC21/IC20's
+//! dynamics are omitted. The sustain wiper's load and movement during decay are retained.
+//!
+//! The four algebraic nodes have a diagonal/2 by 2 Jacobian; no general circuit solver is
+//! introduced. C40 advances by exponential midpoint, exact for a constant affine current.
+//! Every algebraic solve has a counted cap and returns an error at that cap.
+
+use ms20_circuit::{
+    Panel, Trims,
+    circuit::{self, Build},
+    devices,
+    part::{Kind, POT_MIN, Section},
+};
+use plugin_kit_circuit::{dev::MosP, devices::Mos};
+
+const CAP: usize = 32;
+const NODE_TOL: f64 = 1e-10;
+const GMIN: f64 = 1e-12;
+
+/// Voltages at IC22's pins 10, 3 and 6, in volts (not logic flags).
+#[derive(Debug, Clone, Copy)]
+pub struct Gates {
+    pub attack: f64,
+    pub decay: f64,
+    pub hold: f64,
+}
+
+/// Cost and convergence evidence, including failed solves.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Counters {
+    pub solves: u64,
+    pub iterations: u64,
+    pub capped: u64,
+}
+
+/// Ideal buffered timing-network outputs. IC20/IC21 dynamics are not included.
+#[derive(Debug, Clone, Copy)]
+pub struct Output {
+    pub vca: f64,
+    pub reverse: f64,
+}
+
+/// The isolated timing-network candidate. Construct and change controls off the audio thread.
+#[derive(Debug)]
+pub struct Timing {
+    n: MosP,
+    p: MosP,
+    vp: f64,
+    attack_v: f64,
+    attack_r: f64,
+    sustain_v: f64,
+    sustain_r: f64,
+    decay_r: f64,
+    release_r: f64,
+    c: f64,
+    ib: f64,
+    // Attack terminal, shared node, decay source, release sink.
+    x: [f64; 4],
+    env: f64,
+    counters: Counters,
+}
+
+impl Timing {
+    /// All part values and controls come through the same build/trims entry point as the lab.
+    /// EG2 has no trimmer in the current transcription.
+    pub fn new(panel: &Panel, trims: &Trims, build: Build) -> Result<Self, String> {
+        let eg = panel.eg2;
+        if [eg.hold, eg.attack, eg.decay, eg.sustain, eg.release]
+            .iter()
+            .any(|v| !v.is_finite() || !(0.0..=1.0).contains(v))
+        {
+            return Err("invalid EG2 control".into());
+        }
+        let parts = circuit::parts_with(&[Section::Eg2], panel, trims, build)?;
+        let kind = |name: &str| -> Result<&Kind, String> {
+            parts
+                .iter()
+                .find(|p| p.refdes == name)
+                .map(|p| &p.kind)
+                .ok_or_else(|| format!("EG2 has no {name}"))
+        };
+        let value = |name: &str| -> Result<f64, String> {
+            match *kind(name)? {
+                Kind::R(r) | Kind::C(r) | Kind::Ce(r) => Ok(r),
+                Kind::Rheostat { r, pos, .. } => Ok((r * pos).max(POT_MIN)),
+                _ => Err(format!("EG2 {name} is not a scalar part")),
+            }
+        };
+        let vp = circuit::RAILS
+            .iter()
+            .find(|(name, _)| *name == "vp")
+            .ok_or("missing positive rail")?
+            .1;
+        let (pot_r, pot_pos) = match *kind("VR31.SUSTAIN")? {
+            Kind::Pot { r, pos, .. } => (r, pos),
+            _ => return Err("missing sustain pot".into()),
+        };
+        let (top, bottom) = (
+            (pot_r * (1.0 - pot_pos)).max(POT_MIN),
+            (pot_r * pot_pos).max(POT_MIN),
+        );
+        let parallel = |a: f64, b: f64| a * b / (a + b);
+        let r169 = value("R169")?;
+        let r168 = value("R168")?;
+        let top_r = parallel(r169, r168);
+        let top_v = vp * r168 / (r169 + r168);
+        let sustain_load = value("R171")? + value("R172")?;
+        let sustain_bottom = parallel(bottom, sustain_load);
+        let sustain_r = parallel(top_r + top, sustain_bottom);
+        let sustain_v = top_v * sustain_bottom / (top_r + top + sustain_bottom);
+        let (r180, r179) = (value("R180")?, value("R179")?);
+        let m = devices::CMOS
+            .iter()
+            .find(
+                |m| matches!(kind("IC22"), Ok(Kind::Subcircuit { model, .. }) if *model == m.name),
+            )
+            .ok_or("missing IC22 device card")?;
+        let card = |pmos: bool| {
+            MosP::new(&Mos {
+                name: "EG2 timing channel",
+                pmos,
+                vto: if pmos { -m.vto } else { m.vto },
+                beta: m.kp,
+                lambda: m.lambda,
+                is: 1e-14,
+            })
+        };
+        let ib = match kind("IC21")? {
+            Kind::OpAmp(name) => {
+                devices::OPAMPS
+                    .iter()
+                    .find(|m| m.name == *name)
+                    .ok_or("missing IC21 card")?
+                    .ib
+            }
+            _ => return Err("IC21 is not an amplifier".into()),
+        };
+        let attack_v = vp * r179 / (r180 + r179);
+        Ok(Self {
+            n: card(false),
+            p: card(true),
+            vp,
+            attack_v,
+            attack_r: value("VR33")? + parallel(r180, r179),
+            sustain_v,
+            sustain_r,
+            decay_r: value("VR32")? + value("R178")? + sustain_r,
+            release_r: value("VR31.RELEASE")?,
+            c: value("C40")?,
+            ib,
+            x: [attack_v, sustain_v, sustain_v, 0.0],
+            env: 0.0,
+            counters: Counters::default(),
+        })
+    }
+
+    pub fn counters(&self) -> Counters {
+        self.counters
+    }
+
+    /// Evaluate one channel and its partial derivatives in its drain and source voltages.
+    /// Body junctions are evaluated by the shared device but not stamped here (see module scope).
+    fn channel(
+        m: &MosP,
+        pmos: bool,
+        drain: f64,
+        source: f64,
+        gate: f64,
+        bulk: f64,
+    ) -> (f64, f64, f64) {
+        let sign = if pmos { -1.0 } else { 1.0 };
+        let v = [
+            sign * (gate - source),
+            sign * (drain - source),
+            sign * (bulk - source),
+            sign * (bulk - drain),
+        ];
+        let mut i = [0.0; 3];
+        let mut j = [0.0; 12];
+        m.eval(&v, &mut i, &mut j);
+        (sign * i[0], j[1], -j[0] - j[1])
+    }
+
+    /// Capacitor current, its total derivative in C40's voltage, and sustain wiper voltage.
+    fn current(&mut self, env: f64, g: Gates) -> Result<(f64, f64, f64), String> {
+        self.counters.solves += 1;
+        for _ in 0..CAP {
+            self.counters.iterations += 1;
+            let [a, s, d, r] = self.x;
+            let (ip, ip_e, ip_a) = Self::channel(&self.p, true, env, a, g.attack, self.vp);
+            let (ie, ie_e, ie_s) = Self::channel(&self.n, false, env, s, g.attack, 0.0);
+            let (id, id_s, id_d) = Self::channel(&self.n, false, s, d, g.decay, 0.0);
+            let (ir, ir_r, _) = Self::channel(&self.n, false, r, 0.0, g.hold, 0.0);
+            let fa = (a - self.attack_v) / self.attack_r - ip;
+            let fs = id - ie + GMIN * s;
+            let fd = (d - self.sustain_v) / self.decay_r - id + GMIN * d;
+            let fr = ir + (r - env) / self.release_r;
+            let ja = 1.0 / self.attack_r - ip_a;
+            let (jss, jsd, jds, jdd) = (
+                id_s - ie_s + GMIN,
+                id_d,
+                -id_s,
+                1.0 / self.decay_r - id_d + GMIN,
+            );
+            let det = jss * jdd - jsd * jds;
+            let jr = ir_r + 1.0 / self.release_r;
+            let delta = [
+                fa / ja,
+                (jdd * fs - jsd * fd) / det,
+                (jss * fd - jds * fs) / det,
+                fr / jr,
+            ];
+            if !delta.iter().all(|v| v.is_finite()) {
+                return Err("non-finite EG2 algebraic solve".into());
+            }
+            if delta.iter().all(|v| v.abs() <= NODE_TOL) {
+                let da = ip_e / ja;
+                let ds = ie_e * jdd / det;
+                let dr = 1.0 / (self.release_r * jr);
+                // Use the channel side of the release branch: E-r loses digits when the
+                // release pot is at its 0.1 ohm minimum and its switch is off.
+                let slope = -(ip_e + ip_a * da) - (ie_e + ie_s * ds) - ir_r * dr;
+                let current = -ip - ie - ir - self.ib;
+                let wiper = self.sustain_v + (d - self.sustain_v) / self.decay_r * self.sustain_r;
+                return Ok((current, slope, wiper));
+            }
+            for (x, delta) in self.x.iter_mut().zip(delta) {
+                *x -= delta.clamp(-2.0, 2.0);
+            }
+        }
+        self.counters.capped += 1;
+        Err("EG2 algebraic solve stopped at its cap".into())
+    }
+
+    /// Advance a segment with constant gate voltages, for `seconds`. Split at external events.
+    /// No memory allocation or table construction on a successful step.
+    pub fn step(&mut self, gates: Gates, seconds: f64) -> Result<Output, String> {
+        if ![gates.attack, gates.decay, gates.hold, seconds]
+            .iter()
+            .all(|v| v.is_finite())
+            || seconds <= 0.0
+            || seconds > 1.0 / 1000.0
+            || [gates.attack, gates.decay, gates.hold]
+                .iter()
+                .any(|v| !(-1.0..=self.vp + 1.0).contains(v))
+        {
+            return Err("invalid EG2 timing input".into());
+        }
+        let (i, j, _) = self.current(self.env, gates)?;
+        let z = 0.5 * seconds * j / self.c;
+        let phi = if z == 0.0 { 1.0 } else { libm::expm1(z) / z };
+        let mid = self.env + 0.5 * seconds * i / self.c * phi;
+        let (im, jm, _) = self.current(mid, gates)?;
+        let zm = 0.5 * seconds * jm / self.c;
+        let sinhc = if zm == 0.0 { 1.0 } else { libm::sinh(zm) / zm };
+        self.env += seconds * im / self.c * sinhc;
+        let (_, _, sustain) = self.current(self.env, gates)?;
+        if !self.env.is_finite() || !sustain.is_finite() {
+            return Err("non-finite EG2 output".into());
+        }
+        Ok(Output {
+            vca: self.env,
+            reverse: sustain - self.env,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn eliminated_current_derivative_matches_central_differences() {
+        for controls in [0.0, 0.5, 1.0] {
+            let mut p = Panel::default();
+            p.eg2.attack = controls;
+            p.eg2.decay = controls;
+            p.eg2.release = controls;
+            for g in [
+                Gates {
+                    attack: 0.0,
+                    decay: 15.0,
+                    hold: 0.0,
+                },
+                Gates {
+                    attack: 15.0,
+                    decay: 15.0,
+                    hold: 0.0,
+                },
+                Gates {
+                    attack: 15.0,
+                    decay: 0.0,
+                    hold: 15.0,
+                },
+                Gates {
+                    attack: 7.0,
+                    decay: 8.0,
+                    hold: 7.0,
+                },
+            ] {
+                let mut m = Timing::new(&p, &Trims::FACTORY, Build::DRAWING).expect("model");
+                for v in [0.01, 2.0, 5.0, 8.0] {
+                    let (_, j, _) = m.current(v, g).expect("current");
+                    let up = m.current(v + 1e-4, g).expect("up").0;
+                    let down = m.current(v - 1e-4, g).expect("down").0;
+                    let difference = (up - down) / 2e-4;
+                    assert!(
+                        (difference - j).abs() < 2e-9 + 1e-5 * j.abs(),
+                        "controls {controls}, gates {g:?}, env {v}: {j} vs {difference}"
+                    );
+                }
+                assert_eq!(m.counters().capped, 0);
+            }
+        }
+    }
+
+    #[test]
+    fn every_algebraic_iteration_cap_is_counted_and_fails() {
+        let mut m = Timing::new(&Panel::default(), &Trims::FACTORY, Build::DRAWING).expect("model");
+        // Each node moves at most 2 V per iteration. This deliberately invalid warm start
+        // cannot recover in 32 iterations; it must never quietly return an output.
+        m.x = [1e6; 4];
+        assert!(
+            m.current(
+                2.0,
+                Gates {
+                    attack: 15.0,
+                    decay: 15.0,
+                    hold: 15.0
+                }
+            )
+            .is_err()
+        );
+        assert_eq!(m.counters().capped, 1);
+        assert_eq!(m.counters().iterations, CAP as u64);
+    }
+}

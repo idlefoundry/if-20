@@ -8,6 +8,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+libm.workspace = true
 ms20-circuit.workspace = true
 plugin-kit-circuit.workspace = true
 
