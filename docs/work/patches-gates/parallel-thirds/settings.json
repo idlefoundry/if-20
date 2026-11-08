@@ -283,7 +283,7 @@
       "cables": []
     }
   },
-  "deck_sha256": "e1a503f09153c95c732bd9cee0225542fda5bb8c678e067f550b20262c452f2d",
+  "deck_sha256": "315f4233297c79b6b98533d0c36e5edc75934ad20a32d45f375cc96e479cc01c",
   "machine": "omarchy",
   "ngspice": "ngspice-47",
   "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
@@ -308,36 +308,36 @@
     "modulation_vca"
   ],
   "status": "complete",
-  "wall_seconds": 7.357499996,
+  "wall_seconds": 58.336848809,
   "statistics": {
-    "Total elapsed time (seconds)": 7.304,
-    "Number of lines in the deck": 1142.0,
-    "Netlist loading time": 0.00193528,
-    "Subckt and Param expansion time": 0.00331566,
-    "Netlist parsing time": 0.00262869,
+    "Total elapsed time (seconds)": 5.285,
+    "Number of lines in the deck": 1144.0,
+    "Netlist loading time": 0.00125384,
+    "Subckt and Param expansion time": 0.00258831,
+    "Netlist parsing time": 0.00209066,
     "Nominal temperature": 27.0,
     "Operating temperature": 25.0,
-    "Total iterations": 49283.0,
-    "Transient iterations": 47288.0,
-    "Circuit Equations": 651.0,
-    "Circuit original non-zeroes": 2464.0,
-    "Circuit fill-in non-zeroes": 853.0,
+    "Total iterations": 48681.0,
+    "Transient iterations": 46729.0,
+    "Circuit Equations": 655.0,
+    "Circuit original non-zeroes": 2476.0,
+    "Circuit fill-in non-zeroes": 860.0,
     "Circuit total non-zeroes": 0.0,
-    "Transient timepoints": 15620.0,
-    "Accepted timepoints": 14568.0,
-    "Rejected timepoints": 1052.0,
-    "Total analysis time (seconds)": 7.29477,
-    "Matrix load time": 4.71967,
+    "Transient timepoints": 15586.0,
+    "Accepted timepoints": 14536.0,
+    "Rejected timepoints": 1050.0,
+    "Total analysis time (seconds)": 5.27831,
+    "Matrix load time": 3.33967,
     "Matrix synchronize time": 0.0,
-    "Matrix reorder time": 0.00174674,
-    "Matrix factor time": 0.7594,
-    "Matrix solve time": 0.308847,
-    "Transient analysis time": 7.05035,
-    "Transient load time": 4.5325,
+    "Matrix reorder time": 0.00120263,
+    "Matrix factor time": 0.565383,
+    "Matrix solve time": 0.216416,
+    "Transient analysis time": 5.11228,
+    "Transient load time": 3.21254,
     "Transient sync time": 0.0,
-    "Transient factor time": 0.72728,
-    "Transient solve time": 0.295921,
-    "Transient trunc time": 0.286124,
+    "Transient factor time": 0.543639,
+    "Transient solve time": 0.207636,
+    "Transient trunc time": 0.250117,
     "Transient iterations for the last time point": 0.0,
     "AC analysis time": 0.0,
     "AC load time": 0.0,
@@ -347,53 +347,53 @@
   },
   "operating_point": "dynamic gmin stepping",
   "time_steps": {
-    "saved_points": 14568,
-    "saved_steps": 14567,
+    "saved_points": 14536,
+    "saved_steps": 14535,
     "reached_seconds": 0.025,
     "smallest_steps": [
       {
-        "step_seconds": 2.3670283615107035e-10,
-        "at_seconds": 0.005169588486463062
+        "step_seconds": 2.750840284726497e-10,
+        "at_seconds": 0.018452198402301567
       },
       {
-        "step_seconds": 2.4425539629086e-10,
-        "at_seconds": 0.0051695863275656225
+        "step_seconds": 2.826386659438018e-10,
+        "at_seconds": 0.018452198677385595
       },
       {
-        "step_seconds": 2.450031098139016e-10,
-        "at_seconds": 0.005169588723165898
+        "step_seconds": 3.752440094761944e-10,
+        "at_seconds": 0.01845219896002426
       },
       {
-        "step_seconds": 2.522083340783521e-10,
-        "at_seconds": 0.005169588234254728
+        "step_seconds": 3.843927676161485e-10,
+        "at_seconds": 0.005428620767514037
       },
       {
-        "step_seconds": 2.6109231703735913e-10,
-        "at_seconds": 0.005169586571821019
+        "step_seconds": 3.9856703007434824e-10,
+        "at_seconds": 0.0054286265374242325
       },
       {
-        "step_seconds": 2.6255031395500117e-10,
-        "at_seconds": 0.0051695860650153086
+        "step_seconds": 4.2655806144209496e-10,
+        "at_seconds": 0.005428622178679872
       },
       {
-        "step_seconds": 2.6901360566239374e-10,
-        "at_seconds": 0.005169587965241122
+        "step_seconds": 4.275418456767266e-10,
+        "at_seconds": 0.01845219933526827
       },
       {
-        "step_seconds": 2.73981497211917e-10,
-        "at_seconds": 0.005169587691259625
+        "step_seconds": 4.608927493127135e-10,
+        "at_seconds": 0.0054286269359912626
       },
       {
-        "step_seconds": 2.8170777169322925e-10,
-        "at_seconds": 0.005169587120664313
+        "step_seconds": 4.71430481457924e-10,
+        "at_seconds": 0.018452199762810116
       },
       {
-        "step_seconds": 2.8775097755950885e-10,
-        "at_seconds": 0.005169586832913336
+        "step_seconds": 4.823813397336618e-10,
+        "at_seconds": 0.018452200234240598
       }
     ],
     "median_seconds": 1.9999999999998318e-6,
     "maximum_seconds": 2.0000000000002655e-6
   },
-  "hold_capacitor_volts_at_20_ms": 4.194540852967535
+  "hold_capacitor_volts_at_20_ms": 4.194540852967862
 }
