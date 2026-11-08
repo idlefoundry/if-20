@@ -307,3 +307,57 @@ hybrid/integrated description of the event circuit, including its charge memory 
 latch thresholds, or prepared circuit-derived maps with demonstrated error bounds. Merely
 giving this method a 0.3 us slice cannot cover its 1.5 us subtotal or its 12.8 ms burst.
 No new event method, larger slice or reference change was adopted after this stop.
+
+### Dedicated hybrid event model: rejected at cost
+
+The next attempt couples the accepted eight-sample contour to its own Q22/C43 pulse,
+C42/IC23 hold latch and Q21/C41 comparator (`hi/eg2_hybrid.rs`). No shared live engine,
+network stepper, retry or integration substep runs in it. Prepared affine RC cells and
+commutation regions propagate in closed form; bracketed Brent roots locate their events.
+The circuit derivation and approximations are in [eg2-hi.md](eg2-hi.md).
+
+`eg2_hybrid_cost` measured three independently prepared runs per case on omarchy, Ryzen 7
+7800X3D, release with `debug = 1`, nice 19, idle I/O priority, four build jobs and the
+worker's own target directory. The exclusive timing lock was acquired normally and held
+through all fifteen runs. Each run is 394 blocks of 256 frames at 48 kHz, paced to block
+deadlines. No audio device was opened. Preparation, formatting and trace allocation are
+outside the timed blocks; the complete model, source-knot splitting and consumed outputs
+are inside. The ordinary pattern is 100 ms notes every 500 ms, starting at 50 ms; the fast
+case is 1 ms notes every 4 ms. Source ramps last 10 us.
+
+| Controls | Median mean, us/sample | Worst block, us | Worst source-edge block, us |
+|---|---:|---:|---:|
+| Diagnostic B | 0.944305 | 9577.852 | 464.750 |
+| All minimum | 0.988362 | 7114.689 | 476.371 |
+| All middle | 1.126929 | 8336.341 | 8336.341 |
+| All maximum | 1.068292 | 7153.629 | 7153.629 |
+| Fast retriggers, B controls | 0.617160 | 334.991 | 334.991 |
+
+These medians cost 4.11 to 7.51 times the 0.15 us target, or 3.09 to 5.63 times the
+0.2 us reporting ceiling. Mean thread CPU time agrees with wall time: 0.933089 us/sample
+for B and 1.137034 for middle. Every timed block has zero allocations and every solve has
+zero caps. All results, including outliers, are retained.
+
+The worst block is diagnostic B, run 2, zero-based block 198, covering 1.056000 to
+1.061333 s. It includes the internally generated hold/attack start following the 1.05 s
+source edge, although no source knot lies inside it. Its 9.577852 ms wall time contains
+9.524934 ms thread CPU, one context switch, zero allocations, 1,164 internal flow/logic
+events, 1,383 bracketed roots, 9,657 event-root iterations and 465 contour current solves.
+This is a burst of model work, not a first-call table build or scheduler-only delay. It
+exceeds the 1.813333 ms whole-voice worst-block limit by 5.28 times. No retry is involved.
+
+Uptime inside the exclusive lock, before and after:
+
+```text
+18:00:05 up 19 days, 22:07, 10 users, load average: 5.64, 15.47, 15.42
+18:00:41 up 19 days, 22:08, 10 users, load average: 3.52, 13.86, 14.88
+```
+
+The fifteen runs are in `eg2-hi-hybrid-cost-2026-11-08.csv`; first, worst wall, worst CPU
+and worst source-edge blocks are in `eg2-hi-hybrid-blocks-2026-11-08.csv`. Raw traces remain
+at `~/.cache/ms20-rt-eg2-hi/hybrid-cost{,-blocks}.txt` on omarchy. Reproduce with
+`scripts/realtime/bench_eg2_hybrid.sh`. The retained contour cost is unchanged; this rejects
+the event-cell method at this slice. An integrated event-flow/time-coordinate map that
+crosses entire nonlinear transitions without walking every affine cell would need a
+separate derivation and measurement. Its fidelity is unproven. Raising the slice alone
+would still leave the measured worst-block and voltage misses.

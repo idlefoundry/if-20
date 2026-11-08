@@ -119,3 +119,51 @@ The worker therefore stopped before coupling/localising that event circuit or ru
 the individual-control ngspice matrix. The complete HI envelope is **not accepted**.
 The gate-supplied contour-rate comparison certifies only the timing precursor; it is
 not evidence that a complete model's hold or retrigger timing meets the brief.
+
+### HI: EG2's dedicated hybrid candidate, rejected
+
+The accepted C40 contour is now coupled to a dedicated pulse/hold/comparator candidate,
+without the shared transient engine. [eg2-hi.md](eg2-hi.md) derives its thresholds, RC
+flows, commutation regions and charge reduction from `ms20-circuit` data, and distinguishes
+exact local exponentials from the approximated nonlinear network. No part, trim or card
+was changed. Its complete cost fails the slice, so development stopped before the full
+36 s diagnostic and individual-control ngspice matrix. Those are **not certified**.
+
+`ms20_lab::eg2_hi` adds a continuous fine transient of the same EG2 deck and 10 us source
+ramps. An isolated PWL breakpoint source enforces steps no greater than 1 us in verified
+1 ms windows around every source and internal gate edge. This preserves the circuit and
+uses the lab runner. The short B pattern, notes 0.05:0.15 and 0.17:0.27 s, stop 0.4 s,
+has 51,416 native points and nine fine windows. The original bench's 100 us maximum step
+cannot certify an edge; this bench checks its actual returned grid and rejects missing,
+short, non-finite or coarsely sampled vectors and newly exposed unrefined edges.
+
+Corresponding segment starts are translated into alignment, with no stretching or level
+normalisation. Each event's own offset is independently gated at one sample, so offsets
+cannot accumulate unseen. One host sample on each side of a transition is excluded from
+the between-event voltage comparison and covered by the event gate. The largest voltage
+difference on the same absolute time axis is also reported, without gating, as directed.
+
+| Figure, short B fine bench | Found | Guard/acceptance |
+|---|---:|---|
+| Matched event count/types | 12 | Exact sequence and count |
+| Largest individual event offset | 8.193254 us | Each event < 20.833333 us; retained ceiling 8.3 us |
+| Aligned VCA maximum | 3.987231 mV | **Fails 1 mV**; rejection bounded below 4.1 mV |
+| Aligned reverse maximum | 3.783681 mV | **Fails 1 mV**; rejection bounded below 3.9 mV |
+| Absolute-axis VCA maximum | 4.007056 mV | Reported; retained ceiling 4.1 mV |
+| Absolute-axis reverse maximum | 43.112376 mV | Reported; retained ceiling 43.3 mV |
+| Compared native between-event points | 49,014 | At least 49,000 |
+| Capped roots/current solves | 0 | Zero required |
+
+`rejected_hybrid_candidate_bounds_its_fine_edge_shortfall` enforces every event offset,
+the unchanged 1 mV predicate's rejection and these evidence ceilings. It does **not**
+declare 4 mV a passing envelope. `bracket_and_prepare_caps_are_counted_and_fatal` checks
+fatal counted cap paths, and `bracketed_roots_and_charge_curve_match_their_equations`
+checks the local closed solution against its defining equations. The fine-bench tests
+also enforce the missing-tool and vector/grid failure paths.
+
+Evidence on omarchy is `~/.cache/ms20-rt-eg2-hi/hybrid-full-smoke/`, with unchanged/coarse
+and fine ngspice decks/logs/native vectors and the sampled candidate `hybrid.csv`.
+`REQUIRE_NGSPICE=1 cargo test -p ms20 --test eg2_hybrid -- --nocapture` reproduces the
+recorded rejection. The aggregate voltage miss is measured; it has not been isolated to
+one of the stated charge, commutation and latch approximations. No contour was voiced by
+ear and no acceptance tolerance was loosened.
