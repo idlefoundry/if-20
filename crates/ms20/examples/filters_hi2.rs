@@ -72,7 +72,7 @@ fn main() -> Result<(), String> {
             if !(2.0..=60.0).contains(&seconds) {
                 return Err("the duration is 2 to 60 s".into());
             }
-            println!("case,factor,run,blocks,mean_us_a_sample,worst_block_us,on_cpu_us_a_sample,solves,iterations,most,capped");
+            println!("case,factor,run,blocks,mean_us_a_sample,worst_block_us,on_cpu_us_a_sample,worst_block_on_cpu_us,solves,iterations,most,capped");
             let mut capped = 0;
             for (name, p, scale) in [
                 ("default", Panel::default(), 1.0),
@@ -154,15 +154,20 @@ fn cost(
     let cpu0 = on_cpu_ns();
     let blocks = (seconds * RATE / BLOCK as f64).ceil() as usize;
     let (mut total, mut worst) = (Duration::ZERO, Duration::ZERO);
+    let mut worst_cpu = 0u64;
     let mut checksum = 0.0;
     let start = Instant::now();
     for b in 0..blocks {
         fill(&mut input);
         let t = Instant::now();
+        let c0 = on_cpu_ns();
         for &x in &input {
             checksum += black_box(path.process(x));
         }
         let e = t.elapsed();
+        if let (Some(a), Some(b)) = (c0, on_cpu_ns()) {
+            worst_cpu = worst_cpu.max(b - a);
+        }
         total += e;
         worst = worst.max(e);
         let deadline = start + Duration::from_secs_f64((b + 1) as f64 * BLOCK as f64 / RATE);
@@ -178,10 +183,11 @@ fn cost(
         .map(|(b, a)| (b - a) as f64 / 1e3 / (blocks * BLOCK) as f64);
     let c = path.model.total();
     println!(
-        "{name},{factor},{run},{blocks},{:.4},{:.1},{},{},{},{},{}",
+        "{name},{factor},{run},{blocks},{:.4},{:.1},{},{:.1},{},{},{},{}",
         total.as_secs_f64() * 1e6 / (blocks * BLOCK) as f64,
         worst.as_secs_f64() * 1e6,
         cpu.map_or("n/a".into(), |v| format!("{v:.4}")),
+        worst_cpu as f64 / 1e3,
         c.steps - before.steps,
         c.iterations - before.iterations,
         c.most,

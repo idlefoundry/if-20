@@ -43,14 +43,12 @@ pub const TRIMS: Trims = Trims::REFERENCE_2026_11_06;
 /// the outputs; the tolerance study (`newton_tolerance_changes_nothing_measurable`) holds the
 /// outputs to a fully converged solve's.
 pub const TOL: f64 = 1e-5;
-/// Diagnostics: print each Newton iteration.
-pub static TRACE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
 /// Newton's iteration cap a step; reaching it is counted, and every test requires none.
 pub const CAP: usize = 40;
 
 /// The solve's and devices' choices, for the optimisation study (`docs/realtime/cost.md`):
-/// [`Options::DEFAULT`] is the model the fidelity figures were first held to.
+/// [`Options::DEFAULT`] is the measured best that keeps every guarded figure (the start one
+/// oscillation period back added to the model first held to them).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Options {
     /// Q2's and Q3's depletion charges.
@@ -100,7 +98,7 @@ impl Options {
         chord: 0.0,
         current_guess: false,
         current_limit: false,
-        period: false,
+        period: true,
     };
 
     /// [`Options::DEFAULT`] with `MS20_HI_OPTIONS` (`charges=table,start=parabola,limit=0.5,
@@ -761,17 +759,6 @@ impl Devices<2> for VcaDevices {
 /// constant first), `O` outputs.
 #[derive(Debug, Clone)]
 pub struct Block<const S: usize, const P: usize, const U: usize, const O: usize> {
-    /// The reduced equations, each stored by columns (`at[j][i]` is row `i`, column `j`), so
-    /// their products run down a column at a time and the compiler vectorises them.
-    apt: [[f64; P]; S],
-    bpt: [[f64; P]; U],
-    kt: [[f64; P]; P],
-    phit: [[f64; S]; S],
-    gamt: [[f64; S]; U],
-    psit: [[f64; S]; P],
-    aot: [[f64; O]; S],
-    bot: [[f64; O]; U],
-    kot: [[f64; O]; P],
     ap: [[f64; S]; P],
     bp: [[f64; U]; P],
     k: [[f64; P]; P],
@@ -827,30 +814,7 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
         let bc: [[f64; U]; S] = rows(&r.bc);
         let kc: [[f64; P]; S] = rows(&r.kc);
         assert_eq!(r.gcap.len(), S);
-        fn t<const R: usize, const C: usize>(m: &[[f64; C]; R]) -> [[f64; R]; C] {
-            std::array::from_fn(|j| std::array::from_fn(|i| m[i][j]))
-        }
-        let (ap, bp, k): ([[f64; S]; P], [[f64; U]; P], [[f64; P]; P]) =
-            (rows(&r.ap), rows(&r.bp), rows(&r.k));
-        let phi: [[f64; S]; S] = std::array::from_fn(|i| {
-            std::array::from_fn(|j| 2.0 * r.gcap[i] * ac[i][j] - if i == j { 1.0 } else { 0.0 })
-        });
-        let gam: [[f64; U]; S] =
-            std::array::from_fn(|i| std::array::from_fn(|j| 2.0 * r.gcap[i] * bc[i][j]));
-        let psi: [[f64; P]; S] =
-            std::array::from_fn(|i| std::array::from_fn(|j| 2.0 * r.gcap[i] * kc[i][j]));
-        let (ao, bo, ko): ([[f64; S]; O], [[f64; U]; O], [[f64; P]; O]) =
-            (rows(&r.ao), rows(&r.bo), rows(&r.ko));
         Block {
-            apt: t(&ap),
-            bpt: t(&bp),
-            kt: t(&k),
-            phit: t(&phi),
-            gamt: t(&gam),
-            psit: t(&psi),
-            aot: t(&ao),
-            bot: t(&bo),
-            kot: t(&ko),
             ap: rows(&r.ap),
             bp: rows(&r.bp),
             k: rows(&r.k),
@@ -980,11 +944,15 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
     #[inline]
     pub fn step<D: Devices<P>>(&mut self, d: &mut D, u: &[f64; U], n: &mut Counters) -> [f64; O] {
         let mut p0 = [0.0; P];
-        for j in 0..S {
-            axpy(&mut p0, &self.apt[j], self.h[j]);
-        }
-        for j in 0..U {
-            axpy(&mut p0, &self.bpt[j], u[j]);
+        for i in 0..P {
+            let mut s = 0.0;
+            for j in 0..S {
+                s += self.ap[i][j] * self.h[j];
+            }
+            for j in 0..U {
+                s += self.bp[i][j] * u[j];
+            }
+            p0[i] = s;
         }
         // The first guess: the last solution, or the line or parabola through the last ones,
         // whichever guessed best at the step before (a filter oscillating at a few samples a
@@ -1002,25 +970,29 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
         loop {
             d.eval(&p, &mut y, &mut f);
             it += 1;
-            let mut r: [f64; P] = std::array::from_fn(|i| p[i] - p0[i]);
-            for l in 0..P {
-                axpy(&mut r, &self.kt[l], -y[l]);
+            let mut r = [0.0; P];
+            for i in 0..P {
+                let mut s = p[i] - p0[i];
+                for l in 0..P {
+                    s -= self.k[i][l] * y[l];
+                }
+                r[i] = s;
             }
             let moved = (0..P).fold(0.0f64, |m, i| m.max((p[i] - self.p_lu[i]).abs()));
             if !(self.have_lu && moved < self.chord) {
-                // `I - K dy/dp`, each column through its device's block alone, built by
-                // columns and turned to rows for the factorisation.
-                let mut cols = [[0.0; P]; P];
-                for &(at, n) in D::BLOCKS {
-                    for j in at..at + n {
-                        cols[j][j] = 1.0;
-                        for l in at..at + n {
-                            axpy(&mut cols[j], &self.kt[l], -f[l][j]);
+                // `I - K dy/dp`, each column through its device's block alone.
+                let mut jm = [[0.0; P]; P];
+                for i in 0..P {
+                    for &(at, n) in D::BLOCKS {
+                        for j in at..at + n {
+                            let mut s = if i == j { 1.0 } else { 0.0 };
+                            for l in at..at + n {
+                                s -= self.k[i][l] * f[l][j];
+                            }
+                            jm[i][j] = s;
                         }
                     }
                 }
-                let mut jm: [[f64; P]; P] =
-                    std::array::from_fn(|i| std::array::from_fn(|j| cols[j][i]));
                 factor(&mut jm, &mut self.piv);
                 self.lu = jm;
                 self.p_lu = p;
@@ -1028,17 +1000,6 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
             }
             back(&self.lu, &self.piv, &mut r);
             let big = r.iter().fold(0.0f64, |m, v| m.max(v.abs()));
-            if TRACE.load(std::sync::atomic::Ordering::Relaxed) {
-                eprintln!(
-                    "P{P} it {it} big {big:.3e} r {:.2e} {:.2e} {:.2e} {:.2e} {:.2e} p {:.4?}",
-                    r[0],
-                    r[1 % P],
-                    r[2 % P],
-                    r[(P - 2) % P],
-                    r[P - 1],
-                    p
-                );
-            }
             if big > self.limit {
                 let s = self.limit / big;
                 r.iter_mut().for_each(|v| *v *= s);
@@ -1072,18 +1033,32 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
         n.iterations += it as u64;
         n.most = n.most.max(it);
         let mut o = [0.0; O];
+        for (i, o) in o.iter_mut().enumerate() {
+            let mut s = 0.0;
+            for j in 0..S {
+                s += self.ao[i][j] * self.h[j];
+            }
+            for j in 0..U {
+                s += self.bo[i][j] * u[j];
+            }
+            for j in 0..P {
+                s += self.ko[i][j] * y[j];
+            }
+            *o = s;
+        }
         let mut h = [0.0; S];
-        for j in 0..S {
-            axpy(&mut o, &self.aot[j], self.h[j]);
-            axpy(&mut h, &self.phit[j], self.h[j]);
-        }
-        for j in 0..U {
-            axpy(&mut o, &self.bot[j], u[j]);
-            axpy(&mut h, &self.gamt[j], u[j]);
-        }
-        for j in 0..P {
-            axpy(&mut o, &self.kot[j], y[j]);
-            axpy(&mut h, &self.psit[j], y[j]);
+        for (i, h) in h.iter_mut().enumerate() {
+            let mut s = 0.0;
+            for j in 0..S {
+                s += self.phi[i][j] * self.h[j];
+            }
+            for j in 0..U {
+                s += self.gam[i][j] * u[j];
+            }
+            for j in 0..P {
+                s += self.psi[i][j] * y[j];
+            }
+            *h = s;
         }
         self.h_prev = self.h;
         self.h = h;
@@ -1230,14 +1205,6 @@ pub fn response(sys: &(Mat, Vec<f64>, Vec<f64>, f64), w: f64) -> (f64, f64) {
         im += c[i] * x[n + i];
     }
     (re, im)
-}
-
-/// `y += a x`, element by element (the compiler vectorises it).
-#[inline(always)]
-fn axpy<const N: usize>(y: &mut [f64; N], a: &[f64; N], x: f64) {
-    for i in 0..N {
-        y[i] += a[i] * x;
-    }
 }
 
 /// Factorises `a` in place (LU, partial pivoting), its row order in `piv`.
