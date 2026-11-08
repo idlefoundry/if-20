@@ -1,0 +1,54 @@
+{
+  "kind": "HI REV 1 filters and VCA from their own equations beside ngspice 47; a listening derivative",
+  "machine": "omarchy",
+  "model_commit": "13411bb",
+  "ngspice": "ngspice-47",
+  "sample_rate_hz": 48000,
+  "bits": 16,
+  "cases": [
+    {
+      "name": "lp7-peak7",
+      "window_s": [
+        0.25,
+        0.44242499754658127
+      ],
+      "looped_to_3_s": true,
+      "shared_gain": 1.7386341822920077,
+      "files": [
+        {
+          "name": "lp7-peak7-model.wav",
+          "sha256": "276fb621d4ebcd59c636ec8c065c32e6d46b5b8a4739cdec323359e13bbf9154",
+          "source_sha256": "0a2f00066d9aeba4a2f84e35d3ea959ea375747aa4a764846d2185f65d2470a8"
+        },
+        {
+          "name": "lp7-peak7-ngspice.wav",
+          "sha256": "fc0e2c41aea2088a60875847100179f84a2d6d57b52ab7582713547ac71ce2a6",
+          "source_sha256": "dfead31c29916cd362424c580267ad1998480e51389716558ecaca7c939bc8ec"
+        }
+      ],
+      "difference_db_under_signal": -36.858421134560594
+    },
+    {
+      "name": "eg2-sweep",
+      "window_s": [
+        0.05,
+        0.35
+      ],
+      "looped_to_3_s": false,
+      "shared_gain": 1.5367535706433753,
+      "files": [
+        {
+          "name": "eg2-sweep-model.wav",
+          "sha256": "0cc97e38cec85a42a804ad05564c457de6c91fa11dcaa06c285df35fc5e67500",
+          "source_sha256": "b9b3780be25486ee6936e4c8142eac3c396619878cecba144c86b972903d06dd"
+        },
+        {
+          "name": "eg2-sweep-ngspice.wav",
+          "sha256": "4d3badf8c19aa21dd3081852bf2ecb07c87feec329da8343c022423f2778af61",
+          "source_sha256": "2364d49ee5f2d97f1a336533dcfe3e57c3f0b5b7268ab8a1f0b4fbf699484735"
+        }
+      ],
+      "difference_db_under_signal": -35.44176461924205
+    }
+  ]
+}
