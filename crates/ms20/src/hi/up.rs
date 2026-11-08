@@ -15,6 +15,8 @@ pub struct Up2 {
     /// The input, twice over (the last `len` inputs contiguous at `at`).
     x: Vec<f64>,
     at: usize,
+    /// The even phase's one non-zero tap, when it has only one (a half-band filter).
+    centre: (usize, bool),
 }
 
 impl Default for Up2 {
@@ -53,7 +55,9 @@ impl Up2 {
         };
         let (even, odd) = (phase(0), phase(1));
         let len = even.len().max(odd.len());
+        let nonzero: Vec<usize> = (0..even.len()).filter(|&i| even[i] != 0.0).collect();
         Up2 {
+            centre: (nonzero.first().copied().unwrap_or(0), nonzero.len() == 1),
             even,
             odd,
             x: vec![0.0; 2 * len],
@@ -78,16 +82,18 @@ impl Up2 {
         self.at = (self.at + 1) % len;
         self.x[self.at] = v;
         self.x[self.at + len] = v;
-        // The newest input at `at + len`, going back.
-        let newest = self.at + len;
-        let dot = |taps: &[f64]| -> f64 {
-            taps.iter()
-                .enumerate()
-                .filter(|(_, t)| **t != 0.0)
-                .map(|(k, t)| t * self.x[newest - k])
-                .sum()
+        // The newest input at `at + len`, the oldest at `at + 1`: each phase's taps reversed
+        // against the contiguous history.
+        let x = &self.x[self.at + 1..self.at + len + 1];
+        let dot =
+            |taps: &[f64]| -> f64 { taps.iter().zip(x.iter().rev()).map(|(t, x)| t * x).sum() };
+        // The even phase of a half-band filter is its centre tap alone.
+        let even = if self.centre.1 {
+            self.even[self.centre.0] * x[len - 1 - self.centre.0]
+        } else {
+            dot(&self.even)
         };
-        (dot(&self.even), dot(&self.odd))
+        (even, dot(&self.odd))
     }
 }
 

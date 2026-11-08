@@ -72,7 +72,7 @@ fn main() -> Result<(), String> {
             if !(2.0..=60.0).contains(&seconds) {
                 return Err("the duration is 2 to 60 s".into());
             }
-            println!("case,factor,run,blocks,mean_us_a_sample,worst_block_us,solves,iterations,most,capped");
+            println!("case,factor,run,blocks,mean_us_a_sample,worst_block_us,on_cpu_us_a_sample,solves,iterations,most,capped");
             let mut capped = 0;
             for (name, p, scale) in [
                 ("default", Panel::default(), 1.0),
@@ -114,6 +114,17 @@ fn main() -> Result<(), String> {
     }
 }
 
+/// The thread's time on a CPU, ns (Linux's `/proc/thread-self/schedstat`; it includes the
+/// paced sleeps' wake-ups, not the time the thread waited to run).
+fn on_cpu_ns() -> Option<u64> {
+    std::fs::read_to_string("/proc/thread-self/schedstat")
+        .ok()?
+        .split_whitespace()
+        .next()?
+        .parse()
+        .ok()
+}
+
 fn cost(
     name: &str,
     run: usize,
@@ -140,6 +151,7 @@ fn cost(
         }
     }
     let before = path.model.total();
+    let cpu0 = on_cpu_ns();
     let blocks = (seconds * RATE / BLOCK as f64).ceil() as usize;
     let (mut total, mut worst) = (Duration::ZERO, Duration::ZERO);
     let mut checksum = 0.0;
@@ -161,11 +173,15 @@ fn cost(
     if !checksum.is_finite() {
         return Err("non-finite output".into());
     }
+    let cpu = on_cpu_ns()
+        .zip(cpu0)
+        .map(|(b, a)| (b - a) as f64 / 1e3 / (blocks * BLOCK) as f64);
     let c = path.model.total();
     println!(
-        "{name},{factor},{run},{blocks},{:.4},{:.1},{},{},{},{}",
+        "{name},{factor},{run},{blocks},{:.4},{:.1},{},{},{},{},{}",
         total.as_secs_f64() * 1e6 / (blocks * BLOCK) as f64,
         worst.as_secs_f64() * 1e6,
+        cpu.map_or("n/a".into(), |v| format!("{v:.4}")),
         c.steps - before.steps,
         c.iterations - before.iterations,
         c.most,
