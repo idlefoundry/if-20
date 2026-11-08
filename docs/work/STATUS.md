@@ -41,8 +41,11 @@ budget of about 2.7 to 3.7 us a 48 kHz sample).
 
 | Task | Branch | Slice | State |
 |---|---|---|---|
-| rt-filter-hi (`docs/work/rt-filter-hi.md`) | `w/rt-filter-hi` | 1.2 us a sample, REV 1 filters and VCA | Started 2026-11-08, T3 task `node:delegated-task:command%3Amcp%3A4deb3f92-69c5-4457-aa0d-b92048f91899%3Adelegate-task%3Abe23e769-348e-43ff-b5ec-b8c70d50dead` |
-| rt-eg2-hi (`docs/work/rt-eg2-hi.md`) | `w/rt-eg2-hi` | 0.15 us a sample, EG2 | Started 2026-11-08, T3 task `node:delegated-task:command%3Amcp%3A4deb3f92-69c5-4457-aa0d-b92048f91899%3Adelegate-task%3Ab566e2b7-9994-46fe-ace0-929e35634e6a` |
+| rt-filter-hi (`docs/work/rt-filter-hi.md`) | `w/rt-filter-hi` | 1.2 us a sample, REV 1 filters and VCA | Done, rejected at the slice (D109): the shared engine reduced costs 7.4 to 8.4 us; harmonics within 0.036 dB; capped at both PEAKs 10. Pushed. |
+| rt-filter-hi-2 (`docs/work/rt-filter-hi-2.md`) | `w/rt-filter-hi-2` | 1.2 us a sample | Started 2026-11-08 (Claude Opus 5.5): the Korg35s from their own equations. T3 task `node:delegated-task:command%3Amcp%3A4deb3f92-69c5-4457-aa0d-b92048f91899%3Adelegate-task%3A456a6d59-2686-4b7f-90b5-94cd8b5aa348` |
+| rt-eg2-hi (`docs/work/rt-eg2-hi.md`) | `w/rt-eg2-hi` | 0.15 us a sample, EG2 | First pass stopped at the slice: a per-sample four-node solve costs 0.35 to 0.53 us; `eg2_vca` within 0.99 mV of ngspice over 36 s; a 2.5 ms worst block unexplained. Resumed 2026-11-08 by the lead: solve at the contour's own rate with events located within a sample (as the CA-72), explain the worst block; finish if 0.3 us or under |
+
+Done (on `main`, merged here 2026-11-08): patch-gates (`docs/work/patch-gates.md`), all fourteen manual patch gates complete on the current reference; the three patch tests pass again on `main` and here, so workers no longer skip them; T3 task `node:delegated-task:command%3Amcp%3A4deb3f92-69c5-4457-aa0d-b92048f91899%3Adelegate-task%3A1c775891-b5ba-48aa-a189-512f3a2c3fd5`.
 
 Next, once both report: the remaining blocks' HI models (keyboard and portamento, the VCOs with
 the ring and mixer, the MG, EG1, noise, REV 2's filters), the voice as their sum, the scenarios,

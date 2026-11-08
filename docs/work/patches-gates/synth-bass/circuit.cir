@@ -6,8 +6,8 @@ MS-20 typed connected plain voice
 .model Q2SC1583 NPN (IS=8.8e-14 BF=5.7e2 BR=5e0 VAF=1.1e2 IKF=1e-1 RB=1e2 RE=5e-1 RC=5e0 CJE=8e-12 VJE=7.5e-1 MJE=3.3e-1 CJC=5.2e-12 VJC=7.5e-1 MJC=3.3e-1 TF=8e-10 TR=6e-8 TNOM=25)
 .model Q2SC1685S NPN (IS=1e-14 BF=3.4e2 BR=4e0 VAF=1e2 IKF=4e-1 RB=2e2 RE=3e-1 RC=1e0 CJE=6e-12 VJE=7.5e-1 MJE=3.3e-1 CJC=8.428e-12 VJC=7.5e-1 MJC=3.3e-1 TF=3e-10 TR=1e-8 TNOM=25)
 .model Q2SA564S PNP (IS=1e-14 BF=3.6e2 BR=4e0 VAF=8e1 IKF=4e-1 RB=2e2 RE=3e-1 RC=1e0 CJE=6e-12 VJE=7.5e-1 MJE=3.3e-1 CJC=8.428e-12 VJC=7.5e-1 MJC=3.3e-1 TF=4e-10 TR=1e-8 TNOM=25)
-.model Q2SC1623 NPN (IS=1e-14 BF=2e2 BR=4e0 VAF=1e2 IKF=4e-1 RB=2e2 RE=3e-1 RC=1e0 CJE=6e-12 VJE=7.5e-1 MJE=3.3e-1 CJC=4e-12 VJC=7.5e-1 MJC=3.3e-1 TF=3e-10 TR=1e-8 TNOM=25)
-.model Q2SA812 PNP (IS=1e-14 BF=1.5e2 BR=4e0 VAF=8e1 IKF=4e-1 RB=2e2 RE=3e-1 RC=1e0 CJE=6e-12 VJE=7.5e-1 MJE=3.3e-1 CJC=4e-12 VJC=7.5e-1 MJC=3.3e-1 TF=4e-10 TR=1e-8 TNOM=25)
+.model Q2SC1623 NPN (IS=3.07e-14 BF=1.8e2 BR=4e0 VAF=4.4e1 IKF=3e-1 RB=7.5e0 RE=3e-1 RC=7.3e-1 CJE=2.1e-11 VJE=7.5e-1 MJE=3.3e-1 CJC=6.2e-12 VJC=7.5e-1 MJC=3.3e-1 TF=5.4e-10 TR=1e-8 TNOM=25)
+.model Q2SA812 PNP (IS=2.92e-14 BF=1.7e2 BR=4e0 VAF=2.97e1 IKF=2e-1 RB=7.5e0 RE=3e-1 RC=1e0 CJE=6e-12 VJE=7.5e-1 MJE=3.3e-1 CJC=1.083592058e-11 VJC=7.5e-1 MJC=3.3e-1 TF=8.4e-10 TR=1e-8 TNOM=25)
 .model Q2SC644R NPN (IS=1e-14 BF=2e2 BR=4e0 VAF=1e2 IKF=4e-1 RB=2e2 RE=3e-1 RC=1e0 CJE=6e-12 VJE=7.5e-1 MJE=3.3e-1 CJC=4e-12 VJC=7.5e-1 MJC=3.3e-1 TF=3e-10 TR=1e-8 TNOM=25)
 .model D1S1555 D (IS=2e-9 N=1.8e0 RS=1e0 CJO=4e-12 TT=5e-9 TNOM=25)
 .model DLED D (IS=1e-12 N=2.5e0 RS=1e1 CJO=5e-12 TT=0e0 TNOM=25 BV=5e0 IBV=1e-5)
@@ -35,7 +35,7 @@ Ranchor out common 1e12
 .ends REG7915
 .model J2SK30AO NJF (VTO=-1e0 BETA=8.837e-4 LAMBDA=1e-2 CGS=1.8313267e-12 CGD=6.3686733e-12 PB=2e0 IS=1e-14 RD=1e0 RS=1e0 TNOM=25)
 .model J2SK30AGR NJF (VTO=-2.21e0 BETA=8.58e-4 LAMBDA=1e-2 CGS=1.8313267e-12 CGD=6.3686733e-12 PB=2e0 IS=1e-14 RD=1e0 RS=1e0 TNOM=25)
-.model J2SK94 NJF (VTO=-4.2e-1 BETA=1.35e-2 LAMBDA=5e-3 CGS=1.0907612e-11 CGD=8.6622168e-12 PB=1e0 IS=1e-14 TNOM=25)
+.model J2SK94 NJF (VTO=-4.2e-1 BETA=1.35e-2 LAMBDA=5e-3 CGS=1.111283566e-11 CGD=8.27463514e-12 PB=1e0 IS=1e-14 RD=1e0 RS=1e0 TNOM=25)
 .subckt OA4558 p n out vp vn
 Ibp p vn -6e-8
 Ibn n vn -6e-8
@@ -114,24 +114,25 @@ Mp2 p1 g2 p2 vp CD4007_P w=1u l=1u
 Mn2 p5 g2 p4 vn CD4007_N w=1u l=1u
 Mp3 p12 g3 p11 vp CD4007_P w=1u l=1u
 Mn3 p12 g3 p9 vn CD4007_N w=1u l=1u
-Dp1hi p1 vp CD4007_PROTECT
-Dp1lo vn p1 CD4007_PROTECT
-Dp2hi p2 vp CD4007_PROTECT
-Dp2lo vn p2 CD4007_PROTECT
-Dp4hi p4 vp CD4007_PROTECT
-Dp4lo vn p4 CD4007_PROTECT
-Dp5hi p5 vp CD4007_PROTECT
-Dp5lo vn p5 CD4007_PROTECT
-Dp8hi p8 vp CD4007_PROTECT
-Dp8lo vn p8 CD4007_PROTECT
-Dp9hi p9 vp CD4007_PROTECT
-Dp9lo vn p9 CD4007_PROTECT
-Dp11hi p11 vp CD4007_PROTECT
-Dp11lo vn p11 CD4007_PROTECT
-Dp12hi p12 vp CD4007_PROTECT
-Dp12lo vn p12 CD4007_PROTECT
-Dp13hi p13 vp CD4007_PROTECT
-Dp13lo vn p13 CD4007_PROTECT
+.model CD4007_JUNCTION D (IS=1e-14 N=1 RS=10 CJO=2.5e-12 TNOM=25)
+Dp1hi p1 vp CD4007_JUNCTION
+Dp1lo vn p1 CD4007_JUNCTION
+Dp2hi p2 vp CD4007_JUNCTION
+Dp2lo vn p2 CD4007_JUNCTION
+Dp4hi p4 vp CD4007_JUNCTION
+Dp4lo vn p4 CD4007_JUNCTION
+Dp5hi p5 vp CD4007_JUNCTION
+Dp5lo vn p5 CD4007_JUNCTION
+Dp8hi p8 vp CD4007_JUNCTION
+Dp8lo vn p8 CD4007_JUNCTION
+Dp9hi p9 vp CD4007_JUNCTION
+Dp9lo vn p9 CD4007_JUNCTION
+Dp11hi p11 vp CD4007_JUNCTION
+Dp11lo vn p11 CD4007_JUNCTION
+Dp12hi p12 vp CD4007_JUNCTION
+Dp12lo vn p12 CD4007_JUNCTION
+Dp13hi p13 vp CD4007_JUNCTION
+Dp13lo vn p13 CD4007_JUNCTION
 .ends CD4007
 .model CD4011_N NMOS (LEVEL=1 VTO=1.5e0 KP=3.6e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
 .model CD4011_N2 NMOS (LEVEL=1 VTO=1.5e0 KP=7.2e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
@@ -275,8 +276,8 @@ c_keyboard_c7 keyboard_key_hold_gate 0 1e-10 $ C7
 j_keyboard_j23 keyboard_key_channel keyboard_key_hold_gate keyboard_key_storage J2SK30AGR $ J23
 x_keyboard_ic5 keyboard_key_storage keyboard_key_buffered keyboard_key_buffered vp vn keyboard_key_null1 keyboard_key_null5 CA3140_NULL $ IC5
 c_keyboard_c6 keyboard_key_storage 0 2.2e-7 $ C6
-r_keyboard_vr3u keyboard_key_null1 keyboard_key_null_wiper 5.67244021659294e3 $ VR3
-r_keyboard_vr3l keyboard_key_null_wiper keyboard_key_null5 4.32755978340706e3 $ VR3
+r_keyboard_vr3u keyboard_key_null1 keyboard_key_null_wiper 5.1726665927350405e3 $ VR3
+r_keyboard_vr3l keyboard_key_null_wiper keyboard_key_null5 4.8273334072649595e3 $ VR3
 r_keyboard_r32 keyboard_key_null_wiper vn 1e3 $ R32
 r_keyboard_r46 keyboard_key_buffered keyboard_cv 1e2 $ R46
 r_keyboard_r141 keyboard_keyboard_bus keyboard_key_detect_minus 1e5 $ R141
@@ -326,8 +327,8 @@ r_vco1_r23 vco1_ladder4 vco1_ladder5 1e5 $ R23
 r_vco1_r22 vco1_ladder5 vco1_ladder6 1e5 $ R22
 r_vco1_r21 vco1_ladder6 vco1_ladder7 1e5 $ R21
 r_vco1_r20 vco1_ladder7 vco1_sum 1e5 $ R20
-r_vco1_vr2u vco1_null1 vco1_null_wiper 8.085706024335626e3 $ VR2
-r_vco1_vr2l vco1_null_wiper vco1_null5 1.9142939756643734e3 $ VR2
+r_vco1_vr2u vco1_null1 vco1_null_wiper 9.65767578500032e3 $ VR2
+r_vco1_vr2l vco1_null_wiper vco1_null5 3.4232421499968126e2 $ VR2
 r_vco1_r29 vco1_null_wiper vn 2.2e3 $ R29
 r_vco1_r203 vp vco1_small_reference 2.2e5 $ R203
 r_vco1_r201 vco1_small_reference 0 1e3 $ R201
@@ -338,8 +339,8 @@ q_vco1_q6_b vco1_sink_source vco1_pitch_control vco1_common Q2SC1583 $ Q6.b
 d_vco1_d5 vco1_common 0 D1S1555 $ D5
 r_vco1_r28 vco1_log_output vco1_common 1e4 $ R28
 c_vco1_c5 vco1_sum vco1_log_output 1e-10 $ C5
-r_vco1_vr1u vp vco1_pitch_trim_wiper 8.306245016233056e4 $ VR1
-r_vco1_vr1l vco1_pitch_trim_wiper vn 1.693754983766945e4 $ VR1
+r_vco1_vr1u vp vco1_pitch_trim_wiper 8.382232766372644e4 $ VR1
+r_vco1_vr1l vco1_pitch_trim_wiper vn 1.6177672336273563e4 $ VR1
 r_vco1_r19 vco1_pitch_trim_wiper vco1_pitch_control 4.7e5 $ R19
 r_vco1_r18 vco1_pitch_control 0 1e2 $ R18
 j_vco1_q5 vco1_sink_drain 0 vco1_sink_source J2SK30AO $ Q5
@@ -383,8 +384,8 @@ r_vco2_r48 vco2_ladder4 vco2_ladder5 1e5 $ R48
 r_vco2_r49 vco2_ladder5 vco2_ladder6 1e5 $ R49
 r_vco2_r50 vco2_ladder6 vco2_ladder7 1e5 $ R50
 r_vco2_r51 vco2_ladder7 vco2_sum 1e5 $ R51
-r_vco2_vr5u vco2_null1 vco2_null_wiper 7.778343645726607e3 $ VR5
-r_vco2_vr5l vco2_null_wiper vco2_null5 2.221656354273393e3 $ VR5
+r_vco2_vr5u vco2_null1 vco2_null_wiper 9.146459378938715e3 $ VR5
+r_vco2_vr5l vco2_null_wiper vco2_null5 8.53540621061285e2 $ VR5
 r_vco2_r42 vco2_null_wiper vn 2.2e3 $ R42
 r_vco2_r205 vp vco2_small_reference 2.2e5 $ R205
 r_vco2_r204 vco2_small_reference 0 1e3 $ R204
@@ -395,8 +396,8 @@ q_vco2_q7_b vco2_sink_source vco2_pitch_control vco2_common Q2SC1583 $ Q7.b
 d_vco2_d6 vco2_common 0 D1S1555 $ D6
 r_vco2_r45 vco2_log_output vco2_common 1e4 $ R45
 c_vco2_c8 vco2_sum vco2_log_output 1e-10 $ C8
-r_vco2_vr6u vp vco2_pitch_trim_wiper 9.37454046364441e4 $ VR6
-r_vco2_vr6l vco2_pitch_trim_wiper vn 6.254595363555897e3 $ VR6
+r_vco2_vr6u vp vco2_pitch_trim_wiper 9.540686109286602e4 $ VR6
+r_vco2_vr6l vco2_pitch_trim_wiper vn 4.593138907133976e3 $ VR6
 r_vco2_r56 vco2_pitch_trim_wiper vco2_pitch_control 4.7e5 $ R56
 r_vco2_r47 vco2_pitch_control 0 1e2 $ R47
 r_vco2_vr2_pitchu vp vco2_interval_wiper 5e4 $ VR2.PITCH

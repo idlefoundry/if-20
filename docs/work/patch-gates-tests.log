@@ -1,0 +1,35 @@
+Date: 2026-11-08. Machine: omarchy. Baseline: c3cd57b. Branch: w/patch-gates.
+Command: REQUIRE_NGSPICE=1 cargo test -p ms20-lab --test patches
+Scheduling: nice 19, ionice -c3. CARGO_BUILD_JOBS=4 for Cargo commands.
+CARGO_TARGET_DIR=/home/idlewile/.cache/ms20-target-patch-gates; CARGO_NET_OFFLINE=true.
+MS20_PATCH_CACHE=/home/idlewile/.cache/ms20-patch-gates-native-c889e0ad for tests.
+Exit status: 0.
+
+   Compiling libc v0.2.190
+   Compiling linux-raw-sys v0.12.1
+   Compiling bitflags v2.13.2
+   Compiling once_cell v1.21.4
+   Compiling fastrand v2.5.0
+   Compiling ms20-lab v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-c889e0ad/crates/ms20-lab)
+   Compiling rustix v1.1.5
+   Compiling getrandom v0.4.3
+   Compiling tempfile v3.27.0
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.28s
+     Running tests/patches.rs (/home/idlewile/.cache/ms20-target-patch-gates/debug/deps/patches-164251c7c03adc29)
+
+running 12 tests
+test cables_reject_two_plugs_in_a_jack_self_connections_and_excluded_phones ... ok
+test jack_document_matches_inventory ... ok
+test reference_plan_covers_controls_selectors_manual_patches_keyboard_and_button ... ok
+test manual_patch_data_preserve_drawn_numbers_ranges_cables_and_generic_audio_law ... ok
+test all_35_jacks_and_exactly_nine_drawn_normals_match_typed_nets ... ok
+test unswitched_jacks_keep_their_permanent_connections_and_no_normal_is_invented ... ok
+test cables_select_only_reachable_modules_and_noise_selector_is_a_signal_connection ... ok
+test patch_gate_rejects_nan_short_missing_auxiliary_and_missing_tools ... ok
+test inserting_either_cable_end_opens_exactly_its_drawn_normal ... ok
+test retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs ... ok
+test cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool ... ok
+test every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.69s
+
