@@ -561,9 +561,31 @@ where 1e-15 stopped and moves the period 0.001 cent).
 **Shortfalls.** Portamento's time constant: -45.3 % at portamento 0, +3.8, +7.8 and +13.0 % at
 0.3, 0.6 and 1 (`portamento`, ceilings a little above): J23's gate network (R31 and C7) and the
 hold logic are not modelled; at 0 they set the glide, above it J23's gate junction conducts
-through R31 beside VR10. The whole section's residual is two effects of about 0.2 cent that
-cancel: with an ideal current at the cascode's source, VCO 2's whole section without its
-converter runs 0.208 cent short of the full core's map at steady state (the buffer's real load,
-C12 and the shapers, not in the core's network), so the converter in circuit lengthens it by about
-0.24 cent against its DC table (mechanism not identified). Not built: the trigger, the hold after
-release, the waveshapers and PW.
+through R31 beside VR10. ~~The whole section's residual is two effects of about 0.2 cent that
+cancel~~ (corrected below, third part: that split came from a deck with a floating node).
+Not built: the trigger, the hold after release, the waveshapers and PW.
+
+## Third part, 2026-11-09 (rt-vco-hi-2)
+
+**VCO 2's buffer load.** `Boundary::Loaded` adds C12, R61 and IC6.a's input bias to VCO 2's core
+(C12 started at its periodic steady state). Against ngspice's whole VCO 2 sections at the 11 of
+16 cases run, the pitch from the CV is within 0.0056 cent (it was +0.031 to +0.038 at the core
+boundary); `vco_pitch`'s ceiling for VCO 2 is now 0.01 cent. With an ideal current, ngspice's core
+with and without the load and the model's two maps agree within 0.0008 cent: the load lengthens
+the period by 0.036 cent, and the converter in circuit shortens it by about 0.004. The second
+part's split (-0.21 and +0.24 cent) came from a section deck without its converter in which
+`vco1_cv` and `vco2_cv` floated; ngspice solved a singular matrix and its period was 0.245 cent off
+(`rt-vco-hi-2/vco2-load/`). VCO 1's load (C1, R13, the comparator and the diode triangle shaper,
+whose mean current depends on the waveform) is not built; VCO 1 stays at the core boundary.
+
+**The trigger** (`hi::trigger`): C17's flow in closed form between the op-amps' slews, IC13.b's
+switch within the sample, the levels from the offline DC solve. Against the offline device-level
+keyboard its edges are 3.5 to 5.5 us late (0.065 % of the 8.48 ms delay), its level within 23 uV;
+the device-level keyboard is within 0.24 us of ngspice's (`rt-vco-hi-2/legato/`). `trigger` tests it
+against ngspice directly.
+
+**Portamento and the hold.** The device-level keyboard (`examples/portamento_probe.rs`,
+`keyboard_play.rs`) is within 0.010 % of ngspice's time constant at portamento 0, 0.5 and 1 and
+within 0.02 mV; on a legato line, the hold's releases within 0.5 to 5 us of ngspice. The real-time
+path keeps its first-order step and recorded ceilings (`portamento`): the hold logic's real-time
+form awaits the lead's decision (`docs/work/rt-vco-hi-2-report.md`, third part).

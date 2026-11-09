@@ -1,5 +1,6 @@
 //! Each VCO's pitch from its CV in real time (the converter's table, `hi::vco_expo::Table`,
-//! driving the core with its buffer and cascode, `hi::vco_core` at `Boundary::Core`) against
+//! driving the core with its buffer and cascode, `hi::vco_core` at `Boundary::Core` for VCO 1 and
+//! `Boundary::Loaded`, with the buffer's real load, for VCO 2) against
 //! ngspice's whole VCO section (converter, core, shapers) driven by an ideal CV at the keyboard's
 //! C-1 to C-4 (the calibration's KBD CV OUT readings, 1.05 to 8.38 V) at every scale, with
 //! `exp_control` at 0 V, at the hardware reference's calibration.
@@ -25,9 +26,10 @@ const PERIODS: usize = 8;
 const SETTLE: usize = 3;
 /// When the saved window starts, s.
 const SETTLED: f64 = 0.5;
-/// A ceiling a little above the first figure (provisional at 0.05 until the run: steady runs of
-/// three cases by hand gave +0.0316 cent for VCO 2 and +0.015 for VCO 1).
-const CEILING_CENTS: f64 = 0.05;
+/// Ceilings a little above the first figures. VCO 1 (at the core boundary): +0.012 to +0.029
+/// cent at the 8 of 16 cases run (2026-11-09), provisional at 0.05. VCO 2 (loaded): -0.0056 to
+/// +0.0013 cent at the 11 of 16 run (2026-11-09).
+const CEILINGS_CENTS: [f64; 2] = [0.05, 0.01];
 
 fn rounded(v: f64) -> f64 {
     format!("{v:.6e}").parse().expect("a number")
@@ -38,7 +40,14 @@ fn check(section: Section) {
         return;
     };
     let id = section.id();
-    let map = CoreMap::shared_at(section, BUILD, Boundary::Core).expect("map");
+    // The decks' lengths come from the core boundary's map (so the reference runs are shared);
+    // the model's period from each section's own boundary.
+    let named = CoreMap::shared_at(section, BUILD, Boundary::Core).expect("map");
+    let (boundary, ceiling) = match section {
+        Section::Vco2 => (Boundary::Loaded, CEILINGS_CENTS[1]),
+        _ => (Boundary::Core, CEILINGS_CENTS[0]),
+    };
+    let map = CoreMap::shared_at(section, BUILD, boundary).expect("map");
     let cache = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/rt-vco-hi-2/pitch");
     let mut cases = Vec::new();
     for sections in [1usize, 2, 4, 8] {
@@ -57,9 +66,9 @@ fn check(section: Section) {
         let handles: Vec<_> = cases
             .iter()
             .map(|&(sections, panel, cv, current)| {
-                let (ng, map, cache) = (&ng, &map, &cache);
+                let (ng, map, named, cache) = (&ng, &map, &named, &cache);
                 s.spawn(move || {
-                    let period = map.period(current);
+                    let period = named.period(current);
                     let typed = ms20_circuit::circuit::section_with(section, &panel, &TRIMS, BUILD)
                         .expect("section");
                     let mut deck = format!(
@@ -101,7 +110,7 @@ fn check(section: Section) {
                     let c = plugin_kit_spice::crossings(t, y, vco_prep::MID, false);
                     assert!(c.len() > PERIODS + SETTLE, "{} crossings", c.len());
                     let reference = (c[c.len() - 1] - c[c.len() - 1 - PERIODS]) / PERIODS as f64;
-                    (sections, cv, period, reference)
+                    (sections, cv, map.period(current), reference)
                 })
             })
             .collect();
@@ -122,7 +131,7 @@ fn check(section: Section) {
         worst = worst.max(cents.abs());
     }
     eprintln!("{id}: pitch from the CV within {worst:.5} cent of ngspice's section");
-    assert!(worst <= CEILING_CENTS);
+    assert!(worst <= ceiling, "{id}: {worst} cent");
 }
 
 #[test]

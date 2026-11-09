@@ -2,7 +2,7 @@
 //! (`keyboard::Keys`) with portamento, the output network into both ladders, MASTER TUNE's
 //! `exp_control` bus loaded by both converters' bases (`total::Bus`), both converters
 //! (`vco_expo::Table`, PITCH and the trims as shifts) and both cores with their buffers and
-//! cascodes (`vco_core` at `Boundary::Core`).
+//! cascodes (`vco_core` at `Boundary::Core`; VCO 2 at `Boundary::Loaded`, with its buffer's load).
 //!
 //! Portamento: C6 charges from IC4.a's follower through R30, VR10 and J23's channel, so IC5's
 //! output moves as one exact first-order step a sample towards the key's steady value, its time
@@ -57,7 +57,7 @@ impl PitchPath {
             t2.shift(Section::Vco2, panel, trims, build)?,
         ];
         let m1 = CoreMap::shared_at(Section::Vco1, build, Boundary::Core)?;
-        let m2 = CoreMap::shared_at(Section::Vco2, build, Boundary::Core)?;
+        let m2 = CoreMap::shared_at(Section::Vco2, build, Boundary::Loaded)?;
         let cores = [Core::new(m1, rate)?, Core::new(m2, rate)?];
         let glide = libm::exp(-1.0 / (rate * portamento_tau(panel, trims)?));
         let v = keys.buffered[24];

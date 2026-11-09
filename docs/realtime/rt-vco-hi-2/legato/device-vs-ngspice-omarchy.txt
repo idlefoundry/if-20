@@ -1,0 +1,43 @@
+from  0.000 s: largest CV difference 2861.609 mV (at    0.000 ms); end 1.36806 V
+from  0.250 s: largest CV difference 408.562 mV (at    0.000 ms); end 2.44541 V
+from  0.500 s: largest CV difference  60.351 mV (at    3.363 ms); end 3.03147 V
+from  0.750 s: largest CV difference   9.139 mV (at    3.913 ms); end 4.01157 V
+from  1.000 s: largest CV difference   1.360 mV (at    0.001 ms); end 2.54564 V
+from  1.200 s: largest CV difference   0.324 mV (at    0.001 ms); end 2.54555 V
+from  1.300 s: largest CV difference   0.324 mV (at    4.758 ms); end 7.10434 V
+from  1.500 s: largest CV difference   0.081 mV (at   27.170 ms); end 2.55026 V
+from  1.800 s: largest CV difference   0.057 mV (at    0.001 ms); end 2.55020 V
+from  1.802 s: largest CV difference   0.058 mV (at    6.316 ms); end 2.39785 V
+hold edges (gate against C6 - 4 V), count 17 16
+  device     4.2416 ms ngspice   250.0014 ms (-245759.81 us)
+  device     4.2616 ms ngspice   253.2970 ms (-249035.42 us)
+  device     7.3439 ms ngspice   253.3374 ms (-245993.49 us)
+  device   250.0014 ms ngspice   255.2792 ms (-5277.84 us)
+  device   255.3658 ms ngspice   500.0014 ms (-244635.58 us)
+  device   500.0014 ms ngspice   505.0158 ms (-5014.47 us)
+  device   505.0281 ms ngspice   750.0012 ms (-244973.18 us)
+  device   750.0012 ms ngspice   757.0234 ms (-7022.21 us)
+  device   757.0261 ms ngspice  1000.0012 ms (-242975.12 us)
+  device  1000.0012 ms ngspice  1007.9522 ms (-7950.98 us)
+  device  1007.9531 ms ngspice  1200.0011 ms (-192048.03 us)
+  device  1200.0011 ms ngspice  1308.2149 ms (-108213.73 us)
+  device  1308.2168 ms ngspice  1500.0011 ms (-191784.27 us)
+  device  1500.0011 ms ngspice  1638.7511 ms (-138750.07 us)
+  device  1638.7562 ms ngspice  1800.0010 ms (-161244.84 us)
+  device  1800.0010 ms ngspice  1807.6115 ms (-7610.47 us)
+trigger edges [(np.float64(8.4841), np.float64(0.21)), (np.float64(1208.2776), np.float64(0.24)), (np.float64(1308.4839), np.float64(0.23))] 3 3
+hold edges matched by nearest, after 0.2 s:
+  device   250.0014 ms, ngspice   250.0014 ms (   -0.01 us)
+  device   255.3658 ms, ngspice   255.2792 ms (  +86.57 us)
+  device   500.0014 ms, ngspice   500.0014 ms (   -0.01 us)
+  device   505.0281 ms, ngspice   505.0158 ms (  +12.21 us)
+  device   750.0012 ms, ngspice   750.0012 ms (   +0.00 us)
+  device   757.0261 ms, ngspice   757.0234 ms (   +2.65 us)
+  device  1000.0012 ms, ngspice  1000.0012 ms (   +0.00 us)
+  device  1007.9531 ms, ngspice  1007.9522 ms (   +0.90 us)
+  device  1200.0011 ms, ngspice  1200.0011 ms (   +0.00 us)
+  device  1308.2168 ms, ngspice  1308.2149 ms (   +1.94 us)
+  device  1500.0011 ms, ngspice  1500.0011 ms (   +0.00 us)
+  device  1638.7562 ms, ngspice  1638.7511 ms (   +5.01 us)
+  device  1800.0010 ms, ngspice  1800.0010 ms (   -0.00 us)
+  device  1807.6120 ms, ngspice  1807.6115 ms (   +0.51 us)
