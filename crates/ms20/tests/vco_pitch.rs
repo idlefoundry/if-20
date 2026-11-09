@@ -23,8 +23,11 @@ const KEYS: [f64; 4] = [
 ];
 const PERIODS: usize = 8;
 const SETTLE: usize = 3;
-/// A ceiling a little above the first figure (provisional at the brief's 0.1 cent until then).
-const CEILING_CENTS: f64 = 0.1;
+/// When the saved window starts, s.
+const SETTLED: f64 = 0.5;
+/// A ceiling a little above the first figure (provisional at 0.05 until the run: steady runs of
+/// three cases by hand gave +0.0316 cent for VCO 2 and +0.015 for VCO 1).
+const CEILING_CENTS: f64 = 0.05;
 
 fn rounded(v: f64) -> f64 {
     format!("{v:.6e}").parse().expect("a number")
@@ -60,7 +63,7 @@ fn check(section: Section) {
                     let typed = ms20_circuit::circuit::section_with(section, &panel, &TRIMS, BUILD)
                         .expect("section");
                     let mut deck = format!(
-                        "MS-20 {id} section, ideal CV; omarchy\n.temp 25\n.options method=gear maxord=2 reltol=1e-6 abstol=1e-15 vntol=1e-9 chgtol=1e-18 trtol=1\n"
+                        "MS-20 {id} section, ideal CV; omarchy\n.temp 25\n.options method=gear maxord=2 reltol=1e-6 abstol=1e-14 vntol=1e-9 chgtol=1e-18 trtol=1\n"
                     );
                     deck.push_str(&ms20_lab::models::library());
                     for (rail, volts) in ms20_circuit::circuit::RAILS {
@@ -72,18 +75,27 @@ fn check(section: Section) {
                         "v_cv {id}_cv 0 {cv:.15e}\nv_exp exp_control 0 0\ni_kick 0 {id}_ramp PWL(0 0 1u 0 1.01u 1u 1.02u 1u 1.03u 0)\n.save v({id}_ramp)"
                     )
                     .expect("string");
-                    let stop = rounded(period * (SETTLE + PERIODS + 1) as f64 + 1e-4);
+                    // Measured after 0.5 s, when C1's or C12's coupling into the saw output's load
+                    // (0.1 s) has settled; only that window is saved.
+                    let stop = rounded(SETTLED + period * (SETTLE + PERIODS + 1) as f64);
                     let step = rounded(period / 2000.0);
                     let plot = ms20_lab::power::run_cached(
                         ng,
                         &deck,
-                        &[&format!("tran {step:.6e} {stop:.6e} 0 {step:.6e}")],
+                        &[&format!("tran {step:.6e} {stop:.6e} {SETTLED:.6e} {step:.6e}")],
                         cache,
                     )
                     .expect("ngspice section")
                     .remove(0);
-                    ms20_lab::audio::validate_with_step(&plot, stop, step)
-                        .expect("finite complete section");
+                    let t0 = plot.get("time").and_then(|t| t.first().copied()).expect("time");
+                    assert!((t0 - SETTLED).abs() < step, "the saved window starts at {t0}");
+                    let t = plot.get("time").expect("time");
+                    assert!(
+                        t.last().is_some_and(|l| *l >= stop - 1e-12)
+                            && t.windows(2).all(|w| w[1] > w[0] && w[1] - w[0] <= step * (1.0 + 1e-8))
+                            && plot.get(&format!("{id}_ramp")).is_some_and(|y| y.iter().all(|v| v.is_finite())),
+                        "finite complete section"
+                    );
                     let t = plot.get("time").expect("time");
                     let y = plot.get(&format!("{id}_ramp")).expect("ramp");
                     let c = plugin_kit_spice::crossings(t, y, vco_prep::MID, false);

@@ -21,8 +21,9 @@ use std::{fmt::Write, path::PathBuf};
 const BUILD: Build = Build::REFERENCE_2026_11_06;
 const TRIMS: Trims = Trims::REFERENCE_2026_11_06;
 const KEYS: [usize; 7] = [0, 6, 12, 18, 24, 30, 36];
-/// Ceilings a little above the first figures (provisional at the brief's 0.1 cent).
-const CEILING_CENTS: f64 = 0.1;
+/// A ceiling a little above the first figure (2026-11-09, omarchy: `vco1_cv` within 52 nV, both
+/// VCOs' currents within 0.00012 cent at seven keys).
+const CEILING_CENTS: f64 = 0.0003;
 
 #[test]
 fn keyboard_cv_into_both_converters_matches_ngspice() {
