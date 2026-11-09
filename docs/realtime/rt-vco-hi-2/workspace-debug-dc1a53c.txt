@@ -1,0 +1,95 @@
+commit dc1a53c, started 2026-11-09T16:12:48-05:00 on omarchy, TMPDIR and MS20_EG2_EVENTS under ~/.cache/ms20-rt-vco-hi-2/tmp/ws4
+exit 0 at 2026-11-09T16:21:19-05:00
+     Running unittests src/lib.rs (ms20-3a87616dd5d170de)
+test result: ok. 30 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.51s
+     Running tests/adapt.rs (adapt-a6639df4b47db5d7)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+     Running tests/eg2_boundary.rs (eg2_boundary-4c93a9425d1d5fd5)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 22.87s
+     Running tests/eg2_events.rs (eg2_events-91ed4f3d28c08baf)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 182.52s
+     Running tests/eg2_hybrid.rs (eg2_hybrid-3297eb4487d3ecce)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.58s
+     Running tests/eg2_timing.rs (eg2_timing-49b4fd62912dfeac)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+     Running tests/hi_filter.rs (hi_filter-c01b2aba8ba3ac9d)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.60s
+     Running tests/hi_rev1.rs (hi_rev1-453a9a4c6142ab40)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.98s
+     Running tests/hi_rev1_ac.rs (hi_rev1_ac-e968b93b8521b570)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.17s
+     Running tests/keyboard_cv.rs (keyboard_cv-45b6018a44606132)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.64s
+     Running tests/lm13600.rs (lm13600-152782f3a6035341)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.57s
+     Running tests/pitch_controls.rs (pitch_controls-65fea658e9132097)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.58s
+     Running tests/portamento.rs (portamento-2c61a8d2259d14b3)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+     Running tests/shapers.rs (shapers-9b15e3d68943438b)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 53.78s
+     Running tests/trigger.rs (trigger-1ee57653dd98b85a)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.66s
+     Running tests/vco_core.rs (vco_core-82d1ce41cf55f6e1)
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 95.51s
+     Running tests/vco_expo.rs (vco_expo-9c56d7895742fe66)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.20s
+     Running tests/vco_pitch.rs (vco_pitch-c60c2dee4d9d741e)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 81.96s
+     Running tests/vco_reset.rs (vco_reset-58912cd7aac76952)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+     Running unittests src/lib.rs (ms20_circuit-5575adbcc4ba2f02)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/lib.rs (ms20_lab-cd9e861749d9ea42)
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running unittests src/bin/measure-recording.rs (measure_recording-1dc60792dbcd4f96)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/bin/ms20-lab.rs (ms20_lab-ae303e11badb91e4)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/aux_equivalence.rs (aux_equivalence-d8de7573bf83eced)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/aux_runs.rs (aux_runs-1ce391f312039077)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+     Running tests/aux_tables.rs (aux_tables-1b3583c932131196)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/block_chain.rs (block_chain-4af5ea7734cc5111)
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.89s
+     Running tests/calibration.rs (calibration-73debbe1ec164680)
+test result: ok. 12 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/convergence.rs (convergence-b7fd37fca568ff13)
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.61s
+     Running tests/devices.rs (devices-40b6a5b1802cb1d1)
+test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.26s
+     Running tests/eg2_hi.rs (eg2_hi-4db323a9649c3261)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.17s
+     Running tests/esp.rs (esp-e938f9e68cb4d08e)
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.70s
+     Running tests/filters_equivalence.rs (filters_equivalence-378424d1611d43fe)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/filters_runs.rs (filters_runs-63f477d3efc093c5)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+     Running tests/filters_tables.rs (filters_tables-4971007f0c260e63)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/isolate.rs (isolate-90407a3a1048490c)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+     Running tests/klm307.rs (klm307-1a836391fd2fcad5)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/korg35_devices.rs (korg35_devices-b867bea4533439d0)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/patches.rs (patches-1e888a4019258813)
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.70s
+     Running tests/pitch_equivalence.rs (pitch_equivalence-2a6088cf5ecbe6b5)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/pitch_runs.rs (pitch_runs-371ca64a2b04f68c)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+     Running tests/pitch_tables.rs (pitch_tables-422e362196d1a8ea)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/power.rs (power-daa219811f4c1c54)
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+     Running tests/recordings.rs (recordings-af574204eb702812)
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.92s
+     Running tests/voice.rs (voice-55c47c7b4232a501)
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.28s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
