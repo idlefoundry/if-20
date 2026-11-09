@@ -11,3 +11,4 @@ pub mod filter;
 pub mod lin;
 pub mod rev1;
 pub mod up;
+pub mod vco_reset;
