@@ -74,8 +74,11 @@ cutoff 0.45 gave -114.7 dB but fell 0.18 dB at 18.8 kHz and 1.04 dB at 19.9 kHz.
 ## Not done
 
 The core with its buffer (Q1 and R14) and cascode (R15 and Q5), the current drawn at the
-cascode's source: the network is described (`vco_prep`'s first attempt, kept in the report), but
-its start would not converge (the cascode near its pinch-off, then the latched reset); four
-attempts, past the stop rule, reverted. Q1's and Q5's gate capacitances are on the ramp (about a
+cascode's source: its operating point would not converge in the offline solve (Newton cycling at
+the cascode's pinch-off, then a 7.5 V forward junction from the start's guesses, then the reset's
+latched state); four attempts, one past the stop rule, reverted. The fullest attempt's source is
+`vco_prep-core-attempt.rs.txt` (not compiled): the boundary (`Boundary::Core`), JFET limiting,
+GMIN stepping and ngspice's junction start. A start from the reset network's steady state with
+the cascode's square-law voltages, without an operating point, is the untried next step. Q1's and Q5's gate capacitances are on the ramp (about a
 cent each), so the full pitch path needs them in the map. The converters, the keyboard, the
 waveshapers, PW, PITCH, the scales and MASTER TUNE were not started.
