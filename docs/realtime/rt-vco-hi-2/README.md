@@ -82,3 +82,16 @@ GMIN stepping and ngspice's junction start. A start from the reset network's ste
 the cascode's square-law voltages, without an operating point, is the untried next step. Q1's and Q5's gate capacitances are on the ramp (about a
 cent each), so the full pitch path needs them in the map. The converters, the keyboard, the
 waveshapers, PW, PITCH, the scales and MASTER TUNE were not started.
+
+## Continued, 2026-11-09
+
+All on omarchy unless named. `omarchy-core-with-buffer-and-cascode.txt`: the core with its buffer
+and cascode (started from the reset's steady cycle, no operating point) against ngspice.
+`omarchy-converters.txt`: the converters' DC sweeps. `omarchy-keyboard-cv.txt`,
+`omarchy-master-tune-and-pitch.txt`, `omarchy-portamento.txt`: the keyboard, the bus and PITCH,
+portamento's recorded shortfall. `omarchy-section-steady.txt`: three whole sections and one without
+its converter, run by hand for 0.6 s (the decomposition into the buffer's load, -0.21 cent, and the
+converter in circuit, about +0.24). `omarchy-sections-partial.txt`: the 19 of 32 steady section
+cases the test completed before the slots were taken. `cost-unlocked-2026-11-08.csv` is the core's
+only cost run; the whole path's preliminary figures are in `cost.md`. `vco_prep-core-attempt.rs.txt`
+is the first part's failed attempt, kept.

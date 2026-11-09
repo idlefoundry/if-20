@@ -426,6 +426,12 @@ impl Core {
     }
 }
 
+/// The Catmull-Rom spline through `a`, `b`, `c`, `d` at `f` of the way from `b` to `c`.
+#[inline]
+pub fn catmull_rom(a: f64, b: f64, c: f64, d: f64, f: f64) -> f64 {
+    b + 0.5 * f * (c - a + f * (2.0 * a - 5.0 * b + 4.0 * c - d + f * (3.0 * (b - c) + d - a)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -466,10 +472,4 @@ mod tests {
             assert!(worst < 1e-12, "frac {frac}: {worst}");
         }
     }
-}
-
-/// The Catmull-Rom spline through `a`, `b`, `c`, `d` at `f` of the way from `b` to `c`.
-#[inline]
-pub fn catmull_rom(a: f64, b: f64, c: f64, d: f64, f: f64) -> f64 {
-    b + 0.5 * f * (c - a + f * (2.0 * a - 5.0 * b + 4.0 * c - d + f * (3.0 * (b - c) + d - a)))
 }

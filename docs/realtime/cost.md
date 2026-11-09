@@ -722,4 +722,4 @@ CV is still. **Preliminary, outside the lock** at a load of 11 to 13 (one 2.1 s 
 | The keyboard's top C at 4' on both VCOs | 0.099 us | 51 us |
 | A legato line with portamento 0.3 (the CV moving every sample) | 0.233 us | 70 us |
 
-Within D114's 0.6 us for the path (without the shapers, PW and the trigger, not built). LOCKED_LINE
+Within D114's 0.6 us for the path (without the shapers, PW and the trigger, not built). The locked, paced runs (`bench_vco_core.sh`, `bench_pitch.sh`) waited 3.7 to 3.9 hours for the exclusive lock, held shared by other projects' runs, and were stopped; none is claimed.

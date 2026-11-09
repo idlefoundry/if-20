@@ -549,5 +549,21 @@ total modulation section, its 98 ohm source resistance loaded by both converters
 of `exp_control` (the divider into the pitch control solved alone). **Portamento**: one exact
 first-order step a sample, `(R30 + VR10 + J23's zero-bias channel) C6`.
 
-ngspice's checks of the keyboard, portamento, MASTER TUNE, PITCH and the whole section's pitch
-from its CV: see below.
+Against ngspice (omarchy): the keyboard's held CV at seven keys within 52 nV and both VCOs'
+currents within 0.00012 cent (guard 0.0003, `keyboard_cv`, ngspice at ABSTOL, CHGTOL and TRTOL's
+defaults: tighter, it stops at the key's 10 us edge); MASTER TUNE 0 to 1 and PITCH 0 to 1 within
+0.0027 cent (guard 0.004, `pitch_controls`); each VCO's pitch from its CV against the whole
+section at steady state, 19 of 32 cases, 0.012 to 0.029 cent for VCO 1 and 0.031 to 0.038 for
+VCO 2 (`vco_pitch`, ceiling 0.05 provisional until the 13 others run; the decks measure after
+0.5 s, when C1 and C12 into the saw output's load have settled, at ABSTOL 1e-14, which completes
+where 1e-15 stopped and moves the period 0.001 cent).
+
+**Shortfalls.** Portamento's time constant: -45.3 % at portamento 0, +3.8, +7.8 and +13.0 % at
+0.3, 0.6 and 1 (`portamento`, ceilings a little above): J23's gate network (R31 and C7) and the
+hold logic are not modelled; at 0 they set the glide, above it J23's gate junction conducts
+through R31 beside VR10. The whole section's residual is two effects of about 0.2 cent that
+cancel: with an ideal current at the cascode's source, VCO 2's whole section without its
+converter runs 0.208 cent short of the full core's map at steady state (the buffer's real load,
+C12 and the shapers, not in the core's network), so the converter in circuit lengthens it by about
+0.24 cent against its DC table (mechanism not identified). Not built: the trigger, the hold after
+release, the waveshapers and PW.

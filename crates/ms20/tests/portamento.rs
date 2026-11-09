@@ -32,8 +32,10 @@ fn portamento_time_constant_matches_ngspice() {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/rt-vco-hi-2/portamento");
     let mut worst: f64 = 0.0;
     for (position, ceiling) in CEILINGS {
-        let mut panel = Panel::default();
-        panel.portamento = position;
+        let panel = Panel {
+            portamento: position,
+            ..Panel::default()
+        };
         let tau = portamento_tau(&panel, &TRIMS).expect("tau");
         let mut parts =
             circuit::keyboard::parts_for_keys(&panel, &TRIMS, Ladder::DrawingRegular18, &[12, 24]);

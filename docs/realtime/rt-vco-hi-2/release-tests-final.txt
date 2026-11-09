@@ -1,0 +1,14 @@
+     Running unittests src/lib.rs (/home/idlewile/.cache/ms20-target-rt-vco-hi-2/release/deps/ms20-ba985c182208204e)
+test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+     Running tests/keyboard_cv.rs (/home/idlewile/.cache/ms20-target-rt-vco-hi-2/release/deps/keyboard_cv-7e126376cef418
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+     Running tests/pitch_controls.rs (/home/idlewile/.cache/ms20-target-rt-vco-hi-2/release/deps/pitch_controls-fa9c43af
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+     Running tests/portamento.rs (/home/idlewile/.cache/ms20-target-rt-vco-hi-2/release/deps/portamento-f2ba53bd786e8655
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+     Running tests/vco_core.rs (/home/idlewile/.cache/ms20-target-rt-vco-hi-2/release/deps/vco_core-a7a6015a43856813)
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 19.23s
+     Running tests/vco_expo.rs (/home/idlewile/.cache/ms20-target-rt-vco-hi-2/release/deps/vco_expo-9d6a55048a285866)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.50s
+     Running tests/vco_reset.rs (/home/idlewile/.cache/ms20-target-rt-vco-hi-2/release/deps/vco_reset-b07b25778a99efa9)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s

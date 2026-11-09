@@ -47,19 +47,21 @@ Against ngspice, VCO 1 within 0.0077 cent and VCO 2 within 0.0069 at C-1 to C-4 
 **The keyboard's held CV** (`hi::keyboard`, the output network into both ladders in closed form) is within 52 nV and 0.00012 cent of ngspice's keyboard section at seven keys.
 **MASTER TUNE** (the `exp_control` bus with both converters' base currents) and **PITCH** (a shift of `exp_control`) are within 0.0027 cent.
 Each has a test with ngspice required and a guard a little above its figure (`vco_core`, `vco_expo`, `keyboard_cv`, `pitch_controls`).
-SECTION_LINE
+**Each VCO's pitch from its CV** (the converter's table into the full core) against ngspice's whole section at steady state: 19 of 32 cases ran, the model 0.012 to 0.029 cent sharp for VCO 1 and 0.031 to 0.038 for VCO 2 (`vco_pitch`, provisional ceiling 0.05; the brief 0.1). The section references had to run 0.5 s first: C1 and C12 into the saw output's load take 0.1 s to settle.
 
 **Shortfalls, recorded with ceilings.** Portamento's time constant (one first-order step) is 45 % short at portamento 0 and 3.8 to 13 % long above it: J23's gate network (R31 and C7) and the hold logic are left out.
 Decomposed, the whole section's small residual is two effects of about 0.2 cent that cancel: the buffer's real load (C1 or C12 and the shapers) shortens VCO 2's period by 0.21 cent, and the converter in circuit lengthens it by about 0.24. Neither is in the model yet: the next step puts the buffer's load into the core's network and finds the converter's effect.
 Not done: the trigger, the hold after release, the waveshapers and PW. ngspice needed ABSTOL 1e-14 for whole sections and its defaults for the keyboard (tighter, it stopped at resets and key edges).
 
-**Cost.** COST_LINE
+**Cost, preliminary and outside the lock again**: the whole path (`pitch_cost`) costs 0.055 us a sample on a held C-3, 0.099 at the top C at 4' and 0.233 on a legato line with portamento (the CV moving every sample), its worst block's CPU time 70 us of 5333, within D114's 0.6 us. Neither locked bench ran: the core's waited its full 14,000 s, the path's 3.7 hours.
 
 **Listening**: the same page now also has the pitch path from its CV beside ngspice's whole sections at steady state (+0.015 and +0.032 cent), verified from the Mac over the tailnet as before.
-**Checks.** CHECKS_LINE
+**Checks**: fmt and workspace clippy with `-D warnings` pass on the final tree; the new and changed tests (43 in seven binaries) pass in release with ngspice required.
+The debug workspace run (of 4c3c2a6) had passed 73 tests in 19 binaries, none failed, when I stopped it with the rest; the current tree's full debug run has not been made.
+**Why stopped**: from 04:40 other projects held most of the ngspice slots and the timing lock (the MC-79's reference runs, then from about 07:25 the TR-808's audition renders, two at once by 09:30, their workers bound to slot numbers with blocking locks), and plugin-kit's polling runner got no slot after about 07:30. The 13 section runs, the workspace run and both benches are stopped by exact PID; rerun with `REQUIRE_NGSPICE=1 cargo test --workspace --no-fail-fast` and the two bench scripts when the slots free. The lead may want to look at how those renders share the slots.
 
 **For plugin-kit (proposal for a kit worker): ngspice's substrate GMIN in the transistor.**
 What the kit lacks: ngspice 47 gives every BJT a GMIN (1e-12 S) from its substrate node to its internal collector if vertical (the default for NPN) or its internal base if lateral (the default for PNP), `bjtsetup.c` lines 40 to 45 and 521 to 525 and `bjtload.c`'s `gdsub`; with no substrate terminal the substrate is ground. `dev::BjtP` has GMIN across both junctions but not this, and `net.rs` adds none.
 Its effect: nodes held only by junction currents (a latch's floating nodes, a sample-and-hold) decay differently. In the MS-20's VCO reset those 8 to 15 pA moved the threshold 9 mV and the pitch 2.7 cents at 2 uA; with them, within 0.0067 cent.
 The fix: in the network builder, a GMIN conductance from ground (or the substrate terminal, when one is given) to the internal collector of an NPN and the internal base of a PNP, following SUBS when the card gives it; a test of a floating node discharged by junction currents against ngspice; every user's renders rechecked (the TR-808 and the sibling plug-ins on the kit).
-Commits since the first part: 3621544, 1892f8c, 458e203, cd88f65, e8655af, a959c68, 769434c, 2c69fb1, df85ce0, 103c3b0, and this continuation.
+Commits since the first part: 3621544, 1892f8c, 458e203, cd88f65, c85c35c, e8655af, 128cd11, a959c68, 769434c, 22b2a74, 2c69fb1, df85ce0, 949ecb3, 103c3b0, 983e309, and this continuation.
