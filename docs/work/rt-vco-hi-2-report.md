@@ -129,3 +129,31 @@ It costs 1.03 us a sample with J23 held and 1.09 to 1.67 us gliding (`examples/g
 **Unfinished**: the hold logic in real time (awaiting the lead's decision); the waveshapers and PW; VCO 1's load (C1, R13, the comparator, the diode triangle shaper); the trigger's test against ngspice and the debug workspace run, both stopped at the run's time limit while waiting for a slot (the MC-79's two reference runs held all four from about 09:00); both paced benches, queued for the exclusive lock and stopped with the run.
 
 **The trigger against ngspice** (`trigger`, release, ngspice required, omarchy): edges within 5.43 us of ngspice's whole keyboard section (0.064 % of the 8.48 ms delay), the early edge after a re-press with C17 unsettled included; level within 0.023 mV. Ceilings 7 us and 1 mV (`docs/realtime/rt-vco-hi-2/omarchy-trigger.txt`).
+
+### The waveshapers and PW (fourth part, 2026-11-09)
+
+`hi::shapers`: each VCO's buffer (its JFET follower, saturated, solved by Newton's method each sample, never capped in these runs), the AC-coupled saw (C1 or C12 as one slow state), VCO 1's diode triangle shaper and each pulse comparator (its macromodel's internal node in closed form: a log-cosh while the input stage is linear, its slew at 1 V/us, its clamps).
+All are shaped from the core's ideal ramp at its undelayed instant and delayed with the core's output; each reset's jump is band-limited by its own step (`Blep`) and each change of slope by a band-limited ramp (`Blamp`, new, from the same table).
+
+References: the whole sections in ngspice 47 on the Windows machine, measured after 1 s (`docs/realtime/rt-vco-hi-2/shapers/`): at 0.5 s, as the pitch test measures, C1's and C12's coupling still moved the saw's mean by 35 to 93 mV/s (6 to 11 mV off), enough to move the pulses' edges by tens of microseconds. Figures (`round3-point-samples-and-ramps.txt`, harmonics 1 to 20 below 20 kHz within 60 dB of each waveform's largest; the brief: 0.05 dB):
+
+| Waveform | C-1 | C-3 | C-4 |
+|---|---|---|---|
+| VCO 1 saw | 0.0016 dB | 0.0055 dB | 0.0152 dB |
+| VCO 2 saw | 0.0014 dB | 0.0028 dB | 0.0032 dB |
+| VCO 1 triangle | 0.12 dB | 7.3 dB | 14.7 dB |
+| VCO 1 pulse, PW 0 | 0.13 dB | 4.7 dB (odd harmonics within about 0.1 dB) | 13.5 dB |
+| VCO 1 pulse, PW 0.5 | | 7.2 dB | |
+| VCO 2 pulse (narrow) | 0.65 dB (fundamental within 0.005 dB) | 20.5 dB | 0.91 dB |
+
+PW 1.0 gives no pulse in either (the reference is above the saw's peak).
+
+**The saws meet the brief at every pitch and are guarded** (`shapers`, 0.02 dB; its references are run through the lab on omarchy and have not run yet: every slot was held by the MC-79's reference runs).
+**The triangle and the pulses do not, above C-1.** Two causes, both measured:
+1. At each reset the saw sweeps through zero in about 1.5 us; IC2.b, slewing at 1 V/us, makes a glitch in the triangle of about 1 V for 2 us (1.71 to 2.12 V us a reset, varying with pitch), as large as the triangle's own 9th harmonic at C-3. The static table has no such glitch.
+2. Each comparator takes the reset as the ideal ramp's jump at its area-equivalent instant; the real ramp crosses each threshold during its 1 to 2 us rise. A microsecond is a tenth of VCO 2's 50 us narrow pulse at C-3, and moves a near-square's small even harmonics (VCO 1's at -41 dB) by decibels.
+Both need the reset's real waveform per current in the core's map (the ramp from the ideal jump to the event's end on a few tens of points, interpolated by current like the rest), driving the comparators' inputs and a small device-level solve of the triangle shaper through the reset. That is the next step; until then the triangle and pulses are a recorded shortfall, printed by `shapers` and not yet guarded.
+The near-square's even harmonics are set by how far its duty is from a half (0.3 % at C-3), so a 0.05 dB figure on them asks for its edges within a few nanoseconds; the lead may want the brief's harmonic figure stated against the fundamental for such small harmonics.
+
+Bugs found on the way (each fixed and committed): the comparator returned Simpson's integral as its average; a sample's average is half a sample late and rolls off 0.6 dB at 10 kHz; C12's charge was taken 32 samples late (17 mV, 42 us on VCO 2's pulse at C-1).
+Commits: 95e54d9, bd83092, 7de750d, 0e18c1c, b092c4c.
