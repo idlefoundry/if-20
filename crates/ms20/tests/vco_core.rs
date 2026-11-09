@@ -3,8 +3,12 @@
 //! so the scales' sixteen notes are seven pitches).
 //!
 //! ngspice runs the network `vco_reset::parts` reads (Q2, Q3, Q4, D4, R16, R17, C2 and the
-//! declared ESR) with an ideal current drawn from the ramp, at RELTOL 1e-6 (the convergence study:
-//! at 2 uA, RELTOL 1e-5 to 1e-6 moves the period by 5e-6, CHGTOL 1e-18 and TRTOL 1 by 1.2e-6).
+//! declared ESR) with an ideal current drawn from the ramp, at RELTOL 1e-6, CHGTOL 1e-18 and TRTOL
+//! 1, its longest step a 2000th of the period. The convergence study
+//! (`docs/realtime/rt-vco-hi-2/`): with the default CHGTOL (1e-14 C, coarse beside the floating
+//! nodes' charges) the period followed the longest step by 0.02 to 0.05 cent and differed between
+//! ngspice's builds; with these options a 2000th, a 20,000th and a 200,000th of the period agree
+//! within 0.004 cent at 32.7 and 2093 Hz.
 
 use ms20::hi::{
     vco_core::{Blep, Core, CoreMap},
@@ -61,7 +65,7 @@ fn deck(section: Section, current: f64) -> String {
         "VCO 2"
     };
     let mut deck = format!(
-        "MS-20 {name} core subtotal, ideal current; omarchy\n.temp 25\n.options method=gear maxord=2 reltol=1e-6 abstol=1e-15 vntol=1e-9\n"
+        "MS-20 {name} core subtotal, ideal current; omarchy\n.temp 25\n.options method=gear maxord=2 reltol=1e-6 abstol=1e-15 vntol=1e-9 chgtol=1e-18 trtol=1\n"
     );
     deck.push_str(&ms20_lab::models::library());
     for (rail, volts) in ms20_circuit::circuit::RAILS {
@@ -157,11 +161,13 @@ fn measure(ng: &Ngspice, section: Section, map: &CoreMap, hz: f64) -> Measured {
 }
 
 /// The real-time core's period at a steady current: from its resets' instants, and from its
-/// band-limited output's falling crossings, s.
+/// band-limited output's falling crossings, each the mean over every whole period after the first
+/// three of at least two seconds (the band-limited step's ripple at the crossings averages out
+/// over many periods, not over the reference's eight), s.
 fn played(map: Arc<CoreMap>, current: f64, period: f64) -> (f64, f64) {
     let rate = 48_000.0;
     let mut core = Core::new(map, rate).expect("core");
-    let n = ((SETTLE + PERIODS + 2) as f64 * period * rate) as usize + Blep::LATENCY;
+    let n = (((SETTLE + PERIODS + 2) as f64 * period).max(2.0) * rate) as usize + Blep::LATENCY;
     let mut out = Vec::with_capacity(n);
     let mut resets = Vec::new();
     let mut seen = 0;
@@ -174,9 +180,11 @@ fn played(map: Arc<CoreMap>, current: f64, period: f64) -> (f64, f64) {
         }
     }
     let t: Vec<f64> = (0..n).map(|k| (k + 1) as f64 / rate).collect();
-    let from_resets = mean_period(&resets);
-    let from_output = mean_period(&falling(&t, &out, vco_prep::MID));
-    (from_resets, from_output)
+    let whole = |c: &[f64]| {
+        assert!(c.len() > PERIODS + SETTLE, "{} crossings, too few", c.len());
+        (c[c.len() - 1] - c[SETTLE]) / (c.len() - 1 - SETTLE) as f64
+    };
+    (whole(&resets), whole(&falling(&t, &out, vco_prep::MID)))
 }
 
 fn cents(a: f64, b: f64) -> f64 {
