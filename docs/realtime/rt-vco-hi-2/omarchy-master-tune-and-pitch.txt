@@ -1,0 +1,10 @@
+MASTER TUNE 0, PITCH 0.5: exp_control 3.156821e-3 V (model 3.156822e-3); VCO 1 -0.00014 cents, VCO 2 -0.00010 cents
+MASTER TUNE 0.25, PITCH 0.5: exp_control 1.570422e-3 V (model 1.570423e-3); VCO 1 +0.00014 cents, VCO 2 +0.00004 cents
+MASTER TUNE 0.5, PITCH 0.5: exp_control -1.005639e-5 V (model -1.005557e-5); VCO 1 -0.00006 cents, VCO 2 -0.00006 cents
+MASTER TUNE 0.75, PITCH 0.5: exp_control -1.590534e-3 V (model -1.590534e-3); VCO 1 -0.00018 cents, VCO 2 -0.00012 cents
+MASTER TUNE 1, PITCH 0.5: exp_control -3.176932e-3 V (model -3.176932e-3); VCO 1 +0.00016 cents, VCO 2 +0.00006 cents
+MASTER TUNE 0.5, PITCH 0: exp_control -1.005639e-5 V (model -1.005557e-5); VCO 1 -0.00006 cents, VCO 2 +0.00270 cents
+MASTER TUNE 0.5, PITCH 0.25: exp_control -1.005639e-5 V (model -1.005557e-5); VCO 1 -0.00006 cents, VCO 2 +0.00099 cents
+MASTER TUNE 0.5, PITCH 0.75: exp_control -1.005639e-5 V (model -1.005557e-5); VCO 1 -0.00006 cents, VCO 2 -0.00096 cents
+MASTER TUNE 0.5, PITCH 1: exp_control -1.005639e-5 V (model -1.005557e-5); VCO 1 -0.00006 cents, VCO 2 -0.00244 cents
+MASTER TUNE and PITCH within 0.00270 cent of ngspice

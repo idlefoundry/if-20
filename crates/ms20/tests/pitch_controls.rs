@@ -18,8 +18,9 @@ use std::{fmt::Write, path::PathBuf};
 const BUILD: Build = Build::REFERENCE_2026_11_06;
 const TRIMS: Trims = Trims::REFERENCE_2026_11_06;
 const CV: f64 = 4.191_404_469_946_772_5;
-/// A ceiling a little above the first figure (provisional at the brief's 0.1 cent).
-const CEILING_CENTS: f64 = 0.1;
+/// A ceiling a little above the first figure (2026-11-09, omarchy: within 0.0027 cent, at
+/// PITCH's ends, where its shift of `exp_control` is about +-20 mV).
+const CEILING_CENTS: f64 = 0.004;
 
 #[test]
 fn master_tune_and_pitch_match_ngspice() {
