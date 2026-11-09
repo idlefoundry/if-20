@@ -708,3 +708,18 @@ cost grows with pitch); a lookup is a logarithm and three Catmull-Rom interpolat
 costs about 1.0 s a section on eight threads once a process. The locked, paced matrix and the
 whole path's cost remain to be measured (the queued locked run was stopped at the owner's priority
 pause on 2026-11-09).
+
+### The whole pitch path (rt-vco-hi-2, 2026-11-09)
+
+`ms20::hi::pitch::PitchPath`: the keyboard's held CV with portamento, the output network into both
+ladders, MASTER TUNE's bus loaded by both converters' bases, both converters' tables and both full
+cores (`examples/pitch_cost.rs`, `scripts/realtime/bench_pitch.sh`). The currents are kept while the
+CV is still. **Preliminary, outside the lock** at a load of 11 to 13 (one 2.1 s run a case):
+
+| Case | Mean a sample | Worst block, CPU |
+|---|---|---|
+| A held C-3, the default panel | 0.055 us | 16 us |
+| The keyboard's top C at 4' on both VCOs | 0.099 us | 51 us |
+| A legato line with portamento 0.3 (the CV moving every sample) | 0.233 us | 70 us |
+
+Within D114's 0.6 us for the path (without the shapers, PW and the trigger, not built). LOCKED_LINE

@@ -38,3 +38,28 @@ I stopped the required debug run (`REQUIRE_NGSPICE=1 cargo test --workspace --no
 **For the lead**: a record that D116's method holds for both cores, with the CHGTOL rule for every reference with floating nodes.
 For plugin-kit: `BjtP` lacks ngspice's substrate GMIN. For the circuit-plugin skill: converge a reference in its own tolerances (CHGTOL, the longest step) before guarding a model to it, and compare runs from one machine only.
 Commits: 5a87601, ab6f83e, 3c01d70, 2553598, acd3ee6, b0dec33, b1c83fc, 2ab25bf, 6802370, 7d44f23, 63f27a3, 0fb1290, 6681f65, and this report.
+
+## Continuation, 2026-11-09 (the lead: rerun, the core with its cascode, the pitch path, the GMIN proposal)
+
+**The core with its buffer and cascode holds**, started from the reset network's steady cycle (the buffer's and cascode's nodes from their square laws, no operating point): it settled at the first try.
+Against ngspice, VCO 1 within 0.0077 cent and VCO 2 within 0.0069 at C-1 to C-4 at every scale; reset within 0.029 mV and 0.22 ns; harmonics within 0.0157 and 0.0037 dB.
+**The exponential converters** (`hi::vco_expo`, an offline DC solve with the null op-amp's DC macromodel) are within 0.00002 cent of ngspice's sweeps at every scale; in real time a bicubic table of the pair's law is within 0.0008 cent of that solve (built in 0.09 s a scale).
+**The keyboard's held CV** (`hi::keyboard`, the output network into both ladders in closed form) is within 52 nV and 0.00012 cent of ngspice's keyboard section at seven keys.
+**MASTER TUNE** (the `exp_control` bus with both converters' base currents) and **PITCH** (a shift of `exp_control`) are within 0.0027 cent.
+Each has a test with ngspice required and a guard a little above its figure (`vco_core`, `vco_expo`, `keyboard_cv`, `pitch_controls`).
+SECTION_LINE
+
+**Shortfalls, recorded with ceilings.** Portamento's time constant (one first-order step) is 45 % short at portamento 0 and 3.8 to 13 % long above it: J23's gate network (R31 and C7) and the hold logic are left out.
+Decomposed, the whole section's small residual is two effects of about 0.2 cent that cancel: the buffer's real load (C1 or C12 and the shapers) shortens VCO 2's period by 0.21 cent, and the converter in circuit lengthens it by about 0.24. Neither is in the model yet: the next step puts the buffer's load into the core's network and finds the converter's effect.
+Not done: the trigger, the hold after release, the waveshapers and PW. ngspice needed ABSTOL 1e-14 for whole sections and its defaults for the keyboard (tighter, it stopped at resets and key edges).
+
+**Cost.** COST_LINE
+
+**Listening**: the same page now also has the pitch path from its CV beside ngspice's whole sections at steady state (+0.015 and +0.032 cent), verified from the Mac over the tailnet as before.
+**Checks.** CHECKS_LINE
+
+**For plugin-kit (proposal for a kit worker): ngspice's substrate GMIN in the transistor.**
+What the kit lacks: ngspice 47 gives every BJT a GMIN (1e-12 S) from its substrate node to its internal collector if vertical (the default for NPN) or its internal base if lateral (the default for PNP), `bjtsetup.c` lines 40 to 45 and 521 to 525 and `bjtload.c`'s `gdsub`; with no substrate terminal the substrate is ground. `dev::BjtP` has GMIN across both junctions but not this, and `net.rs` adds none.
+Its effect: nodes held only by junction currents (a latch's floating nodes, a sample-and-hold) decay differently. In the MS-20's VCO reset those 8 to 15 pA moved the threshold 9 mV and the pitch 2.7 cents at 2 uA; with them, within 0.0067 cent.
+The fix: in the network builder, a GMIN conductance from ground (or the substrate terminal, when one is given) to the internal collector of an NPN and the internal base of a PNP, following SUBS when the card gives it; a test of a floating node discharged by junction currents against ngspice; every user's renders rechecked (the TR-808 and the sibling plug-ins on the kit).
+Commits since the first part: 3621544, 1892f8c, 458e203, cd88f65, e8655af, a959c68, 769434c, 2c69fb1, df85ce0, 103c3b0, and this continuation.
