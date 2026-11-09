@@ -34,7 +34,7 @@ for case in sys.argv[1:]:
     d=np.loadtxt(D+case+'.txt'); t=d[:,0]; v=d[:,1::2]
     k=np.concatenate([[True],np.diff(t)>0]); t=t[k]; v=v[k]
     cr=ng_period(t,v[:,0]); period=(cr[-1]-cr[0])/(len(cr)-1); a=cr[-2]
-    out=f'/tmp/claude-1000/-home-idlewile--t3-worktrees-ms20-circuit-t3-7bcad213/7d4148b6-24d8-4905-aae9-d65113281724/scratchpad/{case}-model.txt'
+    out=os.path.expanduser('~/.cache/ms20-rt-vco-hi-2/renders/')+f'{case}-model.txt'
     p=subprocess.run([R,vco,sec[0] if False else sec,f'{CV[int(c[1])]:.15e}',str(pw),PRE,'0.25',out],capture_output=True,text=True,check=True)
     mp=float(p.stderr.split('period ')[1].split()[0]); m=np.loadtxt(out)
     n=min(20,int(20000*period))

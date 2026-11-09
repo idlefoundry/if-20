@@ -1,5 +1,5 @@
 import numpy as np, sys, os
-S='/tmp/claude-1000/-home-idlewile--t3-worktrees-ms20-circuit-t3-7bcad213/7d4148b6-24d8-4905-aae9-d65113281724/scratchpad/'
+S=os.path.expanduser('~/.cache/ms20-rt-vco-hi-2/renders/')+''
 D=os.environ.get('SHAPER_DIR', os.path.expanduser('~/.cache/ms20-rt-vco-hi-2/windows/shapers/long/'))
 def cross(t,y,lvl,down):
     i=np.where((y[:-1]>lvl)&(y[1:]<=lvl))[0] if down else np.where((y[:-1]<lvl)&(y[1:]>=lvl))[0]

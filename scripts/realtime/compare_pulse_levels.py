@@ -1,5 +1,6 @@
+import os
 import numpy as np, sys
-S='/tmp/claude-1000/-home-idlewile--t3-worktrees-ms20-circuit-t3-7bcad213/7d4148b6-24d8-4905-aae9-d65113281724/scratchpad/'
+S=os.path.expanduser('~/.cache/ms20-rt-vco-hi-2/renders/')+''
 def cross(t,y,l,up):
     i=np.where((y[:-1]<l)&(y[1:]>=l))[0] if up else np.where((y[:-1]>l)&(y[1:]<=l))[0]
     return t[i]+(t[i+1]-t[i])*(l-y[i])/(y[i+1]-y[i])
