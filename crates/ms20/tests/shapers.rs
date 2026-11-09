@@ -1,0 +1,307 @@
+//! Each VCO's waveshapers in real time (`hi::shapers`, from the converter's table and the core at
+//! `hi::pitch`'s boundary, 48 kHz) against ngspice's whole VCO section driven by an ideal CV, both
+//! measured after 1 s (C1's and C12's coupling settled to well under a millivolt; at 0.5 s the
+//! saw's mean was still moving by 6 to 11 mV): harmonics 1 to 20 below 20 kHz of each waveform's
+//! steady period (ngspice's exact for its piecewise-linear record, the model's by least squares
+//! over whole periods), those within 60 dB of each waveform's largest. VCO 1 at C-1 (32'), C-3 (2
+//! sections) with PW 0 and 0.5, and C-4 (1 section); VCO 2 at C-1, C-3 and C-4.
+//!
+//! The saws are guarded at the brief's scale. The triangle and both pulses are a recorded shortfall
+//! (`docs/work/rt-vco-hi-2-report.md`): each reset's IC2.b glitch is left out of the triangle,
+//! and the comparators take the reset as the ideal ramp's jump; their figures are printed, and
+//! guarded only once their ceilings are set from this test's first run on omarchy.
+
+use ms20::hi::{
+    shapers::Shapers,
+    vco_core::{Core, CoreMap},
+    vco_expo::Table,
+    vco_prep::Boundary,
+};
+use ms20_circuit::{Panel, Trims, circuit::Build, part::Section};
+use std::{fmt::Write, path::PathBuf};
+
+const BUILD: Build = Build::REFERENCE_2026_11_06;
+const TRIMS: Trims = Trims::REFERENCE_2026_11_06;
+const RATE: f64 = 48_000.0;
+const SETTLED: f64 = 1.0;
+const PERIODS: usize = 11;
+/// The saw's harmonics, dB: a little above the first figures (0.0016 to 0.0152 dB, Windows
+/// references, 2026-11-09).
+const SAW_CEILING_DB: f64 = 0.02;
+
+struct Case {
+    section: Section,
+    sections: usize,
+    cv: f64,
+    pw: f64,
+}
+
+const CASES: [Case; 7] = [
+    Case {
+        section: Section::Vco1,
+        sections: 8,
+        cv: 1.046_053_959_761_812_4,
+        pw: 0.0,
+    },
+    Case {
+        section: Section::Vco1,
+        sections: 2,
+        cv: 4.191_404_469_946_772_5,
+        pw: 0.0,
+    },
+    Case {
+        section: Section::Vco1,
+        sections: 2,
+        cv: 4.191_404_469_946_772_5,
+        pw: 0.5,
+    },
+    Case {
+        section: Section::Vco1,
+        sections: 1,
+        cv: 8.379_586_329_380_327,
+        pw: 0.0,
+    },
+    Case {
+        section: Section::Vco2,
+        sections: 8,
+        cv: 1.046_053_959_761_812_4,
+        pw: 0.0,
+    },
+    Case {
+        section: Section::Vco2,
+        sections: 2,
+        cv: 4.191_404_469_946_772_5,
+        pw: 0.0,
+    },
+    Case {
+        section: Section::Vco2,
+        sections: 1,
+        cv: 8.379_586_329_380_327,
+        pw: 0.0,
+    },
+];
+
+fn rounded(v: f64) -> f64 {
+    format!("{v:.6e}").parse().expect("a number")
+}
+
+/// Harmonics 1 to `n` of the period from `a` of a piecewise-linear record, exactly.
+fn fourier_pl(t: &[f64], y: &[f64], a: f64, period: f64, n: usize) -> Vec<f64> {
+    let at = |x: f64| {
+        let k = t.partition_point(|&v| v < x).clamp(1, t.len() - 1);
+        y[k - 1] + (y[k] - y[k - 1]) * (x - t[k - 1]) / (t[k] - t[k - 1])
+    };
+    let mut pts: Vec<(f64, f64)> = vec![(a, at(a))];
+    pts.extend(
+        t.iter()
+            .zip(y)
+            .filter(|(x, _)| **x > a && **x < a + period)
+            .map(|(x, v)| (*x, *v)),
+    );
+    pts.push((a + period, at(a + period)));
+    (1..=n)
+        .map(|h| {
+            let w = 2.0 * std::f64::consts::PI * h as f64 / period;
+            let (mut re, mut im) = (0.0, 0.0);
+            for p in pts.windows(2) {
+                let ((t0, y0), (t1, y1)) = (p[0], p[1]);
+                if t1 <= t0 {
+                    continue;
+                }
+                let b = (y1 - y0) / (t1 - t0);
+                // F(t) = e^{-iwt} (y/(-iw) + b/w^2)
+                let f = |tv: f64, yv: f64| {
+                    let (c, s) = (libm::cos(w * tv), -libm::sin(w * tv));
+                    // (yv/(-iw)) = i yv/w
+                    let (ar, ai) = (b / (w * w), yv / w);
+                    (c * ar - s * ai, c * ai + s * ar)
+                };
+                let (r1, i1) = f(t1, y1);
+                let (r0, i0) = f(t0, y0);
+                re += r1 - r0;
+                im += i1 - i0;
+            }
+            2.0 / period * re.hypot(im)
+        })
+        .collect()
+}
+
+/// Harmonics 1 to `n` of `y` at `period` by least squares (with a constant).
+fn fourier_ls(t: &[f64], y: &[f64], period: f64, n: usize) -> Vec<f64> {
+    let m = 2 * n + 1;
+    let mut a = vec![vec![0.0; m]; m];
+    let mut b = vec![0.0; m];
+    let mut row = vec![0.0; m];
+    for (&tv, &yv) in t.iter().zip(y) {
+        row[0] = 1.0;
+        for h in 1..=n {
+            let w = 2.0 * std::f64::consts::PI * h as f64 / period * tv;
+            row[2 * h - 1] = libm::cos(w);
+            row[2 * h] = libm::sin(w);
+        }
+        for i in 0..m {
+            b[i] += row[i] * yv;
+            for j in 0..m {
+                a[i][j] += row[i] * row[j];
+            }
+        }
+    }
+    for c in 0..m {
+        let p = (c..m)
+            .max_by(|&i, &j| a[i][c].abs().total_cmp(&a[j][c].abs()))
+            .expect("pivot");
+        a.swap(c, p);
+        b.swap(c, p);
+        let pivot = a[c].clone();
+        for r in c + 1..m {
+            let f = a[r][c] / pivot[c];
+            for (x, p) in a[r][c..].iter_mut().zip(&pivot[c..]) {
+                *x -= f * p;
+            }
+            b[r] -= f * b[c];
+        }
+    }
+    let mut x = vec![0.0; m];
+    for c in (0..m).rev() {
+        let s: f64 = (c + 1..m).map(|k| a[c][k] * x[k]).sum();
+        x[c] = (b[c] - s) / a[c][c];
+    }
+    (1..=n).map(|h| x[2 * h - 1].hypot(x[2 * h])).collect()
+}
+
+fn crossings(t: &[f64], y: &[f64]) -> Vec<f64> {
+    (1..t.len())
+        .filter(|&k| y[k - 1] > 10.5 && y[k] <= 10.5)
+        .map(|k| t[k - 1] + (t[k] - t[k - 1]) * (y[k - 1] - 10.5) / (y[k - 1] - y[k]))
+        .collect()
+}
+
+#[test]
+fn shapers_match_ngspice() {
+    let Some(ng) = plugin_kit_spice::for_test("the shapers against ngspice") else {
+        return;
+    };
+    let cache = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/rt-vco-hi-2/shapers");
+    let mut worst_saw: f64 = 0.0;
+    for case in CASES {
+        let id = case.section.id();
+        let mut panel = Panel {
+            pulse_width: case.pw,
+            ..Panel::default()
+        };
+        if case.section == Section::Vco1 {
+            panel.range_one = case.sections;
+        } else {
+            panel.range_two = case.sections;
+        }
+        let current = Table::new(case.section, &panel, &TRIMS, BUILD)
+            .expect("table")
+            .current(case.cv, 0.0);
+        let boundary = if case.section == Section::Vco2 {
+            Boundary::Loaded
+        } else {
+            Boundary::Core
+        };
+        let map = CoreMap::shared_at(case.section, BUILD, boundary).expect("map");
+        let period = map.period(current);
+        let (saw, wave_nodes): (String, Vec<(&str, String)>) = match case.section {
+            Section::Vco1 => (
+                "vco1_saw".into(),
+                vec![
+                    ("triangle", "vco1_triangle".into()),
+                    ("pulse", "vco1_pulse".into()),
+                ],
+            ),
+            _ => ("vco2_saw".into(), vec![("pulse", "vco2_vco2_pulse".into())]),
+        };
+        let typed = ms20_circuit::circuit::section_with(case.section, &panel, &TRIMS, BUILD)
+            .expect("section");
+        let mut deck = format!(
+            "MS-20 {id} section and shapers, ideal CV; omarchy\n.temp 25\n.options method=gear maxord=2 reltol=1e-6 abstol=1e-14 vntol=1e-9 chgtol=1e-18 trtol=1\n"
+        );
+        deck.push_str(&ms20_lab::models::library());
+        for (rail, volts) in ms20_circuit::circuit::RAILS {
+            writeln!(deck, "v_{rail} {rail} 0 {volts}").expect("string");
+        }
+        deck.push_str(&ms20_lab::netlist::elements(&typed).expect("netlist"));
+        let mut save = format!("v({id}_ramp) v({saw})");
+        for (_, n) in &wave_nodes {
+            write!(save, " v({n})").expect("string");
+        }
+        writeln!(
+            deck,
+            "v_cv {id}_cv 0 {:.15e}\nv_exp exp_control 0 0\ni_kick 0 {id}_ramp PWL(0 0 1u 0 1.01u 1u 1.02u 1u 1.03u 0)\n.save {save}",
+            case.cv
+        )
+        .expect("string");
+        let stop = rounded(SETTLED + period * (PERIODS + 1) as f64);
+        let step = rounded(period / 2000.0);
+        let plot = ms20_lab::power::run_cached(
+            &ng,
+            &deck,
+            &[&format!(
+                "tran {step:.6e} {stop:.6e} {SETTLED:.6e} {step:.6e}"
+            )],
+            &cache,
+        )
+        .expect("ngspice section")
+        .remove(0);
+        let t = plot.get("time").expect("time").to_vec();
+        let ramp = plot.get(&format!("{id}_ramp")).expect("ramp").to_vec();
+        let c = crossings(&t, &ramp);
+        assert!(c.len() > 4, "{} crossings", c.len());
+        let ng_period = (c[c.len() - 1] - c[0]) / (c.len() - 1) as f64;
+        let a = c[c.len() - 2];
+        let n = 20.min((20_000.0 * ng_period) as usize);
+
+        // The model.
+        let mut core = Core::new(map.clone(), RATE).expect("core");
+        let mut sh = Shapers::new(case.section, &panel, &TRIMS, BUILD, RATE).expect("shapers");
+        let e = map.at(current);
+        sh.start(0.5 * (map.end + e.threshold));
+        let pre = (SETTLED * RATE) as usize;
+        let span = (0.25 * RATE) as usize;
+        let (mut mt, mut ms, mut mtri, mut mp) = (vec![], vec![], vec![], vec![]);
+        for k in 0..pre + span {
+            core.tick(current);
+            let o = sh.tick(&core);
+            if k >= pre {
+                assert!(o.saw.is_finite() && o.pulse.is_finite(), "not finite");
+                mt.push((k + 1) as f64 / RATE);
+                ms.push(o.saw);
+                mtri.push(o.triangle);
+                mp.push(o.pulse);
+            }
+        }
+        assert_eq!(sh.newton_caps, 0, "the follower's Newton capped");
+        let whole = ((mt[mt.len() - 1] - mt[0]) / period).floor() * period + mt[0];
+        let keep = mt.partition_point(|&x| x < whole);
+        let mut waves: Vec<(&str, Vec<f64>, &Vec<f64>)> =
+            vec![("saw", plot.get(&saw).expect("saw").to_vec(), &ms)];
+        for (name, node) in &wave_nodes {
+            let model = if *name == "triangle" { &mtri } else { &mp };
+            waves.push((name, plot.get(node).expect("wave").to_vec(), model));
+        }
+        for (name, reference, model) in waves {
+            let hn = fourier_pl(&t, &reference, a, ng_period, n);
+            let hm = fourier_ls(&mt[..keep], &model[..keep], period, n);
+            let top = hn.iter().cloned().fold(0.0, f64::max);
+            let worst = hn
+                .iter()
+                .zip(&hm)
+                .filter(|(r, _)| **r > top * 1e-3)
+                .map(|(r, m)| (20.0 * libm::log10(m / r)).abs())
+                .fold(0.0, f64::max);
+            assert!(worst.is_finite());
+            eprintln!(
+                "{id} {} sections, {:.4} V, PW {}: {name} harmonics 1 to {n} within {worst:.4} dB",
+                case.sections, case.cv, case.pw
+            );
+            if name == "saw" {
+                worst_saw = worst_saw.max(worst);
+            }
+        }
+    }
+    eprintln!("the saws within {worst_saw:.4} dB of ngspice");
+    assert!(worst_saw <= SAW_CEILING_DB, "saw {worst_saw} dB");
+}
