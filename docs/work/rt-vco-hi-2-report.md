@@ -157,3 +157,14 @@ The near-square's even harmonics are set by how far its duty is from a half (0.3
 
 Bugs found on the way (each fixed and committed): the comparator returned Simpson's integral as its average; a sample's average is half a sample late and rolls off 0.6 dB at 10 kHz; C12's charge was taken 32 samples late (17 mV, 42 us on VCO 2's pulse at C-1).
 Commits: 95e54d9, bd83092, 7de750d, 0e18c1c, b092c4c.
+
+**The shapers, continued** (`round5-reset-waveform.txt`): the core's map now records each reset's real waveform (2 us before to 3 us after the ideal jump, 41 points, by current), and the comparators follow it through each reset. With a release bug fixed (a comparator node released at the instant its input crossed zero stayed clamped, so its edges depended on where sample boundaries fell), the pulses now are:
+
+| Pulse | C-1 | C-3 | C-4 |
+|---|---|---|---|
+| VCO 1, PW 0 | 0.11 dB | 0.18 dB | 0.17 dB |
+| VCO 1, PW 0.5 | | 0.16 dB | |
+| VCO 2 (narrow) | 1.79 dB at its 19th harmonic, the spectrum's null (-41.7 dB); harmonics 1 to 18 within 0.26 dB, 1 to 12 within 0.017 | 0.22 dB | 0.09 dB |
+
+Each fundamental is within 0.003 dB (VCO 1) and 0.09 dB (VCO 2). Not yet within the brief's 0.05 dB at the upper harmonics; what remains is a fraction of a microsecond on each edge. The triangle is still limited by the reset glitch (7.3 and 14.7 dB at C-3 and C-4): the next step is a device-level solve of the triangle shaper through the recorded reset waveform, prepared per current like the map.
+Unit tests added: `Blamp` keeps a trapezoid's area at every phase; a split piece of the comparator is the same piece; the band-limited pulse keeps its mean (against 16 times the rate). Commit a4ccb3b.
