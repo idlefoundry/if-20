@@ -1,6 +1,7 @@
 //! The MS-20 circuit lab: netlists written from `ms20-circuit`'s transcription, ngspice runs
 //! through `plugin-kit-spice`, the reference set and the checks against the service manual.
 
+pub mod eg2_hi;
 pub mod filters;
 pub mod models;
 pub mod netlist;

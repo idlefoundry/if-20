@@ -1,0 +1,11 @@
+record,case,run,block_zero_based,wall_ns,thread_cpu_ns,context_switches,allocations,steps,iterations,retries
+block,hold-middle,1,0,12757252,12712302,1,0,271,1663,1
+block,hold-middle,4,0,12385612,12348182,0,0,271,1663,1
+block,hold-middle,2,0,12263482,12229444,0,0,271,1663,1
+block,hold-middle,3,0,12235702,12195943,0,0,271,1663,1
+block,hold-middle,5,0,12137282,12108363,0,0,271,1663,1
+block,diagnostic-B,3,0,11605442,11572855,0,0,271,1539,1
+block,diagnostic-B,1,0,11524822,11469076,1,0,271,1539,1
+block,diagnostic-B,5,0,11387682,11359017,0,0,271,1539,1
+block,diagnostic-B,4,0,11283152,11250287,0,0,271,1539,1
+block,diagnostic-B,2,0,11255272,11225317,0,0,271,1539,1
