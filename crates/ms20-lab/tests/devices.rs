@@ -1380,3 +1380,23 @@ fn measurement_guards_reject_nonfinite_missing_and_short_results() {
     assert!(std::panic::catch_unwind(|| complex(&early, "out", 1)).is_err());
     assert!(std::panic::catch_unwind(|| bounded("NaN", f64::NAN, 0.0, 1.0)).is_err());
 }
+
+#[test]
+fn cd4007_channel_pad_charge_is_an_explicit_assumption() {
+    assert_eq!(dv::CD4007.junction_c, 2.5e-12);
+    assert_eq!(dv::CD4011.junction_c, 0.);
+    assert_eq!(dv::CD4069.junction_c, 0.);
+    let card = models::cmos(&dv::CD4007);
+    assert!(card.contains("CJO=2.5e-12"));
+    for pad in ["p1", "p2", "p4", "p5", "p8", "p9", "p11", "p12", "p13"] {
+        assert!(card.contains(&format!("D{pad}hi {pad} vp CD4007_JUNCTION")));
+        assert!(card.contains(&format!("D{pad}lo vn {pad} CD4007_JUNCTION")));
+    }
+    assert!(card.contains("Mn2 p5 g2 p4 vn CD4007_N"));
+    assert!(card.contains("Mn3 p12 g3 p9 vn CD4007_N"));
+    let assumption = include_str!("../../../docs/circuit/assumptions.md");
+    let a30 = assumption.lines().find(|line| line.starts_with("| A30 |")).expect("A30");
+    for required in ["assumed", "2.5 pF", "VSS", "VDD", "modelling choice", "terminal capacitance"] {
+        assert!(a30.contains(required), "missing {required}");
+    }
+}

@@ -170,9 +170,9 @@ pub fn cmos(m: &Cmos) -> String {
                 n = m.name
             )
             .expect("write a string");
-            // The channel pads' diodes are the diffusions' junctions to the substrate and well; with a
-            // junction charge (D99) they get their own card, so the input pins' protection, whose
-            // capacitance `cin` already holds, keeps its own.
+            // A30's assumed channel-pad charge gets its own card; the gate input capacitance
+            // already includes protection. Pins 5/9 are NMOS-only: their VSS junction follows
+            // the topology, while the VDD diode on these pads remains a modelling choice.
             let pad_model = if m.junction_c == 0.0 {
                 format!("{}_PROTECT", m.name)
             } else {

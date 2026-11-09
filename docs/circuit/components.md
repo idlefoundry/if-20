@@ -178,18 +178,21 @@ capacitors carry the input load. Input protection uses the sheet's rail-diode to
 IS 1e-14 A, N 1, RS 10 ohm and zero junction charge are GS. CD4007's exposed channel pads
 also have rail diodes; their resistance, substrate coupling and charge are unqualified.
 Output and internal-node capacitors 3 pF and 1 TOhm leakage resistors are GS.
-MOS1 GAMMA is left at its default zero, so body effect is absent. Junction
-capacitance parameters and pad-diode CJO are zero in the current card; the
-1 um by 1 um, 100 nm oxide geometry contributes under 1 fF of intrinsic gate
-capacitance. These are generic charge approximations, not qualified floating-node
-behaviour. The named tests below do not cover the IC22 pins 5/9 series stack,
-its cutoff admittance, body effect or transient charge in the transfer region.
-The source review and retained-state addendum are in `docs/work/eg2-cmos-review-evidence/`.
-A subsequent frozen-bias qualification of IC22 pins 5/9 measures about 6 pS
-conductance and zero 1 MHz equivalent capacitance at the accepted bias just before
-the first Newton-rejected attempt. Both channels have zero gm/gds. This qualifies
-that local card measurement only; it supplies no real-chip charge value or fix
-(`docs/work/eg2-node-qualification-report.md`, D72).
+MOS1 GAMMA remains zero, so body effect is absent. A30 retains an assumed
+CJO 2.5 pF per CD4007 channel-pad rail diode, solely the value that makes the
+EG2 fixture converge. D99's derivation from MC14007UB/D's typical 5 pF Cin was
+incorrect: Cin measures a gate and its protection, not the channel diffusions.
+The sheet's NMOS-only pins 5 and 9 have a diffusion junction to VSS; the VDD
+diode on those pads is a modelling choice. Terminal capacitance versus voltage
+at the actual EG2 biases, especially with both channels off, would settle this.
+The input protection's CJO remains zero; explicit Cin carries the input load.
+The named assumption regression `cd4007_channel_pad_charge_is_an_explicit_assumption`
+keeps the value and pad topology, without claiming data-sheet qualification.
+
+The historical zero-charge frozen-bias measurement in
+`docs/work/eg2-node-qualification-report.md` (D72) predates this assumption;
+it is not a measurement of a real chip. The source review and retained-state
+addendum remain in `docs/work/eg2-cmos-review-evidence/`.
 
 | Card | Data-sheet anchors | Named test |
 |---|---|---|
