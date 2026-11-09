@@ -24,7 +24,7 @@ fn main() -> Result<(), String> {
         .and_then(|v| v.parse().ok())
         .unwrap_or(3);
     println!(
-        "case,run,mean_us_per_sample,worst_block_us,worst_block_cpu_us,worst_block,edge_worst_block_us,allocations,window_steps,max_window_steps,contour_restarts,capped,checksum"
+        "case,run,mean_us_per_sample,worst_block_us,worst_block_cpu_us,worst_block_switches,worst_block,edge_worst_block_us,allocations,window_steps,max_window_steps,contour_restarts,capped,checksum"
     );
     for (name, values, fast) in [
         ("diagnostic-B", [0.0, 0.0, 0.175, 0.5, 0.215], false),
@@ -77,6 +77,7 @@ fn main() -> Result<(), String> {
                 Envelope::with_detail(&p, &Trims::FACTORY, Build::DRAWING, RATE, detail)?;
             let mut sum = Duration::ZERO;
             let (mut worst, mut worst_cpu, mut worst_block) = (Duration::ZERO, 0u64, 0usize);
+            let mut worst_switches = 0i64;
             let mut edge_worst = Duration::ZERO;
             let mut allocations = 0u64;
             let mut checksum = 0.0;
@@ -107,6 +108,7 @@ fn main() -> Result<(), String> {
                 if elapsed > worst {
                     worst = elapsed;
                     worst_cpu = after.ns - stamp.ns;
+                    worst_switches = after.switches - stamp.switches;
                     worst_block = block;
                 }
                 if edge {
@@ -124,7 +126,7 @@ fn main() -> Result<(), String> {
                 return Err(format!("invalid EG2 cost run {name} {run}"));
             }
             println!(
-                "{name},{run},{:.6},{:.3},{:.3},{worst_block},{:.3},{allocations},{},{},{},{},{checksum:.9}",
+                "{name},{run},{:.6},{:.3},{:.3},{worst_switches},{worst_block},{:.3},{allocations},{},{},{},{},{checksum:.9}",
                 sum.as_secs_f64() * 1e6 / (BLOCKS * FRAMES) as f64,
                 worst.as_secs_f64() * 1e6,
                 worst_cpu as f64 / 1e3,

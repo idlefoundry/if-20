@@ -506,7 +506,7 @@ impl TimeMap {
         };
         let d = 1e-6;
         let slope = (rate(eq + d, c)? - rate(eq - d, c)?) / (2.0 * d);
-        if !(slope < 0.0) {
+        if slope.is_nan() || slope >= 0.0 {
             return Err("EG2 flow is not stable at its equilibrium".into());
         }
         let tau = -1.0 / slope;
@@ -518,7 +518,7 @@ impl TimeMap {
             let mut dpsi = |s: f64, c: &mut Counters| -> Result<f64, String> {
                 let u = sign * libm::exp(s);
                 let f = rate(eq + u, c)?;
-                if !(u / f < 0.0) {
+                if (u / f).is_nan() || u / f >= 0.0 {
                     return Err("EG2 flow reverses before its equilibrium".into());
                 }
                 Ok(u / f + tau)
@@ -854,8 +854,9 @@ fn solve4(mut m: [[f64; 4]; 4], mut rhs: [f64; 4]) -> Result<[f64; 4], String> {
         }
         for row in col + 1..4 {
             let f = m[row][col] / m[col][col];
-            for i in col..4 {
-                m[row][i] -= f * m[col][i];
+            let pivot = m[col];
+            for (x, p) in m[row].iter_mut().zip(pivot).skip(col) {
+                *x -= f * p;
             }
             rhs[row] -= f * rhs[col];
         }
@@ -927,8 +928,8 @@ fn edge_step(
     let mut s = e.s;
     if let (Some((_, h_old)), false) = (e.q_prev, dc) {
         let w = h / h_old;
-        for i in 0..4 {
-            s[i] += (e.s[i] - e.s_prev[i]) * w;
+        for ((x, now), prev) in s.iter_mut().zip(e.s).zip(e.s_prev) {
+            *x += (now - prev) * w;
         }
     }
     let vt = plugin_kit_circuit::dev::vt();
@@ -3448,8 +3449,8 @@ fn window_step(
     let mut s = comp.s;
     if let Some((_, h_old)) = comp.q_prev {
         let w = h / h_old;
-        for i in 0..4 {
-            s[i] += (comp.s[i] - comp.s_prev[i]) * w;
+        for ((x, now), prev) in s.iter_mut().zip(comp.s).zip(comp.s_prev) {
+            *x += (now - prev) * w;
         }
     }
     let mut ag = comp.ag;
@@ -3475,7 +3476,7 @@ fn window_step(
         let (cbb, cbc) = (cq * (j[4] + j[5] + j[7]), cq * (j[5] + j[7]));
         let cc = cq * j[7];
         let (dgx, dgg) = if lag { (0.0, dag_g) } else { (dag_g, 0.0) };
-        let mut m = [
+        let m = [
             [
                 dt * k.c41 + 1.0 / k.r200 + (1.0 - dpx) / k.r183 + g26,
                 0.0,
@@ -3496,39 +3497,8 @@ fn window_step(
             ],
             [-dpx / p.rprot, 0.0, 0.0, dt * p.cin + (1.0 - dpg) / p.rprot],
         ];
-        let mut rhs = r.map(|v| -v);
-        // Gaussian elimination with partial pivoting.
-        for col in 0..4 {
-            let mut piv = col;
-            for row in col + 1..4 {
-                if m[row][col].abs() > m[piv][col].abs() {
-                    piv = row;
-                }
-            }
-            m.swap(col, piv);
-            rhs.swap(col, piv);
-            if m[col][col] == 0.0 || !m[col][col].is_finite() {
-                return Err("singular EG2 comparator Jacobian".into());
-            }
-            for row in col + 1..4 {
-                let f = m[row][col] / m[col][col];
-                for i in col..4 {
-                    m[row][i] -= f * m[col][i];
-                }
-                rhs[row] -= f * rhs[col];
-            }
-        }
-        let mut dx = [0.0; 4];
-        for row in (0..4).rev() {
-            let mut v = rhs[row];
-            for i in row + 1..4 {
-                v -= m[row][i] * dx[i];
-            }
-            dx[row] = v / m[row][row];
-        }
-        if !dx.iter().all(|v| v.is_finite()) {
-            return Err("non-finite EG2 comparator step".into());
-        }
+        let rhs = r.map(|v| -v);
+        let dx = solve4(m, rhs)?;
         let old = s;
         for i in 0..4 {
             s[i] += dx[i].clamp(-2.0, 2.0);
