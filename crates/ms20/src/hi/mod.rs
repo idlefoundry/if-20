@@ -2,12 +2,14 @@
 //! is recorded in `docs/decisions.md` (the REV 1 filters, D109; EG2, D111).
 
 pub mod eg2;
+
 pub mod eg2_events;
 pub mod eg2_hybrid;
 pub mod eg2_logic;
 pub mod exp;
 pub mod expm;
 pub mod filter;
+pub mod keyboard;
 pub mod lin;
 pub mod rev1;
 pub mod up;

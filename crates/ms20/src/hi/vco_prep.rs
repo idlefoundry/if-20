@@ -155,6 +155,9 @@ pub struct Net {
     hold: usize,
     /// Where the ideal current is drawn.
     sink: usize,
+    /// Fixed currents leaving nodes (an amplifier's input bias where the amplifier is not in
+    /// the network), A.
+    injections: Vec<(usize, f64)>,
     /// The network's boundary and section.
     boundary: Boundary,
     section: Section,
@@ -242,6 +245,7 @@ impl Net {
             timing_c: 0.0,
             hold: 0,
             sink: 0,
+            injections: Vec::new(),
             boundary: Boundary::Reset,
             section,
             build: Build::DRAWING,
@@ -250,10 +254,11 @@ impl Net {
             net.names.push(rail.to_string());
             net.fixed.push(Some(volts));
         }
+        // A core's timing capacitor; other sections' networks have none (`timed` checks).
         let timing = match section {
             Section::Vco1 => "C2",
             Section::Vco2 => "C11",
-            _ => return Err("a core is VCO 1's or VCO 2's".into()),
+            _ => "",
         };
         for p in parts {
             let n: Vec<usize> = p.nodes.iter().map(|s| net.node(s)).collect();
@@ -265,6 +270,33 @@ impl Net {
                         .clamp(ms20_circuit::part::POT_MIN, r - ms20_circuit::part::POT_MIN);
                     net.r(n[0], n[1], r - lower)?;
                     net.r(n[1], n[2], lower)?;
+                }
+                Kind::Rheostat { r, pos, .. } => {
+                    net.r(n[0], n[1], (r * pos).max(ms20_circuit::part::POT_MIN))?
+                }
+                // A closed key contact (the caller passes only the pressed key's), as the netlist's
+                // switch is closed: 0.1 ohm between its first two terminals.
+                Kind::KeyContact => net.r(n[0], n[1], 0.1)?,
+                Kind::Boundary { .. } => {}
+                Kind::OpAmp(model) => {
+                    let o = md::OPAMPS
+                        .iter()
+                        .copied()
+                        .find(|m| m.name == model)
+                        .ok_or_else(|| format!("missing op-amp card {model}"))?;
+                    // Terminals p, n, out, vp, vn; no null ports (the effective input is p).
+                    net.elements.push(Element::A(Amp {
+                        p: n[0],
+                        n: n[1],
+                        out: n[2],
+                        null1: n[0],
+                        null5: n[0],
+                        vn: n[4],
+                        a0: o.a0,
+                        g_out: 1.0 / o.rout,
+                        ib: o.ib,
+                        coupling: 0.0,
+                    }));
                 }
                 Kind::Subcircuit { model, .. } => {
                     let null = md::NULL_PORTS
@@ -396,6 +428,25 @@ impl Net {
                     net.charges += 2;
                 }
                 _ => return Err(format!("unexpected core part {}", p.refdes)),
+            }
+        }
+        // A node no element touches (a key contact's control terminals) is held at 0 V.
+        let mut touched = vec![false; net.names.len()];
+        for el in &net.elements {
+            let ns: Vec<usize> = match *el {
+                Element::R { a, b, .. } | Element::C { a, b, .. } => vec![a, b],
+                Element::Q { c, b, e, .. } => vec![c, b, e],
+                Element::D { a, k, .. } => vec![a, k],
+                Element::J { d, g, s, .. } => vec![d, g, s],
+                Element::A(a) => vec![a.p, a.n, a.out, a.null1, a.null5],
+            };
+            for k in ns {
+                touched[k] = true;
+            }
+        }
+        for (k, t) in touched.iter().enumerate() {
+            if !t && net.fixed[k].is_none() {
+                net.fixed[k] = Some(0.0);
             }
         }
         // A sub-network without the ramp (a converter's ladder or divider) leaves it at ground;
@@ -601,6 +652,9 @@ impl Net {
             }
         }
         f[self.sink] += sink;
+        for &(k, i) in &self.injections {
+            f[k] += i;
+        }
         limited
     }
 
@@ -624,6 +678,13 @@ impl Net {
             }
         }
         v
+    }
+
+    /// Draws `amps` from node `name` (an input bias whose amplifier is outside the network).
+    pub fn inject(&mut self, name: &str, amps: f64) -> Result<(), String> {
+        let k = self.index(name).ok_or_else(|| format!("no node {name}"))?;
+        self.injections.push((k, amps));
+        Ok(())
     }
 
     /// Holds node `name` at `volts` (a boundary input).

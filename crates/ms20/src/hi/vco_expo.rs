@@ -158,9 +158,10 @@ pub const EXP_GRID: (f64, f64, usize) = (-0.28, 0.005, 113);
 /// so moving them rebuilds nothing.
 #[derive(Debug, Clone)]
 pub struct Table {
-    /// The linear law: (cv - v0) / r.
+    /// The linear law: (cv - v0) / r; the summing node's voltage.
     v0: f64,
     r: f64,
+    v_sum: f64,
     g: Vec<f64>,
     /// The pitch control's open-circuit voltage at the table's panel, V.
     pitch0: f64,
@@ -287,9 +288,15 @@ impl Table {
         Ok(Self {
             v0,
             r: ladder,
+            v_sum,
             g,
             pitch0: pitch_control(section, panel, trims, build)?,
         })
+    }
+
+    /// The ladder's load on the CV, `(cv - v_sum) / r`: (v_sum, r).
+    pub fn ladder(&self) -> (f64, f64) {
+        (self.v_sum, self.r)
     }
 
     /// The `exp_control` shift that PITCH and the trims at `panel` make against the table's.
