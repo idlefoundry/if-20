@@ -706,4 +706,5 @@ So one core is at most a tenth of D114's 0.6 us for the whole pitch path, and it
 at most 2.4 % of the 5.333 ms period (the brief's limit 34 %). Each reset adds a 64-tap step (the
 cost grows with pitch); a lookup is a logarithm and three Catmull-Rom interpolations. The map
 costs about 1.0 s a section on eight threads once a process. The locked, paced matrix and the
-whole path's cost remain to be measured.
+whole path's cost remain to be measured (the queued locked run was stopped at the owner's priority
+pause on 2026-11-09).
