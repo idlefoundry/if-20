@@ -1,7 +1,7 @@
 {
   "kind": "The pitch path from an ideal CV (converter table into the full core) beside ngspice 47's whole VCO section at steady state; a listening derivative",
   "processing": "NGSPICE_DIR holds full_a.txt, full_b.txt and full_c.txt (wrdata of the ramp from 0.55 to 0.6 s;\ndocs/realtime/rt-vco-hi-2/omarchy-section-steady.txt). ngspice's last whole period is made\nperiodic by its exact Fourier series below 20 kHz, two seconds; the model is pitch_render's 48 kHz\noutput for two seconds after 50 ms. The ramp node (not the saw output), DC removed, one gain a\npair for a -3 dBFS peak, 10 ms end fades, 16-bit 48 kHz WAVs.",
-  "model_commit": "949ecb3ddb3f4950c9fab4d39543e0fbcd25f5a8",
+  "model_commit": "04e2893",
   "model_machine": "omarchy",
   "ngspice_machine": "omarchy",
   "ngspice": "ngspice-47",
@@ -50,16 +50,16 @@
       "sections": 2,
       "cv_v": 4.191404469946773,
       "ngspice_period_s": 0.0009563187512447784,
-      "model_period_s": 0.0009563012771266,
-      "model_minus_ngspice_cents": 0.03163,
+      "model_period_s": 0.0009563216131123,
+      "model_minus_ngspice_cents": -0.00518,
       "ngspice_harmonics": 19,
       "model": {
         "file": "path-vco2-4ft-c3-model.wav",
-        "sha256": "b8eb90387a85bc0a8bec3785ce33c1973d18cd7cbbd7615dc65dde82a7e6fa49"
+        "sha256": "95cd2b87a69bf221989a103660a9583dd31556c5b8bb62844925189ce9698b96"
       },
       "ngspice": {
         "file": "path-vco2-4ft-c3-ngspice.wav",
-        "sha256": "665d5b9231e412ce188ab6ed04f61e08c16fd8520669cef97f84e9bc74c50e26"
+        "sha256": "2be148f239270c5936826ef744cfbae65aa46d32648e13ca16468f48467a384c"
       }
     }
   ]

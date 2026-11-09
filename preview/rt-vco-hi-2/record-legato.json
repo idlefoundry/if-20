@@ -1,7 +1,8 @@
 {
   "kind": "A legato line through the whole pitch path: the keyboard at device level (validated against ngspice on this line) beside the real-time path's first-order portamento; a listening derivative",
   "processing": "Both are legato_render's 48 kHz output (VCO 1's line), from rest with IC5's output at 0 V. The\nramp node, DC removed, one gain for the pair for a -3 dBFS peak, 10 ms end fades, 16-bit 48 kHz\nWAVs. The pitch of each from its ramp's falls through 10.5 V; per segment of the sequence, the\nlargest difference in cents after its first 2 ms and, where the device's pitch moves, when each\nis halfway (in cents) from the device's pitch at the segment's start to its pitch at the end.",
-  "model_commit": "c9533e1",
+  "model_commit": "04e2893",
+  "device_run": "keyboard_play at 7964727",
   "machine": "omarchy",
   "portamento": 0.3,
   "sequence": "0:12 0.25:16 0.5:19 0.75:24 1.0:12 1.2:-1 1.3:36 1.5:0 1.8:13 1.802:14 2.0",

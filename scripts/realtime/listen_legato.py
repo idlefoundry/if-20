@@ -5,7 +5,7 @@ keyboard solved at device level (keyboard_play; within 0.06 mV of ngspice on thi
 start has decayed, the hold's releases within 5 us) or the real-time path's own portamento (a
 first-order step, no hold logic).
 
-    listen_legato.py MODEL_TXT DEVICE_TXT SEQUENCE_TXT OUT_DIR MODEL_COMMIT
+    listen_legato.py MODEL_TXT DEVICE_TXT SEQUENCE_TXT OUT_DIR MODEL_COMMIT DEVICE_COMMIT
 
 Both are legato_render's 48 kHz output (VCO 1's line), from rest with IC5's output at 0 V. The
 ramp node, DC removed, one gain for the pair for a -3 dBFS peak, 10 ms end fades, 16-bit 48 kHz
@@ -16,7 +16,7 @@ is halfway (in cents) from the device's pitch at the segment's start to its pitc
 import hashlib, json, pathlib, socket, sys, wave
 import numpy as np
 
-mpath, dpath, spath, out, commit = sys.argv[1:6]
+mpath, dpath, spath, out, commit, device_commit = sys.argv[1:7]
 out = pathlib.Path(out); out.mkdir(parents=True, exist_ok=True)
 RATE = 48000
 seq = open(spath).read().split()
@@ -70,7 +70,7 @@ for label, x in (('model', model), ('device', device)):
     path = out / f'legato-{label}.wav'; write(path, x)
     files[label] = {'file': path.name, 'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
 record = {'kind': "A legato line through the whole pitch path: the keyboard at device level (validated against ngspice on this line) beside the real-time path's first-order portamento; a listening derivative",
-          'processing': __doc__.split('\n\n', 2)[2].strip(), 'model_commit': commit, 'machine': socket.gethostname(),
+          'processing': __doc__.split('\n\n', 2)[2].strip(), 'model_commit': commit, 'device_run': f'keyboard_play at {device_commit}', 'machine': socket.gethostname(),
           'portamento': 0.3, 'sequence': ' '.join(seq), 'sample_rate_hz': RATE, 'bits': 16,
           'segments': segments, **files}
 (out / 'record-legato.json').write_text(json.dumps(record, indent=2) + '\n')

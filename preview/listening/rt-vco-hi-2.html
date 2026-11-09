@@ -50,8 +50,17 @@ body{font:17px/1.6 system-ui,sans-serif;color:#f1eee6;background:#141817;max-wid
 <h2>VCO 2 at 4', C-3</h2>
 <p>Model</p><audio controls preload="metadata" src="rt-vco-hi-2/path-vco2-4ft-c3-model.wav"></audio>
 <p>ngspice 47</p><audio controls preload="metadata" src="rt-vco-hi-2/path-vco2-4ft-c3-ngspice.wav"></audio>
-<p class="small">Model +0.032 cent from ngspice.</p>
+<p class="small">Model -0.005 cent from ngspice (VCO 2 now with its buffer's real load, C12, R61 and the comparator's input; it was +0.032 without).</p>
 </article>
-<p class="small">Each pair (both parts) shares one gain; DC removed; 10 ms end fades. Both made on omarchy (ngspice 47 at RELTOL 1e-6, CHGTOL 1e-18, TRTOL 1). <a href="rt-vco-hi-2/record.json">Sources, processing and SHA-256 records</a> (<a href="rt-vco-hi-2/record-path.json">the pitch path's</a>). 8 November 2026.</p>
+<h2>A legato line (added 9 November)</h2>
+<p class="notice">Not ngspice audio, and the real-time path's portamento is not finished. Both are VCO 1's ramp through the same real-time converter and core (still the ramp node, not the saw output). The first takes its CV from the whole keyboard section solved offline at device level; on this line that CV is within 0.06 mV of ngspice's once the start has decayed, and its hold logic releases within 5 microseconds of ngspice's. The second is the real-time path's own portamento: one first-order step towards each key, with no hold logic. The difference you hear is the hold logic and the glide's shape.</p>
+<p>Portamento 0.3, from rest: C-2 (key 12), legato up to E, G and C-3, down to C-2, released, C-4 (key 36) from rest, legato down three octaves to C-1, then C#-2 and D-2 two milliseconds apart.</p>
+<article>
+<h2>The legato line</h2>
+<p>Keyboard at device level (validated against ngspice)</p><audio controls preload="metadata" src="rt-vco-hi-2/legato-device.wav"></audio>
+<p>Real-time path, first-order portamento</p><audio controls preload="metadata" src="rt-vco-hi-2/legato-model.wav"></audio>
+<p class="small">Each legato change: the circuit holds J23 off for 5 to 8 ms before gliding, so it is halfway 72 to 84 ms after the key where the model is at 65 to 75 ms. After the three-octave fall the circuit holds for 139 ms: halfway after 187 ms against the model's 84 ms, up to 924 cents apart. On release both hold the pitch. Made on omarchy; <a href="rt-vco-hi-2/record-legato.json">the record</a>.</p>
+</article>
+<p class="small">Each pair (both parts) shares one gain; DC removed; 10 ms end fades. Both made on omarchy (ngspice 47 at RELTOL 1e-6, CHGTOL 1e-18, TRTOL 1). <a href="rt-vco-hi-2/record.json">Sources, processing and SHA-256 records</a> (<a href="rt-vco-hi-2/record-path.json">the pitch path's</a>, <a href="rt-vco-hi-2/record-legato.json">the legato line's</a>). 8 and 9 November 2026.</p>
 </body>
 </html>
