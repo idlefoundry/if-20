@@ -105,7 +105,7 @@ pub(crate) fn diode(d: &md::Diode) -> kd::Diode {
     }
 }
 
-fn jfet(j: &md::Jfet) -> kd::Jfet {
+pub(crate) fn jfet(j: &md::Jfet) -> kd::Jfet {
     let ohmic = j.ohmic();
     kd::Jfet {
         name: j.name,
