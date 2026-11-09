@@ -482,14 +482,17 @@ at 2 uA (2.7 cents). The offline network adds them.
 longest step by 0.02 to 0.05 cent and differed between ngspice's builds (omarchy's and the Windows
 machine's) by 0.035 cent with the same deck. With CHGTOL 1e-18 and TRTOL 1 a 2000th, a 20,000th
 and a 200,000th of the period agree within 0.004 cent (Windows, 32.7 and 2093 Hz); the tests' decks
-use these options. The offline solve's own tolerance study: a tenth of its default tolerance (the
+use these options. On omarchy a 2000th of the period (the tests') and a 20,000th agree within
+0.010 cent at 32.7 Hz and 0.0036 cent at 2093 Hz, the core within 0.0065 cent of the finer;
+omarchy's and the Windows machine's converged references still differ by 0.016 cent at 32.7 Hz,
+so every figure here is omarchy's (`rt-vco-hi-2/reference-step-study.txt`). The offline solve's own tolerance study: a tenth of its default tolerance (the
 map's) is within 0.005 cent of a hundredth at 80 uA.
 
 | Measure, at the currents of C-1 to C-4 at every scale (VCO 1 32' to 4', 32.7 to 2093 Hz; VCO 2 16' to 2', 65.4 to 4186 Hz) | Figure | Ceiling | Test |
 |---|---|---|---|
-| Pitch, the core against ngspice | OMARCHY_PITCH | 0.1 cent (brief); guard OMARCHY_GUARD | `vco1_core_pitch_and_reset_match_ngspice_at_the_keyboards_cs`, `vco2_...` |
-| The reset: threshold, top, 10 to 90 % rise, the offline solve against ngspice | OMARCHY_RESET | guards in the test | the same |
-| Harmonics 1 to 20 below 20 kHz, the core's 48 kHz output against ngspice's exact Fourier series | VCO 1 0.016 dB, VCO 2 0.004 dB (Windows reference) | 0.05 dB (brief); guard 0.02 | `vco1_core_harmonics_match_ngspice`, `vco2_...` |
+| Pitch, the core against ngspice (by its resets and by its output's crossings) | VCO 1 within 0.0077 cent, VCO 2 within 0.0068 | 0.1 cent (brief); guard 0.01 | `vco1_core_pitch_and_reset_match_ngspice_at_the_keyboards_cs`, `vco2_...` |
+| The reset: threshold, top, 10 to 90 % rise, the offline solve against ngspice | 0.029 mV, 0.0094 mV, 0.22 ns | guards 0.04 mV, 0.015 mV, 0.3 ns | the same |
+| Harmonics 1 to 20 below 20 kHz, the core's 48 kHz output against ngspice's exact Fourier series | VCO 1 0.0157 dB, VCO 2 0.0036 dB | 0.05 dB (brief); guard 0.02 | `vco1_core_harmonics_match_ngspice`, `vco2_...` |
 | Largest alias below 20 kHz at 3954 Hz | -133.1 dB (the CA-72: -70 dB) | -130 dB | `band_limited_core_aliases_stay_below_the_ca72s` |
 | The map between its entries, against the offline solve | within 0.001 cent from 0.45 to 115 uA, 0.003 cent at 230 uA | | `vco_map_build` (by hand) |
 

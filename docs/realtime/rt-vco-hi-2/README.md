@@ -1,8 +1,13 @@
 # The VCO cores with the reset as an event (rt-vco-hi-2), 2026-11-08
 
-Branch `w/rt-vco-hi-2`, from `w/rt-vco-hi` at `b4b8651`. Every file and figure here was made on
-omarchy (ngspice 47 through `plugin-kit-spice` or `scripts/ngspice.sh`); no other machine ran
-anything.
+Branch `w/rt-vco-hi-2`, from `w/rt-vco-hi` at `b4b8651`. The guarded figures are omarchy's
+(ngspice 47 through `plugin-kit-spice`: `omarchy-pitch-and-reset.txt`, `omarchy-vco-core-release.txt`,
+the study's `omarchy` rows). While omarchy's four slots were held by another project's runs,
+`examples/vco_core_decks.rs`'s decks ran by hand on the Windows machine (ngspice 47 at
+`C:\Spice64`): `windows-*.txt` and the study's `windows` rows; they found the reference's
+dependence on its longest step and are not the guards. The scripts here (`compare.py`,
+`harm2.py`, `period.py`, `conv2.py`) read those runs from the worker's scratch
+(`~/.cache/ms20-rt-vco-hi-2`).
 
 ## What was built
 
@@ -17,8 +22,8 @@ anything.
   octave, made once a process in about 1.0 s on eight threads) and the real-time core (`Core`).
   Between resets the ramp falls at `i / c` in closed form; the threshold's crossing is found within
   the sample; the reset is an event whose duration and end state come from the map; its jump is
-  band-limited at the output rate by a 32-tap Kaiser-windowed sinc step placed at its instant
-  (latency 16 samples).
+  band-limited at the output rate by a 64-tap Kaiser-windowed sinc step placed at its instant
+  (latency 32 samples).
 
 ## The cause of the first mismatch: ngspice's substrate GMIN
 
@@ -48,13 +53,23 @@ The map's tolerance leaves the period 0.0067 cent short at both currents (-3.9e-
 relative). Threshold within 0.02 mV, top within 0.003 mV, the reset's 10 to 90 % rise within
 0.1 ns (1.2704 against 1.2703 us at 2 uA, 1.2758 against 1.2758 at 80 uA).
 
+## The reference's longest step (`reference-step-study.txt`)
+
+With ngspice's default CHGTOL (1e-14 C) the period followed the longest step (a 2000th against a
+20,000th of the period moved it 0.013 to 0.026 cent on Windows) and omarchy's and the Windows
+machine's builds differed by 0.035 cent with the same deck. With CHGTOL 1e-18 and TRTOL 1 a 2000th,
+a 20,000th and a 200,000th agree within 0.004 cent on Windows, and a 2000th and a 20,000th within
+0.010 cent on omarchy; the two machines' converged references still differ by 0.016 cent. The
+tests use these options at a 2000th.
+
 ## The band-limiting
 
-At 3954 Hz (the CA-72's case) the largest alias below 20 kHz is -114.7 dB below the fundamental;
-the CA-72's oscillator gives -70 dB with its polyBLEP at four times and a half-band decimator.
-The first version interpolated the step's residual across its jump at the instant and left a
-floor of -59 dB spurs; the table now holds the smooth step and the ideal step is subtracted
-exactly.
+At 3954 Hz (the CA-72's case) the largest alias below 20 kHz is -133.1 dB below the fundamental
+(64 taps, cutoff 0.49 of the rate, Kaiser beta 10, latency 32 samples); the CA-72's oscillator
+gives -70 dB with its polyBLEP at four times and a half-band decimator. The first version
+interpolated the step's residual across its jump at the instant and left a floor of -59 dB spurs;
+the table now holds the smooth step and the ideal step is subtracted exactly. A 32-tap step at
+cutoff 0.45 gave -114.7 dB but fell 0.18 dB at 18.8 kHz and 1.04 dB at 19.9 kHz.
 
 ## Not done
 
