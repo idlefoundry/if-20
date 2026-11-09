@@ -317,20 +317,31 @@ impl Shapers {
         Ok(s)
     }
 
-    /// Starts the coupling capacitor where the saw node's mean is near zero for a ramp around
-    /// `ramp_mean` (its periodic state is reached over C1's or C12's 0.1 s).
+    /// Starts the coupling capacitor where the saw is zero at `ramp_mean` (its periodic state is
+    /// reached over C1's or C12's 0.1 s; [`Shapers::start_between`] starts nearer it).
     pub fn start(&mut self, ramp_mean: f64) {
-        // The capacitor's voltage at which the saw is zero at the ramp's mean: a fixed point (the
-        // follower's load depends on it), reached in a few steps.
+        self.start_between(ramp_mean, ramp_mean);
+    }
+
+    /// Starts the coupling capacitor where the saw's mean is zero over a ramp falling evenly from
+    /// `high` to `low` (the ideal sawtooth's period): a fixed point, the follower's load depending
+    /// on it.
+    pub fn start_between(&mut self, low: f64, high: f64) {
+        const N: usize = 16;
         self.vc = 0.0;
-        for _ in 0..50 {
-            let vb = self.follow(ramp_mean, self.vc);
-            self.vb = vb;
-            if (vb - self.vc).abs() < 1e-12 {
+        for _ in 0..60 {
+            let mut mean = 0.0;
+            for k in 0..N {
+                let v = low + (high - low) * (k as f64 + 0.5) / N as f64;
+                mean += self.follow(v, self.vc) - self.vc;
+            }
+            mean /= N as f64;
+            self.vc += mean;
+            if mean.abs() < 1e-12 {
                 break;
             }
-            self.vc = vb;
         }
+        self.vb = self.follow(0.5 * (low + high), self.vc);
     }
 
     /// VCO 1's triangle glitch at each reset, from the device-level triangle shaper (D2, D3, IC2.b,
@@ -359,7 +370,7 @@ impl Shapers {
             let jump = top - e.threshold;
             let keep = (self.vc, self.vb);
             self.vb = 0.0;
-            self.start(0.5 * (map.end + e.threshold));
+            self.start_between(e.threshold, top);
             let vc = self.vc;
             let u = |tau: f64| {
                 let f = ((tau + SHAPE_PRE) / (SHAPE_PRE + SHAPE_POST) * (SHAPE - 1) as f64)

@@ -262,7 +262,7 @@ fn shapers_match_ngspice() {
         sh.prepare_glitch(&panel, &TRIMS, BUILD, &map)
             .expect("triangle glitch");
         let e = map.at(current);
-        sh.start(0.5 * (map.end + e.threshold));
+        sh.start_between(e.threshold, map.end + current / e.capacitance * e.event);
         let pre = (SETTLED * RATE) as usize;
         let span = (0.25 * RATE) as usize;
         let (mut mt, mut ms, mut mtri, mut mp) = (vec![], vec![], vec![], vec![]);

@@ -51,7 +51,7 @@ fn main() -> Result<(), String> {
     let mut sh = Shapers::new(section, &panel, &trims, build, RATE)?;
     sh.prepare_glitch(&panel, &trims, build, &map)?;
     let e = map.at(i);
-    sh.start(0.5 * (map.end + e.threshold));
+    sh.start_between(e.threshold, map.end + i / e.capacitance * e.event);
     eprintln!("{i:.12e} A, period {:.12e} s", map.period(i));
     let mut f = std::io::BufWriter::new(std::fs::File::create(out).map_err(|e| e.to_string())?);
     let pre = (preroll * RATE) as usize;
