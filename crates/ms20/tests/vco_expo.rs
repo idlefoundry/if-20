@@ -11,8 +11,8 @@ const BUILD: Build = Build::REFERENCE_2026_11_06;
 const TRIMS: Trims = Trims::REFERENCE_2026_11_06;
 /// The sweep: 0.5 to 9 V in 0.25 V.
 const CV: (f64, f64, f64) = (0.5, 9.0, 0.25);
-/// A ceiling a little above the first figure (set from omarchy's first run).
-const CEILING_CENTS: f64 = 0.1;
+/// A ceiling a little above the first figure (2026-11-09, omarchy: within 0.00002 cent for both).
+const CEILING_CENTS: f64 = 1e-4;
 
 fn panel(section: Section, sections: usize) -> Panel {
     let mut p = Panel::default();

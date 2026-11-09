@@ -219,12 +219,13 @@ const BOTTOM_CEILING_V: f64 = 4e-5;
 const TOP_CEILING_V: f64 = 1.5e-5;
 const RISE_CEILING_S: f64 = 3e-10;
 
-/// The same with the buffer and cascode in the network, the current at the cascode's source.
-/// Provisional at the brief's figures until the first run.
-const CORE_PITCH_CEILING_CENTS: f64 = 0.1;
-const CORE_BOTTOM_CEILING_V: f64 = 1e-3;
-const CORE_TOP_CEILING_V: f64 = 1e-3;
-const CORE_RISE_CEILING_S: f64 = 1e-8;
+/// The same with the buffer and cascode in the network, the current at the cascode's source
+/// (first figures, 2026-11-09, omarchy: pitch within 0.0077 cent for VCO 1 and 0.0069 for VCO 2,
+/// threshold within 0.029 mV, top within 0.0097 mV, rise within 0.22 ns).
+const CORE_PITCH_CEILING_CENTS: f64 = 0.01;
+const CORE_BOTTOM_CEILING_V: f64 = 4e-5;
+const CORE_TOP_CEILING_V: f64 = 1.5e-5;
+const CORE_RISE_CEILING_S: f64 = 3e-10;
 
 #[test]
 fn vco1_core_pitch_and_reset_match_ngspice_at_the_keyboards_cs() {
