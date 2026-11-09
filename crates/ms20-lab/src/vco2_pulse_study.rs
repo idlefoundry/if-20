@@ -6,7 +6,7 @@ use ms20_circuit::{
     panel::{WaveformOne, WaveformTwo},
     part::Section,
 };
-use plugin_kit_spice::Plot;
+use plugin_kit_spice::{Ngspice, Plot};
 use serde_json::{Value, json};
 
 /// Named experimental cards rebuilt around the cached sheets' S rank, Cob and fT anchors.
@@ -37,6 +37,13 @@ pub const START: f64 = 0.590;
 pub const END: f64 = 0.600;
 pub const MAX_STEP: f64 = 1e-6;
 pub const ANALYSIS: &str = "tran 1u 600m 590m 1u";
+
+pub fn validate_tool(ng: &Ngspice) -> Result<(), String> {
+    if !ng.path.is_file() || ng.version != plugin_kit_spice::REFERENCE {
+        return Err("pulse study requires an existing ngspice 47 executable".into());
+    }
+    Ok(())
+}
 
 pub fn deck(case: &str, vco1_reference: bool) -> Result<String, String> {
     if !CASES.contains(&case) {

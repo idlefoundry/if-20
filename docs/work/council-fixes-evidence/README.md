@@ -48,5 +48,7 @@ lead and owner decide any following change; this study qualifies no setting.
 raw and log hashes. Each directory contains the actual executable deck and
 log; raw files remain in the named machine cache above. `deck_sha256` hashes
 the input body before the runner appends its control block; the retained
-executable includes that block. Empty `statistics` means the runner did not
+executable includes that block and has its own SHA-256.
+`pulse_study_rejects_missing_or_wrong_simulators_and_retains_exact_deck_identity`
+checks tool refusal and matches every retained body, executable and log. Empty `statistics` means the runner did not
 request rusage; no CPU-time claim is made. No listening WAV was generated.

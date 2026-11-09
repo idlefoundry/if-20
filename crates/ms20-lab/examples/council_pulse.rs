@@ -17,9 +17,7 @@ fn main() -> Result<(), String> {
             .ok_or("usage: council_pulse OUTPUT_DIRECTORY")?,
     );
     let ng = Ngspice::find().map_err(|e| e.to_string())?;
-    if ng.version != plugin_kit_spice::REFERENCE {
-        return Err("ngspice 47 required".into());
-    }
+    study::validate_tool(&ng)?;
     std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     let mut reference = None;
     let mut rows = vec![];
@@ -38,6 +36,9 @@ fn main() -> Result<(), String> {
             "deck_sha256":hash(deck.as_bytes()), "analysis":study::ANALYSIS,
             "wall_seconds":start.elapsed().as_secs_f64(), "statistics":note::statistics(&log),
             "log_sha256":hash(log.as_bytes()), "work":work, "status":"failed"});
+        row["executable_deck_sha256"] = json!(hash(
+            &std::fs::read(work.join("circuit.cir")).map_err(|e| e.to_string())?
+        ));
         let result = plots.map_err(|e| e.to_string()).and_then(|p| {
             voice::validate_log(&log)?;
             if p.len() != 1 {

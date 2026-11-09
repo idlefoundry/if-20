@@ -13,7 +13,8 @@
     "measured": {
       "mixer_rms_volts": 0.28251303023087687
     },
-    "raw_sha256": "f96afda365976065648b1d90f796481523afa17be9e4738522275a0135ceb43e"
+    "raw_sha256": "f96afda365976065648b1d90f796481523afa17be9e4738522275a0135ceb43e",
+    "executable_deck_sha256": "ebb97bf657f81b0fd9a82c7791f3dbf5c340e3c2acd791d0ca15cb1102e41d75"
   },
   {
     "case": "drawn",
@@ -37,7 +38,8 @@
       "comparator_max_volts": 13.98700425666319,
       "comparator_below_zero_fraction": 0.0
     },
-    "raw_sha256": "0c22283a00f1eef3be422a041eec4e6da7ea05c7bc1cdd29285fad80374fd828"
+    "raw_sha256": "0c22283a00f1eef3be422a041eec4e6da7ea05c7bc1cdd29285fad80374fd828",
+    "executable_deck_sha256": "452db6902f557038acfc325a80cd77d6ea6416ce083cff9940cf2155ccc8ebc4"
   },
   {
     "case": "sheet-reset",
@@ -61,7 +63,8 @@
       "comparator_max_volts": 13.988760263734449,
       "comparator_below_zero_fraction": 0.0
     },
-    "raw_sha256": "d81d2b090c13e3c72508dcaa657420781592fa5823c04810317905a7230829d7"
+    "raw_sha256": "d81d2b090c13e3c72508dcaa657420781592fa5823c04810317905a7230829d7",
+    "executable_deck_sha256": "98f90fd10730594fe6b3abb6c309220d95896d2b17e3d81e2396398a6699c3cf"
   },
   {
     "case": "zero-timing-resistance",
@@ -85,7 +88,8 @@
       "comparator_max_volts": 13.98700425667508,
       "comparator_below_zero_fraction": 0.0
     },
-    "raw_sha256": "002a9e910f0dc920a9d52b27d1f63d0b69aafe5d7d6055ca04b94cef4874747d"
+    "raw_sha256": "002a9e910f0dc920a9d52b27d1f63d0b69aafe5d7d6055ca04b94cef4874747d",
+    "executable_deck_sha256": "e3cd8fc70c39f1dfc2335b329241fe8a63a724b0e41ad53262d04cac3bda50db"
   },
   {
     "case": "tight-charge",
@@ -109,7 +113,8 @@
       "comparator_max_volts": 13.987004335044727,
       "comparator_below_zero_fraction": 0.0
     },
-    "raw_sha256": "bd37b031ae65d0cda142b7c2f1a13a2504edfadc7134ec09d78a61d7f36ac32b"
+    "raw_sha256": "bd37b031ae65d0cda142b7c2f1a13a2504edfadc7134ec09d78a61d7f36ac32b",
+    "executable_deck_sha256": "c274906a3ed2d46e3dfc2c90cbbdbd5b25f33dd09952b072714e17f6b1cd5705"
   },
   {
     "case": "combination",
@@ -133,6 +138,7 @@
       "comparator_max_volts": 13.98700446629404,
       "comparator_below_zero_fraction": 0.0
     },
-    "raw_sha256": "1c18d0904db6f77b5731b013312771c47c633eee424812f3f27f621114f62d90"
+    "raw_sha256": "1c18d0904db6f77b5731b013312771c47c633eee424812f3f27f621114f62d90",
+    "executable_deck_sha256": "2f3b623573dca0ae9f4281dafcbaabd7ffe0839858a39e35df32ea0959c2bbf2"
   }
 ]

@@ -104,7 +104,7 @@ checks invalid cable lists.
 Dial conversion reads the selected build's typed pot or rheostat taper. A uses
 A28's generic two-decade law, B is linear, and C is assumed reverse logarithmic:
 for dial fraction d, C(d) = 1 - A(1 - d). At mark 5 these give 1/11, 1/2 and
-10/11 respectively. The Japanese A/B/C convention is the interpretation used
+10/11 respectively. The period's Japanese A/B/C convention is the interpretation assumed
 here, not proof of the original tracks' curves. TI's *Active Volume Control for
 Professional Audio* design guide, TIDU034 (December 2013), section
 “Potentiometer Characteristics”, describes C as reverse logarithmic:

@@ -91,3 +91,48 @@ fn pulse_measurements_reject_nonfinite_short_missing_and_silent_inputs() {
         assert!(study::measure(&plot, bad).is_err());
     }
 }
+
+#[test]
+fn pulse_study_rejects_missing_or_wrong_simulators_and_retains_exact_deck_identity() {
+    let dir = tempfile::tempdir().expect("directory");
+    let mut ng = plugin_kit_spice::Ngspice {
+        path: dir.path().join("absent"),
+        version: plugin_kit_spice::REFERENCE.into(),
+    };
+    assert!(study::validate_tool(&ng).is_err());
+    std::fs::write(&ng.path, "test placeholder").expect("placeholder file");
+    ng.version = "ngspice-46".into();
+    assert!(study::validate_tool(&ng).is_err());
+    use sha2::{Digest, Sha256};
+    let rows: Vec<serde_json::Value> = serde_json::from_str(include_str!(
+        "../../../docs/work/council-fixes-evidence/pulse-results.json"
+    ))
+    .expect("results");
+    assert_eq!(rows.len(), 6);
+    for row in rows {
+        let case = row["case"].as_str().expect("case");
+        let reference = case == "vco1-saw-reference";
+        let body =
+            study::deck(if reference { "drawn" } else { case }, reference).expect("current body");
+        let hash = |bytes: &[u8]| {
+            Sha256::digest(bytes)
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect::<String>()
+        };
+        assert_eq!(row["deck_sha256"], hash(body.as_bytes()));
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../docs/work/council-fixes-evidence")
+            .join(case);
+        let executable = std::fs::read(root.join("circuit.cir")).expect("retained executable");
+        assert!(executable.starts_with(body.as_bytes()));
+        assert_eq!(row["executable_deck_sha256"], hash(&executable));
+        assert_eq!(
+            row["log_sha256"],
+            hash(&std::fs::read(root.join("ngspice.log")).expect("retained log"))
+        );
+        assert_eq!(row["machine"], "omarchy");
+        assert_eq!(row["ngspice"], "ngspice-47");
+        assert_eq!(row["status"], "complete");
+    }
+}
