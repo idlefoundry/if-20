@@ -827,6 +827,19 @@ fn every_cut_retains_connected_loads_for_both_filters_and_both_vcas() {
                         },
                     )
                     .expect("complete executable cut deck");
+                    if filters == Filters::Klm307 && stage == Some(InputStage::FilterControl) {
+                        let source = full
+                            .split("v_replay_mixed mixed 0 PWL(")
+                            .nth(1)
+                            .expect("native cutoff receiver audio")
+                            .split("+ )")
+                            .next()
+                            .expect("source end");
+                        assert_eq!(
+                            source.lines().filter(|line| line.starts_with("+ ")).count(),
+                            2001
+                        );
+                    }
                     let mut global_ids = std::collections::HashSet::new();
                     let mut in_subcircuit = false;
                     for line in full.lines() {

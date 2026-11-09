@@ -177,13 +177,11 @@ impl Session {
         // AGENTS requires continuous simulations to run as long as needed.
         // Zero keeps the caller's inherited limits; the kit still owns slots.
         let limit = 0;
-        let has_audio = group
-            .inputs()
+        let inputs = inputs_for(group, setup, stage);
+        let has_audio = inputs
             .iter()
-            .chain(stage.into_iter().flat_map(|s| s.extra_inputs()))
             .any(|node| !Group::Control.outputs().contains(node));
-        let has_inputs =
-            !group.inputs().is_empty() || stage.is_some_and(|s| !s.extra_inputs().is_empty());
+        let has_inputs = !inputs.is_empty();
         let result = run_with(
             &self.ng,
             group,

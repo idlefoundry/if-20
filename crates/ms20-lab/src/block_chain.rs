@@ -600,6 +600,33 @@ pub fn load_recorded(ng: &Ngspice, record_path: &Path, root: &Path) -> Result<Ru
     })
 }
 
+/// Replay nodes required by the chosen receiver, preserving historical source order.
+fn inputs_for(group: Group, setup: &voice::Setup, stage: Option<InputStage>) -> Vec<&'static str> {
+    let mut inputs: Vec<_> = group
+        .inputs()
+        .iter()
+        .copied()
+        .chain(
+            stage
+                .into_iter()
+                .flat_map(|s| s.extra_inputs().iter().copied()),
+        )
+        .collect();
+    if setup.build.filters == circuit::Filters::Klm307 {
+        if group == Group::Oscillators {
+            for node in ["to_vcf", "eg2_vcf"] {
+                if !inputs.contains(&node) {
+                    inputs.push(node);
+                }
+            }
+        }
+        if stage == Some(InputStage::FilterControl) {
+            inputs.push("mixed");
+        }
+    }
+    inputs
+}
+
 pub fn deck(
     group: Group,
     setup: &voice::Setup,
@@ -662,29 +689,7 @@ pub fn deck_with(
     }) {
         writeln!(s, "{line}").expect("string");
     }
-    let mut inputs: Vec<_> = group
-        .inputs()
-        .iter()
-        .copied()
-        .chain(
-            config
-                .input_stage
-                .into_iter()
-                .flat_map(|stage| stage.extra_inputs().iter().copied()),
-        )
-        .collect();
-    if setup.build.filters == circuit::Filters::Klm307 {
-        if group == Group::Oscillators {
-            for node in ["to_vcf", "eg2_vcf"] {
-                if !inputs.contains(&node) {
-                    inputs.push(node);
-                }
-            }
-        }
-        if config.input_stage == Some(InputStage::FilterControl) {
-            inputs.push("mixed");
-        }
-    }
+    let inputs = inputs_for(group, setup, config.input_stage);
     for node in inputs {
         let parents: Vec<_> = upstream
             .iter()
