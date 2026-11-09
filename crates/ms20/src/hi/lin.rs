@@ -169,8 +169,10 @@ impl Lin {
         self.reads.len() - 1
     }
 
-    /// The reduction with each capacitor's conductance `c C`.
-    pub fn reduce(&self, c: f64) -> Result<Reduced, String> {
+    /// The node equations' matrices with each capacitor a conductance `c C`: `G`, the inputs'
+    /// `Bu`, the capacitors' history incidence `Bh` (+1 at a capacitor's first terminal), the
+    /// device outputs' `N`, and the capacitors' conductances.
+    fn assemble(&self, c: f64) -> (Mat, Mat, Mat, Mat, Vec<f64>) {
         let n = self.names.len();
         let nu = self.inputs.len();
         let ns = self.caps.len();
@@ -242,6 +244,16 @@ impl Lin {
                 }
             }
         }
+        (g, bu, bh, ny_m, gcap)
+    }
+
+    /// The reduction with each capacitor's conductance `c C`.
+    pub fn reduce(&self, c: f64) -> Result<Reduced, String> {
+        let n = self.names.len();
+        let nu = self.inputs.len();
+        let ns = self.caps.len();
+        let ny = self.outs.len();
+        let (g, bu, bh, ny_m, gcap) = self.assemble(c);
         let lu = Lu::new(&g);
         if lu.rcond.is_nan() || lu.rcond <= 1e-18 {
             let empty: Vec<&str> = (0..n)
@@ -345,6 +357,212 @@ impl Lin {
         })
     }
 
+    /// The block as a continuous-time state space in its capacitors' voltages `x` (each
+    /// capacitor a voltage source for the node equations; no capacitor loops):
+    /// `x' = A x + Bu u + E y`, the controls `p = Cp x + Dp u + Fp y`, the reads
+    /// `o = Co x + Do u + Fo y`, and every node `v = Cv x + Dv u + Fv y`.
+    pub fn continuous(&self) -> Result<Continuous, String> {
+        let n = self.names.len();
+        let nu = self.inputs.len();
+        let ny = self.outs.len();
+        let (g, bu, bh0, ny_m, _) = self.assemble(0.0);
+        // Capacitors in parallel (the same two nodes) are one state.
+        let mut pairs: Vec<(Node, Node)> = Vec::new();
+        let mut farads: Vec<f64> = Vec::new();
+        let mut of = Vec::new();
+        for el in &self.els {
+            if let El::C(a, b, f) = *el {
+                if let Some(k) = pairs.iter().position(|&(x, y)| (x, y) == (a, b)) {
+                    farads[k] += f;
+                    of.push((k, 1.0));
+                } else if let Some(k) = pairs.iter().position(|&(x, y)| (x, y) == (b, a)) {
+                    farads[k] += f;
+                    of.push((k, -1.0));
+                } else {
+                    pairs.push((a, b));
+                    farads.push(f);
+                    of.push((pairs.len() - 1, 1.0));
+                }
+            }
+        }
+        let m = pairs.len();
+        let mut bh = Mat::zeros(n, m);
+        for (c, &(k, sign)) in of.iter().enumerate() {
+            for i in 0..n {
+                bh[(i, k)] += sign * bh0[(i, c)];
+            }
+        }
+        let bh = {
+            // Keep one incidence a state (the sum above doubled a parallel pair's).
+            let mut b = Mat::zeros(n, m);
+            for (k, &(a, bb)) in pairs.iter().enumerate() {
+                if let Node::Free(i) = a {
+                    b[(i, k)] = 1.0;
+                }
+                if let Node::Free(i) = bb {
+                    b[(i, k)] = -1.0;
+                }
+            }
+            let _ = bh;
+            b
+        };
+        // [[G, Bh], [Bh^T, 0]] [v; i] = [Bu u + N y; x - Ku u], i each capacitor's current
+        // from its first terminal to its second.
+        let mut big = Mat::zeros(n + m, n + m);
+        for i in 0..n {
+            for j in 0..n {
+                big[(i, j)] = g[(i, j)];
+            }
+            for k in 0..m {
+                big[(i, n + k)] = bh[(i, k)];
+                big[(n + k, i)] = bh[(i, k)];
+            }
+        }
+        let mut ku = Mat::zeros(m, nu);
+        for (k, &(a, b)) in pairs.iter().enumerate() {
+            for (node, sign) in [(a, 1.0), (b, -1.0)] {
+                if let Node::Known { input, scale } = node {
+                    ku[(k, input)] += sign * scale;
+                }
+            }
+        }
+        let lu = Lu::new(&big);
+        if lu.rcond.is_nan() || lu.rcond <= 1e-18 {
+            let zero_rows: Vec<String> = (0..n + m)
+                .filter(|&i| (0..n + m).all(|j| big[(i, j)] == 0.0))
+                .map(|i| {
+                    if i < n {
+                        self.names[i].clone()
+                    } else {
+                        self.caps[i - n].clone()
+                    }
+                })
+                .collect();
+            let zero_cols: Vec<String> = (0..n + m)
+                .filter(|&j| (0..n + m).all(|i| big[(i, j)] == 0.0))
+                .map(|i| {
+                    if i < n {
+                        self.names[i].clone()
+                    } else {
+                        self.caps[i - n].clone()
+                    }
+                })
+                .collect();
+            return Err(format!(
+                "singular capacitor network (rcond {:e}; empty rows {zero_rows:?}, columns {zero_cols:?})",
+                lu.rcond
+            ));
+        }
+        let rhs = |cols: usize, f: &dyn Fn(usize, usize) -> f64| {
+            let mut r = Mat::zeros(n + m, cols);
+            for i in 0..n + m {
+                for j in 0..cols {
+                    r[(i, j)] = f(i, j);
+                }
+            }
+            lu.solve_mat(&r)
+        };
+        let sx = rhs(m, &|i, j| if i == n + j { 1.0 } else { 0.0 });
+        let su = rhs(nu, &|i, j| if i < n { bu[(i, j)] } else { -ku[(i - n, j)] });
+        let sy = rhs(ny, &|i, j| if i < n { ny_m[(i, j)] } else { 0.0 });
+        let rows = |sol: &Mat, from: usize, len: usize, scale: &dyn Fn(usize) -> f64| {
+            let mut r = Mat::zeros(len, sol.cols);
+            for i in 0..len {
+                for j in 0..sol.cols {
+                    r[(i, j)] = sol[(from + i, j)] * scale(i);
+                }
+            }
+            r
+        };
+        let inv_c = |i: usize| 1.0 / farads[i];
+        let one = |_| 1.0;
+        let (a, b_u, e) = (
+            rows(&sx, n, m, &inv_c),
+            rows(&su, n, m, &inv_c),
+            rows(&sy, n, m, &inv_c),
+        );
+        let (vx, vu, vy) = (
+            rows(&sx, 0, n, &one),
+            rows(&su, 0, n, &one),
+            rows(&sy, 0, n, &one),
+        );
+        let forms = |terms: &[Vec<(Node, f64)>]| {
+            let r = terms.len();
+            let (mut fx, mut fu, mut fy) = (Mat::zeros(r, m), Mat::zeros(r, nu), Mat::zeros(r, ny));
+            for (row, t) in terms.iter().enumerate() {
+                for &(node, coef) in t {
+                    match node {
+                        Node::Free(i) => {
+                            for j in 0..m {
+                                fx[(row, j)] += coef * vx[(i, j)];
+                            }
+                            for j in 0..nu {
+                                fu[(row, j)] += coef * vu[(i, j)];
+                            }
+                            for j in 0..ny {
+                                fy[(row, j)] += coef * vy[(i, j)];
+                            }
+                        }
+                        Node::Known { input, scale } => fu[(row, input)] += coef * scale,
+                        Node::Ground => {}
+                    }
+                }
+            }
+            (fx, fu, fy)
+        };
+        let ports: Vec<Vec<(Node, f64)>> = self
+            .ports
+            .iter()
+            .map(|&(p, q)| vec![(p, 1.0), (q, -1.0)])
+            .collect();
+        let (cp, dp, fp) = forms(&ports);
+        let (co, d_o, fo) = forms(&self.reads);
+        let all = [&a, &b_u, &e, &cp, &dp, &fp, &co, &d_o, &fo];
+        if all.iter().any(|m| m.a.iter().any(|v| !v.is_finite())) {
+            return Err("non-finite continuous block".into());
+        }
+        Ok(Continuous {
+            a,
+            bu: b_u,
+            e,
+            cp,
+            dp,
+            fp,
+            co,
+            d_o,
+            fo,
+            cv: vx,
+            dv: vu,
+            fv: vy,
+            states: pairs
+                .iter()
+                .map(|&(a, b)| {
+                    let name = |n: Node| match n {
+                        Node::Free(i) => self.names[i].clone(),
+                        Node::Ground => "0".to_string(),
+                        Node::Known { input, .. } => self.inputs[input].clone(),
+                    };
+                    (name(a), name(b))
+                })
+                .collect(),
+        })
+    }
+
+    /// Each device output's injections (node, coefficient), by name.
+    pub fn out_nodes(&self) -> Vec<Vec<(String, f64)>> {
+        let name = |n: Node| -> String {
+            match n {
+                Node::Free(i) => self.names[i].clone(),
+                Node::Ground => "0".into(),
+                Node::Known { input, .. } => self.inputs[input].clone(),
+            }
+        };
+        self.outs
+            .iter()
+            .map(|o| o.iter().map(|&(n, c)| (name(n), c)).collect())
+            .collect()
+    }
+
     /// The node voltages for histories `h`, inputs `u` and device currents `y` (for
     /// diagnostics and initial states, never on the audio thread).
     pub fn solve_nodes(&self, c: f64, h: &[f64], u: &[f64], y: &[f64]) -> Result<Vec<f64>, String> {
@@ -368,6 +586,25 @@ impl Lin {
     pub fn shape(&self) -> (usize, usize) {
         (self.ports.len(), self.outs.len())
     }
+}
+
+/// A block as a continuous-time state space ([`Lin::continuous`]).
+#[derive(Debug, Clone)]
+pub struct Continuous {
+    pub a: Mat,
+    pub bu: Mat,
+    pub e: Mat,
+    pub cp: Mat,
+    pub dp: Mat,
+    pub fp: Mat,
+    pub co: Mat,
+    pub d_o: Mat,
+    pub fo: Mat,
+    pub cv: Mat,
+    pub dv: Mat,
+    pub fv: Mat,
+    /// Each state's capacitor terminals (parallel capacitors are one state).
+    pub states: Vec<(String, String)>,
 }
 
 /// A block's reduced equations (see the module's notes).

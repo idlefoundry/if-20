@@ -605,3 +605,50 @@ us/sample with fast retriggers (about 43 implicit steps an edge); Q22 at its DC 
 0.217, at 5.17 us of event offset. Restarting the contour on every attack-gate change, or
 holding the window to its first step-size rule, cost 0.6 to 1.0 us/sample on the short B
 bench; the restart and lag rules above brought it to 0.2.
+
+## HI REV 1: discretisations for twice the rate (rt-filter-disc, D112)
+
+The question: a discretisation that keeps every guarded figure at 96 kHz (twice 48 kHz) at 2 us
+a 48 kHz sample or less at the default panel and LP 7 PEAK 7. **None does.** Each candidate is
+an `rev1::Options` switch (`disc`) or a native rate (`MS20_HI_NATIVE`), held to the same tests
+with ngspice required; costs are on-CPU time under the exclusive lock, evidence in
+[rt-filter-disc](rt-filter-disc).
+
+| Candidate | Default (us a sample) | LP 7 PEAK 7 | Guarded figures |
+|---|---:|---:|---|
+| Trapezoidal, 4x (D109's model) | 5.17 | 5.99 | all kept |
+| Trapezoidal, 2x | 1.85 (1.62 without resampling) | 2.37 (2.17) | out: harmonics 0.15 to 0.20 dB (ceilings 0.035 to 0.052), mark 8's self-oscillation 25 and 18 cents, the sweep -16.7 dB, the in-band response near 20 kHz |
+| Trapezoidal, 3x | about 2.6 (2.38 without resampling) | about 3.3 (3.14) | out: harmonics 0.071 and 0.084 dB (default), 0.060 and 0.079 (LP 7 PEAK 7), mark 8's self-oscillation 11.8 and 9.0 cents, the sweep -21.3 dB (ceiling -22), the band near 20 kHz |
+| 1. Exponential integrator, 2x | 3.09 | 3.28 | out: harmonics at drive 2 0.108 and 0.099 dB; diverges at both PEAKs and CUTOFFs 10 and in two self-oscillating cases; 292 capped solves in the sweep; the high-pass's small-signal corners off (unexplained, below). Kept: harmonics at drive 1 0.009 and 0.015 to 0.018 dB, the VCA's law 2e-6 dB, the low-pass's resonances |
+| 2. Higher-order implicit (TR-BDF2, two-stage Radau IIA), 2x | at least 3.2 | at least 4.3 | not built: two Newton solves a step (TR-BDF2), or one of twice the size (Radau IIA: a 12 by 12 system, eight times the elimination), each at least the trapezoidal step's 0.81 and 1.09 us |
+| 3. Prewarping per pole, 2x | as 1 | as 1 | not built apart: the poles that set the resonance are formed through the transistors' conductance, so per-pole warping needs candidate 1's linearised state space, its per-step cost and its stale linearisation |
+| 4. Trapezoidal, 3x | (row above) | (row above) | |
+
+**Why none can.** The trapezoidal rule at twice the rate already costs 2.37 us at LP 7 PEAK 7
+(2.17 before resampling), over the 2 us gate; every candidate does at least its work a step.
+And at twice the rate the junctions' nonlinearity itself, taken to second order over the step,
+costs about 0.1 dB of harmonics at the takes' hottest drive whatever the linear part's
+treatment: the exponential integrator, exact for the linear network and the junctions'
+small-signal conductance, still reads 0.108 dB there, as the trapezoidal rule reads 0.079 to
+0.104. Keeping that figure at twice the rate needs a higher order for the junctions, which costs
+two or more solves a step.
+
+**The exponential integrator** (candidate 1, `hi::exp`, derivation in
+[filter-hi.md](filter-hi.md)): each block's network with the junctions' operating-point
+conductance and charge capacitance exact (`e^(A h)` and its phi-functions), the signal input a
+cubic through four samples (one sample of look-ahead, so each block lags its input one step), the
+junctions' remainder a line over the step. Its small-signal response is three to four times
+closer to ngspice than the trapezoidal rule's at 2x (5 kHz: 0.037 against 0.118 dB from the 4x
+model; 10 kHz 0.13 against 0.53), and it keeps the harmonics at the ordinary drive. It fails
+where the circuit moves far from the point it was linearised at: as EG2 raises the low-pass's
+CUTOFF the transistors' conductance grows many times, the remainder becomes the stiff part, and
+the solve diverges (fc 6.9 V in the sweep); and at a 33 kHz oscillation, three samples a period.
+Re-linearising as the cutoff moves would rebuild a 70 by 70 matrix exponential (milliseconds),
+or tabulate the matrices against fc for every PEAK and VOLUME setting. Its high-pass corners at
+PEAK 0 sit 0.2 to 95 cents off, a defect not traced (it would not change the cost). With its 14
+states (the eight capacitors and the six junction capacitances) it costs 1.4 to 1.7 times the
+trapezoidal step, and it iterates more (1.65 against 1.16 a solve at the default).
+
+**So, as D112 orders,** HI's filters run at twice the rate with the trapezoidal rule and its
+measured distances (the 2x row above; their figures in `rt-filter-hi-2/study/rate2-tests.log`
+and `best-rate2-tests.log`), and the four-times model stays as the higher quality.

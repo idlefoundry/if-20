@@ -1,0 +1,12 @@
+ 20:49:04 up 20 days, 56 min, 10 users,  load average: 18.22, 17.60, 21.37
+== F=2 
+default: 1.847 us a sample, worst block 1007 us; 1.161 iterations a solve, most 3, capped 0
+lp77: 2.366 us a sample, worst block 1007 us; 1.491 iterations a solve, most 3, capped 0
+high: 5.481 us a sample, worst block 2005 us; 3.738 iterations a solve, most 40, capped 80
+== F=2 disc=exp
+default: 3.092 us a sample, worst block 1339 us; 1.645 iterations a solve, most 3, capped 0
+lp77: 3.282 us a sample, worst block 1039 us; 1.770 iterations a solve, most 3, capped 0
+high: 1.744 us a sample, worst block 1007 us; 1.000 iterations a solve, most 40, capped 87
+ 21:03:19 up 20 days,  1:10, 10 users,  load average: 4.65, 7.97, 13.93
+
+[exited with code 0]

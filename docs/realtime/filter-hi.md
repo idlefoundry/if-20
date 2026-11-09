@@ -152,3 +152,23 @@ CUTOFF pot or trim changes `fc`'s constants and the prewarping) and keeps the st
 capacitor's and charge's history becomes the same voltage and current at the new companion
 factor (from its last two histories, `h_n = 2 g v_n - h_(n-1)`). It finds the operating point
 again and allocates, so it is not yet for the audio thread.
+
+## Twice the rate: the exponential integrator (rt-filter-disc, measured and not adopted)
+
+`hi::exp::ExpBlock` (`Options { disc: Disc::Exponential }`). Each junction's output is split
+about the operating point `p0`: `y(p) = y0 + G (p - p0) + T C dp/dt + r(p)`, `G` its static
+conductance and `C` each charge's own capacitance there, `T` how a charge's current enters the
+outputs. `G` (as transconductances) and `C` (as capacitors across each control) join the linear
+network, which becomes a state space in all its capacitors' voltages (`Lin::continuous`: each
+capacitor a voltage source for the node equations; parallel capacitors one state):
+`x' = A x + Bu u + E r`, `p = Cp x + Dp u + Fp r`. Over a step `h`, with the signal input a cubic
+`L_k` through the samples at -1, 0, 1 and 2 steps and the remainder a line between the step's
+ends, `x(h) = e^(A h) x(0) + sum_k G_k u_k + h (phi_1 - phi_2) E r(0) + h phi_2 E r(h)`, where
+`G_k = h sum_m c_km m! phi_(m+1)(A h)` for `L_k = sum_m c_km s^m`, the held inputs take
+`h phi_1`, and `e^(A h)` and `phi_1` to `phi_4` come from one exponential of an augmented matrix
+(`hi::expm`, a Taylor series with scaling and squaring). Newton solves
+`p = Cp x(h) + Dp u + Fp r(h)` for `p` as before, its Jacobian `I - (Cp h phi_2 E + Fp) dr/dp`.
+The remainder's charge part keeps the devices' trapezoidal companions less the capacitance moved
+into the network (its own history `hl`). Without that capacitance in the network the block was
+unstable at LP 7 PEAK 7 (the linearised step's spectral radius 1.023). Its measured figures and
+why it is not adopted are in [cost.md](cost.md#hi-rev-1-discretisations-for-twice-the-rate-rt-filter-disc-d112).

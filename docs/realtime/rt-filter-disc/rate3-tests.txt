@@ -1,0 +1,18 @@
+cutoff sweep: window levels within 0.0426 dB; difference at most -21.3 dB under the window
+thread 'a_cutoff_sweep_follows_ngspice' (2072117) panicked at crates/ms20/tests/hi_rev1.rs:409:5:
+default panel, drive 1: iterations 1.084 a solve, most 4; mixed 0.037395 dB, own samples 0.000064 dB, first 0.000000 dB; lp_out 0.108544 dB, own samples 0.071379 dB, first 0.001015 dB; signal_output 0.121567 dB, own samples 0.084401 dB, first 0.001024 dB;
+| LP | 2 | 52.544 | -0.139 | +0.009 |
+| LP | 4 | 276.640 | -0.004 | +0.009 |
+| LP | 6 | 1523.414 | +0.461 | +0.009 |
+| LP | 8 | 8782.315 | +11.833 | +0.195 |
+| HP | 2 | 48.104 | -0.017 | +0.005 |
+| HP | 4 | 242.576 | +0.015 | +0.006 |
+| HP | 6 | 1324.142 | +0.353 | +0.006 |
+| HP | 8 | 7649.928 | +8.979 | +0.190 |
+thread 'self_oscillation_pitch_matches_ngspice' (2072119) panicked at crates/ms20/tests/hi_rev1.rs:307:5:
+HP 0, LP 7 PEAK 7, drive 1: iterations 1.364 a solve, most 4; mixed 0.037395 dB, own samples 0.000064 dB, first 0.000000 dB; lp_out 0.097522 dB, own samples 0.060355 dB, first 0.000316 dB; signal_output 0.116277 dB, own samples 0.079109 dB, first 0.000380 dB;
+HP 3 PEAK 7, LP 6 PEAK 7, drive 2: iterations 1.294 a solve, most 5; mixed 0.037395 dB, own samples 0.000064 dB, first 0.000000 dB; lp_out 0.060570 dB, own samples 0.023401 dB, first 0.000596 dB; signal_output 0.071098 dB, own samples 0.033928 dB, first 0.000613 dB;
+HP 0, LP 5 PEAK 10, drive 2: iterations 1.453 a solve, most 5; mixed 0.037395 dB, own samples 0.000064 dB, first 0.000000 dB; lp_out 3.777556 dB, own samples 3.788900 dB, first 0.006896 dB; signal_output 14.467719 dB, own samples 14.479356 dB, first 0.008340 dB;
+both CUTOFF and PEAK 10, drive 2: iterations 1.104 a solve, most 17; mixed 0.037395 dB, own samples 0.000064 dB, first 0.000000 dB; lp_out 23.416205 dB, own samples 23.415612 dB, first 23.415612 dB; signal_output 24.417859 dB, own samples 24.418124 dB, first 24.418124 dB;
+thread 'harmonics_at_the_takes_drive_match_ngspice' (2072118) panicked at crates/ms20/tests/hi_rev1.rs:202:5:
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.35s

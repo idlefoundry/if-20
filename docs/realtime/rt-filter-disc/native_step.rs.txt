@@ -1,0 +1,27 @@
+use ms20::hi::rev1::{Controls, Options, Rev1};
+use ms20_circuit::Panel;
+use std::hint::black_box;
+fn on_cpu() -> u64 { std::fs::read_to_string("/proc/thread-self/schedstat").unwrap().split_whitespace().next().unwrap().parse().unwrap() }
+fn main() {
+    let o = Options::from_env().unwrap();
+    let k: Vec<(f64, f64)> = std::fs::read_to_string("crates/ms20/tests/fixtures/rt-filter-hi-period.txt").unwrap().lines().map(|l| { let v: Vec<f64> = l.split_whitespace().map(|x| x.parse().unwrap()).collect(); (v[0], v[1]) }).collect();
+    let at = |t: f64, s: f64| { let tp = t % k[k.len()-1].0; let i = k.partition_point(|x| x.0 <= tp).clamp(1, k.len()-1); let ((t0,v0),(t1,v1)) = (k[i-1],k[i]); s*(v0+(v1-v0)*(tp-t0)/(t1-t0)) };
+    for rate in [96000.0, 144000.0] {
+        for (name, v, vol, scale) in [("default", [0.5, 0.0, 0.5, 0.0], 0.5, 1.0), ("lp77", [0.0, 0.0, 0.7, 0.7], 1.0, 1.0)] {
+            let mut p = Panel::default();
+            (p.high_pass.cutoff, p.high_pass.peak, p.low_pass.cutoff, p.low_pass.peak) = (v[0], v[1], v[2], v[3]);
+            p.volume = vol;
+            let mut best = f64::INFINITY;
+            for _ in 0..3 {
+                let mut f = Rev1::with_options(rate, &p, Controls::default(), 0.0, o).unwrap();
+                let n = rate as usize;
+                let input: Vec<f64> = (0..n).map(|i| at(i as f64 / rate, scale)).collect();
+                for &x in &input[..n / 10] { black_box(f.step(x)); }
+                let t = on_cpu();
+                for &x in &input[n / 10..] { black_box(f.step(x)); }
+                best = best.min((on_cpu() - t) as f64 / (n - n / 10) as f64);
+            }
+            eprintln!("{rate} {name}: {best:.1} ns a native step; {:.3} us a 48 kHz sample before resampling", best * rate / 48000.0 / 1000.0);
+        }
+    }
+}
