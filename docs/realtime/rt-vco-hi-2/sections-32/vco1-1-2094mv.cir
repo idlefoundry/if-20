@@ -1,0 +1,277 @@
+MS-20 vco1 section, ideal CV; omarchy
+.temp 25
+.options method=gear maxord=2 reltol=1e-6 abstol=1e-14 vntol=1e-9 chgtol=1e-18 trtol=1
+* MS-20 devices: ms20-circuit::devices, components.md
+.model Q2SC945 NPN (IS=3.31e-14 BF=2.83e2 BR=5e0 VAF=5.5e1 IKF=4e-1 RB=2e2 RE=3e-1 RC=1e0 CJE=1e-11 VJE=7.5e-1 MJE=3.3e-1 CJC=6.2e-12 VJC=7.5e-1 MJC=3.3e-1 TF=6e-10 TR=5e-8 TNOM=25)
+.model Q2SC1583 NPN (IS=8.8e-14 BF=5.7e2 BR=5e0 VAF=1.1e2 IKF=1e-1 RB=1e2 RE=5e-1 RC=5e0 CJE=8e-12 VJE=7.5e-1 MJE=3.3e-1 CJC=5.2e-12 VJC=7.5e-1 MJC=3.3e-1 TF=8e-10 TR=6e-8 TNOM=25)
+.model Q2SC1685S NPN (IS=1e-14 BF=3.4e2 BR=4e0 VAF=1e2 IKF=4e-1 RB=2e2 RE=3e-1 RC=1e0 CJE=6e-12 VJE=7.5e-1 MJE=3.3e-1 CJC=8.428e-12 VJC=7.5e-1 MJC=3.3e-1 TF=3e-10 TR=1e-8 TNOM=25)
+.model Q2SA564S PNP (IS=1e-14 BF=3.6e2 BR=4e0 VAF=8e1 IKF=4e-1 RB=2e2 RE=3e-1 RC=1e0 CJE=6e-12 VJE=7.5e-1 MJE=3.3e-1 CJC=8.428e-12 VJC=7.5e-1 MJC=3.3e-1 TF=4e-10 TR=1e-8 TNOM=25)
+.model Q2SC1623 NPN (IS=3.07e-14 BF=1.8e2 BR=4e0 VAF=4.4e1 IKF=3e-1 RB=7.5e0 RE=3e-1 RC=7.3e-1 CJE=2.1e-11 VJE=7.5e-1 MJE=3.3e-1 CJC=6.2e-12 VJC=7.5e-1 MJC=3.3e-1 TF=5.4e-10 TR=1e-8 TNOM=25)
+.model Q2SA812 PNP (IS=2.92e-14 BF=1.7e2 BR=4e0 VAF=2.97e1 IKF=2e-1 RB=7.5e0 RE=3e-1 RC=1e0 CJE=6e-12 VJE=7.5e-1 MJE=3.3e-1 CJC=1.083592058e-11 VJC=7.5e-1 MJC=3.3e-1 TF=8.4e-10 TR=1e-8 TNOM=25)
+.model Q2SC644R NPN (IS=1e-14 BF=2e2 BR=4e0 VAF=1e2 IKF=4e-1 RB=2e2 RE=3e-1 RC=1e0 CJE=6e-12 VJE=7.5e-1 MJE=3.3e-1 CJC=4e-12 VJC=7.5e-1 MJC=3.3e-1 TF=3e-10 TR=1e-8 TNOM=25)
+.model D1S1555 D (IS=2e-9 N=1.8e0 RS=1e0 CJO=4e-12 TT=5e-9 TNOM=25)
+.model DLED D (IS=1e-12 N=2.5e0 RS=1e1 CJO=5e-12 TT=0e0 TNOM=25 BV=5e0 IBV=1e-5)
+.model DAVALANCHE D (IS=1e-14 N=1.2e0 RS=1e5 CJO=4e-12 TT=0e0 TNOM=25 BV=7e0 IBV=1e-6)
+.model DRECTIFIER D (IS=5e-9 N=1.7e0 RS=1e-1 CJO=1e-11 TT=1e-6 TNOM=25 BV=2e2 IBV=1e-5)
+.subckt REG7815 input common out
+Eline probe common input common 1
+Rline probe state 1k
+Cline state common 1e-5
+Btarget target common V={min(max(1*v(input,common)-2,0),15+0.008026755852842809*0.5+0.00032*(v(state,common)-23)+0.00031622776601683794*(1*v(input,common)-v(state,common)))}
+Bpass input internal V={v(input,common)-1*v(target,common)+0.008026755852842809*i(Vsense)+1*1e6*max(1*i(Vsense)-(1.2+(2.4-1.2)*min(max(1*v(out,common)/15,0),1)),0)}
+Vsense internal out 0
+Bquiescent input common I={1*0.006*min(max(1*v(input,common),0),1)}
+Ranchor out common 1e12
+.ends REG7815
+.subckt REG7915 input common out
+Eline probe common input common -1
+Rline probe state 1k
+Cline state common 1e-5
+Btarget target common V={min(max(-1*v(input,common)-1.1,0),15+0.01003344481605351*0.5+0.0004*(v(state,common)-23)+0.00031622776601683794*(-1*v(input,common)-v(state,common)))}
+Bpass input internal V={v(input,common)--1*v(target,common)+0.01003344481605351*i(Vsense)+-1*1e6*max(-1*i(Vsense)-(2.2+(2.2-2.2)*min(max(-1*v(out,common)/15,0),1)),0)}
+Vsense internal out 0
+Bquiescent input common I={-1*0.0015*min(max(-1*v(input,common),0),1)}
+Ranchor out common 1e12
+.ends REG7915
+.model J2SK30AO NJF (VTO=-1e0 BETA=8.837e-4 LAMBDA=1e-2 CGS=1.8313267e-12 CGD=6.3686733e-12 PB=2e0 IS=1e-14 RD=1e0 RS=1e0 TNOM=25)
+.model J2SK30AGR NJF (VTO=-2.21e0 BETA=8.58e-4 LAMBDA=1e-2 CGS=1.8313267e-12 CGD=6.3686733e-12 PB=2e0 IS=1e-14 RD=1e0 RS=1e0 TNOM=25)
+.model J2SK94 NJF (VTO=-4.2e-1 BETA=1.35e-2 LAMBDA=5e-3 CGS=1.111283566e-11 CGD=8.27463514e-12 PB=1e0 IS=1e-14 RD=1e0 RS=1e0 TNOM=25)
+.subckt OA4558 p n out vp vn
+Ibp p vn -6e-8
+Ibn n vn -6e-8
+Bg 0 x I={5.5041084485947146e-5*tanh(1e-3*(v(p)-v(n))/5.5041084485947146e-5)}
+Rx x 0 1e8
+Cx x 0 5.3051647697298446e-11
+Bclamp x 0 I={.01*((max((v(x)-v(vp)+1),0)+.01*ln(1+exp(-abs(v(x)-v(vp)+1)/.01)))-(max((v(vn)+1-v(x)),0)+.01*ln(1+exp(-abs(v(vn)+1-v(x))/.01))))}
+Eo internal 0 x 0 1
+Ro internal out 7.5e1
+.ends OA4558
+.subckt OATL081 p n out vp vn
+Ibp p vn 6.5e-11
+Ibn n vn 6.5e-11
+Bg 0 x I={1.1008216897189426e-3*tanh(1e-3*(v(p)-v(n))/1.1008216897189426e-3)}
+Rx x 0 2e8
+Cx x 0 5.3051647697298446e-11
+Bclamp x 0 I={.01*((max((v(x)-v(vp)+1.5),0)+.01*ln(1+exp(-abs(v(x)-v(vp)+1.5)/.01)))-(max((v(vn)+1.5-v(x)),0)+.01*ln(1+exp(-abs(v(vn)+1.5-v(x))/.01))))}
+Eo internal 0 x 0 1
+Ro internal out 7.5e1
+.ends OATL081
+.subckt OATL082 p n out vp vn
+Ibp p vn 6.5e-11
+Ibn n vn 6.5e-11
+Bg 0 x I={1.1008216897189426e-3*tanh(1e-3*(v(p)-v(n))/1.1008216897189426e-3)}
+Rx x 0 2e8
+Cx x 0 5.3051647697298446e-11
+Bclamp x 0 I={.01*((max((v(x)-v(vp)+1.5),0)+.01*ln(1+exp(-abs(v(x)-v(vp)+1.5)/.01)))-(max((v(vn)+1.5-v(x)),0)+.01*ln(1+exp(-abs(v(vn)+1.5-v(x))/.01))))}
+Eo internal 0 x 0 1
+Ro internal out 7.5e1
+.ends OATL082
+.subckt OACA3140 p n out vp vn
+Ibp p vn 1e-11
+Ibn n vn 1e-11
+Bg 0 x I={3.278591827693044e-4*tanh(1e-3*(v(p)-v(n))/3.278591827693044e-4)}
+Rx x 0 1e8
+Cx x 0 3.53677651315323e-11
+Bclamp x 0 I={.01*((max((v(x)-v(vp)+1.61),0)+.01*ln(1+exp(-abs(v(x)-v(vp)+1.61)/.01)))-(max((v(vn)+0.168-v(x)),0)+.01*ln(1+exp(-abs(v(vn)+0.168-v(x))/.01))))}
+Eo internal 0 x 0 1
+Ro internal out 6e1
+.ends OACA3140
+.subckt UPC339 p n out vp vn
+Ibp vp p 2.5e-8
+Ibn vp n 2.5e-8
+Cp p vn 3e-12
+Cn n vn 3e-12
+Bs vn s I={max(.5*(1+tanh((v(n)-v(p))/1e-3)),.5*(1+tanh((min(v(p),v(n))-v(vp)+1.5e0)/.05)))/4.3e2}
+Rs s vn 4.3e2
+Cs s vn 1n
+Bo out vn I={1.6e-2*v(s,vn)*tanh(v(out,vn)/5.88e-1)}
+Co out vn 5e-12
+Rleak out vn 1e12
+.ends UPC339
+.model CD4007_N NMOS (LEVEL=1 VTO=1.5e0 KP=3.6e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4007_N2 NMOS (LEVEL=1 VTO=1.5e0 KP=7.2e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4007_P PMOS (LEVEL=1 VTO=-1.5e0 KP=3.6e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4007_PROTECT D (IS=1e-14 N=1 RS=10 CJO=0 TNOM=25)
+.subckt CD4007 p1 p2 p3 p4 p5 p6 vn p8 p9 p10 p11 p12 p13 vp
+Rp3 p3 g2 1e3
+Dp3hi p3 vp CD4007_PROTECT
+Dp3lo vn p3 CD4007_PROTECT
+Cp3 g2 vn 1e-11
+Rp3leak g2 vn 1e12
+Rp6 p6 g1 1e3
+Dp6hi p6 vp CD4007_PROTECT
+Dp6lo vn p6 CD4007_PROTECT
+Cp6 g1 vn 1e-11
+Rp6leak g1 vn 1e12
+Rp10 p10 g3 1e3
+Dp10hi p10 vp CD4007_PROTECT
+Dp10lo vn p10 CD4007_PROTECT
+Cp10 g3 vn 1e-11
+Rp10leak g3 vn 1e12
+Mp1 p13 g1 vp vp CD4007_P w=1u l=1u
+Mn1 p8 g1 vn vn CD4007_N w=1u l=1u
+Mp2 p1 g2 p2 vp CD4007_P w=1u l=1u
+Mn2 p5 g2 p4 vn CD4007_N w=1u l=1u
+Mp3 p12 g3 p11 vp CD4007_P w=1u l=1u
+Mn3 p12 g3 p9 vn CD4007_N w=1u l=1u
+.model CD4007_JUNCTION D (IS=1e-14 N=1 RS=10 CJO=2.5e-12 TNOM=25)
+Dp1hi p1 vp CD4007_JUNCTION
+Dp1lo vn p1 CD4007_JUNCTION
+Dp2hi p2 vp CD4007_JUNCTION
+Dp2lo vn p2 CD4007_JUNCTION
+Dp4hi p4 vp CD4007_JUNCTION
+Dp4lo vn p4 CD4007_JUNCTION
+Dp5hi p5 vp CD4007_JUNCTION
+Dp5lo vn p5 CD4007_JUNCTION
+Dp8hi p8 vp CD4007_JUNCTION
+Dp8lo vn p8 CD4007_JUNCTION
+Dp9hi p9 vp CD4007_JUNCTION
+Dp9lo vn p9 CD4007_JUNCTION
+Dp11hi p11 vp CD4007_JUNCTION
+Dp11lo vn p11 CD4007_JUNCTION
+Dp12hi p12 vp CD4007_JUNCTION
+Dp12lo vn p12 CD4007_JUNCTION
+Dp13hi p13 vp CD4007_JUNCTION
+Dp13lo vn p13 CD4007_JUNCTION
+.ends CD4007
+.model CD4011_N NMOS (LEVEL=1 VTO=1.5e0 KP=3.6e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4011_N2 NMOS (LEVEL=1 VTO=1.5e0 KP=7.2e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4011_P PMOS (LEVEL=1 VTO=-1.5e0 KP=3.6e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4011_PROTECT D (IS=1e-14 N=1 RS=10 CJO=0 TNOM=25)
+.subckt CD4011 a b out vp vn
+Ra a ga 1e3
+Dahi a vp CD4011_PROTECT
+Dalo vn a CD4011_PROTECT
+Ca ga vn 5e-12
+Raleak ga vn 1e12
+Rb b gb 1e3
+Dbhi b vp CD4011_PROTECT
+Dblo vn b CD4011_PROTECT
+Cb gb vn 5e-12
+Rbleak gb vn 1e12
+Mp1 nand ga vp vp CD4011_P w=1u l=1u
+Mp2 nand gb vp vp CD4011_P w=1u l=1u
+Mn1 nand ga series vn CD4011_N2 w=1u l=1u
+Mn2 series gb vn vn CD4011_N2 w=1u l=1u
+Cseries series vn 3e-12
+Rseries series vn 1e12
+Cnand nand vn 3e-12
+Mpbuf1 buffer nand vp vp CD4011_P w=1u l=1u
+Mnbuf1 buffer nand vn vn CD4011_N w=1u l=1u
+Mpbuf2 out buffer vp vp CD4011_P w=1u l=1u
+Mnbuf2 out buffer vn vn CD4011_N w=1u l=1u
+Cbuffer buffer vn 3e-12
+Cout out vn 3e-12
+.ends CD4011
+.model CD4069_N NMOS (LEVEL=1 VTO=1.5e0 KP=3.6e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4069_N2 NMOS (LEVEL=1 VTO=1.5e0 KP=7.2e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4069_P PMOS (LEVEL=1 VTO=-1.5e0 KP=3.6e-4 LAMBDA=1e-2 TOX=100n TNOM=25)
+.model CD4069_PROTECT D (IS=1e-14 N=1 RS=10 CJO=0 TNOM=25)
+.subckt CD4069 in out vp vn
+Rin in gate 1e3
+Dinhi in vp CD4069_PROTECT
+Dinlo vn in CD4069_PROTECT
+Cin gate vn 1e-11
+Rinleak gate vn 1e12
+Mp1 out gate vp vp CD4069_P w=1u l=1u
+Mn1 out gate vn vn CD4069_N w=1u l=1u
+Cout out vn 3e-12
+.ends CD4069
+.subckt Q2SC1583PAIR b1 c1 e c2 b2
+Q1 c1 b1 e Q2SC1583
+Q2 c2 b2 e Q2SC1583
+.ends Q2SC1583PAIR
+.subckt TL081_NULL p n out vp vn null1 null5
+Breference reference vn V={1}
+Rnull1 null1 reference 5e3
+Rnull5 null5 reference 5e3
+Boffset effective p V={1.25e-2*(v(null1)-v(null5))}
+Xmain effective n out vp vn OATL081
+.ends TL081_NULL
+.subckt CA3140_NULL p n out vp vn null1 null5
+Breference reference vn V={1}
+Rnull1 null1 reference 5e3
+Rnull5 null5 reference 5e3
+Boffset effective p V={1.25e-2*(v(null1)-v(null5))}
+Xmain effective n out vp vn OACA3140
+.ends CA3140_NULL
+.subckt HTV_PHOTO an cat p1 p2
+Vsense an led 0
+Dled led cat DLED
+Blight 0 light I={((i(Vsense)+sqrt(i(Vsense)^2+1e-22))/2-5e-12)/(1e-3*2e-2)}
+Rlight light 0 2e-2
+Clight light 0 1
+Bphoto p1 p2 I={v(p1,p2)*(1/1e8+((1e-4+(v(light)+sqrt(v(light)^2+1e-12))/2)^0.7-(1e-4+5e-7)^0.7)/3e3)}
+.ends HTV_PHOTO
+v_vp vp 0 15
+v_vn vn 0 -15
+v_raw raw 0 18
+r_vco1_r25 vco1_cv vco1_ladder1 1e5 $ R25
+r_vco1_r27 vco1_ladder1 vco1_ladder2 1e5 $ R27
+r_vco1_r26 vco1_ladder2 vco1_ladder3 1e5 $ R26
+r_vco1_r24 vco1_ladder3 vco1_ladder4 1e5 $ R24
+r_vco1_r23 vco1_ladder4 vco1_ladder5 1e5 $ R23
+r_vco1_r22 vco1_ladder5 vco1_ladder6 1e5 $ R22
+r_vco1_r21 vco1_ladder6 vco1_ladder7 1e5 $ R21
+r_vco1_r20 vco1_ladder7 vco1_sum 1e5 $ R20
+r_vco1_vr2u vco1_null1 vco1_null_wiper 9.65767578500032e3 $ VR2
+r_vco1_vr2l vco1_null_wiper vco1_null5 3.4232421499968126e2 $ VR2
+r_vco1_r29 vco1_null_wiper vn 2.2e3 $ R29
+r_vco1_r203 vp vco1_small_reference 2.2e5 $ R203
+r_vco1_r201 vco1_small_reference 0 1e3 $ R201
+r_vco1_r202 vco1_small_reference vco1_sum 1e7 $ R202
+x_vco1_ic3 0 vco1_sum vco1_log_output vp vn vco1_null1 vco1_null5 TL081_NULL $ IC3
+q_vco1_q6_a vco1_sum exp_control vco1_common Q2SC1583 $ Q6.a
+q_vco1_q6_b vco1_sink_source vco1_pitch_control vco1_common Q2SC1583 $ Q6.b
+d_vco1_d5 vco1_common 0 D1S1555 $ D5
+r_vco1_r28 vco1_log_output vco1_common 1e4 $ R28
+c_vco1_c5 vco1_sum vco1_log_output 1e-10 $ C5
+r_vco1_vr1u vp vco1_pitch_trim_wiper 8.382232766372644e4 $ VR1
+r_vco1_vr1l vco1_pitch_trim_wiper vn 1.6177672336273563e4 $ VR1
+r_vco1_r19 vco1_pitch_trim_wiper vco1_pitch_control 4.7e5 $ R19
+r_vco1_r18 vco1_pitch_control 0 1e2 $ R18
+j_vco1_q5 vco1_sink_drain 0 vco1_sink_source J2SK30AO $ Q5
+j_vco1_q1 raw vco1_ramp vco1_buffer J2SK30AGR $ Q1
+q_vco1_q2 vco1_reset_drive vco1_reset_drive vco1_divider Q2SC1685S $ Q2
+q_vco1_q3 vco1_reset_collector vco1_reset_drive vco1_ramp Q2SC1685S $ Q3
+q_vco1_q4 vco1_pullup_base vco1_reset_collector vp Q2SA564S $ Q4
+d_vco1_d4 vco1_pullup_base vco1_reset_drive D1S1555 $ D4
+r_vco1_r15 vco1_ramp vco1_sink_drain 1e4 $ R15
+r_vco1_r14 vco1_buffer 0 1e4 $ R14
+r_vco1_r17 vp vco1_divider 4.27e2 $ R17
+r_vco1_r16 vco1_divider 0 4.27e2 $ R16
+c_vco1_c2 vp vco1_timing_terminal 6.2e-9 $ C2
+r_vco1_timing_esr_assumed vco1_timing_terminal vco1_ramp 1e1 $ TIMING_ESR_ASSUMED
+c_vco1_c3 vp 0 1e-7 $ C3
+c_vco1_c4 vp 0 1e-5 $ C4
+c_vco1_c1 vco1_buffer vco1_saw 1e-5 $ C1
+r_vco1_r13 vco1_saw 0 1e4 $ R13
+r_vco1_r10 vp vco1_pw_reference 3e5 $ R10
+r_vco1_r11 vco1_pw_reference 0 1e5 $ R11
+r_vco1_vr9u vco1_pw_reference vco1_pw_wiper 9.999999e5 $ VR9
+r_vco1_vr9l vco1_pw_wiper vco1_pw_low 1e-1 $ VR9
+r_vco1_r12 vco1_pw_low 0 1e3 $ R12
+x_vco1_ic2_a vco1_pw_wiper vco1_saw pulse_drive vp vn OA4558 $ IC2.a
+r_vco1_r2 pulse_drive vco1_pulse 1e5 $ R2
+r_vco1_r1 vco1_pulse 0 6.8e3 $ R1
+r_vco1_r4 vco1_saw vco1_saw_wave 1e5 $ R4
+d_vco1_d2 vco1_saw vco1_positive_rectifier D1S1555 $ D2
+d_vco1_d3 vco1_negative_rectifier vco1_saw D1S1555 $ D3
+x_vco1_ic2_b vco1_negative_rectifier vco1_triangle_sum vco1_triangle_drive vp vn OA4558 $ IC2.b
+r_vco1_r8 vco1_positive_rectifier vco1_triangle_sum 1e5 $ R8
+r_vco1_r9 vco1_triangle_drive vco1_triangle_sum 1e5 $ R9
+r_vco1_r5 vco1_negative_rectifier 0 1e5 $ R5
+r_vco1_r6 vco1_triangle_drive vco1_triangle 1e4 $ R6
+r_vco1_r7 vco1_triangle vp 1e5 $ R7
+r_vco1_sw_2_contact vco1_ladder1 vco1_sum 1e-1 $ SW-2.contact
+v_cv vco1_cv 0 2.094121552509382e0
+v_exp exp_control 0 0
+i_kick 0 vco1_ramp PWL(0 0 1u 0 1.01u 1u 1.02u 1u 1.03u 0)
+.save v(vco1_ramp)
+.control
+set noaskquit
+tran 9.568452e-7 5.229643e-1 5.000000e-1 9.568452e-7
+wrdata vco1-1-2094mv.txt v(vco1_ramp)
+quit
+.endc
+.end

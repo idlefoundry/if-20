@@ -1,0 +1,35 @@
+# ngspice 47; '(by hand)' = run on the Windows machine (C:\Spice64) from the decks pitch_cached wrote (the test's decks character for character, wrdata added); the rest from omarchy's test cache. Model at commit 46ce47c.
+vco2 1 sections, 1.0461 V: 521.1092 Hz, ngspice 521.1109 Hz, -0.00563 cents
+vco2 1 sections, 2.0941 V: 1043.8653 Hz, ngspice 1043.8684 Hz, -0.00512 cents
+vco2 1 sections, 4.1914 V: 2087.5745 Hz, ngspice 2087.5763 Hz, -0.00149 cents (by hand)
+vco2 1 sections, 8.3796 V: 4163.1585 Hz, ngspice 4163.1450 Hz, +0.00561 cents (by hand)
+vco2 2 sections, 1.0461 V: 260.9207 Hz, ngspice 260.9213 Hz, -0.00363 cents
+vco2 2 sections, 2.0941 V: 522.6332 Hz, ngspice 522.6349 Hz, -0.00585 cents (by hand)
+vco2 2 sections, 4.1914 V: 1045.6733 Hz, ngspice 1045.6764 Hz, -0.00508 cents
+vco2 2 sections, 8.3796 V: 2087.7921 Hz, ngspice 2087.7940 Hz, -0.00159 cents
+vco2 4 sections, 1.0461 V: 130.7278 Hz, ngspice 130.7277 Hz, +0.00125 cents
+vco2 4 sections, 2.0941 V: 261.6833 Hz, ngspice 261.6838 Hz, -0.00353 cents
+vco2 4 sections, 4.1914 V: 523.5384 Hz, ngspice 523.5400 Hz, -0.00543 cents
+vco2 4 sections, 8.3796 V: 1045.7819 Hz, ngspice 1045.7850 Hz, -0.00512 cents
+vco2 8 sections, 1.0461 V: 65.5979 Hz, ngspice 65.5975 Hz, +0.01058 cents (by hand)
+vco2 8 sections, 2.0941 V: 131.1093 Hz, ngspice 131.1092 Hz, +0.00104 cents (by hand)
+vco2 8 sections, 4.1914 V: 262.1363 Hz, ngspice 262.1368 Hz, -0.00351 cents
+vco2 8 sections, 8.3796 V: 523.5927 Hz, ngspice 523.5943 Hz, -0.00542 cents
+vco2 at Loaded: within 0.01058 cent of the cases run
+vco1 1 sections, 1.0461 V: 260.8231 Hz, ngspice 260.8212 Hz, +0.01237 cents
+vco1 1 sections, 2.0941 V: 522.5506 Hz, ngspice 522.5466 Hz, +0.01319 cents (by hand)
+vco1 1 sections, 4.1914 V: 1045.0341 Hz, ngspice 1045.0243 Hz, +0.01619 cents (by hand)
+vco1 1 sections, 8.3796 V: 2083.8143 Hz, ngspice 2083.7870 Hz, +0.02271 cents (by hand)
+vco1 2 sections, 1.0461 V: 130.6289 Hz, ngspice 130.6277 Hz, +0.01499 cents
+vco1 2 sections, 2.0941 V: 261.6702 Hz, ngspice 261.6683 Hz, +0.01253 cents
+vco1 2 sections, 4.1914 V: 523.5397 Hz, ngspice 523.5360 Hz, +0.01206 cents (by hand)
+vco1 2 sections, 8.3796 V: 1045.2267 Hz, ngspice 1045.2187 Hz, +0.01320 cents
+vco1 4 sections, 1.0461 V: 65.4770 Hz, ngspice 65.4762 Hz, +0.01990 cents
+vco1 4 sections, 2.0941 V: 131.0528 Hz, ngspice 131.0515 Hz, +0.01646 cents (by hand)
+vco1 4 sections, 4.1914 V: 262.1655 Hz, ngspice 262.1635 Hz, +0.01257 cents
+vco1 4 sections, 8.3796 V: 523.6360 Hz, ngspice 523.6322 Hz, +0.01261 cents (by hand)
+vco1 8 sections, 1.0461 V: 32.8778 Hz, ngspice 32.8772 Hz, +0.02856 cents
+vco1 8 sections, 2.0941 V: 65.6891 Hz, ngspice 65.6883 Hz, +0.02062 cents (by hand)
+vco1 8 sections, 4.1914 V: 131.3007 Hz, ngspice 131.2995 Hz, +0.01511 cents
+vco1 8 sections, 8.3796 V: 262.2137 Hz, ngspice 262.2117 Hz, +0.01306 cents (by hand)
+vco1 at Core: within 0.02856 cent of the cases run

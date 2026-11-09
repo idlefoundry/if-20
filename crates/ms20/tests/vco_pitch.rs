@@ -26,10 +26,11 @@ const PERIODS: usize = 8;
 const SETTLE: usize = 3;
 /// When the saved window starts, s.
 const SETTLED: f64 = 0.5;
-/// Ceilings a little above the first figures. VCO 1 (at the core boundary): +0.012 to +0.029
-/// cent at the 8 of 16 cases run (2026-11-09), provisional at 0.05. VCO 2 (loaded): -0.0056 to
-/// +0.0013 cent at the 11 of 16 run (2026-11-09).
-const CEILINGS_CENTS: [f64; 2] = [0.05, 0.01];
+/// Ceilings a little above the first figures over all 16 cases a section (2026-11-09; 13 of the
+/// 32 references run by hand on the Windows machine, `docs/realtime/rt-vco-hi-2/sections-32/`):
+/// VCO 1 at the core boundary +0.012 to +0.029 cent (0.05 kept until its load is built), VCO 2
+/// loaded -0.0059 to +0.0106 cent.
+const CEILINGS_CENTS: [f64; 2] = [0.05, 0.012];
 
 fn rounded(v: f64) -> f64 {
     format!("{v:.6e}").parse().expect("a number")

@@ -105,3 +105,25 @@ At portamento 0 it does not, and finer grids do not converge to ngspice (+0.38 %
 1. Events as logic, as EG2's (`hi::eg2_events`): each transistor's state, the flows between switches in closed form or prepared tables, each switch placed within the sample, the release race as a prepared charge. Faithful and cheap to run; a task of EG2's size to derive and validate (EG2's took 3600 lines).
 2. A simpler stand-in, recorded as a shortfall: the hold as prepared delays by interval and direction, with the gate network on the audio grid. Cheaper to build, but it cannot reproduce the history (the 146 ms case after a long fall, or a change during a hold).
 I recommend the first, as its own task. Until then the real-time path keeps its first-order step (`pitch.rs`) and its recorded ceilings.
+
+### What the rest of the third part did (to 46ce47c; the run was cancelled at its time limit)
+
+| Item | Figure | Commit |
+|---|---|---|
+| Offline keyboard at device level against ngspice, portamento 0, 0.5 and 1 | time constant within 0.010 %, every point within 0.02 mV | 2e479a2 |
+| The gate network on the audio grid (`hi::rt_net`, fixed BDF2, Q13's base from the device solve) | 0.5 and 1: time constant within 0.0004 %, glide start within 0.026 %; 0: -0.69 % (48 kHz), does not converge to ngspice | 7964727 |
+| The trigger in real time (`hi::trigger`) against the device-level keyboard | edges 3.5 to 5.5 us late (0.065 % of 8.48 ms), level within 23 uV | bd01678 |
+| VCO 2 at the loaded boundary (C12, R61, IC6.a's bias) against the whole sections | within 0.0106 cent at all 16 cases (was +0.031 to +0.038) | 8e3db31, c9533e1 |
+| The decomposition corrected | load +0.036 cent (ngspice and model within 0.0008), converter in circuit -0.004; the old split came from a deck with a floating node | c9533e1 |
+| The legato line, device level against ngspice (omarchy) | hold releases within 0.5 to 5 us after C18's memory of the start decays, trigger edges within 0.24 us, CV within 0.06 mV by the end | c9533e1 |
+| The hold after release (`PitchPath::release`) | freezes IC5's output; the release race at portamento 0 (up to 1.8 mV) left out | 04e2893 |
+| Listening: the legato line, VCO 2's path at its loaded boundary (-0.005 cent) | published, verified from the Windows machine over the tailnet (every file 200, hashes equal) | c1a5238 |
+| All 32 whole-section pitch cases | VCO 1 (core) +0.012 to +0.029 cent; VCO 2 (loaded) -0.0059 to +0.0106; 13 of them by hand on Windows | 46ce47c and this commit |
+
+**Is the real-time path's portamento within the brief? No.** Only the offline device level is (times within 0.010 %).
+`hi::pitch::PitchPath` still uses its first-order step (recorded ceilings, `portamento`), now with the hold after release.
+`hi::rt_net` is not in the real-time path: it is the gate network on the audio grid, fed Q13's base from the offline device solve, so it is a check of the gate network, not a model of the hold logic.
+Where it is fed that, it meets the brief at portamento 0.5 and 1 and fails it at 0 (the release race of about a microsecond).
+It costs 1.03 us a sample with J23 held and 1.09 to 1.67 us gliding (`examples/glide_cost.rs`, 16 nodes solved dense, about 1.0 to 1.7 Newton iterations a sample, unpaced, outside the lock, load 6.6): by itself above D114's 0.6 us for the whole path. A real-time form would eliminate the linear nodes (as `hi::lin` does) and solve only J23's and Q13's controls, and it still needs the hold logic as events (the decision asked of the lead above).
+
+**Unfinished**: the hold logic in real time (awaiting the lead's decision); the waveshapers and PW; VCO 1's load (C1, R13, the comparator, the diode triangle shaper); the trigger's test against ngspice and the debug workspace run, both stopped at the run's time limit while waiting for a slot (the MC-79's two reference runs held all four from about 09:00); both paced benches, queued for the exclusive lock and stopped with the run.
