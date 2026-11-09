@@ -597,7 +597,7 @@ pub struct ManualPatch {
 }
 impl ManualPatch {
     pub fn panel_for_build(&self, build: Build) -> Result<Panel, String> {
-        let mut panel = self.patch.panel.clone();
+        let mut panel = self.patch.panel;
         for knob in &self.knobs {
             knob.control.set_electrical(
                 &mut panel,
