@@ -97,7 +97,7 @@ fn vco2_converter_matches_ngspice_at_every_scale() {
 
 /// The real-time table against the offline converter halfway between its grid points (where
 /// interpolation errs most), over the keyboard's CVs and `exp_control` within +-0.25 V, where the
-/// current is within the core map's 0.1 to 400 uA (first figure 0.0008 cent for both, at 2.5 mV
+/// current is within the core map's 0.1 to 400 uA (first figure 0.0008 cent for both, at 5 mV
 /// steps of `exp_control`; at 10 mV steps it was 0.013).
 const TABLE_CEILING_CENTS: f64 = 0.001;
 
