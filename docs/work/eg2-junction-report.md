@@ -1,5 +1,14 @@
 # EG2's CMOS node: the CD4007's channel-pad junctions (D99)
 
+Correction, 2026-11-09 (D121, A30): the source claim below is withdrawn. The
+MC14007 input capacitance is a gate with protection and does not derive the
+channel-pad junction charge. The retained 2.5 pF and the tested 1.25 to 3.75 pF
+interval are assumptions, not a sheet typical or range. Pins 5 and 9 have an
+NMOS diffusion junction to VSS; their VDD diode is a modelling choice. The runs
+below remain historical convergence evidence. Terminal capacitance measured
+at the EG2 operating voltages is needed to settle the value.
+
+
 The owner, 2026-11-07: "finish EG2 chip issue before moving on to the real-time model."
 
 ## The problem
