@@ -662,15 +662,33 @@ pub fn deck_with(
     }) {
         writeln!(s, "{line}").expect("string");
     }
-    for node in group.inputs().iter().chain(
-        config
-            .input_stage
-            .into_iter()
-            .flat_map(|stage| stage.extra_inputs()),
-    ) {
+    let mut inputs: Vec<_> = group
+        .inputs()
+        .iter()
+        .copied()
+        .chain(
+            config
+                .input_stage
+                .into_iter()
+                .flat_map(|stage| stage.extra_inputs().iter().copied()),
+        )
+        .collect();
+    if setup.build.filters == circuit::Filters::Klm307 {
+        if group == Group::Oscillators {
+            for node in ["to_vcf", "eg2_vcf"] {
+                if !inputs.contains(&node) {
+                    inputs.push(node);
+                }
+            }
+        }
+        if config.input_stage == Some(InputStage::FilterControl) {
+            inputs.push("mixed");
+        }
+    }
+    for node in inputs {
         let parents: Vec<_> = upstream
             .iter()
-            .filter(|r| r.group.outputs().contains(node))
+            .filter(|r| r.group.outputs().contains(&node))
             .collect();
         if parents.len() != 1 {
             return Err(format!("{node} needs exactly one upstream run"));
@@ -679,25 +697,11 @@ pub fn deck_with(
             &parents[0].plot,
             node,
             duration,
-            if Group::Control.outputs().contains(node) {
+            if Group::Control.outputs().contains(&node) {
                 config.control_replay_hz.unwrap_or(config.replay_hz)
             } else {
                 config.replay_hz
             },
-        )?);
-    }
-    if config.input_stage == Some(InputStage::FilterControl)
-        && setup.build.filters == circuit::Filters::Klm307
-    {
-        let parent = upstream
-            .iter()
-            .find(|r| r.group == Group::Oscillators)
-            .ok_or("KLM-307 native cutoff receiver needs oscillator replay")?;
-        s.push_str(&replay_at(
-            &parent.plot,
-            "mixed",
-            duration,
-            config.replay_hz,
         )?);
     }
     let saved = saved(group);

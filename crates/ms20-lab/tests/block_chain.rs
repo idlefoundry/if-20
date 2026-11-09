@@ -782,6 +782,27 @@ fn every_cut_retains_connected_loads_for_both_filters_and_both_vcas() {
                 },
                 ..Default::default()
             };
+            let upstream: Vec<_> = Group::ALL
+                .into_iter()
+                .map(|group| {
+                    let nodes = block_chain::saved(group);
+                    let mut names = vec!["time".into()];
+                    names.extend(nodes.iter().map(|n| format!("v({n})")));
+                    let mut real = vec![vec![0., 0.0005, 0.001, 0.002]];
+                    real.extend(nodes.iter().map(|_| vec![1.; 4]));
+                    block_chain::Run {
+                        group,
+                        plot: Plot {
+                            name: "deck construction inputs".into(),
+                            names,
+                            real,
+                            complex: vec![],
+                        },
+                        record: json!({}),
+                        work: std::path::PathBuf::new(),
+                    }
+                })
+                .collect();
             for stage in [
                 None,
                 Some(InputStage::Pitch),
@@ -794,6 +815,46 @@ fn every_cut_retains_connected_loads_for_both_filters_and_both_vcas() {
                 for group in groups {
                     let deck =
                         block_chain::loads_with_stage(group, &setup, stage).expect("complete cut");
+                    let full = block_chain::deck_with(
+                        group,
+                        &setup,
+                        0.002,
+                        convergence::LADDER[1],
+                        &upstream,
+                        RunOptions {
+                            input_stage: stage,
+                            ..Default::default()
+                        },
+                    )
+                    .expect("complete executable cut deck");
+                    let mut global_ids = std::collections::HashSet::new();
+                    let mut in_subcircuit = false;
+                    for line in full.lines() {
+                        if line.starts_with(".subckt") {
+                            in_subcircuit = true;
+                        }
+                        if line.starts_with(".ends") {
+                            in_subcircuit = false;
+                            continue;
+                        }
+                        if in_subcircuit
+                            || line.starts_with(['.', '*', '+'])
+                            || line.starts_with("MS-20")
+                        {
+                            continue;
+                        }
+                        if let Some(id) = line.split_whitespace().next() {
+                            assert!(
+                                global_ids.insert(id),
+                                "duplicate {id} in {filters:?}/{vca:?}/{group:?}/{stage:?}"
+                            );
+                        }
+                    }
+                    if filters == Filters::Klm307 && group == Group::Oscillators {
+                        for node in ["to_vcf", "eg2_vcf"] {
+                            assert!(full.contains(&format!("v_replay_{node} {node} 0 PWL(")));
+                        }
+                    }
                     let mut expected: Vec<(Section, Vec<&str>)> = vec![];
                     if group == Group::Control {
                         expected.push((
