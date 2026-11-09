@@ -652,3 +652,41 @@ trapezoidal step, and it iterates more (1.65 against 1.16 a solve at the default
 **So, as D112 orders,** HI's filters run at twice the rate with the trapezoidal rule and its
 measured distances (the 2x row above; their figures in `rt-filter-hi-2/study/rate2-tests.log`
 and `best-rate2-tests.log`), and the four-times model stays as the higher quality.
+
+## HI REV 1: the quality setting (rt-filter-hi-mode)
+
+The filter path at each quality (`Path::with_quality`; D113), paced at 256 frames and 48 kHz under
+the exclusive timing lock by `scripts/realtime/bench_filter_hi2.sh PERIOD 2 FACTOR`: five 2 s runs
+a case, 50 ms untimed first, the resampling included. On-CPU time a sample (schedstat), the
+median of five with the range; the worst block is wall time against the 5.33 ms period, whose
+34 % is 1.81 ms. Evidence in [rt-filter-hi-mode](rt-filter-hi-mode).
+
+| Case | HI (twice) | Worst block | Higher quality (four times) | Worst block |
+|---|---:|---:|---:|---:|
+| Default panel | 2.34 (2.29 to 2.44) us | 0.78 to 0.87 ms; one 1.69 ms (32 %) | 5.45 (5.35 to 5.48) us | 1.66 to 2.05 ms |
+| LP 7 PEAK 7 | 2.94 (2.84 to 3.04) us | 0.90 to 1.02 ms (19 %) | 6.27 (6.18 to 6.40) us | 1.84 to 2.27 ms |
+| Both PEAKs and CUTOFFs 10, drive 2 | 5.32 (5.28 to 5.51) us | **2.59 to 2.77 ms (49 to 52 %)** | 4.77 (4.55 to 5.06) us | 1.44 to 1.65 ms; one 3.70 |
+
+HI ran 21:44 to 21:45 at load 3.2 to 2.2 (`cost-2.csv`, `cost-2.load`); the higher quality 21:28
+to 21:29 at load 3.5 to 2.3 (`cost-4-quiet.csv`; a repeat at load 16 to 20 is not used). No solve
+reached its cap in any run.
+
+**HI misses the block limit at its costliest settings by 0.8 to 1.0 ms.** Its default and LP 7
+PEAK 7 blocks are within it. With both PEAKs and CUTOFFs at 10 the filters oscillate near 25 kHz
+at 96 kHz, 3.8 steps a period, where no start predicts the next step well. Newton takes 3.25
+iterations a solve, against 1.17 at four times, so this setting costs more at twice the rate than
+at four. The worst blocks fall in the first 0.25 s after the filters start, where the oscillation
+builds up: up to 9,200 iterations a block (6 a solve), against 4,800 once it is steady.
+At twice the rate these settings first capped 80 solves a run. A bounded retry now drops a start
+not converged in four iterations once for the last solution (`rev1::RETRY`); it removes every
+cap; at four times it retries 524 of 600,000 solves at these settings, which then take 1.173
+iterations a solve against 1.160 without it. Measured
+without success at twice the rate, the iterations a solve staying 3.2 to 3.4:
+- the period start read whole periods back, by an 8-point interpolation, or as the step one
+  period back added to the last solution;
+- the update limit at 0.2 V (which capped 3,452 solves) and 0.4 V;
+- the diodes' current guess, their current limit, and both together (34 capped solves).
+
+What would meet it, unmeasured as a mode: HI running these settings at four times, where they
+cost less (1.44 to 1.65 ms); or a larger block budget for the filters. Both are the lead's to
+choose.
