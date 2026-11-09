@@ -685,3 +685,25 @@ after the model stop; the binary did not run and no locked timing was collected.
 The required next work is to identify the reset integration/solve failure before
 measuring a completed cost matrix. A circuit-derived event/flow map, as the CA-72's
 core uses, is a possible separate brief, not a demonstrated remedy or a measured cost.
+
+## VCO cores: the reset as an event (rt-vco-hi-2, 2026-11-08)
+
+`ms20::hi::vco_core::Core` alone (one VCO's core at 48 kHz, its map prepared before timing; the
+converters, keyboard and shapers are not built), `examples/vco_core_cost.rs`, 256 frames, paced,
+two 2.1 s runs a case, one thread, no allocation in any timed block. **Preliminary: run outside
+the exclusive timing lock** (`scripts/realtime/bench_vco_core.sh` waited 50 minutes for it and
+timed out: two of another project's lab processes held it shared, with all four ngspice slots,
+for over an hour), at a load of 4.3 (`rt-vco-hi-2/cost-unlocked-2026-11-08.csv`).
+
+| Case | Mean a sample | Worst block, wall | Worst block, CPU |
+|---|---|---|---|
+| C-3 at 8' (261.6 Hz), steady | 0.006 to 0.011 us | 4.8 to 124 us | 6 to 10 us |
+| C-4 at 4' (2093 Hz), steady | 0.031 to 0.038 us | 37 to 129 us | 28 to 35 us |
+| The map's top (10.5 kHz), steady | 0.055 to 0.060 us | 22 to 36 us | 23 to 38 us |
+| The current swept across the map in 0.1 s (a lookup every sample) | 0.044 us | 26 to 30 us | 25 to 28 us |
+
+So one core is at most a tenth of D114's 0.6 us for the whole pitch path, and its worst block is
+at most 2.4 % of the 5.333 ms period (the brief's limit 34 %). Each reset adds a 64-tap step (the
+cost grows with pitch); a lookup is a logarithm and three Catmull-Rom interpolations. The map
+costs about 1.0 s a section on eight threads once a process. The locked, paced matrix and the
+whole path's cost remain to be measured.
