@@ -61,6 +61,24 @@ All parts and devices in a fixture come from the unchanged drawn sections.
 | `mixed` | IC8.a feedback output. | R100 20 kohm and R104 47 ohm. | Complete native high-pass input core, C15, feedback, shared rail branch and passive low-pass input load. Its control inputs are replayed. |
 | `lp_out` | IC11.a feedback output through C32 33 uF, with VR22 retained. | R123 6.2 kohm and R121 220 ohm. | Complete native VCA, including Q19's collector load; its envelope input is replayed. |
 
+### Later-production cuts (council fixes, 2026-11-09)
+
+The table above describes the Korg35 filters and early VCA. Filter and VCA
+switches are independent; all four combinations now retain their own loads.
+A missing requested designator is an error, never an omitted load.
+
+| Cut | KLM-307 model and local receiver |
+| --- | --- |
+| `to_vcf`, `eg2_vcf` | VR7/VR8 bias trims, VR18/VR23 modulation pots, VR20/VR21 cutoff pots, VR17/VR24 EG pots, RFCA_SUM 1 MΩ, RMG_SUM and REG_SUM 47 kΩ, RCUT_SUM from the selected build, J14/J21 normals, and R15/R34 2.2 kΩ sum shunts. The model ends before Q1.B/Q2.B's bases. The local fixture retains both complete native filters, including their exponential servos and OTA bias loads, with `mixed` replayed and the selected VCA's passive signal divider attached. |
+| `mixed` | C2 2.2 nF feeds the high-pass OTA output and buffer input; no drawn passive shunt can replace that receiver. Both model and local fixture retain the complete native high-pass, including its PEAK and control networks, with controls replayed. R19 10 kΩ, R21 220 Ω, R22 10 kΩ and R23 10 kΩ retain the passive low-pass input and feedback-return load, stopping before its active devices. This cut has no reduced high-pass load approximation. |
+| `eg2_vca` | The later VCA uses R47 47 kΩ (`R47.KLM307`) and R48 1 MΩ, stopping before R44 and the bases. The local fixture is the complete selected VCA. |
+| `lp_out` | The later VCA uses R38 3.3 kΩ and R39 220 Ω, stopping before Q3's collector. The local fixture is the complete selected VCA. |
+
+`every_cut_retains_connected_loads_for_both_filters_and_both_vcas` checks
+all models and local fixtures against explicit part inventories and typed terminal
+connections. These construction checks do not qualify the later cuts' replay
+accuracy; the historical convergence evidence above applies to the early build.
+
 The first pitch stages retain VCO1 VR2, R29, R203, R201, R202, IC3, Q6.a, D5,
 R28 and C5, and VCO2 VR5, R42, R205, R204, R206, IC7, Q7.a, D6, R45 and C8.
 Feedback-amplifier output impedance remains inside every upstream simulation.

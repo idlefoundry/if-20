@@ -184,13 +184,36 @@ pub fn base_current_conductance(setup: &voice::Setup) -> Result<f64, String> {
 }
 
 fn selected(setup: &voice::Setup, section: Section, ids: &[&str]) -> Result<Vec<Part>, String> {
-    Ok(
-        circuit::section_with(section, &setup.panel, &setup.trims, setup.build)?
-            .into_iter()
-            .filter(|p| ids.contains(&p.refdes.as_str()) && p.instance.is_empty())
-            .collect(),
-    )
+    let parts = circuit::section_with(section, &setup.panel, &setup.trims, setup.build)?;
+    for id in ids {
+        if !parts
+            .iter()
+            .any(|p| p.refdes == *id && p.instance.is_empty())
+        {
+            return Err(format!(
+                "missing cut load {section:?} {id} for {:?}",
+                setup.build
+            ));
+        }
+    }
+    Ok(parts
+        .into_iter()
+        .filter(|p| ids.contains(&p.refdes.as_str()) && p.instance.is_empty())
+        .collect())
 }
+fn signal_loads(setup: &voice::Setup) -> &'static [&'static str] {
+    match setup.build.vca {
+        circuit::Vca::Early => &["R123", "R121"],
+        circuit::Vca::Klm307 => &["R38", "R39"],
+    }
+}
+fn control_loads(setup: &voice::Setup) -> &'static [&'static str] {
+    match setup.build.vca {
+        circuit::Vca::Early => &["R125", "R122"],
+        circuit::Vca::Klm307 => &["R47.KLM307", "R48"],
+    }
+}
+
 /// Drawn passive networks and the derived linear base-current load. Local
 /// native input-stage comparisons are documented in docs/circuit/block-chain.md.
 pub fn loads(group: Group, setup: &voice::Setup) -> Result<String, String> {
@@ -222,11 +245,18 @@ pub fn loads_with_stage(
             ] {
                 let mut ids = vec![first];
                 ids.extend(rest);
-                ids.push(if section == Section::Vco1 {
-                    "SW-2.contact"
+                let range = if section == Section::Vco1 {
+                    setup.panel.range_one
                 } else {
-                    "SCALE2.contact"
-                });
+                    setup.panel.range_two
+                };
+                if range != 8 {
+                    ids.push(if section == Section::Vco1 {
+                        "SW-2.contact"
+                    } else {
+                        "SCALE2.contact"
+                    });
+                }
                 if section == Section::Vco2 {
                     ids.push("J24.normal");
                 }
@@ -251,51 +281,87 @@ pub fn loads_with_stage(
                 )
                 .expect("string");
             }
-            // Complete passive noninverting cutoff sums, with drawn panel and
-            // trim bias supplies. The removed op-amp's input is high impedance.
-            parts.extend(selected(
-                setup,
-                Section::HighPass,
-                &[
-                    "R96",
-                    "VR20",
-                    "R91",
-                    "VR7",
-                    "R76",
-                    "VR17",
-                    "R78",
-                    "VR18",
-                    "R79",
-                    "J14.normal",
-                ],
-            )?);
-            parts.extend(selected(
-                setup,
-                Section::LowPass,
-                &[
-                    "R95",
-                    "VR21",
-                    "R129",
-                    "VR8",
-                    "R128",
-                    "VR24",
-                    "R130",
-                    "VR23",
-                    "R131",
-                    "J21.normal",
-                ],
-            )?);
-            if stage == Some(InputStage::FilterControl) {
+            if setup.build.filters == circuit::Filters::Klm307 {
+                if stage == Some(InputStage::FilterControl) {
+                    // The sum feeds Q1.B/Q2.B, not an op-amp. Retain both
+                    // complete receivers, including their bias-current loads.
+                    for section in [Section::HighPass, Section::LowPass] {
+                        parts.extend(circuit::section_with(
+                            section,
+                            &setup.panel,
+                            &setup.trims,
+                            setup.build,
+                        )?);
+                    }
+                    parts.extend(selected(setup, Section::VcaOutput, signal_loads(setup))?);
+                } else {
+                    for (section, shunt, pots, normal) in [
+                        (
+                            Section::HighPass,
+                            "R15",
+                            ["VR7", "VR18", "VR20", "VR17"],
+                            "J14.normal",
+                        ),
+                        (
+                            Section::LowPass,
+                            "R34",
+                            ["VR8", "VR23", "VR21", "VR24"],
+                            "J21.normal",
+                        ),
+                    ] {
+                        let mut ids =
+                            vec!["RFCA_SUM", "RMG_SUM", "RCUT_SUM", "REG_SUM", shunt, normal];
+                        ids.extend(pots);
+                        parts.extend(selected(setup, section, &ids)?);
+                    }
+                }
+            } else {
+                // Complete passive noninverting cutoff sums, with drawn panel and
+                // trim bias supplies. The removed op-amp's input is high impedance.
                 parts.extend(selected(
                     setup,
                     Section::HighPass,
-                    &["IC12.a", "R93", "R98"],
+                    &[
+                        "R96",
+                        "VR20",
+                        "R91",
+                        "VR7",
+                        "R76",
+                        "VR17",
+                        "R78",
+                        "VR18",
+                        "R79",
+                        "J14.normal",
+                    ],
                 )?);
                 parts.extend(selected(
                     setup,
                     Section::LowPass,
-                    &["IC12.b", "R94", "R97"],
+                    &[
+                        "R95",
+                        "VR21",
+                        "R129",
+                        "VR8",
+                        "R128",
+                        "VR24",
+                        "R130",
+                        "VR23",
+                        "R131",
+                        "J21.normal",
+                    ],
                 )?);
+                if stage == Some(InputStage::FilterControl) {
+                    parts.extend(selected(
+                        setup,
+                        Section::HighPass,
+                        &["IC12.a", "R93", "R98"],
+                    )?);
+                    parts.extend(selected(
+                        setup,
+                        Section::LowPass,
+                        &["IC12.b", "R94", "R97"],
+                    )?);
+                }
             }
             // Q19's base is omitted; this retains the passive path to ground.
             if stage == Some(InputStage::VcaControl) {
@@ -306,7 +372,7 @@ pub fn loads_with_stage(
                     setup.build,
                 )?);
             } else {
-                parts.extend(selected(setup, Section::VcaOutput, &["R125", "R122"])?);
+                parts.extend(selected(setup, Section::VcaOutput, control_loads(setup))?);
             }
         }
         Group::Oscillators => {
@@ -317,8 +383,25 @@ pub fn loads_with_stage(
                     &setup.trims,
                     setup.build,
                 )?);
-            } else {
+            } else if setup.build.filters == circuit::Filters::Korg35 {
                 parts.extend(selected(setup, Section::HighPass, &["R100", "R104"])?);
+            } else {
+                // C2 ends on an OTA output/buffer input; there is no passive
+                // shunt replacing it. Keep the native HP receiver rather than
+                // leave C2 floating or invent an impedance.
+                parts.extend(circuit::section_with(
+                    Section::HighPass,
+                    &setup.panel,
+                    &setup.trims,
+                    setup.build,
+                )?);
+            }
+            if setup.build.filters == circuit::Filters::Klm307 {
+                parts.extend(selected(
+                    setup,
+                    Section::LowPass,
+                    &["R19", "R21", "R22", "R23"],
+                )?);
             }
         }
         Group::Filters => {
@@ -330,7 +413,7 @@ pub fn loads_with_stage(
                     setup.build,
                 )?);
             } else {
-                parts.extend(selected(setup, Section::VcaOutput, &["R123", "R121"])?);
+                parts.extend(selected(setup, Section::VcaOutput, signal_loads(setup))?);
             }
         }
         Group::Output => (),
@@ -601,6 +684,20 @@ pub fn deck_with(
             } else {
                 config.replay_hz
             },
+        )?);
+    }
+    if config.input_stage == Some(InputStage::FilterControl)
+        && setup.build.filters == circuit::Filters::Klm307
+    {
+        let parent = upstream
+            .iter()
+            .find(|r| r.group == Group::Oscillators)
+            .ok_or("KLM-307 native cutoff receiver needs oscillator replay")?;
+        s.push_str(&replay_at(
+            &parent.plot,
+            "mixed",
+            duration,
+            config.replay_hz,
         )?);
     }
     let saved = saved(group);
@@ -1757,4 +1854,22 @@ pub fn analyse_available(out: &Path) -> Result<(), String> {
         }
     }
     note::write_json(&out.join("study.json"), &study)
+}
+
+#[cfg(test)]
+mod cut_selection_tests {
+    use super::*;
+    #[test]
+    fn requested_cut_parts_must_exist_in_the_selected_build() {
+        let setup = voice::Setup {
+            build: circuit::Build::KLM307,
+            ..Default::default()
+        };
+        assert!(
+            selected(&setup, Section::HighPass, &["VR20", "R100"])
+                .expect_err("missing R100")
+                .contains("R100")
+        );
+        assert!(selected(&setup, Section::HighPass, &["VR20"]).is_ok());
+    }
 }
