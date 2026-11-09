@@ -44,7 +44,8 @@ fn main() -> Result<(), String> {
         "case,run,mean_us_per_sample,worst_block_us,worst_block_cpu_us,worst_block_switches,worst_block,allocations,resets,checksum"
     );
     let steady = |hz: f64| current_for(&map, hz);
-    let cases: Vec<(&str, Box<dyn Fn(usize) -> f64>)> = vec![
+    type Case<'a> = (&'a str, Box<dyn Fn(usize) -> f64>);
+    let cases: Vec<Case> = vec![
         (
             "c3-8ft",
             Box::new({
@@ -55,7 +56,7 @@ fn main() -> Result<(), String> {
         (
             "c4-4ft",
             Box::new({
-                let i = steady(2093.004_522);
+                let i = steady(2_093.004_522);
                 move |_| i
             }),
         ),

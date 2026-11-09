@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>VCO 1's core with its reset as an event · Listening room</title>
+<style>
+body{font:17px/1.6 system-ui,sans-serif;color:#f1eee6;background:#141817;max-width:760px;margin:48px auto;padding:0 24px}a{color:#b3ddc1}h1{line-height:1.15}.notice{border-left:3px solid #c9a668;padding-left:18px;color:#eadab7}article{margin:28px 0;padding:20px;border:1px solid #3d4943;border-radius:12px}audio{width:100%}.small{font-size:.86rem;color:#b3bdb7}
+</style>
+</head>
+<body>
+<p><a href="index.html">Back to the listening room</a></p>
+<h1>VCO 1's core with its reset as an event, beside ngspice</h1>
+<p class="notice">An isolated block, not the oscillator's output: the ramp node of the reset network (Q2, Q3, Q4, D4, R16, R17, C2 and the declared ESR) with an ideal current drawn from it. The buffer, the AC-coupled saw output, the converter and the keyboard are not in either. The real-time core has no oversampling; its reset's timing and end state come from a map prepared offline from the same devices.</p>
+<p>Each note's current is the one at which the core plays the keyboard's C at that scale. ngspice's steady period is made into two seconds of sound by its exact Fourier series below 20 kHz; the model is its own 48 kHz output.</p>
+<article>
+<h2>C-1 at 8' (130.8 Hz)</h2>
+<p>Model</p><audio controls preload="metadata" src="rt-vco-hi-2/c1-8ft-model.wav"></audio>
+<p>ngspice 47</p><audio controls preload="metadata" src="rt-vco-hi-2/c1-8ft-ngspice.wav"></audio>
+<p class="small">PITCH_C1</p>
+</article>
+<article>
+<h2>C-4 at 8' (1046.5 Hz)</h2>
+<p>Model</p><audio controls preload="metadata" src="rt-vco-hi-2/c4-8ft-model.wav"></audio>
+<p>ngspice 47</p><audio controls preload="metadata" src="rt-vco-hi-2/c4-8ft-ngspice.wav"></audio>
+<p class="small">PITCH_C4</p>
+</article>
+<article>
+<h2>C-4 at 4' (2093.0 Hz)</h2>
+<p>Model</p><audio controls preload="metadata" src="rt-vco-hi-2/c4-4ft-model.wav"></audio>
+<p>ngspice 47</p><audio controls preload="metadata" src="rt-vco-hi-2/c4-4ft-ngspice.wav"></audio>
+<p class="small">PITCH_C44</p>
+</article>
+<p class="small">Each pair shares one gain; DC removed; 10 ms end fades. Harmonics: HARMONICS. <a href="rt-vco-hi-2/record.json">Sources, processing and SHA-256 records</a>. Made on omarchy, 8 November 2026.</p>
+</body>
+</html>

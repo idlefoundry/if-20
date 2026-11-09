@@ -45,7 +45,7 @@ fn deck(current: f64) -> Result<String, String> {
     deck.push_str(&ms20_lab::netlist::elements(&typed)?);
     writeln!(
         deck,
-        "i_sink vco1_ramp 0 {current:.12e}\n.save v(vco1_ramp)"
+        "i_sink vco1_ramp 0 {current:.12e}\ni_kick 0 vco1_ramp PWL(0 0 1u 0 1.01u 1u 1.02u 1u 1.03u 0)\n.save v(vco1_ramp)"
     )
     .map_err(|e| e.to_string())?;
     Ok(deck)
@@ -126,8 +126,9 @@ fn main() -> Result<(), String> {
         let current = current_for(&map, hz);
         let period = 1.0 / hz;
         // The test's run: 3 + 8 + 1 periods and 0.1 ms, a step of a 2000th of the period.
-        let stop = period * 12.0 + 1e-4;
-        let step = period / 2000.0;
+        let rounded = |v: f64| format!("{v:.6e}").parse::<f64>().unwrap_or(f64::NAN);
+        let stop = rounded(period * 12.0 + 1e-4);
+        let step = rounded(period / 2000.0);
         let plot = ms20_lab::power::run_cached(
             &ng,
             &deck(current)?,

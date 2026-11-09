@@ -1,0 +1,19 @@
+# ngspice 47 on omarchy, VCO 1 reset subtotal (vco_reset::parts), ideal current at the ramp; period from falling crossings of 10.5 V
+## c2a: options method=gear maxord=2 reltol=1e-3; i_sink vco1_ramp 0 2e-6; tran 1n 80m 0 100n
+c2a.txt n 3 periods 1.8505078298e-02 1.8506137118e-02 1.8508159267e-02 mean(last 2) 1.8507148192e-02 min 7.522715 max 13.491857
+   rise 1.2632 us
+## c2b: options method=gear maxord=2 reltol=1e-5 abstol=1e-14 vntol=1e-8; i_sink vco1_ramp 0 2e-6; tran 1n 80m 0 100n
+c2b.txt n 3 periods 1.8498335244e-02 1.8498333869e-02 1.8498329435e-02 mean(last 2) 1.8498331652e-02 min 7.522724 max 13.488920
+   rise 1.2671 us
+## c2c: options method=gear maxord=2 reltol=1e-6 abstol=1e-15 vntol=1e-9; i_sink vco1_ramp 0 2e-6; tran 1n 80m 0 20n
+c2c.txt n 3 periods 1.8498244150e-02 1.8498244377e-02 1.8498244423e-02 mean(last 2) 1.8498244400e-02 min 7.522721 max 13.488883
+   rise 1.2703 us
+## ch2: options method=gear maxord=2 reltol=1e-6 abstol=1e-15 vntol=1e-9 chgtol=1e-18 trtol=1; i_sink vco1_ramp 0 2e-6; tran 1n 80m 0 20n
+ch2.txt n 3 periods 1.8498222763e-02 1.8498222975e-02 1.8498222962e-02 mean(last 2) 1.8498222969e-02 min 7.522721 max 13.488877
+   rise 1.2703 us
+## c80c: options method=gear maxord=2 reltol=1e-6 abstol=1e-15 vntol=1e-9; i_sink vco1_ramp 0 8e-5; tran 1n 3m 0 5n
+c80c.txt n 5 periods 4.6551654856e-04 4.6551681043e-04 4.6551682109e-04 4.6551681442e-04 4.6551681434e-04 mean(last 4) 4.6551681507e-04 min 7.510043 max 13.487196
+   rise 1.2758 us
+## ch80: options method=gear maxord=2 reltol=1e-6 abstol=1e-15 vntol=1e-9 chgtol=1e-18 trtol=1; i_sink vco1_ramp 0 8e-5; tran 1n 3m 0 5n
+ch80.txt n 5 periods 4.6551630219e-04 4.6551665095e-04 4.6551664930e-04 4.6551657481e-04 4.6551657318e-04 mean(last 4) 4.6551661206e-04 min 7.510041 max 13.487192
+   rise 1.2758 us

@@ -483,13 +483,15 @@ fn solve(a: &mut [Vec<f64>], b: &mut [f64]) -> bool {
         }
         a.swap(col, piv);
         b.swap(col, piv);
-        for row in col + 1..n {
-            let m = a[row][col] / a[col][col];
+        let (top, rest) = a.split_at_mut(col + 1);
+        let pivot = &top[col];
+        for (k, r) in rest.iter_mut().enumerate() {
+            let m = r[col] / pivot[col];
             if m != 0.0 {
-                for k in col..n {
-                    a[row][k] -= m * a[col][k];
+                for (x, p) in r[col..].iter_mut().zip(&pivot[col..]) {
+                    *x -= m * p;
                 }
-                b[row] -= m * b[col];
+                b[col + 1 + k] -= m * b[col];
             }
         }
     }
@@ -676,8 +678,8 @@ impl<'a> Transient<'a> {
                     let i = a0 * self.q[k] + a1 * last.q[k] + a2 * q2[k];
                     b[p] += i;
                     b[m] -= i;
-                    for col in 0..n {
-                        let g = a0 * self.dq[k][col];
+                    for (col, d) in self.dq[k].iter().enumerate() {
+                        let g = a0 * d;
                         if g != 0.0 {
                             a[p][col] += g;
                             a[m][col] -= g;

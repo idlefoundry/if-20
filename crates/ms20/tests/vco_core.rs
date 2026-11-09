@@ -68,18 +68,26 @@ fn deck(section: Section, current: f64) -> String {
         writeln!(deck, "v_{rail} {rail} 0 {volts}").expect("string");
     }
     deck.push_str(&ms20_lab::netlist::elements(&typed).expect("typed netlist"));
+    // A 1 uA, 20 ns kick at 1 us starts the oscillation from the latched operating point.
+    let ramp = ramp(section);
     writeln!(
         deck,
-        "i_sink vco1_ramp 0 {current:.12e}\n.save v(vco1_ramp)"
+        "i_sink {ramp} 0 {current:.12e}\ni_kick 0 {ramp} PWL(0 0 1u 0 1.01u 1u 1.02u 1u 1.03u 0)\n.save v({ramp})"
     )
     .expect("string");
     deck
 }
 
+/// A time as the analysis line writes it.
+fn rounded(v: f64) -> f64 {
+    format!("{v:.6e}").parse().expect("a number")
+}
+
 /// ngspice's ramp at `current`, for SETTLE + PERIODS + 1 periods of `period`.
 fn reference(ng: &Ngspice, section: Section, current: f64, period: f64) -> (Plot, f64) {
-    let stop = period * (SETTLE + PERIODS + 1) as f64 + 1e-4;
-    let step = period / 2000.0;
+    // Both as the analysis writes them, so that the validation asks for what was run.
+    let stop = rounded(period * (SETTLE + PERIODS + 1) as f64 + 1e-4);
+    let step = rounded(period / 2000.0);
     let cache = std::env::var_os("MS20_CORE_CACHE")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
@@ -120,7 +128,7 @@ struct Measured {
 fn measure(ng: &Ngspice, section: Section, map: &CoreMap, hz: f64) -> Measured {
     let current = current_for(map, hz);
     let (plot, stop) = reference(ng, section, current, 1.0 / hz);
-    ms20_lab::audio::validate_with_step(&plot, stop, 1.0 / hz / 2000.0)
+    ms20_lab::audio::validate_with_step(&plot, stop, rounded(1.0 / hz / 2000.0))
         .expect("finite complete ngspice core");
     let t = plot.get("time").expect("time");
     let y = plot.get(&ramp(section)).expect("ramp");

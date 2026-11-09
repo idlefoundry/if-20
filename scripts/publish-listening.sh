@@ -23,6 +23,13 @@ if [ -f "$repo/preview/rt-filter-hi-2/record.json" ]; then
     install -m 644 "$repo/preview/rt-filter-hi-2/$file" "$output/rt-filter-hi-2/$file"
   done
 fi
+if [ -f "$repo/preview/rt-vco-hi-2/record.json" ]; then
+  install -d -m 755 "$output/rt-vco-hi-2"
+  install -m 644 "$repo/preview/listening/rt-vco-hi-2.html" "$output/rt-vco-hi-2.html"
+  for file in c1-8ft-model.wav c1-8ft-ngspice.wav c4-8ft-model.wav c4-8ft-ngspice.wav c4-4ft-model.wav c4-4ft-ngspice.wav record.json; do
+    install -m 644 "$repo/preview/rt-vco-hi-2/$file" "$output/rt-vco-hi-2/$file"
+  done
+fi
 for pair in 'diagnostic-raw.wav:raw.wav' 'diagnostic-listen.wav:listening-original.wav' 'diagnostic.json:diagnostic.json'; do
   install -m 644 "$repo/preview/diagnostic-single-vco/${pair%%:*}" "$output/diagnostic/${pair#*:}"
 done
