@@ -340,6 +340,72 @@ impl Default for Blep {
     }
 }
 
+/// A band-limited ramp (a change of slope): [`Blep`]'s step integrated, with the same taps,
+/// latency and phases, its ideal kink subtracted exactly at each sample.
+#[derive(Debug, Clone)]
+pub struct Blamp {
+    table: Arc<Vec<f64>>,
+    acc: [f64; Blep::TAPS],
+    at: usize,
+    dt: f64,
+}
+
+impl Blamp {
+    fn table() -> Arc<Vec<f64>> {
+        static TABLE: OnceLock<Arc<Vec<f64>>> = OnceLock::new();
+        TABLE
+            .get_or_init(|| {
+                let step = Blep::table();
+                // The running integral in samples (trapezoid).
+                let mut ramp = vec![0.0; step.len()];
+                for j in 1..step.len() {
+                    ramp[j] = ramp[j - 1] + 0.5 * (step[j] + step[j - 1]) / Blep::PHASES as f64;
+                }
+                Arc::new(ramp)
+            })
+            .clone()
+    }
+
+    /// At `rate` (the slope is per second).
+    pub fn new(rate: f64) -> Self {
+        Self {
+            table: Self::table(),
+            acc: [0.0; Blep::TAPS],
+            at: 0,
+            dt: 1.0 / rate,
+        }
+    }
+
+    /// A change of slope of `slope` (V/s) at `frac` of the sample now being made.
+    pub fn kink(&mut self, slope: f64, frac: f64) {
+        let d = (1.0 - frac).clamp(0.0, 1.0);
+        let half = Blep::LATENCY as f64;
+        let n = self.table.len();
+        for k in 0..Blep::TAPS {
+            let x = k as f64 + d;
+            let t = x * Blep::PHASES as f64;
+            let j = t as usize;
+            let w = t - j as f64;
+            let b = if j + 1 < n {
+                self.table[j] * (1.0 - w) + self.table[j + 1] * w
+            } else {
+                // Past the table the band-limited ramp is the ideal one.
+                self.table[n - 1] + (x - (n - 1) as f64 / Blep::PHASES as f64)
+            };
+            let r = b - (x - half).max(0.0);
+            self.acc[(self.at + k) % Blep::TAPS] += slope * self.dt * r;
+        }
+    }
+
+    /// The correction for the sample now made; advances to the next.
+    pub fn take(&mut self) -> f64 {
+        let v = self.acc[self.at];
+        self.acc[self.at] = 0.0;
+        self.at = (self.at + 1) % Blep::TAPS;
+        v
+    }
+}
+
 /// The ideal ramp over the last sample (for the shapers' comparators): it starts at `v0` and
 /// falls at `slope` V/s; at each of `resets[..count]` (fractions of the sample) it has reached
 /// `threshold` and jumps to `top`.
