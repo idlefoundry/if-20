@@ -2,10 +2,11 @@
 //! bench: each filter's resonance (or corner) at CUTOFF marks 0, 2, 4, 6, 8 and 10 and PEAK
 //! 0, 7 and 10, and the VCA's gain law. The model's response is its own discrete-time
 //! linearisation (`Rev1::small_signal`), so the trapezoidal rule's warping counts against it.
+//! The four-times model (the higher quality) and HI at twice the rate each have their ceilings.
 mod common;
 
 use common::*;
-use ms20::hi::rev1::{self, Controls, Rev1};
+use ms20::hi::rev1::{self, Controls, Quality, Rev1};
 use ms20_circuit::Panel;
 use plugin_kit_spice::Ngspice;
 
@@ -15,6 +16,13 @@ fn native() -> f64 {
         .and_then(|v| v.parse().ok())
         .unwrap_or(192_000.0)
 }
+
+/// HI's rate on a 48 kHz host.
+const HI: f64 = 48_000.0 * Quality::Hi.factor() as f64;
+
+/// A rate's ceilings by (low-pass, mark, PEAK): the feature's cents, then its level's dB, and the
+/// band's largest difference, dB. Mark 10's features are not held.
+struct Ceilings(fn(bool, f64, f64) -> (f64, f64, f64));
 
 fn db(c: (f64, f64)) -> f64 {
     20.0 * c.0.hypot(c.1).log10()
@@ -148,6 +156,49 @@ fn corner(all: &[(f64, f64)], low_pass: bool) -> Feature {
 
 #[test]
 fn resonance_at_every_cutoff_and_peak_mark_matches_ngspice() {
+    // Ceilings a little above the figures found (docs/realtime/fidelity.md): marks 0 to 8, every
+    // in-band feature; mark 10's resonances lie above the band and the prewarping, and only its
+    // band is held. At PEAK 10 a filter oscillates by itself and is prewarped at its
+    // oscillation, not its small-signal feature: mark 8's corner then lies 3.3 cents (low-pass)
+    // and 1.4 (high-pass) from ngspice's.
+    resonance(
+        native(),
+        Ceilings(|lp, m, pk| {
+            let cents = if pk > 0.9 && m > 0.7 { 3.5 } else { 0.6 };
+            let band = if m > 0.9 {
+                0.4
+            } else if lp {
+                0.7
+            } else {
+                0.18
+            };
+            (cents, 0.007, band)
+        }),
+    );
+}
+
+#[test]
+fn hi_resonance_at_every_cutoff_and_peak_mark_matches_ngspice() {
+    // HI's, a little above its figures: features within 0.52 cent and 0.005 dB but at mark 8
+    // PEAK 10 (14.3 cents low-pass, 7.0 high-pass); the band near 20 kHz, warped at twice the
+    // rate, up to 2.9 dB low-pass (mark 8), 0.72 high-pass and 2.1 at mark 10.
+    resonance(
+        HI,
+        Ceilings(|lp, m, pk| {
+            let cents = if pk > 0.9 && m > 0.7 { 16.0 } else { 0.6 };
+            let band = if m > 0.9 {
+                2.2
+            } else if lp {
+                3.0
+            } else {
+                0.75
+            };
+            (cents, 0.007, band)
+        }),
+    );
+}
+
+fn resonance(rate: f64, ceilings: Ceilings) {
     let Some(ng) = ngspice() else { return };
     let marks = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0];
     let peaks = [0.0, 0.7, 1.0];
@@ -159,8 +210,8 @@ fn resonance_at_every_cutoff_and_peak_mark_matches_ngspice() {
             }
         }
     }
-    let rate = native();
     let failed = std::sync::Mutex::new(Vec::new());
+    let ceilings = &ceilings;
     let results: Vec<String> = std::thread::scope(|s| {
         let handles: Vec<_> = cases
             .chunks(cases.len().div_ceil(4))
@@ -253,24 +304,18 @@ fn resonance_at_every_cutoff_and_peak_mark_matches_ngspice() {
                             .fold((0.0, 0.0), |a, b| if b.0 > a.0 { b } else { a });
                         let worst = format!("{worst_db_in_band:.3} at {at:.0} Hz");
                         let largest = worst_db_in_band;
-                        // Ceilings a little above the figures found (docs/realtime/fidelity.md):
-                        // marks 0 to 8, every in-band feature; mark 10's resonances lie above
-                        // the band and the prewarping, and only its band is held.
-                        // At PEAK 10 a filter oscillates by itself and is prewarped at its
-                        // oscillation, not its small-signal feature: mark 8's corner then lies
-                        // 3.3 cents (low-pass) and 1.4 (high-pass) from ngspice's.
-                        let cents_max = if pk > 0.9 && m > 0.7 { 3.5 } else { 0.6 };
+                        let (cents_max, db_max, band_max) = (ceilings.0)(lp, m, pk);
                         let feature_ok = match (f_m, f_ng) {
                             (Feature::Peak(fm, lm), Feature::Peak(fg, lg))
                             | (Feature::Corner(fm, lm), Feature::Corner(fg, lg)) => {
                                 m > 0.9
                                     || (1200.0 * (fm / fg).log2()).abs() <= cents_max
-                                        && (lm - lg).abs() <= 0.007
+                                        && (lm - lg).abs() <= db_max
                             }
                             (Feature::None, Feature::None) => true,
                             _ => false,
                         };
-                        let band_ok = largest <= if m > 0.9 { 0.4 } else if lp { 0.7 } else { 0.18 };
+                        let band_ok = largest <= band_max;
                         if !feature_ok || !band_ok {
                             failed.lock().expect("lock").push((lp, m, pk));
                         }
@@ -300,7 +345,7 @@ fn resonance_at_every_cutoff_and_peak_mark_matches_ngspice() {
             .collect()
     });
     eprintln!(
-        "| Filter | CUTOFF | PEAK | Feature | ngspice Hz | cents | dB | largest dB, 20 Hz to 20 kHz |"
+        "{rate} Hz\n| Filter | CUTOFF | PEAK | Feature | ngspice Hz | cents | dB | largest dB, 20 Hz to 20 kHz |"
     );
     for r in &results {
         eprintln!("{r}");
@@ -311,10 +356,18 @@ fn resonance_at_every_cutoff_and_peak_mark_matches_ngspice() {
 
 #[test]
 fn small_signal_matches_a_small_sine() {
+    small_signal(192_000.0);
+}
+
+#[test]
+fn hi_small_signal_matches_a_small_sine() {
+    small_signal(HI);
+}
+
+fn small_signal(rate: f64) {
     let mut p = Panel::default();
     (p.low_pass.cutoff, p.low_pass.peak) = (0.6, 0.7);
     p.volume = 1.0;
-    let rate = 192_000.0;
     let mut m = Rev1::with_options(rate, &p, Controls::default(), 0.0, options()).expect("model");
     for _ in 0..64 {
         m.step(0.0);
@@ -328,7 +381,7 @@ fn small_signal_matches_a_small_sine() {
     for i in 0..n {
         let t = i as f64 / rate;
         let y = m.step(amp * (std::f64::consts::TAU * f * t).sin());
-        if i >= n - 19200 {
+        if i >= n - (0.1 * rate) as usize {
             rows.push((t, y));
         }
     }
@@ -365,7 +418,22 @@ fn small_signal_matches_a_small_sine() {
 /// eg2_vca, against ngspice's AC analysis at each voltage's operating point.
 #[test]
 fn vca_law_matches_ngspice() {
-    let Some(ng) = ngspice() else { return };
+    if let Some(worst) = vca_law(native()) {
+        assert!(worst < 2e-4, "{worst}");
+    }
+}
+
+#[test]
+fn hi_vca_law_matches_ngspice() {
+    // Found 9.7e-5 dB.
+    if let Some(worst) = vca_law(HI) {
+        assert!(worst < 1.2e-4, "{worst}");
+    }
+}
+
+/// The largest difference, dB.
+fn vca_law(rate: f64) -> Option<f64> {
+    let ng = ngspice()?;
     let volts = [0.5, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0];
     let p = Panel::default();
     let rows: Vec<(f64, f64, f64)> = std::thread::scope(|s| {
@@ -390,7 +458,7 @@ fn vca_law_matches_ngspice() {
                         ..Controls::default()
                     };
                     let mut m =
-                        Rev1::with_options(native(), p, controls, 0.0, options()).expect("model");
+                        Rev1::with_options(rate, p, controls, 0.0, options()).expect("model");
                     let r = m.small_signal(1000.0);
                     (v, ng_db, db(r[2]) - db(r[1]))
                 })
@@ -403,6 +471,6 @@ fn vca_law_matches_ngspice() {
         eprintln!("| {v} | {g:.4} | {:+.6} |", m - g);
         worst = worst.max((m - g).abs());
     }
-    eprintln!("VCA law: largest difference {worst:.6} dB");
-    assert!(worst < 2e-4, "{worst}");
+    eprintln!("VCA law at {rate} Hz: largest difference {worst:.6} dB");
+    Some(worst)
 }

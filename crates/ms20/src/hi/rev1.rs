@@ -43,6 +43,9 @@ pub const TRIMS: Trims = Trims::REFERENCE_2026_11_06;
 /// the outputs; the tolerance study (`newton_tolerance_changes_nothing_measurable`) holds the
 /// outputs to a fully converged solve's.
 pub const TOL: f64 = 1e-5;
+/// The iterations after which a step's start is dropped once for the last solution.
+pub const RETRY: usize = 4;
+
 /// Newton's iteration cap a step; reaching it is counted, and every test requires none.
 pub const CAP: usize = 40;
 
@@ -179,6 +182,11 @@ pub struct Counters {
     pub iterations: u64,
     /// Solves that reached [`CAP`].
     pub capped: u64,
+    /// Solves whose start was dropped after [`RETRY`] iterations.
+    pub retries: u64,
+    /// How often each first guess was taken: the last solution, the line, the parabola, one
+    /// period back.
+    pub guesses: [u64; 4],
     pub most: usize,
 }
 
@@ -897,7 +905,6 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
         if self.count < 34 || k + 2.0 > self.count as f64 - 1.0 {
             return None;
         }
-        let (a, b, c, d) = (at(k - 1.0), at(k), at(k + 1.0), at(k + 2.0));
         // Lagrange's cubic through steps k - 1 to k + 2, at k + x.
         let w = [
             -x * (x - 1.0) * (x - 2.0) / 6.0,
@@ -905,6 +912,7 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
             -(x + 1.0) * x * (x - 2.0) / 2.0,
             (x + 1.0) * x * (x - 1.0) / 6.0,
         ];
+        let (a, b, c, d) = (at(k - 1.0), at(k), at(k + 1.0), at(k + 2.0));
         Some(std::array::from_fn(|i| {
             w[0] * a[i] + w[1] * b[i] + w[2] * c[i] + w[3] * d[i]
         }))
@@ -973,6 +981,11 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
         // whichever guessed best at the step before (a filter oscillating at a few samples a
         // period is better held).
         let period = self.period_guess();
+        let taken = match (self.guess, period) {
+            (3, None) => 1,
+            (g, _) => g as usize,
+        };
+        n.guesses[taken] += 1;
         let mut p: [f64; P] = match (self.guess, period) {
             (0, _) => self.p1,
             (1, _) => std::array::from_fn(|i| 2.0 * self.p1[i] - self.p2[i]),
@@ -982,6 +995,7 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
         d.guess(&mut p);
         let (mut y, mut f) = ([0.0; P], [[0.0; P]; P]);
         let mut it = 0;
+        let mut retried = false;
         loop {
             d.eval(&p, &mut y, &mut f);
             it += 1;
@@ -1025,6 +1039,15 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
             }
             let limited = d.limit(&before, &mut p);
             if limited && it < CAP {
+                continue;
+            }
+            // A start that has not converged in RETRY iterations (a guess from a filter
+            // oscillating at few samples a period can land where Newton cycles) is dropped once
+            // for the last solution.
+            if it == RETRY && big > self.tol && !retried && self.guess != 0 {
+                p = self.p1;
+                retried = true;
+                n.retries += 1;
                 continue;
             }
             if big <= self.tol || it >= CAP || !big.is_finite() {
@@ -2214,6 +2237,10 @@ impl Rev1 {
             t.steps += c.steps;
             t.iterations += c.iterations;
             t.capped += c.capped;
+            t.retries += c.retries;
+            for k in 0..4 {
+                t.guesses[k] += c.guesses[k];
+            }
             t.most = t.most.max(c.most);
         }
         t
@@ -2513,6 +2540,28 @@ fn prewarp<const S: usize, D: Devices<6>>(
     w / (w / (2.0 * rate)).tan()
 }
 
+/// The filter path's quality, as the CA-72's modes (D113). Each runs the trapezoidal rule with
+/// the period-back start ([`Options::DEFAULT`]); they differ in the rate, and so in their
+/// guarded distances from ngspice (`docs/realtime/fidelity.md`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Quality {
+    /// HI: the model at twice the host's rate.
+    #[default]
+    Hi,
+    /// The higher quality: four times the host's rate, every figure the model was accepted on.
+    Higher,
+}
+
+impl Quality {
+    /// The model's rate over the host's.
+    pub const fn factor(self) -> usize {
+        match self {
+            Quality::Hi => 2,
+            Quality::Higher => 4,
+        }
+    }
+}
+
 /// The path as the plug-in would run it: the host's samples at the high-pass's input
 /// upsampled by [`Up2`] stages, the filters and VCA at `factor` times the host's rate, SIGNAL OUT
 /// decimated by the kit's `over::Half` stages.
@@ -2534,6 +2583,16 @@ impl Path {
         controls: Controls,
     ) -> Result<Path, String> {
         Path::with_options(host, factor, panel, controls, Options::DEFAULT)
+    }
+
+    /// The path at a [`Quality`].
+    pub fn with_quality(
+        host: f64,
+        quality: Quality,
+        panel: &Panel,
+        controls: Controls,
+    ) -> Result<Path, String> {
+        Path::with_options(host, quality.factor(), panel, controls, Options::DEFAULT)
     }
 
     /// As [`Path::new`] with the solve's and devices' `options`.
@@ -2646,6 +2705,22 @@ fn start<const S: usize, const P: usize, const U: usize, const O: usize, D: Devi
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// HI is the default quality and runs the model at twice the host's rate; the higher
+    /// quality at four times.
+    #[test]
+    fn the_quality_sets_the_rate() {
+        assert_eq!(Quality::default(), Quality::Hi);
+        let p = Panel::default();
+        for (q, rate) in [(Quality::Hi, 96_000.0), (Quality::Higher, 192_000.0)] {
+            let mut path = Path::with_quality(48_000.0, q, &p, Controls::default()).unwrap();
+            assert_eq!(path.model.rate(), rate);
+            for _ in 0..64 {
+                assert!(path.process(0.1).is_finite());
+            }
+            assert_eq!(path.model.total().capped, 0);
+        }
+    }
 
     /// Q1's open-emitter junction against the full Gummel-Poon transistor with its emitter
     /// current solved to zero.
