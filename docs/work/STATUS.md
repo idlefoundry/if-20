@@ -48,9 +48,11 @@ budget of about 2.7 to 3.7 us a 48 kHz sample).
 | rt-filter-disc (`docs/work/rt-filter-disc.md`) | `w/rt-filter-disc` (pushed, merged) | 2 us at 2x | Done: no discretisation keeps the figures at 2x within 2 us (D113) |
 | rt-filter-hi-mode (`docs/work/rt-filter-hi-mode.md`) | `w/rt-filter-hi-mode` (pushed, 1b240d7) | 2x, 4x by rule | Rate switch built and accepted with shortfalls (D117); its paced bench and debug workspace run paused for the owner's measurements (the Ohr session's request, 2026-11-08 night); then merge |
 | rt-vco-hi (`docs/work/rt-vco-hi.md`) | `w/rt-vco-hi` (pushed, b4b8651) | 0.6 us | Stopped: the reset network solved per step caps at every rate tried; nothing past the reset built (D116) |
-| rt-vco-hi-2 (`docs/work/rt-vco-hi-2.md`) | `w/rt-vco-hi-2` (pushed, 4c3c2a6) | 0.6 us | Cores accepted (D118): pitch within 0.0077 cent, harmonics within 0.016 dB, alias -133 dB. Stopped at the buffer and cascode boundary; paced bench and workspace run paused for the owner's measurements. Next: that boundary (start from the reset's steady cycle), then the converters, keyboard, waveshapers. Proposed for plugin-kit: GMIN on the transistor |
+| rt-vco-hi-2 (`docs/work/rt-vco-hi-2.md`) | `w/rt-vco-hi-2` (pushed, 1e038b5) | 0.6 us | The pitch path from a held key accepted (D119). Resumed 2026-11-09: portamento (J23 and the hold logic), VCO 2's two 0.2-cent effects, the trigger, hold after release, waveshapers and PW; the reruns when slots allow |
 
 Done (on `main`, merged here 2026-11-08): patch-gates (`docs/work/patch-gates.md`), all fourteen manual patch gates complete on the current reference; the three patch tests pass again on `main` and here, so workers no longer skip them; T3 task `node:delegated-task:command%3Amcp%3A4deb3f92-69c5-4457-aa0d-b92048f91899%3Adelegate-task%3A1c775891-b5ba-48aa-a189-512f3a2c3fd5`.
+
+**Pending for plugin-kit** (D119): the transistor's substrate GMIN as an option a network turns on. This thread cannot start a worker in the plugin-kit project; it needs a plugin-kit thread (the owner's to open) or the lead's own change, as D103. Not blocking: the MS-20's VCO model adds GMIN in its offline solve.
 
 Next, once both report: the remaining blocks' HI models (keyboard and portamento, the VCOs with
 the ring and mixer, the MG, EG1, noise, REV 2's filters), the voice as their sum, the scenarios,
