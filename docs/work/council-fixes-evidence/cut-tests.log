@@ -1,0 +1,9 @@
+   Compiling ms20-lab v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-6dd8c941/crates/ms20-lab)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.77s
+     Running tests/block_chain.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/block_chain-5d1ef06cd139b9a2)
+
+running 1 test
+test every_cut_retains_connected_loads_for_both_filters_and_both_vcas ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.09s
+

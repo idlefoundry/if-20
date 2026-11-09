@@ -531,19 +531,21 @@ fn korg35_reverse_gain_assumption_regression() {
     let Some(ng) = plugin_kit_spice::for_test("korg35_reverse_gain") else {
         return;
     };
+    // E = +/-4.0 V and B = +/-0.4 V give 3.6 V reverse E-B, below both 5 V ratings.
     for (name, sign) in [("Q2SC1623", 1.0), ("Q2SA812", -1.0)] {
         let p = run(
             &ng,
             &format!(
                 "Ve e 0 {}\nVbase b 0 {}\nQtest 0 b e {name}",
-                6.0 * sign,
+                4.0 * sign,
                 0.40 * sign
             ),
             &["op"],
         )
         .remove(0);
+        assert!((scalar(&p, "e") - scalar(&p, "b")).abs() < 5.0);
         typical(
-            "Korg35 reverse beta GS",
+            "Korg35 reverse beta assumption regression",
             scalar(&p, "i(ve)") / scalar(&p, "i(vbase)"),
             4.0,
             0.02,
@@ -1379,4 +1381,112 @@ fn measurement_guards_reject_nonfinite_missing_and_short_results() {
     assert!(std::panic::catch_unwind(|| at(&early, "time", "out", 2.0)).is_err());
     assert!(std::panic::catch_unwind(|| complex(&early, "out", 1)).is_err());
     assert!(std::panic::catch_unwind(|| bounded("NaN", f64::NAN, 0.0, 1.0)).is_err());
+}
+
+#[test]
+fn cd4007_channel_pad_charge_is_an_explicit_assumption() {
+    assert_eq!(dv::CD4007.junction_c, 2.5e-12);
+    assert_eq!(dv::CD4011.junction_c, 0.);
+    assert_eq!(dv::CD4069.junction_c, 0.);
+    let card = models::cmos(&dv::CD4007);
+    assert!(card.contains("CJO=2.5e-12"));
+    for pad in ["p1", "p2", "p4", "p5", "p8", "p9", "p11", "p12", "p13"] {
+        assert!(card.contains(&format!("D{pad}hi {pad} vp CD4007_JUNCTION")));
+        assert!(card.contains(&format!("D{pad}lo vn {pad} CD4007_JUNCTION")));
+    }
+    assert!(card.contains("Mn2 p5 g2 p4 vn CD4007_N"));
+    assert!(card.contains("Mn3 p12 g3 p9 vn CD4007_N"));
+    let assumption = include_str!("../../../docs/circuit/assumptions.md");
+    let a30 = assumption
+        .lines()
+        .find(|line| line.starts_with("| A30 |"))
+        .expect("A30");
+    for required in [
+        "assumed",
+        "2.5 pF",
+        "VSS",
+        "VDD",
+        "modelling choice",
+        "terminal capacitance",
+    ] {
+        assert!(a30.contains(required), "missing {required}");
+    }
+}
+
+#[test]
+fn experimental_reset_cards_meet_cached_sheet_rank_capacitance_and_frequency_limits() {
+    use ms20_lab::vco2_pulse_study::{Q2SA564S_SHEET_STUDY, Q2SC1685S_SHEET_STUDY};
+    let Some(ng) = plugin_kit_spice::for_test("sheet reset study cards") else {
+        return;
+    };
+    // 2SC1685Q.pdf p. 1 and 2SA564-original.pdf p. 101, 25 C.
+    // These are experimental S-rank cards. Unspecified storage and reverse operation remain GS.
+    for (q, sign, vce, low, high, saturation_current, saturation_base, saturation_max) in [
+        (Q2SC1685S_SHEET_STUDY, 1., 10., 290., 460., 0.1, 0.01, 0.5),
+        (Q2SA564S_SHEET_STUDY, -1., 5., 260., 520., 0.05, 0.0025, 1.),
+    ] {
+        let card = models::bjt(&q);
+        let p = run(&ng, &format!("{card}Vref ref 0 {}\nIforce 0 c {}\nEservo drive 0 ref c 100k\nVsense drive b 0\nQtest c b 0 {}", sign*vce, sign*0.002, q.name), &["op"]).remove(0);
+        typical("sheet VCE", sign * scalar(&p, "c"), vce, 1e-4);
+        bounded(
+            "sheet S rank",
+            sign * 0.002 / scalar(&p, "i(vsense)"),
+            low,
+            high,
+        );
+        let p = run(
+            &ng,
+            &format!(
+                "{card}Vc c 0 DC {} AC 1\nQtest c 0 e {}\nRanchor e 0 1e15",
+                sign * 10.,
+                q.name
+            ),
+            &["ac lin 1 1Meg 1Meg"],
+        )
+        .remove(0);
+        typical(
+            "sheet Cob at 10 V",
+            -complex(&p, "i(vc)", 1)[0].1 / (2. * std::f64::consts::PI * 1e6),
+            3.5e-12,
+            0.02,
+        );
+        // Both sheets specify fT >= 150 MHz at |IE| 2 mA, |VCB| 10 V.
+        // Common-base DC voltage is set directly; emitter is shorted only for AC.
+        let p = run(
+            &ng,
+            &format!(
+                "{card}Ie e 0 {}\nVc c 0 DC {}\nVb b 0 DC 0 AC 1\nCe e 0 1\nQtest c b e {}",
+                sign * 0.002,
+                sign * 10.,
+                q.name
+            ),
+            &["ac lin 1 150Meg 150Meg"],
+        )
+        .remove(0);
+        let ic = complex(&p, "i(vc)", 1)[0];
+        let ib = complex(&p, "i(vb)", 1)[0];
+        bounded(
+            "sheet current gain at 150 MHz",
+            ic.0.hypot(ic.1) / ib.0.hypot(ib.1),
+            1.,
+            2.,
+        );
+        let p = run(
+            &ng,
+            &format!(
+                "{card}Ic 0 c {}\nIb 0 b {}\nQtest c b 0 {}",
+                sign * saturation_current,
+                sign * saturation_base,
+                q.name
+            ),
+            &["op"],
+        )
+        .remove(0);
+        bounded(
+            "sheet saturation maximum",
+            sign * scalar(&p, "c"),
+            0.,
+            saturation_max,
+        );
+    }
 }

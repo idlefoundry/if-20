@@ -1,0 +1,103 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: ms-20 typed pitch sections; 5 ms convergence bench
+
+Doing analysis at TEMP = 25.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vp                                          15
+vn                                         -15
+raw                                         18
+vco1_cv                                      4
+vco1_ladder1                           2.00238
+vco1_ladder2                        0.00476668
+vco1_ladder3                        0.00476635
+vco1_ladder4                        0.00476602
+vco1_ladder5                        0.00476568
+vco1_ladder6                        0.00476535
+vco1_ladder7                        0.00476502
+vco1_sum                            0.00476468
+vco1_null1                            -14.2184
+vco1_null_wiper                       -14.6402
+vco1_null5                            -14.5992
+vco1_small_reference                  0.067867
+x_vco1_ic3.reference                       -14
+x_vco1_ic3.effective                0.00476027
+x_vco1_ic3.xmain.x                   -0.883355
+x_vco1_ic3.xmain.internal            -0.883355
+vco1_log_output                       -0.88046
+exp_control                                  0
+vco1_common                          -0.494363
+vco1_sink_source                       0.86059
+vco1_pitch_control                 -0.00210113
+vco1_pitch_trim_wiper                 -9.86221
+vco1_sink_drain                        8.94202
+vco1_ramp                              9.12759
+vco1_buffer                            10.2818
+vco1_reset_drive                        9.6747
+vco1_divider                           8.96789
+vco1_reset_collector                   14.2948
+vco1_pullup_base                       10.3776
+vco1_timing_terminal                   9.12759
+vco1_saw                           0.000607508
+vco1_pw_reference                      3.48862
+vco1_pw_wiper                       0.00354543
+vco1_pw_low                         0.00354507
+x_vco1_ic2_a.x                         13.9644
+x_vco1_ic2_a.internal                  13.9644
+pulse_drive                            13.9546
+vco1_pulse                            0.888493
+vco1_saw_wave                      0.000636138
+vco1_positive_rectifier             0.00595365
+vco1_negative_rectifier             0.00597538
+vco1_triangle_sum                   0.00597549
+x_vco1_ic2_b.x                      -0.0102344
+x_vco1_ic2_b.internal               -0.0102344
+vco1_triangle_drive               -2.67887e-06
+vco1_triangle                          1.36363
+wave1                              0.000636138
+vco2_vco2_pulse                              0
+wave2                              1.97998e-15
+mixer_mix1                         0.000650453
+mixer_mix2                         1.97998e-09
+mixer_mix_sum                       0.00197999
+ext_signal                         1.97999e-09
+mixed                               0.00126949
+mixer_mix_plus                         0.00198
+x_mixer_ic8_a.x                     0.00126906
+x_mixer_ic8_a.internal              0.00126906
+vco2_saw                                     0
+vco2_vco2_reference                          0
+ring_wave                                    0
+white                                        0
+b.x_vco1_ic3.boffset#branch           -6.5e-11
+b.x_vco1_ic3.breference#branch    -0.000163524
+e.x_mixer_ic8_a.eo#branch          5.83545e-09
+e.x_vco1_ic2_b.eo#branch           0.000136423
+e.x_vco1_ic2_a.eo#branch          -0.000130661
+e.x_vco1_ic3.xmain.eo#branch       3.86097e-05
+v_fixture_white#branch                       0
+v_fixture_ring#branch                        0
+v_fixture_reference#branch                   0
+v_fixture_pulse2_level#branch      1.97998e-14
+v_fixture_saw2#branch                        0
+v_fixture_exponential#branch      -3.50629e-08
+v_fixture_pitch#branch            -1.99762e-05
+v_rail_raw#branch                  -0.00102818
+v_rail_vn#branch                   0.000317225
+v_rail_vp#branch                    -0.0215599
+
+
+No. of Data Rows : 10406
+binary raw file "plot0.raw"
+ngspice-47 done

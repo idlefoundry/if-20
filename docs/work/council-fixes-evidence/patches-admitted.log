@@ -1,0 +1,21 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running tests/patches.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/patches-164251c7c03adc29)
+
+running 13 tests
+test cables_reject_two_plugs_in_a_jack_self_connections_and_excluded_phones ... ok
+test all_35_jacks_and_exactly_nine_drawn_normals_match_typed_nets ... ok
+test cables_select_only_reachable_modules_and_noise_selector_is_a_signal_connection ... ok
+test inserting_either_cable_end_opens_exactly_its_drawn_normal ... ok
+test jack_document_matches_inventory ... ok
+test manual_patch_data_preserve_drawn_numbers_ranges_cables_and_generic_audio_law ... ok
+test patch_gate_rejects_nan_short_missing_auxiliary_and_missing_tools ... ok
+test reference_plan_covers_controls_selectors_manual_patches_keyboard_and_button ... ok
+test dial_laws_follow_each_builds_typed_tapers_and_preserve_esp_track_direction ... ok
+test unswitched_jacks_keep_their_permanent_connections_and_no_normal_is_invented ... ok
+test retained_manual_gates_match_current_decks_with_only_inactive_esp_metadata_changed ... ok
+test cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool ... ok
+test every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start has been running for over 60 seconds
+test every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 125.27s
+

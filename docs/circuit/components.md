@@ -178,18 +178,21 @@ capacitors carry the input load. Input protection uses the sheet's rail-diode to
 IS 1e-14 A, N 1, RS 10 ohm and zero junction charge are GS. CD4007's exposed channel pads
 also have rail diodes; their resistance, substrate coupling and charge are unqualified.
 Output and internal-node capacitors 3 pF and 1 TOhm leakage resistors are GS.
-MOS1 GAMMA is left at its default zero, so body effect is absent. Junction
-capacitance parameters and pad-diode CJO are zero in the current card; the
-1 um by 1 um, 100 nm oxide geometry contributes under 1 fF of intrinsic gate
-capacitance. These are generic charge approximations, not qualified floating-node
-behaviour. The named tests below do not cover the IC22 pins 5/9 series stack,
-its cutoff admittance, body effect or transient charge in the transfer region.
-The source review and retained-state addendum are in `docs/work/eg2-cmos-review-evidence/`.
-A subsequent frozen-bias qualification of IC22 pins 5/9 measures about 6 pS
-conductance and zero 1 MHz equivalent capacitance at the accepted bias just before
-the first Newton-rejected attempt. Both channels have zero gm/gds. This qualifies
-that local card measurement only; it supplies no real-chip charge value or fix
-(`docs/work/eg2-node-qualification-report.md`, D72).
+MOS1 GAMMA remains zero, so body effect is absent. A30 retains an assumed
+CJO 2.5 pF per CD4007 channel-pad rail diode, solely the value that makes the
+EG2 fixture converge. D99's derivation from MC14007UB/D's typical 5 pF Cin was
+incorrect: Cin measures a gate and its protection, not the channel diffusions.
+The sheet's NMOS-only pins 5 and 9 have a diffusion junction to VSS; the VDD
+diode on those pads is a modelling choice. Terminal capacitance versus voltage
+at the actual EG2 biases, especially with both channels off, would settle this.
+The input protection's CJO remains zero; explicit Cin carries the input load.
+The named assumption regression `cd4007_channel_pad_charge_is_an_explicit_assumption`
+keeps the value and pad topology, without claiming data-sheet qualification.
+
+The historical zero-charge frozen-bias measurement in
+`docs/work/eg2-node-qualification-report.md` (D72) predates this assumption;
+it is not a measurement of a real chip. The source review and retained-state
+addendum remain in `docs/work/eg2-cmos-review-evidence/`.
 
 | Card | Data-sheet anchors | Named test |
 |---|---|---|
@@ -259,3 +262,26 @@ at VGS 0. Its unchanged charge targets measure Ciss 13.000005 pF and Crss
 and 199.9463, VBE magnitude 0.619385 and 0.619391 V, fT 248.8943 and
 179.6908 MHz, and VCE(sat) magnitude 0.149832 and 0.180349 V, respectively.
 These are isolated qualification results, not a convergence guarantee.
+
+## Experimental reset cards for the council pulse study
+
+`vco2_pulse_study::{Q2SC1685S_SHEET_STUDY,Q2SA564S_SHEET_STUDY}` are
+named lab variants, absent from the default library and the transcription.
+The cached `2SC1685Q.pdf` page 1 and Panasonic `2SA564-original.pdf` printed
+page 101 give S hFE 290 to 460 at 2 mA, 10 V and 260 to 520 at -2 mA, -5 V,
+Cob 3.5 pF at magnitude VCB 10 V, and minimum fT 150 MHz at magnitude IE 2 mA,
+VCB 10 V. BF 335 and 350 put hFE near the geometric rank centres after Early
+and knee effects: measured 364.59 and 367.20. TF 0.82 ns represents the fT
+lower limit, giving current gain 1.071 at 150 MHz for both. This is an assumed
+choice within a bound, not a sheet typical. CJC remains 8.428 pF, derived
+from the same Cob anchor. Both pass the sheet saturation maxima; the NPN
+sheet's typical 0.3 V saturation is not fitted (the card gives 0.174 V).
+
+IS, BR, VAF, IKF, RB, RE, RC, CJE, TR and junction shape retain the existing
+generic assumptions; the sparse sheets do not uniquely identify them or
+reset storage. The PNP's coarse VBE curve supplies no tighter 1 mA bound
+than the existing assumption regression. Confidence is medium at the stated
+anchors and low for reset dynamics. The named test
+`experimental_reset_cards_meet_cached_sheet_rank_capacitance_and_frequency_limits`
+enforces rank, Cob, minimum fT and saturation maxima. The pulse results test
+sensitivity to one admissible pair, not every device consistent with the sheets.

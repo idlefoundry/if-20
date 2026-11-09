@@ -336,7 +336,7 @@ fn every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start() {
 }
 
 #[test]
-fn retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs() {
+fn retained_manual_gates_match_current_decks_with_only_inactive_esp_metadata_changed() {
     let results: Vec<serde_json::Value> = serde_json::from_str(include_str!(
         "../../../docs/work/patches-gates/results.json"
     ))
@@ -344,10 +344,21 @@ fn retained_manual_gate_records_match_every_current_deck_and_complete_all_14_run
     let patches = patches::manual().expect("manual patches");
     assert_eq!(results.len(), patches.len());
     for (patch, result) in patches.iter().zip(results) {
-        assert_eq!(
-            result["patch"],
-            serde_json::to_value(patch).expect("patch settings")
+        // These historical gates never connect the ESP. Retain the original
+        // settings honestly while checking every other field and exact deck.
+        let mut archived = result["patch"].clone();
+        let current = serde_json::to_value(patch).expect("patch settings");
+        assert!(
+            !voice::sections_for_panel(&patch.patch.panel, &patch.patch.cables)
+                .expect("sections")
+                .contains(&Section::ExternalSignalProcessor)
         );
+        for field in ["esp_low_cut", "esp_high_cut"] {
+            assert_eq!(archived["patch"]["panel"][field], 0.5);
+            assert_eq!(current["patch"]["panel"][field], 10. / 11.);
+            archived["patch"]["panel"][field] = current["patch"]["panel"][field].clone();
+        }
+        assert_eq!(archived, current);
         assert_eq!(
             result["deck_sha256"],
             patches::deck_hash(&patches::gate_deck(patch).expect("deck"))
@@ -512,4 +523,112 @@ fn cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool() {
         version: ng.version,
     };
     assert!(patches::run_gate_cached(&missing, &patch, temp.path()).is_err());
+}
+
+#[test]
+fn dial_laws_follow_each_builds_typed_tapers_and_preserve_esp_track_direction() {
+    use ms20_circuit::{
+        circuit::{Build, Filters, Vca},
+        part::{Kind, Taper},
+    };
+    use patches::{AudioLaw, Control};
+    let law = AudioLaw::GenericTwoDecades;
+    for filters in [Filters::Korg35, Filters::Klm307] {
+        for vca in [Vca::Early, Vca::Klm307] {
+            let build = Build {
+                filters,
+                vca,
+                ..Build::DRAWING
+            };
+            for control in Control::ALL {
+                let middle = control
+                    .electrical_with(5., law, build)
+                    .expect("typed taper");
+                let expected = match control.taper(build).expect("taper") {
+                    Taper::A => 1. / 11.,
+                    Taper::B => {
+                        if matches!(control, Control::MasterTune | Control::Interval) {
+                            1.
+                        } else {
+                            0.5
+                        }
+                    }
+                    Taper::C => 10. / 11.,
+                };
+                assert!((middle - expected).abs() < 1e-15, "{control:?} {build:?}");
+                for bad in [f64::NAN, f64::INFINITY, 10.1] {
+                    assert!(control.electrical_with(bad, law, build).is_err());
+                }
+            }
+            assert_eq!(
+                Control::HpMg.taper(build).expect("HP MG"),
+                if filters == Filters::Korg35 {
+                    Taper::A
+                } else {
+                    Taper::B
+                }
+            );
+            assert_eq!(
+                Control::Volume.taper(build).expect("volume"),
+                if vca == Vca::Early {
+                    Taper::A
+                } else {
+                    Taper::B
+                }
+            );
+            let mut panel = Panel::default();
+            for control in [Control::EspLowCut, Control::EspHighCut] {
+                assert_eq!(control.taper(build).expect("C track"), Taper::C);
+                control
+                    .set_electrical(
+                        &mut panel,
+                        control.electrical_with(5., law, build).expect("C midpoint"),
+                    )
+                    .expect("set");
+                assert_eq!(control.electrical_with(0., law, build).expect("min"), 0.);
+                assert_eq!(control.electrical_with(10., law, build).expect("max"), 1.);
+            }
+            let esp = circuit::section_with(
+                Section::ExternalSignalProcessor,
+                &panel,
+                &Trims::default(),
+                build,
+            )
+            .expect("ESP");
+            for part in esp
+                .iter()
+                .filter(|p| p.refdes.starts_with("VR5.") || p.refdes.starts_with("VR6.hp"))
+            {
+                let Kind::Rheostat { pos, taper, .. } = part.kind else {
+                    panic!("track")
+                };
+                assert_eq!(taper, Taper::C);
+                assert!((pos - 1. / 11.).abs() < 1e-15, "opposite track segment");
+            }
+            for patch in patches::manual().expect("manual patches") {
+                let panel = patch.panel_for_build(build).expect("build-specific panel");
+                for knob in patch
+                    .knobs
+                    .iter()
+                    .filter(|k| matches!(k.control, Control::Volume | Control::HpMg))
+                {
+                    let expected = knob
+                        .control
+                        .electrical_with(knob.drawn.chosen(), law, build)
+                        .expect("dial");
+                    assert_eq!(
+                        if knob.control == Control::Volume {
+                            panel.volume
+                        } else {
+                            panel.high_pass.modulation_depth
+                        },
+                        expected
+                    );
+                }
+            }
+        }
+    }
+    for bad in [f64::NAN, f64::INFINITY, -0.1, 10.1] {
+        assert!(law.reverse_fraction(bad).is_err());
+    }
 }

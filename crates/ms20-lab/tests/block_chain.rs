@@ -765,3 +765,316 @@ fn local_envelope_cut_gate_scores_its_own_node_and_enforces_point_one_percent() 
             .is_err()
     );
 }
+
+#[test]
+fn every_cut_retains_connected_loads_for_both_filters_and_both_vcas() {
+    use ms20_circuit::{
+        circuit::{Build, Filters, Vca},
+        part::Section,
+    };
+    for filters in [Filters::Korg35, Filters::Klm307] {
+        for vca in [Vca::Early, Vca::Klm307] {
+            let setup = voice::Setup {
+                build: Build {
+                    filters,
+                    vca,
+                    ..Build::DRAWING
+                },
+                ..Default::default()
+            };
+            let upstream: Vec<_> = Group::ALL
+                .into_iter()
+                .map(|group| {
+                    let nodes = block_chain::saved(group);
+                    let mut names = vec!["time".into()];
+                    names.extend(nodes.iter().map(|n| format!("v({n})")));
+                    let mut real = vec![vec![0., 0.0005, 0.001, 0.002]];
+                    real.extend(nodes.iter().map(|_| vec![1.; 4]));
+                    block_chain::Run {
+                        group,
+                        plot: Plot {
+                            name: "deck construction inputs".into(),
+                            names,
+                            real,
+                            complex: vec![],
+                        },
+                        record: json!({}),
+                        work: std::path::PathBuf::new(),
+                    }
+                })
+                .collect();
+            for stage in [
+                None,
+                Some(InputStage::Pitch),
+                Some(InputStage::FilterControl),
+                Some(InputStage::Mixer),
+                Some(InputStage::VcaControl),
+                Some(InputStage::VcaSignal),
+            ] {
+                let groups = stage.map_or_else(|| Group::ALL.to_vec(), |s| vec![s.group()]);
+                for group in groups {
+                    let deck =
+                        block_chain::loads_with_stage(group, &setup, stage).expect("complete cut");
+                    let full = block_chain::deck_with(
+                        group,
+                        &setup,
+                        0.002,
+                        convergence::LADDER[1],
+                        &upstream,
+                        RunOptions {
+                            input_stage: stage,
+                            ..Default::default()
+                        },
+                    )
+                    .expect("complete executable cut deck");
+                    if filters == Filters::Klm307 && stage == Some(InputStage::FilterControl) {
+                        let source = full
+                            .split("v_replay_mixed mixed 0 PWL(")
+                            .nth(1)
+                            .expect("native cutoff receiver audio")
+                            .split("+ )")
+                            .next()
+                            .expect("source end");
+                        assert_eq!(
+                            source.lines().filter(|line| line.starts_with("+ ")).count(),
+                            2001
+                        );
+                    }
+                    let mut global_ids = std::collections::HashSet::new();
+                    let mut in_subcircuit = false;
+                    for line in full.lines() {
+                        if line.starts_with(".subckt") {
+                            in_subcircuit = true;
+                        }
+                        if line.starts_with(".ends") {
+                            in_subcircuit = false;
+                            continue;
+                        }
+                        if in_subcircuit
+                            || line.starts_with(['.', '*', '+'])
+                            || line.starts_with("MS-20")
+                        {
+                            continue;
+                        }
+                        if let Some(id) = line.split_whitespace().next() {
+                            assert!(
+                                global_ids.insert(id),
+                                "duplicate {id} in {filters:?}/{vca:?}/{group:?}/{stage:?}"
+                            );
+                        }
+                    }
+                    if filters == Filters::Klm307 && group == Group::Oscillators {
+                        for node in ["to_vcf", "eg2_vcf"] {
+                            assert!(full.contains(&format!("v_replay_{node} {node} 0 PWL(")));
+                        }
+                    }
+                    let mut expected: Vec<(Section, Vec<&str>)> = vec![];
+                    if group == Group::Control {
+                        expected.push((
+                            Section::Vco1,
+                            vec![
+                                "R25",
+                                "R27",
+                                "R26",
+                                "R24",
+                                "R23",
+                                "R22",
+                                "R21",
+                                "R20",
+                                "SW-2.contact",
+                            ],
+                        ));
+                        expected.push((
+                            Section::Vco2,
+                            vec![
+                                "R41",
+                                "R54",
+                                "R52",
+                                "R53",
+                                "R48",
+                                "R49",
+                                "R50",
+                                "R51",
+                                "SCALE2.contact",
+                                "J24.normal",
+                            ],
+                        ));
+                        if filters == Filters::Korg35 {
+                            expected.push((
+                                Section::HighPass,
+                                vec![
+                                    "R96",
+                                    "VR20",
+                                    "R91",
+                                    "VR7",
+                                    "R76",
+                                    "VR17",
+                                    "R78",
+                                    "VR18",
+                                    "R79",
+                                    "J14.normal",
+                                ],
+                            ));
+                            expected.push((
+                                Section::LowPass,
+                                vec![
+                                    "R95",
+                                    "VR21",
+                                    "R129",
+                                    "VR8",
+                                    "R128",
+                                    "VR24",
+                                    "R130",
+                                    "VR23",
+                                    "R131",
+                                    "J21.normal",
+                                ],
+                            ));
+                            if stage == Some(InputStage::FilterControl) {
+                                expected.push((Section::HighPass, vec!["IC12.a", "R93", "R98"]));
+                                expected.push((Section::LowPass, vec!["IC12.b", "R94", "R97"]));
+                            }
+                        } else {
+                            expected.push((
+                                Section::HighPass,
+                                vec![
+                                    "RFCA_SUM",
+                                    "RMG_SUM",
+                                    "RCUT_SUM",
+                                    "REG_SUM",
+                                    "R15",
+                                    "VR7",
+                                    "VR18",
+                                    "VR20",
+                                    "VR17",
+                                    "J14.normal",
+                                ],
+                            ));
+                            expected.push((
+                                Section::LowPass,
+                                vec![
+                                    "RFCA_SUM",
+                                    "RMG_SUM",
+                                    "RCUT_SUM",
+                                    "REG_SUM",
+                                    "R34",
+                                    "VR8",
+                                    "VR23",
+                                    "VR21",
+                                    "VR24",
+                                    "J21.normal",
+                                ],
+                            ));
+                            if stage == Some(InputStage::FilterControl) {
+                                expected.push((
+                                    Section::HighPass,
+                                    vec!["Q1.B", "IC2.b", "R14", "R16", "C3"],
+                                ));
+                                expected.push((
+                                    Section::LowPass,
+                                    vec!["Q2.B", "IC4.b", "R33", "R35", "C6"],
+                                ));
+                            }
+                        }
+                        expected.push((
+                            Section::VcaOutput,
+                            if vca == Vca::Early {
+                                vec!["R125", "R122"]
+                            } else {
+                                vec!["R47.KLM307", "R48"]
+                            },
+                        ));
+                    }
+                    if group == Group::Oscillators {
+                        expected.push((
+                            Section::HighPass,
+                            if filters == Filters::Korg35 {
+                                vec!["R100", "R104"]
+                            } else {
+                                vec!["C2", "R9", "C11"]
+                            },
+                        ));
+                        if filters == Filters::Klm307 {
+                            expected.push((Section::LowPass, vec!["R19", "R21", "R22", "R23"]));
+                        }
+                    }
+                    if group == Group::Filters || stage == Some(InputStage::VcaControl) {
+                        expected.push((
+                            Section::VcaOutput,
+                            if vca == Vca::Early {
+                                vec!["R123", "R121"]
+                            } else {
+                                vec!["R38", "R39"]
+                            },
+                        ));
+                    }
+                    if matches!(stage, Some(InputStage::VcaControl | InputStage::VcaSignal)) {
+                        expected.push((
+                            Section::VcaOutput,
+                            if vca == Vca::Early {
+                                vec!["Q19", "IC11.b", "VOLUME_UNNUMBERED", "R42", "R47"]
+                            } else {
+                                vec!["Q3", "Q4", "IC5.b", "VOLUME_UNNUMBERED", "R42", "R47"]
+                            },
+                        ));
+                    }
+                    for (section, ids) in expected {
+                        let all = ms20_circuit::circuit::section_with(
+                            section,
+                            &setup.panel,
+                            &setup.trims,
+                            setup.build,
+                        )
+                        .expect("typed section");
+                        for id in ids {
+                            let part = all
+                                .iter()
+                                .find(|p| p.refdes == id && p.instance.is_empty())
+                                .expect("explicit expected part exists");
+                            let written = ms20_lab::netlist::elements(std::slice::from_ref(part))
+                                .expect("element");
+                            assert!(
+                                written
+                                    .lines()
+                                    .all(|line| deck.lines().any(|actual| line == actual)),
+                                "{filters:?}/{vca:?}/{stage:?}/{group:?}: {written}"
+                            );
+                            for node in &part.nodes {
+                                if [
+                                    "0",
+                                    "vp",
+                                    "vn",
+                                    "filter_negative",
+                                    "initial",
+                                    "lp_out",
+                                    "to_vcf",
+                                    "eg2_vcf",
+                                    "eg2_vca",
+                                ]
+                                .contains(&node.as_str())
+                                    || group.outputs().contains(&node.as_str())
+                                {
+                                    continue;
+                                }
+                                let connections = deck
+                                    .lines()
+                                    .filter(|line| !line.starts_with('*'))
+                                    .filter(|line| {
+                                        line.split_whitespace()
+                                            .skip(1)
+                                            .take_while(|s| *s != "$")
+                                            .any(|s| s == node)
+                                    })
+                                    .count();
+                                assert!(
+                                    connections >= 2,
+                                    "disconnected {id} {node} in {group:?}/{stage:?}"
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

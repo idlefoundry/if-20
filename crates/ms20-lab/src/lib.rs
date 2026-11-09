@@ -20,3 +20,5 @@ pub mod esp;
 pub mod isolate;
 pub mod patches;
 pub mod voice;
+
+pub mod vco2_pulse_study;
