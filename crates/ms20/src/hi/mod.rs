@@ -12,6 +12,7 @@ pub mod filter;
 pub mod keyboard;
 pub mod lin;
 pub mod rev1;
+pub mod total;
 pub mod up;
 pub mod vco_core;
 pub mod vco_expo;

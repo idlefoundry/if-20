@@ -299,6 +299,11 @@ impl Table {
         (self.v_sum, self.r)
     }
 
+    /// The converter's input current (its first transistor's collector current) at `cv`, A.
+    pub fn input(&self, cv: f64) -> f64 {
+        (cv.max(CV_GRID.0) - self.v0) / self.r
+    }
+
     /// The `exp_control` shift that PITCH and the trims at `panel` make against the table's.
     pub fn shift(
         &self,
