@@ -1,4 +1,4 @@
-//! VCO 1's core in real time (D116) against ngspice's reset subtotal, at the currents that give
+//! The VCO cores in real time (D116) against ngspice's reset subtotals, at the currents that give
 //! the keyboard's C-1 to C-4 at every scale (32.7 Hz to 2093 Hz; the core sees only its current,
 //! so the scales' sixteen notes are seven pitches).
 //!
@@ -20,13 +20,22 @@ const LOW_C: f64 = 130.812_782_650_299_3;
 const PERIODS: usize = 8;
 const SETTLE: usize = 3;
 
-/// The seven pitches of C-1 to C-4 at 32', 16', 8' and 4'.
-fn pitches() -> Vec<f64> {
-    (0..7).map(|k| LOW_C / 4.0 * f64::from(1u32 << k)).collect()
+/// The seven pitches of C-1 to C-4 at every scale: VCO 1's 32' to 4', VCO 2's 16' to 2'.
+fn pitches(section: Section) -> Vec<f64> {
+    let low = if section == Section::Vco1 {
+        LOW_C / 4.0
+    } else {
+        LOW_C / 2.0
+    };
+    (0..7).map(|k| low * f64::from(1u32 << k)).collect()
 }
 
-fn map() -> Arc<CoreMap> {
-    CoreMap::shared(Section::Vco1, Build::REFERENCE_2026_11_06).expect("VCO 1's core map")
+fn map(section: Section) -> Arc<CoreMap> {
+    CoreMap::shared(section, Build::REFERENCE_2026_11_06).expect("core map")
+}
+
+fn ramp(section: Section) -> String {
+    format!("{}_ramp", section.id())
 }
 
 /// The current at which the map's core plays `hz` (bisection in ln i).
@@ -43,11 +52,16 @@ fn current_for(map: &CoreMap, hz: f64) -> f64 {
     libm::exp(0.5 * (lo + hi))
 }
 
-fn deck(current: f64) -> String {
-    let typed = ms20::hi::vco_reset::parts(Section::Vco1, Build::REFERENCE_2026_11_06)
-        .expect("reset parts");
-    let mut deck = String::from(
-        "MS-20 VCO 1 core subtotal, ideal current; omarchy\n.temp 25\n.options method=gear maxord=2 reltol=1e-6 abstol=1e-15 vntol=1e-9\n",
+fn deck(section: Section, current: f64) -> String {
+    let typed =
+        ms20::hi::vco_reset::parts(section, Build::REFERENCE_2026_11_06).expect("reset parts");
+    let name = if section == Section::Vco1 {
+        "VCO 1"
+    } else {
+        "VCO 2"
+    };
+    let mut deck = format!(
+        "MS-20 {name} core subtotal, ideal current; omarchy\n.temp 25\n.options method=gear maxord=2 reltol=1e-6 abstol=1e-15 vntol=1e-9\n"
     );
     deck.push_str(&ms20_lab::models::library());
     for (rail, volts) in ms20_circuit::circuit::RAILS {
@@ -63,7 +77,7 @@ fn deck(current: f64) -> String {
 }
 
 /// ngspice's ramp at `current`, for SETTLE + PERIODS + 1 periods of `period`.
-fn reference(ng: &Ngspice, current: f64, period: f64) -> (Plot, f64) {
+fn reference(ng: &Ngspice, section: Section, current: f64, period: f64) -> (Plot, f64) {
     let stop = period * (SETTLE + PERIODS + 1) as f64 + 1e-4;
     let step = period / 2000.0;
     let cache = std::env::var_os("MS20_CORE_CACHE")
@@ -73,7 +87,7 @@ fn reference(ng: &Ngspice, current: f64, period: f64) -> (Plot, f64) {
         });
     let plot = ms20_lab::power::run_cached(
         ng,
-        &deck(current),
+        &deck(section, current),
         &[&format!("tran {step:.6e} {stop:.6e} 0 {step:.6e}")],
         &cache,
     )
@@ -103,13 +117,13 @@ struct Measured {
     rise: f64,
 }
 
-fn measure(ng: &Ngspice, map: &CoreMap, hz: f64) -> Measured {
+fn measure(ng: &Ngspice, section: Section, map: &CoreMap, hz: f64) -> Measured {
     let current = current_for(map, hz);
-    let (plot, stop) = reference(ng, current, 1.0 / hz);
+    let (plot, stop) = reference(ng, section, current, 1.0 / hz);
     ms20_lab::audio::validate_with_step(&plot, stop, 1.0 / hz / 2000.0)
         .expect("finite complete ngspice core");
     let t = plot.get("time").expect("time");
-    let y = plot.get("vco1_ramp").expect("ramp");
+    let y = plot.get(&ramp(section)).expect("ramp");
     let ngspice = mean_period(&falling(t, y, vco_prep::MID));
     // The last whole cycle's extremes and its 10 to 90 % rise.
     let c = falling(t, y, vco_prep::MID);
@@ -169,17 +183,26 @@ const RISE_CEILING_S: f64 = 1e-8;
 
 #[test]
 fn vco1_core_pitch_and_reset_match_ngspice_at_the_keyboards_cs() {
-    let Some(ng) = plugin_kit_spice::for_test("VCO 1 core against ngspice") else {
+    pitch_and_reset(Section::Vco1);
+}
+
+#[test]
+fn vco2_core_pitch_and_reset_match_ngspice_at_the_keyboards_cs() {
+    pitch_and_reset(Section::Vco2);
+}
+
+fn pitch_and_reset(section: Section) {
+    let Some(ng) = plugin_kit_spice::for_test("VCO core against ngspice") else {
         return;
     };
-    let map = map();
-    let net = Net::new(Section::Vco1, Build::REFERENCE_2026_11_06).expect("net");
+    let map = map(section);
+    let net = Net::new(section, Build::REFERENCE_2026_11_06).expect("net");
     let measured: Vec<Measured> = std::thread::scope(|s| {
-        let handles: Vec<_> = pitches()
+        let handles: Vec<_> = pitches(section)
             .into_iter()
             .map(|hz| {
                 let (ng, map) = (&ng, &map);
-                s.spawn(move || measure(ng, map, hz))
+                s.spawn(move || measure(ng, section, map, hz))
             })
             .collect();
         handles
@@ -225,7 +248,7 @@ fn vco1_core_pitch_and_reset_match_ngspice_at_the_keyboards_cs() {
             *w = w.max(f.abs());
         }
     }
-    eprintln!("worst: {worst:?}");
+    eprintln!("{}: worst {worst:?}", section.id());
 }
 
 /// Harmonic `n`'s amplitude over one period [a, a + period] of a piecewise-linear waveform
@@ -307,17 +330,26 @@ const ROLL_OFF_CEILING_DB: f64 = 3.0;
 
 #[test]
 fn vco1_core_harmonics_match_ngspice() {
-    let Some(ng) = plugin_kit_spice::for_test("VCO 1 core harmonics against ngspice") else {
+    harmonics(Section::Vco1);
+}
+
+#[test]
+fn vco2_core_harmonics_match_ngspice() {
+    harmonics(Section::Vco2);
+}
+
+fn harmonics(section: Section) {
+    let Some(ng) = plugin_kit_spice::for_test("VCO core harmonics against ngspice") else {
         return;
     };
-    let map = map();
+    let map = map(section);
     let rate = 48_000.0;
     let (mut flat, mut roll): (f64, f64) = (0.0, 0.0);
-    for hz in pitches() {
+    for hz in pitches(section) {
         let current = current_for(&map, hz);
-        let (plot, _) = reference(&ng, current, 1.0 / hz);
+        let (plot, _) = reference(&ng, section, current, 1.0 / hz);
         let t = plot.get("time").expect("time");
-        let y = plot.get("vco1_ramp").expect("ramp");
+        let y = plot.get(&ramp(section)).expect("ramp");
         let c = falling(t, y, vco_prep::MID);
         let period = mean_period(&c);
         let a = c[c.len() - 2];
@@ -341,7 +373,10 @@ fn vco1_core_harmonics_match_ngspice() {
         }
         eprintln!("{line}");
     }
-    eprintln!("harmonics below {FLAT_HZ} Hz within {flat:.4} dB; 16 to 20 kHz within {roll:.3} dB");
+    eprintln!(
+        "{}: harmonics below {FLAT_HZ} Hz within {flat:.4} dB; 16 to 20 kHz within {roll:.3} dB",
+        section.id()
+    );
     assert!(flat <= HARMONIC_CEILING_DB);
     assert!(roll <= ROLL_OFF_CEILING_DB);
 }
@@ -353,7 +388,7 @@ const ALIAS_CEILING_DB: f64 = -110.0;
 
 #[test]
 fn band_limited_core_aliases_stay_below_the_ca72s() {
-    let map = map();
+    let map = map(Section::Vco1);
     let rate = 48_000.0;
     let current = current_for(&map, 3954.0);
     let f = 1.0 / map.period(current);
