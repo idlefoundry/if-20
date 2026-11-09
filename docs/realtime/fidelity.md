@@ -167,3 +167,59 @@ and fine ngspice decks/logs/native vectors and the sampled candidate `hybrid.csv
 recorded rejection. The aggregate voltage miss is measured; it has not been isolated to
 one of the stated charge, commutation and latch approximations. No contour was voiced by
 ear and no acceptance tolerance was loosened.
+
+### HI: EG2 complete, events as logic (rt-eg2-hi-2)
+
+`hi::eg2_events::Envelope` is the complete EG2: the accepted contour and its switching
+events (`eg2-hi.md`, "Events as logic"). It is held to fresh ngspice 47 runs of the
+unchanged EG2 deck on omarchy (factory trims, drawing build) through the lab's runner:
+`ms20_lab::eg2_hi::run_with_step`, the D110 bench with steps of at most 1 us within 0.5 ms
+of every source and gate edge and, elsewhere, a maximum step of one host sample (20.8 us).
+At the original 100 us, linear interpolation of the reference alone moved C40 by up to
+about 3 mV where RELEASE 0 discharges it; with 1e-5 RELTOL and TRTOL 1 the reference's
+events moved by under 0.05 us. Events are matched one to one by type and each offset is
+gated alone at one 48 kHz sample; between events, segment starts are aligned by
+translation and the model's own samples are compared with the reference interpolated at
+them, one host sample excluded at each end. Interpolating the 48 kHz model across a 7 us,
+46 mV wiper step instead manufactures up to 1.6 mV; that native-grid figure is reported by
+the comparison, not gated. The unaligned difference is reported too.
+
+| Case (HOLD, ATTACK, DECAY, SUSTAIN, RELEASE from B: 0, 0, 0.175, 0.5, 0.215) | Events | Largest offset, us | VCA, mV | Reverse, mV | Unaligned VCA, reverse, mV |
+|---|---:|---:|---:|---:|---:|
+| Short B bench, notes 0.05-0.15 and 0.17-0.27 s | 12 | 1.403 | 0.388 | 0.362 | 1.341, 1.585 |
+| HOLD 0.5 | 6 | **36.717** | 0.388 | 0.273 | 1.216, 1.511 |
+| HOLD 1 | 6 | **291.142** | 0.388 | 0.273 | 1.216, 1.511 |
+| ATTACK 0.5 | 6 | **94.966** | 0.183 | 0.144 | 0.263, 43.834 |
+| ATTACK 1 | 6 | **88.160** | 0.153 | 0.118 | 0.245, 43.849 |
+| DECAY 0 | 12 | 1.397 | 0.551 | 0.642 | 1.299, 293.522 |
+| DECAY 0.5 | 6 | 1.406 | 0.391 | 0.277 | 1.342, 4.344 |
+| DECAY 1 | 6 | 1.406 | 0.391 | 0.277 | 1.342, 4.690 |
+| SUSTAIN 0 | 6 | 1.406 | 0.409 | 0.301 | 1.341, 1.244 |
+| SUSTAIN 1 | 12 | 1.401 | 0.419 | 0.371 | 1.339, 1.485 |
+| RELEASE 0 | 12 | 1.402 | 0.593 | 0.773 | 4.058, 4.246 |
+| RELEASE 0.5 | 12 | 1.827 | 0.388 | 0.277 | 1.348, 1.818 |
+| RELEASE 1 | 12 | 1.841 | 0.388 | 0.281 | 1.387, 9.619 |
+| All 0, three notes | 18 | 1.406 | 0.430 | 0.375 | 1.340, 1.243 |
+| All 0.5 | 6 | **95.849** | 0.109 | 0.144 | 0.130, 15.552 |
+| Fast retriggers, 1 ms every 4 ms | 20 | 0.175 | 0.001 | 0.036 | 0.001, 0.036 |
+| Short notes, 2 to 50 ms | 26 | 3.412 | 0.450 | 0.331 | 1.609, 28.376 |
+
+Every case is within 1 mV between events (largest 0.773 mV). Every event is within one
+sample except five slow threshold crossings (bold): C42 reaching the latch's fold at HOLD
+0.5 and 1, and C40 reaching Q21's threshold at ATTACK 0.5 and 1. They are 4.7 to 17.6
+parts per million of their elapsed times, far within the brief's 0.1 % for envelope times,
+but they **miss the one-sample event gate**; at ATTACK 1, 88 us is 24 uV of C40, below the
+contour's own accuracy. Large unaligned reverse figures are event offsets on fast steps.
+
+`one_microsecond_edge_bench_holds_every_event_to_a_sample_and_one_millivolt` and
+`control_matrix_against_ngspice` (`crates/ms20/tests/eg2_events.rs`) enforce these: the
+event count and sequence, each offset against one sample or its case's recorded ceiling,
+1 mV and the recorded ceilings over the matrix, at most six events per note, at most
+1,700 steps in any comparator window (first figure 1,492) and zero caps. They fail on
+short or non-finite vectors, a coarse grid in a window, and, with `REQUIRE_NGSPICE=1`, a
+missing tool.
+`notes_are_bounded_in_events_and_window_steps_without_ngspice` and
+`invalid_controls_and_inputs_fail_closed` need no ngspice. Reproduce with
+`REQUIRE_NGSPICE=1 cargo test -p ms20 --test eg2_events -- --nocapture`; set
+`MS20_EG2_EVENTS` to keep the decks and vectors. The development probe
+`eg2_events_probe` runs the model's simplifications (`Detail`) against stored benches.

@@ -172,3 +172,66 @@ normalisation or stretching of segment duration. The transition neighbourhood, o
 sample at either end, is excluded from the between-event voltage comparison and is
 covered by the separate event-time gate. The largest unaligned absolute-time voltage
 difference is also reported without gating, as the lead explicitly requested.
+
+## Events as logic (rt-eg2-hi-2)
+
+`hi/eg2_events.rs` replaces the hybrid's affine cells. The accepted contour (`RateTiming`)
+is kept and restarted at every gate change. Every value comes from `ms20-circuit` and the
+cards through `parts_with`; no part, trim or card is changed. Preparation (about 0.13 s, off
+the audio thread) builds the tables below; the running model allocates nothing.
+
+**Q22 and the trigger.** Q22's DC threshold (2.774644 V on the trigger, the collector at
+IC23.a's midpoint) comes from the trigger network solved through Q22's Gummel-Poon card,
+its base parameterised. The collector's Thevenin sources (15 V through R185; 80.72 mV
+through 21.2 ohm with Q22 on) come from the whole network's operating point at two C43
+loads: holding the base fixed gave 328 ohm, and 4.6 mV of error in C43. At the DC
+threshold alone (the *static* simplification) every trigger event is 3 to 4 us early,
+because Q22's collector-base charge, IC23.a's input and C43's pulse node slow the edge.
+So the edge is integrated once per trigger slope at preparation (nine slopes, 3e3 to 3e7
+V/s, BDF2 with charge, 1 mV local error); a run-time edge reads the collector's course
+from those tables (interpolated in log slope), finds its 7.5 V crossing and the pulse's
+threshold crossing on it, and marches C43 and C42 along it in 16 steps. The same edge
+integrated at run time is kept as the reference of this simplification. On the short B
+bench the prepared edge gives a largest event offset of 1.40 us, the integrated 1.51 us
+and the static 5.17 us; unaligned VCA differences are 1.34, 1.20 and 2.87 mV.
+
+**C43 (pulse memory).** Between edges 'ac' is an autonomous flow: C43 carries
+R191's and D28/R192's current, and the pulse node (IC23.f's 10 pF input behind D28, and
+D28's junction) moves with 'ac' and draws its charge through C43 too. Its time coordinate
+is tabulated (log distance from equilibrium, cubic Hermite in the remainder); an event's
+time is a difference of two table values and a voltage at a time one bracketed Newton root.
+Without the pulse node's charge 'ac' stands 7 mV high after a key press and the first
+pulse-governed reset is 2.9 us late; with it 'ac' follows ngspice to 0.1 mV.
+
+**The hold latch.** Its static branch H(fg) = (1 + r) fg - r T(T(fg)), r = R190/R188,
+from the tabulated CD4069 transfer, gives folds at 8.052404 V (set) and 6.947596 V
+(reset), and the pulse threshold 7.910535 V on 'ac' (IC23.f sinking R189's current through
+D29 at IC23.c's midpoint). C42's maps (per key state, latch state and, key down, three
+IC23.a gate levels) take the latch output on its static branch: the unbuffered inverters
+let it creep toward the other rail before the fold, which speeds C42's charge through R190
+and R188; at HOLD 1 the rail value put the release 24.5 ms late, the branch 0.29 ms. A
+fold's passage is slow: the flip comes after the crossing by a delay integrated at
+preparation from the latch's two input RCs (9.1 and 1.0 us) against C42's rate (2.06 ms at
+0.01 V/s to 19 us at 1e4 V/s); without it the short B bench's largest event offset is
+29.9 us. The output's course from 3 us before the crossing to 70 us after feeds the
+contour (15 piecewise-constant intervals) and C41; at RELEASE 0 the release channel is
+sensitive to its last half volt. A pulse-governed reset follows its quasi-static chain (pulse, IC23.f, D29,
+IC23.c, IC23.d) at points where a gate moves at most 0.5 V, laid out in time from C43's map.
+
+**Q21, C41 and IC23.e.** With Q21 off or saturated C41 has closed forms (through
+R184 + R200, or R200 to the collector, through IC23.e's clamped input first after a
+release). Around the attack's start and end a window integrates C41, Q21's base and
+collector and IC23.e's input (variable-step BDF2, a counted Newton, at most 5,000 steps).
+Q21's junction charge is needed: quasi-static, the attack ends 18.6 us early and misses by
+12.2 mV; as a switch at Q21's DC threshold, 150 us and 83.7 mV. IC23.e's input RC is
+needed for the event order at the attack's start. The attack gate's low level follows
+Q21's base through R182 (-5.7 to +1.3 mV over the attack); held at one value, the fastest
+attack drifts by 2.5 mV. The contour is restarted when the gate's change would move a
+conducting channel's current by 0.2 %, or C40 by 5 uV over a short step where the attack
+p-channel is the most sensitive channel. A quiet window lags the contour. The longest
+window took 1,492 steps (Q21's slow approach at ATTACK 1, about one a millisecond).
+
+**Measured against ngspice** (`fidelity.md`): every event within 3.42 us and every
+segment within 0.773 mV over sixteen cases; slow threshold crossings (HOLD and ATTACK at
+middle and maximum) land 37 to 291 us off, at most 18 parts per million of the elapsed
+time and below the contour's own accuracy (at ATTACK 1, 88 us is 24 uV of C40).

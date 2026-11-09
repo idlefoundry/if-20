@@ -361,3 +361,45 @@ the event-cell method at this slice. An integrated event-flow/time-coordinate ma
 crosses entire nonlinear transitions without walking every affine cell would need a
 separate derivation and measurement. Its fidelity is unproven. Raising the slice alone
 would still leave the measured worst-block and voltage misses.
+
+### Events as logic: the complete EG2 (rt-eg2-hi-2)
+
+`eg2_events_cost` times `hi::eg2_events::Envelope`, the complete EG2 (contour and events),
+on omarchy's Ryzen 7 7800X3D: release with `debug = 1`, nice 19, idle I/O priority, the
+exclusive timing lock (`scripts/realtime/bench_eg2_timing.sh` with
+`MS20_EG2_EXAMPLE=eg2_events_cost`), three independently prepared runs per case of 394
+blocks of 256 frames at 48 kHz, paced to block deadlines, one thread, no audio device.
+The patterns are the hybrid bench's (100 ms notes every 500 ms, or 1 ms notes every 4 ms;
+10 us source ramps) and an idle case without notes. Preparation (about 0.13 s) is outside
+the timed blocks. Every timed block allocated nothing and no solve capped.
+
+| Controls | Median mean, us/sample | Worst block, us (thread CPU) | Context switches in it |
+|---|---:|---:|---:|
+| Diagnostic B | 0.202008 | 1507.136 (1501.294) | 0 |
+| All minimum | 0.198027 | 961.277 (958.976) | 0 |
+| All middle | 0.155222 | 809.707 (808.127) | 0 |
+| All maximum | 0.153413 | 839.018 (835.287) | 0 |
+| Fast retriggers, B controls | **0.239276** | 174.739 (176.449) | 0 |
+| Idle, B controls | 0.081927 | 35.960 (38.190) | 0 |
+
+```text
+19:47:12 up 19 days, 23:54, 10 users,  load average: 3.19, 2.59, 3.32
+19:47:52 up 19 days, 23:55, 10 users,  load average: 1.94, 2.35, 3.21
+```
+
+The middle and maximum controls are at the 0.15 us target, B and minimum within the 0.2
+allowance; fast retriggers miss it by 20 %, all of it per-edge work (Q22's prepared edge
+and the latch's planning, about 15 us an edge). The worst block of every case is within
+the brief's 1.813 ms whole-voice limit, but B's (the attack's start: the pulse-governed
+reset's schedule, C41 following the decay gate and Q21 leaving saturation in about 780
+steps of 20 to 100 ns) uses 83 % of it. A second series run at 19:49 was discarded: other
+work raised the load from 6.61 to 16.32 and wall time ran far past thread CPU (8.6 ms
+against 40 us in one block); it is kept as `~/.cache/ms20-rt-eg2-hi-2/cost/paced-2.txt`.
+The runs are `eg2-hi-events-cost-2026-11-08.csv`; the raw log is
+`~/.cache/ms20-rt-eg2-hi-2/cost/paced-1.txt` on omarchy.
+
+By simplification, before the prepared edge: the run-time integrated Q22 edge cost 1.03
+us/sample with fast retriggers (about 43 implicit steps an edge); Q22 at its DC threshold
+0.217, at 5.17 us of event offset. Restarting the contour on every attack-gate change, or
+holding the window to its first step-size rule, cost 0.6 to 1.0 us/sample on the short B
+bench; the restart and lag rules above brought it to 0.2.
