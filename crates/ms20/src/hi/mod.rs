@@ -16,6 +16,7 @@ pub mod pitch;
 pub mod rev1;
 pub mod rt_net;
 pub mod total;
+pub mod trigger;
 pub mod up;
 pub mod vco_core;
 pub mod vco_expo;
