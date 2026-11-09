@@ -98,3 +98,24 @@ checks J9, J15 and J22. `cables_select_only_reachable_modules_and_noise_selector
 checks the plain voice, an isolated island, the sample-and-hold's transitive
 connections and the waveform selector. `cables_reject_two_plugs_in_a_jack_self_connections_and_excluded_phones`
 checks invalid cable lists.
+
+## Mechanical control-law assumptions
+
+Dial conversion reads the selected build's typed pot or rheostat taper. A uses
+A28's generic two-decade law, B is linear, and C is assumed reverse logarithmic:
+for dial fraction d, C(d) = 1 - A(1 - d). At mark 5 these give 1/11, 1/2 and
+10/11 respectively. The Japanese A/B/C convention is the interpretation used
+here, not proof of the original tracks' curves. TI's *Active Volume Control for
+Professional Audio* design guide, TIDU034 (December 2013), section
+“Potentiometer Characteristics”, describes C as reverse logarithmic:
+https://www.ti.com/lit/ug/tidu034/tidu034.pdf . The convention supplies the
+curve's direction; the two-decade curvature is our assumption. Revisit it by
+measuring each original track's resistance against angle or the ESP's cutoff
+against each dial mark. This is linked convention context, not cached evidence for an original track.
+
+ESP VR6 and VR5 keep C in their typed data. The builders already use the
+opposite track segment, `1 - panel.esp_low_cut` and `1 - panel.esp_high_cut`;
+conversion supplies C(d) once, without a second inversion. KLM-307's HP MG
+and later VCA VOLUME are B, independently of the other production switch.
+`electrical_with` and `ManualPatch::panel_for_build` select that build;
+`electrical` remains the drawing-build convenience entry point.
