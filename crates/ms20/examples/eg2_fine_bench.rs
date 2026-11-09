@@ -26,7 +26,14 @@ fn main() -> Result<(), String> {
         .collect::<Result<Vec<_>, String>>()?;
     let ng = plugin_kit_spice::Ngspice::find().map_err(|e| e.to_string())?;
     let work = std::path::PathBuf::from(&a[0]);
-    let (_, windows) = ms20_lab::eg2_hi::run(&ng, &panel, &notes, stop, &work)?;
+    let step = std::env::var("MS20_EG2_STEP")
+        .ok()
+        .map(|v| v.parse::<f64>().map_err(|e| e.to_string()))
+        .transpose()?
+        .unwrap_or(100e-6);
+    let options = std::env::var("MS20_EG2_OPTIONS").unwrap_or_default();
+    let (_, windows) =
+        ms20_lab::eg2_hi::run_with_options(&ng, &panel, &notes, stop, &work, step, &options)?;
     println!("{} fine windows in {}", windows.len(), work.display());
     Ok(())
 }

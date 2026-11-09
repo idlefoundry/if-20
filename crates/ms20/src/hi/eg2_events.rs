@@ -30,6 +30,8 @@ const NEWTON_CAP: usize = 40;
 pub const WINDOW_CAP: u32 = 5000;
 /// Collector current at which Q21 starts to matter to C41 (1 mV across R184).
 const I_ENTER: f64 = 10e-9;
+/// A pulse's set needs it this far above its threshold (V).
+const PULSE_MARGIN: f64 = 1e-3;
 /// IC23.e's input clamp (its protection diode at about 100 uA through R183).
 const CLAMP: f64 = -0.6;
 
@@ -79,6 +81,11 @@ pub struct Detail {
     /// The contour is restarted when the attack gate has moved by this fraction of the
     /// attack p-channel's remaining gate drive (its current then within twice that).
     pub restart: f64,
+    /// Q22's edge integrated (its junction charge against the trigger network); otherwise Q22
+    /// switches at its DC threshold on the trigger.
+    pub q22_edge: bool,
+    /// Q22's edge: BDF2 local-error tolerance (V).
+    pub edge_tolerance: f64,
     /// Print every window step (development only).
     pub trace: bool,
 }
@@ -93,6 +100,8 @@ impl Default for Detail {
             tolerance: [2e-3, 2e-3, 0.2, 2e-3],
             gate_step: 1.0,
             restart: 1e-3,
+            q22_edge: true,
+            edge_tolerance: 3e-2,
             trace: false,
         }
     }
@@ -222,7 +231,10 @@ struct Values {
     r183: f64,
     r184: f64,
     r200: f64,
+    r191: f64,
+    r192: f64,
     c41: f64,
+    c43: f64,
 }
 
 #[derive(Debug, Clone)]
@@ -325,7 +337,10 @@ impl Parts {
             r183: get("R183")?,
             r184: get("R184")?,
             r200: get("R200")?,
+            r191: get("R191")?,
+            r192: get("R192")?,
             c41: get("C41")?,
+            c43: get("C43")?,
         };
         Ok(Self {
             k,
@@ -626,7 +641,19 @@ struct Data {
     /// The latch's slow passage through each fold: delay after the static fold crossing,
     /// against log10 of C42's rate there (V/s), for setting [0] and resetting [1].
     fold_delay: [Vec<f64>; 2],
+    /// The hold and decay gates after such a flip, at the middles of `TAIL` intervals.
+    tail: [Vec<[[f64; TAIL_N]; 2]>; 2],
+    /// Q22's collector against its trigger voltage and base (DC, collector ascending).
+    q22_transfer: Vec<(f64, f64, f64)>,
+    /// The trigger network's values for Q22's edge.
+    net: Net,
+    /// A reset the pulse decides: the latch and decay gates against C43's 'ac' voltage as
+    /// the pulse decays through IC23.f, D29 and IC23.c (quasi-static), at points where
+    /// either gate moves by at most `CHAIN_STEP`; in time order (ac falling).
+    pulse_chain: Vec<(f64, f64, f64)>,
     pulse_lag: f64,
+    /// VR34, C42 and R190 + R188, for C42's flow through Q22's edge.
+    hold_parts: (f64, f64, f64),
     /// Gate rails fed to the contour.
     attack_high: f64,
     attack_low: f64,
@@ -642,6 +669,251 @@ struct Data {
 }
 
 const KEY_DOWN_GATE: [f64; 3] = [14.5, 14.75, 15.0];
+/// Around a fold-governed flip the latch output snaps (from 3 us before its half-rail
+/// crossing) and then relaxes toward its rail through its inputs' RC; the contour takes it
+/// piecewise constant over these intervals (s, from the crossing).
+const TAIL: [f64; 16] = [
+    -3e-6, -2e-6, -1e-6, -0.5e-6, 0.0, 0.5e-6, 1e-6, 2e-6, 4e-6, 7e-6, 10e-6, 15e-6, 20e-6, 30e-6,
+    45e-6, 70e-6,
+];
+const TAIL_N: usize = 15;
+/// The pulse-governed reset's schedule: at most this many points, gates at most this far
+/// apart (V).
+const CHAIN_N: usize = 96;
+const CHAIN_STEP: f64 = 0.5;
+
+/// A fold-governed flip's gates in time: crossing time, next interval, gates, whether it
+/// has started and whether C41 follows its decay gate continuously (in the window).
+#[derive(Debug, Clone, Copy)]
+struct Tail {
+    t0: f64,
+    next: usize,
+    g: [[f64; TAIL_N]; 2],
+    started: bool,
+    continuous: bool,
+}
+
+/// A pulse-governed reset in time: its points and the next one due.
+#[derive(Debug, Clone, Copy)]
+struct Transition {
+    n: usize,
+    next: usize,
+    t: [f64; CHAIN_N],
+    hl: [f64; CHAIN_N],
+    dg: [f64; CHAIN_N],
+}
+
+/// The trigger network around Q22 (R193 pull-up, D31 to the trigger, D27 and R187 to the
+/// base, R186, R185) with the diodes' junction charge.
+#[derive(Debug, Clone)]
+struct Net {
+    r193: f64,
+    r187: f64,
+    r186: f64,
+    r185: f64,
+    depletion: plugin_kit_circuit::dev::Depletion,
+    tt: f64,
+}
+
+/// Q22's edge: [pull-up, diode node, base, collector], C43's voltage held through it.
+#[derive(Debug, Clone, Copy)]
+struct Edge {
+    s: [f64; 4],
+    s_prev: [f64; 4],
+    q_prev: Option<([f64; 4], f64)>,
+    h: f64,
+    /// C43's voltage (collector less 'ac') and C42's, carried through the edge.
+    u: f64,
+    hold: f64,
+    steps: u32,
+}
+
+/// Solve a 4 by 4 system by Gaussian elimination with partial pivoting.
+fn solve4(mut m: [[f64; 4]; 4], mut rhs: [f64; 4]) -> Result<[f64; 4], String> {
+    for col in 0..4 {
+        let mut piv = col;
+        for row in col + 1..4 {
+            if m[row][col].abs() > m[piv][col].abs() {
+                piv = row;
+            }
+        }
+        m.swap(col, piv);
+        rhs.swap(col, piv);
+        if m[col][col] == 0.0 || !m[col][col].is_finite() {
+            return Err("singular EG2 Jacobian".into());
+        }
+        for row in col + 1..4 {
+            let f = m[row][col] / m[col][col];
+            for i in col..4 {
+                m[row][i] -= f * m[col][i];
+            }
+            rhs[row] -= f * rhs[col];
+        }
+    }
+    let mut dx = [0.0; 4];
+    for row in (0..4).rev() {
+        let mut v = rhs[row];
+        for i in row + 1..4 {
+            v -= m[row][i] * dx[i];
+        }
+        dx[row] = v / m[row][row];
+    }
+    if !dx.iter().all(|v| v.is_finite()) {
+        return Err("non-finite EG2 Newton step".into());
+    }
+    Ok(dx)
+}
+
+/// A signal diode's charge, capacitance, current and conductance at `v`.
+fn diode_q(d: &Data, v: f64) -> (f64, f64, f64, f64) {
+    let (q, cj) = d.net.depletion.qc(v);
+    let (i, g) = d.p.diode.ideal(v);
+    (q + d.net.tt * i, cj + d.net.tt * g, i, g)
+}
+
+/// Q22's edge charges at a state and trigger voltage, with Q22's outputs and Jacobian.
+fn edge_charges(d: &Data, s: &[f64; 4], trig: f64) -> ([f64; 4], [f64; 4], [f64; 8]) {
+    let (q31, ..) = diode_q(d, s[0] - trig);
+    let (q27, ..) = diode_q(d, s[0] - s[1]);
+    let mut o = [0.0; 4];
+    let mut j = [0.0; 8];
+    d.p.q.eval(&[s[2], s[2] - s[3]], &mut o, &mut j);
+    ([q31 + q27, -q27, o[2] + o[3], -o[3] + d.p.cin * s[3]], o, j)
+}
+
+/// One implicit step of Q22's edge over `h` to a trigger of `trig`; `prev` is the trigger
+/// at the step's start. `dc` drops the charges (an operating point).
+#[allow(clippy::too_many_arguments)]
+fn edge_step(
+    d: &Data,
+    e: &Edge,
+    h: f64,
+    prev: f64,
+    trig: f64,
+    dc: bool,
+    c: &mut Counters,
+) -> Result<[f64; 4], String> {
+    let n = &d.net;
+    let vp = d.p.vp;
+    let q_now = edge_charges(d, &e.s, prev).0;
+    let (a0, a1, a2, q_old) = match e.q_prev {
+        Some((q_old, h_old)) if h_old > 0.0 && !dc => {
+            let w = h / h_old;
+            (
+                (1.0 + 2.0 * w) / (1.0 + w),
+                -(1.0 + w),
+                w * w / (1.0 + w),
+                q_old,
+            )
+        }
+        _ => (1.0, -1.0, 0.0, [0.0; 4]),
+    };
+    let dt = if dc { 0.0 } else { a0 / h };
+    let mut s = e.s;
+    if let (Some((_, h_old)), false) = (e.q_prev, dc) {
+        let w = h / h_old;
+        for i in 0..4 {
+            s[i] += (e.s[i] - e.s_prev[i]) * w;
+        }
+    }
+    let vt = plugin_kit_circuit::dev::vt();
+    let crit_q = vt * libm::log(vt / (std::f64::consts::SQRT_2 * 1e-14));
+    let nvt = d.p.diode.nvt;
+    let crit_d = nvt * libm::log(nvt / (std::f64::consts::SQRT_2 * d.p.diode.is));
+    for it in 0..NEWTON_CAP {
+        c.newton_iterations += 1;
+        let (q, o, j) = edge_charges(d, &s, trig);
+        let (_, c31, i31, g31) = diode_q(d, s[0] - trig);
+        let (_, c27, i27, g27) = diode_q(d, s[0] - s[1]);
+        let (ac_i, ac_g) =
+            d.p.diode
+                .with_series(s[3] - e.u, d.p.k.r192, c)
+                .map(|(i, g)| (i + (s[3] - e.u) / d.p.k.r191, g + 1.0 / d.p.k.r191))?;
+        let rate = |i: usize| {
+            if dc {
+                0.0
+            } else {
+                (q[i] * a0 + q_now[i] * a1 + q_old[i] * a2) / h
+            }
+        };
+        let r = [
+            rate(0) + (s[0] - vp) / n.r193 + i31 + i27,
+            rate(1) - i27 + (s[1] - s[2]) / n.r187,
+            rate(2) + (s[2] - s[1]) / n.r187 + s[2] / n.r186 + o[1],
+            rate(3) + (s[3] - vp) / n.r185 + o[0] + ac_i,
+        ];
+        let m = [
+            [
+                dt * (c31 + c27) + 1.0 / n.r193 + g31 + g27,
+                -dt * c27 - g27,
+                0.0,
+                0.0,
+            ],
+            [
+                -dt * c27 - g27,
+                dt * c27 + g27 + 1.0 / n.r187,
+                -1.0 / n.r187,
+                0.0,
+            ],
+            [
+                0.0,
+                -1.0 / n.r187,
+                dt * (j[4] + j[5] + j[7]) + 1.0 / n.r187 + 1.0 / n.r186 + j[2] + j[3],
+                -dt * (j[5] + j[7]) - j[3],
+            ],
+            [
+                0.0,
+                0.0,
+                -dt * j[7] + j[0] + j[1],
+                dt * (j[7] + d.p.cin) + 1.0 / n.r185 - j[1] + ac_g,
+            ],
+        ];
+        let dx = solve4(m, r.map(|v| -v))?;
+        let old = s;
+        for i in 0..4 {
+            s[i] += dx[i].clamp(-2.0, 2.0);
+        }
+        // Junction limiting as SPICE's on D31, D27 and Q22's two junctions.
+        let v31 = plugin_kit_circuit::run::pnjlim(s[0] - trig, old[0] - trig, nvt, crit_d).0;
+        s[0] = trig + v31;
+        let v27 = plugin_kit_circuit::run::pnjlim(s[0] - s[1], old[0] - old[1], nvt, crit_d).0;
+        s[1] = s[0] - v27;
+        let vbe = plugin_kit_circuit::run::pnjlim(s[2], old[2], vt, crit_q).0;
+        let vbc = plugin_kit_circuit::run::pnjlim(s[2] - s[3], old[2] - old[3], vt, crit_q).0;
+        s[2] = vbe;
+        s[3] = vbe - vbc;
+        if it > 0 && dx.iter().all(|v| v.abs() < 1e-7) {
+            return Ok(s);
+        }
+    }
+    c.capped += 1;
+    Err("EG2 Q22 edge Newton stopped at its cap".into())
+}
+
+/// An IC23 gate's unloaded transfer, tabulated at 1 mV (linear interpolation).
+#[derive(Debug, Clone)]
+struct Transfer {
+    vp: f64,
+    y: Vec<f64>,
+}
+
+impl Transfer {
+    const N: usize = 15_000;
+    fn new(p: &Parts, c: &mut Counters) -> Result<Self, String> {
+        Ok(Self {
+            vp: p.vp,
+            y: (0..=Self::N)
+                .map(|k| p.transfer(p.vp * k as f64 / Self::N as f64, c))
+                .collect::<Result<_, _>>()?,
+        })
+    }
+    fn at(&self, x: f64) -> f64 {
+        let n = Self::N as f64;
+        let u = (x / self.vp * n).clamp(0.0, n - 1e-9);
+        let k = u as usize;
+        self.y[k] + (self.y[k + 1] - self.y[k]) * (u - k as f64)
+    }
+}
 
 impl Data {
     fn new(p: Parts, detail: Detail) -> Result<Self, String> {
@@ -777,10 +1049,26 @@ impl Data {
         };
         let (fg_rise, hold_rise) = golden(kmax, 1.0, &mut c)?;
         let (fg_fall, hold_fall) = golden(kmin, -1.0, &mut c)?;
+        // --- The transfer tabulated at 1 mV (linear interpolation) for the latch's dynamics.
+        let transfer = Transfer::new(&p, &mut c)?;
+        let tt = |x: f64| transfer.at(transfer.at(x));
+        // The latch output on its static branch at a given C42 voltage: the unbuffered
+        // inverters let it creep toward the other rail before the fold.
+        let k1 = r188 / (r190 + r188);
+        let hl_of = |h: f64, high: bool, c: &mut Counters| -> Result<f64, String> {
+            let (lo, hi) = if high { (fg_fall, vp) } else { (0.0, fg_rise) };
+            let f = |fg: f64| (1.0 + r) * fg - r * tt(fg) - h;
+            if f(lo) * f(hi) > 0.0 {
+                return Ok(tt(if f(lo).abs() < f(hi).abs() { lo } else { hi }));
+            }
+            Ok(tt(root(c, lo, hi, f, 1e-12)?))
+        };
+        let _ = k1;
         // --- C42: discharged by IC23.a's channels through VR34 and D30, loaded by R190 and
         // R188 to the latch output.
         let (vr34, c42) = (p.v("VR34"), p.v("C42"));
-        let hold_rate = |h: f64, gate: f64, hl: f64, c: &mut Counters| -> Result<f64, String> {
+        let hold_rate = |h: f64, gate: f64, high: bool, c: &mut Counters| -> Result<f64, String> {
+            let hl = hl_of(h, high, c)?;
             let channel = |hc: f64| {
                 let (n, _, _) = p.nch(gate, hc);
                 let (pp, _, _) = p.pch(vp - gate, vp - hc);
@@ -804,32 +1092,120 @@ impl Data {
             c.capped += inner.capped;
             Ok(-(channel(hc) + (h - hl) / (r190 + r188)) / c42)
         };
-        let hold_map = |gate: f64, hl: f64, c: &mut Counters| {
-            TimeMap::new(17.0, |h, c| hold_rate(h, gate, hl, c), -1.0, vp + 1.0, c)
+        let hold_map = |gate: f64, high: bool, c: &mut Counters| {
+            TimeMap::new(17.0, |h, c| hold_rate(h, gate, high, c), -1.0, vp + 1.0, c)
         };
-        let latch_hl = [0.0, vp];
         let mut down = Vec::new();
         for gate in KEY_DOWN_GATE {
             down.push([
-                hold_map(gate, latch_hl[0], &mut c)?,
-                hold_map(gate, latch_hl[1], &mut c)?,
+                hold_map(gate, false, &mut c)?,
+                hold_map(gate, true, &mut c)?,
             ]);
         }
         let hold_down: [[TimeMap; 2]; 3] = down.try_into().map_err(|_| "hold maps")?;
         let gate_up = collector[1].0;
         let hold_up = [
-            hold_map(gate_up, latch_hl[0], &mut c)?,
-            hold_map(gate_up, latch_hl[1], &mut c)?,
+            hold_map(gate_up, false, &mut c)?,
+            hold_map(gate_up, true, &mut c)?,
         ];
         let latch_lag = (r190 * r188 / (r190 + r188) + p.rprot) * p.cin;
-        let fold_delay = Self::fold_delays(
+        let (fold_delay, tail) = Self::fold_delays(
             &p,
+            &transfer,
             (fg_rise, hold_rise),
             (fg_fall, hold_fall),
             sg_mid,
             &mut c,
         )?;
-        let pulse_lag = (p.v("R189") + p.rprot) * p.cin;
+        // Q22's DC transfer, collector against trigger, for edges located on the ramp.
+        let mut q22_transfer = Vec::new();
+        for k in 0..=800 {
+            let b = 0.9 * k as f64 / 800.0;
+            q22_transfer.push((q22(b, 0.0, &mut c)?.0, trigger_of(b, &mut c)?, b));
+        }
+        q22_transfer.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let d = **devices::DIODES
+            .iter()
+            .find(|d| d.name == "D1S1555")
+            .ok_or("missing D1S1555 card")?;
+        // ngspice's defaults for the card's unset grading: VJ 1 V, M 0.5.
+        let net = Net {
+            r193: p.v("R193"),
+            r187: p.v("R187"),
+            r186: p.v("R186"),
+            r185: p.v("R185"),
+            depletion: plugin_kit_circuit::dev::Depletion::new(d.cjo, 1.0, 0.5),
+            tt: d.tt,
+        };
+        // While D29 conducts, IC23.c's input follows its clamp (the diode's low impedance),
+        // so the pulse-governed reset has no input-RC lag.
+        let pulse_lag = 0.0;
+        let hold_parts = (vr34, c42, r190 + r188);
+        // --- The pulse-governed reset as a chain of quasi-static gates. C42 is taken as
+        // discharged (IC23.b's output at its rail through the R190/R188 divider).
+        let pulse_chain = {
+            let r189 = p.v("R189");
+            let fd_of = |hl: f64| transfer.at(hl * r190 / (r190 + r188));
+            let mut dense = Vec::new();
+            let n = 4000;
+            for k in 0..=n {
+                let pulse = 10.0 - 4.0 * k as f64 / n as f64;
+                let mut inner = Counters::default();
+                let f = |sg: f64, c: &mut Counters| -> Result<f64, String> {
+                    let i29 = (fd_of(transfer.at(sg)) - sg) / r189;
+                    let y = p.inverter(pulse, 0.0, 1e15, -i29, 0.5 * vp, c)?.0;
+                    Ok(sg - p.diode.drop(i29) - y)
+                };
+                let (lo, hi) = (0.0, vp);
+                let sg = if f(lo, &mut inner)? * f(hi, &mut inner)? > 0.0 {
+                    hi
+                } else {
+                    let mut err = None;
+                    let x = root(
+                        &mut c,
+                        lo,
+                        hi,
+                        |sg| {
+                            f(sg, &mut inner).unwrap_or_else(|e| {
+                                err = Some(e);
+                                f64::NAN
+                            })
+                        },
+                        1e-10,
+                    )?;
+                    if let Some(e) = err {
+                        return Err(e);
+                    }
+                    x
+                };
+                c.capped += inner.capped;
+                let hl = transfer.at(sg);
+                let ac = pulse + p.diode.drop(pulse / p.v("R192"));
+                dense.push((ac, hl, transfer.at(hl)));
+            }
+            // From the hold gate's first move to the decay gate's arrival at its rail.
+            let first = dense
+                .iter()
+                .position(|x| x.1 < vp - 0.02)
+                .ok_or("pulse chain never moves")?;
+            let last = dense
+                .iter()
+                .rposition(|x| x.2 < vp - 0.02 || x.1 > 0.02)
+                .ok_or("pulse chain never settles")?
+                + 1;
+            let mut chain = vec![dense[first.saturating_sub(1)]];
+            for x in &dense[first..=last.min(dense.len() - 1)] {
+                let l = chain[chain.len() - 1];
+                if (x.1 - l.1).abs() >= CHAIN_STEP || (x.2 - l.2).abs() >= CHAIN_STEP {
+                    chain.push(*x);
+                }
+            }
+            chain.push(dense[last.min(dense.len() - 1)]);
+            if chain.len() > CHAIN_N {
+                return Err("pulse chain longer than its schedule".into());
+            }
+            chain
+        };
         // --- The attack gate's rails with Q21's base as its R182 load.
         let attack_high = p.inverter(0.0, 0.7, p.v("R182"), 0.0, vp, &mut c)?.0;
         let attack_low = p.inverter(vp, -0.6, p.v("R182"), 0.0, 0.0, &mut c)?.0;
@@ -883,7 +1259,12 @@ impl Data {
             hold_fall,
             latch_lag,
             fold_delay,
+            tail,
+            q22_transfer,
+            net,
+            pulse_chain,
             pulse_lag,
+            hold_parts,
             attack_high,
             attack_low,
             attack_off,
@@ -901,32 +1282,26 @@ impl Data {
     /// two inputs lag through their RC (first gate: R190, R188 and the protection resistor
     /// into Cin; second gate: R189 and the protection resistor into Cin); both inverters
     /// are their static transfer. Integrated once at preparation (RK4).
+    #[allow(clippy::type_complexity)]
     fn fold_delays(
         p: &Parts,
+        transfer: &Transfer,
         rise: (f64, f64),
         fall: (f64, f64),
         sg_mid: f64,
         c: &mut Counters,
-    ) -> Result<[Vec<f64>; 2], String> {
+    ) -> Result<([Vec<f64>; 2], [Vec<[[f64; TAIL_N]; 2]>; 2]), String> {
         let vp = p.vp;
         let (r190, r188) = (p.v("R190"), p.v("R188"));
         let tau1 = (r190 * r188 / (r190 + r188) + p.rprot) * p.cin;
         let tau2 = (p.v("R189") + p.rprot) * p.cin;
         let (k1, k2) = (r188 / (r190 + r188), r190 / (r190 + r188));
-        // The transfer, tabulated at 1 mV with linear interpolation.
-        let n = 15_000usize;
-        let table: Vec<f64> = (0..=n)
-            .map(|k| p.transfer(vp * k as f64 / n as f64, c))
-            .collect::<Result<_, _>>()?;
-        let t = |x: f64| {
-            let u = (x / vp * n as f64).clamp(0.0, n as f64 - 1e-9);
-            let k = u as usize;
-            table[k] + (table[k + 1] - table[k]) * (u - k as f64)
-        };
+        let t = |x: f64| transfer.at(x);
         let r = r190 / r188;
         let branch = |fg: f64| (1.0 + r) * fg - r * t(t(fg));
         let (lo, hi, steps) = Self::FOLD_RATES;
         let mut out = [Vec::new(), Vec::new()];
+        let mut tails = [Vec::new(), Vec::new()];
         for (kind, ((fg_fold, fold), sign)) in [(rise, 1.0), (fall, -1.0)].into_iter().enumerate() {
             for i in 0..steps {
                 let rate = libm::pow(10.0, lo + (hi - lo) * i as f64 / (steps - 1) as f64);
@@ -941,32 +1316,88 @@ impl Data {
                     |fg| branch(fg) - h0,
                     1e-12,
                 )?;
-                let (mut fg, mut sg, mut time) = (fg0, t(fg0), t0);
                 let f = |time: f64, fg: f64, sg: f64| {
                     let h = fold + sign * rate * time;
                     ((k1 * h + k2 * t(sg) - fg) / tau1, (t(fg) - sg) / tau2)
                 };
-                let mut found = None;
-                for _ in 0..2_000_000 {
-                    let h = (0.02 * time.abs()).clamp(0.05e-6, 1.5e-6);
-                    let (a1, b1) = f(time, fg, sg);
-                    let (a2, b2) = f(time + 0.5 * h, fg + 0.5 * h * a1, sg + 0.5 * h * b1);
-                    let (a3, b3) = f(time + 0.5 * h, fg + 0.5 * h * a2, sg + 0.5 * h * b2);
-                    let (a4, b4) = f(time + h, fg + h * a3, sg + h * b3);
-                    let sg1 = sg + h / 6.0 * (b1 + 2.0 * b2 + 2.0 * b3 + b4);
-                    fg += h / 6.0 * (a1 + 2.0 * a2 + 2.0 * a3 + a4);
-                    if (sg - sg_mid) * (sg1 - sg_mid) <= 0.0 && sg1 != sg {
-                        found = Some(time + h * (sg_mid - sg) / (sg1 - sg));
-                        break;
+                // Pass one finds the crossing; pass two records the gates around it.
+                let run = |record: Option<f64>| {
+                    let (mut fg, mut sg, mut time) = (fg0, t(fg0), t0);
+                    let mut found: Option<f64> = None;
+                    let mut tail = [[0.0; TAIL_N]; 2];
+                    let mut next = 0;
+                    for _ in 0..4_000_000 {
+                        let near = record.is_some_and(|at| time > at + TAIL[0] - 2e-6);
+                        let h = if near || found.is_some() {
+                            0.02e-6
+                        } else {
+                            (0.02 * time.abs()).clamp(0.05e-6, 1.5e-6)
+                        };
+                        let (a1, b1) = f(time, fg, sg);
+                        let (a2, b2) = f(time + 0.5 * h, fg + 0.5 * h * a1, sg + 0.5 * h * b1);
+                        let (a3, b3) = f(time + 0.5 * h, fg + 0.5 * h * a2, sg + 0.5 * h * b2);
+                        let (a4, b4) = f(time + h, fg + h * a3, sg + h * b3);
+                        let sg1 = sg + h / 6.0 * (b1 + 2.0 * b2 + 2.0 * b3 + b4);
+                        fg += h / 6.0 * (a1 + 2.0 * a2 + 2.0 * a3 + a4);
+                        if found.is_none() && (sg - sg_mid) * (sg1 - sg_mid) <= 0.0 && sg1 != sg {
+                            found = Some(time + h * (sg_mid - sg) / (sg1 - sg));
+                            if record.is_none() {
+                                break;
+                            }
+                        }
+                        sg = sg1;
+                        time += h;
+                        if let Some(at) = record {
+                            while next < TAIL_N && time - at >= 0.5 * (TAIL[next] + TAIL[next + 1])
+                            {
+                                tail[0][next] = t(sg);
+                                tail[1][next] = t(t(sg));
+                                next += 1;
+                            }
+                            if next == TAIL_N {
+                                break;
+                            }
+                        }
                     }
-                    sg = sg1;
-                    time += h;
+                    (found, tail, next == TAIL_N)
+                };
+                let (found, ..) = run(None);
+                let at = found.ok_or("EG2 latch never passes its fold")?;
+                let (_, tail, complete) = run(Some(at));
+                if !complete {
+                    return Err("EG2 latch tail incomplete".into());
                 }
                 c.root_iterations += 1;
-                out[kind].push(found.ok_or("EG2 latch never passes its fold")?);
+                out[kind].push(at);
+                tails[kind].push(tail);
             }
         }
-        Ok(out)
+        Ok((out, tails))
+    }
+
+    /// The tail after a fold-governed flip at C42's rate (interpolated in log rate).
+    fn tail(&self, kind: usize, rate: f64) -> [[f64; TAIL_N]; 2] {
+        let (lo, hi, steps) = Self::FOLD_RATES;
+        let u = ((libm::log10(rate.abs().max(1e-30)) - lo) / (hi - lo) * (steps - 1) as f64)
+            .clamp(0.0, (steps - 1) as f64 - 1e-9);
+        let k = u as usize;
+        let w = u - k as f64;
+        let (a, b) = (&self.tail[kind][k], &self.tail[kind][k + 1]);
+        let mut out = [[0.0; TAIL_N]; 2];
+        for g in 0..2 {
+            for i in 0..TAIL_N {
+                out[g][i] = a[g][i] + w * (b[g][i] - a[g][i]);
+            }
+        }
+        out
+    }
+
+    /// The trigger voltage at which Q22's collector (DC) has the value `col`.
+    fn trigger_at_collector(&self, col: f64) -> f64 {
+        let t = &self.q22_transfer;
+        let k = t.partition_point(|x| x.0 < col).clamp(1, t.len() - 1);
+        let ((c0, v0, _), (c1, v1, _)) = (t[k - 1], t[k]);
+        v0 + (v1 - v0) * (col - c0) / (c1 - c0)
     }
 
     /// The fold delay at C42's rate `rate` (V/s, magnitude).
@@ -979,10 +1410,35 @@ impl Data {
         t[k] + (t[k + 1] - t[k]) * (u - k as f64)
     }
 
+    /// C42's rate with IC23.a's gate at `gate` and the latch output at `hl` (Q22's edge):
+    /// Newton on IC23.a's output through VR34 and D30, counted and capped.
+    fn hold_flow(&self, h: f64, gate: f64, hl: f64, c: &mut Counters) -> Result<f64, String> {
+        let (vr34, c42, load) = self.hold_parts;
+        let p = &self.p;
+        let mut hc = h;
+        for _ in 0..NEWTON_CAP {
+            c.newton_iterations += 1;
+            let (n, _, gn) = p.nch(gate, hc);
+            let (pp, _, gp) = p.pch(p.vp - gate, p.vp - hc);
+            let (i30, g30) = p.diode.with_series(h - hc, 0.0, c)?;
+            let f = (h - hc) / vr34 + i30 - (n - pp);
+            let df = -1.0 / vr34 - g30 - (gn + gp);
+            let step = f / df;
+            hc -= step.clamp(-1.0, 1.0);
+            if step.abs() < 1e-12 * (1.0 + hc.abs()) {
+                let (n, _, _) = p.nch(gate, hc);
+                let (pp, _, _) = p.pch(p.vp - gate, p.vp - hc);
+                return Ok(-((n - pp) + (h - hl) / load) / c42);
+            }
+        }
+        c.capped += 1;
+        Err("EG2 hold flow solve stopped at its cap".into())
+    }
+
     fn collector_level(&self, q22_on: bool, ac: f64, c: &mut Counters) -> Result<f64, String> {
         let (vt, rt) = self.collector[usize::from(q22_on)];
-        let (i, _) = self.p.diode.with_series(ac, self.p.v("R192"), c)?;
-        Ok(vt - rt * (ac / self.p.v("R191") + i))
+        let (i, _) = self.p.diode.with_series(ac, self.p.k.r192, c)?;
+        Ok(vt - rt * (ac / self.p.k.r191 + i))
     }
 }
 
@@ -1033,6 +1489,14 @@ pub struct Envelope {
     hold_t: f64,
     /// Next latch flip, its time and kind.
     pending: Option<f64>,
+    /// The pending flip's C42 rate if a fold decides it (for its tail).
+    pending_rate: Option<f64>,
+    /// The latch output's tail after a fold-governed flip: start, next interval, gates.
+    tail: Option<Tail>,
+    /// Q22's edge while the trigger crosses its band.
+    edge: Option<Edge>,
+    /// A pulse-governed reset under way.
+    transition: Option<Transition>,
     comp: Comparator,
     dg: f64,
     pub counters: Counters,
@@ -1088,6 +1552,10 @@ impl Envelope {
             hold,
             hold_t: 0.0,
             pending: None,
+            pending_rate: None,
+            tail: None,
+            edge: None,
+            transition: None,
             comp,
             dg: 0.0,
             counters: Counters::default(),
@@ -1096,6 +1564,12 @@ impl Envelope {
         m.settle_comparator()?;
         m.plan_latch()?;
         Ok(m)
+    }
+
+    /// C42's and C43's 'ac' voltages now (development probes).
+    pub fn memory_now(&mut self) -> Result<(f64, f64), String> {
+        let t = self.time;
+        Ok((self.hold_at(t)?, self.ac_at(t)?))
     }
 
     /// The gate voltages the contour last took (attack, decay, hold).
@@ -1227,19 +1701,44 @@ impl Envelope {
 
     /// The next latch flip from the present anchors.
     fn plan_latch(&mut self) -> Result<(), String> {
+        self.plan_flip()?;
+        // A fold-governed flip's gates start 3 us before its crossing.
+        if self.tail.is_none_or(|t| !t.started) {
+            self.tail = match (self.pending, self.pending_rate) {
+                (Some(t0), Some(rate)) if self.d.detail.latch_lag => Some(Tail {
+                    t0,
+                    next: 0,
+                    g: self.d.tail(usize::from(self.latch), rate),
+                    started: false,
+                    continuous: false,
+                }),
+                _ => None,
+            };
+        }
+        Ok(())
+    }
+
+    fn plan_flip(&mut self) -> Result<(), String> {
+        self.pending_rate = None;
+        let edge = self.edge.is_some();
         self.pending = if self.latch {
-            // Reset needs the pulse released and C42 below the falling fold.
-            let pulse = if self.ac > self.d.ac_threshold {
+            // Reset needs the pulse released and C42 below the falling fold. While Q22's
+            // edge runs, it decides the pulse's crossing.
+            let pulse = if edge && self.ac > self.d.ac_threshold {
+                None
+            } else if self.ac > self.d.ac_threshold {
                 let map = &self.d.ac[usize::from(self.q22_on)];
                 map.time(self.ac, self.d.ac_threshold)?
                     .map(|dt| self.ac_t + dt + self.d.pulse_lag)
             } else {
                 Some(self.ac_t)
             };
+            let mut rate = None;
             let hold = if self.hold > self.d.hold_fall {
                 match self.hold_time_to(self.d.hold_fall)? {
                     Some(dt) => {
                         let at = self.hold_t + dt;
+                        rate = Some(self.hold_rate(self.d.hold_fall, at)?);
                         Some(at + self.fold_lag(self.d.hold_fall, at)?)
                     }
                     None => None,
@@ -1248,15 +1747,27 @@ impl Envelope {
                 Some(self.hold_t)
             };
             match (pulse, hold) {
-                (Some(a), Some(b)) => Some(a.max(b)),
+                (Some(a), Some(b)) => {
+                    if b > a {
+                        self.pending_rate = rate;
+                    } else if !self.q22_on && !edge && self.ac > self.d.ac_threshold {
+                        self.schedule_transition()?;
+                    }
+                    Some(a.max(b))
+                }
                 _ => None,
             }
-        } else if self.ac > self.d.ac_threshold {
+        } else if self.ac > self.d.ac_threshold + PULSE_MARGIN && !edge {
+            // A pulse sets the latch only by rising through its threshold (a trigger-on
+            // edge); a margin keeps a reset's own crossing from setting it again.
             Some(self.ac_t + self.d.pulse_lag)
+        } else if self.ac > self.d.ac_threshold + PULSE_MARGIN {
+            None
         } else if self.hold < self.d.hold_rise {
             match self.hold_time_to(self.d.hold_rise)? {
                 Some(dt) => {
                     let at = self.hold_t + dt;
+                    self.pending_rate = Some(self.hold_rate(self.d.hold_rise, at)?);
                     Some(at + self.fold_lag(self.d.hold_rise, at)?)
                 }
                 None => None,
@@ -1267,14 +1778,121 @@ impl Envelope {
         Ok(())
     }
 
+    /// Lay out a pulse-governed reset in time from C43's time map (no roots: each point's
+    /// time is a difference of two table values).
+    fn schedule_transition(&mut self) -> Result<(), String> {
+        if self.transition.is_some() || !self.d.detail.latch_lag {
+            return Ok(());
+        }
+        let map = &self.d.ac[0];
+        let mut tr = Transition {
+            n: 0,
+            next: 0,
+            t: [0.0; CHAIN_N],
+            hl: [0.0; CHAIN_N],
+            dg: [0.0; CHAIN_N],
+        };
+        for &(ac, hl, dg) in &self.d.pulse_chain {
+            let at = match map.time(self.ac, ac)? {
+                Some(dt) => self.ac_t + dt + self.d.pulse_lag,
+                // Already passed: the gates start where they stand.
+                None => self.ac_t,
+            };
+            tr.t[tr.n] = at.max(self.time);
+            tr.hl[tr.n] = hl;
+            tr.dg[tr.n] = dg;
+            tr.n += 1;
+        }
+        self.transition = Some(tr);
+        Ok(())
+    }
+
+    /// A fold-governed flip's gates begin to move: C41 follows the decay gate in the
+    /// window unless the flip is a release with the attack gate already high (no gate can
+    /// move then; C41 takes the closed-form kick at the crossing).
+    fn start_tail(&mut self) -> Result<(), String> {
+        let continuous =
+            self.d.detail.comparator_window && !(!self.latch && self.comp.mode == Mode::Saturated);
+        if continuous {
+            self.comparator_to(self.time)?;
+            if self.comp.mode == Mode::Window && self.comp.t < self.time {
+                self.catch_up()?;
+            }
+            self.comp.q_prev = None;
+            self.comp.h = 0.0;
+            self.open_window(self.time);
+        }
+        if let Some(t) = &mut self.tail {
+            t.started = true;
+            t.continuous = continuous;
+        }
+        Ok(())
+    }
+
+    /// The decay gate at `t`: a pulse-governed reset's schedule, or a fold-governed
+    /// flip's (through its interval middles), linear in time; otherwise its rail.
+    fn dg_at(&self, t: f64) -> f64 {
+        if let Some(tail) = &self.tail
+            && tail.continuous
+            && t > tail.t0 + TAIL[0]
+        {
+            let mid = |i: usize| tail.t0 + 0.5 * (TAIL[i] + TAIL[i + 1]);
+            if t <= mid(0) {
+                let w = (t - tail.t0 - TAIL[0]) / (mid(0) - tail.t0 - TAIL[0]);
+                return self.dg + w * (tail.g[1][0] - self.dg);
+            }
+            let k = (1..TAIL_N).find(|&i| t <= mid(i)).unwrap_or(TAIL_N);
+            if k == TAIL_N {
+                return tail.g[1][TAIL_N - 1];
+            }
+            let w = (t - mid(k - 1)) / (mid(k) - mid(k - 1));
+            return tail.g[1][k - 1] + w * (tail.g[1][k] - tail.g[1][k - 1]);
+        }
+        if let Some(tr) = &self.transition {
+            let n = tr.n;
+            if t <= tr.t[0] {
+                return self.dg;
+            }
+            if t >= tr.t[n - 1] {
+                return tr.dg[n - 1];
+            }
+            let k = tr.t[..n].partition_point(|x| *x <= t).clamp(1, n - 1);
+            let (t0, t1) = (tr.t[k - 1], tr.t[k]);
+            let w = if t1 > t0 { (t - t0) / (t1 - t0) } else { 1.0 };
+            return tr.dg[k - 1] + w * (tr.dg[k] - tr.dg[k - 1]);
+        }
+        self.dg
+    }
+
     fn flip_latch(&mut self, at: f64) -> Result<(), String> {
+        let fold_rate = self.pending_rate.take();
         self.reanchor(at)?;
+        if self.latch && self.transition.is_some_and(|tr| tr.next > 0) {
+            // The pulse-governed reset: its schedule carries the gates and C41's kick.
+            self.latch = false;
+            self.record(at, Event::HoldOff);
+            return self.plan_latch();
+        }
+        let _ = fold_rate;
+        // Is this the flip a scheduled tail is carrying?
+        let ours = self.tail.is_some_and(|t| (t.t0 - at).abs() < 1e-9);
+        if ours && self.tail.is_some_and(|t| !t.started) {
+            self.start_tail()?;
+            if let Some(t) = &mut self.tail {
+                t.next = 4;
+            }
+        }
+        if !ours {
+            self.tail = None;
+        }
         self.latch = !self.latch;
         let vp = self.d.p.vp;
         let (hl, dg) = if self.latch { (vp, 0.0) } else { (0.0, vp) };
-        self.gates.hold = hl;
-        self.gates.decay = dg;
-        self.gates_dirty = true;
+        if !ours {
+            self.gates.hold = hl;
+            self.gates.decay = dg;
+            self.gates_dirty = true;
+        }
         self.record(
             at,
             if self.latch {
@@ -1283,12 +1901,20 @@ impl Envelope {
                 Event::HoldOff
             },
         );
+        if self.tail.is_some_and(|t| t.continuous) {
+            // C41 follows the decay gate's schedule in the window.
+            return self.plan_latch();
+        }
         // The decay gate kicks C41 (C41 and D26 sit between x and the decay gate).
         let kick = dg - self.dg;
         self.dg = dg;
         self.comparator_to(at)?;
+        if self.comp.mode == Mode::Window && self.comp.t < self.time {
+            self.catch_up()?;
+        }
         self.comp.s[0] += kick;
         self.comp.q_prev = None;
+        self.comp.h = 0.0;
         if self.d.detail.comparator_window {
             // The release kick with the attack gate already high moves no gate: C41's closed
             // form carries it (through IC23.e's input clamp, then to the collector).
@@ -1317,6 +1943,27 @@ impl Envelope {
 
     fn switch_q22(&mut self, at: f64, on: bool) -> Result<(), String> {
         self.reanchor(at)?;
+        if let Some(tr) = self.transition.take() {
+            // An interrupted reset: the gates jump to where the schedule stood.
+            let k = tr.next.min(tr.n - 1);
+            self.gates.hold = tr.hl[k];
+            self.gates.decay = tr.dg[k];
+            self.gates_dirty = true;
+        }
+        if self.edge.is_some() {
+            // Q22's edge carries C43 and C42 through the switch; it hands them over when
+            // it closes.
+            self.q22_on = on;
+            self.record(
+                at,
+                if on {
+                    Event::TriggerOff
+                } else {
+                    Event::TriggerOn
+                },
+            );
+            return self.plan_latch();
+        }
         // C43's voltage u = collector - ac is continuous.
         let old = self
             .d
@@ -1324,7 +1971,7 @@ impl Envelope {
         let u = old - self.ac;
         self.q22_on = on;
         let (vt, rt) = self.d.collector[usize::from(on)];
-        let (r191, r192) = (self.d.p.v("R191"), self.d.p.v("R192"));
+        let (r191, r192) = (self.d.p.k.r191, self.d.p.k.r192);
         let diode = self.d.p.diode;
         let mut inner = Counters::default();
         self.ac = root(
@@ -1409,8 +2056,15 @@ impl Envelope {
     fn settle_comparator(&mut self) -> Result<(), String> {
         let vca = self.contour.present().vca;
         for _ in 0..40 {
-            let (s, ag, pin) =
-                window_step(&self.d, &self.comp, self.dg, &mut self.counters, 1e-3, vca)?;
+            let (s, ag, pin) = window_step(
+                &self.d,
+                &self.comp,
+                self.dg,
+                self.dg,
+                &mut self.counters,
+                1e-3,
+                vca,
+            )?;
             self.comp.s = s;
             self.comp.ag = ag;
             self.comp.pin = pin;
@@ -1426,6 +2080,11 @@ impl Envelope {
 
     /// Leave the window when the comparator is quiet in a closed-form regime.
     fn close_window_if_quiet(&mut self, vca: f64) {
+        // C41 follows a moving decay gate only inside the window.
+        if self.transition.is_some_and(|tr| tr.next > 0) || self.tail.is_some_and(|t| t.continuous)
+        {
+            return;
+        }
         let d = &self.d;
         let c = &mut self.comp;
         let p = &d.p;
@@ -1447,38 +2106,157 @@ impl Envelope {
         }
     }
 
+    /// How far the attack gate may move before the contour must take it. The gate drives
+    /// IC22's attack p-channel (source near R180/R179's Thevenin) and its n-channel from
+    /// C40 to the shared node (source at most the lower of C40 and the sustain wiper). A
+    /// conducting channel's current moves by about twice the gate's change over its
+    /// overdrive; the tolerance follows the smallest overdrive.
+    fn gate_delta(&self, ag: f64) -> f64 {
+        let present = self.contour.present();
+        let source_n = present.vca.min(present.vca + present.reverse);
+        let ov = [
+            self.d.attack_off_gate - ag,
+            ag - source_n - devices::CD4007.vto,
+        ]
+        .into_iter()
+        .filter(|v| *v > 0.0)
+        .fold(f64::INFINITY, f64::min);
+        if ov.is_finite() {
+            self.d.detail.restart * ov.max(0.05)
+        } else {
+            self.d.detail.gate_step
+        }
+    }
+
+    fn step_error(&self, s: &[f64; 4], h: f64) -> f64 {
+        let tol = self.d.detail.tolerance;
+        match self.comp.q_prev {
+            Some((_, h_old)) => {
+                let w = h / h_old;
+                (0..4)
+                    .map(|k| {
+                        let pred = self.comp.s[k] + (self.comp.s[k] - self.comp.s_prev[k]) * w;
+                        (s[k] - pred).abs() / 3.0 / tol[k]
+                    })
+                    .fold(0.0f64, f64::max)
+            }
+            // Backward Euler after a discontinuity: its first small step is accepted.
+            None => 0.0,
+        }
+    }
+
+    /// Commit an accepted window step from comp.t over h; choose the next step.
+    #[allow(clippy::too_many_arguments)]
+    fn commit(
+        &mut self,
+        h: f64,
+        s: [f64; 4],
+        ag: f64,
+        pin: f64,
+        err: f64,
+        vca: f64,
+        tries: u32,
+    ) -> Result<(), String> {
+        const H_MIN: f64 = 0.02e-6;
+        const H_MAX: f64 = 1e-3;
+        let t0 = self.comp.t;
+        let q_now = charges(&self.d, &self.comp.s, self.dg_at(t0)).0;
+        let old_ag = self.comp.ag;
+        // The attack gate's crossing of half rail is the logged event.
+        let half = 0.5 * self.d.p.vp;
+        if (old_ag - half) * (ag - half) < 0.0 {
+            let at = t0 + h * (half - old_ag) / (ag - old_ag);
+            self.record(
+                at,
+                if ag > half {
+                    Event::AttackOff
+                } else {
+                    Event::AttackOn
+                },
+            );
+        }
+        self.comp.ag_rate = (ag - old_ag) / h;
+        self.comp.q_prev = Some((q_now, h));
+        self.comp.s_prev = self.comp.s;
+        self.comp.s = s;
+        self.comp.ag = ag;
+        self.comp.pin = pin;
+        self.comp.t = t0 + h;
+        self.comp.steps += 1;
+        self.counters.window_steps += 1;
+        self.counters.max_window_steps = self.counters.max_window_steps.max(self.comp.steps);
+        if self.comp.steps > WINDOW_CAP {
+            self.counters.capped += 1;
+            return Err("EG2 comparator window stopped at its cap".into());
+        }
+        let gate_step = self.d.detail.gate_step;
+        let mut next = h * (0.9 * libm::cbrt(1.0 / err.max(1e-6))).clamp(0.3, 3.0);
+        if self.comp.ag_rate.abs() > 0.0 {
+            next = next.min(gate_step / self.comp.ag_rate.abs() * 1.5);
+        }
+        self.comp.h = next.clamp(H_MIN, H_MAX);
+        self.close_window_if_quiet(vca);
+        if self.d.detail.trace {
+            eprintln!(
+                "w t {:.7} h {:.3e} steps {} tries {} err {:.3} ag {:.5} s {:?} vca {:.5} mode {:?} restarts {}",
+                self.comp.t,
+                h,
+                self.comp.steps,
+                tries,
+                err,
+                ag,
+                s,
+                vca,
+                self.comp.mode,
+                self.counters.contour_restarts
+            );
+        }
+        if self.comp.mode != Mode::Window {
+            self.gates.attack = self.comp.ag;
+            self.gates_dirty = true;
+        }
+        Ok(())
+    }
+
+    /// A quiet window may lag the contour: while its chosen step is long and the attack
+    /// gate holds still, the contour runs alone and the comparator later takes one step
+    /// to the present with the contour's present output.
+    fn may_lag(&self) -> bool {
+        const LAG_MIN: f64 = 50e-6;
+        self.transition.is_none()
+            && self.tail.is_none_or(|t| !t.continuous)
+            && self.comp.h >= LAG_MIN
+            && self.comp.ag_rate.abs() * self.comp.h < 0.25 * self.gate_delta(self.comp.ag)
+    }
+
+    fn catch_up(&mut self) -> Result<(), String> {
+        let h = self.time - self.comp.t;
+        if h <= 0.0 {
+            return Ok(());
+        }
+        let vca = self.contour.present().vca;
+        let (dg0, dg1) = (self.dg_at(self.comp.t), self.dg_at(self.time));
+        let (s, ag, pin) = window_step(&self.d, &self.comp, dg0, dg1, &mut self.counters, h, vca)?;
+        let err = self.step_error(&s, h);
+        self.commit(h, s, ag, pin, err, vca, 1)?;
+        if self.comp.mode == Mode::Window
+            && (ag - self.gates.attack).abs() > self.gate_delta(ag.min(self.gates.attack))
+        {
+            self.gates.attack = ag;
+            self.gates_dirty = true;
+        }
+        Ok(())
+    }
+
     /// Run the window from comp.t up to `end`, stepping the contour with it. Steps are
     /// chosen by BDF2's local error (predictor against corrector, per-node tolerances) and,
     /// for the contour, by the attack gate: its middle value predicted within half the
     /// restart criterion and at most `gate_step` volts per step.
     fn run_window(&mut self, end: f64) -> Result<(), String> {
-        let tol = self.d.detail.tolerance;
-        let gate_step = self.d.detail.gate_step;
-        // The attack gate drives IC22's attack p-channel (source near R180/R179's Thevenin)
-        // and its n-channel from C40 to the shared node (source at most the lower of C40 and
-        // the sustain wiper). A conducting channel's current moves by about twice the
-        // gate's change over its overdrive; the tolerance follows the smallest overdrive.
-        let present = self.contour.present();
-        let source_n = present.vca.min(present.vca + present.reverse);
-        let drive_off = self.d.attack_off_gate;
-        let vto = devices::CD4007.vto;
-        let rel = self.d.detail.restart;
-        let delta = move |ag: f64| {
-            let ov = [drive_off - ag, ag - source_n - vto]
-                .into_iter()
-                .filter(|v| *v > 0.0)
-                .fold(f64::INFINITY, f64::min);
-            if ov.is_finite() {
-                rel * ov.max(0.05)
-            } else {
-                gate_step
-            }
-        };
         const H_MIN: f64 = 0.02e-6;
-        const H_MAX: f64 = 200e-6;
+        let gate_step = self.d.detail.gate_step;
         while self.comp.mode == Mode::Window && self.comp.t < end - 1e-15 {
-            let t0 = self.comp.t;
-            let left = end - t0;
+            let left = end - self.comp.t;
             let mut h = if self.comp.h == 0.0 {
                 0.05e-6
             } else {
@@ -1487,7 +2265,7 @@ impl Envelope {
             h = h.min(left);
             let saved = self.contour.clone();
             let mut tries = 0;
-            let (s, ag, pin, out, err) = loop {
+            loop {
                 tries += 1;
                 if tries > 40 {
                     self.counters.capped += 1;
@@ -1499,36 +2277,32 @@ impl Envelope {
                 g.attack = ag_pred;
                 let restart = self.gates_dirty
                     || (g.attack - self.gates.attack).abs()
-                        > delta(g.attack.min(self.gates.attack));
+                        > self.gate_delta(g.attack.min(self.gates.attack));
                 let out = self.contour.step(g, h, restart)?;
                 if restart {
                     self.counters.contour_restarts += 1;
                 }
-                let (s, ag, pin) =
-                    window_step(&self.d, &self.comp, self.dg, &mut self.counters, h, out.vca)?;
-                let err = match self.comp.q_prev {
-                    Some((_, h_old)) => {
-                        let w = h / h_old;
-                        (0..4)
-                            .map(|k| {
-                                let pred =
-                                    self.comp.s[k] + (self.comp.s[k] - self.comp.s_prev[k]) * w;
-                                (s[k] - pred).abs() / 3.0 / tol[k]
-                            })
-                            .fold(0.0f64, f64::max)
-                    }
-                    // Backward Euler after a discontinuity: accept its first small step.
-                    None => 0.0,
-                };
+                let (dg0, dg1) = (self.dg_at(self.comp.t), self.dg_at(self.comp.t + h));
+                let (s, ag, pin) = window_step(
+                    &self.d,
+                    &self.comp,
+                    dg0,
+                    dg1,
+                    &mut self.counters,
+                    h,
+                    out.vca,
+                )?;
+                let err = self.step_error(&s, h);
                 let mid = 0.5 * (self.comp.ag + ag);
-                let coupled = (mid - ag_pred).abs() < 0.5 * delta(mid)
+                let coupled = (mid - ag_pred).abs() < 0.5 * self.gate_delta(mid)
                     && (ag - self.comp.ag).abs() < gate_step;
                 if (err <= 1.0 && coupled) || h <= H_MIN {
                     if restart {
                         self.gates = g;
                         self.gates_dirty = false;
                     }
-                    break (s, ag, pin, out, err);
+                    self.commit(h, s, ag, pin, err, out.vca, tries)?;
+                    break;
                 }
                 self.contour = saved.clone();
                 h *= if err > 1.0 {
@@ -1537,60 +2311,6 @@ impl Envelope {
                     0.5
                 };
                 h = h.max(H_MIN);
-            };
-            let q_now = charges(&self.d, &self.comp.s, self.dg).0;
-            let old_ag = self.comp.ag;
-            // The attack gate's crossing of half rail is the logged event.
-            let half = 0.5 * self.d.p.vp;
-            if (old_ag - half) * (ag - half) < 0.0 {
-                let at = t0 + h * (half - old_ag) / (ag - old_ag);
-                self.record(
-                    at,
-                    if ag > half {
-                        Event::AttackOff
-                    } else {
-                        Event::AttackOn
-                    },
-                );
-            }
-            self.comp.ag_rate = (ag - old_ag) / h;
-            self.comp.q_prev = Some((q_now, h));
-            self.comp.s_prev = self.comp.s;
-            self.comp.s = s;
-            self.comp.ag = ag;
-            self.comp.pin = pin;
-            self.comp.t = t0 + h;
-            self.comp.steps += 1;
-            self.counters.window_steps += 1;
-            self.counters.max_window_steps = self.counters.max_window_steps.max(self.comp.steps);
-            if self.comp.steps > WINDOW_CAP {
-                self.counters.capped += 1;
-                return Err("EG2 comparator window stopped at its cap".into());
-            }
-            let mut next = h * (0.9 * libm::cbrt(1.0 / err.max(1e-6))).clamp(0.3, 3.0);
-            if self.comp.ag_rate.abs() > 0.0 {
-                next = next.min(gate_step / self.comp.ag_rate.abs() * 1.5);
-            }
-            self.comp.h = next.clamp(H_MIN, H_MAX);
-            self.close_window_if_quiet(out.vca);
-            if self.d.detail.trace {
-                eprintln!(
-                    "w t {:.7} h {:.3e} steps {} tries {} err {:.3} ag {:.5} s {:?} vca {:.5} mode {:?} restarts {}",
-                    self.comp.t,
-                    h,
-                    self.comp.steps,
-                    tries,
-                    err,
-                    ag,
-                    s,
-                    out.vca,
-                    self.comp.mode,
-                    self.counters.contour_restarts
-                );
-            }
-            if self.comp.mode != Mode::Window {
-                self.gates.attack = self.comp.ag;
-                self.gates_dirty = true;
             }
         }
         Ok(())
@@ -1634,12 +2354,41 @@ impl Envelope {
     }
 
     fn advance_to(&mut self, end: f64) -> Result<(), String> {
+        // Every pass moves time, a window, a schedule or the latch on; a stall is an error.
+        let mut passes = 0u32;
         while self.time < end {
+            passes += 1;
+            if passes > 100_000 {
+                self.counters.capped += 1;
+                return Err(format!(
+                    "EG2 stalled at {}: pending {:?}, tail {:?}, transition {:?}, window {:?} at {}",
+                    self.time,
+                    self.pending,
+                    self.tail.map(|t| (t.t0, t.next)),
+                    self.transition.map(|t| (t.next, t.n)),
+                    self.comp.mode,
+                    self.comp.t
+                ));
+            }
             let next = self.pending.unwrap_or(f64::INFINITY);
-            let to = end.min(next.max(self.time));
-            if self.comp.mode == Mode::Window {
+            let tail_edge = self.tail.map_or(f64::INFINITY, |t| t.t0 + TAIL[t.next]);
+            let chain_edge = self.transition.map_or(f64::INFINITY, |tr| tr.t[tr.next]);
+            let to = end
+                .min(next.max(self.time))
+                .min(tail_edge.max(self.time))
+                .min(chain_edge.max(self.time));
+            if self.comp.mode == Mode::Window && self.may_lag() {
+                self.contour_to(to)?;
+                self.time = to;
+                if self.time - self.comp.t >= self.comp.h {
+                    self.catch_up()?;
+                }
+            } else if self.comp.mode == Mode::Window {
                 if self.comp.t < self.time {
-                    self.comp.t = self.time;
+                    self.catch_up()?;
+                }
+                if self.comp.mode != Mode::Window {
+                    continue;
                 }
                 self.run_window(to)?;
                 self.time = self.comp.t.min(to).max(self.time);
@@ -1652,9 +2401,276 @@ impl Envelope {
                 self.contour_to(to)?;
                 self.time = to;
             }
+            while let Some(tail) = self.tail
+                && self.time >= tail.t0 + TAIL[tail.next]
+            {
+                let i = tail.next;
+                if !tail.started {
+                    self.start_tail()?;
+                }
+                if i < TAIL_N {
+                    self.gates.hold = tail.g[0][i];
+                    self.gates.decay = tail.g[1][i];
+                    if let Some(t) = &mut self.tail {
+                        t.next = i + 1;
+                    }
+                } else {
+                    let vp = self.d.p.vp;
+                    self.gates.hold = if self.latch { vp } else { 0.0 };
+                    self.gates.decay = if self.latch { 0.0 } else { vp };
+                    if tail.continuous {
+                        self.dg = self.dg_at(self.time);
+                    }
+                    self.tail = None;
+                }
+                self.gates_dirty = true;
+            }
+            while let Some(mut tr) = self.transition
+                && self.time >= tr.t[tr.next]
+            {
+                let k = tr.next;
+                if k == 0 {
+                    // The decay gate starts to move: C41 follows it in the window.
+                    self.comparator_to(self.time)?;
+                    if self.comp.mode == Mode::Window && self.comp.t < self.time {
+                        self.catch_up()?;
+                    }
+                    self.comp.q_prev = None;
+                    self.comp.h = 0.0;
+                    self.open_window(self.time);
+                }
+                if k + 1 < tr.n {
+                    // The contour takes each interval's middle.
+                    self.gates.hold = 0.5 * (tr.hl[k] + tr.hl[k + 1]);
+                    self.gates.decay = 0.5 * (tr.dg[k] + tr.dg[k + 1]);
+                    tr.next += 1;
+                    self.transition = Some(tr);
+                } else {
+                    let vp = self.d.p.vp;
+                    self.gates.hold = if self.latch { vp } else { 0.0 };
+                    self.gates.decay = if self.latch { 0.0 } else { vp };
+                    self.dg = tr.dg[k];
+                    self.transition = None;
+                }
+                self.gates_dirty = true;
+            }
             if self.pending.is_some_and(|p| p <= self.time) {
                 self.flip_latch(self.time)?;
             }
+        }
+        Ok(())
+    }
+
+    /// Q22's edge over this interval: the trigger moves linearly from `from` to `to`. The
+    /// collector's crossing of IC23.a's midpoint is the trigger event (and switches the
+    /// collector's static model); C43 carries the collector's move to the pulse, whose
+    /// threshold crossing sets or resets the latch. The contour is not touched here.
+    fn trigger_edge(&mut self, from: f64, to: f64, seconds: f64) -> Result<(), String> {
+        const BAND: f64 = 1.5;
+        const H_MIN: f64 = 5e-9;
+        const H_MAX: f64 = 2e-6;
+        let tol = self.d.detail.edge_tolerance;
+        let th = self.d.trigger;
+        let inside = |v: f64| (v - th).abs() < BAND;
+        let mut start = self.time;
+        let (mut from, mut seconds) = (from, seconds);
+        if self.edge.is_none() {
+            if !(inside(from) || inside(to) || (from - th) * (to - th) < 0.0) {
+                return Ok(());
+            }
+            // Open where the trigger enters the band, at its operating point there.
+            if !inside(from) {
+                let edge = if from < th { th - BAND } else { th + BAND };
+                let f = (edge - from) / (to - from);
+                start += f * seconds;
+                seconds *= 1.0 - f;
+                from = edge;
+            }
+            let t = &self.d.q22_transfer;
+            let k = t
+                .iter()
+                .enumerate()
+                .min_by(|a, b| (a.1.1 - from).abs().total_cmp(&(b.1.1 - from).abs()))
+                .map(|(k, _)| k)
+                .ok_or("empty Q22 transfer")?;
+            let b = t[k].2;
+            let ac = self.ac_at(start)?;
+            let col = self
+                .d
+                .collector_level(self.q22_on, ac, &mut self.counters)?;
+            let p = &self.d.p;
+            let mut o = [0.0; 4];
+            let mut j = [0.0; 8];
+            p.q.eval(&[b, b - col], &mut o, &mut j);
+            let i187 = b / self.d.net.r186 + o[1];
+            let dn = b + self.d.net.r187 * i187;
+            let mut e = Edge {
+                s: [dn + p.diode.drop(i187), dn, b, col],
+                s_prev: [0.0; 4],
+                q_prev: None,
+                h: 0.02e-6,
+                u: col - ac,
+                hold: self.hold_at(start)?,
+                steps: 0,
+            };
+            for _ in 0..4 {
+                e.s = edge_step(&self.d, &e, 1.0, from, from, true, &mut self.counters)?;
+            }
+            self.edge = Some(e);
+            // The edge now decides the pulse: a reset scheduled from the slow decay is void.
+            if let Some(tr) = self.transition.take()
+                && tr.next > 0
+            {
+                let k = tr.next - 1;
+                self.gates.hold = tr.hl[k];
+                self.gates.decay = tr.dg[k];
+                self.gates_dirty = true;
+            }
+            self.plan_latch()?;
+        }
+        let Some(mut e) = self.edge else {
+            return Ok(());
+        };
+        let mut events: [(f64, u8); 8] = [(0.0, 0); 8];
+        let mut count = 0;
+        let mut t = 0.0;
+        let half = 0.5 * self.d.p.vp;
+        while t < seconds - 1e-15 {
+            let mut h = e.h.min(seconds - t);
+            let trig0 = from + (to - from) * t / seconds;
+            let (next, err) = loop {
+                let trig1 = from + (to - from) * (t + h) / seconds;
+                let next = edge_step(&self.d, &e, h, trig0, trig1, false, &mut self.counters)?;
+                let err = match e.q_prev {
+                    Some((_, h_old)) => {
+                        let w = h / h_old;
+                        (0..4)
+                            .map(|k| {
+                                (next[k] - e.s[k] - (e.s[k] - e.s_prev[k]) * w).abs() / 3.0 / tol
+                            })
+                            .fold(0.0f64, f64::max)
+                    }
+                    None => 0.0,
+                };
+                if err <= 1.0 || h <= H_MIN {
+                    break (next, err);
+                }
+                h = (h * (0.9 * libm::cbrt(1.0 / err)).clamp(0.2, 0.7)).max(H_MIN);
+            };
+            let at = start + t;
+            // Collector across IC23.a's midpoint, and the pulse across its threshold.
+            let (c0, c1) = (e.s[3], next[3]);
+            if (c0 - half) * (c1 - half) < 0.0 && count < events.len() {
+                events[count] = (at + h * (half - c0) / (c1 - c0), u8::from(c1 < half));
+                count += 1;
+            }
+            let (a0, a1) = (c0 - e.u, c1 - e.u);
+            let thr = self.d.ac_threshold;
+            if (a0 - thr) * (a1 - thr) < 0.0 && count < events.len() {
+                events[count] = (
+                    at + h * (thr - a0) / (a1 - a0) + self.d.pulse_lag,
+                    2 + u8::from(a1 < thr),
+                );
+                count += 1;
+            }
+            // C43 and C42 through the step (Heun): C43 carries the 'ac' network's current,
+            // C42 IC23.a's output with the collector as its gate.
+            let hl = if self.latch { self.d.p.vp } else { 0.0 };
+            let ac_flow = |col: f64, u: f64, c: &mut Counters| -> Result<f64, String> {
+                let (i, _) = self.d.p.diode.with_series(col - u, self.d.p.k.r192, c)?;
+                Ok((i + (col - u) / self.d.p.k.r191) / self.d.p.k.c43)
+            };
+            let mut inner = Counters::default();
+            let u1 = ac_flow(e.s[3], e.u, &mut inner)?;
+            let u2 = ac_flow(next[3], e.u + h * u1, &mut inner)?;
+            let h1 = self.d.hold_flow(e.hold, e.s[3], hl, &mut inner)?;
+            let h2 = self.d.hold_flow(e.hold + h * h1, next[3], hl, &mut inner)?;
+            self.counters.newton_iterations += inner.newton_iterations;
+            self.counters.capped += inner.capped;
+            e.u += 0.5 * h * (u1 + u2);
+            e.hold += 0.5 * h * (h1 + h2);
+            e.q_prev = Some((edge_charges(&self.d, &e.s, trig0).0, h));
+            e.s_prev = e.s;
+            e.s = next;
+            e.steps += 1;
+            self.counters.window_steps += 1;
+            if e.steps > WINDOW_CAP {
+                self.counters.capped += 1;
+                return Err("EG2 Q22 edge stopped at its cap".into());
+            }
+            e.h = (h * (0.9 * libm::cbrt(1.0 / err.max(1e-6))).clamp(0.3, 3.0)).clamp(H_MIN, H_MAX);
+            t += h;
+        }
+        let settled =
+            !inside(to) && e.h >= H_MAX && (0..4).all(|k| (e.s[k] - e.s_prev[k]).abs() < 2e-4);
+        if self.d.detail.trace {
+            eprintln!(
+                "edge t {:.7} steps {} h {:.3e} s {:?} settled {settled}",
+                start + seconds,
+                e.steps,
+                e.h,
+                e.s
+            );
+        }
+        self.edge = if settled { None } else { Some(e) };
+        if settled {
+            // Hand C43 and C42 back to their maps at the interval's end.
+            let end = start + seconds;
+            self.ac = e.s[3] - e.u;
+            self.ac_t = end;
+            self.hold = e.hold;
+            self.hold_t = end;
+        }
+        events[..count].sort_by(|a, b| a.0.total_cmp(&b.0));
+        for &(at, kind) in &events[..count] {
+            let at = at.max(self.time);
+            self.advance_to(at)?;
+            match kind {
+                0 | 1 => {
+                    let on = kind == 1;
+                    if on != self.q22_on {
+                        self.switch_q22(at, on)?;
+                    }
+                }
+                2 if !self.latch => {
+                    self.pending_rate = None;
+                    self.flip_latch(at)?;
+                }
+                3 if self.latch && e.hold <= self.d.hold_fall => {
+                    self.pending_rate = None;
+                    self.flip_latch(at)?;
+                }
+                _ => {}
+            }
+        }
+        if self.edge.is_none() {
+            self.plan_latch()?;
+        }
+        Ok(())
+    }
+
+    /// While the key is released along the trigger ramp, Q22's collector falls before it
+    /// reaches IC23.a's midpoint, and C43 carries the pulse down with it: a reset that waits
+    /// only on the pulse falls on the ramp where the collector (DC) has fallen by the
+    /// pulse's margin over its threshold.
+    fn pulse_reset_on_ramp(&mut self, from: f64, to: f64, seconds: f64) -> Result<(), String> {
+        let th = self.d.trigger;
+        if self.q22_on || !self.latch || to <= from || from >= th {
+            return Ok(());
+        }
+        let ac = self.ac_at(self.time)?;
+        if ac <= self.d.ac_threshold || self.hold_at(self.time)? > self.d.hold_fall {
+            return Ok(());
+        }
+        let col = self.d.collector_level(false, ac, &mut self.counters)?;
+        let trig = self
+            .d
+            .trigger_at_collector(col - (ac - self.d.ac_threshold));
+        if trig >= from && trig < to.min(th) {
+            let at = self.time + seconds * (trig - from) / (to - from);
+            self.advance_to(at)?;
+            self.pending_rate = None;
+            self.flip_latch(at)?;
         }
         Ok(())
     }
@@ -1672,6 +2688,24 @@ impl Envelope {
             return Err("invalid EG2 trigger or time".into());
         }
         let end = self.time + seconds;
+        if self.d.detail.q22_edge {
+            self.trigger_edge(from, to, seconds)?;
+            self.advance_to(end)?;
+            let out = self.contour.present();
+            if !out.vca.is_finite() || !out.reverse.is_finite() {
+                return Err("non-finite EG2 output".into());
+            }
+            return Ok(out);
+        }
+        let start = self.time;
+        self.pulse_reset_on_ramp(from, to, seconds)?;
+        // The rest of this interval, from wherever the reset left the model.
+        let (from, seconds) = if self.time > start {
+            let f = (self.time - start) / seconds;
+            (from + (to - from) * f, end - self.time)
+        } else {
+            (from, seconds)
+        };
         let th = self.d.trigger;
         if (from - th) * (to - th) < 0.0 || (from >= th) != self.q22_on {
             let at = if (from - th) * (to - th) < 0.0 {
@@ -1747,9 +2781,11 @@ fn input_pin(
 /// One implicit (variable-step BDF2, backward Euler after a discontinuity) step of C41,
 /// Q21's base and collector and IC23.e's input over `h`, with the VCA output `vca` at its
 /// end. Returns the new state, attack gate and pin; commits nothing.
+#[allow(clippy::too_many_arguments)]
 fn window_step(
     d: &Data,
     comp: &Comparator,
+    dg0: f64,
     dg: f64,
     c: &mut Counters,
     h: f64,
@@ -1758,7 +2794,7 @@ fn window_step(
     let p = &d.p;
     let k = p.k;
     let lag = d.detail.input_lag;
-    let q_now = charges(d, &comp.s, dg).0;
+    let q_now = charges(d, &comp.s, dg0).0;
     let (a0, a1, a2, q_old) = match comp.q_prev {
         Some((q_old, h_old)) if h_old > 0.0 => {
             let w = h / h_old;

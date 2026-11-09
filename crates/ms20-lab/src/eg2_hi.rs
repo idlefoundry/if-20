@@ -104,13 +104,17 @@ pub fn deck(
 }
 
 pub fn validate(p: &Plot, stop: f64, windows: &[Window]) -> Result<(), String> {
+    validate_step(p, stop, windows, 100e-6)
+}
+
+pub fn validate_step(p: &Plot, stop: f64, windows: &[Window], step: f64) -> Result<(), String> {
     let t = p.get("time").ok_or("missing time")?;
     if t.len() < 2
         || t[0] != 0.0
         || !t.iter().all(|v| v.is_finite())
         || t[t.len() - 1] < stop - 1e-9
         || t.windows(2)
-            .any(|w| w[1] <= w[0] || w[1] - w[0] > 100e-6 + 1e-10)
+            .any(|w| w[1] <= w[0] || w[1] - w[0] > step + 1e-10)
     {
         return Err("invalid/short/coarse time".into());
     }
@@ -168,17 +172,58 @@ pub fn run(
     stop: f64,
     work: &Path,
 ) -> Result<(Plot, Vec<Window>), String> {
+    run_with_step(ng, panel, notes, stop, work, 100e-6)
+}
+
+/// As `run`, with the transient's maximum step outside the 1 us windows set to `step`
+/// (the original bench's 100 us, or one host sample so that the reference's own linear
+/// interpolation cannot dominate a comparison at the host rate).
+pub fn run_with_step(
+    ng: &Ngspice,
+    panel: &Panel,
+    notes: &[(f64, f64)],
+    stop: f64,
+    work: &Path,
+    step: f64,
+) -> Result<(Plot, Vec<Window>), String> {
+    run_with_options(ng, panel, notes, stop, work, step, "")
+}
+
+/// As `run_with_step`, with `options` (for example "reltol=1e-5 trtol=1") appended to the
+/// deck's own `.options` line: a convergence check of the reference, not its default.
+pub fn run_with_options(
+    ng: &Ngspice,
+    panel: &Panel,
+    notes: &[(f64, f64)],
+    stop: f64,
+    work: &Path,
+    step: f64,
+    options: &str,
+) -> Result<(Plot, Vec<Window>), String> {
+    if !step.is_finite() || !(FINE..=100e-6).contains(&step) {
+        return Err("invalid EG2 maximum step".into());
+    }
+    if options.contains('\n') {
+        return Err("invalid EG2 options".into());
+    }
     let simulate = |windows: &[Window], name: &str| -> Result<Plot, String> {
-        let d = deck(panel, notes, stop, windows)?;
+        let mut d = deck(panel, notes, stop, windows)?;
+        if !options.is_empty() {
+            const LINE: &str = ".options method=gear maxord=2";
+            if !d.contains(LINE) {
+                return Err("EG2 deck options changed".into());
+            }
+            d = d.replacen(LINE, &format!("{LINE} {options}"), 1);
+        }
         let plots = ng
             .run(
                 &d,
-                &[&format!("tran 100u {stop:.12e} 0 100u")],
+                &[&format!("tran {step:.6e} {stop:.12e} 0 {step:.6e}")],
                 &work.join(name),
             )
             .map_err(|e| e.to_string())?;
         let p = plots.into_iter().next().ok_or("missing transient")?;
-        validate(&p, stop, windows)?;
+        validate_step(&p, stop, windows, step)?;
         Ok(p)
     };
     let coarse = simulate(&[], "coarse")?;

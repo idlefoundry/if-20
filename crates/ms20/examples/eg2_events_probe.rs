@@ -37,6 +37,9 @@ fn main() -> Result<(), String> {
     if let Some(v) = env("EG2_GS") {
         detail.gate_step = v;
     }
+    if let Some(v) = env("EG2_ET") {
+        detail.edge_tolerance = v;
+    }
     if let Some(v) = env("EG2_RS") {
         detail.restart = v;
     }
@@ -46,6 +49,7 @@ fn main() -> Result<(), String> {
         Ok("nocharge") => detail.q21_charge = false,
         Ok("nolag") => detail.input_lag = false,
         Ok("nolatchlag") => detail.latch_lag = false,
+        Ok("staticq22") => detail.q22_edge = false,
         _ => {}
     }
     let started = std::time::Instant::now();
@@ -96,6 +100,14 @@ fn main() -> Result<(), String> {
             );
         }
         let y = y.ok_or("no output")?;
+        let every: usize = std::env::var("EG2_MEMORY")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0);
+        if every > 0 && k % every == 0 {
+            let (h, ac) = m.memory_now()?;
+            eprintln!("memory {end:.9} hold {h:.6} ac {ac:.6}");
+        }
         times.push(end);
         vca.push(y.vca);
         reverse.push(y.reverse);
