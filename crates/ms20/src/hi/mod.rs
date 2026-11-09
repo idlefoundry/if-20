@@ -11,6 +11,7 @@ pub mod expm;
 pub mod filter;
 pub mod keyboard;
 pub mod lin;
+pub mod pitch;
 pub mod rev1;
 pub mod total;
 pub mod up;

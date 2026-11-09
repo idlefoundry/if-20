@@ -1,0 +1,147 @@
+//! The pitch path in real time, from a held key to both VCOs' ramps: the keyboard's CV
+//! (`keyboard::Keys`) with portamento, the output network into both ladders, MASTER TUNE's
+//! `exp_control` bus loaded by both converters' bases (`total::Bus`), both converters
+//! (`vco_expo::Table`, PITCH and the trims as shifts) and both cores with their buffers and
+//! cascodes (`vco_core` at `Boundary::Core`).
+//!
+//! Portamento: C6 charges from IC4.a's follower through R30, VR10 and J23's channel, so IC5's
+//! output moves as one exact first-order step a sample towards the key's steady value, its time
+//! constant `(R30 + VR10 + r_on) C6` with J23's channel at its zero-bias resistance
+//! `1 / (2 beta (-VTO))` plus its ohmic terminals. J23's gate follows the feed through R31 and C7
+//! (1 ms) and moves that resistance during a glide; this is left out and recorded. Not here:
+//! the trigger, the hold after release (C6 simply keeps its voltage), the waveshapers and PW.
+
+use super::{
+    keyboard::Keys,
+    total::Bus,
+    vco_core::{Core, CoreMap},
+    vco_expo::Table,
+    vco_prep::Boundary,
+};
+use ms20_circuit::{
+    Panel, Trims,
+    circuit::{self, Build},
+    devices as md,
+    part::{Kind, Section},
+};
+
+/// Below this change a sample (V at IC5's output) the CV is still and the currents are kept.
+const STILL: f64 = 1e-12;
+
+/// Both VCOs' pitch path at one panel.
+#[derive(Debug, Clone)]
+pub struct PitchPath {
+    keys: Keys,
+    bus: Bus,
+    tables: [Table; 2],
+    shifts: [f64; 2],
+    cores: [Core; 2],
+    /// Portamento's step factor a sample, and IC5's output now and its target.
+    glide: f64,
+    v: f64,
+    target: f64,
+    /// The currents of the last CV.
+    currents: [f64; 2],
+    stale: bool,
+}
+
+impl PitchPath {
+    /// Prepares the path at `panel` (tables and maps: a few seconds the first time in a process,
+    /// off the audio thread).
+    pub fn new(panel: &Panel, trims: &Trims, build: Build, rate: f64) -> Result<Self, String> {
+        let t1 = Table::new(Section::Vco1, panel, trims, build)?;
+        let t2 = Table::new(Section::Vco2, panel, trims, build)?;
+        let keys = Keys::new(panel, trims, build, [&t1, &t2])?;
+        let shifts = [
+            t1.shift(Section::Vco1, panel, trims, build)?,
+            t2.shift(Section::Vco2, panel, trims, build)?,
+        ];
+        let m1 = CoreMap::shared_at(Section::Vco1, build, Boundary::Core)?;
+        let m2 = CoreMap::shared_at(Section::Vco2, build, Boundary::Core)?;
+        let cores = [Core::new(m1, rate)?, Core::new(m2, rate)?];
+        let glide = libm::exp(-1.0 / (rate * portamento_tau(panel, trims)?));
+        let v = keys.buffered[24];
+        Ok(Self {
+            bus: Bus::new(panel, trims, build)?,
+            keys,
+            tables: [t1, t2],
+            shifts,
+            cores,
+            glide,
+            v,
+            target: v,
+            currents: [0.0; 2],
+            stale: true,
+        })
+    }
+
+    /// Holds `key` (0 to 36): IC5's output glides to its steady value.
+    pub fn key(&mut self, key: usize) {
+        self.target = self.keys.buffered[key.min(36)];
+    }
+
+    /// The currents both converters give now, A.
+    pub fn currents(&self) -> [f64; 2] {
+        self.currents
+    }
+
+    /// One output sample: both VCOs' band-limited ramps.
+    #[inline]
+    pub fn tick(&mut self) -> [f64; 2] {
+        let next = self.target + (self.v - self.target) * self.glide;
+        if (next - self.v).abs() > STILL || self.stale {
+            self.v = next;
+            let (c1, c2) = self.keys.cvs(self.v);
+            let [t1, t2] = &self.tables;
+            let base = self.bus.bases(t1.input(c1), t2.input(c2));
+            self.currents = [
+                t1.current(c1, base + self.shifts[0]),
+                t2.current(c2, base + self.shifts[1]),
+            ];
+            self.stale = false;
+        }
+        [
+            self.cores[0].tick(self.currents[0]),
+            self.cores[1].tick(self.currents[1]),
+        ]
+    }
+
+    pub fn core(&self, k: usize) -> &Core {
+        &self.cores[k]
+    }
+}
+
+/// Portamento's time constant at `panel`, s: (R30 + VR10 + J23's zero-bias channel and ohmic
+/// terminals) C6.
+pub fn portamento_tau(panel: &Panel, trims: &Trims) -> Result<f64, String> {
+    let parts = circuit::keyboard::parts(panel, trims);
+    let find = |name: &str| {
+        parts
+            .iter()
+            .find(|p| p.refdes == name)
+            .ok_or_else(|| format!("missing {name}"))
+    };
+    let r30 = match find("R30")?.kind {
+        Kind::R(v) => v,
+        _ => return Err("R30".into()),
+    };
+    let vr10 = match find("VR10")?.kind {
+        Kind::Rheostat { r, pos, .. } => (r * pos).max(ms20_circuit::part::POT_MIN),
+        _ => return Err("VR10".into()),
+    };
+    let c6 = match find("C6")?.kind {
+        Kind::C(v) | Kind::Ce(v) => v,
+        _ => return Err("C6".into()),
+    };
+    let j23 = match find("J23")?.kind {
+        Kind::J(model) => md::JFETS
+            .iter()
+            .copied()
+            .find(|m| m.name == model)
+            .ok_or("J23's card")?,
+        _ => return Err("J23".into()),
+    };
+    let ohmic = j23.ohmic().map_or(0.0, |o| o.rd + o.rs);
+    let r_on = 1.0 / (2.0 * j23.beta * (-j23.vto)) + ohmic;
+    Ok((r30 + vr10 + r_on) * c6)
+}
