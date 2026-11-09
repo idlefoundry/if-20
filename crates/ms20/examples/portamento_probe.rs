@@ -1,7 +1,9 @@
 //! The keyboard's CV path, hold logic and portamento solved offline at device level (the whole
 //! keyboard section; both converters' ladders as resistors into their summing nodes): at rest
 //! from zero for 1 s, key 12 from 1.000005 s for twelve time constants (50 ms at least), released,
-//! key 24 half a millisecond later (the decks `tests/portamento.rs` gives ngspice). Writes `vco1_cv` against time (diagnostic): `portamento_probe POSITION OUT`.
+//! key 24 half a millisecond later (`examples/portamento_deck.rs` writes ngspice's deck). Writes time,
+//! `vco1_cv`, C6, J23's gate, IC13.a's output, Q13's base, the portamento feed and IC4.a's output
+//! (diagnostic): `portamento_probe POSITION OUT`.
 use ms20::hi::{
     keyboard_deck,
     vco_prep::{Net, Tolerance, Transient},
@@ -40,6 +42,7 @@ fn main() -> Result<(), String> {
         "keyboard_key_detect",
         "keyboard_key_hold_base",
         "keyboard_portamento_feed",
+        "keyboard_key_buffer",
     ];
     let idx: Vec<usize> = names
         .iter()

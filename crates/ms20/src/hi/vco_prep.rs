@@ -525,7 +525,7 @@ impl Net {
     /// gradients (as dense rows), at node voltages `x`, each junction's control limited
     /// against `old` (SPICE's pnjlim); returns whether any was limited.
     #[allow(clippy::too_many_arguments)]
-    fn eval(
+    pub(crate) fn eval(
         &self,
         x: &[f64],
         old: &mut [f64],
@@ -724,7 +724,7 @@ impl Net {
     }
 
     /// The incidence of charge `k`: the node its current leaves and the node it enters.
-    fn charge_nodes(&self) -> Vec<(usize, usize)> {
+    pub(crate) fn charge_nodes(&self) -> Vec<(usize, usize)> {
         let mut v = Vec::with_capacity(self.charges);
         for el in &self.elements {
             match *el {
@@ -929,6 +929,12 @@ impl Net {
         Err("operating point capped at 3000 iterations".into())
     }
 
+    /// Sets held node `k`'s voltage (an input that moves between steps; `k` must be held).
+    pub fn set_held(&mut self, k: usize, volts: f64) {
+        debug_assert!(self.fixed[k].is_some());
+        self.fixed[k] = Some(volts);
+    }
+
     /// A held node's voltage (a rail, ground or a fixed input), if node `k` is held.
     pub fn held(&self, k: usize) -> Option<f64> {
         self.fixed.get(k).copied().flatten()
@@ -949,7 +955,7 @@ impl Net {
         Self::build(section, parts, true)
     }
 
-    fn junctions(&self) -> usize {
+    pub(crate) fn junctions(&self) -> usize {
         self.elements
             .iter()
             .map(|e| match e {
@@ -971,7 +977,7 @@ thread_local! {
 }
 
 /// Solve `a x = b` in place (partial pivoting); `b` becomes `x`. Returns false if singular.
-fn solve(a: &mut [Vec<f64>], b: &mut [f64]) -> bool {
+pub(crate) fn solve(a: &mut [Vec<f64>], b: &mut [f64]) -> bool {
     let n = b.len();
     for col in 0..n {
         let piv = (col..n)
@@ -1024,6 +1030,8 @@ pub struct Transient<'a> {
     ramp: f64,
     /// Accepted steps still to be taken as fresh starts after a discontinuity.
     fresh: usize,
+    /// Steps of `h_max` throughout, truncation error unchecked (an audio-rate solve's grid).
+    fixed: bool,
     // Scratch.
     f: Vec<f64>,
     jac: Vec<Vec<f64>>,
@@ -1054,6 +1062,7 @@ impl<'a> Transient<'a> {
             switches: Vec::new(),
             ramp: 0.0,
             fresh: 0,
+            fixed: false,
             f: vec![0.0; n],
             jac: vec![vec![0.0; n]; n],
             q: vec![0.0; net.charges],
@@ -1154,6 +1163,7 @@ impl<'a> Transient<'a> {
             switches: Vec::new(),
             ramp: 0.0,
             fresh: 0,
+            fixed: false,
             f: vec![0.0; n],
             jac: vec![vec![0.0; n]; n],
             q: vec![0.0; net.charges],
@@ -1211,6 +1221,7 @@ impl<'a> Transient<'a> {
             switches: Vec::new(),
             ramp: 0.0,
             fresh: 0,
+            fixed: false,
             f: vec![0.0; n],
             jac: vec![vec![0.0; n]; n],
             q: vec![0.0; net.charges],
@@ -1256,10 +1267,27 @@ impl<'a> Transient<'a> {
             self.hist.clear();
             self.hist.push(last);
         }
+        if self.fixed {
+            // On an audio-rate grid: one backward-Euler step of the full length.
+            self.h = self.h_max;
+            return;
+        }
         self.h = 1e-12;
         // The steps across the discontinuity are taken alone, each a fresh start, so that
         // neither the rule nor the predictor reaches back across it.
         self.fresh = 4;
+    }
+
+    /// From now on, steps of exactly `h` with the truncation error unchecked (what a fixed-rate
+    /// solve would take); a step whose Newton iteration fails is still retried shorter, and
+    /// counted as rejected.
+    pub fn fixed_step(&mut self, h: f64) {
+        self.fixed = true;
+        self.h_max = h;
+        self.h = h;
+        self.fresh = 0;
+        self.tol.abs = f64::INFINITY;
+        self.tol.rel = 0.0;
     }
 
     /// The network being solved (to switch its contacts between steps).

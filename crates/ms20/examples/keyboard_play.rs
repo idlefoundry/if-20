@@ -44,6 +44,12 @@ fn main() -> Result<(), String> {
         net.add_r(node, &sum, *r)?;
         net.fix(&sum, *v)?;
     }
+    // The decks' fixtures: 1 Mohm on each trigger output.
+    for node in ["keyboard_trigger", "keyboard_normal_trigger"] {
+        if net.index(node).is_some() {
+            net.add_r(node, "0", 1e6)?;
+        }
+    }
     let mut tr = Transient::powered_up(
         &net,
         Tolerance::DEFAULT,
@@ -52,6 +58,14 @@ fn main() -> Result<(), String> {
     )?;
     for k in &keys {
         tr.set_switch(&format!("KEY{k}"), false)?;
+    }
+    // MS20_FIXED_STEP: after the power-up and rest, an audio-rate grid (a feasibility study).
+    let fixed: Option<f64> = std::env::var("MS20_FIXED_STEP")
+        .ok()
+        .and_then(|v| v.parse().ok());
+    if let Some(h) = fixed {
+        tr.step_until(0.9, |_| {})?;
+        tr.fixed_step(h);
     }
     let names = [
         "vco1_cv",
