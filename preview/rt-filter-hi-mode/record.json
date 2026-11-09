@@ -1,0 +1,114 @@
+{
+  "kind": "The REV 1 filters and VCA at the higher quality (four times) and HI (twice) beside ngspice 47; a listening derivative",
+  "machine": "omarchy",
+  "model_commit": "e1e4317",
+  "ngspice": "ngspice-47",
+  "sample_rate_hz": 48000,
+  "bits": 16,
+  "cases": [
+    {
+      "name": "lp7-peak7",
+      "window_s": [
+        0.25,
+        0.44242499754658127
+      ],
+      "looped_to_3_s": true,
+      "shared_gain": 1.7386965845522278,
+      "files": [
+        {
+          "name": "lp7-peak7-ngspice.wav",
+          "sha256": "00d06373c42d152578cd8b01bfd02a829d73ae2a4f430e6866ead42a76e5f650",
+          "source_sha256": "dfead31c29916cd362424c580267ad1998480e51389716558ecaca7c939bc8ec"
+        },
+        {
+          "name": "lp7-peak7-higher.wav",
+          "sha256": "d89fae40b971c4de0c4e3f3344a20af643e85ff89ed7cced3721b5d0c194f6db",
+          "source_sha256": "8c57d08104815e04f643d90414c6125b4b89821eabcb012f23c9332f2df7aa45"
+        },
+        {
+          "name": "lp7-peak7-hi.wav",
+          "sha256": "6d0cfb3b8b55d460a94d38210c4008aff2d9287d24dda7b159f31c8e5e5926c8",
+          "source_sha256": "633a7e63de3f24ee722ca8f91273e437e4ebd99cf6fa0af1efd6a5db4d92723c"
+        }
+      ],
+      "against_ngspice": {
+        "higher": {
+          "difference_db_under_signal": -36.86044272892686
+        },
+        "hi": {
+          "difference_db_under_signal": -33.101569868833714
+        }
+      }
+    },
+    {
+      "name": "eg2-sweep",
+      "window_s": [
+        0.05,
+        0.35
+      ],
+      "looped_to_3_s": false,
+      "shared_gain": 1.5365028011906072,
+      "files": [
+        {
+          "name": "eg2-sweep-ngspice.wav",
+          "sha256": "77f9517aac515d6bd2384286f1e09635271fd87dd10e40bc4a9b98665e8b71b1",
+          "source_sha256": "2364d49ee5f2d97f1a336533dcfe3e57c3f0b5b7268ab8a1f0b4fbf699484735"
+        },
+        {
+          "name": "eg2-sweep-higher.wav",
+          "sha256": "2caefab1366693e36bcf1222ba42505684f80ae759554255ad8e19a2435bdd30",
+          "source_sha256": "f4be6e6f78cd93f6542ff80776923caaddcd52a3bce44b0714f5c9dddc59a11e"
+        },
+        {
+          "name": "eg2-sweep-hi.wav",
+          "sha256": "ee5f49bae5c3f0c95bea524390072c404ca2858d9b014047da655e1b57b61532",
+          "source_sha256": "c5d189df7bdcbc65398f5e61e7ebf17e6ea280fc8c1412436251a19ffc54c251"
+        }
+      ],
+      "against_ngspice": {
+        "higher": {
+          "difference_db_under_signal": -35.441795976075966
+        },
+        "hi": {
+          "difference_db_under_signal": -34.07344976361909
+        }
+      }
+    },
+    {
+      "name": "lp6-peak10",
+      "window_s": [
+        0.4,
+        2.4
+      ],
+      "looped_to_3_s": false,
+      "shared_gain": 2.6153356670051178,
+      "files": [
+        {
+          "name": "lp6-peak10-ngspice.wav",
+          "sha256": "c0230c511b3dbc7a52d136a9b40274e7aa46bb7123ab1f56f88d7741a55c09bd",
+          "source_sha256": "e9debbe563cbd13c7d1fe1543812546ef9dc1c3e28daec9128cb115f73623b5f"
+        },
+        {
+          "name": "lp6-peak10-higher.wav",
+          "sha256": "b714d9588388b4632616b42e7d3a6d02657c9b83a454d0c1c2f37351396573ce",
+          "source_sha256": "94287ba529aedabde3a15f714f07ec6d83b71462137a45167e72bbce050a568d"
+        },
+        {
+          "name": "lp6-peak10-hi.wav",
+          "sha256": "4f9a1a6fac6a254db83757299d0d51e1bb7d778644b31b22824a9e68be006c5f",
+          "source_sha256": "3b560d0cad6df0015ff439044b7d558063362d60386e9ae20b9602703fce3dfb"
+        }
+      ],
+      "against_ngspice": {
+        "higher": {
+          "cents": 0.30084390972199976,
+          "level_db": -0.061125174228284375
+        },
+        "hi": {
+          "cents": 0.9189962059716952,
+          "level_db": -0.008545932096244751
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,155 @@
+    Finished `release` profile [optimized + debuginfo] target(s) in 1.06s
+     Running tests/hi_rev1.rs (/home/idlewile/.cache/ms20-target-rt-filter-hi-mode/release/deps/hi_rev1-e58e6d6fc8766f80)
+
+running 6 tests
+| 96000 | LP | 2 | 52.544 | -0.139 | +0.009 |
+| 96000 | LP | 4 | 276.640 | +0.012 | +0.009 |
+| 96000 | LP | 6 | 1523.414 | +0.918 | +0.009 |
+| 96000 | LP | 8 | 8782.315 | +25.255 | +0.219 |
+| 96000 | HP | 2 | 48.104 | -0.017 | +0.005 |
+| 96000 | HP | 4 | 242.576 | +0.028 | +0.006 |
+| 96000 | HP | 6 | 1324.142 | +0.701 | +0.006 |
+| 96000 | HP | 8 | 7649.928 | +18.171 | +0.247 |
+test hi_self_oscillation_pitch_matches_ngspice ... ok
+cutoff sweep at 96000 Hz: window levels within 0.0393 dB; difference at most -16.7 dB under the window
+test hi_cutoff_sweep_follows_ngspice ... ok
+| 192000 | LP | 2 | 52.544 | -0.140 | +0.009 |
+| 192000 | LP | 4 | 276.640 | -0.010 | +0.009 |
+| 192000 | LP | 6 | 1523.414 | +0.301 | +0.009 |
+| 192000 | LP | 8 | 8782.315 | +7.354 | +0.149 |
+| 192000 | HP | 2 | 48.104 | -0.018 | +0.005 |
+| 192000 | HP | 4 | 242.576 | +0.011 | +0.006 |
+| 192000 | HP | 6 | 1324.142 | +0.231 | +0.006 |
+| 192000 | HP | 8 | 7649.928 | +5.515 | +0.129 |
+test self_oscillation_pitch_matches_ngspice ... ok
+cutoff sweep at 192000 Hz: window levels within 0.0441 dB; difference at most -23.6 dB under the window
+test a_cutoff_sweep_follows_ngspice ... ok
+96000 Hz, default panel, drive 1: iterations 1.120 a solve, most 4; mixed 0.083752 dB, own samples 0.000133 dB, first 0.000004 dB; lp_out 0.248906 dB, own samples 0.165223 dB, first 0.002321 dB; signal_output 0.279845 dB, own samples 0.196169 dB, first 0.002329 dB;
+192000 Hz, default panel, drive 1: iterations 1.056 a solve, most 3; mixed 0.020945 dB, own samples 0.000029 dB, first 0.000001 dB; lp_out 0.059844 dB, own samples 0.038946 dB, first 0.000539 dB; signal_output 0.066660 dB, own samples 0.045763 dB, first 0.000549 dB;
+96000 Hz, HP 0, LP 7 PEAK 7, drive 1: iterations 1.447 a solve, most 4; mixed 0.083752 dB, own samples 0.000133 dB, first 0.000004 dB; lp_out 0.229857 dB, own samples 0.146172 dB, first 0.000757 dB; signal_output 0.273302 dB, own samples 0.189626 dB, first 0.000881 dB;
+192000 Hz, HP 0, LP 7 PEAK 7, drive 1: iterations 1.295 a solve, most 3; mixed 0.020945 dB, own samples 0.000029 dB, first 0.000001 dB; lp_out 0.051604 dB, own samples 0.030704 dB, first 0.000161 dB; signal_output 0.061781 dB, own samples 0.040881 dB, first 0.000205 dB;
+96000 Hz, HP 3 PEAK 7, LP 6 PEAK 7, drive 2: iterations 1.426 a solve, most 8; mixed 0.083752 dB, own samples 0.000133 dB, first 0.000004 dB; lp_out 0.162748 dB, own samples 0.079064 dB, first 0.001285 dB; signal_output 0.187529 dB, own samples 0.103845 dB, first 0.001299 dB;
+192000 Hz, HP 3 PEAK 7, LP 6 PEAK 7, drive 2: iterations 1.191 a solve, most 7; mixed 0.020945 dB, own samples 0.000029 dB, first 0.000001 dB; lp_out 0.030702 dB, own samples 0.010038 dB, first 0.000372 dB; signal_output 0.035988 dB, own samples 0.015086 dB, first 0.000390 dB;
+96000 Hz, HP 0, LP 5 PEAK 10, drive 2: iterations 1.598 a solve, most 8; mixed 0.083752 dB, own samples 0.000133 dB, first 0.000004 dB; lp_out 9.224899 dB, own samples 9.157678 dB, first 0.002185 dB; signal_output 22.056020 dB, own samples 22.063448 dB, first 0.004217 dB;
+192000 Hz, HP 0, LP 5 PEAK 10, drive 2: iterations 1.385 a solve, most 7; mixed 0.020945 dB, own samples 0.000029 dB, first 0.000001 dB; lp_out 5.321717 dB, own samples 5.324959 dB, first 0.007570 dB; signal_output 18.414951 dB, own samples 18.419579 dB, first 0.009963 dB;
+96000 Hz, both CUTOFF and PEAK 10, drive 2: iterations 5.388 a solve, most 14; mixed 0.083752 dB, own samples 0.000133 dB, first 0.000004 dB; lp_out 27.122535 dB, own samples 27.112822 dB, first 27.112822 dB; signal_output 29.599129 dB, own samples 29.600126 dB, first 29.600126 dB;
+test hi_harmonics_at_the_takes_drive_match_ngspice ... ok
+192000 Hz, both CUTOFF and PEAK 10, drive 2: iterations 1.066 a solve, most 14; mixed 0.020945 dB, own samples 0.000029 dB, first 0.000001 dB; lp_out 30.530391 dB, own samples 30.518880 dB, first 30.109977 dB; signal_output 31.919884 dB, own samples 31.919717 dB, first 31.919717 dB;
+test harmonics_at_the_takes_drive_match_ngspice ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.05s
+
+     Running tests/hi_rev1_ac.rs (/home/idlewile/.cache/ms20-target-rt-filter-hi-mode/release/deps/hi_rev1_ac-655dab1c4e415cb9)
+
+running 6 tests
+| 0.5 | -38.9734 | -0.000038 |
+| 1 | -20.1040 | -0.000041 |
+| 2 | -10.9569 | -0.000048 |
+| 3 | -6.7675 | -0.000054 |
+| 4 | -4.0929 | -0.000061 |
+| 5 | -2.1577 | -0.000067 |
+| 6 | -0.6599 | -0.000073 |
+| 8 | 1.5559 | -0.000085 |
+| 10 | 3.1502 | -0.000097 |
+VCA law at 96000 Hz: largest difference 0.000097 dB
+test hi_vca_law_matches_ngspice ... ok
+| 0.5 | -38.9734 | -0.000009 |
+| 1 | -20.1040 | -0.000010 |
+| 2 | -10.9569 | -0.000012 |
+| 3 | -6.7675 | -0.000014 |
+| 4 | -4.0929 | -0.000015 |
+| 5 | -2.1577 | -0.000017 |
+| 6 | -0.6599 | -0.000018 |
+| 8 | 1.5559 | -0.000021 |
+| 10 | 3.1502 | -0.000024 |
+VCA law at 192000 Hz: largest difference 0.000024 dB
+test vca_law_matches_ngspice ... ok
+output 0: stepped 1.061753e-1, linearised 1.061749e-1 (3.82e-6)
+output 1: stepped 3.596782e-1, linearised 3.596791e-1 (2.40e-6)
+output 2: stepped 8.679721e-1, linearised 8.680038e-1 (3.65e-5)
+test hi_small_signal_matches_a_small_sine ... ok
+output 0: stepped 1.061686e-1, linearised 1.061682e-1 (3.45e-6)
+output 1: stepped 3.599413e-1, linearised 3.599419e-1 (1.83e-6)
+output 2: stepped 8.686187e-1, linearised 8.686505e-1 (3.67e-5)
+test small_signal_matches_a_small_sine ... ok
+192000 Hz
+| Filter | CUTOFF | PEAK | Feature | ngspice Hz | cents | dB | largest dB, 20 Hz to 20 kHz |
+| HP | 0 | 0 | differ: None None | | | | 0.101 at 19974 Hz |
+| HP | 0 | 7 | differ: None None | | | | 0.098 at 19974 Hz |
+| HP | 0 | 10 | differ: None None | | | | 0.098 at 19974 Hz |
+| HP | 2 | 0 | corner | 74.73 | -0.001 | -0.000 | 0.101 at 19974 Hz |
+| HP | 2 | 7 | peak | 49.55 | -0.009 | +0.000 | 0.000 at 52 Hz |
+| HP | 2 | 10 | peak | 56.74 | -0.028 | +0.000 | 0.098 at 19974 Hz |
+| HP | 4 | 0 | corner | 424.13 | +0.000 | +0.000 | 0.100 at 19974 Hz |
+| HP | 4 | 7 | peak | 254.48 | +0.012 | +0.000 | 0.001 at 244 Hz |
+| HP | 4 | 10 | peak | 291.40 | -0.013 | +0.000 | 0.098 at 19974 Hz |
+| HP | 6 | 0 | corner | 1997.38 | -0.004 | -0.000 | 0.094 at 19974 Hz |
+| HP | 6 | 7 | peak | 1372.55 | +0.031 | +0.000 | 0.005 at 1288 Hz |
+| HP | 6 | 10 | peak | 1572.31 | +0.013 | +0.000 | 0.102 at 19974 Hz |
+| HP | 8 | 0 | corner | 5774.41 | -0.001 | -0.000 | 0.026 at 13896 Hz |
+| HP | 8 | 7 | peak | 7221.23 | +0.273 | +0.001 | 0.127 at 14057 Hz |
+| HP | 8 | 10 | peak | 8342.48 | -1.356 | +0.001 | 0.161 at 19974 Hz |
+| HP | 10 | 0 | corner | 9689.65 | +17.049 | +0.058 | 0.074 at 1148 Hz |
+| HP | 10 | 7 | corner | 17153.90 | +19.455 | +0.150 | 0.254 at 3509 Hz |
+| HP | 10 | 10 | corner | 15100.21 | +27.646 | +0.150 | 0.191 at 2345 Hz |
+| LP | 0 | 0 | corner | 24.86 | -0.028 | +0.001 | 0.001 at 20 Hz |
+| LP | 0 | 7 | corner | 22.63 | +0.006 | -0.000 | 0.000 at 20 Hz |
+| LP | 0 | 10 | corner | 22.49 | +0.042 | -0.002 | 0.002 at 20 Hz |
+| LP | 2 | 0 | corner | 34.67 | -0.116 | +0.001 | 0.001 at 20 Hz |
+| LP | 2 | 7 | peak | 54.34 | -0.059 | +0.005 | 0.010 at 53 Hz |
+| LP | 2 | 10 | corner | 67.31 | -0.131 | +0.000 | 0.001 at 20 Hz |
+| LP | 4 | 0 | corner | 129.09 | -0.192 | +0.001 | 0.001 at 803 Hz |
+| LP | 4 | 7 | peak | 289.99 | +0.050 | +0.000 | 0.001 at 280 Hz |
+| LP | 4 | 10 | corner | 345.99 | -0.029 | +0.000 | 0.001 at 871 Hz |
+| LP | 6 | 0 | corner | 678.48 | -0.044 | +0.000 | 0.023 at 4342 Hz |
+| LP | 6 | 7 | peak | 1571.75 | +0.076 | -0.000 | 0.006 at 2126 Hz |
+| LP | 6 | 10 | corner | 1872.28 | -0.073 | -0.000 | 0.032 at 4734 Hz |
+| LP | 8 | 0 | corner | 3589.02 | -0.006 | +0.000 | 0.556 at 19974 Hz |
+| LP | 8 | 7 | peak | 8133.31 | +0.384 | +0.000 | 0.199 at 11359 Hz |
+| LP | 8 | 10 | corner | 9916.13 | -3.336 | -0.002 | 0.643 at 19974 Hz |
+| LP | 10 | 0 | corner | 13407.59 | +0.011 | +0.000 | 0.167 at 19974 Hz |
+| LP | 10 | 7 | differ: None None | | | | 0.366 at 19974 Hz |
+| LP | 10 | 10 | differ: None None | | | | 0.010 at 19974 Hz |
+test resonance_at_every_cutoff_and_peak_mark_matches_ngspice ... ok
+96000 Hz
+| Filter | CUTOFF | PEAK | Feature | ngspice Hz | cents | dB | largest dB, 20 Hz to 20 kHz |
+| HP | 0 | 0 | differ: None None | | | | 0.475 at 19974 Hz |
+| HP | 0 | 7 | differ: None None | | | | 0.465 at 19974 Hz |
+| HP | 0 | 10 | differ: None None | | | | 0.463 at 19974 Hz |
+| HP | 2 | 0 | corner | 74.73 | -0.001 | +0.000 | 0.475 at 19974 Hz |
+| HP | 2 | 7 | peak | 49.55 | -0.009 | +0.000 | 0.000 at 47 Hz |
+| HP | 2 | 10 | peak | 56.74 | -0.029 | +0.000 | 0.463 at 19974 Hz |
+| HP | 4 | 0 | corner | 424.13 | -0.001 | -0.000 | 0.474 at 19974 Hz |
+| HP | 4 | 7 | peak | 254.48 | +0.012 | +0.000 | 0.001 at 242 Hz |
+| HP | 4 | 10 | peak | 291.40 | -0.022 | +0.000 | 0.465 at 19974 Hz |
+| HP | 6 | 0 | corner | 1997.38 | -0.001 | -0.000 | 0.448 at 19974 Hz |
+| HP | 6 | 7 | peak | 1372.55 | +0.031 | +0.000 | 0.014 at 2372 Hz |
+| HP | 6 | 10 | peak | 1572.31 | -0.239 | +0.000 | 0.480 at 19974 Hz |
+| HP | 8 | 0 | corner | 5774.41 | -0.016 | -0.000 | 0.104 at 13580 Hz |
+| HP | 8 | 7 | peak | 7221.23 | +0.273 | +0.001 | 0.525 at 14057 Hz |
+| HP | 8 | 10 | peak | 8342.48 | -6.954 | +0.001 | 0.724 at 19974 Hz |
+| HP | 10 | 0 | corner | 9689.65 | +65.927 | +0.219 | 0.322 at 1148 Hz |
+| HP | 10 | 7 | corner | 17153.90 | +61.634 | -0.018 | 1.371 at 3509 Hz |
+| HP | 10 | 10 | corner | 15100.21 | +107.577 | +0.380 | 1.061 at 2345 Hz |
+| LP | 0 | 0 | corner | 24.86 | -0.028 | +0.001 | 0.001 at 20 Hz |
+| LP | 0 | 7 | corner | 22.63 | +0.006 | -0.000 | 0.000 at 20 Hz |
+| LP | 0 | 10 | corner | 22.49 | +0.042 | -0.002 | 0.002 at 20 Hz |
+| LP | 2 | 0 | corner | 34.67 | -0.116 | +0.001 | 0.001 at 20 Hz |
+| LP | 2 | 7 | peak | 54.34 | -0.059 | +0.005 | 0.010 at 53 Hz |
+| LP | 2 | 10 | corner | 67.31 | -0.132 | +0.000 | 0.001 at 20 Hz |
+| LP | 4 | 0 | corner | 129.09 | -0.192 | +0.001 | 0.003 at 803 Hz |
+| LP | 4 | 7 | peak | 289.99 | +0.050 | +0.000 | 0.001 at 307 Hz |
+| LP | 4 | 10 | corner | 345.99 | -0.044 | +0.000 | 0.004 at 871 Hz |
+| LP | 6 | 0 | corner | 678.48 | -0.044 | +0.000 | 0.091 at 4342 Hz |
+| LP | 6 | 7 | peak | 1571.75 | +0.076 | -0.000 | 0.026 at 2126 Hz |
+| LP | 6 | 10 | corner | 1872.28 | -0.519 | -0.000 | 0.131 at 4734 Hz |
+| LP | 8 | 0 | corner | 3589.02 | -0.006 | +0.000 | 2.499 at 19974 Hz |
+| LP | 8 | 7 | peak | 8133.31 | +0.384 | +0.000 | 0.834 at 11359 Hz |
+| LP | 8 | 10 | corner | 9916.13 | -14.297 | -0.002 | 2.862 at 19974 Hz |
+| LP | 10 | 0 | corner | 13407.59 | +0.009 | +0.000 | 0.778 at 19974 Hz |
+| LP | 10 | 7 | differ: None None | | | | 2.113 at 19974 Hz |
+| LP | 10 | 10 | differ: None None | | | | 0.050 at 19974 Hz |
+test hi_resonance_at_every_cutoff_and_peak_mark_matches_ngspice ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.74s
+

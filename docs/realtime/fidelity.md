@@ -3,6 +3,69 @@
 Each section states its boundary and acceptance status; a partial circuit test does not
 certify a complete voice.
 
+## HI: the REV 1 filters' quality setting, 2026-11-08 (rt-filter-hi-mode, D113)
+
+**The filter path takes a quality, as the CA-72's modes do** (`rev1::Quality`,
+`Path::with_quality`): `Quality::Hi`, the default, runs the model at twice the host's rate (96 kHz
+on a 48 kHz host), and `Quality::Higher` at four times, the model of the section below with every
+figure there unchanged. Both use the trapezoidal rule and the period-back start
+(`Options::DEFAULT`). The four-times tests are unchanged; HI's run the same benches at 96 kHz with
+their own ceilings, a little above each figure (`hi_` before each name in `tests/hi_rev1.rs` and
+`tests/hi_rev1_ac.rs`; `the_quality_sets_the_rate` holds the rates). Every figure is from
+`rt-filter-hi-mode/tests.log` and equals the rt-filter-disc study's 2x row to the digits given. HI
+misses the four-times model's figures by the trapezoidal rule's warping at 96 kHz: it is a
+recorded shortfall, the price of its cost (D113).
+
+**Harmonics 1 to 20 at the takes' drive** (`hi_harmonics_at_the_takes_drive_match_ngspice`),
+largest difference, dB; the harness resamples the model's 96 kHz samples, its floor the drive's
+0.084 dB (own samples 1.3e-4, ceiling 1.5e-4):
+
+| Case | LP OUT own samples | SIGNAL OUT own samples | LP OUT harness | SIGNAL OUT harness | Ceilings (own; harness) |
+|---|---:|---:|---:|---:|---|
+| Default panel, drive 1 | 0.165 | 0.196 | 0.249 | 0.280 | 0.17, 0.2; 0.26, 0.29 |
+| HP 0, LP 7 PEAK 7, drive 1 | 0.146 | 0.190 | 0.230 | 0.273 | 0.15, 0.195; 0.24, 0.28 |
+| HP 3 PEAK 7, LP 6 PEAK 7, drive 2 | 0.079 | 0.104 | 0.163 | 0.188 | 0.085, 0.11; 0.17, 0.195 |
+
+At LP 5 PEAK 10, drive 2, the first harmonic is within 0.0022 dB at LP OUT and 0.0042 dB at
+SIGNAL OUT (ceilings 0.003 and 0.005). With both CUTOFFs and PEAKs at 10 only the solves are
+held, as at four times.
+
+**Resonance at every mark** (`hi_resonance_at_every_cutoff_and_peak_mark_matches_ngspice`), on
+the same terms as below. Every feature at marks 0 to 8 is within 0.52 cent and 0.005 dB of
+ngspice's (ceilings 0.6 cent and 0.007 dB), except at mark 8 PEAK 10, prewarped at its
+oscillation: the low-pass's corner is -14.3 cents and the high-pass's peak -7.0 (ceiling 16).
+Where they differ from the four-times model's, model minus ngspice in cents:
+
+| Filter | Mark 6 PEAK 10 | Mark 8 PEAK 0 | Mark 8 PEAK 7 | Mark 8 PEAK 10 |
+|---|---:|---:|---:|---:|
+| HP | -0.239 | -0.016 | +0.273 | -6.954 |
+| LP | -0.519 | -0.006 | +0.384 | -14.297 |
+
+The band's largest difference (20 Hz to 20 kHz, within 20 dB of the largest level) lies near
+20 kHz, where the warping at 96 kHz is four times that at 192: up to 0.72 dB high-pass (ceiling
+0.75; 0.47 at marks 0 to 6), 2.86 dB low-pass at mark 8 (ceiling 3.0; 0.13 at marks 0 to 6), and
+2.11 dB at mark 10 (ceiling 2.2). The model's own linearisation agrees with a stepped 10 uV sine
+to 3.7e-5 at 96 kHz (`hi_small_signal_matches_a_small_sine`).
+
+**Self-oscillation** (`hi_self_oscillation_pitch_matches_ngspice`), model minus ngspice:
+
+| Filter | Mark 2 | Mark 4 | Mark 6 | Mark 8 |
+|---|---|---|---|---|
+| LP | -0.139 cent, +0.009 dB | +0.012, +0.009 | +0.918, +0.009 | +25.255, +0.219 |
+| HP | -0.017, +0.005 | +0.028, +0.006 | +0.701, +0.006 | +18.171, +0.247 |
+
+Ceilings: 1 cent and 0.012 dB at marks 2 to 6; 27 cents and 0.24 dB low-pass at mark 8, 20 cents
+and 0.27 dB high-pass.
+
+**The VCA's law** (`hi_vca_law_matches_ngspice`): within 9.7e-5 dB from 0.5 to 10 V (ceiling
+1.2e-4). **Controls moving** (`hi_cutoff_sweep_follows_ngspice`): each 10 ms window's level within
+0.0393 dB of ngspice's (ceiling 0.042), the waveforms' difference at least 16.7 dB under the
+window (ceiling 16).
+
+The [listening page](https://[tailnet-host-redacted]:8443/rt-filter-hi-mode.html) puts
+ngspice, the four-times model and HI side by side; its cost is in
+[cost.md](cost.md#hi-rev-1-the-quality-setting-rt-filter-hi-mode).
+
 ## HI: the REV 1 filters from their own equations, 2026-11-08 (rt-filter-hi-2)
 
 **A HI candidate: its fidelity is held below by named tests; it misses its CPU slice
