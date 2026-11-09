@@ -184,128 +184,143 @@ fn shapers_match_ngspice() {
         return;
     };
     let cache = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/rt-vco-hi-2/shapers");
-    let mut worst_saw: f64 = 0.0;
-    for case in CASES {
-        let id = case.section.id();
-        let mut panel = Panel {
-            pulse_width: case.pw,
-            ..Panel::default()
-        };
-        if case.section == Section::Vco1 {
-            panel.range_one = case.sections;
-        } else {
-            panel.range_two = case.sections;
-        }
-        let current = Table::new(case.section, &panel, &TRIMS, BUILD)
-            .expect("table")
-            .current(case.cv, 0.0);
-        let boundary = if case.section == Section::Vco2 {
-            Boundary::Loaded
-        } else {
-            Boundary::Core
-        };
-        let map = CoreMap::shared_at(case.section, BUILD, boundary).expect("map");
-        let period = map.period(current);
-        let (saw, wave_nodes): (String, Vec<(&str, String)>) = match case.section {
-            Section::Vco1 => (
-                "vco1_saw".into(),
-                vec![
-                    ("triangle", "vco1_triangle".into()),
-                    ("pulse", "vco1_pulse".into()),
-                ],
-            ),
-            _ => ("vco2_saw".into(), vec![("pulse", "vco2_vco2_pulse".into())]),
-        };
-        let typed = ms20_circuit::circuit::section_with(case.section, &panel, &TRIMS, BUILD)
-            .expect("section");
-        let mut deck = format!(
-            "MS-20 {id} section and shapers, ideal CV; omarchy\n.temp 25\n.options method=gear maxord=2 reltol=1e-6 abstol=1e-14 vntol=1e-9 chgtol=1e-18 trtol=1\n"
-        );
-        deck.push_str(&ms20_lab::models::library());
-        for (rail, volts) in ms20_circuit::circuit::RAILS {
-            writeln!(deck, "v_{rail} {rail} 0 {volts}").expect("string");
-        }
-        deck.push_str(&ms20_lab::netlist::elements(&typed).expect("netlist"));
-        let mut save = format!("v({id}_ramp) v({saw})");
-        for (_, n) in &wave_nodes {
-            write!(save, " v({n})").expect("string");
-        }
-        writeln!(
-            deck,
-            "v_cv {id}_cv 0 {:.15e}\nv_exp exp_control 0 0\ni_kick 0 {id}_ramp PWL(0 0 1u 0 1.01u 1u 1.02u 1u 1.03u 0)\n.save {save}",
-            case.cv
-        )
-        .expect("string");
-        let stop = rounded(SETTLED + period * (PERIODS + 1) as f64);
-        let step = rounded(period / 2000.0);
-        let plot = ms20_lab::power::run_cached(
-            &ng,
-            &deck,
-            &[&format!(
-                "tran {step:.6e} {stop:.6e} {SETTLED:.6e} {step:.6e}"
-            )],
-            &cache,
-        )
-        .expect("ngspice section")
-        .remove(0);
-        let t = plot.get("time").expect("time").to_vec();
-        let ramp = plot.get(&format!("{id}_ramp")).expect("ramp").to_vec();
-        let c = crossings(&t, &ramp);
-        assert!(c.len() > 4, "{} crossings", c.len());
-        let ng_period = (c[c.len() - 1] - c[0]) / (c.len() - 1) as f64;
-        let a = c[c.len() - 2];
-        let n = 20.min((20_000.0 * ng_period) as usize);
+    // The cases run at once (each takes a slot of its own).
+    let worsts: Vec<f64> = std::thread::scope(|s| {
+        let handles: Vec<_> = CASES
+            .iter()
+            .map(|case| {
+                let (ng, cache) = (&ng, &cache);
+                s.spawn(move || {
+                    let mut saw_worst: f64 = 0.0;
+                    let id = case.section.id();
+                    let mut panel = Panel {
+                        pulse_width: case.pw,
+                        ..Panel::default()
+                    };
+                    if case.section == Section::Vco1 {
+                        panel.range_one = case.sections;
+                    } else {
+                        panel.range_two = case.sections;
+                    }
+                    let current = Table::new(case.section, &panel, &TRIMS, BUILD)
+                        .expect("table")
+                        .current(case.cv, 0.0);
+                    let boundary = if case.section == Section::Vco2 {
+                        Boundary::Loaded
+                    } else {
+                        Boundary::Core
+                    };
+                    let map = CoreMap::shared_at(case.section, BUILD, boundary).expect("map");
+                    let period = map.period(current);
+                    let (saw, wave_nodes): (String, Vec<(&str, String)>) = match case.section {
+                        Section::Vco1 => (
+                            "vco1_saw".into(),
+                            vec![
+                                ("triangle", "vco1_triangle".into()),
+                                ("pulse", "vco1_pulse".into()),
+                            ],
+                        ),
+                        _ => ("vco2_saw".into(), vec![("pulse", "vco2_vco2_pulse".into())]),
+                    };
+                    let typed = ms20_circuit::circuit::section_with(case.section, &panel, &TRIMS, BUILD)
+                        .expect("section");
+                    let mut deck = format!(
+                        "MS-20 {id} section and shapers, ideal CV; omarchy\n.temp 25\n.options method=gear maxord=2 reltol=1e-6 abstol=1e-14 vntol=1e-9 chgtol=1e-18 trtol=1\n"
+                    );
+                    deck.push_str(&ms20_lab::models::library());
+                    for (rail, volts) in ms20_circuit::circuit::RAILS {
+                        writeln!(deck, "v_{rail} {rail} 0 {volts}").expect("string");
+                    }
+                    deck.push_str(&ms20_lab::netlist::elements(&typed).expect("netlist"));
+                    let mut save = format!("v({id}_ramp) v({saw})");
+                    for (_, n) in &wave_nodes {
+                        write!(save, " v({n})").expect("string");
+                    }
+                    writeln!(
+                        deck,
+                        "v_cv {id}_cv 0 {:.15e}\nv_exp exp_control 0 0\ni_kick 0 {id}_ramp PWL(0 0 1u 0 1.01u 1u 1.02u 1u 1.03u 0)\n.save {save}",
+                        case.cv
+                    )
+                    .expect("string");
+                    let stop = rounded(SETTLED + period * (PERIODS + 1) as f64);
+                    let step = rounded(period / 2000.0);
+                    let plot = ms20_lab::power::run_cached(
+                        ng,
+                        &deck,
+                        &[&format!(
+                            "tran {step:.6e} {stop:.6e} {SETTLED:.6e} {step:.6e}"
+                        )],
+                        cache,
+                    )
+                    .expect("ngspice section")
+                    .remove(0);
+                    let t = plot.get("time").expect("time").to_vec();
+                    let ramp = plot.get(&format!("{id}_ramp")).expect("ramp").to_vec();
+                    let c = crossings(&t, &ramp);
+                    assert!(c.len() > 4, "{} crossings", c.len());
+                    let ng_period = (c[c.len() - 1] - c[0]) / (c.len() - 1) as f64;
+                    let a = c[c.len() - 2];
+                    let n = 20.min((20_000.0 * ng_period) as usize);
 
-        // The model.
-        let mut core = Core::new(map.clone(), RATE).expect("core");
-        let mut sh = Shapers::new(case.section, &panel, &TRIMS, BUILD, RATE).expect("shapers");
-        sh.prepare_glitch(&panel, &TRIMS, BUILD, &map)
-            .expect("triangle glitch");
-        let e = map.at(current);
-        sh.start_between(e.threshold, map.end + current / e.capacitance * e.event);
-        let pre = (SETTLED * RATE) as usize;
-        let span = (0.25 * RATE) as usize;
-        let (mut mt, mut ms, mut mtri, mut mp) = (vec![], vec![], vec![], vec![]);
-        for k in 0..pre + span {
-            core.tick(current);
-            let o = sh.tick(&core);
-            if k >= pre {
-                assert!(o.saw.is_finite() && o.pulse.is_finite(), "not finite");
-                mt.push((k + 1) as f64 / RATE);
-                ms.push(o.saw);
-                mtri.push(o.triangle);
-                mp.push(o.pulse);
-            }
-        }
-        assert_eq!(sh.newton_caps, 0, "the follower's Newton capped");
-        let whole = ((mt[mt.len() - 1] - mt[0]) / period).floor() * period + mt[0];
-        let keep = mt.partition_point(|&x| x < whole);
-        let mut waves: Vec<(&str, Vec<f64>, &Vec<f64>)> =
-            vec![("saw", plot.get(&saw).expect("saw").to_vec(), &ms)];
-        for (name, node) in &wave_nodes {
-            let model = if *name == "triangle" { &mtri } else { &mp };
-            waves.push((name, plot.get(node).expect("wave").to_vec(), model));
-        }
-        for (name, reference, model) in waves {
-            let hn = fourier_pl(&t, &reference, a, ng_period, n);
-            let hm = fourier_ls(&mt[..keep], &model[..keep], period, n);
-            let top = hn.iter().cloned().fold(0.0, f64::max);
-            let worst = hn
-                .iter()
-                .zip(&hm)
-                .filter(|(r, _)| **r > top * 1e-3)
-                .map(|(r, m)| (20.0 * libm::log10(m / r)).abs())
-                .fold(0.0, f64::max);
-            assert!(worst.is_finite());
-            eprintln!(
-                "{id} {} sections, {:.4} V, PW {}: {name} harmonics 1 to {n} within {worst:.4} dB",
-                case.sections, case.cv, case.pw
-            );
-            if name == "saw" {
-                worst_saw = worst_saw.max(worst);
-            }
-        }
-    }
+                    // The model.
+                    let mut core = Core::new(map.clone(), RATE).expect("core");
+                    let mut sh = Shapers::new(case.section, &panel, &TRIMS, BUILD, RATE).expect("shapers");
+                    sh.prepare_glitch(&panel, &TRIMS, BUILD, &map)
+                        .expect("triangle glitch");
+                    let e = map.at(current);
+                    sh.start_between(e.threshold, map.end + current / e.capacitance * e.event);
+                    let pre = (SETTLED * RATE) as usize;
+                    let span = (0.25 * RATE) as usize;
+                    let (mut mt, mut ms, mut mtri, mut mp) = (vec![], vec![], vec![], vec![]);
+                    for k in 0..pre + span {
+                        core.tick(current);
+                        let o = sh.tick(&core);
+                        if k >= pre {
+                            assert!(o.saw.is_finite() && o.pulse.is_finite(), "not finite");
+                            mt.push((k + 1) as f64 / RATE);
+                            ms.push(o.saw);
+                            mtri.push(o.triangle);
+                            mp.push(o.pulse);
+                        }
+                    }
+                    assert_eq!(sh.newton_caps, 0, "the follower's Newton capped");
+                    let whole = ((mt[mt.len() - 1] - mt[0]) / period).floor() * period + mt[0];
+                    let keep = mt.partition_point(|&x| x < whole);
+                    let mut waves: Vec<(&str, Vec<f64>, &Vec<f64>)> =
+                        vec![("saw", plot.get(&saw).expect("saw").to_vec(), &ms)];
+                    for (name, node) in &wave_nodes {
+                        let model = if *name == "triangle" { &mtri } else { &mp };
+                        waves.push((name, plot.get(node).expect("wave").to_vec(), model));
+                    }
+                    for (name, reference, model) in waves {
+                        let hn = fourier_pl(&t, &reference, a, ng_period, n);
+                        let hm = fourier_ls(&mt[..keep], &model[..keep], period, n);
+                        let top = hn.iter().cloned().fold(0.0, f64::max);
+                        let worst = hn
+                            .iter()
+                            .zip(&hm)
+                            .filter(|(r, _)| **r > top * 1e-3)
+                            .map(|(r, m)| (20.0 * libm::log10(m / r)).abs())
+                            .fold(0.0, f64::max);
+                        assert!(worst.is_finite());
+                        eprintln!(
+                            "{id} {} sections, {:.4} V, PW {}: {name} harmonics 1 to {n} within {worst:.4} dB",
+                            case.sections, case.cv, case.pw
+                        );
+                        if name == "saw" {
+                            saw_worst = saw_worst.max(worst);
+                        }
+                    }
+                    saw_worst
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .map(|h| h.join().expect("case"))
+            .collect()
+    });
+    let worst_saw = worsts.iter().cloned().fold(0.0, f64::max);
     eprintln!("the saws within {worst_saw:.4} dB of ngspice");
     assert!(worst_saw <= SAW_CEILING_DB, "saw {worst_saw} dB");
 }
