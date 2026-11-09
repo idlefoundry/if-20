@@ -100,6 +100,9 @@ pub struct Shapers {
     /// VCO 1's triangle: its glitch at each reset (IC2.b slewing while the saw sweeps through
     /// the kink), V s, at each of `CoreMap::currents`; empty until prepared.
     glitch: Vec<f64>,
+    /// The first of those currents and ln of their ratio (so a lookup allocates nothing).
+    glitch_i0: f64,
+    glitch_step: f64,
     /// The triangle's kink (saw volts) and its slope below and above it.
     kink: f64,
     below: f64,
@@ -301,6 +304,8 @@ impl Shapers {
             triangle_kinks: Blamp::new(rate),
             pulse_kinks: Blamp::new(rate),
             glitch: Vec::new(),
+            glitch_i0: 1.0,
+            glitch_step: 1.0,
             kink: 0.0,
             below: 0.0,
             above: 0.0,
@@ -413,6 +418,9 @@ impl Shapers {
             }
             glitch.push(area);
         }
+        let currents = CoreMap::currents();
+        self.glitch_i0 = currents[0];
+        self.glitch_step = libm::log(currents[1] / currents[0]);
         self.glitch = glitch;
         Ok(())
     }
@@ -423,9 +431,7 @@ impl Shapers {
         if n < 2 {
             return 0.0;
         }
-        let currents = CoreMap::currents();
-        let x = (libm::log(i / currents[0]) / libm::log(currents[1] / currents[0]))
-            .clamp(0.0, (n - 1) as f64);
+        let x = (libm::log(i / self.glitch_i0) / self.glitch_step).clamp(0.0, (n - 1) as f64);
         let k = (x as usize).min(n - 2);
         let f = x - k as f64;
         self.glitch[k] * (1.0 - f) + self.glitch[k + 1] * f
