@@ -46,3 +46,12 @@ For the circuit-plugin skill: a self-oscillating block costs more at a lower rat
    Run in release, hi_switch passes. fmt and workspace clippy pass.
 6. Listening: the page's new section (#switch) has both sweeps: ngspice, HI changing rate, and HI held at each rate, labelled. All 20 files were fetched from Windows (DESKTOP-KHN6H8K) with matching SHA-256.
 Commits: c2193d9, 44588e2 and this report's.
+
+## Finishing the D115 round (appended 2026-11-09, from 1b240d7)
+
+The paced bench of HI's path with both sweeps never got the exclusive lock. It waited 04:39 to 06:39 and 10:08 to 12:08 (each the longest background run allowed), and I stopped one try in between by PID.
+Other projects held the lock shared without a gap: mc79's reference batch, the 808 plug-in's audition renders (four two-hour ngspice jobs) and another ms20 worker's tests. The mc79 session paused for me at 08:40, but the others kept it. Its figures are still owed; cost.md says so.
+The debug workspace run with ngspice required, capped at 75 minutes (08:51 to 10:06, load 5 to 15): 30 tests passed and none failed, but the ngspice tests spent most of the cap waiting for a slot (the operating-point tests 55 minutes).
+The tests the changes touch, in debug with ngspice required (10:06 to 10:07): the 23 unit tests, hi_rev1 (6), hi_rev1_ac (6) and hi_switch (3) all pass (rt-filter-hi-mode/switch/debug-tests.log).
+fmt and workspace clippy -D warnings pass.
+Commits: this one.
