@@ -27,3 +27,22 @@ Checks: fmt and workspace clippy -D warnings pass.
 REQUIRE_NGSPICE=1 cargo test --workspace --no-fail-fast in debug (load 20 to 27): 230 passed, 1 ignored, 1 refused by its load guard (the chain test, "must be below 24"); run alone at load 20 at 22:15, it passed.
 Commits: e1e4317, 94b2eb1 and this report's. No audio device, other branch, remote, part value, card, reference netlist or lead's file was touched.
 For the circuit-plugin skill: a self-oscillating block costs more at a lower rate once it has under four steps a period, so measure a quality's cost at its costliest setting before calling it the cheaper mode.
+
+## HI chooses its rate (D115; appended 2026-11-09, from 1311ae2 with origin/w/realtime merged)
+
+1. HI (`Path::switching`, `Quality::Hi`) runs at twice the host's rate and at four times where the high-pass's predicted pair reaches 32.2 kHz, back below 31.9 kHz, at least 10 ms apart.
+   The pair (`rev1::pairs`, the least damped pole pair at the operating point) is tabulated against each filter's control voltage when the panel is set (25 rows, 2.5 ms each), and read at control rate.
+   The threshold is measured (cost.md): only there does four times get cheap (1.17 iterations a solve, the oscillation locked at four steps a period). Below it, four times costs more, and the low-pass alone never gains, so the rule uses the high-pass's pair alone.
+2. The change carries the state exactly (`Rev1::switch_rate`): each capacitor's and junction charge's voltage and current, with both rates' equations prebuilt, and no allocation.
+   Whole-sample delays and rings keep the model's time the same at either rate (latency 63 host samples).
+   - Forced changes at LP 7 PEAK 7: within 99 dB of HI held at the new rate, with no jump beyond the held path's.
+   - The high-pass swept through the threshold at PEAK 7: within 75 dB of the held path, and 0.95 dB of ngspice's 10 ms levels.
+   `tests/hi_switch.rs` holds each figure.
+3. Shortfall: at PEAK 10 the high-pass oscillates above the band (33 kHz in ngspice), locked to the step at either rate. The rates' oscillations hold different means inside it (1.331 against 1.394 V), so each change leaves a 0.18 V thump that the coupling capacitors remove over tens of milliseconds.
+   Held at twice, HI reaches 0.20 V over the same span by itself. No rate follows ngspice there (20 to 34 dB in 10 ms levels).
+   The thump is guarded at its size and labelled on the page.
+4. Shortfall: at PEAK 10, CUTOFF 9.6 to 9.9 (the pair 26 to 31.6 kHz), every rate takes 2 to 7.6 iterations a solve, with worst blocks of 1.6 to 4.1 ms; eight times is worse. No change of rate meets the limit there.
+5. Not run: the paced bench of HI's path with the two switch sweeps added (`bench_filter_hi2.sh PERIOD 2 hi`). It queued for the lock for two hours behind other projects, then I stopped it by PID when the Ohr session asked every agent to pause heavy work for the owner's real-time measurements. The debug workspace tests are not rerun for the same reason.
+   Run in release, hi_switch passes. fmt and workspace clippy pass.
+6. Listening: the page's new section (#switch) has both sweeps: ngspice, HI changing rate, and HI held at each rate, labelled. All 20 files were fetched from Windows (DESKTOP-KHN6H8K) with matching SHA-256.
+Commits: c2193d9, 44588e2 and this report's.
