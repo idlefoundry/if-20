@@ -652,3 +652,36 @@ trapezoidal step, and it iterates more (1.65 against 1.16 a solve at the default
 **So, as D112 orders,** HI's filters run at twice the rate with the trapezoidal rule and its
 measured distances (the 2x row above; their figures in `rt-filter-hi-2/study/rate2-tests.log`
 and `best-rate2-tests.log`), and the four-times model stays as the higher quality.
+
+## Keyboard and VCOs: stopped at the reset precursor (rt-vco-hi, 2026-11-08)
+
+**No pitch-path cost or acceptance result.** The regenerative reset subtotal failed
+without an identified cause. Counting its initial 4x failure, the switching-window
+trial was a fourth attempt, one beyond the brief's three-experiment limit. That
+overrun is recorded in the worker report; model work stopped. This does not establish
+that D114's 0.6 us slice is impossible. No larger slice was adopted.
+
+`ms20::hi::vco_reset::Reset` retains the three reset transistors, reset diode, half-rail
+divider, timing capacitor and declared ESR from `ms20-circuit`, including the devices'
+terminal resistances and junction charges. It reuses HI's existing linear reduction
+and seven-control Newton block. The keyboard, converters, grounded-gate cascodes,
+buffers, shapers and band-limiting are outside this precursor; their cost is absent.
+The exact boundary and rejected solves are recorded in [fidelity.md](fidelity.md#keyboard-and-vcos-stopped-at-the-reset-precursor-rt-vco-hi-2026-11-08).
+
+| Requested measure, 256 frames at 48 kHz | Result |
+|---|---|
+| Entire pitch path, mean at most 0.6 us a sample | Unmeasured; no working pitch path. |
+| Default note and both VCOs | Unmeasured. |
+| Highest key at 4 feet, fast portamento, narrowest PW | Unmeasured. |
+| Worst block below 34 % of 5.333333 ms | Unmeasured. |
+| Complete accepted runs and zero capped solves | No accepted runs; the reset subtotal reaches its cap. |
+
+`scripts/realtime/bench_vco_reset.sh` builds the rejected subtotal in release, then
+takes the exclusive timing lock normally, at nice 19 and idle I/O priority, four build
+jobs and `~/.cache/ms20-target-rt-vco-hi`. Its warm-up must complete before any paced
+block is timed. A warm-up failure is an error and cannot produce a CPU acceptance row.
+The release build completed, but the worker cancelled its own queued lock request
+after the model stop; the binary did not run and no locked timing was collected.
+The required next work is to identify the reset integration/solve failure before
+measuring a completed cost matrix. A circuit-derived event/flow map, as the CA-72's
+core uses, is a possible separate brief, not a demonstrated remedy or a measured cost.

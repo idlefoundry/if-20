@@ -396,3 +396,65 @@ missing tool.
 `REQUIRE_NGSPICE=1 cargo test -p ms20 --test eg2_events -- --nocapture`; set
 `MS20_EG2_EVENTS` to keep the decks and vectors. The development probe
 `eg2_events_probe` runs the model's simplifications (`Detail`) against stored benches.
+
+## Keyboard and VCOs: stopped at the reset precursor (rt-vco-hi, 2026-11-08)
+
+**Rejected precursor, not a HI oscillator.** `ms20::hi::vco_reset` exercises only
+Q2/Q3/Q4/D4, R16/R17, C2 and `TIMING_ESR_ASSUMED` (VCO 2 has the corresponding
+typed subset). Sink current is supplied ideally at the ramp. Q1/Q12's buffer and its
+gate charge, the cascode, converters, keyboard and shapers are absent. All parts and
+cards come from `ms20-circuit`; the drawing and calibrated build are selectable, but
+these parts are identical in both. No trim acts inside this isolated boundary.
+
+The existing HI linear reduction eliminates the passive nodes. A cancelling linear
+conductance across each junction makes that reduction nonsingular; its exact opposite
+is in the nonlinear current and Jacobian, so it adds no physical shunt. The model
+retains terminal resistances and Gummel-Poon depletion/transit charges, with the
+trapezoidal companion. Its 40-iteration Newton cap is counted and returned as an
+error; subsequent processing stays rejected. No tolerance or cap was relaxed.
+
+`supplied_current_reset_is_rejected_at_its_cap` reproduces these failures on omarchy
+with a 20 uA sink in VCO 1. The normal perturbation adds 1 uA to the ramp at 1 ms,
+with 10 us edges, as the lab's kick does. The finer window retains capacitor and
+junction voltage/current histories on rate changes, and begins before Q3 conducts
+or Q4 switches on. The final implementation has the shared kit's junction limiting.
+
+| Rejected stepping method | First failed internal step | Runtime Newton iterations | Capped solves (zero required) |
+|---|---:|---:|---:|
+| 192 kHz | 836 | 1236 | 1 |
+| 3.072 MHz | 135 | 248 | 1 |
+| 192 kHz, with a prepared 512-times-finer switching window | 49, inside the first caller step | 100 | 1 |
+
+The development sequence was the initial 192 kHz reset failure, the finer fixed rate,
+junction limiting at that rate, and the switching window. The fourth trial exceeded
+the brief's three-experiment limit; the worker should have stopped before it. The
+finer fixed rate failed at step 135 both before and after junction limiting. The cause
+remains unresolved; a stiff regenerative transition is a hypothesis, not an established
+explanation. The separate preparation defect (extrapolating from zero history) was
+fixed by initialising both history points at the operating point; it did not fix
+these later failures.
+
+The separate ngspice 47 subtotal, on omarchy through `plugin-kit-spice`, completes
+40 ms with a maximum step of 100 ns (Gear order 2, default tolerances). Its finite
+ramp has 15 measured periods from 10 to 40 ms, averaging 538.678696544 Hz. This is
+only a reference-bench statistic, not a model pitch comparison or convergence study.
+The test validates finite, complete time coverage before requiring rejection. The unit
+tests `reset_device_jacobians_include_junction_charge_and_both_polarities` and
+`reset_inputs_fail_closed` hold the device Jacobians to central differences (2e-6 of
+each row's scale) and reject invalid rates, sections and supplied currents.
+
+Pitch across the keys/scales, all waveform harmonics, PW, portamento, trigger timing
+and the complete output remain unmeasured. No Reference figure, regression ceiling
+on an audio distance, or listening comparison is claimed. There is no usable model
+audio to publish. See [the worker report](../work/rt-vco-hi-report.md) and the retained
+evidence in [rt-vco-hi](rt-vco-hi/README.md).
+
+Fmt and workspace clippy with all targets and `-D warnings` pass. The required debug
+workspace run with `REQUIRE_NGSPICE=1` finished with 225 passes, two load refusals and
+one existing ignored test. The refused tests were
+`native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes` and
+`every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start`; both reported
+that omarchy load must be below 24. After the load fell, each passed an exact targeted
+rerun, covering all 227 non-ignored tests across those runs. The original full command
+still exited 101; that result has not been relabelled as a zero-exit full run. Logs are
+retained beside the rejection evidence. No audio or solver tolerance was changed.

@@ -1,0 +1,38 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.26
+   Compiling quote v1.0.47
+   Compiling serde_core v1.0.229
+   Compiling serde v1.0.229
+   Compiling typenum v1.20.1
+   Compiling libm v0.2.16
+   Compiling syn v3.0.6
+   Compiling hybrid-array v0.4.15
+   Compiling zmij v1.0.23
+   Compiling crypto-common v0.2.2
+   Compiling block-buffer v0.12.1
+   Compiling serde_json v1.0.151
+   Compiling equivalent v1.0.2
+   Compiling hashbrown v0.17.1
+   Compiling const-oid v0.10.2
+   Compiling digest v0.11.3
+   Compiling memchr v2.8.3
+   Compiling serde_derive v1.0.229
+   Compiling indexmap v2.14.2
+   Compiling libc v0.2.190
+   Compiling itoa v1.0.18
+   Compiling cfg-if v1.0.5
+   Compiling cpufeatures v0.3.1
+   Compiling sha2 v0.11.0
+   Compiling plugin-kit-spice v0.2.0 (https://github.com/idlefoundry/plugin-kit?rev=15e79be7117aa4a047205c07d2a3fed2344bc30e#15e79be7)
+   Compiling ms20-circuit v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-9a156ab0/crates/ms20-circuit)
+   Compiling plugin-kit-analysis v0.2.0 (https://github.com/idlefoundry/plugin-kit?rev=15e79be7117aa4a047205c07d2a3fed2344bc30e#15e79be7)
+   Compiling plugin-kit-circuit v0.3.1 (https://github.com/idlefoundry/plugin-kit?rev=f3973bea670d984731f75a36402e190da76a485f#f3973bea)
+   Compiling ms20-lab v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-9a156ab0/crates/ms20-lab)
+   Compiling ms20 v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-9a156ab0/crates/ms20)
+    Finished `release` profile [optimized + debuginfo] target(s) in 33.87s
+Terminated                 nice -n "$step" ionice -c3 flock -x "$HOME/.cache/daw-timing.lock" bash -c '
+    set -euo pipefail
+    trap "uptime >&2" EXIT
+    uptime >&2
+    "$1/release/examples/vco_reset_cost"
+' bench-vco-reset "$CARGO_TARGET_DIR"

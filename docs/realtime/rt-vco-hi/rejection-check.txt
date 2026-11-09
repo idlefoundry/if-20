@@ -1,0 +1,12 @@
+   Compiling ms20 v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-9a156ab0/crates/ms20)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.59s
+     Running tests/vco_reset.rs (/home/idlewile/.cache/ms20-target-rt-vco-hi/debug/deps/vco_reset-58912cd7aac76952)
+
+running 1 test
+ngspice subtotal only: {"frequency_hz":538.6786965439863,"periods":15,"maximum_relative_period_spread":0.000171478271794534,"window_seconds":[0.01,0.04]}
+4x with junction limiting, host/native-call 836: reset Newton cap at native step 836, ramp 13.264866944177985, controls [0.724250228992547, 0.00664411545702737, -1.5517571058190613, -2.561564586641401, 0.7218082366160211, -1.7470802109457964, 0.737462118255708]; Counters { steps: 836, iterations: 1236, capped: 1, most: 40 }
+64x with junction limiting, host/native-call 135: reset Newton cap at native step 135, ramp 9.237403547447304, controls [0.701969207191282, 0.003359419114554616, 0.516368872554186, -4.541957905812041, 0.7007119200291914, -3.834608597987973, 0.6984433174218119]; Counters { steps: 135, iterations: 248, capped: 1, most: 40 }
+4x with a 512-times-finer window, host/native-call 1: reset Newton cap at native step 49, ramp 9.249595848659329, controls [0.7071615161768096, -0.008873174592723248, 0.6422421879888269, -4.195753147720446, 0.7093352365017778, -3.4525678813024467, 0.7058703806018302]; Counters { steps: 49, iterations: 100, capped: 1, most: 40 }
+test supplied_current_reset_is_rejected_at_its_cap ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s

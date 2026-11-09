@@ -1,0 +1,44 @@
+ 22:18:44 up 20 days,  2:26, 10 users,  load average: 8.10, 19.02, 20.42
+   Compiling serde_core v1.0.229
+   Compiling serde v1.0.229
+   Compiling libc v0.2.190
+   Compiling getrandom v0.4.3
+   Compiling tempfile v3.27.0
+   Compiling serde_json v1.0.151
+   Compiling ms20-circuit v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-9a156ab0/crates/ms20-circuit)
+   Compiling plugin-kit-analysis v0.2.0 (https://github.com/idlefoundry/plugin-kit?rev=15e79be7117aa4a047205c07d2a3fed2344bc30e#15e79be7)
+   Compiling ms20-lab v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-9a156ab0/crates/ms20-lab)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 11.27s
+     Running tests/block_chain.rs (/home/idlewile/.cache/ms20-target-rt-vco-hi/debug/deps/block_chain-5d1ef06cd139b9a2)
+
+running 1 test
+Block control SolverOptions { method: Gear, reltol: 0.001, trtol: 7.0, maximum_step_seconds: 2e-6 } in /home/idlewile/.cache/ms20-rt-vco-hi/tmp/.tmpWgfG5B/93e5511b50f8cf947c9fd4ba8c118f95ae6f0820c9ead6b9bf834b41273491fb
+Block oscillators SolverOptions { method: Gear, reltol: 0.001, trtol: 7.0, maximum_step_seconds: 2e-6 } in /home/idlewile/.cache/ms20-rt-vco-hi/tmp/.tmpWgfG5B/91145f12f15cf6770074787e54201b5263140d4c95ba8ad531caff9b950d0053
+Block filters SolverOptions { method: Gear, reltol: 0.001, trtol: 7.0, maximum_step_seconds: 2e-6 } in /home/idlewile/.cache/ms20-rt-vco-hi/tmp/.tmpWgfG5B/41d12d276b2c4f9fc3bb2eb1d54061ac0bbec669d44820a64f38bd6f3b7b70f9
+Block output SolverOptions { method: Gear, reltol: 0.001, trtol: 7.0, maximum_step_seconds: 2e-6 } in /home/idlewile/.cache/ms20-rt-vco-hi/tmp/.tmpWgfG5B/a12f00c948eb3daf243fb5868ceedbb9fb25effe07e1823bdbe8e54d4d4fb1cc
+uniform smoke control: 0.180353 analysis CPU s, 1008.0 accepted
+uniform smoke oscillators: 0.0993569 analysis CPU s, 1605.0 accepted
+uniform smoke filters: 0.313921 analysis CPU s, 10004.0 accepted
+uniform smoke output: 0.0776796 analysis CPU s, 10004.0 accepted
+Block control SolverOptions { method: Gear, reltol: 0.001, trtol: 7.0, maximum_step_seconds: 2e-6 } in /home/idlewile/.cache/ms20-rt-vco-hi/tmp/.tmpWgfG5B/9405a547fd6cb602f2d45697f058d614890f18de8a4b2764eaef0f7cdc9c72d0
+Block control SolverOptions { method: Gear, reltol: 0.001, trtol: 7.0, maximum_step_seconds: 2e-6 } in /home/idlewile/.cache/ms20-rt-vco-hi/tmp/.tmpWgfG5B/ba4c8c938b3d8b625804e796d32a9a440fb2f936f551ebd0a2d596ca169c60fd
+Block oscillators SolverOptions { method: Gear, reltol: 0.001, trtol: 7.0, maximum_step_seconds: 2e-6 } in /home/idlewile/.cache/ms20-rt-vco-hi/tmp/.tmpWgfG5B/bc1950767d18068eb8a5d63cbc91f985087bb7946571db4cb3dadaa605c2420f
+Block control SolverOptions { method: Gear, reltol: 0.001, trtol: 7.0, maximum_step_seconds: 2e-6 } in /home/idlewile/.cache/ms20-rt-vco-hi/tmp/.tmpWgfG5B/038063e02251a6e098be45bef7099a5134f051e3656ab4c2a41f6cf5235c022d
+Block filters SolverOptions { method: Gear, reltol: 0.001, trtol: 7.0, maximum_step_seconds: 2e-6 } in /home/idlewile/.cache/ms20-rt-vco-hi/tmp/.tmpWgfG5B/087474be31f0c034a65681705601ed938581bcaf85a13559113d6fde2bf51641
+Block control SolverOptions { method: Gear, reltol: 0.001, trtol: 7.0, maximum_step_seconds: 2e-6 } in /home/idlewile/.cache/ms20-rt-vco-hi/tmp/.tmpWgfG5B/inherited-limits/7dd9491e1c02888afa67da71ecfad8fc82448550e1578981b280e52ea2608fed
+Block control SolverOptions { method: Gear, reltol: 0.001, trtol: 7.0, maximum_step_seconds: 2e-6 } in /home/idlewile/.cache/ms20-rt-vco-hi/tmp/.tmpWgfG5B/7dd9491e1c02888afa67da71ecfad8fc82448550e1578981b280e52ea2608fed
+test native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out; finished in 3.89s
+
+   Compiling ms20-lab v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-9a156ab0/crates/ms20-lab)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.44s
+     Running tests/patches.rs (/home/idlewile/.cache/ms20-target-rt-vco-hi/debug/deps/patches-164251c7c03adc29)
+
+running 1 test
+test every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start has been running for over 60 seconds
+test every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out; finished in 81.14s
+
+ 22:20:22 up 20 days,  2:27, 10 users,  load average: 4.15, 14.67, 18.73

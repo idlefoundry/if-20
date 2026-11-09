@@ -1,0 +1,3 @@
+    Checking ms20-lab v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-9a156ab0/crates/ms20-lab)
+    Checking ms20 v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-9a156ab0/crates/ms20)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.36s
