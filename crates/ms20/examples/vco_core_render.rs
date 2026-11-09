@@ -1,4 +1,4 @@
-//! Renders VCO 1's real-time core at a steady current to a text file of samples (diagnostic).
+//! Renders a VCO's real-time core (VCO 1, or VCO 2 with `MS20_SECTION=vco2`) at a steady current to a text file of samples (diagnostic).
 use ms20::hi::vco_core::{Core, CoreMap};
 use ms20_circuit::{circuit::Build, part::Section};
 use std::io::Write;
@@ -10,7 +10,12 @@ fn main() -> Result<(), String> {
         .parse()
         .map_err(|_| "current")?;
     let path = std::env::args().nth(2).ok_or("path")?;
-    let map = CoreMap::shared(Section::Vco1, Build::REFERENCE_2026_11_06)?;
+    let section = if std::env::var("MS20_SECTION").is_ok_and(|v| v == "vco2") {
+        Section::Vco2
+    } else {
+        Section::Vco1
+    };
+    let map = CoreMap::shared(section, Build::REFERENCE_2026_11_06)?;
     eprintln!("{} Hz", 1.0 / map.period(current));
     let mut core = Core::new(map, 48_000.0)?;
     let mut f = std::io::BufWriter::new(std::fs::File::create(path).map_err(|e| e.to_string())?);

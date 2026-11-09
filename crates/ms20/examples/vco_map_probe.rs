@@ -3,10 +3,15 @@ use ms20::hi::vco_prep::{Net, Tolerance, cycle};
 use ms20_circuit::{circuit::Build, part::Section};
 
 fn main() -> Result<(), String> {
-    let net = if std::env::var_os("MS20_NO_DEVICE_CHARGES").is_some() {
-        Net::without_device_charges(Section::Vco1, Build::REFERENCE_2026_11_06)?
+    let section = if std::env::var("MS20_SECTION").is_ok_and(|v| v == "vco2") {
+        Section::Vco2
     } else {
-        Net::new(Section::Vco1, Build::REFERENCE_2026_11_06)?
+        Section::Vco1
+    };
+    let net = if std::env::var_os("MS20_NO_DEVICE_CHARGES").is_some() {
+        Net::without_device_charges(section, Build::REFERENCE_2026_11_06)?
+    } else {
+        Net::new(section, Build::REFERENCE_2026_11_06)?
     };
     let mut tol = Tolerance::DEFAULT;
     let args: Vec<f64> = std::env::args()
@@ -20,7 +25,7 @@ fn main() -> Result<(), String> {
         let t = std::time::Instant::now();
         let c = cycle(&net, i, tol, 1e-9, 12)?;
         println!(
-            "{i:e} A: {:.12e} s ({:.6} Hz), bottom {:.6} top {:.6} rise {:.4} us, C {:.6e}, threshold {:.6}, event {:.4} us, {} cycles settled {:.1e}, {:?}, {:.3} s",
+            "{i:.12e} A: {:.12e} s ({:.6} Hz), bottom {:.7} top {:.7} rise {:.6} us, C {:.6e}, threshold {:.6}, event {:.4} us, {} cycles settled {:.1e}, {:?}, {:.3} s",
             c.period,
             1.0 / c.period,
             c.bottom,

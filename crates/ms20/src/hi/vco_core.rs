@@ -12,7 +12,8 @@
 //! and its area (as the CA-72's core represents its own).
 //!
 //! The jump is band-limited at the output rate by a windowed-sinc step ([`Blep`]) placed at its
-//! exact instant; the output is delayed by [`Blep::LATENCY`] samples.
+//! exact instant, with no oversampling; the output is delayed by [`Blep::LATENCY`] samples
+//! (32, 0.67 ms at 48 kHz).
 //!
 //! The map holds for a steady current; under a current that changes the floating nodes' slow
 //! recovery (Q3's base, Q4's base) is that of the current at the crossing. No solve of the reset
@@ -211,12 +212,15 @@ pub struct Blep {
 }
 
 impl Blep {
-    pub const TAPS: usize = 32;
+    pub const TAPS: usize = 64;
     pub const LATENCY: usize = Self::TAPS / 2;
     pub const PHASES: usize = 256;
-    /// The sinc's cutoff as a share of the sample rate, and the window's Kaiser beta.
-    pub const CUTOFF: f64 = 0.45;
-    pub const BETA: f64 = 9.0;
+    /// The sinc's cutoff as a share of the sample rate, and the window's Kaiser beta: flat to
+    /// 20 kHz at 48 kHz (0.000 dB), -99 dB from 26 kHz, so what folds below 20 kHz is at most
+    /// -104 dB. The first choice (32 taps, 0.45, 9) fell 0.18 dB at 18.8 kHz and 1.07 dB at
+    /// 19.9 kHz.
+    pub const CUTOFF: f64 = 0.49;
+    pub const BETA: f64 = 10.0;
 
     fn table() -> Arc<Vec<f64>> {
         static TABLE: OnceLock<Arc<Vec<f64>>> = OnceLock::new();

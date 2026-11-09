@@ -183,11 +183,14 @@ fn cents(a: f64, b: f64) -> f64 {
     1200.0 * libm::log2(a / b)
 }
 
-/// Ceilings a little above the first figures (2026-11-08, omarchy), so a regression fails.
-const PITCH_CEILING_CENTS: f64 = 0.1;
-const BOTTOM_CEILING_V: f64 = 1e-3;
-const TOP_CEILING_V: f64 = 1e-3;
-const RISE_CEILING_S: f64 = 1e-8;
+/// Ceilings a little above the first figures (2026-11-08, ngspice 47 on the Windows machine with
+/// these decks while omarchy's slots were taken: pitch within 0.0043 cent for VCO 1 and 0.0099 for
+/// VCO 2, threshold within 0.061 mV, top within 0.080 mV, the reset's rise within 0.49 ns), so a
+/// regression fails. The brief's figure for pitch is 0.1 cent.
+const PITCH_CEILING_CENTS: f64 = 0.015;
+const BOTTOM_CEILING_V: f64 = 1e-4;
+const TOP_CEILING_V: f64 = 1.2e-4;
+const RISE_CEILING_S: f64 = 1e-9;
 
 #[test]
 fn vco1_core_pitch_and_reset_match_ngspice_at_the_keyboards_cs() {
@@ -330,11 +333,10 @@ fn render(map: Arc<CoreMap>, current: f64, seconds: f64, rate: f64) -> Vec<f64> 
     out
 }
 
-/// Harmonics 1 to 20 below this frequency are held within the brief's 0.05 dB; above it, to
-/// 20 kHz, the band-limiting's roll-off is a recorded shortfall with its own ceiling.
-const FLAT_HZ: f64 = 16_000.0;
-const HARMONIC_CEILING_DB: f64 = 0.05;
-const ROLL_OFF_CEILING_DB: f64 = 3.0;
+/// Harmonics 1 to 20 below 20 kHz, against ngspice's exact Fourier series of its steady period:
+/// first figures 0.016 dB for VCO 1 and 0.004 dB for VCO 2 (the brief: 0.05 dB), rising with the
+/// harmonic as the reset's 1.27 us (VCO 1) and 0.61 us (VCO 2) shape is left out of the ideal jump.
+const HARMONIC_CEILING_DB: f64 = 0.02;
 
 #[test]
 fn vco1_core_harmonics_match_ngspice() {
@@ -352,7 +354,7 @@ fn harmonics(section: Section) {
     };
     let map = map(section);
     let rate = 48_000.0;
-    let (mut flat, mut roll): (f64, f64) = (0.0, 0.0);
+    let mut worst: f64 = 0.0;
     for hz in pitches(section) {
         let current = current_for(&map, hz);
         let (plot, _) = reference(&ng, section, current, 1.0 / hz);
@@ -373,26 +375,21 @@ fn harmonics(section: Section) {
             let db = 20.0 * libm::log10(model / reference);
             assert!(db.is_finite());
             write!(line, " {n}:{db:+.4}").expect("string");
-            if n as f64 * f < FLAT_HZ {
-                flat = flat.max(db.abs());
-            } else {
-                roll = roll.max(db.abs());
-            }
+            worst = worst.max(db.abs());
         }
         eprintln!("{line}");
     }
     eprintln!(
-        "{}: harmonics below {FLAT_HZ} Hz within {flat:.4} dB; 16 to 20 kHz within {roll:.3} dB",
+        "{}: harmonics 1 to 20 below 20 kHz within {worst:.4} dB",
         section.id()
     );
-    assert!(flat <= HARMONIC_CEILING_DB);
-    assert!(roll <= ROLL_OFF_CEILING_DB);
+    assert!(worst <= HARMONIC_CEILING_DB);
 }
 
-/// The largest alias below 20 kHz, relative to the fundamental: -114.7 dB at 3954 Hz on 2026-11-08
+/// The largest alias below 20 kHz, relative to the fundamental: -133.1 dB at 3954 Hz on 2026-11-08
 /// (the CA-72's oscillator: -70 dB at
 /// 3954 Hz, its two-point polyBLEP at four times and a half-band decimator).
-const ALIAS_CEILING_DB: f64 = -110.0;
+const ALIAS_CEILING_DB: f64 = -130.0;
 
 #[test]
 fn band_limited_core_aliases_stay_below_the_ca72s() {
