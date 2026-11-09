@@ -1,0 +1,21 @@
+# omarchy, ngspice 47 (KLU) through plugin-kit-spice, cargo test --release -p ms20 --test shapers, REQUIRE_NGSPICE=1; the references from the first two runs (2026-11-09), this pass from the cache at the commit that adds this file
+vco1 2 sections, 4.1914 V, PW 0.5: saw harmonics 1 to 20 within 0.0055 dB
+vco1 2 sections, 4.1914 V, PW 0.5: triangle harmonics 1 to 20 within 1.1833 dB
+vco1 2 sections, 4.1914 V, PW 0.5: pulse harmonics 1 to 20 within 0.1551 dB
+vco2 2 sections, 4.1914 V, PW 0: saw harmonics 1 to 19 within 0.0029 dB
+vco2 8 sections, 1.0461 V, PW 0: saw harmonics 1 to 20 within 0.0014 dB
+vco2 2 sections, 4.1914 V, PW 0: pulse harmonics 1 to 19 within 0.1932 dB
+vco2 8 sections, 1.0461 V, PW 0: pulse harmonics 1 to 20 within 1.8261 dB
+vco2 1 sections, 8.3796 V, PW 0: saw harmonics 1 to 4 within 0.0034 dB
+vco2 1 sections, 8.3796 V, PW 0: pulse harmonics 1 to 4 within 0.0918 dB
+vco1 8 sections, 1.0461 V, PW 0: saw harmonics 1 to 20 within 0.0015 dB
+vco1 1 sections, 8.3796 V, PW 0: saw harmonics 1 to 9 within 0.0151 dB
+vco1 1 sections, 8.3796 V, PW 0: triangle harmonics 1 to 9 within 2.7547 dB
+vco1 8 sections, 1.0461 V, PW 0: triangle harmonics 1 to 20 within 0.0489 dB
+vco1 1 sections, 8.3796 V, PW 0: pulse harmonics 1 to 9 within 0.1806 dB
+vco1 8 sections, 1.0461 V, PW 0: pulse harmonics 1 to 20 within 0.1130 dB
+the saws within 0.0151 dB of ngspice
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.49s
+
+# the failed case (VCO 1, 2 sections, C-3, PW 0), dropped from the test:
+ngspice section: "ngspice reported errors:\ndoAnalyses: TRAN:  Timestep too small; time = 0.682428, timestep = 1.1938e-18: trouble with j2sk30ao-instance j_vco1_q5\ntran simulation(s) aborted\nError d

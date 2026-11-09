@@ -6,12 +6,9 @@
 //! over whole periods), those within 60 dB of each waveform's largest. VCO 1 at C-1 (32'), C-3 (2
 //! sections) with PW 0 and 0.5, and C-4 (1 section); VCO 2 at C-1, C-3 and C-4.
 //!
-//! The saws are guarded at the brief's scale. The triangle and both pulses are a recorded
-//! shortfall (`docs/work/rt-vco-hi-2-report.md`): each reset's IC2.b glitch is left out of the
-//! triangle (7.3 and 14.7 dB at C-3 and C-4 against the Windows references), and the pulses,
-//! through each reset's recorded waveform, are within 0.09 to 0.22 dB (1.8 dB at VCO 2's spectral
-//! null at C-1); their figures are printed, and guarded only once their ceilings are set from this
-//! test's first run on omarchy.
+//! The saws are guarded at the brief's scale (0.02 dB). The triangle and the pulses are guarded at
+//! ceilings a little above this test's first figures on omarchy, a recorded shortfall where above
+//! the brief's 0.05 dB (`docs/work/rt-vco-hi-2-report.md`).
 
 use ms20::hi::{
     shapers::Shapers,
@@ -36,50 +33,64 @@ struct Case {
     sections: usize,
     cv: f64,
     pw: f64,
+    /// The triangle's and the pulse's ceilings, dB: a little above this test's first figures on
+    /// omarchy (2026-11-09), a recorded shortfall where above the brief's 0.05.
+    triangle: f64,
+    pulse: f64,
 }
 
-const CASES: [Case; 7] = [
+/// VCO 1 at C-3 (2 sections) with PW 0 is left out: ngspice 47 on omarchy (KLU) stops at 0.682 s
+/// with "timestep too small" at Q5 in that deck; on the Windows machine (SPARSE) it ran, and the
+/// model was within 0.17 dB of it (`docs/realtime/rt-vco-hi-2/shapers/round9-cheaper.txt`).
+const CASES: [Case; 6] = [
     Case {
         section: Section::Vco1,
         sections: 8,
         cv: 1.046_053_959_761_812_4,
         pw: 0.0,
-    },
-    Case {
-        section: Section::Vco1,
-        sections: 2,
-        cv: 4.191_404_469_946_772_5,
-        pw: 0.0,
+        triangle: 0.055,
+        pulse: 0.125,
     },
     Case {
         section: Section::Vco1,
         sections: 2,
         cv: 4.191_404_469_946_772_5,
         pw: 0.5,
+        triangle: 1.25,
+        pulse: 0.17,
     },
     Case {
         section: Section::Vco1,
         sections: 1,
         cv: 8.379_586_329_380_327,
         pw: 0.0,
+        triangle: 2.9,
+        pulse: 0.2,
     },
+    // VCO 2's narrow pulse at C-1: 1.83 dB at its 19th harmonic, its spectrum's null (-41.7 dB).
     Case {
         section: Section::Vco2,
         sections: 8,
         cv: 1.046_053_959_761_812_4,
         pw: 0.0,
+        triangle: 0.0,
+        pulse: 1.95,
     },
     Case {
         section: Section::Vco2,
         sections: 2,
         cv: 4.191_404_469_946_772_5,
         pw: 0.0,
+        triangle: 0.0,
+        pulse: 0.21,
     },
     Case {
         section: Section::Vco2,
         sections: 1,
         cv: 8.379_586_329_380_327,
         pw: 0.0,
+        triangle: 0.0,
+        pulse: 0.1,
     },
 ];
 
@@ -307,6 +318,12 @@ fn shapers_match_ngspice() {
                             "{id} {} sections, {:.4} V, PW {}: {name} harmonics 1 to {n} within {worst:.4} dB",
                             case.sections, case.cv, case.pw
                         );
+                        if name == "triangle" {
+                            assert!(worst <= case.triangle, "{id} triangle {worst} dB");
+                        }
+                        if name == "pulse" {
+                            assert!(worst <= case.pulse, "{id} pulse {worst} dB");
+                        }
                         if name == "saw" {
                             saw_worst = saw_worst.max(worst);
                         }
