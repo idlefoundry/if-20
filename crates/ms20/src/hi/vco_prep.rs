@@ -60,6 +60,24 @@ enum Element {
         g: usize,
         s: usize,
     },
+    A(Amp),
+}
+
+/// An op-amp with its null ports as the lab's `*_NULL` subcircuits write it, at DC: the
+/// macromodel's gain `a0` through `rout` from the effective input `p + coupling (null1 - null5)`
+/// less `n`, and its input bias currents (its slew, pole and output clamps play no part at DC).
+#[derive(Debug, Clone, Copy)]
+struct Amp {
+    p: usize,
+    n: usize,
+    out: usize,
+    null1: usize,
+    null5: usize,
+    vn: usize,
+    a0: f64,
+    g_out: f64,
+    ib: f64,
+    coupling: f64,
 }
 
 /// Where a core's network ends.
@@ -166,7 +184,16 @@ impl Net {
     pub fn new(section: Section, build: Build) -> Result<Self, String> {
         let mut net = Self::with_parts(section, &vco_reset::parts(section, build)?)?;
         net.build = build;
-        Ok(net)
+        net.timed()
+    }
+
+    /// A core's network has its timing capacitor.
+    fn timed(self) -> Result<Self, String> {
+        if self.timing_c > 0.0 {
+            Ok(self)
+        } else {
+            Err("missing timing capacitor".into())
+        }
     }
 
     /// The network at `boundary` ([`Boundary`]).
@@ -176,7 +203,7 @@ impl Net {
             Boundary::Core => {
                 let mut net = Self::build(section, &core_parts(section, build)?, true)?;
                 (net.boundary, net.build) = (Boundary::Core, build);
-                Ok(net)
+                net.timed()
             }
         }
     }
@@ -190,13 +217,13 @@ impl Net {
         section: Section,
         parts: &[ms20_circuit::part::Part],
     ) -> Result<Self, String> {
-        Self::build(section, parts, true)
+        Self::build(section, parts, true)?.timed()
     }
 
     /// As [`Net::new`] with every transistor's and diode's junction and transit charges
     /// removed (a diagnostic, compared with ngspice's same change).
     pub fn without_device_charges(section: Section, build: Build) -> Result<Self, String> {
-        Self::build(section, &vco_reset::parts(section, build)?, false)
+        Self::build(section, &vco_reset::parts(section, build)?, false)?.timed()
     }
 
     fn build(
@@ -229,7 +256,41 @@ impl Net {
         for p in parts {
             let n: Vec<usize> = p.nodes.iter().map(|s| net.node(s)).collect();
             match p.kind {
-                Kind::R(r) => net.r(n[0], n[1], r)?,
+                Kind::R(r) | Kind::Link(r) => net.r(n[0], n[1], r)?,
+                Kind::Trim { r, pos } | Kind::Pot { r, pos, .. } => {
+                    // As the lab's netlist writes a track: (terminal 3, wiper), (wiper, terminal 1).
+                    let lower = (r * pos)
+                        .clamp(ms20_circuit::part::POT_MIN, r - ms20_circuit::part::POT_MIN);
+                    net.r(n[0], n[1], r - lower)?;
+                    net.r(n[1], n[2], lower)?;
+                }
+                Kind::Subcircuit { model, .. } => {
+                    let null = md::NULL_PORTS
+                        .iter()
+                        .copied()
+                        .find(|m| m.name == model)
+                        .ok_or_else(|| format!("unsupported subcircuit {model} ({})", p.refdes))?;
+                    // Terminals p, n, out, vp, vn, null1, null5; the null legs to a reference
+                    // `reference_above_vn` above V-.
+                    let reference = net.node(&format!("{}:reference", p.refdes));
+                    let vn_volts = net.fixed[n[4]].ok_or("an op-amp's V- must be a rail")?;
+                    net.fixed[reference] = Some(vn_volts + null.reference_above_vn);
+                    net.r(n[5], reference, null.rleg)?;
+                    net.r(n[6], reference, null.rleg)?;
+                    let o = null.opamp;
+                    net.elements.push(Element::A(Amp {
+                        p: n[0],
+                        n: n[1],
+                        out: n[2],
+                        null1: n[5],
+                        null5: n[6],
+                        vn: n[4],
+                        a0: o.a0,
+                        g_out: 1.0 / o.rout,
+                        ib: o.ib,
+                        coupling: null.coupling,
+                    }));
+                }
                 Kind::C(c) | Kind::Ce(c) => {
                     if p.refdes == timing {
                         net.timing_c = c;
@@ -348,9 +409,6 @@ impl Net {
             .iter()
             .position(|s| *s == source)
             .unwrap_or(net.ramp);
-        if net.timing_c <= 0.0 {
-            return Err("missing timing capacitor".into());
-        }
         Ok(net)
     }
 
@@ -520,6 +578,22 @@ impl Net {
                     dq[ci + 1][d] -= j[9];
                     ci += 2;
                 }
+                Element::A(a) => {
+                    // Bias currents leave each input towards V- (Ibp p vn, Ibn n vn).
+                    f[a.p] += a.ib;
+                    f[a.n] += a.ib;
+                    f[a.vn] -= 2.0 * a.ib;
+                    // The output's current into the amplifier: (out - a0 (eff - n)) / rout.
+                    let eff = x[a.p] + a.coupling * (x[a.null1] - x[a.null5]);
+                    let i = a.g_out * (x[a.out] - a.a0 * (eff - x[a.n]));
+                    f[a.out] += i;
+                    let k = a.g_out * a.a0;
+                    jac[a.out][a.out] += a.g_out;
+                    jac[a.out][a.p] -= k;
+                    jac[a.out][a.null1] -= k * a.coupling;
+                    jac[a.out][a.null5] += k * a.coupling;
+                    jac[a.out][a.n] += k;
+                }
             }
         }
         f[self.sink] += sink;
@@ -542,9 +616,92 @@ impl Net {
                     v.push((g, s));
                     v.push((g, d));
                 }
+                Element::A(_) => {}
             }
         }
         v
+    }
+
+    /// Holds node `name` at `volts` (a boundary input).
+    pub fn fix(&mut self, name: &str, volts: f64) -> Result<(), String> {
+        let k = self
+            .names
+            .iter()
+            .position(|s| s == name)
+            .ok_or_else(|| format!("no node {name}"))?;
+        self.fixed[k] = Some(volts);
+        Ok(())
+    }
+
+    /// The operating point (capacitors open, no current drawn), by Newton's method with SPICE's
+    /// junction limiting from `guess` (node voltages, NaN where unknown). Returns the node
+    /// voltages; an iteration cap is an error.
+    pub fn dc(&self, guess: &[f64]) -> Result<Vec<f64>, String> {
+        let n = self.nodes();
+        let mut x: Vec<f64> = (0..n)
+            .map(|i| {
+                self.fixed[i].unwrap_or(if guess.get(i).is_some_and(|v| v.is_finite()) {
+                    guess[i]
+                } else {
+                    0.0
+                })
+            })
+            .collect();
+        let mut limits = vec![0.0; self.junctions()];
+        let (mut f, mut jac) = (vec![0.0; n], vec![vec![0.0; n]; n]);
+        let (mut q, mut dq) = (vec![0.0; self.charges], vec![vec![0.0; n]; self.charges]);
+        let mut first = true;
+        for _ in 0..500 {
+            let lim = self.eval(
+                &x,
+                &mut limits,
+                first,
+                0.0,
+                &mut f,
+                &mut jac,
+                &mut q,
+                &mut dq,
+            );
+            first = false;
+            let mut a = jac.clone();
+            let mut b: Vec<f64> = f.iter().map(|v| -v).collect();
+            for i in 0..n {
+                if self.fixed[i].is_some() {
+                    a[i].iter_mut().for_each(|v| *v = 0.0);
+                    a[i][i] = 1.0;
+                    b[i] = 0.0;
+                }
+            }
+            if !solve(&mut a, &mut b) {
+                return Err("singular operating point".into());
+            }
+            let big = b.iter().map(|v| v.abs()).fold(0.0, f64::max);
+            if !big.is_finite() {
+                return Err("non-finite operating point".into());
+            }
+            for (xi, d) in x.iter_mut().zip(&b) {
+                *xi += d;
+            }
+            if big < 1e-13 && !lim {
+                return Ok(x);
+            }
+        }
+        Err("operating point capped at 500 iterations".into())
+    }
+
+    /// A node's name.
+    pub fn name(&self, k: usize) -> &str {
+        &self.names[k]
+    }
+
+    /// A node's index.
+    pub fn index(&self, name: &str) -> Option<usize> {
+        self.names.iter().position(|s| s == name)
+    }
+
+    /// The network of `parts`, its ramp node `section`'s (made public for the converter).
+    pub fn of_parts(section: Section, parts: &[ms20_circuit::part::Part]) -> Result<Self, String> {
+        Self::build(section, parts, true)
     }
 
     fn junctions(&self) -> usize {

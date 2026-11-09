@@ -12,5 +12,6 @@ pub mod lin;
 pub mod rev1;
 pub mod up;
 pub mod vco_core;
+pub mod vco_expo;
 pub mod vco_prep;
 pub mod vco_reset;
