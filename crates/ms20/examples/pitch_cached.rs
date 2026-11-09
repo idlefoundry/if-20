@@ -1,7 +1,9 @@
 //! Each VCO's pitch from its CV against the whole-section ngspice runs `tests/vco_pitch.rs`
 //! already made (its cache, `target/rt-vco-hi-2/pitch`; cases not run are listed), the core's map
-//! at a chosen boundary: `pitch_cached vco1|vco2 core|loaded` (diagnostic; the decks are the
-//! test's, character for character).
+//! at a chosen boundary: `pitch_cached vco1|vco2 core|loaded [DIR]` (diagnostic; the decks are
+//! the test's, character for character). With `DIR`, each case not in the cache is written there
+//! as a deck for a run by hand (`wrdata` of the ramp beside it), and read from there once run
+//! (marked "by hand").
 use ms20::hi::{
     vco_core::CoreMap,
     vco_expo::Table,
@@ -39,6 +41,7 @@ fn main() -> Result<(), String> {
         _ => return Err("core or loaded".into()),
     };
     let id = section.id();
+    let hand = a.get(2).map(PathBuf::from);
     // The test's map is at the core boundary: its periods name the decks.
     let named = CoreMap::shared_at(section, BUILD, Boundary::Core)?;
     let map = CoreMap::shared_at(section, BUILD, boundary)?;
@@ -82,29 +85,71 @@ fn main() -> Result<(), String> {
             let stop = rounded(SETTLED + period * (SETTLE + PERIODS + 1) as f64);
             let step = rounded(period / 2000.0);
             let tran = format!("tran {step:.6e} {stop:.6e} {SETTLED:.6e} {step:.6e}");
-            let Some((dir, _)) = dirs
+            let name = format!("{id}-{sections}-{:.0}mv", cv * 1e3);
+            let (t, y, by_hand): (Vec<f64>, Vec<f64>, bool) = match dirs
                 .iter()
                 .find(|(_, c)| c.starts_with(&deck) && c.contains(&tran))
-            else {
-                println!("{id} {sections} sections, {cv:.4} V: not run");
-                continue;
+            {
+                Some((dir, _)) => {
+                    let bytes = std::fs::read(dir.join("plot0.raw")).map_err(|e| e.to_string())?;
+                    let plot = plugin_kit_spice::parse_raw(&bytes)
+                        .map_err(|e| e.to_string())?
+                        .remove(0);
+                    (
+                        plot.get("time").ok_or("time")?.to_vec(),
+                        plot.get(&format!("{id}_ramp")).ok_or("ramp")?.to_vec(),
+                        false,
+                    )
+                }
+                None => {
+                    let Some(hand) = &hand else {
+                        println!("{id} {sections} sections, {cv:.4} V: not run");
+                        continue;
+                    };
+                    let out = hand.join(format!("{name}.txt"));
+                    if !out.is_file() {
+                        let control = format!(
+                            ".control\nset noaskquit\n{tran}\nwrdata {name}.txt v({id}_ramp)\nquit\n.endc\n.end\n"
+                        );
+                        std::fs::write(
+                            hand.join(format!("{name}.cir")),
+                            format!("{deck}{control}"),
+                        )
+                        .map_err(|e| e.to_string())?;
+                        println!("{id} {sections} sections, {cv:.4} V: not run, deck {name}.cir");
+                        continue;
+                    }
+                    let (mut t, mut y) = (Vec::new(), Vec::new());
+                    for l in std::fs::read_to_string(&out)
+                        .map_err(|e| e.to_string())?
+                        .lines()
+                    {
+                        let v: Vec<f64> = l
+                            .split_whitespace()
+                            .map(|x| x.parse().map_err(|_| "a number"))
+                            .collect::<Result<_, _>>()?;
+                        if v.len() >= 2 && t.last().is_none_or(|&l| v[0] > l) {
+                            t.push(v[0]);
+                            y.push(v[1]);
+                        }
+                    }
+                    (t, y, true)
+                }
             };
-            let bytes = std::fs::read(dir.join("plot0.raw")).map_err(|e| e.to_string())?;
-            let plot = plugin_kit_spice::parse_raw(&bytes)
-                .map_err(|e| e.to_string())?
-                .remove(0);
-            let t = plot.get("time").ok_or("time")?;
-            let y = plot.get(&format!("{id}_ramp")).ok_or("ramp")?;
-            let c = plugin_kit_spice::crossings(t, y, vco_prep::MID, false);
+            if y.iter().any(|v| !v.is_finite()) || t.len() < 2 {
+                return Err(format!("{name}: short or not finite"));
+            }
+            let c = plugin_kit_spice::crossings(&t, &y, vco_prep::MID, false);
             if c.len() <= PERIODS + SETTLE {
                 return Err(format!("{} crossings", c.len()));
             }
             let reference = (c[c.len() - 1] - c[c.len() - 1 - PERIODS]) / PERIODS as f64;
             let cents = 1200.0 * libm::log2(reference / map.period(current));
             println!(
-                "{id} {sections} sections, {cv:.4} V: {:.4} Hz, ngspice {:.4} Hz, {cents:+.5} cents",
+                "{id} {sections} sections, {cv:.4} V: {:.4} Hz, ngspice {:.4} Hz, {cents:+.5} cents{}",
                 1.0 / map.period(current),
-                1.0 / reference
+                1.0 / reference,
+                if by_hand { " (by hand)" } else { "" }
             );
             worst = worst.max(cents.abs());
         }
