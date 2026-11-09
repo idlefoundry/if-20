@@ -1,0 +1,8 @@
+portamento 0: tau model 3.802960e-04 ngspice 3.802576e-04 (+0.010 %); start after key 24 model 7.9033 ms ngspice 7.9029 ms; step 2.0925 to 4.1916 V (model 2.0925 to 4.1916); largest difference 0.014 mV
+portamento 05: tau model 2.149352e-01 ngspice 2.149358e-01 (-0.000 %); start after key 24 model 9.9733 ms ngspice 9.9456 ms; step 2.0942 to 4.1915 V (model 2.0942 to 4.1915); largest difference 0.018 mV
+portamento 1: tau model 4.203547e-01 ngspice 4.203535e-01 (+0.000 %); start after key 24 model 11.8271 ms ngspice 11.8179 ms; step 2.0942 to 4.1915 V (model 2.0942 to 4.1915); largest difference 0.013 mV
+
+Offline: examples/portamento_probe.rs on omarchy (the whole keyboard section at device level, the
+hi::vco_prep transient). ngspice: ngspice 47 on the Windows machine (C:\Spice64), the decks
+p0.cir, p05.cir and p1.cir here (examples/portamento_deck.rs), default tolerances with RELTOL 1e-6
+and VNTOL 1e-9. Compared by scripts/realtime/compare_portamento.py.

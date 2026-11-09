@@ -10,6 +10,7 @@ pub mod exp;
 pub mod expm;
 pub mod filter;
 pub mod keyboard;
+pub mod keyboard_deck;
 pub mod lin;
 pub mod pitch;
 pub mod rev1;

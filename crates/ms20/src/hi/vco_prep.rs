@@ -66,6 +66,7 @@ enum Element {
         a: usize,
         b: usize,
         closed: bool,
+        k: usize,
     },
 }
 
@@ -308,11 +309,13 @@ impl Net {
                 // A closed key contact (the caller passes only the pressed key's), as the netlist's
                 // switch is closed: 0.1 ohm between its first two terminals.
                 Kind::KeyContact => {
+                    let k = net.switches.len();
                     net.switches.push((p.refdes.clone(), net.elements.len()));
                     net.elements.push(Element::S {
                         a: n[0],
                         b: n[1],
                         closed: true,
+                        k,
                     });
                 }
                 Kind::Boundary { .. } => {}
@@ -697,7 +700,11 @@ impl Net {
                     jac[a.out][a.out] += a.g_out;
                     jac[a.out][a.x] -= a.g_out;
                 }
-                Element::S { a, b, closed } => {
+                Element::S { a, b, closed, k } => {
+                    // A transient's own states while it steps (`Transient::set_switch`).
+                    let closed = SWITCHES
+                        .with(|s| s.borrow().get(k).copied())
+                        .unwrap_or(closed);
                     let g = if closed { 1.0 / 0.1 } else { 1e-15 };
                     let i = g * (x[a] - x[b]);
                     f[a] += i;
@@ -788,6 +795,12 @@ impl Net {
         Ok(())
     }
 
+    /// Adds a resistor between nodes `a` and `b` (made if new), ohm.
+    pub fn add_r(&mut self, a: &str, b: &str, ohms: f64) -> Result<(), String> {
+        let (a, b) = (self.node(a), self.node(b));
+        self.r(a, b, ohms)
+    }
+
     /// Draws `amps` from node `name` (an input bias whose amplifier is outside the network).
     pub fn inject(&mut self, name: &str, amps: f64) -> Result<(), String> {
         let k = self.index(name).ok_or_else(|| format!("no node {name}"))?;
@@ -813,30 +826,61 @@ impl Net {
         // First with the op-amps at their linear DC gain, then the full macromodel from there,
         // each amplifier's internal node starting at its output.
         let has_amps = self.elements.iter().any(|e| matches!(e, Element::A(_)));
-        if !has_amps {
-            return self.dc_stage(guess);
+        let direct = if has_amps {
+            LINEAR.with(|l| l.set(true));
+            let first = self.dc_stage(guess, 1.0);
+            LINEAR.with(|l| l.set(false));
+            first.and_then(|mut x| {
+                for e in &self.elements {
+                    if let Element::A(a) = e {
+                        x[a.x] = x[a.out];
+                    }
+                }
+                self.dc_stage(&x, 1.0)
+            })
+        } else {
+            self.dc_stage(guess, 1.0)
+        };
+        if direct.is_ok() {
+            return direct;
         }
-        LINEAR.with(|l| l.set(true));
-        let first = self.dc_stage(guess);
-        LINEAR.with(|l| l.set(false));
-        let mut x = first?;
-        for e in &self.elements {
-            if let Element::A(a) = e {
-                x[a.x] = x[a.out];
+        // Source stepping, as SPICE falls back: every held voltage from 5 % to full in steps,
+        // each solve from the last (saturated comparators stay continuous in the scale).
+        let mut x: Vec<f64> = vec![0.0; self.nodes()];
+        let mut scale: f64 = 0.0;
+        let mut step: f64 = 0.05;
+        while scale < 1.0 {
+            let next = (scale + step).min(1.0);
+            match self.dc_stage(&x, next) {
+                Ok(y) => {
+                    x = y;
+                    scale = next;
+                    step = (step * 1.5).min(0.2);
+                }
+                Err(e) => {
+                    step *= 0.25;
+                    if step < 1e-4 {
+                        return Err(format!(
+                            "operating point by source stepping stopped at {scale}: {e}"
+                        ));
+                    }
+                }
             }
         }
-        self.dc_stage(&x)
+        Ok(x)
     }
 
-    fn dc_stage(&self, guess: &[f64]) -> Result<Vec<f64>, String> {
+    fn dc_stage(&self, guess: &[f64], scale: f64) -> Result<Vec<f64>, String> {
         let n = self.nodes();
         let mut x: Vec<f64> = (0..n)
             .map(|i| {
-                self.fixed[i].unwrap_or(if guess.get(i).is_some_and(|v| v.is_finite()) {
-                    guess[i]
-                } else {
-                    0.0
-                })
+                self.fixed[i].map(|v| v * scale).unwrap_or(
+                    if guess.get(i).is_some_and(|v| v.is_finite()) {
+                        guess[i]
+                    } else {
+                        0.0
+                    },
+                )
             })
             .collect();
         let mut limits = vec![0.0; self.junctions()];
@@ -885,6 +929,11 @@ impl Net {
         Err("operating point capped at 3000 iterations".into())
     }
 
+    /// A held node's voltage (a rail, ground or a fixed input), if node `k` is held.
+    pub fn held(&self, k: usize) -> Option<f64> {
+        self.fixed.get(k).copied().flatten()
+    }
+
     /// A node's name.
     pub fn name(&self, k: usize) -> &str {
         &self.names[k]
@@ -913,6 +962,8 @@ impl Net {
 }
 
 thread_local! {
+    /// The key contacts' states of the transient stepping on this thread (empty: the network's).
+    static SWITCHES: std::cell::RefCell<Vec<bool>> = const { std::cell::RefCell::new(Vec::new()) };
     /// While set on a thread, its op-amps are their linear DC gain (an operating point's start).
     static LINEAR: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// The column at which the last singular solve stopped.
@@ -965,6 +1016,14 @@ pub struct Transient<'a> {
     h: f64,
     limits: Vec<f64>,
     pub stats: Stats,
+    /// No step goes past this time (`step_until`).
+    until: f64,
+    /// The key contacts' states (by ordinal), empty for the network's own.
+    switches: Vec<bool>,
+    /// The held voltages rise from zero over this time, s (0: held from the start).
+    ramp: f64,
+    /// Accepted steps still to be taken as fresh starts after a discontinuity.
+    fresh: usize,
     // Scratch.
     f: Vec<f64>,
     jac: Vec<Vec<f64>>,
@@ -991,6 +1050,10 @@ impl<'a> Transient<'a> {
             h: 0.0,
             limits: vec![0.0; net.junctions()],
             stats: Stats::default(),
+            until: f64::INFINITY,
+            switches: Vec::new(),
+            ramp: 0.0,
+            fresh: 0,
             f: vec![0.0; n],
             jac: vec![vec![0.0; n]; n],
             q: vec![0.0; net.charges],
@@ -1087,6 +1150,10 @@ impl<'a> Transient<'a> {
             h: 0.0,
             limits: vec![0.0; net.junctions()],
             stats: Stats::default(),
+            until: f64::INFINITY,
+            switches: Vec::new(),
+            ramp: 0.0,
+            fresh: 0,
             f: vec![0.0; n],
             jac: vec![vec![0.0; n]; n],
             q: vec![0.0; net.charges],
@@ -1123,6 +1190,87 @@ impl<'a> Transient<'a> {
     pub fn time(&self) -> f64 {
         self.hist.last().map_or(0.0, |p| p.t)
     }
+
+    /// Starts any network at the node voltages `x0` (an operating point), the longest step
+    /// `h_max`, no current drawn.
+    pub fn start(net: &'a Net, x0: Vec<f64>, tol: Tolerance, h_max: f64) -> Result<Self, String> {
+        let n = net.nodes();
+        if x0.len() != n || x0.iter().any(|v| !v.is_finite()) || h_max.is_nan() || h_max <= 0.0 {
+            return Err("invalid start".into());
+        }
+        let mut t = Transient {
+            net,
+            sink: 0.0,
+            tol,
+            h_max,
+            hist: Vec::new(),
+            h: h_max * 1e-6,
+            limits: vec![0.0; net.junctions()],
+            stats: Stats::default(),
+            until: f64::INFINITY,
+            switches: Vec::new(),
+            ramp: 0.0,
+            fresh: 0,
+            f: vec![0.0; n],
+            jac: vec![vec![0.0; n]; n],
+            q: vec![0.0; net.charges],
+            dq: vec![vec![0.0; n]; net.charges],
+            cn: net.charge_nodes(),
+        };
+        let mut old = t.limits.clone();
+        net.eval(
+            &x0, &mut old, true, 0.0, &mut t.f, &mut t.jac, &mut t.q, &mut t.dq,
+        );
+        t.limits = old;
+        t.hist.push(Point {
+            t: 0.0,
+            x: x0,
+            q: t.q.clone(),
+        });
+        Ok(t)
+    }
+
+    /// Steps to exactly `t_end` (each accepted step's ramp-node values passed to `each`).
+    pub fn step_until(&mut self, t_end: f64, mut each: impl FnMut(&Self)) -> Result<(), String> {
+        self.until = t_end;
+        while self.time() < t_end - 1e-15 {
+            self.step()?;
+            each(self);
+        }
+        self.until = f64::INFINITY;
+        Ok(())
+    }
+
+    /// Starts at zero with every held voltage rising linearly to its value over `ramp` seconds
+    /// (a pseudo-transient start, for networks whose operating point has folds).
+    pub fn powered_up(net: &'a Net, tol: Tolerance, h_max: f64, ramp: f64) -> Result<Self, String> {
+        let mut t = Self::start(net, vec![0.0; net.nodes()], tol, h_max)?;
+        t.ramp = ramp;
+        Ok(t)
+    }
+
+    /// Forgets the integration history (after a switch's discontinuity) and starts again with a
+    /// short step.
+    pub fn restart(&mut self) {
+        if let Some(last) = self.hist.pop() {
+            self.hist.clear();
+            self.hist.push(last);
+        }
+        self.h = 1e-12;
+        // The steps across the discontinuity are taken alone, each a fresh start, so that
+        // neither the rule nor the predictor reaches back across it.
+        self.fresh = 4;
+    }
+
+    /// The network being solved (to switch its contacts between steps).
+    pub fn net(&self) -> &Net {
+        self.net
+    }
+
+    /// A node's voltage now, by index.
+    pub fn at(&self, k: usize) -> f64 {
+        self.hist.last().map_or(f64::NAN, |p| p.x[k])
+    }
     pub fn ramp(&self) -> f64 {
         self.hist.last().map_or(0.0, |p| p.x[self.net.ramp])
     }
@@ -1133,10 +1281,42 @@ impl<'a> Transient<'a> {
 
     /// One accepted step (retrying shorter as needed). Returns (t0, v0, t1, v1) of the ramp.
     pub fn step(&mut self) -> Result<(f64, f64, f64, f64), String> {
+        SWITCHES.with(|s| s.replace(self.switches.clone()));
+        let r = self.step_inner();
+        SWITCHES.with(|s| s.borrow_mut().clear());
+        r
+    }
+
+    /// Opens or closes key contact `refdes` from the next step (and restarts the history).
+    pub fn set_switch(&mut self, refdes: &str, closed: bool) -> Result<(), String> {
+        let ordinal = self
+            .net
+            .switches
+            .iter()
+            .position(|(r, _)| r == refdes)
+            .ok_or_else(|| format!("no key contact {refdes}"))?;
+        if self.switches.is_empty() {
+            self.switches = self
+                .net
+                .switches
+                .iter()
+                .map(|&(_, e)| matches!(self.net.elements[e], Element::S { closed: true, .. }))
+                .collect();
+        }
+        self.switches[ordinal] = closed;
+        self.restart();
+        Ok(())
+    }
+
+    fn step_inner(&mut self) -> Result<(f64, f64, f64, f64), String> {
         let net = self.net;
         let n = net.nodes();
         loop {
-            let h = self.h.min(self.h_max);
+            let h = self
+                .h
+                .min(self.h_max)
+                .min(self.until - self.time())
+                .max(H_MIN);
             let last = self.hist.last().ok_or("no state")?.clone();
             let order2 = self.hist.len() >= 2;
             // Gear coefficients: dq/dt = a0 q + a1 q1 + a2 q2.
@@ -1158,9 +1338,14 @@ impl<'a> Transient<'a> {
             };
             // Predictor: through the last three points (or two, or one).
             let mut pred = self.predict(last.t + h);
+            let ramp = if self.ramp > 0.0 {
+                ((last.t + h) / self.ramp).min(1.0)
+            } else {
+                1.0
+            };
             for (v, fixed) in pred.iter_mut().zip(&net.fixed) {
                 if let Some(f) = fixed {
-                    *v = *f;
+                    *v = *f * ramp;
                 }
             }
             let mut x = pred.clone();
@@ -1264,7 +1449,8 @@ impl<'a> Transient<'a> {
                     let mut e: f64 = 0.0;
                     for i in 0..n {
                         let scale = self.tol.abs + self.tol.rel * x[i].abs();
-                        e = e.max((x[i] - pred[i]).abs() / scale);
+                        let ei = (x[i] - pred[i]).abs() / scale;
+                        e = e.max(ei);
                     }
                     e / 3.0
                 } else {
@@ -1282,6 +1468,15 @@ impl<'a> Transient<'a> {
                     }
                     self.limits = lims;
                     self.stats.steps += 1;
+                    if self.fresh > 0 {
+                        self.fresh -= 1;
+                        let p = self.hist.pop().ok_or("no state")?;
+                        self.hist.clear();
+                        self.hist.push(p);
+                        self.h = h * 4.0;
+                        let p = self.hist.last().ok_or("no state")?;
+                        return Ok((last.t, last.x[net.ramp], p.t, p.x[net.ramp]));
+                    }
                     let grow = if err > 0.0 {
                         (0.9 * err.powf(-1.0 / 3.0)).clamp(0.3, 2.0)
                     } else {
