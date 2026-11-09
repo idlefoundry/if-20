@@ -723,3 +723,27 @@ CV is still. **Preliminary, outside the lock** at a load of 11 to 13 (one 2.1 s 
 | A legato line with portamento 0.3 (the CV moving every sample) | 0.233 us | 70 us |
 
 Within D114's 0.6 us for the path (without the shapers, PW and the trigger, not built). The locked, paced runs (`bench_vco_core.sh`, `bench_pitch.sh`) waited 3.7 to 3.9 hours for the exclusive lock, held shared by other projects' runs, and were stopped; none is claimed.
+
+### Locked, paced (rt-vco-hi-2, 2026-11-09, commit 47192a4)
+
+Under the exclusive timing lock at 256 frames and 48 kHz on omarchy, load 4.1 to 6.5
+(`rt-vco-hi-2/cost-locked-core-47192a4.csv`, `cost-locked-pitch-47192a4.csv`); no allocations in any
+timed block.
+
+| Case | Mean a sample | Worst block, CPU |
+|---|---|---|
+| One core, C-3 at 8' | 0.009 to 0.012 us | 9 us |
+| One core, C-4 at 4' | 0.019 to 0.023 us | 40 us |
+| One core, the map's top | 0.060 to 0.062 us | 34 us |
+| One core, the current swept | 0.086 to 0.092 us | 43 us |
+| The path, held C-3 | 0.058 to 0.067 us | 52 us |
+| The path, top C at 4' | 0.18 to 0.25 us | 82 us |
+| The path, legato line with portamento | 0.28 to 0.34 us | 92 us |
+| The path with both VCOs' shapers, held C-3 | 0.57 to 0.58 us | 351 us |
+| The path with shapers, top C at 4' | 1.58 to 1.64 us | 705 us |
+| The path with shapers, legato line | 0.77 to 0.78 us | 317 us |
+
+Without the shapers the path is within D114's 0.6 us at every case (its wall-clock worst blocks, up
+to 5 ms, were other processes preempting it: their CPU time was at most 82 us). With the shapers
+it is not: 0.57 to 1.64 us a sample. Every worst block is at most 13 % of the 5.333 ms period (the
+brief's limit 34 %).
