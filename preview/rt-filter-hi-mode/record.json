@@ -1,7 +1,7 @@
 {
   "kind": "The REV 1 filters and VCA at the higher quality (four times) and HI (twice) beside ngspice 47; a listening derivative",
   "machine": "omarchy",
-  "model_commit": "e1e4317",
+  "model_commit": "1311ae2",
   "ngspice": "ngspice-47",
   "sample_rate_hz": 48000,
   "bits": 16,
@@ -107,6 +107,102 @@
         "hi": {
           "cents": 0.9189962059716952,
           "level_db": -0.008545932096244751
+        }
+      }
+    },
+    {
+      "name": "switch-peak7",
+      "window_s": [
+        0.02,
+        0.98
+      ],
+      "looped_to_3_s": false,
+      "shared_gain": 10.204266711663994,
+      "files": [
+        {
+          "name": "switch-peak7-ngspice.wav",
+          "sha256": "cde3c1759286229d5a641790a0ff7c939214526b6ac66ef52665481062c42a12",
+          "source_sha256": "5aed179971670078b809718397b8ea3c06cd3abc4b44067ee86babc12f71c5fe"
+        },
+        {
+          "name": "switch-peak7-hi.wav",
+          "sha256": "97bb6569f7eb417665889288a0a54c8b4a0200fcf50b9e5b66406346e144461d",
+          "source_sha256": "0d7adc9e653fa69ad9f71ff1898e403c63cefa74e5053da27c9d2c8b9b9a19d1"
+        },
+        {
+          "name": "switch-peak7-twice.wav",
+          "sha256": "31b82b5a220458617f20544b6e5cef553e7d29fa78bbff432d099e3fb57b9d0f",
+          "source_sha256": "78bef5ab51f9f0bba0315df7d242086de15c0baa5ce937bbc2180e8cbdbc394a"
+        },
+        {
+          "name": "switch-peak7-four.wav",
+          "sha256": "04ac925dc6e0c8948dca1192d068a54161fce66fcd2f6ee7a0c33ecd18da70c5",
+          "source_sha256": "8db516631ff3c96c14b2bb5a9c496c4bacb0690918205a1c2061010979c6cf40"
+        }
+      ],
+      "against_ngspice": {
+        "hi": {
+          "largest_10_ms_level_difference_db": 0.9753069382319811,
+          "peak": 0.04885821243872244,
+          "ngspice_peak": 0.06937742851967207
+        },
+        "twice": {
+          "largest_10_ms_level_difference_db": 0.9753276295460055,
+          "peak": 0.0488582120411859,
+          "ngspice_peak": 0.06937742851967207
+        },
+        "four": {
+          "largest_10_ms_level_difference_db": 0.7590430434022346,
+          "peak": 0.06035442418976648,
+          "ngspice_peak": 0.06937742851967207
+        }
+      }
+    },
+    {
+      "name": "switch-peak10",
+      "window_s": [
+        0.02,
+        0.98
+      ],
+      "looped_to_3_s": false,
+      "shared_gain": 3.465276008595104,
+      "files": [
+        {
+          "name": "switch-peak10-ngspice.wav",
+          "sha256": "777f43b3b6a6f14e713227bd76fcb4b9fb0b3690f6a122f2a2c6a70aa4bef843",
+          "source_sha256": "c88ea8fc7d8661e79352143960f9d21e785ecbb5179c8bd90dd0bd2418cbf8d7"
+        },
+        {
+          "name": "switch-peak10-hi.wav",
+          "sha256": "d78fe06ea2aca938bddc9566df4205c7ac62e8f118513ba715efe3516012e030",
+          "source_sha256": "df4b3ac64a49347299800784d9465c9a5d6a2aba65c529a32824f412600a6b31"
+        },
+        {
+          "name": "switch-peak10-twice.wav",
+          "sha256": "8da3c942b22d6c673913bef96cf155be3dbb586eae1af30e2cdd3326497dc573",
+          "source_sha256": "a3da96adf8110198fd70cedb1f0816b2b3bc0046380ed8a32f02480a66afd864"
+        },
+        {
+          "name": "switch-peak10-four.wav",
+          "sha256": "d46a908f246b71d654fba3b2cafb58506944682e7123ad936eaf87d95dd1c0b0",
+          "source_sha256": "466390bb2a50e5bf86f9baad3acabfd15fb5438aa53004b050fbb459d488508e"
+        }
+      ],
+      "against_ngspice": {
+        "hi": {
+          "largest_10_ms_level_difference_db": 34.35589281455227,
+          "peak": 0.17962642685704527,
+          "ngspice_peak": 0.044457630855784136
+        },
+        "twice": {
+          "largest_10_ms_level_difference_db": 32.87764164436989,
+          "peak": 0.20429708416535458,
+          "ngspice_peak": 0.044457630855784136
+        },
+        "four": {
+          "largest_10_ms_level_difference_db": 23.723971789186145,
+          "peak": 0.07937473273510634,
+          "ngspice_peak": 0.044457630855784136
         }
       }
     }

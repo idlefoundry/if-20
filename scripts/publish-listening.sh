@@ -31,6 +31,11 @@ if [ -f "$repo/preview/rt-filter-hi-mode/record.json" ]; then
       install -m 644 "$repo/preview/rt-filter-hi-mode/$case-$label.wav" "$output/rt-filter-hi-mode/$case-$label.wav"
     done
   done
+  for case in switch-peak7 switch-peak10; do
+    for label in ngspice hi twice four; do
+      install -m 644 "$repo/preview/rt-filter-hi-mode/$case-$label.wav" "$output/rt-filter-hi-mode/$case-$label.wav"
+    done
+  done
   install -m 644 "$repo/preview/rt-filter-hi-mode/record.json" "$output/rt-filter-hi-mode/record.json"
 fi
 for pair in 'diagnostic-raw.wav:raw.wav' 'diagnostic-listen.wav:listening-original.wav' 'diagnostic.json:diagnostic.json'; do

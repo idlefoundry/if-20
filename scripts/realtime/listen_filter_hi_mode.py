@@ -6,7 +6,9 @@
 
 lp7-peak7: SIGNAL OUT over 0.25 to 0.45 s, fifty whole periods of the drive repeated to three
 seconds. eg2-sweep: SIGNAL OUT over 0.05 to 0.35 s once, the sweep itself. lp6-peak10: LP OUT
-oscillating by itself, 0.4 to 2.4 s once. ngspice's samples are interpolated linearly at 1 MHz
+oscillating by itself, 0.4 to 2.4 s once. switch-peak7 and switch-peak10: SIGNAL OUT, the
+high-pass alone swept through HI's threshold by EG2 over 0.02 to 0.98 s once; HI's path changing
+rate and held at twice and at four times (fed the drive at 48 kHz, as the plug-in is). ngspice's samples are interpolated linearly at 1 MHz
 and resampled to 48 kHz by scipy's resample_poly; the models' are their own 48 kHz output, the
 decimators' delay removed. DC removed, 10 ms end fades, one gain shared by each case's three.
 """
@@ -18,6 +20,7 @@ src, out, commit = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), sys.arg
 out.mkdir(parents=True, exist_ok=True)
 F0 = 259.8415
 LABELS = ('ngspice', 'higher', 'hi')
+SWITCH = ('ngspice', 'hi', 'twice', 'four')
 record = {'kind': 'The REV 1 filters and VCA at the higher quality (four times) and HI (twice) '
                   'beside ngspice 47; a listening derivative',
           'machine': socket.gethostname(), 'model_commit': commit, 'ngspice': 'ngspice-47',
@@ -57,12 +60,15 @@ rms = lambda x: float(np.sqrt(np.mean(x ** 2)))
 
 for name, (t0, t1), loop in [('lp7-peak7', (0.25, 0.45), True),
                              ('eg2-sweep', (0.05, 0.35), False),
-                             ('lp6-peak10', (0.4, 2.4), False)]:
+                             ('lp6-peak10', (0.4, 2.4), False),
+                             ('switch-peak7', (0.02, 0.98), False),
+                             ('switch-peak10', (0.02, 0.98), False)]:
+    labels = SWITCH if name.startswith('switch') else LABELS
     if loop:
         t1 = t0 + 50 / F0
     tn, yn = ngspice(name, t0 - 0.002, t1 + 0.002)
     raw = {'ngspice': window(tn, yn, t0, t1)}
-    for label in LABELS[1:]:
+    for label in labels[1:]:
         raw[label] = window(*model(name, label), t0, t1)
     sig = {}
     for label, x in raw.items():
@@ -73,16 +79,21 @@ for name, (t0, t1), loop in [('lp7-peak7', (0.25, 0.45), True),
     gain = 10 ** (-3 / 20) / max(np.abs(x).max() for x in sig.values())
     case = {'name': name, 'window_s': [t0, t1], 'looped_to_3_s': loop, 'shared_gain': float(gain),
             'files': [], 'against_ngspice': {}}
-    for label in LABELS[1:]:
+    for label in labels[1:]:
         a, b = raw[label] - raw[label].mean(), raw['ngspice'] - raw['ngspice'].mean()
         if name == 'lp6-peak10':
             case['against_ngspice'][label] = {
                 'cents': 1200 * np.log2(pitch(a) / pitch(b)),
                 'level_db': 20 * np.log10(rms(a) / rms(b))}
+        elif name.startswith('switch'):
+            w = lambda x: np.array([rms(x[i:i + 480]) for i in range(0, len(x) - 479, 480)])
+            case['against_ngspice'][label] = {
+                'largest_10_ms_level_difference_db': float(np.abs(20 * np.log10(w(a) / w(b))).max()),
+                'peak': float(np.abs(a).max()), 'ngspice_peak': float(np.abs(b).max())}
         else:
             case['against_ngspice'][label] = {
                 'difference_db_under_signal': 20 * np.log10(rms(a - b) / rms(b))}
-    for label in LABELS:
+    for label in labels:
         x = sig[label] * gain
         f = int(0.01 * 48000)
         ramp = np.linspace(0, 1, f)

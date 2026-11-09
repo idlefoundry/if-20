@@ -35,6 +35,23 @@ body{font:17px/1.6 system-ui,sans-serif;color:#f1eee6;background:#141817;max-wid
 <p>HI: pitch 0.92 cent sharp</p><audio controls preload="metadata" src="rt-filter-hi-mode/lp6-peak10-hi.wav"></audio>
 <p class="small">LP OUT after a 10 mV, 10 us kick, 0.4 to 2.4 s once. The pitches are the tests' over 0.4 to 0.5 s and agree with these files' over 2 s; the peak level is within 0.009 dB in both. At mark 8 HI is 25 cents sharp (the higher quality 7.4).</p>
 </article>
-<p class="small">Each case's three files share one gain; DC removed; 10 ms end fades. <a href="rt-filter-hi-mode/record.json">Sources, processing and SHA-256 records</a>. Made on omarchy, 8 November 2026.</p>
+<h2 id="switch">HI changing rate: the high-pass swept through the threshold</h2>
+<p>HI runs the filters at twice the host's rate, and at four times where the high-pass's least damped pole pair, predicted from CUTOFF, PEAK and the modulation, reaches 32.2 kHz (back below 31.9 kHz), carrying the circuit's state across. Here the high-pass alone (CUTOFF 9.5, EG depth 3; the low-pass open) is swept by EG2 from 0 to 4 V and back over one second, its pair from 22 to 42 kHz, so HI changes rate once up and once down. At such a cutoff the high-pass passes little of the drive: these files are quiet in themselves and raised by a shared gain. HI's path here is fed the drive at 48 kHz, as the plug-in is.</p>
+<article>
+<h2>PEAK 7</h2>
+<p>ngspice 47</p><audio controls preload="metadata" src="rt-filter-hi-mode/switch-peak7-ngspice.wav"></audio>
+<p>HI, changing rate (at 0.26 s up, at 0.75 s down): each 10 ms window's level within 0.98 dB of ngspice; after each change it follows HI held at the new rate to 75 dB, with no step</p><audio controls preload="metadata" src="rt-filter-hi-mode/switch-peak7-hi.wav"></audio>
+<p>HI held at twice: within 0.98 dB</p><audio controls preload="metadata" src="rt-filter-hi-mode/switch-peak7-twice.wav"></audio>
+<p>HI held at four times: within 0.76 dB</p><audio controls preload="metadata" src="rt-filter-hi-mode/switch-peak7-four.wav"></audio>
+</article>
+<article>
+<h2>PEAK 10: a recorded shortfall</h2>
+<p>ngspice 47</p><audio controls preload="metadata" src="rt-filter-hi-mode/switch-peak10-ngspice.wav"></audio>
+<p>HI, changing rate (at 0.14 s up, at 0.86 s down): a thump at each change, peaking at 0.18 V against ngspice's 0.044 V; its 10 ms levels up to 34 dB from ngspice's</p><audio controls preload="metadata" src="rt-filter-hi-mode/switch-peak10-hi.wav"></audio>
+<p>HI held at twice: peaking at 0.20 V, up to 33 dB from ngspice's</p><audio controls preload="metadata" src="rt-filter-hi-mode/switch-peak10-twice.wav"></audio>
+<p>HI held at four times: peaking at 0.079 V, up to 24 dB from ngspice's</p><audio controls preload="metadata" src="rt-filter-hi-mode/switch-peak10-four.wav"></audio>
+<p class="small">The high-pass oscillates above the band (33 kHz in ngspice); the model's oscillation locks to its step at either rate, and the two rates' oscillations hold different means inside the filter (63 mV at its gain stage). A change of rate moves that mean at once, and the coupling capacitors take tens of milliseconds to remove it. Neither rate follows ngspice here; the held paths' own excursions come from their oscillations re-locking as the cutoff moves.</p>
+</article>
+<p class="small">Each case's files share one gain; DC removed; 10 ms end fades. <a href="rt-filter-hi-mode/record.json">Sources, processing and SHA-256 records</a>. Made on omarchy, 8 November 2026.</p>
 </body>
 </html>

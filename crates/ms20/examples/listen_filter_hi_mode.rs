@@ -3,14 +3,18 @@
 //! self-oscillation run longer, to 2.4 s), the four-times model and HI. Each model runs at its
 //! rate on a 48 kHz host, fed the drive itself, and is decimated to 48 kHz by the production
 //! path's decimator (the kit's `over::Half`). Writes `CASE-ngspice.txt` (time, value),
-//! `CASE-higher.txt` and `CASE-hi.txt` (48 kHz samples) into OUT_DIR. Opens no audio device.
+//! `CASE-higher.txt` and `CASE-hi.txt` (48 kHz samples) into OUT_DIR. Then HI's change of rate
+//! (D115): the high-pass alone swept through the threshold by EG2 at PEAK 7 and PEAK 10 (the
+//! tests' `hi_switch` decks), HI's path as the plug-in runs it (the drive sampled at 48 kHz)
+//! changing rate, and held at twice and at four times: `switch-peakN-hi.txt`, `-twice.txt`,
+//! `-four.txt`. Opens no audio device.
 //!
 //!     cargo run -p ms20 --release --example listen_filter_hi_mode -- OUT_DIR
 #[path = "../tests/common/mod.rs"]
 mod common;
 
 use common::*;
-use ms20::hi::rev1::{Controls, Quality, Rev1};
+use ms20::hi::rev1::{Controls, Path, Quality, Rev1};
 use ms20_circuit::Panel;
 use plugin_kit_circuit::over::Half;
 use std::io::Write;
@@ -169,6 +173,50 @@ fn main() -> Result<(), String> {
                 return Err(format!("{name} {label}: capped solves"));
             }
             eprintln!("{name} {label}: {:?}", m.total());
+        }
+    }
+    // HI's change of rate through a sweep (the tests' decks and schedule).
+    for peak in [0.7, 1.0] {
+        let mut p = panel((0.95, peak), (1.0, 0.0));
+        p.high_pass.eg_depth = 0.3;
+        let name = format!("switch-peak{}", (peak * 10.0) as usize);
+        let d = deck(&p, &pwl(&k, 1.0), "", &["v(signal_output)"]).replace(
+            "v_fixture_filter_envelope eg2_vcf 0 0",
+            "v_fixture_filter_envelope eg2_vcf 0 PWL(0 0 0.5 4 1 0)",
+        );
+        let plots = ms20_lab::power::run_cached(&ng, &d, &["tran 1u 1 0 1u"], &cache())?;
+        let (t, v) = (plots[0].vec("time"), plots[0].vec("v(signal_output)"));
+        let mut f = create(out.join(format!("{name}-ngspice.txt")))?;
+        for (t, v) in t.iter().zip(v) {
+            writeln!(f, "{t:.12e} {v:.12e}").map_err(|e| e.to_string())?;
+        }
+        f.flush().map_err(|e| e.to_string())?;
+        let eg2 = |t: f64| Controls {
+            eg2_vcf: 4.0 * (1.0 - (2.0 * t - 1.0).abs()).max(0.0),
+            ..Controls::default()
+        };
+        for (label, force) in [("hi", None), ("twice", Some(false)), ("four", Some(true))] {
+            let mut path = Path::switching(HOST, &p, eg2(0.0), options())?;
+            path.force(force);
+            let mut f = create(out.join(format!("{name}-{label}.txt")))?;
+            writeln!(
+                f,
+                "# 48 kHz from t = 1/48000 s; decimator delay {} samples; HI's path",
+                path.latency()
+            )
+            .map_err(|e| e.to_string())?;
+            for n in 1..=HOST as usize {
+                let t = n as f64 / HOST;
+                if n % 16 == 0 {
+                    path.set_controls(eg2(t))?;
+                }
+                writeln!(f, "{:.12e}", path.process(drive(t))).map_err(|e| e.to_string())?;
+            }
+            f.flush().map_err(|e| e.to_string())?;
+            if path.model.total().capped > 0 {
+                return Err(format!("{name} {label}: capped solves"));
+            }
+            eprintln!("{name} {label}: {} changes of rate", path.switches());
         }
     }
     Ok(())

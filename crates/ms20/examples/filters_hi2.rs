@@ -4,7 +4,8 @@
 //!     filters_hi2 cost PERIOD SECONDS FACTOR
 //!     filters_hi2 render PERIOD SCALE HP_CUTOFF HP_PEAK LP_CUTOFF LP_PEAK VOLUME SECONDS OUT.raw
 //!
-//! `cost` runs each case five times for SECONDS, the oversampling FACTOR (2, 4 or 8) with the
+//! `cost` runs each case five times for SECONDS, the oversampling FACTOR (2, 4 or 8, or `hi` for
+//! HI's path changing between twice and four times as its settings ask) with the
 //! path's interpolator and the kit's decimator, and prints one CSV row a run; invoke it through
 //! `scripts/realtime/bench_filter_hi2.sh` for the exclusive timing lock. The drive is the
 //! calibration's period sampled at 48 kHz (the mixer's output as the host would give it),
@@ -68,19 +69,34 @@ fn main() -> Result<(), String> {
         Some("cost") if a.len() == 4 => {
             let k = knots(&a[1])?;
             let seconds = number(&a[2])?;
-            let factor = number(&a[3])? as usize;
+            // `hi`: HI's path, changing rate as its settings ask (0 here).
+            let factor = if a[3] == "hi" {
+                0
+            } else {
+                number(&a[3])? as usize
+            };
             if !(2.0..=60.0).contains(&seconds) {
                 return Err("the duration is 2 to 60 s".into());
             }
-            println!("case,factor,run,blocks,mean_us_a_sample,worst_block_us,on_cpu_us_a_sample,worst_block_on_cpu_us,solves,iterations,most,capped");
+            println!("case,factor,run,blocks,mean_us_a_sample,worst_block_us,on_cpu_us_a_sample,worst_block_on_cpu_us,solves,iterations,most,capped,rate_changes");
             let mut capped = 0;
-            for (name, p, scale) in [
-                ("default", Panel::default(), 1.0),
-                ("lp7_peak7_drive1", panel([0.0, 0.0, 0.7, 0.7], 1.0), 1.0),
-                ("high_peak10_drive2", panel([1.0; 4], 1.0), 2.0),
+            // The switch sweeps: the high-pass alone at CUTOFF 9.5, its EG depth 3, EG2 from 0
+            // to 4 V and back over the timed seconds (its pair 22 to 42 kHz, through HI's
+            // threshold), set every 16 samples.
+            let sweep = |peak: f64| {
+                let mut p = panel([0.95, peak, 1.0, 0.0], 1.0);
+                p.high_pass.eg_depth = 0.3;
+                p
+            };
+            for (name, p, scale, swept) in [
+                ("default", Panel::default(), 1.0, false),
+                ("lp7_peak7_drive1", panel([0.0, 0.0, 0.7, 0.7], 1.0), 1.0, false),
+                ("high_peak10_drive2", panel([1.0; 4], 1.0), 2.0, false),
+                ("switch_sweep_peak7", sweep(0.7), 1.0, true),
+                ("switch_sweep_peak10", sweep(1.0), 1.0, true),
             ] {
                 for run in 1..=5 {
-                    capped += cost(name, run, &k, scale, &p, seconds, factor)?;
+                    capped += cost(name, run, &k, scale, &p, seconds, factor, swept)?;
                 }
             }
             if capped > 0 {
@@ -125,6 +141,7 @@ fn on_cpu_ns() -> Option<u64> {
         .ok()
 }
 
+#[allow(clippy::too_many_arguments)]
 fn cost(
     name: &str,
     run: usize,
@@ -133,8 +150,20 @@ fn cost(
     p: &Panel,
     seconds: f64,
     factor: usize,
+    swept: bool,
 ) -> Result<u64, String> {
-    let mut path = Path::with_options(RATE, factor, p, Controls::default(), Options::from_env()?)?;
+    let o = Options::from_env()?;
+    let mut path = if factor == 0 {
+        Path::switching(RATE, p, Controls::default(), o)?
+    } else {
+        Path::with_options(RATE, factor, p, Controls::default(), o)?
+    };
+    let settle = (0.05 * RATE / BLOCK as f64).ceil() as usize * BLOCK;
+    let eg2 = |i: usize| {
+        let t = i.saturating_sub(settle) as f64 / RATE;
+        4.0 * (1.0 - (2.0 * t / seconds - 1.0).abs()).max(0.0)
+    };
+    let mut at_sample = 0usize;
     let mut n = 0usize;
     let mut input = [0.0; BLOCK];
     let mut fill = |input: &mut [f64; BLOCK]| {
@@ -148,6 +177,7 @@ fn cost(
         fill(&mut input);
         for &x in &input {
             black_box(path.process(x));
+            at_sample += 1;
         }
     }
     let before = path.model.total();
@@ -162,7 +192,14 @@ fn cost(
         let t = Instant::now();
         let c0 = on_cpu_ns();
         for &x in &input {
+            if swept && at_sample.is_multiple_of(16) {
+                path.set_controls(Controls {
+                    eg2_vcf: eg2(at_sample),
+                    ..Controls::default()
+                })?;
+            }
             checksum += black_box(path.process(x));
+            at_sample += 1;
         }
         let e = t.elapsed();
         if let (Some(a), Some(b)) = (c0, on_cpu_ns()) {
@@ -183,7 +220,12 @@ fn cost(
         .map(|(b, a)| (b - a) as f64 / 1e3 / (blocks * BLOCK) as f64);
     let c = path.model.total();
     println!(
-        "{name},{factor},{run},{blocks},{:.4},{:.1},{},{:.1},{},{},{},{}",
+        "{name},{},{run},{blocks},{:.4},{:.1},{},{:.1},{},{},{},{},{}",
+        if factor == 0 {
+            "hi".to_string()
+        } else {
+            factor.to_string()
+        },
         total.as_secs_f64() * 1e6 / (blocks * BLOCK) as f64,
         worst.as_secs_f64() * 1e6,
         cpu.map_or("n/a".into(), |v| format!("{v:.4}")),
@@ -191,7 +233,8 @@ fn cost(
         c.steps - before.steps,
         c.iterations - before.iterations,
         c.most,
-        c.capped
+        c.capped,
+        path.switches()
     );
     Ok(c.capped)
 }
