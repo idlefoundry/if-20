@@ -1,0 +1,66 @@
+{
+  "kind": "The pitch path from an ideal CV (converter table into the full core) beside ngspice 47's whole VCO section at steady state; a listening derivative",
+  "processing": "NGSPICE_DIR holds full_a.txt, full_b.txt and full_c.txt (wrdata of the ramp from 0.55 to 0.6 s;\ndocs/realtime/rt-vco-hi-2/omarchy-section-steady.txt). ngspice's last whole period is made\nperiodic by its exact Fourier series below 20 kHz, two seconds; the model is pitch_render's 48 kHz\noutput for two seconds after 50 ms. The ramp node (not the saw output), DC removed, one gain a\npair for a -3 dBFS peak, 10 ms end fades, 16-bit 48 kHz WAVs.",
+  "model_commit": "949ecb3ddb3f4950c9fab4d39543e0fbcd25f5a8",
+  "model_machine": "omarchy",
+  "ngspice_machine": "omarchy",
+  "ngspice": "ngspice-47",
+  "sample_rate_hz": 48000,
+  "bits": 16,
+  "cases": [
+    {
+      "case": "path-vco1-8ft-c1",
+      "section": "vco1",
+      "sections": 2,
+      "cv_v": 1.046053959761812,
+      "ngspice_period_s": 0.0076553414942819534,
+      "model_period_s": 0.007655275002412,
+      "model_minus_ngspice_cents": 0.01504,
+      "ngspice_harmonics": 153,
+      "model": {
+        "file": "path-vco1-8ft-c1-model.wav",
+        "sha256": "be0e59245bae89ab17b47de20f506c3b2e50f2340284ba4c51175420d4e2ca20"
+      },
+      "ngspice": {
+        "file": "path-vco1-8ft-c1-ngspice.wav",
+        "sha256": "52e41e49d17766f75266d7a3b345f63ca0fe29918b6f359b80715df2d58fe01b"
+      }
+    },
+    {
+      "case": "path-vco1-32ft-c3",
+      "section": "vco1",
+      "sections": 8,
+      "cv_v": 4.191404469946773,
+      "ngspice_period_s": 0.007616174695111093,
+      "model_period_s": 0.007616108224907,
+      "model_minus_ngspice_cents": 0.01511,
+      "ngspice_harmonics": 152,
+      "model": {
+        "file": "path-vco1-32ft-c3-model.wav",
+        "sha256": "8be20a311964febf37e0d36a7d807ced434729cbcbedc566d4846ba42156bd94"
+      },
+      "ngspice": {
+        "file": "path-vco1-32ft-c3-ngspice.wav",
+        "sha256": "a75d1e58d8befd2619581e64ebcb5b4f4e2e074404ad7808c3eadf088b7066a3"
+      }
+    },
+    {
+      "case": "path-vco2-4ft-c3",
+      "section": "vco2",
+      "sections": 2,
+      "cv_v": 4.191404469946773,
+      "ngspice_period_s": 0.0009563187512447784,
+      "model_period_s": 0.0009563012771266,
+      "model_minus_ngspice_cents": 0.03163,
+      "ngspice_harmonics": 19,
+      "model": {
+        "file": "path-vco2-4ft-c3-model.wav",
+        "sha256": "b8eb90387a85bc0a8bec3785ce33c1973d18cd7cbbd7615dc65dde82a7e6fa49"
+      },
+      "ngspice": {
+        "file": "path-vco2-4ft-c3-ngspice.wav",
+        "sha256": "665d5b9231e412ce188ab6ed04f61e08c16fd8520669cef97f84e9bc74c50e26"
+      }
+    }
+  ]
+}

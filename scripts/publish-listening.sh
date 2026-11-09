@@ -26,7 +26,7 @@ fi
 if [ -f "$repo/preview/rt-vco-hi-2/record.json" ]; then
   install -d -m 755 "$output/rt-vco-hi-2"
   install -m 644 "$repo/preview/listening/rt-vco-hi-2.html" "$output/rt-vco-hi-2.html"
-  for file in c1-8ft-model.wav c1-8ft-ngspice.wav c4-8ft-model.wav c4-8ft-ngspice.wav c4-4ft-model.wav c4-4ft-ngspice.wav record.json; do
+  for file in c1-8ft-model.wav c1-8ft-ngspice.wav c4-8ft-model.wav c4-8ft-ngspice.wav c4-4ft-model.wav c4-4ft-ngspice.wav record.json path-vco1-8ft-c1-model.wav path-vco1-8ft-c1-ngspice.wav path-vco1-32ft-c3-model.wav path-vco1-32ft-c3-ngspice.wav path-vco2-4ft-c3-model.wav path-vco2-4ft-c3-ngspice.wav record-path.json; do
     install -m 644 "$repo/preview/rt-vco-hi-2/$file" "$output/rt-vco-hi-2/$file"
   done
 fi

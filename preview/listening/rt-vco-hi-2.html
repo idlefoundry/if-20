@@ -32,6 +32,26 @@ body{font:17px/1.6 system-ui,sans-serif;color:#f1eee6;background:#141817;max-wid
 <p>ngspice 47</p><audio controls preload="metadata" src="rt-vco-hi-2/c4-4ft-ngspice.wav"></audio>
 <p class="small">Pitch +0.0030 cent from ngspice; harmonics 1 to 9 (below 20 kHz) within 0.015 dB.</p>
 </article>
-<p class="small">Each pair shares one gain; DC removed; 10 ms end fades. Both made on omarchy (ngspice 47 at RELTOL 1e-6, CHGTOL 1e-18, TRTOL 1). <a href="rt-vco-hi-2/record.json">Sources, processing and SHA-256 records</a>. 8 November 2026.</p>
+<h2>The pitch path from its CV (added 9 November)</h2>
+<p class="notice">Each VCO's ramp from an ideal CV at the keyboard's C (its KBD CV OUT reading) through the real-time converter and the core with its buffer and cascode, beside ngspice's whole VCO section (converter, core and shapers) at the same CV, measured after 0.55 s when the saw output's coupling has settled. Still the ramp node, not the saw output.</p>
+<article>
+<h2>VCO 1 at 8', C-1</h2>
+<p>Model</p><audio controls preload="metadata" src="rt-vco-hi-2/path-vco1-8ft-c1-model.wav"></audio>
+<p>ngspice 47</p><audio controls preload="metadata" src="rt-vco-hi-2/path-vco1-8ft-c1-ngspice.wav"></audio>
+<p class="small">Model +0.015 cent from ngspice.</p>
+</article>
+<article>
+<h2>VCO 1 at 32', C-3</h2>
+<p>Model</p><audio controls preload="metadata" src="rt-vco-hi-2/path-vco1-32ft-c3-model.wav"></audio>
+<p>ngspice 47</p><audio controls preload="metadata" src="rt-vco-hi-2/path-vco1-32ft-c3-ngspice.wav"></audio>
+<p class="small">Model +0.015 cent from ngspice.</p>
+</article>
+<article>
+<h2>VCO 2 at 4', C-3</h2>
+<p>Model</p><audio controls preload="metadata" src="rt-vco-hi-2/path-vco2-4ft-c3-model.wav"></audio>
+<p>ngspice 47</p><audio controls preload="metadata" src="rt-vco-hi-2/path-vco2-4ft-c3-ngspice.wav"></audio>
+<p class="small">Model +0.032 cent from ngspice.</p>
+</article>
+<p class="small">Each pair (both parts) shares one gain; DC removed; 10 ms end fades. Both made on omarchy (ngspice 47 at RELTOL 1e-6, CHGTOL 1e-18, TRTOL 1). <a href="rt-vco-hi-2/record.json">Sources, processing and SHA-256 records</a> (<a href="rt-vco-hi-2/record-path.json">the pitch path's</a>). 8 November 2026.</p>
 </body>
 </html>
