@@ -168,3 +168,19 @@ Commits: 95e54d9, bd83092, 7de750d, 0e18c1c, b092c4c.
 
 Each fundamental is within 0.003 dB (VCO 1) and 0.09 dB (VCO 2). Not yet within the brief's 0.05 dB at the upper harmonics; what remains is a fraction of a microsecond on each edge. The triangle is still limited by the reset glitch (7.3 and 14.7 dB at C-3 and C-4): the next step is a device-level solve of the triangle shaper through the recorded reset waveform, prepared per current like the map.
 Unit tests added: `Blamp` keeps a trapezoid's area at every phase; a split piece of the comparator is the same piece; the band-limited pulse keeps its mean (against 16 times the rate). Commit a4ccb3b.
+
+**The triangle's reset glitch** (`round7-saw-mean-start.txt`): prepared per map entry by stepping the device-level triangle shaper (D2, D3, IC2.b, R5 to R9) at 10 ns through the recorded reset waveform, added at each reset as a band-limited pulse of its area (2.1 V us, as ngspice's at C-1). With the coupling capacitor started where the saw's mean over the ideal sawtooth is zero (one fixed-point step had left the saw 0.5 V high in the glitch's preparation), the figures are:
+
+| Waveform | C-1 | C-3 | C-4 |
+|---|---|---|---|
+| VCO 1 saw | 0.0016 dB | 0.0055 dB | 0.0152 dB |
+| VCO 2 saw | 0.0014 dB | 0.0028 dB | 0.0032 dB |
+| VCO 1 triangle | **0.049 dB** | 1.18 dB | 2.79 dB (at its small 7th harmonic) |
+| VCO 1 pulse, PW 0 | 0.11 dB | 0.17 dB | 0.17 dB |
+| VCO 1 pulse, PW 0.5 | | 0.17 dB | |
+| VCO 2 pulse | 1.83 dB at its spectral null (1 to 18 within 0.26 dB) | 0.22 dB | 0.09 dB |
+
+So the saws everywhere and the triangle at C-1 are within the brief's 0.05 dB; the pulses are within a few tenths of a decibel; the triangle above C-1 is not yet (the glitch's area is the same at every current here, while ngspice's falls from 2.1 to about 1.7 V us between C-1 and C-4, and IC2.b's own dynamics at the kink are left out).
+
+**Cost: over budget.** Unpaced, outside the lock (`cost-unlocked.txt`): one VCO's core and shapers cost 0.20 us a sample at C-1, 0.34 at C-3 and 0.67 at C-4 (VCO 1), 1.36 us for VCO 2 at 4.2 kHz; the core alone 0.004 to 0.023. Most of it scales with resets: the comparators' 41 pieces through each reset window, dozens of band-limited kinks of 64 taps each where the input stage is linear, two follower solves a reset. With both VCOs this is well beyond D114's 0.6 us for the whole path; making it fit (the comparator's input linear in the window between grid points could be advanced in closed form across the whole window, the curvature's kinks merged into one or two where they fall within a sample, the follower's inverse cached while C1 hardly moves) is the next step after fidelity, and has to be measured under the lock.
+Commits: 6d523d5, 34b69bf.
