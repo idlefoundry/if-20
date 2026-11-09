@@ -1,0 +1,40 @@
+   Compiling ms20-lab v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-6dd8c941/crates/ms20-lab)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.76s
+     Running tests/patches.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/patches-164251c7c03adc29)
+
+running 13 tests
+test cables_reject_two_plugs_in_a_jack_self_connections_and_excluded_phones ... ok
+test all_35_jacks_and_exactly_nine_drawn_normals_match_typed_nets ... ok
+test cables_select_only_reachable_modules_and_noise_selector_is_a_signal_connection ... ok
+test inserting_either_cable_end_opens_exactly_its_drawn_normal ... ok
+test jack_document_matches_inventory ... ok
+test every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start ... FAILED
+test cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool ... FAILED
+test manual_patch_data_preserve_drawn_numbers_ranges_cables_and_generic_audio_law ... ok
+test reference_plan_covers_controls_selectors_manual_patches_keyboard_and_button ... ok
+test unswitched_jacks_keep_their_permanent_connections_and_no_normal_is_invented ... ok
+test patch_gate_rejects_nan_short_missing_auxiliary_and_missing_tools ... ok
+test retained_manual_gates_match_current_decks_with_only_inactive_esp_metadata_changed ... ok
+test dial_laws_follow_each_builds_typed_tapers_and_preserve_esp_track_direction ... ok
+
+failures:
+
+---- every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start stdout ----
+
+thread 'every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start' (363851) panicked at crates/ms20-lab/tests/patches.rs:320:37:
+normal: patch gate requires omarchy load below 24
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool stdout ----
+
+thread 'cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool' (363848) panicked at crates/ms20-lab/tests/patches.rs:472:51:
+valid source gate: "patch gate requires omarchy load below 24"
+
+
+failures:
+    cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool
+    every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start
+
+test result: FAILED. 11 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.53s
+
+error: test failed, to rerun pass `-p ms20-lab --test patches`

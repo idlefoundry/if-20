@@ -1,0 +1,11 @@
+    Blocking waiting for file lock on build directory
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.59s
+     Running tests/vco2_pulse_study.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/vco2_pulse_study-56c6f1ea3dcc8bde)
+
+running 3 tests
+test pulse_measurements_reject_nonfinite_short_missing_and_silent_inputs ... ok
+test pulse_study_keeps_drawn_values_and_changes_only_the_briefed_factors ... ok
+test pulse_study_rejects_missing_or_wrong_simulators_and_retains_exact_deck_identity ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

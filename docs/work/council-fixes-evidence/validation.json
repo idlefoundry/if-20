@@ -1,0 +1,55 @@
+{
+  "machine": "omarchy",
+  "ngspice": "ngspice-47",
+  "profile": "debug",
+  "code_commit": "a2238c4be2e95cf965605c98b9c095ed45c4e107",
+  "environment": {
+    "CARGO_BUILD_JOBS": "4",
+    "CARGO_TARGET_DIR": "/home/idlewile/.cache/ms20-target-council-fixes",
+    "TMPDIR": "/home/idlewile/.cache/ms20-council-tmp",
+    "CARGO_NET_OFFLINE": "true",
+    "REQUIRE_NGSPICE": "1",
+    "RUST_TEST_THREADS": "4",
+    "MS20_PATCH_CACHE": "/home/idlewile/.cache/ms20-council-patch-runs"
+  },
+  "priority": "nice 19, ionice idle; ngspice through plugin-kit-spice",
+  "checks": [
+    {
+      "command": "cargo fmt --all -- --check",
+      "exit_code": 0,
+      "log": "fmt.log"
+    },
+    {
+      "command": "cargo clippy --workspace --all-targets -- -D warnings",
+      "exit_code": 0,
+      "log": "clippy.log"
+    },
+    {
+      "command": "cargo test --workspace --no-fail-fast",
+      "exit_code": 0,
+      "passed": 242,
+      "failed": 0,
+      "ignored": 1,
+      "log": "workspace-final.log"
+    },
+    {
+      "command": "cargo test -p ms20-lab --test patches",
+      "exit_code": 0,
+      "passed": 13,
+      "log": "patches-admitted.log"
+    }
+  ],
+  "earlier_refusals": {
+    "full_workspace_exit_code": 101,
+    "failed_tests": [
+      "cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool",
+      "every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start"
+    ],
+    "reason": "patch gate requires omarchy load below 24",
+    "logs": [
+      "workspace-initial.log",
+      "patches-load-refusal.log"
+    ]
+  },
+  "pre_existing_ignored_test": "factory_adjustments_are_rederived_and_match_stored_trims"
+}
