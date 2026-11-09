@@ -458,3 +458,52 @@ that omarchy load must be below 24. After the load fell, each passed an exact ta
 rerun, covering all 227 non-ignored tests across those runs. The original full command
 still exited 101; that result has not been relabelled as a zero-exit full run. Logs are
 retained beside the rejection evidence. No audio or solver tolerance was changed.
+
+## VCO cores: the reset as an event (rt-vco-hi-2, 2026-11-08)
+
+**VCO 1's and VCO 2's cores in real time, the first item of D116; the rest of the pitch path not
+started.** `ms20::hi::vco_core::Core` runs the ramp in closed form between resets (it falls at
+the converter's current over an effective capacitance), finds the threshold's crossing within the
+sample, and resets at once to the end state the map gives, the jump band-limited at 48 kHz by a
+64-tap windowed-sinc step at its instant (no oversampling; latency 32 samples). The map
+(`CoreMap`, 34 entries from 0.1 to 400 uA) comes from `ms20::hi::vco_prep`, an offline
+device-level solve of exactly `vco_reset::parts`'s network with an ideal current, run to its
+steady cycle at each current; nothing of it runs while playing. Its boundary is the reset
+subtotal's: Q1's (Q12's) buffer and the cascode, with their gate charge on the ramp, are not in
+it (below).
+
+**Found and fixed: ngspice's substrate GMIN.** ngspice 47 gives every transistor a GMIN from its
+substrate (ground) to the internal collector of an NPN or the internal base of a PNP
+(`bjtsetup.c`, `bjtload.c`); plugin-kit's `BjtP` has none. On the reset's floating nodes those
+8 to 15 pA set the slow decay that places the threshold: without them the threshold sat 9 mV low
+at 2 uA (2.7 cents). The offline network adds them.
+
+**The reference's convergence.** With ngspice's default CHGTOL (1e-14 C) the period followed the
+longest step by 0.02 to 0.05 cent and differed between ngspice's builds (omarchy's and the Windows
+machine's) by 0.035 cent with the same deck. With CHGTOL 1e-18 and TRTOL 1 a 2000th, a 20,000th
+and a 200,000th of the period agree within 0.004 cent (Windows, 32.7 and 2093 Hz); the tests' decks
+use these options. The offline solve's own tolerance study: a tenth of its default tolerance (the
+map's) is within 0.005 cent of a hundredth at 80 uA.
+
+| Measure, at the currents of C-1 to C-4 at every scale (VCO 1 32' to 4', 32.7 to 2093 Hz; VCO 2 16' to 2', 65.4 to 4186 Hz) | Figure | Ceiling | Test |
+|---|---|---|---|
+| Pitch, the core against ngspice | OMARCHY_PITCH | 0.1 cent (brief); guard OMARCHY_GUARD | `vco1_core_pitch_and_reset_match_ngspice_at_the_keyboards_cs`, `vco2_...` |
+| The reset: threshold, top, 10 to 90 % rise, the offline solve against ngspice | OMARCHY_RESET | guards in the test | the same |
+| Harmonics 1 to 20 below 20 kHz, the core's 48 kHz output against ngspice's exact Fourier series | VCO 1 0.016 dB, VCO 2 0.004 dB (Windows reference) | 0.05 dB (brief); guard 0.02 | `vco1_core_harmonics_match_ngspice`, `vco2_...` |
+| Largest alias below 20 kHz at 3954 Hz | -133.1 dB (the CA-72: -70 dB) | -130 dB | `band_limited_core_aliases_stay_below_the_ca72s` |
+| The map between its entries, against the offline solve | within 0.001 cent from 0.45 to 115 uA, 0.003 cent at 230 uA | | `vco_map_build` (by hand) |
+
+The harmonics rise with the harmonic number (to 0.016 dB at 20 kHz for VCO 1): the ideal jump
+leaves out the reset's own 1.27 us shape (VCO 2's, 0.61 us). The first band-limiting (32 taps,
+cutoff 0.45) fell 0.18 dB at 18.8 kHz and 1.04 dB at 19.9 kHz; the first table interpolated the
+step's residual across its jump and left -59 dB spurs.
+
+**Shortfalls and limits recorded.** The map is the steady cycle's at each current: under a current
+that changes, the floating nodes' recovery is that of the current at the crossing (not measured
+against ngspice under modulation). Above 400 uA (10.5 kHz) the current is held at the map's end;
+the offline core stops, latched, at 650 uA. The core with its buffer and cascode (the current at
+the cascode's source, where the converter connects) did not start: the cascode's operating point
+would not converge in the offline solve; four attempts, reverted (the report). Q1's and Q5's gate
+capacitances are on the ramp (about a cent each), so the full pitch path needs them in the map.
+Not started: the converters, the keyboard's CV, trigger and portamento, the waveshapers, PW,
+PITCH, the scales and MASTER TUNE.

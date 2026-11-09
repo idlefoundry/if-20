@@ -48,6 +48,8 @@ pub struct CoreMap {
     ln_i0: f64,
     step: f64,
     pub entries: Vec<Entry>,
+    /// Each entry's event charge (its duration times its current), C: what is interpolated.
+    charges: Vec<f64>,
     /// The voltage at which the ramp returns to its linear fall, V.
     pub end: f64,
 }
@@ -134,11 +136,18 @@ impl CoreMap {
         {
             return Err("invalid core map".into());
         }
+        let (ln_i0, step) = (libm::log(I_MIN), std::f64::consts::LN_2 / PER_OCTAVE as f64);
+        let charges = entries
+            .iter()
+            .enumerate()
+            .map(|(n, e)| e.event * libm::exp(ln_i0 + n as f64 * step))
+            .collect();
         Ok(Self {
             section,
-            ln_i0: libm::log(I_MIN),
-            step: std::f64::consts::LN_2 / PER_OCTAVE as f64,
+            ln_i0,
+            step,
             entries,
+            charges,
             end: vco_prep::EVENT_OUT,
         })
     }
@@ -168,8 +177,7 @@ impl CoreMap {
         let f = x - k as f64;
         let p = |j: isize| {
             let n = (k as isize + j).clamp(0, e.len() as isize - 1) as usize;
-            let current = libm::exp(self.ln_i0 + n as f64 * self.step);
-            (e[n], e[n].event * current)
+            (e[n], self.charges[n])
         };
         let (p0, p1, p2, p3) = (p(-1), p(0), p(1), p(2));
         let cr = |a: f64, b: f64, c: f64, d: f64| {
