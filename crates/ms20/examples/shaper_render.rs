@@ -75,5 +75,12 @@ fn main() -> Result<(), String> {
         sh.newton_caps,
         sh.comparator_levels()
     );
+    if std::env::var_os("MS20_SHOW_SHAPE").is_some() {
+        eprintln!(
+            "event {:.4e} s, shape {:?}",
+            core.segment().event,
+            core.shape()
+        );
+    }
     Ok(())
 }

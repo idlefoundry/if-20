@@ -1634,6 +1634,10 @@ pub struct Cycle {
     /// to its linear fall (`EVENT_OUT`), s, and the ramp's voltage there.
     pub event: f64,
     pub end: f64,
+    /// The real ramp less the falling line it leaves at the ideal jump, V, at [`SHAPE`] even
+    /// instants from [`SHAPE_PRE`] before the jump to [`SHAPE_POST`] after it (the reset's own
+    /// waveform, for the shapers).
+    pub shape: [f64; SHAPE],
     /// Cycles run and the last two periods' relative difference.
     pub cycles: usize,
     pub settled: f64,
@@ -1644,6 +1648,12 @@ pub struct Cycle {
 /// begins to conduct, below the top where the reset ends (VCO 1 and VCO 2 share them; the
 /// cores' rails and dividers are the same).
 pub const EVENT_IN: f64 = 7.80;
+/// Points of a cycle's reset waveform ([`Cycle::shape`]) and its span before and after the ideal
+/// jump, s (the reset rises in 1 to 2 us about the jump; 3 us after it the ramp is within 2 mV of
+/// its line).
+pub const SHAPE: usize = 41;
+pub const SHAPE_PRE: f64 = 2e-6;
+pub const SHAPE_POST: f64 = 3e-6;
 pub const EVENT_OUT: f64 = 13.30;
 /// The level whose crossings give the period, V.
 pub const MID: f64 = 10.5;
@@ -1794,6 +1804,9 @@ pub fn cycle(
     let mut area = 0.0;
     let mut in_event = false;
     let mut last = None;
+    // The ramp through the event being made and through the last complete one.
+    let mut samples: Vec<(f64, f64)> = Vec::new();
+    let mut last_samples: Vec<(f64, f64)> = Vec::new();
     let limit = 4.0 * max_cycles as f64 * net.timing_c * 8.0 / current + 1e-3;
     while tr.time() < limit {
         let (t0, v0, t1, v1) = tr.step()?;
@@ -1803,18 +1816,30 @@ pub fn cycle(
         if v0 > EVENT_IN && v1 <= EVENT_IN && !in_event {
             let t = cross(t0, v0, t1, v1, EVENT_IN);
             ins.push(t);
-            if let Some(c) =
-                settled_cycle(&mids, &ins, &outs, last, current, settle, max_cycles, &tr)?
-            {
+            if let Some(c) = settled_cycle(
+                &mids,
+                &ins,
+                &outs,
+                last,
+                &last_samples,
+                current,
+                settle,
+                max_cycles,
+                &tr,
+            )? {
                 return Ok(c);
             }
             in_event = true;
+            samples.clear();
+            samples.push((t, EVENT_IN));
+            samples.push((t1, v1));
             area = 0.5 * (EVENT_IN + v1) * (t1 - t);
             lo = v1;
             hi = v1;
             continue;
         }
         if in_event {
+            samples.push((t1, v1));
             lo = lo.min(v1);
             hi = hi.max(v1);
             if v0 < RISE.0 && v1 >= RISE.0 {
@@ -1830,6 +1855,10 @@ pub fn cycle(
                 outs.push(t);
                 in_event = false;
                 last = Some((lo, lo_t, hi, hi_t, area));
+                // The step past EVENT_OUT is replaced by the crossing itself.
+                samples.pop();
+                samples.push((t, EVENT_OUT));
+                std::mem::swap(&mut samples, &mut last_samples);
             } else {
                 area += 0.5 * (v0 + v1) * (t1 - t0);
             }
@@ -1844,6 +1873,7 @@ fn settled_cycle(
     ins: &[f64],
     outs: &[f64],
     last: Option<(f64, f64, f64, f64, f64)>,
+    samples: &[(f64, f64)],
     current: f64,
     settle: f64,
     max_cycles: usize,
@@ -1875,6 +1905,29 @@ fn settled_cycle(
     let before = EVENT_IN * d - 0.5 * slope * d * d;
     let t_s = t_out - (area - before) / jump;
     let threshold = EVENT_IN - slope * (t_s - t_in);
+    // The real ramp through the reset, less the falling line it leaves at `t_s` (so from about
+    // zero before the reset to the jump's height after it), from SHAPE_PRE before the ideal jump
+    // to SHAPE_POST after it; the line itself before the event's samples begin.
+    let event = t_out - t_s;
+    let mut shape = [0.0; SHAPE];
+    for (j, v) in shape.iter_mut().enumerate() {
+        let t = t_s - SHAPE_PRE + (SHAPE_PRE + SHAPE_POST) * j as f64 / (SHAPE - 1) as f64;
+        let line = EVENT_IN - slope * (t - t_in);
+        let real = if samples.len() < 2 || t < samples[0].0 {
+            line
+        } else {
+            let k = samples
+                .partition_point(|p| p.0 < t)
+                .clamp(1, samples.len() - 1);
+            let ((t0, v0), (t1, v1)) = (samples[k - 1], samples[k]);
+            if t1 > t0 {
+                v0 + (v1 - v0) * (t - t0) / (t1 - t0)
+            } else {
+                v1
+            }
+        };
+        *v = real - line;
+    }
     Ok(Some(Cycle {
         current,
         period,
@@ -1884,8 +1937,9 @@ fn settled_cycle(
         slope,
         capacitance: current / slope,
         threshold,
-        event: t_out - t_s,
+        event,
         end: EVENT_OUT,
+        shape,
         cycles: k - 1,
         settled,
         stats: tr.stats,

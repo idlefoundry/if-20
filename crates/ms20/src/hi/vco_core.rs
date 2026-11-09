@@ -53,6 +53,8 @@ pub struct CoreMap {
     charges: Vec<f64>,
     /// The voltage at which the ramp returns to its linear fall, V.
     pub end: f64,
+    /// Each entry's reset waveform (`vco_prep::Cycle::shape`), when prepared.
+    pub shapes: Vec<[f64; vco_prep::SHAPE]>,
 }
 
 /// The offline solve's settings for the map: the convergence study's tolerance (a tenth of
@@ -115,6 +117,7 @@ impl CoreMap {
                 .collect()
         };
         let mut entries = Vec::with_capacity(cycles.len());
+        let mut shapes = Vec::with_capacity(cycles.len());
         for c in cycles {
             let c = c?;
             if c.stats.capped != 0 {
@@ -125,8 +128,14 @@ impl CoreMap {
                 event: c.event,
                 capacitance: c.capacitance,
             });
+            shapes.push(c.shape);
         }
-        Self::from_entries(section, boundary, entries)
+        if shapes.iter().flatten().any(|v| !v.is_finite()) {
+            return Err("a reset waveform is not finite".into());
+        }
+        let mut map = Self::from_entries(section, boundary, entries)?;
+        map.shapes = shapes;
+        Ok(map)
     }
 
     /// A map from its entries at [`CoreMap::currents`] (as [`CoreMap::prepare`] makes them).
@@ -160,6 +169,7 @@ impl CoreMap {
             entries,
             charges,
             end: vco_prep::EVENT_OUT,
+            shapes: Vec::new(),
         })
     }
 
@@ -217,6 +227,24 @@ impl CoreMap {
                 p3.0.capacitance,
             ),
         }
+    }
+
+    /// The reset waveform at current `i` (linear in ln(i) between entries; zeros when the map
+    /// has none).
+    pub fn shape_at(&self, i: f64) -> [f64; vco_prep::SHAPE] {
+        let n = self.shapes.len();
+        if n < 2 {
+            return [0.0; vco_prep::SHAPE];
+        }
+        let i = i.clamp(I_MIN, I_MAX);
+        let x = ((libm::log(i) - self.ln_i0) / self.step).clamp(0.0, (n - 1) as f64);
+        let k = (x as usize).min(n - 2);
+        let f = x - k as f64;
+        let mut out = [0.0; vco_prep::SHAPE];
+        for (j, o) in out.iter_mut().enumerate() {
+            *o = self.shapes[k][j] * (1.0 - f) + self.shapes[k + 1][j] * f;
+        }
+        out
     }
 
     /// The core's period at a steady current, s.
@@ -417,6 +445,8 @@ pub struct Segment {
     pub top: f64,
     pub resets: [f64; 4],
     pub count: usize,
+    /// The event's duration after the ideal jump, s.
+    pub event: f64,
 }
 
 /// One core in real time.
@@ -430,8 +460,9 @@ pub struct Core {
     delay: [f64; Blep::LATENCY + 1],
     at: usize,
     blep: Blep,
-    /// The last current and its entry.
+    /// The last current and its entry, and its reset waveform.
     last: (f64, Entry),
+    shape: [f64; vco_prep::SHAPE],
     /// Resets so far, and the latest's time in samples since the start (fractional, the end of
     /// sample 0 at 1.0).
     pub resets: u64,
@@ -449,8 +480,10 @@ impl Core {
         }
         let e = map.at(1e-6);
         let v = map.end;
+        let shape = map.shape_at(1e-6);
         Ok(Self {
             last: (1e-6, e),
+            shape,
             map,
             dt: 1.0 / rate,
             v,
@@ -480,6 +513,13 @@ impl Core {
         self.delayed
     }
 
+    /// The real ramp through a reset less the falling line it leaves at the ideal jump, at
+    /// [`vco_prep::SHAPE`] even instants from [`vco_prep::SHAPE_PRE`] before the jump to
+    /// [`vco_prep::SHAPE_POST`] after it.
+    pub fn shape(&self) -> &[f64; vco_prep::SHAPE] {
+        &self.shape
+    }
+
     /// The ideal ramp over the last sample (not delayed).
     pub fn segment(&self) -> &Segment {
         &self.segment
@@ -496,6 +536,9 @@ impl Core {
         };
         if i != self.last.0 {
             self.last = (i, self.map.at(i));
+            if !self.map.shapes.is_empty() {
+                self.shape = self.map.shape_at(i);
+            }
         }
         let e = self.last.1;
         let s = i / e.capacitance;
@@ -507,6 +550,7 @@ impl Core {
             slope: s,
             threshold: e.threshold,
             top,
+            event: e.event,
             ..Segment::default()
         };
         // Resets within the sample, each at its exact instant.
