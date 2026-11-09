@@ -89,6 +89,12 @@ pub struct Shapers {
     saw_kinks: Blamp,
     /// Time since the last reset at the start of the next sample, s.
     since_reset: f64,
+    /// The per-sample follower's last ramp and slope (its predictor).
+    last_vr: f64,
+    last_gain: f64,
+    /// This sample's curvature, as slope changes and their moments in time, positive and
+    /// negative apart: (sum, sum times t, sum times t squared) each.
+    curve: [(f64, f64, f64); 2],
     triangle_kinks: Blamp,
     pulse_kinks: Blamp,
     /// VCO 1's triangle: its glitch at each reset (IC2.b slewing while the saw sweeps through
@@ -289,6 +295,9 @@ impl Shapers {
             triangle_steps: Blep::new(),
             saw_kinks: Blamp::new(rate),
             since_reset: f64::INFINITY,
+            last_vr: f64::NAN,
+            last_gain: 1.0,
+            curve: [(0.0, 0.0, 0.0); 2],
             triangle_kinks: Blamp::new(rate),
             pulse_kinks: Blamp::new(rate),
             glitch: Vec::new(),
@@ -504,6 +513,34 @@ impl Shapers {
         vb
     }
 
+    /// The per-sample follower: from the last solution moved by its slope, one or two Newton
+    /// steps (a step under a microvolt leaves an error of about its square).
+    fn follow_tracked(&mut self, vr: f64, vc: f64) -> f64 {
+        let mut vb = if self.last_vr.is_finite() && self.vb.is_finite() {
+            self.vb + self.last_gain * (vr - self.last_vr)
+        } else {
+            self.follow(vr, vc)
+        };
+        for k in 0..CAP {
+            let (ls, dls) = self.load_at(vb - vc);
+            let l = vb * self.g_source + ls;
+            let dl = self.g_source + dls;
+            let (id, d_vb, d_vr) = self.drain(vr, vb, l, dl);
+            let df = d_vb - dl;
+            let step = -(id - l) / df;
+            vb += step.clamp(-2.0, 2.0);
+            if step.abs() < 1e-6 {
+                self.last_gain = -d_vr / df;
+                break;
+            }
+            if k == CAP - 1 {
+                self.newton_caps += 1;
+            }
+        }
+        self.last_vr = vr;
+        vb
+    }
+
     /// The ramp voltage at which the saw is `saw`, and the follower's slope there.
     fn inverse(&self, saw: f64) -> (f64, f64) {
         let vb = saw + self.vc;
@@ -573,7 +610,7 @@ impl Shapers {
         }
         // Everything at the ideal ramp's undelayed instant (the comparator's input needs the
         // coupling capacitor at that instant), delayed for the output with the corrections.
-        let vb = self.follow(core.ramp(), self.vc);
+        let vb = self.follow_tracked(core.ramp(), self.vc);
         self.vb = vb;
         let vs = vb - self.vc;
         let (i, _) = self.load_at(vs);
@@ -680,6 +717,19 @@ impl Shapers {
         } else {
             self.since_reset + h
         };
+        // This sample's curvature, each sign as two kinks at its centroid less and more its
+        // spread (keeping its first three moments).
+        for side in 0..2 {
+            let (w, m1, m2) = self.curve[side];
+            if w != 0.0 {
+                let mean = m1 / w;
+                let spread = (m2 / w - mean * mean).max(0.0).sqrt();
+                for at in [mean - spread, mean + spread] {
+                    self.pulse_kinks.kink(0.5 * w, (at / h).clamp(0.0, 1.0));
+                }
+            }
+        }
+        self.curve = [(0.0, 0.0, 0.0); 2];
         self.x = x;
         self.delay[self.at] = x;
         self.at = (self.at + 1) % self.delay.len();
@@ -798,8 +848,9 @@ impl Shapers {
     }
 
     /// The curvature of the free node between `ta` and `tb` where the input stage is within four
-    /// of its linear widths, as kinks on a sixteenth-of-a-sample grid (in the unmirrored node);
-    /// none when it is wider than eight samples (band-limited already).
+    /// of its linear widths, on a sixteenth-of-a-sample grid (in the unmirrored node), gathered
+    /// into the sample's two kinks; none when it is wider than eight samples (band-limited
+    /// already).
     fn soft(&mut self, d0: f64, q: f64, ta: f64, tb: f64, t0: f64, sign: f64) {
         let (a, b, h) = (self.a, self.b, self.h);
         let edge = 4.0 / b;
@@ -821,8 +872,12 @@ impl Shapers {
             let to = (c + cell).min(hi);
             if to > from {
                 let next = libm::tanh(b * (d0 + q * to));
-                self.pulse_kinks
-                    .kink(sign * a * (next - prev), (t0 + 0.5 * (from + to)) / h);
+                let w = sign * a * (next - prev);
+                let at = t0 + 0.5 * (from + to);
+                let side = usize::from(w < 0.0);
+                self.curve[side].0 += w;
+                self.curve[side].1 += w * at;
+                self.curve[side].2 += w * at * at;
                 prev = next;
                 from = to;
             }
