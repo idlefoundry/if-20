@@ -28,7 +28,7 @@
 //! when the shapers are built).
 
 use super::vco_core::{Blamp, Blep, Core, Segment};
-use super::vco_prep::Net;
+use super::vco_prep::{Net, SHAPE, SHAPE_POST, SHAPE_PRE};
 use ms20_circuit::{
     Panel, Trims,
     circuit::{self, Build},
@@ -86,6 +86,8 @@ pub struct Shapers {
     saw_steps: Blep,
     triangle_steps: Blep,
     saw_kinks: Blamp,
+    /// Time since the last reset at the start of the next sample, s.
+    since_reset: f64,
     triangle_kinks: Blamp,
     pulse_kinks: Blamp,
     /// The triangle's kink (saw volts) and its slope below and above it.
@@ -115,6 +117,21 @@ fn subset(parts: &[Part], names: &[&str]) -> Vec<Part> {
         .filter(|p| names.contains(&p.refdes.as_str()))
         .cloned()
         .collect()
+}
+
+/// The ideal ramp at `t` into a sample of `h` s.
+fn ideal(seg: &Segment, h: f64, t: f64) -> f64 {
+    let mut v = seg.v0;
+    let mut from = 0.0;
+    for k in 0..seg.count {
+        let tr = seg.resets[k] * h;
+        if t < tr {
+            break;
+        }
+        v = seg.top;
+        from = tr;
+    }
+    v - seg.slope * (t - from)
 }
 
 #[inline]
@@ -267,6 +284,7 @@ impl Shapers {
             saw_steps: Blep::new(),
             triangle_steps: Blep::new(),
             saw_kinks: Blamp::new(rate),
+            since_reset: f64::INFINITY,
             triangle_kinks: Blamp::new(rate),
             pulse_kinks: Blamp::new(rate),
             kink: 0.0,
@@ -448,7 +466,8 @@ impl Shapers {
         let (i, _) = self.load_at(vs);
         self.vc += self.h * i / self.c_couple;
         self.late[self.at] = [vb, vs, self.triangle_at(vs)];
-        let pulse = self.comparator(&seg);
+        let shape = *core.shape();
+        let pulse = self.comparator(&seg, &shape);
         let [b, s, t] = self.late[self.at];
         Outputs {
             buffer: b,
@@ -458,118 +477,217 @@ impl Shapers {
         }
     }
 
-    /// The comparator over one sample of the ideal ramp; returns its output delayed.
-    fn comparator(&mut self, seg: &Segment) -> f64 {
+    /// The comparator over one sample; returns its output delayed. Its input follows the ideal
+    /// ramp, and through each reset (from `SHAPE_PRE` before the ideal jump to `SHAPE_POST` after
+    /// it) the real ramp: the falling line plus the reset's recorded rise. A reset due within
+    /// `SHAPE_PRE` after the sample is predicted at the present slope.
+    fn comparator(&mut self, seg: &Segment, shape: &[f64; SHAPE]) -> f64 {
         let (vr_switch, gain) = self.inverse(self.reference);
         let h = self.h;
-        let q = gain * seg.slope;
-        let mut x = self.x;
-        let mut t = 0.0;
-        let mut v = seg.v0;
-        let mut slope_before = self.slope_of(x, gain * (vr_switch - v));
-        for k in 0..=seg.count {
-            let end = if k < seg.count { seg.resets[k] * h } else { h };
-            let d0 = gain * (vr_switch - v);
-            // A reset's jump in vd: a hard change of the internal node's slope.
-            let slope_now = self.slope_of(x, d0);
-            if k > 0 && slope_now != slope_before {
-                self.pulse_kinks.kink(slope_now - slope_before, t / h);
-            }
-            let (x1, s1) = self.run(x, d0, q, t, end - t);
-            x = x1;
-            slope_before = s1;
-            t = end;
-            v = seg.top;
+        // Resets whose windows touch this sample, as times from the sample's start.
+        let mut resets = [f64::NAN; 6];
+        let mut n = 0;
+        if self.since_reset.is_finite() && self.since_reset < SHAPE_POST {
+            resets[n] = -self.since_reset;
+            n += 1;
         }
+        for k in 0..seg.count {
+            resets[n] = seg.resets[k] * h;
+            n += 1;
+        }
+        let v_end = ideal(seg, h, h);
+        let next = h + (v_end - seg.threshold) / seg.slope;
+        if next - SHAPE_PRE < h && n < resets.len() {
+            resets[n] = next;
+            n += 1;
+        }
+        let window = &resets[..n];
+        // The ramp at `t` in the sample.
+        let ramp = |t: f64| -> f64 {
+            for &tr in window {
+                let tau = t - tr;
+                if (-SHAPE_PRE..=SHAPE_POST).contains(&tau) {
+                    let f = (tau + SHAPE_PRE) / (SHAPE_PRE + SHAPE_POST) * (SHAPE - 1) as f64;
+                    let j = (f as usize).min(SHAPE - 2);
+                    let u = shape[j] + (f - j as f64) * (shape[j + 1] - shape[j]);
+                    return seg.threshold - seg.slope * tau + u;
+                }
+            }
+            ideal(seg, h, t)
+        };
+        // Breakpoints: the sample's ends, each window's grid and ends, each ideal jump.
+        let mut cuts = [0.0f64; 160];
+        let mut m = 1;
+        let mut push = |x: f64| {
+            if x > 0.0 && x < h && m < cuts.len() - 1 {
+                cuts[m] = x;
+                m += 1;
+            }
+        };
+        for &tr in window {
+            for j in 0..SHAPE {
+                push(tr - SHAPE_PRE + (SHAPE_PRE + SHAPE_POST) * j as f64 / (SHAPE - 1) as f64);
+            }
+        }
+        for k in 0..seg.count {
+            push(seg.resets[k] * h);
+        }
+        cuts[m] = h;
+        m += 1;
+        let cuts = &mut cuts[..m];
+        cuts.sort_by(|a, b| a.total_cmp(b));
+        let mut x = self.x;
+        let mut prev = cuts[0];
+        let mut v_prev = ramp(0.0);
+        for &c in cuts.iter().skip(1) {
+            if c <= prev {
+                continue;
+            }
+            // Just before the cut (an ideal jump outside a window is a discontinuity).
+            let v_end = ramp(c - 1e-15 * h);
+            let d0 = gain * (vr_switch - v_prev);
+            let q = -gain * (v_end - v_prev) / (c - prev);
+            let (x1, _) = self.run_signed(x, d0, q, prev, c - prev);
+            x = x1;
+            let v_next = ramp(c);
+            if (v_next - v_end).abs() > 1e-6 {
+                // A jump in the input: a hard change of the node's slope.
+                let d_old = gain * (vr_switch - v_end);
+                let d_new = gain * (vr_switch - v_next);
+                let change = self.slope_of(x, d_new, 1.0) - self.slope_of(x, d_old, 1.0);
+                if change != 0.0 {
+                    self.pulse_kinks.kink(change, c / h);
+                }
+            }
+            prev = c;
+            v_prev = v_next;
+        }
+        self.since_reset = if seg.count > 0 {
+            h - seg.resets[seg.count - 1] * h
+        } else {
+            self.since_reset + h
+        };
         self.x = x;
         self.delay[self.at] = x;
         self.at = (self.at + 1) % self.delay.len();
         (self.delay[self.at] + self.pulse_kinks.take()) * self.k_out * self.k_pulse
     }
 
-    /// The internal node's slope at `x` with input `d` (zero while it is clamped and pushed
-    /// outwards).
-    fn slope_of(&self, x: f64, d: f64) -> f64 {
+    /// The node's slope at `x` with input `d` (zero while it is clamped and pushed outwards);
+    /// `sign` -1 for the mirrored node.
+    fn slope_of(&self, x: f64, d: f64, sign: f64) -> f64 {
+        let (lo, hi) = self.clamps(sign);
         let p = libm::tanh(self.b * d);
-        if (x >= self.x_hi && p >= 0.0) || (x <= self.x_lo && p <= 0.0) {
+        if (x >= hi && p >= 0.0) || (x <= lo && p <= 0.0) {
             0.0
         } else {
             self.a * p
         }
     }
 
-    /// The internal node from `x` over `len` from `t0` (s into the sample) with `vd = d0 + q
-    /// tau` (`q > 0`), its changes of slope added as band-limited kinks; returns its end and its
-    /// slope there.
-    fn run(&mut self, mut x: f64, d0: f64, q: f64, t0: f64, len: f64) -> (f64, f64) {
+    fn clamps(&self, sign: f64) -> (f64, f64) {
+        if sign > 0.0 {
+            (self.x_lo, self.x_hi)
+        } else {
+            (-self.x_hi, -self.x_lo)
+        }
+    }
+
+    /// As [`Shapers::run`] for either sign of `q` (a falling input mirrors the node).
+    fn run_signed(&mut self, x: f64, d0: f64, q: f64, t0: f64, len: f64) -> (f64, f64) {
+        if q >= 0.0 {
+            self.run(x, d0, q, t0, len, 1.0)
+        } else {
+            let (x1, s1) = self.run(-x, -d0, -q, t0, len, -1.0);
+            (-x1, -s1)
+        }
+    }
+
+    /// The node (mirrored when `sign` is -1) from `x` over `len` from `t0` (s into the sample)
+    /// with `vd = d0 + q tau`, `q >= 0`; its changes of slope added as band-limited kinks (in the
+    /// unmirrored node). Returns its end and its slope there.
+    fn run(&mut self, mut x: f64, d0: f64, q: f64, t0: f64, len: f64, sign: f64) -> (f64, f64) {
         let (a, b, h) = (self.a, self.b, self.h);
-        if len <= 0.0 || q <= 0.0 {
-            return (x, self.slope_of(x, d0));
+        let (lo, hi) = self.clamps(sign);
+        if len <= 0.0 {
+            return (x, self.slope_of(x, d0, sign));
+        }
+        if q <= 0.0 {
+            // A still input: a constant slope until a clamp.
+            let s = self.slope_of(x, d0, sign);
+            if s == 0.0 {
+                return (x, 0.0);
+            }
+            let target = if s > 0.0 { hi } else { lo };
+            let tc = (target - x) / s;
+            if tc < len {
+                self.pulse_kinks.kink(-sign * s, (t0 + tc) / h);
+                return (target, 0.0);
+            }
+            return (x + s * len, s);
         }
         let d = |tau: f64| d0 + q * tau;
         let mut tau = 0.0;
-        for _ in 0..4 {
+        let mut released = false;
+        for _ in 0..6 {
             if tau >= len {
                 break;
             }
             let p = libm::tanh(b * d(tau));
-            let clamped = (x >= self.x_hi && p >= 0.0) || (x <= self.x_lo && p <= 0.0);
+            // At the instant of release the input stage gives nothing yet; the node is free.
+            let clamped = !released && ((x >= hi && p >= 0.0) || (x <= lo && p <= 0.0));
+            released = false;
             if clamped {
-                // Released when vd changes sign (smoothly: tanh starts from zero).
                 let tz = -d0 / q;
                 if tz <= tau || tz >= len {
                     return (x, 0.0);
                 }
                 tau = tz;
+                released = true;
                 continue;
             }
-            // Free from tau: where it reaches a clamp, if within the piece.
             let ds = d(tau);
             let k = a / (b * q);
-            let hit = |target: f64, sign: f64| -> Option<f64> {
+            let hit = |target: f64, s: f64| -> Option<f64> {
                 let l = lncosh(b * ds) + (target - x) / k;
                 if l < 0.0 {
                     return None;
                 }
                 let z = libm::acosh(libm::exp(l)) / b;
-                let dz = sign * z;
-                let tc = (dz - d0) / q;
+                let tc = (s * z - d0) / q;
                 (tc > tau && tc <= len).then_some(tc)
             };
             let down = if ds < 0.0 {
-                // Moving down until vd crosses zero.
                 let tz = (-d0 / q).min(len);
-                hit(self.x_lo, -1.0).filter(|&tc| tc <= tz)
+                hit(lo, -1.0).filter(|&tc| tc <= tz)
             } else {
                 None
             };
             let (stop, target) = match down {
-                Some(tc) => (tc, Some(self.x_lo)),
-                None => match hit(self.x_hi, 1.0) {
-                    Some(tc) => (tc, Some(self.x_hi)),
+                Some(tc) => (tc, Some(lo)),
+                None => match hit(hi, 1.0) {
+                    Some(tc) => (tc, Some(hi)),
                     None => (len, None),
                 },
             };
-            self.soft(d0, q, tau, stop, t0);
+            self.soft(d0, q, tau, stop, t0, sign);
             x = match target {
                 Some(level) => level,
-                None => {
-                    (x + k * (lncosh(b * d(stop)) - lncosh(b * ds))).clamp(self.x_lo, self.x_hi)
-                }
+                None => (x + k * (lncosh(b * d(stop)) - lncosh(b * ds))).clamp(lo, hi),
             };
             if target.is_some() {
                 self.pulse_kinks
-                    .kink(-a * libm::tanh(b * d(stop)), (t0 + stop) / h);
+                    .kink(-sign * a * libm::tanh(b * d(stop)), (t0 + stop) / h);
             }
             tau = stop;
         }
-        (x, self.slope_of(x, d(len)))
+        (x, self.slope_of(x, d(len), sign))
     }
 
-    /// The curvature of the free node between `ta` and `tb` (where the input stage is within
-    /// four of its linear widths), as kinks an eighth of a sample apart; none when it is wider
-    /// than eight samples (band-limited already).
-    fn soft(&mut self, d0: f64, q: f64, ta: f64, tb: f64, t0: f64) {
+    /// The curvature of the free node between `ta` and `tb` where the input stage is within four
+    /// of its linear widths, as kinks on a sixteenth-of-a-sample grid (in the unmirrored node);
+    /// none when it is wider than eight samples (band-limited already).
+    fn soft(&mut self, d0: f64, q: f64, ta: f64, tb: f64, t0: f64, sign: f64) {
         let (a, b, h) = (self.a, self.b, self.h);
         let edge = 4.0 / b;
         let lo = ((-edge - d0) / q).max(ta);
@@ -577,15 +695,25 @@ impl Shapers {
         if hi <= lo || hi - lo > 8.0 * h {
             return;
         }
-        let n = (((hi - lo) / (h / 8.0)).ceil() as usize).clamp(1, 64);
-        let w = (hi - lo) / n as f64;
+        // On a fixed grid of sixteenths of the sample (so a split piece places the same kinks),
+        // each cell's change of slope at the middle of its part within [lo, hi].
+        let cell = h / 16.0;
+        let mut c = ((t0 + lo) / cell).floor() * cell - t0;
         let mut prev = libm::tanh(b * (d0 + q * lo));
-        for i in 0..n {
-            let t1 = lo + w * (i + 1) as f64;
-            let next = libm::tanh(b * (d0 + q * t1));
-            self.pulse_kinks
-                .kink(a * (next - prev), (t0 + t1 - 0.5 * w) / h);
-            prev = next;
+        let mut from = lo;
+        for _ in 0..200 {
+            if from >= hi {
+                break;
+            }
+            let to = (c + cell).min(hi);
+            if to > from {
+                let next = libm::tanh(b * (d0 + q * to));
+                self.pulse_kinks
+                    .kink(sign * a * (next - prev), (t0 + 0.5 * (from + to)) / h);
+                prev = next;
+                from = to;
+            }
+            c += cell;
         }
     }
 }
@@ -610,11 +738,126 @@ mod tests {
         let mut x = sh.x_lo;
         let mut d = -0.02;
         for _ in 0..12 {
-            let (x1, _) = sh.run(x, d, q, 0.0, h);
+            let (x1, _) = sh.run(x, d, q, 0.0, h, 1.0);
             assert!(x1.is_finite() && x1 >= x - 1e-9);
             x = x1;
             d += q * h;
         }
         assert_eq!(x, sh.x_hi);
+    }
+
+    /// A synthetic sawtooth's comparator output per period at 48 kHz and at 16 times that rate
+    /// (nearly the continuous output): `(areas at 48 kHz, areas at 768 kHz)`.
+    fn sawtooth_areas(shape: &[f64; SHAPE]) -> (Vec<f64>, Vec<f64>) {
+        let mut out = (Vec::new(), Vec::new());
+        for (over, areas) in [(1usize, &mut out.0), (16, &mut out.1)] {
+            let rate = 48_000.0 * over as f64;
+            let mut sh = Shapers::new(
+                Section::Vco2,
+                &Panel::default(),
+                &Trims::REFERENCE_2026_11_06,
+                Build::REFERENCE_2026_11_06,
+                rate,
+            )
+            .expect("shapers");
+            sh.vc = 9.2;
+            let h = sh.h;
+            let period = 45.9 / 48_000.0;
+            let (top, threshold) = (13.35, 7.5);
+            let slope = (top - threshold) / period;
+            let mut v = top;
+            let (mut area, mut since) = (0.0, 0.0);
+            let n = (200.0 * period / h) as usize;
+            for _ in 0..n {
+                let mut seg = Segment {
+                    v0: v,
+                    slope,
+                    threshold,
+                    top,
+                    ..Segment::default()
+                };
+                let mut left = h;
+                while v - slope * left <= threshold {
+                    let to = (v - threshold) / slope;
+                    seg.resets[seg.count] = (h - left + to) / h;
+                    seg.count += 1;
+                    left -= to;
+                    v = top;
+                }
+                v -= slope * left;
+                area += sh.comparator(&seg, shape) * h;
+                since += h;
+                if since >= period {
+                    since -= period;
+                    areas.push(area);
+                    area = 0.0;
+                }
+            }
+        }
+        out
+    }
+
+    /// With the reset as a recorded rise and the resets at every phase of the sample: the pulse's
+    /// mean over many periods at 48 kHz is the nearly continuous output's (a sample-period window
+    /// holds 45 or 46 samples and cuts the corrections' tails, so single periods vary).
+    #[test]
+    fn the_band_limited_pulse_keeps_its_mean() {
+        let mut shape = [0.0; SHAPE];
+        for (j, u) in shape.iter_mut().enumerate() {
+            let tau = -SHAPE_PRE + (SHAPE_PRE + SHAPE_POST) * j as f64 / (SHAPE - 1) as f64;
+            *u = 5.85 * ((tau + 0.25e-6) / 1.25e-6).clamp(0.0, 1.0);
+        }
+        let (a, b) = sawtooth_areas(&shape);
+        let range = |v: &[f64]| {
+            let v = &v[10..v.len() - 2];
+            let (lo, hi) = v
+                .iter()
+                .fold((f64::MAX, f64::MIN), |(l, u), &x| (l.min(x), u.max(x)));
+            (lo, hi, v.iter().sum::<f64>() / v.len() as f64)
+        };
+        let (ra, rb) = (range(&a), range(&b));
+        eprintln!("48 kHz {ra:?}; 768 kHz {rb:?}");
+        assert!((ra.2 - rb.2).abs() < 1e-3 * rb.2.abs(), "48 kHz mean off");
+    }
+
+    /// Splitting a piece in two changes neither the node's end nor its corrections.
+    #[test]
+    fn a_split_piece_is_the_same_piece() {
+        let base = Shapers::new(
+            Section::Vco2,
+            &Panel::default(),
+            &Trims::REFERENCE_2026_11_06,
+            Build::REFERENCE_2026_11_06,
+            48_000.0,
+        )
+        .expect("shapers");
+        let h = base.h;
+        for (x0, d0, q) in [
+            (base.x_lo, -0.01, 400.0),
+            (base.x_lo, -0.01, 5000.0),
+            (base.x_hi, 0.3, -2e5),
+            (base.x_hi, 0.01, -5000.0),
+            (0.0, -0.3, 5000.0),
+        ] {
+            let mut one = base.clone();
+            let (x1, _) = one.run_signed(x0, d0, q, 0.0, h);
+            let mut two = base.clone();
+            let cut = 0.37 * h;
+            let (xa, _) = two.run_signed(x0, d0, q, 0.0, cut);
+            let (x2, _) = two.run_signed(xa, d0 + q * cut, q, cut, h - cut);
+            let (c1, c2): (Vec<f64>, Vec<f64>) = (0..64)
+                .map(|_| (one.pulse_kinks.take(), two.pulse_kinks.take()))
+                .unzip();
+            let dc = c1
+                .iter()
+                .zip(&c2)
+                .map(|(a, b)| (a - b).abs())
+                .fold(0.0, f64::max);
+            eprintln!("x0 {x0} d0 {d0} q {q}: ends {x1} {x2}, corrections differ by {dc:e}");
+            assert!(
+                (x1 - x2).abs() < 1e-9 && dc < 1e-2,
+                "split changes the piece"
+            );
+        }
     }
 }

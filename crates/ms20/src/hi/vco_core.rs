@@ -624,3 +624,50 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod blamp_tests {
+    use super::*;
+
+    /// A trapezoid's samples plus its band-limited kinks keep its exact area at every phase.
+    #[test]
+    fn a_band_limited_trapezoid_keeps_its_area() {
+        let rate = 48_000.0;
+        let h = 1.0 / rate;
+        let (rise, flat) = (28e-6, 40e-6);
+        let slope = 1.0 / rise;
+        let exact = rise + flat;
+        for phase in 0..16 {
+            let start = 10.0 * h + phase as f64 / 16.0 * h;
+            let kinks = [
+                (start, slope),
+                (start + rise, -slope),
+                (start + rise + flat, -slope),
+                (start + 2.0 * rise + flat, slope),
+            ];
+            let f = |t: f64| {
+                kinks
+                    .iter()
+                    .map(|&(tk, s)| if t > tk { s * (t - tk) } else { 0.0 })
+                    .sum::<f64>()
+            };
+            let mut b = Blamp::new(rate);
+            let mut delay = vec![0.0; Blep::LATENCY + 1];
+            let mut sum = 0.0;
+            for n in 0..200 {
+                let (t0, t1) = (n as f64 * h, (n + 1) as f64 * h);
+                for &(tk, s) in &kinks {
+                    if tk > t0 && tk <= t1 {
+                        b.kink(s, (tk - t0) / h);
+                    }
+                }
+                let len = delay.len();
+                delay[n % len] = f(t1);
+                let out = delay[(n + 1) % len] + b.take();
+                sum += out * h;
+            }
+            let err = (sum - exact) / exact;
+            assert!(err.abs() < 1e-4, "phase {phase}: area off by {err:e}");
+        }
+    }
+}
