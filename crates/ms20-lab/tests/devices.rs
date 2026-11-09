@@ -531,19 +531,21 @@ fn korg35_reverse_gain_assumption_regression() {
     let Some(ng) = plugin_kit_spice::for_test("korg35_reverse_gain") else {
         return;
     };
+    // E = +/-4.0 V and B = +/-0.4 V give 3.6 V reverse E-B, below both 5 V ratings.
     for (name, sign) in [("Q2SC1623", 1.0), ("Q2SA812", -1.0)] {
         let p = run(
             &ng,
             &format!(
                 "Ve e 0 {}\nVbase b 0 {}\nQtest 0 b e {name}",
-                6.0 * sign,
+                4.0 * sign,
                 0.40 * sign
             ),
             &["op"],
         )
         .remove(0);
+        assert!((scalar(&p, "e") - scalar(&p, "b")).abs() < 5.0);
         typical(
-            "Korg35 reverse beta GS",
+            "Korg35 reverse beta assumption regression",
             scalar(&p, "i(ve)") / scalar(&p, "i(vbase)"),
             4.0,
             0.02,
@@ -1395,8 +1397,18 @@ fn cd4007_channel_pad_charge_is_an_explicit_assumption() {
     assert!(card.contains("Mn2 p5 g2 p4 vn CD4007_N"));
     assert!(card.contains("Mn3 p12 g3 p9 vn CD4007_N"));
     let assumption = include_str!("../../../docs/circuit/assumptions.md");
-    let a30 = assumption.lines().find(|line| line.starts_with("| A30 |")).expect("A30");
-    for required in ["assumed", "2.5 pF", "VSS", "VDD", "modelling choice", "terminal capacitance"] {
+    let a30 = assumption
+        .lines()
+        .find(|line| line.starts_with("| A30 |"))
+        .expect("A30");
+    for required in [
+        "assumed",
+        "2.5 pF",
+        "VSS",
+        "VDD",
+        "modelling choice",
+        "terminal capacitance",
+    ] {
         assert!(a30.contains(required), "missing {required}");
     }
 }
