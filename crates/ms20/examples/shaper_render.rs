@@ -70,6 +70,10 @@ fn main() -> Result<(), String> {
             .map_err(|e| e.to_string())?;
         }
     }
-    eprintln!("newton caps {}", sh.newton_caps);
+    eprintln!(
+        "newton caps {}, comparator {:?}",
+        sh.newton_caps,
+        sh.comparator_levels()
+    );
     Ok(())
 }

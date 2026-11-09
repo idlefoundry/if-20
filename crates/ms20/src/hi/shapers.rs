@@ -20,8 +20,9 @@
 //! the switching point, so over each piece of the ramp it is a line in time and the internal node a
 //! log-cosh in closed form: the edge's slow start at low pitch (the saw takes up to 0.2 ms to cross
 //! the input stage's 55 mV) and its slew at 1 V/us are both kept, each crossing within the sample.
-//! The output is each sample's average (eight points) while it moves, and is delayed by the
-//! band-limiting's latency to stay aligned with the saw. Left out: IC2.b's slew at the rectifier's
+//! The output is the average over the two sample intervals either side of each output instant
+//! (eight points each while it moves; a triangular prefilter centred on the instant), delayed by
+//! the band-limiting's latency to stay aligned with the saw. Left out: IC2.b's slew at the rectifier's
 //! kink, the JFETs' charges at the buffer, and a PW change while running (the reference is solved
 //! when the shapers are built).
 
@@ -269,6 +270,17 @@ impl Shapers {
         self.vb = self.follow(ramp_mean, self.vc);
     }
 
+    /// The comparator's reference (V), its internal node's clamps (V) and its output per internal
+    /// volt (diagnostic).
+    pub fn comparator_levels(&self) -> (f64, f64, f64, f64) {
+        (
+            self.reference,
+            self.x_lo,
+            self.x_hi,
+            self.k_out * self.k_pulse,
+        )
+    }
+
     /// The saw node's load current (leaving it) and its slope at saw voltage `v`.
     #[inline]
     fn load_at(&self, v: f64) -> (f64, f64) {
@@ -405,7 +417,10 @@ impl Shapers {
         let now = sum / h * self.k_out * self.k_pulse;
         self.delay[self.at] = now;
         self.at = (self.at + 1) % self.delay.len();
-        self.delay[self.at]
+        // The two intervals either side of the output's instant (a triangular prefilter centred
+        // on it, as the core's samples are point values): the oldest and the one after it.
+        let next = self.delay[(self.at + 1) % self.delay.len()];
+        0.5 * (self.delay[self.at] + next)
     }
 
     /// The internal node from `x0` over `len` with `vd = d0 + q t`: its end and its average.
@@ -448,6 +463,41 @@ impl Shapers {
             let w = if k % 2 == 1 { 4.0 } else { 2.0 };
             s += w * eval(len * k as f64 / n as f64);
         }
-        (eval(len), s * len / (3.0 * n as f64))
+        (eval(len), s / (3.0 * n as f64))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn comparator_average_lies_between_its_ends() {
+        let sh = Shapers::new(
+            Section::Vco2,
+            &Panel::default(),
+            &Trims::REFERENCE_2026_11_06,
+            Build::REFERENCE_2026_11_06,
+            48_000.0,
+        )
+        .expect("shapers");
+        let (h, q) = (sh.h, 380.0);
+        let mut x = sh.x_lo;
+        let mut d = -0.02;
+        let mut moved = 0;
+        for _ in 0..12 {
+            let (x1, avg) = sh.piece(x, d, q, h);
+            assert!(avg.is_finite() && x1.is_finite());
+            assert!(
+                avg >= x.min(x1) - 1e-9 && avg <= x.max(x1) + 1e-9,
+                "{x} {avg} {x1}"
+            );
+            if x1 != x {
+                moved += 1;
+            }
+            x = x1;
+            d += q * h;
+        }
+        assert!(moved >= 3 && x == sh.x_hi);
     }
 }
