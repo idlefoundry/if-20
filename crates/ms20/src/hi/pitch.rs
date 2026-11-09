@@ -9,7 +9,8 @@
 //! constant `(R30 + VR10 + r_on) C6` with J23's channel at its zero-bias resistance
 //! `1 / (2 beta (-VTO))` plus its ohmic terminals. J23's gate follows the feed through R31 and C7
 //! (1 ms) and moves that resistance during a glide; this is left out and recorded. Not here:
-//! the trigger, the hold after release (C6 simply keeps its voltage), the waveshapers and PW.
+//! the trigger (`trigger`), the hold logic's delay after each new key, the waveshapers and PW. The
+//! hold after release is [`PitchPath::release`].
 
 use super::{
     keyboard::Keys,
@@ -78,6 +79,36 @@ impl PitchPath {
     /// Holds `key` (0 to 36): IC5's output glides to its steady value.
     pub fn key(&mut self, key: usize) {
         self.target = self.keys.buffered[key.min(36)];
+    }
+
+    /// Releases every key: J23 is held off and C6 keeps its charge, so IC5's output stays where
+    /// it is (the hold after release; at portamento 0 the circuit's release race moves it by up
+    /// to 1.8 mV first, left out).
+    pub fn release(&mut self) {
+        self.target = self.v;
+    }
+
+    /// Sets IC5's output now and its target to `v` (C6 held there, as at rest).
+    pub fn hold_at(&mut self, v: f64) {
+        self.v = v;
+        self.target = v;
+        self.stale = true;
+    }
+
+    /// One output sample with `vco1_cv` given from outside (the keyboard solved at device level,
+    /// for a comparison): the converters and cores as in [`PitchPath::tick`].
+    pub fn tick_cv(&mut self, c1: f64) -> [f64; 2] {
+        let c2 = self.keys.vco2_cv(c1);
+        let [t1, t2] = &self.tables;
+        let base = self.bus.bases(t1.input(c1), t2.input(c2));
+        self.currents = [
+            t1.current(c1, base + self.shifts[0]),
+            t2.current(c2, base + self.shifts[1]),
+        ];
+        [
+            self.cores[0].tick(self.currents[0]),
+            self.cores[1].tick(self.currents[1]),
+        ]
     }
 
     /// The currents both converters give now, A.

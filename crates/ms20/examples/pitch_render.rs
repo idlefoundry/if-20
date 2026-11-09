@@ -1,5 +1,6 @@
 //! Renders a VCO's ramp from an ideal CV through its converter's table and its full core
-//! (`Boundary::Core`) to a text file of 48 kHz samples: 50 ms, then `SECONDS`.
+//! (`Boundary::Core` for VCO 1, `Boundary::Loaded` for VCO 2, as `hi::pitch` has them) to a text
+//! file of 48 kHz samples: 50 ms, then `SECONDS`.
 //!
 //!     pitch_render vco1|vco2 SECTIONS CV PATH SECONDS
 use ms20::hi::{
@@ -33,7 +34,12 @@ fn main() -> Result<(), String> {
     }
     let (trims, build) = (Trims::REFERENCE_2026_11_06, Build::REFERENCE_2026_11_06);
     let i = Table::new(section, &panel, &trims, build)?.current(cv, 0.0);
-    let map = CoreMap::shared_at(section, build, Boundary::Core)?;
+    let boundary = if section == Section::Vco2 {
+        Boundary::Loaded
+    } else {
+        Boundary::Core
+    };
+    let map = CoreMap::shared_at(section, build, boundary)?;
     eprintln!("{i:.12e} A, {:.12e} s", map.period(i));
     let mut core = Core::new(map, 48_000.0)?;
     let mut f = std::io::BufWriter::new(std::fs::File::create(path).map_err(|e| e.to_string())?);

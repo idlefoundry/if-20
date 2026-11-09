@@ -180,6 +180,12 @@ impl Keys {
         let c1 = (v / self.r_out + self.v_pull / self.r_pull + v1 / r1 + o2 / self.r_link) / g;
         (c1, k2 * c1 + o2)
     }
+
+    /// `vco2_cv` when `vco1_cv` is `c1` (J24's normal into VCO 2's ladder).
+    pub fn vco2_cv(&self, c1: f64) -> f64 {
+        let (v2, r2) = self.ladders[1];
+        (c1 * r2 + v2 * self.r_link) / (r2 + self.r_link)
+    }
 }
 
 fn buffered_at(panel: &Panel, trims: &Trims, key: usize) -> Result<f64, String> {
