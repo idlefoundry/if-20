@@ -340,6 +340,19 @@ impl Default for Blep {
     }
 }
 
+/// The ideal ramp over the last sample (for the shapers' comparators): it starts at `v0` and
+/// falls at `slope` V/s; at each of `resets[..count]` (fractions of the sample) it has reached
+/// `threshold` and jumps to `top`.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Segment {
+    pub v0: f64,
+    pub slope: f64,
+    pub threshold: f64,
+    pub top: f64,
+    pub resets: [f64; 4],
+    pub count: usize,
+}
+
 /// One core in real time.
 #[derive(Debug, Clone)]
 pub struct Core {
@@ -358,6 +371,7 @@ pub struct Core {
     pub resets: u64,
     pub last_reset: f64,
     samples: u64,
+    segment: Segment,
 }
 
 impl Core {
@@ -378,6 +392,7 @@ impl Core {
             resets: 0,
             last_reset: f64::NAN,
             samples: 0,
+            segment: Segment::default(),
         })
     }
 
@@ -388,6 +403,11 @@ impl Core {
     /// The ideal ramp now (not band-limited, not delayed), V.
     pub fn ramp(&self) -> f64 {
         self.v
+    }
+
+    /// The ideal ramp over the last sample (not delayed).
+    pub fn segment(&self) -> &Segment {
+        &self.segment
     }
 
     /// One output sample at the converter's current `i` (A, held through the sample): the
@@ -407,10 +427,21 @@ impl Core {
         let top = self.map.end + s * e.event;
         let mut left = self.dt;
         let mut v = self.v;
+        self.segment = Segment {
+            v0: v,
+            slope: s,
+            threshold: e.threshold,
+            top,
+            ..Segment::default()
+        };
         // Resets within the sample, each at its exact instant.
         while v - s * left <= e.threshold {
             let to = (v - e.threshold) / s;
             let frac = (self.dt - left + to) / self.dt;
+            if self.segment.count < self.segment.resets.len() {
+                self.segment.resets[self.segment.count] = frac;
+                self.segment.count += 1;
+            }
             self.blep.step(top - e.threshold, frac);
             left -= to;
             v = top;

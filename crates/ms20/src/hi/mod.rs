@@ -15,6 +15,7 @@ pub mod lin;
 pub mod pitch;
 pub mod rev1;
 pub mod rt_net;
+pub mod shapers;
 pub mod total;
 pub mod trigger;
 pub mod up;
