@@ -6,10 +6,12 @@
 //! over whole periods), those within 60 dB of each waveform's largest. VCO 1 at C-1 (32'), C-3 (2
 //! sections) with PW 0 and 0.5, and C-4 (1 section); VCO 2 at C-1, C-3 and C-4.
 //!
-//! The saws are guarded at the brief's scale. The triangle and both pulses are a recorded shortfall
-//! (`docs/work/rt-vco-hi-2-report.md`): each reset's IC2.b glitch is left out of the triangle,
-//! and the comparators take the reset as the ideal ramp's jump; their figures are printed, and
-//! guarded only once their ceilings are set from this test's first run on omarchy.
+//! The saws are guarded at the brief's scale. The triangle and both pulses are a recorded
+//! shortfall (`docs/work/rt-vco-hi-2-report.md`): each reset's IC2.b glitch is left out of the
+//! triangle (7.3 and 14.7 dB at C-3 and C-4 against the Windows references), and the pulses,
+//! through each reset's recorded waveform, are within 0.09 to 0.22 dB (1.8 dB at VCO 2's spectral
+//! null at C-1); their figures are printed, and guarded only once their ceilings are set from this
+//! test's first run on omarchy.
 
 use ms20::hi::{
     shapers::Shapers,
