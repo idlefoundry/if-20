@@ -3,6 +3,53 @@
 Each section states its boundary and acceptance status; a partial circuit test does not
 certify a complete voice.
 
+## HI: the REV 1 filters choose their rate, 2026-11-08 (rt-filter-hi-mode, D115)
+
+**HI runs at twice the host's rate, and at four times where the high-pass's least damped pole
+pair reaches 32.2 kHz** (back to twice below 31.9 kHz, at least 10 ms apart; `Path::switching`,
+`SWITCH_UP`, `SWITCH_DOWN`). The pair is predicted at control rate: `Rev1::predicted_pairs`
+interpolates each filter's pair (`rev1::pairs`, the circuit linearised at its operating point)
+from a table of 25 control voltages built with the panel, over what EG2 (0 to 10 V) and the other
+modulation (-10 to 10 V) can reach. The threshold is measured (cost.md): only there does four
+times take fewer iterations a block; the low-pass alone never gains from it. Where HI runs at
+twice its distances are the section below's; where it runs at four times they are the four-times
+model's (rt-filter-hi-2). At the default panel and LP 7 PEAK 7 it runs at twice.
+
+**The change carries the state exactly.** The model holds both rates' reduced equations; a change
+maps each capacitor's and each junction charge's voltage and current to the new step's companions
+(`Rev1::switch_rate`, as a new prewarping does). The path keeps the model's time the same at
+either rate: at four times an inner interpolator and decimator pair, each delayed 21 whole samples
+at twice the rate; at twice the model reads its input and its output that many samples back from
+rings. Going up, the inner interpolator is loaded from the ring and the model takes the half step
+the four-times path would have; the output is read from the ring until the inner decimator holds
+only four-times outputs. HI's latency is 63 host samples at either rate.
+
+Measured by `tests/hi_switch.rs` against HI held at each rate (`Path::force`; the fixed
+four-times path sits a quarter of a host sample apart):
+
+| Check | Found | Ceiling | Test |
+|---|---:|---:|---|
+| Forced changes every 30 ms at LP 7 PEAK 7, the takes' drive: HI against HI held at the new rate, 10 to 30 ms after | -99.2 dB | -95 dB | `hi_rate_change_carries_the_state_without_a_step` |
+| The same: largest second difference within 1 ms after a change over that in the 10 ms before, beyond the held path's | 0.0043 | 0.01 | the same |
+| The high-pass (CUTOFF 9.5, EG depth 3) swept by EG2 0 to 4 V and back over 1 s at PEAK 7: one change up, one down, at the predicted pair | 32.21, 31.89 kHz | the thresholds | `hi_rate_follows_the_high_pass_pair_through_a_sweep` |
+| The same: HI against HI held at the new rate | -74.9 dB | -70 dB, no jump over the held path's | the same |
+| The PEAK 7 sweep against ngspice, 10 ms window levels in the band (each decimated to 48 kHz) | 0.95 dB (held at twice 0.95, at four times 0.68) | 1.0 dB | `hi_rate_change_sweep_follows_ngspice` |
+
+**A recorded shortfall at PEAK 10.** Swept the same way at PEAK 10, the high-pass oscillates
+above the band (33 kHz in ngspice). The model's oscillation locks to its step at either rate, and
+the two rates' oscillations hold different means inside the filter: 1.331 V against 1.394 V at
+the high-pass's gain stage. A change of rate moves that mean at once, and the coupling capacitors
+take tens of milliseconds to remove it. Each change leaves a thump peaking at 0.18 V at SIGNAL OUT
+(ceiling 0.19 V), and the output's second difference jumps 4.1 and 10.1 times its level before
+(ceiling 11). HI held at twice reaches 0.20 V over the same span by itself, as its own oscillation
+re-locks while the cutoff moves, and held at four times 0.062 V. ngspice's 10 ms windows stay
+under 0.045 V. No rate follows ngspice here: the window levels are 34.4 dB from ngspice's (HI;
+ceiling 35), 32.9 held at twice and 20.4 at four times. The figures are in
+`rt-filter-hi-mode/switch/tests.log`.
+
+The [listening page](https://[tailnet-host-redacted]:8443/rt-filter-hi-mode.html#switch)
+has both sweeps, ngspice beside HI changing rate and HI held at each rate.
+
 ## HI: the REV 1 filters' quality setting, 2026-11-08 (rt-filter-hi-mode, D113)
 
 **The filter path takes a quality, as the CA-72's modes do** (`rev1::Quality`,

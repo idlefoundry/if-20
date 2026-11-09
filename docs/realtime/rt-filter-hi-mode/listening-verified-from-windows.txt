@@ -1,7 +1,7 @@
 DESKTOP-KHN6H8K
-rt-filter-hi-mode.html 200 3947 a87de8daf70bde5a3a218c371d0b22a68adb575efbe9ba4b27dcb15b0eafffff <!do/e ht
+rt-filter-hi-mode.html 200 6562 36e983356615e76d26d990d09bb82fadb6d79ae40786c664aca0af7a90307f10 <!do/e ht
 index.html 200 5026 be5992f393d77ec8322b76baec7fe444067994548b7fcfeb4007d326e1819f12 <!do/e ht
-rt-filter-hi-mode/record.json 200 3741 d48ad3f6cf7d0ea5b8475b16eb393c2578db6ad4935cf2a0ef80ca5c1b9e5064 {
+rt-filter-hi-mode/record.json 200 7259 224ac195e94391658bf67feefd598784107c8afde317472f877fdbdf4f0f5f3f {
   /d": 
 rt-filter-hi-mode/lp7-peak7-ngspice.wav 200 288044 00d06373c42d152578cd8b01bfd02a829d73ae2a4f430e6866ead42a76e5f650 RIFF/WAVE
 rt-filter-hi-mode/lp7-peak7-higher.wav 200 288044 d89fae40b971c4de0c4e3f3344a20af643e85ff89ed7cced3721b5d0c194f6db RIFF/WAVE
@@ -12,3 +12,11 @@ rt-filter-hi-mode/eg2-sweep-hi.wav 200 28844 ee5f49bae5c3f0c95bea524390072c404ca
 rt-filter-hi-mode/lp6-peak10-ngspice.wav 200 192044 c0230c511b3dbc7a52d136a9b40274e7aa46bb7123ab1f56f88d7741a55c09bd RIFF/WAVE
 rt-filter-hi-mode/lp6-peak10-higher.wav 200 192044 b714d9588388b4632616b42e7d3a6d02657c9b83a454d0c1c2f37351396573ce RIFF/WAVE
 rt-filter-hi-mode/lp6-peak10-hi.wav 200 192044 4f9a1a6fac6a254db83757299d0d51e1bb7d778644b31b22824a9e68be006c5f RIFF/WAVE
+rt-filter-hi-mode/switch-peak7-ngspice.wav 200 92204 cde3c1759286229d5a641790a0ff7c939214526b6ac66ef52665481062c42a12 RIFF/WAVE
+rt-filter-hi-mode/switch-peak7-hi.wav 200 92204 97bb6569f7eb417665889288a0a54c8b4a0200fcf50b9e5b66406346e144461d RIFF/WAVE
+rt-filter-hi-mode/switch-peak7-twice.wav 200 92204 31b82b5a220458617f20544b6e5cef553e7d29fa78bbff432d099e3fb57b9d0f RIFF/WAVE
+rt-filter-hi-mode/switch-peak7-four.wav 200 92204 04ac925dc6e0c8948dca1192d068a54161fce66fcd2f6ee7a0c33ecd18da70c5 RIFF/WAVE
+rt-filter-hi-mode/switch-peak10-ngspice.wav 200 92204 777f43b3b6a6f14e713227bd76fcb4b9fb0b3690f6a122f2a2c6a70aa4bef843 RIFF/WAVE
+rt-filter-hi-mode/switch-peak10-hi.wav 200 92204 d78fe06ea2aca938bddc9566df4205c7ac62e8f118513ba715efe3516012e030 RIFF/WAVE
+rt-filter-hi-mode/switch-peak10-twice.wav 200 92204 8da3c942b22d6c673913bef96cf155be3dbb586eae1af30e2cdd3326497dc573 RIFF/WAVE
+rt-filter-hi-mode/switch-peak10-four.wav 200 92204 d46a908f246b71d654fba3b2cafb58506944682e7123ad936eaf87d95dd1c0b0 RIFF/WAVE
