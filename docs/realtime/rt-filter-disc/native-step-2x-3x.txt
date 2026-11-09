@@ -1,0 +1,7 @@
+# docs/realtime/rt-filter-disc/native_step.rs.txt, the trapezoidal model stepped alone (no
+# resampling), the least of three 1 s runs of on-CPU time, under the exclusive timing lock,
+# omarchy 2026-11-08 21:05 (load 2.99 before and after), code at this commit's parent.
+96000 default: 807.9 ns a native step; 1.616 us a 48 kHz sample before resampling
+96000 lp77: 1085.0 ns a native step; 2.170 us a 48 kHz sample before resampling
+144000 default: 792.4 ns a native step; 2.377 us a 48 kHz sample before resampling
+144000 lp77: 1046.3 ns a native step; 3.139 us a 48 kHz sample before resampling

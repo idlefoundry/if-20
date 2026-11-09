@@ -333,17 +333,23 @@ fn a_cutoff_sweep_follows_ngspice() {
     let rate = native();
     let mut m = Rev1::with_options(rate, &p, Controls::default(), drive(&k, 0.0), options())
         .expect("model");
-    let mut rows = Vec::new();
-    for n in 1..=(0.36 * rate) as usize {
+    // Each output at the time it stands for (a look-ahead discretisation lags the input).
+    let d = m.delays();
+    let mut outs = Vec::new();
+    for n in 1..=(0.36 * rate) as usize + 4 {
         let t = n as f64 / rate;
         m.set_controls(Controls {
             eg2_vcf: ramp(t),
             ..Controls::default()
         })
         .expect("controls");
-        let y = m.step(drive(&k, t));
+        outs.push(m.step(drive(&k, t)));
+    }
+    let mut rows = Vec::new();
+    for n in 1..=(0.36 * rate) as usize {
+        let t = n as f64 / rate;
         if t >= 0.04 {
-            rows.push([t, y[1], y[2]]);
+            rows.push([t, outs[n - 1 + d[1]][1], outs[n - 1 + d[2]][2]]);
         }
     }
     assert_eq!(m.total().capped, 0, "capped solves");

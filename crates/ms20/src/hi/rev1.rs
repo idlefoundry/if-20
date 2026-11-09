@@ -66,6 +66,18 @@ pub struct Options {
     pub current_limit: bool,
     /// Also guess one oscillation period back (a self-oscillating filter).
     pub period: bool,
+    /// The discretisation.
+    pub disc: Disc,
+}
+
+/// How the blocks are discretised (`docs/realtime/filter-hi.md`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Disc {
+    /// The trapezoidal rule, each filter prewarped.
+    Trapezoid,
+    /// The exponential integrator ([`super::exp::ExpBlock`]): the linear network with the
+    /// devices' operating-point conductance exact, the remainder a line over the step.
+    Exponential,
 }
 
 /// Q2's and Q3's depletion charges.
@@ -99,6 +111,7 @@ impl Options {
         current_guess: false,
         current_limit: false,
         period: true,
+        disc: Disc::Trapezoid,
     };
 
     /// [`Options::DEFAULT`] with `MS20_HI_OPTIONS` (`charges=table,start=parabola,limit=0.5,
@@ -126,6 +139,8 @@ impl Options {
                 ("climit", "0") => o.current_limit = false,
                 ("period", "1") => o.period = true,
                 ("period", "0") => o.period = false,
+                ("disc", "trapezoid") => o.disc = Disc::Trapezoid,
+                ("disc", "exp") => o.disc = Disc::Exponential,
                 _ => return Err(format!("unknown option {item}")),
             }
         }
@@ -1207,6 +1222,14 @@ pub fn response(sys: &(Mat, Vec<f64>, Vec<f64>, f64), w: f64) -> (f64, f64) {
     (re, im)
 }
 
+/// Solves `a x = b` in place (`b` becomes `x`) by [`factor`] and [`back`].
+#[inline]
+pub(crate) fn solve_dense<const P: usize>(a: &mut [[f64; P]; P], b: &mut [f64; P]) {
+    let mut piv = [0; P];
+    factor(a, &mut piv);
+    back(a, &piv, b);
+}
+
 /// Factorises `a` in place (LU, partial pivoting), its row order in `piv`.
 #[inline]
 fn factor<const P: usize>(a: &mut [[f64; P]; P], piv: &mut [usize; P]) {
@@ -1882,6 +1905,9 @@ pub type VcaBlock = Block<4, 2, 3, 1>;
 /// The REV 1 filters and the early VCA, stepped at one rate.
 #[derive(Debug, Clone)]
 pub struct Rev1 {
+    /// The exponential blocks, when the options choose them (the trapezoidal blocks then only
+    /// carry the starting point).
+    pub exp: Option<Box<ExpSet>>,
     pub hp: Korg35Block,
     hpd: Korg35Devices,
     pub lp: Korg35Block,
@@ -1988,6 +2014,7 @@ impl Rev1 {
         let r110 = value(&parts, Section::HighPass, "R110")?;
         let c25 = value(&parts, Section::HighPass, "C25")?;
         let mut f = Rev1 {
+            exp: b.exp,
             hp: b.hp,
             hpd: b.hpd,
             lp: b.lp,
@@ -2018,6 +2045,9 @@ impl Rev1 {
     /// (and the filters prewarped again), their states kept. Not for the audio thread (it
     /// builds from the transcription and finds the new operating point).
     pub fn set_panel(&mut self, panel: &Panel) -> Result<(), String> {
+        if self.exp.is_some() {
+            return Err("the exponential blocks are not yet rebuilt in place".into());
+        }
         let typed = circuit::parts_with(
             &[Section::HighPass, Section::LowPass, Section::VcaOutput],
             panel,
@@ -2053,8 +2083,47 @@ impl Rev1 {
         Ok(())
     }
 
+    /// Diagnostics: the largest eigenvalue magnitude of each block's linearised step.
+    pub fn spectral_radii(&mut self) -> [f64; 3] {
+        let c = self.c;
+        let rad = |m: &Mat| {
+            let e = plugin_kit_circuit::la::eig(m);
+            e.d.iter()
+                .zip(&e.e)
+                .map(|(a, b)| a.hypot(*b))
+                .fold(0.0f64, f64::max)
+        };
+        if let Some(e) = &self.exp {
+            return [
+                rad(&e.hp.linearised(&mut self.hpd, 0, c[0]).0),
+                rad(&e.lp.linearised(&mut self.lpd, 0, c[1]).0),
+                rad(&e.vca.linearised(&mut self.vcad, 0, c[2]).0),
+            ];
+        }
+        [
+            rad(&self.hp.linearised(&mut self.hpd, 1, 0, c[0]).0),
+            rad(&self.lp.linearised(&mut self.lpd, 1, 0, c[1]).0),
+            rad(&self.vca.linearised(&mut self.vcad, 1, 0, c[2]).0),
+        ]
+    }
+
+    /// How many steps each output (`[hp_out, lp_out, signal_output]`) lags the input: the
+    /// exponential blocks' look-ahead, one a block.
+    pub fn delays(&self) -> [usize; 3] {
+        if self.exp.is_some() {
+            [1, 2, 3]
+        } else {
+            [0; 3]
+        }
+    }
+
     /// Newton's tolerance for every block (a study's; [`TOL`] otherwise).
     pub fn set_tolerance(&mut self, tol: f64) {
+        if let Some(e) = &mut self.exp {
+            e.hp.tol = tol;
+            e.lp.tol = tol;
+            e.vca.tol = tol;
+        }
         self.hp.tol = tol;
         self.lp.tol = tol;
         self.vca.tol = tol;
@@ -2066,6 +2135,14 @@ impl Rev1 {
     pub fn small_signal(&mut self, hz: f64) -> [(f64, f64); 3] {
         let c = self.c;
         let w = std::f64::consts::TAU * hz / self.rate;
+        if let Some(e) = &self.exp {
+            let h = response(&e.hp.linearised(&mut self.hpd, 0, c[0]), w);
+            let l = response(&e.lp.linearised(&mut self.lpd, 0, c[1]), w);
+            let v = response(&e.vca.linearised(&mut self.vcad, 0, c[2]), w);
+            let mul = |a: (f64, f64), b: (f64, f64)| (a.0 * b.0 - a.1 * b.1, a.0 * b.1 + a.1 * b.0);
+            let hl = mul(h, l);
+            return [h, hl, mul(hl, v)];
+        }
         let h = response(&self.hp.linearised(&mut self.hpd, 1, 0, c[0]), w);
         let l = response(&self.lp.linearised(&mut self.lpd, 1, 0, c[1]), w);
         let v = response(&self.vca.linearised(&mut self.vcad, 1, 0, c[2]), w);
@@ -2086,6 +2163,17 @@ impl Rev1 {
     /// One step with `mixed` at the high-pass's input: `[hp_out, lp_out, signal_output]`.
     #[inline]
     pub fn step(&mut self, mixed: f64) -> [f64; 3] {
+        if let Some(e) = &mut self.exp {
+            let uh = [1.0, mixed, self.fc[0], self.fneg];
+            let h = e.hp.step(&mut self.hpd, &uh, &mut self.counters[0]);
+            let ul = [1.0, h[0], self.fc[1], self.fneg];
+            let l = e.lp.step(&mut self.lpd, &ul, &mut self.counters[1]);
+            let uv = [1.0, l[0], self.controls.eg2_vca];
+            let v = e.vca.step(&mut self.vcad, &uv, &mut self.counters[2]);
+            let target = self.vn + self.r110 * (h[1] + l[1]);
+            self.fneg = target + (self.fneg - target) * self.keep;
+            return [h[0], l[0], v[0]];
+        }
         let uh = [1.0, mixed, self.fc[0], self.fneg];
         let h = self.hp.step(&mut self.hpd, &uh, &mut self.counters[0]);
         let ul = [1.0, h[0], self.fc[1], self.fneg];
@@ -2103,6 +2191,14 @@ impl Rev1 {
     pub fn nodes(&self, block: usize) -> Result<Vec<(String, f64)>, String> {
         let c = self.c[block];
         let l = &self.lins[block];
+        if let Some(e) = &self.exp {
+            let v = match block {
+                0 => e.hp.nodes(),
+                1 => e.lp.nodes(),
+                _ => e.vca.nodes(),
+            };
+            return Ok(l.names.iter().cloned().zip(v).collect());
+        }
         let v = match block {
             0 => l.solve_nodes(c, &self.hp.h_prev, &self.inputs.0, &self.hp.y)?,
             1 => l.solve_nodes(c, &self.lp.h_prev, &self.inputs.1, &self.lp.y)?,
@@ -2125,7 +2221,18 @@ impl Rev1 {
 }
 
 /// The three blocks built at an operating point and started there, each filter prewarped.
+/// The exponential blocks ([`Disc::Exponential`]).
+#[derive(Debug, Clone)]
+pub struct ExpSet {
+    /// (The capacitors and each device charge's operating-point capacitance; in the low-pass
+    /// C28 and the JFET's gate capacitance in parallel are one state.)
+    pub hp: super::exp::ExpBlock<14, 6, 4, 2>,
+    pub lp: super::exp::ExpBlock<13, 6, 4, 2>,
+    pub vca: super::exp::ExpBlock<6, 2, 3, 1>,
+}
+
 struct Built {
+    exp: Option<Box<ExpSet>>,
     hp: Korg35Block,
     hpd: Korg35Devices,
     lp: Korg35Block,
@@ -2175,7 +2282,71 @@ impl Built {
         start(&mut lp, &mut lpd, &ll, &lr, point)?;
         start(&mut vca, &mut vcad, &vl, &vr, point)?;
         let mut c = [c0; 3];
-        if warp {
+        let exp = if o.disc == Disc::Exponential {
+            let h = 1.0 / rate;
+            fn at_rest<const P: usize, D: Devices<P>>(d: &mut D, p: &[f64; P]) -> [f64; P] {
+                let (mut y, mut f) = ([0.0; P], [[0.0; P]; P]);
+                d.eval(p, &mut y, &mut f);
+                y
+            }
+            fn caps<const M: usize, const P: usize, const U: usize, const O: usize>(
+                b: &super::exp::ExpBlock<M, P, U, O>,
+                point: &Point,
+            ) -> Result<[f64; M], String> {
+                let mut x = [0.0; M];
+                for (i, (a, k)) in b.states.iter().enumerate() {
+                    x[i] = point.v(a)? - point.v(k)?;
+                }
+                Ok(x)
+            }
+            let mut e = Box::new(ExpSet {
+                hp: super::exp::ExpBlock::new(
+                    &hl,
+                    &hpd.linear(&hp.p1),
+                    c0,
+                    at_rest(&mut hpd, &hp.p1),
+                    hp.p1,
+                    h,
+                    o,
+                )
+                .map_err(|e| format!("high-pass: {e}"))?,
+                lp: super::exp::ExpBlock::new(
+                    &ll,
+                    &lpd.linear(&lp.p1),
+                    c0,
+                    at_rest(&mut lpd, &lp.p1),
+                    lp.p1,
+                    h,
+                    o,
+                )
+                .map_err(|e| format!("low-pass: {e}"))?,
+                vca: super::exp::ExpBlock::new(
+                    &vl,
+                    &vcad.linear(&vca.p1),
+                    c0,
+                    at_rest(&mut vcad, &vca.p1),
+                    vca.p1,
+                    h,
+                    o,
+                )
+                .map_err(|e| format!("VCA: {e}"))?,
+            });
+            let (xh, xl, xv) = (
+                caps(&e.hp, point)?,
+                caps(&e.lp, point)?,
+                caps(&e.vca, point)?,
+            );
+            e.hp.rest(xh, point.v("mixed").unwrap_or(0.0));
+            e.lp.rest(xl, point.v("hp_out")?);
+            e.vca.rest(xv, point.v("lp_out")?);
+            hpd.rest(&hp.p1);
+            lpd.rest(&lp.p1);
+            vcad.rest(&vca.p1);
+            Some(e)
+        } else {
+            None
+        };
+        if warp && exp.is_none() {
             for k in 0..2 {
                 let (b, d, l, r) = if k == 0 {
                     (&mut hp, &mut hpd, &hl, &mut hr)
@@ -2193,6 +2364,7 @@ impl Built {
             }
         }
         Ok(Built {
+            exp,
             hp,
             hpd,
             lp,
