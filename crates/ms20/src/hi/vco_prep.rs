@@ -61,11 +61,20 @@ enum Element {
         s: usize,
     },
     A(Amp),
+    /// A key contact, closed (0.1 ohm, the netlist's switch's Ron) or open (its Roff, 1e15 ohm).
+    S {
+        a: usize,
+        b: usize,
+        closed: bool,
+    },
 }
 
-/// An op-amp with its null ports as the lab's `*_NULL` subcircuits write it, at DC: the
-/// macromodel's gain `a0` through `rout` from the effective input `p + coupling (null1 - null5)`
-/// less `n`, and its input bias currents (its slew, pole and output clamps play no part at DC).
+/// An op-amp as the lab's macromodel writes it (`ms20_lab::models::opamp`, the TR-808's dominant
+/// pole): `imax tanh(gm (eff - n) / imax)` into an internal node `x` with `Rx = a0 / gm` and
+/// `Cx = gm / (2 pi gbw)` to ground (ordinary elements beside this one), softplus clamps
+/// `0.01 (sp(x - vp + vsat_pos) - sp(vn + vsat_neg - x))` out of `x`, an ideal follower of `x`
+/// through `rout` to the output, and signed bias currents from each input to V-. `eff` is `p`, or
+/// for the `*_NULL` subcircuits `p + coupling (null1 - null5)`.
 #[derive(Debug, Clone, Copy)]
 struct Amp {
     p: usize,
@@ -73,11 +82,30 @@ struct Amp {
     out: usize,
     null1: usize,
     null5: usize,
+    vp: usize,
     vn: usize,
+    x: usize,
+    gm: f64,
     a0: f64,
+    imax: f64,
+    vsat_pos: f64,
+    vsat_neg: f64,
     g_out: f64,
     ib: f64,
     coupling: f64,
+}
+
+/// The macromodel's softplus and its slope (`ms20_lab::models::softplus`, k = 0.01).
+fn softplus(z: f64) -> (f64, f64) {
+    const K: f64 = 0.01;
+    let e = libm::exp(-z.abs() / K);
+    let v = z.max(0.0) + K * libm::log1p(e);
+    let d = if z >= 0.0 {
+        1.0 / (1.0 + e)
+    } else {
+        e / (1.0 + e)
+    };
+    (v, d)
 }
 
 /// Where a core's network ends.
@@ -158,6 +186,8 @@ pub struct Net {
     /// Fixed currents leaving nodes (an amplifier's input bias where the amplifier is not in
     /// the network), A.
     injections: Vec<(usize, f64)>,
+    /// Key contacts by part, and their element.
+    switches: Vec<(String, usize)>,
     /// The network's boundary and section.
     boundary: Boundary,
     section: Section,
@@ -246,6 +276,7 @@ impl Net {
             hold: 0,
             sink: 0,
             injections: Vec::new(),
+            switches: Vec::new(),
             boundary: Boundary::Reset,
             section,
             build: Build::DRAWING,
@@ -276,7 +307,14 @@ impl Net {
                 }
                 // A closed key contact (the caller passes only the pressed key's), as the netlist's
                 // switch is closed: 0.1 ohm between its first two terminals.
-                Kind::KeyContact => net.r(n[0], n[1], 0.1)?,
+                Kind::KeyContact => {
+                    net.switches.push((p.refdes.clone(), net.elements.len()));
+                    net.elements.push(Element::S {
+                        a: n[0],
+                        b: n[1],
+                        closed: true,
+                    });
+                }
                 Kind::Boundary { .. } => {}
                 Kind::OpAmp(model) => {
                     let o = md::OPAMPS
@@ -285,18 +323,12 @@ impl Net {
                         .find(|m| m.name == model)
                         .ok_or_else(|| format!("missing op-amp card {model}"))?;
                     // Terminals p, n, out, vp, vn; no null ports (the effective input is p).
-                    net.elements.push(Element::A(Amp {
-                        p: n[0],
-                        n: n[1],
-                        out: n[2],
-                        null1: n[0],
-                        null5: n[0],
-                        vn: n[4],
-                        a0: o.a0,
-                        g_out: 1.0 / o.rout,
-                        ib: o.ib,
-                        coupling: 0.0,
-                    }));
+                    net.amp(
+                        &p.refdes,
+                        o,
+                        [n[0], n[1], n[2], n[3], n[4], n[0], n[0]],
+                        0.0,
+                    )?;
                 }
                 Kind::Subcircuit { model, .. } => {
                     let null = md::NULL_PORTS
@@ -311,19 +343,12 @@ impl Net {
                     net.fixed[reference] = Some(vn_volts + null.reference_above_vn);
                     net.r(n[5], reference, null.rleg)?;
                     net.r(n[6], reference, null.rleg)?;
-                    let o = null.opamp;
-                    net.elements.push(Element::A(Amp {
-                        p: n[0],
-                        n: n[1],
-                        out: n[2],
-                        null1: n[5],
-                        null5: n[6],
-                        vn: n[4],
-                        a0: o.a0,
-                        g_out: 1.0 / o.rout,
-                        ib: o.ib,
-                        coupling: null.coupling,
-                    }));
+                    net.amp(
+                        &p.refdes,
+                        null.opamp,
+                        [n[0], n[1], n[2], n[3], n[4], n[5], n[6]],
+                        null.coupling,
+                    )?;
                 }
                 Kind::C(c) | Kind::Ce(c) => {
                     if p.refdes == timing {
@@ -438,7 +463,8 @@ impl Net {
                 Element::Q { c, b, e, .. } => vec![c, b, e],
                 Element::D { a, k, .. } => vec![a, k],
                 Element::J { d, g, s, .. } => vec![d, g, s],
-                Element::A(a) => vec![a.p, a.n, a.out, a.null1, a.null5],
+                Element::A(a) => vec![a.p, a.n, a.out, a.null1, a.null5, a.x],
+                Element::S { a, b, .. } => vec![a, b],
             };
             for k in ns {
                 touched[k] = true;
@@ -638,16 +664,48 @@ impl Net {
                     f[a.p] += a.ib;
                     f[a.n] += a.ib;
                     f[a.vn] -= 2.0 * a.ib;
-                    // The output's current into the amplifier: (out - a0 (eff - n)) / rout.
-                    let eff = x[a.p] + a.coupling * (x[a.null1] - x[a.null5]);
-                    let i = a.g_out * (x[a.out] - a.a0 * (eff - x[a.n]));
-                    f[a.out] += i;
-                    let k = a.g_out * a.a0;
+                    let vd = x[a.p] + a.coupling * (x[a.null1] - x[a.null5]) - x[a.n];
+                    if LINEAR.with(|l| l.get()) {
+                        // The DC gain alone: out = a0 vd through rout.
+                        let a0 = a.a0;
+                        f[a.out] += a.g_out * (x[a.out] - a0 * vd);
+                        jac[a.out][a.out] += a.g_out;
+                        let k = a.g_out * a0;
+                        jac[a.out][a.p] -= k;
+                        jac[a.out][a.n] += k;
+                        jac[a.out][a.null1] -= k * a.coupling;
+                        jac[a.out][a.null5] += k * a.coupling;
+                        continue;
+                    }
+                    // The input stage's current into x.
+                    let th = libm::tanh(a.gm * vd / a.imax);
+                    let g = a.gm * (1.0 - th * th);
+                    f[a.x] -= a.imax * th;
+                    jac[a.x][a.p] -= g;
+                    jac[a.x][a.n] += g;
+                    jac[a.x][a.null1] -= g * a.coupling;
+                    jac[a.x][a.null5] += g * a.coupling;
+                    // The clamps out of x.
+                    let (h, dh) = softplus(x[a.x] - x[a.vp] + a.vsat_pos);
+                    let (l, dl) = softplus(x[a.vn] + a.vsat_neg - x[a.x]);
+                    f[a.x] += 0.01 * (h - l);
+                    jac[a.x][a.x] += 0.01 * (dh + dl);
+                    jac[a.x][a.vp] -= 0.01 * dh;
+                    jac[a.x][a.vn] -= 0.01 * dl;
+                    // The follower of x through rout.
+                    f[a.out] += a.g_out * (x[a.out] - x[a.x]);
                     jac[a.out][a.out] += a.g_out;
-                    jac[a.out][a.p] -= k;
-                    jac[a.out][a.null1] -= k * a.coupling;
-                    jac[a.out][a.null5] += k * a.coupling;
-                    jac[a.out][a.n] += k;
+                    jac[a.out][a.x] -= a.g_out;
+                }
+                Element::S { a, b, closed } => {
+                    let g = if closed { 1.0 / 0.1 } else { 1e-15 };
+                    let i = g * (x[a] - x[b]);
+                    f[a] += i;
+                    f[b] -= i;
+                    jac[a][a] += g;
+                    jac[a][b] -= g;
+                    jac[b][a] -= g;
+                    jac[b][b] += g;
                 }
             }
         }
@@ -674,10 +732,60 @@ impl Net {
                     v.push((g, s));
                     v.push((g, d));
                 }
-                Element::A(_) => {}
+                Element::A(_) | Element::S { .. } => {}
             }
         }
         v
+    }
+
+    /// An op-amp's elements (`Amp`'s): its internal node with `Rx` and `Cx`, then the amplifier.
+    /// `t`: p, n, out, vp, vn, null1, null5.
+    fn amp(
+        &mut self,
+        refdes: &str,
+        o: &md::OpAmp,
+        t: [usize; 7],
+        coupling: f64,
+    ) -> Result<(), String> {
+        let gm = 1e-3;
+        let cx = gm / (2.0 * std::f64::consts::PI * o.gbw);
+        let x = self.node(&format!("{refdes}:x"));
+        self.r(x, 0, o.a0 / gm)?;
+        self.elements.push(Element::C { a: x, b: 0, c: cx });
+        self.charges += 1;
+        self.elements.push(Element::A(Amp {
+            p: t[0],
+            n: t[1],
+            out: t[2],
+            vp: t[3],
+            vn: t[4],
+            null1: t[5],
+            null5: t[6],
+            x,
+            gm,
+            a0: o.a0,
+            imax: o.sr * cx * (1.0 + o.rout / o.sr_load),
+            vsat_pos: o.vsat_pos,
+            vsat_neg: o.vsat_neg,
+            g_out: 1.0 / o.rout,
+            ib: o.ib,
+            coupling,
+        }));
+        Ok(())
+    }
+
+    /// Opens or closes key contact `refdes`.
+    pub fn set_switch(&mut self, refdes: &str, closed: bool) -> Result<(), String> {
+        let k = self
+            .switches
+            .iter()
+            .find(|(r, _)| r == refdes)
+            .map(|(_, k)| *k)
+            .ok_or_else(|| format!("no key contact {refdes}"))?;
+        if let Element::S { closed: c, .. } = &mut self.elements[k] {
+            *c = closed;
+        }
+        Ok(())
     }
 
     /// Draws `amps` from node `name` (an input bias whose amplifier is outside the network).
@@ -702,6 +810,25 @@ impl Net {
     /// junction limiting from `guess` (node voltages, NaN where unknown). Returns the node
     /// voltages; an iteration cap is an error.
     pub fn dc(&self, guess: &[f64]) -> Result<Vec<f64>, String> {
+        // First with the op-amps at their linear DC gain, then the full macromodel from there,
+        // each amplifier's internal node starting at its output.
+        let has_amps = self.elements.iter().any(|e| matches!(e, Element::A(_)));
+        if !has_amps {
+            return self.dc_stage(guess);
+        }
+        LINEAR.with(|l| l.set(true));
+        let first = self.dc_stage(guess);
+        LINEAR.with(|l| l.set(false));
+        let mut x = first?;
+        for e in &self.elements {
+            if let Element::A(a) = e {
+                x[a.x] = x[a.out];
+            }
+        }
+        self.dc_stage(&x)
+    }
+
+    fn dc_stage(&self, guess: &[f64]) -> Result<Vec<f64>, String> {
         let n = self.nodes();
         let mut x: Vec<f64> = (0..n)
             .map(|i| {
@@ -716,7 +843,7 @@ impl Net {
         let (mut f, mut jac) = (vec![0.0; n], vec![vec![0.0; n]; n]);
         let (mut q, mut dq) = (vec![0.0; self.charges], vec![vec![0.0; n]; self.charges]);
         let mut first = true;
-        for _ in 0..500 {
+        for _ in 0..3000 {
             let lim = self.eval(
                 &x,
                 &mut limits,
@@ -738,7 +865,11 @@ impl Net {
                 }
             }
             if !solve(&mut a, &mut b) {
-                return Err("singular operating point".into());
+                let col = SINGULAR.with(|c| c.get());
+                return Err(format!(
+                    "singular operating point at {}",
+                    self.names.get(col).map_or("?", |s| s.as_str())
+                ));
             }
             let big = b.iter().map(|v| v.abs()).fold(0.0, f64::max);
             if !big.is_finite() {
@@ -751,7 +882,7 @@ impl Net {
                 return Ok(x);
             }
         }
-        Err("operating point capped at 500 iterations".into())
+        Err("operating point capped at 3000 iterations".into())
     }
 
     /// A node's name.
@@ -781,6 +912,13 @@ impl Net {
     }
 }
 
+thread_local! {
+    /// While set on a thread, its op-amps are their linear DC gain (an operating point's start).
+    static LINEAR: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// The column at which the last singular solve stopped.
+    static SINGULAR: std::cell::Cell<usize> = const { std::cell::Cell::new(usize::MAX) };
+}
+
 /// Solve `a x = b` in place (partial pivoting); `b` becomes `x`. Returns false if singular.
 fn solve(a: &mut [Vec<f64>], b: &mut [f64]) -> bool {
     let n = b.len();
@@ -789,6 +927,7 @@ fn solve(a: &mut [Vec<f64>], b: &mut [f64]) -> bool {
             .max_by(|&i, &j| a[i][col].abs().total_cmp(&a[j][col].abs()))
             .unwrap_or(col);
         if a[piv][col].abs() < 1e-300 {
+            SINGULAR.with(|c| c.set(col));
             return false;
         }
         a.swap(col, piv);
