@@ -120,6 +120,52 @@ pub enum Boundary {
     /// converter's collector connects. The buffer's AC-coupled load (C1 or C12 onwards) is left
     /// out: it moves the buffer's current, not the ramp's charge.
     Core,
+    /// As `Core`, with the buffer's AC-coupled load (VCO 2's: C12, R61 and IC6.a's inverting
+    /// input's bias current). VCO 1's (C1, R13, the comparator and the diode triangle shaper) is
+    /// not built yet.
+    Loaded,
+}
+
+/// The buffer's coupling capacitor, the saw node's resistor and its comparator, by section.
+fn load_parts(section: Section) -> Result<([&'static str; 2], &'static str), String> {
+    match section {
+        Section::Vco2 => Ok((["C12", "R61"], "IC6.a")),
+        _ => Err(format!("{}'s loaded core is not built", section.id())),
+    }
+}
+
+/// The parts at [`Boundary::Loaded`], and the comparator's input bias current into the saw node.
+pub fn loaded_parts(
+    section: Section,
+    build: Build,
+) -> Result<(Vec<ms20_circuit::part::Part>, f64), String> {
+    let all = circuit::section_with(
+        section,
+        &ms20_circuit::Panel::default(),
+        &ms20_circuit::Trims::REFERENCE_2026_11_06,
+        build,
+    )?;
+    let mut parts = core_parts(section, build)?;
+    let (names, comparator) = load_parts(section)?;
+    for name in names {
+        parts.push(
+            all.iter()
+                .find(|p| p.refdes == name)
+                .cloned()
+                .ok_or_else(|| format!("missing {} {name}", section.id()))?,
+        );
+    }
+    let ib = match all.iter().find(|p| p.refdes == comparator).map(|p| &p.kind) {
+        Some(Kind::OpAmp(model)) => {
+            md::OPAMPS
+                .iter()
+                .find(|m| m.name == *model)
+                .ok_or_else(|| format!("missing op-amp card {model}"))?
+                .ib
+        }
+        _ => return Err(format!("missing {comparator}")),
+    };
+    Ok((parts, ib))
 }
 
 /// The buffer's and the cascode's parts, by section: (buffer JFET, its source resistor to ground,
@@ -239,6 +285,15 @@ impl Net {
             Boundary::Core => {
                 let mut net = Self::build(section, &core_parts(section, build)?, true)?;
                 (net.boundary, net.build) = (Boundary::Core, build);
+                net.timed()
+            }
+            Boundary::Loaded => {
+                let (parts, ib) = loaded_parts(section, build)?;
+                let mut net = Self::build(section, &parts, true)?;
+                (net.boundary, net.build) = (Boundary::Loaded, build);
+                // The comparator's inverting input: its bias current leaves the saw node towards
+                // V-, as the macromodel's (negative: it enters the node).
+                net.inject(&format!("{}_saw", section.id()), ib)?;
                 net.timed()
             }
         }
@@ -1606,8 +1661,14 @@ pub fn core_start(net: &Net, current: f64, tol: Tolerance) -> Result<Vec<f64>, S
     let mut tr = Transient::new(&reset, current, 12.5, tol)?;
     let limit = 64.0 * reset.timing_c * 8.0 / current + 1e-3;
     let mut crossings = 0;
+    // The ramp's time average over the last cycle (for a loaded core's coupling capacitor).
+    let (mut area, mut span) = (0.0, 0.0);
     while tr.time() < limit {
-        let (_, v0, _, v1) = tr.step()?;
+        let (t0, v0, t1, v1) = tr.step()?;
+        if crossings == 2 {
+            area += 0.5 * (v0 + v1) * (t1 - t0);
+            span += t1 - t0;
+        }
         if v0 > 12.5 && v1 <= 12.5 {
             crossings += 1;
             if crossings == 3 {
@@ -1658,9 +1719,33 @@ pub fn core_start(net: &Net, current: f64, tol: Tolerance) -> Result<Vec<f64>, S
     // The buffer: beta R u^2 + u = V - VTO, u = V - VTO - source.
     let (b, rs) = (card(buffer)?, ohms(source_r)?);
     let br = b.beta * rs;
-    let u = (-1.0 + (1.0 + 4.0 * br * (ramp - b.vto)).sqrt()) / (2.0 * br);
-    let out = ramp - b.vto - u;
+    let follow = |v: f64| {
+        let u = (-1.0 + (1.0 + 4.0 * br * (v - b.vto)).sqrt()) / (2.0 * br);
+        v - b.vto - u
+    };
+    let out = follow(ramp);
     x[node(&format!("{id}_buffer"))?] = out;
+    if net.boundary == Boundary::Loaded {
+        // The coupling capacitor at its periodic steady state: no mean current, so the saw
+        // node's mean is the comparator's bias current through its resistor, and the capacitor
+        // holds the buffer's mean less that.
+        let (_, comparator) = load_parts(net.section)?;
+        let (loaded, ib) = loaded_parts(net.section, net.build)?;
+        let [_, resistor] = load_parts(net.section)?.0;
+        let r = match loaded
+            .iter()
+            .find(|p| p.refdes == resistor)
+            .map(|p| &p.kind)
+        {
+            Some(Kind::R(r)) => *r,
+            _ => return Err(format!("missing {resistor} ({comparator}'s input)")),
+        };
+        if span <= 0.0 {
+            return Err("no cycle for the coupling capacitor's start".into());
+        }
+        let saw_mean = -ib * r;
+        x[node(&format!("{id}_saw"))?] = out - (follow(area / span) - saw_mean);
+    }
     // The cascode, its gate on ground.
     let c = card(cascode)?;
     let source = -(c.vto + (current / c.beta).sqrt());
@@ -1695,7 +1780,9 @@ pub fn cycle(
 ) -> Result<Cycle, String> {
     let mut tr = match net.boundary {
         Boundary::Reset => Transient::new(net, current, 12.5, tol)?,
-        Boundary::Core => Transient::from_state(net, current, core_start(net, current, tol)?, tol)?,
+        Boundary::Core | Boundary::Loaded => {
+            Transient::from_state(net, current, core_start(net, current, tol)?, tol)?
+        }
     };
     let cross =
         |t0: f64, v0: f64, t1: f64, v1: f64, level: f64| t0 + (t1 - t0) * (v0 - level) / (v0 - v1);

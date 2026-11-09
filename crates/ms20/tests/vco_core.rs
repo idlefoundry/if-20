@@ -60,6 +60,7 @@ fn deck(section: Section, boundary: Boundary, current: f64) -> String {
     let typed = match boundary {
         Boundary::Reset => ms20::hi::vco_reset::parts(section, Build::REFERENCE_2026_11_06),
         Boundary::Core => vco_prep::core_parts(section, Build::REFERENCE_2026_11_06),
+        Boundary::Loaded => panic!("the loaded core is tested in vco_pitch"),
     }
     .expect("core parts");
     let name = if section == Section::Vco1 {
@@ -70,6 +71,7 @@ fn deck(section: Section, boundary: Boundary, current: f64) -> String {
     let what = match boundary {
         Boundary::Reset => "core subtotal",
         Boundary::Core => "core with its buffer and cascode",
+        Boundary::Loaded => panic!("the loaded core is tested in vco_pitch"),
     };
     let mut deck = format!(
         "MS-20 {name} {what}, ideal current; omarchy\n.temp 25\n.options method=gear maxord=2 reltol=1e-6 abstol=1e-15 vntol=1e-9 chgtol=1e-18 trtol=1\n"
@@ -85,6 +87,7 @@ fn deck(section: Section, boundary: Boundary, current: f64) -> String {
     let sink = match boundary {
         Boundary::Reset => ramp.clone(),
         Boundary::Core => format!("{}_sink_source", section.id()),
+        Boundary::Loaded => panic!("the loaded core is tested in vco_pitch"),
     };
     writeln!(
         deck,
@@ -266,6 +269,7 @@ fn pitch_and_reset(section: Section, boundary: Boundary) {
             CORE_TOP_CEILING_V,
             CORE_RISE_CEILING_S,
         ),
+        Boundary::Loaded => panic!("the loaded core is tested in vco_pitch"),
     };
     let measured: Vec<Measured> = std::thread::scope(|s| {
         let handles: Vec<_> = pitches(section)
