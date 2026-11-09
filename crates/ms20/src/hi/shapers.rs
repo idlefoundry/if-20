@@ -27,7 +27,8 @@
 //! kink, the JFETs' charges at the buffer, and a PW change while running (the reference is solved
 //! when the shapers are built).
 
-use super::vco_core::{Blamp, Blep, Core, Segment};
+use super::rt_net::RtNet;
+use super::vco_core::{Blamp, Blep, Core, CoreMap, Segment};
 use super::vco_prep::{Net, SHAPE, SHAPE_POST, SHAPE_PRE};
 use ms20_circuit::{
     Panel, Trims,
@@ -90,6 +91,9 @@ pub struct Shapers {
     since_reset: f64,
     triangle_kinks: Blamp,
     pulse_kinks: Blamp,
+    /// VCO 1's triangle: its glitch at each reset (IC2.b slewing while the saw sweeps through
+    /// the kink), V s, at each of `CoreMap::currents`; empty until prepared.
+    glitch: Vec<f64>,
     /// The triangle's kink (saw volts) and its slope below and above it.
     kink: f64,
     below: f64,
@@ -287,6 +291,7 @@ impl Shapers {
             since_reset: f64::INFINITY,
             triangle_kinks: Blamp::new(rate),
             pulse_kinks: Blamp::new(rate),
+            glitch: Vec::new(),
             kink: 0.0,
             below: 0.0,
             above: 0.0,
@@ -315,10 +320,95 @@ impl Shapers {
     /// Starts the coupling capacitor where the saw node's mean is near zero for a ramp around
     /// `ramp_mean` (its periodic state is reached over C1's or C12's 0.1 s).
     pub fn start(&mut self, ramp_mean: f64) {
+        // The capacitor's voltage at which the saw is zero at the ramp's mean: a fixed point (the
+        // follower's load depends on it), reached in a few steps.
         self.vc = 0.0;
-        let vb = self.follow(ramp_mean, 0.0);
-        self.vc = vb;
-        self.vb = self.follow(ramp_mean, self.vc);
+        for _ in 0..50 {
+            let vb = self.follow(ramp_mean, self.vc);
+            self.vb = vb;
+            if (vb - self.vc).abs() < 1e-12 {
+                break;
+            }
+            self.vc = vb;
+        }
+    }
+
+    /// VCO 1's triangle glitch at each reset, from the device-level triangle shaper (D2, D3, IC2.b,
+    /// R5 to R9) stepped at 10 ns through each map entry's recorded reset waveform: its area beyond
+    /// the static table applied to the ideal saw, V s. Off the audio thread (a fraction of a
+    /// second).
+    pub fn prepare_glitch(
+        &mut self,
+        panel: &Panel,
+        trims: &Trims,
+        build: Build,
+        map: &CoreMap,
+    ) -> Result<(), String> {
+        if map.section != Section::Vco1 || map.shapes.is_empty() {
+            return Ok(());
+        }
+        let parts = circuit::section_with(Section::Vco1, panel, trims, build)?;
+        let names = ["D2", "D3", "IC2.b", "R8", "R9", "R5", "R6", "R7"];
+        let fine = 1e-8;
+        let mut glitch = Vec::new();
+        for i in CoreMap::currents() {
+            let e = map.at(i);
+            let s = i / e.capacitance;
+            let shape = map.shape_at(i);
+            let top = map.end + s * e.event;
+            let jump = top - e.threshold;
+            let keep = (self.vc, self.vb);
+            self.vb = 0.0;
+            self.start(0.5 * (map.end + e.threshold));
+            let vc = self.vc;
+            let u = |tau: f64| {
+                let f = ((tau + SHAPE_PRE) / (SHAPE_PRE + SHAPE_POST) * (SHAPE - 1) as f64)
+                    .clamp(0.0, (SHAPE - 1) as f64);
+                let j = (f as usize).min(SHAPE - 2);
+                shape[j] + (f - j as f64) * (shape[j + 1] - shape[j])
+            };
+            let mut net = Net::of_parts(Section::Vco1, &subset(&parts, &names))?;
+            let saw0 = self.follow(e.threshold + s * SHAPE_PRE, vc) - vc;
+            net.fix("vco1_saw", saw0)?;
+            let ks = net.index("vco1_saw").ok_or("saw")?;
+            let kt = net.index("vco1_triangle").ok_or("triangle")?;
+            let mut rt = RtNet::new(net, 1.0 / fine)?;
+            let steps = ((SHAPE_PRE + 8e-6) / fine) as usize;
+            let mut area = 0.0;
+            for n in 1..=steps {
+                let tau = -SHAPE_PRE + n as f64 * fine;
+                let real = e.threshold - s * tau + u(tau);
+                let ideal = e.threshold - s * tau + if tau >= 0.0 { jump } else { 0.0 };
+                let saw_real = self.follow(real, vc) - vc;
+                let saw_ideal = self.follow(ideal, vc) - vc;
+                rt.set(ks, saw_real);
+                if !rt.step() {
+                    return Err("the triangle's reset solve failed".into());
+                }
+                area += (rt.v(kt) - self.triangle_at(saw_ideal)) * fine;
+            }
+            (self.vc, self.vb) = keep;
+            if !area.is_finite() {
+                return Err("the triangle's glitch is not finite".into());
+            }
+            glitch.push(area);
+        }
+        self.glitch = glitch;
+        Ok(())
+    }
+
+    /// The triangle's glitch at current `i` (linear in ln(i) between the map's currents).
+    fn glitch_at(&self, i: f64) -> f64 {
+        let n = self.glitch.len();
+        if n < 2 {
+            return 0.0;
+        }
+        let currents = CoreMap::currents();
+        let x = (libm::log(i / currents[0]) / libm::log(currents[1] / currents[0]))
+            .clamp(0.0, (n - 1) as f64);
+        let k = (x as usize).min(n - 2);
+        let f = x - k as f64;
+        self.glitch[k] * (1.0 - f) + self.glitch[k + 1] * f
     }
 
     /// The comparator's reference (V), its internal node's clamps (V) and its output per internal
@@ -430,6 +520,18 @@ impl Shapers {
             let (_, g_high) = self.inverse(high);
             let frac = seg.resets[k];
             self.saw_steps.step(high - low, frac);
+            // The triangle's glitch: a pulse of its area, a quarter of a microsecond wide.
+            let area = self.glitch_at(core.current());
+            if area != 0.0 {
+                let w = 0.25e-6 / h;
+                let (a, b) = if frac + w <= 1.0 {
+                    (frac, frac + w)
+                } else {
+                    (frac - w, frac)
+                };
+                self.triangle_steps.step(area / (w * h), a.max(0.0));
+                self.triangle_steps.step(-area / (w * h), b.min(1.0));
+            }
             self.triangle_steps
                 .step(self.triangle_at(high) - self.triangle_at(low), frac);
             let (before, after) = (-g_low * seg.slope, -g_high * seg.slope);

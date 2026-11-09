@@ -259,6 +259,8 @@ fn shapers_match_ngspice() {
         // The model.
         let mut core = Core::new(map.clone(), RATE).expect("core");
         let mut sh = Shapers::new(case.section, &panel, &TRIMS, BUILD, RATE).expect("shapers");
+        sh.prepare_glitch(&panel, &TRIMS, BUILD, &map)
+            .expect("triangle glitch");
         let e = map.at(current);
         sh.start(0.5 * (map.end + e.threshold));
         let pre = (SETTLED * RATE) as usize;

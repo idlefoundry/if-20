@@ -502,6 +502,11 @@ impl Core {
         &self.map
     }
 
+    /// The current of the last sample, A.
+    pub fn current(&self) -> f64 {
+        self.last.0
+    }
+
     /// The ideal ramp now (not band-limited, not delayed), V.
     pub fn ramp(&self) -> f64 {
         self.v

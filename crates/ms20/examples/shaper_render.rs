@@ -49,6 +49,7 @@ fn main() -> Result<(), String> {
     let map = CoreMap::shared_at(section, build, boundary)?;
     let mut core = Core::new(map.clone(), RATE)?;
     let mut sh = Shapers::new(section, &panel, &trims, build, RATE)?;
+    sh.prepare_glitch(&panel, &trims, build, &map)?;
     let e = map.at(i);
     sh.start(0.5 * (map.end + e.threshold));
     eprintln!("{i:.12e} A, period {:.12e} s", map.period(i));
