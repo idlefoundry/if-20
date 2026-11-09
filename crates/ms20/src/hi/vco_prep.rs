@@ -189,7 +189,9 @@ impl Net {
 
     /// A core's network has its timing capacitor.
     fn timed(self) -> Result<Self, String> {
-        if self.timing_c > 0.0 {
+        if self.ramp == 0 {
+            Err("missing ramp node".into())
+        } else if self.timing_c > 0.0 {
             Ok(self)
         } else {
             Err("missing timing capacitor".into())
@@ -396,11 +398,13 @@ impl Net {
                 _ => return Err(format!("unexpected core part {}", p.refdes)),
             }
         }
+        // A sub-network without the ramp (a converter's ladder or divider) leaves it at ground;
+        // a core's network has it (`timed`).
         net.ramp = net
             .names
             .iter()
             .position(|s| *s == format!("{}_ramp", section.id()))
-            .ok_or("missing ramp node")?;
+            .unwrap_or(0);
         // The current is drawn where the converter connects: the cascode's source when the
         // cascode is in the network, the ramp otherwise.
         let source = format!("{}_sink_source", section.id());
@@ -682,7 +686,7 @@ impl Net {
             for (xi, d) in x.iter_mut().zip(&b) {
                 *xi += d;
             }
-            if big < 1e-13 && !lim {
+            if big < 1e-11 && !lim {
                 return Ok(x);
             }
         }

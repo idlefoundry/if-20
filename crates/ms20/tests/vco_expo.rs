@@ -94,3 +94,55 @@ fn vco1_converter_matches_ngspice_at_every_scale() {
 fn vco2_converter_matches_ngspice_at_every_scale() {
     check(Section::Vco2);
 }
+
+/// The real-time table against the offline converter halfway between its grid points (where
+/// interpolation errs most), over the keyboard's CVs and `exp_control` within +-0.25 V, where the
+/// current is within the core map's 0.1 to 400 uA (first figure 0.0008 cent for both, at 2.5 mV
+/// steps of `exp_control`; at 10 mV steps it was 0.013).
+const TABLE_CEILING_CENTS: f64 = 0.001;
+
+fn table(section: Section) {
+    use ms20::hi::vco_expo::{CV_GRID, EXP_GRID, Table};
+    let id = section.id();
+    let mut worst: f64 = 0.0;
+    let mut at = (0.0, 0.0, 0.0);
+    for sections in [1usize, 8] {
+        let panel = panel(section, sections);
+        let t0 = std::time::Instant::now();
+        let table = Table::new(section, &panel, &TRIMS, BUILD).expect("table");
+        let built = t0.elapsed().as_secs_f64();
+        let mut model = Converter::new(section, &panel, &TRIMS, BUILD).expect("converter");
+        for j in (0..EXP_GRID.2 - 1).step_by(8) {
+            let exp = EXP_GRID.0 + (j as f64 + 0.5) * EXP_GRID.1;
+            for k in (3..CV_GRID.2 - 1).step_by(3) {
+                let cv = CV_GRID.0 + (k as f64 + 0.5) * CV_GRID.1;
+                let direct = model.current(cv, exp, 10.5).expect("solve");
+                // Within the core map's currents: above them the cascode leaves saturation
+                // against its drain resistor's drop near 1 mA, a corner the table does not follow.
+                if !(ms20::hi::vco_core::I_MIN..=ms20::hi::vco_core::I_MAX).contains(&direct) {
+                    continue;
+                }
+                let cents = 1200.0 * libm::log2(table.current(cv, exp) / direct);
+                assert!(cents.is_finite());
+                if cents.abs() > worst {
+                    worst = cents.abs();
+                    at = (cv, exp, direct);
+                }
+            }
+        }
+        eprintln!(
+            "{id} {sections} sections: table built in {built:.2} s; worst so far {worst:.5} cent at {at:?}"
+        );
+    }
+    assert!(worst <= TABLE_CEILING_CENTS, "{id}: {worst} cent");
+}
+
+#[test]
+fn vco1_converter_table_matches_its_offline_solve() {
+    table(Section::Vco1);
+}
+
+#[test]
+fn vco2_converter_table_matches_its_offline_solve() {
+    table(Section::Vco2);
+}
