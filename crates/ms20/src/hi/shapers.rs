@@ -686,6 +686,28 @@ impl Shapers {
         m += 1;
         let cuts = &mut cuts[..m];
         cuts.sort_by(|a, b| a.total_cmp(b));
+        // Clamped and pushed outwards at every cut (and so between them, the input being a line
+        // between cuts): nothing moves this sample.
+        let (lo, hi) = (self.x_lo, self.x_hi);
+        let outwards = |v: f64| {
+            let d = gain * (vr_switch - v);
+            (self.x >= hi && d > 0.0) || (self.x <= lo && d < 0.0)
+        };
+        if outwards(ramp(0.0))
+            && cuts
+                .iter()
+                .skip(1)
+                .all(|&c| outwards(ramp(c - 1e-15 * h)) && outwards(ramp(c)))
+        {
+            self.since_reset = if seg.count > 0 {
+                h - seg.resets[seg.count - 1] * h
+            } else {
+                self.since_reset + h
+            };
+            self.delay[self.at] = self.x;
+            self.at = (self.at + 1) % self.delay.len();
+            return (self.delay[self.at] + self.pulse_kinks.take()) * self.k_out * self.k_pulse;
+        }
         let mut x = self.x;
         let mut prev = cuts[0];
         let mut v_prev = ramp(0.0);

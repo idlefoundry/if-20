@@ -1,7 +1,7 @@
 import numpy as np, sys, subprocess, os
 D=os.environ.get('SHAPER_DIR', os.path.expanduser('~/.cache/ms20-rt-vco-hi-2/windows/shapers/'))
 PRE=os.environ.get('PREROLL','0.5')
-R=os.path.expanduser('~/.cache/ms20-target-rt-vco-hi-2/release/examples/shaper_render')
+R=os.environ.get('SHAPER_RENDER', os.path.expanduser('~/.cache/ms20-target-rt-vco-hi-2/release/examples/shaper_render'))
 CV={1:1.046053959761812,2:2.094121552509382,3:4.191404469946773,4:8.379586329380327}
 # ngspice column of each waveform (wrdata pairs -> index into values)
 COLS={'vco1':{'saw':2,'triangle':3,'pulse':5},'vco2':{'saw':2,'pulse':4}}
