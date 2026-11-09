@@ -22,9 +22,10 @@ use super::vco_prep::{self, Net, Tolerance};
 use ms20_circuit::{circuit::Build, part::Section};
 use std::sync::{Arc, Mutex, OnceLock};
 
-/// The map's currents, A: from about 5 Hz to about 27 kHz of the core's pitch.
-pub const I_MIN: f64 = 0.2e-6;
-pub const I_MAX: f64 = 1e-3;
+/// The map's currents, A: from about 2.7 Hz to about 10.5 kHz of the core's pitch (the offline
+/// solve's core stops, latched, at 650 uA).
+pub const I_MIN: f64 = 0.1e-6;
+pub const I_MAX: f64 = 4e-4;
 /// Map entries an octave of current.
 pub const PER_OCTAVE: usize = 3;
 
@@ -155,14 +156,20 @@ impl CoreMap {
         Ok(m)
     }
 
-    /// The entry at current `i` (Catmull-Rom in ln(i); held at the ends).
+    /// The entry at current `i`: Catmull-Rom in ln(i) of the threshold, the capacitance and the
+    /// event's charge (its duration times the current, nearly constant where the duration goes
+    /// as 1 / i); held at the ends.
     pub fn at(&self, i: f64) -> Entry {
         let e = &self.entries;
-        let x =
-            ((libm::log(i.max(1e-30)) - self.ln_i0) / self.step).clamp(0.0, (e.len() - 1) as f64);
+        let i = i.clamp(I_MIN, I_MAX);
+        let x = ((libm::log(i) - self.ln_i0) / self.step).clamp(0.0, (e.len() - 1) as f64);
         let k = (x as usize).min(e.len() - 2);
         let f = x - k as f64;
-        let p = |j: isize| e[(k as isize + j).clamp(0, e.len() as isize - 1) as usize];
+        let p = |j: isize| {
+            let n = (k as isize + j).clamp(0, e.len() as isize - 1) as usize;
+            let current = libm::exp(self.ln_i0 + n as f64 * self.step);
+            (e[n], e[n].event * current)
+        };
         let (p0, p1, p2, p3) = (p(-1), p(0), p(1), p(2));
         let cr = |a: f64, b: f64, c: f64, d: f64| {
             b + 0.5
@@ -170,13 +177,18 @@ impl CoreMap {
                 * (c - a + f * (2.0 * a - 5.0 * b + 4.0 * c - d + f * (3.0 * (b - c) + d - a)))
         };
         Entry {
-            threshold: cr(p0.threshold, p1.threshold, p2.threshold, p3.threshold),
-            event: cr(p0.event, p1.event, p2.event, p3.event),
+            threshold: cr(
+                p0.0.threshold,
+                p1.0.threshold,
+                p2.0.threshold,
+                p3.0.threshold,
+            ),
+            event: cr(p0.1, p1.1, p2.1, p3.1) / i,
             capacitance: cr(
-                p0.capacitance,
-                p1.capacitance,
-                p2.capacitance,
-                p3.capacitance,
+                p0.0.capacitance,
+                p1.0.capacitance,
+                p2.0.capacitance,
+                p3.0.capacitance,
             ),
         }
     }
@@ -188,8 +200,9 @@ impl CoreMap {
     }
 }
 
-/// A band-limited step: a Kaiser-windowed sinc integrated, less the ideal step, tabulated at
-/// [`Blep::PHASES`] phases a sample and interpolated linearly between them.
+/// A band-limited step: a Kaiser-windowed sinc integrated, tabulated at [`Blep::PHASES`] phases a
+/// sample and interpolated linearly between them; the ideal step is subtracted exactly at each
+/// sample (interpolating the residual itself across its jump at the instant left spurs at -59 dB).
 #[derive(Debug, Clone)]
 pub struct Blep {
     table: Arc<Vec<f64>>,
@@ -236,17 +249,14 @@ impl Blep {
                     };
                     *v = 2.0 * Self::CUTOFF * sinc * w;
                 }
-                // Integrate (trapezoid), normalise to a unit step, subtract the ideal step.
+                // Integrate (trapezoid) and normalise to a unit step.
                 let mut step = vec![0.0; n + 1];
                 for j in 1..=n {
                     step[j] =
                         step[j - 1] + 0.5 * (impulse[j] + impulse[j - 1]) / Self::PHASES as f64;
                 }
                 let total = step[n];
-                for (j, v) in step.iter_mut().enumerate() {
-                    let t = j as f64 / Self::PHASES as f64 - half;
-                    *v = *v / total - if t >= 0.0 { 1.0 } else { 0.0 };
-                }
+                step.iter_mut().for_each(|v| *v /= total);
                 Arc::new(step)
             })
             .clone()
@@ -270,11 +280,14 @@ impl Blep {
             let t = (k as f64 + d) * Self::PHASES as f64;
             let j = t as usize;
             let w = t - j as f64;
-            let r = if j + 1 < self.table.len() {
+            let b = if j + 1 < self.table.len() {
                 self.table[j] * (1.0 - w) + self.table[j + 1] * w
             } else {
-                0.0
+                1.0
             };
+            // Less the ideal step as the delayed ramp has it: in from the sample made now, so
+            // from LATENCY samples on.
+            let r = b - if k >= Self::LATENCY { 1.0 } else { 0.0 };
             self.acc[(self.at + k) % Self::TAPS] += height * r;
         }
     }
@@ -381,5 +394,47 @@ impl Core {
         self.delay[self.at] = v;
         self.at = (self.at + 1) % self.delay.len();
         self.delay[self.at] + self.blep.take()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A unit step at `frac` of sample 0, delayed, against the band-limited step itself.
+    #[test]
+    fn a_band_limited_step_is_the_kernels_integral_at_its_instant() {
+        let table = Blep::table();
+        // The table is the smooth step itself: 0 before, a half at the instant, 1 after.
+        let mid = Blep::LATENCY * Blep::PHASES;
+        assert!(table[0].abs() < 1e-6 && (table[mid] - 0.5).abs() < 1e-9);
+        assert!((table[table.len() - 1] - 1.0).abs() < 1e-12);
+        let at = |t: f64| {
+            // B(t) - u(t) at t samples after the step's instant.
+            let x = (t + Blep::LATENCY as f64) * Blep::PHASES as f64;
+            let j = x.floor() as isize;
+            if j < 0 || j as usize + 1 >= table.len() {
+                return 0.0;
+            }
+            let w = x - j as f64;
+            table[j as usize] * (1.0 - w) + table[j as usize + 1] * w
+                - if t >= 0.0 { 1.0 } else { 0.0 }
+        };
+        for frac in [1e-9, 0.3, 0.77, 1.0] {
+            let mut b = Blep::new();
+            let mut worst: f64 = 0.0;
+            for m in 0..64usize {
+                if m == 0 {
+                    b.step(1.0, frac);
+                }
+                let naive_delayed = if m >= Blep::LATENCY { 1.0 } else { 0.0 };
+                let y = naive_delayed + b.take();
+                // The step at time frac - 1 (sample m is the value at time m).
+                let t = m as f64 - Blep::LATENCY as f64 - (frac - 1.0);
+                let expect = at(t) + if t >= 0.0 { 1.0 } else { 0.0 };
+                worst = worst.max((y - expect).abs());
+            }
+            assert!(worst < 1e-12, "frac {frac}: {worst}");
+        }
     }
 }
