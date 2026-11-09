@@ -8,3 +8,7 @@ vco1-6 windows /2000 chgtol   4.7778880083e-04 scatter 2.6e-10 rows  190774  cor
 vco1-6 windows /20000 chgtol  4.7778837899e-04 scatter 2.3e-10 rows  366735  core-ngspice +0.02292 cents
 vco1-0 windows /200000 chgtol 3.0578418285e-02 rows 2540638  core-ngspice +0.02077 cents
 vco1-6 windows /200000 chgtol 4.7778940645e-04 rows 2477945  core-ngspice +0.02664 cents
+vco1-0 omarchy /2000 chgtol    3.0577937330e-02 scatter 3.9e-09 rows   45963  core-ngspice -0.00646 cents
+vco1-0 omarchy /20000 chgtol   3.0578112535e-02 scatter 4.6e-10 rows  260386  core-ngspice +0.00346 cents
+vco1-6 omarchy /2000 chgtol    4.7778287153e-04 scatter 2.8e-12 rows   43594  core-ngspice +0.00296 cents
+vco1-6 omarchy /20000 chgtol   4.7778385934e-04 scatter 3.4e-11 rows  258111  core-ngspice +0.00654 cents

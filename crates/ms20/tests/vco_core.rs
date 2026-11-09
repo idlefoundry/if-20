@@ -191,14 +191,15 @@ fn cents(a: f64, b: f64) -> f64 {
     1200.0 * libm::log2(a / b)
 }
 
-/// Ceilings a little above the first figures (2026-11-08, ngspice 47 on the Windows machine with
-/// these decks while omarchy's slots were taken: pitch within 0.0043 cent for VCO 1 and 0.0099 for
-/// VCO 2, threshold within 0.061 mV, top within 0.080 mV, the reset's rise within 0.49 ns), so a
-/// regression fails. The brief's figure for pitch is 0.1 cent.
-const PITCH_CEILING_CENTS: f64 = 0.015;
-const BOTTOM_CEILING_V: f64 = 1e-4;
-const TOP_CEILING_V: f64 = 1.2e-4;
-const RISE_CEILING_S: f64 = 1e-9;
+/// Ceilings a little above the first figures (2026-11-08, omarchy, ngspice 47 with these decks:
+/// pitch within 0.0077 cent for VCO 1 and 0.0068 for VCO 2, threshold within 0.029 mV, top within
+/// 0.0094 mV, the reset's rise within 0.22 ns), so that a regression fails. The brief's figure for
+/// pitch is 0.1 cent; the reference itself moves 0.004 to 0.010 cent between a 2000th and a
+/// 20,000th of the period as its longest step.
+const PITCH_CEILING_CENTS: f64 = 0.01;
+const BOTTOM_CEILING_V: f64 = 4e-5;
+const TOP_CEILING_V: f64 = 1.5e-5;
+const RISE_CEILING_S: f64 = 3e-10;
 
 #[test]
 fn vco1_core_pitch_and_reset_match_ngspice_at_the_keyboards_cs() {
@@ -342,7 +343,7 @@ fn render(map: Arc<CoreMap>, current: f64, seconds: f64, rate: f64) -> Vec<f64> 
 }
 
 /// Harmonics 1 to 20 below 20 kHz, against ngspice's exact Fourier series of its steady period:
-/// first figures 0.016 dB for VCO 1 and 0.004 dB for VCO 2 (the brief: 0.05 dB), rising with the
+/// first figures 0.0157 dB for VCO 1 and 0.0036 dB for VCO 2 on omarchy (the brief: 0.05 dB), rising with the
 /// harmonic as the reset's 1.27 us (VCO 1) and 0.61 us (VCO 2) shape is left out of the ideal jump.
 const HARMONIC_CEILING_DB: f64 = 0.02;
 
