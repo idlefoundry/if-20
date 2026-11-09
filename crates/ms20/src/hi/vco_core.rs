@@ -372,6 +372,8 @@ pub struct Core {
     pub last_reset: f64,
     samples: u64,
     segment: Segment,
+    /// The ideal ramp delayed by the latency, as in the last output.
+    delayed: f64,
 }
 
 impl Core {
@@ -393,6 +395,7 @@ impl Core {
             last_reset: f64::NAN,
             samples: 0,
             segment: Segment::default(),
+            delayed: v,
         })
     }
 
@@ -403,6 +406,12 @@ impl Core {
     /// The ideal ramp now (not band-limited, not delayed), V.
     pub fn ramp(&self) -> f64 {
         self.v
+    }
+
+    /// The ideal ramp delayed by [`Blep::LATENCY`] samples, the part of the last output that is
+    /// not the band-limited steps.
+    pub fn delayed(&self) -> f64 {
+        self.delayed
     }
 
     /// The ideal ramp over the last sample (not delayed).
@@ -453,7 +462,8 @@ impl Core {
         self.samples += 1;
         self.delay[self.at] = v;
         self.at = (self.at + 1) % self.delay.len();
-        self.delay[self.at] + self.blep.take()
+        self.delayed = self.delay[self.at];
+        self.delayed + self.blep.take()
     }
 }
 

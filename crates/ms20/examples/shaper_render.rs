@@ -56,7 +56,7 @@ fn main() -> Result<(), String> {
     let pre = (preroll * RATE) as usize;
     for n in 0..pre + (seconds * RATE) as usize {
         let r = core.tick(i);
-        let o = sh.tick(r, core.segment());
+        let o = sh.tick(&core);
         if n >= pre {
             writeln!(
                 f,

@@ -9,7 +9,10 @@
 //! Newton's method on the buffer's voltage, counted and capped. The saw node's load (its resistor,
 //! the comparator's bias current, VCO 1's rectifier) and VCO 1's triangle are tables over the saw
 //! voltage from the offline DC solve of their own parts. The coupling capacitor is one slow state,
-//! advanced each sample by its current. The saw and triangle follow the band-limited ramp.
+//! advanced each sample by its current. The saw and triangle are shaped from the core's ideal ramp
+//! (delayed as its output is), and each reset's jump in them is band-limited by its own step, as
+//! the core's is (a shaper applied to the band-limited ramp would make a spike where the ramp's
+//! band-limited jump crosses the triangle's kink).
 //!
 //! Each comparator follows its macromodel (`vco_prep`'s `Amp`): its internal node moves at
 //! `imax tanh(gm vd / imax) / Cx` between its clamps, the output follows through `rout` into its
@@ -22,7 +25,7 @@
 //! kink, the JFETs' charges at the buffer, and a PW change while running (the reference is solved
 //! when the shapers are built).
 
-use super::vco_core::{Blep, Segment};
+use super::vco_core::{Blep, Core, Segment};
 use super::vco_prep::Net;
 use ms20_circuit::{
     Panel, Trims,
@@ -76,6 +79,8 @@ pub struct Shapers {
     x: f64,
     delay: [f64; Blep::LATENCY + 1],
     at: usize,
+    saw_steps: Blep,
+    triangle_steps: Blep,
     pub newton_caps: u64,
 }
 
@@ -247,6 +252,8 @@ impl Shapers {
             x: levels[0] / k_out,
             delay: [0.0; Blep::LATENCY + 1],
             at: 0,
+            saw_steps: Blep::new(),
+            triangle_steps: Blep::new(),
             newton_caps: 0,
         };
         s.delay = [s.x * s.k_out * s.k_pulse; Blep::LATENCY + 1];
@@ -327,19 +334,32 @@ impl Shapers {
         vb
     }
 
-    /// One sample: `ramp` is the core's band-limited output (delayed by its latency), `segment`
-    /// its ideal ramp over the same sample (not delayed).
-    pub fn tick(&mut self, ramp: f64, segment: &Segment) -> Outputs {
-        let vb = self.follow(ramp, self.vc);
+    /// One sample after the core's: its outputs aligned with the core's.
+    pub fn tick(&mut self, core: &Core) -> Outputs {
+        let seg = *core.segment();
+        // Each reset's jump in the saw and the triangle, at its instant (the coupling capacitor
+        // and the follower's guess held).
+        let keep = self.vb;
+        for k in 0..seg.count {
+            let low = self.follow(seg.threshold, self.vc) - self.vc;
+            let high = self.follow(seg.top, self.vc) - self.vc;
+            self.saw_steps.step(high - low, seg.resets[k]);
+            self.triangle_steps.step(
+                self.triangle_at(high) - self.triangle_at(low),
+                seg.resets[k],
+            );
+        }
+        self.vb = keep;
+        let vb = self.follow(core.delayed(), self.vc);
         self.vb = vb;
         let vs = vb - self.vc;
         let (i, _) = self.load_at(vs);
         self.vc += self.h * i / self.c_couple;
-        let pulse = self.comparator(segment);
+        let pulse = self.comparator(&seg);
         Outputs {
             buffer: vb,
-            saw: vs,
-            triangle: self.triangle_at(vs),
+            saw: vs + self.saw_steps.take(),
+            triangle: self.triangle_at(vs) + self.triangle_steps.take(),
             pulse,
         }
     }
