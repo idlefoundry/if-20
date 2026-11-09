@@ -2,7 +2,7 @@
 //! entries against the offline solve there.
 use ms20::hi::{
     vco_core::{CoreMap, MAP_TOLERANCE},
-    vco_prep::{Net, cycle},
+    vco_prep::{Boundary, Net, cycle},
 };
 use ms20_circuit::{circuit::Build, part::Section};
 
@@ -11,8 +11,13 @@ fn main() -> Result<(), String> {
         Some("vco2") => Section::Vco2,
         _ => Section::Vco1,
     };
+    let boundary = if std::env::args().nth(2).as_deref() == Some("core") {
+        Boundary::Core
+    } else {
+        Boundary::Reset
+    };
     let t = std::time::Instant::now();
-    let map = CoreMap::prepare(section, Build::REFERENCE_2026_11_06)?;
+    let map = CoreMap::prepare_at(section, Build::REFERENCE_2026_11_06, boundary)?;
     eprintln!(
         "prepared {} entries in {:.2} s",
         map.entries.len(),
@@ -27,7 +32,7 @@ fn main() -> Result<(), String> {
             map.period(*i)
         );
     }
-    let net = Net::new(section, Build::REFERENCE_2026_11_06)?;
+    let net = Net::at(section, Build::REFERENCE_2026_11_06, boundary)?;
     let c = CoreMap::currents();
     let mut worst: f64 = 0.0;
     for k in [10usize, 20] {

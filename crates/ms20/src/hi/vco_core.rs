@@ -19,7 +19,7 @@
 //! recovery (Q3's base, Q4's base) is that of the current at the crossing. No solve of the reset
 //! network runs while playing; nothing here allocates after construction.
 
-use super::vco_prep::{self, Net, Tolerance};
+use super::vco_prep::{self, Boundary, Net, Tolerance};
 use ms20_circuit::{circuit::Build, part::Section};
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -45,6 +45,7 @@ pub struct Entry {
 #[derive(Debug, Clone, PartialEq)]
 pub struct CoreMap {
     pub section: Section,
+    pub boundary: Boundary,
     ln_i0: f64,
     step: f64,
     pub entries: Vec<Entry>,
@@ -74,7 +75,12 @@ impl CoreMap {
     /// Solves the reset network at every entry's current (off the audio thread; a few seconds,
     /// on as many threads as the machine offers).
     pub fn prepare(section: Section, build: Build) -> Result<Self, String> {
-        let net = Net::new(section, build)?;
+        Self::prepare_at(section, build, Boundary::Reset)
+    }
+
+    /// As [`CoreMap::prepare`], the network at `boundary`.
+    pub fn prepare_at(section: Section, build: Build, boundary: Boundary) -> Result<Self, String> {
+        let net = Net::at(section, build, boundary)?;
         let currents = Self::currents();
         let cycles: Vec<Result<vco_prep::Cycle, String>> = {
             let next = Mutex::new(0usize);
@@ -120,11 +126,15 @@ impl CoreMap {
                 capacitance: c.capacitance,
             });
         }
-        Self::from_entries(section, entries)
+        Self::from_entries(section, boundary, entries)
     }
 
     /// A map from its entries at [`CoreMap::currents`] (as [`CoreMap::prepare`] makes them).
-    pub fn from_entries(section: Section, entries: Vec<Entry>) -> Result<Self, String> {
+    pub fn from_entries(
+        section: Section,
+        boundary: Boundary,
+        entries: Vec<Entry>,
+    ) -> Result<Self, String> {
         if entries.len() != Self::currents().len()
             || entries.iter().any(|e| {
                 !(e.threshold.is_finite()
@@ -144,6 +154,7 @@ impl CoreMap {
             .collect();
         Ok(Self {
             section,
+            boundary,
             ln_i0,
             step,
             entries,
@@ -152,17 +163,27 @@ impl CoreMap {
         })
     }
 
-    /// One map per section and build a process, prepared on first use.
+    /// One map per section and build a process, prepared on first use (at [`Boundary::Reset`]).
     pub fn shared(section: Section, build: Build) -> Result<Arc<CoreMap>, String> {
-        type Maps = Mutex<Vec<((Section, Build), Arc<CoreMap>)>>;
+        Self::shared_at(section, build, Boundary::Reset)
+    }
+
+    /// As [`CoreMap::shared`], the network at `boundary`.
+    pub fn shared_at(
+        section: Section,
+        build: Build,
+        boundary: Boundary,
+    ) -> Result<Arc<CoreMap>, String> {
+        type Maps = Mutex<Vec<((Section, Build, Boundary), Arc<CoreMap>)>>;
         static MAPS: OnceLock<Maps> = OnceLock::new();
         let maps = MAPS.get_or_init(|| Mutex::new(Vec::new()));
         let mut maps = maps.lock().map_err(|_| "core maps poisoned")?;
-        if let Some((_, m)) = maps.iter().find(|(k, _)| *k == (section, build)) {
+        let key = (section, build, boundary);
+        if let Some((_, m)) = maps.iter().find(|(k, _)| *k == key) {
             return Ok(m.clone());
         }
-        let m = Arc::new(CoreMap::prepare(section, build)?);
-        maps.push(((section, build), m.clone()));
+        let m = Arc::new(CoreMap::prepare_at(section, build, boundary)?);
+        maps.push((key, m.clone()));
         Ok(m)
     }
 

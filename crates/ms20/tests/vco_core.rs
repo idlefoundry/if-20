@@ -12,7 +12,7 @@
 
 use ms20::hi::{
     vco_core::{Blep, Core, CoreMap},
-    vco_prep::{self, Net},
+    vco_prep::{self, Boundary, Net},
 };
 use ms20_circuit::{circuit::Build, part::Section};
 use plugin_kit_spice::{Ngspice, Plot};
@@ -34,8 +34,8 @@ fn pitches(section: Section) -> Vec<f64> {
     (0..7).map(|k| low * f64::from(1u32 << k)).collect()
 }
 
-fn map(section: Section) -> Arc<CoreMap> {
-    CoreMap::shared(section, Build::REFERENCE_2026_11_06).expect("core map")
+fn map(section: Section, boundary: Boundary) -> Arc<CoreMap> {
+    CoreMap::shared_at(section, Build::REFERENCE_2026_11_06, boundary).expect("core map")
 }
 
 fn ramp(section: Section) -> String {
@@ -56,16 +56,23 @@ fn current_for(map: &CoreMap, hz: f64) -> f64 {
     libm::exp(0.5 * (lo + hi))
 }
 
-fn deck(section: Section, current: f64) -> String {
-    let typed =
-        ms20::hi::vco_reset::parts(section, Build::REFERENCE_2026_11_06).expect("reset parts");
+fn deck(section: Section, boundary: Boundary, current: f64) -> String {
+    let typed = match boundary {
+        Boundary::Reset => ms20::hi::vco_reset::parts(section, Build::REFERENCE_2026_11_06),
+        Boundary::Core => vco_prep::core_parts(section, Build::REFERENCE_2026_11_06),
+    }
+    .expect("core parts");
     let name = if section == Section::Vco1 {
         "VCO 1"
     } else {
         "VCO 2"
     };
+    let what = match boundary {
+        Boundary::Reset => "core subtotal",
+        Boundary::Core => "core with its buffer and cascode",
+    };
     let mut deck = format!(
-        "MS-20 {name} core subtotal, ideal current; omarchy\n.temp 25\n.options method=gear maxord=2 reltol=1e-6 abstol=1e-15 vntol=1e-9 chgtol=1e-18 trtol=1\n"
+        "MS-20 {name} {what}, ideal current; omarchy\n.temp 25\n.options method=gear maxord=2 reltol=1e-6 abstol=1e-15 vntol=1e-9 chgtol=1e-18 trtol=1\n"
     );
     deck.push_str(&ms20_lab::models::library());
     for (rail, volts) in ms20_circuit::circuit::RAILS {
@@ -73,10 +80,15 @@ fn deck(section: Section, current: f64) -> String {
     }
     deck.push_str(&ms20_lab::netlist::elements(&typed).expect("typed netlist"));
     // A 1 uA, 20 ns kick at 1 us starts the oscillation from the latched operating point.
+    // The current is drawn where the converter connects: the cascode's source, or the ramp.
     let ramp = ramp(section);
+    let sink = match boundary {
+        Boundary::Reset => ramp.clone(),
+        Boundary::Core => format!("{}_sink_source", section.id()),
+    };
     writeln!(
         deck,
-        "i_sink {ramp} 0 {current:.12e}\ni_kick 0 {ramp} PWL(0 0 1u 0 1.01u 1u 1.02u 1u 1.03u 0)\n.save v({ramp})"
+        "i_sink {sink} 0 {current:.12e}\ni_kick 0 {ramp} PWL(0 0 1u 0 1.01u 1u 1.02u 1u 1.03u 0)\n.save v({ramp})"
     )
     .expect("string");
     deck
@@ -88,7 +100,13 @@ fn rounded(v: f64) -> f64 {
 }
 
 /// ngspice's ramp at `current`, for SETTLE + PERIODS + 1 periods of `period`.
-fn reference(ng: &Ngspice, section: Section, current: f64, period: f64) -> (Plot, f64) {
+fn reference(
+    ng: &Ngspice,
+    section: Section,
+    boundary: Boundary,
+    current: f64,
+    period: f64,
+) -> (Plot, f64) {
     // Both as the analysis writes them, so that the validation asks for what was run.
     let stop = rounded(period * (SETTLE + PERIODS + 1) as f64 + 1e-4);
     let step = rounded(period / 2000.0);
@@ -99,7 +117,7 @@ fn reference(ng: &Ngspice, section: Section, current: f64, period: f64) -> (Plot
         });
     let plot = ms20_lab::power::run_cached(
         ng,
-        &deck(section, current),
+        &deck(section, boundary, current),
         &[&format!("tran {step:.6e} {stop:.6e} 0 {step:.6e}")],
         &cache,
     )
@@ -131,7 +149,7 @@ struct Measured {
 
 fn measure(ng: &Ngspice, section: Section, map: &CoreMap, hz: f64) -> Measured {
     let current = current_for(map, hz);
-    let (plot, stop) = reference(ng, section, current, 1.0 / hz);
+    let (plot, stop) = reference(ng, section, map.boundary, current, 1.0 / hz);
     ms20_lab::audio::validate_with_step(&plot, stop, rounded(1.0 / hz / 2000.0))
         .expect("finite complete ngspice core");
     let t = plot.get("time").expect("time");
@@ -201,22 +219,53 @@ const BOTTOM_CEILING_V: f64 = 4e-5;
 const TOP_CEILING_V: f64 = 1.5e-5;
 const RISE_CEILING_S: f64 = 3e-10;
 
+/// The same with the buffer and cascode in the network, the current at the cascode's source.
+/// Provisional at the brief's figures until the first run.
+const CORE_PITCH_CEILING_CENTS: f64 = 0.1;
+const CORE_BOTTOM_CEILING_V: f64 = 1e-3;
+const CORE_TOP_CEILING_V: f64 = 1e-3;
+const CORE_RISE_CEILING_S: f64 = 1e-8;
+
 #[test]
 fn vco1_core_pitch_and_reset_match_ngspice_at_the_keyboards_cs() {
-    pitch_and_reset(Section::Vco1);
+    pitch_and_reset(Section::Vco1, Boundary::Reset);
 }
 
 #[test]
 fn vco2_core_pitch_and_reset_match_ngspice_at_the_keyboards_cs() {
-    pitch_and_reset(Section::Vco2);
+    pitch_and_reset(Section::Vco2, Boundary::Reset);
 }
 
-fn pitch_and_reset(section: Section) {
+#[test]
+fn vco1_core_with_buffer_and_cascode_matches_ngspice_at_the_keyboards_cs() {
+    pitch_and_reset(Section::Vco1, Boundary::Core);
+}
+
+#[test]
+fn vco2_core_with_buffer_and_cascode_matches_ngspice_at_the_keyboards_cs() {
+    pitch_and_reset(Section::Vco2, Boundary::Core);
+}
+
+fn pitch_and_reset(section: Section, boundary: Boundary) {
     let Some(ng) = plugin_kit_spice::for_test("VCO core against ngspice") else {
         return;
     };
-    let map = map(section);
-    let net = Net::new(section, Build::REFERENCE_2026_11_06).expect("net");
+    let map = map(section, boundary);
+    let net = Net::at(section, Build::REFERENCE_2026_11_06, boundary).expect("net");
+    let (pitch_ceiling, bottom_ceiling, top_ceiling, rise_ceiling) = match boundary {
+        Boundary::Reset => (
+            PITCH_CEILING_CENTS,
+            BOTTOM_CEILING_V,
+            TOP_CEILING_V,
+            RISE_CEILING_S,
+        ),
+        Boundary::Core => (
+            CORE_PITCH_CEILING_CENTS,
+            CORE_BOTTOM_CEILING_V,
+            CORE_TOP_CEILING_V,
+            CORE_RISE_CEILING_S,
+        ),
+    };
     let measured: Vec<Measured> = std::thread::scope(|s| {
         let handles: Vec<_> = pitches(section)
             .into_iter()
@@ -255,12 +304,12 @@ fn pitch_and_reset(section: Section) {
             m.rise * 1e6,
         );
         assert!(figures.iter().all(|v| v.is_finite()));
-        assert!(figures[0].abs() <= PITCH_CEILING_CENTS, "pitch by resets");
-        assert!(figures[1].abs() <= PITCH_CEILING_CENTS, "pitch by output");
-        assert!(figures[2].abs() <= BOTTOM_CEILING_V, "threshold");
-        assert!(figures[3].abs() <= TOP_CEILING_V, "top");
+        assert!(figures[0].abs() <= pitch_ceiling, "pitch by resets");
+        assert!(figures[1].abs() <= pitch_ceiling, "pitch by output");
+        assert!(figures[2].abs() <= bottom_ceiling, "threshold");
+        assert!(figures[3].abs() <= top_ceiling, "top");
         assert!(
-            (solve.rise - m.rise).abs() <= RISE_CEILING_S,
+            (solve.rise - m.rise).abs() <= rise_ceiling,
             "reset duration"
         );
         assert_eq!(solve.stats.capped, 0);
@@ -268,7 +317,7 @@ fn pitch_and_reset(section: Section) {
             *w = w.max(f.abs());
         }
     }
-    eprintln!("{}: worst {worst:?}", section.id());
+    eprintln!("{} at {boundary:?}: worst {worst:?}", section.id());
 }
 
 /// Harmonic `n`'s amplitude over one period [a, a + period] of a piecewise-linear waveform
@@ -349,24 +398,34 @@ const HARMONIC_CEILING_DB: f64 = 0.02;
 
 #[test]
 fn vco1_core_harmonics_match_ngspice() {
-    harmonics(Section::Vco1);
+    harmonics(Section::Vco1, Boundary::Reset);
 }
 
 #[test]
 fn vco2_core_harmonics_match_ngspice() {
-    harmonics(Section::Vco2);
+    harmonics(Section::Vco2, Boundary::Reset);
 }
 
-fn harmonics(section: Section) {
+#[test]
+fn vco1_core_with_buffer_and_cascode_harmonics_match_ngspice() {
+    harmonics(Section::Vco1, Boundary::Core);
+}
+
+#[test]
+fn vco2_core_with_buffer_and_cascode_harmonics_match_ngspice() {
+    harmonics(Section::Vco2, Boundary::Core);
+}
+
+fn harmonics(section: Section, boundary: Boundary) {
     let Some(ng) = plugin_kit_spice::for_test("VCO core harmonics against ngspice") else {
         return;
     };
-    let map = map(section);
+    let map = map(section, boundary);
     let rate = 48_000.0;
     let mut worst: f64 = 0.0;
     for hz in pitches(section) {
         let current = current_for(&map, hz);
-        let (plot, _) = reference(&ng, section, current, 1.0 / hz);
+        let (plot, _) = reference(&ng, section, boundary, current, 1.0 / hz);
         let t = plot.get("time").expect("time");
         let y = plot.get(&ramp(section)).expect("ramp");
         let c = falling(t, y, vco_prep::MID);
@@ -389,7 +448,7 @@ fn harmonics(section: Section) {
         eprintln!("{line}");
     }
     eprintln!(
-        "{}: harmonics 1 to 20 below 20 kHz within {worst:.4} dB",
+        "{} at {boundary:?}: harmonics 1 to 20 below 20 kHz within {worst:.4} dB",
         section.id()
     );
     assert!(worst <= HARMONIC_CEILING_DB);
@@ -402,7 +461,7 @@ const ALIAS_CEILING_DB: f64 = -130.0;
 
 #[test]
 fn band_limited_core_aliases_stay_below_the_ca72s() {
-    let map = map(Section::Vco1);
+    let map = map(Section::Vco1, Boundary::Reset);
     let rate = 48_000.0;
     let current = current_for(&map, 3954.0);
     let f = 1.0 / map.period(current);

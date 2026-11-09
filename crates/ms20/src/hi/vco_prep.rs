@@ -55,10 +55,54 @@ enum Element {
     },
     J {
         p: JfetP,
+        is: f64,
         d: usize,
         g: usize,
         s: usize,
     },
+}
+
+/// Where a core's network ends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Boundary {
+    /// The reset devices, the timing capacitor and its ESR, the current drawn from the ramp
+    /// (`vco_reset::parts`, as `w/rt-vco-hi` read it).
+    Reset,
+    /// As `Reset`, with the ramp's buffer (VCO 1's Q1 and R14, VCO 2's Q12 and R60) and the
+    /// cascode (R15 and Q5, R59 and Q8), the current drawn at the cascode's source where the
+    /// converter's collector connects. The buffer's AC-coupled load (C1 or C12 onwards) is left
+    /// out: it moves the buffer's current, not the ramp's charge.
+    Core,
+}
+
+/// The buffer's and the cascode's parts, by section: (buffer JFET, its source resistor to ground,
+/// the cascode's drain resistor, the cascode JFET).
+fn core_extra(section: Section) -> Result<[&'static str; 4], String> {
+    match section {
+        Section::Vco1 => Ok(["Q1", "R14", "R15", "Q5"]),
+        Section::Vco2 => Ok(["Q12", "R60", "R59", "Q8"]),
+        _ => Err("a core is VCO 1's or VCO 2's".into()),
+    }
+}
+
+/// The parts at [`Boundary::Core`].
+pub fn core_parts(section: Section, build: Build) -> Result<Vec<ms20_circuit::part::Part>, String> {
+    let all = circuit::section_with(
+        section,
+        &ms20_circuit::Panel::default(),
+        &ms20_circuit::Trims::REFERENCE_2026_11_06,
+        build,
+    )?;
+    let mut parts = vco_reset::parts(section, build)?;
+    for name in core_extra(section)? {
+        parts.push(
+            all.iter()
+                .find(|p| p.refdes == name)
+                .cloned()
+                .ok_or_else(|| format!("missing {} {name}", section.id()))?,
+        );
+    }
+    Ok(parts)
 }
 
 /// Tolerances of the offline solve (its convergence study varies them).
@@ -91,6 +135,12 @@ pub struct Net {
     /// The ramp's capacitor, F (the period's scale), and its free terminal (held at the start).
     timing_c: f64,
     hold: usize,
+    /// Where the ideal current is drawn.
+    sink: usize,
+    /// The network's boundary and section.
+    boundary: Boundary,
+    section: Section,
+    build: Build,
 }
 
 /// One accepted step's state, kept for the integration rule and the measures.
@@ -114,7 +164,25 @@ pub struct Stats {
 impl Net {
     /// The reset network of `section`'s core at `build`, as `vco_reset::parts` reads it.
     pub fn new(section: Section, build: Build) -> Result<Self, String> {
-        Self::with_parts(section, &vco_reset::parts(section, build)?)
+        let mut net = Self::with_parts(section, &vco_reset::parts(section, build)?)?;
+        net.build = build;
+        Ok(net)
+    }
+
+    /// The network at `boundary` ([`Boundary`]).
+    pub fn at(section: Section, build: Build, boundary: Boundary) -> Result<Self, String> {
+        match boundary {
+            Boundary::Reset => Self::new(section, build),
+            Boundary::Core => {
+                let mut net = Self::build(section, &core_parts(section, build)?, true)?;
+                (net.boundary, net.build) = (Boundary::Core, build);
+                Ok(net)
+            }
+        }
+    }
+
+    pub fn boundary(&self) -> Boundary {
+        self.boundary
     }
 
     /// The network of `parts` (a core's subtotal), its ramp node `section`'s.
@@ -144,6 +212,10 @@ impl Net {
             charges: 0,
             timing_c: 0.0,
             hold: 0,
+            sink: 0,
+            boundary: Boundary::Reset,
+            section,
+            build: Build::DRAWING,
         };
         for (rail, volts) in circuit::RAILS {
             net.names.push(rail.to_string());
@@ -158,7 +230,7 @@ impl Net {
             let n: Vec<usize> = p.nodes.iter().map(|s| net.node(s)).collect();
             match p.kind {
                 Kind::R(r) => net.r(n[0], n[1], r)?,
-                Kind::C(c) => {
+                Kind::C(c) | Kind::Ce(c) => {
                     if p.refdes == timing {
                         net.timing_c = c;
                         net.hold = if net.fixed[n[0]].is_none() {
@@ -253,6 +325,7 @@ impl Net {
                     }
                     net.elements.push(Element::J {
                         p: JfetP::new(&adapt::jfet(m)),
+                        is: m.is,
                         d,
                         g,
                         s,
@@ -267,6 +340,14 @@ impl Net {
             .iter()
             .position(|s| *s == format!("{}_ramp", section.id()))
             .ok_or("missing ramp node")?;
+        // The current is drawn where the converter connects: the cascode's source when the
+        // cascode is in the network, the ramp otherwise.
+        let source = format!("{}_sink_source", section.id());
+        net.sink = net
+            .names
+            .iter()
+            .position(|s| *s == source)
+            .unwrap_or(net.ramp);
         if net.timing_c <= 0.0 {
             return Err("missing timing capacitor".into());
         }
@@ -406,10 +487,17 @@ impl Net {
                     dq[ci][k] -= j[1];
                     ci += 1;
                 }
-                Element::J { p, d, g, s } => {
-                    let v = [x[g] - x[s], x[g] - x[d]];
+                Element::J { p, is, d, g, s } => {
+                    // The gate junctions limited as jfetload.c limits them (pnjlim), and the
+                    // currents linearised about the limited controls.
+                    let raw = [x[g] - x[s], x[g] - x[d]];
+                    let v = [lim(li, raw[0], vt, is), lim(li + 1, raw[1], vt, is)];
+                    li += 2;
                     let (mut o, mut j) = ([0.0; 5], [0.0; 10]);
                     p.eval(&v, &mut o, &mut j);
+                    for (k, row) in [(0usize, 0usize), (1, 2), (2, 4)] {
+                        o[k] += j[row] * (raw[0] - v[0]) + j[row + 1] * (raw[1] - v[1]);
+                    }
                     // id d to s, igs g to s, igd g to d.
                     for (val, gs, gd, from, to) in [
                         (o[0], j[0], j[1], d, s),
@@ -434,7 +522,7 @@ impl Net {
                 }
             }
         }
-        f[self.ramp] += sink;
+        f[self.sink] += sink;
         limited
     }
 
@@ -463,7 +551,7 @@ impl Net {
         self.elements
             .iter()
             .map(|e| match e {
-                Element::Q { .. } => 2,
+                Element::Q { .. } | Element::J { .. } => 2,
                 Element::D { .. } => 1,
                 _ => 0,
             })
@@ -609,6 +697,65 @@ impl<'a> Transient<'a> {
             q: t.q.clone(),
         });
         t.h = t.h_max * 1e-6;
+        Ok(t)
+    }
+
+    /// Starts from the node voltages `x0` (no operating point), at rest as far as the charges'
+    /// history goes. A few very short backward-Euler steps then settle what `x0` leaves
+    /// unbalanced (nodes without charge settle at once, the others through their own charges),
+    /// each taken as a fresh start so that the predictor never extrapolates across them.
+    pub fn from_state(
+        net: &'a Net,
+        sink: f64,
+        x0: Vec<f64>,
+        tol: Tolerance,
+    ) -> Result<Self, String> {
+        if !(sink.is_finite() && sink > 0.0 && sink <= 2e-3) {
+            return Err("core current must be finite, positive and at most 2 mA".into());
+        }
+        let n = net.nodes();
+        if x0.len() != n || x0.iter().any(|v| !v.is_finite()) {
+            return Err("invalid core start".into());
+        }
+        let mut t = Transient {
+            net,
+            sink,
+            tol,
+            h_max: tol.max_share * net.timing_c * 6.0 / sink,
+            hist: Vec::new(),
+            h: 0.0,
+            limits: vec![0.0; net.junctions()],
+            stats: Stats::default(),
+            f: vec![0.0; n],
+            jac: vec![vec![0.0; n]; n],
+            q: vec![0.0; net.charges],
+            dq: vec![vec![0.0; n]; net.charges],
+            cn: net.charge_nodes(),
+        };
+        let mut x = x0;
+        for (v, fixed) in x.iter_mut().zip(&net.fixed) {
+            if let Some(f) = fixed {
+                *v = *f;
+            }
+        }
+        let mut old = t.limits.clone();
+        net.eval(
+            &x, &mut old, true, sink, &mut t.f, &mut t.jac, &mut t.q, &mut t.dq,
+        );
+        t.limits = old;
+        t.hist.push(Point {
+            t: 0.0,
+            x,
+            q: t.q.clone(),
+        });
+        for k in 0..8 {
+            t.h = 1e-12 * f64::from(1u32 << k);
+            t.step()?;
+            let last = t.hist.pop().ok_or("no state")?;
+            t.hist.clear();
+            t.hist.push(last);
+        }
+        t.h = 1e-10;
         Ok(t)
     }
 
@@ -865,8 +1012,96 @@ pub const MID: f64 = 10.5;
 /// second (10 % and 90 % of its 6 V swing), V.
 pub const RISE: (f64, f64) = (8.1, 12.9);
 
+/// The start of a [`Boundary::Core`] network at `current`: the reset network's steady cycle where
+/// its ramp falls through 12.5 V, every node it shares taken from there; the buffer's source
+/// where its JFET's square law carries the source resistor's current, the cascode's source where
+/// its square law carries `current` (its gate on ground), its drain the drain resistor's drop
+/// below the ramp; each JFET's internal nodes at their terminals'.
+pub fn core_start(net: &Net, current: f64, tol: Tolerance) -> Result<Vec<f64>, String> {
+    let reset = Net::new(net.section, net.build)?;
+    let mut tr = Transient::new(&reset, current, 12.5, tol)?;
+    let limit = 64.0 * reset.timing_c * 8.0 / current + 1e-3;
+    let mut crossings = 0;
+    while tr.time() < limit {
+        let (_, v0, _, v1) = tr.step()?;
+        if v0 > 12.5 && v1 <= 12.5 {
+            crossings += 1;
+            if crossings == 3 {
+                break;
+            }
+        }
+    }
+    if crossings < 3 {
+        return Err("the reset network did not settle for the core's start".into());
+    }
+    let state = &tr.hist.last().ok_or("no state")?.x;
+    let mut x: Vec<f64> = net.fixed.iter().map(|v| v.unwrap_or(f64::NAN)).collect();
+    for (i, name) in net.names.iter().enumerate() {
+        if let Some(j) = reset.names.iter().position(|r| r == name) {
+            x[i] = state[j];
+        }
+    }
+    let id = net.section.id();
+    let parts = core_parts(net.section, net.build)?;
+    let [buffer, source_r, drain_r, cascode] = core_extra(net.section)?;
+    let part = |name: &str| {
+        parts
+            .iter()
+            .find(|p| p.refdes == name)
+            .ok_or_else(|| format!("missing {name}"))
+    };
+    let ohms = |name: &str| match part(name)?.kind {
+        Kind::R(r) => Ok(r),
+        _ => Err(format!("{name} is not a resistor")),
+    };
+    let card = |name: &str| -> Result<&md::Jfet, String> {
+        match part(name)?.kind {
+            Kind::J(model) => md::JFETS
+                .iter()
+                .copied()
+                .find(|m| m.name == model)
+                .ok_or_else(|| format!("missing JFET card {model}")),
+            _ => Err(format!("{name} is not a JFET")),
+        }
+    };
+    let node = |name: &str| {
+        net.names
+            .iter()
+            .position(|n| n == name)
+            .ok_or_else(|| format!("missing node {name}"))
+    };
+    let ramp = x[net.ramp];
+    // The buffer: beta R u^2 + u = V - VTO, u = V - VTO - source.
+    let (b, rs) = (card(buffer)?, ohms(source_r)?);
+    let br = b.beta * rs;
+    let u = (-1.0 + (1.0 + 4.0 * br * (ramp - b.vto)).sqrt()) / (2.0 * br);
+    let out = ramp - b.vto - u;
+    x[node(&format!("{id}_buffer"))?] = out;
+    // The cascode, its gate on ground.
+    let c = card(cascode)?;
+    let source = -(c.vto + (current / c.beta).sqrt());
+    let drain = ramp - ohms(drain_r)? * current;
+    x[node(&format!("{id}_sink_source"))?] = source;
+    x[node(&format!("{id}_sink_drain"))?] = drain;
+    for (inner, outer) in [
+        (format!("{buffer}:source"), out),
+        (format!("{buffer}:drain"), circuit::RAILS[2].1),
+        (format!("{cascode}:source"), source),
+        (format!("{cascode}:drain"), drain),
+    ] {
+        if let Ok(k) = node(&inner) {
+            x[k] = outer;
+        }
+    }
+    if let Some(k) = x.iter().position(|v| !v.is_finite()) {
+        return Err(format!("no start for node {}", net.names[k]));
+    }
+    Ok(x)
+}
+
 /// Runs the core at `current` until two successive periods agree within `settle` (relative),
-/// at most `max_cycles`, and measures its steady cycle.
+/// at most `max_cycles`, and measures its steady cycle. A [`Boundary::Core`] network starts from
+/// [`core_start`], the reset network from its operating point with the ramp held at 12.5 V.
 pub fn cycle(
     net: &Net,
     current: f64,
@@ -874,7 +1109,10 @@ pub fn cycle(
     settle: f64,
     max_cycles: usize,
 ) -> Result<Cycle, String> {
-    let mut tr = Transient::new(net, current, 12.5, tol)?;
+    let mut tr = match net.boundary {
+        Boundary::Reset => Transient::new(net, current, 12.5, tol)?,
+        Boundary::Core => Transient::from_state(net, current, core_start(net, current, tol)?, tol)?,
+    };
     let cross =
         |t0: f64, v0: f64, t1: f64, v1: f64, level: f64| t0 + (t1 - t0) * (v0 - level) / (v0 - v1);
     let mut mids: Vec<f64> = Vec::new();

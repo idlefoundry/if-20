@@ -1,5 +1,5 @@
 //! Prints the offline reset solve's steady cycle at given currents (A).
-use ms20::hi::vco_prep::{Net, Tolerance, cycle};
+use ms20::hi::vco_prep::{Boundary, Net, Tolerance, cycle};
 use ms20_circuit::{circuit::Build, part::Section};
 
 fn main() -> Result<(), String> {
@@ -10,6 +10,8 @@ fn main() -> Result<(), String> {
     };
     let net = if std::env::var_os("MS20_NO_DEVICE_CHARGES").is_some() {
         Net::without_device_charges(section, Build::REFERENCE_2026_11_06)?
+    } else if std::env::var("MS20_BOUNDARY").is_ok_and(|v| v == "core") {
+        Net::at(section, Build::REFERENCE_2026_11_06, Boundary::Core)?
     } else {
         Net::new(section, Build::REFERENCE_2026_11_06)?
     };
