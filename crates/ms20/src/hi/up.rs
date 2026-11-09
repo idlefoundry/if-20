@@ -70,9 +70,28 @@ impl Up2 {
         (self.even.len() + self.odd.len() - 1) as f64 / 4.0
     }
 
+    /// The inputs its history holds.
+    pub fn len(&self) -> usize {
+        self.x.len() / 2
+    }
+
+    /// Whether its history holds none (never: it holds its filter's length).
+    pub fn is_empty(&self) -> bool {
+        self.x.is_empty()
+    }
+
     /// Its history filled with `v` (a voice at rest).
     pub fn fill(&mut self, v: f64) {
         self.x.fill(v);
+    }
+
+    /// One input sample into its history without an output (to load it with inputs it has not
+    /// interpolated).
+    pub fn load(&mut self, v: f64) {
+        let len = self.x.len() / 2;
+        self.at = (self.at + 1) % len;
+        self.x[self.at] = v;
+        self.x[self.at + len] = v;
     }
 
     /// One input sample in, two output samples out.

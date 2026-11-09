@@ -7,7 +7,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 if [ "$#" -lt 1 ] || [ "$#" -gt 3 ]; then
-    echo 'usage: bench_filter_hi2.sh PERIOD.txt [SECONDS, at least 2] [FACTOR: 2, 4 or 8]' >&2
+    echo 'usage: bench_filter_hi2.sh PERIOD.txt [SECONDS, at least 2] [FACTOR: 2, 4, 8 or hi]' >&2
     exit 1
 fi
 export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$HOME/.cache/ms20-target-rt-filter-hi-2}

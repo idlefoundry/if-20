@@ -652,3 +652,89 @@ trapezoidal step, and it iterates more (1.65 against 1.16 a solve at the default
 **So, as D112 orders,** HI's filters run at twice the rate with the trapezoidal rule and its
 measured distances (the 2x row above; their figures in `rt-filter-hi-2/study/rate2-tests.log`
 and `best-rate2-tests.log`), and the four-times model stays as the higher quality.
+
+## HI REV 1: the quality setting (rt-filter-hi-mode)
+
+The filter path at each quality (`Path::with_quality`; D113), paced at 256 frames and 48 kHz under
+the exclusive timing lock by `scripts/realtime/bench_filter_hi2.sh PERIOD 2 FACTOR`: five 2 s runs
+a case, 50 ms untimed first, the resampling included. On-CPU time a sample (schedstat), the
+median of five with the range; the worst block is wall time against the 5.33 ms period, whose
+34 % is 1.81 ms. Evidence in [rt-filter-hi-mode](rt-filter-hi-mode).
+
+| Case | HI (twice) | Worst block | Higher quality (four times) | Worst block |
+|---|---:|---:|---:|---:|
+| Default panel | 2.34 (2.29 to 2.44) us | 0.78 to 0.87 ms; one 1.69 ms (32 %) | 5.45 (5.35 to 5.48) us | 1.66 to 2.05 ms |
+| LP 7 PEAK 7 | 2.94 (2.84 to 3.04) us | 0.90 to 1.02 ms (19 %) | 6.27 (6.18 to 6.40) us | 1.84 to 2.27 ms |
+| Both PEAKs and CUTOFFs 10, drive 2 | 5.32 (5.28 to 5.51) us | **2.59 to 2.77 ms (49 to 52 %)** | 4.77 (4.55 to 5.06) us | 1.44 to 1.65 ms; one 3.70 |
+
+HI ran 21:44 to 21:45 at load 3.2 to 2.2 (`cost-2.csv`, `cost-2.load`); the higher quality 21:28
+to 21:29 at load 3.5 to 2.3 (`cost-4-quiet.csv`; a repeat at load 16 to 20 is not used). No solve
+reached its cap in any run.
+
+**HI misses the block limit at its costliest settings by 0.8 to 1.0 ms.** Its default and LP 7
+PEAK 7 blocks are within it. With both PEAKs and CUTOFFs at 10 the filters oscillate near 25 kHz
+at 96 kHz, 3.8 steps a period, where no start predicts the next step well. Newton takes 3.25
+iterations a solve, against 1.17 at four times, so this setting costs more at twice the rate than
+at four. The worst blocks fall in the first 0.25 s after the filters start, where the oscillation
+builds up: up to 9,200 iterations a block (6 a solve), against 4,800 once it is steady.
+At twice the rate these settings first capped 80 solves a run. A bounded retry now drops a start
+not converged in four iterations once for the last solution (`rev1::RETRY`); it removes every
+cap; at four times it retries 524 of 600,000 solves at these settings, which then take 1.173
+iterations a solve against 1.160 without it. Measured
+without success at twice the rate, the iterations a solve staying 3.2 to 3.4:
+- the period start read whole periods back, by an 8-point interpolation, or as the step one
+  period back added to the last solution;
+- the update limit at 0.2 V (which capped 3,452 solves) and 0.4 V;
+- the diodes' current guess, their current limit, and both together (34 capped solves).
+
+What would meet it, unmeasured as a mode: HI running these settings at four times, where they
+cost less (1.44 to 1.65 ms); or a larger block budget for the filters. Both are the lead's to
+choose.
+
+## HI REV 1: the rate chosen from the settings (rt-filter-hi-mode, D115)
+
+**The threshold, measured** (`scripts/realtime/study_filter_switch.sh threshold`, under the
+exclusive lock at load 1.0 to 2.0, `rt-filter-hi-mode/switch/threshold*.csv`). For CUTOFF sweeps at
+PEAK 10, each setting settles 50 ms and runs 1 s in 256-frame blocks back to back, at twice and
+at four times; the iterations a solve, the most in one block, and the worst block's wall time,
+against each filter's predicted pair (`rev1::pairs`). Near the top, both filters at the CUTOFF
+under drive 2, then the high-pass alone under drive 1:
+
+| CUTOFF | High-pass pair | Both: twice | Both: four times | High-pass alone: twice | High-pass alone: four times |
+|---|---:|---|---|---|---|
+| 9.0 | 16.9 kHz | 3.67 a solve, 2.13 ms | 3.55, 3.14 ms | 2.90, 1.35 ms | 2.47, 2.13 ms |
+| 9.5 | 24.2 kHz | 1.35, 0.72 ms | 2.37, 2.26 ms | 1.18, 0.55 ms | 2.11, 2.15 ms |
+| 9.6 | 26.0 kHz | 7.64, 3.96 ms | 2.41, 2.83 ms | 5.69, 2.98 ms | 2.00, 1.87 ms |
+| 9.7 | 27.8 kHz | 6.67, 2.84 ms | 4.60, 4.08 ms | 5.22, 2.52 ms | 3.13, 3.14 ms |
+| 9.8 | 29.6 kHz | 5.74, 2.50 ms | 4.36, 3.88 ms | 4.00, 1.73 ms | 2.03, 2.34 ms |
+| 9.9 | 31.6 kHz | 2.86, 2.07 ms | 2.00, 3.48 ms | 2.27, 1.61 ms | 1.38, 2.06 ms |
+| 9.92 | 32.0 kHz | 2.93, 2.56 ms | **1.17, 1.26 ms** | 2.36, 1.91 ms | **1.16, 1.06 ms** |
+| 10 | 33.6 kHz | 3.43, 2.29 ms | **1.17, 1.12 ms** | 2.48, 1.69 ms | **1.16, 1.09 ms** |
+
+Four times turns cheap exactly where the high-pass's pair reaches 32 kHz: there the model's
+oscillation locks to four steps a period (48 kHz) and the period start predicts it. Below, four
+times costs more than twice almost everywhere. The low-pass alone never gains: at its pair of
+34.7 and 35.9 kHz (CUTOFF 9.9 and 10) four times iterates as often a block as twice, with twice
+the steps (1.55 against 1.44 ms). So HI changes rate on the high-pass's pair alone: up at
+32.2 kHz, down below 31.9 kHz (the band between the last measured pair where four times is
+costly and the first where it is cheap), at least 10 ms apart. At PEAK 7 no filter's cost
+depends on the rate this way (`threshold-peak7.csv`: twice at most 1.03 ms, four times at most
+1.90 ms), and its pair stays below the threshold up to CUTOFF 10 (28.7 kHz).
+
+**Where no rate meets the limit.** At PEAK 10 between CUTOFF 9.6 and 9.9 (the high-pass's pair
+26 to 31.6 kHz), the model oscillates at five or six steps a period at four times, two or three
+at twice, and Newton takes 2 to 7.6 iterations a solve at either rate. The worst blocks are 1.6
+to 4.1 ms; eight times is worse still (2.4 to 3.4 iterations, 3.7 to 6.2 ms), and without the
+period start both rates take 4 to 7 iterations. This is the cause found, not cured; no rate change
+helps there. A sweep through the threshold at PEAK 10 passes it.
+
+**The paced bench with HI's path** (`bench_filter_hi2.sh PERIOD 2 hi`, with the switch sweeps
+at PEAK 7 and PEAK 10 added as cases) has not run. Its first queue for the exclusive lock
+(2026-11-08 23:19 to 01:15) ended when the owner gave another project's real-time measurements
+priority. Then it waited two hours twice on 2026-11-09, 04:39 to 06:39 and 10:08 to 12:08, without
+the lock ever coming free. Other projects held it shared without a gap: mc79's reference batch,
+the 808 plug-in's audition renders (four ngspice jobs on two-hour timeouts), and another ms20
+worker's tests. Two other exclusive waiters were starved with it. The mc79 session stopped its
+batch for a window at 08:40, but the other holders kept the lock. Until it runs, HI's cost is the
+threshold study above (under the lock at load 1 to 2) and the figures of the fixed rates: at
+twice where HI runs at twice, at four times where it runs at four.

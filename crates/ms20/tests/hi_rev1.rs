@@ -1,13 +1,17 @@
 //! The REV 1 filters and VCA at HI (`ms20::hi::rev1`) against ngspice 47 on the lab's own bench
 //! (`docs/realtime/fidelity.md`, "HI: the REV 1 filters from their own equations"). Each figure
 //! is held by a ceiling a little above it, so a regression fails; every solve must converge.
+//! The four-times model (the higher quality) and HI at twice the rate each have their own.
 mod common;
 
 use common::*;
-use ms20::hi::rev1::{Controls, Rev1};
+use ms20::hi::rev1::{Controls, Quality, Rev1};
 use ms20_circuit::Panel;
 
 const NATIVE: f64 = 192_000.0;
+
+/// HI's rate on a 48 kHz host.
+const HI: f64 = 48_000.0 * Quality::Hi.factor() as f64;
 
 /// The native rate, overridable for studies (`MS20_HI_NATIVE`).
 fn native() -> f64 {
@@ -25,11 +29,15 @@ fn panel(hp: (f64, f64), lp: (f64, f64), volume: f64) -> Panel {
     p
 }
 
-/// The model driven by the period times `scale` at the native rate to `stop`, rows of
+/// The model driven by the period times `scale` at `rate` to `stop`, rows of
 /// `[t, mixed, lp_out, signal_output]` from `stop - 0.2 s`.
-fn model_drive(panel: &Panel, scale: f64, stop: f64) -> (Vec<[f64; 4]>, ms20::hi::rev1::Counters) {
+fn model_drive(
+    panel: &Panel,
+    scale: f64,
+    stop: f64,
+    rate: f64,
+) -> (Vec<[f64; 4]>, ms20::hi::rev1::Counters) {
     let k = knots();
-    let rate = native();
     let mut m = Rev1::with_options(
         rate,
         panel,
@@ -116,14 +124,45 @@ const CASES: [Case; 5] = [
     },
 ];
 
+/// HI's: the same cases at twice the rate. Its harness figure for the drive is the
+/// resampling's from 96 kHz.
+const HI_CASES: [Case; 5] = [
+    Case {
+        ceilings: Some(([0.09, 0.26, 0.29], [1.5e-4, 0.17, 0.2])),
+        ..CASES[0]
+    },
+    Case {
+        ceilings: Some(([0.09, 0.24, 0.28], [1.5e-4, 0.15, 0.195])),
+        ..CASES[1]
+    },
+    Case {
+        ceilings: Some(([0.09, 0.17, 0.195], [1.5e-4, 0.085, 0.11])),
+        ..CASES[2]
+    },
+    Case {
+        first: [0.003, 0.005],
+        ..CASES[3]
+    },
+    Case { ..CASES[4] },
+];
+
 #[test]
 fn harmonics_at_the_takes_drive_match_ngspice() {
+    harmonics_match(native(), &CASES);
+}
+
+#[test]
+fn hi_harmonics_at_the_takes_drive_match_ngspice() {
+    harmonics_match(HI, &HI_CASES);
+}
+
+fn harmonics_match(rate: f64, cases: &[Case]) {
     let Some(ng) = ngspice() else { return };
     let k = knots();
     let stop = 0.45;
     let mut failures = Vec::new();
     std::thread::scope(|s| {
-        let handles: Vec<_> = CASES
+        let handles: Vec<_> = cases
             .iter()
             .map(|c| {
                 let (ng, k) = (&ng, &k);
@@ -141,24 +180,23 @@ fn harmonics_at_the_takes_drive_match_ngspice() {
                         "tran 1u 0.45 0.25 1u",
                         ["time", "v(mixed)", "v(lp_out)", "v(signal_output)"],
                     );
-                    let (rows, n) = model_drive(&p, c.scale, stop);
+                    let (rows, n) = model_drive(&p, c.scale, stop, rate);
                     (reference, rows, n)
                 })
             })
             .collect();
-        for (c, h) in CASES.iter().zip(handles) {
+        for (c, h) in cases.iter().zip(handles) {
             let (reference, rows, n) = h.join().expect("case");
             assert_eq!(n.capped, 0, "{}: capped solves {n:?}", c.name);
             let a = resample(&rows, stop - 0.2).expect("model window");
             let b = resample(&reference, stop - 0.2).expect("ngspice window");
             let mut line = format!(
-                "{}: iterations {:.3} a solve, most {};",
+                "{rate} Hz, {}: iterations {:.3} a solve, most {};",
                 c.name,
                 n.iterations as f64 / n.steps as f64,
                 n.most
             );
             // The model's own samples over the same 0.2 s, without resampling.
-            let rate = native();
             let own: Vec<&[f64; 4]> = rows
                 .iter()
                 .filter(|r| r[0] > stop - 0.2 + 0.5 / rate && r[0] <= stop + 0.5 / rate)
@@ -220,12 +258,34 @@ fn pitch(rows: &[(f64, f64)]) -> f64 {
 /// 10 us kick at 1 ms; its pitch over 0.4 to 0.5 s against ngspice's, in cents.
 #[test]
 fn self_oscillation_pitch_matches_ngspice() {
+    // Ceilings a little above the figures found: marks 2 to 6 within 0.31 cent and 0.01 dB; at
+    // mark 8 the oscillation's clipped harmonics (17 kHz and up) are warped past the
+    // prewarping, and its pitch is 7.4 cents sharp low-pass, 5.5 high-pass.
+    self_oscillation(native(), |hp, m| match (hp, m > 0.7) {
+        (_, false) => (0.4, 0.012),
+        (false, true) => (8.0, 0.17),
+        (true, true) => (6.0, 0.15),
+    });
+}
+
+#[test]
+fn hi_self_oscillation_pitch_matches_ngspice() {
+    // HI's: marks 2 to 6 within 0.92 cent and 0.009 dB; mark 8 25.3 cents sharp low-pass and
+    // 18.2 high-pass, 0.22 and 0.25 dB.
+    self_oscillation(HI, |hp, m| match (hp, m > 0.7) {
+        (_, false) => (1.0, 0.012),
+        (false, true) => (27.0, 0.24),
+        (true, true) => (20.0, 0.27),
+    });
+}
+
+/// Ceilings (cents, dB) by (high-pass, mark).
+fn self_oscillation(rate: f64, ceiling: fn(bool, f64) -> (f64, f64)) {
     let Some(ng) = ngspice() else { return };
     let cases: Vec<(bool, f64)> = [false, true]
         .into_iter()
         .flat_map(|hp| [0.2, 0.4, 0.6, 0.8].map(|m| (hp, m)))
         .collect();
-    let rate = native();
     let results: Vec<(bool, f64, f64, f64, f64)> = std::thread::scope(|s| {
         let handles: Vec<_> = cases
             .iter()
@@ -288,18 +348,11 @@ fn self_oscillation_pitch_matches_ngspice() {
     for (hp, m, fm, fg, ddb) in results {
         let cents = 1200.0 * (fm / fg).log2();
         eprintln!(
-            "| {} | {:.0} | {fg:.3} | {cents:+.3} | {ddb:+.3} |",
+            "| {rate} | {} | {:.0} | {fg:.3} | {cents:+.3} | {ddb:+.3} |",
             if hp { "HP" } else { "LP" },
             m * 10.0
         );
-        // Ceilings a little above the figures found: marks 2 to 6 within 0.31 cent and
-        // 0.01 dB; at mark 8 the oscillation's clipped harmonics (17 kHz and up) are warped
-        // past the prewarping, and its pitch is 7.4 cents sharp low-pass, 5.5 high-pass.
-        let (cmax, dmax) = match (hp, m > 0.7) {
-            (_, false) => (0.4, 0.012),
-            (false, true) => (8.0, 0.17),
-            (true, true) => (6.0, 0.15),
-        };
+        let (cmax, dmax) = ceiling(hp, m);
         if cents.abs() > cmax || ddb.abs() > dmax {
             failures.push(format!("{hp} {m}: {cents} cents, {ddb} dB"));
         }
@@ -312,7 +365,24 @@ fn self_oscillation_pitch_matches_ngspice() {
 /// difference's level relative to the window's.
 #[test]
 fn a_cutoff_sweep_follows_ngspice() {
-    let Some(ng) = ngspice() else { return };
+    // Found 0.0442 dB and -23.6 dB.
+    if let Some((level, diff)) = sweep(native()) {
+        assert!(level < 0.05 && diff < -22.0, "{level} {diff}");
+    }
+}
+
+#[test]
+fn hi_cutoff_sweep_follows_ngspice() {
+    // Found 0.0393 dB and -16.7 dB.
+    if let Some((level, diff)) = sweep(HI) {
+        assert!(level < 0.042 && diff < -16.0, "{level} {diff}");
+    }
+}
+
+/// The largest window level's difference, dB, and the difference's largest level under its
+/// window, dB.
+fn sweep(rate: f64) -> Option<(f64, f64)> {
+    let ng = ngspice()?;
     let k = knots();
     let mut p = panel((0.0, 0.0), (0.3, 0.7), 1.0);
     p.low_pass.eg_depth = 1.0;
@@ -330,7 +400,6 @@ fn a_cutoff_sweep_follows_ngspice() {
         "tran 1u 0.36 0.04 1u",
         ["time", "v(lp_out)", "v(signal_output)"],
     );
-    let rate = native();
     let mut m = Rev1::with_options(rate, &p, Controls::default(), drive(&k, 0.0), options())
         .expect("model");
     // Each output at the time it stands for (a look-ahead discretisation lags the input).
@@ -403,8 +472,7 @@ fn a_cutoff_sweep_follows_ngspice() {
         }
     }
     eprintln!(
-        "cutoff sweep: window levels within {level:.4} dB; difference at most {diff:.1} dB under the window"
+        "cutoff sweep at {rate} Hz: window levels within {level:.4} dB; difference at most {diff:.1} dB under the window"
     );
-    // Found 0.0442 dB and -23.6 dB.
-    assert!(level < 0.05 && diff < -22.0, "{level} {diff}");
+    Some((level, diff))
 }

@@ -23,6 +23,21 @@ if [ -f "$repo/preview/rt-filter-hi-2/record.json" ]; then
     install -m 644 "$repo/preview/rt-filter-hi-2/$file" "$output/rt-filter-hi-2/$file"
   done
 fi
+if [ -f "$repo/preview/rt-filter-hi-mode/record.json" ]; then
+  install -d -m 755 "$output/rt-filter-hi-mode"
+  install -m 644 "$repo/preview/listening/rt-filter-hi-mode.html" "$output/rt-filter-hi-mode.html"
+  for case in lp7-peak7 eg2-sweep lp6-peak10; do
+    for label in ngspice higher hi; do
+      install -m 644 "$repo/preview/rt-filter-hi-mode/$case-$label.wav" "$output/rt-filter-hi-mode/$case-$label.wav"
+    done
+  done
+  for case in switch-peak7 switch-peak10; do
+    for label in ngspice hi twice four; do
+      install -m 644 "$repo/preview/rt-filter-hi-mode/$case-$label.wav" "$output/rt-filter-hi-mode/$case-$label.wav"
+    done
+  done
+  install -m 644 "$repo/preview/rt-filter-hi-mode/record.json" "$output/rt-filter-hi-mode/record.json"
+fi
 for pair in 'diagnostic-raw.wav:raw.wav' 'diagnostic-listen.wav:listening-original.wav' 'diagnostic.json:diagnostic.json'; do
   install -m 644 "$repo/preview/diagnostic-single-vco/${pair%%:*}" "$output/diagnostic/${pair#*:}"
 done

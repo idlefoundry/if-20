@@ -3,6 +3,116 @@
 Each section states its boundary and acceptance status; a partial circuit test does not
 certify a complete voice.
 
+## HI: the REV 1 filters choose their rate, 2026-11-08 (rt-filter-hi-mode, D115)
+
+**HI runs at twice the host's rate, and at four times where the high-pass's least damped pole
+pair reaches 32.2 kHz** (back to twice below 31.9 kHz, at least 10 ms apart; `Path::switching`,
+`SWITCH_UP`, `SWITCH_DOWN`). The pair is predicted at control rate: `Rev1::predicted_pairs`
+interpolates each filter's pair (`rev1::pairs`, the circuit linearised at its operating point)
+from a table of 25 control voltages built with the panel, over what EG2 (0 to 10 V) and the other
+modulation (-10 to 10 V) can reach. The threshold is measured (cost.md): only there does four
+times take fewer iterations a block; the low-pass alone never gains from it. Where HI runs at
+twice its distances are the section below's; where it runs at four times they are the four-times
+model's (rt-filter-hi-2). At the default panel and LP 7 PEAK 7 it runs at twice.
+
+**The change carries the state exactly.** The model holds both rates' reduced equations; a change
+maps each capacitor's and each junction charge's voltage and current to the new step's companions
+(`Rev1::switch_rate`, as a new prewarping does). The path keeps the model's time the same at
+either rate: at four times an inner interpolator and decimator pair, each delayed 21 whole samples
+at twice the rate; at twice the model reads its input and its output that many samples back from
+rings. Going up, the inner interpolator is loaded from the ring and the model takes the half step
+the four-times path would have; the output is read from the ring until the inner decimator holds
+only four-times outputs. HI's latency is 63 host samples at either rate.
+
+Measured by `tests/hi_switch.rs` against HI held at each rate (`Path::force`; the fixed
+four-times path sits a quarter of a host sample apart):
+
+| Check | Found | Ceiling | Test |
+|---|---:|---:|---|
+| Forced changes every 30 ms at LP 7 PEAK 7, the takes' drive: HI against HI held at the new rate, 10 to 30 ms after | -99.2 dB | -95 dB | `hi_rate_change_carries_the_state_without_a_step` |
+| The same: largest second difference within 1 ms after a change over that in the 10 ms before, beyond the held path's | 0.0043 | 0.01 | the same |
+| The high-pass (CUTOFF 9.5, EG depth 3) swept by EG2 0 to 4 V and back over 1 s at PEAK 7: one change up, one down, at the predicted pair | 32.21, 31.89 kHz | the thresholds | `hi_rate_follows_the_high_pass_pair_through_a_sweep` |
+| The same: HI against HI held at the new rate | -74.9 dB | -70 dB, no jump over the held path's | the same |
+| The PEAK 7 sweep against ngspice, 10 ms window levels in the band (each decimated to 48 kHz) | 0.95 dB (held at twice 0.95, at four times 0.68) | 1.0 dB | `hi_rate_change_sweep_follows_ngspice` |
+
+**A recorded shortfall at PEAK 10.** Swept the same way at PEAK 10, the high-pass oscillates
+above the band (33 kHz in ngspice). The model's oscillation locks to its step at either rate, and
+the two rates' oscillations hold different means inside the filter: 1.331 V against 1.394 V at
+the high-pass's gain stage. A change of rate moves that mean at once, and the coupling capacitors
+take tens of milliseconds to remove it. Each change leaves a thump peaking at 0.18 V at SIGNAL OUT
+(ceiling 0.19 V), and the output's second difference jumps 4.1 and 10.1 times its level before
+(ceiling 11). HI held at twice reaches 0.20 V over the same span by itself, as its own oscillation
+re-locks while the cutoff moves, and held at four times 0.062 V. ngspice's 10 ms windows stay
+under 0.045 V. No rate follows ngspice here: the window levels are 34.4 dB from ngspice's (HI;
+ceiling 35), 32.9 held at twice and 20.4 at four times. The figures are in
+`rt-filter-hi-mode/switch/tests.log`.
+
+The [listening page](https://[tailnet-host-redacted]:8443/rt-filter-hi-mode.html#switch)
+has both sweeps, ngspice beside HI changing rate and HI held at each rate.
+
+## HI: the REV 1 filters' quality setting, 2026-11-08 (rt-filter-hi-mode, D113)
+
+**The filter path takes a quality, as the CA-72's modes do** (`rev1::Quality`,
+`Path::with_quality`): `Quality::Hi`, the default, runs the model at twice the host's rate (96 kHz
+on a 48 kHz host), and `Quality::Higher` at four times, the model of the section below with every
+figure there unchanged. Both use the trapezoidal rule and the period-back start
+(`Options::DEFAULT`). The four-times tests are unchanged; HI's run the same benches at 96 kHz with
+their own ceilings, a little above each figure (`hi_` before each name in `tests/hi_rev1.rs` and
+`tests/hi_rev1_ac.rs`; `the_quality_sets_the_rate` holds the rates). Every figure is from
+`rt-filter-hi-mode/tests.log` and equals the rt-filter-disc study's 2x row to the digits given. HI
+misses the four-times model's figures by the trapezoidal rule's warping at 96 kHz: it is a
+recorded shortfall, the price of its cost (D113).
+
+**Harmonics 1 to 20 at the takes' drive** (`hi_harmonics_at_the_takes_drive_match_ngspice`),
+largest difference, dB; the harness resamples the model's 96 kHz samples, its floor the drive's
+0.084 dB (own samples 1.3e-4, ceiling 1.5e-4):
+
+| Case | LP OUT own samples | SIGNAL OUT own samples | LP OUT harness | SIGNAL OUT harness | Ceilings (own; harness) |
+|---|---:|---:|---:|---:|---|
+| Default panel, drive 1 | 0.165 | 0.196 | 0.249 | 0.280 | 0.17, 0.2; 0.26, 0.29 |
+| HP 0, LP 7 PEAK 7, drive 1 | 0.146 | 0.190 | 0.230 | 0.273 | 0.15, 0.195; 0.24, 0.28 |
+| HP 3 PEAK 7, LP 6 PEAK 7, drive 2 | 0.079 | 0.104 | 0.163 | 0.188 | 0.085, 0.11; 0.17, 0.195 |
+
+At LP 5 PEAK 10, drive 2, the first harmonic is within 0.0022 dB at LP OUT and 0.0042 dB at
+SIGNAL OUT (ceilings 0.003 and 0.005). With both CUTOFFs and PEAKs at 10 only the solves are
+held, as at four times.
+
+**Resonance at every mark** (`hi_resonance_at_every_cutoff_and_peak_mark_matches_ngspice`), on
+the same terms as below. Every feature at marks 0 to 8 is within 0.52 cent and 0.005 dB of
+ngspice's (ceilings 0.6 cent and 0.007 dB), except at mark 8 PEAK 10, prewarped at its
+oscillation: the low-pass's corner is -14.3 cents and the high-pass's peak -7.0 (ceiling 16).
+Where they differ from the four-times model's, model minus ngspice in cents:
+
+| Filter | Mark 6 PEAK 10 | Mark 8 PEAK 0 | Mark 8 PEAK 7 | Mark 8 PEAK 10 |
+|---|---:|---:|---:|---:|
+| HP | -0.239 | -0.016 | +0.273 | -6.954 |
+| LP | -0.519 | -0.006 | +0.384 | -14.297 |
+
+The band's largest difference (20 Hz to 20 kHz, within 20 dB of the largest level) lies near
+20 kHz, where the warping at 96 kHz is four times that at 192: up to 0.72 dB high-pass (ceiling
+0.75; 0.47 at marks 0 to 6), 2.86 dB low-pass at mark 8 (ceiling 3.0; 0.13 at marks 0 to 6), and
+2.11 dB at mark 10 (ceiling 2.2). The model's own linearisation agrees with a stepped 10 uV sine
+to 3.7e-5 at 96 kHz (`hi_small_signal_matches_a_small_sine`).
+
+**Self-oscillation** (`hi_self_oscillation_pitch_matches_ngspice`), model minus ngspice:
+
+| Filter | Mark 2 | Mark 4 | Mark 6 | Mark 8 |
+|---|---|---|---|---|
+| LP | -0.139 cent, +0.009 dB | +0.012, +0.009 | +0.918, +0.009 | +25.255, +0.219 |
+| HP | -0.017, +0.005 | +0.028, +0.006 | +0.701, +0.006 | +18.171, +0.247 |
+
+Ceilings: 1 cent and 0.012 dB at marks 2 to 6; 27 cents and 0.24 dB low-pass at mark 8, 20 cents
+and 0.27 dB high-pass.
+
+**The VCA's law** (`hi_vca_law_matches_ngspice`): within 9.7e-5 dB from 0.5 to 10 V (ceiling
+1.2e-4). **Controls moving** (`hi_cutoff_sweep_follows_ngspice`): each 10 ms window's level within
+0.0393 dB of ngspice's (ceiling 0.042), the waveforms' difference at least 16.7 dB under the
+window (ceiling 16).
+
+The [listening page](https://[tailnet-host-redacted]:8443/rt-filter-hi-mode.html) puts
+ngspice, the four-times model and HI side by side; its cost is in
+[cost.md](cost.md#hi-rev-1-the-quality-setting-rt-filter-hi-mode).
+
 ## HI: the REV 1 filters from their own equations, 2026-11-08 (rt-filter-hi-2)
 
 **A HI candidate: its fidelity is held below by named tests; it misses its CPU slice

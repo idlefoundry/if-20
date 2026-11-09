@@ -1,0 +1,48 @@
+ 08:51:34 up 20 days, 12:58, 10 users,  load average: 5.01, 4.57, 4.48
+     Running unittests src/lib.rs (/home/idlewile/.cache/ms20-target-rt-filter-hi-mode/debug/deps/ms20-3a87616dd5d170de)
+test hi::eg2::tests::contour_rate_and_step_inputs_fail_closed ... ok
+test hi::eg2::tests::every_algebraic_iteration_cap_is_counted_and_fails ... ok
+test hi::eg2_events::tests::roots_fail_closed_at_their_cap_and_without_a_bracket ... ok
+test hi::eg2_hybrid::tests::bracketed_roots_and_charge_curve_match_their_equations ... ok
+test hi::lin::tests::reduction_matches_the_node_equations ... ok
+test hi::expm::tests::exponential_and_phis_match_closed_forms ... ok
+test hi::eg2_hybrid::tests::bracket_and_prepare_caps_are_counted_and_fatal ... ok
+test hi::rev1::tests::pair_matches_two_kit_diodes ... ok
+test hi::eg2::tests::eliminated_current_derivative_matches_central_differences ... ok
+test hi::rev1::tests::open_emitter_is_the_transistor_with_no_emitter_current ... ok
+test hi::eg2_logic::tests::event_circuit_rest_is_finite_and_its_cap_guard_fails_closed ... ok
+test hi::eg2::tests::contour_events_discard_the_unused_prediction_without_a_delay ... ok
+test hi::filter::tests::selected_device_jacobians_match_central_differences ... ok
+test hi::eg2::tests::constant_gate_contour_interpolation_matches_fine_timing_steps ... ok
+test hi::filter::tests::bad_filter_inputs_fail_closed ... ok
+test hi::rev1::tests::analytic_jacobians_match_central_differences ... ok
+test hi::eg2_events::tests::time_maps_match_their_flow ... ok
+test hi::up::tests::the_interpolator ... ok
+test hi::filter::tests::high_cutoff_peak_ten_is_rejected_at_the_solver_cap ... ok
+test hi::rev1::tests::the_quality_sets_the_rate ... ok
+test hi::eg2_events::tests::prepared_thresholds_hold_their_derived_values ... ok
+test hi::rev1::tests::op_amp_inputs_stay_within_their_linear_range ... ok
+test hi::rev1::tests::newton_tolerance_changes_nothing_measurable ... ok
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.61s
+     Running tests/adapt.rs (/home/idlewile/.cache/ms20-target-rt-filter-hi-mode/debug/deps/adapt-a6639df4b47db5d7)
+test eg2_operating_point_matches_ngspice has been running for over 60 seconds
+test rev1_filters_operating_point_matches_ngspice has been running for over 60 seconds
+test rev2_filters_operating_point_matches_ngspice has been running for over 60 seconds
+test rev2_filters_operating_point_matches_ngspice ... ok
+test eg2_operating_point_matches_ngspice ... ok
+test rev1_filters_operating_point_matches_ngspice ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3291.49s
+     Running tests/eg2_boundary.rs (/home/idlewile/.cache/ms20-target-rt-filter-hi-mode/debug/deps/eg2_boundary-4c93a9425d1d5fd5)
+test timing_comparison_rejects_nan_short_missing_and_coarse_reference ... ok
+test timing_comparison_fails_on_a_missing_tool ... ok
+test diagnostic_b_contour_rate_timing_with_ngspice_gate_voltages ... ok
+test diagnostic_b_timing_network_with_ngspice_gate_voltages has been running for over 60 seconds
+test diagnostic_b_timing_network_with_ngspice_gate_voltages ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 591.64s
+     Running tests/eg2_events.rs (/home/idlewile/.cache/ms20-target-rt-filter-hi-mode/debug/deps/eg2_events-91ed4f3d28c08baf)
+test invalid_controls_and_inputs_fail_closed ... ok
+test notes_are_bounded_in_events_and_window_steps_without_ngspice ... ok
+test control_matrix_against_ngspice has been running for over 60 seconds
+test one_microsecond_edge_bench_holds_every_event_to_a_sample_and_one_millivolt has been running for over 60 seconds
+exit 124
+ 10:06:34 up 20 days, 14:13, 10 users,  load average: 14.57, 15.14, 12.86

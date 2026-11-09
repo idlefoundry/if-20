@@ -43,6 +43,9 @@ pub const TRIMS: Trims = Trims::REFERENCE_2026_11_06;
 /// the outputs; the tolerance study (`newton_tolerance_changes_nothing_measurable`) holds the
 /// outputs to a fully converged solve's.
 pub const TOL: f64 = 1e-5;
+/// The iterations after which a step's start is dropped once for the last solution.
+pub const RETRY: usize = 4;
+
 /// Newton's iteration cap a step; reaching it is counted, and every test requires none.
 pub const CAP: usize = 40;
 
@@ -179,6 +182,11 @@ pub struct Counters {
     pub iterations: u64,
     /// Solves that reached [`CAP`].
     pub capped: u64,
+    /// Solves whose start was dropped after [`RETRY`] iterations.
+    pub retries: u64,
+    /// How often each first guess was taken: the last solution, the line, the parabola, one
+    /// period back.
+    pub guesses: [u64; 4],
     pub most: usize,
 }
 
@@ -897,7 +905,6 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
         if self.count < 34 || k + 2.0 > self.count as f64 - 1.0 {
             return None;
         }
-        let (a, b, c, d) = (at(k - 1.0), at(k), at(k + 1.0), at(k + 2.0));
         // Lagrange's cubic through steps k - 1 to k + 2, at k + x.
         let w = [
             -x * (x - 1.0) * (x - 2.0) / 6.0,
@@ -905,9 +912,25 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
             -(x + 1.0) * x * (x - 2.0) / 2.0,
             (x + 1.0) * x * (x - 1.0) / 6.0,
         ];
+        let (a, b, c, d) = (at(k - 1.0), at(k), at(k + 1.0), at(k + 2.0));
         Some(std::array::from_fn(|i| {
             w[0] * a[i] + w[1] * b[i] + w[2] * c[i] + w[3] * d[i]
         }))
+    }
+
+    /// After a change of step by `ratio` (new over old): the line and parabola through the last
+    /// solutions rescaled to the new step, the period start's crossings forgotten.
+    pub fn rescale(&mut self, ratio: f64) {
+        for i in 0..P {
+            self.p2[i] = self.p1[i] - (self.p1[i] - self.p2[i]) * ratio;
+            self.p3[i] = self.p1[i] - (self.p1[i] - self.p3[i]) * ratio;
+        }
+        self.crossings = [f64::NAN; 2];
+    }
+
+    /// The last period the start tracked, steps (NaN before two crossings).
+    pub fn period_steps(&self) -> f64 {
+        self.crossings[1] - self.crossings[0]
     }
 
     /// Records the step's solution and the last control's crossings.
@@ -973,6 +996,11 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
         // whichever guessed best at the step before (a filter oscillating at a few samples a
         // period is better held).
         let period = self.period_guess();
+        let taken = match (self.guess, period) {
+            (3, None) => 1,
+            (g, _) => g as usize,
+        };
+        n.guesses[taken] += 1;
         let mut p: [f64; P] = match (self.guess, period) {
             (0, _) => self.p1,
             (1, _) => std::array::from_fn(|i| 2.0 * self.p1[i] - self.p2[i]),
@@ -982,6 +1010,7 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
         d.guess(&mut p);
         let (mut y, mut f) = ([0.0; P], [[0.0; P]; P]);
         let mut it = 0;
+        let mut retried = false;
         loop {
             d.eval(&p, &mut y, &mut f);
             it += 1;
@@ -1025,6 +1054,15 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
             }
             let limited = d.limit(&before, &mut p);
             if limited && it < CAP {
+                continue;
+            }
+            // A start that has not converged in RETRY iterations (a guess from a filter
+            // oscillating at few samples a period can land where Newton cycles) is dropped once
+            // for the last solution.
+            if it == RETRY && big > self.tol && !retried && self.guess != 0 {
+                p = self.p1;
+                retried = true;
+                n.retries += 1;
                 continue;
             }
             if big <= self.tol || it >= CAP || !big.is_finite() {
@@ -1934,6 +1972,55 @@ pub struct Rev1 {
     lins: [Lin; 3],
     /// The last step's inputs to each block.
     pub inputs: ([f64; 4], [f64; 4], [f64; 3]),
+    /// Each block's reduced equations at the rate it runs at, and the second rate it can
+    /// change to ([`Rev1::switch_rate`]) with its own.
+    reduced: [Reduced; 3],
+    alt: Option<Box<RateSet>>,
+    c25: f64,
+    /// Each filter's least damped pair against its control voltage, where a second rate is
+    /// built ([`Rev1::predicted_pairs`]).
+    table: Option<Box<PairTable>>,
+}
+
+/// What a rate holds beyond the blocks' states: each block's reduced equations, companion
+/// factor and network, and the rail's factor a step.
+#[derive(Debug, Clone)]
+struct RateSet {
+    rate: f64,
+    reduced: [Reduced; 3],
+    c: [f64; 3],
+    lins: [Lin; 3],
+    keep: f64,
+}
+
+/// Each filter's least damped pair ([`pairs`]) tabulated against its control voltage `fc` over
+/// the range EG2 (0 to 10 V) and the other modulation (-10 to 10 V) can move it at the panel:
+/// rows of (fc, the pair's natural logarithm in Hz, or NaN where it has none).
+#[derive(Debug, Clone)]
+pub struct PairTable {
+    pub rows: [Vec<(f64, f64)>; 2],
+}
+
+impl PairTable {
+    /// The pair at control voltage `fc`, Hz, interpolated linearly in its logarithm (held at
+    /// the table's ends), or `None` where the nearer row has none.
+    pub fn at(&self, filter: usize, fc: f64) -> Option<f64> {
+        let r = &self.rows[filter];
+        let i = r
+            .partition_point(|x| x.0 <= fc)
+            .clamp(1, r.len().max(2) - 1);
+        if r.len() == 1 {
+            return r[0].1.is_finite().then(|| r[0].1.exp());
+        }
+        let ((x0, y0), (x1, y1)) = (r[i - 1], r[i]);
+        let t = ((fc - x0) / (x1 - x0)).clamp(0.0, 1.0);
+        match (y0.is_finite(), y1.is_finite()) {
+            (true, true) => Some((y0 + (y1 - y0) * t).exp()),
+            (true, false) if t < 0.5 => Some(y0.exp()),
+            (false, true) if t >= 0.5 => Some(y1.exp()),
+            _ => None,
+        }
+    }
 }
 
 fn value(parts: &Parts, section: Section, name: &str) -> Result<f64, String> {
@@ -1971,7 +2058,20 @@ impl Rev1 {
         input: f64,
         options: Options,
     ) -> Result<Rev1, String> {
-        Rev1::build(rate, panel, controls, true, input, options)
+        Rev1::build(rate, None, panel, controls, true, input, options)
+    }
+
+    /// As [`Rev1::with_options`], with a second rate `alt` built beside `rate` for
+    /// [`Rev1::switch_rate`], and each filter's pair tabulated against its control voltage.
+    pub fn with_rates(
+        rate: f64,
+        alt: f64,
+        panel: &Panel,
+        controls: Controls,
+        input: f64,
+        options: Options,
+    ) -> Result<Rev1, String> {
+        Rev1::build(rate, Some(alt), panel, controls, true, input, options)
     }
 
     /// As [`Rev1::new`], each filter prewarped ([`prewarp`]) when `warp`, at rest with `input`
@@ -1984,11 +2084,13 @@ impl Rev1 {
         warp: bool,
         input: f64,
     ) -> Result<Rev1, String> {
-        Rev1::build(rate, panel, controls, warp, input, Options::DEFAULT)
+        Rev1::build(rate, None, panel, controls, warp, input, Options::DEFAULT)
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn build(
         rate: f64,
+        alt: Option<f64>,
         panel: &Panel,
         controls: Controls,
         warp: bool,
@@ -2013,6 +2115,25 @@ impl Rev1 {
         let b = Built::new(&parts, &point, rate, warp, options)?;
         let r110 = value(&parts, Section::HighPass, "R110")?;
         let c25 = value(&parts, Section::HighPass, "C25")?;
+        if alt.is_some() && options.disc == Disc::Exponential {
+            return Err("the exponential blocks do not change rate".into());
+        }
+        let alt = match alt {
+            Some(a) => {
+                if !a.is_finite() || !(8_000.0..=1_000_000.0).contains(&a) || a == rate {
+                    return Err("the second rate must be finite, 8 kHz to 1 MHz, and differ".into());
+                }
+                Some(Box::new(rate_set(
+                    &parts,
+                    &point,
+                    a,
+                    warp,
+                    options,
+                    r110 * c25,
+                )?))
+            }
+            None => None,
+        };
         let mut f = Rev1 {
             exp: b.exp,
             hp: b.hp,
@@ -2036,9 +2157,58 @@ impl Rev1 {
             options,
             lins: b.lins,
             inputs: ([0.0; 4], [0.0; 4], [0.0; 3]),
+            reduced: b.reduced,
+            table: None,
+            alt,
+            c25,
         };
+        if f.alt.is_some() {
+            f.table = Some(Box::new(pair_table(&typed, &f.fc_hp, &f.fc_lp, controls)?));
+        }
         f.set_controls(controls)?;
         Ok(f)
+    }
+
+    /// Changes to the second rate built beside this one ([`Rev1::with_rates`]), carrying the
+    /// state: each capacitor's voltage and current, and each junction charge's, mapped exactly to
+    /// the new step's companions (as a new prewarping does); Newton's last solutions kept, its
+    /// line through them rescaled to the new step, the period start's crossings forgotten.
+    /// Allocates nothing.
+    pub fn switch_rate(&mut self) -> Result<(), String> {
+        let Some(mut alt) = self.alt.take() else {
+            return Err("no second rate is built".into());
+        };
+        let ratio = self.rate / alt.rate;
+        std::mem::swap(&mut self.rate, &mut alt.rate);
+        std::mem::swap(&mut self.reduced, &mut alt.reduced);
+        std::mem::swap(&mut self.c, &mut alt.c);
+        std::mem::swap(&mut self.lins, &mut alt.lins);
+        std::mem::swap(&mut self.keep, &mut alt.keep);
+        self.hp.retarget(&self.reduced[0]);
+        self.lp.retarget(&self.reduced[1]);
+        self.vca.retarget(&self.reduced[2]);
+        self.hp.rescale(ratio);
+        self.lp.rescale(ratio);
+        self.vca.rescale(ratio);
+        self.hpd.recompanion(self.c[0]);
+        self.lpd.recompanion(self.c[1]);
+        self.vcad.recompanion(self.c[2]);
+        self.alt = Some(alt);
+        Ok(())
+    }
+
+    /// The second rate, Hz, where one is built.
+    pub fn alt_rate(&self) -> Option<f64> {
+        self.alt.as_ref().map(|a| a.rate)
+    }
+
+    /// Each filter's least damped pair at its control voltage now, Hz (high-pass, low-pass),
+    /// from the table built with a second rate; `None` without one or where a filter has none.
+    pub fn predicted_pairs(&self) -> [Option<f64>; 2] {
+        match &self.table {
+            Some(t) => [t.at(0, self.fc[0]), t.at(1, self.fc[1])],
+            None => [None; 2],
+        }
     }
 
     /// New pots and switches (CUTOFF, PEAK, the depths, VOLUME): the blocks' equations rebuilt
@@ -2067,6 +2237,18 @@ impl Rev1 {
         self.fc_hp = fc(&parts, Section::HighPass, &HP_CONTROL)?;
         self.fc_lp = fc(&parts, Section::LowPass, &LP_CONTROL)?;
         self.lins = b.lins;
+        self.reduced = b.reduced;
+        if let Some(a) = &self.alt {
+            let rc = self.r110 * self.c25;
+            let set = rate_set(&parts, &point, a.rate, self.warp, self.options, rc)?;
+            self.alt = Some(Box::new(set));
+            self.table = Some(Box::new(pair_table(
+                &typed,
+                &self.fc_hp,
+                &self.fc_lp,
+                self.controls,
+            )?));
+        }
         self.set_controls(self.controls)
     }
 
@@ -2214,6 +2396,10 @@ impl Rev1 {
             t.steps += c.steps;
             t.iterations += c.iterations;
             t.capped += c.capped;
+            t.retries += c.retries;
+            for k in 0..4 {
+                t.guesses[k] += c.guesses[k];
+            }
             t.most = t.most.max(c.most);
         }
         t
@@ -2378,6 +2564,113 @@ impl Built {
     }
 }
 
+fn rate_set(
+    parts: &Parts,
+    point: &Point,
+    rate: f64,
+    warp: bool,
+    options: Options,
+    rc: f64,
+) -> Result<RateSet, String> {
+    let b = Built::new(parts, point, rate, warp, options)?;
+    Ok(RateSet {
+        rate,
+        reduced: b.reduced,
+        c: b.c,
+        lins: b.lins,
+        keep: libm::exp(-1.0 / (rate * rc)),
+    })
+}
+
+/// The rows a [`PairTable`] holds a filter at.
+const PAIR_ROWS: usize = 25;
+
+fn pair_table(
+    typed: &[Part],
+    fc_hp: &[f64; 3],
+    fc_lp: &[f64; 3],
+    controls: Controls,
+) -> Result<PairTable, String> {
+    let parts = Parts { all: typed };
+    let mut rows: [Vec<(f64, f64)>; 2] = [Vec::new(), Vec::new()];
+    for (k, f) in [fc_hp, fc_lp].into_iter().enumerate() {
+        // The control voltage's range: EG2 0 to 10 V, the other modulation -10 to 10 V.
+        let lo = f[0] + (10.0 * f[1]).min(0.0) - 10.0 * f[2].abs();
+        let hi = f[0] + (10.0 * f[1]).max(0.0) + 10.0 * f[2].abs();
+        let n = if hi - lo > 1e-9 { PAIR_ROWS } else { 1 };
+        for j in 0..n {
+            let fc = if n == 1 {
+                f[0]
+            } else {
+                lo + (hi - lo) * j as f64 / (n - 1) as f64
+            };
+            // Reached by whichever control moves it more.
+            let mut c = Controls {
+                eg2_vcf: 0.0,
+                to_vcf: 0.0,
+                ..controls
+            };
+            if n > 1 {
+                if f[1].abs() >= f[2].abs() {
+                    c.eg2_vcf = (fc - f[0]) / f[1];
+                } else {
+                    c.to_vcf = (fc - f[0]) / f[2];
+                }
+            }
+            let point = Point::new(typed, c, 0.0)?;
+            let p = pairs_at(&parts, &point)?[k];
+            rows[k].push((fc, p.map_or(f64::NAN, f64::ln)));
+        }
+    }
+    Ok(PairTable { rows })
+}
+
+/// Each filter's least damped pole pair (the pair with the largest real part), Hz, high-pass
+/// then low-pass: the circuit linearised at its operating point at `controls`, its poles read
+/// from the trapezoidal step's and mapped back (exact for the linearisation, whatever the step).
+/// It is the resonance below PEAK's oscillation and the oscillation's pair above it. `None`
+/// where a filter has no complex pair. Not for the audio thread.
+pub fn pairs(panel: &Panel, controls: Controls) -> Result<[Option<f64>; 2], String> {
+    check(&controls)?;
+    let typed = circuit::parts_with(
+        &[Section::HighPass, Section::LowPass, Section::VcaOutput],
+        panel,
+        &TRIMS,
+        BUILD,
+    )?;
+    let parts = Parts { all: &typed };
+    let point = Point::new(&typed, controls, 0.0)?;
+    pairs_at(&parts, &point)
+}
+
+fn pairs_at(parts: &Parts, point: &Point) -> Result<[Option<f64>; 2], String> {
+    use plugin_kit_circuit::la::C64;
+    let c0 = 2.0 * 192_000.0;
+    let mut out = [None; 2];
+    for (k, filter) in [&HP, &LP].into_iter().enumerate() {
+        let (l, mut d) = korg35_lin(parts, filter, point, c0, Charges::Full, false, false)?;
+        let r = l.reduce(c0)?;
+        let mut b = Korg35Block::new(&r);
+        start(&mut b, &mut d, &l, &r, point)?;
+        let sys = b.linearised(&mut d, 1, 0, c0);
+        let e = plugin_kit_circuit::la::eig(&sys.0);
+        let mut best: Option<C64> = None;
+        for (&re, &im) in e.d.iter().zip(&e.e) {
+            let z = C64::new(re, im);
+            let den = z + C64::ONE;
+            if im <= 0.0 || den.abs() < 1e-12 {
+                continue;
+            }
+            let s = ((z - C64::ONE) / den).scale(c0);
+            if best.is_none_or(|b| s.re > b.re) {
+                best = Some(s);
+            }
+        }
+        out[k] = best.map(|s| s.abs() / std::f64::consts::TAU);
+    }
+    Ok(out)
+}
+
 /// The highest frequency a filter is prewarped at, Hz (above it the band would bend).
 pub const PREWARP_MAX: f64 = 20_000.0;
 
@@ -2513,9 +2806,124 @@ fn prewarp<const S: usize, D: Devices<6>>(
     w / (w / (2.0 * rate)).tan()
 }
 
+/// The filter path's quality, as the CA-72's modes (D113). Each runs the trapezoidal rule with
+/// the period-back start ([`Options::DEFAULT`]); they differ in the rate, and so in their
+/// guarded distances from ngspice (`docs/realtime/fidelity.md`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Quality {
+    /// HI: the model at twice the host's rate, and at four times where the settings make the
+    /// filters oscillate too near twice's limit (D115, [`Path`]).
+    #[default]
+    Hi,
+    /// The higher quality: four times the host's rate, every figure the model was accepted on.
+    Higher,
+}
+
+impl Quality {
+    /// The model's rate over the host's (HI's where it does not change rate).
+    pub const fn factor(self) -> usize {
+        match self {
+            Quality::Hi => 2,
+            Quality::Higher => 4,
+        }
+    }
+}
+
+/// HI runs at four times where the high-pass's least damped pair ([`Rev1::predicted_pairs`])
+/// reaches this, Hz: there the filters oscillate at a few steps a period at twice the rate, and
+/// four times takes fewer iterations a block (`docs/realtime/cost.md`).
+pub const SWITCH_UP: f64 = 32_200.0;
+/// HI returns to twice where the high-pass's pair falls below this, Hz.
+pub const SWITCH_DOWN: f64 = 31_900.0;
+/// The least time between HI's changes of rate, s.
+pub const SWITCH_HOLD: f64 = 0.01;
+/// The ring of twice-rate inputs and outputs HI keeps for a change of rate (a power of two).
+const RING: usize = 64;
+
+/// HI's change of rate between twice and four times the host's. The path runs the host's
+/// samples up to twice the rate as always; at four times an inner interpolator and decimator
+/// pair takes them up and down again, each with a delay of `d` whole samples at twice the rate.
+/// At twice, the model reads its input `d` samples back and its output is read `d` samples
+/// later, so the model's time is the same at either rate and its state carries across
+/// ([`Rev1::switch_rate`]). Going up, the inner interpolator is loaded from the ring of inputs and
+/// the model takes the half step the four-times path would have taken; the output is read from
+/// the ring until the inner decimator holds only four-times outputs. Going down, the change
+/// follows a step on the twice-rate grid and the ring holds the outputs the delay still owes.
+#[derive(Debug, Clone)]
+struct Switch {
+    up: super::up::Up2,
+    down: plugin_kit_circuit::over::Half,
+    d: usize,
+    xin: [f64; RING],
+    yout: [f64; RING],
+    at: usize,
+    four: bool,
+    want_four: bool,
+    pending: f64,
+    settle: usize,
+    hold: usize,
+    hold_steps: usize,
+    switches: u64,
+    forced: Option<bool>,
+}
+
+impl Switch {
+    fn back(r: &[f64; RING], at: usize, n: usize) -> f64 {
+        r[(at + RING - n) & (RING - 1)]
+    }
+
+    /// One sample at twice the host's rate.
+    #[inline]
+    fn step(&mut self, m: &mut Rev1, x: f64) -> f64 {
+        self.at = (self.at + 1) & (RING - 1);
+        self.xin[self.at] = x;
+        self.hold = self.hold.saturating_sub(1);
+        if self.four {
+            let (a, b) = self.up.push(x);
+            let ya = m.step(a)[2];
+            self.yout[self.at] = ya;
+            let o = self.down.push(self.pending, ya);
+            let out = if self.settle > 0 {
+                self.settle -= 1;
+                Switch::back(&self.yout, self.at, self.d)
+            } else {
+                o
+            };
+            if !self.want_four && self.hold == 0 && m.switch_rate().is_ok() {
+                self.four = false;
+                self.hold = self.hold_steps;
+                self.switches += 1;
+            } else {
+                self.pending = m.step(b)[2];
+            }
+            out
+        } else {
+            let y = m.step(Switch::back(&self.xin, self.at, self.d))[2];
+            self.yout[self.at] = y;
+            let out = Switch::back(&self.yout, self.at, self.d);
+            if self.want_four && self.hold == 0 && m.switch_rate().is_ok() {
+                // The interpolator holds the inputs to the last one, then interpolates it: its
+                // on-grid output is the input the model just took, its other the half step on.
+                let len = self.up.len();
+                for j in (1..=len).rev() {
+                    self.up.load(Switch::back(&self.xin, self.at, j));
+                }
+                let (_, b) = self.up.push(x);
+                self.pending = m.step(b)[2];
+                self.settle = 2 * self.d + 1;
+                self.four = true;
+                self.hold = self.hold_steps;
+                self.switches += 1;
+            }
+            out
+        }
+    }
+}
+
 /// The path as the plug-in would run it: the host's samples at the high-pass's input
 /// upsampled by [`Up2`] stages, the filters and VCA at `factor` times the host's rate, SIGNAL OUT
-/// decimated by the kit's `over::Half` stages.
+/// decimated by the kit's `over::Half` stages. HI ([`Path::with_quality`]) changes between twice
+/// and four times as its settings ask ([`SWITCH_UP`]).
 #[derive(Debug, Clone)]
 pub struct Path {
     pub model: Rev1,
@@ -2523,6 +2931,7 @@ pub struct Path {
     down: Vec<plugin_kit_circuit::over::Half>,
     factor: usize,
     buf: [f64; 8],
+    switch: Option<Box<Switch>>,
 }
 
 impl Path {
@@ -2534,6 +2943,108 @@ impl Path {
         controls: Controls,
     ) -> Result<Path, String> {
         Path::with_options(host, factor, panel, controls, Options::DEFAULT)
+    }
+
+    /// The path at a [`Quality`]: HI changes rate as its settings ask.
+    pub fn with_quality(
+        host: f64,
+        quality: Quality,
+        panel: &Panel,
+        controls: Controls,
+    ) -> Result<Path, String> {
+        match quality {
+            Quality::Hi => Path::switching(host, panel, controls, Options::DEFAULT),
+            Quality::Higher => {
+                Path::with_options(host, quality.factor(), panel, controls, Options::DEFAULT)
+            }
+        }
+    }
+
+    /// HI's path: twice the host's rate, four times where the high-pass's pair asks.
+    pub fn switching(
+        host: f64,
+        panel: &Panel,
+        controls: Controls,
+        options: Options,
+    ) -> Result<Path, String> {
+        let mut model = Rev1::with_rates(2.0 * host, 4.0 * host, panel, controls, 0.0, options)?;
+        let rest = model.step(0.0)[2];
+        let inner = super::up::Up2::new();
+        let mut down = plugin_kit_circuit::over::Half::new();
+        if inner.delay().fract() != 0.0 || inner.delay() as usize != down.delay() {
+            return Err("the inner pair's delays must be equal whole samples".into());
+        }
+        down.fill(rest);
+        let mut outer = plugin_kit_circuit::over::Half::new();
+        outer.fill(rest);
+        let mut p = Path {
+            model,
+            up: vec![super::up::Up2::new()],
+            down: vec![outer],
+            factor: 2,
+            buf: [0.0; 8],
+            switch: Some(Box::new(Switch {
+                d: down.delay(),
+                up: inner,
+                down,
+                xin: [0.0; RING],
+                yout: [rest; RING],
+                at: 0,
+                four: false,
+                want_four: false,
+                pending: rest,
+                settle: 0,
+                hold: 0,
+                hold_steps: (SWITCH_HOLD * 2.0 * host).ceil() as usize,
+                switches: 0,
+                forced: None,
+            })),
+        };
+        p.decide();
+        Ok(p)
+    }
+
+    /// New controls (EG2's and the other modulation's voltages): HI chooses its rate again.
+    pub fn set_controls(&mut self, controls: Controls) -> Result<(), String> {
+        self.model.set_controls(controls)?;
+        self.decide();
+        Ok(())
+    }
+
+    /// New pots and switches ([`Rev1::set_panel`]: not for the audio thread); HI chooses its
+    /// rate again.
+    pub fn set_panel(&mut self, panel: &Panel) -> Result<(), String> {
+        self.model.set_panel(panel)?;
+        self.decide();
+        Ok(())
+    }
+
+    fn decide(&mut self) {
+        if let Some(s) = &mut self.switch {
+            let p = self.model.predicted_pairs()[0].unwrap_or(0.0);
+            s.want_four = s
+                .forced
+                .unwrap_or(p >= if s.want_four { SWITCH_DOWN } else { SWITCH_UP });
+        }
+    }
+
+    /// For studies and tests: HI held at four times (`Some(true)`) or twice (`Some(false)`)
+    /// whatever its settings, from its next sample (after the hold), or `None` to choose again.
+    pub fn force(&mut self, four: Option<bool>) {
+        if let Some(s) = &mut self.switch {
+            s.forced = four;
+        }
+        self.decide();
+    }
+
+    /// Whether HI runs at four times now.
+    pub fn four(&self) -> bool {
+        self.switch.as_ref().is_some_and(|s| s.four)
+    }
+
+    /// HI's changes of rate so far.
+    pub fn switches(&self) -> u64 {
+        self.switch.as_ref().map_or(0, |s| s.switches)
     }
 
     /// As [`Path::new`] with the solve's and devices' `options`.
@@ -2564,12 +3075,14 @@ impl Path {
             down,
             factor,
             buf: [0.0; 8],
+            switch: None,
         })
     }
 
     /// The delay at the host's rate, samples (up and down).
     pub fn latency(&self) -> f64 {
-        let mut d = 0.0;
+        // HI's inner pair: its whole delay at twice the rate, at either rate.
+        let mut d = self.switch.as_ref().map_or(0.0, |s| s.d as f64);
         let mut scale = 1.0;
         for (u, h) in self.up.iter().zip(&self.down) {
             // Each stage's delay at its lower rate.
@@ -2582,6 +3095,12 @@ impl Path {
     /// One host sample in, one out.
     #[inline]
     pub fn process(&mut self, x: f64) -> f64 {
+        if let Some(s) = &mut self.switch {
+            let (a, b) = self.up[0].push(x);
+            let ya = s.step(&mut self.model, a);
+            let yb = s.step(&mut self.model, b);
+            return self.down[0].push(ya, yb);
+        }
         let n = self.factor;
         // Up: each stage doubles the samples in `buf`.
         self.buf[0] = x;
@@ -2646,6 +3165,22 @@ fn start<const S: usize, const P: usize, const U: usize, const O: usize, D: Devi
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// HI is the default quality and runs the model at twice the host's rate; the higher
+    /// quality at four times.
+    #[test]
+    fn the_quality_sets_the_rate() {
+        assert_eq!(Quality::default(), Quality::Hi);
+        let p = Panel::default();
+        for (q, rate) in [(Quality::Hi, 96_000.0), (Quality::Higher, 192_000.0)] {
+            let mut path = Path::with_quality(48_000.0, q, &p, Controls::default()).unwrap();
+            assert_eq!(path.model.rate(), rate);
+            for _ in 0..64 {
+                assert!(path.process(0.1).is_finite());
+            }
+            assert_eq!(path.model.total().capped, 0);
+        }
+    }
 
     /// Q1's open-emitter junction against the full Gummel-Poon transistor with its emitter
     /// current solved to zero.

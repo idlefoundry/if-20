@@ -1,0 +1,30 @@
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.90s
+     Running tests/hi_switch.rs (/home/idlewile/.cache/ms20-target-rt-filter-hi-mode/release/deps/hi_switch-486bb20006d78223)
+
+running 3 tests
+PEAK 7: changes at [0.25535416666666666, 0.7496875] s, to four [true, false], the pair [32207.62112371136, 31886.127539179146] Hz
+  change 0: from the held rate -86.3 dB after 10 ms; second difference 0.000 (held 0.000)
+  change 1: from the held rate -74.9 dB after 10 ms; second difference 0.457 (held 0.555)
+  largest output from the first change to 50 ms after the second: HI 0.0351 V, held at twice 0.0342, at four times 0.0396
+change 0: from the held rate -107.0 dB after 10 ms; second difference 0.035 (held 0.034)
+change 1: from the held rate -99.2 dB after 10 ms; second difference 0.080 (held 0.083)
+change 2: from the held rate -106.0 dB after 10 ms; second difference 0.447 (held 0.443)
+change 3: from the held rate -101.0 dB after 10 ms; second difference 0.998 (held 1.000)
+change 4: from the held rate -106.1 dB after 10 ms; second difference 0.018 (held 0.017)
+change 5: from the held rate -100.7 dB after 10 ms; second difference 0.034 (held 0.035)
+change 6: from the held rate -100.6 dB after 10 ms; second difference 0.101 (held 0.099)
+change 7: from the held rate -108.9 dB after 10 ms; second difference 1.000 (held 1.000)
+largest: -99.2 dB; second difference over the held path's by 0.0043
+test hi_rate_change_carries_the_state_without_a_step ... ok
+PEAK 10: changes at [0.14202083333333335, 0.8613541666666666] s, to four [true, false], the pair [32200.174954323957, 31883.81823318475] Hz
+  change 0: from the held rate 18.0 dB after 10 ms; second difference 4.069 (held 0.689)
+  change 1: from the held rate 21.6 dB after 10 ms; second difference 10.054 (held 1.226)
+  largest output from the first change to 50 ms after the second: HI 0.1825 V, held at twice 0.1976, at four times 0.0622
+test hi_rate_follows_the_high_pass_pair_through_a_sweep ... ok
+PEAK 7: 10 ms window levels against ngspice within 0.95 dB (HI), 0.95 (held at twice), 0.68 (held at four times)
+test hi_rate_change_sweep_follows_ngspice has been running for over 60 seconds
+PEAK 10: 10 ms window levels against ngspice within 34.40 dB (HI), 32.91 (held at twice), 20.42 (held at four times)
+test hi_rate_change_sweep_follows_ngspice ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 124.12s
+
