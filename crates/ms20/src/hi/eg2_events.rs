@@ -573,6 +573,33 @@ impl TimeMap {
             + (u3 - u2) * self.ds * m1)
     }
 
+    /// psi and its slope in s.
+    fn psi_d(&self, side: usize, s: f64) -> Result<(f64, f64), String> {
+        let t = &self.side[side];
+        if s <= self.s0 {
+            return Ok((t[0].0 + t[0].1 * (s - self.s0), t[0].1));
+        }
+        let x = (s - self.s0) / self.ds;
+        let k = (x.floor() as usize).min(t.len().saturating_sub(2));
+        if x > (t.len() - 1) as f64 + 1e-9 {
+            return Err("EG2 node outside its time map".into());
+        }
+        let u = x - k as f64;
+        let (p0, m0) = t[k];
+        let (p1, m1) = t[k + 1];
+        let (u2, u3) = (u * u, u * u * u);
+        let value = (2.0 * u3 - 3.0 * u2 + 1.0) * p0
+            + (u3 - 2.0 * u2 + u) * self.ds * m0
+            + (-2.0 * u3 + 3.0 * u2) * p1
+            + (u3 - u2) * self.ds * m1;
+        let slope = ((6.0 * u2 - 6.0 * u) * p0
+            + (3.0 * u2 - 4.0 * u + 1.0) * self.ds * m0
+            + (-6.0 * u2 + 6.0 * u) * p1
+            + (3.0 * u2 - 2.0 * u) * self.ds * m1)
+            / self.ds;
+        Ok((value, slope))
+    }
+
     fn coordinate(&self, v: f64) -> (usize, f64) {
         let u = v - self.eq;
         (usize::from(u > 0.0), libm::log(u.abs().max(1e-300)))
@@ -615,24 +642,37 @@ impl TimeMap {
             let slope = self.side[side][0].1;
             (target - self.side[side][0].0 + slope * self.s0) / (slope - self.tau)
         } else {
-            let mut err = None;
-            let s = root(
-                c,
-                self.s0,
-                sa,
-                |s| match self.psi(side, s) {
-                    Ok(p) => -self.tau * s + p - target,
-                    Err(e) => {
-                        err = Some(e);
-                        f64::NAN
-                    }
-                },
-                1e-12,
-            )?;
-            if let Some(e) = err {
-                return Err(e);
+            // Bracketed Newton on Phi(s) = target (Phi falls strictly in s).
+            c.roots += 1;
+            let (mut lo, mut hi) = (self.s0, sa);
+            let mut s = sa;
+            let mut found = None;
+            for _ in 0..ROOT_CAP {
+                c.root_iterations += 1;
+                let (p, dp) = self.psi_d(side, s)?;
+                let f = -self.tau * s + p - target;
+                if f > 0.0 {
+                    lo = s;
+                } else {
+                    hi = s;
+                }
+                let mut next = s - f / (dp - self.tau);
+                if !next.is_finite() || next <= lo || next >= hi {
+                    next = 0.5 * (lo + hi);
+                }
+                if (next - s).abs() < 1e-13 * (1.0 + s.abs()) || hi - lo < 1e-14 {
+                    found = Some(next);
+                    break;
+                }
+                s = next;
             }
-            s
+            match found {
+                Some(s) => s,
+                None => {
+                    c.capped += 1;
+                    return Err("EG2 time map inversion stopped at its cap".into());
+                }
+            }
         };
         Ok(self.eq + sign * libm::exp(s))
     }
@@ -1803,8 +1843,9 @@ pub struct Envelope {
     edge: Option<Edge>,
     /// A prepared Q22 edge under way.
     edge_plan: Option<EdgePlan>,
-    /// A pulse-governed reset under way.
+    /// A pulse-governed reset under way, and when the next is to be laid out.
     transition: Option<Transition>,
+    transition_from: Option<f64>,
     comp: Comparator,
     dg: f64,
     pub counters: Counters,
@@ -1865,6 +1906,7 @@ impl Envelope {
             edge: None,
             edge_plan: None,
             transition: None,
+            transition_from: None,
             comp,
             dg: 0.0,
             counters: Counters::default(),
@@ -2029,6 +2071,7 @@ impl Envelope {
 
     fn plan_flip(&mut self) -> Result<(), String> {
         self.pending_rate = None;
+        self.transition_from = None;
         let edge = self.edge.is_some() || self.edge_plan.is_some();
         self.pending = if self.latch {
             // Reset needs the pulse released and C42 below the falling fold. While Q22's
@@ -2060,7 +2103,13 @@ impl Envelope {
                     if b > a {
                         self.pending_rate = rate;
                     } else if !self.q22_on && !edge && self.ac > self.d.ac_threshold {
-                        self.schedule_transition()?;
+                        // Laid out when the gates are about to move (one table difference).
+                        if let Some(&(ac, ..)) = self.d.pulse_chain.first() {
+                            self.transition_from = self.d.ac[0]
+                                .time(self.ac, ac)?
+                                .map(|dt| self.ac_t + dt)
+                                .or(Some(self.time));
+                        }
                     }
                     Some(a.max(b))
                 }
@@ -2271,7 +2320,12 @@ impl Envelope {
                     Event::TriggerOn
                 },
             );
-            return self.plan_latch();
+            // A prepared edge plans the latch once, when it hands C43 and C42 back.
+            return if self.edge_plan.is_some() {
+                Ok(())
+            } else {
+                self.plan_latch()
+            };
         }
         // C43's voltage u = collector - ac is continuous.
         let old = self
@@ -2663,9 +2717,10 @@ impl Envelope {
                 self.counters.contour_restarts += 1;
                 self.gates_dirty = false;
             }
-            self.comparator_to(end)?;
-            // Q21 enters its active region: open the window here.
+            // C41's closed form is evaluated only where something reads it (a kick, a window,
+            // a schedule's start): here when Q21 enters its active region.
             if self.comp.mode == Mode::Off && out.vca >= self.d.vca_enter {
+                self.comparator_to(end)?;
                 if self.d.detail.comparator_window {
                     self.open_window(end);
                     self.comp.ag_rate = 0.0;
@@ -2702,7 +2757,11 @@ impl Envelope {
             }
             let next = self.pending.unwrap_or(f64::INFINITY);
             let tail_edge = self.tail.map_or(f64::INFINITY, |t| t.t0 + TAIL[t.next]);
-            let chain_edge = self.transition.map_or(f64::INFINITY, |tr| tr.t[tr.next]);
+            let chain_edge = self
+                .transition
+                .map_or(self.transition_from.unwrap_or(f64::INFINITY), |tr| {
+                    tr.t[tr.next]
+                });
             let plan_edge = self.edge_plan.map_or(f64::INFINITY, |p| {
                 p.switch
                     .map_or(f64::INFINITY, |s| s.0)
@@ -2761,6 +2820,12 @@ impl Envelope {
                     self.tail = None;
                 }
                 self.gates_dirty = true;
+            }
+            if self.transition.is_none() && self.transition_from.is_some_and(|t| t <= self.time) {
+                self.transition_from = None;
+                if self.latch && !self.q22_on && self.edge_plan.is_none() && self.edge.is_none() {
+                    self.schedule_transition()?;
+                }
             }
             while let Some(mut tr) = self.transition
                 && self.time >= tr.t[tr.next]
@@ -2893,7 +2958,7 @@ impl Envelope {
             ac,
             hold,
         };
-        const M: usize = 64;
+        const M: usize = 16;
         let first = begin - t_th;
         let dt = (t1 - first) / M as f64;
         let mut c_prev = col(first);
@@ -2966,7 +3031,11 @@ impl Envelope {
             self.gates_dirty = true;
         }
         self.edge_plan = Some(plan);
-        self.plan_latch()
+        // The pulse is the edge's now: a reset waiting on it is void until it hands over.
+        if self.latch && self.pending_rate.is_none() {
+            self.pending = None;
+        }
+        Ok(())
     }
 
     /// Q22's edge over this interval: the trigger moves linearly from `from` to `to`. The

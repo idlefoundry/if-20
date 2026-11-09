@@ -32,6 +32,7 @@ fn main() -> Result<(), String> {
         ("middle", [0.5; 5], false),
         ("maximum", [1.0; 5], false),
         ("fast-retriggers", [0.0, 0.0, 0.175, 0.5, 0.215], true),
+        ("idle", [0.0, 0.0, 0.175, 0.5, 0.215], false),
     ] {
         if std::env::var("MS20_EG2_CASE").is_ok_and(|v| v != name) {
             continue;
@@ -49,7 +50,7 @@ fn main() -> Result<(), String> {
         let width = if fast { 0.001 } else { 0.1 };
         let mut knots = vec![(0.0, 5.0)];
         let mut t = 0.05;
-        while t < BLOCKS as f64 * FRAMES as f64 / RATE {
+        while name != "idle" && t < BLOCKS as f64 * FRAMES as f64 / RATE {
             knots.extend([
                 (t, 5.0),
                 (t + 10e-6, 0.0),
