@@ -61,6 +61,38 @@ body{font:17px/1.6 system-ui,sans-serif;color:#f1eee6;background:#141817;max-wid
 <p>Real-time path, first-order portamento</p><audio controls preload="metadata" src="rt-vco-hi-2/legato-model.wav"></audio>
 <p class="small">Each legato change: the circuit holds J23 off for 5 to 8 ms before gliding, so it is halfway 72 to 84 ms after the key where the model is at 65 to 75 ms. After the three-octave fall the circuit holds for 139 ms: halfway after 187 ms against the model's 84 ms, up to 924 cents apart. On release both hold the pitch. Made on omarchy; <a href="rt-vco-hi-2/record-legato.json">the record</a>.</p>
 </article>
-<p class="small">Each pair (both parts) shares one gain; DC removed; 10 ms end fades. Both made on omarchy (ngspice 47 at RELTOL 1e-6, CHGTOL 1e-18, TRTOL 1). <a href="rt-vco-hi-2/record.json">Sources, processing and SHA-256 records</a> (<a href="rt-vco-hi-2/record-path.json">the pitch path's</a>, <a href="rt-vco-hi-2/record-legato.json">the legato line's</a>). 8 and 9 November 2026.</p>
+<h2>The waveshapers (added 9 November)</h2>
+<p class="notice">Each output as the circuit makes it from its core: the saw through the buffer and its AC coupling, VCO 1's diode triangle shaper, the pulse comparators, beside ngspice's whole VCO section from an ideal CV, both after 1 s (the coupling settled). The real-time shapers are not yet within their cost: they are a fidelity candidate. ngspice ran on the Windows machine; the model on omarchy.</p>
+<article>
+<h2>VCO 1 saw, C-3 at 8'</h2>
+<p>Model</p><audio controls preload="metadata" src="rt-vco-hi-2/shaper-vco1-c3-saw-model.wav"></audio>
+<p>ngspice 47</p><audio controls preload="metadata" src="rt-vco-hi-2/shaper-vco1-c3-saw-ngspice.wav"></audio>
+<p class="small">Harmonics 1 to 20 within 0.0055 dB of ngspice.</p>
+</article>
+<article>
+<h2>VCO 1 triangle, C-3 at 8'</h2>
+<p>Model</p><audio controls preload="metadata" src="rt-vco-hi-2/shaper-vco1-c3-triangle-model.wav"></audio>
+<p>ngspice 47</p><audio controls preload="metadata" src="rt-vco-hi-2/shaper-vco1-c3-triangle-ngspice.wav"></audio>
+<p class="small">Harmonics within 1.18 dB of ngspice (its small high harmonics; the brief asks 0.05 dB): not yet within the brief.</p>
+</article>
+<article>
+<h2>VCO 1 triangle, C-1 at 32'</h2>
+<p>Model</p><audio controls preload="metadata" src="rt-vco-hi-2/shaper-vco1-c1-triangle-model.wav"></audio>
+<p>ngspice 47</p><audio controls preload="metadata" src="rt-vco-hi-2/shaper-vco1-c1-triangle-ngspice.wav"></audio>
+<p class="small">Harmonics 1 to 20 within 0.049 dB of ngspice.</p>
+</article>
+<article>
+<h2>VCO 1 pulse (PW 0), C-3 at 8'</h2>
+<p>Model</p><audio controls preload="metadata" src="rt-vco-hi-2/shaper-vco1-c3-pulse-model.wav"></audio>
+<p>ngspice 47</p><audio controls preload="metadata" src="rt-vco-hi-2/shaper-vco1-c3-pulse-ngspice.wav"></audio>
+<p class="small">Harmonics within 0.17 dB of ngspice: not yet within the brief's 0.05 dB.</p>
+</article>
+<article>
+<h2>VCO 2 pulse (narrow), C-3 at 8'</h2>
+<p>Model</p><audio controls preload="metadata" src="rt-vco-hi-2/shaper-vco2-c3-pulse-model.wav"></audio>
+<p>ngspice 47</p><audio controls preload="metadata" src="rt-vco-hi-2/shaper-vco2-c3-pulse-ngspice.wav"></audio>
+<p class="small">Harmonics within 0.19 dB of ngspice: not yet within the brief's 0.05 dB.</p>
+</article>
+<p class="small">Each pair (both parts) shares one gain; DC removed; 10 ms end fades. Both made on omarchy (ngspice 47 at RELTOL 1e-6, CHGTOL 1e-18, TRTOL 1). <a href="rt-vco-hi-2/record.json">Sources, processing and SHA-256 records</a> (<a href="rt-vco-hi-2/record-path.json">the pitch path's</a>, <a href="rt-vco-hi-2/record-legato.json">the legato line's</a>, <a href="rt-vco-hi-2/record-shapers.json">the shapers'</a>). 8 and 9 November 2026.</p>
 </body>
 </html>

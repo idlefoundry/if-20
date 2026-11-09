@@ -26,7 +26,7 @@ fi
 if [ -f "$repo/preview/rt-vco-hi-2/record.json" ]; then
   install -d -m 755 "$output/rt-vco-hi-2"
   install -m 644 "$repo/preview/listening/rt-vco-hi-2.html" "$output/rt-vco-hi-2.html"
-  for file in c1-8ft-model.wav c1-8ft-ngspice.wav c4-8ft-model.wav c4-8ft-ngspice.wav c4-4ft-model.wav c4-4ft-ngspice.wav record.json path-vco1-8ft-c1-model.wav path-vco1-8ft-c1-ngspice.wav path-vco1-32ft-c3-model.wav path-vco1-32ft-c3-ngspice.wav path-vco2-4ft-c3-model.wav path-vco2-4ft-c3-ngspice.wav record-path.json legato-device.wav legato-model.wav record-legato.json; do
+  for file in c1-8ft-model.wav c1-8ft-ngspice.wav c4-8ft-model.wav c4-8ft-ngspice.wav c4-4ft-model.wav c4-4ft-ngspice.wav record.json path-vco1-8ft-c1-model.wav path-vco1-8ft-c1-ngspice.wav path-vco1-32ft-c3-model.wav path-vco1-32ft-c3-ngspice.wav path-vco2-4ft-c3-model.wav path-vco2-4ft-c3-ngspice.wav record-path.json legato-device.wav legato-model.wav record-legato.json record-shapers.json shaper-vco1-c3-saw-model.wav shaper-vco1-c3-saw-ngspice.wav shaper-vco1-c3-triangle-model.wav shaper-vco1-c3-triangle-ngspice.wav shaper-vco1-c3-pulse-model.wav shaper-vco1-c3-pulse-ngspice.wav shaper-vco1-c1-triangle-model.wav shaper-vco1-c1-triangle-ngspice.wav shaper-vco2-c3-pulse-model.wav shaper-vco2-c3-pulse-ngspice.wav; do
     install -m 644 "$repo/preview/rt-vco-hi-2/$file" "$output/rt-vco-hi-2/$file"
   done
 fi
