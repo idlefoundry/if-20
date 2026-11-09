@@ -1,0 +1,36 @@
+{
+  "kind": "Rejected REV 1 filter candidate; diagnostic listening derivative, not validated HI",
+  "machine": "omarchy",
+  "model_commit": "182fbf4",
+  "ngspice": "ngspice-47",
+  "panel": {
+    "hp_cutoff": 0,
+    "hp_peak": 0,
+    "lp_cutoff": 0.7,
+    "lp_peak": 0.7,
+    "volume": 1
+  },
+  "drive_scale": 1,
+  "measurement_seconds": [
+    0.25,
+    0.45
+  ],
+  "processing": "The native SIGNAL OUT measurements are resampled from 192 to 48 kHz with scipy resample_poly; DC removed, fifty periods repeated to three seconds, 10 ms end fades and one shared gain. These are not the production decimator outputs or a whole voice render.",
+  "shared_gain": 1.7390904951989516,
+  "frames": 144000,
+  "sample_rate_hz": 48000,
+  "files": [
+    {
+      "name": "candidate",
+      "measurement": "reduced.csv",
+      "source_sha256": "3c1f27af77bd4584c7a1cf8432c80e889fbf558e0c3773e61031682e719ff648",
+      "wav_sha256": "51a9519bb26befaa4579acc2480eba0d69590e4d4908edb70b6f35e069dc093a"
+    },
+    {
+      "name": "ngspice",
+      "measurement": "ngspice.csv",
+      "source_sha256": "f185da8692b702ce10619c78a1f5fb299872e3d5420082c20df0a1965c02997b",
+      "wav_sha256": "07c3e411b72276ceb8278e50c882e0808d60be4e40f75b8cca35a0d007846bd0"
+    }
+  ]
+}

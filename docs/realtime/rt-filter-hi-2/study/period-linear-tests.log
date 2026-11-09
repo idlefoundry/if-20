@@ -1,0 +1,93 @@
+selected filter device Jacobian largest scaled error: 4.846500512203179e-6
+largest Jacobian error, scaled by its row: 2.8284424706065897e-10
+largest gm vd / imax 0.0322 (tanh error 3.5e-4); internal node 1.671 V
+tolerance 1e-5 against 1e-12: 7.193069004318708e-8 of 4.2150047191646767e-1 (1.7065387783822507e-7)
+tolerance 1e-5 against 1e-12: 1.0452329414489814e-7 of 9.10541427404329e-1 (1.1479246413077723e-7)
+test hi::rev1::tests::newton_tolerance_changes_nothing_measurable ... ok
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.39s
+EG2: 37 nodes, 50 Newton iterations, the largest difference 2.133e-10 V at eg2_hold_first_gate: engine 14.999972709 V, ngspice 14.999972709 V
+REV 1 filters: 59 nodes, 53 Newton iterations, the largest difference 4.073e-7 V at initial: engine 4.209875734 V, ngspice 4.209876142 V
+REV 2 filters: 109 nodes, 35 Newton iterations, the largest difference 5.257e-6 V at hp_y: engine 1.156638482 V, ngspice 1.156633225 V
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+mixed: harmonic 1 to 20 maximum 0.020945131 dB; ceiling 0.024 dB
+lp_out: harmonic 1 to 20 maximum 0.036142209 dB; ceiling 0.041 dB
+signal_output: harmonic 1 to 20 maximum 0.033465167 dB; ceiling 0.038 dB
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.21s
+cutoff sweep: window levels within 0.0434 dB; difference at most -23.7 dB under the window
+default panel, drive 1: iterations 1.056 a solve, most 3; mixed 0.020945 dB, own samples 0.000029 dB, first 0.000001 dB; lp_out 0.059749 dB, own samples 0.038851 dB, first 0.000540 dB; signal_output 0.066565 dB, own samples 0.045668 dB, first 0.000550 dB;
+| LP | 2 | 52.544 | -0.135 | +0.009 |
+| LP | 4 | 276.640 | -0.004 | +0.010 |
+| LP | 6 | 1523.414 | +0.307 | +0.010 |
+| LP | 8 | 8782.315 | +7.364 | +0.149 |
+| HP | 2 | 48.104 | -0.014 | +0.005 |
+| HP | 4 | 242.576 | +0.017 | +0.006 |
+| HP | 6 | 1324.142 | +0.238 | +0.006 |
+| HP | 8 | 7649.928 | +5.524 | +0.129 |
+HP 0, LP 7 PEAK 7, drive 1: iterations 1.295 a solve, most 3; mixed 0.020945 dB, own samples 0.000029 dB, first 0.000001 dB; lp_out 0.050977 dB, own samples 0.030077 dB, first 0.000182 dB; signal_output 0.061217 dB, own samples 0.040316 dB, first 0.000230 dB;
+HP 3 PEAK 7, LP 6 PEAK 7, drive 2: iterations 1.191 a solve, most 5; mixed 0.020945 dB, own samples 0.000029 dB, first 0.000001 dB; lp_out 0.029959 dB, own samples 0.009682 dB, first 0.000373 dB; signal_output 0.035630 dB, own samples 0.014728 dB, first 0.000407 dB;
+HP 0, LP 5 PEAK 10, drive 2: iterations 1.385 a solve, most 5; mixed 0.020945 dB, own samples 0.000029 dB, first 0.000001 dB; lp_out 5.427175 dB, own samples 5.429958 dB, first 0.006878 dB; signal_output 18.741240 dB, own samples 18.745427 dB, first 0.009299 dB;
+both CUTOFF and PEAK 10, drive 2: iterations 1.065 a solve, most 12; mixed 0.020945 dB, own samples 0.000029 dB, first 0.000001 dB; lp_out 30.553017 dB, own samples 30.541509 dB, first 30.132007 dB; signal_output 31.943701 dB, own samples 31.943539 dB, first 31.943539 dB;
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.93s
+| 0.5 | -38.9734 | -0.000009 |
+| 1 | -20.1040 | -0.000010 |
+| 2 | -10.9569 | -0.000012 |
+| 3 | -6.7675 | -0.000014 |
+| 4 | -4.0929 | -0.000015 |
+| 5 | -2.1577 | -0.000017 |
+| 6 | -0.6599 | -0.000018 |
+| 8 | 1.5559 | -0.000021 |
+| 10 | 3.1502 | -0.000024 |
+VCA law: largest difference 0.000024 dB
+| Filter | CUTOFF | PEAK | Feature | ngspice Hz | cents | dB | largest dB, 20 Hz to 20 kHz |
+| HP | 0 | 0 | differ: None None | | | | 0.101 at 19974 Hz |
+| HP | 0 | 7 | differ: None None | | | | 0.098 at 19974 Hz |
+| HP | 0 | 10 | differ: None None | | | | 0.098 at 19974 Hz |
+| HP | 2 | 0 | corner | 74.73 | -0.001 | -0.000 | 0.101 at 19974 Hz |
+| HP | 2 | 7 | peak | 49.55 | -0.009 | +0.000 | 0.000 at 52 Hz |
+| HP | 2 | 10 | peak | 56.74 | -0.028 | +0.000 | 0.098 at 19974 Hz |
+| HP | 4 | 0 | corner | 424.13 | +0.000 | +0.000 | 0.100 at 19974 Hz |
+| HP | 4 | 7 | peak | 254.48 | +0.012 | +0.000 | 0.001 at 244 Hz |
+| HP | 4 | 10 | peak | 291.40 | -0.013 | +0.000 | 0.098 at 19974 Hz |
+| HP | 6 | 0 | corner | 1997.38 | -0.004 | -0.000 | 0.094 at 19974 Hz |
+| HP | 6 | 7 | peak | 1372.55 | +0.031 | +0.000 | 0.005 at 1288 Hz |
+| HP | 6 | 10 | peak | 1572.31 | +0.013 | +0.000 | 0.102 at 19974 Hz |
+| HP | 8 | 0 | corner | 5774.41 | -0.001 | -0.000 | 0.026 at 13896 Hz |
+| HP | 8 | 7 | peak | 7221.23 | +0.273 | +0.001 | 0.127 at 14057 Hz |
+| HP | 8 | 10 | peak | 8342.48 | -1.356 | +0.001 | 0.161 at 19974 Hz |
+| HP | 10 | 0 | corner | 9689.65 | +17.049 | +0.058 | 0.074 at 1148 Hz |
+| HP | 10 | 7 | corner | 17153.90 | +19.455 | +0.150 | 0.254 at 3509 Hz |
+| HP | 10 | 10 | corner | 15100.21 | +27.646 | +0.150 | 0.191 at 2345 Hz |
+| LP | 0 | 0 | corner | 24.86 | -0.028 | +0.001 | 0.001 at 20 Hz |
+| LP | 0 | 7 | corner | 22.63 | +0.006 | -0.000 | 0.000 at 20 Hz |
+| LP | 0 | 10 | corner | 22.49 | +0.042 | -0.002 | 0.002 at 20 Hz |
+| LP | 2 | 0 | corner | 34.67 | -0.116 | +0.001 | 0.001 at 20 Hz |
+| LP | 2 | 7 | peak | 54.34 | -0.059 | +0.005 | 0.010 at 53 Hz |
+| LP | 2 | 10 | corner | 67.31 | -0.131 | +0.000 | 0.001 at 20 Hz |
+| LP | 4 | 0 | corner | 129.09 | -0.192 | +0.001 | 0.001 at 803 Hz |
+| LP | 4 | 7 | peak | 289.99 | +0.050 | +0.000 | 0.001 at 280 Hz |
+| LP | 4 | 10 | corner | 345.99 | -0.029 | +0.000 | 0.001 at 871 Hz |
+| LP | 6 | 0 | corner | 678.48 | -0.044 | +0.000 | 0.023 at 4342 Hz |
+| LP | 6 | 7 | peak | 1571.75 | +0.076 | -0.000 | 0.006 at 2126 Hz |
+| LP | 6 | 10 | corner | 1872.28 | -0.073 | -0.000 | 0.032 at 4734 Hz |
+| LP | 8 | 0 | corner | 3589.02 | -0.006 | +0.000 | 0.556 at 19974 Hz |
+| LP | 8 | 7 | peak | 8133.31 | +0.384 | +0.000 | 0.199 at 11359 Hz |
+| LP | 8 | 10 | corner | 9916.13 | -3.336 | -0.002 | 0.643 at 19974 Hz |
+| LP | 10 | 0 | corner | 13407.59 | +0.011 | +0.000 | 0.167 at 19974 Hz |
+| LP | 10 | 7 | differ: None None | | | | 0.366 at 19974 Hz |
+| LP | 10 | 10 | differ: None None | | | | 0.010 at 19974 Hz |
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.64s
+1.0e-6 A, -10 V: largest 5.750e-3 of the bias current, gm 7.291e-4
+1.0e-6 A, 0 V: largest 2.661e-3 of the bias current, gm 7.322e-4
+1.0e-6 A, 10 V: largest 2.105e-3 of the bias current, gm 3.051e-3
+1.0e-5 A, -10 V: largest 5.520e-3 of the bias current, gm 1.267e-3
+1.0e-5 A, 0 V: largest 3.937e-3 of the bias current, gm 2.737e-3
+1.0e-5 A, 10 V: largest 4.296e-3 of the bias current, gm 5.074e-3
+1.0e-4 A, -10 V: largest 6.566e-3 of the bias current, gm 1.731e-3
+1.0e-4 A, 0 V: largest 3.664e-3 of the bias current, gm 3.225e-3
+1.0e-4 A, 10 V: largest 4.932e-3 of the bias current, gm 5.607e-3
+8.3e-4 A, -10 V: largest 1.132e-1 of the bias current, gm 1.961e-2
+8.3e-4 A, 0 V: largest 1.150e-1 of the bias current, gm 1.799e-2
+8.3e-4 A, 10 V: largest 1.166e-1 of the bias current, gm 1.536e-2
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.19s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+tests exit 0

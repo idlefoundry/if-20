@@ -1,0 +1,17 @@
+
+running 1 test
+
+thread 'retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs' (1045275) panicked at crates/ms20-lab/tests/patches.rs:351:9:
+assertion `left == right` failed
+  left: String("240d4b35975c5f9300fbde917ab1f943a8e41285387c3723362cd289ab341e00")
+ right: "e3adf0d676f44c7df318031c6a83e85ecbeb0d3429c719991fc7b99bc7096130"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs ... FAILED
+
+failures:
+
+failures:
+    retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.01s
+

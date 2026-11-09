@@ -1,0 +1,46 @@
+selected filter device Jacobian largest scaled error: 4.846500512203179e-6
+largest Jacobian error, scaled by its row: 2.8284424706065897e-10
+largest gm vd / imax 0.0322 (tanh error 3.5e-4); internal node 1.671 V
+tolerance 1e-5 against 1e-12: 7.18802158072851e-8 of 4.2149331278042057e-1 (1.705370254467869e-7)
+tolerance 1e-5 against 1e-12: 1.0443334097498536e-7 of 9.105732950780124e-1 (1.146896592943e-7)
+test hi::rev1::tests::newton_tolerance_changes_nothing_measurable ... ok
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.68s
+EG2: 37 nodes, 50 Newton iterations, the largest difference 2.133e-10 V at eg2_hold_first_gate: engine 14.999972709 V, ngspice 14.999972709 V
+REV 1 filters: 59 nodes, 53 Newton iterations, the largest difference 4.073e-7 V at initial: engine 4.209875734 V, ngspice 4.209876142 V
+REV 2 filters: 109 nodes, 35 Newton iterations, the largest difference 5.257e-6 V at hp_y: engine 1.156638482 V, ngspice 1.156633225 V
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+mixed: harmonic 1 to 20 maximum 0.020945131 dB; ceiling 0.024 dB
+lp_out: harmonic 1 to 20 maximum 0.036142209 dB; ceiling 0.041 dB
+signal_output: harmonic 1 to 20 maximum 0.033465167 dB; ceiling 0.038 dB
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.59s
+cutoff sweep: window levels within 0.0393 dB; difference at most -16.7 dB under the window
+thread 'a_cutoff_sweep_follows_ngspice' (1383409) panicked at crates/ms20/tests/hi_rev1.rs:403:5:
+test a_cutoff_sweep_follows_ngspice ... FAILED
+default panel, drive 1: iterations 1.120 a solve, most 4; mixed 0.083752 dB, own samples 0.000133 dB, first 0.000004 dB; lp_out 0.248906 dB, own samples 0.165223 dB, first 0.002321 dB; signal_output 0.279845 dB, own samples 0.196169 dB, first 0.002329 dB;
+HP 0, LP 7 PEAK 7, drive 1: iterations 1.447 a solve, most 4; mixed 0.083752 dB, own samples 0.000133 dB, first 0.000004 dB; lp_out 0.229857 dB, own samples 0.146172 dB, first 0.000757 dB; signal_output 0.273302 dB, own samples 0.189626 dB, first 0.000881 dB;
+| LP | 2 | 52.544 | -0.139 | +0.009 |
+| LP | 4 | 276.640 | +0.012 | +0.009 |
+| LP | 6 | 1523.414 | +0.918 | +0.009 |
+| LP | 8 | 8782.315 | +25.255 | +0.219 |
+| HP | 2 | 48.104 | -0.017 | +0.005 |
+| HP | 4 | 242.576 | +0.028 | +0.006 |
+| HP | 6 | 1324.142 | +0.701 | +0.006 |
+| HP | 8 | 7649.928 | +18.171 | +0.247 |
+thread 'self_oscillation_pitch_matches_ngspice' (1383411) panicked at crates/ms20/tests/hi_rev1.rs:307:5:
+test self_oscillation_pitch_matches_ngspice ... FAILED
+HP 3 PEAK 7, LP 6 PEAK 7, drive 2: iterations 1.426 a solve, most 6; mixed 0.083752 dB, own samples 0.000133 dB, first 0.000004 dB; lp_out 0.162748 dB, own samples 0.079064 dB, first 0.001285 dB; signal_output 0.187529 dB, own samples 0.103845 dB, first 0.001299 dB;
+HP 0, LP 5 PEAK 10, drive 2: iterations 1.597 a solve, most 6; mixed 0.083752 dB, own samples 0.000133 dB, first 0.000004 dB; lp_out 9.224899 dB, own samples 9.157678 dB, first 0.002185 dB; signal_output 22.056020 dB, own samples 22.063448 dB, first 0.004217 dB;
+both CUTOFF and PEAK 10, drive 2: iterations 7.029 a solve, most 18; mixed 0.083752 dB, own samples 0.000133 dB, first 0.000004 dB; lp_out 27.122533 dB, own samples 27.112820 dB, first 27.112820 dB; signal_output 29.599170 dB, own samples 29.600167 dB, first 29.600167 dB;
+thread 'harmonics_at_the_takes_drive_match_ngspice' (1383410) panicked at crates/ms20/tests/hi_rev1.rs:202:5:
+    "default panel, drive 1 mixed: 0.08375163232520078 dB (ceiling 0.024), own samples 0.0001331548571750884 dB (ceiling 0.00005)",
+    "default panel, drive 1 lp_out: 0.2489061707946566 dB (ceiling 0.065), own samples 0.1652230445034912 dB (ceiling 0.045)",
+    "default panel, drive 1 signal_output: 0.2798454764429908 dB (ceiling 0.072), own samples 0.19616929234694164 dB (ceiling 0.052)",
+    "HP 0, LP 7 PEAK 7, drive 1 mixed: 0.08375163232520078 dB (ceiling 0.024), own samples 0.0001331548571750884 dB (ceiling 0.00005)",
+    "HP 0, LP 7 PEAK 7, drive 1 lp_out: 0.2298566248488524 dB (ceiling 0.056), own samples 0.14617226861088956 dB (ceiling 0.035)",
+    "HP 0, LP 7 PEAK 7, drive 1 signal_output: 0.2733023342423704 dB (ceiling 0.066), own samples 0.18962578479654132 dB (ceiling 0.046)",
+    "HP 3 PEAK 7, LP 6 PEAK 7, drive 2 mixed: 0.08375163220520657 dB (ceiling 0.024), own samples 0.0001331547371810179 dB (ceiling 0.00005)",
+    "HP 3 PEAK 7, LP 6 PEAK 7, drive 2 lp_out: 0.16274793904571117 dB (ceiling 0.034), own samples 0.07906380671376609 dB (ceiling 0.012)",
+    "HP 3 PEAK 7, LP 6 PEAK 7, drive 2 signal_output: 0.18752878923949903 dB (ceiling 0.04), own samples 0.10384508888640614 dB (ceiling 0.018)",
+test harmonics_at_the_takes_drive_match_ngspice ... FAILED
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.90s
+tests exit 101

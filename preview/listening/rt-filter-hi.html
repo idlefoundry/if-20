@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>REV 1 filter candidate · Listening room</title>
+<style>
+body{font:17px/1.6 system-ui,sans-serif;color:#f1eee6;background:#141817;max-width:760px;margin:48px auto;padding:0 24px}a{color:#b3ddc1}h1{line-height:1.15}.notice{border-left:3px solid #c9a668;padding-left:18px;color:#eadab7}article{margin:28px 0;padding:20px;border:1px solid #3d4943;border-radius:12px}audio{width:100%}.small{font-size:.86rem;color:#b3bdb7}
+</style>
+</head>
+<body>
+<p><a href="index.html">Back to the listening room</a></p>
+<h1>A rejected REV 1 filter candidate</h1>
+<p class="notice">Diagnostic only. This candidate is not accepted as HI. It exceeds the measured CPU slice, and its high-CUTOFF, PEAK-10 solve reaches its iteration cap. The full fidelity matrix is unqualified.</p>
+<p>The same circuit-generated saw drives the high-pass, low-pass and VCA. HP CUTOFF 0, HP PEAK 0, LP CUTOFF 7, LP PEAK 7, VOLUME 10; EG2 holds the VCA open. At this single setting, the native low-pass output's first twenty harmonics differ from ngspice by at most 0.0362 dB.</p>
+<article>
+<h2>Reduced candidate</h2>
+<audio controls preload="metadata" src="rt-filter-hi/candidate.wav"></audio>
+</article>
+<article>
+<h2>ngspice 47</h2>
+<audio controls preload="metadata" src="rt-filter-hi/ngspice.wav"></audio>
+</article>
+<p class="small">Both files use one shared listening gain. These are derivatives of SIGNAL OUT before the candidate's production decimator: resampled to 48 kHz, DC removed, fifty measured periods repeated to three seconds, with 10 ms end fades. They are an isolated block comparison, not a whole voice or a plug-in render.</p>
+<p><a href="rt-filter-hi/record.json">Sources, processing and SHA-256 records</a></p>
+<p class="small">Made on omarchy, 8 November 2026. The numerical smoke comparison covers one setting; resonance pitch, self-oscillation, the VCA gain sweep and moving controls have not been qualified.</p>
+</body>
+</html>

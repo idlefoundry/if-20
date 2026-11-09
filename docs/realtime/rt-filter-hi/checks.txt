@@ -1,0 +1,28 @@
+Machine: omarchy. Date: 2026-11-08. Branch: w/rt-filter-hi. Base: 430ffb4.
+CARGO_TARGET_DIR=/home/idlewile/.cache/ms20-target-rt-filter-hi
+CARGO_BUILD_JOBS=4. All heavy commands ran at nice 19 under ionice -c3.
+
+cargo fmt --all -- --check: exit 0.
+cargo clippy --offline --workspace --all-targets -- -D warnings: exit 0.
+REQUIRE_NGSPICE=1 cargo test --offline --workspace: exit 101.
+135 passed, 1 failed, 1 ignored before Cargo stopped at ms20-lab's patches test binary.
+Failure: retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs.
+Its retained hash differs from the current deck. See retained-patch-failure.log.
+git diff 430ffb4 -- crates/ms20-lab crates/ms20-circuit docs/work/patches-gates: empty.
+No baseline reference data or test tolerance was changed to answer this failure.
+
+REQUIRE_NGSPICE=1 cargo test --offline -p ms20 -- --nocapture: exit 0; 9 passed.
+selected_device_jacobians_match_central_differences: 4.846500512203179e-6, ceiling 6e-6.
+bad_filter_inputs_fail_closed: passed.
+high_cutoff_peak_ten_is_rejected_at_the_solver_cap: passed as a rejection check.
+The first rejected native step is 3060; iterations 53409, capped 1, rounds_capped 0.
+lp_seven_peak_seven_drive_one_has_bounded_harmonic_error_against_ngspice: passed.
+mixed: 0.020945131 dB, ceiling 0.024 dB.
+lp_out: 0.036142209 dB, ceiling 0.041 dB.
+signal_output: 0.033465167 dB, ceiling 0.038 dB.
+Native smoke: 86400 steps, 96405 Newton iterations, capped 0, rounds_capped 0.
+filter_fidelity_measurements_reject_short_nonfinite_and_silent_inputs: passed.
+The three pre-existing adapter tests and LM13600 test also passed.
+
+The release native export at 182fbf4 matches the original smoke export byte for byte.
+SHA-256: 3c1f27af77bd4584c7a1cf8432c80e889fbf558e0c3773e61031682e719ff648.

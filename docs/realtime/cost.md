@@ -114,3 +114,205 @@ converges, and the live engine now takes such a sample again in 16 sub-steps fro
 take 30 us and REV 2's 304 us; EG2's worst block, 63 ms for 256 samples (5.3 ms of audio), comes from
 the 40 ms after each gate edge, when its 127 controls move every sample. Way B (option 2) reduces
 the controls: the LM13600 sections, the CMOS chips' pad and protection diodes, the op-amps.
+
+## HI: the REV 1 filters
+
+**Rejected cost-first candidate, omarchy, 2026-11-08.** The fixed-panel prototype in
+`ms20::hi::filter::Prototype` does not meet the 1.2 us a 48 kHz sample slice. No HI quality mode
+has been enabled. Its remaining fidelity work stops at this gate, as the worker brief requires.
+
+The candidate reads the default REV 1 build, trims, parts and device cards from `ms20-circuit`.
+It keeps Q2 and Q3 of both Korg35s, all four PEAK diodes and Q19 nonlinear: nine devices,
+14 controls, including their charges. The bias and buffer devices, op-amp slew and rail clamps,
+and the open INITIAL diode keep their operating-point linearisations. The kit forms the linear
+state space with the junction capacitances included; its live engine folds 20 of the 43 modes
+algebraically. Those approximations require qualification. This is a reduction of the shared
+engine, rather than a completed solve using each filter's circuit structure.
+
+The path runs at 192 kHz, then decimates SIGNAL OUT with two kit `over::Half` stages. Its delay
+is 31.5 host samples. The kit has no interpolator at this revision; the bench supplies four
+samples of the calibration's repeating PWL drive a host sample. HP and LP probes are retained
+for measurement, but their diagnostic outputs are not decimated in the timed path. Moving
+controls and state transfer between preparations are not implemented; their cost is excluded.
+
+The matrix was in `examples/filters_hi.rs` before measurement: default panel, LP CUTOFF 7 and
+PEAK 7 with HP 0, then both CUTOFFs and PEAKs at 10; drive scales 1, 1 and 2 respectively.
+The latter is the calibration jobs' hottest drive. VOLUME is the default 0.5 in the first case
+and 1 in the others; EG2 holds the VCA at 5 V throughout. Each case has five 2 s runs, each
+375 blocks of 256 frames, paced at 48 kHz, one voice on one thread. Preparation and 50 ms of
+warm-up precede timing. Input evaluation, finite/cap checks and SIGNAL OUT decimation are timed.
+
+Production code: `182fbf4`, release with `debug = 1`, nice 19, idle I/O, four build jobs.
+`scripts/realtime/bench_filter_hi.sh` builds first, waits for the exclusive timing lock, and
+records uptime before and after even on failure. Two consecutive quieter passes are retained
+in [rt-filter-hi](rt-filter-hi/README.md). Ordinary background applications remained open.
+An earlier run overlapped heavy DAW activity and is excluded. These are elapsed wall times,
+including scheduling, rather than an assertion about an isolated core's intrinsic cost.
+
+| Case | Median mean, pass A (us a sample) | Median mean, pass B | Ceiling | Largest block across both (ms) | Result |
+|---|---:|---:|---:|---:|---|
+| Default, drive 1 | 7.365027 | 7.400232 | 1.2 | 3.125770 | Misses the slice. |
+| LP 7, PEAK 7, drive 1 | 8.358711 | 8.370819 | 1.2 | 3.472489 | Misses the slice. |
+| Both CUTOFFs and PEAKs 10, drive 2 | Not timed | Not timed | Zero capped solves | Not timed | Rejected in warm-up at native step 3060, 15.9375 ms. |
+
+The larger repeated medians exceed the slice by 6.200232 and 7.170819 us a sample: 6.17 and
+6.98 times its cost. Even the smallest measured mean is 7.070526 us. The first two cases have
+zero capped solves; the last reaches one Newton cap and returns an error, with 53,409 total
+iterations at that point. No worst-block or moving-control acceptance is claimed.
+
+The remaining representation still carries 43 modes and 14 coupled controls. A solve which
+eliminates the circuit's algebraic nodes by its structure could reduce that work, but its cost
+and fidelity have not been measured here. These figures establish this candidate's failure,
+not a lower bound for every possible block model. The recommendation to the lead is to keep
+it out of HI and seek a new bounded implementation brief after review. Increasing the CPU
+slice alone would not qualify its frozen nonlinearities or its capped high-PEAK case.
+
+Reproduce the timing with:
+
+```sh
+bash scripts/realtime/bench_filter_hi.sh crates/ms20/tests/fixtures/rt-filter-hi-period.txt 2
+```
+
+It intentionally exits nonzero for this candidate. Fidelity and the workspace check failure
+are recorded in [fidelity.md](fidelity.md).
+
+## HI: the REV 1 filters from their own equations (rt-filter-hi-2)
+
+**Measured 2026-11-08 on omarchy; misses the 1.2 us a sample slice about five times at the
+default panel and seventeen times at the costliest settings.** The model is
+[filter-hi.md](filter-hi.md)'s: each Korg35 and the VCA as its linear network reduced onto its
+nonlinear devices' junctions (six controls a filter, two in the VCA), the trapezoidal rule,
+Newton with the analytic Jacobian, at four times 48 kHz behind an interpolator and the kit's
+decimator (`rev1::Path`). Every solve converged; none reached the cap. Its fidelity is in
+[fidelity.md](fidelity.md).
+
+The bench (`examples/filters_hi2.rs`, `scripts/realtime/bench_filter_hi2.sh`) times the whole
+path, interpolation and decimation included, paced at 256 frames and 48 kHz on one thread under
+the exclusive timing lock, five 2 s runs a case after 50 ms untimed; the drive is the
+calibration's period sampled at 48 kHz and computed outside the timed span. Cases as the first
+worker's: the default panel at drive 1; LP CUTOFF 7, PEAK 7 (HP 0) at drive 1; both CUTOFFs and
+PEAKs at 10 with the calibration's hottest drive (2). Another program's DAW helpers (nice -8,
+five to seven cores) ran beside every pass and do not take the lock; the load average was 13 to
+20, so these figures are upper bounds. Runs and logs are in [rt-filter-hi-2](rt-filter-hi-2/README.md).
+
+| Case, four times | Pass C median (us a sample) | Pass D median | Pass D on a CPU | Slice | Worst block, C and D (us) | Iterations a solve |
+|---|---:|---:|---:|---:|---:|---:|
+| Default, drive 1 | 6.94 | 6.14 | 5.83 | 1.2 | 3525 | 1.53 |
+| LP 7, PEAK 7, drive 1 | 6.32 | 6.11 | 6.13 | 1.2 | 3304 | 1.66 |
+| Both CUTOFFs and PEAKs 10, drive 2 | 20.35 | 20.78 | 20.60 | 1.2 | 7721 | 6.00 |
+
+At eight times (pass A of `cost-8x`, the code before the interpolator's last change) the medians
+are 11.68, 10.72 and 23.91 us. The costliest case barely grows there: its oscillation (about
+33 kHz) takes fewer iterations when better resolved (4.4 a solve against 6.0). A 256-frame
+block lasts 5333 us; the costliest case's worst block, 7.7 ms, overruns it on its own.
+
+**What costs it** (the same build under the lock, the default panel driven by a saw):
+a step of all three blocks takes 0.90 to 1.0 us at 1.06 iterations a solve, four of them a host
+sample; of each step, the two Korg35s' device evaluations take 0.35 to 0.4 us (160 to 190 ns
+each: Q2 and Q3 with four exponentials and, below 0.375 V a junction, four powers for their
+depletion charges, Q1 and the diodes one exponential each); the Newton linear algebra (a 6 by 6
+system a filter an iteration) and the eight histories' update take the rest. Interpolation and
+decimation take 280 ns a host sample, most of it the kit's two decimators. The costliest
+setting costs three to four times more for its iterations: a filter oscillating at 33 kHz is
+sampled six times a period, so each step's start is far from its solution.
+
+**What would change it** (none measured yet):
+1. Twice the host's rate instead of four: about half the cost, but the warping that the
+   prewarping does not remove grows fourfold by its square law (estimated: harmonics near
+   0.16 dB, mark 8's self-oscillation near 25 cents), outside the brief's aims.
+2. Both filters solved side by side in SIMD lanes, as the CA-72 pairs its filters
+   (`tick_pair`): the high-pass's output reaching the low-pass a step late is a pure delay of
+   5 us, not a loop. Perhaps 1.6 times on the filters' part.
+3. Cheaper devices: the depletion charges' powers by a table exact to 1e-12, or held at their
+   step's start; fewer device evaluations by reusing the Jacobian (a chord step).
+4. A slice nearer the measured cost: this model at four times is about 6 us a sample at the
+   default panel on a loaded omarchy, more than the brief's whole HI voice (2.7 to 3.7 us) and
+   the CA-72's HI voice in its worst case (3.9 to 4.7 us, its `numerics.md`) for these three
+   blocks.
+Even all of 1 to 3 together are unlikely to reach 1.2 us without losing the fidelity measured
+here; that choice is the owner's.
+
+## HI REV 1: the measured optimisation round (rt-filter-hi-2, continued)
+
+The lead's order of 2026-11-08: each listed change measured alone for cost and fidelity, the
+costliest case's worst block under 34 % of 5.33 ms, then the cheapest combination that keeps every
+guarded figure. Each change is an `rev1::Options` switch (`MS20_HI_OPTIONS`);
+`scripts/realtime/study_filter_hi2.sh NAME FACTOR OPTIONS` times it with the paced bench under the
+exclusive lock (five 2 s runs a case) and then runs every `ms20` test with it, ngspice required.
+Its files are in [rt-filter-hi-2/study](rt-filter-hi-2/study). Another program's DAW helpers
+loaded the machine for most of the study (load average 10 to 26, outside the lock): wall times
+there are dominated by preemption, so the table gives the thread's least time on a CPU a 48 kHz
+sample over the five runs (`/proc/thread-self/schedstat`) with the iterations a solve; runs
+differ by about 5 % at equal load. "best" and "best-rate2" ran on a quiet machine (load 1 to 2).
+
+| Row | Change | Default | LP 7 PEAK 7 | Both 10, drive 2 | Its worst block (ms, wall) | Load | Guarded figures |
+|---|---|---:|---:|---:|---:|---|---|
+| base | the accepted model (5d2339e) | 5.10 (1.53) | 5.74 (1.66) | 17.45 (6.00) | 31.9 | 15–19 | all pass |
+| rate2 | (a) twice the rate, prewarped | 1.88 (1.16) | 2.43 (1.49) | 11.25 (7.10) | 13.3 | 10–11 | fail: harmonics 0.15–0.20 dB, self-oscillation mark 8 25 cents, the sweep |
+| columns | the products by columns (vectorised) | 5.03 (1.53) | 6.09 (1.66) | 19.60 (6.00) | 15.7 | 12–18 | all pass |
+| charges-table | (c) Q2's and Q3's depletion power from a table | 4.98 (1.53) | 5.66 (1.66) | 18.16 (6.00) | 29.0 | 10–12 | all pass |
+| charges-linear | (c) the depletion charges linear at the operating point | 4.82 (1.53) | 5.35 (1.66) | 17.51 (6.00) | 15.1 | 12–13 | all pass |
+| charges-none | (c) the depletion charges left out | 4.76 (1.53) | 5.78 (1.70) | 18.70 (6.17) | 20.9 | 13–16 | fail: harmonics up to 1.76 dB, self-oscillation, the sweep |
+| start-parabola | (d) the start extrapolated by a parabola too | 5.47 (1.64) | 5.93 (1.64) | 41.75 (13.92) | 71.9 | 15–16 | fail: the tolerance study |
+| chord | (d) the Jacobian reused while the controls move under 1 mV | 4.12 (1.53) | 5.08 (1.66) | 17.30 (6.00) | 40.2 | 14–16 | fail: the tolerance study (1.3e-5 against 3e-7) |
+| current-guess | the diodes' voltage guessed from their extrapolated current | 4.92 (1.42) | 5.94 (1.63) | 17.12 (5.62) | 71.6 | 11–14 | all pass |
+| current-limit | the diodes' Newton step limited by their current, the 0.1 V limit lifted | 4.91 (1.53) | 6.37 (1.66) | 16.79 (5.43) | 54.6 | 22 | all pass |
+| period | the start one oscillation period back, interpolated in the solutions' history | 5.34 (1.53) | 6.11 (1.66) | 4.55 (1.17) | 31.7 | 22–23 | all pass |
+| period-linear | period with charges-linear | 5.42 (1.53) | 5.53 (1.66) | 4.51 (1.17) | 59.5 | 26 | all pass |
+| period-table | period with charges-table | 5.15 (1.53) | 5.96 (1.66) | 4.56 (1.17) | 12.8 | 19–24 | all pass |
+| **best** | **period, the products by rows (1c5a53c)** | **5.17 (1.53)** | **5.99 (1.66)** | **4.44 (1.17)** | **1.76** | **1** | **all pass** |
+| best-rate2 | best at twice the rate | 2.08 (1.16) | 2.57 (1.49) | 5.46 (3.47) | 2.84 | 1–2 | fail, as rate2 |
+
+Each cell is us a sample on a CPU with the Newton iterations a solve; the worst block is the
+costliest case's.
+
+**What each change did:**
+- **(a) Twice the rate** is 2.5 to 2.6 times cheaper at the ordinary settings, but the warping the
+  prewarping leaves grows fourfold: harmonics 0.15 to 0.20 dB against ceilings of 0.035 to 0.052,
+  mark 8's self-oscillation 25 and 18 cents, the sweep's difference -16.7 dB. Out.
+- **(b) The two filters in SIMD lanes,** as the CA-72 pairs its filters (`vcf::tick_pair`, its
+  `pair::L` two `f64` lanes, SSE2's width), was measured by its effect rather than built: the
+  products written by columns, which the compiler puts in the same two-wide registers, gained
+  nothing measurable (row against column, alternated twice on a quiet machine: 5.17 and 5.22
+  against 4.98 and 5.73 us at the default panel); the whole step built for AVX2 (four wide, a
+  diagnostic, not a shipping build) took 706 ns against 670 with SSE2. The step is not bound by
+  the vectors' width but by its dependent chains (the 6 by 6 elimination, the devices'
+  exponentials and divisions), which lanes do not shorten; pairing the filters also needs the
+  high-pass's output a step late at the low-pass (a 5 us delay). Not pursued.
+- **(c) Cheaper charges:** the table and the linear form keep every figure and save at most 5 to
+  7 %, about the runs' spread (the depletion powers are a small part of a device evaluation, 140
+  to 160 ns, mostly the junctions' exponentials); leaving the charges out breaks the harmonics.
+  Neither is in the best combination.
+- **(d) The start and the chord step:** extrapolation by the line through the last two solutions
+  (or the last where the line guessed worse) is the model's own; a parabola guesses worse at
+  33 kHz. The chord step (the Jacobian kept while the controls move under 1 mV) saves 15 to 20 %
+  but breaks the tolerance study, as the CA-72 found it would (its numerics.md: the stale
+  Jacobian's error accumulates in a self-oscillating filter). Out.
+- **The costliest case** iterated six times a solve because both filters oscillate near 33 kHz,
+  under six samples a period: the limiting diodes' voltage swings across them each half period
+  and every start lies far from its solution. Guessing the diodes from their current, or
+  limiting their step by it, moves this by 10 %. **Guessing one oscillation period back** (the
+  period from the diode control's rising crossings of its mean, steady within 5 %; the solutions'
+  history interpolated there by a cubic through four steps; taken only where it guessed best at
+  the step before) brings it to 1.17 iterations a solve and 4.4 us a sample, and its worst
+  block to 1.76 ms, 33 % of the period: **under the brief's 34 %.** It changes nothing at the
+  other settings, where the filters do not oscillate.
+
+**The final A/B** ([rt-filter-hi-2/final](rt-filter-hi-2/final), the accepted model's build and
+the best's alternated three times under the lock at load 0.7 to 2.7): the accepted model 4.9 to
+5.1, 5.6 to 5.7 and 18.0 us a sample (wall medians), its costliest worst block 5.3 to 5.8 ms; the
+best 5.2 to 5.3, 5.9 to 6.1 and 4.4 to 4.9 us, its costliest worst block 1.59 to 1.73 ms (30 to
+32 % of the period). The period start's bookkeeping (the history, the crossings, the cubic)
+costs about 5 % at the ordinary settings, where the filters do not oscillate and it gains
+nothing.
+
+**The best combination** is the model with the period start (now `Options::DEFAULT`): on a quiet
+omarchy (load 1), 5.17 us a sample at the default panel, 5.99 at LP 7 PEAK 7 and 4.44 at both
+PEAKs and CUTOFFs 10 with drive 2, every guarded figure kept. The ordinary settings are where they
+were (the baseline measured 4.8 to 5.1 us there); the costliest falls from 18 to 4.4 us. The
+1.2 us slice is missed 4.3 to 5 times; at twice the rate it would be 2.1 to 2.6 us, outside the
+figures. **What remains:** per 192 kHz step, two 6-control Newton solves (each iteration a 6 by 6
+elimination and the devices' six exponentials, about 150 ns for a Korg35's devices) and the eight
+histories' update; four steps a sample. Reaching 1.2 us faithfully would need a discretisation
+accurate enough at twice the rate (the warping, not the nonlinearity, is what fails there), or a
+budget near 5 us for these three blocks: the owner's decision.
