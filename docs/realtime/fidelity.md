@@ -510,3 +510,44 @@ would not converge in the offline solve; four attempts, reverted (the report). Q
 capacitances are on the ramp (about a cent each), so the full pitch path needs them in the map.
 Not started: the converters, the keyboard's CV, trigger and portamento, the waveshapers, PW,
 PITCH, the scales and MASTER TUNE.
+
+## The pitch path (rt-vco-hi-2, continued 2026-11-09)
+
+**The core with its buffer and cascode.** `vco_prep` at `Boundary::Core` adds the ramp's buffer
+(VCO 1's Q1 and R14, VCO 2's Q12 and R60) and the cascode (R15 and Q5, R59 and Q8), the current
+drawn at the cascode's source where the converter's collector connects. Its operating point would
+not converge (rt-vco-hi-2's first part); it now starts from the reset network's steady cycle, the
+buffer's and cascode's nodes from their square laws, with no operating point, and settles in a
+few nanoseconds of very short steps. Their gate charge on the ramp raises the effective
+capacitance by 0.09 % (about 1.6 cents). Against ngspice (omarchy, the decks of the first part
+with the same parts): pitch within 0.0077 cent (VCO 1) and 0.0069 cent (VCO 2) at C-1 to C-4 at
+every scale; threshold within 0.029 mV, top within 0.0097 mV, rise within 0.22 ns; harmonics 1 to
+20 below 20 kHz within 0.0157 and 0.0037 dB. Guards 0.01 cent, 0.04 mV, 0.015 mV, 0.3 ns, 0.02 dB
+(`vco1_core_with_buffer_and_cascode_*`, `vco2_...`).
+
+**The exponential converters** (`hi::vco_expo`): the parts reached from each converter's sum
+(the range ladder and contact, the TL081 with its null, the matched pair, D5 or D6, R28 or R45,
+the pitch trim, the small reference, VCO 2's PITCH and R55) and the cascode, solved at DC with
+the op-amps' DC macromodels (gain 2e5 through 75 ohm, input bias, the null's 12.5 mV a volt).
+Against ngspice's DC sweeps (every scale, CV 0.5 to 9 V, `exp_control` -10, 0 and +10 mV, ramp
+held at 10.5 V): within 0.00002 cent; guard 0.0001 (`vco*_converter_matches_ngspice_at_every_scale`).
+In real time (`Table`): the input current exact and linear in the CV, times `exp(g)`, `g` bicubic
+over the CV (0.25 V) and `exp_control` (5 mV), 4,746 points built in 0.09 s a scale; within
+0.0008 cent of the offline solve halfway between its points wherever the current is within the
+core map's 0.1 to 400 uA; guard 0.001 (`vco*_converter_table_matches_its_offline_solve`). Above
+about 1 mA the cascode leaves saturation against its drain resistor and the table does not follow
+(10 mV steps gave 0.013 cent near 400 uA).
+
+**The keyboard's held CV** (`hi::keyboard`): IC5's output at each key from a DC solve of the CV
+path (the divider, IC4.a, J23 conducting into C6, IC5 with its null; IC13.a's 60 nA bias drawn
+through R141 kept; the trigger and hold logic left out), then R46, J26, R207 and J24 into both
+ladders in closed form (both ladders load IC5 through R46: about 6 mV at C-4, 1.3 cents). The
+closed form is within 0.00013 cent of the joint offline solve with both converters at the four
+Cs. **MASTER TUNE** (`hi::total::Bus`): the bus's open-circuit voltage from a DC solve of the
+total modulation section, its 98 ohm source resistance loaded by both converters' base currents
+(about 14 uV at 40 uA each, near a cent, and coupling the two VCOs). **PITCH** enters as a shift
+of `exp_control` (the divider into the pitch control solved alone). **Portamento**: one exact
+first-order step a sample, `(R30 + VR10 + J23's zero-bias channel) C6`.
+
+ngspice's checks of the keyboard, portamento, MASTER TUNE, PITCH and the whole section's pitch
+from its CV: see below.

@@ -1,3 +1,6 @@
+//! ngspice at RELTOL 1e-6 and VNTOL 1e-9, ABSTOL, CHGTOL and TRTOL at their defaults (tighter, it
+//! stops at the key's edge).
+//!
 //! Portamento: the time constant of IC5's glide from one key to the next (`hi::pitch::
 //! portamento_tau`) against ngspice's whole keyboard section with both converters attached
 //! (ramps held), key 12 held from 1 ms, released at 50 ms, key 24 pressed at 50.5 ms; ngspice's
@@ -47,7 +50,7 @@ fn portamento_time_constant_matches_ngspice() {
         let stop = 0.0505 + 8.0 * tau.max(2e-3);
         let step = (tau / 200.0).clamp(1e-6, 1e-4);
         let mut deck = String::from(
-            "MS-20 keyboard portamento into both converters; omarchy\n.temp 25\n.options method=gear maxord=2 reltol=1e-6 abstol=1e-15 vntol=1e-9 chgtol=1e-18 trtol=1\n",
+            "MS-20 keyboard portamento into both converters; omarchy\n.temp 25\n.options method=gear maxord=2 reltol=1e-6 vntol=1e-9\n",
         );
         deck.push_str(&ms20_lab::models::library());
         for (rail, volts) in circuit::RAILS {

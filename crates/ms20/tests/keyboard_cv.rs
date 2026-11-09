@@ -1,3 +1,6 @@
+//! ngspice at RELTOL 1e-6 and VNTOL 1e-9, ABSTOL, CHGTOL and TRTOL at their defaults: tighter, it
+//! stops at the key's 10 us edge ("timestep too small" at Q5 or J23, ITL4 100 or not).
+//!
 //! The keyboard's steady CV at a held key into both VCOs' converters (`hi::keyboard::Keys` and
 //! `hi::vco_expo::Table`) against ngspice's whole keyboard section (its trigger and hold logic
 //! included) with both converters, their cascodes and J24 attached: the key pressed at 1 ms, the
@@ -48,7 +51,7 @@ fn keyboard_cv_into_both_converters_matches_ngspice() {
                             .filter(|p| p.refdes == "J24.normal"),
                     );
                     let mut deck = String::from(
-                        "MS-20 keyboard CV into both converters; omarchy\n.temp 25\n.options method=gear maxord=2 reltol=1e-6 abstol=1e-15 vntol=1e-9 chgtol=1e-18 trtol=1\n",
+                        "MS-20 keyboard CV into both converters; omarchy\n.temp 25\n.options method=gear maxord=2 reltol=1e-6 vntol=1e-9\n",
                     );
                     deck.push_str(&ms20_lab::models::library());
                     for (rail, volts) in circuit::RAILS {
