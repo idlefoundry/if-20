@@ -262,3 +262,26 @@ at VGS 0. Its unchanged charge targets measure Ciss 13.000005 pF and Crss
 and 199.9463, VBE magnitude 0.619385 and 0.619391 V, fT 248.8943 and
 179.6908 MHz, and VCE(sat) magnitude 0.149832 and 0.180349 V, respectively.
 These are isolated qualification results, not a convergence guarantee.
+
+## Experimental reset cards for the council pulse study
+
+`vco2_pulse_study::{Q2SC1685S_SHEET_STUDY,Q2SA564S_SHEET_STUDY}` are
+named lab variants, absent from the default library and the transcription.
+The cached `2SC1685Q.pdf` page 1 and Panasonic `2SA564-original.pdf` printed
+page 101 give S hFE 290 to 460 at 2 mA, 10 V and 260 to 520 at -2 mA, -5 V,
+Cob 3.5 pF at magnitude VCB 10 V, and minimum fT 150 MHz at magnitude IE 2 mA,
+VCB 10 V. BF 335 and 350 put hFE near the geometric rank centres after Early
+and knee effects: measured 364.59 and 367.20. TF 0.82 ns represents the fT
+lower limit, giving current gain 1.071 at 150 MHz for both. This is an assumed
+choice within a bound, not a sheet typical. CJC remains 8.428 pF, derived
+from the same Cob anchor. Both pass the sheet saturation maxima; the NPN
+sheet's typical 0.3 V saturation is not fitted (the card gives 0.174 V).
+
+IS, BR, VAF, IKF, RB, RE, RC, CJE, TR and junction shape retain the existing
+generic assumptions; the sparse sheets do not uniquely identify them or
+reset storage. The PNP's coarse VBE curve supplies no tighter 1 mA bound
+than the existing assumption regression. Confidence is medium at the stated
+anchors and low for reset dynamics. The named test
+`experimental_reset_cards_meet_cached_sheet_rank_capacitance_and_frequency_limits`
+enforces rank, Cob, minimum fT and saturation maxima. The pulse results test
+sensitivity to one admissible pair, not every device consistent with the sheets.

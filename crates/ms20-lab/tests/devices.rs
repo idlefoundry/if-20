@@ -1412,3 +1412,81 @@ fn cd4007_channel_pad_charge_is_an_explicit_assumption() {
         assert!(a30.contains(required), "missing {required}");
     }
 }
+
+#[test]
+fn experimental_reset_cards_meet_cached_sheet_rank_capacitance_and_frequency_limits() {
+    use ms20_lab::vco2_pulse_study::{Q2SA564S_SHEET_STUDY, Q2SC1685S_SHEET_STUDY};
+    let Some(ng) = plugin_kit_spice::for_test("sheet reset study cards") else {
+        return;
+    };
+    // 2SC1685Q.pdf p. 1 and 2SA564-original.pdf p. 101, 25 C.
+    // These are experimental S-rank cards. Unspecified storage and reverse operation remain GS.
+    for (q, sign, vce, low, high, saturation_current, saturation_base, saturation_max) in [
+        (Q2SC1685S_SHEET_STUDY, 1., 10., 290., 460., 0.1, 0.01, 0.5),
+        (Q2SA564S_SHEET_STUDY, -1., 5., 260., 520., 0.05, 0.0025, 1.),
+    ] {
+        let card = models::bjt(&q);
+        let p = run(&ng, &format!("{card}Vref ref 0 {}\nIforce 0 c {}\nEservo drive 0 ref c 100k\nVsense drive b 0\nQtest c b 0 {}", sign*vce, sign*0.002, q.name), &["op"]).remove(0);
+        typical("sheet VCE", sign * scalar(&p, "c"), vce, 1e-4);
+        bounded(
+            "sheet S rank",
+            sign * 0.002 / scalar(&p, "i(vsense)"),
+            low,
+            high,
+        );
+        let p = run(
+            &ng,
+            &format!(
+                "{card}Vc c 0 DC {} AC 1\nQtest c 0 e {}\nRanchor e 0 1e15",
+                sign * 10.,
+                q.name
+            ),
+            &["ac lin 1 1Meg 1Meg"],
+        )
+        .remove(0);
+        typical(
+            "sheet Cob at 10 V",
+            -complex(&p, "i(vc)", 1)[0].1 / (2. * std::f64::consts::PI * 1e6),
+            3.5e-12,
+            0.02,
+        );
+        // Both sheets specify fT >= 150 MHz at |IE| 2 mA, |VCB| 10 V.
+        // Common-base DC voltage is set directly; emitter is shorted only for AC.
+        let p = run(
+            &ng,
+            &format!(
+                "{card}Ie e 0 {}\nVc c 0 DC {}\nVb b 0 DC 0 AC 1\nCe e 0 1\nQtest c b e {}",
+                sign * 0.002,
+                sign * 10.,
+                q.name
+            ),
+            &["ac lin 1 150Meg 150Meg"],
+        )
+        .remove(0);
+        let ic = complex(&p, "i(vc)", 1)[0];
+        let ib = complex(&p, "i(vb)", 1)[0];
+        bounded(
+            "sheet current gain at 150 MHz",
+            ic.0.hypot(ic.1) / ib.0.hypot(ib.1),
+            1.,
+            2.,
+        );
+        let p = run(
+            &ng,
+            &format!(
+                "{card}Ic 0 c {}\nIb 0 b {}\nQtest c b 0 {}",
+                sign * saturation_current,
+                sign * saturation_base,
+                q.name
+            ),
+            &["op"],
+        )
+        .remove(0);
+        bounded(
+            "sheet saturation maximum",
+            sign * scalar(&p, "c"),
+            0.,
+            saturation_max,
+        );
+    }
+}

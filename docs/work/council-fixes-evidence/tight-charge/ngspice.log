@@ -1,0 +1,94 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: ms-20 typed pitch sections; 5 ms convergence bench
+
+Doing analysis at TEMP = 25.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+Note: Starting dynamic gmin stepping
+Note: Dynamic gmin stepping completed
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vp                                          15
+vn                                         -15
+raw                                         18
+vco2_cv                                      4
+vco2_ladder1                           3.00102
+vco2_ladder2                           2.00205
+vco2_ladder3                           1.00307
+vco2_ladder4                        0.00409172
+vco2_ladder5                        0.00409147
+vco2_ladder6                        0.00409122
+vco2_ladder7                        0.00409097
+vco2_sum                            0.00409072
+vco2_null1                            -14.2308
+vco2_null_wiper                        -14.653
+vco2_null5                            -14.5578
+vco2_small_reference                  0.067867
+x_vco2_ic7.reference                       -14
+x_vco2_ic7.effective                0.00408738
+x_vco2_ic7.xmain.x                   -0.668431
+x_vco2_ic7.xmain.internal            -0.668431
+vco2_log_output                      -0.667003
+exp_control                                  0
+vco2_common                          -0.476557
+vco2_sink_source                      0.902535
+vco2_pitch_control                 -0.00286963
+vco2_pitch_trim_wiper                 -13.4962
+vco2_interval_wiper               -0.000717408
+vco2_sink_drain                        8.29279
+vco2_ramp                              8.38292
+vco2_buffer                             9.5773
+vco2_reset_drive                       8.91127
+vco2_divider                           8.22591
+vco2_reset_collector                   14.3163
+vco2_pullup_base                       9.57814
+vco2_timing_terminal                   8.38292
+vco2_saw                                0.0006
+vco2_vco2_reference                      2.706
+x_vco2_ic6_a.x                         13.9969
+x_vco2_ic6_a.internal                  13.9969
+vco2_comparator                         13.987
+vco2_vco2_pulse                       0.827392
+vco1_cv                                      4
+vco1_saw_wave                                0
+wave1                              1.98329e-15
+wave2                                 0.827391
+mixer_mix1                         1.98329e-09
+mixer_mix2                            0.331353
+mixer_mix_sum                        0.0019833
+ext_signal                         1.98329e-09
+mixed                                 -0.32942
+mixer_mix_plus                         0.00198
+x_mixer_ic8_a.x                      -0.329693
+x_mixer_ic8_a.internal               -0.329693
+vco1_pulse                                   0
+vco1_triangle                                0
+ring_wave                                    0
+white                                        0
+b.x_vco2_ic7.boffset#branch           -6.5e-11
+b.x_vco2_ic7.breference#branch     -0.00015772
+e.x_mixer_ic8_a.eo#branch          3.64345e-06
+e.x_vco2_ic6_a.eo#branch          -0.000131596
+e.x_vco2_ic7.xmain.eo#branch       1.90446e-05
+v_fixture_white#branch                       0
+v_fixture_ring#branch                        0
+v_fixture_triangle#branch                    0
+v_fixture_pulse1_level#branch                0
+v_fixture_saw1#branch              1.98329e-14
+v_fixture_exponential#branch      -1.75386e-08
+v_fixture_pitch#branch            -9.98977e-06
+v_rail_raw#branch                  -0.00095773
+v_rail_vn#branch                   0.000627136
+v_rail_vp#branch                    -0.0200629
+
+
+No. of Data Rows : 10765
+binary raw file "plot0.raw"
+ngspice-47 done
