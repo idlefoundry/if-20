@@ -3585,6 +3585,41 @@ mod tests {
     }
 
     #[test]
+    fn prepared_thresholds_hold_their_derived_values() {
+        let mut p = Panel::default();
+        p.eg2.decay = 0.175;
+        let d = Data::new(
+            Parts::new(&p, &Trims::FACTORY, Build::DRAWING).expect("parts"),
+            Detail::default(),
+        )
+        .expect("prepare");
+        // The latch's folds and the pulse threshold from the CD4069 card (eg2-hi.md).
+        assert!((d.hold_rise - 8.052404).abs() < 1e-5, "{}", d.hold_rise);
+        assert!((d.hold_fall - 6.947596).abs() < 1e-5, "{}", d.hold_fall);
+        assert!(
+            (d.ac_threshold - 7.910535).abs() < 1e-5,
+            "{}",
+            d.ac_threshold
+        );
+        assert!((d.trigger - 2.774644).abs() < 1e-5, "{}", d.trigger);
+        let (on, r_on) = d.collector[1];
+        assert!(
+            (on - 0.08072).abs() < 1e-4 && r_on > 10.0 && r_on < 40.0,
+            "{on} {r_on}"
+        );
+        // Fold delays shrink with C42's rate; every tail ends near its rail.
+        for k in 0..2 {
+            assert!(d.fold_delay[k].windows(2).all(|w| w[1] < w[0]));
+            for t in &d.tail[k] {
+                let last = t[0][TAIL_N - 1];
+                assert!(if k == 0 { last > 14.9 } else { last < 0.1 }, "{k}: {last}");
+            }
+        }
+        assert!(!d.pulse_chain.is_empty() && d.pulse_chain.len() <= CHAIN_N);
+        assert!(d.edges.iter().all(|e| e.len() == EDGE_SLOPES.2));
+    }
+
+    #[test]
     fn roots_fail_closed_at_their_cap_and_without_a_bracket() {
         let mut c = Counters::default();
         assert!(root(&mut c, 0.0, 1.0, |x| x + 1.0, 1e-12).is_err());
