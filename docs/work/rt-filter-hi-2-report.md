@@ -33,3 +33,30 @@ Proposed for plugin-kit: an interpolator matching over::Half (hi/up.rs stands in
 Commits: 1802028, 80e3424, f02ce0d, 13411bb, cabba08, 01f6f00, 0a43600, c73740b, 51b62dc, 428a2dc and this report's.
 No audio device, other branch, remote, part value, card or reference netlist was touched.
 For the circuit-plugin skill: start a block model at the operating point of its input's first value, as ngspice's transient does, or start-up transients pass for model error; and prewarp a resonant filter at what is heard (its oscillation at high PEAK), checked in small-signal and transient tests alike.
+
+## The measured optimisation round (appended 2026-11-08, from ddc0b7f, origin/w/realtime merged)
+
+Each change is a switch in rev1::Options, measured by scripts/realtime/study_filter_hi2.sh: the paced bench under the exclusive lock, then every ms20 test with ngspice required.
+Others loaded omarchy to 10 to 26 for most of it, so cost.md's table gives the thread's least on-CPU time a sample (schedstat); runs differ by about 5 %.
+(a) Twice the rate: 1.9 to 2.4 us a sample, but harmonics 0.15 to 0.20 dB, mark 8's self-oscillation 25 cents and the sweep fail their ceilings. Out.
+(b) The filters in SIMD lanes was measured by its effect, not built: column-form products in the same two-wide registers gained nothing, and the step built for AVX2 was no faster (706 against 670 ns). The step is bound by dependent chains, not vector width.
+(c) Q2's and Q3's depletion charges from a table, or linear at the operating point, keep every figure and save at most 5 to 7 %; leaving them out breaks the harmonics (1.76 dB). Not adopted.
+(d) A parabolic start and the chord step (Jacobian kept under 1 mV of motion) break the tolerance study (1.3e-5 against 3e-7), as the CA-72 found for its chord. Out.
+Guessing the diodes from their current, or limiting their step by it, keep every figure and move the costliest case 10 %.
+The costliest case iterated 6 times a solve because both filters oscillate near 33 kHz, under six samples a period.
+A Newton start one oscillation period back (the period from the diode control's crossings, the history interpolated by a cubic) brings it to 1.17 iterations.
+Its worst block falls from 5.4 ms to 1.76 ms, 33 % of 5.33, under the brief's 34 %. It keeps every guarded figure to the digits published and is now Options::DEFAULT.
+
+Best figures, every guarded figure kept, on a quiet omarchy (load 1, study/best): 5.17 us a sample at the default panel, 5.99 at LP 7 PEAK 7, 4.44 at both PEAKs and CUTOFFs 10 with drive 2 (worst block 1.76 ms).
+The accepted model measured 4.8 to 5.1, 5.7 and 18.0 us on the same bench at load 1 to 8 (rt-filter-hi-2/final-first).
+The 1.2 us slice is missed 4.3 to 5 times at the ordinary settings, so this goes to the owner as the lead said.
+What remains is two 6-control Newton solves (a 6 by 6 elimination and six exponentials each) and eight histories a 192 kHz step, four steps a sample.
+Twice the rate would bring it to about 2 us, but only with a discretisation accurate enough there: the warping fails at 2x, not the nonlinearity.
+The final A/B (rt-filter-hi-2/final, baseline and best alternated three times at load 0.7 to 2.7, 19:00 to 19:16) agrees.
+The accepted model took 4.9 to 5.1, 5.6 to 5.7 and 18.0 us; the best took 5.2 to 5.3, 5.9 to 6.1 and 4.4 to 4.9 us, its costliest worst block 1.59 to 1.73 ms (30 to 32 %).
+The period start's bookkeeping costs about 5 % at the ordinary settings, where it gains nothing.
+
+Checks: fmt and workspace clippy -D warnings pass. REQUIRE_NGSPICE=1 cargo test --workspace in debug: 197 passed, 1 ignored, 1 failed.
+The three manual-patch tests pass. The failure is the chain test's load guard (load 22 against 24); run alone at load 21 it passed.
+Commits this round: ddc0b7f (merge), 54cbe14, 1c5a53c, 47ca85a, 00b3465 and this report's.
+For the circuit-plugin skill: a self-oscillating block solved at few samples a period needs a Newton start one period back. Measure on-CPU time where others load the machine; their wall time is preemption.

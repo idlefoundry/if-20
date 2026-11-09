@@ -298,6 +298,14 @@ costliest case's.
   block to 1.76 ms, 33 % of the period: **under the brief's 34 %.** It changes nothing at the
   other settings, where the filters do not oscillate.
 
+**The final A/B** ([rt-filter-hi-2/final](rt-filter-hi-2/final), the accepted model's build and
+the best's alternated three times under the lock at load 0.7 to 2.7): the accepted model 4.9 to
+5.1, 5.6 to 5.7 and 18.0 us a sample (wall medians), its costliest worst block 5.3 to 5.8 ms; the
+best 5.2 to 5.3, 5.9 to 6.1 and 4.4 to 4.9 us, its costliest worst block 1.59 to 1.73 ms (30 to
+32 % of the period). The period start's bookkeeping (the history, the crossings, the cubic)
+costs about 5 % at the ordinary settings, where the filters do not oscillate and it gains
+nothing.
+
 **The best combination** is the model with the period start (now `Options::DEFAULT`): on a quiet
 omarchy (load 1), 5.17 us a sample at the default panel, 5.99 at LP 7 PEAK 7 and 4.44 at both
 PEAKs and CUTOFFs 10 with drive 2, every guarded figure kept. The ordinary settings are where they
