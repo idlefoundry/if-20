@@ -2,7 +2,7 @@
 //! (`eg2_fine_bench`). Usage: eg2_events_probe <work> <hold> <attack> <decay> <sustain>
 //! <release> <stop> <on:off>... [MS20_EG2_DETAIL=switch|nocharge|nolag|nolatchlag]
 
-use ms20::hi::eg2_events::{Detail, Envelope};
+use ms20::hi::eg2_events::{Detail, Envelope, Q22Edge};
 use ms20_circuit::{Panel, Trims, circuit::Build};
 
 fn main() -> Result<(), String> {
@@ -49,7 +49,8 @@ fn main() -> Result<(), String> {
         Ok("nocharge") => detail.q21_charge = false,
         Ok("nolag") => detail.input_lag = false,
         Ok("nolatchlag") => detail.latch_lag = false,
-        Ok("staticq22") => detail.q22_edge = false,
+        Ok("staticq22") => detail.q22 = Q22Edge::Static,
+        Ok("integratedq22") => detail.q22 = Q22Edge::Integrated,
         _ => {}
     }
     let started = std::time::Instant::now();

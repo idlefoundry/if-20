@@ -295,6 +295,15 @@ impl RateTiming {
             reverse: v[1] - v[0],
         }
     }
+    /// C40's present rate (V/s) from the prediction (zero before one exists).
+    pub(super) fn slope(&self) -> f64 {
+        if !self.ready {
+            return 0.0;
+        }
+        let s = self.elapsed / self.h;
+        let c = self.curve[0];
+        (c[1] + s * (2.0 * c[2] + s * 3.0 * c[3])) / self.h
+    }
     pub(super) fn restart(&mut self, g: Gates) -> Result<(), String> {
         if self.ready {
             self.timing.env = self.at(self.elapsed)[0];

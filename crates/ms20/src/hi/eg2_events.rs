@@ -81,9 +81,11 @@ pub struct Detail {
     /// The contour is restarted when the attack gate has moved by this fraction of the
     /// attack p-channel's remaining gate drive (its current then within twice that).
     pub restart: f64,
-    /// Q22's edge integrated (its junction charge against the trigger network); otherwise Q22
-    /// switches at its DC threshold on the trigger.
-    pub q22_edge: bool,
+    /// Or, over a short step, when the stale gate would move C40 by more than this (V).
+    pub restart_error: f64,
+    /// Q22's edge: prepared (the default), integrated at run time, or a switch at its DC
+    /// threshold on the trigger.
+    pub q22: Q22Edge,
     /// Q22's edge: BDF2 local-error tolerance (V).
     pub edge_tolerance: f64,
     /// Print every window step (development only).
@@ -100,11 +102,24 @@ impl Default for Detail {
             tolerance: [2e-3, 2e-3, 0.2, 2e-3],
             gate_step: 1.0,
             restart: 1e-3,
-            q22_edge: true,
+            restart_error: 5e-6,
+            q22: Q22Edge::Prepared,
             edge_tolerance: 3e-2,
             trace: false,
         }
     }
+}
+
+/// How Q22's switching is modelled (see `Detail::q22`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Q22Edge {
+    /// At its DC threshold on the trigger: C43 and C42 switch maps there.
+    Static,
+    /// From prepared edges: the collector's course against the trigger's slope, integrated
+    /// once per slope at preparation with Q22's and the trigger network's junction charge.
+    Prepared,
+    /// Integrated at run time (the prepared edges' reference).
+    Integrated,
 }
 
 /// Illinois regula falsi on a bracket, counted and capped.
@@ -247,6 +262,9 @@ struct Parts {
     p: MosP,
     q: BjtP,
     diode: Junction,
+    /// The EG2 diodes' card: zero-bias junction capacitance and transit time.
+    diode_cjo: f64,
+    diode_tt: f64,
     protect: Junction,
     cin: f64,
     rprot: f64,
@@ -355,6 +373,8 @@ impl Parts {
                 nvt: d.n * vt,
                 rs: d.rs,
             },
+            diode_cjo: d.cjo,
+            diode_tt: d.tt,
             // The lab's CMOS input protection card: IS 1e-14, N 1, RS 10 (models::cmos).
             protect: Junction {
                 is: 1e-14,
@@ -647,6 +667,17 @@ struct Data {
     q22_transfer: Vec<(f64, f64, f64)>,
     /// The trigger network's values for Q22's edge.
     net: Net,
+    /// D28's junction depletion charge (the pulse node's coupling to 'ac').
+    depletion28: plugin_kit_circuit::dev::Depletion,
+    /// Prepared Q22 edges per direction (0: the trigger falls, Q22 turns off; 1: it rises)
+    /// at `EDGE_SLOPES`.
+    edges: [Vec<EdgeTable>; 2],
+    /// IC23.a's output current from C42 against C42's voltage and IC23.a's gate, at
+    /// `HOLD_GRID` (bilinear).
+    hold_current: Vec<f64>,
+    /// The current from C43's 'ac' node into R191 and D28 with R192, and its slope,
+    /// tabulated every `AC_STEP` volts from -`AC_SPAN` (cubic Hermite in the current).
+    ac_current: Vec<(f64, f64)>,
     /// A reset the pulse decides: the latch and decay gates against C43's 'ac' voltage as
     /// the pulse decays through IC23.f, D29 and IC23.c (quasi-static), at points where
     /// either gate moves by at most `CHAIN_STEP`; in time order (ac falling).
@@ -669,6 +700,43 @@ struct Data {
 }
 
 const KEY_DOWN_GATE: [f64; 3] = [14.5, 14.75, 15.0];
+const AC_SPAN: f64 = 17.0;
+/// Prepared Q22 edges: log10 of the trigger's slope (V/s), from, to, count.
+const EDGE_SLOPES: (f64, f64, usize) = (3.5, 7.5, 9);
+const EDGE_N: usize = 384;
+/// C42's current table: H from -1 V in 0.25 V steps, IC23.a's gate from 0 V in 0.1 V steps.
+const HOLD_GRID: (f64, f64, usize, f64, f64, usize) = (-1.0, 0.25, 69, 0.0, 0.1, 151);
+
+/// Q22's collector against time from the trigger's crossing of Q22's DC threshold, for one
+/// trigger slope and direction (uniform in time).
+#[derive(Debug, Clone)]
+struct EdgeTable {
+    t0: f64,
+    dt: f64,
+    col: Vec<f64>,
+}
+
+impl EdgeTable {
+    fn at(&self, t: f64) -> f64 {
+        let x = ((t - self.t0) / self.dt).clamp(0.0, (self.col.len() - 1) as f64 - 1e-9);
+        let k = x as usize;
+        self.col[k] + (self.col[k + 1] - self.col[k]) * (x - k as f64)
+    }
+    fn end(&self) -> f64 {
+        self.t0 + self.dt * (self.col.len() - 1) as f64
+    }
+}
+
+/// A prepared Q22 edge laid out in time: its events and C43's and C42's values after it.
+#[derive(Debug, Clone, Copy)]
+struct EdgePlan {
+    switch: Option<(f64, bool)>,
+    pulse: Option<(f64, u8, f64)>,
+    end: f64,
+    ac: f64,
+    hold: f64,
+}
+const AC_STEP: f64 = 2e-3;
 /// Around a fold-governed flip the latch output snaps (from 3 us before its half-rail
 /// crossing) and then relaxes toward its rail through its inputs' RC; the contour takes it
 /// piecewise constant over these intervals (s, from the crossing).
@@ -726,6 +794,8 @@ struct Edge {
     u: f64,
     hold: f64,
     steps: u32,
+    /// The pulse node held through a falling edge (D28 reverse biased), or None.
+    frozen: Option<f64>,
 }
 
 /// Solve a 4 by 4 system by Gaussian elimination with partial pivoting.
@@ -772,13 +842,18 @@ fn diode_q(d: &Data, v: f64) -> (f64, f64, f64, f64) {
 }
 
 /// Q22's edge charges at a state and trigger voltage, with Q22's outputs and Jacobian.
-fn edge_charges(d: &Data, s: &[f64; 4], trig: f64) -> ([f64; 4], [f64; 4], [f64; 8]) {
+fn edge_charges(d: &Data, e: &Edge, s: &[f64; 4], trig: f64) -> ([f64; 4], [f64; 4], [f64; 8]) {
     let (q31, ..) = diode_q(d, s[0] - trig);
     let (q27, ..) = diode_q(d, s[0] - s[1]);
     let mut o = [0.0; 4];
     let mut j = [0.0; 8];
     d.p.q.eval(&[s[2], s[2] - s[3]], &mut o, &mut j);
-    ([q31 + q27, -q27, o[2] + o[3], -o[3] + d.p.cin * s[3]], o, j)
+    let qp = d.pulse_charge(s[3] - e.u, e.frozen).0;
+    (
+        [q31 + q27, -q27, o[2] + o[3], -o[3] + d.p.cin * s[3] + qp],
+        o,
+        j,
+    )
 }
 
 /// One implicit step of Q22's edge over `h` to a trigger of `trig`; `prev` is the trigger
@@ -795,7 +870,7 @@ fn edge_step(
 ) -> Result<[f64; 4], String> {
     let n = &d.net;
     let vp = d.p.vp;
-    let q_now = edge_charges(d, &e.s, prev).0;
+    let q_now = edge_charges(d, e, &e.s, prev).0;
     let (a0, a1, a2, q_old) = match e.q_prev {
         Some((q_old, h_old)) if h_old > 0.0 && !dc => {
             let w = h / h_old;
@@ -822,13 +897,15 @@ fn edge_step(
     let crit_d = nvt * libm::log(nvt / (std::f64::consts::SQRT_2 * d.p.diode.is));
     for it in 0..NEWTON_CAP {
         c.newton_iterations += 1;
-        let (q, o, j) = edge_charges(d, &s, trig);
-        let (_, c31, i31, g31) = diode_q(d, s[0] - trig);
-        let (_, c27, i27, g27) = diode_q(d, s[0] - s[1]);
-        let (ac_i, ac_g) =
-            d.p.diode
-                .with_series(s[3] - e.u, d.p.k.r192, c)
-                .map(|(i, g)| (i + (s[3] - e.u) / d.p.k.r191, g + 1.0 / d.p.k.r191))?;
+        // One evaluation of each device per iteration: charges, currents and slopes.
+        let (q31, c31, i31, g31) = diode_q(d, s[0] - trig);
+        let (q27, c27, i27, g27) = diode_q(d, s[0] - s[1]);
+        let mut o = [0.0; 4];
+        let mut j = [0.0; 8];
+        d.p.q.eval(&[s[2], s[2] - s[3]], &mut o, &mut j);
+        let (qp, cp) = d.pulse_charge(s[3] - e.u, e.frozen);
+        let q = [q31 + q27, -q27, o[2] + o[3], -o[3] + d.p.cin * s[3] + qp];
+        let (ac_i, ac_g) = d.g43(s[3] - e.u);
         let rate = |i: usize| {
             if dc {
                 0.0
@@ -865,7 +942,7 @@ fn edge_step(
                 0.0,
                 0.0,
                 -dt * j[7] + j[0] + j[1],
-                dt * (j[7] + d.p.cin) + 1.0 / n.r185 - j[1] + ac_g,
+                dt * (j[7] + d.p.cin + cp) + 1.0 / n.r185 - j[1] + ac_g,
             ],
         ];
         let dx = solve4(m, r.map(|v| -v))?;
@@ -882,7 +959,7 @@ fn edge_step(
         let vbc = plugin_kit_circuit::run::pnjlim(s[2] - s[3], old[2] - old[3], vt, crit_q).0;
         s[2] = vbe;
         s[3] = vbe - vbc;
-        if it > 0 && dx.iter().all(|v| v.abs() < 1e-7) {
+        if it > 0 && dx.iter().all(|v| v.abs() < 1e-6) {
             return Ok(s);
         }
     }
@@ -967,13 +1044,21 @@ impl Data {
             Ok((ac / p.v("R191") + i, 1.0 / p.v("R191") + gi))
         };
         let c43 = p.v("C43");
+        // The pulse node (IC23.f's input capacitance behind D28, and D28's junction) moves
+        // with 'ac' and draws its charge through C43 too.
+        // ngspice's defaults for the card's unset grading: VJ 1 V, M 0.5.
+        let depletion28 = plugin_kit_circuit::dev::Depletion::new(p.diode_cjo, 1.0, 0.5);
         let ac_map = |state: usize, c: &mut Counters| {
             let rt = collector[state].1;
             TimeMap::new(
                 17.0,
                 |ac, c| {
                     let (i, gi) = g(ac, c)?;
-                    Ok(-i / (c43 * (1.0 + rt * gi)))
+                    let (r191, r192) = (p.v("R191"), p.v("R192"));
+                    let dp = r192 * (gi - 1.0 / r191);
+                    let pulse = r192 * (i - ac / r191);
+                    let cf = p.cin * dp + depletion28.qc(ac - pulse).1 * (1.0 - dp);
+                    Ok(-i / (c43 * (1.0 + rt * gi) + cf))
                 },
                 -17.0,
                 17.0,
@@ -1124,18 +1209,16 @@ impl Data {
             q22_transfer.push((q22(b, 0.0, &mut c)?.0, trigger_of(b, &mut c)?, b));
         }
         q22_transfer.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let d = **devices::DIODES
-            .iter()
-            .find(|d| d.name == "D1S1555")
-            .ok_or("missing D1S1555 card")?;
-        // ngspice's defaults for the card's unset grading: VJ 1 V, M 0.5.
+        let ac_current = (0..=(2.0 * AC_SPAN / AC_STEP).round() as usize)
+            .map(|k| g(-AC_SPAN + k as f64 * AC_STEP, &mut c))
+            .collect::<Result<Vec<_>, _>>()?;
         let net = Net {
             r193: p.v("R193"),
             r187: p.v("R187"),
             r186: p.v("R186"),
             r185: p.v("R185"),
-            depletion: plugin_kit_circuit::dev::Depletion::new(d.cjo, 1.0, 0.5),
-            tt: d.tt,
+            depletion: plugin_kit_circuit::dev::Depletion::new(p.diode_cjo, 1.0, 0.5),
+            tt: p.diode_tt,
         };
         // While D29 conducts, IC23.c's input follows its clamp (the diode's low impedance),
         // so the pulse-governed reset has no input-RC lag.
@@ -1247,7 +1330,7 @@ impl Data {
         if c.capped != 0 {
             return Err("EG2 preparation stopped at a cap".into());
         }
-        Ok(Self {
+        let mut d = Self {
             p,
             trigger,
             collector,
@@ -1262,9 +1345,13 @@ impl Data {
             tail,
             q22_transfer,
             net,
+            depletion28,
+            ac_current,
             pulse_chain,
             pulse_lag,
             hold_parts,
+            edges: [Vec::new(), Vec::new()],
+            hold_current: Vec::new(),
             attack_high,
             attack_low,
             attack_off,
@@ -1272,7 +1359,184 @@ impl Data {
             vca_enter,
             vca_switch,
             detail,
-        })
+        };
+        d.collector = [
+            d.network_collector(0.0, &mut c)?,
+            d.network_collector(5.0, &mut c)?,
+        ];
+        d.hold_current = d.prepare_hold_current(&mut c)?;
+        d.edges = [
+            d.prepare_edges(false, &mut c)?,
+            d.prepare_edges(true, &mut c)?,
+        ];
+        if c.capped != 0 {
+            return Err("EG2 preparation stopped at a cap".into());
+        }
+        Ok(d)
+    }
+
+    /// Q22's collector as a Thevenin source at a resting trigger level, from the trigger
+    /// network's operating point (its base follows the load) at two C43 currents.
+    fn network_collector(&self, trigger: f64, c: &mut Counters) -> Result<(f64, f64), String> {
+        let row = self
+            .q22_transfer
+            .iter()
+            .min_by(|a, b| (a.1 - trigger).abs().total_cmp(&(b.1 - trigger).abs()))
+            .copied()
+            .ok_or("empty Q22 transfer")?;
+        let b = row.2;
+        let col = row.0;
+        let mut o = [0.0; 4];
+        let mut j = [0.0; 8];
+        self.p.q.eval(&[b, b - col], &mut o, &mut j);
+        let i187 = b / self.net.r186 + o[1];
+        let dn = b + self.net.r187 * i187;
+        let solve = |ac: f64, c: &mut Counters| -> Result<(f64, f64), String> {
+            // C43 held so that 'ac' stands at `ac` (u = collector - ac), iterated.
+            let mut e = Edge {
+                s: [dn + self.p.diode.drop(i187.max(0.0)), dn, b, col],
+                s_prev: [0.0; 4],
+                q_prev: None,
+                h: 1.0,
+                u: col - ac,
+                hold: 0.0,
+                steps: 0,
+                frozen: None,
+            };
+            for _ in 0..12 {
+                e.s = edge_step(self, &e, 1.0, trigger, trigger, true, c)?;
+                e.u = e.s[3] - ac;
+            }
+            Ok((e.s[3], self.g43(ac).0))
+        };
+        let (c0, g0) = solve(0.0, c)?;
+        let (c1, g1) = solve(if trigger > self.trigger { -14.0 } else { 14.0 }, c)?;
+        let rt = -(c1 - c0) / (g1 - g0);
+        Ok((c0 + rt * g0, rt))
+    }
+
+    fn prepare_hold_current(&self, c: &mut Counters) -> Result<Vec<f64>, String> {
+        let (h0, dh, nh, g0, dg, ng) = HOLD_GRID;
+        let mut out = Vec::with_capacity(nh * ng);
+        for i in 0..nh {
+            for k in 0..ng {
+                out.push(self.hold_channel(h0 + i as f64 * dh, g0 + k as f64 * dg, c)?);
+            }
+        }
+        Ok(out)
+    }
+
+    /// IC23.a's output current from C42 (bilinear in the prepared table).
+    fn hold_current_at(&self, h: f64, gate: f64) -> f64 {
+        let (h0, dh, nh, g0, dg, ng) = HOLD_GRID;
+        let x = ((h - h0) / dh).clamp(0.0, (nh - 1) as f64 - 1e-9);
+        let y = ((gate - g0) / dg).clamp(0.0, (ng - 1) as f64 - 1e-9);
+        let (i, k) = (x as usize, y as usize);
+        let (u, v) = (x - i as f64, y - k as f64);
+        let t = &self.hold_current;
+        let a = t[i * ng + k] + v * (t[i * ng + k + 1] - t[i * ng + k]);
+        let b = t[(i + 1) * ng + k] + v * (t[(i + 1) * ng + k + 1] - t[(i + 1) * ng + k]);
+        a + u * (b - a)
+    }
+
+    /// Integrate Q22's edge once per slope (the run-time integrator's equations, at a
+    /// 1 mV local-error tolerance), C43 held at its rest value for that direction.
+    fn prepare_edges(&self, rising: bool, c: &mut Counters) -> Result<Vec<EdgeTable>, String> {
+        let th = self.trigger;
+        let (lo, hi, n) = EDGE_SLOPES;
+        let (rail_from, rail_to) = if rising { (0.0, 5.0) } else { (5.0, 0.0) };
+        let sign = if rising { 1.0 } else { -1.0 };
+        let mut out = Vec::new();
+        for k in 0..n {
+            let slope = libm::pow(10.0, lo + (hi - lo) * k as f64 / (n - 1) as f64);
+            let trig = |t: f64| (th + sign * slope * t).clamp(0.0, 5.0);
+            let start = -(th - rail_from).abs().min(1.6) / slope;
+            // The collector before the edge and C43's voltage then (its rest: 'ac' at 0).
+            let col0 = self.collector[usize::from(!rising)].0;
+            let u = col0;
+            let row = self
+                .q22_transfer
+                .iter()
+                .min_by(|a, b| {
+                    (a.1 - trig(start))
+                        .abs()
+                        .total_cmp(&(b.1 - trig(start)).abs())
+                })
+                .copied()
+                .ok_or("empty Q22 transfer")?;
+            let b = row.2;
+            let mut o = [0.0; 4];
+            let mut j = [0.0; 8];
+            self.p.q.eval(&[b, b - col0], &mut o, &mut j);
+            let i187 = b / self.net.r186 + o[1];
+            let dn = b + self.net.r187 * i187;
+            let mut e = Edge {
+                s: [dn + self.p.diode.drop(i187), dn, b, col0],
+                s_prev: [0.0; 4],
+                q_prev: None,
+                h: 0.01e-6,
+                u,
+                hold: 0.0,
+                steps: 0,
+                frozen: if rising { Some(0.0) } else { None },
+            };
+            for _ in 0..6 {
+                e.s = edge_step(self, &e, 1.0, trig(start), trig(start), true, c)?;
+            }
+            // Integrate past the rail and the collector's settling; keep every point.
+            let mut path = vec![(start, e.s[3])];
+            let mut t = start;
+            let (vt, rt) = self.collector[usize::from(rising)];
+            let rail_at = (rail_to - th) / (sign * slope);
+            loop {
+                let mut h = e.h.min(0.25e-6);
+                let (next, err) = loop {
+                    let next = edge_step(self, &e, h, trig(t), trig(t + h), false, c)?;
+                    let err = match e.q_prev {
+                        Some((_, h_old)) => (0..4)
+                            .map(|i| {
+                                (next[i] - e.s[i] - (e.s[i] - e.s_prev[i]) * h / h_old).abs()
+                                    / 3.0
+                                    / 1e-3
+                            })
+                            .fold(0.0f64, f64::max),
+                        None => 0.0,
+                    };
+                    if err <= 1.0 || h <= 1e-9 {
+                        break (next, err);
+                    }
+                    h = (h * 0.5).max(1e-9);
+                };
+                e.q_prev = Some((edge_charges(self, &e, &e.s, trig(t)).0, h));
+                e.s_prev = e.s;
+                e.s = next;
+                t += h;
+                e.h = (h * (0.9 * libm::cbrt(1.0 / err.max(1e-6))).clamp(0.3, 3.0)).max(1e-9);
+                path.push((t, e.s[3]));
+                if t > rail_at + 2e-6 && (e.s[3] - e.s_prev[3]).abs() < 100.0 * h {
+                    break;
+                }
+                if path.len() > 200_000 {
+                    return Err(format!(
+                        "EG2 prepared edge never settles: rising {rising}, slope {slope}, t {t}, \
+                         rail at {rail_at}, state {:?}, static {}",
+                        e.s,
+                        vt - rt * self.g43(e.s[3] - u).0
+                    ));
+                }
+            }
+            let dt = (t - start) / (EDGE_N - 1) as f64;
+            let col = (0..EDGE_N)
+                .map(|i| {
+                    let at = start + i as f64 * dt;
+                    let k = path.partition_point(|p| p.0 < at).clamp(1, path.len() - 1);
+                    let ((t0, c0), (t1, c1)) = (path[k - 1], path[k]);
+                    c0 + (c1 - c0) * (at - t0) / (t1 - t0)
+                })
+                .collect();
+            out.push(EdgeTable { t0: start, dt, col });
+        }
+        Ok(out)
     }
 
     /// log10 rates (V/s) of the fold-delay tables.
@@ -1410,10 +1674,52 @@ impl Data {
         t[k] + (t[k + 1] - t[k]) * (u - k as f64)
     }
 
+    /// The pulse node's charge drawn from 'ac' through D28 (and IC23.f's input capacitance)
+    /// at `ac`: following it quasi-statically (`frozen` None), or with the pulse node held
+    /// at `frozen` (D28 reverse biased on a fast fall); and its slope in `ac`.
+    fn pulse_charge(&self, ac: f64, frozen: Option<f64>) -> (f64, f64) {
+        let (i, gi) = self.g43(ac);
+        let (r191, r192) = (self.p.k.r191, self.p.k.r192);
+        match frozen {
+            None => {
+                let pulse = r192 * (i - ac / r191);
+                let dp = r192 * (gi - 1.0 / r191);
+                let (q, cj) = self.depletion28.qc(ac - pulse);
+                (self.p.cin * pulse + q, self.p.cin * dp + cj * (1.0 - dp))
+            }
+            Some(pulse) => self.depletion28.qc(ac - pulse),
+        }
+    }
+
+    /// The pulse node's voltage at `ac` (quasi-static).
+    fn pulse_at(&self, ac: f64) -> f64 {
+        self.p.k.r192 * (self.g43(ac).0 - ac / self.p.k.r191)
+    }
+
+    /// The 'ac' network's current and slope at `ac` (from the table).
+    fn g43(&self, ac: f64) -> (f64, f64) {
+        let x = ((ac + AC_SPAN) / AC_STEP).clamp(0.0, (self.ac_current.len() - 1) as f64 - 1e-9);
+        let k = x as usize;
+        let u = x - k as f64;
+        let ((i0, g0), (i1, g1)) = (self.ac_current[k], self.ac_current[k + 1]);
+        let (u2, u3) = (u * u, u * u * u);
+        let i = (2.0 * u3 - 3.0 * u2 + 1.0) * i0
+            + (u3 - 2.0 * u2 + u) * AC_STEP * g0
+            + (-2.0 * u3 + 3.0 * u2) * i1
+            + (u3 - u2) * AC_STEP * g1;
+        (i, g0 + u * (g1 - g0))
+    }
+
     /// C42's rate with IC23.a's gate at `gate` and the latch output at `hl` (Q22's edge):
     /// Newton on IC23.a's output through VR34 and D30, counted and capped.
     fn hold_flow(&self, h: f64, gate: f64, hl: f64, c: &mut Counters) -> Result<f64, String> {
-        let (vr34, c42, load) = self.hold_parts;
+        let (_, c42, load) = self.hold_parts;
+        Ok(-(self.hold_channel(h, gate, c)? + (h - hl) / load) / c42)
+    }
+
+    /// IC23.a's output current from C42 through VR34 and D30 (Newton, counted, capped).
+    fn hold_channel(&self, h: f64, gate: f64, c: &mut Counters) -> Result<f64, String> {
+        let (vr34, _, _) = self.hold_parts;
         let p = &self.p;
         let mut hc = h;
         for _ in 0..NEWTON_CAP {
@@ -1428,7 +1734,7 @@ impl Data {
             if step.abs() < 1e-12 * (1.0 + hc.abs()) {
                 let (n, _, _) = p.nch(gate, hc);
                 let (pp, _, _) = p.pch(p.vp - gate, p.vp - hc);
-                return Ok(-((n - pp) + (h - hl) / load) / c42);
+                return Ok(n - pp);
             }
         }
         c.capped += 1;
@@ -1493,8 +1799,10 @@ pub struct Envelope {
     pending_rate: Option<f64>,
     /// The latch output's tail after a fold-governed flip: start, next interval, gates.
     tail: Option<Tail>,
-    /// Q22's edge while the trigger crosses its band.
+    /// Q22's edge while the trigger crosses its band (integrated at run time).
     edge: Option<Edge>,
+    /// A prepared Q22 edge under way.
+    edge_plan: Option<EdgePlan>,
     /// A pulse-governed reset under way.
     transition: Option<Transition>,
     comp: Comparator,
@@ -1555,6 +1863,7 @@ impl Envelope {
             pending_rate: None,
             tail: None,
             edge: None,
+            edge_plan: None,
             transition: None,
             comp,
             dg: 0.0,
@@ -1720,7 +2029,7 @@ impl Envelope {
 
     fn plan_flip(&mut self) -> Result<(), String> {
         self.pending_rate = None;
-        let edge = self.edge.is_some();
+        let edge = self.edge.is_some() || self.edge_plan.is_some();
         self.pending = if self.latch {
             // Reset needs the pulse released and C42 below the falling fold. While Q22's
             // edge runs, it decides the pulse's crossing.
@@ -1950,7 +2259,7 @@ impl Envelope {
             self.gates.decay = tr.dg[k];
             self.gates_dirty = true;
         }
-        if self.edge.is_some() {
+        if self.edge.is_some() || self.edge_plan.is_some() {
             // Q22's edge carries C43 and C42 through the switch; it hands them over when
             // it closes.
             self.q22_on = on;
@@ -2112,6 +2421,12 @@ impl Envelope {
     /// conducting channel's current moves by about twice the gate's change over its
     /// overdrive; the tolerance follows the smallest overdrive.
     fn gate_delta(&self, ag: f64) -> f64 {
+        self.gate_delta_over(ag, f64::INFINITY)
+    }
+
+    /// As `gate_delta`, over a step of `h`: a stale gate moves a conducting channel's
+    /// current by about 2 dag/ov of itself, and C40 by that times its rate times h.
+    fn gate_delta_over(&self, ag: f64, h: f64) -> f64 {
         let present = self.contour.present();
         let source_n = present.vca.min(present.vca + present.reverse);
         let ov = [
@@ -2121,8 +2436,23 @@ impl Envelope {
         .into_iter()
         .filter(|v| *v > 0.0)
         .fold(f64::INFINITY, f64::min);
+        // The relaxation bounds C40's error only; where the n-channel (the decay path into
+        // the sustain wiper) is the more sensitive conducting channel it does not apply.
+        let (ov_p, ov_n) = (
+            self.d.attack_off_gate - ag,
+            ag - source_n - devices::CD4007.vto,
+        );
+        let p_most = ov_p > 0.0 && (ov_n <= 0.0 || ov_p <= ov_n);
         if ov.is_finite() {
-            self.d.detail.restart * ov.max(0.05)
+            let slope = self.contour.slope().abs();
+            let by_error = if slope * h > 0.0 && p_most {
+                self.d.detail.restart_error * ov / (2.0 * slope * h)
+            } else {
+                0.0
+            };
+            (self.d.detail.restart * ov.max(0.05))
+                .max(by_error)
+                .min(self.d.detail.gate_step)
         } else {
             self.d.detail.gate_step
         }
@@ -2277,7 +2607,7 @@ impl Envelope {
                 g.attack = ag_pred;
                 let restart = self.gates_dirty
                     || (g.attack - self.gates.attack).abs()
-                        > self.gate_delta(g.attack.min(self.gates.attack));
+                        > self.gate_delta_over(g.attack.min(self.gates.attack), h);
                 let out = self.contour.step(g, h, restart)?;
                 if restart {
                     self.counters.contour_restarts += 1;
@@ -2294,7 +2624,7 @@ impl Envelope {
                 )?;
                 let err = self.step_error(&s, h);
                 let mid = 0.5 * (self.comp.ag + ag);
-                let coupled = (mid - ag_pred).abs() < 0.5 * self.gate_delta(mid)
+                let coupled = (mid - ag_pred).abs() < 0.5 * self.gate_delta_over(mid, h)
                     && (ag - self.comp.ag).abs() < gate_step;
                 if (err <= 1.0 && coupled) || h <= H_MIN {
                     if restart {
@@ -2373,10 +2703,17 @@ impl Envelope {
             let next = self.pending.unwrap_or(f64::INFINITY);
             let tail_edge = self.tail.map_or(f64::INFINITY, |t| t.t0 + TAIL[t.next]);
             let chain_edge = self.transition.map_or(f64::INFINITY, |tr| tr.t[tr.next]);
+            let plan_edge = self.edge_plan.map_or(f64::INFINITY, |p| {
+                p.switch
+                    .map_or(f64::INFINITY, |s| s.0)
+                    .min(p.pulse.map_or(f64::INFINITY, |s| s.0))
+                    .min(p.end)
+            });
             let to = end
                 .min(next.max(self.time))
                 .min(tail_edge.max(self.time))
-                .min(chain_edge.max(self.time));
+                .min(chain_edge.max(self.time))
+                .min(plan_edge.max(self.time));
             if self.comp.mode == Mode::Window && self.may_lag() {
                 self.contour_to(to)?;
                 self.time = to;
@@ -2454,11 +2791,182 @@ impl Envelope {
                 }
                 self.gates_dirty = true;
             }
+            self.run_edge_plan()?;
             if self.pending.is_some_and(|p| p <= self.time) {
                 self.flip_latch(self.time)?;
             }
         }
         Ok(())
+    }
+
+    /// The prepared edge's due events, in order, at the present time.
+    fn run_edge_plan(&mut self) -> Result<(), String> {
+        while let Some(mut plan) = self.edge_plan {
+            let now = self.time;
+            let due = |t: f64| t <= now + 1e-15;
+            if let Some((at, on)) = plan.switch
+                && due(at)
+                && plan.pulse.is_none_or(|p| p.0 >= at)
+            {
+                plan.switch = None;
+                self.edge_plan = Some(plan);
+                self.switch_q22(now, on)?;
+                continue;
+            }
+            if let Some((at, kind, hold)) = plan.pulse
+                && due(at)
+            {
+                plan.pulse = None;
+                self.edge_plan = Some(plan);
+                if (kind == 2 && !self.latch)
+                    || (kind == 3 && self.latch && hold <= self.d.hold_fall)
+                {
+                    self.pending_rate = None;
+                    self.flip_latch(now)?;
+                }
+                continue;
+            }
+            if plan.switch.is_none() && plan.pulse.is_none() && due(plan.end) {
+                // Hand C43 and C42 back to their maps.
+                self.ac = plan.ac;
+                self.ac_t = plan.end;
+                self.hold = plan.hold;
+                self.hold_t = plan.end;
+                self.edge_plan = None;
+                self.plan_latch()?;
+                continue;
+            }
+            break;
+        }
+        Ok(())
+    }
+
+    /// Lay out a prepared Q22 edge: the trigger crosses Q22's threshold at `t_th` with
+    /// slope `slope` (V/s, signed). The collector's course is the prepared tables'
+    /// (interpolated in log slope); C43 and C42 are marched along it (64 points).
+    fn plan_edge(&mut self, t_th: f64, slope: f64) -> Result<(), String> {
+        if let Some(old) = self.edge_plan.take() {
+            // A new edge before the last settled: the last hands over at once.
+            if let Some((_, on)) = old.switch {
+                self.switch_q22(self.time, on)?;
+            }
+            self.ac = old.ac;
+            self.ac_t = self.time;
+            self.hold = old.hold;
+            self.hold_t = self.time;
+        }
+        let rising = slope > 0.0;
+        let (lo, hi, n) = EDGE_SLOPES;
+        let x = ((libm::log10(slope.abs()) - lo) / (hi - lo) * (n - 1) as f64)
+            .clamp(0.0, (n - 1) as f64 - 1e-9);
+        let (k, w) = (x as usize, x - (x as usize) as f64);
+        let (t0, t1) = {
+            let (a, b) = (
+                &self.d.edges[usize::from(rising)][k],
+                &self.d.edges[usize::from(rising)][k + 1],
+            );
+            (a.t0.min(b.t0), a.end().max(b.end()))
+        };
+        // C43 and C42 from where they stand when the edge begins (or now, if later).
+        let begin = (t_th + t0).max(self.time);
+        let mut ac = self.ac_at(begin)?;
+        let mut hold = self.hold_at(begin)?;
+        let d = &self.d;
+        let (a, b) = (
+            &d.edges[usize::from(rising)][k],
+            &d.edges[usize::from(rising)][k + 1],
+        );
+        let col = |t: f64| a.at(t) + w * (b.at(t) - a.at(t));
+        // C43's own voltage: the resting collector less 'ac' before the edge moves it.
+        let mut cc = Counters::default();
+        let mut u = d.collector_level(!rising, ac, &mut cc)? - ac;
+        let frozen = if rising { Some(d.pulse_at(ac)) } else { None };
+        let hl = if self.latch { d.p.vp } else { 0.0 };
+        let (_, c42, load) = d.hold_parts;
+        let c43 = d.p.k.c43;
+        let half = 0.5 * d.p.vp;
+        let thr = d.ac_threshold;
+        let mut plan = EdgePlan {
+            switch: None,
+            pulse: None,
+            end: t_th + t1,
+            ac,
+            hold,
+        };
+        const M: usize = 64;
+        let first = begin - t_th;
+        let dt = (t1 - first) / M as f64;
+        let mut c_prev = col(first);
+        for i in 0..M {
+            let (ta, tb) = (first + i as f64 * dt, first + (i + 1) as f64 * dt);
+            let (ca, cb) = (c_prev, col(tb));
+            // Midpoint: C43 carries the 'ac' network's current, C42 IC23.a's output.
+            let cm = 0.5 * (ca + cb);
+            let u_mid = u + 0.5 * dt * d.g43(ca - u).0 / c43;
+            let h_mid = hold - 0.5 * dt * (d.hold_current_at(hold, ca) + (hold - hl) / load) / c42;
+            let mut du = dt * d.g43(cm - u_mid).0 / c43;
+            du +=
+                (d.pulse_charge(cb - (u + du), frozen).0 - d.pulse_charge(ca - u, frozen).0) / c43;
+            u += du;
+            hold -= dt * (d.hold_current_at(h_mid, cm) + (h_mid - hl) / load) / c42;
+            if plan.switch.is_none() && (ca - half) * (cb - half) < 0.0 {
+                let f = (half - ca) / (cb - ca);
+                plan.switch = Some((t_th + ta + f * dt, cb < half));
+            }
+            let (aa, ab) = (ca - (u - du), cb - u);
+            if plan.pulse.is_none() && (aa - thr) * (ab - thr) < 0.0 {
+                let f = (thr - aa) / (ab - aa);
+                plan.pulse = Some((
+                    t_th + ta + f * dt + d.pulse_lag,
+                    2 + u8::from(ab < thr),
+                    hold,
+                ));
+            }
+            c_prev = cb;
+        }
+        // The prepared course settles at the collector's level for C43's resting load; the
+        // hand-over takes the static level for this 'ac' instead (C43's voltage carried).
+        let new_on = c_prev < half;
+        let (vt, rt) = d.collector[usize::from(new_on)];
+        ac = root(
+            &mut cc,
+            -AC_SPAN,
+            AC_SPAN,
+            |ac| vt - rt * d.g43(ac).0 - ac - u,
+            1e-12,
+        )?;
+        self.counters.roots += cc.roots;
+        self.counters.root_iterations += cc.root_iterations;
+        self.counters.newton_iterations += cc.newton_iterations;
+        if cc.capped > 0 {
+            self.counters.capped += cc.capped;
+            return Err("EG2 edge hand-over stopped at a cap".into());
+        }
+        plan.ac = ac;
+        plan.hold = hold;
+        if self.d.detail.trace {
+            eprintln!(
+                "plan t_th {t_th:.9} begin {begin:.9} end {:.9} u0 {} u_end {u} col_end {c_prev} ac_end {ac} switch {:?} pulse {:?}",
+                plan.end,
+                col(begin - t_th) - self.ac_at(begin).unwrap_or(f64::NAN),
+                plan.switch,
+                plan.pulse
+            );
+        }
+        if plan.switch.is_none() && (c_prev < half) != self.q22_on {
+            plan.switch = Some((t_th, c_prev < half));
+        }
+        // The edge now decides the pulse: a reset scheduled from the slow decay is void.
+        if let Some(tr) = self.transition.take()
+            && tr.next > 0
+        {
+            let k = tr.next - 1;
+            self.gates.hold = tr.hl[k];
+            self.gates.decay = tr.dg[k];
+            self.gates_dirty = true;
+        }
+        self.edge_plan = Some(plan);
+        self.plan_latch()
     }
 
     /// Q22's edge over this interval: the trigger moves linearly from `from` to `to`. The
@@ -2512,6 +3020,11 @@ impl Envelope {
                 u: col - ac,
                 hold: self.hold_at(start)?,
                 steps: 0,
+                frozen: if from < th {
+                    Some(self.d.pulse_at(ac))
+                } else {
+                    None
+                },
             };
             for _ in 0..4 {
                 e.s = edge_step(&self.d, &e, 1.0, from, from, true, &mut self.counters)?;
@@ -2576,20 +3089,42 @@ impl Envelope {
             // C43 and C42 through the step (Heun): C43 carries the 'ac' network's current,
             // C42 IC23.a's output with the collector as its gate.
             let hl = if self.latch { self.d.p.vp } else { 0.0 };
-            let ac_flow = |col: f64, u: f64, c: &mut Counters| -> Result<f64, String> {
-                let (i, _) = self.d.p.diode.with_series(col - u, self.d.p.k.r192, c)?;
-                Ok((i + (col - u) / self.d.p.k.r191) / self.d.p.k.c43)
-            };
+            let ac_flow = |col: f64, u: f64| self.d.g43(col - u).0 / self.d.p.k.c43;
+            let u1 = ac_flow(e.s[3], e.u);
+            let u2 = ac_flow(next[3], e.u + h * u1);
+            // C42's flow is solved only while IC23.a's gate is between its channels'
+            // thresholds; at either rail it is its prepared map's.
             let mut inner = Counters::default();
-            let u1 = ac_flow(e.s[3], e.u, &mut inner)?;
-            let u2 = ac_flow(next[3], e.u + h * u1, &mut inner)?;
-            let h1 = self.d.hold_flow(e.hold, e.s[3], hl, &mut inner)?;
-            let h2 = self.d.hold_flow(e.hold + h * h1, next[3], hl, &mut inner)?;
+            let latch = usize::from(self.latch);
+            let d = &self.d;
+            let mut flow = |hold: f64, gate: f64| -> Result<f64, String> {
+                let vto = devices::CD4007.vto;
+                if gate <= vto - 0.2 {
+                    d.hold_up[latch].rate(hold)
+                } else if gate >= KEY_DOWN_GATE[0] {
+                    let g = gate.min(KEY_DOWN_GATE[2]);
+                    let k = usize::from(g >= KEY_DOWN_GATE[1]);
+                    let w = (g - KEY_DOWN_GATE[k]) / (KEY_DOWN_GATE[k + 1] - KEY_DOWN_GATE[k]);
+                    let a = d.hold_down[k][latch].rate(hold)?;
+                    let b = d.hold_down[k + 1][latch].rate(hold)?;
+                    Ok(a + w * (b - a))
+                } else {
+                    d.hold_flow(hold, gate, hl, &mut inner)
+                }
+            };
+            let h1 = flow(e.hold, e.s[3])?;
+            let h2 = flow(e.hold + h * h1, next[3])?;
             self.counters.newton_iterations += inner.newton_iterations;
             self.counters.capped += inner.capped;
-            e.u += 0.5 * h * (u1 + u2);
+            // The pulse node's charge drawn through C43 over the step.
+            let dq = self
+                .d
+                .pulse_charge(next[3] - (e.u + 0.5 * h * (u1 + u2)), e.frozen)
+                .0
+                - self.d.pulse_charge(e.s[3] - e.u, e.frozen).0;
+            e.u += 0.5 * h * (u1 + u2) + dq / self.d.p.k.c43;
             e.hold += 0.5 * h * (h1 + h2);
-            e.q_prev = Some((edge_charges(&self.d, &e.s, trig0).0, h));
+            e.q_prev = Some((edge_charges(&self.d, &e, &e.s, trig0).0, h));
             e.s_prev = e.s;
             e.s = next;
             e.steps += 1;
@@ -2601,8 +3136,12 @@ impl Envelope {
             e.h = (h * (0.9 * libm::cbrt(1.0 / err.max(1e-6))).clamp(0.3, 3.0)).clamp(H_MIN, H_MAX);
             t += h;
         }
-        let settled =
-            !inside(to) && e.h >= H_MAX && (0..4).all(|k| (e.s[k] - e.s_prev[k]).abs() < 2e-4);
+        // Closed once the trigger has left the band and the collector stands within 5 mV
+        // of its static level (its maps take over from there).
+        let (vt, rt) = self.d.collector[usize::from(self.q22_on)];
+        let settled = !inside(to)
+            && (e.s[3] - (vt - rt * self.d.g43(e.s[3] - e.u).0)).abs() < 5e-3
+            && (e.s[3] - e.s_prev[3]).abs() < 1e-3;
         if self.d.detail.trace {
             eprintln!(
                 "edge t {:.7} steps {} h {:.3e} s {:?} settled {settled}",
@@ -2616,6 +3155,14 @@ impl Envelope {
         if settled {
             // Hand C43 and C42 back to their maps at the interval's end.
             let end = start + seconds;
+            if self.d.detail.trace {
+                eprintln!(
+                    "edge close {end:.9} u {} col {} ac {}",
+                    e.u,
+                    e.s[3],
+                    e.s[3] - e.u
+                );
+            }
             self.ac = e.s[3] - e.u;
             self.ac_t = end;
             self.hold = e.hold;
@@ -2688,7 +3235,27 @@ impl Envelope {
             return Err("invalid EG2 trigger or time".into());
         }
         let end = self.time + seconds;
-        if self.d.detail.q22_edge {
+        if self.d.detail.q22 == Q22Edge::Prepared {
+            // An edge is laid out as the trigger comes within 1.5 V of Q22's threshold,
+            // its crossing extrapolated along this interval's slope, so that what the edge
+            // does before the crossing falls in time.
+            let th = self.d.trigger;
+            let slope = (to - from) / seconds;
+            if self.edge_plan.is_none() && slope != 0.0 && (slope > 0.0) != self.q22_on {
+                let ahead = (th - to) * slope.signum();
+                if ahead < 1.5 {
+                    let at = self.time + (th - from) / slope;
+                    self.plan_edge(at, slope)?;
+                }
+            }
+            self.advance_to(end)?;
+            let out = self.contour.present();
+            if !out.vca.is_finite() || !out.reverse.is_finite() {
+                return Err("non-finite EG2 output".into());
+            }
+            return Ok(out);
+        }
+        if self.d.detail.q22 == Q22Edge::Integrated {
             self.trigger_edge(from, to, seconds)?;
             self.advance_to(end)?;
             let out = self.contour.present();
