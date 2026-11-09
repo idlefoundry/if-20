@@ -65,3 +65,43 @@ What the kit lacks: ngspice 47 gives every BJT a GMIN (1e-12 S) from its substra
 Its effect: nodes held only by junction currents (a latch's floating nodes, a sample-and-hold) decay differently. In the MS-20's VCO reset those 8 to 15 pA moved the threshold 9 mV and the pitch 2.7 cents at 2 uA; with them, within 0.0067 cent.
 The fix: in the network builder, a GMIN conductance from ground (or the substrate terminal, when one is given) to the internal collector of an NPN and the internal base of a PNP, following SUBS when the card gives it; a test of a floating node discharged by junction currents against ngspice; every user's renders rechecked (the TR-808 and the sibling plug-ins on the kit).
 Commits since the first part: 3621544, 1892f8c, 458e203, cd88f65, c85c35c, e8655af, 128cd11, a959c68, 769434c, 22b2a74, 2c69fb1, df85ce0, 949ecb3, 103c3b0, 983e309, and this continuation.
+
+## Third part, 2026-11-09 (the lead: portamento and the hold, the two VCO 2 effects, the trigger, shapers and PW, the reruns, the listening page)
+
+### Portamento and the hold logic
+
+**The reference first.** The offline solve now runs the whole keyboard section at device level: key contacts are switches, the power-up is a pseudo-transient (the rails rise from zero over 10 ms, since IC13.b's Schmitt fold defeats source stepping), and the history restarts after each switch.
+On the portamento bench (key 12, released, key 24 half a millisecond later) it agrees with ngspice 47 (Windows) to within 0.010 % in the time constant at portamento 0 and 0.0003 % at the middle and 10, every point within 0.02 mV (`docs/realtime/rt-vco-hi-2/portamento/`).
+At portamento 0 ngspice needed `save` for only the written vectors (it ran out of memory at a million steps).
+
+**What the hold logic does** (from that solve): IC13.a's output holds Q13 on through D_HOLD while no key is down; the edge detector (C21 into Q16, C19 into the Q15 and Q14 pair with C18) holds it after every step of the bus, legato or not, in one or two pulses; when Q13 lets go, J23's gate rises through R31 into C7 and the glide starts.
+How long J23 is held depends on the interval, its direction and the history, at portamento 0.5:
+
+| Change | J23 held for |
+|---|---|
+| Legato one semitone, up or down | 1.70 to 1.73 ms |
+| Legato one octave down | 7.6 ms |
+| Three octaves up from key 0 | 8.0 ms (from 0.2 ms after the change) |
+| Legato three octaves down | 146 ms |
+| A key from rest | 6.7 to 8.0 ms (two pulses, a gap of about 20 to 80 us between them) |
+
+C6 also takes about 91 uV from J23's gate charge each time the gate swings down 8 V.
+
+**Can it run on an audio grid at device level? No.** The whole keyboard on a fixed BDF2 grid (`Transient::fixed_step`, `MS20_FIXED_STEP` in `keyboard_play`) misses the gap between the two pulses at 48 kHz and moves glide starts by up to 51 us and the CV by up to 2 mV (about 2 cents); at 192 kHz the hold's edges are still 10 to 22 us off and the octave-up legato's hold starts 158 us late.
+The errors do not shrink in proportion to the step: the logic's regenerative switches (Q15 and Q14, Q16's edge) need their times placed within the step, as EG2's events do.
+
+**The gate network alone on the audio grid** (`hi::rt_net`, the offline device equations stepped by fixed BDF2 with no allocation; `examples/glide_check.rs`: R30, VR10, R31, C7, J23, C6 with IC5's bias, Q13 with R133, R134 and R132, its inputs IC4.a's output and Q13's base taken from the device solve), against ngspice after key 24:
+
+| Portamento | Time constant | Glide start | Largest difference in C6 |
+|---|---|---|---|
+| 0 | -0.69 % (48 kHz), -0.29 % (96 kHz) | -0.018 % | 2.2 mV |
+| 0.5 | +0.0001 % | +0.025 % | 0.079 mV |
+| 1 | +0.0004 % | +0.026 % | 0.069 mV |
+
+So at the middle and 10 the gate network on the audio grid meets the brief (times within 0.1 %) once the logic gives it Q13's base.
+At portamento 0 it does not, and finer grids do not converge to ngspice (+0.38 % and 24 mV at 192 and 384 kHz): at each release IC4.a's output falls in about a microsecond while Q13 is still turning on, and in that race C6 loses 1.78 mV through J23 (nearly 2 cents). No audio-rate input reproduces a race of a microsecond; it has to be an event too.
+
+**For the lead: the hold logic needs a decision.** It is not a fixed delay but a small state machine with memory (C18's 100 ms, C19's 2.2 ms, C7's 1 ms, C21's 68 us) and regenerative switches. I see two ways:
+1. Events as logic, as EG2's (`hi::eg2_events`): each transistor's state, the flows between switches in closed form or prepared tables, each switch placed within the sample, the release race as a prepared charge. Faithful and cheap to run; a task of EG2's size to derive and validate (EG2's took 3600 lines).
+2. A simpler stand-in, recorded as a shortfall: the hold as prepared delays by interval and direction, with the gate network on the audio grid. Cheaper to build, but it cannot reproduce the history (the 146 ms case after a long fall, or a change during a hold).
+I recommend the first, as its own task. Until then the real-time path keeps its first-order step (`pitch.rs`) and its recorded ceilings.
