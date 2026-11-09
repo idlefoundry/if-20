@@ -14,6 +14,7 @@
 
 use super::{
     keyboard::Keys,
+    shapers::{Outputs, Shapers},
     total::Bus,
     vco_core::{Core, CoreMap},
     vco_expo::Table,
@@ -44,6 +45,8 @@ pub struct PitchPath {
     /// The currents of the last CV.
     currents: [f64; 2],
     stale: bool,
+    /// Both VCOs' waveshapers, when prepared ([`PitchPath::with_shapers`]).
+    shapers: Option<Box<[Shapers; 2]>>,
 }
 
 impl PitchPath {
@@ -73,6 +76,7 @@ impl PitchPath {
             target: v,
             currents: [0.0; 2],
             stale: true,
+            shapers: None,
         })
     }
 
@@ -116,9 +120,36 @@ impl PitchPath {
         self.currents
     }
 
-    /// One output sample: both VCOs' band-limited ramps.
+    /// Prepares both VCOs' waveshapers (`hi::shapers`, VCO 1's triangle glitch included; off the
+    /// audio thread), their coupling capacitors started at the path's present currents.
+    pub fn with_shapers(
+        mut self,
+        panel: &Panel,
+        trims: &Trims,
+        build: Build,
+        rate: f64,
+    ) -> Result<Self, String> {
+        self.advance();
+        let mut out = Vec::with_capacity(2);
+        for (k, section) in [Section::Vco1, Section::Vco2].into_iter().enumerate() {
+            let map = self.cores[k].map();
+            let mut sh = Shapers::new(section, panel, trims, build, rate)?;
+            sh.prepare_glitch(panel, trims, build, map)?;
+            let e = map.at(self.currents[k]);
+            sh.start_between(
+                e.threshold,
+                map.end + self.currents[k] / e.capacitance * e.event,
+            );
+            out.push(sh);
+        }
+        let shapers: [Shapers; 2] = out.try_into().map_err(|_| "two shapers")?;
+        self.shapers = Some(Box::new(shapers));
+        Ok(self)
+    }
+
+    /// Moves IC5's output a sample and, if it moved, the currents.
     #[inline]
-    pub fn tick(&mut self) -> [f64; 2] {
+    fn advance(&mut self) {
         let next = self.target + (self.v - self.target) * self.glide;
         if (next - self.v).abs() > STILL || self.stale {
             self.v = next;
@@ -131,10 +162,31 @@ impl PitchPath {
             ];
             self.stale = false;
         }
+    }
+
+    /// One output sample: both VCOs' band-limited ramps.
+    #[inline]
+    pub fn tick(&mut self) -> [f64; 2] {
+        self.advance();
         [
             self.cores[0].tick(self.currents[0]),
             self.cores[1].tick(self.currents[1]),
         ]
+    }
+
+    /// One output sample with both VCOs' waveshapers (prepared by [`PitchPath::with_shapers`];
+    /// without them, the default outputs).
+    #[inline]
+    pub fn tick_outputs(&mut self) -> [Outputs; 2] {
+        self.advance();
+        let mut out = [Outputs::default(); 2];
+        for (k, o) in out.iter_mut().enumerate() {
+            self.cores[k].tick(self.currents[k]);
+            if let Some(sh) = self.shapers.as_mut() {
+                *o = sh[k].tick(&self.cores[k]);
+            }
+        }
+        out
     }
 
     pub fn core(&self, k: usize) -> &Core {

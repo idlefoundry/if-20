@@ -6,7 +6,7 @@
 //!
 //! Cases: a held C-3 at the default panel; the keyboard's highest C at 4' on both VCOs; a fast
 //! legato line with portamento (a new key every 50 ms, portamento 0.3, so the CV moves every
-//! sample).
+//! sample); each again with both VCOs' waveshapers (`-shapers`).
 
 use ms20::hi::pitch::PitchPath;
 use ms20_circuit::{Panel, Trims, circuit::Build};
@@ -40,13 +40,24 @@ fn main() -> Result<(), String> {
         ("held-c3", home, false),
         ("top-c-4ft", top, false),
         ("legato-portamento", legato, true),
+        ("held-c3-shapers", home, false),
+        ("top-c-4ft-shapers", top, false),
+        ("legato-portamento-shapers", legato, true),
     ] {
         if std::env::var("MS20_PITCH_CASE").is_ok_and(|v| v != name) {
             continue;
         }
         for run in 1..=runs {
+            let shapers = name.ends_with("-shapers");
             let mut path = PitchPath::new(&panel, &trims, build, RATE)?;
-            path.key(if name == "top-c-4ft" { 36 } else { 24 });
+            path.key(if name.starts_with("top-c-4ft") {
+                36
+            } else {
+                24
+            });
+            if shapers {
+                path = path.with_shapers(&panel, &trims, build, RATE)?;
+            }
             let mut sum = Duration::ZERO;
             let (mut worst, mut worst_cpu, mut worst_block) = (Duration::ZERO, 0u64, 0usize);
             let mut worst_switches = 0i64;
@@ -60,8 +71,13 @@ fn main() -> Result<(), String> {
                 let stamp = audit::stamp();
                 let lap = Instant::now();
                 for _ in 0..FRAMES {
-                    let [a, b] = path.tick();
-                    checksum += black_box(a + b);
+                    if shapers {
+                        let [a, b] = path.tick_outputs();
+                        checksum += black_box(a.saw + a.triangle + a.pulse + b.saw + b.pulse);
+                    } else {
+                        let [a, b] = path.tick();
+                        checksum += black_box(a + b);
+                    }
                 }
                 let elapsed = lap.elapsed();
                 let after = audit::stamp();
