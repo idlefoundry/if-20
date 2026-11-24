@@ -139,18 +139,33 @@ pub fn validate(p: &Plot, names: &[&str], stop: f64, step: f64) -> Result<(), St
     Ok(())
 }
 
-/// Runs a deck's transient to `stop` with maximum step `step` in `work`, validated.
+/// The decks' own options line, to which a run may append (a convergence setting such as
+/// `reltol=1e-6`; the deck's defaults otherwise).
+const OPTIONS: &str = ".options method=gear maxord=2";
+
+/// Runs a deck's transient to `stop` with maximum step `step` in `work`, with `options`
+/// appended to the deck's options, validated.
 fn run(
     ng: &Ngspice,
     deck: &str,
     names: &[&str],
     stop: f64,
     step: f64,
+    options: &str,
     work: &Path,
 ) -> Result<Plot, String> {
     if !step.is_finite() || step <= 0.0 || step > 1e-2 {
         return Err("invalid maximum step".into());
     }
+    if options.contains('\n') || !deck.contains(OPTIONS) {
+        return Err("invalid options or the deck's options line changed".into());
+    }
+    let deck = if options.is_empty() {
+        deck.to_string()
+    } else {
+        deck.replacen(OPTIONS, &format!("{OPTIONS} {options}"), 1)
+    };
+    let deck = deck.as_str();
     let plots = ng
         .run(
             deck,
@@ -177,10 +192,13 @@ pub fn run_eg1(
     work: &Path,
 ) -> Result<Plot, String> {
     let deck = eg1_deck(build, trims, panel, notes, high, stop)?;
-    run(ng, &deck, &EG1_NAMES, stop, step, work)
+    run(ng, &deck, &EG1_NAMES, stop, step, "", work)
 }
 
-/// The MG's reference ([`mg_deck`]) to `stop`, maximum step `step`.
+/// The MG's reference ([`mg_deck`]) to `stop`, maximum step `step`, `options` appended to the
+/// deck's (the MG's comparisons use `reltol=1e-6`: at the default tolerances its turning
+/// levels wander by 0.6 mV from cycle to cycle, `docs/realtime/eg1-mg-hi.md`).
+#[allow(clippy::too_many_arguments)]
 pub fn run_mg(
     ng: &Ngspice,
     build: Build,
@@ -188,10 +206,11 @@ pub fn run_mg(
     panel: &Panel,
     stop: f64,
     step: f64,
+    options: &str,
     work: &Path,
 ) -> Result<Plot, String> {
     let deck = mg_deck(build, trims, panel)?;
-    run(ng, &deck, &MG_NAMES, stop, step, work)
+    run(ng, &deck, &MG_NAMES, stop, step, options, work)
 }
 
 /// `y` at `t`, linear between the plot's points (as ngspice's own interpolation).

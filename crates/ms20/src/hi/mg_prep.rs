@@ -1,0 +1,349 @@
+//! The MG's preparation (`hi::mg`): its network in each Schmitt state from the device-level DC
+//! solve and its transitions from the device-level transient, both from `ms20-circuit`'s parts
+//! (`vco_prep::Net`, the same element equations ngspice evaluates). Offline only.
+
+use super::vco_prep::{Net, Tolerance, Transient};
+use crate::calibration::Calibration;
+use ms20_circuit::{
+    Panel, devices as md,
+    part::{Kind, POT_MIN, Part, Section},
+};
+
+/// A transition's table spacing, s, and length (points): the first 96 us at 0.5 us, then 4 us
+/// to 512 us.
+pub const FINE: f64 = 0.5e-6;
+pub const FINE_POINTS: usize = 192;
+pub const COARSE: f64 = 4e-6;
+pub const COARSE_POINTS: usize = 104;
+/// The transition starts this long before the static branch's fold, s.
+pub const LEAD: f64 = 20e-6;
+/// The transition's end, s (where its residual is zero by construction).
+pub const T_POST: f64 = FINE * FINE_POINTS as f64 + COARSE * COARSE_POINTS as f64;
+/// Points of the branch table before a transition.
+pub const BRANCH: usize = 16;
+/// The branch table's span before the transition's start, V of the triangle.
+pub const BRANCH_SPAN: f64 = 0.3;
+
+/// The τ of transition table point `k`.
+pub fn tau(k: usize) -> f64 {
+    if k <= FINE_POINTS {
+        k as f64 * FINE
+    } else {
+        FINE * FINE_POINTS as f64 + (k - FINE_POINTS) as f64 * COARSE
+    }
+}
+pub const POINTS: usize = FINE_POINTS + COARSE_POINTS + 1;
+
+/// One Schmitt state's data at one panel.
+#[derive(Debug, Clone)]
+pub struct State {
+    /// The ramp: d(tri)/dt = s0 + s1 tri, V/s.
+    pub s0: f64,
+    pub s1: f64,
+    /// The square, its inverse and the pulse output at tri = 0, and their slopes in tri.
+    pub levels: [f64; 3],
+    pub level_slopes: [f64; 3],
+    /// Where the transition starts (tri), V, and the branch table before it: the three
+    /// levels at `start - BRANCH_SPAN (1 - k / (BRANCH - 1))`.
+    pub start: f64,
+    pub branch: [[f64; 3]; BRANCH],
+    /// After the start: the new ramp's line `start + offset + s_new τ` (s_new the other state's
+    /// slope at the line), the triangle's residual from that line and the three levels at each
+    /// table τ.
+    pub offset: f64,
+    pub residual: Vec<f64>,
+    pub transition: Vec<[f64; 3]>,
+    /// Work: DC solves, transient steps, rejected steps.
+    pub work: [u64; 3],
+}
+
+/// The MG's parts at a panel and the values the preparation reads.
+pub struct Prep {
+    parts: Vec<Part>,
+    c22: f64,
+    r_top: f64,
+    r_bot: f64,
+    r149: f64,
+    card: md::OpAmp,
+}
+
+fn value(parts: &[Part], name: &str) -> Result<f64, String> {
+    parts
+        .iter()
+        .find(|p| p.refdes == name)
+        .and_then(|p| match p.kind {
+            Kind::R(v) | Kind::C(v) | Kind::Ce(v) => Some(v),
+            _ => None,
+        })
+        .ok_or_else(|| format!("missing {name}"))
+}
+
+/// A pot's track and electrical position.
+pub fn pot(parts: &[Part], name: &str) -> Result<(f64, f64), String> {
+    parts
+        .iter()
+        .find(|p| p.refdes == name)
+        .and_then(|p| match p.kind {
+            Kind::Pot { r, pos, .. } => Some((r, pos)),
+            _ => None,
+        })
+        .ok_or_else(|| format!("missing pot {name}"))
+}
+
+/// A pot's halves as the netlist writes them: (terminal 3 to wiper, wiper to terminal 1).
+pub fn halves(r: f64, pos: f64) -> (f64, f64) {
+    let lower = (r * pos).clamp(POT_MIN, r - POT_MIN);
+    (r - lower, lower)
+}
+
+const NODES: [&str; 6] = [
+    "mg_triangle_drive",
+    "mg_integration_sum",
+    "mg_schmitt_plus",
+    "mg_square_drive",
+    "mg_inverted_square",
+    "mg_pulse",
+];
+
+impl Prep {
+    pub fn new(panel: &Panel, cal: &Calibration) -> Result<Self, String> {
+        let parts = cal.parts(&[Section::ModulationGenerator], panel)?;
+        let (r26, shape) = pot(&parts, "VR26")?;
+        let (r_top, r_bot) = halves(r26, shape);
+        Ok(Self {
+            c22: value(&parts, "C22")?,
+            r149: value(&parts, "R149")?,
+            r_top,
+            r_bot,
+            card: md::OATL081,
+            parts,
+        })
+    }
+
+    fn reduced(&self) -> Result<Net, String> {
+        let parts: Vec<Part> = self
+            .parts
+            .iter()
+            .filter(|p| p.refdes != "IC14" && p.refdes != "C22")
+            .cloned()
+            .collect();
+        Net::of_parts(Section::ModulationGenerator, &parts)
+    }
+
+    fn hold(&self, net: &mut Net, tri: f64) -> Result<(), String> {
+        net.fix("mg_triangle_drive", tri)?;
+        net.fix("mg_integration_sum", -tri / self.card.a0)
+    }
+
+    /// The integrator's slope at a reduced solution `x`.
+    fn slope(&self, net: &Net, x: &[f64]) -> f64 {
+        let k = |n: &str| net.index(n).expect("node");
+        let sum = x[k("mg_integration_sum")];
+        let i_in = (x[k("mg_shape_top")] - sum) / self.r_top
+            + (x[k("mg_shape_bottom")] - sum) / self.r_bot
+            - self.card.ib;
+        -i_in / (self.c22 * (1.0 + 1.0 / self.card.a0))
+    }
+
+    fn levels(net: &Net, x: &[f64]) -> [f64; 3] {
+        let k = |n: &str| net.index(n).expect("node");
+        [
+            x[k("mg_square_drive")],
+            x[k("mg_inverted_square")],
+            x[k("mg_pulse")],
+        ]
+    }
+
+    /// The state whose square is high (`high`, the triangle falling) or low.
+    pub fn state(&self, high: bool) -> Result<State, String> {
+        let mut net = self.reduced()?;
+        let mut work = [0u64; 3];
+        for n in NODES {
+            net.index(n).ok_or_else(|| format!("missing {n}"))?;
+        }
+        let kq = net.index("mg_square_drive").expect("node");
+        let ksp = net.index("mg_schmitt_plus").expect("node");
+        // Unique beyond the hysteresis: the square high at +3.2 V, low at -3.2 V.
+        let first = if high { 3.2 } else { -3.2 };
+        self.hold(&mut net, first)?;
+        let mut x = net.dc(&[])?;
+        work[0] += 1;
+        if (x[kq] > 0.0) != high {
+            return Err("the MG's state did not follow its triangle".into());
+        }
+        let dir = if high { -1.0 } else { 1.0 };
+        let solves = std::cell::Cell::new(0u64);
+        let mut at = |net: &mut Net, x: &mut Vec<f64>, tri: f64| -> Result<(), String> {
+            self.hold(net, tri)?;
+            *x = net.dc_continue(x)?;
+            solves.set(solves.get() + 1);
+            if (x[kq] > 0.0) != high {
+                return Err("the MG left its branch".into());
+            }
+            Ok(())
+        };
+        // The ramp from two points either side of the middle.
+        let mut xs = Vec::new();
+        for tri in [1.0 * -dir, 0.0, 1.0 * dir] {
+            // Continue towards each point along the branch.
+            let mut t = if xs.is_empty() { first } else { -dir };
+            while (t - tri).abs() > 1e-12 {
+                t = if (tri - t).abs() > 0.5 {
+                    t + 0.5 * (tri - t).signum()
+                } else {
+                    tri
+                };
+                at(&mut net, &mut x, t)?;
+            }
+            xs.push(x.clone());
+        }
+        let (sa, sb) = (self.slope(&net, &xs[0]), self.slope(&net, &xs[2]));
+        let (ta, tb) = (-dir, dir);
+        let s1 = (sb - sa) / (tb - ta);
+        let s0 = self.slope(&net, &xs[1]);
+        let (la, lb, lm) = (
+            Self::levels(&net, &xs[0]),
+            Self::levels(&net, &xs[2]),
+            Self::levels(&net, &xs[1]),
+        );
+        let level_slopes = std::array::from_fn(|i| (lb[i] - la[i]) / (tb - ta));
+        // March along the branch to its fold (where the Schmitt trigger snaps): the step halves
+        // where the solve fails or leaves the branch, down to a microvolt.
+        let mut tri = dir;
+        x = xs[2].clone();
+        let mut step = 0.1;
+        let mut good = x.clone();
+        while step > 1e-6 {
+            let next = tri + dir * step;
+            match at(&mut net, &mut x, next) {
+                Ok(()) => {
+                    tri = next;
+                    good = x.clone();
+                }
+                Err(_) => {
+                    x = good.clone();
+                    step *= 0.5;
+                }
+            }
+            if solves.get() > 600 {
+                return Err("the MG's march to its fold did not end".into());
+            }
+        }
+        let fold = tri;
+        // The transition starts LEAD before the fold at the ramp's slope there.
+        let s_fold = self.slope(&net, &good);
+        let start = fold - dir * (s_fold.abs() * LEAD).max(1e-6);
+        work[0] += solves.get();
+        self.hold(&mut net, start)?;
+        let xs_start = net.dc_continue(&good)?;
+        work[0] += 1;
+        let _ = ksp;
+        // The branch table, marched back from the start.
+        let mut branch = [[0.0; 3]; BRANCH];
+        let mut y = xs_start.clone();
+        for k in (0..BRANCH).rev() {
+            let t = start - dir * BRANCH_SPAN * (1.0 - k as f64 / (BRANCH - 1) as f64);
+            self.hold(&mut net, t)?;
+            y = net.dc_continue(&y)?;
+            work[0] += 1;
+            branch[k] = Self::levels(&net, &y);
+        }
+        // The transient from the start, on the full network.
+        let full = Net::of_parts(Section::ModulationGenerator, &self.parts)?;
+        let mut x0 = vec![0.0; full.nodes()];
+        for k in 0..full.nodes() {
+            if let Some(j) = net.index(full.name(k)) {
+                x0[k] = xs_start[j];
+            } else if full.name(k) != "IC14:x" {
+                return Err(format!("unmapped node {}", full.name(k)));
+            }
+        }
+        let k = |n: &str| net.index(n).expect("node");
+        let s_start = self.slope(&net, &xs_start);
+        let i_in = -s_start * self.c22 * (1.0 + 1.0 / self.card.a0);
+        let i_out =
+            -i_in + (xs_start[k("mg_triangle_drive")] - xs_start[k("mg_schmitt_plus")]) / self.r149;
+        let kx = full.index("IC14:x").ok_or("no IC14:x")?;
+        x0[kx] = start + self.card.rout * i_out;
+        let tol = Tolerance {
+            abs: 1e-7,
+            rel: 1e-6,
+            max_share: 1.0,
+        };
+        let mut tr = Transient::start(&full, x0, tol, 2e-6)?;
+        let names = [
+            "mg_triangle_drive",
+            "mg_square_drive",
+            "mg_inverted_square",
+            "mg_pulse",
+        ];
+        let ks: Vec<usize> = names
+            .iter()
+            .map(|n| full.index(n).ok_or(format!("missing {n}")))
+            .collect::<Result<_, _>>()?;
+        let mut rec: Vec<(f64, [f64; 4])> = Vec::new();
+        tr.step_until(T_POST, |t| {
+            rec.push((t.time(), std::array::from_fn(|i| t.at(ks[i]))))
+        })?;
+        work[1] = tr.stats.steps;
+        work[2] = tr.stats.rejected;
+        if tr.stats.capped > 0 {
+            return Err("the MG's transient capped".into());
+        }
+        let first_point = (
+            0.0,
+            [
+                start,
+                xs_start[k("mg_square_drive")],
+                xs_start[k("mg_inverted_square")],
+                xs_start[k("mg_pulse")],
+            ],
+        );
+        rec.insert(0, first_point);
+        let at_t = |t: f64| -> [f64; 4] {
+            let i = rec.partition_point(|r| r.0 <= t).clamp(1, rec.len() - 1);
+            let (a, b) = (&rec[i - 1], &rec[i]);
+            let f = ((t - a.0) / (b.0 - a.0)).clamp(0.0, 1.0);
+            std::array::from_fn(|j| a.1[j] + f * (b.1[j] - a.1[j]))
+        };
+        // The new state's slope at the end, from the other state's DC ramp (its own call).
+        let end = at_t(T_POST);
+        Ok(State {
+            s0,
+            s1,
+            levels: lm,
+            level_slopes,
+            start,
+            branch,
+            // Filled by `pair` once the other state's ramp is known.
+            offset: end[0] - start,
+            residual: (0..POINTS).map(|i| at_t(tau(i))[0]).collect(),
+            transition: (0..POINTS)
+                .map(|i| {
+                    let v = at_t(tau(i));
+                    [v[1], v[2], v[3]]
+                })
+                .collect(),
+            work,
+        })
+    }
+
+    /// Both states, each transition's line and residual taken against the other's ramp.
+    pub fn pair(&self) -> Result<[State; 2], String> {
+        let mut high = self.state(true)?;
+        let mut low = self.state(false)?;
+        let (hs, ls) = ((high.s0, high.s1), (low.s0, low.s1));
+        for (s, other) in [(&mut high, ls), (&mut low, hs)] {
+            // The transient's triangle at τ (absolute), stored in `residual` for now.
+            let tri_end = *s.residual.last().expect("points");
+            let slope_end = other.0 + other.1 * tri_end;
+            // The line through the end: start + offset + s τ, s the new ramp's slope there.
+            let line0 = tri_end - slope_end * T_POST;
+            s.offset = line0 - s.start;
+            for (i, r) in s.residual.iter_mut().enumerate() {
+                *r -= line0 + slope_end * tau(i);
+            }
+        }
+        Ok([high, low])
+    }
+}

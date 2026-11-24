@@ -52,6 +52,13 @@ const COLLECTOR_STEP: f64 = 0.01;
 const TRANSFER_FROM: f64 = -1.0;
 const TRANSFER_TO: f64 = 16.0;
 const TRANSFER_STEP: f64 = 1e-3;
+/// The terminal's drive may move this far, V, before its map is solved again (between solves
+/// it is read on its tangent).
+const DRIVE_SPAN: f64 = 5e-4;
+/// Heun's rule replaces fourth-order Runge-Kutta for env where a step is under this share of
+/// env's local time constant: its local error, a sixth of the share cubed, stays under 5e-9 of
+/// the swing a step.
+const HEUN_SPAN: f64 = 0.003;
 /// Sub-steps of a sample where the gate or `control` moves fast.
 const SUBSTEPS: usize = 16;
 
@@ -442,9 +449,17 @@ pub enum Event {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Counters {
     pub newton: u64,
+    /// The iterations by solve.
+    pub newton_terminal: u64,
+    pub newton_gate: u64,
+    pub newton_channel: u64,
     pub substeps: u64,
     pub events: u64,
     pub capped: u64,
+    /// The caps by solve: the terminal's map, the gate's step, a channel's current.
+    pub capped_terminal: u64,
+    pub capped_gate: u64,
+    pub capped_channel: u64,
 }
 
 /// The panel's resistances and the constants they set.
@@ -493,11 +508,18 @@ pub struct Eg1 {
     tau_n: f64,
     /// env's slope at the end of the last step, V/s.
     slope: f64,
+    /// `control` when env was last integrated.
+    settled_at: f64,
     // State.
     pub time: f64,
     key: bool,
     y: f64,
     g: f64,
+    /// `control` at `g`.
+    t: f64,
+    /// The delay network stood still over the last sample (it is skipped until the key or
+    /// the panel changes).
+    still: bool,
     env: f64,
     trigger: f64,
     /// Warm starts: D25's junction voltage, the collector, the channels' currents.
@@ -505,6 +527,12 @@ pub struct Eg1 {
     c: f64,
     i_n: f64,
     i_p: f64,
+    /// The terminal's map at the last solve: its drive, voltage and slope, and whether it holds
+    /// (for the present key state and DELAY).
+    drive: f64,
+    drive_x: f64,
+    drive_slope: f64,
+    drive_valid: bool,
     pub counters: Counters,
     pub events: Option<Vec<(f64, Event)>>,
 }
@@ -593,16 +621,23 @@ impl Eg1 {
             tau_b,
             tau_n,
             slope: 0.0,
+            settled_at: f64::NAN,
             time: 0.0,
             key: false,
             y: 0.0,
             g: 0.0,
+            t: 0.0,
+            still: false,
             env: 0.0,
             trigger: levels.up,
             u: 0.0,
             c: 0.0,
             i_n: 0.0,
             i_p: 0.0,
+            drive: 0.0,
+            drive_x: 0.0,
+            drive_slope: 0.0,
+            drive_valid: false,
             counters: Counters::default(),
             events: None,
         };
@@ -695,6 +730,8 @@ impl Eg1 {
             r29,
             h_env: tau / 16.0,
         };
+        self.drive_valid = false;
+        self.still = false;
         Ok(())
     }
 
@@ -720,37 +757,52 @@ impl Eg1 {
     }
 
     /// The delay network's terminal: given C39 `y`, `control` `t` and gate `g` in key state
-    /// `key`, the terminal voltage and the branch current (VR27 and D25 into the collector).
-    /// Newton on D25's junction voltage and the collector voltage, from the last solution.
-    fn terminal(&mut self, y: f64, t: f64, g: f64, key: bool) -> (f64, f64) {
+    /// `key`, the terminal voltage. It depends on them only through the drive
+    /// `z = k_y y + k_t t + k_g g`; its map `x(z)` (VR27 and D25 into Q20's collector) is solved
+    /// by Newton on D25's junction voltage and the collector voltage, and read on its tangent
+    /// while the drive stays within [`DRIVE_SPAN`] of the last solve.
+    fn terminal(&mut self, y: f64, t: f64, g: f64, key: bool) -> f64 {
+        let z = self.k_y * y + self.k_t * t + self.k_g * g;
+        if self.drive_valid && (z - self.drive).abs() <= DRIVE_SPAN {
+            return self.drive_x + self.drive_slope * (z - self.drive);
+        }
+        let (x, slope) = self.solve_terminal(z, key);
+        (self.drive, self.drive_x, self.drive_slope, self.drive_valid) = (z, x, slope, true);
+        x
+    }
+
+    /// The terminal's map at drive `z` and its slope dx/dz.
+    fn solve_terminal(&mut self, z: f64, key: bool) -> (f64, f64) {
         let table = if key {
             &self.shared.down
         } else {
             &self.shared.up
         };
-        let x0 = self.k_y * y + self.k_t * t + self.k_g * g;
         let (mut u, mut c) = (self.u, self.c);
         let r27 = self.controls.r27;
         let mut converged = false;
-        let mut ib = 0.0;
+        let (mut ib, mut di) = (0.0, 0.0);
+        let (mut a11, mut a12, mut a21, mut a22) = (1.0, 0.0, 0.0, 1.0);
         for _ in 0..NEWTON_CAP {
             self.counters.newton += 1;
+            self.counters.newton_terminal += 1;
             let (id, gd) = self.diode(u);
             let v = u + self.d_rs * id;
             let dv = 1.0 + self.d_rs * gd;
-            let (i, di) = table.eval(c);
-            ib = i;
-            // r1 = I(c) - v/R27 - Id(u); r2 = x0 - k_i I(c) - c - v.
-            let r1 = i - v / r27 - id;
-            let r2 = x0 - self.k_i * i - c - v;
-            let (a11, a12) = (-dv / r27 - gd, di);
-            let (a21, a22) = (-dv, -self.k_i * di - 1.0);
+            (ib, di) = table.eval(c);
+            // r1 = I(c) - v/R27 - Id(u); r2 = z - k_i I(c) - c - v.
+            let r1 = ib - v / r27 - id;
+            let r2 = z - self.k_i * ib - c - v;
+            (a11, a12) = (-dv / r27 - gd, di);
+            (a21, a22) = (-dv, -self.k_i * di - 1.0);
             let det = a11 * a22 - a12 * a21;
             let du = (-r1 * a22 + r2 * a12) / det;
             let dc = (-r2 * a11 + r1 * a21) / det;
-            // Junction limiting: at most 0.1 V a step above 0.3 V of forward bias.
-            let du = if u + du > 0.3 {
-                du.clamp(-1.0, 0.1)
+            // Junction limiting: forward of 0.3 V, at most 0.1 V a step from there.
+            let target = u + du;
+            let base = u.max(0.3);
+            let du = if target > base {
+                base + (target - base).min(0.1) - u
             } else {
                 du
             };
@@ -763,17 +815,21 @@ impl Eg1 {
         }
         if !converged || !u.is_finite() || !c.is_finite() {
             self.counters.capped += 1;
+            self.counters.capped_terminal += 1;
         }
         self.u = u;
         self.c = c;
-        let x = x0 - self.k_i * ib;
-        (x, ib)
+        // d(u, c)/dz from J [du dc] = -[0, 1]; dx/dz = 1 - k_i I'(c) dc/dz.
+        let det = a11 * a22 - a12 * a21;
+        let dc = -a11 / det;
+        let x = z - self.k_i * ib;
+        (x, 1.0 - self.k_i * di * dc)
     }
 
     /// C39's slope at `y`.
     #[inline]
     fn dy(&mut self, y: f64, t: f64, g: f64, key: bool) -> f64 {
-        let (x, _) = self.terminal(y, t, g, key);
+        let x = self.terminal(y, t, g, key);
         (x - y) / (self.r194 * self.c39)
     }
 
@@ -807,13 +863,22 @@ impl Eg1 {
         if d0 > 0.0 {
             for _ in 0..NEWTON_CAP {
                 self.counters.newton += 1;
+                self.counters.newton_gate += 1;
                 let (r, d) = f(self, g);
                 if d <= 0.0 {
                     break;
                 }
-                let step = (-r / d).clamp(-0.05, 0.05);
+                let free = -r / d;
+                let step = free.clamp(-0.05, 0.05);
                 g += step;
-                if step.abs() < 1e-13 {
+                // Where the transfer is flat the residual is linear: one full step solves it.
+                if step == free && self.control(g).1.abs() < 1e-6 && self.control(g0).1.abs() < 1e-6
+                {
+                    ok = true;
+                    break;
+                }
+                // Quadratic convergence: the error left is near the step's square.
+                if step.abs() < 1e-9 {
                     ok = true;
                     break;
                 }
@@ -838,10 +903,12 @@ impl Eg1 {
             }
             if !found {
                 self.counters.capped += 1;
+                self.counters.capped_gate += 1;
                 return (g0, self.control(g0).0);
             }
             for _ in 0..80 {
                 self.counters.newton += 1;
+                self.counters.newton_gate += 1;
                 let m = 0.5 * (a + b);
                 let (rm, _) = f(self, m);
                 if (rm > 0.0) == (ra > 0.0) {
@@ -860,78 +927,106 @@ impl Eg1 {
     }
 
     /// The channels' currents into `env` at `env` = `v` with `control` `t`: the P-channel's
-    /// from the reference, the N-channel's to ground, each through its series resistance.
-    fn currents(&mut self, v: f64, t: f64) -> f64 {
+    /// from the reference, the N-channel's to ground, each through its series resistance; less
+    /// the leakage. Returns the net current and its slope in `v`.
+    fn currents(&mut self, v: f64, t: f64) -> (f64, f64) {
         let ch = self.ch;
         // N-channel: I = id(t - I R28, v - I R28).
-        let r = self.controls.r28;
-        let mut i = if t > ch.von { self.i_n.max(0.0) } else { 0.0 };
+        let (mut i_n, mut d_n) = (0.0, 0.0);
         if t > ch.von {
+            let r = self.controls.r28;
+            let mut i = self.i_n.max(0.0);
             let mut ok = false;
             for _ in 0..NEWTON_CAP {
                 self.counters.newton += 1;
+                self.counters.newton_channel += 1;
                 let s = i * r;
                 let (id, gm, gds) = ch.current(t - s, v - s);
-                let f = i - id;
                 let df = 1.0 + r * (gm + gds);
-                let step = -f / df;
+                let step = (id - i) / df;
                 i += step;
-                if step.abs() <= 1e-15 + 1e-12 * i.abs() {
+                d_n = gds / df;
+                // Quadratic convergence: a step this small leaves an error near its square.
+                if step.abs() <= 1e-15 + 1e-8 * i.abs() {
                     ok = true;
                     break;
                 }
             }
             if !ok || !i.is_finite() {
                 self.counters.capped += 1;
+                self.counters.capped_channel += 1;
             }
             self.i_n = i;
+            i_n = i;
         }
-        let i_n = if t > ch.von { i } else { 0.0 };
         // P-channel: I = id(Vref - I R - t, Vref - I R - v) (source-gate, source-drain).
-        let r = self.controls.r29;
-        let mut i = self.i_p;
+        let (mut i_p, mut d_p) = (0.0, 0.0);
         if self.vref - t > ch.von {
+            let r = self.controls.r29;
+            let mut i = self.i_p;
             let mut ok = false;
             for _ in 0..NEWTON_CAP {
                 self.counters.newton += 1;
+                self.counters.newton_channel += 1;
                 let src = self.vref - i * r;
                 let (id, gm, gds) = ch.current(src - t, src - v);
-                let f = i - id;
                 let df = 1.0 + r * (gm + gds);
-                let step = -f / df;
+                let step = (id - i) / df;
                 i += step;
-                if step.abs() <= 1e-15 + 1e-12 * i.abs() {
+                d_p = -gds / df;
+                // Quadratic convergence: a step this small leaves an error near its square.
+                if step.abs() <= 1e-15 + 1e-8 * i.abs() {
                     ok = true;
                     break;
                 }
             }
             if !ok || !i.is_finite() {
                 self.counters.capped += 1;
+                self.counters.capped_channel += 1;
             }
             self.i_p = i;
-        } else {
-            i = 0.0;
+            i_p = i;
         }
-        // Leakage out of env: IC18.a's input bias and four junctions' GMIN (`docs`).
-        i - i_n - (self.ib + GMIN * (4.0 * v - 2.0 * self.vdd))
+        // Leakage out of env: IC18.a's input bias and four junctions' GMIN.
+        (
+            i_p - i_n - (self.ib + GMIN * (4.0 * v - 2.0 * self.vdd)),
+            d_p - d_n - 4.0 * GMIN,
+        )
     }
 
-    /// `env` after `len` s with `control` going linearly from `t0` to `t1` (RK4).
+    /// `env` after `len` s with `control` going linearly from `t0` to `t1`: fourth-order
+    /// Runge-Kutta, or Heun's second order where a step is under [`HEUN_SPAN`] of env's
+    /// local time constant (its error there is under a microvolt over the whole contour).
     fn envelope(&mut self, len: f64, t0: f64, t1: f64) {
+        // Settled: env's slope moves it less than a picovolt and `control` holds still.
+        if (self.slope * len).abs() < 1e-12
+            && (t1 - t0).abs() < 1e-9
+            && (self.settled_at - t1).abs() < 1e-9
+        {
+            return;
+        }
+        self.settled_at = t1;
         let n = (len / self.controls.h_env).ceil().max(1.0) as usize;
         let k = len / n as f64;
+        let inv = 1.0 / self.c38;
         let mut v = self.env;
         for j in 0..n {
             let (a, b) = (j as f64 / n as f64, (j as f64 + 0.5) / n as f64);
             let c = (j + 1) as f64 / n as f64;
             let ta = t0 + (t1 - t0) * a;
-            let tb = t0 + (t1 - t0) * b;
             let tc = t0 + (t1 - t0) * c;
-            let inv = 1.0 / self.c38;
-            let k1 = self.currents(v, ta) * inv;
-            let k2 = self.currents(v + 0.5 * k * k1, tb) * inv;
-            let k3 = self.currents(v + 0.5 * k * k2, tb) * inv;
-            let k4 = self.currents(v + k * k3, tc) * inv;
+            let (f1, d1) = self.currents(v, ta);
+            let k1 = f1 * inv;
+            if (k * d1 * inv).abs() < HEUN_SPAN {
+                let k2 = self.currents(v + k * k1, tc).0 * inv;
+                v += 0.5 * k * (k1 + k2);
+                self.slope = k2;
+                continue;
+            }
+            let tb = t0 + (t1 - t0) * b;
+            let k2 = self.currents(v + 0.5 * k * k1, tb).0 * inv;
+            let k3 = self.currents(v + 0.5 * k * k2, tb).0 * inv;
+            let k4 = self.currents(v + k * k3, tc).0 * inv;
             v += k / 6.0 * (k1 + 2.0 * k2 + 2.0 * k3 + k4);
             self.slope = k4;
         }
@@ -939,15 +1034,14 @@ impl Eg1 {
     }
 
     /// The delay network from (y, g) over `k` s in the present key state: (y, g, control).
-    fn delay_step(&mut self, y: f64, g: f64, k: f64, trap: bool) -> (f64, f64, f64) {
+    fn delay_step(&mut self, y: f64, g: f64, t: f64, k: f64, trap: bool) -> (f64, f64, f64) {
         let key = self.key;
-        let (t, _) = self.control(g);
-        let (x0, _) = self.terminal(y, t, g, key);
+        let x0 = self.terminal(y, t, g, key);
         let f0 = (x0 - y) / (self.r194 * self.c39);
         let yp = y + k * f0;
         let f1 = self.dy(yp, t, g, key);
         let y1 = y + 0.5 * k * (f0 + f1);
-        let (x1, _) = self.terminal(y1, t, g, key);
+        let x1 = self.terminal(y1, t, g, key);
         let (g1, t1) = self.gate(g, x0, x1, k, trap);
         (y1, g1, t1)
     }
@@ -962,15 +1056,19 @@ impl Eg1 {
     /// Advances `len` s in the present key state.
     fn run(&mut self, len: f64) {
         let mid = 0.5 * self.vdd;
-        let (y0, g0) = (self.y, self.g);
-        let (t0, _) = self.control(g0);
+        let (y0, g0, t0) = (self.y, self.g, self.t);
+        if self.still {
+            self.envelope(len, t0, t0);
+            return;
+        }
         let (u0, c0) = (self.u, self.c);
-        let (y1, g1, t1) = self.delay_step(y0, g0, len, false);
+        let (y1, g1, t1) = self.delay_step(y0, g0, t0, len, false);
         let fast =
             (g1 - g0).abs() > 0.02 || (t1 - t0).abs() > 0.05 || (g1 - mid) * (g0 - mid) <= 0.0;
         if !fast {
             self.envelope(len, t0, t1);
-            (self.y, self.g) = (y1, g1);
+            self.still = (y1 - y0).abs() < 1e-13 && (g1 - g0).abs() < 1e-13;
+            (self.y, self.g, self.t) = (y1, g1, t1);
             return;
         }
         (self.u, self.c) = (u0, c0);
@@ -978,9 +1076,8 @@ impl Eg1 {
         let start = self.time;
         for j in 0..SUBSTEPS {
             self.counters.substeps += 1;
-            let (ya, ga) = (self.y, self.g);
-            let (ta, _) = self.control(ga);
-            let (yb, gb, tb) = self.delay_step(ya, ga, k, true);
+            let (ya, ga, ta) = (self.y, self.g, self.t);
+            let (yb, gb, tb) = self.delay_step(ya, ga, ta, k, true);
             if (ga - mid) * (gb - mid) < 0.0 || (gb == mid && ga != mid) {
                 let f = ((mid - ga) / (gb - ga)).clamp(0.0, 1.0);
                 let at = start + (j as f64 + f) * k;
@@ -997,7 +1094,7 @@ impl Eg1 {
             } else {
                 self.envelope(k, ta, tb);
             }
-            (self.y, self.g) = (yb, gb);
+            (self.y, self.g, self.t) = (yb, gb, tb);
         }
     }
 
@@ -1024,6 +1121,8 @@ impl Eg1 {
             self.time += at;
             done = at;
             self.key = held(to);
+            self.drive_valid = false;
+            self.still = false;
             let e = if self.key {
                 Event::KeyDown
             } else {
@@ -1067,7 +1166,7 @@ impl Eg1 {
             vco: o.vco.at(en),
             j12: o.j12.at(en),
             mvca: o.mvca.at(en),
-            control: self.control(self.g).0,
+            control: self.t,
         }
     }
 
@@ -1088,7 +1187,7 @@ impl Eg1 {
             let (mut a, mut b) = (-1.0, self.vdd + 1.0);
             for _ in 0..100 {
                 let m = 0.5 * (a + b);
-                let (x, _) = self.terminal(m, t, g, false);
+                let x = self.terminal(m, t, g, false);
                 if x - m > 0.0 {
                     a = m;
                 } else {
@@ -1096,7 +1195,7 @@ impl Eg1 {
                 }
             }
             y = 0.5 * (a + b);
-            let (x, _) = self.terminal(y, t, g, false);
+            let x = self.terminal(y, t, g, false);
             // The gate at rest: p = g.
             let mut lo = -1.0;
             let mut hi = 0.5 * self.vdd - 0.3;
@@ -1121,11 +1220,13 @@ impl Eg1 {
         self.y = y;
         self.g = g;
         let (t, _) = self.control(g);
+        self.t = t;
+        self.still = false;
         // env where the channels' currents balance the leakage.
         let (mut lo, mut hi) = (-1.0, self.vdd);
         for _ in 0..100 {
             let m = 0.5 * (lo + hi);
-            if self.currents(m, t) > 0.0 {
+            if self.currents(m, t).0 > 0.0 {
                 lo = m;
             } else {
                 hi = m;

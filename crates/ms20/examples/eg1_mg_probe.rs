@@ -39,8 +39,16 @@ fn main() -> Result<(), String> {
         }
         Some("mg") => {
             (p.mg_rate, p.mg_shape) = (f(2)?, f(3)?);
-            let plot =
-                ms20_lab::eg1_mg_hi::run_mg(&ng, cal.build, &cal.trims, &p, f(4)?, f(5)?, &work)?;
+            let plot = ms20_lab::eg1_mg_hi::run_mg(
+                &ng,
+                cal.build,
+                &cal.trims,
+                &p,
+                f(4)?,
+                f(5)?,
+                &std::env::var("MG_OPTIONS").unwrap_or_default(),
+                &work,
+            )?;
             (plot, &ms20_lab::eg1_mg_hi::MG_NAMES[..], a[6].clone())
         }
         _ => return Err("usage: eg1 ... | mg ...".into()),

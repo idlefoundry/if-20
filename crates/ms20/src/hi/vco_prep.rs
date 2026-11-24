@@ -935,6 +935,12 @@ impl Net {
         Ok(x)
     }
 
+    /// The operating point by Newton from `guess` alone (no linear start, no source stepping):
+    /// a continuation along one branch of a network with several (a Schmitt trigger's).
+    pub fn dc_continue(&self, guess: &[f64]) -> Result<Vec<f64>, String> {
+        self.dc_stage(guess, 1.0)
+    }
+
     fn dc_stage(&self, guess: &[f64], scale: f64) -> Result<Vec<f64>, String> {
         let n = self.nodes();
         let mut x: Vec<f64> = (0..n)
