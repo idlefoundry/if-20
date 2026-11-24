@@ -331,7 +331,7 @@ and `REFERENCE_2026_11_23` keeps `Vca::Early` as `REFERENCE_2026_11_06` has it (
 | `pw_marks_match` | ngspice: marks 1, 5, 7; no pulse at mark 10 | 0.1 point |
 | `eg_time_marks_match` | ngspice: EG1 ATTACK and EG2 RELEASE's shares at marks 2 and 7 | 7 % (the law's stated spread) |
 | `vco2_pulse_matches_at_two_pitches` | ngspice: as measured at 127 and 1283 Hz | 0.15 point |
-| `neither_vca_follows_the_soft_threshold` | ngspice: both VCAs within 0.7 dB from 2.45 V up and over 4 dB short at 0.84 V | as stated |
+| `neither_vca_follows_the_soft_threshold` | ngspice: both VCAs within 0.5 dB from 2.93 V up and over 4 dB short at 0.84 V | as stated |
 
 **A deliberately broken fit fails.** With LEVEL's mark 5 set to 0.16 (fitted 0.14228), `level_marks_match`
 failed: "VCO 1 mark 5: 0.9699578339082213 dB" against 0.35 dB; restored, it passed. The digest test also
@@ -398,10 +398,26 @@ transcription's `22.0 * N` prints differently in the netlist; it was put back.
 
 ## Checks, commit, machines and scratch
 
-CHECKS
+All in debug on omarchy, at nice 19 under `ionice -c3` with `CARGO_BUILD_JOBS=4` and the task's own
+`CARGO_TARGET_DIR`, offline:
+
+- `cargo fmt --all -- --check`: passes.
+- `cargo clippy --workspace --all-targets -- -D warnings`: passes (after a full recheck).
+- `REQUIRE_NGSPICE=1 cargo test -p ms20-circuit -p ms20-lab --no-fail-fast` (21:54 to 22:06, load 20 to
+  55): 197 passed, 4 failed, 1 ignored (the existing slow `factory_adjustments_are_rederived_and_match_stored_trims`).
+  Three failures were the existing load guards ("omarchy load must be below 24":
+  `native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes`,
+  `cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool`,
+  `every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start`); run alone at load 20.5 at 22:10
+  all three passed. The fourth was this task's `neither_vca_follows_the_soft_threshold`, whose assertion
+  (both VCAs within 0.7 dB from 2.44 V) contradicted the report's own finding (the early stage is 0.71 dB
+  short there); it now asserts the finding (within 0.5 dB from 2.93 V), and
+  `REQUIRE_NGSPICE=1 cargo test -p ms20-lab --test reference_2026_11_23` passed 15 of 15 (166 s).
+- The real-time crate `ms20` was not changed; it builds and passes clippy with the new `Build` fields, and
+  its tests were not run.
 
 Machines: omarchy only (ngspice 47, `~/.local/opt/ngspice-47`, through plugin-kit-spice's slots); the
 Mac only edited files and drove ssh. Scratch: the run cache `~/.cache/ms20-ref23-runs`, the outputs
-`~/.cache/ms20-ref23-out`, the base-commit copy `~/.cache/ms20-ref23-base` and its target
-`~/.cache/ms20-ref23-base-target` were deleted after the evidence was copied; the build's target directory
-`~/.cache/ms20-target-ref23-build` is kept for the lead's reruns (delete it when done).
+`~/.cache/ms20-ref23-out`, the base-commit copy `~/.cache/ms20-ref23-base`, its target
+`~/.cache/ms20-ref23-base-target` and this task's target `~/.cache/ms20-target-ref23-build` were deleted
+after the evidence was copied and the checks passed; none is kept.

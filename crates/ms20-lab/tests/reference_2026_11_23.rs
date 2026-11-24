@@ -472,8 +472,9 @@ fn vco2_pulse_matches_at_two_pitches() {
     }
 }
 
-/// Decision 6: neither VCA follows the reference's soft threshold; both are within 0.7 dB of its
-/// gain from 2.45 V up and more than 4 dB under it at 0.84 V (the report's question).
+/// Decision 6: neither VCA follows the reference's soft threshold; both are within 0.5 dB of its
+/// gain from 2.93 V up (the early stage is 0.7 dB short at 2.44 V, the KLM-307 pair 0.2 dB) and more
+/// than 4 dB under it at 0.84 V (the report's question 1).
 #[test]
 fn neither_vca_follows_the_soft_threshold() {
     let Some(ng) = ngspice("neither_vca_follows_the_soft_threshold") else {
@@ -499,9 +500,9 @@ fn neither_vca_follows_the_soft_threshold() {
             .expect("gain")
         };
         let top = g(5.0122);
-        for (v, measured) in [(2.4377, 0.5023), (3.4840, 0.7065), (4.6882, 0.9380)] {
+        for (v, measured) in [(2.9312, 0.5992), (3.4840, 0.7065), (4.6882, 0.9380)] {
             let db = 20.0 * (g(v) / top / measured).log10();
-            assert!(db.abs() < 0.7, "{vca:?} at {v} V: {db} dB");
+            assert!(db.abs() < 0.5, "{vca:?} at {v} V: {db} dB");
         }
         let db = 20.0 * (g(0.8358) / top / 0.1709).log10();
         assert!(db < -4.0, "{vca:?} at 0.84 V: {db} dB");
