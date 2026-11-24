@@ -306,11 +306,12 @@ fn execute() -> Result<(), String> {
             let (bb, trims) = build(b)?;
             let dial = |c: Control, m: f64| c.electrical_with(m, AudioLaw::GenericTwoDecades, bb);
             let panel = r::filter_panel(
+                bb,
                 Filter::HighPass,
                 dial(Control::HpCutoff, 6.0)?,
                 dial(Control::HpPeak, num(peak_mark)?)?,
-            );
-            let open_panel = r::filter_panel(Filter::LowPass, 1.0, 0.0);
+            )?;
+            let open_panel = r::open_panel(bb)?;
             let mut out = serde_json::Map::new();
             for (name, load) in [("unloaded", None), ("loaded", Some(bb.vca))] {
                 let ac = |p: &ms20_circuit::Panel| -> Result<plugin_kit_spice::Plot, String> {
@@ -373,17 +374,18 @@ fn execute() -> Result<(), String> {
                 )
             };
             let panel = r::filter_panel(
+                bb,
                 Filter::HighPass,
                 dial(Control::HpCutoff, num(cutoff_mark)?)?,
                 dial(Control::HpPeak, num(peak_mark)?)?,
-            );
+            )?;
             let plot = ac(&panel)?;
             let mut out = serde_json::Map::new();
             for (name, hp0) in [
                 ("open_hp_fraction_0", 0.0),
                 ("open_hp_dial_0", dial(Control::HpCutoff, 0.0)?),
             ] {
-                let mut open_panel = r::filter_panel(Filter::LowPass, 1.0, 0.0);
+                let mut open_panel = r::open_panel(bb)?;
                 open_panel.high_pass.cutoff = hp0;
                 let open = ac(&open_panel)?;
                 let (hz, db) = r::resonance(
@@ -447,7 +449,7 @@ fn probe_hp_peak_offset(ng: &Ngspice, root: &Path, b: &str) -> Result<(), String
             root,
         )
     };
-    let open = ac(&r::filter_panel(Filter::LowPass, 1.0, 0.0))?;
+    let open = ac(&r::open_panel(bb)?)?;
     let cutoff = dial(Control::HpCutoff, 6.0)?;
     let open_lp = r::relative_response_at(&open, "lp_out", &open, "hp_out")?;
     let median = |v: &[(f64, f64)], lo: f64, hi: f64| -> Result<f64, String> {
@@ -465,7 +467,7 @@ fn probe_hp_peak_offset(ng: &Ngspice, root: &Path, b: &str) -> Result<(), String
     let mut rows = Vec::new();
     for m in 0..=8 {
         let pf = dial(Control::HpPeak, m as f64)?;
-        let plot = ac(&r::filter_panel(Filter::HighPass, cutoff, pf))?;
+        let plot = ac(&r::filter_panel(bb, Filter::HighPass, cutoff, pf)?)?;
         let old = r::relative_response_at(&plot, "hp_out", &open, "lp_out")?;
         let own = r::relative_response_at(&plot, "hp_out", &open, "hp_out")?;
         let main = r::relative_response_at(&plot, "lp_out", &open, "lp_out")?;
@@ -514,7 +516,7 @@ fn probe_lp_vca_load(ng: &Ngspice, root: &Path, b: &str, load: &str) -> Result<(
     };
     let mut rows = Vec::new();
     for m in [0usize, 1, 2, 6] {
-        let panel = r::filter_panel(Filter::LowPass, dial(Control::LpCutoff, m as f64)?, 1.0);
+        let panel = r::filter_panel(bb, Filter::LowPass, dial(Control::LpCutoff, m as f64)?, 1.0)?;
         let deck = r::filter_bench_with(&panel, &trims, bb, r::KICK, vca)? + ".save v(lp_out)\n";
         let mut hz = table[m].ok_or("no measured mark")?;
         for _ in 0..3 {
@@ -534,17 +536,13 @@ fn probe_lp_vca_load(ng: &Ngspice, root: &Path, b: &str, load: &str) -> Result<(
         Ok(r::filter_bench_with(panel, &trims, bb, "DC 0 AC 1", vca)?
             + ".save v(lp_out) v(hp_out)\n")
     };
-    let open = r::run(
-        ng,
-        &ac(&r::filter_panel(Filter::LowPass, 1.0, 0.0))?,
-        r::FILTER_AC_ANALYSIS,
-        root,
-    )?;
+    let open = r::run(ng, &ac(&r::open_panel(bb)?)?, r::FILTER_AC_ANALYSIS, root)?;
     let panel = r::filter_panel(
+        bb,
         Filter::LowPass,
         dial(Control::LpCutoff, 6.0)?,
         dial(Control::LpPeak, 7.0)?,
-    );
+    )?;
     let plot = r::run(ng, &ac(&panel)?, r::FILTER_AC_ANALYSIS, root)?;
     let (f, db) = r::resonance(
         &r::relative_response(&plot, &open, Filter::LowPass)?,
@@ -817,13 +815,13 @@ fn peak(
 ) -> Result<(f64, f64), String> {
     let open = r::run(
         ng,
-        &r::filter_ac_deck(&r::filter_panel(Filter::LowPass, 1.0, 0.0), trims, b)?,
+        &r::filter_ac_deck(&r::open_panel(b)?, trims, b)?,
         r::FILTER_AC_ANALYSIS,
         root,
     )?;
     let plot = r::run(
         ng,
-        &r::filter_ac_deck(&r::filter_panel(filter, cutoff, peak), trims, b)?,
+        &r::filter_ac_deck(&r::filter_panel(b, filter, cutoff, peak)?, trims, b)?,
         r::FILTER_AC_ANALYSIS,
         root,
     )?;

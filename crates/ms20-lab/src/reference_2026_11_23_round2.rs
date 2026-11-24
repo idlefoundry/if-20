@@ -188,7 +188,7 @@ pub fn filter_mod_deck(
     trims: &Trims,
     build: Build,
 ) -> Result<String, String> {
-    let mut panel = r1::filter_panel(filter, cutoff, 1.0);
+    let mut panel = r1::filter_panel(build, filter, cutoff, 1.0)?;
     let f = match filter {
         r1::Filter::HighPass => &mut panel.high_pass,
         r1::Filter::LowPass => &mut panel.low_pass,
@@ -268,7 +268,7 @@ pub fn eg2_filter_deck(
     trims: &Trims,
     build: Build,
 ) -> Result<String, String> {
-    let mut panel = r1::filter_panel(filter, cutoff, 1.0);
+    let mut panel = r1::filter_panel(build, filter, cutoff, 1.0)?;
     match filter {
         r1::Filter::HighPass => panel.high_pass.eg_depth = eg,
         r1::Filter::LowPass => panel.low_pass.eg_depth = eg,
@@ -493,17 +493,17 @@ pub fn peak_rev2(
 ) -> Result<(f64, f64), String> {
     let open = r1::run(
         ng,
-        &r1::filter_ac_deck(
-            &r1::filter_panel(r1::Filter::LowPass, 1.0, 0.0),
-            trims,
-            build,
-        )?,
+        &r1::filter_ac_deck(&r1::open_panel(build)?, trims, build)?,
         r1::FILTER_AC_ANALYSIS,
         root,
     )?;
     let plot = r1::run(
         ng,
-        &r1::filter_ac_deck(&r1::filter_panel(filter, cutoff, peak), trims, build)?,
+        &r1::filter_ac_deck(
+            &r1::filter_panel(build, filter, cutoff, peak)?,
+            trims,
+            build,
+        )?,
         r1::FILTER_AC_ANALYSIS,
         root,
     )?;
@@ -530,7 +530,7 @@ pub fn drive_deck(
     build: Build,
 ) -> Result<String, String> {
     Ok(r1::filter_bench(
-        &r1::filter_panel(filter, cutoff, peak),
+        &r1::filter_panel(build, filter, cutoff, peak)?,
         trims,
         build,
         &format!("SIN(0 {amp:e} {hz:e})"),

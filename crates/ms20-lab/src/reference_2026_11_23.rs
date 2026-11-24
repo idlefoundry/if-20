@@ -305,12 +305,32 @@ impl Filter {
     }
 }
 
-/// Both filters with `filter` at (cutoff, peak) fractions and the other open at PEAK 0.
-pub fn filter_panel(filter: Filter, cutoff: f64, peak: f64) -> Panel {
+/// The open setting's CUTOFF fractions (high-pass, low-pass): the clone's open take had HP CUTOFF
+/// at dial 0 and LP CUTOFF at dial 10, so these are those dials through `build`'s CUTOFF tapers.
+/// On a drawn build that is the tracks' ends, 0 and 1; on the reference builds the laws' marks 0 and
+/// 10 (REV 1: 0.07595 and 1; REV 2: 0.16978 and 0.93149). The fits before the build report's part
+/// "Open take through the laws" set 0 and 1 on every build.
+pub fn open_cutoffs(build: Build) -> Result<(f64, f64), String> {
+    use crate::patches::Control;
+    Ok((
+        dial(Control::HpCutoff, 0.0, build)?,
+        dial(Control::LpCutoff, 10.0, build)?,
+    ))
+}
+
+/// The open setting itself (both filters open, PEAK 0), the take every PEAK reading divides by.
+pub fn open_panel(build: Build) -> Result<Panel, String> {
+    filter_panel(build, Filter::LowPass, open_cutoffs(build)?.1, 0.0)
+}
+
+/// Both filters with `filter` at (cutoff, peak) fractions and the other at its open dial
+/// (`open_cutoffs`) and PEAK 0, as the clone's takes left it.
+pub fn filter_panel(build: Build, filter: Filter, cutoff: f64, peak: f64) -> Result<Panel, String> {
+    let (hp, lp) = open_cutoffs(build)?;
     let mut panel = Panel::default();
-    panel.high_pass.cutoff = 0.0;
+    panel.high_pass.cutoff = hp;
     panel.high_pass.peak = 0.0;
-    panel.low_pass.cutoff = 1.0;
+    panel.low_pass.cutoff = lp;
     panel.low_pass.peak = 0.0;
     match filter {
         Filter::HighPass => {
@@ -322,7 +342,7 @@ pub fn filter_panel(filter: Filter, cutoff: f64, peak: f64) -> Panel {
             panel.low_pass.peak = peak;
         }
     }
-    panel
+    Ok(panel)
 }
 
 /// Both filters at `panel`, the high-pass input driven by `source` (a source specification), and
@@ -494,7 +514,7 @@ pub fn self_oscillation_deck(
     trims: &Trims,
     build: Build,
 ) -> Result<String, String> {
-    let panel = filter_panel(filter, cutoff, 1.0);
+    let panel = filter_panel(build, filter, cutoff, 1.0)?;
     Ok(filter_bench(&panel, trims, build, KICK)? + &format!(".save v({})\n", filter.output()))
 }
 
@@ -1358,13 +1378,13 @@ pub fn peak_at(
     let (cf, pf) = (dial(c, cutoff_mark, build)?, dial(p, peak_mark, build)?);
     let open = run(
         ng,
-        &filter_ac_deck(&filter_panel(Filter::LowPass, 1.0, 0.0), trims, build)?,
+        &filter_ac_deck(&open_panel(build)?, trims, build)?,
         FILTER_AC_ANALYSIS,
         root,
     )?;
     let plot = run(
         ng,
-        &filter_ac_deck(&filter_panel(filter, cf, pf), trims, build)?,
+        &filter_ac_deck(&filter_panel(build, filter, cf, pf)?, trims, build)?,
         FILTER_AC_ANALYSIS,
         root,
     )?;

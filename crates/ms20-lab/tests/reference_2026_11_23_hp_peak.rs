@@ -36,18 +36,21 @@ fn the_high_pass_is_read_against_its_own_open_take() {
             c.electrical_with(m, AudioLaw::GenericTwoDecades, b)
                 .expect("dial")
         };
-        let ac = |cutoff: f64, peak: f64, filter: Filter| {
+        let ac = |panel: ms20_circuit::Panel| {
             r::run(
                 &ng,
-                &r::filter_ac_deck(&r::filter_panel(filter, cutoff, peak), &t, b).expect("deck"),
+                &r::filter_ac_deck(&panel, &t, b).expect("deck"),
                 r::FILTER_AC_ANALYSIS,
                 root.path(),
             )
             .expect("run")
         };
-        let open = ac(1.0, 0.0, Filter::LowPass);
+        let open = ac(r::open_panel(b).expect("open"));
         let cutoff = dial(Control::HpCutoff, 6.0);
-        let plot = ac(cutoff, dial(Control::HpPeak, 6.0), Filter::HighPass);
+        let plot = ac(
+            r::filter_panel(b, Filter::HighPass, cutoff, dial(Control::HpPeak, 6.0))
+                .expect("panel"),
+        );
         let (_, db) = r::resonance(
             &r::relative_response(&plot, &open, Filter::HighPass).expect("response"),
             Filter::HighPass,

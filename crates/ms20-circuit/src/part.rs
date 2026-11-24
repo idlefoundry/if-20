@@ -372,10 +372,12 @@ impl MeasuredLaw {
             // The 0.3 V p-p peak at CUTOFF 6 (round2-filters.md, section 3), read re the open take
             // as `HpPeak` (mark 6 at 11.56 dB re open): marks 2 to 7 fitted, mark 1 (under the
             // 0.5 dB ripple floor) spaced linearly; mark 8 puts the drawn onset (fraction 0.786) at
-            // the measured 1/Q zero, 7.82; mark 9 halfway to the track's end.
+            // the measured 1/Q zero, 7.82; mark 9 halfway to the track's end. Fitted with the open
+            // take's dials through the laws (HP CUTOFF mark 0, LP CUTOFF mark 10; the build
+            // report's part "Open take through the laws").
             Self::Klm307HpPeak => &[
-                0.0, 0.081689, 0.16338, 0.27176, 0.37158, 0.47569, 0.56789, 0.62927, 0.8204,
-                0.9102, 1.0,
+                0.0, 0.082972, 0.16594, 0.27372, 0.37318, 0.47695, 0.56879, 0.62994, 0.82026,
+                0.91013, 1.0,
             ],
             // As `Klm307HpPeak`: marks 3 to 8 fitted, 1 and 2 spaced linearly; the onset rule asks for
             // mark 9 past the track's end, so marks 9 and 10 are its end (the onset at 8.39, measured

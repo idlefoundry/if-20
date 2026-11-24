@@ -604,13 +604,13 @@ fn probe_limiter(
     let (osc_hz, osc) = r2::oscillation(ng, root, f, cutoff, &trims, bb, 1000.0)?;
     let open = r1::run(
         ng,
-        &r1::filter_ac_deck(&r1::filter_panel(r1::Filter::LowPass, 1.0, 0.0), &trims, bb)?,
+        &r1::filter_ac_deck(&r1::open_panel(bb)?, &trims, bb)?,
         r1::FILTER_AC_ANALYSIS,
         root,
     )?;
     let ac = r1::run(
         ng,
-        &r1::filter_ac_deck(&r1::filter_panel(f, cutoff, peak), &trims, bb)?,
+        &r1::filter_ac_deck(&r1::filter_panel(bb, f, cutoff, peak)?, &trims, bb)?,
         r1::FILTER_AC_ANALYSIS,
         root,
     )?;
