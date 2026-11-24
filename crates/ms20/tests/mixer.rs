@@ -384,8 +384,8 @@ fn level_laws() {
             let panel = cal.panel(&marks).expect("panel");
             let m = Mixer::new(&cal, &panel, FOUR).expect("mixer");
             let ng_ac = ac(&ng, &cal, &panel);
-            for input in 0..2 {
-                let (f, c) = ng_ac[input]
+            for (input, sweep) in ng_ac.iter().enumerate() {
+                let (f, c) = sweep
                     .iter()
                     .copied()
                     .min_by(|a, b| (a.0 - 1000.0).abs().total_cmp(&(b.0 - 1000.0).abs()))

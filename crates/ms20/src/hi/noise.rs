@@ -87,7 +87,7 @@ impl Gauss {
     }
 
     #[inline]
-    pub fn next(&mut self) -> f64 {
+    pub fn sample(&mut self) -> f64 {
         if let Some(v) = self.spare.take() {
             return v;
         }
@@ -115,7 +115,7 @@ impl Knots {
         let taps = taps();
         let rms = taps.iter().map(|v| v * v).sum::<f64>().sqrt();
         let mut gauss = Gauss::new(NOISE_SEED);
-        let buf = std::array::from_fn(|_| gauss.next());
+        let buf = std::array::from_fn(|_| gauss.sample());
         Knots {
             gauss,
             taps,
@@ -126,12 +126,12 @@ impl Knots {
     }
 
     #[inline]
-    pub fn next(&mut self) -> f64 {
+    pub fn knot(&mut self) -> f64 {
         let (a, b) = self.buf.split_at(self.at);
         let (ta, tb) = self.taps.split_at(TAPS - self.at);
         let s: f64 = ta.iter().zip(b).map(|(t, g)| t * g).sum::<f64>()
             + tb.iter().zip(a).map(|(t, g)| t * g).sum::<f64>();
-        self.buf[self.at] = self.gauss.next();
+        self.buf[self.at] = self.gauss.sample();
         self.at = (self.at + 1) % TAPS;
         s * self.scale
     }
@@ -152,6 +152,9 @@ pub enum Source {
     White,
 }
 
+// The playing source's FIRs and histories are its working state, stepped every sample: kept in
+// place rather than behind a pointer.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone)]
 enum Generator {
     Reference(Box<Knots>),
@@ -194,7 +197,7 @@ impl Linear {
         let op = dc::operating_point(&net, &u0)?;
         let sys = ss::System::with_options(&net, &op, &u0, &["white", "pink"], true);
         let modal = ss::Modal::new(&sys);
-        if !(modal.residual < 1e-12) {
+        if modal.residual.is_nan() || modal.residual >= 1e-12 {
             return Err(format!("noise modes: residual {:e}", modal.residual));
         }
         let rows = [sys.nv, sys.nv + 1];
@@ -374,7 +377,7 @@ impl Noise {
             s.fast[at][o] += s.linear.d[o];
         }
         s.generator = match source {
-            Source::Reference => Generator::Reference(Box::new(Knots::new())),
+            Source::Reference => Generator::Reference(Box::default()),
             Source::White => {
                 let fir = [s.correction(0)?, s.correction(1)?];
                 Generator::White {
@@ -492,8 +495,8 @@ impl Noise {
     pub fn start(&mut self) {
         let first = match &mut self.generator {
             Generator::Reference(k) => {
-                *k = Box::new(Knots::new());
-                k.next()
+                *k.as_mut() = Knots::new();
+                k.knot()
             }
             Generator::White {
                 gauss, hist, at, ..
@@ -524,11 +527,11 @@ impl Noise {
         let u = match &mut self.generator {
             Generator::Reference(k) => {
                 for j in 1..=r {
-                    self.knots[j] = k.next();
+                    self.knots[j] = k.knot();
                 }
                 return self.advance();
             }
-            Generator::White { gauss, sigma, .. } => gauss.next() * *sigma,
+            Generator::White { gauss, sigma, .. } => gauss.sample() * *sigma,
         };
         self.step_input(u)
     }

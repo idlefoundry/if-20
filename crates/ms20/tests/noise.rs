@@ -151,7 +151,7 @@ fn knots_are_the_labs() {
     let mut worst = 0.0f64;
     for (i, &(t, v)) in lab.iter().enumerate() {
         assert!((t - i as f64 / ms20::hi::noise::NOISE_RATE).abs() < 1e-15);
-        let m = k.next();
+        let m = k.knot();
         worst = worst.max((m - v).abs());
     }
     eprintln!("{} knots, largest difference {worst:.2e} V", lab.len());

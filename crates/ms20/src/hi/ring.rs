@@ -27,6 +27,10 @@
 //! characterisation takes a fraction of a second and is shared by every ring of a process);
 //! stepping allocates nothing.
 
+// The characterisation's loops index thresholds, delays and inputs by input and state at once,
+// as their equations read.
+#![allow(clippy::needless_range_loop)]
+
 use super::vco_core::Blep;
 use crate::adapt;
 use crate::calibration::Calibration;
