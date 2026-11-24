@@ -413,9 +413,9 @@ mod tests {
                             v + shift * (((k * 7919) % 13) as f64 / 13.0 - 0.5)
                         })
                         .collect();
-                    for k in 0..n {
+                    for (k, xk) in x.iter_mut().enumerate() {
                         if let Some(v) = full.held(k) {
-                            x[k] = v;
+                            *xk = v;
                         }
                     }
                     let eval = |x: &[f64]| {
