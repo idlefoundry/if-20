@@ -350,29 +350,26 @@ pub fn relative_response(
         .collect())
 }
 
-/// The resonant peak above the passband, dB: the response's maximum (25 Hz to 18 kHz, the takes'
-/// usable band) less the passband, the median an octave or more from the peak on the pass side
-/// (at most a quarter of the peak's frequency for the low-pass, at least four times it for the
-/// high-pass). Returns (peak frequency, peak dB re passband).
-pub fn resonance(rel: &[(f64, f64)], filter: Filter) -> Result<(f64, f64), String> {
-    let band: Vec<&(f64, f64)> = rel
+/// The resonant peak above the passband, dB: the response's maximum over 25 Hz to 18 kHz (the
+/// takes' usable band) less the passband, the median at most an eighth of `corner` for the low-pass
+/// and at least eight times it for the high-pass (the analysis's convention; `corner` is the
+/// filter's oscillation at that CUTOFF). Returns (frequency of the maximum, peak dB re passband).
+pub fn resonance(rel: &[(f64, f64)], filter: Filter, corner: f64) -> Result<(f64, f64), String> {
+    let top = rel
         .iter()
         .filter(|(f, _)| (25.0..=18000.0).contains(f))
-        .collect();
-    let top = band
-        .iter()
         .max_by(|a, b| a.1.total_cmp(&b.1))
         .ok_or("empty band")?;
     let mut pass: Vec<f64> = rel
         .iter()
         .filter(|(f, _)| match filter {
-            Filter::LowPass => *f <= top.0 / 4.0,
-            Filter::HighPass => *f >= top.0 * 4.0 && *f <= 40000.0,
+            Filter::LowPass => *f <= corner / 8.0,
+            Filter::HighPass => *f >= corner * 8.0,
         })
         .map(|p| p.1)
         .collect();
     if pass.len() < 5 {
-        return Err(format!("no passband beside a peak at {} Hz", top.0));
+        return Err(format!("no passband for a corner at {corner} Hz"));
     }
     pass.sort_by(f64::total_cmp);
     let median = pass[pass.len() / 2];
@@ -693,7 +690,9 @@ pub fn eg_deck(
     } else {
         ".save v(eg2_vca) v(eg2_attack_gate)\n"
     };
-    let step = (scale / 2000.0).clamp(2e-6, 2e-3);
+    // EG2's trigger and hold logic switch in microseconds and its trigger pulse lasts milliseconds:
+    // a step much over 100 us can step over it, and EG2 then never attacks (seen at 1 ms).
+    let step = (scale / 2000.0).clamp(2e-6, if time.eg1() { 1e-3 } else { 1e-4 });
     Ok((
         deck + saved,
         format!("tran {step:e} {stop:e} 0 {step:e}"),
@@ -842,4 +841,423 @@ pub fn eg2_levels_deck(
         format!("tran 50u {:e} 0 50u", off - 1e-3),
         on,
     ))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Decision 4: VCO 2's pulse read as the session's analysis reads it
+
+/// The open path from the mixer to the main output, REV 1 at 0.3 V p-p (`filters-results.json`,
+/// `sweeps.open_path`), dB at Hz, with the midband (1 kHz) at 0 dB.
+pub const OPEN_PATH_DB: [(f64, f64); 11] = [
+    (25.0, -4.17),
+    (31.5, -3.08),
+    (50.0, -1.73),
+    (100.0, -0.39),
+    (1000.0, 0.0),
+    (5000.0, -0.98),
+    (8000.0, -2.25),
+    (10000.0, -3.29),
+    (12000.0, -4.34),
+    (16000.0, -6.61),
+    (18000.0, -7.83),
+];
+
+/// The open path's gain at `hz` (dB interpolated in log frequency, held beyond the table).
+pub fn open_path_gain(hz: f64) -> f64 {
+    let p = &OPEN_PATH_DB;
+    let db = if hz <= p[0].0 {
+        p[0].1
+    } else if hz >= p[p.len() - 1].0 {
+        p[p.len() - 1].1
+    } else {
+        let i = p
+            .windows(2)
+            .position(|w| w[0].0 <= hz && hz <= w[1].0)
+            .unwrap_or(0);
+        let (a, b) = (p[i], p[i + 1]);
+        a.1 + (b.1 - a.1) * (hz / a.0).ln() / (b.0 / a.0).ln()
+    };
+    10f64.powf(db / 20.0)
+}
+
+/// The magnitudes of harmonics 1 to `n` of `y` at `f0` over the whole periods after `start`
+/// (trapezoidal integration on the simulator's own steps).
+pub fn harmonics(t: &[f64], y: &[f64], f0: f64, start: f64, n: usize) -> Result<Vec<f64>, String> {
+    let periods = ((t[t.len() - 1] - start) * f0).floor();
+    if periods < 2.0 {
+        return Err("fewer than two periods".into());
+    }
+    let end = start + periods / f0;
+    let mut out = Vec::with_capacity(n);
+    for h in 1..=n {
+        let w = std::f64::consts::TAU * f0 * h as f64;
+        let (mut re, mut im) = (0.0, 0.0);
+        for i in 1..t.len() {
+            if t[i - 1] < start || t[i] > end {
+                continue;
+            }
+            let dt = t[i] - t[i - 1];
+            let (a, b) = (y[i - 1], y[i]);
+            re += 0.5 * dt * (a * (w * t[i - 1]).cos() + b * (w * t[i]).cos());
+            im += 0.5 * dt * (a * (w * t[i - 1]).sin() + b * (w * t[i]).sin());
+        }
+        out.push(2.0 * re.hypot(im) / (end - start));
+    }
+    Ok(out)
+}
+
+/// The session's `pulse_duty_from_harmonics` (scripts/calibration/reference-2026-11-23/osc/common.py):
+/// the narrow duty of an ideal pulse fitting the harmonic magnitudes in dB with a free gain, the
+/// harmonics more than 50 dB under the strongest weighted 0.2, on a grid of 4981 duties and a
+/// refinement.
+pub fn ideal_pulse_duty(amp: &[f64]) -> f64 {
+    let l: Vec<f64> = amp.iter().map(|a| 20.0 * (a + 1e-15).log10()).collect();
+    let lmax = l.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let w: Vec<f64> = l
+        .iter()
+        .map(|v| if *v > lmax - 50.0 { 1.0 } else { 0.2 })
+        .collect();
+    let wsum: f64 = w.iter().sum();
+    let err = |d: f64| {
+        let m: Vec<f64> = (1..=amp.len())
+            .map(|h| {
+                20.0 * ((std::f64::consts::PI * h as f64 * d).sin().abs() / h as f64 + 1e-9).log10()
+            })
+            .collect();
+        let g = l
+            .iter()
+            .zip(&m)
+            .zip(&w)
+            .map(|((l, m), w)| w * (l - m))
+            .sum::<f64>()
+            / wsum;
+        l.iter()
+            .zip(&m)
+            .zip(&w)
+            .map(|((l, m), w)| w * (l - m - g).powi(2).min(400.0))
+            .sum::<f64>()
+    };
+    let mut best = (f64::INFINITY, 0.0);
+    for i in 0..4981 {
+        let d = 0.002 + (0.5 - 0.002) * i as f64 / 4980.0;
+        let e = err(d);
+        if e < best.0 {
+            best = (e, d);
+        }
+    }
+    let d0 = best.1;
+    let (lo, hi) = ((d0 - 2e-4).max(0.001), (d0 + 2e-4).min(0.5));
+    for i in 0..81 {
+        let d = lo + (hi - lo) * i as f64 / 80.0;
+        let e = err(d);
+        if e < best.0 {
+            best = (e, d);
+        }
+    }
+    best.1
+}
+
+/// VCO 2's (or 1's) pulse duty as the session read it from the main output: the comparator's
+/// harmonics to `6000 / f` (at least 8, as `vco.py` takes them) through the open path, fitted by
+/// `ideal_pulse_duty`. Returns (frequency, duty at the comparator, duty as measured).
+pub fn pulse_duty_as_measured(
+    plot: &Plot,
+    two: bool,
+    start: f64,
+) -> Result<(f64, f64, f64), String> {
+    let (hz, direct) = pulse_duty(plot, two, start)?;
+    let t = real(plot, "time")?;
+    let y = real(
+        plot,
+        if two {
+            "vco2_comparator"
+        } else {
+            "pulse_drive"
+        },
+    )?;
+    let n = ((6000.0 / hz).floor() as usize).max(8);
+    let amp = harmonics(t, y, hz, start, n)?;
+    let through: Vec<f64> = amp
+        .iter()
+        .enumerate()
+        .map(|(i, a)| a * open_path_gain(hz * (i + 1) as f64))
+        .collect();
+    Ok((hz, direct, ideal_pulse_duty(&through)))
+}
+
+// ---------------------------------------------------------------------------------------------
+// The measurements (docs/calibration/reference-2026-11-23/), and each knob set by its dial mark
+// through the build's taper (`patches::Control::electrical_with`), as the tests and the evidence
+// run check them.
+
+/// LEVEL, VCO 1 and VCO 2: the fundamental re mark 10 (oscillators.md, The mixer).
+pub const LEVEL_ONE: [f64; 11] = [
+    0.0005, 0.0188, 0.0624, 0.1077, 0.1504, 0.1871, 0.2221, 0.4490, 0.6819, 0.9364, 1.0,
+];
+pub const LEVEL_TWO: [f64; 11] = [
+    0.0005, 0.0184, 0.0642, 0.1103, 0.1524, 0.1899, 0.2258, 0.4380, 0.6712, 0.9090, 1.0,
+];
+/// PW: VCO 1's narrow duty at MIDI 48, marks 0 to 8; none at 9 and 10 (oscillators.md).
+pub const PW_NARROW: [f64; 9] = [
+    0.498, 0.472, 0.406, 0.348, 0.285, 0.230, 0.172, 0.114, 0.054,
+];
+/// PORTAMENTO: the glide's time constant on KBD CV, seconds (mark 0 is a 1.2 ms slew).
+pub const PORTAMENTO_TAU: [f64; 11] = [
+    0.5e-3, 8.8e-3, 25.3e-3, 39.8e-3, 54.6e-3, 61.7e-3, 74.2e-3, 175.2e-3, 302.3e-3, 432.6e-3,
+    473.6e-3,
+];
+/// MG FREQ at WAVE 5, Hz.
+pub const MG_HZ: [f64; 11] = [
+    0.0930, 0.9694, 3.277, 5.757, 7.911, 10.077, 12.084, 14.262, 16.608, 18.901, 20.505,
+];
+/// The peak re passband at CUTOFF 6, 0.3 V p-p, marks 0 to 8 (filters.md, The PEAK law).
+pub const PEAK_LP_DB: [f64; 9] = [0.1, 0.1, 0.3, 2.0, 3.9, 5.7, 8.0, 11.1, 15.7];
+pub const PEAK_HP_DB: [f64; 9] = [-0.1, 0.0, 2.3, 5.0, 7.3, 9.2, 11.2, 13.1, 14.9];
+/// PEAK 10's self-oscillation, Hz (filters.md, section 1): REV 1 low-pass and high-pass, REV 2
+/// low-pass. REV 1's mark 9 lies above the converter's band (23.0 kHz or 25.0 kHz aliased; the
+/// nearer is taken); its mark 10 is out of band.
+pub const SELF_LP: [Option<f64>; 11] = [
+    Some(19.45),
+    Some(22.37),
+    Some(53.16),
+    Some(132.4),
+    Some(319.9),
+    Some(705.3),
+    Some(1535.9),
+    Some(3510.9),
+    Some(8696.0),
+    Some(22995.0),
+    None,
+];
+pub const SELF_HP: [Option<f64>; 11] = [
+    Some(19.87),
+    Some(25.59),
+    Some(57.36),
+    Some(134.0),
+    Some(287.3),
+    Some(598.7),
+    Some(1264.3),
+    Some(3046.9),
+    Some(8202.4),
+    Some(23050.0),
+    None,
+];
+pub const SELF_LP_REV2: [Option<f64>; 11] = [
+    Some(32.43),
+    Some(35.06),
+    Some(59.47),
+    Some(119.9),
+    Some(268.6),
+    Some(560.8),
+    Some(1147.8),
+    Some(2465.1),
+    Some(5922.9),
+    Some(11512.6),
+    Some(15417.8),
+];
+/// The EG times as read (envelopes.md, section 1), seconds, marks 0 to 10, in `EgTime::ALL`'s
+/// order; HOLD's marks 9 and 10 outlasted the takes (NaN).
+pub const EG_SECONDS: [[f64; 11]; 7] = [
+    [
+        0.0, 0.114, 0.368, 0.598, 0.824, 0.955, 1.136, 2.451, 4.419, 6.104, 6.618,
+    ],
+    [
+        1.48e-3, 0.103, 0.364, 0.586, 0.824, 0.944, 1.108, 2.171, 3.825, 5.399, 6.082,
+    ],
+    [
+        8.80e-3, 0.111, 0.366, 0.629, 0.841, 0.958, 1.161, 2.307, 4.366, 6.024, 6.861,
+    ],
+    [
+        0.103,
+        0.344,
+        0.853,
+        1.406,
+        1.852,
+        2.213,
+        2.621,
+        6.096,
+        10.337,
+        f64::NAN,
+        f64::NAN,
+    ],
+    [
+        10.39e-3, 77.8e-3, 0.246, 0.410, 0.557, 0.653, 0.755, 1.413, 2.620, 3.781, 4.007,
+    ],
+    [
+        6.69e-3, 0.161, 0.517, 0.839, 1.157, 1.386, 1.618, 3.387, 6.529, 9.094, 9.915,
+    ],
+    [
+        1.45e-3, 0.166, 0.521, 0.901, 1.214, 1.444, 1.705, 3.426, 6.117, 8.680, 9.567,
+    ],
+];
+
+fn dial(control: crate::patches::Control, mark: f64, build: Build) -> Result<f64, String> {
+    control.electrical_with(mark, crate::patches::AudioLaw::GenericTwoDecades, build)
+}
+
+/// LEVEL at `mark` re mark 10 (VCO 1's pot, or VCO 2's).
+pub fn level_at(
+    ng: &Ngspice,
+    root: &Path,
+    build: Build,
+    two: bool,
+    mark: f64,
+) -> Result<f64, String> {
+    use crate::patches::Control;
+    let control = if two {
+        Control::MixerTwo
+    } else {
+        Control::MixerOne
+    };
+    let g = |f: f64| -> Result<f64, String> {
+        level_gain(&run(ng, &level_deck(build, two, f)?, LEVEL_ANALYSIS, root)?)
+    };
+    Ok(g(dial(control, mark, build)?)? / g(dial(control, 10.0, build)?)?)
+}
+
+/// VCO 1's narrow duty at PW `mark` and about MIDI 48 (1 V on its CV), or `None` without a pulse.
+pub fn pw_at(ng: &Ngspice, root: &Path, build: Build, mark: f64) -> Result<Option<f64>, String> {
+    let f = dial(crate::patches::Control::PulseWidth, mark, build)?;
+    let (an, start) = pulse_analysis(130.0, 12.0);
+    match pulse_duty(
+        &run(ng, &pulse_deck(build, false, f, 1.0)?, &an, root)?,
+        false,
+        start,
+    ) {
+        Ok((_, d)) => Ok(Some(d)),
+        Err(e) if e.starts_with("no pulse") => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+/// PORTAMENTO's time constant at `mark`, seconds.
+pub fn portamento_at(
+    ng: &Ngspice,
+    root: &Path,
+    build: Build,
+    mark: f64,
+    guess: f64,
+) -> Result<f64, String> {
+    let f = dial(crate::patches::Control::Portamento, mark, build)?;
+    let deck = portamento_deck(build, f)?;
+    let mut tau = guess;
+    for _ in 0..3 {
+        let got = portamento_tau(&run(ng, &deck, &portamento_analysis(tau), root)?)?;
+        if (got / tau).log2().abs() < 0.5 {
+            return Ok(got);
+        }
+        tau = got;
+    }
+    Ok(tau)
+}
+
+/// MG FREQ at `mark`, Hz.
+pub fn mg_at(
+    ng: &Ngspice,
+    root: &Path,
+    build: Build,
+    mark: f64,
+    guess: f64,
+) -> Result<f64, String> {
+    let f = dial(crate::patches::Control::MgRate, mark, build)?;
+    let deck = mg_deck(build, f)?;
+    let mut hz = guess;
+    for _ in 0..4 {
+        let (an, start) = mg_analysis(hz, 4.0);
+        match mg_frequency(&run(ng, &deck, &an, root)?, start) {
+            Ok(got) if (got / hz).log2().abs() < 0.3 => return Ok(got),
+            Ok(got) => hz = got,
+            Err(_) => hz /= 2.0,
+        }
+    }
+    Err(format!("MG at mark {mark}: no steady frequency"))
+}
+
+/// `filter`'s peak re passband at CUTOFF `cutoff_mark` and PEAK `peak_mark`, 0.3 V p-p small
+/// signal: (frequency, dB).
+pub fn peak_at(
+    ng: &Ngspice,
+    root: &Path,
+    build: Build,
+    trims: &Trims,
+    filter: Filter,
+    cutoff_mark: f64,
+    peak_mark: f64,
+) -> Result<(f64, f64), String> {
+    use crate::patches::Control;
+    let (c, p) = match filter {
+        Filter::HighPass => (Control::HpCutoff, Control::HpPeak),
+        Filter::LowPass => (Control::LpCutoff, Control::LpPeak),
+    };
+    let (cf, pf) = (dial(c, cutoff_mark, build)?, dial(p, peak_mark, build)?);
+    let open = run(
+        ng,
+        &filter_ac_deck(&filter_panel(Filter::LowPass, 1.0, 0.0), trims, build)?,
+        FILTER_AC_ANALYSIS,
+        root,
+    )?;
+    let plot = run(
+        ng,
+        &filter_ac_deck(&filter_panel(filter, cf, pf), trims, build)?,
+        FILTER_AC_ANALYSIS,
+        root,
+    )?;
+    // The passband sits an octave and more from the measured oscillation at that CUTOFF mark.
+    let table = if filter == Filter::LowPass {
+        SELF_LP
+    } else {
+        SELF_HP
+    };
+    let corner = table[cutoff_mark.round() as usize].ok_or("no measured corner at that mark")?;
+    resonance(&relative_response(&plot, &open, filter)?, filter, corner)
+}
+
+/// `filter`'s self-oscillation at CUTOFF `mark` and PEAK 10, Hz.
+pub fn self_oscillation_at(
+    ng: &Ngspice,
+    root: &Path,
+    build: Build,
+    trims: &Trims,
+    filter: Filter,
+    mark: f64,
+    guess: f64,
+) -> Result<f64, String> {
+    use crate::patches::Control;
+    let c = match filter {
+        Filter::HighPass => Control::HpCutoff,
+        Filter::LowPass => Control::LpCutoff,
+    };
+    let deck = self_oscillation_deck(filter, dial(c, mark, build)?, trims, build)?;
+    let mut hz = guess;
+    for _ in 0..3 {
+        let (an, start) = self_oscillation_analysis(hz);
+        let got = self_oscillation_pitch(&run(ng, &deck, &an, root)?, filter, start)?;
+        if (got / hz).log2().abs() < 0.5 {
+            return Ok(got);
+        }
+        hz = got;
+    }
+    Ok(hz)
+}
+
+/// An EG time at `mark` of its knob, seconds (`eg_time`'s reading).
+pub fn eg_at(
+    ng: &Ngspice,
+    root: &Path,
+    build: Build,
+    time: EgTime,
+    mark: f64,
+) -> Result<f64, String> {
+    use crate::patches::Control;
+    let c = match time {
+        EgTime::Eg1Delay => Control::Eg1Delay,
+        EgTime::Eg1Attack => Control::Eg1Attack,
+        EgTime::Eg1Release => Control::Eg1Release,
+        EgTime::Eg2Hold => Control::Eg2Hold,
+        EgTime::Eg2Attack => Control::Eg2Attack,
+        EgTime::Eg2Decay => Control::Eg2Decay,
+        EgTime::Eg2Release => Control::Eg2Release,
+    };
+    let (deck, an, on, off) = eg_deck(build, time, dial(c, mark, build)?)?;
+    eg_time(&run(ng, &deck, &an, root)?, time, on, off)
 }

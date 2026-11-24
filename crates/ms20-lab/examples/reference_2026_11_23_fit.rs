@@ -229,6 +229,15 @@ fn execute() -> Result<(), String> {
             print(&json!({"hz": hz, "narrow": duty}))
         }
         ("fit-pw", [b]) => fit_pw(&ng, &root, b),
+        ("verify", [b, law]) => verify(&ng, &root, b, law),
+        ("probe-pulse-measured", [b, which, f, cv, guess]) => {
+            let (b, _) = build(b)?;
+            let two = *which == "two";
+            let (an, start) = r::pulse_analysis(num(guess)?, 12.0);
+            let plot = r::run(&ng, &r::pulse_deck(b, two, num(f)?, num(cv)?)?, &an, &root)?;
+            let (hz, direct, measured) = r::pulse_duty_as_measured(&plot, two, start)?;
+            print(&json!({"hz": hz, "narrow": direct, "narrow_as_measured": measured}))
+        }
         ("probe-eg", [b, time, f]) => {
             let (b, _) = build(b)?;
             let time = EgTime::ALL
@@ -494,7 +503,11 @@ fn peak(
         r::FILTER_AC_ANALYSIS,
         root,
     )?;
-    r::resonance(&r::relative_response(&plot, &open, filter)?, filter)
+    r::resonance(
+        &r::relative_response(&plot, &open, filter)?,
+        filter,
+        corner(filter),
+    )
 }
 
 fn fit_peak(ng: &Ngspice, root: &Path, b: &str, which: &str, cutoff: f64) -> Result<(), String> {
@@ -541,9 +554,15 @@ fn fit_peak(ng: &Ngspice, root: &Path, b: &str, which: &str, cutoff: f64) -> Res
         .map(|g| (g.0, g.1))
         .collect();
     let mut marks = Vec::new();
+    let mut fractions = vec![0.0; 11];
     for (m, target) in table.iter().enumerate() {
-        if m < 2 {
-            marks.push(json!({"mark": m, "measured_db": target}));
+        if m == 0 {
+            // PEAK 0 is the track's end.
+            let (hz, got) = peak(ng, root, bb, &trims, filter, cutoff, 0.0)?;
+            marks.push(
+                json!({"mark": 0, "measured_db": target, "fraction": 0.0, "circuit_db": got,
+                "circuit_hz": hz, "residual_db": got - target}),
+            );
             continue;
         }
         let first = invert(&monotone, *target, false).ok_or(format!("mark {m} out of range"))?;
@@ -551,11 +570,17 @@ fn fit_peak(ng: &Ngspice, root: &Path, b: &str, which: &str, cutoff: f64) -> Res
             Ok(peak(ng, root, bb, &trims, filter, cutoff, x)?.1)
         })?;
         let (hz, _) = peak(ng, root, bb, &trims, filter, cutoff, f)?;
+        fractions[m] = f;
         marks.push(
             json!({"mark": m, "measured_db": target, "fraction": f, "circuit_db": got,
             "circuit_hz": hz, "residual_db": got - target}),
         );
     }
+    // Marks 9 and 10 oscillate: mark 9 is placed so the dial crosses the circuit's onset at the
+    // measured 1/Q zero (8.57 or 8.59), and mark 10 is the track's end.
+    let nine = fractions[8] + (best.0 - fractions[8]) / (onset - 8.0);
+    marks.push(json!({"mark": 9, "fraction": nine, "rule": "onset at the measured mark"}));
+    marks.push(json!({"mark": 10, "fraction": 1.0, "rule": "the track's end"}));
     print(
         &json!({"filter": which, "build": b, "cutoff_fraction": cutoff, "onset_mark": onset,
         "onset_fraction": best.0, "onset_peak_db": best.1, "grid": grid, "marks": marks}),
@@ -731,4 +756,83 @@ fn fit_eg(ng: &Ngspice, root: &Path, b: &str, only: &[&str]) -> Result<(), Strin
         eprintln!("{} done", time.id());
     }
     print(&json!({"build": b, "grid": out}))
+}
+
+/// The filters' oscillation at CUTOFF 6 (filters.md section 1), the PEAK law's corner.
+fn corner(filter: Filter) -> f64 {
+    match filter {
+        Filter::LowPass => 1535.9,
+        Filter::HighPass => 1264.3,
+    }
+}
+
+/// Every mark of one law on build `b`, the knob set by its dial mark through the build's taper,
+/// against the measurement: the evidence the report's tables give.
+fn verify(ng: &Ngspice, root: &Path, b: &str, law: &str) -> Result<(), String> {
+    let (bb, trims) = build(b)?;
+    let mut rows = Vec::new();
+    match law {
+        "level" => {
+            for (two, table) in [(false, r::LEVEL_ONE), (true, r::LEVEL_TWO)] {
+                for (m, measured) in table.iter().enumerate() {
+                    let got = r::level_at(ng, root, bb, two, m as f64)?;
+                    rows.push(json!({"pot": if two {"VR14"} else {"VR13"}, "mark": m, "measured": measured,
+                        "circuit": got, "residual_db": 20.0 * (got.max(1e-12) / measured).log10()}));
+                }
+            }
+        }
+        "pw" => {
+            for m in 0..=10 {
+                let got = r::pw_at(ng, root, bb, m as f64)?;
+                let measured = r::PW_NARROW.get(m).copied();
+                rows.push(json!({"mark": m, "measured": measured, "circuit": got,
+                    "residual_points": match (got, measured) { (Some(g), Some(x)) => json!(100.0 * (g - x)), _ => Value::Null }}));
+            }
+        }
+        "portamento" => {
+            for (m, measured) in r::PORTAMENTO_TAU.iter().enumerate() {
+                let got = r::portamento_at(ng, root, bb, m as f64, *measured)?;
+                rows.push(json!({"mark": m, "measured_s": measured, "circuit_s": got,
+                    "residual_pct": 100.0 * (got / measured - 1.0)}));
+            }
+        }
+        "mg" => {
+            for (m, measured) in r::MG_HZ.iter().enumerate() {
+                let got = r::mg_at(ng, root, bb, m as f64, *measured)?;
+                rows.push(json!({"mark": m, "measured_hz": measured, "circuit_hz": got,
+                    "residual_pct": 100.0 * (got / measured - 1.0)}));
+            }
+        }
+        "peak-lp" | "peak-hp" => {
+            let (filter, table) = if law == "peak-lp" { (Filter::LowPass, r::PEAK_LP_DB) } else { (Filter::HighPass, r::PEAK_HP_DB) };
+            for (m, measured) in table.iter().enumerate() {
+                let (hz, got) = r::peak_at(ng, root, bb, &trims, filter, 6.0, m as f64)?;
+                rows.push(json!({"cutoff": 6, "mark": m, "measured_db": measured, "circuit_db": got,
+                    "circuit_hz": hz, "residual_db": got - measured}));
+            }
+        }
+        "cutoff-lp" | "cutoff-hp" | "cutoff-lp-rev2" => {
+            let (filter, table) = match law {
+                "cutoff-lp" => (Filter::LowPass, r::SELF_LP),
+                "cutoff-hp" => (Filter::HighPass, r::SELF_HP),
+                _ => (Filter::LowPass, r::SELF_LP_REV2),
+            };
+            for (m, measured) in table.iter().enumerate() {
+                let got = r::self_oscillation_at(ng, root, bb, &trims, filter, m as f64, measured.unwrap_or(40000.0))?;
+                rows.push(json!({"mark": m, "measured_hz": measured, "circuit_hz": got,
+                    "residual_cents": measured.map(|x| cents(got, x))}));
+            }
+        }
+        "eg" => {
+            for (i, time) in EgTime::ALL.into_iter().enumerate() {
+                for m in 0..=10 {
+                    let got = r::eg_at(ng, root, bb, time, m as f64)?;
+                    let measured = r::EG_SECONDS[i][m];
+                    rows.push(json!({"time": time.id(), "mark": m, "measured_s": if measured.is_nan() { Value::Null } else { json!(measured) }, "circuit_s": got}));
+                }
+            }
+        }
+        _ => return Err("level, pw, portamento, mg, peak-lp, peak-hp, cutoff-lp, cutoff-hp, cutoff-lp-rev2 or eg".into()),
+    }
+    print(&json!({"build": b, "law": law, "machine": ms20_lab::power::machine(), "rows": rows}))
 }

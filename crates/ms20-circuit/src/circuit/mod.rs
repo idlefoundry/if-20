@@ -45,18 +45,22 @@ impl CutoffSum {
 
 /// VCO 2's pulse threshold, IC6's divider R70 over R69. The drawing prints R69 22 kΩ, which leaves the
 /// threshold 54 mV under the saw's peak, so the drawn pulse never forms; D89 fits 20 kΩ to the hardware
-/// reference's pulse (about 5 % wide).
+/// reference's pulse (about 5 % wide). The reference of 2026-11-23 refits it at five pitches, read as
+/// its analysis reads the duty (the harmonics through the measured open path): 19.8 kΩ (E192). The
+/// measured duty's rise with pitch is that reading's, not the comparator's, so no slew is added.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum Vco2Pulse {
     #[default]
     Drawing,
     Reference20261106,
+    Reference20261123,
 }
 impl Vco2Pulse {
     pub fn r69_ohms(self) -> f64 {
         match self {
             Self::Drawing => 22000.0,
             Self::Reference20261106 => 20000.0,
+            Self::Reference20261123 => 19800.0,
         }
     }
 }
@@ -127,7 +131,8 @@ pub enum PinkPole {
 impl PinkPole {
     pub fn c2_farads(self) -> f64 {
         match self {
-            Self::Drawing => 22e-9,
+            // As the drawing's transcription wrote it (22.0 * N), so its netlist is unchanged.
+            Self::Drawing => 22.0 * crate::part::N,
             Self::Reference20261123 => 18.7e-9,
         }
     }
@@ -231,6 +236,7 @@ impl Build {
         tapers: Tapers::Reference20261123,
         pink: PinkPole::Reference20261123,
         eg2_threshold: Eg2Threshold::Reference20261123,
+        vco2_pulse: Vco2Pulse::Reference20261123,
         ..Self::REFERENCE_2026_11_06
     };
     /// `REFERENCE_2026_11_23` with the KLM-307 filters (FILTER TYPE REV 2).

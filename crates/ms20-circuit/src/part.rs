@@ -226,21 +226,68 @@ impl MeasuredLaw {
         Self::Klm307LpCutoff,
     ];
 
-    /// The electrical fraction at marks 0 to 10.
+    /// The electrical fraction at marks 0 to 10, each fitted in ngspice 47 against the reference's
+    /// measurement at that mark (the build report gives each fit and its residual). Where the drawn
+    /// circuit cannot reach a measurement the mark sits at the track's end and the report says so.
     pub fn marks(self) -> &'static [f64; 11] {
-        // UNFITTED: linear placeholders until each fit lands (the report's tables replace them).
-        const LINEAR: [f64; 11] = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0];
         match self {
-            Self::EgTime
-            | Self::Level
-            | Self::PulseWidth
-            | Self::Portamento
-            | Self::MgFrequency
-            | Self::HpPeak
-            | Self::LpPeak
-            | Self::HpCutoff
-            | Self::LpCutoff
-            | Self::Klm307LpCutoff => &LINEAR,
+            // The median over EG1's attack, release and DELAY and EG2's attack, decay and release
+            // of each control's fraction for its measured share of its full range (envelopes.md,
+            // section 1); every control's time is linear in its track within 2.4 %.
+            Self::EgTime => &[
+                0.0, 0.0161, 0.0555, 0.0950, 0.1304, 0.1528, 0.1799, 0.3524, 0.6452, 0.9122, 1.0,
+            ],
+            // The mean of VR13's and VR14's fits to their levels re mark 10 (oscillators.md, The
+            // mixer); mark 0 is the track's end (the reference's -66.6 dB is its noise).
+            Self::Level => &[
+                0.0, 0.01256, 0.04402, 0.07813, 0.11157, 0.14228, 0.17288, 0.38820, 0.64874,
+                0.92072, 1.0,
+            ],
+            // The narrow duty at MIDI 48 (oscillators.md, Pulse width); mark 9 puts the pulse's
+            // end (fraction 0.7837 in ngspice) at the measured 8.93.
+            Self::PulseWidth => &[
+                0.00278, 0.0429, 0.14503, 0.23519, 0.33369, 0.42063, 0.51334, 0.6069, 0.70455,
+                0.7897, 1.0,
+            ],
+            // The glide's time constant on KBD CV (oscillators.md, Portamento). Mark 0 (a 1.2 ms
+            // slew) is the track's end; marks 9 and 10 (433 and 474 ms) lie past the drawn track's
+            // 388 ms, so both sit at its end.
+            Self::Portamento => &[
+                0.0, 0.01963, 0.05749, 0.09109, 0.12575, 0.14262, 0.17207, 0.42049, 0.75693, 1.0,
+                1.0,
+            ],
+            // MG FREQ at WAVE 5 (oscillators.md, The MG); mark 10 (20.505 Hz) lies 1.7 % past the
+            // drawn track's 20.16 Hz.
+            Self::MgFrequency => &[
+                0.0, 0.04339, 0.1583, 0.2825, 0.39018, 0.49938, 0.59938, 0.70919, 0.8252, 0.93951,
+                1.0,
+            ],
+            // The peak re passband at CUTOFF 6, 0.3 V p-p (filters.md, The PEAK law); mark 9 puts
+            // the drawn circuit's onset (fraction 0.752) at the measured 1/Q zero, 8.59.
+            Self::HpPeak => &[
+                0.0, 0.2716, 0.35626, 0.45157, 0.52217, 0.56975, 0.61013, 0.64066, 0.6633, 0.81364,
+                1.0,
+            ],
+            // As `HpPeak`, the onset at 8.57.
+            Self::LpPeak => &[
+                0.0, 0.13485, 0.14935, 0.23561, 0.31652, 0.38831, 0.47087, 0.55998, 0.64633,
+                0.83172, 1.0,
+            ],
+            // The PEAK 10 self-oscillation (filters.md, section 1); mark 10 has nothing in the
+            // converter's band and is the track's end.
+            Self::HpCutoff => &[
+                0.07595, 0.11349, 0.22283, 0.32851, 0.42019, 0.50711, 0.59462, 0.69612, 0.80769,
+                0.91957, 1.0,
+            ],
+            Self::LpCutoff => &[
+                0.07434, 0.09331, 0.20368, 0.31342, 0.41754, 0.51028, 0.60099, 0.69627, 0.79866,
+                0.90454, 1.0,
+            ],
+            // REV 2's PEAK 10 self-oscillation, every mark in band.
+            Self::Klm307LpCutoff => &[
+                0.10933, 0.12767, 0.22429, 0.32415, 0.42678, 0.51655, 0.60259, 0.69432, 0.80217,
+                0.88962, 0.93094,
+            ],
         }
     }
 

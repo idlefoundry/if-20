@@ -119,8 +119,14 @@ pub fn parts_with(panel: &Panel, trims: &Trims, pulse: super::Vco2Pulse) -> Vec<
     p.block("pulse comparator");
     p.r("R70", 100000.0, "@vp", "vco2_reference");
     p.r("R69", pulse.r69_ohms(), "vco2_reference", "0");
-    if pulse != super::Vco2Pulse::Drawing {
-        p.note("Not the drawing's 22K: D89 fits 20K to the hardware reference of 2026-11-06.");
+    match pulse {
+        super::Vco2Pulse::Drawing => {}
+        super::Vco2Pulse::Reference20261106 => {
+            p.note("Not the drawing's 22K: D89 fits 20K to the hardware reference of 2026-11-06.")
+        }
+        super::Vco2Pulse::Reference20261123 => p.note(
+            "Not the drawing's 22K: 19.8K (E192) fits the hardware reference's duty at five pitches (2026-11-23).",
+        ),
     }
     p.oa(
         "IC6.a",
