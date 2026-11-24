@@ -1,0 +1,77 @@
+{
+  "build": "ref",
+  "law": "peak7",
+  "machine": "omarchy",
+  "rows": [
+    {
+      "filter": "LowPass",
+      "cutoff": 2,
+      "error": "no passband for a corner at 53.16 Hz"
+    },
+    {
+      "filter": "HighPass",
+      "cutoff": 2,
+      "measured_hz": 59.5,
+      "measured_db": 14.9,
+      "circuit_hz": 59.24009772163481,
+      "circuit_db": 18.53975820567543,
+      "residual_db": 3.639758205675429,
+      "residual_cents": -7.578777530809136
+    },
+    {
+      "filter": "LowPass",
+      "cutoff": 4,
+      "measured_hz": 322.0,
+      "measured_db": 11.4,
+      "circuit_hz": 326.51961196816785,
+      "circuit_db": 11.192145270460912,
+      "residual_db": -0.207854729539088,
+      "residual_cents": 24.130751522074746
+    },
+    {
+      "filter": "HighPass",
+      "cutoff": 4,
+      "measured_hz": 313.0,
+      "measured_db": 13.0,
+      "circuit_hz": 303.7994693381696,
+      "circuit_db": 17.41947887657767,
+      "residual_db": 4.419478876577671,
+      "residual_cents": -51.65196881252233
+    },
+    {
+      "filter": "LowPass",
+      "cutoff": 6,
+      "measured_hz": 1467.0,
+      "measured_db": 11.1,
+      "circuit_hz": 1557.967004103154,
+      "circuit_db": 11.099794135096568,
+      "residual_db": -0.00020586490343177388,
+      "residual_cents": 104.1549697664485
+    },
+    {
+      "filter": "HighPass",
+      "cutoff": 6,
+      "measured_hz": 1345.0,
+      "measured_db": 13.1,
+      "circuit_hz": 1316.6579944046575,
+      "circuit_db": 13.095198563789424,
+      "residual_db": -0.004801436210575716,
+      "residual_cents": -36.870627115256724
+    },
+    {
+      "filter": "LowPass",
+      "cutoff": 8,
+      "measured_hz": 7948.0,
+      "measured_db": 12.2,
+      "circuit_hz": 7989.682112223478,
+      "circuit_db": 11.76035189072933,
+      "residual_db": -0.439648109270669,
+      "residual_cents": 9.05547694280984
+    },
+    {
+      "filter": "HighPass",
+      "cutoff": 8,
+      "error": "no passband for a corner at 8202.4 Hz"
+    }
+  ]
+}

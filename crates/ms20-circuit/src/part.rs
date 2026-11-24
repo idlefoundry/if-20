@@ -235,7 +235,7 @@ impl MeasuredLaw {
             // of each control's fraction for its measured share of its full range (envelopes.md,
             // section 1); every control's time is linear in its track within 2.4 %.
             Self::EgTime => &[
-                0.0, 0.0161, 0.0555, 0.0950, 0.1304, 0.1528, 0.1799, 0.3524, 0.6452, 0.9122, 1.0,
+                0.0, 0.0161, 0.0555, 0.0950, 0.1303, 0.1528, 0.1799, 0.3524, 0.6452, 0.9122, 1.0,
             ],
             // The mean of VR13's and VR14's fits to their levels re mark 10 (oscillators.md, The
             // mixer); mark 0 is the track's end (the reference's -66.6 dB is its noise).

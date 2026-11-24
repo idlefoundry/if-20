@@ -1,0 +1,469 @@
+{
+  "build": "ref",
+  "law": "eg",
+  "machine": "omarchy",
+  "rows": [
+    {
+      "time": "eg1-delay",
+      "mark": 0,
+      "measured_s": 0.0,
+      "circuit_s": 0.00004548892747115521
+    },
+    {
+      "time": "eg1-delay",
+      "mark": 1,
+      "measured_s": 0.114,
+      "circuit_s": 0.16979396293315388
+    },
+    {
+      "time": "eg1-delay",
+      "mark": 2,
+      "measured_s": 0.368,
+      "circuit_s": 0.5765490237505316
+    },
+    {
+      "time": "eg1-delay",
+      "mark": 3,
+      "measured_s": 0.598,
+      "circuit_s": 0.9869016684488654
+    },
+    {
+      "time": "eg1-delay",
+      "mark": 4,
+      "measured_s": 0.824,
+      "circuit_s": 1.3562308111475139
+    },
+    {
+      "time": "eg1-delay",
+      "mark": 5,
+      "measured_s": 0.955,
+      "circuit_s": 1.5929835523744789
+    },
+    {
+      "time": "eg1-delay",
+      "mark": 6,
+      "measured_s": 1.136,
+      "circuit_s": 1.8795274785111853
+    },
+    {
+      "time": "eg1-delay",
+      "mark": 7,
+      "measured_s": 2.451,
+      "circuit_s": 3.7404180261318767
+    },
+    {
+      "time": "eg1-delay",
+      "mark": 8,
+      "measured_s": 4.419,
+      "circuit_s": 7.055035957312885
+    },
+    {
+      "time": "eg1-delay",
+      "mark": 9,
+      "measured_s": 6.104,
+      "circuit_s": 10.266679470307862
+    },
+    {
+      "time": "eg1-delay",
+      "mark": 10,
+      "measured_s": 6.618,
+      "circuit_s": 11.366034003213462
+    },
+    {
+      "time": "eg1-attack",
+      "mark": 0,
+      "measured_s": 0.00148,
+      "circuit_s": 0.000861359182136083
+    },
+    {
+      "time": "eg1-attack",
+      "mark": 1,
+      "measured_s": 0.103,
+      "circuit_s": 0.10652993838473072
+    },
+    {
+      "time": "eg1-attack",
+      "mark": 2,
+      "measured_s": 0.364,
+      "circuit_s": 0.36235186212757475
+    },
+    {
+      "time": "eg1-attack",
+      "mark": 3,
+      "measured_s": 0.586,
+      "circuit_s": 0.6186296576045847
+    },
+    {
+      "time": "eg1-attack",
+      "mark": 4,
+      "measured_s": 0.824,
+      "circuit_s": 0.8476330465484905
+    },
+    {
+      "time": "eg1-attack",
+      "mark": 5,
+      "measured_s": 0.944,
+      "circuit_s": 0.9935915873366332
+    },
+    {
+      "time": "eg1-attack",
+      "mark": 6,
+      "measured_s": 1.108,
+      "circuit_s": 1.1693903931240763
+    },
+    {
+      "time": "eg1-attack",
+      "mark": 7,
+      "measured_s": 2.171,
+      "circuit_s": 2.288370133596123
+    },
+    {
+      "time": "eg1-attack",
+      "mark": 8,
+      "measured_s": 3.825,
+      "circuit_s": 4.187681558130385
+    },
+    {
+      "time": "eg1-attack",
+      "mark": 9,
+      "measured_s": 5.399,
+      "circuit_s": 5.919619344619215
+    },
+    {
+      "time": "eg1-attack",
+      "mark": 10,
+      "measured_s": 6.082,
+      "circuit_s": 6.48914266021138
+    },
+    {
+      "time": "eg1-release",
+      "mark": 0,
+      "measured_s": 0.0088,
+      "circuit_s": 0.003861562251162991
+    },
+    {
+      "time": "eg1-release",
+      "mark": 1,
+      "measured_s": 0.111,
+      "circuit_s": 0.11066506638384305
+    },
+    {
+      "time": "eg1-release",
+      "mark": 2,
+      "measured_s": 0.366,
+      "circuit_s": 0.37082986997653566
+    },
+    {
+      "time": "eg1-release",
+      "mark": 3,
+      "measured_s": 0.629,
+      "circuit_s": 0.6315883871572868
+    },
+    {
+      "time": "eg1-release",
+      "mark": 4,
+      "measured_s": 0.841,
+      "circuit_s": 0.864608952804896
+    },
+    {
+      "time": "eg1-release",
+      "mark": 5,
+      "measured_s": 0.958,
+      "circuit_s": 1.0131289080219452
+    },
+    {
+      "time": "eg1-release",
+      "mark": 6,
+      "measured_s": 1.161,
+      "circuit_s": 1.1920151005838735
+    },
+    {
+      "time": "eg1-release",
+      "mark": 7,
+      "measured_s": 2.307,
+      "circuit_s": 2.330631534685121
+    },
+    {
+      "time": "eg1-release",
+      "mark": 8,
+      "measured_s": 4.366,
+      "circuit_s": 4.2632424670237175
+    },
+    {
+      "time": "eg1-release",
+      "mark": 9,
+      "measured_s": 6.024,
+      "circuit_s": 6.025533005108302
+    },
+    {
+      "time": "eg1-release",
+      "mark": 10,
+      "measured_s": 6.861,
+      "circuit_s": 6.6050362882497025
+    },
+    {
+      "time": "eg2-hold",
+      "mark": 0,
+      "measured_s": 0.103,
+      "circuit_s": 0.10352595184523072
+    },
+    {
+      "time": "eg2-hold",
+      "mark": 1,
+      "measured_s": 0.344,
+      "circuit_s": 0.34409016728186415
+    },
+    {
+      "time": "eg2-hold",
+      "mark": 2,
+      "measured_s": 0.853,
+      "circuit_s": 0.9348908609129515
+    },
+    {
+      "time": "eg2-hold",
+      "mark": 3,
+      "measured_s": 1.406,
+      "circuit_s": 1.5316344726453772
+    },
+    {
+      "time": "eg2-hold",
+      "mark": 4,
+      "measured_s": 1.852,
+      "circuit_s": 2.0687307279224747
+    },
+    {
+      "time": "eg2-hold",
+      "mark": 5,
+      "measured_s": 2.213,
+      "circuit_s": 2.412982828186751
+    },
+    {
+      "time": "eg2-hold",
+      "mark": 6,
+      "measured_s": 2.621,
+      "circuit_s": 2.8295744052417464
+    },
+    {
+      "time": "eg2-hold",
+      "mark": 7,
+      "measured_s": 6.096,
+      "circuit_s": 5.533958802031498
+    },
+    {
+      "time": "eg2-hold",
+      "mark": 8,
+      "measured_s": 10.337,
+      "circuit_s": 10.346762245070536
+    },
+    {
+      "time": "eg2-hold",
+      "mark": 9,
+      "measured_s": null,
+      "circuit_s": 15.006818615276519
+    },
+    {
+      "time": "eg2-hold",
+      "mark": 10,
+      "measured_s": null,
+      "circuit_s": 16.60157051647105
+    },
+    {
+      "time": "eg2-attack",
+      "mark": 0,
+      "measured_s": 0.01039,
+      "circuit_s": 0.010549702110772512
+    },
+    {
+      "time": "eg2-attack",
+      "mark": 1,
+      "measured_s": 0.0778,
+      "circuit_s": 0.11549143146756442
+    },
+    {
+      "time": "eg2-attack",
+      "mark": 2,
+      "measured_s": 0.246,
+      "circuit_s": 0.35613513517784107
+    },
+    {
+      "time": "eg2-attack",
+      "mark": 3,
+      "measured_s": 0.41,
+      "circuit_s": 0.5945468722245735
+    },
+    {
+      "time": "eg2-attack",
+      "mark": 4,
+      "measured_s": 0.557,
+      "circuit_s": 0.8067239517562009
+    },
+    {
+      "time": "eg2-attack",
+      "mark": 5,
+      "measured_s": 0.653,
+      "circuit_s": 0.9417027377579189
+    },
+    {
+      "time": "eg2-attack",
+      "mark": 6,
+      "measured_s": 0.755,
+      "circuit_s": 1.1040874941550451
+    },
+    {
+      "time": "eg2-attack",
+      "mark": 7,
+      "measured_s": 1.413,
+      "circuit_s": 2.1348959514204777
+    },
+    {
+      "time": "eg2-attack",
+      "mark": 8,
+      "measured_s": 2.62,
+      "circuit_s": 3.8795527610654257
+    },
+    {
+      "time": "eg2-attack",
+      "mark": 9,
+      "measured_s": 3.781,
+      "circuit_s": 5.468025676495431
+    },
+    {
+      "time": "eg2-attack",
+      "mark": 10,
+      "measured_s": 4.007,
+      "circuit_s": 5.990075429117459
+    },
+    {
+      "time": "eg2-decay",
+      "mark": 0,
+      "measured_s": 0.00669,
+      "circuit_s": 0.009935041756516235
+    },
+    {
+      "time": "eg2-decay",
+      "mark": 1,
+      "measured_s": 0.161,
+      "circuit_s": 0.1167960584018747
+    },
+    {
+      "time": "eg2-decay",
+      "mark": 2,
+      "measured_s": 0.517,
+      "circuit_s": 0.36941199906562916
+    },
+    {
+      "time": "eg2-decay",
+      "mark": 3,
+      "measured_s": 0.839,
+      "circuit_s": 0.6213355163460599
+    },
+    {
+      "time": "eg2-decay",
+      "mark": 4,
+      "measured_s": 1.157,
+      "circuit_s": 0.8462804096257746
+    },
+    {
+      "time": "eg2-decay",
+      "mark": 5,
+      "measured_s": 1.386,
+      "circuit_s": 0.9896180295270934
+    },
+    {
+      "time": "eg2-decay",
+      "mark": 6,
+      "measured_s": 1.618,
+      "circuit_s": 1.1622468195236182
+    },
+    {
+      "time": "eg2-decay",
+      "mark": 7,
+      "measured_s": 3.387,
+      "circuit_s": 2.2608507901673143
+    },
+    {
+      "time": "eg2-decay",
+      "mark": 8,
+      "measured_s": 6.529,
+      "circuit_s": 4.125411099907941
+    },
+    {
+      "time": "eg2-decay",
+      "mark": 9,
+      "measured_s": 9.094,
+      "circuit_s": 5.825618972237998
+    },
+    {
+      "time": "eg2-decay",
+      "mark": 10,
+      "measured_s": 9.915,
+      "circuit_s": 6.384710718490725
+    },
+    {
+      "time": "eg2-release",
+      "mark": 0,
+      "measured_s": 0.00145,
+      "circuit_s": 0.0014696243600045345
+    },
+    {
+      "time": "eg2-release",
+      "mark": 1,
+      "measured_s": 0.166,
+      "circuit_s": 0.11088005193508459
+    },
+    {
+      "time": "eg2-release",
+      "mark": 2,
+      "measured_s": 0.521,
+      "circuit_s": 0.378799563807894
+    },
+    {
+      "time": "eg2-release",
+      "mark": 3,
+      "measured_s": 0.901,
+      "circuit_s": 0.6473993295259225
+    },
+    {
+      "time": "eg2-release",
+      "mark": 4,
+      "measured_s": 1.214,
+      "circuit_s": 0.8874389873976396
+    },
+    {
+      "time": "eg2-release",
+      "mark": 5,
+      "measured_s": 1.444,
+      "circuit_s": 1.0404386890144621
+    },
+    {
+      "time": "eg2-release",
+      "mark": 6,
+      "measured_s": 1.705,
+      "circuit_s": 1.2247182424797518
+    },
+    {
+      "time": "eg2-release",
+      "mark": 7,
+      "measured_s": 3.426,
+      "circuit_s": 2.3977130923217014
+    },
+    {
+      "time": "eg2-release",
+      "mark": 8,
+      "measured_s": 6.117,
+      "circuit_s": 4.38873508539506
+    },
+    {
+      "time": "eg2-release",
+      "mark": 9,
+      "measured_s": 8.68,
+      "circuit_s": 6.2043084641162745
+    },
+    {
+      "time": "eg2-release",
+      "mark": 10,
+      "measured_s": 9.567,
+      "circuit_s": 6.801337582625083
+    }
+  ]
+}

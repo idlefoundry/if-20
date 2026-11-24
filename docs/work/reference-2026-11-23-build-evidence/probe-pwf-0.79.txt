@@ -1,0 +1,1 @@
+no pulse: the comparator swings 0.036 V

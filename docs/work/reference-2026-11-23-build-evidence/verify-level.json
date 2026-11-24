@@ -1,0 +1,161 @@
+{
+  "build": "ref",
+  "law": "level",
+  "machine": "omarchy",
+  "rows": [
+    {
+      "pot": "VR13",
+      "mark": 0,
+      "measured": 0.0005,
+      "circuit": 1.4999950327969795e-6,
+      "residual_db": -50.45760366870588
+    },
+    {
+      "pot": "VR13",
+      "mark": 1,
+      "measured": 0.0188,
+      "circuit": 0.01860771371200867,
+      "residual_db": -0.08929667285196283
+    },
+    {
+      "pot": "VR13",
+      "mark": 2,
+      "measured": 0.0624,
+      "circuit": 0.06330454430512482,
+      "residual_db": 0.12500594407683385
+    },
+    {
+      "pot": "VR13",
+      "mark": 3,
+      "measured": 0.1077,
+      "circuit": 0.10901053750281624,
+      "residual_db": 0.1050555548952562
+    },
+    {
+      "pot": "VR13",
+      "mark": 4,
+      "measured": 0.1504,
+      "circuit": 0.1514048715047712,
+      "residual_db": 0.0578402542061479
+    },
+    {
+      "pot": "VR13",
+      "mark": 5,
+      "measured": 0.1871,
+      "circuit": 0.18850701768084163,
+      "residual_db": 0.06507470246302915
+    },
+    {
+      "pot": "VR13",
+      "mark": 6,
+      "measured": 0.2221,
+      "circuit": 0.22394995211814148,
+      "residual_db": 0.07204830754894773
+    },
+    {
+      "pot": "VR13",
+      "mark": 7,
+      "measured": 0.449,
+      "circuit": 0.44353880292585385,
+      "residual_db": -0.1062944197142342
+    },
+    {
+      "pot": "VR13",
+      "mark": 8,
+      "measured": 0.6819,
+      "circuit": 0.676566239452877,
+      "residual_db": -0.06820735354339877
+    },
+    {
+      "pot": "VR13",
+      "mark": 9,
+      "measured": 0.9364,
+      "circuit": 0.9226539884135714,
+      "residual_db": -0.12845083178860903
+    },
+    {
+      "pot": "VR13",
+      "mark": 10,
+      "measured": 1.0,
+      "circuit": 1.0,
+      "residual_db": 0.0
+    },
+    {
+      "pot": "VR14",
+      "mark": 0,
+      "measured": 0.0005,
+      "circuit": 1.4999950327969795e-6,
+      "residual_db": -50.45760366870588
+    },
+    {
+      "pot": "VR14",
+      "mark": 1,
+      "measured": 0.0184,
+      "circuit": 0.01860771371200867,
+      "residual_db": 0.09750385223090548
+    },
+    {
+      "pot": "VR14",
+      "mark": 2,
+      "measured": 0.0642,
+      "circuit": 0.0633045443051248,
+      "residual_db": -0.12200282365175355
+    },
+    {
+      "pot": "VR14",
+      "mark": 3,
+      "measured": 0.1103,
+      "circuit": 0.10901053750281621,
+      "residual_db": -0.10214062794892487
+    },
+    {
+      "pot": "VR14",
+      "mark": 4,
+      "measured": 0.1524,
+      "circuit": 0.1514048715047712,
+      "residual_db": -0.05690236075301795
+    },
+    {
+      "pot": "VR14",
+      "mark": 5,
+      "measured": 0.1899,
+      "circuit": 0.18850701768084163,
+      "residual_db": -0.06394884227712425
+    },
+    {
+      "pot": "VR14",
+      "mark": 6,
+      "measured": 0.2258,
+      "circuit": 0.2239499521181415,
+      "residual_db": -0.07145927326055251
+    },
+    {
+      "pot": "VR14",
+      "mark": 7,
+      "measured": 0.438,
+      "circuit": 0.44353880292585385,
+      "residual_db": 0.10915019027024013
+    },
+    {
+      "pot": "VR14",
+      "mark": 8,
+      "measured": 0.6712,
+      "circuit": 0.676566239452877,
+      "residual_db": 0.06916749893638835
+    },
+    {
+      "pot": "VR14",
+      "mark": 9,
+      "measured": 0.909,
+      "circuit": 0.9226539884135715,
+      "residual_db": 0.12949960426377755
+    },
+    {
+      "pot": "VR14",
+      "mark": 10,
+      "measured": 1.0,
+      "circuit": 1.0,
+      "residual_db": 0.0
+    }
+  ]
+}

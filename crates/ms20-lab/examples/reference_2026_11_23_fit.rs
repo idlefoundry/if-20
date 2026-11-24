@@ -811,6 +811,21 @@ fn verify(ng: &Ngspice, root: &Path, b: &str, law: &str) -> Result<(), String> {
                     "circuit_hz": hz, "residual_db": got - measured}));
             }
         }
+        "peak7" => {
+            // A cross-check outside the fit: PEAK 7 at other CUTOFF marks (filters.md, PEAK 7 at
+            // 0.3 V p-p): (mark, LP Hz, LP dB, HP Hz, HP dB).
+            let table = [(2, 56.9, 11.8, 59.5, 14.9), (4, 322.0, 11.4, 313.0, 13.0), (6, 1467.0, 11.1, 1345.0, 13.1), (8, 7948.0, 12.2, 7722.0, 12.9)];
+            for (m, lph, lpd, hph, hpd) in table {
+                for (filter, hz, db) in [(Filter::LowPass, lph, lpd), (Filter::HighPass, hph, hpd)] {
+                    match r::peak_at(ng, root, bb, &trims, filter, m as f64, 7.0) {
+                        Ok((f, got)) => rows.push(json!({"filter": format!("{filter:?}"), "cutoff": m, "measured_hz": hz,
+                            "measured_db": db, "circuit_hz": f, "circuit_db": got, "residual_db": got - db,
+                            "residual_cents": cents(f, hz)})),
+                        Err(e) => rows.push(json!({"filter": format!("{filter:?}"), "cutoff": m, "error": e})),
+                    }
+                }
+            }
+        }
         "cutoff-lp" | "cutoff-hp" | "cutoff-lp-rev2" => {
             let (filter, table) = match law {
                 "cutoff-lp" => (Filter::LowPass, r::SELF_LP),

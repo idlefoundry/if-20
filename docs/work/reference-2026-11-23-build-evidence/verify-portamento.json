@@ -1,0 +1,73 @@
+{
+  "build": "ref",
+  "law": "portamento",
+  "machine": "omarchy",
+  "rows": [
+    {
+      "mark": 0,
+      "measured_s": 0.0005,
+      "circuit_s": 0.000060546642302774945,
+      "residual_pct": -87.89067153944501
+    },
+    {
+      "mark": 1,
+      "measured_s": 0.0088,
+      "circuit_s": 0.008816133361322495,
+      "residual_pct": 0.18333365139198143
+    },
+    {
+      "mark": 2,
+      "measured_s": 0.0253,
+      "circuit_s": 0.02530609742304155,
+      "residual_pct": 0.024100486330236315
+    },
+    {
+      "mark": 3,
+      "measured_s": 0.0398,
+      "circuit_s": 0.03979859334988741,
+      "residual_pct": -0.003534296765306255
+    },
+    {
+      "mark": 4,
+      "measured_s": 0.0546,
+      "circuit_s": 0.05461087482041159,
+      "residual_pct": 0.019917253501078314
+    },
+    {
+      "mark": 5,
+      "measured_s": 0.0617,
+      "circuit_s": 0.061769900674949696,
+      "residual_pct": 0.11329120737391118
+    },
+    {
+      "mark": 6,
+      "measured_s": 0.0742,
+      "circuit_s": 0.07419111537817621,
+      "residual_pct": -0.011973883859550671
+    },
+    {
+      "mark": 7,
+      "measured_s": 0.1752,
+      "circuit_s": 0.17522279600209387,
+      "residual_pct": 0.01301141672025441
+    },
+    {
+      "mark": 8,
+      "measured_s": 0.3023,
+      "circuit_s": 0.30227628113641525,
+      "residual_pct": -0.007846134166311636
+    },
+    {
+      "mark": 9,
+      "measured_s": 0.4326,
+      "circuit_s": 0.3878929577615578,
+      "residual_pct": -10.33449889931627
+    },
+    {
+      "mark": 10,
+      "measured_s": 0.4736,
+      "circuit_s": 0.3879012843010221,
+      "residual_pct": -18.095168010763917
+    }
+  ]
+}
