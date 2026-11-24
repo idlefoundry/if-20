@@ -2,9 +2,13 @@
 //! Reviewed builders at 2c66ae6, corrected by transcription review T1/T8/T9/T12.
 use crate::{
     Panel, devices as dv,
-    part::{Part, Parts, Section, Taper},
+    part::{MeasuredLaw, Part, Parts, Section, Taper},
 };
 pub fn parts(panel: &Panel) -> Vec<Part> {
+    parts_tapered(panel, super::Tapers::Drawing)
+}
+/// As `parts`, with FM MG's and FM EG1's taper as `tapers` gives it (one law for both pots).
+pub fn parts_tapered(panel: &Panel, tapers: super::Tapers) -> Vec<Part> {
     let mut p = Parts::new(Section::TotalModulation);
     p.block("total modulation buffer and common pitch sum");
     p.r("R71", 10000.0, "@total_modulation", "mod_plus");
@@ -32,7 +36,7 @@ pub fn parts(panel: &Panel) -> Vec<Part> {
     p.pot(
         "VR15",
         100000.0,
-        Taper::A,
+        tapers.pick(Taper::A, MeasuredLaw::FmDepth),
         panel.pitch_mg_depth,
         "@to_vcf",
         "mg_wiper",
@@ -42,7 +46,7 @@ pub fn parts(panel: &Panel) -> Vec<Part> {
     p.pot(
         "VR16",
         100000.0,
-        Taper::A,
+        tapers.pick(Taper::A, MeasuredLaw::FmDepth),
         panel.pitch_eg_depth,
         "@external_pitch",
         "eg_wiper",

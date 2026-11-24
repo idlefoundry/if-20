@@ -18,7 +18,7 @@ pub fn rail_parts() -> Vec<Part> {
 pub fn parts(panel: &Panel, trims: &Trims, cutoff_sum: super::CutoffSum) -> Vec<Part> {
     parts_tapered(panel, trims, cutoff_sum, super::Tapers::Drawing)
 }
-/// As `parts`, with CUTOFF's and PEAK's tapers as `tapers` gives them.
+/// As `parts`, with CUTOFF's, PEAK's and both depth pots' tapers as `tapers` gives them.
 pub fn parts_tapered(
     panel: &Panel,
     trims: &Trims,
@@ -109,7 +109,7 @@ pub fn parts_tapered(
     p.pot(
         "VR17",
         100000.0,
-        Taper::A,
+        tapers.pick(Taper::A, MeasuredLaw::HpEg2Depth),
         panel.high_pass.eg_depth,
         "@hp_eg",
         "eg_wiper",
@@ -119,7 +119,7 @@ pub fn parts_tapered(
     p.pot(
         "VR18",
         100000.0,
-        Taper::A,
+        tapers.pick(Taper::A, MeasuredLaw::HpMgDepth),
         panel.high_pass.modulation_depth,
         "@to_vcf",
         "mg_wiper",

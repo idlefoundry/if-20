@@ -92,9 +92,8 @@ fn control(
     );
     p.note("FROM T.EXT (printed T.TEX): 100KB on the high-pass, 100KA on the low-pass, as printed. The low-pass's EG pot has no printed value; 100KA as the high-pass's.");
     p.r("RMG_SUM", 47000.0, "mg_wiper", "sum");
-    // REV 2's high-pass CUTOFF is measured in round 2 (a later task); it keeps its letter until then.
     let cutoff_taper = if hp {
-        Taper::B
+        tapers.pick(Taper::B, MeasuredLaw::Klm307HpCutoff)
     } else {
         tapers.pick(Taper::B, MeasuredLaw::Klm307LpCutoff)
     };
@@ -214,7 +213,8 @@ fn peak(p: &mut Parts, n: &[&str; 3], diodes: [&str; 6], ic: &str, trim: f64) {
 pub fn hp_parts(panel: &Panel, trims: &Trims, sum: super::Klm307CutoffSum) -> Vec<Part> {
     hp_parts_tapered(panel, trims, sum, super::Tapers::Drawing)
 }
-/// As `hp_parts`, with the measured tapers `tapers` gives (none yet for REV 2's high-pass).
+/// As `hp_parts`, with CUTOFF's and PEAK's measured tapers as `tapers` gives them. The depth pots
+/// keep their printed letters: round 2 measured the depth laws on REV 1 only.
 pub fn hp_parts_tapered(
     panel: &Panel,
     trims: &Trims,
@@ -275,7 +275,7 @@ pub fn hp_parts_tapered(
     panel_side.pot(
         "VR19",
         10000.0,
-        Taper::B,
+        tapers.pick(Taper::B, MeasuredLaw::Klm307HpPeak),
         panel.high_pass.peak,
         "peak_top",
         "peak_wiper",
@@ -323,8 +323,8 @@ pub fn hp_parts_tapered(
 pub fn lp_parts(panel: &Panel, trims: &Trims, sum: super::Klm307CutoffSum) -> Vec<Part> {
     lp_parts_tapered(panel, trims, sum, super::Tapers::Drawing)
 }
-/// As `lp_parts`, with CUTOFF's measured taper as `tapers` gives it (REV 2's PEAK law waits for
-/// round 2).
+/// As `lp_parts`, with CUTOFF's and PEAK's measured tapers as `tapers` gives them (the depth pots
+/// keep their letters, as on the high-pass).
 pub fn lp_parts_tapered(
     panel: &Panel,
     trims: &Trims,
@@ -375,7 +375,7 @@ pub fn lp_parts_tapered(
     panel_side.pot(
         "VR22",
         10000.0,
-        Taper::B,
+        tapers.pick(Taper::B, MeasuredLaw::Klm307LpPeak),
         panel.low_pass.peak,
         "peak_top",
         "peak_wiper",

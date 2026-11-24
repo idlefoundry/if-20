@@ -8,7 +8,7 @@ use crate::{
 pub fn parts(panel: &Panel, trims: &Trims, cutoff_sum: super::CutoffSum) -> Vec<Part> {
     parts_tapered(panel, trims, cutoff_sum, super::Tapers::Drawing)
 }
-/// As `parts`, with CUTOFF's and PEAK's tapers as `tapers` gives them.
+/// As `parts`, with CUTOFF's, PEAK's and both depth pots' tapers as `tapers` gives them.
 pub fn parts_tapered(
     panel: &Panel,
     trims: &Trims,
@@ -98,7 +98,7 @@ pub fn parts_tapered(
     p.pot(
         "VR24",
         100000.0,
-        Taper::A,
+        tapers.pick(Taper::A, MeasuredLaw::LpEg2Depth),
         panel.low_pass.eg_depth,
         "@lp_eg",
         "eg_wiper",
@@ -108,7 +108,7 @@ pub fn parts_tapered(
     p.pot(
         "VR23",
         100000.0,
-        Taper::A,
+        tapers.pick(Taper::A, MeasuredLaw::LpMgDepth),
         panel.low_pass.modulation_depth,
         "@to_vcf",
         "mg_wiper",

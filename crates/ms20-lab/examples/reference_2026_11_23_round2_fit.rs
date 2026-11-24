@@ -141,6 +141,7 @@ fn execute() -> Result<(), String> {
             print(&json!({"oct_per_volt": v}))
         }
         ("fit-pitch2", [b]) => fit_pitch2(&ng, &root, b),
+        ("verify", [b, law]) => verify(&ng, &root, b, law),
         ("probe-pwm", [b]) => probe_pwm(&ng, &root, b),
         ("probe-limiter", [b, which, cutoff, peak, x03, x2]) => probe_limiter(
             &ng,
@@ -662,4 +663,143 @@ fn probe_pwm(ng: &Ngspice, root: &Path, b: &str) -> Result<(), String> {
         );
     }
     print(&json!({"build": b, "rows": rows}))
+}
+
+/// Every measured mark of one round-2 law on build `b`, the knob set by its dial mark through the
+/// build's taper, against the measurement: the evidence the report's tables give.
+fn verify(ng: &Ngspice, root: &Path, b: &str, law: &str) -> Result<(), String> {
+    let (bb, trims) = build(b)?;
+    let mut rows = Vec::new();
+    let mut row = |mark: usize, measured: f64, circuit: f64, log: bool| {
+        let residual = if log {
+            circuit / measured - 1.0
+        } else {
+            circuit - measured
+        };
+        eprintln!("{law} mark {mark}: {circuit} against {measured} ({residual})");
+        rows.push(
+            json!({"mark": mark, "measured": measured, "circuit": circuit, "residual": residual}),
+        );
+    };
+    let fm_mg = [
+        (1, 16.4525),
+        (2, 57.944),
+        (4, 133.077),
+        (6, 197.337),
+        (8, 678.252),
+        (10, 1322.54),
+    ];
+    let fm_eg = [
+        (1, 18.1722),
+        (2, 59.014),
+        (4, 132.243),
+        (6, 194.685),
+        (8, 659.374),
+        (10, 1310.02),
+    ];
+    let depth = |w: r1::Filter, d: r2::Depth| -> [(usize, f64); 5] {
+        match (w, d) {
+            (r1::Filter::LowPass, r2::Depth::Eg2) => [
+                (2, 0.08621),
+                (4, 0.18475),
+                (6, 0.27471),
+                (8, 1.05101),
+                (10, 1.86972),
+            ],
+            (r1::Filter::LowPass, r2::Depth::Mg) => [
+                (2, 0.07237),
+                (4, 0.17059),
+                (6, 0.25608),
+                (8, 0.91907),
+                (10, 1.75804),
+            ],
+            (r1::Filter::HighPass, r2::Depth::Eg2) => [
+                (2, 0.08296),
+                (4, 0.1817),
+                (6, 0.27855),
+                (8, 1.01531),
+                (10, 1.84408),
+            ],
+            (r1::Filter::HighPass, r2::Depth::Mg) => [
+                (2, 0.07921),
+                (4, 0.17048),
+                (6, 0.2507),
+                (8, 0.92696),
+                (10, 1.72824),
+            ],
+        }
+    };
+    match law {
+        "fm-mg" | "fm-eg1" => {
+            let (pot, table) = if law == "fm-mg" {
+                (r2::FmPot::Mg, fm_mg)
+            } else {
+                (r2::FmPot::Eg1, fm_eg)
+            };
+            for (m, v) in table {
+                row(m, v, r2::fm_at(ng, root, bb, pot, m as f64)?, true);
+            }
+        }
+        "depth-lp-eg2" | "depth-lp-mg" | "depth-hp-eg2" | "depth-hp-mg" => {
+            let w = if law.contains("-lp-") {
+                r1::Filter::LowPass
+            } else {
+                r1::Filter::HighPass
+            };
+            let d = if law.ends_with("eg2") {
+                r2::Depth::Eg2
+            } else {
+                r2::Depth::Mg
+            };
+            for (m, v) in depth(w, d) {
+                row(
+                    m,
+                    v,
+                    r2::filter_depth_at(ng, root, bb, &trims, w, d, m as f64)?,
+                    true,
+                );
+            }
+        }
+        "pitch2" => {
+            for m in (0..11).filter(|m| *m != 5) {
+                row(
+                    m,
+                    PITCH2_CENTS[m],
+                    r2::pitch2_at(ng, root, bb, m as f64)?,
+                    false,
+                );
+            }
+        }
+        "cutoff-hp-rev2" => {
+            for (m, v) in r2::SELF_HP_REV2.iter().enumerate() {
+                let hz = r1::self_oscillation_at(
+                    ng,
+                    root,
+                    bb,
+                    &trims,
+                    r1::Filter::HighPass,
+                    m as f64,
+                    *v,
+                )?;
+                row(m, *v, hz, true);
+            }
+        }
+        "peak-rev2-lp" | "peak-rev2-hp" => {
+            let (f, table) = if law == "peak-rev2-lp" {
+                (r1::Filter::LowPass, r2::PEAK_LP_REV2_DB.to_vec())
+            } else {
+                (r1::Filter::HighPass, r2::PEAK_HP_REV2_DB.to_vec())
+            };
+            for (m, v) in table.iter().enumerate() {
+                row(
+                    m,
+                    *v,
+                    r2::peak_rev2_at(ng, root, bb, &trims, f, m as f64)?.1,
+                    false,
+                );
+            }
+        }
+        _ => return Err("unknown law".into()),
+    }
+    print(&json!({"law": law, "build": b, "rows": rows}))
 }

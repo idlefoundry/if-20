@@ -2,13 +2,22 @@
 //! Reviewed builders at 2c66ae6, corrected by transcription review T1/T8/T9/T12.
 use crate::{
     Panel, Trims, devices as dv,
-    part::{Part, Parts, Section, Taper},
+    part::{MeasuredLaw, Part, Parts, Section, Taper},
 };
 pub fn parts(panel: &Panel, trims: &Trims) -> Vec<Part> {
     parts_with(panel, trims, super::Vco2Pulse::Drawing)
 }
 /// As `parts`, with R69 built to `pulse` (D89).
 pub fn parts_with(panel: &Panel, trims: &Trims, pulse: super::Vco2Pulse) -> Vec<Part> {
+    parts_built(panel, trims, pulse, super::Tapers::Drawing)
+}
+/// As `parts_with`, with PITCH's taper as `tapers` gives it.
+pub fn parts_built(
+    panel: &Panel,
+    trims: &Trims,
+    pulse: super::Vco2Pulse,
+    tapers: super::Tapers,
+) -> Vec<Part> {
     let mut p = Parts::new(Section::Vco2);
     p.block("range ladder and current converter");
     p.r("R41", 100000.0, "@vco2_cv", "ladder1");
@@ -68,7 +77,7 @@ pub fn parts_with(panel: &Panel, trims: &Trims, pulse: super::Vco2Pulse) -> Vec<
     p.pot(
         "VR2.PITCH",
         100000.0,
-        Taper::B,
+        tapers.pick(Taper::B, MeasuredLaw::Vco2Pitch),
         panel.interval,
         "@vp",
         "interval_wiper",

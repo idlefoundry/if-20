@@ -209,11 +209,30 @@ pub enum MeasuredLaw {
     LpCutoff,
     /// REV 2's low-pass CUTOFF (VR21 on the later KLM-127), with D97's sum and FCA ADJ.
     Klm307LpCutoff,
+    // Round 2 of the session (the build report's part "Round 2").
+    /// FM MG and FM EG1 (VR15, VR16): one law, as the clone's two pots share one taper.
+    FmDepth,
+    /// REV 1's high-pass EG2 depth (VR17).
+    HpEg2Depth,
+    /// REV 1's high-pass MG depth (VR18).
+    HpMgDepth,
+    /// REV 1's low-pass EG2 depth (VR24).
+    LpEg2Depth,
+    /// REV 1's low-pass MG depth (VR23).
+    LpMgDepth,
+    /// VCO 2 PITCH (VR2.PITCH), indexed by marks 0 to 10 of the whole travel (centre 5).
+    Vco2Pitch,
+    /// REV 2's high-pass CUTOFF (VR20 on the later KLM-127), with D97's sum and FCA ADJ.
+    Klm307HpCutoff,
+    /// REV 2's high-pass PEAK (VR19 on the later KLM-127).
+    Klm307HpPeak,
+    /// REV 2's low-pass PEAK (VR22 on the later KLM-127).
+    Klm307LpPeak,
 }
 
 impl MeasuredLaw {
     /// Every law, for the tables' checks.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 19] = [
         Self::EgTime,
         Self::Level,
         Self::PulseWidth,
@@ -224,6 +243,15 @@ impl MeasuredLaw {
         Self::HpCutoff,
         Self::LpCutoff,
         Self::Klm307LpCutoff,
+        Self::FmDepth,
+        Self::HpEg2Depth,
+        Self::HpMgDepth,
+        Self::LpEg2Depth,
+        Self::LpMgDepth,
+        Self::Vco2Pitch,
+        Self::Klm307HpCutoff,
+        Self::Klm307HpPeak,
+        Self::Klm307LpPeak,
     ];
 
     /// The electrical fraction at marks 0 to 10, each fitted in ngspice 47 against the reference's
@@ -287,6 +315,59 @@ impl MeasuredLaw {
             Self::Klm307LpCutoff => &[
                 0.10933, 0.12767, 0.22429, 0.32415, 0.42678, 0.51655, 0.60259, 0.69432, 0.80217,
                 0.88962, 0.93094,
+            ],
+            // The mean of VR15's and VR16's fits to their cents per volt at marks 1, 2, 4, 6, 8 and 10
+            // (round2-oscillators.md, FM EG1 and FM MG depth laws); marks 3, 5, 7 and 9 (not measured)
+            // in the LEVEL law's shape between their neighbours, mark 0 the track's end.
+            Self::FmDepth => &[
+                0.0, 0.012386, 0.04302, 0.073011, 0.10241, 0.12973, 0.15696, 0.35189, 0.58777,
+                0.87998, 0.96516,
+            ],
+            // Octaves per volt of EG2 at CUTOFF 2, PEAK 10, marks 2 to 10 (round2-filters.md, section 4);
+            // marks 1, 3, 5, 7 and 9 in the LEVEL law's shape, mark 0 the track's end. Mark 10 (1.84
+            // octaves per volt) lies past the drawn track's 1.53, so it is the track's end.
+            Self::HpEg2Depth => &[
+                0.0, 0.015617, 0.054734, 0.092601, 0.12972, 0.17068, 0.21149, 0.46668, 0.77546,
+                0.94932, 1.0,
+            ],
+            // As `HpEg2Depth`, per volt of the MG triangle; mark 10 (1.73) lies past the track's 1.62.
+            Self::HpMgDepth => &[
+                0.0, 0.014605, 0.051188, 0.083768, 0.11571, 0.14614, 0.17646, 0.40896, 0.69028,
+                0.9301, 1.0,
+            ],
+            // As `HpEg2Depth`; mark 10 (1.87) lies past the track's 1.61.
+            Self::LpEg2Depth => &[
+                0.0, 0.015534, 0.054445, 0.090151, 0.12516, 0.16065, 0.19601, 0.45324, 0.76448,
+                0.94684, 1.0,
+            ],
+            // As `HpEg2Depth`, per volt of the MG triangle; mark 10 (1.76) lies past the track's 1.68.
+            Self::LpMgDepth => &[
+                0.0, 0.012767, 0.044746, 0.078081, 0.11076, 0.14176, 0.17265, 0.39398, 0.6618,
+                0.92367, 1.0,
+            ],
+            // Cents against the centre at MIDI 60 (round2-oscillators.md, VCO 2 PITCH law). The drawn
+            // track reaches only -1343 to +1343 cents (R55 75 kohm), so marks 0 to 2 and 8 to 10 sit at
+            // its ends; mark 5 is the centre, the wiper at 0 V.
+            Self::Vco2Pitch => &[
+                0.0, 0.0, 0.0, 0.031384, 0.22854, 0.5, 0.75818, 0.96563, 1.0, 1.0, 1.0,
+            ],
+            // REV 2's high-pass PEAK 10 self-oscillation (round2-filters.md, section 1), every mark in
+            // band; mark 6 is from the PEAK sweep take's quiet stretch, as those takes set the knob.
+            Self::Klm307HpCutoff => &[
+                0.16978, 0.19839, 0.27343, 0.36355, 0.44933, 0.53039, 0.60647, 0.69906, 0.80024,
+                0.89575, 0.93112,
+            ],
+            // The 0.3 V p-p peak re passband at CUTOFF 6 (round2-filters.md, section 3): marks 2 to 7
+            // fitted, mark 1 (under the 0.5 dB ripple floor) spaced linearly; mark 8 puts the drawn
+            // onset at the measured 1/Q zero, 7.82; mark 9 halfway to the track's end.
+            Self::Klm307HpPeak => &[
+                0.0, 0.1665, 0.33301, 0.412, 0.48801, 0.56631, 0.6254, 0.67749, 0.80982, 0.90491,
+                1.0,
+            ],
+            // As `Klm307HpPeak`: marks 3 to 8 fitted, 1 and 2 spaced linearly; the onset rule asks for
+            // mark 9 past the track's end, so marks 9 and 10 are its end (the onset at 8.38, measured 8.36).
+            Self::Klm307LpPeak => &[
+                0.0, 0.09415, 0.1883, 0.28245, 0.38882, 0.48503, 0.57612, 0.6692, 0.71437, 1.0, 1.0,
             ],
         }
     }

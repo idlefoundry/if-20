@@ -55,7 +55,9 @@ fn every_law_is_a_rising_table_of_fractions() {
 }
 
 /// The reference build reads each measured law through the D123 mechanism; the drawn builds keep
-/// their printed letters; REV 2's high-pass CUTOFF and both REV 2 PEAKs keep theirs until round 2.
+/// their printed letters. Round 2's laws (the build report's part "Round 2") are here too: FM MG and
+/// FM EG1 share one law, the four REV 1 depth pots have one each, and on REV 2 the high-pass CUTOFF
+/// and both PEAKs read REV 2's laws while its depth pots keep their letters (measured on REV 1 only).
 #[test]
 fn the_reference_build_reads_its_laws_and_the_drawing_its_letters() {
     use MeasuredLaw as L;
@@ -76,6 +78,13 @@ fn the_reference_build_reads_its_laws_and_the_drawing_its_letters() {
         (Control::LpPeak, L::LpPeak),
         (Control::HpCutoff, L::HpCutoff),
         (Control::LpCutoff, L::LpCutoff),
+        (Control::PitchMg, L::FmDepth),
+        (Control::PitchEg, L::FmDepth),
+        (Control::Interval, L::Vco2Pitch),
+        (Control::HpEg, L::HpEg2Depth),
+        (Control::HpMg, L::HpMgDepth),
+        (Control::LpEg, L::LpEg2Depth),
+        (Control::LpMg, L::LpMgDepth),
     ];
     let law = AudioLaw::GenericTwoDecades;
     for build in [
@@ -90,15 +99,26 @@ fn the_reference_build_reads_its_laws_and_the_drawing_its_letters() {
                 .map(|(_, l)| *l);
             let want = match (rev2, control, want) {
                 (true, Control::LpCutoff, _) => Some(L::Klm307LpCutoff),
-                (true, Control::HpCutoff | Control::HpPeak | Control::LpPeak, _) => None,
+                (true, Control::HpCutoff, _) => Some(L::Klm307HpCutoff),
+                (true, Control::HpPeak, _) => Some(L::Klm307HpPeak),
+                (true, Control::LpPeak, _) => Some(L::Klm307LpPeak),
+                (true, Control::HpEg | Control::HpMg | Control::LpEg | Control::LpMg, _) => None,
                 (_, _, w) => w,
             };
             let taper = control.taper(build).expect("taper");
             match want {
                 Some(l) => {
                     assert_eq!(taper, Taper::Measured(l), "{control:?} {build:?}");
+                    // VCO 2 PITCH is bipolar: its drawn position is the mark less 5.
+                    let offset = if control == Control::Interval {
+                        5.0
+                    } else {
+                        0.0
+                    };
                     for m in 0..=10 {
-                        let f = control.electrical_with(m as f64, law, build).expect("mark");
+                        let f = control
+                            .electrical_with(m as f64 - offset, law, build)
+                            .expect("mark");
                         assert_eq!(f, l.marks()[m], "{control:?} mark {m}");
                     }
                 }

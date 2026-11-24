@@ -270,10 +270,15 @@ pub fn section_with(
             build.tapers,
         )),
         Section::Vco1 => Ok(vco1::parts_tapered(panel, trims, build.tapers)),
-        Section::Vco2 => Ok(vco2::parts_with(panel, trims, build.vco2_pulse)),
+        Section::Vco2 => Ok(vco2::parts_built(
+            panel,
+            trims,
+            build.vco2_pulse,
+            build.tapers,
+        )),
         Section::Ring => Ok(ring::parts()),
         Section::Mixer => Ok(mixer::parts_tapered(panel, build.vco2_saw, build.tapers)),
-        Section::TotalModulation => Ok(total::parts(panel)),
+        Section::TotalModulation => Ok(total::parts_tapered(panel, build.tapers)),
         Section::HighPass => Ok(match build.filters {
             Filters::Korg35 => hp::parts_tapered(panel, trims, build.cutoff_sum, build.tapers),
             Filters::Klm307 => {

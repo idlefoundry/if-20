@@ -89,7 +89,8 @@ pub fn eg2_outputs_deck(build: Build, sustain: f64) -> Result<(String, String), 
 /// What drives the pitch modulation sum.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum FmSource {
-    /// The MG triangle at J4's normal held at this many volts (the jack's reading).
+    /// The MG triangle at J4's normal held at this many volts (the jack's reading), EG1 at its full
+    /// level (EG1 OUT 5 V: no EG1 modulation).
     Mg(f64),
     /// EG1 held at this many volts of EG1 OUT (J12), through the drawn KLM-128 VCO branch: its
     /// negative output (`eg1_negative`, which gives J12 = 2/3 of it + 5 V) driven, and R1 and R2.
@@ -116,7 +117,7 @@ pub fn fm_deck(build: Build, mg: f64, eg: f64, source: FmSource) -> Result<Strin
         "v_fixture_pitch vco1_cv 0 2",
     )?;
     let (mg_line, eg_line) = match source {
-        FmSource::Mg(v) => (format!("v_fixture_mg mg_triangle 0 {v}"), eg1_branch(0.0)?),
+        FmSource::Mg(v) => (format!("v_fixture_mg mg_triangle 0 {v}"), eg1_branch(5.0)?),
         FmSource::Eg1(v) => ("v_fixture_mg mg_triangle 0 0".to_string(), eg1_branch(v)?),
     };
     let deck = replace_once(&deck, "v_fixture_mg mg_triangle 0 0", &mg_line)?;
@@ -617,8 +618,106 @@ pub fn pwm_high_share(
         false,
         start,
     ) {
-        Ok((_, narrow)) => Ok(Some(if volts >= 0.0 { 100.0 - narrow } else { narrow })),
+        // `pulse_duty` gives the narrow share as a fraction; a positive top widens the high part.
+        Ok((_, narrow)) => Ok(Some(if volts >= 0.0 {
+            100.0 * (1.0 - narrow)
+        } else {
+            100.0 * narrow
+        })),
         Err(e) if e.starts_with("no pulse") => Ok(None),
         Err(e) => Err(e),
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Each knob set by its dial mark through the build's taper (`Control::electrical_with`)
+
+fn dial(control: crate::patches::Control, mark: f64, build: Build) -> Result<f64, String> {
+    use crate::patches::{AudioLaw, Control};
+    // VCO 2 PITCH is bipolar: its drawn position is the mark less 5.
+    let position = if control == Control::Interval {
+        mark - 5.0
+    } else {
+        mark
+    };
+    control.electrical_with(position, AudioLaw::GenericTwoDecades, build)
+}
+
+/// VCO 1's pitch slope at `pot`'s `mark`, cents per volt (`fm_cents_per_volt`).
+pub fn fm_at(
+    ng: &Ngspice,
+    root: &Path,
+    build: Build,
+    pot: FmPot,
+    mark: f64,
+) -> Result<f64, String> {
+    use crate::patches::Control;
+    let control = match pot {
+        FmPot::Mg => Control::PitchMg,
+        FmPot::Eg1 => Control::PitchEg,
+    };
+    fm_cents_per_volt(ng, root, build, pot, dial(control, mark, build)?)
+}
+
+/// The filter's depth slope at `depth`'s `mark` with CUTOFF at mark 2 and PEAK 10, octaves per
+/// volt (`filter_depth`), as the depth takes set them.
+pub fn filter_depth_at(
+    ng: &Ngspice,
+    root: &Path,
+    build: Build,
+    trims: &Trims,
+    filter: r1::Filter,
+    depth: Depth,
+    mark: f64,
+) -> Result<f64, String> {
+    use crate::patches::Control;
+    let (control, cutoff) = match (filter, depth) {
+        (r1::Filter::LowPass, Depth::Eg2) => (Control::LpEg, Control::LpCutoff),
+        (r1::Filter::LowPass, Depth::Mg) => (Control::LpMg, Control::LpCutoff),
+        (r1::Filter::HighPass, Depth::Eg2) => (Control::HpEg, Control::HpCutoff),
+        (r1::Filter::HighPass, Depth::Mg) => (Control::HpMg, Control::HpCutoff),
+    };
+    filter_depth(
+        ng,
+        root,
+        build,
+        trims,
+        filter,
+        depth,
+        dial(control, mark, build)?,
+        dial(cutoff, 2.0, build)?,
+    )
+}
+
+/// VCO 2 PITCH at `mark` (0 to 10, the centre at 5) in cents against the centre.
+pub fn pitch2_at(ng: &Ngspice, root: &Path, build: Build, mark: f64) -> Result<f64, String> {
+    use crate::patches::Control;
+    let f = dial(Control::Interval, mark, build)?;
+    let centre = dial(Control::Interval, 5.0, build)?;
+    Ok(1200.0 * (pitch2_hz(ng, root, build, f)? / pitch2_hz(ng, root, build, centre)?).log2())
+}
+
+/// A REV 2 filter's peak above its passband at PEAK `mark` and CUTOFF 6: (Hz, dB).
+pub fn peak_rev2_at(
+    ng: &Ngspice,
+    root: &Path,
+    build: Build,
+    trims: &Trims,
+    filter: r1::Filter,
+    mark: f64,
+) -> Result<(f64, f64), String> {
+    use crate::patches::Control;
+    let (c, p) = match filter {
+        r1::Filter::HighPass => (Control::HpCutoff, Control::HpPeak),
+        r1::Filter::LowPass => (Control::LpCutoff, Control::LpPeak),
+    };
+    peak_rev2(
+        ng,
+        root,
+        build,
+        trims,
+        filter,
+        dial(c, 6.0, build)?,
+        dial(p, mark, build)?,
+    )
 }
