@@ -185,6 +185,28 @@ pub fn vca_deck(build: Build, eg2: f64) -> Result<String, String> {
 }
 pub const VCA_ANALYSIS: &str = "ac lin 1 1000 1000";
 
+/// The VCA at VOLUME 10 with EG2's buffer at `eg2` volts and LP OUT driven by a 1 kHz sine of `amp`
+/// volts peak, for its gain against the signal's level (a transient over 30 ms).
+pub fn vca_large_deck(build: Build, eg2: f64, amp: f64) -> Result<String, String> {
+    replace_once(
+        &vca_deck(build, eg2)?,
+        "v_fixture_vca_input lp_out 0 DC 0 AC 1",
+        &format!("v_fixture_vca_input lp_out 0 SIN(0 {amp:e} 1000)"),
+    )
+}
+pub const VCA_LARGE_ANALYSIS: &str = "tran 2u 30m 0 2u";
+/// The fundamental's gain from LP OUT to SIGNAL OUT under `vca_large_deck`, over the last 20 ms.
+pub fn vca_large_gain(plot: &Plot, amp: f64) -> Result<f64, String> {
+    let h = harmonics(
+        real(plot, "time")?,
+        real(plot, "signal_output")?,
+        1000.0,
+        0.01,
+        1,
+    )?;
+    Ok(h[0] / amp)
+}
+
 /// The 1 kHz gain from LP OUT to SIGNAL OUT.
 pub fn vca_gain(plot: &Plot) -> Result<f64, String> {
     Ok(magnitude(plot, "signal_output")?[0])

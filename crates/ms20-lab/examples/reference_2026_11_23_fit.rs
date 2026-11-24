@@ -71,6 +71,13 @@ fn build(name: &str) -> Result<(Build, Trims), String> {
             Trims::REFERENCE_2026_11_06,
         ),
         "ref" => (Build::REFERENCE_2026_11_23, Trims::REFERENCE_2026_11_23),
+        "ref-early-vca" => (
+            Build {
+                vca: circuit::Vca::Early,
+                ..Build::REFERENCE_2026_11_23
+            },
+            Trims::REFERENCE_2026_11_23,
+        ),
         "ref-rev2" => (
             Build::REFERENCE_2026_11_23_REV2,
             Trims::REFERENCE_2026_11_23,
@@ -172,6 +179,21 @@ fn execute() -> Result<(), String> {
             print(&json!({"gain": r::vca_gain(&plot)?}))
         }
         ("fit-vca", [b]) => fit_vca(&ng, &root, b),
+        ("probe-level-voice", [b, mark]) => probe_level_voice(&ng, &root, b, num(mark)?),
+        ("probe-vca-large", [b, v]) => {
+            let (b, _) = build(b)?;
+            let mut rows = Vec::new();
+            for amp in [0.01, 0.1, 0.3, 1.0, 2.0, 4.0] {
+                let plot = r::run(
+                    &ng,
+                    &r::vca_large_deck(b, num(v)?, amp)?,
+                    r::VCA_LARGE_ANALYSIS,
+                    &root,
+                )?;
+                rows.push(json!({"amp_v": amp, "gain": r::vca_large_gain(&plot, amp)?}));
+            }
+            print(&json!(rows))
+        }
         ("probe-level", [b, which, f]) => {
             let (b, _) = build(b)?;
             let plot = r::run(
@@ -359,6 +381,55 @@ fn probe_lp_vca_load(ng: &Ngspice, root: &Path, b: &str, load: &str) -> Result<(
     )?;
     print(
         &json!({"build": b, "load": load, "self_oscillation": rows, "peak7_cutoff6": {"hz": f, "db": db}}),
+    )
+}
+
+/// LEVEL through the voice: VCO 1's saw at LEVEL `mark` (by the build's law), the filters open
+/// (HP CUTOFF 0, LP CUTOFF 10, PEAK 0) and the build's VCA at VOLUME 10 with EG2 held at SUSTAIN 10,
+/// on the joined pitch side's default note; the fundamental at the mixer, LP OUT and SIGNAL OUT.
+fn probe_level_voice(ng: &Ngspice, root: &Path, b: &str, mark: f64) -> Result<(), String> {
+    use ms20_circuit::{
+        Panel,
+        panel::{WaveformOne, WaveformTwo},
+        part::Section,
+    };
+    use ms20_lab::patches::{AudioLaw, Control};
+    let (bb, trims) = build(b)?;
+    let mut panel = Panel {
+        waveform_one: WaveformOne::Saw,
+        waveform_two: WaveformTwo::Saw,
+        mixer_one: Control::MixerOne.electrical_with(mark, AudioLaw::GenericTwoDecades, bb)?,
+        mixer_two: 0.0,
+        volume: 1.0,
+        ..Panel::default()
+    };
+    panel.high_pass.cutoff = 0.0;
+    panel.high_pass.peak = 0.0;
+    panel.low_pass.cutoff = 1.0;
+    panel.low_pass.peak = 0.0;
+    let deck = ms20_lab::filters::deck_with(
+        &[Section::HighPass, Section::LowPass, Section::VcaOutput],
+        true,
+        &panel,
+        &trims,
+        bb,
+    )?;
+    let old = "v_fixture_vca_envelope eg2_vca 0 5\n";
+    if deck.matches(old).count() != 1 {
+        return Err("the VCA envelope fixture has changed".into());
+    }
+    let deck = deck.replace(
+        old,
+        &format!("v_fixture_vca_envelope eg2_vca 0 {}\n", r::SUSTAIN_TOP),
+    ) + ".save v(mixed) v(lp_out) v(signal_output)\n";
+    let plot = r::run(ng, &deck, "tran 4u 40m 0 4u", root)?;
+    let t = plot.get("time").ok_or("time")?;
+    let get = |n: &str| plot.get(n).ok_or(format!("missing {n}"));
+    let hz = r::pitch(t, get("mixed")?, 0.02)?;
+    let amp = |n: &str| -> Result<f64, String> { Ok(r::harmonics(t, get(n)?, hz, 0.02, 1)?[0]) };
+    print(
+        &json!({"build": b, "mark": mark, "hz": hz, "mixed_v": amp("mixed")?,
+        "lp_out_v": amp("lp_out")?, "signal_output_v": amp("signal_output")?}),
     )
 }
 

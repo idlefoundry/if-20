@@ -174,12 +174,34 @@ fn the_drawing_and_the_earlier_builds_are_unchanged() {
     }
 }
 
-/// `REFERENCE_2026_11_23`'s netlist differs from `REFERENCE_2026_11_06`'s in three parts only
-/// (R181, PINK's C2, VCO 2's R69): a taper never changes a netlist.
+/// `REFERENCE_2026_11_23`'s netlist differs from `REFERENCE_2026_11_06`'s in its recorded parts only:
+/// the build's R181, PINK's C2 and VCO 2's R69, and the owner's answers (the report's part "Owner's
+/// answers"): R169, the seven EG time tracks, C6 and R55, with the whole VCA section the KLM-307's.
+/// The EG time pots stand at full travel here, so their tracks show. A taper never changes a netlist.
 #[test]
-fn the_new_build_changes_three_parts() {
-    let old = voice_netlist(Build::REFERENCE_2026_11_06, &Trims::REFERENCE_2026_11_06);
-    let new = voice_netlist(Build::REFERENCE_2026_11_23, &Trims::REFERENCE_2026_11_23);
+fn the_new_build_changes_only_its_recorded_parts() {
+    let mut panel = Panel::default();
+    panel.eg1.delay = 1.0;
+    panel.eg1.attack = 1.0;
+    panel.eg1.release = 1.0;
+    panel.eg2.hold = 1.0;
+    panel.eg2.attack = 1.0;
+    panel.eg2.decay = 1.0;
+    panel.eg2.release = 1.0;
+    let netlist_of = |build: Build, trims: &Trims, vca: bool| -> String {
+        let mut s = String::new();
+        for section in Section::ALL {
+            if (section == Section::VcaOutput) == vca {
+                let parts = circuit::section_with(section, &panel, trims, build).expect("section");
+                s.push_str(&netlist::elements(&parts).expect("netlist"));
+            }
+        }
+        s
+    };
+    let (old_build, old_trims) = (Build::REFERENCE_2026_11_06, Trims::REFERENCE_2026_11_06);
+    let (new_build, new_trims) = (Build::REFERENCE_2026_11_23, Trims::REFERENCE_2026_11_23);
+    let old = netlist_of(old_build, &old_trims, false);
+    let new = netlist_of(new_build, &new_trims, false);
     let a: std::collections::BTreeSet<&str> = old.lines().collect();
     let b: std::collections::BTreeSet<&str> = new.lines().collect();
     let changed: Vec<&str> = b.difference(&a).copied().collect();
@@ -187,14 +209,42 @@ fn the_new_build_changes_three_parts() {
         .iter()
         .map(|l| l.rsplit(' ').next().expect("tag"))
         .collect();
-    assert_eq!(changed.len(), 3, "{changed:#?}");
-    for (tag, value) in [("R181", "3.9e4"), ("C2", "1.87e-8"), ("R69", "1.98e4")] {
+    let want = [
+        ("R181", "3.9e4"),
+        ("C2", "1.87e-8"),
+        ("R69", "1.98e4"),
+        ("R169", "4.12e3"),
+        ("VR27", "1.21e6"),
+        ("VR28", "1.87e6"),
+        ("VR29", "2.1e6"),
+        ("VR34", "1.87e6"),
+        ("VR33", "1.33e6"),
+        ("VR32", "1.54e6"),
+        ("VR31.RELEASE", "1.4e6"),
+        ("C6", "2.7e-7"),
+        ("R55", "3.6e4"),
+    ];
+    assert_eq!(changed.len(), want.len(), "{changed:#?}");
+    for (tag, value) in want {
         let line = changed
             .iter()
             .find(|l| l.ends_with(&format!(" $ {tag}")))
             .unwrap_or_else(|| panic!("{tag} unchanged: {tags:?}"));
         assert!(line.contains(&format!(" {value} ")), "{line}");
     }
+    // The VCA section is the KLM-307's VCA as `Vca::Klm307` builds it on the earlier build.
+    let klm307_vca = Build {
+        vca: circuit::Vca::Klm307,
+        ..old_build
+    };
+    assert_eq!(
+        netlist_of(new_build, &new_trims, true),
+        netlist_of(klm307_vca, &old_trims, true)
+    );
+    assert_ne!(
+        netlist_of(new_build, &new_trims, true),
+        netlist_of(old_build, &old_trims, true)
+    );
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -231,7 +281,7 @@ fn pink_pole_is_the_references() {
 }
 
 /// Decision 3 (D91 option b): a slow attack ends within the measured 4.80 to 4.84 V; ATTACK 0's
-/// overshoot peaks within 0.03 V of the measured 4.97 V.
+/// attack ends within 0.03 V of the measured overshoot peak, 4.97 V.
 #[test]
 fn eg2_attack_ends_where_the_reference_ends_it() {
     let Some(ng) = ngspice("eg2_attack_ends_where_the_reference_ends_it") else {
@@ -244,15 +294,11 @@ fn eg2_attack_ends_where_the_reference_ends_it() {
         let end = r::attack_end(&r::run(&ng, &d, &an, root.path()).expect("run"), on).expect("end");
         assert!((4.80..=4.84).contains(&end), "attack {attack}: {end} V");
     }
-    let (d, an, _) = r::eg2_levels_deck(b, 0.0, 0.0, 0.5).expect("deck");
-    let plot = r::run(&ng, &d, &an, root.path()).expect("run");
-    let peak = plot
-        .get("eg2_vca")
-        .expect("eg2")
-        .iter()
-        .copied()
-        .fold(f64::NEG_INFINITY, f64::max);
-    assert!((peak - 4.97).abs() < 0.03, "{peak} V");
+    // ATTACK 0 ends where the reference's overshoot peaks. With R169 at 4.12 kΩ (the owner's
+    // answers) EG2 then rises on to its 5.07 V sustain top, so the end is read at the attack gate.
+    let (d, an, on) = r::eg2_levels_deck(b, 0.0, 0.0, 0.5).expect("deck");
+    let end = r::attack_end(&r::run(&ng, &d, &an, root.path()).expect("run"), on).expect("end");
+    assert!((end - 4.97).abs() < 0.03, "{end} V");
 }
 
 /// Decision 1, LEVEL: both pots on the shared law within 0.35 dB of their measured levels at marks
@@ -390,8 +436,8 @@ fn mg_marks_match() {
     }
 }
 
-/// Decision 1, PORTAMENTO: within 0.5 % at marks 1, 5 and 8; mark 10 at the track's end, 18.1 %
-/// short (the report's shortfall).
+/// Decision 1, PORTAMENTO: within 0.5 % at marks 1, 5, 8, 9 and 10, with C6 at 270 nF (the owner's
+/// answers; with the drawn 220 nF mark 10 sat at the track's end, 18.1 % short).
 #[test]
 fn portamento_marks_match() {
     let Some(ng) = ngspice("portamento_marks_match") else {
@@ -402,7 +448,8 @@ fn portamento_marks_match() {
         (1, 0.5, 0.0),
         (5, 0.5, 0.0),
         (8, 0.5, 0.0),
-        (10, 0.5, -18.1),
+        (9, 0.5, 0.0),
+        (10, 0.5, 0.0),
     ] {
         let want = r::PORTAMENTO_TAU[m];
         let got = r::portamento_at(

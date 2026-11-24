@@ -308,14 +308,17 @@ impl MeasuredLaw {
                 0.07595, 0.11349, 0.22283, 0.32851, 0.42019, 0.50711, 0.59462, 0.69612, 0.80769,
                 0.91957, 1.0,
             ],
+            // With LP OUT loaded by the reference build's KLM-307 VCA, as the voice loads it (the owner's
+            // answers; unloaded, marks 0 to 2 read 125, 113 and 56 cents sharp).
             Self::LpCutoff => &[
-                0.07434, 0.09331, 0.20368, 0.31342, 0.41754, 0.51028, 0.60099, 0.69627, 0.79866,
-                0.90454, 1.0,
+                0.063804, 0.084057, 0.19958, 0.31168, 0.41681, 0.50997, 0.60091, 0.69636, 0.79901,
+                0.90541, 1.0,
             ],
-            // REV 2's PEAK 10 self-oscillation, every mark in band.
+            // REV 2's PEAK 10 self-oscillation, every mark in band, with LP OUT loaded by the KLM-307
+            // VCA (the owner's answers; unloaded, marks 0 to 2 read 91, 84 and 48 cents sharp).
             Self::Klm307LpCutoff => &[
-                0.10933, 0.12767, 0.22429, 0.32415, 0.42678, 0.51655, 0.60259, 0.69432, 0.80217,
-                0.88962, 0.93094,
+                0.095272, 0.11579, 0.21978, 0.32252, 0.42636, 0.51654, 0.60284, 0.69471, 0.80267,
+                0.89013, 0.93149,
             ],
             // The mean of VR15's and VR16's fits to their cents per volt at marks 1, 2, 4, 6, 8 and 10
             // (round2-oscillators.md, FM EG1 and FM MG depth laws); marks 3, 5, 7 and 9 (not measured)
@@ -336,15 +339,17 @@ impl MeasuredLaw {
                 0.0, 0.014605, 0.051188, 0.083768, 0.11571, 0.14614, 0.17646, 0.40896, 0.69028,
                 0.9301, 1.0,
             ],
-            // As `HpEg2Depth`; mark 10 (1.87) lies past the track's 1.56.
+            // As `HpEg2Depth`, with LP OUT loaded by the reference build's KLM-307 VCA (the owner's
+            // answers); mark 10 (1.87) lies past the track's 1.49.
             Self::LpEg2Depth => &[
-                0.0, 0.01586, 0.055586, 0.092102, 0.1279, 0.16427, 0.20052, 0.46212, 0.77867,
-                0.95004, 1.0,
+                0.0, 0.016487, 0.057785, 0.096163, 0.13379, 0.17242, 0.21092, 0.4796, 0.80469,
+                0.95592, 1.0,
             ],
-            // As `HpEg2Depth`, per volt of the MG triangle; mark 10 (1.76) lies past the track's 1.68.
+            // As `HpEg2Depth`, per volt of the MG triangle, LP OUT loaded as `LpEg2Depth`; mark 10
+            // (1.76) lies past the track's 1.63.
             Self::LpMgDepth => &[
-                0.0, 0.012767, 0.044746, 0.078081, 0.11076, 0.14176, 0.17265, 0.39398, 0.6618,
-                0.92367, 1.0,
+                0.0, 0.013218, 0.046326, 0.080933, 0.11486, 0.14717, 0.17936, 0.40644, 0.68121,
+                0.92805, 1.0,
             ],
             // Cents against the centre at MIDI 60 (round2-oscillators.md, VCO 2 PITCH law), with the
             // reference build's R55 at 36 kohm (the owner's answers; the drawn 75 kohm reaches only
@@ -368,9 +373,11 @@ impl MeasuredLaw {
                 1.0,
             ],
             // As `Klm307HpPeak`: marks 3 to 8 fitted, 1 and 2 spaced linearly; the onset rule asks for
-            // mark 9 past the track's end, so marks 9 and 10 are its end (the onset at 8.38, measured 8.36).
+            // mark 9 past the track's end, so marks 9 and 10 are its end (the onset at 8.39, measured
+            // 8.36). LP OUT loaded by the KLM-307 VCA (the owner's answers).
             Self::Klm307LpPeak => &[
-                0.0, 0.09415, 0.1883, 0.28245, 0.38882, 0.48503, 0.57612, 0.6692, 0.71437, 1.0, 1.0,
+                0.0, 0.094844, 0.18969, 0.28453, 0.39187, 0.48902, 0.5812, 0.67519, 0.72043, 1.0,
+                1.0,
             ],
         }
     }

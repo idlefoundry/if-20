@@ -120,25 +120,29 @@ fn filter_depth_marks_match() {
             "{f:?} {d:?} mark {mark}: {got} against {measured}"
         );
     }
+    // The track's end with LP OUT loaded by the KLM-307 VCA (the owner's answers; 1.5626 unloaded).
     let ten = at(Filter::LowPass, Depth::Eg2, 10.0);
-    assert!((ten / 1.5626 - 1.0).abs() < 0.005, "LP EG2 mark 10: {ten}");
+    assert!((ten / 1.4949 - 1.0).abs() < 0.005, "LP EG2 mark 10: {ten}");
     assert!(ten < 0.9 * 1.86972, "the shortfall is recorded, not forced");
 }
 
-/// VCO 2 PITCH at marks 4 and 7 within 1 cent; mark 0 at the drawn track's end, short of the
-/// measured -2634 cents.
+/// VCO 2 PITCH within 1 cent at marks 0, 4, 7 and 10, with R55 at 36 kΩ (the owner's answers; with
+/// the drawn 75 kΩ mark 0 sat at the track's end, -1343 cents against the measured -2634).
 #[test]
 fn vco2_pitch_marks_match() {
     let Some(ng) = ngspice("vco2_pitch_marks_match") else {
         return;
     };
     let root = tempfile::tempdir().expect("temp");
-    for (mark, measured) in [(4.0, -591.091), (7.0, 1197.6)] {
+    for (mark, measured) in [
+        (0.0, -2633.73),
+        (4.0, -591.091),
+        (7.0, 1197.6),
+        (10.0, 2769.14),
+    ] {
         let got = r2::pitch2_at(&ng, root.path(), REF, mark).expect("pitch");
         assert!((got - measured).abs() < 1.0, "mark {mark}: {got} cents");
     }
-    let zero = r2::pitch2_at(&ng, root.path(), REF, 0.0).expect("pitch");
-    assert!((zero + 1343.2).abs() < 3.0, "mark 0: {zero} cents");
 }
 
 /// REV 2's high-pass CUTOFF within 1 cent at marks 1, 6 and 10.
