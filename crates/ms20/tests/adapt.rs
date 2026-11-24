@@ -182,3 +182,33 @@ fn eg2_operating_point_matches_ngspice() {
         },
     );
 }
+
+/// The device-level Reference engine on the 2026-11-23 calibration, with 2026-11-06's ceilings:
+/// REV 1's filters with the KLM-307's VCA (`Vca::Klm307`), REV 2's, and EG2 with R181, R169 and
+/// the tracks (`Trims::REFERENCE_2026_11_23` equals 2026-11-06's, which `check` uses).
+#[test]
+fn ref23_operating_points_match_ngspice() {
+    let Some(ng) = ngspice() else { return };
+    for case in [
+        Case {
+            what: "REV 1 filters on 2026-11-23",
+            sections: FILTERS,
+            build: Build::REFERENCE_2026_11_23,
+            ceiling: 5e-7,
+        },
+        Case {
+            what: "REV 2 filters on 2026-11-23",
+            sections: FILTERS,
+            build: Build::REFERENCE_2026_11_23_REV2,
+            ceiling: 6e-6,
+        },
+        Case {
+            what: "EG2 on 2026-11-23",
+            sections: &[Section::Eg2],
+            build: Build::REFERENCE_2026_11_23,
+            ceiling: 3e-10,
+        },
+    ] {
+        check(&ng, &case);
+    }
+}

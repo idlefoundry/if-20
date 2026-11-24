@@ -1,0 +1,8 @@
+#!/bin/bash
+set -u
+cd "$HOME/Code/ms20-circuit-w-reference-2026-11-23-build"
+export CARGO_TARGET_DIR="$HOME/.cache/ms20-rt23/target"
+O="$HOME/.cache/ms20-rt23/cost"
+MS20_EG2_CASE=diagnostic-B MS20_EG2_RUNS=7 MS20_EG2_EXAMPLE=eg2_events_cost scripts/realtime/bench_eg2_timing.sh > "$O/eg2-b7-default.txt" 2>&1
+MS20_CALIBRATION=2026-11-23 MS20_EG2_CASE=diagnostic-B MS20_EG2_RUNS=7 MS20_EG2_EXAMPLE=eg2_events_cost scripts/realtime/bench_eg2_timing.sh > "$O/eg2-b7-ref23.txt" 2>&1
+echo end

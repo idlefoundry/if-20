@@ -1,0 +1,16 @@
+#!/bin/bash
+# The cost runs of the real-time task, in sequence: the HI filter path and EG2, each on the
+# default calibration and on 2026-11-23. Each script builds first, then takes the exclusive
+# timing lock with uptime before and after.
+set -u
+cd "$HOME/Code/ms20-circuit-w-reference-2026-11-23-build"
+export CARGO_TARGET_DIR="$HOME/.cache/ms20-rt23/target"
+P=crates/ms20/tests/fixtures/rt-filter-hi-period.txt
+O="$HOME/.cache/ms20-rt23/cost"
+mkdir -p "$O"
+echo "start $(date)"
+scripts/realtime/bench_filter_hi2.sh "$P" 2 hi > "$O/filters-hi-default.csv" 2> "$O/filters-hi-default.load"
+MS20_CALIBRATION=2026-11-23 scripts/realtime/bench_filter_hi2.sh "$P" 2 hi > "$O/filters-hi-ref23.csv" 2> "$O/filters-hi-ref23.load"
+MS20_EG2_EXAMPLE=eg2_events_cost scripts/realtime/bench_eg2_timing.sh > "$O/eg2-default.txt" 2>&1
+MS20_CALIBRATION=2026-11-23 MS20_EG2_EXAMPLE=eg2_events_cost scripts/realtime/bench_eg2_timing.sh > "$O/eg2-ref23.txt" 2>&1
+echo "end $(date)"

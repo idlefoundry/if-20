@@ -3446,6 +3446,9 @@ fn start<const S: usize, const P: usize, const U: usize, const O: usize, D: Devi
 mod tests {
     use super::*;
 
+    /// The calibration the unit tests below were accepted on (D109 to D117), whatever the default.
+    const OLD: Calibration = Calibration::REFERENCE_2026_11_06;
+
     /// Both calibrations render: the 2026-11-06 build through its early VCA, the 2026-11-23 build
     /// to LP OUT with SIGNAL OUT unmodelled (NaN, no VCA block); FILTER TYPE REV 2 is refused; the
     /// constructors without a calibration build the default.
@@ -3552,7 +3555,20 @@ mod tests {
         assert_eq!(Quality::default(), Quality::Hi);
         let p = Panel::default();
         for (q, rate) in [(Quality::Hi, 96_000.0), (Quality::Higher, 192_000.0)] {
-            let mut path = Path::with_quality(48_000.0, q, &p, Controls::default()).unwrap();
+            let mut path = Path::on(
+                OLD,
+                Read::SignalOut,
+                48_000.0,
+                if q == Quality::Hi {
+                    Rate::Hi
+                } else {
+                    Rate::Fixed(q.factor())
+                },
+                &p,
+                Controls::default(),
+                Options::DEFAULT,
+            )
+            .unwrap();
             assert_eq!(path.model.rate(), rate);
             for _ in 0..64 {
                 assert!(path.process(0.1).is_finite());
@@ -3626,8 +3642,17 @@ mod tests {
         (panel.high_pass.cutoff, panel.high_pass.peak) = (0.8, 1.0);
         (panel.low_pass.cutoff, panel.low_pass.peak) = (0.3, 0.7);
         let o = Options::from_env().expect("options");
-        let mut f =
-            Rev1::with_options(192_000.0, &panel, Controls::default(), 0.0, o).expect("model");
+        let mut f = Rev1::on(
+            OLD,
+            192_000.0,
+            None,
+            &panel,
+            Controls::default(),
+            true,
+            0.0,
+            o,
+        )
+        .expect("model");
         let mut worst = 0.0f64;
         fn check<const P: usize, D: Devices<P>>(d: &mut D, p0: [f64; P], worst: &mut f64) {
             for delta in [-0.02, 0.0, 0.02] {
@@ -3680,8 +3705,17 @@ mod tests {
             (panel.low_pass.cutoff, panel.low_pass.peak) = lp;
             panel.volume = 1.0;
             let o = Options::from_env().expect("options");
-            let mut a =
-                Rev1::with_options(192_000.0, &panel, Controls::default(), 0.0, o).expect("model");
+            let mut a = Rev1::on(
+                OLD,
+                192_000.0,
+                None,
+                &panel,
+                Controls::default(),
+                true,
+                0.0,
+                o,
+            )
+            .expect("model");
             let mut b = a.clone();
             b.set_tolerance(1e-12);
             let (mut worst, mut range) = (0.0f64, 0.0f64);
@@ -3714,8 +3748,17 @@ mod tests {
         (panel.low_pass.cutoff, panel.low_pass.peak) = (0.8, 1.0);
         panel.volume = 1.0;
         let o = Options::from_env().expect("options");
-        let mut f =
-            Rev1::with_options(192_000.0, &panel, Controls::default(), 0.0, o).expect("model");
+        let mut f = Rev1::on(
+            OLD,
+            192_000.0,
+            None,
+            &panel,
+            Controls::default(),
+            true,
+            0.0,
+            o,
+        )
+        .expect("model");
         let card = &md::OA4558;
         let input = OpIn::new(&adapt::opamp(card));
         let amps = [
