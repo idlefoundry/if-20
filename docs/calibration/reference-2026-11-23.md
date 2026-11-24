@@ -100,7 +100,7 @@ Their numbers are in the `*-results.json` files beside them. The scripts that pr
 - **The shut low-pass's −40 dB floor (2026-11-06)** doesn't appear with the external input: below −52 dB (REV 1) and −63 dB (REV 2). It was probably VCO signal bypassing the filter, but no take here tests that.
 - **The open path from EXT SIGNAL IN** rolls off to −3 dB near 10 kHz in both types. At 2 V p-p it compresses 1.4 dB; REV 1 has −40 dB of second harmonic already at 0.3 V.
 
-## Proposed: the calibration `REFERENCE_2026_11_23` (needs the owner)
+## The calibration `REFERENCE_2026_11_23` (proposed; the owner's answers below)
 
 As D87 and D97 did, each difference becomes a part, trim or law in the circuit and the model together. Each is a recorded departure beside the drawing, which stays the transcription's default build. The fits are ngspice runs of the isolated blocks against the tables above.
 
@@ -121,6 +121,16 @@ As D87 and D97 did, each difference becomes a part, trim or law in the circuit a
 4. **VCO 2's pulse (D89, D94):** refit the option against the duty at two pitches; the pitch-proportional 23 µs points at the comparator's response. If a single resistor can't do it, the comparator's slew becomes part of the option. Recommendation: refit.
 5. **PINK noise's pole.** The drawing also makes PINK with a single pole (`docs/circuit/noise.md`), but at 32.9 Hz against the clone's 38.6 Hz. Recommendation: on the reference build, move the pole to 38.6 Hz by one capacitor value. The difference is small, but D122 makes the clone the default.
 6. **The VCA:** test `circuit::Vca::Early` and `Klm307` against gain-versus-EG2-volts. This is the agent's work; the result goes to the owner if neither fits.
+
+
+**The owner's answers (2026-11-23, evening).** The owner chose every recommendation:
+
+- **1:** measured laws on every knob listed, plus the knobs round 2 measures (FM MG and FM EG1 depth, the four filter MG and EG2 depths, PWM depth with the jack in, VCO 2 PITCH).
+- **2:** option (b), a measured CUTOFF pot taper, with D87 kept.
+- **3:** option (b), the attack threshold.
+- **4:** refit VCO 2's pulse against two pitches (adding the comparator's slew if one resistor can't do it), and move PINK's pole to 38.6 Hz.
+
+These go to the lead for `docs/decisions.md`. Work on the reference build starts from them.
 
 ## Gaps (a short follow-up session could close them)
 
