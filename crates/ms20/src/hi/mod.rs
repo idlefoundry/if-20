@@ -13,6 +13,7 @@ pub mod keyboard;
 pub mod keyboard_deck;
 pub mod lin;
 pub mod mixer;
+pub mod noise;
 pub mod pitch;
 pub mod pw;
 pub mod rev1;
