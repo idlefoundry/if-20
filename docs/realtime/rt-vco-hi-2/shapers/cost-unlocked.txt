@@ -1,0 +1,5 @@
+# omarchy, unpaced, outside the timing lock, load 6.30, model at the commit that adds this file; examples/shaper_cost.rs (VCO 2's sum is NaN: it has no triangle).
+vco1 8 sections, 1.0461 V (32.9 Hz): core 0.004 us, core and shapers 0.196 us a sample (sum 5280190.4)
+vco1 2 sections, 4.1914 V (523.5 Hz): core 0.006 us, core and shapers 0.341 us a sample (sum 5259692.9)
+vco1 1 sections, 8.3796 V (2083.8 Hz): core 0.013 us, core and shapers 0.664 us a sample (sum 5259850.4)
+vco2 1 sections, 8.3796 V (4163.2 Hz): core 0.021 us, core and shapers 1.360 us a sample (sum NaN)

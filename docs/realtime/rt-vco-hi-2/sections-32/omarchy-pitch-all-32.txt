@@ -1,0 +1,36 @@
+# omarchy, ngspice 47 (plugin-kit-spice), all 32 references run on omarchy (the 13 missing made by the debug workspace run of 2026-11-09), cargo test --release -p ms20 --test vco_pitch, REQUIRE_NGSPICE=1, model at fdb7ac2
+vco1 1 sections, 1.0461 V: 260.8231 Hz, ngspice 260.8212 Hz, +0.01237 cents
+vco1 1 sections, 2.0941 V: 522.5506 Hz, ngspice 522.5470 Hz, +0.01180 cents
+vco1 1 sections, 4.1914 V: 1045.0341 Hz, ngspice 1045.0261 Hz, +0.01322 cents
+vco1 1 sections, 8.3796 V: 2083.8143 Hz, ngspice 2083.7930 Hz, +0.01768 cents
+vco1 2 sections, 1.0461 V: 130.6289 Hz, ngspice 130.6277 Hz, +0.01499 cents
+vco1 2 sections, 2.0941 V: 261.6702 Hz, ngspice 261.6683 Hz, +0.01253 cents
+vco1 2 sections, 4.1914 V: 523.5397 Hz, ngspice 523.5361 Hz, +0.01186 cents
+vco1 2 sections, 8.3796 V: 1045.2267 Hz, ngspice 1045.2187 Hz, +0.01320 cents
+vco1 4 sections, 1.0461 V: 65.4770 Hz, ngspice 65.4762 Hz, +0.01990 cents
+vco1 4 sections, 2.0941 V: 131.0528 Hz, ngspice 131.0516 Hz, +0.01511 cents
+vco1 4 sections, 4.1914 V: 262.1655 Hz, ngspice 262.1635 Hz, +0.01257 cents
+vco1 4 sections, 8.3796 V: 523.6360 Hz, ngspice 523.6324 Hz, +0.01183 cents
+vco1 8 sections, 1.0461 V: 32.8778 Hz, ngspice 32.8772 Hz, +0.02856 cents
+vco1 8 sections, 2.0941 V: 65.6891 Hz, ngspice 65.6883 Hz, +0.01998 cents
+vco1 8 sections, 4.1914 V: 131.3007 Hz, ngspice 131.2995 Hz, +0.01511 cents
+vco1 8 sections, 8.3796 V: 262.2137 Hz, ngspice 262.2118 Hz, +0.01258 cents
+vco1: pitch from the CV within 0.02856 cent of ngspice's section
+vco2 1 sections, 1.0461 V: 521.1092 Hz, ngspice 521.1109 Hz, -0.00563 cents
+vco2 1 sections, 2.0941 V: 1043.8653 Hz, ngspice 1043.8684 Hz, -0.00512 cents
+vco2 1 sections, 4.1914 V: 2087.5745 Hz, ngspice 2087.5766 Hz, -0.00171 cents
+vco2 1 sections, 8.3796 V: 4163.1585 Hz, ngspice 4163.1447 Hz, +0.00574 cents
+vco2 2 sections, 1.0461 V: 260.9207 Hz, ngspice 260.9213 Hz, -0.00363 cents
+vco2 2 sections, 2.0941 V: 522.6332 Hz, ngspice 522.6348 Hz, -0.00544 cents
+vco2 2 sections, 4.1914 V: 1045.6733 Hz, ngspice 1045.6764 Hz, -0.00508 cents
+vco2 2 sections, 8.3796 V: 2087.7921 Hz, ngspice 2087.7940 Hz, -0.00159 cents
+vco2 4 sections, 1.0461 V: 130.7278 Hz, ngspice 130.7277 Hz, +0.00125 cents
+vco2 4 sections, 2.0941 V: 261.6833 Hz, ngspice 261.6838 Hz, -0.00353 cents
+vco2 4 sections, 4.1914 V: 523.5384 Hz, ngspice 523.5400 Hz, -0.00543 cents
+vco2 4 sections, 8.3796 V: 1045.7819 Hz, ngspice 1045.7850 Hz, -0.00512 cents
+vco2 8 sections, 1.0461 V: 65.5979 Hz, ngspice 65.5975 Hz, +0.01130 cents
+vco2 8 sections, 2.0941 V: 131.1093 Hz, ngspice 131.1092 Hz, +0.00133 cents
+vco2 8 sections, 4.1914 V: 262.1363 Hz, ngspice 262.1368 Hz, -0.00351 cents
+vco2 8 sections, 8.3796 V: 523.5927 Hz, ngspice 523.5943 Hz, -0.00542 cents
+vco2: pitch from the CV within 0.01130 cent of ngspice's section
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.50s

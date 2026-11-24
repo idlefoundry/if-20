@@ -1,0 +1,48 @@
+vco1-8-c1 saw: harmonics 1-20 within 0.0016 dB (of 20 above -60 dB); fundamental ngspice 1.71006 V model 1.71027 V
+vco1-8-c1 triangle: harmonics 1-20 within 0.1137 dB (of 20 above -60 dB); fundamental ngspice 0.89720 V model 0.89746 V
+vco1-8-c1 pulse: harmonics 1-20 within 0.1519 dB (of 20 above -60 dB); fundamental ngspice 1.13297 V model 1.13300 V; duty ngspice 0.51236 model 0.51166
+vco1-2-c3 saw: harmonics 1-20 within 0.0055 dB (of 20 above -60 dB); fundamental ngspice 1.71951 V model 1.71966 V
+vco1-2-c3 triangle: harmonics 1-20 within 7.2977 dB (of 15 above -60 dB); fundamental ngspice 0.90192 V model 0.90378 V
+vco1-2-c3 pulse: harmonics 1-20 within 2.7458 dB (of 20 above -60 dB); fundamental ngspice 1.13336 V model 1.13244 V; duty ngspice 0.49676 model 0.50000
+vco1-1-c4 saw: harmonics 1-9 within 0.0152 dB (of 9 above -60 dB); fundamental ngspice 1.72534 V model 1.72551 V
+vco1-1-c4 triangle: harmonics 1-9 within 14.6472 dB (of 9 above -60 dB); fundamental ngspice 0.90013 V model 0.90723 V
+vco1-1-c4 pulse: harmonics 1-9 within 11.7478 dB (of 9 above -60 dB); fundamental ngspice 1.12772 V model 1.11378 V; duty ngspice 0.49497 model 0.52273
+vco1-2-c3-pw0.5 saw: harmonics 1-20 within 0.0055 dB (of 20 above -60 dB); fundamental ngspice 1.71951 V model 1.71966 V
+vco1-2-c3-pw0.5 triangle: harmonics 1-20 within 7.2889 dB (of 15 above -60 dB); fundamental ngspice 0.90192 V model 0.90378 V
+vco1-2-c3-pw0.5 pulse: harmonics 1-20 within 3.1621 dB (of 20 above -60 dB); fundamental ngspice 0.60730 V model 0.60815 V; duty ngspice 0.81938 model 0.81111
+vco1-2-c3-pw1.0 saw: harmonics 1-20 within 0.0055 dB (of 20 above -60 dB); fundamental ngspice 1.71950 V model 1.71966 V
+vco1-2-c3-pw1.0 triangle: harmonics 1-20 within 7.2857 dB (of 15 above -60 dB); fundamental ngspice 0.90192 V model 0.90378 V
+vco1-2-c3-pw1.0 pulse: harmonics 1-20 within 40.2553 dB (of 20 above -60 dB); fundamental ngspice 0.00000 V model 0.00000 V; duty ngspice 0.00000 model 0.00000
+vco2-8-c1 saw: harmonics 1-20 within 0.0014 dB (of 20 above -60 dB); fundamental ngspice 1.72468 V model 1.72475 V
+vco2-8-c1 pulse: harmonics 1-20 within 15.1973 dB (of 20 above -60 dB); fundamental ngspice 0.18514 V model 0.19488 V; duty ngspice 0.94751 model 0.94521
+vco2-2-c3 saw: harmonics 1-19 within 0.0028 dB (of 19 above -60 dB); fundamental ngspice 1.72994 V model 1.73004 V
+vco2-2-c3 pulse: harmonics 1-19 within 14.7397 dB (of 19 above -60 dB); fundamental ngspice 0.17037 V model 0.17098 V; duty ngspice 0.95145 model 0.97727
+vco2-1-c4 saw: harmonics 1-4 within 0.0032 dB (of 4 above -60 dB); fundamental ngspice 1.73534 V model 1.73546 V
+vco2-1-c4 pulse: harmonics 1-4 within 7.7419 dB (of 4 above -60 dB); fundamental ngspice 0.05127 V model 0.05358 V; duty ngspice 0.95191 model 0.80000
+worst {'saw': np.float64(0.0152), 'triangle': np.float64(14.6472), 'pulse': np.float64(40.2553)}
+/usr/lib/python3.14/site-packages/numpy/_core/fromnumeric.py:3862: RuntimeWarning: Mean of empty slice
+  return _methods._mean(a, axis=axis, dtype=dtype,
+/usr/lib/python3.14/site-packages/numpy/_core/_methods.py:142: RuntimeWarning: invalid value encountered in scalar divide
+  ret = ret.dtype.type(ret / rcount)
+/usr/lib/python3.14/site-packages/numpy/_core/_methods.py:219: RuntimeWarning: Degrees of freedom <= 0 for slice
+  ret = _var(a, axis=axis, dtype=dtype, out=out, ddof=ddof,
+/usr/lib/python3.14/site-packages/numpy/_core/_methods.py:178: RuntimeWarning: invalid value encountered in divide
+  arrmean = um.true_divide(arrmean, div, out=arrmean,
+/usr/lib/python3.14/site-packages/numpy/_core/_methods.py:211: RuntimeWarning: invalid value encountered in scalar divide
+  ret = ret.dtype.type(ret / rcount)
+vco1-8-c1 ngspice: period 30416.211 us; rising edges at 0.986725, falling at 0.499328 of the period (spread 2.9e-06, 9.4e-08)
+vco1-8-c1 model: period 30415.700 us; rising edges at 0.986861, falling at 0.499285 of the period (spread 1.1e-04, 4.6e-06)
+vco1-2-c3 ngspice: period 1910.090 us; rising edges at 0.010641, falling at 0.507300 of the period (spread 1.8e-06, 1.7e-06)
+vco1-2-c3 model: period 1910.075 us; rising edges at 0.011313, falling at 0.507335 of the period (spread 1.9e-04, 1.3e-04)
+vco1-1-c4 ngspice: period 479.895 us; rising edges at 0.032116, falling at 0.527359 of the period (spread 9.6e-06, 8.2e-06)
+vco1-1-c4 model: period 479.889 us; rising edges at 0.032286, falling at 0.527714 of the period (spread 1.7e-03, 1.4e-03)
+vco1-2-c3-pw0.5 ngspice: period 1910.091 us; rising edges at 0.688118, falling at 0.507622 of the period (spread 1.7e-06, 1.9e-06)
+vco1-2-c3-pw0.5 model: period 1910.075 us; rising edges at 0.687843, falling at 0.507335 of the period (spread 2.0e-04, 1.3e-04)
+vco1-2-c3-pw1.0 ngspice: period 1910.089 us; rising edges at nan, falling at nan of the period (spread nan, nan)
+vco1-2-c3-pw1.0 model: period 1910.075 us; rising edges at nan, falling at nan of the period (spread nan, nan)
+vco2-8-c1 ngspice: period 15244.488 us; rising edges at 0.551862, falling at 0.499415 of the period (spread 5.9e-06, 2.3e-07)
+vco2-8-c1 model: period 15244.394 us; rising edges at 0.554399, falling at 0.499295 of the period (spread 5.5e-05, 1.7e-05)
+vco2-2-c3 ngspice: period 956.318 us; rising edges at 0.562472, falling at 0.513849 of the period (spread 2.6e-06, 3.0e-06)
+vco2-2-c3 model: period 956.321 us; rising edges at 0.561652, falling at 0.513327 of the period (spread 8.3e-04, 2.7e-04)
+vco2-1-c4 ngspice: period 240.204 us; rising edges at nan, falling at nan of the period (spread nan, nan)
+vco2-1-c4 model: period 240.201 us; rising edges at nan, falling at nan of the period (spread nan, nan)

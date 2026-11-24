@@ -1,0 +1,67 @@
+{
+  "kind": "VCO 1's real-time core (HI, the reset as an event) beside ngspice 47's reset subtotal; a listening derivative",
+  "boundary": "the ramp node of Q2, Q3, Q4, D4, R16, R17, C2 and the declared ESR, an ideal current drawn from it; not the saw output",
+  "processing": "NGSPICE_DIR holds `examples/vco_core_decks.rs`'s cases.txt and the wrdata outputs of its decks\n(vco1-2: C-1 at 8', vco1-5: C-4 at 8', vco1-6: C-4 at 4'). ngspice's last whole period is made\nperiodic by its exact Fourier series (the piecewise-linear cycle integrated segment by segment),\nharmonics below 20 kHz, two seconds. The model is `vco_core_render`'s 48 kHz output for two\nseconds after 50 ms. Both are the ramp node (not the saw output). DC removed, one gain a pair for a\n-3 dBFS peak, 10 ms end fades, 16-bit 48 kHz WAVs.",
+  "model_commit": "68023700904a05181d84b8e18773c3b5b520e8ba",
+  "model_machine": "omarchy",
+  "ngspice_machine": "omarchy",
+  "ngspice": "ngspice-47",
+  "sample_rate_hz": 48000,
+  "bits": 16,
+  "cases": [
+    {
+      "case": "c1-8ft",
+      "target_hz": 130.812783,
+      "current_a": 4.846807511748e-06,
+      "ngspice_period_s": 0.007644478850705597,
+      "model_period_s": 0.007644512865943,
+      "model_minus_ngspice_cents": -0.0077,
+      "ngspice_harmonics": 152,
+      "gain": 0.20210654025087785,
+      "model": {
+        "file": "c1-8ft-model.wav",
+        "sha256": "14fe79089ce4f91652e7af65658de32a79536e1ad93c4d9416d1724cba4baeb5"
+      },
+      "ngspice": {
+        "file": "c1-8ft-ngspice.wav",
+        "sha256": "58b7487ae5d6b8743f0ef4db25c42147a0dcfd0d46de0cf4f1e92f9c8039b297"
+      }
+    },
+    {
+      "case": "c4-8ft",
+      "target_hz": 1046.502261,
+      "current_a": 3.888233991695e-05,
+      "ngspice_period_s": 0.0009555633751931591,
+      "model_period_s": 0.0009555641082429,
+      "model_minus_ngspice_cents": -0.00133,
+      "ngspice_harmonics": 19,
+      "gain": 0.20848276708883398,
+      "model": {
+        "file": "c4-8ft-model.wav",
+        "sha256": "78bc1d9d105712ca9b3784a48adcdbd5f6db64bcc4ec74e38a8d0bb7d1924150"
+      },
+      "ngspice": {
+        "file": "c4-8ft-ngspice.wav",
+        "sha256": "8cbe5f08401811c6605934445338932e42857ae801614acda2a4e6acfdb4f2e6"
+      }
+    },
+    {
+      "case": "c4-4ft",
+      "target_hz": 2093.004522,
+      "current_a": 7.793689036085e-05,
+      "ngspice_period_s": 0.0004777828715888236,
+      "model_period_s": 0.0004777820541214,
+      "model_minus_ngspice_cents": 0.00296,
+      "ngspice_harmonics": 9,
+      "gain": 0.21621316529243564,
+      "model": {
+        "file": "c4-4ft-model.wav",
+        "sha256": "872fc02b6e0cc3c40bfa94a23b9d3985851adccaba6ba7247f519b04f70a8625"
+      },
+      "ngspice": {
+        "file": "c4-4ft-ngspice.wav",
+        "sha256": "06e189fad11d5cc024984a263868742936e51c6c30562ca1a6d9c28176e51d78"
+      }
+    }
+  ]
+}

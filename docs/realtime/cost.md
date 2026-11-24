@@ -738,3 +738,98 @@ worker's tests. Two other exclusive waiters were starved with it. The mc79 sessi
 batch for a window at 08:40, but the other holders kept the lock. Until it runs, HI's cost is the
 threshold study above (under the lock at load 1 to 2) and the figures of the fixed rates: at
 twice where HI runs at twice, at four times where it runs at four.
+
+## Keyboard and VCOs: stopped at the reset precursor (rt-vco-hi, 2026-11-08)
+
+**No pitch-path cost or acceptance result.** The regenerative reset subtotal failed
+without an identified cause. Counting its initial 4x failure, the switching-window
+trial was a fourth attempt, one beyond the brief's three-experiment limit. That
+overrun is recorded in the worker report; model work stopped. This does not establish
+that D114's 0.6 us slice is impossible. No larger slice was adopted.
+
+`ms20::hi::vco_reset::Reset` retains the three reset transistors, reset diode, half-rail
+divider, timing capacitor and declared ESR from `ms20-circuit`, including the devices'
+terminal resistances and junction charges. It reuses HI's existing linear reduction
+and seven-control Newton block. The keyboard, converters, grounded-gate cascodes,
+buffers, shapers and band-limiting are outside this precursor; their cost is absent.
+The exact boundary and rejected solves are recorded in [fidelity.md](fidelity.md#keyboard-and-vcos-stopped-at-the-reset-precursor-rt-vco-hi-2026-11-08).
+
+| Requested measure, 256 frames at 48 kHz | Result |
+|---|---|
+| Entire pitch path, mean at most 0.6 us a sample | Unmeasured; no working pitch path. |
+| Default note and both VCOs | Unmeasured. |
+| Highest key at 4 feet, fast portamento, narrowest PW | Unmeasured. |
+| Worst block below 34 % of 5.333333 ms | Unmeasured. |
+| Complete accepted runs and zero capped solves | No accepted runs; the reset subtotal reaches its cap. |
+
+`scripts/realtime/bench_vco_reset.sh` builds the rejected subtotal in release, then
+takes the exclusive timing lock normally, at nice 19 and idle I/O priority, four build
+jobs and `~/.cache/ms20-target-rt-vco-hi`. Its warm-up must complete before any paced
+block is timed. A warm-up failure is an error and cannot produce a CPU acceptance row.
+The release build completed, but the worker cancelled its own queued lock request
+after the model stop; the binary did not run and no locked timing was collected.
+The required next work is to identify the reset integration/solve failure before
+measuring a completed cost matrix. A circuit-derived event/flow map, as the CA-72's
+core uses, is a possible separate brief, not a demonstrated remedy or a measured cost.
+
+## VCO cores: the reset as an event (rt-vco-hi-2, 2026-11-08)
+
+`ms20::hi::vco_core::Core` alone (one VCO's core at 48 kHz, its map prepared before timing; the
+converters, keyboard and shapers are not built), `examples/vco_core_cost.rs`, 256 frames, paced,
+two 2.1 s runs a case, one thread, no allocation in any timed block. **Preliminary: run outside
+the exclusive timing lock** (`scripts/realtime/bench_vco_core.sh` waited 50 minutes for it and
+timed out: two of another project's lab processes held it shared, with all four ngspice slots,
+for over an hour), at a load of 4.3 (`rt-vco-hi-2/cost-unlocked-2026-11-08.csv`).
+
+| Case | Mean a sample | Worst block, wall | Worst block, CPU |
+|---|---|---|---|
+| C-3 at 8' (261.6 Hz), steady | 0.006 to 0.011 us | 4.8 to 124 us | 6 to 10 us |
+| C-4 at 4' (2093 Hz), steady | 0.031 to 0.038 us | 37 to 129 us | 28 to 35 us |
+| The map's top (10.5 kHz), steady | 0.055 to 0.060 us | 22 to 36 us | 23 to 38 us |
+| The current swept across the map in 0.1 s (a lookup every sample) | 0.044 us | 26 to 30 us | 25 to 28 us |
+
+So one core is at most a tenth of D114's 0.6 us for the whole pitch path, and its worst block is
+at most 2.4 % of the 5.333 ms period (the brief's limit 34 %). Each reset adds a 64-tap step (the
+cost grows with pitch); a lookup is a logarithm and three Catmull-Rom interpolations. The map
+costs about 1.0 s a section on eight threads once a process. The locked, paced matrix and the
+whole path's cost remain to be measured (the queued locked run was stopped at the owner's priority
+pause on 2026-11-09).
+
+### The whole pitch path (rt-vco-hi-2, 2026-11-09)
+
+`ms20::hi::pitch::PitchPath`: the keyboard's held CV with portamento, the output network into both
+ladders, MASTER TUNE's bus loaded by both converters' bases, both converters' tables and both full
+cores (`examples/pitch_cost.rs`, `scripts/realtime/bench_pitch.sh`). The currents are kept while the
+CV is still. **Preliminary, outside the lock** at a load of 11 to 13 (one 2.1 s run a case):
+
+| Case | Mean a sample | Worst block, CPU |
+|---|---|---|
+| A held C-3, the default panel | 0.055 us | 16 us |
+| The keyboard's top C at 4' on both VCOs | 0.099 us | 51 us |
+| A legato line with portamento 0.3 (the CV moving every sample) | 0.233 us | 70 us |
+
+Within D114's 0.6 us for the path (without the shapers, PW and the trigger, not built). The locked, paced runs (`bench_vco_core.sh`, `bench_pitch.sh`) waited 3.7 to 3.9 hours for the exclusive lock, held shared by other projects' runs, and were stopped; none is claimed.
+
+### Locked, paced (rt-vco-hi-2, 2026-11-09, commit 47192a4)
+
+Under the exclusive timing lock at 256 frames and 48 kHz on omarchy, load 4.1 to 6.5
+(`rt-vco-hi-2/cost-locked-core-47192a4.csv`, `cost-locked-pitch-47192a4.csv`); no allocations in any
+timed block.
+
+| Case | Mean a sample | Worst block, CPU |
+|---|---|---|
+| One core, C-3 at 8' | 0.009 to 0.012 us | 9 us |
+| One core, C-4 at 4' | 0.019 to 0.023 us | 40 us |
+| One core, the map's top | 0.060 to 0.062 us | 34 us |
+| One core, the current swept | 0.086 to 0.092 us | 43 us |
+| The path, held C-3 | 0.058 to 0.067 us | 52 us |
+| The path, top C at 4' | 0.18 to 0.25 us | 82 us |
+| The path, legato line with portamento | 0.28 to 0.34 us | 92 us |
+| The path with both VCOs' shapers, held C-3 | 0.57 to 0.58 us | 351 us |
+| The path with shapers, top C at 4' | 1.58 to 1.64 us | 705 us |
+| The path with shapers, legato line | 0.77 to 0.78 us | 317 us |
+
+Without the shapers the path is within D114's 0.6 us at every case (its wall-clock worst blocks, up
+to 5 ms, were other processes preempting it: their CPU time was at most 82 us). With the shapers
+it is not: 0.57 to 1.64 us a sample. Every worst block is at most 13 % of the 5.333 ms period (the
+brief's limit 34 %).

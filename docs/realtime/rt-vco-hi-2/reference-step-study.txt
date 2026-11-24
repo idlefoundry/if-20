@@ -1,0 +1,14 @@
+vco1-0 windows /2000          3.0578096998e-02 scatter 4.3e-08 rows   36563  core-ngspice +0.00258 cents
+vco1-0 windows /20000         3.0578326087e-02 scatter 4.1e-08 rows  251280  core-ngspice +0.01555 cents
+vco1-0 windows /2000 chgtol   3.0578421240e-02 scatter 1.2e-08 rows  172493  core-ngspice +0.02094 cents
+vco1-0 windows /20000 chgtol  3.0578397353e-02 scatter 2.0e-08 rows  386798  core-ngspice +0.01958 cents
+vco1-6 windows /2000          4.7778120903e-04 scatter 7.4e-10 rows   35572  core-ngspice -0.00306 cents
+vco1-6 windows /20000         4.7778845511e-04 scatter 5.6e-10 rows  253044  core-ngspice +0.02319 cents
+vco1-6 windows /2000 chgtol   4.7778880083e-04 scatter 2.6e-10 rows  190774  core-ngspice +0.02445 cents
+vco1-6 windows /20000 chgtol  4.7778837899e-04 scatter 2.3e-10 rows  366735  core-ngspice +0.02292 cents
+vco1-0 windows /200000 chgtol 3.0578418285e-02 rows 2540638  core-ngspice +0.02077 cents
+vco1-6 windows /200000 chgtol 4.7778940645e-04 rows 2477945  core-ngspice +0.02664 cents
+vco1-0 omarchy /2000 chgtol    3.0577937330e-02 scatter 3.9e-09 rows   45963  core-ngspice -0.00646 cents
+vco1-0 omarchy /20000 chgtol   3.0578112535e-02 scatter 4.6e-10 rows  260386  core-ngspice +0.00346 cents
+vco1-6 omarchy /2000 chgtol    4.7778287153e-04 scatter 2.8e-12 rows   43594  core-ngspice +0.00296 cents
+vco1-6 omarchy /20000 chgtol   4.7778385934e-04 scatter 3.4e-11 rows  258111  core-ngspice +0.00654 cents

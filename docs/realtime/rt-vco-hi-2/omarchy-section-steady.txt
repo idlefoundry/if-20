@@ -1,0 +1,5 @@
+# omarchy, ngspice 47, by hand (scripts/ngspice.sh), RELTOL 1e-6 ABSTOL 1e-14 VNTOL 1e-9 CHGTOL 1e-18 TRTOL 1
+VCO 2, 2 sections, C-3: whole section from 0.55 to 0.6 s, period 9.563187512448e-04 s over 51 periods; model 9.563012771266e-04 s; model +0.0316 cents
+VCO 1, 8 sections, C-3: whole section from 0.55 to 0.6 s, period 7.616174695111e-03 s over 6 periods; model 7.616108224907e-03 s; model +0.0151 cents
+VCO 1, 2 sections, C-1: whole section from 0.55 to 0.6 s, period 7.655341494282e-03 s over 5 periods; model 7.655275002412e-03 s; model +0.0150 cents
+VCO 2, 2 sections, C-3, the section without its converter (ideal 1.887611784702e-5 A at the cascode's source): 0.5 to 0.6 s period 9.561864831703e-04 s; the full core's map 9.563012771266e-4 s; -0.2078 cents

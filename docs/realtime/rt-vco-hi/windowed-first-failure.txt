@@ -1,0 +1,19 @@
+   Compiling ms20 v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-9a156ab0/crates/ms20)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.66s
+     Running tests/vco_reset.rs (/home/idlewile/.cache/ms20-target-rt-vco-hi/debug/deps/vco_reset-58912cd7aac76952)
+
+running 1 test
+
+thread 'reset_transient_at_four_times_reports_its_distance_and_requires_no_caps' (2385624) panicked at crates/ms20/tests/vco_reset.rs:43:73:
+uncapped reset step: "reset Newton cap at native step 49, ramp 9.249595848659329, controls [0.7071615161768096, -0.008873174592723248, 0.6422421879888269, -4.195753147720446, 0.7093352365017778, -3.4525678813024467, 0.7058703806018302]"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test reset_transient_at_four_times_reports_its_distance_and_requires_no_caps ... FAILED
+
+failures:
+
+failures:
+    reset_transient_at_four_times_reports_its_distance_and_requires_no_caps
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+error: test failed, to rerun pass `-p ms20 --test vco_reset`

@@ -1,0 +1,7 @@
+# omarchy, ngspice 47 (plugin-kit-spice), cargo test --release -p ms20 --test trigger, REQUIRE_NGSPICE=1, model at 9650047
+falling edge: model 9.4896 ms, ngspice 9.4841 ms (+5.43 us)
+rising edge: model 26.7401 ms, ngspice 26.7428 ms (-2.74 us)
+falling edge: model 36.0731 ms, ngspice 36.0733 ms (-0.23 us)
+rising edge: model 51.4264 ms, ngspice 51.4210 ms (+5.35 us)
+trigger: edges within 5.43 us of ngspice, level 5.089623 V (-0.0231 mV)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 166.08s

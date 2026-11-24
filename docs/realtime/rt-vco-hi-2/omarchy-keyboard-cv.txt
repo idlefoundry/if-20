@@ -1,0 +1,9 @@
+key 0: vco1_cv 1.0462364 V (+1.13e-8 V); VCO 1 -0.00012 cents, VCO 2 -0.00009 cents
+key 6: vco1_cv 1.4802394 V (+1.37e-8 V); VCO 1 +0.00004 cents, VCO 2 +0.00003 cents
+key 12: vco1_cv 2.0943032 V (+1.71e-8 V); VCO 1 -0.00000 cents, VCO 2 +0.00000 cents
+key 18: vco1_cv 2.9630061 V (+2.19e-8 V); VCO 1 +0.00002 cents, VCO 2 +0.00002 cents
+key 24: vco1_cv 4.1915845 V (+2.86e-8 V); VCO 1 +0.00001 cents, VCO 2 +0.00001 cents
+key 30: vco1_cv 5.9281154 V (+3.83e-8 V); VCO 1 +0.00001 cents, VCO 2 +0.00001 cents
+key 36: vco1_cv 8.3797633 V (+5.19e-8 V); VCO 1 +0.00001 cents, VCO 2 +0.00001 cents
+worst: CV 5.19e-8 V, VCO 1 0.00012 cent, VCO 2 0.00009 cent
+assertion failed: worst <= CEILING

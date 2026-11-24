@@ -1,0 +1,20 @@
+# Windows ngspice 47 references settled from 1 s; model at the commit that adds this file (omarchy): the follower tracked with a predictor, each sample's curvature as two kinks a sign keeping its first three moments.
+vco1-8-c1 saw: harmonics 1-20 within 0.0016 dB (of 20 above -60 dB); fundamental ngspice 1.71006 V model 1.71027 V
+vco1-8-c1 triangle: harmonics 1-20 within 0.0489 dB (of 20 above -60 dB); fundamental ngspice 0.89720 V model 0.89735 V
+vco1-8-c1 pulse: harmonics 1-20 within 0.1131 dB (of 20 above -60 dB); fundamental ngspice 1.13297 V model 1.13299 V; duty ngspice 0.51236 model 0.51166
+vco1-2-c3 saw: harmonics 1-20 within 0.0055 dB (of 20 above -60 dB); fundamental ngspice 1.71951 V model 1.71966 V
+vco1-2-c3 triangle: harmonics 1-20 within 1.1831 dB (of 15 above -60 dB); fundamental ngspice 0.90192 V model 0.90180 V
+vco1-2-c3 pulse: harmonics 1-20 within 0.1737 dB (of 20 above -60 dB); fundamental ngspice 1.13336 V model 1.13336 V; duty ngspice 0.49676 model 0.50000
+vco1-1-c4 saw: harmonics 1-9 within 0.0152 dB (of 9 above -60 dB); fundamental ngspice 1.72534 V model 1.72551 V
+vco1-1-c4 triangle: harmonics 1-9 within 2.7867 dB (of 9 above -60 dB); fundamental ngspice 0.90013 V model 0.89945 V
+vco1-1-c4 pulse: harmonics 1-9 within 0.1773 dB (of 9 above -60 dB); fundamental ngspice 1.12772 V model 1.12771 V; duty ngspice 0.49497 model 0.52273
+vco1-2-c3-pw0.5 saw: harmonics 1-20 within 0.0055 dB (of 20 above -60 dB); fundamental ngspice 1.71951 V model 1.71966 V
+vco1-2-c3-pw0.5 triangle: harmonics 1-20 within 1.1818 dB (of 15 above -60 dB); fundamental ngspice 0.90192 V model 0.90180 V
+vco1-2-c3-pw0.5 pulse: harmonics 1-20 within 0.1665 dB (of 20 above -60 dB); fundamental ngspice 0.60730 V model 0.60720 V; duty ngspice 0.81938 model 0.81111
+vco2-8-c1 saw: harmonics 1-20 within 0.0014 dB (of 20 above -60 dB); fundamental ngspice 1.72468 V model 1.72475 V
+vco2-8-c1 pulse: harmonics 1-20 within 1.8273 dB (of 20 above -60 dB); fundamental ngspice 0.18514 V model 0.18478 V; duty ngspice 0.94751 model 0.94795
+vco2-2-c3 saw: harmonics 1-19 within 0.0028 dB (of 19 above -60 dB); fundamental ngspice 1.72994 V model 1.73004 V
+vco2-2-c3 pulse: harmonics 1-19 within 0.1919 dB (of 19 above -60 dB); fundamental ngspice 0.17037 V model 0.17020 V; duty ngspice 0.95145 model 0.98864
+vco2-1-c4 saw: harmonics 1-4 within 0.0032 dB (of 4 above -60 dB); fundamental ngspice 1.73534 V model 1.73546 V
+vco2-1-c4 pulse: harmonics 1-4 within 0.0920 dB (of 4 above -60 dB); fundamental ngspice 0.05127 V model 0.05073 V; duty ngspice 0.95191 model 0.90000
+worst {'saw': np.float64(0.0152), 'triangle': np.float64(2.7867), 'pulse': np.float64(1.8273)}

@@ -1,0 +1,5 @@
+portamento 0: model 2.080734e-4 s, ngspice 3.802006e-4 s (-45.273 %), step 2.0943 V to 4.1916 V
+portamento 0.3: model 1.322081e-1 s, ngspice 1.273216e-1 s (+3.838 %), step -1.4562 V to 4.1898 V
+portamento 0.6: model 2.642081e-1 s, ngspice 2.451568e-1 s (+7.771 %), step -2.0642 V to 4.1898 V
+portamento 1: model 4.402081e-1 s, ngspice 3.896440e-1 s (+12.977 %), step -2.3360 V to 4.1900 V
+portamento's time constant within 45.273 % of ngspice

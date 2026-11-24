@@ -1,0 +1,84 @@
+{
+  "kind": "A legato line through the whole pitch path: the keyboard at device level (validated against ngspice on this line) beside the real-time path's first-order portamento; a listening derivative",
+  "processing": "Both are legato_render's 48 kHz output (VCO 1's line), from rest with IC5's output at 0 V. The\nramp node, DC removed, one gain for the pair for a -3 dBFS peak, 10 ms end fades, 16-bit 48 kHz\nWAVs. The pitch of each from its ramp's falls through 10.5 V; per segment of the sequence, the\nlargest difference in cents after its first 2 ms and, where the device's pitch moves, when each\nis halfway (in cents) from the device's pitch at the segment's start to its pitch at the end.",
+  "model_commit": "04e2893",
+  "device_run": "keyboard_play at 7964727",
+  "machine": "omarchy",
+  "portamento": 0.3,
+  "sequence": "0:12 0.25:16 0.5:19 0.75:24 1.0:12 1.2:-1 1.3:36 1.5:0 1.8:13 1.802:14 2.0",
+  "sample_rate_hz": 48000,
+  "bits": 16,
+  "segments": [
+    {
+      "from_s": 0.0,
+      "key": 12,
+      "largest_model_minus_device_cents": 336.11,
+      "halfway_device_s": 0.07121,
+      "halfway_model_s": 0.06699
+    },
+    {
+      "from_s": 0.25,
+      "key": 16,
+      "largest_model_minus_device_cents": 35.58,
+      "halfway_device_s": 0.07227,
+      "halfway_model_s": 0.06473
+    },
+    {
+      "from_s": 0.5,
+      "key": 19,
+      "largest_model_minus_device_cents": 19.97,
+      "halfway_device_s": 0.07489,
+      "halfway_model_s": 0.06802
+    },
+    {
+      "from_s": 0.75,
+      "key": 24,
+      "largest_model_minus_device_cents": 36.99,
+      "halfway_device_s": 0.07315,
+      "halfway_model_s": 0.06641
+    },
+    {
+      "from_s": 1.0,
+      "key": 12,
+      "largest_model_minus_device_cents": 50.66,
+      "halfway_device_s": 0.08358,
+      "halfway_model_s": 0.07507
+    },
+    {
+      "from_s": 1.2,
+      "key": -1,
+      "largest_model_minus_device_cents": 18.93,
+      "halfway_device_s": null,
+      "halfway_model_s": null
+    },
+    {
+      "from_s": 1.3,
+      "key": 36,
+      "largest_model_minus_device_cents": 206.62,
+      "halfway_device_s": 0.05347,
+      "halfway_model_s": 0.0482
+    },
+    {
+      "from_s": 1.5,
+      "key": 0,
+      "largest_model_minus_device_cents": 923.68,
+      "halfway_device_s": 0.1867,
+      "halfway_model_s": 0.08424
+    },
+    {
+      "from_s": 1.802,
+      "key": 14,
+      "largest_model_minus_device_cents": 701.63,
+      "halfway_device_s": 0.07189,
+      "halfway_model_s": 0.00328
+    }
+  ],
+  "model": {
+    "file": "legato-model.wav",
+    "sha256": "67df5708bac87d030e999c3a2c9f7fe4c803c35af4be6dc48d4cad28e0e54c18"
+  },
+  "device": {
+    "file": "legato-device.wav",
+    "sha256": "b6948f680670108b3e9219512c2acec13aa24f8ef8f1ca9310cfcab1f1e1b801"
+  }
+}

@@ -1,0 +1,678 @@
+//! A VCO core in real time (D116): the ramp in closed form between resets, its threshold's
+//! crossing found within the sample, and the reset as an event read from a prepared map.
+//!
+//! Between resets the converter's current `i` charges the ramp's capacitance (C2 or C11 with
+//! the junctions on the ramp node), so the ramp falls at `i / c` exactly. When it reaches the
+//! map's threshold the reset happens at once in time: the ramp jumps to where the circuit's
+//! ramp returns to its linear fall (`end`) less what it has fallen in the event's duration. The
+//! map ([`CoreMap`]) gives the threshold, the event's duration and the effective capacitance at
+//! each current, from the offline device-level solve of the reset network
+//! ([`super::vco_prep`]); its jump instant is placed so the ideal sawtooth's area over the
+//! reset equals the circuit's, so the reset's sub-microsecond shape is represented by its timing
+//! and its area (as the CA-72's core represents its own).
+//!
+//! The jump is band-limited at the output rate by a windowed-sinc step ([`Blep`]) placed at its
+//! exact instant, with no oversampling; the output is delayed by [`Blep::LATENCY`] samples
+//! (32, 0.67 ms at 48 kHz).
+//!
+//! The map holds for a steady current; under a current that changes the floating nodes' slow
+//! recovery (Q3's base, Q4's base) is that of the current at the crossing. No solve of the reset
+//! network runs while playing; nothing here allocates after construction.
+
+use super::vco_prep::{self, Boundary, Net, Tolerance};
+use ms20_circuit::{circuit::Build, part::Section};
+use std::sync::{Arc, Mutex, OnceLock};
+
+/// The map's currents, A: from about 2.7 Hz to about 10.5 kHz of the core's pitch (the offline
+/// solve's core stops, latched, at 650 uA).
+pub const I_MIN: f64 = 0.1e-6;
+pub const I_MAX: f64 = 4e-4;
+/// Map entries an octave of current.
+pub const PER_OCTAVE: usize = 3;
+
+/// One entry of the map at a current.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Entry {
+    /// The ideal jump's threshold, V.
+    pub threshold: f64,
+    /// From the ideal jump to the ramp's return to its linear fall at [`vco_prep::EVENT_OUT`], s.
+    pub event: f64,
+    /// The ramp's effective capacitance between resets, F.
+    pub capacitance: f64,
+}
+
+/// The prepared reset map of one core, over ln(current).
+#[derive(Debug, Clone, PartialEq)]
+pub struct CoreMap {
+    pub section: Section,
+    pub boundary: Boundary,
+    ln_i0: f64,
+    step: f64,
+    pub entries: Vec<Entry>,
+    /// Each entry's event charge (its duration times its current), C: what is interpolated.
+    charges: Vec<f64>,
+    /// The voltage at which the ramp returns to its linear fall, V.
+    pub end: f64,
+    /// Each entry's reset waveform (`vco_prep::Cycle::shape`), when prepared.
+    pub shapes: Vec<[f64; vco_prep::SHAPE]>,
+}
+
+/// The offline solve's settings for the map: the convergence study's tolerance (a tenth of
+/// [`Tolerance::DEFAULT`]), periods agreeing within 1e-9, at most 16 cycles.
+pub const MAP_TOLERANCE: Tolerance = Tolerance {
+    abs: 1e-7,
+    rel: 1e-7,
+    max_share: 1.0 / 4000.0,
+};
+
+impl CoreMap {
+    /// The currents of the map's entries.
+    pub fn currents() -> Vec<f64> {
+        let n = (libm::log2(I_MAX / I_MIN) * PER_OCTAVE as f64).ceil() as usize;
+        (0..=n)
+            .map(|k| I_MIN * libm::exp2(k as f64 / PER_OCTAVE as f64))
+            .collect()
+    }
+
+    /// Solves the reset network at every entry's current (off the audio thread; a few seconds,
+    /// on as many threads as the machine offers).
+    pub fn prepare(section: Section, build: Build) -> Result<Self, String> {
+        Self::prepare_at(section, build, Boundary::Reset)
+    }
+
+    /// As [`CoreMap::prepare`], the network at `boundary`.
+    pub fn prepare_at(section: Section, build: Build, boundary: Boundary) -> Result<Self, String> {
+        let net = Net::at(section, build, boundary)?;
+        let currents = Self::currents();
+        let cycles: Vec<Result<vco_prep::Cycle, String>> = {
+            let next = Mutex::new(0usize);
+            let out = Mutex::new(vec![None; currents.len()]);
+            let threads = std::thread::available_parallelism()
+                .map(|n| n.get())
+                .unwrap_or(1)
+                .clamp(1, 8);
+            std::thread::scope(|s| {
+                for _ in 0..threads {
+                    s.spawn(|| {
+                        loop {
+                            let k = {
+                                let mut n = next.lock().expect("map lock");
+                                let k = *n;
+                                *n += 1;
+                                k
+                            };
+                            if k >= currents.len() {
+                                break;
+                            }
+                            let c = vco_prep::cycle(&net, currents[k], MAP_TOLERANCE, 1e-9, 16);
+                            out.lock().expect("map lock")[k] = Some(c);
+                        }
+                    });
+                }
+            });
+            out.into_inner()
+                .map_err(|_| "map lock poisoned")?
+                .into_iter()
+                .map(|c| c.unwrap_or_else(|| Err("missing map entry".into())))
+                .collect()
+        };
+        let mut entries = Vec::with_capacity(cycles.len());
+        let mut shapes = Vec::with_capacity(cycles.len());
+        for c in cycles {
+            let c = c?;
+            if c.stats.capped != 0 {
+                return Err("a map solve capped".into());
+            }
+            entries.push(Entry {
+                threshold: c.threshold,
+                event: c.event,
+                capacitance: c.capacitance,
+            });
+            shapes.push(c.shape);
+        }
+        if shapes.iter().flatten().any(|v| !v.is_finite()) {
+            return Err("a reset waveform is not finite".into());
+        }
+        let mut map = Self::from_entries(section, boundary, entries)?;
+        map.shapes = shapes;
+        Ok(map)
+    }
+
+    /// A map from its entries at [`CoreMap::currents`] (as [`CoreMap::prepare`] makes them).
+    pub fn from_entries(
+        section: Section,
+        boundary: Boundary,
+        entries: Vec<Entry>,
+    ) -> Result<Self, String> {
+        if entries.len() != Self::currents().len()
+            || entries.iter().any(|e| {
+                !(e.threshold.is_finite()
+                    && e.event.is_finite()
+                    && e.capacitance.is_finite()
+                    && e.capacitance > 0.0
+                    && e.threshold < vco_prep::EVENT_IN)
+            })
+        {
+            return Err("invalid core map".into());
+        }
+        let (ln_i0, step) = (libm::log(I_MIN), std::f64::consts::LN_2 / PER_OCTAVE as f64);
+        let charges = entries
+            .iter()
+            .enumerate()
+            .map(|(n, e)| e.event * libm::exp(ln_i0 + n as f64 * step))
+            .collect();
+        Ok(Self {
+            section,
+            boundary,
+            ln_i0,
+            step,
+            entries,
+            charges,
+            end: vco_prep::EVENT_OUT,
+            shapes: Vec::new(),
+        })
+    }
+
+    /// One map per section and build a process, prepared on first use (at [`Boundary::Reset`]).
+    pub fn shared(section: Section, build: Build) -> Result<Arc<CoreMap>, String> {
+        Self::shared_at(section, build, Boundary::Reset)
+    }
+
+    /// As [`CoreMap::shared`], the network at `boundary`.
+    pub fn shared_at(
+        section: Section,
+        build: Build,
+        boundary: Boundary,
+    ) -> Result<Arc<CoreMap>, String> {
+        type Maps = Mutex<Vec<((Section, Build, Boundary), Arc<CoreMap>)>>;
+        static MAPS: OnceLock<Maps> = OnceLock::new();
+        let maps = MAPS.get_or_init(|| Mutex::new(Vec::new()));
+        let mut maps = maps.lock().map_err(|_| "core maps poisoned")?;
+        let key = (section, build, boundary);
+        if let Some((_, m)) = maps.iter().find(|(k, _)| *k == key) {
+            return Ok(m.clone());
+        }
+        let m = Arc::new(CoreMap::prepare_at(section, build, boundary)?);
+        maps.push((key, m.clone()));
+        Ok(m)
+    }
+
+    /// The entry at current `i`: Catmull-Rom in ln(i) of the threshold, the capacitance and the
+    /// event's charge (its duration times the current, nearly constant where the duration goes
+    /// as 1 / i); held at the ends.
+    pub fn at(&self, i: f64) -> Entry {
+        let e = &self.entries;
+        let i = i.clamp(I_MIN, I_MAX);
+        let x = ((libm::log(i) - self.ln_i0) / self.step).clamp(0.0, (e.len() - 1) as f64);
+        let k = (x as usize).min(e.len() - 2);
+        let f = x - k as f64;
+        let p = |j: isize| {
+            let n = (k as isize + j).clamp(0, e.len() as isize - 1) as usize;
+            (e[n], self.charges[n])
+        };
+        let (p0, p1, p2, p3) = (p(-1), p(0), p(1), p(2));
+        let cr = |a: f64, b: f64, c: f64, d: f64| catmull_rom(a, b, c, d, f);
+        Entry {
+            threshold: cr(
+                p0.0.threshold,
+                p1.0.threshold,
+                p2.0.threshold,
+                p3.0.threshold,
+            ),
+            event: cr(p0.1, p1.1, p2.1, p3.1) / i,
+            capacitance: cr(
+                p0.0.capacitance,
+                p1.0.capacitance,
+                p2.0.capacitance,
+                p3.0.capacitance,
+            ),
+        }
+    }
+
+    /// The reset waveform at current `i` (linear in ln(i) between entries; zeros when the map
+    /// has none).
+    pub fn shape_at(&self, i: f64) -> [f64; vco_prep::SHAPE] {
+        let n = self.shapes.len();
+        if n < 2 {
+            return [0.0; vco_prep::SHAPE];
+        }
+        let i = i.clamp(I_MIN, I_MAX);
+        let x = ((libm::log(i) - self.ln_i0) / self.step).clamp(0.0, (n - 1) as f64);
+        let k = (x as usize).min(n - 2);
+        let f = x - k as f64;
+        let mut out = [0.0; vco_prep::SHAPE];
+        for (j, o) in out.iter_mut().enumerate() {
+            *o = self.shapes[k][j] * (1.0 - f) + self.shapes[k + 1][j] * f;
+        }
+        out
+    }
+
+    /// The core's period at a steady current, s.
+    pub fn period(&self, i: f64) -> f64 {
+        let e = self.at(i);
+        (self.end - e.threshold) * e.capacitance / i + e.event
+    }
+}
+
+/// A band-limited step: a Kaiser-windowed sinc integrated, tabulated at [`Blep::PHASES`] phases a
+/// sample and interpolated linearly between them; the ideal step is subtracted exactly at each
+/// sample (interpolating the residual itself across its jump at the instant left spurs at -59 dB).
+#[derive(Debug, Clone)]
+pub struct Blep {
+    table: Arc<Vec<f64>>,
+    acc: [f64; Blep::TAPS],
+    at: usize,
+}
+
+impl Blep {
+    pub const TAPS: usize = 64;
+    pub const LATENCY: usize = Self::TAPS / 2;
+    pub const PHASES: usize = 256;
+    /// The sinc's cutoff as a share of the sample rate, and the window's Kaiser beta: flat to
+    /// 20 kHz at 48 kHz (0.000 dB), -99 dB from 26 kHz, so what folds below 20 kHz is at most
+    /// -104 dB. The first choice (32 taps, 0.45, 9) fell 0.18 dB at 18.8 kHz and 1.07 dB at
+    /// 19.9 kHz.
+    pub const CUTOFF: f64 = 0.49;
+    pub const BETA: f64 = 10.0;
+
+    fn table() -> Arc<Vec<f64>> {
+        static TABLE: OnceLock<Arc<Vec<f64>>> = OnceLock::new();
+        TABLE
+            .get_or_init(|| {
+                let n = Self::TAPS * Self::PHASES;
+                let bessel = |x: f64| {
+                    let (mut s, mut t) = (1.0, 1.0);
+                    for k in 1..40 {
+                        t *= (x / (2.0 * k as f64)) * (x / (2.0 * k as f64));
+                        s += t;
+                    }
+                    s
+                };
+                let half = (Self::TAPS / 2) as f64;
+                let mut impulse = vec![0.0; n + 1];
+                for (j, v) in impulse.iter_mut().enumerate() {
+                    let t = j as f64 / Self::PHASES as f64 - half;
+                    let r = t / half;
+                    let w = if r.abs() <= 1.0 {
+                        bessel(Self::BETA * (1.0 - r * r).sqrt()) / bessel(Self::BETA)
+                    } else {
+                        0.0
+                    };
+                    let x = 2.0 * Self::CUTOFF * t;
+                    let sinc = if x == 0.0 {
+                        1.0
+                    } else {
+                        libm::sin(std::f64::consts::PI * x) / (std::f64::consts::PI * x)
+                    };
+                    *v = 2.0 * Self::CUTOFF * sinc * w;
+                }
+                // Integrate (trapezoid) and normalise to a unit step.
+                let mut step = vec![0.0; n + 1];
+                for j in 1..=n {
+                    step[j] =
+                        step[j - 1] + 0.5 * (impulse[j] + impulse[j - 1]) / Self::PHASES as f64;
+                }
+                let total = step[n];
+                step.iter_mut().for_each(|v| *v /= total);
+                Arc::new(step)
+            })
+            .clone()
+    }
+
+    pub fn new() -> Self {
+        Self {
+            table: Self::table(),
+            acc: [0.0; Self::TAPS],
+            at: 0,
+        }
+    }
+
+    /// A step of `height` at `frac` of the sample now being made (0 its start, 1 its end;
+    /// the sample is the value at its end).
+    pub fn step(&mut self, height: f64, frac: f64) {
+        // The residual at output sample k (k = 0 the current one, at its end) is at time
+        // (k + 1 - frac) - LATENCY samples after the step's centre... in table units:
+        let d = (1.0 - frac).clamp(0.0, 1.0);
+        for k in 0..Self::TAPS {
+            let t = (k as f64 + d) * Self::PHASES as f64;
+            let j = t as usize;
+            let w = t - j as f64;
+            let b = if j + 1 < self.table.len() {
+                self.table[j] * (1.0 - w) + self.table[j + 1] * w
+            } else {
+                1.0
+            };
+            // Less the ideal step as the delayed ramp has it: in from the sample made now, so
+            // from LATENCY samples on.
+            let r = b - if k >= Self::LATENCY { 1.0 } else { 0.0 };
+            self.acc[(self.at + k) % Self::TAPS] += height * r;
+        }
+    }
+
+    /// The correction for the sample now made; advances to the next.
+    pub fn take(&mut self) -> f64 {
+        let v = self.acc[self.at];
+        self.acc[self.at] = 0.0;
+        self.at = (self.at + 1) % Self::TAPS;
+        v
+    }
+
+    pub fn clear(&mut self) {
+        self.acc = [0.0; Self::TAPS];
+    }
+}
+
+impl Default for Blep {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// A band-limited ramp (a change of slope): [`Blep`]'s step integrated, with the same taps,
+/// latency and phases, its ideal kink subtracted exactly at each sample.
+#[derive(Debug, Clone)]
+pub struct Blamp {
+    table: Arc<Vec<f64>>,
+    acc: [f64; Blep::TAPS],
+    at: usize,
+    dt: f64,
+}
+
+impl Blamp {
+    fn table() -> Arc<Vec<f64>> {
+        static TABLE: OnceLock<Arc<Vec<f64>>> = OnceLock::new();
+        TABLE
+            .get_or_init(|| {
+                let step = Blep::table();
+                // The running integral in samples (trapezoid).
+                let mut ramp = vec![0.0; step.len()];
+                for j in 1..step.len() {
+                    ramp[j] = ramp[j - 1] + 0.5 * (step[j] + step[j - 1]) / Blep::PHASES as f64;
+                }
+                Arc::new(ramp)
+            })
+            .clone()
+    }
+
+    /// At `rate` (the slope is per second).
+    pub fn new(rate: f64) -> Self {
+        Self {
+            table: Self::table(),
+            acc: [0.0; Blep::TAPS],
+            at: 0,
+            dt: 1.0 / rate,
+        }
+    }
+
+    /// A change of slope of `slope` (V/s) at `frac` of the sample now being made.
+    pub fn kink(&mut self, slope: f64, frac: f64) {
+        let d = (1.0 - frac).clamp(0.0, 1.0);
+        let half = Blep::LATENCY as f64;
+        let n = self.table.len();
+        for k in 0..Blep::TAPS {
+            let x = k as f64 + d;
+            let t = x * Blep::PHASES as f64;
+            let j = t as usize;
+            let w = t - j as f64;
+            let b = if j + 1 < n {
+                self.table[j] * (1.0 - w) + self.table[j + 1] * w
+            } else {
+                // Past the table the band-limited ramp is the ideal one.
+                self.table[n - 1] + (x - (n - 1) as f64 / Blep::PHASES as f64)
+            };
+            let r = b - (x - half).max(0.0);
+            self.acc[(self.at + k) % Blep::TAPS] += slope * self.dt * r;
+        }
+    }
+
+    /// The correction for the sample now made; advances to the next.
+    pub fn take(&mut self) -> f64 {
+        let v = self.acc[self.at];
+        self.acc[self.at] = 0.0;
+        self.at = (self.at + 1) % Blep::TAPS;
+        v
+    }
+}
+
+/// The ideal ramp over the last sample (for the shapers' comparators): it starts at `v0` and
+/// falls at `slope` V/s; at each of `resets[..count]` (fractions of the sample) it has reached
+/// `threshold` and jumps to `top`.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Segment {
+    pub v0: f64,
+    pub slope: f64,
+    pub threshold: f64,
+    pub top: f64,
+    pub resets: [f64; 4],
+    pub count: usize,
+    /// The event's duration after the ideal jump, s.
+    pub event: f64,
+}
+
+/// One core in real time.
+#[derive(Debug, Clone)]
+pub struct Core {
+    map: Arc<CoreMap>,
+    dt: f64,
+    /// The ideal ramp's voltage at the end of the last sample, V.
+    v: f64,
+    /// The ideal ramp delayed by the band-limiting's latency.
+    delay: [f64; Blep::LATENCY + 1],
+    at: usize,
+    blep: Blep,
+    /// The last current and its entry, and its reset waveform.
+    last: (f64, Entry),
+    shape: [f64; vco_prep::SHAPE],
+    /// Resets so far, and the latest's time in samples since the start (fractional, the end of
+    /// sample 0 at 1.0).
+    pub resets: u64,
+    pub last_reset: f64,
+    samples: u64,
+    segment: Segment,
+    /// The ideal ramp delayed by the latency, as in the last output.
+    delayed: f64,
+}
+
+impl Core {
+    pub fn new(map: Arc<CoreMap>, rate: f64) -> Result<Self, String> {
+        if !(rate.is_finite() && (8_000.0..=1_000_000.0).contains(&rate)) {
+            return Err("core rate must be within 8 kHz to 1 MHz".into());
+        }
+        let e = map.at(1e-6);
+        let v = map.end;
+        let shape = map.shape_at(1e-6);
+        Ok(Self {
+            last: (1e-6, e),
+            shape,
+            map,
+            dt: 1.0 / rate,
+            v,
+            delay: [v; Blep::LATENCY + 1],
+            at: 0,
+            blep: Blep::new(),
+            resets: 0,
+            last_reset: f64::NAN,
+            samples: 0,
+            segment: Segment::default(),
+            delayed: v,
+        })
+    }
+
+    pub fn map(&self) -> &CoreMap {
+        &self.map
+    }
+
+    /// The current of the last sample, A.
+    pub fn current(&self) -> f64 {
+        self.last.0
+    }
+
+    /// The ideal ramp now (not band-limited, not delayed), V.
+    pub fn ramp(&self) -> f64 {
+        self.v
+    }
+
+    /// The ideal ramp delayed by [`Blep::LATENCY`] samples, the part of the last output that is
+    /// not the band-limited steps.
+    pub fn delayed(&self) -> f64 {
+        self.delayed
+    }
+
+    /// The real ramp through a reset less the falling line it leaves at the ideal jump, at
+    /// [`vco_prep::SHAPE`] even instants from [`vco_prep::SHAPE_PRE`] before the jump to
+    /// [`vco_prep::SHAPE_POST`] after it.
+    pub fn shape(&self) -> &[f64; vco_prep::SHAPE] {
+        &self.shape
+    }
+
+    /// The ideal ramp over the last sample (not delayed).
+    pub fn segment(&self) -> &Segment {
+        &self.segment
+    }
+
+    /// One output sample at the converter's current `i` (A, held through the sample): the
+    /// band-limited ramp, delayed by [`Blep::LATENCY`] samples. A current outside the map
+    /// is held at its ends; NaN reads as the smallest.
+    pub fn tick(&mut self, i: f64) -> f64 {
+        let i = if i.is_nan() {
+            I_MIN
+        } else {
+            i.clamp(I_MIN, I_MAX)
+        };
+        if i != self.last.0 {
+            self.last = (i, self.map.at(i));
+            if !self.map.shapes.is_empty() {
+                self.shape = self.map.shape_at(i);
+            }
+        }
+        let e = self.last.1;
+        let s = i / e.capacitance;
+        let top = self.map.end + s * e.event;
+        let mut left = self.dt;
+        let mut v = self.v;
+        self.segment = Segment {
+            v0: v,
+            slope: s,
+            threshold: e.threshold,
+            top,
+            event: e.event,
+            ..Segment::default()
+        };
+        // Resets within the sample, each at its exact instant.
+        while v - s * left <= e.threshold {
+            let to = (v - e.threshold) / s;
+            let frac = (self.dt - left + to) / self.dt;
+            if self.segment.count < self.segment.resets.len() {
+                self.segment.resets[self.segment.count] = frac;
+                self.segment.count += 1;
+            }
+            self.blep.step(top - e.threshold, frac);
+            left -= to;
+            v = top;
+            self.resets += 1;
+            self.last_reset = self.samples as f64 + frac;
+        }
+        v -= s * left;
+        self.v = v;
+        self.samples += 1;
+        self.delay[self.at] = v;
+        self.at = (self.at + 1) % self.delay.len();
+        self.delayed = self.delay[self.at];
+        self.delayed + self.blep.take()
+    }
+}
+
+/// The Catmull-Rom spline through `a`, `b`, `c`, `d` at `f` of the way from `b` to `c`.
+#[inline]
+pub fn catmull_rom(a: f64, b: f64, c: f64, d: f64, f: f64) -> f64 {
+    b + 0.5 * f * (c - a + f * (2.0 * a - 5.0 * b + 4.0 * c - d + f * (3.0 * (b - c) + d - a)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A unit step at `frac` of sample 0, delayed, against the band-limited step itself.
+    #[test]
+    fn a_band_limited_step_is_the_kernels_integral_at_its_instant() {
+        let table = Blep::table();
+        // The table is the smooth step itself: 0 before, a half at the instant, 1 after.
+        let mid = Blep::LATENCY * Blep::PHASES;
+        assert!(table[0].abs() < 1e-6 && (table[mid] - 0.5).abs() < 1e-9);
+        assert!((table[table.len() - 1] - 1.0).abs() < 1e-12);
+        let at = |t: f64| {
+            // B(t) - u(t) at t samples after the step's instant.
+            let x = (t + Blep::LATENCY as f64) * Blep::PHASES as f64;
+            let j = x.floor() as isize;
+            if j < 0 || j as usize + 1 >= table.len() {
+                return 0.0;
+            }
+            let w = x - j as f64;
+            table[j as usize] * (1.0 - w) + table[j as usize + 1] * w
+                - if t >= 0.0 { 1.0 } else { 0.0 }
+        };
+        for frac in [1e-9, 0.3, 0.77, 1.0] {
+            let mut b = Blep::new();
+            let mut worst: f64 = 0.0;
+            for m in 0..64usize {
+                if m == 0 {
+                    b.step(1.0, frac);
+                }
+                let naive_delayed = if m >= Blep::LATENCY { 1.0 } else { 0.0 };
+                let y = naive_delayed + b.take();
+                // The step at time frac - 1 (sample m is the value at time m).
+                let t = m as f64 - Blep::LATENCY as f64 - (frac - 1.0);
+                let expect = at(t) + if t >= 0.0 { 1.0 } else { 0.0 };
+                worst = worst.max((y - expect).abs());
+            }
+            assert!(worst < 1e-12, "frac {frac}: {worst}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod blamp_tests {
+    use super::*;
+
+    /// A trapezoid's samples plus its band-limited kinks keep its exact area at every phase.
+    #[test]
+    fn a_band_limited_trapezoid_keeps_its_area() {
+        let rate = 48_000.0;
+        let h = 1.0 / rate;
+        let (rise, flat) = (28e-6, 40e-6);
+        let slope = 1.0 / rise;
+        let exact = rise + flat;
+        for phase in 0..16 {
+            let start = 10.0 * h + phase as f64 / 16.0 * h;
+            let kinks = [
+                (start, slope),
+                (start + rise, -slope),
+                (start + rise + flat, -slope),
+                (start + 2.0 * rise + flat, slope),
+            ];
+            let f = |t: f64| {
+                kinks
+                    .iter()
+                    .map(|&(tk, s)| if t > tk { s * (t - tk) } else { 0.0 })
+                    .sum::<f64>()
+            };
+            let mut b = Blamp::new(rate);
+            let mut delay = vec![0.0; Blep::LATENCY + 1];
+            let mut sum = 0.0;
+            for n in 0..200 {
+                let (t0, t1) = (n as f64 * h, (n + 1) as f64 * h);
+                for &(tk, s) in &kinks {
+                    if tk > t0 && tk <= t1 {
+                        b.kink(s, (tk - t0) / h);
+                    }
+                }
+                let len = delay.len();
+                delay[n % len] = f(t1);
+                let out = delay[(n + 1) % len] + b.take();
+                sum += out * h;
+            }
+            let err = (sum - exact) / exact;
+            assert!(err.abs() < 1e-4, "phase {phase}: area off by {err:e}");
+        }
+    }
+}

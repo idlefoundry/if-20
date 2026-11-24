@@ -1,0 +1,338 @@
+//! A VCO's exponential converter (VCO 1: the range ladder, IC3 with its null, the matched pair Q6,
+//! D5, R28, VR1's pitch trim and the small reference; VCO 2 the same with IC7, Q7 and PITCH's R55)
+//! with its cascode (Q5 or Q8 and R15 or R59), solved at DC as the lab's netlist has it: the
+//! current the cascode draws from the ramp at given CV, `exp_control` and ramp voltages.
+//!
+//! The network is the section's parts reached from the converter's sum node without crossing a
+//! rail, ground, the CV input, `exp_control` or the ramp (held). Devices, terminal resistances,
+//! junction limiting and the op-amps' DC macromodels as `vco_prep::Net` evaluates them.
+
+use super::vco_prep::Net;
+use ms20_circuit::{
+    Panel, Trims,
+    circuit::{self, Build},
+    part::{Kind, Part, Section},
+};
+
+/// The converter's parts: those reached from `{id}_sum`, not through a held node.
+pub fn parts(
+    section: Section,
+    panel: &Panel,
+    trims: &Trims,
+    build: Build,
+) -> Result<Vec<Part>, String> {
+    let id = match section {
+        Section::Vco1 | Section::Vco2 => section.id(),
+        _ => return Err("a converter is VCO 1's or VCO 2's".into()),
+    };
+    let all = circuit::section_with(section, panel, trims, build)?;
+    let held: Vec<String> = ["0", "vp", "vn", "raw", "exp_control"]
+        .iter()
+        .map(|s| s.to_string())
+        .chain([format!("{id}_cv"), format!("{id}_ramp")])
+        .collect();
+    let mut seen = vec![format!("{id}_sum")];
+    let mut chosen = vec![false; all.len()];
+    loop {
+        let mut grew = false;
+        for (k, p) in all.iter().enumerate() {
+            if chosen[k] || matches!(p.kind, Kind::Boundary { .. }) {
+                continue;
+            }
+            if p.nodes.iter().any(|n| seen.contains(n)) {
+                chosen[k] = true;
+                grew = true;
+                for n in &p.nodes {
+                    if !held.contains(n) && !seen.contains(n) {
+                        seen.push(n.clone());
+                    }
+                }
+            }
+        }
+        if !grew {
+            break;
+        }
+    }
+    Ok(all
+        .into_iter()
+        .zip(chosen)
+        .filter_map(|(p, c)| c.then_some(p))
+        .collect())
+}
+
+/// The converter at one panel and trims.
+#[derive(Debug, Clone)]
+pub struct Converter {
+    net: Net,
+    cv: usize,
+    exp: usize,
+    ramp: usize,
+    drain: usize,
+    drain_r: f64,
+    last: Vec<f64>,
+}
+
+impl Converter {
+    pub fn new(
+        section: Section,
+        panel: &Panel,
+        trims: &Trims,
+        build: Build,
+    ) -> Result<Self, String> {
+        let parts = parts(section, panel, trims, build)?;
+        let id = section.id();
+        let drain_r = parts
+            .iter()
+            .find(|p| {
+                matches!(p.kind, Kind::R(_))
+                    && p.nodes.contains(&format!("{id}_ramp"))
+                    && p.nodes.contains(&format!("{id}_sink_drain"))
+            })
+            .and_then(|p| match p.kind {
+                Kind::R(r) => Some(r),
+                _ => None,
+            })
+            .ok_or("missing the cascode's drain resistor")?;
+        let mut net = Net::of_parts(section, &parts)?;
+        let idx = |name: &str| {
+            net.index(name)
+                .ok_or_else(|| format!("missing node {name}"))
+        };
+        let (cv, exp, ramp, drain) = (
+            idx(&format!("{id}_cv"))?,
+            idx("exp_control")?,
+            idx(&format!("{id}_ramp"))?,
+            idx(&format!("{id}_sink_drain"))?,
+        );
+        for (name, v) in [
+            (format!("{id}_cv"), 0.0),
+            ("exp_control".into(), 0.0),
+            (format!("{id}_ramp"), 10.5),
+        ] {
+            net.fix(&name, v)?;
+        }
+        let last = vec![f64::NAN; net.nodes()];
+        Ok(Self {
+            net,
+            cv,
+            exp,
+            ramp,
+            drain,
+            drain_r,
+            last,
+        })
+    }
+
+    /// The current the cascode draws from the ramp, A, at the CV, `exp_control` and ramp
+    /// voltages; the last solution is the next start.
+    pub fn current(&mut self, cv: f64, exp: f64, ramp: f64) -> Result<f64, String> {
+        if ![cv, exp, ramp].iter().all(|v| v.is_finite()) {
+            return Err("non-finite converter input".into());
+        }
+        let mut net = self.net.clone();
+        for (k, v) in [(self.cv, cv), (self.exp, exp), (self.ramp, ramp)] {
+            let name = net.name(k).to_string();
+            net.fix(&name, v)?;
+        }
+        let x = net.dc(&self.last)?;
+        let i = (x[self.ramp] - x[self.drain]) / self.drain_r;
+        self.last = x;
+        Ok(i)
+    }
+
+    /// The last solution's voltage at `name`.
+    pub fn voltage(&self, name: &str) -> Option<f64> {
+        self.net.index(name).map(|k| self.last[k])
+    }
+}
+
+/// The converter's grid: the CV, V, and `exp_control` (the pair's base difference), V.
+pub const CV_GRID: (f64, f64, usize) = (0.25, 0.25, 42);
+pub const EXP_GRID: (f64, f64, usize) = (-0.28, 0.005, 113);
+
+/// The converter in real time: its current as the input current's exact linear law in the CV
+/// (the ladder into the summing node, the small reference, at the offline solve's summing-node
+/// voltage) times `exp(g)`, `g` tabulated over [`CV_GRID`] by [`EXP_GRID`] from the offline DC
+/// solve and interpolated bicubically (Catmull-Rom). PITCH and the pitch trim reach the pair's
+/// other base through a fixed divider: they enter as a shift of `exp_control` ([`Table::shift`]),
+/// so moving them rebuilds nothing.
+#[derive(Debug, Clone)]
+pub struct Table {
+    /// The linear law: (cv - v0) / r; the summing node's voltage.
+    v0: f64,
+    r: f64,
+    v_sum: f64,
+    g: Vec<f64>,
+    /// The pitch control's open-circuit voltage at the table's panel, V.
+    pitch0: f64,
+}
+
+/// The pitch control's open-circuit voltage (the pair's second base without its current): the
+/// trim's and PITCH's divider alone, solved as a linear network.
+pub fn pitch_control(
+    section: Section,
+    panel: &Panel,
+    trims: &Trims,
+    build: Build,
+) -> Result<f64, String> {
+    let id = section.id();
+    let node = format!("{id}_pitch_control");
+    let all = parts(section, panel, trims, build)?;
+    // The divider's parts: those reached from the pitch control through resistors and tracks.
+    let mut seen = vec![node.clone()];
+    let mut chosen: Vec<Part> = Vec::new();
+    loop {
+        let mut grew = false;
+        for p in &all {
+            let resistive = matches!(p.kind, Kind::R(_) | Kind::Trim { .. } | Kind::Pot { .. });
+            if resistive
+                && !chosen.iter().any(|c| c.refdes == p.refdes)
+                && p.nodes.iter().any(|n| seen.contains(n))
+            {
+                chosen.push(p.clone());
+                grew = true;
+                for n in &p.nodes {
+                    if !["0", "vp", "vn"].contains(&n.as_str()) && !seen.contains(n) {
+                        seen.push(n.clone());
+                    }
+                }
+            }
+        }
+        if !grew {
+            break;
+        }
+    }
+    let net = Net::of_parts(section, &chosen)?;
+    let x = net.dc(&[])?;
+    net.index(&node)
+        .map(|k| x[k])
+        .ok_or_else(|| format!("missing {node}"))
+}
+
+impl Table {
+    /// Builds the table at `panel`'s scale and `trims` (a few hundred DC solves, off the audio
+    /// thread).
+    pub fn new(
+        section: Section,
+        panel: &Panel,
+        trims: &Trims,
+        build: Build,
+    ) -> Result<Self, String> {
+        let mut c = Converter::new(section, panel, trims, build)?;
+        let id = section.id();
+        let ps = parts(section, panel, trims, build)?;
+        // The ladder's resistance from the CV to the sum (its range contact shorts the rest), by a
+        // DC solve of the ladder alone with the CV at 1 V and the sum at 0.
+        let (cv_node, sum_node) = (format!("{id}_cv"), format!("{id}_sum"));
+        let in_ladder =
+            |n: &String| *n == cv_node || *n == sum_node || n.starts_with(&format!("{id}_ladder"));
+        let ladder_parts: Vec<Part> = ps
+            .iter()
+            .filter(|p| {
+                matches!(p.kind, Kind::R(_) | Kind::Link(_)) && p.nodes.iter().all(in_ladder)
+            })
+            .cloned()
+            .collect();
+        let first = ladder_parts
+            .iter()
+            .find(|p| p.nodes.contains(&cv_node))
+            .ok_or("no ladder from the CV")?;
+        let (first_r, first_far) = match first.kind {
+            Kind::R(v) | Kind::Link(v) => (
+                v,
+                first
+                    .nodes
+                    .iter()
+                    .find(|n| **n != cv_node)
+                    .cloned()
+                    .ok_or("ladder")?,
+            ),
+            _ => return Err("ladder".into()),
+        };
+        let mut lnet = Net::of_parts(section, &ladder_parts)?;
+        lnet.fix(&cv_node, 1.0)?;
+        lnet.fix(&sum_node, 0.0)?;
+        let lx = lnet.dc(&[])?;
+        let far = lnet.index(&first_far).ok_or("ladder node")?;
+        let ladder = first_r / (1.0 - lx[far]);
+        // The linear law's zero: the summing node's voltage, less what the small reference adds
+        // and the op-amp's input bias takes, through the ladder.
+        c.current(4.0, 0.0, 10.5)?;
+        let v_sum = c.voltage(&sum_node).ok_or("missing sum")?;
+        let reference = format!("{id}_small_reference");
+        let v_ref = c.voltage(&reference).ok_or("missing the small reference")?;
+        let r_ref = ps
+            .iter()
+            .find_map(|p| match p.kind {
+                Kind::R(v) if p.nodes.contains(&reference) && p.nodes.contains(&sum_node) => {
+                    Some(v)
+                }
+                _ => None,
+            })
+            .ok_or("missing the small reference's resistor")?;
+        let ib = ms20_circuit::devices::TL081_NULL.opamp.ib;
+        let v0 = v_sum - ladder * ((v_ref - v_sum) / r_ref - ib);
+        let mut g = vec![0.0; CV_GRID.2 * EXP_GRID.2];
+        for j in 0..EXP_GRID.2 {
+            let exp = EXP_GRID.0 + j as f64 * EXP_GRID.1;
+            for k in 0..CV_GRID.2 {
+                let cv = CV_GRID.0 + k as f64 * CV_GRID.1;
+                let i = c.current(cv, exp, 10.5)?;
+                let lin = (cv - v0) / ladder;
+                if !(i > 0.0 && lin > 0.0) {
+                    return Err(format!("no converter current at {cv} V, {exp} V"));
+                }
+                g[j * CV_GRID.2 + k] = libm::log(i / lin);
+            }
+        }
+        Ok(Self {
+            v0,
+            r: ladder,
+            v_sum,
+            g,
+            pitch0: pitch_control(section, panel, trims, build)?,
+        })
+    }
+
+    /// The ladder's load on the CV, `(cv - v_sum) / r`: (v_sum, r).
+    pub fn ladder(&self) -> (f64, f64) {
+        (self.v_sum, self.r)
+    }
+
+    /// The converter's input current (its first transistor's collector current) at `cv`, A.
+    pub fn input(&self, cv: f64) -> f64 {
+        (cv.max(CV_GRID.0) - self.v0) / self.r
+    }
+
+    /// The `exp_control` shift that PITCH and the trims at `panel` make against the table's.
+    pub fn shift(
+        &self,
+        section: Section,
+        panel: &Panel,
+        trims: &Trims,
+        build: Build,
+    ) -> Result<f64, String> {
+        Ok(self.pitch0 - pitch_control(section, panel, trims, build)?)
+    }
+
+    /// The current, A, at `cv` and an effective `exp` (`exp_control` plus [`Table::shift`]);
+    /// held at the grid's edges.
+    pub fn current(&self, cv: f64, exp: f64) -> f64 {
+        let fx = ((cv - CV_GRID.0) / CV_GRID.1).clamp(0.0, (CV_GRID.2 - 1) as f64);
+        let fy = ((exp - EXP_GRID.0) / EXP_GRID.1).clamp(0.0, (EXP_GRID.2 - 1) as f64);
+        let (kx, ky) = (
+            (fx as usize).min(CV_GRID.2 - 2),
+            (fy as usize).min(EXP_GRID.2 - 2),
+        );
+        let (tx, ty) = (fx - kx as f64, fy - ky as f64);
+        let at = |x: isize, y: isize| {
+            let x = (kx as isize + x).clamp(0, CV_GRID.2 as isize - 1) as usize;
+            let y = (ky as isize + y).clamp(0, EXP_GRID.2 as isize - 1) as usize;
+            self.g[y * CV_GRID.2 + x]
+        };
+        let row =
+            |y: isize| super::vco_core::catmull_rom(at(-1, y), at(0, y), at(1, y), at(2, y), tx);
+        let g = super::vco_core::catmull_rom(row(-1), row(0), row(1), row(2), ty);
+        (cv.max(CV_GRID.0) - self.v0) / self.r * libm::exp(g)
+    }
+}

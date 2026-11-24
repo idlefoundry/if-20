@@ -2,13 +2,25 @@
 //! is recorded in `docs/decisions.md` (the REV 1 filters, D109; EG2, D111).
 
 pub mod eg2;
+
 pub mod eg2_events;
 pub mod eg2_hybrid;
 pub mod eg2_logic;
 pub mod exp;
 pub mod expm;
 pub mod filter;
+pub mod keyboard;
+pub mod keyboard_deck;
 pub mod lin;
+pub mod pitch;
 pub mod pw;
 pub mod rev1;
+pub mod rt_net;
+pub mod shapers;
+pub mod total;
+pub mod trigger;
 pub mod up;
+pub mod vco_core;
+pub mod vco_expo;
+pub mod vco_prep;
+pub mod vco_reset;

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>VCO 1's core with its reset as an event · Listening room</title>
+<style>
+body{font:17px/1.6 system-ui,sans-serif;color:#f1eee6;background:#141817;max-width:760px;margin:48px auto;padding:0 24px}a{color:#b3ddc1}h1{line-height:1.15}.notice{border-left:3px solid #c9a668;padding-left:18px;color:#eadab7}article{margin:28px 0;padding:20px;border:1px solid #3d4943;border-radius:12px}audio{width:100%}.small{font-size:.86rem;color:#b3bdb7}
+</style>
+</head>
+<body>
+<p><a href="index.html">Back to the listening room</a></p>
+<h1>VCO 1's core with its reset as an event, beside ngspice</h1>
+<p class="notice">An isolated block, not the oscillator's output: the ramp node of the reset network (Q2, Q3, Q4, D4, R16, R17, C2 and the declared ESR) with an ideal current drawn from it. The buffer, the AC-coupled saw output, the converter and the keyboard are not in either. The real-time core has no oversampling; its reset's timing and end state come from a map prepared offline from the same devices.</p>
+<p>Each note's current is the one at which the core plays the keyboard's C at that scale. ngspice's steady period is made into two seconds of sound by its exact Fourier series below 20 kHz; the model is its own 48 kHz output.</p>
+<article>
+<h2>C-1 at 8' (130.8 Hz)</h2>
+<p>Model</p><audio controls preload="metadata" src="rt-vco-hi-2/c1-8ft-model.wav"></audio>
+<p>ngspice 47</p><audio controls preload="metadata" src="rt-vco-hi-2/c1-8ft-ngspice.wav"></audio>
+<p class="small">Pitch -0.0077 cent from ngspice; harmonics 1 to 20 within 0.0005 dB.</p>
+</article>
+<article>
+<h2>C-4 at 8' (1046.5 Hz)</h2>
+<p>Model</p><audio controls preload="metadata" src="rt-vco-hi-2/c4-8ft-model.wav"></audio>
+<p>ngspice 47</p><audio controls preload="metadata" src="rt-vco-hi-2/c4-8ft-ngspice.wav"></audio>
+<p class="small">Pitch -0.0013 cent from ngspice; harmonics 1 to 19 within 0.016 dB.</p>
+</article>
+<article>
+<h2>C-4 at 4' (2093.0 Hz)</h2>
+<p>Model</p><audio controls preload="metadata" src="rt-vco-hi-2/c4-4ft-model.wav"></audio>
+<p>ngspice 47</p><audio controls preload="metadata" src="rt-vco-hi-2/c4-4ft-ngspice.wav"></audio>
+<p class="small">Pitch +0.0030 cent from ngspice; harmonics 1 to 9 (below 20 kHz) within 0.015 dB.</p>
+</article>
+<h2>The pitch path from its CV (added 9 November)</h2>
+<p class="notice">Each VCO's ramp from an ideal CV at the keyboard's C (its KBD CV OUT reading) through the real-time converter and the core with its buffer and cascode, beside ngspice's whole VCO section (converter, core and shapers) at the same CV, measured after 0.55 s when the saw output's coupling has settled. Still the ramp node, not the saw output.</p>
+<article>
+<h2>VCO 1 at 8', C-1</h2>
+<p>Model</p><audio controls preload="metadata" src="rt-vco-hi-2/path-vco1-8ft-c1-model.wav"></audio>
+<p>ngspice 47</p><audio controls preload="metadata" src="rt-vco-hi-2/path-vco1-8ft-c1-ngspice.wav"></audio>
+<p class="small">Model +0.015 cent from ngspice.</p>
+</article>
+<article>
+<h2>VCO 1 at 32', C-3</h2>
+<p>Model</p><audio controls preload="metadata" src="rt-vco-hi-2/path-vco1-32ft-c3-model.wav"></audio>
+<p>ngspice 47</p><audio controls preload="metadata" src="rt-vco-hi-2/path-vco1-32ft-c3-ngspice.wav"></audio>
+<p class="small">Model +0.015 cent from ngspice.</p>
+</article>
+<article>
+<h2>VCO 2 at 4', C-3</h2>
+<p>Model</p><audio controls preload="metadata" src="rt-vco-hi-2/path-vco2-4ft-c3-model.wav"></audio>
+<p>ngspice 47</p><audio controls preload="metadata" src="rt-vco-hi-2/path-vco2-4ft-c3-ngspice.wav"></audio>
+<p class="small">Model -0.005 cent from ngspice (VCO 2 now with its buffer's real load, C12, R61 and the comparator's input; it was +0.032 without).</p>
+</article>
+<h2>A legato line (added 9 November)</h2>
+<p class="notice">Not ngspice audio, and the real-time path's portamento is not finished. Both are VCO 1's ramp through the same real-time converter and core (still the ramp node, not the saw output). The first takes its CV from the whole keyboard section solved offline at device level; on this line that CV is within 0.06 mV of ngspice's once the start has decayed, and its hold logic releases within 5 microseconds of ngspice's. The second is the real-time path's own portamento: one first-order step towards each key, with no hold logic. The difference you hear is the hold logic and the glide's shape.</p>
+<p>Portamento 0.3, from rest: C-2 (key 12), legato up to E, G and C-3, down to C-2, released, C-4 (key 36) from rest, legato down three octaves to C-1, then C#-2 and D-2 two milliseconds apart.</p>
+<article>
+<h2>The legato line</h2>
+<p>Keyboard at device level (validated against ngspice)</p><audio controls preload="metadata" src="rt-vco-hi-2/legato-device.wav"></audio>
+<p>Real-time path, first-order portamento</p><audio controls preload="metadata" src="rt-vco-hi-2/legato-model.wav"></audio>
+<p class="small">Each legato change: the circuit holds J23 off for 5 to 8 ms before gliding, so it is halfway 72 to 84 ms after the key where the model is at 65 to 75 ms. After the three-octave fall the circuit holds for 139 ms: halfway after 187 ms against the model's 84 ms, up to 924 cents apart. On release both hold the pitch. Made on omarchy; <a href="rt-vco-hi-2/record-legato.json">the record</a>.</p>
+</article>
+<h2>The waveshapers (added 9 November)</h2>
+<p class="notice">Each output as the circuit makes it from its core: the saw through the buffer and its AC coupling, VCO 1's diode triangle shaper, the pulse comparators, beside ngspice's whole VCO section from an ideal CV, both after 1 s (the coupling settled). The real-time shapers are not yet within their cost: they are a fidelity candidate. ngspice ran on the Windows machine; the model on omarchy.</p>
+<article>
+<h2>VCO 1 saw, C-3 at 8'</h2>
+<p>Model</p><audio controls preload="metadata" src="rt-vco-hi-2/shaper-vco1-c3-saw-model.wav"></audio>
+<p>ngspice 47</p><audio controls preload="metadata" src="rt-vco-hi-2/shaper-vco1-c3-saw-ngspice.wav"></audio>
+<p class="small">Harmonics 1 to 20 within 0.0055 dB of ngspice.</p>
+</article>
+<article>
+<h2>VCO 1 triangle, C-3 at 8'</h2>
+<p>Model</p><audio controls preload="metadata" src="rt-vco-hi-2/shaper-vco1-c3-triangle-model.wav"></audio>
+<p>ngspice 47</p><audio controls preload="metadata" src="rt-vco-hi-2/shaper-vco1-c3-triangle-ngspice.wav"></audio>
+<p class="small">Harmonics within 1.18 dB of ngspice (its small high harmonics; the brief asks 0.05 dB): not yet within the brief.</p>
+</article>
+<article>
+<h2>VCO 1 triangle, C-1 at 32'</h2>
+<p>Model</p><audio controls preload="metadata" src="rt-vco-hi-2/shaper-vco1-c1-triangle-model.wav"></audio>
+<p>ngspice 47</p><audio controls preload="metadata" src="rt-vco-hi-2/shaper-vco1-c1-triangle-ngspice.wav"></audio>
+<p class="small">Harmonics 1 to 20 within 0.049 dB of ngspice.</p>
+</article>
+<article>
+<h2>VCO 1 pulse (PW 0), C-3 at 8'</h2>
+<p>Model</p><audio controls preload="metadata" src="rt-vco-hi-2/shaper-vco1-c3-pulse-model.wav"></audio>
+<p>ngspice 47</p><audio controls preload="metadata" src="rt-vco-hi-2/shaper-vco1-c3-pulse-ngspice.wav"></audio>
+<p class="small">Harmonics within 0.17 dB of ngspice: not yet within the brief's 0.05 dB.</p>
+</article>
+<article>
+<h2>VCO 2 pulse (narrow), C-3 at 8'</h2>
+<p>Model</p><audio controls preload="metadata" src="rt-vco-hi-2/shaper-vco2-c3-pulse-model.wav"></audio>
+<p>ngspice 47</p><audio controls preload="metadata" src="rt-vco-hi-2/shaper-vco2-c3-pulse-ngspice.wav"></audio>
+<p class="small">Harmonics within 0.19 dB of ngspice: not yet within the brief's 0.05 dB.</p>
+</article>
+<p class="small">Each pair (both parts) shares one gain; DC removed; 10 ms end fades. Both made on omarchy (ngspice 47 at RELTOL 1e-6, CHGTOL 1e-18, TRTOL 1). <a href="rt-vco-hi-2/record.json">Sources, processing and SHA-256 records</a> (<a href="rt-vco-hi-2/record-path.json">the pitch path's</a>, <a href="rt-vco-hi-2/record-legato.json">the legato line's</a>, <a href="rt-vco-hi-2/record-shapers.json">the shapers'</a>). 8 and 9 November 2026.</p>
+</body>
+</html>

@@ -1,0 +1,16 @@
+   32.703 Hz, 1.209383e-6 A: ngspice 3.0577935080e-2 s; core by resets -0.00659 cents, by output -0.00659 cents; offline bottom -2.49e-5 V, top -2.63e-6 V, rise +2.20e-10 s (1.2706 us)
+   65.406 Hz, 2.422945e-6 A: ngspice 1.5288965950e-2 s; core by resets -0.00677 cents, by output -0.00677 cents; offline bottom -2.73e-5 V, top -2.86e-6 V, rise +2.03e-10 s (1.2713 us)
+  130.813 Hz, 4.851190e-6 A: ngspice 7.6444794963e-3 s; core by resets -0.00756 cents, by output -0.00756 cents; offline bottom -2.91e-5 V, top -2.72e-6 V, rise +1.89e-10 s (1.2716 us)
+  261.626 Hz, 9.709974e-6 A: ngspice 3.8222395105e-3 s; core by resets -0.00766 cents, by output -0.00766 cents; offline bottom -2.86e-5 V, top -1.05e-6 V, rise +1.68e-10 s (1.2720 us)
+  523.251 Hz, 1.943550e-5 A: ngspice 1.9111215077e-3 s; core by resets -0.00608 cents, by output -0.00608 cents; offline bottom -2.31e-5 V, top -1.16e-6 V, rise +1.78e-10 s (1.2726 us)
+ 1046.502 Hz, 3.891781e-5 A: ngspice 9.5556336892e-4 s; core by resets -0.00134 cents, by output -0.00129 cents; offline bottom -8.64e-6 V, top -2.79e-6 V, rise +1.91e-10 s (1.2739 us)
+ 2093.005 Hz, 7.800869e-5 A: ngspice 4.7778297641e-4 s; core by resets +0.00334 cents, by output +0.00360 cents; offline bottom +6.40e-6 V, top -2.74e-6 V, rise +1.79e-10 s (1.2765 us)
+vco1 at Core: worst [0.007664810589448765, 0.007664810589448765, 2.91490585446752e-5, 2.8604447077640316e-6]
+   65.406 Hz, 1.177317e-6 A: ngspice 1.5288980678e-2 s; core by resets -0.00510 cents, by output -0.00510 cents; offline bottom -2.75e-5 V, top -9.64e-6 V, rise +7.12e-11 s (0.6149 us)
+  130.813 Hz, 2.357050e-6 A: ngspice 7.6444865882e-3 s; core by resets -0.00595 cents, by output -0.00595 cents; offline bottom -2.93e-5 V, top -9.69e-6 V, rise +6.99e-11 s (0.6152 us)
+  261.626 Hz, 4.717148e-6 A: ngspice 3.8222427950e-3 s; core by resets -0.00618 cents, by output -0.00618 cents; offline bottom -2.87e-5 V, top -7.92e-6 V, rise +7.36e-11 s (0.6154 us)
+  523.251 Hz, 9.439249e-6 A: ngspice 1.9111230620e-3 s; core by resets -0.00467 cents, by output -0.00467 cents; offline bottom -2.32e-5 V, top -6.32e-6 V, rise +7.68e-11 s (0.6157 us)
+ 1046.502 Hz, 1.889070e-5 A: ngspice 9.5556385298e-4 s; core by resets -0.00046 cents, by output -0.00031 cents; offline bottom -8.64e-6 V, top -6.15e-6 V, rise +9.33e-11 s (0.6160 us)
+ 2093.005 Hz, 3.782242e-5 A: ngspice 4.7778317085e-4 s; core by resets +0.00405 cents, by output +0.00431 cents; offline bottom +6.41e-6 V, top -6.40e-6 V, rise +9.91e-11 s (0.6166 us)
+ 4186.009 Hz, 7.580241e-5 A: ngspice 2.3889197850e-4 s; core by resets +0.00690 cents, by output +0.00658 cents; offline bottom +1.33e-5 V, top -9.58e-6 V, rise +1.01e-10 s (0.6178 us)
+vco2 at Core: worst [0.006895034755351205, 0.006581456106584895, 2.925358247729548e-5, 9.694119025738246e-6]

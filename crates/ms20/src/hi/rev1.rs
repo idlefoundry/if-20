@@ -905,6 +905,20 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
         self
     }
 
+    /// Initialise a newly prepared block at rest, without extrapolating its first guess
+    /// from zero. Device charge histories must be initialised by the caller as well.
+    pub fn initialise_at_rest(&mut self, history: [f64; S], controls: [f64; P]) {
+        self.h = history;
+        self.h_prev = history;
+        self.p1 = controls;
+        self.p2 = controls;
+        self.p3 = controls;
+        self.guess = 0;
+        self.have_lu = false;
+        self.count = 0;
+        self.crossings = [f64::NAN; 2];
+    }
+
     /// The guess one oscillation period back: the period from the last control's last two
     /// rising crossings of its mean, steady within 5 %, between 3 and 28 steps; the solutions'
     /// history interpolated there by the cubic through four steps.

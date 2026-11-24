@@ -1,0 +1,97 @@
+{
+  "kind": "The waveshapers from an ideal CV beside ngspice 47's whole VCO section settled from 1 s; a listening derivative",
+  "processing": "NGSPICE_DIR holds the settled references (wrdata, docs/realtime/rt-vco-hi-2/shapers/*.cir, run on the\nWindows machine). ngspice's last whole period is made periodic by its exact Fourier series below\n20 kHz, two seconds; the model is shaper_render's 48 kHz output for two seconds after 1 s. DC\nremoved, one gain a pair for a -3 dBFS peak, 10 ms end fades, 16-bit 48 kHz WAVs.",
+  "model_commit": "a74cfe7",
+  "model_machine": "omarchy",
+  "ngspice_machine": "Windows (C:\\Spice64)",
+  "ngspice": "ngspice-47",
+  "sample_rate_hz": 48000,
+  "bits": 16,
+  "cases": [
+    {
+      "case": "shaper-vco1-c3-saw",
+      "waveform": "saw",
+      "section": "vco1",
+      "sections": 2,
+      "cv_v": 4.191404469946773,
+      "ngspice_period_s": 0.0019100902683174042,
+      "ngspice_harmonics": 38,
+      "model": {
+        "file": "shaper-vco1-c3-saw-model.wav",
+        "sha256": "be64b66748830cd2e662731a622092fd2b7dccfde7fef50ac392f712d8bedc1c"
+      },
+      "ngspice": {
+        "file": "shaper-vco1-c3-saw-ngspice.wav",
+        "sha256": "99293895528e641b0b1295d23a45bcc3e76502f12b31dfddf3d54ac0d867c767"
+      }
+    },
+    {
+      "case": "shaper-vco1-c3-triangle",
+      "waveform": "triangle",
+      "section": "vco1",
+      "sections": 2,
+      "cv_v": 4.191404469946773,
+      "ngspice_period_s": 0.0019100902683174042,
+      "ngspice_harmonics": 38,
+      "model": {
+        "file": "shaper-vco1-c3-triangle-model.wav",
+        "sha256": "ec5d17f55f8ff10ee958d14cc35be2a9b1175cce21985240edb3aff5bc670300"
+      },
+      "ngspice": {
+        "file": "shaper-vco1-c3-triangle-ngspice.wav",
+        "sha256": "caef6dcc3f04372f8a598b420f47ccca576eb45b8f1ef4ca76e619d312e82a9d"
+      }
+    },
+    {
+      "case": "shaper-vco1-c3-pulse",
+      "waveform": "pulse",
+      "section": "vco1",
+      "sections": 2,
+      "cv_v": 4.191404469946773,
+      "ngspice_period_s": 0.0019100902683174042,
+      "ngspice_harmonics": 38,
+      "model": {
+        "file": "shaper-vco1-c3-pulse-model.wav",
+        "sha256": "24fa95b5152aff361f6eb78f3d91feb845c4f631d3d4d11eefa078e79e1d7da1"
+      },
+      "ngspice": {
+        "file": "shaper-vco1-c3-pulse-ngspice.wav",
+        "sha256": "0f836d41681530279757eac42eac82d2007f5d3ce0c8fea56e4f8a0e1c0f928b"
+      }
+    },
+    {
+      "case": "shaper-vco1-c1-triangle",
+      "waveform": "triangle",
+      "section": "vco1",
+      "sections": 8,
+      "cv_v": 1.046053959761812,
+      "ngspice_period_s": 0.03041621129221631,
+      "ngspice_harmonics": 608,
+      "model": {
+        "file": "shaper-vco1-c1-triangle-model.wav",
+        "sha256": "ab98ab9ae50cb0542a0c783602cfa42df3c24a9afb05f86b2185948670ae6993"
+      },
+      "ngspice": {
+        "file": "shaper-vco1-c1-triangle-ngspice.wav",
+        "sha256": "16960c3b20d40f97f24d17670e3f55dea9d5758d24d17b2d67d80715ffdffc77"
+      }
+    },
+    {
+      "case": "shaper-vco2-c3-pulse",
+      "waveform": "pulse",
+      "section": "vco2",
+      "sections": 2,
+      "cv_v": 4.191404469946773,
+      "ngspice_period_s": 0.0009563183915641008,
+      "ngspice_harmonics": 19,
+      "model": {
+        "file": "shaper-vco2-c3-pulse-model.wav",
+        "sha256": "352ba68a0c3c53e5a7c41a85ad32296eb9c40723d1129fcc99a857de733c0c9b"
+      },
+      "ngspice": {
+        "file": "shaper-vco2-c3-pulse-ngspice.wav",
+        "sha256": "b9bdb164a164cceb43598711f47d0e9caf938b4be613efedda9ff9a68bb12c7f"
+      }
+    }
+  ]
+}
