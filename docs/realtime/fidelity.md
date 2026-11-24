@@ -699,3 +699,13 @@ against ngspice directly.
 within 0.02 mV; on a legato line, the hold's releases within 0.5 to 5 us of ngspice. The real-time
 path keeps its first-order step and recorded ceilings (`portamento`): the hold logic's real-time
 form awaits the lead's decision (`docs/work/rt-vco-hi-2-report.md`, third part).
+
+## The VCO models on `REFERENCE_2026_11_23` (vco-merge, 2026-11-24)
+
+Every VCO test above runs on both reference builds (`ref23_*` on 2026-11-23, the same ceilings);
+figures, causes and evidence in `docs/work/reference-2026-11-23-vco-merge-report.md`, section 4. On
+2026-11-23 every figure is within its 2026-11-06 ceiling except two bounded shortfalls: MASTER TUNE and
+PITCH 0.0060 cent (ceiling 0.007; R55 at 36 kohm doubles PITCH's shift, and PITCH enters as a shift of
+`exp_control`), and VCO 2's narrow pulse 1.97 dB at C-1 and 0.50 dB at C-3 (ceilings 2.1 and 0.55; R69
+at 19.8 kohm moves its spectral null). VCO 1 with 1 section at C-4 is left out on 2026-11-23: ngspice on
+omarchy stops that section at 22.05 ms ("timestep too small" at Q5).

@@ -833,3 +833,29 @@ Without the shapers the path is within D114's 0.6 us at every case (its wall-clo
 to 5 ms, were other processes preempting it: their CPU time was at most 82 us). With the shapers
 it is not: 0.57 to 1.64 us a sample. Every worst block is at most 13 % of the 5.333 ms period (the
 brief's limit 34 %).
+
+### The pitch path on both reference builds (vco-merge, 2026-11-24)
+
+After the merge into the reference-build line, the VCO models take a `Calibration`; their per-sample
+code is unchanged and the 2026-11-06 render bit-identical
+(`docs/work/reference-2026-11-23-vco-merge-report.md`). `scripts/realtime/bench_pitch.sh` with
+`MS20_CALIBRATION`, under the exclusive timing lock, 08:22 to 08:24 at load 25 to 28 (other projects'
+processes that take no lock), three 2.1 s runs a case, no allocations in any timed block
+(`docs/work/reference-2026-11-23-vco-merge-evidence/cost/`). Mean a sample (wall), and the worst block's
+CPU time:
+
+| Case | 2026-11-06 | Worst, CPU | 2026-11-23 | Worst, CPU |
+|---|---|---|---|---|
+| The path, held C-3 | 0.044 to 0.046 us | 29 us | 0.041 to 0.046 us | 25 us |
+| The path, top C at 4' | 0.083 to 0.089 us | 110 us | 0.067 to 0.074 us | 113 us |
+| The path, legato line with portamento | 0.31 to 0.35 us | 87 us | 0.31 to 0.33 us | 90 us |
+| With both VCOs' shapers, held C-3 | 0.67 to 0.73 us | 187 us | 0.65 to 0.72 us | 181 us |
+| With shapers, top C at 4' | 1.70 to 1.78 us | 482 us | 1.83 to 1.94 us | 534 us |
+| With shapers, legato line | 0.82 to 0.89 us | 267 us | 0.90 to 0.93 us | 288 us |
+
+2026-11-06's figures with the shapers sit 6 to 17 % above the locked table's (commit 47192a4), at a load five times
+higher, on the same code. 2026-11-23 costs the same without the shapers and about 5 to 8 % more with
+them at the top C and on the legato line. With the shapers the path stays over D114's 0.6 us on both
+builds, as recorded; every worst block's CPU time is within 10 % of the 5.333 ms period (wall-clock
+worst blocks to 2.5 ms were preemption at that load). The core bench was not re-run: both builds'
+cores are the same parts.

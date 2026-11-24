@@ -1,0 +1,1 @@
+3fec65e The VCO HI models against ngspice on 2026-11-23: two bounded shortfalls, one omarchy reference left out, and a check that each model reads its build's parts
