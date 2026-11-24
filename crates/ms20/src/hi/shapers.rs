@@ -27,6 +27,11 @@
 //! the band-limiting's latency to stay aligned with the saw. Left out: IC2.b's slew at the rectifier's
 //! kink, the JFETs' charges at the buffer, and a PW change while running (the reference is solved
 //! when the shapers are built).
+//!
+//! For the voice: [`Shapers::set_saw_load`] adds the mixer's load to the saw node (its LEVEL pot
+//! when the saw is selected, `hi::mixer::Mixer::source_loads`), and [`Shapers::watch`] records
+//! the instants within each sample at which the comparator's output crosses up to two levels
+//! (the ring modulator's thresholds), from the same closed form that moves it.
 
 use super::pw;
 use super::rt_net::RtNet;
@@ -109,6 +114,47 @@ pub struct Shapers {
     below: f64,
     above: f64,
     pub newton_caps: u64,
+    /// The mixer's load on the saw node, S (0 unless the saw is selected).
+    saw_load: f64,
+    /// The comparator output's levels watched (NaN: none), and this sample's crossings of them.
+    watch: [f64; 2],
+    crossings: Crossings,
+}
+
+/// The instants within one sample at which the comparator's output crossed a watched level, in
+/// time order: each as (the share of the sample from its start, the level's index, rising), on
+/// the undelayed time base (the outputs are a band-limiting latency later).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Crossings {
+    pub count: usize,
+    pub at: [f64; Crossings::CAPACITY],
+    pub level: [u8; Crossings::CAPACITY],
+    pub rising: [bool; Crossings::CAPACITY],
+    /// Crossings beyond the capacity in this sample (none expected; counted).
+    pub dropped: u64,
+}
+
+impl Crossings {
+    pub const CAPACITY: usize = 8;
+
+    fn push(&mut self, at: f64, level: usize, rising: bool) {
+        if self.count == Self::CAPACITY {
+            self.dropped += 1;
+            return;
+        }
+        // Insert in time order.
+        let mut k = self.count;
+        while k > 0 && self.at[k - 1] > at {
+            self.at[k] = self.at[k - 1];
+            self.level[k] = self.level[k - 1];
+            self.rising[k] = self.rising[k - 1];
+            k -= 1;
+        }
+        self.at[k] = at;
+        self.level[k] = level as u8;
+        self.rising[k] = rising;
+        self.count += 1;
+    }
 }
 
 fn find<'a>(parts: &'a [Part], name: &str) -> Result<&'a Part, String> {
@@ -318,6 +364,9 @@ impl Shapers {
             below: 0.0,
             above: 0.0,
             newton_caps: 0,
+            saw_load: 0.0,
+            watch: [f64::NAN; 2],
+            crossings: Crossings::default(),
         };
         s.delay = [s.x; Blep::LATENCY + 1];
         // VCO 1's triangle: its kink where the table bends most within a volt of zero, and its
@@ -455,17 +504,63 @@ impl Shapers {
         )
     }
 
-    /// The saw node's load current (leaving it) and its slope at saw voltage `v`.
+    /// The saw node's load current (leaving it) and its slope at saw voltage `v`: its own parts'
+    /// table, and the mixer's load where it is set.
     #[inline]
     fn load_at(&self, v: f64) -> (f64, f64) {
         let step = (SAW_SPAN.1 - SAW_SPAN.0) / (POINTS - 1) as f64;
         let f = ((v - SAW_SPAN.0) / step).clamp(0.0, (POINTS - 1) as f64 - 1e-9);
         let k = f as usize;
         let slope = (self.load[k + 1] - self.load[k]) / step;
-        (
-            self.load[k] + (f - k as f64) * (self.load[k + 1] - self.load[k]),
-            slope,
-        )
+        let table = self.load[k] + (f - k as f64) * (self.load[k + 1] - self.load[k]);
+        if self.saw_load == 0.0 {
+            (table, slope)
+        } else {
+            (table + self.saw_load * v, slope + self.saw_load)
+        }
+    }
+
+    /// The mixer's load on the saw node, a conductance to ground, S (its LEVEL pot through R4 for
+    /// VCO 1, straight for VCO 2, when the mixer selects the saw: `Mixer::source_loads`; 0 when
+    /// it does not). Applied from the next sample; allocates nothing.
+    pub fn set_saw_load(&mut self, siemens: f64) {
+        if siemens.is_finite() && siemens >= 0.0 {
+            self.saw_load = siemens;
+        }
+    }
+
+    /// Watches the comparator's output (its pin, before its divider) for crossings of `levels`,
+    /// V (NaN for none): [`Shapers::crossings`] lists each sample's.
+    pub fn watch(&mut self, levels: [f64; 2]) {
+        self.watch = levels;
+    }
+
+    /// The last sample's crossings of the watched levels.
+    pub fn crossings(&self) -> &Crossings {
+        &self.crossings
+    }
+
+    /// The comparator's output pin now (undelayed: at the end of the last sample, on the
+    /// crossings' time base), V.
+    pub fn comparator_output(&self) -> f64 {
+        self.x * self.k_out
+    }
+
+    /// Records a crossing of watched level `j` (in the node's units, mirrored when `sign` is -1)
+    /// at `t` s into the sample.
+    #[inline]
+    fn crossed(&mut self, t: f64, j: usize, rising_node: bool, sign: f64) {
+        let at = (t / self.h).clamp(0.0, 1.0);
+        self.crossings.push(at, j, rising_node == (sign > 0.0));
+    }
+
+    /// The watched levels in the node's units (mirrored when `sign` is -1).
+    #[inline]
+    fn targets(&self, sign: f64) -> [f64; 2] {
+        [
+            sign * self.watch[0] / self.k_out,
+            sign * self.watch[1] / self.k_out,
+        ]
     }
 
     /// The triangle's slope against the saw at `v` (the table's local difference).
@@ -645,6 +740,7 @@ impl Shapers {
     /// it) the real ramp: the falling line plus the reset's recorded rise. A reset due within
     /// `SHAPE_PRE` after the sample is predicted at the present slope.
     fn comparator(&mut self, seg: &Segment, shape: &[f64; SHAPE]) -> f64 {
+        self.crossings.count = 0;
         let (vr_switch, gain) = self.inverse(self.reference);
         let h = self.h;
         // Resets whose windows touch this sample, as times from the sample's start.
@@ -818,6 +914,13 @@ impl Shapers {
             }
             let target = if s > 0.0 { hi } else { lo };
             let tc = (target - x) / s;
+            let end = tc.min(len);
+            for (j, level) in self.targets(sign).into_iter().enumerate() {
+                let tl = (level - x) / s;
+                if tl > 0.0 && tl <= end {
+                    self.crossed(t0 + tl, j, s > 0.0, sign);
+                }
+            }
             if tc < len {
                 self.pulse_kinks.kink(-sign * s, (t0 + tc) / h);
                 return (target, 0.0);
@@ -868,6 +971,24 @@ impl Shapers {
                     None => (len, None),
                 },
             };
+            // The watched levels crossed in this piece: the same closed form, either side of
+            // the input's zero (the node falls while it is negative, rises after).
+            for (j, level) in self.targets(sign).into_iter().enumerate() {
+                if !level.is_finite() {
+                    continue;
+                }
+                let l = lncosh(b * ds) + (level - x) / k;
+                if l < 0.0 {
+                    continue;
+                }
+                let z = libm::acosh(libm::exp(l)) / b;
+                for s in [-1.0, 1.0] {
+                    let tc = (s * z - d0) / q;
+                    if tc > tau && tc <= stop {
+                        self.crossed(t0 + tc, j, s > 0.0, sign);
+                    }
+                }
+            }
             self.soft(d0, q, tau, stop, t0, sign);
             x = match target {
                 Some(level) => level,
