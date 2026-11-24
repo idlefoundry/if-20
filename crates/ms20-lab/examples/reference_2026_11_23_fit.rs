@@ -349,13 +349,15 @@ fn execute() -> Result<(), String> {
                     ("lp_out_over_open_lp_out", "lp_out", "lp_out"),
                     ("hp_out_over_open_hp_out", "hp_out", "hp_out"),
                 ] {
-                    let (hz, db) = r::resonance(&rel(n, d)?, Filter::HighPass, 1264.3)?;
+                    let (hz, db) =
+                        r::resonance_above_median(&rel(n, d)?, Filter::HighPass, 1264.3)?;
                     row.insert(label.into(), json!({"hz": hz, "db": db}));
                 }
                 out.insert(name.into(), Value::Object(row));
             }
             print(&Value::Object(out))
         }
+        ("probe-hp-peak-offset", [b]) => probe_hp_peak_offset(&ng, &root, b),
         ("probe-hold-cv", [b, f, release, after]) => {
             let (b, _) = build(b)?;
             let (release, after) = (num(release)?, num(after)?);
@@ -376,6 +378,74 @@ fn execute() -> Result<(), String> {
 }
 
 // ---------------------------------------------------------------------------------------------
+
+/// The high-pass PEAK at CUTOFF 6 and PEAK marks 0 to 8 by the build's laws, under the readings
+/// compared in the build report's part "High-pass PEAK reading", on the loaded bench:
+/// - `round1`: `hp_out` over the open take's `lp_out`, less the median from eight times the
+///   oscillation to 40 kHz (rounds 1 and 2 and the owner's answers);
+/// - `consistent`: `hp_out` over the open take's `hp_out`, re the open take (0 dB), as the analysis
+///   read every REV 1 high-pass take at CUTOFF 6 (the bench's reading now);
+/// - `main`: `lp_out` over the open take's `lp_out` re the open take, the hardware's path;
+/// - `own_median_40k`, `own_median_18k`: `hp_out` over the open `hp_out` less the median from eight
+///   times the oscillation to 40 kHz or to 18 kHz;
+/// - `open_lp_db`: the open low-pass (`lp_out` over `hp_out` in the open take) at the peak and its
+///   median over round 1's passband, the term round 1's reading left in.
+fn probe_hp_peak_offset(ng: &Ngspice, root: &Path, b: &str) -> Result<(), String> {
+    use ms20_lab::patches::{AudioLaw, Control};
+    let (bb, trims) = build(b)?;
+    let corner = if bb.filters == circuit::Filters::Klm307 {
+        ms20_lab::reference_2026_11_23_round2::SELF_HP_REV2[6]
+    } else {
+        1264.3
+    };
+    let dial = |c: Control, m: f64| c.electrical_with(m, AudioLaw::GenericTwoDecades, bb);
+    let ac = |p: &ms20_circuit::Panel| -> Result<plugin_kit_spice::Plot, String> {
+        r::run(ng, &r::filter_ac_deck(p, &trims, bb)?, r::FILTER_AC_ANALYSIS, root)
+    };
+    let open = ac(&r::filter_panel(Filter::LowPass, 1.0, 0.0))?;
+    let cutoff = dial(Control::HpCutoff, 6.0)?;
+    let open_lp = r::relative_response_at(&open, "lp_out", &open, "hp_out")?;
+    let median = |v: &[(f64, f64)], lo: f64, hi: f64| -> Result<f64, String> {
+        let mut x: Vec<f64> = v
+            .iter()
+            .filter(|p| p.0 >= lo && p.0 <= hi)
+            .map(|p| p.1)
+            .collect();
+        if x.len() < 5 {
+            return Err(format!("no passband from {lo} to {hi} Hz"));
+        }
+        x.sort_by(f64::total_cmp);
+        Ok(x[x.len() / 2])
+    };
+    let mut rows = Vec::new();
+    for m in 0..=8 {
+        let pf = dial(Control::HpPeak, m as f64)?;
+        let plot = ac(&r::filter_panel(Filter::HighPass, cutoff, pf))?;
+        let old = r::relative_response_at(&plot, "hp_out", &open, "lp_out")?;
+        let own = r::relative_response_at(&plot, "hp_out", &open, "hp_out")?;
+        let main = r::relative_response_at(&plot, "lp_out", &open, "lp_out")?;
+        let (hz_old, db_old) = r::resonance_above_median(&old, Filter::HighPass, corner)?;
+        let (hz, db) = r::resonance(&own, Filter::HighPass, corner)?;
+        let (_, db_main) = r::resonance(&main, Filter::HighPass, corner)?;
+        let at_peak = open_lp
+            .iter()
+            .min_by(|p, q| (p.0 / hz).ln().abs().total_cmp(&(q.0 / hz).ln().abs()))
+            .ok_or("empty")?
+            .1;
+        rows.push(json!({
+            "mark": m, "peak_fraction": pf,
+            "round1": {"hz": hz_old, "db": db_old},
+            "consistent": {"hz": hz, "db": db},
+            "main": db_main,
+            "own_median_40k": db - median(&own, 8.0 * corner, 40000.0)?,
+            "own_median_18k": db - median(&own, 8.0 * corner, 18000.0)?,
+            "offset_db": db - db_old,
+            "open_lp_db": {"at_peak": at_peak, "median_over_round1_passband": median(&open_lp, 8.0 * corner, 40000.0)?},
+        }));
+    }
+    print(&json!({"build": b, "cutoff_fraction": cutoff, "corner_hz": corner,
+        "machine": ms20_lab::power::machine(), "rows": rows}))
+}
 
 /// The low-pass's PEAK 10 self-oscillation at CUTOFF marks 0, 1, 2 and 6 and its PEAK 7 peak at
 /// CUTOFF 6, by the build's laws, with LP OUT open (`none`) or loaded by a VCA (`early`, `klm307`)

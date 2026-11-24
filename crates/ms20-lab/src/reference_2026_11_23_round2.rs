@@ -457,9 +457,12 @@ pub const SELF_HP_REV2: [f64; 11] = [
     14863.053,
 ];
 
-/// REV 2's peak above the passband at CUTOFF 6, 0.3 V p-p, dB at PEAK marks 0 to 7 (high-pass;
-/// it oscillates alone from 8) and 0 to 8 (low-pass; from 9).
-pub const PEAK_HP_REV2_DB: [f64; 8] = [0.01, 0.06, 1.12, 3.07, 5.31, 8.2, 11.1, 14.62];
+/// REV 2's peak at CUTOFF 6, 0.3 V p-p, dB at PEAK marks 0 to 7 (high-pass; it oscillates alone
+/// from 8) and 0 to 8 (low-pass; from 9). The high-pass is read relative to the open take, as
+/// `reference_2026_11_23::resonance` reads it (`peak.re_open_db` of `R2-SW-HP06-pkN`): the
+/// analysis read marks 0 to 5 and 7 so, and mark 6 relative to a median over 3992 to 8000 Hz
+/// standing 0.46 dB above the open take (11.10 dB re that median, 11.56 dB re open).
+pub const PEAK_HP_REV2_DB: [f64; 8] = [0.01, 0.06, 1.12, 3.07, 5.31, 8.2, 11.56, 14.62];
 pub const PEAK_LP_REV2_DB: [f64; 9] = [0.07, 0.08, 0.07, 0.94, 2.72, 4.96, 7.81, 12.06, 15.06];
 
 /// The 1/Q zero the analysis gives on the straight line through the non-oscillating marks (3 to 7

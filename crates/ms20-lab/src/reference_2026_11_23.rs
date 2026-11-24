@@ -398,18 +398,30 @@ pub fn filter_ac_deck(panel: &Panel, trims: &Trims, build: Build) -> Result<Stri
 pub const FILTER_AC_ANALYSIS: &str = "ac dec 96 10 40000";
 
 /// `filter`'s response in dB relative to the open setting's (`open`, the same bench at LP 10,
-/// HP 0, PEAK 0), as the session's analysis divides each take by its open take.
+/// HP 0, PEAK 0), each read at the filter's own output, as the session's analysis divides each take
+/// by its open take at the same output (main, after both filters). There the open low-pass is in
+/// both takes and cancels, so the high-pass is read as `hp_out` over the open take's `hp_out`
+/// (`lp_out` over `lp_out` gives the same to 0.001 dB; the build report's part "High-pass PEAK
+/// reading"). Round 1 divided `hp_out` by the open take's `lp_out`, which left the open low-pass's
+/// roll-off above 10 kHz in the high-pass's passband.
 pub fn relative_response(
     plot: &Plot,
     open: &Plot,
     filter: Filter,
 ) -> Result<Vec<(f64, f64)>, String> {
+    relative_response_at(plot, filter.output(), open, filter.output())
+}
+
+/// `plot`'s node `node` in dB relative to `open`'s node `open_node`, at each frequency.
+pub fn relative_response_at(
+    plot: &Plot,
+    node: &str,
+    open: &Plot,
+    open_node: &str,
+) -> Result<Vec<(f64, f64)>, String> {
     let f = frequency(plot)?;
-    let (h, o) = (
-        magnitude(plot, filter.output())?,
-        magnitude(open, "lp_out")?,
-    );
-    if f.len() != o.len() {
+    let (h, o) = (magnitude(plot, node)?, magnitude(open, open_node)?);
+    if f.len() != o.len() || frequency(open)? != f {
         return Err("open sweep differs".into());
     }
     Ok(f.into_iter()
@@ -418,16 +430,43 @@ pub fn relative_response(
         .collect())
 }
 
-/// The resonant peak above the passband, dB: the response's maximum over 25 Hz to 18 kHz (the
-/// takes' usable band) less the passband, the median at most an eighth of `corner` for the low-pass
-/// and at least eight times it for the high-pass (the analysis's convention; `corner` is the
-/// filter's oscillation at that CUTOFF). Returns (frequency of the maximum, peak dB re passband).
+/// The resonant peak, dB, as the session's analysis reads it: the response's maximum over 25 Hz
+/// to 18 kHz (the takes' usable band) less the passband. For the low-pass the passband is the
+/// median at most an eighth of `corner` (`corner` is the filter's oscillation at that CUTOFF). For
+/// the high-pass it is the open take itself, 0 dB: at CUTOFF 6 the analysis found no octave of
+/// passband inside its band for any REV 1 high-pass take (`passband_from`: "open (0 dB)"), so it
+/// read every one relative to the open take. Returns (frequency of the maximum, peak dB).
 pub fn resonance(rel: &[(f64, f64)], filter: Filter, corner: f64) -> Result<(f64, f64), String> {
+    match filter {
+        Filter::LowPass => resonance_above_median(rel, filter, corner),
+        Filter::HighPass => {
+            let top = band_maximum(rel)?;
+            Ok((top.0, top.1))
+        }
+    }
+}
+
+fn band_maximum(rel: &[(f64, f64)]) -> Result<(f64, f64), String> {
     let top = rel
         .iter()
         .filter(|(f, _)| (25.0..=18000.0).contains(f))
         .max_by(|a, b| a.1.total_cmp(&b.1))
         .ok_or("empty band")?;
+    if !top.1.is_finite() {
+        return Err("response not finite".into());
+    }
+    Ok(*top)
+}
+
+/// The peak less the median at most an eighth of `corner` (low-pass) or at least eight times it
+/// (high-pass, to the sweep's 40 kHz end): round 1's passband for both filters, kept for the
+/// low-pass and for comparing the readings.
+pub fn resonance_above_median(
+    rel: &[(f64, f64)],
+    filter: Filter,
+    corner: f64,
+) -> Result<(f64, f64), String> {
+    let top = band_maximum(rel)?;
     let mut pass: Vec<f64> = rel
         .iter()
         .filter(|(f, _)| match filter {
