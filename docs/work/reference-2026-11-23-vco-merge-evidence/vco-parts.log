@@ -1,0 +1,6 @@
+R69 20000: reference 2.501000 V, divider 2.500000 V
+R69 19800: reference 2.480124 V, divider 2.479132 V
+portamento 0: 2026-11-23 over 2026-11-06 1.227272727273
+portamento 0.5: 2026-11-23 over 2026-11-06 1.227272727273
+portamento 1: 2026-11-23 over 2026-11-06 1.227272727273
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s

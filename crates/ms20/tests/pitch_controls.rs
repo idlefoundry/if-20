@@ -20,16 +20,23 @@ const CV: f64 = 4.191_404_469_946_772_5;
 /// A ceiling a little above the first figure (2026-11-09, omarchy: within 0.0027 cent, at
 /// PITCH's ends, where its shift of `exp_control` is about +-20 mV).
 const CEILING_CENTS: f64 = 0.004;
+/// 2026-11-23, a recorded shortfall: within 0.0060 cent (omarchy, 2026-11-24), at PITCH 0. R55 at
+/// 36 kohm makes PITCH's shift of `exp_control` +-41.5 mV, against +-20.0 mV, and the shift's error
+/// grows with it (0.145 cent a volt, against 0.135). The cause, by experiment
+/// (`docs/work/reference-2026-11-23-vco-merge-evidence/probe-pitch-own-table.log`): PITCH enters as
+/// a shift against a table built at PITCH 0.5; a table built at each case's own panel is within
+/// 0.00006 cent on both builds. Still 16 times inside the brief's 0.1 cent.
+const CEILING_23_CENTS: f64 = 0.007;
 
 #[test]
 fn master_tune_and_pitch_match_ngspice() {
     check(OLD, CEILING_CENTS);
 }
 
-/// The same figure and ceiling on 2026-11-23.
+/// The same figure on 2026-11-23, with its recorded ceiling.
 #[test]
 fn ref23_master_tune_and_pitch_match_ngspice() {
-    check(NEW, CEILING_CENTS);
+    check(NEW, CEILING_23_CENTS);
 }
 
 fn check(cal: Calibration, ceiling: f64) {

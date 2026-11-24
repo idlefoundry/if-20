@@ -1,0 +1,310 @@
+   Compiling ms20 v0.1.0 (/home/idlewile/Code/ms20-circuit-w-reference-2026-11-23-build/crates/ms20)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.44s
+     Running tests/shapers.rs (/home/idlewile/.cache/ms20-vcomerge/target/debug/deps/shapers-538179db9710d024)
+
+running 2 tests
+vco2 8 sections, 1.0461 V, PW 0: saw harmonics 1 to 20 within 0.0014 dB
+vco2 8 sections, 1.0461 V, PW 0: pulse harmonics 1 to 20 within 1.8261 dB
+test ref23_shapers_match_ngspice has been running for over 60 seconds
+test shapers_match_ngspice has been running for over 60 seconds
+vco2 8 sections, 1.0461 V, PW 0: saw harmonics 1 to 20 within 0.0015 dB
+vco2 8 sections, 1.0461 V, PW 0: pulse harmonics 1 to 20 within 1.9733 dB
+
+thread '<unnamed>' (2255445) panicked at crates/ms20/tests/shapers.rs:346:29:
+vco2 pulse 1.9733183174856883 dB
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+vco1 8 sections, 1.0461 V, PW 0: saw harmonics 1 to 20 within 0.0015 dB
+vco1 8 sections, 1.0461 V, PW 0: saw harmonics 1 to 20 within 0.0015 dB
+vco1 8 sections, 1.0461 V, PW 0: triangle harmonics 1 to 20 within 0.0489 dB
+vco1 8 sections, 1.0461 V, PW 0: triangle harmonics 1 to 20 within 0.0489 dB
+vco1 8 sections, 1.0461 V, PW 0: pulse harmonics 1 to 20 within 0.1130 dB
+vco1 8 sections, 1.0461 V, PW 0: pulse harmonics 1 to 20 within 0.1143 dB
+
+thread '<unnamed>' (2255442) panicked at crates/ms20/tests/shapers.rs:287:22:
+ngspice section: "ngspice reported errors:\ndoAnalyses: TRAN:  Timestep too small; time = 0.0220538, timestep = 2.99931e-19: trouble with j2sk30ao-instance j_vco1_q5\ntran simulation(s) aborted\nError during 'write': no writable vector found.; /home/idlewile/.cache/ms20-vcomerge/target/rt-vco-hi-2/shapers/87ad9f29e95506fb0a29f827fde022baa5531aa94d7cfae1d0a03eaa88992754"
+vco1 2 sections, 4.1914 V, PW 0.5: saw harmonics 1 to 20 within 0.0055 dB
+vco1 2 sections, 4.1914 V, PW 0.5: triangle harmonics 1 to 20 within 1.1833 dB
+vco1 2 sections, 4.1914 V, PW 0.5: pulse harmonics 1 to 20 within 0.0449 dB
+
+thread 'ref23_shapers_match_ngspice' (2255434) panicked at crates/ms20/tests/shapers.rs:358:31:
+case: Any { .. }
+vco2 2 sections, 4.1914 V, PW 0: saw harmonics 1 to 19 within 0.0029 dB
+vco2 2 sections, 4.1914 V, PW 0: pulse harmonics 1 to 19 within 0.1932 dB
+vco1 2 sections, 4.1914 V, PW 0.5: saw harmonics 1 to 20 within 0.0055 dB
+vco1 2 sections, 4.1914 V, PW 0.5: triangle harmonics 1 to 20 within 1.1833 dB
+vco1 2 sections, 4.1914 V, PW 0.5: pulse harmonics 1 to 20 within 0.1551 dB
+vco2 2 sections, 4.1914 V, PW 0: saw harmonics 1 to 19 within 0.0042 dB
+vco2 2 sections, 4.1914 V, PW 0: pulse harmonics 1 to 19 within 0.5018 dB
+
+thread '<unnamed>' (2255446) panicked at crates/ms20/tests/shapers.rs:346:29:
+vco2 pulse 0.5018347163333937 dB
+vco2 1 sections, 8.3796 V, PW 0: saw harmonics 1 to 4 within 0.0034 dB
+vco2 1 sections, 8.3796 V, PW 0: pulse harmonics 1 to 4 within 0.0656 dB
+test ref23_shapers_match_ngspice ... FAILED
+vco2 1 sections, 8.3796 V, PW 0: saw harmonics 1 to 4 within 0.0034 dB
+vco2 1 sections, 8.3796 V, PW 0: pulse harmonics 1 to 4 within 0.0918 dB
+vco1 1 sections, 8.3796 V, PW 0: saw harmonics 1 to 9 within 0.0151 dB
+vco1 1 sections, 8.3796 V, PW 0: triangle harmonics 1 to 9 within 2.7547 dB
+vco1 1 sections, 8.3796 V, PW 0: pulse harmonics 1 to 9 within 0.1806 dB
+the saws within 0.0151 dB of ngspice
+test shapers_match_ngspice ... ok
+
+failures:
+
+failures:
+    ref23_shapers_match_ngspice
+
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 456.22s
+
+error: test failed, to rerun pass `-p ms20 --test shapers`
+     Running tests/vco_core.rs (/home/idlewile/.cache/ms20-vcomerge/target/debug/deps/vco_core-73f25fd6a907ae27)
+
+running 19 tests
+test the_cores_networks_are_the_same_on_both_builds ... ok
+3954.000 Hz: largest alias below 20 kHz -133.1 dB at 16368.0 Hz
+test band_limited_core_aliases_stay_below_the_ca72s ... ok
+3954.000 Hz: largest alias below 20 kHz -133.1 dB at 16368.0 Hz
+test ref23_band_limited_core_aliases_stay_below_the_ca72s ... ok
+   65.406 Hz: 1:-0.0003 2:+0.0001 3:+0.0002 4:+0.0002 5:+0.0003 6:+0.0003 7:+0.0003 8:+0.0003 9:+0.0003 10:+0.0003 11:+0.0003 12:+0.0003 13:+0.0003 14:+0.0003 15:+0.0004 16:+0.0004 17:+0.0004 18:+0.0004 19:+0.0004 20:+0.0004
+  130.813 Hz: 1:-0.0003 2:+0.0001 3:+0.0002 4:+0.0002 5:+0.0002 6:+0.0003 7:+0.0003 8:+0.0003 9:+0.0003 10:+0.0003 11:+0.0004 12:+0.0004 13:+0.0004 14:+0.0004 15:+0.0004 16:+0.0004 17:+0.0004 18:+0.0004 19:+0.0004 20:+0.0005
+  261.626 Hz: 1:-0.0003 2:+0.0000 3:+0.0002 4:+0.0002 5:+0.0003 6:+0.0003 7:+0.0003 8:+0.0003 9:+0.0003 10:+0.0004 11:+0.0004 12:+0.0004 13:+0.0004 14:+0.0004 15:+0.0005 16:+0.0005 17:+0.0006 18:+0.0006 19:+0.0006 20:+0.0006
+  523.251 Hz: 1:-0.0003 2:+0.0001 3:+0.0002 4:+0.0002 5:+0.0003 6:+0.0004 7:+0.0004 8:+0.0004 9:+0.0005 10:+0.0005 11:+0.0006 12:+0.0007 13:+0.0007 14:+0.0008 15:+0.0009 16:+0.0009 17:+0.0010 18:+0.0011 19:+0.0012 20:+0.0013
+ 1046.502 Hz: 1:-0.0003 2:+0.0001 3:+0.0002 4:+0.0004 5:+0.0004 6:+0.0006 7:+0.0007 8:+0.0008 9:+0.0010 10:+0.0012 11:+0.0014 12:+0.0016 13:+0.0019 14:+0.0021 15:+0.0024 16:+0.0027 17:+0.0030 18:+0.0033 19:+0.0036
+   32.703 Hz, 1.208294e-6 A: ngspice 3.0577937339e-2 s; core by resets -0.00646 cents, by output -0.00646 cents; offline bottom -2.49e-5 V, top -2.81e-6 V, rise +2.18e-10 s (1.2696 us)
+ 2093.005 Hz: 1:-0.0003 2:+0.0002 3:+0.0005 4:+0.0008 5:+0.0012 6:+0.0015 7:+0.0021 8:+0.0026 9:+0.0033
+ 4186.009 Hz: 1:-0.0002 2:+0.0006 3:+0.0015 4:+0.0026
+vco2 at Reset: harmonics 1 to 20 below 20 kHz within 0.0036 dB
+test vco2_core_harmonics_match_ngspice ... ok
+   65.406 Hz, 2.420759e-6 A: ngspice 1.5288963287e-2 s; core by resets -0.00707 cents, by output -0.00707 cents; offline bottom -2.73e-5 V, top -2.77e-6 V, rise +2.08e-10 s (1.2703 us)
+test ref23_vco1_core_harmonics_match_ngspice has been running for over 60 seconds
+test ref23_vco1_core_pitch_and_reset_match_ngspice_at_the_keyboards_cs has been running for over 60 seconds
+test ref23_vco1_core_with_buffer_and_cascode_harmonics_match_ngspice has been running for over 60 seconds
+test ref23_vco1_core_with_buffer_and_cascode_matches_ngspice_at_the_keyboards_cs has been running for over 60 seconds
+test ref23_vco2_core_harmonics_match_ngspice has been running for over 60 seconds
+test ref23_vco2_core_pitch_and_reset_match_ngspice_at_the_keyboards_cs has been running for over 60 seconds
+test ref23_vco2_core_with_buffer_and_cascode_harmonics_match_ngspice has been running for over 60 seconds
+test ref23_vco2_core_with_buffer_and_cascode_matches_ngspice_at_the_keyboards_cs has been running for over 60 seconds
+test vco1_core_harmonics_match_ngspice has been running for over 60 seconds
+test vco1_core_pitch_and_reset_match_ngspice_at_the_keyboards_cs has been running for over 60 seconds
+test vco1_core_with_buffer_and_cascode_harmonics_match_ngspice has been running for over 60 seconds
+test vco1_core_with_buffer_and_cascode_matches_ngspice_at_the_keyboards_cs has been running for over 60 seconds
+test vco2_core_pitch_and_reset_match_ngspice_at_the_keyboards_cs has been running for over 60 seconds
+  130.813 Hz, 4.846808e-6 A: ngspice 7.6444788507e-3 s; core by resets -0.00770 cents, by output -0.00770 cents; offline bottom -2.91e-5 V, top -1.13e-6 V, rise +1.76e-10 s (1.2707 us)
+  261.626 Hz, 9.701189e-6 A: ngspice 3.8222398878e-3 s; core by resets -0.00749 cents, by output -0.00749 cents; offline bottom -2.85e-5 V, top -9.30e-7 V, rise +1.62e-10 s (1.2710 us)
+  523.251 Hz, 1.941787e-5 A: ngspice 1.9111217368e-3 s; core by resets -0.00587 cents, by output -0.00587 cents; offline bottom -2.31e-5 V, top -2.60e-6 V, rise +1.81e-10 s (1.2717 us)
+ 1046.502 Hz, 3.888234e-5 A: ngspice 9.5556337519e-4 s; core by resets -0.00133 cents, by output -0.00128 cents; offline bottom -8.59e-6 V, top -2.83e-6 V, rise +1.66e-10 s (1.2729 us)
+ 2093.005 Hz, 7.793689e-5 A: ngspice 4.7778287159e-4 s; core by resets +0.00296 cents, by output +0.00322 cents; offline bottom +6.40e-6 V, top -1.16e-6 V, rise +2.22e-10 s (1.2754 us)
+vco1 at Reset: worst [0.007703364382505624, 0.007703364382697832, 2.9121684923971713e-5, 2.8293696736625407e-6]
+test ref23_vco1_core_pitch_and_reset_match_ngspice_at_the_keyboards_cs ... ok
+test vco2_core_with_buffer_and_cascode_harmonics_match_ngspice has been running for over 60 seconds
+   32.703 Hz: 1:-0.0002 2:-0.0001 3:-0.0000 4:+0.0000 5:+0.0000 6:+0.0000 7:+0.0000 8:+0.0000 9:+0.0001 10:+0.0001 11:+0.0001 12:+0.0001 13:+0.0001 14:+0.0001 15:+0.0001 16:+0.0001 17:+0.0001 18:+0.0001 19:+0.0001 20:+0.0001
+   65.406 Hz: 1:-0.0002 2:+0.0001 3:+0.0001 4:+0.0001 5:+0.0002 6:+0.0002 7:+0.0002 8:+0.0002 9:+0.0002 10:+0.0002 11:+0.0002 12:+0.0002 13:+0.0002 14:+0.0002 15:+0.0002 16:+0.0002 17:+0.0003 18:+0.0003 19:+0.0003 20:+0.0003
+  130.813 Hz: 1:-0.0002 2:+0.0000 3:+0.0001 4:+0.0001 5:+0.0001 6:+0.0002 7:+0.0002 8:+0.0002 9:+0.0002 10:+0.0003 11:+0.0003 12:+0.0003 13:+0.0003 14:+0.0003 15:+0.0003 16:+0.0004 17:+0.0004 18:+0.0004 19:+0.0004 20:+0.0005
+  261.626 Hz: 1:-0.0002 2:+0.0000 3:+0.0001 4:+0.0002 5:+0.0002 6:+0.0003 7:+0.0003 8:+0.0003 9:+0.0004 10:+0.0004 11:+0.0005 12:+0.0006 13:+0.0006 14:+0.0007 15:+0.0008 16:+0.0009 17:+0.0010 18:+0.0011 19:+0.0012 20:+0.0013
+  523.251 Hz: 1:-0.0002 2:+0.0001 3:+0.0002 4:+0.0003 5:+0.0004 6:+0.0006 7:+0.0007 8:+0.0009 9:+0.0011 10:+0.0012 11:+0.0015 12:+0.0017 13:+0.0020 14:+0.0023 15:+0.0026 16:+0.0029 17:+0.0033 18:+0.0037 19:+0.0041 20:+0.0045
+ 1046.502 Hz: 1:-0.0002 2:+0.0002 3:+0.0005 4:+0.0008 5:+0.0012 6:+0.0017 7:+0.0023 8:+0.0029 9:+0.0036 10:+0.0045 11:+0.0054 12:+0.0063 13:+0.0075 14:+0.0086 15:+0.0098 16:+0.0112 17:+0.0127 18:+0.0141 19:+0.0157
+ 2093.005 Hz: 1:-0.0001 2:+0.0007 3:+0.0016 4:+0.0029 5:+0.0045 6:+0.0063 7:+0.0086 8:+0.0112 9:+0.0142
+vco1 at Core: harmonics 1 to 20 below 20 kHz within 0.0157 dB
+test vco1_core_with_buffer_and_cascode_harmonics_match_ngspice ... ok
+test vco2_core_with_buffer_and_cascode_matches_ngspice_at_the_keyboards_cs has been running for over 60 seconds
+   32.703 Hz: 1:-0.0002 2:-0.0001 3:-0.0000 4:+0.0000 5:+0.0000 6:+0.0000 7:+0.0000 8:+0.0000 9:+0.0001 10:+0.0001 11:+0.0001 12:+0.0001 13:+0.0001 14:+0.0001 15:+0.0001 16:+0.0001 17:+0.0001 18:+0.0001 19:+0.0001 20:+0.0001
+   65.406 Hz: 1:-0.0002 2:+0.0001 3:+0.0001 4:+0.0001 5:+0.0002 6:+0.0002 7:+0.0002 8:+0.0002 9:+0.0002 10:+0.0002 11:+0.0002 12:+0.0002 13:+0.0002 14:+0.0002 15:+0.0002 16:+0.0002 17:+0.0003 18:+0.0003 19:+0.0003 20:+0.0003
+  130.813 Hz: 1:-0.0002 2:+0.0000 3:+0.0001 4:+0.0001 5:+0.0001 6:+0.0002 7:+0.0002 8:+0.0002 9:+0.0002 10:+0.0003 11:+0.0003 12:+0.0003 13:+0.0003 14:+0.0003 15:+0.0003 16:+0.0004 17:+0.0004 18:+0.0004 19:+0.0004 20:+0.0005
+  261.626 Hz: 1:-0.0002 2:+0.0000 3:+0.0001 4:+0.0002 5:+0.0002 6:+0.0003 7:+0.0003 8:+0.0003 9:+0.0004 10:+0.0004 11:+0.0005 12:+0.0006 13:+0.0006 14:+0.0007 15:+0.0008 16:+0.0009 17:+0.0010 18:+0.0011 19:+0.0012 20:+0.0013
+  523.251 Hz: 1:-0.0002 2:+0.0001 3:+0.0002 4:+0.0003 5:+0.0004 6:+0.0006 7:+0.0007 8:+0.0009 9:+0.0011 10:+0.0012 11:+0.0015 12:+0.0017 13:+0.0020 14:+0.0023 15:+0.0026 16:+0.0029 17:+0.0033 18:+0.0037 19:+0.0041 20:+0.0045
+ 1046.502 Hz: 1:-0.0002 2:+0.0002 3:+0.0005 4:+0.0008 5:+0.0012 6:+0.0017 7:+0.0023 8:+0.0029 9:+0.0036 10:+0.0045 11:+0.0054 12:+0.0063 13:+0.0075 14:+0.0086 15:+0.0098 16:+0.0112 17:+0.0127 18:+0.0141 19:+0.0157
+ 2093.005 Hz: 1:-0.0001 2:+0.0007 3:+0.0016 4:+0.0029 5:+0.0045 6:+0.0063 7:+0.0086 8:+0.0112 9:+0.0142
+vco1 at Core: harmonics 1 to 20 below 20 kHz within 0.0157 dB
+test ref23_vco1_core_with_buffer_and_cascode_harmonics_match_ngspice ... ok
+   32.703 Hz, 1.208294e-6 A: ngspice 3.0577937339e-2 s; core by resets -0.00646 cents, by output -0.00646 cents; offline bottom -2.49e-5 V, top -2.81e-6 V, rise +2.18e-10 s (1.2696 us)
+   65.406 Hz, 2.420759e-6 A: ngspice 1.5288963287e-2 s; core by resets -0.00707 cents, by output -0.00707 cents; offline bottom -2.73e-5 V, top -2.77e-6 V, rise +2.08e-10 s (1.2703 us)
+   32.703 Hz, 1.209383e-6 A: ngspice 3.0577935080e-2 s; core by resets -0.00659 cents, by output -0.00659 cents; offline bottom -2.49e-5 V, top -2.63e-6 V, rise +2.20e-10 s (1.2706 us)
+   32.703 Hz, 1.209383e-6 A: ngspice 3.0577935080e-2 s; core by resets -0.00659 cents, by output -0.00659 cents; offline bottom -2.49e-5 V, top -2.63e-6 V, rise +2.20e-10 s (1.2706 us)
+   65.406 Hz, 2.422945e-6 A: ngspice 1.5288965950e-2 s; core by resets -0.00677 cents, by output -0.00677 cents; offline bottom -2.73e-5 V, top -2.86e-6 V, rise +2.03e-10 s (1.2713 us)
+  130.813 Hz, 4.846808e-6 A: ngspice 7.6444788507e-3 s; core by resets -0.00770 cents, by output -0.00770 cents; offline bottom -2.91e-5 V, top -1.13e-6 V, rise +1.76e-10 s (1.2707 us)
+  261.626 Hz, 9.701189e-6 A: ngspice 3.8222398878e-3 s; core by resets -0.00749 cents, by output -0.00749 cents; offline bottom -2.85e-5 V, top -9.30e-7 V, rise +1.62e-10 s (1.2710 us)
+  130.813 Hz, 4.851190e-6 A: ngspice 7.6444794963e-3 s; core by resets -0.00756 cents, by output -0.00756 cents; offline bottom -2.91e-5 V, top -2.72e-6 V, rise +1.89e-10 s (1.2716 us)
+   65.406 Hz, 2.422945e-6 A: ngspice 1.5288965950e-2 s; core by resets -0.00677 cents, by output -0.00677 cents; offline bottom -2.73e-5 V, top -2.86e-6 V, rise +2.03e-10 s (1.2713 us)
+  523.251 Hz, 1.941787e-5 A: ngspice 1.9111217368e-3 s; core by resets -0.00587 cents, by output -0.00587 cents; offline bottom -2.31e-5 V, top -2.60e-6 V, rise +1.81e-10 s (1.2717 us)
+   65.406 Hz: 1:-0.0003 2:+0.0001 3:+0.0002 4:+0.0002 5:+0.0003 6:+0.0003 7:+0.0003 8:+0.0003 9:+0.0003 10:+0.0003 11:+0.0003 12:+0.0003 13:+0.0003 14:+0.0003 15:+0.0004 16:+0.0004 17:+0.0004 18:+0.0004 19:+0.0004 20:+0.0004
+   32.703 Hz: 1:-0.0001 2:-0.0001 3:-0.0000 4:+0.0000 5:+0.0000 6:+0.0000 7:+0.0000 8:+0.0000 9:+0.0000 10:+0.0000 11:+0.0000 12:+0.0001 13:+0.0000 14:+0.0001 15:+0.0001 16:+0.0001 17:+0.0001 18:+0.0001 19:+0.0001 20:+0.0001
+   65.406 Hz: 1:-0.0001 2:+0.0001 3:+0.0001 4:+0.0001 5:+0.0002 6:+0.0002 7:+0.0002 8:+0.0002 9:+0.0002 10:+0.0002 11:+0.0002 12:+0.0002 13:+0.0002 14:+0.0002 15:+0.0002 16:+0.0002 17:+0.0003 18:+0.0003 19:+0.0003 20:+0.0003
+  130.813 Hz: 1:-0.0003 2:+0.0001 3:+0.0002 4:+0.0002 5:+0.0002 6:+0.0003 7:+0.0003 8:+0.0003 9:+0.0003 10:+0.0003 11:+0.0004 12:+0.0004 13:+0.0004 14:+0.0004 15:+0.0004 16:+0.0004 17:+0.0004 18:+0.0004 19:+0.0004 20:+0.0005
+  130.813 Hz: 1:-0.0001 2:+0.0001 3:+0.0001 4:+0.0001 5:+0.0001 6:+0.0002 7:+0.0002 8:+0.0002 9:+0.0002 10:+0.0002 11:+0.0003 12:+0.0003 13:+0.0003 14:+0.0003 15:+0.0003 16:+0.0004 17:+0.0004 18:+0.0004 19:+0.0004 20:+0.0005
+  261.626 Hz: 1:-0.0001 2:+0.0000 3:+0.0001 4:+0.0002 5:+0.0002 6:+0.0003 7:+0.0003 8:+0.0003 9:+0.0004 10:+0.0004 11:+0.0005 12:+0.0006 13:+0.0006 14:+0.0007 15:+0.0008 16:+0.0009 17:+0.0010 18:+0.0011 19:+0.0012 20:+0.0013
+  261.626 Hz: 1:-0.0003 2:+0.0000 3:+0.0002 4:+0.0002 5:+0.0003 6:+0.0003 7:+0.0003 8:+0.0003 9:+0.0003 10:+0.0004 11:+0.0004 12:+0.0004 13:+0.0004 14:+0.0004 15:+0.0005 16:+0.0005 17:+0.0006 18:+0.0006 19:+0.0006 20:+0.0006
+  523.251 Hz: 1:-0.0001 2:+0.0001 3:+0.0002 4:+0.0003 5:+0.0004 6:+0.0005 7:+0.0007 8:+0.0008 9:+0.0010 10:+0.0012 11:+0.0015 12:+0.0017 13:+0.0020 14:+0.0023 15:+0.0026 16:+0.0029 17:+0.0033 18:+0.0037 19:+0.0040 20:+0.0045
+  523.251 Hz: 1:-0.0003 2:+0.0001 3:+0.0002 4:+0.0002 5:+0.0003 6:+0.0004 7:+0.0004 8:+0.0004 9:+0.0005 10:+0.0005 11:+0.0006 12:+0.0007 13:+0.0007 14:+0.0008 15:+0.0009 16:+0.0009 17:+0.0010 18:+0.0011 19:+0.0012 20:+0.0013
+ 1046.502 Hz: 1:-0.0003 2:+0.0001 3:+0.0002 4:+0.0004 5:+0.0004 6:+0.0006 7:+0.0007 8:+0.0008 9:+0.0010 10:+0.0012 11:+0.0014 12:+0.0016 13:+0.0019 14:+0.0021 15:+0.0024 16:+0.0027 17:+0.0030 18:+0.0033 19:+0.0036
+ 1046.502 Hz: 1:-0.0001 2:+0.0002 3:+0.0005 4:+0.0008 5:+0.0012 6:+0.0017 7:+0.0023 8:+0.0029 9:+0.0036 10:+0.0045 11:+0.0053 12:+0.0063 13:+0.0074 14:+0.0086 15:+0.0098 16:+0.0112 17:+0.0126 18:+0.0141 19:+0.0157
+ 2093.005 Hz: 1:-0.0003 2:+0.0002 3:+0.0005 4:+0.0008 5:+0.0012 6:+0.0015 7:+0.0021 8:+0.0026 9:+0.0033
+ 2093.005 Hz: 1:-0.0000 2:+0.0007 3:+0.0016 4:+0.0028 5:+0.0045 6:+0.0063 7:+0.0086 8:+0.0112 9:+0.0142
+vco1 at Reset: harmonics 1 to 20 below 20 kHz within 0.0157 dB
+test ref23_vco1_core_harmonics_match_ngspice ... ok
+ 4186.009 Hz: 1:-0.0002 2:+0.0006 3:+0.0015 4:+0.0026
+vco2 at Reset: harmonics 1 to 20 below 20 kHz within 0.0036 dB
+test ref23_vco2_core_harmonics_match_ngspice ... ok
+  130.813 Hz, 4.851190e-6 A: ngspice 7.6444794963e-3 s; core by resets -0.00756 cents, by output -0.00756 cents; offline bottom -2.91e-5 V, top -2.72e-6 V, rise +1.89e-10 s (1.2716 us)
+ 1046.502 Hz, 3.888234e-5 A: ngspice 9.5556337519e-4 s; core by resets -0.00133 cents, by output -0.00128 cents; offline bottom -8.59e-6 V, top -2.83e-6 V, rise +1.66e-10 s (1.2729 us)
+ 2093.005 Hz, 7.793689e-5 A: ngspice 4.7778287159e-4 s; core by resets +0.00296 cents, by output +0.00322 cents; offline bottom +6.40e-6 V, top -1.16e-6 V, rise +2.22e-10 s (1.2754 us)
+vco1 at Reset: worst [0.007703364382505624, 0.007703364382697832, 2.9121684923971713e-5, 2.8293696736625407e-6]
+test vco1_core_pitch_and_reset_match_ngspice_at_the_keyboards_cs ... ok
+  261.626 Hz, 9.709974e-6 A: ngspice 3.8222395105e-3 s; core by resets -0.00766 cents, by output -0.00766 cents; offline bottom -2.86e-5 V, top -1.05e-6 V, rise +1.68e-10 s (1.2720 us)
+  261.626 Hz, 9.709974e-6 A: ngspice 3.8222395105e-3 s; core by resets -0.00766 cents, by output -0.00766 cents; offline bottom -2.86e-5 V, top -1.05e-6 V, rise +1.68e-10 s (1.2720 us)
+  523.251 Hz, 1.943550e-5 A: ngspice 1.9111215077e-3 s; core by resets -0.00608 cents, by output -0.00608 cents; offline bottom -2.31e-5 V, top -1.16e-6 V, rise +1.78e-10 s (1.2726 us)
+ 1046.502 Hz, 3.891781e-5 A: ngspice 9.5556336892e-4 s; core by resets -0.00134 cents, by output -0.00129 cents; offline bottom -8.64e-6 V, top -2.79e-6 V, rise +1.91e-10 s (1.2739 us)
+  523.251 Hz, 1.943550e-5 A: ngspice 1.9111215077e-3 s; core by resets -0.00608 cents, by output -0.00608 cents; offline bottom -2.31e-5 V, top -1.16e-6 V, rise +1.78e-10 s (1.2726 us)
+ 2093.005 Hz, 7.800869e-5 A: ngspice 4.7778297641e-4 s; core by resets +0.00334 cents, by output +0.00360 cents; offline bottom +6.40e-6 V, top -2.74e-6 V, rise +1.79e-10 s (1.2765 us)
+vco1 at Core: worst [0.007664810589448765, 0.007664810589448765, 2.91490585446752e-5, 2.8604447077640316e-6]
+test ref23_vco1_core_with_buffer_and_cascode_matches_ngspice_at_the_keyboards_cs ... ok
+ 1046.502 Hz, 3.891781e-5 A: ngspice 9.5556336892e-4 s; core by resets -0.00134 cents, by output -0.00129 cents; offline bottom -8.64e-6 V, top -2.79e-6 V, rise +1.91e-10 s (1.2739 us)
+ 2093.005 Hz, 7.800869e-5 A: ngspice 4.7778297641e-4 s; core by resets +0.00334 cents, by output +0.00360 cents; offline bottom +6.40e-6 V, top -2.74e-6 V, rise +1.79e-10 s (1.2765 us)
+vco1 at Core: worst [0.007664810589448765, 0.007664810589448765, 2.91490585446752e-5, 2.8604447077640316e-6]
+test vco1_core_with_buffer_and_cascode_matches_ngspice_at_the_keyboards_cs ... ok
+   32.703 Hz: 1:-0.0001 2:-0.0001 3:-0.0000 4:+0.0000 5:+0.0000 6:+0.0000 7:+0.0000 8:+0.0000 9:+0.0000 10:+0.0000 11:+0.0000 12:+0.0001 13:+0.0000 14:+0.0001 15:+0.0001 16:+0.0001 17:+0.0001 18:+0.0001 19:+0.0001 20:+0.0001
+   65.406 Hz: 1:-0.0001 2:+0.0001 3:+0.0001 4:+0.0001 5:+0.0002 6:+0.0002 7:+0.0002 8:+0.0002 9:+0.0002 10:+0.0002 11:+0.0002 12:+0.0002 13:+0.0002 14:+0.0002 15:+0.0002 16:+0.0002 17:+0.0003 18:+0.0003 19:+0.0003 20:+0.0003
+  130.813 Hz: 1:-0.0001 2:+0.0001 3:+0.0001 4:+0.0001 5:+0.0001 6:+0.0002 7:+0.0002 8:+0.0002 9:+0.0002 10:+0.0002 11:+0.0003 12:+0.0003 13:+0.0003 14:+0.0003 15:+0.0003 16:+0.0004 17:+0.0004 18:+0.0004 19:+0.0004 20:+0.0005
+  261.626 Hz: 1:-0.0001 2:+0.0000 3:+0.0001 4:+0.0002 5:+0.0002 6:+0.0003 7:+0.0003 8:+0.0003 9:+0.0004 10:+0.0004 11:+0.0005 12:+0.0006 13:+0.0006 14:+0.0007 15:+0.0008 16:+0.0009 17:+0.0010 18:+0.0011 19:+0.0012 20:+0.0013
+  523.251 Hz: 1:-0.0001 2:+0.0001 3:+0.0002 4:+0.0003 5:+0.0004 6:+0.0005 7:+0.0007 8:+0.0008 9:+0.0010 10:+0.0012 11:+0.0015 12:+0.0017 13:+0.0020 14:+0.0023 15:+0.0026 16:+0.0029 17:+0.0033 18:+0.0037 19:+0.0040 20:+0.0045
+   65.406 Hz: 1:-0.0004 2:+0.0001 3:+0.0002 4:+0.0002 5:+0.0003 6:+0.0003 7:+0.0003 8:+0.0003 9:+0.0003 10:+0.0003 11:+0.0003 12:+0.0003 13:+0.0003 14:+0.0004 15:+0.0004 16:+0.0004 17:+0.0004 18:+0.0004 19:+0.0004 20:+0.0004
+ 1046.502 Hz: 1:-0.0001 2:+0.0002 3:+0.0005 4:+0.0008 5:+0.0012 6:+0.0017 7:+0.0023 8:+0.0029 9:+0.0036 10:+0.0045 11:+0.0053 12:+0.0063 13:+0.0074 14:+0.0086 15:+0.0098 16:+0.0112 17:+0.0126 18:+0.0141 19:+0.0157
+ 2093.005 Hz: 1:-0.0000 2:+0.0007 3:+0.0016 4:+0.0028 5:+0.0045 6:+0.0063 7:+0.0086 8:+0.0112 9:+0.0142
+vco1 at Reset: harmonics 1 to 20 below 20 kHz within 0.0157 dB
+test vco1_core_harmonics_match_ngspice ... ok
+  130.813 Hz: 1:-0.0004 2:+0.0000 3:+0.0002 4:+0.0002 5:+0.0002 6:+0.0003 7:+0.0003 8:+0.0003 9:+0.0003 10:+0.0004 11:+0.0004 12:+0.0004 13:+0.0004 14:+0.0004 15:+0.0004 16:+0.0004 17:+0.0004 18:+0.0004 19:+0.0004 20:+0.0005
+  261.626 Hz: 1:-0.0004 2:+0.0000 3:+0.0002 4:+0.0002 5:+0.0003 6:+0.0003 7:+0.0003 8:+0.0003 9:+0.0004 10:+0.0004 11:+0.0004 12:+0.0004 13:+0.0005 14:+0.0005 15:+0.0005 16:+0.0005 17:+0.0006 18:+0.0006 19:+0.0006 20:+0.0006
+  523.251 Hz: 1:-0.0004 2:+0.0000 3:+0.0002 4:+0.0003 5:+0.0003 6:+0.0004 7:+0.0004 8:+0.0005 9:+0.0005 10:+0.0005 11:+0.0006 12:+0.0007 13:+0.0007 14:+0.0008 15:+0.0009 16:+0.0009 17:+0.0011 18:+0.0011 19:+0.0012 20:+0.0014
+ 1046.502 Hz: 1:-0.0004 2:+0.0000 3:+0.0003 4:+0.0004 5:+0.0005 6:+0.0006 7:+0.0007 8:+0.0009 9:+0.0010 10:+0.0013 11:+0.0014 12:+0.0016 13:+0.0019 14:+0.0022 15:+0.0024 16:+0.0027 17:+0.0031 18:+0.0034 19:+0.0037
+ 2093.005 Hz: 1:-0.0004 2:+0.0002 3:+0.0005 4:+0.0008 5:+0.0012 6:+0.0016 7:+0.0021 8:+0.0026 9:+0.0033
+ 4186.009 Hz: 1:-0.0003 2:+0.0006 3:+0.0015 4:+0.0026
+vco2 at Core: harmonics 1 to 20 below 20 kHz within 0.0037 dB
+test ref23_vco2_core_with_buffer_and_cascode_harmonics_match_ngspice ... ok
+   65.406 Hz, 1.175128e-6 A: ngspice 1.5288975492e-2 s; core by resets -0.00569 cents, by output -0.00569 cents; offline bottom -2.75e-5 V, top -6.56e-6 V, rise +7.32e-11 s (0.6138 us)
+   65.406 Hz, 1.175128e-6 A: ngspice 1.5288975492e-2 s; core by resets -0.00569 cents, by output -0.00569 cents; offline bottom -2.75e-5 V, top -6.56e-6 V, rise +7.32e-11 s (0.6138 us)
+  130.813 Hz, 2.352663e-6 A: ngspice 7.6444845860e-3 s; core by resets -0.00640 cents, by output -0.00640 cents; offline bottom -2.92e-5 V, top -6.19e-6 V, rise +9.61e-11 s (0.6141 us)
+  130.813 Hz, 2.352663e-6 A: ngspice 7.6444845860e-3 s; core by resets -0.00640 cents, by output -0.00640 cents; offline bottom -2.92e-5 V, top -6.19e-6 V, rise +9.61e-11 s (0.6141 us)
+   65.406 Hz, 1.177317e-6 A: ngspice 1.5288980678e-2 s; core by resets -0.00510 cents, by output -0.00510 cents; offline bottom -2.75e-5 V, top -9.64e-6 V, rise +7.12e-11 s (0.6149 us)
+  261.626 Hz, 4.708360e-6 A: ngspice 3.8222426644e-3 s; core by resets -0.00624 cents, by output -0.00624 cents; offline bottom -2.86e-5 V, top -6.03e-6 V, rise +9.03e-11 s (0.6144 us)
+  261.626 Hz, 4.708360e-6 A: ngspice 3.8222426644e-3 s; core by resets -0.00624 cents, by output -0.00624 cents; offline bottom -2.86e-5 V, top -6.03e-6 V, rise +9.03e-11 s (0.6144 us)
+  523.251 Hz, 9.421641e-6 A: ngspice 1.9111231271e-3 s; core by resets -0.00461 cents, by output -0.00461 cents; offline bottom -2.31e-5 V, top -6.00e-6 V, rise +9.32e-11 s (0.6146 us)
+  523.251 Hz, 9.421641e-6 A: ngspice 1.9111231271e-3 s; core by resets -0.00461 cents, by output -0.00461 cents; offline bottom -2.31e-5 V, top -6.00e-6 V, rise +9.32e-11 s (0.6146 us)
+ 1046.502 Hz, 1.885538e-5 A: ngspice 9.5556383294e-4 s; core by resets -0.00050 cents, by output -0.00035 cents; offline bottom -8.60e-6 V, top -6.47e-6 V, rise +8.55e-11 s (0.6149 us)
+ 1046.502 Hz, 1.885538e-5 A: ngspice 9.5556383294e-4 s; core by resets -0.00050 cents, by output -0.00035 cents; offline bottom -8.60e-6 V, top -6.47e-6 V, rise +8.55e-11 s (0.6149 us)
+  130.813 Hz, 2.357050e-6 A: ngspice 7.6444865882e-3 s; core by resets -0.00595 cents, by output -0.00595 cents; offline bottom -2.93e-5 V, top -9.69e-6 V, rise +6.99e-11 s (0.6152 us)
+ 2093.005 Hz, 3.775137e-5 A: ngspice 4.7778321034e-4 s; core by resets +0.00419 cents, by output +0.00445 cents; offline bottom +6.31e-6 V, top -9.01e-6 V, rise +8.61e-11 s (0.6155 us)
+ 2093.005 Hz, 3.775137e-5 A: ngspice 4.7778321034e-4 s; core by resets +0.00419 cents, by output +0.00445 cents; offline bottom +6.31e-6 V, top -9.01e-6 V, rise +8.61e-11 s (0.6155 us)
+  261.626 Hz, 4.717148e-6 A: ngspice 3.8222427950e-3 s; core by resets -0.00618 cents, by output -0.00618 cents; offline bottom -2.87e-5 V, top -7.92e-6 V, rise +7.36e-11 s (0.6154 us)
+ 4186.009 Hz, 7.565866e-5 A: ngspice 2.3889196845e-4 s; core by resets +0.00682 cents, by output +0.00651 cents; offline bottom +1.34e-5 V, top -9.44e-6 V, rise +9.33e-11 s (0.6167 us)
+vco2 at Reset: worst [0.00682216478788646, 0.006508708830277514, 2.922200887667259e-5, 9.440705442287367e-6]
+test vco2_core_pitch_and_reset_match_ngspice_at_the_keyboards_cs ... ok
+  523.251 Hz, 9.439249e-6 A: ngspice 1.9111230620e-3 s; core by resets -0.00467 cents, by output -0.00467 cents; offline bottom -2.32e-5 V, top -6.32e-6 V, rise +7.68e-11 s (0.6157 us)
+ 4186.009 Hz, 7.565866e-5 A: ngspice 2.3889196845e-4 s; core by resets +0.00682 cents, by output +0.00651 cents; offline bottom +1.34e-5 V, top -9.44e-6 V, rise +9.33e-11 s (0.6167 us)
+vco2 at Reset: worst [0.00682216478788646, 0.006508708830277514, 2.922200887667259e-5, 9.440705442287367e-6]
+test ref23_vco2_core_pitch_and_reset_match_ngspice_at_the_keyboards_cs ... ok
+ 1046.502 Hz, 1.889070e-5 A: ngspice 9.5556385298e-4 s; core by resets -0.00046 cents, by output -0.00031 cents; offline bottom -8.64e-6 V, top -6.15e-6 V, rise +9.33e-11 s (0.6160 us)
+ 2093.005 Hz, 3.782242e-5 A: ngspice 4.7778317085e-4 s; core by resets +0.00405 cents, by output +0.00431 cents; offline bottom +6.41e-6 V, top -6.40e-6 V, rise +9.91e-11 s (0.6166 us)
+   65.406 Hz: 1:-0.0004 2:+0.0001 3:+0.0002 4:+0.0002 5:+0.0003 6:+0.0003 7:+0.0003 8:+0.0003 9:+0.0003 10:+0.0003 11:+0.0003 12:+0.0003 13:+0.0003 14:+0.0004 15:+0.0004 16:+0.0004 17:+0.0004 18:+0.0004 19:+0.0004 20:+0.0004
+  130.813 Hz: 1:-0.0004 2:+0.0000 3:+0.0002 4:+0.0002 5:+0.0002 6:+0.0003 7:+0.0003 8:+0.0003 9:+0.0003 10:+0.0004 11:+0.0004 12:+0.0004 13:+0.0004 14:+0.0004 15:+0.0004 16:+0.0004 17:+0.0004 18:+0.0004 19:+0.0004 20:+0.0005
+  261.626 Hz: 1:-0.0004 2:+0.0000 3:+0.0002 4:+0.0002 5:+0.0003 6:+0.0003 7:+0.0003 8:+0.0003 9:+0.0004 10:+0.0004 11:+0.0004 12:+0.0004 13:+0.0005 14:+0.0005 15:+0.0005 16:+0.0005 17:+0.0006 18:+0.0006 19:+0.0006 20:+0.0006
+  523.251 Hz: 1:-0.0004 2:+0.0000 3:+0.0002 4:+0.0003 5:+0.0003 6:+0.0004 7:+0.0004 8:+0.0005 9:+0.0005 10:+0.0005 11:+0.0006 12:+0.0007 13:+0.0007 14:+0.0008 15:+0.0009 16:+0.0009 17:+0.0011 18:+0.0011 19:+0.0012 20:+0.0014
+ 1046.502 Hz: 1:-0.0004 2:+0.0000 3:+0.0003 4:+0.0004 5:+0.0005 6:+0.0006 7:+0.0007 8:+0.0009 9:+0.0010 10:+0.0013 11:+0.0014 12:+0.0016 13:+0.0019 14:+0.0022 15:+0.0024 16:+0.0027 17:+0.0031 18:+0.0034 19:+0.0037
+ 2093.005 Hz: 1:-0.0004 2:+0.0002 3:+0.0005 4:+0.0008 5:+0.0012 6:+0.0016 7:+0.0021 8:+0.0026 9:+0.0033
+ 4186.009 Hz: 1:-0.0003 2:+0.0006 3:+0.0015 4:+0.0026
+vco2 at Core: harmonics 1 to 20 below 20 kHz within 0.0037 dB
+test vco2_core_with_buffer_and_cascode_harmonics_match_ngspice ... ok
+ 4186.009 Hz, 7.580241e-5 A: ngspice 2.3889197850e-4 s; core by resets +0.00690 cents, by output +0.00658 cents; offline bottom +1.33e-5 V, top -9.58e-6 V, rise +1.01e-10 s (0.6178 us)
+vco2 at Core: worst [0.006895034755351205, 0.006581456106584895, 2.925358247729548e-5, 9.694119025738246e-6]
+test ref23_vco2_core_with_buffer_and_cascode_matches_ngspice_at_the_keyboards_cs ... ok
+   65.406 Hz, 1.177317e-6 A: ngspice 1.5288980678e-2 s; core by resets -0.00510 cents, by output -0.00510 cents; offline bottom -2.75e-5 V, top -9.64e-6 V, rise +7.12e-11 s (0.6149 us)
+  130.813 Hz, 2.357050e-6 A: ngspice 7.6444865882e-3 s; core by resets -0.00595 cents, by output -0.00595 cents; offline bottom -2.93e-5 V, top -9.69e-6 V, rise +6.99e-11 s (0.6152 us)
+  261.626 Hz, 4.717148e-6 A: ngspice 3.8222427950e-3 s; core by resets -0.00618 cents, by output -0.00618 cents; offline bottom -2.87e-5 V, top -7.92e-6 V, rise +7.36e-11 s (0.6154 us)
+  523.251 Hz, 9.439249e-6 A: ngspice 1.9111230620e-3 s; core by resets -0.00467 cents, by output -0.00467 cents; offline bottom -2.32e-5 V, top -6.32e-6 V, rise +7.68e-11 s (0.6157 us)
+ 1046.502 Hz, 1.889070e-5 A: ngspice 9.5556385298e-4 s; core by resets -0.00046 cents, by output -0.00031 cents; offline bottom -8.64e-6 V, top -6.15e-6 V, rise +9.33e-11 s (0.6160 us)
+ 2093.005 Hz, 3.782242e-5 A: ngspice 4.7778317085e-4 s; core by resets +0.00405 cents, by output +0.00431 cents; offline bottom +6.41e-6 V, top -6.40e-6 V, rise +9.91e-11 s (0.6166 us)
+ 4186.009 Hz, 7.580241e-5 A: ngspice 2.3889197850e-4 s; core by resets +0.00690 cents, by output +0.00658 cents; offline bottom +1.33e-5 V, top -9.58e-6 V, rise +1.01e-10 s (0.6178 us)
+vco2 at Core: worst [0.006895034755351205, 0.006581456106584895, 2.925358247729548e-5, 9.694119025738246e-6]
+test vco2_core_with_buffer_and_cascode_matches_ngspice_at_the_keyboards_cs ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 247.30s
+
+     Running tests/vco_pitch.rs (/home/idlewile/.cache/ms20-vcomerge/target/debug/deps/vco_pitch-b091dc57d3a424a6)
+
+running 4 tests
+test ref23_vco1_pitch_from_its_cv_matches_ngspice_at_every_scale has been running for over 60 seconds
+test ref23_vco2_pitch_from_its_cv_matches_ngspice_at_every_scale has been running for over 60 seconds
+test vco1_pitch_from_its_cv_matches_ngspice_at_every_scale has been running for over 60 seconds
+test vco2_pitch_from_its_cv_matches_ngspice_at_every_scale has been running for over 60 seconds
+
+thread '<unnamed>' (2314155) panicked at crates/ms20/tests/vco_pitch.rs:101:22:
+ngspice section: "ngspice reported errors:\ndoAnalyses: TRAN:  Timestep too small; time = 0.0220538, timestep = 2.99931e-19: trouble with j2sk30ao-instance j_vco1_q5\ntran simulation(s) aborted\nError during 'write': no writable vector found.; /home/idlewile/.cache/ms20-vcomerge/target/rt-vco-hi-2/pitch/160a5ee10fe364c9a1714f304d52e693246453340bb15ea4c1c28e4dec97536b"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+vco1 1 sections, 1.0461 V: 260.8231 Hz, ngspice 260.8212 Hz, +0.01237 cents
+vco1 1 sections, 2.0941 V: 522.5506 Hz, ngspice 522.5470 Hz, +0.01180 cents
+vco1 1 sections, 4.1914 V: 1045.0341 Hz, ngspice 1045.0261 Hz, +0.01322 cents
+vco1 1 sections, 8.3796 V: 2083.8143 Hz, ngspice 2083.7930 Hz, +0.01768 cents
+vco1 2 sections, 1.0461 V: 130.6289 Hz, ngspice 130.6277 Hz, +0.01499 cents
+vco1 2 sections, 2.0941 V: 261.6702 Hz, ngspice 261.6683 Hz, +0.01253 cents
+vco1 2 sections, 4.1914 V: 523.5397 Hz, ngspice 523.5361 Hz, +0.01186 cents
+vco1 2 sections, 8.3796 V: 1045.2267 Hz, ngspice 1045.2187 Hz, +0.01320 cents
+vco1 4 sections, 1.0461 V: 65.4770 Hz, ngspice 65.4762 Hz, +0.01990 cents
+vco1 4 sections, 2.0941 V: 131.0528 Hz, ngspice 131.0516 Hz, +0.01511 cents
+vco1 4 sections, 4.1914 V: 262.1655 Hz, ngspice 262.1635 Hz, +0.01257 cents
+vco1 4 sections, 8.3796 V: 523.6360 Hz, ngspice 523.6324 Hz, +0.01183 cents
+vco1 8 sections, 1.0461 V: 32.8778 Hz, ngspice 32.8772 Hz, +0.02856 cents
+vco1 8 sections, 2.0941 V: 65.6891 Hz, ngspice 65.6883 Hz, +0.01998 cents
+vco1 8 sections, 4.1914 V: 131.3007 Hz, ngspice 131.2995 Hz, +0.01511 cents
+vco1 8 sections, 8.3796 V: 262.2137 Hz, ngspice 262.2118 Hz, +0.01258 cents
+vco1: pitch from the CV within 0.02856 cent of ngspice's section
+test vco1_pitch_from_its_cv_matches_ngspice_at_every_scale ... ok
+vco2 1 sections, 1.0461 V: 521.1092 Hz, ngspice 521.1109 Hz, -0.00563 cents
+vco2 1 sections, 2.0941 V: 1043.8653 Hz, ngspice 1043.8684 Hz, -0.00512 cents
+vco2 1 sections, 4.1914 V: 2087.5745 Hz, ngspice 2087.5766 Hz, -0.00171 cents
+vco2 1 sections, 8.3796 V: 4163.1585 Hz, ngspice 4163.1447 Hz, +0.00574 cents
+vco2 2 sections, 1.0461 V: 260.9207 Hz, ngspice 260.9213 Hz, -0.00363 cents
+vco2 2 sections, 2.0941 V: 522.6332 Hz, ngspice 522.6348 Hz, -0.00544 cents
+vco2 2 sections, 4.1914 V: 1045.6733 Hz, ngspice 1045.6764 Hz, -0.00508 cents
+vco2 2 sections, 8.3796 V: 2087.7921 Hz, ngspice 2087.7940 Hz, -0.00159 cents
+vco2 4 sections, 1.0461 V: 130.7278 Hz, ngspice 130.7277 Hz, +0.00125 cents
+vco2 4 sections, 2.0941 V: 261.6833 Hz, ngspice 261.6838 Hz, -0.00353 cents
+vco2 4 sections, 4.1914 V: 523.5384 Hz, ngspice 523.5400 Hz, -0.00543 cents
+vco2 4 sections, 8.3796 V: 1045.7819 Hz, ngspice 1045.7850 Hz, -0.00512 cents
+vco2 8 sections, 1.0461 V: 65.5979 Hz, ngspice 65.5975 Hz, +0.01130 cents
+vco2 8 sections, 2.0941 V: 131.1093 Hz, ngspice 131.1092 Hz, +0.00133 cents
+vco2 8 sections, 4.1914 V: 262.1363 Hz, ngspice 262.1368 Hz, -0.00351 cents
+vco2 8 sections, 8.3796 V: 523.5927 Hz, ngspice 523.5943 Hz, -0.00542 cents
+vco2: pitch from the CV within 0.01130 cent of ngspice's section
+test vco2_pitch_from_its_cv_matches_ngspice_at_every_scale ... ok
+vco2 1 sections, 1.0461 V: 521.1463 Hz, ngspice 521.1480 Hz, -0.00553 cents
+vco2 1 sections, 2.0941 V: 1043.9396 Hz, ngspice 1043.9425 Hz, -0.00486 cents
+vco2 1 sections, 4.1914 V: 2087.7229 Hz, ngspice 2087.7246 Hz, -0.00141 cents
+vco2 1 sections, 8.3796 V: 4163.4538 Hz, ngspice 4163.4400 Hz, +0.00574 cents
+vco2 2 sections, 1.0461 V: 260.9393 Hz, ngspice 260.9398 Hz, -0.00345 cents
+vco2 2 sections, 2.0941 V: 522.6704 Hz, ngspice 522.6720 Hz, -0.00534 cents
+vco2 2 sections, 4.1914 V: 1045.7477 Hz, ngspice 1045.7506 Hz, -0.00483 cents
+vco2 2 sections, 8.3796 V: 2087.9404 Hz, ngspice 2087.9421 Hz, -0.00142 cents
+vco2 4 sections, 1.0461 V: 130.7371 Hz, ngspice 130.7370 Hz, +0.00172 cents
+vco2 4 sections, 2.0941 V: 261.7019 Hz, ngspice 261.7024 Hz, -0.00316 cents
+vco2 4 sections, 4.1914 V: 523.5756 Hz, ngspice 523.5772 Hz, -0.00532 cents
+vco2 4 sections, 8.3796 V: 1045.8563 Hz, ngspice 1045.8592 Hz, -0.00482 cents
+vco2 8 sections, 1.0461 V: 65.6025 Hz, ngspice 65.6021 Hz, +0.01070 cents
+vco2 8 sections, 2.0941 V: 131.1186 Hz, ngspice 131.1184 Hz, +0.00223 cents
+vco2 8 sections, 4.1914 V: 262.1549 Hz, ngspice 262.1554 Hz, -0.00307 cents
+vco2 8 sections, 8.3796 V: 523.6299 Hz, ngspice 523.6315 Hz, -0.00534 cents
+vco2: pitch from the CV within 0.01070 cent of ngspice's section
+test ref23_vco2_pitch_from_its_cv_matches_ngspice_at_every_scale ... ok
+
+thread 'ref23_vco1_pitch_from_its_cv_matches_ngspice_at_every_scale' (2307052) panicked at crates/ms20/tests/vco_pitch.rs:123:31:
+case: Any { .. }
+test ref23_vco1_pitch_from_its_cv_matches_ngspice_at_every_scale ... FAILED
+
+failures:
+
+failures:
+    ref23_vco1_pitch_from_its_cv_matches_ngspice_at_every_scale
+
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 758.07s
+
+error: test failed, to rerun pass `-p ms20 --test vco_pitch`
+error: 2 targets failed:
+    `-p ms20 --test shapers`
+    `-p ms20 --test vco_pitch`

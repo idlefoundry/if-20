@@ -1,0 +1,30 @@
+test master_tune_and_pitch_match_ngspice ... PROBE PITCH 0.5: shift +0.000000e0 V; table at its own panel: VCO 2 -0.00010 cents
+PROBE PITCH 0.5: shift +0.000000e0 V; table at its own panel: VCO 2 +0.00004 cents
+PROBE PITCH 0.5: shift +0.000000e0 V; table at its own panel: VCO 2 -0.00006 cents
+PROBE PITCH 0.5: shift +0.000000e0 V; table at its own panel: VCO 2 -0.00012 cents
+PROBE PITCH 0.5: shift +0.000000e0 V; table at its own panel: VCO 2 +0.00006 cents
+PROBE PITCH 0: shift +1.996814e-2 V; table at its own panel: VCO 2 -0.00006 cents
+MASTER TUNE 0.5, PITCH 0: exp_control -1.005639e-5 V (model -1.005557e-5); VCO 1 -0.00006 cents, VCO 2 +0.00270 cents
+PROBE PITCH 0.25: shift +7.989602e-3 V; table at its own panel: VCO 2 -0.00006 cents
+MASTER TUNE 0.5, PITCH 0.25: exp_control -1.005639e-5 V (model -1.005557e-5); VCO 1 -0.00006 cents, VCO 2 +0.00099 cents
+PROBE PITCH 0.75: shift -7.989984e-3 V; table at its own panel: VCO 2 -0.00006 cents
+MASTER TUNE 0.5, PITCH 0.75: exp_control -1.005639e-5 V (model -1.005557e-5); VCO 1 -0.00006 cents, VCO 2 -0.00096 cents
+PROBE PITCH 1: shift -1.997005e-2 V; table at its own panel: VCO 2 -0.00006 cents
+MASTER TUNE 0.5, PITCH 1: exp_control -1.005639e-5 V (model -1.005557e-5); VCO 1 -0.00006 cents, VCO 2 -0.00244 cents
+MASTER TUNE and PITCH within 0.00270 cent of ngspice
+test ref23_master_tune_and_pitch_match_ngspice ... PROBE PITCH 0.5: shift +0.000000e0 V; table at its own panel: VCO 2 -0.00010 cents
+PROBE PITCH 0.5: shift +0.000000e0 V; table at its own panel: VCO 2 +0.00004 cents
+PROBE PITCH 0.5: shift +0.000000e0 V; table at its own panel: VCO 2 -0.00006 cents
+PROBE PITCH 0.5: shift +0.000000e0 V; table at its own panel: VCO 2 -0.00012 cents
+PROBE PITCH 0.5: shift +0.000000e0 V; table at its own panel: VCO 2 +0.00006 cents
+PROBE PITCH 0: shift +4.153906e-2 V; table at its own panel: VCO 2 -0.00006 cents
+MASTER TUNE 0.5, PITCH 0: exp_control -1.005639e-5 V (model -1.005557e-5); VCO 1 -0.00006 cents, VCO 2 +0.00602 cents
+PROBE PITCH 0.25: shift +1.367024e-2 V; table at its own panel: VCO 2 -0.00006 cents
+MASTER TUNE 0.5, PITCH 0.25: exp_control -1.005639e-5 V (model -1.005557e-5); VCO 1 -0.00006 cents, VCO 2 +0.00175 cents
+PROBE PITCH 0.75: shift -1.367131e-2 V; table at its own panel: VCO 2 -0.00006 cents
+MASTER TUNE 0.5, PITCH 0.75: exp_control -1.005639e-5 V (model -1.005557e-5); VCO 1 -0.00006 cents, VCO 2 -0.00155 cents
+PROBE PITCH 1: shift -4.154557e-2 V; table at its own panel: VCO 2 -0.00006 cents
+MASTER TUNE 0.5, PITCH 1: exp_control -1.005639e-5 V (model -1.005557e-5); VCO 1 -0.00006 cents, VCO 2 -0.00481 cents
+MASTER TUNE and PITCH within 0.00602 cent of ngspice
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 59.73s
+error: test failed, to rerun pass `-p ms20 --test pitch_controls`

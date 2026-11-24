@@ -38,7 +38,14 @@ fn rounded(v: f64) -> f64 {
     format!("{v:.6e}").parse().expect("a number")
 }
 
+/// 2026-11-23's case left out: VCO 1 with 1 section at C-4. ngspice 47 on omarchy (KLU) stops
+/// that section at 22.05 ms with "timestep too small" at Q5 (as in `shapers`, whose VCO 1 deck at
+/// C-4 is this one); the reference's solver is not changed to make it run. VCO 1's converter and
+/// core are the same parts on both builds (`vco_expo`, `vco_core`).
+const LEFT_OUT_23: [(Section, usize, f64); 1] = [(Section::Vco1, 1, KEYS[3])];
+
 fn check(cal: Calibration, section: Section, ceilings: [f64; 2]) {
+    let left_out: &[(Section, usize, f64)] = if cal == NEW { &LEFT_OUT_23 } else { &[] };
     let Some(ng) = plugin_kit_spice::for_test("VCO pitch against ngspice") else {
         return;
     };
@@ -62,6 +69,10 @@ fn check(cal: Calibration, section: Section, ceilings: [f64; 2]) {
         }
         let table = Table::new(section, &panel, &cal).expect("table");
         for cv in KEYS {
+            if left_out.contains(&(section, sections, cv)) {
+                eprintln!("{id} {sections} sections, {cv:.4} V: left out on this calibration");
+                continue;
+            }
             cases.push((sections, panel, cv, table.current(cv, 0.0)));
         }
     }
@@ -148,7 +159,7 @@ fn vco2_pitch_from_its_cv_matches_ngspice_at_every_scale() {
     check(OLD, Section::Vco2, CEILINGS_CENTS);
 }
 
-/// The same figures and ceilings on 2026-11-23.
+/// The same figures and ceilings on 2026-11-23 (VCO 1's 15 cases, `LEFT_OUT_23`).
 #[test]
 fn ref23_vco1_pitch_from_its_cv_matches_ngspice_at_every_scale() {
     check(NEW, Section::Vco1, CEILINGS_CENTS);

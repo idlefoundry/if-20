@@ -1,0 +1,6 @@
+R69 20000: reference 2.501000 V, divider 2.500000 V
+thread 'the_vco_models_read_each_builds_parts' (2453131) panicked at crates/ms20/tests/vco_parts.rs:30:9:
+assertion `left == right` failed: VCO 2's converter
+  left: 75000.0
+ right: 36000.0
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s

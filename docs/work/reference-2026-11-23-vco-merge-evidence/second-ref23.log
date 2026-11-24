@@ -1,0 +1,83 @@
+   Compiling ms20 v0.1.0 (/home/idlewile/Code/ms20-circuit-w-reference-2026-11-23-build/crates/ms20)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.27s
+     Running tests/pitch_controls.rs (/home/idlewile/.cache/ms20-vcomerge/target/debug/deps/pitch_controls-527b0cb60eb2ac53)
+
+running 1 test
+MASTER TUNE 0, PITCH 0.5: exp_control 3.156821e-3 V (model 3.156822e-3); VCO 1 -0.00014 cents, VCO 2 -0.00010 cents
+MASTER TUNE 0.25, PITCH 0.5: exp_control 1.570422e-3 V (model 1.570423e-3); VCO 1 +0.00014 cents, VCO 2 +0.00004 cents
+MASTER TUNE 0.5, PITCH 0.5: exp_control -1.005639e-5 V (model -1.005557e-5); VCO 1 -0.00006 cents, VCO 2 -0.00006 cents
+MASTER TUNE 0.75, PITCH 0.5: exp_control -1.590534e-3 V (model -1.590534e-3); VCO 1 -0.00018 cents, VCO 2 -0.00012 cents
+MASTER TUNE 1, PITCH 0.5: exp_control -3.176932e-3 V (model -3.176932e-3); VCO 1 +0.00016 cents, VCO 2 +0.00006 cents
+MASTER TUNE 0.5, PITCH 0: exp_control -1.005639e-5 V (model -1.005557e-5); VCO 1 -0.00006 cents, VCO 2 +0.00602 cents
+MASTER TUNE 0.5, PITCH 0.25: exp_control -1.005639e-5 V (model -1.005557e-5); VCO 1 -0.00006 cents, VCO 2 +0.00175 cents
+MASTER TUNE 0.5, PITCH 0.75: exp_control -1.005639e-5 V (model -1.005557e-5); VCO 1 -0.00006 cents, VCO 2 -0.00155 cents
+MASTER TUNE 0.5, PITCH 1: exp_control -1.005639e-5 V (model -1.005557e-5); VCO 1 -0.00006 cents, VCO 2 -0.00481 cents
+MASTER TUNE and PITCH within 0.00602 cent of ngspice
+test ref23_master_tune_and_pitch_match_ngspice ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 4.79s
+
+     Running tests/shapers.rs (/home/idlewile/.cache/ms20-vcomerge/target/debug/deps/shapers-538179db9710d024)
+
+running 1 test
+vco1 8 sections, 1.0461 V, PW 0: saw harmonics 1 to 20 within 0.0015 dB
+vco1 2 sections, 4.1914 V, PW 0.5: saw harmonics 1 to 20 within 0.0055 dB
+vco1 8 sections, 1.0461 V, PW 0: triangle harmonics 1 to 20 within 0.0489 dB
+vco1 2 sections, 4.1914 V, PW 0.5: triangle harmonics 1 to 20 within 1.1833 dB
+vco1 2 sections, 4.1914 V, PW 0.5: pulse harmonics 1 to 20 within 0.0449 dB
+vco1 8 sections, 1.0461 V, PW 0: pulse harmonics 1 to 20 within 0.1143 dB
+test ref23_shapers_match_ngspice has been running for over 60 seconds
+vco2 1 sections, 8.3796 V, PW 0: saw harmonics 1 to 4 within 0.0034 dB
+vco2 1 sections, 8.3796 V, PW 0: pulse harmonics 1 to 4 within 0.0656 dB
+vco2 8 sections, 1.0461 V, PW 0: saw harmonics 1 to 20 within 0.0015 dB
+vco2 2 sections, 4.1914 V, PW 0: saw harmonics 1 to 19 within 0.0042 dB
+vco2 8 sections, 1.0461 V, PW 0: pulse harmonics 1 to 20 within 1.9733 dB
+vco2 2 sections, 4.1914 V, PW 0: pulse harmonics 1 to 19 within 0.5018 dB
+the saws within 0.0055 dB of ngspice
+test ref23_shapers_match_ngspice ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 67.38s
+
+     Running tests/vco_pitch.rs (/home/idlewile/.cache/ms20-vcomerge/target/debug/deps/vco_pitch-b091dc57d3a424a6)
+
+running 2 tests
+vco1 1 sections, 8.3796 V: left out on this calibration
+vco1 1 sections, 1.0461 V: 260.8231 Hz, ngspice 260.8212 Hz, +0.01237 cents
+vco1 1 sections, 2.0941 V: 522.5506 Hz, ngspice 522.5470 Hz, +0.01182 cents
+vco1 1 sections, 4.1914 V: 1045.0341 Hz, ngspice 1045.0261 Hz, +0.01322 cents
+vco1 2 sections, 1.0461 V: 130.6289 Hz, ngspice 130.6277 Hz, +0.01503 cents
+vco1 2 sections, 2.0941 V: 261.6702 Hz, ngspice 261.6683 Hz, +0.01253 cents
+vco1 2 sections, 4.1914 V: 523.5397 Hz, ngspice 523.5361 Hz, +0.01183 cents
+vco1 2 sections, 8.3796 V: 1045.2267 Hz, ngspice 1045.2187 Hz, +0.01322 cents
+vco1 4 sections, 1.0461 V: 65.4770 Hz, ngspice 65.4762 Hz, +0.01991 cents
+vco1 4 sections, 2.0941 V: 131.0528 Hz, ngspice 131.0516 Hz, +0.01513 cents
+vco1 4 sections, 4.1914 V: 262.1655 Hz, ngspice 262.1636 Hz, +0.01252 cents
+vco1 4 sections, 8.3796 V: 523.6360 Hz, ngspice 523.6324 Hz, +0.01184 cents
+vco1 8 sections, 1.0461 V: 32.8778 Hz, ngspice 32.8772 Hz, +0.02858 cents
+vco1 8 sections, 2.0941 V: 65.6891 Hz, ngspice 65.6883 Hz, +0.01998 cents
+vco1 8 sections, 4.1914 V: 131.3007 Hz, ngspice 131.2995 Hz, +0.01515 cents
+vco1 8 sections, 8.3796 V: 262.2137 Hz, ngspice 262.2118 Hz, +0.01255 cents
+vco1: pitch from the CV within 0.02858 cent of ngspice's section
+test ref23_vco1_pitch_from_its_cv_matches_ngspice_at_every_scale ... ok
+test ref23_vco2_pitch_from_its_cv_matches_ngspice_at_every_scale has been running for over 60 seconds
+vco2 1 sections, 1.0461 V: 521.1463 Hz, ngspice 521.1480 Hz, -0.00553 cents
+vco2 1 sections, 2.0941 V: 1043.9396 Hz, ngspice 1043.9425 Hz, -0.00486 cents
+vco2 1 sections, 4.1914 V: 2087.7229 Hz, ngspice 2087.7246 Hz, -0.00141 cents
+vco2 1 sections, 8.3796 V: 4163.4538 Hz, ngspice 4163.4400 Hz, +0.00574 cents
+vco2 2 sections, 1.0461 V: 260.9393 Hz, ngspice 260.9398 Hz, -0.00345 cents
+vco2 2 sections, 2.0941 V: 522.6704 Hz, ngspice 522.6720 Hz, -0.00534 cents
+vco2 2 sections, 4.1914 V: 1045.7477 Hz, ngspice 1045.7506 Hz, -0.00483 cents
+vco2 2 sections, 8.3796 V: 2087.9404 Hz, ngspice 2087.9421 Hz, -0.00142 cents
+vco2 4 sections, 1.0461 V: 130.7371 Hz, ngspice 130.7370 Hz, +0.00172 cents
+vco2 4 sections, 2.0941 V: 261.7019 Hz, ngspice 261.7024 Hz, -0.00316 cents
+vco2 4 sections, 4.1914 V: 523.5756 Hz, ngspice 523.5772 Hz, -0.00532 cents
+vco2 4 sections, 8.3796 V: 1045.8563 Hz, ngspice 1045.8592 Hz, -0.00482 cents
+vco2 8 sections, 1.0461 V: 65.6025 Hz, ngspice 65.6021 Hz, +0.01070 cents
+vco2 8 sections, 2.0941 V: 131.1186 Hz, ngspice 131.1184 Hz, +0.00223 cents
+vco2 8 sections, 4.1914 V: 262.1549 Hz, ngspice 262.1554 Hz, -0.00307 cents
+vco2 8 sections, 8.3796 V: 523.6299 Hz, ngspice 523.6315 Hz, -0.00534 cents
+vco2: pitch from the CV within 0.01070 cent of ngspice's section
+test ref23_vco2_pitch_from_its_cv_matches_ngspice_at_every_scale ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 106.51s
+

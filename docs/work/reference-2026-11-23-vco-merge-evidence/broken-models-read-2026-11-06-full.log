@@ -1,0 +1,204 @@
+   Compiling ms20 v0.1.0 (/home/idlewile/Code/ms20-circuit-w-reference-2026-11-23-build/crates/ms20)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.88s
+     Running tests/keyboard_cv.rs (/home/idlewile/.cache/ms20-vcomerge/target/debug/deps/keyboard_cv-4b42722743d265f3)
+
+running 1 test
+key 0: vco1_cv 1.0462364 V (+1.13e-8 V); VCO 1 -0.00012 cents, VCO 2 -0.00009 cents
+key 6: vco1_cv 1.4802394 V (+1.37e-8 V); VCO 1 +0.00004 cents, VCO 2 +0.00003 cents
+key 12: vco1_cv 2.0943032 V (+1.71e-8 V); VCO 1 -0.00000 cents, VCO 2 +0.00000 cents
+key 18: vco1_cv 2.9630061 V (+2.18e-8 V); VCO 1 +0.00002 cents, VCO 2 +0.00002 cents
+key 24: vco1_cv 4.1915845 V (+2.86e-8 V); VCO 1 +0.00001 cents, VCO 2 +0.00001 cents
+key 30: vco1_cv 5.9281154 V (+3.82e-8 V); VCO 1 +0.00001 cents, VCO 2 +0.00001 cents
+key 36: vco1_cv 8.3797633 V (+5.18e-8 V); VCO 1 +0.00001 cents, VCO 2 +0.00001 cents
+worst: CV 5.18e-8 V, VCO 1 0.00012 cent, VCO 2 0.00009 cent
+test ref23_keyboard_cv_into_both_converters_matches_ngspice ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 7.34s
+
+     Running tests/pitch_controls.rs (/home/idlewile/.cache/ms20-vcomerge/target/debug/deps/pitch_controls-527b0cb60eb2ac53)
+
+running 1 test
+MASTER TUNE 0, PITCH 0.5: exp_control 3.156821e-3 V (model 3.156822e-3); VCO 1 -0.00014 cents, VCO 2 -0.00010 cents
+MASTER TUNE 0.25, PITCH 0.5: exp_control 1.570422e-3 V (model 1.570423e-3); VCO 1 +0.00014 cents, VCO 2 +0.00004 cents
+MASTER TUNE 0.5, PITCH 0.5: exp_control -1.005639e-5 V (model -1.005557e-5); VCO 1 -0.00006 cents, VCO 2 -0.00006 cents
+MASTER TUNE 0.75, PITCH 0.5: exp_control -1.590534e-3 V (model -1.590534e-3); VCO 1 -0.00018 cents, VCO 2 -0.00012 cents
+MASTER TUNE 1, PITCH 0.5: exp_control -3.176932e-3 V (model -3.176932e-3); VCO 1 +0.00016 cents, VCO 2 +0.00006 cents
+MASTER TUNE 0.5, PITCH 0: exp_control -1.005639e-5 V (model -1.005557e-5); VCO 1 -0.00006 cents, VCO 2 +0.00270 cents
+MASTER TUNE 0.5, PITCH 0.25: exp_control -1.005639e-5 V (model -1.005557e-5); VCO 1 -0.00006 cents, VCO 2 +0.00099 cents
+MASTER TUNE 0.5, PITCH 0.75: exp_control -1.005639e-5 V (model -1.005557e-5); VCO 1 -0.00006 cents, VCO 2 -0.00096 cents
+MASTER TUNE 0.5, PITCH 1: exp_control -1.005639e-5 V (model -1.005557e-5); VCO 1 -0.00006 cents, VCO 2 -0.00244 cents
+MASTER TUNE and PITCH within 0.00270 cent of ngspice
+test ref23_master_tune_and_pitch_match_ngspice ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 4.76s
+
+     Running tests/portamento.rs (/home/idlewile/.cache/ms20-vcomerge/target/debug/deps/portamento-6fb617dac67d0733)
+
+running 1 test
+portamento 0: model 2.080734e-4 s, ngspice 4.221538e-4 s (-50.711 %), step 2.0943 V to 4.1916 V
+
+thread 'ref23_portamento_time_constant_matches_ngspice' (2420252) panicked at crates/ms20/tests/portamento.rs:122:9:
+portamento 0: -0.5071147574509982
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test ref23_portamento_time_constant_matches_ngspice ... FAILED
+
+failures:
+
+failures:
+    ref23_portamento_time_constant_matches_ngspice
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 3.01s
+
+error: test failed, to rerun pass `-p ms20 --test portamento`
+     Running tests/shapers.rs (/home/idlewile/.cache/ms20-vcomerge/target/debug/deps/shapers-538179db9710d024)
+
+running 1 test
+vco2 8 sections, 1.0461 V, PW 0: saw harmonics 1 to 20 within 0.0014 dB
+vco2 8 sections, 1.0461 V, PW 0: pulse harmonics 1 to 20 within 22.9049 dB
+
+thread '<unnamed>' (2420345) panicked at crates/ms20/tests/shapers.rs:402:29:
+vco2 pulse 22.904906563090556 dB
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test ref23_shapers_match_ngspice has been running for over 60 seconds
+vco1 8 sections, 1.0461 V, PW 0: saw harmonics 1 to 20 within 0.0015 dB
+vco1 2 sections, 4.1914 V, PW 0.5: saw harmonics 1 to 20 within 0.0055 dB
+vco1 8 sections, 1.0461 V, PW 0: triangle harmonics 1 to 20 within 0.0489 dB
+vco1 2 sections, 4.1914 V, PW 0.5: triangle harmonics 1 to 20 within 1.1833 dB
+vco1 8 sections, 1.0461 V, PW 0: pulse harmonics 1 to 20 within 0.0220 dB
+vco1 2 sections, 4.1914 V, PW 0.5: pulse harmonics 1 to 20 within 23.6550 dB
+
+thread '<unnamed>' (2420344) panicked at crates/ms20/tests/shapers.rs:402:29:
+vco1 pulse 23.655045995098632 dB
+
+thread 'ref23_shapers_match_ngspice' (2420341) panicked at crates/ms20/tests/shapers.rs:414:31:
+case: Any { .. }
+vco2 2 sections, 4.1914 V, PW 0: saw harmonics 1 to 19 within 0.0029 dB
+vco2 2 sections, 4.1914 V, PW 0: pulse harmonics 1 to 19 within 13.5908 dB
+
+thread '<unnamed>' (2420346) panicked at crates/ms20/tests/shapers.rs:402:29:
+vco2 pulse 13.590764031307007 dB
+vco2 1 sections, 8.3796 V, PW 0: saw harmonics 1 to 4 within 0.0034 dB
+vco2 1 sections, 8.3796 V, PW 0: pulse harmonics 1 to 4 within 1.6917 dB
+
+thread '<unnamed>' (2420347) panicked at crates/ms20/tests/shapers.rs:402:29:
+vco2 pulse 1.6916804176996778 dB
+test ref23_shapers_match_ngspice ... FAILED
+
+failures:
+
+failures:
+    ref23_shapers_match_ngspice
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 323.64s
+
+error: test failed, to rerun pass `-p ms20 --test shapers`
+     Running tests/trigger.rs (/home/idlewile/.cache/ms20-vcomerge/target/debug/deps/trigger-1fd8863ec083d80c)
+
+running 1 test
+falling edge: model 9.4896 ms, ngspice 9.4841 ms (+5.43 us)
+rising edge: model 26.7401 ms, ngspice 26.7428 ms (-2.74 us)
+falling edge: model 36.0731 ms, ngspice 36.0733 ms (-0.23 us)
+rising edge: model 51.4264 ms, ngspice 51.4210 ms (+5.37 us)
+trigger: edges within 5.43 us of ngspice, level 5.089623 V (-0.0231 mV)
+test ref23_trigger_matches_ngspice ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 6.44s
+
+     Running tests/vco_expo.rs (/home/idlewile/.cache/ms20-vcomerge/target/debug/deps/vco_expo-0d128ba8031f0fad)
+
+running 4 tests
+vco1 1 sections, exp -0.010 V: 0.50 V 6.7989e-6 A -0.00000 2.50 V 3.4174e-5 A -0.00000 4.50 V 6.1495e-5 A -0.00001 6.50 V 8.8770e-5 A -0.00000 8.50 V 1.1600e-4 A -0.00000
+vco2 1 sections, exp -0.010 V: 0.50 V 6.6074e-6 A -0.00000 2.50 V 3.3176e-5 A -0.00000 4.50 V 5.9695e-5 A -0.00001 6.50 V 8.6172e-5 A -0.00000 8.50 V 1.1261e-4 A -0.00000
+vco1 1 sections, exp +0.000 V: 0.50 V 4.6083e-6 A -0.00000 2.50 V 2.3176e-5 A +0.00000 4.50 V 4.1724e-5 A -0.00001 6.50 V 6.0258e-5 A -0.00000 8.50 V 7.8779e-5 A -0.00000
+vco1 1 sections, exp +0.010 V: 0.50 V 3.1234e-6 A -0.00000 2.50 V 1.5714e-5 A -0.00000 4.50 V 2.8300e-5 A -0.00000 6.50 V 4.0884e-5 A -0.00000 8.50 V 5.3467e-5 A -0.00000
+vco2 1 sections, exp +0.000 V: 0.50 V 4.4785e-6 A -0.00000 2.50 V 2.2499e-5 A -0.00000 4.50 V 4.0502e-5 A -0.00001 6.50 V 5.8492e-5 A -0.00000 8.50 V 7.6471e-5 A -0.00000
+vco1 2 sections, exp -0.010 V: 0.50 V 3.4047e-6 A -0.00000 2.50 V 1.7104e-5 A -0.00000 4.50 V 3.0788e-5 A -0.00001 6.50 V 4.4457e-5 A -0.00000 8.50 V 5.8115e-5 A -0.00000
+vco2 1 sections, exp +0.010 V: 0.50 V 3.0354e-6 A -0.00000 2.50 V 1.5255e-5 A -0.00000 4.50 V 2.7470e-5 A -0.00000 6.50 V 3.9685e-5 A -0.00000 8.50 V 5.1898e-5 A -0.00000
+vco1 2 sections, exp +0.000 V: 0.50 V 2.3075e-6 A -0.00000 2.50 V 1.1596e-5 A -0.00000 4.50 V 2.0878e-5 A -0.00001 6.50 V 3.0155e-5 A -0.00000 8.50 V 3.9428e-5 A -0.00000
+vco2 2 sections, exp -0.010 V: 0.50 V 3.3088e-6 A -0.00000 2.50 V 1.6605e-5 A -0.00000 4.50 V 2.9885e-5 A -0.00001 6.50 V 4.3153e-5 A -0.00000 8.50 V 5.6410e-5 A -0.00000
+vco2 2 sections, exp +0.000 V: 0.50 V 2.2425e-6 A +0.00000 2.50 V 1.1257e-5 A -0.00000 4.50 V 2.0266e-5 A -0.00001 6.50 V 2.9270e-5 A -0.00000 8.50 V 3.8271e-5 A -0.00000
+vco1 2 sections, exp +0.010 V: 0.50 V 1.5639e-6 A -0.00000 2.50 V 7.8607e-6 A -0.00000 4.50 V 1.4155e-5 A -0.00000 6.50 V 2.0449e-5 A -0.00000 8.50 V 2.6742e-5 A -0.00000
+vco2 2 sections, exp +0.010 V: 0.50 V 1.5198e-6 A -0.00000 2.50 V 7.6309e-6 A -0.00000 4.50 V 1.3740e-5 A -0.00000 6.50 V 1.9848e-5 A -0.00000 8.50 V 2.5956e-5 A -0.00000
+vco1 4 sections, exp -0.010 V: 0.50 V 1.7069e-6 A -0.00000 2.50 V 8.5607e-6 A -0.00000 4.50 V 1.5409e-5 A -0.00001 6.50 V 2.2254e-5 A -0.00000 8.50 V 2.9094e-5 A -0.00000
+vco2 4 sections, exp -0.010 V: 0.50 V 1.6589e-6 A -0.00000 2.50 V 8.3106e-6 A -0.00000 4.50 V 1.4957e-5 A -0.00001 6.50 V 2.1600e-5 A -0.00000 8.50 V 2.8240e-5 A -0.00000
+vco1 4 sections, exp +0.000 V: 0.50 V 1.1568e-6 A -0.00000 2.50 V 5.8027e-6 A -0.00000 4.50 V 1.0446e-5 A -0.00000 6.50 V 1.5088e-5 A -0.00000 8.50 V 1.9729e-5 A -0.00000
+vco2 4 sections, exp +0.000 V: 0.50 V 1.1243e-6 A -0.00000 2.50 V 5.6331e-6 A -0.00000 4.50 V 1.0140e-5 A -0.00000 6.50 V 1.4645e-5 A -0.00000 8.50 V 1.9149e-5 A -0.00000
+vco1 4 sections, exp +0.010 V: 0.50 V 7.8397e-7 A -0.00000 2.50 V 3.9330e-6 A -0.00000 4.50 V 7.0812e-6 A -0.00000 6.50 V 1.0229e-5 A -0.00000 8.50 V 1.3376e-5 A -0.00000
+vco2 4 sections, exp +0.010 V: 0.50 V 7.6191e-7 A -0.00000 2.50 V 3.8180e-6 A -0.00000 4.50 V 6.8734e-6 A -0.00000 6.50 V 9.9283e-6 A -0.00000 8.50 V 1.2983e-5 A -0.00000
+vco1 8 sections, exp -0.010 V: 0.50 V 8.5787e-7 A -0.00000 2.50 V 4.2860e-6 A -0.00000 4.50 V 7.7125e-6 A -0.00000 6.50 V 1.1138e-5 A -0.00000 8.50 V 1.4562e-5 A -0.00000
+vco2 8 sections, exp -0.010 V: 0.50 V 8.3376e-7 A +0.00000 2.50 V 4.1608e-6 A -0.00000 4.50 V 7.4862e-6 A -0.00000 6.50 V 1.0810e-5 A -0.00000 8.50 V 1.4133e-5 A -0.00000
+vco1 8 sections, exp +0.000 V: 0.50 V 5.8137e-7 A -0.00000 2.50 V 2.9049e-6 A -0.00000 4.50 V 5.2277e-6 A -0.00000 6.50 V 7.5499e-6 A -0.00000 8.50 V 9.8716e-6 A -0.00000
+vco2 8 sections, exp +0.000 V: 0.50 V 5.6503e-7 A -0.00000 2.50 V 2.8200e-6 A -0.00000 4.50 V 5.0743e-6 A -0.00000 6.50 V 7.3280e-6 A -0.00000 8.50 V 9.5813e-6 A -0.00000
+vco1 8 sections, exp +0.010 V: 0.50 V 3.9399e-7 A -0.00001 2.50 V 1.9688e-6 A -0.00000 4.50 V 3.5432e-6 A -0.00000 6.50 V 5.1174e-6 A -0.00000 8.50 V 6.6915e-6 A -0.00000
+vco1: the converter's current within 0.00002 cent of ngspice
+test ref23_vco1_converter_matches_ngspice_at_every_scale ... ok
+vco2 8 sections, exp +0.010 V: 0.50 V 3.8292e-7 A -0.00001 2.50 V 1.9112e-6 A -0.00000 4.50 V 3.4392e-6 A -0.00000 6.50 V 4.9670e-6 A -0.00000 8.50 V 6.4946e-6 A -0.00000
+vco2: the converter's current within 0.00002 cent of ngspice
+test ref23_vco2_converter_matches_ngspice_at_every_scale ... ok
+vco1 1 sections: table built in 3.99 s; worst so far 0.00080 cent at (10.125, -0.03750000000000003, 0.0003971980204464382)
+vco2 1 sections: table built in 4.19 s; worst so far 0.00079 cent at (10.125, -0.03750000000000003, 0.00038572587042932753)
+vco1 8 sections: table built in 3.22 s; worst so far 0.00080 cent at (10.125, -0.03750000000000003, 0.0003971980204464382)
+test ref23_vco1_converter_table_matches_its_offline_solve ... ok
+vco2 8 sections: table built in 3.04 s; worst so far 0.00079 cent at (10.125, -0.03750000000000003, 0.00038572587042932753)
+test ref23_vco2_converter_table_matches_its_offline_solve ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 7.56s
+
+     Running tests/vco_pitch.rs (/home/idlewile/.cache/ms20-vcomerge/target/debug/deps/vco_pitch-b091dc57d3a424a6)
+
+running 2 tests
+test ref23_vco1_pitch_from_its_cv_matches_ngspice_at_every_scale has been running for over 60 seconds
+test ref23_vco2_pitch_from_its_cv_matches_ngspice_at_every_scale has been running for over 60 seconds
+vco1 1 sections, 8.3796 V: left out on this calibration
+vco1 1 sections, 1.0461 V: 260.8231 Hz, ngspice 260.8212 Hz, +0.01237 cents
+vco1 1 sections, 2.0941 V: 522.5506 Hz, ngspice 522.5470 Hz, +0.01182 cents
+vco1 1 sections, 4.1914 V: 1045.0341 Hz, ngspice 1045.0261 Hz, +0.01322 cents
+vco1 2 sections, 1.0461 V: 130.6289 Hz, ngspice 130.6277 Hz, +0.01503 cents
+vco1 2 sections, 2.0941 V: 261.6702 Hz, ngspice 261.6683 Hz, +0.01253 cents
+vco1 2 sections, 4.1914 V: 523.5397 Hz, ngspice 523.5361 Hz, +0.01183 cents
+vco1 2 sections, 8.3796 V: 1045.2267 Hz, ngspice 1045.2187 Hz, +0.01322 cents
+vco1 4 sections, 1.0461 V: 65.4770 Hz, ngspice 65.4762 Hz, +0.01991 cents
+vco1 4 sections, 2.0941 V: 131.0528 Hz, ngspice 131.0516 Hz, +0.01513 cents
+vco1 4 sections, 4.1914 V: 262.1655 Hz, ngspice 262.1636 Hz, +0.01252 cents
+vco1 4 sections, 8.3796 V: 523.6360 Hz, ngspice 523.6324 Hz, +0.01184 cents
+vco1 8 sections, 1.0461 V: 32.8778 Hz, ngspice 32.8772 Hz, +0.02858 cents
+vco1 8 sections, 2.0941 V: 65.6891 Hz, ngspice 65.6883 Hz, +0.01998 cents
+vco1 8 sections, 4.1914 V: 131.3007 Hz, ngspice 131.2995 Hz, +0.01515 cents
+vco1 8 sections, 8.3796 V: 262.2137 Hz, ngspice 262.2118 Hz, +0.01255 cents
+vco1: pitch from the CV within 0.02858 cent of ngspice's section
+test ref23_vco1_pitch_from_its_cv_matches_ngspice_at_every_scale ... ok
+vco2 1 sections, 1.0461 V: 521.1092 Hz, ngspice 521.1480 Hz, -0.12868 cents
+vco2 1 sections, 2.0941 V: 1043.8653 Hz, ngspice 1043.9425 Hz, -0.12797 cents
+vco2 1 sections, 4.1914 V: 2087.5745 Hz, ngspice 2087.7246 Hz, -0.12442 cents
+vco2 1 sections, 8.3796 V: 4163.1585 Hz, ngspice 4163.4401 Hz, -0.11711 cents
+vco2 2 sections, 1.0461 V: 260.9207 Hz, ngspice 260.9398 Hz, -0.12640 cents
+vco2 2 sections, 2.0941 V: 522.6332 Hz, ngspice 522.6720 Hz, -0.12854 cents
+vco2 2 sections, 4.1914 V: 1045.6733 Hz, ngspice 1045.7506 Hz, -0.12796 cents
+vco2 2 sections, 8.3796 V: 2087.7921 Hz, ngspice 2087.9421 Hz, -0.12443 cents
+vco2 4 sections, 1.0461 V: 130.7278 Hz, ngspice 130.7370 Hz, -0.12132 cents
+vco2 4 sections, 2.0941 V: 261.6833 Hz, ngspice 261.7024 Hz, -0.12644 cents
+vco2 4 sections, 4.1914 V: 523.5384 Hz, ngspice 523.5772 Hz, -0.12851 cents
+vco2 4 sections, 8.3796 V: 1045.7819 Hz, ngspice 1045.8592 Hz, -0.12795 cents
+vco2 8 sections, 1.0461 V: 65.5979 Hz, ngspice 65.6021 Hz, -0.11234 cents
+vco2 8 sections, 2.0941 V: 131.1093 Hz, ngspice 131.1185 Hz, -0.12106 cents
+vco2 8 sections, 4.1914 V: 262.1363 Hz, ngspice 262.1554 Hz, -0.12635 cents
+vco2 8 sections, 8.3796 V: 523.5927 Hz, ngspice 523.6315 Hz, -0.12850 cents
+vco2: pitch from the CV within 0.12868 cent of ngspice's section
+
+thread 'ref23_vco2_pitch_from_its_cv_matches_ngspice_at_every_scale' (2435318) panicked at crates/ms20/tests/vco_pitch.rs:149:5:
+vco2: 0.1286806268547587 cent
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test ref23_vco2_pitch_from_its_cv_matches_ngspice_at_every_scale ... FAILED
+
+failures:
+
+failures:
+    ref23_vco2_pitch_from_its_cv_matches_ngspice_at_every_scale
+
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 272.08s
+
+error: test failed, to rerun pass `-p ms20 --test vco_pitch`
+error: 3 targets failed:
+    `-p ms20 --test portamento`
+    `-p ms20 --test shapers`
+    `-p ms20 --test vco_pitch`

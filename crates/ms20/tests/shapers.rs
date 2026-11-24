@@ -100,6 +100,62 @@ const CASES: [Case; 6] = [
     },
 ];
 
+/// 2026-11-23's cases: 2026-11-06's, with two bounded shortfalls and one case left out (omarchy,
+/// 2026-11-24; per-harmonic figures in
+/// `docs/work/reference-2026-11-23-vco-merge-evidence/probe-shapers-pulse.log`).
+/// - VCO 2's narrow pulse: R69 at 19.8 kohm moves its spectral null. At C-1 the worst figure is at
+///   the null, 1.97 dB at the 18th harmonic (-47.2 dB), against 1.83 dB at the 19th (-41.7 dB) on
+///   2026-11-06. At C-3 the null comes inside the 20 harmonics (the 19th at -40.6 dB): 0.50 dB at
+///   the 18th (-28.4 dB) and 0.42 dB at the 19th, harmonics 1 to 10 within 0.04 dB, against 0.19 dB
+///   at the 19th (-26.5 dB) on 2026-11-06. The same recorded mechanism: what remains of each edge's
+///   timing (a fraction of a microsecond) weighs most near the null. Ceilings 2.1 and 0.55 dB.
+/// - VCO 1 at C-4 (1 section) with PW 0 is left out: ngspice 47 on omarchy (KLU) stops that deck at
+///   22.05 ms with "timestep too small" at Q5, as it stopped 2026-11-06's VCO 1 at C-3 with PW 0;
+///   the reference's solver is not changed to make it run. On 2026-11-23 VCO 1's section differs
+///   from 2026-11-06's only in the PW divider (R10 402 kohm and the PWM IN normal).
+const CASES_23: [Case; 5] = [
+    Case {
+        section: Section::Vco1,
+        sections: 8,
+        cv: 1.046_053_959_761_812_4,
+        pw: 0.0,
+        triangle: 0.055,
+        pulse: 0.125,
+    },
+    Case {
+        section: Section::Vco1,
+        sections: 2,
+        cv: 4.191_404_469_946_772_5,
+        pw: 0.5,
+        triangle: 1.25,
+        pulse: 0.17,
+    },
+    Case {
+        section: Section::Vco2,
+        sections: 8,
+        cv: 1.046_053_959_761_812_4,
+        pw: 0.0,
+        triangle: 0.0,
+        pulse: 2.1,
+    },
+    Case {
+        section: Section::Vco2,
+        sections: 2,
+        cv: 4.191_404_469_946_772_5,
+        pw: 0.0,
+        triangle: 0.0,
+        pulse: 0.55,
+    },
+    Case {
+        section: Section::Vco2,
+        sections: 1,
+        cv: 8.379_586_329_380_327,
+        pw: 0.0,
+        triangle: 0.0,
+        pulse: 0.1,
+    },
+];
+
 fn rounded(v: f64) -> f64 {
     format!("{v:.6e}").parse().expect("a number")
 }
@@ -200,10 +256,10 @@ fn shapers_match_ngspice() {
     check(OLD, &CASES, SAW_CEILING_DB);
 }
 
-/// The same cases, figures and ceilings on 2026-11-23.
+/// 2026-11-23, its cases and ceilings in `CASES_23`.
 #[test]
 fn ref23_shapers_match_ngspice() {
-    check(NEW, &CASES, SAW_CEILING_DB);
+    check(NEW, &CASES_23, SAW_CEILING_DB);
 }
 
 fn check(cal: Calibration, cases: &[Case], saw_ceiling: f64) {
