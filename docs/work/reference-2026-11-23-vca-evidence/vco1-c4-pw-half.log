@@ -1,0 +1,14 @@
+   Compiling ms20 v0.1.0 (/home/idlewile/Code/ms20-circuit-w-reference-2026-11-23-build/crates/ms20)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.71s
+     Running tests/shapers.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/shapers-538179db9710d024)
+
+running 1 test
+test ref23_vco1_at_c4_with_pw_half_matches_ngspice has been running for over 60 seconds
+vco1 1 sections, 8.3796 V, PW 0.5: saw harmonics 1 to 9 within 0.0151 dB
+vco1 1 sections, 8.3796 V, PW 0.5: triangle harmonics 1 to 9 within 2.7547 dB
+vco1 1 sections, 8.3796 V, PW 0.5: pulse harmonics 1 to 9 within 0.0832 dB
+the saws within 0.0151 dB of ngspice
+test ref23_vco1_at_c4_with_pw_half_matches_ngspice ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 306.74s
+

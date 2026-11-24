@@ -1,0 +1,21 @@
+worktree 1aface4, 0 files changed
+== HEAD 2026-11-06
+default: 5a52e12c89348a32 (Rev1 iterations 191358, capped 0; HI switches 0)
+lp7-peak7: 94f6316d862d6ed6 (Rev1 iterations 222154, capped 0; HI switches 0)
+both-peak10: 463022f5682274ca (Rev1 iterations 319875, capped 0; HI switches 1)
+all: 1f0123f56fe052db
+== HEAD 2026-11-23
+default: 2f806cd6c611aa33 (Rev1 iterations 131352, capped 0; HI switches 0)
+lp7-peak7: 2a3c23d6db94fe86 (Rev1 iterations 155979, capped 0; HI switches 0)
+both-peak10: 16bc3a54bafd4faa (Rev1 iterations 235918, capped 0; HI switches 1)
+all: 730e8012c71e40fc
+== HEAD unset (the default)
+default: 2f806cd6c611aa33 (Rev1 iterations 131352, capped 0; HI switches 0)
+lp7-peak7: 2a3c23d6db94fe86 (Rev1 iterations 155979, capped 0; HI switches 0)
+both-peak10: 16bc3a54bafd4faa (Rev1 iterations 235918, capped 0; HI switches 1)
+all: 730e8012c71e40fc
+== bef4c9b 2026-11-06
+default: 5a52e12c89348a32 (Rev1 iterations 191358, capped 0; HI switches 0)
+lp7-peak7: 94f6316d862d6ed6 (Rev1 iterations 222154, capped 0; HI switches 0)
+both-peak10: 463022f5682274ca (Rev1 iterations 319875, capped 0; HI switches 1)
+all: 1f0123f56fe052db

@@ -38,6 +38,34 @@ through `lp_input`; the low-pass sees its output loaded by R123 and R121 but not
 loads on an output held by its op-amp's feedback, so the neglected currents move those nodes by
 parts in a million (the AC comparison below includes them and agrees within 0.005 dB).
 
+## The KLM-307's VCA: the low-pass and the VCA as one block
+
+On a build with the KLM-307's VCA (`Vca::Klm307`, `REFERENCE_2026_11_23`, the real-time default
+since 2026-11-24) the path is two blocks, not three: the high-pass, then the low-pass and the VCA
+solved together (`Klm307Stage`, `Block<12, 10, 5, 3>`). LP OUT is not a buffered node: IC11.a
+drives it through C32, and the PEAK network (R127, VR22) takes its feedback from it. The VCA's
+input divider (R38 3.3 kohm, R39 220 ohm) ends at Q3's collector, so Q3 shunts LP OUT inside the
+PEAK loop. Leaving Q3's current out, as the early VCA's model leaves Q19's, moved the low-pass's
+self-oscillation by 0.64 cent and 0.027 dB on 2026-11-23 (three times the early VCA's 0.009 dB,
+because the divider is 3.52 kohm against 6.42 kohm); with it solved in the block the figures are
+those of 2026-11-06 or better (`docs/work/reference-2026-11-23-vca-report.md`).
+
+- **Network.** The low-pass's Korg35 as its own block builds it, then the VCA's linear parts
+  (`KLM307_LINEAR`): R40 and C8 at Q3's emitter, IC-5 (its macromodel's linear part) with R41,
+  C9 and R42 across it, C10 and R43 to VOLUME, the bases' network from EG2 (R47, R44, R48) and
+  SIGNAL OUT's load (R42, R47). D15 is left out (its anode is INITIAL GAIN's open jack tip, as the
+  early VCA's D22). Inputs: the constant, `hp_out`, `lp_fc`, the rail and `eg2_vca`; reads LP OUT,
+  the rail current and SIGNAL OUT.
+- **Controls.** The low-pass's six, then Q3's and Q4's `[vbe, vbc]`, the full Gummel-Poon
+  equations with their charges, as Q19's; their analytic Jacobian is checked against central
+  differences with the rest (`hi::rev1::tests`, EG2 at 5 V and 1 V).
+- **Companion factors.** The low-pass's capacitors and charges at its prewarped factor, found on
+  the joined network's own linearisation from HP OUT to LP OUT (so Q3's load counts); the VCA's
+  at `2 / step`. Prewarping the VCA's too changed no guarded figure (measured), and would move its
+  low-frequency corners; its roll-off is the trapezoidal rule's above about 5 kHz.
+- **The period start** tracks the low-pass's limiting diodes (control 5), not the block's last
+  control.
+
 ## A block's equations
 
 Each block's nodes balance their currents, `G v = Bu u + Bh h + N y`:

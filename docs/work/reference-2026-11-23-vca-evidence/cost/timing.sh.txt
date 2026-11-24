@@ -1,0 +1,15 @@
+#!/bin/bash
+# The VCA task cost runs: HI path (hi) and the higher quality (4) on each calibration.
+set -u
+cd "$HOME/Code/ms20-circuit-w-reference-2026-11-23-build"
+export CARGO_TARGET_DIR="$HOME/.cache/ms20-vca/target"
+P=crates/ms20/tests/fixtures/rt-filter-hi-period.txt
+O="$HOME/.cache/ms20-vca/cost"
+echo "start $(date) at $(git rev-parse --short HEAD) $(git status --short crates | wc -l) files changed"
+for mode in hi 4; do
+  for cal in 2026-11-23 2026-11-06; do
+    MS20_CALIBRATION=$cal scripts/realtime/bench_filter_hi2.sh "$P" 2 $mode > "$O/filters-$mode-$cal.csv" 2> "$O/filters-$mode-$cal.load"
+    echo "$mode $cal done $(date +%T)"
+  done
+done
+echo "end $(date)"

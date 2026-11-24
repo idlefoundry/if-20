@@ -1,0 +1,250 @@
+start 12:00:50 12:00:50 up 3 days, 14:17, 10 users, load average: 3.51, 4.98, 6.21
+== hi_rev1
+   Compiling ms20 v0.1.0 (/home/idlewile/Code/ms20-circuit-w-reference-2026-11-23-build/crates/ms20)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.37s
+     Running tests/hi_rev1.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/hi_rev1-d2c5fb2710fd592a)
+
+running 8 tests
+2026-11-23 cutoff sweep at 192000 Hz: window levels within 0.0156 dB; difference at most -23.8 dB under the window
+test ref23_a_cutoff_sweep_follows_ngspice ... ok
+2026-11-23 cutoff sweep at 96000 Hz: window levels within 0.0816 dB; difference at most -16.8 dB under the window
+
+thread 'ref23_hi_cutoff_sweep_follows_ngspice' (100390) panicked at crates/ms20/tests/hi_rev1.rs:531:9:
+0.08161003890242557 -16.814026211460448
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test ref23_hi_cutoff_sweep_follows_ngspice ... FAILED
+2026-11-23 192000 Hz, default panel, drive 1: iterations 1.084 a solve, most 3; mixed 0.020945 dB, own samples 0.000029 dB, first 0.000001 dB; lp_out 0.059861 dB, own samples 0.038963 dB, first 0.000543 dB; signal_output 0.060356 dB, own samples 0.039460 dB, first 0.000555 dB;
+2026-11-23 192000 Hz, HP 0, LP 7 PEAK 7, drive 1: iterations 1.393 a solve, most 3; mixed 0.020945 dB, own samples 0.000029 dB, first 0.000001 dB; lp_out 0.051698 dB, own samples 0.030799 dB, first 0.000183 dB; signal_output 0.052602 dB, own samples 0.031703 dB, first 0.000191 dB;
+2026-11-23 192000 Hz, HP 3 PEAK 7, LP 6 PEAK 7, drive 2: iterations 1.255 a solve, most 7; mixed 0.020945 dB, own samples 0.000029 dB, first 0.000001 dB; lp_out 0.030762 dB, own samples 0.010090 dB, first 0.000414 dB; signal_output 0.030991 dB, own samples 0.010240 dB, first 0.000424 dB;
+test ref23_harmonics_at_the_takes_drive_match_ngspice has been running for over 60 seconds
+2026-11-23 96000 Hz, default panel, drive 1: iterations 1.180 a solve, most 4; mixed 0.083752 dB, own samples 0.000133 dB, first 0.000004 dB; lp_out 0.248941 dB, own samples 0.165258 dB, first 0.002325 dB; signal_output 0.251638 dB, own samples 0.167957 dB, first 0.002386 dB;
+2026-11-23 96000 Hz, HP 0, LP 7 PEAK 7, drive 1: iterations 1.536 a solve, most 4; mixed 0.083752 dB, own samples 0.000133 dB, first 0.000004 dB; lp_out 0.230049 dB, own samples 0.146364 dB, first 0.000780 dB; signal_output 0.233993 dB, own samples 0.150311 dB, first 0.000843 dB;
+2026-11-23 96000 Hz, HP 3 PEAK 7, LP 6 PEAK 7, drive 2: iterations 1.580 a solve, most 8; mixed 0.083752 dB, own samples 0.000133 dB, first 0.000004 dB; lp_out 0.162817 dB, own samples 0.079133 dB, first 0.001328 dB; signal_output 0.163451 dB, own samples 0.079766 dB, first 0.001385 dB;
+2026-11-23 192000 Hz, HP 0, LP 5 PEAK 10, drive 2: iterations 1.546 a solve, most 7; mixed 0.020945 dB, own samples 0.000029 dB, first 0.000001 dB; lp_out 6.106447 dB, own samples 6.082691 dB, first 0.005626 dB; signal_output 3.689294 dB, own samples 3.693877 dB, first 0.006026 dB;
+2026-11-23 96000 Hz, HP 0, LP 5 PEAK 10, drive 2: iterations 1.683 a solve, most 8; mixed 0.083752 dB, own samples 0.000133 dB, first 0.000004 dB; lp_out 15.476642 dB, own samples 15.513120 dB, first 0.016080 dB; signal_output 16.519874 dB, own samples 16.556454 dB, first 0.017295 dB;
+2026-11-23 192000 Hz, both CUTOFF and PEAK 10, drive 2: iterations 1.080 a solve, most 14; mixed 0.020945 dB, own samples 0.000029 dB, first 0.000001 dB; lp_out 30.768086 dB, own samples 30.762155 dB, first 30.762155 dB; signal_output 30.548464 dB, own samples 30.549492 dB, first 30.549492 dB;
+test ref23_harmonics_at_the_takes_drive_match_ngspice ... ok
+test ref23_hi_harmonics_at_the_takes_drive_match_ngspice has been running for over 60 seconds
+2026-11-23 96000 Hz, both CUTOFF and PEAK 10, drive 2: iterations 6.681 a solve, most 14; mixed 0.083752 dB, own samples 0.000133 dB, first 0.000004 dB; lp_out 27.686220 dB, own samples 27.676384 dB, first 27.676384 dB; signal_output 26.618679 dB, own samples 26.621840 dB, first 26.621840 dB;
+
+thread 'ref23_hi_harmonics_at_the_takes_drive_match_ngspice' (100765) panicked at crates/ms20/tests/hi_rev1.rs:272:5:
+[
+    "HP 0, LP 5 PEAK 10, drive 2 lp_out: first harmonic 0.01608046085943064 dB",
+    "HP 0, LP 5 PEAK 10, drive 2 signal_output: first harmonic 0.01729474576770256 dB",
+]
+test ref23_hi_harmonics_at_the_takes_drive_match_ngspice ... FAILED
+test ref23_hi_self_oscillation_pitch_matches_ngspice has been running for over 60 seconds
+| 2026-11-23 | 96000 | LP | 2 | 53.333 | -0.001 | -0.000 |
+| 2026-11-23 | 96000 | LP | 4 | 277.505 | +0.041 | -0.000 |
+| 2026-11-23 | 96000 | LP | 6 | 1523.862 | +0.919 | -0.000 |
+| 2026-11-23 | 96000 | LP | 8 | 8769.375 | +25.035 | +0.210 |
+| 2026-11-23 | 96000 | HP | 2 | 48.104 | -0.017 | +0.005 |
+| 2026-11-23 | 96000 | HP | 4 | 242.576 | +0.028 | +0.006 |
+| 2026-11-23 | 96000 | HP | 6 | 1324.142 | +0.701 | +0.006 |
+| 2026-11-23 | 96000 | HP | 8 | 7649.928 | +18.171 | +0.247 |
+test ref23_hi_self_oscillation_pitch_matches_ngspice ... ok
+| 2026-11-23 | 96000 | 0 V | ngspice's first harmonic -156.30 dBV | harmonics 1 to 20 within 0.1973 dB | first -0.0116 dB |
+| 2026-11-23 | 96000 | 0.28 V | ngspice's first harmonic -103.63 dBV | harmonics 1 to 20 within 0.2804 dB | first +0.0019 dB |
+| 2026-11-23 | 96000 | 0.84 V | ngspice's first harmonic -37.36 dBV | harmonics 1 to 20 within 0.0396 dB | first -0.0001 dB |
+| 2026-11-23 | 96000 | 1.44 V | ngspice's first harmonic -29.30 dBV | harmonics 1 to 20 within 0.0380 dB | first -0.0001 dB |
+| 2026-11-23 | 96000 | 2.46 V | ngspice's first harmonic -23.46 dBV | harmonics 1 to 20 within 0.0372 dB | first -0.0001 dB |
+| 2026-11-23 | 96000 | 5.07 V | ngspice's first harmonic -17.29 dBV | harmonics 1 to 20 within 0.0357 dB | first -0.0001 dB |
+test ref23_hi_vca_at_the_takes_drive_matches_ngspice ... ok
+| 2026-11-23 | 192000 | LP | 2 | 53.333 | -0.001 | -0.000 |
+| 2026-11-23 | 192000 | LP | 4 | 277.505 | +0.019 | -0.000 |
+| 2026-11-23 | 192000 | LP | 6 | 1523.862 | +0.303 | -0.000 |
+| 2026-11-23 | 192000 | LP | 8 | 8769.375 | +7.283 | +0.139 |
+| 2026-11-23 | 192000 | HP | 2 | 48.104 | -0.018 | +0.005 |
+| 2026-11-23 | 192000 | HP | 4 | 242.576 | +0.011 | +0.006 |
+| 2026-11-23 | 192000 | HP | 6 | 1324.142 | +0.232 | +0.006 |
+| 2026-11-23 | 192000 | HP | 8 | 7649.928 | +5.515 | +0.129 |
+test ref23_self_oscillation_pitch_matches_ngspice ... ok
+| 2026-11-23 | 192000 | 0 V | ngspice's first harmonic -156.30 dBV | harmonics 1 to 20 within 0.0503 dB | first -0.0117 dB |
+| 2026-11-23 | 192000 | 0.28 V | ngspice's first harmonic -103.63 dBV | harmonics 1 to 20 within 0.0657 dB | first +0.0005 dB |
+| 2026-11-23 | 192000 | 0.84 V | ngspice's first harmonic -37.36 dBV | harmonics 1 to 20 within 0.0108 dB | first -0.0000 dB |
+| 2026-11-23 | 192000 | 1.44 V | ngspice's first harmonic -29.30 dBV | harmonics 1 to 20 within 0.0105 dB | first -0.0000 dB |
+| 2026-11-23 | 192000 | 2.46 V | ngspice's first harmonic -23.46 dBV | harmonics 1 to 20 within 0.0102 dB | first -0.0000 dB |
+| 2026-11-23 | 192000 | 5.07 V | ngspice's first harmonic -17.29 dBV | harmonics 1 to 20 within 0.0099 dB | first -0.0000 dB |
+test ref23_vca_at_the_takes_drive_matches_ngspice ... ok
+
+failures:
+
+failures:
+    ref23_hi_cutoff_sweep_follows_ngspice
+    ref23_hi_harmonics_at_the_takes_drive_match_ngspice
+
+test result: FAILED. 6 passed; 2 failed; 0 ignored; 0 measured; 6 filtered out; finished in 157.53s
+
+error: test failed, to rerun pass `-p ms20 --test hi_rev1`
+== hi_rev1_ac
+   Compiling ms20 v0.1.0 (/home/idlewile/Code/ms20-circuit-w-reference-2026-11-23-build/crates/ms20)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.51s
+     Running tests/hi_rev1_ac.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/hi_rev1_ac-9c2a1c7d4a02fe5b)
+
+running 6 tests
+output 0: stepped 1.061753e-1, linearised 1.061749e-1 (3.80e-6)
+output 1: stepped 3.591247e-1, linearised 3.591385e-1 (3.83e-5)
+output 2: stepped 6.648731e-1, linearised 6.648991e-1 (3.92e-5)
+test ref23_hi_small_signal_matches_a_small_sine ... ok
+| 0 | -119.8809 | -119.8749 | +0.005958 |
+| 0.28 | -91.1789 | -91.1794 | -0.000524 |
+| 0.5 | -39.4363 | -39.4365 | -0.000232 |
+| 0.84 | -24.4118 | -24.4120 | -0.000233 |
+| 1 | -21.4218 | -21.4220 | -0.000233 |
+| 1.2 | -18.7336 | -18.7339 | -0.000233 |
+| 1.44 | -16.3553 | -16.3555 | -0.000233 |
+| 1.96 | -12.8224 | -12.8226 | -0.000233 |
+| 2.46 | -10.5069 | -10.5071 | -0.000233 |
+| 2.95 | -8.7942 | -8.7944 | -0.000233 |
+| 3.51 | -7.2558 | -7.2560 | -0.000233 |
+| 4.08 | -5.9966 | -5.9969 | -0.000234 |
+| 4.72 | -4.8383 | -4.8385 | -0.000234 |
+| 5.07 | -4.2910 | -4.2912 | -0.000234 |
+2026-11-23 VCA law at 96000 Hz: largest difference 0.005958 dB
+test ref23_hi_vca_law_matches_ngspice ... ok
+2026-11-23 96000 Hz
+| Filter | CUTOFF | PEAK | Feature | ngspice Hz | cents | dB | largest dB, 20 Hz to 20 kHz | fractions |
+| HP | 0 | 0 | corner | 24.74 | -0.003 | -0.000 | 0.475 at 19974 Hz | 0.07595, 0.00000 |
+| HP | 0 | 7 | differ: None None | | | | 0.465 at 19974 Hz | 0.07595, 0.52639 |
+| HP | 0 | 10 | peak | 21.84 | -0.042 | +0.000 | 0.463 at 19974 Hz | 0.07595, 1.00000 |
+| HP | 2 | 0 | corner | 91.68 | -0.001 | -0.000 | 0.475 at 19974 Hz | 0.22283, 0.00000 |
+| HP | 2 | 7 | peak | 59.44 | -0.028 | +0.000 | 0.465 at 19974 Hz | 0.22283, 0.52639 |
+| HP | 2 | 10 | peak | 68.07 | -0.015 | +0.000 | 0.463 at 19974 Hz | 0.22283, 1.00000 |
+| HP | 4 | 0 | corner | 501.30 | -0.000 | -0.000 | 0.474 at 19974 Hz | 0.42019, 0.00000 |
+| HP | 4 | 7 | peak | 304.09 | -0.006 | +0.000 | 0.467 at 19974 Hz | 0.42019, 0.52639 |
+| HP | 4 | 10 | peak | 345.00 | -0.017 | +0.000 | 0.465 at 19974 Hz | 0.42019, 1.00000 |
+| HP | 6 | 0 | corner | 1923.92 | -0.006 | -0.000 | 0.450 at 19974 Hz | 0.59462, 0.00000 |
+| HP | 6 | 7 | peak | 1325.84 | +0.023 | +0.000 | 0.482 at 19974 Hz | 0.59462, 0.52639 |
+| HP | 6 | 10 | peak | 1502.23 | -0.220 | +0.000 | 0.479 at 19974 Hz | 0.59462, 1.00000 |
+| HP | 8 | 0 | corner | 5922.04 | +0.137 | +0.000 | 0.109 at 13896 Hz | 0.80769, 0.00000 |
+| HP | 8 | 7 | peak | 7757.31 | +0.256 | +0.001 | 0.906 at 19974 Hz | 0.80769, 0.52639 |
+| HP | 8 | 10 | peak | 8865.93 | -7.654 | +0.001 | 0.744 at 19974 Hz | 0.80769, 1.00000 |
+| HP | 10 | 0 | corner | 9689.65 | +65.927 | +0.219 | 0.322 at 1148 Hz | 1.00000, 0.00000 |
+| HP | 10 | 7 | corner | 16753.78 | +70.193 | -0.015 | 1.371 at 3218 Hz | 1.00000, 0.52639 |
+| HP | 10 | 10 | corner | 15100.21 | +107.577 | +0.380 | 1.061 at 2345 Hz | 1.00000, 1.00000 |
+| LP | 0 | 0 | corner | 26.37 | -0.000 | -0.000 | 0.000 at 86 Hz | 0.06380, 0.00000 |
+| LP | 0 | 7 | corner | 21.97 | -0.000 | -0.000 | 0.000 at 22 Hz | 0.06380, 0.55998 |
+| LP | 0 | 10 | corner | 24.20 | -0.001 | +0.000 | 0.000 at 49 Hz | 0.06380, 1.00000 |
+| LP | 2 | 0 | corner | 34.78 | -0.001 | +0.000 | 0.000 at 166 Hz | 0.19958, 0.00000 |
+| LP | 2 | 7 | peak | 53.67 | +0.056 | +0.000 | 0.000 at 102 Hz | 0.19958, 0.55998 |
+| LP | 2 | 10 | corner | 68.16 | +0.001 | -0.000 | 0.000 at 161 Hz | 0.19958, 1.00000 |
+| LP | 4 | 0 | corner | 148.84 | -0.000 | +0.000 | 0.004 at 928 Hz | 0.41681, 0.00000 |
+| LP | 4 | 7 | peak | 328.81 | +0.066 | -0.000 | 0.002 at 638 Hz | 0.41681, 0.55998 |
+| LP | 4 | 10 | corner | 399.76 | -0.011 | -0.000 | 0.006 at 1006 Hz | 0.41681, 1.00000 |
+| LP | 6 | 0 | corner | 684.63 | -0.000 | +0.000 | 0.092 at 4367 Hz | 0.60091, 0.00000 |
+| LP | 6 | 7 | peak | 1554.62 | +0.091 | -0.000 | 0.057 at 3056 Hz | 0.60091, 0.55998 |
+| LP | 6 | 10 | corner | 1887.44 | -0.523 | -0.000 | 0.133 at 4761 Hz | 0.60091, 1.00000 |
+| LP | 8 | 0 | corner | 3561.07 | -0.001 | +0.000 | 2.509 at 19974 Hz | 0.79901, 0.00000 |
+| LP | 8 | 7 | peak | 7899.09 | +0.335 | -0.001 | 1.631 at 15237 Hz | 0.79901, 0.55998 |
+| LP | 8 | 10 | corner | 9824.45 | -14.136 | -0.002 | 2.874 at 19974 Hz | 0.79901, 1.00000 |
+| LP | 10 | 0 | corner | 13386.55 | -0.007 | +0.000 | 0.782 at 19974 Hz | 1.00000, 0.00000 |
+| LP | 10 | 7 | differ: None None | | | | 1.574 at 19974 Hz | 1.00000, 0.55998 |
+| LP | 10 | 10 | differ: None None | | | | 0.031 at 19974 Hz | 1.00000, 1.00000 |
+test ref23_hi_resonance_at_every_cutoff_and_peak_mark_matches_ngspice ... ok
+2026-11-23 192000 Hz
+| Filter | CUTOFF | PEAK | Feature | ngspice Hz | cents | dB | largest dB, 20 Hz to 20 kHz | fractions |
+| HP | 0 | 0 | corner | 24.74 | -0.003 | +0.000 | 0.101 at 19974 Hz | 0.07595, 0.00000 |
+| HP | 0 | 7 | differ: None None | | | | 0.099 at 19974 Hz | 0.07595, 0.52639 |
+| HP | 0 | 10 | peak | 21.84 | -0.042 | +0.000 | 0.098 at 19974 Hz | 0.07595, 1.00000 |
+| HP | 2 | 0 | corner | 91.68 | -0.001 | -0.000 | 0.101 at 19974 Hz | 0.22283, 0.00000 |
+| HP | 2 | 7 | peak | 59.44 | -0.028 | +0.000 | 0.099 at 19974 Hz | 0.22283, 0.52639 |
+| HP | 2 | 10 | peak | 68.07 | -0.014 | +0.000 | 0.098 at 19974 Hz | 0.22283, 1.00000 |
+| HP | 4 | 0 | corner | 501.30 | +0.001 | +0.000 | 0.100 at 19974 Hz | 0.42019, 0.00000 |
+| HP | 4 | 7 | peak | 304.09 | -0.006 | +0.000 | 0.099 at 19974 Hz | 0.42019, 0.52639 |
+| HP | 4 | 10 | peak | 345.00 | -0.006 | +0.000 | 0.098 at 19974 Hz | 0.42019, 1.00000 |
+| HP | 6 | 0 | corner | 1923.92 | -0.002 | -0.000 | 0.095 at 19974 Hz | 0.59462, 0.00000 |
+| HP | 6 | 7 | peak | 1325.84 | +0.023 | +0.000 | 0.103 at 19974 Hz | 0.59462, 0.52639 |
+| HP | 6 | 10 | peak | 1502.23 | +0.010 | +0.000 | 0.101 at 19974 Hz | 0.59462, 1.00000 |
+| HP | 8 | 0 | corner | 5922.04 | +0.134 | +0.000 | 0.028 at 14302 Hz | 0.80769, 0.00000 |
+| HP | 8 | 7 | peak | 7757.31 | +0.256 | +0.001 | 0.210 at 19974 Hz | 0.80769, 0.52639 |
+| HP | 8 | 10 | peak | 8865.93 | -1.523 | +0.001 | 0.166 at 19974 Hz | 0.80769, 1.00000 |
+| HP | 10 | 0 | corner | 9689.65 | +17.049 | +0.058 | 0.074 at 1148 Hz | 1.00000, 0.00000 |
+| HP | 10 | 7 | corner | 16753.78 | +21.417 | +0.157 | 0.240 at 3218 Hz | 1.00000, 0.52639 |
+| HP | 10 | 10 | corner | 15100.21 | +27.646 | +0.150 | 0.191 at 2345 Hz | 1.00000, 1.00000 |
+| LP | 0 | 0 | corner | 26.37 | -0.000 | -0.000 | 0.000 at 86 Hz | 0.06380, 0.00000 |
+| LP | 0 | 7 | corner | 21.97 | -0.000 | -0.000 | 0.000 at 22 Hz | 0.06380, 0.55998 |
+| LP | 0 | 10 | corner | 24.20 | -0.001 | +0.000 | 0.000 at 20 Hz | 0.06380, 1.00000 |
+| LP | 2 | 0 | corner | 34.78 | -0.000 | +0.000 | 0.000 at 166 Hz | 0.19958, 0.00000 |
+| LP | 2 | 7 | peak | 53.67 | +0.056 | +0.000 | 0.000 at 49 Hz | 0.19958, 0.55998 |
+| LP | 2 | 10 | corner | 68.16 | +0.002 | -0.000 | 0.000 at 81 Hz | 0.19958, 1.00000 |
+| LP | 4 | 0 | corner | 148.84 | -0.000 | +0.000 | 0.001 at 928 Hz | 0.41681, 0.00000 |
+| LP | 4 | 7 | peak | 328.81 | +0.066 | -0.000 | 0.000 at 638 Hz | 0.41681, 0.55998 |
+| LP | 4 | 10 | corner | 399.76 | +0.010 | -0.000 | 0.001 at 1006 Hz | 0.41681, 1.00000 |
+| LP | 6 | 0 | corner | 684.63 | -0.000 | +0.000 | 0.023 at 4367 Hz | 0.60091, 0.00000 |
+| LP | 6 | 7 | peak | 1554.62 | +0.091 | -0.000 | 0.014 at 3056 Hz | 0.60091, 0.55998 |
+| LP | 6 | 10 | corner | 1887.44 | -0.071 | -0.000 | 0.032 at 4761 Hz | 0.60091, 1.00000 |
+| LP | 8 | 0 | corner | 3561.07 | -0.001 | +0.000 | 0.558 at 19974 Hz | 0.79901, 0.00000 |
+| LP | 8 | 7 | peak | 7899.09 | +0.335 | -0.001 | 0.386 at 15237 Hz | 0.79901, 0.55998 |
+| LP | 8 | 10 | corner | 9824.45 | -3.320 | -0.002 | 0.646 at 19974 Hz | 0.79901, 1.00000 |
+| LP | 10 | 0 | corner | 13386.55 | -0.003 | +0.000 | 0.167 at 19974 Hz | 1.00000, 0.00000 |
+| LP | 10 | 7 | differ: None None | | | | 0.292 at 19974 Hz | 1.00000, 0.55998 |
+| LP | 10 | 10 | differ: None None | | | | 0.006 at 19974 Hz | 1.00000, 1.00000 |
+test ref23_resonance_at_every_cutoff_and_peak_mark_matches_ngspice ... ok
+| 0 | -119.8809 | -119.8794 | +0.001489 |
+| 0.28 | -91.1789 | -91.1790 | -0.000131 |
+| 0.5 | -39.4363 | -39.4363 | -0.000058 |
+| 0.84 | -24.4118 | -24.4118 | -0.000058 |
+| 1 | -21.4218 | -21.4218 | -0.000058 |
+| 1.2 | -18.7336 | -18.7337 | -0.000058 |
+| 1.44 | -16.3553 | -16.3554 | -0.000058 |
+| 1.96 | -12.8224 | -12.8225 | -0.000058 |
+| 2.46 | -10.5069 | -10.5069 | -0.000058 |
+| 2.95 | -8.7942 | -8.7943 | -0.000058 |
+| 3.51 | -7.2558 | -7.2558 | -0.000058 |
+| 4.08 | -5.9966 | -5.9967 | -0.000058 |
+| 4.72 | -4.8383 | -4.8384 | -0.000058 |
+| 5.07 | -4.2910 | -4.2910 | -0.000059 |
+2026-11-23 VCA law at 192000 Hz: largest difference 0.001489 dB
+test ref23_vca_law_matches_ngspice ... ok
+output 0: stepped 1.061686e-1, linearised 1.061682e-1 (3.40e-6)
+output 1: stepped 3.593874e-1, linearised 3.594014e-1 (3.91e-5)
+output 2: stepped 6.653738e-1, linearised 6.654003e-1 (3.99e-5)
+test ref23_small_signal_matches_a_small_sine ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 28.29s
+
+== hi_switch
+   Compiling ms20 v0.1.0 (/home/idlewile/Code/ms20-circuit-w-reference-2026-11-23-build/crates/ms20)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.33s
+     Running tests/hi_switch.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/hi_switch-1dc6b24c11273bda)
+
+running 2 tests
+2026-11-23, SIGNAL OUT: largest -91.3 dB; second difference over the held path's by 0.0097
+
+thread 'ref23_hi_rate_change_carries_the_state_without_a_step' (133014) panicked at crates/ms20/tests/hi_switch.rs:186:5:
+-91.33697459473177 0.009717318438993428
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test ref23_hi_rate_change_carries_the_state_without_a_step ... FAILED
+test ref23_hi_rate_change_sweep_follows_ngspice has been running for over 60 seconds
+v(signal_output), PEAK 7: ngspice's 10 ms windows 1.94e-3 to 7.91e-3 V; levels against ngspice within 1.00 dB (HI), 0.97 (held at twice), 1.48 (held at four times)
+v(signal_output), PEAK 10: ngspice's 10 ms windows 1.64e-3 to 6.30e-3 V; levels against ngspice within 36.32 dB (HI), 30.82 (held at twice), 26.54 (held at four times)
+
+thread 'ref23_hi_rate_change_sweep_follows_ngspice' (133015) panicked at crates/ms20/tests/hi_switch.rs:366:9:
+[36.32358322438108, 30.823907953518624, 26.537552083152107]
+test ref23_hi_rate_change_sweep_follows_ngspice ... FAILED
+
+failures:
+
+failures:
+    ref23_hi_rate_change_carries_the_state_without_a_step
+    ref23_hi_rate_change_sweep_follows_ngspice
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 4 filtered out; finished in 164.60s
+
+error: test failed, to rerun pass `-p ms20 --test hi_switch`
+end 12:06:45 12:06:45 up 3 days, 14:23, 10 users, load average: 9.92, 8.59, 7.45
+== HEAD 2026-11-06
+default: 5a52e12c89348a32 (Rev1 iterations 191358, capped 0; HI switches 0)
+lp7-peak7: 94f6316d862d6ed6 (Rev1 iterations 222154, capped 0; HI switches 0)
+both-peak10: 463022f5682274ca (Rev1 iterations 319875, capped 0; HI switches 1)
+all: 1f0123f56fe052db
+== HEAD 2026-11-23
+default: 2f806cd6c611aa33 (Rev1 iterations 131352, capped 0; HI switches 0)
+lp7-peak7: 2a3c23d6db94fe86 (Rev1 iterations 155979, capped 0; HI switches 0)
+both-peak10: 16bc3a54bafd4faa (Rev1 iterations 235918, capped 0; HI switches 1)
+all: 730e8012c71e40fc
+== bef4c9b 2026-11-06
+default: 5a52e12c89348a32 (Rev1 iterations 191358, capped 0; HI switches 0)
+lp7-peak7: 94f6316d862d6ed6 (Rev1 iterations 222154, capped 0; HI switches 0)
+both-peak10: 4a0daa7b0a6bcd5c (Rev1 iterations 311557, capped 0; HI switches 0)
+all: 2a47536a7c10a28e

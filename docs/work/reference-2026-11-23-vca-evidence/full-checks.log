@@ -1,0 +1,765 @@
+start Tue Nov 24 14:47:35 EST 2026 at 1aface4, 0 changed;  14:47:35 up  1:45,  4 users,  load average: 22.56, 9.01, 4.09
+== fmt
+fmt exit 0
+== clippy
+    Checking ms20 v0.1.0 (/home/idlewile/Code/ms20-circuit-w-reference-2026-11-23-build/crates/ms20)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.67s
+clippy exit 0
+== test
+   Compiling ms20 v0.1.0 (/home/idlewile/Code/ms20-circuit-w-reference-2026-11-23-build/crates/ms20)
+   Compiling ms20-circuit v0.1.0 (/home/idlewile/Code/ms20-circuit-w-reference-2026-11-23-build/crates/ms20-circuit)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 17.76s
+     Running unittests src/lib.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/ms20-4aeab308d15b2004)
+
+running 41 tests
+test calibration::tests::filter_type_switches_only_the_filters ... ok
+test calibration::tests::names_give_the_calibrations ... ok
+test calibration::tests::eg2_of_2026_11_06_is_the_drawings ... ok
+test hi::eg2::tests::contour_rate_and_step_inputs_fail_closed ... ok
+test hi::eg2::tests::every_algebraic_iteration_cap_is_counted_and_fails ... ok
+test hi::eg2_hybrid::tests::bracketed_roots_and_charge_curve_match_their_equations ... ok
+test hi::expm::tests::exponential_and_phis_match_closed_forms ... ok
+test hi::eg2_events::tests::roots_fail_closed_at_their_cap_and_without_a_bracket ... ok
+test hi::lin::tests::reduction_matches_the_node_equations ... ok
+test hi::eg2_hybrid::tests::bracket_and_prepare_caps_are_counted_and_fatal ... ok
+test hi::pw::tests::the_normal_is_the_builds ... ok
+test hi::rev1::tests::open_emitter_is_the_transistor_with_no_emitter_current ... ok
+test hi::eg2::tests::eliminated_current_derivative_matches_central_differences ... ok
+test hi::rev1::tests::pair_matches_two_kit_diodes ... ok
+test hi::rev1::tests::the_klm307_vcas_parts_are_each_modelled_once ... ok
+test hi::eg2::tests::contour_events_discard_the_unused_prediction_without_a_delay ... ok
+test hi::filter::tests::selected_device_jacobians_match_central_differences ... ok
+test hi::eg2_logic::tests::event_circuit_rest_is_finite_and_its_cap_guard_fails_closed ... ok
+test hi::eg2::tests::constant_gate_contour_interpolation_matches_fine_timing_steps ... ok
+test calibration::tests::marks_reach_each_builds_tapers ... ok
+test hi::filter::tests::bad_filter_inputs_fail_closed ... ok
+test hi::rev1::tests::the_low_pass_is_loaded_by_the_builds_vca ... ok
+test hi::vco_core::tests::a_band_limited_step_is_the_kernels_integral_at_its_instant ... ok
+test hi::vco_core::blamp_tests::a_band_limited_trapezoid_keeps_its_area ... ok
+test hi::vco_prep::tests::a_linear_ramp_falls_at_its_current ... ok
+test hi::vco_reset::tests::reset_device_jacobians_include_junction_charge_and_both_polarities ... ok
+test hi::vco_reset::tests::reset_inputs_fail_closed ... ok
+test hi::eg2_events::tests::time_maps_match_their_flow ... ok
+test hi::shapers::tests::comparator_crosses_a_slow_sweep ... ok
+test hi::shapers::tests::a_split_piece_is_the_same_piece ... ok
+test hi::rev1::tests::analytic_jacobians_match_central_differences ... ok
+test hi::up::tests::the_interpolator ... ok
+test hi::filter::tests::high_cutoff_peak_ten_is_rejected_at_the_solver_cap ... ok
+test hi::shapers::tests::the_band_limited_pulse_keeps_its_mean ... ok
+test hi::rev1::tests::the_quality_sets_the_rate ... ok
+test hi::rev1::tests::both_calibrations_render ... ok
+test hi::eg2_events::tests::prepared_thresholds_hold_their_derived_values ... ok
+test hi::shapers::tests::the_pw_reference_is_the_builds ... ok
+test hi::rev1::tests::op_amp_inputs_stay_within_their_linear_range ... ok
+test hi::rev1::tests::the_default_renders_signal_out_on_2026_11_23 ... ok
+test hi::rev1::tests::newton_tolerance_changes_nothing_measurable ... ok
+
+test result: ok. 41 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.87s
+
+     Running tests/adapt.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/adapt-302ae9d2a852879b)
+
+running 4 tests
+test eg2_operating_point_matches_ngspice ... ok
+test rev2_filters_operating_point_matches_ngspice ... ok
+test rev1_filters_operating_point_matches_ngspice ... ok
+test ref23_operating_points_match_ngspice ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+     Running tests/eg2_boundary.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/eg2_boundary-c9f356abdb206a1e)
+
+running 4 tests
+test timing_comparison_rejects_nan_short_missing_and_coarse_reference ... ok
+test timing_comparison_fails_on_a_missing_tool ... ok
+test diagnostic_b_contour_rate_timing_with_ngspice_gate_voltages ... ok
+test diagnostic_b_timing_network_with_ngspice_gate_voltages ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 36.73s
+
+     Running tests/eg2_events.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/eg2_events-0c34d711631869df)
+
+running 6 tests
+test invalid_controls_and_inputs_fail_closed ... ok
+test ref23_one_microsecond_edge_bench_holds_every_event_to_a_sample_and_one_millivolt ... ok
+test one_microsecond_edge_bench_holds_every_event_to_a_sample_and_one_millivolt ... ok
+test notes_are_bounded_in_events_and_window_steps_without_ngspice ... ok
+test control_matrix_against_ngspice has been running for over 60 seconds
+test ref23_control_matrix_against_ngspice has been running for over 60 seconds
+test control_matrix_against_ngspice ... ok
+test ref23_control_matrix_against_ngspice ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 281.05s
+
+     Running tests/eg2_hybrid.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/eg2_hybrid-e001904c73fcce5b)
+
+running 2 tests
+test hybrid_memory_edges_smoke ... ok
+test rejected_hybrid_candidate_bounds_its_fine_edge_shortfall ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.01s
+
+     Running tests/eg2_timing.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/eg2_timing-6f57f3f2797db5c5)
+
+running 2 tests
+test timing_network_rejects_invalid_inputs_and_controls ... ok
+test supplied_gate_edges_and_control_extremes_have_finite_outputs_and_no_caps ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/hi_filter.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/hi_filter-5d39db950feb5c0c)
+
+running 2 tests
+test filter_fidelity_measurements_reject_short_nonfinite_and_silent_inputs ... ok
+test lp_seven_peak_seven_drive_one_has_bounded_harmonic_error_against_ngspice ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.01s
+
+     Running tests/hi_rev1.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/hi_rev1-d2c5fb2710fd592a)
+
+running 14 tests
+test hi_cutoff_sweep_follows_ngspice ... ok
+test ref23_hi_cutoff_sweep_follows_ngspice ... ok
+test ref23_hi_vca_at_the_takes_drive_matches_ngspice ... ok
+test a_cutoff_sweep_follows_ngspice ... ok
+test ref23_hi_self_oscillation_pitch_matches_ngspice ... ok
+test ref23_a_cutoff_sweep_follows_ngspice ... ok
+test ref23_vca_at_the_takes_drive_matches_ngspice ... ok
+test ref23_self_oscillation_pitch_matches_ngspice ... ok
+test ref23_harmonics_at_the_takes_drive_match_ngspice ... ok
+test ref23_hi_harmonics_at_the_takes_drive_match_ngspice ... ok
+test harmonics_at_the_takes_drive_match_ngspice has been running for over 60 seconds
+test hi_harmonics_at_the_takes_drive_match_ngspice has been running for over 60 seconds
+test hi_self_oscillation_pitch_matches_ngspice has been running for over 60 seconds
+test self_oscillation_pitch_matches_ngspice has been running for over 60 seconds
+test hi_self_oscillation_pitch_matches_ngspice ... ok
+test self_oscillation_pitch_matches_ngspice ... ok
+test hi_harmonics_at_the_takes_drive_match_ngspice ... ok
+test harmonics_at_the_takes_drive_match_ngspice ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 225.96s
+
+     Running tests/hi_rev1_ac.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/hi_rev1_ac-9c2a1c7d4a02fe5b)
+
+running 14 tests
+test hi_vca_law_matches_ngspice ... ok
+test vca_law_matches_ngspice ... ok
+test ref23_hi_vca_law_matches_ngspice ... ok
+test ref23_vca_law_matches_ngspice ... ok
+test ref23_hi_vca_response_matches_ngspice ... ok
+test ref23_vca_response_matches_ngspice ... ok
+test hi_small_signal_matches_a_small_sine ... ok
+test ref23_hi_small_signal_matches_a_small_sine ... ok
+test small_signal_matches_a_small_sine ... ok
+test ref23_small_signal_matches_a_small_sine ... ok
+test hi_resonance_at_every_cutoff_and_peak_mark_matches_ngspice ... ok
+test resonance_at_every_cutoff_and_peak_mark_matches_ngspice ... ok
+test ref23_resonance_at_every_cutoff_and_peak_mark_matches_ngspice ... ok
+test ref23_hi_resonance_at_every_cutoff_and_peak_mark_matches_ngspice ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.91s
+
+     Running tests/hi_switch.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/hi_switch-1dc6b24c11273bda)
+
+running 6 tests
+test signal_out_renders_on_both_calibrations ... ok
+test hi_rate_change_carries_the_state_without_a_step ... ok
+test ref23_hi_rate_change_carries_the_state_without_a_step ... ok
+test hi_rate_follows_the_high_pass_pair_through_a_sweep ... ok
+test ref23_hi_rate_change_sweep_follows_ngspice ... ok
+test hi_rate_change_sweep_follows_ngspice has been running for over 60 seconds
+test hi_rate_change_sweep_follows_ngspice ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 200.85s
+
+     Running tests/keyboard_cv.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/keyboard_cv-4b42722743d265f3)
+
+running 2 tests
+test ref23_keyboard_cv_into_both_converters_matches_ngspice ... ok
+test keyboard_cv_into_both_converters_matches_ngspice ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.34s
+
+     Running tests/lm13600.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/lm13600-36b568ef0f0519f2)
+
+running 1 test
+test the_lm13600_device_follows_its_transistors ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.18s
+
+     Running tests/pitch_controls.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/pitch_controls-527b0cb60eb2ac53)
+
+running 2 tests
+test master_tune_and_pitch_match_ngspice ... ok
+test ref23_master_tune_and_pitch_match_ngspice ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.38s
+
+     Running tests/portamento.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/portamento-6fb617dac67d0733)
+
+running 2 tests
+test portamento_time_constant_matches_ngspice ... ok
+test ref23_portamento_time_constant_matches_ngspice ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.57s
+
+     Running tests/pw_reference.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/pw_reference-86d0738aba6adce3)
+
+running 1 test
+test pw_reference_matches_ngspice_on_both_calibrations ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/shapers.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/shapers-538179db9710d024)
+
+running 3 tests
+test ref23_shapers_match_ngspice has been running for over 60 seconds
+test ref23_vco1_at_c4_with_pw_half_matches_ngspice has been running for over 60 seconds
+test shapers_match_ngspice has been running for over 60 seconds
+test ref23_vco1_at_c4_with_pw_half_matches_ngspice ... ok
+test ref23_shapers_match_ngspice ... ok
+test shapers_match_ngspice ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 481.28s
+
+     Running tests/trigger.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/trigger-1fd8863ec083d80c)
+
+running 2 tests
+test trigger_matches_ngspice ... ok
+test ref23_trigger_matches_ngspice ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.44s
+
+     Running tests/vco_core.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/vco_core-73f25fd6a907ae27)
+
+running 19 tests
+test the_cores_networks_are_the_same_on_both_builds ... ok
+test band_limited_core_aliases_stay_below_the_ca72s ... ok
+test ref23_band_limited_core_aliases_stay_below_the_ca72s ... ok
+test ref23_vco2_core_harmonics_match_ngspice ... ok
+test ref23_vco1_core_harmonics_match_ngspice has been running for over 60 seconds
+test ref23_vco1_core_pitch_and_reset_match_ngspice_at_the_keyboards_cs has been running for over 60 seconds
+test ref23_vco1_core_with_buffer_and_cascode_harmonics_match_ngspice has been running for over 60 seconds
+test ref23_vco1_core_with_buffer_and_cascode_matches_ngspice_at_the_keyboards_cs has been running for over 60 seconds
+test ref23_vco2_core_pitch_and_reset_match_ngspice_at_the_keyboards_cs has been running for over 60 seconds
+test ref23_vco2_core_with_buffer_and_cascode_harmonics_match_ngspice has been running for over 60 seconds
+test ref23_vco2_core_with_buffer_and_cascode_matches_ngspice_at_the_keyboards_cs has been running for over 60 seconds
+test vco1_core_harmonics_match_ngspice has been running for over 60 seconds
+test vco1_core_pitch_and_reset_match_ngspice_at_the_keyboards_cs has been running for over 60 seconds
+test vco1_core_with_buffer_and_cascode_harmonics_match_ngspice has been running for over 60 seconds
+test vco1_core_with_buffer_and_cascode_matches_ngspice_at_the_keyboards_cs has been running for over 60 seconds
+test vco2_core_harmonics_match_ngspice has been running for over 60 seconds
+test vco2_core_pitch_and_reset_match_ngspice_at_the_keyboards_cs has been running for over 60 seconds
+test vco2_core_with_buffer_and_cascode_harmonics_match_ngspice has been running for over 60 seconds
+test vco1_core_harmonics_match_ngspice ... ok
+test vco2_core_with_buffer_and_cascode_matches_ngspice_at_the_keyboards_cs has been running for over 60 seconds
+test vco2_core_harmonics_match_ngspice ... ok
+test ref23_vco1_core_with_buffer_and_cascode_matches_ngspice_at_the_keyboards_cs ... ok
+test ref23_vco1_core_with_buffer_and_cascode_harmonics_match_ngspice ... ok
+test vco1_core_with_buffer_and_cascode_harmonics_match_ngspice ... ok
+test ref23_vco1_core_harmonics_match_ngspice ... ok
+test ref23_vco2_core_pitch_and_reset_match_ngspice_at_the_keyboards_cs ... ok
+test vco1_core_pitch_and_reset_match_ngspice_at_the_keyboards_cs ... ok
+test vco2_core_pitch_and_reset_match_ngspice_at_the_keyboards_cs ... ok
+test ref23_vco1_core_pitch_and_reset_match_ngspice_at_the_keyboards_cs ... ok
+test ref23_vco2_core_with_buffer_and_cascode_harmonics_match_ngspice ... ok
+test ref23_vco2_core_with_buffer_and_cascode_matches_ngspice_at_the_keyboards_cs ... ok
+test vco2_core_with_buffer_and_cascode_harmonics_match_ngspice ... ok
+test vco1_core_with_buffer_and_cascode_matches_ngspice_at_the_keyboards_cs ... ok
+test vco2_core_with_buffer_and_cascode_matches_ngspice_at_the_keyboards_cs ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 243.08s
+
+     Running tests/vco_expo.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/vco_expo-0d128ba8031f0fad)
+
+running 8 tests
+test ref23_vco1_converter_matches_ngspice_at_every_scale ... FAILED
+test vco1_converter_matches_ngspice_at_every_scale ... ok
+test vco2_converter_matches_ngspice_at_every_scale ... ok
+test ref23_vco2_converter_matches_ngspice_at_every_scale ... ok
+test vco1_converter_table_matches_its_offline_solve ... ok
+test ref23_vco2_converter_table_matches_its_offline_solve ... ok
+test ref23_vco1_converter_table_matches_its_offline_solve ... ok
+test vco2_converter_table_matches_its_offline_solve ... ok
+
+failures:
+
+---- ref23_vco1_converter_matches_ngspice_at_every_scale stdout ----
+vco1 1 sections, exp -0.010 V: 0.50 V 6.7989e-6 A -0.00000 2.50 V 3.4174e-5 A -0.00000 4.50 V 6.1495e-5 A -0.00001 6.50 V 8.8770e-5 A -0.00000 8.50 V 1.1600e-4 A -0.00000
+
+thread 'ref23_vco1_converter_matches_ngspice_at_every_scale' (402251) panicked at crates/ms20/tests/vco_expo.rs:64:14:
+ngspice converter: "ngspice reported errors:\nError: incomplete or empty netlist; /home/idlewile/.cache/ms20-vca/target/rt-vco-hi-2/expo/c1e7782c8d319c83657474ddbfea005e0aacc5cfb92fc8838875c22a06dbdb51"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    ref23_vco1_converter_matches_ngspice_at_every_scale
+
+test result: FAILED. 7 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.25s
+
+error: test failed, to rerun pass `-p ms20 --test vco_expo`
+     Running tests/vco_parts.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/vco_parts-ca271c9cae961e13)
+
+running 1 test
+test the_vco_models_read_each_builds_parts ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/vco_pitch.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/vco_pitch-b091dc57d3a424a6)
+
+running 4 tests
+test ref23_vco1_pitch_from_its_cv_matches_ngspice_at_every_scale has been running for over 60 seconds
+test ref23_vco2_pitch_from_its_cv_matches_ngspice_at_every_scale has been running for over 60 seconds
+test vco1_pitch_from_its_cv_matches_ngspice_at_every_scale has been running for over 60 seconds
+test vco2_pitch_from_its_cv_matches_ngspice_at_every_scale has been running for over 60 seconds
+test ref23_vco1_pitch_from_its_cv_matches_ngspice_at_every_scale ... ok
+test ref23_vco2_pitch_from_its_cv_matches_ngspice_at_every_scale ... ok
+test vco2_pitch_from_its_cv_matches_ngspice_at_every_scale ... ok
+test vco1_pitch_from_its_cv_matches_ngspice_at_every_scale ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 684.97s
+
+     Running tests/vco_reset.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/vco_reset-e4989bb5725b45b4)
+
+running 1 test
+test supplied_current_reset_is_rejected_at_its_cap ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.33s
+
+     Running unittests src/lib.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/ms20_circuit-e7354557cdeda355)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/ms20_lab-2e43775268b3c3bd)
+
+running 8 tests
+test block_chain::continuation::korg35::tests::korg35_replacement_changes_only_three_model_definitions ... ok
+test block_chain::continuation::tests::refining_one_replay_cut_leaves_other_rate_unchanged ... ok
+test block_chain::cut_selection_tests::requested_cut_parts_must_exist_in_the_selected_build ... ok
+test calibrate::candidate_limits::tests::resume_marker_accepts_only_named_cached_history_and_round_trips_real_positions ... ok
+test block_chain::continuation::tests::third_unexplained_experiment_blocks_launch_and_cached_failure_is_not_counted_twice ... ok
+test calibrate::candidate_limits::tests::resumed_candidates_stop_before_end_travel_and_keep_the_budget_across_restarts ... ok
+test calibrate::pitch_chain::tests::keyboard_trim_changes_invalidate_control_decks_but_vco_screws_reuse_them ... ok
+test block_chain::calibration_endpoint_tests::calibration_stop_matches_replay_and_only_identified_endpoint_failures_are_retried ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/bin/measure-recording.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/measure_recording-841c4e9b6dfe688c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/ms20-lab.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/ms20_lab-21160eb97444653d)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/aux_equivalence.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/aux_equivalence-810214b61afbc901)
+
+running 2 tests
+test reviewed_auxiliary_and_archive_esp_elements_map_both_ways_with_named_fixes ... ok
+test auxiliary_equivalence_rejects_mutated_values_nodes_models_helpers_and_inventory ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/aux_runs.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/aux_runs-ca1c1f5df3256afb)
+
+running 4 tests
+test esp_log_accepts_only_ordered_gmin_failures_recovered_by_source_stepping ... ok
+test auxiliary_runner_fails_on_missing_tool_and_invalid_inputs ... ok
+test seeded_noise_is_inline_repeatable_and_in_series_with_breakdown ... ok
+test each_auxiliary_section_converges_for_five_ms ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/aux_tables.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/aux_tables-df95244d210fb918)
+
+running 4 tests
+test wheel_track_and_button_states_preserve_the_drawn_total ... ok
+test aux_inventory_classes_and_package_pins_match_sources ... ok
+test esp_dc_paths_and_comparator_pullups_match_the_drawing ... ok
+test aux_tables_match_code_and_netlist_part_for_part ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/block_chain.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/block_chain-685628afcb91a1a0)
+
+running 13 tests
+test group_transient_gate_rejects_nan_short_missing_tool_coarse_and_wrong_rails ... ok
+test replay_retains_every_native_knot_at_round_trip_precision_and_rejects_bad_input ... ok
+test uniform_replay_integrates_irregular_native_traces_without_tiny_breakpoints ... ok
+test local_envelope_cut_gate_scores_its_own_node_and_enforces_point_one_percent ... ok
+test linear_base_current_and_actual_input_fixtures_keep_the_drawn_feedback_paths ... ok
+test local_pitch_cut_gate_rejects_excess_bias_nan_short_and_missing_nodes ... ok
+test groups_keep_reciprocal_connections_and_each_drawn_passive_load ... ok
+test translated_group_readiness_matches_the_public_d28_gate_in_absolute_time ... ok
+test invalid_control_times_and_overflowing_harmonic_errors_never_qualify_preview ... ok
+test every_cut_retains_connected_loads_for_both_filters_and_both_vcas ... ok
+test provisional_d47_applies_only_to_vco_residuals_with_other_budgets_unchanged ... ok
+test group_comparisons_enforce_every_d40_target_and_reject_nan_short_and_missing_measures ... ok
+test native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.25s
+
+     Running tests/calibration.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/calibration-4c6692f6087de73b)
+
+running 13 tests
+test factory_adjustments_are_rederived_and_match_stored_trims ... ignored, Slow: re-run service manual 7-2 and 7-3 on the proved control and oscillator groups, then check derived and stored pitch targets; report the scale findings. 7-4 awaits the filter group.
+test electrical_trim_solver_fails_closed_and_finds_a_bracketed_target ... ok
+test factory_targets_require_every_adjustment_and_reject_nonfinite_or_outside_readings ... ok
+test joint_trim_solver_handles_coupled_constraints_and_complete_travel ... ok
+test calibration_requires_the_tool_even_with_a_populated_cache ... ok
+test voice_uses_factory_trims_without_archive_overrides ... ok
+test pitch_targets_require_all_cs_and_halves_without_filter_measurements ... ok
+test pitch_chain_requires_the_tool_and_records_failure_before_any_adjustment ... ok
+test calibration_output_period_rejects_secondary_lobe_crossings_without_relaxing_steadiness ... ok
+test scale_statistics_report_jitter_but_adjustments_reject_it_and_both_reject_bad_data ... ok
+test calibration_period_requires_twenty_steady_output_cycles_and_valid_complete_data ... ok
+test calibration_selects_the_existing_contact_without_changing_voice_parts_or_solver ... ok
+test calibration_uses_the_validated_serialized_end_time_and_still_rejects_short_notes ... ok
+
+test result: ok. 12 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/convergence.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/convergence-fb388e9d5b9f6408)
+
+running 16 tests
+test a_cpu_limited_rung_requires_cpu_and_exit_evidence_and_no_simulator_error ... ok
+test collapse_classification_keeps_other_errors_fatal_and_checks_the_abort ... ok
+test note_defaults_require_proved_reference_and_preview_choices_before_creating_output ... ok
+test rejected_fraction_uses_all_attempts_and_rejects_missing_or_invalid_counts ... ok
+test generator_crossings_measure_signed_dc_offset_envelopes_and_reject_invalid_data ... ok
+test initial_timepoint_collapse_is_a_failed_rung_with_exact_zero_point_accounting ... ok
+test study_cases_keep_the_connected_voice_and_d28_start ... ok
+test filter_period_requires_twenty_native_cycles_and_rejects_drift_nan_short_and_missing_data ... ok
+test harmonic_measurement_recovers_ten_independent_known_levels ... ok
+test choice_excludes_baseline_self_comparison_and_requires_every_case_guard ... ok
+test output_spectrum_recovers_a_resonant_line_independently_of_the_drive ... ok
+test output_period_is_measured_independently_through_dc_drift ... ok
+test a_completed_rung_can_be_measured_despite_a_failed_start_guard ... ok
+test convergence_measurements_reject_nan_short_missing_and_invalid_inputs ... ok
+test period_alignment_removes_frequency_and_phase_but_preserves_amplitude_error ... ok
+test comparisons_enforce_node_times_audio_and_pitch_targets_independently ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.63s
+
+     Running tests/devices.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/devices-35ba1c1d17509b3e)
+
+running 35 tests
+test cd4007_channel_pad_charge_is_an_explicit_assumption ... ok
+test j2sk30agr_forward_gate_assumption ... ok
+test j2sk30ao_terminal_ohmic_assumptions ... ok
+test htv_photocoupler_retained_light_and_memory_assumptions ... ok
+test j2sk94_terminal_ohmic_assumptions ... ok
+test cd4069_15v_thresholds_drive_loading_and_protection ... ok
+test measurement_guards_reject_nonfinite_missing_and_short_results ... ok
+test korg35_reverse_gain_assumption_regression ... ok
+test j2sk94_rank_admittance_and_capacitances ... ok
+test cd4007_15v_thresholds_drive_loading_and_protection ... ok
+test oaca3140_gain_bandwidth_slew_asymmetric_swing_and_bias ... ok
+test oa4558_gain_bandwidth_slew_swing_and_outward_bias ... ok
+test oatl081_gain_bandwidth_slew_swing_and_bias ... ok
+test oatl082_gain_bandwidth_slew_swing_and_bias ... ok
+test q2sa564s_rank_vbe_assumption_and_cob ... ok
+test q2sc1583_gain_vbe_cob_and_pair_matching ... ok
+test q2sc1685s_rank_vbe_assumption_and_cob ... ok
+test q2sc644r_generic_assumptions ... ok
+test j2sk30ao_reverse_gate_leakage_limit ... ok
+test tl081_null_ports_retained_assumptions ... ok
+test q2sc1623_sheet_gain_charge_bandwidth_and_saturation ... ok
+test cd4011_15v_thresholds_drive_loading_protection_and_truth_table ... ok
+test upc339_proxy_response_saturation_sink_and_bias ... ok
+test j2sk30ao_forward_gate_assumption ... ok
+test d1s1555_drop_and_capacitance_assumption_regression ... ok
+test j2sk30agr_rank_admittance_and_capacitances ... ok
+test experimental_reset_cards_meet_cached_sheet_rank_capacitance_and_frequency_limits ... ok
+test j2sk30agr_reverse_gate_leakage_limit ... ok
+test ca3140_null_ports_retained_assumptions ... ok
+test q2sa812_sheet_gain_charge_bandwidth_and_saturation ... ok
+test avalanche_breakdown_and_capacitance_assumption_regression ... ok
+test j2sk30agr_terminal_ohmic_assumptions ... ok
+test gd4_203rd_led_drop_and_capacitance_assumption_regression ... ok
+test q2sc945_gain_vbe_and_cob ... ok
+test j2sk30ao_rank_admittance_and_capacitances ... ok
+
+test result: ok. 35 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.03s
+
+     Running tests/eg2_hi.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/eg2_hi-e60befdf7eb7b982)
+
+running 2 tests
+test fine_eg2_bench_rejects_missing_tool_and_invalid_windows ... ok
+test fine_eg2_bench_completes_and_enforces_one_us_around_all_edges ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.33s
+
+     Running tests/esp.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/esp-cf16fc76ace59776)
+
+running 8 tests
+test esp_ac_guard_rejects_nonfinite_short_missing_and_wrong_frequency_grid ... ok
+test esp_measurement_guards_reject_nan_short_missing_and_coarse_vectors ... ok
+test esp_measurements_fail_on_missing_tool_and_invalid_tones ... ok
+test esp_preamp_gain_follows_the_drawn_level_track_feedback_and_coupling ... ok
+test esp_audio_poles_and_cutoffs_follow_the_drawn_components_for_both_c5_readings ... ok
+test esp_tone_burst_matches_the_drawing_discharge_and_trigger_levels ... ok
+test esp_frequency_outputs_show_proportional_tracking_and_the_default_passband_limit ... ok
+test esp_converter_tracks_settled_points_below_the_manual_cv_ceiling ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.96s
+
+     Running tests/filters_equivalence.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/filters_equivalence-067699930ebe8e93)
+
+running 2 tests
+test reviewed_filter_vca_envelope_mg_elements_and_typed_parts_are_bijective ... ok
+test filter_equivalence_rejects_changed_values_nodes_models_missing_and_extra_parts ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/filters_runs.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/filters_runs-7a11c20bab0a5db3)
+
+running 4 tests
+test filter_convergence_validation_rejects_nan_short_missing_and_coarse_vectors ... ok
+test filter_benches_use_the_drawn_normals_shared_rail_and_current_kick ... ok
+test filter_runner_fails_on_a_missing_tool ... ok
+test each_filter_side_section_and_all_twelve_voice_sections_converge_for_five_ms ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/filters_tables.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/filters_tables-6967c6f557175f72)
+
+running 3 tests
+test filter_inventory_classes_and_package_pins_match_sources ... ok
+test review_fixes_rank_alternatives_and_open_readings_remain_explicit ... ok
+test filter_side_tables_match_code_and_netlist_part_for_part ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/isolate.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/isolate-beb6a4b6eb1243cf)
+
+running 3 tests
+test isolation_runner_rejects_missing_tool_before_using_retained_files ... ok
+test diagnostic_slopes_recover_known_signal_and_reject_nan_short_missing_or_bad_time ... ok
+test isolation_decks_preserve_models_options_contacts_and_selected_typed_parts ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/klm307.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/klm307-f9ce76fda68f7612)
+
+running 4 tests
+test the_board_parts_carry_the_drawings_values ... ok
+test the_reference_builds_rev2_and_the_vca_switch_is_its_own ... ok
+test four_lm13600_sections_and_no_korg35 ... ok
+test the_voice_builds_either_filter_and_old_trims_read_the_middle ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/korg35_devices.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/korg35_devices-18d81218184594ed)
+
+running 1 test
+test all_sections_outside_korg35_chips_keep_byte_identical_netlists ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/patches.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/patches-fe3e9160deef306a)
+
+running 13 tests
+test cables_reject_two_plugs_in_a_jack_self_connections_and_excluded_phones ... ok
+test jack_document_matches_inventory ... ok
+test all_35_jacks_and_exactly_nine_drawn_normals_match_typed_nets ... ok
+test unswitched_jacks_keep_their_permanent_connections_and_no_normal_is_invented ... ok
+test cables_select_only_reachable_modules_and_noise_selector_is_a_signal_connection ... ok
+test inserting_either_cable_end_opens_exactly_its_drawn_normal ... ok
+test reference_plan_covers_controls_selectors_manual_patches_keyboard_and_button ... ok
+test manual_patch_data_preserve_drawn_numbers_ranges_cables_and_generic_audio_law ... ok
+test patch_gate_rejects_nan_short_missing_auxiliary_and_missing_tools ... ok
+test retained_manual_gates_match_current_decks_with_only_inactive_esp_metadata_changed ... ok
+test dial_laws_follow_each_builds_typed_tapers_and_preserve_esp_track_direction ... ok
+test cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool ... ok
+test every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.97s
+
+     Running tests/pitch_equivalence.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/pitch_equivalence-d24734684c68aca8)
+
+running 2 tests
+test reviewed_pitch_elements_and_typed_parts_are_bijective_with_named_fixes ... ok
+test equivalence_rejects_changed_values_nodes_models_missing_and_extra_parts ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/pitch_runs.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/pitch_runs-05d7f2365b04f2ff)
+
+running 3 tests
+test convergence_validation_rejects_nan_short_missing_and_coarse_vectors ... ok
+test pitch_runner_fails_on_a_missing_tool ... ok
+test each_pitch_section_and_all_six_together_converge_for_five_ms ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/pitch_tables.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/pitch_tables-8e971af427bf913d)
+
+running 4 tests
+test pitch_inventory_classes_and_package_pins_match_sources ... ok
+test range_and_waveform_contacts_follow_the_drawing ... ok
+test pitch_tables_match_code_and_netlist_part_for_part ... ok
+test keyboard_seventeen_shunt_candidates_remove_only_the_named_interior_shunt ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/power.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/power-fad3314051f038c6)
+
+running 9 tests
+test power_table_and_netlist_match_each_drawn_part ... ok
+test typed_shape_keeps_chip_instances_and_rejects_invalid_data ... ok
+test ripple_measurement_matches_an_independent_sine ... ok
+test supply_runner_fails_on_a_missing_tool_and_invalid_setup ... ok
+test regulators_match_sheet_120_hz_ripple_rejection ... ok
+test regulators_match_sheet_current_limit_figures ... ok
+test regulators_match_sheet_dc_line_load_dropout_and_quiescent_figures ... ok
+test measurements_reject_nonfinite_missing_short_and_coarse_input ... ok
+test supply_converges_and_rails_meet_sheet_limits_in_all_four_cases ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/recordings.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/recordings-00f4ace0e539a6d0)
+
+running 15 tests
+test banded_spectrogram_recovers_modulation_beneath_an_audio_component ... ok
+test all_recording_measures_reject_nan_short_silent_and_invalid_rate ... ok
+test cycle_track_follows_a_known_pulse_width_sweep ... ok
+test reset_uses_its_local_jump_when_ac_coupling_moves_the_wave_maximum ... ok
+test finite_reset_ramp_linearity_excludes_the_next_reset ... ok
+test pulse_edge_tracking_keeps_one_cycle_through_ac_coupling_and_fade ... ok
+test harmonics_mark_above_nyquist_and_do_not_hide_short_or_nan_input ... ok
+test resonance_ridge_tracks_a_sweep_below_a_stronger_input_tone ... ok
+test spectrogram_recovers_a_chirp_and_flags_the_window_width ... ok
+test recording_driver_checks_hashes_short_wavs_note_gaps_and_missing_tools ... ok
+test noise_density_slope_distinguishes_white_and_pink_synthetic_spectra ... ok
+test high_note_fractional_period_does_not_select_two_cycles ... ok
+test fundamental_selection_rejects_the_octave_trap_and_shape_measures_asymmetry ... ok
+test recording_pitch_harmonics_and_shapes_recover_synthetic_waves_independent_of_gain ... ok
+test recording_sources_regenerate_committed_data_and_tables ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.98s
+
+     Running tests/reference_2026_11_23.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/reference_2026_11_23-f5a9d31f1a3a41dd)
+
+running 15 tests
+test every_law_is_a_rising_table_of_fractions ... ok
+test the_new_build_changes_only_its_recorded_parts ... ok
+test the_drawing_and_the_earlier_builds_are_unchanged ... ok
+test the_reference_build_reads_its_laws_and_the_drawing_its_letters ... ok
+test level_marks_match ... ok
+test mg_marks_match ... ok
+test portamento_marks_match ... ok
+test pink_pole_is_the_references ... ok
+test neither_vca_follows_the_soft_threshold ... ok
+test eg2_attack_ends_where_the_reference_ends_it ... ok
+test eg_time_marks_match ... ok
+test pw_marks_match ... ok
+test peak_marks_match ... ok
+test cutoff_marks_match has been running for over 60 seconds
+test vco2_pulse_matches_at_two_pitches has been running for over 60 seconds
+test vco2_pulse_matches_at_two_pitches ... ok
+test cutoff_marks_match ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 160.93s
+
+     Running tests/reference_2026_11_23_hp_peak.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/reference_2026_11_23_hp_peak-21b2e01c1b288cef)
+
+running 1 test
+test the_high_pass_is_read_against_its_own_open_take ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+
+     Running tests/reference_2026_11_23_owner.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/reference_2026_11_23_owner-8467d94324555531)
+
+running 6 tests
+test the_reference_builds_carry_the_owners_parts ... ok
+test r55_is_the_references_36k ... ok
+test the_klm307_vca_and_its_recorded_shortfall ... ok
+test kbd_cv_holds_after_release_with_c6_270n ... ok
+test the_sustain_top_is_the_metered_5_05_v ... ok
+test each_eg_track_puts_mark_10_on_the_measured_time has been running for over 60 seconds
+test each_eg_track_puts_mark_10_on_the_measured_time ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 61.21s
+
+     Running tests/reference_2026_11_23_pwm_in.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/reference_2026_11_23_pwm_in-44e4a6b5c1a275ee)
+
+running 2 tests
+test pwm_in_is_a_switched_jack_on_the_reference_builds_only ... ok
+test pwm_in_depth_matches has been running for over 60 seconds
+test pwm_in_depth_matches ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 248.96s
+
+     Running tests/reference_2026_11_23_round2.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/reference_2026_11_23_round2-00efa0eb92e6ebdf)
+
+running 6 tests
+test rev2_peak_marks_match ... ok
+test vco2_pitch_marks_match ... ok
+test the_drawn_envelope_paths_pull_down_from_the_held_level ... ok
+test filter_depth_marks_match has been running for over 60 seconds
+test fm_depth_marks_match has been running for over 60 seconds
+test rev2_hp_cutoff_marks_match has been running for over 60 seconds
+test fm_depth_marks_match ... ok
+test filter_depth_marks_match ... ok
+test rev2_hp_cutoff_marks_match ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 144.71s
+
+     Running tests/vco2_pulse_study.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/vco2_pulse_study-6d204f28c0fdc8b0)
+
+running 3 tests
+test pulse_measurements_reject_nonfinite_short_missing_and_silent_inputs ... ok
+test pulse_study_keeps_drawn_values_and_changes_only_the_briefed_factors ... ok
+test pulse_study_rejects_missing_or_wrong_simulators_and_retains_exact_deck_identity ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/voice.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/voice-fbad3e0f5e955046)
+
+running 16 tests
+test cable_reachability_adds_connected_modules_transitively_without_rail_connections ... ok
+test plain_voice_contains_exactly_the_twelve_sections_and_modulation_vca ... ok
+test voice_homotopy_gate_rejects_added_singular_matrix ... ok
+test voice_homotopy_gate_rejects_missing_fallback_completion ... ok
+test audio_conversion_and_wav_fail_on_invalid_data ... ok
+test hold_voltage_measurement_requires_finite_complete_coverage ... ok
+test voice_validation_rejects_nan_short_missing_coarse_and_wrong_rails ... ok
+test voice_homotopy_gate_accepts_only_ordered_completed_stages ... ok
+test voice_runner_fails_on_missing_ngspice ... ok
+test voice_is_typed_once_and_has_only_the_drawn_normals_and_loads ... ok
+test startup_requires_ten_cycles_within_point_one_percent_and_rejects_invalid_ramps ... ok
+test voice_builds_the_calibrated_options_only_when_asked ... ok
+test output_pitch_and_envelope_recover_a_known_modulated_carrier ... ok
+test both_envelopes_must_settle_before_the_second_key_press ... ok
+test periodic_pitch_recovers_a_complex_wave_with_extra_mean_crossings ... ok
+test typed_voice_joins_and_runs_five_ms_after_previous_note_release ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.47s
+
+   Doc-tests ms20
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests ms20_circuit
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests ms20_lab
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: 1 target failed:
+    `-p ms20 --test vco_expo`
+test exit 101
+end Tue Nov 24 15:36:47 EST 2026;  15:36:47 up  2:35,  6 users,  load average: 7.86, 9.12, 13.28

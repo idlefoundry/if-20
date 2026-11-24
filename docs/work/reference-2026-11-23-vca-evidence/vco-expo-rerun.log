@@ -1,0 +1,15 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running tests/vco_expo.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/vco_expo-0d128ba8031f0fad)
+
+running 8 tests
+test ref23_vco1_converter_matches_ngspice_at_every_scale ... ok
+test vco1_converter_matches_ngspice_at_every_scale ... ok
+test ref23_vco2_converter_matches_ngspice_at_every_scale ... ok
+test vco2_converter_matches_ngspice_at_every_scale ... ok
+test ref23_vco1_converter_table_matches_its_offline_solve ... ok
+test vco1_converter_table_matches_its_offline_solve ... ok
+test ref23_vco2_converter_table_matches_its_offline_solve ... ok
+test vco2_converter_table_matches_its_offline_solve ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.79s
+

@@ -1,0 +1,22 @@
+LP 5 PEAK 10 (HP 0, drive 2), LP OUT's first harmonic, model minus ngspice, with EG2's VCA
+control at 5 V and at 0 V (Q3 cut off) in both the model and the ngspice deck. omarchy,
+2026-11-24 about 12:30, ngspice 47 through the slots; the model at the inherited joined block
+(40179ee's code with the reduce_each fix). A scratch test (tests/scratch_q3off.rs, not
+committed): the harmonics test's case with `v_fixture_vca_envelope eg2_vca 0 {v}` and
+`Controls { eg2_vca: v }`, the model's own samples over 0.25 to 0.45 s.
+
+old eg2_vca 5 rate 96000: LP OUT first harmonic -0.00218 dB (ngspice -21.10 dBV)
+old eg2_vca 5 rate 192000: LP OUT first harmonic -0.00757 dB (ngspice -21.10 dBV)
+old eg2_vca 0 rate 96000: LP OUT first harmonic -0.00676 dB (ngspice -21.10 dBV)
+old eg2_vca 0 rate 192000: LP OUT first harmonic -0.01202 dB (ngspice -21.10 dBV)
+new eg2_vca 5 rate 96000: LP OUT first harmonic +0.01608 dB (ngspice -21.13 dBV)
+new eg2_vca 5 rate 192000: LP OUT first harmonic +0.00563 dB (ngspice -21.13 dBV)
+new eg2_vca 0 rate 96000: LP OUT first harmonic +0.02625 dB (ngspice -21.13 dBV)
+new eg2_vca 0 rate 192000: LP OUT first harmonic -0.00050 dB (ngspice -21.13 dBV)
+
+Also measured (klm307_probe, scratch example, release): the prewarp at this panel is the
+oscillation's pair, 683.38 Hz on 2026-11-06 at either control, 684.37 Hz (5 V) and 684.34 Hz
+(0 V) on 2026-11-23, at 96 and 192 kHz alike. And the model's gain from LP OUT to SIGNAL OUT
+(LP 7 PEAK 7, 192 kHz), dB:
+old: 1Hz -46.87 3Hz -28.14 10Hz -10.05 30Hz +0.99 100Hz +6.63 1000Hz +7.70 10000Hz +2.59 20000Hz -2.53 30000Hz -6.23 40000Hz -9.28 60000Hz -15.02
+new: 1Hz -34.10 3Hz -16.04 10Hz -0.71 30Hz +7.51 100Hz +9.79 1000Hz +5.47 10000Hz +4.61 20000Hz +3.24 30000Hz +1.42 40000Hz -0.65 60000Hz -5.50

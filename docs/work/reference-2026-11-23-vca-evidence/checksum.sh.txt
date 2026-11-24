@@ -1,0 +1,8 @@
+set -u
+source ~/.cache/ms20-vca/env.sh
+run() { nice -n 19 ionice -c3 cargo run --offline --release -q -p ms20 --example rev1_checksum 2>&1 | grep -v "operating point"; }
+echo "worktree $(git rev-parse --short HEAD), $(git status --short crates | wc -l) files changed"
+for c in 2026-11-06 2026-11-23; do echo "== HEAD $c"; MS20_CALIBRATION=$c run; done
+echo "== HEAD unset (the default)"; run
+cd ~/.cache/ms20-vca/base
+echo "== bef4c9b 2026-11-06"; MS20_CALIBRATION=2026-11-06 CARGO_TARGET_DIR=$HOME/.cache/ms20-vca/base-target run
