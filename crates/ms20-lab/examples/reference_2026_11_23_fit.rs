@@ -358,6 +358,46 @@ fn execute() -> Result<(), String> {
             print(&Value::Object(out))
         }
         ("probe-hp-peak-offset", [b]) => probe_hp_peak_offset(&ng, &root, b),
+        ("probe-hp-open-dial", [b, cutoff_mark, peak_mark]) => {
+            // The high-pass peak with the open take's high-pass at fraction 0 (the bench) and at
+            // the CUTOFF law's mark 0, where the clone's open take had its dial.
+            use ms20_lab::patches::{AudioLaw, Control};
+            let (bb, trims) = build(b)?;
+            let dial = |c: Control, m: f64| c.electrical_with(m, AudioLaw::GenericTwoDecades, bb);
+            let ac = |p: &ms20_circuit::Panel| -> Result<plugin_kit_spice::Plot, String> {
+                r::run(
+                    &ng,
+                    &r::filter_ac_deck(p, &trims, bb)?,
+                    r::FILTER_AC_ANALYSIS,
+                    &root,
+                )
+            };
+            let panel = r::filter_panel(
+                Filter::HighPass,
+                dial(Control::HpCutoff, num(cutoff_mark)?)?,
+                dial(Control::HpPeak, num(peak_mark)?)?,
+            );
+            let plot = ac(&panel)?;
+            let mut out = serde_json::Map::new();
+            for (name, hp0) in [
+                ("open_hp_fraction_0", 0.0),
+                ("open_hp_dial_0", dial(Control::HpCutoff, 0.0)?),
+            ] {
+                let mut open_panel = r::filter_panel(Filter::LowPass, 1.0, 0.0);
+                open_panel.high_pass.cutoff = hp0;
+                let open = ac(&open_panel)?;
+                let (hz, db) = r::resonance(
+                    &r::relative_response(&plot, &open, Filter::HighPass)?,
+                    Filter::HighPass,
+                    1.0,
+                )?;
+                out.insert(
+                    name.into(),
+                    json!({"open_hp_fraction": hp0, "hz": hz, "db": db}),
+                );
+            }
+            print(&Value::Object(out))
+        }
         ("probe-hold-cv", [b, f, release, after]) => {
             let (b, _) = build(b)?;
             let (release, after) = (num(release)?, num(after)?);
