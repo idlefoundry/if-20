@@ -323,11 +323,12 @@ impl MeasuredLaw {
                 0.89013, 0.93149,
             ],
             // The mean of VR15's and VR16's fits to their cents per volt at marks 1, 2, 4, 6, 8 and 10
-            // (round2-oscillators.md, FM EG1 and FM MG depth laws); marks 3, 5, 7 and 9 (not measured)
-            // in the LEVEL law's shape between their neighbours, mark 0 the track's end.
+            // (round2-oscillators.md, FM EG1 and FM MG depth laws), refitted with R55 at 36 kohm (the
+            // owner's answers; the bench carries VCO 2); marks 3, 5, 7 and 9 (not measured) in the
+            // LEVEL law's shape between their neighbours, mark 0 the track's end.
             Self::FmDepth => &[
-                0.0, 0.012386, 0.04302, 0.073011, 0.10241, 0.12973, 0.15696, 0.35189, 0.58777,
-                0.87998, 0.96516,
+                0.0, 0.012384, 0.043022, 0.072949, 0.10229, 0.12968, 0.15697, 0.35188, 0.58773,
+                0.87994, 0.96512,
             ],
             // Octaves per volt of EG2 at CUTOFF 2, PEAK 10, marks 2 to 10 (round2-filters.md, section 4);
             // marks 1, 3, 5, 7 and 9 in the LEVEL law's shape, mark 0 the track's end. Mark 10 (1.84

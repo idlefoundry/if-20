@@ -31,6 +31,14 @@ fn build(name: &str) -> Result<(Build, Trims), String> {
             Build::REFERENCE_2026_11_23_REV2,
             Trims::REFERENCE_2026_11_23,
         ),
+        // The reference build with the drawing's R55 (75 kΩ), to see what R55 moves.
+        "ref-r55-drawn" => (
+            Build {
+                pitch_sum: ms20_circuit::circuit::PitchSum::Drawing,
+                ..Build::REFERENCE_2026_11_23
+            },
+            Trims::REFERENCE_2026_11_23,
+        ),
         _ => return Err(format!("unknown build {name}")),
     })
 }
