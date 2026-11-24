@@ -175,7 +175,8 @@ fn rev2_hp_cutoff_marks_match() {
     }
 }
 
-/// Both REV 2 PEAK laws at CUTOFF 6 within 0.05 dB at fitted marks.
+/// Both REV 2 PEAK laws at CUTOFF 6 within 0.05 dB at fitted marks (the high-pass re its open
+/// take, mark 6 at 11.56 dB; the build report's part "High-pass PEAK reading").
 #[test]
 fn rev2_peak_marks_match() {
     let Some(ng) = ngspice("rev2_peak_marks_match") else {

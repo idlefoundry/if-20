@@ -1090,8 +1090,10 @@ fn verify(ng: &Ngspice, root: &Path, b: &str, law: &str) -> Result<(), String> {
         }
         "peak7" => {
             // A cross-check outside the fit: PEAK 7 at other CUTOFF marks (filters.md, PEAK 7 at
-            // 0.3 V p-p): (mark, LP Hz, LP dB, HP Hz, HP dB).
-            let table = [(2, 56.9, 11.8, 59.5, 14.9), (4, 322.0, 11.4, 313.0, 13.0), (6, 1467.0, 11.1, 1345.0, 13.1), (8, 7948.0, 12.2, 7722.0, 12.9)];
+            // 0.3 V p-p): (mark, LP Hz, LP dB, HP Hz, HP dB). The high-pass is read re the open
+            // take as the bench reads it (`SW-HPmm-pk7`, `peak.re_open_db`; filters.md's 13.0 dB at
+            // CUTOFF 4 is re a median over 1119 to 4475 Hz standing 0.25 dB above the open take).
+            let table = [(2, 56.9, 11.8, 59.5, 14.95), (4, 322.0, 11.4, 313.0, 13.29), (6, 1467.0, 11.1, 1345.0, 13.12), (8, 7948.0, 12.2, 7722.0, 12.9)];
             for (m, lph, lpd, hph, hpd) in table {
                 for (filter, hz, db) in [(Filter::LowPass, lph, lpd), (Filter::HighPass, hph, hpd)] {
                     match r::peak_at(ng, root, bb, &trims, filter, m as f64, 7.0) {

@@ -323,8 +323,10 @@ fn level_marks_match() {
     }
 }
 
-/// Decision 1, PEAK: at CUTOFF 6 the peak re passband within 0.05 dB at marks 1 to 8; mark 0 is
-/// PEAK's end, where the drawn high-pass sits 1.03 dB under its passband (the report's shortfall).
+/// Decision 1, PEAK: at CUTOFF 6 the peak within 0.05 dB at marks 1 to 8 (the high-pass re its
+/// open take, the part "High-pass PEAK reading"); mark 0 is PEAK's end, where the low-pass stands
+/// 0.089 dB under the measured and the high-pass within 0.05 dB of it (round 1's 1.03 dB shortfall
+/// there was its reading).
 #[test]
 fn peak_marks_match() {
     let Some(ng) = ngspice("peak_marks_match") else {
@@ -334,7 +336,7 @@ fn peak_marks_match() {
     let (b, t) = (Build::REFERENCE_2026_11_23, Trims::REFERENCE_2026_11_23);
     for (filter, table, zero) in [
         (Filter::LowPass, r::PEAK_LP_DB, -0.089),
-        (Filter::HighPass, r::PEAK_HP_DB, -1.03),
+        (Filter::HighPass, r::PEAK_HP_DB, 0.0),
     ] {
         for (m, measured) in table.iter().enumerate() {
             let (_, db) = r::peak_at(&ng, root.path(), b, &t, filter, 6.0, m as f64).expect("peak");

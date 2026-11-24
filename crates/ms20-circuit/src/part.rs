@@ -291,12 +291,13 @@ impl MeasuredLaw {
                 0.0, 0.04339, 0.1583, 0.2825, 0.39018, 0.49938, 0.59938, 0.70919, 0.8252, 0.93951,
                 1.0,
             ],
-            // The peak re passband at CUTOFF 6, 0.3 V p-p (filters.md, The PEAK law); mark 9 puts
-            // the drawn circuit's onset (fraction 0.752) at the measured 1/Q zero, 8.59.
-            // Refitted on the bench with LP OUT loaded by the KLM-307 VCA (the owner's answers): this
-            // reading divides by the open take at LP OUT, which the load touches above 20 kHz.
+            // The peak at CUTOFF 6, 0.3 V p-p (filters.md, The PEAK law), read as the analysis read
+            // it: the high-pass's output over the open take's, relative to the open take (the build
+            // report's part "High-pass PEAK reading"; round 1's reading put every mark about
+            // 5.7 dB low). Marks 1 to 8 fitted, mark 0 the track's end; mark 9 puts the drawn
+            // circuit's onset (fraction 0.752) at the measured 1/Q zero, 8.59.
             Self::HpPeak => &[
-                0.0, 0.27281, 0.3575, 0.4527, 0.52307, 0.57051, 0.61073, 0.64109, 0.66367, 0.81338,
+                0.0, 0.070591, 0.155, 0.2478, 0.3321, 0.40153, 0.46989, 0.52639, 0.57107, 0.87773,
                 1.0,
             ],
             // As `HpPeak`, the onset at 8.57.
@@ -368,11 +369,12 @@ impl MeasuredLaw {
                 0.16978, 0.19839, 0.27343, 0.36355, 0.44933, 0.53039, 0.60647, 0.69906, 0.80024,
                 0.89575, 0.93112,
             ],
-            // The 0.3 V p-p peak re passband at CUTOFF 6 (round2-filters.md, section 3): marks 2 to 7
-            // fitted, mark 1 (under the 0.5 dB ripple floor) spaced linearly; mark 8 puts the drawn
-            // onset at the measured 1/Q zero, 7.82; mark 9 halfway to the track's end.
+            // The 0.3 V p-p peak at CUTOFF 6 (round2-filters.md, section 3), read re the open take
+            // as `HpPeak` (mark 6 at 11.56 dB re open): marks 2 to 7 fitted, mark 1 (under the
+            // 0.5 dB ripple floor) spaced linearly; mark 8 puts the drawn onset (fraction 0.786) at
+            // the measured 1/Q zero, 7.82; mark 9 halfway to the track's end.
             Self::Klm307HpPeak => &[
-                0.0, 0.1665, 0.33301, 0.412, 0.48801, 0.56631, 0.6254, 0.67749, 0.80982, 0.90491,
+                0.0, 0.081689, 0.16338, 0.27176, 0.37158, 0.47569, 0.56789, 0.62927, 0.8204, 0.9102,
                 1.0,
             ],
             // As `Klm307HpPeak`: marks 3 to 8 fitted, 1 and 2 spaced linearly; the onset rule asks for

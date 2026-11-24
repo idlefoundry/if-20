@@ -807,6 +807,38 @@ fn verify(ng: &Ngspice, root: &Path, b: &str, law: &str) -> Result<(), String> {
                 );
             }
         }
+        "peak7-rev2-hp" => {
+            // A cross-check outside the fit: REV 2's high-pass at PEAK 7 and CUTOFF 0 to 10
+            // (`R2-SW-HPmm-pk7`, `peak.hz` and `peak.re_open_db`), read re the open take as the
+            // bench reads it: (mark, Hz, dB).
+            use ms20_lab::patches::{AudioLaw, Control};
+            let table = [
+                (0, 33.4, 14.59),
+                (2, 62.1, 14.40),
+                (4, 241.3, 14.39),
+                (6, 1037.5, 14.62),
+                (8, 5701.8, 14.75),
+                (10, 15443.3, 14.91),
+            ];
+            let dial = |c: Control, m: f64| c.electrical_with(m, AudioLaw::GenericTwoDecades, bb);
+            let mut out = Vec::new();
+            for (m, hz, db) in table {
+                let (f, got) = r2::peak_rev2(
+                    ng,
+                    root,
+                    bb,
+                    &trims,
+                    r1::Filter::HighPass,
+                    dial(Control::HpCutoff, m as f64)?,
+                    dial(Control::HpPeak, 7.0)?,
+                )?;
+                eprintln!("{law} CUTOFF {m}: {got} dB at {f} Hz against {db} dB at {hz} Hz");
+                out.push(json!({"cutoff": m, "measured_hz": hz, "measured_db": db,
+                    "circuit_hz": f, "circuit_db": got, "residual_db": got - db,
+                    "residual_cents": 1200.0 * (f / hz).log2()}));
+            }
+            return print(&json!({"law": law, "build": b, "rows": out}));
+        }
         _ => return Err("unknown law".into()),
     }
     print(&json!({"law": law, "build": b, "rows": rows}))
