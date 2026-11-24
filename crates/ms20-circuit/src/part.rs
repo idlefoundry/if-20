@@ -342,13 +342,13 @@ impl MeasuredLaw {
             // As `HpEg2Depth`, with LP OUT loaded by the reference build's KLM-307 VCA (the owner's
             // answers); mark 10 (1.87) lies past the track's 1.49.
             Self::LpEg2Depth => &[
-                0.0, 0.016487, 0.057785, 0.096163, 0.13379, 0.17242, 0.21092, 0.4796, 0.80469,
+                0.0, 0.016487, 0.057785, 0.096238, 0.133935, 0.1725, 0.21092, 0.4796, 0.80469,
                 0.95592, 1.0,
             ],
             // As `HpEg2Depth`, per volt of the MG triangle, LP OUT loaded as `LpEg2Depth`; mark 10
             // (1.76) lies past the track's 1.63.
             Self::LpMgDepth => &[
-                0.0, 0.013218, 0.046326, 0.080933, 0.11486, 0.14717, 0.17936, 0.40644, 0.68121,
+                0.0, 0.013203, 0.046275, 0.080908, 0.11486, 0.14717, 0.17936, 0.40644, 0.68121,
                 0.92805, 1.0,
             ],
             // Cents against the centre at MIDI 60 (round2-oscillators.md, VCO 2 PITCH law), with the
