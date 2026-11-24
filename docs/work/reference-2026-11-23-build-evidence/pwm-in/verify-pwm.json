@@ -1,0 +1,79 @@
+{
+  "law": "pwm",
+  "build": "ref",
+  "rows": [
+    {
+      "mark": 2,
+      "measured_slope": 3.19,
+      "circuit_slope": 3.3916993921225775,
+      "residual": 0.06322864956820617,
+      "span_v": 5.0,
+      "high_at_0v": 50.079968530264296
+    },
+    {
+      "mark": 4,
+      "measured_slope": 7.79,
+      "circuit_slope": 7.8012176809763165,
+      "residual": 0.0014400103949059329,
+      "span_v": 3.8,
+      "high_at_0v": 50.177504617995915
+    },
+    {
+      "mark": 6,
+      "measured_slope": 11.88,
+      "circuit_slope": 12.018178313318804,
+      "residual": 0.011631171154781406,
+      "span_v": 2.5,
+      "high_at_0v": 50.16279731964143
+    },
+    {
+      "mark": 8,
+      "measured_slope": 16.31,
+      "circuit_slope": 16.51451345368345,
+      "residual": 0.012539144922345313,
+      "span_v": 1.8,
+      "high_at_0v": 50.017313518426775
+    },
+    {
+      "mark": 10,
+      "measured_slope": 19.87,
+      "circuit_slope": 18.544175396861764,
+      "residual": -0.0667249422817432,
+      "span_v": 1.5,
+      "high_at_0v": 49.908789623582344
+    },
+    {
+      "mark": 6,
+      "measured_closing_v": [
+        4.16,
+        -4.15
+      ],
+      "circuit_closing_v": [
+        4.2158203125,
+        -4.0634765625
+      ]
+    },
+    {
+      "mark": 8,
+      "measured_closing_v": [
+        3.14,
+        -3.01
+      ],
+      "circuit_closing_v": [
+        3.0849609375,
+        -2.9443359375
+      ]
+    },
+    {
+      "mark": 10,
+      "measured_closing_v": [
+        2.53,
+        -2.48
+      ],
+      "circuit_closing_v": [
+        2.7509765625,
+        -2.6162109375
+      ]
+    }
+  ]
+}

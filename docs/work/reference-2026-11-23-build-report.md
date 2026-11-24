@@ -1603,3 +1603,342 @@ the target `~/.cache/ms20-hp-peak/target`, and the helper scripts and logs besid
 so it walked those directories' names for about two minutes before I stopped it (my own PID, after reading its
 command line). It printed nothing and no file in them was opened. The analysis's method was then taken from
 filters.md, round2-filters.md and their results JSON in this repository.
+
+# Open take through the laws
+
+Brief: `docs/work/reference-2026-11-23-pwm-in.md` (Part A), continuing from ae95a09 on the same branch and worktree.
+It carries out the lead's decision on the "High-pass PEAK reading" part's question 2. Every simulation is ngspice 47
+on omarchy through plugin-kit-spice's slots and timing lock, at nice 19 under `ionice -c3`, on the loaded bench (LP
+OUT loaded by the KLM-307 VCA at SUSTAIN 10). No other machine ran anything.
+
+| Item | Status | Result |
+|---|---|---|
+| The open take's dials | changed | HP CUTOFF at its law's mark 0 and LP CUTOFF at its mark 10, in the open take and as the unmeasured filter in every filter bench |
+| Every filter law re-verified | done | all within their tests except REV 2's high-pass PEAK |
+| REV 2's high-pass PEAK (`Klm307HpPeak`) | refitted | marks 2 to 7 within 0.017 dB (before the refit −0.04 to −0.056 dB) |
+| CUTOFF 2's and CUTOFF 8's high-pass cross-checks | re-run | CUTOFF 2 −0.83 dB (was −1.40), CUTOFF 8 −0.61 dB (unchanged) |
+
+The drawing's and 2026-11-06's netlists are unchanged (`the_drawing_and_the_earlier_builds_are_unchanged` passes with
+the digests of df5a7d1). A bench setting never changes a netlist.
+
+## 1. What changed
+
+`reference_2026_11_23::open_cutoffs(build)` gives the open setting's CUTOFF fractions: HP CUTOFF at dial 0 and LP
+CUTOFF at dial 10, through the build's CUTOFF tapers (`Control::electrical_with`), as the clone's open take had its
+dials. `open_panel(build)` is the open take, and `filter_panel` now takes the build and sets the filter it doesn't
+measure to the same open dial. On a drawn build that is the tracks' ends, 0 and 1, as before. On the reference builds:
+
+| Build | HP CUTOFF mark 0 | LP CUTOFF mark 10 |
+|---|---|---|
+| `REFERENCE_2026_11_23` (REV 1) | 0.07595 (was 0) | 1 (unchanged) |
+| `REFERENCE_2026_11_23_REV2` | 0.16978 (was 0) | 0.93149 (was 1) |
+
+`filter_panel` serves the open take and also the unmeasured filter in every filter bench: the PEAK readings, the
+self-oscillation (CUTOFF and depth) benches and the limiter probe. In the clone's takes the other filter sat at its
+open dial too, so both changed together, and every filter law was re-verified rather than only the PEAK laws. Targets
+stay relative to the open take, as the lead decided.
+
+## 2. Every filter law, re-verified through the dial
+
+`verify` on the new benches (`open-take/verify-*.json`). Residuals are circuit minus measurement, at the marks each law
+fits.
+
+| Law | Before (the last part that touched it) | Open take through the laws | Action |
+|---|---|---|---|
+| REV 1 LP CUTOFF (`LpCutoff`) | within 0.68 cent | within 0.57 cent, marks 0 to 9 | none |
+| REV 1 HP CUTOFF (`HpCutoff`) | within 0.14 cent | within 0.14 cent, marks 0 to 9 | none |
+| REV 2 LP CUTOFF (`Klm307LpCutoff`) | within 0.72 cent | within 0.73 cent, marks 0 to 10 | none |
+| REV 2 HP CUTOFF (`Klm307HpCutoff`) | within 0.38 cent | within 0.38 cent, marks 0 to 10 | none |
+| REV 1 LP PEAK (`LpPeak`) | marks 1 to 8 within 0.013 dB | within 0.013 dB; mark 0 −0.088 dB (recorded) | none |
+| REV 1 HP PEAK (`HpPeak`) | marks 1 to 8 within 0.011 dB | within 0.011 dB; mark 0 −0.024 dB | none |
+| REV 2 LP PEAK (`Klm307LpPeak`) | marks 2 to 8 within 0.012 dB | within 0.025 dB (+0.016 to +0.025 at marks 4 to 8) | none: inside `rev2_peak_marks_match`'s 0.05 dB |
+| REV 2 HP PEAK (`Klm307HpPeak`) | marks 2 to 7 within 0.017 dB | −0.041 to −0.056 dB; mark 7 −0.056 dB | **refitted** |
+| LP EG2 depth (`LpEg2Depth`) | marks 2 to 8 within 0.05 %; mark 10 −20.0 % | the same | none |
+| LP MG depth (`LpMgDepth`) | within 0.01 %; −7.5 % | the same | none |
+| HP EG2 depth (`HpEg2Depth`) | within 0.06 %; −19.6 % | within 0.06 %; −19.6 % | none |
+| HP MG depth (`HpMgDepth`) | within 0.10 %; −6.5 % | within 0.10 %; −6.5 % | none |
+
+- **On REV 1 only the high-pass's open dial moves** (0 to 0.07595), and LP CUTOFF mark 10 is the track's end already.
+  No law on REV 1 moved by more than 0.01 dB or 0.15 cent.
+- **REV 2's low-pass PEAK moved by up to +0.025 dB** and stays inside its test, so it wasn't refitted. The brief asks
+  for refits only past a test.
+- **No CUTOFF law moved.** The open dial of the other filter changes the PEAK 10 oscillation by under 0.15 cent, inside
+  the benches' repeatability, so the open dials, which come from those laws, are consistent with them.
+
+## 3. REV 2's high-pass PEAK, refitted
+
+`fit-peak-rev2 ref-rev2 hp 0.60647` (the CUTOFF law's mark 6), as round 2 and the "High-pass PEAK reading" part
+fitted it (`open-take/fit-peak-rev2-hp.json`), then verified through the dial (`open-take/verify-peak-rev2-hp.json`):
+
+| Mark | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Before (high-pass PEAK reading) | 0 | 0.081689 | 0.16338 | 0.27176 | 0.37158 | 0.47569 | 0.56789 | 0.62927 | 0.8204 | 0.9102 | 1 |
+| Refitted | 0 | 0.082972 | 0.16594 | 0.27372 | 0.37318 | 0.47695 | 0.56879 | 0.62994 | 0.82026 | 0.91013 | 1 |
+| Measured re open, dB | 0.01 | 0.06 | 1.12 | 3.07 | 5.31 | 8.20 | 11.56 | 14.62 | osc. | osc. | osc. |
+| Before the refit, dB | (+0.04) | (+0.07) | −0.04 | −0.04 | −0.04 | −0.04 | −0.05 | **−0.056** | | | |
+| Refitted, dB | (+0.04) | (+0.08) | −0.00 | −0.00 | −0.00 | −0.00 | −0.01 | −0.02 | | | |
+
+- Every fitted mark moved by 0.0026 of the travel or less: the open take with the low-pass at 0.93149 rolls off a little
+  sooner, so each take stands about 0.045 dB lower against it.
+- Mark 1 is under the ripple floor and spaced linearly, and mark 0 is the track's end, as before. The onset is
+  unchanged (fraction 0.786): mark 8 still puts it at the measured 7.82, and mark 9 is halfway to the track's end.
+
+## 4. The cross-checks at PEAK 7
+
+**REV 1's high-pass** (`open-take/verify-peak7.json`; the targets re open, as the "High-pass PEAK reading" part reads
+them):
+
+| REV 1 high-pass, PEAK 7 | CUTOFF 2 | 4 | 6 | 8 |
+|---|---|---|---|---|
+| Clone, re open | 14.95 dB, 59.5 Hz | 13.29 dB, 313 Hz | 13.12 dB, 1345 Hz | 12.90 dB, 7722 Hz |
+| Open take at fractions 0 and 1 (the last part) | 13.55 dB (−1.40) | 13.35 dB (+0.06) | 13.09 dB (−0.03) | 12.29 dB (−0.61) |
+| Open take through the laws | **14.12 dB (−0.83)**, 59.2 Hz | 13.38 dB (+0.09), 304 Hz | 13.10 dB (−0.02), 1317 Hz | **12.29 dB (−0.61)**, 7800 Hz |
+
+- **CUTOFF 2 moves from −1.40 to −0.83 dB**, as the last part's `probe-hp-open-dial` predicted (−0.84 dB). At CUTOFF 2
+  the high-pass's corner (57 Hz) is near the open take's own corner, which now sits at mark 0's 19.9 Hz instead of
+  the track's end (about 12 Hz), so the open take's skirt there is the clone's.
+- **CUTOFF 8 doesn't move** (−0.606 dB, within 0.001 dB). Its peak lies two decades above both open corners.
+- The peak frequencies are unchanged (−8, −52, −37 and +17 cents).
+- The low-pass rows are unchanged: −0.21, −0.00 and −0.48 dB at CUTOFF 4, 6 and 8. CUTOFF 2's low-pass still has no
+  passband below an eighth of its 53 Hz oscillation inside the 10 Hz sweep, as before.
+
+**REV 2's high-pass**, on the refitted law (`open-take/verify-peak7-rev2-hp.json`):
+
+| CUTOFF | 0 | 2 | 4 | 6 | 8 | 10 |
+|---|---|---|---|---|---|---|
+| Clone, re open | 14.59 dB | 14.40 dB | 14.39 dB | 14.62 dB | 14.75 dB | 14.91 dB |
+| Open take at fractions 0 and 1 (the last part) | −0.24 dB | −0.32 dB | +0.02 dB | −0.02 dB | −0.12 dB | −0.36 dB |
+| Open take through the laws | **+1.18 dB** | +0.28 dB | +0.06 dB | −0.02 dB | −0.12 dB | −0.36 dB |
+
+At CUTOFF 0 the take's high-pass now sits at the open take's own dial, as on the clone, and the drawn REV 2 high-pass
+peaks 1.18 dB above the clone's there (question 1). From CUTOFF 2 up it is within 0.36 dB, as before. The peak
+frequencies are unchanged (38 to 160 cents high, the CUTOFF law's oscillation against the PEAK 7 peak).
+
+## 5. The limiters
+
+Round 2's `probe-limiter` at PEAK 7 and CUTOFF 6 by the laws (`open-take/limiter-*.json`): the 2 V drive's output re
+the filter's oscillation, circuit against clone.
+
+| Filter | Now | Before (the last part that ran it) |
+|---|---|---|
+| REV 1 LP | −1.59 / −1.83 dB | −1.59 dB |
+| REV 1 HP | +0.69 / +0.02 dB | +0.70 dB |
+| REV 2 LP | +3.11 / +3.88 dB | +2.95 dB |
+| REV 2 HP | +3.84 / +3.74 dB | +3.85 dB |
+
+REV 2's low-pass comes 0.16 dB nearer the clone (0.77 dB under it), with the high-pass now at its open dial ahead of
+it. The others move by 0.01 dB. Round 2's conclusion holds.
+
+## The tests
+
+| Test | What it pins | Tolerance |
+|---|---|---|
+| `rev2_peak_marks_match` (unchanged code) | REV 2 HP marks 3 and 6 on the refitted law, LP marks 4 and 7, on the new benches | 0.05 dB |
+| `the_high_pass_is_read_against_its_own_open_take` (updated) | the reading equals the main path's on the new open take; round 1's offsets (5.68 and 3.32 dB) on the bench they were measured on, the open dials at 0 and 1 | as before |
+| `cutoff_marks_match`, `peak_marks_match`, `filter_depth_marks_match`, `the_reference_build_reads_its_laws_and_the_drawing_its_letters`, `every_law_is_a_rising_table_of_fractions` (unchanged) | the filter laws on the new benches, the new table through the dial | as before |
+
+The verification above, before the refit, is this part's deliberately broken case: with the old REV 2 table on the new
+benches, mark 7 reads −0.056 dB, past `rev2_peak_marks_match`'s 0.05 dB.
+
+## What wasn't done
+
+- **REV 2's low-pass PEAK** moved by up to 0.025 dB and stays inside its test, so it wasn't refitted.
+- **The CUTOFF laws' own circularity.** The open dials come from the CUTOFF laws, which are read with the other filter at
+  its open dial. One pass was made, and no CUTOFF law moved by more than 0.15 cent, so no second pass was needed.
+
+## Questions for the owner or the lead
+
+1. **REV 2's high-pass at PEAK 7 and CUTOFF 0.** With the open take at the clone's dials, the drawn REV 2 high-pass
+   peaks 1.18 dB above the clone's at CUTOFF 0 (15.77 against 14.59 dB), and within 0.36 dB from CUTOFF 2 up.
+   Recommendation: record it. It is one mark at the track's bottom, outside the PEAK law's CUTOFF 6, and the drawn
+   high-pass's Q at its floor isn't a taper.
+
+# PWM IN
+
+Brief: `docs/work/reference-2026-11-23-pwm-in.md` (Part B), on the same branch after Part A. Every simulation is
+ngspice 47 on omarchy through plugin-kit-spice's slots and timing lock, at nice 19 under `ionice -c3`. No other machine
+ran anything.
+
+| Item | Status | Result |
+|---|---|---|
+| 1. PWM IN on the reference builds only | done | a switched jack at VR9's top, its normal on the PW divider with R10 402 kΩ (E96); `PwmIn` is `Drawing` on every other build |
+| 1. The static PW law with the normal changed | refitted | marks 0 to 8 within 0.07 point; silent from 8.93 as measured |
+| 2. The depth law | fitted | PW 4, 6 and 8 within 1.3 %; PW 2 +6.3 %; PW 10 −6.7 % (the track's end); the 0 V square 0.3 to 0.6 point under the measured; the closing volts within 0.09 V at PW 6 and 8 |
+| 3. The real-time crate and the plug-in | unchanged | they build and pass clippy; nothing needed wiring (below) |
+
+The drawing's and 2026-11-06's netlists and voice decks are unchanged (`the_drawing_and_the_earlier_builds_are_unchanged`
+passes with the digests of df5a7d1; `pwm_in_is_a_switched_jack_on_the_reference_builds_only` finds no PWM IN in the
+drawn voice deck).
+
+## 1. The jack
+
+**The circuit.** A new `Build` field, `circuit::PwmIn` (`Drawing` on every build but the two reference builds, which
+take `Reference20261123`), as the other recorded parts are fields. On the reference builds VCO 1's section
+(`vco1::parts_built`) has:
+
+- R10 402 kΩ from +15 V to `pw_normal` (drawn: 300 kΩ to `pw_reference`), and R11 100 kΩ from `pw_normal` to ground;
+- `PwmIn.normal`, a 0.1 Ω contact from `pw_normal` to `pw_reference`, VR9's top, as every drawn switched normal is
+  modelled (D16, T12).
+
+Unpatched, VR9's top sits at about 2.77 V (by hand: 15 V × (100 kΩ ∥ VR9's 1.001 MΩ) / (402 kΩ + that), against the
+drawn 3.49 V). With a cable in, the normal opens and the cable drives VR9's top. So 0 V gives a square and PW is the
+depth, as on the K-2. This is the round-2 proposal (R10 to 402 kΩ, by hand), now simulated.
+
+**The patch panel.** The lab models a jack as `patches::Jack` with a `JackInfo` (its net and its normal), and a
+cable opens the normal whose refdes is the jack's designator plus `.normal` (`opened_normal`). PWM IN uses all of
+that unchanged: `Jack::PwmIn`, with `JackInfo` `patches::PWM_IN` (net `vco1_pw_reference`, normal `vco1_pw_normal`,
+section VCO 1). It differs in one place: it isn't in `JACKS`, the drawing's 35. `voice` saves every jack's net in
+`JACKS` in every build's deck, so adding PWM IN there would add a `.save` line, and a node that doesn't exist, to every
+build's voice deck. Instead:
+
+- `Jack::info` finds PWM IN's entry beside `JACKS`;
+- `Jack::exists_on(build)` is true for every drawn jack, and for PWM IN only where `build.pwm_in` has the jack;
+- `patches::validate_cables_for(cables, build)` refuses a cable into a jack the build lacks, and `voice::deck_with_cables`
+  calls it.
+
+`Panel` didn't change: the PW knob already exists, and a cable is a patch, not a panel setting. So no crate's panel
+reads anything new, which was round 2's worry (its question 3). This is the smallest extension I found, but it is an
+extension, a jack that exists on some builds only (question 1).
+
+**The bench.** `reference_2026_11_23_round2::pwm_deck` drives VR9's top from a low impedance as a cable would. On a
+build with the jack it opens `PwmIn.normal`; on a drawn build it replaces R10 and R11 as round 2's bench did.
+
+## 2. The static PW law, refitted
+
+The normal's change scales the threshold, so the law had to move. `fit-pw ref` as round 1 fitted it
+(`pwm-in/fit-pw.json`), with the static pulse's end found by bisection (`probe-pw-closing ref`, `pwm-in/pw-closing.json`:
+a pulse at 0.99141, none at 0.99180), then verified through the dial (`verify ref pw`, `pwm-in/verify-pw.json`):
+
+| Mark | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Before (R10 300 kΩ) | 0.00278 | 0.0429 | 0.14503 | 0.23519 | 0.33369 | 0.42063 | 0.51334 | 0.6069 | 0.70455 | 0.7897 | 1 |
+| R10 402 kΩ | 0.0032839 | 0.053993 | 0.18237 | 0.29571 | 0.42023 | 0.53041 | 0.64781 | 0.76651 | 0.89042 | 0.99922 | 1 |
+| Measured narrow % | 49.8 | 47.2 | 40.6 | 34.8 | 28.5 | 23.0 | 17.2 | 11.4 | 5.4 | none | none |
+| Residual, points | +0.07 | +0.03 | −0.01 | −0.00 | −0.00 | +0.01 | −0.01 | −0.01 | +0.00 | none | none |
+
+- Marks 1 to 8 scale by 1.257 to 1.264, the ratio of the two normals (3.49 V over 2.77 V, 1.26), as the threshold is
+  the fraction times the normal.
+- **Marks 9 and 10.** The static pulse ends at fraction 0.9916, and mark 9 at 0.99922 puts the dial there at the
+  measured 8.93, round 1's rule. Mark 10 is the track's end. Both are silent, as measured. So the static normal can
+  only just close the pulse: a normal 1 % lower would leave a sliver of pulse at PW 10.
+
+## 3. The depth law
+
+`verify ref pwm` (`pwm-in/verify-pwm.json`): the high share's least-squares slope over 0, ±span / 2 and ±span volts,
+with the span the volts round 2's analysis fitted each straight line over; the high share at 0 V; and where the pulse
+closes, by bisection to 0.01 V between 0 and ±6 V (fewer than three edges in twelve periods counts as closed). PW is
+set by the refitted law: one law serves the static pulse and the depth.
+
+| PW | 2 | 4 | 6 | 8 | 10 |
+|---|---|---|---|---|---|
+| Span, ±V | 5.0 | 3.8 | 2.5 | 1.8 | 1.5 |
+| Measured, points per volt | 3.19 | 7.79 | 11.88 | 16.31 | 19.87 |
+| Circuit, points per volt | 3.39 | 7.80 | 12.02 | 16.51 | 18.54 |
+| Residual | **+6.3 %** | +0.1 % | +1.2 % | +1.3 % | **−6.7 %** |
+| High share at 0 V, measured / circuit | 50.4 / 50.08 % | 50.5 / 50.18 % | 50.6 / 50.16 % | 50.5 / 50.02 % | 50.4 / 49.91 % |
+| Closes at, measured | never | never | +4.16 / −4.15 V | +3.14 / −3.01 V | +2.53 / −2.48 V |
+| Closes at, circuit | | | +4.22 / −4.06 V | +3.08 / −2.94 V | +2.75 / −2.62 V |
+
+- **PW 4 to 8 fit within 1.3 %** with no freedom left: the static law sets each fraction, and the normal (about 2.77 V)
+  is the analysis's 2.73 to 2.76 equivalent volts at PW 4 to 8.
+- **PW 2 is 6.3 % steep.** The clone's equivalent volts at PW 2 are 2.94, where its static law carries its own offset
+  (round2-oscillators.md). One normal can't serve both.
+- **PW 10 is 6.7 % shallow.** At the track's end the drawn saw gives 18.5 points per volt; the clone gives 19.87, 1.07
+  times the track (round 2 found 1.09 with the old normal). So PW 10 sits at the track's end with its shortfall
+  recorded, and closes 0.22 V and 0.14 V late (question 2).
+- **The square at 0 V** is 49.9 to 50.2 %, 0.3 to 0.6 point under the clone's 50.4 to 50.6 %. That is the comparator's
+  own centre on the drawn saw (round 2's bench gave 50.1 to 50.2 % too), not the jack.
+- **The closing volts** follow the depth: the straight line meets 0 or 100 % where the pulse closes, as on the clone.
+  PW 6 and 8 are within 0.06 V on the positive side and 0.09 V on the negative.
+- **The negative side closes sooner**, by 3.7, 4.8 and 5.2 % at PW 6, 8 and 10, against the clone's 0.2, 4.3 and
+  2.0 %. The clone's negative slopes are 1.4 to 2.7 % steeper; the slopes above are symmetric fits, as the depth law
+  reads them.
+
+## 4. The real-time crate and the plug-in
+
+Nothing had to change for them to build: `Panel` is unchanged, and the new `Build` field has a serde default. `cargo
+clippy --workspace --all-targets -- -D warnings` passes with the crate `ms20` unchanged; its tests weren't run, as
+before. No user-facing control was wired.
+
+**What the real-time task will need for PWM IN:**
+
+- VCO 1's comparator threshold as VR9's wiper of VR9's top, where the top is either the normal (R10 402 kΩ and R11
+  100 kΩ loaded by VR9 and R12, about 2.77 V on the reference build; the drawn 3.49 V elsewhere) or the PWM IN voltage
+  while a cable is in. The wiper fraction includes R12 1 kΩ at VR9's bottom.
+- The refitted `MeasuredLaw::PulseWidth` together with the 402 kΩ normal. The new table with the old normal would make
+  every mark's threshold 1.26 times too high and close the pulse from about mark 7.1.
+- A PWM IN input that exists on the reference build only, and the jack's switching: no cable, the normal; a cable, the
+  normal open and the source driving VR9's top, from a low impedance as the bench drives it.
+- A modulation source to patch into it, and a decision about how the plug-in exposes a patch cable. That is the plug-in's
+  task, not this one.
+
+## The tests
+
+New file `crates/ms20-lab/tests/reference_2026_11_23_pwm_in.rs`, and two existing tests updated:
+
+| Test | What it pins | Tolerance |
+|---|---|---|
+| `pwm_in_is_a_switched_jack_on_the_reference_builds_only` (new) | `PwmIn` on both reference builds and `Drawing` on the others; PWM IN not in `JACKS`; VCO 1's section differs from 2026-11-06's in R10 402 kΩ, R11's node and the normal only; a cable from MG TRIANGLE OUT opens `PwmIn.normal` and keeps every drawn normal; the drawn build refuses that cable and its deck has no PWM IN | exact |
+| `pwm_in_depth_matches` (new) | ngspice: the slopes at PW 4 and 8, the 0 V square, PW 6's positive closing, and PW 10's recorded shortfall | 1.5 %; within 0.6 point of 50.4 to 50.6 %; 0.1 V; −6.7 % within 1 point |
+| `pw_marks_match` (unchanged code) | ngspice: the refitted static law, marks 1, 5 and 7, and no pulse at 10 | 0.1 point |
+| `the_new_build_changes_only_its_recorded_parts` (updated) | the 16 changed lines: the 13 before, plus R10 402 kΩ, R11 on `vco1_pw_normal` and `PwmIn.normal` | exact |
+| `the_drawing_and_the_earlier_builds_are_unchanged` (unchanged) | the drawn and 2026-11-06 netlists, by digest against df5a7d1 | exact |
+
+**A deliberately broken fit fails.** With `PulseWidth`'s mark 4 set to 0.44 (fitted 0.42023), `pwm_in_depth_matches`
+failed: "PW 4: 8.170006567963027 points per volt against 7.79". Restored, it passed in the full run.
+
+## What wasn't done
+
+- **PW 10's depth and PW 2's offset**: recorded, not forced (question 2).
+- **The real-time model and the plug-in's PWM IN**: out of scope; their needs are listed above.
+- **REV 2's voice** carries the same VCO 1 and so the same jack; no REV 2-specific check was needed.
+
+## Questions for the owner or the lead
+
+1. **A jack on some builds only.** PWM IN reuses the patch-panel model (`Jack`, `JackInfo`, the `.normal` contact a
+   cable opens) but isn't one of the drawing's 35 in `JACKS`, and `Jack::exists_on` with `validate_cables_for` keeps it
+   off the other builds. The alternative, adding it to `JACKS`, would change every build's voice deck (a `.save` of a
+   node that doesn't exist there) and the panel document's jack table. Options: (a) keep it as built; (b) make the
+   jack inventory a function of the build. Recommendation: (a). It touches no other build and is one entry.
+2. **PW 10's depth.** At the track's end the drawn saw gives 18.5 points per volt against the clone's 19.87 (−6.7 %), so
+   PW 10's pulse closes at +2.75 V against +2.53 V. Only a gain in the jack's path would reach it, and the K-2's jack
+   circuit isn't known. Options: (a) record it; (b) probe the clone's VR9 top with a cable in before adding a part.
+   Recommendation: (a). PW 2's +6.3 % is the static law's own offset there and needs nothing.
+
+## Checks, commits, machines and scratch (both parts)
+
+All in debug on omarchy, at nice 19 under `ionice -c3`, with `CARGO_BUILD_JOBS=4` and the task's own
+`CARGO_TARGET_DIR` (`~/.cache/ms20-pwm-in/target`), offline, on the code of db483c8 (the report commit after it changes
+only documents):
+
+- `cargo fmt --all -- --check`: passes.
+- `cargo clippy --workspace --all-targets -- -D warnings`: passes. It first failed on `PWM_SILENT`'s 3.14 V
+  (`clippy::approx_constant` reads it as pi); the constant carries an `allow` with that reason.
+- `REQUIRE_NGSPICE=1 cargo test -p ms20-circuit -p ms20-lab --no-fail-fast` (04:16 to 04:27, load 11 falling to 3):
+  215 passed, 1 failed, 1 ignored (the existing slow `factory_adjustments_are_rederived_and_match_stored_trims`). No
+  test failed on the load guard. The five reference files: `reference_2026_11_23` 15 of 15, `reference_2026_11_23_owner`
+  6 of 6, `reference_2026_11_23_round2` 6 of 6, `reference_2026_11_23_pwm_in` 2 of 2, and `reference_2026_11_23_hp_peak`
+  0 of 1. That failure was the test's own: it pinned round 1's reading offset on the bench's open take, and on the new
+  open take REV 2's round-1 reading also takes in the open low-pass's roll-off (offset 6.49 dB instead of 3.32). It now
+  pins the offsets on the bench they were measured on (1d6de7a), and
+  `REQUIRE_NGSPICE=1 cargo test -p ms20-lab --test reference_2026_11_23_hp_peak` passed 1 of 1 at 04:29.
+- The real-time crate `ms20` wasn't changed. It builds and passes clippy with the new `Build` field, and its tests
+  weren't run.
+
+Commits on `w/reference-2026-11-23-build`:
+- 3616aee: the open take through the laws (`open_cutoffs`, `open_panel`, `filter_panel` with the build) and REV 2's
+  high-pass PEAK refitted;
+- 1d6de7a: the high-pass reading test's offsets on round 1's bench;
+- db483c8: PWM IN (`circuit::PwmIn`, `Jack::PwmIn`, the PW law refitted, the bench and probes, the tests);
+- the report commit, with the evidence in `reference-2026-11-23-build-evidence/open-take/` and `pwm-in/` (the README
+  lists the files).
+
+Machines: omarchy only (ngspice 47, `~/.local/opt/ngspice-47`, through plugin-kit-spice's slots). The Mac only edited
+files and drove ssh. Scratch was deleted after the evidence was copied and the checks passed: the run cache
+`~/.cache/ms20-pwm-in/runs`, the target `~/.cache/ms20-pwm-in/target`, and the helper scripts and logs beside them.
+None is kept. /home had 48 GB free when the task started.
+
+**A slip, reported.** Three background jobs (the REV 2 high-pass PEAK refit, the PW refit and the PW closing probe)
+were first started with output paths relative to the worktree, where the helper's environment script had changed
+directory. Their output directory didn't exist there, so none ran; each left a one-line log in the worktree, which I
+deleted before any commit. They were rerun with absolute paths, and the results above are from those reruns.

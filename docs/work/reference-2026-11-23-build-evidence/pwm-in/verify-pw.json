@@ -1,0 +1,73 @@
+{
+  "build": "ref",
+  "law": "pw",
+  "machine": "omarchy",
+  "rows": [
+    {
+      "mark": 0,
+      "measured": 0.498,
+      "circuit": 0.4987078250375543,
+      "residual_points": 0.07078250375542883
+    },
+    {
+      "mark": 1,
+      "measured": 0.472,
+      "circuit": 0.4722593556140391,
+      "residual_points": 0.0259355614039114
+    },
+    {
+      "mark": 2,
+      "measured": 0.406,
+      "circuit": 0.4059453851938093,
+      "residual_points": -0.005461480619073367
+    },
+    {
+      "mark": 3,
+      "measured": 0.348,
+      "circuit": 0.3479621335208979,
+      "residual_points": -0.0037866479102088846
+    },
+    {
+      "mark": 4,
+      "measured": 0.285,
+      "circuit": 0.28495855387703184,
+      "residual_points": -0.004144612296813621
+    },
+    {
+      "mark": 5,
+      "measured": 0.23,
+      "circuit": 0.23005623285075938,
+      "residual_points": 0.005623285075936901
+    },
+    {
+      "mark": 6,
+      "measured": 0.172,
+      "circuit": 0.17192493887237137,
+      "residual_points": -0.0075061127628617275
+    },
+    {
+      "mark": 7,
+      "measured": 0.114,
+      "circuit": 0.11386407736223614,
+      "residual_points": -0.013592263776386615
+    },
+    {
+      "mark": 8,
+      "measured": 0.054,
+      "circuit": 0.05404554833335373,
+      "residual_points": 0.004554833335373293
+    },
+    {
+      "mark": 9,
+      "measured": null,
+      "circuit": null,
+      "residual_points": null
+    },
+    {
+      "mark": 10,
+      "measured": null,
+      "circuit": null,
+      "residual_points": null
+    }
+  ]
+}

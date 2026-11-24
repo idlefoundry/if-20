@@ -1,0 +1,19 @@
+{
+  "filter": "hp",
+  "build": "ref-rev2",
+  "cutoff_fraction": 0.60647,
+  "peak_fraction": 0.62994,
+  "oscillation_hz": 954.590553302159,
+  "oscillation_peak_v": 1.1049563522712507,
+  "small_signal_peak_hz": 1060.4890730058112,
+  "small_signal_peak_db": 14.602726009019019,
+  "small_signal_gain_at_peak": 5.058140004544925,
+  "drive_0p3_peak_v": 0.25866219920232747,
+  "out_0p3_re_osc_db": -0.9318434532396789,
+  "measured_0p3_re_osc_db": -0.93,
+  "out_0p3_compression_db": -2.3994172291498237,
+  "out_2_re_osc_db": 3.8422475789584847,
+  "measured_2_re_osc_db": 3.74,
+  "compression_db": -11.704083786688212,
+  "measured_compression_db": -11.808174818886377
+}

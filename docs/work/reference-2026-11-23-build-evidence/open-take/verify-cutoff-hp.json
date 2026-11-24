@@ -1,0 +1,73 @@
+{
+  "build": "ref",
+  "law": "cutoff-hp",
+  "machine": "omarchy",
+  "rows": [
+    {
+      "mark": 0,
+      "measured_hz": 19.87,
+      "circuit_hz": 19.87004751350344,
+      "residual_cents": 0.0041397532258262235
+    },
+    {
+      "mark": 1,
+      "measured_hz": 25.59,
+      "circuit_hz": 25.589705427396076,
+      "residual_cents": -0.0199287634652756
+    },
+    {
+      "mark": 2,
+      "measured_hz": 57.36,
+      "circuit_hz": 57.35815765278892,
+      "residual_cents": -0.0556064408209152
+    },
+    {
+      "mark": 3,
+      "measured_hz": 134.0,
+      "circuit_hz": 133.9991643676049,
+      "residual_cents": -0.010796117654538728
+    },
+    {
+      "mark": 4,
+      "measured_hz": 287.3,
+      "circuit_hz": 287.2974401472402,
+      "residual_cents": -0.015425422909308368
+    },
+    {
+      "mark": 5,
+      "measured_hz": 598.7,
+      "circuit_hz": 598.6837802381093,
+      "residual_cents": -0.04690259634072128
+    },
+    {
+      "mark": 6,
+      "measured_hz": 1264.3,
+      "circuit_hz": 1264.2825172434957,
+      "residual_cents": -0.023939692001891777
+    },
+    {
+      "mark": 7,
+      "measured_hz": 3046.9,
+      "circuit_hz": 3046.827243178358,
+      "residual_cents": -0.04134057266035263
+    },
+    {
+      "mark": 8,
+      "measured_hz": 8202.4,
+      "circuit_hz": 8202.676303545712,
+      "residual_cents": 0.058316840154719746
+    },
+    {
+      "mark": 9,
+      "measured_hz": 23050.0,
+      "circuit_hz": 23048.104514277875,
+      "residual_cents": -0.14237155553737835
+    },
+    {
+      "mark": 10,
+      "measured_hz": null,
+      "circuit_hz": 44433.46415855935,
+      "residual_cents": null
+    }
+  ]
+}

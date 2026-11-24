@@ -90,3 +90,33 @@ VCA at SUSTAIN 10). See the report's part "High-pass PEAK reading".
 - `limiter-rev1-hp.json`, `limiter-rev2-hp.json`: round 2's limiter check at the refitted PEAK 7.
 - `probe-hp-open-dial.jsonl`: the high-pass peak at PEAK 7 with the open take's high-pass at fraction 0 (the bench)
   or at the CUTOFF law's mark 0 (where the clone's open take had its dial), CUTOFF 0 to 6, both builds.
+
+## The open take through the laws (`open-take/`)
+
+Written by `crates/ms20-lab/examples/reference_2026_11_23_fit.rs` and `reference_2026_11_23_round2_fit.rs` on
+omarchy, ngspice 47 through plugin-kit-spice's slots, 2026-11-24, on the loaded bench with the open take and the
+unmeasured filter at the CUTOFF laws' marks 0 (high-pass) and 10 (low-pass). See the report's part "Open take through
+the laws".
+
+- `verify-cutoff-lp.json`, `verify-cutoff-hp.json`, `verify-cutoff-lp-rev2.json`, `verify-cutoff-hp-rev2.json`: the
+  four CUTOFF laws re-verified.
+- `verify-peak-lp.json`, `verify-peak-hp.json`, `verify-peak-rev2-lp.json`: three PEAK laws re-verified (not refitted).
+- `verify-peak-rev2-hp-before-refit.json`: REV 2's high-pass PEAK on the new benches before its refit;
+  `fit-peak-rev2-hp.json`, `verify-peak-rev2-hp.json`: refitted and verified.
+- `verify-peak7.json`: REV 1's PEAK 7 cross-check at CUTOFF 2 to 8. `verify-peak7-rev2-hp.json` (refitted law) and
+  `verify-peak7-rev2-hp-before-refit.json`: REV 2's high-pass at CUTOFF 0 to 10.
+- `verify-depth-lp-eg2.json`, `verify-depth-lp-mg.json`, `verify-depth-hp-eg2.json`, `verify-depth-hp-mg.json`: the
+  four depth laws re-verified.
+- `limiter-rev1-lp.json`, `limiter-rev1-hp.json`, `limiter-rev2-lp.json`, `limiter-rev2-hp.json`: round 2's limiter
+  check at PEAK 7 and CUTOFF 6.
+
+## PWM IN (`pwm-in/`)
+
+The same examples and machine, 2026-11-24, on `REFERENCE_2026_11_23` with VCO 1's PWM IN jack (R10 402 kΩ). See the
+report's part "PWM IN".
+
+- `fit-pw.json`: the static PW law refitted to the new normal (marks 0 to 8).
+- `probe-pw-closing.json`: the PW fraction where the static pulse closes (`probe-pw-closing`).
+- `verify-pw.json`: the static law through the dial, marks 0 to 10.
+- `verify-pwm.json`: PWM IN's depth (least-squares slope over each mark's measured span), the high share at 0 V, and
+  the closing volts at PW 6, 8 and 10 on each side.
