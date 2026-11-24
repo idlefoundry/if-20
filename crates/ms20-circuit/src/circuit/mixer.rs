@@ -2,13 +2,17 @@
 //! Reviewed builders at 2c66ae6, corrected by transcription review T1/T8/T9/T12.
 use crate::{
     Panel, devices as dv,
-    part::{Part, Parts, Section, Taper},
+    part::{MeasuredLaw, Part, Parts, Section, Taper},
 };
 pub fn parts(panel: &Panel) -> Vec<Part> {
     parts_with(panel, super::Vco2Saw::Drawing)
 }
 /// As `parts`, with VCO 2's saw reaching SW-4 as `saw` builds it (D90).
 pub fn parts_with(panel: &Panel, saw: super::Vco2Saw) -> Vec<Part> {
+    parts_tapered(panel, saw, super::Tapers::Drawing)
+}
+/// As `parts_with`, with the LEVEL pots' tapers as `tapers` gives them.
+pub fn parts_tapered(panel: &Panel, saw: super::Vco2Saw, tapers: super::Tapers) -> Vec<Part> {
     use crate::panel::{WaveformOne, WaveformTwo};
     let mut p = Parts::new(Section::Mixer);
     p.block("waveform selectors");
@@ -42,7 +46,7 @@ pub fn parts_with(panel: &Panel, saw: super::Vco2Saw) -> Vec<Part> {
     p.pot(
         "VR13",
         100000.0,
-        Taper::A,
+        tapers.pick(Taper::A, MeasuredLaw::Level),
         panel.mixer_one,
         "@wave1",
         "mix1",
@@ -51,7 +55,7 @@ pub fn parts_with(panel: &Panel, saw: super::Vco2Saw) -> Vec<Part> {
     p.pot(
         "VR14",
         100000.0,
-        Taper::B,
+        tapers.pick(Taper::B, MeasuredLaw::Level),
         panel.mixer_two,
         "@wave2",
         "mix2",

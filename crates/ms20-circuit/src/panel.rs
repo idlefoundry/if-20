@@ -182,6 +182,10 @@ impl Trims {
         ..Self::FACTORY
     };
 
+    /// The hardware reference of 2026-11-23: D87's cutoff trims and D97's KLM-307 trims kept
+    /// (the owner's decision 2: the CUTOFF pots take a measured taper instead).
+    pub const REFERENCE_2026_11_23: Self = Self::REFERENCE_2026_11_06;
+
     /// The unadjusted instrument, and the starting point for re-derivation.
     pub const MIDPOINT: Self = Self {
         keyboard_ratio: 0.5,

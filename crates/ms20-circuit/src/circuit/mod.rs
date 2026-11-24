@@ -22,7 +22,7 @@ pub mod vco2;
 pub mod wheel;
 use crate::{
     Panel, Trims,
-    part::{Part, Section},
+    part::{MeasuredLaw, Part, Section, Taper},
 };
 use serde::{Deserialize, Serialize};
 
@@ -115,6 +115,62 @@ pub enum Vca {
     Klm307,
 }
 
+/// PINK's single pole, C2 across R28 (220 kΩ) at IC4.a (`docs/circuit/noise.md`). The drawing prints
+/// 22 nF, a pole at 32.9 Hz; the hardware reference of 2026-11-23 measures 38.6 Hz, which 18.7 nF (E48)
+/// gives in ngspice (38.68 Hz).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum PinkPole {
+    #[default]
+    Drawing,
+    Reference20261123,
+}
+impl PinkPole {
+    pub fn c2_farads(self) -> f64 {
+        match self {
+            Self::Drawing => 22e-9,
+            Self::Reference20261123 => 18.7e-9,
+        }
+    }
+}
+
+/// EG2's attack threshold (D91 option (b)): Q21's base sums EG2's buffer through R181, -15 V through
+/// R176 (150 kΩ) and the attack gate through R182 (100 kΩ). The drawing prints R181 43 kΩ, which ends
+/// a slow attack at 5.25 V in ngspice; the hardware reference of 2026-11-23 ends it at 4.80 to 4.84 V
+/// unloaded, which R181 at 39 kΩ (E24) gives (4.81 to 4.84 V). D35's R169 (4.3 kΩ) is kept.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum Eg2Threshold {
+    #[default]
+    Drawing,
+    Reference20261123,
+}
+impl Eg2Threshold {
+    pub fn r181_ohms(self) -> f64 {
+        match self {
+            Self::Drawing => 43000.0,
+            Self::Reference20261123 => 39000.0,
+        }
+    }
+}
+
+/// The panel pots' tapers: the drawing's printed letters, or the knob laws measured on the hardware
+/// reference of 2026-11-23 (`part::MeasuredLaw`). A taper is metadata for converting a dial mark to
+/// the pot's electrical fraction; it never changes a netlist.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum Tapers {
+    #[default]
+    Drawing,
+    Reference20261123,
+}
+impl Tapers {
+    /// The taper of a pot printed `drawn` whose measured law is `law`.
+    pub fn pick(self, drawn: Taper, law: MeasuredLaw) -> Taper {
+        match self {
+            Self::Drawing => drawn,
+            Self::Reference20261123 => Taper::Measured(law),
+        }
+    }
+}
+
 /// Recorded departures from the drawing. `DRAWING` is the transcription (D79's benchmark) and the
 /// default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -130,6 +186,12 @@ pub struct Build {
     pub klm307_cutoff_sum: Klm307CutoffSum,
     #[serde(default)]
     pub vca: Vca,
+    #[serde(default)]
+    pub tapers: Tapers,
+    #[serde(default)]
+    pub pink: PinkPole,
+    #[serde(default)]
+    pub eg2_threshold: Eg2Threshold,
 }
 impl Build {
     pub const DRAWING: Self = Self {
@@ -139,6 +201,9 @@ impl Build {
         filters: Filters::Korg35,
         klm307_cutoff_sum: Klm307CutoffSum::Drawing,
         vca: Vca::Early,
+        tapers: Tapers::Drawing,
+        pink: PinkPole::Drawing,
+        eg2_threshold: Eg2Threshold::Drawing,
     };
     /// The hardware reference of 2026-11-06: the filters' cutoff sum (D86, D87; pair with
     /// `Trims::REFERENCE_2026_11_06`) and VCO 2's pulse threshold and saw level (D89, D90, D94).
@@ -149,11 +214,29 @@ impl Build {
         filters: Filters::Korg35,
         klm307_cutoff_sum: Klm307CutoffSum::Reference20261106,
         vca: Vca::Early,
+        tapers: Tapers::Drawing,
+        pink: PinkPole::Drawing,
+        eg2_threshold: Eg2Threshold::Drawing,
     };
     /// `REFERENCE_2026_11_06` with the KLM-307 filters (FILTER TYPE REV 2, D97).
     pub const REFERENCE_2026_11_06_REV2: Self = Self {
         filters: Filters::Klm307,
         ..Self::REFERENCE_2026_11_06
+    };
+    /// The hardware reference of 2026-11-23 (the owner's six decisions; the build report,
+    /// `docs/work/reference-2026-11-23-build-report.md`): the measured knob laws as typed tapers,
+    /// with D87's and D97's cutoff sums and VCO 2's options kept. Pair with
+    /// `Trims::REFERENCE_2026_11_23`.
+    pub const REFERENCE_2026_11_23: Self = Self {
+        tapers: Tapers::Reference20261123,
+        pink: PinkPole::Reference20261123,
+        eg2_threshold: Eg2Threshold::Reference20261123,
+        ..Self::REFERENCE_2026_11_06
+    };
+    /// `REFERENCE_2026_11_23` with the KLM-307 filters (FILTER TYPE REV 2).
+    pub const REFERENCE_2026_11_23_REV2: Self = Self {
+        filters: Filters::Klm307,
+        ..Self::REFERENCE_2026_11_23
     };
     /// The later production's KLM-307 filters as drawn, everything else as `DRAWING` (D93).
     pub const KLM307: Self = Self {
@@ -173,28 +256,43 @@ pub fn section_with(
 ) -> Result<Vec<Part>, String> {
     match section {
         Section::Power => Ok(power::parts(power::C23::Drawing)),
-        Section::Keyboard => Ok(keyboard::parts(panel, trims)),
-        Section::Vco1 => Ok(vco1::parts(panel, trims)),
+        Section::Keyboard => Ok(keyboard::parts_for_keys_tapered(
+            panel,
+            trims,
+            keyboard::Ladder::DrawingRegular18,
+            &[24],
+            build.tapers,
+        )),
+        Section::Vco1 => Ok(vco1::parts_tapered(panel, trims, build.tapers)),
         Section::Vco2 => Ok(vco2::parts_with(panel, trims, build.vco2_pulse)),
         Section::Ring => Ok(ring::parts()),
-        Section::Mixer => Ok(mixer::parts_with(panel, build.vco2_saw)),
+        Section::Mixer => Ok(mixer::parts_tapered(panel, build.vco2_saw, build.tapers)),
         Section::TotalModulation => Ok(total::parts(panel)),
         Section::HighPass => Ok(match build.filters {
-            Filters::Korg35 => hp::parts(panel, trims, build.cutoff_sum),
-            Filters::Klm307 => klm307::hp_parts(panel, trims, build.klm307_cutoff_sum),
+            Filters::Korg35 => hp::parts_tapered(panel, trims, build.cutoff_sum, build.tapers),
+            Filters::Klm307 => {
+                klm307::hp_parts_tapered(panel, trims, build.klm307_cutoff_sum, build.tapers)
+            }
         }),
         Section::LowPass => Ok(match build.filters {
-            Filters::Korg35 => lp::parts(panel, trims, build.cutoff_sum),
-            Filters::Klm307 => klm307::lp_parts(panel, trims, build.klm307_cutoff_sum),
+            Filters::Korg35 => lp::parts_tapered(panel, trims, build.cutoff_sum, build.tapers),
+            Filters::Klm307 => {
+                klm307::lp_parts_tapered(panel, trims, build.klm307_cutoff_sum, build.tapers)
+            }
         }),
         Section::VcaOutput => Ok(match build.vca {
             Vca::Early => vca::parts(panel),
             Vca::Klm307 => klm307::vca_parts(panel),
         }),
-        Section::Eg1 => Ok(eg1::parts(panel)),
-        Section::Eg2 => Ok(eg2::parts(panel)),
-        Section::ModulationGenerator => Ok(mg::parts(panel)),
-        Section::Noise => Ok(noise::parts(trims)),
+        Section::Eg1 => Ok(eg1::parts_tapered(panel, build.tapers)),
+        Section::Eg2 => Ok(eg2::parts_built(
+            panel,
+            eg2::SustainFeed::Erratum4k3,
+            build.tapers,
+            build.eg2_threshold,
+        )),
+        Section::ModulationGenerator => Ok(mg::parts_tapered(panel, build.tapers)),
+        Section::Noise => Ok(noise::parts_with(trims, build.pink)),
         Section::SampleHold => Ok(sample_hold::parts(trims)),
         Section::ModulationVca => Ok(modulation_vca::parts(trims)),
         Section::Wheel => Ok(wheel::parts(panel)),

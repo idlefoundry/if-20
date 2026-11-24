@@ -501,6 +501,8 @@ impl Control {
             Taper::A => law.fraction(dial),
             Taper::B => Ok(dial / 10.0),
             Taper::C => law.reverse_fraction(dial),
+            // A measured law (a calibrated build's `circuit::Tapers`) replaces the generic curve.
+            Taper::Measured(measured) => measured.fraction(dial),
         }
     }
     pub fn set_electrical(self, p: &mut Panel, fraction: f64) -> Result<(), String> {

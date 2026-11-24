@@ -2,7 +2,7 @@
 //! R110/C25 negative rail and the drawn R108/R109 load into the low-pass.
 use crate::{
     Panel, Trims, devices as dv,
-    part::{Kind, Part, Parts, Section, Taper},
+    part::{Kind, MeasuredLaw, Part, Parts, Section, Taper},
 };
 
 pub fn rail_parts() -> Vec<Part> {
@@ -16,6 +16,15 @@ pub fn rail_parts() -> Vec<Part> {
 }
 
 pub fn parts(panel: &Panel, trims: &Trims, cutoff_sum: super::CutoffSum) -> Vec<Part> {
+    parts_tapered(panel, trims, cutoff_sum, super::Tapers::Drawing)
+}
+/// As `parts`, with CUTOFF's and PEAK's tapers as `tapers` gives them.
+pub fn parts_tapered(
+    panel: &Panel,
+    trims: &Trims,
+    cutoff_sum: super::CutoffSum,
+    tapers: super::Tapers,
+) -> Vec<Part> {
     let mut p = Parts::new(Section::HighPass);
     p.block("high-pass core and peak feedback");
     p.r("R105", 15000.0, "@filter_negative", "p2");
@@ -58,7 +67,7 @@ pub fn parts(panel: &Panel, trims: &Trims, cutoff_sum: super::CutoffSum) -> Vec<
     p.pot(
         "VR19",
         10000.0,
-        Taper::B,
+        tapers.pick(Taper::B, MeasuredLaw::HpPeak),
         panel.high_pass.peak,
         "@hp_out",
         "peak_wiper",
@@ -81,7 +90,7 @@ pub fn parts(panel: &Panel, trims: &Trims, cutoff_sum: super::CutoffSum) -> Vec<
     p.pot(
         "VR20",
         100000.0,
-        Taper::B,
+        tapers.pick(Taper::B, MeasuredLaw::HpCutoff),
         panel.high_pass.cutoff,
         "@vp",
         "cutoff_wiper",

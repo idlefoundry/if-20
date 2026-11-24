@@ -1,10 +1,14 @@
 //! KLM-128, service PDF page 6. Noise statistics are assumptions, not a device fit.
 use crate::{
     Trims, devices as dv,
-    part::{K, Kind, N, P, Part, Parts, Section, Taper, U},
+    part::{K, Kind, P, Part, Parts, Section, Taper, U},
 };
 
 pub fn parts(trims: &Trims) -> Vec<Part> {
+    parts_with(trims, super::PinkPole::Drawing)
+}
+/// As `parts`, with PINK's capacitor C2 built to `pink` (the reference of 2026-11-23's decision 5).
+pub fn parts_with(trims: &Trims, pink: super::PinkPole) -> Vec<Part> {
     let mut p = Parts::new(Section::Noise);
     p.block("avalanche junction and transistor amplifier");
     p.r("R31", 100.0 * K, "@vp", "supply");
@@ -60,7 +64,10 @@ pub fn parts(trims: &Trims) -> Vec<Part> {
         "3,2,1,8,4",
     );
     p.r("R28", 220.0 * K, "pink_drive", "pink_sum");
-    p.c("C2", 22.0 * N, "pink_drive", "pink_sum");
+    p.c("C2", pink.c2_farads(), "pink_drive", "pink_sum");
+    if pink != super::PinkPole::Drawing {
+        p.note("Not the drawing's 22 nF: 18.7 nF (E48) puts PINK's pole at the hardware reference's 38.6 Hz (2026-11-23).");
+    }
     p.r("R30", K, "pink_drive", "@pink");
     p.block("shared KLM-128 decoupling, retained once");
     p.ce("C3", 100.0 * U, "@vp", "0");

@@ -163,6 +163,9 @@ pub enum Taper {
     B,
     /// "C": reverse audio.
     C,
+    /// A law measured on a hardware reference: the electrical fraction at each printed dial mark,
+    /// fitted in ngspice so the block gives the measured value there (a calibrated build only).
+    Measured(MeasuredLaw),
 }
 
 impl Taper {
@@ -172,7 +175,84 @@ impl Taper {
             Taper::A => 'A',
             Taper::B => 'B',
             Taper::C => 'C',
+            Taper::Measured(_) => 'M',
         }
+    }
+}
+
+/// The knob laws measured on the hardware reference (the owner's Behringer K-2 MK II) on
+/// 2026-11-23 (`docs/calibration/reference-2026-11-23.md`), each a table of the pot's electrical
+/// fraction at the printed marks 0 to 10, fitted in ngspice against the block's measured value at
+/// each mark (`docs/work/reference-2026-11-23-build-report.md`). Between marks the fraction is
+/// interpolated linearly. A law belongs to `circuit::Tapers::Reference20261123`; the drawing's
+/// pots keep their printed letters.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+pub enum MeasuredLaw {
+    /// Every EG time pot: EG1's DELAY, ATTACK and RELEASE (VR27 to VR29), EG2's HOLD, ATTACK, DECAY
+    /// and RELEASE (VR34, VR33, VR32, VR31.RELEASE): one law (D121).
+    EgTime,
+    /// Both LEVEL pots (VR13, VR14).
+    Level,
+    /// VCO 1's PW (VR9).
+    PulseWidth,
+    /// PORTAMENTO (VR10).
+    Portamento,
+    /// MG FREQ (VR25).
+    MgFrequency,
+    /// REV 1's high-pass PEAK (VR19).
+    HpPeak,
+    /// REV 1's low-pass PEAK (VR22).
+    LpPeak,
+    /// REV 1's high-pass CUTOFF (VR20), with D87's R91 and VR7.
+    HpCutoff,
+    /// REV 1's low-pass CUTOFF (VR21), with D87's R129 and VR8.
+    LpCutoff,
+    /// REV 2's low-pass CUTOFF (VR21 on the later KLM-127), with D97's sum and FCA ADJ.
+    Klm307LpCutoff,
+}
+
+impl MeasuredLaw {
+    /// Every law, for the tables' checks.
+    pub const ALL: [Self; 10] = [
+        Self::EgTime,
+        Self::Level,
+        Self::PulseWidth,
+        Self::Portamento,
+        Self::MgFrequency,
+        Self::HpPeak,
+        Self::LpPeak,
+        Self::HpCutoff,
+        Self::LpCutoff,
+        Self::Klm307LpCutoff,
+    ];
+
+    /// The electrical fraction at marks 0 to 10.
+    pub fn marks(self) -> &'static [f64; 11] {
+        // UNFITTED: linear placeholders until each fit lands (the report's tables replace them).
+        const LINEAR: [f64; 11] = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0];
+        match self {
+            Self::EgTime
+            | Self::Level
+            | Self::PulseWidth
+            | Self::Portamento
+            | Self::MgFrequency
+            | Self::HpPeak
+            | Self::LpPeak
+            | Self::HpCutoff
+            | Self::LpCutoff
+            | Self::Klm307LpCutoff => &LINEAR,
+        }
+    }
+
+    /// The electrical fraction at a dial position from 0 to 10 (marks interpolated linearly).
+    pub fn fraction(self, dial: f64) -> Result<f64, String> {
+        if !dial.is_finite() || !(0.0..=10.0).contains(&dial) {
+            return Err("dial position must be finite and in 0..=10".into());
+        }
+        let m = self.marks();
+        let i = (dial.floor() as usize).min(9);
+        let t = dial - i as f64;
+        Ok(m[i] + (m[i + 1] - m[i]) * t)
     }
 }
 

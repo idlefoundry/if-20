@@ -2,10 +2,14 @@
 //! Transcribed from the drawing and reviewed builder at 2c66ae6, on D15 models.
 use crate::{
     Panel, devices as dv,
-    part::{Part, Parts, Section, Taper},
+    part::{MeasuredLaw, Part, Parts, Section, Taper},
 };
 
 pub fn parts(panel: &Panel) -> Vec<Part> {
+    parts_tapered(panel, super::Tapers::Drawing)
+}
+/// As `parts`, with MG FREQ's taper as `tapers` gives it.
+pub fn parts_tapered(panel: &Panel, tapers: super::Tapers) -> Vec<Part> {
     let mut p = Parts::new(Section::ModulationGenerator);
     p.block("JFET integrator, Schmitt feedback and output branches");
     p.j("Q17", dv::J2SK30AO, "shape_top", "gate17", "rate_feed");
@@ -66,7 +70,7 @@ pub fn parts(panel: &Panel) -> Vec<Part> {
     p.pot(
         "VR25",
         10000.0,
-        Taper::B,
+        tapers.pick(Taper::B, MeasuredLaw::MgFrequency),
         panel.mg_rate,
         "rate_high",
         "rate_wiper",

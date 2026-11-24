@@ -2,7 +2,7 @@
 //! Transcribed from the drawing and reviewed builder at 2c66ae6, on D15 models.
 use crate::{
     Panel, devices as dv,
-    part::{Kind, Part, Parts, Section, Taper},
+    part::{Kind, MeasuredLaw, Part, Parts, Section, Taper},
 };
 
 /// R169's value: 4.3k by the owner's erratum (D35, the default), or 43K as printed.
@@ -17,6 +17,19 @@ pub fn parts(panel: &Panel) -> Vec<Part> {
 }
 
 pub fn parts_with_sustain_feed(panel: &Panel, feed: SustainFeed) -> Vec<Part> {
+    parts_tapered(panel, feed, super::Tapers::Drawing)
+}
+/// As `parts_with_sustain_feed`, with the time pots' tapers as `tapers` gives them.
+pub fn parts_tapered(panel: &Panel, feed: SustainFeed, tapers: super::Tapers) -> Vec<Part> {
+    parts_built(panel, feed, tapers, super::Eg2Threshold::Drawing)
+}
+/// As `parts_tapered`, with the attack threshold's R181 built to `threshold` (D91 option (b)).
+pub fn parts_built(
+    panel: &Panel,
+    feed: SustainFeed,
+    tapers: super::Tapers,
+    threshold: super::Eg2Threshold,
+) -> Vec<Part> {
     let mut p = Parts::new(Section::Eg2);
     p.block("S-trigger, hold, MOS timing and sustain-cancelled outputs");
     p.r("R193", 220000.0, "@vp", "trigger_pullup");
@@ -74,7 +87,7 @@ pub fn parts_with_sustain_feed(panel: &Panel, feed: SustainFeed) -> Vec<Part> {
         "VR34",
         Kind::Rheostat {
             r: 2000000.0,
-            taper: Taper::A,
+            taper: tapers.pick(Taper::A, MeasuredLaw::EgTime),
             pos: panel.eg2.hold,
         },
         &["hold_charge", "hold_cap"],
@@ -103,7 +116,7 @@ pub fn parts_with_sustain_feed(panel: &Panel, feed: SustainFeed) -> Vec<Part> {
         "VR33",
         Kind::Rheostat {
             r: 2000000.0,
-            taper: Taper::A,
+            taper: tapers.pick(Taper::A, MeasuredLaw::EgTime),
             pos: panel.eg2.attack,
         },
         &["attack_reference", "attack_terminal"],
@@ -136,7 +149,7 @@ pub fn parts_with_sustain_feed(panel: &Panel, feed: SustainFeed) -> Vec<Part> {
         "VR32",
         Kind::Rheostat {
             r: 1000000.0,
-            taper: Taper::A,
+            taper: tapers.pick(Taper::A, MeasuredLaw::EgTime),
             pos: panel.eg2.decay,
         },
         &["decay_top", "sustain_wiper"],
@@ -147,7 +160,7 @@ pub fn parts_with_sustain_feed(panel: &Panel, feed: SustainFeed) -> Vec<Part> {
         "VR31.RELEASE",
         Kind::Rheostat {
             r: 1000000.0,
-            taper: Taper::A,
+            taper: tapers.pick(Taper::A, MeasuredLaw::EgTime),
             pos: panel.eg2.release,
         },
         &["env", "release_sink"],
@@ -196,7 +209,10 @@ pub fn parts_with_sustain_feed(panel: &Panel, feed: SustainFeed) -> Vec<Part> {
         "0",
     );
     p.pins("2,3,1");
-    p.r("R181", 43000.0, "@eg2_vca", "comparator_base");
+    p.r("R181", threshold.r181_ohms(), "@eg2_vca", "comparator_base");
+    if threshold != super::Eg2Threshold::Drawing {
+        p.note("Not the drawing's 43K: 39K (E24) ends the attack at the hardware reference's 4.80 to 4.84 V (2026-11-23, D91 option b).");
+    }
     p.r("R176", 150000.0, "comparator_base", "@vn");
     p.r("R182", 100000.0, "comparator_base", "attack_gate");
     p.r("R184", 100000.0, "@vp", "comparator_collector");

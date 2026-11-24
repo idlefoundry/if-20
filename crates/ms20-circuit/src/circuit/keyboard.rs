@@ -2,7 +2,7 @@
 //! Reviewed builders at 2c66ae6, corrected by transcription review T1/T8/T9/T12.
 use crate::{
     Panel, Trims, devices as dv,
-    part::{Kind, Part, Parts, Section, Taper},
+    part::{Kind, MeasuredLaw, Part, Parts, Section, Taper},
 };
 /// D14 retains a named sensitivity family; no omitted interior node is authenticated.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -15,6 +15,16 @@ pub fn parts(panel: &Panel, trims: &Trims) -> Vec<Part> {
     parts_for_keys(panel, trims, Ladder::DrawingRegular18, &[24])
 }
 pub fn parts_for_keys(panel: &Panel, trims: &Trims, ladder: Ladder, keys: &[usize]) -> Vec<Part> {
+    parts_for_keys_tapered(panel, trims, ladder, keys, super::Tapers::Drawing)
+}
+/// As `parts_for_keys`, with PORTAMENTO's taper as `tapers` gives it (metadata for dial conversion).
+pub fn parts_for_keys_tapered(
+    panel: &Panel,
+    trims: &Trims,
+    ladder: Ladder,
+    keys: &[usize],
+    tapers: super::Tapers,
+) -> Vec<Part> {
     if let Ladder::Inventory17Missing { odd_node } = ladder {
         assert!((3..=33).contains(&odd_node) && odd_node % 2 == 1);
     }
@@ -85,7 +95,7 @@ pub fn parts_for_keys(panel: &Panel, trims: &Trims, ladder: Ladder, keys: &[usiz
         "VR10",
         Kind::Rheostat {
             r: 2000000.0,
-            taper: Taper::A,
+            taper: tapers.pick(Taper::A, MeasuredLaw::Portamento),
             pos: panel.portamento,
         },
         &["portamento_feed", "key_channel"],

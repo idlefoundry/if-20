@@ -6,7 +6,7 @@
 //! voice keeps the early VCA until the owner says whether FILTER TYPE switches it.
 use crate::{
     Panel, Trims, devices as dv,
-    part::{Board, Kind, Part, Parts, Section, Taper},
+    part::{Board, Kind, MeasuredLaw, Part, Parts, Section, Taper},
 };
 
 /// An LM13600 section's pins as the drawing uses them: amplifier bias, inputs, output, buffer.
@@ -65,6 +65,7 @@ fn control(
     filter: &crate::panel::Filter,
     trim: f64,
     sum: super::Klm307CutoffSum,
+    tapers: super::Tapers,
 ) -> Vec<Part> {
     let hp = section == Section::HighPass;
     let mut p = Parts::new(section);
@@ -91,10 +92,16 @@ fn control(
     );
     p.note("FROM T.EXT (printed T.TEX): 100KB on the high-pass, 100KA on the low-pass, as printed. The low-pass's EG pot has no printed value; 100KA as the high-pass's.");
     p.r("RMG_SUM", 47000.0, "mg_wiper", "sum");
+    // REV 2's high-pass CUTOFF is measured in round 2 (a later task); it keeps its letter until then.
+    let cutoff_taper = if hp {
+        Taper::B
+    } else {
+        tapers.pick(Taper::B, MeasuredLaw::Klm307LpCutoff)
+    };
     p.pot(
         vcut,
         100000.0,
-        Taper::B,
+        cutoff_taper,
         filter.cutoff,
         "@vp",
         "cutoff_wiper",
@@ -205,9 +212,24 @@ fn peak(p: &mut Parts, n: &[&str; 3], diodes: [&str; 6], ic: &str, trim: f64) {
 /// FILTER TYPE REV 2's high-pass: IC-1's two LM13600 sections as the Sallen-Key's two resistors,
 /// the input through C2, C1 to the PEAK amplifier.
 pub fn hp_parts(panel: &Panel, trims: &Trims, sum: super::Klm307CutoffSum) -> Vec<Part> {
+    hp_parts_tapered(panel, trims, sum, super::Tapers::Drawing)
+}
+/// As `hp_parts`, with the measured tapers `tapers` gives (none yet for REV 2's high-pass).
+pub fn hp_parts_tapered(
+    panel: &Panel,
+    trims: &Trims,
+    sum: super::Klm307CutoffSum,
+    tapers: super::Tapers,
+) -> Vec<Part> {
     let s = Section::HighPass;
     let mut result = super::hp::rail_parts();
-    result.extend(control(s, &panel.high_pass, trims.klm307_hp_cutoff, sum));
+    result.extend(control(
+        s,
+        &panel.high_pass,
+        trims.klm307_hp_cutoff,
+        sum,
+        tapers,
+    ));
     let mut p = Parts::new(s);
     p.block("KLM-307 high-pass exponential converter");
     exponential(
@@ -299,8 +321,18 @@ pub fn hp_parts(panel: &Panel, trims: &Trims, sum: super::Klm307CutoffSum) -> Ve
 /// FILTER TYPE REV 2's low-pass: IC-3's sections, the input through R19 at the first section's
 /// inverting input, C4 to the PEAK amplifier and C5 to ground.
 pub fn lp_parts(panel: &Panel, trims: &Trims, sum: super::Klm307CutoffSum) -> Vec<Part> {
+    lp_parts_tapered(panel, trims, sum, super::Tapers::Drawing)
+}
+/// As `lp_parts`, with CUTOFF's measured taper as `tapers` gives it (REV 2's PEAK law waits for
+/// round 2).
+pub fn lp_parts_tapered(
+    panel: &Panel,
+    trims: &Trims,
+    sum: super::Klm307CutoffSum,
+    tapers: super::Tapers,
+) -> Vec<Part> {
     let s = Section::LowPass;
-    let mut result = control(s, &panel.low_pass, trims.klm307_lp_cutoff, sum);
+    let mut result = control(s, &panel.low_pass, trims.klm307_lp_cutoff, sum, tapers);
     let mut p = Parts::new(s);
     p.block("KLM-307 low-pass exponential converter");
     exponential(

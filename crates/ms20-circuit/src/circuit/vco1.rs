@@ -2,9 +2,13 @@
 //! Reviewed builders at 2c66ae6, corrected by transcription review T1/T8/T9/T12.
 use crate::{
     Panel, Trims, devices as dv,
-    part::{Part, Parts, Section, Taper},
+    part::{MeasuredLaw, Part, Parts, Section, Taper},
 };
 pub fn parts(panel: &Panel, trims: &Trims) -> Vec<Part> {
+    parts_tapered(panel, trims, super::Tapers::Drawing)
+}
+/// As `parts`, with PW's taper as `tapers` gives it.
+pub fn parts_tapered(panel: &Panel, trims: &Trims, tapers: super::Tapers) -> Vec<Part> {
     let mut p = Parts::new(Section::Vco1);
     p.block("range ladder and current converter");
     p.r("R25", 100000.0, "@vco1_cv", "ladder1");
@@ -101,7 +105,7 @@ pub fn parts(panel: &Panel, trims: &Trims) -> Vec<Part> {
     p.pot(
         "VR9",
         1000000.0,
-        Taper::B,
+        tapers.pick(Taper::B, MeasuredLaw::PulseWidth),
         panel.pulse_width,
         "pw_reference",
         "pw_wiper",

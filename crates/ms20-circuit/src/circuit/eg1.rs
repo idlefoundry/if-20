@@ -2,10 +2,14 @@
 //! Transcribed from the drawing and reviewed builder at 2c66ae6, on D15 models.
 use crate::{
     Panel, devices as dv,
-    part::{Kind, Part, Parts, Section, Taper},
+    part::{Kind, MeasuredLaw, Part, Parts, Section, Taper},
 };
 
 pub fn parts(panel: &Panel) -> Vec<Part> {
+    parts_tapered(panel, super::Tapers::Drawing)
+}
+/// As `parts`, with the time pots' tapers as `tapers` gives them.
+pub fn parts_tapered(panel: &Panel, tapers: super::Tapers) -> Vec<Part> {
     let mut p = Parts::new(Section::Eg1);
     p.block("S-trigger, delay, MOS timing and separate outputs");
     p.r("R158", 220000.0, "@vp", "trigger_pullup");
@@ -26,7 +30,7 @@ pub fn parts(panel: &Panel) -> Vec<Part> {
         "VR27",
         Kind::Rheostat {
             r: 2000000.0,
-            taper: Taper::A,
+            taper: tapers.pick(Taper::A, MeasuredLaw::EgTime),
             pos: panel.eg1.delay,
         },
         &["trigger_collector", "delay_cap_terminal"],
@@ -70,7 +74,7 @@ pub fn parts(panel: &Panel) -> Vec<Part> {
         "VR29",
         Kind::Rheostat {
             r: 2000000.0,
-            taper: Taper::A,
+            taper: tapers.pick(Taper::A, MeasuredLaw::EgTime),
             pos: panel.eg1.release,
         },
         &["release_reference", "release_terminal"],
@@ -81,7 +85,7 @@ pub fn parts(panel: &Panel) -> Vec<Part> {
         "VR28",
         Kind::Rheostat {
             r: 2000000.0,
-            taper: Taper::A,
+            taper: tapers.pick(Taper::A, MeasuredLaw::EgTime),
             pos: panel.eg1.attack,
         },
         &["attack_terminal", "0"],

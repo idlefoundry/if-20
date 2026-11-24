@@ -2,10 +2,19 @@
 //! R108/R109 junction; its negative supply is the high-pass section's shared rail.
 use crate::{
     Panel, Trims, devices as dv,
-    part::{Kind, Part, Parts, Section, Taper},
+    part::{Kind, MeasuredLaw, Part, Parts, Section, Taper},
 };
 
 pub fn parts(panel: &Panel, trims: &Trims, cutoff_sum: super::CutoffSum) -> Vec<Part> {
+    parts_tapered(panel, trims, cutoff_sum, super::Tapers::Drawing)
+}
+/// As `parts`, with CUTOFF's and PEAK's tapers as `tapers` gives them.
+pub fn parts_tapered(
+    panel: &Panel,
+    trims: &Trims,
+    cutoff_sum: super::CutoffSum,
+    tapers: super::Tapers,
+) -> Vec<Part> {
     let mut p = Parts::new(Section::LowPass);
     p.block("low-pass core and peak feedback");
     p.r("R115", 15000.0, "@filter_negative", "p2");
@@ -47,7 +56,7 @@ pub fn parts(panel: &Panel, trims: &Trims, cutoff_sum: super::CutoffSum) -> Vec<
     p.pot(
         "VR22",
         10000.0,
-        Taper::B,
+        tapers.pick(Taper::B, MeasuredLaw::LpPeak),
         panel.low_pass.peak,
         "@lp_out",
         "peak_wiper",
@@ -70,7 +79,7 @@ pub fn parts(panel: &Panel, trims: &Trims, cutoff_sum: super::CutoffSum) -> Vec<
     p.pot(
         "VR21",
         100000.0,
-        Taper::B,
+        tapers.pick(Taper::B, MeasuredLaw::LpCutoff),
         panel.low_pass.cutoff,
         "@vp",
         "cutoff_wiper",

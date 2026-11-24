@@ -554,6 +554,7 @@ fn dial_laws_follow_each_builds_typed_tapers_and_preserve_esp_track_direction() 
                         }
                     }
                     Taper::C => 10. / 11.,
+                    Taper::Measured(_) => panic!("{control:?}: a drawn build prints letters"),
                 };
                 assert!((middle - expected).abs() < 1e-15, "{control:?} {build:?}");
                 for bad in [f64::NAN, f64::INFINITY, 10.1] {

@@ -1,0 +1,845 @@
+//! The benches behind the calibration `REFERENCE_2026_11_23`
+//! (`docs/work/reference-2026-11-23-build-report.md`): each block isolated as its fit ran it in
+//! ngspice 47, and the quantity the hardware reference's analysis measured on it
+//! (`docs/calibration/reference-2026-11-23/`). The fits themselves are
+//! `examples/reference_2026_11_23_fit.rs`; the tests re-run a few of these benches against the
+//! committed fits.
+use crate::{filters, models, netlist, pitch, power};
+use ms20_circuit::{
+    Panel, Trims,
+    circuit::{self, Build},
+    panel::{WaveformOne, WaveformTwo},
+    part::Section,
+};
+use plugin_kit_spice::{Ngspice, Plot};
+use std::{fmt::Write, path::Path};
+
+/// One analysis of `deck`, cached under `root` by the deck's digest (`power::run_cached`).
+pub fn run(ng: &Ngspice, deck: &str, analysis: &str, root: &Path) -> Result<Plot, String> {
+    Ok(power::run_cached(ng, deck, &[analysis], root)?.remove(0))
+}
+
+fn replace_once(deck: &str, old: &str, new: &str) -> Result<String, String> {
+    if deck.matches(old).count() != 1 {
+        return Err(format!("the bench line {old:?} has changed"));
+    }
+    Ok(deck.replace(old, new))
+}
+
+fn real<'a>(plot: &'a Plot, name: &str) -> Result<&'a [f64], String> {
+    plot.get(name).ok_or_else(|| format!("missing {name}"))
+}
+
+fn magnitude(plot: &Plot, name: &str) -> Result<Vec<f64>, String> {
+    Ok(plot
+        .complex_vec(name)
+        .ok_or_else(|| format!("missing {name}"))?
+        .iter()
+        .map(|(a, b)| a.hypot(*b))
+        .collect())
+}
+
+/// The frequency axis of an AC plot.
+fn frequency(plot: &Plot) -> Result<Vec<f64>, String> {
+    Ok(plot
+        .complex_vec("frequency")
+        .ok_or("missing frequency")?
+        .iter()
+        .map(|c| c.0)
+        .collect())
+}
+
+fn isolated(build: Build) -> String {
+    let mut s = String::from(
+        "MS-20 reference 2026-11-23 fit bench\n.temp 25\n.options method=gear maxord=2\n",
+    );
+    s.push_str(&models::library_for(build));
+    for (rail, volts) in circuit::RAILS {
+        writeln!(s, "v_rail_{rail} {rail} 0 {volts}").expect("write a string");
+    }
+    s
+}
+
+// ---------------------------------------------------------------------------------------------
+// Rising crossings and periodic measures
+
+/// Rising crossings of `y` through `level` (linear interpolation) at or after `from`.
+pub fn rising(t: &[f64], y: &[f64], level: f64, from: f64) -> Vec<f64> {
+    let mut out = Vec::new();
+    for i in 1..t.len() {
+        if t[i - 1] < from {
+            continue;
+        }
+        let (a, b) = (y[i - 1] - level, y[i] - level);
+        if a < 0.0 && b >= 0.0 {
+            out.push(t[i - 1] + (t[i] - t[i - 1]) * (-a) / (b - a));
+        }
+    }
+    out
+}
+
+/// Falling crossings of `y` through `level` at or after `from`.
+pub fn falling(t: &[f64], y: &[f64], level: f64, from: f64) -> Vec<f64> {
+    let neg: Vec<f64> = y.iter().map(|v| -v).collect();
+    rising(t, &neg, -level, from)
+}
+
+/// The mean of `y` over `t >= from` (trapezoidal).
+pub fn mean_after(t: &[f64], y: &[f64], from: f64) -> f64 {
+    let (mut area, mut span) = (0.0, 0.0);
+    for i in 1..t.len() {
+        if t[i - 1] >= from {
+            let dt = t[i] - t[i - 1];
+            area += 0.5 * (y[i] + y[i - 1]) * dt;
+            span += dt;
+        }
+    }
+    area / span
+}
+
+/// The frequency of `y` from its rising crossings through its mean over `t >= from`.
+pub fn pitch(t: &[f64], y: &[f64], from: f64) -> Result<f64, String> {
+    let c = rising(t, y, mean_after(t, y, from), from);
+    if c.len() < 4 {
+        return Err(format!("{} crossings: no steady oscillation", c.len()));
+    }
+    Ok((c.len() - 1) as f64 / (c[c.len() - 1] - c[0]))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Decision 5: PINK's pole
+
+/// The noise section with an AC source in place of the lab's seeded noise (`aux::noise_voltage`'s
+/// `v_noise_series`), to read PINK against WHITE.
+pub fn pink_deck(build: Build) -> Result<String, String> {
+    let mut s = isolated(build);
+    s.push_str(&netlist::elements(&circuit::section_with(
+        Section::Noise,
+        &Panel::default(),
+        &Trims::FACTORY,
+        build,
+    )?)?);
+    s.push_str("v_noise_series noise_junction 0 DC 0 AC 1\n.save v(white) v(pink)\n");
+    Ok(s)
+}
+pub const PINK_ANALYSIS: &str = "ac dec 50 1 100k";
+
+/// PINK over WHITE as the session's analysis fitted it: g / (1 + (f / fc)^2) in power, by least
+/// squares in dB from 5 Hz to 20 kHz over a fine grid of fc; returns (fc, g in dB, rms in dB).
+pub fn pink_pole(plot: &Plot) -> Result<(f64, f64, f64), String> {
+    let f = frequency(plot)?;
+    let (w, p) = (magnitude(plot, "white")?, magnitude(plot, "pink")?);
+    let pts: Vec<(f64, f64)> = f
+        .iter()
+        .zip(w.iter().zip(&p))
+        .filter(|(f, _)| (5.0..=20000.0).contains(*f))
+        .map(|(f, (w, p))| (*f, 20.0 * (p / w).log10()))
+        .collect();
+    if pts.len() < 50 {
+        return Err("short PINK sweep".into());
+    }
+    let mut best = (f64::INFINITY, 0.0, 0.0);
+    let mut fc = 10.0;
+    while fc < 100.0 {
+        let shape: Vec<f64> = pts
+            .iter()
+            .map(|(f, _)| -10.0 * (1.0 + (f / fc).powi(2)).log10())
+            .collect();
+        let g = pts.iter().zip(&shape).map(|((_, r), s)| r - s).sum::<f64>() / pts.len() as f64;
+        let rms = (pts
+            .iter()
+            .zip(&shape)
+            .map(|((_, r), s)| (r - s - g).powi(2))
+            .sum::<f64>()
+            / pts.len() as f64)
+            .sqrt();
+        if rms < best.0 {
+            best = (rms, fc, g);
+        }
+        fc *= 1.0002;
+    }
+    Ok((best.1, best.2, best.0))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Decision 6: the VCA
+
+/// The VCA alone at VOLUME 10, LP OUT driven by an AC source and EG2's buffer held at `eg2` volts.
+pub fn vca_deck(build: Build, eg2: f64) -> Result<String, String> {
+    let panel = Panel {
+        volume: 1.0,
+        ..Panel::default()
+    };
+    let deck = filters::deck_with(&[Section::VcaOutput], false, &panel, &Trims::FACTORY, build)?;
+    let deck = replace_once(
+        &deck,
+        "v_fixture_vca_input lp_out 0 SIN(0 .1 500)",
+        "v_fixture_vca_input lp_out 0 DC 0 AC 1",
+    )?;
+    let deck = replace_once(
+        &deck,
+        "v_fixture_vca_envelope eg2_vca 0 5",
+        &format!("v_fixture_vca_envelope eg2_vca 0 {eg2}"),
+    )?;
+    Ok(deck + ".save v(signal_output)\n")
+}
+pub const VCA_ANALYSIS: &str = "ac lin 1 1000 1000";
+
+/// The 1 kHz gain from LP OUT to SIGNAL OUT.
+pub fn vca_gain(plot: &Plot) -> Result<f64, String> {
+    Ok(magnitude(plot, "signal_output")?[0])
+}
+
+// ---------------------------------------------------------------------------------------------
+// Decision 1: LEVEL
+
+/// The mixer with one saw driven by an AC source at the VCO's buffer side (so VCO 1's R4 or the
+/// reference's 100 kΩ on VCO 2 sits between it and the pot, as on the board), the other at 0 V.
+pub fn level_deck(build: Build, two: bool, fraction: f64) -> Result<String, String> {
+    let panel = Panel {
+        waveform_one: WaveformOne::Saw,
+        waveform_two: WaveformTwo::Saw,
+        mixer_one: if two { 0.0 } else { fraction },
+        mixer_two: if two { fraction } else { 0.0 },
+        ..Panel::default()
+    };
+    let mut deck = pitch::deck_with(&[Section::Mixer], &panel, &Trims::FACTORY, build)?;
+    if two {
+        deck = replace_once(
+            &deck,
+            "v_fixture_saw2 vco2_saw 0 SIN(0 .5 700)",
+            "v_fixture_saw2 vco2_saw 0 DC 0 AC 1",
+        )?;
+        deck = replace_once(
+            &deck,
+            "v_fixture_saw1 vco1_saw_wave 0 SIN(0 1 500)",
+            "v_fixture_saw1 vco1_saw_wave 0 0",
+        )?;
+    } else {
+        let r4: Vec<_> = circuit::section_with(Section::Vco1, &panel, &Trims::FACTORY, build)?
+            .into_iter()
+            .filter(|p| p.refdes == "R4")
+            .collect();
+        if r4.len() != 1 || r4[0].nodes != ["vco1_saw", "vco1_saw_wave"] {
+            return Err("VCO 1's R4 has changed".into());
+        }
+        deck = replace_once(
+            &deck,
+            "v_fixture_saw1 vco1_saw_wave 0 SIN(0 1 500)",
+            &format!(
+                "v_fixture_saw1 vco1_saw 0 DC 0 AC 1\n{}",
+                netlist::elements(&r4)?.trim_end()
+            ),
+        )?;
+        deck = replace_once(
+            &deck,
+            "v_fixture_saw2 vco2_saw 0 SIN(0 .5 700)",
+            "v_fixture_saw2 vco2_saw 0 0",
+        )?;
+    }
+    for (old, new) in [
+        (
+            "v_fixture_pulse1_level vco1_pulse 0 SIN(0 1 500)",
+            "v_fixture_pulse1_level vco1_pulse 0 0",
+        ),
+        (
+            "v_fixture_triangle vco1_triangle 0 SIN(0 1 500)",
+            "v_fixture_triangle vco1_triangle 0 0",
+        ),
+        (
+            "v_fixture_pulse2_level vco2_vco2_pulse 0 SIN(0 .5 700)",
+            "v_fixture_pulse2_level vco2_vco2_pulse 0 0",
+        ),
+        (
+            "v_fixture_ring ring_wave 0 SIN(0 1 900)",
+            "v_fixture_ring ring_wave 0 0",
+        ),
+    ] {
+        deck = replace_once(&deck, old, new)?;
+    }
+    Ok(deck + ".save v(mixed)\n")
+}
+pub const LEVEL_ANALYSIS: &str = "ac lin 1 1000 1000";
+
+pub fn level_gain(plot: &Plot) -> Result<f64, String> {
+    Ok(magnitude(plot, "mixed")?[0])
+}
+
+// ---------------------------------------------------------------------------------------------
+// Decisions 1 and 2: the filters
+
+/// Which filter a bench reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Filter {
+    HighPass,
+    LowPass,
+}
+impl Filter {
+    pub fn output(self) -> &'static str {
+        match self {
+            Self::HighPass => "hp_out",
+            Self::LowPass => "lp_out",
+        }
+    }
+}
+
+/// Both filters with `filter` at (cutoff, peak) fractions and the other open at PEAK 0.
+pub fn filter_panel(filter: Filter, cutoff: f64, peak: f64) -> Panel {
+    let mut panel = Panel::default();
+    panel.high_pass.cutoff = 0.0;
+    panel.high_pass.peak = 0.0;
+    panel.low_pass.cutoff = 1.0;
+    panel.low_pass.peak = 0.0;
+    match filter {
+        Filter::HighPass => {
+            panel.high_pass.cutoff = cutoff;
+            panel.high_pass.peak = peak;
+        }
+        Filter::LowPass => {
+            panel.low_pass.cutoff = cutoff;
+            panel.low_pass.peak = peak;
+        }
+    }
+    panel
+}
+
+fn filter_bench(
+    panel: &Panel,
+    trims: &Trims,
+    build: Build,
+    source: &str,
+) -> Result<String, String> {
+    let deck = filters::deck_with(
+        &[Section::HighPass, Section::LowPass],
+        false,
+        panel,
+        trims,
+        build,
+    )?;
+    replace_once(
+        &deck,
+        "v_fixture_high_pass mixed 0 SIN(0 .001 500)",
+        &format!("v_fixture_high_pass mixed 0 {source}"),
+    )
+}
+
+/// The filters' small-signal response at the high-pass input (`filter_ac`'s bench).
+pub fn filter_ac_deck(panel: &Panel, trims: &Trims, build: Build) -> Result<String, String> {
+    Ok(filter_bench(panel, trims, build, "DC 0 AC 1")? + ".save v(lp_out) v(hp_out)\n")
+}
+pub const FILTER_AC_ANALYSIS: &str = "ac dec 96 10 40000";
+
+/// `filter`'s response in dB relative to the open setting's (`open`, the same bench at LP 10,
+/// HP 0, PEAK 0), as the session's analysis divides each take by its open take.
+pub fn relative_response(
+    plot: &Plot,
+    open: &Plot,
+    filter: Filter,
+) -> Result<Vec<(f64, f64)>, String> {
+    let f = frequency(plot)?;
+    let (h, o) = (
+        magnitude(plot, filter.output())?,
+        magnitude(open, "lp_out")?,
+    );
+    if f.len() != o.len() {
+        return Err("open sweep differs".into());
+    }
+    Ok(f.into_iter()
+        .zip(h.iter().zip(&o))
+        .map(|(f, (h, o))| (f, 20.0 * (h / o).log10()))
+        .collect())
+}
+
+/// The resonant peak above the passband, dB: the response's maximum (25 Hz to 18 kHz, the takes'
+/// usable band) less the passband, the median an octave or more from the peak on the pass side
+/// (at most a quarter of the peak's frequency for the low-pass, at least four times it for the
+/// high-pass). Returns (peak frequency, peak dB re passband).
+pub fn resonance(rel: &[(f64, f64)], filter: Filter) -> Result<(f64, f64), String> {
+    let band: Vec<&(f64, f64)> = rel
+        .iter()
+        .filter(|(f, _)| (25.0..=18000.0).contains(f))
+        .collect();
+    let top = band
+        .iter()
+        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .ok_or("empty band")?;
+    let mut pass: Vec<f64> = rel
+        .iter()
+        .filter(|(f, _)| match filter {
+            Filter::LowPass => *f <= top.0 / 4.0,
+            Filter::HighPass => *f >= top.0 * 4.0 && *f <= 40000.0,
+        })
+        .map(|p| p.1)
+        .collect();
+    if pass.len() < 5 {
+        return Err(format!("no passband beside a peak at {} Hz", top.0));
+    }
+    pass.sort_by(f64::total_cmp);
+    let median = pass[pass.len() / 2];
+    Ok((top.0, top.1 - median))
+}
+
+/// The filters kicked by 10 mV for 10 us at 1 ms, nothing else driving; `filter` at `cutoff`
+/// and PEAK 10, saving its output. Run with `self_oscillation_analysis`.
+pub fn self_oscillation_deck(
+    filter: Filter,
+    cutoff: f64,
+    trims: &Trims,
+    build: Build,
+) -> Result<String, String> {
+    let panel = filter_panel(filter, cutoff, 1.0);
+    Ok(filter_bench(
+        &panel,
+        trims,
+        build,
+        "PWL(0 0 1m 0 1.0001m 10m 1.01m 10m 1.0101m 0)",
+    )? + &format!(".save v({})\n", filter.output()))
+}
+
+/// A transient long enough to settle and hold `periods` cycles at about `hz`: (analysis, window
+/// start).
+pub fn self_oscillation_analysis(hz: f64) -> (String, f64) {
+    let period = 1.0 / hz;
+    let step = (period / 400.0).min(20e-6);
+    let start = (0.25_f64).max(30.0 * period);
+    let stop = start + (0.05_f64).max(20.0 * period);
+    (format!("tran {step:e} {stop:e} {start:e} {step:e}"), start)
+}
+
+/// The oscillation's pitch over the saved window.
+pub fn self_oscillation_pitch(plot: &Plot, filter: Filter, start: f64) -> Result<f64, String> {
+    pitch(real(plot, "time")?, real(plot, filter.output())?, start)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Decision 1: MG FREQ
+
+/// The MG alone at WAVE 5 and FREQ `fraction`, saving its triangle.
+pub fn mg_deck(build: Build, fraction: f64) -> Result<String, String> {
+    let panel = Panel {
+        mg_rate: fraction,
+        mg_shape: 0.5,
+        ..Panel::default()
+    };
+    Ok(filters::deck_with(
+        &[Section::ModulationGenerator],
+        false,
+        &panel,
+        &Trims::FACTORY,
+        build,
+    )? + ".save v(mg_triangle)\n")
+}
+/// Enough of a transient for `cycles` periods at about `hz` after two to settle.
+pub fn mg_analysis(hz: f64, cycles: f64) -> (String, f64) {
+    let period = 1.0 / hz;
+    let step = period / 1000.0;
+    let start = 2.0 * period + 0.01;
+    let stop = start + cycles * period;
+    (format!("tran {step:e} {stop:e} 0 {step:e}"), start)
+}
+pub fn mg_frequency(plot: &Plot, start: f64) -> Result<f64, String> {
+    pitch(real(plot, "time")?, real(plot, "mg_triangle")?, start)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Decision 1: PORTAMENTO
+
+/// The keyboard alone with VR10 at `fraction`: no key, then key 24 pressed at 1 ms, saving
+/// KBD CV. The glide is the step from the held rest to the key's voltage.
+pub fn portamento_deck(build: Build, fraction: f64) -> Result<String, String> {
+    let panel = Panel {
+        portamento: fraction,
+        ..Panel::default()
+    };
+    Ok(
+        pitch::deck_with(&[Section::Keyboard], &panel, &Trims::FACTORY, build)?
+            + ".save v(keyboard_cv)\n",
+    )
+}
+pub fn portamento_analysis(tau_guess: f64) -> String {
+    let stop = 1e-3 + 12.0 * tau_guess.max(0.5e-3);
+    let step = (tau_guess / 400.0).clamp(1e-6, 1e-3);
+    format!("tran {step:e} {stop:e} 0 {step:e}")
+}
+/// The glide's time constant as the session's analysis fitted it: an exponential fitted to the
+/// step from 10 % to 95 % (log-linear least squares on the distance to the end).
+pub fn portamento_tau(plot: &Plot) -> Result<f64, String> {
+    let (t, y) = (real(plot, "time")?, real(plot, "keyboard_cv")?);
+    let i0 = t
+        .iter()
+        .position(|x| *x >= 0.9e-3)
+        .ok_or("short transient")?;
+    let (v0, v1) = (y[i0], y[y.len() - 1]);
+    let swing = v1 - v0;
+    if swing.abs() < 0.1 {
+        return Err("no step on KBD CV".into());
+    }
+    let (mut n, mut sx, mut sy, mut sxx, mut sxy) = (0.0, 0.0, 0.0, 0.0, 0.0);
+    for i in i0..t.len() {
+        let share = (y[i] - v0) / swing;
+        if (0.10..=0.95).contains(&share) {
+            let ly = (1.0 - share).ln();
+            n += 1.0;
+            sx += t[i];
+            sy += ly;
+            sxx += t[i] * t[i];
+            sxy += t[i] * ly;
+        }
+    }
+    if n < 20.0 {
+        return Err("too few points in the glide".into());
+    }
+    let slope = (n * sxy - sx * sy) / (n * sxx - sx * sx);
+    Ok(-1.0 / slope)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Decisions 1 and 4: the VCOs' pulses
+
+/// VCO 1 (PW `fraction`) or VCO 2 alone through the mixer at `cv` volts on VCO 1's CV (VCO 2's
+/// normal), saving the saw and the comparator's output.
+pub fn pulse_deck(build: Build, two: bool, fraction: f64, cv: f64) -> Result<String, String> {
+    let panel = Panel {
+        waveform_one: WaveformOne::Pulse,
+        waveform_two: WaveformTwo::Pulse,
+        pulse_width: fraction,
+        mixer_one: if two { 0.0 } else { 0.5 },
+        mixer_two: if two { 0.5 } else { 0.0 },
+        ..Panel::default()
+    };
+    let sections = if two {
+        [Section::Vco2, Section::Mixer]
+    } else {
+        [Section::Vco1, Section::Mixer]
+    };
+    let deck = pitch::deck_with(&sections, &panel, &Trims::FACTORY, build)?;
+    let deck = replace_once(
+        &deck,
+        "v_fixture_pitch vco1_cv 0 4",
+        &format!("v_fixture_pitch vco1_cv 0 {cv}"),
+    )?;
+    Ok(deck
+        + if two {
+            ".save v(vco2_saw) v(vco2_comparator)\n"
+        } else {
+            ".save v(vco1_saw) v(pulse_drive)\n"
+        })
+}
+/// 0.5 s to settle the saw's coupling (C1 or C12 with R13 or R61: 0.1 s), then `cycles` periods.
+pub fn pulse_analysis(hz: f64, cycles: f64) -> (String, f64) {
+    let period = 1.0 / hz;
+    let step = (period / 4000.0).min(2e-6);
+    let start = 0.5;
+    (
+        format!(
+            "tran {step:e} {:e} {start:e} {step:e}",
+            start + cycles * period
+        ),
+        start,
+    )
+}
+/// (frequency, narrow share): the comparator's output against the midpoint of its swing, the
+/// share of each period on the narrow side, as the ideal pulse the analysis fits to the harmonics.
+pub fn pulse_duty(plot: &Plot, two: bool, start: f64) -> Result<(f64, f64), String> {
+    let t = real(plot, "time")?;
+    let y = real(
+        plot,
+        if two {
+            "vco2_comparator"
+        } else {
+            "pulse_drive"
+        },
+    )?;
+    let (lo, hi) = y
+        .iter()
+        .filter(|v| v.is_finite())
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| {
+            (a.min(*v), b.max(*v))
+        });
+    if hi - lo < 2.0 {
+        return Err(format!("no pulse: the comparator swings {:.3} V", hi - lo));
+    }
+    let mid = 0.5 * (lo + hi);
+    let up = rising(t, y, mid, start);
+    let down = falling(t, y, mid, start);
+    if up.len() < 3 || down.len() < 3 {
+        return Err("too few pulse edges".into());
+    }
+    let period = (up[up.len() - 1] - up[0]) / (up.len() - 1) as f64;
+    // high time: from each rising edge to the next falling edge
+    let mut highs = Vec::new();
+    for &u in &up[..up.len() - 1] {
+        if let Some(d) = down.iter().find(|d| **d > u) {
+            highs.push(d - u);
+        }
+    }
+    let high = highs.iter().sum::<f64>() / highs.len() as f64 / period;
+    Ok((1.0 / period, high.min(1.0 - high)))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Decisions 1 and 3: the envelopes
+
+/// Which EG time a bench reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EgTime {
+    Eg1Delay,
+    Eg1Attack,
+    Eg1Release,
+    Eg2Hold,
+    Eg2Attack,
+    Eg2Decay,
+    Eg2Release,
+}
+impl EgTime {
+    pub const ALL: [Self; 7] = [
+        Self::Eg1Delay,
+        Self::Eg1Attack,
+        Self::Eg1Release,
+        Self::Eg2Hold,
+        Self::Eg2Attack,
+        Self::Eg2Decay,
+        Self::Eg2Release,
+    ];
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Eg1Delay => "eg1-delay",
+            Self::Eg1Attack => "eg1-attack",
+            Self::Eg1Release => "eg1-release",
+            Self::Eg2Hold => "eg2-hold",
+            Self::Eg2Attack => "eg2-attack",
+            Self::Eg2Decay => "eg2-decay",
+            Self::Eg2Release => "eg2-release",
+        }
+    }
+    fn eg1(self) -> bool {
+        matches!(self, Self::Eg1Delay | Self::Eg1Attack | Self::Eg1Release)
+    }
+}
+
+/// The time constant a pot at full travel gives, roughly: the run's length scales with it.
+pub fn eg_time_scale(time: EgTime, fraction: f64) -> f64 {
+    let (r, c) = match time {
+        EgTime::Eg1Delay => (2e6, 6.8e-6),
+        EgTime::Eg1Attack | EgTime::Eg1Release => (2e6, 3.3e-6),
+        EgTime::Eg2Hold => (2e6, 10e-6),
+        EgTime::Eg2Attack => (2e6, 6.8e-6),
+        EgTime::Eg2Decay | EgTime::Eg2Release => (1e6, 6.8e-6),
+    };
+    (r * fraction + 3000.0) * c
+}
+
+/// One envelope with `time`'s pot at `fraction` and the others at 0, SUSTAIN 10 (0 for the decay,
+/// as the EG2-decay takes), under one note from 10 ms; the note lasts long enough for the time
+/// read (for the hold, 0.1 s as the EG2-hold takes). Returns (deck, analysis, gate on, gate off).
+pub fn eg_deck(
+    build: Build,
+    time: EgTime,
+    fraction: f64,
+) -> Result<(String, String, f64, f64), String> {
+    let scale = eg_time_scale(time, fraction);
+    let mut panel = Panel::default();
+    panel.eg2.sustain = if time == EgTime::Eg2Decay { 0.0 } else { 1.0 };
+    match time {
+        EgTime::Eg1Delay => panel.eg1.delay = fraction,
+        EgTime::Eg1Attack => panel.eg1.attack = fraction,
+        EgTime::Eg1Release => panel.eg1.release = fraction,
+        EgTime::Eg2Hold => panel.eg2.hold = fraction,
+        EgTime::Eg2Attack => panel.eg2.attack = fraction,
+        EgTime::Eg2Decay => panel.eg2.decay = fraction,
+        EgTime::Eg2Release => panel.eg2.release = fraction,
+    }
+    let on = 0.01;
+    // How long the gate stays down: through the delay and attack (to 63 %: 1.2 time constants,
+    // the attack toward twice its end in EG2 is quicker), through the decay, or short for the
+    // releases (they start from the full level that the fast attack reaches in milliseconds).
+    let (off, stop) = match time {
+        EgTime::Eg1Delay => (on + 3.0 * scale + 0.1, on + 3.0 * scale + 0.15),
+        EgTime::Eg1Attack => (on + 5.0 * scale + 0.05, on + 5.0 * scale + 0.06),
+        EgTime::Eg2Attack => (on + 2.0 * scale + 0.05, on + 2.0 * scale + 0.06),
+        EgTime::Eg2Decay => (on + 4.0 * scale + 0.1, on + 4.0 * scale + 0.11),
+        EgTime::Eg1Release | EgTime::Eg2Release => (on + 0.2, on + 0.2 + 3.0 * scale + 0.02),
+        EgTime::Eg2Hold => (on + 0.1, on + 0.1 + 2.0 * scale + 0.2),
+    };
+    let section = if time.eg1() {
+        Section::Eg1
+    } else {
+        Section::Eg2
+    };
+    let deck = filters::deck_with(&[section], false, &panel, &Trims::FACTORY, build)?;
+    let deck = if time.eg1() {
+        replace_once(
+            &deck,
+            "v_fixture_gate eg2_trigger 0 PWL(0 5 1m 5 1.01m 0 3m 0 3.01m 5)",
+            &format!(
+                "v_fixture_gate eg2_trigger 0 PWL(0 5 {on} 5 {} 0 {off} 0 {} 5)",
+                on + 10e-6,
+                off + 10e-6
+            ),
+        )?
+    } else {
+        replace_once(
+            &deck,
+            "v_fixture_gate keyboard_normal_trigger 0 PWL(0 5 1m 5 1.01m 0 3m 0 3.01m 5)",
+            &format!(
+                "v_fixture_gate keyboard_normal_trigger 0 PWL(0 5 {on} 5 {} 0 {off} 0 {} 5)",
+                on + 10e-6,
+                off + 10e-6
+            ),
+        )?
+    };
+    let saved = if time.eg1() {
+        ".save v(eg1_buffer)\n"
+    } else {
+        ".save v(eg2_vca) v(eg2_attack_gate)\n"
+    };
+    let step = (scale / 2000.0).clamp(2e-6, 2e-3);
+    Ok((
+        deck + saved,
+        format!("tran {step:e} {stop:e} 0 {step:e}"),
+        on,
+        off,
+    ))
+}
+
+fn crossing_after(t: &[f64], y: &[f64], level: f64, from: f64, up: bool) -> Option<f64> {
+    let c = if up {
+        rising(t, y, level, from)
+    } else {
+        falling(t, y, level, from)
+    };
+    c.first().copied()
+}
+
+/// A decaying exponential's time constant: log-linear least squares on `y - end` over the share
+/// of the fall from `hi` to `lo` (of the swing from `top` to `end`), after `from`.
+fn fall_tau(
+    t: &[f64],
+    y: &[f64],
+    top: f64,
+    end: f64,
+    from: f64,
+    hi: f64,
+    lo: f64,
+) -> Result<f64, String> {
+    let (mut n, mut sx, mut sy, mut sxx, mut sxy) = (0.0, 0.0, 0.0, 0.0, 0.0);
+    for i in 0..t.len() {
+        if t[i] < from {
+            continue;
+        }
+        let share = (y[i] - end) / (top - end);
+        if share <= hi && share >= lo {
+            let ly = share.ln();
+            n += 1.0;
+            sx += t[i];
+            sy += ly;
+            sxx += t[i] * t[i];
+            sxy += t[i] * ly;
+        }
+    }
+    if n < 20.0 {
+        return Err("too few points in the fall".into());
+    }
+    Ok(-1.0 / ((n * sxy - sx * sy) / (n * sxx - sx * sx)))
+}
+
+/// The time the session's analysis read for `time` (`envelopes.md`, section 1), seconds: EG1's
+/// attack to 63 % of its full level and DELAY (the attack's start after the gate, read where EG1
+/// passes 2 % of full); EG1's and EG2's releases and EG2's decay as fitted time constants (90 %
+/// to 10 % of the fall); EG2's attack to 63 % of its end; HOLD as the time from the gate on to
+/// EG2's fall through 50 %.
+pub fn eg_time(plot: &Plot, time: EgTime, on: f64, off: f64) -> Result<f64, String> {
+    let t = real(plot, "time")?;
+    let y = real(plot, if time.eg1() { "eg1_buffer" } else { "eg2_vca" })?;
+    let i_on = t.iter().position(|x| *x >= on).ok_or("short")?;
+    let i_off = t.iter().position(|x| *x >= off).ok_or("short")?;
+    // EG1's buffer rests at the release reference (10 V) and its attack pulls it toward 0 V; EG2's
+    // rests at 0 V and rises. Every reading works on the swing from the rest.
+    let rest = y[i_on.saturating_sub(1)];
+    let held = y[i_off.saturating_sub(1)];
+    let far = (i_on..i_off)
+        .max_by(|a, b| (y[*a] - rest).abs().total_cmp(&(y[*b] - rest).abs()))
+        .ok_or("empty gate")?;
+    let extreme = y[far];
+    let up = extreme > rest;
+    if (extreme - rest).abs() < 1.0 {
+        return Err("the envelope never moves".into());
+    }
+    match time {
+        EgTime::Eg1Delay => {
+            let level = rest + 0.02 * (extreme - rest);
+            Ok(crossing_after(t, y, level, on, up).ok_or("EG1 never starts")? - on)
+        }
+        EgTime::Eg1Attack | EgTime::Eg2Attack => {
+            // EG1 goes to its full level; EG2's attack ends at its threshold and then moves to
+            // the sustain level, so 63 % of the attack's end (the attack gate's change) is read.
+            let end = if time == EgTime::Eg1Attack {
+                extreme
+            } else {
+                attack_end(plot, on)?
+            };
+            let level = rest + 0.63 * (end - rest);
+            Ok(crossing_after(t, y, level, on, up).ok_or("no 63 %")? - on)
+        }
+        EgTime::Eg1Release | EgTime::Eg2Release => fall_tau(t, y, held, rest, off, 0.9, 0.1),
+        EgTime::Eg2Decay => fall_tau(t, y, extreme, held, t[far], 0.9, 0.1),
+        EgTime::Eg2Hold => {
+            let level = rest + 0.5 * (held - rest);
+            Ok(crossing_after(t, y, level, off, !up).ok_or("EG2 never falls")? - on)
+        }
+    }
+}
+
+/// EG2's attack end: its level where the attack gate (IC23.e's output) first falls.
+pub fn attack_end(plot: &Plot, on: f64) -> Result<f64, String> {
+    let t = real(plot, "time")?;
+    let y = real(plot, "eg2_vca")?;
+    let g = real(plot, "eg2_attack_gate")?;
+    let i_on = t.iter().position(|x| *x >= on).ok_or("short")?;
+    let gmax = g[i_on..].iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let gmin = g[i_on..].iter().copied().fold(f64::INFINITY, f64::min);
+    if gmax - gmin < 5.0 {
+        return Err("the attack gate never switches".into());
+    }
+    let mid = 0.5 * (gmax + gmin);
+    // EG2 starts some milliseconds after the note (the S-trigger and hold logic), so the attack's
+    // end is the gate's first change, either way, while EG2 stands above 2 V.
+    for i in i_on.max(1)..t.len() {
+        if (g[i - 1] - mid) * (g[i] - mid) <= 0.0 && g[i - 1] != g[i] && y[i] > 2.0 {
+            let s = (mid - g[i - 1]) / (g[i] - g[i - 1]);
+            return Ok(y[i - 1] + (y[i] - y[i - 1]) * s);
+        }
+    }
+    Err("the attack never ends".into())
+}
+
+/// EG2 at ATTACK `attack`, DECAY `decay`, SUSTAIN 10 under a long note, for the attack's end and
+/// the sustain top (D91). Returns (deck, analysis, gate on).
+pub fn eg2_levels_deck(
+    build: Build,
+    attack: f64,
+    decay: f64,
+    hold_for: f64,
+) -> Result<(String, String, f64), String> {
+    let mut panel = Panel::default();
+    panel.eg2.attack = attack;
+    panel.eg2.decay = decay;
+    panel.eg2.sustain = 1.0;
+    let on = 0.01;
+    let off = on + hold_for;
+    let deck = filters::deck_with(&[Section::Eg2], false, &panel, &Trims::FACTORY, build)?;
+    let deck = replace_once(
+        &deck,
+        "v_fixture_gate keyboard_normal_trigger 0 PWL(0 5 1m 5 1.01m 0 3m 0 3.01m 5)",
+        &format!(
+            "v_fixture_gate keyboard_normal_trigger 0 PWL(0 5 {on} 5 {} 0 {off} 0 {} 5)",
+            on + 10e-6,
+            off + 10e-6
+        ),
+    )?;
+    Ok((
+        deck + ".save v(eg2_vca) v(eg2_attack_gate)\n",
+        format!("tran 50u {:e} 0 50u", off - 1e-3),
+        on,
+    ))
+}
