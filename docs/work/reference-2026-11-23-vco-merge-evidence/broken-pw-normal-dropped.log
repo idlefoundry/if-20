@@ -1,0 +1,10 @@
+952:                assert!(got.is_finite() && off < 1e-9, "{off} V");
+241:                .filter(|&n| n != "PwmIn.normal")
+R10 300000: PW 0: shapers 0.003545429 V, pw::reference 0.003545429 V (top 3.488619 V), 3.70e-15 V
+R10 300000: PW 0.5: shapers 1.762113848 V, pw::reference 1.762113848 V (top 3.490711 V), 2.22e-16 V
+R10 300000: PW 0.9: shapers 3.148894517 V, pw::reference 3.148894517 V (top 3.492383 V), 4.44e-16 V
+R10 402000: PW 0: shapers 0.000060006 V, pw::reference 0.002824174 V (top 2.766716 V), 2.76e-3 V
+thread 'hi::shapers::tests::the_pw_reference_is_the_builds' (2230992) panicked at crates/ms20/src/hi/shapers.rs:952:17:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 38 filtered out; finished in 0.33s
+ crates/ms20/src/hi/shapers.rs | 77 ++++++++++++++++++++++++++++++-------------
+ 1 file changed, 55 insertions(+), 22 deletions(-)

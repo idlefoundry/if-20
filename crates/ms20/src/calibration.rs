@@ -66,6 +66,28 @@ impl Calibration {
 /// (`docs/work/reference-2026-11-23-realtime-report.md`, "The proposed default").
 pub const DEFAULT: Calibration = Calibration::REFERENCE_2026_11_06;
 
+impl Calibration {
+    /// The calibration a name gives: `drawing`, `2026-11-06` or `2026-11-23` (FILTER TYPE REV 1).
+    pub fn named(name: &str) -> Result<Calibration, String> {
+        match name {
+            "drawing" => Ok(Calibration::DRAWING),
+            "2026-11-06" => Ok(Calibration::REFERENCE_2026_11_06),
+            "2026-11-23" => Ok(Calibration::REFERENCE_2026_11_23),
+            other => Err(format!("unknown calibration {other}")),
+        }
+    }
+}
+
+/// The calibration `MS20_CALIBRATION` names ([`Calibration::named`]), or [`DEFAULT`] where it is
+/// unset: for the examples and cost benches, never the audio thread.
+pub fn from_env() -> Result<Calibration, String> {
+    match std::env::var("MS20_CALIBRATION") {
+        Ok(name) => Calibration::named(&name),
+        Err(std::env::VarError::NotPresent) => Ok(DEFAULT),
+        Err(e) => Err(format!("MS20_CALIBRATION: {e}")),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -120,6 +142,20 @@ mod tests {
             eg2(Calibration::DRAWING),
             eg2(Calibration::REFERENCE_2026_11_23)
         );
+    }
+
+    #[test]
+    fn names_give_the_calibrations() {
+        assert_eq!(
+            Calibration::named("2026-11-23"),
+            Ok(Calibration::REFERENCE_2026_11_23)
+        );
+        assert_eq!(
+            Calibration::named("2026-11-06"),
+            Ok(Calibration::REFERENCE_2026_11_06)
+        );
+        assert_eq!(Calibration::named("drawing"), Ok(Calibration::DRAWING));
+        assert!(Calibration::named("2026-11-24").is_err());
     }
 
     #[test]

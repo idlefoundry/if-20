@@ -5,18 +5,21 @@
 //! portamento_tau`) against ngspice's whole keyboard section with both converters attached
 //! (ramps held), key 12 held from 1 ms, released at 50 ms, key 24 pressed at 50.5 ms; ngspice's
 //! constant is fitted to `vco1_cv`'s approach to its final value between 80 % and 5 % of the
-//! step. At portamento 0, 0.3, 0.6 and 1.
+//! step. At portamento 0, 0.3, 0.6 and 1, on both hardware references' calibrations (C6 220 nF
+//! on 2026-11-06, 270 nF on 2026-11-23).
 
+mod common;
+
+use common::{NEW, OLD};
+use ms20::calibration::Calibration;
 use ms20::hi::{pitch::portamento_tau, vco_expo};
 use ms20_circuit::{
-    Panel, Trims,
-    circuit::{self, Build, keyboard::Ladder},
+    Panel,
+    circuit::{self, keyboard::Ladder},
     part::Section,
 };
-use std::{fmt::Write, path::PathBuf};
+use std::fmt::Write;
 
-const BUILD: Build = Build::REFERENCE_2026_11_06;
-const TRIMS: Trims = Trims::REFERENCE_2026_11_06;
 /// A recorded shortfall: ceilings a little above the first figures (2026-11-09, omarchy: -45.3 %
 /// at portamento 0, +3.8, +7.8 and +13.0 % at 0.3, 0.6 and 1). The model's first-order step leaves
 /// out J23's gate network: at 0, R31 and C7 (1 ms) and the hold logic switching J23 set the glide;
@@ -25,28 +28,43 @@ const CEILINGS: [(f64, f64); 4] = [(0.0, 0.47), (0.3, 0.042), (0.6, 0.082), (1.0
 
 #[test]
 fn portamento_time_constant_matches_ngspice() {
+    check(OLD, &CEILINGS);
+}
+
+/// The same figures and ceilings on 2026-11-23.
+#[test]
+fn ref23_portamento_time_constant_matches_ngspice() {
+    check(NEW, &CEILINGS);
+}
+
+fn check(cal: Calibration, ceilings: &[(f64, f64)]) {
     let Some(ng) = plugin_kit_spice::for_test("portamento against ngspice") else {
         return;
     };
-    let cache =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/rt-vco-hi-2/portamento");
+    let cache = common::target_dir().join("rt-vco-hi-2/portamento");
     let mut worst: f64 = 0.0;
-    for (position, ceiling) in CEILINGS {
+    for &(position, ceiling) in ceilings {
         let panel = Panel {
             portamento: position,
             ..Panel::default()
         };
-        let tau = portamento_tau(&panel, &TRIMS).expect("tau");
-        let mut parts =
-            circuit::keyboard::parts_for_keys(&panel, &TRIMS, Ladder::DrawingRegular18, &[12, 24]);
+        let tau = portamento_tau(&panel, &cal).expect("tau");
+        let mut parts = circuit::keyboard::parts_for_keys_built(
+            &panel,
+            &cal.trims,
+            Ladder::DrawingRegular18,
+            &[12, 24],
+            cal.build.tapers,
+            cal.build.hold_cap,
+        );
         for p in parts.iter_mut().filter(|p| p.refdes == "KEY24") {
             p.nodes[2] = "key_pressed_b".into();
         }
         for section in [Section::Vco1, Section::Vco2] {
-            parts.extend(vco_expo::parts(section, &panel, &TRIMS, BUILD).expect("converter"));
+            parts.extend(vco_expo::parts(section, &panel, &cal).expect("converter"));
         }
         parts.extend(
-            circuit::section_with(Section::Vco2, &panel, &TRIMS, BUILD)
+            circuit::section_with(Section::Vco2, &panel, &cal.trims, cal.build)
                 .expect("vco2")
                 .into_iter()
                 .filter(|p| p.refdes == "J24.normal"),

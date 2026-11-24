@@ -14,9 +14,9 @@
 
 use super::vco_reset;
 use crate::adapt;
+use crate::calibration::Calibration;
 use ms20_circuit::{
-    circuit::{self, Build},
-    devices as md,
+    circuit, devices as md,
     part::{Kind, Section},
 };
 use plugin_kit_circuit::dev::{BjtP, DiodeP, JfetP};
@@ -137,15 +137,15 @@ fn load_parts(section: Section) -> Result<([&'static str; 2], &'static str), Str
 /// The parts at [`Boundary::Loaded`], and the comparator's input bias current into the saw node.
 pub fn loaded_parts(
     section: Section,
-    build: Build,
+    cal: &Calibration,
 ) -> Result<(Vec<ms20_circuit::part::Part>, f64), String> {
     let all = circuit::section_with(
         section,
         &ms20_circuit::Panel::default(),
-        &ms20_circuit::Trims::REFERENCE_2026_11_06,
-        build,
+        &cal.trims,
+        cal.build,
     )?;
-    let mut parts = core_parts(section, build)?;
+    let mut parts = core_parts(section, cal)?;
     let (names, comparator) = load_parts(section)?;
     for name in names {
         parts.push(
@@ -179,14 +179,17 @@ fn core_extra(section: Section) -> Result<[&'static str; 4], String> {
 }
 
 /// The parts at [`Boundary::Core`].
-pub fn core_parts(section: Section, build: Build) -> Result<Vec<ms20_circuit::part::Part>, String> {
+pub fn core_parts(
+    section: Section,
+    cal: &Calibration,
+) -> Result<Vec<ms20_circuit::part::Part>, String> {
     let all = circuit::section_with(
         section,
         &ms20_circuit::Panel::default(),
-        &ms20_circuit::Trims::REFERENCE_2026_11_06,
-        build,
+        &cal.trims,
+        cal.build,
     )?;
-    let mut parts = vco_reset::parts(section, build)?;
+    let mut parts = vco_reset::parts(section, cal)?;
     for name in core_extra(section)? {
         parts.push(
             all.iter()
@@ -238,7 +241,8 @@ pub struct Net {
     /// The network's boundary and section.
     boundary: Boundary,
     section: Section,
-    build: Build,
+    /// The circuit the network was read from (none for a network of given parts).
+    cal: Option<Calibration>,
 }
 
 /// One accepted step's state, kept for the integration rule and the measures.
@@ -260,10 +264,10 @@ pub struct Stats {
 }
 
 impl Net {
-    /// The reset network of `section`'s core at `build`, as `vco_reset::parts` reads it.
-    pub fn new(section: Section, build: Build) -> Result<Self, String> {
-        let mut net = Self::with_parts(section, &vco_reset::parts(section, build)?)?;
-        net.build = build;
+    /// The reset network of `section`'s core in `cal`, as `vco_reset::parts` reads it.
+    pub fn new(section: Section, cal: &Calibration) -> Result<Self, String> {
+        let mut net = Self::with_parts(section, &vco_reset::parts(section, cal)?)?;
+        net.cal = Some(*cal);
         net.timed()
     }
 
@@ -279,18 +283,18 @@ impl Net {
     }
 
     /// The network at `boundary` ([`Boundary`]).
-    pub fn at(section: Section, build: Build, boundary: Boundary) -> Result<Self, String> {
+    pub fn at(section: Section, cal: &Calibration, boundary: Boundary) -> Result<Self, String> {
         match boundary {
-            Boundary::Reset => Self::new(section, build),
+            Boundary::Reset => Self::new(section, cal),
             Boundary::Core => {
-                let mut net = Self::build(section, &core_parts(section, build)?, true)?;
-                (net.boundary, net.build) = (Boundary::Core, build);
+                let mut net = Self::build(section, &core_parts(section, cal)?, true)?;
+                (net.boundary, net.cal) = (Boundary::Core, Some(*cal));
                 net.timed()
             }
             Boundary::Loaded => {
-                let (parts, ib) = loaded_parts(section, build)?;
+                let (parts, ib) = loaded_parts(section, cal)?;
                 let mut net = Self::build(section, &parts, true)?;
-                (net.boundary, net.build) = (Boundary::Loaded, build);
+                (net.boundary, net.cal) = (Boundary::Loaded, Some(*cal));
                 // The comparator's inverting input: its bias current leaves the saw node towards
                 // V-, as the macromodel's (negative: it enters the node).
                 net.inject(&format!("{}_saw", section.id()), ib)?;
@@ -303,6 +307,12 @@ impl Net {
         self.boundary
     }
 
+    /// The circuit the network was read from; a network of given parts has none.
+    pub fn calibration(&self) -> Result<Calibration, String> {
+        self.cal
+            .ok_or_else(|| "a network of given parts has no calibration".into())
+    }
+
     /// The network of `parts` (a core's subtotal), its ramp node `section`'s.
     pub fn with_parts(
         section: Section,
@@ -313,8 +323,8 @@ impl Net {
 
     /// As [`Net::new`] with every transistor's and diode's junction and transit charges
     /// removed (a diagnostic, compared with ngspice's same change).
-    pub fn without_device_charges(section: Section, build: Build) -> Result<Self, String> {
-        Self::build(section, &vco_reset::parts(section, build)?, false)?.timed()
+    pub fn without_device_charges(section: Section, cal: &Calibration) -> Result<Self, String> {
+        Self::build(section, &vco_reset::parts(section, cal)?, false)?.timed()
     }
 
     fn build(
@@ -335,7 +345,7 @@ impl Net {
             switches: Vec::new(),
             boundary: Boundary::Reset,
             section,
-            build: Build::DRAWING,
+            cal: None,
         };
         for (rail, volts) in circuit::RAILS {
             net.names.push(rail.to_string());
@@ -1667,7 +1677,7 @@ pub const RISE: (f64, f64) = (8.1, 12.9);
 /// its square law carries `current` (its gate on ground), its drain the drain resistor's drop
 /// below the ramp; each JFET's internal nodes at their terminals'.
 pub fn core_start(net: &Net, current: f64, tol: Tolerance) -> Result<Vec<f64>, String> {
-    let reset = Net::new(net.section, net.build)?;
+    let reset = Net::new(net.section, &net.calibration()?)?;
     let mut tr = Transient::new(&reset, current, 12.5, tol)?;
     let limit = 64.0 * reset.timing_c * 8.0 / current + 1e-3;
     let mut crossings = 0;
@@ -1697,7 +1707,7 @@ pub fn core_start(net: &Net, current: f64, tol: Tolerance) -> Result<Vec<f64>, S
         }
     }
     let id = net.section.id();
-    let parts = core_parts(net.section, net.build)?;
+    let parts = core_parts(net.section, &net.calibration()?)?;
     let [buffer, source_r, drain_r, cascode] = core_extra(net.section)?;
     let part = |name: &str| {
         parts
@@ -1740,7 +1750,7 @@ pub fn core_start(net: &Net, current: f64, tol: Tolerance) -> Result<Vec<f64>, S
         // node's mean is the comparator's bias current through its resistor, and the capacitor
         // holds the buffer's mean less that.
         let (_, comparator) = load_parts(net.section)?;
-        let (loaded, ib) = loaded_parts(net.section, net.build)?;
+        let (loaded, ib) = loaded_parts(net.section, &net.calibration()?)?;
         let [_, resistor] = load_parts(net.section)?.0;
         let r = match loaded
             .iter()
@@ -1952,7 +1962,7 @@ mod tests {
 
     #[test]
     fn a_linear_ramp_falls_at_its_current() {
-        let parts: Vec<_> = vco_reset::parts(Section::Vco1, Build::REFERENCE_2026_11_06)
+        let parts: Vec<_> = vco_reset::parts(Section::Vco1, &Calibration::REFERENCE_2026_11_06)
             .expect("parts")
             .into_iter()
             .filter(|p| matches!(p.kind, Kind::R(_) | Kind::C(_)))

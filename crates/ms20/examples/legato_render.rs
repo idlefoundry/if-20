@@ -5,7 +5,7 @@
 //! the sequence's start), the keyboard solved at device level (`keyboard_play`). Both start at
 //! rest with IC5's output at 0 V (diagnostic and listening).
 use ms20::hi::pitch::PitchPath;
-use ms20_circuit::{Panel, Trims, circuit::Build};
+use ms20_circuit::Panel;
 use std::io::Write;
 
 const RATE: f64 = 48_000.0;
@@ -50,12 +50,7 @@ fn main() -> Result<(), String> {
         portamento: position,
         ..Panel::default()
     };
-    let mut path = PitchPath::new(
-        &panel,
-        &Trims::REFERENCE_2026_11_06,
-        Build::REFERENCE_2026_11_06,
-        RATE,
-    )?;
+    let mut path = PitchPath::new(&panel, &ms20::calibration::from_env()?, RATE)?;
     path.hold_at(0.0);
     let n = (end * RATE).round() as usize;
     let (mut one, mut two) = (Vec::with_capacity(n), Vec::with_capacity(n));

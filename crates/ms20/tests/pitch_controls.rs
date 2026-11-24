@@ -2,21 +2,20 @@
 //! currents) and VCO 2's PITCH (a shift of `exp_control` through `vco_expo::Table::shift`, the
 //! tables built at the default panel) against ngspice's operating point of the total modulation
 //! section with both converters and their cascodes, ideal CVs at the keyboard's C-3 (4.19 V) and
-//! the ramps held at 10.5 V, at the hardware reference's calibration.
+//! the ramps held at 10.5 V, on both hardware references' calibrations (2026-11-23's R55, 36 kohm,
+//! about doubles PITCH's shift).
 
+mod common;
+
+use common::{NEW, OLD};
+use ms20::calibration::Calibration;
 use ms20::hi::{
     total::Bus,
     vco_expo::{self, Table},
 };
-use ms20_circuit::{
-    Panel, Trims,
-    circuit::{self, Build},
-    part::Section,
-};
-use std::{fmt::Write, path::PathBuf};
+use ms20_circuit::{Panel, circuit, part::Section};
+use std::fmt::Write;
 
-const BUILD: Build = Build::REFERENCE_2026_11_06;
-const TRIMS: Trims = Trims::REFERENCE_2026_11_06;
 const CV: f64 = 4.191_404_469_946_772_5;
 /// A ceiling a little above the first figure (2026-11-09, omarchy: within 0.0027 cent, at
 /// PITCH's ends, where its shift of `exp_control` is about +-20 mV).
@@ -24,13 +23,23 @@ const CEILING_CENTS: f64 = 0.004;
 
 #[test]
 fn master_tune_and_pitch_match_ngspice() {
+    check(OLD, CEILING_CENTS);
+}
+
+/// The same figure and ceiling on 2026-11-23.
+#[test]
+fn ref23_master_tune_and_pitch_match_ngspice() {
+    check(NEW, CEILING_CENTS);
+}
+
+fn check(cal: Calibration, ceiling: f64) {
     let Some(ng) = plugin_kit_spice::for_test("MASTER TUNE and PITCH against ngspice") else {
         return;
     };
     let home = Panel::default();
-    let t1 = Table::new(Section::Vco1, &home, &TRIMS, BUILD).expect("table");
-    let t2 = Table::new(Section::Vco2, &home, &TRIMS, BUILD).expect("table");
-    let cache = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/rt-vco-hi-2/controls");
+    let t1 = Table::new(Section::Vco1, &home, &cal).expect("table");
+    let t2 = Table::new(Section::Vco2, &home, &cal).expect("table");
+    let cache = common::target_dir().join("rt-vco-hi-2/controls");
     let cases = [
         (0.0, 0.5),
         (0.25, 0.5),
@@ -48,9 +57,10 @@ fn master_tune_and_pitch_match_ngspice() {
         panel.master_tune = master;
         panel.interval = interval;
         let mut parts =
-            circuit::section_with(Section::TotalModulation, &panel, &TRIMS, BUILD).expect("total");
+            circuit::section_with(Section::TotalModulation, &panel, &cal.trims, cal.build)
+                .expect("total");
         for section in [Section::Vco1, Section::Vco2] {
-            parts.extend(vco_expo::parts(section, &panel, &TRIMS, BUILD).expect("converter"));
+            parts.extend(vco_expo::parts(section, &panel, &cal).expect("converter"));
         }
         let mut deck = String::from(
             "MS-20 MASTER TUNE and PITCH into both converters, operating point; omarchy\n.temp 25\n.options reltol=1e-6 abstol=1e-15 vntol=1e-9\n",
@@ -73,14 +83,10 @@ fn master_tune_and_pitch_match_ngspice() {
             (v("vco1_ramp") - v("vco1_sink_drain")) / 1e4,
             (v("vco2_ramp") - v("vco2_sink_drain")) / 1e4,
         );
-        let bus = Bus::new(&panel, &TRIMS, BUILD).expect("bus");
+        let bus = Bus::new(&panel, &cal).expect("bus");
         let base = bus.bases(t1.input(CV), t2.input(CV));
-        let shift2 = t2
-            .shift(Section::Vco2, &panel, &TRIMS, BUILD)
-            .expect("shift");
-        let shift1 = t1
-            .shift(Section::Vco1, &panel, &TRIMS, BUILD)
-            .expect("shift");
+        let shift2 = t2.shift(Section::Vco2, &panel, &cal).expect("shift");
+        let shift1 = t1.shift(Section::Vco1, &panel, &cal).expect("shift");
         let m1 = t1.current(CV, base + shift1);
         let m2 = t2.current(CV, base + shift2);
         let f = [1200.0 * libm::log2(m1 / r1), 1200.0 * libm::log2(m2 / r2)];
@@ -94,5 +100,5 @@ fn master_tune_and_pitch_match_ngspice() {
         worst = worst.max(f[0].abs()).max(f[1].abs());
     }
     eprintln!("MASTER TUNE and PITCH within {worst:.5} cent of ngspice");
-    assert!(worst <= CEILING_CENTS);
+    assert!(worst <= ceiling);
 }

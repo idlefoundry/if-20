@@ -3,18 +3,20 @@
 //! `Boundary::Loaded`, with the buffer's real load, for VCO 2) against
 //! ngspice's whole VCO section (converter, core, shapers) driven by an ideal CV at the keyboard's
 //! C-1 to C-4 (the calibration's KBD CV OUT readings, 1.05 to 8.38 V) at every scale, with
-//! `exp_control` at 0 V, at the hardware reference's calibration.
+//! `exp_control` at 0 V, on both hardware references' calibrations (2026-11-23's R55 and R69 in
+//! VCO 2's section, R10 402 kohm and the PWM IN normal in VCO 1's).
 
+mod common;
+
+use common::{NEW, OLD};
+use ms20::calibration::Calibration;
 use ms20::hi::{
     vco_core::CoreMap,
     vco_expo::Table,
     vco_prep::{self, Boundary},
 };
-use ms20_circuit::{Panel, Trims, circuit::Build, part::Section};
-use std::{fmt::Write, path::PathBuf};
-
-const BUILD: Build = Build::REFERENCE_2026_11_06;
-const TRIMS: Trims = Trims::REFERENCE_2026_11_06;
+use ms20_circuit::{Panel, part::Section};
+use std::fmt::Write;
 /// The keyboard's C-1 to C-4 (`docs/work/calibration-2-evidence.json`, KBD CV OUT).
 const KEYS: [f64; 4] = [
     1.046_053_959_761_812_4,
@@ -36,20 +38,20 @@ fn rounded(v: f64) -> f64 {
     format!("{v:.6e}").parse().expect("a number")
 }
 
-fn check(section: Section) {
+fn check(cal: Calibration, section: Section, ceilings: [f64; 2]) {
     let Some(ng) = plugin_kit_spice::for_test("VCO pitch against ngspice") else {
         return;
     };
     let id = section.id();
     // The decks' lengths come from the core boundary's map (so the reference runs are shared);
     // the model's period from each section's own boundary.
-    let named = CoreMap::shared_at(section, BUILD, Boundary::Core).expect("map");
+    let named = CoreMap::shared_at(section, &cal, Boundary::Core).expect("map");
     let (boundary, ceiling) = match section {
-        Section::Vco2 => (Boundary::Loaded, CEILINGS_CENTS[1]),
-        _ => (Boundary::Core, CEILINGS_CENTS[0]),
+        Section::Vco2 => (Boundary::Loaded, ceilings[1]),
+        _ => (Boundary::Core, ceilings[0]),
     };
-    let map = CoreMap::shared_at(section, BUILD, boundary).expect("map");
-    let cache = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/rt-vco-hi-2/pitch");
+    let map = CoreMap::shared_at(section, &cal, boundary).expect("map");
+    let cache = common::target_dir().join("rt-vco-hi-2/pitch");
     let mut cases = Vec::new();
     for sections in [1usize, 2, 4, 8] {
         let mut panel = Panel::default();
@@ -58,7 +60,7 @@ fn check(section: Section) {
         } else {
             panel.range_two = sections;
         }
-        let table = Table::new(section, &panel, &TRIMS, BUILD).expect("table");
+        let table = Table::new(section, &panel, &cal).expect("table");
         for cv in KEYS {
             cases.push((sections, panel, cv, table.current(cv, 0.0)));
         }
@@ -67,11 +69,12 @@ fn check(section: Section) {
         let handles: Vec<_> = cases
             .iter()
             .map(|&(sections, panel, cv, current)| {
-                let (ng, map, named, cache) = (&ng, &map, &named, &cache);
+                let (ng, map, named, cache, cal) = (&ng, &map, &named, &cache, &cal);
                 s.spawn(move || {
                     let period = named.period(current);
-                    let typed = ms20_circuit::circuit::section_with(section, &panel, &TRIMS, BUILD)
-                        .expect("section");
+                    let typed =
+                        ms20_circuit::circuit::section_with(section, &panel, &cal.trims, cal.build)
+                            .expect("section");
                     let mut deck = format!(
                         "MS-20 {id} section, ideal CV; omarchy\n.temp 25\n.options method=gear maxord=2 reltol=1e-6 abstol=1e-14 vntol=1e-9 chgtol=1e-18 trtol=1\n"
                     );
@@ -137,10 +140,21 @@ fn check(section: Section) {
 
 #[test]
 fn vco1_pitch_from_its_cv_matches_ngspice_at_every_scale() {
-    check(Section::Vco1);
+    check(OLD, Section::Vco1, CEILINGS_CENTS);
 }
 
 #[test]
 fn vco2_pitch_from_its_cv_matches_ngspice_at_every_scale() {
-    check(Section::Vco2);
+    check(OLD, Section::Vco2, CEILINGS_CENTS);
+}
+
+/// The same figures and ceilings on 2026-11-23.
+#[test]
+fn ref23_vco1_pitch_from_its_cv_matches_ngspice_at_every_scale() {
+    check(NEW, Section::Vco1, CEILINGS_CENTS);
+}
+
+#[test]
+fn ref23_vco2_pitch_from_its_cv_matches_ngspice_at_every_scale() {
+    check(NEW, Section::Vco2, CEILINGS_CENTS);
 }

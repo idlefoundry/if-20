@@ -3,7 +3,7 @@
 //!
 //!     vco_core_render CURRENT PATH [SECONDS]
 use ms20::hi::vco_core::{Core, CoreMap};
-use ms20_circuit::{circuit::Build, part::Section};
+use ms20_circuit::part::Section;
 use std::io::Write;
 
 fn main() -> Result<(), String> {
@@ -22,7 +22,7 @@ fn main() -> Result<(), String> {
     } else {
         Section::Vco1
     };
-    let map = CoreMap::shared(section, Build::REFERENCE_2026_11_06)?;
+    let map = CoreMap::shared(section, &ms20::calibration::from_env()?)?;
     eprintln!("{} Hz", 1.0 / map.period(current));
     let mut core = Core::new(map, 48_000.0)?;
     let mut f = std::io::BufWriter::new(std::fs::File::create(path).map_err(|e| e.to_string())?);

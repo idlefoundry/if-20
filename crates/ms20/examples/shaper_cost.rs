@@ -7,11 +7,11 @@ use ms20::hi::{
     vco_expo::Table,
     vco_prep::Boundary,
 };
-use ms20_circuit::{Panel, Trims, circuit::Build, part::Section};
+use ms20_circuit::{Panel, part::Section};
 use std::time::Instant;
 
 fn main() -> Result<(), String> {
-    let (trims, build) = (Trims::REFERENCE_2026_11_06, Build::REFERENCE_2026_11_06);
+    let cal = ms20::calibration::from_env()?;
     let n = 480_000usize;
     for (section, sections, cv) in [
         (Section::Vco1, 8, 1.046_053_959_761_812_4),
@@ -25,13 +25,13 @@ fn main() -> Result<(), String> {
         } else {
             panel.range_two = sections;
         }
-        let i = Table::new(section, &panel, &trims, build)?.current(cv, 0.0);
+        let i = Table::new(section, &panel, &cal)?.current(cv, 0.0);
         let boundary = if section == Section::Vco2 {
             Boundary::Loaded
         } else {
             Boundary::Core
         };
-        let map = CoreMap::shared_at(section, build, boundary)?;
+        let map = CoreMap::shared_at(section, &cal, boundary)?;
         let mut core = Core::new(map.clone(), 48_000.0)?;
         let start = Instant::now();
         let mut sink = 0.0;
@@ -40,8 +40,8 @@ fn main() -> Result<(), String> {
         }
         let alone = start.elapsed().as_secs_f64() * 1e6 / n as f64;
         let mut core = Core::new(map.clone(), 48_000.0)?;
-        let mut sh = Shapers::new(section, &panel, &trims, build, 48_000.0)?;
-        sh.prepare_glitch(&panel, &trims, build, &map)?;
+        let mut sh = Shapers::new(section, &panel, &cal, 48_000.0)?;
+        sh.prepare_glitch(&panel, &cal, &map)?;
         let e = map.at(i);
         sh.start_between(e.threshold, map.end + i / e.capacitance * e.event);
         let start = Instant::now();

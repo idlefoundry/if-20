@@ -1,6 +1,6 @@
 //! Prints the offline reset solve's steady cycle at given currents (A).
 use ms20::hi::vco_prep::{Boundary, Net, Tolerance, cycle};
-use ms20_circuit::{circuit::Build, part::Section};
+use ms20_circuit::part::Section;
 
 fn main() -> Result<(), String> {
     let section = if std::env::var("MS20_SECTION").is_ok_and(|v| v == "vco2") {
@@ -9,11 +9,11 @@ fn main() -> Result<(), String> {
         Section::Vco1
     };
     let net = if std::env::var_os("MS20_NO_DEVICE_CHARGES").is_some() {
-        Net::without_device_charges(section, Build::REFERENCE_2026_11_06)?
+        Net::without_device_charges(section, &ms20::calibration::from_env()?)?
     } else if std::env::var("MS20_BOUNDARY").is_ok_and(|v| v == "core") {
-        Net::at(section, Build::REFERENCE_2026_11_06, Boundary::Core)?
+        Net::at(section, &ms20::calibration::from_env()?, Boundary::Core)?
     } else {
-        Net::new(section, Build::REFERENCE_2026_11_06)?
+        Net::new(section, &ms20::calibration::from_env()?)?
     };
     let mut tol = Tolerance::DEFAULT;
     let args: Vec<f64> = std::env::args()

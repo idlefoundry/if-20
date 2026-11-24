@@ -10,6 +10,7 @@ use ms20_circuit::{Panel, part::Section};
 use std::io::Write;
 
 fn main() -> Result<(), String> {
+    let cal = ms20::calibration::from_env()?;
     let a: Vec<String> = std::env::args().skip(1).collect();
     let position: f64 = a
         .first()
@@ -37,7 +38,7 @@ fn main() -> Result<(), String> {
         portamento: position,
         ..Panel::default()
     };
-    let (parts, ladders) = keyboard_deck::sequence_parts(&panel, &keys)?;
+    let (parts, ladders) = keyboard_deck::sequence_parts(&panel, &cal, &keys)?;
     let mut net = Net::of_parts(Section::Keyboard, &parts)?;
     for (k, (node, v, r)) in ladders.iter().enumerate() {
         let sum = format!("ladder_sum{k}");
@@ -53,7 +54,7 @@ fn main() -> Result<(), String> {
     let mut tr = Transient::powered_up(
         &net,
         Tolerance::DEFAULT,
-        keyboard_deck::step(&panel)?.min(2e-5),
+        keyboard_deck::step(&panel, &cal)?.min(2e-5),
         0.01,
     )?;
     for k in &keys {

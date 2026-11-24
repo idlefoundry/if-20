@@ -2,11 +2,7 @@
 //! source (the shapers and the buffer's load kept), for a run by hand (diagnostic):
 //! `section_core_deck vco1|vco2 SECTIONS CURRENT PERIOD OUT.cir`.
 use ms20::hi::vco_expo;
-use ms20_circuit::{
-    Panel, Trims,
-    circuit::{self, Build},
-    part::Section,
-};
+use ms20_circuit::{Panel, circuit, part::Section};
 use std::fmt::Write;
 
 fn main() -> Result<(), String> {
@@ -30,14 +26,14 @@ fn main() -> Result<(), String> {
     } else {
         panel.range_two = sections
     }
-    let (trims, build) = (Trims::REFERENCE_2026_11_06, Build::REFERENCE_2026_11_06);
+    let cal = ms20::calibration::from_env()?;
     let id = section.id();
-    let converter: Vec<String> = vco_expo::parts(section, &panel, &trims, build)?
+    let converter: Vec<String> = vco_expo::parts(section, &panel, &cal)?
         .into_iter()
         .filter(|p| !p.nodes.contains(&format!("{id}_sink_drain")))
         .map(|p| p.refdes)
         .collect();
-    let parts: Vec<_> = circuit::section_with(section, &panel, &trims, build)?
+    let parts: Vec<_> = circuit::section_with(section, &panel, &cal.trims, cal.build)?
         .into_iter()
         .filter(|p| !converter.contains(&p.refdes))
         .collect();

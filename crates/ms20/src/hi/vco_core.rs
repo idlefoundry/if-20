@@ -20,7 +20,8 @@
 //! network runs while playing; nothing here allocates after construction.
 
 use super::vco_prep::{self, Boundary, Net, Tolerance};
-use ms20_circuit::{circuit::Build, part::Section};
+use crate::calibration::Calibration;
+use ms20_circuit::part::Section;
 use std::sync::{Arc, Mutex, OnceLock};
 
 /// The map's currents, A: from about 2.7 Hz to about 10.5 kHz of the core's pitch (the offline
@@ -76,13 +77,17 @@ impl CoreMap {
 
     /// Solves the reset network at every entry's current (off the audio thread; a few seconds,
     /// on as many threads as the machine offers).
-    pub fn prepare(section: Section, build: Build) -> Result<Self, String> {
-        Self::prepare_at(section, build, Boundary::Reset)
+    pub fn prepare(section: Section, cal: &Calibration) -> Result<Self, String> {
+        Self::prepare_at(section, cal, Boundary::Reset)
     }
 
     /// As [`CoreMap::prepare`], the network at `boundary`.
-    pub fn prepare_at(section: Section, build: Build, boundary: Boundary) -> Result<Self, String> {
-        let net = Net::at(section, build, boundary)?;
+    pub fn prepare_at(
+        section: Section,
+        cal: &Calibration,
+        boundary: Boundary,
+    ) -> Result<Self, String> {
+        let net = Net::at(section, cal, boundary)?;
         let currents = Self::currents();
         let cycles: Vec<Result<vco_prep::Cycle, String>> = {
             let next = Mutex::new(0usize);
@@ -173,26 +178,26 @@ impl CoreMap {
         })
     }
 
-    /// One map per section and build a process, prepared on first use (at [`Boundary::Reset`]).
-    pub fn shared(section: Section, build: Build) -> Result<Arc<CoreMap>, String> {
-        Self::shared_at(section, build, Boundary::Reset)
+    /// One map per section and calibration a process, prepared on first use (at [`Boundary::Reset`]).
+    pub fn shared(section: Section, cal: &Calibration) -> Result<Arc<CoreMap>, String> {
+        Self::shared_at(section, cal, Boundary::Reset)
     }
 
     /// As [`CoreMap::shared`], the network at `boundary`.
     pub fn shared_at(
         section: Section,
-        build: Build,
+        cal: &Calibration,
         boundary: Boundary,
     ) -> Result<Arc<CoreMap>, String> {
-        type Maps = Mutex<Vec<((Section, Build, Boundary), Arc<CoreMap>)>>;
+        type Maps = Mutex<Vec<((Section, Calibration, Boundary), Arc<CoreMap>)>>;
         static MAPS: OnceLock<Maps> = OnceLock::new();
         let maps = MAPS.get_or_init(|| Mutex::new(Vec::new()));
         let mut maps = maps.lock().map_err(|_| "core maps poisoned")?;
-        let key = (section, build, boundary);
+        let key = (section, *cal, boundary);
         if let Some((_, m)) = maps.iter().find(|(k, _)| *k == key) {
             return Ok(m.clone());
         }
-        let m = Arc::new(CoreMap::prepare_at(section, build, boundary)?);
+        let m = Arc::new(CoreMap::prepare_at(section, cal, boundary)?);
         maps.push((key, m.clone()));
         Ok(m)
     }

@@ -20,10 +20,9 @@ use super::{
     vco_expo::Table,
     vco_prep::Boundary,
 };
+use crate::calibration::Calibration;
 use ms20_circuit::{
-    Panel, Trims,
-    circuit::{self, Build},
-    devices as md,
+    Panel, circuit, devices as md,
     part::{Kind, Section},
 };
 
@@ -52,21 +51,21 @@ pub struct PitchPath {
 impl PitchPath {
     /// Prepares the path at `panel` (tables and maps: a few seconds the first time in a process,
     /// off the audio thread).
-    pub fn new(panel: &Panel, trims: &Trims, build: Build, rate: f64) -> Result<Self, String> {
-        let t1 = Table::new(Section::Vco1, panel, trims, build)?;
-        let t2 = Table::new(Section::Vco2, panel, trims, build)?;
-        let keys = Keys::new(panel, trims, build, [&t1, &t2])?;
+    pub fn new(panel: &Panel, cal: &Calibration, rate: f64) -> Result<Self, String> {
+        let t1 = Table::new(Section::Vco1, panel, cal)?;
+        let t2 = Table::new(Section::Vco2, panel, cal)?;
+        let keys = Keys::new(panel, cal, [&t1, &t2])?;
         let shifts = [
-            t1.shift(Section::Vco1, panel, trims, build)?,
-            t2.shift(Section::Vco2, panel, trims, build)?,
+            t1.shift(Section::Vco1, panel, cal)?,
+            t2.shift(Section::Vco2, panel, cal)?,
         ];
-        let m1 = CoreMap::shared_at(Section::Vco1, build, Boundary::Core)?;
-        let m2 = CoreMap::shared_at(Section::Vco2, build, Boundary::Loaded)?;
+        let m1 = CoreMap::shared_at(Section::Vco1, cal, Boundary::Core)?;
+        let m2 = CoreMap::shared_at(Section::Vco2, cal, Boundary::Loaded)?;
         let cores = [Core::new(m1, rate)?, Core::new(m2, rate)?];
-        let glide = libm::exp(-1.0 / (rate * portamento_tau(panel, trims)?));
+        let glide = libm::exp(-1.0 / (rate * portamento_tau(panel, cal)?));
         let v = keys.buffered[24];
         Ok(Self {
-            bus: Bus::new(panel, trims, build)?,
+            bus: Bus::new(panel, cal)?,
             keys,
             tables: [t1, t2],
             shifts,
@@ -125,16 +124,15 @@ impl PitchPath {
     pub fn with_shapers(
         mut self,
         panel: &Panel,
-        trims: &Trims,
-        build: Build,
+        cal: &Calibration,
         rate: f64,
     ) -> Result<Self, String> {
         self.advance();
         let mut out = Vec::with_capacity(2);
         for (k, section) in [Section::Vco1, Section::Vco2].into_iter().enumerate() {
             let map = self.cores[k].map();
-            let mut sh = Shapers::new(section, panel, trims, build, rate)?;
-            sh.prepare_glitch(panel, trims, build, map)?;
+            let mut sh = Shapers::new(section, panel, cal, rate)?;
+            sh.prepare_glitch(panel, cal, map)?;
             let e = map.at(self.currents[k]);
             sh.start_between(
                 e.threshold,
@@ -195,9 +193,9 @@ impl PitchPath {
 }
 
 /// Portamento's time constant at `panel`, s: (R30 + VR10 + J23's zero-bias channel and ohmic
-/// terminals) C6.
-pub fn portamento_tau(panel: &Panel, trims: &Trims) -> Result<f64, String> {
-    let parts = circuit::keyboard::parts(panel, trims);
+/// terminals) C6, C6 as `cal`'s build has it.
+pub fn portamento_tau(panel: &Panel, cal: &Calibration) -> Result<f64, String> {
+    let parts = circuit::section_with(Section::Keyboard, panel, &cal.trims, cal.build)?;
     let find = |name: &str| {
         parts
             .iter()

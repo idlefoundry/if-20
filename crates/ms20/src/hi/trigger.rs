@@ -14,8 +14,9 @@
 //! an edge by about 0.15 us), and the input stage's linear region (the bus is never within it).
 
 use super::vco_prep::Net;
+use crate::calibration::Calibration;
 use ms20_circuit::{
-    Panel, Trims, circuit, devices as md,
+    Panel, circuit, devices as md,
     part::{Kind, Part, Section},
 };
 
@@ -78,11 +79,11 @@ fn solve(net: &Net, name: &str) -> Result<f64, String> {
 }
 
 impl Trigger {
-    /// The trigger at `panel` and `trims`, at `rate`, at rest (no key, settled), with `load`
+    /// The trigger at `panel` in `cal`, at `rate`, at rest (no key, settled), with `load`
     /// ohms from the trigger output and the normal trigger to ground (the decks' fixtures are
     /// 1 Mohm).
-    pub fn new(panel: &Panel, trims: &Trims, rate: f64, load: f64) -> Result<Self, String> {
-        let parts = circuit::keyboard::parts(panel, trims);
+    pub fn new(panel: &Panel, cal: &Calibration, rate: f64, load: f64) -> Result<Self, String> {
+        let parts = circuit::section_with(Section::Keyboard, panel, &cal.trims, cal.build)?;
         let (r85, r84, r83, c17) = (
             value(&parts, "R85")?,
             value(&parts, "R84")?,

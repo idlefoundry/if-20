@@ -2,7 +2,7 @@
 //! sample, at 48 kHz: J23 held off, then a glide from key 12's to key 24's buffer voltage with Q13
 //! released (its base at -6.13 V, as after the hold), at `glide_cost POSITION` (diagnostic,
 //! unpaced and outside the timing lock).
-use ms20::hi::{keyboard_deck, rt_net::RtNet, vco_prep::Net};
+use ms20::hi::{rt_net::RtNet, vco_prep::Net};
 use ms20_circuit::{Panel, circuit, devices as md, part::Section};
 use std::time::Instant;
 
@@ -11,6 +11,7 @@ const PARTS: &[&str] = &[
 ];
 
 fn main() -> Result<(), String> {
+    let cal = ms20::calibration::from_env()?;
     let position: f64 = std::env::args()
         .nth(1)
         .ok_or("POSITION")?
@@ -20,7 +21,7 @@ fn main() -> Result<(), String> {
         portamento: position,
         ..Panel::default()
     };
-    let parts: Vec<_> = circuit::keyboard::parts(&panel, &keyboard_deck::TRIMS)
+    let parts: Vec<_> = circuit::section_with(Section::Keyboard, &panel, &cal.trims, cal.build)?
         .into_iter()
         .filter(|p| PARTS.contains(&p.refdes.as_str()))
         .collect();

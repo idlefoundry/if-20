@@ -8,6 +8,7 @@ use ms20_circuit::{Panel, circuit};
 use std::fmt::Write;
 
 fn main() -> Result<(), String> {
+    let cal = ms20::calibration::from_env()?;
     let a: Vec<String> = std::env::args().skip(1).collect();
     let position: f64 = a
         .first()
@@ -40,8 +41,8 @@ fn main() -> Result<(), String> {
         portamento: position,
         ..Panel::default()
     };
-    let (parts, ladders) = keyboard_deck::sequence_parts(&panel, &keys)?;
-    let h = keyboard_deck::step(&panel)?;
+    let (parts, ladders) = keyboard_deck::sequence_parts(&panel, &cal, &keys)?;
+    let h = keyboard_deck::step(&panel, &cal)?;
     let w = |e: std::fmt::Error| e.to_string();
     let mut deck = String::from(
         "MS-20 keyboard key sequence; by hand\n.temp 25\n.options method=gear maxord=2 reltol=1e-6 vntol=1e-9\n",

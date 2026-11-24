@@ -4,7 +4,7 @@ use ms20::hi::{
     vco_core::{CoreMap, MAP_TOLERANCE},
     vco_prep::{Boundary, Net, cycle},
 };
-use ms20_circuit::{circuit::Build, part::Section};
+use ms20_circuit::part::Section;
 
 fn main() -> Result<(), String> {
     let section = match std::env::args().nth(1).as_deref() {
@@ -17,7 +17,7 @@ fn main() -> Result<(), String> {
         Boundary::Reset
     };
     let t = std::time::Instant::now();
-    let map = CoreMap::prepare_at(section, Build::REFERENCE_2026_11_06, boundary)?;
+    let map = CoreMap::prepare_at(section, &ms20::calibration::from_env()?, boundary)?;
     eprintln!(
         "prepared {} entries in {:.2} s",
         map.entries.len(),
@@ -32,7 +32,7 @@ fn main() -> Result<(), String> {
             map.period(*i)
         );
     }
-    let net = Net::at(section, Build::REFERENCE_2026_11_06, boundary)?;
+    let net = Net::at(section, &ms20::calibration::from_env()?, boundary)?;
     let c = CoreMap::currents();
     let mut worst: f64 = 0.0;
     for k in [10usize, 20] {

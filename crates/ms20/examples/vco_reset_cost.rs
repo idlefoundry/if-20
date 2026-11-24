@@ -3,7 +3,7 @@
 //! Run the release binary under the exclusive timing lock with bench_vco_reset.sh.
 
 use ms20::hi::vco_reset::Reset;
-use ms20_circuit::{circuit::Build, part::Section};
+use ms20_circuit::part::Section;
 use std::{
     hint::black_box,
     time::{Duration, Instant},
@@ -43,14 +43,14 @@ fn main() -> Result<(), String> {
             let mut cores = [
                 Reset::new(
                     Section::Vco1,
-                    Build::REFERENCE_2026_11_06,
+                    &ms20::calibration::from_env()?,
                     RATE * FACTOR as f64,
                     sink,
                 )?
                 .with_event_windows(),
                 Reset::new(
                     Section::Vco2,
-                    Build::REFERENCE_2026_11_06,
+                    &ms20::calibration::from_env()?,
                     RATE * FACTOR as f64,
                     sink * (3.0 / 6.2),
                 )?

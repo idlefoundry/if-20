@@ -1,7 +1,7 @@
 //! The trigger in real time (`hi::trigger`) through a key sequence, as `keyboard_play` plays it
 //! offline: `trigger_check RATE OUT T1:KEY ... END` (a key -1 releases; at rest for 1 s first,
 //! times from then). Writes time and the trigger output at each sample (diagnostic).
-use ms20::hi::{keyboard_deck, trigger::Trigger};
+use ms20::hi::trigger::Trigger;
 use ms20_circuit::Panel;
 use std::io::Write;
 
@@ -16,7 +16,12 @@ fn main() -> Result<(), String> {
         events.push((t.parse().map_err(|_| "time")?, k >= 0));
     }
     let end: f64 = a.last().ok_or("END")?.parse().map_err(|_| "END")?;
-    let mut tr = Trigger::new(&Panel::default(), &keyboard_deck::TRIMS, rate, 1e6)?;
+    let mut tr = Trigger::new(
+        &Panel::default(),
+        &ms20::calibration::from_env()?,
+        rate,
+        1e6,
+    )?;
     let mut f = std::io::BufWriter::new(std::fs::File::create(out).map_err(|e| e.to_string())?);
     let (mut held, mut next) = (false, 0);
     let mut n = 0u64;

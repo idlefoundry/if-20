@@ -9,11 +9,9 @@ use ms20::hi::{
     vco_expo::Table,
     vco_prep::{self, Boundary},
 };
-use ms20_circuit::{Panel, Trims, circuit::Build, part::Section};
+use ms20_circuit::{Panel, part::Section};
 use std::{fmt::Write, path::PathBuf};
 
-const BUILD: Build = Build::REFERENCE_2026_11_06;
-const TRIMS: Trims = Trims::REFERENCE_2026_11_06;
 const KEYS: [f64; 4] = [
     1.046_053_959_761_812_4,
     2.094_121_552_509_382,
@@ -29,6 +27,7 @@ fn rounded(v: f64) -> f64 {
 }
 
 fn main() -> Result<(), String> {
+    let cal = ms20::calibration::from_env()?;
     let a: Vec<String> = std::env::args().skip(1).collect();
     let section = match a.first().map(String::as_str) {
         Some("vco1") => Section::Vco1,
@@ -43,8 +42,8 @@ fn main() -> Result<(), String> {
     let id = section.id();
     let hand = a.get(2).map(PathBuf::from);
     // The test's map is at the core boundary: its periods name the decks.
-    let named = CoreMap::shared_at(section, BUILD, Boundary::Core)?;
-    let map = CoreMap::shared_at(section, BUILD, boundary)?;
+    let named = CoreMap::shared_at(section, &cal, Boundary::Core)?;
+    let map = CoreMap::shared_at(section, &cal, boundary)?;
     let cache = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/rt-vco-hi-2/pitch");
     let dirs: Vec<(PathBuf, String)> = std::fs::read_dir(&cache)
         .map_err(|e| e.to_string())?
@@ -64,11 +63,12 @@ fn main() -> Result<(), String> {
         } else {
             panel.range_two = sections;
         }
-        let table = Table::new(section, &panel, &TRIMS, BUILD)?;
+        let table = Table::new(section, &panel, &cal)?;
         for cv in KEYS {
             let current = table.current(cv, 0.0);
             let period = named.period(current);
-            let typed = ms20_circuit::circuit::section_with(section, &panel, &TRIMS, BUILD)?;
+            let typed =
+                ms20_circuit::circuit::section_with(section, &panel, &cal.trims, cal.build)?;
             let mut deck = format!(
                 "MS-20 {id} section, ideal CV; omarchy\n.temp 25\n.options method=gear maxord=2 reltol=1e-6 abstol=1e-14 vntol=1e-9 chgtol=1e-18 trtol=1\n"
             );

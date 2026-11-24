@@ -3,7 +3,7 @@
 //! from a device-level run of the whole keyboard (`portamento_probe`'s columns 7 and 5): `glide_check
 //! POSITION PROBE RATE OUT`. Writes time and C6's voltage at each sample (diagnostic: the gate
 //! network alone, its logic supplied).
-use ms20::hi::{keyboard_deck, rt_net::RtNet, vco_prep::Net};
+use ms20::hi::{rt_net::RtNet, vco_prep::Net};
 use ms20_circuit::{Panel, circuit, devices as md, part::Section};
 use std::io::Write;
 
@@ -12,6 +12,7 @@ const PARTS: &[&str] = &[
 ];
 
 fn main() -> Result<(), String> {
+    let cal = ms20::calibration::from_env()?;
     let a: Vec<String> = std::env::args().skip(1).collect();
     let position: f64 = a
         .first()
@@ -51,7 +52,7 @@ fn main() -> Result<(), String> {
         portamento: position,
         ..Panel::default()
     };
-    let parts: Vec<_> = circuit::keyboard::parts(&panel, &keyboard_deck::TRIMS)
+    let parts: Vec<_> = circuit::section_with(Section::Keyboard, &panel, &cal.trims, cal.build)?
         .into_iter()
         .filter(|p| PARTS.contains(&p.refdes.as_str()))
         .collect();

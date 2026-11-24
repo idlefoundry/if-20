@@ -12,6 +12,7 @@ use ms20_circuit::{Panel, part::Section};
 use std::io::Write;
 
 fn main() -> Result<(), String> {
+    let cal = ms20::calibration::from_env()?;
     let position: f64 = std::env::args()
         .nth(1)
         .ok_or("POSITION")?
@@ -22,8 +23,8 @@ fn main() -> Result<(), String> {
         portamento: position,
         ..Panel::default()
     };
-    let (parts, ladders) = keyboard_deck::parts(&panel)?;
-    let [on, off, on_b, stop] = keyboard_deck::times(&panel)?;
+    let (parts, ladders) = keyboard_deck::parts(&panel, &cal)?;
+    let [on, off, on_b, stop] = keyboard_deck::times(&panel, &cal)?;
     let mut net = Net::of_parts(Section::Keyboard, &parts)?;
     for (k, (node, v, r)) in ladders.iter().enumerate() {
         let sum = format!("ladder_sum{k}");
@@ -31,8 +32,12 @@ fn main() -> Result<(), String> {
         net.fix(&sum, *v)?;
     }
     // The rails rising from zero over 10 ms, then at rest until key 12.
-    let mut tr =
-        Transient::powered_up(&net, Tolerance::DEFAULT, keyboard_deck::step(&panel)?, 0.01)?;
+    let mut tr = Transient::powered_up(
+        &net,
+        Tolerance::DEFAULT,
+        keyboard_deck::step(&panel, &cal)?,
+        0.01,
+    )?;
     tr.set_switch("KEY12", false)?;
     tr.set_switch("KEY24", false)?;
     let names = [

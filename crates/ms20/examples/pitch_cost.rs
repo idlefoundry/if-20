@@ -9,7 +9,7 @@
 //! sample); each again with both VCOs' waveshapers (`-shapers`).
 
 use ms20::hi::pitch::PitchPath;
-use ms20_circuit::{Panel, Trims, circuit::Build};
+use ms20_circuit::Panel;
 use std::{
     hint::black_box,
     time::{Duration, Instant},
@@ -27,7 +27,7 @@ fn main() -> Result<(), String> {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(3);
-    let (trims, build) = (Trims::REFERENCE_2026_11_06, Build::REFERENCE_2026_11_06);
+    let cal = ms20::calibration::from_env()?;
     println!(
         "case,run,mean_us_per_sample,worst_block_us,worst_block_cpu_us,worst_block_switches,worst_block,allocations,checksum"
     );
@@ -49,14 +49,14 @@ fn main() -> Result<(), String> {
         }
         for run in 1..=runs {
             let shapers = name.ends_with("-shapers");
-            let mut path = PitchPath::new(&panel, &trims, build, RATE)?;
+            let mut path = PitchPath::new(&panel, &cal, RATE)?;
             path.key(if name.starts_with("top-c-4ft") {
                 36
             } else {
                 24
             });
             if shapers {
-                path = path.with_shapers(&panel, &trims, build, RATE)?;
+                path = path.with_shapers(&panel, &cal, RATE)?;
             }
             let mut sum = Duration::ZERO;
             let (mut worst, mut worst_cpu, mut worst_block) = (Duration::ZERO, 0u64, 0usize);

@@ -4,22 +4,24 @@
 //! The keyboard's steady CV at a held key into both VCOs' converters (`hi::keyboard::Keys` and
 //! `hi::vco_expo::Table`) against ngspice's whole keyboard section (its trigger and hold logic
 //! included) with both converters, their cascodes and J24 attached: the key pressed at 1 ms, the
-//! state read at 30 ms. The ramps are held at 10.5 V, `exp_control` at 0, at the hardware
-//! reference's calibration and the default scales.
+//! state read at 30 ms. The ramps are held at 10.5 V, `exp_control` at 0, at the default scales,
+//! on both hardware references' calibrations (2026-11-23's C6 and R55 among the parts).
 
+mod common;
+
+use common::{NEW, OLD};
+use ms20::calibration::Calibration;
 use ms20::hi::{
     keyboard::Keys,
     vco_expo::{self, Table},
 };
 use ms20_circuit::{
-    Panel, Trims,
-    circuit::{self, Build, keyboard::Ladder},
+    Panel,
+    circuit::{self, keyboard::Ladder},
     part::Section,
 };
-use std::{fmt::Write, path::PathBuf};
+use std::fmt::Write;
 
-const BUILD: Build = Build::REFERENCE_2026_11_06;
-const TRIMS: Trims = Trims::REFERENCE_2026_11_06;
 const KEYS: [usize; 7] = [0, 6, 12, 18, 24, 30, 36];
 /// A ceiling a little above the first figure (2026-11-09, omarchy: `vco1_cv` within 52 nV, both
 /// VCOs' currents within 0.00012 cent at seven keys).
@@ -27,26 +29,43 @@ const CEILING_CENTS: f64 = 0.0003;
 
 #[test]
 fn keyboard_cv_into_both_converters_matches_ngspice() {
+    check(OLD, CEILING_CENTS);
+}
+
+/// The same figure and ceiling on 2026-11-23.
+#[test]
+fn ref23_keyboard_cv_into_both_converters_matches_ngspice() {
+    check(NEW, CEILING_CENTS);
+}
+
+fn check(cal: Calibration, ceiling: f64) {
     let Some(ng) = plugin_kit_spice::for_test("keyboard CV against ngspice") else {
         return;
     };
     let panel = Panel::default();
-    let t1 = Table::new(Section::Vco1, &panel, &TRIMS, BUILD).expect("table");
-    let t2 = Table::new(Section::Vco2, &panel, &TRIMS, BUILD).expect("table");
-    let keys = Keys::new(&panel, &TRIMS, BUILD, [&t1, &t2]).expect("keys");
-    let cache = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/rt-vco-hi-2/keyboard");
+    let t1 = Table::new(Section::Vco1, &panel, &cal).expect("table");
+    let t2 = Table::new(Section::Vco2, &panel, &cal).expect("table");
+    let keys = Keys::new(&panel, &cal, [&t1, &t2]).expect("keys");
+    let cache = common::target_dir().join("rt-vco-hi-2/keyboard");
     let results: Vec<(usize, f64, f64, f64)> = std::thread::scope(|s| {
         let handles: Vec<_> = KEYS
             .iter()
             .map(|&key| {
-                let (ng, cache) = (&ng, &cache);
+                let (ng, cache, cal) = (&ng, &cache, &cal);
                 s.spawn(move || {
-                    let mut parts = circuit::keyboard::parts_for_keys(&panel, &TRIMS, Ladder::DrawingRegular18, &[key]);
+                    let mut parts = circuit::keyboard::parts_for_keys_built(
+                        &panel,
+                        &cal.trims,
+                        Ladder::DrawingRegular18,
+                        &[key],
+                        cal.build.tapers,
+                        cal.build.hold_cap,
+                    );
                     for section in [Section::Vco1, Section::Vco2] {
-                        parts.extend(vco_expo::parts(section, &panel, &TRIMS, BUILD).expect("converter"));
+                        parts.extend(vco_expo::parts(section, &panel, cal).expect("converter"));
                     }
                     parts.extend(
-                        circuit::section_with(Section::Vco2, &panel, &TRIMS, BUILD)
+                        circuit::section_with(Section::Vco2, &panel, &cal.trims, cal.build)
                             .expect("vco2")
                             .into_iter()
                             .filter(|p| p.refdes == "J24.normal"),
@@ -100,5 +119,5 @@ fn keyboard_cv_into_both_converters_matches_ngspice() {
         "worst: CV {:.2e} V, VCO 1 {:.5} cent, VCO 2 {:.5} cent",
         worst[0], worst[1], worst[2]
     );
-    assert!(worst[1] <= CEILING_CENTS && worst[2] <= CEILING_CENTS);
+    assert!(worst[1] <= ceiling && worst[2] <= ceiling);
 }

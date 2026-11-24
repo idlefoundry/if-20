@@ -1,6 +1,12 @@
-//! Rejection evidence for a reset subtotal. No complete oscillator is certified here.
+//! Rejection evidence for a reset subtotal. No complete oscillator is certified here. Its parts are
+//! the same on both hardware references' calibrations (`vco_core`'s
+//! `the_cores_networks_are_the_same_on_both_builds`), so it runs on 2026-11-06's only.
+
+mod common;
+
+use ms20::calibration::Calibration;
 use ms20::hi::vco_reset::{Reset, parts};
-use ms20_circuit::{circuit::Build, part::Section};
+use ms20_circuit::part::Section;
 use plugin_kit_spice::Ngspice;
 use std::{fmt::Write, path::PathBuf};
 
@@ -22,7 +28,7 @@ fn current(t: f64, sink: f64) -> f64 {
 }
 
 fn reference(ng: &Ngspice) -> plugin_kit_spice::Plot {
-    let typed = parts(Section::Vco1, Build::REFERENCE_2026_11_06).expect("reset parts");
+    let typed = parts(Section::Vco1, &Calibration::REFERENCE_2026_11_06).expect("reset parts");
     let mut deck = String::from(
         "MS-20 reset subtotal, ideal supplied current; omarchy\n.temp 25\n.options method=gear maxord=2\n",
     );
@@ -34,9 +40,7 @@ fn reference(ng: &Ngspice) -> plugin_kit_spice::Plot {
     deck.push_str("i_sink vco1_ramp 0 2e-5\ni_kick 0 vco1_ramp PWL(0 0 1m 0 1.01m 1u 1.02m 1u 1.03m 0)\n.save v(vco1_ramp)\n");
     let cache = std::env::var_os("MS20_RESET_CACHE")
         .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/rt-vco-hi/reset")
-        });
+        .unwrap_or_else(|| common::target_dir().join("rt-vco-hi/reset"));
     ms20_lab::power::run_cached(ng, &deck, &["tran 100n 40m 0 100n"], &cache)
         .expect("ngspice reset")
         .remove(0)
@@ -63,8 +67,13 @@ fn supplied_current_reset_is_rejected_at_its_cap() {
             Some(49),
         ),
     ] {
-        let mut model = Reset::new(Section::Vco1, Build::REFERENCE_2026_11_06, rate, 20e-6)
-            .expect("reset model");
+        let mut model = Reset::new(
+            Section::Vco1,
+            &Calibration::REFERENCE_2026_11_06,
+            rate,
+            20e-6,
+        )
+        .expect("reset model");
         if windowed {
             model = model.with_event_windows();
         }

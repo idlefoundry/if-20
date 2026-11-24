@@ -175,12 +175,16 @@ pub fn pwl(knots: &[(f64, f64)], scale: f64) -> String {
     s
 }
 
-/// The ngspice run cache, under the build's target directory (`CARGO_TARGET_DIR` where set).
-pub fn cache() -> std::path::PathBuf {
+/// The build's target directory (`CARGO_TARGET_DIR` where set), where the tests cache ngspice runs.
+pub fn target_dir() -> std::path::PathBuf {
     std::env::var_os("CARGO_TARGET_DIR")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target"))
-        .join("rt-filter-hi/test-cache")
+}
+
+/// The ngspice run cache, under the build's target directory.
+pub fn cache() -> std::path::PathBuf {
+    target_dir().join("rt-filter-hi/test-cache")
 }
 
 /// One transient's columns as rows `[time, v(a), v(b), ...]`, duplicate times dropped.

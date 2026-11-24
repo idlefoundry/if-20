@@ -5,10 +5,9 @@
 //! their base currents from it (`Bus::bases`).
 
 use super::vco_prep::Net;
+use crate::calibration::Calibration;
 use ms20_circuit::{
-    Panel, Trims,
-    circuit::{self, Build},
-    devices as md,
+    Panel, circuit, devices as md,
     part::{Kind, Section},
 };
 
@@ -23,8 +22,8 @@ pub struct Bus {
 }
 
 impl Bus {
-    pub fn new(panel: &Panel, trims: &Trims, build: Build) -> Result<Self, String> {
-        let parts = circuit::section_with(Section::TotalModulation, panel, trims, build)?;
+    pub fn new(panel: &Panel, cal: &Calibration) -> Result<Self, String> {
+        let parts = circuit::section_with(Section::TotalModulation, panel, &cal.trims, cal.build)?;
         let mut net = Net::of_parts(Section::TotalModulation, &parts)?;
         for input in ["mg_triangle", "eg1_vco"] {
             if net.index(input).is_some() {

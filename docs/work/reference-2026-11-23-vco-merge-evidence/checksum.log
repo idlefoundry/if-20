@@ -1,0 +1,28 @@
+== 8b92e33 (merge, before)
+home-shapers: 946bba5e3b93093e
+moved-shapers: a8cce717b0ccd19e
+top-core: 5a91507fe35cba62
+trigger, portamento, keyboard, maps: e5571c372789dd53
+all: 6863bf0a03156a04
+== new, unset
+
+real	0m4.952s
+user	0m27.359s
+sys	0m0.007s
+home-shapers: 946bba5e3b93093e
+moved-shapers: a8cce717b0ccd19e
+top-core: 5a91507fe35cba62
+trigger, portamento, keyboard, maps: e5571c372789dd53
+all: 6863bf0a03156a04
+== new, 2026-11-06
+home-shapers: 946bba5e3b93093e
+moved-shapers: a8cce717b0ccd19e
+top-core: 5a91507fe35cba62
+trigger, portamento, keyboard, maps: e5571c372789dd53
+all: 6863bf0a03156a04
+== new, 2026-11-23
+home-shapers: e235c6904f3f42fb
+moved-shapers: 91d46496b4b08038
+top-core: d4a94fede32ac0d4
+trigger, portamento, keyboard, maps: be375f10d1b6c3c4
+all: 4a019512263304ac

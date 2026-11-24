@@ -5,7 +5,7 @@
 //!
 //!     vco_core_decks OUT_DIR
 use ms20::hi::vco_core::{CoreMap, I_MAX, I_MIN};
-use ms20_circuit::{circuit::Build, part::Section};
+use ms20_circuit::part::Section;
 use std::fmt::Write as _;
 
 fn current_for(map: &CoreMap, hz: f64) -> f64 {
@@ -26,7 +26,7 @@ fn main() -> Result<(), String> {
     std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     let low_c = 130.812_782_650_299_3;
     for section in [Section::Vco1, Section::Vco2] {
-        let map = CoreMap::shared(section, Build::REFERENCE_2026_11_06)?;
+        let map = CoreMap::shared(section, &ms20::calibration::from_env()?)?;
         let low = if section == Section::Vco1 {
             low_c / 4.0
         } else {
@@ -38,7 +38,7 @@ fn main() -> Result<(), String> {
         } else {
             "VCO 2"
         };
-        let typed = ms20::hi::vco_reset::parts(section, Build::REFERENCE_2026_11_06)?;
+        let typed = ms20::hi::vco_reset::parts(section, &ms20::calibration::from_env()?)?;
         for k in 0..7 {
             let hz = low * f64::from(1u32 << k);
             let current = current_for(&map, hz);

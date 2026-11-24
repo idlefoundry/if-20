@@ -8,7 +8,7 @@ use ms20::hi::{
     vco_expo::Table,
     vco_prep::Boundary,
 };
-use ms20_circuit::{Panel, Trims, circuit::Build, part::Section};
+use ms20_circuit::{Panel, part::Section};
 use std::io::Write;
 
 fn main() -> Result<(), String> {
@@ -32,14 +32,14 @@ fn main() -> Result<(), String> {
     } else {
         panel.range_two = sections
     }
-    let (trims, build) = (Trims::REFERENCE_2026_11_06, Build::REFERENCE_2026_11_06);
-    let i = Table::new(section, &panel, &trims, build)?.current(cv, 0.0);
+    let cal = ms20::calibration::from_env()?;
+    let i = Table::new(section, &panel, &cal)?.current(cv, 0.0);
     let boundary = if section == Section::Vco2 {
         Boundary::Loaded
     } else {
         Boundary::Core
     };
-    let map = CoreMap::shared_at(section, build, boundary)?;
+    let map = CoreMap::shared_at(section, &cal, boundary)?;
     eprintln!("{i:.12e} A, {:.12e} s", map.period(i));
     let mut core = Core::new(map, 48_000.0)?;
     let mut f = std::io::BufWriter::new(std::fs::File::create(path).map_err(|e| e.to_string())?);

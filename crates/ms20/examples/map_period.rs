@@ -1,6 +1,6 @@
 //! A core map's period at a current: `map_period vco1|vco2 reset|core|loaded AMPS` (diagnostic).
 use ms20::hi::{vco_core::CoreMap, vco_prep::Boundary};
-use ms20_circuit::{circuit::Build, part::Section};
+use ms20_circuit::part::Section;
 
 fn main() -> Result<(), String> {
     let a: Vec<String> = std::env::args().skip(1).collect();
@@ -16,7 +16,7 @@ fn main() -> Result<(), String> {
         _ => return Err("reset, core or loaded".into()),
     };
     let current: f64 = a.get(2).ok_or("AMPS")?.parse().map_err(|_| "AMPS")?;
-    let map = CoreMap::shared_at(section, Build::REFERENCE_2026_11_06, boundary)?;
+    let map = CoreMap::shared_at(section, &ms20::calibration::from_env()?, boundary)?;
     println!("{:.12e}", map.period(current));
     Ok(())
 }

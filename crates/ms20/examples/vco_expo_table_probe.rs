@@ -1,15 +1,11 @@
 //! The converter's table against its offline solve at and between grid points (diagnostic).
 use ms20::hi::vco_expo::{CV_GRID, Converter, EXP_GRID, Table};
-use ms20_circuit::{Panel, Trims, circuit::Build, part::Section};
+use ms20_circuit::{Panel, part::Section};
 
 fn main() -> Result<(), String> {
-    let (panel, trims, build) = (
-        Panel::default(),
-        Trims::REFERENCE_2026_11_06,
-        Build::REFERENCE_2026_11_06,
-    );
-    let t = Table::new(Section::Vco1, &panel, &trims, build)?;
-    let mut c = Converter::new(Section::Vco1, &panel, &trims, build)?;
+    let (panel, cal) = (Panel::default(), ms20::calibration::from_env()?);
+    let t = Table::new(Section::Vco1, &panel, &cal)?;
+    let mut c = Converter::new(Section::Vco1, &panel, &cal)?;
     for (fx, fy) in [
         (10.0, 28.0),
         (10.5, 28.0),

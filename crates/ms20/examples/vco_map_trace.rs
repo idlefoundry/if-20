@@ -1,9 +1,9 @@
 //! Traces the offline reset solve (diagnostic).
 use ms20::hi::vco_prep::{Net, Tolerance, Transient};
-use ms20_circuit::{circuit::Build, part::Section};
+use ms20_circuit::part::Section;
 
 fn main() -> Result<(), String> {
-    let net = Net::new(Section::Vco1, Build::REFERENCE_2026_11_06)?;
+    let net = Net::new(Section::Vco1, &ms20::calibration::from_env()?)?;
     let i: f64 = std::env::args()
         .nth(1)
         .ok_or("current")?

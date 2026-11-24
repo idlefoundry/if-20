@@ -8,7 +8,7 @@
 //! map in 0.1 s (each sample a new map lookup, the costliest case).
 
 use ms20::hi::vco_core::{Core, CoreMap, I_MAX, I_MIN};
-use ms20_circuit::{circuit::Build, part::Section};
+use ms20_circuit::part::Section;
 use std::{
     hint::black_box,
     time::{Duration, Instant},
@@ -39,7 +39,7 @@ fn main() -> Result<(), String> {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(3);
-    let map = CoreMap::shared(Section::Vco1, Build::REFERENCE_2026_11_06)?;
+    let map = CoreMap::shared(Section::Vco1, &ms20::calibration::from_env()?)?;
     println!(
         "case,run,mean_us_per_sample,worst_block_us,worst_block_cpu_us,worst_block_switches,worst_block,allocations,resets,checksum"
     );

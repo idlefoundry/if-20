@@ -8,24 +8,19 @@
 //! junction limiting and the op-amps' DC macromodels as `vco_prep::Net` evaluates them.
 
 use super::vco_prep::Net;
+use crate::calibration::Calibration;
 use ms20_circuit::{
-    Panel, Trims,
-    circuit::{self, Build},
+    Panel, circuit,
     part::{Kind, Part, Section},
 };
 
 /// The converter's parts: those reached from `{id}_sum`, not through a held node.
-pub fn parts(
-    section: Section,
-    panel: &Panel,
-    trims: &Trims,
-    build: Build,
-) -> Result<Vec<Part>, String> {
+pub fn parts(section: Section, panel: &Panel, cal: &Calibration) -> Result<Vec<Part>, String> {
     let id = match section {
         Section::Vco1 | Section::Vco2 => section.id(),
         _ => return Err("a converter is VCO 1's or VCO 2's".into()),
     };
-    let all = circuit::section_with(section, panel, trims, build)?;
+    let all = circuit::section_with(section, panel, &cal.trims, cal.build)?;
     let held: Vec<String> = ["0", "vp", "vn", "raw", "exp_control"]
         .iter()
         .map(|s| s.to_string())
@@ -60,7 +55,7 @@ pub fn parts(
         .collect())
 }
 
-/// The converter at one panel and trims.
+/// The converter at one panel and calibration.
 #[derive(Debug, Clone)]
 pub struct Converter {
     net: Net,
@@ -73,13 +68,8 @@ pub struct Converter {
 }
 
 impl Converter {
-    pub fn new(
-        section: Section,
-        panel: &Panel,
-        trims: &Trims,
-        build: Build,
-    ) -> Result<Self, String> {
-        let parts = parts(section, panel, trims, build)?;
+    pub fn new(section: Section, panel: &Panel, cal: &Calibration) -> Result<Self, String> {
+        let parts = parts(section, panel, cal)?;
         let id = section.id();
         let drain_r = parts
             .iter()
@@ -169,15 +159,10 @@ pub struct Table {
 
 /// The pitch control's open-circuit voltage (the pair's second base without its current): the
 /// trim's and PITCH's divider alone, solved as a linear network.
-pub fn pitch_control(
-    section: Section,
-    panel: &Panel,
-    trims: &Trims,
-    build: Build,
-) -> Result<f64, String> {
+pub fn pitch_control(section: Section, panel: &Panel, cal: &Calibration) -> Result<f64, String> {
     let id = section.id();
     let node = format!("{id}_pitch_control");
-    let all = parts(section, panel, trims, build)?;
+    let all = parts(section, panel, cal)?;
     // The divider's parts: those reached from the pitch control through resistors and tracks.
     let mut seen = vec![node.clone()];
     let mut chosen: Vec<Part> = Vec::new();
@@ -210,17 +195,12 @@ pub fn pitch_control(
 }
 
 impl Table {
-    /// Builds the table at `panel`'s scale and `trims` (a few hundred DC solves, off the audio
+    /// Builds the table at `panel`'s scale in `cal` (a few hundred DC solves, off the audio
     /// thread).
-    pub fn new(
-        section: Section,
-        panel: &Panel,
-        trims: &Trims,
-        build: Build,
-    ) -> Result<Self, String> {
-        let mut c = Converter::new(section, panel, trims, build)?;
+    pub fn new(section: Section, panel: &Panel, cal: &Calibration) -> Result<Self, String> {
+        let mut c = Converter::new(section, panel, cal)?;
         let id = section.id();
-        let ps = parts(section, panel, trims, build)?;
+        let ps = parts(section, panel, cal)?;
         // The ladder's resistance from the CV to the sum (its range contact shorts the rest), by a
         // DC solve of the ladder alone with the CV at 1 V and the sum at 0.
         let (cv_node, sum_node) = (format!("{id}_cv"), format!("{id}_sum"));
@@ -290,7 +270,7 @@ impl Table {
             r: ladder,
             v_sum,
             g,
-            pitch0: pitch_control(section, panel, trims, build)?,
+            pitch0: pitch_control(section, panel, cal)?,
         })
     }
 
@@ -305,14 +285,8 @@ impl Table {
     }
 
     /// The `exp_control` shift that PITCH and the trims at `panel` make against the table's.
-    pub fn shift(
-        &self,
-        section: Section,
-        panel: &Panel,
-        trims: &Trims,
-        build: Build,
-    ) -> Result<f64, String> {
-        Ok(self.pitch0 - pitch_control(section, panel, trims, build)?)
+    pub fn shift(&self, section: Section, panel: &Panel, cal: &Calibration) -> Result<f64, String> {
+        Ok(self.pitch0 - pitch_control(section, panel, cal)?)
     }
 
     /// The current, A, at `cv` and an effective `exp` (`exp_control` plus [`Table::shift`]);

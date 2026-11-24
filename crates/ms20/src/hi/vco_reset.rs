@@ -16,10 +16,9 @@ use super::{
     rev1::{Block, Counters, Devices, Linear, Options, solve_dense},
 };
 use crate::adapt;
+use crate::calibration::Calibration;
 use ms20_circuit::{
-    Panel, Trims,
-    circuit::{self, Build},
-    devices as md,
+    Panel, circuit, devices as md,
     part::{Kind, Part, Section},
 };
 use plugin_kit_circuit::dev::{BjtP, DiodeP};
@@ -32,7 +31,7 @@ const DC_CAP: usize = 256;
 const SPLIT_G: f64 = 1e-4;
 
 /// The typed subset. Everything else is outside this precursor's boundary.
-pub fn parts(section: Section, build: Build) -> Result<Vec<Part>, String> {
+pub fn parts(section: Section, cal: &Calibration) -> Result<Vec<Part>, String> {
     let names: &[&str] = match section {
         Section::Vco1 => &[
             "Q2",
@@ -56,12 +55,7 @@ pub fn parts(section: Section, build: Build) -> Result<Vec<Part>, String> {
         ],
         _ => return Err("reset precursor requires VCO 1 or VCO 2".into()),
     };
-    let all = circuit::section_with(
-        section,
-        &Panel::default(),
-        &Trims::REFERENCE_2026_11_06,
-        build,
-    )?;
+    let all = circuit::section_with(section, &Panel::default(), &cal.trims, cal.build)?;
     names
         .iter()
         .map(|name| {
@@ -191,12 +185,12 @@ pub struct Reset {
 }
 
 impl Reset {
-    pub fn new(section: Section, build: Build, rate: f64, sink: f64) -> Result<Self, String> {
+    pub fn new(section: Section, cal: &Calibration, rate: f64, sink: f64) -> Result<Self, String> {
         if !rate.is_finite() || !(48_000.0..=10_000_000.0).contains(&rate) {
             return Err("reset rate must be within 48 kHz to 10 MHz".into());
         }
         check_sink(sink)?;
-        let typed = parts(section, build)?;
+        let typed = parts(section, cal)?;
         let mut l = Lin::new(&["sink"]);
         for (rail, volts) in circuit::RAILS {
             l.fixed(rail, volts);
@@ -444,8 +438,13 @@ mod tests {
 
     #[test]
     fn reset_device_jacobians_include_junction_charge_and_both_polarities() {
-        let m = Reset::new(Section::Vco1, Build::REFERENCE_2026_11_06, 192_000.0, 20e-6)
-            .expect("prepare reset");
+        let m = Reset::new(
+            Section::Vco1,
+            &Calibration::REFERENCE_2026_11_06,
+            192_000.0,
+            20e-6,
+        )
+        .expect("prepare reset");
         let mut d = m.devices;
         for p in [
             [0.6, 0.0, 0.65, -6.0, 0.65, -6.0, 0.6],
@@ -472,13 +471,14 @@ mod tests {
     #[test]
     fn reset_inputs_fail_closed() {
         for bad in [f64::NAN, f64::INFINITY, -1.0, 1e-2] {
-            assert!(Reset::new(Section::Vco1, Build::DRAWING, 192_000.0, bad).is_err());
+            assert!(Reset::new(Section::Vco1, &Calibration::DRAWING, 192_000.0, bad).is_err());
         }
         for bad in [f64::NAN, f64::INFINITY, 0.0, 1e9] {
-            assert!(Reset::new(Section::Vco2, Build::DRAWING, bad, 20e-6).is_err());
+            assert!(Reset::new(Section::Vco2, &Calibration::DRAWING, bad, 20e-6).is_err());
         }
-        assert!(parts(Section::Keyboard, Build::DRAWING).is_err());
-        let mut m = Reset::new(Section::Vco1, Build::DRAWING, 192_000.0, 20e-6).expect("reset");
+        assert!(parts(Section::Keyboard, &Calibration::DRAWING).is_err());
+        let mut m =
+            Reset::new(Section::Vco1, &Calibration::DRAWING, 192_000.0, 20e-6).expect("reset");
         assert!(m.step(f64::NAN).is_err());
     }
 }

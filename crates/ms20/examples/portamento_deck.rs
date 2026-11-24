@@ -5,6 +5,7 @@ use ms20_circuit::{Panel, circuit};
 use std::fmt::Write;
 
 fn main() -> Result<(), String> {
+    let cal = ms20::calibration::from_env()?;
     let position: f64 = std::env::args()
         .nth(1)
         .ok_or("POSITION")?
@@ -20,9 +21,9 @@ fn main() -> Result<(), String> {
         portamento: position,
         ..Panel::default()
     };
-    let (parts, ladders) = keyboard_deck::parts(&panel)?;
-    let [on, off, on_b, stop] = keyboard_deck::times(&panel)?;
-    let h = keyboard_deck::step(&panel)?;
+    let (parts, ladders) = keyboard_deck::parts(&panel, &cal)?;
+    let [on, off, on_b, stop] = keyboard_deck::times(&panel, &cal)?;
+    let h = keyboard_deck::step(&panel, &cal)?;
     let w = |e: std::fmt::Error| e.to_string();
     let mut deck = String::from(
         "MS-20 keyboard portamento bench; by hand\n.temp 25\n.options method=gear maxord=2 reltol=1e-6 vntol=1e-9\n",

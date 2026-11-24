@@ -9,18 +9,24 @@
 //! The saws are guarded at the brief's scale (0.02 dB). The triangle and the pulses are guarded at
 //! ceilings a little above this test's first figures on omarchy, a recorded shortfall where above
 //! the brief's 0.05 dB (`docs/work/rt-vco-hi-2-report.md`).
+//!
+//! On both hardware references' calibrations: on 2026-11-23 VCO 1's PW reference is the PWM IN
+//! normal (R10 402 kohm, VR9's top at about 2.77 V against 3.49 V) and VCO 2's pulse threshold
+//! R69 19.8 kohm (20 kohm on 2026-11-06).
 
+mod common;
+
+use common::{NEW, OLD};
+use ms20::calibration::Calibration;
 use ms20::hi::{
     shapers::Shapers,
     vco_core::{Core, CoreMap},
     vco_expo::Table,
     vco_prep::Boundary,
 };
-use ms20_circuit::{Panel, Trims, circuit::Build, part::Section};
-use std::{fmt::Write, path::PathBuf};
+use ms20_circuit::{Panel, part::Section};
+use std::fmt::Write;
 
-const BUILD: Build = Build::REFERENCE_2026_11_06;
-const TRIMS: Trims = Trims::REFERENCE_2026_11_06;
 const RATE: f64 = 48_000.0;
 const SETTLED: f64 = 1.0;
 const PERIODS: usize = 11;
@@ -191,16 +197,26 @@ fn crossings(t: &[f64], y: &[f64]) -> Vec<f64> {
 
 #[test]
 fn shapers_match_ngspice() {
+    check(OLD, &CASES, SAW_CEILING_DB);
+}
+
+/// The same cases, figures and ceilings on 2026-11-23.
+#[test]
+fn ref23_shapers_match_ngspice() {
+    check(NEW, &CASES, SAW_CEILING_DB);
+}
+
+fn check(cal: Calibration, cases: &[Case], saw_ceiling: f64) {
     let Some(ng) = plugin_kit_spice::for_test("the shapers against ngspice") else {
         return;
     };
-    let cache = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/rt-vco-hi-2/shapers");
+    let cache = common::target_dir().join("rt-vco-hi-2/shapers");
     // The cases run at once (each takes a slot of its own).
     let worsts: Vec<f64> = std::thread::scope(|s| {
-        let handles: Vec<_> = CASES
+        let handles: Vec<_> = cases
             .iter()
             .map(|case| {
-                let (ng, cache) = (&ng, &cache);
+                let (ng, cache, cal) = (&ng, &cache, &cal);
                 s.spawn(move || {
                     let mut saw_worst: f64 = 0.0;
                     let id = case.section.id();
@@ -213,7 +229,7 @@ fn shapers_match_ngspice() {
                     } else {
                         panel.range_two = case.sections;
                     }
-                    let current = Table::new(case.section, &panel, &TRIMS, BUILD)
+                    let current = Table::new(case.section, &panel, cal)
                         .expect("table")
                         .current(case.cv, 0.0);
                     let boundary = if case.section == Section::Vco2 {
@@ -221,7 +237,7 @@ fn shapers_match_ngspice() {
                     } else {
                         Boundary::Core
                     };
-                    let map = CoreMap::shared_at(case.section, BUILD, boundary).expect("map");
+                    let map = CoreMap::shared_at(case.section, cal, boundary).expect("map");
                     let period = map.period(current);
                     let (saw, wave_nodes): (String, Vec<(&str, String)>) = match case.section {
                         Section::Vco1 => (
@@ -233,8 +249,13 @@ fn shapers_match_ngspice() {
                         ),
                         _ => ("vco2_saw".into(), vec![("pulse", "vco2_vco2_pulse".into())]),
                     };
-                    let typed = ms20_circuit::circuit::section_with(case.section, &panel, &TRIMS, BUILD)
-                        .expect("section");
+                    let typed = ms20_circuit::circuit::section_with(
+                        case.section,
+                        &panel,
+                        &cal.trims,
+                        cal.build,
+                    )
+                    .expect("section");
                     let mut deck = format!(
                         "MS-20 {id} section and shapers, ideal CV; omarchy\n.temp 25\n.options method=gear maxord=2 reltol=1e-6 abstol=1e-14 vntol=1e-9 chgtol=1e-18 trtol=1\n"
                     );
@@ -275,8 +296,8 @@ fn shapers_match_ngspice() {
 
                     // The model.
                     let mut core = Core::new(map.clone(), RATE).expect("core");
-                    let mut sh = Shapers::new(case.section, &panel, &TRIMS, BUILD, RATE).expect("shapers");
-                    sh.prepare_glitch(&panel, &TRIMS, BUILD, &map)
+                    let mut sh = Shapers::new(case.section, &panel, cal, RATE).expect("shapers");
+                    sh.prepare_glitch(&panel, cal, &map)
                         .expect("triangle glitch");
                     let e = map.at(current);
                     sh.start_between(e.threshold, map.end + current / e.capacitance * e.event);
@@ -339,5 +360,5 @@ fn shapers_match_ngspice() {
     });
     let worst_saw = worsts.iter().cloned().fold(0.0, f64::max);
     eprintln!("the saws within {worst_saw:.4} dB of ngspice");
-    assert!(worst_saw <= SAW_CEILING_DB, "saw {worst_saw} dB");
+    assert!(worst_saw <= saw_ceiling, "saw {worst_saw} dB");
 }

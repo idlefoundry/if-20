@@ -11,9 +11,10 @@
 //! form: the ladders draw `(cv - v0) / r`, exactly linear (`vco_expo::Table`).
 
 use super::{vco_expo, vco_prep::Net};
+use crate::calibration::Calibration;
 use ms20_circuit::{
-    Panel, Trims,
-    circuit::{self, Build, keyboard::Ladder},
+    Panel,
+    circuit::{self, keyboard::Ladder},
     devices as md,
     part::{Kind, Part, Section},
 };
@@ -60,17 +61,23 @@ const LOGIC: &[&str] = &[
     "R132",
 ];
 
-/// The keyboard's CV path with `key` (0 to 36) pressed.
-pub fn cv_parts(panel: &Panel, trims: &Trims, key: usize) -> Result<Vec<Part>, String> {
+/// The keyboard's CV path with `key` (0 to 36) pressed, PORTAMENTO's taper and C6 as `cal`'s build
+/// has them.
+pub fn cv_parts(panel: &Panel, cal: &Calibration, key: usize) -> Result<Vec<Part>, String> {
     if key > 36 {
         return Err("a key is 0 to 36".into());
     }
-    Ok(
-        circuit::keyboard::parts_for_keys(panel, trims, Ladder::DrawingRegular18, &[key])
-            .into_iter()
-            .filter(|p| !LOGIC.contains(&p.refdes.as_str()))
-            .collect(),
+    Ok(circuit::keyboard::parts_for_keys_built(
+        panel,
+        &cal.trims,
+        Ladder::DrawingRegular18,
+        &[key],
+        cal.build.tapers,
+        cal.build.hold_cap,
     )
+    .into_iter()
+    .filter(|p| !LOGIC.contains(&p.refdes.as_str()))
+    .collect())
 }
 
 /// IC13.a's inverting input's bias current, drawn through R141 from the bus, A (OA4558's).
@@ -82,16 +89,15 @@ fn detect_bias() -> f64 {
 /// from their ramps (held at 10.5 V), at `exp_control`.
 pub fn steady(
     panel: &Panel,
-    trims: &Trims,
-    build: Build,
+    cal: &Calibration,
     key: usize,
     exp: f64,
 ) -> Result<(f64, f64, f64), String> {
-    let mut parts = cv_parts(panel, trims, key)?;
+    let mut parts = cv_parts(panel, cal, key)?;
     for section in [Section::Vco1, Section::Vco2] {
-        parts.extend(vco_expo::parts(section, panel, trims, build)?);
+        parts.extend(vco_expo::parts(section, panel, cal)?);
     }
-    let vco2 = circuit::section_with(Section::Vco2, panel, trims, build)?;
+    let vco2 = circuit::section_with(Section::Vco2, panel, &cal.trims, cal.build)?;
     parts.extend(vco2.into_iter().filter(|p| p.refdes == "J24.normal"));
     let mut net = Net::of_parts(Section::Vco1, &parts)?;
     net.inject("keyboard_key_detect_minus", detect_bias())?;
@@ -112,8 +118,8 @@ pub fn steady(
 }
 
 /// IC5's output at `key`, from the CV path alone (offline).
-pub fn buffered(panel: &Panel, trims: &Trims, key: usize) -> Result<f64, String> {
-    let parts = cv_parts(panel, trims, key)?;
+pub fn buffered(panel: &Panel, cal: &Calibration, key: usize) -> Result<f64, String> {
+    let parts = cv_parts(panel, cal, key)?;
     let mut net = Net::of_parts(Section::Keyboard, &parts)?;
     net.inject("keyboard_key_detect_minus", detect_bias())?;
     let x = net.dc(&[])?;
@@ -122,7 +128,7 @@ pub fn buffered(panel: &Panel, trims: &Trims, key: usize) -> Result<f64, String>
         .ok_or_else(|| "missing IC5's output".into())
 }
 
-/// The keyboard and its loads in real time, at one panel and trims.
+/// The keyboard and its loads in real time, at one panel and calibration.
 #[derive(Debug, Clone)]
 pub struct Keys {
     /// IC5's output at each key, V.
@@ -139,15 +145,14 @@ pub struct Keys {
 impl Keys {
     pub fn new(
         panel: &Panel,
-        trims: &Trims,
-        build: Build,
+        cal: &Calibration,
         tables: [&vco_expo::Table; 2],
     ) -> Result<Self, String> {
         let mut buffered = [0.0; 37];
         for (k, b) in buffered.iter_mut().enumerate() {
-            *b = buffered_at(panel, trims, k)?;
+            *b = buffered_at(panel, cal, k)?;
         }
-        let kb = circuit::keyboard::parts(panel, trims);
+        let kb = circuit::section_with(Section::Keyboard, panel, &cal.trims, cal.build)?;
         let ohms = |parts: &[Part], name: &str| {
             parts
                 .iter()
@@ -157,7 +162,7 @@ impl Keys {
                 })
                 .ok_or_else(|| format!("missing {name}"))
         };
-        let vco2 = circuit::section_with(Section::Vco2, panel, trims, build)?;
+        let vco2 = circuit::section_with(Section::Vco2, panel, &cal.trims, cal.build)?;
         Ok(Self {
             buffered,
             r_out: ohms(&kb, "R46")? + ohms(&kb, "J26.normal")?,
@@ -188,6 +193,6 @@ impl Keys {
     }
 }
 
-fn buffered_at(panel: &Panel, trims: &Trims, key: usize) -> Result<f64, String> {
-    buffered(panel, trims, key)
+fn buffered_at(panel: &Panel, cal: &Calibration, key: usize) -> Result<f64, String> {
+    buffered(panel, cal, key)
 }

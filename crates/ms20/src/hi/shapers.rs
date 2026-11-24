@@ -1,8 +1,9 @@
 //! Each VCO's waveshapers in real time, from its core (`vco_core::Core`): the buffer (Q1 or Q12, a
 //! source follower with R14 or R60), the AC-coupled saw output (C1 or C12 into R13 or R61, with the
 //! pulse comparator's inverting input), VCO 1's diode triangle shaper (D2, D3, IC2.b, R5 to R9) and
-//! each pulse comparator (VCO 1's IC2.a against the PW reference R10, R11, VR9, R12, into R2 and
-//! R1; VCO 2's IC6.a against R70 and R69, into R63 and R64).
+//! each pulse comparator (VCO 1's IC2.a against the PW reference, `pw::PARTS`: R10, R11, the PWM IN
+//! normal where the build has the jack, VR9 and R12, into R2 and R1; VCO 2's IC6.a against R70 and
+//! R69, into R63 and R64).
 //!
 //! The follower is algebraic each sample: its JFET is always saturated, `id = beta (1 + lambda vds)
 //! (vgs - vto)^2` with its ohmic contacts, and equals R14's (R60's) current plus the saw node's load;
@@ -27,13 +28,13 @@
 //! kink, the JFETs' charges at the buffer, and a PW change while running (the reference is solved
 //! when the shapers are built).
 
+use super::pw;
 use super::rt_net::RtNet;
 use super::vco_core::{Blamp, Blep, Core, CoreMap, Segment};
 use super::vco_prep::{Net, SHAPE, SHAPE_POST, SHAPE_PRE};
+use crate::calibration::Calibration;
 use ms20_circuit::{
-    Panel, Trims,
-    circuit::{self, Build},
-    devices as md,
+    Panel, circuit, devices as md,
     part::{Kind, Part, Section},
 };
 
@@ -157,11 +158,10 @@ impl Shapers {
     pub fn new(
         section: Section,
         panel: &Panel,
-        trims: &Trims,
-        build: Build,
+        cal: &Calibration,
         rate: f64,
     ) -> Result<Self, String> {
-        let parts = circuit::section_with(section, panel, trims, build)?;
+        let parts = circuit::section_with(section, panel, &cal.trims, cal.build)?;
         let id = section.id();
         let (jfet, source, couple, comparator, divider) = match section {
             Section::Vco1 => ("Q1", "R14", "C1", "IC2.a", ["R2", "R1"]),
@@ -232,12 +232,20 @@ impl Shapers {
         };
         let load = even(&current);
         let triangle = even(&tri);
-        // The comparator's reference with its bias current, and its output's levels.
-        let reference_parts: &[&str] = match section {
-            Section::Vco1 => &["R10", "R11", "VR9", "R12"],
-            _ => &["R70", "R69"],
+        // The comparator's reference with its bias current, and its output's levels. VCO 1's is
+        // `pw::PARTS`, the PWM IN normal included where the build has the jack (without it, VR9's
+        // top is cut from the divider on such a build).
+        let reference_parts: Vec<&str> = match section {
+            Section::Vco1 => pw::PARTS
+                .into_iter()
+                .filter(|&n| n != "PwmIn.normal" || cal.build.pwm_in.jack())
+                .collect(),
+            _ => vec!["R70", "R69"],
         };
-        let mut names: Vec<&str> = reference_parts.to_vec();
+        for name in &reference_parts {
+            find(&parts, name)?;
+        }
+        let mut names: Vec<&str> = reference_parts;
         names.extend([comparator, divider[0], divider[1]]);
         let mut levels = [0.0; 2];
         let mut reference = 0.0;
@@ -365,14 +373,13 @@ impl Shapers {
     pub fn prepare_glitch(
         &mut self,
         panel: &Panel,
-        trims: &Trims,
-        build: Build,
+        cal: &Calibration,
         map: &CoreMap,
     ) -> Result<(), String> {
         if map.section != Section::Vco1 || map.shapes.is_empty() {
             return Ok(());
         }
-        let parts = circuit::section_with(Section::Vco1, panel, trims, build)?;
+        let parts = circuit::section_with(Section::Vco1, panel, &cal.trims, cal.build)?;
         let names = ["D2", "D3", "IC2.b", "R8", "R9", "R5", "R6", "R7"];
         let fine = 1e-8;
         let mut glitch = Vec::new();
@@ -918,6 +925,35 @@ impl Shapers {
 mod tests {
     use super::*;
 
+    /// VCO 1's comparator reference is `pw::reference`'s threshold on both hardware references'
+    /// calibrations, at PW 0, 0.5 and 0.9: on 2026-11-23 VCO 1's divider is the PWM IN normal
+    /// (R10 402 kohm, the jack's contact), so VR9's top sits near 2.77 V, not 3.49 V.
+    #[test]
+    fn the_pw_reference_is_the_builds() {
+        for cal in [
+            Calibration::REFERENCE_2026_11_06,
+            Calibration::REFERENCE_2026_11_23,
+        ] {
+            for pw_fraction in [0.0, 0.5, 0.9] {
+                let panel = Panel {
+                    pulse_width: pw_fraction,
+                    ..Panel::default()
+                };
+                let sh = Shapers::new(Section::Vco1, &panel, &cal, 48_000.0).expect("shapers");
+                let want = pw::reference(&cal, &panel).expect("reference");
+                let (got, ..) = sh.comparator_levels();
+                let off = (got - want.threshold).abs();
+                eprintln!(
+                    "R10 {}: PW {pw_fraction}: shapers {got:.9} V, pw::reference {:.9} V (top {:.6} V), {off:.2e} V",
+                    cal.build.pwm_in.r10_ohms(),
+                    want.threshold,
+                    want.top
+                );
+                assert!(got.is_finite() && off < 1e-9, "{off} V");
+            }
+        }
+    }
+
     /// A slow sweep through the switching point: the node runs from one clamp to the other,
     /// finite throughout.
     #[test]
@@ -925,8 +961,7 @@ mod tests {
         let mut sh = Shapers::new(
             Section::Vco2,
             &Panel::default(),
-            &Trims::REFERENCE_2026_11_06,
-            Build::REFERENCE_2026_11_06,
+            &Calibration::REFERENCE_2026_11_06,
             48_000.0,
         )
         .expect("shapers");
@@ -951,8 +986,7 @@ mod tests {
             let mut sh = Shapers::new(
                 Section::Vco2,
                 &Panel::default(),
-                &Trims::REFERENCE_2026_11_06,
-                Build::REFERENCE_2026_11_06,
+                &Calibration::REFERENCE_2026_11_06,
                 rate,
             )
             .expect("shapers");
@@ -1022,8 +1056,7 @@ mod tests {
         let base = Shapers::new(
             Section::Vco2,
             &Panel::default(),
-            &Trims::REFERENCE_2026_11_06,
-            Build::REFERENCE_2026_11_06,
+            &Calibration::REFERENCE_2026_11_06,
             48_000.0,
         )
         .expect("shapers");
