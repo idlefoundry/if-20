@@ -271,11 +271,13 @@ impl MeasuredLaw {
                 0.0, 0.01256, 0.04402, 0.07813, 0.11157, 0.14228, 0.17288, 0.38820, 0.64874,
                 0.92072, 1.0,
             ],
-            // The narrow duty at MIDI 48 (oscillators.md, Pulse width); mark 9 puts the pulse's
-            // end (fraction 0.7837 in ngspice) at the measured 8.93.
+            // The narrow duty at MIDI 48 (oscillators.md, Pulse width), with VCO 1's PWM IN normal
+            // at R10 402 kΩ (about 2.77 V; the build report's part "PWM IN"); mark 9 puts the
+            // pulse's end (fraction 0.9916 in ngspice) at the measured 8.93. With a cable in PWM IN
+            // the same law is the jack's depth: about 18.4 points per volt times the fraction.
             Self::PulseWidth => &[
-                0.00278, 0.0429, 0.14503, 0.23519, 0.33369, 0.42063, 0.51334, 0.6069, 0.70455,
-                0.7897, 1.0,
+                0.0032839, 0.053993, 0.18237, 0.29571, 0.42023, 0.53041, 0.64781, 0.76651, 0.89042,
+                0.99922, 1.0,
             ],
             // The glide's time constant on KBD CV (oscillators.md, Portamento), with the reference
             // build's C6 at 270 nF (the owner's answers; the drawn 220 nF ends the track at 388 ms,

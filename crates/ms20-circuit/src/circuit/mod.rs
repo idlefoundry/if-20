@@ -272,6 +272,30 @@ impl PitchSum {
     }
 }
 
+/// VCO 1's PWM IN jack. The drawing has none: VR9's top sits on R10 (300 kΩ) and R11 (100 kΩ), about
+/// 3.49 V with VR9's load. The hardware reference of 2026-11-23 (a K-2 MK II) has a PWM IN jack whose
+/// cable makes the PW knob its depth (a square at 0 V), and its static PW law is the same path with
+/// the jack normalled to about 2.75 V (round 2's PWM IN takes). `Reference20261123` puts a switched
+/// jack at VR9's top, its normal on the divider, with R10 at 402 kΩ (E96: 2.77 V with VR9's load).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum PwmIn {
+    #[default]
+    Drawing,
+    Reference20261123,
+}
+impl PwmIn {
+    pub fn r10_ohms(self) -> f64 {
+        match self {
+            Self::Drawing => 300000.0,
+            Self::Reference20261123 => 402000.0,
+        }
+    }
+    /// Whether the build has the jack.
+    pub fn jack(self) -> bool {
+        self != Self::Drawing
+    }
+}
+
 /// The panel pots' tapers: the drawing's printed letters, or the knob laws measured on the hardware
 /// reference of 2026-11-23 (`part::MeasuredLaw`). A taper is metadata for converting a dial mark to
 /// the pot's electrical fraction; it never changes a netlist.
@@ -320,6 +344,8 @@ pub struct Build {
     pub hold_cap: HoldCap,
     #[serde(default)]
     pub pitch_sum: PitchSum,
+    #[serde(default)]
+    pub pwm_in: PwmIn,
 }
 impl Build {
     pub const DRAWING: Self = Self {
@@ -336,6 +362,7 @@ impl Build {
         eg_tracks: EgTracks::Drawing,
         hold_cap: HoldCap::Drawing,
         pitch_sum: PitchSum::Drawing,
+        pwm_in: PwmIn::Drawing,
     };
     /// The hardware reference of 2026-11-06: the filters' cutoff sum (D86, D87; pair with
     /// `Trims::REFERENCE_2026_11_06`) and VCO 2's pulse threshold and saw level (D89, D90, D94).
@@ -353,6 +380,7 @@ impl Build {
         eg_tracks: EgTracks::Drawing,
         hold_cap: HoldCap::Drawing,
         pitch_sum: PitchSum::Drawing,
+        pwm_in: PwmIn::Drawing,
     };
     /// `REFERENCE_2026_11_06` with the KLM-307 filters (FILTER TYPE REV 2, D97).
     pub const REFERENCE_2026_11_06_REV2: Self = Self {
@@ -363,7 +391,8 @@ impl Build {
     /// `docs/work/reference-2026-11-23-build-report.md`): the measured knob laws as typed tapers,
     /// with D87's and D97's cutoff sums and VCO 2's options kept. Pair with
     /// `Trims::REFERENCE_2026_11_23`. The owner's answers of 2026-11-23 (the report's part "Owner's
-    /// answers") add the KLM-307's VCA, R169, the EG tracks, C6 and R55.
+    /// answers") add the KLM-307's VCA, R169, the EG tracks, C6 and R55, and the part "PWM IN" adds
+    /// VCO 1's PWM IN jack.
     pub const REFERENCE_2026_11_23: Self = Self {
         tapers: Tapers::Reference20261123,
         pink: PinkPole::Reference20261123,
@@ -374,6 +403,7 @@ impl Build {
         eg_tracks: EgTracks::Reference20261123,
         hold_cap: HoldCap::Reference20261123,
         pitch_sum: PitchSum::Reference20261123,
+        pwm_in: PwmIn::Reference20261123,
         ..Self::REFERENCE_2026_11_06
     };
     /// `REFERENCE_2026_11_23` with the KLM-307 filters (FILTER TYPE REV 2).
@@ -407,7 +437,7 @@ pub fn section_with(
             build.tapers,
             build.hold_cap,
         )),
-        Section::Vco1 => Ok(vco1::parts_tapered(panel, trims, build.tapers)),
+        Section::Vco1 => Ok(vco1::parts_built(panel, trims, build.tapers, build.pwm_in)),
         Section::Vco2 => Ok(vco2::parts_pitched(
             panel,
             trims,

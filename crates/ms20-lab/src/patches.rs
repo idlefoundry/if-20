@@ -44,6 +44,9 @@ pub enum Jack {
     J33,
     J34,
     J35,
+    /// Not on the drawing: the K-2 MK II's PWM IN, on builds whose `circuit::PwmIn` has the jack
+    /// (`Jack::exists_on`). Its inventory is `PWM_IN`, apart from the drawing's `JACKS`.
+    PwmIn,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -233,12 +236,32 @@ pub const JACKS: [JackInfo; 35] = [
     jack!(J35, "SIGNAL OUT", Output, "signal_output", VcaOutput, None),
 ];
 
+/// VCO 1's PWM IN, a switched jack at VR9's top whose normal is the PW divider. It isn't on the
+/// drawing, so it isn't in `JACKS`; only a build with `circuit::PwmIn::Reference20261123` has it, and
+/// a cable into it on any other build is refused (`validate_cables_for`).
+pub const PWM_IN: JackInfo = JackInfo {
+    jack: Jack::PwmIn,
+    name: "PWM IN",
+    direction: Direction::Input,
+    net: "vco1_pw_reference",
+    section: Some(Section::Vco1),
+    normal: Some("vco1_pw_normal"),
+};
+
 impl Jack {
     pub fn info(self) -> &'static JackInfo {
+        if self == Self::PwmIn {
+            return &PWM_IN;
+        }
         JACKS
             .iter()
             .find(|j| j.jack == self)
             .expect("complete jack inventory")
+    }
+    /// Whether `build` has this jack: every drawn jack is on every build; PWM IN only where the
+    /// build's `pwm_in` has it.
+    pub fn exists_on(self, build: Build) -> bool {
+        self != Self::PwmIn || build.pwm_in.jack()
     }
     pub fn designator(self) -> String {
         format!("{self:?}")
@@ -274,6 +297,19 @@ pub fn validate_cables(cables: &[Cable]) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// As `validate_cables`, and every plugged jack exists on `build` (PWM IN only on a build with it).
+pub fn validate_cables_for(cables: &[Cable], build: Build) -> Result<(), String> {
+    validate_cables(cables)?;
+    match cables
+        .iter()
+        .flat_map(|c| c.ends)
+        .find(|j| !j.exists_on(build))
+    {
+        Some(j) => Err(format!("{} is not on this build", j.info().name)),
+        None => Ok(()),
+    }
 }
 
 pub fn opened_normal(cables: &[Cable], section: Section, refdes: &str) -> bool {

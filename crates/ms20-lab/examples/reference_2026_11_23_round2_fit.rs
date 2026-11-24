@@ -151,6 +151,12 @@ fn execute() -> Result<(), String> {
         ("fit-pitch2", [b]) => fit_pitch2(&ng, &root, b),
         ("verify", [b, law]) => verify(&ng, &root, b, law),
         ("probe-pwm", [b]) => probe_pwm(&ng, &root, b),
+        ("probe-pwm-share", [b, f, v]) => {
+            let (bb, _) = build(b)?;
+            let high = r2::pwm_high_share(&ng, &root, bb, num(f)?, num(v)?)?;
+            print(&json!({"build": b, "fraction": num(f)?, "volts": num(v)?, "high": high}))
+        }
+        ("probe-pw-closing", [b]) => probe_pw_closing(&ng, &root, b),
         ("probe-limiter", [b, which, cutoff, peak, x03, x2]) => probe_limiter(
             &ng,
             &root,
@@ -673,6 +679,37 @@ fn probe_pwm(ng: &Ngspice, root: &Path, b: &str) -> Result<(), String> {
     print(&json!({"build": b, "rows": rows}))
 }
 
+/// The PW fraction where VCO 1's static pulse (the build's own normal, no cable) closes, by bisection
+/// to 0.0005 between 0.6 (a pulse) and 1 (none on a build whose normal reaches the saw's top).
+fn probe_pw_closing(ng: &Ngspice, root: &Path, b: &str) -> Result<(), String> {
+    let (bb, _) = build(b)?;
+    let has = |f: f64| -> Result<bool, String> {
+        let (an, start) = r1::pulse_analysis(130.0, 12.0);
+        match r1::pulse_duty(
+            &r1::run(ng, &r1::pulse_deck(bb, false, f, 1.0)?, &an, root)?,
+            false,
+            start,
+        ) {
+            Ok(_) => Ok(true),
+            Err(e) if e.starts_with("no pulse") || e == "too few pulse edges" => Ok(false),
+            Err(e) => Err(e),
+        }
+    };
+    let (mut lo, mut hi) = (0.6, 1.0);
+    if has(hi)? {
+        return print(&json!({"build": b, "closing_fraction": null, "pulse_at_1": true}));
+    }
+    while hi - lo > 0.0005 {
+        let mid = 0.5 * (lo + hi);
+        if has(mid)? {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    print(&json!({"build": b, "last_pulse": lo, "first_silent": hi}))
+}
+
 /// Every measured mark of one round-2 law on build `b`, the knob set by its dial mark through the
 /// build's taper, against the measurement: the evidence the report's tables give.
 fn verify(ng: &Ngspice, root: &Path, b: &str, law: &str) -> Result<(), String> {
@@ -767,6 +804,27 @@ fn verify(ng: &Ngspice, root: &Path, b: &str, law: &str) -> Result<(), String> {
                     true,
                 );
             }
+        }
+        "pwm" => {
+            // PWM IN's depth (points per volt) and its 0 V square at PW 2 to 10, then where the
+            // pulse closes at PW 6, 8 and 10 on each side (round2-oscillators.md, PWM IN law).
+            let mut out = Vec::new();
+            for (m, slope, span) in r2::PWM_SLOPE {
+                let (got, square) = r2::pwm_slope_at(ng, root, bb, m as f64, span)?;
+                eprintln!("{law} PW {m}: {got} points per volt against {slope}, {square} % at 0 V");
+                out.push(
+                    json!({"mark": m, "measured_slope": slope, "circuit_slope": got,
+                    "residual": got / slope - 1.0, "span_v": span, "high_at_0v": square}),
+                );
+            }
+            for (m, pos, neg) in r2::PWM_SILENT {
+                let p = r2::pwm_closing_at(ng, root, bb, m as f64, 6.0, 0.01)?;
+                let n = r2::pwm_closing_at(ng, root, bb, m as f64, -6.0, 0.01)?;
+                eprintln!("{law} PW {m}: closes at {p} and {n} V against {pos} and {neg}");
+                out.push(json!({"mark": m, "measured_closing_v": [pos, neg],
+                    "circuit_closing_v": [p, n]}));
+            }
+            return print(&json!({"law": law, "build": b, "rows": out}));
         }
         "pitch2" => {
             for m in (0..11).filter(|m| *m != 5) {

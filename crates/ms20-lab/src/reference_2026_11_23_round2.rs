@@ -603,33 +603,61 @@ pub fn oscillation(
 }
 
 // ---------------------------------------------------------------------------------------------
-// PWM IN (not on the drawing): a bench for the proposal only
+// PWM IN: VCO 1's jack at VR9's top (the K-2's; not on the drawing), the build report's part
+// "PWM IN"
+
+/// PWM IN's depth measured in round 2 (round2-oscillators.md, PWM IN law): (PW mark, the high
+/// share's slope in points per volt, the volts each side of 0 V its straight line was fitted over).
+pub const PWM_SLOPE: [(usize, f64, f64); 5] = [
+    (2, 3.19, 5.0),
+    (4, 7.79, 3.8),
+    (6, 11.88, 2.5),
+    (8, 16.31, 1.8),
+    (10, 19.87, 1.5),
+];
+/// The high share at 0 V on PWM IN, per cent: 50.4 to 50.6 at PW 2 to 10 (a square).
+pub const PWM_SQUARE: (f64, f64) = (50.4, 50.6);
+/// Where the pulse closes and VCO 1 falls silent, volts on PWM IN: (PW mark, positive, negative).
+/// At PW 2 and 4 it never does within ±5 V.
+#[allow(clippy::approx_constant)] // PW 8's +3.14 V is a measurement, not pi.
+pub const PWM_SILENT: [(usize, f64, f64); 3] =
+    [(6, 4.16, -4.15), (8, 3.14, -3.01), (10, 2.53, -2.48)];
 
 /// VCO 1's pulse at about MIDI 48 (`reference_2026_11_23::pulse_deck`) with PW at `fraction` and
-/// VR9's top driven at `volts` in place of the drawn normal (R10 and R11): what a PWM IN jack
-/// switching VR9's top would give, the jack fed from a low impedance. A bench, not a build.
+/// VR9's top driven at `volts` from a low impedance, as a cable into PWM IN drives it. On a build
+/// with the jack (`circuit::PwmIn`) the cable opens the jack's normal (`PwmIn.normal`), as `voice`
+/// opens a patched jack's normal; on a drawn build, which has no jack, the bench drives VR9's top
+/// in place of R10 and R11 (round 2's proposal bench).
 pub fn pwm_deck(build: Build, fraction: f64, volts: f64) -> Result<String, String> {
     let deck = r1::pulse_deck(build, false, fraction, 1.0)?;
+    let jack = build.pwm_in.jack();
+    let source = format!("v_bench_pwm_in vco1_pw_reference 0 {volts}\n");
     let mut out = String::new();
-    let (mut r10, mut r11) = (0, 0);
+    let (mut r10, mut r11, mut normal) = (0, 0, 0);
     for line in deck.lines() {
-        if line.ends_with(" $ R10") && line.contains("vco1_pw_reference") {
+        let drawn_divider = !jack && line.contains("vco1_pw_reference");
+        if jack && line.ends_with(" $ PwmIn.normal") {
+            normal += 1;
+            out.push_str(&source);
+        } else if drawn_divider && line.ends_with(" $ R10") {
             r10 += 1;
-            out.push_str(&format!("v_bench_pwm_in vco1_pw_reference 0 {volts}\n"));
-        } else if line.ends_with(" $ R11") && line.contains("vco1_pw_reference") {
+            out.push_str(&source);
+        } else if drawn_divider && line.ends_with(" $ R11") {
             r11 += 1;
         } else {
             out.push_str(line);
             out.push('\n');
         }
     }
-    if (r10, r11) != (1, 1) {
+    let expected = if jack { (0, 0, 1) } else { (1, 1, 0) };
+    if (r10, r11, normal) != expected {
         return Err("VCO 1's PW normal has changed".into());
     }
     Ok(out)
 }
 
-/// The high share of VCO 1's pulse, per cent, on `pwm_deck` (`None` without a pulse).
+/// The high share of VCO 1's pulse (the comparator high), per cent, on `pwm_deck` (`None` without
+/// a pulse). A positive voltage widens the high part, as on the hardware.
 pub fn pwm_high_share(
     ng: &Ngspice,
     root: &Path,
@@ -638,20 +666,64 @@ pub fn pwm_high_share(
     volts: f64,
 ) -> Result<Option<f64>, String> {
     let (an, start) = r1::pulse_analysis(130.0, 12.0);
-    match r1::pulse_duty(
+    match r1::pulse_high_share(
         &r1::run(ng, &pwm_deck(build, fraction, volts)?, &an, root)?,
         false,
         start,
     ) {
-        // `pulse_duty` gives the narrow share as a fraction; a positive top widens the high part.
-        Ok((_, narrow)) => Ok(Some(if volts >= 0.0 {
-            100.0 * (1.0 - narrow)
-        } else {
-            100.0 * narrow
-        })),
-        Err(e) if e.starts_with("no pulse") => Ok(None),
+        Ok((_, high)) => Ok(Some(100.0 * high)),
+        // At the pulse's closing it fires only now and then: fewer than three edges in twelve
+        // periods counts as closed, as the hardware's analysis calls it silent.
+        Err(e) if e.starts_with("no pulse") || e == "too few pulse edges" => Ok(None),
         Err(e) => Err(e),
     }
+}
+
+/// PWM IN at PW `mark` (through the build's PW taper), as round 2's analysis fitted it: the high
+/// share's least-squares slope over 0, ±`span` / 2 and ±`span` volts, points per volt, and the high
+/// share at 0 V, per cent. Errors where the pulse closes inside the span.
+pub fn pwm_slope_at(
+    ng: &Ngspice,
+    root: &Path,
+    build: Build,
+    mark: f64,
+    span: f64,
+) -> Result<(f64, f64), String> {
+    let f = dial(crate::patches::Control::PulseWidth, mark, build)?;
+    let mut points = Vec::new();
+    for v in [-span, -0.5 * span, 0.0, 0.5 * span, span] {
+        let high = pwm_high_share(ng, root, build, f, v)?
+            .ok_or(format!("PW {mark}: no pulse at {v} V"))?;
+        points.push((v, high));
+    }
+    let sxx: f64 = points.iter().map(|p| p.0 * p.0).sum();
+    let sxy: f64 = points.iter().map(|p| p.0 * p.1).sum();
+    Ok((sxy / sxx, points[2].1))
+}
+
+/// The volts on PWM IN at PW `mark` where the pulse closes, on the side of `limit`, by bisection to
+/// `tol` volts between 0 V (a pulse) and `limit` (none).
+pub fn pwm_closing_at(
+    ng: &Ngspice,
+    root: &Path,
+    build: Build,
+    mark: f64,
+    limit: f64,
+    tol: f64,
+) -> Result<f64, String> {
+    let f = dial(crate::patches::Control::PulseWidth, mark, build)?;
+    let (mut lo, mut hi) = (0.0, limit);
+    if pwm_high_share(ng, root, build, f, hi)?.is_some() {
+        return Err(format!("PW {mark}: a pulse still at {hi} V"));
+    }
+    while (hi - lo).abs() > tol {
+        let mid = 0.5 * (lo + hi);
+        match pwm_high_share(ng, root, build, f, mid)? {
+            Some(_) => lo = mid,
+            None => hi = mid,
+        }
+    }
+    Ok(0.5 * (lo + hi))
 }
 
 // ---------------------------------------------------------------------------------------------

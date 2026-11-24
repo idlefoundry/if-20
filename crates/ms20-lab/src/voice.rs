@@ -160,6 +160,7 @@ pub fn deck_with_cables(setup: &Setup, duration: f64, cables: &[Cable]) -> Resul
     for (rail, volts) in circuit::RAILS {
         writeln!(s, "v_rail_{rail} {rail} 0 {volts}").expect("write a string");
     }
+    patches::validate_cables_for(cables, setup.build)?;
     let selected = sections_for_panel(&setup.panel, cables)?;
     for &section in &selected {
         let mut parts = if section == Section::Keyboard && setup.key != 24 {

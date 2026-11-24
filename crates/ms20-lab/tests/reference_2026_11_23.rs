@@ -176,7 +176,8 @@ fn the_drawing_and_the_earlier_builds_are_unchanged() {
 
 /// `REFERENCE_2026_11_23`'s netlist differs from `REFERENCE_2026_11_06`'s in its recorded parts only:
 /// the build's R181, PINK's C2 and VCO 2's R69, and the owner's answers (the report's part "Owner's
-/// answers"): R169, the seven EG time tracks, C6 and R55, with the whole VCA section the KLM-307's.
+/// answers"): R169, the seven EG time tracks, C6 and R55, with the whole VCA section the KLM-307's;
+/// and VCO 1's PWM IN (the part "PWM IN"): R10 at 402 kΩ, R11 on the jack's normal and the normal.
 /// The EG time pots stand at full travel here, so their tracks show. A taper never changes a netlist.
 #[test]
 fn the_new_build_changes_only_its_recorded_parts() {
@@ -223,6 +224,10 @@ fn the_new_build_changes_only_its_recorded_parts() {
         ("VR31.RELEASE", "1.4e6"),
         ("C6", "2.7e-7"),
         ("R55", "3.6e4"),
+        // VCO 1's PWM IN (the build report's part "PWM IN"): R10 402 kΩ onto the jack's normal.
+        ("R10", "4.02e5"),
+        ("R11", "vco1_pw_normal"),
+        ("PwmIn.normal", "vco1_pw_reference"),
     ];
     assert_eq!(changed.len(), want.len(), "{changed:#?}");
     for (tag, value) in want {

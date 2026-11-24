@@ -702,6 +702,11 @@ pub fn pulse_analysis(hz: f64, cycles: f64) -> (String, f64) {
 /// (frequency, narrow share): the comparator's output against the midpoint of its swing, the
 /// share of each period on the narrow side, as the ideal pulse the analysis fits to the harmonics.
 pub fn pulse_duty(plot: &Plot, two: bool, start: f64) -> Result<(f64, f64), String> {
+    let (hz, high) = pulse_high_share(plot, two, start)?;
+    Ok((hz, high.min(1.0 - high)))
+}
+/// (frequency, high share): as `pulse_duty`, the share of each period the comparator is high.
+pub fn pulse_high_share(plot: &Plot, two: bool, start: f64) -> Result<(f64, f64), String> {
     let t = real(plot, "time")?;
     let y = real(
         plot,
@@ -735,7 +740,7 @@ pub fn pulse_duty(plot: &Plot, two: bool, start: f64) -> Result<(f64, f64), Stri
         }
     }
     let high = highs.iter().sum::<f64>() / highs.len() as f64 / period;
-    Ok((1.0 / period, high.min(1.0 - high)))
+    Ok((1.0 / period, high))
 }
 
 // ---------------------------------------------------------------------------------------------

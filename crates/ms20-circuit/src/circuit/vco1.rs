@@ -9,6 +9,15 @@ pub fn parts(panel: &Panel, trims: &Trims) -> Vec<Part> {
 }
 /// As `parts`, with PW's taper as `tapers` gives it.
 pub fn parts_tapered(panel: &Panel, trims: &Trims, tapers: super::Tapers) -> Vec<Part> {
+    parts_built(panel, trims, tapers, super::PwmIn::Drawing)
+}
+/// As `parts_tapered`, with VCO 1's PWM IN jack as `pwm_in` gives it (none on the drawing).
+pub fn parts_built(
+    panel: &Panel,
+    trims: &Trims,
+    tapers: super::Tapers,
+    pwm_in: super::PwmIn,
+) -> Vec<Part> {
     let mut p = Parts::new(Section::Vco1);
     p.block("range ladder and current converter");
     p.r("R25", 100000.0, "@vco1_cv", "ladder1");
@@ -100,8 +109,18 @@ pub fn parts_tapered(panel: &Panel, trims: &Trims, tapers: super::Tapers) -> Vec
     p.note("10 uF, 16 V; positive terminal first, as drawn.");
     p.r("R13", 10000.0, "saw", "0");
     p.block("pulse comparator and diode triangle shaper");
-    p.r("R10", 300000.0, "@vp", "pw_reference");
-    p.r("R11", 100000.0, "pw_reference", "0");
+    if pwm_in.jack() {
+        // Not on the drawing: the K-2 MK II's PWM IN, a switched jack at VR9's top. Unpatched, its
+        // normal joins the divider to VR9; a cable opens it and drives VR9's top instead.
+        p.r("R10", pwm_in.r10_ohms(), "@vp", "pw_normal");
+        p.note("Not the drawing's 300 kohm: E96, so the PWM IN normal sits near 2.75 V with VR9's load (hardware reference 2026-11-23).");
+        p.r("R11", 100000.0, "pw_normal", "0");
+        p.link("PwmIn.normal", "pw_normal", "pw_reference");
+        p.note("Not on the drawing: the K-2 MK II's PWM IN switched normal at VR9's top; 0.1 ohm contact under D16/T12.");
+    } else {
+        p.r("R10", 300000.0, "@vp", "pw_reference");
+        p.r("R11", 100000.0, "pw_reference", "0");
+    }
     p.pot(
         "VR9",
         1000000.0,
