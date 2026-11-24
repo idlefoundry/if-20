@@ -554,7 +554,7 @@ fn fit_peak(ng: &Ngspice, root: &Path, b: &str, which: &str, cutoff: f64) -> Res
         .map(|g| (g.0, g.1))
         .collect();
     let mut marks = Vec::new();
-    let mut fractions = vec![0.0; 11];
+    let mut fractions = [0.0; 11];
     for (m, target) in table.iter().enumerate() {
         if m == 0 {
             // PEAK 0 is the track's end.
