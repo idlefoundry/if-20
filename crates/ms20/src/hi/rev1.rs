@@ -24,19 +24,39 @@
 
 use super::lin::{Lin, Reduced};
 use crate::adapt;
+use crate::calibration::{self, Calibration};
+use ms20_circuit::Panel;
+use ms20_circuit::circuit::{self, Filters, Vca};
 use ms20_circuit::devices as md;
 use ms20_circuit::part::{Kind, Part, Section};
-use ms20_circuit::{Panel, Trims, circuit};
 use plugin_kit_circuit::dc::{Init, operating_point_with};
 use plugin_kit_circuit::dev::{self, BjtP, Depletion, OpIn};
 use plugin_kit_circuit::la::{Lu, Mat};
 use plugin_kit_circuit::net::Net;
 use std::collections::HashMap;
 
-/// The circuit this model builds: the hardware reference's calibration (D87), FILTER TYPE REV 1
-/// and the early VCA, the brief's default.
-pub const BUILD: circuit::Build = circuit::Build::REFERENCE_2026_11_06;
-pub const TRIMS: Trims = Trims::REFERENCE_2026_11_06;
+/// The sections the model is built from.
+const SECTIONS: [Section; 3] = [Section::HighPass, Section::LowPass, Section::VcaOutput];
+
+/// The circuit is a parameter ([`Calibration`]: a build and its trims, every part, trim and law
+/// read from `ms20-circuit`); the constructors without one build [`calibration::DEFAULT`]. The
+/// model needs FILTER TYPE REV 1 (`Filters::Korg35`); its VCA block models the early Q19 stage, and
+/// on a build with the KLM-307's VCA (`Vca::Klm307`, which has no HI model yet) the path ends at
+/// LP OUT, loaded by that VCA's input ([`vca_input`]), and SIGNAL OUT is not modelled.
+fn check_calibration(cal: &Calibration) -> Result<(), String> {
+    if cal.build.filters != Filters::Korg35 {
+        return Err(
+            "the REV 1 HI model needs FILTER TYPE REV 1 (Filters::Korg35); REV 2 has no HI model"
+                .into(),
+        );
+    }
+    Ok(())
+}
+
+/// Whether the build's VCA has an HI model here (the early Q19 stage).
+pub fn models_vca(cal: &Calibration) -> bool {
+    cal.build.vca == Vca::Early
+}
 
 /// Newton's tolerance on the controls, V: an update this small leaves an error of about its
 /// square over twice the junctions' thermal voltage (about 2e-9 V), taken to first order in
@@ -1326,6 +1346,8 @@ fn back<const P: usize>(lu: &[[f64; P]; P], piv: &[usize; P], b: &mut [f64; P]) 
 /// The parts of the three sections, each taken by its reference once per block.
 struct Parts<'a> {
     all: &'a [Part],
+    /// The build's VCA, whose input loads LP OUT ([`vca_input`]).
+    vca: Vca,
 }
 
 impl<'a> Parts<'a> {
@@ -1606,6 +1628,8 @@ struct Korg35 {
     linear: &'static [&'static str],
     /// Parts of other sections the block's nodes see: (section, reference).
     borrowed: &'static [(Section, &'static str)],
+    /// Whether the block's output carries the VCA's input as its load ([`vca_input`]: LP OUT).
+    vca_load: bool,
     inputs: [&'static str; 3],
     out: &'static str,
 }
@@ -1620,6 +1644,7 @@ const HP: Korg35 = Korg35 {
         "C14", "R92", "VR19", "R108", "R109",
     ],
     borrowed: &[],
+    vca_load: false,
     inputs: ["mixed", "hp_fc", "filter_negative"],
     out: "hp_out",
 };
@@ -1632,15 +1657,22 @@ const LP: Korg35 = Korg35 {
         "R115", "R112", "C28", "C29", "R111", "R113", "C30", "R117", "C31", "R116", "C32", "R127",
         "VR22",
     ],
-    borrowed: &[
-        (Section::HighPass, "R108"),
-        (Section::HighPass, "R109"),
-        (Section::VcaOutput, "R123"),
-        (Section::VcaOutput, "R121"),
-    ],
+    borrowed: &[(Section::HighPass, "R108"), (Section::HighPass, "R109")],
+    vca_load: true,
     inputs: ["hp_out", "lp_fc", "filter_negative"],
     out: "lp_out",
 };
+
+/// The VCA's input divider, which loads LP OUT, by the build's VCA: the early stage's R123 and R121
+/// to Q19's collector, or the KLM-307's R38 and R39 to Q3's (3.52 kΩ, against 6.42 kΩ). The
+/// low-pass block takes it as a linear load; the collector's current it leaves out, as the early
+/// VCA's model always has (the VCA block is solved after the low-pass).
+pub fn vca_input(vca: Vca) -> [&'static str; 2] {
+    match vca {
+        Vca::Early => ["R123", "R121"],
+        Vca::Klm307 => ["R38", "R39"],
+    }
+}
 
 /// The parts each filter's control sum (IC12) is built from, and the shared rail's.
 pub const HP_CONTROL: [&str; 13] = [
@@ -1753,6 +1785,11 @@ fn korg35_lin(
     }
     for &(section, name) in k.borrowed {
         linear(&mut l, parts.get(section, name)?)?;
+    }
+    if k.vca_load {
+        for name in vca_input(parts.vca) {
+            linear(&mut l, parts.get(Section::VcaOutput, name)?)?;
+        }
     }
     linear(&mut l, parts.get(k.section, k.amp)?)?;
     let ic = |r: &str| format!("{}.{r}", k.ic);
@@ -1950,8 +1987,10 @@ pub struct Rev1 {
     hpd: Korg35Devices,
     pub lp: Korg35Block,
     lpd: Korg35Devices,
-    pub vca: VcaBlock,
-    vcad: VcaDevices,
+    /// The VCA block, where the build's VCA has an HI model ([`models_vca`]).
+    pub vca: Option<VcaStage>,
+    /// The circuit modelled.
+    cal: Calibration,
     fc_hp: [f64; 3],
     fc_lp: [f64; 3],
     controls: Controls,
@@ -1969,12 +2008,13 @@ pub struct Rev1 {
     c: [f64; 3],
     warp: bool,
     options: Options,
-    lins: [Lin; 3],
+    /// The filters' networks (the VCA's is its stage's).
+    lins: [Lin; 2],
     /// The last step's inputs to each block.
     pub inputs: ([f64; 4], [f64; 4], [f64; 3]),
-    /// Each block's reduced equations at the rate it runs at, and the second rate it can
-    /// change to ([`Rev1::switch_rate`]) with its own.
-    reduced: [Reduced; 3],
+    /// Each filter's reduced equations at the rate it runs at (the VCA's are its stage's), and
+    /// the second rate it can change to ([`Rev1::switch_rate`]) with its own.
+    reduced: [Reduced; 2],
     alt: Option<Box<RateSet>>,
     c25: f64,
     /// Each filter's least damped pair against its control voltage, where a second rate is
@@ -1982,14 +2022,25 @@ pub struct Rev1 {
     table: Option<Box<PairTable>>,
 }
 
+/// The VCA block (the early Q19 stage), with its devices, reduced equations and network.
+#[derive(Debug, Clone)]
+pub struct VcaStage {
+    pub block: VcaBlock,
+    d: VcaDevices,
+    reduced: Reduced,
+    lin: Lin,
+}
+
 /// What a rate holds beyond the blocks' states: each block's reduced equations, companion
 /// factor and network, and the rail's factor a step.
 #[derive(Debug, Clone)]
 struct RateSet {
     rate: f64,
-    reduced: [Reduced; 3],
+    reduced: [Reduced; 2],
     c: [f64; 3],
-    lins: [Lin; 3],
+    lins: [Lin; 2],
+    /// The VCA's, where the build has its HI model.
+    vca: Option<(Reduced, Lin)>,
     keep: f64,
 }
 
@@ -2045,7 +2096,7 @@ impl Rev1 {
     }
 
     /// The path at `rate` Hz (its own step: the host's rate times the oversampling), at
-    /// `panel` and `controls`, from the circuit's operating point.
+    /// `panel` and `controls`, from the circuit's operating point, on [`calibration::DEFAULT`].
     pub fn new(rate: f64, panel: &Panel, controls: Controls) -> Result<Rev1, String> {
         Rev1::with(rate, panel, controls, true, 0.0)
     }
@@ -2058,7 +2109,16 @@ impl Rev1 {
         input: f64,
         options: Options,
     ) -> Result<Rev1, String> {
-        Rev1::build(rate, None, panel, controls, true, input, options)
+        Rev1::on(
+            calibration::DEFAULT,
+            rate,
+            None,
+            panel,
+            controls,
+            true,
+            input,
+            options,
+        )
     }
 
     /// As [`Rev1::with_options`], with a second rate `alt` built beside `rate` for
@@ -2071,7 +2131,16 @@ impl Rev1 {
         input: f64,
         options: Options,
     ) -> Result<Rev1, String> {
-        Rev1::build(rate, Some(alt), panel, controls, true, input, options)
+        Rev1::on(
+            calibration::DEFAULT,
+            rate,
+            Some(alt),
+            panel,
+            controls,
+            true,
+            input,
+            options,
+        )
     }
 
     /// As [`Rev1::new`], each filter prewarped ([`prewarp`]) when `warp`, at rest with `input`
@@ -2084,11 +2153,25 @@ impl Rev1 {
         warp: bool,
         input: f64,
     ) -> Result<Rev1, String> {
-        Rev1::build(rate, None, panel, controls, warp, input, Options::DEFAULT)
+        Rev1::on(
+            calibration::DEFAULT,
+            rate,
+            None,
+            panel,
+            controls,
+            warp,
+            input,
+            Options::DEFAULT,
+        )
     }
 
+    /// The model of the circuit `cal` (its build and trims) at `rate` Hz, with a second rate
+    /// `alt` where one is asked for ([`Rev1::with_rates`]), each filter prewarped when `warp`,
+    /// at rest with `input` held at the high-pass's input. Every other constructor is this one on
+    /// [`calibration::DEFAULT`].
     #[allow(clippy::too_many_arguments)]
-    fn build(
+    pub fn on(
+        cal: Calibration,
         rate: f64,
         alt: Option<f64>,
         panel: &Panel,
@@ -2101,15 +2184,17 @@ impl Rev1 {
             return Err("the filters' rate must be finite, 8 kHz to 1 MHz".into());
         }
         check(&controls)?;
-        let typed = circuit::parts_with(
-            &[Section::HighPass, Section::LowPass, Section::VcaOutput],
-            panel,
-            &TRIMS,
-            BUILD,
-        )?;
-        let parts = Parts { all: &typed };
+        check_calibration(&cal)?;
+        let typed = cal.parts(&SECTIONS, panel)?;
+        let parts = Parts {
+            all: &typed,
+            vca: cal.build.vca,
+        };
         if !input.is_finite() {
             return Err("the filters' input must be finite".into());
+        }
+        if !models_vca(&cal) && options.disc == Disc::Exponential {
+            return Err("the exponential blocks need the early VCA's HI model".into());
         }
         let point = Point::new(&typed, controls, input)?;
         let b = Built::new(&parts, &point, rate, warp, options)?;
@@ -2141,7 +2226,7 @@ impl Rev1 {
             lp: b.lp,
             lpd: b.lpd,
             vca: b.vca,
-            vcad: b.vcad,
+            cal,
             fc_hp: fc(&parts, Section::HighPass, &HP_CONTROL)?,
             fc_lp: fc(&parts, Section::LowPass, &LP_CONTROL)?,
             controls,
@@ -2163,10 +2248,21 @@ impl Rev1 {
             c25,
         };
         if f.alt.is_some() {
-            f.table = Some(Box::new(pair_table(&typed, &f.fc_hp, &f.fc_lp, controls)?));
+            f.table = Some(Box::new(pair_table(
+                &typed,
+                cal.build.vca,
+                &f.fc_hp,
+                &f.fc_lp,
+                controls,
+            )?));
         }
         f.set_controls(controls)?;
         Ok(f)
+    }
+
+    /// The circuit modelled.
+    pub fn calibration(&self) -> Calibration {
+        self.cal
     }
 
     /// Changes to the second rate built beside this one ([`Rev1::with_rates`]), carrying the
@@ -2186,13 +2282,17 @@ impl Rev1 {
         std::mem::swap(&mut self.keep, &mut alt.keep);
         self.hp.retarget(&self.reduced[0]);
         self.lp.retarget(&self.reduced[1]);
-        self.vca.retarget(&self.reduced[2]);
         self.hp.rescale(ratio);
         self.lp.rescale(ratio);
-        self.vca.rescale(ratio);
         self.hpd.recompanion(self.c[0]);
         self.lpd.recompanion(self.c[1]);
-        self.vcad.recompanion(self.c[2]);
+        if let (Some(v), Some((r, l))) = (&mut self.vca, &mut alt.vca) {
+            std::mem::swap(&mut v.reduced, r);
+            std::mem::swap(&mut v.lin, l);
+            v.block.retarget(&v.reduced);
+            v.block.rescale(ratio);
+            v.d.recompanion(self.c[2]);
+        }
         self.alt = Some(alt);
         Ok(())
     }
@@ -2218,21 +2318,23 @@ impl Rev1 {
         if self.exp.is_some() {
             return Err("the exponential blocks are not yet rebuilt in place".into());
         }
-        let typed = circuit::parts_with(
-            &[Section::HighPass, Section::LowPass, Section::VcaOutput],
-            panel,
-            &TRIMS,
-            BUILD,
-        )?;
-        let parts = Parts { all: &typed };
+        let typed = self.cal.parts(&SECTIONS, panel)?;
+        let parts = Parts {
+            all: &typed,
+            vca: self.cal.build.vca,
+        };
         let point = Point::new(&typed, self.controls, 0.0)?;
         let b = Built::new(&parts, &point, self.rate, self.warp, self.options)?;
         self.hp.retarget(&b.reduced[0]);
         self.lp.retarget(&b.reduced[1]);
-        self.vca.retarget(&b.reduced[2]);
         self.hpd.recompanion(b.c[0]);
         self.lpd.recompanion(b.c[1]);
-        self.vcad.recompanion(b.c[2]);
+        if let (Some(v), Some(n)) = (&mut self.vca, b.vca) {
+            v.block.retarget(&n.reduced);
+            v.d.recompanion(b.c[2]);
+            v.reduced = n.reduced;
+            v.lin = n.lin;
+        }
         self.c = b.c;
         self.fc_hp = fc(&parts, Section::HighPass, &HP_CONTROL)?;
         self.fc_lp = fc(&parts, Section::LowPass, &LP_CONTROL)?;
@@ -2244,6 +2346,7 @@ impl Rev1 {
             self.alt = Some(Box::new(set));
             self.table = Some(Box::new(pair_table(
                 &typed,
+                self.cal.build.vca,
                 &self.fc_hp,
                 &self.fc_lp,
                 self.controls,
@@ -2275,17 +2378,19 @@ impl Rev1 {
                 .map(|(a, b)| a.hypot(*b))
                 .fold(0.0f64, f64::max)
         };
-        if let Some(e) = &self.exp {
+        if let (Some(e), Some(v)) = (&self.exp, &mut self.vca) {
             return [
                 rad(&e.hp.linearised(&mut self.hpd, 0, c[0]).0),
                 rad(&e.lp.linearised(&mut self.lpd, 0, c[1]).0),
-                rad(&e.vca.linearised(&mut self.vcad, 0, c[2]).0),
+                rad(&e.vca.linearised(&mut v.d, 0, c[2]).0),
             ];
         }
         [
             rad(&self.hp.linearised(&mut self.hpd, 1, 0, c[0]).0),
             rad(&self.lp.linearised(&mut self.lpd, 1, 0, c[1]).0),
-            rad(&self.vca.linearised(&mut self.vcad, 1, 0, c[2]).0),
+            self.vca.as_mut().map_or(f64::NAN, |v| {
+                rad(&v.block.linearised(&mut v.d, 1, 0, c[2]).0)
+            }),
         ]
     }
 
@@ -2308,28 +2413,34 @@ impl Rev1 {
         }
         self.hp.tol = tol;
         self.lp.tol = tol;
-        self.vca.tol = tol;
+        if let Some(v) = &mut self.vca {
+            v.block.tol = tol;
+        }
     }
 
     /// The small-signal response at `hz` from the high-pass's input to
     /// `[hp_out, lp_out, signal_output]`, as (re, im): the model's own discrete-time
-    /// linearisation about its last step (the trapezoidal rule's warping included).
+    /// linearisation about its last step (the trapezoidal rule's warping included). SIGNAL OUT is
+    /// NaN where the build's VCA has no HI model.
     pub fn small_signal(&mut self, hz: f64) -> [(f64, f64); 3] {
         let c = self.c;
         let w = std::f64::consts::TAU * hz / self.rate;
-        if let Some(e) = &self.exp {
+        if let (Some(e), Some(vs)) = (&self.exp, &mut self.vca) {
             let h = response(&e.hp.linearised(&mut self.hpd, 0, c[0]), w);
             let l = response(&e.lp.linearised(&mut self.lpd, 0, c[1]), w);
-            let v = response(&e.vca.linearised(&mut self.vcad, 0, c[2]), w);
+            let v = response(&e.vca.linearised(&mut vs.d, 0, c[2]), w);
             let mul = |a: (f64, f64), b: (f64, f64)| (a.0 * b.0 - a.1 * b.1, a.0 * b.1 + a.1 * b.0);
             let hl = mul(h, l);
             return [h, hl, mul(hl, v)];
         }
         let h = response(&self.hp.linearised(&mut self.hpd, 1, 0, c[0]), w);
         let l = response(&self.lp.linearised(&mut self.lpd, 1, 0, c[1]), w);
-        let v = response(&self.vca.linearised(&mut self.vcad, 1, 0, c[2]), w);
         let mul = |a: (f64, f64), b: (f64, f64)| (a.0 * b.0 - a.1 * b.1, a.0 * b.1 + a.1 * b.0);
         let hl = mul(h, l);
+        let Some(vs) = &mut self.vca else {
+            return [h, hl, (f64::NAN, f64::NAN)];
+        };
+        let v = response(&vs.block.linearised(&mut vs.d, 1, 0, c[2]), w);
         [h, hl, mul(hl, v)]
     }
 
@@ -2343,15 +2454,17 @@ impl Rev1 {
     }
 
     /// One step with `mixed` at the high-pass's input: `[hp_out, lp_out, signal_output]`.
+    /// SIGNAL OUT is NaN where the build's VCA has no HI model ([`models_vca`]): the path then
+    /// ends at LP OUT, and [`Path`] refuses to read SIGNAL OUT.
     #[inline]
     pub fn step(&mut self, mixed: f64) -> [f64; 3] {
-        if let Some(e) = &mut self.exp {
+        if let (Some(e), Some(vs)) = (&mut self.exp, &mut self.vca) {
             let uh = [1.0, mixed, self.fc[0], self.fneg];
             let h = e.hp.step(&mut self.hpd, &uh, &mut self.counters[0]);
             let ul = [1.0, h[0], self.fc[1], self.fneg];
             let l = e.lp.step(&mut self.lpd, &ul, &mut self.counters[1]);
             let uv = [1.0, l[0], self.controls.eg2_vca];
-            let v = e.vca.step(&mut self.vcad, &uv, &mut self.counters[2]);
+            let v = e.vca.step(&mut vs.d, &uv, &mut self.counters[2]);
             let target = self.vn + self.r110 * (h[1] + l[1]);
             self.fneg = target + (self.fneg - target) * self.keep;
             return [h[0], l[0], v[0]];
@@ -2361,18 +2474,25 @@ impl Rev1 {
         let ul = [1.0, h[0], self.fc[1], self.fneg];
         let l = self.lp.step(&mut self.lpd, &ul, &mut self.counters[1]);
         let uv = [1.0, l[0], self.controls.eg2_vca];
-        let v = self.vca.step(&mut self.vcad, &uv, &mut self.counters[2]);
+        let v = match &mut self.vca {
+            Some(vs) => vs.block.step(&mut vs.d, &uv, &mut self.counters[2])[0],
+            None => f64::NAN,
+        };
         // C25 from ground to the rail, R110 from vn: the rail a step behind the filters' pull.
         let target = self.vn + self.r110 * (h[1] + l[1]);
         self.fneg = target + (self.fneg - target) * self.keep;
         self.inputs = (uh, ul, uv);
-        [h[0], l[0], v[0]]
+        [h[0], l[0], v]
     }
 
     /// Every node of a block (0 high-pass, 1 low-pass, 2 VCA) at the last step, by name.
     pub fn nodes(&self, block: usize) -> Result<Vec<(String, f64)>, String> {
-        let c = self.c[block];
-        let l = &self.lins[block];
+        let c = *self.c.get(block).ok_or("blocks are 0, 1 and 2")?;
+        let vca = self.vca.as_ref();
+        let l = match block {
+            0 | 1 => &self.lins[block],
+            _ => &vca.ok_or("this build's VCA has no HI model")?.lin,
+        };
         if let Some(e) = &self.exp {
             let v = match block {
                 0 => e.hp.nodes(),
@@ -2381,10 +2501,11 @@ impl Rev1 {
             };
             return Ok(l.names.iter().cloned().zip(v).collect());
         }
-        let v = match block {
-            0 => l.solve_nodes(c, &self.hp.h_prev, &self.inputs.0, &self.hp.y)?,
-            1 => l.solve_nodes(c, &self.lp.h_prev, &self.inputs.1, &self.lp.y)?,
-            _ => l.solve_nodes(c, &self.vca.h_prev, &self.inputs.2, &self.vca.y)?,
+        let v = match (block, vca) {
+            (0, _) => l.solve_nodes(c, &self.hp.h_prev, &self.inputs.0, &self.hp.y)?,
+            (1, _) => l.solve_nodes(c, &self.lp.h_prev, &self.inputs.1, &self.lp.y)?,
+            (_, Some(v)) => l.solve_nodes(c, &v.block.h_prev, &self.inputs.2, &v.block.y)?,
+            (_, None) => return Err("this build's VCA has no HI model".into()),
         };
         Ok(l.names.iter().cloned().zip(v).collect())
     }
@@ -2423,11 +2544,10 @@ struct Built {
     hpd: Korg35Devices,
     lp: Korg35Block,
     lpd: Korg35Devices,
-    vca: VcaBlock,
-    vcad: VcaDevices,
-    reduced: [Reduced; 3],
+    vca: Option<VcaStage>,
+    reduced: [Reduced; 2],
     c: [f64; 3],
-    lins: [Lin; 3],
+    lins: [Lin; 2],
 }
 
 impl Built {
@@ -2457,18 +2577,38 @@ impl Built {
             o.current_guess,
             o.current_limit,
         )?;
-        let (vl, mut vcad) = vca_lin(parts, c0)?;
         let mut hr = hl.reduce(c0).map_err(|e| format!("high-pass: {e}"))?;
         let mut lr = ll.reduce(c0).map_err(|e| format!("low-pass: {e}"))?;
-        let vr = vl.reduce(c0).map_err(|e| format!("VCA: {e}"))?;
         let mut hp = Korg35Block::new(&hr).with(o);
         let mut lp = Korg35Block::new(&lr).with(o);
-        let mut vca = VcaBlock::new(&vr).with(o);
         start(&mut hp, &mut hpd, &hl, &hr, point)?;
         start(&mut lp, &mut lpd, &ll, &lr, point)?;
-        start(&mut vca, &mut vcad, &vl, &vr, point)?;
+        // The VCA block only where the build's VCA is the early stage, which it models.
+        let mut vca = if parts.vca == Vca::Early {
+            let (vl, mut vcad) = vca_lin(parts, c0)?;
+            let vr = vl.reduce(c0).map_err(|e| format!("VCA: {e}"))?;
+            let mut vb = VcaBlock::new(&vr).with(o);
+            start(&mut vb, &mut vcad, &vl, &vr, point)?;
+            Some(VcaStage {
+                block: vb,
+                d: vcad,
+                reduced: vr,
+                lin: vl,
+            })
+        } else {
+            None
+        };
         let mut c = [c0; 3];
         let exp = if o.disc == Disc::Exponential {
+            let Some(VcaStage {
+                block: vca,
+                d: vcad,
+                lin: vl,
+                ..
+            }) = vca.as_mut()
+            else {
+                return Err("the exponential blocks need the early VCA's HI model".into());
+            };
             let h = 1.0 / rate;
             fn at_rest<const P: usize, D: Devices<P>>(d: &mut D, p: &[f64; P]) -> [f64; P] {
                 let (mut y, mut f) = ([0.0; P], [[0.0; P]; P]);
@@ -2507,10 +2647,10 @@ impl Built {
                 )
                 .map_err(|e| format!("low-pass: {e}"))?,
                 vca: super::exp::ExpBlock::new(
-                    &vl,
+                    vl,
                     &vcad.linear(&vca.p1),
                     c0,
-                    at_rest(&mut vcad, &vca.p1),
+                    at_rest(vcad, &vca.p1),
                     vca.p1,
                     h,
                     o,
@@ -2556,10 +2696,9 @@ impl Built {
             lp,
             lpd,
             vca,
-            vcad,
-            reduced: [hr, lr, vr],
+            reduced: [hr, lr],
             c,
-            lins: [hl, ll, vl],
+            lins: [hl, ll],
         })
     }
 }
@@ -2578,6 +2717,7 @@ fn rate_set(
         reduced: b.reduced,
         c: b.c,
         lins: b.lins,
+        vca: b.vca.map(|v| (v.reduced, v.lin)),
         keep: libm::exp(-1.0 / (rate * rc)),
     })
 }
@@ -2587,11 +2727,12 @@ const PAIR_ROWS: usize = 25;
 
 fn pair_table(
     typed: &[Part],
+    vca: Vca,
     fc_hp: &[f64; 3],
     fc_lp: &[f64; 3],
     controls: Controls,
 ) -> Result<PairTable, String> {
-    let parts = Parts { all: typed };
+    let parts = Parts { all: typed, vca };
     let mut rows: [Vec<(f64, f64)>; 2] = [Vec::new(), Vec::new()];
     for (k, f) in [fc_hp, fc_lp].into_iter().enumerate() {
         // The control voltage's range: EG2 0 to 10 V, the other modulation -10 to 10 V.
@@ -2631,14 +2772,22 @@ fn pair_table(
 /// It is the resonance below PEAK's oscillation and the oscillation's pair above it. `None`
 /// where a filter has no complex pair. Not for the audio thread.
 pub fn pairs(panel: &Panel, controls: Controls) -> Result<[Option<f64>; 2], String> {
+    pairs_on(calibration::DEFAULT, panel, controls)
+}
+
+/// As [`pairs`], on the circuit `cal`.
+pub fn pairs_on(
+    cal: Calibration,
+    panel: &Panel,
+    controls: Controls,
+) -> Result<[Option<f64>; 2], String> {
     check(&controls)?;
-    let typed = circuit::parts_with(
-        &[Section::HighPass, Section::LowPass, Section::VcaOutput],
-        panel,
-        &TRIMS,
-        BUILD,
-    )?;
-    let parts = Parts { all: &typed };
+    check_calibration(&cal)?;
+    let typed = cal.parts(&SECTIONS, panel)?;
+    let parts = Parts {
+        all: &typed,
+        vca: cal.build.vca,
+    };
     let point = Point::new(&typed, controls, 0.0)?;
     pairs_at(&parts, &point)
 }
@@ -2865,6 +3014,8 @@ struct Switch {
     hold_steps: usize,
     switches: u64,
     forced: Option<bool>,
+    /// The model's output read ([`Read::index`]).
+    read: usize,
 }
 
 impl Switch {
@@ -2880,7 +3031,7 @@ impl Switch {
         self.hold = self.hold.saturating_sub(1);
         if self.four {
             let (a, b) = self.up.push(x);
-            let ya = m.step(a)[2];
+            let ya = m.step(a)[self.read];
             self.yout[self.at] = ya;
             let o = self.down.push(self.pending, ya);
             let out = if self.settle > 0 {
@@ -2894,11 +3045,11 @@ impl Switch {
                 self.hold = self.hold_steps;
                 self.switches += 1;
             } else {
-                self.pending = m.step(b)[2];
+                self.pending = m.step(b)[self.read];
             }
             out
         } else {
-            let y = m.step(Switch::back(&self.xin, self.at, self.d))[2];
+            let y = m.step(Switch::back(&self.xin, self.at, self.d))[self.read];
             self.yout[self.at] = y;
             let out = Switch::back(&self.yout, self.at, self.d);
             if self.want_four && self.hold == 0 && m.switch_rate().is_ok() {
@@ -2909,7 +3060,7 @@ impl Switch {
                     self.up.load(Switch::back(&self.xin, self.at, j));
                 }
                 let (_, b) = self.up.push(x);
-                self.pending = m.step(b)[2];
+                self.pending = m.step(b)[self.read];
                 self.settle = 2 * self.d + 1;
                 self.four = true;
                 self.hold = self.hold_steps;
@@ -2932,6 +3083,37 @@ pub struct Path {
     factor: usize,
     buf: [f64; 8],
     switch: Option<Box<Switch>>,
+    /// The model's output read ([`Read::index`]).
+    read: usize,
+}
+
+/// The output a [`Path`] reads.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Read {
+    /// SIGNAL OUT, through the VCA: the voice's output, where the build's VCA has an HI model.
+    #[default]
+    SignalOut,
+    /// LP OUT, the low-pass's output loaded by the build's VCA input ([`vca_input`]): what a
+    /// build without an HI model of its VCA renders (`Vca::Klm307`).
+    LpOut,
+}
+
+impl Read {
+    /// Its index in [`Rev1::step`]'s outputs.
+    pub const fn index(self) -> usize {
+        match self {
+            Read::SignalOut => 2,
+            Read::LpOut => 1,
+        }
+    }
+}
+
+/// A [`Path`]'s rate: HI's, which changes between twice and four times the host's as its settings
+/// ask, or a fixed factor (2, 4 or 8).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Rate {
+    Hi,
+    Fixed(usize),
 }
 
 impl Path {
@@ -2943,6 +3125,42 @@ impl Path {
         controls: Controls,
     ) -> Result<Path, String> {
         Path::with_options(host, factor, panel, controls, Options::DEFAULT)
+    }
+
+    /// The path on the circuit `cal`, reading `read`, at `rate`; every other constructor is this
+    /// one on [`calibration::DEFAULT`] reading SIGNAL OUT. SIGNAL OUT is refused where the build's
+    /// VCA has no HI model ([`models_vca`]).
+    #[allow(clippy::too_many_arguments)]
+    pub fn on(
+        cal: Calibration,
+        read: Read,
+        host: f64,
+        rate: Rate,
+        panel: &Panel,
+        controls: Controls,
+        options: Options,
+    ) -> Result<Path, String> {
+        if read == Read::SignalOut && !models_vca(&cal) {
+            return Err(
+                "this build's VCA (the KLM-307's) has no HI model: read LP OUT (Read::LpOut)"
+                    .into(),
+            );
+        }
+        match rate {
+            Rate::Hi => Path::switching_on(cal, read, host, panel, controls, options),
+            Rate::Fixed(factor) => {
+                Path::fixed_on(cal, read, host, factor, panel, controls, options)
+            }
+        }
+    }
+
+    /// The output the path reads.
+    pub fn read(&self) -> Read {
+        if self.read == Read::LpOut.index() {
+            Read::LpOut
+        } else {
+            Read::SignalOut
+        }
     }
 
     /// The path at a [`Quality`]: HI changes rate as its settings ask.
@@ -2967,8 +3185,37 @@ impl Path {
         controls: Controls,
         options: Options,
     ) -> Result<Path, String> {
-        let mut model = Rev1::with_rates(2.0 * host, 4.0 * host, panel, controls, 0.0, options)?;
-        let rest = model.step(0.0)[2];
+        Path::on(
+            calibration::DEFAULT,
+            Read::SignalOut,
+            host,
+            Rate::Hi,
+            panel,
+            controls,
+            options,
+        )
+    }
+
+    fn switching_on(
+        cal: Calibration,
+        read: Read,
+        host: f64,
+        panel: &Panel,
+        controls: Controls,
+        options: Options,
+    ) -> Result<Path, String> {
+        let mut model = Rev1::on(
+            cal,
+            2.0 * host,
+            Some(4.0 * host),
+            panel,
+            controls,
+            true,
+            0.0,
+            options,
+        )?;
+        let read = read.index();
+        let rest = model.step(0.0)[read];
         let inner = super::up::Up2::new();
         let mut down = plugin_kit_circuit::over::Half::new();
         if inner.delay().fract() != 0.0 || inner.delay() as usize != down.delay() {
@@ -2998,7 +3245,9 @@ impl Path {
                 hold_steps: (SWITCH_HOLD * 2.0 * host).ceil() as usize,
                 switches: 0,
                 forced: None,
+                read,
             })),
+            read,
         };
         p.decide();
         Ok(p)
@@ -3055,12 +3304,42 @@ impl Path {
         controls: Controls,
         options: Options,
     ) -> Result<Path, String> {
+        Path::on(
+            calibration::DEFAULT,
+            Read::SignalOut,
+            host,
+            Rate::Fixed(factor),
+            panel,
+            controls,
+            options,
+        )
+    }
+
+    fn fixed_on(
+        cal: Calibration,
+        read: Read,
+        host: f64,
+        factor: usize,
+        panel: &Panel,
+        controls: Controls,
+        options: Options,
+    ) -> Result<Path, String> {
         if ![2, 4, 8].contains(&factor) {
             return Err("the oversampling factor is 2, 4 or 8".into());
         }
-        let mut model = Rev1::with_options(host * factor as f64, panel, controls, 0.0, options)?;
+        let mut model = Rev1::on(
+            cal,
+            host * factor as f64,
+            None,
+            panel,
+            controls,
+            true,
+            0.0,
+            options,
+        )?;
+        let read = read.index();
         let stages = factor.trailing_zeros() as usize;
-        let rest = model.step(0.0)[2];
+        let rest = model.step(0.0)[read];
         let up = (0..stages).map(|_| super::up::Up2::new()).collect();
         let down = (0..stages)
             .map(|_| {
@@ -3076,6 +3355,7 @@ impl Path {
             factor,
             buf: [0.0; 8],
             switch: None,
+            read,
         })
     }
 
@@ -3115,7 +3395,7 @@ impl Path {
         }
         debug_assert_eq!(len, n);
         for i in 0..n {
-            self.buf[i] = self.model.step(self.buf[i])[2];
+            self.buf[i] = self.model.step(self.buf[i])[self.read];
         }
         // Down: each stage halves them.
         for h in &mut self.down {
@@ -3165,6 +3445,105 @@ fn start<const S: usize, const P: usize, const U: usize, const O: usize, D: Devi
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Both calibrations render: the 2026-11-06 build through its early VCA, the 2026-11-23 build
+    /// to LP OUT with SIGNAL OUT unmodelled (NaN, no VCA block); FILTER TYPE REV 2 is refused; the
+    /// constructors without a calibration build the default.
+    #[test]
+    fn both_calibrations_render() {
+        let p = Panel::default();
+        for cal in [
+            Calibration::REFERENCE_2026_11_06,
+            Calibration::REFERENCE_2026_11_23,
+        ] {
+            let mut m = Rev1::on(
+                cal,
+                96_000.0,
+                None,
+                &p,
+                Controls::default(),
+                true,
+                0.0,
+                Options::DEFAULT,
+            )
+            .expect("model");
+            assert_eq!(m.vca.is_some(), models_vca(&cal));
+            let mut peak = [0.0f64; 2];
+            for n in 0..4800 {
+                let y = m.step(0.1 * (std::f64::consts::TAU * 500.0 * n as f64 / 96_000.0).sin());
+                assert!(y[0].is_finite() && y[1].is_finite());
+                assert_eq!(y[2].is_finite(), models_vca(&cal));
+                peak = [peak[0].max(y[0].abs()), peak[1].max(y[1].abs())];
+            }
+            assert!(peak[0] > 1e-3 && peak[1] > 1e-3, "{peak:?}");
+            assert_eq!(m.total().capped, 0);
+            assert!(m.nodes(1).is_ok());
+            assert_eq!(m.nodes(2).is_ok(), models_vca(&cal));
+            assert!(m.nodes(3).is_err());
+        }
+        assert!(!models_vca(&Calibration::REFERENCE_2026_11_23));
+        let rev2 = Calibration::REFERENCE_2026_11_23.with_filters(Filters::Klm307);
+        let e = Rev1::on(
+            rev2,
+            96_000.0,
+            None,
+            &p,
+            Controls::default(),
+            true,
+            0.0,
+            Options::DEFAULT,
+        )
+        .expect_err("REV 2");
+        assert!(e.contains("REV 2 has no HI model"), "{e}");
+        let d = Rev1::new(96_000.0, &p, Controls::default()).expect("default");
+        assert_eq!(d.calibration(), calibration::DEFAULT);
+    }
+
+    /// LP OUT carries the build's own VCA input: the KLM-307's 3.52 kΩ raises the low-pass's
+    /// PEAK 10 pair at a low CUTOFF above the early VCA's 6.42 kΩ (the build report: +56 against
+    /// +31 cents over the unloaded filter at mark 2).
+    #[test]
+    fn the_low_pass_is_loaded_by_the_builds_vca() {
+        let mut p = Panel::default();
+        (p.low_pass.cutoff, p.low_pass.peak) = (0.2, 1.0);
+        let klm = Calibration::REFERENCE_2026_11_23;
+        let early = Calibration {
+            build: circuit::Build {
+                vca: Vca::Early,
+                ..klm.build
+            },
+            ..klm
+        };
+        let a = pairs_on(klm, &p, Controls::default()).expect("KLM-307")[1].expect("pair");
+        let b = pairs_on(early, &p, Controls::default()).expect("early")[1].expect("pair");
+        let cents = 1200.0 * (a / b).log2();
+        eprintln!(
+            "low-pass pair at fraction 0.2, PEAK 10: {a:.3} Hz against {b:.3} Hz, {cents:+.2} cents"
+        );
+        assert!(cents > 10.0, "{cents}");
+        for (vca, parts) in [
+            (Vca::Early, ["R123", "R121"]),
+            (Vca::Klm307, ["R38", "R39"]),
+        ] {
+            assert_eq!(vca_input(vca), parts);
+            let cal = Calibration {
+                build: circuit::Build { vca, ..klm.build },
+                ..klm
+            };
+            let typed = cal.parts(&[Section::VcaOutput], &p).expect("parts");
+            for name in parts {
+                let part = typed.iter().find(|q| q.refdes == name).expect("part");
+                assert_eq!(
+                    part.nodes[0],
+                    if name == parts[0] {
+                        "lp_out"
+                    } else {
+                        "vca_collector"
+                    }
+                );
+            }
+        }
+    }
 
     /// HI is the default quality and runs the model at twice the host's rate; the higher
     /// quality at four times.
@@ -3285,7 +3664,8 @@ mod tests {
         }
         check(&mut f.hpd, f.hp.p1, &mut worst);
         check(&mut f.lpd, f.lp.p1, &mut worst);
-        check(&mut f.vcad, f.vca.p1, &mut worst);
+        let v = f.vca.as_mut().expect("the early VCA");
+        check(&mut v.d, v.block.p1, &mut worst);
         eprintln!("largest Jacobian error, scaled by its row: {worst:e}");
     }
 

@@ -6,8 +6,10 @@
 mod common;
 
 use common::*;
-use ms20::hi::rev1::{self, Controls, Quality, Rev1};
+use ms20::calibration::Calibration;
+use ms20::hi::rev1::{self, Controls, Quality, Rev1, models_vca};
 use ms20_circuit::Panel;
+use ms20_circuit::controls::{AudioLaw, Control};
 use plugin_kit_spice::Ngspice;
 
 fn native() -> f64 {
@@ -34,13 +36,14 @@ fn db(c: (f64, f64)) -> f64 {
 /// (its stepping does not), and its motion moves a 50 Hz peak half a cent.
 fn ac(
     ng: &Ngspice,
+    cal: Calibration,
     panel: &Panel,
     rail: f64,
     sweep: &str,
     vectors: &[&str],
 ) -> Vec<Vec<(f64, f64)>> {
     let saves: Vec<&str> = vectors.iter().flat_map(|v| v.split('/')).collect();
-    let deck = deck(panel, "DC 0 AC 1", "", &saves);
+    let deck = deck(cal, panel, "DC 0 AC 1", "", &saves);
     let (r110, c25) = (
         "r_hp_r110 vn filter_negative 4.7e2 $ R110",
         "c_hp_c25 0 filter_negative 2.2e-4 $ C25",
@@ -161,20 +164,44 @@ fn resonance_at_every_cutoff_and_peak_mark_matches_ngspice() {
     // band is held. At PEAK 10 a filter oscillates by itself and is prewarped at its
     // oscillation, not its small-signal feature: mark 8's corner then lies 3.3 cents (low-pass)
     // and 1.4 (high-pass) from ngspice's.
-    resonance(
-        native(),
-        Ceilings(|lp, m, pk| {
-            let cents = if pk > 0.9 && m > 0.7 { 3.5 } else { 0.6 };
-            let band = if m > 0.9 {
-                0.4
-            } else if lp {
-                0.7
-            } else {
-                0.18
-            };
-            (cents, 0.007, band)
-        }),
-    );
+    resonance(OLD, false, native(), NATIVE_CEILINGS);
+}
+
+const NATIVE_CEILINGS: Ceilings = Ceilings(|lp, m, pk| {
+    let cents = if pk > 0.9 && m > 0.7 { 3.5 } else { 0.6 };
+    let band = if m > 0.9 {
+        0.4
+    } else if lp {
+        0.7
+    } else {
+        0.18
+    };
+    (cents, 0.007, band)
+});
+
+const HI_CEILINGS: Ceilings = Ceilings(|lp, m, pk| {
+    let cents = if pk > 0.9 && m > 0.7 { 16.0 } else { 0.6 };
+    let band = if m > 0.9 {
+        2.2
+    } else if lp {
+        3.0
+    } else {
+        0.75
+    };
+    (cents, 0.007, band)
+});
+
+/// The same on the 2026-11-23 calibration and with the same ceilings, at its own CUTOFF marks 0,
+/// 2, 4, 6, 8 and 10 and PEAK marks 0, 7 and 10 through its measured laws (the drawn build's
+/// marks are its fractions); the low-pass at LP OUT loaded by the KLM-307's VCA input.
+#[test]
+fn ref23_resonance_at_every_cutoff_and_peak_mark_matches_ngspice() {
+    resonance(NEW, true, native(), NATIVE_CEILINGS);
+}
+
+#[test]
+fn ref23_hi_resonance_at_every_cutoff_and_peak_mark_matches_ngspice() {
+    resonance(NEW, true, HI, HI_CEILINGS);
 }
 
 #[test]
@@ -182,23 +209,12 @@ fn hi_resonance_at_every_cutoff_and_peak_mark_matches_ngspice() {
     // HI's, a little above its figures: features within 0.52 cent and 0.005 dB but at mark 8
     // PEAK 10 (14.3 cents low-pass, 7.0 high-pass); the band near 20 kHz, warped at twice the
     // rate, up to 2.9 dB low-pass (mark 8), 0.72 high-pass and 2.1 at mark 10.
-    resonance(
-        HI,
-        Ceilings(|lp, m, pk| {
-            let cents = if pk > 0.9 && m > 0.7 { 16.0 } else { 0.6 };
-            let band = if m > 0.9 {
-                2.2
-            } else if lp {
-                3.0
-            } else {
-                0.75
-            };
-            (cents, 0.007, band)
-        }),
-    );
+    resonance(OLD, false, HI, HI_CEILINGS);
 }
 
-fn resonance(rate: f64, ceilings: Ceilings) {
+/// Each filter's resonance or corner at CUTOFF and PEAK marks (`by_marks`: through `cal`'s
+/// tapers; otherwise the marks are the electrical fractions, as the drawn tapers give).
+fn resonance(cal: Calibration, by_marks: bool, rate: f64, ceilings: Ceilings) {
     let Some(ng) = ngspice() else { return };
     let marks = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0];
     let peaks = [0.0, 0.7, 1.0];
@@ -221,20 +237,31 @@ fn resonance(rate: f64, ceilings: Ceilings) {
                     let mut out = Vec::new();
                     for &(lp, m, pk) in chunk {
                         let mut p = Panel::default();
+                        // The electrical fraction at a mark (0 to 1 here, a tenth of the dial).
+                        let at = |c: Control, mark: f64| {
+                            if by_marks {
+                                c.electrical_with(10.0 * mark, AudioLaw::GenericTwoDecades, cal.build)
+                                    .expect("dial")
+                            } else {
+                                mark
+                            }
+                        };
                         if lp {
                             (p.high_pass.cutoff, p.high_pass.peak) = (0.0, 0.0);
-                            (p.low_pass.cutoff, p.low_pass.peak) = (m, pk);
+                            (p.low_pass.cutoff, p.low_pass.peak) =
+                                (at(Control::LpCutoff, m), at(Control::LpPeak, pk));
                         } else {
-                            (p.high_pass.cutoff, p.high_pass.peak) = (m, pk);
+                            (p.high_pass.cutoff, p.high_pass.peak) =
+                                (at(Control::HpCutoff, m), at(Control::HpPeak, pk));
                         }
                         p.volume = 1.0;
                         // Each filter's own response: the low-pass's from its input.
                         let v = if lp { "v(lp_out)/v(hp_out)" } else { "v(hp_out)" };
                         // Linearised where it starts, at the circuit's operating point (at PEAK 10 a
                         // filter may oscillate away from it once stepped).
-                        let mut model = Rev1::with_options(rate, &p, Controls::default(), 0.0, options()).expect("model");
+                        let mut model = Rev1::on(cal, rate, None, &p, Controls::default(), true, 0.0, options()).expect("model");
                         let rail = model.fneg;
-                        let coarse = ac(ng, &p, rail, "ac dec 400 5 60000", &[v]).remove(0);
+                        let coarse = ac(ng, cal, &p, rail, "ac dec 400 5 60000", &[v]).remove(0);
                         let own = |m: &mut Rev1, f: f64| {
                             let r = m.small_signal(f);
                             if lp {
@@ -249,7 +276,7 @@ fn resonance(rate: f64, ceilings: Ceilings) {
                         // ngspice refined: a fine linear sweep about the feature.
                         let f_ng = match f_ng {
                             Feature::Peak(f, _) | Feature::Corner(f, _) if f.is_finite() => {
-                                let fine = ac(ng, &p, rail, &format!("ac lin 401 {} {}", f * 0.98, f * 1.02), &[v]).remove(0);
+                                let fine = ac(ng, cal, &p, rail, &format!("ac lin 401 {} {}", f * 0.98, f * 1.02), &[v]).remove(0);
                                 match (f_ng, feature(&fine, lp)) {
                                     (Feature::Peak(..), Feature::Peak(f, l)) => Feature::Peak(f, l),
                                     _ => f_ng,
@@ -303,6 +330,12 @@ fn resonance(rate: f64, ceilings: Ceilings) {
                             .map(|&(f, d)| ((db(own(&mut model, f)) - d).abs(), f))
                             .fold((0.0, 0.0), |a, b| if b.0 > a.0 { b } else { a });
                         let worst = format!("{worst_db_in_band:.3} at {at:.0} Hz");
+                        let (fc, fp) = if lp {
+                            (p.low_pass.cutoff, p.low_pass.peak)
+                        } else {
+                            (p.high_pass.cutoff, p.high_pass.peak)
+                        };
+                        let worst = format!("{worst} | {fc:.5}, {fp:.5}");
                         let largest = worst_db_in_band;
                         let (cents_max, db_max, band_max) = (ceilings.0)(lp, m, pk);
                         let feature_ok = match (f_m, f_ng) {
@@ -345,7 +378,12 @@ fn resonance(rate: f64, ceilings: Ceilings) {
             .collect()
     });
     eprintln!(
-        "{rate} Hz\n| Filter | CUTOFF | PEAK | Feature | ngspice Hz | cents | dB | largest dB, 20 Hz to 20 kHz |"
+        "{} {rate} Hz\n| Filter | CUTOFF | PEAK | Feature | ngspice Hz | cents | dB | largest dB, 20 Hz to 20 kHz | fractions |",
+        if cal == NEW {
+            "2026-11-23"
+        } else {
+            "2026-11-06"
+        }
     );
     for r in &results {
         eprintln!("{r}");
@@ -356,19 +394,40 @@ fn resonance(rate: f64, ceilings: Ceilings) {
 
 #[test]
 fn small_signal_matches_a_small_sine() {
-    small_signal(192_000.0);
+    small_signal(OLD, 192_000.0);
 }
 
 #[test]
 fn hi_small_signal_matches_a_small_sine() {
-    small_signal(HI);
+    small_signal(OLD, HI);
 }
 
-fn small_signal(rate: f64) {
+/// The same on the 2026-11-23 calibration (HP OUT and LP OUT: its VCA has no HI model).
+#[test]
+fn ref23_small_signal_matches_a_small_sine() {
+    small_signal(NEW, 192_000.0);
+}
+
+#[test]
+fn ref23_hi_small_signal_matches_a_small_sine() {
+    small_signal(NEW, HI);
+}
+
+fn small_signal(cal: Calibration, rate: f64) {
     let mut p = Panel::default();
     (p.low_pass.cutoff, p.low_pass.peak) = (0.6, 0.7);
     p.volume = 1.0;
-    let mut m = Rev1::with_options(rate, &p, Controls::default(), 0.0, options()).expect("model");
+    let mut m = Rev1::on(
+        cal,
+        rate,
+        None,
+        &p,
+        Controls::default(),
+        true,
+        0.0,
+        options(),
+    )
+    .expect("model");
     for _ in 0..64 {
         m.step(0.0);
     }
@@ -386,7 +445,7 @@ fn small_signal(rate: f64) {
         }
     }
     // A sine, a cosine, a constant and a slope fitted by least squares to each output.
-    for k in 0..3 {
+    for k in 0..if models_vca(&cal) { 3 } else { 2 } {
         let mut ata = [[0.0; 4]; 4];
         let mut atb = [0.0; 4];
         let t0 = rows[0].0;
@@ -442,7 +501,7 @@ fn vca_law(rate: f64) -> Option<f64> {
             .map(|&v| {
                 let (ng, p) = (&ng, &p);
                 s.spawn(move || {
-                    let base = deck(p, "DC 0 AC 1", "", &["v(lp_out)", "v(signal_output)"]);
+                    let base = deck(OLD, p, "DC 0 AC 1", "", &["v(lp_out)", "v(signal_output)"]);
                     let fixture = "v_fixture_vca_envelope eg2_vca 0 5";
                     assert_eq!(base.matches(fixture).count(), 1);
                     let deck =
@@ -457,8 +516,8 @@ fn vca_law(rate: f64) -> Option<f64> {
                         eg2_vca: v,
                         ..Controls::default()
                     };
-                    let mut m =
-                        Rev1::with_options(rate, p, controls, 0.0, options()).expect("model");
+                    let mut m = Rev1::on(OLD, rate, None, p, controls, true, 0.0, options())
+                        .expect("model");
                     let r = m.small_signal(1000.0);
                     (v, ng_db, db(r[2]) - db(r[1]))
                 })

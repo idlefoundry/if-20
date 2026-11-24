@@ -129,8 +129,11 @@ fn lp_seven_peak_seven_drive_one_has_bounded_harmonic_error_against_ngspice() {
         "{}.save v(mixed) v(lp_out) v(signal_output)\n",
         base.replace(source, &pwl)
     );
-    let cache = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/rt-filter-hi/test-cache");
+    // Under the build's target directory (`CARGO_TARGET_DIR` where set).
+    let cache = std::env::var_os("CARGO_TARGET_DIR")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target"))
+        .join("rt-filter-hi/test-cache");
     let plots = ms20_lab::power::run_cached(&ng, &deck, &["tran 1u 0.45 0.25 1u"], &cache)
         .expect("ngspice 47 filter transient");
     assert_eq!(plots.len(), 1);

@@ -5,7 +5,8 @@
 mod common;
 
 use common::*;
-use ms20::hi::rev1::{Controls, Quality, Rev1};
+use ms20::calibration::Calibration;
+use ms20::hi::rev1::{Controls, Quality, Rev1, models_vca};
 use ms20_circuit::Panel;
 
 const NATIVE: f64 = 192_000.0;
@@ -29,31 +30,47 @@ fn panel(hp: (f64, f64), lp: (f64, f64), volume: f64) -> Panel {
     p
 }
 
-/// The model driven by the period times `scale` at `rate` to `stop`, rows of
-/// `[t, mixed, lp_out, signal_output]` from `stop - 0.2 s`.
+/// The outputs compared on `cal`: the drive and LP OUT, and SIGNAL OUT where the build's VCA has
+/// an HI model.
+fn channels(cal: &Calibration) -> usize {
+    if models_vca(cal) { 3 } else { 2 }
+}
+
+/// The model on `cal` driven by the period times `scale` at `rate` to `stop`, rows of
+/// `[t, mixed, lp_out, signal_output]` from `stop - 0.2 s` (SIGNAL OUT 0, not compared, where
+/// the build's VCA has no HI model).
 fn model_drive(
+    cal: Calibration,
     panel: &Panel,
     scale: f64,
     stop: f64,
     rate: f64,
 ) -> (Vec<[f64; 4]>, ms20::hi::rev1::Counters) {
     let k = knots();
-    let mut m = Rev1::with_options(
+    let mut m = Rev1::on(
+        cal,
         rate,
+        None,
         panel,
         Controls::default(),
+        true,
         scale * drive(&k, 0.0),
         options(),
     )
     .expect("model");
+    let vca = models_vca(&cal);
     let mut rows = Vec::new();
     for n in 1..=(stop * rate).round() as usize {
         let t = n as f64 / rate;
         let x = scale * drive(&k, t);
         let y = m.step(x);
-        assert!(y.iter().all(|v| v.is_finite()), "non-finite output at {t}");
+        let y2 = if vca { y[2] } else { 0.0 };
+        assert!(
+            [y[0], y[1], y2].iter().all(|v| v.is_finite()),
+            "non-finite output at {t}"
+        );
         if t >= stop - 0.2 - 2e-4 {
-            rows.push([t, x, y[1], y[2]]);
+            rows.push([t, x, y[1], y2]);
         }
     }
     (rows, m.total())
@@ -148,15 +165,27 @@ const HI_CASES: [Case; 5] = [
 
 #[test]
 fn harmonics_at_the_takes_drive_match_ngspice() {
-    harmonics_match(native(), &CASES);
+    harmonics_match(OLD, native(), &CASES);
 }
 
 #[test]
 fn hi_harmonics_at_the_takes_drive_match_ngspice() {
-    harmonics_match(HI, &HI_CASES);
+    harmonics_match(OLD, HI, &HI_CASES);
 }
 
-fn harmonics_match(rate: f64, cases: &[Case]) {
+/// The same cases and ceilings on the 2026-11-23 calibration, at LP OUT (its VCA has no HI
+/// model): the same electrical panels, LP OUT loaded by the KLM-307's VCA input.
+#[test]
+fn ref23_harmonics_at_the_takes_drive_match_ngspice() {
+    harmonics_match(NEW, native(), &CASES);
+}
+
+#[test]
+fn ref23_hi_harmonics_at_the_takes_drive_match_ngspice() {
+    harmonics_match(NEW, HI, &HI_CASES);
+}
+
+fn harmonics_match(cal: Calibration, rate: f64, cases: &[Case]) {
     let Some(ng) = ngspice() else { return };
     let k = knots();
     let stop = 0.45;
@@ -169,6 +198,7 @@ fn harmonics_match(rate: f64, cases: &[Case]) {
                 s.spawn(move || {
                     let p = panel(c.hp, c.lp, c.volume);
                     let deck = deck(
+                        cal,
                         &p,
                         &pwl(k, c.scale),
                         "",
@@ -180,7 +210,7 @@ fn harmonics_match(rate: f64, cases: &[Case]) {
                         "tran 1u 0.45 0.25 1u",
                         ["time", "v(mixed)", "v(lp_out)", "v(signal_output)"],
                     );
-                    let (rows, n) = model_drive(&p, c.scale, stop, rate);
+                    let (rows, n) = model_drive(cal, &p, c.scale, stop, rate);
                     (reference, rows, n)
                 })
             })
@@ -191,7 +221,8 @@ fn harmonics_match(rate: f64, cases: &[Case]) {
             let a = resample(&rows, stop - 0.2).expect("model window");
             let b = resample(&reference, stop - 0.2).expect("ngspice window");
             let mut line = format!(
-                "{rate} Hz, {}: iterations {:.3} a solve, most {};",
+                "{} {rate} Hz, {}: iterations {:.3} a solve, most {};",
+                cal_name(&cal),
                 c.name,
                 n.iterations as f64 / n.steps as f64,
                 n.most
@@ -201,7 +232,8 @@ fn harmonics_match(rate: f64, cases: &[Case]) {
                 .iter()
                 .filter(|r| r[0] > stop - 0.2 + 0.5 / rate && r[0] <= stop + 0.5 / rate)
                 .collect();
-            for (i, name) in ["mixed", "lp_out", "signal_output"].iter().enumerate() {
+            let names = ["mixed", "lp_out", "signal_output"];
+            for (i, name) in names.iter().enumerate().take(channels(&cal)) {
                 let ha = harmonics(&a[i], f0(&k)).expect("model harmonics");
                 let hb = harmonics(&b[i], f0(&k)).expect("ngspice harmonics");
                 let x: Vec<f64> = own.iter().map(|r| r[i + 1]).collect();
@@ -261,26 +293,46 @@ fn self_oscillation_pitch_matches_ngspice() {
     // Ceilings a little above the figures found: marks 2 to 6 within 0.31 cent and 0.01 dB; at
     // mark 8 the oscillation's clipped harmonics (17 kHz and up) are warped past the
     // prewarping, and its pitch is 7.4 cents sharp low-pass, 5.5 high-pass.
-    self_oscillation(native(), |hp, m| match (hp, m > 0.7) {
+    self_oscillation(OLD, native(), ceiling_native);
+}
+
+fn ceiling_native(hp: bool, m: f64) -> (f64, f64) {
+    match (hp, m > 0.7) {
         (_, false) => (0.4, 0.012),
         (false, true) => (8.0, 0.17),
         (true, true) => (6.0, 0.15),
-    });
+    }
+}
+
+fn ceiling_hi(hp: bool, m: f64) -> (f64, f64) {
+    match (hp, m > 0.7) {
+        (_, false) => (1.0, 0.012),
+        (false, true) => (27.0, 0.24),
+        (true, true) => (20.0, 0.27),
+    }
+}
+
+/// The same on the 2026-11-23 calibration, with the same ceilings: the low-pass oscillates at
+/// LP OUT loaded by the KLM-307's VCA input, which moves its pitch at low CUTOFF most.
+#[test]
+fn ref23_self_oscillation_pitch_matches_ngspice() {
+    self_oscillation(NEW, native(), ceiling_native);
+}
+
+#[test]
+fn ref23_hi_self_oscillation_pitch_matches_ngspice() {
+    self_oscillation(NEW, HI, ceiling_hi);
 }
 
 #[test]
 fn hi_self_oscillation_pitch_matches_ngspice() {
     // HI's: marks 2 to 6 within 0.92 cent and 0.009 dB; mark 8 25.3 cents sharp low-pass and
     // 18.2 high-pass, 0.22 and 0.25 dB.
-    self_oscillation(HI, |hp, m| match (hp, m > 0.7) {
-        (_, false) => (1.0, 0.012),
-        (false, true) => (27.0, 0.24),
-        (true, true) => (20.0, 0.27),
-    });
+    self_oscillation(OLD, HI, ceiling_hi);
 }
 
 /// Ceilings (cents, dB) by (high-pass, mark).
-fn self_oscillation(rate: f64, ceiling: fn(bool, f64) -> (f64, f64)) {
+fn self_oscillation(cal: Calibration, rate: f64, ceiling: fn(bool, f64) -> (f64, f64)) {
     let Some(ng) = ngspice() else { return };
     let cases: Vec<(bool, f64)> = [false, true]
         .into_iter()
@@ -299,6 +351,7 @@ fn self_oscillation(rate: f64, ceiling: fn(bool, f64) -> (f64, f64)) {
                     };
                     let v = if hp { "v(hp_out)" } else { "v(lp_out)" };
                     let deck = deck(
+                        cal,
                         &p,
                         "PWL(0 0 1m 0 1.0001m 10m 1.01m 10m 1.0101m 0)",
                         "",
@@ -309,9 +362,17 @@ fn self_oscillation(rate: f64, ceiling: fn(bool, f64) -> (f64, f64)) {
                             .into_iter()
                             .map(|r| (r[0], r[1]))
                             .collect();
-                    let mut model =
-                        Rev1::with_options(rate, &p, Controls::default(), 0.0, options())
-                            .expect("model");
+                    let mut model = Rev1::on(
+                        cal,
+                        rate,
+                        None,
+                        &p,
+                        Controls::default(),
+                        true,
+                        0.0,
+                        options(),
+                    )
+                    .expect("model");
                     let k = usize::from(!hp);
                     let mut rows = Vec::new();
                     for n in 1..=(0.5 * rate) as usize {
@@ -348,7 +409,8 @@ fn self_oscillation(rate: f64, ceiling: fn(bool, f64) -> (f64, f64)) {
     for (hp, m, fm, fg, ddb) in results {
         let cents = 1200.0 * (fm / fg).log2();
         eprintln!(
-            "| {rate} | {} | {:.0} | {fg:.3} | {cents:+.3} | {ddb:+.3} |",
+            "| {} | {rate} | {} | {:.0} | {fg:.3} | {cents:+.3} | {ddb:+.3} |",
+            cal_name(&cal),
             if hp { "HP" } else { "LP" },
             m * 10.0
         );
@@ -366,7 +428,7 @@ fn self_oscillation(rate: f64, ceiling: fn(bool, f64) -> (f64, f64)) {
 #[test]
 fn a_cutoff_sweep_follows_ngspice() {
     // Found 0.0442 dB and -23.6 dB.
-    if let Some((level, diff)) = sweep(native()) {
+    if let Some((level, diff)) = sweep(OLD, native()) {
         assert!(level < 0.05 && diff < -22.0, "{level} {diff}");
     }
 }
@@ -374,20 +436,50 @@ fn a_cutoff_sweep_follows_ngspice() {
 #[test]
 fn hi_cutoff_sweep_follows_ngspice() {
     // Found 0.0393 dB and -16.7 dB.
-    if let Some((level, diff)) = sweep(HI) {
+    if let Some((level, diff)) = sweep(OLD, HI) {
         assert!(level < 0.042 && diff < -16.0, "{level} {diff}");
+    }
+}
+
+/// The same sweep and ceilings on the 2026-11-23 calibration, at LP OUT.
+#[test]
+fn ref23_a_cutoff_sweep_follows_ngspice() {
+    if let Some((level, diff)) = sweep(NEW, native()) {
+        assert!(level < 0.05 && diff < -22.0, "{level} {diff}");
+    }
+}
+
+#[test]
+fn ref23_hi_cutoff_sweep_follows_ngspice() {
+    if let Some((level, diff)) = sweep(NEW, HI) {
+        assert!(level < 0.042 && diff < -16.0, "{level} {diff}");
+    }
+}
+
+/// A calibration's name in the figures printed.
+fn cal_name(cal: &Calibration) -> &'static str {
+    if *cal == NEW {
+        "2026-11-23"
+    } else {
+        "2026-11-06"
     }
 }
 
 /// The largest window level's difference, dB, and the difference's largest level under its
 /// window, dB.
-fn sweep(rate: f64) -> Option<(f64, f64)> {
+fn sweep(cal: Calibration, rate: f64) -> Option<(f64, f64)> {
     let ng = ngspice()?;
     let k = knots();
     let mut p = panel((0.0, 0.0), (0.3, 0.7), 1.0);
     p.low_pass.eg_depth = 1.0;
     let ramp = |t: f64| 8.0 * ((t - 0.05) / 0.3).clamp(0.0, 1.0);
-    let base = deck(&p, &pwl(&k, 1.0), "", &["v(lp_out)", "v(signal_output)"]);
+    let base = deck(
+        cal,
+        &p,
+        &pwl(&k, 1.0),
+        "",
+        &["v(lp_out)", "v(signal_output)"],
+    );
     let fixture = "v_fixture_filter_envelope eg2_vcf 0 0";
     assert_eq!(base.matches(fixture).count(), 1);
     let deck = base.replace(
@@ -400,8 +492,17 @@ fn sweep(rate: f64) -> Option<(f64, f64)> {
         "tran 1u 0.36 0.04 1u",
         ["time", "v(lp_out)", "v(signal_output)"],
     );
-    let mut m = Rev1::with_options(rate, &p, Controls::default(), drive(&k, 0.0), options())
-        .expect("model");
+    let mut m = Rev1::on(
+        cal,
+        rate,
+        None,
+        &p,
+        Controls::default(),
+        true,
+        drive(&k, 0.0),
+        options(),
+    )
+    .expect("model");
     // Each output at the time it stands for (a look-ahead discretisation lags the input).
     let d = m.delays();
     let mut outs = Vec::new();
@@ -447,7 +548,7 @@ fn sweep(rate: f64) -> Option<(f64, f64)> {
         out
     };
     let (mut level, mut diff) = (0.0f64, f64::NEG_INFINITY);
-    for c in 1..3 {
+    for c in 1..channels(&cal) {
         let (a, b) = (at(&rows, c), at(&reference, c));
         for w in 0..30 {
             let r = w * 4000..(w + 1) * 4000;
@@ -472,7 +573,8 @@ fn sweep(rate: f64) -> Option<(f64, f64)> {
         }
     }
     eprintln!(
-        "cutoff sweep at {rate} Hz: window levels within {level:.4} dB; difference at most {diff:.1} dB under the window"
+        "{} cutoff sweep at {rate} Hz: window levels within {level:.4} dB; difference at most {diff:.1} dB under the window",
+        cal_name(&cal)
     );
     Some((level, diff))
 }

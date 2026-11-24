@@ -99,16 +99,25 @@ fn main() -> Result<(), String> {
         // the same.
         let deck = match name {
             "lp7-peak7" => deck(
+                OLD,
                 &p,
                 &pwl(&k, 1.0),
                 "",
                 &["v(mixed)", "v(lp_out)", "v(signal_output)"],
             ),
-            "eg2-sweep" => deck(&p, &pwl(&k, 1.0), "", &["v(lp_out)", "v(signal_output)"]).replace(
+            "eg2-sweep" => deck(
+                OLD,
+                &p,
+                &pwl(&k, 1.0),
+                "",
+                &["v(lp_out)", "v(signal_output)"],
+            )
+            .replace(
                 "v_fixture_filter_envelope eg2_vcf 0 0",
                 "v_fixture_filter_envelope eg2_vcf 0 PWL(0 0 0.05 0 0.35 8)",
             ),
             _ => deck(
+                OLD,
                 &p,
                 "PWL(0 0 1m 0 1.0001m 10m 1.01m 10m 1.0101m 0)",
                 "",
@@ -180,7 +189,7 @@ fn main() -> Result<(), String> {
         let mut p = panel((0.95, peak), (1.0, 0.0));
         p.high_pass.eg_depth = 0.3;
         let name = format!("switch-peak{}", (peak * 10.0) as usize);
-        let d = deck(&p, &pwl(&k, 1.0), "", &["v(signal_output)"]).replace(
+        let d = deck(OLD, &p, &pwl(&k, 1.0), "", &["v(signal_output)"]).replace(
             "v_fixture_filter_envelope eg2_vcf 0 0",
             "v_fixture_filter_envelope eg2_vcf 0 PWL(0 0 0.5 4 1 0)",
         );

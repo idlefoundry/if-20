@@ -4,7 +4,8 @@
 //! drive and measure it (the last 0.2 s at 400 kHz, a Hann window, harmonics 1 to 20).
 #![allow(dead_code)]
 
-use ms20_circuit::{Panel, Trims, circuit::Build, part::Section};
+use ms20::calibration::Calibration;
+use ms20_circuit::{Panel, part::Section};
 use plugin_kit_spice::{Ngspice, Plot};
 use std::fmt::Write;
 
@@ -139,15 +140,21 @@ pub fn ngspice() -> Option<Ngspice> {
     }
 }
 
-/// The lab's bench of the three sections at `panel` (the calibrated REV 1 build), with its
-/// high-pass source replaced by `source` (an ngspice source's value) and the vectors `save`.
-pub fn deck(panel: &Panel, source: &str, extra: &str, save: &[&str]) -> String {
+/// The 2026-11-06 calibration, on which the REV 1 HI model was accepted (D109 to D117).
+pub const OLD: Calibration = Calibration::REFERENCE_2026_11_06;
+/// The 2026-11-23 calibration, re-verified with the same figures and ceilings.
+pub const NEW: Calibration = Calibration::REFERENCE_2026_11_23;
+
+/// The lab's bench of the three sections at `panel` on `cal` (a REV 1 build, with its own VCA),
+/// with its high-pass source replaced by `source` (an ngspice source's value) and the vectors
+/// `save`.
+pub fn deck(cal: Calibration, panel: &Panel, source: &str, extra: &str, save: &[&str]) -> String {
     let base = ms20_lab::filters::deck_with(
         &[Section::HighPass, Section::LowPass, Section::VcaOutput],
         false,
         panel,
-        &Trims::REFERENCE_2026_11_06,
-        Build::REFERENCE_2026_11_06,
+        &cal.trims,
+        cal.build,
     )
     .expect("lab filter bench");
     let bench = "v_fixture_high_pass mixed 0 SIN(0 .001 500)";
@@ -168,8 +175,12 @@ pub fn pwl(knots: &[(f64, f64)], scale: f64) -> String {
     s
 }
 
+/// The ngspice run cache, under the build's target directory (`CARGO_TARGET_DIR` where set).
 pub fn cache() -> std::path::PathBuf {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/rt-filter-hi/test-cache")
+    std::env::var_os("CARGO_TARGET_DIR")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target"))
+        .join("rt-filter-hi/test-cache")
 }
 
 /// One transient's columns as rows `[time, v(a), v(b), ...]`, duplicate times dropped.

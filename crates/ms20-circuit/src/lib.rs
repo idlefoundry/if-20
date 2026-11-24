@@ -5,6 +5,7 @@
 pub mod devices;
 
 pub mod circuit;
+pub mod controls;
 pub mod panel;
 pub mod part;
 pub use panel::{Panel, Trims};

@@ -4,7 +4,8 @@
 mod common;
 
 use common::*;
-use ms20::hi::rev1::{Controls, Path, SWITCH_DOWN, SWITCH_UP};
+use ms20::calibration::Calibration;
+use ms20::hi::rev1::{Controls, Path, Rate, Read, SWITCH_DOWN, SWITCH_UP};
 use ms20_circuit::Panel;
 use plugin_kit_circuit::over::Half;
 
@@ -34,6 +35,8 @@ struct Run {
 }
 
 fn run_paths(
+    cal: Calibration,
+    read: Read,
     p: &Panel,
     seconds: f64,
     controls: impl Fn(f64) -> Controls,
@@ -41,7 +44,7 @@ fn run_paths(
 ) -> Run {
     let k = knots();
     let mut paths: Vec<Path> = (0..3)
-        .map(|_| Path::switching(HOST, p, controls(0.0), options()).expect("path"))
+        .map(|_| Path::on(cal, read, HOST, Rate::Hi, p, controls(0.0), options()).expect("path"))
         .collect();
     paths[1].force(Some(false));
     paths[2].force(Some(true));
@@ -129,7 +132,14 @@ fn hi_rate_change_carries_the_state_without_a_step() {
     (p.high_pass.cutoff, p.high_pass.peak) = (0.0, 0.0);
     (p.low_pass.cutoff, p.low_pass.peak) = (0.7, 0.7);
     p.volume = 1.0;
-    let r = run_paths(&p, 0.3, |_| Controls::default(), Some(1440));
+    let r = run_paths(
+        OLD,
+        Read::SignalOut,
+        &p,
+        0.3,
+        |_| Controls::default(),
+        Some(1440),
+    );
     let e = effects(&r);
     assert!(e.len() >= 6, "{} changes", e.len());
     for (i, (after, jump, held)) in e.iter().enumerate() {
@@ -147,6 +157,50 @@ fn hi_rate_change_carries_the_state_without_a_step() {
     assert!(after < -95.0 && excess < 0.01, "{after} {excess}");
 }
 
+/// The same forced changes on the 2026-11-23 calibration, read at LP OUT (its VCA has no HI
+/// model), with the same ceilings.
+#[test]
+fn ref23_hi_rate_change_carries_the_state_without_a_step() {
+    let mut p = Panel::default();
+    (p.high_pass.cutoff, p.high_pass.peak) = (0.0, 0.0);
+    (p.low_pass.cutoff, p.low_pass.peak) = (0.7, 0.7);
+    p.volume = 1.0;
+    let r = run_paths(
+        NEW,
+        Read::LpOut,
+        &p,
+        0.3,
+        |_| Controls::default(),
+        Some(1440),
+    );
+    let e = effects(&r);
+    assert!(e.len() >= 6, "{} changes", e.len());
+    let after = e.iter().map(|x| x.0).fold(f64::NEG_INFINITY, f64::max);
+    let excess = e
+        .iter()
+        .map(|x| x.1 - x.2)
+        .fold(f64::NEG_INFINITY, f64::max);
+    eprintln!(
+        "2026-11-23, LP OUT: largest {after:.1} dB; second difference over the held path's by {excess:.4}"
+    );
+    assert!(after < -95.0 && excess < 0.01, "{after} {excess}");
+}
+
+/// A build without an HI model of its VCA renders LP OUT only: SIGNAL OUT is refused.
+#[test]
+fn signal_out_is_refused_where_the_vca_has_no_hi_model() {
+    let p = Panel::default();
+    let c = Controls::default();
+    let o = options();
+    let e = Path::on(NEW, Read::SignalOut, HOST, Rate::Hi, &p, c, o).expect_err("refused");
+    assert!(e.contains("no HI model"), "{e}");
+    assert!(Path::on(NEW, Read::SignalOut, HOST, Rate::Fixed(4), &p, c, o).is_err());
+    let path = Path::on(NEW, Read::LpOut, HOST, Rate::Fixed(4), &p, c, o).expect("LP OUT");
+    assert_eq!(path.read(), Read::LpOut);
+    let old = Path::on(OLD, Read::SignalOut, HOST, Rate::Fixed(4), &p, c, o).expect("old");
+    assert_eq!(old.read(), Read::SignalOut);
+}
+
 /// The high-pass swept through the threshold at PEAK 7 and PEAK 10: HI changes rate where the
 /// predicted pair crosses it, once up and once down. At PEAK 7 it follows HI held at the new rate
 /// with no step. At PEAK 10, oscillating, the two rates' oscillations hold different means inside
@@ -158,6 +212,8 @@ fn hi_rate_follows_the_high_pass_pair_through_a_sweep() {
     for peak in [0.7, 1.0] {
         let seconds = 1.0;
         let r = run_paths(
+            OLD,
+            Read::SignalOut,
             &sweep_panel(peak),
             seconds,
             |t| Controls {
@@ -212,19 +268,34 @@ fn hi_rate_follows_the_high_pass_pair_through_a_sweep() {
 /// kit's decimator, twice, from 192 kHz), each 10 ms window's level against ngspice's.
 #[test]
 fn hi_rate_change_sweep_follows_ngspice() {
+    rate_change_sweep(OLD, Read::SignalOut);
+}
+
+/// The same sweeps and ceilings on the 2026-11-23 calibration, at LP OUT.
+#[test]
+fn ref23_hi_rate_change_sweep_follows_ngspice() {
+    rate_change_sweep(NEW, Read::LpOut);
+}
+
+fn rate_change_sweep(cal: Calibration, read: Read) {
     let Some(ng) = ngspice() else { return };
     let k = knots();
     let seconds = 1.0;
+    let v = if read == Read::LpOut {
+        "v(lp_out)"
+    } else {
+        "v(signal_output)"
+    };
     for peak in [0.7, 1.0] {
         let p = sweep_panel(peak);
-        let base = deck(&p, &pwl(&k, 1.0), "", &["v(signal_output)"]);
+        let base = deck(cal, &p, &pwl(&k, 1.0), "", &[v]);
         let fixture = "v_fixture_filter_envelope eg2_vcf 0 0";
         assert_eq!(base.matches(fixture).count(), 1);
         let d = base.replace(
             fixture,
             "v_fixture_filter_envelope eg2_vcf 0 PWL(0 0 0.5 4 1 0)",
         );
-        let reference = run(&ng, &d, "tran 1u 1 0 1u", ["time", "v(signal_output)"]);
+        let reference = run(&ng, &d, "tran 1u 1 0 1u", ["time", v]);
         // ngspice at 192 kHz (linear between its points), decimated twice.
         let (mut h1, mut h2) = (Half::new(), Half::new());
         let mut j = 1;
@@ -244,6 +315,8 @@ fn hi_rate_change_sweep_follows_ngspice() {
             .collect();
         let delay = (h1.delay() as f64 / 2.0 + h2.delay() as f64).round() as usize;
         let r = run_paths(
+            cal,
+            read,
             &p,
             seconds,
             |t| Controls {
@@ -263,7 +336,7 @@ fn hi_rate_change_sweep_follows_ngspice() {
             }
         }
         eprintln!(
-            "PEAK {}: ngspice's 10 ms windows {:.2e} to {:.2e} V; levels against ngspice within {:.2} dB (HI), {:.2} (held at twice), {:.2} (held at four times)",
+            "{v}, PEAK {}: ngspice's 10 ms windows {:.2e} to {:.2e} V; levels against ngspice within {:.2} dB (HI), {:.2} (held at twice), {:.2} (held at four times)",
             peak * 10.0,
             levels.0,
             levels.1,
