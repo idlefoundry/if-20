@@ -53,8 +53,12 @@ const TRANSFER_FROM: f64 = -1.0;
 const TRANSFER_TO: f64 = 16.0;
 const TRANSFER_STEP: f64 = 1e-3;
 /// The terminal's drive may move this far, V, before its map is solved again (between solves
-/// it is read on its tangent).
+/// it is read on its tangent), where its curvature is unknown; elsewhere as far as keeps the
+/// tangent's error, half the curvature times the span squared, under [`DRIVE_ERROR`], up to
+/// [`DRIVE_SPAN_MAX`].
 const DRIVE_SPAN: f64 = 5e-4;
+const DRIVE_ERROR: f64 = 1e-7;
+const DRIVE_SPAN_MAX: f64 = 0.05;
 /// Heun's rule replaces fourth-order Runge-Kutta for env where a step is under this share of
 /// env's local time constant: its local error, a sixth of the share cubed, stays under 5e-9 of
 /// the swing a step.
@@ -527,12 +531,19 @@ pub struct Eg1 {
     c: f64,
     i_n: f64,
     i_p: f64,
+    /// Where each channel's current was last solved (env, control) and its slopes there, for
+    /// the next solve's first-order start.
+    at_n: [f64; 4],
+    at_p: [f64; 4],
     /// The terminal's map at the last solve: its drive, voltage and slope, and whether it holds
     /// (for the present key state and DELAY).
     drive: f64,
     drive_x: f64,
     drive_slope: f64,
     drive_valid: bool,
+    /// The map's curvature from the last two solves (NaN: unknown) and the span it allows.
+    drive_curve: f64,
+    drive_span: f64,
     pub counters: Counters,
     pub events: Option<Vec<(f64, Event)>>,
 }
@@ -639,10 +650,14 @@ impl Eg1 {
             c: 0.0,
             i_n: 0.0,
             i_p: 0.0,
+            at_n: [f64::NAN; 4],
+            at_p: [f64::NAN; 4],
             drive: 0.0,
             drive_x: 0.0,
             drive_slope: 0.0,
             drive_valid: false,
+            drive_curve: f64::NAN,
+            drive_span: DRIVE_SPAN,
             counters: Counters::default(),
             events: None,
         };
@@ -768,10 +783,29 @@ impl Eg1 {
     /// while the drive stays within [`DRIVE_SPAN`] of the last solve.
     fn terminal(&mut self, y: f64, t: f64, g: f64, key: bool) -> f64 {
         let z = self.k_y * y + self.k_t * t + self.k_g * g;
-        if self.drive_valid && (z - self.drive).abs() <= DRIVE_SPAN {
+        if self.drive_valid && (z - self.drive).abs() <= self.drive_span {
             return self.drive_x + self.drive_slope * (z - self.drive);
         }
         let (x, slope) = self.solve_terminal(z, key);
+        // The curvature from this solve and the last (on the same map), and the span it allows.
+        if self.drive_valid && (z - self.drive).abs() > 1e-9 {
+            let curve = (slope - self.drive_slope) / (z - self.drive);
+            // The larger of the last two, so a growing bend is not outrun.
+            let c = if self.drive_curve.is_nan() {
+                curve.abs()
+            } else {
+                curve.abs().max(self.drive_curve)
+            };
+            self.drive_curve = curve.abs();
+            self.drive_span = if c > 0.0 {
+                libm::sqrt(2.0 * DRIVE_ERROR / c).clamp(DRIVE_SPAN, DRIVE_SPAN_MAX)
+            } else {
+                DRIVE_SPAN_MAX
+            };
+        } else {
+            self.drive_curve = f64::NAN;
+            self.drive_span = DRIVE_SPAN;
+        }
         (self.drive, self.drive_x, self.drive_slope, self.drive_valid) = (z, x, slope, true);
         x
     }
@@ -946,12 +980,29 @@ impl Eg1 {
     /// follows its quasi-static value).
     fn gate(&mut self, g0: f64, x0: f64, x1: f64, k: f64, trap: bool) -> (f64, f64) {
         let alpha = self.cin * self.rprot / k;
+        let leak = self.rprot / self.rleak;
+        let (t0, dt0) = self.control(g0);
         let phi = |s: &Self, g: f64, x: f64| s.gate_phi(g, x);
         let (w, base) = if trap {
-            (0.5, 0.5 * phi(self, g0, x0).0)
+            (
+                0.5,
+                0.5 * (self.a_x * x0 + self.a_t * t0 + (self.a_g - 1.0 - leak) * g0),
+            )
         } else {
             (1.0, 0.0)
         };
+        // Where the transfer is flat, `control` holds and the step is linear in the gate: solved
+        // at once, and kept if the transfer is still flat where it lands.
+        if dt0.abs() < 1e-9 {
+            let c = self.a_g - 1.0 - leak;
+            let g = (alpha * g0 + base + w * (self.a_x * x1 + self.a_t * t0)) / (alpha - w * c);
+            let (t, dt) = self.control(g);
+            self.counters.newton += 1;
+            self.counters.newton_gate += 1;
+            if dt.abs() < 1e-9 && (t - t0).abs() < 1e-9 {
+                return (g, t);
+            }
+        }
         let f = |s: &Self, g: f64| {
             let (p, dp) = phi(s, g, x1);
             (alpha * (g - g0) - base - w * p, alpha - w * dp)
@@ -972,12 +1023,6 @@ impl Eg1 {
                 let free = -r / d;
                 let step = free.clamp(-0.05, 0.05);
                 g += step;
-                // Where the transfer is flat the residual is linear: one full step solves it.
-                if step == free && self.control(g).1.abs() < 1e-6 && self.control(g0).1.abs() < 1e-6
-                {
-                    ok = true;
-                    break;
-                }
                 // Quadratic convergence: the error left is near the step's square.
                 if step.abs() < 1e-9 {
                     ok = true;
@@ -1036,8 +1081,15 @@ impl Eg1 {
         let (mut i_n, mut d_n) = (0.0, 0.0);
         if t > ch.von {
             let r = self.controls.r28;
-            let mut i = self.i_n.max(0.0);
+            let [v0, t0, dv, dt] = self.at_n;
+            let guess = self.i_n + dv * (v - v0) + dt * (t - t0);
+            let mut i = if guess.is_finite() {
+                guess.max(0.0)
+            } else {
+                self.i_n.max(0.0)
+            };
             let mut ok = false;
+            let (mut sv, mut st) = (0.0, 0.0);
             for _ in 0..NEWTON_CAP {
                 self.counters.newton += 1;
                 self.counters.newton_channel += 1;
@@ -1047,6 +1099,7 @@ impl Eg1 {
                 let step = (id - i) / df;
                 i += step;
                 d_n = gds / df;
+                (sv, st) = (gds / df, gm / df);
                 // Quadratic convergence: a step this small leaves an error near its square.
                 if step.abs() <= 1e-15 + 1e-8 * i.abs() {
                     ok = true;
@@ -1058,14 +1111,18 @@ impl Eg1 {
                 self.counters.capped_channel += 1;
             }
             self.i_n = i;
+            self.at_n = [v, t, sv, st];
             i_n = i;
         }
         // P-channel: I = id(Vref - I R - t, Vref - I R - v) (source-gate, source-drain).
         let (mut i_p, mut d_p) = (0.0, 0.0);
         if self.vref - t > ch.von {
             let r = self.controls.r29;
-            let mut i = self.i_p;
+            let [v0, t0, dv, dt] = self.at_p;
+            let guess = self.i_p + dv * (v - v0) + dt * (t - t0);
+            let mut i = if guess.is_finite() { guess } else { self.i_p };
             let mut ok = false;
+            let (mut sv, mut st) = (0.0, 0.0);
             for _ in 0..NEWTON_CAP {
                 self.counters.newton += 1;
                 self.counters.newton_channel += 1;
@@ -1075,6 +1132,7 @@ impl Eg1 {
                 let step = (id - i) / df;
                 i += step;
                 d_p = -gds / df;
+                (sv, st) = (-gds / df, -gm / df);
                 // Quadratic convergence: a step this small leaves an error near its square.
                 if step.abs() <= 1e-15 + 1e-8 * i.abs() {
                     ok = true;
@@ -1086,6 +1144,7 @@ impl Eg1 {
                 self.counters.capped_channel += 1;
             }
             self.i_p = i;
+            self.at_p = [v, t, sv, st];
             i_p = i;
         }
         // Leakage out of env: IC18.a's input bias and four junctions' GMIN.

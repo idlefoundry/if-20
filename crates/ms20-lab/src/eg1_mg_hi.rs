@@ -340,19 +340,21 @@ pub fn compare_eg1(
     })
 }
 
-/// A model's run against the MG's reference: the last whole period of each, aligned at the
-/// triangle's rising crossing of the reference's middle.
+/// A model's run against the MG's reference over the last whole period of each, each half
+/// period (between the square's edges) aligned at its own starting edge.
 #[derive(Debug, Clone)]
 pub struct MgComparison {
-    /// The periods, s.
+    /// The periods, model and reference, s.
     pub period: [f64; 2],
-    /// The triangle's top and bottom, model and reference, V.
+    /// Each half period's duration, model against reference, as a share (signed).
+    pub halves: [f64; 2],
+    /// The triangle's top and bottom over the period, model and reference, V.
     pub top: [f64; 2],
     pub bottom: [f64; 2],
-    /// Over the aligned period: the largest difference of the triangle, the square and the
-    /// pulse (one sample either side of each square edge left out), V.
+    /// Over the aligned half periods: the largest difference of the triangle, the square and
+    /// the pulse (one sample either side of each edge left out), V.
     pub aligned: [f64; 3],
-    /// Where each largest difference falls, s after the alignment crossing.
+    /// Where each largest difference falls, s after its half period's edge.
     pub aligned_at: [f64; 3],
     pub points: usize,
 }
@@ -377,32 +379,25 @@ pub fn compare_mg(
     if columns.iter().flatten().any(|v| !v.is_finite()) {
         return Err("non-finite model output".into());
     }
-    // The reference's last three rising crossings of its middle.
-    let n = rt.len();
-    let (lo, hi) = refs[0][n / 2..]
-        .iter()
-        .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| {
-            (a.min(*v), b.max(*v))
-        });
-    let mid = 0.5 * (lo + hi);
-    let rising = |t: &[f64], y: &[f64]| -> Vec<f64> {
-        crossings(t, y, mid)
-            .into_iter()
-            .filter(|c| c.1 > 0.0)
-            .map(|c| c.0)
-            .collect()
-    };
-    let rc = rising(rt, refs[0]);
-    let mc = rising(times, &columns[0]);
-    if rc.len() < 3 || mc.len() < 3 {
+    let re = crossings(rt, refs[1], 0.0);
+    let me = crossings(times, &columns[1], 0.0);
+    if re.len() < 4 || me.len() < 4 {
         return Err(format!(
-            "too few periods: reference {}, model {}",
-            rc.len(),
-            mc.len()
+            "too few edges: reference {}, model {}",
+            re.len(),
+            me.len()
         ));
     }
-    let (r0, r1) = (rc[rc.len() - 2], rc[rc.len() - 1]);
-    let (m0, m1) = (mc[mc.len() - 2], mc[mc.len() - 1]);
+    // The last three edges of each, matched by direction.
+    let r = &re[re.len() - 3..];
+    let m = if me[me.len() - 3].1 == r[0].1 {
+        &me[me.len() - 3..]
+    } else {
+        &me[me.len() - 4..me.len() - 1]
+    };
+    if m.iter().zip(r).any(|(a, b)| a.1 != b.1) {
+        return Err("edge directions differ".into());
+    }
     let extremes = |t: &[f64], y: &[f64], a: f64, b: f64| {
         let i = t.partition_point(|x| *x < a);
         let j = t.partition_point(|x| *x <= b);
@@ -412,35 +407,33 @@ pub fn compare_mg(
                 (h.max(*v), l.min(*v))
             })
     };
-    let (mt, mb) = extremes(times, &columns[0], m0, m1);
-    let (rtop, rbot) = extremes(rt, refs[0], r0, r1);
-    // Square edges in the model's period, to leave out.
-    let edges: Vec<f64> = crossings(times, &columns[1], 0.0)
-        .into_iter()
-        .map(|c| c.0)
-        .collect();
-    let shift = m0 - r0;
+    let (mt, mb) = extremes(times, &columns[0], m[0].0, m[2].0);
+    let (rtop, rbot) = extremes(rt, refs[0], r[0].0, r[2].0);
     let mut aligned = [0.0f64; 3];
     let mut aligned_at = [0.0; 3];
     let mut points = 0;
-    for (k, &t) in times.iter().enumerate() {
-        if t < m0 || t > m0 + (r1 - r0) {
-            continue;
-        }
-        if edges.iter().any(|e| (t - e).abs() <= sample) {
-            continue;
-        }
-        points += 1;
-        for i in 0..3 {
-            let d = (columns[i][k] - at(rt, refs[i], t - shift)).abs();
-            if d > aligned[i] {
-                aligned[i] = d;
-                aligned_at[i] = t - m0;
+    let mut halves = [0.0; 2];
+    for j in 0..2 {
+        let (m0, m1, r0, r1) = (m[j].0, m[j + 1].0, r[j].0, r[j + 1].0);
+        halves[j] = (m1 - m0) / (r1 - r0) - 1.0;
+        let shift = m0 - r0;
+        for (k, &t) in times.iter().enumerate() {
+            if t < m0 + sample || t > m1 - sample || t - shift > r1 - sample {
+                continue;
+            }
+            points += 1;
+            for i in 0..3 {
+                let d = (columns[i][k] - at(rt, refs[i], t - shift)).abs();
+                if d > aligned[i] {
+                    aligned[i] = d;
+                    aligned_at[i] = t - m0;
+                }
             }
         }
     }
     Ok(MgComparison {
-        period: [m1 - m0, r1 - r0],
+        period: [m[2].0 - m[0].0, r[2].0 - r[0].0],
+        halves,
         top: [mt, rtop],
         bottom: [mb, rbot],
         aligned,

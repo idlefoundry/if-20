@@ -20,20 +20,21 @@ pub const LEAD: f64 = 20e-6;
 /// The transition's end, s (where its residual is zero by construction).
 pub const T_POST: f64 = FINE * FINE_POINTS as f64 + COARSE * COARSE_POINTS as f64;
 /// Points of the branch table before a transition.
-pub const BRANCH: usize = 16;
+pub const BRANCH: usize = 24;
 /// The branch table's span before the transition's start, V of the triangle.
 pub const BRANCH_SPAN: f64 = 0.3;
 
-/// The branch table's point `k`'s distance before the start, V: cubic in `k`, so that the
-/// points crowd towards the start where the Schmitt input's sag bends hardest.
+/// The branch table's point `k`'s distance before the start, V: quartic in `k`, so that the
+/// points crowd towards the start where the Schmitt input's sag bends hardest (the last but
+/// one a microvolt away).
 pub fn branch_distance(k: usize) -> f64 {
     let u = (BRANCH - 1 - k) as f64 / (BRANCH - 1) as f64;
-    BRANCH_SPAN * u * u * u
+    BRANCH_SPAN * (u * u) * (u * u)
 }
 
 /// The (fractional) branch point at `d` V before the start (inverse of [`branch_distance`]).
 pub fn branch_point(d: f64) -> f64 {
-    (BRANCH - 1) as f64 * (1.0 - libm::cbrt((d / BRANCH_SPAN).clamp(0.0, 1.0)))
+    (BRANCH - 1) as f64 * (1.0 - libm::sqrt(libm::sqrt((d / BRANCH_SPAN).clamp(0.0, 1.0))))
 }
 
 /// The τ of transition table point `k`.

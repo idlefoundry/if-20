@@ -62,10 +62,12 @@ fn main() -> Result<(), String> {
     // The model shifted so that its run spans the reference's: compare the last whole period.
     let c = ms20_lab::eg1_mg_hi::compare_mg(&plot, &times, &cols, 1.0 / RATE)?;
     println!(
-        "period model {:.9} ref {:.9} diff {:.4} %",
+        "period model {:.9} ref {:.9} diff {:.4} %; halves {:+.4} {:+.4} %",
         c.period[0],
         c.period[1],
-        100.0 * (c.period[0] / c.period[1] - 1.0)
+        100.0 * (c.period[0] / c.period[1] - 1.0),
+        100.0 * c.halves[0],
+        100.0 * c.halves[1]
     );
     println!(
         "top model {:.6} ref {:.6} ({:+.3} mV); bottom model {:.6} ref {:.6} ({:+.3} mV)",
