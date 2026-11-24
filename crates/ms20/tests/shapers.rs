@@ -263,14 +263,16 @@ fn ref23_shapers_match_ngspice() {
 }
 
 /// VCO 1 at C-4 (1 section) on 2026-11-23 with PW 0.5, in place of the PW 0 case ngspice on
-/// omarchy cannot run (the lead's decision on the VCO merge's question 2).
+/// omarchy cannot run (the lead's decision on the VCO merge's question 2). ngspice 47 on omarchy
+/// (KLU) runs it. Found (2026-11-24): the saw within 0.0151 dB, the triangle 2.7547 dB (the same
+/// figure as 2026-11-06's C-4, its recorded shortfall, ceiling 2.9), the pulse 0.0832 dB.
 const CASE_23_C4: [Case; 1] = [Case {
     section: Section::Vco1,
     sections: 1,
     cv: 8.379_586_329_380_327,
     pw: 0.5,
-    triangle: f64::INFINITY,
-    pulse: f64::INFINITY,
+    triangle: 2.9,
+    pulse: 0.1,
 }];
 
 #[test]
