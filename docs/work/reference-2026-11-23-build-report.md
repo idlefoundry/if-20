@@ -421,3 +421,425 @@ Mac only edited files and drove ssh. Scratch: the run cache `~/.cache/ms20-ref23
 `~/.cache/ms20-ref23-out`, the base-commit copy `~/.cache/ms20-ref23-base`, its target
 `~/.cache/ms20-ref23-base-target` and this task's target `~/.cache/ms20-target-ref23-build` were deleted
 after the evidence was copied and the checks passed; none is kept.
+
+# Round 2
+
+Brief: `docs/work/reference-2026-11-23-round2.md`, continuing from 412caf5 on the same branch and worktree.
+The measurements are `docs/calibration/reference-2026-11-23/round2-*.md` and their `laws` objects. Every
+simulation is ngspice 47 on omarchy through plugin-kit-spice's slots and timing lock, at nice 19 under
+`ionice -c3`. No other machine ran anything.
+
+| Item | Status | Residual against the measurement |
+|---|---|---|
+| The drawn EG paths (the key question) | answered: they behave as the hardware's | zero at the held level, pulling down below it, in both EG paths |
+| 1. FM EG1 and FM MG depth | done, one shared law | each pot within 1.2 % at marks 2 to 10 (5.7 % at mark 1): half the two pots' own difference |
+| 2. Filter EG2 and MG depths (four pots) | done; mark 10 short | marks 2 to 8 within 0.1 %; mark 10 at the track's end, 4.3 to 19.6 % short |
+| 3. The FM switch | not done: the drawing has no such path | written up (question 2) |
+| 4. PWM IN | proposed, not built | the drawn normal gives 1.26 times too little depth (question 3) |
+| 5. VCO 2 PITCH | done; outer marks short | marks 3, 4, 6, 7 within 1.05 cents; marks 0 to 2 and 8 to 10 beyond the drawn track (question 5) |
+| 6. REV 2 high-pass CUTOFF | done | every mark within 0.38 cent |
+| 6. REV 2 PEAK, HP and LP | done | fitted marks within 0.017 dB; onsets at 7.82 (HP) and 8.38 (LP, measured 8.36) |
+| 7. The PEAK limiter | checked, no change needed | REV 1 within 0.24 dB; REV 2 HP within 0.10 dB; REV 2 LP 0.98 dB under |
+| 7. HOLD marks 9 and 10 | checked | 15.01 and 16.60 s against 14.27 and 15.42 s (+5.2 and +7.7 %) |
+
+The drawing's builds keep their netlists (`the_drawing_and_the_earlier_builds_are_unchanged` passes
+unchanged), and `REFERENCE_2026_11_23` still differs from `REFERENCE_2026_11_06` in the same three parts
+(`the_new_build_changes_three_parts`). Round 2 changed tapers only, and a taper never changes a netlist.
+
+## The drawn circuit's modulation paths (items 1 to 4)
+
+**The answer to the brief's key question: yes.** In the drawing, both EG paths are zero at the envelope's
+held level and pull downward below it, as the hardware's are. So only the tapers change. The benches are
+in `ms20_lab::reference_2026_11_23_round2` (`eg1_outputs_deck`, `eg2_outputs_deck`, `fm_deck`,
+`filter_mod_deck`, `eg2_filter_deck`), and `the_drawn_envelope_paths_pull_down_from_the_held_level` pins
+them.
+
+**EG1 to the VCOs.** EG1's buffer rests at 10 V and its attack pulls it to 0 V. IC18.b inverts it through
+R163 and R162, so `eg1_negative` = −0.75 × the buffer. The KLM-128 branches then give the following:
+- the VCO branch (R1 1 kΩ, R2 2 kΩ to ground): `eg1_vco` = 2/3 × `eg1_negative`;
+- EG1 OUT, J12 (R19 1 kΩ, R18 2 kΩ to +15 V): 2/3 × `eg1_negative` + 5 V.
+
+So `eg1_vco` is exactly EG1 OUT − 5 V, which is −(EG1 REV). In ngspice (ATTACK 0) it is −5.000 V at rest
+and 0.000 V at full, while EG1 OUT goes from 0.000 to 5.000 V and REVERSE OUT from 5.000 to 0.000 V.
+`eg1_vco` enters IC4.b's pitch sum through VR16 and R44, beside the MG through VR15 and R43, so both take
+the same sign:
+
+| FM depths 0.3, VCO 1 at 2 V | MG 0 V, EG1 full | EG1 OUT 5.0 V | EG1 OUT 4.0 V | EG1 OUT 0 V | MG +1 V | MG −1 V |
+|---|---|---|---|---|---|---|
+| VCO 1, Hz | 250.07 | 250.06 | 204.30 | 91.11 | 306.47 | 204.02 |
+
+A positive MG raises the pitch. EG1 at its full level leaves it alone, and EG1 below full lowers it: that
+is −k × EG1 REV, the hardware's form. Per volt the two pots are equal (EG1 1 V under full and MG at −1 V
+are 2.4 cents apart), as the hardware's are within 1 to 3 %. One difference: the drawn EG1's full level is
+5.00 V and the clone's 4.876 V. That moves nothing, because the zero is the full level in both.
+
+**EG2 to the filters.** IC20.a gives SUSTAIN's wiper less the envelope (R171 and R172 halve the wiper; R177
+and R173 give a gain of −1 on the envelope). IC20.b inverts it through R174 and R175, and R161 feeds the
+filters' normals. So `eg2_vcf` = EG2 − its SUSTAIN level:
+
+| EG2, reference build | rest | held |
+|---|---|---|
+| SUSTAIN 10: `eg2_vca` / `eg2_vcf` / REVERSE OUT | 0.000 / −4.928 / +4.927 V | 4.928 / −0.0006 / +0.00002 V |
+| SUSTAIN 5 (fraction 0.5): the same | 0.000 / −2.447 / +2.446 V | 2.446 / −0.0006 / +0.00001 V |
+
+Both depth pots feed the cutoff sums with the same sign as CUTOFF. A negative `eg2_vcf` lowers both
+filters: LP at CUTOFF fraction 0.3 and EG2 depth 0.3 goes from 115.21 to 84.57 Hz for −1 V, and HP from
+103.28 to 76.71 Hz. Joined to EG2 (LP CUTOFF 0.4, PEAK 10, EG2 depth 0.3, SUSTAIN 10), the filter
+oscillates at 60.16 Hz at rest and 271.50 Hz while held. With the depth at 0 it oscillates at 275.62 Hz.
+So the held note sits at the knob's pitch, and below it EG2 pulls the cutoff down, as on the hardware. The
+remaining −26 cents comes from the depth pot's wiper resistance loading the cutoff sum. The clone shows
+the same order: its held pitch is within −19 to +34 cents of its depth-0 pitch at the LP marks.
+
+Two differences the takes can't settle:
+- **The drawn reference is the SUSTAIN level, not EG2's full level.** At SUSTAIN 5 the drawn held cutoff is
+  still the knob's. The depth takes ran at SUSTAIN 10, where the two coincide (question 4).
+- **The clone's zero is at 5.00 V against its 5.05 V sustain top.** The drawn zero is the sustain itself. So
+  while a note is held, the clone sits 0.05 V × the depth above the knob: about 110 cents at mark 10 and
+  under 15 cents at marks 2 to 6. The drawn circuit sits at the knob. The drawn REVERSE OUT has a gain of
+  1.000 against the clone's 1.082, but the takes can't tell whether the clone's filter path uses that jack's
+  gain.
+
+**The FM switch (item 3): not in the drawing.** The drawn MG and EG1 both reach IC4.b's single sum, whose
+output `exp_control` drives both VCOs' converters (Q6 and Q7's left bases). There is no switch, and no
+path from VCO 1's saw to VCO 2. The clone's switch removes the MG from both VCOs and FMs VCO 2 alone, at
+audio rate, by VCO 1's saw through the FM MG pot. In the drawing's terms that needs new parts:
+- a switch section;
+- VR15's top moved from `to_vcf` to VCO 1's saw;
+- a path from VR15's wiper into VCO 2's converter only, for example a resistor into `pitch_control` beside
+  R55, since the common sum would also FM VCO 1 by itself.
+
+None of that is on the drawing or decided, so nothing was built (question 2). For a later fit, the depth
+is 2720 to 2930 cents peak to peak at FM MG 6. That is a 13.8 to 14.9 V p-p triangle on the same knob, and
+VCO 1's drawn saw would have to reach VCO 2's converter at that equivalent.
+
+**PWM IN (item 4): proposed, not built.** The drawing has no PWM jack. VR9's top is held by R10 (300 kΩ)
+and R11 (100 kΩ) at about 3.49 V with VR9 loading it, and its wiper is IC2.a's threshold. A switched jack
+at VR9's top makes the clone's behaviour fall out: with the jack in, the threshold is the wiper fraction ×
+PWM IN, so 0 V gives a square and PW becomes the depth. `pwm_deck` drives VR9's top at 0 V and +1 V in
+place of R10 and R11, on the reference build's PW law:
+
+| PW | 2 | 4 | 6 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|
+| High share at 0 V, % | 50.1 | 50.2 | 50.2 | 50.1 | 50.1 | 50.1 |
+| Slope, points per volt (circuit) | 2.68 | 6.17 | 9.45 | 12.95 | 14.50 | 18.15 |
+| Slope, measured | 3.19 | 7.79 | 11.88 | 16.31 | | 19.87 |
+| Measured ÷ circuit | 1.19 | 1.26 | 1.26 | 1.26 | | 1.09 |
+
+The square at 0 V matches within 0.5 point (measured 50.4 to 50.6 %). The depth is 1.26 times too
+shallow at PW 4 to 8, which is the drawn normal's 3.49 V over the clone's inferred 2.75 V. A PW law
+fitted against 3.49 V can't also give the clone's PWM depth. Carrying PWM IN therefore takes three things on the reference build:
+- a jack at VR9's top;
+- the normal brought to about 2.75 V (R10 300 kΩ to 402 kΩ, E96, gives 2.77 V with VR9's load; by
+  hand, not simulated);
+- the PW law refitted to both the static duty and the PWM slopes.
+
+The slopes would then also set marks 9 and 10, which the static law can't reach (silent from 8.93). It
+needs a new `Panel` input, read by every crate's panel, so it doesn't fit the build cleanly as it stands
+(question 3).
+
+## How round 2's fits ran
+
+The fits ran as round 1's did (`examples/reference_2026_11_23_round2_fit.rs`, with its benches in
+`ms20_lab::reference_2026_11_23_round2`). Each pot is swept over a grid of fractions, each measured mark is
+inverted from the grid, and secant steps on the block's own simulated value refine it. The `verify`
+command then sets each knob by its dial mark through the build's taper and simulates again. The tables
+below come from that verification. The JSON is in `reference-2026-11-23-build-evidence/round2/` (the README
+there lists the files).
+
+Unmeasured marks of the depth laws (FM: 3, 5, 7 and 9; filters: 1, 3, 5, 7 and 9) are placed in the LEVEL
+law's shape between their fitted neighbours. The analyses read these pots as the same two-slope part as
+LEVEL. Mark 0 of a depth law is the track's end, where the depth is zero. These marks are not measured,
+and no test claims them.
+
+## 1. FM MG and FM EG1 depth (VR15, VR16): one law, `MeasuredLaw::FmDepth`
+
+The benches give VCO 1's slope in cents per volt (MIDI 60, 2 V on VCO 1's CV):
+- **FM MG:** the MG triangle held at its measured extremes, −2.670 and +2.545 V, at J4's normal.
+- **FM EG1:** EG1 OUT from 2.0 V to the measured full level, 4.876 V, through the drawn R1 and R2 fed from
+  `eg1_negative`.
+
+Both laws are exponential in the drawing as on the clone, so the secant is the slope the analysis fitted.
+Each pot was fitted on its own, and the law is the mean of the two fits, as the brief's one shared taper
+asks:
+
+| Mark | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| VR15 alone | | 0.01171 | 0.04246 | | 0.10242 | | 0.15555 | | 0.59324 | | 0.96455 |
+| VR16 alone | | 0.01306 | 0.04358 | | 0.10241 | | 0.15636 | | 0.58230 | | 0.96577 |
+| `FmDepth` | 0 | 0.012386 | 0.04302 | (0.073011) | 0.10241 | (0.12973) | 0.15696 | (0.35189) | 0.58777 | (0.87998) | 0.96516 |
+| FM MG measured, c/V | | 16.45 | 57.94 | | 133.08 | | 197.34 | | 678.25 | | 1322.54 |
+| FM MG circuit, c/V | | 17.38 | 58.63 | | 133.22 | | 196.84 | | 671.53 | | 1324.23 |
+| residual, % | | +5.7 | +1.2 | | +0.1 | | −0.3 | | −1.0 | | +0.1 |
+| FM EG1 measured, c/V | | 18.17 | 59.01 | | 132.24 | | 194.69 | | 659.37 | | 1310.02 |
+| FM EG1 circuit, c/V | | 17.23 | 58.31 | | 132.39 | | 195.59 | | 666.10 | | 1308.64 |
+| residual, % | | −5.2 | −1.2 | | +0.1 | | +0.5 | | +1.0 | | −0.1 |
+
+Parenthesised marks are interpolated. Each pot alone fits within 0.43 % (FM MG mark 1) and 0.1 %
+elsewhere. With the shared law, each pot is within half the two pots' measured difference: 1.2 % at marks 2
+to 10 and 5.7 % at mark 1, where the clone's two pots differ by 10.5 %. The drawn track reaches 1418 c/V
+(FM MG) and 1400 c/V (FM EG1) at its end, so mark 10 lies inside the track at 0.965. Per volt the drawn
+EG1 path is 1.3 % weaker than the MG's at the same fraction: the KLM-128 branch's 667 Ω source works into
+VR16.
+
+## 2. The filters' EG2 and MG depths (VR17, VR18, VR24, VR23)
+
+`filter_depth` reads the filter's PEAK 10 self-oscillation at CUTOFF 2 (each REV 1 CUTOFF law's mark 2),
+in octaves per volt:
+- **EG2:** the secant from `eg2_vcf` at 0 V (EG2 held) down by a swing, as the takes swing EG2 below its
+  top. The swing is fed through the drawn R161, so both filters' depth pots load it as on the board.
+- **MG:** a symmetric swing about 0 V at `to_vcf`, as the triangle swings.
+
+The first EG2 fits drove `eg2_vcf` directly, without R161. That made the drawn EG2 depth 2 % too strong
+against the board. They were refitted with IC20.b's output driving R161, and the tables are those
+refits.
+
+The swing is the smaller of 4 V and the one that moves the pitch about an octave. Each pot has its own law
+(the brief's four), as the drawn high-pass and low-pass sums differ:
+
+| Mark | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `LpEg2Depth` (VR24) | 0 | (0.01586) | 0.055586 | (0.092102) | 0.1279 | (0.16427) | 0.20052 | (0.46212) | 0.77867 | (0.95004) | 1 |
+| measured, oct/V | | | 0.08621 | | 0.18475 | | 0.27471 | | 1.05101 | | 1.86972 |
+| residual, % | | | +0.03 | | 0.00 | | −0.04 | | −0.04 | | **−16.4** |
+| `LpMgDepth` (VR23) | 0 | (0.012767) | 0.044746 | (0.078081) | 0.11076 | (0.14176) | 0.17265 | (0.39398) | 0.6618 | (0.92367) | 1 |
+| measured, oct/V | | | 0.07237 | | 0.17059 | | 0.25608 | | 0.91907 | | 1.75804 |
+| residual, % | | | +0.09 | | 0.00 | | −0.06 | | +0.01 | | **−4.3** |
+| `HpEg2Depth` (VR17) | 0 | (0.015944) | 0.055882 | (0.094611) | 0.13258 | (0.17454) | 0.21635 | (0.4758) | 0.78974 | (0.95254) | 1 |
+| measured, oct/V | | | 0.08296 | | 0.18170 | | 0.27855 | | 1.01531 | | 1.84408 |
+| residual, % | | | +0.04 | | +0.02 | | +0.06 | | −0.04 | | **−19.6** |
+| `HpMgDepth` (VR18) | 0 | (0.014605) | 0.051188 | (0.083768) | 0.11571 | (0.14614) | 0.17646 | (0.40896) | 0.69028 | (0.9301) | 1 |
+| measured, oct/V | | | 0.07921 | | 0.17048 | | 0.25070 | | 0.92696 | | 1.72824 |
+| residual, % | | | +0.01 | | +0.10 | | 0.00 | | +0.09 | | **−6.5** |
+
+**Mark 10 lies past every drawn track.** At full travel the drawn sums give 1.56 (LP EG2), 1.68 (LP MG),
+1.48 (HP EG2) and 1.62 (HP MG) octaves per volt. So mark 10 is the track's end and its shortfall is
+recorded, not forced (question 5). The EG2 shortfalls are the larger for two reasons:
+- at full travel the drawn EG2 path is 7 to 9 % weaker per volt than the MG path. About 2 % of that is R161
+  into the two depth pots. The rest comes with reading EG2 downward from its held top, as the takes read
+  it, against the MG's symmetric swing; that split wasn't measured further;
+- the clone's EG2 is 6 % stronger than its MG.
+
+The analysis puts ±25 % on b at marks 8 and 10, and gives b ≈ 1.08 × c as the better-supported value there:
+1.90 and 1.87 at mark 10 (LP, HP), still past the track, and 0.99 and 1.00 at mark 8. Against those, the
+fitted mark 8 would read +6 % (LP) and +1 % (HP). The laws follow the `laws` object's b as measured.
+
+REV 2's depth pots keep their printed letters. Round 2 measured the depths on REV 1 only, and the later
+KLM-127's depth pots differ: the high-pass MG pot is printed 100KB, and its sums are 47 kΩ, not 100 kΩ.
+
+## 5. VCO 2 PITCH (VR2.PITCH): `MeasuredLaw::Vco2Pitch`
+
+VCO 2 alone at MIDI 60 (2 V on VCO 1's CV, through J24's normal), in cents against the centre. The dial is
+bipolar (`Control::Interval` offsets the mark by 5), and the law is indexed by marks 0 to 10 of the whole
+travel. Mark 5 is the wiper at 0 V.
+
+| Mark | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Fraction | 0 | 0 | 0 | 0.031384 | 0.22854 | 0.5 | 0.75818 | 0.96563 | 1 | 1 | 1 |
+| Measured, cents | −2633.7 | −2452.5 | −1776.5 | −1210.8 | −591.1 | 0 | +557.1 | +1197.6 | +1821.8 | +2564.5 | +2769.1 |
+| Circuit, cents | −1343.2 | −1343.2 | −1343.2 | −1210.6 | −591.1 | 0 | +558.2 | +1198.1 | +1342.5 | +1342.5 | +1342.5 |
+| Residual, cents | **+1290.5** | **+1109.3** | **+433.3** | +0.13 | −0.02 | | +1.05 | +0.46 | **−479.2** | **−1222.0** | **−1426.6** |
+
+**The drawn PITCH spans only ±1343 cents.** VR2.PITCH's wiper swings ±15 V into R55 (75 kΩ) against R47
+(100 Ω), so ±20 mV at Q7.b's base: 1.12 octaves each way at 25 °C. The clone spans −26.3 to +27.7
+semitones, twice that. Marks 3 to 7 fit within 1.05 cents. That is the bench's own repeatability (the
+fitted fractions read 0.3 cent at the fit and 1.05 at verification). The brief asks for a stated tolerance:
+the clone's hand setting puts tens of cents on every mark (0.05 of a mark is 31 cents), and the tests hold
+1 cent at marks 4 and 7. Marks 0 to 2 and 8 to 10 lie past the track's ends, so they sit there with their
+shortfalls recorded (question 5). By hand (not simulated), R55 at 36 kΩ (E24) would scale the span to
+about ±2790 cents and let every mark be fitted.
+
+## 6. REV 2's high-pass CUTOFF and both REV 2 PEAKs
+
+**CUTOFF (`MeasuredLaw::Klm307HpCutoff`, VR20 on the later KLM-127).** PEAK 10, kicked as round 1's REV 2
+low-pass, with D97's 220K sum and FCA ADJ 0.360 kept:
+
+| Mark | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Fraction | 0.16978 | 0.19839 | 0.27343 | 0.36355 | 0.44933 | 0.53039 | 0.60647 | 0.69906 | 0.80024 | 0.89575 | 0.93112 |
+| Measured, Hz | 33.173 | 38.005 | 59.362 | 115.727 | 236.642 | 482.079 | 954.593 | 2201.58 | 5352.785 | 11513.102 | 14863.053 |
+| Residual, cents | −0.37 | +0.24 | 0.00 | −0.01 | −0.17 | +0.02 | −0.03 | +0.13 | +0.21 | +0.03 | +0.05 |
+
+- Every mark is in band and inside the track. As on REV 2's low-pass, the clone's floor at marks 0 and 1
+  (33 to 38 Hz) sits above the track's start, and mark 10 sits at 0.931, short of its end.
+- **Mark 6** comes from the quiet stretch of `R2-SW-HP06-pk10`, 196 cents under the 2→8 line. The law
+  follows it: it is the knob as the PEAK takes set it, so the PEAK law at CUTOFF 6 is fitted at the same
+  setting. A straight dial would put mark 6 about a tenth of a mark higher.
+- **Mark 9's coincidence** with REV 2 LP's mark 9 (0.07 cent) stays unexplained. The two laws place it at
+  0.89575 (HP) and 0.88962 (LP), different fractions on different sums, so the circuit offers no shared
+  limit there.
+
+**PEAK (`Klm307HpPeak` VR19, `Klm307LpPeak` VR22).** The peak above the passband at CUTOFF 6 (each REV 2
+CUTOFF law's mark 6), small signal, relative to the open setting, as round 1's REV 1 PEAK fits:
+
+| Mark | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| HP fraction | 0 | 0.1665 | 0.33301 | 0.412 | 0.48801 | 0.56631 | 0.6254 | 0.67749 | 0.80982 | 0.90491 | 1 |
+| HP measured, dB | 0.01 | 0.06 | 1.12 | 3.07 | 5.31 | 8.20 | 11.10 | 14.62 | osc. | osc. | osc. |
+| HP residual, dB | −0.01 | −0.06 | 0.00 | −0.01 | 0.00 | −0.01 | −0.01 | −0.01 | | | |
+| LP fraction | 0 | 0.09415 | 0.1883 | 0.28245 | 0.38882 | 0.48503 | 0.57612 | 0.6692 | 0.71437 | 1 | 1 |
+| LP measured, dB | 0.07 | 0.08 | 0.07 | 0.94 | 2.72 | 4.96 | 7.81 | 12.06 | 15.06 | osc. | osc. |
+| LP residual, dB | −0.07 | −0.08 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | −0.02 | 0.00 | | |
+
+- Marks with a peak of 0.5 dB or more are fitted. Those under it, the analysis's ripple floor, are spaced
+  linearly from mark 0 to the first fitted mark (HP 1; LP 1 and 2). Their peaks can't place them.
+- **The onset.** The drawn REV 2 filters' small-signal peaks diverge at fraction 0.786 (HP) and 0.822 (LP).
+  The analysis's 1/Q line reaches zero at 7.82 (HP, marks 3 to 7) and 8.36 (LP, marks 3 to 8). The other
+  estimates are 8.06 to 8.17 (HP) and 8.59 to 8.68 (LP).
+  - HP: mark 8 puts the dial across 0.786 at 7.82, so the high-pass oscillates from mark 8 as the clone's
+    does. Mark 9 is halfway to the track's end.
+  - LP: the same rule would put mark 9 at 1.013, past the track. So marks 9 and 10 are the track's end,
+    and the dial crosses the onset at 8.38 against the measured 8.36. It oscillates from mark 9, as the
+    clone's does.
+
+## 7. The two follow-ups
+
+**The PEAK limiter (round 1's question 5).** No new part was needed to test it. The comparison has no
+absolute drive scale: in each take the 0.3 V p-p peak output stands a measured number of dB under the
+filter's own PEAK 10 oscillation level at CUTOFF 6. So `probe-limiter` works in four steps:
+1. It sets the drive at the filter's input so the circuit's peak output, at its small-signal peak frequency,
+   stands the same number of dB under the circuit's own oscillation.
+2. It multiplies that drive by 2 / 0.3, with the path to the filter taken as linear.
+3. It reads the output at that drive relative to the oscillation.
+4. It reads the compression: 2 V over 0.3 V, less 16.48 dB.
+
+PEAK 7, CUTOFF 6, by the laws:
+
+| Filter | 0.3 V re oscillation (set) | 2 V re oscillation, circuit / clone | Compression, circuit / clone |
+|---|---|---|---|
+| REV 1 LP | −10.11 dB | −1.59 / −1.83 dB | −7.96 / −8.20 dB |
+| REV 1 HP | −5.33 dB | +0.05 / +0.02 dB | −11.09 / −11.13 dB |
+| REV 2 LP | −3.47 dB | +2.90 / +3.88 dB | −10.11 / −9.13 dB |
+| REV 2 HP | −0.93 dB | +3.64 / +3.74 dB | −11.90 / −11.81 dB |
+
+- **The drawn limiters already do what the clone's do.** REV 1 clamps its driven resonance at its
+  oscillation level, within 0.24 dB. REV 2's KLM-307 lets the driven output stand about 3 to 4 dB above its
+  oscillation, as the clone's does: within 0.10 dB on the high-pass and 0.98 dB under on the low-pass. This
+  answers round 2's "REV 2 needs a limiter whose ceiling sits about 4 dB above its oscillation": the drawn
+  one does. So nothing was changed.
+- **Two caveats.**
+  - The clone's figures are as read at the main output. They include the open path's own 2 V compression
+    (1.43 dB REV 1, 0.81 dB REV 2), which the takes can't place before or after the filter. Less that, the
+    clone compresses 6.77, 9.70, 8.32 and 11.0 dB.
+  - At the 0.3 V-equivalent drive the circuit's peak is already 0.98 (REV 1 LP), 4.95 (REV 1 HP), 0.52
+    (REV 2 LP) and 4.13 dB (REV 2 HP) under its small-signal height. The PEAK laws were fitted small signal
+    to the 0.3 V heights, so the two agree only if the clone is as compressed at 0.3 V. A take at a tenth
+    of the level would tell (question 6).
+
+**HOLD marks 9 and 10.** With the shared EG law (marks 9 and 10 at 0.9122 and 1.0), HOLD falls through
+50 % at 15.01 s and 16.60 s from the gate on, against the measured 14.27 s and 15.42 s: +5.2 % and +7.7 %.
+That is round 1's finding again: the shared law fits HOLD's shape within 0.01 of normalised range, but the
+drawn HOLD track (VR34 2 MΩ with C42 10 µF) runs about 7 % long. A taper can't scale a time, so that remains
+round 1's question 2 (parts that scale EG times, out of scope here). Round 2's gate-length dependence (HOLD
+counts from the gate off, 97.6 ms longer after a 1 s gate) wasn't modelled: two gates at one mark can't
+give its law.
+
+## Round 2's tests
+
+`crates/ms20-lab/tests/reference_2026_11_23_round2.rs`, and the round-1 file's wiring test extended:
+
+| Test | What it pins | Tolerance |
+|---|---|---|
+| `the_reference_build_reads_its_laws_and_the_drawing_its_letters` (extended) | the nine new laws on the reference builds through the dial (VCO 2 PITCH's bipolar offset included), REV 2's depth pots on their letters, every drawn and earlier build on letters | exact |
+| `every_law_is_a_rising_table_of_fractions` (unchanged) | the nine new tables too, through `MeasuredLaw::ALL` | exact |
+| `the_drawing_and_the_earlier_builds_are_unchanged`, `the_new_build_changes_three_parts` (unchanged) | netlists unchanged by round 2 | exact |
+| `the_drawn_envelope_paths_pull_down_from_the_held_level` | ngspice: `eg1_vco` −5 V at rest and 0 V at full; `eg2_vcf` 0 V held and −sustain at rest, at SUSTAIN 10 and 5; FM: EG1 at full leaves the pitch, under full lowers it, MG positive raises it; the filter falls with `eg2_vcf` | 0.01 V, 5 mV, 1 cent, 300 cents |
+| `fm_depth_marks_match` | ngspice: FM MG marks 2 and 6, FM EG1 marks 4 and 10 | 1.2 % |
+| `filter_depth_marks_match` | ngspice: LP MG 4, LP EG2 8, HP EG2 6, HP MG 2; LP EG2 mark 10 at the track's end and over 10 % short | 0.5 % |
+| `vco2_pitch_marks_match` | ngspice: marks 4 and 7; mark 0 at the track's end (−1343 cents) | 1 cent; 3 cents |
+| `rev2_hp_cutoff_marks_match` | ngspice: marks 1, 6 and 10 | 1 cent |
+| `rev2_peak_marks_match` | ngspice: LP marks 4 and 7, HP marks 3 and 6 | 0.05 dB |
+
+**A deliberately broken fit fails.** With `LpMgDepth`'s mark 4 set to 0.12 (fitted 0.11076),
+`filter_depth_marks_match` failed: "LowPass Mg mark 4: 0.18367318945658664 against 0.17059". Restored, it
+passed.
+
+## What round 2 didn't do, and why
+
+- **The FM switch (item 3).** The drawing has no such path, and building one needs parts nobody has
+  decided (question 2).
+- **PWM IN (item 4).** It needs a new panel input in every crate, and a PW refit against a changed normal
+  (question 3).
+- **VCO 2 PITCH's outer marks and the depth pots' mark 10.** They lie past the drawn tracks, so they are
+  recorded, not forced (question 5).
+- **HOLD's scale and its gate-length dependence.** Part changes per control are out of scope, and the law
+  isn't measured.
+- **REV 2's depth pots.** They were not measured on REV 2.
+- **Out of scope until the owner answers:** the VCA choice, the EG time parts, PORTAMENTO's C6, R169 and
+  R69 (kept at 19.8 kΩ). None was touched.
+
+## Questions for the owner or the lead (round 2)
+
+The drawn-circuit findings for items 1 to 3 come first.
+
+1. **The drawn EG paths match the hardware (items 1 and 2): no question, a record.**
+   - `eg1_vco` is EG1 OUT − 5 V, and `eg2_vcf` is EG2 less its SUSTAIN level. Both pull pitch or cutoff
+     down from the held level, as the clone's do.
+   - Nothing in the drawing was changed. Only the tapers were fitted.
+2. **The FM switch (item 3) has no drawn counterpart.** The drawing sums MG and EG1 into one bus for both
+   VCOs and has no VCO 1 → VCO 2 path. Options:
+   - (a) leave it out of the reference build (as now);
+   - (b) add a K-2 switch on the reference build: VR15's top moved to VCO 1's saw, and its wiper moved from
+     the common sum to VCO 2's own converter input, fitted to 2720 to 2930 cents p-p at FM MG 6.
+
+   Recommendation: (b) only with a probe of the clone's VCO 1 saw level and a second FM MG mark. With one
+   mark and an unknown saw level, the depth's scale would be invented.
+3. **PWM IN (item 4).** A jack at VR9's top reproduces the clone's behaviour (a square at 0 V, PW as the
+   depth) once its normal is about 2.75 V, not the drawn 3.49 V. The drawn normal gives 1.26 times too
+   little PWM depth with the current PW law. Options:
+   - (a) not modelled (as now);
+   - (b) on the reference build: R10 to 402 kΩ (E96, about 2.77 V), a PWM IN panel input, and the PW law
+     refitted to the static duty and the PWM slopes together, which also gives marks 9 and 10.
+
+   Recommendation: (b), as its own task, since the panel input touches every crate.
+4. **EG2's reference at SUSTAIN under 10.** The drawn filters' EG2 normal is zero at the SUSTAIN level, so
+   at SUSTAIN 5 the held cutoff is still the knob's. The clone's takes are all at SUSTAIN 10, where that
+   can't be told from a zero at EG2's full level. Recommendation: one take at SUSTAIN 5 with the EG2 depth
+   up before trusting it.
+5. **Marks past the drawn tracks.** The resistor values below are by hand, not simulated.
+   - **VCO 2 PITCH** spans ±1343 cents against the clone's −2634 to +2769. R55 75 kΩ to 36 kΩ (E24) on the
+     reference build would cover it and let every mark be fitted.
+   - **The depth pots' mark 10** are 4.3 to 19.6 % short. That needs smaller depth sum resistors (R130,
+     R131, R78, R79): about 93 to 96 kΩ for the MG paths and 80 to 84 kΩ for EG2, scaled in proportion.
+
+   Recommendation: approve R55 (the shortfall is up to 1427 cents, audible at every outer mark). Leave the
+   depth sums: the EG2 mark-10 figure carries ±25 % on the clone's side.
+6. **0.3 V as small signal.** The drawn filters already compress their peak by 1 to 5 dB at the
+   0.3 V-equivalent drive. Recommendation: take PEAK 7 at 0.03 V p-p in a later session, to tell whether the
+   PEAK laws should be fitted large signal.
+7. **REV 2's depth pots** keep their printed letters. Measure the depths on REV 2 if the REV 2 voice is to
+   carry them.
+
+## Proposals for the lead (round 2)
+
+- **`docs/decisions.md`:** one record for round 2: the nine laws, the drawn-path finding, the shortfalls,
+  and the evidence directory. Questions 2 to 7 go in as owner items.
+- **The real-time stage:** the HI models read these knobs through `Control::electrical_with` as round 1's.
+  `Vco2Pitch` is indexed 0 to 10 over the bipolar dial.
+
+## Round 2's checks, commits, machines and scratch
+
+All in debug on omarchy, at nice 19 under `ionice -c3`, with `CARGO_BUILD_JOBS=4` and the task's own
+`CARGO_TARGET_DIR`, offline, on the code of 47facad (the report commit after it changes only documents):
+
+- `cargo fmt --all -- --check`: passes.
+- `cargo clippy --workspace --all-targets -- -D warnings`: passes.
+- `REQUIRE_NGSPICE=1 cargo test -p ms20-circuit -p ms20-lab --no-fail-fast` (23:25 to 23:33, load 27 to
+  60): 206 passed, 1 failed, 1 ignored (the existing slow
+  `factory_adjustments_are_rederived_and_match_stored_trims`). Both reference files passed:
+  `reference_2026_11_23` 15 of 15 and `reference_2026_11_23_round2` 6 of 6. The one failure was the
+  existing load guard ("omarchy load must be below 24") in
+  `native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes`. Run alone at load 17.9 at 23:42
+  (`REQUIRE_NGSPICE=1 cargo test -p ms20-lab --test block_chain -- native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes`),
+  it passed.
+- The real-time crate `ms20` wasn't changed. It builds and passes clippy, and its tests weren't run.
+
+Commits on `w/reference-2026-11-23-build`:
+- ce9c61a: the benches and fit commands;
+- ba28bbc: the laws, their wiring and the tests;
+- 47facad: the EG2 bench through R161, the EG2 refits and the evidence;
+- the report commit.
+
+Machines: omarchy only (ngspice 47 through plugin-kit-spice's slots). The Mac only edited files and drove
+ssh. Scratch was deleted after the evidence was copied and the checks passed: the run cache
+`~/.cache/ms20-r2-runs`, the outputs `~/.cache/ms20-r2-out`, the target `~/.cache/ms20-target-ref23-r2` and
+the helper scripts `~/.cache/ms20-r2-*`. None is kept.
