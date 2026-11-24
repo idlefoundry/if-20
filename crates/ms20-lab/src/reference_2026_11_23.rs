@@ -303,7 +303,8 @@ pub fn filter_panel(filter: Filter, cutoff: f64, peak: f64) -> Panel {
     panel
 }
 
-fn filter_bench(
+/// Both filters at `panel`, the high-pass input driven by `source` (a source specification).
+pub fn filter_bench(
     panel: &Panel,
     trims: &Trims,
     build: Build,
@@ -376,6 +377,9 @@ pub fn resonance(rel: &[(f64, f64)], filter: Filter, corner: f64) -> Result<(f64
     Ok((top.0, top.1 - median))
 }
 
+/// The self-oscillation benches' kick: 10 mV for 10 us at 1 ms at the high-pass input.
+pub const KICK: &str = "PWL(0 0 1m 0 1.0001m 10m 1.01m 10m 1.0101m 0)";
+
 /// The filters kicked by 10 mV for 10 us at 1 ms, nothing else driving; `filter` at `cutoff`
 /// and PEAK 10, saving its output. Run with `self_oscillation_analysis`.
 pub fn self_oscillation_deck(
@@ -385,12 +389,7 @@ pub fn self_oscillation_deck(
     build: Build,
 ) -> Result<String, String> {
     let panel = filter_panel(filter, cutoff, 1.0);
-    Ok(filter_bench(
-        &panel,
-        trims,
-        build,
-        "PWL(0 0 1m 0 1.0001m 10m 1.01m 10m 1.0101m 0)",
-    )? + &format!(".save v({})\n", filter.output()))
+    Ok(filter_bench(&panel, trims, build, KICK)? + &format!(".save v({})\n", filter.output()))
 }
 
 /// A transient long enough to settle and hold `periods` cycles at about `hz`: (analysis, window
