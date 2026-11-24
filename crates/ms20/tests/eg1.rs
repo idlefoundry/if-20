@@ -20,6 +20,7 @@ mod audit {
     thread_local! {
         static COUNT: Cell<u64> = const { Cell::new(0) };
     }
+    #[derive(Debug)]
     pub struct Allocator;
     unsafe impl GlobalAlloc for Allocator {
         unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
@@ -43,6 +44,11 @@ mod audit {
 static ALLOCATOR: audit::Allocator = audit::Allocator;
 
 const RATE: f64 = 48_000.0;
+
+/// `v` is finite and within `bound` (NaN fails).
+fn within(v: f64, bound: f64) -> bool {
+    v.is_finite() && v.abs() <= bound
+}
 const NEW: Calibration = Calibration::REFERENCE_2026_11_23;
 const OLD: Calibration = Calibration::REFERENCE_2026_11_06;
 
@@ -375,9 +381,9 @@ fn matrix(cal: Calibration, cases: &[Case]) {
             },
             case.name
         );
-        if !(f.offset_excess <= 1.0)
-            || !(f.half_excess <= 1.0)
-            || f.aligned.iter().any(|v| !(*v <= case.ceiling))
+        if !within(f.offset_excess, 1.0)
+            || !within(f.half_excess, 1.0)
+            || f.aligned.iter().any(|v| !within(*v, case.ceiling))
         {
             failed.push(case.name);
         }

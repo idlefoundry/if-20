@@ -5,7 +5,7 @@ fn main() -> Result<(), String> {
     let cal = ms20::calibration::from_env()?;
     let args: Vec<f64> = std::env::args()
         .skip(1)
-        .map(|s| s.parse().unwrap())
+        .map(|s| s.parse().expect("present"))
         .collect();
     let rates = if args.is_empty() {
         vec![0.0, 0.25, 0.5, 0.75, 1.0]
@@ -24,7 +24,7 @@ fn main() -> Result<(), String> {
             let t = std::time::Instant::now();
             let mut prep = Prep::new(&p, &cal)?;
             if let Ok(v) = std::env::var("MG_TOL") {
-                let v: Vec<f64> = v.split(',').map(|x| x.parse().unwrap()).collect();
+                let v: Vec<f64> = v.split(',').map(|x| x.parse().expect("present")).collect();
                 prep.tol.abs = v[0];
                 prep.tol.rel = v[1];
                 prep.h_max = v[2];

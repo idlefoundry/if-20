@@ -6,7 +6,7 @@ const RATE: f64 = 48_000.0;
 fn main() -> Result<(), String> {
     let a: Vec<f64> = std::env::args()
         .skip(1)
-        .map(|s| s.parse().unwrap())
+        .map(|s| s.parse().expect("present"))
         .collect();
     let cal = ms20::calibration::from_env()?;
     let mut p = Panel::default();
@@ -25,11 +25,11 @@ fn main() -> Result<(), String> {
     let mut k = 0usize;
     let mut probe = m.clone();
     probe.record_events();
-    while probe.events.as_ref().unwrap().len() < 3 && k < 48_000 * 40 {
+    while probe.events.as_ref().expect("present").len() < 3 && k < 48_000 * 40 {
         probe.step();
         k += 1;
     }
-    let ev = probe.events.unwrap();
+    let ev = probe.events.expect("present");
     let period = ev[2].0 - ev[0].0;
     let stop = 1e-3 + period * a[2];
     let n = (stop * RATE) as usize;
@@ -47,7 +47,10 @@ fn main() -> Result<(), String> {
     );
     let ng = plugin_kit_spice::Ngspice::find().map_err(|e| e.to_string())?;
     let work = std::env::temp_dir().join(format!("mg-compare-{}", std::process::id()));
-    let step = (period / 2000.0).min(1e-4);
+    let step = std::env::var("MG_STEP")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or((period / 10_000.0).clamp(2e-6, 1e-4));
     let plot = ms20_lab::eg1_mg_hi::run_mg(
         &ng,
         cal.build,

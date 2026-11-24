@@ -1296,7 +1296,6 @@ impl Eg1 {
         let left = seconds - done;
         if left > 0.0 {
             let t0 = self.time;
-            self.time = t0;
             self.run(left);
             self.time = t0 + left;
         }

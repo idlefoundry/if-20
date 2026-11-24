@@ -18,6 +18,7 @@ mod audit {
     thread_local! {
         static COUNT: Cell<u64> = const { Cell::new(0) };
     }
+    #[derive(Debug)]
     pub struct Allocator;
     unsafe impl GlobalAlloc for Allocator {
         unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
@@ -41,6 +42,11 @@ mod audit {
 static ALLOCATOR: audit::Allocator = audit::Allocator;
 
 const RATE: f64 = 48_000.0;
+
+/// `v` is finite and within `bound` (NaN fails).
+fn within(v: f64, bound: f64) -> bool {
+    v.is_finite() && v.abs() <= bound
+}
 const NEW: Calibration = Calibration::REFERENCE_2026_11_23;
 const OLD: Calibration = Calibration::REFERENCE_2026_11_06;
 
@@ -148,7 +154,9 @@ fn check(
         &cal.trims,
         &p,
         stop + period,
-        (period / 2000.0).min(1e-4),
+        // A ten-thousandth of the period (2 to 100 us): at a two-thousandth ngspice put FREQ 5
+        // WAVE 5's period 0.08 % long; at 10 us it agrees with finer runs.
+        (period / 10_000.0).clamp(2e-6, 1e-4),
         "reltol=1e-6",
         &work(cal, &name),
     )
@@ -185,9 +193,9 @@ fn matrix(cal: Calibration, cases: &[(f64, f64, f64)]) {
             1e3 * (c.bottom[0] - c.bottom[1]),
             c.points
         );
-        if !(period.abs() <= 1e-3)
-            || c.halves.iter().any(|h| !(h.abs() <= 1e-3))
-            || c.aligned.iter().any(|a| !(*a <= ceiling))
+        if !within(period, 1e-3)
+            || c.halves.iter().any(|h| !within(*h, 1e-3))
+            || c.aligned.iter().any(|a| !within(*a, ceiling))
             || c.points < 100
         {
             failed.push((freq, wave));

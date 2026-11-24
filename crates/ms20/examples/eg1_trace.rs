@@ -4,7 +4,7 @@ use ms20_circuit::Panel;
 fn main() -> Result<(), String> {
     let a: Vec<f64> = std::env::args()
         .skip(1)
-        .map(|s| s.parse().unwrap())
+        .map(|s| s.parse().expect("present"))
         .collect();
     let cal = ms20::calibration::from_env()?;
     let mut p = Panel::default();

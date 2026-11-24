@@ -288,9 +288,9 @@ impl Prep {
         // The transient from the start, on the full network.
         let full = Net::of_parts(Section::ModulationGenerator, &self.parts)?;
         let mut x0 = vec![0.0; full.nodes()];
-        for k in 0..full.nodes() {
+        for (k, x) in x0.iter_mut().enumerate() {
             if let Some(j) = net.index(full.name(k)) {
-                x0[k] = xs_start[j];
+                *x = xs_start[j];
             } else if full.name(k) != "IC14:x" {
                 return Err(format!("unmapped node {}", full.name(k)));
             }

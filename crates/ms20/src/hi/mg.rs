@@ -119,8 +119,10 @@ impl Grid {
     pub fn rates(cal: &Calibration) -> Result<Vec<f64>, String> {
         (0..=10)
             .map(|m| {
-                let mut p = Panel::default();
-                p.mg_rate = m as f64;
+                let p = Panel {
+                    mg_rate: m as f64,
+                    ..Panel::default()
+                };
                 cal.panel(&p).map(|e| e.mg_rate)
             })
             .collect()
@@ -142,8 +144,8 @@ impl Grid {
             .map_or(1, |n| n.get())
             .clamp(1, 8);
         let next = Mutex::new(0usize);
-        let results: Mutex<Vec<Option<Result<[mg_prep::State; 2], String>>>> =
-            Mutex::new(vec![None; panels.len()]);
+        type Slot = Option<Result<[mg_prep::State; 2], String>>;
+        let results: Mutex<Vec<Slot>> = Mutex::new(vec![None; panels.len()]);
         std::thread::scope(|s| {
             for _ in 0..threads {
                 s.spawn(|| {
@@ -354,10 +356,10 @@ impl Mg {
             *s = lin * (1.0 + vx / voc);
         }
         let scale = s0[0].abs() + s0[1].abs();
-        for i in 0..2 {
+        for (i, &s0) in s0.iter().enumerate() {
             let s1 = mix(&|n| n.s1, i);
             self.here[i] = Here {
-                s0: s0[i],
+                s0,
                 s1,
                 phi: if (s1 * self.h).abs() > 1e-12 {
                     libm::expm1(s1 * self.h) / s1

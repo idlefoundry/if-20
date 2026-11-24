@@ -12,7 +12,7 @@ fn main() -> Result<(), String> {
         .skip(1)
         .map(|s| s.parse::<f64>().map_err(|e| e.to_string()))
         .collect::<Result<_, _>>()?;
-    if a.len() < 6 || a.len() % 2 != 0 {
+    if a.len() < 6 || !a.len().is_multiple_of(2) {
         return Err("usage: delay attack release stop on off [on off ...]".into());
     }
     let cal = ms20::calibration::from_env()?;
@@ -79,7 +79,7 @@ fn main() -> Result<(), String> {
     let events: Vec<(f64, f64)> = m
         .events
         .as_ref()
-        .unwrap()
+        .expect("present")
         .iter()
         .filter_map(|(t, e)| match e {
             Event::AttackOn => Some((*t, 1.0)),
@@ -87,7 +87,7 @@ fn main() -> Result<(), String> {
             _ => None,
         })
         .collect();
-    eprintln!("model events {:?}", m.events.as_ref().unwrap());
+    eprintln!("model events {:?}", m.events.as_ref().expect("present"));
     let ng = plugin_kit_spice::Ngspice::find().map_err(|e| e.to_string())?;
     let work = std::env::temp_dir().join(format!("eg1-compare-{}", std::process::id()));
     let plot = ms20_lab::eg1_mg_hi::run_eg1(
