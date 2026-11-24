@@ -22,7 +22,13 @@ fn main() -> Result<(), String> {
             let mut p = Panel::default();
             (p.mg_rate, p.mg_shape) = (r, sh);
             let t = std::time::Instant::now();
-            let prep = Prep::new(&p, &cal)?;
+            let mut prep = Prep::new(&p, &cal)?;
+            if let Ok(v) = std::env::var("MG_TOL") {
+                let v: Vec<f64> = v.split(',').map(|x| x.parse().unwrap()).collect();
+                prep.tol.abs = v[0];
+                prep.tol.rel = v[1];
+                prep.h_max = v[2];
+            }
             let [hi, lo] = prep.pair()?;
             let el = t.elapsed();
             for (n, s) in [("high", &hi), ("low", &lo)] {

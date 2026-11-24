@@ -24,6 +24,18 @@ pub const BRANCH: usize = 16;
 /// The branch table's span before the transition's start, V of the triangle.
 pub const BRANCH_SPAN: f64 = 0.3;
 
+/// The branch table's point `k`'s distance before the start, V: cubic in `k`, so that the
+/// points crowd towards the start where the Schmitt input's sag bends hardest.
+pub fn branch_distance(k: usize) -> f64 {
+    let u = (BRANCH - 1 - k) as f64 / (BRANCH - 1) as f64;
+    BRANCH_SPAN * u * u * u
+}
+
+/// The (fractional) branch point at `d` V before the start (inverse of [`branch_distance`]).
+pub fn branch_point(d: f64) -> f64 {
+    (BRANCH - 1) as f64 * (1.0 - libm::cbrt((d / BRANCH_SPAN).clamp(0.0, 1.0)))
+}
+
 /// The τ of transition table point `k`.
 pub fn tau(k: usize) -> f64 {
     if k <= FINE_POINTS {
@@ -44,7 +56,7 @@ pub struct State {
     pub levels: [f64; 3],
     pub level_slopes: [f64; 3],
     /// Where the transition starts (tri), V, and the branch table before it: the three
-    /// levels at `start - BRANCH_SPAN (1 - k / (BRANCH - 1))`.
+    /// levels at [`branch_distance`] before it.
     pub start: f64,
     pub branch: [[f64; 3]; BRANCH],
     /// After the start: the new ramp's line `start + offset + s_new τ` (s_new the other state's
@@ -58,6 +70,7 @@ pub struct State {
 }
 
 /// The MG's parts at a panel and the values the preparation reads.
+#[derive(Debug, Clone)]
 pub struct Prep {
     parts: Vec<Part>,
     c22: f64,
@@ -65,6 +78,9 @@ pub struct Prep {
     r_bot: f64,
     r149: f64,
     card: md::OpAmp,
+    /// The transient's tolerances and longest step.
+    pub tol: Tolerance,
+    pub h_max: f64,
 }
 
 fn value(parts: &[Part], name: &str) -> Result<f64, String> {
@@ -117,6 +133,12 @@ impl Prep {
             r_bot,
             card: md::OATL081,
             parts,
+            tol: Tolerance {
+                abs: 1e-7,
+                rel: 1e-6,
+                max_share: 1.0,
+            },
+            h_max: 2e-6,
         })
     }
 
@@ -173,7 +195,7 @@ impl Prep {
         }
         let dir = if high { -1.0 } else { 1.0 };
         let solves = std::cell::Cell::new(0u64);
-        let mut at = |net: &mut Net, x: &mut Vec<f64>, tri: f64| -> Result<(), String> {
+        let at = |net: &mut Net, x: &mut Vec<f64>, tri: f64| -> Result<(), String> {
             self.hold(net, tri)?;
             *x = net.dc_continue(x)?;
             solves.set(solves.get() + 1);
@@ -207,23 +229,37 @@ impl Prep {
             Self::levels(&net, &xs[1]),
         );
         let level_slopes = std::array::from_fn(|i| (lb[i] - la[i]) / (tb - ta));
-        // March along the branch to its fold (where the Schmitt trigger snaps): the step halves
-        // where the solve fails or leaves the branch, down to a microvolt.
+        // March along the branch to its fold (where the Schmitt trigger snaps): continued to
+        // 30 mV short of the Schmitt input's straight-line zero, then by steps that halve where
+        // the solve fails or leaves the branch, down to a microvolt.
+        let (sp1, sp2) = (xs[1][ksp], xs[2][ksp]);
+        let predicted = -sp1 / ((sp2 - sp1) * dir);
+        let near = predicted - dir * 0.03;
         let mut tri = dir;
         x = xs[2].clone();
-        let mut step = 0.1;
+        while (near - tri) * dir > 1e-12 {
+            let next = if (near - tri).abs() > 0.5 {
+                tri + 0.5 * dir
+            } else {
+                near
+            };
+            at(&mut net, &mut x, next)?;
+            tri = next;
+        }
+        let mut step = 0.01;
         let mut good = x.clone();
         while step > 1e-6 {
             let next = tri + dir * step;
-            match at(&mut net, &mut x, next) {
-                Ok(()) => {
+            self.hold(&mut net, next)?;
+            solves.set(solves.get() + 1);
+            // Close to the fold a converging continuation takes a few iterations; 40 without
+            // convergence count as past it.
+            match net.dc_try(&good, 40) {
+                Ok(y) if (y[kq] > 0.0) == high => {
                     tri = next;
-                    good = x.clone();
+                    good = y;
                 }
-                Err(_) => {
-                    x = good.clone();
-                    step *= 0.5;
-                }
+                _ => step *= 0.5,
             }
             if solves.get() > 600 {
                 return Err("the MG's march to its fold did not end".into());
@@ -242,7 +278,7 @@ impl Prep {
         let mut branch = [[0.0; 3]; BRANCH];
         let mut y = xs_start.clone();
         for k in (0..BRANCH).rev() {
-            let t = start - dir * BRANCH_SPAN * (1.0 - k as f64 / (BRANCH - 1) as f64);
+            let t = start - dir * branch_distance(k);
             self.hold(&mut net, t)?;
             y = net.dc_continue(&y)?;
             work[0] += 1;
@@ -265,12 +301,7 @@ impl Prep {
             -i_in + (xs_start[k("mg_triangle_drive")] - xs_start[k("mg_schmitt_plus")]) / self.r149;
         let kx = full.index("IC14:x").ok_or("no IC14:x")?;
         x0[kx] = start + self.card.rout * i_out;
-        let tol = Tolerance {
-            abs: 1e-7,
-            rel: 1e-6,
-            max_share: 1.0,
-        };
-        let mut tr = Transient::start(&full, x0, tol, 2e-6)?;
+        let mut tr = Transient::start(&full, x0, self.tol, self.h_max)?;
         let names = [
             "mg_triangle_drive",
             "mg_square_drive",

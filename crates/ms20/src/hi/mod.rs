@@ -13,6 +13,7 @@ pub mod filter;
 pub mod keyboard;
 pub mod keyboard_deck;
 pub mod lin;
+pub mod mg;
 pub mod mg_prep;
 pub mod pitch;
 pub mod pw;

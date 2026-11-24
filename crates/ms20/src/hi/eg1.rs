@@ -554,6 +554,11 @@ impl Eg1 {
         if !rate.is_finite() || rate < 1000.0 {
             return Err("invalid rate".into());
         }
+        for v in [panel.eg1.delay, panel.eg1.attack, panel.eg1.release] {
+            if !v.is_finite() || !(0.0..=1.0).contains(&v) {
+                return Err("an EG1 control outside 0 to 1".into());
+            }
+        }
         let parts = cal.parts(&[Section::Eg1], panel)?;
         let card = md::CMOS
             .iter()
@@ -773,28 +778,16 @@ impl Eg1 {
 
     /// The terminal's map at drive `z` and its slope dx/dz.
     fn solve_terminal(&mut self, z: f64, key: bool) -> (f64, f64) {
-        let table = if key {
-            &self.shared.down
-        } else {
-            &self.shared.up
-        };
         let (mut u, mut c) = (self.u, self.c);
-        let r27 = self.controls.r27;
         let mut converged = false;
         let (mut ib, mut di) = (0.0, 0.0);
         let (mut a11, mut a12, mut a21, mut a22) = (1.0, 0.0, 0.0, 1.0);
         for _ in 0..NEWTON_CAP {
             self.counters.newton += 1;
             self.counters.newton_terminal += 1;
-            let (id, gd) = self.diode(u);
-            let v = u + self.d_rs * id;
-            let dv = 1.0 + self.d_rs * gd;
-            (ib, di) = table.eval(c);
-            // r1 = I(c) - v/R27 - Id(u); r2 = z - k_i I(c) - c - v.
-            let r1 = ib - v / r27 - id;
-            let r2 = z - self.k_i * ib - c - v;
-            (a11, a12) = (-dv / r27 - gd, di);
-            (a21, a22) = (-dv, -self.k_i * di - 1.0);
+            let ([r1, r2], [[b11, b12], [b21, b22]], i, d) = self.terminal_residual(z, u, c, key);
+            (ib, di) = (i, d);
+            (a11, a12, a21, a22) = (b11, b12, b21, b22);
             let det = a11 * a22 - a12 * a21;
             let du = (-r1 * a22 + r2 * a12) / det;
             let dc = (-r2 * a11 + r1 * a21) / det;
@@ -826,6 +819,121 @@ impl Eg1 {
         (x, 1.0 - self.k_i * di * dc)
     }
 
+    /// The terminal's residuals at drive `z`, D25's junction voltage `u` and the collector `c`,
+    /// their Jacobian in (u, c), the branch current and its slope in `c`:
+    /// `r1 = I(c) - v / R27 - Id(u)`, `r2 = z - k_i I(c) - c - v`, `v = u + RS Id(u)`.
+    #[inline]
+    fn terminal_residual(
+        &self,
+        z: f64,
+        u: f64,
+        c: f64,
+        key: bool,
+    ) -> ([f64; 2], [[f64; 2]; 2], f64, f64) {
+        let table = if key {
+            &self.shared.down
+        } else {
+            &self.shared.up
+        };
+        let r27 = self.controls.r27;
+        let (id, gd) = self.diode(u);
+        let v = u + self.d_rs * id;
+        let dv = 1.0 + self.d_rs * gd;
+        let (ib, di) = table.eval(c);
+        (
+            [ib - v / r27 - id, z - self.k_i * ib - c - v],
+            [[-dv / r27 - gd, di], [-dv, -self.k_i * di - 1.0]],
+            ib,
+            di,
+        )
+    }
+
+    /// The gate's flow term `phi` (Cin Rprot dg/dt) at gate `g` and terminal `x`, and its slope
+    /// in `g`.
+    #[inline]
+    fn gate_phi(&self, g: f64, x: f64) -> (f64, f64) {
+        let leak = self.rprot / self.rleak;
+        let (t, dt) = self.control(g);
+        (
+            self.a_x * x + self.a_t * t + (self.a_g - 1.0) * g - g * leak,
+            self.a_t * dt + (self.a_g - 1.0) - leak,
+        )
+    }
+
+    /// The worst relative difference of each analytic Jacobian from its central difference,
+    /// over a spread of operating points: the terminal's, the channels', the gate's, the
+    /// inverter's and the tables' slopes.
+    pub fn jacobian_errors(&mut self) -> Vec<(&'static str, f64)> {
+        let rel = |a: f64, n: f64, scale: f64| (a - n).abs() / n.abs().max(scale);
+        let mut out = Vec::new();
+        let mut worst = 0.0f64;
+        for key in [false, true] {
+            for z in [0.5, 3.0, 9.0, 14.0] {
+                let (_, _) = self.solve_terminal(z, key);
+                for (du0, dc0) in [(0.0, 0.0), (0.05, 0.3), (-0.05, -0.3), (0.2, 1.0)] {
+                    let (u, c) = (self.u + du0, self.c + dc0);
+                    let (_, j, _, _) = self.terminal_residual(z, u, c, key);
+                    let (h_u, h_c) = (1e-7, 1e-6);
+                    let (rp, _, _, _) = self.terminal_residual(z, u + h_u, c, key);
+                    let (rm, _, _, _) = self.terminal_residual(z, u - h_u, c, key);
+                    let (cp, _, _, _) = self.terminal_residual(z, u, c + h_c, key);
+                    let (cm, _, _, _) = self.terminal_residual(z, u, c - h_c, key);
+                    for i in 0..2 {
+                        let du = (rp[i] - rm[i]) / (2.0 * h_u);
+                        let dc = (cp[i] - cm[i]) / (2.0 * h_c);
+                        worst = worst
+                            .max(rel(j[i][0], du, 1e-9))
+                            .max(rel(j[i][1], dc, 1e-9));
+                    }
+                }
+            }
+        }
+        out.push(("terminal", worst));
+        let mut worst = 0.0f64;
+        for t in [0.0, 5.0, self.vdd] {
+            for v in [0.05, 0.5, 3.0, 7.0, 9.9] {
+                let (_, d) = self.currents(v, t);
+                let h = 1e-6;
+                let fp = self.currents(v + h, t).0;
+                let fm = self.currents(v - h, t).0;
+                worst = worst.max(rel(d, (fp - fm) / (2.0 * h), 1e-12));
+            }
+        }
+        out.push(("channels", worst));
+        let mut worst = 0.0f64;
+        for g in [3.0, 7.0, 7.43, 7.6, 12.0] {
+            let (_, d) = self.gate_phi(g, 8.0);
+            let h = 1e-6;
+            let n = (self.gate_phi(g + h, 8.0).0 - self.gate_phi(g - h, 8.0).0) / (2.0 * h);
+            worst = worst.max(rel(d, n, 1e-9));
+        }
+        out.push(("gate", worst));
+        let mut worst = 0.0f64;
+        for vin in [3.0, 7.3, 7.45, 7.55, 7.7, 12.0] {
+            let (_, d) = inverter(&self.ch, self.vdd, vin).unwrap_or((f64::NAN, f64::NAN));
+            let h = 1e-6;
+            let p = inverter(&self.ch, self.vdd, vin + h).map_or(f64::NAN, |v| v.0);
+            let m = inverter(&self.ch, self.vdd, vin - h).map_or(f64::NAN, |v| v.0);
+            worst = worst.max(rel(d, (p - m) / (2.0 * h), 1e-9));
+        }
+        out.push(("inverter", worst));
+        let mut worst = 0.0f64;
+        for (table, xs) in [
+            (&self.shared.transfer, [3.0, 7.0, 7.4, 7.6, 12.0]),
+            (&self.shared.up, [0.1, 0.3, 2.0, 9.0, 14.5]),
+            (&self.shared.down, [0.1, 0.3, 2.0, 9.0, 14.5]),
+        ] {
+            for x in xs {
+                let (_, d) = table.eval(x);
+                let h = 1e-7;
+                let n = (table.eval(x + h).0 - table.eval(x - h).0) / (2.0 * h);
+                worst = worst.max(rel(d, n, 1e-9));
+            }
+        }
+        out.push(("tables", worst));
+        out
+    }
+
     /// C39's slope at `y`.
     #[inline]
     fn dy(&mut self, y: f64, t: f64, g: f64, key: bool) -> f64 {
@@ -838,14 +946,7 @@ impl Eg1 {
     /// follows its quasi-static value).
     fn gate(&mut self, g0: f64, x0: f64, x1: f64, k: f64, trap: bool) -> (f64, f64) {
         let alpha = self.cin * self.rprot / k;
-        let leak = self.rprot / self.rleak;
-        let phi = |s: &Self, g: f64, x: f64| {
-            let (t, dt) = s.control(g);
-            (
-                s.a_x * x + s.a_t * t + (s.a_g - 1.0) * g - g * leak,
-                s.a_t * dt + (s.a_g - 1.0) - leak,
-            )
-        };
+        let phi = |s: &Self, g: f64, x: f64| s.gate_phi(g, x);
         let (w, base) = if trap {
             (0.5, 0.5 * phi(self, g0, x0).0)
         } else {
