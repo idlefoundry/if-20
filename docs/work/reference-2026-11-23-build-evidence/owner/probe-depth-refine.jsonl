@@ -1,0 +1,4 @@
+{"filter":"lp","depth":"mg","fraction":0.046275,"oct_per_volt":0.07236577454942801,"note":"mark 2 refined by secant after fit-depth-lp-mg"}
+{"filter":"lp","depth":"mg","fraction":0.046326,"oct_per_volt":0.07244245932883954}
+{"filter":"lp","depth":"eg2","fraction":0.133935,"oct_per_volt":0.18475543195437008,"note":"mark 4 refined by secant after fit-depth-lp-eg2"}
+{"filter":"lp","depth":"eg2","fraction":0.13379,"oct_per_volt":0.18458086072207294}

@@ -1,0 +1,19 @@
+{
+  "filter": "lp",
+  "build": "ref",
+  "cutoff_fraction": 0.60091,
+  "peak_fraction": 0.55998,
+  "oscillation_hz": 1535.8276405174781,
+  "oscillation_peak_v": 0.28480751187208037,
+  "small_signal_peak_hz": 1557.967004103154,
+  "small_signal_peak_db": 11.097774073865697,
+  "small_signal_gain_at_peak": 0.6445943043171646,
+  "drive_0p3_peak_v": 0.15437561635728356,
+  "out_0p3_re_osc_db": -10.112711040385642,
+  "measured_0p3_re_osc_db": -10.11,
+  "out_0p3_compression_db": -0.9789856114463868,
+  "out_2_re_osc_db": -1.594719262991172,
+  "measured_2_re_osc_db": -1.83,
+  "compression_db": -7.9601830414919075,
+  "measured_compression_db": -8.198174818886377
+}

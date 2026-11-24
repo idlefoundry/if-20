@@ -1,0 +1,18 @@
+{"time": "eg1-delay", "part": "VR27", "track_ohm": 1150000.0, "mark": 10, "seconds": 6.241511908917792}
+{"time": "eg1-delay", "part": "VR27", "track_ohm": 1180000.0, "mark": 10, "seconds": 6.414291065583404}
+{"time": "eg1-attack", "part": "VR28", "track_ohm": 1870000.0, "mark": 10, "seconds": 6.087789197772293}
+{"time": "eg1-attack", "part": "VR28", "track_ohm": 1820000.0, "mark": 10, "seconds": 5.931571809914029}
+{"time": "eg1-release", "part": "VR29", "track_ohm": 2050000.0, "mark": 10, "seconds": 6.770041015363421}
+{"time": "eg1-release", "part": "VR29", "track_ohm": 2100000.0, "mark": 10, "seconds": 6.9350495628291515}
+{"time": "eg2-attack", "part": "VR33", "track_ohm": 1330000.0, "mark": 10, "seconds": 3.9974059675349736, "also_set": "R169=4120"}
+{"time": "eg2-attack", "part": "VR33", "track_ohm": 1370000.0, "mark": 10, "seconds": 4.116441832896533, "also_set": "R169=4120"}
+{"time": "eg2-decay", "part": "VR32", "track_ohm": 1540000.0, "mark": 10, "seconds": 8.267226787957632, "also_set": "R169=4120"}
+{"time": "eg2-decay", "part": "VR32", "track_ohm": 1580000.0, "mark": 10, "seconds": 8.36145189700679, "also_set": "R169=4120"}
+{"time": "eg2-release", "part": "VR31.RELEASE", "track_ohm": 1400000.0, "mark": 10, "seconds": 9.521274569171547, "also_set": "R169=4120"}
+{"time": "eg2-release", "part": "VR31.RELEASE", "track_ohm": 1430000.0, "mark": 10, "seconds": 9.725268944313855, "also_set": "R169=4120"}
+{"time": "eg2-hold", "part": "VR34", "track_ohm": 1870000.0, "mark": 10, "seconds": 15.417855221830617, "also_set": "R169=4120"}
+{"time": "eg2-hold", "part": "VR34", "track_ohm": 1820000.0, "mark": 10, "seconds": 14.967287445399775, "also_set": "R169=4120"}
+{"time": "eg2-hold", "part": "VR34", "track_ohm": 2000000.0, "mark": 10, "seconds": 16.60157442665513, "also_set": "R169=4120"}
+{"time": "eg2-decay", "part": "VR32", "track_ohm": 1540000.0, "mark": 10, "seconds": 9.823260481868324, "also_set": "build tracks (run sized by them)"}
+{"time": "eg2-decay", "part": "VR32", "track_ohm": 1500000.0, "mark": 10, "seconds": 9.629100465435933, "also_set": "build tracks (run sized by 1.54 Mohm)"}
+{"note": "the earlier eg2-decay rows at 1.54e6 and 1.58e6 ran with the drawn 1 Mohm sizing the gate (the decay unfinished at gate off); superseded by the last two rows"}
