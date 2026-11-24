@@ -400,7 +400,12 @@ fn probe_hp_peak_offset(ng: &Ngspice, root: &Path, b: &str) -> Result<(), String
     };
     let dial = |c: Control, m: f64| c.electrical_with(m, AudioLaw::GenericTwoDecades, bb);
     let ac = |p: &ms20_circuit::Panel| -> Result<plugin_kit_spice::Plot, String> {
-        r::run(ng, &r::filter_ac_deck(p, &trims, bb)?, r::FILTER_AC_ANALYSIS, root)
+        r::run(
+            ng,
+            &r::filter_ac_deck(p, &trims, bb)?,
+            r::FILTER_AC_ANALYSIS,
+            root,
+        )
     };
     let open = ac(&r::filter_panel(Filter::LowPass, 1.0, 0.0))?;
     let cutoff = dial(Control::HpCutoff, 6.0)?;
@@ -443,8 +448,10 @@ fn probe_hp_peak_offset(ng: &Ngspice, root: &Path, b: &str) -> Result<(), String
             "open_lp_db": {"at_peak": at_peak, "median_over_round1_passband": median(&open_lp, 8.0 * corner, 40000.0)?},
         }));
     }
-    print(&json!({"build": b, "cutoff_fraction": cutoff, "corner_hz": corner,
-        "machine": ms20_lab::power::machine(), "rows": rows}))
+    print(
+        &json!({"build": b, "cutoff_fraction": cutoff, "corner_hz": corner,
+        "machine": ms20_lab::power::machine(), "rows": rows}),
+    )
 }
 
 /// The low-pass's PEAK 10 self-oscillation at CUTOFF marks 0, 1, 2 and 6 and its PEAK 7 peak at

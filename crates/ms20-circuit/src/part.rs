@@ -374,8 +374,8 @@ impl MeasuredLaw {
             // 0.5 dB ripple floor) spaced linearly; mark 8 puts the drawn onset (fraction 0.786) at
             // the measured 1/Q zero, 7.82; mark 9 halfway to the track's end.
             Self::Klm307HpPeak => &[
-                0.0, 0.081689, 0.16338, 0.27176, 0.37158, 0.47569, 0.56789, 0.62927, 0.8204, 0.9102,
-                1.0,
+                0.0, 0.081689, 0.16338, 0.27176, 0.37158, 0.47569, 0.56789, 0.62927, 0.8204,
+                0.9102, 1.0,
             ],
             // As `Klm307HpPeak`: marks 3 to 8 fitted, 1 and 2 spaced linearly; the onset rule asks for
             // mark 9 past the track's end, so marks 9 and 10 are its end (the onset at 8.39, measured
