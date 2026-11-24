@@ -76,7 +76,8 @@ fn the_drawn_envelope_paths_pull_down_from_the_held_level() {
     );
 }
 
-/// FM MG and FM EG1 through their shared law, within the law's stated 1 %.
+/// FM MG and FM EG1 through their shared law, within the law's stated 1.2 % at marks 2 to 10 (half
+/// the two pots' measured difference: the law is the mean of their fits).
 #[test]
 fn fm_depth_marks_match() {
     let Some(ng) = ngspice("fm_depth_marks_match") else {
@@ -96,7 +97,7 @@ fn fm_depth_marks_match() {
         );
     }
 }
-const FM_TOLERANCE: f64 = 0.01;
+const FM_TOLERANCE: f64 = 0.012;
 
 /// The four REV 1 depth pots at their fitted marks within 0.5 %, and mark 10's recorded shortfall
 /// (the drawn track's end).
@@ -120,7 +121,7 @@ fn filter_depth_marks_match() {
         );
     }
     let ten = at(Filter::LowPass, Depth::Eg2, 10.0);
-    assert!((ten / 1.6086 - 1.0).abs() < 0.005, "LP EG2 mark 10: {ten}");
+    assert!((ten / 1.5626 - 1.0).abs() < 0.005, "LP EG2 mark 10: {ten}");
     assert!(ten < 0.9 * 1.86972, "the shortfall is recorded, not forced");
 }
 

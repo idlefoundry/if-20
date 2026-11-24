@@ -173,8 +173,10 @@ pub fn fm_pitches(plot: &Plot, start: f64) -> Result<(f64, f64), String> {
 // The filters' EG2 and MG depths (VR17, VR18, VR24, VR23)
 
 /// `filter` at CUTOFF `cutoff` and PEAK 10, kicked as `self_oscillation_deck` kicks it, with its
-/// EG2 depth at `eg` and MG depth at `mg` (fractions), the filters' EG2 normal (`eg2_vcf`) held at
-/// `eg2_vcf` volts and the total modulation follower (`to_vcf`) at `to_vcf` volts.
+/// EG2 depth at `eg` and MG depth at `mg` (fractions), EG2's filter output held at `eg2_vcf` volts
+/// and the total modulation follower (`to_vcf`) at `to_vcf` volts. EG2's output is IC20.b's
+/// (`eg2_vcf_drive`, EG2 less its SUSTAIN level), reaching the normals through the drawn R161 as on
+/// the board, so both filters' EG2 depth pots load it.
 #[allow(clippy::too_many_arguments)]
 pub fn filter_mod_deck(
     filter: r1::Filter,
@@ -198,13 +200,33 @@ pub fn filter_mod_deck(
     let deck = replace_once(
         &deck,
         "v_fixture_filter_envelope eg2_vcf 0 0",
-        &format!("v_fixture_filter_envelope eg2_vcf 0 {eg2_vcf}"),
+        &format!(
+            "v_fixture_filter_envelope eg2_vcf_drive 0 {eg2_vcf}\n{}",
+            r161()?.trim_end()
+        ),
     )?;
     replace_once(
         &deck,
         "v_fixture_total to_vcf 0 0",
         &format!("v_fixture_total to_vcf 0 {to_vcf}"),
     )
+}
+
+/// EG2's R161 from its drawn section: IC20.b's output to the filters' EG2 normal.
+fn r161() -> Result<String, String> {
+    let parts: Vec<_> = circuit::section_with(
+        Section::Eg2,
+        &Panel::default(),
+        &Trims::FACTORY,
+        Build::DRAWING,
+    )?
+    .into_iter()
+    .filter(|p| p.refdes == "R161" && p.instance.is_empty())
+    .collect();
+    if parts.len() != 1 || parts[0].nodes != ["eg2_vcf_drive", "eg2_vcf"] {
+        return Err("EG2's R161 has changed".into());
+    }
+    netlist::elements(&parts)
 }
 
 /// The filter's self-oscillation with the bench of `filter_mod_deck`, Hz, from a first guess.

@@ -325,20 +325,20 @@ impl MeasuredLaw {
             ],
             // Octaves per volt of EG2 at CUTOFF 2, PEAK 10, marks 2 to 10 (round2-filters.md, section 4);
             // marks 1, 3, 5, 7 and 9 in the LEVEL law's shape, mark 0 the track's end. Mark 10 (1.84
-            // octaves per volt) lies past the drawn track's 1.53, so it is the track's end.
+            // octaves per volt) lies past the drawn track's 1.48, so it is the track's end.
             Self::HpEg2Depth => &[
-                0.0, 0.015617, 0.054734, 0.092601, 0.12972, 0.17068, 0.21149, 0.46668, 0.77546,
-                0.94932, 1.0,
+                0.0, 0.015944, 0.055882, 0.094611, 0.13258, 0.17454, 0.21635, 0.4758, 0.78974,
+                0.95254, 1.0,
             ],
             // As `HpEg2Depth`, per volt of the MG triangle; mark 10 (1.73) lies past the track's 1.62.
             Self::HpMgDepth => &[
                 0.0, 0.014605, 0.051188, 0.083768, 0.11571, 0.14614, 0.17646, 0.40896, 0.69028,
                 0.9301, 1.0,
             ],
-            // As `HpEg2Depth`; mark 10 (1.87) lies past the track's 1.61.
+            // As `HpEg2Depth`; mark 10 (1.87) lies past the track's 1.56.
             Self::LpEg2Depth => &[
-                0.0, 0.015534, 0.054445, 0.090151, 0.12516, 0.16065, 0.19601, 0.45324, 0.76448,
-                0.94684, 1.0,
+                0.0, 0.01586, 0.055586, 0.092102, 0.1279, 0.16427, 0.20052, 0.46212, 0.77867,
+                0.95004, 1.0,
             ],
             // As `HpEg2Depth`, per volt of the MG triangle; mark 10 (1.76) lies past the track's 1.68.
             Self::LpMgDepth => &[

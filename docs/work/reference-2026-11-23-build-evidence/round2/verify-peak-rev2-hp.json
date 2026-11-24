@@ -1,0 +1,54 @@
+{
+  "law": "peak-rev2-hp",
+  "build": "ref-rev2",
+  "rows": [
+    {
+      "mark": 0,
+      "measured": 0.01,
+      "circuit": 0.0,
+      "residual": -0.01
+    },
+    {
+      "mark": 1,
+      "measured": 0.06,
+      "circuit": 0.0,
+      "residual": -0.06
+    },
+    {
+      "mark": 2,
+      "measured": 1.12,
+      "circuit": 1.1170839380777342,
+      "residual": -0.0029160619222659
+    },
+    {
+      "mark": 3,
+      "measured": 3.07,
+      "circuit": 3.064979680449821,
+      "residual": -0.005020319550178787
+    },
+    {
+      "mark": 4,
+      "measured": 5.31,
+      "circuit": 5.305917618811234,
+      "residual": -0.0040823811887653605
+    },
+    {
+      "mark": 5,
+      "measured": 8.2,
+      "circuit": 8.190307125822782,
+      "residual": -0.009692874177217092
+    },
+    {
+      "mark": 6,
+      "measured": 11.1,
+      "circuit": 11.086574680808818,
+      "residual": -0.013425319191181728
+    },
+    {
+      "mark": 7,
+      "measured": 14.62,
+      "circuit": 14.605878848868237,
+      "residual": -0.014121151131762488
+    }
+  ]
+}

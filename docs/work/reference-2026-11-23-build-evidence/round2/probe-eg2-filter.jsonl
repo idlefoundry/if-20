@@ -1,0 +1,2 @@
+{"args": "lp 0.4 0.3 1.0", "result": {"rest_hz":60.15899499997899,"rest_err":null,"held_hz":271.49650947029147,"held_err":null,"eg2_vca_rest":1.729137121594254e-8,"eg2_vca_held":4.927543288272059,"eg2_vcf_rest":-4.828222266202289,"eg2_vcf_held":-0.0007729123171836317}}
+{"args": "lp 0.4 0 1.0", "result": {"rest_hz":275.6197158637394,"rest_err":null,"held_hz":275.5908307731831,"held_err":null,"eg2_vca_rest":1.7291371216376222e-8,"eg2_vca_held":4.927543288272059,"eg2_vcf_rest":-4.8313426035556954,"eg2_vcf_held":-0.000612553448126601}}
