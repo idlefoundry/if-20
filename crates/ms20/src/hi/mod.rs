@@ -9,5 +9,6 @@ pub mod exp;
 pub mod expm;
 pub mod filter;
 pub mod lin;
+pub mod pw;
 pub mod rev1;
 pub mod up;

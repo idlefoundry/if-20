@@ -1,0 +1,68 @@
+
+running 6 tests
+2026-11-23 cutoff sweep at 192000 Hz: window levels within 0.1152 dB; difference at most -23.5 dB under the window
+
+thread 'ref23_a_cutoff_sweep_follows_ngspice' (1939741) panicked at crates/ms20/tests/hi_rev1.rs:448:9:
+0.1152274231837669 -23.521169395898287
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test ref23_a_cutoff_sweep_follows_ngspice ... FAILED
+2026-11-23 96000 Hz, default panel, drive 1: iterations 1.180 a solve, most 4; mixed 0.083752 dB, own samples 0.000133 dB, first 0.000004 dB; lp_out 0.248886 dB, own samples 0.165203 dB, first 0.002287 dB;
+2026-11-23 192000 Hz, default panel, drive 1: iterations 1.084 a solve, most 3; mixed 0.020945 dB, own samples 0.000029 dB, first 0.000001 dB; lp_out 0.059806 dB, own samples 0.038909 dB, first 0.000505 dB;
+2026-11-23 192000 Hz, HP 0, LP 7 PEAK 7, drive 1: iterations 1.393 a solve, most 3; mixed 0.020945 dB, own samples 0.000029 dB, first 0.000001 dB; lp_out 0.051323 dB, own samples 0.030424 dB, first 0.000045 dB;
+2026-11-23 192000 Hz, HP 3 PEAK 7, LP 6 PEAK 7, drive 2: iterations 1.254 a solve, most 7; mixed 0.020945 dB, own samples 0.000029 dB, first 0.000001 dB; lp_out 0.030414 dB, own samples 0.009843 dB, first 0.000161 dB;
+2026-11-23 cutoff sweep at 96000 Hz: window levels within 0.0674 dB; difference at most -16.8 dB under the window
+
+thread 'ref23_hi_cutoff_sweep_follows_ngspice' (1939743) panicked at crates/ms20/tests/hi_rev1.rs:455:9:
+0.06739808916003152 -16.7631838031364
+test ref23_hi_cutoff_sweep_follows_ngspice ... FAILED
+2026-11-23 96000 Hz, HP 0, LP 7 PEAK 7, drive 1: iterations 1.536 a solve, most 4; mixed 0.083752 dB, own samples 0.000133 dB, first 0.000004 dB; lp_out 0.229671 dB, own samples 0.145987 dB, first 0.000641 dB;
+2026-11-23 96000 Hz, HP 3 PEAK 7, LP 6 PEAK 7, drive 2: iterations 1.580 a solve, most 8; mixed 0.083752 dB, own samples 0.000133 dB, first 0.000004 dB; lp_out 0.162469 dB, own samples 0.078784 dB, first 0.001075 dB;
+2026-11-23 96000 Hz, HP 0, LP 5 PEAK 10, drive 2: iterations 1.683 a solve, most 8; mixed 0.083752 dB, own samples 0.000133 dB, first 0.000004 dB; lp_out 14.389925 dB, own samples 14.429437 dB, first 0.023608 dB;
+2026-11-23 96000 Hz, both CUTOFF and PEAK 10, drive 2: iterations 6.680 a solve, most 14; mixed 0.083752 dB, own samples 0.000133 dB, first 0.000004 dB; lp_out 27.688417 dB, own samples 27.678582 dB, first 27.678582 dB;
+
+thread 'ref23_hi_harmonics_at_the_takes_drive_match_ngspice' (1939744) panicked at crates/ms20/tests/hi_rev1.rs:272:5:
+[
+    "HP 0, LP 5 PEAK 10, drive 2 lp_out: first harmonic 0.02360844254837216 dB",
+]
+test ref23_hi_harmonics_at_the_takes_drive_match_ngspice ... FAILED
+| 2026-11-23 | 96000 | LP | 2 | 53.333 | -0.642 | +0.024 |
+| 2026-11-23 | 96000 | LP | 4 | 277.505 | -0.108 | +0.027 |
+| 2026-11-23 | 96000 | LP | 6 | 1523.862 | +0.906 | +0.027 |
+| 2026-11-23 | 96000 | LP | 8 | 8769.375 | +25.109 | +0.235 |
+| 2026-11-23 | 96000 | HP | 2 | 48.104 | -0.017 | +0.005 |
+| 2026-11-23 | 96000 | HP | 4 | 242.576 | +0.028 | +0.006 |
+| 2026-11-23 | 96000 | HP | 6 | 1324.142 | +0.701 | +0.006 |
+| 2026-11-23 | 96000 | HP | 8 | 7649.928 | +18.171 | +0.247 |
+
+thread 'ref23_hi_self_oscillation_pitch_matches_ngspice' (1939745) panicked at crates/ms20/tests/hi_rev1.rs:422:5:
+["false 0.2: -0.641529306178316 cents, 0.02401957107760918 dB", "false 0.4: -0.10845213534577355 cents, 0.026577212543381877 dB", "false 0.6: 0.9059017920427477 cents, 0.026751124700770013 dB"]
+test ref23_hi_self_oscillation_pitch_matches_ngspice ... FAILED
+2026-11-23 192000 Hz, HP 0, LP 5 PEAK 10, drive 2: iterations 1.546 a solve, most 7; mixed 0.020945 dB, own samples 0.000029 dB, first 0.000001 dB; lp_out 5.961889 dB, own samples 5.947395 dB, first 0.002633 dB;
+| 2026-11-23 | 192000 | LP | 2 | 53.333 | -0.642 | +0.024 |
+| 2026-11-23 | 192000 | LP | 4 | 277.505 | -0.130 | +0.027 |
+| 2026-11-23 | 192000 | LP | 6 | 1523.862 | +0.289 | +0.027 |
+| 2026-11-23 | 192000 | LP | 8 | 8769.375 | +7.350 | +0.165 |
+| 2026-11-23 | 192000 | HP | 2 | 48.104 | -0.018 | +0.005 |
+| 2026-11-23 | 192000 | HP | 4 | 242.576 | +0.011 | +0.006 |
+| 2026-11-23 | 192000 | HP | 6 | 1324.142 | +0.232 | +0.006 |
+| 2026-11-23 | 192000 | HP | 8 | 7649.928 | +5.515 | +0.129 |
+
+thread 'ref23_self_oscillation_pitch_matches_ngspice' (1939746) panicked at crates/ms20/tests/hi_rev1.rs:422:5:
+["false 0.2: -0.6421613934325604 cents, 0.024025682882526565 dB", "false 0.4: -0.13031356675510752 cents, 0.026747998078858 dB", "false 0.6: 0.28928911188400563 cents, 0.02676401538803642 dB"]
+test ref23_self_oscillation_pitch_matches_ngspice ... FAILED
+2026-11-23 192000 Hz, both CUTOFF and PEAK 10, drive 2: iterations 1.080 a solve, most 14; mixed 0.020945 dB, own samples 0.000029 dB, first 0.000001 dB; lp_out 30.768480 dB, own samples 30.762547 dB, first 30.762547 dB;
+test ref23_harmonics_at_the_takes_drive_match_ngspice ... ok
+
+failures:
+
+failures:
+    ref23_a_cutoff_sweep_follows_ngspice
+    ref23_hi_cutoff_sweep_follows_ngspice
+    ref23_hi_harmonics_at_the_takes_drive_match_ngspice
+    ref23_hi_self_oscillation_pitch_matches_ngspice
+    ref23_self_oscillation_pitch_matches_ngspice
+
+test result: FAILED. 1 passed; 5 failed; 0 ignored; 0 measured; 6 filtered out; finished in 172.00s
+
+error: test failed, to rerun pass `-p ms20 --test hi_rev1`
+exit 101

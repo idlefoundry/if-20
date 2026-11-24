@@ -106,6 +106,22 @@ mod tests {
         assert!(Calibration::REFERENCE_2026_11_23.panel(&marks).is_err());
     }
 
+    /// EG2 was accepted on the drawing (D111); its parts on 2026-11-06 are the drawing's, so those
+    /// figures are 2026-11-06's. On 2026-11-23 they differ (R181, R169, the tracks).
+    #[test]
+    fn eg2_of_2026_11_06_is_the_drawings() {
+        let p = Panel::default();
+        let eg2 = |c: Calibration| c.parts(&[Section::Eg2], &p).expect("EG2");
+        assert_eq!(
+            eg2(Calibration::DRAWING),
+            eg2(Calibration::REFERENCE_2026_11_06)
+        );
+        assert_ne!(
+            eg2(Calibration::DRAWING),
+            eg2(Calibration::REFERENCE_2026_11_23)
+        );
+    }
+
     #[test]
     fn filter_type_switches_only_the_filters() {
         let rev2 = Calibration::REFERENCE_2026_11_23.with_filters(Filters::Klm307);

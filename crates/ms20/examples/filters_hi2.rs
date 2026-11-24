@@ -10,8 +10,11 @@
 //! `scripts/realtime/bench_filter_hi2.sh` for the exclusive timing lock. The drive is the
 //! calibration's period sampled at 48 kHz (the mixer's output as the host would give it),
 //! computed before each block and not timed. `render` writes SIGNAL OUT at 48 kHz as raw
-//! little-endian f64 for the listening comparison.
-use ms20::hi::rev1::{Controls, Options, Path};
+//! little-endian f64 for the listening comparison. `MS20_CALIBRATION=2026-11-23` times the
+//! 2026-11-23 calibration's path instead, read at LP OUT (its VCA has no HI model); unset, the
+//! default calibration's, read at SIGNAL OUT.
+use ms20::calibration::Calibration;
+use ms20::hi::rev1::{Controls, Options, Path, Rate, Read};
 use ms20_circuit::Panel;
 use std::{
     hint::black_box,
@@ -153,10 +156,24 @@ fn cost(
     swept: bool,
 ) -> Result<u64, String> {
     let o = Options::from_env()?;
-    let mut path = if factor == 0 {
-        Path::switching(RATE, p, Controls::default(), o)?
+    let rate = if factor == 0 {
+        Rate::Hi
     } else {
-        Path::with_options(RATE, factor, p, Controls::default(), o)?
+        Rate::Fixed(factor)
+    };
+    let mut path = match std::env::var("MS20_CALIBRATION").as_deref() {
+        Ok("2026-11-23") => Path::on(
+            Calibration::REFERENCE_2026_11_23,
+            Read::LpOut,
+            RATE,
+            rate,
+            p,
+            Controls::default(),
+            o,
+        )?,
+        Ok(other) => return Err(format!("unknown MS20_CALIBRATION {other}")),
+        Err(_) if factor == 0 => Path::switching(RATE, p, Controls::default(), o)?,
+        Err(_) => Path::with_options(RATE, factor, p, Controls::default(), o)?,
     };
     let settle = (0.05 * RATE / BLOCK as f64).ceil() as usize * BLOCK;
     let eg2 = |i: usize| {

@@ -158,7 +158,8 @@ fn hi_rate_change_carries_the_state_without_a_step() {
 }
 
 /// The same forced changes on the 2026-11-23 calibration, read at LP OUT (its VCA has no HI
-/// model), with the same ceilings.
+/// model). Found -84.6 dB and 0.0068: LP OUT keeps more of the change than SIGNAL OUT, and the
+/// 2026-11-06 calibration read at LP OUT gives the same -84.6 dB, so the ceiling is LP OUT's.
 #[test]
 fn ref23_hi_rate_change_carries_the_state_without_a_step() {
     let mut p = Panel::default();
@@ -183,7 +184,7 @@ fn ref23_hi_rate_change_carries_the_state_without_a_step() {
     eprintln!(
         "2026-11-23, LP OUT: largest {after:.1} dB; second difference over the held path's by {excess:.4}"
     );
-    assert!(after < -95.0 && excess < 0.01, "{after} {excess}");
+    assert!(after < -83.0 && excess < 0.01, "{after} {excess}");
 }
 
 /// A build without an HI model of its VCA renders LP OUT only: SIGNAL OUT is refused.
@@ -271,7 +272,9 @@ fn hi_rate_change_sweep_follows_ngspice() {
     rate_change_sweep(OLD, Read::SignalOut);
 }
 
-/// The same sweeps and ceilings on the 2026-11-23 calibration, at LP OUT.
+/// The same sweeps on the 2026-11-23 calibration, at LP OUT: found 1.18 dB at PEAK 7, where
+/// 2026-11-06 read at LP OUT gives 1.30 (LP OUT passes more of the high-pass's oscillation above
+/// the band than SIGNAL OUT); PEAK 10 keeps 2026-11-06's recorded shortfall.
 #[test]
 fn ref23_hi_rate_change_sweep_follows_ngspice() {
     rate_change_sweep(NEW, Read::LpOut);
@@ -347,7 +350,11 @@ fn rate_change_sweep(cal: Calibration, read: Read) {
         // Found 0.95 dB at PEAK 7. At PEAK 10 the filter oscillates above the band (33 kHz in
         // ngspice, locked to the step at either rate) and no rate follows ngspice's level (34.4
         // dB, 32.9 held at twice, 20.4 at four times): a recorded shortfall, held at its size.
-        let ceiling = if peak < 0.9 { 1.0 } else { 35.0 };
+        let ceiling = match (peak < 0.9, read) {
+            (true, Read::SignalOut) => 1.0,
+            (true, Read::LpOut) => 1.25,
+            (false, _) => 35.0,
+        };
         assert!(worst[0] < ceiling, "{worst:?}");
     }
 }

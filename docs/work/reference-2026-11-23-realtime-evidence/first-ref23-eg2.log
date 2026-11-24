@@ -1,0 +1,27 @@
+
+running 2 tests
+2026-11-23 short B: Figures { events: 12, offset: 1.4043450282177905e-6, aligned: [0.00030990434921651655, 0.0004390739274255928], absolute: [0.0013409744849387888, 0.0026023009563291843], points: 19178 }
+
+thread 'ref23_one_microsecond_edge_bench_holds_every_event_to_a_sample_and_one_millivolt' (1952070) panicked at crates/ms20/tests/eg2_events.rs:233:5:
+recorded ceilings
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test ref23_one_microsecond_edge_bench_holds_every_event_to_a_sample_and_one_millivolt ... FAILED
+
+thread '<unnamed>' (1952074) panicked at crates/ms20/tests/eg2_events.rs:169:9:
+hold-max: event 5 (HoldOn at 15.682016309736978) offset -0.0005644700560178961
+
+thread 'ref23_control_matrix_against_ngspice' (1952069) panicked at crates/ms20/tests/eg2_events.rs:414:31:
+case thread: Any { .. }
+test ref23_control_matrix_against_ngspice ... FAILED
+
+failures:
+
+failures:
+    ref23_control_matrix_against_ngspice
+    ref23_one_microsecond_edge_bench_holds_every_event_to_a_sample_and_one_millivolt
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 4 filtered out; finished in 88.78s
+
+error: test failed, to rerun pass `-p ms20 --test eg2_events`
+error: 1 target failed:
+    `-p ms20 --test eg2_events`

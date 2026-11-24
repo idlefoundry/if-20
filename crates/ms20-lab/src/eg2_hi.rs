@@ -2,7 +2,7 @@
 //! The extra voltage source is electrically isolated. Its alternating PWL breakpoints
 //! constrain ngspice's time grid without changing any EG2 part or cutting the transient.
 
-use ms20_circuit::{Panel, Trims, part::Section};
+use ms20_circuit::{Panel, Trims, circuit::Build, part::Section};
 use plugin_kit_spice::{Ngspice, Plot};
 use std::{fmt::Write, path::Path};
 
@@ -42,6 +42,19 @@ pub fn deck(
     stop: f64,
     windows: &[Window],
 ) -> Result<String, String> {
+    deck_on(Build::DRAWING, &Trims::FACTORY, panel, notes, stop, windows)
+}
+
+/// As [`deck`], with EG2 built as `build` with `trims` (the drawing's with the factory trims in
+/// [`deck`]; the real-time models' re-verification on a calibrated build).
+pub fn deck_on(
+    build: Build,
+    trims: &Trims,
+    panel: &Panel,
+    notes: &[(f64, f64)],
+    stop: f64,
+    windows: &[Window],
+) -> Result<String, String> {
     if !stop.is_finite() || stop <= 0.0 || notes.is_empty() {
         return Err("invalid EG2 duration/notes".into());
     }
@@ -66,7 +79,7 @@ pub fn deck(
         last = off;
     }
     source.push(')');
-    let original = crate::filters::deck(&[Section::Eg2], false, panel, &Trims::FACTORY)?;
+    let original = crate::filters::deck_with(&[Section::Eg2], false, panel, trims, build)?;
     if !original.contains(FIXTURE) {
         return Err("EG2 source fixture changed".into());
     }
@@ -200,6 +213,32 @@ pub fn run_with_options(
     step: f64,
     options: &str,
 ) -> Result<(Plot, Vec<Window>), String> {
+    run_on(
+        ng,
+        Build::DRAWING,
+        &Trims::FACTORY,
+        panel,
+        notes,
+        stop,
+        work,
+        step,
+        options,
+    )
+}
+
+/// As [`run_with_options`], with EG2 built as `build` with `trims` ([`deck_on`]).
+#[allow(clippy::too_many_arguments)]
+pub fn run_on(
+    ng: &Ngspice,
+    build: Build,
+    trims: &Trims,
+    panel: &Panel,
+    notes: &[(f64, f64)],
+    stop: f64,
+    work: &Path,
+    step: f64,
+    options: &str,
+) -> Result<(Plot, Vec<Window>), String> {
     if !step.is_finite() || !(FINE..=100e-6).contains(&step) {
         return Err("invalid EG2 maximum step".into());
     }
@@ -207,7 +246,7 @@ pub fn run_with_options(
         return Err("invalid EG2 options".into());
     }
     let simulate = |windows: &[Window], name: &str| -> Result<Plot, String> {
-        let mut d = deck(panel, notes, stop, windows)?;
+        let mut d = deck_on(build, trims, panel, notes, stop, windows)?;
         if !options.is_empty() {
             const LINE: &str = ".options method=gear maxord=2";
             if !d.contains(LINE) {

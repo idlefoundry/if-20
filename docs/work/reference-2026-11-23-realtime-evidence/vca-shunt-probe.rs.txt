@@ -1,0 +1,43 @@
+//! Scratch probe (not committed): the low-pass self-oscillation on 2026-11-23 with the VCA
+//! control at `MS20_PROBE_VCA` volts in both the model and ngspice.
+mod common;
+use common::*;
+use ms20::hi::rev1::{Controls, Rev1};
+use ms20_circuit::Panel;
+fn pitch(rows: &[(f64, f64)]) -> f64 {
+    let mean = rows.iter().map(|r| r.1).sum::<f64>() / rows.len() as f64;
+    let mut cross = Vec::new();
+    for w in rows.windows(2) {
+        let (a, b) = ((w[0].0, w[0].1 - mean), (w[1].0, w[1].1 - mean));
+        if a.1 < 0.0 && b.1 >= 0.0 { cross.push(a.0 + (b.0 - a.0) * (-a.1) / (b.1 - a.1)); }
+    }
+    (cross.len() - 1) as f64 / (cross[cross.len() - 1] - cross[0])
+}
+#[test]
+fn probe() {
+    let ng = ngspice().unwrap();
+    let vca: f64 = std::env::var("MS20_PROBE_VCA").unwrap().parse().unwrap();
+    for cal in [OLD, NEW] { for m in [0.2, 0.6] {
+        let mut p = Panel::default();
+        (p.low_pass.cutoff, p.low_pass.peak) = (m, 1.0);
+        (p.high_pass.cutoff, p.high_pass.peak) = (0.0, 0.0);
+        p.volume = 1.0;
+        let base = deck(cal, &p, "PWL(0 0 1m 0 1.0001m 10m 1.01m 10m 1.0101m 0)", "", &["v(lp_out)"]);
+        let fx = "v_fixture_vca_envelope eg2_vca 0 5";
+        assert_eq!(base.matches(fx).count(), 1);
+        let d = base.replace(fx, &format!("v_fixture_vca_envelope eg2_vca 0 {vca}"));
+        let r: Vec<(f64, f64)> = run(&ng, &d, "tran 1u 0.5 0.4 1u", ["time", "v(lp_out)"]).into_iter().map(|r| (r[0], r[1])).collect();
+        let c = Controls { eg2_vca: vca, ..Controls::default() };
+        let mut model = Rev1::on(cal, 192000.0, None, &p, c, true, 0.0, options()).unwrap();
+        let mut rows = Vec::new();
+        for n in 1..=(0.5 * 192000.0) as usize {
+            let t = n as f64 / 192000.0;
+            let x = if (0.001..0.00101).contains(&t) { 0.01 } else { 0.0 };
+            let y = model.step(x)[1];
+            if t >= 0.4 { rows.push((t, y)); }
+        }
+        let amp = |r: &[(f64, f64)]| r.iter().fold(0.0f64, |m, x| m.max(x.1.abs()));
+        eprintln!("PROBE vca {vca} V {} LP {m}: {:+.3} cents, {:+.4} dB", if cal == NEW {"2026-11-23"} else {"2026-11-06"},
+            1200.0 * (pitch(&rows) / pitch(&r)).log2(), 20.0 * (amp(&rows) / amp(&r)).log10());
+    }}
+}

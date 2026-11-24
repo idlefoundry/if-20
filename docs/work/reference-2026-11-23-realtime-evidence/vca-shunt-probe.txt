@@ -1,0 +1,13 @@
+The low-pass self-oscillation (PEAK 10, the 10 mV kick at 1 ms, pitch and peak over 0.4 to 0.5 s)
+at 192 kHz, model against ngspice 47, with EG2's VCA control held at 5 V (the tests' default) and at
+0 V (the VCA's transistor off), on both calibrations. Run on omarchy, 2026-11-24, from f16556d with
+the probe vca-shunt-probe.rs.txt placed in crates/ms20/tests (deleted after).
+
+PROBE vca 5 V 2026-11-06 LP 0.2: -0.140 cents, +0.0087 dB
+PROBE vca 5 V 2026-11-06 LP 0.6: +0.301 cents, +0.0090 dB
+PROBE vca 5 V 2026-11-23 LP 0.2: -0.642 cents, +0.0240 dB
+PROBE vca 5 V 2026-11-23 LP 0.6: +0.289 cents, +0.0268 dB
+PROBE vca 0 V 2026-11-06 LP 0.2: -0.001 cents, -0.0000 dB
+PROBE vca 0 V 2026-11-06 LP 0.6: +0.304 cents, -0.0006 dB
+PROBE vca 0 V 2026-11-23 LP 0.2: -0.001 cents, -0.0000 dB
+PROBE vca 0 V 2026-11-23 LP 0.6: +0.303 cents, -0.0003 dB

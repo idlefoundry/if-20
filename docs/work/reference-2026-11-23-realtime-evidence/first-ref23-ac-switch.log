@@ -1,0 +1,97 @@
+
+running 4 tests
+
+thread '<unnamed>' (1947304) panicked at crates/ms20/tests/hi_rev1_ac.rs:61:76:
+ngspice AC: "bad rawfile: 3792 data bytes, 19248 expected; /home/idlewile/.cache/ms20-rt23/target/rt-filter-hi/test-cache/e9e39459b5c22bceab59ad560e718ec205ccdddc8d96de20bd8c12f81691f390"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+output 0: stepped 1.061753e-1, linearised 1.061749e-1 (3.81e-6)
+output 1: stepped 3.591538e-1, linearised 3.591502e-1 (9.93e-6)
+test ref23_hi_small_signal_matches_a_small_sine ... ok
+output 0: stepped 1.061686e-1, linearised 1.061682e-1 (3.42e-6)
+output 1: stepped 3.594165e-1, linearised 3.594115e-1 (1.41e-5)
+test ref23_small_signal_matches_a_small_sine ... ok
+
+thread '<unnamed>' (1947303) panicked at crates/ms20/tests/hi_rev1_ac.rs:61:76:
+ngspice AC: "bad rawfile: /home/idlewile/.cache/ms20-rt23/target/rt-filter-hi/test-cache/74a8b8f3ae87f11d4513aaef493bf39ea36ba9b288a4b56cb4d12279f1cffd0a/plot0.raw: No such file or directory (os error 2)\n\nNote: No compatibility mode selected!\n\n\nCircuit: ms-20 typed filters, vca, envelopes and mg; 5 ms bench\n\nDoing analysis at TEMP = 25.000000 and TNOM = 27.000000\n\nUsing SPARSE 1.3 as Direct Linear Solver\nNote: Starting dynamic gmin stepping\nNote: Dynamic gmin stepping completed\n\nNo. of Data Rows : 401\nbinary raw file \"plot0.raw\"\nngspice-47 done\n******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Sep 28 19:09:49 UTC 2026\n******\n\nBatch mode\n\nComments and warnings go to log-file: /home/idlewile/.cache/ms20-rt23/target/rt-filter-hi/test-cache/74a8b8f3ae87f11d4513aaef493bf39ea36ba9b288a4b56cb4d12279f1cffd0a/ngspice.log\n; /home/idlewile/.cache/ms20-rt23/target/rt-filter-hi/test-cache/74a8b8f3ae87f11d4513aaef493bf39ea36ba9b288a4b56cb4d12279f1cffd0a"
+2026-11-23 96000 Hz
+| Filter | CUTOFF | PEAK | Feature | ngspice Hz | cents | dB | largest dB, 20 Hz to 20 kHz | fractions |
+| HP | 0 | 0 | corner | 24.74 | -0.003 | -0.000 | 0.475 at 19974 Hz | 0.07595, 0.00000 |
+| HP | 0 | 7 | differ: None None | | | | 0.465 at 19974 Hz | 0.07595, 0.52639 |
+| HP | 0 | 10 | peak | 21.84 | -0.042 | +0.000 | 0.463 at 19974 Hz | 0.07595, 1.00000 |
+| HP | 2 | 0 | corner | 91.68 | -0.001 | -0.000 | 0.475 at 19974 Hz | 0.22283, 0.00000 |
+| HP | 2 | 7 | peak | 59.44 | -0.028 | +0.000 | 0.465 at 19974 Hz | 0.22283, 0.52639 |
+| HP | 2 | 10 | peak | 68.07 | -0.015 | +0.000 | 0.463 at 19974 Hz | 0.22283, 1.00000 |
+| HP | 4 | 0 | corner | 501.30 | -0.000 | -0.000 | 0.474 at 19974 Hz | 0.42019, 0.00000 |
+| HP | 4 | 7 | peak | 304.09 | -0.006 | +0.000 | 0.467 at 19974 Hz | 0.42019, 0.52639 |
+| HP | 4 | 10 | peak | 345.00 | -0.017 | +0.000 | 0.465 at 19974 Hz | 0.42019, 1.00000 |
+| HP | 6 | 0 | corner | 1923.92 | -0.006 | -0.000 | 0.450 at 19974 Hz | 0.59462, 0.00000 |
+| HP | 6 | 7 | peak | 1325.84 | +0.023 | +0.000 | 0.482 at 19974 Hz | 0.59462, 0.52639 |
+| HP | 6 | 10 | peak | 1502.23 | -0.220 | +0.000 | 0.479 at 19974 Hz | 0.59462, 1.00000 |
+| HP | 8 | 0 | corner | 5922.04 | +0.137 | +0.000 | 0.109 at 13896 Hz | 0.80769, 0.00000 |
+| HP | 8 | 7 | peak | 7757.31 | +0.256 | +0.001 | 0.906 at 19974 Hz | 0.80769, 0.52639 |
+| HP | 8 | 10 | peak | 8865.93 | -7.654 | +0.001 | 0.744 at 19974 Hz | 0.80769, 1.00000 |
+| HP | 10 | 0 | corner | 9689.65 | +65.927 | +0.219 | 0.322 at 1148 Hz | 1.00000, 0.00000 |
+| HP | 10 | 7 | corner | 16753.78 | +70.193 | -0.015 | 1.371 at 3218 Hz | 1.00000, 0.52639 |
+| HP | 10 | 10 | corner | 15100.21 | +107.577 | +0.380 | 1.061 at 2345 Hz | 1.00000, 1.00000 |
+| LP | 0 | 0 | corner | 26.37 | -0.088 | +0.002 | 0.002 at 20 Hz | 0.06380, 0.00000 |
+| LP | 0 | 7 | corner | 21.97 | -0.560 | +0.010 | 0.010 at 20 Hz | 0.06380, 0.55998 |
+| LP | 0 | 10 | corner | 24.20 | -0.462 | -0.009 | 0.015 at 23 Hz | 0.06380, 1.00000 |
+| LP | 2 | 0 | corner | 34.78 | -0.272 | +0.002 | 0.002 at 20 Hz | 0.19958, 0.00000 |
+| LP | 2 | 7 | peak | 53.67 | -0.464 | +0.010 | 0.016 at 49 Hz | 0.19958, 0.55998 |
+| LP | 2 | 10 | corner | 68.16 | -0.598 | +0.001 | 0.006 at 20 Hz | 0.19958, 1.00000 |
+| LP | 4 | 0 | corner | 148.84 | -0.591 | +0.002 | 0.004 at 928 Hz | 0.41681, 0.00000 |
+| LP | 4 | 7 | peak | 328.81 | -0.044 | +0.001 | 0.003 at 638 Hz | 0.41681, 0.55998 |
+| LP | 4 | 10 | corner | 399.76 | -0.179 | +0.001 | 0.006 at 1006 Hz | 0.41681, 1.00000 |
+| LP | 6 | 0 | corner | 684.63 | -0.229 | +0.001 | 0.092 at 4367 Hz | 0.60091, 0.00000 |
+| LP | 6 | 7 | peak | 1554.62 | +0.084 | -0.000 | 0.057 at 3056 Hz | 0.60091, 0.55998 |
+| LP | 6 | 10 | corner | 1887.44 | -0.540 | -0.000 | 0.133 at 4761 Hz | 0.60091, 1.00000 |
+| LP | 8 | 0 | corner | 3561.07 | -0.043 | +0.000 | 2.509 at 19974 Hz | 0.79901, 0.00000 |
+| LP | 8 | 7 | peak | 7899.09 | +0.419 | -0.000 | 1.630 at 15237 Hz | 0.79901, 0.55998 |
+| LP | 8 | 10 | corner | 9824.45 | -14.080 | -0.002 | 2.873 at 19974 Hz | 0.79901, 1.00000 |
+| LP | 10 | 0 | corner | 13386.55 | +0.083 | +0.000 | 0.782 at 19974 Hz | 1.00000, 0.00000 |
+| LP | 10 | 7 | differ: None None | | | | 1.575 at 19974 Hz | 1.00000, 0.55998 |
+| LP | 10 | 10 | differ: None None | | | | 0.032 at 19974 Hz | 1.00000, 1.00000 |
+
+thread 'ref23_hi_resonance_at_every_cutoff_and_peak_mark_matches_ngspice' (1947291) panicked at crates/ms20/tests/hi_rev1_ac.rs:392:5:
+beyond their ceilings: [(true, 0.0, 0.7), (true, 0.0, 1.0), (true, 0.2, 0.7), (false, 0.8, 0.7)]
+test ref23_hi_resonance_at_every_cutoff_and_peak_mark_matches_ngspice ... FAILED
+
+thread 'ref23_resonance_at_every_cutoff_and_peak_mark_matches_ngspice' (1947293) panicked at crates/ms20/tests/hi_rev1_ac.rs:377:36:
+chunk: Any { .. }
+test ref23_resonance_at_every_cutoff_and_peak_mark_matches_ngspice ... FAILED
+
+failures:
+
+failures:
+    ref23_hi_resonance_at_every_cutoff_and_peak_mark_matches_ngspice
+    ref23_resonance_at_every_cutoff_and_peak_mark_matches_ngspice
+
+test result: FAILED. 2 passed; 2 failed; 0 ignored; 0 measured; 6 filtered out; finished in 3.90s
+
+error: test failed, to rerun pass `-p ms20 --test hi_rev1_ac`
+
+running 2 tests
+2026-11-23, LP OUT: largest -84.6 dB; second difference over the held path's by 0.0068
+
+thread 'ref23_hi_rate_change_carries_the_state_without_a_step' (1947494) panicked at crates/ms20/tests/hi_switch.rs:186:5:
+-84.58025859351808 0.0068415244522800345
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test ref23_hi_rate_change_carries_the_state_without_a_step ... FAILED
+v(lp_out), PEAK 7: ngspice's 10 ms windows 1.26e-3 to 5.00e-3 V; levels against ngspice within 1.18 dB (HI), 1.37 (held at twice), 1.72 (held at four times)
+
+thread 'ref23_hi_rate_change_sweep_follows_ngspice' (1947495) panicked at crates/ms20/tests/hi_switch.rs:351:9:
+[1.1775016337049586, 1.3737713132524034, 1.7241775375670807]
+test ref23_hi_rate_change_sweep_follows_ngspice ... FAILED
+
+failures:
+
+failures:
+    ref23_hi_rate_change_carries_the_state_without_a_step
+    ref23_hi_rate_change_sweep_follows_ngspice
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 4 filtered out; finished in 51.11s
+
+error: test failed, to rerun pass `-p ms20 --test hi_switch`
+error: 2 targets failed:
+    `-p ms20 --test hi_rev1_ac`
+    `-p ms20 --test hi_switch`

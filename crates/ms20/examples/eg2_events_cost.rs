@@ -3,9 +3,11 @@
 //! with `MS20_EG2_EXAMPLE=eg2_events_cost`). Preparation and output stay outside each lap.
 //! Three 2.1 s runs per case; one caller thread; no audio device. `MS20_EG2_CASE` selects a
 //! case; `MS20_EG2_RUNS` the number of runs. Every timed block's allocations are counted.
+//! `MS20_CALIBRATION=2026-11-23` builds EG2 on the 2026-11-23 calibration instead of the drawing.
 
+use ms20::calibration::Calibration;
 use ms20::hi::eg2_events::{Detail, Envelope, Q22Edge};
-use ms20_circuit::{Panel, Trims, circuit::Build};
+use ms20_circuit::Panel;
 use std::{
     hint::black_box,
     time::{Duration, Instant},
@@ -19,6 +21,11 @@ const FRAMES: usize = 256;
 const BLOCKS: usize = 394;
 
 fn main() -> Result<(), String> {
+    let cal = match std::env::var("MS20_CALIBRATION").as_deref() {
+        Ok("2026-11-23") => Calibration::REFERENCE_2026_11_23,
+        Ok(other) => return Err(format!("unknown MS20_CALIBRATION {other}")),
+        Err(_) => Calibration::DRAWING,
+    };
     let runs: usize = std::env::var("MS20_EG2_RUNS")
         .ok()
         .and_then(|v| v.parse().ok())
@@ -73,8 +80,7 @@ fn main() -> Result<(), String> {
             if std::env::var_os("MS20_EG2_STATIC_Q22").is_some() {
                 detail.q22 = Q22Edge::Static;
             }
-            let mut model =
-                Envelope::with_detail(&p, &Trims::FACTORY, Build::DRAWING, RATE, detail)?;
+            let mut model = Envelope::with_detail(&p, &cal.trims, cal.build, RATE, detail)?;
             let mut sum = Duration::ZERO;
             let (mut worst, mut worst_cpu, mut worst_block) = (Duration::ZERO, 0u64, 0usize);
             let mut worst_switches = 0i64;

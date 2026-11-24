@@ -1,0 +1,99 @@
+
+running 2 tests
+test ref23_hi_resonance_at_every_cutoff_and_peak_mark_matches_ngspice ... plugin_kit_circuit::dc: an operating point accepted on ngspice's criterion (RELTOL 1e-5, VNTOL 1 uV, its last 19 iterations), not on the tighter one
+2026-11-23 96000 Hz
+| Filter | CUTOFF | PEAK | Feature | ngspice Hz | cents | dB | largest dB, 20 Hz to 20 kHz | fractions |
+| HP | 0 | 0 | differ: None None | | | | 0.475 at 19974 Hz | 0.00000, 0.00000 |
+| HP | 0 | 7 | differ: None None | | | | 0.465 at 19974 Hz | 0.00000, 0.70000 |
+| HP | 0 | 10 | differ: None None | | | | 0.463 at 19974 Hz | 0.00000, 1.00000 |
+| HP | 2 | 0 | corner | 74.73 | -0.001 | +0.000 | 0.475 at 19974 Hz | 0.20000, 0.00000 |
+| HP | 2 | 7 | peak | 49.55 | -0.008 | -0.000 | 0.000 at 48 Hz | 0.20000, 0.70000 |
+| HP | 2 | 10 | peak | 56.74 | -0.029 | +0.000 | 0.463 at 19974 Hz | 0.20000, 1.00000 |
+| HP | 4 | 0 | corner | 424.13 | -0.001 | -0.000 | 0.474 at 19974 Hz | 0.40000, 0.00000 |
+| HP | 4 | 7 | peak | 254.48 | +0.012 | +0.000 | 0.001 at 242 Hz | 0.40000, 0.70000 |
+| HP | 4 | 10 | peak | 291.40 | -0.022 | +0.000 | 0.465 at 19974 Hz | 0.40000, 1.00000 |
+| HP | 6 | 0 | corner | 1997.38 | -0.001 | -0.000 | 0.448 at 19974 Hz | 0.60000, 0.00000 |
+| HP | 6 | 7 | peak | 1372.55 | +0.031 | +0.000 | 0.014 at 2372 Hz | 0.60000, 0.70000 |
+| HP | 6 | 10 | peak | 1572.31 | -0.239 | +0.000 | 0.480 at 19974 Hz | 0.60000, 1.00000 |
+| HP | 8 | 0 | corner | 5774.41 | -0.016 | -0.000 | 0.104 at 13580 Hz | 0.80000, 0.00000 |
+| HP | 8 | 7 | peak | 7221.23 | +0.273 | +0.001 | 0.525 at 14057 Hz | 0.80000, 0.70000 |
+| HP | 8 | 10 | peak | 8342.48 | -6.954 | +0.001 | 0.724 at 19974 Hz | 0.80000, 1.00000 |
+| HP | 10 | 0 | corner | 9689.65 | +65.927 | +0.219 | 0.322 at 1148 Hz | 1.00000, 0.00000 |
+| HP | 10 | 7 | corner | 17153.90 | +61.634 | -0.018 | 1.371 at 3509 Hz | 1.00000, 0.70000 |
+| HP | 10 | 10 | corner | 15100.21 | +107.577 | +0.380 | 1.061 at 2345 Hz | 1.00000, 1.00000 |
+| LP | 0 | 0 | corner | 24.89 | -0.058 | +0.002 | 0.002 at 20 Hz | 0.00000, 0.00000 |
+| LP | 0 | 7 | corner | 22.56 | +0.067 | -0.003 | 0.003 at 20 Hz | 0.00000, 0.70000 |
+| LP | 0 | 10 | corner | 22.35 | +0.205 | -0.010 | 0.010 at 20 Hz | 0.00000, 1.00000 |
+| LP | 2 | 0 | corner | 34.83 | -0.273 | +0.002 | 0.002 at 20 Hz | 0.20000, 0.00000 |
+| LP | 2 | 7 | peak | 55.07 | -0.529 | +0.026 | 0.048 at 53 Hz | 0.20000, 0.70000 |
+| LP | 2 | 10 | corner | 68.39 | -0.600 | +0.001 | 0.006 at 20 Hz | 0.20000, 1.00000 |
+| LP | 4 | 0 | corner | 129.94 | -0.627 | +0.002 | 0.003 at 803 Hz | 0.40000, 0.00000 |
+| LP | 4 | 7 | peak | 290.79 | -0.107 | +0.002 | 0.009 at 280 Hz | 0.40000, 0.70000 |
+| LP | 4 | 10 | corner | 347.40 | -0.196 | +0.001 | 0.004 at 871 Hz | 0.40000, 1.00000 |
+| LP | 6 | 0 | corner | 679.41 | -0.232 | +0.001 | 0.091 at 4342 Hz | 0.60000, 0.00000 |
+| LP | 6 | 7 | peak | 1571.97 | +0.071 | -0.000 | 0.026 at 2126 Hz | 0.60000, 0.70000 |
+| LP | 6 | 10 | corner | 1872.96 | -0.533 | -0.000 | 0.131 at 4734 Hz | 0.60000, 1.00000 |
+| LP | 8 | 0 | corner | 3589.42 | -0.042 | +0.000 | 2.501 at 19974 Hz | 0.80000, 0.00000 |
+| LP | 8 | 7 | peak | 8119.27 | +0.421 | +0.002 | 0.833 at 11359 Hz | 0.80000, 0.70000 |
+| LP | 8 | 10 | corner | 9901.53 | -14.274 | -0.002 | 2.865 at 19974 Hz | 0.80000, 1.00000 |
+| LP | 10 | 0 | corner | 13386.55 | +0.083 | +0.000 | 0.782 at 19974 Hz | 1.00000, 0.00000 |
+| LP | 10 | 7 | differ: None None | | | | 2.121 at 19974 Hz | 1.00000, 0.70000 |
+| LP | 10 | 10 | differ: None None | | | | 0.032 at 19974 Hz | 1.00000, 1.00000 |
+
+thread 'ref23_hi_resonance_at_every_cutoff_and_peak_mark_matches_ngspice' (1966247) panicked at crates/ms20/tests/zz_res_probe.rs:392:5:
+beyond their ceilings: [(true, 0.0, 1.0), (true, 0.2, 0.7), (true, 0.4, 0.0)]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test ref23_resonance_at_every_cutoff_and_peak_mark_matches_ngspice ... plugin_kit_circuit::dc: an operating point accepted on ngspice's criterion (RELTOL 1e-5, VNTOL 1 uV, its last 19 iterations), not on the tighter one
+2026-11-23 192000 Hz
+| Filter | CUTOFF | PEAK | Feature | ngspice Hz | cents | dB | largest dB, 20 Hz to 20 kHz | fractions |
+| HP | 0 | 0 | differ: None None | | | | 0.101 at 19974 Hz | 0.00000, 0.00000 |
+| HP | 0 | 7 | differ: None None | | | | 0.098 at 19974 Hz | 0.00000, 0.70000 |
+| HP | 0 | 10 | differ: None None | | | | 0.098 at 19974 Hz | 0.00000, 1.00000 |
+| HP | 2 | 0 | corner | 74.73 | -0.001 | -0.000 | 0.101 at 19974 Hz | 0.20000, 0.00000 |
+| HP | 2 | 7 | peak | 49.55 | -0.008 | -0.000 | 0.000 at 48 Hz | 0.20000, 0.70000 |
+| HP | 2 | 10 | peak | 56.74 | -0.028 | +0.000 | 0.098 at 19974 Hz | 0.20000, 1.00000 |
+| HP | 4 | 0 | corner | 424.13 | +0.000 | +0.000 | 0.100 at 19974 Hz | 0.40000, 0.00000 |
+| HP | 4 | 7 | peak | 254.48 | +0.012 | +0.000 | 0.001 at 244 Hz | 0.40000, 0.70000 |
+| HP | 4 | 10 | peak | 291.40 | -0.013 | +0.000 | 0.098 at 19974 Hz | 0.40000, 1.00000 |
+| HP | 6 | 0 | corner | 1997.38 | -0.004 | -0.000 | 0.094 at 19974 Hz | 0.60000, 0.00000 |
+| HP | 6 | 7 | peak | 1372.55 | +0.031 | +0.000 | 0.005 at 1288 Hz | 0.60000, 0.70000 |
+| HP | 6 | 10 | peak | 1572.31 | +0.013 | +0.000 | 0.102 at 19974 Hz | 0.60000, 1.00000 |
+| HP | 8 | 0 | corner | 5774.41 | -0.001 | -0.000 | 0.026 at 13896 Hz | 0.80000, 0.00000 |
+| HP | 8 | 7 | peak | 7221.23 | +0.272 | +0.001 | 0.127 at 14057 Hz | 0.80000, 0.70000 |
+| HP | 8 | 10 | peak | 8342.48 | -1.356 | +0.001 | 0.161 at 19974 Hz | 0.80000, 1.00000 |
+| HP | 10 | 0 | corner | 9689.65 | +17.049 | +0.058 | 0.074 at 1148 Hz | 1.00000, 0.00000 |
+| HP | 10 | 7 | corner | 17153.90 | +19.455 | +0.150 | 0.254 at 3509 Hz | 1.00000, 0.70000 |
+| HP | 10 | 10 | corner | 15100.21 | +27.646 | +0.150 | 0.191 at 2345 Hz | 1.00000, 1.00000 |
+| LP | 0 | 0 | corner | 24.89 | -0.058 | +0.002 | 0.002 at 20 Hz | 0.00000, 0.00000 |
+| LP | 0 | 7 | corner | 22.56 | +0.067 | -0.003 | 0.003 at 20 Hz | 0.00000, 0.70000 |
+| LP | 0 | 10 | corner | 22.35 | +0.205 | -0.010 | 0.010 at 20 Hz | 0.00000, 1.00000 |
+| LP | 2 | 0 | corner | 34.83 | -0.272 | +0.002 | 0.002 at 20 Hz | 0.20000, 0.00000 |
+| LP | 2 | 7 | peak | 55.07 | -0.529 | +0.026 | 0.048 at 53 Hz | 0.20000, 0.70000 |
+| LP | 2 | 10 | corner | 68.39 | -0.599 | +0.001 | 0.006 at 20 Hz | 0.20000, 1.00000 |
+| LP | 4 | 0 | corner | 129.94 | -0.627 | +0.002 | 0.002 at 20 Hz | 0.40000, 0.00000 |
+| LP | 4 | 7 | peak | 290.79 | -0.107 | +0.002 | 0.009 at 280 Hz | 0.40000, 0.70000 |
+| LP | 4 | 10 | corner | 347.40 | -0.181 | +0.001 | 0.003 at 20 Hz | 0.40000, 1.00000 |
+| LP | 6 | 0 | corner | 679.41 | -0.232 | +0.001 | 0.023 at 4342 Hz | 0.60000, 0.00000 |
+| LP | 6 | 7 | peak | 1571.97 | +0.071 | -0.000 | 0.005 at 2126 Hz | 0.60000, 0.70000 |
+| LP | 6 | 10 | corner | 1872.96 | -0.087 | -0.000 | 0.032 at 4734 Hz | 0.60000, 1.00000 |
+| LP | 8 | 0 | corner | 3589.42 | -0.042 | +0.000 | 0.556 at 19974 Hz | 0.80000, 0.00000 |
+| LP | 8 | 7 | peak | 8119.27 | +0.421 | +0.002 | 0.198 at 11359 Hz | 0.80000, 0.70000 |
+| LP | 8 | 10 | corner | 9901.53 | -3.301 | -0.002 | 0.643 at 19974 Hz | 0.80000, 1.00000 |
+| LP | 10 | 0 | corner | 13386.55 | +0.086 | +0.000 | 0.167 at 19974 Hz | 1.00000, 0.00000 |
+| LP | 10 | 7 | differ: None None | | | | 0.367 at 19974 Hz | 1.00000, 0.70000 |
+| LP | 10 | 10 | differ: None None | | | | 0.007 at 19974 Hz | 1.00000, 1.00000 |
+
+thread 'ref23_resonance_at_every_cutoff_and_peak_mark_matches_ngspice' (1966375) panicked at crates/ms20/tests/zz_res_probe.rs:392:5:
+beyond their ceilings: [(true, 0.0, 1.0), (true, 0.2, 0.7), (true, 0.4, 0.0)]
+FAILED
+
+failures:
+
+failures:
+    ref23_hi_resonance_at_every_cutoff_and_peak_mark_matches_ngspice
+    ref23_resonance_at_every_cutoff_and_peak_mark_matches_ngspice
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 8 filtered out; finished in 6.28s
+
+error: test failed, to rerun pass `-p ms20 --test zz_res_probe`
