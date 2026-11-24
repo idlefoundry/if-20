@@ -62,6 +62,28 @@ fn main() -> Result<(), String> {
         &work,
     )?;
     let _ = std::fs::remove_dir_all(&work);
+    if std::env::var_os("MG_DUMP").is_some() {
+        let rt = plot.get("time").expect("time");
+        let rq = plot.get("mg_square_drive").expect("square");
+        let rtri = plot.get("mg_triangle_drive").expect("triangle");
+        let re = ms20_lab::eg1_mg_hi::crossings(rt, rq, 0.0);
+        let me = ms20_lab::eg1_mg_hi::crossings(&times, &cols[1], 0.0);
+        let (r, m) = (re[re.len() - 2].0, me[me.len() - 2].0);
+        for k in (1..=12).rev() {
+            let dt = k as f64 / RATE;
+            let i = times.partition_point(|t| *t < m - dt);
+            let tm = times[i];
+            let tr = r - (m - tm);
+            println!(
+                "{:+.1} us: model q {:.6} tri {:.7} | ref q {:.6} tri {:.7}",
+                (tm - m) * 1e6,
+                cols[1][i],
+                cols[0][i],
+                ms20_lab::eg1_mg_hi::at(rt, rq, tr),
+                ms20_lab::eg1_mg_hi::at(rt, rtri, tr)
+            );
+        }
+    }
     // The model shifted so that its run spans the reference's: compare the last whole period.
     let c = ms20_lab::eg1_mg_hi::compare_mg(&plot, &times, &cols, 1.0 / RATE)?;
     println!(

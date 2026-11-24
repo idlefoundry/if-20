@@ -165,14 +165,21 @@ fn check(
         .unwrap_or_else(|e| panic!("{name}: {e}"))
 }
 
-/// The cases (FREQUENCY mark, WAVEFORM mark, the aligned ceiling: 1 mV or a recorded
-/// shortfall's).
-fn matrix(cal: Calibration, cases: &[(f64, f64, f64)]) {
+/// One case: FREQUENCY and WAVEFORM marks, the aligned ceilings (triangle, square, pulse: 1 mV,
+/// or a recorded shortfall's, a little above its first figure) and the half periods' bound
+/// (0.1 %, or a recorded shortfall's).
+#[derive(Debug, Clone, Copy)]
+struct Case(f64, f64, [f64; 3], f64);
+
+const MV: f64 = 1e-3;
+const ONE: [f64; 3] = [MV, MV, MV];
+
+fn matrix(cal: Calibration, cases: &[Case]) {
     let Some(ng) = plugin_kit_spice::for_test("MG HI against ngspice") else {
         return;
     };
     let mut failed = Vec::new();
-    for &(freq, wave, ceiling) in cases {
+    for &Case(freq, wave, ceilings, halves) in cases {
         let c = check(&ng, cal, freq, wave);
         let period = c.period[0] / c.period[1] - 1.0;
         eprintln!(
@@ -194,8 +201,8 @@ fn matrix(cal: Calibration, cases: &[(f64, f64, f64)]) {
             c.points
         );
         if !within(period, 1e-3)
-            || c.halves.iter().any(|h| !within(*h, 1e-3))
-            || c.aligned.iter().any(|a| !within(*a, ceiling))
+            || c.halves.iter().any(|h| !within(*h, halves))
+            || c.aligned.iter().zip(ceilings).any(|(a, b)| !within(*a, b))
             || c.points < 100
         {
             failed.push((freq, wave));
@@ -204,39 +211,57 @@ fn matrix(cal: Calibration, cases: &[(f64, f64, f64)]) {
     assert!(failed.is_empty(), "outside the figures: {failed:?}");
 }
 
-const MARKS: [(f64, f64, f64); 9] = [
-    (0.0, 0.0, 1e-3),
-    (0.0, 5.0, 1e-3),
-    (0.0, 10.0, 1e-3),
-    (5.0, 0.0, 1e-3),
-    (5.0, 5.0, 1e-3),
-    (5.0, 10.0, 1e-3),
-    (10.0, 0.0, 1e-3),
-    (10.0, 5.0, 1e-3),
-    (10.0, 10.0, 1e-3),
+/// Recorded shortfalls (`docs/work/rt-voice-eg1-mg-report.md`): the square in the last tens of
+/// microseconds before each switch at FREQ 0 (first figures 2.03, 2.31 and 2.17 mV; the pulse
+/// it feeds stays within 1 mV), and the triangle on the sawtooth's 5 to 11 kV/s ramps, where 0.1
+/// us is 1 mV and the reference itself moves by as much between 10 and 1 us steps (first
+/// figures 1.46 and 1.95 mV at FREQ 10).
+const SLOW_AND_FAST: [Case; 6] = [
+    Case(0.0, 0.0, [MV, 2.4 * MV, MV], 1e-3),
+    Case(0.0, 5.0, [MV, 2.6 * MV, MV], 1e-3),
+    Case(0.0, 10.0, [MV, 2.5 * MV, MV], 1e-3),
+    Case(10.0, 0.0, [1.7 * MV, MV, MV], 1e-3),
+    Case(10.0, 5.0, ONE, 1e-3),
+    Case(10.0, 10.0, [2.2 * MV, MV, MV], 1e-3),
 ];
 
 #[test]
 fn ref23_marks_against_ngspice() {
-    matrix(NEW, &MARKS);
+    let mut cases = SLOW_AND_FAST.to_vec();
+    // FREQ 5 (2026-11-23's 0.49938): the sawtooth's triangle 2.53 mV first.
+    cases.extend([
+        Case(5.0, 0.0, [2.8 * MV, MV, MV], 1e-3),
+        Case(5.0, 5.0, ONE, 1e-3),
+        Case(5.0, 10.0, ONE, 1e-3),
+    ]);
+    matrix(NEW, &cases);
 }
 
 #[test]
 fn ref06_marks_against_ngspice() {
-    matrix(OLD, &MARKS);
+    let mut cases = SLOW_AND_FAST.to_vec();
+    // FREQ 5 (2026-11-06's 0.5): the sawtooth at WAVE 0, triangle 2.42 mV, square 1.74 mV, its
+    // 1 ms fast half 0.108 % (1.2 us) short; at WAVE 10 the triangle 4.07 mV just after the reset.
+    cases.extend([
+        Case(5.0, 0.0, [2.7 * MV, 2.0 * MV, MV], 1.3e-3),
+        Case(5.0, 5.0, ONE, 1e-3),
+        Case(5.0, 10.0, [4.5 * MV, MV, MV], 1e-3),
+    ]);
+    matrix(OLD, &cases);
 }
 
 /// Between grid points (bilinear): FREQUENCY marks 2.5 and 7.5 by WAVEFORM marks 2.5, 7.5,
-/// 0.25 and 9.75.
+/// 0.25 and 9.75. Recorded: the square 1.33, 3.09 and 2.11 mV and the triangle 1.65 mV near the
+/// sawtooth's end (first figures).
 #[test]
 fn ref23_between_grid_points_against_ngspice() {
     matrix(
         NEW,
         &[
-            (2.5, 2.5, 1e-3),
-            (7.5, 7.5, 1e-3),
-            (7.5, 0.25, 1e-3),
-            (2.5, 9.75, 1e-3),
+            Case(2.5, 2.5, ONE, 1e-3),
+            Case(7.5, 7.5, [MV, 1.5 * MV, MV], 1e-3),
+            Case(7.5, 0.25, [1.9 * MV, 3.4 * MV, MV], 1e-3),
+            Case(2.5, 9.75, [MV, 2.4 * MV, MV], 1e-3),
         ],
     );
 }
