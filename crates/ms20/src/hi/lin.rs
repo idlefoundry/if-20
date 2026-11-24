@@ -258,10 +258,11 @@ impl Lin {
     }
 
     /// The reduction with capacitor `k`'s conductance `cs[k] C` (a companion factor of its own
-    /// for each capacitor: a block joining a prewarped filter to a network that is not).
+    /// for each capacitor: a block joining a prewarped filter to a network that is not). A factor
+    /// of 0 leaves its capacitor open, as [`Lin::reduce`]'s does (a DC solve).
     pub fn reduce_each(&self, cs: &[f64]) -> Result<Reduced, String> {
-        if cs.len() != self.caps.len() || cs.iter().any(|c| !c.is_finite() || *c <= 0.0) {
-            return Err("one finite positive companion factor a capacitor".into());
+        if cs.len() != self.caps.len() || cs.iter().any(|c| !c.is_finite() || *c < 0.0) {
+            return Err("one finite, non-negative companion factor a capacitor".into());
         }
         self.reduce_with(&|k| cs[k])
     }

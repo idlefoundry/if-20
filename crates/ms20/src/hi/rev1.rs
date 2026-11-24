@@ -2851,12 +2851,9 @@ impl Rev1 {
         let c = *self.c.get(block).ok_or("blocks are 0, 1 and 2")?;
         // The low-pass and the KLM-307's VCA are one block: both read its network.
         if let (1 | 2, Some(k)) = (block, &self.klm307) {
-            let v = k.lin.solve_nodes_each(
-                &k.cap_companions(),
-                &k.block.h_prev,
-                &k.u,
-                &k.block.y,
-            )?;
+            let v =
+                k.lin
+                    .solve_nodes_each(&k.cap_companions(), &k.block.h_prev, &k.u, &k.block.y)?;
             return Ok(k.lin.names.iter().cloned().zip(v).collect());
         }
         let vca = self.vca.as_ref();

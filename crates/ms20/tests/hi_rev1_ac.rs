@@ -511,7 +511,7 @@ fn small_signal(cal: Calibration, rate: f64) {
 /// eg2_vca, against ngspice's AC analysis at each voltage's operating point.
 #[test]
 fn vca_law_matches_ngspice() {
-    if let Some(worst) = vca_law(OLD, &OLD_VOLTS, native()) {
+    if let Some((worst, _)) = vca_law(OLD, &OLD_VOLTS, native()) {
         assert!(worst < 2e-4, "{worst}");
     }
 }
@@ -519,7 +519,7 @@ fn vca_law_matches_ngspice() {
 #[test]
 fn hi_vca_law_matches_ngspice() {
     // Found 9.7e-5 dB.
-    if let Some(worst) = vca_law(OLD, &OLD_VOLTS, HI) {
+    if let Some((worst, _)) = vca_law(OLD, &OLD_VOLTS, HI) {
         assert!(worst < 1.2e-4, "{worst}");
     }
 }
@@ -533,23 +533,27 @@ const NEW_VOLTS: [f64; 14] = [
 ];
 
 /// The KLM-307's VCA, solved with the low-pass, on 2026-11-23: its gain from LP OUT to SIGNAL OUT
-/// against EG2 (0 to 5 V) at 1 kHz against ngspice's AC analysis at each operating point.
+/// against EG2 (0 to 5 V) at 1 kHz against ngspice's AC analysis at each operating point. Found
+/// 1.3e-4 dB above 0 V (at 0.28 V) and 1.5e-3 dB at the gate-off level, 0 V (-119.9 dB).
 #[test]
 fn ref23_vca_law_matches_ngspice() {
-    if let Some(worst) = vca_law(NEW, &NEW_VOLTS, native()) {
-        assert!(worst < f64::INFINITY, "{worst}");
+    if let Some((worst, off)) = vca_law(NEW, &NEW_VOLTS, native()) {
+        assert!(worst < 1.6e-4 && off < 1.8e-3, "{worst} {off}");
     }
 }
 
+/// HI's: found 5.3e-4 dB above 0 V and 6.0e-3 dB at 0 V, the trapezoidal rule's warping of the
+/// VCA's network at twice the rate.
 #[test]
 fn ref23_hi_vca_law_matches_ngspice() {
-    if let Some(worst) = vca_law(NEW, &NEW_VOLTS, HI) {
-        assert!(worst < f64::INFINITY, "{worst}");
+    if let Some((worst, off)) = vca_law(NEW, &NEW_VOLTS, HI) {
+        assert!(worst < 6e-4 && off < 7e-3, "{worst} {off}");
     }
 }
 
-/// The largest difference, dB.
-fn vca_law(cal: Calibration, volts: &[f64], rate: f64) -> Option<f64> {
+/// The largest difference, dB: above 0 V, and at 0 V (the gate-off level, 0 where `volts` leaves
+/// it out).
+fn vca_law(cal: Calibration, volts: &[f64], rate: f64) -> Option<(f64, f64)> {
     let ng = ngspice()?;
     let p = Panel::default();
     let rows: Vec<(f64, f64, f64)> = std::thread::scope(|s| {
@@ -576,20 +580,133 @@ fn vca_law(cal: Calibration, volts: &[f64], rate: f64) -> Option<f64> {
                     let mut m = Rev1::on(cal, rate, None, p, controls, true, 0.0, options())
                         .expect("model");
                     let r = m.small_signal(1000.0);
+                    assert!(r.iter().all(|c| c.0.is_finite() && c.1.is_finite()));
                     (v, ng_db, db(r[2]) - db(r[1]))
                 })
             })
             .collect();
         hs.into_iter().map(|h| h.join().expect("case")).collect()
     });
-    let mut worst = 0.0f64;
+    assert_eq!(rows.len(), volts.len());
+    let (mut worst, mut off) = (0.0f64, 0.0f64);
     for (v, g, m) in &rows {
         eprintln!("| {v} | {g:.4} | {m:.4} | {:+.6} |", m - g);
-        worst = worst.max((m - g).abs());
+        assert!(g.is_finite() && m.is_finite(), "{v} V: {g} {m}");
+        if *v > 0.0 {
+            worst = worst.max((m - g).abs());
+        } else {
+            off = off.max((m - g).abs());
+        }
     }
     eprintln!(
-        "{} VCA law at {rate} Hz: largest difference {worst:.6} dB",
-        if cal == NEW { "2026-11-23" } else { "2026-11-06" }
+        "{} VCA law at {rate} Hz: largest difference {worst:.6} dB above 0 V, {off:.6} dB at 0 V",
+        if cal == NEW {
+            "2026-11-23"
+        } else {
+            "2026-11-06"
+        }
     );
-    Some(worst)
+    Some((worst, off))
+}
+
+/// The KLM-307's VCA's response from LP OUT to SIGNAL OUT, 10 Hz to 20 kHz (ten points a
+/// decade), at EG2 1.44 V and 5.07 V, against ngspice's AC analysis: the largest differences in
+/// level (dB) and phase (degrees), to 8 kHz and to 20 kHz. Above about 5 kHz the difference is
+/// the trapezoidal rule's warping of the VCA's roll-off (it grows as the frequency squared, and
+/// four times as fast at twice the rate as at four times); the VCA's capacitors are not
+/// prewarped, since its low-frequency corners would move instead.
+fn vca_response(rate: f64) -> Option<[f64; 4]> {
+    let ng = ngspice()?;
+    let p = Panel::default();
+    let rows: Vec<[f64; 4]> = std::thread::scope(|s| {
+        let hs: Vec<_> = [1.44, 5.07]
+            .iter()
+            .map(|&v| {
+                let (ng, p) = (&ng, &p);
+                s.spawn(move || {
+                    let base = deck(NEW, p, "DC 0 AC 1", "", &["v(lp_out)", "v(signal_output)"]);
+                    let fixture = "v_fixture_vca_envelope eg2_vca 0 5";
+                    assert_eq!(base.matches(fixture).count(), 1);
+                    let deck =
+                        base.replace(fixture, &format!("v_fixture_vca_envelope eg2_vca 0 {v}"));
+                    let plots =
+                        ms20_lab::power::run_cached(ng, &deck, &["ac dec 10 10 20000"], &cache())
+                            .expect("ngspice AC");
+                    let hz: Vec<f64> = plots[0]
+                        .complex_vec("frequency")
+                        .expect("frequency")
+                        .iter()
+                        .map(|c| c.0)
+                        .collect();
+                    let a = plots[0].complex_vec("v(signal_output)").expect("vector");
+                    let b = plots[0].complex_vec("v(lp_out)").expect("vector");
+                    assert!(hz.len() >= 33 && a.len() == hz.len() && b.len() == hz.len());
+                    let controls = Controls {
+                        eg2_vca: v,
+                        ..Controls::default()
+                    };
+                    let mut m = Rev1::on(NEW, rate, None, p, controls, true, 0.0, options())
+                        .expect("model");
+                    let ratio = |x: (f64, f64), y: (f64, f64)| {
+                        let d = y.0 * y.0 + y.1 * y.1;
+                        ((x.0 * y.0 + x.1 * y.1) / d, (x.1 * y.0 - x.0 * y.1) / d)
+                    };
+                    let mut w = [0.0f64; 4];
+                    for (i, &f) in hz.iter().enumerate() {
+                        let g = ratio(a[i], b[i]);
+                        let r = m.small_signal(f);
+                        let h = ratio(r[2], r[1]);
+                        let dd = db(h) - db(g);
+                        let dp = ((h.1.atan2(h.0) - g.1.atan2(g.0) + 3.0 * std::f64::consts::PI)
+                            % std::f64::consts::TAU
+                            - std::f64::consts::PI)
+                            .to_degrees();
+                        assert!(dd.is_finite() && dp.is_finite(), "{v} V at {f} Hz");
+                        if std::env::var_os("MS20_HI_DETAIL").is_some() {
+                            eprintln!("  {v} V {f:.1} Hz: {:+.4} dB, {dd:+.5} dB, {dp:+.4} deg", db(g));
+                        }
+                        if f <= 8_000.0 {
+                            w[0] = w[0].max(dd.abs());
+                            w[1] = w[1].max(dp.abs());
+                        }
+                        w[2] = w[2].max(dd.abs());
+                        w[3] = w[3].max(dp.abs());
+                    }
+                    eprintln!(
+                        "2026-11-23 VCA response at {rate} Hz, EG2 {v} V: within {:.5} dB and {:.4} degrees to 8 kHz, {:.5} dB and {:.4} degrees to 20 kHz",
+                        w[0], w[1], w[2], w[3]
+                    );
+                    w
+                })
+            })
+            .collect();
+        hs.into_iter().map(|h| h.join().expect("case")).collect()
+    });
+    assert_eq!(rows.len(), 2);
+    Some(std::array::from_fn(|k| {
+        rows.iter().map(|r| r[k]).fold(0.0, f64::max)
+    }))
+}
+
+/// Found 0.0037 dB and 0.080 degrees to 8 kHz (within the brief's 0.01 dB and 0.1 degree),
+/// 0.109 dB and 0.98 degrees at 20 kHz.
+#[test]
+fn ref23_vca_response_matches_ngspice() {
+    if let Some(w) = vca_response(native()) {
+        assert!(
+            w[0] < 0.0045 && w[1] < 0.095 && w[2] < 0.12 && w[3] < 1.1,
+            "{w:?}"
+        );
+    }
+}
+
+/// HI's: found 0.0154 dB and 0.325 degrees to 8 kHz, 0.514 dB and 4.33 degrees at 20 kHz.
+#[test]
+fn ref23_hi_vca_response_matches_ngspice() {
+    if let Some(w) = vca_response(HI) {
+        assert!(
+            w[0] < 0.017 && w[1] < 0.36 && w[2] < 0.56 && w[3] < 4.7,
+            "{w:?}"
+        );
+    }
 }

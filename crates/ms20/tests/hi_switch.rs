@@ -7,6 +7,7 @@ use common::*;
 use ms20::calibration::Calibration;
 use ms20::hi::rev1::{Controls, Path, Rate, Read, SWITCH_DOWN, SWITCH_UP};
 use ms20_circuit::Panel;
+use ms20_circuit::circuit::Vca;
 use plugin_kit_circuit::over::Half;
 
 const HOST: f64 = 48_000.0;
@@ -158,7 +159,10 @@ fn hi_rate_change_carries_the_state_without_a_step() {
 }
 
 /// The same forced changes on the 2026-11-23 calibration, at SIGNAL OUT through the low-pass
-/// joined to the KLM-307's VCA, with 2026-11-06's ceilings.
+/// joined to the KLM-307's VCA. Found -91.3 dB and 0.0097: between 2026-11-06's -99.2 dB at
+/// SIGNAL OUT and the -84.6 dB both builds give at LP OUT, because the KLM-307's VCA passes what
+/// the change leaves at LP OUT that the early stage rolls off (relative to 1 kHz, about 10 dB more
+/// at 30 kHz and 15 dB more at 1 Hz). The ceiling is the node's and the circuit's, -90 dB.
 #[test]
 fn ref23_hi_rate_change_carries_the_state_without_a_step() {
     let mut p = Panel::default();
@@ -183,7 +187,7 @@ fn ref23_hi_rate_change_carries_the_state_without_a_step() {
     eprintln!(
         "2026-11-23, SIGNAL OUT: largest {after:.1} dB; second difference over the held path's by {excess:.4}"
     );
-    assert!(after < -95.0 && excess < 0.01, "{after} {excess}");
+    assert!(after < -90.0 && excess < 0.01, "{after} {excess}");
 }
 
 /// Both calibrations' paths read SIGNAL OUT at HI and at a fixed rate, and LP OUT stays
@@ -281,8 +285,10 @@ fn hi_rate_change_sweep_follows_ngspice() {
     rate_change_sweep(OLD, Read::SignalOut);
 }
 
-/// The same sweeps on the 2026-11-23 calibration, at SIGNAL OUT, with 2026-11-06's ceilings
-/// (PEAK 10 keeps its recorded shortfall).
+/// The same sweeps on the 2026-11-23 calibration, at SIGNAL OUT, with 2026-11-06's ceilings at
+/// PEAK 7. At PEAK 10 D117's recorded shortfall is 36.3 dB here (34.4 on 2026-11-06): the
+/// high-pass's oscillation above the band, which no rate follows, reaches SIGNAL OUT through the
+/// KLM-307's wider VCA (about 10 dB more at 30 kHz); ceiling 37 dB.
 #[test]
 fn ref23_hi_rate_change_sweep_follows_ngspice() {
     rate_change_sweep(NEW, Read::SignalOut);
@@ -361,6 +367,7 @@ fn rate_change_sweep(cal: Calibration, read: Read) {
         let ceiling = match (peak < 0.9, read) {
             (true, Read::SignalOut) => 1.0,
             (true, Read::LpOut) => 1.25,
+            (false, _) if cal.build.vca == Vca::Klm307 => 37.0,
             (false, _) => 35.0,
         };
         assert!(worst[0] < ceiling, "{worst:?}");
