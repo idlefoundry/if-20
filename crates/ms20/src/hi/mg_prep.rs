@@ -379,3 +379,81 @@ impl Prep {
         Ok([high, low])
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The full network's analytic Jacobians (the static currents' and the charges', every
+    /// element the MG's preparation solves: both JFETs, the three op-amp macromodels, D14, LED1
+    /// and the resistors) against central differences, at each state's ramp and near its
+    /// switch, each node also moved off its solution so the junctions visit other regions.
+    #[test]
+    fn the_networks_jacobians_match_central_differences() {
+        let cal = Calibration::REFERENCE_2026_11_23;
+        for (rate, shape) in [(1.0, 0.5), (0.0, 0.0), (0.5, 1.0)] {
+            let mut p = Panel::default();
+            (p.mg_rate, p.mg_shape) = (rate, shape);
+            let prep = Prep::new(&p, &cal).expect("prep");
+            let full = Net::of_parts(Section::ModulationGenerator, &prep.parts).expect("net");
+            let mut reduced = prep.reduced().expect("reduced");
+            let n = full.nodes();
+            let m = full.charge_nodes().len();
+            let mut worst = 0.0f64;
+            for (start, tri) in [(3.2, 0.5), (3.2, -2.6), (-3.2, -0.5), (-3.2, 2.6)] {
+                prep.hold(&mut reduced, start).expect("hold");
+                let mut y = reduced.dc(&[]).expect("dc");
+                prep.hold(&mut reduced, tri).expect("hold");
+                y = reduced.dc_continue(&y).expect("continue");
+                for shift in [0.0, 0.05, -0.3] {
+                    let mut x: Vec<f64> = (0..n)
+                        .map(|k| {
+                            let v = reduced.index(full.name(k)).map_or(tri, |j| y[j]);
+                            // A deterministic spread of offsets off the solution.
+                            v + shift * (((k * 7919) % 13) as f64 / 13.0 - 0.5)
+                        })
+                        .collect();
+                    for k in 0..n {
+                        if let Some(v) = full.held(k) {
+                            x[k] = v;
+                        }
+                    }
+                    let eval = |x: &[f64]| {
+                        let mut old = vec![0.0; full.junctions()];
+                        let (mut f, mut jac) = (vec![0.0; n], vec![vec![0.0; n]; n]);
+                        let (mut q, mut dq) = (vec![0.0; m], vec![vec![0.0; n]; m]);
+                        full.eval(x, &mut old, true, 0.0, &mut f, &mut jac, &mut q, &mut dq);
+                        (f, jac, q, dq)
+                    };
+                    let (_, jac, _, dq) = eval(&x);
+                    for c in 0..n {
+                        if full.held(c).is_some() {
+                            continue;
+                        }
+                        let h = 1e-6 * (1.0 + x[c].abs());
+                        let (mut xp, mut xm) = (x.clone(), x.clone());
+                        xp[c] += h;
+                        xm[c] -= h;
+                        let (fp, _, qp, _) = eval(&xp);
+                        let (fm, _, qm, _) = eval(&xm);
+                        for r in 0..n {
+                            let fd = (fp[r] - fm[r]) / (2.0 * h);
+                            let scale = jac[r].iter().fold(1e-9f64, |a, v| a.max(v.abs()));
+                            worst = worst.max((jac[r][c] - fd).abs() / scale);
+                        }
+                        for r in 0..m {
+                            let fd = (qp[r] - qm[r]) / (2.0 * h);
+                            let scale = dq[r].iter().fold(1e-18f64, |a, v| a.max(v.abs()));
+                            worst = worst.max((dq[r][c] - fd).abs() / scale);
+                        }
+                    }
+                }
+            }
+            eprintln!("rate {rate} shape {shape}: worst {worst:e}");
+            assert!(
+                worst.is_finite() && worst < 1e-5,
+                "rate {rate} shape {shape}: {worst}"
+            );
+        }
+    }
+}
