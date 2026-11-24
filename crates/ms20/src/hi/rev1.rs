@@ -3919,6 +3919,54 @@ mod tests {
         assert_eq!(d.calibration(), calibration::DEFAULT);
     }
 
+    /// The default is the 2026-11-23 calibration, and every constructor without a calibration
+    /// renders SIGNAL OUT on it, through the low-pass joined to the KLM-307's VCA: each default
+    /// `Path` bit for bit as the same path built on `REFERENCE_2026_11_23` by name.
+    #[test]
+    fn the_default_renders_signal_out_on_2026_11_23() {
+        assert_eq!(calibration::DEFAULT, NEW);
+        let (p, c, o) = (Panel::default(), Controls::default(), Options::DEFAULT);
+        let host = 48_000.0;
+        let paths = [
+            (Path::new(host, 2, &p, c), Rate::Fixed(2)),
+            (Path::with_options(host, 4, &p, c, o), Rate::Fixed(4)),
+            (Path::with_quality(host, Quality::Hi, &p, c), Rate::Hi),
+            (
+                Path::with_quality(host, Quality::Higher, &p, c),
+                Rate::Fixed(4),
+            ),
+            (Path::switching(host, &p, c, o), Rate::Hi),
+        ];
+        for (made, rate) in paths {
+            let mut d = made.expect("default path");
+            let mut n = Path::on(NEW, Read::SignalOut, host, rate, &p, c, o).expect("named path");
+            assert_eq!(d.read(), Read::SignalOut);
+            assert_eq!(d.model.calibration(), NEW);
+            assert!(d.model.klm307.is_some() && d.model.vca.is_none());
+            let mut peak = 0.0f64;
+            for i in 0..2400 {
+                let x = 0.3 * (std::f64::consts::TAU * 500.0 * i as f64 / host).sin();
+                let (a, b) = (d.process(x), n.process(x));
+                assert!(a.is_finite());
+                assert_eq!(a.to_bits(), b.to_bits(), "sample {i}");
+                peak = peak.max(a.abs());
+            }
+            assert!(peak > 1e-3, "{peak}");
+            assert_eq!(d.model.total().capped, 0);
+        }
+        for m in [
+            Rev1::new(96_000.0, &p, c),
+            Rev1::with(96_000.0, &p, c, true, 0.0),
+            Rev1::with_options(96_000.0, &p, c, 0.0, o),
+        ] {
+            let mut m = m.expect("default model");
+            assert_eq!(m.calibration(), NEW);
+            assert!(m.klm307.is_some());
+            let y = m.step(0.1);
+            assert!(y.iter().all(|v| v.is_finite()), "{y:?}");
+        }
+    }
+
     /// Every part of the KLM-307's VCA section is in the joined block exactly once, as the input
     /// divider (in the low-pass's network), a linear part, a device, or left out (D15, whose
     /// anode no other part of the build touches).

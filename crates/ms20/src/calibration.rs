@@ -61,10 +61,11 @@ impl Calibration {
 }
 
 /// The circuit the real-time models render when none is given (D100, D122: the hardware
-/// reference's calibration). Switching it to [`Calibration::REFERENCE_2026_11_23`] is a change to
-/// the calibration and so the owner's and the lead's decision; it is this one line
-/// (`docs/work/reference-2026-11-23-realtime-report.md`, "The proposed default").
-pub const DEFAULT: Calibration = Calibration::REFERENCE_2026_11_06;
+/// reference's calibration): the session of 2026-11-23, switched together with the KLM-307 VCA's
+/// HI model so the default renders the whole path to SIGNAL OUT (the owner's answers of
+/// 2026-11-24, `docs/work/reference-2026-11-23-vca.md`). [`Calibration::REFERENCE_2026_11_06`]
+/// stays selectable, its renders bit-identical (`examples/rev1_checksum.rs`).
+pub const DEFAULT: Calibration = Calibration::REFERENCE_2026_11_23;
 
 impl Calibration {
     /// The calibration a name gives: `drawing`, `2026-11-06` or `2026-11-23` (FILTER TYPE REV 1).

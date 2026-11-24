@@ -262,6 +262,22 @@ fn ref23_shapers_match_ngspice() {
     check(NEW, &CASES_23, SAW_CEILING_DB);
 }
 
+/// VCO 1 at C-4 (1 section) on 2026-11-23 with PW 0.5, in place of the PW 0 case ngspice on
+/// omarchy cannot run (the lead's decision on the VCO merge's question 2).
+const CASE_23_C4: [Case; 1] = [Case {
+    section: Section::Vco1,
+    sections: 1,
+    cv: 8.379_586_329_380_327,
+    pw: 0.5,
+    triangle: f64::INFINITY,
+    pulse: f64::INFINITY,
+}];
+
+#[test]
+fn ref23_vco1_at_c4_with_pw_half_matches_ngspice() {
+    check(NEW, &CASE_23_C4, SAW_CEILING_DB);
+}
+
 fn check(cal: Calibration, cases: &[Case], saw_ceiling: f64) {
     let Some(ng) = plugin_kit_spice::for_test("the shapers against ngspice") else {
         return;
