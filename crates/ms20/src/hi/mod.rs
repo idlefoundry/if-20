@@ -17,6 +17,7 @@ pub mod noise;
 pub mod pitch;
 pub mod pw;
 pub mod rev1;
+pub mod ring;
 pub mod rt_net;
 pub mod shapers;
 pub mod total;
