@@ -25,6 +25,17 @@ pub fn parts_for_keys_tapered(
     keys: &[usize],
     tapers: super::Tapers,
 ) -> Vec<Part> {
+    parts_for_keys_built(panel, trims, ladder, keys, tapers, super::HoldCap::Drawing)
+}
+/// As `parts_for_keys_tapered`, with the hold capacitor C6 as `hold_cap` gives it.
+pub fn parts_for_keys_built(
+    panel: &Panel,
+    trims: &Trims,
+    ladder: Ladder,
+    keys: &[usize],
+    tapers: super::Tapers,
+    hold_cap: super::HoldCap,
+) -> Vec<Part> {
     if let Ladder::Inventory17Missing { odd_node } = ladder {
         assert!((3..=33).contains(&odd_node) && odd_node % 2 == 1);
     }
@@ -127,7 +138,10 @@ pub fn parts_for_keys_tapered(
         ],
         "3,2,6,7,4,1,5",
     );
-    p.c("C6", 2.2e-07, "key_storage", "0");
+    p.c("C6", hold_cap.c6_farads(), "key_storage", "0");
+    if hold_cap != super::HoldCap::Drawing {
+        p.note("270n (E12), not the drawing's 220n: PORTAMENTO reaches the hardware reference's marks 9 and 10 (owner, 2026-11-23); the hold after release checked in ngspice.");
+    }
     p.trim(
         "VR3",
         10000.0,

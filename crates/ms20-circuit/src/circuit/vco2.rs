@@ -18,6 +18,16 @@ pub fn parts_built(
     pulse: super::Vco2Pulse,
     tapers: super::Tapers,
 ) -> Vec<Part> {
+    parts_pitched(panel, trims, pulse, tapers, super::PitchSum::Drawing)
+}
+/// As `parts_built`, with PITCH's sum resistor R55 as `pitch_sum` gives it.
+pub fn parts_pitched(
+    panel: &Panel,
+    trims: &Trims,
+    pulse: super::Vco2Pulse,
+    tapers: super::Tapers,
+    pitch_sum: super::PitchSum,
+) -> Vec<Part> {
     let mut p = Parts::new(Section::Vco2);
     p.block("range ladder and current converter");
     p.r("R41", 100000.0, "@vco2_cv", "ladder1");
@@ -84,7 +94,15 @@ pub fn parts_built(
         "@vn",
     );
     p.note("Printed VR2 100KB twice; alias VR2.PITCH distinguishes VCO1 null VR2, replacing undocumented VR12 (T9).");
-    p.r("R55", 75000.0, "interval_wiper", "pitch_control");
+    p.r(
+        "R55",
+        pitch_sum.r55_ohms(),
+        "interval_wiper",
+        "pitch_control",
+    );
+    if pitch_sum != super::PitchSum::Drawing {
+        p.note("36K (E24), not the drawing's 75K: PITCH spans the hardware reference's -26.3 to +27.7 semitones (owner, 2026-11-23).");
+    }
     p.block("relaxation ramp and regenerative reset");
     p.j("Q8", dv::J2SK30AO, "sink_drain", "0", "sink_source");
     p.pins("3,2,1");

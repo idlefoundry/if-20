@@ -10,6 +10,11 @@ pub fn parts(panel: &Panel) -> Vec<Part> {
 }
 /// As `parts`, with the time pots' tapers as `tapers` gives them.
 pub fn parts_tapered(panel: &Panel, tapers: super::Tapers) -> Vec<Part> {
+    parts_timed(panel, tapers, super::EgTracks::Drawing)
+}
+/// As `parts_tapered`, with the time rheostats' tracks as `tracks` gives them.
+pub fn parts_timed(panel: &Panel, tapers: super::Tapers, tracks: super::EgTracks) -> Vec<Part> {
+    use super::EgTrack;
     let mut p = Parts::new(Section::Eg1);
     p.block("S-trigger, delay, MOS timing and separate outputs");
     p.r("R158", 220000.0, "@vp", "trigger_pullup");
@@ -29,7 +34,7 @@ pub fn parts_tapered(panel: &Panel, tapers: super::Tapers) -> Vec<Part> {
     p.add(
         "VR27",
         Kind::Rheostat {
-            r: 2000000.0,
+            r: tracks.ohms(EgTrack::Eg1Delay),
             taper: tapers.pick(Taper::A, MeasuredLaw::EgTime),
             pos: panel.eg1.delay,
         },
@@ -37,6 +42,9 @@ pub fn parts_tapered(panel: &Panel, tapers: super::Tapers) -> Vec<Part> {
         "",
         "Two-terminal drawn variable track; 0.1 ohm minimum under D16/T12, fraction is electrical.",
     );
+    if let Some(note) = tracks.note(EgTrack::Eg1Delay) {
+        p.note(note);
+    }
     p.d(
         "D25",
         dv::D1S1555,
@@ -73,7 +81,7 @@ pub fn parts_tapered(panel: &Panel, tapers: super::Tapers) -> Vec<Part> {
     p.add(
         "VR29",
         Kind::Rheostat {
-            r: 2000000.0,
+            r: tracks.ohms(EgTrack::Eg1Release),
             taper: tapers.pick(Taper::A, MeasuredLaw::EgTime),
             pos: panel.eg1.release,
         },
@@ -81,10 +89,13 @@ pub fn parts_tapered(panel: &Panel, tapers: super::Tapers) -> Vec<Part> {
         "",
         "Two-terminal drawn variable track; 0.1 ohm minimum under D16/T12, fraction is electrical.",
     );
+    if let Some(note) = tracks.note(EgTrack::Eg1Release) {
+        p.note(note);
+    }
     p.add(
         "VR28",
         Kind::Rheostat {
-            r: 2000000.0,
+            r: tracks.ohms(EgTrack::Eg1Attack),
             taper: tapers.pick(Taper::A, MeasuredLaw::EgTime),
             pos: panel.eg1.attack,
         },
@@ -92,6 +103,9 @@ pub fn parts_tapered(panel: &Panel, tapers: super::Tapers) -> Vec<Part> {
         "",
         "Two-terminal drawn variable track; 0.1 ohm minimum under D16/T12, fraction is electrical.",
     );
+    if let Some(note) = tracks.note(EgTrack::Eg1Attack) {
+        p.note(note);
+    }
     p.ce("C38", 3.3e-06, "env", "0");
     p.note("3.3 uF / 16 V tantalum, parts list x1; reviewer calls it a generic C in the count table but confirms the tantalum inventory.");
     p.oa(

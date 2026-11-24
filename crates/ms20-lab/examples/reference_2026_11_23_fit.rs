@@ -269,17 +269,98 @@ fn execute() -> Result<(), String> {
             let (d, an, on) = r::eg2_levels_deck(b, num(attack)?, num(decay)?, num(hold)?)?;
             let plot = r::run(&ng, &d, &an, &root)?;
             let y = plot.get("eg2_vca").ok_or("missing eg2_vca")?;
+            let (first, dip) = r::first_peak(&plot, on)?;
             print(&json!({
                 "attack_end_v": r::attack_end(&plot, on)?,
                 "peak_v": y.iter().copied().fold(f64::NEG_INFINITY, f64::max),
+                "first_peak_v": first,
+                "dip_v": dip,
                 "held_v": y[y.len() - 1],
             }))
+        }
+        ("probe-lp-vca-load", [b, load]) => probe_lp_vca_load(&ng, &root, b, load),
+        ("probe-hold-cv", [b, f, release, after]) => {
+            let (b, _) = build(b)?;
+            let (release, after) = (num(release)?, num(after)?);
+            let plot = r::run(
+                &ng,
+                &r::hold_deck(b, num(f)?, release)?,
+                &r::hold_analysis(release, after),
+                &root,
+            )?;
+            let v = r::hold_readings(&plot, release, after)?;
+            print(
+                &json!({"before_v": v[0], "after_50ms_v": v[1], "after_0_5s_v": v[2],
+                "after_end_v": v[3], "drift_end_mv": 1e3 * (v[3] - v[0])}),
+            )
         }
         _ => Err("unknown command or arguments".into()),
     }
 }
 
 // ---------------------------------------------------------------------------------------------
+
+/// The low-pass's PEAK 10 self-oscillation at CUTOFF marks 0, 1, 2 and 6 and its PEAK 7 peak at
+/// CUTOFF 6, by the build's laws, with LP OUT open (`none`) or loaded by a VCA (`early`, `klm307`)
+/// held at SUSTAIN 10.
+fn probe_lp_vca_load(ng: &Ngspice, root: &Path, b: &str, load: &str) -> Result<(), String> {
+    use ms20_lab::patches::{AudioLaw, Control};
+    let (bb, trims) = build(b)?;
+    let vca = match load {
+        "none" => None,
+        "early" => Some(circuit::Vca::Early),
+        "klm307" => Some(circuit::Vca::Klm307),
+        _ => return Err("load: none, early or klm307".into()),
+    };
+    let dial = |c: Control, m: f64| c.electrical_with(m, AudioLaw::GenericTwoDecades, bb);
+    let table = if bb.filters == circuit::Filters::Klm307 {
+        r::SELF_LP_REV2
+    } else {
+        r::SELF_LP
+    };
+    let mut rows = Vec::new();
+    for m in [0usize, 1, 2, 6] {
+        let panel = r::filter_panel(Filter::LowPass, dial(Control::LpCutoff, m as f64)?, 1.0);
+        let deck = r::filter_bench_with(&panel, &trims, bb, r::KICK, vca)? + ".save v(lp_out)\n";
+        let mut hz = table[m].ok_or("no measured mark")?;
+        for _ in 0..3 {
+            let (an, start) = r::self_oscillation_analysis(hz);
+            let got =
+                r::self_oscillation_pitch(&r::run(ng, &deck, &an, root)?, Filter::LowPass, start)?;
+            let done = (got / hz).log2().abs() < 0.5;
+            hz = got;
+            if done {
+                break;
+            }
+        }
+        rows.push(json!({"cutoff_mark": m, "self_osc_hz": hz,
+            "cents_re_measured": 1200.0 * (hz / table[m].unwrap_or(hz)).log2()}));
+    }
+    let ac = |panel: &ms20_circuit::Panel| -> Result<String, String> {
+        Ok(r::filter_bench_with(panel, &trims, bb, "DC 0 AC 1", vca)?
+            + ".save v(lp_out) v(hp_out)\n")
+    };
+    let open = r::run(
+        ng,
+        &ac(&r::filter_panel(Filter::LowPass, 1.0, 0.0))?,
+        r::FILTER_AC_ANALYSIS,
+        root,
+    )?;
+    let panel = r::filter_panel(
+        Filter::LowPass,
+        dial(Control::LpCutoff, 6.0)?,
+        dial(Control::LpPeak, 7.0)?,
+    );
+    let plot = r::run(ng, &ac(&panel)?, r::FILTER_AC_ANALYSIS, root)?;
+    let (f, db) = r::resonance(
+        &r::relative_response(&plot, &open, Filter::LowPass)?,
+        Filter::LowPass,
+        table[6].ok_or("no corner")?,
+    )?;
+    print(
+        &json!({"build": b, "load": load, "self_oscillation": rows, "peak7_cutoff6": {"hz": f, "db": db}}),
+    )
+}
 
 fn fit_vca(ng: &Ngspice, root: &Path, b: &str) -> Result<(), String> {
     let (b, _) = build(b)?;

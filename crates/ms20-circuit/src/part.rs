@@ -277,12 +277,13 @@ impl MeasuredLaw {
                 0.00278, 0.0429, 0.14503, 0.23519, 0.33369, 0.42063, 0.51334, 0.6069, 0.70455,
                 0.7897, 1.0,
             ],
-            // The glide's time constant on KBD CV (oscillators.md, Portamento). Mark 0 (a 1.2 ms
-            // slew) is the track's end; marks 9 and 10 (433 and 474 ms) lie past the drawn track's
-            // 388 ms, so both sit at its end.
+            // The glide's time constant on KBD CV (oscillators.md, Portamento), with the reference
+            // build's C6 at 270 nF (the owner's answers; the drawn 220 nF ends the track at 388 ms,
+            // short of marks 9 and 10): the track ends at 476 ms and every mark from 1 is inside it.
+            // Mark 0 (a 1.2 ms slew) is the track's end.
             Self::Portamento => &[
-                0.0, 0.01963, 0.05749, 0.09109, 0.12575, 0.14262, 0.17207, 0.42049, 0.75693, 1.0,
-                1.0,
+                0.0, 0.015871, 0.046679, 0.073967, 0.10204, 0.11561, 0.13952, 0.3395, 0.60558,
+                0.89784, 0.9947,
             ],
             // MG FREQ at WAVE 5 (oscillators.md, The MG); mark 10 (20.505 Hz) lies 1.7 % past the
             // drawn track's 20.16 Hz.
@@ -345,11 +346,13 @@ impl MeasuredLaw {
                 0.0, 0.012767, 0.044746, 0.078081, 0.11076, 0.14176, 0.17265, 0.39398, 0.6618,
                 0.92367, 1.0,
             ],
-            // Cents against the centre at MIDI 60 (round2-oscillators.md, VCO 2 PITCH law). The drawn
-            // track reaches only -1343 to +1343 cents (R55 75 kohm), so marks 0 to 2 and 8 to 10 sit at
-            // its ends; mark 5 is the centre, the wiper at 0 V.
+            // Cents against the centre at MIDI 60 (round2-oscillators.md, VCO 2 PITCH law), with the
+            // reference build's R55 at 36 kohm (the owner's answers; the drawn 75 kohm reaches only
+            // -1343 to +1343 cents): the track spans -2795 to +2794 cents and every mark is inside it.
+            // Mark 5 is the centre, the wiper at 0 V.
             Self::Vco2Pitch => &[
-                0.0, 0.0, 0.0, 0.031384, 0.22854, 0.5, 0.75818, 0.96563, 1.0, 1.0, 1.0,
+                0.012552, 0.028063, 0.10174, 0.19085, 0.32959, 0.5, 0.66168, 0.80678, 0.90416,
+                0.98177, 0.99817,
             ],
             // REV 2's high-pass PEAK 10 self-oscillation (round2-filters.md, section 1), every mark in
             // band; mark 6 is from the PEAK sweep take's quiet stretch, as those takes set the knob.

@@ -112,6 +112,9 @@ impl Klm307CutoffSum {
 
 /// Which production's VCA: the early Q19 stage (the transcription) or the KLM-307's 2SC945 pair (D97,
 /// a switch beside FILTER TYPE: whether the hardware reference's FILTER TYPE also moves it is unknown).
+/// `REFERENCE_2026_11_23` takes the KLM-307's (owner, 2026-11-23), the closer of the two from 0.84 V
+/// up; neither follows the hardware's soft threshold below about 1.5 V (4.7 dB short at 0.84 V) nor
+/// its -81.6 dB bleed with the gate off, both recorded shortfalls.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum Vca {
     #[default]
@@ -141,7 +144,8 @@ impl PinkPole {
 /// EG2's attack threshold (D91 option (b)): Q21's base sums EG2's buffer through R181, -15 V through
 /// R176 (150 kΩ) and the attack gate through R182 (100 kΩ). The drawing prints R181 43 kΩ, which ends
 /// a slow attack at 5.25 V in ngspice; the hardware reference of 2026-11-23 ends it at 4.80 to 4.84 V
-/// unloaded, which R181 at 39 kΩ (E24) gives (4.81 to 4.84 V). D35's R169 (4.3 kΩ) is kept.
+/// unloaded, which R181 at 39 kΩ (E24) gives (4.81 to 4.84 V), with R169 at D35's 4.3 kΩ or the
+/// reference's 4.12 kΩ (`SustainTop`) alike.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum Eg2Threshold {
     #[default]
@@ -153,6 +157,117 @@ impl Eg2Threshold {
         match self {
             Self::Drawing => 43000.0,
             Self::Reference20261123 => 39000.0,
+        }
+    }
+}
+
+/// EG2's sustain top, R169 from +15 V into R168 (2.7 kΩ) and SUSTAIN's track. The drawing prints 43K;
+/// D35's erratum gives 4.3 kΩ, which holds 4.93 V at SUSTAIN 10 in ngspice. The hardware reference
+/// of 2026-11-23 meters 5.05 V unloaded, which R169 at 4.12 kΩ (E96) gives within 0.4 % (5.07 V).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum SustainTop {
+    #[default]
+    Drawing,
+    Reference20261123,
+}
+impl SustainTop {
+    pub fn feed(self) -> eg2::SustainFeed {
+        match self {
+            Self::Drawing => eg2::SustainFeed::Erratum4k3,
+            Self::Reference20261123 => eg2::SustainFeed::Reference20261123,
+        }
+    }
+}
+
+/// The EG time rheostats' track resistances (one part per time control). A taper sets each mark's
+/// share of the travel and can't scale a time, so the hardware reference of 2026-11-23's mark 10 is
+/// met by each control's own track: the rheostat sets that control's time alone, and changes no
+/// level and no other control. The drawing prints 2 MΩ for EG1's three and EG2's HOLD and ATTACK,
+/// and 1 MΩ for EG2's DECAY and RELEASE.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum EgTracks {
+    #[default]
+    Drawing,
+    Reference20261123,
+}
+/// One EG time control's rheostat, for `EgTracks`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EgTrack {
+    /// VR27, EG1 DELAY.
+    Eg1Delay,
+    /// VR28, EG1 ATTACK.
+    Eg1Attack,
+    /// VR29, EG1 RELEASE.
+    Eg1Release,
+    /// VR34, EG2 HOLD.
+    Eg2Hold,
+    /// VR33, EG2 ATTACK.
+    Eg2Attack,
+    /// VR32, EG2 DECAY.
+    Eg2Decay,
+    /// VR31.RELEASE, EG2 RELEASE.
+    Eg2Release,
+}
+impl EgTracks {
+    /// The track's whole resistance, ohm.
+    pub fn ohms(self, track: EgTrack) -> f64 {
+        use EgTrack::*;
+        match (self, track) {
+            (Self::Drawing, Eg2Decay | Eg2Release) => 1000000.0,
+            (Self::Drawing, _) => 2000000.0,
+            (Self::Reference20261123, Eg1Delay) => EG_TRACKS_2026_11_23[0],
+            (Self::Reference20261123, Eg1Attack) => EG_TRACKS_2026_11_23[1],
+            (Self::Reference20261123, Eg1Release) => EG_TRACKS_2026_11_23[2],
+            (Self::Reference20261123, Eg2Hold) => EG_TRACKS_2026_11_23[3],
+            (Self::Reference20261123, Eg2Attack) => EG_TRACKS_2026_11_23[4],
+            (Self::Reference20261123, Eg2Decay) => EG_TRACKS_2026_11_23[5],
+            (Self::Reference20261123, Eg2Release) => EG_TRACKS_2026_11_23[6],
+        }
+    }
+    /// The note a reference build's track carries in its section.
+    pub fn note(self, _track: EgTrack) -> Option<&'static str> {
+        (self != Self::Drawing).then_some(
+            "Not the drawing's track: E96, fitted so mark 10 gives the hardware reference's time (2026-11-23, one part per EG time control).",
+        )
+    }
+}
+/// The tracks of `EgTracks::Reference20261123` in `EgTrack`'s order (E96).
+const EG_TRACKS_2026_11_23: [f64; 7] = [
+    1210000.0, 1870000.0, 2100000.0, 1870000.0, 1330000.0, 1540000.0, 1400000.0,
+];
+
+/// The keyboard's hold capacitor C6, which PORTAMENTO's VR10 (2 MΩ) also charges. The drawing's
+/// 220 nF ends the glide at τ 388 ms; the hardware reference of 2026-11-23 reaches 433 and 474 ms at
+/// marks 9 and 10, which 270 nF (E12) puts inside the track (owner, 2026-11-23).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum HoldCap {
+    #[default]
+    Drawing,
+    Reference20261123,
+}
+impl HoldCap {
+    pub fn c6_farads(self) -> f64 {
+        match self {
+            Self::Drawing => 2.2e-07,
+            Self::Reference20261123 => 2.7e-07,
+        }
+    }
+}
+
+/// VCO 2 PITCH's sum resistor R55 into Q7's base (against R47, 100 Ω). The drawing's 75 kΩ spans
+/// ±1343 cents; the hardware reference of 2026-11-23 spans −26.3 to +27.7 semitones at MIDI 60, which
+/// 36 kΩ (E24, owner 2026-11-23) brings inside the track.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum PitchSum {
+    #[default]
+    Drawing,
+    Reference20261123,
+}
+impl PitchSum {
+    pub fn r55_ohms(self) -> f64 {
+        match self {
+            Self::Drawing => 75000.0,
+            Self::Reference20261123 => 36000.0,
         }
     }
 }
@@ -197,6 +312,14 @@ pub struct Build {
     pub pink: PinkPole,
     #[serde(default)]
     pub eg2_threshold: Eg2Threshold,
+    #[serde(default)]
+    pub sustain_top: SustainTop,
+    #[serde(default)]
+    pub eg_tracks: EgTracks,
+    #[serde(default)]
+    pub hold_cap: HoldCap,
+    #[serde(default)]
+    pub pitch_sum: PitchSum,
 }
 impl Build {
     pub const DRAWING: Self = Self {
@@ -209,6 +332,10 @@ impl Build {
         tapers: Tapers::Drawing,
         pink: PinkPole::Drawing,
         eg2_threshold: Eg2Threshold::Drawing,
+        sustain_top: SustainTop::Drawing,
+        eg_tracks: EgTracks::Drawing,
+        hold_cap: HoldCap::Drawing,
+        pitch_sum: PitchSum::Drawing,
     };
     /// The hardware reference of 2026-11-06: the filters' cutoff sum (D86, D87; pair with
     /// `Trims::REFERENCE_2026_11_06`) and VCO 2's pulse threshold and saw level (D89, D90, D94).
@@ -222,6 +349,10 @@ impl Build {
         tapers: Tapers::Drawing,
         pink: PinkPole::Drawing,
         eg2_threshold: Eg2Threshold::Drawing,
+        sustain_top: SustainTop::Drawing,
+        eg_tracks: EgTracks::Drawing,
+        hold_cap: HoldCap::Drawing,
+        pitch_sum: PitchSum::Drawing,
     };
     /// `REFERENCE_2026_11_06` with the KLM-307 filters (FILTER TYPE REV 2, D97).
     pub const REFERENCE_2026_11_06_REV2: Self = Self {
@@ -231,12 +362,18 @@ impl Build {
     /// The hardware reference of 2026-11-23 (the owner's six decisions; the build report,
     /// `docs/work/reference-2026-11-23-build-report.md`): the measured knob laws as typed tapers,
     /// with D87's and D97's cutoff sums and VCO 2's options kept. Pair with
-    /// `Trims::REFERENCE_2026_11_23`.
+    /// `Trims::REFERENCE_2026_11_23`. The owner's answers of 2026-11-23 (the report's part "Owner's
+    /// answers") add the KLM-307's VCA, R169, the EG tracks, C6 and R55.
     pub const REFERENCE_2026_11_23: Self = Self {
         tapers: Tapers::Reference20261123,
         pink: PinkPole::Reference20261123,
         eg2_threshold: Eg2Threshold::Reference20261123,
         vco2_pulse: Vco2Pulse::Reference20261123,
+        vca: Vca::Klm307,
+        sustain_top: SustainTop::Reference20261123,
+        eg_tracks: EgTracks::Reference20261123,
+        hold_cap: HoldCap::Reference20261123,
+        pitch_sum: PitchSum::Reference20261123,
         ..Self::REFERENCE_2026_11_06
     };
     /// `REFERENCE_2026_11_23` with the KLM-307 filters (FILTER TYPE REV 2).
@@ -262,19 +399,21 @@ pub fn section_with(
 ) -> Result<Vec<Part>, String> {
     match section {
         Section::Power => Ok(power::parts(power::C23::Drawing)),
-        Section::Keyboard => Ok(keyboard::parts_for_keys_tapered(
+        Section::Keyboard => Ok(keyboard::parts_for_keys_built(
             panel,
             trims,
             keyboard::Ladder::DrawingRegular18,
             &[24],
             build.tapers,
+            build.hold_cap,
         )),
         Section::Vco1 => Ok(vco1::parts_tapered(panel, trims, build.tapers)),
-        Section::Vco2 => Ok(vco2::parts_built(
+        Section::Vco2 => Ok(vco2::parts_pitched(
             panel,
             trims,
             build.vco2_pulse,
             build.tapers,
+            build.pitch_sum,
         )),
         Section::Ring => Ok(ring::parts()),
         Section::Mixer => Ok(mixer::parts_tapered(panel, build.vco2_saw, build.tapers)),
@@ -295,12 +434,13 @@ pub fn section_with(
             Vca::Early => vca::parts(panel),
             Vca::Klm307 => klm307::vca_parts(panel),
         }),
-        Section::Eg1 => Ok(eg1::parts_tapered(panel, build.tapers)),
-        Section::Eg2 => Ok(eg2::parts_built(
+        Section::Eg1 => Ok(eg1::parts_timed(panel, build.tapers, build.eg_tracks)),
+        Section::Eg2 => Ok(eg2::parts_timed(
             panel,
-            eg2::SustainFeed::Erratum4k3,
+            build.sustain_top.feed(),
             build.tapers,
             build.eg2_threshold,
+            build.eg_tracks,
         )),
         Section::ModulationGenerator => Ok(mg::parts_tapered(panel, build.tapers)),
         Section::Noise => Ok(noise::parts_with(trims, build.pink)),

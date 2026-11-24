@@ -10,6 +10,8 @@ use crate::{
 pub enum SustainFeed {
     Printed43k,
     Erratum4k3,
+    /// 4.12 kΩ (E96): the hardware reference of 2026-11-23's 5.05 V sustain top.
+    Reference20261123,
 }
 
 pub fn parts(panel: &Panel) -> Vec<Part> {
@@ -30,6 +32,17 @@ pub fn parts_built(
     tapers: super::Tapers,
     threshold: super::Eg2Threshold,
 ) -> Vec<Part> {
+    parts_timed(panel, feed, tapers, threshold, super::EgTracks::Drawing)
+}
+/// As `parts_built`, with the time rheostats' tracks as `tracks` gives them.
+pub fn parts_timed(
+    panel: &Panel,
+    feed: SustainFeed,
+    tapers: super::Tapers,
+    threshold: super::Eg2Threshold,
+    tracks: super::EgTracks,
+) -> Vec<Part> {
+    use super::EgTrack;
     let mut p = Parts::new(Section::Eg2);
     p.block("S-trigger, hold, MOS timing and sustain-cancelled outputs");
     p.r("R193", 220000.0, "@vp", "trigger_pullup");
@@ -86,7 +99,7 @@ pub fn parts_built(
     p.add(
         "VR34",
         Kind::Rheostat {
-            r: 2000000.0,
+            r: tracks.ohms(EgTrack::Eg2Hold),
             taper: tapers.pick(Taper::A, MeasuredLaw::EgTime),
             pos: panel.eg2.hold,
         },
@@ -94,6 +107,9 @@ pub fn parts_built(
         "",
         "Two-terminal drawn variable track; 0.1 ohm minimum under D16/T12, fraction is electrical.",
     );
+    if let Some(note) = tracks.note(EgTrack::Eg2Hold) {
+        p.note(note);
+    }
     p.ce("C42", 1e-05, "hold_cap", "0");
     p.d("D30", dv::D1S1555, "hold_cap", "hold_charge");
     p.d("D28", dv::D1S1555, "trigger_ac", "trigger_pulse");
@@ -115,7 +131,7 @@ pub fn parts_built(
     p.add(
         "VR33",
         Kind::Rheostat {
-            r: 2000000.0,
+            r: tracks.ohms(EgTrack::Eg2Attack),
             taper: tapers.pick(Taper::A, MeasuredLaw::EgTime),
             pos: panel.eg2.attack,
         },
@@ -123,16 +139,23 @@ pub fn parts_built(
         "",
         "Two-terminal drawn variable track; 0.1 ohm minimum under D16/T12, fraction is electrical.",
     );
+    if let Some(note) = tracks.note(EgTrack::Eg2Attack) {
+        p.note(note);
+    }
     p.r(
         "R169",
         match feed {
             SustainFeed::Printed43k => 43000.0,
             SustainFeed::Erratum4k3 => 4300.0,
+            SustainFeed::Reference20261123 => 4120.0,
         },
         "@vp",
         "sustain_top",
     );
     p.note("Printed 43K in both early scans; 4.3k by erratum (owner, D35): the manual's 0 to 5 V sustain needs it (43K reaches about 0.7 V). 43K kept as SustainFeed::Printed43k.");
+    if feed == SustainFeed::Reference20261123 {
+        p.note("4.12k (E96), not D35's 4.3k: SUSTAIN 10 holds the hardware reference's metered 5.05 V unloaded (5.07 V; 2026-11-23).");
+    }
     p.r("R168", 2700.0, "sustain_top", "0");
     p.pot(
         "VR31.SUSTAIN",
@@ -148,7 +171,7 @@ pub fn parts_built(
     p.add(
         "VR32",
         Kind::Rheostat {
-            r: 1000000.0,
+            r: tracks.ohms(EgTrack::Eg2Decay),
             taper: tapers.pick(Taper::A, MeasuredLaw::EgTime),
             pos: panel.eg2.decay,
         },
@@ -156,10 +179,13 @@ pub fn parts_built(
         "",
         "Two-terminal drawn variable track; 0.1 ohm minimum under D16/T12, fraction is electrical.",
     );
+    if let Some(note) = tracks.note(EgTrack::Eg2Decay) {
+        p.note(note);
+    }
     p.add(
         "VR31.RELEASE",
         Kind::Rheostat {
-            r: 1000000.0,
+            r: tracks.ohms(EgTrack::Eg2Release),
             taper: tapers.pick(Taper::A, MeasuredLaw::EgTime),
             pos: panel.eg2.release,
         },
@@ -167,6 +193,9 @@ pub fn parts_built(
         "",
         "Two-terminal drawn variable track; 0.1 ohm minimum under D16/T12, fraction is electrical.",
     );
+    if let Some(note) = tracks.note(EgTrack::Eg2Release) {
+        p.note(note);
+    }
     p.note("Printed VR31 1MA duplicates the sustain pot number; RELEASE is a stated alias, not a renumbering.");
     p.ce("C40", 6.8e-06, "env", "0");
     p.note("6.8 uF / 16 V tantalum, the corrected annotation on the OLD drawing, not its crossed-out value.");

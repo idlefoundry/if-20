@@ -303,12 +303,28 @@ pub fn filter_panel(filter: Filter, cutoff: f64, peak: f64) -> Panel {
     panel
 }
 
-/// Both filters at `panel`, the high-pass input driven by `source` (a source specification).
+/// Both filters at `panel`, the high-pass input driven by `source` (a source specification), and
+/// LP OUT loaded by the build's VCA at SUSTAIN 10 as the voice loads it. LP OUT is inside the
+/// low-pass's PEAK loop (through C32 or C7), so the load moves its low CUTOFF marks by tens of cents;
+/// the fits before the owner's answers ran without it (the build report's part "Owner's answers").
 pub fn filter_bench(
     panel: &Panel,
     trims: &Trims,
     build: Build,
     source: &str,
+) -> Result<String, String> {
+    filter_bench_with(panel, trims, build, source, Some(build.vca))
+}
+/// SUSTAIN 10's level on the reference build (R169 4.12 kΩ), volts: EG2's buffer under the VCA load.
+pub const SUSTAIN_TOP: f64 = 5.07;
+/// As `filter_bench`, with LP OUT loaded by `load`'s input, or open (`None`, as the fits before the
+/// owner's answers ran).
+pub fn filter_bench_with(
+    panel: &Panel,
+    trims: &Trims,
+    build: Build,
+    source: &str,
+    load: Option<circuit::Vca>,
 ) -> Result<String, String> {
     let deck = filters::deck_with(
         &[Section::HighPass, Section::LowPass],
@@ -317,11 +333,40 @@ pub fn filter_bench(
         trims,
         build,
     )?;
-    replace_once(
+    let deck = replace_once(
         &deck,
         "v_fixture_high_pass mixed 0 SIN(0 .001 500)",
         &format!("v_fixture_high_pass mixed 0 {source}"),
-    )
+    )?;
+    match load {
+        Some(vca) => with_vca_load(&deck, build, vca, SUSTAIN_TOP),
+        None => Ok(deck),
+    }
+}
+
+/// `deck` (a filter bench) with LP OUT loaded by `vca`'s input as the voice loads it: the VCA section
+/// at VOLUME 10 with EG2's buffer held at `eg2` volts and J22 open as drawn. The filter fits ran
+/// without it; this bench re-verifies them under either VCA.
+pub fn with_vca_load(
+    deck: &str,
+    build: Build,
+    vca: circuit::Vca,
+    eg2: f64,
+) -> Result<String, String> {
+    let panel = Panel {
+        volume: 1.0,
+        ..Panel::default()
+    };
+    let parts = circuit::section_with(
+        Section::VcaOutput,
+        &panel,
+        &Trims::FACTORY,
+        Build { vca, ..build },
+    )?;
+    Ok(format!(
+        "{deck}{}v_fixture_vca_envelope eg2_vca 0 {eg2}\n",
+        netlist::elements(&parts)?
+    ))
 }
 
 /// The filters' small-signal response at the high-pass input (`filter_ac`'s bench).
@@ -489,6 +534,45 @@ pub fn portamento_tau(plot: &Plot) -> Result<f64, String> {
     Ok(-1.0 / slope)
 }
 
+/// The keyboard alone with VR10 at `fraction`: key 24 pressed at 1 ms and released at `release`,
+/// saving KBD CV, for the hold after release (C6 holds the CV once the hold gate opens J23).
+pub fn hold_deck(build: Build, fraction: f64, release: f64) -> Result<String, String> {
+    replace_once(
+        &portamento_deck(build, fraction)?,
+        "v_fixture_key key_pressed 0 PWL(0 0 1m 0 1.01m 5)",
+        &format!(
+            "v_fixture_key key_pressed 0 PWL(0 0 1m 0 1.01m 5 {release} 5 {} 0)",
+            release + 10e-6
+        ),
+    )
+}
+/// `hold_deck`'s run: to `after` seconds past the release, the step at most 100 us.
+pub fn hold_analysis(release: f64, after: f64) -> String {
+    format!("tran 20u {:e} 0 100u", release + after)
+}
+/// KBD CV just before the release (1 ms) and 50 ms, 0.5 s and `after` seconds after it, volts.
+pub fn hold_readings(plot: &Plot, release: f64, after: f64) -> Result<[f64; 4], String> {
+    let (t, y) = (real(plot, "time")?, real(plot, "keyboard_cv")?);
+    let at = |x: f64| -> Result<f64, String> {
+        let i = t.iter().position(|v| *v >= x).ok_or("short transient")?;
+        if i == 0 {
+            return Ok(y[0]);
+        }
+        let s = (x - t[i - 1]) / (t[i] - t[i - 1]);
+        Ok(y[i - 1] + (y[i] - y[i - 1]) * s)
+    };
+    let end = *t.last().ok_or("empty transient")?;
+    if end < release + after - 1e-6 {
+        return Err("short transient".into());
+    }
+    Ok([
+        at(release - 1e-3)?,
+        at(release + 0.05)?,
+        at(release + 0.5)?,
+        at(release + after)?,
+    ])
+}
+
 // ---------------------------------------------------------------------------------------------
 // Decisions 1 and 4: the VCOs' pulses
 
@@ -613,16 +697,20 @@ impl EgTime {
     }
 }
 
-/// The time constant a pot at full travel gives, roughly: the run's length scales with it.
-pub fn eg_time_scale(time: EgTime, fraction: f64) -> f64 {
-    let (r, c) = match time {
-        EgTime::Eg1Delay => (2e6, 6.8e-6),
-        EgTime::Eg1Attack | EgTime::Eg1Release => (2e6, 3.3e-6),
-        EgTime::Eg2Hold => (2e6, 10e-6),
-        EgTime::Eg2Attack => (2e6, 6.8e-6),
-        EgTime::Eg2Decay | EgTime::Eg2Release => (1e6, 6.8e-6),
+/// The time constant a pot at full travel gives, roughly: the run's length scales with it. The
+/// track is the build's (`circuit::EgTracks`), so a longer track gets a longer run.
+pub fn eg_time_scale(build: Build, time: EgTime, fraction: f64) -> f64 {
+    use circuit::EgTrack;
+    let (track, c) = match time {
+        EgTime::Eg1Delay => (EgTrack::Eg1Delay, 6.8e-6),
+        EgTime::Eg1Attack => (EgTrack::Eg1Attack, 3.3e-6),
+        EgTime::Eg1Release => (EgTrack::Eg1Release, 3.3e-6),
+        EgTime::Eg2Hold => (EgTrack::Eg2Hold, 10e-6),
+        EgTime::Eg2Attack => (EgTrack::Eg2Attack, 6.8e-6),
+        EgTime::Eg2Decay => (EgTrack::Eg2Decay, 6.8e-6),
+        EgTime::Eg2Release => (EgTrack::Eg2Release, 6.8e-6),
     };
-    (r * fraction + 3000.0) * c
+    (build.eg_tracks.ohms(track) * fraction + 3000.0) * c
 }
 
 /// One envelope with `time`'s pot at `fraction` and the others at 0, SUSTAIN 10 (0 for the decay,
@@ -633,7 +721,7 @@ pub fn eg_deck(
     time: EgTime,
     fraction: f64,
 ) -> Result<(String, String, f64, f64), String> {
-    let scale = eg_time_scale(time, fraction);
+    let scale = eg_time_scale(build, time, fraction);
     let mut panel = Panel::default();
     panel.eg2.sustain = if time == EgTime::Eg2Decay { 0.0 } else { 1.0 };
     match time {
@@ -809,6 +897,33 @@ pub fn attack_end(plot: &Plot, on: f64) -> Result<f64, String> {
         }
     }
     Err("the attack never ends".into())
+}
+
+/// EG2's first peak after the gate on while it stands above 2 V, and the lowest level after that
+/// peak before it rises again (ATTACK 0's overshoot of the threshold and its dip, envelopes.md
+/// section 1): (peak, dip), volts. Without a dip (the level never falls after its first peak) the
+/// dip is the peak.
+pub fn first_peak(plot: &Plot, on: f64) -> Result<(f64, f64), String> {
+    let t = real(plot, "time")?;
+    let y = real(plot, "eg2_vca")?;
+    let i_on = t.iter().position(|x| *x >= on).ok_or("short")?;
+    let mut i = i_on.max(1);
+    while i + 1 < y.len() && !(y[i] > 2.0 && y[i + 1] < y[i]) {
+        i += 1;
+    }
+    if i + 1 >= y.len() {
+        return Err("EG2 never peaks".into());
+    }
+    let peak = y[i];
+    let mut dip = peak;
+    for v in &y[i..] {
+        if *v < dip {
+            dip = *v;
+        } else if *v > dip + 1e-4 {
+            break;
+        }
+    }
+    Ok((peak, dip))
 }
 
 /// EG2 at ATTACK `attack`, DECAY `decay`, SUSTAIN 10 under a long note, for the attack's end and
@@ -1055,7 +1170,8 @@ pub const SELF_LP_REV2: [Option<f64>; 11] = [
     Some(15417.8),
 ];
 /// The EG times as read (envelopes.md, section 1), seconds, marks 0 to 10, in `EgTime::ALL`'s
-/// order; HOLD's marks 9 and 10 outlasted the takes (NaN).
+/// order; HOLD's marks 9 and 10 outlasted round 1's takes and come from round 2's 30 s takes
+/// (round2-oscillators.md, EG2 HOLD).
 pub const EG_SECONDS: [[f64; 11]; 7] = [
     [
         0.0, 0.114, 0.368, 0.598, 0.824, 0.955, 1.136, 2.451, 4.419, 6.104, 6.618,
@@ -1067,17 +1183,7 @@ pub const EG_SECONDS: [[f64; 11]; 7] = [
         8.80e-3, 0.111, 0.366, 0.629, 0.841, 0.958, 1.161, 2.307, 4.366, 6.024, 6.861,
     ],
     [
-        0.103,
-        0.344,
-        0.853,
-        1.406,
-        1.852,
-        2.213,
-        2.621,
-        6.096,
-        10.337,
-        f64::NAN,
-        f64::NAN,
+        0.103, 0.344, 0.853, 1.406, 1.852, 2.213, 2.621, 6.096, 10.337, 14.27, 15.42,
     ],
     [
         10.39e-3, 77.8e-3, 0.246, 0.410, 0.557, 0.653, 0.755, 1.413, 2.620, 3.781, 4.007,
