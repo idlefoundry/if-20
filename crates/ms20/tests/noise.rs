@@ -258,13 +258,17 @@ fn reference_on(cal: Calibration, rate: f64) -> ([f64; 2], [f64; 2]) {
             (m.iter().zip(r).map(|(a, b)| (a - b).powi(2)).sum::<f64>() / r.len() as f64).sqrt();
         residual[o] = 20.0 * (err / signal).log10();
         let (pm, pr) = (band_powers(m, rate), band_powers(r, rate));
+        // The residual within the bands (22 Hz to 22.6 kHz) over the signal there.
+        let diff: Vec<f64> = m.iter().zip(r).map(|(a, b)| a - b).collect();
+        let pd = band_powers(&diff, rate);
+        let in_band = db(pd.iter().sum::<f64>() / pr.iter().sum::<f64>());
         bands_worst[o] = pm
             .iter()
             .zip(&pr)
             .map(|(a, b)| (db(*a) - db(*b)).abs())
             .fold(0.0, f64::max);
         eprintln!(
-            "{:?} at {rate} Hz, {}: residual {:.1} dB of {:.3} mV rms; bands within {:.4} dB; mean {:.6} V against {:.6} V",
+            "{:?} at {rate} Hz, {}: residual {:.1} dB of {:.3} mV rms ({in_band:.1} dB within the bands); bands within {:.4} dB; mean {:.6} V against {:.6} V",
             cal.build.pink,
             ["WHITE", "PINK"][o],
             residual[o],
@@ -284,8 +288,14 @@ fn reference_both(cal: Calibration) {
     for rate in [48_000.0, 192_000.0] {
         let (residual, bands) = reference_on(cal, rate);
         assert!(bands.iter().all(|b| b.is_finite() && *b < 0.5), "{bands:?}");
+        // Bounded: ceilings a little above the first figures (WHITE -55.6 dB, PINK -45.3 dB,
+        // ngspice's own steps and the linearisation's sub-audio share).
         assert!(
-            residual.iter().all(|r| r.is_finite() && *r < -40.0),
+            residual[0].is_finite() && residual[0] < -54.0,
+            "{residual:?}"
+        );
+        assert!(
+            residual[1].is_finite() && residual[1] < -44.0,
             "{residual:?}"
         );
     }
