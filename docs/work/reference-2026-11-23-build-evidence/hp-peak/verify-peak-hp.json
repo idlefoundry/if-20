@@ -1,0 +1,79 @@
+{
+  "build": "ref",
+  "law": "peak-hp",
+  "machine": "omarchy",
+  "rows": [
+    {
+      "cutoff": 6,
+      "mark": 0,
+      "measured_db": -0.1,
+      "circuit_db": -0.1270438025409509,
+      "circuit_hz": 17663.40264552698,
+      "residual_db": -0.0270438025409509
+    },
+    {
+      "cutoff": 6,
+      "mark": 1,
+      "measured_db": 0.0,
+      "circuit_db": -0.013429978466000667,
+      "circuit_hz": 4486.951899710714,
+      "residual_db": -0.013429978466000667
+    },
+    {
+      "cutoff": 6,
+      "mark": 2,
+      "measured_db": 2.3,
+      "circuit_db": 2.3011379163023844,
+      "circuit_hz": 1634.7063994879989,
+      "residual_db": 0.0011379163023845784
+    },
+    {
+      "cutoff": 6,
+      "mark": 3,
+      "measured_db": 5.0,
+      "circuit_db": 5.000325474849889,
+      "circuit_hz": 1449.5593273553773,
+      "residual_db": 0.00032547484988931785
+    },
+    {
+      "cutoff": 6,
+      "mark": 4,
+      "measured_db": 7.3,
+      "circuit_db": 7.300504281448717,
+      "circuit_hz": 1381.5114464695164,
+      "residual_db": 0.0005042814487170588
+    },
+    {
+      "cutoff": 6,
+      "mark": 5,
+      "measured_db": 9.2,
+      "circuit_db": 9.199577381254215,
+      "circuit_hz": 1348.694958230226,
+      "residual_db": -0.0004226187457838648
+    },
+    {
+      "cutoff": 6,
+      "mark": 6,
+      "measured_db": 11.2,
+      "circuit_db": 11.196999355300473,
+      "circuit_hz": 1348.694958230226,
+      "residual_db": -0.0030006446995258784
+    },
+    {
+      "cutoff": 6,
+      "mark": 7,
+      "measured_db": 13.1,
+      "circuit_db": 13.09433475905516,
+      "circuit_hz": 1316.6579944046575,
+      "residual_db": -0.005665240944839667
+    },
+    {
+      "cutoff": 6,
+      "mark": 8,
+      "measured_db": 14.9,
+      "circuit_db": 14.889101183210904,
+      "circuit_hz": 1316.6579944046575,
+      "residual_db": -0.010898816789095989
+    }
+  ]
+}

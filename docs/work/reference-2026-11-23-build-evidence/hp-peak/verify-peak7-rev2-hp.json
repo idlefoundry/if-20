@@ -1,0 +1,60 @@
+{
+  "law": "peak7-rev2-hp",
+  "build": "ref-rev2",
+  "rows": [
+    {
+      "cutoff": 0,
+      "measured_hz": 33.4,
+      "measured_db": 14.59,
+      "circuit_hz": 36.62694483033496,
+      "circuit_db": 14.35162142832464,
+      "residual_db": -0.23837857167536036,
+      "residual_cents": 159.66871631472546
+    },
+    {
+      "cutoff": 2,
+      "measured_hz": 62.1,
+      "measured_db": 14.4,
+      "circuit_hz": 65.21969757580656,
+      "circuit_db": 14.08486572045038,
+      "residual_db": -0.3151342795496195,
+      "residual_cents": 84.85737944297432
+    },
+    {
+      "cutoff": 4,
+      "measured_hz": 241.3,
+      "measured_db": 14.39,
+      "circuit_hz": 262.9919706452774,
+      "circuit_db": 14.410364255978656,
+      "residual_db": 0.020364255978655876,
+      "residual_cents": 149.0290056065616
+    },
+    {
+      "cutoff": 6,
+      "measured_hz": 1037.5,
+      "measured_db": 14.62,
+      "circuit_hz": 1060.4890730058112,
+      "circuit_db": 14.602816982941658,
+      "residual_db": -0.017183017058341576,
+      "residual_cents": 37.94210321256134
+    },
+    {
+      "cutoff": 8,
+      "measured_hz": 5701.8,
+      "measured_db": 14.75,
+      "circuit_hz": 5987.430110784247,
+      "circuit_db": 14.630909769109907,
+      "residual_db": -0.11909023089009274,
+      "residual_cents": 84.62337071764458
+    },
+    {
+      "cutoff": 10,
+      "measured_hz": 15443.3,
+      "measured_db": 14.91,
+      "circuit_hz": 16434.33396870709,
+      "circuit_db": 14.547216150562159,
+      "residual_db": -0.36278384943784125,
+      "residual_cents": 107.67830648222372
+    }
+  ]
+}

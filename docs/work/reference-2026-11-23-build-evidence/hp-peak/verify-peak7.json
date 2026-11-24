@@ -1,0 +1,82 @@
+{
+  "build": "ref",
+  "law": "peak7",
+  "machine": "omarchy",
+  "rows": [
+    {
+      "filter": "LowPass",
+      "cutoff": 2,
+      "error": "no passband for a corner at 53.16 Hz"
+    },
+    {
+      "filter": "HighPass",
+      "cutoff": 2,
+      "measured_hz": 59.5,
+      "measured_db": 14.95,
+      "circuit_hz": 59.24009772163481,
+      "circuit_db": 13.548810480216515,
+      "residual_db": -1.4011895197834843,
+      "residual_cents": -7.578777530809136
+    },
+    {
+      "filter": "LowPass",
+      "cutoff": 4,
+      "measured_hz": 322.0,
+      "measured_db": 11.4,
+      "circuit_hz": 326.51961196816785,
+      "circuit_db": 11.194936996899948,
+      "residual_db": -0.20506300310005265,
+      "residual_cents": 24.130751522074746
+    },
+    {
+      "filter": "HighPass",
+      "cutoff": 4,
+      "measured_hz": 313.0,
+      "measured_db": 13.29,
+      "circuit_hz": 303.7994693381696,
+      "circuit_db": 13.350108426543773,
+      "residual_db": 0.06010842654377413,
+      "residual_cents": -51.65196881252233
+    },
+    {
+      "filter": "LowPass",
+      "cutoff": 6,
+      "measured_hz": 1467.0,
+      "measured_db": 11.1,
+      "circuit_hz": 1557.967004103154,
+      "circuit_db": 11.097774073865697,
+      "residual_db": -0.002225926134302725,
+      "residual_cents": 104.1549697664485
+    },
+    {
+      "filter": "HighPass",
+      "cutoff": 6,
+      "measured_hz": 1345.0,
+      "measured_db": 13.12,
+      "circuit_hz": 1316.6579944046575,
+      "circuit_db": 13.09433475905516,
+      "residual_db": -0.02566524094483924,
+      "residual_cents": -36.870627115256724
+    },
+    {
+      "filter": "LowPass",
+      "cutoff": 8,
+      "measured_hz": 7948.0,
+      "measured_db": 12.2,
+      "circuit_hz": 7989.682112223478,
+      "circuit_db": 11.719224335743682,
+      "residual_db": -0.480775664256317,
+      "residual_cents": 9.05547694280984
+    },
+    {
+      "filter": "HighPass",
+      "cutoff": 8,
+      "measured_hz": 7722.0,
+      "measured_db": 12.9,
+      "circuit_hz": 7799.894825450363,
+      "circuit_db": 12.290726025358564,
+      "residual_db": -0.609273974641436,
+      "residual_cents": 17.376139661185952
+    }
+  ]
+}

@@ -70,3 +70,23 @@ omarchy, ngspice 47 through plugin-kit-spice's slots, 2026-11-24. See the report
   loaded bench with the refitted laws.
 - `fit-fm.json`, `verify-fm-mg.json`, `verify-fm-eg1.json`: FM MG and FM EG1 refitted and verified with R55
   36 kΩ (the FM bench carries VCO 2).
+
+## The high-pass PEAK reading (`hp-peak/`)
+
+Written by `crates/ms20-lab/examples/reference_2026_11_23_fit.rs` and `reference_2026_11_23_round2_fit.rs` on
+omarchy, ngspice 47 through plugin-kit-spice's slots, 2026-11-24, on the loaded bench (LP OUT loaded by the KLM-307
+VCA at SUSTAIN 10). See the report's part "High-pass PEAK reading".
+
+- `probe-hp-peak-offset-ref.json`, `probe-hp-peak-offset-ref-rev2.json`: each high-pass at CUTOFF 6 and PEAK 0 to 8
+  by the laws as committed before the refit, under round 1's reading (`round1`), the consistent one (`consistent`,
+  the bench's now), the main path (`main`, `lp_out` over the open `lp_out`), the high-pass over its own open take
+  less a median to 40 kHz or 18 kHz, and the open low-pass's response, with the offset between the first two.
+- `fit-peak-hp.json`, `fit-peak-rev2-hp.json`: both high-pass PEAK laws refitted on the consistent reading (REV 2's
+  mark 6 at 11.56 dB re open).
+- `verify-peak-hp.json`, `verify-peak-rev2-hp.json`: every mark through the committed tables.
+- `verify-peak7.json`: round 1's cross-check at PEAK 7 and CUTOFF 2 to 8 with the refitted law (the high-pass's
+  targets re open). `probe-peak7-old-law-consistent.jsonl`: the old law (PEAK 7 at 0.64109) at CUTOFF 2 and 4 on
+  the consistent reading. `verify-peak7-rev2-hp.json`: the same cross-check for REV 2's high-pass at CUTOFF 0 to 10.
+- `limiter-rev1-hp.json`, `limiter-rev2-hp.json`: round 2's limiter check at the refitted PEAK 7.
+- `probe-hp-open-dial.jsonl`: the high-pass peak at PEAK 7 with the open take's high-pass at fraction 0 (the bench)
+  or at the CUTOFF law's mark 0 (where the clone's open take had its dial), CUTOFF 0 to 6, both builds.

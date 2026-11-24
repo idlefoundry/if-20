@@ -1309,3 +1309,297 @@ scripts and logs beside them. None is kept.
 `native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes` failed only on its load guard in both
 full runs. Run alone at load 19.8 at 02:47 (`REQUIRE_NGSPICE=1 cargo test -p ms20-lab --test block_chain --
 native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes`), it passed.
+
+# High-pass PEAK reading
+
+Brief: `docs/work/reference-2026-11-23-hp-peak.md`, continuing from 7c4f330 on the same branch and worktree. It
+answers the "Owner's answers" part's question 1 under the owner's decision 1 (measured laws that match the
+hardware). Every simulation is ngspice 47 on omarchy through plugin-kit-spice's slots and timing lock, at nice 19
+under `ionice -c3`, on the loaded bench (LP OUT loaded by the KLM-307 VCA at SUSTAIN 10). No other machine ran
+anything.
+
+| Item | Status | Result |
+|---|---|---|
+| 1. The reading | changed, and justified below | the high-pass over its own open take, relative to the open take (0 dB) |
+| 2. The offsets | measured | REV 1 5.68 dB (marks 1 to 8, 5.675 to 5.691); REV 2 3.32 dB (marks 2 to 8, 3.300 to 3.326) |
+| 3. Both high-pass PEAK laws | refitted | REV 1 marks 1 to 8 within 0.011 dB, mark 0 −0.03 dB unfitted; REV 2 marks 2 to 7 within 0.017 dB |
+| 4. Round 1's cross-check, CUTOFF 2 and 4 | re-run | CUTOFF 4 +0.06 dB (was +4.42), CUTOFF 2 −1.40 dB (was +3.64); REV 2 within 0.36 dB at CUTOFF 0 to 10 |
+| 5. The high-pass limiters | re-checked | REV 1 +0.70 dB re oscillation against the clone's +0.02; REV 2 +3.85 against +3.74 |
+
+The drawing's and 2026-11-06's netlists are unchanged (`the_drawing_and_the_earlier_builds_are_unchanged` passes
+with the digests of df5a7d1), and so are the reference build's: a taper never changes a netlist. The low-pass
+reading, PWM IN, the FM switch, the real-time models, `docs/decisions.md`, `docs/work/STATUS.md` and the previews
+were not touched.
+
+## 1. The reading, and why it is the consistent one
+
+**What changed.** `reference_2026_11_23::relative_response` divides the filter's output by the open take's same
+output (`hp_out` over `hp_out`; the low-pass's `lp_out` over `lp_out` as before). `resonance` reads the high-pass's
+peak as the maximum over 25 Hz to 18 kHz relative to the open take (0 dB). The low-pass keeps its median passband
+(`resonance_above_median`, round 1's rule). Round 1's reading divided `hp_out` by the open take's `lp_out` and took
+the high-pass's passband as the median from eight times the oscillation (10.1 kHz at REV 1's CUTOFF 6) to the
+sweep's 40 kHz end. Rounds 1 and 2 and the owner's answers fitted both high-pass PEAK laws through it
+(`peak_at`, `peak_rev2`), so the change reaches both.
+
+**The evidence, from the hardware analysis's own method and results.**
+
+1. **The normalisation.** filters.md and round2-filters.md divide each take's transfer function by the open take's
+   "of the same FILTER TYPE at the same drive level", both read at the main output, after both filters. A high-pass
+   take is HP(setting) × LP(open) × path, and the open take is HP(open) × LP(open) × path. So the open low-pass and
+   the path cancel and leave HP(setting) / HP(open). In the circuit that is `hp_out` over the open take's `hp_out`,
+   or `lp_out` over the open `lp_out` (the main path). The two agree within 0.0005 dB at every mark checked
+   (`probe-hp-peak-offset-*.json`, `main` against `consistent`). Round 1's ratio is HP(setting) / (HP(open) ×
+   LP(open)), which keeps the open low-pass's response in the denominator.
+2. **The passband.** In `filters-results.json` every REV 1 high-pass take at CUTOFF 6 (`SW-HP06-pk0` to `-pk10`)
+   has `passband_from: "open (0 dB)"`, so its `re_passband_db` equals its `re_open_db`. In round 2's results seven of
+   REV 2's eight fitted marks (0 to 5 and 7) are the same; mark 6, and the oscillating marks 8 and 9, use a median
+   over about 3.9 to 8 kHz. The analysis's
+   high-pass passband window runs from eight times the −3 dB frequency, apparently up to at most 8 kHz (inferred
+   from the windows it recorded: 693–2770, 1119–4475, 1874–7496 and 3881–8000 Hz). Where that span is under an
+   octave, the analysis reads the take relative to the open take. The usable band ends at 18 kHz, so the takes
+   have nothing at 40 kHz.
+3. **What the difference is.** In the open take the drawn low-pass (`lp_out` over `hp_out`) stands +2.10 dB at
+   REV 1's high-pass peak (1.3 kHz) and −3.45 dB as the median over 10.1 to 40 kHz (REV 2: −0.03 and −3.18 dB).
+   Round 1's reading subtracts that difference, plus about 0.07 dB from the median window, from every mark. The
+   offset is nearly constant over PEAK because it lies in the reading, not the filter.
+4. **An unfitted check.** PEAK 0 is the track's end, where the law has no freedom. Read consistently, the drawn
+   REV 1 high-pass peaks at −0.127 dB at 17.66 kHz, against the clone's −0.11 dB at 17.59 kHz. Round 1's reading
+   gave −1.14 dB there, the −1.03 dB "shortfall" round 1 recorded as the skirt's shape. REV 2's PEAK 0 reads
+   +0.087 dB against +0.01 dB (round 1's reading: 0.000).
+
+So the old reading was not right, and the work went on. As the hardware analysis does, the bench now reads every
+high-pass mark relative to the open take. That needs one target change: REV 2's mark 6 is 11.56 dB re open
+(`R2-SW-HP06-pk6`, `peak.re_open_db`), where `PEAK_HP_REV2_DB` held 11.10 dB re that take's 3.99–8 kHz median, which
+stands 0.46 dB above the open take. REV 1's `PEAK_HP_DB` (filters.md's one-decimal figures) is unchanged. Each of its
+marks is already re open, within 0.04 dB of `re_open_db`.
+
+## 2. The offsets
+
+On the laws as committed before the refit, at CUTOFF 6 (`probe-hp-peak-offset ref` and `ref-rev2`). The offset
+is the consistent reading less round 1's. The last row reads the high-pass over its own open take but less a median
+from eight times the oscillation to 18 kHz, the takes' band.
+
+| PEAK mark | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|---|
+| REV 1, round 1's reading, dB | −1.136 | 0.002 | 2.300 | 4.998 | 7.297 | 9.189 | 11.181 | 13.092 | 14.897 |
+| REV 1, consistent, dB | −0.127 | 5.692 | 7.983 | 10.676 | 12.973 | 14.864 | 16.856 | 18.768 | 20.573 |
+| REV 1 offset, dB | 1.009 | 5.691 | 5.683 | 5.678 | 5.676 | 5.675 | 5.675 | 5.675 | 5.676 |
+| REV 1, own median to 18 kHz, dB | 0.066 | 5.687 | 7.982 | 10.679 | 12.978 | 14.869 | 16.860 | 18.771 | 20.576 |
+| REV 2, round 1's reading, dB | 0.000 | 0.000 | 1.089 | 3.037 | 5.278 | 8.162 | 11.059 | 14.578 | 27.288 |
+| REV 2, consistent, dB | 0.087 | 1.166 | 4.389 | 6.346 | 8.593 | 11.482 | 14.381 | 17.902 | 30.613 |
+| REV 2 offset, dB | 0.087 | 1.166 | 3.300 | 3.309 | 3.315 | 3.320 | 3.322 | 3.324 | 3.326 |
+| REV 2, own median to 18 kHz, dB | 0.018 | 1.016 | 4.195 | 6.138 | 8.376 | 11.258 | 14.153 | 17.672 | 30.381 |
+
+- **REV 1: 5.68 dB.** Every fitted mark was set about 5.7 dB too resonant, as the owner's answers suspected.
+- **REV 2: 3.32 dB**, the brief's unmeasured offset. It is smaller because the KLM-307 low-pass at PEAK 0 has no
+  gain at the peak relative to `hp_out` (−0.03 dB, against REV 1's +2.10 dB).
+- At REV 1's PEAK 0 and REV 2's PEAK 0 and 1, round 1's reading took its maximum at the band's top (17.66 kHz), so
+  the offset is not the constant there.
+- A median to 18 kHz instead of reading re open moves REV 1 by under 0.07 dB. It moves REV 2 by −0.17 to −0.23 dB,
+  since the drawn REV 2 high-pass stands about 0.2 dB above its open take over 7.6 to 18 kHz. The analysis read
+  those REV 2 marks re open (question 1).
+
+## 3. The refitted laws
+
+Refitted as rounds 1 and 2 fitted them (`fit-peak ref hp 0.59462`, `fit-peak-rev2 ref-rev2 hp 0.60647`), then each
+mark verified through the dial (`verify ref peak-hp`, `verify ref-rev2 peak-rev2-hp`). Residuals are circuit minus
+measurement, from the verification.
+
+**REV 1 high-pass PEAK (`MeasuredLaw::HpPeak`, VR19)**:
+
+| Mark | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Before (the owner's answers) | 0 | 0.27281 | 0.3575 | 0.4527 | 0.52307 | 0.57051 | 0.61073 | 0.64109 | 0.66367 | 0.81338 | 1 |
+| Refitted | 0 | 0.070591 | 0.155 | 0.2478 | 0.3321 | 0.40153 | 0.46989 | 0.52639 | 0.57107 | 0.87773 | 1 |
+| Measured, dB | −0.1 | 0.0 | 2.3 | 5.0 | 7.3 | 9.2 | 11.2 | 13.1 | 14.9 | osc. | osc. |
+| Residual, dB | (−0.03) | −0.01 | +0.00 | 0.00 | +0.00 | −0.00 | −0.00 | −0.01 | −0.01 | | |
+
+- **Mark 0** is the track's end and isn't fitted. It now lies within 0.03 dB, so round 1's recorded −1.03 dB
+  shortfall is gone.
+- **Mark 1** (0.0 dB) lies on the flat start of the track (−0.13 dB at fraction 0, +0.14 dB at 0.08), so its place
+  is loosely set. A peak of 0.01 dB moves it by about 0.002.
+- **The onset** hasn't moved: the small-signal peak still diverges at fraction 0.752 (45.9 dB on the fine grid).
+  Mark 9 at 0.87773 puts it at 8.59, the measured 1/Q zero, as round 1's rule does.
+- **Marks 8 to 9 are steep.** The dial now spans 0.181 of the travel between mark 8 (14.9 dB) and the onset,
+  against 0.088 before, so the peak climbs fast over the last 0.59 of a mark. The clone has no mark between 8 and 9
+  to test this. Its PEAK 8 take already carries a weak tone (1293 Hz, −16.8 dBFS) that the circuit at mark 8 doesn't
+  make, as before (question 3).
+
+**REV 2 high-pass PEAK (`MeasuredLaw::Klm307HpPeak`, VR19 on the KLM-127)**:
+
+| Mark | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Before (round 2) | 0 | 0.1665 | 0.33301 | 0.412 | 0.48801 | 0.56631 | 0.6254 | 0.67749 | 0.80982 | 0.90491 | 1 |
+| Refitted | 0 | 0.081689 | 0.16338 | 0.27176 | 0.37158 | 0.47569 | 0.56789 | 0.62927 | 0.8204 | 0.9102 | 1 |
+| Measured re open, dB | 0.01 | 0.06 | 1.12 | 3.07 | 5.31 | 8.20 | 11.56 | 14.62 | osc. | osc. | osc. |
+| Residual, dB | (+0.08) | (+0.11) | −0.00 | −0.00 | −0.00 | −0.00 | −0.01 | −0.02 | | | |
+
+- Marks 2 to 7 are fitted. Mark 1 is under the 0.5 dB ripple floor and spaced linearly to mark 2, as round 2's
+  rule has it. Mark 0 is the track's end.
+- **The onset** hasn't moved: the peak diverges at 0.786. Mark 8 at 0.8204 puts it at 7.82, the measured 1/Q zero,
+  and mark 9 lies halfway to the track's end.
+- With round 2's 11.10 dB at mark 6 (re the median), mark 6 would sit about 0.012 lower in travel. The
+  verification at 11.56 dB is in the table.
+
+## 4. Round 1's cross-check at CUTOFF 2 and 4
+
+PEAK 7 at other CUTOFF marks, by the laws (`verify ref peak7`). The high-pass targets are the takes' `re_open_db`,
+the bench's reading. Filters.md's 13.0 dB at CUTOFF 4 is re a 1119–4475 Hz median 0.25 dB above the open take; at
+the other marks the two agree. "Old law, consistent" is the law before the refit (PEAK 7 at 0.64109) on the new
+reading (`probe-peak7-old-law-consistent.jsonl`).
+
+| REV 1 high-pass, PEAK 7 | CUTOFF 2 | 4 | 6 | 8 |
+|---|---|---|---|---|
+| Clone, re open | 14.95 dB, 59.5 Hz | 13.29 dB, 313 Hz | 13.12 dB, 1345 Hz | 12.90 dB, 7722 Hz |
+| Round 1 (old law, old reading) | 18.54 dB (+3.64 re 14.9) | 17.42 dB (+4.42 re 13.0) | 13.10 dB | no passband in the sweep |
+| Old law, consistent | 18.92 dB (+3.97) | 19.13 dB (+5.84) | 18.77 dB (+5.65) | |
+| Refitted law | **13.55 dB (−1.40)**, 59.2 Hz | **13.35 dB (+0.06)**, 304 Hz | 13.09 dB (−0.03), 1317 Hz | 12.29 dB (−0.61), 7800 Hz |
+
+**This explains round 1's mismatch.** Round 1's reading had its own offset, and it depended on CUTOFF:
+
+- At CUTOFF 6 its passband (10.1 to 40 kHz) lay in the open low-pass's roll-off, and it read 5.68 dB low.
+- At CUTOFF 4 (from 2.3 kHz) it read 1.71 dB low, and at CUTOFF 2 (from 459 Hz) 0.38 dB low.
+
+So the law fitted at CUTOFF 6 made the high-pass about 5.7 dB too resonant everywhere. That showed at CUTOFF 2 and 4
+almost in full, because round 1's reading was nearly right there. Read consistently, the old law stood +3.97 and
++5.84 dB above the clone.
+
+- **The refit removes it at CUTOFF 4** (+0.06 dB) and leaves −1.40 dB at CUTOFF 2.
+- **Round 1's finding is reversed.** It said the drawn high-pass's Q rises more than the clone's as the cutoff
+  falls. That came from the reading. Read consistently, the drawn peak at PEAK 7 spans 12.29 to 13.55 dB over
+  CUTOFF 2 to 8, and the clone's spans 12.90 to 14.95 dB. The drawn high-pass varies a little less with its cutoff
+  than the clone's, which is highest at CUTOFF 2.
+- The peak frequencies are as round 1 found them: −8, −52, −37 and +17 cents.
+- The low-pass rows are unchanged by this task: −0.21, −0.00 and −0.48 dB at CUTOFF 4, 6 and 8.
+
+**REV 2's high-pass**, the same cross-check at PEAK 7 (`verify ref-rev2 peak7-rev2-hp`, new; round 2 had none):
+
+| CUTOFF | 0 | 2 | 4 | 6 | 8 | 10 |
+|---|---|---|---|---|---|---|
+| Clone, re open | 14.59 dB, 33.4 Hz | 14.40 dB, 62.1 Hz | 14.39 dB, 241 Hz | 14.62 dB, 1038 Hz | 14.75 dB, 5702 Hz | 14.91 dB, 15443 Hz |
+| Circuit | 14.35 dB, 36.6 Hz | 14.08 dB, 65.2 Hz | 14.41 dB, 263 Hz | 14.60 dB, 1060 Hz | 14.63 dB, 5987 Hz | 14.55 dB, 16434 Hz |
+| Residual | −0.24 dB, +160 cents | −0.32 dB, +85 | +0.02 dB, +149 | −0.02 dB, +38 | −0.12 dB, +85 | −0.36 dB, +108 |
+
+On the refitted law the REV 2 high-pass's resonance follows the clone's within 0.36 dB at every CUTOFF mark. Its
+peak sits 38 to 160 cents high. That is the CUTOFF law's oscillation against the PEAK 7 peak, a different quantity,
+and wasn't fitted.
+
+**A further normalisation difference, recorded and not changed** (`probe-hp-open-dial.jsonl`). The clone's open
+take had its HP dial at 0. On the reference build that is the CUTOFF law's mark 0 (0.07595 REV 1, 0.16978 REV 2),
+while the bench's open take sets fraction 0. At CUTOFF 6 the difference is +0.004 dB (REV 1) and −0.039 dB (REV 2).
+Near the band's bottom it matters more:
+
+- REV 1: at CUTOFF 2 the peak reads 14.12 dB instead of 13.55 (residual −0.84 instead of −1.40), and at CUTOFF 4
+  +0.03 dB.
+- REV 2: at CUTOFF 0 it reads 15.73 instead of 14.35 (+1.14 instead of −0.24), and at CUTOFF 2 14.64 (+0.24 instead
+  of −0.32).
+
+Making it would also move the low-pass bench, whose open take sets REV 2's LP at 1.0 against the law's 0.93149
+(question 2).
+
+## 5. The high-pass limiters
+
+Round 2's `probe-limiter` at PEAK 7 and CUTOFF 6 with the refitted laws (`limiter-rev1-hp.json`,
+`limiter-rev2-hp.json`). The method is round 2's: the drive puts the 0.3 V-equivalent output at the take's level
+re the oscillation, then 2 V is that drive times 2 / 0.3.
+
+| Filter | 0.3 V re oscillation (set) | 2 V re oscillation, circuit / clone | Compression, circuit / clone | Before (owner's answers / round 2) |
+|---|---|---|---|---|
+| REV 1 HP | −5.33 dB | +0.70 / +0.02 dB | −10.45 / −11.13 dB | +0.04 dB; −11.10 dB |
+| REV 2 HP | −0.93 dB | +3.85 / +3.74 dB | −11.70 / −11.81 dB | +3.64 dB; −11.90 dB |
+
+- **REV 2's high-pass** still matches: +0.11 dB over the clone's 2 V level (round 2: 0.10 under).
+- **REV 1's high-pass** now stands 0.68 dB over the clone's 2 V level, where the too-resonant law matched within
+  0.03 dB. The clone's compression is as read at the main output, which includes the open path's own 1.43 dB
+  compression at 2 V (round 2's caveat). Less that, the clone compresses 9.70 dB. The circuit's 10.45 dB lies
+  between the two figures, 9.70 and 11.13 dB, so the check can't call it wrong. No part was changed.
+- At the 0.3 V-equivalent drive the circuit's peak now stands 2.92 dB (REV 1) and 2.38 dB (REV 2) under its
+  small-signal height, against 4.97 and 4.13 dB before. The less resonant laws drive the limiter less at 0.3 V.
+  Round 2's question 6 (whether 0.3 V is small signal) stands, with smaller numbers.
+
+## The tests
+
+| Test | What it pins | Tolerance |
+|---|---|---|
+| `the_high_pass_is_read_against_its_own_open_take` (new, `tests/reference_2026_11_23_hp_peak.rs`) | ngspice, both builds at CUTOFF 6 and PEAK 6 by the laws: the reading equals the main path's (`lp_out` over the open `lp_out`); round 1's reading stands 5.68 dB (REV 1) and 3.32 dB (REV 2) under it; REV 1's PEAK 0 reads the clone's −0.11 dB | 0.01 dB; 0.05 dB; 0.05 dB |
+| `peak_marks_match` (updated) | ngspice: both REV 1 PEAKs at marks 1 to 8; mark 0: the low-pass's −0.089 dB shortfall, the high-pass within 0.05 dB of the measured, with no shortfall | 0.05 dB |
+| `rev2_peak_marks_match` (unchanged code, new target) | ngspice: REV 2 HP marks 3 and 6 (mark 6 at 11.56 dB re open), LP marks 4 and 7 | 0.05 dB |
+| `the_reference_build_reads_its_laws_and_the_drawing_its_letters`, `every_law_is_a_rising_table_of_fractions` (unchanged) | the two new tables through the dial, rising, in 0 to 1 | exact |
+
+The cross-checks and the limiter are evidence, not tests, as in rounds 1 and 2.
+
+**A deliberately broken fit fails.** With `HpPeak`'s mark 4 set to 0.35 (fitted 0.3321), `peak_marks_match`
+failed: "HighPass PEAK 4: 7.7819506285437745 dB, measured 7.3". Restored, it passed.
+
+## What wasn't done
+
+- **The open take's dials through the laws** (section 4): measured, not changed (question 2).
+- **The low-pass's passband rule.** It is a median below an eighth of the oscillation, where the analysis's
+  windows suggest a two-octave median ending at an eighth of the −3 dB point. It is out of scope, and the low-pass laws fit within their
+  stated residuals.
+- **The real-time models, previews, PWM IN and the FM switch**: out of scope.
+
+## Questions for the owner or the lead
+
+1. **REV 2's high-pass targets re open.** The bench reads every high-pass mark relative to the open take, so REV 2's
+   mark 6 is fitted to 11.56 dB (`re_open_db`). The analysis's published law has 11.10 dB there, re a 3.99–8 kHz
+   median 0.46 dB above the open take. Options: (a) re open throughout, as now; (b) reproduce the analysis's
+   passband rule mark by mark. Recommendation: (a). It compares the same quantity on both sides at every mark, and
+   the rule's 8 kHz cap is inferred, not documented.
+2. **The open take's dials.** The clone's open take had HP at dial 0 and LP at dial 10. On the reference builds those
+   are the laws' marks 0 and 10 (REV 2 LP at 0.93149), but every bench sets fractions 0 and 1. At CUTOFF 6 that moves
+   the high-pass PEAK by up to 0.04 dB, but near the bottom of the band by up to 1.4 dB (REV 2, CUTOFF 0).
+   Options: (a) record it (as now); (b) set the open take through the laws on both filters' benches, then re-verify
+   every filter law and refit REV 2's high-pass PEAK (mark 7 would read −0.056 dB, past `rev2_peak_marks_match`'s
+   0.05 dB). Recommendation: (b), as a small follow-up, since it is the same consistency argument as this task.
+3. **REV 1's high-pass between PEAK 8 and the onset.** The refit puts 0.18 of the travel between mark 8 (14.9 dB) and
+   the onset at 8.59. The clone's PEAK 8 take already carries a weak tone. Recommendation: record it; a take at
+   PEAK 8.3 and 8.5 (CUTOFF 6) in a later session would show whether the drawn stretch is too fast.
+4. **Round 1's question 4 (the high-pass PEAK away from CUTOFF 6)** is answered: it was the reading. The remainder
+   is −1.40 dB at CUTOFF 2 (−0.84 dB with question 2's open take) and −0.61 dB at CUTOFF 8. Recommendation: close
+   it; no circuit change.
+5. **For the lead's record.** Round 2's limiter conclusion ("the drawn limiters already do what the clone's do")
+   still holds for REV 2's high-pass (0.11 dB). REV 1's high-pass now lies 0.68 dB over the clone's 2 V level,
+   inside the open path's 1.43 dB uncertainty. No question unless the 0.03 V take of round 2's question 6 is
+   recorded.
+
+## Checks, commits, machines and scratch
+
+All in debug on omarchy, at nice 19 under `ionice -c3`, with `CARGO_BUILD_JOBS=4` and the task's own
+`CARGO_TARGET_DIR` (`~/.cache/ms20-hp-peak/target`), offline, on the code of 6c4d17e (the report commit after it
+changes only documents):
+
+- `cargo fmt --all -- --check`: passes.
+- `cargo clippy --workspace --all-targets -- -D warnings`: passes.
+- `REQUIRE_NGSPICE=1 cargo test -p ms20-circuit -p ms20-lab --no-fail-fast` (03:26 to 03:33, load 61 falling to
+  24): 213 passed, 1 failed, 1 ignored (the existing slow `factory_adjustments_are_rederived_and_match_stored_trims`).
+  All four reference files passed: `reference_2026_11_23` 15 of 15, `reference_2026_11_23_hp_peak` 1 of 1,
+  `reference_2026_11_23_owner` 6 of 6 and `reference_2026_11_23_round2` 6 of 6. The one failure was the existing
+  load guard ("omarchy load must be below 24") in `native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes`.
+  Run alone at load 20.6 at 03:34
+  (`REQUIRE_NGSPICE=1 cargo test -p ms20-lab --test block_chain -- native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes`),
+  it passed.
+- An earlier full run on 145c23a was stopped by me while it compiled, because I had edited an example file under
+  it. The run above replaced it.
+- The real-time crate `ms20` wasn't changed and doesn't read these laws. It builds and passes clippy, and its tests
+  weren't run.
+
+Commits on `w/reference-2026-11-23-build`:
+- 261336f: the reading (`relative_response`, `resonance`, `resonance_above_median`), REV 2's mark 6 target re open,
+  and `probe-hp-peak-offset`;
+- b3b4f60: both high-pass PEAK laws refitted, their tests, the PEAK 7 cross-checks re open and the reading test;
+- 145c23a: rustfmt;
+- 6c4d17e: `probe-hp-open-dial`;
+- the report commit, with the evidence in `reference-2026-11-23-build-evidence/hp-peak/` (the README lists the
+  files).
+
+Machines: omarchy only (ngspice 47 through plugin-kit-spice's slots). The Mac only edited files and drove ssh.
+Scratch was deleted after the evidence was copied and the checks passed: the run cache `~/.cache/ms20-hp-peak/runs`,
+the target `~/.cache/ms20-hp-peak/target`, and the helper scripts and logs beside them. None is kept. /home had
+17 GB free when the task started.
+
+**A slip, reported.** While looking for the analysis scripts I ran `find ~/Code -maxdepth 6 -name sweeps.py` with
+`-not -path` filters for `DAW-v2`, `daw-scratch` and `daw-corpus-*`. Those filters don't stop `find` descending,
+so it walked those directories' names for about two minutes before I stopped it (my own PID, after reading its
+command line). It printed nothing and no file in them was opened. The analysis's method was then taken from
+filters.md, round2-filters.md and their results JSON in this repository.
