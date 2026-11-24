@@ -354,6 +354,27 @@ impl Blep {
         }
     }
 
+    /// As [`Blep::step`], the table's phase found once for all the taps (the ring modulator's
+    /// edges): the same table and interpolation, equal to within rounding.
+    pub fn step_fast(&mut self, height: f64, frac: f64) {
+        let d = (1.0 - frac).clamp(0.0, 1.0);
+        let base = d * Self::PHASES as f64;
+        let (mut j0, mut w) = (base as usize, 0.0);
+        if j0 >= Self::PHASES {
+            j0 = Self::PHASES - 1;
+            w = 1.0;
+        } else {
+            w += base - j0 as f64;
+        }
+        let table = &self.table[..Self::TAPS * Self::PHASES + 1];
+        for k in 0..Self::TAPS {
+            let j = k * Self::PHASES + j0;
+            let b = table[j] * (1.0 - w) + table[j + 1] * w;
+            let r = b - if k >= Self::LATENCY { 1.0 } else { 0.0 };
+            self.acc[(self.at + k) & (Self::TAPS - 1)] += height * r;
+        }
+    }
+
     /// The correction for the sample now made; advances to the next.
     pub fn take(&mut self) -> f64 {
         let v = self.acc[self.at];

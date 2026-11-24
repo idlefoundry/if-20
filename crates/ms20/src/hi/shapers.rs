@@ -972,9 +972,27 @@ impl Shapers {
                 },
             };
             // The watched levels crossed in this piece: the same closed form, either side of
-            // the input's zero (the node falls while it is negative, rises after).
+            // the input's zero (the node falls while it is negative, rises after), solved only for
+            // a level within the piece's span (its ends and, where the input crosses zero in
+            // it, its turning point).
+            let watching = self.watch[0].is_finite() || self.watch[1].is_finite();
+            let (span_lo, span_hi) = if watching {
+                let end = match target {
+                    Some(level) => level,
+                    None => (x + k * (lncosh(b * d(stop)) - lncosh(b * ds))).clamp(lo, hi),
+                };
+                let tz = -d0 / q;
+                let turn = if tz > tau && tz < stop {
+                    x - k * lncosh(b * ds)
+                } else {
+                    x
+                };
+                (x.min(end).min(turn), x.max(end).max(turn))
+            } else {
+                (f64::NAN, f64::NAN)
+            };
             for (j, level) in self.targets(sign).into_iter().enumerate() {
-                if !level.is_finite() {
+                if !(level >= span_lo && level <= span_hi) {
                     continue;
                 }
                 let l = lncosh(b * ds) + (level - x) / k;

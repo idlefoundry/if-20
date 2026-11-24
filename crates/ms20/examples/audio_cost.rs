@@ -68,6 +68,7 @@ fn crossings(ring: &Ring, f1: f64, f2: f64) -> Vec<[Crossings; 2]> {
 
 struct Stats {
     sum: Duration,
+    cpu: u64,
     worst: Duration,
     worst_cpu: u64,
     worst_switches: i64,
@@ -79,6 +80,7 @@ struct Stats {
 fn paced(mut block: impl FnMut(usize) -> f64) -> (Stats, f64) {
     let mut s = Stats {
         sum: Duration::ZERO,
+        cpu: 0,
         worst: Duration::ZERO,
         worst_cpu: 0,
         worst_switches: 0,
@@ -95,6 +97,7 @@ fn paced(mut block: impl FnMut(usize) -> f64) -> (Stats, f64) {
         let after = audit::stamp();
         s.allocations += after.allocations - stamp.allocations;
         s.sum += elapsed;
+        s.cpu += after.ns - stamp.ns;
         if elapsed > s.worst {
             s.worst = elapsed;
             s.worst_cpu = after.ns - stamp.ns;
@@ -117,7 +120,7 @@ fn main() -> Result<(), String> {
         .unwrap_or(3);
     let cal = ms20::calibration::from_env()?;
     println!(
-        "case,run,mean_us_per_sample,worst_block_us,worst_block_cpu_us,worst_block_switches,worst_block,allocations,checksum"
+        "case,run,mean_us_per_sample,mean_cpu_us_per_sample,worst_block_us,worst_block_cpu_us,worst_block_switches,worst_block,allocations,checksum"
     );
     let cases = [
         "noise-white",
@@ -235,8 +238,9 @@ fn main() -> Result<(), String> {
                 return Err(format!("invalid audio cost run {name} {run}"));
             }
             println!(
-                "{name},{run},{:.6},{:.3},{:.3},{},{},{},{checksum:.9}",
+                "{name},{run},{:.6},{:.6},{:.3},{:.3},{},{},{},{checksum:.9}",
                 stats.sum.as_secs_f64() * 1e6 / (BLOCKS * FRAMES) as f64,
+                stats.cpu as f64 / 1e3 / (BLOCKS * FRAMES) as f64,
                 stats.worst.as_secs_f64() * 1e6,
                 stats.worst_cpu as f64 / 1e3,
                 stats.worst_switches,

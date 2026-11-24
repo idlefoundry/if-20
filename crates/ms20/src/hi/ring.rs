@@ -455,7 +455,7 @@ impl Ring {
 
     fn schedule(&mut self, when: f64, height: f64) {
         if when < 1.0 {
-            self.blep.step(height, when.max(0.0));
+            self.blep.step_fast(height, when.max(0.0));
         } else if self.pending_count < self.pending.len() {
             self.pending[self.pending_count] = (when, height);
             self.pending_count += 1;
