@@ -1307,6 +1307,5 @@ scripts and logs beside them. None is kept.
 ## The load guard's rerun
 
 `native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes` failed only on its load guard in both
-full runs. It is rerun alone (`REQUIRE_NGSPICE=1 cargo test -p ms20-lab --test block_chain --
-native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes`) once omarchy's load falls under 22: at
-02:17 it stood at 52, after 31 at 02:06.
+full runs. Run alone at load 19.8 at 02:47 (`REQUIRE_NGSPICE=1 cargo test -p ms20-lab --test block_chain --
+native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes`), it passed.
