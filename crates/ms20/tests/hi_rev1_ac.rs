@@ -58,7 +58,14 @@ fn ac(
             &format!("v_rail_held filter_negative 0 DC {rail:.12e}"),
         )
         .replace(c25, "");
-    let plots = ms20_lab::power::run_cached(ng, &deck, &[sweep], &cache()).expect("ngspice AC");
+    // One AC run at a time in this process: the four-times and HI tests run the same decks, and
+    // two simulations of one deck at once write the same cache entry (`power::run_cached`) and
+    // one reads the other's half-written plot.
+    static AC: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let plots = {
+        let _one = AC.lock().unwrap_or_else(|e| e.into_inner());
+        ms20_lab::power::run_cached(ng, &deck, &[sweep], &cache()).expect("ngspice AC")
+    };
     let f = plots[0].get("frequency").expect("frequency").to_vec();
     vectors
         .iter()
