@@ -301,6 +301,61 @@ fn execute() -> Result<(), String> {
             }))
         }
         ("probe-lp-vca-load", [b, load]) => probe_lp_vca_load(&ng, &root, b, load),
+        ("probe-hp-peak-readings", [b, peak_mark]) => {
+            use ms20_lab::patches::{AudioLaw, Control};
+            let (bb, trims) = build(b)?;
+            let dial = |c: Control, m: f64| c.electrical_with(m, AudioLaw::GenericTwoDecades, bb);
+            let panel = r::filter_panel(
+                Filter::HighPass,
+                dial(Control::HpCutoff, 6.0)?,
+                dial(Control::HpPeak, num(peak_mark)?)?,
+            );
+            let open_panel = r::filter_panel(Filter::LowPass, 1.0, 0.0);
+            let mut out = serde_json::Map::new();
+            for (name, load) in [("unloaded", None), ("loaded", Some(bb.vca))] {
+                let ac = |p: &ms20_circuit::Panel| -> Result<plugin_kit_spice::Plot, String> {
+                    r::run(
+                        &ng,
+                        &(r::filter_bench_with(p, &trims, bb, "DC 0 AC 1", load)?
+                            + ".save v(lp_out) v(hp_out)\n"),
+                        r::FILTER_AC_ANALYSIS,
+                        &root,
+                    )
+                };
+                let (plot, open) = (ac(&panel)?, ac(&open_panel)?);
+                let rel = |num: &str, den: &str| -> Result<Vec<(f64, f64)>, String> {
+                    let f: Vec<f64> = plot
+                        .complex_vec("frequency")
+                        .ok_or("f")?
+                        .iter()
+                        .map(|c| c.0)
+                        .collect();
+                    let m = |p: &plugin_kit_spice::Plot, n: &str| -> Result<Vec<f64>, String> {
+                        Ok(p.complex_vec(n)
+                            .ok_or(format!("missing {n}"))?
+                            .iter()
+                            .map(|(a, b)| a.hypot(*b))
+                            .collect())
+                    };
+                    let (h, o) = (m(&plot, num)?, m(&open, den)?);
+                    Ok(f.into_iter()
+                        .zip(h.iter().zip(&o))
+                        .map(|(f, (h, o))| (f, 20.0 * (h / o).log10()))
+                        .collect())
+                };
+                let mut row = serde_json::Map::new();
+                for (label, n, d) in [
+                    ("hp_out_over_open_lp_out", "hp_out", "lp_out"),
+                    ("lp_out_over_open_lp_out", "lp_out", "lp_out"),
+                    ("hp_out_over_open_hp_out", "hp_out", "hp_out"),
+                ] {
+                    let (hz, db) = r::resonance(&rel(n, d)?, Filter::HighPass, 1264.3)?;
+                    row.insert(label.into(), json!({"hz": hz, "db": db}));
+                }
+                out.insert(name.into(), Value::Object(row));
+            }
+            print(&Value::Object(out))
+        }
         ("probe-hold-cv", [b, f, release, after]) => {
             let (b, _) = build(b)?;
             let (release, after) = (num(release)?, num(after)?);

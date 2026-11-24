@@ -293,8 +293,10 @@ impl MeasuredLaw {
             ],
             // The peak re passband at CUTOFF 6, 0.3 V p-p (filters.md, The PEAK law); mark 9 puts
             // the drawn circuit's onset (fraction 0.752) at the measured 1/Q zero, 8.59.
+            // Refitted on the bench with LP OUT loaded by the KLM-307 VCA (the owner's answers): this
+            // reading divides by the open take at LP OUT, which the load touches above 20 kHz.
             Self::HpPeak => &[
-                0.0, 0.2716, 0.35626, 0.45157, 0.52217, 0.56975, 0.61013, 0.64066, 0.6633, 0.81364,
+                0.0, 0.27281, 0.3575, 0.4527, 0.52307, 0.57051, 0.61073, 0.64109, 0.66367, 0.81338,
                 1.0,
             ],
             // As `HpPeak`, the onset at 8.57.
