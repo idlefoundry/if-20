@@ -17,7 +17,7 @@
 //! drive 1), `hp` (the high-pass alone, the low-pass open, drive 1); `both7`, `lp7` and `hp7` at
 //! PEAK 7. Each case settles 50 ms untimed, as the cost bench does, then runs 1 s in 256-frame blocks
 //! back to back; one CSV row a case and rate.
-use ms20::hi::rev1::{self, Controls, Options, Path};
+use ms20::hi::rev1::{self, Controls, Options, Path, Rate, Read};
 use ms20_circuit::Panel;
 use std::{hint::black_box, time::Instant};
 
@@ -77,7 +77,7 @@ fn main() -> Result<(), String> {
                     ..Controls::default()
                 };
                 let t = Instant::now();
-                let q = rev1::pairs(&p, c)?;
+                let q = rev1::pairs_on(ms20::calibration::from_env()?, &p, c)?;
                 println!("eg2 {v} V: high-pass pair {:?} Hz ({:.1} ms)", q[0], t.elapsed().as_secs_f64() * 1e3);
             }
             Ok(())
@@ -122,7 +122,7 @@ fn threshold(k: &[(f64, f64)], cutoffs: &[f64], series: &[String]) -> Result<(),
                 _ => return Err(format!("unknown series {series}")),
             };
             p.volume = 1.0;
-            let pairs = rev1::pairs(&p, Controls::default())?;
+            let pairs = rev1::pairs_on(ms20::calibration::from_env()?, &p, Controls::default())?;
             let hz = |v: Option<f64>| v.map_or("none".into(), |v| format!("{v:.1}"));
             let factors: Vec<usize> = std::env::var("MS20_HI_FACTORS")
                 .unwrap_or("2,4".into())
@@ -130,9 +130,11 @@ fn threshold(k: &[(f64, f64)], cutoffs: &[f64], series: &[String]) -> Result<(),
                 .map(|f| f.parse().map_err(|e| format!("factor {f}: {e}")))
                 .collect::<Result<_, String>>()?;
             for &factor in &factors {
-                let mut path = Path::with_options(
+                let mut path = Path::on(
+                    ms20::calibration::from_env()?,
+                    Read::SignalOut,
                     RATE,
-                    factor,
+                    Rate::Fixed(factor),
                     &p,
                     Controls::default(),
                     Options::from_env()?,
@@ -202,10 +204,11 @@ fn sweep(k: &[(f64, f64)], v: [f64; 5], out: &str, events: &str) -> Result<(), S
         ..Controls::default()
     };
     let o = Options::from_env()?;
+    let cal = ms20::calibration::from_env()?;
     let mut paths = [
-        Path::switching(RATE, &p, c(0.0), o)?,
-        Path::switching(RATE, &p, c(0.0), o)?,
-        Path::switching(RATE, &p, c(0.0), o)?,
+        Path::on(cal, Read::SignalOut, RATE, Rate::Hi, &p, c(0.0), o)?,
+        Path::on(cal, Read::SignalOut, RATE, Rate::Hi, &p, c(0.0), o)?,
+        Path::on(cal, Read::SignalOut, RATE, Rate::Hi, &p, c(0.0), o)?,
     ];
     paths[1].force(Some(false));
     paths[2].force(Some(true));

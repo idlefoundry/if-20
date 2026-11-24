@@ -14,7 +14,7 @@
 mod common;
 
 use common::*;
-use ms20::hi::rev1::{Controls, Path, Quality, Rev1};
+use ms20::hi::rev1::{Controls, Path, Quality, Rate, Read, Rev1};
 use ms20_circuit::Panel;
 use plugin_kit_circuit::over::Half;
 use std::io::Write;
@@ -134,7 +134,17 @@ fn main() -> Result<(), String> {
         for (label, q) in [("higher", Quality::Higher), ("hi", Quality::Hi)] {
             let factor = q.factor();
             let rate = HOST * factor as f64;
-            let mut m = Rev1::with_options(rate, &p, Controls::default(), input(0.0), options())?;
+            // The decks' calibration, whatever the default.
+            let mut m = Rev1::on(
+                OLD,
+                rate,
+                None,
+                &p,
+                Controls::default(),
+                true,
+                input(0.0),
+                options(),
+            )?;
             let stages = factor.trailing_zeros() as usize;
             let rest = m.step(input(0.0))[output];
             let mut down: Vec<Half> = (0..stages)
@@ -205,7 +215,15 @@ fn main() -> Result<(), String> {
             ..Controls::default()
         };
         for (label, force) in [("hi", None), ("twice", Some(false)), ("four", Some(true))] {
-            let mut path = Path::switching(HOST, &p, eg2(0.0), options())?;
+            let mut path = Path::on(
+                OLD,
+                Read::SignalOut,
+                HOST,
+                Rate::Hi,
+                &p,
+                eg2(0.0),
+                options(),
+            )?;
             path.force(force);
             let mut f = create(out.join(format!("{name}-{label}.txt")))?;
             writeln!(

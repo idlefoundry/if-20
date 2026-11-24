@@ -6,7 +6,8 @@
 //! device.
 //!
 //!     cargo run -p ms20 --release --example listen_filter_hi2 -- OUT_DIR
-use ms20::hi::rev1::{Controls, Rev1};
+use ms20::calibration::Calibration;
+use ms20::hi::rev1::{Controls, Options, Rev1};
 use ms20_circuit::{Panel, Trims, circuit::Build, part::Section};
 use plugin_kit_circuit::over::Half;
 use plugin_kit_spice::Ngspice;
@@ -110,7 +111,17 @@ fn main() -> Result<(), String> {
         f.flush().map_err(|e| e.to_string())?;
         // The model at 192 kHz, decimated twice.
         let rate = 192_000.0;
-        let mut m = Rev1::with(rate, p, Controls::default(), true, drive(&k, 0.0))?;
+        // The deck's calibration, whatever the default.
+        let mut m = Rev1::on(
+            Calibration::REFERENCE_2026_11_06,
+            rate,
+            None,
+            p,
+            Controls::default(),
+            true,
+            drive(&k, 0.0),
+            Options::DEFAULT,
+        )?;
         let (mut d1, mut d2) = (Half::new(), Half::new());
         let rest = m.step(drive(&k, 0.0))[2];
         d1.fill(rest);

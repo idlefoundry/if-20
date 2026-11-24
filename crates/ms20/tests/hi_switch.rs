@@ -157,9 +157,8 @@ fn hi_rate_change_carries_the_state_without_a_step() {
     assert!(after < -95.0 && excess < 0.01, "{after} {excess}");
 }
 
-/// The same forced changes on the 2026-11-23 calibration, read at LP OUT (its VCA has no HI
-/// model). Found -84.6 dB and 0.0068: LP OUT keeps more of the change than SIGNAL OUT, and the
-/// 2026-11-06 calibration read at LP OUT gives the same -84.6 dB, so the ceiling is LP OUT's.
+/// The same forced changes on the 2026-11-23 calibration, at SIGNAL OUT through the low-pass
+/// joined to the KLM-307's VCA, with 2026-11-06's ceilings.
 #[test]
 fn ref23_hi_rate_change_carries_the_state_without_a_step() {
     let mut p = Panel::default();
@@ -168,7 +167,7 @@ fn ref23_hi_rate_change_carries_the_state_without_a_step() {
     p.volume = 1.0;
     let r = run_paths(
         NEW,
-        Read::LpOut,
+        Read::SignalOut,
         &p,
         0.3,
         |_| Controls::default(),
@@ -182,24 +181,34 @@ fn ref23_hi_rate_change_carries_the_state_without_a_step() {
         .map(|x| x.1 - x.2)
         .fold(f64::NEG_INFINITY, f64::max);
     eprintln!(
-        "2026-11-23, LP OUT: largest {after:.1} dB; second difference over the held path's by {excess:.4}"
+        "2026-11-23, SIGNAL OUT: largest {after:.1} dB; second difference over the held path's by {excess:.4}"
     );
-    assert!(after < -83.0 && excess < 0.01, "{after} {excess}");
+    assert!(after < -95.0 && excess < 0.01, "{after} {excess}");
 }
 
-/// A build without an HI model of its VCA renders LP OUT only: SIGNAL OUT is refused.
+/// Both calibrations' paths read SIGNAL OUT at HI and at a fixed rate, and LP OUT stays
+/// selectable.
 #[test]
-fn signal_out_is_refused_where_the_vca_has_no_hi_model() {
+fn signal_out_renders_on_both_calibrations() {
     let p = Panel::default();
     let c = Controls::default();
     let o = options();
-    let e = Path::on(NEW, Read::SignalOut, HOST, Rate::Hi, &p, c, o).expect_err("refused");
-    assert!(e.contains("no HI model"), "{e}");
-    assert!(Path::on(NEW, Read::SignalOut, HOST, Rate::Fixed(4), &p, c, o).is_err());
-    let path = Path::on(NEW, Read::LpOut, HOST, Rate::Fixed(4), &p, c, o).expect("LP OUT");
-    assert_eq!(path.read(), Read::LpOut);
-    let old = Path::on(OLD, Read::SignalOut, HOST, Rate::Fixed(4), &p, c, o).expect("old");
-    assert_eq!(old.read(), Read::SignalOut);
+    for cal in [OLD, NEW] {
+        for rate in [Rate::Hi, Rate::Fixed(4)] {
+            let mut path = Path::on(cal, Read::SignalOut, HOST, rate, &p, c, o).expect("path");
+            assert_eq!(path.read(), Read::SignalOut);
+            let mut peak = 0.0f64;
+            for i in 0..4800 {
+                let y = path.process(0.3 * (std::f64::consts::TAU * 500.0 * i as f64 / HOST).sin());
+                assert!(y.is_finite());
+                peak = peak.max(y.abs());
+            }
+            assert!(peak > 1e-3, "{peak}");
+            assert_eq!(path.model.total().capped, 0);
+        }
+        let path = Path::on(cal, Read::LpOut, HOST, Rate::Fixed(4), &p, c, o).expect("LP OUT");
+        assert_eq!(path.read(), Read::LpOut);
+    }
 }
 
 /// The high-pass swept through the threshold at PEAK 7 and PEAK 10: HI changes rate where the
@@ -272,12 +281,11 @@ fn hi_rate_change_sweep_follows_ngspice() {
     rate_change_sweep(OLD, Read::SignalOut);
 }
 
-/// The same sweeps on the 2026-11-23 calibration, at LP OUT: found 1.18 dB at PEAK 7, where
-/// 2026-11-06 read at LP OUT gives 1.30 (LP OUT passes more of the high-pass's oscillation above
-/// the band than SIGNAL OUT); PEAK 10 keeps 2026-11-06's recorded shortfall.
+/// The same sweeps on the 2026-11-23 calibration, at SIGNAL OUT, with 2026-11-06's ceilings
+/// (PEAK 10 keeps its recorded shortfall).
 #[test]
 fn ref23_hi_rate_change_sweep_follows_ngspice() {
-    rate_change_sweep(NEW, Read::LpOut);
+    rate_change_sweep(NEW, Read::SignalOut);
 }
 
 fn rate_change_sweep(cal: Calibration, read: Read) {

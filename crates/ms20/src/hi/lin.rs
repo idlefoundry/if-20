@@ -173,6 +173,11 @@ impl Lin {
     /// `Bu`, the capacitors' history incidence `Bh` (+1 at a capacitor's first terminal), the
     /// device outputs' `N`, and the capacitors' conductances.
     fn assemble(&self, c: f64) -> (Mat, Mat, Mat, Mat, Vec<f64>) {
+        self.assemble_each(&|_| c)
+    }
+
+    /// As [`Lin::assemble`], capacitor `k` (in the order of `h`) a conductance `c(k) C`.
+    fn assemble_each(&self, c: &dyn Fn(usize) -> f64) -> (Mat, Mat, Mat, Mat, Vec<f64>) {
         let n = self.names.len();
         let nu = self.inputs.len();
         let ns = self.caps.len();
@@ -199,7 +204,7 @@ impl Lin {
                     let gv = match el {
                         El::R(..) => 1.0 / ohm,
                         _ => {
-                            let gv = c * ohm;
+                            let gv = c(cap) * ohm;
                             gcap.push(gv);
                             if let Node::Free(i) = a {
                                 bh[(i, cap)] += 1.0;
@@ -249,11 +254,24 @@ impl Lin {
 
     /// The reduction with each capacitor's conductance `c C`.
     pub fn reduce(&self, c: f64) -> Result<Reduced, String> {
+        self.reduce_with(&|_| c)
+    }
+
+    /// The reduction with capacitor `k`'s conductance `cs[k] C` (a companion factor of its own
+    /// for each capacitor: a block joining a prewarped filter to a network that is not).
+    pub fn reduce_each(&self, cs: &[f64]) -> Result<Reduced, String> {
+        if cs.len() != self.caps.len() || cs.iter().any(|c| !c.is_finite() || *c <= 0.0) {
+            return Err("one finite positive companion factor a capacitor".into());
+        }
+        self.reduce_with(&|k| cs[k])
+    }
+
+    fn reduce_with(&self, c: &dyn Fn(usize) -> f64) -> Result<Reduced, String> {
         let n = self.names.len();
         let nu = self.inputs.len();
         let ns = self.caps.len();
         let ny = self.outs.len();
-        let (g, bu, bh, ny_m, gcap) = self.assemble(c);
+        let (g, bu, bh, ny_m, gcap) = self.assemble_each(c);
         let lu = Lu::new(&g);
         if lu.rcond.is_nan() || lu.rcond <= 1e-18 {
             let empty: Vec<&str> = (0..n)
@@ -566,12 +584,23 @@ impl Lin {
     /// The node voltages for histories `h`, inputs `u` and device currents `y` (for
     /// diagnostics and initial states, never on the audio thread).
     pub fn solve_nodes(&self, c: f64, h: &[f64], u: &[f64], y: &[f64]) -> Result<Vec<f64>, String> {
+        self.solve_nodes_each(&vec![c; self.caps.len()], h, u, y)
+    }
+
+    /// As [`Lin::solve_nodes`], each capacitor at its own companion factor ([`Lin::reduce_each`]).
+    pub fn solve_nodes_each(
+        &self,
+        cs: &[f64],
+        h: &[f64],
+        u: &[f64],
+        y: &[f64],
+    ) -> Result<Vec<f64>, String> {
         // Reads of every node, through the same reduction.
         let mut full = self.clone();
         full.reads = (0..self.names.len())
             .map(|i| vec![(Node::Free(i), 1.0)])
             .collect();
-        let r = full.reduce(c)?;
+        let r = full.reduce_each(cs)?;
         let mut out = vec![0.0; self.names.len()];
         r.ao.mul_vec(h)
             .iter()

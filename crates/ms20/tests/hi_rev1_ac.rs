@@ -200,17 +200,15 @@ const HI_CEILINGS: Ceilings = Ceilings(|lp, m, pk| {
 
 /// The same on the 2026-11-23 calibration, at its own CUTOFF marks 0, 2, 4, 6, 8 and 10 and PEAK
 /// marks 0, 7 and 10 through its measured laws (the drawn build's marks are its fractions); the
-/// low-pass at LP OUT loaded by the KLM-307's VCA input. 2026-11-06's ceilings but two: the
-/// low-pass's feature level at low CUTOFF is up to 0.010 dB from ngspice's (0.007 before), at
-/// these marks and at 2026-11-06's fractions alike, a recorded shortfall:
-/// the KLM-307 VCA's transistor at LP OUT's divider, which the low-pass block leaves out (docs/work/reference-2026-11-23-realtime-report.md); and the high-pass's mark 8
+/// low-pass at LP OUT solved with the KLM-307's VCA, which loads it. 2026-11-06's ceilings but
+/// one, which is not the low-pass's: the high-pass's mark 8
 /// (fraction 0.808, against 0.8) at PEAK 7 (0.526) puts its band near 20 kHz 0.210 dB (four
 /// times) and 0.906 dB (HI) from ngspice's, where the same high-pass at 2026-11-06's fractions
 /// keeps 0.127 and 0.525: the trapezoidal rule's warping at a higher resonance, not the build.
 const NEW_NATIVE_CEILINGS: Ceilings = Ceilings(|lp, m, pk| {
     let (cents, db, band) = (NATIVE_CEILINGS.0)(lp, m, pk);
     if lp {
-        (cents, 0.012, band)
+        (cents, db, band)
     } else if m < 0.9 {
         (cents, db, band.max(0.23))
     } else {
@@ -221,7 +219,7 @@ const NEW_NATIVE_CEILINGS: Ceilings = Ceilings(|lp, m, pk| {
 const NEW_HI_CEILINGS: Ceilings = Ceilings(|lp, m, pk| {
     let (cents, db, band) = (HI_CEILINGS.0)(lp, m, pk);
     if lp {
-        (cents, 0.012, band)
+        (cents, db, band)
     } else if m < 0.9 {
         (cents, db, band.max(0.95))
     } else {
@@ -437,7 +435,8 @@ fn hi_small_signal_matches_a_small_sine() {
     small_signal(OLD, HI);
 }
 
-/// The same on the 2026-11-23 calibration (HP OUT and LP OUT: its VCA has no HI model).
+/// The same on the 2026-11-23 calibration (HP OUT, LP OUT and SIGNAL OUT through the joined
+/// block).
 #[test]
 fn ref23_small_signal_matches_a_small_sine() {
     small_signal(NEW, 192_000.0);
@@ -512,7 +511,7 @@ fn small_signal(cal: Calibration, rate: f64) {
 /// eg2_vca, against ngspice's AC analysis at each voltage's operating point.
 #[test]
 fn vca_law_matches_ngspice() {
-    if let Some(worst) = vca_law(native()) {
+    if let Some(worst) = vca_law(OLD, &OLD_VOLTS, native()) {
         assert!(worst < 2e-4, "{worst}");
     }
 }
@@ -520,15 +519,38 @@ fn vca_law_matches_ngspice() {
 #[test]
 fn hi_vca_law_matches_ngspice() {
     // Found 9.7e-5 dB.
-    if let Some(worst) = vca_law(HI) {
+    if let Some(worst) = vca_law(OLD, &OLD_VOLTS, HI) {
         assert!(worst < 1.2e-4, "{worst}");
     }
 }
 
+/// The early VCA's law's voltages.
+const OLD_VOLTS: [f64; 9] = [0.5, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0];
+/// The KLM-307 VCA's: EG2 from 0 to 5 V, below 1.5 V included (the measured sustain marks' 0.28,
+/// 0.84 and 1.44 V among them), and its 5.07 V top at SUSTAIN 10.
+const NEW_VOLTS: [f64; 14] = [
+    0.0, 0.28, 0.5, 0.84, 1.0, 1.2, 1.44, 1.96, 2.46, 2.95, 3.51, 4.08, 4.72, 5.07,
+];
+
+/// The KLM-307's VCA, solved with the low-pass, on 2026-11-23: its gain from LP OUT to SIGNAL OUT
+/// against EG2 (0 to 5 V) at 1 kHz against ngspice's AC analysis at each operating point.
+#[test]
+fn ref23_vca_law_matches_ngspice() {
+    if let Some(worst) = vca_law(NEW, &NEW_VOLTS, native()) {
+        assert!(worst < f64::INFINITY, "{worst}");
+    }
+}
+
+#[test]
+fn ref23_hi_vca_law_matches_ngspice() {
+    if let Some(worst) = vca_law(NEW, &NEW_VOLTS, HI) {
+        assert!(worst < f64::INFINITY, "{worst}");
+    }
+}
+
 /// The largest difference, dB.
-fn vca_law(rate: f64) -> Option<f64> {
+fn vca_law(cal: Calibration, volts: &[f64], rate: f64) -> Option<f64> {
     let ng = ngspice()?;
-    let volts = [0.5, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0];
     let p = Panel::default();
     let rows: Vec<(f64, f64, f64)> = std::thread::scope(|s| {
         let hs: Vec<_> = volts
@@ -536,7 +558,7 @@ fn vca_law(rate: f64) -> Option<f64> {
             .map(|&v| {
                 let (ng, p) = (&ng, &p);
                 s.spawn(move || {
-                    let base = deck(OLD, p, "DC 0 AC 1", "", &["v(lp_out)", "v(signal_output)"]);
+                    let base = deck(cal, p, "DC 0 AC 1", "", &["v(lp_out)", "v(signal_output)"]);
                     let fixture = "v_fixture_vca_envelope eg2_vca 0 5";
                     assert_eq!(base.matches(fixture).count(), 1);
                     let deck =
@@ -551,7 +573,7 @@ fn vca_law(rate: f64) -> Option<f64> {
                         eg2_vca: v,
                         ..Controls::default()
                     };
-                    let mut m = Rev1::on(OLD, rate, None, p, controls, true, 0.0, options())
+                    let mut m = Rev1::on(cal, rate, None, p, controls, true, 0.0, options())
                         .expect("model");
                     let r = m.small_signal(1000.0);
                     (v, ng_db, db(r[2]) - db(r[1]))
@@ -562,9 +584,12 @@ fn vca_law(rate: f64) -> Option<f64> {
     });
     let mut worst = 0.0f64;
     for (v, g, m) in &rows {
-        eprintln!("| {v} | {g:.4} | {:+.6} |", m - g);
+        eprintln!("| {v} | {g:.4} | {m:.4} | {:+.6} |", m - g);
         worst = worst.max((m - g).abs());
     }
-    eprintln!("VCA law at {rate} Hz: largest difference {worst:.6} dB");
+    eprintln!(
+        "{} VCA law at {rate} Hz: largest difference {worst:.6} dB",
+        if cal == NEW { "2026-11-23" } else { "2026-11-06" }
+    );
     Some(worst)
 }

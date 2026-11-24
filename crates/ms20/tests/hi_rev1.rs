@@ -30,8 +30,8 @@ fn panel(hp: (f64, f64), lp: (f64, f64), volume: f64) -> Panel {
     p
 }
 
-/// The outputs compared on `cal`: the drive and LP OUT, and SIGNAL OUT where the build's VCA has
-/// an HI model.
+/// The outputs compared on `cal`: the drive, LP OUT and SIGNAL OUT (every REV 1 build's VCA has
+/// an HI model, `models_vca`).
 fn channels(cal: &Calibration) -> usize {
     if models_vca(cal) { 3 } else { 2 }
 }
@@ -173,28 +173,16 @@ fn hi_harmonics_at_the_takes_drive_match_ngspice() {
     harmonics_match(OLD, HI, &HI_CASES);
 }
 
-/// The same cases and ceilings on the 2026-11-23 calibration, at LP OUT (its VCA has no HI
-/// model): the same electrical panels, LP OUT loaded by the KLM-307's VCA input.
+/// The same cases and ceilings on the 2026-11-23 calibration: the same electrical panels, LP OUT
+/// and SIGNAL OUT through the low-pass joined to the KLM-307's VCA.
 #[test]
 fn ref23_harmonics_at_the_takes_drive_match_ngspice() {
     harmonics_match(NEW, native(), &CASES);
 }
 
-/// HI's on 2026-11-23: LP 5 PEAK 10's first harmonic at LP OUT is 0.0236 dB from ngspice's (the
-/// 2026-11-06 ceiling 0.003), a recorded shortfall: the KLM-307 VCA's transistor at LP OUT's divider, which the low-pass block leaves out (docs/work/reference-2026-11-23-realtime-report.md).
 #[test]
 fn ref23_hi_harmonics_at_the_takes_drive_match_ngspice() {
-    let cases = [
-        Case { ..HI_CASES[0] },
-        Case { ..HI_CASES[1] },
-        Case { ..HI_CASES[2] },
-        Case {
-            first: [0.026, 0.005],
-            ..HI_CASES[3]
-        },
-        Case { ..HI_CASES[4] },
-    ];
-    harmonics_match(NEW, HI, &cases);
+    harmonics_match(NEW, HI, &HI_CASES);
 }
 
 fn harmonics_match(cal: Calibration, rate: f64, cases: &[Case]) {
@@ -284,6 +272,81 @@ fn harmonics_match(cal: Calibration, rate: f64, cases: &[Case]) {
     assert!(failures.is_empty(), "{failures:#?}");
 }
 
+/// The KLM-307's VCA on 2026-11-23 under the takes' drive at EG2 levels from 0 to 5 V (the low-pass
+/// open, LP OUT solved with the VCA): SIGNAL OUT's harmonics 1 to 20 against ngspice's on the
+/// model's own samples, and its first harmonic's level; at 0 V (the gate off) the first harmonic
+/// only. Ceilings (dB) by EG2 volts: harmonics 1 to 20, first harmonic.
+fn vca_drive(rate: f64, ceilings: fn(f64) -> (f64, f64)) {
+    let Some(ng) = ngspice() else { return };
+    let k = knots();
+    let stop = 0.45;
+    let volts = [0.0, 0.28, 0.84, 1.44, 2.46, 5.07];
+    let p = panel((0.0, 0.0), (1.0, 0.0), 1.0);
+    let results: Vec<(f64, f64, f64, f64)> = std::thread::scope(|s| {
+        let hs: Vec<_> = volts
+            .iter()
+            .map(|&v| {
+                let (ng, k, p) = (&ng, &k, &p);
+                s.spawn(move || {
+                    let base = deck(NEW, p, &pwl(k, 1.0), "", &["v(signal_output)"]);
+                    let fixture = "v_fixture_vca_envelope eg2_vca 0 5";
+                    assert_eq!(base.matches(fixture).count(), 1);
+                    let d = base.replace(fixture, &format!("v_fixture_vca_envelope eg2_vca 0 {v}"));
+                    let reference: Vec<[f64; 2]> =
+                        run(ng, &d, "tran 1u 0.45 0.25 1u", ["time", "v(signal_output)"]);
+                    let c = Controls {
+                        eg2_vca: v,
+                        ..Controls::default()
+                    };
+                    let mut m = Rev1::on(NEW, rate, None, p, c, true, drive(k, 0.0), options())
+                        .expect("model");
+                    let mut own = Vec::new();
+                    for n in 1..=(stop * rate).round() as usize {
+                        let t = n as f64 / rate;
+                        let y = m.step(drive(k, t))[2];
+                        assert!(y.is_finite(), "non-finite at {t}");
+                        if t > stop - 0.2 + 0.5 / rate && t <= stop + 0.5 / rate {
+                            own.push(y);
+                        }
+                    }
+                    assert_eq!(m.total().capped, 0, "capped solves at {v} V");
+                    let b = resample(&reference, stop - 0.2).expect("ngspice window");
+                    let hb = harmonics(&b[0], f0(k)).expect("ngspice harmonics");
+                    let hn = harmonics_at(&own, rate, f0(k)).expect("model harmonics");
+                    (
+                        v,
+                        worst_db(&hn, &hb),
+                        20.0 * (hn[0] / hb[0]).log10(),
+                        20.0 * hb[0].log10(),
+                    )
+                })
+            })
+            .collect();
+        hs.into_iter().map(|h| h.join().expect("case")).collect()
+    });
+    let mut failures = Vec::new();
+    for (v, worst, first, level) in results {
+        eprintln!(
+            "| 2026-11-23 | {rate} | {v} V | ngspice's first harmonic {level:.2} dBV | harmonics 1 to 20 within {worst:.4} dB | first {first:+.4} dB |"
+        );
+        let (cw, cf) = ceilings(v);
+        if (v > 0.0 && worst > cw) || first.abs() > cf {
+            failures.push(format!("{v} V: {worst} dB, first {first} dB"));
+        }
+    }
+    assert!(failures.is_empty(), "{failures:?}");
+}
+
+#[test]
+fn ref23_vca_at_the_takes_drive_matches_ngspice() {
+    vca_drive(native(), |_| (f64::INFINITY, f64::INFINITY));
+}
+
+#[test]
+fn ref23_hi_vca_at_the_takes_drive_matches_ngspice() {
+    vca_drive(HI, |_| (f64::INFINITY, f64::INFINITY));
+}
+
 /// The pitch of the rising zero crossings of `y - mean` over rows `(t, y)`.
 fn pitch(rows: &[(f64, f64)]) -> f64 {
     let mean = rows.iter().map(|r| r.1).sum::<f64>() / rows.len() as f64;
@@ -324,25 +387,16 @@ fn ceiling_hi(hp: bool, m: f64) -> (f64, f64) {
     }
 }
 
-/// The same on the 2026-11-23 calibration: the low-pass oscillates at LP OUT loaded by the
-/// KLM-307's VCA input. The high-pass and the low-pass's mark 8 keep 2026-11-06's ceilings; the
-/// low-pass at marks 2 to 6 is 0.64 cent and 0.027 dB from ngspice at either rate (found 0.642
-/// cent and 0.0268 dB at four times, 0.906 cent and 0.0268 dB at HI), a recorded shortfall:
-/// the KLM-307 VCA's transistor at LP OUT's divider, which the low-pass block leaves out (docs/work/reference-2026-11-23-realtime-report.md).
+/// The same on the 2026-11-23 calibration, with 2026-11-06's ceilings: the low-pass oscillates at
+/// LP OUT loaded by the KLM-307's VCA, solved with it.
 #[test]
 fn ref23_self_oscillation_pitch_matches_ngspice() {
-    self_oscillation(NEW, native(), |hp, m| match (hp, m > 0.7) {
-        (false, false) => (0.7, 0.03),
-        _ => ceiling_native(hp, m),
-    });
+    self_oscillation(NEW, native(), ceiling_native);
 }
 
 #[test]
 fn ref23_hi_self_oscillation_pitch_matches_ngspice() {
-    self_oscillation(NEW, HI, |hp, m| match (hp, m > 0.7) {
-        (false, false) => (1.0, 0.03),
-        _ => ceiling_hi(hp, m),
-    });
+    self_oscillation(NEW, HI, ceiling_hi);
 }
 
 #[test]
@@ -462,21 +516,19 @@ fn hi_cutoff_sweep_follows_ngspice() {
     }
 }
 
-/// The same sweep on the 2026-11-23 calibration, at LP OUT. Found 0.1152 dB and -23.5 dB at
-/// four times, 0.0674 dB and -16.8 dB at HI, against 0.0441 and 0.0393 dB on 2026-11-06 at LP
-/// OUT: the window levels are a recorded shortfall, the KLM-307 VCA's transistor at LP OUT's divider, which the low-pass block leaves out (docs/work/reference-2026-11-23-realtime-report.md); the
-/// differences keep 2026-11-06's ceilings.
+/// The same sweep on the 2026-11-23 calibration, at LP OUT and SIGNAL OUT, with 2026-11-06's
+/// ceilings.
 #[test]
 fn ref23_a_cutoff_sweep_follows_ngspice() {
     if let Some((level, diff)) = sweep(NEW, native()) {
-        assert!(level < 0.125 && diff < -22.0, "{level} {diff}");
+        assert!(level < 0.05 && diff < -22.0, "{level} {diff}");
     }
 }
 
 #[test]
 fn ref23_hi_cutoff_sweep_follows_ngspice() {
     if let Some((level, diff)) = sweep(NEW, HI) {
-        assert!(level < 0.075 && diff < -16.0, "{level} {diff}");
+        assert!(level < 0.042 && diff < -16.0, "{level} {diff}");
     }
 }
 

@@ -1,9 +1,12 @@
-//! FILTER TYPE REV 1 (the two Korg35 filters) and the early VCA at HI, written from their own
+//! FILTER TYPE REV 1 (the two Korg35 filters) and either VCA at HI, written from their own
 //! equations: `docs/realtime/filter-hi.md` gives the derivation, what is exact and what is
 //! approximated, with each approximation's measured effect.
 //!
-//! Three blocks, solved in turn each step: the high-pass, the low-pass (its input the
-//! high-pass's output through R108 and R109) and the VCA (its input the low-pass's output).
+//! With the early VCA, three blocks, solved in turn each step: the high-pass, the low-pass (its
+//! input the high-pass's output through R108 and R109) and the VCA (its input the low-pass's
+//! output). With the KLM-307's VCA (`Vca::Klm307`), two: the high-pass, then the low-pass and the
+//! VCA as one block ([`Klm307Stage`]), because the VCA's Q3 conducts at LP OUT's divider, inside
+//! the low-pass's PEAK loop.
 //! Each block's linear network is reduced once onto its nonlinear devices' controls
 //! ([`super::lin`]); each step is the trapezoidal rule, with Newton's method on those controls
 //! alone and their analytic Jacobian:
@@ -11,7 +14,8 @@
 //! - in each Korg35, Q2 and Q3 (the controlled resistors, the full Gummel-Poon equations with
 //!   their charges), Q1 (its open emitter makes it one junction, [`OpenEmitter`]) and D9 with
 //!   D10 (or D20 with D21) across the op-amp's feedback, as one control;
-//! - in the VCA, Q19.
+//! - in the early VCA, Q19; in the KLM-307's, Q3 and Q4 (the full Gummel-Poon equations with
+//!   their charges, as Q19's).
 //!
 //! The JFET and PNP buffer (Q4, Q5) is its operating point's linearisation, the op-amps their
 //! macromodel's linear part (the input stage's `tanh` taken as its slope, the clamps left
@@ -40,9 +44,8 @@ const SECTIONS: [Section; 3] = [Section::HighPass, Section::LowPass, Section::Vc
 
 /// The circuit is a parameter ([`Calibration`]: a build and its trims, every part, trim and law
 /// read from `ms20-circuit`); the constructors without one build [`calibration::DEFAULT`]. The
-/// model needs FILTER TYPE REV 1 (`Filters::Korg35`); its VCA block models the early Q19 stage, and
-/// on a build with the KLM-307's VCA (`Vca::Klm307`, which has no HI model yet) the path ends at
-/// LP OUT, loaded by that VCA's input ([`vca_input`]), and SIGNAL OUT is not modelled.
+/// model needs FILTER TYPE REV 1 (`Filters::Korg35`); it models either VCA, the early Q19 stage
+/// in a block of its own and the KLM-307's (`Vca::Klm307`) joined to the low-pass.
 fn check_calibration(cal: &Calibration) -> Result<(), String> {
     if cal.build.filters != Filters::Korg35 {
         return Err(
@@ -53,9 +56,10 @@ fn check_calibration(cal: &Calibration) -> Result<(), String> {
     Ok(())
 }
 
-/// Whether the build's VCA has an HI model here (the early Q19 stage).
+/// Whether the build's VCA has an HI model here: both do (the early Q19 stage, and the KLM-307's
+/// joined to the low-pass), so every REV 1 build renders SIGNAL OUT.
 pub fn models_vca(cal: &Calibration) -> bool {
-    cal.build.vca == Vca::Early
+    matches!(cal.build.vca, Vca::Early | Vca::Klm307)
 }
 
 /// Newton's tolerance on the controls, V: an update this small leaves an error of about its
@@ -595,10 +599,11 @@ fn bjt_into<const P: usize>(
     dq[1] = [jac[6], jac[7]];
 }
 
-impl Devices<6> for Korg35Devices {
-    const BLOCKS: &'static [(usize, usize)] = &[(0, 2), (2, 2), (4, 1), (5, 1)];
+impl Korg35Devices {
+    /// [`Devices::eval`] on the first six controls of a block of `P` (a Korg35's alone, or the
+    /// low-pass joined to the KLM-307's VCA, [`Klm307Devices`]): the same arithmetic at any `P`.
     #[inline]
-    fn eval(&mut self, p: &[f64; 6], y: &mut [f64; 6], f: &mut [[f64; 6]; 6]) {
+    fn eval_into<const P: usize>(&mut self, p: &[f64; P], y: &mut [f64; P], f: &mut [[f64; P]; P]) {
         let c = self.c;
         let extra = |k: usize, at: usize| -> [(f64, f64); 2] {
             match (self.charges, &self.dep) {
@@ -649,19 +654,8 @@ impl Devices<6> for Korg35Devices {
         self.dq[5] = [cq, 0.0];
     }
 
-    fn recompanion(&mut self, c: f64) {
-        for i in 0..6 {
-            let (q, iq) = (
-                (self.hq[i] + self.hq_prev[i]) / (2.0 * self.c),
-                (self.hq[i] - self.hq_prev[i]) / 2.0,
-            );
-            self.hq[i] = c * q + iq;
-            self.hq_prev[i] = c * q - iq;
-        }
-        self.c = c;
-    }
-
-    fn limit(&self, old: &[f64; 6], new: &mut [f64; 6]) -> bool {
+    /// [`Devices::limit`] on the first six controls of a block of `P`.
+    fn limit_into<const P: usize>(&self, old: &[f64; P], new: &mut [f64; P]) -> bool {
         // The pair's update outward along its exponential taken to the voltage its current
         // would reach on its tangent at the old voltage (the overshoot otherwise comes back one
         // `n vt` an iteration).
@@ -682,7 +676,8 @@ impl Devices<6> for Korg35Devices {
         }
     }
 
-    fn guess(&self, p: &mut [f64; 6]) {
+    /// [`Devices::guess`] on the first six controls of a block of `P`.
+    fn guess_into<const P: usize>(&self, p: &mut [f64; P]) {
         if self.current_guess {
             // The pair's current moves smoothly where its voltage jumps (a clipper's): the
             // voltage at the current extrapolated from the last two, through the pair's law.
@@ -690,7 +685,8 @@ impl Devices<6> for Korg35Devices {
         }
     }
 
-    fn commit(&mut self, dp: &[f64; 6]) {
+    /// [`Devices::commit`] from the first six controls' updates of a block of `P`.
+    fn commit_from<const P: usize>(&mut self, dp: &[f64; P]) {
         self.id = [self.id_now, self.id[0]];
         self.hq_prev = self.hq;
         // Each charge's controls: Q2's two, Q3's two, then one each.
@@ -705,7 +701,8 @@ impl Devices<6> for Korg35Devices {
         }
     }
 
-    fn rest(&mut self, p: &[f64; 6]) {
+    /// [`Devices::rest`] at the first six controls of a block of `P`.
+    fn rest_at<const P: usize>(&mut self, p: &[f64; P]) {
         for k in 0..2 {
             for j in 0..2 {
                 let v = p[2 * k + j];
@@ -713,29 +710,70 @@ impl Devices<6> for Korg35Devices {
                 self.at_rest[k][j] = (v, q, c);
             }
         }
-        let (mut y, mut f) = ([0.0; 6], [[0.0; 6]; 6]);
-        self.eval(p, &mut y, &mut f);
+        let (mut y, mut f) = ([0.0; P], [[0.0; P]; P]);
+        self.eval_into(p, &mut y, &mut f);
         for i in 0..6 {
             self.hq[i] = self.c * self.q[i];
         }
         self.hq_prev = self.hq;
     }
 
-    fn linear(&mut self, p: &[f64; 6]) -> Linear<6> {
-        let (mut y, mut f) = ([0.0; 6], [[0.0; 6]; 6]);
-        self.eval(p, &mut y, &mut f);
-        let mut dq = [[0.0; 6]; 6];
+    /// [`Devices::linear`]'s `dq/dp` and `dy/dh` entries for the first six controls of a block
+    /// of `P` (its `dy/dp` from the last evaluation).
+    fn linear_into<const P: usize>(&self, dq: &mut [[f64; P]; P], gh: &mut [[f64; P]; P]) {
         for (i, at) in [0, 0, 2, 2, 4, 5].into_iter().enumerate() {
             dq[i][at] = self.dq[i][0];
             if i < 4 {
                 dq[i][at + 1] = self.dq[i][1];
             }
         }
-        let mut gh = [[0.0; 6]; 6];
-        bjt_histories(&mut gh, 0);
-        bjt_histories(&mut gh, 2);
+        bjt_histories(gh, 0);
+        bjt_histories(gh, 2);
         gh[4][4] = -1.0;
         gh[5][5] = -1.0;
+    }
+}
+
+impl Devices<6> for Korg35Devices {
+    const BLOCKS: &'static [(usize, usize)] = &[(0, 2), (2, 2), (4, 1), (5, 1)];
+    #[inline]
+    fn eval(&mut self, p: &[f64; 6], y: &mut [f64; 6], f: &mut [[f64; 6]; 6]) {
+        self.eval_into(p, y, f);
+    }
+
+    fn recompanion(&mut self, c: f64) {
+        for i in 0..6 {
+            let (q, iq) = (
+                (self.hq[i] + self.hq_prev[i]) / (2.0 * self.c),
+                (self.hq[i] - self.hq_prev[i]) / 2.0,
+            );
+            self.hq[i] = c * q + iq;
+            self.hq_prev[i] = c * q - iq;
+        }
+        self.c = c;
+    }
+
+    fn limit(&self, old: &[f64; 6], new: &mut [f64; 6]) -> bool {
+        self.limit_into(old, new)
+    }
+
+    fn guess(&self, p: &mut [f64; 6]) {
+        self.guess_into(p);
+    }
+
+    fn commit(&mut self, dp: &[f64; 6]) {
+        self.commit_from(dp);
+    }
+
+    fn rest(&mut self, p: &[f64; 6]) {
+        self.rest_at(p);
+    }
+
+    fn linear(&mut self, p: &[f64; 6]) -> Linear<6> {
+        let (mut y, mut f) = ([0.0; 6], [[0.0; 6]; 6]);
+        self.eval(p, &mut y, &mut f);
+        let (mut dq, mut gh) = ([[0.0; 6]; 6], [[0.0; 6]; 6]);
+        self.linear_into(&mut dq, &mut gh);
         (f, dq, gh)
     }
 }
@@ -796,6 +834,114 @@ impl Devices<2> for VcaDevices {
     }
 }
 
+/// The low-pass joined to the KLM-307's VCA ([`Klm307Stage`]): the low-pass's Korg35 devices on
+/// controls 0 to 5, as in its own block, then the VCA's Q3 and Q4 (`[vbe, vbc]` each) on 6 to 9.
+/// The two parts keep their own companion factors: the low-pass's prewarped, the VCA's not.
+#[derive(Debug, Clone)]
+pub struct Klm307Devices {
+    pub(crate) lp: Korg35Devices,
+    /// Q3 and Q4 (the selected 2SC945 pair).
+    q: [BjtP; 2],
+    /// The VCA's companion factor and its charges' histories `[qbe3, qbc3, qbe4, qbc4]`.
+    c: f64,
+    hq: [f64; 4],
+    hq_prev: [f64; 4],
+    qv: [f64; 4],
+    dq: [[f64; 2]; 4],
+}
+
+impl Klm307Devices {
+    /// New companion factors (the low-pass's, the VCA's), each charge's value and current kept.
+    pub fn recompanion_each(&mut self, c_lp: f64, c_vca: f64) {
+        self.lp.recompanion(c_lp);
+        for i in 0..4 {
+            let (q, iq) = (
+                (self.hq[i] + self.hq_prev[i]) / (2.0 * self.c),
+                (self.hq[i] - self.hq_prev[i]) / 2.0,
+            );
+            self.hq[i] = c_vca * q + iq;
+            self.hq_prev[i] = c_vca * q - iq;
+        }
+        self.c = c_vca;
+    }
+
+    /// Each control's charge's companion factor (the low-pass's six, the VCA's four), for the
+    /// block's linearisation ([`Block::linearised_each`]).
+    pub fn companions(&self) -> [f64; 10] {
+        std::array::from_fn(|i| if i < 6 { self.lp.c } else { self.c })
+    }
+}
+
+impl Devices<10> for Klm307Devices {
+    const BLOCKS: &'static [(usize, usize)] = &[(0, 2), (2, 2), (4, 1), (5, 1), (6, 2), (8, 2)];
+    #[inline]
+    fn eval(&mut self, p: &[f64; 10], y: &mut [f64; 10], f: &mut [[f64; 10]; 10]) {
+        self.lp.eval_into(p, y, f);
+        for k in 0..2 {
+            bjt_into(
+                &self.q[k],
+                self.c,
+                &self.hq[2 * k..2 * k + 2],
+                &mut self.qv[2 * k..2 * k + 2],
+                &mut self.dq[2 * k..2 * k + 2],
+                p,
+                6 + 2 * k,
+                y,
+                f,
+                [(0.0, 0.0); 2],
+            );
+        }
+    }
+
+    /// Both parts at one factor (the trait's); [`Klm307Devices::recompanion_each`] sets each.
+    fn recompanion(&mut self, c: f64) {
+        self.recompanion_each(c, c);
+    }
+
+    fn limit(&self, old: &[f64; 10], new: &mut [f64; 10]) -> bool {
+        self.lp.limit_into(old, new)
+    }
+
+    fn guess(&self, p: &mut [f64; 10]) {
+        self.lp.guess_into(p);
+    }
+
+    fn commit(&mut self, dp: &[f64; 10]) {
+        self.lp.commit_from(dp);
+        self.hq_prev = self.hq;
+        for i in 0..4 {
+            let at = 6 + 2 * (i / 2);
+            let q = self.qv[i] - self.dq[i][0] * dp[at] - self.dq[i][1] * dp[at + 1];
+            self.hq[i] = 2.0 * self.c * q - self.hq[i];
+        }
+    }
+
+    fn rest(&mut self, p: &[f64; 10]) {
+        self.lp.rest_at(p);
+        let (mut y, mut f) = ([0.0; 10], [[0.0; 10]; 10]);
+        self.eval(p, &mut y, &mut f);
+        for i in 0..4 {
+            self.hq[i] = self.c * self.qv[i];
+        }
+        self.hq_prev = self.hq;
+    }
+
+    fn linear(&mut self, p: &[f64; 10]) -> Linear<10> {
+        let (mut y, mut f) = ([0.0; 10], [[0.0; 10]; 10]);
+        self.eval(p, &mut y, &mut f);
+        let (mut dq, mut gh) = ([[0.0; 10]; 10], [[0.0; 10]; 10]);
+        self.lp.linear_into(&mut dq, &mut gh);
+        for i in 0..4 {
+            let at = 6 + 2 * (i / 2);
+            dq[6 + i][at] = self.dq[i][0];
+            dq[6 + i][at + 1] = self.dq[i][1];
+        }
+        bjt_histories(&mut gh, 6);
+        bjt_histories(&mut gh, 8);
+        (f, dq, gh)
+    }
+}
+
 // --- A block's step ------------------------------------------------------------------------
 
 /// A block's reduced equations at fixed size: `S` capacitors, `P` controls, `U` inputs (the
@@ -832,9 +978,10 @@ pub struct Block<const S: usize, const P: usize, const U: usize, const O: usize>
     order: u8,
     chord: f64,
     /// Whether to guess one oscillation period back ([`Options::period`]): the solutions'
-    /// history, the step count, the last control's mean and its last two rising crossings
-    /// of it (in steps).
+    /// history, the step count, the tracked control's mean and its last two rising crossings
+    /// of it (in steps). The tracked control is the last ([`Block::tracking`]).
     periodic: bool,
+    track: usize,
     hist: [[f64; P]; 32],
     count: u64,
     mean: f64,
@@ -879,6 +1026,7 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
             guess: 1,
             p3: [0.0; P],
             periodic: false,
+            track: P - 1,
             hist: [[0.0; P]; 32],
             count: 0,
             mean: 0.0,
@@ -905,6 +1053,14 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
         self
     }
 
+    /// The block with the period start tracking control `i` (the last by default): the one that
+    /// swings with an oscillation, a Korg35's limiting diodes.
+    pub fn tracking(mut self, i: usize) -> Self {
+        assert!(i < P, "control {i} of {P}");
+        self.track = i;
+        self
+    }
+
     /// Initialise a newly prepared block at rest, without extrapolating its first guess
     /// from zero. Device charge histories must be initialised by the caller as well.
     pub fn initialise_at_rest(&mut self, history: [f64; S], controls: [f64; P]) {
@@ -919,7 +1075,7 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
         self.crossings = [f64::NAN; 2];
     }
 
-    /// The guess one oscillation period back: the period from the last control's last two
+    /// The guess one oscillation period back: the period from the tracked control's last two
     /// rising crossings of its mean, steady within 5 %, between 3 and 28 steps; the solutions'
     /// history interpolated there by the cubic through four steps.
     fn period_guess(&self) -> Option<[f64; P]> {
@@ -967,13 +1123,13 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
         self.crossings[1] - self.crossings[0]
     }
 
-    /// Records the step's solution and the last control's crossings.
+    /// Records the step's solution and the tracked control's crossings.
     fn track(&mut self, p: &[f64; P]) {
         if !self.periodic {
             return;
         }
-        let v = p[P - 1];
-        let prev = self.hist[((self.count + 31) % 32) as usize][P - 1];
+        let v = p[self.track];
+        let prev = self.hist[((self.count + 31) % 32) as usize][self.track];
         self.mean += 0.01 * (v - self.mean);
         if self.count > 0 && prev < self.mean && v >= self.mean {
             let at = self.count as f64 - 1.0 + (self.mean - prev) / (v - prev);
@@ -1004,6 +1160,7 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
         b.order = self.order;
         b.chord = self.chord;
         b.periodic = self.periodic;
+        b.track = self.track;
         b.hist = self.hist;
         b.count = self.count;
         b.mean = self.mean;
@@ -1173,13 +1330,25 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
 
 impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P, U, O> {
     /// The step's linearisation about its last solution, for input `input` and output `out`:
-    /// `x' = A x + B u`, `o = C x + D u`, the state `x` the capacitors' and charges' histories.
+    /// `x' = A x + B u`, `o = C x + D u`, the state `x` the capacitors' and charges' histories,
+    /// every charge at companion factor `c`.
     pub fn linearised<D: Devices<P>>(
         &self,
         d: &mut D,
         input: usize,
         out: usize,
         c: f64,
+    ) -> (Mat, Vec<f64>, Vec<f64>, f64) {
+        self.linearised_each(d, input, out, &[c; P])
+    }
+
+    /// As [`Block::linearised`], charge `i` (control `i`'s) at companion factor `cs[i]`.
+    pub fn linearised_each<D: Devices<P>>(
+        &self,
+        d: &mut D,
+        input: usize,
+        out: usize,
+        cs: &[f64; P],
     ) -> (Mat, Vec<f64>, Vec<f64>, f64) {
         let (f, dq, gh) = d.linear(&self.p1);
         let n = S + P;
@@ -1243,6 +1412,7 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
             b[i] += self.gam[i][input];
         }
         for i in 0..P {
+            let c = cs[i];
             for l in 0..P {
                 for j in 0..n {
                     a[(S + i, j)] += 2.0 * c * dq[i][l] * dp_x[(l, j)];
@@ -1679,8 +1849,9 @@ const LP: Korg35 = Korg35 {
 
 /// The VCA's input divider, which loads LP OUT, by the build's VCA: the early stage's R123 and R121
 /// to Q19's collector, or the KLM-307's R38 and R39 to Q3's (3.52 kΩ, against 6.42 kΩ). The
-/// low-pass block takes it as a linear load; the collector's current it leaves out, as the early
-/// VCA's model always has (the VCA block is solved after the low-pass).
+/// low-pass block takes it as a linear load. With the early VCA the collector's current is left
+/// out (the VCA block is solved after the low-pass; 0.009 dB at PEAK 10 on 2026-11-06); with the
+/// KLM-307's, Q3 is solved with the low-pass ([`Klm307Stage`]), its current included.
 pub fn vca_input(vca: Vca) -> [&'static str; 2] {
     match vca {
         Vca::Early => ["R123", "R121"],
@@ -1739,6 +1910,30 @@ pub const VCA_LINEAR: [&str; 15] = [
 ];
 /// The VCA's parts left out: D22, whose anode is J22's open tip (no current, no charge path).
 pub const VCA_OPEN: [&str; 1] = ["D22"];
+/// The KLM-307 VCA's linear parts beside its input divider ([`vca_input`], in the low-pass's
+/// network): R40 and C8 at Q3's emitter, IC-5 with R41, C9 and R42 across it, C10 and R43 to
+/// VOLUME, the bases' network from EG2 (R47, R44, R48), and SIGNAL OUT's KLM-128 load (R42, R47).
+pub const KLM307_LINEAR: [&str; 14] = [
+    "R40",
+    "C8",
+    "IC5.b",
+    "R41",
+    "C9",
+    "R42.KLM307",
+    "C10",
+    "R43",
+    "R44",
+    "R47.KLM307",
+    "R48",
+    "VOLUME_UNNUMBERED",
+    "R42",
+    "R47",
+];
+/// The KLM-307 VCA's nonlinear devices, Newton's controls in the joined block.
+pub const KLM307_DEVICES: [&str; 2] = ["Q3", "Q4"];
+/// The KLM-307 VCA's parts left out: D15, whose anode is INITIAL GAIN's open jack tip (as the
+/// early VCA's D22: no current, no charge path).
+pub const KLM307_OPEN: [&str; 1] = ["D15"];
 
 /// The buffer (R4 to R6, the JFET and the PNP with their series resistances) linearised into
 /// `l`; returns the JFET's linearisation.
@@ -1792,33 +1987,62 @@ fn korg35_lin(
     current_limit: bool,
 ) -> Result<(Lin, Korg35Devices), String> {
     let mut l = Lin::new(&k.inputs);
+    let d = korg35_into(
+        &mut l,
+        parts,
+        k,
+        point,
+        c,
+        charges,
+        current_guess,
+        current_limit,
+    )?;
+    Ok((l, d))
+}
+
+/// A Korg35's network and devices added to `l` (whose inputs after the constant begin with the
+/// Korg35's own three), its controls and reads first.
+#[allow(clippy::too_many_arguments)]
+fn korg35_into(
+    l: &mut Lin,
+    parts: &Parts,
+    k: &Korg35,
+    point: &Point,
+    c: f64,
+    charges: Charges,
+    current_guess: bool,
+    current_limit: bool,
+) -> Result<Korg35Devices, String> {
+    if l.inputs.len() < 4 || l.inputs[1..4] != k.inputs.map(str::to_string) {
+        return Err("the block's inputs must begin with the Korg35's".into());
+    }
     l.fixed("vp", 15.0);
     l.fixed("vn", -15.0);
     for name in k.linear {
-        linear(&mut l, parts.get(k.section, name)?)?;
+        linear(l, parts.get(k.section, name)?)?;
     }
     for &(section, name) in k.borrowed {
-        linear(&mut l, parts.get(section, name)?)?;
+        linear(l, parts.get(section, name)?)?;
     }
     if k.vca_load {
         for name in vca_input(parts.vca) {
-            linear(&mut l, parts.get(Section::VcaOutput, name)?)?;
+            linear(l, parts.get(Section::VcaOutput, name)?)?;
         }
     }
-    linear(&mut l, parts.get(k.section, k.amp)?)?;
+    linear(l, parts.get(k.section, k.amp)?)?;
     let ic = |r: &str| format!("{}.{r}", k.ic);
     for r in ["R1", "R2", "R3"] {
-        linear(&mut l, parts.get(k.section, &ic(r))?)?;
+        linear(l, parts.get(k.section, &ic(r))?)?;
     }
     // Controls in order: Q2's, Q3's, Q1's, the diodes'.
-    let q2 = bjt_port(&mut l, parts.get(k.section, &ic("Q2"))?)?;
-    let q3 = bjt_port(&mut l, parts.get(k.section, &ic("Q3"))?)?;
+    let q2 = bjt_port(l, parts.get(k.section, &ic("Q2"))?)?;
+    let q3 = bjt_port(l, parts.get(k.section, &ic("Q3"))?)?;
     let q1p = parts.get(k.section, &ic("Q1"))?;
     let Kind::Q(q1name) = q1p.kind else {
         return Err("Q1 is not a transistor".into());
     };
     let q1m = bjt_card(q1name)?;
-    let [c1, b1, _] = internal_of(&mut l, q1p, q1m, false);
+    let [c1, b1, _] = internal_of(l, q1p, q1m, false);
     l.port(&b1, &c1);
     l.out(&[(&b1, -1.0), (&c1, 1.0)]);
     let dp = parts.get(k.section, k.diodes[0])?;
@@ -1836,7 +2060,7 @@ fn korg35_lin(
         .ok_or("no diode card")?;
     l.port(&dp.nodes[0], &dp.nodes[1]);
     l.out(&[(&dp.nodes[0], -1.0), (&dp.nodes[1], 1.0)]);
-    let jfet = buffer(&mut l, parts, k, point)?;
+    let jfet = buffer(l, parts, k, point)?;
     // The JFET's gate charges at their operating point's capacitance, seen from pin 5: each in
     // series with a terminal that follows the gate (the source almost wholly), so to ground
     // as `C (1 - follow)`.
@@ -1935,7 +2159,7 @@ fn korg35_lin(
         q: [0.0; 6],
         dq: [[0.0; 2]; 6],
     };
-    Ok((l, devices))
+    Ok(devices)
 }
 
 /// The VCA block's network and Q19; its read is SIGNAL OUT.
@@ -1958,6 +2182,54 @@ fn vca_lin(parts: &Parts, c: f64) -> Result<(Lin, VcaDevices), String> {
             q: [0.0; 2],
             dq: [[0.0; 2]; 2],
         },
+    ))
+}
+
+/// The low-pass joined to the KLM-307's VCA, one network ([`Klm307Stage`]): the low-pass's
+/// Korg35 as its own block builds it (LP OUT carrying R38 and R39), then the VCA's parts, with
+/// Q3's collector at the divider's node. Its inputs are the low-pass's and EG2's VCA control; its
+/// reads LP OUT, the rail current and SIGNAL OUT. The low-pass's capacitors come first, at
+/// companion factor `c_lp`, then the VCA's (the count returned) at `c_vca`.
+fn klm307_lin(
+    parts: &Parts,
+    point: &Point,
+    c_lp: f64,
+    c_vca: f64,
+    o: Options,
+) -> Result<(Lin, Klm307Devices, usize), String> {
+    if parts.vca != Vca::Klm307 {
+        return Err("the joined block is the KLM-307 VCA's".into());
+    }
+    let mut l = Lin::new(&["hp_out", "lp_fc", "filter_negative", "eg2_vca"]);
+    let lp = korg35_into(
+        &mut l,
+        parts,
+        &LP,
+        point,
+        c_lp,
+        o.charges,
+        o.current_guess,
+        o.current_limit,
+    )?;
+    let n_lp = l.caps.len();
+    for name in KLM307_LINEAR {
+        linear(&mut l, parts.get(Section::VcaOutput, name)?)?;
+    }
+    let q3 = bjt_port(&mut l, parts.get(Section::VcaOutput, KLM307_DEVICES[0])?)?;
+    let q4 = bjt_port(&mut l, parts.get(Section::VcaOutput, KLM307_DEVICES[1])?)?;
+    l.read(&[("signal_output", 1.0)]);
+    Ok((
+        l,
+        Klm307Devices {
+            lp,
+            q: [q3, q4],
+            c: c_vca,
+            hq: [0.0; 4],
+            hq_prev: [0.0; 4],
+            qv: [0.0; 4],
+            dq: [[0.0; 2]; 4],
+        },
+        n_lp,
     ))
 }
 
@@ -1990,6 +2262,12 @@ fn fc(parts: &Parts, section: Section, list: &[&str]) -> Result<[f64; 3], String
 pub type Korg35Block = Block<8, 6, 4, 2>;
 /// The VCA: 4 capacitors, 2 controls, 3 inputs (1, lp_out, eg2_vca), 1 read.
 pub type VcaBlock = Block<4, 2, 3, 1>;
+/// The low-pass joined to the KLM-307's VCA: the low-pass's 8 capacitors and the VCA's 4 (C8, C9,
+/// C10 and IC-5's pole), the low-pass's 6 controls and Q3's and Q4's 4, 5 inputs (1, hp_out,
+/// lp_fc, the rail, eg2_vca), 3 reads (LP OUT, the rail current, SIGNAL OUT).
+pub type Klm307Block = Block<12, 10, 5, 3>;
+/// The joined block's control the period start tracks: the low-pass's limiting diodes.
+const KLM307_TRACK: usize = 5;
 
 /// The REV 1 filters and the early VCA, stepped at one rate.
 #[derive(Debug, Clone)]
@@ -2001,8 +2279,12 @@ pub struct Rev1 {
     hpd: Korg35Devices,
     pub lp: Korg35Block,
     lpd: Korg35Devices,
-    /// The VCA block, where the build's VCA has an HI model ([`models_vca`]).
+    /// The early VCA's block (`Vca::Early`).
     pub vca: Option<VcaStage>,
+    /// The low-pass joined to the KLM-307's VCA (`Vca::Klm307`): then it is stepped in place of
+    /// [`Rev1::lp`] (built alone at the operating point, not prewarped and never stepped), and
+    /// its solves are counted as the low-pass's.
+    pub klm307: Option<Box<Klm307Stage>>,
     /// The circuit modelled.
     cal: Calibration,
     fc_hp: [f64; 3],
@@ -2036,6 +2318,29 @@ pub struct Rev1 {
     table: Option<Box<PairTable>>,
 }
 
+/// The low-pass and the KLM-307's VCA solved together, because Q3 loads LP OUT's divider inside
+/// the low-pass's PEAK loop: the block, its devices, reduced equations and network.
+#[derive(Debug, Clone)]
+pub struct Klm307Stage {
+    pub block: Klm307Block,
+    d: Klm307Devices,
+    reduced: Reduced,
+    lin: Lin,
+    /// How many of the network's capacitors (the first) are the low-pass's.
+    n_lp: usize,
+    /// The last step's inputs.
+    pub u: [f64; 5],
+}
+
+impl Klm307Stage {
+    /// Each capacitor's companion factor: the low-pass's prewarped, the VCA's `2 rate`.
+    fn cap_companions(&self) -> Vec<f64> {
+        (0..self.lin.caps.len())
+            .map(|i| if i < self.n_lp { self.d.lp.c } else { self.d.c })
+            .collect()
+    }
+}
+
 /// The VCA block (the early Q19 stage), with its devices, reduced equations and network.
 #[derive(Debug, Clone)]
 pub struct VcaStage {
@@ -2053,8 +2358,9 @@ struct RateSet {
     reduced: [Reduced; 2],
     c: [f64; 3],
     lins: [Lin; 2],
-    /// The VCA's, where the build has its HI model.
+    /// The early VCA's, or the low-pass joined to the KLM-307's, where the build has it.
     vca: Option<(Reduced, Lin)>,
+    klm307: Option<(Reduced, Lin)>,
     keep: f64,
 }
 
@@ -2207,8 +2513,8 @@ impl Rev1 {
         if !input.is_finite() {
             return Err("the filters' input must be finite".into());
         }
-        if !models_vca(&cal) && options.disc == Disc::Exponential {
-            return Err("the exponential blocks need the early VCA's HI model".into());
+        if cal.build.vca != Vca::Early && options.disc == Disc::Exponential {
+            return Err("the exponential blocks are built for the early VCA only".into());
         }
         let point = Point::new(&typed, controls, input)?;
         let b = Built::new(&parts, &point, rate, warp, options)?;
@@ -2240,6 +2546,7 @@ impl Rev1 {
             lp: b.lp,
             lpd: b.lpd,
             vca: b.vca,
+            klm307: b.klm307,
             cal,
             fc_hp: fc(&parts, Section::HighPass, &HP_CONTROL)?,
             fc_lp: fc(&parts, Section::LowPass, &LP_CONTROL)?,
@@ -2295,11 +2602,19 @@ impl Rev1 {
         std::mem::swap(&mut self.lins, &mut alt.lins);
         std::mem::swap(&mut self.keep, &mut alt.keep);
         self.hp.retarget(&self.reduced[0]);
-        self.lp.retarget(&self.reduced[1]);
         self.hp.rescale(ratio);
-        self.lp.rescale(ratio);
         self.hpd.recompanion(self.c[0]);
-        self.lpd.recompanion(self.c[1]);
+        if let (Some(k), Some((r, l))) = (&mut self.klm307, &mut alt.klm307) {
+            std::mem::swap(&mut k.reduced, r);
+            std::mem::swap(&mut k.lin, l);
+            k.block.retarget(&k.reduced);
+            k.block.rescale(ratio);
+            k.d.recompanion_each(self.c[1], self.c[2]);
+        } else {
+            self.lp.retarget(&self.reduced[1]);
+            self.lp.rescale(ratio);
+            self.lpd.recompanion(self.c[1]);
+        }
         if let (Some(v), Some((r, l))) = (&mut self.vca, &mut alt.vca) {
             std::mem::swap(&mut v.reduced, r);
             std::mem::swap(&mut v.lin, l);
@@ -2340,9 +2655,16 @@ impl Rev1 {
         let point = Point::new(&typed, self.controls, 0.0)?;
         let b = Built::new(&parts, &point, self.rate, self.warp, self.options)?;
         self.hp.retarget(&b.reduced[0]);
-        self.lp.retarget(&b.reduced[1]);
         self.hpd.recompanion(b.c[0]);
-        self.lpd.recompanion(b.c[1]);
+        if let (Some(k), Some(n)) = (&mut self.klm307, b.klm307) {
+            k.block.retarget(&n.reduced);
+            k.d.recompanion_each(b.c[1], b.c[2]);
+            k.reduced = n.reduced;
+            k.lin = n.lin;
+        } else {
+            self.lp.retarget(&b.reduced[1]);
+            self.lpd.recompanion(b.c[1]);
+        }
         if let (Some(v), Some(n)) = (&mut self.vca, b.vca) {
             v.block.retarget(&n.reduced);
             v.d.recompanion(b.c[2]);
@@ -2399,6 +2721,15 @@ impl Rev1 {
                 rad(&e.vca.linearised(&mut v.d, 0, c[2]).0),
             ];
         }
+        if let Some(k) = &mut self.klm307 {
+            let cs = k.d.companions();
+            let joined = rad(&k.block.linearised_each(&mut k.d, 1, 0, &cs).0);
+            return [
+                rad(&self.hp.linearised(&mut self.hpd, 1, 0, c[0]).0),
+                joined,
+                joined,
+            ];
+        }
         [
             rad(&self.hp.linearised(&mut self.hpd, 1, 0, c[0]).0),
             rad(&self.lp.linearised(&mut self.lpd, 1, 0, c[1]).0),
@@ -2430,12 +2761,14 @@ impl Rev1 {
         if let Some(v) = &mut self.vca {
             v.block.tol = tol;
         }
+        if let Some(k) = &mut self.klm307 {
+            k.block.tol = tol;
+        }
     }
 
     /// The small-signal response at `hz` from the high-pass's input to
     /// `[hp_out, lp_out, signal_output]`, as (re, im): the model's own discrete-time
-    /// linearisation about its last step (the trapezoidal rule's warping included). SIGNAL OUT is
-    /// NaN where the build's VCA has no HI model.
+    /// linearisation about its last step (the trapezoidal rule's warping included).
     pub fn small_signal(&mut self, hz: f64) -> [(f64, f64); 3] {
         let c = self.c;
         let w = std::f64::consts::TAU * hz / self.rate;
@@ -2448,8 +2781,15 @@ impl Rev1 {
             return [h, hl, mul(hl, v)];
         }
         let h = response(&self.hp.linearised(&mut self.hpd, 1, 0, c[0]), w);
-        let l = response(&self.lp.linearised(&mut self.lpd, 1, 0, c[1]), w);
         let mul = |a: (f64, f64), b: (f64, f64)| (a.0 * b.0 - a.1 * b.1, a.0 * b.1 + a.1 * b.0);
+        if let Some(k) = &mut self.klm307 {
+            // One block from HP OUT to both LP OUT and SIGNAL OUT.
+            let cs = k.d.companions();
+            let l = response(&k.block.linearised_each(&mut k.d, 1, 0, &cs), w);
+            let v = response(&k.block.linearised_each(&mut k.d, 1, 2, &cs), w);
+            return [h, mul(h, l), mul(h, v)];
+        }
+        let l = response(&self.lp.linearised(&mut self.lpd, 1, 0, c[1]), w);
         let hl = mul(h, l);
         let Some(vs) = &mut self.vca else {
             return [h, hl, (f64::NAN, f64::NAN)];
@@ -2468,8 +2808,6 @@ impl Rev1 {
     }
 
     /// One step with `mixed` at the high-pass's input: `[hp_out, lp_out, signal_output]`.
-    /// SIGNAL OUT is NaN where the build's VCA has no HI model ([`models_vca`]): the path then
-    /// ends at LP OUT, and [`Path`] refuses to read SIGNAL OUT.
     #[inline]
     pub fn step(&mut self, mixed: f64) -> [f64; 3] {
         if let (Some(e), Some(vs)) = (&mut self.exp, &mut self.vca) {
@@ -2485,6 +2823,15 @@ impl Rev1 {
         }
         let uh = [1.0, mixed, self.fc[0], self.fneg];
         let h = self.hp.step(&mut self.hpd, &uh, &mut self.counters[0]);
+        if let Some(k) = &mut self.klm307 {
+            let uj = [1.0, h[0], self.fc[1], self.fneg, self.controls.eg2_vca];
+            let j = k.block.step(&mut k.d, &uj, &mut self.counters[1]);
+            let target = self.vn + self.r110 * (h[1] + j[1]);
+            self.fneg = target + (self.fneg - target) * self.keep;
+            self.inputs.0 = uh;
+            k.u = uj;
+            return [h[0], j[0], j[2]];
+        }
         let ul = [1.0, h[0], self.fc[1], self.fneg];
         let l = self.lp.step(&mut self.lpd, &ul, &mut self.counters[1]);
         let uv = [1.0, l[0], self.controls.eg2_vca];
@@ -2502,10 +2849,20 @@ impl Rev1 {
     /// Every node of a block (0 high-pass, 1 low-pass, 2 VCA) at the last step, by name.
     pub fn nodes(&self, block: usize) -> Result<Vec<(String, f64)>, String> {
         let c = *self.c.get(block).ok_or("blocks are 0, 1 and 2")?;
+        // The low-pass and the KLM-307's VCA are one block: both read its network.
+        if let (1 | 2, Some(k)) = (block, &self.klm307) {
+            let v = k.lin.solve_nodes_each(
+                &k.cap_companions(),
+                &k.block.h_prev,
+                &k.u,
+                &k.block.y,
+            )?;
+            return Ok(k.lin.names.iter().cloned().zip(v).collect());
+        }
         let vca = self.vca.as_ref();
         let l = match block {
             0 | 1 => &self.lins[block],
-            _ => &vca.ok_or("this build's VCA has no HI model")?.lin,
+            _ => &vca.ok_or("no VCA block")?.lin,
         };
         if let Some(e) = &self.exp {
             let v = match block {
@@ -2519,7 +2876,7 @@ impl Rev1 {
             (0, _) => l.solve_nodes(c, &self.hp.h_prev, &self.inputs.0, &self.hp.y)?,
             (1, _) => l.solve_nodes(c, &self.lp.h_prev, &self.inputs.1, &self.lp.y)?,
             (_, Some(v)) => l.solve_nodes(c, &v.block.h_prev, &self.inputs.2, &v.block.y)?,
-            (_, None) => return Err("this build's VCA has no HI model".into()),
+            (_, None) => return Err("no VCA block".into()),
         };
         Ok(l.names.iter().cloned().zip(v).collect())
     }
@@ -2559,9 +2916,52 @@ struct Built {
     lp: Korg35Block,
     lpd: Korg35Devices,
     vca: Option<VcaStage>,
+    klm307: Option<Box<Klm307Stage>>,
     reduced: [Reduced; 2],
     c: [f64; 3],
     lins: [Lin; 2],
+}
+
+/// The low-pass joined to the KLM-307's VCA at `rate`, started at the operating point and, when
+/// `warp`, prewarped as the low-pass alone is ([`prewarp`], on the joined network's own
+/// linearisation from HP OUT to LP OUT, so Q3's load counts): the low-pass's capacitors and charges
+/// at the prewarped factor, the VCA's at `2 rate`.
+fn klm307_stage(
+    parts: &Parts,
+    point: &Point,
+    rate: f64,
+    warp: bool,
+    o: Options,
+) -> Result<Klm307Stage, String> {
+    let c0 = 2.0 * rate;
+    let (lin, mut d, n_lp) = klm307_lin(parts, point, c0, c0, o)?;
+    let mut reduced = lin
+        .reduce(c0)
+        .map_err(|e| format!("low-pass and VCA: {e}"))?;
+    let mut block = Klm307Block::new(&reduced).with(o).tracking(KLM307_TRACK);
+    start(&mut block, &mut d, &lin, &reduced, point)?;
+    if warp {
+        let ck = prewarp(&block, &mut d, rate, c0, true);
+        if ck != c0 {
+            let cs: Vec<f64> = (0..lin.caps.len())
+                .map(|i| if i < n_lp { ck } else { c0 })
+                .collect();
+            reduced = lin
+                .reduce_each(&cs)
+                .map_err(|e| format!("low-pass and VCA: {e}"))?;
+            block = Klm307Block::new(&reduced).with(o).tracking(KLM307_TRACK);
+            d.lp.c = ck;
+            start(&mut block, &mut d, &lin, &reduced, point)?;
+        }
+    }
+    Ok(Klm307Stage {
+        block,
+        d,
+        reduced,
+        lin,
+        n_lp,
+        u: [0.0; 5],
+    })
 }
 
 impl Built {
@@ -2612,6 +3012,12 @@ impl Built {
         } else {
             None
         };
+        // The KLM-307's VCA solved with the low-pass, which it loads.
+        let klm307 = if parts.vca == Vca::Klm307 {
+            Some(Box::new(klm307_stage(parts, point, rate, warp, o)?))
+        } else {
+            None
+        };
         let mut c = [c0; 3];
         let exp = if o.disc == Disc::Exponential {
             let Some(VcaStage {
@@ -2621,7 +3027,7 @@ impl Built {
                 ..
             }) = vca.as_mut()
             else {
-                return Err("the exponential blocks need the early VCA's HI model".into());
+                return Err("the exponential blocks are built for the early VCA only".into());
             };
             let h = 1.0 / rate;
             fn at_rest<const P: usize, D: Devices<P>>(d: &mut D, p: &[f64; P]) -> [f64; P] {
@@ -2687,7 +3093,8 @@ impl Built {
             None
         };
         if warp && exp.is_none() {
-            for k in 0..2 {
+            // The low-pass alone is not prewarped where the joined block steps in its place.
+            for k in 0..if klm307.is_some() { 1 } else { 2 } {
                 let (b, d, l, r) = if k == 0 {
                     (&mut hp, &mut hpd, &hl, &mut hr)
                 } else {
@@ -2703,6 +3110,10 @@ impl Built {
                 }
             }
         }
+        if let Some(k) = &klm307 {
+            c[1] = k.d.lp.c;
+            c[2] = k.d.c;
+        }
         Ok(Built {
             exp,
             hp,
@@ -2710,6 +3121,7 @@ impl Built {
             lp,
             lpd,
             vca,
+            klm307,
             reduced: [hr, lr],
             c,
             lins: [hl, ll],
@@ -2732,6 +3144,7 @@ fn rate_set(
         c: b.c,
         lins: b.lins,
         vca: b.vca.map(|v| (v.reduced, v.lin)),
+        klm307: b.klm307.map(|k| (k.reduced, k.lin)),
         keep: libm::exp(-1.0 / (rate * rc)),
     })
 }
@@ -2886,8 +3299,8 @@ pub fn feature(levels: &[f64], low_pass: bool) -> Feature {
 /// [`PREWARP_MAX`], found on its own linearisation and mapped back through the bilinear map
 /// (exact for the trapezoidal rule); where PEAK makes it oscillate by itself, its growing pole
 /// pair's frequency instead. Under modulation the factor stays the knob's.
-fn prewarp<const S: usize, D: Devices<6>>(
-    b: &Block<S, 6, 4, 2>,
+fn prewarp<const S: usize, const P: usize, const U: usize, const O: usize, D: Devices<P>>(
+    b: &Block<S, P, U, O>,
     d: &mut D,
     rate: f64,
     c0: f64,
@@ -3104,11 +3517,10 @@ pub struct Path {
 /// The output a [`Path`] reads.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Read {
-    /// SIGNAL OUT, through the VCA: the voice's output, where the build's VCA has an HI model.
+    /// SIGNAL OUT, through the VCA: the voice's output.
     #[default]
     SignalOut,
-    /// LP OUT, the low-pass's output loaded by the build's VCA input ([`vca_input`]): what a
-    /// build without an HI model of its VCA renders (`Vca::Klm307`).
+    /// LP OUT, the low-pass's output loaded by the build's VCA ([`vca_input`]), for studies.
     LpOut,
 }
 
@@ -3142,8 +3554,7 @@ impl Path {
     }
 
     /// The path on the circuit `cal`, reading `read`, at `rate`; every other constructor is this
-    /// one on [`calibration::DEFAULT`] reading SIGNAL OUT. SIGNAL OUT is refused where the build's
-    /// VCA has no HI model ([`models_vca`]).
+    /// one on [`calibration::DEFAULT`] reading SIGNAL OUT.
     #[allow(clippy::too_many_arguments)]
     pub fn on(
         cal: Calibration,
@@ -3154,12 +3565,6 @@ impl Path {
         controls: Controls,
         options: Options,
     ) -> Result<Path, String> {
-        if read == Read::SignalOut && !models_vca(&cal) {
-            return Err(
-                "this build's VCA (the KLM-307's) has no HI model: read LP OUT (Read::LpOut)"
-                    .into(),
-            );
-        }
         match rate {
             Rate::Hi => Path::switching_on(cal, read, host, panel, controls, options),
             Rate::Fixed(factor) => {
@@ -3463,16 +3868,16 @@ mod tests {
     /// The calibration the unit tests below were accepted on (D109 to D117), whatever the default.
     const OLD: Calibration = Calibration::REFERENCE_2026_11_06;
 
-    /// Both calibrations render: the 2026-11-06 build through its early VCA, the 2026-11-23 build
-    /// to LP OUT with SIGNAL OUT unmodelled (NaN, no VCA block); FILTER TYPE REV 2 is refused; the
-    /// constructors without a calibration build the default.
+    /// The calibration with the KLM-307's VCA, on which its joined block was accepted.
+    const NEW: Calibration = Calibration::REFERENCE_2026_11_23;
+
+    /// Both calibrations render to SIGNAL OUT: the 2026-11-06 build through its early VCA's block,
+    /// the 2026-11-23 build through the low-pass joined to the KLM-307's VCA; FILTER TYPE REV 2 is
+    /// refused; the constructors without a calibration build the default.
     #[test]
     fn both_calibrations_render() {
         let p = Panel::default();
-        for cal in [
-            Calibration::REFERENCE_2026_11_06,
-            Calibration::REFERENCE_2026_11_23,
-        ] {
+        for cal in [OLD, NEW] {
             let mut m = Rev1::on(
                 cal,
                 96_000.0,
@@ -3484,22 +3889,23 @@ mod tests {
                 Options::DEFAULT,
             )
             .expect("model");
-            assert_eq!(m.vca.is_some(), models_vca(&cal));
-            let mut peak = [0.0f64; 2];
+            assert!(models_vca(&cal));
+            assert_eq!(m.vca.is_some(), cal.build.vca == Vca::Early);
+            assert_eq!(m.klm307.is_some(), cal.build.vca == Vca::Klm307);
+            let mut peak = [0.0f64; 3];
             for n in 0..4800 {
                 let y = m.step(0.1 * (std::f64::consts::TAU * 500.0 * n as f64 / 96_000.0).sin());
-                assert!(y[0].is_finite() && y[1].is_finite());
-                assert_eq!(y[2].is_finite(), models_vca(&cal));
-                peak = [peak[0].max(y[0].abs()), peak[1].max(y[1].abs())];
+                assert!(y.iter().all(|v| v.is_finite()), "{y:?}");
+                for k in 0..3 {
+                    peak[k] = peak[k].max(y[k].abs());
+                }
             }
-            assert!(peak[0] > 1e-3 && peak[1] > 1e-3, "{peak:?}");
+            assert!(peak.iter().all(|&v| v > 1e-3), "{peak:?}");
             assert_eq!(m.total().capped, 0);
-            assert!(m.nodes(1).is_ok());
-            assert_eq!(m.nodes(2).is_ok(), models_vca(&cal));
+            assert!(m.nodes(1).is_ok() && m.nodes(2).is_ok());
             assert!(m.nodes(3).is_err());
         }
-        assert!(!models_vca(&Calibration::REFERENCE_2026_11_23));
-        let rev2 = Calibration::REFERENCE_2026_11_23.with_filters(Filters::Klm307);
+        let rev2 = NEW.with_filters(Filters::Klm307);
         let e = Rev1::on(
             rev2,
             96_000.0,
@@ -3514,6 +3920,52 @@ mod tests {
         assert!(e.contains("REV 2 has no HI model"), "{e}");
         let d = Rev1::new(96_000.0, &p, Controls::default()).expect("default");
         assert_eq!(d.calibration(), calibration::DEFAULT);
+    }
+
+    /// Every part of the KLM-307's VCA section is in the joined block exactly once, as the input
+    /// divider (in the low-pass's network), a linear part, a device, or left out (D15, whose
+    /// anode no other part of the build touches).
+    #[test]
+    fn the_klm307_vcas_parts_are_each_modelled_once() {
+        let p = Panel::default();
+        let typed = NEW.parts(&[Section::VcaOutput], &p).expect("parts");
+        let listed: Vec<&str> = vca_input(Vca::Klm307)
+            .into_iter()
+            .chain(KLM307_LINEAR)
+            .chain(KLM307_DEVICES)
+            .chain(KLM307_OPEN)
+            .collect();
+        let names: Vec<String> = typed
+            .iter()
+            .map(|q| {
+                if q.instance.is_empty() {
+                    q.refdes.clone()
+                } else {
+                    format!("{}.{}", q.instance, q.refdes)
+                }
+            })
+            .collect();
+        for n in &names {
+            assert_eq!(
+                listed.iter().filter(|l| l.eq_ignore_ascii_case(n)).count(),
+                1,
+                "{n} not listed once"
+            );
+        }
+        assert_eq!(listed.len(), names.len(), "{names:?}");
+        let all = NEW
+            .parts(
+                &[Section::HighPass, Section::LowPass, Section::VcaOutput],
+                &p,
+            )
+            .expect("parts");
+        let d15 = all.iter().find(|q| q.refdes == "D15").expect("D15");
+        let anode = &d15.nodes[0];
+        assert_eq!(
+            all.iter().filter(|q| q.nodes.contains(anode)).count(),
+            1,
+            "D15's anode {anode} is driven"
+        );
     }
 
     /// LP OUT carries the build's own VCA input: the KLM-307's 3.52 kΩ raises the low-pass's
@@ -3705,6 +4157,18 @@ mod tests {
         check(&mut f.lpd, f.lp.p1, &mut worst);
         let v = f.vca.as_mut().expect("the early VCA");
         check(&mut v.d, v.block.p1, &mut worst);
+        // The low-pass joined to the KLM-307's VCA, at its operating point and with EG2's VCA
+        // control low, where Q3 and Q4 leave saturation.
+        for eg2_vca in [5.0, 1.0] {
+            let c = Controls {
+                eg2_vca,
+                ..Controls::default()
+            };
+            let mut g =
+                Rev1::on(NEW, 192_000.0, None, &panel, c, true, 0.0, o).expect("KLM-307 model");
+            let k = g.klm307.as_mut().expect("the joined block");
+            check(&mut k.d, k.block.p1, &mut worst);
+        }
         eprintln!("largest Jacobian error, scaled by its row: {worst:e}");
     }
 
@@ -3713,14 +4177,17 @@ mod tests {
     /// (-130 dB; found 2.1e-7).
     #[test]
     fn newton_tolerance_changes_nothing_measurable() {
-        for (hp, lp, scale) in [((0.0, 0.0), (0.7, 0.7), 1.0), ((0.5, 1.0), (0.5, 1.0), 2.0)] {
+        for (cal, hp, lp, scale) in [OLD, NEW].into_iter().flat_map(|cal| {
+            [((0.0, 0.0), (0.7, 0.7), 1.0), ((0.5, 1.0), (0.5, 1.0), 2.0)]
+                .map(|(hp, lp, scale)| (cal, hp, lp, scale))
+        }) {
             let mut panel = Panel::default();
             (panel.high_pass.cutoff, panel.high_pass.peak) = hp;
             (panel.low_pass.cutoff, panel.low_pass.peak) = lp;
             panel.volume = 1.0;
             let o = Options::from_env().expect("options");
             let mut a = Rev1::on(
-                OLD,
+                cal,
                 192_000.0,
                 None,
                 &panel,
@@ -3757,13 +4224,18 @@ mod tests {
     /// under twice the takes' level, and its internal node far inside the clamps.
     #[test]
     fn op_amp_inputs_stay_within_their_linear_range() {
+        op_amps_on(OLD, "x_vca_ic11_b#x");
+        op_amps_on(NEW, "x_vca_ic5_b#x");
+    }
+
+    fn op_amps_on(cal: Calibration, vca_amp: &str) {
         let mut panel = Panel::default();
         (panel.high_pass.cutoff, panel.high_pass.peak) = (0.6, 1.0);
         (panel.low_pass.cutoff, panel.low_pass.peak) = (0.8, 1.0);
         panel.volume = 1.0;
         let o = Options::from_env().expect("options");
         let mut f = Rev1::on(
-            OLD,
+            cal,
             192_000.0,
             None,
             &panel,
@@ -3778,7 +4250,7 @@ mod tests {
         let amps = [
             (0, "hp_buffer", "hp_negative", "x_hp_ic8_b#x"),
             (1, "lp_buffer", "lp_negative", "x_lp_ic11_a#x"),
-            (2, "0", "vca_sum", "x_vca_ic11_b#x"),
+            (2, "0", "vca_sum", vca_amp),
         ];
         let (mut worst, mut xmax) = (0.0f64, 0.0f64);
         for n in 0..19_200 {
