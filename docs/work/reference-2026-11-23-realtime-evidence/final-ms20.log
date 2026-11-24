@@ -1,0 +1,162 @@
+Tue Nov 24 06:01:39 EST 2026
+ 06:01:39 up 3 days,  8:18,  5 users,  load average: 1.89, 3.64, 4.12
+     Running unittests src/lib.rs (/home/idlewile/.cache/ms20-rt23/target/debug/deps/ms20-4aeab308d15b2004)
+
+running 29 tests
+test calibration::tests::filter_type_switches_only_the_filters ... ok
+test hi::eg2_events::tests::roots_fail_closed_at_their_cap_and_without_a_bracket ... ok
+test hi::eg2::tests::every_algebraic_iteration_cap_is_counted_and_fails ... ok
+test hi::eg2_hybrid::tests::bracketed_roots_and_charge_curve_match_their_equations ... ok
+test hi::expm::tests::exponential_and_phis_match_closed_forms ... ok
+test hi::eg2_hybrid::tests::bracket_and_prepare_caps_are_counted_and_fatal ... ok
+test hi::lin::tests::reduction_matches_the_node_equations ... ok
+test calibration::tests::eg2_of_2026_11_06_is_the_drawings ... ok
+test hi::eg2::tests::contour_rate_and_step_inputs_fail_closed ... ok
+test hi::pw::tests::the_normal_is_the_builds ... ok
+test hi::rev1::tests::open_emitter_is_the_transistor_with_no_emitter_current ... ok
+test hi::rev1::tests::pair_matches_two_kit_diodes ... ok
+test hi::eg2::tests::eliminated_current_derivative_matches_central_differences ... ok
+test hi::eg2_logic::tests::event_circuit_rest_is_finite_and_its_cap_guard_fails_closed ... ok
+test hi::eg2::tests::contour_events_discard_the_unused_prediction_without_a_delay ... ok
+test hi::filter::tests::selected_device_jacobians_match_central_differences ... ok
+test hi::filter::tests::bad_filter_inputs_fail_closed ... ok
+test calibration::tests::marks_reach_each_builds_tapers ... ok
+test hi::eg2::tests::constant_gate_contour_interpolation_matches_fine_timing_steps ... ok
+test hi::rev1::tests::analytic_jacobians_match_central_differences ... ok
+test hi::rev1::tests::the_low_pass_is_loaded_by_the_builds_vca ... ok
+test hi::eg2_events::tests::time_maps_match_their_flow ... ok
+test hi::up::tests::the_interpolator ... ok
+test hi::filter::tests::high_cutoff_peak_ten_is_rejected_at_the_solver_cap ... ok
+test hi::rev1::tests::both_calibrations_render ... ok
+test hi::rev1::tests::the_quality_sets_the_rate ... ok
+test hi::eg2_events::tests::prepared_thresholds_hold_their_derived_values ... ok
+test hi::rev1::tests::op_amp_inputs_stay_within_their_linear_range ... ok
+test hi::rev1::tests::newton_tolerance_changes_nothing_measurable ... ok
+
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.46s
+
+     Running tests/adapt.rs (/home/idlewile/.cache/ms20-rt23/target/debug/deps/adapt-302ae9d2a852879b)
+
+running 4 tests
+test eg2_operating_point_matches_ngspice ... ok
+test rev1_filters_operating_point_matches_ngspice ... ok
+test rev2_filters_operating_point_matches_ngspice ... ok
+test ref23_operating_points_match_ngspice ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/eg2_boundary.rs (/home/idlewile/.cache/ms20-rt23/target/debug/deps/eg2_boundary-c9f356abdb206a1e)
+
+running 4 tests
+test timing_comparison_rejects_nan_short_missing_and_coarse_reference ... ok
+test timing_comparison_fails_on_a_missing_tool ... ok
+test diagnostic_b_contour_rate_timing_with_ngspice_gate_voltages ... ok
+test diagnostic_b_timing_network_with_ngspice_gate_voltages ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 22.36s
+
+     Running tests/eg2_events.rs (/home/idlewile/.cache/ms20-rt23/target/debug/deps/eg2_events-0c34d711631869df)
+
+running 6 tests
+test invalid_controls_and_inputs_fail_closed ... ok
+test one_microsecond_edge_bench_holds_every_event_to_a_sample_and_one_millivolt ... ok
+test ref23_one_microsecond_edge_bench_holds_every_event_to_a_sample_and_one_millivolt ... ok
+test notes_are_bounded_in_events_and_window_steps_without_ngspice ... ok
+test ref23_control_matrix_against_ngspice ... ok
+test control_matrix_against_ngspice ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 191.54s
+
+     Running tests/eg2_hybrid.rs (/home/idlewile/.cache/ms20-rt23/target/debug/deps/eg2_hybrid-e001904c73fcce5b)
+
+running 2 tests
+test hybrid_memory_edges_smoke ... ok
+test rejected_hybrid_candidate_bounds_its_fine_edge_shortfall ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.07s
+
+     Running tests/eg2_timing.rs (/home/idlewile/.cache/ms20-rt23/target/debug/deps/eg2_timing-6f57f3f2797db5c5)
+
+running 2 tests
+test timing_network_rejects_invalid_inputs_and_controls ... ok
+test supplied_gate_edges_and_control_extremes_have_finite_outputs_and_no_caps ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/hi_filter.rs (/home/idlewile/.cache/ms20-rt23/target/debug/deps/hi_filter-5d39db950feb5c0c)
+
+running 2 tests
+test filter_fidelity_measurements_reject_short_nonfinite_and_silent_inputs ... ok
+test lp_seven_peak_seven_drive_one_has_bounded_harmonic_error_against_ngspice ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.57s
+
+     Running tests/hi_rev1.rs (/home/idlewile/.cache/ms20-rt23/target/debug/deps/hi_rev1-d2c5fb2710fd592a)
+
+running 12 tests
+test hi_cutoff_sweep_follows_ngspice ... ok
+test ref23_hi_cutoff_sweep_follows_ngspice ... ok
+test ref23_a_cutoff_sweep_follows_ngspice ... ok
+test ref23_hi_self_oscillation_pitch_matches_ngspice ... ok
+test a_cutoff_sweep_follows_ngspice ... ok
+test hi_self_oscillation_pitch_matches_ngspice ... ok
+test self_oscillation_pitch_matches_ngspice ... ok
+test ref23_hi_harmonics_at_the_takes_drive_match_ngspice ... ok
+test harmonics_at_the_takes_drive_match_ngspice ... ok
+test ref23_self_oscillation_pitch_matches_ngspice ... ok
+test ref23_harmonics_at_the_takes_drive_match_ngspice ... ok
+test hi_harmonics_at_the_takes_drive_match_ngspice ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.87s
+
+     Running tests/hi_rev1_ac.rs (/home/idlewile/.cache/ms20-rt23/target/debug/deps/hi_rev1_ac-9c2a1c7d4a02fe5b)
+
+running 10 tests
+test vca_law_matches_ngspice ... ok
+test hi_vca_law_matches_ngspice ... ok
+test ref23_hi_small_signal_matches_a_small_sine ... ok
+test hi_small_signal_matches_a_small_sine ... ok
+test small_signal_matches_a_small_sine ... ok
+test ref23_small_signal_matches_a_small_sine ... ok
+test resonance_at_every_cutoff_and_peak_mark_matches_ngspice ... ok
+test ref23_hi_resonance_at_every_cutoff_and_peak_mark_matches_ngspice ... ok
+test hi_resonance_at_every_cutoff_and_peak_mark_matches_ngspice ... ok
+test ref23_resonance_at_every_cutoff_and_peak_mark_matches_ngspice ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.89s
+
+     Running tests/hi_switch.rs (/home/idlewile/.cache/ms20-rt23/target/debug/deps/hi_switch-1dc6b24c11273bda)
+
+running 6 tests
+test signal_out_is_refused_where_the_vca_has_no_hi_model ... ok
+test ref23_hi_rate_change_carries_the_state_without_a_step ... ok
+test hi_rate_change_carries_the_state_without_a_step ... ok
+test ref23_hi_rate_change_sweep_follows_ngspice ... ok
+test hi_rate_follows_the_high_pass_pair_through_a_sweep ... ok
+test hi_rate_change_sweep_follows_ngspice ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 18.82s
+
+     Running tests/lm13600.rs (/home/idlewile/.cache/ms20-rt23/target/debug/deps/lm13600-36b568ef0f0519f2)
+
+running 1 test
+test the_lm13600_device_follows_its_transistors ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.42s
+
+     Running tests/pw_reference.rs (/home/idlewile/.cache/ms20-rt23/target/debug/deps/pw_reference-86d0738aba6adce3)
+
+running 1 test
+test pw_reference_matches_ngspice_on_both_calibrations ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+   Doc-tests ms20
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+exit 0
+ 06:05:56 up 3 days,  8:22,  5 users,  load average: 8.59, 5.64, 4.78
+Tue Nov 24 06:05:56 EST 2026
