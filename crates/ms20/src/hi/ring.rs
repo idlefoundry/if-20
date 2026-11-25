@@ -17,7 +17,7 @@
 //!   the comparator's own slew;
 //! - the output's two levels at `@ring_wave` with the load on it (`set_load`: the mixer's VCO 2
 //!   LEVEL pot when RING is selected), from the output inverter's MOS equations and R65 to R67,
-//!   by Newton's method (a few iterations, no allocation).
+//!   by bisection (monotone, no allocation).
 //!
 //! In real time each comparator reports its crossings of its two thresholds within the sample
 //! (`Shapers::watch`, the comparator's own closed form); the gates' logic follows (an input is

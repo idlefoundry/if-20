@@ -513,7 +513,40 @@ fn the_step_is_the_reported_response() {
                 ..marks
             })
             .expect("panel");
-        let m = Mixer::new(&cal, &pulse, FOUR).expect("mixer");
-        assert_eq!(m.source_loads(), [0.0, 0.0]);
+        let mut live = Mixer::new(&cal, &panel, FOUR).expect("mixer");
+        live.rest(0.0, 0.0);
+        // Step a transient so the op-amp state hx is non-zero, then switch panels without reset.
+        let _ = live.step(2.0, -1.5);
+        live.set_panel(&pulse).expect("set_panel");
+        assert_eq!(live.source_loads(), [0.0, 0.0]);
+        let mut fresh = Mixer::new(&cal, &pulse, FOUR).expect("mixer");
+        assert!((live.dc(0.3, -0.2) - fresh.dc(0.3, -0.2)).abs() < 1e-15);
+        // Preserved state makes the first step after the panel change differ from a rested mixer,
+        // before both settle to the same steady state.
+        let y_live = live.step(0.0, 0.0);
+        let y_fresh = fresh.step(0.0, 0.0);
+        assert!(
+            (y_live - y_fresh).abs() > 1e-4,
+            "panel change did not keep state: {y_live} vs {y_fresh}"
+        );
+        for _ in 0..200 {
+            let _ = live.step(0.3, -0.2);
+            let _ = fresh.step(0.3, -0.2);
+        }
+        assert!((live.step(0.3, -0.2) - fresh.step(0.3, -0.2)).abs() < 1e-12);
+        let ring = cal
+            .panel(&Panel {
+                waveform_one: WaveformOne::Noise,
+                waveform_two: WaveformTwo::Ring,
+                master_tune: 0.0,
+                interval: 0.0,
+                ..marks
+            })
+            .expect("panel");
+        live.set_panel(&ring).expect("set_panel ring");
+        let [gr1, gr2] = live.source_loads();
+        let want_ring = 1.0 / (p.two[0].ohms + u2 + l2 * p.r77 / (l2 + p.r77));
+        assert_eq!(gr1, 0.0);
+        assert!((gr2 - want_ring).abs() < 1e-15 * want_ring);
     }
 }

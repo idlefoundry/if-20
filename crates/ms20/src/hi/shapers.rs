@@ -1228,4 +1228,48 @@ mod tests {
             );
         }
     }
+
+    /// With the mixer's saw load set, `load_at`'s slope and the follower's Newton derivative
+    /// match central differences.
+    #[test]
+    fn saw_load_jacobian_matches_central_differences() {
+        for cal in [
+            Calibration::REFERENCE_2026_11_23,
+            Calibration::REFERENCE_2026_11_06,
+        ] {
+            for section in [Section::Vco1, Section::Vco2] {
+                let mut sh =
+                    Shapers::new(section, &Panel::default(), &cal, 48_000.0).expect("shapers");
+                sh.set_saw_load(6.6667e-6);
+                let eps = 1e-6;
+                let step = (SAW_SPAN.1 - SAW_SPAN.0) / (POINTS - 1) as f64;
+                let vc = 0.0;
+                for idx in [POINTS / 4, POINTS / 2, 3 * POINTS / 4] {
+                    // Midpoint between table knots so piecewise-linear slope is smooth.
+                    let vb = SAW_SPAN.0 + (idx as f64 + 0.5) * step;
+                    let (_, dls) = sh.load_at(vb - vc);
+                    let num_dls =
+                        (sh.load_at(vb - vc + eps).0 - sh.load_at(vb - vc - eps).0) / (2.0 * eps);
+                    assert!(
+                        (dls - num_dls).abs() <= 1e-9 * dls.abs().max(1e-9),
+                        "load_at slope {dls:e} vs {num_dls:e}"
+                    );
+                    let vr = vb + 1.5;
+                    let f = |v: f64| {
+                        let (ls, dls) = sh.load_at(v - vc);
+                        let l = v * sh.g_source + ls;
+                        let dl = sh.g_source + dls;
+                        let (id, d_vb, _) = sh.drain(vr, v, l, dl);
+                        (id - l, d_vb - dl)
+                    };
+                    let (_, df) = f(vb);
+                    let num_df = (f(vb + eps).0 - f(vb - eps).0) / (2.0 * eps);
+                    assert!(
+                        (df - num_df).abs() <= 1e-7 * df.abs().max(1e-9),
+                        "follower derivative {df:e} vs {num_df:e}"
+                    );
+                }
+            }
+        }
+    }
 }

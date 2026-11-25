@@ -654,6 +654,23 @@ mod tests {
             assert!(worst < 1e-12, "frac {frac}: {worst}");
         }
     }
+
+    /// `Blep::step_fast` matches `Blep::step` within rounding across fractional phases.
+    #[test]
+    fn step_fast_matches_step() {
+        for i in 0..=32 {
+            let frac = i as f64 / 32.0;
+            let mut a = Blep::new();
+            let mut b = Blep::new();
+            a.step(1.37, frac);
+            b.step_fast(1.37, frac);
+            let mut worst = 0.0f64;
+            for _ in 0..Blep::TAPS {
+                worst = worst.max((a.take() - b.take()).abs());
+            }
+            assert!(worst < 1e-15, "frac {frac}: {worst:e}");
+        }
+    }
 }
 
 #[cfg(test)]
