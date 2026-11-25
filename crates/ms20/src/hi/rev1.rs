@@ -301,6 +301,43 @@ impl OpenEmitter {
             + cde * (1.0 + self.vt * dln_a);
         (i, g, q, c)
     }
+
+    /// As [`OpenEmitter::eval`], using standard-library `f64::exp`/`f64::ln` for the joined block.
+    #[inline]
+    fn eval_fast(&self, v: f64, be: &FastDepletion, bc: &FastDepletion) -> (f64, f64, f64, f64) {
+        let ev = (v / self.vt).exp();
+        let e1 = ev - 1.0;
+        let dev_ = ev / self.vt;
+        let q1 = 1.0 / (1.0 - v * self.inv_vaf);
+        let dq1 = q1 * q1 * self.inv_vaf;
+        let s1 = self.bf + q1;
+        let cbe0 = self.is * e1 * self.bf / s1;
+        let dcbe0 = self.is * self.bf * (dev_ / s1 - e1 * dq1 / (s1 * s1));
+        let sq = (1.0 + 4.0 * self.oik * cbe0).sqrt();
+        let qb = q1 * (1.0 + sq) / 2.0;
+        let dqb = dq1 * (1.0 + sq) / 2.0 + q1 * self.oik * dcbe0 / sq;
+        let s = self.bf + qb;
+        let k = 1.0 / self.br + 1.0 / s;
+        let gm = dev::GMIN * (2.0 - qb / s);
+        let i = self.is * e1 * k + gm * v;
+        let g = self.is * (dev_ * k - e1 * dqb / (s * s)) + gm;
+        let a = self.bf / s;
+        let da = -self.bf * dqb / (s * s);
+        let x = qb / self.bf;
+        let ln_a = -(x - x * x / 2.0 + x * x * x / 3.0);
+        let dln_a = -(1.0 - x + x * x) * dqb / self.bf;
+        let vbe = v + self.vt * ln_a;
+        let (qde, cde) = be.qc(vbe);
+        let (qdc, cdc) = bc.qc(v);
+        let cbe = self.is * e1 * a;
+        let dcbe = self.is * (dev_ * a + e1 * da);
+        let q = self.tr * self.is * e1 + qdc + self.tf * cbe / qb + qde;
+        let c = self.tr * self.is * dev_
+            + cdc
+            + self.tf * (dcbe / qb - cbe * dqb / (qb * qb))
+            + cde * (1.0 + self.vt * dln_a);
+        (i, g, q, c)
+    }
 }
 
 /// A junction's depletion charge and capacitance by ngspice's law (its linear extension above
@@ -485,6 +522,201 @@ impl DiodePair {
         let b = self.one(-v, eb);
         (a.0 - b.0, a.1 + b.1, a.2 - b.2, a.3 + b.3)
     }
+
+    /// As [`DiodePair::eval`], using standard-library `f64::exp` for the joined block.
+    #[inline]
+    fn eval_fast(&self, v: f64) -> (f64, f64, f64, f64) {
+        let lim = -3.0 * self.vte;
+        let (ea, eb) = if v >= -lim || v <= lim {
+            let e = (v.abs() * self.inv_vte).exp();
+            if v >= 0.0 { (e, 0.0) } else { (0.0, e) }
+        } else {
+            let e = (v * self.inv_vte).exp();
+            (e, 1.0 / e)
+        };
+        let a = self.one(v, ea);
+        let b = self.one(-v, eb);
+        (a.0 - b.0, a.1 + b.1, a.2 - b.2, a.3 + b.3)
+    }
+}
+
+/// Exact ngspice junction depletion charge law using standard-library `f64::exp`/`f64::ln`,
+/// parameters read from the device card.
+#[derive(Debug, Clone, Copy)]
+struct FastDepletion {
+    cj0: f64,
+    m: f64,
+    fcp: f64,
+    f1: f64,
+    f3: f64,
+    inv_pb: f64,
+    k1: f64,
+    czf2: f64,
+    mh: f64,
+}
+
+impl FastDepletion {
+    fn new(cj0: f64, pb: f64, m: f64) -> FastDepletion {
+        let fc: f64 = 0.5;
+        let xfc = (1.0 - fc).ln();
+        let f2 = ((1.0 + m) * xfc).exp();
+        FastDepletion {
+            cj0,
+            m,
+            fcp: fc * pb,
+            f1: pb * (1.0 - ((1.0 - m) * xfc).exp()) / (1.0 - m),
+            f3: 1.0 - fc * (1.0 + m),
+            inv_pb: 1.0 / pb,
+            k1: pb * cj0 / (1.0 - m),
+            czf2: cj0 / f2,
+            mh: m / (pb + pb),
+        }
+    }
+
+    #[inline]
+    fn qc(&self, v: f64) -> (f64, f64) {
+        if self.cj0 == 0.0 {
+            return (0.0, 0.0);
+        }
+        if v < self.fcp {
+            let arg = 1.0 - v * self.inv_pb;
+            let sarg = (-self.m * arg.ln()).exp();
+            (self.k1 * (1.0 - arg * sarg), self.cj0 * sarg)
+        } else {
+            (
+                self.cj0 * self.f1
+                    + self.czf2
+                        * (self.f3 * (v - self.fcp) + self.mh * (v * v - self.fcp * self.fcp)),
+                self.czf2 * (self.f3 + self.m * v * self.inv_pb),
+            )
+        }
+    }
+}
+
+/// Exact Gummel-Poon transistor evaluator for the joined KLM-307 block: same equations and card
+/// parameters as `BjtP`, using standard-library `f64::exp`/`f64::ln` and returning the 2x2
+/// companion Jacobian directly without slice/scratch overhead.
+#[derive(Debug, Clone, Copy)]
+struct FastBjt {
+    is: f64,
+    inv_bf: f64,
+    inv_br: f64,
+    inv_vaf: f64,
+    oik: f64,
+    inv_vt: f64,
+    neg3_vt: f64,
+    tf: f64,
+    tr: f64,
+    be: FastDepletion,
+    bc: FastDepletion,
+}
+
+impl FastBjt {
+    fn new(m: &md::Bjt) -> FastBjt {
+        let vt = dev::vt();
+        FastBjt {
+            is: m.is,
+            inv_bf: 1.0 / m.bf,
+            inv_br: 1.0 / m.br,
+            inv_vaf: if m.vaf.is_finite() && m.vaf > 0.0 {
+                1.0 / m.vaf
+            } else {
+                0.0
+            },
+            oik: if m.ikf.is_finite() && m.ikf > 0.0 {
+                1.0 / m.ikf
+            } else {
+                0.0
+            },
+            inv_vt: 1.0 / vt,
+            neg3_vt: -3.0 * vt,
+            tf: m.tf,
+            tr: m.tr,
+            be: FastDepletion::new(m.cje, m.vje, m.mje),
+            bc: FastDepletion::new(m.cjc, m.vjc, m.mjc),
+        }
+    }
+
+    #[inline]
+    fn junction(&self, v: f64) -> (f64, f64) {
+        if v >= self.neg3_vt {
+            let iev = self.is * (v * self.inv_vt).exp();
+            (iev - self.is, iev * self.inv_vt)
+        } else {
+            let arg = -self.neg3_vt / (v * std::f64::consts::E);
+            let arg3 = arg * arg * arg;
+            (-self.is * (1.0 + arg3), self.is * 3.0 * arg3 / v)
+        }
+    }
+
+    #[inline]
+    #[allow(clippy::too_many_arguments)]
+    fn eval_compact(
+        &self,
+        c: f64,
+        hq: &[f64],
+        q: &mut [f64],
+        dq: &mut [[f64; 2]],
+        vbe: f64,
+        vbc: f64,
+        y0: &mut f64,
+        y1: &mut f64,
+        extra: [(f64, f64); 2],
+    ) -> [[f64; 2]; 2] {
+        let (cbe, gbe) = self.junction(vbe);
+        let (cbc, gbc) = self.junction(vbc);
+        let cben = dev::GMIN * vbe;
+        let cbcn = dev::GMIN * vbc;
+        let q1 = 1.0 / (1.0 - self.inv_vaf * vbc);
+        let (qb, dqbdve, dqbdvc) = if self.oik == 0.0 {
+            (q1, 0.0, q1 * q1 * self.inv_vaf)
+        } else {
+            let arg = (1.0 + 4.0 * self.oik * cbe).max(0.0);
+            let sqarg = if arg != 0.0 { arg.sqrt() } else { 1.0 };
+            let qb = q1 * (1.0 + sqarg) * 0.5;
+            (qb, q1 * (self.oik * gbe / sqarg), q1 * (qb * self.inv_vaf))
+        };
+        let iqb = 1.0 / qb;
+        let ct = (cbe - cbc) * iqb;
+        let cc = ct - cbc * self.inv_br - cbcn;
+        let cb = cbe * self.inv_bf + cben + cbc * self.inv_br + cbcn;
+        let dcc_dvbe = (gbe - ct * dqbdve) * iqb;
+        let dcc_dvbc = (-gbc - ct * dqbdvc) * iqb - gbc * self.inv_br - dev::GMIN;
+        let dcb_dvbe = gbe * self.inv_bf + dev::GMIN;
+        let dcb_dvbc = gbc * self.inv_br + dev::GMIN;
+        let (qde, cde) = self.be.qc(vbe);
+        let (qdc, cdc) = self.bc.qc(vbc);
+        let (qtf, dqtf_dve, dqtf_dvc) = if self.tf != 0.0 && vbe > 0.0 {
+            let ct_e = cbe * iqb;
+            (
+                self.tf * ct_e,
+                self.tf * (gbe - ct_e * dqbdve) * iqb,
+                self.tf * (-ct_e * dqbdvc) * iqb,
+            )
+        } else {
+            (self.tf * cbe, self.tf * gbe, 0.0)
+        };
+        let qbe = qtf + qde + extra[0].0;
+        let qbc = self.tr * cbc + qdc + extra[1].0;
+        let dqbe_dve = dqtf_dve + cde + extra[0].1;
+        let dqbe_dvc = dqtf_dvc;
+        let dqbc_dvc = self.tr * gbc + cdc + extra[1].1;
+        let iqbe = c * qbe - hq[0];
+        let iqbc = c * qbc - hq[1];
+        *y0 = cc - iqbc;
+        *y1 = cb + iqbe + iqbc;
+        q[0] = qbe;
+        q[1] = qbc;
+        dq[0] = [dqbe_dve, dqbe_dvc];
+        dq[1] = [0.0, dqbc_dvc];
+        [
+            [dcc_dvbe, dcc_dvbc - c * dqbc_dvc],
+            [
+                dcb_dvbe + c * dqbe_dve,
+                dcb_dvbc + c * (dqbe_dvc + dqbc_dvc),
+            ],
+        ]
+    }
 }
 
 /// The Korg35 block's devices: Q2 and Q3 (controls `[vbe, vbc]` each), Q1 and the diode pair.
@@ -609,43 +841,6 @@ struct Klm307Jac {
     d: f64,
     v3: [[f64; 2]; 2],
     v4: [[f64; 2]; 2],
-}
-
-#[inline]
-#[allow(clippy::too_many_arguments)]
-fn bjt_compact(
-    m: &BjtP,
-    c: f64,
-    hq: &[f64],
-    q: &mut [f64],
-    dq: &mut [[f64; 2]],
-    p0: f64,
-    p1: f64,
-    y0: &mut f64,
-    y1: &mut f64,
-    extra: [(f64, f64); 2],
-) -> [[f64; 2]; 2] {
-    let (mut out, mut jac) = ([0.0; 4], [0.0; 8]);
-    m.eval(&[p0, p1], &mut out, &mut jac);
-    out[2] += extra[0].0;
-    jac[4] += extra[0].1;
-    out[3] += extra[1].0;
-    jac[7] += extra[1].1;
-    let iqbe = c * out[2] - hq[0];
-    let iqbc = c * out[3] - hq[1];
-    *y0 = out[0] - iqbc;
-    *y1 = out[1] + iqbe + iqbc;
-    q[0] = out[2];
-    q[1] = out[3];
-    dq[0] = [jac[4], jac[5]];
-    dq[1] = [jac[6], jac[7]];
-    [
-        [jac[0] - c * jac[6], jac[1] - c * jac[7]],
-        [
-            jac[2] + c * (jac[4] + jac[6]),
-            jac[3] + c * (jac[5] + jac[7]),
-        ],
-    ]
 }
 
 impl Korg35Devices {
@@ -891,6 +1086,10 @@ pub struct Klm307Devices {
     pub(crate) lp: Korg35Devices,
     /// Q3 and Q4 (the selected 2SC945 pair).
     q: [BjtP; 2],
+    /// Fast inline evaluators built from the same device cards for [`Klm307Devices::eval_compact`].
+    lp_q_fast: [FastBjt; 2],
+    lp_q1_dep: [FastDepletion; 2],
+    vca_q_fast: [FastBjt; 2],
     /// The VCA's companion factor and its charges' histories `[qbe3, qbc3, qbe4, qbc4]`.
     c: f64,
     hq: [f64; 4],
@@ -931,8 +1130,7 @@ impl Klm307Devices {
         };
         let (e2, e3) = (extra(0, 0), extra(1, 2));
         let (mut y0, mut y1, mut y2, mut y3) = (0.0, 0.0, 0.0, 0.0);
-        let q2 = bjt_compact(
-            &self.lp.q2,
+        let q2 = self.lp_q_fast[0].eval_compact(
             c_lp,
             &self.lp.hq[0..2],
             &mut self.lp.q[0..2],
@@ -943,8 +1141,7 @@ impl Klm307Devices {
             &mut y1,
             e2,
         );
-        let q3 = bjt_compact(
-            &self.lp.q3,
+        let q3 = self.lp_q_fast[1].eval_compact(
             c_lp,
             &self.lp.hq[2..4],
             &mut self.lp.q[2..4],
@@ -959,19 +1156,21 @@ impl Klm307Devices {
         y[1] = y1;
         y[2] = y2;
         y[3] = y3;
-        let (i1, g1, q1, cq1) = self.lp.q1.eval(p[4]);
+        let (i1, g1, q1, cq1) = self
+            .lp
+            .q1
+            .eval_fast(p[4], &self.lp_q1_dep[0], &self.lp_q1_dep[1]);
         y[4] = i1 + c_lp * q1 - self.lp.hq[4];
         self.lp.q[4] = q1;
         self.lp.dq[4] = [cq1, 0.0];
-        let (id, gd, qd, cqd) = self.lp.d.eval(p[5]);
+        let (id, gd, qd, cqd) = self.lp.d.eval_fast(p[5]);
         self.lp.id_now = id;
         y[5] = id + c_lp * qd - self.lp.hq[5];
         self.lp.q[5] = qd;
         self.lp.dq[5] = [cqd, 0.0];
         let c_v = self.c;
         let (mut y6, mut y7, mut y8, mut y9) = (0.0, 0.0, 0.0, 0.0);
-        let v3 = bjt_compact(
-            &self.q[0],
+        let v3 = self.vca_q_fast[0].eval_compact(
             c_v,
             &self.hq[0..2],
             &mut self.qv[0..2],
@@ -982,8 +1181,7 @@ impl Klm307Devices {
             &mut y7,
             [(0.0, 0.0); 2],
         );
-        let v4 = bjt_compact(
-            &self.q[1],
+        let v4 = self.vca_q_fast[1].eval_compact(
             c_v,
             &self.hq[2..4],
             &mut self.qv[2..4],
@@ -2480,14 +2678,44 @@ fn klm307_lin(
     for name in KLM307_LINEAR {
         linear(&mut l, parts.get(Section::VcaOutput, name)?)?;
     }
-    let q3 = bjt_port(&mut l, parts.get(Section::VcaOutput, KLM307_DEVICES[0])?)?;
-    let q4 = bjt_port(&mut l, parts.get(Section::VcaOutput, KLM307_DEVICES[1])?)?;
+    let q3_part = parts.get(Section::VcaOutput, KLM307_DEVICES[0])?;
+    let q4_part = parts.get(Section::VcaOutput, KLM307_DEVICES[1])?;
+    let q3 = bjt_port(&mut l, q3_part)?;
+    let q4 = bjt_port(&mut l, q4_part)?;
+    let card_of = |p: &Part| -> Result<&'static md::Bjt, String> {
+        let Kind::Q(name) = p.kind else {
+            return Err(format!("{} is not a transistor", p.refdes));
+        };
+        bjt_card(name)
+    };
+    let lp_q2_card = card_of(parts.get(Section::LowPass, "IC10.Q2")?)?;
+    let lp_q3_card = card_of(parts.get(Section::LowPass, "IC10.Q3")?)?;
+    let lp_q1_card = card_of(parts.get(Section::LowPass, "IC10.Q1")?)?;
+    let vca_q3_card = card_of(q3_part)?;
+    let vca_q4_card = card_of(q4_part)?;
+    let lp_fast_of = |card: &md::Bjt| {
+        if o.charges == Charges::Full {
+            FastBjt::new(card)
+        } else {
+            FastBjt::new(&md::Bjt {
+                cje: 0.0,
+                cjc: 0.0,
+                ..*card
+            })
+        }
+    };
     l.read(&[("signal_output", 1.0)]);
     Ok((
         l,
         Klm307Devices {
             lp,
             q: [q3, q4],
+            lp_q_fast: [lp_fast_of(lp_q2_card), lp_fast_of(lp_q3_card)],
+            lp_q1_dep: [
+                FastDepletion::new(lp_q1_card.cje, lp_q1_card.vje, lp_q1_card.mje),
+                FastDepletion::new(lp_q1_card.cjc, lp_q1_card.vjc, lp_q1_card.mjc),
+            ],
+            vca_q_fast: [FastBjt::new(vca_q3_card), FastBjt::new(vca_q4_card)],
             c: c_vca,
             hq: [0.0; 4],
             hq_prev: [0.0; 4],
@@ -4607,6 +4835,66 @@ mod tests {
         }
     }
 
+    /// Fast inline KLM-307 device evaluation matches `plugin_kit_circuit::dev::BjtP` across
+    /// forward, reverse (< -3 vt), below-fcp and above-fcp bias regions.
+    #[test]
+    fn fast_klm307_devices_match_kit_bjt() {
+        let p = Panel::default();
+        let mut m = Rev1::on(
+            NEW,
+            96_000.0,
+            None,
+            &p,
+            Controls::default(),
+            true,
+            0.0,
+            Options::DEFAULT,
+        )
+        .expect("model");
+        let k = m.klm307.as_mut().expect("klm307");
+        for bias in [
+            k.block.p1,
+            [0.62, -0.5, 0.55, 0.2, 0.58, 0.45, 0.53, 0.53, 0.53, 0.53],
+            [-0.2, -0.2, 0.1, -0.5, 0.3, -0.45, -0.2, -0.1, 0.2, -0.3],
+        ] {
+            let (mut yd, mut fd) = ([0.0; 10], [[0.0; 10]; 10]);
+            k.d.eval(&bias, &mut yd, &mut fd);
+            let mut yc = [0.0; 10];
+            let jac = k.d.eval_compact(&bias, &mut yc);
+            for i in 0..10 {
+                let rel = (yd[i] - yc[i]).abs() / yd[i].abs().max(1e-20);
+                assert!(rel < 1e-13, "y[{i}] at {bias:?}: {} vs {}", yd[i], yc[i]);
+            }
+            let pairs = [
+                (fd[0][0], jac.q2[0][0]),
+                (fd[0][1], jac.q2[0][1]),
+                (fd[1][0], jac.q2[1][0]),
+                (fd[1][1], jac.q2[1][1]),
+                (fd[2][2], jac.q3[0][0]),
+                (fd[2][3], jac.q3[0][1]),
+                (fd[3][2], jac.q3[1][0]),
+                (fd[3][3], jac.q3[1][1]),
+                (fd[4][4], jac.q1),
+                (fd[5][5], jac.d),
+                (fd[6][6], jac.v3[0][0]),
+                (fd[6][7], jac.v3[0][1]),
+                (fd[7][6], jac.v3[1][0]),
+                (fd[7][7], jac.v3[1][1]),
+                (fd[8][8], jac.v4[0][0]),
+                (fd[8][9], jac.v4[0][1]),
+                (fd[9][8], jac.v4[1][0]),
+                (fd[9][9], jac.v4[1][1]),
+            ];
+            for (idx, (a, b)) in pairs.into_iter().enumerate() {
+                let rel = (a - b).abs() / a.abs().max(1e-20);
+                assert!(
+                    rel < 1e-13,
+                    "jac[{idx}] at {bias:?}: {a:e} vs {b:e} ({rel:e})"
+                );
+            }
+        }
+    }
+
     /// The exact rank-1 Schur complement solve (`schur_solve_klm307`) matches dense 10x10 LU on
     /// `I - K F` to machine precision across panels and operating points.
     #[test]
@@ -4636,7 +4924,15 @@ mod tests {
             k.d.eval(&v, &mut yd, &mut fd);
             let mut yc = [0.0; 10];
             let jac = k.d.eval_compact(&v, &mut yc);
-            assert_eq!(yd, yc);
+            for i in 0..10 {
+                let rel = (yd[i] - yc[i]).abs() / yd[i].abs().max(1e-20);
+                assert!(
+                    rel < 1e-13,
+                    "y[{i}] mismatch: {} vs {} ({rel:e})",
+                    yd[i],
+                    yc[i]
+                );
+            }
             let mut jm = [[0.0; 10]; 10];
             for i in 0..10 {
                 for &(at, nb) in Klm307Devices::BLOCKS {
