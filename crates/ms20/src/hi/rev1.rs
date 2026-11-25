@@ -599,6 +599,55 @@ fn bjt_into<const P: usize>(
     dq[1] = [jac[6], jac[7]];
 }
 
+/// Block-diagonal `dy/dp` for the joined LP + KLM-307 VCA block (18 non-zero entries
+/// instead of a dense 10x10 matrix).
+#[derive(Debug, Clone, Copy)]
+struct Klm307Jac {
+    q2: [[f64; 2]; 2],
+    q3: [[f64; 2]; 2],
+    q1: f64,
+    d: f64,
+    v3: [[f64; 2]; 2],
+    v4: [[f64; 2]; 2],
+}
+
+#[inline]
+#[allow(clippy::too_many_arguments)]
+fn bjt_compact(
+    m: &BjtP,
+    c: f64,
+    hq: &[f64],
+    q: &mut [f64],
+    dq: &mut [[f64; 2]],
+    p0: f64,
+    p1: f64,
+    y0: &mut f64,
+    y1: &mut f64,
+    extra: [(f64, f64); 2],
+) -> [[f64; 2]; 2] {
+    let (mut out, mut jac) = ([0.0; 4], [0.0; 8]);
+    m.eval(&[p0, p1], &mut out, &mut jac);
+    out[2] += extra[0].0;
+    jac[4] += extra[0].1;
+    out[3] += extra[1].0;
+    jac[7] += extra[1].1;
+    let iqbe = c * out[2] - hq[0];
+    let iqbc = c * out[3] - hq[1];
+    *y0 = out[0] - iqbc;
+    *y1 = out[1] + iqbe + iqbc;
+    q[0] = out[2];
+    q[1] = out[3];
+    dq[0] = [jac[4], jac[5]];
+    dq[1] = [jac[6], jac[7]];
+    [
+        [jac[0] - c * jac[6], jac[1] - c * jac[7]],
+        [
+            jac[2] + c * (jac[4] + jac[6]),
+            jac[3] + c * (jac[5] + jac[7]),
+        ],
+    ]
+}
+
 impl Korg35Devices {
     /// [`Devices::eval`] on the first six controls of a block of `P` (a Korg35's alone, or the
     /// low-pass joined to the KLM-307's VCA, [`Klm307Devices`]): the same arithmetic at any `P`.
@@ -863,6 +912,100 @@ impl Klm307Devices {
             self.hq_prev[i] = c_vca * q - iq;
         }
         self.c = c_vca;
+    }
+
+    /// Evaluates the joined block's devices into `y` and returns its compact block-diagonal
+    /// Jacobian [`Klm307Jac`], avoiding a dense 10x10 scratch matrix.
+    #[inline]
+    fn eval_compact(&mut self, p: &[f64; 10], y: &mut [f64; 10]) -> Klm307Jac {
+        let c_lp = self.lp.c;
+        let extra = |k: usize, at: usize| -> [(f64, f64); 2] {
+            match (self.lp.charges, &self.lp.dep) {
+                (Charges::Table, Some(t)) => [t[0].qc(p[at]), t[1].qc(p[at + 1])],
+                (Charges::Linear, _) => std::array::from_fn(|j| {
+                    let (v0, q0, c0) = self.lp.at_rest[k][j];
+                    (q0 + c0 * (p[at + j] - v0), c0)
+                }),
+                _ => [(0.0, 0.0); 2],
+            }
+        };
+        let (e2, e3) = (extra(0, 0), extra(1, 2));
+        let (mut y0, mut y1, mut y2, mut y3) = (0.0, 0.0, 0.0, 0.0);
+        let q2 = bjt_compact(
+            &self.lp.q2,
+            c_lp,
+            &self.lp.hq[0..2],
+            &mut self.lp.q[0..2],
+            &mut self.lp.dq[0..2],
+            p[0],
+            p[1],
+            &mut y0,
+            &mut y1,
+            e2,
+        );
+        let q3 = bjt_compact(
+            &self.lp.q3,
+            c_lp,
+            &self.lp.hq[2..4],
+            &mut self.lp.q[2..4],
+            &mut self.lp.dq[2..4],
+            p[2],
+            p[3],
+            &mut y2,
+            &mut y3,
+            e3,
+        );
+        y[0] = y0;
+        y[1] = y1;
+        y[2] = y2;
+        y[3] = y3;
+        let (i1, g1, q1, cq1) = self.lp.q1.eval(p[4]);
+        y[4] = i1 + c_lp * q1 - self.lp.hq[4];
+        self.lp.q[4] = q1;
+        self.lp.dq[4] = [cq1, 0.0];
+        let (id, gd, qd, cqd) = self.lp.d.eval(p[5]);
+        self.lp.id_now = id;
+        y[5] = id + c_lp * qd - self.lp.hq[5];
+        self.lp.q[5] = qd;
+        self.lp.dq[5] = [cqd, 0.0];
+        let c_v = self.c;
+        let (mut y6, mut y7, mut y8, mut y9) = (0.0, 0.0, 0.0, 0.0);
+        let v3 = bjt_compact(
+            &self.q[0],
+            c_v,
+            &self.hq[0..2],
+            &mut self.qv[0..2],
+            &mut self.dq[0..2],
+            p[6],
+            p[7],
+            &mut y6,
+            &mut y7,
+            [(0.0, 0.0); 2],
+        );
+        let v4 = bjt_compact(
+            &self.q[1],
+            c_v,
+            &self.hq[2..4],
+            &mut self.qv[2..4],
+            &mut self.dq[2..4],
+            p[8],
+            p[9],
+            &mut y8,
+            &mut y9,
+            [(0.0, 0.0); 2],
+        );
+        y[6] = y6;
+        y[7] = y7;
+        y[8] = y8;
+        y[9] = y9;
+        Klm307Jac {
+            q2,
+            q3,
+            q1: g1 + c_lp * cq1,
+            d: gd + c_lp * cqd,
+            v3,
+            v4,
+        }
     }
 
     /// Each control's charge's companion factor (the low-pass's six, the VCA's four), for the
@@ -1523,6 +1666,128 @@ fn back<const P: usize>(lu: &[[f64; P]; P], piv: &[usize; P], b: &mut [f64; P]) 
         }
         b[i] = s / lu[i][i];
     }
+}
+
+/// LU factorisation with partial pivoting storing the reciprocal pivot `1 / U[k][k]` on the
+/// diagonal so [`back_inv`] performs no divisions.
+#[inline]
+fn factor_inv<const N: usize>(a: &mut [[f64; N]; N], piv: &mut [usize; N]) {
+    for (i, v) in piv.iter_mut().enumerate() {
+        *v = i;
+    }
+    for k in 0..N {
+        let mut p = k;
+        let mut best = a[k][k].abs();
+        for i in k + 1..N {
+            let v = a[i][k].abs();
+            if v > best {
+                best = v;
+                p = i;
+            }
+        }
+        if p != k {
+            a.swap(k, p);
+            piv.swap(k, p);
+        }
+        let inv = 1.0 / a[k][k];
+        a[k][k] = inv;
+        for i in k + 1..N {
+            let m = a[i][k] * inv;
+            a[i][k] = m;
+            for j in k + 1..N {
+                a[i][j] -= m * a[k][j];
+            }
+        }
+    }
+}
+
+/// Solves `A x = b` in place using [`factor_inv`]'s reciprocal-pivot LU (zero divisions).
+#[inline]
+fn back_inv<const N: usize>(lu: &[[f64; N]; N], piv: &[usize; N], b: &mut [f64; N]) {
+    let mut x = [0.0; N];
+    for i in 0..N {
+        let mut s = b[piv[i]];
+        for j in 0..i {
+            s -= lu[i][j] * x[j];
+        }
+        x[i] = s;
+    }
+    for i in (0..N).rev() {
+        let mut s = x[i];
+        for j in i + 1..N {
+            s -= lu[i][j] * x[j];
+        }
+        x[i] = s * lu[i][i];
+    }
+    *b = x;
+}
+
+/// Solves `(I - K F) x = r` in place for the joined LP + KLM-307 VCA block via its exact
+/// rank-1 Schur complement: the VCA couples into LP only through `K[0..6][6]` (`Q3.ic`) and
+/// LP couples into the VCA only through `K[7][0..6]` (`Q3.vbc`), reducing the 10x10 solve to
+/// one 4x4 VCA solve and one 6x6 LP solve.
+#[inline]
+fn schur_solve_klm307(k: &[[f64; 10]; 10], jac: &Klm307Jac, r: &mut [f64; 10]) {
+    // 1. 4x4 VCA block: J_vv = I_4 - K[6..10, 6..10] * F_vv.
+    let v3 = jac.v3;
+    let v4 = jac.v4;
+    let mut jv = [[0.0; 4]; 4];
+    for i in 0..4 {
+        let row = &k[6 + i];
+        jv[i][0] = -(row[6] * v3[0][0] + row[7] * v3[1][0]);
+        jv[i][1] = -(row[6] * v3[0][1] + row[7] * v3[1][1]);
+        jv[i][2] = -(row[8] * v4[0][0] + row[9] * v4[1][0]);
+        jv[i][3] = -(row[8] * v4[0][1] + row[9] * v4[1][1]);
+        jv[i][i] += 1.0;
+    }
+    let mut piv_v = [0; 4];
+    factor_inv(&mut jv, &mut piv_v);
+    let mut z_v = [r[6], r[7], r[8], r[9]];
+    let mut q_v = [0.0, 1.0, 0.0, 0.0];
+    back_inv(&jv, &piv_v, &mut z_v);
+    back_inv(&jv, &piv_v, &mut q_v);
+
+    // 2. Rank-1 coupling scalars and single LP-to-VCA row v^T = -K[7, 0..6] * F_ll.
+    let alpha = v3[0][0] * q_v[0] + v3[0][1] * q_v[1];
+    let beta = v3[0][0] * z_v[0] + v3[0][1] * z_v[1];
+    let k7 = &k[7];
+    let v = [
+        -(k7[0] * jac.q2[0][0] + k7[1] * jac.q2[1][0]),
+        -(k7[0] * jac.q2[0][1] + k7[1] * jac.q2[1][1]),
+        -(k7[2] * jac.q3[0][0] + k7[3] * jac.q3[1][0]),
+        -(k7[2] * jac.q3[0][1] + k7[3] * jac.q3[1][1]),
+        -(k7[4] * jac.q1),
+        -(k7[5] * jac.d),
+    ];
+
+    // 3. 6x6 Schur complement S = J_ll + alpha * K[0..6, 6] * v^T, rhs = r_l + beta * K[0..6, 6].
+    let mut s = [[0.0; 6]; 6];
+    let mut rl = [0.0; 6];
+    for i in 0..6 {
+        let row = &k[i];
+        let k6 = row[6];
+        let ak = alpha * k6;
+        s[i][0] = -(row[0] * jac.q2[0][0] + row[1] * jac.q2[1][0]) + ak * v[0];
+        s[i][1] = -(row[0] * jac.q2[0][1] + row[1] * jac.q2[1][1]) + ak * v[1];
+        s[i][2] = -(row[2] * jac.q3[0][0] + row[3] * jac.q3[1][0]) + ak * v[2];
+        s[i][3] = -(row[2] * jac.q3[0][1] + row[3] * jac.q3[1][1]) + ak * v[3];
+        s[i][4] = -(row[4] * jac.q1) + ak * v[4];
+        s[i][5] = -(row[5] * jac.d) + ak * v[5];
+        s[i][i] += 1.0;
+        rl[i] = r[i] + beta * k6;
+    }
+    let mut piv_l = [0; 6];
+    factor_inv(&mut s, &mut piv_l);
+    back_inv(&s, &piv_l, &mut rl);
+
+    // 4. Recover dx_v = z_v - (v^T dx_l) * q_v.
+    let coupling =
+        v[0] * rl[0] + v[1] * rl[1] + v[2] * rl[2] + v[3] * rl[3] + v[4] * rl[4] + v[5] * rl[5];
+    r[0..6].copy_from_slice(&rl);
+    r[6] = z_v[0] - coupling * q_v[0];
+    r[7] = z_v[1] - coupling * q_v[1];
+    r[8] = z_v[2] - coupling * q_v[2];
+    r[9] = z_v[3] - coupling * q_v[3];
 }
 
 // --- Building the blocks from the transcription --------------------------------------------
@@ -2484,13 +2749,14 @@ impl Klm307Stage {
         };
         d.guess(&mut p);
 
-        // 3. Newton loop (block-sparse residual; dense 10x10 solve unchanged in this step).
-        let (mut y, mut f) = ([0.0; 10], [[0.0; 10]; 10]);
+        // 3. Newton loop: compact device Jacobian + block-sparse residual + exact rank-1 Schur
+        // solve (4x4 VCA + 6x6 LP with reciprocal-pivot LU).
+        let mut y = [0.0; 10];
         let mut it = 0;
         let mut retried = false;
         let use_chord = b.chord > 0.0;
         loop {
-            d.eval(&p, &mut y, &mut f);
+            let jac = d.eval_compact(&p, &mut y);
             it += 1;
             let mut r = [0.0; 10];
             for i in 0..6 {
@@ -2524,15 +2790,18 @@ impl Klm307Stage {
                 if !(b.have_lu && moved < b.chord) {
                     let mut jm = [[0.0; 10]; 10];
                     for i in 0..10 {
-                        for &(at, nb) in Klm307Devices::BLOCKS {
-                            for j in at..at + nb {
-                                let mut s = if i == j { 1.0 } else { 0.0 };
-                                for l in at..at + nb {
-                                    s -= b.k[i][l] * f[l][j];
-                                }
-                                jm[i][j] = s;
-                            }
-                        }
+                        let row = &b.k[i];
+                        jm[i][0] = -(row[0] * jac.q2[0][0] + row[1] * jac.q2[1][0]);
+                        jm[i][1] = -(row[0] * jac.q2[0][1] + row[1] * jac.q2[1][1]);
+                        jm[i][2] = -(row[2] * jac.q3[0][0] + row[3] * jac.q3[1][0]);
+                        jm[i][3] = -(row[2] * jac.q3[0][1] + row[3] * jac.q3[1][1]);
+                        jm[i][4] = -(row[4] * jac.q1);
+                        jm[i][5] = -(row[5] * jac.d);
+                        jm[i][6] = -(row[6] * jac.v3[0][0] + row[7] * jac.v3[1][0]);
+                        jm[i][7] = -(row[6] * jac.v3[0][1] + row[7] * jac.v3[1][1]);
+                        jm[i][8] = -(row[8] * jac.v4[0][0] + row[9] * jac.v4[1][0]);
+                        jm[i][9] = -(row[8] * jac.v4[0][1] + row[9] * jac.v4[1][1]);
+                        jm[i][i] += 1.0;
                     }
                     factor(&mut jm, &mut b.piv);
                     b.lu = jm;
@@ -2541,21 +2810,7 @@ impl Klm307Stage {
                 }
                 back(&b.lu, &b.piv, &mut r);
             } else {
-                let mut jm = [[0.0; 10]; 10];
-                for i in 0..10 {
-                    for &(at, nb) in Klm307Devices::BLOCKS {
-                        for j in at..at + nb {
-                            let mut s = if i == j { 1.0 } else { 0.0 };
-                            for l in at..at + nb {
-                                s -= b.k[i][l] * f[l][j];
-                            }
-                            jm[i][j] = s;
-                        }
-                    }
-                }
-                let mut piv = [0; 10];
-                factor(&mut jm, &mut piv);
-                back(&jm, &piv, &mut r);
+                schur_solve_klm307(&b.k, &jac, &mut r);
             }
 
             let big = r.iter().fold(0.0f64, |m, v| m.max(v.abs()));
@@ -2581,15 +2836,16 @@ impl Klm307Stage {
                 if big > b.tol || !big.is_finite() {
                     n.capped += 1;
                 }
-                for &(at, nb) in Klm307Devices::BLOCKS {
-                    for i in at..at + nb {
-                        let mut s = 0.0;
-                        for j in at..at + nb {
-                            s += f[i][j] * r[j];
-                        }
-                        y[i] -= s;
-                    }
-                }
+                y[0] -= jac.q2[0][0] * r[0] + jac.q2[0][1] * r[1];
+                y[1] -= jac.q2[1][0] * r[0] + jac.q2[1][1] * r[1];
+                y[2] -= jac.q3[0][0] * r[2] + jac.q3[0][1] * r[3];
+                y[3] -= jac.q3[1][0] * r[2] + jac.q3[1][1] * r[3];
+                y[4] -= jac.q1 * r[4];
+                y[5] -= jac.d * r[5];
+                y[6] -= jac.v3[0][0] * r[6] + jac.v3[0][1] * r[7];
+                y[7] -= jac.v3[1][0] * r[6] + jac.v3[1][1] * r[7];
+                y[8] -= jac.v4[0][0] * r[8] + jac.v4[0][1] * r[9];
+                y[9] -= jac.v4[1][0] * r[8] + jac.v4[1][1] * r[9];
                 d.commit(&r);
                 break;
             }
@@ -4348,6 +4604,69 @@ mod tests {
             assert!(m.klm307.is_some());
             let y = m.step(0.1);
             assert!(y.iter().all(|v| v.is_finite()), "{y:?}");
+        }
+    }
+
+    /// The exact rank-1 Schur complement solve (`schur_solve_klm307`) matches dense 10x10 LU on
+    /// `I - K F` to machine precision across panels and operating points.
+    #[test]
+    fn schur_solve_matches_dense_10x10() {
+        for (hp, lp, eg2) in [
+            ((0.5, 0.0), (0.5, 0.0), 5.0),
+            ((0.0, 0.0), (0.7, 0.7), 5.0),
+            ((1.0, 1.0), (1.0, 1.0), 1.0),
+            ((0.0, 0.0), (0.2, 1.0), 0.0),
+        ] {
+            let mut p = Panel::default();
+            (p.high_pass.cutoff, p.high_pass.peak) = hp;
+            (p.low_pass.cutoff, p.low_pass.peak) = lp;
+            p.volume = 1.0;
+            let ctrl = Controls {
+                eg2_vca: eg2,
+                ..Controls::default()
+            };
+            let mut m = Rev1::on(NEW, 96_000.0, None, &p, ctrl, true, 0.0, Options::DEFAULT)
+                .expect("model");
+            let k = m.klm307.as_mut().expect("klm307");
+            let mut v = k.block.p1;
+            for (i, x) in v.iter_mut().enumerate() {
+                *x += 0.015 * if i % 2 == 0 { 1.0 } else { -1.0 };
+            }
+            let (mut yd, mut fd) = ([0.0; 10], [[0.0; 10]; 10]);
+            k.d.eval(&v, &mut yd, &mut fd);
+            let mut yc = [0.0; 10];
+            let jac = k.d.eval_compact(&v, &mut yc);
+            assert_eq!(yd, yc);
+            let mut jm = [[0.0; 10]; 10];
+            for i in 0..10 {
+                for &(at, nb) in Klm307Devices::BLOCKS {
+                    for j in at..at + nb {
+                        let mut s = if i == j { 1.0 } else { 0.0 };
+                        for l in at..at + nb {
+                            s -= k.block.k[i][l] * fd[l][j];
+                        }
+                        jm[i][j] = s;
+                    }
+                }
+            }
+            let rhs: [f64; 10] = std::array::from_fn(|i| 0.01 * (i as f64 - 4.5));
+            let mut x_dense = rhs;
+            solve_dense(&mut jm, &mut x_dense);
+            let mut x_schur = rhs;
+            schur_solve_klm307(&k.block.k, &jac, &mut x_schur);
+            let scale = x_dense
+                .iter()
+                .fold(0.0f64, |m, x| m.max(x.abs()))
+                .max(1e-12);
+            let err = x_dense
+                .iter()
+                .zip(x_schur)
+                .map(|(a, b)| (a - b).abs())
+                .fold(0.0f64, f64::max);
+            assert!(
+                err < 1e-12 * scale,
+                "Schur vs dense mismatch: {err:e} (scale {scale:e})"
+            );
         }
     }
 
