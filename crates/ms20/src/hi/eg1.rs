@@ -58,7 +58,7 @@ const TRANSFER_STEP: f64 = 1e-3;
 /// [`DRIVE_SPAN_MAX`].
 const DRIVE_SPAN: f64 = 5e-4;
 const DRIVE_ERROR: f64 = 1e-7;
-const DRIVE_SPAN_MAX: f64 = 0.05;
+const DRIVE_SPAN_MAX: f64 = 5e-3;
 /// Heun's rule replaces fourth-order Runge-Kutta for env where a step is under this share of
 /// env's local time constant: its local error, a sixth of the share cubed, stays under 5e-9 of
 /// the swing a step.

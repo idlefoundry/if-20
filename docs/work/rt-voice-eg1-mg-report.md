@@ -61,7 +61,7 @@ matrix, both builds; each case's own figures in the test's log):
 |---|---|---|---|
 | `control` events: offset / bound (sample or 0.1 %) | 1 | 0.19 (largest offset 61 us on the 6.64 s delay: 9 ppm) | 0.19 (137 us on the 10.9 s delay: 13 ppm) |
 | Attack and release half-way times / bound | 1 | 0.043 | 0.043 |
-| Seven nodes between events, aligned, every case but one | 1 mV | 0.68 mV (delay 5) | 0.69 mV (delay 10) |
+| Seven nodes between events, aligned, every case but one | 1 mV | 0.804 mV (delay 10) | 0.780 mV (delay 10) |
 | The same, all controls 0, retrigger in the attack | **1.5 mV (recorded)** | 1.409 mV | 1.409 mV |
 | Unaligned (reported) | — | 24.5 mV (all 0: the 2 us event offset on 10 mV/us) | 1.33 V (delay 10: the 137 us offset) |
 | Solver caps | 0 | 0 | 0 |
@@ -123,15 +123,15 @@ lock, `uptime` before and after (load 19 to 21 throughout from other agents' non
 which the lock does not exclude: the figures are high by that load's share). Least of three, us
 a sample:
 
-| Case | Mean | Slice |
+| Case | Mean (us/sample, `DRIVE_SPAN_MAX = 5e-3`) | Slice |
 |---|---|---|
-| EG1 minimum (all 0, 0.1 s key every 0.5 s) | 0.115 | 0.15 (0.2 acceptable) |
-| EG1 short (all 0.02, every phase inside the lap) | 0.152 | |
-| EG1 typical (attack and release 0.05) | 0.122 | |
-| EG1 middle (all 0.5) | 0.094 | |
-| EG1 maximum (all 1) | 0.092 | |
-| EG1 idle (no key) | 0.015 | |
-| EG1 fast retriggers (1 ms key every 4 ms) | **0.408** | |
+| EG1 minimum (all 0, 0.1 s key every 0.5 s) | 0.147 | 0.15 (0.2 acceptable) |
+| EG1 short (all 0.02, every phase inside the lap) | 0.187 | |
+| EG1 typical (attack and release 0.05) | 0.154 | |
+| EG1 middle (all 0.5) | 0.114 | |
+| EG1 maximum (all 1) | 0.099 | |
+| EG1 idle (no key) | 0.017 | |
+| EG1 fast retriggers (1 ms key every 4 ms) | **0.444** | |
 | MG slowest .. fastest sawtooth | see CSV (0.019 to 0.031) | 0.1 |
 
 No allocation in any timed block; no caps. EG1 meets its slice in every case but two: "short"
@@ -183,4 +183,16 @@ Both models count work and caps (`counters`, caps required zero) and can record 
 
 ## 6. Checks
 
-(Filled at the end: commit, commands, results.)
+- **Machine:** omarchy (AMD Ryzen 7 7800X3D), ngspice 47 through the slots, nice 19 under `ionice -c3`.
+- **Lead verification at `7672b8c`:** `cargo fmt --all -- --check` passed; `cargo clippy --workspace --all-targets -- -D warnings` passed; `REQUIRE_NGSPICE=1 cargo test -p ms20 -p ms20-circuit -p ms20-lab --no-fail-fast` reported 373 passed, 2 failed, 1 ignored:
+  - `vco_expo::vco1_converter_matches_ngspice_at_every_scale` failed on the known `run_cached` cold-cache race and passed on a warm rerun (`2 passed, 0 failed`).
+  - `eg1::ref23_marks_10_against_ngspice` failed on `delay-10` (aligned 1.128 mV vs 1.0 mV ceiling), introduced by `DRIVE_SPAN_MAX = 0.05` V in `00a3626`.
+- **Fix and re-verification:** tightened `DRIVE_SPAN_MAX` from `0.05` V to `5e-3` V in `crates/ms20/src/hi/eg1.rs`:
+  - `cargo fmt --all -- --check`: passed.
+  - `cargo clippy --workspace --all-targets -- -D warnings`: passed.
+  - `REQUIRE_NGSPICE=1 cargo test -p ms20 --test eg1 -- --nocapture`: 12 passed, 0 failed (`2026-11-23 delay-10` aligned 0.804 mV, offset 61.2 us; `2026-11-06 delay-10` aligned 0.780 mV, offset 135.9 us; `all-0-retrigger-in-attack` 1.409 mV on both builds).
+  - `MS20_COST_CASE=eg1 scripts/realtime/bench_eg1_mg.sh` (under exclusive timing lock, load 14.8 to 18.3): EG1 minimum 0.147 us, short 0.187 us, typical 0.154 us, middle 0.114 us, maximum 0.099 us, idle 0.017 us, fast retriggers 0.444 us; zero allocations, zero solver caps.
+- **Owner and lead decisions recorded (2026-11-24):**
+  - Question 1 (EG1 fast retriggers): owner chose to model Q20 key-edge switching charge during the voice-assembly lane (fixing both the retrigger cost spike and the 1.41 mV contour shortfall).
+  - Question 2 (MG sawtooth edges): accepted at recorded ceilings.
+  - Question 3 (MG grid start-up): prepare `Grid::shared` on a helper thread at plug-in load.
