@@ -9,6 +9,7 @@ use clap_sys::events::{
     clap_output_events, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_NOTE_OFF, CLAP_EVENT_NOTE_ON,
     CLAP_EVENT_PARAM_VALUE,
 };
+use clap_sys::ext::gui::{clap_plugin_gui, CLAP_EXT_GUI, CLAP_WINDOW_API_X11};
 use clap_sys::ext::params::{clap_param_info, clap_plugin_params, CLAP_EXT_PARAMS};
 use clap_sys::factory::plugin_factory::{clap_plugin_factory, CLAP_PLUGIN_FACTORY_ID};
 use clap_sys::host::clap_host;
@@ -171,6 +172,24 @@ fn main() {
             }
         }
         let lp_cutoff_id = lp_cutoff_id.expect("LPF Cutoff param");
+
+        // Verify CLAP_EXT_GUI is advertised (without creating/showing a window on screen).
+        let gui_ext = (plugin.get_extension.unwrap())(plugin_ptr, CLAP_EXT_GUI.as_ptr())
+            as *const clap_plugin_gui;
+        assert!(!gui_ext.is_null(), "missing CLAP_EXT_GUI extension");
+        let gext = &*gui_ext;
+        assert!(
+            (gext.is_api_supported.unwrap())(plugin_ptr, CLAP_WINDOW_API_X11.as_ptr(), false),
+            "X11 embedded GUI API not supported"
+        );
+        let mut gw = 0u32;
+        let mut gh = 0u32;
+        assert!(
+            (gext.get_size.unwrap())(plugin_ptr, &mut gw, &mut gh),
+            "gui.get_size failed"
+        );
+        println!("CLAP_EXT_GUI: X11 embedded supported, size={gw}x{gh}");
+        assert_eq!((gw, gh), (1120, 560));
 
         let t_act = Instant::now();
         assert!(

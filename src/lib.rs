@@ -2,6 +2,9 @@
 //! (`Calibration::REFERENCE_2026_11_23`, Korg35 filters + KLM-307 VCA) with plain host
 //! parameters (no custom editor) and off-audio-thread table preparation and filter updates.
 
+mod editor;
+
+use editor::{If20Editor, UiTelemetry};
 use ms20::calibration::Calibration;
 use ms20::hi::eg2_events::PreparedHold;
 use ms20::hi::rev1::{Controls, Path as Rev1Path};
@@ -516,6 +519,7 @@ impl Drop for Worker {
 
 pub struct If20Test {
     params: Arc<If20Params>,
+    telemetry: Arc<UiTelemetry>,
     tapers: TaperTable,
     sample_rate: f64,
     voice: Option<Box<Voice>>,
@@ -536,6 +540,7 @@ impl Default for If20Test {
         let worker = Worker::spawn();
         Self {
             params,
+            telemetry: Arc::new(UiTelemetry::default()),
             tapers,
             sample_rate: 48_000.0,
             voice: None,
@@ -700,6 +705,13 @@ impl Plugin for If20Test {
         self.params.clone()
     }
 
+    fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Box<dyn Editor>> {
+        Some(Box::new(If20Editor::new(
+            Arc::clone(&self.params),
+            Arc::clone(&self.telemetry),
+        )))
+    }
+
     fn initialize(
         &mut self,
         _audio_io_layout: &AudioIOLayout,
@@ -765,6 +777,7 @@ impl Plugin for If20Test {
             }
         }
 
+        let mut block_peak = 0.0f32;
         let mut next_event = context.next_event();
         for (sample_id, channel_samples) in buffer.iter_samples().enumerate() {
             while let Some(event) = next_event {
@@ -802,10 +815,12 @@ impl Plugin for If20Test {
                 0.0
             };
 
+            block_peak = block_peak.max(out.abs());
             for sample in channel_samples {
                 *sample = out;
             }
         }
+        self.telemetry.update(block_peak, self.held_len > 0);
 
         ProcessStatus::KeepAlive
     }
