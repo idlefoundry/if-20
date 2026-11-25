@@ -2330,6 +2330,13 @@ pub struct Klm307Stage {
     n_lp: usize,
     /// The last step's inputs.
     pub u: [f64; 5],
+    /// Control-constant input sums `M[:,0]*1 + M[:,2]*fc_lp + M[:,4]*eg2_vca`, refreshed on
+    /// control, panel and rate changes so the per-sample step multiplies only `hp_out` and `fneg`.
+    bp_ctrl: [f64; 10],
+    gam_ctrl: [f64; 12],
+    bo_ctrl: [f64; 3],
+    ctrl_fc: f64,
+    ctrl_eg2: f64,
 }
 
 impl Klm307Stage {
@@ -2338,6 +2345,330 @@ impl Klm307Stage {
         (0..self.lin.caps.len())
             .map(|i| if i < self.n_lp { self.d.lp.c } else { self.d.c })
             .collect()
+    }
+
+    /// Verifies the topological zero blocks of the joined LP + KLM-307 VCA linear network
+    /// (the three disconnected linear subgraphs once Q3 and Q4 are extracted as ports).
+    fn check_sparsity(b: &Klm307Block) {
+        for i in [0, 2, 3, 5, 7] {
+            for j in 8..12 {
+                assert!(b.ap[i][j] == 0.0, "ap[{i}][{j}] = {}", b.ap[i][j]);
+            }
+        }
+        for i in [1, 4, 8] {
+            for j in 0..12 {
+                assert!(b.ap[i][j] == 0.0, "ap[{i}][{j}] = {}", b.ap[i][j]);
+            }
+        }
+        for i in [6, 9] {
+            for j in 0..8 {
+                assert!(b.ap[i][j] == 0.0, "ap[{i}][{j}] = {}", b.ap[i][j]);
+            }
+        }
+        for i in 0..10 {
+            if i != 1 {
+                assert!(b.bp[i][1] == 0.0, "bp[{i}][1] = {}", b.bp[i][1]);
+            }
+        }
+        for i in [6, 8, 9] {
+            assert!(b.bp[i][3] == 0.0, "bp[{i}][3] = {}", b.bp[i][3]);
+        }
+        for i in 0..6 {
+            for j in 7..10 {
+                assert!(b.k[i][j] == 0.0, "k[{i}][{j}] = {}", b.k[i][j]);
+            }
+        }
+        for i in [6, 9] {
+            for j in 0..6 {
+                assert!(b.k[i][j] == 0.0, "k[{i}][{j}] = {}", b.k[i][j]);
+            }
+        }
+        assert!(b.k[7][8] == 0.0, "k[7][8] = {}", b.k[7][8]);
+        for j in 0..7 {
+            assert!(b.k[8][j] == 0.0, "k[8][{j}] = {}", b.k[8][j]);
+        }
+        for i in 0..8 {
+            for j in 8..12 {
+                assert!(b.phi[i][j] == 0.0, "phi[{i}][{j}] = {}", b.phi[i][j]);
+            }
+            assert!(b.gam[i][1] == 0.0, "gam[{i}][1] = {}", b.gam[i][1]);
+            for j in 7..10 {
+                assert!(b.psi[i][j] == 0.0, "psi[{i}][{j}] = {}", b.psi[i][j]);
+            }
+        }
+        for i in 8..12 {
+            for j in 0..8 {
+                assert!(b.phi[i][j] == 0.0, "phi[{i}][{j}] = {}", b.phi[i][j]);
+            }
+            assert!(b.gam[i][1] == 0.0, "gam[{i}][1] = {}", b.gam[i][1]);
+            assert!(b.gam[i][3] == 0.0, "gam[{i}][3] = {}", b.gam[i][3]);
+            for j in 0..6 {
+                assert!(b.psi[i][j] == 0.0, "psi[{i}][{j}] = {}", b.psi[i][j]);
+            }
+            assert!(b.psi[i][9] == 0.0, "psi[{i}][9] = {}", b.psi[i][9]);
+        }
+        for i in 0..2 {
+            for j in 8..12 {
+                assert!(b.ao[i][j] == 0.0, "ao[{i}][{j}] = {}", b.ao[i][j]);
+            }
+            assert!(b.bo[i][1] == 0.0, "bo[{i}][1] = {}", b.bo[i][1]);
+            for j in 7..10 {
+                assert!(b.ko[i][j] == 0.0, "ko[{i}][{j}] = {}", b.ko[i][j]);
+            }
+        }
+        for j in 0..8 {
+            assert!(b.ao[2][j] == 0.0, "ao[2][{j}] = {}", b.ao[2][j]);
+        }
+        assert!(b.bo[2][1] == 0.0 && b.bo[2][3] == 0.0);
+        for j in 0..6 {
+            assert!(b.ko[2][j] == 0.0, "ko[2][{j}] = {}", b.ko[2][j]);
+        }
+        assert!(b.ko[2][9] == 0.0, "ko[2][9] = {}", b.ko[2][9]);
+    }
+
+    /// Recomputes the hoisted control-constant input sums for `(fc_lp, eg2_vca)`.
+    fn set_ctrl(&mut self, fc_lp: f64, eg2_vca: f64) {
+        self.ctrl_fc = fc_lp;
+        self.ctrl_eg2 = eg2_vca;
+        let b = &self.block;
+        for i in 0..10 {
+            self.bp_ctrl[i] = b.bp[i][0] + b.bp[i][2] * fc_lp + b.bp[i][4] * eg2_vca;
+        }
+        for i in 0..12 {
+            self.gam_ctrl[i] = b.gam[i][0] + b.gam[i][2] * fc_lp + b.gam[i][4] * eg2_vca;
+        }
+        for i in 0..3 {
+            self.bo_ctrl[i] = b.bo[i][0] + b.bo[i][2] * fc_lp + b.bo[i][4] * eg2_vca;
+        }
+    }
+
+    /// Specialised step for the joined LP + KLM-307 VCA block exploiting its exact linear
+    /// block-sparsity and hoisted control-constant terms.
+    #[inline]
+    fn step(&mut self, hp_out: f64, fneg: f64, n: &mut Counters) -> [f64; 3] {
+        let b = &mut self.block;
+        let d = &mut self.d;
+
+        // 1. Block-sparse p0 = ap * h + bp * u (with u[0], u[2], u[4] hoisted into bp_ctrl).
+        let mut p0 = self.bp_ctrl;
+        p0[1] += b.bp[1][1] * hp_out;
+        for i in [0, 2, 3, 5, 7] {
+            let mut s = b.bp[i][3] * fneg;
+            for j in 0..8 {
+                s += b.ap[i][j] * b.h[j];
+            }
+            p0[i] += s;
+        }
+        p0[1] += b.bp[1][3] * fneg;
+        p0[4] += b.bp[4][3] * fneg;
+        for i in [6, 9] {
+            let mut s = 0.0;
+            for j in 8..12 {
+                s += b.ap[i][j] * b.h[j];
+            }
+            p0[i] += s;
+        }
+
+        // 2. First guess.
+        let period = b.period_guess();
+        let taken = match (b.guess, period) {
+            (3, None) => 1,
+            (g, _) => g as usize,
+        };
+        n.guesses[taken] += 1;
+        let mut p: [f64; 10] = match (b.guess, period) {
+            (0, _) => b.p1,
+            (1, _) => std::array::from_fn(|i| 2.0 * b.p1[i] - b.p2[i]),
+            (3, Some(q)) => q,
+            _ => std::array::from_fn(|i| 3.0 * (b.p1[i] - b.p2[i]) + b.p3[i]),
+        };
+        d.guess(&mut p);
+
+        // 3. Newton loop (block-sparse residual; dense 10x10 solve unchanged in this step).
+        let (mut y, mut f) = ([0.0; 10], [[0.0; 10]; 10]);
+        let mut it = 0;
+        let mut retried = false;
+        let use_chord = b.chord > 0.0;
+        loop {
+            d.eval(&p, &mut y, &mut f);
+            it += 1;
+            let mut r = [0.0; 10];
+            for i in 0..6 {
+                let mut s = p[i] - p0[i];
+                for l in 0..7 {
+                    s -= b.k[i][l] * y[l];
+                }
+                r[i] = s;
+            }
+            {
+                let mut s6 = p[6] - p0[6];
+                let mut s9 = p[9] - p0[9];
+                for l in 6..10 {
+                    s6 -= b.k[6][l] * y[l];
+                    s9 -= b.k[9][l] * y[l];
+                }
+                r[6] = s6;
+                r[9] = s9;
+            }
+            {
+                let mut s7 = p[7] - p0[7] - b.k[7][9] * y[9];
+                for l in 0..8 {
+                    s7 -= b.k[7][l] * y[l];
+                }
+                r[7] = s7;
+                r[8] = p[8] - p0[8] - b.k[8][7] * y[7] - b.k[8][8] * y[8] - b.k[8][9] * y[9];
+            }
+
+            if use_chord {
+                let moved = (0..10).fold(0.0f64, |m, i| m.max((p[i] - b.p_lu[i]).abs()));
+                if !(b.have_lu && moved < b.chord) {
+                    let mut jm = [[0.0; 10]; 10];
+                    for i in 0..10 {
+                        for &(at, nb) in Klm307Devices::BLOCKS {
+                            for j in at..at + nb {
+                                let mut s = if i == j { 1.0 } else { 0.0 };
+                                for l in at..at + nb {
+                                    s -= b.k[i][l] * f[l][j];
+                                }
+                                jm[i][j] = s;
+                            }
+                        }
+                    }
+                    factor(&mut jm, &mut b.piv);
+                    b.lu = jm;
+                    b.p_lu = p;
+                    b.have_lu = true;
+                }
+                back(&b.lu, &b.piv, &mut r);
+            } else {
+                let mut jm = [[0.0; 10]; 10];
+                for i in 0..10 {
+                    for &(at, nb) in Klm307Devices::BLOCKS {
+                        for j in at..at + nb {
+                            let mut s = if i == j { 1.0 } else { 0.0 };
+                            for l in at..at + nb {
+                                s -= b.k[i][l] * f[l][j];
+                            }
+                            jm[i][j] = s;
+                        }
+                    }
+                }
+                let mut piv = [0; 10];
+                factor(&mut jm, &mut piv);
+                back(&jm, &piv, &mut r);
+            }
+
+            let big = r.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+            if big > b.limit {
+                let s = b.limit / big;
+                r.iter_mut().for_each(|v| *v *= s);
+            }
+            let before = p;
+            for i in 0..10 {
+                p[i] -= r[i];
+            }
+            let limited = d.limit(&before, &mut p);
+            if limited && it < CAP {
+                continue;
+            }
+            if it == RETRY && big > b.tol && !retried && b.guess != 0 {
+                p = b.p1;
+                retried = true;
+                n.retries += 1;
+                continue;
+            }
+            if big <= b.tol || it >= CAP || !big.is_finite() {
+                if big > b.tol || !big.is_finite() {
+                    n.capped += 1;
+                }
+                for &(at, nb) in Klm307Devices::BLOCKS {
+                    for i in at..at + nb {
+                        let mut s = 0.0;
+                        for j in at..at + nb {
+                            s += f[i][j] * r[j];
+                        }
+                        y[i] -= s;
+                    }
+                }
+                d.commit(&r);
+                break;
+            }
+        }
+        n.steps += 1;
+        n.iterations += it as u64;
+        n.most = n.most.max(it);
+
+        // 4. Block-sparse outputs o = ao * h + bo * u + ko * y.
+        let mut o = self.bo_ctrl;
+        for i in 0..2 {
+            let mut s = b.bo[i][3] * fneg;
+            for j in 0..8 {
+                s += b.ao[i][j] * b.h[j];
+            }
+            for j in 0..7 {
+                s += b.ko[i][j] * y[j];
+            }
+            o[i] += s;
+        }
+        {
+            let mut s = 0.0;
+            for j in 8..12 {
+                s += b.ao[2][j] * b.h[j];
+            }
+            s += b.ko[2][6] * y[6] + b.ko[2][7] * y[7] + b.ko[2][8] * y[8];
+            o[2] += s;
+        }
+
+        // 5. Block-sparse state update h = phi * h + gam * u + psi * y.
+        let mut h = self.gam_ctrl;
+        for i in 0..8 {
+            let mut s = b.gam[i][3] * fneg;
+            for j in 0..8 {
+                s += b.phi[i][j] * b.h[j];
+            }
+            for j in 0..7 {
+                s += b.psi[i][j] * y[j];
+            }
+            h[i] += s;
+        }
+        for i in 8..12 {
+            let mut s = b.psi[i][6] * y[6] + b.psi[i][7] * y[7] + b.psi[i][8] * y[8];
+            for j in 8..12 {
+                s += b.phi[i][j] * b.h[j];
+            }
+            h[i] += s;
+        }
+        b.h_prev = b.h;
+        b.h = h;
+
+        // 6. Next-step guess selection.
+        let mut err = [0.0f64, 0.0, f64::INFINITY, f64::INFINITY];
+        if b.order >= 2 {
+            err[2] = 0.0;
+            for i in 0..10 {
+                err[0] = err[0].max((p[i] - b.p1[i]).abs());
+                err[1] = err[1].max((p[i] - 2.0 * b.p1[i] + b.p2[i]).abs());
+                err[2] = err[2].max((p[i] - 3.0 * (b.p1[i] - b.p2[i]) - b.p3[i]).abs());
+            }
+            b.p3 = b.p2;
+        } else {
+            for i in 0..10 {
+                err[0] = err[0].max((p[i] - b.p1[i]).abs());
+                err[1] = err[1].max((p[i] - 2.0 * b.p1[i] + b.p2[i]).abs());
+            }
+        }
+        if let Some(q) = period {
+            err[3] = (0..10).fold(0.0f64, |m, i| m.max((p[i] - q[i]).abs()));
+        }
+        b.guess = (0..=b.order as usize)
+            .chain(b.periodic.then_some(3))
+            .min_by(|&a, &c| err[a].total_cmp(&err[c]))
+            .unwrap_or(1) as u8;
+        b.track(&p);
+        b.p2 = b.p1;
+        b.p1 = p;
+        b.y = y;
+        o
     }
 }
 
@@ -2610,6 +2941,8 @@ impl Rev1 {
             k.block.retarget(&k.reduced);
             k.block.rescale(ratio);
             k.d.recompanion_each(self.c[1], self.c[2]);
+            Klm307Stage::check_sparsity(&k.block);
+            k.set_ctrl(self.fc[1], self.controls.eg2_vca);
         } else {
             self.lp.retarget(&self.reduced[1]);
             self.lp.rescale(ratio);
@@ -2659,6 +2992,7 @@ impl Rev1 {
         if let (Some(k), Some(n)) = (&mut self.klm307, b.klm307) {
             k.block.retarget(&n.reduced);
             k.d.recompanion_each(b.c[1], b.c[2]);
+            Klm307Stage::check_sparsity(&k.block);
             k.reduced = n.reduced;
             k.lin = n.lin;
         } else {
@@ -2701,6 +3035,9 @@ impl Rev1 {
         self.controls = controls;
         let at = |k: &[f64; 3]| k[0] + k[1] * controls.eg2_vcf + k[2] * controls.to_vcf;
         self.fc = [at(&self.fc_hp), at(&self.fc_lp)];
+        if let Some(k) = &mut self.klm307 {
+            k.set_ctrl(self.fc[1], controls.eg2_vca);
+        }
         Ok(())
     }
 
@@ -2825,7 +3162,7 @@ impl Rev1 {
         let h = self.hp.step(&mut self.hpd, &uh, &mut self.counters[0]);
         if let Some(k) = &mut self.klm307 {
             let uj = [1.0, h[0], self.fc[1], self.fneg, self.controls.eg2_vca];
-            let j = k.block.step(&mut k.d, &uj, &mut self.counters[1]);
+            let j = k.step(h[0], self.fneg, &mut self.counters[1]);
             let target = self.vn + self.r110 * (h[1] + j[1]);
             self.fneg = target + (self.fneg - target) * self.keep;
             self.inputs.0 = uh;
@@ -2951,6 +3288,7 @@ fn klm307_stage(
             start(&mut block, &mut d, &lin, &reduced, point)?;
         }
     }
+    Klm307Stage::check_sparsity(&block);
     Ok(Klm307Stage {
         block,
         d,
@@ -2958,6 +3296,11 @@ fn klm307_stage(
         lin,
         n_lp,
         u: [0.0; 5],
+        bp_ctrl: [0.0; 10],
+        gam_ctrl: [0.0; 12],
+        bo_ctrl: [0.0; 3],
+        ctrl_fc: 0.0,
+        ctrl_eg2: 0.0,
     })
 }
 
