@@ -21,7 +21,16 @@ use std::{
 };
 
 const RATE: f64 = 48_000.0;
-const BLOCK: usize = 256;
+fn block_frames() -> Result<usize, String> {
+    match std::env::var("MS20_BLOCK_FRAMES") {
+        Ok(s) => s
+            .parse::<usize>()
+            .ok()
+            .filter(|&n| (16..=4096).contains(&n))
+            .ok_or_else(|| format!("invalid MS20_BLOCK_FRAMES: {s}")),
+        Err(_) => Ok(256),
+    }
+}
 
 fn number(s: &str) -> Result<f64, String> {
     s.parse::<f64>()
@@ -170,22 +179,23 @@ fn cost(
     // SIGNAL OUT on the calibration `MS20_CALIBRATION` names (unset, the default).
     let cal = ms20::calibration::from_env()?;
     let mut path = Path::on(cal, Read::SignalOut, RATE, rate, p, Controls::default(), o)?;
-    let settle = (0.05 * RATE / BLOCK as f64).ceil() as usize * BLOCK;
+    let block = block_frames()?;
+    let settle = (0.05 * RATE / block as f64).ceil() as usize * block;
     let eg2 = |i: usize| {
         let t = i.saturating_sub(settle) as f64 / RATE;
         4.0 * (1.0 - (2.0 * t / seconds - 1.0).abs()).max(0.0)
     };
     let mut at_sample = 0usize;
     let mut n = 0usize;
-    let mut input = [0.0; BLOCK];
-    let mut fill = |input: &mut [f64; BLOCK]| {
+    let mut input = vec![0.0; block];
+    let mut fill = |input: &mut [f64]| {
         for x in input.iter_mut() {
             *x = at(k, n as f64 / RATE, scale);
             n += 1;
         }
     };
     // 50 ms to settle, untimed.
-    for _ in 0..(0.05 * RATE / BLOCK as f64).ceil() as usize {
+    for _ in 0..(0.05 * RATE / block as f64).ceil() as usize {
         fill(&mut input);
         for &x in &input {
             black_box(path.process(x));
@@ -194,7 +204,7 @@ fn cost(
     }
     let before = path.model.total();
     let cpu0 = on_cpu_ns();
-    let blocks = (seconds * RATE / BLOCK as f64).ceil() as usize;
+    let blocks = (seconds * RATE / block as f64).ceil() as usize;
     let (mut total, mut worst) = (Duration::ZERO, Duration::ZERO);
     let mut worst_cpu = 0u64;
     let mut checksum = 0.0;
@@ -219,7 +229,7 @@ fn cost(
         }
         total += e;
         worst = worst.max(e);
-        let deadline = start + Duration::from_secs_f64((b + 1) as f64 * BLOCK as f64 / RATE);
+        let deadline = start + Duration::from_secs_f64((b + 1) as f64 * block as f64 / RATE);
         if let Some(wait) = deadline.checked_duration_since(Instant::now()) {
             std::thread::sleep(wait);
         }
@@ -229,7 +239,7 @@ fn cost(
     }
     let cpu = on_cpu_ns()
         .zip(cpu0)
-        .map(|(b, a)| (b - a) as f64 / 1e3 / (blocks * BLOCK) as f64);
+        .map(|(b, a)| (b - a) as f64 / 1e3 / (blocks * block) as f64);
     let c = path.model.total();
     println!(
         "{name},{},{run},{blocks},{:.4},{:.1},{},{:.1},{},{},{},{},{}",
@@ -238,7 +248,7 @@ fn cost(
         } else {
             factor.to_string()
         },
-        total.as_secs_f64() * 1e6 / (blocks * BLOCK) as f64,
+        total.as_secs_f64() * 1e6 / (blocks * block) as f64,
         worst.as_secs_f64() * 1e6,
         cpu.map_or("n/a".into(), |v| format!("{v:.4}")),
         worst_cpu as f64 / 1e3,
