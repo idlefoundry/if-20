@@ -2,7 +2,7 @@
 name = "if-20-test"
 version = "0.1.0"
 edition = "2021"
-description = "IF-20 test: real-time Korg MS-20 REV 1 (2026-11-23 hardware reference) mono CLAP synthesizer"
+description = "IF-20 test: real-time Korg MS-20 REV 1 (2026-11-23 hardware reference) mono CLAP synthesizer with 4K 3D-lit Cycles UI"
 
 [lib]
 crate-type = ["cdylib", "rlib"]
@@ -14,10 +14,11 @@ nih_plug = { path = "/home/idlewile/.cargo/git/checkouts/nih-plug-d4210f82e92029
 baseview = { path = "/home/idlewile/.cargo/git/checkouts/baseview-497883493ac32f43/579130e" }
 keyboard-types = { version = "0.6.2", default-features = false }
 raw-window-handle = "0.5"
-rwh06 = { package = "raw-window-handle", version = "0.6" }
+raw-window-handle-06 = { package = "raw-window-handle", version = "0.6" }
 softbuffer = { version = "0.4.8", default-features = false, features = ["x11", "x11-dlopen"] }
 tiny-skia = "0.11.4"
-ttf-parser = "0.25.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 clap-sys = "0.5.0"
 libc = "0.2"
 

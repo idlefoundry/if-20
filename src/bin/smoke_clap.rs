@@ -153,7 +153,7 @@ fn main() {
         let pext = &*params_ext;
         let pcount = (pext.count.unwrap())(plugin_ptr);
         println!("parameter count: {pcount}");
-        assert_eq!(pcount, 31, "expected 31 MS-20 parameters, got {pcount}");
+        assert_eq!(pcount, 39, "expected 39 MS-20 parameters, got {pcount}");
         let mut lp_cutoff_id = None;
         for i in 0..pcount {
             let mut info: clap_param_info = std::mem::zeroed();
@@ -161,7 +161,7 @@ fn main() {
             let pname = CStr::from_ptr(info.name.as_ptr()).to_str().unwrap();
             let mut val = 0.0;
             assert!((pext.get_value.unwrap())(plugin_ptr, info.id, &mut val));
-            if pname == "LPF Cutoff" {
+            if pname == "LPF Cutoff Frequency" {
                 lp_cutoff_id = Some(info.id);
             }
             if i < 6 || pname.contains("Cutoff") || pname == "Volume" {
@@ -189,7 +189,7 @@ fn main() {
             "gui.get_size failed"
         );
         println!("CLAP_EXT_GUI: X11 embedded supported, size={gw}x{gh}");
-        assert_eq!((gw, gh), (1120, 560));
+        assert_eq!((gw, gh), (1480, 480));
 
         let t_act = Instant::now();
         assert!(

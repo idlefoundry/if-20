@@ -1,10 +1,13 @@
 //! IF-20 test: mono CLAP synthesizer playing the real-time Korg MS-20 REV 1
-//! (`Calibration::REFERENCE_2026_11_23`, Korg35 filters + KLM-307 VCA) with plain host
-//! parameters (no custom editor) and off-audio-thread table preparation and filter updates.
+//! (`Calibration::REFERENCE_2026_11_23`, Korg35 filters + KLM-307 VCA) with the
+//! 4K 3D Blender Cycles IDLE FOUNDRY front-panel UI (`editor.rs` + `panel.rs`),
+//! embedded precomputed voice tables, and off-audio-thread filter/VCA & EG2 Hold updates.
 
-mod editor;
+pub mod editor;
+pub mod panel;
+pub mod params;
 
-use editor::{If20Editor, UiTelemetry};
+use editor::Ms20Editor;
 use ms20::calibration::Calibration;
 use ms20::hi::eg2_events::PreparedHold;
 use ms20::hi::rev1::{Controls, Path as Rev1Path};
@@ -13,12 +16,18 @@ use ms20_circuit::controls::{AudioLaw, Control};
 use ms20_circuit::panel::{Filter, Panel, WaveformOne, WaveformTwo};
 use ms20_circuit::part::Taper;
 use nih_plug::prelude::*;
+use params::Ms20Params;
+use std::f32::consts::TAU;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, OnceLock};
 use std::thread::{self, JoinHandle};
 
 const CAL: Calibration = Calibration::REFERENCE_2026_11_23;
 const PRECOMPUTED_TABLES: &[u8] = include_bytes!("../assets/ref_2026_11_23.bin");
+/// Maps SIGNAL OUT volts to DAW float (`~1.33 V` peak = `0 dBFS`).
+const OUT_GAIN: f64 = 0.75;
+const HELD_CAP: usize = 32;
 
 fn ensure_precomputed() {
     static INSTALLED: OnceLock<()> = OnceLock::new();
@@ -26,267 +35,34 @@ fn ensure_precomputed() {
         let _ = ms20::hi::precomputed::install(PRECOMPUTED_TABLES);
     });
 }
-/// Maps SIGNAL OUT volts to DAW float (`2.0 V` peak = `0 dBFS`).
-const OUT_GAIN: f64 = 0.75;
-const HELD_CAP: usize = 32;
 
-#[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Vco1WaveParam {
-    #[name = "Triangle"]
-    Triangle,
-    #[name = "Saw"]
-    Saw,
-    #[name = "Pulse"]
-    Pulse,
-    #[name = "Noise"]
-    Noise,
+/// Lock-free audio-to-UI & UI-to-audio shared state for the 3D MS-20 front panel.
+pub struct SharedUiState {
+    pub mg_led: AtomicU32,
+    pub eg_led: AtomicU32,
+    pub peak_led: AtomicU32,
+    pub trig_button: AtomicBool,
+    pub editor_width: AtomicU32,
 }
 
-impl Vco1WaveParam {
-    fn to_circuit(self) -> WaveformOne {
-        match self {
-            Self::Triangle => WaveformOne::Triangle,
-            Self::Saw => WaveformOne::Saw,
-            Self::Pulse => WaveformOne::Pulse,
-            Self::Noise => WaveformOne::Noise,
-        }
-    }
-}
-
-#[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Vco1ScaleParam {
-    #[name = "32'"]
-    Feet32,
-    #[name = "16'"]
-    Feet16,
-    #[name = "8'"]
-    Feet8,
-    #[name = "4'"]
-    Feet4,
-}
-
-impl Vco1ScaleParam {
-    fn to_range(self) -> usize {
-        match self {
-            Self::Feet32 => 8,
-            Self::Feet16 => 4,
-            Self::Feet8 => 2,
-            Self::Feet4 => 1,
-        }
-    }
-}
-
-#[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Vco2WaveParam {
-    #[name = "Saw"]
-    Saw,
-    #[name = "Square"]
-    Square,
-    #[name = "Pulse"]
-    Pulse,
-    #[name = "Ring"]
-    Ring,
-}
-
-impl Vco2WaveParam {
-    fn to_circuit(self) -> WaveformTwo {
-        match self {
-            Self::Saw => WaveformTwo::Saw,
-            Self::Square => WaveformTwo::Square,
-            Self::Pulse => WaveformTwo::Pulse,
-            Self::Ring => WaveformTwo::Ring,
-        }
-    }
-}
-
-#[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Vco2ScaleParam {
-    #[name = "16'"]
-    Feet16,
-    #[name = "8'"]
-    Feet8,
-    #[name = "4'"]
-    Feet4,
-    #[name = "2'"]
-    Feet2,
-}
-
-impl Vco2ScaleParam {
-    fn to_range(self) -> usize {
-        match self {
-            Self::Feet16 => 8,
-            Self::Feet8 => 4,
-            Self::Feet4 => 2,
-            Self::Feet2 => 1,
-        }
-    }
-}
-
-#[derive(Params)]
-pub struct If20Params {
-    // VCO 1
-    #[id = "vco1_wave"]
-    pub vco1_wave: EnumParam<Vco1WaveParam>,
-    #[id = "vco1_pw"]
-    pub vco1_pw: FloatParam,
-    #[id = "vco1_scale"]
-    pub vco1_scale: EnumParam<Vco1ScaleParam>,
-
-    // VCO 2
-    #[id = "vco2_wave"]
-    pub vco2_wave: EnumParam<Vco2WaveParam>,
-    #[id = "vco2_pitch"]
-    pub vco2_pitch: FloatParam,
-    #[id = "vco2_scale"]
-    pub vco2_scale: EnumParam<Vco2ScaleParam>,
-
-    // Pitch / Portamento
-    #[id = "master_tune"]
-    pub master_tune: FloatParam,
-    #[id = "portamento"]
-    pub portamento: FloatParam,
-
-    // Mixer
-    #[id = "mix_vco1"]
-    pub mix_vco1: FloatParam,
-    #[id = "mix_vco2"]
-    pub mix_vco2: FloatParam,
-
-    // High-Pass Filter (REV 1 Korg35)
-    #[id = "hp_cutoff"]
-    pub hp_cutoff: FloatParam,
-    #[id = "hp_peak"]
-    pub hp_peak: FloatParam,
-    #[id = "hp_mg"]
-    pub hp_mg: FloatParam,
-    #[id = "hp_eg2"]
-    pub hp_eg2: FloatParam,
-
-    // Low-Pass Filter (REV 1 Korg35)
-    #[id = "lp_cutoff"]
-    pub lp_cutoff: FloatParam,
-    #[id = "lp_peak"]
-    pub lp_peak: FloatParam,
-    #[id = "lp_mg"]
-    pub lp_mg: FloatParam,
-    #[id = "lp_eg2"]
-    pub lp_eg2: FloatParam,
-
-    // Frequency Modulation
-    #[id = "fm_mg"]
-    pub fm_mg: FloatParam,
-    #[id = "fm_eg1"]
-    pub fm_eg1: FloatParam,
-
-    // Modulation Generator
-    #[id = "mg_shape"]
-    pub mg_shape: FloatParam,
-    #[id = "mg_rate"]
-    pub mg_rate: FloatParam,
-
-    // EG 1
-    #[id = "eg1_delay"]
-    pub eg1_delay: FloatParam,
-    #[id = "eg1_attack"]
-    pub eg1_attack: FloatParam,
-    #[id = "eg1_release"]
-    pub eg1_release: FloatParam,
-
-    // EG 2
-    #[id = "eg2_hold"]
-    pub eg2_hold: FloatParam,
-    #[id = "eg2_attack"]
-    pub eg2_attack: FloatParam,
-    #[id = "eg2_decay"]
-    pub eg2_decay: FloatParam,
-    #[id = "eg2_sustain"]
-    pub eg2_sustain: FloatParam,
-    #[id = "eg2_release"]
-    pub eg2_release: FloatParam,
-
-    // Output
-    #[id = "volume"]
-    pub volume: FloatParam,
-}
-
-fn dial_param(name: &str, default: f32) -> FloatParam {
-    FloatParam::new(
-        name,
-        default,
-        FloatRange::Linear {
-            min: 0.0,
-            max: 10.0,
-        },
-    )
-    .with_step_size(0.01)
-}
-
-fn bipolar_param(name: &str, default: f32) -> FloatParam {
-    FloatParam::new(
-        name,
-        default,
-        FloatRange::Linear {
-            min: -5.0,
-            max: 5.0,
-        },
-    )
-    .with_step_size(0.01)
-}
-
-impl Default for If20Params {
+impl Default for SharedUiState {
     fn default() -> Self {
         Self {
-            vco1_wave: EnumParam::new("VCO 1 Wave", Vco1WaveParam::Saw),
-            vco1_pw: dial_param("VCO 1 PW", 0.0),
-            vco1_scale: EnumParam::new("VCO 1 Scale", Vco1ScaleParam::Feet8),
-
-            vco2_wave: EnumParam::new("VCO 2 Wave", Vco2WaveParam::Saw),
-            vco2_pitch: bipolar_param("VCO 2 Pitch", 0.0),
-            vco2_scale: EnumParam::new("VCO 2 Scale", Vco2ScaleParam::Feet8),
-
-            master_tune: bipolar_param("Master Tune", 0.0),
-            portamento: dial_param("Portamento", 0.0),
-
-            mix_vco1: dial_param("VCO 1 Level", 8.0),
-            mix_vco2: dial_param("VCO 2 Level", 8.0),
-
-            hp_cutoff: dial_param("HPF Cutoff", 0.0),
-            hp_peak: dial_param("HPF Peak", 0.0),
-            hp_mg: dial_param("HPF MG/T.EXT", 0.0),
-            hp_eg2: dial_param("HPF EG2/EXT", 0.0),
-
-            lp_cutoff: dial_param("LPF Cutoff", 10.0),
-            lp_peak: dial_param("LPF Peak", 0.0),
-            lp_mg: dial_param("LPF MG/T.EXT", 0.0),
-            lp_eg2: dial_param("LPF EG2/EXT", 0.0),
-
-            fm_mg: dial_param("FM MG/T.EXT", 0.0),
-            fm_eg1: dial_param("FM EG1/EXT", 0.0),
-
-            mg_shape: dial_param("MG Waveform", 5.0),
-            mg_rate: dial_param("MG Frequency", 5.0),
-
-            eg1_delay: dial_param("EG1 Delay", 0.0),
-            eg1_attack: dial_param("EG1 Attack", 0.0),
-            eg1_release: dial_param("EG1 Release", 0.0),
-
-            eg2_hold: dial_param("EG2 Hold", 0.0),
-            eg2_attack: dial_param("EG2 Attack", 0.0),
-            eg2_decay: dial_param("EG2 Decay", 2.0),
-            eg2_sustain: dial_param("EG2 Sustain", 10.0),
-            eg2_release: dial_param("EG2 Release", 2.5),
-
-            volume: dial_param("Volume", 6.0),
+            mg_led: AtomicU32::new(0.8f32.to_bits()),
+            eg_led: AtomicU32::new(0.0f32.to_bits()),
+            peak_led: AtomicU32::new(0.0f32.to_bits()),
+            trig_button: AtomicBool::new(false),
+            editor_width: AtomicU32::new(editor::DEFAULT_LOGICAL_W),
         }
     }
 }
 
-/// Pre-cached `Control::taper(CAL.build)` for allocation-free dial-mark conversion on the audio thread.
+/// Cached tapers for `CAL.build` so converting host parameters to `Panel` allocates nothing.
 struct TaperTable {
-    portamento: Taper,
-    master_tune: Taper,
-    interval: Taper,
     pulse_width: Taper,
+    interval: Taper,
+    master_tune: Taper,
+    portamento: Taper,
     mixer_one: Taper,
     mixer_two: Taper,
     pitch_mg: Taper,
@@ -316,10 +92,10 @@ impl TaperTable {
     fn new() -> Self {
         let t = |c: Control| c.taper(CAL.build).unwrap_or(Taper::B);
         Self {
-            portamento: t(Control::Portamento),
-            master_tune: t(Control::MasterTune),
-            interval: t(Control::Interval),
             pulse_width: t(Control::PulseWidth),
+            interval: t(Control::Interval),
+            master_tune: t(Control::MasterTune),
+            portamento: t(Control::Portamento),
             mixer_one: t(Control::MixerOne),
             mixer_two: t(Control::MixerTwo),
             pitch_mg: t(Control::PitchMg),
@@ -361,30 +137,50 @@ impl TaperTable {
     }
 
     #[allow(clippy::field_reassign_with_default)]
-    fn to_panel(&self, p: &If20Params) -> Panel {
+    fn to_panel(&self, p: &Ms20Params) -> Panel {
         let mut panel = Panel::default();
-        panel.waveform_one = p.vco1_wave.value().to_circuit();
-        panel.pulse_width = Self::eval(self.pulse_width, f64::from(p.vco1_pw.value()));
-        panel.range_one = p.vco1_scale.value().to_range();
+        panel.waveform_one = match p.wave1.value() {
+            0 => WaveformOne::Triangle,
+            1 => WaveformOne::Saw,
+            2 => WaveformOne::Pulse,
+            _ => WaveformOne::Noise,
+        };
+        panel.pulse_width = Self::eval(self.pulse_width, f64::from(p.pw.value()));
+        panel.range_one = match p.scale1.value() {
+            0 => 8, // 32'
+            1 => 4, // 16'
+            2 => 2, // 8'
+            _ => 1, // 4'
+        };
 
-        panel.waveform_two = p.vco2_wave.value().to_circuit();
-        panel.interval = Self::eval(self.interval, f64::from(p.vco2_pitch.value()) + 5.0);
-        panel.range_two = p.vco2_scale.value().to_range();
+        panel.waveform_two = match p.wave2.value() {
+            0 => WaveformTwo::Saw,
+            1 => WaveformTwo::Square,
+            2 => WaveformTwo::Pulse,
+            _ => WaveformTwo::Ring,
+        };
+        panel.interval = Self::eval(self.interval, f64::from(p.pitch.value()));
+        panel.range_two = match p.scale2.value() {
+            0 => 8, // 16'
+            1 => 4, // 8'
+            2 => 2, // 4'
+            _ => 1, // 2'
+        };
 
-        panel.master_tune = Self::eval(self.master_tune, f64::from(p.master_tune.value()) + 5.0);
-        panel.portamento = Self::eval(self.portamento, f64::from(p.portamento.value()));
+        panel.master_tune = Self::eval(self.master_tune, f64::from(p.tune.value()));
+        panel.portamento = Self::eval(self.portamento, f64::from(p.porta.value()));
 
-        panel.mixer_one = Self::eval(self.mixer_one, f64::from(p.mix_vco1.value()));
-        panel.mixer_two = Self::eval(self.mixer_two, f64::from(p.mix_vco2.value()));
+        panel.mixer_one = Self::eval(self.mixer_one, f64::from(p.lvl1.value()));
+        panel.mixer_two = Self::eval(self.mixer_two, f64::from(p.lvl2.value()));
 
         panel.high_pass = Filter {
-            cutoff: Self::eval(self.hp_cutoff, f64::from(p.hp_cutoff.value())),
+            cutoff: Self::eval(self.hp_cutoff, f64::from(p.hp_cut.value())),
             peak: Self::eval(self.hp_peak, f64::from(p.hp_peak.value())),
             modulation_depth: Self::eval(self.hp_mg, f64::from(p.hp_mg.value())),
             eg_depth: Self::eval(self.hp_eg, f64::from(p.hp_eg2.value())),
         };
         panel.low_pass = Filter {
-            cutoff: Self::eval(self.lp_cutoff, f64::from(p.lp_cutoff.value())),
+            cutoff: Self::eval(self.lp_cutoff, f64::from(p.lp_cut.value())),
             peak: Self::eval(self.lp_peak, f64::from(p.lp_peak.value())),
             modulation_depth: Self::eval(self.lp_mg, f64::from(p.lp_mg.value())),
             eg_depth: Self::eval(self.lp_eg, f64::from(p.lp_eg2.value())),
@@ -393,8 +189,8 @@ impl TaperTable {
         panel.pitch_mg_depth = Self::eval(self.pitch_mg, f64::from(p.fm_mg.value()));
         panel.pitch_eg_depth = Self::eval(self.pitch_eg, f64::from(p.fm_eg1.value()));
 
-        panel.mg_shape = Self::eval(self.mg_shape, f64::from(p.mg_shape.value()));
-        panel.mg_rate = Self::eval(self.mg_rate, f64::from(p.mg_rate.value()));
+        panel.mg_shape = Self::eval(self.mg_shape, f64::from(p.mg_wave.value()));
+        panel.mg_rate = Self::eval(self.mg_rate, f64::from(p.mg_freq.value()));
 
         panel.eg1.delay = Self::eval(self.eg1_delay, f64::from(p.eg1_delay.value()));
         panel.eg1.attack = Self::eval(self.eg1_attack, f64::from(p.eg1_attack.value()));
@@ -450,12 +246,10 @@ impl Worker {
         let handle = thread::Builder::new()
             .name("if20-worker".into())
             .spawn(move || {
-                // Install embedded precomputed tables (< 5 ms once) so any table lookup is instant.
                 ensure_precomputed();
                 let _ = warm_shared_tables(&CAL);
 
                 while let Ok(first) = req_rx.recv() {
-                    // Coalesce burst knob drags to the latest request of each kind while dropping old objects.
                     let mut build_voice: Option<(f64, Panel)> = None;
                     let mut rebuild_filters: Option<(f64, Panel, Controls)> = None;
                     let mut rebuild_hold: Option<Panel> = None;
@@ -518,8 +312,8 @@ impl Drop for Worker {
 }
 
 pub struct If20Test {
-    params: Arc<If20Params>,
-    telemetry: Arc<UiTelemetry>,
+    params: Arc<Ms20Params>,
+    ui: Arc<SharedUiState>,
     tapers: TaperTable,
     sample_rate: f64,
     voice: Option<Box<Voice>>,
@@ -530,17 +324,21 @@ pub struct If20Test {
     pending_hold: f64,
     held_notes: [u8; HELD_CAP],
     held_len: usize,
+    last_note: u8,
+    trig_active: bool,
+    mg_led_phase: f32,
 }
 
 impl Default for If20Test {
     fn default() -> Self {
-        let params = Arc::new(If20Params::default());
+        let params = Arc::new(Ms20Params::default());
+        let ui = Arc::new(SharedUiState::default());
         let tapers = TaperTable::new();
         let initial = tapers.to_panel(&params);
         let worker = Worker::spawn();
         Self {
             params,
-            telemetry: Arc::new(UiTelemetry::default()),
+            ui,
             tapers,
             sample_rate: 48_000.0,
             voice: None,
@@ -551,6 +349,9 @@ impl Default for If20Test {
             pending_hold: initial.eg2.hold,
             held_notes: [0; HELD_CAP],
             held_len: 0,
+            last_note: 48, // C3 default for TRIG SW auditioning
+            trig_active: false,
+            mg_led_phase: 0.0,
         }
     }
 }
@@ -559,14 +360,12 @@ impl If20Test {
     fn push_note(&mut self, note: u8) {
         self.remove_note(note);
         if self.held_len == HELD_CAP {
-            for i in 1..HELD_CAP {
-                self.held_notes[i - 1] = self.held_notes[i];
-            }
-            self.held_notes[HELD_CAP - 1] = note;
-        } else {
-            self.held_notes[self.held_len] = note;
-            self.held_len += 1;
+            self.held_notes.copy_within(1..HELD_CAP, 0);
+            self.held_len -= 1;
         }
+        self.held_notes[self.held_len] = note;
+        self.held_len += 1;
+        self.last_note = note;
     }
 
     fn remove_note(&mut self, note: u8) {
@@ -574,9 +373,7 @@ impl If20Test {
             .iter()
             .position(|&n| n == note)
         {
-            for i in (pos + 1)..self.held_len {
-                self.held_notes[i - 1] = self.held_notes[i];
-            }
+            self.held_notes.copy_within(pos + 1..self.held_len, pos);
             self.held_len -= 1;
         }
     }
@@ -584,12 +381,12 @@ impl If20Test {
     fn filter_differs(a: &Panel, b: &Panel) -> bool {
         (a.high_pass.cutoff - b.high_pass.cutoff).abs() > 1e-6
             || (a.high_pass.peak - b.high_pass.peak).abs() > 1e-6
-            || (a.high_pass.eg_depth - b.high_pass.eg_depth).abs() > 1e-6
             || (a.high_pass.modulation_depth - b.high_pass.modulation_depth).abs() > 1e-6
+            || (a.high_pass.eg_depth - b.high_pass.eg_depth).abs() > 1e-6
             || (a.low_pass.cutoff - b.low_pass.cutoff).abs() > 1e-6
             || (a.low_pass.peak - b.low_pass.peak).abs() > 1e-6
-            || (a.low_pass.eg_depth - b.low_pass.eg_depth).abs() > 1e-6
             || (a.low_pass.modulation_depth - b.low_pass.modulation_depth).abs() > 1e-6
+            || (a.low_pass.eg_depth - b.low_pass.eg_depth).abs() > 1e-6
             || (a.volume - b.volume).abs() > 1e-6
     }
 
@@ -625,6 +422,8 @@ impl If20Test {
                         let _ = v.set_panel_realtime(current);
                         if self.held_len > 0 {
                             v.note_on(self.held_notes[self.held_len - 1]);
+                        } else if self.trig_active {
+                            v.note_on(self.last_note);
                         }
                         if let Some(old) = self.voice.replace(v) {
                             let _ = self.worker.tx.send(WorkerReq::DropVoice(old));
@@ -706,9 +505,9 @@ impl Plugin for If20Test {
     }
 
     fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Box<dyn Editor>> {
-        Some(Box::new(If20Editor::new(
+        Some(Box::new(Ms20Editor::new(
             Arc::clone(&self.params),
-            Arc::clone(&self.telemetry),
+            Arc::clone(&self.ui),
         )))
     }
 
@@ -744,6 +543,7 @@ impl Plugin for If20Test {
 
     fn reset(&mut self) {
         self.held_len = 0;
+        self.trig_active = false;
         if let Some(v) = self.voice.as_mut() {
             v.note_off();
         }
@@ -777,6 +577,22 @@ impl Plugin for If20Test {
             }
         }
 
+        // Handle momentary TRIG SW panel button.
+        let trig_btn = self.ui.trig_button.load(Ordering::Relaxed);
+        if trig_btn != self.trig_active {
+            self.trig_active = trig_btn;
+            if let Some(v) = self.voice.as_mut() {
+                if trig_btn {
+                    v.note_on(self.last_note);
+                } else if self.held_len > 0 {
+                    v.note_on(self.held_notes[self.held_len - 1]);
+                } else {
+                    v.note_off();
+                }
+            }
+        }
+
+        let frames = buffer.samples();
         let mut block_peak = 0.0f32;
         let mut next_event = context.next_event();
         for (sample_id, channel_samples) in buffer.iter_samples().enumerate() {
@@ -796,7 +612,7 @@ impl Plugin for If20Test {
                         if let Some(v) = self.voice.as_mut() {
                             if self.held_len > 0 {
                                 v.note_on(self.held_notes[self.held_len - 1]);
-                            } else {
+                            } else if !self.trig_active {
                                 v.note_off();
                             }
                         }
@@ -820,7 +636,30 @@ impl Plugin for If20Test {
                 *sample = out;
             }
         }
-        self.telemetry.update(block_peak, self.held_len > 0);
+
+        // Drive the physical 3D faceplate LEDs (MG, EG, Peak) lock-free.
+        let mg_hz = 0.25 * 65.0f32.powf(self.params.mg_freq.value() / 10.0);
+        self.mg_led_phase =
+            (self.mg_led_phase + mg_hz * (frames as f32 / self.sample_rate as f32)).fract();
+        let mg_brightness = (0.5 + 0.5 * (self.mg_led_phase * TAU).sin()).clamp(0.0, 1.0);
+        self.ui
+            .mg_led
+            .store(mg_brightness.to_bits(), Ordering::Relaxed);
+
+        let eg_brightness = self
+            .voice
+            .as_ref()
+            .map(|v| (v.controls_now().eg2_vca as f32 / 5.0).clamp(0.0, 1.0))
+            .unwrap_or(0.0);
+        self.ui
+            .eg_led
+            .store(eg_brightness.to_bits(), Ordering::Relaxed);
+
+        let prev_peak = f32::from_bits(self.ui.peak_led.load(Ordering::Relaxed));
+        let next_peak = (block_peak * 1.4).min(1.0).max(prev_peak * 0.85);
+        self.ui
+            .peak_led
+            .store(next_peak.to_bits(), Ordering::Relaxed);
 
         ProcessStatus::KeepAlive
     }
@@ -829,14 +668,13 @@ impl Plugin for If20Test {
 impl ClapPlugin for If20Test {
     const CLAP_ID: &'static str = "com.idlefoundry.if-20-test";
     const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("Real-time Korg MS-20 REV 1 (2026-11-23 hardware reference) mono synthesizer");
+        Some("Korg MS-20 REV 1 (2026-11-23 reference hardware) mono synthesizer");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
     const CLAP_FEATURES: &'static [ClapFeature] = &[
         ClapFeature::Instrument,
         ClapFeature::Synthesizer,
         ClapFeature::Mono,
-        ClapFeature::Stereo,
     ];
 }
 
