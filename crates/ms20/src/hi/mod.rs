@@ -3,7 +3,6 @@
 
 pub mod eg1;
 pub mod eg2;
-
 pub mod eg2_events;
 pub mod eg2_hybrid;
 pub mod eg2_logic;
@@ -15,9 +14,12 @@ pub mod keyboard_deck;
 pub mod lin;
 pub mod mg;
 pub mod mg_prep;
+pub mod mixer;
+pub mod noise;
 pub mod pitch;
 pub mod pw;
 pub mod rev1;
+pub mod ring;
 pub mod rt_net;
 pub mod shapers;
 pub mod total;

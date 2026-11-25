@@ -354,6 +354,27 @@ impl Blep {
         }
     }
 
+    /// As [`Blep::step`], the table's phase found once for all the taps (the ring modulator's
+    /// edges): the same table and interpolation, equal to within rounding.
+    pub fn step_fast(&mut self, height: f64, frac: f64) {
+        let d = (1.0 - frac).clamp(0.0, 1.0);
+        let base = d * Self::PHASES as f64;
+        let (mut j0, mut w) = (base as usize, 0.0);
+        if j0 >= Self::PHASES {
+            j0 = Self::PHASES - 1;
+            w = 1.0;
+        } else {
+            w += base - j0 as f64;
+        }
+        let table = &self.table[..Self::TAPS * Self::PHASES + 1];
+        for k in 0..Self::TAPS {
+            let j = k * Self::PHASES + j0;
+            let b = table[j] * (1.0 - w) + table[j + 1] * w;
+            let r = b - if k >= Self::LATENCY { 1.0 } else { 0.0 };
+            self.acc[(self.at + k) & (Self::TAPS - 1)] += height * r;
+        }
+    }
+
     /// The correction for the sample now made; advances to the next.
     pub fn take(&mut self) -> f64 {
         let v = self.acc[self.at];
@@ -631,6 +652,23 @@ mod tests {
                 worst = worst.max((y - expect).abs());
             }
             assert!(worst < 1e-12, "frac {frac}: {worst}");
+        }
+    }
+
+    /// `Blep::step_fast` matches `Blep::step` within rounding across fractional phases.
+    #[test]
+    fn step_fast_matches_step() {
+        for i in 0..=32 {
+            let frac = i as f64 / 32.0;
+            let mut a = Blep::new();
+            let mut b = Blep::new();
+            a.step(1.37, frac);
+            b.step_fast(1.37, frac);
+            let mut worst = 0.0f64;
+            for _ in 0..Blep::TAPS {
+                worst = worst.max((a.take() - b.take()).abs());
+            }
+            assert!(worst < 1e-15, "frac {frac}: {worst:e}");
         }
     }
 }

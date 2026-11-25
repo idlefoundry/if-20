@@ -190,6 +190,12 @@ impl PitchPath {
     pub fn core(&self, k: usize) -> &Core {
         &self.cores[k]
     }
+
+    /// Both VCOs waveshapers, when prepared: for the voices hooks (`Shapers::set_saw_load`,
+    /// `Shapers::watch`, `Shapers::crossings`).
+    pub fn shapers_mut(&mut self) -> Option<&mut [Shapers; 2]> {
+        self.shapers.as_deref_mut()
+    }
 }
 
 /// Portamento's time constant at `panel`, s: (R30 + VR10 + J23's zero-bias channel and ohmic
