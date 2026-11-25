@@ -3216,30 +3216,71 @@ pub fn pairs_on(
     pairs_at(&parts, &point)
 }
 
-fn pairs_at(parts: &Parts, point: &Point) -> Result<[Option<f64>; 2], String> {
+fn least_damped_pair(
+    a: &Mat,
+    c0: f64,
+    keep: impl Fn(&plugin_kit_circuit::la::Eig, usize) -> bool,
+) -> Option<f64> {
     use plugin_kit_circuit::la::C64;
+    let e = plugin_kit_circuit::la::eig(a);
+    let mut best: Option<C64> = None;
+    let mut j = 0;
+    while j < e.d.len() {
+        let im = e.e[j];
+        if im > 0.0 {
+            let z = C64::new(e.d[j], im);
+            let den = z + C64::ONE;
+            if den.abs() >= 1e-12 && keep(&e, j) {
+                let s = ((z - C64::ONE) / den).scale(c0);
+                if best.is_none_or(|b| s.re > b.re) {
+                    best = Some(s);
+                }
+            }
+            j += 2;
+        } else {
+            j += 1;
+        }
+    }
+    best.map(|s| s.abs() / std::f64::consts::TAU)
+}
+
+fn pairs_at(parts: &Parts, point: &Point) -> Result<[Option<f64>; 2], String> {
     let c0 = 2.0 * 192_000.0;
     let mut out = [None; 2];
     for (k, filter) in [&HP, &LP].into_iter().enumerate() {
+        if k == 1 && parts.vca == Vca::Klm307 {
+            // Include Q3's load on LP OUT via the joined block, ignoring modes that live
+            // solely in the VCA's own states (e.g. IC-5 with C9 when Q3 is cut off).
+            let (l, mut d, n_lp) = klm307_lin(parts, point, c0, c0, Options::DEFAULT)?;
+            let r = l.reduce(c0)?;
+            let mut b = Klm307Block::new(&r);
+            start(&mut b, &mut d, &l, &r, point)?;
+            let sys = b.linearised(&mut d, 1, 0, c0);
+            let n_caps = r.gcap.len();
+            out[k] = least_damped_pair(&sys.0, c0, |e, col| {
+                // Compare eigenvector energy in capacitor voltages (h / gcap) between LP and VCA.
+                let (mut lp2, mut vca2) = (0.0, 0.0);
+                for i in 0..n_caps {
+                    let inv_g = 1.0 / r.gcap[i];
+                    let vr = e.v[(i, col)] * inv_g;
+                    let vi = e.v[(i, col + 1)] * inv_g;
+                    let mag2 = vr * vr + vi * vi;
+                    if i < n_lp {
+                        lp2 += mag2;
+                    } else {
+                        vca2 += mag2;
+                    }
+                }
+                lp2 > 0.01 * (lp2 + vca2)
+            });
+            continue;
+        }
         let (l, mut d) = korg35_lin(parts, filter, point, c0, Charges::Full, false, false)?;
         let r = l.reduce(c0)?;
         let mut b = Korg35Block::new(&r);
         start(&mut b, &mut d, &l, &r, point)?;
         let sys = b.linearised(&mut d, 1, 0, c0);
-        let e = plugin_kit_circuit::la::eig(&sys.0);
-        let mut best: Option<C64> = None;
-        for (&re, &im) in e.d.iter().zip(&e.e) {
-            let z = C64::new(re, im);
-            let den = z + C64::ONE;
-            if im <= 0.0 || den.abs() < 1e-12 {
-                continue;
-            }
-            let s = ((z - C64::ONE) / den).scale(c0);
-            if best.is_none_or(|b| s.re > b.re) {
-                best = Some(s);
-            }
-        }
-        out[k] = best.map(|s| s.abs() / std::f64::consts::TAU);
+        out[k] = least_damped_pair(&sys.0, c0, |_, _| true);
     }
     Ok(out)
 }
@@ -4011,6 +4052,109 @@ mod tests {
             1,
             "D15's anode {anode} is driven"
         );
+    }
+
+    /// On the KLM-307 VCA, `pairs_on` and `Rev1::predicted_pairs` include Q3's load on LP OUT:
+    /// conducting Q3 (EG2 at 5 V) shifts the low-pass's pole pair from cut-off Q3 (EG2 at 0 V)
+    /// and matches the joined block's linearisation, while a non-resonant low-pass (PEAK 0) still
+    /// reports `None` rather than the VCA op-amp's MHz pole.
+    #[test]
+    fn pairs_on_and_predicted_pairs_include_q3_load() {
+        let mut p = Panel::default();
+        (p.low_pass.cutoff, p.low_pass.peak) = (0.2, 1.0);
+        let on = Controls {
+            eg2_vca: 5.0,
+            ..Controls::default()
+        };
+        let off = Controls {
+            eg2_vca: 0.0,
+            ..Controls::default()
+        };
+        let f_on = pairs_on(NEW, &p, on).expect("Q3 on")[1].expect("pair on");
+        let f_off = pairs_on(NEW, &p, off).expect("Q3 off")[1].expect("pair off");
+        let shift_cents = 1200.0 * (f_on / f_off).log2();
+        eprintln!(
+            "LP pair shift with Q3 conducting (mark 2, PEAK 10): {f_on:.4} vs {f_off:.4} Hz ({shift_cents:+.3} cents)"
+        );
+        assert!(
+            shift_cents > 0.4,
+            "expected Q3 load to shift LP pair, got {shift_cents:+.4} cents"
+        );
+        // Predicted pair from the rate-switch table agrees with pairs_on at the operating point.
+        let m = Rev1::on(
+            NEW,
+            96_000.0,
+            Some(192_000.0),
+            &p,
+            on,
+            true,
+            0.0,
+            Options::DEFAULT,
+        )
+        .expect("model");
+        let pred = m.predicted_pairs()[1].expect("predicted pair");
+        let err_cents = 1200.0 * (pred / f_on).log2().abs();
+        assert!(err_cents < 1e-4, "predicted {pred} vs pairs_on {f_on}");
+        // Non-resonant low-pass (PEAK 0) still has no low-pass complex pair even when Q3 is off.
+        let mut flat = Panel::default();
+        (flat.low_pass.cutoff, flat.low_pass.peak) = (0.5, 0.0);
+        assert_eq!(pairs_on(NEW, &flat, off).expect("flat off")[1], None);
+        assert_eq!(pairs_on(NEW, &flat, on).expect("flat on")[1], None);
+    }
+
+    /// HI's rate decision reads only the high-pass's predicted pair, so changing the low-pass's
+    /// predicted pair renders bit-identically through rate switches.
+    #[test]
+    fn hi_rate_decision_renders_bit_identically_with_only_hp_pair() {
+        let mut p = Panel::default();
+        (p.high_pass.cutoff, p.high_pass.peak, p.high_pass.eg_depth) = (0.95, 0.7, 0.3);
+        (p.low_pass.cutoff, p.low_pass.peak) = (0.5, 0.7);
+        p.volume = 1.0;
+        let base = Path::on(
+            NEW,
+            Read::SignalOut,
+            48_000.0,
+            Rate::Hi,
+            &p,
+            Controls::default(),
+            Options::DEFAULT,
+        )
+        .expect("path");
+        let mut a = base.clone();
+        let mut b = base.clone();
+        let mut c = base;
+        // Perturb the low-pass pair table to None everywhere in b, and above SWITCH_UP everywhere in c.
+        for row in &mut b.model.table.as_mut().expect("table").rows[1] {
+            row.1 = f64::NAN;
+        }
+        for row in &mut c.model.table.as_mut().expect("table").rows[1] {
+            row.1 = 100_000.0_f64.ln();
+        }
+        let n = 4800; // 100 ms sweep crossing SWITCH_UP and SWITCH_DOWN
+        for i in 0..n {
+            let t = i as f64 / 48_000.0;
+            if i % 16 == 0 {
+                let eg2 = 4.0 * (1.0 - (2.0 * t / 0.1 - 1.0).abs()).max(0.0);
+                let ctrl = Controls {
+                    eg2_vcf: eg2,
+                    ..Controls::default()
+                };
+                a.set_controls(ctrl).expect("a");
+                b.set_controls(ctrl).expect("b");
+                c.set_controls(ctrl).expect("c");
+            }
+            let x = 0.5 * (2.0 * (t * 259.8415).fract() - 1.0);
+            let (ya, yb, yc) = (a.process(x), b.process(x), c.process(x));
+            assert_eq!(ya.to_bits(), yb.to_bits(), "sample {i} (LP=None)");
+            assert_eq!(ya.to_bits(), yc.to_bits(), "sample {i} (LP=100kHz)");
+        }
+        assert!(
+            a.switches() >= 2,
+            "expected HI to switch up and down, got {}",
+            a.switches()
+        );
+        assert_eq!(a.switches(), b.switches());
+        assert_eq!(a.switches(), c.switches());
     }
 
     /// LP OUT carries the build's own VCA input: the KLM-307's 3.52 kΩ raises the low-pass's
