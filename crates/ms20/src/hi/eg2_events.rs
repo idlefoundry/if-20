@@ -1820,6 +1820,13 @@ struct Comparator {
     ag_rate: f64,
 }
 
+/// Off-audio-thread prepared HOLD tables for [`Envelope::swap_hold`].
+#[derive(Debug)]
+pub struct PreparedHold {
+    data: Box<Data>,
+    hold: f64,
+}
+
 /// The complete EG2 at HI: the accepted contour and the events.
 #[derive(Debug, Clone)]
 pub struct Envelope {
@@ -1946,6 +1953,39 @@ impl Envelope {
     /// Current buffered EG2 outputs (`vca`, `reverse`).
     pub fn present(&self) -> Output {
         self.contour.present()
+    }
+
+    /// Applies EG2 ADSR controls without allocating (leaves HOLD untouched).
+    pub fn set_adsr_panel(&mut self, panel: &Panel) -> Result<(), String> {
+        self.contour.set_panel(panel, self.gates)
+    }
+
+    /// Prepares EG2 HOLD tables off the audio thread for later lock-free swap via [`Envelope::swap_hold`].
+    pub fn prepare_hold(
+        panel: &Panel,
+        trims: &Trims,
+        build: Build,
+    ) -> Result<PreparedHold, String> {
+        if !panel.eg2.hold.is_finite() || !(0.0..=1.0).contains(&panel.eg2.hold) {
+            return Err("invalid EG2 hold control".into());
+        }
+        let data = Data::new(Parts::new(panel, trims, build)?, Detail::default())?;
+        Ok(PreparedHold {
+            data: Box::new(data),
+            hold: panel.eg2.hold,
+        })
+    }
+
+    /// Swaps in HOLD tables prepared off the audio thread, returning the old tables so the caller
+    /// can drop them off the audio thread.
+    pub fn swap_hold(&mut self, mut prepared: PreparedHold) -> Result<PreparedHold, String> {
+        let h = self.hold_at(self.time)?;
+        self.hold = h;
+        self.hold_t = self.time;
+        std::mem::swap(&mut self.d, &mut prepared.data);
+        std::mem::swap(&mut self.last_hold, &mut prepared.hold);
+        self.plan_latch()?;
+        Ok(prepared)
     }
 
     /// Applies EG2 controls: ADSR updates allocate nothing; HOLD changes rebuild only `Data`.

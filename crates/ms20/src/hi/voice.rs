@@ -84,6 +84,10 @@ pub struct Voice {
     ring_watching: bool,
     mixer: Mixer,
     filters: rev1::Path,
+    last_controls: rev1::Controls,
+    last_out: f64,
+    xfade_from: f64,
+    xfade_rem: usize,
 }
 
 impl Voice {
@@ -153,6 +157,10 @@ impl Voice {
             ring_watching: false,
             mixer,
             filters,
+            last_controls: controls,
+            last_out: 0.0,
+            xfade_from: 0.0,
+            xfade_rem: 0,
         };
         v.sync_mixer_and_ring(panel);
         Ok(v)
@@ -248,6 +256,89 @@ impl Voice {
         Ok(())
     }
 
+    /// Applies all real-time-safe controls (pitch, scale, waveforms, PW, FM depths, portamento,
+    /// MG, EG1, EG2 ADSR, mixer, ring mod) with zero allocations. Leaves filter/VCA (`high_pass`,
+    /// `low_pass`, `volume`) and `eg2.hold` untouched so those can be rebuilt on a background
+    /// thread and swapped in via [`Voice::swap_filters`] and [`Voice::swap_eg2_hold`].
+    pub fn set_panel_realtime(&mut self, panel: &Panel) -> Result<(), String> {
+        self.pitch.set_panel(panel)?;
+        self.mg.set_panel(panel)?;
+        self.eg1.set_panel(panel)?;
+        self.eg2.set_adsr_panel(panel)?;
+        self.mixer.set_panel(panel)?;
+        self.sync_mixer_and_ring(panel);
+        let kept_hp = self.panel.high_pass;
+        let kept_lp = self.panel.low_pass;
+        let kept_vol = self.panel.volume;
+        let kept_hold = self.panel.eg2.hold;
+        self.panel = *panel;
+        self.panel.high_pass = kept_hp;
+        self.panel.low_pass = kept_lp;
+        self.panel.volume = kept_vol;
+        self.panel.eg2.hold = kept_hold;
+        Ok(())
+    }
+
+    /// Last modulation/envelope controls applied to the filter + VCA path.
+    pub fn controls_now(&self) -> rev1::Controls {
+        self.last_controls
+    }
+
+    /// Builds a replacement REV 1 filter + VCA path off the audio thread at `panel` and `controls`.
+    pub fn build_filters(
+        cal: &Calibration,
+        rate: f64,
+        panel: &Panel,
+        controls: rev1::Controls,
+    ) -> Result<rev1::Path, String> {
+        rev1::Path::on(
+            *cal,
+            rev1::Read::SignalOut,
+            rate,
+            rev1::Rate::Hi,
+            panel,
+            controls,
+            rev1::Options::DEFAULT,
+        )
+    }
+
+    /// Swaps in a filter + VCA path built off the audio thread, returning the previous path so the
+    /// caller can drop it off the audio thread, and crossfading briefly to avoid any step click.
+    pub fn swap_filters(
+        &mut self,
+        mut next: rev1::Path,
+        panel: &Panel,
+    ) -> Result<rev1::Path, String> {
+        next.set_controls(self.last_controls)?;
+        let old = std::mem::replace(&mut self.filters, next);
+        self.panel.high_pass = panel.high_pass;
+        self.panel.low_pass = panel.low_pass;
+        self.panel.volume = panel.volume;
+        self.xfade_from = self.last_out;
+        self.xfade_rem = 64;
+        Ok(old)
+    }
+
+    /// Prepares EG2 HOLD tables off the audio thread for [`Voice::swap_eg2_hold`].
+    pub fn prepare_eg2_hold(
+        cal: &Calibration,
+        panel: &Panel,
+    ) -> Result<eg2_events::PreparedHold, String> {
+        eg2_events::Envelope::prepare_hold(panel, &cal.trims, cal.build)
+    }
+
+    /// Swaps in EG2 HOLD tables prepared off the audio thread, returning the old tables to drop
+    /// off the audio thread.
+    pub fn swap_eg2_hold(
+        &mut self,
+        prepared: eg2_events::PreparedHold,
+        hold: f64,
+    ) -> Result<eg2_events::PreparedHold, String> {
+        let old = self.eg2.swap_hold(prepared)?;
+        self.panel.eg2.hold = hold;
+        Ok(old)
+    }
+
     /// Converts dial `marks` through this voice's calibration tapers and applies them.
     pub fn set_marks(&mut self, marks: &Panel) -> Result<(), String> {
         let panel = self.cal.panel(marks)?;
@@ -282,12 +373,21 @@ impl Voice {
         };
 
         let mixed = self.mixer.step(one, two);
-        self.filters.set_controls(rev1::Controls {
+        let controls = rev1::Controls {
             eg2_vcf: -eg2_out.reverse,
             to_vcf,
             eg2_vca: eg2_out.vca,
-        })?;
-        Ok(self.filters.process(mixed))
+        };
+        self.last_controls = controls;
+        self.filters.set_controls(controls)?;
+        let mut y = self.filters.process(mixed);
+        if self.xfade_rem > 0 {
+            let alpha = (64 - self.xfade_rem) as f64 / 64.0;
+            y = self.xfade_from * (1.0 - alpha) + y * alpha;
+            self.xfade_rem -= 1;
+        }
+        self.last_out = y;
+        Ok(y)
     }
 
     /// Fills `out` with `SIGNAL OUT` samples in volts (allocates nothing).
