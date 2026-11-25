@@ -119,6 +119,26 @@ pub struct Shapers {
     /// The comparator output's levels watched (NaN: none), and this sample's crossings of them.
     watch: [f64; 2],
     crossings: Crossings,
+    /// VCO 1's PW reference divider constants for allocation-free `set_pw` (`None` for VCO 2).
+    pw_div: Option<PwDivider>,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct PwDivider {
+    v_top_src: f64,
+    r_top_src: f64,
+    vr9_r: f64,
+    r12: f64,
+    ib: f64,
+}
+
+impl PwDivider {
+    fn threshold(&self, pulse_width: f64) -> Result<f64, String> {
+        let (up, lo) = crate::adapt::pot_halves(self.vr9_r, pulse_width)?;
+        let r_up = self.r_top_src + up;
+        let r_lo = lo + self.r12;
+        Ok((self.v_top_src / r_up - self.ib) / (1.0 / r_up + 1.0 / r_lo))
+    }
 }
 
 /// The instants within one sample at which the comparator's output crossed a watched level, in
@@ -320,6 +340,36 @@ impl Shapers {
         let gm = 1e-3;
         let cx = gm / (2.0 * std::f64::consts::PI * amp.gbw);
         let imax = amp.sr * cx * (1.0 + amp.rout / amp.sr_load);
+        let pw_div = if section == Section::Vco1 {
+            let vp = circuit::RAILS
+                .iter()
+                .find(|r| r.0 == "vp")
+                .map_or(15.0, |r| r.1);
+            let r10 = ohms(&parts, "R10")?;
+            let r11 = ohms(&parts, "R11")?;
+            let r_normal = if cal.build.pwm_in.jack() {
+                match find(&parts, "PwmIn.normal")?.kind {
+                    Kind::R(v) | Kind::Link(v) => v,
+                    _ => return Err("PwmIn.normal is not resistive".into()),
+                }
+            } else {
+                0.0
+            };
+            let vr9_r = match find(&parts, "VR9")?.kind {
+                Kind::Pot { r, .. } => r,
+                _ => return Err("VR9 is not a pot".into()),
+            };
+            let r12 = ohms(&parts, "R12")?;
+            Some(PwDivider {
+                v_top_src: vp * r11 / (r10 + r11),
+                r_top_src: r10 * r11 / (r10 + r11) + r_normal,
+                vr9_r,
+                r12,
+                ib: amp.ib,
+            })
+        } else {
+            None
+        };
         let mut s = Self {
             h: 1.0 / rate,
             beta: card.beta,
@@ -367,6 +417,7 @@ impl Shapers {
             saw_load: 0.0,
             watch: [f64::NAN; 2],
             crossings: Crossings::default(),
+            pw_div,
         };
         s.delay = [s.x; Blep::LATENCY + 1];
         // VCO 1's triangle: its kink where the table bends most within a volt of zero, and its
@@ -529,10 +580,27 @@ impl Shapers {
         }
     }
 
+    /// Updates VCO 1's PW reference in closed form without allocation (no-op on VCO 2).
+    pub fn set_pw(&mut self, pulse_width: f64) -> Result<(), String> {
+        if !pulse_width.is_finite() || !(0.0..=1.0).contains(&pulse_width) {
+            return Err("invalid pulse_width".into());
+        }
+        if let Some(div) = self.pw_div {
+            self.reference = div.threshold(pulse_width)?;
+        }
+        Ok(())
+    }
+
     /// Watches the comparator's output (its pin, before its divider) for crossings of `levels`,
     /// V (NaN for none): [`Shapers::crossings`] lists each sample's.
     pub fn watch(&mut self, levels: [f64; 2]) {
         self.watch = levels;
+    }
+
+    /// Disables comparator crossing watching (zero overhead when RING is not selected).
+    pub fn clear_watch(&mut self) {
+        self.watch = [f64::NAN; 2];
+        self.crossings = Crossings::default();
     }
 
     /// The last sample's crossings of the watched levels.
@@ -1269,6 +1337,28 @@ mod tests {
                         "follower derivative {df:e} vs {num_df:e}"
                     );
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn set_pw_matches_pw_reference_across_builds() {
+        for cal in [
+            crate::calibration::DEFAULT,
+            Calibration::REFERENCE_2026_11_23,
+        ] {
+            let mut panel = Panel::default();
+            let mut sh = Shapers::new(Section::Vco1, &panel, &cal, 48_000.0).unwrap();
+            for pw_frac in [0.0, 0.1, 0.5, 0.8, 1.0] {
+                panel.pulse_width = pw_frac;
+                sh.set_pw(pw_frac).unwrap();
+                let expected = pw::reference(&cal, &panel).unwrap().threshold;
+                assert!(
+                    (sh.reference - expected).abs() < 1e-9,
+                    "pw={pw_frac}: got {} vs {}",
+                    sh.reference,
+                    expected
+                );
             }
         }
     }

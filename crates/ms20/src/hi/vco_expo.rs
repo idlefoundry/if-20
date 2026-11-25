@@ -13,6 +13,7 @@ use ms20_circuit::{
     Panel, circuit,
     part::{Kind, Part, Section},
 };
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// The converter's parts: those reached from `{id}_sum`, not through a held node.
 pub fn parts(section: Section, panel: &Panel, cal: &Calibration) -> Result<Vec<Part>, String> {
@@ -272,6 +273,35 @@ impl Table {
             g,
             pitch0: pitch_control(section, panel, cal)?,
         })
+    }
+
+    /// Shared cached table for `section` at `range` (1, 2, 4 or 8) and `cal`.
+    pub fn shared(section: Section, range: usize, cal: &Calibration) -> Result<Arc<Self>, String> {
+        if ![1, 2, 4, 8].contains(&range) {
+            return Err(format!("invalid VCO range {range}"));
+        }
+        type Tables = Mutex<Vec<((Section, usize, Calibration), Arc<Table>)>>;
+        static TABLES: OnceLock<Tables> = OnceLock::new();
+        let tables = TABLES.get_or_init(|| Mutex::new(Vec::new()));
+        let mut tables = tables.lock().map_err(|_| "expo tables poisoned")?;
+        let key = (section, range, *cal);
+        if let Some((_, t)) = tables.iter().find(|(k, _)| *k == key) {
+            return Ok(t.clone());
+        }
+        let mut panel = Panel::default();
+        match section {
+            Section::Vco1 => panel.range_one = range,
+            Section::Vco2 => panel.range_two = range,
+            _ => return Err("a converter is VCO 1's or VCO 2's".into()),
+        }
+        let t = Arc::new(Self::new(section, &panel, cal)?);
+        tables.push((key, t.clone()));
+        Ok(t)
+    }
+
+    /// The pitch control's open-circuit voltage when the table was built, V.
+    pub fn pitch0(&self) -> f64 {
+        self.pitch0
     }
 
     /// The ladder's load on the CV, `(cv - v_sum) / r`: (v_sum, r).

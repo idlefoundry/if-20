@@ -23,26 +23,172 @@ use super::{
 use crate::calibration::Calibration;
 use ms20_circuit::{
     Panel, circuit, devices as md,
-    part::{Kind, Section},
+    part::{Kind, POT_MIN, Section},
 };
+use std::sync::Arc;
 
-/// Below this change a sample (V at IC5's output) the CV is still and the currents are kept.
+/// Below this change a sample (V at IC5's output or modulation inputs) the currents are kept.
 const STILL: f64 = 1e-12;
+const RANGES: [usize; 4] = [1, 2, 4, 8];
 
-/// Both VCOs' pitch path at one panel.
+fn range_index(range: usize) -> Result<usize, String> {
+    match range {
+        1 => Ok(0),
+        2 => Ok(1),
+        4 => Ok(2),
+        8 => Ok(3),
+        _ => Err(format!("invalid VCO range {range}")),
+    }
+}
+
+fn parallel(a: f64, b: f64) -> f64 {
+    a * b / (a + b)
+}
+
+/// Fixed resistor constants for VCO 2's `pitch_control` divider (VR6, R56, R47, VR2.PITCH, R55),
+/// allowing allocation-free `set_panel` updates of `panel.interval`.
+#[derive(Debug, Clone, Copy)]
+struct Vco2PitchDivider {
+    vp: f64,
+    vn: f64,
+    v_trim: f64,
+    r_trim: f64,
+    vr2_r: f64,
+    r55: f64,
+    r47: f64,
+}
+
+impl Vco2PitchDivider {
+    fn of(cal: &Calibration) -> Result<Self, String> {
+        let parts = circuit::section_with(Section::Vco2, &Panel::default(), &cal.trims, cal.build)?;
+        let find = |name: &str| {
+            parts
+                .iter()
+                .find(|p| p.refdes == name)
+                .ok_or_else(|| format!("VCO 2 missing {name}"))
+        };
+        let r = |name: &str| match find(name)?.kind {
+            Kind::R(v) => Ok(v),
+            _ => Err(format!("VCO 2 {name} is not a resistor")),
+        };
+        let vp = circuit::RAILS
+            .iter()
+            .find(|x| x.0 == "vp")
+            .ok_or("missing vp")?
+            .1;
+        let vn = circuit::RAILS
+            .iter()
+            .find(|x| x.0 == "vn")
+            .ok_or("missing vn")?
+            .1;
+        let (vr6_r, vr6_pos) = match find("VR6")?.kind {
+            Kind::Trim { r, pos } => (r, pos),
+            _ => return Err("VCO 2 VR6 is not a trim".into()),
+        };
+        let (up1, lo1) = crate::adapt::pot_halves(vr6_r, vr6_pos)?;
+        let v_trim = (vp / up1 + vn / lo1) / (1.0 / up1 + 1.0 / lo1);
+        let r_trim = parallel(up1, lo1) + r("R56")?;
+        let vr2_r = match find("VR2.PITCH")?.kind {
+            Kind::Pot { r, .. } => r,
+            _ => return Err("VCO 2 VR2.PITCH is not a pot".into()),
+        };
+        Ok(Self {
+            vp,
+            vn,
+            v_trim,
+            r_trim,
+            vr2_r,
+            r55: r("R55")?,
+            r47: r("R47")?,
+        })
+    }
+
+    fn eval(&self, interval: f64) -> Result<f64, String> {
+        let (up2, lo2) = crate::adapt::pot_halves(self.vr2_r, interval)?;
+        let v2 = (self.vp / up2 + self.vn / lo2) / (1.0 / up2 + 1.0 / lo2);
+        let r2 = parallel(up2, lo2) + self.r55;
+        Ok((self.v_trim / self.r_trim + v2 / r2) / (1.0 / self.r_trim + 1.0 / r2 + 1.0 / self.r47))
+    }
+}
+
+/// Fixed constants for `(R30 + VR10 + r_on) * C6` portamento tau updates without allocation.
+#[derive(Debug, Clone, Copy)]
+struct PortamentoConst {
+    r_fixed: f64,
+    vr10_r: f64,
+    c6: f64,
+}
+
+impl PortamentoConst {
+    fn of(cal: &Calibration) -> Result<Self, String> {
+        let parts =
+            circuit::section_with(Section::Keyboard, &Panel::default(), &cal.trims, cal.build)?;
+        let find = |name: &str| {
+            parts
+                .iter()
+                .find(|p| p.refdes == name)
+                .ok_or_else(|| format!("missing {name}"))
+        };
+        let r30 = match find("R30")?.kind {
+            Kind::R(v) => v,
+            _ => return Err("R30".into()),
+        };
+        let vr10_r = match find("VR10")?.kind {
+            Kind::Rheostat { r, .. } => r,
+            _ => return Err("VR10".into()),
+        };
+        let c6 = match find("C6")?.kind {
+            Kind::C(v) | Kind::Ce(v) => v,
+            _ => return Err("C6".into()),
+        };
+        let j23 = match find("J23")?.kind {
+            Kind::J(model) => md::JFETS
+                .iter()
+                .copied()
+                .find(|m| m.name == model)
+                .ok_or("J23's card")?,
+            _ => return Err("J23".into()),
+        };
+        let ohmic = j23.ohmic().map_or(0.0, |o| o.rd + o.rs);
+        let r_on = 1.0 / (2.0 * j23.beta * (-j23.vto)) + ohmic;
+        Ok(Self {
+            r_fixed: r30 + r_on,
+            vr10_r,
+            c6,
+        })
+    }
+
+    fn tau(&self, portamento: f64) -> Result<f64, String> {
+        if !portamento.is_finite() || !(0.0..=1.0).contains(&portamento) {
+            return Err("invalid portamento".into());
+        }
+        Ok((self.r_fixed + (self.vr10_r * portamento).max(POT_MIN)) * self.c6)
+    }
+}
+
+/// Both VCOs' pitch path at one panel (or live-updatable via [`PitchPath::for_voice`] + [`PitchPath::set_panel`]).
 #[derive(Debug, Clone)]
 pub struct PitchPath {
     keys: Keys,
     bus: Bus,
-    tables: [Table; 2],
+    /// Active range table for VCO 1 and VCO 2.
+    tables: [Arc<Table>; 2],
+    /// Optional full 4-range cache `[1, 2, 4, 8]` per VCO (populated by [`PitchPath::for_voice`]).
+    all_tables: Option<[[Arc<Table>; 4]; 2]>,
+    vco2_pitch: Vco2PitchDivider,
+    porta: PortamentoConst,
+    rate: f64,
     shifts: [f64; 2],
     cores: [Core; 2],
     /// Portamento's step factor a sample, and IC5's output now and its target.
     glide: f64,
     v: f64,
     target: f64,
-    /// The currents of the last CV.
+    /// The currents and `@to_vcf` of the last CV / modulation evaluation.
     currents: [f64; 2],
+    last_mg: f64,
+    last_eg1: f64,
+    last_to_vcf: f64,
     stale: bool,
     /// Both VCOs' waveshapers, when prepared ([`PitchPath::with_shapers`]).
     shapers: Option<Box<[Shapers; 2]>>,
@@ -52,36 +198,131 @@ impl PitchPath {
     /// Prepares the path at `panel` (tables and maps: a few seconds the first time in a process,
     /// off the audio thread).
     pub fn new(panel: &Panel, cal: &Calibration, rate: f64) -> Result<Self, String> {
-        let t1 = Table::new(Section::Vco1, panel, cal)?;
-        let t2 = Table::new(Section::Vco2, panel, cal)?;
+        let t1 = Table::shared(Section::Vco1, panel.range_one, cal)?;
+        let t2 = Table::shared(Section::Vco2, panel.range_two, cal)?;
         let keys = Keys::new(panel, cal, [&t1, &t2])?;
+        let vco2_pitch = Vco2PitchDivider::of(cal)?;
+        let porta = PortamentoConst::of(cal)?;
         let shifts = [
             t1.shift(Section::Vco1, panel, cal)?,
-            t2.shift(Section::Vco2, panel, cal)?,
+            t2.pitch0() - vco2_pitch.eval(panel.interval)?,
         ];
         let m1 = CoreMap::shared_at(Section::Vco1, cal, Boundary::Core)?;
         let m2 = CoreMap::shared_at(Section::Vco2, cal, Boundary::Loaded)?;
         let cores = [Core::new(m1, rate)?, Core::new(m2, rate)?];
-        let glide = libm::exp(-1.0 / (rate * portamento_tau(panel, cal)?));
+        let glide = libm::exp(-1.0 / (rate * porta.tau(panel.portamento)?));
         let v = keys.buffered[24];
+        let bus = Bus::new(panel, cal)?;
         Ok(Self {
-            bus: Bus::new(panel, cal)?,
+            last_to_vcf: bus.to_vcf_0,
+            bus,
             keys,
             tables: [t1, t2],
+            all_tables: None,
+            vco2_pitch,
+            porta,
+            rate,
             shifts,
             cores,
             glide,
             v,
             target: v,
             currents: [0.0; 2],
+            last_mg: 0.0,
+            last_eg1: 0.0,
             stale: true,
             shapers: None,
         })
     }
 
+    /// Prepares the path for a full voice: pre-caches all 4 range tables per VCO so `set_panel`
+    /// switches SCALE without allocating, and wires `mg_source_r` and `eg1_source_r` into `Bus`.
+    pub fn for_voice(
+        panel: &Panel,
+        cal: &Calibration,
+        rate: f64,
+        mg_source_r: f64,
+        eg1_source_r: f64,
+    ) -> Result<Self, String> {
+        let mut t1_all = Vec::with_capacity(4);
+        let mut t2_all = Vec::with_capacity(4);
+        for range in RANGES {
+            t1_all.push(Table::shared(Section::Vco1, range, cal)?);
+            t2_all.push(Table::shared(Section::Vco2, range, cal)?);
+        }
+        let all_tables: [[Arc<Table>; 4]; 2] = [
+            t1_all.try_into().map_err(|_| "4 VCO 1 tables")?,
+            t2_all.try_into().map_err(|_| "4 VCO 2 tables")?,
+        ];
+        let i1 = range_index(panel.range_one)?;
+        let i2 = range_index(panel.range_two)?;
+        let t1 = all_tables[0][i1].clone();
+        let t2 = all_tables[1][i2].clone();
+        let keys = Keys::new(panel, cal, [&t1, &t2])?;
+        let vco2_pitch = Vco2PitchDivider::of(cal)?;
+        let porta = PortamentoConst::of(cal)?;
+        let shifts = [
+            t1.shift(Section::Vco1, panel, cal)?,
+            t2.pitch0() - vco2_pitch.eval(panel.interval)?,
+        ];
+        let m1 = CoreMap::shared_at(Section::Vco1, cal, Boundary::Core)?;
+        let m2 = CoreMap::shared_at(Section::Vco2, cal, Boundary::Loaded)?;
+        let cores = [Core::new(m1, rate)?, Core::new(m2, rate)?];
+        let glide = libm::exp(-1.0 / (rate * porta.tau(panel.portamento)?));
+        let v = keys.buffered[24];
+        let bus = Bus::with_sources(panel, cal, mg_source_r, eg1_source_r)?;
+        Ok(Self {
+            last_to_vcf: bus.to_vcf_0,
+            bus,
+            keys,
+            tables: [t1, t2],
+            all_tables: Some(all_tables),
+            vco2_pitch,
+            porta,
+            rate,
+            shifts,
+            cores,
+            glide,
+            v,
+            target: v,
+            currents: [0.0; 2],
+            last_mg: 0.0,
+            last_eg1: 0.0,
+            stale: true,
+            shapers: None,
+        })
+    }
+
+    /// Applies MASTER TUNE, VCO 2 PITCH (`interval`), FM depths, PORTAMENTO, VCO 1/2 SCALE
+    /// (`range_one`/`range_two`, when constructed with [`PitchPath::for_voice`]), and VCO 1 PW
+    /// without allocation.
+    pub fn set_panel(&mut self, panel: &Panel) -> Result<(), String> {
+        self.bus.set_panel(panel)?;
+        if let Some(all) = &self.all_tables {
+            let i1 = range_index(panel.range_one)?;
+            let i2 = range_index(panel.range_two)?;
+            self.tables[0] = Arc::clone(&all[0][i1]);
+            self.tables[1] = Arc::clone(&all[1][i2]);
+            self.keys
+                .set_ladders([self.tables[0].ladder(), self.tables[1].ladder()]);
+        }
+        self.shifts[1] = self.tables[1].pitch0() - self.vco2_pitch.eval(panel.interval)?;
+        self.glide = libm::exp(-1.0 / (self.rate * self.porta.tau(panel.portamento)?));
+        if let Some(sh) = self.shapers.as_mut() {
+            sh[0].set_pw(panel.pulse_width)?;
+        }
+        self.stale = true;
+        Ok(())
+    }
+
     /// Holds `key` (0 to 36): IC5's output glides to its steady value.
     pub fn key(&mut self, key: usize) {
         self.target = self.keys.buffered[key.min(36)];
+    }
+
+    /// Holds a MIDI note (exact on C2..C5 = 36..=72, extrapolated in Hz/V outside).
+    pub fn midi_note(&mut self, note: u8) {
+        self.target = self.keys.midi_voltage(note);
     }
 
     /// Releases every key: J23 is held off and C6 keeps its charge, so IC5's output stays where
@@ -119,6 +360,11 @@ impl PitchPath {
         self.currents
     }
 
+    /// The keyboard table, for inspecting key/MIDI voltages.
+    pub fn keys(&self) -> &Keys {
+        &self.keys
+    }
+
     /// Prepares both VCOs' waveshapers (`hi::shapers`, VCO 1's triangle glitch included; off the
     /// audio thread), their coupling capacitors started at the path's present currents.
     pub fn with_shapers(
@@ -127,7 +373,7 @@ impl PitchPath {
         cal: &Calibration,
         rate: f64,
     ) -> Result<Self, String> {
-        self.advance();
+        self.advance_mod(0.0, 0.0);
         let mut out = Vec::with_capacity(2);
         for (k, section) in [Section::Vco1, Section::Vco2].into_iter().enumerate() {
             let map = self.cores[k].map();
@@ -145,19 +391,27 @@ impl PitchPath {
         Ok(self)
     }
 
-    /// Moves IC5's output a sample and, if it moved, the currents.
+    /// Moves IC5's output a sample and, if it or modulation moved, updates the currents and `@to_vcf`.
     #[inline]
-    fn advance(&mut self) {
+    fn advance_mod(&mut self, mg_triangle: f64, eg1_vco: f64) {
         let next = self.target + (self.v - self.target) * self.glide;
-        if (next - self.v).abs() > STILL || self.stale {
+        let moved_v = (next - self.v).abs() > STILL;
+        let moved_mod =
+            (mg_triangle - self.last_mg).abs() > STILL || (eg1_vco - self.last_eg1).abs() > STILL;
+        if moved_v || moved_mod || self.stale {
             self.v = next;
+            self.last_mg = mg_triangle;
+            self.last_eg1 = eg1_vco;
             let (c1, c2) = self.keys.cvs(self.v);
             let [t1, t2] = &self.tables;
-            let base = self.bus.bases(t1.input(c1), t2.input(c2));
+            let (base, to_vcf) =
+                self.bus
+                    .bases_mod(t1.input(c1), t2.input(c2), mg_triangle, eg1_vco);
             self.currents = [
                 t1.current(c1, base + self.shifts[0]),
                 t2.current(c2, base + self.shifts[1]),
             ];
+            self.last_to_vcf = to_vcf;
             self.stale = false;
         }
     }
@@ -165,7 +419,7 @@ impl PitchPath {
     /// One output sample: both VCOs' band-limited ramps.
     #[inline]
     pub fn tick(&mut self) -> [f64; 2] {
-        self.advance();
+        self.advance_mod(0.0, 0.0);
         [
             self.cores[0].tick(self.currents[0]),
             self.cores[1].tick(self.currents[1]),
@@ -176,7 +430,14 @@ impl PitchPath {
     /// without them, the default outputs).
     #[inline]
     pub fn tick_outputs(&mut self) -> [Outputs; 2] {
-        self.advance();
+        self.tick_outputs_mod(0.0, 0.0).0
+    }
+
+    /// One output sample with live MG triangle and EG1 VCO modulation inputs; returns
+    /// `(vco_outputs, to_vcf)`.
+    #[inline]
+    pub fn tick_outputs_mod(&mut self, mg_triangle: f64, eg1_vco: f64) -> ([Outputs; 2], f64) {
+        self.advance_mod(mg_triangle, eg1_vco);
         let mut out = [Outputs::default(); 2];
         for (k, o) in out.iter_mut().enumerate() {
             self.cores[k].tick(self.currents[k]);
@@ -184,7 +445,7 @@ impl PitchPath {
                 *o = sh[k].tick(&self.cores[k]);
             }
         }
-        out
+        (out, self.last_to_vcf)
     }
 
     pub fn core(&self, k: usize) -> &Core {
@@ -201,34 +462,78 @@ impl PitchPath {
 /// Portamento's time constant at `panel`, s: (R30 + VR10 + J23's zero-bias channel and ohmic
 /// terminals) C6, C6 as `cal`'s build has it.
 pub fn portamento_tau(panel: &Panel, cal: &Calibration) -> Result<f64, String> {
-    let parts = circuit::section_with(Section::Keyboard, panel, &cal.trims, cal.build)?;
-    let find = |name: &str| {
-        parts
-            .iter()
-            .find(|p| p.refdes == name)
-            .ok_or_else(|| format!("missing {name}"))
-    };
-    let r30 = match find("R30")?.kind {
-        Kind::R(v) => v,
-        _ => return Err("R30".into()),
-    };
-    let vr10 = match find("VR10")?.kind {
-        Kind::Rheostat { r, pos, .. } => (r * pos).max(ms20_circuit::part::POT_MIN),
-        _ => return Err("VR10".into()),
-    };
-    let c6 = match find("C6")?.kind {
-        Kind::C(v) | Kind::Ce(v) => v,
-        _ => return Err("C6".into()),
-    };
-    let j23 = match find("J23")?.kind {
-        Kind::J(model) => md::JFETS
-            .iter()
-            .copied()
-            .find(|m| m.name == model)
-            .ok_or("J23's card")?,
-        _ => return Err("J23".into()),
-    };
-    let ohmic = j23.ohmic().map_or(0.0, |o| o.rd + o.rs);
-    let r_on = 1.0 / (2.0 * j23.beta * (-j23.vto)) + ohmic;
-    Ok((r30 + vr10 + r_on) * c6)
+    PortamentoConst::of(cal)?.tau(panel.portamento)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::hi::{mg, vco_expo};
+
+    #[test]
+    fn vco2_pitch_divider_matches_pitch_control_across_builds() {
+        for cal in [
+            crate::calibration::DEFAULT,
+            Calibration::REFERENCE_2026_11_23,
+        ] {
+            let div = Vco2PitchDivider::of(&cal).unwrap();
+            let mut panel = Panel::default();
+            for interval in [0.0, 0.25, 0.5, 0.75, 1.0] {
+                panel.interval = interval;
+                let got = div.eval(interval).unwrap();
+                let expected = vco_expo::pitch_control(Section::Vco2, &panel, &cal).unwrap();
+                assert!(
+                    (got - expected).abs() < 1e-12,
+                    "interval={interval}: got {got} vs {expected}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn pitch_path_for_voice_live_updates_and_midi_range() {
+        let cal = Calibration::REFERENCE_2026_11_23;
+        let mut panel = Panel {
+            pitch_mg_depth: 0.5,
+            pitch_eg_depth: 0.5,
+            ..Panel::default()
+        };
+        let mut path = PitchPath::for_voice(&panel, &cal, 48_000.0, mg::TRIANGLE_SOURCE, 667.0)
+            .unwrap()
+            .with_shapers(&panel, &cal, 48_000.0)
+            .unwrap();
+        // Check MIDI notes 21..=91 produce valid finite currents and outputs.
+        for note in [21u8, 36, 48, 60, 69, 72, 84, 91] {
+            path.midi_note(note);
+            path.hold_at(path.keys().midi_voltage(note));
+            let (outs, to_vcf) = path.tick_outputs_mod(2.0, 3.0);
+            assert!(to_vcf.is_finite());
+            for (k, o) in outs.iter().enumerate() {
+                assert!(path.currents()[k].is_finite() && path.currents()[k] > 0.0);
+                assert!(o.saw.is_finite() && o.pulse.is_finite());
+            }
+        }
+        // Check modulation changes currents and to_vcf.
+        path.hold_at(path.keys().buffered[24]);
+        let (_, v_lo) = path.tick_outputs_mod(-2.0, 0.0);
+        let i_lo = path.currents()[0];
+        let (_, v_hi) = path.tick_outputs_mod(2.0, 5.0);
+        let i_hi = path.currents()[0];
+        assert!((v_hi - v_lo).abs() > 3.0, "to_vcf span {}", v_hi - v_lo);
+        assert!(
+            (i_hi - i_lo).abs() > 1e-7,
+            "FM current delta {}",
+            i_hi - i_lo
+        );
+        // Check live set_panel across scales, interval, tune, portamento, PW.
+        panel.range_one = 1;
+        panel.range_two = 8;
+        panel.interval = 0.75;
+        panel.master_tune = 0.25;
+        panel.portamento = 0.4;
+        panel.pulse_width = 0.6;
+        path.set_panel(&panel).unwrap();
+        let (outs, _) = path.tick_outputs_mod(0.0, 5.0);
+        assert!(outs[0].saw.is_finite() && outs[1].saw.is_finite());
+    }
 }

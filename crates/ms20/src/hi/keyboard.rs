@@ -191,6 +191,25 @@ impl Keys {
         let (v2, r2) = self.ladders[1];
         (c1 * r2 + v2 * self.r_link) / (r2 + self.r_link)
     }
+
+    /// Updates both VCOs' ladder laws `(v_sum, r)` when a range switch changes (no allocation).
+    pub fn set_ladders(&mut self, ladders: [(f64, f64); 2]) {
+        self.ladders = ladders;
+    }
+
+    /// IC5's target voltage for a MIDI note: exact `buffered[0..37]` for C2..C5 (MIDI 36..=72),
+    /// geometrically extrapolated in Hz/V outside the 37-key bed and clamped to the converter's
+    /// valid CV range (`[0.25, 10.5]` V).
+    pub fn midi_voltage(&self, note: u8) -> f64 {
+        let v = if (36..=72).contains(&note) {
+            self.buffered[(note - 36) as usize]
+        } else if note < 36 {
+            self.buffered[0] * libm::exp2((note as f64 - 36.0) / 12.0)
+        } else {
+            self.buffered[36] * libm::exp2((note as f64 - 72.0) / 12.0)
+        };
+        v.clamp(vco_expo::CV_GRID.0, 10.5)
+    }
 }
 
 fn buffered_at(panel: &Panel, cal: &Calibration, key: usize) -> Result<f64, String> {

@@ -59,6 +59,16 @@ pub struct Timing {
     release_r: f64,
     c: f64,
     ib: f64,
+    // Fixed constants for allocation-free `set_panel`.
+    attack_r_fixed: f64,
+    r_vr33: f64,
+    r_vr32: f64,
+    r178: f64,
+    r_vr31_release: f64,
+    pot_sustain_r: f64,
+    top_r: f64,
+    top_v: f64,
+    sustain_load: f64,
     // Attack terminal, shared node, decay source, release sink.
     x: [f64; 4],
     env: f64,
@@ -140,23 +150,61 @@ impl Timing {
             }
             _ => return Err("IC21 is not an amplifier".into()),
         };
+        let track = |name: &str| -> Result<f64, String> {
+            match *kind(name)? {
+                Kind::Rheostat { r, .. } => Ok(r),
+                _ => Err(format!("EG2 {name} is not a rheostat")),
+            }
+        };
+        let attack_r_fixed = parallel(r180, r179);
+        let r178 = value("R178")?;
         let attack_v = vp * r179 / (r180 + r179);
         Ok(Self {
             n: card(false),
             p: card(true),
             vp,
             attack_v,
-            attack_r: value("VR33")? + parallel(r180, r179),
+            attack_r: value("VR33")? + attack_r_fixed,
             sustain_v,
             sustain_r,
-            decay_r: value("VR32")? + value("R178")? + sustain_r,
+            decay_r: value("VR32")? + r178 + sustain_r,
             release_r: value("VR31.RELEASE")?,
             c: value("C40")?,
             ib,
+            attack_r_fixed,
+            r_vr33: track("VR33")?,
+            r_vr32: track("VR32")?,
+            r178,
+            r_vr31_release: track("VR31.RELEASE")?,
+            pot_sustain_r: pot_r,
+            top_r,
+            top_v,
+            sustain_load,
             x: [attack_v, sustain_v, sustain_v, 0.0],
             env: 0.0,
             counters: Counters::default(),
         })
+    }
+
+    /// Updates ATTACK, DECAY, SUSTAIN and RELEASE in closed form without allocation.
+    pub fn set_panel(&mut self, panel: &Panel) -> Result<(), String> {
+        let eg = panel.eg2;
+        if [eg.hold, eg.attack, eg.decay, eg.sustain, eg.release]
+            .iter()
+            .any(|v| !v.is_finite() || !(0.0..=1.0).contains(v))
+        {
+            return Err("invalid EG2 control".into());
+        }
+        let parallel = |a: f64, b: f64| a * b / (a + b);
+        let top = (self.pot_sustain_r * (1.0 - eg.sustain)).max(POT_MIN);
+        let bottom = (self.pot_sustain_r * eg.sustain).max(POT_MIN);
+        let sustain_bottom = parallel(bottom, self.sustain_load);
+        self.sustain_r = parallel(self.top_r + top, sustain_bottom);
+        self.sustain_v = self.top_v * sustain_bottom / (self.top_r + top + sustain_bottom);
+        self.attack_r = (self.r_vr33 * eg.attack).max(POT_MIN) + self.attack_r_fixed;
+        self.decay_r = (self.r_vr32 * eg.decay).max(POT_MIN) + self.r178 + self.sustain_r;
+        self.release_r = (self.r_vr31_release * eg.release).max(POT_MIN);
+        Ok(())
     }
 
     pub fn counters(&self) -> Counters {
@@ -310,6 +358,10 @@ impl RateTiming {
         }
         self.ready = false;
         self.prepare(g)
+    }
+    pub(super) fn set_panel(&mut self, panel: &Panel, g: Gates) -> Result<(), String> {
+        self.timing.set_panel(panel)?;
+        self.restart(g)
     }
     pub(super) fn polynomial(&mut self, g: Gates) -> Result<([f64; 4], f64), String> {
         if !self.ready || self.elapsed >= self.h {

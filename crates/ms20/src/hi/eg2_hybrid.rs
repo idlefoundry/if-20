@@ -1467,6 +1467,9 @@ pub struct Envelope {
     pub time: f64,
     core_end: f64,
     pub gate_events: Option<Vec<(f64, Event)>>,
+    trims: Trims,
+    build: Build,
+    last_hold: f64,
 }
 impl Envelope {
     pub fn new(panel: &Panel, trims: &Trims, build: Build, rate: f64) -> Result<Self, String> {
@@ -1487,9 +1490,32 @@ impl Envelope {
             time: 0.0,
             core_end: h,
             gate_events: None,
+            trims: *trims,
+            build,
+            last_hold: panel.eg2.hold,
         };
         m.plan_comp()?;
         Ok(m)
+    }
+
+    /// Applies EG2 controls: ADSR updates allocate nothing; HOLD changes rebuild only `MemoryData`.
+    pub fn set_panel(&mut self, panel: &Panel) -> Result<(), String> {
+        if !panel.eg2.hold.is_finite() || !(0.0..=1.0).contains(&panel.eg2.hold) {
+            return Err("invalid EG2 hold control".into());
+        }
+        self.core.set_panel(panel, self.gates)?;
+        if (panel.eg2.hold - self.last_hold).abs() > 1e-12 {
+            let data = Arc::new(MemoryData::prepare(Parts::new(
+                panel,
+                &self.trims,
+                self.build,
+            )?)?);
+            self.memory.materialize();
+            self.memory.data = data;
+            self.memory.plan()?;
+            self.last_hold = panel.eg2.hold;
+        }
+        self.plan_comp()
     }
     pub fn record_events(&mut self) {
         self.gate_events = Some(Vec::new());
@@ -1957,5 +1983,42 @@ mod tests {
                 "{actual} vs {expected}"
             );
         }
+    }
+
+    #[test]
+    fn envelope_set_panel_matches_fresh_on_adsr_and_hold() {
+        let cal = crate::calibration::Calibration::REFERENCE_2026_11_23;
+        let base = Panel::default();
+        let mut target = Panel::default();
+        target.eg2.hold = 0.25;
+        target.eg2.attack = 0.2;
+        target.eg2.decay = 0.4;
+        target.eg2.sustain = 0.6;
+        target.eg2.release = 0.3;
+        let rate = 48_000.0;
+        let dt = 1.0 / rate;
+        let mut updated = Envelope::new(&base, &cal.trims, cal.build, rate).unwrap();
+        updated.set_panel(&target).unwrap();
+        let mut fresh = Envelope::new(&target, &cal.trims, cal.build, rate).unwrap();
+        let mut max_diff = 0.0_f64;
+        for n in 0..4800 {
+            let (from, to) = if n == 10 {
+                (5.0, 0.0)
+            } else if n < 10 {
+                (5.0, 5.0)
+            } else if n == 2400 {
+                (0.0, 5.0)
+            } else if n < 2400 {
+                (0.0, 0.0)
+            } else {
+                (5.0, 5.0)
+            };
+            let a = updated.advance(from, to, dt).unwrap();
+            let b = fresh.advance(from, to, dt).unwrap();
+            max_diff = max_diff
+                .max((a.vca - b.vca).abs())
+                .max((a.reverse - b.reverse).abs());
+        }
+        assert!(max_diff < 1e-9, "EG2 set_panel max diff = {max_diff:e}");
     }
 }
