@@ -11,10 +11,18 @@ use ms20_circuit::panel::{Filter, Panel, WaveformOne, WaveformTwo};
 use ms20_circuit::part::Taper;
 use nih_plug::prelude::*;
 use std::sync::mpsc::{self, Receiver, Sender};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::thread::{self, JoinHandle};
 
 const CAL: Calibration = Calibration::REFERENCE_2026_11_23;
+const PRECOMPUTED_TABLES: &[u8] = include_bytes!("../assets/ref_2026_11_23.bin");
+
+fn ensure_precomputed() {
+    static INSTALLED: OnceLock<()> = OnceLock::new();
+    INSTALLED.get_or_init(|| {
+        let _ = ms20::hi::precomputed::install(PRECOMPUTED_TABLES);
+    });
+}
 /// Maps SIGNAL OUT volts to DAW float (`2.0 V` peak = `0 dBFS`).
 const OUT_GAIN: f64 = 0.75;
 const HELD_CAP: usize = 32;
@@ -349,6 +357,7 @@ impl TaperTable {
         frac.clamp(0.0, 1.0)
     }
 
+    #[allow(clippy::field_reassign_with_default)]
     fn to_panel(&self, p: &If20Params) -> Panel {
         let mut panel = Panel::default();
         panel.waveform_one = p.vco1_wave.value().to_circuit();
@@ -418,6 +427,7 @@ enum WorkerReq {
     Shutdown,
 }
 
+#[allow(clippy::large_enum_variant)]
 enum WorkerResp {
     Voice(Box<Voice>, f64),
     Filters(Box<Rev1Path>, Panel),
@@ -437,14 +447,11 @@ impl Worker {
         let handle = thread::Builder::new()
             .name("if20-worker".into())
             .spawn(move || {
-                // Immediately pre-warm MG grid, VCO core maps, and 4-range expo tables off the audio thread.
+                // Install embedded precomputed tables (< 5 ms once) so any table lookup is instant.
+                ensure_precomputed();
                 let _ = warm_shared_tables(&CAL);
 
-                loop {
-                    let first = match req_rx.recv() {
-                        Ok(m) => m,
-                        Err(_) => break,
-                    };
+                while let Ok(first) = req_rx.recv() {
                     // Coalesce burst knob drags to the latest request of each kind while dropping old objects.
                     let mut build_voice: Option<(f64, Panel)> = None;
                     let mut rebuild_filters: Option<(f64, Panel, Controls)> = None;
@@ -703,12 +710,22 @@ impl Plugin for If20Test {
         self.sample_rate = sr;
         let panel = self.tapers.to_panel(&self.params);
         if (self.voice_rate - sr).abs() > 1.0 || self.voice.is_none() {
+            ensure_precomputed();
             self.pending_filter = panel;
             self.pending_hold = panel.eg2.hold;
-            let _ = self
-                .worker
-                .tx
-                .send(WorkerReq::BuildVoice { rate: sr, panel });
+            match Voice::new(&panel, &CAL, sr) {
+                Ok(v) => {
+                    self.voice = Some(Box::new(v));
+                    self.voice_rate = sr;
+                    self.last_fast = panel;
+                }
+                Err(_) => {
+                    let _ = self
+                        .worker
+                        .tx
+                        .send(WorkerReq::BuildVoice { rate: sr, panel });
+                }
+            }
         }
         true
     }

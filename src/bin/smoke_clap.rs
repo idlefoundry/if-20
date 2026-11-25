@@ -172,9 +172,14 @@ fn main() {
         }
         let lp_cutoff_id = lp_cutoff_id.expect("LPF Cutoff param");
 
+        let t_act = Instant::now();
         assert!(
             (plugin.activate.unwrap())(plugin_ptr, 48_000.0, 64, 256),
             "activate failed"
+        );
+        println!(
+            "plugin activated in {:.1} ms",
+            t_act.elapsed().as_secs_f64() * 1e3
         );
         assert!(
             (plugin.start_processing.unwrap())(plugin_ptr),
