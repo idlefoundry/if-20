@@ -94,9 +94,40 @@ fn network(parts: &[Part]) -> Result<Net, String> {
     Ok(net)
 }
 
+static CHARACTERS: OnceLock<Mutex<Vec<(Calibration, Character)>>> = OnceLock::new();
+
 impl Character {
-    /// The characterisation of the ring of `cal`, driven by its VCOs' comparators.
+    /// Installs a precomputed characterisation into the process-wide cache for `cal`.
+    pub(super) fn install(cal: &Calibration, c: Character) -> Result<(), String> {
+        let cache = CHARACTERS.get_or_init(|| Mutex::new(Vec::new()));
+        let mut cache = cache.lock().map_err(|_| "ring cache poisoned")?;
+        if let Some(entry) = cache.iter_mut().find(|(k, _)| k == cal) {
+            entry.1 = c;
+        } else {
+            cache.push((*cal, c));
+        }
+        Ok(())
+    }
+
+    /// The characterisation of the ring of `cal`, driven by its VCOs' comparators (cached per `cal`).
     pub fn of(cal: &Calibration) -> Result<Character, String> {
+        let cache = CHARACTERS.get_or_init(|| Mutex::new(Vec::new()));
+        {
+            let guard = cache.lock().map_err(|_| "ring cache poisoned")?;
+            if let Some((_, c)) = guard.iter().find(|(k, _)| k == cal) {
+                return Ok(*c);
+            }
+        }
+        let c = Self::compute(cal)?;
+        let mut guard = cache.lock().map_err(|_| "ring cache poisoned")?;
+        if let Some((_, existing)) = guard.iter().find(|(k, _)| k == cal) {
+            return Ok(*existing);
+        }
+        guard.push((*cal, c));
+        Ok(c)
+    }
+
+    fn compute(cal: &Calibration) -> Result<Character, String> {
         let base = Panel::default();
         let ring = cal.parts(&[Section::Ring], &base)?;
         // Each comparator's clamped levels and slew at its pin, through `rout` into its divider

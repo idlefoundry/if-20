@@ -66,6 +66,8 @@ pub const MAP_TOLERANCE: Tolerance = Tolerance {
     max_share: 1.0 / 4000.0,
 };
 
+type CoreMapCache = Mutex<Vec<((Section, Calibration, Boundary), Arc<CoreMap>)>>;
+
 impl CoreMap {
     /// The currents of the map's entries.
     pub fn currents() -> Vec<f64> {
@@ -183,16 +185,99 @@ impl CoreMap {
         Self::shared_at(section, cal, Boundary::Reset)
     }
 
+    fn shared_cache() -> &'static CoreMapCache {
+        static MAPS: OnceLock<CoreMapCache> = OnceLock::new();
+        MAPS.get_or_init(|| Mutex::new(Vec::new()))
+    }
+
+    /// Installs a precomputed core map into the process-wide cache.
+    pub(super) fn install_shared_at(
+        section: Section,
+        cal: &Calibration,
+        boundary: Boundary,
+        m: Arc<CoreMap>,
+    ) -> Result<(), String> {
+        let mut maps = Self::shared_cache()
+            .lock()
+            .map_err(|_| "core maps poisoned")?;
+        let key = (section, *cal, boundary);
+        if let Some(entry) = maps.iter_mut().find(|(k, _)| *k == key) {
+            entry.1 = m;
+        } else {
+            maps.push((key, m));
+        }
+        Ok(())
+    }
+
+    pub(super) fn encode(&self, out: &mut Vec<u8>) {
+        use super::precomputed as pc;
+        pc::put_f64(out, self.ln_i0);
+        pc::put_f64(out, self.step);
+        pc::put_f64(out, self.end);
+        pc::put_u32(out, self.entries.len() as u32);
+        for e in &self.entries {
+            pc::put_f64(out, e.threshold);
+            pc::put_f64(out, e.event);
+            pc::put_f64(out, e.capacitance);
+        }
+        pc::put_f64_slice(out, &self.charges);
+        pc::put_u32(out, self.shapes.len() as u32);
+        for sh in &self.shapes {
+            for &v in sh {
+                pc::put_f64(out, v);
+            }
+        }
+    }
+
+    pub(super) fn decode(
+        section: Section,
+        boundary: Boundary,
+        cur: &mut &[u8],
+    ) -> Result<Self, String> {
+        use super::precomputed as pc;
+        let ln_i0 = pc::get_f64(cur)?;
+        let step = pc::get_f64(cur)?;
+        let end = pc::get_f64(cur)?;
+        let n_entries = pc::get_u32(cur)? as usize;
+        let mut entries = Vec::with_capacity(n_entries);
+        for _ in 0..n_entries {
+            entries.push(Entry {
+                threshold: pc::get_f64(cur)?,
+                event: pc::get_f64(cur)?,
+                capacitance: pc::get_f64(cur)?,
+            });
+        }
+        let charges = pc::get_f64_vec(cur)?;
+        let n_shapes = pc::get_u32(cur)? as usize;
+        let mut shapes = Vec::with_capacity(n_shapes);
+        for _ in 0..n_shapes {
+            let mut sh = [0.0; vco_prep::SHAPE];
+            for v in &mut sh {
+                *v = pc::get_f64(cur)?;
+            }
+            shapes.push(sh);
+        }
+        Ok(Self {
+            section,
+            boundary,
+            ln_i0,
+            step,
+            entries,
+            charges,
+            end,
+            shapes,
+        })
+    }
+
     /// As [`CoreMap::shared`], the network at `boundary`.
     pub fn shared_at(
         section: Section,
         cal: &Calibration,
         boundary: Boundary,
     ) -> Result<Arc<CoreMap>, String> {
-        type Maps = Mutex<Vec<((Section, Calibration, Boundary), Arc<CoreMap>)>>;
-        static MAPS: OnceLock<Maps> = OnceLock::new();
-        let maps = MAPS.get_or_init(|| Mutex::new(Vec::new()));
-        let mut maps = maps.lock().map_err(|_| "core maps poisoned")?;
+        let mut maps = Self::shared_cache()
+            .lock()
+            .map_err(|_| "core maps poisoned")?;
         let key = (section, *cal, boundary);
         if let Some((_, m)) = maps.iter().find(|(k, _)| *k == key) {
             return Ok(m.clone());

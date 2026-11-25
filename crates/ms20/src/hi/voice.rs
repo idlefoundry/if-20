@@ -62,6 +62,7 @@ pub fn warm_shared_tables(cal: &Calibration) -> Result<(), String> {
         let _ = Table::shared(Section::Vco1, range, cal)?;
         let _ = Table::shared(Section::Vco2, range, cal)?;
     }
+    let _ = super::ring::Character::of(cal)?;
     Ok(())
 }
 

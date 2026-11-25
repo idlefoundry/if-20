@@ -100,12 +100,126 @@ type Shared = Mutex<Vec<(Vec<u64>, Arc<Grid>)>>;
 static GRIDS: Shared = Mutex::new(Vec::new());
 
 impl Grid {
-    /// The grid for `cal` (shared within the process).
-    pub fn shared(cal: &Calibration) -> Result<Arc<Grid>, String> {
+    fn cache_key(cal: &Calibration) -> Result<(Vec<f64>, Vec<u64>), String> {
         let rates = Self::rates(cal)?;
         let mut key: Vec<u64> = rates.iter().map(|r| r.to_bits()).collect();
         let parts = cal.parts(&[Section::ModulationGenerator], &Panel::default())?;
         key.extend(format!("{parts:?}").bytes().map(u64::from));
+        Ok((rates, key))
+    }
+
+    /// Installs a precomputed grid into the process-wide cache for `cal`.
+    pub(super) fn install_shared(cal: &Calibration, g: Arc<Grid>) -> Result<(), String> {
+        let (_, key) = Self::cache_key(cal)?;
+        let mut grids = GRIDS.lock().map_err(|_| "MG grids poisoned")?;
+        if let Some(entry) = grids.iter_mut().find(|(k, _)| *k == key) {
+            entry.1 = g;
+        } else {
+            grids.push((key, g));
+        }
+        Ok(())
+    }
+
+    pub(super) fn encode(&self, out: &mut Vec<u8>) {
+        use super::precomputed as pc;
+        pc::put_f64_slice(out, &self.rates);
+        pc::put_u32(out, self.nodes.len() as u32);
+        for pair in &self.nodes {
+            for n in pair {
+                pc::put_f64(out, n.vx);
+                pc::put_f64(out, n.s1);
+                for v in n.levels {
+                    pc::put_f64(out, v);
+                }
+                for v in n.level_slopes {
+                    pc::put_f64(out, v);
+                }
+                pc::put_f64(out, n.start);
+                for row in n.branch {
+                    for v in row {
+                        pc::put_f64(out, v);
+                    }
+                }
+                pc::put_f64(out, n.offset_n);
+                pc::put_f64_slice(out, &n.residual_n);
+                pc::put_u32(out, n.transition.len() as u32);
+                for row in &n.transition {
+                    for v in *row {
+                        pc::put_f64(out, v);
+                    }
+                }
+            }
+        }
+        let c = self.chain;
+        for v in [
+            c.r147, c.r25, c.r148, c.r154, c.r26, c.c, c.ron, self.q[0], self.q[1],
+        ] {
+            pc::put_f64(out, v);
+        }
+    }
+
+    pub(super) fn decode(cur: &mut &[u8]) -> Result<Self, String> {
+        use super::precomputed as pc;
+        let rates = pc::get_f64_vec(cur)?;
+        let n_pairs = pc::get_u32(cur)? as usize;
+        let mut nodes = Vec::with_capacity(n_pairs);
+        for _ in 0..n_pairs {
+            let mut pair = Vec::with_capacity(2);
+            for _ in 0..2 {
+                let vx = pc::get_f64(cur)?;
+                let s1 = pc::get_f64(cur)?;
+                let levels = [pc::get_f64(cur)?, pc::get_f64(cur)?, pc::get_f64(cur)?];
+                let level_slopes = [pc::get_f64(cur)?, pc::get_f64(cur)?, pc::get_f64(cur)?];
+                let start = pc::get_f64(cur)?;
+                let mut branch = [[0.0; 3]; BRANCH];
+                for row in &mut branch {
+                    *row = [pc::get_f64(cur)?, pc::get_f64(cur)?, pc::get_f64(cur)?];
+                }
+                let offset_n = pc::get_f64(cur)?;
+                let residual_n = pc::get_f64_vec(cur)?;
+                let tlen = pc::get_u32(cur)? as usize;
+                let mut transition = Vec::with_capacity(tlen);
+                for _ in 0..tlen {
+                    transition.push([pc::get_f64(cur)?, pc::get_f64(cur)?, pc::get_f64(cur)?]);
+                }
+                pair.push(Node {
+                    vx,
+                    s1,
+                    levels,
+                    level_slopes,
+                    start,
+                    branch,
+                    offset_n,
+                    residual_n,
+                    transition,
+                });
+            }
+            let arr: [Node; 2] = pair.try_into().map_err(|_| "mg pair")?;
+            nodes.push(arr);
+        }
+        let chain = Chain {
+            r147: pc::get_f64(cur)?,
+            r25: pc::get_f64(cur)?,
+            r148: pc::get_f64(cur)?,
+            r154: pc::get_f64(cur)?,
+            r26: pc::get_f64(cur)?,
+            c: pc::get_f64(cur)?,
+            ron: pc::get_f64(cur)?,
+        };
+        let q = [pc::get_f64(cur)?, pc::get_f64(cur)?];
+        Ok(Self {
+            rates,
+            nodes,
+            chain,
+            q,
+            seconds: 0.0,
+            threads: 0,
+        })
+    }
+
+    /// The grid for `cal` (shared within the process).
+    pub fn shared(cal: &Calibration) -> Result<Arc<Grid>, String> {
+        let (rates, key) = Self::cache_key(cal)?;
         let mut grids = GRIDS.lock().map_err(|_| "MG grids poisoned")?;
         if let Some((_, g)) = grids.iter().find(|(k, _)| *k == key) {
             return Ok(g.clone());

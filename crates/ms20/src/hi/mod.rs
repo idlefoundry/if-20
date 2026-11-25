@@ -17,6 +17,7 @@ pub mod mg_prep;
 pub mod mixer;
 pub mod noise;
 pub mod pitch;
+pub mod precomputed;
 pub mod pw;
 pub mod rev1;
 pub mod ring;

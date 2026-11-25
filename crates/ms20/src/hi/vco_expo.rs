@@ -195,6 +195,8 @@ pub fn pitch_control(section: Section, panel: &Panel, cal: &Calibration) -> Resu
         .ok_or_else(|| format!("missing {node}"))
 }
 
+type TableCache = Mutex<Vec<((Section, usize, Calibration), Arc<Table>)>>;
+
 impl Table {
     /// Builds the table at `panel`'s scale in `cal` (a few hundred DC solves, off the audio
     /// thread).
@@ -275,15 +277,58 @@ impl Table {
         })
     }
 
+    fn shared_cache() -> &'static TableCache {
+        static TABLES: OnceLock<TableCache> = OnceLock::new();
+        TABLES.get_or_init(|| Mutex::new(Vec::new()))
+    }
+
+    /// Installs a precomputed exponential-converter table into the process-wide cache.
+    pub(super) fn install_shared(
+        section: Section,
+        range: usize,
+        cal: &Calibration,
+        t: Arc<Self>,
+    ) -> Result<(), String> {
+        let mut tables = Self::shared_cache()
+            .lock()
+            .map_err(|_| "expo tables poisoned")?;
+        let key = (section, range, *cal);
+        if let Some(entry) = tables.iter_mut().find(|(k, _)| *k == key) {
+            entry.1 = t;
+        } else {
+            tables.push((key, t));
+        }
+        Ok(())
+    }
+
+    pub(super) fn encode(&self, out: &mut Vec<u8>) {
+        use super::precomputed as pc;
+        pc::put_f64(out, self.v0);
+        pc::put_f64(out, self.r);
+        pc::put_f64(out, self.v_sum);
+        pc::put_f64(out, self.pitch0);
+        pc::put_f64_slice(out, &self.g);
+    }
+
+    pub(super) fn decode(cur: &mut &[u8]) -> Result<Self, String> {
+        use super::precomputed as pc;
+        Ok(Self {
+            v0: pc::get_f64(cur)?,
+            r: pc::get_f64(cur)?,
+            v_sum: pc::get_f64(cur)?,
+            pitch0: pc::get_f64(cur)?,
+            g: pc::get_f64_vec(cur)?,
+        })
+    }
+
     /// Shared cached table for `section` at `range` (1, 2, 4 or 8) and `cal`.
     pub fn shared(section: Section, range: usize, cal: &Calibration) -> Result<Arc<Self>, String> {
         if ![1, 2, 4, 8].contains(&range) {
             return Err(format!("invalid VCO range {range}"));
         }
-        type Tables = Mutex<Vec<((Section, usize, Calibration), Arc<Table>)>>;
-        static TABLES: OnceLock<Tables> = OnceLock::new();
-        let tables = TABLES.get_or_init(|| Mutex::new(Vec::new()));
-        let mut tables = tables.lock().map_err(|_| "expo tables poisoned")?;
+        let mut tables = Self::shared_cache()
+            .lock()
+            .map_err(|_| "expo tables poisoned")?;
         let key = (section, range, *cal);
         if let Some((_, t)) = tables.iter().find(|(k, _)| *k == key) {
             return Ok(t.clone());
