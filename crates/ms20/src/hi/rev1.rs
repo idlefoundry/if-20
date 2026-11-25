@@ -667,21 +667,24 @@ impl FastBjt {
         let (cbc, gbc) = self.junction(vbc);
         let cben = dev::GMIN * vbe;
         let cbcn = dev::GMIN * vbc;
-        let q1 = 1.0 / (1.0 - self.inv_vaf * vbc);
-        let (qb, dqbdve, dqbdvc) = if self.oik == 0.0 {
-            (q1, 0.0, q1 * q1 * self.inv_vaf)
+        let one_m = 1.0 - self.inv_vaf * vbc;
+        let dqbdvc_iqb = self.inv_vaf / one_m;
+        let (iqb, dqbdve_iqb) = if self.oik == 0.0 {
+            (one_m, 0.0)
         } else {
             let arg = (1.0 + 4.0 * self.oik * cbe).max(0.0);
             let sqarg = if arg != 0.0 { arg.sqrt() } else { 1.0 };
-            let qb = q1 * (1.0 + sqarg) * 0.5;
-            (qb, q1 * (self.oik * gbe / sqarg), q1 * (qb * self.inv_vaf))
+            let inv_denom = 1.0 / (sqarg * (1.0 + sqarg));
+            (
+                2.0 * one_m * sqarg * inv_denom,
+                2.0 * self.oik * gbe * inv_denom,
+            )
         };
-        let iqb = 1.0 / qb;
         let ct = (cbe - cbc) * iqb;
         let cc = ct - cbc * self.inv_br - cbcn;
         let cb = cbe * self.inv_bf + cben + cbc * self.inv_br + cbcn;
-        let dcc_dvbe = (gbe - ct * dqbdve) * iqb;
-        let dcc_dvbc = (-gbc - ct * dqbdvc) * iqb - gbc * self.inv_br - dev::GMIN;
+        let dcc_dvbe = gbe * iqb - ct * dqbdve_iqb;
+        let dcc_dvbc = -gbc * iqb - ct * dqbdvc_iqb - gbc * self.inv_br - dev::GMIN;
         let dcb_dvbe = gbe * self.inv_bf + dev::GMIN;
         let dcb_dvbc = gbc * self.inv_br + dev::GMIN;
         let (qde, cde) = self.be.qc(vbe);
@@ -690,8 +693,8 @@ impl FastBjt {
             let ct_e = cbe * iqb;
             (
                 self.tf * ct_e,
-                self.tf * (gbe - ct_e * dqbdve) * iqb,
-                self.tf * (-ct_e * dqbdvc) * iqb,
+                self.tf * (gbe * iqb - ct_e * dqbdve_iqb),
+                self.tf * (-ct_e * dqbdvc_iqb),
             )
         } else {
             (self.tf * cbe, self.tf * gbe, 0.0)
@@ -1866,17 +1869,15 @@ fn back<const P: usize>(lu: &[[f64; P]; P], piv: &[usize; P], b: &mut [f64; P]) 
     }
 }
 
-/// LU factorisation with partial pivoting storing the reciprocal pivot `1 / U[k][k]` on the
-/// diagonal so [`back_inv`] performs no divisions.
+/// Fused partial-pivoting Gaussian elimination for two right-hand sides on a 4x4 system,
+/// eliminating both vectors during factorisation with reciprocal pivots (no pivot index array,
+/// no separate forward-substitution pass, zero divisions in back-substitution).
 #[inline]
-fn factor_inv<const N: usize>(a: &mut [[f64; N]; N], piv: &mut [usize; N]) {
-    for (i, v) in piv.iter_mut().enumerate() {
-        *v = i;
-    }
-    for k in 0..N {
+fn solve_4x4_two(a: &mut [[f64; 4]; 4], b0: &mut [f64; 4], b1: &mut [f64; 4]) {
+    for k in 0..3 {
         let mut p = k;
         let mut best = a[k][k].abs();
-        for i in k + 1..N {
+        for i in k + 1..4 {
             let v = a[i][k].abs();
             if v > best {
                 best = v;
@@ -1885,39 +1886,70 @@ fn factor_inv<const N: usize>(a: &mut [[f64; N]; N], piv: &mut [usize; N]) {
         }
         if p != k {
             a.swap(k, p);
-            piv.swap(k, p);
+            b0.swap(k, p);
+            b1.swap(k, p);
         }
         let inv = 1.0 / a[k][k];
         a[k][k] = inv;
-        for i in k + 1..N {
+        for i in k + 1..4 {
             let m = a[i][k] * inv;
-            a[i][k] = m;
-            for j in k + 1..N {
+            for j in k + 1..4 {
                 a[i][j] -= m * a[k][j];
             }
+            b0[i] -= m * b0[k];
+            b1[i] -= m * b1[k];
         }
+    }
+    a[3][3] = 1.0 / a[3][3];
+    for i in (0..4).rev() {
+        let mut s0 = b0[i];
+        let mut s1 = b1[i];
+        for j in i + 1..4 {
+            let aij = a[i][j];
+            s0 -= aij * b0[j];
+            s1 -= aij * b1[j];
+        }
+        let inv = a[i][i];
+        b0[i] = s0 * inv;
+        b1[i] = s1 * inv;
     }
 }
 
-/// Solves `A x = b` in place using [`factor_inv`]'s reciprocal-pivot LU (zero divisions).
+/// Fused partial-pivoting Gaussian elimination for a 6x6 system with reciprocal pivots.
 #[inline]
-fn back_inv<const N: usize>(lu: &[[f64; N]; N], piv: &[usize; N], b: &mut [f64; N]) {
-    let mut x = [0.0; N];
-    for i in 0..N {
-        let mut s = b[piv[i]];
-        for j in 0..i {
-            s -= lu[i][j] * x[j];
+fn solve_6x6(a: &mut [[f64; 6]; 6], b: &mut [f64; 6]) {
+    for k in 0..5 {
+        let mut p = k;
+        let mut best = a[k][k].abs();
+        for i in k + 1..6 {
+            let v = a[i][k].abs();
+            if v > best {
+                best = v;
+                p = i;
+            }
         }
-        x[i] = s;
-    }
-    for i in (0..N).rev() {
-        let mut s = x[i];
-        for j in i + 1..N {
-            s -= lu[i][j] * x[j];
+        if p != k {
+            a.swap(k, p);
+            b.swap(k, p);
         }
-        x[i] = s * lu[i][i];
+        let inv = 1.0 / a[k][k];
+        a[k][k] = inv;
+        for i in k + 1..6 {
+            let m = a[i][k] * inv;
+            for j in k + 1..6 {
+                a[i][j] -= m * a[k][j];
+            }
+            b[i] -= m * b[k];
+        }
     }
-    *b = x;
+    a[5][5] = 1.0 / a[5][5];
+    for i in (0..6).rev() {
+        let mut s = b[i];
+        for j in i + 1..6 {
+            s -= a[i][j] * b[j];
+        }
+        b[i] = s * a[i][i];
+    }
 }
 
 /// Solves `(I - K F) x = r` in place for the joined LP + KLM-307 VCA block via its exact
@@ -1926,7 +1958,6 @@ fn back_inv<const N: usize>(lu: &[[f64; N]; N], piv: &[usize; N], b: &mut [f64; 
 /// one 4x4 VCA solve and one 6x6 LP solve.
 #[inline]
 fn schur_solve_klm307(k: &[[f64; 10]; 10], jac: &Klm307Jac, r: &mut [f64; 10]) {
-    // 1. 4x4 VCA block: J_vv = I_4 - K[6..10, 6..10] * F_vv.
     let v3 = jac.v3;
     let v4 = jac.v4;
     let mut jv = [[0.0; 4]; 4];
@@ -1938,14 +1969,10 @@ fn schur_solve_klm307(k: &[[f64; 10]; 10], jac: &Klm307Jac, r: &mut [f64; 10]) {
         jv[i][3] = -(row[8] * v4[0][1] + row[9] * v4[1][1]);
         jv[i][i] += 1.0;
     }
-    let mut piv_v = [0; 4];
-    factor_inv(&mut jv, &mut piv_v);
     let mut z_v = [r[6], r[7], r[8], r[9]];
     let mut q_v = [0.0, 1.0, 0.0, 0.0];
-    back_inv(&jv, &piv_v, &mut z_v);
-    back_inv(&jv, &piv_v, &mut q_v);
+    solve_4x4_two(&mut jv, &mut z_v, &mut q_v);
 
-    // 2. Rank-1 coupling scalars and single LP-to-VCA row v^T = -K[7, 0..6] * F_ll.
     let alpha = v3[0][0] * q_v[0] + v3[0][1] * q_v[1];
     let beta = v3[0][0] * z_v[0] + v3[0][1] * z_v[1];
     let k7 = &k[7];
@@ -1958,7 +1985,6 @@ fn schur_solve_klm307(k: &[[f64; 10]; 10], jac: &Klm307Jac, r: &mut [f64; 10]) {
         -(k7[5] * jac.d),
     ];
 
-    // 3. 6x6 Schur complement S = J_ll + alpha * K[0..6, 6] * v^T, rhs = r_l + beta * K[0..6, 6].
     let mut s = [[0.0; 6]; 6];
     let mut rl = [0.0; 6];
     for i in 0..6 {
@@ -1974,11 +2000,8 @@ fn schur_solve_klm307(k: &[[f64; 10]; 10], jac: &Klm307Jac, r: &mut [f64; 10]) {
         s[i][i] += 1.0;
         rl[i] = r[i] + beta * k6;
     }
-    let mut piv_l = [0; 6];
-    factor_inv(&mut s, &mut piv_l);
-    back_inv(&s, &piv_l, &mut rl);
+    solve_6x6(&mut s, &mut rl);
 
-    // 4. Recover dx_v = z_v - (v^T dx_l) * q_v.
     let coupling =
         v[0] * rl[0] + v[1] * rl[1] + v[2] * rl[2] + v[3] * rl[3] + v[4] * rl[4] + v[5] * rl[5];
     r[0..6].copy_from_slice(&rl);
