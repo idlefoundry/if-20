@@ -34,12 +34,15 @@
 //! storage moves its edge by about a microsecond), and the TL082s' poles (3 MHz).
 
 use super::vco_prep::Net;
-use crate::calibration::Calibration;
+use crate::{adapt, calibration::Calibration};
 use ms20_circuit::{
     Panel, circuit, devices as md,
     part::{Kind, POT_MIN, Part, Section},
 };
-use plugin_kit_circuit::dev::GMIN;
+use plugin_kit_circuit::{
+    dev::{BjtP, Depletion, GMIN},
+    run::pnjlim,
+};
 use std::sync::{Arc, Mutex};
 
 /// Newton iterations before a solve counts a cap.
@@ -65,6 +68,8 @@ const DRIVE_SPAN_MAX: f64 = 5e-3;
 const HEUN_SPAN: f64 = 0.003;
 /// Sub-steps of a sample where the gate or `control` moves fast.
 const SUBSTEPS: usize = 16;
+/// Longest step during Q20's switching transient, s.
+const EDGE_STEP: f64 = 2.0e-6;
 
 /// A level-1 MOS channel with W = L, in its own polarity, as ngspice's `mos1load.c` (and the
 /// kit's `dev::MosP`) evaluates it: normal mode for vds >= 0, inverse otherwise.
@@ -466,6 +471,122 @@ pub struct Counters {
     pub capped_channel: u64,
 }
 
+/// Q20's trigger network with junction and diffusion charges, integrated across key edges.
+#[derive(Debug, Clone)]
+struct Q20Net {
+    r158: f64,
+    r157: f64,
+    r156: f64,
+    r155: f64,
+    q: BjtP,
+    depletion: Depletion,
+    tt: f64,
+    vt: f64,
+    crit_q: f64,
+    crit_d: f64,
+    levels: TriggerLevels,
+}
+
+impl Q20Net {
+    fn new(parts: &[Part], levels: TriggerLevels) -> Result<Self, String> {
+        let model = |name: &str| -> Result<&str, String> {
+            match &parts
+                .iter()
+                .find(|p| p.refdes == name)
+                .ok_or_else(|| format!("missing {name}"))?
+                .kind
+            {
+                Kind::Q(m) | Kind::D(m) => Ok(m),
+                _ => Err(format!("wrong device {name}")),
+            }
+        };
+        let bjt_name = model("Q20")?;
+        let lib = adapt::circuit().library;
+        let q_card = lib
+            .bjts
+            .iter()
+            .find(|m| m.name == bjt_name)
+            .ok_or("missing Q20 card")?;
+        let q = BjtP::new(q_card);
+        let d_name = model("D24")?;
+        if model("D23")? != d_name {
+            return Err("D23 and D24 must share one card".into());
+        }
+        let d_card = md::DIODES
+            .iter()
+            .copied()
+            .find(|d| d.name == d_name)
+            .ok_or("missing trigger diode card")?;
+        let vt = plugin_kit_circuit::dev::vt();
+        let nvt = d_card.n * vt;
+        Ok(Self {
+            r158: value(parts, "R158")?,
+            r157: value(parts, "R157")?,
+            r156: value(parts, "R156")?,
+            r155: value(parts, "R155")?,
+            q,
+            depletion: Depletion::new(d_card.cjo, 1.0, 0.5),
+            tt: d_card.tt,
+            vt,
+            crit_q: vt * libm::log(vt / (std::f64::consts::SQRT_2 * q_card.is)),
+            crit_d: nvt * libm::log(nvt / (std::f64::consts::SQRT_2 * d_card.is)),
+            levels,
+        })
+    }
+}
+
+/// Solve a 4 by 4 system by Gaussian elimination with partial pivoting.
+fn solve4(mut m: [[f64; 4]; 4], mut rhs: [f64; 4]) -> Option<[f64; 4]> {
+    for col in 0..4 {
+        let mut piv = col;
+        for row in col + 1..4 {
+            if m[row][col].abs() > m[piv][col].abs() {
+                piv = row;
+            }
+        }
+        m.swap(col, piv);
+        rhs.swap(col, piv);
+        if m[col][col] == 0.0 || !m[col][col].is_finite() {
+            return None;
+        }
+        for row in col + 1..4 {
+            let f = m[row][col] / m[col][col];
+            let pivot = m[col];
+            for (x, p) in m[row].iter_mut().zip(pivot).skip(col) {
+                *x -= f * p;
+            }
+            rhs[row] -= f * rhs[col];
+        }
+    }
+    let mut dx = [0.0; 4];
+    for row in (0..4).rev() {
+        let mut v = rhs[row];
+        for i in row + 1..4 {
+            v -= m[row][i] * dx[i];
+        }
+        dx[row] = v / m[row][row];
+    }
+    dx.iter().all(|v| v.is_finite()).then_some(dx)
+}
+
+#[inline]
+fn phi1(z: f64) -> f64 {
+    if z.abs() < 1e-6 {
+        1.0 + z * (0.5 + z / 6.0)
+    } else {
+        libm::expm1(z) / z
+    }
+}
+
+#[inline]
+fn phi2(z: f64) -> f64 {
+    if z.abs() < 1e-4 {
+        0.5 + z * (1.0 / 6.0 + z * (1.0 / 24.0 + z / 120.0))
+    } else {
+        (libm::expm1(z) - z) / (z * z)
+    }
+}
+
 /// The panel's resistances and the constants they set.
 #[derive(Debug, Clone, Copy)]
 struct Controls {
@@ -544,6 +665,13 @@ pub struct Eg1 {
     /// The map's curvature from the last two solves (NaN: unknown) and the span it allows.
     drive_curve: f64,
     drive_span: f64,
+    /// Q20's trigger network and dynamic edge state ([pullup, diode, base, collector]).
+    q20: Q20Net,
+    edge_active: bool,
+    edge_time: f64,
+    q20_s: [f64; 4],
+    q20_s_prev: [f64; 4],
+    q20_q_prev: Option<([f64; 4], f64)>,
     pub counters: Counters,
     pub events: Option<Vec<(f64, Event)>>,
 }
@@ -658,6 +786,12 @@ impl Eg1 {
             drive_valid: false,
             drive_curve: f64::NAN,
             drive_span: DRIVE_SPAN,
+            q20: Q20Net::new(&parts, levels)?,
+            edge_active: false,
+            edge_time: 0.0,
+            q20_s: [0.0; 4],
+            q20_s_prev: [0.0; 4],
+            q20_q_prev: None,
             counters: Counters::default(),
             events: None,
         };
@@ -769,11 +903,244 @@ impl Eg1 {
     /// D25's current at junction voltage `u` with GMIN, and its slope.
     #[inline]
     fn diode(&self, u: f64) -> (f64, f64) {
-        let e = libm::exp((u / self.d_nvt).min(80.0));
+        let e = ((u / self.d_nvt).min(80.0)).exp();
         (
             self.d_is * (e - 1.0) + GMIN * u,
             self.d_is * e / self.d_nvt + GMIN,
         )
+    }
+
+    /// Trigger diode (D23 or D24): charge, capacitance, current, conductance at junction `v`.
+    #[inline]
+    fn trig_diode(&self, v: f64) -> (f64, f64, f64, f64) {
+        let (q, cj) = self.q20.depletion.qc(v);
+        let (i, g) = self.diode(v);
+        (q + self.q20.tt * i, cj + self.q20.tt * g, i, g)
+    }
+
+    /// Delay branch current `ib` entering Q20's collector from the terminal at `w = z - c`,
+    /// and its slope `dib/dw >= 0` (the conductance seen by the collector).
+    fn delay_branch(&mut self, w: f64) -> (f64, f64) {
+        let r27 = self.controls.r27;
+        let k_i = self.k_i;
+        let a = 1.0 + k_i / r27;
+        if w <= 0.1 {
+            // D25 reverse-biased or tiny (< 15 nA): exact linear branch.
+            let g = 1.0 / (r27 + k_i);
+            return (w * g, g);
+        }
+        let b = a * self.d_rs + k_i;
+        let mut u = self.u.clamp(0.0, 0.9);
+        let mut converged = false;
+        let (mut id, mut gd) = (0.0, 0.0);
+        for _ in 0..NEWTON_CAP {
+            self.counters.newton += 1;
+            self.counters.newton_terminal += 1;
+            (id, gd) = self.diode(u);
+            let f = a * u + b * id - w;
+            let df = a + b * gd;
+            let du = -f / df;
+            let target = u + du;
+            let base = u.max(0.3);
+            let step = if target > base {
+                base + (target - base).min(0.1) - u
+            } else {
+                du
+            };
+            u += step;
+            if step.abs() < 1e-12 {
+                (id, gd) = self.diode(u);
+                converged = true;
+                break;
+            }
+        }
+        if !converged || !u.is_finite() {
+            self.counters.capped += 1;
+            self.counters.capped_terminal += 1;
+        }
+        self.u = u;
+        let df = a + b * gd;
+        let v = u + self.d_rs * id;
+        let ib = v / r27 + id;
+        let dib_du = (1.0 + self.d_rs * gd) / r27 + gd;
+        (ib, dib_du / df)
+    }
+
+    /// Q20 trigger-network charges at state `s = [p, d, b, c]` and trigger voltage `trig`.
+    #[inline]
+    fn q20_charges(&self, s: &[f64; 4], trig: f64) -> [f64; 4] {
+        let (q24, ..) = self.trig_diode(s[0] - trig);
+        let (q23, ..) = self.trig_diode(s[0] - s[1]);
+        let mut o = [0.0; 4];
+        let mut j = [0.0; 8];
+        self.q20.q.eval(&[s[2], s[2] - s[3]], &mut o, &mut j);
+        [q24 + q23, -q23, o[2] + o[3], -o[3]]
+    }
+
+    /// Q20 trigger-network residual and 4x4 Jacobian at state `s`, drive `z`, trigger `trig`,
+    /// time-rate weights `(a0, a1, a2, h, q_now, q_old)` (`dc` drops charge rates).
+    #[allow(clippy::too_many_arguments)]
+    fn q20_eval(
+        &mut self,
+        s: &[f64; 4],
+        trig: f64,
+        z: f64,
+        h: f64,
+        a0: f64,
+        a1: f64,
+        a2: f64,
+        q_now: &[f64; 4],
+        q_old: &[f64; 4],
+        dc: bool,
+    ) -> ([f64; 4], [[f64; 4]; 4], f64) {
+        let dt = if dc { 0.0 } else { a0 / h };
+        let (q24, c24, i24, g24) = self.trig_diode(s[0] - trig);
+        let (q23, c23, i23, g23) = self.trig_diode(s[0] - s[1]);
+        let mut o = [0.0; 4];
+        let mut j = [0.0; 8];
+        self.q20.q.eval(&[s[2], s[2] - s[3]], &mut o, &mut j);
+        let (ib, g_ext) = self.delay_branch(z - s[3]);
+        let q = [q24 + q23, -q23, o[2] + o[3], -o[3]];
+        let rate = |i: usize| {
+            if dc {
+                0.0
+            } else {
+                (q[i] * a0 + q_now[i] * a1 + q_old[i] * a2) / h
+            }
+        };
+        let (r158, r157, r156, r155) = (self.q20.r158, self.q20.r157, self.q20.r156, self.q20.r155);
+        let r = [
+            rate(0) + (s[0] - self.vdd) / r158 + i24 + i23,
+            rate(1) - i23 + (s[1] - s[2]) / r157,
+            rate(2) + (s[2] - s[1]) / r157 + s[2] / r156 + o[1],
+            rate(3) + (s[3] - self.vdd) / r155 + o[0] - ib,
+        ];
+        let m = [
+            [
+                dt * (c24 + c23) + 1.0 / r158 + g24 + g23,
+                -dt * c23 - g23,
+                0.0,
+                0.0,
+            ],
+            [
+                -dt * c23 - g23,
+                dt * c23 + g23 + 1.0 / r157,
+                -1.0 / r157,
+                0.0,
+            ],
+            [
+                0.0,
+                -1.0 / r157,
+                dt * (j[4] + j[5] + j[6] + j[7]) + 1.0 / r157 + 1.0 / r156 + j[2] + j[3],
+                -dt * (j[5] + j[7]) - j[3],
+            ],
+            [
+                0.0,
+                0.0,
+                -dt * (j[6] + j[7]) + j[0] + j[1],
+                dt * j[7] + 1.0 / r155 - j[1] + g_ext,
+            ],
+        ];
+        (r, m, ib)
+    }
+
+    /// One implicit step (BDF2 or backward Euler, or DC when `dc` is true) of Q20's trigger
+    /// network over `h` with trigger moving from `prev` to `trig` and delay drive `z`.
+    /// Returns `(next_state, terminal_x, max_charge_rate)`.
+    fn q20_step(&mut self, h: f64, prev: f64, trig: f64, z: f64, dc: bool) -> ([f64; 4], f64, f64) {
+        let q_now = self.q20_charges(&self.q20_s, prev);
+        let (a0, a1, a2, q_old) = match self.q20_q_prev {
+            Some((q_old, h_old)) if h_old > 0.0 && !dc => {
+                let w = h / h_old;
+                (
+                    (1.0 + 2.0 * w) / (1.0 + w),
+                    -(1.0 + w),
+                    w * w / (1.0 + w),
+                    q_old,
+                )
+            }
+            _ => (1.0, -1.0, 0.0, [0.0; 4]),
+        };
+        let mut s = self.q20_s;
+        if let (Some((_, h_old)), false) = (self.q20_q_prev, dc) {
+            let w = (h / h_old).min(2.0);
+            for (si, (&cur, &prev)) in s
+                .iter_mut()
+                .zip(self.q20_s.iter().zip(self.q20_s_prev.iter()))
+            {
+                *si += (cur - prev) * w;
+            }
+        }
+        let vt = self.q20.vt;
+        let crit_q = self.q20.crit_q;
+        let nvt = self.d_nvt;
+        let crit_d = self.q20.crit_d;
+        let mut converged = false;
+        let mut ib_final = 0.0;
+        for it in 0..NEWTON_CAP {
+            self.counters.newton += 1;
+            self.counters.newton_terminal += 1;
+            let (r, m, ib) = self.q20_eval(&s, trig, z, h, a0, a1, a2, &q_now, &q_old, dc);
+            ib_final = ib;
+            let Some(dx) = solve4(m, r.map(|v| -v)) else {
+                break;
+            };
+            let old = s;
+            for i in 0..4 {
+                s[i] += dx[i].clamp(-2.0, 2.0);
+            }
+            let v24 = pnjlim(s[0] - trig, old[0] - trig, nvt, crit_d).0;
+            s[0] = trig + v24;
+            let v23 = pnjlim(s[0] - s[1], old[0] - old[1], nvt, crit_d).0;
+            s[1] = s[0] - v23;
+            let vbe = pnjlim(s[2], old[2], vt, crit_q).0;
+            let vbc = pnjlim(s[2] - s[3], old[2] - old[3], vt, crit_q).0;
+            s[2] = vbe;
+            s[3] = vbe - vbc;
+            if it > 0 && dx.iter().all(|v| v.abs() < 1e-8) {
+                converged = true;
+                break;
+            }
+        }
+        if !converged || !s.iter().all(|v| v.is_finite()) {
+            self.counters.capped += 1;
+            self.counters.capped_terminal += 1;
+        }
+        let q1 = self.q20_charges(&s, trig);
+        let max_rate = if dc {
+            0.0
+        } else {
+            (0..4)
+                .map(|i| ((q1[i] * a0 + q_now[i] * a1 + q_old[i] * a2) / h).abs())
+                .fold(0.0f64, f64::max)
+        };
+        if !dc {
+            self.q20_q_prev = Some((q_now, h));
+            self.q20_s_prev = self.q20_s;
+        }
+        self.q20_s = s;
+        let x = z - self.k_i * ib_final;
+        (s, x, max_rate)
+    }
+
+    /// Initializes Q20's dynamic state at the DC operating point for `(trig, z)`.
+    fn enter_edge(&mut self, trig: f64, z: f64) {
+        let on = trig >= self.shared.threshold;
+        self.q20_s = if on {
+            [4.3, 3.6, 0.65, self.c.clamp(0.0, self.vdd)]
+        } else {
+            [trig + 0.65, trig + 0.1, 0.0, self.c.clamp(0.0, self.vdd)]
+        };
+        self.q20_s_prev = self.q20_s;
+        self.q20_q_prev = None;
+        let (s, _, _) = self.q20_step(1.0, trig, trig, z, true);
+        self.q20_s = s;
+        self.q20_s_prev = s;
+        self.q20_q_prev = None;
+        self.edge_active = true;
+        self.edge_time = 0.0;
+        self.drive_valid = false;
+        self.still = false;
     }
 
     /// The delay network's terminal: given C39 `y`, `control` `t` and gate `g` in key state
@@ -965,6 +1332,32 @@ impl Eg1 {
             }
         }
         out.push(("tables", worst));
+        let mut worst = 0.0f64;
+        let q_now = [1e-11, -1e-11, 2e-11, -1e-11];
+        let q_old = [0.8e-11, -0.8e-11, 1.5e-11, -0.8e-11];
+        for (trig, z, s0) in [
+            (0.0, 2.0, [0.65, 0.2, 0.05, 10.0]),
+            (3.7, 8.0, [4.2, 3.5, 0.65, 5.0]),
+            (5.0, 12.0, [4.5, 3.8, 0.68, 0.1]),
+        ] {
+            let (_, m, _) =
+                self.q20_eval(&s0, trig, z, 2e-6, 1.5, -2.0, 0.5, &q_now, &q_old, false);
+            let h = 1e-7;
+            for col in 0..4 {
+                let (mut sp, mut sm) = (s0, s0);
+                sp[col] += h;
+                sm[col] -= h;
+                let (rp, ..) =
+                    self.q20_eval(&sp, trig, z, 2e-6, 1.5, -2.0, 0.5, &q_now, &q_old, false);
+                let (rm, ..) =
+                    self.q20_eval(&sm, trig, z, 2e-6, 1.5, -2.0, 0.5, &q_now, &q_old, false);
+                for row in 0..4 {
+                    let n = (rp[row] - rm[row]) / (2.0 * h);
+                    worst = worst.max(rel(m[row][col], n, 1e-9));
+                }
+            }
+        }
+        out.push(("q20", worst));
         out
     }
 
@@ -975,13 +1368,46 @@ impl Eg1 {
         (x - y) / (self.r194 * self.c39)
     }
 
+    /// Exact linear exponential step of the gate when `control` holds flat at `t0`, for
+    /// terminal moving linearly from `x0` to `x1` over `k` s. Returns `Some((g1, t1))` when
+    /// `control` stays flat at both ends and does not cross the Schmitt midpoint.
+    #[inline]
+    fn gate_linear(&self, g0: f64, x0: f64, x1: f64, k: f64) -> Option<(f64, f64)> {
+        let (t0, dt0) = self.control(g0);
+        if dt0.abs() >= 1e-9 {
+            return None;
+        }
+        let tau = self.cin * self.rprot;
+        let leak = self.rprot / self.rleak;
+        let lam = (self.a_g - 1.0 - leak) / tau;
+        let u0 = (self.a_x * x0 + self.a_t * t0) / tau;
+        let u1_k = self.a_x * (x1 - x0) / tau;
+        let z = lam * k;
+        let g = g0 + (lam * g0 + u0) * k * phi1(z) + u1_k * k * phi2(z);
+        let mid = 0.5 * self.vdd;
+        if (g - mid) * (g0 - mid) <= 0.0 {
+            return None;
+        }
+        let (t, dt) = self.control(g);
+        if dt.abs() < 1e-9 && (t - t0).abs() < 1e-9 {
+            Some((g, t))
+        } else {
+            None
+        }
+    }
+
     /// The gate after `k` s from `g0`, the terminal going from `x0` to `x1`, and `control`:
-    /// the trapezoidal rule (`trap`, sub-steps) or backward Euler (whole samples, where the gate
-    /// follows its quasi-static value).
+    /// exact linear exponential where `control` is flat; trapezoidal (`trap`, sub-steps) or
+    /// backward Euler across the Schmitt transition.
     fn gate(&mut self, g0: f64, x0: f64, x1: f64, k: f64, trap: bool) -> (f64, f64) {
+        if let Some(res) = self.gate_linear(g0, x0, x1, k) {
+            self.counters.newton += 1;
+            self.counters.newton_gate += 1;
+            return res;
+        }
         let alpha = self.cin * self.rprot / k;
         let leak = self.rprot / self.rleak;
-        let (t0, dt0) = self.control(g0);
+        let (t0, _) = self.control(g0);
         let phi = |s: &Self, g: f64, x: f64| s.gate_phi(g, x);
         let (w, base) = if trap {
             (
@@ -991,18 +1417,6 @@ impl Eg1 {
         } else {
             (1.0, 0.0)
         };
-        // Where the transfer is flat, `control` holds and the step is linear in the gate: solved
-        // at once, and kept if the transfer is still flat where it lands.
-        if dt0.abs() < 1e-9 {
-            let c = self.a_g - 1.0 - leak;
-            let g = (alpha * g0 + base + w * (self.a_x * x1 + self.a_t * t0)) / (alpha - w * c);
-            let (t, dt) = self.control(g);
-            self.counters.newton += 1;
-            self.counters.newton_gate += 1;
-            if dt.abs() < 1e-9 && (t - t0).abs() < 1e-9 {
-                return (g, t);
-            }
-        }
         let f = |s: &Self, g: f64| {
             let (p, dp) = phi(s, g, x1);
             (alpha * (g - g0) - base - w * p, alpha - w * dp)
@@ -1023,7 +1437,6 @@ impl Eg1 {
                 let free = -r / d;
                 let step = free.clamp(-0.05, 0.05);
                 g += step;
-                // Quadratic convergence: the error left is near the step's square.
                 if step.abs() < 1e-9 {
                     ok = true;
                     break;
@@ -1031,14 +1444,15 @@ impl Eg1 {
             }
         }
         if !ok {
-            // The first sign change along the motion, then bisection.
+            // The first sign change along the motion, then Illinois regula falsi.
             let (mut a, mut ra) = (g0, r0);
             let mut b = g0;
+            let mut rb = r0;
             let mut found = false;
             let mut delta = 1e-4;
             for _ in 0..40 {
                 b = a + dir * delta;
-                let (rb, _) = f(self, b);
+                rb = f(self, b).0;
                 if (rb > 0.0) != (ra > 0.0) {
                     found = true;
                     break;
@@ -1052,19 +1466,34 @@ impl Eg1 {
                 self.counters.capped_gate += 1;
                 return (g0, self.control(g0).0);
             }
-            for _ in 0..80 {
+            let mut side = 0i8;
+            for _ in 0..NEWTON_CAP {
                 self.counters.newton += 1;
                 self.counters.newton_gate += 1;
-                let m = 0.5 * (a + b);
-                let (rm, _) = f(self, m);
+                let mut m = (a * rb - b * ra) / (rb - ra);
+                if !m.is_finite() || m <= a.min(b) || m >= a.max(b) {
+                    m = 0.5 * (a + b);
+                }
+                let rm = f(self, m).0;
+                if rm == 0.0 || (b - a).abs() < 1e-12 {
+                    a = m;
+                    b = m;
+                    break;
+                }
                 if (rm > 0.0) == (ra > 0.0) {
                     a = m;
                     ra = rm;
+                    if side == -1 {
+                        rb *= 0.5;
+                    }
+                    side = -1;
                 } else {
                     b = m;
-                }
-                if (b - a).abs() < 1e-13 {
-                    break;
+                    rb = rm;
+                    if side == 1 {
+                        ra *= 0.5;
+                    }
+                    side = 1;
                 }
             }
             g = 0.5 * (a + b);
@@ -1213,7 +1642,50 @@ impl Eg1 {
         }
     }
 
-    /// Advances `len` s in the present key state.
+    /// Refines one substep `[t_start, t_start + k]` where `g` crosses `mid` with terminal moving
+    /// linearly from `x0` to `x1`, resolving the Schmitt snap timing to `k / 8`.
+    #[allow(clippy::too_many_arguments)]
+    fn refine_crossing(
+        &mut self,
+        t_start: f64,
+        k: f64,
+        g0: f64,
+        t0: f64,
+        x0: f64,
+        x1: f64,
+    ) -> (f64, f64) {
+        const FINE: usize = 8;
+        let mid = 0.5 * self.vdd;
+        let dk = k / FINE as f64;
+        let (mut g, mut t) = (g0, t0);
+        let mut xa = x0;
+        let mut logged = false;
+        for m in 0..FINE {
+            let xb = x0 + (x1 - x0) * (m + 1) as f64 / FINE as f64;
+            let (gn, tn) = self.gate(g, xa, xb, dk, true);
+            if !logged && ((g - mid) * (gn - mid) < 0.0 || (gn == mid && g != mid)) {
+                let f = ((mid - g) / (gn - g)).clamp(0.0, 1.0);
+                let at = t_start + (m as f64 + f) * dk;
+                self.envelope(f * dk, t, t);
+                self.envelope((1.0 - f) * dk, tn, tn);
+                self.log(
+                    at,
+                    if gn > g {
+                        Event::AttackOn
+                    } else {
+                        Event::AttackOff
+                    },
+                );
+                logged = true;
+            } else {
+                self.envelope(dk, t, tn);
+            }
+            (g, t, xa) = (gn, tn, xb);
+        }
+        (g, t)
+    }
+
+    /// Advances `len` s in the static Q20 state (outside key-edge transients).
     fn run(&mut self, len: f64) {
         let mid = 0.5 * self.vdd;
         let (y0, g0, t0) = (self.y, self.g, self.t);
@@ -1258,6 +1730,100 @@ impl Eg1 {
         }
     }
 
+    /// Advances `len` s with Q20's switching charges active, trigger linear from `from` to `to`.
+    fn run_edge(&mut self, from: f64, to: f64, len: f64) {
+        let mid = 0.5 * self.vdd;
+        let n = (len / EDGE_STEP).ceil().max(1.0) as usize;
+        let k = len / n as f64;
+        let start = self.time;
+        let tau_y = self.r194 * self.c39;
+        let mut env_dt = 0.0;
+        let mut env_t = self.t;
+        let mut tr_a = from;
+        let z_init = self.k_y * self.y + self.k_t * self.t + self.k_g * self.g;
+        let ib0 = self.delay_branch(z_init - self.q20_s[3]).0;
+        let mut x_prev = z_init - self.k_i * ib0;
+        for j in 0..n {
+            if !self.edge_active {
+                if env_dt > 0.0 {
+                    self.envelope(env_dt, env_t, env_t);
+                }
+                let rem = (n - j) as f64 * k;
+                self.time = start + j as f64 * k;
+                self.run(rem);
+                self.time = start;
+                return;
+            }
+            self.counters.substeps += 1;
+            let tr_b = from + (to - from) * (j + 1) as f64 / n as f64;
+            let (ya, ga, ta) = (self.y, self.g, self.t);
+            let z = self.k_y * ya + self.k_t * ta + self.k_g * ga;
+            let (s1, x1, max_rate) = self.q20_step(k, tr_a, tr_b, z, false);
+            let a = 0.5 * k / tau_y;
+            let yb = (ya + a * (x_prev + x1 - ya)) / (1.0 + a);
+            let (mut gb, mut tb) = self.gate(ga, x_prev, x1, k, true);
+            if (ga - mid) * (gb - mid) < 0.0 || (gb == mid && ga != mid) {
+                if env_dt > 0.0 {
+                    self.envelope(env_dt, env_t, env_t);
+                    env_dt = 0.0;
+                }
+                (gb, tb) = self.refine_crossing(start + j as f64 * k, k, ga, ta, x_prev, x1);
+                env_t = tb;
+            } else if (tb - ta).abs() > 1e-3 || (ta - env_t).abs() > 1e-3 {
+                if env_dt > 0.0 {
+                    self.envelope(env_dt, env_t, env_t);
+                    env_dt = 0.0;
+                }
+                self.envelope(k, ta, tb);
+                env_t = tb;
+            } else {
+                env_dt += k;
+            }
+            x_prev = x1;
+            tr_a = tr_b;
+            self.edge_time += k;
+            (self.y, self.g, self.t) = (yb, gb, tb);
+            // Hand back to the static Q20 tables once the trigger is steady at one of its rails
+            // and Q20's charges have settled.
+            let at_rail = (tr_b - self.q20.levels.up).abs() < 1e-4
+                || (tr_b - self.q20.levels.down).abs() < 1e-4;
+            let ds = (0..4)
+                .map(|i| (s1[i] - self.q20_s_prev[i]).abs())
+                .fold(0.0f64, f64::max);
+            if (to - from).abs() == 0.0
+                && at_rail
+                && ((self.edge_time > 8e-6 && max_rate < 2e-6 && ds < 2e-3)
+                    || self.edge_time >= 35e-6)
+            {
+                self.edge_active = false;
+                self.key = tr_b < self.shared.threshold;
+                self.c = s1[3];
+                self.drive_valid = false;
+                self.still = false;
+            }
+        }
+        if env_dt > 0.0 {
+            self.envelope(env_dt, env_t, env_t);
+        }
+    }
+
+    fn run_segment(&mut self, from: f64, to: f64, len: f64) {
+        let settled_v = if self.key {
+            self.q20.levels.down
+        } else {
+            self.q20.levels.up
+        };
+        if !self.edge_active && ((to - from).abs() > 1e-9 || (to - settled_v).abs() > 1e-4) {
+            let z = self.k_y * self.y + self.k_t * self.t + self.k_g * self.g;
+            self.enter_edge(from, z);
+        }
+        if self.edge_active {
+            self.run_edge(from, to, len);
+        } else {
+            self.run(len);
+        }
+    }
+
     /// Advances `seconds` with the trigger going linearly from `from` to `to` V; returns the
     /// outputs at the end.
     pub fn advance(&mut self, from: f64, to: f64, seconds: f64) -> Result<Output, String> {
@@ -1271,32 +1837,28 @@ impl Eg1 {
         // A key is held below the threshold (the S-trigger's low).
         let held = |v: f64| v < th;
         let mut done = 0.0;
+        let mut cur = from;
         if held(from) != held(to) {
             let f = ((th - from) / (to - from)).clamp(0.0, 1.0);
             let at = f * seconds;
             if at > 0.0 {
-                self.key = held(from);
-                self.run(at);
+                self.run_segment(from, th, at);
             }
             self.time += at;
             done = at;
-            self.key = held(to);
-            self.drive_valid = false;
-            self.still = false;
-            let e = if self.key {
+            cur = th;
+            let e = if held(to) {
                 Event::KeyDown
             } else {
                 Event::KeyUp
             };
             let now = self.time;
             self.log(now, e);
-        } else {
-            self.key = held(to);
         }
         let left = seconds - done;
         if left > 0.0 {
             let t0 = self.time;
-            self.run(left);
+            self.run_segment(cur, to, left);
             self.time = t0 + left;
         }
         self.trigger = to;
@@ -1381,6 +1943,9 @@ impl Eg1 {
         let (t, _) = self.control(g);
         self.t = t;
         self.still = false;
+        self.edge_active = false;
+        self.edge_time = 0.0;
+        self.q20_q_prev = None;
         // env where the channels' currents balance the leakage.
         let (mut lo, mut hi) = (-1.0, self.vdd);
         for _ in 0..100 {

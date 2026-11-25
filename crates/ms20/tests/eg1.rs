@@ -404,10 +404,7 @@ const FAST: &[Case] = &[
         marks: [0.0; 3],
         notes: &[(0.01, 0.0112), (0.0117, 0.04)],
         stop: 0.08,
-        // Recorded shortfall (first figure 1.409 mV): Q20 switches at once where ngspice's
-        // collector falls over some 10 us at the key's release (its charge through R157), so
-        // the release starts 2 us early on a contour moving 2.5 mV/us at ATTACK and RELEASE 0.
-        ceiling: 1.5e-3,
+        ceiling: 1e-3,
     },
     Case {
         name: "all-0-retrigger-in-release",
