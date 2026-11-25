@@ -198,14 +198,14 @@ impl PitchPath {
     /// Prepares the path at `panel` (tables and maps: a few seconds the first time in a process,
     /// off the audio thread).
     pub fn new(panel: &Panel, cal: &Calibration, rate: f64) -> Result<Self, String> {
-        let t1 = Table::shared(Section::Vco1, panel.range_one, cal)?;
-        let t2 = Table::shared(Section::Vco2, panel.range_two, cal)?;
+        let t1 = Arc::new(Table::new(Section::Vco1, panel, cal)?);
+        let t2 = Arc::new(Table::new(Section::Vco2, panel, cal)?);
         let keys = Keys::new(panel, cal, [&t1, &t2])?;
         let vco2_pitch = Vco2PitchDivider::of(cal)?;
         let porta = PortamentoConst::of(cal)?;
         let shifts = [
             t1.shift(Section::Vco1, panel, cal)?,
-            t2.pitch0() - vco2_pitch.eval(panel.interval)?,
+            t2.shift(Section::Vco2, panel, cal)?,
         ];
         let m1 = CoreMap::shared_at(Section::Vco1, cal, Boundary::Core)?;
         let m2 = CoreMap::shared_at(Section::Vco2, cal, Boundary::Loaded)?;
@@ -412,9 +412,15 @@ impl PitchPath {
             self.last_eg1 = eg1_vco;
             let (c1, c2) = self.keys.cvs(self.v);
             let [t1, t2] = &self.tables;
-            let (base, to_vcf) =
+            let (base, to_vcf) = if mg_triangle == 0.0 && eg1_vco == 0.0 {
+                (
+                    self.bus.bases(t1.input(c1), t2.input(c2)),
+                    self.bus.to_vcf_0,
+                )
+            } else {
                 self.bus
-                    .bases_mod(t1.input(c1), t2.input(c2), mg_triangle, eg1_vco);
+                    .bases_mod(t1.input(c1), t2.input(c2), mg_triangle, eg1_vco)
+            };
             self.currents = [
                 t1.current(c1, base + self.shifts[0]),
                 t2.current(c2, base + self.shifts[1]),

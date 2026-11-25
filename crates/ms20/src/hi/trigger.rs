@@ -183,6 +183,12 @@ impl Trigger {
         -self.r84 * (drive / self.r83 + self.i_in)
     }
 
+    /// The settled trigger output voltages `(up, down)` (no key, key held), V.
+    pub fn levels(&self) -> (f64, f64) {
+        let (a, b) = (self.table[0], self.table[TABLE - 1]);
+        (a.max(b), a.min(b))
+    }
+
     /// The trigger output now, V.
     pub fn output(&self) -> f64 {
         let f = ((self.drive - self.drive_down) / (self.drive_up - self.drive_down))

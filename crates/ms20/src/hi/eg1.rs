@@ -1785,8 +1785,8 @@ impl Eg1 {
             (self.y, self.g, self.t) = (yb, gb, tb);
             // Hand back to the static Q20 tables once the trigger is steady at one of its rails
             // and Q20's charges have settled.
-            let at_rail = (tr_b - self.q20.levels.up).abs() < 1e-4
-                || (tr_b - self.q20.levels.down).abs() < 1e-4;
+            let at_rail =
+                tr_b >= self.q20.levels.up - 1e-4 || (tr_b - self.q20.levels.down).abs() < 1e-3;
             let ds = (0..4)
                 .map(|i| (s1[i] - self.q20_s_prev[i]).abs())
                 .fold(0.0f64, f64::max);
@@ -1808,12 +1808,12 @@ impl Eg1 {
     }
 
     fn run_segment(&mut self, from: f64, to: f64, len: f64) {
-        let settled_v = if self.key {
-            self.q20.levels.down
+        let settled = if self.key {
+            (to - self.q20.levels.down).abs() < 1e-3
         } else {
-            self.q20.levels.up
+            to >= self.q20.levels.up - 1e-4
         };
-        if !self.edge_active && ((to - from).abs() > 1e-9 || (to - settled_v).abs() > 1e-4) {
+        if !self.edge_active && ((to - from).abs() > 1e-9 || !settled) {
             let z = self.k_y * self.y + self.k_t * self.t + self.k_g * self.g;
             self.enter_edge(from, z);
         }

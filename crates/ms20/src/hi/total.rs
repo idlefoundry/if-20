@@ -7,6 +7,7 @@
 //! closed form with zero allocation on `set_panel`. Both converters' first transistors draw
 //! their base currents from `exp_control` (`Bus::bases`, `Bus::bases_mod`).
 
+use super::vco_prep::Net;
 use crate::calibration::Calibration;
 use ms20_circuit::{
     Panel, circuit, devices as md,
@@ -68,7 +69,20 @@ fn parallel(a: f64, b: f64) -> f64 {
 impl Bus {
     /// Open-circuit `exp_control` bus with ideal (0 ohm) MG and EG1 sources.
     pub fn new(panel: &Panel, cal: &Calibration) -> Result<Self, String> {
-        Self::with_sources(panel, cal, 0.0, 0.0)
+        let mut bus = Self::with_sources(panel, cal, 0.0, 0.0)?;
+        let parts = circuit::section_with(Section::TotalModulation, panel, &cal.trims, cal.build)?;
+        let mut net = Net::of_parts(Section::TotalModulation, &parts)?;
+        for input in ["mg_triangle", "eg1_vco"] {
+            if net.index(input).is_some() {
+                net.fix(input, 0.0)?;
+            }
+        }
+        let x = net.dc(&[])?;
+        bus.open = net
+            .index("exp_control")
+            .map(|k| x[k])
+            .ok_or("missing exp_control")?;
+        Ok(bus)
     }
 
     /// Full `TotalModulation` bus with the MG (`mg_source_r`, e.g. R144 1 kohm) and EG1

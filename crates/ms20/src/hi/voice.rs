@@ -8,7 +8,7 @@
 use super::{
     eg1::{self, Eg1},
     eg2,
-    eg2_hybrid::{self, Envelope as Eg2},
+    eg2_events::{self, Envelope as Eg2},
     mg::{self, Mg},
     mixer::Mixer,
     noise::{self, Noise},
@@ -32,8 +32,7 @@ use ms20_circuit::{
 pub struct Counters {
     pub rev1: rev1::Counters,
     pub eg1: eg1::Counters,
-    pub eg2_memory: eg2_hybrid::EventCounters,
-    pub eg2_comp: eg2_hybrid::EventCounters,
+    pub eg2_events: eg2_events::Counters,
     pub eg2_timing: eg2::Counters,
     pub shapers_newton_caps: [u64; 2],
     pub ring_dropped: u64,
@@ -45,8 +44,7 @@ impl Counters {
     pub fn total_caps(&self) -> u64 {
         self.rev1.capped
             + self.eg1.capped
-            + self.eg2_memory.capped
-            + self.eg2_comp.capped
+            + self.eg2_events.capped
             + self.eg2_timing.capped
             + self.shapers_newton_caps[0]
             + self.shapers_newton_caps[1]
@@ -322,7 +320,6 @@ impl Voice {
 
     /// Solver and event counters across every sub-block.
     pub fn counters(&self) -> Counters {
-        let (eg2_memory, eg2_comp, eg2_timing) = self.eg2.counters();
         let shapers_newton_caps = self
             .pitch
             .shapers()
@@ -330,9 +327,8 @@ impl Voice {
         Counters {
             rev1: self.filters.total(),
             eg1: self.eg1.counters,
-            eg2_memory,
-            eg2_comp,
-            eg2_timing,
+            eg2_events: self.eg2.counters,
+            eg2_timing: self.eg2.contour_counters(),
             shapers_newton_caps,
             ring_dropped: self.ring.dropped,
             filter_rate_switches: self.filters.switches(),

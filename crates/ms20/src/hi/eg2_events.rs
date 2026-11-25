@@ -1851,6 +1851,9 @@ pub struct Envelope {
     dg: f64,
     pub counters: Counters,
     pub gate_events: Option<Vec<(f64, Event)>>,
+    trims: Trims,
+    build: Build,
+    last_hold: f64,
 }
 
 impl Envelope {
@@ -1912,6 +1915,9 @@ impl Envelope {
             dg: 0.0,
             counters: Counters::default(),
             gate_events: None,
+            trims: *trims,
+            build,
+            last_hold: panel.eg2.hold,
         };
         m.settle_comparator()?;
         m.plan_latch()?;
@@ -1935,6 +1941,28 @@ impl Envelope {
 
     pub fn contour_counters(&self) -> super::eg2::Counters {
         self.contour.counters()
+    }
+
+    /// Current buffered EG2 outputs (`vca`, `reverse`).
+    pub fn present(&self) -> Output {
+        self.contour.present()
+    }
+
+    /// Applies EG2 controls: ADSR updates allocate nothing; HOLD changes rebuild only `Data`.
+    pub fn set_panel(&mut self, panel: &Panel) -> Result<(), String> {
+        if !panel.eg2.hold.is_finite() || !(0.0..=1.0).contains(&panel.eg2.hold) {
+            return Err("invalid EG2 hold control".into());
+        }
+        self.contour.set_panel(panel, self.gates)?;
+        if (panel.eg2.hold - self.last_hold).abs() > 1e-12 {
+            let h = self.hold_at(self.time)?;
+            self.hold = h;
+            self.hold_t = self.time;
+            self.d = Data::new(Parts::new(panel, &self.trims, self.build)?, self.d.detail)?;
+            self.last_hold = panel.eg2.hold;
+            self.plan_latch()?;
+        }
+        Ok(())
     }
 
     /// The prepared thresholds, for the derivation's record.
