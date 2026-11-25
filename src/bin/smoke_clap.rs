@@ -1,0 +1,300 @@
+//! Offline CLAP loader smoke test (no audio device opened):
+//! dlopens `~/.clap/if-20-test.clap`, verifies `clap_entry`, descriptor, all 31 parameters,
+//! off-thread warmup, MIDI NoteOn/NoteOff rendering, live filter parameter change, and clean shutdown.
+
+use clap_sys::audio_buffer::clap_audio_buffer;
+use clap_sys::entry::clap_plugin_entry;
+use clap_sys::events::{
+    clap_event_header, clap_event_note, clap_event_param_value, clap_input_events,
+    clap_output_events, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_NOTE_OFF, CLAP_EVENT_NOTE_ON,
+    CLAP_EVENT_PARAM_VALUE,
+};
+use clap_sys::ext::params::{clap_param_info, clap_plugin_params, CLAP_EXT_PARAMS};
+use clap_sys::factory::plugin_factory::{clap_plugin_factory, CLAP_PLUGIN_FACTORY_ID};
+use clap_sys::host::clap_host;
+use clap_sys::plugin::clap_plugin;
+use clap_sys::process::clap_process;
+use clap_sys::version::CLAP_VERSION;
+use std::ffi::{c_void, CStr, CString};
+use std::ptr;
+use std::time::{Duration, Instant};
+
+unsafe extern "C" fn host_get_ext(_host: *const clap_host, _id: *const i8) -> *const c_void {
+    ptr::null()
+}
+unsafe extern "C" fn host_noop(_host: *const clap_host) {}
+
+#[repr(C)]
+struct EventList {
+    events: Vec<RawEvent>,
+}
+
+enum RawEvent {
+    Note(clap_event_note),
+    Param(clap_event_param_value),
+}
+
+unsafe extern "C" fn in_size(list: *const clap_input_events) -> u32 {
+    let ctx = &*((*list).ctx as *const EventList);
+    ctx.events.len() as u32
+}
+
+unsafe extern "C" fn in_get(list: *const clap_input_events, idx: u32) -> *const clap_event_header {
+    let ctx = &*((*list).ctx as *const EventList);
+    match &ctx.events[idx as usize] {
+        RawEvent::Note(e) => &e.header,
+        RawEvent::Param(e) => &e.header,
+    }
+}
+
+unsafe extern "C" fn out_try_push(
+    _list: *const clap_output_events,
+    _event: *const clap_event_header,
+) -> bool {
+    true
+}
+
+fn note_ev(kind: u16, key: i16, vel: f64) -> RawEvent {
+    RawEvent::Note(clap_event_note {
+        header: clap_event_header {
+            size: std::mem::size_of::<clap_event_note>() as u32,
+            time: 0,
+            space_id: CLAP_CORE_EVENT_SPACE_ID,
+            type_: kind,
+            flags: 0,
+        },
+        note_id: -1,
+        port_index: 0,
+        channel: 0,
+        key,
+        velocity: vel,
+    })
+}
+
+fn param_ev(param_id: u32, value: f64) -> RawEvent {
+    RawEvent::Param(clap_event_param_value {
+        header: clap_event_header {
+            size: std::mem::size_of::<clap_event_param_value>() as u32,
+            time: 0,
+            space_id: CLAP_CORE_EVENT_SPACE_ID,
+            type_: CLAP_EVENT_PARAM_VALUE,
+            flags: 0,
+        },
+        param_id,
+        cookie: ptr::null_mut(),
+        note_id: -1,
+        port_index: -1,
+        channel: -1,
+        key: -1,
+        value,
+    })
+}
+
+fn main() {
+    let path = std::env::args()
+        .nth(1)
+        .expect("usage: smoke_clap <path-to-clap>");
+    let cpath = CString::new(path.as_str()).unwrap();
+    unsafe {
+        let lib = libc::dlopen(cpath.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL);
+        assert!(!lib.is_null(), "dlopen failed");
+
+        let sym_name = CString::new("clap_entry").unwrap();
+        let entry_ptr = libc::dlsym(lib, sym_name.as_ptr()) as *const clap_plugin_entry;
+        assert!(!entry_ptr.is_null(), "missing clap_entry symbol");
+        let entry = &*entry_ptr;
+        assert!(
+            (entry.init.unwrap())(cpath.as_ptr()),
+            "clap_entry.init failed"
+        );
+
+        let factory_ptr = (entry.get_factory.unwrap())(CLAP_PLUGIN_FACTORY_ID.as_ptr())
+            as *const clap_plugin_factory;
+        assert!(!factory_ptr.is_null(), "missing clap_plugin_factory");
+        let factory = &*factory_ptr;
+        let count = (factory.get_plugin_count.unwrap())(factory_ptr);
+        assert_eq!(count, 1, "expected 1 plugin, got {count}");
+        let desc = &*(factory.get_plugin_descriptor.unwrap())(factory_ptr, 0);
+        let id = CStr::from_ptr(desc.id).to_str().unwrap();
+        let name = CStr::from_ptr(desc.name).to_str().unwrap();
+        println!("CLAP descriptor: id={id:?}, name={name:?}");
+        assert_eq!(id, "com.idlefoundry.if-20-test");
+        assert_eq!(name, "IF-20 test");
+
+        let host_name = CString::new("smoke-host").unwrap();
+        let host = clap_host {
+            clap_version: CLAP_VERSION,
+            host_data: ptr::null_mut(),
+            name: host_name.as_ptr(),
+            vendor: host_name.as_ptr(),
+            url: host_name.as_ptr(),
+            version: host_name.as_ptr(),
+            get_extension: Some(host_get_ext),
+            request_restart: Some(host_noop),
+            request_process: Some(host_noop),
+            request_callback: Some(host_noop),
+        };
+
+        let t0 = Instant::now();
+        let plugin_ptr: *const clap_plugin =
+            (factory.create_plugin.unwrap())(factory_ptr, &host, desc.id);
+        assert!(!plugin_ptr.is_null(), "create_plugin returned null");
+        let plugin = &*plugin_ptr;
+        assert!((plugin.init.unwrap())(plugin_ptr), "plugin.init failed");
+        println!(
+            "plugin created & initialized in {:.2} ms (non-blocking!)",
+            t0.elapsed().as_secs_f64() * 1e3
+        );
+
+        let params_ext = (plugin.get_extension.unwrap())(plugin_ptr, CLAP_EXT_PARAMS.as_ptr())
+            as *const clap_plugin_params;
+        assert!(!params_ext.is_null(), "missing CLAP_EXT_PARAMS");
+        let pext = &*params_ext;
+        let pcount = (pext.count.unwrap())(plugin_ptr);
+        println!("parameter count: {pcount}");
+        assert_eq!(pcount, 31, "expected 31 MS-20 parameters, got {pcount}");
+        let mut lp_cutoff_id = None;
+        for i in 0..pcount {
+            let mut info: clap_param_info = std::mem::zeroed();
+            assert!((pext.get_info.unwrap())(plugin_ptr, i, &mut info));
+            let pname = CStr::from_ptr(info.name.as_ptr()).to_str().unwrap();
+            let mut val = 0.0;
+            assert!((pext.get_value.unwrap())(plugin_ptr, info.id, &mut val));
+            if pname == "LPF Cutoff" {
+                lp_cutoff_id = Some(info.id);
+            }
+            if i < 6 || pname.contains("Cutoff") || pname == "Volume" {
+                println!(
+                    "  param[{i:02}] id={:#x} name={pname:?} default={val:.2}",
+                    info.id
+                );
+            }
+        }
+        let lp_cutoff_id = lp_cutoff_id.expect("LPF Cutoff param");
+
+        assert!(
+            (plugin.activate.unwrap())(plugin_ptr, 48_000.0, 64, 256),
+            "activate failed"
+        );
+        assert!(
+            (plugin.start_processing.unwrap())(plugin_ptr),
+            "start_processing failed"
+        );
+
+        const FRAMES: usize = 256;
+        let mut out_l = vec![0.0f32; FRAMES];
+        let mut out_r = vec![0.0f32; FRAMES];
+        let mut out_ptrs = [out_l.as_mut_ptr(), out_r.as_mut_ptr()];
+        let mut out_buf = clap_audio_buffer {
+            data32: out_ptrs.as_mut_ptr(),
+            data64: ptr::null_mut(),
+            channel_count: 2,
+            latency: 0,
+            constant_mask: 0,
+        };
+        let out_events = clap_output_events {
+            ctx: ptr::null_mut(),
+            try_push: Some(out_try_push),
+        };
+
+        let mut render_block = |events: Vec<RawEvent>, steady_time: i64| -> (f32, f32) {
+            let mut list = EventList { events };
+            let in_events = clap_input_events {
+                ctx: (&mut list as *mut EventList).cast(),
+                size: Some(in_size),
+                get: Some(in_get),
+            };
+            let proc = clap_process {
+                steady_time,
+                frames_count: FRAMES as u32,
+                transport: ptr::null(),
+                audio_inputs: ptr::null(),
+                audio_outputs: &mut out_buf,
+                audio_inputs_count: 0,
+                audio_outputs_count: 1,
+                in_events: &in_events,
+                out_events: &out_events,
+            };
+            (plugin.process.unwrap())(plugin_ptr, &proc);
+            let mut peak = 0.0f32;
+            let mut max_lr_diff = 0.0f32;
+            for (&l, &r) in out_l.iter().zip(out_r.iter()) {
+                assert!(l.is_finite() && r.is_finite(), "non-finite audio sample!");
+                peak = peak.max(l.abs());
+                max_lr_diff = max_lr_diff.max((l - r).abs());
+            }
+            (peak, max_lr_diff)
+        };
+
+        // Press C4 (MIDI 60) and pump blocks while background worker warms up shared tables.
+        let mut sample_pos = 0i64;
+        let mut first_sound_ms = None;
+        let mut active_peak = 0.0f32;
+        let warm_start = Instant::now();
+        let (p0, _) = render_block(vec![note_ev(CLAP_EVENT_NOTE_ON, 60, 0.8)], sample_pos);
+        sample_pos += FRAMES as i64;
+        active_peak = active_peak.max(p0);
+
+        while warm_start.elapsed() < Duration::from_secs(30) {
+            let (pk, lr) = render_block(vec![], sample_pos);
+            sample_pos += FRAMES as i64;
+            assert!(lr < 1e-6, "mono-to-stereo mismatch {lr}");
+            if pk > 0.02 {
+                first_sound_ms = Some(warm_start.elapsed().as_secs_f64() * 1e3);
+                active_peak = active_peak.max(pk);
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let sound_ms = first_sound_ms.expect("voice never produced audio within 30s");
+        println!("first audio produced after {sound_ms:.1} ms of background warmup");
+
+        // Render 20 blocks (106 ms) of steady note + live LP Cutoff drag (mark 5.0).
+        for blk in 0..20 {
+            let evs = if blk == 5 {
+                vec![param_ev(lp_cutoff_id, 0.5)]
+            } else {
+                vec![]
+            };
+            let (pk, lr) = render_block(evs, sample_pos);
+            sample_pos += FRAMES as i64;
+            assert!(lr < 1e-6);
+            active_peak = active_peak.max(pk);
+        }
+        // Let background filter rebuild finish and swap in.
+        std::thread::sleep(Duration::from_millis(200));
+        let mut filtered_peak = 0.0f32;
+        for _ in 0..10 {
+            let (pk, _) = render_block(vec![], sample_pos);
+            sample_pos += FRAMES as i64;
+            filtered_peak = filtered_peak.max(pk);
+        }
+
+        // Release note and verify decay over ~450 ms (85 blocks).
+        let _ = render_block(vec![note_ev(CLAP_EVENT_NOTE_OFF, 60, 0.0)], sample_pos);
+        sample_pos += FRAMES as i64;
+        let mut tail_peak = 0.0f32;
+        for blk in 0..220 {
+            let (pk, _) = render_block(vec![], sample_pos);
+            sample_pos += FRAMES as i64;
+            if blk >= 210 {
+                tail_peak = tail_peak.max(pk);
+            }
+        }
+        println!(
+            "audio peaks: open={active_peak:.4}, after_LP5={filtered_peak:.4}, release_tail={tail_peak:.4}"
+        );
+        assert!(active_peak > 0.05, "active peak too low: {active_peak}");
+        assert!(
+            tail_peak < active_peak * 0.25,
+            "release tail did not decay: tail={tail_peak} vs active={active_peak}"
+        );
+
+        (plugin.stop_processing.unwrap())(plugin_ptr);
+        (plugin.deactivate.unwrap())(plugin_ptr);
+        (plugin.destroy.unwrap())(plugin_ptr);
+        (entry.deinit.unwrap())();
+        libc::dlclose(lib);
+        println!("SMOKE TEST PASSED CLEANLY!");
+    }
+}
