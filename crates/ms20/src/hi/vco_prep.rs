@@ -935,7 +935,23 @@ impl Net {
         Ok(x)
     }
 
+    /// The operating point by Newton from `guess` alone (no linear start, no source stepping):
+    /// a continuation along one branch of a network with several (a Schmitt trigger's).
+    pub fn dc_continue(&self, guess: &[f64]) -> Result<Vec<f64>, String> {
+        self.dc_stage(guess, 1.0)
+    }
+
+    /// As [`Net::dc_continue`] with at most `cap` Newton iterations (a probe near a fold, where
+    /// a failure is an answer).
+    pub fn dc_try(&self, guess: &[f64], cap: usize) -> Result<Vec<f64>, String> {
+        self.dc_stage_capped(guess, 1.0, cap)
+    }
+
     fn dc_stage(&self, guess: &[f64], scale: f64) -> Result<Vec<f64>, String> {
+        self.dc_stage_capped(guess, scale, 3000)
+    }
+
+    fn dc_stage_capped(&self, guess: &[f64], scale: f64, cap: usize) -> Result<Vec<f64>, String> {
         let n = self.nodes();
         let mut x: Vec<f64> = (0..n)
             .map(|i| {
@@ -952,7 +968,7 @@ impl Net {
         let (mut f, mut jac) = (vec![0.0; n], vec![vec![0.0; n]; n]);
         let (mut q, mut dq) = (vec![0.0; self.charges], vec![vec![0.0; n]; self.charges]);
         let mut first = true;
-        for _ in 0..3000 {
+        for _ in 0..cap {
             let lim = self.eval(
                 &x,
                 &mut limits,
@@ -991,7 +1007,7 @@ impl Net {
                 return Ok(x);
             }
         }
-        Err("operating point capped at 3000 iterations".into())
+        Err(format!("operating point capped at {cap} iterations"))
     }
 
     /// Sets held node `k`'s voltage (an input that moves between steps; `k` must be held).
