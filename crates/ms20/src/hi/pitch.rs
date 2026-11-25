@@ -310,6 +310,10 @@ impl PitchPath {
         self.glide = libm::exp(-1.0 / (self.rate * self.porta.tau(panel.portamento)?));
         if let Some(sh) = self.shapers.as_mut() {
             sh[0].set_pw(panel.pulse_width)?;
+            sh[1].set_vco2_square(matches!(
+                panel.waveform_two,
+                ms20_circuit::panel::WaveformTwo::Square | ms20_circuit::panel::WaveformTwo::Ring
+            ));
         }
         self.stale = true;
         Ok(())
@@ -386,7 +390,11 @@ impl PitchPath {
             );
             out.push(sh);
         }
-        let shapers: [Shapers; 2] = out.try_into().map_err(|_| "two shapers")?;
+        let mut shapers: [Shapers; 2] = out.try_into().map_err(|_| "two shapers")?;
+        shapers[1].set_vco2_square(matches!(
+            panel.waveform_two,
+            ms20_circuit::panel::WaveformTwo::Square | ms20_circuit::panel::WaveformTwo::Ring
+        ));
         self.shapers = Some(Box::new(shapers));
         Ok(self)
     }
@@ -450,6 +458,16 @@ impl PitchPath {
 
     pub fn core(&self, k: usize) -> &Core {
         &self.cores[k]
+    }
+
+    /// The modulation bus (`exp_control` and `@to_vcf`).
+    pub fn bus(&self) -> &Bus {
+        &self.bus
+    }
+
+    /// Both VCOs' waveshapers, when prepared.
+    pub fn shapers(&self) -> Option<&[Shapers; 2]> {
+        self.shapers.as_deref()
     }
 
     /// Both VCOs waveshapers, when prepared: for the voices hooks (`Shapers::set_saw_load`,

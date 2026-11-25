@@ -4603,6 +4603,16 @@ impl Path {
         self.switch.as_ref().map_or(0, |s| s.switches)
     }
 
+    /// The underlying model's solver counters.
+    pub fn total(&self) -> Counters {
+        self.model.total()
+    }
+
+    /// The circuit calibration this path renders.
+    pub fn calibration(&self) -> Calibration {
+        self.model.calibration()
+    }
+
     /// As [`Path::new`] with the solve's and devices' `options`.
     pub fn with_options(
         host: f64,

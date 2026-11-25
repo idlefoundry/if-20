@@ -29,3 +29,4 @@ pub mod vco_core;
 pub mod vco_expo;
 pub mod vco_prep;
 pub mod vco_reset;
+pub mod voice;

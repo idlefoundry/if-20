@@ -1647,8 +1647,8 @@ impl Envelope {
     ) -> Result<super::eg2::Output, String> {
         if !from.is_finite()
             || !to.is_finite()
-            || !(0.0..=5.0).contains(&from)
-            || !(0.0..=5.0).contains(&to)
+            || !(-1.0..=15.0).contains(&from)
+            || !(-1.0..=15.0).contains(&to)
             || !seconds.is_finite()
             || seconds <= 0.0
             || seconds > 1e-3
@@ -1683,6 +1683,9 @@ impl Envelope {
     }
     pub fn preparation_counters(&self) -> (EventCounters, EventCounters) {
         (self.memory.data.prep, self.comp.data.prep)
+    }
+    pub fn present(&self) -> super::eg2::Output {
+        self.core.present()
     }
     pub fn counters(&self) -> (EventCounters, EventCounters, super::eg2::Counters) {
         (self.memory.counters, self.comp.events, self.core.counters())

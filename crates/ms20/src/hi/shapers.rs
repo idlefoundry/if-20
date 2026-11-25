@@ -121,6 +121,8 @@ pub struct Shapers {
     crossings: Crossings,
     /// VCO 1's PW reference divider constants for allocation-free `set_pw` (`None` for VCO 2).
     pw_div: Option<PwDivider>,
+    /// VCO 2's comparator references `(open, grounded)` for `Pulse`/`Saw` vs `Square`/`Ring` (`None` for VCO 1).
+    vco2_refs: Option<(f64, f64)>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -370,6 +372,19 @@ impl Shapers {
         } else {
             None
         };
+        let vco2_refs = if section == Section::Vco2 {
+            let vp = circuit::RAILS
+                .iter()
+                .find(|r| r.0 == "vp")
+                .map_or(15.0, |r| r.1);
+            let r70 = ohms(&parts, "R70")?;
+            let r69 = ohms(&parts, "R69")?;
+            // SW-4.reference grounds vco2_reference through a 0.1 ohm contact on Square and Ring.
+            let grounded = (vp / r70 - amp.ib) / (1.0 / r70 + 1.0 / r69 + 1.0 / 0.1);
+            Some((reference, grounded))
+        } else {
+            None
+        };
         let mut s = Self {
             h: 1.0 / rate,
             beta: card.beta,
@@ -418,6 +433,7 @@ impl Shapers {
             watch: [f64::NAN; 2],
             crossings: Crossings::default(),
             pw_div,
+            vco2_refs,
         };
         s.delay = [s.x; Blep::LATENCY + 1];
         // VCO 1's triangle: its kink where the table bends most within a volt of zero, and its
@@ -589,6 +605,14 @@ impl Shapers {
             self.reference = div.threshold(pulse_width)?;
         }
         Ok(())
+    }
+
+    /// Switches VCO 2's comparator reference between open (`Pulse`/`Saw`) and grounded by
+    /// `SW-4.reference` (`Square`/`Ring`), allocating nothing (no-op on VCO 1).
+    pub fn set_vco2_square(&mut self, grounded: bool) {
+        if let Some((open, gnd)) = self.vco2_refs {
+            self.reference = if grounded { gnd } else { open };
+        }
     }
 
     /// Watches the comparator's output (its pin, before its divider) for crossings of `levels`,
