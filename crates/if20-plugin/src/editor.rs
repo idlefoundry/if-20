@@ -156,27 +156,27 @@ impl PanelSurface {
     fn new(window: &Window<'_>, phys: (u32, u32)) -> Self {
         let inner = match make_target(window) {
             None => {
-                eprintln!("[if-20-test] PanelSurface::new: unsupported raw window/display handle");
+                eprintln!("[if-20] PanelSurface::new: unsupported raw window/display handle");
                 None
             }
             Some(t) => catch_unwind(AssertUnwindSafe(|| {
                 let ctx = match softbuffer::Context::new(t.clone()) {
                     Ok(c) => c,
                     Err(e) => {
-                        eprintln!("[if-20-test] softbuffer::Context::new failed: {e}");
+                        eprintln!("[if-20] softbuffer::Context::new failed: {e}");
                         return None;
                     }
                 };
                 let mut surf = match softbuffer::Surface::new(&ctx, t) {
                     Ok(s) => s,
                     Err(e) => {
-                        eprintln!("[if-20-test] softbuffer::Surface::new failed: {e}");
+                        eprintln!("[if-20] softbuffer::Surface::new failed: {e}");
                         return None;
                     }
                 };
                 if let (Some(w), Some(h)) = (NonZeroU32::new(phys.0), NonZeroU32::new(phys.1)) {
                     if let Err(e) = surf.resize(w, h) {
-                        eprintln!("[if-20-test] softbuffer::Surface::resize({w}x{h}) failed: {e}");
+                        eprintln!("[if-20] softbuffer::Surface::resize({w}x{h}) failed: {e}");
                     }
                 }
                 Some((surf, ctx))

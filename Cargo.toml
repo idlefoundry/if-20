@@ -46,5 +46,6 @@ opt-level = 3
 opt-level = 3
 
 [profile.release]
+lto = "thin"
 debug = 1
 

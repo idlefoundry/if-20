@@ -1,0 +1,197 @@
+{
+  "name": "MS-20 / K-2 MK II 3D Panel Specification",
+  "units": "meters",
+  "svg_viewbox": [2930, 950],
+  "scale_m_per_unit": 0.0001465,
+  "faceplate_svg_bounds": {
+    "x_min": 70.5,
+    "x_max": 2855.5,
+    "y_min": 24.5,
+    "y_max": 919.0,
+    "width": 2785.0,
+    "height": 894.5,
+    "cx": 1463.0,
+    "cy": 471.75
+  },
+  "faceplate_meters": {
+    "width": 0.4080025,
+    "height": 0.13104425
+  },
+  "enclosure_svg_bounds": {
+    "x_min": 26.0,
+    "x_max": 2900.0,
+    "y_min": 19.0,
+    "y_max": 925.0,
+    "width": 2874.0,
+    "height": 906.0,
+    "cheek_left": [26.5, 73.5],
+    "cheek_right": [2852.5, 2899.5]
+  },
+  "enclosure_meters": {
+    "width": 0.421041,
+    "height": 0.132729,
+    "depth": 0.044,
+    "cheek_width": 0.0068855
+  },
+  "coordinate_convention": {
+    "blender": "Z-up, faceplate lies on Z=0 facing +Z. X = (sx - 1463.0) * 0.0001465 (right), Y = -(sy - 471.75) * 0.0001465 (up/12-oclock), Z = height protruding from panel. Knob pointer at 0 deg points +Y. Clockwise turn = negative Z rotation.",
+    "threejs_gltf": "Y-up via standard Blender glTF export_yup=True. Faceplate lies on Y=0 facing +Y. X = (sx - 1463.0) * 0.0001465 (right), Z = (sy - 471.75) * 0.0001465 (down), Y = height protruding from panel. Knob pointer at 0 deg points -Z (12-oclock). Clockwise turn = negative Y rotation."
+  },
+  "part_dimensions_meters": {
+    "knob_large": {
+      "base_radius": 0.00855,
+      "shoulder_radius": 0.00720,
+      "cap_radius": 0.00615,
+      "height": 0.0175,
+      "flute_count": 14,
+      "pointer_start_y": 0.0020,
+      "pointer_end_y": 0.00855,
+      "pointer_width": 0.00095
+    },
+    "knob_small": {
+      "base_radius": 0.00665,
+      "shoulder_radius": 0.00545,
+      "cap_radius": 0.00455,
+      "height": 0.0155,
+      "flute_count": 12,
+      "pointer_start_y": 0.0014,
+      "pointer_end_y": 0.00665,
+      "pointer_width": 0.00078
+    },
+    "jack_35mm": {
+      "outer_radius": 0.00405,
+      "chrome_ring_outer": 0.00305,
+      "bore_radius": 0.00180,
+      "protrusion": 0.0026
+    },
+    "slide_switch": {
+      "bezel_width": 0.0044,
+      "bezel_height": 0.0100,
+      "actuator_width": 0.0035,
+      "actuator_height": 0.0047,
+      "actuator_travel": 0.0041,
+      "actuator_protrusion": 0.0042
+    },
+    "led_dome": {
+      "bezel_radius": 0.0020,
+      "lens_radius": 0.00150,
+      "protrusion": 0.0026
+    },
+    "midi_din": {
+      "outer_radius": 0.0084,
+      "bore_radius": 0.0057,
+      "protrusion": 0.0018
+    },
+    "trig_button": {
+      "bezel_size": 0.0060,
+      "cap_size": 0.0052,
+      "protrusion": 0.0034,
+      "press_travel": 0.0016
+    },
+    "screw_phillips": {
+      "head_radius": 0.00255,
+      "protrusion": 0.0013
+    },
+    "patch_plug": {
+      "barrel_radius": 0.0033,
+      "barrel_length": 0.022,
+      "strain_relief_length": 0.009,
+      "cable_radius": 0.00185
+    }
+  },
+  "knobs": [
+    {"id": "wave1", "x": 242, "y": 191, "size": "large", "name": "VCO 1 Waveform", "val": 1, "det": ["TRI", "SAW", "PULSE", "NOISE"], "ang": [-45, -15, 15, 45]},
+    {"id": "pw", "x": 242, "y": 371, "size": "small", "name": "VCO 1 Pulse Width", "val": 5, "dial": "none"},
+    {"id": "scale1", "x": 242, "y": 563, "size": "large", "name": "VCO 1 Scale", "val": 2, "det": ["32'", "16'", "8'", "4'"], "ang": [-45, -15, 15, 45]},
+    {"id": "porta", "x": 242, "y": 778, "size": "small", "name": "Portamento Time", "val": 0, "dial": "n"},
+    {"id": "wave2", "x": 501, "y": 191, "size": "large", "name": "VCO 2 Waveform", "val": 0, "det": ["SAW", "SQUARE", "PULSE", "RING"], "ang": [-45, -15, 15, 45]},
+    {"id": "pitch", "x": 502, "y": 371, "size": "small", "name": "VCO 2 Pitch", "val": 5, "dial": "pm"},
+    {"id": "scale2", "x": 501, "y": 563, "size": "large", "name": "VCO 2 Scale", "val": 1, "det": ["16'", "8'", "4'", "2'"], "ang": [-45, -15, 15, 45]},
+    {"id": "tune", "x": 502, "y": 778, "size": "small", "name": "Master Tune", "val": 5, "dial": "pm"},
+    {"id": "lvl1", "x": 727, "y": 189, "size": "small", "name": "VCO 1 Level", "val": 7, "dial": "n"},
+    {"id": "lvl2", "x": 727, "y": 388, "size": "small", "name": "VCO 2 Level", "val": 3, "dial": "n"},
+    {"id": "fm_mg", "x": 727, "y": 622, "size": "small", "name": "Freq Mod MG/T.EXT", "val": 0, "dial": "n"},
+    {"id": "fm_eg1", "x": 727, "y": 778, "size": "small", "name": "Freq Mod EG1/EXT", "val": 0, "dial": "n"},
+    {"id": "hp_cut", "x": 917, "y": 191, "size": "large", "name": "HPF Cutoff Frequency", "val": 0, "dial": "n"},
+    {"id": "hp_peak", "x": 917, "y": 388, "size": "small", "name": "HPF Peak", "val": 2, "dial": "n"},
+    {"id": "hp_mg", "x": 917, "y": 622, "size": "small", "name": "HPF Mod MG/T.EXT", "val": 0, "dial": "n"},
+    {"id": "hp_eg2", "x": 917, "y": 778, "size": "small", "name": "HPF Mod EG2/EXT", "val": 0, "dial": "n"},
+    {"id": "lp_cut", "x": 1107, "y": 191, "size": "large", "name": "LPF Cutoff Frequency", "val": 6.8, "dial": "n"},
+    {"id": "lp_peak", "x": 1107, "y": 388, "size": "small", "name": "LPF Peak", "val": 4.5, "dial": "n"},
+    {"id": "lp_mg", "x": 1107, "y": 622, "size": "small", "name": "LPF Mod MG/T.EXT", "val": 0, "dial": "n"},
+    {"id": "lp_eg2", "x": 1107, "y": 778, "size": "small", "name": "LPF Mod EG2/EXT", "val": 4.0, "dial": "n"},
+    {"id": "mg_wave", "x": 1297, "y": 622, "size": "small", "name": "MG Waveform", "val": 5, "dial": "mg"},
+    {"id": "mg_freq", "x": 1298, "y": 778, "size": "small", "name": "MG Frequency", "val": 4.2, "dial": "n"},
+    {"id": "eg1_delay", "x": 1488, "y": 466, "size": "small", "name": "EG1 Delay Time", "val": 0, "dial": "n"},
+    {"id": "eg1_attack", "x": 1488, "y": 622, "size": "small", "name": "EG1 Attack Time", "val": 1.5, "dial": "n"},
+    {"id": "eg1_release", "x": 1488, "y": 778, "size": "small", "name": "EG1 Release Time", "val": 2.5, "dial": "n"},
+    {"id": "eg2_hold", "x": 1678, "y": 155, "size": "small", "name": "EG2 Hold Time", "val": 0, "dial": "n"},
+    {"id": "eg2_attack", "x": 1678, "y": 311, "size": "small", "name": "EG2 Attack Time", "val": 0.5, "dial": "n"},
+    {"id": "eg2_decay", "x": 1678, "y": 466, "size": "small", "name": "EG2 Decay Time", "val": 3.5, "dial": "n"},
+    {"id": "eg2_sustain", "x": 1678, "y": 622, "size": "small", "name": "EG2 Sustain Level", "val": 7.5, "dial": "n"},
+    {"id": "eg2_release", "x": 1678, "y": 778, "size": "small", "name": "EG2 Release Time", "val": 3.0, "dial": "n"},
+    {"id": "volume", "x": 2587, "y": 183, "size": "large", "name": "Volume", "val": 7.0, "dial": "n"},
+    {"id": "esp_level", "x": 1875, "y": 778, "size": "small", "name": "ESP Signal Level", "val": 0, "dial": "n"},
+    {"id": "esp_low", "x": 2079, "y": 778, "size": "small", "name": "ESP Low Cut Freq", "val": 0, "dial": "n"},
+    {"id": "esp_high", "x": 2282, "y": 778, "size": "small", "name": "ESP High Cut Freq", "val": 10, "dial": "n"},
+    {"id": "esp_cv", "x": 2485, "y": 778, "size": "small", "name": "ESP CV Adjust", "val": 5, "dial": "n"},
+    {"id": "esp_thr", "x": 2689, "y": 778, "size": "small", "name": "ESP Threshold Level", "val": 5, "dial": "n"}
+  ],
+  "switches": [
+    {"id": "sync", "x": 372, "y": 190, "name": "Sync VCO 1 -> 2", "val": 0, "labels": ["OFF", "ON"]},
+    {"id": "fm", "x": 372, "y": 560, "name": "FM VCO 1 -> 2", "val": 0, "labels": ["OFF", "ON"]},
+    {"id": "ftype", "x": 1012, "y": 388, "name": "Filter Type", "val": 0, "labels": ["REV 1", "REV 2"]}
+  ],
+  "jacks": [
+    {"id": "total", "x": 1825, "y": 199, "name": "TOTAL", "out": false},
+    {"id": "freq", "x": 1961, "y": 199, "name": "FREQ", "out": false},
+    {"id": "ext_in", "x": 2065, "y": 199, "name": "EXT SIGNAL IN", "out": false},
+    {"id": "hp_cv", "x": 2169, "y": 199, "name": "HPF CUTOFF FREQ", "out": false},
+    {"id": "lp_cv", "x": 2281, "y": 199, "name": "LPF CUTOFF FREQ", "out": false},
+    {"id": "init_gain", "x": 2411, "y": 199, "name": "INITIAL GAIN", "out": false},
+    {"id": "sig_out", "x": 2749, "y": 147, "name": "SIGNAL OUT", "out": true},
+    {"id": "phones", "x": 2749, "y": 238, "name": "PHONES", "out": true},
+    {"id": "pwm_in", "x": 1825, "y": 338, "name": "PWM IN", "out": false},
+    {"id": "mg_tri", "x": 2015, "y": 338, "name": "MG TRI/SAW OUT", "out": true},
+    {"id": "eg1_out", "x": 2111, "y": 338, "name": "EG1 OUT", "out": true},
+    {"id": "eg2_out", "x": 2281, "y": 338, "name": "EG2 OUT", "out": true},
+    {"id": "eg2_rev", "x": 2454, "y": 338, "name": "EG2 REV OUT", "out": true},
+    {"id": "vtrig", "x": 2550, "y": 338, "name": "V-TRIG IN", "out": false},
+    {"id": "hzv_in", "x": 2649, "y": 338, "name": "VCO 1+2 CV IN (Hz/V)", "out": false},
+    {"id": "kbd_cv", "x": 2749, "y": 338, "name": "CV OUT (Hz/V)", "out": true},
+    {"id": "sh_clock", "x": 1920, "y": 430, "name": "S&H CLOCK", "out": false},
+    {"id": "mg_sq", "x": 2015, "y": 430, "name": "MG SQUARE OUT", "out": true},
+    {"id": "eg1_rev", "x": 2111, "y": 430, "name": "EG1 REV OUT", "out": true},
+    {"id": "vca_cv", "x": 2206, "y": 430, "name": "VCA CONTROL INPUT", "out": false},
+    {"id": "eg1_trig", "x": 2355, "y": 430, "name": "EG1 TRIG IN", "out": false},
+    {"id": "strig", "x": 2519, "y": 430, "name": "S-TRIG IN", "out": false},
+    {"id": "voct_in", "x": 2649, "y": 430, "name": "VCO 1+2 CV IN (V/Oct)", "out": false},
+    {"id": "trig_out", "x": 2749, "y": 430, "name": "TRIG OUT", "out": true},
+    {"id": "sh_in", "x": 1825, "y": 524, "name": "S&H IN", "out": false},
+    {"id": "sh_out", "x": 2015, "y": 524, "name": "S&H OUT", "out": true},
+    {"id": "vca_in", "x": 2110, "y": 524, "name": "VCA IN", "out": false},
+    {"id": "vca_out", "x": 2259, "y": 524, "name": "VCA OUT", "out": true},
+    {"id": "pink", "x": 2355, "y": 524, "name": "PINK NOISE", "out": true},
+    {"id": "white", "x": 2532, "y": 524, "name": "WHITE NOISE", "out": true},
+    {"id": "trigsw_out", "x": 2649, "y": 524, "name": "TRIG SW OUT", "out": true},
+    {"id": "esp_in", "x": 1825, "y": 649, "name": "ESP SIGNAL IN", "out": false},
+    {"id": "esp_amp", "x": 2069, "y": 649, "name": "ESP AMP OUT", "out": true},
+    {"id": "esp_bpf", "x": 2260, "y": 649, "name": "ESP BPF OUT", "out": true},
+    {"id": "esp_cvout", "x": 2450, "y": 649, "name": "ESP F-V CV OUT", "out": true},
+    {"id": "esp_env", "x": 2649, "y": 649, "name": "ESP ENV OUT", "out": true},
+    {"id": "esp_trig", "x": 2749, "y": 649, "name": "ESP TRIG OUT", "out": true}
+  ],
+  "leds": [
+    {"id": "on", "x": 2485, "y": 242, "color": "#ffd23a", "name": "POWER ON", "default_on": true},
+    {"id": "mg", "x": 1297, "y": 467, "color": "#ff3b2a", "name": "MG RATE", "default_on": true},
+    {"id": "eg", "x": 1583, "y": 400, "color": "#ff3b2a", "name": "EG TRIG", "default_on": false},
+    {"id": "peak", "x": 2545, "y": 580, "color": "#ff3b2a", "name": "ESP PEAK", "default_on": false},
+    {"id": "esptrig", "x": 2749, "y": 579, "color": "#ff3b2a", "name": "ESP TRIG", "default_on": false}
+  ],
+  "midi_in": {"x": 1297, "y": 152},
+  "trig_sw": {"x": 2749, "y": 524},
+  "screws": [
+    [128, 54], [1167, 54], [1756, 54], [2794, 54],
+    [128, 889], [1167, 889], [1756, 889], [2794, 888]
+  ]
+}

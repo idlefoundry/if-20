@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds and ad-hoc signs macOS CLAP, VST3, and AUv2 (.component) bundles for IF-20 test,
+# Builds and ad-hoc signs macOS CLAP, VST3, and AUv2 (.component) bundles for IF-20,
 # then installs them into ~/Library/Audio/Plug-Ins/{CLAP,VST3,Components}.
 set -euo pipefail
 
@@ -8,9 +8,10 @@ if [ "$(uname -s)" != Darwin ]; then
     exit 1
 fi
 
-root="$(cd "$(dirname "$0")/.." && pwd)"
+crate_root="$(cd "$(dirname "$0")/.." && pwd)"
+root="$(cd "$crate_root/../.." && pwd)"
 name="IF-20"
-version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$root/Cargo.toml" | head -n 1)"
+version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$crate_root/Cargo.toml" | head -n 1)"
 target_dir="${CARGO_TARGET_DIR:-$root/target}"
 bundles="$target_dir/bundled"
 kit="${PLUGIN_KIT_ROOT:-$HOME/Code/plugin-kit}"
@@ -24,8 +25,8 @@ for d in clap-wrapper clap AudioUnitSDK; do
 done
 
 echo "=== 1. Building release dylib + smoke_clap ==="
-(cd "$root" && CARGO_TARGET_DIR="$target_dir" cargo build --release --lib --bin smoke_clap)
-dylib="$target_dir/release/libif_20_test.dylib"
+(cd "$root" && CARGO_TARGET_DIR="$target_dir" cargo build --release -p if20-plugin --lib --bin smoke_clap)
+dylib="$target_dir/release/libif20_plugin.dylib"
 if [ ! -f "$dylib" ]; then
     echo "package-macos.sh: missing $dylib" >&2
     exit 1
@@ -81,7 +82,7 @@ au_build="$target_dir/auv2"
 archs="$(lipo -archs "$bundles/$name.clap/Contents/MacOS/$name" | tr ' ' ';')"
 rm -rf "$au_build"
 mkdir -p "$au_build"
-cmake -S "$root/scripts/auv2" -B "$au_build" -DCMAKE_BUILD_TYPE=Release \
+cmake -S "$crate_root/scripts/auv2" -B "$au_build" -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_OSX_ARCHITECTURES="$archs" \
     -DIF20_CLAP="$bundles/$name.clap" -DIF20_VERSION="$version" \
     -DCLAP_WRAPPER_ROOT="$third/clap-wrapper" -DCLAP_SDK_ROOT="$third/clap" \
