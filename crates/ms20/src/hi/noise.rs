@@ -518,6 +518,21 @@ impl Noise {
         self.knots.fill(first);
     }
 
+    /// Reseeds the playing source's Gaussian generator (`Source::White`) so cloned polyphonic
+    /// voices draw decorrelated sequences; the modes, FIR histories and output level are left
+    /// where they are, so the change is seamless. `seed` is mixed through SplitMix64 (a zero
+    /// xorshift state is never produced). The reference source (`Source::Reference`) is the
+    /// lab's fixed sequence and is left untouched. Allocates nothing.
+    pub fn reseed(&mut self, seed: u64) {
+        if let Generator::White { gauss, .. } = &mut self.generator {
+            let mut z = seed.wrapping_add(0x9E37_79B9_7F4A_7C15);
+            z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+            z ^= z >> 31;
+            *gauss = Gauss::new(if z == 0 { NOISE_SEED } else { z });
+        }
+    }
+
     /// One step: `[white, pink]` at its end (with the playing source, a step after its input
     /// and its FIRs' `L` steps later still).
     #[inline]
