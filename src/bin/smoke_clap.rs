@@ -9,7 +9,10 @@ use clap_sys::events::{
     clap_output_events, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_NOTE_OFF, CLAP_EVENT_NOTE_ON,
     CLAP_EVENT_PARAM_VALUE,
 };
-use clap_sys::ext::gui::{clap_plugin_gui, CLAP_EXT_GUI, CLAP_WINDOW_API_X11};
+#[cfg(target_os = "macos")]
+use clap_sys::ext::gui::{clap_plugin_gui, CLAP_EXT_GUI, CLAP_WINDOW_API_COCOA as CLAP_WINDOW_API_HOST};
+#[cfg(not(target_os = "macos"))]
+use clap_sys::ext::gui::{clap_plugin_gui, CLAP_EXT_GUI, CLAP_WINDOW_API_X11 as CLAP_WINDOW_API_HOST};
 use clap_sys::ext::params::{clap_param_info, clap_plugin_params, CLAP_EXT_PARAMS};
 use clap_sys::ext::state::{clap_plugin_state, CLAP_EXT_STATE};
 use clap_sys::stream::{clap_istream, clap_ostream};
@@ -226,8 +229,8 @@ fn main() {
         assert!(!gui_ext.is_null(), "missing CLAP_EXT_GUI extension");
         let gext = &*gui_ext;
         assert!(
-            (gext.is_api_supported.unwrap())(plugin_ptr, CLAP_WINDOW_API_X11.as_ptr(), false),
-            "X11 embedded GUI API not supported"
+            (gext.is_api_supported.unwrap())(plugin_ptr, CLAP_WINDOW_API_HOST.as_ptr(), false),
+            "Host embedded GUI API not supported"
         );
         let mut gw = 0u32;
         let mut gh = 0u32;
@@ -235,7 +238,7 @@ fn main() {
             (gext.get_size.unwrap())(plugin_ptr, &mut gw, &mut gh),
             "gui.get_size failed"
         );
-        println!("CLAP_EXT_GUI: X11 embedded supported, size={gw}x{gh}");
+        println!("CLAP_EXT_GUI: embedded GUI supported, size={gw}x{gh}");
         assert_eq!((gw, gh), (1480, 480));
 
         let t_act = Instant::now();

@@ -16,7 +16,7 @@ pub struct Preset {
 
 pub const FACTORY_PRESETS: &[Preset] = &[
     Preset {
-        name: "Init Saw (REV 1)",
+        name: "Init Saw REV1",
         category: "Init",
         knobs: &[
             ("pw", 5.0),
@@ -52,7 +52,7 @@ pub const FACTORY_PRESETS: &[Preset] = &[
         cables: &[],
     },
     Preset {
-        name: "Korg35 Acid Bass",
+        name: "Korg35 Acid",
         category: "Bass",
         knobs: &[
             ("pw", 5.0),
@@ -78,7 +78,7 @@ pub const FACTORY_PRESETS: &[Preset] = &[
         cables: &[],
     },
     Preset {
-        name: "REV 2 OTA Screamer Lead",
+        name: "REV2 OTA Lead",
         category: "Lead",
         knobs: &[
             ("pw", 4.0),
@@ -106,7 +106,7 @@ pub const FACTORY_PRESETS: &[Preset] = &[
         cables: &[],
     },
     Preset {
-        name: "Hard Sync Ripper",
+        name: "Hard Sync Rip",
         category: "Lead",
         knobs: &[
             ("pw", 5.0),
@@ -135,7 +135,7 @@ pub const FACTORY_PRESETS: &[Preset] = &[
         cables: &[],
     },
     Preset {
-        name: "PWM Strings (MG -> PWM IN)",
+        name: "PWM Strings",
         category: "Synth",
         knobs: &[
             ("pw", 5.0),
@@ -162,7 +162,7 @@ pub const FACTORY_PRESETS: &[Preset] = &[
         cables: &[("mg_tri", "pwm_in", 0)],
     },
     Preset {
-        name: "S&H Random Step Filter",
+        name: "S&H Step Filt",
         category: "FX",
         knobs: &[
             ("pw", 5.0),
@@ -194,7 +194,7 @@ pub const FACTORY_PRESETS: &[Preset] = &[
         ],
     },
     Preset {
-        name: "Ring Mod Sci-Fi FM",
+        name: "Ring Mod FM",
         category: "FX",
         knobs: &[
             ("pw", 5.0),
@@ -223,7 +223,7 @@ pub const FACTORY_PRESETS: &[Preset] = &[
         cables: &[],
     },
     Preset {
-        name: "Feedback Overdrive Drone",
+        name: "Feedback Drone",
         category: "Bass",
         knobs: &[
             ("pw", 5.0),

@@ -859,4 +859,11 @@ impl ClapPlugin for If20Test {
     ];
 }
 
+impl Vst3Plugin for If20Test {
+    const VST3_CLASS_ID: [u8; 16] = *b"IdleFoundryIF20!";
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
+        &[Vst3SubCategory::Instrument, Vst3SubCategory::Synth];
+}
+
 nih_export_clap!(If20Test);
+nih_export_vst3!(If20Test);

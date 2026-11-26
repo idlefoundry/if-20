@@ -10,11 +10,14 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 ms20 = { path = "/home/idlewile/Code/ms20-circuit-w-reference-2026-11-23-build/crates/ms20" }
 ms20-circuit = { path = "/home/idlewile/Code/ms20-circuit-w-reference-2026-11-23-build/crates/ms20-circuit" }
-nih_plug = { path = "/home/idlewile/Code/plugin-kit/third_party/nih-plug", default-features = false }
+nih_plug = { path = "/home/idlewile/Code/plugin-kit/third_party/nih-plug", features = ["vst3"] }
 baseview = { path = "/home/idlewile/Code/plugin-kit/third_party/baseview" }
 keyboard-types = { version = "0.6.2", default-features = false }
 raw-window-handle = "0.5"
 raw-window-handle-06 = { package = "raw-window-handle", version = "0.6" }
+softbuffer = { path = "/home/idlewile/Code/plugin-kit/third_party/softbuffer", default-features = false }
+
+[target.'cfg(target_os = "linux")'.dependencies]
 softbuffer = { path = "/home/idlewile/Code/plugin-kit/third_party/softbuffer", default-features = false, features = ["x11", "x11-dlopen"] }
 tiny-skia = "0.11.4"
 serde = { version = "1", features = ["derive"] }

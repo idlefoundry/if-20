@@ -100,13 +100,18 @@ pub struct Cable {
     pub color_idx: usize,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HitTarget {
     Knob(usize),
     Switch(usize),
     Trig,
     Jack(usize),
     ResizeGrip,
+    PresetPrev,
+    PresetToggle,
+    PresetNext,
+    PresetItem(usize),
+    PresetClearCables,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -164,6 +169,13 @@ pub struct PanelRenderer {
     prev_leds: [f32; 5],
     prev_cables: Vec<Cable>,
     prev_pending: Option<(usize, [i32; 2])>,
+
+    // Recessed hardware preset selector state (under IDLE FOUNDRY nameplate)
+    pub preset_idx: usize,
+    pub preset_modified: bool,
+    pub preset_menu_open: bool,
+    pub preset_hover: Option<HitTarget>,
+    prev_preset_state: (usize, bool, bool, Option<HitTarget>),
 }
 
 fn slice_atlas(sheet: &Pixmap, cell_w: u32, cell_h: u32, cols: u32, count: u32) -> Vec<Pixmap> {
@@ -631,6 +643,11 @@ impl PanelRenderer {
             prev_leds: [-1.0; 5],
             prev_cables: Vec::new(),
             prev_pending: None,
+            preset_idx: 0,
+            preset_modified: false,
+            preset_menu_open: false,
+            preset_hover: None,
+            prev_preset_state: (usize::MAX, false, false, None),
         }
     }
 
@@ -643,7 +660,81 @@ impl PanelRenderer {
         self.manifest.face.w as f32 / 2400.0
     }
 
+    /// Face-space `[x0, y0, x1, y1]` of the recessed hardware preset bar beneath `IDLE FOUNDRY`.
+    pub fn preset_bar_bounds(&self) -> [f32; 4] {
+        let sk = self.scale_k();
+        [998.75 * sk, 132.5 * sk, 1286.25 * sk, 172.5 * sk]
+    }
+
+    /// Face-space `[x0, y0, x1, y1]` of the open preset dropdown overlay.
+    pub fn preset_menu_bounds(&self) -> [f32; 4] {
+        let sk = self.scale_k();
+        let bar = self.preset_bar_bounds();
+        let rows = crate::presets::FACTORY_PRESETS.len() + 1;
+        let row_h = 33.0 * sk;
+        let pad = 6.0 * sk;
+        let y0 = bar[3] + 4.0 * sk;
+        [bar[0], y0, bar[2], y0 + pad * 2.0 + rows as f32 * row_h + 6.0 * sk]
+    }
+
+    fn preset_bar_rect(&self) -> FaceRect {
+        let b = self.preset_bar_bounds();
+        clamp_rect(
+            b[0].floor() as i32 - 4,
+            b[1].floor() as i32 - 4,
+            b[2].ceil() as i32 + 4,
+            b[3].ceil() as i32 + 4,
+            self.manifest.face.w,
+            self.manifest.face.h,
+        )
+    }
+
+    fn preset_menu_rect(&self) -> FaceRect {
+        let b = self.preset_menu_bounds();
+        let pad = (16.0 * self.scale_k()).ceil() as i32;
+        clamp_rect(
+            b[0].floor() as i32 - pad,
+            b[1].floor() as i32 - 6,
+            b[2].ceil() as i32 + pad,
+            b[3].ceil() as i32 + pad,
+            self.manifest.face.w,
+            self.manifest.face.h,
+        )
+    }
+
     pub fn hit_test(&self, fx: f32, fy: f32) -> Option<HitTarget> {
+        let sk = self.scale_k();
+        if self.preset_menu_open {
+            let m = self.preset_menu_bounds();
+            if fx >= m[0] && fx <= m[2] && fy >= m[1] && fy <= m[3] {
+                let row_h = 33.0 * sk;
+                let pad = 6.0 * sk;
+                let n = crate::presets::FACTORY_PRESETS.len();
+                let rel_y = fy - (m[1] + pad);
+                if rel_y >= 0.0 {
+                    let row = (rel_y / row_h).floor() as usize;
+                    if row < n {
+                        return Some(HitTarget::PresetItem(row));
+                    }
+                    let clear_y0 = n as f32 * row_h + 6.0 * sk;
+                    if rel_y >= clear_y0 && rel_y <= clear_y0 + row_h {
+                        return Some(HitTarget::PresetClearCables);
+                    }
+                }
+                return Some(HitTarget::PresetToggle);
+            }
+        }
+        let bar = self.preset_bar_bounds();
+        if fx >= bar[0] && fx <= bar[2] && fy >= bar[1] && fy <= bar[3] {
+            let btn_w = 34.0 * sk;
+            if fx < bar[0] + btn_w {
+                return Some(HitTarget::PresetPrev);
+            } else if fx > bar[2] - btn_w {
+                return Some(HitTarget::PresetNext);
+            } else {
+                return Some(HitTarget::PresetToggle);
+            }
+        }
         let fw = self.manifest.face.w as f32;
         let fh = self.manifest.face.h as f32;
         let grip_sz = 44.0 * self.scale_k();
@@ -819,6 +910,14 @@ impl PanelRenderer {
 
         let mut dirty: Vec<FaceRect> = Vec::new();
         let patchbay_changed = self.cables != self.prev_cables || cur_pending != self.prev_pending;
+        let cur_preset_state = (
+            self.preset_idx,
+            self.preset_modified,
+            self.preset_menu_open,
+            self.preset_hover,
+        );
+        let preset_changed = cur_preset_state != self.prev_preset_state;
+        let menu_was_open = self.prev_preset_state.2;
 
         if self.full_dirty {
             dirty.push([0, 0, fw, fh]);
@@ -845,6 +944,12 @@ impl PanelRenderer {
                 // Redraw patchbay half cleanly whenever cables or live-drag cursor move
                 dirty.push([patchbay_x, 0, fw, fh]);
             }
+            if preset_changed {
+                dirty.push(self.preset_bar_rect());
+                if self.preset_menu_open || menu_was_open {
+                    dirty.push(self.preset_menu_rect());
+                }
+            }
         }
 
         if dirty.is_empty() {
@@ -861,6 +966,7 @@ impl PanelRenderer {
             self.prev_cables = self.cables.clone();
             self.prev_pending = cur_pending;
         }
+        self.prev_preset_state = cur_preset_state;
 
         // If full frame dirty, simplify to single rect
         let is_full = dirty.len() == 1 && dirty[0] == [0, 0, fw, fh];
@@ -1134,6 +1240,33 @@ impl PanelRenderer {
             draw_resize_grip(&mut self.frame, sk);
         }
 
+        // 8. Recessed hardware preset selector bar & optional dropdown overlay
+        let bar_rect = self.preset_bar_rect();
+        if touches_dirty(bar_rect) {
+            let bar_bounds = self.preset_bar_bounds();
+            draw_preset_bar(
+                &mut self.frame,
+                bar_bounds,
+                self.preset_idx,
+                self.preset_modified,
+                self.preset_menu_open,
+                self.preset_hover,
+                sk,
+            );
+        }
+        if self.preset_menu_open && touches_dirty(self.preset_menu_rect()) {
+            let menu_bounds = self.preset_menu_bounds();
+            let cable_count = self.cables.len();
+            draw_preset_menu(
+                &mut self.frame,
+                menu_bounds,
+                self.preset_idx,
+                self.preset_hover,
+                cable_count,
+                sk,
+            );
+        }
+
         dirty
     }
 
@@ -1392,6 +1525,393 @@ fn draw_cable(pixmap: &mut Pixmap, a: [f32; 2], b: [f32; 2], col: Color, alpha: 
     }
 }
 
+
+fn rounded_rect_path(x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<tiny_skia::Path> {
+    let r = r.min(w * 0.5).min(h * 0.5);
+    let mut pb = PathBuilder::new();
+    pb.move_to(x + r, y);
+    pb.line_to(x + w - r, y);
+    pb.quad_to(x + w, y, x + w, y + r);
+    pb.line_to(x + w, y + h - r);
+    pb.quad_to(x + w, y + h, x + w - r, y + h);
+    pb.line_to(x + r, y + h);
+    pb.quad_to(x, y + h, x, y + h - r);
+    pb.line_to(x, y + r);
+    pb.quad_to(x, y, x + r, y);
+    pb.close();
+    pb.finish()
+}
+
+fn fill_rrect(pixmap: &mut Pixmap, x: f32, y: f32, w: f32, h: f32, r: f32, col: Color) {
+    if let Some(path) = rounded_rect_path(x, y, w, h, r) {
+        let mut paint = Paint::default();
+        paint.anti_alias = true;
+        paint.set_color(col);
+        pixmap.fill_path(&path, &paint, tiny_skia::FillRule::Winding, Transform::identity(), None);
+    }
+}
+
+fn stroke_rrect(pixmap: &mut Pixmap, x: f32, y: f32, w: f32, h: f32, r: f32, width: f32, col: Color) {
+    if let Some(path) = rounded_rect_path(x, y, w, h, r) {
+        let mut paint = Paint::default();
+        paint.anti_alias = true;
+        paint.set_color(col);
+        let stroke = Stroke { width, ..Stroke::default() };
+        pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
+    }
+}
+
+/// Crisp 5x7 uppercase dot-matrix / vector glyph bitmap for zero-dependency hardware OLED text.
+fn glyph_5x7(ch: char) -> [u8; 7] {
+    match ch.to_ascii_uppercase() {
+        'A' => [0b01110, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001],
+        'B' => [0b11110, 0b10001, 0b10001, 0b11110, 0b10001, 0b10001, 0b11110],
+        'C' => [0b01110, 0b10001, 0b10000, 0b10000, 0b10000, 0b10001, 0b01110],
+        'D' => [0b11100, 0b10010, 0b10001, 0b10001, 0b10001, 0b10010, 0b11100],
+        'E' => [0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b11111],
+        'F' => [0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b10000],
+        'G' => [0b01110, 0b10001, 0b10000, 0b10111, 0b10001, 0b10001, 0b01110],
+        'H' => [0b10001, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001],
+        'I' => [0b01110, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110],
+        'J' => [0b00111, 0b00010, 0b00010, 0b00010, 0b00010, 0b10010, 0b01100],
+        'K' => [0b10001, 0b10010, 0b10100, 0b11000, 0b10100, 0b10010, 0b10001],
+        'L' => [0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b11111],
+        'M' => [0b10001, 0b11011, 0b10101, 0b10101, 0b10001, 0b10001, 0b10001],
+        'N' => [0b10001, 0b11001, 0b10101, 0b10011, 0b10001, 0b10001, 0b10001],
+        'O' => [0b01110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110],
+        'P' => [0b11110, 0b10001, 0b10001, 0b11110, 0b10000, 0b10000, 0b10000],
+        'Q' => [0b01110, 0b10001, 0b10001, 0b10001, 0b10101, 0b10010, 0b01101],
+        'R' => [0b11110, 0b10001, 0b10001, 0b11110, 0b10100, 0b10010, 0b10001],
+        'S' => [0b01111, 0b10000, 0b10000, 0b01110, 0b00001, 0b00001, 0b11110],
+        'T' => [0b11111, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100],
+        'U' => [0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110],
+        'V' => [0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01010, 0b00100],
+        'W' => [0b10001, 0b10001, 0b10001, 0b10101, 0b10101, 0b11011, 0b10001],
+        'X' => [0b10001, 0b10001, 0b01010, 0b00100, 0b01010, 0b10001, 0b10001],
+        'Y' => [0b10001, 0b10001, 0b01010, 0b00100, 0b00100, 0b00100, 0b00100],
+        'Z' => [0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b10000, 0b11111],
+        '0' => [0b01110, 0b10011, 0b10101, 0b10101, 0b11001, 0b10001, 0b01110],
+        '1' => [0b00100, 0b01100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110],
+        '2' => [0b01110, 0b10001, 0b00001, 0b00110, 0b01000, 0b10000, 0b11111],
+        '3' => [0b11110, 0b00001, 0b00001, 0b01110, 0b00001, 0b00001, 0b11110],
+        '4' => [0b00010, 0b00110, 0b01010, 0b10010, 0b11111, 0b00010, 0b00010],
+        '5' => [0b11111, 0b10000, 0b11110, 0b00001, 0b00001, 0b10001, 0b01110],
+        '6' => [0b01110, 0b10000, 0b11110, 0b10001, 0b10001, 0b10001, 0b01110],
+        '7' => [0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b01000, 0b01000],
+        '8' => [0b01110, 0b10001, 0b10001, 0b01110, 0b10001, 0b10001, 0b01110],
+        '9' => [0b01110, 0b10001, 0b10001, 0b01111, 0b00001, 0b00001, 0b01110],
+        '-' => [0b00000, 0b00000, 0b00000, 0b11111, 0b00000, 0b00000, 0b00000],
+        '&' => [0b01100, 0b10010, 0b10100, 0b01000, 0b10101, 0b10010, 0b01101],
+        '(' => [0b00010, 0b00100, 0b01000, 0b01000, 0b01000, 0b00100, 0b00010],
+        ')' => [0b01000, 0b00100, 0b00010, 0b00010, 0b00010, 0b00100, 0b01000],
+        '*' => [0b00000, 0b10101, 0b01110, 0b11111, 0b01110, 0b10101, 0b00000],
+        '>' => [0b10000, 0b01000, 0b00100, 0b00010, 0b00100, 0b01000, 0b10000],
+        '<' => [0b00010, 0b00100, 0b01000, 0b10000, 0b01000, 0b00100, 0b00010],
+        '/' => [0b00001, 0b00010, 0b00010, 0b00100, 0b01000, 0b01000, 0b10000],
+        ':' => [0b00000, 0b00100, 0b00100, 0b00000, 0b00100, 0b00100, 0b00000],
+        '.' => [0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b01100, 0b01100],
+        _ => [0; 7],
+    }
+}
+
+fn draw_text_5x7(pixmap: &mut Pixmap, text: &str, x0: f32, y0: f32, cell: f32, max_w: f32, col: Color) {
+    let mut paint = Paint::default();
+    paint.anti_alias = true;
+    paint.set_color(col);
+    let advance = 6.2 * cell;
+    let dot = cell * 0.94;
+    let mut cx = x0;
+    for ch in text.chars() {
+        if cx + 5.0 * cell > x0 + max_w {
+            break;
+        }
+        let rows = glyph_5x7(ch);
+        for (ry, &bits) in rows.iter().enumerate() {
+            if bits == 0 {
+                continue;
+            }
+            for rx in 0..5 {
+                if (bits >> (4 - rx)) & 1 != 0 {
+                    if let Some(rect) = tiny_skia::Rect::from_xywh(
+                        cx + rx as f32 * cell,
+                        y0 + ry as f32 * cell,
+                        dot,
+                        dot,
+                    ) {
+                        pixmap.fill_rect(rect, &paint, Transform::identity(), None);
+                    }
+                }
+            }
+        }
+        cx += advance;
+    }
+}
+
+fn draw_chevron(pixmap: &mut Pixmap, cx: f32, cy: f32, sz: f32, dir: i8, col: Color, width: f32) {
+    let mut pb = PathBuilder::new();
+    match dir {
+        -1 => {
+            pb.move_to(cx + sz * 0.45, cy - sz * 0.72);
+            pb.line_to(cx - sz * 0.45, cy);
+            pb.line_to(cx + sz * 0.45, cy + sz * 0.72);
+        }
+        1 => {
+            pb.move_to(cx - sz * 0.45, cy - sz * 0.72);
+            pb.line_to(cx + sz * 0.45, cy);
+            pb.line_to(cx - sz * 0.45, cy + sz * 0.72);
+        }
+        _ => {
+            pb.move_to(cx - sz * 0.65, cy - sz * 0.35);
+            pb.line_to(cx, cy + sz * 0.40);
+            pb.line_to(cx + sz * 0.65, cy - sz * 0.35);
+        }
+    }
+    if let Some(path) = pb.finish() {
+        let mut paint = Paint::default();
+        paint.anti_alias = true;
+        paint.set_color(col);
+        let stroke = Stroke {
+            width,
+            line_cap: LineCap::Round,
+            ..Stroke::default()
+        };
+        pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
+    }
+}
+
+fn draw_preset_bar(
+    pixmap: &mut Pixmap,
+    b: [f32; 4],
+    preset_idx: usize,
+    modified: bool,
+    menu_open: bool,
+    hover: Option<HitTarget>,
+    sk: f32,
+) {
+    let (x, y, w, h) = (b[0], b[1], b[2] - b[0], b[3] - b[1]);
+    let r = 4.5 * sk;
+    let btn_w = 34.0 * sk;
+
+    // Outer recessed bezel shadow + dark anodized glass face
+    fill_rrect(pixmap, x, y + 1.5 * sk, w, h, r, Color::from_rgba8(0, 0, 0, 175));
+    fill_rrect(pixmap, x, y, w, h, r, Color::from_rgba8(12, 13, 15, 242));
+    // Subtle inner metallic rim
+    stroke_rrect(
+        pixmap,
+        x + 0.75 * sk,
+        y + 0.75 * sk,
+        w - 1.5 * sk,
+        h - 1.5 * sk,
+        r,
+        1.2 * sk,
+        if menu_open {
+            Color::from_rgba8(222, 174, 88, 185)
+        } else {
+            Color::from_rgba8(72, 76, 84, 175)
+        },
+    );
+
+    // Hover highlights for prev / center / next segments
+    if hover == Some(HitTarget::PresetPrev) {
+        fill_rrect(pixmap, x + 1.5 * sk, y + 1.5 * sk, btn_w - 2.0 * sk, h - 3.0 * sk, r * 0.7, Color::from_rgba8(50, 54, 62, 180));
+    } else if hover == Some(HitTarget::PresetNext) {
+        fill_rrect(pixmap, x + w - btn_w + 0.5 * sk, y + 1.5 * sk, btn_w - 2.0 * sk, h - 3.0 * sk, r * 0.7, Color::from_rgba8(50, 54, 62, 180));
+    } else if hover == Some(HitTarget::PresetToggle) || menu_open {
+        fill_rrect(pixmap, x + btn_w, y + 1.5 * sk, w - 2.0 * btn_w, h - 3.0 * sk, 1.5 * sk, Color::from_rgba8(32, 34, 38, 165));
+    }
+
+    // Hairline vertical dividers inside the recessed bezel
+    let mut div_paint = Paint::default();
+    div_paint.set_color(Color::from_rgba8(58, 62, 70, 165));
+    for dx in [x + btn_w, x + w - btn_w] {
+        if let Some(rect) = tiny_skia::Rect::from_xywh(dx, y + 4.0 * sk, 1.0 * sk, h - 8.0 * sk) {
+            pixmap.fill_rect(rect, &div_paint, Transform::identity(), None);
+        }
+    }
+
+    // Chevrons (< and >)
+    let arrow_col = Color::from_rgba8(216, 212, 200, 225);
+    let arrow_hi = Color::from_rgba8(245, 204, 118, 255);
+    let cy = y + h * 0.5;
+    draw_chevron(
+        pixmap,
+        x + btn_w * 0.5,
+        cy,
+        7.0 * sk,
+        -1,
+        if hover == Some(HitTarget::PresetPrev) { arrow_hi } else { arrow_col },
+        2.0 * sk,
+    );
+    draw_chevron(
+        pixmap,
+        x + w - btn_w * 0.5,
+        cy,
+        7.0 * sk,
+        1,
+        if hover == Some(HitTarget::PresetNext) { arrow_hi } else { arrow_col },
+        2.0 * sk,
+    );
+
+    // Active preset label in warm vintage phosphor amber/ivory
+    let presets = crate::presets::FACTORY_PRESETS;
+    let idx = preset_idx.min(presets.len().saturating_sub(1));
+    let label = format!(
+        "{:02} {}{}",
+        idx + 1,
+        presets[idx].name,
+        if modified { "*" } else { "" }
+    );
+    let cell = 1.78 * sk;
+    let text_x = x + btn_w + 10.0 * sk;
+    let text_y = cy - 3.5 * cell;
+    let max_w = (w - 2.0 * btn_w - 30.0 * sk).max(10.0);
+    draw_text_5x7(
+        pixmap,
+        &label,
+        text_x,
+        text_y,
+        cell,
+        max_w,
+        Color::from_rgba8(236, 202, 128, 245),
+    );
+
+    // Small downward dropdown caret inside center display
+    draw_chevron(
+        pixmap,
+        x + w - btn_w - 11.0 * sk,
+        cy,
+        5.0 * sk,
+        0,
+        if menu_open { arrow_hi } else { Color::from_rgba8(175, 168, 152, 200) },
+        1.7 * sk,
+    );
+}
+
+fn draw_preset_menu(
+    pixmap: &mut Pixmap,
+    m: [f32; 4],
+    active_idx: usize,
+    hover: Option<HitTarget>,
+    cable_count: usize,
+    sk: f32,
+) {
+    let (x, y, w, h) = (m[0], m[1], m[2] - m[0], m[3] - m[1]);
+    let r = 5.0 * sk;
+    let pad = 6.0 * sk;
+    let row_h = 33.0 * sk;
+
+    // Drop shadow + dark machined popup housing
+    fill_rrect(pixmap, x + 4.0 * sk, y + 6.0 * sk, w, h, r, Color::from_rgba8(0, 0, 0, 175));
+    fill_rrect(pixmap, x, y, w, h, r, Color::from_rgba8(16, 17, 20, 248));
+    stroke_rrect(
+        pixmap,
+        x + 0.75 * sk,
+        y + 0.75 * sk,
+        w - 1.5 * sk,
+        h - 1.5 * sk,
+        r,
+        1.3 * sk,
+        Color::from_rgba8(110, 102, 86, 210),
+    );
+
+    let presets = crate::presets::FACTORY_PRESETS;
+    let cell = 1.75 * sk;
+    for (i, preset) in presets.iter().enumerate() {
+        let ry = y + pad + i as f32 * row_h;
+        let is_active = i == active_idx;
+        let is_hover = hover == Some(HitTarget::PresetItem(i));
+        if is_hover {
+            fill_rrect(
+                pixmap,
+                x + 5.0 * sk,
+                ry + 2.0 * sk,
+                w - 10.0 * sk,
+                row_h - 4.0 * sk,
+                3.0 * sk,
+                Color::from_rgba8(54, 52, 46, 235),
+            );
+        } else if is_active {
+            fill_rrect(
+                pixmap,
+                x + 5.0 * sk,
+                ry + 2.0 * sk,
+                w - 10.0 * sk,
+                row_h - 4.0 * sk,
+                3.0 * sk,
+                Color::from_rgba8(34, 31, 24, 225),
+            );
+        }
+
+        // Amber indicator LED dot for active preset
+        if is_active {
+            let mut pb = PathBuilder::new();
+            pb.push_circle(x + 16.0 * sk, ry + row_h * 0.5, 3.2 * sk);
+            if let Some(path) = pb.finish() {
+                let mut paint = Paint::default();
+                paint.anti_alias = true;
+                paint.set_color(Color::from_rgba8(245, 192, 88, 255));
+                pixmap.fill_path(&path, &paint, tiny_skia::FillRule::Winding, Transform::identity(), None);
+            }
+        }
+
+        let txt = format!("{:02} {}", i + 1, preset.name);
+        let col = if is_active || is_hover {
+            Color::from_rgba8(246, 216, 146, 255)
+        } else {
+            Color::from_rgba8(206, 204, 196, 230)
+        };
+        draw_text_5x7(
+            pixmap,
+            &txt,
+            x + 26.0 * sk,
+            ry + row_h * 0.5 - 3.5 * cell,
+            cell,
+            w - 36.0 * sk,
+            col,
+        );
+    }
+
+    // Hairline separator + CLEAR CABLES action row
+    let sep_y = y + pad + presets.len() as f32 * row_h + 2.5 * sk;
+    let mut sep_paint = Paint::default();
+    sep_paint.set_color(Color::from_rgba8(68, 70, 76, 185));
+    if let Some(rect) = tiny_skia::Rect::from_xywh(x + 10.0 * sk, sep_y, w - 20.0 * sk, 1.0 * sk) {
+        pixmap.fill_rect(rect, &sep_paint, Transform::identity(), None);
+    }
+
+    let clear_y = sep_y + 3.5 * sk;
+    let clear_hover = hover == Some(HitTarget::PresetClearCables);
+    if clear_hover {
+        fill_rrect(
+            pixmap,
+            x + 5.0 * sk,
+            clear_y + 2.0 * sk,
+            w - 10.0 * sk,
+            row_h - 4.0 * sk,
+            3.0 * sk,
+            Color::from_rgba8(72, 34, 30, 235),
+        );
+    }
+    let clear_txt = if cable_count > 0 {
+        format!("CLEAR CABLES ({cable_count})")
+    } else {
+        "CLEAR CABLES".to_string()
+    };
+    draw_text_5x7(
+        pixmap,
+        &clear_txt,
+        x + 26.0 * sk,
+        clear_y + row_h * 0.5 - 3.5 * cell,
+        cell,
+        w - 36.0 * sk,
+        if clear_hover {
+            Color::from_rgba8(255, 165, 145, 255)
+        } else {
+            Color::from_rgba8(190, 148, 138, 220)
+        },
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1409,5 +1929,43 @@ mod tests {
         let rects = r.blit_dirty_to_u32(&dirty, &mut buf, 1480, 480);
         assert!(!rects.is_empty());
         assert!(buf.iter().any(|&px| (px & 0x00ff_ffff) != 0));
+    }
+
+    #[test]
+    fn render_preset_selector_and_dropdown_smoke() {
+        let params = Ms20Params::default();
+        let mut r = PanelRenderer::new();
+        let bar = r.preset_bar_bounds();
+        let cx = (bar[0] + bar[2]) * 0.5;
+        let cy = (bar[1] + bar[3]) * 0.5;
+        assert_eq!(r.hit_test(bar[0] + 10.0, cy), Some(HitTarget::PresetPrev));
+        assert_eq!(r.hit_test(cx, cy), Some(HitTarget::PresetToggle));
+        assert_eq!(r.hit_test(bar[2] - 10.0, cy), Some(HitTarget::PresetNext));
+
+        // Open menu and verify hit-testing every factory preset + clear cables
+        r.preset_menu_open = true;
+        r.preset_idx = 2;
+        r.preset_hover = Some(HitTarget::PresetItem(2));
+        let dirty = r.render_dirty(|id| params.normalized_by_id(id), false, LedLevels::default());
+        if let Ok(out_path) = std::env::var("IF20_SAVE_PREVIEW") {
+            let _ = r.frame.save_png(out_path);
+        }
+        assert!(!dirty.is_empty());
+        let m = r.preset_menu_bounds();
+        let sk = r.manifest.face.w as f32 / 2400.0;
+        let row_h = 33.0 * sk;
+        let pad = 6.0 * sk;
+        for i in 0..crate::presets::FACTORY_PRESETS.len() {
+            let ry = m[1] + pad + (i as f32 + 0.5) * row_h;
+            assert_eq!(r.hit_test(cx, ry), Some(HitTarget::PresetItem(i)));
+        }
+        let clear_y = m[1] + pad + crate::presets::FACTORY_PRESETS.len() as f32 * row_h + 6.0 * sk + 0.5 * row_h;
+        assert_eq!(r.hit_test(cx, clear_y), Some(HitTarget::PresetClearCables));
+
+        // Close menu and confirm incremental dirty rect restores cleanly
+        r.preset_menu_open = false;
+        r.preset_hover = None;
+        let dirty_close = r.render_dirty(|id| params.normalized_by_id(id), false, LedLevels::default());
+        assert!(!dirty_close.is_empty());
     }
 }

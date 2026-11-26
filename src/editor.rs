@@ -20,6 +20,7 @@ use raw_window_handle_06 as rwh6;
 
 use crate::panel::{Cable, FaceRect, HitTarget, LedLevels, PanelRenderer};
 use crate::params::{Ms20Params, SavedCable};
+use crate::presets::{apply_preset, FACTORY_PRESETS};
 use crate::SharedUiState;
 
 // Aspect ratio locked to the 2400x778 Blender Cycles master plate.
@@ -312,6 +313,21 @@ impl Ms20Window {
         }
     }
 
+    fn apply_factory_preset(&mut self, idx: usize) {
+        let n = FACTORY_PRESETS.len();
+        if n == 0 {
+            return;
+        }
+        let i = idx % n;
+        let setter = ParamSetter::new(self.context.as_ref());
+        apply_preset(&self.params, &setter, &FACTORY_PRESETS[i]);
+        Self::load_cables_into_panel(&self.params, &mut self.panel);
+        self.cables_gen = self.params.cables.generation();
+        self.panel.preset_idx = i;
+        self.panel.preset_modified = false;
+        self.panel.preset_menu_open = false;
+    }
+
     fn save_panel_cables(&mut self) {
         let saved: Vec<SavedCable> = self
             .panel
@@ -415,11 +431,27 @@ impl WindowHandler for Ms20Window {
                     return EventStatus::Ignored;
                 }
                 match &ke.key {
+                    Key::Escape if self.panel.preset_menu_open => {
+                        self.panel.preset_menu_open = false;
+                        self.panel.preset_hover = None;
+                        return EventStatus::Captured;
+                    }
                     Key::Escape if self.panel.pending_jack.is_some() => {
                         self.panel.pending_jack = None;
                         return EventStatus::Captured;
                     }
                     Key::Character(s) => {
+                        if s.as_str() == "[" {
+                            let n = FACTORY_PRESETS.len();
+                            let prev = (self.panel.preset_idx + n - 1) % n;
+                            self.apply_factory_preset(prev);
+                            return EventStatus::Captured;
+                        }
+                        if s.as_str() == "]" {
+                            let next = (self.panel.preset_idx + 1) % FACTORY_PRESETS.len();
+                            self.apply_factory_preset(next);
+                            return EventStatus::Captured;
+                        }
                         let cur_w = self.logical_size.0.round() as u32;
                         let target = match s.as_str() {
                             "+" | "=" => Some(cur_w.saturating_add(140)),
@@ -471,6 +503,7 @@ impl WindowHandler for Ms20Window {
                     drag.accum = (drag.accum + delta).clamp(0.0, 1.0);
                     let setter = ParamSetter::new(self.context.as_ref());
                     self.params.set_normalized(&setter, &drag.id, drag.accum);
+                    self.panel.preset_modified = true;
                     return EventStatus::Captured;
                 }
                 if let Some((from, _)) = self.panel.pending_jack {
@@ -478,7 +511,18 @@ impl WindowHandler for Ms20Window {
                     return EventStatus::Captured;
                 }
                 let pt = self.to_face_px(position.x, position.y);
-                window.set_mouse_cursor(match self.panel.hit_test(pt[0], pt[1]) {
+                let hit = self.panel.hit_test(pt[0], pt[1]);
+                self.panel.preset_hover = match hit {
+                    Some(
+                        t @ (HitTarget::PresetPrev
+                        | HitTarget::PresetToggle
+                        | HitTarget::PresetNext
+                        | HitTarget::PresetItem(_)
+                        | HitTarget::PresetClearCables),
+                    ) => Some(t),
+                    _ => None,
+                };
+                window.set_mouse_cursor(match hit {
                     Some(HitTarget::ResizeGrip) => MouseCursor::NwseResize,
                     Some(_) => MouseCursor::Hand,
                     None => MouseCursor::Default,
@@ -491,7 +535,52 @@ impl WindowHandler for Ms20Window {
             }) => {
                 self.shift = modifiers.contains(Modifiers::SHIFT);
                 let pt = self.to_face_px(self.cursor.0, self.cursor.1);
-                match self.panel.hit_test(pt[0], pt[1]) {
+                let hit = self.panel.hit_test(pt[0], pt[1]);
+                if self.panel.preset_menu_open
+                    && !matches!(
+                        hit,
+                        Some(
+                            HitTarget::PresetPrev
+                                | HitTarget::PresetToggle
+                                | HitTarget::PresetNext
+                                | HitTarget::PresetItem(_)
+                                | HitTarget::PresetClearCables
+                        )
+                    )
+                {
+                    self.panel.preset_menu_open = false;
+                    self.panel.preset_hover = None;
+                    return EventStatus::Captured;
+                }
+                match hit {
+                    Some(HitTarget::PresetPrev) => {
+                        let n = FACTORY_PRESETS.len();
+                        let prev = (self.panel.preset_idx + n - 1) % n;
+                        self.apply_factory_preset(prev);
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::PresetNext) => {
+                        let next = (self.panel.preset_idx + 1) % FACTORY_PRESETS.len();
+                        self.apply_factory_preset(next);
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::PresetToggle) => {
+                        self.panel.preset_menu_open = !self.panel.preset_menu_open;
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::PresetItem(idx)) => {
+                        self.apply_factory_preset(idx);
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::PresetClearCables) => {
+                        self.panel.cables.clear();
+                        self.panel.pending_jack = None;
+                        self.save_panel_cables();
+                                self.panel.preset_modified = true;
+                        self.panel.preset_modified = true;
+                        self.panel.preset_menu_open = false;
+                        EventStatus::Captured
+                    }
                     Some(HitTarget::ResizeGrip) => {
                         self.drag_resize = Some(DragResize {
                             offset_x: self.logical_size.0 - self.cursor.0,
@@ -543,6 +632,7 @@ impl WindowHandler for Ms20Window {
                         let setter = ParamSetter::new(self.context.as_ref());
                         self.params.begin_gesture(&setter, &id);
                         self.params.set_normalized(&setter, &id, next);
+                        self.panel.preset_modified = true;
                         self.params.end_gesture(&setter, &id);
                         EventStatus::Captured
                     }
