@@ -139,6 +139,10 @@ pub struct Voice {
     esp: Esp,
     patch: PatchMatrix,
     jacks: JackBus,
+    /// Bitmask of patchbay input jacks receiving external CV (e.g. host LFOs patched to jacks).
+    ext_in_mask: u32,
+    /// Per-input-jack external voltages (V), read whenever the matching bit in `ext_in_mask` is set.
+    ext_in_volts: [f64; InJack::COUNT],
     sync: bool,
     fm: bool,
     mod_wheel: f64,
@@ -254,6 +258,8 @@ impl Voice {
             esp,
             patch: PatchMatrix::new(),
             jacks: JackBus::default(),
+            ext_in_mask: 0,
+            ext_in_volts: [0.0; InJack::COUNT],
             sync: false,
             fm: false,
             mod_wheel: 0.0,
@@ -589,13 +595,59 @@ impl Voice {
     /// Replaces the live 37-jack patchbay routing table (zero allocations).
     pub fn set_patch(&mut self, patch: PatchMatrix) {
         self.patch = patch;
-        if !patch.is_plugged(InJack::HzvIn) && !patch.is_plugged(InJack::VOctIn) {
+        if !self.is_in_plugged(InJack::HzvIn) && !self.is_in_plugged(InJack::VOctIn) {
             self.pitch.set_cv_override(None);
         }
-        if !patch.is_plugged(InJack::PwmIn) && self.last_pw_patched {
+        if !self.is_in_plugged(InJack::PwmIn) && self.last_pw_patched {
             let _ = self.pitch.set_pw_effective(self.panel.pulse_width);
             self.last_pw_patched = false;
         }
+    }
+
+    /// Injects external per-input-jack voltages (e.g. host LFOs patched into MS-20 input jacks).
+    /// Bit `jack as u8` of `mask` marks that input jack as plugged with `volts[jack as usize]`
+    /// (in volts, clamped to `±15 V`). Zero allocations.
+    #[inline]
+    pub fn set_external_inputs(&mut self, mask: u32, volts: [f64; InJack::COUNT]) {
+        let prev_mask = self.ext_in_mask;
+        self.ext_in_mask = mask;
+        self.ext_in_volts = volts;
+        if prev_mask != mask {
+            if !self.is_in_plugged(InJack::HzvIn) && !self.is_in_plugged(InJack::VOctIn) {
+                self.pitch.set_cv_override(None);
+            }
+            if !self.is_in_plugged(InJack::PwmIn) && self.last_pw_patched {
+                let _ = self.pitch.set_pw_effective(self.panel.pulse_width);
+                self.last_pw_patched = false;
+            }
+        }
+    }
+
+    #[inline]
+    fn is_in_plugged(&self, jack: InJack) -> bool {
+        self.patch.is_plugged(jack) || (self.ext_in_mask & (1u32 << (jack as u8))) != 0
+    }
+
+    #[inline]
+    fn read_in(&self, jack: InJack) -> Option<f64> {
+        let phys = self.patch.read(jack, &self.jacks);
+        let ext = if (self.ext_in_mask & (1u32 << (jack as u8))) != 0 {
+            let v = self.ext_in_volts[jack as usize];
+            Some(if v.is_finite() { v.clamp(-15.0, 15.0) } else { 0.0 })
+        } else {
+            None
+        };
+        match (phys, ext) {
+            (Some(a), Some(b)) => Some((a + b).clamp(-15.0, 15.0)),
+            (Some(a), None) => Some(a),
+            (None, Some(b)) => Some(b),
+            (None, None) => None,
+        }
+    }
+
+    #[inline]
+    fn read_in_or(&self, jack: InJack, normal: f64) -> f64 {
+        self.read_in(jack).unwrap_or(normal)
     }
 
     /// Active patchbay routing matrix.
@@ -832,8 +884,8 @@ impl Voice {
         // cables, external audio, or ESP signal level are active.
         let esp_active = ext_audio_v.abs() > 1e-9
             || self.panel.esp_gain > 1e-6
-            || self.patch.is_plugged(InJack::EspIn);
-        if self.patch.is_empty() && !esp_active && self.mod_wheel == 0.0 {
+            || self.is_in_plugged(InJack::EspIn);
+        if self.patch.is_empty() && self.ext_in_mask == 0 && !esp_active && self.mod_wheel == 0.0 {
             let trig = self.trigger.tick(self.key_held);
             let prev_trig = self.last_trigger;
             self.last_trigger = trig;
@@ -892,31 +944,23 @@ impl Voice {
 
         // --- Full patchbay + ESP + Sample&Hold + Modulation VCA + Wheel path ---
         // 1. Trigger resolution (keyboard + V-TRIG IN + S-TRIG IN + independent EG1 TRIG IN).
-        let vtrig_high = self
-            .patch
-            .read(InJack::VTrig, &self.jacks)
-            .is_some_and(|v| v > 1.5);
-        let strig_low = self
-            .patch
-            .read(InJack::STrig, &self.jacks)
-            .is_some_and(|v| v < 1.0);
+        let vtrig_high = self.read_in(InJack::VTrig).is_some_and(|v| v > 1.5);
+        let strig_low = self.read_in(InJack::STrig).is_some_and(|v| v < 1.0);
         let main_gate = self.key_held || vtrig_high || strig_low;
         let trig = self.trigger.tick(main_gate);
         let prev_trig = self.last_trigger;
         self.last_trigger = trig;
 
         // EG1 trigger: normalled to main S-trigger, or overridden by `eg1_trig` jack.
-        let eg1_trig = match self.patch.read(InJack::Eg1Trig, &self.jacks) {
+        let eg1_trig = match self.read_in(InJack::Eg1Trig) {
             Some(v) => {
                 // Accepts both V-trig (> +1.5 V) and S-trig (< 1.0 V from ESP/TRIG OUT).
-                let fired = if matches!(
-                    self.patch.source(InJack::Eg1Trig),
-                    Some(OutJack::EspTrig | OutJack::TrigOut)
-                ) {
-                    v < 1.0
-                } else {
-                    v > 1.5
-                };
+                let is_strig_src = (self.ext_in_mask & (1u32 << (InJack::Eg1Trig as u8))) == 0
+                    && matches!(
+                        self.patch.source(InJack::Eg1Trig),
+                        Some(OutJack::EspTrig | OutJack::TrigOut)
+                    );
+                let fired = if is_strig_src { v < 1.0 } else { v > 1.5 };
                 if fired { 0.0 } else { 5.09 }
             }
             None => trig,
@@ -946,7 +990,7 @@ impl Voice {
         self.jacks.set(OutJack::Wheel, self.wheel.output().0);
 
         // 3. Step ESP (External Signal Processor).
-        let esp_in = self.patch.read_or(InJack::EspIn, &self.jacks, ext_audio_v);
+        let esp_in = self.read_in_or(InJack::EspIn, ext_audio_v);
         let esp_out = self.esp.step(esp_in);
         self.last_esp = esp_out;
         self.jacks.set(OutJack::EspAmp, esp_out.amp_out);
@@ -956,27 +1000,27 @@ impl Voice {
         self.jacks.set(OutJack::EspTrig, esp_out.trig_out);
 
         // 4. Step Sample & Hold and optical Modulation VCA.
-        let sh_in = self.patch.read_or(InJack::ShIn, &self.jacks, noise_out[1]);
-        let sh_clk = self.patch.read_or(InJack::ShClock, &self.jacks, mg_out.pulse);
+        let sh_in = self.read_in_or(InJack::ShIn, noise_out[1]);
+        let sh_clk = self.read_in_or(InJack::ShClock, mg_out.pulse);
         let sh_v = self.sh.step(sh_in, sh_clk);
         self.jacks.set(OutJack::ShOut, sh_v);
 
-        let vca_in = self.patch.read_or(InJack::VcaIn, &self.jacks, 0.0);
-        let vca_cv = self.patch.read_or(InJack::VcaCv, &self.jacks, eg1_out.mvca);
+        let vca_in = self.read_in_or(InJack::VcaIn, 0.0);
+        let vca_cv = self.read_in_or(InJack::VcaCv, eg1_out.mvca);
         let mvca_v = self.mvca.step(vca_in, vca_cv);
         self.jacks.set(OutJack::VcaOut, mvca_v);
 
         // 5. Pitch CV overrides (`hzv_in` or K-2 MK II `voct_in`) and `PWM IN`.
-        if let Some(hzv) = self.patch.read(InJack::HzvIn, &self.jacks) {
+        if let Some(hzv) = self.read_in(InJack::HzvIn) {
             self.pitch.set_cv_override(Some(hzv));
-        } else if let Some(voct) = self.patch.read(InJack::VOctIn, &self.jacks) {
+        } else if let Some(voct) = self.read_in(InJack::VOctIn) {
             // 1 V/Oct -> Hz/V (0 V = C2 ~ 1.0 V Hz/V, +1 V = +1 octave).
             let hzv = libm::exp2(voct.clamp(-3.0, 4.0));
             self.pitch.set_cv_override(Some(hzv));
         } else {
             self.pitch.set_cv_override(None);
         }
-        if let Some(pwm_v) = self.patch.read(InJack::PwmIn, &self.jacks) {
+        if let Some(pwm_v) = self.read_in(InJack::PwmIn) {
             let eff_pw = (self.panel.pulse_width + pwm_v / 10.0).clamp(0.0, 1.0);
             let _ = self.pitch.set_pw_effective(eff_pw);
             self.last_pw_patched = true;
@@ -986,13 +1030,13 @@ impl Voice {
         }
 
         // 6. Break-normal `TOTAL` (T.EXT) and `FREQ` (EG1/EXT) into PitchPath + VCOs.
-        let total_in = if self.patch.is_plugged(InJack::Total) {
-            self.patch.read_or(InJack::Total, &self.jacks, mg_out.triangle)
+        let total_in = if self.is_in_plugged(InJack::Total) {
+            self.read_in_or(InJack::Total, mg_out.triangle)
         } else {
             // MIDI Mod Wheel gently offsets T.EXT when Total is unplugged & mod wheel > 0.
             mg_out.triangle + self.mod_wheel * 4.0
         };
-        let freq_in = self.patch.read_or(InJack::Freq, &self.jacks, eg1_out.vco);
+        let freq_in = self.read_in_or(InJack::Freq, eg1_out.vco);
         let (vcos, to_vcf) = self.pitch.tick_outputs_mod(total_in, freq_in);
         self.jacks.set(OutJack::KbdCv, self.pitch.cv_now());
 
@@ -1012,7 +1056,7 @@ impl Voice {
             WaveformTwo::Saw => vcos[1].saw,
         };
         let mut mixed = self.mixer.step(one, two);
-        if let Some(ext_v) = self.patch.read(InJack::ExtIn, &self.jacks) {
+        if let Some(ext_v) = self.read_in(InJack::ExtIn) {
             // Soft-clamped external injection scaled to mixer bus impedance (~0.35x).
             mixed += (ext_v * 0.35).clamp(-5.0, 5.0);
         }
@@ -1020,9 +1064,9 @@ impl Voice {
 
         // 8. Independent HPF / LPF EG CV break jacks (`hp_cv`, `lp_cv`) and `INITIAL GAIN` OR-diode.
         let default_eg2_vcf = -eg2_out.reverse;
-        let hp_eg = self.patch.read_or(InJack::HpCv, &self.jacks, default_eg2_vcf);
-        let lp_eg = self.patch.read_or(InJack::LpCv, &self.jacks, default_eg2_vcf);
-        let init_gain_v = self.patch.read_or(InJack::InitGain, &self.jacks, 0.0);
+        let hp_eg = self.read_in_or(InJack::HpCv, default_eg2_vcf);
+        let lp_eg = self.read_in_or(InJack::LpCv, default_eg2_vcf);
+        let init_gain_v = self.read_in_or(InJack::InitGain, 0.0);
         let vca_ctrl = eg2_out.vca.max(init_gain_v.max(0.0));
 
         let controls = rev1::Controls {
@@ -1823,5 +1867,47 @@ mod tests {
         }
         assert!(peak_w > before + 0.5, "recently released voice did not retrigger");
         assert_eq!(v.counters().total_caps(), 0);
+    }
+
+    #[test]
+    fn external_inputs_modulate_patchbay_and_restore_normal() {
+        let cal = Calibration::REFERENCE_2026_11_23;
+        let mut p = Panel::default();
+        p.mixer_one = 0.8;
+        p.low_pass.cutoff = 0.30;
+        p.low_pass.eg_depth = 0.85;
+        p.eg2.sustain = 1.0;
+
+        let mut v_lo = Voice::new(&p, &cal, 48_000.0).unwrap();
+        let mut v_hi = v_lo.clone();
+        v_lo.note_on(60);
+        v_hi.note_on(60);
+
+        let mask = 1u32 << (InJack::LpCv as u8);
+        let mut volts_lo = [0.0; InJack::COUNT];
+        let mut volts_hi = [0.0; InJack::COUNT];
+        volts_lo[InJack::LpCv as usize] = -4.5;
+        volts_hi[InJack::LpCv as usize] = 4.5;
+        v_lo.set_external_inputs(mask, volts_lo);
+        v_hi.set_external_inputs(mask, volts_hi);
+
+        let mut rms_lo = 0.0;
+        let mut rms_hi = 0.0;
+        for _ in 0..2400 {
+            let a = v_lo.step().unwrap();
+            let b = v_hi.step().unwrap();
+            assert!(a.is_finite() && b.is_finite());
+            rms_lo += a * a;
+            rms_hi += b * b;
+        }
+        assert!(
+            rms_hi > rms_lo * 2.0,
+            "external LP CV +4.5V should open LPF much brighter than -4.5V: hi={rms_hi}, lo={rms_lo}"
+        );
+        // Unplug restores normalled state cleanly
+        v_hi.set_external_inputs(0, [0.0; InJack::COUNT]);
+        for _ in 0..256 {
+            assert!(v_hi.step().unwrap().is_finite());
+        }
     }
 }
