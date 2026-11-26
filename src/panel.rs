@@ -674,6 +674,10 @@ impl PanelRenderer {
         None
     }
 
+    pub fn plug_color_count(&self) -> usize {
+        self.plugs.len().max(1)
+    }
+
     pub fn is_jack_occupied(&self, idx: usize) -> bool {
         self.cables.iter().any(|c| c.a == idx || c.b == idx)
     }

@@ -1,4 +1,74 @@
+use nih_plug::params::persist::PersistentField;
 use nih_plug::prelude::*;
+use serde::{Deserialize, Serialize};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+
+/// Serializable patchbay cable stored in CLAP plugin state by jack manifest IDs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SavedCable {
+    pub from: String,
+    pub to: String,
+    pub color_idx: usize,
+}
+
+/// Persisted cable list with an atomic generation counter so the audio thread and UI
+/// detect changes (from either UI clicks or DAW state loads) lock-free.
+#[derive(Debug)]
+pub struct PersistedCables {
+    cables: Mutex<Vec<SavedCable>>,
+    gen: AtomicU64,
+}
+
+impl Default for PersistedCables {
+    fn default() -> Self {
+        Self {
+            cables: Mutex::new(Vec::new()),
+            gen: AtomicU64::new(1),
+        }
+    }
+}
+
+impl PersistedCables {
+    pub fn generation(&self) -> u64 {
+        self.gen.load(Ordering::Acquire)
+    }
+
+    pub fn set_cables(&self, next: Vec<SavedCable>) {
+        if let Ok(mut g) = self.cables.lock() {
+            if *g != next {
+                *g = next;
+                self.gen.fetch_add(1, Ordering::Release);
+            }
+        }
+    }
+
+    pub fn snapshot(&self) -> Vec<SavedCable> {
+        self.cables
+            .lock()
+            .map(|g| g.clone())
+            .unwrap_or_default()
+    }
+
+    /// Non-blocking snapshot for the audio thread (`try_lock` only on generation bump).
+    pub fn try_snapshot(&self) -> Option<Vec<SavedCable>> {
+        self.cables.try_lock().ok().map(|g| g.clone())
+    }
+}
+
+impl<'a> PersistentField<'a, Vec<SavedCable>> for PersistedCables {
+    fn set(&self, new_value: Vec<SavedCable>) {
+        self.set_cables(new_value);
+    }
+
+    fn map<F, R>(&self, f: F) -> R
+    where
+        F: Fn(&Vec<SavedCable>) -> R,
+    {
+        let guard = self.cables.lock().unwrap_or_else(|e| e.into_inner());
+        f(&guard)
+    }
+}
 
 #[derive(Params)]
 pub struct Ms20Params {
@@ -97,6 +167,12 @@ pub struct Ms20Params {
     pub fm: BoolParam,
     #[id = "ftype"]
     pub ftype: BoolParam,
+
+    // Persisted non-automatable UI & patchbay state (saved/restored with DAW project state)
+    #[persist = "cables"]
+    pub cables: PersistedCables,
+    #[persist = "editor_width"]
+    pub editor_width: Arc<AtomicU32>,
 }
 
 fn dial(name: &str, default: f32) -> FloatParam {
@@ -157,6 +233,8 @@ impl Default for Ms20Params {
             sync: BoolParam::new("Sync VCO 1 -> 2", false),
             fm: BoolParam::new("FM VCO 1 -> 2", false),
             ftype: BoolParam::new("Filter Type REV 2", false),
+            cables: PersistedCables::default(),
+            editor_width: Arc::new(AtomicU32::new(crate::editor::DEFAULT_LOGICAL_W)),
         }
     }
 }

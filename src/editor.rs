@@ -18,8 +18,8 @@ use raw_window_handle::{
 };
 use raw_window_handle_06 as rwh6;
 
-use crate::panel::{FaceRect, HitTarget, LedLevels, PanelRenderer};
-use crate::params::Ms20Params;
+use crate::panel::{Cable, FaceRect, HitTarget, LedLevels, PanelRenderer};
+use crate::params::{Ms20Params, SavedCable};
 use crate::SharedUiState;
 
 // Aspect ratio locked to the 2400x778 Blender Cycles master plate.
@@ -250,6 +250,7 @@ struct Ms20Window {
     pending_resize_w: Option<u32>,
     last_click: Option<(Instant, String)>,
     trig_held: bool,
+    cables_gen: u64,
 }
 
 impl Ms20Window {
@@ -261,10 +262,9 @@ impl Ms20Window {
         initial_scale: f64,
     ) -> Self {
         let scale = initial_scale; // Updated on WindowEvent::Resized
-        let lw = ui
-            .editor_width
-            .load(Ordering::Relaxed)
-            .clamp(MIN_LOGICAL_W, MAX_LOGICAL_W);
+        let persisted_w = params.editor_width.load(Ordering::Relaxed);
+        let lw = persisted_w.clamp(MIN_LOGICAL_W, MAX_LOGICAL_W);
+        ui.editor_width.store(lw, Ordering::Relaxed);
         let lh = height_for_width(lw);
         let logical_size = (f64::from(lw), f64::from(lh));
         let phys = (
@@ -272,7 +272,9 @@ impl Ms20Window {
             (logical_size.1 * scale).round() as u32,
         );
         let surface = PanelSurface::new(window, phys);
-        let panel = PanelRenderer::new();
+        let mut panel = PanelRenderer::new();
+        let cables_gen = params.cables.generation();
+        Self::load_cables_into_panel(&params, &mut panel);
         Self {
             context,
             params,
@@ -288,7 +290,41 @@ impl Ms20Window {
             pending_resize_w: None,
             last_click: None,
             trig_held: false,
+            cables_gen,
         }
+    }
+
+    fn load_cables_into_panel(params: &Ms20Params, panel: &mut PanelRenderer) {
+        let saved = params.cables.snapshot();
+        panel.cables.clear();
+        for sc in saved {
+            let a = panel.manifest.jacks.iter().position(|j| j.id == sc.from);
+            let b = panel.manifest.jacks.iter().position(|j| j.id == sc.to);
+            if let (Some(ia), Some(ib)) = (a, b) {
+                if panel.can_connect(ia, ib) {
+                    panel.cables.push(Cable {
+                        a: ia,
+                        b: ib,
+                        color_idx: sc.color_idx % panel.plug_color_count(),
+                    });
+                }
+            }
+        }
+    }
+
+    fn save_panel_cables(&mut self) {
+        let saved: Vec<SavedCable> = self
+            .panel
+            .cables
+            .iter()
+            .map(|c| SavedCable {
+                from: self.panel.manifest.jacks[c.a].id.clone(),
+                to: self.panel.manifest.jacks[c.b].id.clone(),
+                color_idx: c.color_idx,
+            })
+            .collect();
+        self.params.cables.set_cables(saved);
+        self.cables_gen = self.params.cables.generation();
     }
 
     fn to_face_px(&self, lx: f64, ly: f64) -> [f32; 2] {
@@ -305,6 +341,7 @@ impl Ms20Window {
         }
         let new_h = height_for_width(new_w);
         let prev_w = self.ui.editor_width.swap(new_w, Ordering::Relaxed);
+        self.params.editor_width.store(new_w, Ordering::Relaxed);
         if self.context.request_resize() {
             self.logical_size = (f64::from(new_w), f64::from(new_h));
             window.resize(Size::new(self.logical_size.0, self.logical_size.1));
@@ -315,6 +352,7 @@ impl Ms20Window {
             }
         } else {
             self.ui.editor_width.store(prev_w, Ordering::Relaxed);
+            self.params.editor_width.store(prev_w, Ordering::Relaxed);
         }
     }
 }
@@ -331,16 +369,23 @@ impl WindowHandler for Ms20Window {
             self.panel.invalidate_all();
         }
 
+        let cur_gen = self.params.cables.generation();
+        if cur_gen != self.cables_gen {
+            Self::load_cables_into_panel(&self.params, &mut self.panel);
+            self.cables_gen = cur_gen;
+        }
+
         let mg = f32::from_bits(self.ui.mg_led.load(Ordering::Relaxed));
         let eg = f32::from_bits(self.ui.eg_led.load(Ordering::Relaxed));
         let peak = f32::from_bits(self.ui.peak_led.load(Ordering::Relaxed));
+        let esptrig = f32::from_bits(self.ui.esp_trig_led.load(Ordering::Relaxed));
         let params = &self.params;
         let leds = LedLevels {
             on: 0.72,
             mg: mg.clamp(0.0, 1.0),
             eg: eg.clamp(0.0, 1.0),
             peak: peak.clamp(0.0, 1.0),
-            esptrig: 0.0,
+            esptrig: esptrig.clamp(0.0, 1.0),
         };
         let dirty = self
             .panel
@@ -508,11 +553,13 @@ impl WindowHandler for Ms20Window {
                     }
                     Some(HitTarget::Jack(idx)) => {
                         if let Some((from, _)) = self.panel.pending_jack {
-                            if from != idx {
-                                self.panel.toggle_or_connect_jack(from, idx);
+                            if from != idx && self.panel.toggle_or_connect_jack(from, idx) {
+                                self.save_panel_cables();
                             }
                             self.panel.pending_jack = None;
-                        } else if !self.panel.unplug_jack(idx) {
+                        } else if self.panel.unplug_jack(idx) {
+                            self.save_panel_cables();
+                        } else {
                             self.panel.pending_jack = Some((idx, pt));
                         }
                         EventStatus::Captured
@@ -537,6 +584,7 @@ impl WindowHandler for Ms20Window {
                 let pt = self.to_face_px(self.cursor.0, self.cursor.1);
                 if let Some(HitTarget::Jack(idx)) = self.panel.hit_test(pt[0], pt[1]) {
                     if self.panel.unplug_jack(idx) {
+                        self.save_panel_cables();
                         return EventStatus::Captured;
                     }
                 }
@@ -573,7 +621,9 @@ impl WindowHandler for Ms20Window {
                     let drag_thresh = 18.0 * (self.panel.manifest.face.w as f32 / 2400.0);
                     if moved > drag_thresh {
                         if let Some(HitTarget::Jack(to)) = self.panel.hit_test(pt[0], pt[1]) {
-                            self.panel.toggle_or_connect_jack(from, to);
+                            if self.panel.toggle_or_connect_jack(from, to) {
+                                self.save_panel_cables();
+                            }
                         }
                         self.panel.pending_jack = None;
                     }
@@ -646,10 +696,11 @@ impl Editor for Ms20Editor {
 
     fn size(&self) -> (u32, u32) {
         let w = self
-            .ui
+            .params
             .editor_width
             .load(Ordering::Relaxed)
             .clamp(MIN_LOGICAL_W, MAX_LOGICAL_W);
+        self.ui.editor_width.store(w, Ordering::Relaxed);
         (w, height_for_width(w))
     }
 

@@ -6,10 +6,13 @@
 pub mod editor;
 pub mod panel;
 pub mod params;
+pub mod presets;
 
 use editor::Ms20Editor;
 use ms20::calibration::Calibration;
 use ms20::hi::eg2_events::PreparedHold;
+use ms20::hi::patchbay::PatchMatrix;
+use ms20::hi::{rev1, rev2};
 use ms20::hi::voice::{warm_shared_tables, Voice};
 use ms20_circuit::controls::{AudioLaw, Control};
 use ms20_circuit::panel::{Filter, Panel, WaveformOne, WaveformTwo};
@@ -41,6 +44,7 @@ pub struct SharedUiState {
     pub mg_led: AtomicU32,
     pub eg_led: AtomicU32,
     pub peak_led: AtomicU32,
+    pub esp_trig_led: AtomicU32,
     pub trig_button: AtomicBool,
     pub editor_width: AtomicU32,
 }
@@ -51,6 +55,7 @@ impl Default for SharedUiState {
             mg_led: AtomicU32::new(0.8f32.to_bits()),
             eg_led: AtomicU32::new(0.0f32.to_bits()),
             peak_led: AtomicU32::new(0.0f32.to_bits()),
+            esp_trig_led: AtomicU32::new(0.0f32.to_bits()),
             trig_button: AtomicBool::new(false),
             editor_width: AtomicU32::new(editor::DEFAULT_LOGICAL_W),
         }
@@ -86,6 +91,11 @@ struct TaperTable {
     mg_rate: Taper,
     mg_shape: Taper,
     volume: Taper,
+    esp_gain: Taper,
+    esp_low_cut: Taper,
+    esp_high_cut: Taper,
+    esp_cv: Taper,
+    esp_thr: Taper,
 }
 
 impl TaperTable {
@@ -119,6 +129,11 @@ impl TaperTable {
             mg_rate: t(Control::MgRate),
             mg_shape: t(Control::MgShape),
             volume: t(Control::Volume),
+            esp_gain: t(Control::EspGain),
+            esp_low_cut: t(Control::EspLowCut),
+            esp_high_cut: t(Control::EspHighCut),
+            esp_cv: t(Control::EspCvAdjust),
+            esp_thr: t(Control::EspThreshold),
         }
     }
 
@@ -203,6 +218,11 @@ impl TaperTable {
         panel.eg2.release = Self::eval(self.eg2_release, f64::from(p.eg2_release.value()));
 
         panel.volume = Self::eval(self.volume, f64::from(p.volume.value()));
+        panel.esp_gain = Self::eval(self.esp_gain, f64::from(p.esp_level.value()));
+        panel.esp_low_cut = Self::eval(self.esp_low_cut, f64::from(p.esp_low.value()));
+        panel.esp_high_cut = Self::eval(self.esp_high_cut, f64::from(p.esp_high.value()));
+        panel.esp_cv_adjust = Self::eval(self.esp_cv, f64::from(p.esp_cv.value()));
+        panel.esp_threshold = Self::eval(self.esp_thr, f64::from(p.esp_thr.value()));
         panel
     }
 
@@ -273,6 +293,11 @@ impl TaperTable {
         panel.eg2.release = Self::eval(self.eg2_release, f64::from(p.eg2_release.smoothed.next_step(step)));
 
         panel.volume = Self::eval(self.volume, f64::from(p.volume.smoothed.next_step(step)));
+        panel.esp_gain = Self::eval(self.esp_gain, f64::from(p.esp_level.smoothed.next_step(step)));
+        panel.esp_low_cut = Self::eval(self.esp_low_cut, f64::from(p.esp_low.smoothed.next_step(step)));
+        panel.esp_high_cut = Self::eval(self.esp_high_cut, f64::from(p.esp_high.smoothed.next_step(step)));
+        panel.esp_cv_adjust = Self::eval(self.esp_cv, f64::from(p.esp_cv.smoothed.next_step(step)));
+        panel.esp_threshold = Self::eval(self.esp_thr, f64::from(p.esp_thr.smoothed.next_step(step)));
         panel
     }
 }
@@ -282,10 +307,16 @@ enum WorkerReq {
         rate: f64,
         panel: Panel,
     },
+    BuildRev2 {
+        rate: f64,
+        panel: Panel,
+        controls: rev1::Controls,
+    },
     RebuildHold {
         panel: Panel,
     },
     DropVoice(Box<Voice>),
+    DropRev2(Box<rev2::Path>),
     DropHold(PreparedHold),
     Shutdown,
 }
@@ -293,6 +324,7 @@ enum WorkerReq {
 #[allow(clippy::large_enum_variant)]
 enum WorkerResp {
     Voice(Box<Voice>, f64),
+    Rev2(Box<rev2::Path>, f64),
     Hold(PreparedHold, f64),
 }
 
@@ -314,13 +346,20 @@ impl Worker {
 
                 while let Ok(first) = req_rx.recv() {
                     let mut build_voice: Option<(f64, Panel)> = None;
+                    let mut build_rev2: Option<(f64, Panel, rev1::Controls)> = None;
                     let mut rebuild_hold: Option<Panel> = None;
                     let mut shutdown = false;
 
                     let mut handle_msg = |msg: WorkerReq| match msg {
                         WorkerReq::BuildVoice { rate, panel } => build_voice = Some((rate, panel)),
+                        WorkerReq::BuildRev2 {
+                            rate,
+                            panel,
+                            controls,
+                        } => build_rev2 = Some((rate, panel, controls)),
                         WorkerReq::RebuildHold { panel } => rebuild_hold = Some(panel),
                         WorkerReq::DropVoice(v) => drop(v),
+                        WorkerReq::DropRev2(p2) => drop(p2),
                         WorkerReq::DropHold(h) => drop(h),
                         WorkerReq::Shutdown => shutdown = true,
                     };
@@ -332,10 +371,18 @@ impl Worker {
                         break;
                     }
                     if let Some((rate, panel)) = build_voice {
-                        if let Ok(v) = Voice::new(&panel, &CAL, rate) {
+                        if let Ok(mut v) = Voice::new(&panel, &CAL, rate) {
+                            let _ = v.enable_rev2();
                             let _ = resp_tx.send(WorkerResp::Voice(Box::new(v), rate));
                         }
                         continue;
+                    }
+                    if let Some((rate, panel, controls)) = build_rev2 {
+                        if let Ok(p2) =
+                            Voice::build_rev2(&panel, &CAL, rate, rev1::Rate::Hi, controls)
+                        {
+                            let _ = resp_tx.send(WorkerResp::Rev2(p2, rate));
+                        }
                     }
                     if let Some(panel) = rebuild_hold {
                         if let Ok(prep) = Voice::prepare_eg2_hold(&CAL, &panel) {
@@ -376,6 +423,9 @@ pub struct If20Test {
     held_len: usize,
     last_note: u8,
     trig_active: bool,
+    cables_gen: u64,
+    pitch_bend_st: f64,
+    mod_wheel: f64,
 }
 
 impl Default for If20Test {
@@ -399,6 +449,9 @@ impl Default for If20Test {
             held_len: 0,
             last_note: 48, // C3 default for TRIG SW auditioning
             trig_active: false,
+            cables_gen: 0,
+            pitch_bend_st: 0.0,
+            mod_wheel: 0.0,
         }
     }
 }
@@ -456,6 +509,29 @@ impl If20Test {
             || (a.eg2.decay - b.eg2.decay).abs() > 1e-6
             || (a.eg2.sustain - b.eg2.sustain).abs() > 1e-6
             || (a.eg2.release - b.eg2.release).abs() > 1e-6
+            || (a.esp_gain - b.esp_gain).abs() > 1e-6
+            || (a.esp_low_cut - b.esp_low_cut).abs() > 1e-6
+            || (a.esp_high_cut - b.esp_high_cut).abs() > 1e-6
+            || (a.esp_cv_adjust - b.esp_cv_adjust).abs() > 1e-6
+            || (a.esp_threshold - b.esp_threshold).abs() > 1e-6
+    }
+
+    fn sync_cables_to_voice(&mut self) {
+        let gen = self.params.cables.generation();
+        if gen == self.cables_gen {
+            return;
+        }
+        let Some(v) = self.voice.as_mut() else {
+            return;
+        };
+        if let Some(saved) = self.params.cables.try_snapshot() {
+            let mut matrix = PatchMatrix::new();
+            for c in &saved {
+                matrix.connect_ids(&c.from, &c.to);
+            }
+            v.set_patch(matrix);
+            self.cables_gen = gen;
+        }
     }
 
     fn poll_worker(&mut self, current: &Panel) {
@@ -487,6 +563,19 @@ impl If20Test {
                         let _ = self.worker.tx.send(WorkerReq::DropVoice(v));
                     }
                 }
+                WorkerResp::Rev2(p2, rate) => {
+                    if (rate - self.sample_rate).abs() < 1.0 {
+                        if let Some(v) = self.voice.as_mut() {
+                            if let Some(old) = v.install_rev2(p2) {
+                                let _ = self.worker.tx.send(WorkerReq::DropRev2(old));
+                            }
+                        } else {
+                            let _ = self.worker.tx.send(WorkerReq::DropRev2(p2));
+                        }
+                    } else {
+                        let _ = self.worker.tx.send(WorkerReq::DropRev2(p2));
+                    }
+                }
                 WorkerResp::Hold(prep, hold) => {
                     if let Some(v) = self.voice.as_mut() {
                         if let Ok(old) = v.swap_eg2_hold(prep, hold) {
@@ -512,6 +601,12 @@ impl Plugin for If20Test {
         AudioIOLayout {
             main_input_channels: None,
             main_output_channels: NonZeroU32::new(2),
+            aux_input_ports: &[new_nonzero_u32(2)],
+            ..AudioIOLayout::const_default()
+        },
+        AudioIOLayout {
+            main_input_channels: None,
+            main_output_channels: NonZeroU32::new(2),
             ..AudioIOLayout::const_default()
         },
         AudioIOLayout {
@@ -521,7 +616,7 @@ impl Plugin for If20Test {
         },
     ];
 
-    const MIDI_INPUT: MidiConfig = MidiConfig::Basic;
+    const MIDI_INPUT: MidiConfig = MidiConfig::MidiCCs;
     const SAMPLE_ACCURATE_AUTOMATION: bool = true;
 
     type SysExMessage = ();
@@ -551,10 +646,22 @@ impl Plugin for If20Test {
             ensure_precomputed();
             self.pending_hold = panel.eg2.hold;
             match Voice::new(&panel, &CAL, sr) {
-                Ok(v) => {
+                Ok(mut v) => {
+                    let controls = v.controls_now();
+                    if self.params.ftype.value() {
+                        let _ = v.enable_rev2();
+                    } else {
+                        let _ = self.worker.tx.send(WorkerReq::BuildRev2 {
+                            rate: sr,
+                            panel,
+                            controls,
+                        });
+                    }
                     self.voice = Some(Box::new(v));
                     self.voice_rate = sr;
                     self.last_fast = panel;
+                    self.cables_gen = 0;
+                    self.sync_cables_to_voice();
                 }
                 Err(_) => {
                     let _ = self
@@ -578,12 +685,20 @@ impl Plugin for If20Test {
     fn process(
         &mut self,
         buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
+        aux: &mut AuxiliaryBuffers,
         context: &mut impl ProcessContext<Self>,
     ) -> ProcessStatus {
         let frames = buffer.samples();
         let target_panel = self.tapers.to_panel(&self.params);
         self.poll_worker(&target_panel);
+        self.sync_cables_to_voice();
+        if let Some(v) = self.voice.as_mut() {
+            v.set_switches(
+                self.params.sync.value(),
+                self.params.fm.value(),
+                self.params.ftype.value(),
+            );
+        }
 
         if self.voice.is_some() && (self.pending_hold - target_panel.eg2.hold).abs() > 1e-6 {
             self.pending_hold = target_panel.eg2.hold;
@@ -598,6 +713,7 @@ impl Plugin for If20Test {
         if trig_btn != self.trig_active {
             self.trig_active = trig_btn;
             if let Some(v) = self.voice.as_mut() {
+                v.set_trig_sw(trig_btn);
                 if trig_btn {
                     v.note_on(self.last_note);
                 } else if self.held_len > 0 {
@@ -610,6 +726,8 @@ impl Plugin for If20Test {
 
         let mut block_peak = 0.0f32;
         let mut mg_led_sum = 0.0f32;
+        let mut esp_peak_max = 0.0f32;
+        let mut esp_trig_max = 0.0f32;
         let mut next_event = context.next_event();
         for (sample_id, channel_samples) in buffer.iter_samples().enumerate() {
             if sample_id % CTRL_SUB_BLOCK == 0 {
@@ -644,19 +762,47 @@ impl Plugin for If20Test {
                             }
                         }
                     }
+                    NoteEvent::MidiPitchBend { value, .. } => {
+                        self.pitch_bend_st = (f64::from(value) - 0.5) * 4.0;
+                        if let Some(v) = self.voice.as_mut() {
+                            v.set_midi_controllers(self.pitch_bend_st, self.mod_wheel);
+                        }
+                    }
+                    NoteEvent::MidiCC { cc: 1, value, .. } => {
+                        self.mod_wheel = f64::from(value).clamp(0.0, 1.0);
+                        if let Some(v) = self.voice.as_mut() {
+                            v.set_midi_controllers(self.pitch_bend_st, self.mod_wheel);
+                        }
+                    }
                     _ => {}
                 }
                 next_event = context.next_event();
             }
 
+            // Read optional sidechain/external audio input (mono sum in volts, ~1.33 V peak).
+            let ext_audio_v = if let Some(aux_in) = aux.inputs.first() {
+                let chs = aux_in.as_slice_immutable();
+                if !chs.is_empty() && sample_id < chs[0].len() {
+                    let sum: f32 = chs.iter().map(|c| c[sample_id]).sum();
+                    f64::from(sum / chs.len() as f32) / OUT_GAIN
+                } else {
+                    0.0
+                }
+            } else {
+                0.0
+            };
+
             let out = if let Some(v) = self.voice.as_mut() {
-                let y = match v.step() {
+                let y = match v.step_with_ext(ext_audio_v) {
                     Ok(y) if y.is_finite() => (y * OUT_GAIN).clamp(-1.0, 1.0) as f32,
                     _ => 0.0,
                 };
                 // Hardware LED1 is driven by IC15.b (`inverted`) through R152 (4.7k) to -15V.
                 let led = ((v.mg_output().inverted as f32 + 15.0 - 1.8) / 26.7).clamp(0.0, 1.0);
                 mg_led_sum += led;
+                let esp_o = v.esp_output();
+                esp_peak_max = esp_peak_max.max(esp_o.peak_led as f32);
+                esp_trig_max = esp_trig_max.max(esp_o.trig_led as f32);
                 y
             } else {
                 0.0
@@ -688,10 +834,13 @@ impl Plugin for If20Test {
             .store(eg_brightness.to_bits(), Ordering::Relaxed);
 
         let prev_peak = f32::from_bits(self.ui.peak_led.load(Ordering::Relaxed));
-        let next_peak = (block_peak * 1.4).min(1.0).max(prev_peak * 0.85);
+        let next_peak = (block_peak * 1.4).max(esp_peak_max).min(1.0).max(prev_peak * 0.85);
         self.ui
             .peak_led
             .store(next_peak.to_bits(), Ordering::Relaxed);
+        self.ui
+            .esp_trig_led
+            .store(esp_trig_max.clamp(0.0, 1.0).to_bits(), Ordering::Relaxed);
 
         ProcessStatus::KeepAlive
     }
