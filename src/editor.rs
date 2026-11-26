@@ -536,6 +536,19 @@ impl Ms20Window {
                 self.arp_records_gen = self.params.arp_records.generation();
                 self.panel.preset_modified = true;
             }
+            ArpAction::SetParamAndRecords {
+                param,
+                value,
+                records,
+            } => {
+                self.params.begin_arp_gesture(&setter, param);
+                self.params.set_arp_plain(&setter, param, value);
+                self.params.end_arp_gesture(&setter, param);
+                self.arp_records_cache = records.clone();
+                self.params.arp_records.set_records(records);
+                self.arp_records_gen = self.params.arp_records.generation();
+                self.panel.preset_modified = true;
+            }
             ArpAction::Ui => {}
         }
     }

@@ -24,6 +24,7 @@
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, TryLockError};
+use std::time::{Duration, Instant};
 
 use arp_contour::{
     edit_points, Arp, Constant, KeyEvent, KeySet, Played, Point, PointEdit, Pool, Records,
@@ -206,16 +207,29 @@ pub struct ArpParamsValues {
     pub vel_reverse: bool,
 }
 
+/// Default records for IF-20: clean straight bottom-left to top-right diagonal (`rise`),
+/// so holding any chord (e.g. C-D-E-F-G) immediately ascends through those exact notes.
+pub fn default_arp_records() -> Records {
+    Records {
+        pitch_preset: "rise".into(),
+        pitch_edited: false,
+        pitch_points: arp_contour::preset_points("rise").unwrap_or_default(),
+        velocity_points: Vec::new(),
+        pitch_edits: [None; MAX_STEPS],
+        step_states: [StepKind::Note; MAX_STEPS],
+    }
+}
+
 impl Default for ArpParamsValues {
     fn default() -> Self {
         let s = Settings::default();
         Self {
             on: false,
-            shape: s.shape as usize,
+            shape: Shape::Drawn as usize,
             rate: s.rate,
             steps: s.steps,
-            auto_steps: s.auto_steps,
-            octaves: s.octaves,
+            auto_steps: false,
+            octaves: 1,
             gate: s.gate as f32,
             swing: s.swing as f32,
             rests_ties: s.wait,
@@ -330,17 +344,17 @@ impl ArpParamsValues {
     /// whether a value changed; record and view actions change nothing here.
     pub fn apply(&mut self, action: &ArpAction) -> bool {
         let before = *self;
-        match *action {
+        match action {
             ArpAction::ToggleParam(p) => {
-                let v = self.stepped(p, 1);
-                self.set(p, v)
+                let v = self.stepped(*p, 1);
+                self.set(*p, v)
             }
-            ArpAction::SetParam { param, value } | ArpAction::DragParam { param, value } => {
-                self.set(param, value)
-            }
+            ArpAction::SetParam { param, value }
+            | ArpAction::DragParam { param, value }
+            | ArpAction::SetParamAndRecords { param, value, .. } => self.set(*param, *value),
             ArpAction::StepParam { param, delta } => {
-                let v = self.stepped(param, delta);
-                self.set(param, v)
+                let v = self.stepped(*param, *delta);
+                self.set(*param, v)
             }
             _ => {}
         }
@@ -364,7 +378,7 @@ pub struct PersistedArpRecords {
 impl Default for PersistedArpRecords {
     fn default() -> Self {
         Self {
-            records: Mutex::new(Records::default()),
+            records: Mutex::new(default_arp_records()),
             gen: AtomicU64::new(1),
         }
     }
@@ -400,7 +414,7 @@ impl PersistedArpRecords {
     /// changes.
     pub fn load_bytes(&self, bytes: &[u8]) -> Result<(), String> {
         let r = if bytes.is_empty() {
-            Records::default()
+            default_arp_records()
         } else {
             Records::from_bytes(bytes)?
         };
@@ -422,7 +436,7 @@ impl PersistedArpRecords {
 impl<'a> PersistentField<'a, Vec<u8>> for PersistedArpRecords {
     fn set(&self, new_value: Vec<u8>) {
         if self.load_bytes(&new_value).is_err() {
-            self.set_records(Records::default());
+            self.set_records(default_arp_records());
         }
     }
 
@@ -445,7 +459,7 @@ pub fn preallocated_records() -> Box<Records> {
         pitch_edits: [None; MAX_STEPS],
         step_states: [StepKind::Note; MAX_STEPS],
     });
-    copy_records(&mut r, &Records::default());
+    copy_records(&mut r, &default_arp_records());
     r
 }
 
@@ -689,12 +703,41 @@ impl ArpStage {
         self.kernel.records()
     }
 
+    /// Live held MIDI keys (even while ARP is OFF so the contour display shows your real notes).
+    fn held_sequence(&self) -> Sequence {
+        let mut keys = KeySet::default();
+        let mut down = KeySet::default();
+        for k in &self.keys {
+            if k.used && (k.down || k.pedalled) {
+                let n = usize::from(k.note);
+                if n < 64 {
+                    keys.0[0] |= 1u64 << n;
+                    if k.down {
+                        down.0[0] |= 1u64 << n;
+                    }
+                } else if n < 128 {
+                    keys.0[1] |= 1u64 << (n - 64);
+                    if k.down {
+                        down.0[1] |= 1u64 << (n - 64);
+                    }
+                }
+            }
+        }
+        Sequence {
+            running: false,
+            step: None,
+            total: 0,
+            keys,
+            down,
+        }
+    }
+
     /// What the sequence is doing as of the last block.
     pub fn sequence(&self) -> Sequence {
         if self.active {
             self.kernel.sequence()
         } else {
-            Sequence::default()
+            self.held_sequence()
         }
     }
 
@@ -884,7 +927,7 @@ impl ArpStage {
             self.run_kernel(seg, frames_u, tempo, &settings, out);
             self.watch.publish(&self.kernel.sequence());
         } else {
-            self.watch.publish(&Sequence::default());
+            self.watch.publish(&self.held_sequence());
         }
         self.frame += i64::from(frames_u);
     }
@@ -1768,6 +1811,12 @@ pub enum ArpAction {
     EndGesture(ArpParam),
     /// Store these records (`PersistedArpRecords::set_records`).
     UpdateRecords(Records),
+    /// Atomically set a parameter (e.g. switch SHAPE -> DRAWN) and update records in one gesture.
+    SetParamAndRecords {
+        param: ArpParam,
+        value: f32,
+        records: Records,
+    },
     /// Only the editor's own view changed (layer, DRAW, hover): redraw.
     Ui,
 }
@@ -1792,7 +1841,6 @@ enum Drag {
     },
     Point(i64),
     Sketch(At),
-    Paint(At),
 }
 
 /// The editor's own state of the arp tab.
@@ -1810,6 +1858,7 @@ pub struct ArpUiState {
     /// The source step whose pitch was last set.
     pub step: Option<usize>,
     drag: Option<Drag>,
+    last_point_click: Option<(Instant, i64)>,
 }
 
 impl Default for ArpUiState {
@@ -1823,6 +1872,7 @@ impl Default for ArpUiState {
             point: None,
             step: None,
             drag: None,
+            last_point_click: None,
         }
     }
 }
@@ -1903,6 +1953,41 @@ pub fn hit_test_arp(
     None
 }
 
+/// Seeds `r.pitch_points` from the currently visible algorithmic curve when promoting to `Drawn`,
+/// guaranteeing endpoints at `x = 0.0` and `x = 1.0` so points move completely freely afterwards.
+fn promote_pitch_to_drawn(view: &ArpView<'_>, r: &mut Records) {
+    let mut pts: Vec<Point> = Vec::new();
+    let corners = view.vertices();
+    let mut next_id = 1i64;
+    for &(_, x, y) in &corners {
+        let src = view.source(ArpLayer::Pitch, At { x, y });
+        let sx = src.x.clamp(0.0, 1.0);
+        let sy = src.y.clamp(PITCH_MIN_Y, 1.0);
+        if pts.iter().all(|q| (q.x - sx).abs() > 1e-4) && pts.len() < MAX_POINTS {
+            pts.push(Point { id: next_id, x: sx, y: sy });
+            next_id += 1;
+        }
+    }
+    pts.sort_by(|a, b| a.x.total_cmp(&b.x).then(a.id.cmp(&b.id)));
+    if pts.is_empty() {
+        pts = arp_contour::preset_points("rise").unwrap_or_default();
+    } else {
+        if pts.first().is_some_and(|p| p.x > 1e-4) {
+            let y0 = pts[0].y;
+            pts.insert(0, Point { id: next_id, x: 0.0, y: y0 });
+            next_id += 1;
+        }
+        if pts.last().is_some_and(|p| p.x < 1.0 - 1e-4) {
+            let y1 = pts[pts.len() - 1].y;
+            pts.push(Point { id: next_id, x: 1.0, y: y1 });
+        }
+        if let Some(f) = pts.first_mut() { f.x = 0.0; }
+        if let Some(l) = pts.last_mut() { l.x = 1.0; }
+    }
+    r.pitch_points = pts;
+    r.pitch_edited = true;
+}
+
 /// A press. Returns what to do; `ArpAction::Ui` when only the view changed.
 pub fn on_arp_pointer_down(
     ui: &mut ArpUiState,
@@ -1934,7 +2019,14 @@ pub fn on_arp_pointer_down(
             }
             ArpButton::Draw => {
                 ui.draw = !ui.draw;
-                ArpAction::Ui
+                if ui.draw && ui.layer == ArpLayer::Pitch && params.shape != Shape::Drawn as usize {
+                    ArpAction::SetParam {
+                        param: ArpParam::Shape,
+                        value: Shape::Drawn as usize as f32,
+                    }
+                } else {
+                    ArpAction::Ui
+                }
             }
             ArpButton::Invert => {
                 ArpAction::ToggleParam(layer_param(ArpParam::PitchInvert, ArpParam::VelInvert))
@@ -1965,7 +2057,18 @@ pub fn on_arp_pointer_down(
                     });
                     Some(ArpAction::BeginGesture(param))
                 }
-                ArpWell::Pattern => Some(ArpAction::UpdateRecords(step_preset(model.records, sign))),
+                ArpWell::Pattern => {
+                    let next = step_preset(model.records, sign);
+                    if params.shape != Shape::Drawn as usize {
+                        Some(ArpAction::SetParamAndRecords {
+                            param: ArpParam::Shape,
+                            value: Shape::Drawn as usize as f32,
+                            records: next,
+                        })
+                    } else {
+                        Some(ArpAction::UpdateRecords(next))
+                    }
+                }
                 ArpWell::Loop => None,
                 _ => {
                     let param = well.param()?;
@@ -1979,8 +2082,20 @@ pub fn on_arp_pointer_down(
             let mut r = model.records.clone();
             if mods.alt || mods.right {
                 ui.point = None;
+                ui.last_point_click = None;
                 return remove_point(&mut r, ui.layer, id).then_some(ArpAction::UpdateRecords(r));
             }
+            let now = Instant::now();
+            if !ui.draw
+                && ui
+                    .last_point_click
+                    .is_some_and(|(t, prev)| prev == id && now.duration_since(t) < Duration::from_millis(380))
+            {
+                ui.point = None;
+                ui.last_point_click = None;
+                return remove_point(&mut r, ui.layer, id).then_some(ArpAction::UpdateRecords(r));
+            }
+            ui.last_point_click = Some((now, id));
             if ui.draw {
                 let p = assets.manifest.plot;
                 let at = view.source(ui.layer, plot_at(p, x - ui.origin[0], y - ui.origin[1]));
@@ -1993,30 +2108,34 @@ pub fn on_arp_pointer_down(
             Some(ArpAction::Ui)
         }
         ArpHit::Plot(shown) => {
+            // Freeform continuous contour editing on the graph (zero grid or pitch snapping).
+            // If currently on an algorithmic shape, promote seamlessly to Shape::Drawn so points
+            // can always be placed and moved freely anywhere in (x, y).
             let view = ArpView::of(model);
             let mut r = model.records.clone();
-            if view.points(ui.layer).is_some() {
-                let at = view.source(ui.layer, shown);
-                if ui.draw {
-                    sketch(&mut r, ui.layer, at, at, true);
-                    ui.drag = Some(Drag::Sketch(at));
-                } else {
-                    let id = press_point(&mut r, ui.layer, None, at)?;
-                    ui.point = Some(id);
-                    ui.drag = Some(Drag::Point(id));
-                }
-                return Some(ArpAction::UpdateRecords(r));
+            let promoted = ui.layer == ArpLayer::Pitch && !view.drawn();
+            if promoted {
+                promote_pitch_to_drawn(&view, &mut r);
             }
-            // An algorithmic shape: the steps' pitches, one by one (or painted).
-            let step = view.step_at(shown.x);
-            if mods.alt || mods.right {
-                let source = view.view().source_step(step as i64);
-                r.pitch_edits[source] = None;
-                return Some(ArpAction::UpdateRecords(r));
+            let at = view.source(ui.layer, shown);
+            if ui.draw {
+                sketch(&mut r, ui.layer, at, at, true);
+                ui.drag = Some(Drag::Sketch(at));
+            } else {
+                let id = press_point(&mut r, ui.layer, None, at)?;
+                ui.point = Some(id);
+                ui.drag = Some(Drag::Point(id));
+                ui.last_point_click = Some((Instant::now(), id));
             }
-            ui.step = Some(edit_pitch(&view, &mut r, step, shown.y));
-            ui.drag = Some(Drag::Paint(shown));
-            Some(ArpAction::UpdateRecords(r))
+            if promoted {
+                Some(ArpAction::SetParamAndRecords {
+                    param: ArpParam::Shape,
+                    value: Shape::Drawn as usize as f32,
+                    records: r,
+                })
+            } else {
+                Some(ArpAction::UpdateRecords(r))
+            }
         }
         ArpHit::Step(i) => {
             let view = ArpView::of(model);
@@ -2070,15 +2189,7 @@ pub fn on_arp_pointer_move(
             }
             None
         }
-        Some(Drag::Paint(last)) => {
-            let view = ArpView::of(model);
-            let mut r = model.records.clone();
-            let at = plot_at(p, lx, ly);
-            paint(&view, &mut r, last, at);
-            ui.drag = Some(Drag::Paint(at));
-            ui.step = Some(view.view().source_step(view.step_at(at.x) as i64));
-            (r != *model.records).then_some(ArpAction::UpdateRecords(r))
-        }
+
         None => {
             let hit = hit_test_arp(ui, assets, model, x, y);
             let step = match hit {
@@ -2534,23 +2645,48 @@ fn draw_arp_display(
         yy += 4.0 * sk * 0.75;
     }
 
-    // The chord's tones, each a line; an octave above the lowest stronger.
-    let low = view.pool.pitch[0];
-    let room = if n > 1 { ph / (n - 1) as f32 } else { ph };
-    for i in 0..n {
-        let y = py(view.level(i as i32));
-        let pitch = view.pool.pitch[i];
-        let octave = i > 0 && (pitch - low).is_multiple_of(12);
-        stroke_line(
-            pixmap,
-            &[(p[0], y), (p[2], y)],
-            if octave { 1.8 * sk } else { 1.2 * sk },
-            c3(GRID, if octave { 0.55 } else { 0.28 } * live),
-        );
-        if !velocity && (octave || i == 0 || i == n - 1 || room >= 8.5 * rail_cell) {
-            let name = note_name(pitch);
-            let cell = fit_cell(&name, rail_room, rail_cell);
-            text_right(pixmap, &name, rail_right, y, cell, c3(DIM, 0.9));
+    // Horizontal pitch guide lines:
+    // - When real keys are held, show the exact held pitch collection (sorted bottom-to-top).
+    // - When no keys are held, show clean relative contour range (LOW / MID / HIGH) — never fake fixed pitches.
+    if view.preview && !velocity {
+        for (frac, lbl) in [
+            (1.0f64, Some("HIGH")),
+            (0.75, None),
+            (0.50, Some("MID")),
+            (0.25, None),
+            (0.0, Some("LOW")),
+        ] {
+            let y = py(frac);
+            let major = lbl.is_some();
+            stroke_line(
+                pixmap,
+                &[(p[0], y), (p[2], y)],
+                if major { 1.5 * sk } else { 1.0 * sk },
+                c3(GRID, if major { 0.36 } else { 0.18 }),
+            );
+            if let Some(name) = lbl {
+                let cell = fit_cell(name, rail_room, rail_cell * 0.9);
+                text_right(pixmap, name, rail_right, y, cell, c3(DIM, 0.78));
+            }
+        }
+    } else if !velocity {
+        let low = view.pool.pitch[0];
+        let room = if n > 1 { ph / (n - 1) as f32 } else { ph };
+        for i in 0..n {
+            let y = py(view.level(i as i32));
+            let pitch = view.pool.pitch[i];
+            let octave = i > 0 && (pitch - low).is_multiple_of(12);
+            stroke_line(
+                pixmap,
+                &[(p[0], y), (p[2], y)],
+                if octave { 1.8 * sk } else { 1.2 * sk },
+                c3(GRID, if octave { 0.55 } else { 0.28 } * live),
+            );
+            if octave || i == 0 || i == n - 1 || room >= 8.5 * rail_cell {
+                let name = note_name(pitch);
+                let cell = fit_cell(&name, rail_room, rail_cell);
+                text_right(pixmap, &name, rail_right, y, cell, c3(DIM, 0.92));
+            }
         }
     }
     if velocity {
@@ -2626,25 +2762,67 @@ fn draw_arp_display(
         stroke_line(pixmap, &pts, 2.2 * sk, c3(AMBER, 0.95 * quiet));
     }
 
-    // What plays: a glowing bar for each attack, as long as it sounds, its strength the
-    // step's velocity.
-    for i in 0..total {
-        if v.kind(i as i64) != StepKind::Note {
-            continue;
+    // What plays: when keys are held, glowing quantized bars on the live pitch collection;
+    // when no keys are held, subtle sampling ticks along the continuous curve.
+    if view.preview {
+        if !velocity {
+            for i in 0..total {
+                if v.kind(i as i64) != StepKind::Note {
+                    continue;
+                }
+                let x_phase = view.phase(i);
+                let y_val = if view.drawn() {
+                    let gx = i as f64 / total as f64;
+                    let sx = if view.settings.pitch_reverse { 1.0 - gx } else { gx };
+                    let mut raw = 0.5;
+                    let pts = &model.records.pitch_points;
+                    if let Some(last) = pts.last() {
+                        raw = last.y;
+                        for w in pts.windows(2) {
+                            if sx <= w[1].x {
+                                let dx = w[1].x - w[0].x;
+                                raw = if dx.abs() < 1e-12 {
+                                    w[1].y
+                                } else {
+                                    w[0].y + (w[1].y - w[0].y) * (sx - w[0].x) / dx
+                                };
+                                break;
+                            }
+                        }
+                    }
+                    if view.settings.pitch_invert { 1.0 - raw } else { raw }
+                } else {
+                    view.level(v.rank_for(i as i64).max(0))
+                };
+                circle(
+                    pixmap,
+                    px(x_phase),
+                    py(y_val.clamp(0.0, 1.0)),
+                    3.2 * sk,
+                    Some(c3(AMBER, 0.55)),
+                    None,
+                );
+            }
         }
-        let rank = v.rank_for(i as i64);
-        if rank < 0 {
-            continue;
+    } else {
+        for i in 0..total {
+            if v.kind(i as i64) != StepKind::Note {
+                continue;
+            }
+            let rank = v.rank_for(i as i64);
+            if rank < 0 {
+                continue;
+            }
+            let (start, end) = (view.phase(i), view.end(i));
+            let (x0, x1) = (px(start), px(end).max(px(start) + 3.0 * sk));
+            let y = py(view.level(rank));
+            let hot = playing == Some(i);
+            let hovered = ui.hovered_step == Some(i);
+            let strength = (0.35 + 0.65 * v.velocity_at(i as i64) as f32 / 100.0) * quiet;
+            let core = if hot || hovered { HOT } else { AMBER };
+            fill_rrect(pixmap, x0 - 2.0 * sk, y - 7.0 * sk, x1 - x0 + 4.0 * sk, 14.0 * sk, 6.0 * sk, c3(AMBER, if hot { 0.35 } else { 0.14 } * strength));
+            fill_rrect(pixmap, x0, y - 3.5 * sk, x1 - x0, 7.0 * sk, 3.0 * sk, c3(core, if hot { 1.0 } else { strength }));
         }
-        let (start, end) = (view.phase(i), view.end(i));
-        let (x0, x1) = (px(start), px(end).max(px(start) + 3.0 * sk));
-        let y = py(view.level(rank));
-        let hot = playing == Some(i);
-        let hovered = ui.hovered_step == Some(i);
-        let strength = (0.35 + 0.65 * v.velocity_at(i as i64) as f32 / 100.0) * quiet;
-        let core = if hot || hovered { HOT } else { AMBER };
-        fill_rrect(pixmap, x0 - 2.0 * sk, y - 7.0 * sk, x1 - x0 + 4.0 * sk, 14.0 * sk, 6.0 * sk, c3(AMBER, if hot { 0.35 } else { 0.14 } * strength));
-        fill_rrect(pixmap, x0, y - 3.5 * sk, x1 - x0, 7.0 * sk, 3.0 * sk, c3(core, if hot { 1.0 } else { strength }));
     }
 
     let handle = |pix: &mut Pixmap, at: At, on: bool, filled: bool, ink: (u8, u8, u8)| {
@@ -2736,11 +2914,14 @@ fn draw_arp_display(
     };
     text_at(pixmap, mode, p[0] + 16.0 * sk, ly - 3.5 * legend, legend, c3(DIM, 0.7));
     if view.preview {
-        let names: Vec<String> = PREVIEW_CHORD.iter().map(|k| note_name(*k)).collect();
-        let t = format!("NO KEYS HELD - PREVIEW {}", names.join(" "));
-        text_right(pixmap, &t, p[2] - 16.0 * sk, ly, legend, c3(DIM, 0.7));
+        let t = if ui.draw {
+            "HOLD KEYS TO PLAY - FREEHAND CONTOUR"
+        } else {
+            "HOLD KEYS TO PLAY - FREE CONTOUR"
+        };
+        text_right(pixmap, t, p[2] - 16.0 * sk, ly, legend, c3(DIM, 0.78));
     } else if !model.params.on {
-        text_right(pixmap, "ARP OFF", p[2] - 16.0 * sk, ly, legend, c3(DIM, 0.7));
+        text_right(pixmap, "ARP OFF (HOLDING LIVE KEYS)", p[2] - 16.0 * sk, ly, legend, c3(DIM, 0.78));
     }
 }
 
@@ -2805,16 +2986,19 @@ fn draw_arp_steps(
         let ink = if hot { c3(HOT, 1.0) } else { c3(DIM, 0.85) };
         match kind {
             StepKind::Note => {
-                if let Some(note) = view.sounding(i) {
+                if view.preview {
+                    let lbl = format!("{}", i + 1);
+                    let cell = fit_cell(&lbl, w - 6.0 * sk, 2.2 * sk);
+                    if cell >= 0.9 * sk {
+                        text_centered(pixmap, &lbl, cx, cy, cell, c3(DIM, 0.65));
+                    }
+                } else if let Some(note) = view.sounding(i) {
                     let name = note_name(note);
                     // 7 rows of 2.6 sk cells: ~29 px names in the 63 px tiles.
                     let cell = fit_cell(&name, w - 6.0 * sk, 2.6 * sk);
                     if cell >= 0.9 * sk {
                         let col = if hot { c3(HOT, 1.0) } else { rgba(236, 196, 140, 0.92) };
                         text_centered(pixmap, &name, cx, cy, cell, col);
-                    }
-                    if model.records.pitch_edits[v.source_step(i as i64)].is_some() && !view.drawn() {
-                        circle(pixmap, x + w - 6.0 * sk, y + 6.0 * sk, 2.4 * sk, Some(c3(AMBER, 0.9)), None);
                     }
                 }
             }
@@ -2859,6 +3043,8 @@ mod tests {
     fn on_params() -> ArpParamsValues {
         ArpParamsValues {
             on: true,
+            shape: Shape::Up as usize,
+            auto_steps: true,
             octaves: 1,
             gate: 50.0,
             ..ArpParamsValues::default()
@@ -3113,7 +3299,7 @@ mod tests {
     fn persisted_records_round_trip_and_reach_the_audio_thread() {
         let persisted = PersistedArpRecords::default();
         let g0 = persisted.generation();
-        let mut drawn = Records::default();
+        let mut drawn = default_arp_records();
         drawn.set_pitch_preset("zigzag").expect("a preset");
         drawn.step_states[3] = StepKind::Rest;
         drawn.step_states[5] = StepKind::Tie;
@@ -3135,7 +3321,7 @@ mod tests {
         assert_eq!(restored.snapshot(), drawn);
         // Bytes that are not records restore the defaults.
         PersistentField::set(&restored, vec![1, 2, 3]);
-        assert_eq!(restored.snapshot(), Records::default());
+        assert_eq!(restored.snapshot(), default_arp_records());
         assert!(persisted.load_bytes(&[9, 9]).is_err());
         assert_eq!(persisted.snapshot(), drawn, "an error changes nothing");
 
@@ -3184,10 +3370,8 @@ mod tests {
 
     #[test]
     fn params_map_to_ohrs_settings() {
-        assert_eq!(
-            ArpParamsValues::default().to_contour_settings(),
-            Settings::default()
-        );
+        let def = ArpParamsValues::default().to_contour_settings();
+        assert_eq!((def.shape, def.octaves, def.steps), (Shape::Drawn, 1, 8));
         let mut p = ArpParamsValues::default();
         p.set(ArpParam::Shape, 7.0);
         p.set(ArpParam::Gate, 400.0);
@@ -3356,10 +3540,13 @@ mod tests {
             other => panic!("{other:?}"),
         }
         assert_eq!(on_arp_pointer_up(&mut ui), Some(ArpAction::EndGesture(ArpParam::Gate)));
-        // PATTERN steps the drawn preset.
+        // PATTERN steps the drawn preset and switches SHAPE -> DRAWN when on an algorithmic shape.
         let pat = well("pattern");
         match on_arp_pointer_down(&mut ui, &assets, &model, pat[2] - 10.0, pat[1] + oy + 20.0, none) {
-            Some(ArpAction::UpdateRecords(r)) => assert_eq!(r.pitch_preset, "rise"),
+            Some(ArpAction::SetParamAndRecords { param: ArpParam::Shape, value, records: r }) => {
+                assert_eq!(value as usize, Shape::Drawn as usize);
+                assert_eq!(r.pitch_preset, "rise");
+            }
             other => panic!("{other:?}"),
         }
         // A step tile: a rest; with shift, a tie. (No keys: the preview chord, C3 E3 G3 over
@@ -3397,24 +3584,19 @@ mod tests {
             other => panic!("{other:?}"),
         }
         assert_eq!(on_arp_pointer_up(&mut ui), Some(ArpAction::Ui));
-        // Pitch, algorithmic: a press sets that step's pitch; alt clears it.
+        // Pitch plot click from an algorithmic shape promotes seamlessly to Shape::Drawn and adds a freeform point.
         ui.layer = ArpLayer::Pitch;
-        let (ax, ay) = (p[0] + (p[2] - p[0]) * (2.0 / 3.0), p[1] + oy + 2.0);
+        let (ax, ay) = (p[0] + (p[2] - p[0]) * 0.613, p[1] + oy + 20.0);
         let r2 = match on_arp_pointer_down(&mut ui, &assets, &model, ax, ay, none) {
-            Some(ArpAction::UpdateRecords(r)) => r,
+            Some(ArpAction::SetParamAndRecords { param: ArpParam::Shape, value, records }) => {
+                assert_eq!(value as usize, Shape::Drawn as usize);
+                records
+            }
             other => panic!("{other:?}"),
         };
-        assert!(r2.pitch_edits[2].expect("edited") > 0.95);
+        assert!(r2.pitch_points.iter().any(|pt| (pt.x - 0.613).abs() < 0.01));
         on_arp_pointer_up(&mut ui);
-        let model2 = ArpModel {
-            records: &r2,
-            ..model
-        };
         let alt = ArpModifiers { alt: true, ..none };
-        match on_arp_pointer_down(&mut ui, &assets, &model2, ax, ay, alt) {
-            Some(ArpAction::UpdateRecords(r)) => assert_eq!(r.pitch_edits[2], None),
-            other => panic!("{other:?}"),
-        }
         // Drawn: a press near a point takes it; alt takes it away.
         let drawn = ArpParamsValues { shape: 7, ..params };
         let model3 = ArpModel {
@@ -3444,5 +3626,66 @@ mod tests {
             Some(ArpAction::StepParam { param: ArpParam::Rate, delta: -1 })
         );
         assert_eq!(hit_test_arp(&ui, &assets, &model, 5.0, 5.0 + oy), None);
+    }
+
+    #[test]
+    fn freeform_contour_places_unsnapped_points_and_realizes_over_any_held_chord() {
+        let assets = ArpPanelAssets::load();
+        let m = &assets.manifest;
+        let params = ArpParamsValues {
+            on: true,
+            ..ArpParamsValues::default()
+        };
+        assert_eq!(params.shape, Shape::Drawn as usize);
+        let records = default_arp_records();
+        assert_eq!(records.pitch_preset, "rise");
+
+        // 1. Default straight diagonal (0,0)->(1,1) realized over C-D-E-F-G ascends across all 5 notes
+        let mut stage = ArpStage::new(SR);
+        stage.set_records(&records);
+        let cdefg = [60u8, 62, 64, 65, 67];
+        let input: Vec<(usize, ArpInputKind)> = cdefg
+            .iter()
+            .map(|&n| (0usize, ArpInputKind::NoteOn { note: n, velocity: 0.8, channel: 0 }))
+            .collect();
+        let ev = run(&mut stage, &params, 0, 8 * STEP, &input);
+        let notes = ons(&ev);
+        assert_eq!(notes.len(), 8);
+        assert_eq!(notes[0], 60, "starts on lowest held note C4");
+        assert_eq!(*notes.last().unwrap(), 67, "reaches highest held note G4");
+        assert!(notes.windows(2).all(|w| w[0] <= w[1]), "monotonically ascending: {notes:?}");
+        for n in cdefg {
+            assert!(notes.contains(&n), "must realize {n} in {notes:?}");
+        }
+
+        // 2. Clicking anywhere on the graph places a free, UNSNAPPED (x, y) point (not grid-snapped!)
+        let model = ArpModel {
+            params: &params,
+            records: &records,
+            sequence: stage.sequence(),
+        };
+        let mut ui = ArpUiState::default();
+        let plot = m.plot;
+        let click_x = plot[0] + (plot[2] - plot[0]) * 0.317;
+        let click_y = plot[1] + (plot[3] - plot[1]) * (1.0 - 0.631);
+        let act = on_arp_pointer_down(&mut ui, &assets, &model, click_x, click_y, ArpModifiers::default());
+        let Some(ArpAction::UpdateRecords(next_r)) = act else {
+            panic!("expected UpdateRecords on freeform point add, got {act:?}");
+        };
+        let added = next_r
+            .pitch_points
+            .iter()
+            .find(|pt| (pt.x - 0.317).abs() < 0.005)
+            .expect("point placed at exact unsnapped x");
+        assert!((added.y - 0.631).abs() < 0.005, "point placed at exact unsnapped y: {:?}", added);
+
+        // 3. Even when ARP is OFF, held MIDI keys are published live to ArpWatch
+        let mut off_stage = ArpStage::new(SR);
+        let off_params = ArpParamsValues::default();
+        let mut out = Vec::with_capacity(64);
+        off_stage.process_block(SR, ArpTransport::default(), 512, &off_params, &[key_on(0, 62), key_on(0, 69)], &mut out);
+        let seq = off_stage.sequence();
+        assert!(!seq.running);
+        assert!(seq.keys.contains(62) && seq.keys.contains(69));
     }
 }
