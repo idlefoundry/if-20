@@ -1,0 +1,32 @@
+[package]
+name = "if-20-test"
+version = "0.1.0"
+edition = "2021"
+description = "IF-20: real-time Korg MS-20 REV 1 / REV 2 (2026-11-23 hardware reference) polyphonic stereo synthesizer with 4K 3D-lit Cycles UI"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+ms20 = { path = "/home/idlewile/Code/ms20-circuit-w-reference-2026-11-23-build/crates/ms20" }
+ms20-circuit = { path = "/home/idlewile/Code/ms20-circuit-w-reference-2026-11-23-build/crates/ms20-circuit" }
+plugin-kit-stereo = { path = "/home/idlewile/Code/plugin-kit/crates/plugin-kit-stereo" }
+arp-contour = { path = "/home/idlewile/Code/arp-contour" }
+nih_plug = { path = "/home/idlewile/Code/plugin-kit/third_party/nih-plug", features = ["vst3"] }
+baseview = { path = "/home/idlewile/Code/plugin-kit/third_party/baseview" }
+keyboard-types = { version = "0.6.2", default-features = false }
+raw-window-handle = "0.5"
+raw-window-handle-06 = { package = "raw-window-handle", version = "0.6" }
+softbuffer = { path = "/home/idlewile/Code/plugin-kit/third_party/softbuffer", default-features = false }
+tiny-skia = "0.11.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+clap-sys = "0.5.0"
+libc = "0.2"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+softbuffer = { path = "/home/idlewile/Code/plugin-kit/third_party/softbuffer", default-features = false, features = ["x11", "x11-dlopen"] }
+
+[profile.release]
+lto = "thin"
+opt-level = 3

@@ -1,0 +1,1097 @@
+{
+  "format": "idlefoundry-3d-sprite-pack-v1",
+  "projection": "flat-orthographic-0deg",
+  "face": {
+    "file": "face-3d.png",
+    "w": 3840,
+    "h": 1245,
+    "px_per_m": 8992.974238875879
+  },
+  "sprites": {
+    "knob_large": {
+      "file": "knob-large-atlas.png",
+      "cell_w": 288,
+      "cell_h": 288,
+      "anchor": [
+        112,
+        112
+      ],
+      "cols": 7,
+      "rows": 7,
+      "frames": 49
+    },
+    "knob_large_detent": {
+      "file": "knob-large-detent-atlas.png",
+      "cell_w": 288,
+      "cell_h": 288,
+      "anchor": [
+        112,
+        112
+      ],
+      "cols": 4,
+      "rows": 1,
+      "frames": 4
+    },
+    "knob_small": {
+      "file": "knob-small-atlas.png",
+      "cell_w": 230,
+      "cell_h": 230,
+      "anchor": [
+        90,
+        90
+      ],
+      "cols": 7,
+      "rows": 7,
+      "frames": 49
+    },
+    "slide_switch": {
+      "file": "slide-switch-atlas.png",
+      "cell_w": 102,
+      "cell_h": 154,
+      "anchor": [
+        45,
+        74
+      ],
+      "cols": 2,
+      "rows": 1,
+      "frames": 2
+    },
+    "trig_button": {
+      "file": "trig-button-atlas.png",
+      "cell_w": 102,
+      "cell_h": 102,
+      "anchor": [
+        45,
+        45
+      ],
+      "cols": 2,
+      "rows": 1,
+      "frames": 2
+    },
+    "patch_plugs": {
+      "file": "patch-plugs-atlas.png",
+      "cell_w": 115,
+      "cell_h": 115,
+      "anchor": [
+        51,
+        51
+      ],
+      "cols": 6,
+      "rows": 1,
+      "colors": [
+        "#d9382e",
+        "#e8e2d0",
+        "#3b9b68",
+        "#2f70cf",
+        "#e5a830",
+        "#8e52c8"
+      ]
+    }
+  },
+  "knobs": [
+    {
+      "id": "wave1",
+      "name": "VCO 1 Waveform",
+      "size": "large",
+      "sprite": "knob_large_detent",
+      "pos": [
+        311.37,
+        252.62
+      ],
+      "hit_r": 86.4,
+      "val": 1,
+      "det": [
+        "TRI",
+        "SAW",
+        "PULSE",
+        "NOISE"
+      ],
+      "dial": "n"
+    },
+    {
+      "id": "pw",
+      "name": "VCO 1 Pulse Width",
+      "size": "small",
+      "sprite": "knob_small",
+      "pos": [
+        311.37,
+        489.76
+      ],
+      "hit_r": 67.2,
+      "val": 5,
+      "det": null,
+      "dial": "none"
+    },
+    {
+      "id": "scale1",
+      "name": "VCO 1 Scale",
+      "size": "large",
+      "sprite": "knob_large_detent",
+      "pos": [
+        311.37,
+        742.72
+      ],
+      "hit_r": 86.4,
+      "val": 2,
+      "det": [
+        "32'",
+        "16'",
+        "8'",
+        "4'"
+      ],
+      "dial": "n"
+    },
+    {
+      "id": "porta",
+      "name": "Portamento Time",
+      "size": "small",
+      "sprite": "knob_small",
+      "pos": [
+        311.37,
+        1025.98
+      ],
+      "hit_r": 67.2,
+      "val": 0,
+      "det": null,
+      "dial": "n"
+    },
+    {
+      "id": "wave2",
+      "name": "VCO 2 Waveform",
+      "size": "large",
+      "sprite": "knob_large_detent",
+      "pos": [
+        652.59,
+        252.62
+      ],
+      "hit_r": 86.4,
+      "val": 0,
+      "det": [
+        "SAW",
+        "SQUARE",
+        "PULSE",
+        "RING"
+      ],
+      "dial": "n"
+    },
+    {
+      "id": "pitch",
+      "name": "VCO 2 Pitch",
+      "size": "small",
+      "sprite": "knob_small",
+      "pos": [
+        653.91,
+        489.76
+      ],
+      "hit_r": 67.2,
+      "val": 5,
+      "det": null,
+      "dial": "pm"
+    },
+    {
+      "id": "scale2",
+      "name": "VCO 2 Scale",
+      "size": "large",
+      "sprite": "knob_large_detent",
+      "pos": [
+        652.59,
+        742.72
+      ],
+      "hit_r": 86.4,
+      "val": 1,
+      "det": [
+        "16'",
+        "8'",
+        "4'",
+        "2'"
+      ],
+      "dial": "n"
+    },
+    {
+      "id": "tune",
+      "name": "Master Tune",
+      "size": "small",
+      "sprite": "knob_small",
+      "pos": [
+        653.91,
+        1025.98
+      ],
+      "hit_r": 67.2,
+      "val": 5,
+      "det": null,
+      "dial": "pm"
+    },
+    {
+      "id": "lvl1",
+      "name": "VCO 1 Level",
+      "size": "small",
+      "sprite": "knob_small",
+      "pos": [
+        950.34,
+        249.99
+      ],
+      "hit_r": 67.2,
+      "val": 7,
+      "det": null,
+      "dial": "n"
+    },
+    {
+      "id": "lvl2",
+      "name": "VCO 2 Level",
+      "size": "small",
+      "sprite": "knob_small",
+      "pos": [
+        950.34,
+        512.16
+      ],
+      "hit_r": 67.2,
+      "val": 3,
+      "det": null,
+      "dial": "n"
+    },
+    {
+      "id": "fm_mg",
+      "name": "Freq Mod MG/T.EXT",
+      "size": "small",
+      "sprite": "knob_small",
+      "pos": [
+        950.34,
+        820.45
+      ],
+      "hit_r": 67.2,
+      "val": 0,
+      "det": null,
+      "dial": "n"
+    },
+    {
+      "id": "fm_eg1",
+      "name": "Freq Mod EG1/EXT",
+      "size": "small",
+      "sprite": "knob_small",
+      "pos": [
+        950.34,
+        1025.98
+      ],
+      "hit_r": 67.2,
+      "val": 0,
+      "det": null,
+      "dial": "n"
+    },
+    {
+      "id": "hp_cut",
+      "name": "HPF Cutoff Frequency",
+      "size": "large",
+      "sprite": "knob_large",
+      "pos": [
+        1200.66,
+        252.62
+      ],
+      "hit_r": 86.4,
+      "val": 0,
+      "det": null,
+      "dial": "n"
+    },
+    {
+      "id": "hp_peak",
+      "name": "HPF Peak",
+      "size": "small",
+      "sprite": "knob_small",
+      "pos": [
+        1200.66,
+        512.16
+      ],
+      "hit_r": 67.2,
+      "val": 2,
+      "det": null,
+      "dial": "n"
+    },
+    {
+      "id": "hp_mg",
+      "name": "HPF Mod MG/T.EXT",
+      "size": "small",
+      "sprite": "knob_small",
+      "pos": [
+        1200.66,
+        820.45
+      ],
+      "hit_r": 67.2,
+      "val": 0,
+      "det": null,
+      "dial": "n"
+    },
+    {
+      "id": "hp_eg2",
+      "name": "HPF Mod EG2/EXT",
+      "size": "small",
+      "sprite": "knob_small",
+      "pos": [
+        1200.66,
+        1025.98
+      ],
+      "hit_r": 67.2,
+      "val": 0,
+      "det": null,
+      "dial": "n"
+    },
+    {
+      "id": "lp_cut",
+      "name": "LPF Cutoff Frequency",
+      "size": "large",
+      "sprite": "knob_large",
+      "pos": [
+        1450.98,
+        252.62
+      ],
+      "hit_r": 86.4,
+      "val": 6.8,
+      "det": null,
+      "dial": "n"
+    },
+    {
+      "id": "lp_peak",
+      "name": "LPF Peak",
+      "size": "small",
+      "sprite": "knob_small",
+      "pos": [
+        1450.98,
+        512.16
+      ],
+      "hit_r": 67.2,
+      "val": 4.5,
+      "det": null,
+      "dial": "n"
+    },
+    {
+      "id": "lp_mg",
+      "name": "LPF Mod MG/T.EXT",
+      "size": "small",
+      "sprite": "knob_small",
+      "pos": [
+        1450.98,
+        820.45
+      ],
+      "hit_r": 67.2,
+      "val": 0,
+      "det": null,
+      "dial": "n"
+    },
+    {
+      "id": "lp_eg2",
+      "name": "LPF Mod EG2/EXT",
+      "size": "small",
+      "sprite": "knob_small",
+      "pos": [
+        1450.98,
+        1025.98
+      ],
+      "hit_r": 67.2,
+      "val": 4.0,
+      "det": null,
+      "dial": "n"
+    },
+    {
+      "id": "mg_wave",
+      "name": "MG Waveform",
+      "size": "small",
+      "sprite": "knob_small",
+      "pos": [
+        1701.3,
+        820.45
+      ],
+      "hit_r": 67.2,
+      "val": 5,
+      "det": null,
+      "dial": "mg"
+    },
+    {
+      "id": "mg_freq",
+      "name": "MG Frequency",
+      "size": "small",
+      "sprite": "knob_small",
+      "pos": [
+        1702.62,
+        1025.98
+      ],
+      "hit_r": 67.2,
+      "val": 4.2,
+      "det": null,
+      "dial": "n"
+    },
+    {
+      "id": "eg1_delay",
+      "name": "EG1 Delay Time",
+      "size": "small",
+      "sprite": "knob_small",
+      "pos": [
+        1952.94,
+        614.92
+      ],
+      "hit_r": 67.2,
+      "val": 0,
+      "det": null,
+      "dial": "n"
+    },
+    {
+      "id": "eg1_attack",
+      "name": "EG1 Attack Time",
+      "size": "small",
+      "sprite": "knob_small",
+      "pos": [
+        1952.94,
+        820.45
+      ],
+      "hit_r": 67.2,
+      "val": 1.5,
+      "det": null,
+      "dial": "n"
+    },
+    {
+      "id": "eg1_release",
+      "name": "EG1 Release Time",
+      "size": "small",
+      "sprite": "knob_small",
+      "pos": [
+        1952.94,
+        1025.98
+      ],
+      "hit_r": 67.2,
+      "val": 2.5,
+      "det": null,
+      "dial": "n"
+    },
+    {
+      "id": "eg2_hold",
+      "name": "EG2 Hold Time",
+      "size": "small",
+      "sprite": "knob_small",
+      "pos": [
+        2203.26,
+        205.19
+      ],
+      "hit_r": 67.2,
+      "val": 0,
+      "det": null,
+      "dial": "n"
+    },
+    {
+      "id": "eg2_attack",
+      "name": "EG2 Attack Time",
+      "size": "small",
+      "sprite": "knob_small",
+      "pos": [
+        2203.26,
+        410.72
+      ],
+      "hit_r": 67.2,
+      "val": 0.5,
+      "det": null,
+      "dial": "n"
+    },
+    {
+      "id": "eg2_decay",
+      "name": "EG2 Decay Time",
+      "size": "small",
+      "sprite": "knob_small",
+      "pos": [
+        2203.26,
+        614.92
+      ],
+      "hit_r": 67.2,
+      "val": 3.5,
+      "det": null,
+      "dial": "n"
+    },
+    {
+      "id": "eg2_sustain",
+      "name": "EG2 Sustain Level",
+      "size": "small",
+      "sprite": "knob_small",
+      "pos": [
+        2203.26,
+        820.45
+      ],
+      "hit_r": 67.2,
+      "val": 7.5,
+      "det": null,
+      "dial": "n"
+    },
+    {
+      "id": "eg2_release",
+      "name": "EG2 Release Time",
+      "size": "small",
+      "sprite": "knob_small",
+      "pos": [
+        2203.26,
+        1025.98
+      ],
+      "hit_r": 67.2,
+      "val": 3.0,
+      "det": null,
+      "dial": "n"
+    },
+    {
+      "id": "volume",
+      "name": "Volume",
+      "size": "large",
+      "sprite": "knob_large",
+      "pos": [
+        3400.84,
+        242.08
+      ],
+      "hit_r": 86.4,
+      "val": 7.0,
+      "det": null,
+      "dial": "n"
+    },
+    {
+      "id": "esp_level",
+      "name": "ESP Signal Level",
+      "size": "small",
+      "sprite": "knob_small",
+      "pos": [
+        2462.8,
+        1025.98
+      ],
+      "hit_r": 67.2,
+      "val": 0,
+      "det": null,
+      "dial": "n"
+    },
+    {
+      "id": "esp_low",
+      "name": "ESP Low Cut Freq",
+      "size": "small",
+      "sprite": "knob_small",
+      "pos": [
+        2731.56,
+        1025.98
+      ],
+      "hit_r": 67.2,
+      "val": 0,
+      "det": null,
+      "dial": "n"
+    },
+    {
+      "id": "esp_high",
+      "name": "ESP High Cut Freq",
+      "size": "small",
+      "sprite": "knob_small",
+      "pos": [
+        2999.01,
+        1025.98
+      ],
+      "hit_r": 67.2,
+      "val": 10,
+      "det": null,
+      "dial": "n"
+    },
+    {
+      "id": "esp_cv",
+      "name": "ESP CV Adjust",
+      "size": "small",
+      "sprite": "knob_small",
+      "pos": [
+        3266.46,
+        1025.98
+      ],
+      "hit_r": 67.2,
+      "val": 5,
+      "det": null,
+      "dial": "n"
+    },
+    {
+      "id": "esp_thr",
+      "name": "ESP Threshold Level",
+      "size": "small",
+      "sprite": "knob_small",
+      "pos": [
+        3535.22,
+        1025.98
+      ],
+      "hit_r": 67.2,
+      "val": 5,
+      "det": null,
+      "dial": "n"
+    }
+  ],
+  "switches": [
+    {
+      "id": "sync",
+      "name": "Sync VCO 1 -> 2",
+      "pos": [
+        482.64,
+        251.3
+      ],
+      "hit_w": 57.6,
+      "hit_h": 108.8,
+      "val": 0,
+      "labels": [
+        "OFF",
+        "ON"
+      ]
+    },
+    {
+      "id": "fm",
+      "name": "FM VCO 1 -> 2",
+      "pos": [
+        482.64,
+        738.77
+      ],
+      "hit_w": 57.6,
+      "hit_h": 108.8,
+      "val": 0,
+      "labels": [
+        "OFF",
+        "ON"
+      ]
+    },
+    {
+      "id": "ftype",
+      "name": "Filter Type",
+      "pos": [
+        1325.82,
+        512.16
+      ],
+      "hit_w": 57.6,
+      "hit_h": 108.8,
+      "val": 0,
+      "labels": [
+        "REV 1",
+        "REV 2"
+      ]
+    }
+  ],
+  "jacks": [
+    {
+      "id": "total",
+      "name": "TOTAL",
+      "pos": [
+        2396.92,
+        263.16
+      ],
+      "hit_r": 38.4,
+      "out": false
+    },
+    {
+      "id": "freq",
+      "name": "FREQ",
+      "pos": [
+        2576.1,
+        263.16
+      ],
+      "hit_r": 38.4,
+      "out": false
+    },
+    {
+      "id": "ext_in",
+      "name": "EXT SIGNAL IN",
+      "pos": [
+        2713.12,
+        263.16
+      ],
+      "hit_r": 38.4,
+      "out": false
+    },
+    {
+      "id": "hp_cv",
+      "name": "HPF CUTOFF FREQ",
+      "pos": [
+        2850.13,
+        263.16
+      ],
+      "hit_r": 38.4,
+      "out": false
+    },
+    {
+      "id": "lp_cv",
+      "name": "LPF CUTOFF FREQ",
+      "pos": [
+        2997.69,
+        263.16
+      ],
+      "hit_r": 38.4,
+      "out": false
+    },
+    {
+      "id": "init_gain",
+      "name": "INITIAL GAIN",
+      "pos": [
+        3168.96,
+        263.16
+      ],
+      "hit_r": 38.4,
+      "out": false
+    },
+    {
+      "id": "sig_out",
+      "name": "SIGNAL OUT",
+      "pos": [
+        3614.27,
+        194.65
+      ],
+      "hit_r": 38.4,
+      "out": true
+    },
+    {
+      "id": "phones",
+      "name": "PHONES",
+      "pos": [
+        3614.27,
+        314.54
+      ],
+      "hit_r": 38.4,
+      "out": true
+    },
+    {
+      "id": "pwm_in",
+      "name": "PWM IN",
+      "pos": [
+        2396.92,
+        446.29
+      ],
+      "hit_r": 38.4,
+      "out": false
+    },
+    {
+      "id": "mg_tri",
+      "name": "MG TRI/SAW OUT",
+      "pos": [
+        2647.24,
+        446.29
+      ],
+      "hit_r": 38.4,
+      "out": true
+    },
+    {
+      "id": "eg1_out",
+      "name": "EG1 OUT",
+      "pos": [
+        2773.72,
+        446.29
+      ],
+      "hit_r": 38.4,
+      "out": true
+    },
+    {
+      "id": "eg2_out",
+      "name": "EG2 OUT",
+      "pos": [
+        2997.69,
+        446.29
+      ],
+      "hit_r": 38.4,
+      "out": true
+    },
+    {
+      "id": "eg2_rev",
+      "name": "EG2 REV OUT",
+      "pos": [
+        3225.61,
+        446.29
+      ],
+      "hit_r": 38.4,
+      "out": true
+    },
+    {
+      "id": "vtrig",
+      "name": "V-TRIG IN",
+      "pos": [
+        3352.09,
+        446.29
+      ],
+      "hit_r": 38.4,
+      "out": false
+    },
+    {
+      "id": "hzv_in",
+      "name": "VCO 1+2 CV IN (Hz/V)",
+      "pos": [
+        3482.52,
+        446.29
+      ],
+      "hit_r": 38.4,
+      "out": false
+    },
+    {
+      "id": "kbd_cv",
+      "name": "CV OUT (Hz/V)",
+      "pos": [
+        3614.27,
+        446.29
+      ],
+      "hit_r": 38.4,
+      "out": true
+    },
+    {
+      "id": "sh_clock",
+      "name": "S&H CLOCK",
+      "pos": [
+        2522.08,
+        567.5
+      ],
+      "hit_r": 38.4,
+      "out": false
+    },
+    {
+      "id": "mg_sq",
+      "name": "MG SQUARE OUT",
+      "pos": [
+        2647.24,
+        567.5
+      ],
+      "hit_r": 38.4,
+      "out": true
+    },
+    {
+      "id": "eg1_rev",
+      "name": "EG1 REV OUT",
+      "pos": [
+        2773.72,
+        567.5
+      ],
+      "hit_r": 38.4,
+      "out": true
+    },
+    {
+      "id": "vca_cv",
+      "name": "VCA CONTROL INPUT",
+      "pos": [
+        2898.88,
+        567.5
+      ],
+      "hit_r": 38.4,
+      "out": false
+    },
+    {
+      "id": "eg1_trig",
+      "name": "EG1 TRIG IN",
+      "pos": [
+        3095.18,
+        567.5
+      ],
+      "hit_r": 38.4,
+      "out": false
+    },
+    {
+      "id": "strig",
+      "name": "S-TRIG IN",
+      "pos": [
+        3311.25,
+        567.5
+      ],
+      "hit_r": 38.4,
+      "out": false
+    },
+    {
+      "id": "voct_in",
+      "name": "VCO 1+2 CV IN (V/Oct)",
+      "pos": [
+        3482.52,
+        567.5
+      ],
+      "hit_r": 38.4,
+      "out": false
+    },
+    {
+      "id": "trig_out",
+      "name": "TRIG OUT",
+      "pos": [
+        3614.27,
+        567.5
+      ],
+      "hit_r": 38.4,
+      "out": true
+    },
+    {
+      "id": "sh_in",
+      "name": "S&H IN",
+      "pos": [
+        2396.92,
+        691.34
+      ],
+      "hit_r": 38.4,
+      "out": false
+    },
+    {
+      "id": "sh_out",
+      "name": "S&H OUT",
+      "pos": [
+        2647.24,
+        691.34
+      ],
+      "hit_r": 38.4,
+      "out": true
+    },
+    {
+      "id": "vca_in",
+      "name": "VCA IN",
+      "pos": [
+        2772.4,
+        691.34
+      ],
+      "hit_r": 38.4,
+      "out": false
+    },
+    {
+      "id": "vca_out",
+      "name": "VCA OUT",
+      "pos": [
+        2968.71,
+        691.34
+      ],
+      "hit_r": 38.4,
+      "out": true
+    },
+    {
+      "id": "pink",
+      "name": "PINK NOISE",
+      "pos": [
+        3095.18,
+        691.34
+      ],
+      "hit_r": 38.4,
+      "out": true
+    },
+    {
+      "id": "white",
+      "name": "WHITE NOISE",
+      "pos": [
+        3328.38,
+        691.34
+      ],
+      "hit_r": 38.4,
+      "out": true
+    },
+    {
+      "id": "trigsw_out",
+      "name": "TRIG SW OUT",
+      "pos": [
+        3482.52,
+        691.34
+      ],
+      "hit_r": 38.4,
+      "out": true
+    },
+    {
+      "id": "esp_in",
+      "name": "ESP SIGNAL IN",
+      "pos": [
+        2396.92,
+        856.02
+      ],
+      "hit_r": 38.4,
+      "out": false
+    },
+    {
+      "id": "esp_amp",
+      "name": "ESP AMP OUT",
+      "pos": [
+        2718.39,
+        856.02
+      ],
+      "hit_r": 38.4,
+      "out": true
+    },
+    {
+      "id": "esp_bpf",
+      "name": "ESP BPF OUT",
+      "pos": [
+        2970.02,
+        856.02
+      ],
+      "hit_r": 38.4,
+      "out": true
+    },
+    {
+      "id": "esp_cvout",
+      "name": "ESP F-V CV OUT",
+      "pos": [
+        3220.34,
+        856.02
+      ],
+      "hit_r": 38.4,
+      "out": true
+    },
+    {
+      "id": "esp_env",
+      "name": "ESP ENV OUT",
+      "pos": [
+        3482.52,
+        856.02
+      ],
+      "hit_r": 38.4,
+      "out": true
+    },
+    {
+      "id": "esp_trig",
+      "name": "ESP TRIG OUT",
+      "pos": [
+        3614.27,
+        856.02
+      ],
+      "hit_r": 38.4,
+      "out": true
+    }
+  ],
+  "leds": [
+    {
+      "id": "on",
+      "name": "POWER ON",
+      "pos": [
+        3266.46,
+        319.81
+      ],
+      "sprite": "led_amber",
+      "default_on": true
+    },
+    {
+      "id": "mg",
+      "name": "MG RATE",
+      "pos": [
+        1701.3,
+        616.24
+      ],
+      "sprite": "led_red",
+      "default_on": true
+    },
+    {
+      "id": "eg",
+      "name": "EG TRIG",
+      "pos": [
+        2078.1,
+        527.97
+      ],
+      "sprite": "led_red",
+      "default_on": false
+    },
+    {
+      "id": "peak",
+      "name": "ESP PEAK",
+      "pos": [
+        3345.5,
+        765.12
+      ],
+      "sprite": "led_red",
+      "default_on": false
+    },
+    {
+      "id": "esptrig",
+      "name": "ESP TRIG",
+      "pos": [
+        3614.27,
+        763.8
+      ],
+      "sprite": "led_red",
+      "default_on": false
+    }
+  ],
+  "trig_sw": {
+    "id": "trig_sw",
+    "name": "TRIG SW",
+    "pos": [
+      3614.27,
+      691.34
+    ],
+    "hit_r": 41.6
+  }
+}

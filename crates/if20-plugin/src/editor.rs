@@ -1,0 +1,1505 @@
+#![allow(dead_code, clippy::collapsible_match)]
+use std::any::Any;
+use std::num::NonZeroU32;
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::ptr::NonNull;
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use baseview::{
+    Event, EventStatus, MouseButton, MouseCursor, MouseEvent, ScrollDelta, Size, Window,
+    WindowEvent, WindowHandle, WindowHandler, WindowOpenOptions, WindowScalePolicy,
+};
+use keyboard_types::{Key, KeyState, Modifiers};
+use nih_plug::prelude::*;
+use raw_window_handle::{
+    HasRawDisplayHandle, HasRawWindowHandle, RawDisplayHandle, RawWindowHandle,
+};
+use raw_window_handle_06 as rwh6;
+
+use crate::arp::{
+    on_arp_pointer_down, on_arp_pointer_move, on_arp_pointer_up, on_arp_scroll, ArpAction,
+    ArpModel, ArpModifiers,
+};
+use crate::lfo::{
+    hit_popup, popup_hover_zone_contains, LfoHit, LfoKnobKind, LfoModTarget, LfoSettings, PopupHit,
+};
+use crate::output_panel::{ActiveDrawer, OutputUiState};
+use crate::panel::{Cable, DrawerRenderInput, FaceRect, HitTarget, LedLevels, PanelRenderer};
+use crate::params::{Ms20Params, SavedCable};
+use crate::presets::{apply_preset, FACTORY_PRESETS};
+use crate::SharedUiState;
+
+// Aspect ratio locked to the 3840-wide 3-tier Blender Cycles stack:
+// - Collapsed (PANEL tab): 3840 x (1245 + 116) = 3840 x 1361
+// - Expanded  (OUTPUT / LFO / ARP tabs): 3840 x (1245 + 116 + 900) = 3840 x 2261
+pub const ASPECT_W: f64 = 3840.0;
+pub const ASPECT_H_COLLAPSED: f64 = 1361.0;
+pub const ASPECT_H_EXPANDED: f64 = 2261.0;
+pub const DEFAULT_LOGICAL_W: u32 = 1480;
+pub const MIN_LOGICAL_W: u32 = 960;
+pub const MAX_LOGICAL_W: u32 = 2400;
+
+pub fn height_for_width(w: u32, output_open: bool) -> u32 {
+    let ah = if output_open {
+        ASPECT_H_EXPANDED
+    } else {
+        ASPECT_H_COLLAPSED
+    };
+    ((f64::from(w) * ah / ASPECT_W).round() as u32).max(1)
+}
+
+pub fn clamp_width(w: f64) -> u32 {
+    (w.round() as i64).clamp(MIN_LOGICAL_W as i64, MAX_LOGICAL_W as i64) as u32
+}
+
+pub struct Ms20Editor {
+    params: Arc<Ms20Params>,
+    ui: Arc<SharedUiState>,
+    scale_bits: Arc<std::sync::atomic::AtomicU32>,
+}
+
+impl Ms20Editor {
+    pub fn new(params: Arc<Ms20Params>, ui: Arc<SharedUiState>) -> Self {
+        Self {
+            params,
+            ui,
+            scale_bits: Arc::new(std::sync::atomic::AtomicU32::new(1.0f32.to_bits())),
+        }
+    }
+}
+
+struct Parent(ParentWindowHandle);
+
+unsafe impl HasRawWindowHandle for Parent {
+    fn raw_window_handle(&self) -> RawWindowHandle {
+        self.0.raw_window_handle()
+    }
+}
+
+struct EditorHandle(Option<WindowHandle>);
+unsafe impl Send for EditorHandle {}
+impl Drop for EditorHandle {
+    fn drop(&mut self) {
+        if let Some(mut h) = self.0.take() {
+            h.close();
+        }
+    }
+}
+
+#[derive(Clone)]
+struct SurfaceTarget {
+    display: rwh6::RawDisplayHandle,
+    window: rwh6::RawWindowHandle,
+}
+
+impl rwh6::HasDisplayHandle for SurfaceTarget {
+    fn display_handle(&self) -> Result<rwh6::DisplayHandle<'_>, rwh6::HandleError> {
+        Ok(unsafe { rwh6::DisplayHandle::borrow_raw(self.display) })
+    }
+}
+
+impl rwh6::HasWindowHandle for SurfaceTarget {
+    fn window_handle(&self) -> Result<rwh6::WindowHandle<'_>, rwh6::HandleError> {
+        Ok(unsafe { rwh6::WindowHandle::borrow_raw(self.window) })
+    }
+}
+
+fn make_target(window: &Window<'_>) -> Option<SurfaceTarget> {
+    let display = match window.raw_display_handle() {
+        RawDisplayHandle::Xlib(d) => rwh6::RawDisplayHandle::Xlib(rwh6::XlibDisplayHandle::new(
+            NonNull::new(d.display),
+            d.screen,
+        )),
+        RawDisplayHandle::Xcb(d) => rwh6::RawDisplayHandle::Xcb(rwh6::XcbDisplayHandle::new(
+            NonNull::new(d.connection),
+            d.screen,
+        )),
+        RawDisplayHandle::AppKit(_) => {
+            rwh6::RawDisplayHandle::AppKit(rwh6::AppKitDisplayHandle::new())
+        }
+        _ => return None,
+    };
+    let window = match window.raw_window_handle() {
+        RawWindowHandle::Xlib(h) => {
+            if h.window == 0 {
+                return None;
+            }
+            let mut xh = rwh6::XlibWindowHandle::new(h.window);
+            xh.visual_id = h.visual_id;
+            rwh6::RawWindowHandle::Xlib(xh)
+        }
+        RawWindowHandle::Xcb(h) => {
+            let mut xh = rwh6::XcbWindowHandle::new(NonZeroU32::new(h.window)?);
+            xh.visual_id = NonZeroU32::new(h.visual_id);
+            rwh6::RawWindowHandle::Xcb(xh)
+        }
+        RawWindowHandle::AppKit(h) => {
+            rwh6::RawWindowHandle::AppKit(rwh6::AppKitWindowHandle::new(NonNull::new(h.ns_view)?))
+        }
+        _ => return None,
+    };
+    Some(SurfaceTarget { display, window })
+}
+
+struct PanelSurface {
+    // Drop Surface BEFORE Context so X11/XCB handles remain valid during teardown.
+    inner: Option<(
+        softbuffer::Surface<SurfaceTarget, SurfaceTarget>,
+        softbuffer::Context<SurfaceTarget>,
+    )>,
+    phys: (u32, u32),
+}
+
+impl PanelSurface {
+    fn new(window: &Window<'_>, phys: (u32, u32)) -> Self {
+        let inner = match make_target(window) {
+            None => {
+                eprintln!("[if-20-test] PanelSurface::new: unsupported raw window/display handle");
+                None
+            }
+            Some(t) => catch_unwind(AssertUnwindSafe(|| {
+                let ctx = match softbuffer::Context::new(t.clone()) {
+                    Ok(c) => c,
+                    Err(e) => {
+                        eprintln!("[if-20-test] softbuffer::Context::new failed: {e}");
+                        return None;
+                    }
+                };
+                let mut surf = match softbuffer::Surface::new(&ctx, t) {
+                    Ok(s) => s,
+                    Err(e) => {
+                        eprintln!("[if-20-test] softbuffer::Surface::new failed: {e}");
+                        return None;
+                    }
+                };
+                if let (Some(w), Some(h)) = (NonZeroU32::new(phys.0), NonZeroU32::new(phys.1)) {
+                    if let Err(e) = surf.resize(w, h) {
+                        eprintln!("[if-20-test] softbuffer::Surface::resize({w}x{h}) failed: {e}");
+                    }
+                }
+                Some((surf, ctx))
+            }))
+            .ok()
+            .flatten(),
+        };
+        Self { inner, phys }
+    }
+
+    fn resize(&mut self, phys: (u32, u32)) -> bool {
+        if phys == self.phys {
+            return false;
+        }
+        if let (Some((surf, _)), Some(w), Some(h)) = (
+            &mut self.inner,
+            NonZeroU32::new(phys.0),
+            NonZeroU32::new(phys.1),
+        ) {
+            let _ = catch_unwind(AssertUnwindSafe(|| surf.resize(w, h)));
+            self.phys = phys;
+            return true;
+        }
+        false
+    }
+
+    fn present_dirty(&mut self, panel: &PanelRenderer, dirty: &[FaceRect]) {
+        if dirty.is_empty() {
+            return;
+        }
+        let Some((surf, _)) = &mut self.inner else {
+            return;
+        };
+        let (pw, ph) = self.phys;
+        let _ = catch_unwind(AssertUnwindSafe(|| {
+            if let Ok(mut buf) = surf.buffer_mut() {
+                let rects = panel.blit_dirty_to_u32(dirty, &mut buf, pw, ph);
+                if rects.is_empty() {
+                    return;
+                }
+                let damage: Vec<softbuffer::Rect> = rects
+                    .into_iter()
+                    .filter_map(|r| {
+                        Some(softbuffer::Rect {
+                            x: r[0],
+                            y: r[1],
+                            width: NonZeroU32::new(r[2])?,
+                            height: NonZeroU32::new(r[3])?,
+                        })
+                    })
+                    .collect();
+                if !damage.is_empty() {
+                    let _ = buf.present_with_damage(&damage);
+                }
+            }
+        }));
+    }
+}
+
+struct DragKnob {
+    id: String,
+    last_x: f64,
+    last_y: f64,
+    moved_px: f64,
+    accum: f32,
+    detent_steps: Option<usize>,
+    fine: bool,
+}
+
+struct DragLfoKnob {
+    lfo: usize,
+    kind: LfoKnobKind,
+    last_y: f64,
+    travel: f32,
+}
+
+struct DragLfoDepth {
+    lfo: usize,
+    target: LfoModTarget,
+    last_y: f64,
+    depth: f32,
+}
+
+struct DragResize {
+    /// Distance from mouse x/y to the window's right/bottom edge at drag start
+    offset_x: f64,
+    offset_y: f64,
+}
+
+struct Ms20Window {
+    context: Arc<dyn GuiContext>,
+    params: Arc<Ms20Params>,
+    ui: Arc<SharedUiState>,
+    panel: PanelRenderer,
+    surface: PanelSurface,
+    logical_size: (f64, f64),
+    scale: f64,
+    cursor: (f64, f64),
+    shift: bool,
+    alt: bool,
+    drag_knob: Option<DragKnob>,
+    drag_lfo_knob: Option<DragLfoKnob>,
+    drag_lfo_depth: Option<DragLfoDepth>,
+    drag_resize: Option<DragResize>,
+    arp_records_cache: arp_contour::Records,
+    arp_records_gen: u64,
+    pending_resize_w: Option<u32>,
+    last_click: Option<(Instant, String)>,
+    trig_held: bool,
+    cables_gen: u64,
+}
+
+impl Ms20Window {
+    fn new(
+        window: &mut Window<'_>,
+        context: Arc<dyn GuiContext>,
+        params: Arc<Ms20Params>,
+        ui: Arc<SharedUiState>,
+        initial_scale: f64,
+    ) -> Self {
+        let scale = initial_scale; // Updated on WindowEvent::Resized
+        let persisted_w = params.editor_width.load(Ordering::Relaxed);
+        let drawer = ActiveDrawer::from_u32(params.active_drawer.load(Ordering::Relaxed));
+        let lw = persisted_w.clamp(MIN_LOGICAL_W, MAX_LOGICAL_W);
+        ui.editor_width.store(lw, Ordering::Relaxed);
+        ui.output_panel_open.store(drawer.is_open(), Ordering::Relaxed);
+        let lh = height_for_width(lw, drawer.is_open());
+        let logical_size = (f64::from(lw), f64::from(lh));
+        let phys = (
+            (logical_size.0 * scale).round() as u32,
+            (logical_size.1 * scale).round() as u32,
+        );
+        let surface = PanelSurface::new(window, phys);
+        let mut panel = PanelRenderer::new();
+        panel.active_drawer = drawer;
+        panel.preset_idx = (params.preset_idx.load(Ordering::Relaxed) as usize)
+            .min(FACTORY_PRESETS.len().saturating_sub(1));
+        let cables_gen = params.cables.generation();
+        let arp_records_cache = params.arp_records.snapshot();
+        let arp_records_gen = params.arp_records.generation();
+        Self::load_cables_into_panel(&params, &mut panel);
+        Self {
+            context,
+            params,
+            ui,
+            panel,
+            surface,
+            logical_size,
+            scale,
+            cursor: (0.0, 0.0),
+            shift: false,
+            alt: false,
+            drag_knob: None,
+            drag_lfo_knob: None,
+            drag_lfo_depth: None,
+            drag_resize: None,
+            arp_records_cache,
+            arp_records_gen,
+            pending_resize_w: None,
+            last_click: None,
+            trig_held: false,
+            cables_gen,
+        }
+    }
+
+    fn load_cables_into_panel(params: &Ms20Params, panel: &mut PanelRenderer) {
+        let saved = params.cables.snapshot();
+        panel.cables.clear();
+        for sc in saved {
+            let a = panel.manifest.jacks.iter().position(|j| j.id == sc.from);
+            let b = panel.manifest.jacks.iter().position(|j| j.id == sc.to);
+            if let (Some(ia), Some(ib)) = (a, b) {
+                if panel.can_connect(ia, ib) {
+                    panel.cables.push(Cable {
+                        a: ia,
+                        b: ib,
+                        color_idx: sc.color_idx % panel.plug_color_count(),
+                    });
+                }
+            }
+        }
+    }
+
+    fn apply_factory_preset(&mut self, idx: usize) {
+        let n = FACTORY_PRESETS.len();
+        if n == 0 {
+            return;
+        }
+        let i = idx % n;
+        let setter = ParamSetter::new(self.context.as_ref());
+        apply_preset(&self.params, &setter, &FACTORY_PRESETS[i]);
+        Self::load_cables_into_panel(&self.params, &mut self.panel);
+        self.cables_gen = self.params.cables.generation();
+        self.params.preset_idx.store(i as u32, Ordering::Relaxed);
+        self.panel.preset_idx = i;
+        self.panel.preset_modified = false;
+        self.panel.preset_menu_open = false;
+        self.panel.preset_hover = None;
+        self.panel.lfo_popup = None;
+        self.panel.lfo_popup_hover = None;
+        self.panel.lfo_depth_drag_lfo = None;
+        self.panel.lfo_drag = None;
+        self.drag_lfo_depth = None;
+    }
+
+    fn update_lfo_popup_hover(&mut self, pt: [f32; 2]) {
+        if self.panel.preset_menu_open
+            || self.panel.lfo_drag.is_some()
+            || self.drag_knob.is_some()
+            || self.drag_lfo_knob.is_some()
+            || self.drag_resize.is_some()
+            || self.panel.pending_jack.is_some()
+        {
+            return;
+        }
+        let routing = self.params.lfo_patch.patch.routing();
+        let fw = self.panel.manifest.face.w as f32;
+        let fh = self.panel.active_h() as f32;
+
+        if let Some(cur_t) = self.panel.lfo_popup {
+            if let Some(anc) = self.panel.anchor_for_target(cur_t) {
+                let sources = routing.sources_on(cur_t);
+                if !sources.is_empty()
+                    && popup_hover_zone_contains(anc, sources.len(), fw, fh, pt[0], pt[1])
+                {
+                    self.panel.lfo_popup_hover = hit_popup(anc, &sources, fw, fh, pt[0], pt[1]);
+                    return;
+                }
+            }
+        }
+
+        if let Some(target) = self.panel.modulatable_target_at(pt[0], pt[1]) {
+            let sources = routing.sources_on(target);
+            if !sources.is_empty() {
+                self.panel.lfo_popup = Some(target);
+                self.panel.lfo_popup_hover = self
+                    .panel
+                    .anchor_for_target(target)
+                    .and_then(|anc| hit_popup(anc, &sources, fw, fh, pt[0], pt[1]));
+                return;
+            }
+        }
+        self.panel.lfo_popup = None;
+        self.panel.lfo_popup_hover = None;
+    }
+
+    fn save_panel_cables(&mut self) {
+        let saved: Vec<SavedCable> = self
+            .panel
+            .cables
+            .iter()
+            .map(|c| SavedCable {
+                from: self.panel.manifest.jacks[c.a].id.clone(),
+                to: self.panel.manifest.jacks[c.b].id.clone(),
+                color_idx: c.color_idx,
+            })
+            .collect();
+        self.params.cables.set_cables(saved);
+        self.cables_gen = self.params.cables.generation();
+    }
+
+    fn to_face_px(&self, lx: f64, ly: f64) -> [f32; 2] {
+        let fx = (lx / self.logical_size.0) as f32 * self.panel.manifest.face.w as f32;
+        let fy = (ly / self.logical_size.1) as f32 * self.panel.active_h() as f32;
+        [fx, fy]
+    }
+
+    fn apply_drawer(&mut self, window: &mut Window<'_>, new_w: u32, drawer: ActiveDrawer) {
+        let new_w = new_w.clamp(MIN_LOGICAL_W, MAX_LOGICAL_W);
+        let cur_w = self.logical_size.0.round() as u32;
+        let cur_drawer = self.panel.active_drawer;
+        let was_open = cur_drawer.is_open();
+        let now_open = drawer.is_open();
+
+        // Switching between two 3840x900 drawers at the same width requires ZERO window resize!
+        if new_w == cur_w && was_open == now_open {
+            if drawer != cur_drawer {
+                self.panel.active_drawer = drawer;
+                self.params
+                    .active_drawer
+                    .store(drawer as u32, Ordering::Relaxed);
+                self.panel.invalidate_all();
+            }
+            return;
+        }
+
+        let new_h = height_for_width(new_w, now_open);
+        let prev_w = self.ui.editor_width.swap(new_w, Ordering::Relaxed);
+        let prev_open = self.ui.output_panel_open.swap(now_open, Ordering::Relaxed);
+        let prev_drawer = self
+            .params
+            .active_drawer
+            .swap(drawer as u32, Ordering::Relaxed);
+        self.params.editor_width.store(new_w, Ordering::Relaxed);
+        self.params
+            .output_panel_open
+            .store(now_open, Ordering::Relaxed);
+        if self.context.request_resize() {
+            self.panel.active_drawer = drawer;
+            self.logical_size = (f64::from(new_w), f64::from(new_h));
+            window.resize(Size::new(self.logical_size.0, self.logical_size.1));
+            let pw = (self.logical_size.0 * self.scale).round().max(1.0) as u32;
+            let ph = (self.logical_size.1 * self.scale).round().max(1.0) as u32;
+            let _ = self.surface.resize((pw, ph));
+            self.panel.invalidate_all();
+        } else {
+            self.ui.editor_width.store(prev_w, Ordering::Relaxed);
+            self.ui.output_panel_open.store(prev_open, Ordering::Relaxed);
+            self.params.editor_width.store(prev_w, Ordering::Relaxed);
+            self.params
+                .output_panel_open
+                .store(prev_open, Ordering::Relaxed);
+            self.params
+                .active_drawer
+                .store(prev_drawer, Ordering::Relaxed);
+        }
+    }
+
+    fn apply_arp_action(&mut self, action: ArpAction) {
+        let setter = ParamSetter::new(self.context.as_ref());
+        match action {
+            ArpAction::ToggleParam(p) => {
+                let vals = self.params.arp_values();
+                let next = vals.stepped(p, 1);
+                self.params.begin_arp_gesture(&setter, p);
+                self.params.set_arp_plain(&setter, p, next);
+                self.params.end_arp_gesture(&setter, p);
+                self.panel.preset_modified = true;
+            }
+            ArpAction::SetParam { param, value } => {
+                self.params.begin_arp_gesture(&setter, param);
+                self.params.set_arp_plain(&setter, param, value);
+                self.params.end_arp_gesture(&setter, param);
+                self.panel.preset_modified = true;
+            }
+            ArpAction::StepParam { param, delta } => {
+                let vals = self.params.arp_values();
+                let next = vals.stepped(param, delta);
+                self.params.begin_arp_gesture(&setter, param);
+                self.params.set_arp_plain(&setter, param, next);
+                self.params.end_arp_gesture(&setter, param);
+                self.panel.preset_modified = true;
+            }
+            ArpAction::BeginGesture(p) => {
+                self.params.begin_arp_gesture(&setter, p);
+            }
+            ArpAction::DragParam { param, value } => {
+                self.params.set_arp_plain(&setter, param, value);
+                self.panel.preset_modified = true;
+            }
+            ArpAction::EndGesture(p) => {
+                self.params.end_arp_gesture(&setter, p);
+            }
+            ArpAction::UpdateRecords(recs) => {
+                self.arp_records_cache = recs.clone();
+                self.params.arp_records.set_records(recs);
+                self.arp_records_gen = self.params.arp_records.generation();
+                self.panel.preset_modified = true;
+            }
+            ArpAction::SetParamAndRecords {
+                param,
+                value,
+                records,
+            } => {
+                self.params.begin_arp_gesture(&setter, param);
+                self.params.set_arp_plain(&setter, param, value);
+                self.params.end_arp_gesture(&setter, param);
+                self.arp_records_cache = records.clone();
+                self.params.arp_records.set_records(records);
+                self.arp_records_gen = self.params.arp_records.generation();
+                self.panel.preset_modified = true;
+            }
+            ArpAction::Ui => {}
+        }
+    }
+
+    fn handle_output_button(&mut self, idx: usize) {
+        let id = self.panel.output.manifest.buttons[idx].id.clone();
+        let setter = ParamSetter::new(self.context.as_ref());
+        let set_p = |p_id: &str, norm: f32| {
+            self.params.begin_gesture(&setter, p_id);
+            self.params.set_normalized(&setter, p_id, norm);
+            self.params.end_gesture(&setter, p_id);
+        };
+        match id.as_str() {
+            "mode_mono" => {
+                set_p("poly", 0.0);
+                set_p("unison", 0.0);
+            }
+            "mode_poly" => {
+                set_p("unison", 0.0);
+                set_p("poly", 1.0);
+            }
+            "mode_unison" => {
+                set_p("poly", 0.0);
+                set_p("unison", 1.0);
+            }
+            "prio_low" => set_p("note_priority", 0.0),
+            "prio_last" => set_p("note_priority", 0.5),
+            "prio_high" => set_p("note_priority", 1.0),
+            "st_scatter" => set_p("doubled", 0.0),
+            "st_double" => set_p("doubled", 1.0),
+            "pl_even" => set_p("placement", 0.0),
+            "pl_center" => set_p("placement", 1.0),
+            "auto_gain" => {
+                let next = if self.params.auto_gain.value() { 0.0 } else { 1.0 };
+                set_p("auto_gain", next);
+            }
+            _ => return,
+        }
+        self.panel.preset_modified = true;
+    }
+}
+
+impl WindowHandler for Ms20Window {
+    fn on_frame(&mut self, window: &mut Window<'_>) {
+        if let Some(target_w) = self.pending_resize_w.take() {
+            let drawer = self.panel.active_drawer;
+            self.apply_drawer(window, target_w, drawer);
+        }
+
+        let pw = (self.logical_size.0 * self.scale).round().max(1.0) as u32;
+        let ph = (self.logical_size.1 * self.scale).round().max(1.0) as u32;
+        if self.surface.resize((pw, ph)) {
+            self.panel.invalidate_all();
+        }
+
+        let cur_gen = self.params.cables.generation();
+        if cur_gen != self.cables_gen {
+            Self::load_cables_into_panel(&self.params, &mut self.panel);
+            self.cables_gen = cur_gen;
+        }
+
+        let mg = f32::from_bits(self.ui.mg_led.load(Ordering::Relaxed));
+        let eg = f32::from_bits(self.ui.eg_led.load(Ordering::Relaxed));
+        let peak = f32::from_bits(self.ui.peak_led.load(Ordering::Relaxed));
+        let esptrig = f32::from_bits(self.ui.esp_trig_led.load(Ordering::Relaxed));
+        let params = &self.params;
+        let leds = LedLevels {
+            on: 0.72,
+            mg: mg.clamp(0.0, 1.0),
+            eg: eg.clamp(0.0, 1.0),
+            peak: peak.clamp(0.0, 1.0),
+            esptrig: esptrig.clamp(0.0, 1.0),
+        };
+        let mut voice_dots = [(0.0f32, 0.0f32); 20];
+        for (i, slot) in self.ui.voice_dots.iter().enumerate() {
+            let packed = slot.load(Ordering::Relaxed);
+            let pan_u = (packed >> 16) as u16;
+            let br_u = (packed & 0xffff) as u16;
+            let pan = (f32::from(pan_u) / 65535.0) * 2.0 - 1.0;
+            let br = f32::from(br_u) / 65535.0;
+            voice_dots[i] = (pan, br);
+        }
+        let cur_arp_gen = self.params.arp_records.generation();
+        if cur_arp_gen != self.arp_records_gen {
+            self.arp_records_cache = self.params.arp_records.snapshot();
+            self.arp_records_gen = cur_arp_gen;
+        }
+        let out_ui = OutputUiState {
+            auto_gain_db: f32::from_bits(self.ui.auto_gain_db.load(Ordering::Relaxed)),
+            voice_dots,
+            rev2_active: params.ftype.value(),
+        };
+        let lfo_settings = params.lfo_settings();
+        let lfo_readings = self.ui.lfo_scope.read_all();
+        let lfo_routing = params.lfo_patch.patch.routing();
+        let lfo_patch_gen = params.lfo_patch.patch.generation();
+        let arp_params = params.arp_values();
+        let arp_sequence = self.ui.arp_watch.read();
+        let drawer_in = DrawerRenderInput {
+            output: out_ui,
+            lfo_settings: &lfo_settings,
+            lfo_readings: &lfo_readings,
+            lfo_routing: &lfo_routing,
+            lfo_patch_gen,
+            arp_params: &arp_params,
+            arp_records: &self.arp_records_cache,
+            arp_records_gen: self.arp_records_gen,
+            arp_sequence,
+        };
+        let dirty = self.panel.render_dirty(
+            |id| params.normalized_by_id(id),
+            self.trig_held,
+            leds,
+            &drawer_in,
+        );
+        self.surface.present_dirty(&self.panel, &dirty);
+    }
+
+    fn on_event(&mut self, window: &mut Window<'_>, event: Event) -> EventStatus {
+        match event {
+            Event::Window(WindowEvent::Resized(info)) => {
+                self.logical_size = (info.logical_size().width, info.logical_size().height);
+                self.scale = info.scale();
+                let phys = info.physical_size();
+                let _ = self.surface.resize((phys.width, phys.height));
+                // Always invalidate on Resized (including the initial Resized after open
+                // where phys matches the constructor size) so X11/XWayland maps cleanly.
+                self.panel.invalidate_all();
+                EventStatus::Captured
+            }
+            Event::Window(WindowEvent::Damaged) => {
+                self.panel.invalidate_all();
+                EventStatus::Captured
+            }
+            Event::Keyboard(ke) => {
+                self.shift = ke.modifiers.contains(Modifiers::SHIFT);
+                self.alt = ke.modifiers.contains(Modifiers::ALT);
+                if ke.state != KeyState::Down {
+                    return EventStatus::Ignored;
+                }
+                match &ke.key {
+                    Key::Escape if self.panel.preset_menu_open => {
+                        self.panel.preset_menu_open = false;
+                        self.panel.preset_hover = None;
+                        return EventStatus::Captured;
+                    }
+                    Key::Escape if self.panel.lfo_drag.is_some() => {
+                        self.panel.lfo_drag = None;
+                        return EventStatus::Captured;
+                    }
+                    Key::Escape if self.panel.pending_jack.is_some() => {
+                        self.panel.pending_jack = None;
+                        return EventStatus::Captured;
+                    }
+                    Key::Character(s) => {
+                        if s.as_str() == "[" {
+                            let n = FACTORY_PRESETS.len();
+                            let prev = (self.panel.preset_idx + n - 1) % n;
+                            self.apply_factory_preset(prev);
+                            return EventStatus::Captured;
+                        }
+                        if s.as_str() == "]" {
+                            let next = (self.panel.preset_idx + 1) % FACTORY_PRESETS.len();
+                            self.apply_factory_preset(next);
+                            return EventStatus::Captured;
+                        }
+                        let cur_w = self.logical_size.0.round() as u32;
+                        let target = match s.as_str() {
+                            "+" | "=" => Some(cur_w.saturating_add(140)),
+                            "-" | "_" => Some(cur_w.saturating_sub(140)),
+                            "0" => Some(DEFAULT_LOGICAL_W),
+                            "1" => Some(1120),
+                            "2" => Some(DEFAULT_LOGICAL_W),
+                            "3" => Some(1920),
+                            _ => None,
+                        };
+                        if let Some(w) = target {
+                            let d = self.panel.active_drawer; self.apply_drawer(window, w, d);
+                            return EventStatus::Captured;
+                        }
+                    }
+                    _ => {}
+                }
+                EventStatus::Ignored
+            }
+            Event::Mouse(MouseEvent::CursorMoved {
+                position,
+                modifiers,
+            }) => {
+                self.cursor = (position.x, position.y);
+                self.shift = modifiers.contains(Modifiers::SHIFT);
+                if let Some(grip) = &self.drag_resize {
+                    // Use both horizontal and vertical motion so dragging diagonally feels locked 1:1
+                    let w_from_x = position.x + grip.offset_x;
+                    let w_from_y = (position.y + grip.offset_y) * (ASPECT_W / (if self.panel.active_drawer.is_open() { ASPECT_H_EXPANDED } else { ASPECT_H_COLLAPSED }));
+                    let target_w = clamp_width(w_from_x.max(w_from_y));
+                    self.pending_resize_w = Some(target_w);
+                    window.set_mouse_cursor(MouseCursor::NwseResize);
+                    return EventStatus::Captured;
+                }
+                if let Some(drag) = self.drag_knob.as_mut() {
+                    let dx = (position.x - drag.last_x) as f32;
+                    let dy = (drag.last_y - position.y) as f32;
+                    drag.moved_px += (position.x - drag.last_x).hypot(position.y - drag.last_y);
+                    drag.last_x = position.x;
+                    drag.last_y = position.y;
+                    let delta = if drag.detent_steps.is_some() {
+                        // Detented 4-way selector: respond naturally to BOTH vertical and horizontal drag
+                        (dy + dx) * 0.0085
+                    } else if self.shift || drag.fine {
+                        dy * 0.0008
+                    } else {
+                        dy * 0.0042
+                    };
+                    drag.accum = (drag.accum + delta).clamp(0.0, 1.0);
+                    let setter = ParamSetter::new(self.context.as_ref());
+                    self.params.set_normalized(&setter, &drag.id, drag.accum);
+                    self.panel.preset_modified = true;
+                    return EventStatus::Captured;
+                }
+                if let Some(ref mut drag) = self.drag_lfo_depth {
+                    let dy = drag.last_y - position.y;
+                    drag.last_y = position.y;
+                    let sens = if self.shift { 0.0014 } else { 0.0065 };
+                    drag.depth = (drag.depth + dy as f32 * sens).clamp(-1.0, 1.0);
+                    self.params
+                        .lfo_patch
+                        .patch
+                        .set_depth(drag.lfo, drag.target, drag.depth);
+                    self.panel.lfo_popup = Some(drag.target);
+                    self.panel.lfo_depth_drag_lfo = Some(drag.lfo);
+                    self.panel.preset_modified = true;
+                    return EventStatus::Captured;
+                }
+                if let Some(ref mut drag) = self.drag_lfo_knob {
+                    let dy = drag.last_y - position.y;
+                    drag.last_y = position.y;
+                    let sens = if self.shift { 0.0012 } else { 0.0045 };
+                    drag.travel = (drag.travel + dy as f32 * sens).clamp(0.0, 1.0);
+                    let mut st = self.params.lfo_slot(drag.lfo).to_settings();
+                    st.set_knob(drag.kind, drag.travel);
+                    let setter = ParamSetter::new(self.context.as_ref());
+                    self.params.lfo_slot(drag.lfo).apply_settings(&setter, &st);
+                    self.panel.preset_modified = true;
+                    return EventStatus::Captured;
+                }
+                if let Some((lfo_idx, _)) = self.panel.lfo_drag {
+                    self.panel.lfo_drag = Some((lfo_idx, self.to_face_px(position.x, position.y)));
+                    return EventStatus::Captured;
+                }
+                if let Some((from, _)) = self.panel.pending_jack {
+                    self.panel.pending_jack = Some((from, self.to_face_px(position.x, position.y)));
+                    return EventStatus::Captured;
+                }
+                let pt = self.to_face_px(position.x, position.y);
+                if self.panel.active_drawer == ActiveDrawer::Arp
+                    && (self.panel.arp_ui.dragging() || pt[1] >= self.panel.output_y as f32)
+                {
+                    let arp_params = self.params.arp_values();
+                    let seq = self.ui.arp_watch.read();
+                    let model = ArpModel {
+                        params: &arp_params,
+                        records: &self.arp_records_cache,
+                        sequence: seq,
+                    };
+                    let mods = ArpModifiers {
+                        shift: self.shift,
+                        alt: self.alt,
+                        right: false,
+                    };
+                    if let Some(act) = on_arp_pointer_move(
+                        &mut self.panel.arp_ui,
+                        &self.panel.arp,
+                        &model,
+                        pt[0],
+                        pt[1],
+                        mods,
+                    ) {
+                        self.apply_arp_action(act);
+                    }
+                    if self.panel.arp_ui.dragging() {
+                        return EventStatus::Captured;
+                    }
+                }
+                let hit = self.panel.hit_test(pt[0], pt[1]);
+                self.panel.preset_hover = match hit {
+                    Some(
+                        t @ (HitTarget::PresetPrev
+                        | HitTarget::PresetToggle
+                        | HitTarget::PresetNext
+                        | HitTarget::PresetItem(_)
+                        | HitTarget::PresetClearCables
+                        | HitTarget::TabPanel
+                        | HitTarget::TabOutput
+                        | HitTarget::TabLfo
+                        | HitTarget::TabArp),
+                    ) => Some(t),
+                    _ => None,
+                };
+                self.update_lfo_popup_hover(pt);
+                let cursor = if matches!(
+                    self.panel.lfo_popup_hover,
+                    Some(PopupHit::Dial(_) | PopupHit::Remove(_))
+                ) {
+                    MouseCursor::Hand
+                } else {
+                    match hit {
+                        Some(HitTarget::ResizeGrip) => MouseCursor::NwseResize,
+                        Some(_) => MouseCursor::Hand,
+                        None => MouseCursor::Default,
+                    }
+                };
+                window.set_mouse_cursor(cursor);
+                EventStatus::Captured
+            }
+            Event::Mouse(MouseEvent::ButtonPressed {
+                button: MouseButton::Left,
+                modifiers,
+            }) => {
+                self.shift = modifiers.contains(Modifiers::SHIFT);
+                let pt = self.to_face_px(self.cursor.0, self.cursor.1);
+                if !self.panel.preset_menu_open {
+                    if let Some(target) = self.panel.lfo_popup {
+                        let routing = self.params.lfo_patch.patch.routing();
+                        let sources = routing.sources_on(target);
+                        if let Some(anc) = self.panel.anchor_for_target(target) {
+                            let fw = self.panel.manifest.face.w as f32;
+                            let fh = self.panel.active_h() as f32;
+                            if let Some(phit) = hit_popup(anc, &sources, fw, fh, pt[0], pt[1]) {
+                                match phit {
+                                    PopupHit::Remove(lfo_idx) => {
+                                        self.params.lfo_patch.patch.remove(lfo_idx, target);
+                                        self.panel.preset_modified = true;
+                                        if self
+                                            .params
+                                            .lfo_patch
+                                            .patch
+                                            .routing()
+                                            .sources_on(target)
+                                            .is_empty()
+                                        {
+                                            self.panel.lfo_popup = None;
+                                            self.panel.lfo_popup_hover = None;
+                                        }
+                                    }
+                                    PopupHit::Dial(lfo_idx) => {
+                                        let key = format!("lfo_depth_{lfo_idx}_{target:?}");
+                                        let now = Instant::now();
+                                        if let Some((prev_t, ref prev_id)) = self.last_click {
+                                            if prev_id == &key
+                                                && now.duration_since(prev_t)
+                                                    < Duration::from_millis(380)
+                                            {
+                                                self.params.lfo_patch.patch.remove(lfo_idx, target);
+                                                self.panel.preset_modified = true;
+                                                self.last_click = None;
+                                                if self
+                                                    .params
+                                                    .lfo_patch
+                                                    .patch
+                                                    .routing()
+                                                    .sources_on(target)
+                                                    .is_empty()
+                                                {
+                                                    self.panel.lfo_popup = None;
+                                                    self.panel.lfo_popup_hover = None;
+                                                }
+                                                return EventStatus::Captured;
+                                            }
+                                        }
+                                        self.last_click = Some((now, key));
+                                        let depth = self
+                                            .params
+                                            .lfo_patch
+                                            .patch
+                                            .depth(lfo_idx, target)
+                                            .unwrap_or_else(|| target.default_depth());
+                                        self.drag_lfo_depth = Some(DragLfoDepth {
+                                            lfo: lfo_idx,
+                                            target,
+                                            last_y: self.cursor.1,
+                                            depth,
+                                        });
+                                        self.panel.lfo_depth_drag_lfo = Some(lfo_idx);
+                                    }
+                                    PopupHit::Background => {}
+                                }
+                                return EventStatus::Captured;
+                            }
+                        }
+                    }
+                    if modifiers.contains(Modifiers::ALT) {
+                        if let Some(target) = self.panel.modulatable_target_at(pt[0], pt[1]) {
+                            let sources = self.params.lfo_patch.patch.routing().sources_on(target);
+                            if let Some(&(lfo_idx, depth)) = sources.first() {
+                                self.panel.lfo_popup = Some(target);
+                                self.panel.lfo_depth_drag_lfo = Some(lfo_idx);
+                                self.drag_lfo_depth = Some(DragLfoDepth {
+                                    lfo: lfo_idx,
+                                    target,
+                                    last_y: self.cursor.1,
+                                    depth,
+                                });
+                                return EventStatus::Captured;
+                            }
+                        }
+                    }
+                }
+                let hit = self.panel.hit_test(pt[0], pt[1]);
+                if self.panel.preset_menu_open
+                    && !matches!(
+                        hit,
+                        Some(
+                            HitTarget::PresetPrev
+                                | HitTarget::PresetToggle
+                                | HitTarget::PresetNext
+                                | HitTarget::PresetItem(_)
+                                | HitTarget::PresetClearCables
+                                | HitTarget::TabPanel
+                                | HitTarget::TabOutput
+                                | HitTarget::TabLfo
+                                | HitTarget::TabArp
+                        )
+                    )
+                {
+                    self.panel.preset_menu_open = false;
+                    self.panel.preset_hover = None;
+                    return EventStatus::Captured;
+                }
+                match hit {
+                    Some(HitTarget::PresetPrev) => {
+                        let n = FACTORY_PRESETS.len();
+                        let prev = (self.panel.preset_idx + n - 1) % n;
+                        self.apply_factory_preset(prev);
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::PresetNext) => {
+                        let next = (self.panel.preset_idx + 1) % FACTORY_PRESETS.len();
+                        self.apply_factory_preset(next);
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::PresetToggle) => {
+                        self.panel.preset_menu_open = !self.panel.preset_menu_open;
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::PresetItem(idx)) => {
+                        self.apply_factory_preset(idx);
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::PresetClearCables) => {
+                        self.panel.cables.clear();
+                        self.panel.pending_jack = None;
+                        self.params.lfo_patch.patch.clear_patch_jacks();
+                        if self.panel.lfo_popup.is_some_and(|t| t.is_patch_jack()) {
+                            self.panel.lfo_popup = None;
+                            self.panel.lfo_popup_hover = None;
+                        }
+                        self.save_panel_cables();
+                        self.panel.preset_modified = true;
+                        self.panel.preset_menu_open = false;
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::TabPanel) => {
+                        let cur_w = self.logical_size.0.round() as u32;
+                        self.panel.preset_menu_open = false;
+                        self.apply_drawer(window, cur_w, ActiveDrawer::Panel);
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::TabOutput) => {
+                        let cur_w = self.logical_size.0.round() as u32;
+                        self.panel.preset_menu_open = false;
+                        self.apply_drawer(window, cur_w, ActiveDrawer::Output);
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::TabLfo) => {
+                        let cur_w = self.logical_size.0.round() as u32;
+                        self.panel.preset_menu_open = false;
+                        self.apply_drawer(window, cur_w, ActiveDrawer::Lfo);
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::TabArp) => {
+                        let cur_w = self.logical_size.0.round() as u32;
+                        self.panel.preset_menu_open = false;
+                        self.apply_drawer(window, cur_w, ActiveDrawer::Arp);
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::OutputButton(idx)) => {
+                        self.handle_output_button(idx);
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::Lfo(lfo_hit)) => {
+                        match lfo_hit {
+                            LfoHit::Button { lfo, kind } => {
+                                let mut st = self.params.lfo_slot(lfo).to_settings();
+                                st.press(kind);
+                                let setter = ParamSetter::new(self.context.as_ref());
+                                self.params.lfo_slot(lfo).apply_settings(&setter, &st);
+                                self.panel.preset_modified = true;
+                            }
+                            LfoHit::Knob { lfo, kind } => {
+                                let key = format!("lfo{lfo}_{kind:?}");
+                                let now = Instant::now();
+                                if let Some((prev_t, ref prev_id)) = self.last_click {
+                                    if prev_id == &key
+                                        && now.duration_since(prev_t) < Duration::from_millis(380)
+                                    {
+                                        let def_t = LfoSettings::default().knob_travel(kind);
+                                        let mut st = self.params.lfo_slot(lfo).to_settings();
+                                        st.set_knob(kind, def_t);
+                                        let setter = ParamSetter::new(self.context.as_ref());
+                                        self.params.lfo_slot(lfo).apply_settings(&setter, &st);
+                                        self.last_click = None;
+                                        return EventStatus::Captured;
+                                    }
+                                }
+                                self.last_click = Some((now, key));
+                                let st = self.params.lfo_slot(lfo).to_settings();
+                                self.drag_lfo_knob = Some(DragLfoKnob {
+                                    lfo,
+                                    kind,
+                                    last_y: self.cursor.1,
+                                    travel: st.knob_travel(kind),
+                                });
+                            }
+                            LfoHit::Jack(lfo) => {
+                                self.panel.lfo_popup = None;
+                                self.panel.lfo_popup_hover = None;
+                                self.panel.lfo_drag = Some((lfo, pt));
+                            }
+                            LfoHit::Modulates(lfo) => {
+                                if modifiers.contains(Modifiers::ALT) || modifiers.contains(Modifiers::SHIFT) {
+                                    self.params.lfo_patch.patch.clear_lfo(lfo);
+                                    self.panel.lfo_popup = None;
+                                    self.panel.lfo_popup_hover = None;
+                                    self.panel.preset_modified = true;
+                                } else if let Some(first) = self
+                                    .params
+                                    .lfo_patch
+                                    .patch
+                                    .assignments(lfo)
+                                    .into_iter()
+                                    .flatten()
+                                    .next()
+                                {
+                                    self.panel.lfo_popup = Some(first.target);
+                                }
+                            }
+                            LfoHit::Screen(_) => {}
+                        }
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::ArpArea) => {
+                        let arp_params = self.params.arp_values();
+                        let seq = self.ui.arp_watch.read();
+                        let model = ArpModel {
+                            params: &arp_params,
+                            records: &self.arp_records_cache,
+                            sequence: seq,
+                        };
+                        let mods = ArpModifiers {
+                            shift: modifiers.contains(Modifiers::SHIFT),
+                            alt: modifiers.contains(Modifiers::ALT),
+                            right: false,
+                        };
+                        if let Some(act) = on_arp_pointer_down(
+                            &mut self.panel.arp_ui,
+                            &self.panel.arp,
+                            &model,
+                            pt[0],
+                            pt[1],
+                            mods,
+                        ) {
+                            self.apply_arp_action(act);
+                        }
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::ResizeGrip) => {
+                        self.drag_resize = Some(DragResize {
+                            offset_x: self.logical_size.0 - self.cursor.0,
+                            offset_y: self.logical_size.1 - self.cursor.1,
+                        });
+                        window.set_mouse_cursor(MouseCursor::NwseResize);
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::Knob(idx)) => {
+                        let id = self.panel.manifest.knobs[idx].id.clone();
+                        let now = Instant::now();
+                        if let Some((prev_t, ref prev_id)) = self.last_click {
+                            if prev_id == &id
+                                && now.duration_since(prev_t) < Duration::from_millis(380)
+                            {
+                                let setter = ParamSetter::new(self.context.as_ref());
+                                self.params.begin_gesture(&setter, &id);
+                                let def = self.params.default_normalized_by_id(&id);
+                                self.params.set_normalized(&setter, &id, def);
+                                self.params.end_gesture(&setter, &id);
+                                self.last_click = None;
+                                return EventStatus::Captured;
+                            }
+                        }
+                        self.last_click = Some((now, id.clone()));
+                        let cur = self.params.normalized_by_id(&id);
+                        let detent_steps =
+                            self.panel.manifest.knobs[idx].det.as_ref().map(|d| d.len());
+                        let setter = ParamSetter::new(self.context.as_ref());
+                        self.params.begin_gesture(&setter, &id);
+                        self.drag_knob = Some(DragKnob {
+                            id,
+                            last_x: self.cursor.0,
+                            last_y: self.cursor.1,
+                            moved_px: 0.0,
+                            accum: cur,
+                            detent_steps,
+                            fine: self.shift,
+                        });
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::Switch(idx)) => {
+                        let id = self.panel.manifest.switches[idx].id.clone();
+                        let next = if self.params.normalized_by_id(&id) >= 0.5 {
+                            0.0
+                        } else {
+                            1.0
+                        };
+                        let setter = ParamSetter::new(self.context.as_ref());
+                        self.params.begin_gesture(&setter, &id);
+                        self.params.set_normalized(&setter, &id, next);
+                        self.panel.preset_modified = true;
+                        self.params.end_gesture(&setter, &id);
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::Trig) => {
+                        self.trig_held = true;
+                        self.ui.trig_button.store(true, Ordering::Relaxed);
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::Jack(idx)) => {
+                        if let Some((from, _)) = self.panel.pending_jack {
+                            if from != idx && self.panel.toggle_or_connect_jack(from, idx) {
+                                self.save_panel_cables();
+                            }
+                            self.panel.pending_jack = None;
+                        } else if self.panel.unplug_jack(idx) {
+                            self.save_panel_cables();
+                        } else {
+                            self.panel.pending_jack = Some((idx, pt));
+                        }
+                        EventStatus::Captured
+                    }
+                    None => {
+                        if self.panel.pending_jack.is_some() {
+                            self.panel.pending_jack = None;
+                            return EventStatus::Captured;
+                        }
+                        EventStatus::Ignored
+                    }
+                }
+            }
+            Event::Mouse(MouseEvent::ButtonPressed {
+                button: MouseButton::Right,
+                modifiers,
+            }) => {
+                let pt = self.to_face_px(self.cursor.0, self.cursor.1);
+                if self.panel.active_drawer == ActiveDrawer::Arp && pt[1] >= self.panel.output_y as f32 {
+                    let arp_params = self.params.arp_values();
+                    let seq = self.ui.arp_watch.read();
+                    let model = ArpModel {
+                        params: &arp_params,
+                        records: &self.arp_records_cache,
+                        sequence: seq,
+                    };
+                    let mods = ArpModifiers {
+                        shift: modifiers.contains(Modifiers::SHIFT),
+                        alt: modifiers.contains(Modifiers::ALT),
+                        right: true,
+                    };
+                    if let Some(act) = on_arp_pointer_down(
+                        &mut self.panel.arp_ui,
+                        &self.panel.arp,
+                        &model,
+                        pt[0],
+                        pt[1],
+                        mods,
+                    ) {
+                        self.apply_arp_action(act);
+                    }
+                    return EventStatus::Captured;
+                }
+                if let Some(target) = self.panel.lfo_popup {
+                    let routing = self.params.lfo_patch.patch.routing();
+                    let sources = routing.sources_on(target);
+                    if let Some(anc) = self.panel.anchor_for_target(target) {
+                        let fw = self.panel.manifest.face.w as f32;
+                        let fh = self.panel.active_h() as f32;
+                        if let Some(PopupHit::Dial(lfo_idx) | PopupHit::Remove(lfo_idx)) =
+                            hit_popup(anc, &sources, fw, fh, pt[0], pt[1])
+                        {
+                            self.params.lfo_patch.patch.remove(lfo_idx, target);
+                            self.panel.preset_modified = true;
+                            if self
+                                .params
+                                .lfo_patch
+                                .patch
+                                .routing()
+                                .sources_on(target)
+                                .is_empty()
+                            {
+                                self.panel.lfo_popup = None;
+                                self.panel.lfo_popup_hover = None;
+                            }
+                            return EventStatus::Captured;
+                        }
+                    }
+                }
+                if let Some(HitTarget::Lfo(LfoHit::Modulates(lfo_idx))) = self.panel.hit_test(pt[0], pt[1]) {
+                    self.params.lfo_patch.patch.clear_lfo(lfo_idx);
+                    self.panel.lfo_popup = None;
+                    self.panel.lfo_popup_hover = None;
+                    self.panel.preset_modified = true;
+                    return EventStatus::Captured;
+                }
+                if let Some(target) = self.panel.modulatable_target_at(pt[0], pt[1]) {
+                    let patch = &self.params.lfo_patch.patch;
+                    let mut removed = false;
+                    for k in 0..crate::lfo::LFOS {
+                        if patch.remove(k, target) {
+                            removed = true;
+                        }
+                    }
+                    if removed {
+                        if self.panel.lfo_popup == Some(target) {
+                            self.panel.lfo_popup = None;
+                            self.panel.lfo_popup_hover = None;
+                        }
+                        self.panel.preset_modified = true;
+                        return EventStatus::Captured;
+                    }
+                }
+                if self.panel.pending_jack.is_some() {
+                    self.panel.pending_jack = None;
+                    return EventStatus::Captured;
+                }
+                let pt = self.to_face_px(self.cursor.0, self.cursor.1);
+                if let Some(HitTarget::Jack(idx)) = self.panel.hit_test(pt[0], pt[1]) {
+                    if self.panel.unplug_jack(idx) {
+                        self.save_panel_cables();
+                        return EventStatus::Captured;
+                    }
+                }
+                EventStatus::Ignored
+            }
+            Event::Mouse(MouseEvent::ButtonReleased {
+                button: MouseButton::Left,
+                ..
+            }) => {
+                if self.drag_resize.take().is_some() {
+                    window.set_mouse_cursor(MouseCursor::Default);
+                }
+                if self.drag_lfo_depth.take().is_some() {
+                    self.panel.lfo_depth_drag_lfo = None;
+                    return EventStatus::Captured;
+                }
+                if self.drag_lfo_knob.take().is_some() {
+                    return EventStatus::Captured;
+                }
+                if let Some((lfo_idx, _)) = self.panel.lfo_drag.take() {
+                    let pt = self.to_face_px(self.cursor.0, self.cursor.1);
+                    if let Some(target) = self.panel.modulatable_target_at(pt[0], pt[1]) {
+                        let patch = &self.params.lfo_patch.patch;
+                        if patch.depth(lfo_idx, target).is_none() {
+                            let _ = patch.assign(lfo_idx, target, target.default_depth());
+                            self.panel.preset_modified = true;
+                        }
+                        self.panel.lfo_popup = Some(target);
+                        self.panel.lfo_popup_hover = None;
+                    }
+                    return EventStatus::Captured;
+                }
+                if let Some(act) = on_arp_pointer_up(&mut self.panel.arp_ui) {
+                    self.apply_arp_action(act);
+                }
+                if let Some(drag) = self.drag_knob.take() {
+                    let setter = ParamSetter::new(self.context.as_ref());
+                    // A clean click (no drag) on a 4-way rotary selector advances to the next detent
+                    if let Some(steps) = drag.detent_steps {
+                        if drag.moved_px < 4.0 && steps > 1 {
+                            let cur_idx = (drag.accum * (steps - 1) as f32).round() as usize;
+                            let next_idx = (cur_idx + 1) % steps;
+                            let next_norm = next_idx as f32 / (steps - 1) as f32;
+                            self.params.set_normalized(&setter, &drag.id, next_norm);
+                        }
+                    }
+                    self.params.end_gesture(&setter, &drag.id);
+                }
+                if self.trig_held {
+                    self.trig_held = false;
+                    self.ui.trig_button.store(false, Ordering::Relaxed);
+                }
+                if let Some((from, _)) = self.panel.pending_jack {
+                    let pt = self.to_face_px(self.cursor.0, self.cursor.1);
+                    let origin = self.panel.manifest.jacks[from].pos;
+                    let moved = (pt[0] - origin[0]).hypot(pt[1] - origin[1]);
+                    let drag_thresh = 18.0 * (self.panel.manifest.face.w as f32 / 2400.0);
+                    if moved > drag_thresh {
+                        if let Some(HitTarget::Jack(to)) = self.panel.hit_test(pt[0], pt[1]) {
+                            if self.panel.toggle_or_connect_jack(from, to) {
+                                self.save_panel_cables();
+                            }
+                        }
+                        self.panel.pending_jack = None;
+                    }
+                }
+                EventStatus::Captured
+            }
+            Event::Mouse(MouseEvent::WheelScrolled { delta, modifiers }) => {
+                let pt = self.to_face_px(self.cursor.0, self.cursor.1);
+                if let Some(target) = self.panel.lfo_popup {
+                    let routing = self.params.lfo_patch.patch.routing();
+                    let sources = routing.sources_on(target);
+                    if let Some(anc) = self.panel.anchor_for_target(target) {
+                        let fw = self.panel.manifest.face.w as f32;
+                        let fh = self.panel.active_h() as f32;
+                        if let Some(PopupHit::Dial(lfo_idx)) =
+                            hit_popup(anc, &sources, fw, fh, pt[0], pt[1])
+                        {
+                            let notches = match delta {
+                                ScrollDelta::Lines { y, .. } => y,
+                                ScrollDelta::Pixels { y, .. } => y / 24.0,
+                            };
+                            let step = if modifiers.contains(Modifiers::SHIFT) {
+                                0.01
+                            } else {
+                                0.05
+                            };
+                            if let Some(cur) = self.params.lfo_patch.patch.depth(lfo_idx, target) {
+                                let next = (cur + notches * step).clamp(-1.0, 1.0);
+                                self.params.lfo_patch.patch.set_depth(lfo_idx, target, next);
+                                self.panel.preset_modified = true;
+                            }
+                            return EventStatus::Captured;
+                        }
+                    }
+                }
+                if self.panel.active_drawer == ActiveDrawer::Arp && pt[1] >= self.panel.output_y as f32 {
+                    let notches = match delta {
+                        ScrollDelta::Lines { y, .. } => y,
+                        ScrollDelta::Pixels { y, .. } => y / 24.0,
+                    };
+                    let arp_params = self.params.arp_values();
+                    let seq = self.ui.arp_watch.read();
+                    let model = ArpModel {
+                        params: &arp_params,
+                        records: &self.arp_records_cache,
+                        sequence: seq,
+                    };
+                    if let Some(act) = on_arp_scroll(
+                        &self.panel.arp_ui,
+                        &self.panel.arp,
+                        &model,
+                        pt[0],
+                        pt[1],
+                        notches,
+                    ) {
+                        self.apply_arp_action(act);
+                        return EventStatus::Captured;
+                    }
+                }
+                if let Some(HitTarget::Knob(idx)) = self.panel.hit_test(pt[0], pt[1]) {
+                    let k = &self.panel.manifest.knobs[idx];
+                    let id = k.id.clone();
+                    let cur = self.params.normalized_by_id(&id);
+                    let next = if let Some(det) = &k.det {
+                        let raw_y = match delta {
+                            ScrollDelta::Lines { y, .. } => y,
+                            ScrollDelta::Pixels { y, .. } => y,
+                        };
+                        if raw_y.abs() < 0.01 {
+                            return EventStatus::Captured;
+                        }
+                        let step = 1.0 / (det.len().saturating_sub(1).max(1) as f32);
+                        (cur + raw_y.signum() * step).clamp(0.0, 1.0)
+                    } else {
+                        let step = match delta {
+                            ScrollDelta::Lines { y, .. } => y * 0.04,
+                            ScrollDelta::Pixels { y, .. } => y * 0.002,
+                        } * if modifiers.contains(Modifiers::SHIFT) {
+                            0.25
+                        } else {
+                            1.0
+                        };
+                        (cur + step).clamp(0.0, 1.0)
+                    };
+                    let setter = ParamSetter::new(self.context.as_ref());
+                    self.params.begin_gesture(&setter, &id);
+                    self.params.set_normalized(&setter, &id, next);
+                    self.params.end_gesture(&setter, &id);
+                    return EventStatus::Captured;
+                }
+                EventStatus::Ignored
+            }
+            _ => EventStatus::Ignored,
+        }
+    }
+}
+
+impl Editor for Ms20Editor {
+    fn spawn(
+        &self,
+        parent: ParentWindowHandle,
+        context: Arc<dyn GuiContext>,
+    ) -> Box<dyn Any + Send> {
+        let parent = Parent(parent);
+        let params = Arc::clone(&self.params);
+        let ui = Arc::clone(&self.ui);
+        let scale =
+            f64::from(f32::from_bits(self.scale_bits.load(Ordering::Relaxed)).clamp(0.5, 4.0));
+        let (lw, lh) = self.size();
+        let handle = Window::open_parented(
+            &parent,
+            WindowOpenOptions {
+                title: String::from("IF-20"),
+                size: Size::new(f64::from(lw), f64::from(lh)),
+                scale: WindowScalePolicy::ScaleFactor(scale),
+            },
+            move |window: &mut Window<'_>| Ms20Window::new(window, context, params, ui, scale),
+        );
+        Box::new(EditorHandle(Some(handle)))
+    }
+
+    fn size(&self) -> (u32, u32) {
+        let w = self
+            .params
+            .editor_width
+            .load(Ordering::Relaxed)
+            .clamp(MIN_LOGICAL_W, MAX_LOGICAL_W);
+        let open = ActiveDrawer::from_u32(self.params.active_drawer.load(Ordering::Relaxed)).is_open();
+        self.ui.editor_width.store(w, Ordering::Relaxed);
+        self.ui.output_panel_open.store(open, Ordering::Relaxed);
+        (w, height_for_width(w, open))
+    }
+
+    fn set_scale_factor(&self, factor: f32) -> bool {
+        if factor.is_finite() && (0.5..=4.0).contains(&factor) {
+            self.scale_bits.store(factor.to_bits(), Ordering::Relaxed);
+            true
+        } else {
+            false
+        }
+    }
+
+    fn param_value_changed(&self, _id: &str, _normalized_value: f32) {}
+    fn param_modulation_changed(&self, _id: &str, _modulation_offset: f32) {}
+    fn param_values_changed(&self) {}
+}

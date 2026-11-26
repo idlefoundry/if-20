@@ -1,0 +1,417 @@
+{
+  "face": {
+    "w": 3840,
+    "h": 900
+  },
+  "border": [
+    94,
+    28,
+    3743,
+    872
+  ],
+  "separators": [
+    505,
+    1250,
+    2135,
+    2477,
+    2925
+  ],
+  "title": {
+    "text": "ARPEGGIATOR",
+    "pos": [
+      330.0,
+      72.0
+    ]
+  },
+  "button_scale": 1.15,
+  "buttons": [
+    {
+      "id": "on",
+      "label": "ON",
+      "pos": [
+        330.0,
+        142.0
+      ],
+      "w": 167.9,
+      "h": 66.7,
+      "small": false
+    },
+    {
+      "id": "layer_pitch",
+      "label": "PITCH",
+      "pos": [
+        610.0,
+        142.0
+      ],
+      "w": 167.9,
+      "h": 66.7,
+      "small": false
+    },
+    {
+      "id": "layer_velocity",
+      "label": "VELOCITY",
+      "pos": [
+        788.0,
+        142.0
+      ],
+      "w": 167.9,
+      "h": 66.7,
+      "small": false
+    },
+    {
+      "id": "draw",
+      "label": "DRAW",
+      "pos": [
+        968.0,
+        142.0
+      ],
+      "w": 96.6,
+      "h": 59.8,
+      "small": true
+    },
+    {
+      "id": "invert",
+      "label": "INV",
+      "pos": [
+        1072.0,
+        142.0
+      ],
+      "w": 96.6,
+      "h": 59.8,
+      "small": true
+    },
+    {
+      "id": "reverse",
+      "label": "REV",
+      "pos": [
+        1176.0,
+        142.0
+      ],
+      "w": 96.6,
+      "h": 59.8,
+      "small": true
+    },
+    {
+      "id": "auto",
+      "label": "AUTO",
+      "pos": [
+        2060.0,
+        142.0
+      ],
+      "w": 96.6,
+      "h": 59.8,
+      "small": true
+    },
+    {
+      "id": "skip",
+      "label": "SKIP",
+      "pos": [
+        2549.0,
+        142.0
+      ],
+      "w": 96.6,
+      "h": 59.8,
+      "small": true
+    },
+    {
+      "id": "wait",
+      "label": "WAIT",
+      "pos": [
+        2653.0,
+        142.0
+      ],
+      "w": 96.6,
+      "h": 59.8,
+      "small": true
+    },
+    {
+      "id": "hold",
+      "label": "HOLD",
+      "pos": [
+        2820.0,
+        142.0
+      ],
+      "w": 167.9,
+      "h": 66.7,
+      "small": false
+    }
+  ],
+  "button_groups": [
+    [
+      "on"
+    ],
+    [
+      "layer_pitch",
+      "layer_velocity"
+    ],
+    [
+      "draw",
+      "invert",
+      "reverse"
+    ],
+    [
+      "auto"
+    ],
+    [
+      "skip",
+      "wait"
+    ],
+    [
+      "hold"
+    ]
+  ],
+  "wells": [
+    {
+      "id": "shape",
+      "label": "SHAPE",
+      "rect": [
+        1270.0,
+        106.0,
+        1510.0,
+        178.0
+      ],
+      "kind": "select",
+      "unit": ""
+    },
+    {
+      "id": "octaves",
+      "label": "OCTAVES",
+      "rect": [
+        1532.0,
+        106.0,
+        1642.0,
+        178.0
+      ],
+      "kind": "select",
+      "unit": ""
+    },
+    {
+      "id": "rate",
+      "label": "RATE",
+      "rect": [
+        1664.0,
+        106.0,
+        1844.0,
+        178.0
+      ],
+      "kind": "select",
+      "unit": ""
+    },
+    {
+      "id": "steps",
+      "label": "STEPS",
+      "rect": [
+        1866.0,
+        106.0,
+        1986.0,
+        178.0
+      ],
+      "kind": "select",
+      "unit": ""
+    },
+    {
+      "id": "gate",
+      "label": "GATE",
+      "rect": [
+        2155.0,
+        106.0,
+        2295.0,
+        178.0
+      ],
+      "kind": "drag",
+      "unit": "%"
+    },
+    {
+      "id": "swing",
+      "label": "SWING",
+      "rect": [
+        2317.0,
+        106.0,
+        2457.0,
+        178.0
+      ],
+      "kind": "drag",
+      "unit": "%"
+    },
+    {
+      "id": "pattern",
+      "label": "PATTERN",
+      "rect": [
+        2945.0,
+        106.0,
+        3185.0,
+        178.0
+      ],
+      "kind": "select",
+      "unit": ""
+    },
+    {
+      "id": "loop",
+      "label": "LOOP",
+      "rect": [
+        3207.0,
+        106.0,
+        3676.0,
+        178.0
+      ],
+      "kind": "readout",
+      "unit": ""
+    }
+  ],
+  "group_labels": [
+    [
+      "EDIT",
+      699.0
+    ],
+    [
+      "CONTOUR",
+      1072.0
+    ],
+    [
+      "RESTS & TIES",
+      2601.0
+    ],
+    [
+      "LATCH",
+      2820.0
+    ]
+  ],
+  "display": [
+    132,
+    204,
+    3706,
+    744
+  ],
+  "plot": [
+    212,
+    232,
+    3628,
+    728
+  ],
+  "legend_y": 218,
+  "steps": [
+    204,
+    766,
+    3636,
+    848
+  ],
+  "screws": [
+    [
+      136.0,
+      54.0
+    ],
+    [
+      3702.0,
+      54.0
+    ],
+    [
+      136.0,
+      846.0
+    ],
+    [
+      3702.0,
+      846.0
+    ]
+  ],
+  "button_group_rects": [
+    {
+      "ids": [
+        "on"
+      ],
+      "rect": [
+        240.05,
+        104.65,
+        419.95,
+        179.35
+      ]
+    },
+    {
+      "ids": [
+        "layer_pitch",
+        "layer_velocity"
+      ],
+      "rect": [
+        520.05,
+        104.65,
+        877.95,
+        179.35
+      ]
+    },
+    {
+      "ids": [
+        "draw",
+        "invert",
+        "reverse"
+      ],
+      "rect": [
+        913.7,
+        108.1,
+        1230.3,
+        175.9
+      ]
+    },
+    {
+      "ids": [
+        "auto"
+      ],
+      "rect": [
+        2005.7,
+        108.1,
+        2114.3,
+        175.9
+      ]
+    },
+    {
+      "ids": [
+        "skip",
+        "wait"
+      ],
+      "rect": [
+        2494.7,
+        108.1,
+        2707.3,
+        175.9
+      ]
+    },
+    {
+      "ids": [
+        "hold"
+      ],
+      "rect": [
+        2730.05,
+        104.65,
+        2909.95,
+        179.35
+      ]
+    }
+  ],
+  "sprites": {
+    "illum_btn": {
+      "file": "illum-btn-atlas.png",
+      "cell_w": 196,
+      "cell_h": 100,
+      "anchor": [
+        98,
+        50
+      ],
+      "cols": 2,
+      "frames": 2
+    },
+    "illum_btn_sm": {
+      "file": "illum-btn-sm-atlas.png",
+      "cell_w": 124,
+      "cell_h": 92,
+      "anchor": [
+        62,
+        46
+      ],
+      "cols": 2,
+      "frames": 2
+    }
+  },
+  "arp_contour": {
+    "crate": "arp-contour",
+    "version": "0.1.0",
+    "max_steps": 64
+  }
+}
