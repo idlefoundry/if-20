@@ -137,18 +137,36 @@ struct PanelSurface {
 
 impl PanelSurface {
     fn new(window: &Window<'_>, phys: (u32, u32)) -> Self {
-        let inner = make_target(window).and_then(|t| {
-            catch_unwind(AssertUnwindSafe(|| {
-                let ctx = softbuffer::Context::new(t.clone()).ok()?;
-                let mut surf = softbuffer::Surface::new(&ctx, t).ok()?;
+        let inner = match make_target(window) {
+            None => {
+                eprintln!("[if-20-test] PanelSurface::new: unsupported raw window/display handle");
+                None
+            }
+            Some(t) => catch_unwind(AssertUnwindSafe(|| {
+                let ctx = match softbuffer::Context::new(t.clone()) {
+                    Ok(c) => c,
+                    Err(e) => {
+                        eprintln!("[if-20-test] softbuffer::Context::new failed: {e}");
+                        return None;
+                    }
+                };
+                let mut surf = match softbuffer::Surface::new(&ctx, t) {
+                    Ok(s) => s,
+                    Err(e) => {
+                        eprintln!("[if-20-test] softbuffer::Surface::new failed: {e}");
+                        return None;
+                    }
+                };
                 if let (Some(w), Some(h)) = (NonZeroU32::new(phys.0), NonZeroU32::new(phys.1)) {
-                    let _ = surf.resize(w, h);
+                    if let Err(e) = surf.resize(w, h) {
+                        eprintln!("[if-20-test] softbuffer::Surface::resize({w}x{h}) failed: {e}");
+                    }
                 }
                 Some((surf, ctx))
             }))
             .ok()
-            .flatten()
-        });
+            .flatten(),
+        };
         Self { inner, phys }
     }
 
@@ -336,9 +354,14 @@ impl WindowHandler for Ms20Window {
                 self.logical_size = (info.logical_size().width, info.logical_size().height);
                 self.scale = info.scale();
                 let phys = info.physical_size();
-                if self.surface.resize((phys.width, phys.height)) {
-                    self.panel.invalidate_all();
-                }
+                let _ = self.surface.resize((phys.width, phys.height));
+                // Always invalidate on Resized (including the initial Resized after open
+                // where phys matches the constructor size) so X11/XWayland maps cleanly.
+                self.panel.invalidate_all();
+                EventStatus::Captured
+            }
+            Event::Window(WindowEvent::Damaged) => {
+                self.panel.invalidate_all();
                 EventStatus::Captured
             }
             Event::Keyboard(ke) => {
