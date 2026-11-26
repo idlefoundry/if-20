@@ -39,6 +39,9 @@ use plugin_kit_circuit::la::{Lu, Mat};
 use plugin_kit_circuit::net::Net;
 use std::collections::HashMap;
 
+#[path = "rev1_rt.rs"]
+mod rt;
+
 /// The sections the model is built from.
 const SECTIONS: [Section; 3] = [Section::HighPass, Section::LowPass, Section::VcaOutput];
 
@@ -2499,12 +2502,40 @@ fn korg35_into(
     current_guess: bool,
     current_limit: bool,
 ) -> Result<Korg35Devices, String> {
+    korg35_into_ex(
+        l,
+        parts,
+        k,
+        point,
+        c,
+        charges,
+        current_guess,
+        current_limit,
+        None,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn korg35_into_ex(
+    l: &mut Lin,
+    parts: &Parts,
+    k: &Korg35,
+    point: &Point,
+    c: f64,
+    charges: Charges,
+    current_guess: bool,
+    current_limit: bool,
+    skip_linear: Option<&str>,
+) -> Result<Korg35Devices, String> {
     if l.inputs.len() < 4 || l.inputs[1..4] != k.inputs.map(str::to_string) {
         return Err("the block's inputs must begin with the Korg35's".into());
     }
     l.fixed("vp", 15.0);
     l.fixed("vn", -15.0);
     for name in k.linear {
+        if skip_linear == Some(name) {
+            continue;
+        }
         linear(l, parts.get(k.section, name)?)?;
     }
     for &(section, name) in k.borrowed {
@@ -2832,6 +2863,8 @@ pub struct Rev1 {
     /// Each filter's least damped pair against its control voltage, where a second rate is
     /// built ([`Rev1::predicted_pairs`]).
     table: Option<Box<PairTable>>,
+    /// Zero-allocation real-time pot update basis (populated by [`Rev1::enable_realtime_pots`]).
+    rt: Option<Box<rt::RealtimePots>>,
 }
 
 /// The low-pass and the KLM-307's VCA solved together, because Q3 loads LP OUT's divider inside
@@ -3403,6 +3436,7 @@ impl Rev1 {
             inputs: ([0.0; 4], [0.0; 4], [0.0; 3]),
             reduced: b.reduced,
             table: None,
+            rt: None,
             alt,
             c25,
         };
@@ -3463,6 +3497,37 @@ impl Rev1 {
             v.d.recompanion(self.c[2]);
         }
         self.alt = Some(alt);
+        if let Some(rt) = &mut self.rt {
+            if let Some(alt_basis) = &mut rt.alt {
+                std::mem::swap(&mut rt.active, alt_basis);
+            }
+            if rt.hp_dirty {
+                rt::RealtimePots::apply_hp(
+                    &rt.active,
+                    rt.r_hp_peak,
+                    rt.hp_peak,
+                    &mut self.hp,
+                    &mut self.hpd,
+                    &mut self.c[0],
+                )?;
+            }
+            if rt.lp_dirty {
+                rt::RealtimePots::apply_lp_vca(
+                    &rt.active,
+                    rt.r_lp_peak,
+                    rt.r_volume,
+                    rt.lp_peak,
+                    rt.volume,
+                    self.fc[1],
+                    self.controls.eg2_vca,
+                    &mut self.lp,
+                    &mut self.lpd,
+                    &mut self.vca,
+                    &mut self.klm307,
+                    &mut self.c,
+                )?;
+            }
+        }
         Ok(())
     }
 
@@ -3474,6 +3539,17 @@ impl Rev1 {
     /// Each filter's least damped pair at its control voltage now, Hz (high-pass, low-pass),
     /// from the table built with a second rate; `None` without one or where a filter has none.
     pub fn predicted_pairs(&self) -> [Option<f64>; 2] {
+        if let Some(rt) = &self.rt
+            && rt.hp_dirty
+        {
+            let hp = if rt.hp_peak > 0.02 {
+                rt.hp_pair_full.as_ref().and_then(|t| t.at(0, self.fc[0]))
+            } else {
+                None
+            };
+            let lp = self.table.as_ref().and_then(|t| t.at(1, self.fc[1]));
+            return [hp, lp];
+        }
         match &self.table {
             Some(t) => [t.at(0, self.fc[0]), t.at(1, self.fc[1])],
             None => [None; 2],
@@ -3529,7 +3605,100 @@ impl Rev1 {
                 self.controls,
             )?));
         }
+        if self.rt.is_some() {
+            self.rt = Some(Box::new(rt::RealtimePots::build(self, panel)?));
+        }
         self.set_controls(self.controls)
+    }
+
+    /// Prepares the pre-reduced Schur-complement pot basis off the audio thread so
+    /// [`Rev1::set_panel_realtime`] can sweep HP/LP Cutoff, Peak, Mod Depth, and Volume with
+    /// zero allocations and sub-microsecond latency. Does not alter current block matrices.
+    pub fn enable_realtime_pots(&mut self, panel: &Panel) -> Result<(), String> {
+        if self.exp.is_some() {
+            return Err("realtime pots are not supported on exponential blocks".into());
+        }
+        self.rt = Some(Box::new(rt::RealtimePots::build(self, panel)?));
+        Ok(())
+    }
+
+    /// Updates HP/LP Cutoff, Peak, Mod Depth, EG Depth, and Volume in place with zero
+    /// allocations (exact closed-form `IC12` control summing + exact Schur-complement pot
+    /// updates on `VR19`, `VR22`, and `VOLUME_UNNUMBERED`). Requires [`Rev1::enable_realtime_pots`].
+    pub fn set_panel_realtime(&mut self, panel: &Panel) -> Result<(), String> {
+        let Some(rt) = &mut self.rt else {
+            return Err("enable_realtime_pots must be called before set_panel_realtime".into());
+        };
+        let fc_hp = rt.fc_hp.eval(
+            panel.high_pass.cutoff,
+            panel.high_pass.eg_depth,
+            panel.high_pass.modulation_depth,
+        )?;
+        let fc_lp = rt.fc_lp.eval(
+            panel.low_pass.cutoff,
+            panel.low_pass.eg_depth,
+            panel.low_pass.modulation_depth,
+        )?;
+        self.fc_hp = fc_hp;
+        self.fc_lp = fc_lp;
+
+        let at = |k: &[f64; 3], c: &Controls| k[0] + k[1] * c.eg2_vcf + k[2] * c.to_vcf;
+        let new_fc_hp = at(&self.fc_hp, &self.controls);
+        let new_fc_lp = at(&self.fc_lp, &self.controls);
+
+        let hp_peak_changed = (panel.high_pass.peak - rt.hp_peak).abs() > 1e-12;
+        let hp_cut_changed = (panel.high_pass.cutoff - rt.hp_cutoff).abs() > 1e-12;
+        let hp_warped = ((self.c[0] / rt.active.c0) - 1.0).abs() >= 0.005;
+        if hp_peak_changed || (hp_cut_changed && hp_warped) {
+            rt.hp_peak = panel.high_pass.peak;
+            rt.hp_cutoff = panel.high_pass.cutoff;
+            rt.hp_dirty = true;
+            rt::RealtimePots::apply_hp(
+                &rt.active,
+                rt.r_hp_peak,
+                rt.hp_peak,
+                &mut self.hp,
+                &mut self.hpd,
+                &mut self.c[0],
+            )?;
+        } else if hp_cut_changed {
+            rt.hp_cutoff = panel.high_pass.cutoff;
+            rt.hp_dirty = true;
+        }
+
+        let lp_peak_changed = (panel.low_pass.peak - rt.lp_peak).abs() > 1e-12;
+        let vol_changed = (panel.volume - rt.volume).abs() > 1e-12;
+        let lp_cut_changed = (panel.low_pass.cutoff - rt.lp_cutoff).abs() > 1e-12;
+        let lp_warped = ((self.c[1] / rt.active.c0) - 1.0).abs() >= 0.005;
+        if lp_peak_changed || vol_changed || (lp_cut_changed && lp_warped) {
+            rt.lp_peak = panel.low_pass.peak;
+            rt.volume = panel.volume;
+            rt.lp_cutoff = panel.low_pass.cutoff;
+            rt.lp_dirty = true;
+            rt::RealtimePots::apply_lp_vca(
+                &rt.active,
+                rt.r_lp_peak,
+                rt.r_volume,
+                rt.lp_peak,
+                rt.volume,
+                new_fc_lp,
+                self.controls.eg2_vca,
+                &mut self.lp,
+                &mut self.lpd,
+                &mut self.vca,
+                &mut self.klm307,
+                &mut self.c,
+            )?;
+        } else if lp_cut_changed {
+            rt.lp_cutoff = panel.low_pass.cutoff;
+            rt.lp_dirty = true;
+        }
+
+        self.fc = [new_fc_hp, new_fc_lp];
+        if let Some(k) = &mut self.klm307 {
+            k.set_ctrl(new_fc_lp, self.controls.eg2_vca);
+        }
+        Ok(())
     }
 
     /// Each block's companion factor (`2 rate`, or a filter's prewarped one).
@@ -4270,6 +4439,12 @@ fn prewarp<const S: usize, const P: usize, const U: usize, const O: usize, D: De
     w / (w / (2.0 * rate)).tan()
 }
 
+/// Pre-warms the process-wide cached full-range HP pole-pair table used during live sweeps.
+pub fn warm_realtime_tables(cal: &Calibration) -> Result<(), String> {
+    let _ = rt::cached_hp_pair_full(cal)?;
+    Ok(())
+}
+
 /// The filter path's quality, as the CA-72's modes (D113). Each runs the trapezoidal rule with
 /// the period-back start ([`Options::DEFAULT`]); they differ in the rate, and so in their
 /// guarded distances from ngspice (`docs/realtime/fidelity.md`).
@@ -4571,6 +4746,20 @@ impl Path {
     /// rate again.
     pub fn set_panel(&mut self, panel: &Panel) -> Result<(), String> {
         self.model.set_panel(panel)?;
+        self.decide();
+        Ok(())
+    }
+
+    /// Prepares the real-time Schur-complement pot basis off the audio thread (see
+    /// [`Rev1::enable_realtime_pots`]).
+    pub fn enable_realtime_pots(&mut self, panel: &Panel) -> Result<(), String> {
+        self.model.enable_realtime_pots(panel)
+    }
+
+    /// Zero-allocation real-time update of HP/LP Cutoff, Peak, Mod Depth, EG Depth, and Volume;
+    /// HI re-evaluates its 2x/4x rate choice immediately.
+    pub fn set_panel_realtime(&mut self, panel: &Panel) -> Result<(), String> {
+        self.model.set_panel_realtime(panel)?;
         self.decide();
         Ok(())
     }
@@ -5458,5 +5647,190 @@ mod tests {
         );
         // Found 0.032 and 1.67 V; the clamps start 1 V inside the 15 V rails.
         assert!(worst < 0.05 && xmax < 10.0, "{worst} {xmax}");
+    }
+
+    #[test]
+    fn rt_fc_stage_matches_lin_reduce() {
+        for cal in [OLD, NEW] {
+            let mut p0 = Panel::default();
+            p0.high_pass.cutoff = 0.4;
+            p0.low_pass.cutoff = 0.6;
+            let typed0 = cal.parts(&SECTIONS, &p0).expect("parts");
+            let parts0 = Parts {
+                all: &typed0,
+                vca: cal.build.vca,
+            };
+            let stage_hp = rt::FcStage::from_parts(&parts0, Section::HighPass).expect("fc hp");
+            let stage_lp = rt::FcStage::from_parts(&parts0, Section::LowPass).expect("fc lp");
+
+            for &cut in &[0.0, 0.25, 0.5, 0.75, 1.0] {
+                for &eg in &[0.0, 0.4, 1.0] {
+                    for &mg in &[0.0, 0.6, 1.0] {
+                        let mut p = Panel::default();
+                        p.high_pass.cutoff = cut;
+                        p.high_pass.eg_depth = eg;
+                        p.high_pass.modulation_depth = mg;
+                        p.low_pass.cutoff = 1.0 - cut;
+                        p.low_pass.eg_depth = mg;
+                        p.low_pass.modulation_depth = eg;
+                        let typed = cal.parts(&SECTIONS, &p).expect("parts");
+                        let parts = Parts {
+                            all: &typed,
+                            vca: cal.build.vca,
+                        };
+                        let ref_hp = fc(&parts, Section::HighPass, &HP_CONTROL).expect("ref hp");
+                        let ref_lp = fc(&parts, Section::LowPass, &LP_CONTROL).expect("ref lp");
+                        let got_hp = stage_hp.eval(cut, eg, mg).expect("got hp");
+                        let got_lp = stage_lp.eval(1.0 - cut, mg, eg).expect("got lp");
+                        for i in 0..3 {
+                            assert!(
+                                (ref_hp[i] - got_hp[i]).abs() < 1e-11,
+                                "HP[{i}] mismatch: ref={} got={}",
+                                ref_hp[i],
+                                got_hp[i]
+                            );
+                            assert!(
+                                (ref_lp[i] - got_lp[i]).abs() < 1e-11,
+                                "LP[{i}] mismatch: ref={} got={}",
+                                ref_lp[i],
+                                got_lp[i]
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn rt_pot_basis_matches_lin_reduce() {
+        for cal in [OLD, NEW] {
+            let mut p0 = Panel::default();
+            p0.high_pass.cutoff = 0.3;
+            p0.high_pass.peak = 0.5;
+            p0.low_pass.cutoff = 0.7;
+            p0.low_pass.peak = 0.5;
+            p0.volume = 0.5;
+            let ctrl = Controls::default();
+            let mut m = Rev1::on(cal, 96_000.0, None, &p0, ctrl, false, 0.0, Options::DEFAULT)
+                .expect("rev1");
+            m.enable_realtime_pots(&p0).expect("rt");
+
+            for &hp_pk in &[0.0, 0.25, 0.5, 0.85, 1.0] {
+                for &(lp_pk, vol) in &[(0.0, 0.0), (0.5, 0.3), (0.85, 0.75), (1.0, 1.0)] {
+                    let mut p = p0;
+                    p.high_pass.peak = hp_pk;
+                    p.low_pass.peak = lp_pk;
+                    p.volume = vol;
+                    m.set_panel_realtime(&p).expect("rt set");
+
+                    let r = Rev1::on(cal, 96_000.0, None, &p, ctrl, false, 0.0, Options::DEFAULT)
+                        .expect("ref rev1");
+
+                    // Compare HP matrices
+                    let mut worst = 0.0_f64;
+                    for i in 0..6 {
+                        for j in 0..8 {
+                            worst = worst.max((m.hp.ap[i][j] - r.hp.ap[i][j]).abs() / r.hp.ap[i][j].abs().max(1.0));
+                        }
+                        for j in 0..4 {
+                            worst = worst.max((m.hp.bp[i][j] - r.hp.bp[i][j]).abs() / r.hp.bp[i][j].abs().max(1.0));
+                        }
+                        for j in 0..6 {
+                            worst = worst.max((m.hp.k[i][j] - r.hp.k[i][j]).abs() / r.hp.k[i][j].abs().max(1.0));
+                        }
+                    }
+                    for i in 0..2 {
+                        for j in 0..8 {
+                            worst = worst.max((m.hp.ao[i][j] - r.hp.ao[i][j]).abs() / r.hp.ao[i][j].abs().max(1.0));
+                        }
+                        for j in 0..4 {
+                            worst = worst.max((m.hp.bo[i][j] - r.hp.bo[i][j]).abs() / r.hp.bo[i][j].abs().max(1.0));
+                        }
+                        for j in 0..6 {
+                            worst = worst.max((m.hp.ko[i][j] - r.hp.ko[i][j]).abs() / r.hp.ko[i][j].abs().max(1.0));
+                        }
+                    }
+                    assert!(
+                        worst < 1e-6,
+                        "HP PotBasis mismatch at hp_pk={hp_pk}: {worst:e}"
+                    );
+
+                    // Compare KLM-307 or Early LP+VCA matrices
+                    if let (Some(mk), Some(rk)) = (&m.klm307, &r.klm307) {
+                        Klm307Stage::check_sparsity(&mk.block);
+                        let mut kworst = 0.0_f64;
+                        for i in 0..10 {
+                            for j in 0..12 {
+                                kworst = kworst.max((mk.block.ap[i][j] - rk.block.ap[i][j]).abs() / rk.block.ap[i][j].abs().max(1.0));
+                            }
+                            for j in 0..5 {
+                                kworst = kworst.max((mk.block.bp[i][j] - rk.block.bp[i][j]).abs() / rk.block.bp[i][j].abs().max(1.0));
+                            }
+                            for j in 0..10 {
+                                kworst = kworst.max((mk.block.k[i][j] - rk.block.k[i][j]).abs() / rk.block.k[i][j].abs().max(1.0));
+                            }
+                        }
+                        for i in 0..3 {
+                            for j in 0..12 {
+                                kworst = kworst.max((mk.block.ao[i][j] - rk.block.ao[i][j]).abs() / rk.block.ao[i][j].abs().max(1.0));
+                            }
+                            for j in 0..5 {
+                                kworst = kworst.max((mk.block.bo[i][j] - rk.block.bo[i][j]).abs() / rk.block.bo[i][j].abs().max(1.0));
+                            }
+                            for j in 0..10 {
+                                kworst = kworst.max((mk.block.ko[i][j] - rk.block.ko[i][j]).abs() / rk.block.ko[i][j].abs().max(1.0));
+                            }
+                        }
+                        assert!(
+                            kworst < 1e-6,
+                            "KLM-307 PotBasis mismatch at lp_pk={lp_pk} vol={vol}: {kworst:e}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn rt_continuous_sweep_and_rate_switch_zero_caps() {
+        let mut p = Panel::default();
+        p.high_pass.cutoff = 0.0;
+        p.high_pass.peak = 0.2;
+        p.low_pass.cutoff = 0.7;
+        p.low_pass.peak = 0.6;
+        p.volume = 0.7;
+        let mut path = Path::on(
+            NEW,
+            Read::SignalOut,
+            48_000.0,
+            Rate::Hi,
+            &p,
+            Controls {
+                eg2_vca: 5.0,
+                ..Controls::default()
+            },
+            Options::DEFAULT,
+        )
+        .expect("path");
+        path.enable_realtime_pots(&p).expect("rt");
+
+        // Sweep HP cutoff up to 1.0 with high peak (triggering 2x->4x switch) and LP cutoff/peak/volume.
+        for n in 0..9600 {
+            let t = n as f64 / 48_000.0;
+            if n % 16 == 0 {
+                let f = n as f64 / 9600.0;
+                p.high_pass.cutoff = (f * 1.1).min(1.0);
+                p.high_pass.peak = 0.2 + 0.7 * f;
+                p.low_pass.cutoff = 1.0 - 0.8 * f;
+                p.low_pass.peak = 0.1 + 0.85 * (1.0 - (2.0 * f - 1.0).abs());
+                p.volume = 0.2 + 0.8 * f;
+                path.set_panel_realtime(&p).expect("rt set");
+            }
+            let x = 0.4 * (2.0 * (t * 220.0).fract() - 1.0);
+            let y = path.process(x);
+            assert!(y.is_finite(), "non-finite sample at {n}: {y}");
+        }
+        assert_eq!(path.total().capped, 0, "capped solves: {:?}", path.total());
     }
 }

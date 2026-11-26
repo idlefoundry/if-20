@@ -63,6 +63,7 @@ pub fn warm_shared_tables(cal: &Calibration) -> Result<(), String> {
         let _ = Table::shared(Section::Vco2, range, cal)?;
     }
     let _ = super::ring::Character::of(cal)?;
+    rev1::warm_realtime_tables(cal)?;
     Ok(())
 }
 
@@ -86,6 +87,7 @@ pub struct Voice {
     mixer: Mixer,
     filters: rev1::Path,
     last_controls: rev1::Controls,
+    last_mg: mg::Output,
     last_out: f64,
     xfade_from: f64,
     xfade_rem: usize,
@@ -124,14 +126,15 @@ impl Voice {
         let ring = Ring::new(cal, rate)?;
         let mixer = Mixer::new(cal, panel, rate)?;
 
-        let (_, to_vcf) = pitch.bus().eval(mg.output().triangle, eg1.output().vco);
+        let last_mg = mg.output();
+        let (_, to_vcf) = pitch.bus().eval(last_mg.triangle, eg1.output().vco);
         let eg2_out = eg2.present();
         let controls = rev1::Controls {
             eg2_vcf: -eg2_out.reverse,
             to_vcf,
             eg2_vca: eg2_out.vca,
         };
-        let filters = rev1::Path::on(
+        let mut filters = rev1::Path::on(
             *cal,
             rev1::Read::SignalOut,
             rate,
@@ -140,6 +143,7 @@ impl Voice {
             controls,
             rev1::Options::DEFAULT,
         )?;
+        filters.enable_realtime_pots(panel)?;
 
         let mut v = Self {
             cal: *cal,
@@ -159,6 +163,7 @@ impl Voice {
             mixer,
             filters,
             last_controls: controls,
+            last_mg,
             last_out: 0.0,
             xfade_from: 0.0,
             xfade_rem: 0,
@@ -258,9 +263,9 @@ impl Voice {
     }
 
     /// Applies all real-time-safe controls (pitch, scale, waveforms, PW, FM depths, portamento,
-    /// MG, EG1, EG2 ADSR, mixer, ring mod) with zero allocations. Leaves filter/VCA (`high_pass`,
-    /// `low_pass`, `volume`) and `eg2.hold` untouched so those can be rebuilt on a background
-    /// thread and swapped in via [`Voice::swap_filters`] and [`Voice::swap_eg2_hold`].
+    /// MG, EG1, EG2 ADSR, mixer, ring mod, HPF/LPF Cutoff/Peak/Mod/EG, and Volume) with zero
+    /// allocations. Leaves only `eg2.hold` untouched so HOLD tables can be prepared on a
+    /// background thread and swapped in via [`Voice::swap_eg2_hold`].
     pub fn set_panel_realtime(&mut self, panel: &Panel) -> Result<(), String> {
         self.pitch.set_panel(panel)?;
         self.mg.set_panel(panel)?;
@@ -268,14 +273,14 @@ impl Voice {
         self.eg2.set_adsr_panel(panel)?;
         self.mixer.set_panel(panel)?;
         self.sync_mixer_and_ring(panel);
-        let kept_hp = self.panel.high_pass;
-        let kept_lp = self.panel.low_pass;
-        let kept_vol = self.panel.volume;
+        let filter_changed = panel.high_pass != self.panel.high_pass
+            || panel.low_pass != self.panel.low_pass
+            || (panel.volume - self.panel.volume).abs() > 1e-12;
+        if filter_changed {
+            self.filters.set_panel_realtime(panel)?;
+        }
         let kept_hold = self.panel.eg2.hold;
         self.panel = *panel;
-        self.panel.high_pass = kept_hp;
-        self.panel.low_pass = kept_lp;
-        self.panel.volume = kept_vol;
         self.panel.eg2.hold = kept_hold;
         Ok(())
     }
@@ -285,6 +290,12 @@ impl Voice {
         self.last_controls
     }
 
+    /// Last modulation generator outputs (`triangle`, `square`, `inverted`, `pulse`, in volts)
+    /// produced by [`Voice::step`]. Hardware `LED1` is driven by `inverted` through `R152`.
+    pub fn mg_output(&self) -> mg::Output {
+        self.last_mg
+    }
+
     /// Builds a replacement REV 1 filter + VCA path off the audio thread at `panel` and `controls`.
     pub fn build_filters(
         cal: &Calibration,
@@ -292,7 +303,7 @@ impl Voice {
         panel: &Panel,
         controls: rev1::Controls,
     ) -> Result<rev1::Path, String> {
-        rev1::Path::on(
+        let mut p = rev1::Path::on(
             *cal,
             rev1::Read::SignalOut,
             rate,
@@ -300,7 +311,9 @@ impl Voice {
             panel,
             controls,
             rev1::Options::DEFAULT,
-        )
+        )?;
+        p.enable_realtime_pots(panel)?;
+        Ok(p)
     }
 
     /// Swaps in a filter + VCA path built off the audio thread, returning the previous path so the
@@ -356,6 +369,7 @@ impl Voice {
         let eg1_out = self.eg1.advance(prev_trig, trig, self.dt)?;
         let eg2_out = self.eg2.advance(prev_trig, trig, self.dt)?;
         let mg_out = self.mg.step();
+        self.last_mg = mg_out;
         let (vcos, to_vcf) = self.pitch.tick_outputs_mod(mg_out.triangle, eg1_out.vco);
 
         let one = match self.panel.waveform_one {
@@ -511,6 +525,89 @@ mod tests {
         assert!(buf.iter().all(|x| x.is_finite()));
         let peak = buf.iter().fold(0.0_f64, |m, &x| m.max(x.abs()));
         assert!(peak > 0.05, "noise+ring peak too small: {peak} V");
+        assert_eq!(v.counters().total_caps(), 0);
+    }
+
+    #[test]
+    fn voice_realtime_filter_sweep_and_mg_output() {
+        let cal = Calibration::REFERENCE_2026_11_23;
+        let mut panel = playable_panel();
+        panel.mg_rate = 0.7;
+        panel.low_pass.cutoff = 0.9;
+        panel.low_pass.peak = 0.3;
+        panel.volume = 0.7;
+        let mut v = Voice::new(&panel, &cal, 48_000.0).unwrap();
+        v.note_on(60);
+
+        let mut min_mg_inv = f64::INFINITY;
+        let mut max_mg_inv = f64::NEG_INFINITY;
+        let mut open_rms_sq = 0.0;
+        let mut closed_rms_sq = 0.0;
+        for i in 0..4800 {
+            let y = v.step().unwrap();
+            assert!(y.is_finite());
+            let inv = v.mg_output().inverted;
+            min_mg_inv = min_mg_inv.min(inv);
+            max_mg_inv = max_mg_inv.max(inv);
+            if i >= 1200 {
+                open_rms_sq += y * y;
+            }
+        }
+        // Sweep LP cutoff down and peak+volume via zero-alloc set_panel_realtime and time it.
+        let t_sweep = std::time::Instant::now();
+        for step in 0..100 {
+            let f = step as f64 / 99.0;
+            panel.low_pass.cutoff = 0.9 * (1.0 - f) + 0.1 * f;
+            panel.low_pass.peak = 0.3 + 0.5 * f;
+            panel.volume = 0.7 - 0.1 * f;
+            v.set_panel_realtime(&panel).unwrap();
+            for _ in 0..32 {
+                let y = v.step().unwrap();
+                assert!(y.is_finite());
+            }
+        }
+        // Measure pure filter+VCA set_panel_realtime update cost (1000 peak+cutoff+vol updates).
+        let t_rt = std::time::Instant::now();
+        for k in 0..1000 {
+            let f = (k % 100) as f64 / 99.0;
+            panel.high_pass.cutoff = 0.1 + 0.4 * f;
+            panel.high_pass.peak = 0.1 + 0.6 * f;
+            panel.low_pass.cutoff = 0.1;
+            panel.low_pass.peak = 0.2 + 0.6 * f;
+            panel.volume = 0.3 + 0.5 * f;
+            v.set_panel_realtime(&panel).unwrap();
+        }
+        let us_per_full_update = t_rt.elapsed().as_secs_f64() * 1e6 / 1000.0;
+        let t_fc = std::time::Instant::now();
+        for k in 0..1000 {
+            let f = (k % 100) as f64 / 99.0;
+            panel.low_pass.cutoff = 0.1 + 0.8 * f;
+            v.set_panel_realtime(&panel).unwrap();
+        }
+        let us_per_cutoff_update = t_fc.elapsed().as_secs_f64() * 1e6 / 1000.0;
+        panel.low_pass.cutoff = 0.1;
+        panel.low_pass.peak = 0.8;
+        panel.volume = 0.7;
+        v.set_panel_realtime(&panel).unwrap();
+        eprintln!(
+            "set_panel_realtime latency: cutoff-only={us_per_cutoff_update:.2} us, full(HP+LP peak+vol+cutoff)={us_per_full_update:.2} us (sweep wall={:.2} ms)",
+            t_sweep.elapsed().as_secs_f64() * 1e3
+        );
+        for _ in 0..3600 {
+            let y = v.step().unwrap();
+            assert!(y.is_finite());
+            closed_rms_sq += y * y;
+        }
+        let open_rms = (open_rms_sq / 3600.0).sqrt();
+        let closed_rms = (closed_rms_sq / 3600.0).sqrt();
+        assert!(
+            closed_rms < open_rms * 0.5,
+            "LP realtime sweep did not attenuate: open={open_rms} closed={closed_rms}"
+        );
+        assert!(
+            max_mg_inv - min_mg_inv > 10.0,
+            "MG inverted output did not swing: min={min_mg_inv} max={max_mg_inv}"
+        );
         assert_eq!(v.counters().total_caps(), 0);
     }
 }
