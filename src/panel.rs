@@ -100,7 +100,32 @@ pub struct Cable {
     pub color_idx: usize,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+use crate::arp::{draw_arp_panel, ArpModel, ArpPanelAssets, ArpParamsValues, ArpUiState};
+use crate::lfo::{
+    draw_knob_mod_rings, draw_lfo_drag_cord, draw_lfo_panel, knob_anchors_from_manifests,
+    KnobAnchor, LfoHit, LfoModTarget, LfoPanelAssets, LfoPanelView, LfoReading, LfoRouting,
+    LfoSettings, LFOS,
+};
+use crate::output_panel::{
+    draw_bottom_bar, draw_output_buttons, draw_output_readouts, draw_preset_menu_upward,
+    draw_stereo_scope, eval_output_buttons, eval_output_readouts, preset_menu_bounds,
+    ActiveDrawer, OutputAssets, OutputUiState, OUTPUT_MANIFEST_JSON,
+};
+
+/// Real-time telemetry & state needed to render whichever lower drawer is active (plus knob mod rings).
+pub struct DrawerRenderInput<'a> {
+    pub output: OutputUiState,
+    pub lfo_settings: &'a [LfoSettings; LFOS],
+    pub lfo_readings: &'a [LfoReading; LFOS],
+    pub lfo_routing: &'a LfoRouting,
+    pub lfo_patch_gen: u64,
+    pub arp_params: &'a ArpParamsValues,
+    pub arp_records: &'a arp_contour::Records,
+    pub arp_records_gen: u64,
+    pub arp_sequence: arp_contour::Sequence,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum HitTarget {
     Knob(usize),
     Switch(usize),
@@ -112,6 +137,13 @@ pub enum HitTarget {
     PresetNext,
     PresetItem(usize),
     PresetClearCables,
+    TabPanel,
+    TabOutput,
+    TabLfo,
+    TabArp,
+    OutputButton(usize),
+    Lfo(LfoHit),
+    ArpArea,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -170,15 +202,37 @@ pub struct PanelRenderer {
     prev_cables: Vec<Cable>,
     prev_pending: Option<(usize, [i32; 2])>,
 
-    // Recessed hardware preset selector state (under IDLE FOUNDRY nameplate)
+    // 3-tier stacked layout (main MS-20 face + 3D preset/tab bar + switchable 3840x900 drawers)
+    pub output: OutputAssets,
+    pub lfo: LfoPanelAssets,
+    pub arp: ArpPanelAssets,
+    pub arp_ui: ArpUiState,
+    pub knob_anchors: Vec<KnobAnchor>,
+    pub lfo_drag: Option<(usize, [f32; 2])>,
+    pub main_face_h: u32,
+    pub bar_y: u32,
+    pub bar_h: u32,
+    pub output_y: u32,
+    pub output_h: u32,
+    pub active_drawer: ActiveDrawer,
+    prev_drawer: ActiveDrawer,
+    prev_out_buttons: Vec<bool>,
+    prev_out_readouts: Vec<(String, bool)>,
+    prev_scope_sig: u64,
+    prev_lfo_sig: u64,
+    prev_arp_sig: u64,
+    prev_lfo_drag: Option<(usize, [i32; 2])>,
+    prev_rev2: bool,
+
+    // Preset & tab bar state (sits in bar-3d.png below the main faceplate)
     pub preset_idx: usize,
     pub preset_modified: bool,
     pub preset_menu_open: bool,
     pub preset_hover: Option<HitTarget>,
-    prev_preset_state: (usize, bool, bool, Option<HitTarget>),
+    prev_preset_state: (usize, bool, bool, Option<HitTarget>, usize),
 }
 
-fn slice_atlas(sheet: &Pixmap, cell_w: u32, cell_h: u32, cols: u32, count: u32) -> Vec<Pixmap> {
+pub(crate) fn slice_atlas(sheet: &Pixmap, cell_w: u32, cell_h: u32, cols: u32, count: u32) -> Vec<Pixmap> {
     let mut out = Vec::with_capacity(count as usize);
     let sw = sheet.width() as usize;
     let cw = cell_w as usize;
@@ -566,7 +620,7 @@ fn clamp_rect(x0: i32, y0: i32, x1: i32, y1: i32, fw: u32, fh: u32) -> FaceRect 
 
 impl PanelRenderer {
     pub fn new() -> Self {
-        let manifest: Manifest = serde_json::from_str(MANIFEST_JSON).expect("manifest.json");
+        let mut manifest: Manifest = serde_json::from_str(MANIFEST_JSON).expect("manifest.json");
         let face = Pixmap::decode_png(FACE_PNG).expect("face-3d.png");
 
         let kl_meta = &manifest.sprites["knob_large"];
@@ -618,13 +672,31 @@ impl PanelRenderer {
             pl_meta.cols.unwrap(),
             pl_meta.cols.unwrap(),
         );
-        let frame = Pixmap::new(manifest.face.w, manifest.face.h).expect("frame pixmap");
+        let main_face_h = manifest.face.h;
+        let (mut output, stacked_face, bar_y, bar_h, output_h) = OutputAssets::load_and_stack(&face);
+        let output_y = bar_y + bar_h;
+        manifest.face.h = stacked_face.height();
+
+        let lfo = LfoPanelAssets::new(output_y as f32);
+        let arp = ArpPanelAssets::load();
+        let mut arp_ui = ArpUiState::default();
+        arp_ui.origin = [0.0, output_y as f32];
+        let knob_anchors =
+            knob_anchors_from_manifests(MANIFEST_JSON, OUTPUT_MANIFEST_JSON, output_y as f32);
+
+        // Append Output Panel knobs & switches into the unified 4K hardware control lists
+        manifest.knobs.append(&mut output.manifest.knobs);
+        manifest.switches.append(&mut output.manifest.switches);
+
+        let frame = Pixmap::new(stacked_face.width(), stacked_face.height()).expect("frame pixmap");
         let knob_count = manifest.knobs.len();
         let sw_count = manifest.switches.len();
+        let out_btn_count = output.manifest.buttons.len();
+        let out_ro_count = output.manifest.readouts.len();
 
         Self {
             manifest,
-            face,
+            face: stacked_face,
             knob_large,
             knob_detent,
             knob_small,
@@ -643,12 +715,54 @@ impl PanelRenderer {
             prev_leds: [-1.0; 5],
             prev_cables: Vec::new(),
             prev_pending: None,
+            output,
+            lfo,
+            arp,
+            arp_ui,
+            knob_anchors,
+            lfo_drag: None,
+            main_face_h,
+            bar_y,
+            bar_h,
+            output_y,
+            output_h,
+            active_drawer: ActiveDrawer::Output,
+            prev_drawer: ActiveDrawer::Output,
+            prev_out_buttons: vec![false; out_btn_count],
+            prev_out_readouts: vec![(String::new(), false); out_ro_count],
+            prev_scope_sig: 0,
+            prev_lfo_sig: 0,
+            prev_arp_sig: 0,
+            prev_lfo_drag: None,
+            prev_rev2: false,
             preset_idx: 0,
             preset_modified: false,
             preset_menu_open: false,
             preset_hover: None,
-            prev_preset_state: (usize::MAX, false, false, None),
+            prev_preset_state: (usize::MAX, false, false, None, usize::MAX),
         }
+    }
+
+    #[inline]
+    pub fn active_h(&self) -> u32 {
+        if self.active_drawer.is_open() {
+            self.output_y + self.output_h
+        } else {
+            self.output_y
+        }
+    }
+
+    /// Finds the modulatable knob target under `(fx, fy)`, if any (for LFO OUT cord drop).
+    pub fn modulatable_target_at(&self, fx: f32, fy: f32) -> Option<LfoModTarget> {
+        for a in &self.knob_anchors {
+            if a.target.is_output_panel() && self.active_drawer != ActiveDrawer::Output {
+                continue;
+            }
+            if (fx - a.cx).hypot(fy - a.cy) <= a.r + 14.0 {
+                return Some(a.target);
+            }
+        }
+        None
     }
 
     pub fn invalidate_all(&mut self) {
@@ -660,41 +774,31 @@ impl PanelRenderer {
         self.manifest.face.w as f32 / 2400.0
     }
 
-    /// Face-space `[x0, y0, x1, y1]` of the recessed hardware preset bar beneath `IDLE FOUNDRY`.
+    /// Face-space `[x0, y0, x1, y1]` of the 3D Preset & Tab bridge rail below the main panel.
     pub fn preset_bar_bounds(&self) -> [f32; 4] {
-        let sk = self.scale_k();
-        [998.75 * sk, 132.5 * sk, 1286.25 * sk, 172.5 * sk]
+        [
+            0.0,
+            self.bar_y as f32,
+            self.manifest.face.w as f32,
+            (self.bar_y + self.bar_h) as f32,
+        ]
     }
 
-    /// Face-space `[x0, y0, x1, y1]` of the open preset dropdown overlay.
+    /// Face-space `[x0, y0, x1, y1]` of the upward-opening preset dropdown overlay.
     pub fn preset_menu_bounds(&self) -> [f32; 4] {
-        let sk = self.scale_k();
-        let bar = self.preset_bar_bounds();
-        let rows = crate::presets::FACTORY_PRESETS.len() + 1;
-        let row_h = 33.0 * sk;
-        let pad = 6.0 * sk;
-        let y0 = bar[3] + 4.0 * sk;
-        [bar[0], y0, bar[2], y0 + pad * 2.0 + rows as f32 * row_h + 6.0 * sk]
+        preset_menu_bounds(&self.output.manifest.bar, self.scale_k())
     }
 
     fn preset_bar_rect(&self) -> FaceRect {
-        let b = self.preset_bar_bounds();
-        clamp_rect(
-            b[0].floor() as i32 - 4,
-            b[1].floor() as i32 - 4,
-            b[2].ceil() as i32 + 4,
-            b[3].ceil() as i32 + 4,
-            self.manifest.face.w,
-            self.manifest.face.h,
-        )
+        [0, self.bar_y, self.manifest.face.w, self.bar_y + self.bar_h]
     }
 
     fn preset_menu_rect(&self) -> FaceRect {
         let b = self.preset_menu_bounds();
-        let pad = (16.0 * self.scale_k()).ceil() as i32;
+        let pad = (18.0 * self.scale_k()).ceil() as i32;
         clamp_rect(
             b[0].floor() as i32 - pad,
-            b[1].floor() as i32 - 6,
+            b[1].floor() as i32 - 8,
             b[2].ceil() as i32 + pad,
             b[3].ceil() as i32 + pad,
             self.manifest.face.w,
@@ -702,13 +806,59 @@ impl PanelRenderer {
         )
     }
 
+    fn output_button_rect(&self, idx: usize) -> FaceRect {
+        let b = &self.output.manifest.buttons[idx];
+        let (frames, anc) = if b.small {
+            (&self.output.illum_btn_sm, self.output.btn_sm_anchor)
+        } else {
+            (&self.output.illum_btn, self.output.btn_anchor)
+        };
+        let x0 = (b.pos[0] - anc[0]).round() as i32;
+        let y0 = (b.pos[1] - anc[1]).round() as i32;
+        clamp_rect(
+            x0,
+            y0,
+            x0 + frames[0].width() as i32,
+            y0 + frames[0].height() as i32,
+            self.manifest.face.w,
+            self.manifest.face.h,
+        )
+    }
+
+    fn output_readout_rect(&self, idx: usize) -> FaceRect {
+        let r = self.output.manifest.readouts[idx].rect;
+        clamp_rect(
+            r[0].floor() as i32 - 4,
+            r[1].floor() as i32 - 4,
+            r[2].ceil() as i32 + 4,
+            r[3].ceil() as i32 + 4,
+            self.manifest.face.w,
+            self.manifest.face.h,
+        )
+    }
+
+    fn stereo_scope_rect(&self) -> FaceRect {
+        let r = self.output.manifest.stereo_scope;
+        clamp_rect(
+            r[0].floor() as i32 - 6,
+            r[1].floor() as i32 - 6,
+            r[2].ceil() as i32 + 6,
+            r[3].ceil() as i32 + 6,
+            self.manifest.face.w,
+            self.manifest.face.h,
+        )
+    }
+
     pub fn hit_test(&self, fx: f32, fy: f32) -> Option<HitTarget> {
         let sk = self.scale_k();
+        let in_rect = |r: [f32; 4]| fx >= r[0] && fx <= r[2] && fy >= r[1] && fy <= r[3];
+
+        // 1. Open upward preset dropdown menu (topmost z-order)
         if self.preset_menu_open {
             let m = self.preset_menu_bounds();
-            if fx >= m[0] && fx <= m[2] && fy >= m[1] && fy <= m[3] {
-                let row_h = 33.0 * sk;
-                let pad = 6.0 * sk;
+            if in_rect(m) {
+                let row_h = 36.0 * sk;
+                let pad = 8.0 * sk;
                 let n = crate::presets::FACTORY_PRESETS.len();
                 let rel_y = fy - (m[1] + pad);
                 if rel_y >= 0.0 {
@@ -716,42 +866,88 @@ impl PanelRenderer {
                     if row < n {
                         return Some(HitTarget::PresetItem(row));
                     }
-                    let clear_y0 = n as f32 * row_h + 6.0 * sk;
-                    if rel_y >= clear_y0 && rel_y <= clear_y0 + row_h {
-                        return Some(HitTarget::PresetClearCables);
-                    }
                 }
                 return Some(HitTarget::PresetToggle);
             }
         }
-        let bar = self.preset_bar_bounds();
-        if fx >= bar[0] && fx <= bar[2] && fy >= bar[1] && fy <= bar[3] {
-            let btn_w = 34.0 * sk;
-            if fx < bar[0] + btn_w {
-                return Some(HitTarget::PresetPrev);
-            } else if fx > bar[2] - btn_w {
-                return Some(HitTarget::PresetNext);
-            } else {
-                return Some(HitTarget::PresetToggle);
-            }
-        }
+
+        // 2. Bottom-right resize grip of the currently active window height
         let fw = self.manifest.face.w as f32;
-        let fh = self.manifest.face.h as f32;
-        let grip_sz = 44.0 * self.scale_k();
-        if fx >= fw - grip_sz && fy >= fh - grip_sz {
+        let ah = self.active_h() as f32;
+        let grip_sz = 44.0 * sk;
+        if fx >= fw - grip_sz && fy >= ah - grip_sz && fy <= ah {
             return Some(HitTarget::ResizeGrip);
         }
+
+        // 3. 3D Preset & Tab bridge rail
+        let bar = &self.output.manifest.bar;
+        if in_rect(bar.prev) {
+            return Some(HitTarget::PresetPrev);
+        }
+        if in_rect(bar.next) {
+            return Some(HitTarget::PresetNext);
+        }
+        if in_rect(bar.preset_box) {
+            return Some(HitTarget::PresetToggle);
+        }
+        if in_rect(bar.clear_btn) {
+            return Some(HitTarget::PresetClearCables);
+        }
+        if in_rect(bar.tab_panel) {
+            return Some(HitTarget::TabPanel);
+        }
+        if in_rect(bar.tab_output) {
+            return Some(HitTarget::TabOutput);
+        }
+        if in_rect(bar.tab_lfo) {
+            return Some(HitTarget::TabLfo);
+        }
+        if in_rect(bar.tab_arp) {
+            return Some(HitTarget::TabArp);
+        }
+
+        // 4. Lower expansion drawer dispatch (`fy >= output_y`)
+        if fy >= self.output_y as f32 {
+            match self.active_drawer {
+                ActiveDrawer::Panel => return None,
+                ActiveDrawer::Lfo => {
+                    return self.lfo.hit_test(fx, fy).map(HitTarget::Lfo);
+                }
+                ActiveDrawer::Arp => {
+                    return Some(HitTarget::ArpArea);
+                }
+                ActiveDrawer::Output => {
+                    for (i, b) in self.output.manifest.buttons.iter().enumerate() {
+                        if (fx - b.pos[0]).abs() <= b.w * 0.5 && (fy - b.pos[1]).abs() <= b.h * 0.5
+                        {
+                            return Some(HitTarget::OutputButton(i));
+                        }
+                    }
+                }
+            }
+        }
+
+        // 5. All knobs & switches (main MS-20 panel + Output panel when active)
+        let out_active = self.active_drawer == ActiveDrawer::Output;
         for (i, k) in self.manifest.knobs.iter().enumerate() {
+            if !out_active && k.pos[1] >= self.output_y as f32 {
+                continue;
+            }
             if (fx - k.pos[0]).hypot(fy - k.pos[1]) <= k.hit_r {
                 return Some(HitTarget::Knob(i));
             }
         }
         for (i, sw) in self.manifest.switches.iter().enumerate() {
+            if !out_active && sw.pos[1] >= self.output_y as f32 {
+                continue;
+            }
             if (fx - sw.pos[0]).abs() <= sw.hit_w * 0.5 && (fy - sw.pos[1]).abs() <= sw.hit_h * 0.5
             {
                 return Some(HitTarget::Switch(i));
             }
         }
+
+        // 7. Main MS-20 Trig button & patchbay jacks
         if (fx - self.manifest.trig_sw.pos[0]).hypot(fy - self.manifest.trig_sw.pos[1])
             <= self.manifest.trig_sw.hit_r
         {
@@ -865,9 +1061,15 @@ impl PanelRenderer {
     }
 
     /// Full frame render (convenience wrapper used by offline benchmarks/tests).
-    pub fn render(&mut self, get_norm: impl Fn(&str) -> f32, trig_down: bool, leds: LedLevels) {
+    pub fn render(
+        &mut self,
+        get_norm: impl Fn(&str) -> f32,
+        trig_down: bool,
+        leds: LedLevels,
+        drawer_in: &DrawerRenderInput<'_>,
+    ) {
         self.full_dirty = true;
-        let _ = self.render_dirty(get_norm, trig_down, leds);
+        let _ = self.render_dirty(get_norm, trig_down, leds, drawer_in);
     }
 
     /// Incremental dirty-rect render: updates ONLY changed regions of `self.frame` and
@@ -877,11 +1079,17 @@ impl PanelRenderer {
         get_norm: impl Fn(&str) -> f32,
         trig_down: bool,
         leds: LedLevels,
+        drawer_in: &DrawerRenderInput<'_>,
     ) -> Vec<FaceRect> {
+        let out_ui = drawer_in.output;
         let fw = self.manifest.face.w;
-        let fh = self.manifest.face.h;
+        let fh = self.active_h();
         let sk = self.scale_k();
         let patchbay_x = (1380.0 * sk).floor() as u32;
+        if self.active_drawer != self.prev_drawer {
+            self.full_dirty = true;
+            self.prev_drawer = self.active_drawer;
+        }
 
         let cur_knobs: Vec<f32> = self
             .manifest
@@ -908,6 +1116,83 @@ impl PanelRenderer {
             .pending_jack
             .map(|(j, p)| (j, [p[0].round() as i32, p[1].round() as i32]));
 
+        let cur_out_buttons = eval_output_buttons(&self.output.manifest.buttons, &get_norm);
+        let cur_out_readouts = eval_output_readouts(
+            &self.output.manifest.readouts,
+            &get_norm,
+            out_ui.auto_gain_db,
+        );
+        let mix_u32 = |h: &mut u64, v: u32| {
+            *h ^= u64::from(v);
+            *h = h.wrapping_mul(0x0000_0100_0000_01b3);
+        };
+        let mut scope_sig: u64 = 0xcbf2_9ce4_8422_2325;
+        for &(pan, b) in &out_ui.voice_dots {
+            let bq = (b.clamp(0.0, 1.0) * 127.0).round() as u32;
+            let pq = if bq > 0 {
+                ((pan.clamp(-1.0, 1.0) * 0.5 + 0.5) * 511.0).round() as u32
+            } else {
+                0
+            };
+            mix_u32(&mut scope_sig, (pq << 8) | bq);
+        }
+        for id in ["poly", "unison", "voices", "doubled", "placement", "spread", "inner"] {
+            mix_u32(&mut scope_sig, (get_norm(id) * 1000.0).round() as u32);
+        }
+
+        let mut lfo_sig: u64 = 0xcbf2_9ce4_8422_2325 ^ drawer_in.lfo_patch_gen;
+        for (k, s) in drawer_in.lfo_settings.iter().enumerate() {
+            let r = drawer_in.lfo_readings[k];
+            let flags = (s.on as u32)
+                | ((s.timed as u32) << 1)
+                | ((s.cont as u32) << 2)
+                | ((s.mono as u32) << 3)
+                | ((s.uni as u32) << 4)
+                | ((s.rev as u32) << 5)
+                | ((s.wave.index() as u32) << 6)
+                | ((s.division.index() as u32) << 10)
+                | (((s.mode as u32) & 3) << 15);
+            mix_u32(&mut lfo_sig, flags);
+            mix_u32(&mut lfo_sig, (s.rate_hz * 100.0).round() as u32);
+            mix_u32(&mut lfo_sig, (s.phase_deg * 2.0).round() as u32);
+            mix_u32(&mut lfo_sig, ((s.fade_sec + 10.0) * 100.0).round() as u32);
+            mix_u32(&mut lfo_sig, (s.shape_cont * 1000.0).round() as u32);
+            mix_u32(&mut lfo_sig, (r.phase * 512.0).round() as u32);
+            mix_u32(&mut lfo_sig, ((r.value + 1.0) * 256.0).round() as u32);
+        }
+
+        let mut arp_sig: u64 = 0xcbf2_9ce4_8422_2325 ^ drawer_in.arp_records_gen;
+        let ap = drawer_in.arp_params;
+        mix_u32(
+            &mut arp_sig,
+            (ap.on as u32)
+                | ((ap.auto_steps as u32) << 1)
+                | ((ap.rests_ties as u32) << 2)
+                | ((ap.hold as u32) << 3)
+                | ((ap.pitch_invert as u32) << 4)
+                | ((ap.pitch_reverse as u32) << 5)
+                | ((ap.vel_invert as u32) << 6)
+                | ((ap.vel_reverse as u32) << 7)
+                | ((ap.shape as u32) << 8)
+                | ((ap.rate as u32) << 12)
+                | ((ap.steps as u32) << 16)
+                | ((ap.octaves as u32) << 22),
+        );
+        mix_u32(&mut arp_sig, (ap.gate * 1000.0).round() as u32);
+        mix_u32(&mut arp_sig, (ap.swing * 1000.0).round() as u32);
+        let aseq = drawer_in.arp_sequence;
+        mix_u32(&mut arp_sig, (aseq.running as u32) | (aseq.total << 1));
+        mix_u32(&mut arp_sig, aseq.step.unwrap_or(u32::MAX));
+        mix_u32(&mut arp_sig, (aseq.keys.0[0] ^ aseq.keys.0[1]) as u32);
+        mix_u32(&mut arp_sig, (self.arp_ui.draw as u32) | ((self.arp_ui.layer as u32) << 1));
+        mix_u32(&mut arp_sig, self.arp_ui.hovered_step.unwrap_or(999) as u32);
+        mix_u32(&mut arp_sig, self.arp_ui.point.unwrap_or(-1) as u32);
+
+        let cur_lfo_drag = self
+            .lfo_drag
+            .map(|(k, p)| (k, [p[0].round() as i32, p[1].round() as i32]));
+        let lfo_drag_changed = cur_lfo_drag != self.prev_lfo_drag;
+
         let mut dirty: Vec<FaceRect> = Vec::new();
         let patchbay_changed = self.cables != self.prev_cables || cur_pending != self.prev_pending;
         let cur_preset_state = (
@@ -915,21 +1200,36 @@ impl PanelRenderer {
             self.preset_modified,
             self.preset_menu_open,
             self.preset_hover,
+            self.cables.len(),
         );
-        let preset_changed = cur_preset_state != self.prev_preset_state;
+        let preset_changed =
+            cur_preset_state != self.prev_preset_state || out_ui.rev2_active != self.prev_rev2;
         let menu_was_open = self.prev_preset_state.2;
 
-        if self.full_dirty {
+        if self.full_dirty || lfo_drag_changed {
             dirty.push([0, 0, fw, fh]);
         } else {
+            let out_active = self.active_drawer == ActiveDrawer::Output;
             for (i, &v) in cur_knobs.iter().enumerate() {
+                if !out_active && self.manifest.knobs[i].pos[1] >= self.output_y as f32 {
+                    continue;
+                }
                 if (v - self.prev_knobs[i]).abs() > 1e-4 {
-                    dirty.push(self.knob_rect(i));
+                    let r = self.knob_rect(i);
+                    if r[1] < fh {
+                        dirty.push([r[0], r[1], r[2], r[3].min(fh)]);
+                    }
                 }
             }
             for (i, &s) in cur_switches.iter().enumerate() {
+                if !out_active && self.manifest.switches[i].pos[1] >= self.output_y as f32 {
+                    continue;
+                }
                 if s != self.prev_switches[i] {
-                    dirty.push(self.switch_rect(i));
+                    let r = self.switch_rect(i);
+                    if r[1] < fh {
+                        dirty.push([r[0], r[1], r[2], r[3].min(fh)]);
+                    }
                 }
             }
             if trig_down != self.prev_trig {
@@ -941,13 +1241,60 @@ impl PanelRenderer {
                 }
             }
             if patchbay_changed {
-                // Redraw patchbay half cleanly whenever cables or live-drag cursor move
-                dirty.push([patchbay_x, 0, fw, fh]);
+                dirty.push([patchbay_x, 0, fw, self.main_face_h]);
             }
             if preset_changed {
                 dirty.push(self.preset_bar_rect());
                 if self.preset_menu_open || menu_was_open {
                     dirty.push(self.preset_menu_rect());
+                }
+            }
+            // Refresh any modulated knobs while LFOs are moving so CA-72 rings animate smoothly
+            if drawer_in.lfo_routing.any() && lfo_sig != self.prev_lfo_sig {
+                for a in &self.knob_anchors {
+                    if a.target.is_output_panel() && !out_active {
+                        continue;
+                    }
+                    let modulated = (0..LFOS).any(|k| drawer_in.lfo_routing.depth(k, a.target).is_some());
+                    if modulated {
+                        let pad = (a.r + 38.0).ceil() as i32;
+                        dirty.push(clamp_rect(
+                            a.cx.round() as i32 - pad,
+                            a.cy.round() as i32 - pad,
+                            a.cx.round() as i32 + pad,
+                            a.cy.round() as i32 + pad,
+                            fw,
+                            fh,
+                        ));
+                    }
+                }
+            }
+            match self.active_drawer {
+                ActiveDrawer::Panel => {}
+                ActiveDrawer::Output => {
+                    for (i, &lit) in cur_out_buttons.iter().enumerate() {
+                        if lit != self.prev_out_buttons[i] {
+                            dirty.push(self.output_button_rect(i));
+                        }
+                    }
+                    for (i, ro) in cur_out_readouts.iter().enumerate() {
+                        if *ro != self.prev_out_readouts[i] {
+                            dirty.push(self.output_readout_rect(i));
+                        }
+                    }
+                    if scope_sig != self.prev_scope_sig {
+                        dirty.push(self.stereo_scope_rect());
+                    }
+                }
+                ActiveDrawer::Lfo => {
+                    if lfo_sig != self.prev_lfo_sig {
+                        dirty.push([0, self.output_y, fw, fh]);
+                    }
+                }
+                ActiveDrawer::Arp => {
+                    if arp_sig != self.prev_arp_sig {
+                        dirty.push([0, self.output_y, fw, fh]);
+                    }
                 }
             }
         }
@@ -967,13 +1314,21 @@ impl PanelRenderer {
             self.prev_pending = cur_pending;
         }
         self.prev_preset_state = cur_preset_state;
+        self.prev_rev2 = out_ui.rev2_active;
+        self.prev_out_buttons = cur_out_buttons.clone();
+        self.prev_out_readouts = cur_out_readouts.clone();
+        self.prev_scope_sig = scope_sig;
+        self.prev_lfo_sig = lfo_sig;
+        self.prev_arp_sig = arp_sig;
+        self.prev_lfo_drag = cur_lfo_drag;
 
-        // If full frame dirty, simplify to single rect
+        // If full active frame dirty, simplify to single rect
         let is_full = dirty.len() == 1 && dirty[0] == [0, 0, fw, fh];
 
         // 1. Restore static base plate ONLY inside dirty rects!
         if is_full {
-            self.frame.data_mut().copy_from_slice(self.face.data());
+            let bytes = (fw as usize) * (fh as usize) * 4;
+            self.frame.data_mut()[..bytes].copy_from_slice(&self.face.data()[..bytes]);
         } else {
             let src = self.face.data();
             let dst = self.frame.data_mut();
@@ -1000,7 +1355,11 @@ impl PanelRenderer {
 
         // 2. Slide switches overlapping dirty rects
         let sw_anc = self.manifest.sprites["slide_switch"].anchor;
+        let out_sw_active = self.active_drawer == ActiveDrawer::Output;
         for (i, sw) in self.manifest.switches.iter().enumerate() {
+            if !out_sw_active && sw.pos[1] >= self.output_y as f32 {
+                continue;
+            }
             if !touches_dirty(self.switch_rect(i)) {
                 continue;
             }
@@ -1034,14 +1393,24 @@ impl PanelRenderer {
         let detent_anc = self.manifest.sprites["knob_large_detent"].anchor;
         let small_anc = self.manifest.sprites["knob_small"].anchor;
         let fw_f = fw as f32;
-        let fh_f = fh as f32;
+        let main_fh_f = self.main_face_h as f32;
+        let out_y_f = self.output_y as f32;
+        let out_fh_f = self.output_h as f32;
 
+        let out_active = self.active_drawer == ActiveDrawer::Output;
         for (ki, k) in self.manifest.knobs.iter().enumerate() {
+            if !out_active && k.pos[1] >= out_y_f {
+                continue;
+            }
             if !touches_dirty(self.knob_rect(ki)) {
                 continue;
             }
             let v = cur_knobs[ki];
-            let light_gain = studio_light_gain(k.pos, fw_f, fh_f);
+            let light_gain = if k.pos[1] >= out_y_f {
+                studio_light_gain([k.pos[0], k.pos[1] - out_y_f], fw_f, out_fh_f)
+            } else {
+                studio_light_gain(k.pos, fw_f, main_fh_f)
+            };
 
             if k.sprite == "knob_large_detent" {
                 let n = self.knob_detent.len();
@@ -1234,37 +1603,120 @@ impl PanelRenderer {
             }
         }
 
-        // 7. Bottom-right machined resize grip
-        let g_pad = (48.0 * sk).ceil() as u32;
-        if touches_dirty([fw.saturating_sub(g_pad), fh.saturating_sub(g_pad), fw, fh]) {
-            draw_resize_grip(&mut self.frame, sk);
+        // 7. Active lower 3840x900 expansion drawer (OUTPUT | LFO | ARP)
+        match self.active_drawer {
+            ActiveDrawer::Panel => {}
+            ActiveDrawer::Output => {
+                draw_output_buttons(
+                    &mut self.frame,
+                    &self.output,
+                    &cur_out_buttons,
+                    &touches_dirty,
+                    sk,
+                );
+                draw_output_readouts(
+                    &mut self.frame,
+                    &self.output.manifest.readouts,
+                    &cur_out_readouts,
+                    &touches_dirty,
+                    sk,
+                );
+                if touches_dirty(self.stereo_scope_rect()) {
+                    draw_stereo_scope(
+                        &mut self.frame,
+                        self.output.manifest.stereo_scope,
+                        &get_norm,
+                        &out_ui.voice_dots,
+                        sk,
+                    );
+                }
+            }
+            ActiveDrawer::Lfo => {
+                if touches_dirty([0, self.output_y, fw, fh]) {
+                    let view = LfoPanelView {
+                        settings: drawer_in.lfo_settings,
+                        readings: drawer_in.lfo_readings,
+                        routing: drawer_in.lfo_routing,
+                        dragging: self.lfo_drag.map(|(k, _)| k),
+                    };
+                    draw_lfo_panel(&mut self.frame, &self.lfo, &view);
+                }
+            }
+            ActiveDrawer::Arp => {
+                if touches_dirty([0, self.output_y, fw, fh]) {
+                    let model = ArpModel {
+                        params: drawer_in.arp_params,
+                        records: drawer_in.arp_records,
+                        sequence: drawer_in.arp_sequence,
+                    };
+                    draw_arp_panel(&mut self.frame, &self.arp, &self.arp_ui, &model, sk);
+                }
+            }
         }
 
-        // 8. Recessed hardware preset selector bar & optional dropdown overlay
+        // 7b. CA-72 colored LFO modulation rings on visible front-panel / output-panel knobs
+        if drawer_in.lfo_routing.any() {
+            let show_out = self.active_drawer == ActiveDrawer::Output;
+            let mut visible_anchors = Vec::new();
+            for a in &mut self.knob_anchors {
+                if a.target.is_output_panel() && !show_out {
+                    continue;
+                }
+                a.travel = get_norm(a.target.id()).clamp(0.0, 1.0);
+                visible_anchors.push(*a);
+            }
+            draw_knob_mod_rings(
+                &mut self.frame,
+                drawer_in.lfo_routing,
+                drawer_in.lfo_readings,
+                &visible_anchors,
+            );
+        }
+
+        // 8. 3D Preset & Tab steel bar + upward-opening preset dropdown overlay
         let bar_rect = self.preset_bar_rect();
         if touches_dirty(bar_rect) {
-            let bar_bounds = self.preset_bar_bounds();
-            draw_preset_bar(
+            draw_bottom_bar(
                 &mut self.frame,
-                bar_bounds,
+                &self.output.manifest.bar,
                 self.preset_idx,
                 self.preset_modified,
                 self.preset_menu_open,
                 self.preset_hover,
+                self.cables.len(),
+                self.active_drawer,
+                out_ui.rev2_active,
                 sk,
             );
         }
         if self.preset_menu_open && touches_dirty(self.preset_menu_rect()) {
             let menu_bounds = self.preset_menu_bounds();
-            let cable_count = self.cables.len();
-            draw_preset_menu(
+            draw_preset_menu_upward(
                 &mut self.frame,
                 menu_bounds,
                 self.preset_idx,
                 self.preset_hover,
-                cable_count,
                 sk,
             );
+        }
+
+        // 8b. Live LFO OUT drag-to-knob modulation cord (topmost layer)
+        if let Some((lfo_idx, cur)) = self.lfo_drag {
+            let from = self.lfo.jack_pos(lfo_idx);
+            let over_knob = self.modulatable_target_at(cur[0], cur[1]).is_some();
+            draw_lfo_drag_cord(
+                &mut self.frame,
+                lfo_idx,
+                (from[0], from[1]),
+                (cur[0], cur[1]),
+                over_knob,
+            );
+        }
+
+        // 9. Bottom-right machined resize grip (pinned to currently active panel height)
+        let g_pad = (48.0 * sk).ceil() as u32;
+        if touches_dirty([fw.saturating_sub(g_pad), fh.saturating_sub(g_pad), fw, fh]) {
+            draw_resize_grip(&mut self.frame, fh as f32, sk);
         }
 
         dirty
@@ -1280,7 +1732,7 @@ impl PanelRenderer {
         dst_h: u32,
     ) -> Vec<[u32; 4]> {
         let sw = self.frame.width() as usize;
-        let sh = self.frame.height() as usize;
+        let sh = self.active_h() as usize;
         let dw = dst_w as usize;
         let dh = dst_h as usize;
         if dw == 0 || dh == 0 || dst.len() < dw * dh {
@@ -1403,9 +1855,9 @@ impl PanelRenderer {
     }
 }
 
-fn draw_resize_grip(pixmap: &mut Pixmap, s: f32) {
+fn draw_resize_grip(pixmap: &mut Pixmap, active_h: f32, s: f32) {
     let w = pixmap.width() as f32;
-    let h = pixmap.height() as f32;
+    let h = active_h;
     let mut stroke = Stroke {
         width: 2.2 * s,
         line_cap: LineCap::Round,
@@ -1542,7 +1994,7 @@ fn rounded_rect_path(x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<tiny_skia
     pb.finish()
 }
 
-fn fill_rrect(pixmap: &mut Pixmap, x: f32, y: f32, w: f32, h: f32, r: f32, col: Color) {
+pub(crate) fn fill_rrect(pixmap: &mut Pixmap, x: f32, y: f32, w: f32, h: f32, r: f32, col: Color) {
     if let Some(path) = rounded_rect_path(x, y, w, h, r) {
         let mut paint = Paint::default();
         paint.anti_alias = true;
@@ -1551,7 +2003,7 @@ fn fill_rrect(pixmap: &mut Pixmap, x: f32, y: f32, w: f32, h: f32, r: f32, col: 
     }
 }
 
-fn stroke_rrect(pixmap: &mut Pixmap, x: f32, y: f32, w: f32, h: f32, r: f32, width: f32, col: Color) {
+pub(crate) fn stroke_rrect(pixmap: &mut Pixmap, x: f32, y: f32, w: f32, h: f32, r: f32, width: f32, col: Color) {
     if let Some(path) = rounded_rect_path(x, y, w, h, r) {
         let mut paint = Paint::default();
         paint.anti_alias = true;
@@ -1605,6 +2057,10 @@ fn glyph_5x7(ch: char) -> [u8; 7] {
         '(' => [0b00010, 0b00100, 0b01000, 0b01000, 0b01000, 0b00100, 0b00010],
         ')' => [0b01000, 0b00100, 0b00010, 0b00010, 0b00010, 0b00100, 0b01000],
         '*' => [0b00000, 0b10101, 0b01110, 0b11111, 0b01110, 0b10101, 0b00000],
+        '+' => [0b00000, 0b00100, 0b00100, 0b11111, 0b00100, 0b00100, 0b00000],
+        '%' => [0b11001, 0b11010, 0b00010, 0b00100, 0b01000, 0b01011, 0b10011],
+        '[' => [0b01110, 0b01000, 0b01000, 0b01000, 0b01000, 0b01000, 0b01110],
+        ']' => [0b01110, 0b00010, 0b00010, 0b00010, 0b00010, 0b00010, 0b01110],
         '>' => [0b10000, 0b01000, 0b00100, 0b00010, 0b00100, 0b01000, 0b10000],
         '<' => [0b00010, 0b00100, 0b01000, 0b10000, 0b01000, 0b00100, 0b00010],
         '/' => [0b00001, 0b00010, 0b00010, 0b00100, 0b01000, 0b01000, 0b10000],
@@ -1614,7 +2070,7 @@ fn glyph_5x7(ch: char) -> [u8; 7] {
     }
 }
 
-fn draw_text_5x7(pixmap: &mut Pixmap, text: &str, x0: f32, y0: f32, cell: f32, max_w: f32, col: Color) {
+pub(crate) fn draw_text_5x7(pixmap: &mut Pixmap, text: &str, x0: f32, y0: f32, cell: f32, max_w: f32, col: Color) {
     let mut paint = Paint::default();
     paint.anti_alias = true;
     paint.set_color(col);
@@ -1647,7 +2103,26 @@ fn draw_text_5x7(pixmap: &mut Pixmap, text: &str, x0: f32, y0: f32, cell: f32, m
     }
 }
 
-fn draw_chevron(pixmap: &mut Pixmap, cx: f32, cy: f32, sz: f32, dir: i8, col: Color, width: f32) {
+pub(crate) fn draw_text_5x7_centered(
+    pixmap: &mut Pixmap,
+    text: &str,
+    cx: f32,
+    cy: f32,
+    cell: f32,
+    col: Color,
+) {
+    let n = text.chars().count();
+    if n == 0 {
+        return;
+    }
+    let advance = 6.2 * cell;
+    let total_w = (n as f32 - 1.0) * advance + 5.0 * cell;
+    let x0 = cx - total_w * 0.5;
+    let y0 = cy - 3.5 * cell;
+    draw_text_5x7(pixmap, text, x0, y0, cell, total_w + cell, col);
+}
+
+pub(crate) fn draw_chevron(pixmap: &mut Pixmap, cx: f32, cy: f32, sz: f32, dir: i8, col: Color, width: f32) {
     let mut pb = PathBuilder::new();
     match dir {
         -1 => {
@@ -1921,51 +2396,131 @@ mod tests {
     fn render_3d_panel_smoke() {
         let params = Ms20Params::default();
         let mut r = PanelRenderer::new();
-        let dirty = r.render_dirty(|id| params.normalized_by_id(id), false, LedLevels::default());
+        let mut out_ui = OutputUiState::default();
+        out_ui.auto_gain_db = -2.4;
+        out_ui.voice_dots[0] = (-0.8, 0.95);
+        out_ui.voice_dots[1] = (0.8, 0.95);
+        let lfo_settings = params.lfo_settings();
+        let lfo_readings = [LfoReading::default(); LFOS];
+        let lfo_routing = LfoRouting::default();
+        let arp_params = params.arp_values();
+        let arp_records = arp_contour::Records::default();
+        let arp_seq = arp_contour::Sequence::default();
+        let din = DrawerRenderInput {
+            output: out_ui,
+            lfo_settings: &lfo_settings,
+            lfo_readings: &lfo_readings,
+            lfo_routing: &lfo_routing,
+            lfo_patch_gen: 1,
+            arp_params: &arp_params,
+            arp_records: &arp_records,
+            arp_records_gen: 1,
+            arp_sequence: arp_seq,
+        };
+        let dirty = r.render_dirty(
+            |id| params.normalized_by_id(id),
+            false,
+            LedLevels::default(),
+            &din,
+        );
         assert!(!dirty.is_empty());
         assert_eq!(r.frame.width(), 3840);
-        assert_eq!(r.frame.height(), 1245);
-        let mut buf = vec![0u32; 1480 * 480];
-        let rects = r.blit_dirty_to_u32(&dirty, &mut buf, 1480, 480);
+        assert_eq!(r.active_h(), 2261);
+        if let Ok(out_path) = std::env::var("IF20_SAVE_PREVIEW") {
+            let _ = r.frame.save_png(out_path);
+        }
+        let mut buf = vec![0u32; 1480 * 872];
+        let rects = r.blit_dirty_to_u32(&dirty, &mut buf, 1480, 872);
         assert!(!rects.is_empty());
         assert!(buf.iter().any(|&px| (px & 0x00ff_ffff) != 0));
+
+        // Switch across LFO, ARP, and collapsed PANEL drawers cleanly
+        for (drawer, expect_h) in [
+            (ActiveDrawer::Lfo, 2261),
+            (ActiveDrawer::Arp, 2261),
+            (ActiveDrawer::Panel, 1361),
+        ] {
+            r.active_drawer = drawer;
+            let d = r.render_dirty(
+                |id| params.normalized_by_id(id),
+                false,
+                LedLevels::default(),
+                &din,
+            );
+            assert_eq!(r.active_h(), expect_h);
+            assert!(!d.is_empty());
+        }
     }
 
     #[test]
     fn render_preset_selector_and_dropdown_smoke() {
         let params = Ms20Params::default();
         let mut r = PanelRenderer::new();
-        let bar = r.preset_bar_bounds();
-        let cx = (bar[0] + bar[2]) * 0.5;
-        let cy = (bar[1] + bar[3]) * 0.5;
-        assert_eq!(r.hit_test(bar[0] + 10.0, cy), Some(HitTarget::PresetPrev));
-        assert_eq!(r.hit_test(cx, cy), Some(HitTarget::PresetToggle));
-        assert_eq!(r.hit_test(bar[2] - 10.0, cy), Some(HitTarget::PresetNext));
+        let b = &r.output.manifest.bar;
+        let mid = |rect: [f32; 4]| ((rect[0] + rect[2]) * 0.5, (rect[1] + rect[3]) * 0.5);
+        let (px, py) = mid(b.prev);
+        let (nx, ny) = mid(b.next);
+        let (tx, ty) = mid(b.preset_box);
+        let (cx, cy) = mid(b.clear_btn);
+        let (ppx, ppy) = mid(b.tab_panel);
+        let (opx, opy) = mid(b.tab_output);
+        let (lpx, lpy) = mid(b.tab_lfo);
+        let (apx, apy) = mid(b.tab_arp);
+        assert_eq!(r.hit_test(px, py), Some(HitTarget::PresetPrev));
+        assert_eq!(r.hit_test(nx, ny), Some(HitTarget::PresetNext));
+        assert_eq!(r.hit_test(tx, ty), Some(HitTarget::PresetToggle));
+        assert_eq!(r.hit_test(cx, cy), Some(HitTarget::PresetClearCables));
+        assert_eq!(r.hit_test(ppx, ppy), Some(HitTarget::TabPanel));
+        assert_eq!(r.hit_test(opx, opy), Some(HitTarget::TabOutput));
+        assert_eq!(r.hit_test(lpx, lpy), Some(HitTarget::TabLfo));
+        assert_eq!(r.hit_test(apx, apy), Some(HitTarget::TabArp));
 
-        // Open menu and verify hit-testing every factory preset + clear cables
+        let lfo_settings = params.lfo_settings();
+        let lfo_readings = [LfoReading::default(); LFOS];
+        let lfo_routing = LfoRouting::default();
+        let arp_params = params.arp_values();
+        let arp_records = arp_contour::Records::default();
+        let arp_seq = arp_contour::Sequence::default();
+        let din = DrawerRenderInput {
+            output: OutputUiState::default(),
+            lfo_settings: &lfo_settings,
+            lfo_readings: &lfo_readings,
+            lfo_routing: &lfo_routing,
+            lfo_patch_gen: 1,
+            arp_params: &arp_params,
+            arp_records: &arp_records,
+            arp_records_gen: 1,
+            arp_sequence: arp_seq,
+        };
+
+        // Open upward dropdown menu and verify hit-testing every factory preset
         r.preset_menu_open = true;
         r.preset_idx = 2;
         r.preset_hover = Some(HitTarget::PresetItem(2));
-        let dirty = r.render_dirty(|id| params.normalized_by_id(id), false, LedLevels::default());
-        if let Ok(out_path) = std::env::var("IF20_SAVE_PREVIEW") {
-            let _ = r.frame.save_png(out_path);
-        }
+        let dirty = r.render_dirty(
+            |id| params.normalized_by_id(id),
+            false,
+            LedLevels::default(),
+            &din,
+        );
         assert!(!dirty.is_empty());
         let m = r.preset_menu_bounds();
         let sk = r.manifest.face.w as f32 / 2400.0;
-        let row_h = 33.0 * sk;
-        let pad = 6.0 * sk;
+        let row_h = 36.0 * sk;
+        let pad = 8.0 * sk;
+        let mx = (m[0] + m[2]) * 0.5;
         for i in 0..crate::presets::FACTORY_PRESETS.len() {
             let ry = m[1] + pad + (i as f32 + 0.5) * row_h;
-            assert_eq!(r.hit_test(cx, ry), Some(HitTarget::PresetItem(i)));
+            assert_eq!(r.hit_test(mx, ry), Some(HitTarget::PresetItem(i)));
         }
-        let clear_y = m[1] + pad + crate::presets::FACTORY_PRESETS.len() as f32 * row_h + 6.0 * sk + 0.5 * row_h;
-        assert_eq!(r.hit_test(cx, clear_y), Some(HitTarget::PresetClearCables));
-
-        // Close menu and confirm incremental dirty rect restores cleanly
         r.preset_menu_open = false;
         r.preset_hover = None;
-        let dirty_close = r.render_dirty(|id| params.normalized_by_id(id), false, LedLevels::default());
+        let dirty_close = r.render_dirty(
+            |id| params.normalized_by_id(id),
+            false,
+            LedLevels::default(),
+            &din,
+        );
         assert!(!dirty_close.is_empty());
     }
 }

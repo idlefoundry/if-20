@@ -30,6 +30,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fb5dfbc6d8d2675589ccbe4d0fd61df2419075625f8c1a62325e718e2b0049f9"
 
 [[package]]
+name = "arp-contour"
+version = "0.1.0"
+
+[[package]]
 name = "arrayref"
 version = "0.3.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -463,6 +467,7 @@ dependencies = [
 name = "if-20-test"
 version = "0.1.0"
 dependencies = [
+ "arp-contour",
  "baseview",
  "clap-sys 0.5.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "keyboard-types",
@@ -470,6 +475,7 @@ dependencies = [
  "ms20",
  "ms20-circuit",
  "nih_plug",
+ "plugin-kit-stereo",
  "raw-window-handle 0.5.2",
  "raw-window-handle 0.6.2",
  "serde",
@@ -913,6 +919,14 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 name = "plugin-kit-circuit"
 version = "0.3.1"
 source = "git+https://github.com/idlefoundry/plugin-kit?rev=f3973bea670d984731f75a36402e190da76a485f#f3973bea670d984731f75a36402e190da76a485f"
+dependencies = [
+ "libm",
+ "serde",
+]
+
+[[package]]
+name = "plugin-kit-stereo"
+version = "0.3.1"
 dependencies = [
  "libm",
  "serde",

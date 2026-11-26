@@ -2,7 +2,7 @@
 name = "if-20-test"
 version = "0.1.0"
 edition = "2021"
-description = "IF-20 test: real-time Korg MS-20 REV 1 & REV 2 (2026-11-23 hardware reference) mono synthesizer with 4K 3D-lit Cycles UI"
+description = "IF-20: real-time Korg MS-20 REV 1 / REV 2 (2026-11-23 hardware reference) polyphonic stereo synthesizer with 4K 3D-lit Cycles UI"
 
 [lib]
 crate-type = ["cdylib", "rlib"]
@@ -10,6 +10,8 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 ms20 = { path = "/home/idlewile/Code/ms20-circuit-w-reference-2026-11-23-build/crates/ms20" }
 ms20-circuit = { path = "/home/idlewile/Code/ms20-circuit-w-reference-2026-11-23-build/crates/ms20-circuit" }
+plugin-kit-stereo = { path = "/home/idlewile/Code/plugin-kit/crates/plugin-kit-stereo" }
+arp-contour = { path = "/home/idlewile/Code/arp-contour" }
 nih_plug = { path = "/home/idlewile/Code/plugin-kit/third_party/nih-plug", features = ["vst3"] }
 baseview = { path = "/home/idlewile/Code/plugin-kit/third_party/baseview" }
 keyboard-types = { version = "0.6.2", default-features = false }

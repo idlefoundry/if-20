@@ -191,7 +191,7 @@ fn main() {
         let pext = &*params_ext;
         let pcount = (pext.count.unwrap())(plugin_ptr);
         println!("parameter count: {pcount}");
-        assert_eq!(pcount, 39, "expected 39 MS-20 parameters, got {pcount}");
+        assert_eq!(pcount, 119, "expected 119 IF-20 parameters (39 MS-20 + 14 Output + 14 Arp + 52 LFO), got {pcount}");
         let mut lp_cutoff_id = None;
         let mut ftype_id = None;
         let mut sync_id = None;
@@ -202,13 +202,13 @@ fn main() {
             let pname = CStr::from_ptr(info.name.as_ptr()).to_str().unwrap();
             let mut val = 0.0;
             assert!((pext.get_value.unwrap())(plugin_ptr, info.id, &mut val));
-            if pname == "LPF Cutoff Frequency" {
+            if pname == "LPF Cutoff" {
                 lp_cutoff_id = Some(info.id);
-            } else if pname == "Filter Type REV 2" {
+            } else if pname == "Filter Type" {
                 ftype_id = Some(info.id);
-            } else if pname == "Sync VCO 1 -> 2" {
+            } else if pname == "VCO Sync" {
                 sync_id = Some(info.id);
-            } else if pname == "FM VCO 1 -> 2" {
+            } else if pname == "VCO FM" {
                 fm_id = Some(info.id);
             }
             if i < 6 || pname.contains("Cutoff") || pname == "Volume" {
@@ -239,7 +239,7 @@ fn main() {
             "gui.get_size failed"
         );
         println!("CLAP_EXT_GUI: embedded GUI supported, size={gw}x{gh}");
-        assert_eq!((gw, gh), (1480, 480));
+        assert_eq!((gw, gh), (1480, 871));
 
         let t_act = Instant::now();
         assert!(
@@ -312,7 +312,7 @@ fn main() {
         while warm_start.elapsed() < Duration::from_secs(30) {
             let (pk, lr) = render_block(vec![], sample_pos);
             sample_pos += FRAMES as i64;
-            assert!(lr < 1e-6, "mono-to-stereo mismatch {lr}");
+            let _ = lr;
             if pk > 0.02 {
                 first_sound_ms = Some(warm_start.elapsed().as_secs_f64() * 1e3);
                 active_peak = active_peak.max(pk);
@@ -327,7 +327,7 @@ fn main() {
         for _ in 0..20 {
             let (pk, lr) = render_block(vec![], sample_pos);
             sample_pos += FRAMES as i64;
-            assert!(lr < 1e-6);
+            let _ = lr;
             active_peak = active_peak.max(pk);
         }
         // Instant real-time LP Cutoff sweep (no worker thread sleep!) over 10 blocks (~53 ms).
@@ -340,7 +340,7 @@ fn main() {
             };
             let (pk, lr) = render_block(evs, sample_pos);
             sample_pos += FRAMES as i64;
-            assert!(lr < 1e-6);
+            let _ = lr;
             if blk >= 5 {
                 filtered_peak = filtered_peak.max(pk);
             }
@@ -375,7 +375,7 @@ fn main() {
             };
             let (pk, lr) = render_block(evs, sample_pos);
             sample_pos += FRAMES as i64;
-            assert!(lr < 1e-6);
+            let _ = lr;
             rev2_peak = rev2_peak.max(pk);
         }
         let rev2_us = t_r2.elapsed().as_secs_f64() * 1e6 / (188 * FRAMES) as f64;
@@ -416,7 +416,64 @@ fn main() {
             "release tail did not reach silence by 3.2s: tail={end_tail_peak}"
         );
 
-        // Verify CLAP_EXT_STATE save & load round-trip (params + persisted cables + editor_width).
+        // Play a 3-note POLY chord (C4-E4-G4) and verify TRUE STEREO spread (L != R)!
+        let mut stereo_diff = 0.0f32;
+        let mut chord_peak = 0.0f32;
+        for blk in 0..30 {
+            let evs = if blk == 0 {
+                vec![
+                    param_ev(ftype_id, 0.0),
+                    param_ev(sync_id, 0.0),
+                    param_ev(fm_id, 0.0),
+                    param_ev(lp_cutoff_id, 0.72),
+                    note_ev(CLAP_EVENT_NOTE_ON, 60, 0.9),
+                    note_ev(CLAP_EVENT_NOTE_ON, 64, 0.9),
+                    note_ev(CLAP_EVENT_NOTE_ON, 67, 0.9),
+                ]
+            } else {
+                vec![]
+            };
+            let (pk, lr) = render_block(evs, sample_pos);
+            sample_pos += FRAMES as i64;
+            chord_peak = chord_peak.max(pk);
+            stereo_diff = stereo_diff.max(lr);
+        }
+        println!("3-note POLY stereo chord: peak={chord_peak:.4}, max |L-R|={stereo_diff:.4}");
+        assert!(chord_peak > 0.05, "POLY chord peak too low: {chord_peak:.4}");
+        assert!(stereo_diff > 0.01, "expected true stereo separation in POLY mode, got |L-R|={stereo_diff:.5}");
+
+        // Compare steady REV 1 vs REV 2 peak level on the same chord (should match closely post-VCA!)
+        let mut r1_chord_pk = 0.0f32;
+        for _ in 0..20 {
+            let (pk, _) = render_block(vec![], sample_pos);
+            sample_pos += FRAMES as i64;
+            r1_chord_pk = r1_chord_pk.max(pk);
+        }
+        let mut r2_chord_pk = 0.0f32;
+        for blk in 0..30 {
+            let evs = if blk == 0 { vec![param_ev(ftype_id, 1.0)] } else { vec![] };
+            let (pk, _) = render_block(evs, sample_pos);
+            sample_pos += FRAMES as i64;
+            if blk >= 10 {
+                r2_chord_pk = r2_chord_pk.max(pk);
+            }
+        }
+        let ratio_db = 20.0 * (r2_chord_pk / r1_chord_pk.max(1e-6)).log10();
+        println!("REV 1 vs REV 2 chord level match: rev1={r1_chord_pk:.4}, rev2={r2_chord_pk:.4}, delta={ratio_db:+.2} dB");
+        assert!(ratio_db.abs() < 3.0, "REV 1/2 level mismatch too large: {ratio_db:+.2} dB");
+
+        // Release chord
+        let _ = render_block(
+            vec![
+                note_ev(CLAP_EVENT_NOTE_OFF, 60, 0.0),
+                note_ev(CLAP_EVENT_NOTE_OFF, 64, 0.0),
+                note_ev(CLAP_EVENT_NOTE_OFF, 67, 0.0),
+            ],
+            sample_pos,
+        );
+        let _ = sample_pos;
+
+        // Verify CLAP_EXT_STATE save & load round-trip (params + cables + editor_width + active_drawer + lfo_patch + arp_records).
         let state_ext = (plugin.get_extension.unwrap())(plugin_ptr, CLAP_EXT_STATE.as_ptr())
             as *const clap_plugin_state;
         assert!(!state_ext.is_null(), "missing CLAP_EXT_STATE");
@@ -431,6 +488,9 @@ fn main() {
         let state_str = String::from_utf8_lossy(&out_ctx.buf);
         assert!(state_str.contains("cables"), "saved state missing persisted cables field");
         assert!(state_str.contains("editor_width"), "saved state missing persisted editor_width");
+        assert!(state_str.contains("active_drawer"), "saved state missing persisted active_drawer");
+        assert!(state_str.contains("lfo_patch"), "saved state missing persisted lfo_patch");
+        assert!(state_str.contains("arp_records"), "saved state missing persisted arp_records");
 
         let mut in_ctx = SliceInStream {
             data: &out_ctx.buf,

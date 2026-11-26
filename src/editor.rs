@@ -18,20 +18,34 @@ use raw_window_handle::{
 };
 use raw_window_handle_06 as rwh6;
 
-use crate::panel::{Cable, FaceRect, HitTarget, LedLevels, PanelRenderer};
+use crate::arp::{
+    on_arp_pointer_down, on_arp_pointer_move, on_arp_pointer_up, on_arp_scroll, ArpAction,
+    ArpModel, ArpModifiers,
+};
+use crate::lfo::{LfoHit, LfoKnobKind, LfoSettings, DEFAULT_DEPTH};
+use crate::output_panel::{ActiveDrawer, OutputUiState};
+use crate::panel::{Cable, DrawerRenderInput, FaceRect, HitTarget, LedLevels, PanelRenderer};
 use crate::params::{Ms20Params, SavedCable};
 use crate::presets::{apply_preset, FACTORY_PRESETS};
 use crate::SharedUiState;
 
-// Aspect ratio locked to the 2400x778 Blender Cycles master plate.
-pub const ASPECT_W: f64 = 2400.0;
-pub const ASPECT_H: f64 = 778.0;
+// Aspect ratio locked to the 3840-wide 3-tier Blender Cycles stack:
+// - Collapsed (PANEL tab): 3840 x (1245 + 116) = 3840 x 1361
+// - Expanded  (OUTPUT / LFO / ARP tabs): 3840 x (1245 + 116 + 900) = 3840 x 2261
+pub const ASPECT_W: f64 = 3840.0;
+pub const ASPECT_H_COLLAPSED: f64 = 1361.0;
+pub const ASPECT_H_EXPANDED: f64 = 2261.0;
 pub const DEFAULT_LOGICAL_W: u32 = 1480;
 pub const MIN_LOGICAL_W: u32 = 960;
 pub const MAX_LOGICAL_W: u32 = 2400;
 
-pub fn height_for_width(w: u32) -> u32 {
-    ((f64::from(w) * ASPECT_H / ASPECT_W).round() as u32).max(1)
+pub fn height_for_width(w: u32, output_open: bool) -> u32 {
+    let ah = if output_open {
+        ASPECT_H_EXPANDED
+    } else {
+        ASPECT_H_COLLAPSED
+    };
+    ((f64::from(w) * ah / ASPECT_W).round() as u32).max(1)
 }
 
 pub fn clamp_width(w: f64) -> u32 {
@@ -230,6 +244,13 @@ struct DragKnob {
     fine: bool,
 }
 
+struct DragLfoKnob {
+    lfo: usize,
+    kind: LfoKnobKind,
+    last_y: f64,
+    travel: f32,
+}
+
 struct DragResize {
     /// Distance from mouse x/y to the window's right/bottom edge at drag start
     offset_x: f64,
@@ -246,8 +267,12 @@ struct Ms20Window {
     scale: f64,
     cursor: (f64, f64),
     shift: bool,
+    alt: bool,
     drag_knob: Option<DragKnob>,
+    drag_lfo_knob: Option<DragLfoKnob>,
     drag_resize: Option<DragResize>,
+    arp_records_cache: arp_contour::Records,
+    arp_records_gen: u64,
     pending_resize_w: Option<u32>,
     last_click: Option<(Instant, String)>,
     trig_held: bool,
@@ -264,9 +289,11 @@ impl Ms20Window {
     ) -> Self {
         let scale = initial_scale; // Updated on WindowEvent::Resized
         let persisted_w = params.editor_width.load(Ordering::Relaxed);
+        let drawer = ActiveDrawer::from_u32(params.active_drawer.load(Ordering::Relaxed));
         let lw = persisted_w.clamp(MIN_LOGICAL_W, MAX_LOGICAL_W);
         ui.editor_width.store(lw, Ordering::Relaxed);
-        let lh = height_for_width(lw);
+        ui.output_panel_open.store(drawer.is_open(), Ordering::Relaxed);
+        let lh = height_for_width(lw, drawer.is_open());
         let logical_size = (f64::from(lw), f64::from(lh));
         let phys = (
             (logical_size.0 * scale).round() as u32,
@@ -274,7 +301,12 @@ impl Ms20Window {
         );
         let surface = PanelSurface::new(window, phys);
         let mut panel = PanelRenderer::new();
+        panel.active_drawer = drawer;
+        panel.preset_idx = (params.preset_idx.load(Ordering::Relaxed) as usize)
+            .min(FACTORY_PRESETS.len().saturating_sub(1));
         let cables_gen = params.cables.generation();
+        let arp_records_cache = params.arp_records.snapshot();
+        let arp_records_gen = params.arp_records.generation();
         Self::load_cables_into_panel(&params, &mut panel);
         Self {
             context,
@@ -286,8 +318,12 @@ impl Ms20Window {
             scale,
             cursor: (0.0, 0.0),
             shift: false,
+            alt: false,
             drag_knob: None,
+            drag_lfo_knob: None,
             drag_resize: None,
+            arp_records_cache,
+            arp_records_gen,
             pending_resize_w: None,
             last_click: None,
             trig_held: false,
@@ -323,6 +359,7 @@ impl Ms20Window {
         apply_preset(&self.params, &setter, &FACTORY_PRESETS[i]);
         Self::load_cables_into_panel(&self.params, &mut self.panel);
         self.cables_gen = self.params.cables.generation();
+        self.params.preset_idx.store(i as u32, Ordering::Relaxed);
         self.panel.preset_idx = i;
         self.panel.preset_modified = false;
         self.panel.preset_menu_open = false;
@@ -345,38 +382,149 @@ impl Ms20Window {
 
     fn to_face_px(&self, lx: f64, ly: f64) -> [f32; 2] {
         let fx = (lx / self.logical_size.0) as f32 * self.panel.manifest.face.w as f32;
-        let fy = (ly / self.logical_size.1) as f32 * self.panel.manifest.face.h as f32;
+        let fy = (ly / self.logical_size.1) as f32 * self.panel.active_h() as f32;
         [fx, fy]
     }
 
-    fn apply_resize(&mut self, window: &mut Window<'_>, new_w: u32) {
+    fn apply_drawer(&mut self, window: &mut Window<'_>, new_w: u32, drawer: ActiveDrawer) {
         let new_w = new_w.clamp(MIN_LOGICAL_W, MAX_LOGICAL_W);
         let cur_w = self.logical_size.0.round() as u32;
-        if new_w == cur_w {
+        let cur_drawer = self.panel.active_drawer;
+        let was_open = cur_drawer.is_open();
+        let now_open = drawer.is_open();
+
+        // Switching between two 3840x900 drawers at the same width requires ZERO window resize!
+        if new_w == cur_w && was_open == now_open {
+            if drawer != cur_drawer {
+                self.panel.active_drawer = drawer;
+                self.params
+                    .active_drawer
+                    .store(drawer as u32, Ordering::Relaxed);
+                self.panel.invalidate_all();
+            }
             return;
         }
-        let new_h = height_for_width(new_w);
+
+        let new_h = height_for_width(new_w, now_open);
         let prev_w = self.ui.editor_width.swap(new_w, Ordering::Relaxed);
+        let prev_open = self.ui.output_panel_open.swap(now_open, Ordering::Relaxed);
+        let prev_drawer = self
+            .params
+            .active_drawer
+            .swap(drawer as u32, Ordering::Relaxed);
         self.params.editor_width.store(new_w, Ordering::Relaxed);
+        self.params
+            .output_panel_open
+            .store(now_open, Ordering::Relaxed);
         if self.context.request_resize() {
+            self.panel.active_drawer = drawer;
             self.logical_size = (f64::from(new_w), f64::from(new_h));
             window.resize(Size::new(self.logical_size.0, self.logical_size.1));
             let pw = (self.logical_size.0 * self.scale).round().max(1.0) as u32;
             let ph = (self.logical_size.1 * self.scale).round().max(1.0) as u32;
-            if self.surface.resize((pw, ph)) {
-                self.panel.invalidate_all();
-            }
+            let _ = self.surface.resize((pw, ph));
+            self.panel.invalidate_all();
         } else {
             self.ui.editor_width.store(prev_w, Ordering::Relaxed);
+            self.ui.output_panel_open.store(prev_open, Ordering::Relaxed);
             self.params.editor_width.store(prev_w, Ordering::Relaxed);
+            self.params
+                .output_panel_open
+                .store(prev_open, Ordering::Relaxed);
+            self.params
+                .active_drawer
+                .store(prev_drawer, Ordering::Relaxed);
         }
+    }
+
+    fn apply_arp_action(&mut self, action: ArpAction) {
+        let setter = ParamSetter::new(self.context.as_ref());
+        match action {
+            ArpAction::ToggleParam(p) => {
+                let vals = self.params.arp_values();
+                let next = vals.stepped(p, 1);
+                self.params.begin_arp_gesture(&setter, p);
+                self.params.set_arp_plain(&setter, p, next);
+                self.params.end_arp_gesture(&setter, p);
+                self.panel.preset_modified = true;
+            }
+            ArpAction::SetParam { param, value } => {
+                self.params.begin_arp_gesture(&setter, param);
+                self.params.set_arp_plain(&setter, param, value);
+                self.params.end_arp_gesture(&setter, param);
+                self.panel.preset_modified = true;
+            }
+            ArpAction::StepParam { param, delta } => {
+                let vals = self.params.arp_values();
+                let next = vals.stepped(param, delta);
+                self.params.begin_arp_gesture(&setter, param);
+                self.params.set_arp_plain(&setter, param, next);
+                self.params.end_arp_gesture(&setter, param);
+                self.panel.preset_modified = true;
+            }
+            ArpAction::BeginGesture(p) => {
+                self.params.begin_arp_gesture(&setter, p);
+            }
+            ArpAction::DragParam { param, value } => {
+                self.params.set_arp_plain(&setter, param, value);
+                self.panel.preset_modified = true;
+            }
+            ArpAction::EndGesture(p) => {
+                self.params.end_arp_gesture(&setter, p);
+            }
+            ArpAction::UpdateRecords(recs) => {
+                self.arp_records_cache = recs.clone();
+                self.params.arp_records.set_records(recs);
+                self.arp_records_gen = self.params.arp_records.generation();
+                self.panel.preset_modified = true;
+            }
+            ArpAction::Ui => {}
+        }
+    }
+
+    fn handle_output_button(&mut self, idx: usize) {
+        let id = self.panel.output.manifest.buttons[idx].id.clone();
+        let setter = ParamSetter::new(self.context.as_ref());
+        let set_p = |p_id: &str, norm: f32| {
+            self.params.begin_gesture(&setter, p_id);
+            self.params.set_normalized(&setter, p_id, norm);
+            self.params.end_gesture(&setter, p_id);
+        };
+        match id.as_str() {
+            "mode_mono" => {
+                set_p("poly", 0.0);
+                set_p("unison", 0.0);
+            }
+            "mode_poly" => {
+                set_p("unison", 0.0);
+                set_p("poly", 1.0);
+            }
+            "mode_unison" => {
+                set_p("poly", 0.0);
+                set_p("unison", 1.0);
+            }
+            "prio_low" => set_p("note_priority", 0.0),
+            "prio_last" => set_p("note_priority", 0.5),
+            "prio_high" => set_p("note_priority", 1.0),
+            "st_scatter" => set_p("doubled", 0.0),
+            "st_double" => set_p("doubled", 1.0),
+            "pl_even" => set_p("placement", 0.0),
+            "pl_center" => set_p("placement", 1.0),
+            "auto_gain" => {
+                let next = if self.params.auto_gain.value() { 0.0 } else { 1.0 };
+                set_p("auto_gain", next);
+            }
+            _ => return,
+        }
+        self.panel.preset_modified = true;
     }
 }
 
 impl WindowHandler for Ms20Window {
     fn on_frame(&mut self, window: &mut Window<'_>) {
         if let Some(target_w) = self.pending_resize_w.take() {
-            self.apply_resize(window, target_w);
+            let drawer = self.panel.active_drawer;
+            self.apply_drawer(window, target_w, drawer);
         }
 
         let pw = (self.logical_size.0 * self.scale).round().max(1.0) as u32;
@@ -403,9 +551,48 @@ impl WindowHandler for Ms20Window {
             peak: peak.clamp(0.0, 1.0),
             esptrig: esptrig.clamp(0.0, 1.0),
         };
-        let dirty = self
-            .panel
-            .render_dirty(|id| params.normalized_by_id(id), self.trig_held, leds);
+        let mut voice_dots = [(0.0f32, 0.0f32); 20];
+        for (i, slot) in self.ui.voice_dots.iter().enumerate() {
+            let packed = slot.load(Ordering::Relaxed);
+            let pan_u = (packed >> 16) as u16;
+            let br_u = (packed & 0xffff) as u16;
+            let pan = (f32::from(pan_u) / 65535.0) * 2.0 - 1.0;
+            let br = f32::from(br_u) / 65535.0;
+            voice_dots[i] = (pan, br);
+        }
+        let cur_arp_gen = self.params.arp_records.generation();
+        if cur_arp_gen != self.arp_records_gen {
+            self.arp_records_cache = self.params.arp_records.snapshot();
+            self.arp_records_gen = cur_arp_gen;
+        }
+        let out_ui = OutputUiState {
+            auto_gain_db: f32::from_bits(self.ui.auto_gain_db.load(Ordering::Relaxed)),
+            voice_dots,
+            rev2_active: params.ftype.value(),
+        };
+        let lfo_settings = params.lfo_settings();
+        let lfo_readings = self.ui.lfo_scope.read_all();
+        let lfo_routing = params.lfo_patch.patch.routing();
+        let lfo_patch_gen = params.lfo_patch.patch.generation();
+        let arp_params = params.arp_values();
+        let arp_sequence = self.ui.arp_watch.read();
+        let drawer_in = DrawerRenderInput {
+            output: out_ui,
+            lfo_settings: &lfo_settings,
+            lfo_readings: &lfo_readings,
+            lfo_routing: &lfo_routing,
+            lfo_patch_gen,
+            arp_params: &arp_params,
+            arp_records: &self.arp_records_cache,
+            arp_records_gen: self.arp_records_gen,
+            arp_sequence,
+        };
+        let dirty = self.panel.render_dirty(
+            |id| params.normalized_by_id(id),
+            self.trig_held,
+            leds,
+            &drawer_in,
+        );
         self.surface.present_dirty(&self.panel, &dirty);
     }
 
@@ -427,6 +614,7 @@ impl WindowHandler for Ms20Window {
             }
             Event::Keyboard(ke) => {
                 self.shift = ke.modifiers.contains(Modifiers::SHIFT);
+                self.alt = ke.modifiers.contains(Modifiers::ALT);
                 if ke.state != KeyState::Down {
                     return EventStatus::Ignored;
                 }
@@ -434,6 +622,10 @@ impl WindowHandler for Ms20Window {
                     Key::Escape if self.panel.preset_menu_open => {
                         self.panel.preset_menu_open = false;
                         self.panel.preset_hover = None;
+                        return EventStatus::Captured;
+                    }
+                    Key::Escape if self.panel.lfo_drag.is_some() => {
+                        self.panel.lfo_drag = None;
                         return EventStatus::Captured;
                     }
                     Key::Escape if self.panel.pending_jack.is_some() => {
@@ -463,7 +655,7 @@ impl WindowHandler for Ms20Window {
                             _ => None,
                         };
                         if let Some(w) = target {
-                            self.apply_resize(window, w);
+                            let d = self.panel.active_drawer; self.apply_drawer(window, w, d);
                             return EventStatus::Captured;
                         }
                     }
@@ -480,7 +672,7 @@ impl WindowHandler for Ms20Window {
                 if let Some(grip) = &self.drag_resize {
                     // Use both horizontal and vertical motion so dragging diagonally feels locked 1:1
                     let w_from_x = position.x + grip.offset_x;
-                    let w_from_y = (position.y + grip.offset_y) * (ASPECT_W / ASPECT_H);
+                    let w_from_y = (position.y + grip.offset_y) * (ASPECT_W / (if self.panel.active_drawer.is_open() { ASPECT_H_EXPANDED } else { ASPECT_H_COLLAPSED }));
                     let target_w = clamp_width(w_from_x.max(w_from_y));
                     self.pending_resize_w = Some(target_w);
                     window.set_mouse_cursor(MouseCursor::NwseResize);
@@ -506,11 +698,56 @@ impl WindowHandler for Ms20Window {
                     self.panel.preset_modified = true;
                     return EventStatus::Captured;
                 }
+                if let Some(ref mut drag) = self.drag_lfo_knob {
+                    let dy = drag.last_y - position.y;
+                    drag.last_y = position.y;
+                    let sens = if self.shift { 0.0012 } else { 0.0045 };
+                    drag.travel = (drag.travel + dy as f32 * sens).clamp(0.0, 1.0);
+                    let mut st = self.params.lfo_slot(drag.lfo).to_settings();
+                    st.set_knob(drag.kind, drag.travel);
+                    let setter = ParamSetter::new(self.context.as_ref());
+                    self.params.lfo_slot(drag.lfo).apply_settings(&setter, &st);
+                    self.panel.preset_modified = true;
+                    return EventStatus::Captured;
+                }
+                if let Some((lfo_idx, _)) = self.panel.lfo_drag {
+                    self.panel.lfo_drag = Some((lfo_idx, self.to_face_px(position.x, position.y)));
+                    return EventStatus::Captured;
+                }
                 if let Some((from, _)) = self.panel.pending_jack {
                     self.panel.pending_jack = Some((from, self.to_face_px(position.x, position.y)));
                     return EventStatus::Captured;
                 }
                 let pt = self.to_face_px(position.x, position.y);
+                if self.panel.active_drawer == ActiveDrawer::Arp
+                    && (self.panel.arp_ui.dragging() || pt[1] >= self.panel.output_y as f32)
+                {
+                    let arp_params = self.params.arp_values();
+                    let seq = self.ui.arp_watch.read();
+                    let model = ArpModel {
+                        params: &arp_params,
+                        records: &self.arp_records_cache,
+                        sequence: seq,
+                    };
+                    let mods = ArpModifiers {
+                        shift: self.shift,
+                        alt: self.alt,
+                        right: false,
+                    };
+                    if let Some(act) = on_arp_pointer_move(
+                        &mut self.panel.arp_ui,
+                        &self.panel.arp,
+                        &model,
+                        pt[0],
+                        pt[1],
+                        mods,
+                    ) {
+                        self.apply_arp_action(act);
+                    }
+                    if self.panel.arp_ui.dragging() {
+                        return EventStatus::Captured;
+                    }
+                }
                 let hit = self.panel.hit_test(pt[0], pt[1]);
                 self.panel.preset_hover = match hit {
                     Some(
@@ -518,7 +755,11 @@ impl WindowHandler for Ms20Window {
                         | HitTarget::PresetToggle
                         | HitTarget::PresetNext
                         | HitTarget::PresetItem(_)
-                        | HitTarget::PresetClearCables),
+                        | HitTarget::PresetClearCables
+                        | HitTarget::TabPanel
+                        | HitTarget::TabOutput
+                        | HitTarget::TabLfo
+                        | HitTarget::TabArp),
                     ) => Some(t),
                     _ => None,
                 };
@@ -545,6 +786,10 @@ impl WindowHandler for Ms20Window {
                                 | HitTarget::PresetNext
                                 | HitTarget::PresetItem(_)
                                 | HitTarget::PresetClearCables
+                                | HitTarget::TabPanel
+                                | HitTarget::TabOutput
+                                | HitTarget::TabLfo
+                                | HitTarget::TabArp
                         )
                     )
                 {
@@ -576,9 +821,108 @@ impl WindowHandler for Ms20Window {
                         self.panel.cables.clear();
                         self.panel.pending_jack = None;
                         self.save_panel_cables();
-                                self.panel.preset_modified = true;
                         self.panel.preset_modified = true;
                         self.panel.preset_menu_open = false;
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::TabPanel) => {
+                        let cur_w = self.logical_size.0.round() as u32;
+                        self.panel.preset_menu_open = false;
+                        self.apply_drawer(window, cur_w, ActiveDrawer::Panel);
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::TabOutput) => {
+                        let cur_w = self.logical_size.0.round() as u32;
+                        self.panel.preset_menu_open = false;
+                        self.apply_drawer(window, cur_w, ActiveDrawer::Output);
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::TabLfo) => {
+                        let cur_w = self.logical_size.0.round() as u32;
+                        self.panel.preset_menu_open = false;
+                        self.apply_drawer(window, cur_w, ActiveDrawer::Lfo);
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::TabArp) => {
+                        let cur_w = self.logical_size.0.round() as u32;
+                        self.panel.preset_menu_open = false;
+                        self.apply_drawer(window, cur_w, ActiveDrawer::Arp);
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::OutputButton(idx)) => {
+                        self.handle_output_button(idx);
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::Lfo(lfo_hit)) => {
+                        match lfo_hit {
+                            LfoHit::Button { lfo, kind } => {
+                                let mut st = self.params.lfo_slot(lfo).to_settings();
+                                st.press(kind);
+                                let setter = ParamSetter::new(self.context.as_ref());
+                                self.params.lfo_slot(lfo).apply_settings(&setter, &st);
+                                self.panel.preset_modified = true;
+                            }
+                            LfoHit::Knob { lfo, kind } => {
+                                let key = format!("lfo{lfo}_{kind:?}");
+                                let now = Instant::now();
+                                if let Some((prev_t, ref prev_id)) = self.last_click {
+                                    if prev_id == &key
+                                        && now.duration_since(prev_t) < Duration::from_millis(380)
+                                    {
+                                        let def_t = LfoSettings::default().knob_travel(kind);
+                                        let mut st = self.params.lfo_slot(lfo).to_settings();
+                                        st.set_knob(kind, def_t);
+                                        let setter = ParamSetter::new(self.context.as_ref());
+                                        self.params.lfo_slot(lfo).apply_settings(&setter, &st);
+                                        self.last_click = None;
+                                        return EventStatus::Captured;
+                                    }
+                                }
+                                self.last_click = Some((now, key));
+                                let st = self.params.lfo_slot(lfo).to_settings();
+                                self.drag_lfo_knob = Some(DragLfoKnob {
+                                    lfo,
+                                    kind,
+                                    last_y: self.cursor.1,
+                                    travel: st.knob_travel(kind),
+                                });
+                            }
+                            LfoHit::Jack(lfo) => {
+                                self.panel.lfo_drag = Some((lfo, pt));
+                            }
+                            LfoHit::Modulates(lfo) => {
+                                if modifiers.contains(Modifiers::ALT) || modifiers.contains(Modifiers::SHIFT) {
+                                    self.params.lfo_patch.patch.clear_lfo(lfo);
+                                    self.panel.preset_modified = true;
+                                }
+                            }
+                            LfoHit::Screen(_) => {}
+                        }
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::ArpArea) => {
+                        let arp_params = self.params.arp_values();
+                        let seq = self.ui.arp_watch.read();
+                        let model = ArpModel {
+                            params: &arp_params,
+                            records: &self.arp_records_cache,
+                            sequence: seq,
+                        };
+                        let mods = ArpModifiers {
+                            shift: modifiers.contains(Modifiers::SHIFT),
+                            alt: modifiers.contains(Modifiers::ALT),
+                            right: false,
+                        };
+                        if let Some(act) = on_arp_pointer_down(
+                            &mut self.panel.arp_ui,
+                            &self.panel.arp,
+                            &model,
+                            pt[0],
+                            pt[1],
+                            mods,
+                        ) {
+                            self.apply_arp_action(act);
+                        }
                         EventStatus::Captured
                     }
                     Some(HitTarget::ResizeGrip) => {
@@ -665,8 +1009,52 @@ impl WindowHandler for Ms20Window {
             }
             Event::Mouse(MouseEvent::ButtonPressed {
                 button: MouseButton::Right,
-                ..
+                modifiers,
             }) => {
+                let pt = self.to_face_px(self.cursor.0, self.cursor.1);
+                if self.panel.active_drawer == ActiveDrawer::Arp && pt[1] >= self.panel.output_y as f32 {
+                    let arp_params = self.params.arp_values();
+                    let seq = self.ui.arp_watch.read();
+                    let model = ArpModel {
+                        params: &arp_params,
+                        records: &self.arp_records_cache,
+                        sequence: seq,
+                    };
+                    let mods = ArpModifiers {
+                        shift: modifiers.contains(Modifiers::SHIFT),
+                        alt: modifiers.contains(Modifiers::ALT),
+                        right: true,
+                    };
+                    if let Some(act) = on_arp_pointer_down(
+                        &mut self.panel.arp_ui,
+                        &self.panel.arp,
+                        &model,
+                        pt[0],
+                        pt[1],
+                        mods,
+                    ) {
+                        self.apply_arp_action(act);
+                    }
+                    return EventStatus::Captured;
+                }
+                if let Some(HitTarget::Lfo(LfoHit::Modulates(lfo_idx))) = self.panel.hit_test(pt[0], pt[1]) {
+                    self.params.lfo_patch.patch.clear_lfo(lfo_idx);
+                    self.panel.preset_modified = true;
+                    return EventStatus::Captured;
+                }
+                if let Some(target) = self.panel.modulatable_target_at(pt[0], pt[1]) {
+                    let patch = &self.params.lfo_patch.patch;
+                    let mut removed = false;
+                    for k in 0..crate::lfo::LFOS {
+                        if patch.remove(k, target) {
+                            removed = true;
+                        }
+                    }
+                    if removed {
+                        self.panel.preset_modified = true;
+                        return EventStatus::Captured;
+                    }
+                }
                 if self.panel.pending_jack.is_some() {
                     self.panel.pending_jack = None;
                     return EventStatus::Captured;
@@ -686,6 +1074,32 @@ impl WindowHandler for Ms20Window {
             }) => {
                 if self.drag_resize.take().is_some() {
                     window.set_mouse_cursor(MouseCursor::Default);
+                }
+                if self.drag_lfo_knob.take().is_some() {
+                    return EventStatus::Captured;
+                }
+                if let Some((lfo_idx, _)) = self.panel.lfo_drag.take() {
+                    let pt = self.to_face_px(self.cursor.0, self.cursor.1);
+                    if let Some(target) = self.panel.modulatable_target_at(pt[0], pt[1]) {
+                        let patch = &self.params.lfo_patch.patch;
+                        if let Some(cur_d) = patch.depth(lfo_idx, target) {
+                            // Dropping again cycles depth (+25% -> +50% -> -25% -> remove)
+                            if (cur_d - DEFAULT_DEPTH).abs() < 0.05 {
+                                let _ = patch.set_depth(lfo_idx, target, 0.50);
+                            } else if cur_d > 0.0 {
+                                let _ = patch.set_depth(lfo_idx, target, -DEFAULT_DEPTH);
+                            } else {
+                                patch.remove(lfo_idx, target);
+                            }
+                        } else {
+                            let _ = patch.assign(lfo_idx, target, DEFAULT_DEPTH);
+                        }
+                        self.panel.preset_modified = true;
+                    }
+                    return EventStatus::Captured;
+                }
+                if let Some(act) = on_arp_pointer_up(&mut self.panel.arp_ui) {
+                    self.apply_arp_action(act);
                 }
                 if let Some(drag) = self.drag_knob.take() {
                     let setter = ParamSetter::new(self.context.as_ref());
@@ -722,6 +1136,30 @@ impl WindowHandler for Ms20Window {
             }
             Event::Mouse(MouseEvent::WheelScrolled { delta, modifiers }) => {
                 let pt = self.to_face_px(self.cursor.0, self.cursor.1);
+                if self.panel.active_drawer == ActiveDrawer::Arp && pt[1] >= self.panel.output_y as f32 {
+                    let notches = match delta {
+                        ScrollDelta::Lines { y, .. } => y,
+                        ScrollDelta::Pixels { y, .. } => y / 24.0,
+                    };
+                    let arp_params = self.params.arp_values();
+                    let seq = self.ui.arp_watch.read();
+                    let model = ArpModel {
+                        params: &arp_params,
+                        records: &self.arp_records_cache,
+                        sequence: seq,
+                    };
+                    if let Some(act) = on_arp_scroll(
+                        &self.panel.arp_ui,
+                        &self.panel.arp,
+                        &model,
+                        pt[0],
+                        pt[1],
+                        notches,
+                    ) {
+                        self.apply_arp_action(act);
+                        return EventStatus::Captured;
+                    }
+                }
                 if let Some(HitTarget::Knob(idx)) = self.panel.hit_test(pt[0], pt[1]) {
                     let k = &self.panel.manifest.knobs[idx];
                     let id = k.id.clone();
@@ -790,8 +1228,10 @@ impl Editor for Ms20Editor {
             .editor_width
             .load(Ordering::Relaxed)
             .clamp(MIN_LOGICAL_W, MAX_LOGICAL_W);
+        let open = ActiveDrawer::from_u32(self.params.active_drawer.load(Ordering::Relaxed)).is_open();
         self.ui.editor_width.store(w, Ordering::Relaxed);
-        (w, height_for_width(w))
+        self.ui.output_panel_open.store(open, Ordering::Relaxed);
+        (w, height_for_width(w, open))
     }
 
     fn set_scale_factor(&self, factor: f32) -> bool {

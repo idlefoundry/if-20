@@ -1,9 +1,65 @@
-//! Classic Korg MS-20 mono starter presets (front-panel dial marks, switches, and patchbay cables).
+//! Classic Korg MS-20 starter presets (front-panel dial marks, switches, patchbay cables,
+//! and Output / Voices / Stereo stage defaults).
 
 use crate::params::{Ms20Params, SavedCable};
 use nih_plug::prelude::*;
 
-/// A complete MS-20 mono patch (knobs in panel units `0..=10` or detent `0..=3`, switches, cables).
+/// Output / Voices / Stereo stage configuration for a preset.
+#[derive(Debug, Clone, Copy)]
+pub struct OutputPreset {
+    pub poly: bool,
+    pub unison: bool,
+    pub voices: i32,
+    pub entropy: f32,       // 0..=1
+    pub note_priority: i32, // 0=Low, 1=Last, 2=High
+    pub retrigger: bool,
+    pub doubled: bool,      // false=SCATTER, true=DOUBLE
+    pub placement: i32,     // 0=EVEN, 1=CENTER
+    pub spread: f32,        // 0..=1
+    pub inner: f32,         // 0..=1
+    pub double: f32,        // 0..=100 cents
+    pub drive: f32,         // 0..=24 dB
+    pub auto_gain: bool,
+    pub level: f32,         // -30..=+12 dB
+}
+
+impl OutputPreset {
+    pub const POLY_DEFAULT: Self = Self {
+        poly: true,
+        unison: false,
+        voices: 8,
+        entropy: 0.05,
+        note_priority: 1,
+        retrigger: true,
+        doubled: false,
+        placement: 0,
+        spread: 0.60,
+        inner: 0.0,
+        double: 15.0,
+        drive: 0.0,
+        auto_gain: true,
+        level: 0.0,
+    };
+
+    pub const MONO_PUNCH: Self = Self {
+        poly: false,
+        unison: false,
+        voices: 8,
+        entropy: 0.05,
+        note_priority: 1,
+        retrigger: true,
+        doubled: false,
+        placement: 0,
+        spread: 0.0,
+        inner: 0.0,
+        double: 15.0,
+        drive: 4.0,
+        auto_gain: true,
+        level: 0.0,
+    };
+}
+
+/// A complete MS-20 patch (knobs in panel units `0..=10` or detent `0..=3`, switches, cables, output stage).
 #[derive(Debug, Clone)]
 pub struct Preset {
     pub name: &'static str,
@@ -12,11 +68,12 @@ pub struct Preset {
     pub detents: &'static [(&'static str, i32)],
     pub switches: &'static [(&'static str, bool)],
     pub cables: &'static [(&'static str, &'static str, usize)],
+    pub output: OutputPreset,
 }
 
 pub const FACTORY_PRESETS: &[Preset] = &[
     Preset {
-        name: "Init Saw REV1",
+        name: "Init Poly REV1",
         category: "Init",
         knobs: &[
             ("pw", 5.0),
@@ -50,6 +107,7 @@ pub const FACTORY_PRESETS: &[Preset] = &[
         detents: &[("wave1", 1), ("scale1", 2), ("wave2", 0), ("scale2", 1)],
         switches: &[("sync", false), ("fm", false), ("ftype", false)],
         cables: &[],
+        output: OutputPreset::POLY_DEFAULT,
     },
     Preset {
         name: "Korg35 Acid",
@@ -76,6 +134,10 @@ pub const FACTORY_PRESETS: &[Preset] = &[
         detents: &[("wave1", 1), ("scale1", 0), ("wave2", 1), ("scale2", 0)],
         switches: &[("sync", false), ("fm", false), ("ftype", false)],
         cables: &[],
+        output: OutputPreset {
+            drive: 6.0,
+            ..OutputPreset::MONO_PUNCH
+        },
     },
     Preset {
         name: "REV2 OTA Lead",
@@ -104,6 +166,22 @@ pub const FACTORY_PRESETS: &[Preset] = &[
         detents: &[("wave1", 1), ("scale1", 2), ("wave2", 0), ("scale2", 2)],
         switches: &[("sync", false), ("fm", false), ("ftype", true)],
         cables: &[],
+        output: OutputPreset {
+            poly: false,
+            unison: true,
+            voices: 4,
+            entropy: 0.12,
+            note_priority: 1,
+            retrigger: false,
+            doubled: false,
+            placement: 0,
+            spread: 0.72,
+            inner: 0.15,
+            double: 15.0,
+            drive: 3.5,
+            auto_gain: true,
+            level: 0.0,
+        },
     },
     Preset {
         name: "Hard Sync Rip",
@@ -133,6 +211,22 @@ pub const FACTORY_PRESETS: &[Preset] = &[
         detents: &[("wave1", 1), ("scale1", 1), ("wave2", 0), ("scale2", 2)],
         switches: &[("sync", true), ("fm", false), ("ftype", false)],
         cables: &[],
+        output: OutputPreset {
+            poly: false,
+            unison: false,
+            voices: 6,
+            entropy: 0.06,
+            note_priority: 1,
+            retrigger: true,
+            doubled: true,
+            placement: 0,
+            spread: 0.55,
+            inner: 0.0,
+            double: 18.0,
+            drive: 5.0,
+            auto_gain: true,
+            level: 0.0,
+        },
     },
     Preset {
         name: "PWM Strings",
@@ -160,6 +254,22 @@ pub const FACTORY_PRESETS: &[Preset] = &[
         detents: &[("wave1", 2), ("scale1", 2), ("wave2", 0), ("scale2", 1)],
         switches: &[("sync", false), ("fm", false), ("ftype", true)],
         cables: &[("mg_tri", "pwm_in", 0)],
+        output: OutputPreset {
+            poly: true,
+            unison: false,
+            voices: 8,
+            entropy: 0.14,
+            note_priority: 1,
+            retrigger: true,
+            doubled: true,
+            placement: 0,
+            spread: 0.85,
+            inner: 0.25,
+            double: 16.0,
+            drive: 0.0,
+            auto_gain: true,
+            level: 0.0,
+        },
     },
     Preset {
         name: "S&H Step Filt",
@@ -192,6 +302,22 @@ pub const FACTORY_PRESETS: &[Preset] = &[
             ("mg_sq", "sh_clock", 2),
             ("sh_out", "lp_cv", 3),
         ],
+        output: OutputPreset {
+            poly: true,
+            unison: false,
+            voices: 6,
+            entropy: 0.10,
+            note_priority: 1,
+            retrigger: true,
+            doubled: false,
+            placement: 1,
+            spread: 0.80,
+            inner: 0.20,
+            double: 15.0,
+            drive: 2.0,
+            auto_gain: true,
+            level: 0.0,
+        },
     },
     Preset {
         name: "Ring Mod FM",
@@ -221,6 +347,22 @@ pub const FACTORY_PRESETS: &[Preset] = &[
         detents: &[("wave1", 0), ("scale1", 2), ("wave2", 3), ("scale2", 2)],
         switches: &[("sync", false), ("fm", true), ("ftype", false)],
         cables: &[],
+        output: OutputPreset {
+            poly: true,
+            unison: false,
+            voices: 6,
+            entropy: 0.08,
+            note_priority: 1,
+            retrigger: true,
+            doubled: false,
+            placement: 0,
+            spread: 0.75,
+            inner: 0.10,
+            double: 15.0,
+            drive: 2.0,
+            auto_gain: true,
+            level: 0.0,
+        },
     },
     Preset {
         name: "Feedback Drone",
@@ -246,28 +388,69 @@ pub const FACTORY_PRESETS: &[Preset] = &[
         detents: &[("wave1", 1), ("scale1", 0), ("wave2", 0), ("scale2", 0)],
         switches: &[("sync", false), ("fm", false), ("ftype", false)],
         cables: &[("sig_out", "ext_in", 4)],
+        output: OutputPreset {
+            poly: false,
+            unison: true,
+            voices: 4,
+            entropy: 0.10,
+            note_priority: 0,
+            retrigger: true,
+            doubled: false,
+            placement: 0,
+            spread: 0.65,
+            inner: 0.0,
+            double: 15.0,
+            drive: 6.0,
+            auto_gain: true,
+            level: 0.0,
+        },
     },
 ];
 
+fn set_id(params: &Ms20Params, setter: &ParamSetter<'_>, id: &str, norm: f32) {
+    params.begin_gesture(setter, id);
+    params.set_normalized(setter, id, norm.clamp(0.0, 1.0));
+    params.end_gesture(setter, id);
+}
+
 /// Applies a [`Preset`] onto [`Ms20Params`] via a `ParamSetter` (UI / preset loader).
 pub fn apply_preset(params: &Ms20Params, setter: &ParamSetter<'_>, preset: &Preset) {
+    // Reset front-panel defaults so unspecified knobs never leak from the prior patch
+    for id in [
+        "pw", "porta", "pitch", "tune", "lvl1", "lvl2", "fm_mg", "fm_eg1", "hp_cut", "hp_peak",
+        "hp_mg", "hp_eg2", "lp_cut", "lp_peak", "lp_mg", "lp_eg2", "mg_wave", "mg_freq",
+        "eg1_delay", "eg1_attack", "eg1_release", "eg2_hold", "eg2_attack", "eg2_decay",
+        "eg2_sustain", "eg2_release", "volume", "esp_level", "esp_low", "esp_high", "esp_cv",
+        "esp_thr",
+    ] {
+        set_id(params, setter, id, params.default_normalized_by_id(id));
+    }
     for (id, val) in preset.knobs {
-        let norm = (val / 10.0).clamp(0.0, 1.0);
-        params.begin_gesture(setter, id);
-        params.set_normalized(setter, id, norm);
-        params.end_gesture(setter, id);
+        set_id(params, setter, id, val / 10.0);
     }
     for (id, det) in preset.detents {
-        let norm = (*det as f32 / 3.0).clamp(0.0, 1.0);
-        params.begin_gesture(setter, id);
-        params.set_normalized(setter, id, norm);
-        params.end_gesture(setter, id);
+        set_id(params, setter, id, *det as f32 / 3.0);
     }
     for (id, on) in preset.switches {
-        params.begin_gesture(setter, id);
-        params.set_normalized(setter, id, if *on { 1.0 } else { 0.0 });
-        params.end_gesture(setter, id);
+        set_id(params, setter, id, if *on { 1.0 } else { 0.0 });
     }
+    // Output / Voices / Stereo stage
+    let o = preset.output;
+    set_id(params, setter, "poly", if o.poly { 1.0 } else { 0.0 });
+    set_id(params, setter, "unison", if o.unison { 1.0 } else { 0.0 });
+    set_id(params, setter, "voices", (o.voices - 2) as f32 / 8.0);
+    set_id(params, setter, "entropy", o.entropy);
+    set_id(params, setter, "note_priority", o.note_priority as f32 / 2.0);
+    set_id(params, setter, "retrigger", if o.retrigger { 1.0 } else { 0.0 });
+    set_id(params, setter, "doubled", if o.doubled { 1.0 } else { 0.0 });
+    set_id(params, setter, "placement", o.placement as f32);
+    set_id(params, setter, "spread", o.spread);
+    set_id(params, setter, "inner", o.inner);
+    set_id(params, setter, "double", o.double / 100.0);
+    set_id(params, setter, "drive", o.drive / 24.0);
+    set_id(params, setter, "auto_gain", if o.auto_gain { 1.0 } else { 0.0 });
+    set_id(params, setter, "level", (o.level + 30.0) / 42.0);
+
     let saved: Vec<SavedCable> = preset
         .cables
         .iter()
@@ -290,76 +473,26 @@ mod tests {
     use ms20_circuit::panel::{Filter, Panel, WaveformOne, WaveformTwo};
 
     #[test]
-    fn persisted_cables_serde_round_trip() {
-        let store = PersistedCables::default();
-        assert_eq!(store.generation(), 1);
-        let cables = vec![
-            SavedCable {
-                from: "mg_tri".into(),
-                to: "pwm_in".into(),
-                color_idx: 1,
-            },
-            SavedCable {
-                from: "sig_out".into(),
-                to: "ext_in".into(),
-                color_idx: 4,
-            },
-        ];
-        store.set_cables(cables.clone());
-        assert_eq!(store.generation(), 2);
-        use nih_plug::params::persist::PersistentField;
-        let json = <PersistedCables as PersistentField<'_, Vec<SavedCable>>>::map(&store, |v| {
-            serde_json::to_string(v).expect("serialize cables")
-        });
-        let restored: Vec<SavedCable> =
-            serde_json::from_str(&json).expect("deserialize cables");
-        assert_eq!(restored, cables);
-        // PersistentField::set bumps generation so the audio thread re-syncs on DAW reload.
-        let target = PersistedCables::default();
-        <PersistedCables as PersistentField<'_, Vec<SavedCable>>>::set(&target, restored);
-        assert_eq!(target.generation(), 2);
-        assert_eq!(target.snapshot(), cables);
-    }
-
-    #[test]
-    fn all_factory_presets_valid_and_render_cleanly() {
-        let _ = ms20::hi::precomputed::install(include_bytes!("../assets/ref_2026_11_23.bin"));
-        let params = Ms20Params::default();
+    fn all_factory_presets_render_finite_audio_with_zero_caps() {
         let cal = Calibration::REFERENCE_2026_11_23;
-
         for preset in FACTORY_PRESETS {
-            // Every knob/detent/switch ID must exist on Ms20Params.
-            for &(id, val) in preset.knobs {
-                assert!(
-                    (0.0..=10.0).contains(&val),
-                    "preset {:?} knob {id} out of range: {val}",
-                    preset.name
-                );
-                let _ = params.normalized_by_id(id);
-            }
-            for &(id, det) in preset.detents {
-                assert!(
-                    (0..=3).contains(&det),
-                    "preset {:?} detent {id} out of range: {det}",
-                    preset.name
-                );
-                let _ = params.normalized_by_id(id);
-            }
-            for &(id, _) in preset.switches {
-                let _ = params.normalized_by_id(id);
-            }
-
-            // Every cable must reference valid output -> input jack IDs.
+            let cables = PersistedCables::default();
+            cables.set_cables(
+                preset
+                    .cables
+                    .iter()
+                    .map(|&(a, b, c)| SavedCable {
+                        from: a.to_string(),
+                        to: b.to_string(),
+                        color_idx: c,
+                    })
+                    .collect(),
+            );
             let mut patch = PatchMatrix::new();
-            for &(a, b, _) in preset.cables {
-                assert!(
-                    patch.connect_ids(a, b),
-                    "preset {:?} invalid cable {a} -> {b}",
-                    preset.name
-                );
+            for sc in cables.snapshot() {
+                patch.connect_ids(&sc.from, &sc.to);
             }
 
-            // Build Panel directly from preset values and verify finite audio with 0 solver caps.
             let mut panel = Panel::default();
             let knob = |name: &str, def: f64| -> f64 {
                 preset

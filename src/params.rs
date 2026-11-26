@@ -1,7 +1,12 @@
+use crate::arp::{ArpParam, ArpParamsValues, PersistedArpRecords, RATE_NAMES, SHAPE_NAMES};
+use crate::lfo::{
+    fade_from_travel, fade_to_travel, rate_from_travel, rate_to_travel, LfoDivision, LfoMode,
+    LfoPatch, LfoSettings, LfoWave, SavedLfoPatch, LFOS,
+};
 use nih_plug::params::persist::PersistentField;
 use nih_plug::prelude::*;
 use serde::{Deserialize, Serialize};
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// Serializable patchbay cable stored in CLAP plugin state by jack manifest IDs.
@@ -67,6 +72,238 @@ impl<'a> PersistentField<'a, Vec<SavedCable>> for PersistedCables {
     {
         let guard = self.cables.lock().unwrap_or_else(|e| e.into_inner());
         f(&guard)
+    }
+}
+
+/// Persisted wrapper around lock-free [`LfoPatch`] so DAW state save/load restores all
+/// LFO-to-knob modulation assignments seamlessly.
+#[derive(Debug)]
+pub struct PersistedLfoPatch {
+    pub patch: Arc<LfoPatch>,
+}
+
+impl Default for PersistedLfoPatch {
+    fn default() -> Self {
+        Self {
+            patch: Arc::new(LfoPatch::new()),
+        }
+    }
+}
+
+impl<'a> PersistentField<'a, SavedLfoPatch> for PersistedLfoPatch {
+    fn set(&self, new_value: SavedLfoPatch) {
+        self.patch.load(&new_value);
+    }
+
+    fn map<F, R>(&self, f: F) -> R
+    where
+        F: Fn(&SavedLfoPatch) -> R,
+    {
+        let saved = self.patch.saved();
+        f(&saved)
+    }
+}
+
+/// Note priority in MONO and UNISON modes (matches CA-72 / CA-74).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotePriority {
+    Low = 0,
+    Last = 1,
+    High = 2,
+}
+
+impl NotePriority {
+    pub fn from_i32(v: i32) -> Self {
+        match v {
+            0 => Self::Low,
+            2 => Self::High,
+            _ => Self::Last,
+        }
+    }
+}
+
+/// Automatable parameters for one of the 4 CA-72-style LFOs.
+#[derive(Params)]
+pub struct LfoSlotParams {
+    #[id = "on"]
+    pub on: BoolParam,
+    #[id = "timed"]
+    pub timed: BoolParam,
+    #[id = "cont"]
+    pub cont: BoolParam,
+    #[id = "mono"]
+    pub mono: BoolParam,
+    #[id = "uni"]
+    pub uni: BoolParam,
+    #[id = "rev"]
+    pub rev: BoolParam,
+    #[id = "wave"]
+    pub wave: IntParam,
+    #[id = "shape_cont"]
+    pub shape_cont: FloatParam,
+    /// Travel 0..=1 mapped via CA-72 skewed rate law (`rate_from_travel`).
+    #[id = "rate"]
+    pub rate: FloatParam,
+    #[id = "division"]
+    pub division: IntParam,
+    #[id = "phase"]
+    pub phase: FloatParam,
+    /// Travel 0..=1 mapped via signed cube-root fade law (`fade_from_travel`).
+    #[id = "fade"]
+    pub fade: FloatParam,
+    #[id = "mode"]
+    pub mode: IntParam,
+}
+
+impl LfoSlotParams {
+    fn new(idx: usize) -> Self {
+        let def = LfoSettings::default();
+        let p = format!("LFO {}", idx + 1);
+        Self {
+            on: BoolParam::new(format!("{p} On"), def.on),
+            timed: BoolParam::new(format!("{p} Sync"), def.timed),
+            cont: BoolParam::new(format!("{p} Continuous"), def.cont),
+            mono: BoolParam::new(format!("{p} Mono"), def.mono),
+            uni: BoolParam::new(format!("{p} Unipolar"), def.uni),
+            rev: BoolParam::new(format!("{p} Reverse"), def.rev),
+            wave: IntParam::new(
+                format!("{p} Waveform"),
+                def.wave.index() as i32,
+                IntRange::Linear { min: 0, max: 5 },
+            )
+            .with_value_to_string(Arc::new(|v| {
+                LfoWave::from_index(v.max(0) as usize).label().to_string()
+            })),
+            shape_cont: FloatParam::new(
+                format!("{p} Shape"),
+                def.shape_cont,
+                FloatRange::Linear { min: 0.0, max: 1.0 },
+            ),
+            rate: FloatParam::new(
+                format!("{p} Rate"),
+                rate_to_travel(def.rate_hz),
+                FloatRange::Linear { min: 0.0, max: 1.0 },
+            )
+            .with_value_to_string(Arc::new(|t| format!("{:.2} Hz", rate_from_travel(t)))),
+            division: IntParam::new(
+                format!("{p} Division"),
+                def.division.index() as i32,
+                IntRange::Linear { min: 0, max: 17 },
+            )
+            .with_value_to_string(Arc::new(|v| {
+                LfoDivision::from_index(v.max(0) as usize)
+                    .label()
+                    .to_string()
+            })),
+            phase: FloatParam::new(
+                format!("{p} Phase"),
+                def.phase_deg,
+                FloatRange::Linear {
+                    min: 0.0,
+                    max: 360.0,
+                },
+            )
+            .with_unit(" deg")
+            .with_value_to_string(formatters::v2s_f32_rounded(0)),
+            fade: FloatParam::new(
+                format!("{p} Fade"),
+                fade_to_travel(def.fade_sec),
+                FloatRange::Linear { min: 0.0, max: 1.0 },
+            )
+            .with_value_to_string(Arc::new(|t| {
+                let s = fade_from_travel(t);
+                if s.abs() < 0.005 {
+                    "Off".to_string()
+                } else if s > 0.0 {
+                    format!("In {s:.2} s")
+                } else {
+                    format!("Out {:.2} s", -s)
+                }
+            })),
+            mode: IntParam::new(
+                format!("{p} Mode"),
+                match def.mode {
+                    LfoMode::Free => 0,
+                    LfoMode::Retrig => 1,
+                    LfoMode::Env => 2,
+                },
+                IntRange::Linear { min: 0, max: 2 },
+            )
+            .with_value_to_string(Arc::new(|v| {
+                match v {
+                    1 => LfoMode::Retrig,
+                    2 => LfoMode::Env,
+                    _ => LfoMode::Free,
+                }
+                .label()
+                .to_string()
+            })),
+        }
+    }
+
+    pub fn to_settings(&self) -> LfoSettings {
+        LfoSettings {
+            on: self.on.value(),
+            timed: self.timed.value(),
+            cont: self.cont.value(),
+            mono: self.mono.value(),
+            uni: self.uni.value(),
+            rev: self.rev.value(),
+            wave: LfoWave::from_index(self.wave.value().max(0) as usize),
+            shape_cont: self.shape_cont.value(),
+            rate_hz: rate_from_travel(self.rate.value()),
+            division: LfoDivision::from_index(self.division.value().max(0) as usize),
+            phase_deg: self.phase.value(),
+            fade_sec: fade_from_travel(self.fade.value()),
+            mode: match self.mode.value() {
+                1 => LfoMode::Retrig,
+                2 => LfoMode::Env,
+                _ => LfoMode::Free,
+            },
+            level: 1.0,
+        }
+    }
+
+    pub fn apply_settings(&self, setter: &ParamSetter<'_>, s: &LfoSettings) {
+        let set_b = |p: &BoolParam, v: bool| {
+            if p.value() != v {
+                setter.begin_set_parameter(p);
+                setter.set_parameter(p, v);
+                setter.end_set_parameter(p);
+            }
+        };
+        let set_i = |p: &IntParam, v: i32| {
+            if p.value() != v {
+                setter.begin_set_parameter(p);
+                setter.set_parameter(p, v);
+                setter.end_set_parameter(p);
+            }
+        };
+        let set_f = |p: &FloatParam, v: f32| {
+            if (p.value() - v).abs() > 1e-5 {
+                setter.begin_set_parameter(p);
+                setter.set_parameter(p, v);
+                setter.end_set_parameter(p);
+            }
+        };
+        set_b(&self.on, s.on);
+        set_b(&self.timed, s.timed);
+        set_b(&self.cont, s.cont);
+        set_b(&self.mono, s.mono);
+        set_b(&self.uni, s.uni);
+        set_b(&self.rev, s.rev);
+        set_i(&self.wave, s.wave.index() as i32);
+        set_f(&self.shape_cont, s.shape_cont.clamp(0.0, 1.0));
+        set_f(&self.rate, rate_to_travel(s.rate_hz));
+        set_i(&self.division, s.division.index() as i32);
+        set_f(&self.phase, s.phase_deg.clamp(0.0, 360.0));
+        set_f(&self.fade, fade_to_travel(s.fade_sec));
+        let mode_i = match s.mode {
+            LfoMode::Free => 0,
+            LfoMode::Retrig => 1,
+            LfoMode::Env => 2,
+        };
+        set_i(&self.mode, mode_i);
     }
 }
 
@@ -160,7 +397,7 @@ pub struct Ms20Params {
     #[id = "esp_thr"]
     pub esp_thr: FloatParam,
 
-    // Slide switches
+    // Slide switches (Main MS-20 panel)
     #[id = "sync"]
     pub sync: BoolParam,
     #[id = "fm"]
@@ -168,11 +405,91 @@ pub struct Ms20Params {
     #[id = "ftype"]
     pub ftype: BoolParam,
 
-    // Persisted non-automatable UI & patchbay state (saved/restored with DAW project state)
+    // Output / Voices / Stereo Panel (CA-72 parity)
+    #[id = "poly"]
+    pub poly: BoolParam,
+    #[id = "unison"]
+    pub unison: BoolParam,
+    #[id = "voices"]
+    pub voices: IntParam,
+    #[id = "entropy"]
+    pub entropy: FloatParam,
+    #[id = "note_priority"]
+    pub note_priority: IntParam,
+    #[id = "retrigger"]
+    pub retrigger: BoolParam,
+    #[id = "doubled"]
+    pub doubled: BoolParam,
+    #[id = "placement"]
+    pub placement: IntParam,
+    #[id = "spread"]
+    pub spread: FloatParam,
+    #[id = "inner"]
+    pub inner: FloatParam,
+    #[id = "double"]
+    pub double: FloatParam,
+    #[id = "drive"]
+    pub drive: FloatParam,
+    #[id = "auto_gain"]
+    pub auto_gain: BoolParam,
+    #[id = "level"]
+    pub level: FloatParam,
+
+    // Arpeggiator Panel (Ohr / Olifant arp-contour parity, 14 params)
+    #[id = "arp_on"]
+    pub arp_on: BoolParam,
+    #[id = "arp_shape"]
+    pub arp_shape: IntParam,
+    #[id = "arp_rate"]
+    pub arp_rate: IntParam,
+    #[id = "arp_steps"]
+    pub arp_steps: IntParam,
+    #[id = "arp_auto_steps"]
+    pub arp_auto_steps: BoolParam,
+    #[id = "arp_octaves"]
+    pub arp_octaves: IntParam,
+    #[id = "arp_gate"]
+    pub arp_gate: FloatParam,
+    #[id = "arp_swing"]
+    pub arp_swing: FloatParam,
+    #[id = "arp_rests_ties"]
+    pub arp_rests_ties: BoolParam,
+    #[id = "arp_hold"]
+    pub arp_hold: BoolParam,
+    #[id = "arp_pitch_invert"]
+    pub arp_pitch_invert: BoolParam,
+    #[id = "arp_pitch_reverse"]
+    pub arp_pitch_reverse: BoolParam,
+    #[id = "arp_vel_invert"]
+    pub arp_vel_invert: BoolParam,
+    #[id = "arp_vel_reverse"]
+    pub arp_vel_reverse: BoolParam,
+
+    // 4 CA-72-style LFOs (nested automatable params)
+    #[nested(id_prefix = "lfo1_", group = "LFO 1")]
+    pub lfo1: LfoSlotParams,
+    #[nested(id_prefix = "lfo2_", group = "LFO 2")]
+    pub lfo2: LfoSlotParams,
+    #[nested(id_prefix = "lfo3_", group = "LFO 3")]
+    pub lfo3: LfoSlotParams,
+    #[nested(id_prefix = "lfo4_", group = "LFO 4")]
+    pub lfo4: LfoSlotParams,
+
+    // Persisted non-automatable UI, patchbay, LFO routing & arp contour state
     #[persist = "cables"]
     pub cables: PersistedCables,
     #[persist = "editor_width"]
     pub editor_width: Arc<AtomicU32>,
+    #[persist = "output_panel_open"]
+    pub output_panel_open: Arc<AtomicBool>,
+    #[persist = "active_drawer"]
+    pub active_drawer: Arc<AtomicU32>,
+    #[persist = "preset_idx"]
+    pub preset_idx: Arc<AtomicU32>,
+    #[persist = "lfo_patch"]
+    pub lfo_patch: PersistedLfoPatch,
+    #[persist = "arp_records"]
+    pub arp_records: PersistedArpRecords,
 }
 
 fn dial(name: &str, default: f32) -> FloatParam {
@@ -187,282 +504,426 @@ fn dial(name: &str, default: f32) -> FloatParam {
     .with_smoother(SmoothingStyle::Linear(8.0))
 }
 
-fn det4(name: &str, default: i32) -> IntParam {
-    IntParam::new(name, default, IntRange::Linear { min: 0, max: 3 })
+fn det4(name: &str, default: i32, labels: &'static [&'static str; 4]) -> IntParam {
+    IntParam::new(name, default, IntRange::Linear { min: 0, max: 3 }).with_value_to_string(
+        Arc::new(move |v| labels[(v as usize).min(3)].to_string()),
+    )
 }
 
 impl Default for Ms20Params {
     fn default() -> Self {
+        let arp_def = ArpParamsValues::default();
         Self {
-            wave1: det4("VCO 1 Waveform", 1),
-            pw: dial("VCO 1 Pulse Width", 5.0),
-            scale1: det4("VCO 1 Scale", 2),
-            porta: dial("Portamento Time", 0.0),
-            wave2: det4("VCO 2 Waveform", 0),
-            pitch: dial("VCO 2 Pitch", 5.0),
-            scale2: det4("VCO 2 Scale", 1),
+            wave1: det4("VCO1 Waveform", 1, &["Triangle", "Saw", "Pulse", "Noise"]),
+            pw: dial("VCO1 PW", 5.0),
+            scale1: det4("VCO1 Scale", 2, &["32'", "16'", "8'", "4'"]),
+            porta: dial("Portamento", 0.0),
+            wave2: det4("VCO2 Waveform", 0, &["Saw", "Square", "Pulse", "Ring"]),
+            pitch: dial("VCO2 Pitch", 5.0),
+            scale2: det4("VCO2 Scale", 1, &["16'", "8'", "4'", "2'"]),
             tune: dial("Master Tune", 5.0),
-            lvl1: dial("VCO 1 Level", 7.0),
-            lvl2: dial("VCO 2 Level", 3.0),
-            fm_mg: dial("Freq Mod MG/T.EXT", 0.0),
-            fm_eg1: dial("Freq Mod EG1/EXT", 0.0),
-            hp_cut: dial("HPF Cutoff Frequency", 0.0),
+
+            lvl1: dial("VCO1 Level", 7.0),
+            lvl2: dial("VCO2 Level", 3.0),
+            fm_mg: dial("Freq Mod MG", 0.0),
+            fm_eg1: dial("Freq Mod EG1", 0.0),
+
+            hp_cut: dial("HPF Cutoff", 0.0),
             hp_peak: dial("HPF Peak", 2.0),
-            hp_mg: dial("HPF Mod MG/T.EXT", 0.0),
-            hp_eg2: dial("HPF Mod EG2/EXT", 0.0),
-            lp_cut: dial("LPF Cutoff Frequency", 6.8),
+            hp_mg: dial("HPF MG Mod", 0.0),
+            hp_eg2: dial("HPF EG2 Mod", 0.0),
+
+            lp_cut: dial("LPF Cutoff", 6.8),
             lp_peak: dial("LPF Peak", 4.5),
-            lp_mg: dial("LPF Mod MG/T.EXT", 0.0),
-            lp_eg2: dial("LPF Mod EG2/EXT", 4.0),
+            lp_mg: dial("LPF MG Mod", 0.0),
+            lp_eg2: dial("LPF EG2 Mod", 4.0),
+
             mg_wave: dial("MG Waveform", 5.0),
-            mg_freq: dial("MG Frequency", 4.2),
-            eg1_delay: dial("EG1 Delay Time", 0.0),
-            eg1_attack: dial("EG1 Attack Time", 1.5),
-            eg1_release: dial("EG1 Release Time", 2.5),
-            eg2_hold: dial("EG2 Hold Time", 0.0),
-            eg2_attack: dial("EG2 Attack Time", 0.5),
-            eg2_decay: dial("EG2 Decay Time", 3.5),
-            eg2_sustain: dial("EG2 Sustain Level", 7.5),
-            eg2_release: dial("EG2 Release Time", 3.0),
+            mg_freq: dial("MG Frequency", 4.5),
+
+            eg1_delay: dial("EG1 Delay", 0.0),
+            eg1_attack: dial("EG1 Attack", 0.0),
+            eg1_release: dial("EG1 Release", 2.0),
+
+            eg2_hold: dial("EG2 Hold", 0.0),
+            eg2_attack: dial("EG2 Attack", 0.2),
+            eg2_decay: dial("EG2 Decay", 3.5),
+            eg2_sustain: dial("EG2 Sustain", 6.5),
+            eg2_release: dial("EG2 Release", 2.5),
+
             volume: dial("Volume", 7.0),
-            esp_level: dial("ESP Signal Level", 0.0),
-            esp_low: dial("ESP Low Cut Freq", 0.0),
-            esp_high: dial("ESP High Cut Freq", 10.0),
+            esp_level: dial("ESP Signal Level", 5.0),
+            esp_low: dial("ESP Low Cut", 1.0),
+            esp_high: dial("ESP High Cut", 9.0),
             esp_cv: dial("ESP CV Adjust", 5.0),
-            esp_thr: dial("ESP Threshold Level", 5.0),
-            sync: BoolParam::new("Sync VCO 1 -> 2", false),
-            fm: BoolParam::new("FM VCO 1 -> 2", false),
-            ftype: BoolParam::new("Filter Type REV 2", false),
+            esp_thr: dial("ESP Threshold", 5.0),
+
+            sync: BoolParam::new("VCO Sync", false),
+            fm: BoolParam::new("VCO FM", false),
+            ftype: BoolParam::new("Filter Type", false).with_value_to_string(Arc::new(|v| {
+                if v {
+                    "REV 2 (LM13600)".to_string()
+                } else {
+                    "REV 1 (Korg35)".to_string()
+                }
+            })),
+
+            // Output / Voices / Stereo Panel
+            poly: BoolParam::new("Poly", true),
+            unison: BoolParam::new("Unison", false),
+            voices: IntParam::new("Voices", 8, IntRange::Linear { min: 2, max: 10 }),
+            entropy: FloatParam::new(
+                "Entropy",
+                0.05,
+                FloatRange::Linear { min: 0.0, max: 1.0 },
+            )
+            .with_unit("%")
+            .with_value_to_string(formatters::v2s_f32_percentage(0))
+            .with_string_to_value(formatters::s2v_f32_percentage()),
+            note_priority: IntParam::new("Priority", 1, IntRange::Linear { min: 0, max: 2 })
+                .with_value_to_string(Arc::new(|v| match v {
+                    0 => "Low".to_string(),
+                    2 => "High".to_string(),
+                    _ => "Last".to_string(),
+                })),
+            retrigger: BoolParam::new("Retrigger", true),
+            doubled: BoolParam::new("Stereo Mode", false).with_value_to_string(Arc::new(|v| {
+                if v {
+                    "Double".to_string()
+                } else {
+                    "Scatter".to_string()
+                }
+            })),
+            placement: IntParam::new("Placement", 0, IntRange::Linear { min: 0, max: 1 })
+                .with_value_to_string(Arc::new(|v| {
+                    if v == 1 {
+                        "Center".to_string()
+                    } else {
+                        "Even".to_string()
+                    }
+                })),
+            spread: FloatParam::new(
+                "Width",
+                0.60,
+                FloatRange::Linear { min: 0.0, max: 1.0 },
+            )
+            .with_smoother(SmoothingStyle::Linear(10.0))
+            .with_unit("%")
+            .with_value_to_string(formatters::v2s_f32_percentage(0))
+            .with_string_to_value(formatters::s2v_f32_percentage()),
+            inner: FloatParam::new(
+                "Inner",
+                0.0,
+                FloatRange::Linear { min: 0.0, max: 1.0 },
+            )
+            .with_smoother(SmoothingStyle::Linear(10.0))
+            .with_unit("%")
+            .with_value_to_string(formatters::v2s_f32_percentage(0))
+            .with_string_to_value(formatters::s2v_f32_percentage()),
+            double: FloatParam::new(
+                "Detune",
+                15.0,
+                FloatRange::Linear {
+                    min: 0.0,
+                    max: 100.0,
+                },
+            )
+            .with_smoother(SmoothingStyle::Linear(8.0))
+            .with_unit(" ct")
+            .with_value_to_string(formatters::v2s_f32_rounded(0)),
+            drive: FloatParam::new(
+                "Drive",
+                0.0,
+                FloatRange::Linear {
+                    min: 0.0,
+                    max: 24.0,
+                },
+            )
+            .with_smoother(SmoothingStyle::Linear(8.0))
+            .with_unit(" dB")
+            .with_value_to_string(formatters::v2s_f32_rounded(1)),
+            auto_gain: BoolParam::new("Auto Gain", true),
+            level: FloatParam::new(
+                "Level",
+                0.0,
+                FloatRange::Linear {
+                    min: -30.0,
+                    max: 12.0,
+                },
+            )
+            .with_smoother(SmoothingStyle::Linear(8.0))
+            .with_unit(" dB")
+            .with_value_to_string(formatters::v2s_f32_rounded(1)),
+
+            // Arpeggiator (arp-contour)
+            arp_on: BoolParam::new("Arp On", arp_def.on),
+            arp_shape: IntParam::new(
+                "Arp Shape",
+                arp_def.shape as i32,
+                IntRange::Linear { min: 0, max: 7 },
+            )
+            .with_value_to_string(Arc::new(|v| {
+                SHAPE_NAMES[(v.max(0) as usize).min(SHAPE_NAMES.len() - 1)].to_string()
+            })),
+            arp_rate: IntParam::new(
+                "Arp Rate",
+                arp_def.rate as i32,
+                IntRange::Linear { min: 0, max: 8 },
+            )
+            .with_value_to_string(Arc::new(|v| {
+                RATE_NAMES[(v.max(0) as usize).min(RATE_NAMES.len() - 1)].to_string()
+            })),
+            arp_steps: IntParam::new(
+                "Arp Steps",
+                arp_def.steps as i32,
+                IntRange::Linear { min: 1, max: 32 },
+            ),
+            arp_auto_steps: BoolParam::new("Arp Auto Steps", arp_def.auto_steps),
+            arp_octaves: IntParam::new(
+                "Arp Octaves",
+                arp_def.octaves as i32,
+                IntRange::Linear { min: 1, max: 4 },
+            ),
+            arp_gate: FloatParam::new(
+                "Arp Gate",
+                arp_def.gate,
+                FloatRange::Linear {
+                    min: 0.05,
+                    max: 1.0,
+                },
+            )
+            .with_unit("%")
+            .with_value_to_string(formatters::v2s_f32_percentage(0)),
+            arp_swing: FloatParam::new(
+                "Arp Swing",
+                arp_def.swing,
+                FloatRange::Linear { min: 0.0, max: 1.0 },
+            )
+            .with_unit("%")
+            .with_value_to_string(formatters::v2s_f32_percentage(0)),
+            arp_rests_ties: BoolParam::new("Arp Rests & Ties", arp_def.rests_ties)
+                .with_value_to_string(Arc::new(|v| {
+                    if v {
+                        "Wait".to_string()
+                    } else {
+                        "Skip".to_string()
+                    }
+                })),
+            arp_hold: BoolParam::new("Arp Hold", arp_def.hold),
+            arp_pitch_invert: BoolParam::new("Arp Pitch Invert", arp_def.pitch_invert),
+            arp_pitch_reverse: BoolParam::new("Arp Pitch Reverse", arp_def.pitch_reverse),
+            arp_vel_invert: BoolParam::new("Arp Velocity Invert", arp_def.vel_invert),
+            arp_vel_reverse: BoolParam::new("Arp Velocity Reverse", arp_def.vel_reverse),
+
+            lfo1: LfoSlotParams::new(0),
+            lfo2: LfoSlotParams::new(1),
+            lfo3: LfoSlotParams::new(2),
+            lfo4: LfoSlotParams::new(3),
+
             cables: PersistedCables::default(),
             editor_width: Arc::new(AtomicU32::new(crate::editor::DEFAULT_LOGICAL_W)),
+            output_panel_open: Arc::new(AtomicBool::new(true)),
+            active_drawer: Arc::new(AtomicU32::new(1)),
+            preset_idx: Arc::new(AtomicU32::new(0)),
+            lfo_patch: PersistedLfoPatch::default(),
+            arp_records: PersistedArpRecords::default(),
         }
     }
 }
 
 impl Ms20Params {
-    pub fn normalized_by_id(&self, id: &str) -> f32 {
-        match id {
-            "wave1" => self.wave1.modulated_normalized_value(),
-            "pw" => self.pw.modulated_normalized_value(),
-            "scale1" => self.scale1.modulated_normalized_value(),
-            "porta" => self.porta.modulated_normalized_value(),
-            "wave2" => self.wave2.modulated_normalized_value(),
-            "pitch" => self.pitch.modulated_normalized_value(),
-            "scale2" => self.scale2.modulated_normalized_value(),
-            "tune" => self.tune.modulated_normalized_value(),
-            "lvl1" => self.lvl1.modulated_normalized_value(),
-            "lvl2" => self.lvl2.modulated_normalized_value(),
-            "fm_mg" => self.fm_mg.modulated_normalized_value(),
-            "fm_eg1" => self.fm_eg1.modulated_normalized_value(),
-            "hp_cut" => self.hp_cut.modulated_normalized_value(),
-            "hp_peak" => self.hp_peak.modulated_normalized_value(),
-            "hp_mg" => self.hp_mg.modulated_normalized_value(),
-            "hp_eg2" => self.hp_eg2.modulated_normalized_value(),
-            "lp_cut" => self.lp_cut.modulated_normalized_value(),
-            "lp_peak" => self.lp_peak.modulated_normalized_value(),
-            "lp_mg" => self.lp_mg.modulated_normalized_value(),
-            "lp_eg2" => self.lp_eg2.modulated_normalized_value(),
-            "mg_wave" => self.mg_wave.modulated_normalized_value(),
-            "mg_freq" => self.mg_freq.modulated_normalized_value(),
-            "eg1_delay" => self.eg1_delay.modulated_normalized_value(),
-            "eg1_attack" => self.eg1_attack.modulated_normalized_value(),
-            "eg1_release" => self.eg1_release.modulated_normalized_value(),
-            "eg2_hold" => self.eg2_hold.modulated_normalized_value(),
-            "eg2_attack" => self.eg2_attack.modulated_normalized_value(),
-            "eg2_decay" => self.eg2_decay.modulated_normalized_value(),
-            "eg2_sustain" => self.eg2_sustain.modulated_normalized_value(),
-            "eg2_release" => self.eg2_release.modulated_normalized_value(),
-            "volume" => self.volume.modulated_normalized_value(),
-            "esp_level" => self.esp_level.modulated_normalized_value(),
-            "esp_low" => self.esp_low.modulated_normalized_value(),
-            "esp_high" => self.esp_high.modulated_normalized_value(),
-            "esp_cv" => self.esp_cv.modulated_normalized_value(),
-            "esp_thr" => self.esp_thr.modulated_normalized_value(),
-            "sync" => self.sync.modulated_normalized_value(),
-            "fm" => self.fm.modulated_normalized_value(),
-            "ftype" => self.ftype.modulated_normalized_value(),
-            _ => 0.0,
+    pub fn lfo_slot(&self, idx: usize) -> &LfoSlotParams {
+        match idx {
+            0 => &self.lfo1,
+            1 => &self.lfo2,
+            2 => &self.lfo3,
+            _ => &self.lfo4,
         }
     }
 
-    pub fn default_normalized_by_id(&self, id: &str) -> f32 {
-        match id {
-            "wave1" => self.wave1.default_normalized_value(),
-            "pw" => self.pw.default_normalized_value(),
-            "scale1" => self.scale1.default_normalized_value(),
-            "porta" => self.porta.default_normalized_value(),
-            "wave2" => self.wave2.default_normalized_value(),
-            "pitch" => self.pitch.default_normalized_value(),
-            "scale2" => self.scale2.default_normalized_value(),
-            "tune" => self.tune.default_normalized_value(),
-            "lvl1" => self.lvl1.default_normalized_value(),
-            "lvl2" => self.lvl2.default_normalized_value(),
-            "fm_mg" => self.fm_mg.default_normalized_value(),
-            "fm_eg1" => self.fm_eg1.default_normalized_value(),
-            "hp_cut" => self.hp_cut.default_normalized_value(),
-            "hp_peak" => self.hp_peak.default_normalized_value(),
-            "hp_mg" => self.hp_mg.default_normalized_value(),
-            "hp_eg2" => self.hp_eg2.default_normalized_value(),
-            "lp_cut" => self.lp_cut.default_normalized_value(),
-            "lp_peak" => self.lp_peak.default_normalized_value(),
-            "lp_mg" => self.lp_mg.default_normalized_value(),
-            "lp_eg2" => self.lp_eg2.default_normalized_value(),
-            "mg_wave" => self.mg_wave.default_normalized_value(),
-            "mg_freq" => self.mg_freq.default_normalized_value(),
-            "eg1_delay" => self.eg1_delay.default_normalized_value(),
-            "eg1_attack" => self.eg1_attack.default_normalized_value(),
-            "eg1_release" => self.eg1_release.default_normalized_value(),
-            "eg2_hold" => self.eg2_hold.default_normalized_value(),
-            "eg2_attack" => self.eg2_attack.default_normalized_value(),
-            "eg2_decay" => self.eg2_decay.default_normalized_value(),
-            "eg2_sustain" => self.eg2_sustain.default_normalized_value(),
-            "eg2_release" => self.eg2_release.default_normalized_value(),
-            "volume" => self.volume.default_normalized_value(),
-            "esp_level" => self.esp_level.default_normalized_value(),
-            "esp_low" => self.esp_low.default_normalized_value(),
-            "esp_high" => self.esp_high.default_normalized_value(),
-            "esp_cv" => self.esp_cv.default_normalized_value(),
-            "esp_thr" => self.esp_thr.default_normalized_value(),
-            "sync" => self.sync.default_normalized_value(),
-            "fm" => self.fm.default_normalized_value(),
-            "ftype" => self.ftype.default_normalized_value(),
-            _ => 0.0,
+    pub fn lfo_settings(&self) -> [LfoSettings; LFOS] {
+        [
+            self.lfo1.to_settings(),
+            self.lfo2.to_settings(),
+            self.lfo3.to_settings(),
+            self.lfo4.to_settings(),
+        ]
+    }
+
+    pub fn arp_values(&self) -> ArpParamsValues {
+        ArpParamsValues {
+            on: self.arp_on.value(),
+            shape: self.arp_shape.value().clamp(0, 7) as usize,
+            rate: self.arp_rate.value().clamp(0, 8) as usize,
+            steps: self.arp_steps.value().clamp(1, 32) as usize,
+            auto_steps: self.arp_auto_steps.value(),
+            octaves: self.arp_octaves.value().clamp(1, 4) as usize,
+            gate: self.arp_gate.value(),
+            swing: self.arp_swing.value(),
+            rests_ties: self.arp_rests_ties.value(),
+            hold: self.arp_hold.value(),
+            pitch_invert: self.arp_pitch_invert.value(),
+            pitch_reverse: self.arp_pitch_reverse.value(),
+            vel_invert: self.arp_vel_invert.value(),
+            vel_reverse: self.arp_vel_reverse.value(),
         }
+    }
+
+    pub fn begin_arp_gesture(&self, setter: &ParamSetter<'_>, p: ArpParam) {
+        match p {
+            ArpParam::On => setter.begin_set_parameter(&self.arp_on),
+            ArpParam::Shape => setter.begin_set_parameter(&self.arp_shape),
+            ArpParam::Rate => setter.begin_set_parameter(&self.arp_rate),
+            ArpParam::Steps => setter.begin_set_parameter(&self.arp_steps),
+            ArpParam::AutoSteps => setter.begin_set_parameter(&self.arp_auto_steps),
+            ArpParam::Octaves => setter.begin_set_parameter(&self.arp_octaves),
+            ArpParam::Gate => setter.begin_set_parameter(&self.arp_gate),
+            ArpParam::Swing => setter.begin_set_parameter(&self.arp_swing),
+            ArpParam::RestsTies => setter.begin_set_parameter(&self.arp_rests_ties),
+            ArpParam::Hold => setter.begin_set_parameter(&self.arp_hold),
+            ArpParam::PitchInvert => setter.begin_set_parameter(&self.arp_pitch_invert),
+            ArpParam::PitchReverse => setter.begin_set_parameter(&self.arp_pitch_reverse),
+            ArpParam::VelInvert => setter.begin_set_parameter(&self.arp_vel_invert),
+            ArpParam::VelReverse => setter.begin_set_parameter(&self.arp_vel_reverse),
+        }
+    }
+
+    pub fn set_arp_plain(&self, setter: &ParamSetter<'_>, p: ArpParam, plain: f32) {
+        match p {
+            ArpParam::On => setter.set_parameter(&self.arp_on, plain >= 0.5),
+            ArpParam::Shape => setter.set_parameter(&self.arp_shape, plain.round() as i32),
+            ArpParam::Rate => setter.set_parameter(&self.arp_rate, plain.round() as i32),
+            ArpParam::Steps => setter.set_parameter(&self.arp_steps, plain.round() as i32),
+            ArpParam::AutoSteps => setter.set_parameter(&self.arp_auto_steps, plain >= 0.5),
+            ArpParam::Octaves => setter.set_parameter(&self.arp_octaves, plain.round() as i32),
+            ArpParam::Gate => setter.set_parameter(&self.arp_gate, plain),
+            ArpParam::Swing => setter.set_parameter(&self.arp_swing, plain),
+            ArpParam::RestsTies => setter.set_parameter(&self.arp_rests_ties, plain >= 0.5),
+            ArpParam::Hold => setter.set_parameter(&self.arp_hold, plain >= 0.5),
+            ArpParam::PitchInvert => setter.set_parameter(&self.arp_pitch_invert, plain >= 0.5),
+            ArpParam::PitchReverse => setter.set_parameter(&self.arp_pitch_reverse, plain >= 0.5),
+            ArpParam::VelInvert => setter.set_parameter(&self.arp_vel_invert, plain >= 0.5),
+            ArpParam::VelReverse => setter.set_parameter(&self.arp_vel_reverse, plain >= 0.5),
+        }
+    }
+
+    pub fn end_arp_gesture(&self, setter: &ParamSetter<'_>, p: ArpParam) {
+        match p {
+            ArpParam::On => setter.end_set_parameter(&self.arp_on),
+            ArpParam::Shape => setter.end_set_parameter(&self.arp_shape),
+            ArpParam::Rate => setter.end_set_parameter(&self.arp_rate),
+            ArpParam::Steps => setter.end_set_parameter(&self.arp_steps),
+            ArpParam::AutoSteps => setter.end_set_parameter(&self.arp_auto_steps),
+            ArpParam::Octaves => setter.end_set_parameter(&self.arp_octaves),
+            ArpParam::Gate => setter.end_set_parameter(&self.arp_gate),
+            ArpParam::Swing => setter.end_set_parameter(&self.arp_swing),
+            ArpParam::RestsTies => setter.end_set_parameter(&self.arp_rests_ties),
+            ArpParam::Hold => setter.end_set_parameter(&self.arp_hold),
+            ArpParam::PitchInvert => setter.end_set_parameter(&self.arp_pitch_invert),
+            ArpParam::PitchReverse => setter.end_set_parameter(&self.arp_pitch_reverse),
+            ArpParam::VelInvert => setter.end_set_parameter(&self.arp_vel_invert),
+            ArpParam::VelReverse => setter.end_set_parameter(&self.arp_vel_reverse),
+        }
+    }
+
+    pub fn normalized_by_id(&self, id: &str) -> f32 {
+        macro_rules! go { ($($f:ident),* $(,)?) => { match id { $(stringify!($f) => self.$f.modulated_normalized_value(),)* _ => 0.0 } } }
+        go!(
+            wave1, pw, scale1, porta, wave2, pitch, scale2, tune,
+            lvl1, lvl2, fm_mg, fm_eg1,
+            hp_cut, hp_peak, hp_mg, hp_eg2,
+            lp_cut, lp_peak, lp_mg, lp_eg2,
+            mg_wave, mg_freq,
+            eg1_delay, eg1_attack, eg1_release,
+            eg2_hold, eg2_attack, eg2_decay, eg2_sustain, eg2_release,
+            volume, esp_level, esp_low, esp_high, esp_cv, esp_thr,
+            sync, fm, ftype,
+            poly, unison, voices, entropy, note_priority, retrigger,
+            doubled, placement, spread, inner, double, drive, auto_gain, level,
+            arp_on, arp_shape, arp_rate, arp_steps, arp_auto_steps, arp_octaves,
+            arp_gate, arp_swing, arp_rests_ties, arp_hold,
+            arp_pitch_invert, arp_pitch_reverse, arp_vel_invert, arp_vel_reverse
+        )
+    }
+
+    pub fn default_normalized_by_id(&self, id: &str) -> f32 {
+        macro_rules! go { ($($f:ident),* $(,)?) => { match id { $(stringify!($f) => self.$f.default_normalized_value(),)* _ => 0.0 } } }
+        go!(
+            wave1, pw, scale1, porta, wave2, pitch, scale2, tune,
+            lvl1, lvl2, fm_mg, fm_eg1,
+            hp_cut, hp_peak, hp_mg, hp_eg2,
+            lp_cut, lp_peak, lp_mg, lp_eg2,
+            mg_wave, mg_freq,
+            eg1_delay, eg1_attack, eg1_release,
+            eg2_hold, eg2_attack, eg2_decay, eg2_sustain, eg2_release,
+            volume, esp_level, esp_low, esp_high, esp_cv, esp_thr,
+            sync, fm, ftype,
+            poly, unison, voices, entropy, note_priority, retrigger,
+            doubled, placement, spread, inner, double, drive, auto_gain, level,
+            arp_on, arp_shape, arp_rate, arp_steps, arp_auto_steps, arp_octaves,
+            arp_gate, arp_swing, arp_rests_ties, arp_hold,
+            arp_pitch_invert, arp_pitch_reverse, arp_vel_invert, arp_vel_reverse
+        )
     }
 
     pub fn begin_gesture(&self, setter: &ParamSetter<'_>, id: &str) {
         macro_rules! go { ($($f:ident),* $(,)?) => { match id { $(stringify!($f) => setter.begin_set_parameter(&self.$f),)* _ => {} } } }
         go!(
-            wave1,
-            pw,
-            scale1,
-            porta,
-            wave2,
-            pitch,
-            scale2,
-            tune,
-            lvl1,
-            lvl2,
-            fm_mg,
-            fm_eg1,
-            hp_cut,
-            hp_peak,
-            hp_mg,
-            hp_eg2,
-            lp_cut,
-            lp_peak,
-            lp_mg,
-            lp_eg2,
-            mg_wave,
-            mg_freq,
-            eg1_delay,
-            eg1_attack,
-            eg1_release,
-            eg2_hold,
-            eg2_attack,
-            eg2_decay,
-            eg2_sustain,
-            eg2_release,
-            volume,
-            esp_level,
-            esp_low,
-            esp_high,
-            esp_cv,
-            esp_thr,
-            sync,
-            fm,
-            ftype
-        );
+            wave1, pw, scale1, porta, wave2, pitch, scale2, tune,
+            lvl1, lvl2, fm_mg, fm_eg1,
+            hp_cut, hp_peak, hp_mg, hp_eg2,
+            lp_cut, lp_peak, lp_mg, lp_eg2,
+            mg_wave, mg_freq,
+            eg1_delay, eg1_attack, eg1_release,
+            eg2_hold, eg2_attack, eg2_decay, eg2_sustain, eg2_release,
+            volume, esp_level, esp_low, esp_high, esp_cv, esp_thr,
+            sync, fm, ftype,
+            poly, unison, voices, entropy, note_priority, retrigger,
+            doubled, placement, spread, inner, double, drive, auto_gain, level,
+            arp_on, arp_shape, arp_rate, arp_steps, arp_auto_steps, arp_octaves,
+            arp_gate, arp_swing, arp_rests_ties, arp_hold,
+            arp_pitch_invert, arp_pitch_reverse, arp_vel_invert, arp_vel_reverse
+        )
     }
 
     pub fn set_normalized(&self, setter: &ParamSetter<'_>, id: &str, v: f32) {
         let v = v.clamp(0.0, 1.0);
         macro_rules! go { ($($f:ident),* $(,)?) => { match id { $(stringify!($f) => setter.set_parameter_normalized(&self.$f, v),)* _ => {} } } }
         go!(
-            wave1,
-            pw,
-            scale1,
-            porta,
-            wave2,
-            pitch,
-            scale2,
-            tune,
-            lvl1,
-            lvl2,
-            fm_mg,
-            fm_eg1,
-            hp_cut,
-            hp_peak,
-            hp_mg,
-            hp_eg2,
-            lp_cut,
-            lp_peak,
-            lp_mg,
-            lp_eg2,
-            mg_wave,
-            mg_freq,
-            eg1_delay,
-            eg1_attack,
-            eg1_release,
-            eg2_hold,
-            eg2_attack,
-            eg2_decay,
-            eg2_sustain,
-            eg2_release,
-            volume,
-            esp_level,
-            esp_low,
-            esp_high,
-            esp_cv,
-            esp_thr,
-            sync,
-            fm,
-            ftype
-        );
+            wave1, pw, scale1, porta, wave2, pitch, scale2, tune,
+            lvl1, lvl2, fm_mg, fm_eg1,
+            hp_cut, hp_peak, hp_mg, hp_eg2,
+            lp_cut, lp_peak, lp_mg, lp_eg2,
+            mg_wave, mg_freq,
+            eg1_delay, eg1_attack, eg1_release,
+            eg2_hold, eg2_attack, eg2_decay, eg2_sustain, eg2_release,
+            volume, esp_level, esp_low, esp_high, esp_cv, esp_thr,
+            sync, fm, ftype,
+            poly, unison, voices, entropy, note_priority, retrigger,
+            doubled, placement, spread, inner, double, drive, auto_gain, level,
+            arp_on, arp_shape, arp_rate, arp_steps, arp_auto_steps, arp_octaves,
+            arp_gate, arp_swing, arp_rests_ties, arp_hold,
+            arp_pitch_invert, arp_pitch_reverse, arp_vel_invert, arp_vel_reverse
+        )
     }
 
     pub fn end_gesture(&self, setter: &ParamSetter<'_>, id: &str) {
         macro_rules! go { ($($f:ident),* $(,)?) => { match id { $(stringify!($f) => setter.end_set_parameter(&self.$f),)* _ => {} } } }
         go!(
-            wave1,
-            pw,
-            scale1,
-            porta,
-            wave2,
-            pitch,
-            scale2,
-            tune,
-            lvl1,
-            lvl2,
-            fm_mg,
-            fm_eg1,
-            hp_cut,
-            hp_peak,
-            hp_mg,
-            hp_eg2,
-            lp_cut,
-            lp_peak,
-            lp_mg,
-            lp_eg2,
-            mg_wave,
-            mg_freq,
-            eg1_delay,
-            eg1_attack,
-            eg1_release,
-            eg2_hold,
-            eg2_attack,
-            eg2_decay,
-            eg2_sustain,
-            eg2_release,
-            volume,
-            esp_level,
-            esp_low,
-            esp_high,
-            esp_cv,
-            esp_thr,
-            sync,
-            fm,
-            ftype
-        );
+            wave1, pw, scale1, porta, wave2, pitch, scale2, tune,
+            lvl1, lvl2, fm_mg, fm_eg1,
+            hp_cut, hp_peak, hp_mg, hp_eg2,
+            lp_cut, lp_peak, lp_mg, lp_eg2,
+            mg_wave, mg_freq,
+            eg1_delay, eg1_attack, eg1_release,
+            eg2_hold, eg2_attack, eg2_decay, eg2_sustain, eg2_release,
+            volume, esp_level, esp_low, esp_high, esp_cv, esp_thr,
+            sync, fm, ftype,
+            poly, unison, voices, entropy, note_priority, retrigger,
+            doubled, placement, spread, inner, double, drive, auto_gain, level,
+            arp_on, arp_shape, arp_rate, arp_steps, arp_auto_steps, arp_octaves,
+            arp_gate, arp_swing, arp_rests_ties, arp_hold,
+            arp_pitch_invert, arp_pitch_reverse, arp_vel_invert, arp_vel_reverse
+        )
     }
 }

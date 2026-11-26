@@ -1,0 +1,135 @@
+//! Per-voice analog component spread & living thermal drift for IF-20 ENTROPY,
+//! matching Idle Foundry's CA-72 / CA-74 character model:
+//! - `0%`: strictly matched digital calibration
+//! - `5%` (default knee): subtle living analog thermal drift & micro-waver
+//! - `5%..=100%`: full discrete vintage multi-card MS-20 pitch & filter cutoff spread.
+
+/// ENTROPY constants at 100% unit depth (scaled by `ENTROPY_DEPTH = 2.0` at full travel).
+pub mod entropy {
+    /// Static per-voice tuning tolerance, cents.
+    pub const CENTS: f64 = 4.0;
+    /// Slow thermal pitch drift, cents, wandering with `DRIFT_TAU` seconds.
+    pub const DRIFT_CENTS: f64 = 3.0;
+    pub const DRIFT_TAU: f64 = 4.0;
+    /// Subtle high-frequency pitch waver, cents, low-passed at `WAVER_HZ`.
+    pub const WAVER_CENTS: f64 = 0.4;
+    pub const WAVER_HZ: f64 = 30.0;
+    /// Static per-voice filter cutoff tolerance and slow drift (normalized panel units).
+    /// (~0.015 panel units ~ 0.04 octaves on the MS-20 cutoff dial.)
+    pub const CUTOFF: f64 = 0.015;
+    pub const CUTOFF_DRIFT: f64 = 0.006;
+    /// Samples between thermal drift random-walk updates.
+    pub const STEP: u32 = 64;
+}
+
+/// How far ENTROPY goes at 100% (CA-72 / CA-74 parity).
+pub const ENTROPY_DEPTH: f64 = 2.0;
+/// Subtle living analog floor at the 5% knee.
+pub const ENTROPY_FLOOR: f64 = 0.75;
+/// ENTROPY knob position (0..1) where the full spread begins above the subtle analog floor.
+pub const ENTROPY_KNEE: f64 = 0.05;
+
+/// Full per-voice spread depth for ENTROPY `amount` (`0..=1`): `0` at or below `5%`,
+/// rising linearly to `ENTROPY_DEPTH` at `100%`.
+pub fn entropy_depth(amount: f64) -> f64 {
+    let old = (amount * 100.0 - 5.0) * 20.0 / 19.0 / 100.0;
+    old.clamp(0.0, 1.0) * ENTROPY_DEPTH
+}
+
+/// Living analog drift floor for ENTROPY `amount` (`0..=1`): rises linearly from `0` at `0%`
+/// to `ENTROPY_FLOOR` at `5%`, then stays constant above the knee.
+pub fn entropy_floor(amount: f64) -> f64 {
+    ENTROPY_FLOOR * (amount / ENTROPY_KNEE).clamp(0.0, 1.0)
+}
+
+/// One voice slot's deterministic analog tolerances and live Ornstein-Uhlenbeck thermal drift.
+#[derive(Debug, Clone)]
+pub struct Character {
+    tune: f64,
+    cutoff: f64,
+    drift_pitch: f64,
+    drift_cutoff: f64,
+    waver: f64,
+    rng: u64,
+    count: u32,
+    rate: f64,
+    drift_ab: (f64, f64),
+    waver_ws: (f64, f64),
+}
+
+impl Character {
+    pub fn new(seed: u64) -> Self {
+        let mut c = Self {
+            tune: 0.0,
+            cutoff: 0.0,
+            drift_pitch: 0.0,
+            drift_cutoff: 0.0,
+            waver: 0.0,
+            rng: (seed ^ 0x5EED_0FA1_A106_0000) | 1,
+            count: 0,
+            rate: f64::NAN,
+            drift_ab: (0.0, 0.0),
+            waver_ws: (0.0, 0.0),
+        };
+        c.tune = c.normal();
+        c.cutoff = c.normal();
+        c.drift_pitch = c.normal();
+        c.drift_cutoff = c.normal();
+        c
+    }
+
+    #[inline]
+    fn uniform(&mut self) -> f64 {
+        self.rng ^= self.rng >> 12;
+        self.rng ^= self.rng << 25;
+        self.rng ^= self.rng >> 27;
+        let x = self.rng.wrapping_mul(0x2545_F491_4F6C_DD1D);
+        (x >> 11) as f64 / (1u64 << 53) as f64 - 0.5
+    }
+
+    fn normal(&mut self) -> f64 {
+        let a = self.uniform() + 0.5;
+        let b = self.uniform() + 0.5;
+        (-2.0 * a.max(1e-300).ln()).sqrt() * (std::f64::consts::TAU * b).cos()
+    }
+
+    /// Advances `samples` audio samples and returns `(detune_cents, cutoff_panel_offset)`
+    /// for ENTROPY knob `amount` (`0..=1`) at sample rate `rate` Hz.
+    pub fn advance(&mut self, samples: u32, amount: f64, rate: f64) -> (f64, f64) {
+        if amount <= 1e-6 {
+            return (0.0, 0.0);
+        }
+        if rate.to_bits() != self.rate.to_bits() && rate > 0.0 {
+            self.rate = rate;
+            let a = (-f64::from(entropy::STEP) / (rate * entropy::DRIFT_TAU)).exp();
+            self.drift_ab = (a, (1.0 - a * a).max(0.0).sqrt());
+            let w = (-std::f64::consts::TAU * entropy::WAVER_HZ / rate).exp();
+            self.waver_ws = (w, entropy::WAVER_CENTS * (12.0 * (1.0 + w) / (1.0 - w)).sqrt());
+        }
+        let (a, b) = self.drift_ab;
+        let (w, scale) = self.waver_ws;
+        for _ in 0..samples {
+            if self.count == 0 {
+                self.count = entropy::STEP;
+                let g1 = (self.uniform() + self.uniform() + self.uniform() + self.uniform())
+                    * 3.0_f64.sqrt();
+                let g2 = (self.uniform() + self.uniform() + self.uniform() + self.uniform())
+                    * 3.0_f64.sqrt();
+                self.drift_pitch = a * self.drift_pitch + b * g1;
+                self.drift_cutoff = a * self.drift_cutoff + b * g2;
+            }
+            self.count -= 1;
+            let x = self.uniform() * scale;
+            self.waver = w * self.waver + (1.0 - w) * x;
+        }
+
+        let depth = entropy_depth(amount);
+        let floor = entropy_floor(amount);
+        let pitch_spread = depth.max(floor);
+        let cents = pitch_spread
+            * (entropy::CENTS * self.tune + entropy::DRIFT_CENTS * self.drift_pitch + self.waver);
+        let cutoff = depth
+            * (entropy::CUTOFF * self.cutoff + entropy::CUTOFF_DRIFT * self.drift_cutoff);
+        (cents, cutoff)
+    }
+}
