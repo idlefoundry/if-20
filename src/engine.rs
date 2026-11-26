@@ -14,7 +14,7 @@ use std::thread::{self, JoinHandle};
 
 use ms20::calibration::Calibration;
 use ms20::hi::eg2_events::PreparedHold;
-use ms20::hi::patchbay::PatchMatrix;
+use ms20::hi::patchbay::{InJack, PatchMatrix};
 use ms20::hi::voice::Voice;
 use ms20_circuit::controls::{AudioLaw, Control};
 use ms20_circuit::panel::{Filter, Panel, WaveformOne, WaveformTwo};
@@ -932,15 +932,22 @@ impl PolyEngine {
                 slot.target_r = tr;
                 slot.target_pos = tpos;
 
-                // Per-voice LFO offsets if any polyphonic LFO is active
+                // Per-voice LFO offsets (knobs + MS-20 patchbay input jacks)
                 if lfo_active {
                     let mut v_offs = [0.0f32; LfoModTarget::COUNT];
                     self.lfos
                         .target_offsets(lfo_routing, lfo_settings, Some(idx), &mut v_offs);
                     let vp = cf.to_panel(&self.tapers, &v_offs);
                     let _ = slot.voice.set_panel_realtime(&vp);
+                    let (ext_mask, ext_volts) = self.lfos.external_jack_inputs(
+                        lfo_routing,
+                        lfo_settings,
+                        Some(idx),
+                    );
+                    slot.voice.set_external_inputs(ext_mask, ext_volts);
                 } else {
                     let _ = slot.voice.set_panel_realtime(&shared_panel);
+                    slot.voice.set_external_inputs(0, [0.0; InJack::COUNT]);
                 }
                 slot.voice.set_switches(cf.sync, cf.fm, cf.ftype);
                 slot.voice.set_trig_sw(cf.trig_sw);

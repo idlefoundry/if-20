@@ -27,6 +27,8 @@ use tiny_skia::{
     Transform,
 };
 
+use ms20::hi::patchbay::InJack;
+
 use crate::panel::{draw_text_5x7, draw_text_5x7_centered, fill_rrect, slice_atlas};
 
 pub const LFO_MANIFEST_JSON: &str = include_str!("../vst-pack/lfo-manifest.json");
@@ -46,6 +48,10 @@ pub const MAX_ASSIGNS_PER_LFO: usize = 8;
 pub const MAX_VOICES: usize = 20;
 /// The depth a fresh drag-and-drop assignment starts at (CA-72's `DEFAULT_DEPTH`).
 pub const DEFAULT_DEPTH: f32 = 0.25;
+/// Default depth when patching an LFO directly into an MS-20 patchbay input jack (+100% = full ±5 V).
+pub const JACK_DEFAULT_DEPTH: f32 = 1.0;
+/// MS-20 patchbay nominal peak CV swing in volts at 100% depth (±5 V bipolar, 0..+5 V unipolar).
+pub const JACK_CV_VOLTS: f64 = 5.0;
 /// RATE's range, Hz.
 pub const RATE_HZ: (f32, f32) = (0.01, 50.0);
 pub const DEFAULT_RATE_HZ: f32 = 2.0;
@@ -653,7 +659,8 @@ impl ByteWriter<'_> {
 // Modulation targets
 // ---------------------------------------------------------------------------------------------
 
-/// A knob an LFO can modulate: the MS-20 front panel's continuous knobs and the output panel's.
+/// A target an LFO can modulate: the 32 continuous knobs (MS-20 front panel + OUTPUT panel)
+/// plus all 17 MS-20 patchbay INPUT terminals (`InJack`). Output jacks are never valid targets.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum LfoModTarget {
     Pw,
@@ -688,10 +695,29 @@ pub enum LfoModTarget {
     Double,
     Drive,
     Level,
+    // 17 MS-20 patchbay input terminals (same order as ms20::hi::patchbay::InJack)
+    JackTotal,
+    JackFreq,
+    JackExtIn,
+    JackHpCv,
+    JackLpCv,
+    JackInitGain,
+    JackPwmIn,
+    JackVTrig,
+    JackHzvIn,
+    JackShClock,
+    JackVcaCv,
+    JackEg1Trig,
+    JackSTrig,
+    JackVOctIn,
+    JackShIn,
+    JackVcaIn,
+    JackEspIn,
 }
 
 impl LfoModTarget {
-    pub const COUNT: usize = 32;
+    pub const KNOB_COUNT: usize = 32;
+    pub const COUNT: usize = 49;
 
     pub const ALL: [LfoModTarget; Self::COUNT] = {
         use LfoModTarget::*;
@@ -699,6 +725,9 @@ impl LfoModTarget {
             Pw, Pitch, Tune, Lvl1, Lvl2, FmMg, FmEg1, HpCut, HpPeak, HpMg, HpEg2, LpCut, LpPeak, LpMg,
             LpEg2, MgWave, MgFreq, Eg1Delay, Eg1Attack, Eg1Release, Eg2Hold, Eg2Attack, Eg2Decay,
             Eg2Sustain, Eg2Release, Volume, Entropy, Spread, Inner, Double, Drive, Level,
+            JackTotal, JackFreq, JackExtIn, JackHpCv, JackLpCv, JackInitGain, JackPwmIn, JackVTrig,
+            JackHzvIn, JackShClock, JackVcaCv, JackEg1Trig, JackSTrig, JackVOctIn, JackShIn,
+            JackVcaIn, JackEspIn,
         ]
     };
 
@@ -707,6 +736,9 @@ impl LfoModTarget {
         "lp_cut", "lp_peak", "lp_mg", "lp_eg2", "mg_wave", "mg_freq", "eg1_delay", "eg1_attack",
         "eg1_release", "eg2_hold", "eg2_attack", "eg2_decay", "eg2_sustain", "eg2_release", "volume",
         "entropy", "spread", "inner", "double", "drive", "level",
+        "jack_total", "jack_freq", "jack_ext_in", "jack_hp_cv", "jack_lp_cv", "jack_init_gain",
+        "jack_pwm_in", "jack_vtrig", "jack_hzv_in", "jack_sh_clock", "jack_vca_cv",
+        "jack_eg1_trig", "jack_strig", "jack_voct_in", "jack_sh_in", "jack_vca_in", "jack_esp_in",
     ];
 
     const SHORT: [&'static str; Self::COUNT] = [
@@ -714,6 +746,9 @@ impl LfoModTarget {
         "HP EG2", "LP CUT", "LP PEAK", "LP MG", "LP EG2", "MG WAVE", "MG FREQ", "EG1 DELAY", "EG1 ATK",
         "EG1 REL", "EG2 HOLD", "EG2 ATK", "EG2 DECAY", "EG2 SUS", "EG2 REL", "VOLUME", "ENTROPY",
         "WIDTH", "INNER", "DETUNE", "DRIVE", "LEVEL",
+        "TOTAL IN", "FREQ IN", "EXT IN", "HP CV IN", "LP CV IN", "GAIN IN", "PWM IN", "VTRIG IN",
+        "HZ/V IN", "SH CLK", "VCA CV", "EG1 TRG", "STRIG IN", "V/OCT IN", "SH IN", "VCA IN",
+        "ESP IN",
     ];
 
     pub fn index(self) -> usize {
@@ -724,7 +759,7 @@ impl LfoModTarget {
         Self::ALL.get(i).copied()
     }
 
-    /// The knob's parameter id (`params.rs`) and manifest id.
+    /// The knob's parameter id (`params.rs`) or `"jack_<manifest_jack_id>"` for patchbay inputs.
     pub fn id(self) -> &'static str {
         Self::IDS[self.index()]
     }
@@ -733,19 +768,68 @@ impl LfoModTarget {
         Self::IDS.iter().position(|s| *s == id).map(|i| Self::ALL[i])
     }
 
+    /// Matches a manifest patchbay jack id (`"total"`, `"lp_cv"`, etc.) if and only if it is an INPUT jack.
+    pub fn from_patch_jack_id(jack_id: &str) -> Option<LfoModTarget> {
+        let j = InJack::from_id(jack_id)?;
+        Self::from_index(Self::KNOB_COUNT + j as usize)
+    }
+
+    /// Returns the MS-20 `InJack` if this target is a patchbay input terminal.
+    pub fn in_jack(self) -> Option<InJack> {
+        if !self.is_patch_jack() {
+            return None;
+        }
+        match self {
+            Self::JackTotal => Some(InJack::Total),
+            Self::JackFreq => Some(InJack::Freq),
+            Self::JackExtIn => Some(InJack::ExtIn),
+            Self::JackHpCv => Some(InJack::HpCv),
+            Self::JackLpCv => Some(InJack::LpCv),
+            Self::JackInitGain => Some(InJack::InitGain),
+            Self::JackPwmIn => Some(InJack::PwmIn),
+            Self::JackVTrig => Some(InJack::VTrig),
+            Self::JackHzvIn => Some(InJack::HzvIn),
+            Self::JackShClock => Some(InJack::ShClock),
+            Self::JackVcaCv => Some(InJack::VcaCv),
+            Self::JackEg1Trig => Some(InJack::Eg1Trig),
+            Self::JackSTrig => Some(InJack::STrig),
+            Self::JackVOctIn => Some(InJack::VOctIn),
+            Self::JackShIn => Some(InJack::ShIn),
+            Self::JackVcaIn => Some(InJack::VcaIn),
+            Self::JackEspIn => Some(InJack::EspIn),
+            _ => None,
+        }
+    }
+
+    #[inline]
+    pub fn is_patch_jack(self) -> bool {
+        self.index() >= Self::KNOB_COUNT
+    }
+
+    /// Default depth when dropping an LFO cord onto this target (+25% for knobs, +100% = ±5V for jacks).
+    #[inline]
+    pub fn default_depth(self) -> f32 {
+        if self.is_patch_jack() {
+            JACK_DEFAULT_DEPTH
+        } else {
+            DEFAULT_DEPTH
+        }
+    }
+
     /// The MODULATES readout's name, at most 10 characters.
     pub fn short_name(self) -> &'static str {
         Self::SHORT[self.index()]
     }
 
-    /// Whether each voice has its own copy of this knob (MONO off then gives it the voice's LFO);
-    /// the output panel's knobs and VOLUME are shared by all voices.
+    /// Whether each voice has its own copy of this target (MONO off then gives it the voice's LFO);
+    /// the output panel's knobs and VOLUME are shared by all voices, while all 17 MS-20 patchbay
+    /// input jacks are per-voice.
     pub fn per_voice(self) -> bool {
-        self.index() < LfoModTarget::Volume.index()
+        self.index() < LfoModTarget::Volume.index() || self.is_patch_jack()
     }
 
     pub fn is_output_panel(self) -> bool {
-        self.index() > LfoModTarget::Volume.index()
+        self.index() > LfoModTarget::Volume.index() && self.index() < Self::KNOB_COUNT
     }
 }
 
@@ -787,6 +871,23 @@ impl LfoRouting {
             .flatten()
             .find(|a| a.target == target)
             .map(|a| a.depth)
+    }
+
+    /// Collects all `(lfo_idx, depth)` entries modulating `target` in LFO order.
+    pub fn sources_on(&self, target: LfoModTarget) -> Vec<(usize, f32)> {
+        let mut out = Vec::new();
+        for k in 0..LFOS {
+            if let Some(d) = self.depth(k, target) {
+                out.push((k, d));
+            }
+        }
+        out
+    }
+
+    pub fn has_patch_jacks(&self) -> bool {
+        self.to
+            .iter()
+            .any(|slots| slots.iter().flatten().any(|a| a.target.is_patch_jack()))
     }
 }
 
@@ -946,6 +1047,17 @@ impl LfoPatch {
             }
         }
         self.bump();
+    }
+
+    /// Removes every LFO assignment pointing at an MS-20 patchbay input jack (keeps knob routes).
+    pub fn clear_patch_jacks(&self) {
+        for k in 0..LFOS {
+            for a in self.assignments(k).into_iter().flatten() {
+                if a.target.is_patch_jack() {
+                    self.remove(k, a.target);
+                }
+            }
+        }
     }
 
     /// Increments on every change.
@@ -1299,6 +1411,31 @@ impl LfoBank {
                 out[a.target.index()] += a.depth * self.value_for(settings, k, a.target, voice);
             }
         }
+    }
+
+    /// Computes `(mask, volts)` for all 17 MS-20 patchbay input jacks driven by LFOs on `voice`.
+    /// Each assigned LFO contributes `depth * value * JACK_CV_VOLTS` (±5 V at 100% depth), summed
+    /// cleanly per jack and clamped to `±15 V` supply rails. Zero allocations.
+    pub fn external_jack_inputs(
+        &self,
+        routing: &LfoRouting,
+        settings: &[LfoSettings; LFOS],
+        voice: Option<usize>,
+    ) -> (u32, [f64; InJack::COUNT]) {
+        let mut mask = 0u32;
+        let mut volts = [0.0f64; InJack::COUNT];
+        for (k, slots) in routing.to.iter().enumerate() {
+            for a in slots.iter().flatten() {
+                if let Some(j) = a.target.in_jack() {
+                    let v = f64::from(a.depth)
+                        * f64::from(self.value_for(settings, k, a.target, voice))
+                        * JACK_CV_VOLTS;
+                    mask |= 1u32 << (j as u8);
+                    volts[j as usize] = (volts[j as usize] + v).clamp(-15.0, 15.0);
+                }
+            }
+        }
+        (mask, volts)
     }
 }
 
@@ -1807,12 +1944,20 @@ struct AnchorKnob {
 }
 
 #[derive(Deserialize)]
-struct AnchorManifest {
-    knobs: Vec<AnchorKnob>,
+struct AnchorJack {
+    id: String,
+    pos: [f32; 2],
 }
 
-/// Anchors for every modulatable knob from `manifest.json` (main faceplate, at y 0) and
-/// `output-manifest.json` (placed at `output_y`). Travels start at 0; the editor updates them.
+#[derive(Deserialize)]
+struct AnchorManifest {
+    knobs: Vec<AnchorKnob>,
+    #[serde(default)]
+    jacks: Vec<AnchorJack>,
+}
+
+/// Anchors for every modulatable target: continuous knobs from `manifest.json` &
+/// `output-manifest.json`, PLUS all 17 MS-20 patchbay INPUT jacks from `manifest.json`.
 pub fn knob_anchors_from_manifests(main_json: &str, output_json: &str, output_y: f32) -> Vec<KnobAnchor> {
     let mut out = Vec::new();
     for (json, dy) in [(main_json, 0.0f32), (output_json, output_y)] {
@@ -1820,6 +1965,17 @@ pub fn knob_anchors_from_manifests(main_json: &str, output_json: &str, output_y:
             for k in m.knobs {
                 if let Some(target) = LfoModTarget::from_id(&k.id) {
                     out.push(KnobAnchor { target, cx: k.pos[0], cy: k.pos[1] + dy, r: k.hit_r, travel: 0.0 });
+                }
+            }
+            for j in m.jacks {
+                if let Some(target) = LfoModTarget::from_patch_jack_id(&j.id) {
+                    out.push(KnobAnchor {
+                        target,
+                        cx: j.pos[0],
+                        cy: j.pos[1] + dy,
+                        r: 28.0,
+                        travel: 0.5,
+                    });
                 }
             }
         }
@@ -1898,6 +2054,364 @@ pub fn draw_lfo_drag_cord(pixmap: &mut Pixmap, lfo: usize, from: (f32, f32), to:
         if let Some(ring) = PathBuilder::from_circle(x1, y1, 28.0) {
             stroke_path(pixmap, &ring, rgba(col, 0.85), 2.5);
         }
+    }
+}
+
+
+// ---------------------------------------------------------------------------------------------
+// Drag target rings, LFO-to-patchbay cords, and CA-72 hover pop-up depth dial card
+// ---------------------------------------------------------------------------------------------
+
+/// Highlights every valid modulatable knob and MS-20 patchbay INPUT jack while dragging from an
+/// LFO OUT jack (CA-72 workflow: "While you drag, every knob/jack that can take it is ringed").
+pub fn draw_lfo_target_highlights(
+    pixmap: &mut Pixmap,
+    lfo: usize,
+    anchors: &[KnobAnchor],
+    hovered: Option<LfoModTarget>,
+) {
+    let col = PHOSPHOR[lfo.min(LFOS - 1)];
+    for a in anchors {
+        let is_hot = hovered == Some(a.target);
+        let r = a.r + if a.target.is_patch_jack() { 9.0 } else { 8.0 };
+        if let Some(c) = PathBuilder::from_circle(a.cx, a.cy, r) {
+            if is_hot {
+                stroke_path(pixmap, &c, rgba(col, 0.35), 9.0);
+                stroke_path(pixmap, &c, rgba(col, 0.98), 3.2);
+            } else {
+                stroke_path(pixmap, &c, rgba(col, 0.38), 2.0);
+            }
+        }
+    }
+}
+
+/// Renders LFOs patched directly into MS-20 patchbay INPUT jacks:
+/// - When the LFO drawer is open (`show_full_cords`), draws a glowing glossy colored patch cord
+///   from the LFO OUT jack up to the MS-20 input jack.
+/// - On all tabs, draws a seated colored plug cap + live LED halo on the MS-20 input jack so
+///   the connection stays clearly visible even when switching to PANEL / OUTPUT / ARP.
+pub fn draw_lfo_jack_cables(
+    pixmap: &mut Pixmap,
+    assets: &LfoPanelAssets,
+    routing: &LfoRouting,
+    readings: &[LfoReading; LFOS],
+    anchors: &[KnobAnchor],
+    show_full_cords: bool,
+) {
+    for (lfo_idx, slots) in routing.to.iter().enumerate() {
+        let col = PHOSPHOR[lfo_idx];
+        let from = assets.jack_pos(lfo_idx);
+        let live_val = readings[lfo_idx].value;
+        for a in slots.iter().flatten() {
+            if !a.target.is_patch_jack() {
+                continue;
+            }
+            let Some(anc) = anchors.iter().find(|x| x.target == a.target) else {
+                continue;
+            };
+            let (x0, y0) = (from[0], from[1]);
+            let (x1, y1) = (anc.cx, anc.cy);
+
+            if show_full_cords {
+                let dist = (x1 - x0).hypot(y1 - y0);
+                let sag = (dist * 0.14).clamp(24.0, 160.0);
+                let c0 = (x0 + (x1 - x0) / 3.0, y0 + (y1 - y0) / 3.0 + sag);
+                let c1 = (x0 + (x1 - x0) * 2.0 / 3.0, y0 + (y1 - y0) * 2.0 / 3.0 + sag);
+                let build = |dx: f32, dy: f32| {
+                    let mut pb = PathBuilder::new();
+                    pb.move_to(x0 + dx, y0 + dy);
+                    pb.cubic_to(c0.0 + dx, c0.1 + dy, c1.0 + dx, c1.1 + dy, x1 + dx, y1 + dy);
+                    pb.finish()
+                };
+                if let Some(shadow) = build(6.0, 10.0) {
+                    stroke_path(pixmap, &shadow, Color::from_rgba8(0, 0, 0, 58), 14.0);
+                }
+                if let Some(cord) = build(0.0, 0.0) {
+                    let pulse = 0.14 + 0.18 * (live_val * a.depth).abs().clamp(0.0, 1.0);
+                    stroke_path(pixmap, &cord, rgba(col, pulse), 18.0);
+                    stroke_path(pixmap, &cord, Color::from_rgba8(18, 18, 20, 235), 9.0);
+                    stroke_path(pixmap, &cord, rgba(col, 0.90), 6.0);
+                    stroke_path(pixmap, &cord, Color::from_rgba8(255, 255, 255, 65), 1.8);
+                }
+                // Plug collar on LFO OUT jack
+                fill_circle(pixmap, x0, y0, 14.0, Color::from_rgba8(24, 24, 28, 255));
+                fill_circle(pixmap, x0, y0, 10.5, rgba(col, 0.92));
+            }
+
+            // Seated colored plug cap on the MS-20 patchbay INPUT jack (visible on every tab)
+            fill_circle(pixmap, x1 + 2.5, y1 + 4.0, 19.0, Color::from_rgba8(0, 0, 0, 95));
+            fill_circle(pixmap, x1, y1, 17.5, Color::from_rgba8(26, 26, 30, 255));
+            fill_circle(pixmap, x1, y1, 14.0, rgba(col, 0.92));
+            fill_circle(pixmap, x1 - 4.5, y1 - 4.5, 4.2, Color::from_rgba8(255, 255, 255, 115));
+            let tag = ["L1", "L2", "L3", "L4"][lfo_idx];
+            draw_text_5x7_centered(pixmap, tag, x1, y1 + 0.5, 1.7, Color::from_rgba8(14, 14, 16, 245));
+        }
+    }
+}
+
+/// Hit region inside a CA-72 modulation depth pop-up card.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PopupHit {
+    /// Mini-dial for `lfo` (drag vertically for depth, double-click or right-click to remove).
+    Dial(usize),
+    /// The `×` remove badge on `lfo`'s cell.
+    Remove(usize),
+    /// Inside the pop-up card background (absorbs clicks so controls behind aren't triggered).
+    Background,
+}
+
+const POPUP_CELL_W: f32 = 148.0;
+const POPUP_CARD_H: f32 = 178.0;
+const POPUP_PAD_X: f32 = 12.0;
+const POPUP_GAP_Y: f32 = 18.0;
+const POPUP_DIAL_R: f32 = 40.0;
+
+/// Face-space `[x0, y0, x1, y1]` of the CA-72 depth pop-up card for `anchor` with `n_dials` LFOs.
+/// Prefers placing the card directly below the control; flips above if near the bottom edge.
+pub fn popup_bounds(anchor: KnobAnchor, n_dials: usize, canvas_w: f32, canvas_h: f32) -> [f32; 4] {
+    let n = n_dials.clamp(1, LFOS) as f32;
+    let w = POPUP_PAD_X * 2.0 + n * POPUP_CELL_W;
+    let h = POPUP_CARD_H;
+    let x0 = (anchor.cx - w * 0.5).clamp(16.0, (canvas_w - w - 16.0).max(16.0));
+    let below_y = anchor.cy + anchor.r + POPUP_GAP_Y;
+    let y0 = if below_y + h + 12.0 <= canvas_h {
+        below_y
+    } else {
+        (anchor.cy - anchor.r - POPUP_GAP_Y - h).max(16.0)
+    };
+    [x0, y0, x0 + w, y0 + h]
+}
+
+fn popup_cell_center(bounds: [f32; 4], cell_idx: usize) -> (f32, f32) {
+    let cx = bounds[0] + POPUP_PAD_X + (cell_idx as f32 + 0.5) * POPUP_CELL_W;
+    let cy = bounds[1] + 88.0;
+    (cx, cy)
+}
+
+fn popup_remove_center(bounds: [f32; 4], cell_idx: usize) -> (f32, f32) {
+    let x1 = bounds[0] + POPUP_PAD_X + (cell_idx as f32 + 1.0) * POPUP_CELL_W;
+    (x1 - 16.0, bounds[1] + 20.0)
+}
+
+/// Hit-tests `(fx, fy)` against the CA-72 modulation depth pop-up card.
+pub fn hit_popup(
+    anchor: KnobAnchor,
+    sources: &[(usize, f32)],
+    canvas_w: f32,
+    canvas_h: f32,
+    fx: f32,
+    fy: f32,
+) -> Option<PopupHit> {
+    if sources.is_empty() {
+        return None;
+    }
+    let b = popup_bounds(anchor, sources.len(), canvas_w, canvas_h);
+    if fx < b[0] || fx > b[2] || fy < b[1] || fy > b[3] {
+        return None;
+    }
+    for (idx, &(lfo, _)) in sources.iter().enumerate() {
+        let (rx, ry) = popup_remove_center(b, idx);
+        if (fx - rx).hypot(fy - ry) <= 15.0 {
+            return Some(PopupHit::Remove(lfo));
+        }
+        let (cx, cy) = popup_cell_center(b, idx);
+        if (fx - cx).hypot(fy - cy) <= POPUP_DIAL_R + 14.0 {
+            return Some(PopupHit::Dial(lfo));
+        }
+        // Clicking anywhere in the cell column (label/readout too) grabs that dial cleanly
+        let col_x0 = b[0] + POPUP_PAD_X + idx as f32 * POPUP_CELL_W;
+        if fx >= col_x0 && fx <= col_x0 + POPUP_CELL_W {
+            return Some(PopupHit::Dial(lfo));
+        }
+    }
+    Some(PopupHit::Background)
+}
+
+/// Returns true while the cursor is over the target knob/jack, the pop-up card, OR the bridge
+/// corridor connecting them so moving from the knob to the depth dial never drops hover.
+pub fn popup_hover_zone_contains(
+    anchor: KnobAnchor,
+    n_dials: usize,
+    canvas_w: f32,
+    canvas_h: f32,
+    fx: f32,
+    fy: f32,
+) -> bool {
+    if (fx - anchor.cx).hypot(fy - anchor.cy) <= anchor.r + 20.0 {
+        return true;
+    }
+    let b = popup_bounds(anchor, n_dials, canvas_w, canvas_h);
+    let pad = 10.0;
+    if fx >= b[0] - pad && fx <= b[2] + pad && fy >= b[1] - pad && fy <= b[3] + pad {
+        return true;
+    }
+    // Vertical corridor between anchor and popup card
+    let bx0 = (anchor.cx - anchor.r - 12.0).min(b[0]);
+    let bx1 = (anchor.cx + anchor.r + 12.0).max(b[2]);
+    let by0 = anchor.cy.min(b[1]);
+    let by1 = anchor.cy.max(b[3]);
+    fx >= bx0 && fx <= bx1 && fy >= by0 && fy <= by1
+}
+
+/// Draws the CA-72-style floating dark pop-up card with one interactive bipolar depth dial per
+/// LFO modulating `anchor` (matching `ca72-mc79cmp/docs/images/quick-start/05-lfo.png`).
+pub fn draw_lfo_depth_popup(
+    pixmap: &mut Pixmap,
+    anchor: KnobAnchor,
+    sources: &[(usize, f32)],
+    readings: &[LfoReading; LFOS],
+    hover: Option<PopupHit>,
+    active_drag_lfo: Option<usize>,
+    canvas_w: f32,
+    canvas_h: f32,
+) {
+    if sources.is_empty() {
+        return;
+    }
+    let b = popup_bounds(anchor, sources.len(), canvas_w, canvas_h);
+    let (x0, y0, x1, y1) = (b[0], b[1], b[2], b[3]);
+    let w = x1 - x0;
+    let h = y1 - y0;
+
+    // Soft cast shadow behind card
+    fill_rrect(pixmap, x0 + 6.0, y0 + 10.0, w, h, 14.0, Color::from_rgba8(0, 0, 0, 125));
+    fill_rrect(pixmap, x0 + 2.0, y0 + 4.0, w, h, 14.0, Color::from_rgba8(0, 0, 0, 90));
+
+    // Card body (sleek dark slate matching CA-72)
+    fill_rrect(pixmap, x0, y0, w, h, 13.0, Color::from_rgba8(24, 26, 31, 244));
+    // Crisp metallic bevel border
+    let mut border = PathBuilder::new();
+    let r = 13.0;
+    border.move_to(x0 + r, y0);
+    border.line_to(x1 - r, y0);
+    border.quad_to(x1, y0, x1, y0 + r);
+    border.line_to(x1, y1 - r);
+    border.quad_to(x1, y1, x1 - r, y1);
+    border.line_to(x0 + r, y1);
+    border.quad_to(x0, y1, x0, y1 - r);
+    border.line_to(x0, y0 + r);
+    border.quad_to(x0, y0, x0 + r, y0);
+    border.close();
+    if let Some(path) = border.finish() {
+        stroke_path(pixmap, &path, Color::from_rgba8(96, 102, 114, 215), 2.0);
+    }
+
+    for (idx, &(lfo, depth)) in sources.iter().enumerate() {
+        let col = PHOSPHOR[lfo.min(LFOS - 1)];
+        let (cx, cy) = popup_cell_center(b, idx);
+        let is_hot = hover == Some(PopupHit::Dial(lfo)) || active_drag_lfo == Some(lfo);
+
+        // Subtle divider between cells
+        if idx > 0 {
+            let dx = b[0] + POPUP_PAD_X + idx as f32 * POPUP_CELL_W;
+            let mut pb = PathBuilder::new();
+            pb.move_to(dx, y0 + 14.0);
+            pb.line_to(dx, y1 - 14.0);
+            if let Some(p) = pb.finish() {
+                stroke_path(pixmap, &p, Color::from_rgba8(64, 68, 78, 160), 1.5);
+            }
+        }
+
+        // Top label: LFO 1..4 in phosphor color
+        let label = ["LFO 1", "LFO 2", "LFO 3", "LFO 4"][lfo.min(3)];
+        draw_text_5x7_centered(pixmap, label, cx, y0 + 22.0, 2.3, rgba(col, 0.96));
+
+        // Top-right × remove badge
+        let (rx, ry) = popup_remove_center(b, idx);
+        let rm_hot = hover == Some(PopupHit::Remove(lfo));
+        if rm_hot {
+            fill_circle(pixmap, rx, ry, 12.0, Color::from_rgba8(210, 62, 54, 220));
+        }
+        let x_col = if rm_hot {
+            Color::from_rgba8(255, 248, 244, 255)
+        } else {
+            Color::from_rgba8(130, 136, 148, 200)
+        };
+        let mut xpb = PathBuilder::new();
+        xpb.move_to(rx - 5.0, ry - 5.0);
+        xpb.line_to(rx + 5.0, ry + 5.0);
+        xpb.move_to(rx + 5.0, ry - 5.0);
+        xpb.line_to(rx - 5.0, ry + 5.0);
+        if let Some(xp) = xpb.finish() {
+            stroke_path(pixmap, &xp, x_col, 2.2);
+        }
+
+        // Recessed dark circular dial well (matches CA-72 05-lfo.png)
+        fill_circle(pixmap, cx, cy, POPUP_DIAL_R + 3.0, Color::from_rgba8(10, 11, 14, 255));
+        fill_circle(
+            pixmap,
+            cx,
+            cy,
+            POPUP_DIAL_R,
+            if is_hot {
+                Color::from_rgba8(20, 22, 27, 255)
+            } else {
+                Color::from_rgba8(15, 16, 20, 255)
+            },
+        );
+        if let Some(rim) = PathBuilder::from_circle(cx, cy, POPUP_DIAL_R) {
+            stroke_path(
+                pixmap,
+                &rim,
+                if is_hot { rgba(col, 0.55) } else { Color::from_rgba8(62, 66, 76, 190) },
+                1.6,
+            );
+        }
+
+        // Dial track arc (0..1 = -135° .. +135°, 0.5 = 12 o'clock = 0% depth)
+        let arc_r = POPUP_DIAL_R - 7.0;
+        dial_arc(pixmap, cx, cy, arc_r, 0.0, 1.0, 4.0, Color::from_rgba8(38, 41, 48, 220));
+
+        // Glowing colored depth arc from 12 o'clock (0.5) to depth position
+        let t_depth = (0.5 + depth * 0.5).clamp(0.0, 1.0);
+        if (t_depth - 0.5).abs() > 0.004 {
+            dial_arc(pixmap, cx, cy, arc_r, 0.5, t_depth, 8.0, rgba(col, 0.25));
+            dial_arc(pixmap, cx, cy, arc_r, 0.5, t_depth, 4.5, rgba(col, 0.96));
+        } else {
+            // Subtle center tick when at 0%
+            let (tx, ty) = dial_point(cx, cy, arc_r, 0.5);
+            fill_circle(pixmap, tx, ty, 3.0, rgba(col, 0.75));
+        }
+
+        // Live modulation swing dot on the outer edge
+        let live_t = (0.5 + depth * readings[lfo.min(3)].value * 0.5).clamp(0.0, 1.0);
+        let (lx, ly) = dial_point(cx, cy, arc_r, live_t);
+        fill_circle(pixmap, lx, ly, 3.4, Color::from_rgba8(255, 248, 232, 230));
+
+        // Crisp white pointer needle from center toward depth angle (just like CA-72)
+        let (nx, ny) = dial_point(cx, cy, POPUP_DIAL_R - 11.0, t_depth);
+        let mut npb = PathBuilder::new();
+        npb.move_to(cx, cy);
+        npb.line_to(nx, ny);
+        if let Some(np) = npb.finish() {
+            stroke_path(pixmap, &np, Color::from_rgba8(244, 245, 248, 250), 3.0);
+        }
+        fill_circle(pixmap, cx, cy, 4.2, Color::from_rgba8(210, 214, 222, 255));
+
+        // Bottom percentage readout: "+25 %", "-40 %", "0 %"
+        let pct = (depth * 100.0).round() as i32;
+        let mut buf = [0u8; 16];
+        let mut bw = ByteWriter { buf: &mut buf[..], n: 0 };
+        if pct == 0 {
+            bw.push_str("0 %");
+        } else {
+            bw.push_signed_int(pct);
+            bw.push_str(" %");
+        }
+        let n = bw.n;
+        let txt = std::str::from_utf8(&buf[..n]).unwrap_or("");
+        draw_text_5x7_centered(
+            pixmap,
+            txt,
+            cx,
+            y1 - 24.0,
+            2.4,
+            if is_hot {
+                Color::from_rgba8(255, 250, 240, 255)
+            } else {
+                Color::from_rgba8(216, 220, 228, 235)
+            },
+        );
     }
 }
 
@@ -2255,5 +2769,48 @@ mod tests {
         draw_knob_mod_rings(&mut ed, &routing, &readings, &anchors);
         draw_lfo_drag_cord(&mut ed, 0, (100.0, 500.0), (800.0, 120.0), true);
         assert!(ed.data().chunks(4).filter(|c| c[3] > 0).count() > 5_000);
+    }
+
+    #[test]
+    fn patchbay_input_jacks_supported_and_outputs_excluded() {
+        // Every MS-20 input jack is a valid LFO target with +100% (±5 V) default depth
+        for jid in ["total", "freq", "ext_in", "hp_cv", "lp_cv", "init_gain", "pwm_in", "sh_clock", "vca_cv", "eg1_trig", "esp_in"] {
+            let t = LfoModTarget::from_patch_jack_id(jid).expect(jid);
+            assert!(t.is_patch_jack());
+            assert!(t.in_jack().is_some());
+            assert_eq!(t.default_depth(), 1.0);
+            assert_eq!(LfoModTarget::from_id(t.id()), Some(t));
+        }
+        // Output jacks must never be valid LFO targets
+        for oid in ["sig_out", "phones", "mg_tri", "eg1_out", "eg2_out", "pink", "white", "esp_env"] {
+            assert!(LfoModTarget::from_patch_jack_id(oid).is_none(), "output jack {oid} should be rejected");
+        }
+
+        // External CV computation produces ±5 V at 100% depth and scales with depth
+        let patch = LfoPatch::new();
+        patch.assign(0, LfoModTarget::JackLpCv, 0.5).unwrap();
+        patch.assign(0, LfoModTarget::LpCut, 0.25).unwrap();
+        let routing = patch.routing();
+        let s = settings1(LfoSettings { wave: LfoWave::Square, rate_hz: 0.01, ..LfoSettings::default() });
+        let mut bank = LfoBank::new(SR);
+        bank.process(&s, LfoTransport::default(), 64, None);
+        let (mask, volts) = bank.external_jack_inputs(&routing, &s, Some(0));
+        assert_ne!(mask & (1u32 << (InJack::LpCv as u8)), 0);
+        assert!((volts[InJack::LpCv as usize] - 2.5).abs() < 1e-4, "volts={}", volts[InJack::LpCv as usize]);
+
+        // clear_patch_jacks removes only jack routes, keeping knob routes intact
+        patch.clear_patch_jacks();
+        assert!(patch.depth(0, LfoModTarget::JackLpCv).is_none());
+        assert_eq!(patch.depth(0, LfoModTarget::LpCut), Some(0.25));
+
+        // Popup layout & hit-testing round-trip
+        let anc = KnobAnchor { target: LfoModTarget::LpCut, cx: 800.0, cy: 400.0, r: 50.0, travel: 0.5 };
+        let sources = vec![(0usize, 0.25f32)];
+        let b = popup_bounds(anc, 1, 3840.0, 2261.0);
+        let (cx, cy) = popup_cell_center(b, 0);
+        assert_eq!(hit_popup(anc, &sources, 3840.0, 2261.0, cx, cy), Some(PopupHit::Dial(0)));
+        let (rx, ry) = popup_remove_center(b, 0);
+        assert_eq!(hit_popup(anc, &sources, 3840.0, 2261.0, rx, ry), Some(PopupHit::Remove(0)));
+        assert!(popup_hover_zone_contains(anc, 1, 3840.0, 2261.0, anc.cx, anc.cy + anc.r + 8.0));
     }
 }

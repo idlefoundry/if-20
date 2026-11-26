@@ -102,9 +102,10 @@ pub struct Cable {
 
 use crate::arp::{draw_arp_panel, ArpModel, ArpPanelAssets, ArpParamsValues, ArpUiState};
 use crate::lfo::{
-    draw_knob_mod_rings, draw_lfo_drag_cord, draw_lfo_panel, knob_anchors_from_manifests,
-    KnobAnchor, LfoHit, LfoModTarget, LfoPanelAssets, LfoPanelView, LfoReading, LfoRouting,
-    LfoSettings, LFOS,
+    draw_knob_mod_rings, draw_lfo_depth_popup, draw_lfo_drag_cord, draw_lfo_jack_cables,
+    draw_lfo_panel, draw_lfo_target_highlights, knob_anchors_from_manifests, KnobAnchor, LfoHit,
+    LfoModTarget, LfoPanelAssets, LfoPanelView, LfoReading, LfoRouting, LfoSettings, PopupHit,
+    LFOS,
 };
 use crate::output_panel::{
     draw_bottom_bar, draw_output_buttons, draw_output_readouts, draw_preset_menu_upward,
@@ -209,6 +210,10 @@ pub struct PanelRenderer {
     pub arp_ui: ArpUiState,
     pub knob_anchors: Vec<KnobAnchor>,
     pub lfo_drag: Option<(usize, [f32; 2])>,
+    /// Target whose CA-72 modulation depth pop-up card is currently open.
+    pub lfo_popup: Option<LfoModTarget>,
+    pub lfo_popup_hover: Option<PopupHit>,
+    pub lfo_depth_drag_lfo: Option<usize>,
     pub main_face_h: u32,
     pub bar_y: u32,
     pub bar_h: u32,
@@ -222,6 +227,10 @@ pub struct PanelRenderer {
     prev_lfo_sig: u64,
     prev_arp_sig: u64,
     prev_lfo_drag: Option<(usize, [i32; 2])>,
+    prev_lfo_popup: Option<LfoModTarget>,
+    prev_lfo_popup_hover: Option<PopupHit>,
+    prev_lfo_depth_drag_lfo: Option<usize>,
+    prev_lfo_patch_gen: u64,
     prev_rev2: bool,
 
     // Preset & tab bar state (sits in bar-3d.png below the main faceplate)
@@ -721,6 +730,9 @@ impl PanelRenderer {
             arp_ui,
             knob_anchors,
             lfo_drag: None,
+            lfo_popup: None,
+            lfo_popup_hover: None,
+            lfo_depth_drag_lfo: None,
             main_face_h,
             bar_y,
             bar_h,
@@ -734,6 +746,10 @@ impl PanelRenderer {
             prev_lfo_sig: 0,
             prev_arp_sig: 0,
             prev_lfo_drag: None,
+            prev_lfo_popup: None,
+            prev_lfo_popup_hover: None,
+            prev_lfo_depth_drag_lfo: None,
+            prev_lfo_patch_gen: u64::MAX,
             prev_rev2: false,
             preset_idx: 0,
             preset_modified: false,
@@ -752,17 +768,26 @@ impl PanelRenderer {
         }
     }
 
-    /// Finds the modulatable knob target under `(fx, fy)`, if any (for LFO OUT cord drop).
+    /// Finds the modulatable knob or MS-20 patchbay INPUT jack under `(fx, fy)` (for LFO drag/hover).
     pub fn modulatable_target_at(&self, fx: f32, fy: f32) -> Option<LfoModTarget> {
         for a in &self.knob_anchors {
             if a.target.is_output_panel() && self.active_drawer != ActiveDrawer::Output {
                 continue;
             }
-            if (fx - a.cx).hypot(fy - a.cy) <= a.r + 14.0 {
+            let extra = if a.target.is_patch_jack() { 10.0 } else { 14.0 };
+            if (fx - a.cx).hypot(fy - a.cy) <= a.r + extra {
                 return Some(a.target);
             }
         }
         None
+    }
+
+    /// Returns the currently visible anchor for `target` (if any).
+    pub fn anchor_for_target(&self, target: LfoModTarget) -> Option<KnobAnchor> {
+        if target.is_output_panel() && self.active_drawer != ActiveDrawer::Output {
+            return None;
+        }
+        self.knob_anchors.iter().find(|a| a.target == target).copied()
     }
 
     pub fn invalidate_all(&mut self) {
@@ -1191,7 +1216,13 @@ impl PanelRenderer {
         let cur_lfo_drag = self
             .lfo_drag
             .map(|(k, p)| (k, [p[0].round() as i32, p[1].round() as i32]));
-        let lfo_drag_changed = cur_lfo_drag != self.prev_lfo_drag;
+        let lfo_drag_changed = cur_lfo_drag != self.prev_lfo_drag
+            || self.lfo_popup != self.prev_lfo_popup
+            || self.lfo_popup_hover != self.prev_lfo_popup_hover
+            || self.lfo_depth_drag_lfo != self.prev_lfo_depth_drag_lfo
+            || drawer_in.lfo_patch_gen != self.prev_lfo_patch_gen
+            || (self.lfo_popup.is_some() && lfo_sig != self.prev_lfo_sig)
+            || (drawer_in.lfo_routing.has_patch_jacks() && lfo_sig != self.prev_lfo_sig);
 
         let mut dirty: Vec<FaceRect> = Vec::new();
         let patchbay_changed = self.cables != self.prev_cables || cur_pending != self.prev_pending;
@@ -1321,6 +1352,10 @@ impl PanelRenderer {
         self.prev_lfo_sig = lfo_sig;
         self.prev_arp_sig = arp_sig;
         self.prev_lfo_drag = cur_lfo_drag;
+        self.prev_lfo_popup = self.lfo_popup;
+        self.prev_lfo_popup_hover = self.lfo_popup_hover;
+        self.prev_lfo_depth_drag_lfo = self.lfo_depth_drag_lfo;
+        self.prev_lfo_patch_gen = drawer_in.lfo_patch_gen;
 
         // If full active frame dirty, simplify to single rect
         let is_full = dirty.len() == 1 && dirty[0] == [0, 0, fw, fh];
@@ -1654,7 +1689,7 @@ impl PanelRenderer {
             }
         }
 
-        // 7b. CA-72 colored LFO modulation rings on visible front-panel / output-panel knobs
+        // 7b. CA-72 colored LFO modulation rings on visible knobs & MS-20 patchbay input jacks
         if drawer_in.lfo_routing.any() {
             let show_out = self.active_drawer == ActiveDrawer::Output;
             let mut visible_anchors = Vec::new();
@@ -1662,7 +1697,11 @@ impl PanelRenderer {
                 if a.target.is_output_panel() && !show_out {
                     continue;
                 }
-                a.travel = get_norm(a.target.id()).clamp(0.0, 1.0);
+                if a.target.is_patch_jack() {
+                    a.travel = 0.5;
+                } else {
+                    a.travel = get_norm(a.target.id()).clamp(0.0, 1.0);
+                }
                 visible_anchors.push(*a);
             }
             draw_knob_mod_rings(
@@ -1671,6 +1710,17 @@ impl PanelRenderer {
                 drawer_in.lfo_readings,
                 &visible_anchors,
             );
+            // 7c. LFO-to-patchbay cords (full cords when LFO tab open, colored plug caps always)
+            if drawer_in.lfo_routing.has_patch_jacks() {
+                draw_lfo_jack_cables(
+                    &mut self.frame,
+                    &self.lfo,
+                    drawer_in.lfo_routing,
+                    drawer_in.lfo_readings,
+                    &visible_anchors,
+                    self.active_drawer == ActiveDrawer::Lfo,
+                );
+            }
         }
 
         // 8. 3D Preset & Tab steel bar + upward-opening preset dropdown overlay
@@ -1700,17 +1750,43 @@ impl PanelRenderer {
             );
         }
 
-        // 8b. Live LFO OUT drag-to-knob modulation cord (topmost layer)
+        // 8b. Live LFO OUT drag target highlights + cord, OR CA-72 hover depth pop-up card
         if let Some((lfo_idx, cur)) = self.lfo_drag {
+            let show_out = self.active_drawer == ActiveDrawer::Output;
+            let visible_anchors: Vec<KnobAnchor> = self
+                .knob_anchors
+                .iter()
+                .copied()
+                .filter(|a| !a.target.is_output_panel() || show_out)
+                .collect();
+            let hovered = self.modulatable_target_at(cur[0], cur[1]);
+            draw_lfo_target_highlights(&mut self.frame, lfo_idx, &visible_anchors, hovered);
             let from = self.lfo.jack_pos(lfo_idx);
-            let over_knob = self.modulatable_target_at(cur[0], cur[1]).is_some();
             draw_lfo_drag_cord(
                 &mut self.frame,
                 lfo_idx,
                 (from[0], from[1]),
                 (cur[0], cur[1]),
-                over_knob,
+                hovered.is_some(),
             );
+        } else if !self.preset_menu_open {
+            if let Some(target) = self.lfo_popup {
+                if let Some(anc) = self.anchor_for_target(target) {
+                    let sources = drawer_in.lfo_routing.sources_on(target);
+                    if !sources.is_empty() {
+                        draw_lfo_depth_popup(
+                            &mut self.frame,
+                            anc,
+                            &sources,
+                            drawer_in.lfo_readings,
+                            self.lfo_popup_hover,
+                            self.lfo_depth_drag_lfo,
+                            fw as f32,
+                            fh as f32,
+                        );
+                    }
+                }
+            }
         }
 
         // 9. Bottom-right machined resize grip (pinned to currently active panel height)

@@ -461,6 +461,14 @@ pub fn apply_preset(params: &Ms20Params, setter: &ParamSetter<'_>, preset: &Pres
         })
         .collect();
     params.cables.set_cables(saved);
+
+    // LFO connections and LFO slot parameters belong to the preset (CA-72 workflow):
+    // switching presets clears prior user LFO routings and resets LFO generators cleanly.
+    let def_lfo = crate::lfo::LfoSettings::default();
+    for k in 0..crate::lfo::LFOS {
+        params.lfo_slot(k).apply_settings(setter, &def_lfo);
+    }
+    params.lfo_patch.patch.clear_all();
 }
 
 #[cfg(test)]

@@ -22,7 +22,9 @@ use crate::arp::{
     on_arp_pointer_down, on_arp_pointer_move, on_arp_pointer_up, on_arp_scroll, ArpAction,
     ArpModel, ArpModifiers,
 };
-use crate::lfo::{LfoHit, LfoKnobKind, LfoSettings, DEFAULT_DEPTH};
+use crate::lfo::{
+    hit_popup, popup_hover_zone_contains, LfoHit, LfoKnobKind, LfoModTarget, LfoSettings, PopupHit,
+};
 use crate::output_panel::{ActiveDrawer, OutputUiState};
 use crate::panel::{Cable, DrawerRenderInput, FaceRect, HitTarget, LedLevels, PanelRenderer};
 use crate::params::{Ms20Params, SavedCable};
@@ -251,6 +253,13 @@ struct DragLfoKnob {
     travel: f32,
 }
 
+struct DragLfoDepth {
+    lfo: usize,
+    target: LfoModTarget,
+    last_y: f64,
+    depth: f32,
+}
+
 struct DragResize {
     /// Distance from mouse x/y to the window's right/bottom edge at drag start
     offset_x: f64,
@@ -270,6 +279,7 @@ struct Ms20Window {
     alt: bool,
     drag_knob: Option<DragKnob>,
     drag_lfo_knob: Option<DragLfoKnob>,
+    drag_lfo_depth: Option<DragLfoDepth>,
     drag_resize: Option<DragResize>,
     arp_records_cache: arp_contour::Records,
     arp_records_gen: u64,
@@ -321,6 +331,7 @@ impl Ms20Window {
             alt: false,
             drag_knob: None,
             drag_lfo_knob: None,
+            drag_lfo_depth: None,
             drag_resize: None,
             arp_records_cache,
             arp_records_gen,
@@ -363,6 +374,53 @@ impl Ms20Window {
         self.panel.preset_idx = i;
         self.panel.preset_modified = false;
         self.panel.preset_menu_open = false;
+        self.panel.preset_hover = None;
+        self.panel.lfo_popup = None;
+        self.panel.lfo_popup_hover = None;
+        self.panel.lfo_depth_drag_lfo = None;
+        self.panel.lfo_drag = None;
+        self.drag_lfo_depth = None;
+    }
+
+    fn update_lfo_popup_hover(&mut self, pt: [f32; 2]) {
+        if self.panel.preset_menu_open
+            || self.panel.lfo_drag.is_some()
+            || self.drag_knob.is_some()
+            || self.drag_lfo_knob.is_some()
+            || self.drag_resize.is_some()
+            || self.panel.pending_jack.is_some()
+        {
+            return;
+        }
+        let routing = self.params.lfo_patch.patch.routing();
+        let fw = self.panel.manifest.face.w as f32;
+        let fh = self.panel.active_h() as f32;
+
+        if let Some(cur_t) = self.panel.lfo_popup {
+            if let Some(anc) = self.panel.anchor_for_target(cur_t) {
+                let sources = routing.sources_on(cur_t);
+                if !sources.is_empty()
+                    && popup_hover_zone_contains(anc, sources.len(), fw, fh, pt[0], pt[1])
+                {
+                    self.panel.lfo_popup_hover = hit_popup(anc, &sources, fw, fh, pt[0], pt[1]);
+                    return;
+                }
+            }
+        }
+
+        if let Some(target) = self.panel.modulatable_target_at(pt[0], pt[1]) {
+            let sources = routing.sources_on(target);
+            if !sources.is_empty() {
+                self.panel.lfo_popup = Some(target);
+                self.panel.lfo_popup_hover = self
+                    .panel
+                    .anchor_for_target(target)
+                    .and_then(|anc| hit_popup(anc, &sources, fw, fh, pt[0], pt[1]));
+                return;
+            }
+        }
+        self.panel.lfo_popup = None;
+        self.panel.lfo_popup_hover = None;
     }
 
     fn save_panel_cables(&mut self) {
@@ -698,6 +756,20 @@ impl WindowHandler for Ms20Window {
                     self.panel.preset_modified = true;
                     return EventStatus::Captured;
                 }
+                if let Some(ref mut drag) = self.drag_lfo_depth {
+                    let dy = drag.last_y - position.y;
+                    drag.last_y = position.y;
+                    let sens = if self.shift { 0.0014 } else { 0.0065 };
+                    drag.depth = (drag.depth + dy as f32 * sens).clamp(-1.0, 1.0);
+                    self.params
+                        .lfo_patch
+                        .patch
+                        .set_depth(drag.lfo, drag.target, drag.depth);
+                    self.panel.lfo_popup = Some(drag.target);
+                    self.panel.lfo_depth_drag_lfo = Some(drag.lfo);
+                    self.panel.preset_modified = true;
+                    return EventStatus::Captured;
+                }
                 if let Some(ref mut drag) = self.drag_lfo_knob {
                     let dy = drag.last_y - position.y;
                     drag.last_y = position.y;
@@ -763,11 +835,20 @@ impl WindowHandler for Ms20Window {
                     ) => Some(t),
                     _ => None,
                 };
-                window.set_mouse_cursor(match hit {
-                    Some(HitTarget::ResizeGrip) => MouseCursor::NwseResize,
-                    Some(_) => MouseCursor::Hand,
-                    None => MouseCursor::Default,
-                });
+                self.update_lfo_popup_hover(pt);
+                let cursor = if matches!(
+                    self.panel.lfo_popup_hover,
+                    Some(PopupHit::Dial(_) | PopupHit::Remove(_))
+                ) {
+                    MouseCursor::Hand
+                } else {
+                    match hit {
+                        Some(HitTarget::ResizeGrip) => MouseCursor::NwseResize,
+                        Some(_) => MouseCursor::Hand,
+                        None => MouseCursor::Default,
+                    }
+                };
+                window.set_mouse_cursor(cursor);
                 EventStatus::Captured
             }
             Event::Mouse(MouseEvent::ButtonPressed {
@@ -776,6 +857,93 @@ impl WindowHandler for Ms20Window {
             }) => {
                 self.shift = modifiers.contains(Modifiers::SHIFT);
                 let pt = self.to_face_px(self.cursor.0, self.cursor.1);
+                if !self.panel.preset_menu_open {
+                    if let Some(target) = self.panel.lfo_popup {
+                        let routing = self.params.lfo_patch.patch.routing();
+                        let sources = routing.sources_on(target);
+                        if let Some(anc) = self.panel.anchor_for_target(target) {
+                            let fw = self.panel.manifest.face.w as f32;
+                            let fh = self.panel.active_h() as f32;
+                            if let Some(phit) = hit_popup(anc, &sources, fw, fh, pt[0], pt[1]) {
+                                match phit {
+                                    PopupHit::Remove(lfo_idx) => {
+                                        self.params.lfo_patch.patch.remove(lfo_idx, target);
+                                        self.panel.preset_modified = true;
+                                        if self
+                                            .params
+                                            .lfo_patch
+                                            .patch
+                                            .routing()
+                                            .sources_on(target)
+                                            .is_empty()
+                                        {
+                                            self.panel.lfo_popup = None;
+                                            self.panel.lfo_popup_hover = None;
+                                        }
+                                    }
+                                    PopupHit::Dial(lfo_idx) => {
+                                        let key = format!("lfo_depth_{lfo_idx}_{target:?}");
+                                        let now = Instant::now();
+                                        if let Some((prev_t, ref prev_id)) = self.last_click {
+                                            if prev_id == &key
+                                                && now.duration_since(prev_t)
+                                                    < Duration::from_millis(380)
+                                            {
+                                                self.params.lfo_patch.patch.remove(lfo_idx, target);
+                                                self.panel.preset_modified = true;
+                                                self.last_click = None;
+                                                if self
+                                                    .params
+                                                    .lfo_patch
+                                                    .patch
+                                                    .routing()
+                                                    .sources_on(target)
+                                                    .is_empty()
+                                                {
+                                                    self.panel.lfo_popup = None;
+                                                    self.panel.lfo_popup_hover = None;
+                                                }
+                                                return EventStatus::Captured;
+                                            }
+                                        }
+                                        self.last_click = Some((now, key));
+                                        let depth = self
+                                            .params
+                                            .lfo_patch
+                                            .patch
+                                            .depth(lfo_idx, target)
+                                            .unwrap_or_else(|| target.default_depth());
+                                        self.drag_lfo_depth = Some(DragLfoDepth {
+                                            lfo: lfo_idx,
+                                            target,
+                                            last_y: self.cursor.1,
+                                            depth,
+                                        });
+                                        self.panel.lfo_depth_drag_lfo = Some(lfo_idx);
+                                    }
+                                    PopupHit::Background => {}
+                                }
+                                return EventStatus::Captured;
+                            }
+                        }
+                    }
+                    if modifiers.contains(Modifiers::ALT) {
+                        if let Some(target) = self.panel.modulatable_target_at(pt[0], pt[1]) {
+                            let sources = self.params.lfo_patch.patch.routing().sources_on(target);
+                            if let Some(&(lfo_idx, depth)) = sources.first() {
+                                self.panel.lfo_popup = Some(target);
+                                self.panel.lfo_depth_drag_lfo = Some(lfo_idx);
+                                self.drag_lfo_depth = Some(DragLfoDepth {
+                                    lfo: lfo_idx,
+                                    target,
+                                    last_y: self.cursor.1,
+                                    depth,
+                                });
+                                return EventStatus::Captured;
+                            }
+                        }
+                    }
+                }
                 let hit = self.panel.hit_test(pt[0], pt[1]);
                 if self.panel.preset_menu_open
                     && !matches!(
@@ -820,6 +988,11 @@ impl WindowHandler for Ms20Window {
                     Some(HitTarget::PresetClearCables) => {
                         self.panel.cables.clear();
                         self.panel.pending_jack = None;
+                        self.params.lfo_patch.patch.clear_patch_jacks();
+                        if self.panel.lfo_popup.is_some_and(|t| t.is_patch_jack()) {
+                            self.panel.lfo_popup = None;
+                            self.panel.lfo_popup_hover = None;
+                        }
                         self.save_panel_cables();
                         self.panel.preset_modified = true;
                         self.panel.preset_menu_open = false;
@@ -888,12 +1061,26 @@ impl WindowHandler for Ms20Window {
                                 });
                             }
                             LfoHit::Jack(lfo) => {
+                                self.panel.lfo_popup = None;
+                                self.panel.lfo_popup_hover = None;
                                 self.panel.lfo_drag = Some((lfo, pt));
                             }
                             LfoHit::Modulates(lfo) => {
                                 if modifiers.contains(Modifiers::ALT) || modifiers.contains(Modifiers::SHIFT) {
                                     self.params.lfo_patch.patch.clear_lfo(lfo);
+                                    self.panel.lfo_popup = None;
+                                    self.panel.lfo_popup_hover = None;
                                     self.panel.preset_modified = true;
+                                } else if let Some(first) = self
+                                    .params
+                                    .lfo_patch
+                                    .patch
+                                    .assignments(lfo)
+                                    .into_iter()
+                                    .flatten()
+                                    .next()
+                                {
+                                    self.panel.lfo_popup = Some(first.target);
                                 }
                             }
                             LfoHit::Screen(_) => {}
@@ -1037,8 +1224,36 @@ impl WindowHandler for Ms20Window {
                     }
                     return EventStatus::Captured;
                 }
+                if let Some(target) = self.panel.lfo_popup {
+                    let routing = self.params.lfo_patch.patch.routing();
+                    let sources = routing.sources_on(target);
+                    if let Some(anc) = self.panel.anchor_for_target(target) {
+                        let fw = self.panel.manifest.face.w as f32;
+                        let fh = self.panel.active_h() as f32;
+                        if let Some(PopupHit::Dial(lfo_idx) | PopupHit::Remove(lfo_idx)) =
+                            hit_popup(anc, &sources, fw, fh, pt[0], pt[1])
+                        {
+                            self.params.lfo_patch.patch.remove(lfo_idx, target);
+                            self.panel.preset_modified = true;
+                            if self
+                                .params
+                                .lfo_patch
+                                .patch
+                                .routing()
+                                .sources_on(target)
+                                .is_empty()
+                            {
+                                self.panel.lfo_popup = None;
+                                self.panel.lfo_popup_hover = None;
+                            }
+                            return EventStatus::Captured;
+                        }
+                    }
+                }
                 if let Some(HitTarget::Lfo(LfoHit::Modulates(lfo_idx))) = self.panel.hit_test(pt[0], pt[1]) {
                     self.params.lfo_patch.patch.clear_lfo(lfo_idx);
+                    self.panel.lfo_popup = None;
+                    self.panel.lfo_popup_hover = None;
                     self.panel.preset_modified = true;
                     return EventStatus::Captured;
                 }
@@ -1051,6 +1266,10 @@ impl WindowHandler for Ms20Window {
                         }
                     }
                     if removed {
+                        if self.panel.lfo_popup == Some(target) {
+                            self.panel.lfo_popup = None;
+                            self.panel.lfo_popup_hover = None;
+                        }
                         self.panel.preset_modified = true;
                         return EventStatus::Captured;
                     }
@@ -1075,6 +1294,10 @@ impl WindowHandler for Ms20Window {
                 if self.drag_resize.take().is_some() {
                     window.set_mouse_cursor(MouseCursor::Default);
                 }
+                if self.drag_lfo_depth.take().is_some() {
+                    self.panel.lfo_depth_drag_lfo = None;
+                    return EventStatus::Captured;
+                }
                 if self.drag_lfo_knob.take().is_some() {
                     return EventStatus::Captured;
                 }
@@ -1082,19 +1305,12 @@ impl WindowHandler for Ms20Window {
                     let pt = self.to_face_px(self.cursor.0, self.cursor.1);
                     if let Some(target) = self.panel.modulatable_target_at(pt[0], pt[1]) {
                         let patch = &self.params.lfo_patch.patch;
-                        if let Some(cur_d) = patch.depth(lfo_idx, target) {
-                            // Dropping again cycles depth (+25% -> +50% -> -25% -> remove)
-                            if (cur_d - DEFAULT_DEPTH).abs() < 0.05 {
-                                let _ = patch.set_depth(lfo_idx, target, 0.50);
-                            } else if cur_d > 0.0 {
-                                let _ = patch.set_depth(lfo_idx, target, -DEFAULT_DEPTH);
-                            } else {
-                                patch.remove(lfo_idx, target);
-                            }
-                        } else {
-                            let _ = patch.assign(lfo_idx, target, DEFAULT_DEPTH);
+                        if patch.depth(lfo_idx, target).is_none() {
+                            let _ = patch.assign(lfo_idx, target, target.default_depth());
+                            self.panel.preset_modified = true;
                         }
-                        self.panel.preset_modified = true;
+                        self.panel.lfo_popup = Some(target);
+                        self.panel.lfo_popup_hover = None;
                     }
                     return EventStatus::Captured;
                 }
@@ -1136,6 +1352,33 @@ impl WindowHandler for Ms20Window {
             }
             Event::Mouse(MouseEvent::WheelScrolled { delta, modifiers }) => {
                 let pt = self.to_face_px(self.cursor.0, self.cursor.1);
+                if let Some(target) = self.panel.lfo_popup {
+                    let routing = self.params.lfo_patch.patch.routing();
+                    let sources = routing.sources_on(target);
+                    if let Some(anc) = self.panel.anchor_for_target(target) {
+                        let fw = self.panel.manifest.face.w as f32;
+                        let fh = self.panel.active_h() as f32;
+                        if let Some(PopupHit::Dial(lfo_idx)) =
+                            hit_popup(anc, &sources, fw, fh, pt[0], pt[1])
+                        {
+                            let notches = match delta {
+                                ScrollDelta::Lines { y, .. } => y,
+                                ScrollDelta::Pixels { y, .. } => y / 24.0,
+                            };
+                            let step = if modifiers.contains(Modifiers::SHIFT) {
+                                0.01
+                            } else {
+                                0.05
+                            };
+                            if let Some(cur) = self.params.lfo_patch.patch.depth(lfo_idx, target) {
+                                let next = (cur + notches * step).clamp(-1.0, 1.0);
+                                self.params.lfo_patch.patch.set_depth(lfo_idx, target, next);
+                                self.panel.preset_modified = true;
+                            }
+                            return EventStatus::Captured;
+                        }
+                    }
+                }
                 if self.panel.active_drawer == ActiveDrawer::Arp && pt[1] >= self.panel.output_y as f32 {
                     let notches = match delta {
                         ScrollDelta::Lines { y, .. } => y,
