@@ -591,7 +591,7 @@ impl If20Test {
 }
 
 impl Plugin for If20Test {
-    const NAME: &'static str = "IF-20 test";
+    const NAME: &'static str = "IF-20";
     const VENDOR: &'static str = "Idle Foundry";
     const URL: &'static str = "";
     const EMAIL: &'static str = "";
@@ -847,9 +847,9 @@ impl Plugin for If20Test {
 }
 
 impl ClapPlugin for If20Test {
-    const CLAP_ID: &'static str = "com.idlefoundry.if-20-test";
+    const CLAP_ID: &'static str = "com.idlefoundry.if-20";
     const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("Korg MS-20 REV 1 (2026-11-23 reference hardware) mono synthesizer");
+        Some("Korg MS-20 (REV 1 & REV 2, 2026-11-23 reference hardware) mono synthesizer");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
     const CLAP_FEATURES: &'static [ClapFeature] = &[

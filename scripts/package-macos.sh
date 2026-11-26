@@ -9,7 +9,7 @@ if [ "$(uname -s)" != Darwin ]; then
 fi
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
-name="IF-20 test"
+name="IF-20"
 version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$root/Cargo.toml" | head -n 1)"
 target_dir="${CARGO_TARGET_DIR:-$root/target}"
 bundles="$target_dir/bundled"
@@ -73,8 +73,8 @@ PLIST
 
 echo "=== 2. Packaging CLAP & VST3 bundles ==="
 mkdir -p "$bundles"
-write_bundle "clap" "com.idlefoundry.if-20-test.clap" "BNDL"
-write_bundle "vst3" "com.idlefoundry.if-20-test.vst3" "BNDL"
+write_bundle "clap" "com.idlefoundry.if-20.clap" "BNDL"
+write_bundle "vst3" "com.idlefoundry.if-20.vst3" "BNDL"
 
 echo "=== 3. Wrapping AUv2 (.component) via clap-wrapper ==="
 au_build="$target_dir/auv2"

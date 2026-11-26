@@ -157,8 +157,8 @@ fn main() {
         let id = CStr::from_ptr(desc.id).to_str().unwrap();
         let name = CStr::from_ptr(desc.name).to_str().unwrap();
         println!("CLAP descriptor: id={id:?}, name={name:?}");
-        assert_eq!(id, "com.idlefoundry.if-20-test");
-        assert_eq!(name, "IF-20 test");
+        assert_eq!(id, "com.idlefoundry.if-20");
+        assert_eq!(name, "IF-20");
 
         let host_name = CString::new("smoke-host").unwrap();
         let host = clap_host {

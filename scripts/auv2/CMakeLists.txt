@@ -15,8 +15,8 @@ add_subdirectory(${CLAP_WRAPPER_ROOT} clap-wrapper EXCLUDE_FROM_ALL)
 add_library(if20-auv2 MODULE)
 target_add_auv2_wrapper(
     TARGET if20-auv2
-    OUTPUT_NAME "IF-20 test"
-    BUNDLE_IDENTIFIER "com.idlefoundry.if-20-test.component"
+    OUTPUT_NAME "IF-20"
+    BUNDLE_IDENTIFIER "com.idlefoundry.if-20.component"
     BUNDLE_VERSION "${IF20_VERSION}"
     MANUFACTURER_NAME "Idle Foundry"
     MANUFACTURER_CODE "IdlF"
