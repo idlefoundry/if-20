@@ -775,7 +775,7 @@ impl Editor for Ms20Editor {
         let handle = Window::open_parented(
             &parent,
             WindowOpenOptions {
-                title: String::from("IF-20 test"),
+                title: String::from("IF-20"),
                 size: Size::new(f64::from(lw), f64::from(lh)),
                 scale: WindowScalePolicy::ScaleFactor(scale),
             },
