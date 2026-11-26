@@ -29,6 +29,13 @@
 //! or C4 and C5, the other way would) maps `w0` to itself at every bias, and under modulation, at
 //! no cost. `alpha` is read once from the block's own linearisation.
 //!
+//! Newton's update is limited device by device ([`Devs::limit`]): each LM13600 section's input
+//! difference to [`Options::limit`] (its `tanh` saturates well within it), the PEAK strings and the
+//! VCA's junctions by SPICE's `pnjlim` up their exponentials, and the strings back down theirs by
+//! the current their tangent predicts (Newton alone creeps down an exponential by about `n VT` an
+//! iteration: a drive's edge swings a string by 2.4 V in a step). The guess is dropped for the last
+//! solution after [`RETRY`] iterations only where Newton is not closing in.
+//!
 //! PEAK (VR19, VR22) and VOLUME move in real time by the exact Schur complement of their branches
 //! on the pre-reduced blocks ([`PotBasis`]). Building is not for the audio thread; stepping, the
 //! controls and the real-time panel allocate nothing.
@@ -46,14 +53,14 @@ use ms20_circuit::circuit::{Filters, Vca};
 use ms20_circuit::devices as md;
 use ms20_circuit::part::{Kind, POT_MIN, Part, Section};
 use plugin_kit_circuit::dc::{Init, operating_point_with};
-use plugin_kit_circuit::dev::{BjtP, DiodeP, OpIn, OtaP};
+use plugin_kit_circuit::dev::{self, BjtP, DiodeP, OpIn, OtaP};
 use plugin_kit_circuit::devices as kd;
 use plugin_kit_circuit::la::{Lu, Mat};
 use plugin_kit_circuit::net::Net;
 use plugin_kit_circuit::over::Half;
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, OnceLock};
 use std::f64::consts::{PI, TAU};
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// The sections the model is built from.
 const SECTIONS: [Section; 3] = [Section::HighPass, Section::LowPass, Section::VcaOutput];
@@ -74,7 +81,10 @@ fn check_calibration(cal: &Calibration) -> Result<(), String> {
 }
 
 fn check(c: &Controls) -> Result<(), String> {
-    if [c.eg2_vcf, c.to_vcf, c.eg2_vca].iter().all(|v| v.is_finite()) {
+    if [c.eg2_vcf, c.to_vcf, c.eg2_vca]
+        .iter()
+        .all(|v| v.is_finite())
+    {
         Ok(())
     } else {
         Err("the filters' controls must be finite".into())
@@ -287,7 +297,7 @@ fn internal(l: &mut Lin, p: &Part, m: &md::Bjt) -> [String; 3] {
 
 /// A transistor whose junctions are Newton's controls: `[vbe, vbc]` (an NPN's sense: a PNP's
 /// reversed, as the kit does) and its outputs `[ic, ib]` (with their charges' currents).
-fn bjt_port(l: &mut Lin, p: &Part) -> Result<BjtP, String> {
+fn bjt_port(l: &mut Lin, p: &Part) -> Result<(BjtP, f64), String> {
     let Kind::Q(name) = p.kind else {
         return Err(format!("{} is not a transistor", p.refdes));
     };
@@ -303,7 +313,7 @@ fn bjt_port(l: &mut Lin, p: &Part) -> Result<BjtP, String> {
     }
     l.out(&[(&c, -s), (&e, s)]);
     l.out(&[(&b, -s), (&e, s)]);
-    Ok(BjtP::new(&kd_bjt(m)))
+    Ok((BjtP::new(&kd_bjt(m)), vcrit(dev::vt(), m.is)))
 }
 
 // --- The operating point -----------------------------------------------------------------------
@@ -359,7 +369,10 @@ impl Point {
         if name == "0" {
             return Ok(0.0);
         }
-        if let Some(&(_, v)) = ms20_circuit::circuit::RAILS.iter().find(|(n, _)| *n == name) {
+        if let Some(&(_, v)) = ms20_circuit::circuit::RAILS
+            .iter()
+            .find(|(n, _)| *n == name)
+        {
             return Ok(v);
         }
         if let Some(k) = self.net.input(name) {
@@ -700,7 +713,9 @@ pub(super) fn install_expo_tables(
     section: Section,
     tables: Arc<ExpoTables>,
 ) -> Result<(), String> {
-    let mut guard = expo_cache().lock().map_err(|_| "rev2 expo cache poisoned")?;
+    let mut guard = expo_cache()
+        .lock()
+        .map_err(|_| "rev2 expo cache poisoned")?;
     if let Some(slot) = guard
         .iter_mut()
         .find(|(c, sec, _)| c == cal && *sec == section)
@@ -718,7 +733,9 @@ pub(super) fn shared_expo_tables(
 ) -> Result<Arc<ExpoTables>, String> {
     let rev2_cal = cal.with_filters(Filters::Klm307);
     {
-        let guard = expo_cache().lock().map_err(|_| "rev2 expo cache poisoned")?;
+        let guard = expo_cache()
+            .lock()
+            .map_err(|_| "rev2 expo cache poisoned")?;
         if let Some((_, _, t)) = guard
             .iter()
             .find(|(c, sec, _)| c == &rev2_cal && *sec == section)
@@ -737,7 +754,9 @@ pub(super) fn shared_expo_tables(
     };
     let tables = Expo::compute_tables(&parts, section, e, &point)?;
     let arc = Arc::new(tables);
-    let mut guard = expo_cache().lock().map_err(|_| "rev2 expo cache poisoned")?;
+    let mut guard = expo_cache()
+        .lock()
+        .map_err(|_| "rev2 expo cache poisoned")?;
     if let Some((_, _, existing)) = guard
         .iter()
         .find(|(c, sec, _)| c == &rev2_cal && *sec == section)
@@ -778,7 +797,11 @@ struct ExpoNet {
 impl ExpoNet {
     const P: usize = 8;
 
-    fn build(parts: &Parts, s: Section, e: &ExpoDef) -> Result<(ExpoNet, Lin, String, Aliases), String> {
+    fn build(
+        parts: &Parts,
+        s: Section,
+        e: &ExpoDef,
+    ) -> Result<(ExpoNet, Lin, String, Aliases), String> {
         let sum = parts.get(s, e.r_sum)?.nodes[0].clone();
         let mut l = Lin::new(&[sum.as_str()]);
         l.fixed("vp", 15.0);
@@ -786,8 +809,8 @@ impl ExpoNet {
         for name in [e.r_base, e.r_emitter, e.r_ref, e.r_out, e.r_abc, e.c] {
             linear(&mut l, parts.get(s, name)?)?;
         }
-        let qa = bjt_port(&mut l, parts.get(s, &format!("{}.A", e.q))?)?;
-        let qb = bjt_port(&mut l, parts.get(s, &format!("{}.B", e.q))?)?;
+        let qa = bjt_port(&mut l, parts.get(s, &format!("{}.A", e.q))?)?.0;
+        let qb = bjt_port(&mut l, parts.get(s, &format!("{}.B", e.q))?)?.0;
         if parts.get(s, &format!("{}.B", e.q))?.nodes[1] != sum {
             return Err("the reference half's base is not the cutoff sum".into());
         }
@@ -817,13 +840,20 @@ impl ExpoNet {
         l.inj(plus, 0, -card.ib);
         l.inj(minus, 0, -card.ib);
         l.r(&x, "0", card.a0 / input.gm);
-        l.c(&format!("{}.Cx", element(servo)), &x, "0", input.gm / (TAU * card.gbw));
+        l.c(
+            &format!("{}.Cx", element(servo)),
+            &x,
+            "0",
+            input.gm / (TAU * card.gbw),
+        );
         l.vccs(out, "0", &x, out, 1.0 / card.rout);
         l.port(&x, "0");
         l.out(&[(&x, -1.0)]);
         l.port(plus, minus);
         l.out(&[(&x, 1.0)]);
-        let r = l.reduce(0.0).map_err(|err| format!("{} converter: {err}", s.id()))?;
+        let r = l
+            .reduce(0.0)
+            .map_err(|err| format!("{} converter: {err}", s.id()))?;
         Ok((
             ExpoNet {
                 r,
@@ -936,7 +966,9 @@ impl ExpoNet {
                 return Ok((0.5 * y[5], 0.5 * dy(5), y[3], dy(3)));
             }
         }
-        Err(format!("converter: no convergence at {v} V (last update {last:e} V, {p:?})"))
+        Err(format!(
+            "converter: no convergence at {v} V (last update {last:e} V, {p:?})"
+        ))
     }
 }
 
@@ -946,7 +978,11 @@ fn softplus(z: f64, k: f64) -> f64 {
 
 fn softplus_d(z: f64, k: f64) -> f64 {
     let e = libm::exp(-(z.abs()) / k);
-    if z >= 0.0 { 1.0 / (1.0 + e) } else { e / (1.0 + e) }
+    if z >= 0.0 {
+        1.0 / (1.0 + e)
+    } else {
+        e / (1.0 + e)
+    }
 }
 
 impl Expo {
@@ -1031,7 +1067,9 @@ impl Expo {
         panel: &Panel,
     ) -> Result<Expo, String> {
         let cached = {
-            let guard = expo_cache().lock().map_err(|_| "rev2 expo cache poisoned")?;
+            let guard = expo_cache()
+                .lock()
+                .map_err(|_| "rev2 expo cache poisoned")?;
             guard
                 .iter()
                 .find(|(c, sec, _)| c == cal && *sec == s)
@@ -1041,7 +1079,9 @@ impl Expo {
             Some(t) => t,
             None => {
                 let t = Arc::new(Self::compute_tables(parts, s, e, point)?);
-                let mut guard = expo_cache().lock().map_err(|_| "rev2 expo cache poisoned")?;
+                let mut guard = expo_cache()
+                    .lock()
+                    .map_err(|_| "rev2 expo cache poisoned")?;
                 if let Some((_, _, existing)) =
                     guard.iter().find(|(c, sec, _)| c == cal && *sec == s)
                 {
@@ -1114,6 +1154,66 @@ pub trait Devs<const P: usize, const Y: usize> {
     /// The filter's two sections and diode strings.
     fn filt(&mut self) -> &mut Filt;
     fn filt_ref(&self) -> &Filt;
+    /// Limits Newton's update `dp` (subtracted from `p`) in place, `limit` the largest an
+    /// update may move a control that is not a junction. By default the whole update is scaled
+    /// to `limit`.
+    #[inline]
+    fn limit(&self, p: &[f64; P], dp: &mut [f64; P], limit: f64) {
+        let _ = p;
+        let big = dp.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+        if big > limit {
+            let s = limit / big;
+            dp.iter_mut().for_each(|v| *v *= s);
+        }
+    }
+}
+
+/// SPICE's junction limit (`pnjlim`): a junction's new voltage `vnew` from `vold`, taken along
+/// its exponential's logarithm above its critical voltage `vcrit` (thermal voltage `vt`), so an
+/// update from a junction that barely conducts cannot overshoot its exponential.
+#[inline]
+fn pnjlim(vnew: f64, vold: f64, vt: f64, vcrit: f64) -> f64 {
+    if vnew > vcrit && (vnew - vold).abs() > 2.0 * vt {
+        if vold > 0.0 {
+            let arg = 1.0 + (vnew - vold) / vt;
+            if arg > 0.0 {
+                vold + vt * arg.ln()
+            } else {
+                vcrit
+            }
+        } else {
+            vt * (vnew / vt).ln()
+        }
+    } else {
+        vnew
+    }
+}
+
+/// A junction's critical voltage, V: where its current's curvature is largest against its
+/// voltage (SPICE's `vcrit`, `vt ln(vt / (sqrt 2 is))`).
+fn vcrit(vt: f64, is: f64) -> f64 {
+    vt * (vt / (std::f64::consts::SQRT_2 * is)).ln()
+}
+
+/// The update `dp[i]` limited by [`pnjlim`] for a junction (or, `sym`, an antiparallel pair)
+/// whose voltage is `scale` times control `i`.
+#[inline]
+fn junction<const P: usize>(
+    p: &[f64; P],
+    dp: &mut [f64; P],
+    i: usize,
+    scale: f64,
+    vt: f64,
+    vc: f64,
+    sym: bool,
+) {
+    let (vold, vnew) = (scale * p[i], scale * (p[i] - dp[i]));
+    let v = if sym && vnew < 0.0 {
+        -pnjlim(-vnew, -vold, vt, vc)
+    } else {
+        pnjlim(vnew, vold, vt, vc)
+    };
+    dp[i] = p[i] - v / scale;
 }
 
 /// A block's devices linearised ([`Devs::linear`]).
@@ -1138,6 +1238,8 @@ pub struct Filt {
     pub full: f64,
     pub bid: f64,
     pair: DiodePair,
+    /// One string junction's critical voltage ([`vcrit`]), V.
+    vcrit: f64,
     c: f64,
     hq: f64,
     q: f64,
@@ -1145,17 +1247,41 @@ pub struct Filt {
 }
 
 impl Filt {
-    fn new(pair: DiodePair, c: f64) -> Filt {
+    fn new(pair: DiodePair, vcrit: f64, c: f64) -> Filt {
         Filt {
             k: adapt::LM13600_OTA.gm_per_i,
             full: 0.0,
             bid: 0.0,
             pair,
+            vcrit,
             c,
             hq: 0.0,
             q: 0.0,
             cq: 0.0,
         }
+    }
+
+    /// The sections' updates clamped to `limit` each (their `tanh` saturates within 0.1 V), and
+    /// the strings' by one junction's voltage (a third of theirs): [`pnjlim`] up the exponential,
+    /// and back down it, where Newton's tangent creeps by about `vte` an iteration, the voltage
+    /// at which the pair (`2 is sinh(v / vte)`) carries the current the tangent predicts (unless
+    /// that current has turned). Within half a `vte` of the last iterate Newton's own update
+    /// stands (its quadratic convergence kept).
+    #[inline]
+    fn limit_into<const P: usize>(&self, p: &[f64; P], dp: &mut [f64; P], limit: f64) {
+        dp[0] = dp[0].clamp(-limit, limit);
+        dp[1] = dp[1].clamp(-limit, limit);
+        let vte = self.pair.vte;
+        let (vold, vnew) = (p[2] / 3.0, (p[2] - dp[2]) / 3.0);
+        if vnew.abs() < vold.abs() && vold.abs() > 2.0 * vte && (vold - vnew).abs() > 0.5 * vte {
+            let x = vold / vte;
+            let s = x.sinh() + x.cosh() * (vnew - vold) / vte;
+            if s * vold > 0.0 && s.is_finite() {
+                dp[2] = p[2] - 3.0 * vte * s.asinh();
+                return;
+            }
+        }
+        junction(p, dp, 2, 1.0 / 3.0, vte, self.vcrit, true);
     }
 
     #[inline]
@@ -1228,12 +1354,18 @@ impl Devs<3, 5> for Filt {
     fn filt_ref(&self) -> &Filt {
         self
     }
+    #[inline]
+    fn limit(&self, p: &[f64; 3], dp: &mut [f64; 3], limit: f64) {
+        self.limit_into(p, dp, limit);
+    }
 }
 
 /// One transistor of a VCA with its charges' companions (`[qbe, qbc]`).
 #[derive(Debug, Clone, Copy)]
 struct Qc {
     m: BjtP,
+    /// Its junctions' critical voltage ([`vcrit`]), V.
+    vcrit: f64,
     hq: [f64; 2],
     q: [f64; 2],
     dq: [[f64; 2]; 2],
@@ -1253,7 +1385,10 @@ impl Qc {
             [out[0] - iqbc, out[1] + iqbe + iqbc],
             [
                 [jac[0] - c * jac[6], jac[1] - c * jac[7]],
-                [jac[2] + c * (jac[4] + jac[6]), jac[3] + c * (jac[5] + jac[7])],
+                [
+                    jac[2] + c * (jac[4] + jac[6]),
+                    jac[3] + c * (jac[5] + jac[7]),
+                ],
             ],
         )
     }
@@ -1365,6 +1500,17 @@ impl<const N: usize, const P: usize, const Y: usize> Devs<P, Y> for Joint<N> {
     fn filt_ref(&self) -> &Filt {
         &self.f
     }
+    #[inline]
+    fn limit(&self, p: &[f64; P], dp: &mut [f64; P], limit: f64) {
+        self.f.limit_into(p, dp, limit);
+        let vt = dev::vt();
+        for k in 0..N {
+            let a = 3 + 2 * k;
+            let vc = self.q[k].vcrit;
+            junction(p, dp, a, 1.0, vt, vc, false);
+            junction(p, dp, a + 1, 1.0, vt, vc, false);
+        }
+    }
 }
 
 // --- A block's step ----------------------------------------------------------------------------
@@ -1402,7 +1548,14 @@ impl<const S: usize, const P: usize, const Y: usize, const U: usize, const O: us
     Blk<S, P, Y, U, O>
 {
     pub fn new(r: &Reduced, o: &Options) -> Result<Self, String> {
-        if (r.ap.rows, r.ap.cols, r.bp.cols, r.k.cols, r.ao.rows, r.gcap.len()) != (P, S, U, Y, O, S)
+        if (
+            r.ap.rows,
+            r.ap.cols,
+            r.bp.cols,
+            r.k.cols,
+            r.ao.rows,
+            r.gcap.len(),
+        ) != (P, S, U, Y, O, S)
         {
             return Err(format!(
                 "block size: {} controls, {} capacitors, {} inputs, {} outputs, {} reads",
@@ -1474,6 +1627,7 @@ impl<const S: usize, const P: usize, const Y: usize, const U: usize, const O: us
         let (mut y, mut f) = ([0.0; Y], [[0.0; P]; Y]);
         let mut it = 0;
         let mut retried = false;
+        let mut last = f64::INFINITY;
         loop {
             d.eval(&p, &mut y, &mut f);
             it += 1;
@@ -1507,19 +1661,19 @@ impl<const S: usize, const P: usize, const Y: usize, const U: usize, const O: us
                 d.commit(&[0.0; P]);
                 break;
             }
-            if big > self.limit {
-                let s = self.limit / big;
-                r.iter_mut().for_each(|v| *v *= s);
-            }
+            d.limit(&p, &mut r, self.limit);
             for i in 0..P {
                 p[i] -= r[i];
             }
-            if it == RETRY && big > self.tol && !retried && self.guess != 0 {
+            // The guess dropped for the last solution once, only where Newton is not closing in
+            // (its update not halving).
+            if it == RETRY && big > self.tol && big > 0.5 * last && !retried && self.guess != 0 {
                 p = self.p1;
                 retried = true;
                 n.retries += 1;
                 continue;
             }
+            last = big;
             if big <= self.tol || it >= CAP {
                 if big > self.tol {
                     n.capped += 1;
@@ -1771,6 +1925,8 @@ impl<const S: usize, const P: usize, const Y: usize, const U: usize, const O: us
     }
 
     /// The block's equations with the branches at resistances `r`, in place, its state kept.
+    /// Each row is its base's plus the branches' `z` times `M Q` (row by row, the inner loops
+    /// along contiguous rows; a branch a row does not see skipped).
     fn apply(&self, r: &[f64; K], blk: &mut Blk<S, P, Y, U, O>) {
         let mut d = [[0.0; K]; K];
         for i in 0..K {
@@ -1784,88 +1940,64 @@ impl<const S: usize, const P: usize, const Y: usize, const U: usize, const O: us
         let mut t_y = [[0.0; Y]; K];
         for k in 0..K {
             for l in 0..K {
+                // Branches the network does not join (VR22's and VOLUME's) leave exact zeros.
                 let mkl = m[k][l];
-                for j in 0..S {
-                    t_h[k][j] += mkl * self.q_h[l][j];
+                if mkl == 0.0 {
+                    continue;
                 }
-                for j in 0..U {
-                    t_u[k][j] += mkl * self.q_u[l][j];
-                }
-                for j in 0..Y {
-                    t_y[k][j] += mkl * self.q_y[l][j];
-                }
+                axpy(&mut t_h[k], mkl, &self.q_h[l]);
+                axpy(&mut t_u[k], mkl, &self.q_u[l]);
+                axpy(&mut t_y[k], mkl, &self.q_y[l]);
             }
         }
         let b = &self.base;
         for i in 0..P {
-            for j in 0..S {
-                let mut v = b.ap[i][j];
-                for k in 0..K {
-                    v += self.z_pq[i][k] * t_h[k][j];
+            blk.ap[i] = b.ap[i];
+            blk.bp[i] = b.bp[i];
+            blk.k[i] = b.k[i];
+            for k in 0..K {
+                let z = self.z_pq[i][k];
+                if z != 0.0 {
+                    axpy(&mut blk.ap[i], z, &t_h[k]);
+                    axpy(&mut blk.bp[i], z, &t_u[k]);
+                    axpy(&mut blk.k[i], z, &t_y[k]);
                 }
-                blk.ap[i][j] = v;
-            }
-            for j in 0..U {
-                let mut v = b.bp[i][j];
-                for k in 0..K {
-                    v += self.z_pq[i][k] * t_u[k][j];
-                }
-                blk.bp[i][j] = v;
-            }
-            for j in 0..Y {
-                let mut v = b.k[i][j];
-                for k in 0..K {
-                    v += self.z_pq[i][k] * t_y[k][j];
-                }
-                blk.k[i][j] = v;
             }
         }
         for i in 0..S {
-            for j in 0..S {
-                let mut v = b.phi[i][j];
-                for k in 0..K {
-                    v += self.z_phi_q[i][k] * t_h[k][j];
+            blk.phi[i] = b.phi[i];
+            blk.gam[i] = b.gam[i];
+            blk.psi[i] = b.psi[i];
+            for k in 0..K {
+                let z = self.z_phi_q[i][k];
+                if z != 0.0 {
+                    axpy(&mut blk.phi[i], z, &t_h[k]);
+                    axpy(&mut blk.gam[i], z, &t_u[k]);
+                    axpy(&mut blk.psi[i], z, &t_y[k]);
                 }
-                blk.phi[i][j] = v;
-            }
-            for j in 0..U {
-                let mut v = b.gam[i][j];
-                for k in 0..K {
-                    v += self.z_phi_q[i][k] * t_u[k][j];
-                }
-                blk.gam[i][j] = v;
-            }
-            for j in 0..Y {
-                let mut v = b.psi[i][j];
-                for k in 0..K {
-                    v += self.z_phi_q[i][k] * t_y[k][j];
-                }
-                blk.psi[i][j] = v;
             }
         }
         for i in 0..O {
-            for j in 0..S {
-                let mut v = b.ao[i][j];
-                for k in 0..K {
-                    v += self.z_oq[i][k] * t_h[k][j];
+            blk.ao[i] = b.ao[i];
+            blk.bo[i] = b.bo[i];
+            blk.ko[i] = b.ko[i];
+            for k in 0..K {
+                let z = self.z_oq[i][k];
+                if z != 0.0 {
+                    axpy(&mut blk.ao[i], z, &t_h[k]);
+                    axpy(&mut blk.bo[i], z, &t_u[k]);
+                    axpy(&mut blk.ko[i], z, &t_y[k]);
                 }
-                blk.ao[i][j] = v;
-            }
-            for j in 0..U {
-                let mut v = b.bo[i][j];
-                for k in 0..K {
-                    v += self.z_oq[i][k] * t_u[k][j];
-                }
-                blk.bo[i][j] = v;
-            }
-            for j in 0..Y {
-                let mut v = b.ko[i][j];
-                for k in 0..K {
-                    v += self.z_oq[i][k] * t_y[k][j];
-                }
-                blk.ko[i][j] = v;
             }
         }
+    }
+}
+
+/// `y += a x`.
+#[inline(always)]
+fn axpy<const N: usize>(y: &mut [f64; N], a: f64, x: &[f64; N]) {
+    for (y, x) in y.iter_mut().zip(x) {
+        *y += a * x;
     }
 }
 
@@ -2016,7 +2148,13 @@ const LP: Def = Def {
 /// outputs, its constant base currents on input `ib`, its output's resistance and capacitance)
 /// and its Darlington buffer linearised at `point` (Q12's collector junction's charge beside the
 /// output's capacitance).
-fn ota_into(l: &mut Lin, parts: &Parts, s: Section, inst: &str, point: &Point) -> Result<(), String> {
+fn ota_into(
+    l: &mut Lin,
+    parts: &Parts,
+    s: Section,
+    inst: &str,
+    point: &Point,
+) -> Result<(), String> {
     let get = |r: &str| parts.get(s, &format!("{inst}.{r}"));
     let plus = get("Q5")?.nodes[1].clone();
     let minus = get("Q4")?.nodes[1].clone();
@@ -2101,6 +2239,15 @@ fn strings_into(
     Ok((DiodePair::new(m)?, (int, minus)))
 }
 
+/// One junction of a filter's PEAK strings: its critical voltage ([`vcrit`]), V.
+fn string_vcrit(parts: &Parts, def: &Def) -> Result<f64, String> {
+    let Kind::D(card) = parts.get(def.s, def.diodes[0])?.kind else {
+        return Err("not a diode".into());
+    };
+    let m = diode_card(card)?;
+    Ok(vcrit(m.n * dev::vt(), m.is))
+}
+
 /// A filter's network and devices into `l` (whose inputs after the constant begin with the
 /// filter's input and `ib`), its controls first; with `skip_peak` its PEAK pot left out.
 fn filter_into(
@@ -2136,7 +2283,12 @@ fn filter_into(
 }
 
 /// The VCA's network and transistors into `l` (whose inputs hold `eg2_vca`).
-fn vca_into(l: &mut Lin, parts: &Parts, vca: Vca, skip_volume: bool) -> Result<Vec<BjtP>, String> {
+fn vca_into(
+    l: &mut Lin,
+    parts: &Parts,
+    vca: Vca,
+    skip_volume: bool,
+) -> Result<Vec<(BjtP, f64)>, String> {
     let s = Section::VcaOutput;
     let (list, devices): (&[&str], &[&str]) = match vca {
         Vca::Klm307 => (&rev1::KLM307_LINEAR, &rev1::KLM307_DEVICES),
@@ -2175,7 +2327,7 @@ fn lp_lin(
     point: &Point,
     vca: Vca,
     skip: bool,
-) -> Result<(Lin, DiodePair, Vec<BjtP>, Aliases), String> {
+) -> Result<(Lin, DiodePair, Vec<(BjtP, f64)>, Aliases), String> {
     let mut l = Lin::new(&["hp_out", "ib", "eg2_vca"]);
     let (pair, alias) = filter_into(&mut l, parts, &LP, point, skip)?;
     let q = vca_into(&mut l, parts, vca, skip)?;
@@ -2310,7 +2462,10 @@ impl<const S: usize, const P: usize, const Y: usize, const U: usize, const O: us
                 "natural: caps {:?} of {:?}: (score, Hz, pair) {:?}",
                 self.caps,
                 self.lin.caps,
-                found.iter().map(|f| (f.0, f.1 / TAU, f.2)).collect::<Vec<_>>()
+                found
+                    .iter()
+                    .map(|f| (f.0, f.1 / TAU, f.2))
+                    .collect::<Vec<_>>()
             );
         }
         let first = found.first()?;
@@ -2429,14 +2584,27 @@ fn build(
     o: &Options,
 ) -> Result<Built, String> {
     let typed = cal.parts(&SECTIONS, panel)?;
-    let parts = Parts { all: &typed };
     let point = Point::new(&typed, controls, input)?;
+    build_at(cal, rate, panel, controls, point, o)
+}
+
+/// The blocks at a panel, the Darlington buffers linearised at `point`.
+fn build_at(
+    cal: &Calibration,
+    rate: f64,
+    panel: &Panel,
+    controls: Controls,
+    point: Point,
+    o: &Options,
+) -> Result<Built, String> {
+    let typed = cal.parts(&SECTIONS, panel)?;
+    let parts = Parts { all: &typed };
     let c0 = 2.0 * rate;
     let (hl, pair, ha) = hp_lin(&parts, &point, false)?;
     let hexpo = Expo::new(cal, &parts, Section::HighPass, &HP_EXPO, &point, panel)?;
     let hp = Stage::new(
         hl,
-        Filt::new(pair, c0),
+        Filt::new(pair, string_vcrit(&parts, &HP)?, c0),
         hexpo,
         &HP,
         &point,
@@ -2447,8 +2615,9 @@ fn build(
     )?;
     let (ll, pair, q, la) = lp_lin(&parts, &point, cal.build.vca, false)?;
     let lexpo = Expo::new(cal, &parts, Section::LowPass, &LP_EXPO, &point, panel)?;
-    let qc = |m: BjtP| Qc {
+    let qc = |(m, vcrit): (BjtP, f64)| Qc {
         m,
+        vcrit,
         hq: [0.0; 2],
         q: [0.0; 2],
         dq: [[0.0; 2]; 2],
@@ -2459,7 +2628,7 @@ fn build(
                 return Err("the KLM-307's VCA is two transistors".into());
             };
             let d = Joint {
-                f: Filt::new(pair, c0),
+                f: Filt::new(pair, string_vcrit(&parts, &LP)?, c0),
                 q: [qc(a), qc(b)],
                 c: c0,
             };
@@ -2472,7 +2641,7 @@ fn build(
                 return Err("the early VCA is one transistor".into());
             };
             let d = Joint {
-                f: Filt::new(pair, c0),
+                f: Filt::new(pair, string_vcrit(&parts, &LP)?, c0),
                 q: [qc(a)],
                 c: c0,
             };
@@ -2512,6 +2681,45 @@ impl Rev2 {
         check(&controls)?;
         check_calibration(&cal)?;
         let b = build(&cal, rate, panel, controls, input, &options)?;
+        Ok(Rev2 {
+            hp: Box::new(b.hp),
+            lp: b.lp,
+            cal,
+            rate,
+            options,
+            controls,
+            panel: *panel,
+            point: Box::new(b.point),
+            counters: [Counters::default(); 3],
+            rt: None,
+        })
+    }
+
+    /// The model of `cal` at `panel` (at rest, controls `controls`) with its Darlington buffers
+    /// linearised at `point_panel`'s operating point instead of its own: what
+    /// [`Rev2::set_panel_realtime`] holds (the bases keep [`Rev2::enable_realtime_pots`]'s point,
+    /// and a PEAK pot moves the operating point a little: HP PEAK moves HP OUT's DC by about 0.2
+    /// mV over its travel, and the low-pass's buffers' bias by about 4e-5 of itself). For
+    /// comparing the bases; not for the audio thread.
+    pub fn on_at_point(
+        cal: Calibration,
+        rate: f64,
+        panel: &Panel,
+        point_panel: &Panel,
+        controls: Controls,
+        options: Options,
+    ) -> Result<Rev2, String> {
+        if !rate.is_finite() || !(8_000.0..=1_000_000.0).contains(&rate) {
+            return Err("the filters' rate must be finite, 8 kHz to 1 MHz".into());
+        }
+        if options.disc != rev1::Disc::Trapezoid {
+            return Err("the REV 2 model is the trapezoidal rule".into());
+        }
+        check(&controls)?;
+        check_calibration(&cal)?;
+        let typed = cal.parts(&SECTIONS, point_panel)?;
+        let point = Point::new(&typed, controls, 0.0)?;
+        let b = build_at(&cal, rate, panel, controls, point, &options)?;
         Ok(Rev2 {
             hp: Box::new(b.hp),
             lp: b.lp,
@@ -2587,7 +2795,14 @@ impl Rev2 {
     /// New pots (CUTOFF, PEAK, the depths, VOLUME): the blocks' equations rebuilt from the
     /// transcription at the operating point, their states kept. Not for the audio thread.
     pub fn set_panel(&mut self, panel: &Panel) -> Result<(), String> {
-        let b = build(&self.cal, self.rate, panel, self.controls, 0.0, &self.options)?;
+        let b = build(
+            &self.cal,
+            self.rate,
+            panel,
+            self.controls,
+            0.0,
+            &self.options,
+        )?;
         self.hp.blk.retarget(&b.hp.blk);
         self.hp.expo = b.hp.expo;
         self.hp.alpha = b.hp.alpha;
@@ -2647,7 +2862,7 @@ impl Rev2 {
     pub fn enable_realtime_pots(&mut self, panel: &Panel) -> Result<(), String> {
         let rt = self.realtime()?;
         self.rt = Some(Box::new(rt));
-        self.realtime_to(panel, true)
+        self.realtime_to(panel, [true; 2])
     }
 
     /// Moves HP and LP CUTOFF, PEAK, MG and EG depth and VOLUME in place, allocation-free: each
@@ -2655,25 +2870,40 @@ impl Rev2 {
     /// Requires [`Rev2::enable_realtime_pots`].
     pub fn set_panel_realtime(&mut self, panel: &Panel) -> Result<(), String> {
         let (old, new) = (&self.panel, panel);
-        let pots = new.high_pass.peak != old.high_pass.peak
-            || new.low_pass.peak != old.low_pass.peak
-            || new.volume != old.volume;
+        let pots = [
+            new.high_pass.peak != old.high_pass.peak,
+            new.low_pass.peak != old.low_pass.peak || new.volume != old.volume,
+        ];
         self.realtime_to(panel, pots)
     }
 
-    fn realtime_to(&mut self, panel: &Panel, pots: bool) -> Result<(), String> {
+    /// The panel in real time, each block's pots (high-pass, low-pass with the VCA) moved where
+    /// `pots` says.
+    fn realtime_to(&mut self, panel: &Panel, pots: [bool; 2]) -> Result<(), String> {
         let Some(rt) = &self.rt else {
             return Err("enable_realtime_pots must be called before set_panel_realtime".into());
         };
         let (h, l) = (&panel.high_pass, &panel.low_pass);
-        let th_h = self.hp.expo.sum.thevenin(h.cutoff, h.eg_depth, h.modulation_depth)?;
+        let th_h = self
+            .hp
+            .expo
+            .sum
+            .thevenin(h.cutoff, h.eg_depth, h.modulation_depth)?;
         let th_l = match &self.lp {
-            Lp::Klm307(s) => s.expo.sum.thevenin(l.cutoff, l.eg_depth, l.modulation_depth)?,
-            Lp::Early(s) => s.expo.sum.thevenin(l.cutoff, l.eg_depth, l.modulation_depth)?,
+            Lp::Klm307(s) => s
+                .expo
+                .sum
+                .thevenin(l.cutoff, l.eg_depth, l.modulation_depth)?,
+            Lp::Early(s) => s
+                .expo
+                .sum
+                .thevenin(l.cutoff, l.eg_depth, l.modulation_depth)?,
         };
-        if pots {
+        if pots[0] {
             let (a, b) = adapt::pot_halves(rt.r_hp_peak, h.peak)?;
             rt.hp.apply(&[a, b], &mut self.hp.blk);
+        }
+        if pots[1] {
             let (a, b) = adapt::pot_halves(rt.r_lp_peak, l.peak)?;
             let (c, d) = adapt::pot_halves(rt.r_volume, panel.volume)?;
             match (&mut self.lp, &rt.lp) {
@@ -2830,7 +3060,11 @@ impl Rev2 {
 /// transcription with each LM13600 amplifier as [`adapt::LM13600_OTA`]), A, high-pass and
 /// low-pass: R17's (R36's) current and R18's (R37's), halved; and each converter's base voltage.
 /// Not for the audio thread: what [`Rev2::ids`] is held to.
-pub fn operating_bias(cal: Calibration, panel: &Panel, controls: Controls) -> Result<[(f64, f64); 2], String> {
+pub fn operating_bias(
+    cal: Calibration,
+    panel: &Panel,
+    controls: Controls,
+) -> Result<[(f64, f64); 2], String> {
     check(&controls)?;
     check_calibration(&cal)?;
     let typed = cal.parts(&SECTIONS, panel)?;
@@ -2848,9 +3082,11 @@ pub fn operating_bias(cal: Calibration, panel: &Panel, controls: Controls) -> Re
         let sum = parts.get(s, e.r_sum)?;
         // Its consistency: the bias diode's current at the pin's voltage.
         let (mut o, mut j) = ([0.0; 2], [0.0; 2]);
-        OtaP::new(&adapt::LM13600_OTA)
-            .diode
-            .eval(&[point.v(&r_abc.nodes[0])? - point.v("vn")?], &mut o, &mut j);
+        OtaP::new(&adapt::LM13600_OTA).diode.eval(
+            &[point.v(&r_abc.nodes[0])? - point.v("vn")?],
+            &mut o,
+            &mut j,
+        );
         if std::env::var_os("MS20_REV2_TRACE").is_some() {
             eprintln!(
                 "operating point {}: bias {:e} A by R17/R18, {:e} A by the pin's diode",
@@ -2881,7 +3117,12 @@ pub struct Path {
 
 impl Path {
     /// `factor` 2, 4 or 8, on [`DEFAULT`], reading SIGNAL OUT.
-    pub fn new(host: f64, factor: usize, panel: &Panel, controls: Controls) -> Result<Path, String> {
+    pub fn new(
+        host: f64,
+        factor: usize,
+        panel: &Panel,
+        controls: Controls,
+    ) -> Result<Path, String> {
         Path::on(
             DEFAULT,
             Read::SignalOut,

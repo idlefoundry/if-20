@@ -2,7 +2,7 @@
 //! exponential converters and cutoff sums against the kit's own operating point, its real-time pot
 //! bases against fresh reductions, and the path against ngspice 47 on the lab's own bench (the
 //! cutoff responses, the self-oscillation, the takes' drive through LP OUT and SIGNAL OUT). Every
-//! solve must converge; the live sweep allocates nothing.
+//! solve must converge within [`MOST`] iterations; the live sweep allocates nothing.
 //!
 //! `rev2.rs` is compiled here by path until the lead wires it into `ms20::hi` (its `crate::` and
 //! `super::` paths reach `ms20`'s through the re-exports below).
@@ -56,6 +56,11 @@ const REV2_06: Calibration = Calibration::REFERENCE_2026_11_06.with_filters(Filt
 
 /// HI's rate on a 48 kHz host.
 const HI: f64 = 96_000.0;
+
+/// The most Newton iterations any one solve may take (of [`ms20::hi::rev1::CAP`]'s 40): the
+/// device-by-device limits (`rev2::Devs::limit`) solve a drive's edge, where a PEAK string swings
+/// 2.4 V in a step, in at most 13.
+const MOST: usize = 22;
 
 fn cal_name(cal: &Calibration) -> &'static str {
     if *cal == REV2_23 {
@@ -142,6 +147,12 @@ fn converters_and_cutoff_sums_match_the_operating_point() {
 /// PEAK (VR19, VR22) and VOLUME by the Schur-complement bases against each block rebuilt and
 /// reduced at the same panel, at 0, 0.25, 0.5, 0.85 and 1; CUTOFF and the depths in real time
 /// against a fresh model's bias (the same closed form and table).
+///
+/// A fresh model also re-solves its operating point, which the PEAK pots move a little (HP PEAK
+/// moves HP OUT's DC by about 0.2 mV over its travel through IC-2.a's offset, the low-pass follows
+/// it at DC, and its Darlington buffers' bias moves by about 4e-5 of itself), so against a fresh
+/// model the bases hold to about 2e-5; against the same blocks linearised at the bases' own
+/// operating point (`Rev2::on_at_point`) they are exact to the reduction's rounding.
 #[test]
 fn pot_bases_match_fresh_reductions() {
     let positions = [0.0, 0.25, 0.5, 0.85, 1.0];
@@ -154,7 +165,7 @@ fn pot_bases_match_fresh_reductions() {
         let start = panel((0.4, 0.5), (0.6, 0.5), 0.5);
         let mut m = model(cal, HI, &start, c, 0.0);
         m.enable_realtime_pots(&start).expect("bases");
-        let mut worst: f64 = 0.0;
+        let (mut worst, mut worst_same): (f64, f64) = (0.0, 0.0);
         for (knob, &x) in [0, 1, 2]
             .iter()
             .flat_map(|k| positions.iter().map(move |x| (*k, x)))
@@ -169,21 +180,26 @@ fn pot_bases_match_fresh_reductions() {
             m.set_panel_realtime(&p).expect("real-time panel");
             let us = t0.elapsed().as_secs_f64() * 1e6;
             let fresh = model(cal, HI, &p, c, 0.0);
-            let (a, b) = (m.equations(), fresh.equations());
-            assert_eq!(a.len(), b.len());
-            let scale = b.iter().fold(0.0f64, |s, v| s.max(v.abs()));
-            let mut e: f64 = 0.0;
-            for (u, v) in a.iter().zip(&b) {
-                // Each entry against its own size, or the matrices' where it is tiny.
-                e = e.max((u - v).abs() / v.abs().max(1e-9 * scale));
-            }
+            let same = Rev2::on_at_point(cal, HI, &p, &start, c, Options::DEFAULT)
+                .expect("REV 2 model at the bases' operating point");
+            let a = m.equations();
+            // Each entry against its own size, or the matrices' where it is tiny.
+            let within = |b: &[f64]| {
+                assert_eq!(a.len(), b.len());
+                let scale = b.iter().fold(0.0f64, |s, v| s.max(v.abs()));
+                a.iter().zip(b).fold(0.0f64, |e, (u, v)| {
+                    e.max((u - v).abs() / v.abs().max(1e-9 * scale))
+                })
+            };
+            let (e, e_same) = (within(&fresh.equations()), within(&same.equations()));
             eprintln!(
-                "{} {} {x}: {} entries within {e:.3e} of a fresh reduction (the update {us:.2} us)",
+                "{} {} {x}: {} entries within {e:.3e} of a fresh reduction, {e_same:.3e} of one at the bases' operating point (the update {us:.2} us)",
                 cal_name(&cal),
                 ["VR19", "VR22", "VOLUME"][knob],
                 a.len()
             );
             worst = worst.max(e);
+            worst_same = worst_same.max(e_same);
         }
         let mut worst_bias: f64 = 0.0;
         for &x in &positions {
@@ -196,7 +212,9 @@ fn pot_bases_match_fresh_reductions() {
             p.low_pass.eg_depth = 0.5 * x;
             m.set_panel_realtime(&p).expect("real-time panel");
             let fresh = model(cal, HI, &p, c, 0.0);
-            let bias = (0..2).fold(0.0f64, |s, k| s.max((m.ids()[k] / fresh.ids()[k] - 1.0).abs()));
+            let bias = (0..2).fold(0.0f64, |s, k| {
+                s.max((m.ids()[k] / fresh.ids()[k] - 1.0).abs())
+            });
             eprintln!(
                 "{} CUTOFF and depths at {x}: bias {:?} A, within {bias:.3e} of a fresh model's",
                 cal_name(&cal),
@@ -205,10 +223,13 @@ fn pot_bases_match_fresh_reductions() {
             worst_bias = worst_bias.max(bias);
         }
         eprintln!(
-            "{}: pot bases within {worst:.3e} of fresh reductions, cutoff sums within {worst_bias:.3e}",
+            "{}: pot bases within {worst:.3e} of fresh reductions ({worst_same:.3e} at their own operating point), cutoff sums within {worst_bias:.3e}",
             cal_name(&cal)
         );
-        assert!(worst < 3e-5 && worst_bias < 1e-9, "{worst} {worst_bias}");
+        assert!(
+            worst < 3e-5 && worst_same < 1e-6 && worst_bias < 1e-9,
+            "{worst} {worst_same} {worst_bias}"
+        );
     }
 }
 
@@ -244,7 +265,9 @@ fn resample_at(rows: &[[f64; 2]], rate: f64, t0: f64, len: f64) -> Vec<f64> {
     out
 }
 
-const TONES: [f64; 9] = [50.0, 100.0, 200.0, 400.0, 800.0, 1600.0, 3200.0, 6400.0, 12800.0];
+const TONES: [f64; 9] = [
+    50.0, 100.0, 200.0, 400.0, 800.0, 1600.0, 3200.0, 6400.0, 12800.0,
+];
 const TONE_AMP: f64 = 2e-3;
 
 /// The small-signal responses from the high-pass's input to HP OUT and LP OUT, from nine tones
@@ -256,10 +279,20 @@ fn cutoff_responses_match_ngspice() {
     let cases: Vec<(&str, Panel, &str, usize)> = vec![
         ("HP 3", panel((0.3, 0.0), (1.0, 0.0), 1.0), "v(hp_out)", 0),
         ("HP 6", panel((0.6, 0.0), (1.0, 0.0), 1.0), "v(hp_out)", 0),
-        ("HP 4 PEAK 5", panel((0.4, 0.5), (1.0, 0.0), 1.0), "v(hp_out)", 0),
+        (
+            "HP 4 PEAK 5",
+            panel((0.4, 0.5), (1.0, 0.0), 1.0),
+            "v(hp_out)",
+            0,
+        ),
         ("LP 3", panel((0.0, 0.0), (0.3, 0.0), 1.0), "v(lp_out)", 1),
         ("LP 6", panel((0.0, 0.0), (0.6, 0.0), 1.0), "v(lp_out)", 1),
-        ("LP 5 PEAK 5", panel((0.0, 0.0), (0.5, 0.5), 1.0), "v(lp_out)", 1),
+        (
+            "LP 5 PEAK 5",
+            panel((0.0, 0.0), (0.5, 0.5), 1.0),
+            "v(lp_out)",
+            1,
+        ),
     ];
     let (t0, len, stop) = (0.05, 0.1, 0.15);
     type ToneRows = Vec<(f64, f64, f64)>;
@@ -275,8 +308,16 @@ fn cutoff_responses_match_ngspice() {
                     let mut chain = String::new();
                     for (i, f) in TONES.iter().enumerate() {
                         let (a, b) = (
-                            if i == 0 { "mixed".to_string() } else { format!("tone{i}") },
-                            if i + 1 == TONES.len() { "0".to_string() } else { format!("tone{}", i + 1) },
+                            if i == 0 {
+                                "mixed".to_string()
+                            } else {
+                                format!("tone{i}")
+                            },
+                            if i + 1 == TONES.len() {
+                                "0".to_string()
+                            } else {
+                                format!("tone{}", i + 1)
+                            },
                         );
                         chain.push_str(&format!("v_tone{i} {a} {b} SIN(0 {TONE_AMP} {f})\n"));
                     }
@@ -384,7 +425,11 @@ fn self_oscillation_matches_ngspice() {
                     let mut rows = Vec::new();
                     for n in 1..=(0.5 * HI) as usize {
                         let t = n as f64 / HI;
-                        let x = if (0.001..0.00101).contains(&t) { 0.01 } else { 0.0 };
+                        let x = if (0.001..0.00101).contains(&t) {
+                            0.01
+                        } else {
+                            0.0
+                        };
                         let y = mo.step(x)[k];
                         assert!(y.is_finite());
                         if t >= 0.4 {
@@ -436,8 +481,11 @@ fn self_oscillation_matches_ngspice() {
                 }
             }
         }
-        if n.capped != 0 {
-            failures.push(format!("{name}: {} capped solves", n.capped));
+        if n.capped != 0 || n.most > MOST {
+            failures.push(format!(
+                "{name}: {} capped solves, most {}",
+                n.capped, n.most
+            ));
         }
     }
     assert!(failures.is_empty(), "{failures:#?}");
@@ -509,7 +557,10 @@ fn takes_drive_through_the_vca_matches_ngspice() {
                     );
                     let fixture = "v_fixture_vca_envelope eg2_vca 0 5";
                     assert_eq!(d.matches(fixture).count(), 1);
-                    d = d.replace(fixture, &format!("v_fixture_vca_envelope eg2_vca 0 {}", c.eg2_vca));
+                    d = d.replace(
+                        fixture,
+                        &format!("v_fixture_vca_envelope eg2_vca 0 {}", c.eg2_vca),
+                    );
                     let reference = run(
                         ng,
                         &d,
@@ -564,8 +615,11 @@ fn takes_drive_through_the_vca_matches_ngspice() {
             n.iterations as f64 / n.steps as f64,
             n.most
         );
-        if n.capped != 0 {
-            failures.push(format!("{name}: {} capped solves", n.capped));
+        if n.capped != 0 || n.most > MOST {
+            failures.push(format!(
+                "{name}: {} capped solves, most {}",
+                n.capped, n.most
+            ));
         }
         for (i, o) in out.iter().enumerate() {
             if o.0 > 2.0 || o.1.abs() > 0.3 {
@@ -580,75 +634,130 @@ fn takes_drive_through_the_vca_matches_ngspice() {
 
 /// Every knob the REV 2 path has (both CUTOFFs, PEAKs, MG and EG depths, VOLUME) swept together
 /// through their whole travel with EG2 and TO VCF moving, a sample at a time: no allocation, no
-/// capped solve, a finite output without clicks; and the costs a 48 kHz sample and a real-time
-/// panel take, release build.
+/// capped solve, at most [`MOST`] iterations a solve, a finite output without clicks; and the
+/// costs a 48 kHz sample and a real-time panel take, release build.
+///
+/// A click is told from the circuit's own steps by the largest step's setting held still: the
+/// sweep's largest step (about 1.47 V on 2026-11-23, where the high-pass at PEAK 8.6 rings at
+/// about 22 kHz, so the 48 kHz output alternates; 1.47 V held) must be about the panel's own,
+/// held (a resonance swept into rings a little more than it settles to, so within 25%).
 #[test]
 fn live_sweep_allocates_nothing_and_costs() {
-    for cal in [REV2_23, REV2_06] {
+    /// The panel and controls the sweep has at host sample `i` of `n`.
+    fn at(i: usize, n: usize) -> (Panel, Controls) {
+        let t = i as f64 / 48_000.0;
+        let f = i as f64 / n as f64;
+        let tri = 1.0 - (2.0 * f - 1.0).abs();
         let mut p = panel((0.0, 0.2), (0.7, 0.6), 0.7);
+        p.high_pass.cutoff = f;
+        p.high_pass.peak = 0.2 + 0.75 * tri;
+        p.high_pass.modulation_depth = tri;
+        p.high_pass.eg_depth = f;
+        p.low_pass.cutoff = 1.0 - 0.9 * f;
+        p.low_pass.peak = 0.1 + 0.85 * tri;
+        p.low_pass.modulation_depth = f;
+        p.low_pass.eg_depth = tri;
+        p.volume = 0.2 + 0.8 * f;
+        let c = Controls {
+            eg2_vcf: 5.0 + 5.0 * (std::f64::consts::TAU * 3.0 * t).sin(),
+            to_vcf: 2.0 * (std::f64::consts::TAU * 5.0 * t).sin(),
+            eg2_vca: 5.0,
+        };
+        (p, c)
+    }
+    let saw = |i: usize| 0.4 * (2.0 * (i as f64 / 48_000.0 * 220.0).fract() - 1.0);
+    for cal in [REV2_23, REV2_06] {
+        let n = 96_000;
+        let p0 = panel((0.0, 0.2), (0.7, 0.6), 0.7);
         let c = Controls {
             eg2_vca: 5.0,
             ..Controls::default()
         };
-        let mut path = Path::on(cal, Read::SignalOut, 48_000.0, Rate::Hi, &p, c, Options::DEFAULT)
-            .expect("path");
-        path.enable_realtime_pots(&p).expect("bases");
-        let n = 96_000;
+        let mut path = Path::on(
+            cal,
+            Read::SignalOut,
+            48_000.0,
+            Rate::Hi,
+            &p0,
+            c,
+            Options::DEFAULT,
+        )
+        .expect("path");
+        path.enable_realtime_pots(&p0).expect("bases");
         let before = audit::count();
         let mut last = 0.0f64;
-        let mut jump: f64 = 0.0;
+        let mut jump = (0.0f64, 0usize);
         let mut peak: f64 = 0.0;
         let t_all = Instant::now();
         let mut t_panel = std::time::Duration::ZERO;
         let mut panels = 0u32;
         for i in 0..n {
-            let t = i as f64 / 48_000.0;
-            let f = i as f64 / n as f64;
-            let tri = 1.0 - (2.0 * f - 1.0).abs();
-            p.high_pass.cutoff = f;
-            p.high_pass.peak = 0.2 + 0.75 * tri;
-            p.high_pass.modulation_depth = tri;
-            p.high_pass.eg_depth = f;
-            p.low_pass.cutoff = 1.0 - 0.9 * f;
-            p.low_pass.peak = 0.1 + 0.85 * tri;
-            p.low_pass.modulation_depth = f;
-            p.low_pass.eg_depth = tri;
-            p.volume = 0.2 + 0.8 * f;
+            let (p, c) = at(i, n);
             let t0 = Instant::now();
             path.set_panel_realtime(&p).expect("real-time panel");
             t_panel += t0.elapsed();
             panels += 1;
-            path.set_controls(Controls {
-                eg2_vcf: 5.0 + 5.0 * (std::f64::consts::TAU * 3.0 * t).sin(),
-                to_vcf: 2.0 * (std::f64::consts::TAU * 5.0 * t).sin(),
-                eg2_vca: 5.0,
-            })
-            .expect("controls");
-            let x = 0.4 * (2.0 * (t * 220.0).fract() - 1.0);
-            let y = path.process(x);
+            path.set_controls(c).expect("controls");
+            let y = path.process(saw(i));
             assert!(y.is_finite(), "non-finite sample at {i}: {y}");
-            jump = jump.max((y - last).abs());
+            if (y - last).abs() > jump.0 {
+                jump = ((y - last).abs(), i);
+            }
             peak = peak.max(y.abs());
             last = y;
         }
         let all = t_all.elapsed();
         let allocations = audit::count() - before;
+        let total = path.total();
+        // The largest step's setting held: the path built there, run 0.5 s on the same saw.
+        let (hp, hc) = at(jump.1, n);
+        let mut held = Path::on(
+            cal,
+            Read::SignalOut,
+            48_000.0,
+            Rate::Hi,
+            &hp,
+            hc,
+            Options::DEFAULT,
+        )
+        .expect("path");
+        let (mut held_jump, mut last) = (0.0f64, 0.0f64);
+        for i in 0..24_000 {
+            let y = held.process(saw(jump.1 + i));
+            if i >= 12_000 {
+                held_jump = held_jump.max((y - last).abs());
+            }
+            last = y;
+        }
         eprintln!(
-            "{}: live sweep of every knob, {n} samples at 48 kHz (HI, 2x): {allocations} allocations, {:?}, peak {peak:.3} V, largest step {jump:.4} V; {:.3} us a sample with a panel and controls each sample, the panel {:.3} us",
+            "{}: live sweep of every knob, {n} samples at 48 kHz (HI, 2x): {allocations} allocations, {total:?}, peak {peak:.3} V, largest step {:.4} V at sample {} (its setting held: {held_jump:.4} V); {:.3} us a sample with a panel and controls each sample, the panel {:.3} us",
             cal_name(&cal),
-            path.total(),
+            jump.0,
+            jump.1,
             all.as_secs_f64() * 1e6 / n as f64,
             t_panel.as_secs_f64() * 1e6 / f64::from(panels)
         );
         assert_eq!(allocations, 0, "the sweep allocated");
-        assert_eq!(path.total().capped, 0, "capped solves: {:?}", path.total());
-        // The saw's own step through the filters is under 1 V; a click would be larger.
-        assert!(jump < 1.5 && peak < 20.0, "{jump} {peak}");
+        assert_eq!(total.capped, 0, "capped solves: {total:?}");
+        assert!(total.most <= MOST, "{total:?}");
+        assert_eq!(held.total().capped, 0);
+        assert!(
+            jump.0 <= 1.25 * held_jump + 0.1 && jump.0 < 1.5 && peak < 20.0,
+            "{jump:?} (held {held_jump}) {peak}"
+        );
 
         // The steady cost a 48 kHz sample, with the panel fixed.
         let p = panel((0.3, 0.6), (0.6, 0.7), 0.8);
-        let mut path = Path::on(cal, Read::SignalOut, 48_000.0, Rate::Hi, &p, c, Options::DEFAULT)
-            .expect("path");
+        let mut path = Path::on(
+            cal,
+            Read::SignalOut,
+            48_000.0,
+            Rate::Hi,
+            &p,
+            c,
+            Options::DEFAULT,
+        )
+        .expect("path");
         let n = 480_000;
         let t0 = Instant::now();
         let mut acc = 0.0;
@@ -666,6 +775,7 @@ fn live_sweep_allocates_nothing_and_costs() {
             path.latency()
         );
         assert_eq!(tot.capped, 0);
+        assert!(tot.most <= MOST, "{tot:?}");
         assert!(acc.is_finite());
     }
 }
@@ -701,8 +811,16 @@ fn the_model_starts_at_rest() {
 fn vca_closes_cleanly_at_eg2_zero() {
     for cal in [REV2_23, REV2_06] {
         let p = panel((0.0, 0.2), (0.8, 0.45), 0.7);
-        let c_open = Controls { eg2_vcf: 4.5, to_vcf: 0.0, eg2_vca: 5.0 };
-        let c_closed = Controls { eg2_vcf: 0.0, to_vcf: 0.0, eg2_vca: 0.0 };
+        let c_open = Controls {
+            eg2_vcf: 4.5,
+            to_vcf: 0.0,
+            eg2_vca: 5.0,
+        };
+        let c_closed = Controls {
+            eg2_vcf: 0.0,
+            to_vcf: 0.0,
+            eg2_vca: 0.0,
+        };
         let mut m = model(cal, HI, &p, c_open, 0.0);
         m.enable_realtime_pots(&p).expect("rt");
         let mut open_peak = 0.0f64;
