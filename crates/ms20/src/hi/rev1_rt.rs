@@ -601,9 +601,26 @@ impl PotRateBasis {
 /// `hp_peak = 0.85`), keyed by [`Calibration`]. Built at most once per process (~15 ms).
 type HpPairEntries = Vec<(Calibration, Arc<PairTable>)>;
 
-pub(super) fn cached_hp_pair_full(cal: &Calibration) -> Result<Arc<PairTable>, String> {
+fn hp_pair_cache() -> &'static Mutex<HpPairEntries> {
     static CACHE: OnceLock<Mutex<HpPairEntries>> = OnceLock::new();
-    let mu = CACHE.get_or_init(|| Mutex::new(Vec::new()));
+    CACHE.get_or_init(|| Mutex::new(Vec::new()))
+}
+
+pub(super) fn install_hp_pair_full(
+    cal: &Calibration,
+    table: Arc<PairTable>,
+) -> Result<(), String> {
+    let mut guard = hp_pair_cache().lock().map_err(|_| "hp pair cache poisoned")?;
+    if let Some(slot) = guard.iter_mut().find(|(c, _)| c == cal) {
+        slot.1 = table;
+    } else {
+        guard.push((*cal, table));
+    }
+    Ok(())
+}
+
+pub(super) fn cached_hp_pair_full(cal: &Calibration) -> Result<Arc<PairTable>, String> {
+    let mu = hp_pair_cache();
     {
         let guard = mu.lock().map_err(|_| "hp pair cache poisoned")?;
         if let Some((_, t)) = guard.iter().find(|(c, _)| c == cal) {

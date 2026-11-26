@@ -555,6 +555,9 @@ pub struct Segment {
     pub threshold: f64,
     pub top: f64,
     pub resets: [f64; 4],
+    /// Ramp voltage immediately before each reset (`threshold` for natural resets, or exact
+    /// pre-reset ramp voltage on external hard sync).
+    pub reset_from: [f64; 4],
     pub count: usize,
     /// The event's duration after the ideal jump, s.
     pub event: f64,
@@ -675,6 +678,7 @@ impl Core {
             let frac = (self.dt - left + to) / self.dt;
             if self.segment.count < self.segment.resets.len() {
                 self.segment.resets[self.segment.count] = frac;
+                self.segment.reset_from[self.segment.count] = e.threshold;
                 self.segment.count += 1;
             }
             self.blep.step(top - e.threshold, frac);
@@ -684,6 +688,112 @@ impl Core {
             self.last_reset = self.samples as f64 + frac;
         }
         v -= s * left;
+        self.v = v;
+        self.samples += 1;
+        self.delay[self.at] = v;
+        self.at = (self.at + 1) % self.delay.len();
+        self.delayed = self.delay[self.at];
+        self.delayed + self.blep.take()
+    }
+
+    /// Like [`Core::tick`], additionally forcing band-limited hard-sync resets at each fractional
+    /// sample instant in `sync_fracs` (e.g., VCO 1's reset fractions for K-2 MK II `SYNC`).
+    pub fn tick_synced(&mut self, i: f64, sync_fracs: &[f64]) -> f64 {
+        if sync_fracs.is_empty() {
+            return self.tick(i);
+        }
+        let i = if i.is_nan() {
+            I_MIN
+        } else {
+            i.clamp(I_MIN, I_MAX)
+        };
+        if i != self.last.0 {
+            self.last = (i, self.map.at(i));
+            if !self.map.shapes.is_empty() {
+                self.shape = self.map.shape_at(i);
+            }
+        }
+        let e = self.last.1;
+        let s = i / e.capacitance;
+        let top = self.map.end + s * e.event;
+        let mut t = 0.0;
+        let mut v = self.v;
+        self.segment = Segment {
+            v0: v,
+            slope: s,
+            threshold: e.threshold,
+            top,
+            event: e.event,
+            ..Segment::default()
+        };
+        let mut si = 0usize;
+        loop {
+            let left = self.dt - t;
+            if left <= 0.0 {
+                break;
+            }
+            let t_nat = if v - s * left <= e.threshold {
+                Some(t + ((v - e.threshold) / s).max(0.0))
+            } else {
+                None
+            };
+            while si < sync_fracs.len() && sync_fracs[si] * self.dt < t {
+                si += 1;
+            }
+            let t_sync = if si < sync_fracs.len() {
+                let ts = (sync_fracs[si] * self.dt).clamp(t, self.dt);
+                Some(ts)
+            } else {
+                None
+            };
+            match (t_nat, t_sync) {
+                (Some(tn), Some(ts)) if tn <= ts => {
+                    let frac = (tn / self.dt).clamp(0.0, 1.0);
+                    if self.segment.count < self.segment.resets.len() {
+                        self.segment.resets[self.segment.count] = frac;
+                        self.segment.reset_from[self.segment.count] = e.threshold;
+                        self.segment.count += 1;
+                    }
+                    self.blep.step(top - e.threshold, frac);
+                    t = tn;
+                    v = top;
+                    self.resets += 1;
+                    self.last_reset = self.samples as f64 + frac;
+                }
+                (_, Some(ts)) => {
+                    let v_before = (v - s * (ts - t)).max(e.threshold);
+                    let frac = (ts / self.dt).clamp(0.0, 1.0);
+                    if self.segment.count < self.segment.resets.len() {
+                        self.segment.resets[self.segment.count] = frac;
+                        self.segment.reset_from[self.segment.count] = v_before;
+                        self.segment.count += 1;
+                    }
+                    self.blep.step(top - v_before, frac);
+                    t = ts;
+                    v = top;
+                    si += 1;
+                    self.resets += 1;
+                    self.last_reset = self.samples as f64 + frac;
+                }
+                (Some(tn), None) => {
+                    let frac = (tn / self.dt).clamp(0.0, 1.0);
+                    if self.segment.count < self.segment.resets.len() {
+                        self.segment.resets[self.segment.count] = frac;
+                        self.segment.reset_from[self.segment.count] = e.threshold;
+                        self.segment.count += 1;
+                    }
+                    self.blep.step(top - e.threshold, frac);
+                    t = tn;
+                    v = top;
+                    self.resets += 1;
+                    self.last_reset = self.samples as f64 + frac;
+                }
+                (None, None) => {
+                    v -= s * left;
+                    break;
+                }
+            }
+        }
         self.v = v;
         self.samples += 1;
         self.delay[self.at] = v;

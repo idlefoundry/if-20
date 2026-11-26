@@ -3707,12 +3707,38 @@ impl Rev1 {
     }
 
     pub fn set_controls(&mut self, controls: Controls) -> Result<(), String> {
-        check(&controls)?;
-        self.controls = controls;
-        let at = |k: &[f64; 3]| k[0] + k[1] * controls.eg2_vcf + k[2] * controls.to_vcf;
-        self.fc = [at(&self.fc_hp), at(&self.fc_lp)];
+        self.set_controls_split(
+            controls.eg2_vcf,
+            controls.eg2_vcf,
+            controls.to_vcf,
+            controls.eg2_vca,
+        )
+    }
+
+    /// Like [`Rev1::set_controls`], with independent HP and LP EG/EXT CV inputs (for patchbay
+    /// `HPF CUTOFF FREQ` / `LPF CUTOFF FREQ` break jacks).
+    pub fn set_controls_split(
+        &mut self,
+        hp_eg2_vcf: f64,
+        lp_eg2_vcf: f64,
+        to_vcf: f64,
+        eg2_vca: f64,
+    ) -> Result<(), String> {
+        let c_lp = Controls {
+            eg2_vcf: lp_eg2_vcf,
+            to_vcf,
+            eg2_vca,
+        };
+        check(&c_lp)?;
+        if !hp_eg2_vcf.is_finite() {
+            return Err("non-finite hp_eg2_vcf".into());
+        }
+        self.controls = c_lp;
+        let hp_fc = self.fc_hp[0] + self.fc_hp[1] * hp_eg2_vcf + self.fc_hp[2] * to_vcf;
+        let lp_fc = self.fc_lp[0] + self.fc_lp[1] * lp_eg2_vcf + self.fc_lp[2] * to_vcf;
+        self.fc = [hp_fc, lp_fc];
         if let Some(k) = &mut self.klm307 {
-            k.set_ctrl(self.fc[1], controls.eg2_vca);
+            k.set_ctrl(self.fc[1], eg2_vca);
         }
         Ok(())
     }
@@ -4445,6 +4471,17 @@ pub fn warm_realtime_tables(cal: &Calibration) -> Result<(), String> {
     Ok(())
 }
 
+pub(super) fn shared_hp_pair_full(cal: &Calibration) -> Result<std::sync::Arc<PairTable>, String> {
+    rt::cached_hp_pair_full(cal)
+}
+
+pub(super) fn install_hp_pair_full(
+    cal: &Calibration,
+    table: std::sync::Arc<PairTable>,
+) -> Result<(), String> {
+    rt::install_hp_pair_full(cal, table)
+}
+
 /// The filter path's quality, as the CA-72's modes (D113). Each runs the trapezoidal rule with
 /// the period-back start ([`Options::DEFAULT`]); they differ in the rate, and so in their
 /// guarded distances from ngspice (`docs/realtime/fidelity.md`).
@@ -4738,6 +4775,20 @@ impl Path {
     /// New controls (EG2's and the other modulation's voltages): HI chooses its rate again.
     pub fn set_controls(&mut self, controls: Controls) -> Result<(), String> {
         self.model.set_controls(controls)?;
+        self.decide();
+        Ok(())
+    }
+
+    /// Independent HP and LP EG/EXT CV inputs (for patchbay `hp_cv` / `lp_cv` break jacks).
+    pub fn set_controls_split(
+        &mut self,
+        hp_eg2_vcf: f64,
+        lp_eg2_vcf: f64,
+        to_vcf: f64,
+        eg2_vca: f64,
+    ) -> Result<(), String> {
+        self.model
+            .set_controls_split(hp_eg2_vcf, lp_eg2_vcf, to_vcf, eg2_vca)?;
         self.decide();
         Ok(())
     }

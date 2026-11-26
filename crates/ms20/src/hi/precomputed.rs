@@ -5,13 +5,13 @@
 //! plug-in startup eliminates ~15 s of cold device-level table preparation, reducing `Voice::new`
 //! to ~0.3 s with bit-for-bit identical physics.
 
-use super::{mg, ring, vco_core::CoreMap, vco_expo::Table, vco_prep::Boundary};
+use super::{mg, rev1, rev2, ring, vco_core::CoreMap, vco_expo::Table, vco_prep::Boundary};
 use crate::calibration::Calibration;
-use ms20_circuit::part::Section;
+use ms20_circuit::{circuit::Filters, part::Section};
 use std::sync::Arc;
 
 const MAGIC: &[u8; 8] = b"MS20PRE1";
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 const RANGES: [usize; 4] = [1, 2, 4, 8];
 
 fn cal_tag(cal: &Calibration) -> Result<u32, String> {
@@ -158,8 +158,12 @@ pub fn export_for(cal: &Calibration) -> Result<Vec<u8>, String> {
         t2.push(Table::shared(Section::Vco2, range, cal)?);
     }
     let ring_ch = ring::Character::of(cal)?;
+    let hp_pair = rev1::shared_hp_pair_full(cal)?;
+    let rev2_cal = cal.with_filters(Filters::Klm307);
+    let rev2_hp = rev2::shared_expo_tables(&rev2_cal, Section::HighPass)?;
+    let rev2_lp = rev2::shared_expo_tables(&rev2_cal, Section::LowPass)?;
 
-    let mut out = Vec::with_capacity(700_000);
+    let mut out = Vec::with_capacity(850_000);
     out.extend_from_slice(MAGIC);
     put_u32(&mut out, VERSION);
     put_u32(&mut out, tag);
@@ -173,6 +177,15 @@ pub fn export_for(cal: &Calibration) -> Result<Vec<u8>, String> {
         t.encode(&mut out);
     }
     encode_ring(&ring_ch, &mut out);
+    for rows in &hp_pair.rows {
+        put_u32(&mut out, rows.len() as u32);
+        for &(x, y) in rows {
+            put_f64(&mut out, x);
+            put_f64(&mut out, y);
+        }
+    }
+    rev2_hp.encode(&mut out);
+    rev2_lp.encode(&mut out);
     let hash = fnv1a64(&out);
     out.extend_from_slice(&hash.to_le_bytes());
     Ok(out)
@@ -201,7 +214,7 @@ pub fn install(bytes: &[u8]) -> Result<Calibration, String> {
     }
     cur = &cur[MAGIC.len()..];
     let version = get_u32(&mut cur)?;
-    if version != VERSION {
+    if version != 1 && version != VERSION {
         return Err(format!("unsupported precomputed blob version {version}"));
     }
     let cal = tag_cal(get_u32(&mut cur)?)?;
@@ -218,6 +231,24 @@ pub fn install(bytes: &[u8]) -> Result<Calibration, String> {
         t2.push(Arc::new(Table::decode(&mut cur)?));
     }
     let ring_ch = decode_ring(&mut cur)?;
+    let v2_extras = if version >= 2 {
+        let mut rows: [Vec<(f64, f64)>; 2] = [Vec::new(), Vec::new()];
+        for r in &mut rows {
+            let n = get_u32(&mut cur)? as usize;
+            r.reserve(n);
+            for _ in 0..n {
+                let x = get_f64(&mut cur)?;
+                let y = get_f64(&mut cur)?;
+                r.push((x, y));
+            }
+        }
+        let hp_pair = Arc::new(rev1::PairTable { rows });
+        let rev2_hp = Arc::new(rev2::ExpoTables::decode(&mut cur)?);
+        let rev2_lp = Arc::new(rev2::ExpoTables::decode(&mut cur)?);
+        Some((hp_pair, rev2_hp, rev2_lp))
+    } else {
+        None
+    };
     if !cur.is_empty() {
         return Err(format!("{} trailing bytes in precomputed blob", cur.len()));
     }
@@ -232,6 +263,12 @@ pub fn install(bytes: &[u8]) -> Result<Calibration, String> {
         Table::install_shared(Section::Vco2, range, &cal, t)?;
     }
     ring::Character::install(&cal, ring_ch)?;
+    if let Some((hp_pair, rev2_hp, rev2_lp)) = v2_extras {
+        rev1::install_hp_pair_full(&cal, hp_pair)?;
+        let rev2_cal = cal.with_filters(Filters::Klm307);
+        rev2::install_expo_tables(&rev2_cal, Section::HighPass, rev2_hp)?;
+        rev2::install_expo_tables(&rev2_cal, Section::LowPass, rev2_lp)?;
+    }
     Ok(cal)
 }
 

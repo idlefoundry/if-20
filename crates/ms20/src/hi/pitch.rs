@@ -190,6 +190,14 @@ pub struct PitchPath {
     last_eg1: f64,
     last_to_vcf: f64,
     stale: bool,
+    /// Optional external Hz/V CV override (patchbay `hzv_in` / `voct_in`).
+    cv_override: Option<f64>,
+    /// MIDI pitch bend multiplier in Hz/V (`1.0` = no bend).
+    pitch_bend_ratio: f64,
+    /// K-2 MK II front-panel `SYNC` (`VCO 1 -> 2` hard sync) and `FM` (`VCO 1 -> 2` FM).
+    sync: bool,
+    fm: bool,
+    last_vco1_fm: f64,
     /// Both VCOs' waveshapers, when prepared ([`PitchPath::with_shapers`]).
     shapers: Option<Box<[Shapers; 2]>>,
 }
@@ -231,6 +239,11 @@ impl PitchPath {
             last_mg: 0.0,
             last_eg1: 0.0,
             stale: true,
+            cv_override: None,
+            pitch_bend_ratio: 1.0,
+            sync: false,
+            fm: false,
+            last_vco1_fm: 0.0,
             shapers: None,
         })
     }
@@ -289,6 +302,11 @@ impl PitchPath {
             last_mg: 0.0,
             last_eg1: 0.0,
             stale: true,
+            cv_override: None,
+            pitch_bend_ratio: 1.0,
+            sync: false,
+            fm: false,
+            last_vco1_fm: 0.0,
             shapers: None,
         })
     }
@@ -399,6 +417,57 @@ impl PitchPath {
         Ok(self)
     }
 
+    /// Current post-portamento Hz/V keyboard CV (`IC5` output, V).
+    #[inline]
+    pub fn cv_now(&self) -> f64 {
+        self.v
+    }
+
+    /// Sets MIDI pitch bend in semitones (applied as exact Hz/V ratio `2^(st/12)`).
+    #[inline]
+    pub fn set_pitch_bend(&mut self, semitones: f64) {
+        let ratio = if semitones.is_finite() {
+            libm::exp2(semitones.clamp(-24.0, 24.0) / 12.0)
+        } else {
+            1.0
+        };
+        if (ratio - self.pitch_bend_ratio).abs() > 1e-12 {
+            self.pitch_bend_ratio = ratio;
+            self.stale = true;
+        }
+    }
+
+    /// Overrides the keyboard Hz/V CV from a patchbay cable (`hzv_in` or converted `voct_in`).
+    #[inline]
+    pub fn set_cv_override(&mut self, cv_hz_v: Option<f64>) {
+        let clamped = cv_hz_v.map(|v| v.clamp(0.25, 10.5));
+        let changed = match (self.cv_override, clamped) {
+            (None, None) => false,
+            (Some(a), Some(b)) => (a - b).abs() > 1e-12,
+            _ => true,
+        };
+        if changed {
+            self.cv_override = clamped;
+            self.stale = true;
+        }
+    }
+
+    /// Enables/disables K-2 MK II `SYNC` (`VCO 1 -> 2` hard sync) and `FM` (`VCO 1 -> 2`).
+    #[inline]
+    pub fn set_sync_fm(&mut self, sync: bool, fm: bool) {
+        self.sync = sync;
+        self.fm = fm;
+    }
+
+    /// Sets VCO 1 effective pulse width (`0.0..=1.0`, zero allocs, for `PWM IN` patchbay).
+    #[inline]
+    pub fn set_pw_effective(&mut self, pw: f64) -> Result<(), String> {
+        if let Some(sh) = self.shapers.as_mut() {
+            sh[0].set_pw(pw.clamp(0.0, 1.0))?;
+        }
+        Ok(())
+    }
+
     /// Moves IC5's output a sample and, if it or modulation moved, updates the currents and `@to_vcf`.
     #[inline]
     fn advance_mod(&mut self, mg_triangle: f64, eg1_vco: f64) {
@@ -410,7 +479,14 @@ impl PitchPath {
             self.v = next;
             self.last_mg = mg_triangle;
             self.last_eg1 = eg1_vco;
-            let (c1, c2) = self.keys.cvs(self.v);
+            let eff_v = match self.cv_override {
+                Some(ov) => (ov * self.pitch_bend_ratio).clamp(0.25, 10.5),
+                None if (self.pitch_bend_ratio - 1.0).abs() > 1e-12 => {
+                    (self.v * self.pitch_bend_ratio).clamp(0.25, 10.5)
+                }
+                None => self.v,
+            };
+            let (c1, c2) = self.keys.cvs(eff_v);
             let [t1, t2] = &self.tables;
             let (base, to_vcf) = if mg_triangle == 0.0 && eg1_vco == 0.0 {
                 (
@@ -453,12 +529,35 @@ impl PitchPath {
     pub fn tick_outputs_mod(&mut self, mg_triangle: f64, eg1_vco: f64) -> ([Outputs; 2], f64) {
         self.advance_mod(mg_triangle, eg1_vco);
         let mut out = [Outputs::default(); 2];
-        for (k, o) in out.iter_mut().enumerate() {
-            self.cores[k].tick(self.currents[k]);
-            if let Some(sh) = self.shapers.as_mut() {
-                *o = sh[k].tick(&self.cores[k]);
-            }
+
+        // VCO 1 always runs freely.
+        self.cores[0].tick(self.currents[0]);
+        if let Some(sh) = self.shapers.as_mut() {
+            out[0] = sh[0].tick(&self.cores[0]);
         }
+
+        // VCO 2: optional K-2 MK II VCO 1 -> 2 FM and/or band-limited hard sync.
+        let i2 = if self.fm {
+            // Exponential FM from VCO 1 saw/triangle (~±1.5 octaves at full VCO 1 swing).
+            let mod_oct = (self.last_vco1_fm * 0.35).clamp(-3.0, 3.0);
+            (self.currents[1] * libm::exp2(mod_oct)).clamp(
+                super::vco_core::I_MIN,
+                super::vco_core::I_MAX,
+            )
+        } else {
+            self.currents[1]
+        };
+        if self.sync {
+            let seg0 = *self.cores[0].segment();
+            let fracs = &seg0.resets[..seg0.count];
+            self.cores[1].tick_synced(i2, fracs);
+        } else {
+            self.cores[1].tick(i2);
+        }
+        if let Some(sh) = self.shapers.as_mut() {
+            out[1] = sh[1].tick(&self.cores[1]);
+        }
+        self.last_vco1_fm = out[0].saw;
         (out, self.last_to_vcf)
     }
 

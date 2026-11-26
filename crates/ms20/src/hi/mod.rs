@@ -1,11 +1,13 @@
 //! The HI models, one per block (D108), each held to ngspice by its own tests; their acceptance
 //! is recorded in `docs/decisions.md` (the REV 1 filters, D109; EG2, D111).
 
+pub mod aux;
 pub mod eg1;
 pub mod eg2;
 pub mod eg2_events;
 pub mod eg2_hybrid;
 pub mod eg2_logic;
+pub mod esp;
 pub mod exp;
 pub mod expm;
 pub mod filter;
@@ -16,10 +18,12 @@ pub mod mg;
 pub mod mg_prep;
 pub mod mixer;
 pub mod noise;
+pub mod patchbay;
 pub mod pitch;
 pub mod precomputed;
 pub mod pw;
 pub mod rev1;
+pub mod rev2;
 pub mod ring;
 pub mod rt_net;
 pub mod shapers;

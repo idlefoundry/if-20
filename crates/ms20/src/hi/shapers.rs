@@ -762,7 +762,7 @@ impl Shapers {
         // (the follower's slope and the triangle's differ either side of the jump).
         let keep = self.vb;
         for k in 0..seg.count {
-            let low = self.follow(seg.threshold, self.vc) - self.vc;
+            let low = self.follow(seg.reset_from[k], self.vc) - self.vc;
             let high = self.follow(seg.top, self.vc) - self.vc;
             let (_, g_low) = self.inverse(low);
             let (_, g_high) = self.inverse(high);
