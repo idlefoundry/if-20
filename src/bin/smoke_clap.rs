@@ -273,26 +273,32 @@ fn main() {
         let sound_ms = first_sound_ms.expect("voice never produced audio within 30s");
         println!("first audio produced after {sound_ms:.1} ms of background warmup");
 
-        // Render 20 blocks (106 ms) of steady note + live LP Cutoff drag (mark 5.0).
-        for blk in 0..20 {
-            let evs = if blk == 5 {
-                vec![param_ev(lp_cutoff_id, 0.5)]
+        // Render 20 blocks (106 ms) of steady note, then sweep LP Cutoff down to 1.0 (zero wait!).
+        for _ in 0..20 {
+            let (pk, lr) = render_block(vec![], sample_pos);
+            sample_pos += FRAMES as i64;
+            assert!(lr < 1e-6);
+            active_peak = active_peak.max(pk);
+        }
+        // Instant real-time LP Cutoff sweep (no worker thread sleep!) over 10 blocks (~53 ms).
+        let mut filtered_peak = 0.0f32;
+        for blk in 0..10 {
+            let evs = if blk == 0 {
+                vec![param_ev(lp_cutoff_id, 0.1)]
             } else {
                 vec![]
             };
             let (pk, lr) = render_block(evs, sample_pos);
             sample_pos += FRAMES as i64;
             assert!(lr < 1e-6);
-            active_peak = active_peak.max(pk);
+            if blk >= 5 {
+                filtered_peak = filtered_peak.max(pk);
+            }
         }
-        // Let background filter rebuild finish and swap in.
-        std::thread::sleep(Duration::from_millis(200));
-        let mut filtered_peak = 0.0f32;
-        for _ in 0..10 {
-            let (pk, _) = render_block(vec![], sample_pos);
-            sample_pos += FRAMES as i64;
-            filtered_peak = filtered_peak.max(pk);
-        }
+        assert!(
+            filtered_peak < active_peak * 0.65,
+            "instant LP cutoff sweep did not attenuate immediately: open={active_peak:.4} lp1={filtered_peak:.4}"
+        );
 
         // Release note and verify decay over ~450 ms (85 blocks).
         let _ = render_block(vec![note_ev(CLAP_EVENT_NOTE_OFF, 60, 0.0)], sample_pos);
