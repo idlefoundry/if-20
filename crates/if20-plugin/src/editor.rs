@@ -25,10 +25,20 @@ use crate::arp::{
 use crate::lfo::{
     hit_popup, popup_hover_zone_contains, LfoHit, LfoKnobKind, LfoModTarget, LfoSettings, PopupHit,
 };
-use crate::output_panel::{ActiveDrawer, OutputUiState};
+use crate::midi_learn::LEARNABLE_COUNT;
+use crate::output_panel::{ActiveDrawer, OutputUiState, SAVE_NAME_MAX};
 use crate::panel::{Cable, DrawerRenderInput, FaceRect, HitTarget, LedLevels, PanelRenderer};
 use crate::params::{Ms20Params, SavedCable};
 use crate::presets::{apply_preset, FACTORY_PRESETS};
+use crate::user_presets::{
+    apply_user_preset, capture_user_preset, delete_preset, list_user_presets, load_from_path,
+    save_user_preset, UserPresetSummary,
+};
+
+/// How long a VFD status line (saved / learned / error) stays up.
+const VFD_MESSAGE_SECS: f32 = 2.4;
+/// Name offered by the Save-As prompt when the current preset has none.
+const DEFAULT_SAVE_NAME: &str = "Custom Patch";
 use crate::SharedUiState;
 
 // Aspect ratio locked to the 3840-wide 3-tier Blender Cycles stack:
@@ -287,6 +297,17 @@ struct Ms20Window {
     last_click: Option<(Instant, String)>,
     trig_held: bool,
     cables_gen: u64,
+    /// When the VFD status line expires.
+    vfd_message_until: Option<Instant>,
+    /// Last `midi_map.version()` copied into the panel.
+    midi_version: u32,
+}
+
+impl Drop for Ms20Window {
+    fn drop(&mut self) {
+        // Closing the editor never leaves MIDI Learn silently armed.
+        self.params.midi_map.map.cancel_arm();
+    }
 }
 
 impl Ms20Window {
@@ -339,7 +360,189 @@ impl Ms20Window {
             last_click: None,
             trig_held: false,
             cables_gen,
+            vfd_message_until: None,
+            midi_version: u32::MAX,
         }
+    }
+
+    /// Shows `msg` in the preset VFD for a moment.
+    fn flash(&mut self, msg: impl Into<String>) {
+        self.panel.vfd_message = Some(msg.into());
+        self.vfd_message_until =
+            Some(Instant::now() + Duration::from_secs_f32(VFD_MESSAGE_SECS));
+    }
+
+    /// Re-reads the user preset folder into the panel's cached list.
+    fn refresh_user_presets(&mut self) {
+        self.panel.user_presets = list_user_presets();
+        let max = self
+            .panel
+            .preset_menu_layout()
+            .max_user_scroll(self.panel.user_presets.len());
+        self.panel.user_scroll = self.panel.user_scroll.min(max);
+    }
+
+    fn reset_transient_ui(&mut self) {
+        self.panel.preset_menu_open = false;
+        self.panel.preset_hover = None;
+        self.panel.lfo_popup = None;
+        self.panel.lfo_popup_hover = None;
+        self.panel.lfo_depth_drag_lfo = None;
+        self.panel.lfo_drag = None;
+        self.drag_lfo_depth = None;
+    }
+
+    fn apply_user_preset_at(&mut self, idx: usize) {
+        let Some(summary) = self.panel.user_presets.get(idx).cloned() else {
+            return;
+        };
+        match load_from_path(&summary.path) {
+            Ok(preset) => {
+                let setter = ParamSetter::new(self.context.as_ref());
+                apply_user_preset(&preset, &self.params, &setter);
+                Self::load_cables_into_panel(&self.params, &mut self.panel);
+                self.cables_gen = self.params.cables.generation();
+                self.panel.active_user = Some(UserPresetSummary {
+                    name: preset.name.clone(),
+                    category: preset.category.clone(),
+                    path: summary.path,
+                });
+                self.panel.preset_modified = false;
+                self.reset_transient_ui();
+            }
+            Err(e) => {
+                eprintln!("[if-20] load user preset failed: {e}");
+                self.flash("LOAD FAILED");
+                self.refresh_user_presets();
+            }
+        }
+    }
+
+    fn delete_user_preset_at(&mut self, idx: usize) {
+        let Some(summary) = self.panel.user_presets.get(idx).cloned() else {
+            return;
+        };
+        match delete_preset(&summary.path) {
+            Ok(()) => {
+                if self
+                    .panel
+                    .active_user
+                    .as_ref()
+                    .is_some_and(|u| u.path == summary.path)
+                {
+                    // The patch is still loaded, but no longer saved anywhere.
+                    self.panel.preset_modified = true;
+                }
+                self.flash(format!("DELETED: {}", summary.name));
+            }
+            Err(e) => {
+                eprintln!("[if-20] delete user preset failed: {e}");
+                self.flash("DELETE FAILED");
+            }
+        }
+        self.refresh_user_presets();
+    }
+
+    /// Opens the inline Save-As prompt in the VFD, pre-filled with the current preset name.
+    fn begin_save_prompt(&mut self) {
+        let current = match &self.panel.active_user {
+            Some(u) => u.name.clone(),
+            None => FACTORY_PRESETS
+                .get(self.panel.preset_idx)
+                .map(|p| p.name.to_string())
+                .unwrap_or_default(),
+        };
+        let mut name: String = current
+            .chars()
+            .filter(|c| (' '..='~').contains(c))
+            .take(SAVE_NAME_MAX)
+            .collect();
+        if name.trim().is_empty() {
+            name = DEFAULT_SAVE_NAME.to_string();
+        }
+        self.panel.preset_menu_open = false;
+        self.panel.preset_hover = None;
+        self.panel.vfd_message = None;
+        self.vfd_message_until = None;
+        self.panel.save_prompt = Some(name);
+    }
+
+    /// Saves the current patch under the prompt's name and closes the prompt.
+    fn commit_save(&mut self) {
+        let Some(raw) = self.panel.save_prompt.take() else {
+            return;
+        };
+        let name = if raw.trim().is_empty() {
+            DEFAULT_SAVE_NAME.to_string()
+        } else {
+            raw.trim().to_string()
+        };
+        let preset = capture_user_preset(&self.params, name);
+        match save_user_preset(&preset) {
+            Ok(path) => {
+                self.panel.active_user = Some(UserPresetSummary {
+                    name: preset.name.clone(),
+                    category: preset.category.clone(),
+                    path,
+                });
+                self.panel.preset_modified = false;
+                self.refresh_user_presets();
+                self.flash(format!("SAVED: {}", preset.name));
+            }
+            Err(e) => {
+                eprintln!("[if-20] save user preset failed: {e}");
+                self.flash("SAVE FAILED");
+            }
+        }
+    }
+
+    fn set_quality(&mut self, hi: bool) {
+        if self.params.quality_hi.value() == hi {
+            return;
+        }
+        let setter = ParamSetter::new(self.context.as_ref());
+        self.params.begin_gesture(&setter, "quality_hi");
+        self.params
+            .set_normalized(&setter, "quality_hi", if hi { 1.0 } else { 0.0 });
+        self.params.end_gesture(&setter, "quality_hi");
+        self.panel.preset_modified = true;
+    }
+
+    /// Copies MIDI Learn's armed parameter and (when changed) its bindings into the panel.
+    fn sync_midi_state(&mut self) {
+        let map = &self.params.midi_map.map;
+        self.panel.midi_armed = map.armed_param();
+        let v = map.version();
+        if v != self.midi_version {
+            self.panel.midi_cc = (0..LEARNABLE_COUNT).map(|i| map.binding_for(i)).collect();
+            self.midi_version = v;
+        }
+    }
+
+    /// Right/middle-click MIDI Learn on the control at `pt`: arms it (or disarms it if it is
+    /// already armed), or with `clear` removes its binding. Returns whether a learnable
+    /// control was hit.
+    fn midi_learn_click(&mut self, pt: [f32; 2], clear: bool) -> bool {
+        let Some(learn) = self
+            .panel
+            .hit_test(pt[0], pt[1])
+            .and_then(|h| self.panel.learn_index_for_hit(h))
+        else {
+            return false;
+        };
+        let map = &self.params.midi_map.map;
+        if clear {
+            map.clear_param(learn);
+            if map.armed_param() == Some(learn) {
+                map.cancel_arm();
+            }
+        } else if map.armed_param() == Some(learn) {
+            map.cancel_arm();
+        } else {
+            map.arm(learn);
+        }
+        self.sync_midi_state();
+        true
     }
 
     fn load_cables_into_panel(params: &Ms20Params, panel: &mut PanelRenderer) {
@@ -372,14 +575,9 @@ impl Ms20Window {
         self.cables_gen = self.params.cables.generation();
         self.params.preset_idx.store(i as u32, Ordering::Relaxed);
         self.panel.preset_idx = i;
+        self.panel.active_user = None;
         self.panel.preset_modified = false;
-        self.panel.preset_menu_open = false;
-        self.panel.preset_hover = None;
-        self.panel.lfo_popup = None;
-        self.panel.lfo_popup_hover = None;
-        self.panel.lfo_depth_drag_lfo = None;
-        self.panel.lfo_drag = None;
-        self.drag_lfo_depth = None;
+        self.reset_transient_ui();
     }
 
     fn update_lfo_popup_hover(&mut self, pt: [f32; 2]) {
@@ -604,6 +802,17 @@ impl WindowHandler for Ms20Window {
             self.panel.invalidate_all();
         }
 
+        // MIDI Learn: commit a CC caught while armed, then mirror armed / bindings into the panel
+        if let Some((p, ch, cc)) = self.params.midi_map.map.poll_learned() {
+            let label = PanelRenderer::learn_label(p);
+            self.flash(format!("LEARNED: {label} = CC{cc} CH{}", ch + 1));
+        }
+        self.sync_midi_state();
+        if self.vfd_message_until.is_some_and(|t| Instant::now() >= t) {
+            self.vfd_message_until = None;
+            self.panel.vfd_message = None;
+        }
+
         let cur_gen = self.params.cables.generation();
         if cur_gen != self.cables_gen {
             Self::load_cables_into_panel(&self.params, &mut self.panel);
@@ -687,7 +896,47 @@ impl WindowHandler for Ms20Window {
                 self.shift = ke.modifiers.contains(Modifiers::SHIFT);
                 self.alt = ke.modifiers.contains(Modifiers::ALT);
                 if ke.state != KeyState::Down {
-                    return EventStatus::Ignored;
+                    return if self.panel.save_prompt.is_some() {
+                        EventStatus::Captured
+                    } else {
+                        EventStatus::Ignored
+                    };
+                }
+                // Inline Save-As prompt owns the keyboard while open
+                if let Some(name) = self.panel.save_prompt.as_mut() {
+                    match &ke.key {
+                        Key::Enter => self.commit_save(),
+                        Key::Escape => self.panel.save_prompt = None,
+                        Key::Backspace => {
+                            name.pop();
+                        }
+                        Key::Character(s) => {
+                            for c in s.chars() {
+                                if (' '..='~').contains(&c) && name.chars().count() < SAVE_NAME_MAX
+                                {
+                                    name.push(c);
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
+                    return EventStatus::Captured;
+                }
+                if let Some(idx) = self.params.midi_map.map.armed_param() {
+                    match &ke.key {
+                        Key::Escape => {
+                            self.params.midi_map.map.cancel_arm();
+                            self.sync_midi_state();
+                            return EventStatus::Captured;
+                        }
+                        Key::Backspace | Key::Delete => {
+                            self.params.midi_map.map.clear_param(idx);
+                            self.params.midi_map.map.cancel_arm();
+                            self.sync_midi_state();
+                            return EventStatus::Captured;
+                        }
+                        _ => {}
+                    }
                 }
                 match &ke.key {
                     Key::Escape if self.panel.preset_menu_open => {
@@ -840,6 +1089,11 @@ impl WindowHandler for Ms20Window {
                         | HitTarget::PresetToggle
                         | HitTarget::PresetNext
                         | HitTarget::PresetItem(_)
+                        | HitTarget::UserPresetItem(_)
+                        | HitTarget::UserPresetDelete(_)
+                        | HitTarget::PresetSave
+                        | HitTarget::QualityLo
+                        | HitTarget::QualityHi
                         | HitTarget::PresetClearCables
                         | HitTarget::TabPanel
                         | HitTarget::TabOutput
@@ -958,6 +1212,10 @@ impl WindowHandler for Ms20Window {
                     }
                 }
                 let hit = self.panel.hit_test(pt[0], pt[1]);
+                if self.panel.save_prompt.is_some() && hit != Some(HitTarget::PresetSave) {
+                    // Clicking anywhere but SAVE abandons the Save-As prompt
+                    self.panel.save_prompt = None;
+                }
                 if self.panel.preset_menu_open
                     && !matches!(
                         hit,
@@ -966,6 +1224,11 @@ impl WindowHandler for Ms20Window {
                                 | HitTarget::PresetToggle
                                 | HitTarget::PresetNext
                                 | HitTarget::PresetItem(_)
+                                | HitTarget::UserPresetItem(_)
+                                | HitTarget::UserPresetDelete(_)
+                                | HitTarget::PresetSave
+                                | HitTarget::QualityLo
+                                | HitTarget::QualityHi
                                 | HitTarget::PresetClearCables
                                 | HitTarget::TabPanel
                                 | HitTarget::TabOutput
@@ -992,10 +1255,37 @@ impl WindowHandler for Ms20Window {
                     }
                     Some(HitTarget::PresetToggle) => {
                         self.panel.preset_menu_open = !self.panel.preset_menu_open;
+                        if self.panel.preset_menu_open {
+                            self.refresh_user_presets();
+                        }
                         EventStatus::Captured
                     }
                     Some(HitTarget::PresetItem(idx)) => {
                         self.apply_factory_preset(idx);
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::UserPresetItem(idx)) => {
+                        self.apply_user_preset_at(idx);
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::UserPresetDelete(idx)) => {
+                        self.delete_user_preset_at(idx);
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::PresetSave) => {
+                        if self.panel.save_prompt.is_some() {
+                            self.commit_save();
+                        } else {
+                            self.begin_save_prompt();
+                        }
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::QualityLo) => {
+                        self.set_quality(false);
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::QualityHi) => {
+                        self.set_quality(true);
                         EventStatus::Captured
                     }
                     Some(HitTarget::PresetClearCables) => {
@@ -1270,6 +1560,13 @@ impl WindowHandler for Ms20Window {
                     self.panel.preset_modified = true;
                     return EventStatus::Captured;
                 }
+                // MIDI Learn: right-click arms / disarms a learnable control, Shift+right-click
+                // clears its binding. Alt+right-click keeps the old "remove LFO routes" gesture.
+                if !modifiers.contains(Modifiers::ALT)
+                    && self.midi_learn_click(pt, modifiers.contains(Modifiers::SHIFT))
+                {
+                    return EventStatus::Captured;
+                }
                 if let Some(target) = self.panel.modulatable_target_at(pt[0], pt[1]) {
                     let patch = &self.params.lfo_patch.patch;
                     let mut removed = false;
@@ -1299,6 +1596,18 @@ impl WindowHandler for Ms20Window {
                     }
                 }
                 EventStatus::Ignored
+            }
+            Event::Mouse(MouseEvent::ButtonPressed {
+                button: MouseButton::Middle,
+                ..
+            }) => {
+                // Middle-click clears a learnable control's MIDI CC binding
+                let pt = self.to_face_px(self.cursor.0, self.cursor.1);
+                if self.midi_learn_click(pt, true) {
+                    EventStatus::Captured
+                } else {
+                    EventStatus::Ignored
+                }
             }
             Event::Mouse(MouseEvent::ButtonReleased {
                 button: MouseButton::Left,
@@ -1365,6 +1674,28 @@ impl WindowHandler for Ms20Window {
             }
             Event::Mouse(MouseEvent::WheelScrolled { delta, modifiers }) => {
                 let pt = self.to_face_px(self.cursor.0, self.cursor.1);
+                if self.panel.preset_menu_open {
+                    let lay = self.panel.preset_menu_layout();
+                    let b = lay.bounds;
+                    if pt[0] >= b[0] && pt[0] <= b[2] && pt[1] >= b[1] && pt[1] <= b[3] {
+                        let u = lay.user_column_rect();
+                        if pt[0] >= u[0] && pt[0] <= u[2] {
+                            let notches = match delta {
+                                ScrollDelta::Lines { y, .. } => y,
+                                ScrollDelta::Pixels { y, .. } => y / 24.0,
+                            };
+                            let steps = notches.abs().round().max(1.0) as usize;
+                            let max = lay.max_user_scroll(self.panel.user_presets.len());
+                            if notches > 0.0 {
+                                self.panel.user_scroll = self.panel.user_scroll.saturating_sub(steps);
+                            } else if notches < 0.0 {
+                                self.panel.user_scroll = (self.panel.user_scroll + steps).min(max);
+                            }
+                        }
+                        // The open menu swallows the wheel (no knob turns underneath it)
+                        return EventStatus::Captured;
+                    }
+                }
                 if let Some(target) = self.panel.lfo_popup {
                     let routing = self.params.lfo_patch.patch.routing();
                     let sources = routing.sources_on(target);

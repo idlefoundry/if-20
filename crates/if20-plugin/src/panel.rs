@@ -107,11 +107,14 @@ use crate::lfo::{
     LfoModTarget, LfoPanelAssets, LfoPanelView, LfoReading, LfoRouting, LfoSettings, PopupHit,
     LFOS,
 };
+use crate::midi_learn::{learnable_index, LEARNABLE, LEARNABLE_COUNT};
 use crate::output_panel::{
     draw_bottom_bar, draw_output_buttons, draw_output_readouts, draw_preset_menu_upward,
-    draw_stereo_scope, eval_output_buttons, eval_output_readouts, preset_menu_bounds,
-    ActiveDrawer, OutputAssets, OutputUiState, OUTPUT_MANIFEST_JSON,
+    draw_stereo_scope, eval_output_buttons, eval_output_readouts, ActiveDrawer, BarView,
+    OutputAssets, OutputUiState, PresetMenuLayout, PresetMenuView, RailRects,
+    OUTPUT_MANIFEST_JSON,
 };
+use crate::user_presets::UserPresetSummary;
 
 /// Real-time telemetry & state needed to render whichever lower drawer is active (plus knob mod rings).
 pub struct DrawerRenderInput<'a> {
@@ -136,7 +139,18 @@ pub enum HitTarget {
     PresetPrev,
     PresetToggle,
     PresetNext,
+    /// Factory preset `0..FACTORY_PRESETS.len()` in the open menu.
     PresetItem(usize),
+    /// User preset (index into `PanelRenderer::user_presets`) in the open menu.
+    UserPresetItem(usize),
+    /// The hover `×` delete button of a user preset in the open menu.
+    UserPresetDelete(usize),
+    /// Steel-rail `SAVE` button, or the menu's `+ SAVE CURRENT...` footer.
+    PresetSave,
+    /// Steel-rail quality toggle, `LO` half.
+    QualityLo,
+    /// Steel-rail quality toggle, `HI` half.
+    QualityHi,
     PresetClearCables,
     TabPanel,
     TabOutput,
@@ -238,7 +252,73 @@ pub struct PanelRenderer {
     pub preset_modified: bool,
     pub preset_menu_open: bool,
     pub preset_hover: Option<HitTarget>,
-    prev_preset_state: (usize, bool, bool, Option<HitTarget>, usize),
+    /// Cached user presets (refreshed by the editor when the menu opens and after save/delete).
+    pub user_presets: Vec<UserPresetSummary>,
+    /// First visible user preset in the menu's user column.
+    pub user_scroll: usize,
+    /// The loaded user preset (`None` = the factory slot `preset_idx` is shown).
+    pub active_user: Option<UserPresetSummary>,
+    /// Inline Save-As name being typed in the VFD (`None` = not saving).
+    pub save_prompt: Option<String>,
+    /// Short-lived VFD status line (set and expired by the editor).
+    pub vfd_message: Option<String>,
+    /// MIDI Learn: the [`LEARNABLE`] index armed for learning.
+    pub midi_armed: Option<usize>,
+    /// MIDI Learn: `(channel, cc)` bound to each [`LEARNABLE`] index.
+    pub midi_cc: Vec<Option<(u8, u8)>>,
+    prev_midi_armed: Option<usize>,
+    prev_midi_cc: Vec<Option<(u8, u8)>>,
+    prev_bar_state: Option<BarState>,
+}
+
+/// Everything that changes the preset rail / open menu pixels (dirty tracking).
+#[derive(Clone, Debug, PartialEq)]
+struct BarState {
+    preset_idx: usize,
+    modified: bool,
+    menu_open: bool,
+    hover: Option<HitTarget>,
+    cables: usize,
+    rev2: bool,
+    quality_hi: bool,
+    user_count: usize,
+    user_scroll: usize,
+    active_user: Option<std::path::PathBuf>,
+    active_user_name: Option<String>,
+    save_prompt: Option<String>,
+    message: Option<String>,
+    midi_armed: Option<usize>,
+    midi_armed_cc: Option<u8>,
+}
+
+/// A visible learnable control with where its MIDI Learn ring and `CC` pill go.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MidiSpot {
+    /// [`LEARNABLE`] index.
+    pub learn: usize,
+    pub cx: f32,
+    pub cy: f32,
+    /// Ring half extents (`hw == hh` and `round` for knobs).
+    pub hw: f32,
+    pub hh: f32,
+    pub round: bool,
+    /// Whether this spot carries the `CC` pill (one per parameter for button groups).
+    pub badge: bool,
+    /// The control's own sprite rect (restored whole with its ring / pill).
+    pub sprite: FaceRect,
+}
+
+/// The parameter an Output-panel push-button drives (for MIDI Learn).
+pub fn output_button_param_id(button_id: &str) -> Option<&'static str> {
+    Some(match button_id {
+        "mode_mono" | "mode_poly" => "poly",
+        "mode_unison" => "unison",
+        "prio_low" | "prio_last" | "prio_high" => "note_priority",
+        "st_scatter" | "st_double" => "doubled",
+        "pl_even" | "pl_center" => "placement",
+        "auto_gain" => "auto_gain",
+        _ => return None,
+    })
 }
 
 pub(crate) fn slice_atlas(sheet: &Pixmap, cell_w: u32, cell_h: u32, cols: u32, count: u32) -> Vec<Pixmap> {
@@ -755,7 +835,16 @@ impl PanelRenderer {
             preset_modified: false,
             preset_menu_open: false,
             preset_hover: None,
-            prev_preset_state: (usize::MAX, false, false, None, usize::MAX),
+            user_presets: Vec::new(),
+            user_scroll: 0,
+            active_user: None,
+            save_prompt: None,
+            vfd_message: None,
+            midi_armed: None,
+            midi_cc: vec![None; LEARNABLE_COUNT],
+            prev_midi_armed: None,
+            prev_midi_cc: vec![None; LEARNABLE_COUNT],
+            prev_bar_state: None,
         }
     }
 
@@ -809,9 +898,131 @@ impl PanelRenderer {
         ]
     }
 
+    /// The one shared geometry of the upward preset menu (drawing, dirty rects, hit-testing).
+    pub fn preset_menu_layout(&self) -> PresetMenuLayout {
+        PresetMenuLayout::new(&self.output.manifest.bar, self.scale_k())
+    }
+
     /// Face-space `[x0, y0, x1, y1]` of the upward-opening preset dropdown overlay.
     pub fn preset_menu_bounds(&self) -> [f32; 4] {
-        preset_menu_bounds(&self.output.manifest.bar, self.scale_k())
+        self.preset_menu_layout().bounds
+    }
+
+    /// Steel-rail `LO | HI` toggle and `SAVE` button rects.
+    pub fn rail_rects(&self) -> RailRects {
+        RailRects::new(&self.output.manifest.bar)
+    }
+
+    /// The [`LEARNABLE`] index of the control under `hit` (knobs, detents, switches, Output
+    /// push-buttons), if MIDI Learn can bind it.
+    pub fn learn_index_for_hit(&self, hit: HitTarget) -> Option<usize> {
+        match hit {
+            HitTarget::Knob(i) => learnable_index(&self.manifest.knobs.get(i)?.id),
+            HitTarget::Switch(i) => learnable_index(&self.manifest.switches.get(i)?.id),
+            HitTarget::OutputButton(i) => {
+                learnable_index(output_button_param_id(&self.output.manifest.buttons.get(i)?.id)?)
+            }
+            _ => None,
+        }
+    }
+
+    /// Display label of [`LEARNABLE`] index `learn`.
+    pub fn learn_label(learn: usize) -> &'static str {
+        LEARNABLE.get(learn).map_or("?", |p| p.label)
+    }
+
+    /// Every currently visible learnable control and where its ring / pill go.
+    pub fn midi_spots(&self) -> Vec<MidiSpot> {
+        let sk = self.scale_k();
+        let out_y = self.output_y as f32;
+        let out_active = self.active_drawer == ActiveDrawer::Output;
+        let mut spots = Vec::new();
+        for (ki, k) in self.manifest.knobs.iter().enumerate() {
+            if !out_active && k.pos[1] >= out_y {
+                continue;
+            }
+            let Some(learn) = learnable_index(&k.id) else {
+                continue;
+            };
+            let body = if k.sprite == "knob_small" { 37.2 } else { 48.1 } * sk;
+            let r = body + 7.0 * sk;
+            spots.push(MidiSpot {
+                learn,
+                cx: k.pos[0],
+                cy: k.pos[1],
+                hw: r,
+                hh: r,
+                round: true,
+                badge: true,
+                sprite: self.knob_rect(ki),
+            });
+        }
+        for (si, sw) in self.manifest.switches.iter().enumerate() {
+            if !out_active && sw.pos[1] >= out_y {
+                continue;
+            }
+            let Some(learn) = learnable_index(&sw.id) else {
+                continue;
+            };
+            spots.push(MidiSpot {
+                learn,
+                cx: sw.pos[0],
+                cy: sw.pos[1],
+                hw: sw.hit_w * 0.5 + 4.0 * sk,
+                hh: sw.hit_h * 0.5 + 4.0 * sk,
+                round: false,
+                badge: true,
+                sprite: self.switch_rect(si),
+            });
+        }
+        if out_active {
+            let mut seen = [false; LEARNABLE_COUNT];
+            for (bi, b) in self.output.manifest.buttons.iter().enumerate() {
+                let Some(learn) = output_button_param_id(&b.id).and_then(learnable_index) else {
+                    continue;
+                };
+                let badge = !seen[learn];
+                seen[learn] = true;
+                spots.push(MidiSpot {
+                    learn,
+                    cx: b.pos[0],
+                    cy: b.pos[1],
+                    hw: b.w * 0.5 + 3.0 * sk,
+                    hh: b.h * 0.5 + 3.0 * sk,
+                    round: false,
+                    badge,
+                    sprite: self.output_button_rect(bi),
+                });
+            }
+        }
+        spots
+    }
+
+    /// The `CC` pill rect `[x0, y0, x1, y1]` of `spot` (fixed width, so it never depends on the
+    /// number shown).
+    pub fn midi_badge_bounds(&self, spot: &MidiSpot) -> [f32; 4] {
+        let sk = self.scale_k();
+        let cell = 1.5 * sk;
+        let w = 4.0 * 6.2 * cell + 5.0 * cell + 12.0 * sk;
+        let h = 7.0 * cell + 8.0 * sk;
+        let y0 = spot.cy + spot.hh - 2.0 * sk;
+        [spot.cx - w * 0.5, y0, spot.cx + w * 0.5, y0 + h]
+    }
+
+    /// Face rect covering `spot`'s ring glow, pill and the control's own sprite.
+    fn midi_decor_rect(&self, spot: &MidiSpot) -> FaceRect {
+        let sk = self.scale_k();
+        let g = 6.0 * sk + 2.0;
+        let b = self.midi_badge_bounds(spot);
+        let s = spot.sprite;
+        clamp_rect(
+            (((spot.cx - spot.hw - g).min(b[0]) - 1.0).floor() as i32).min(s[0] as i32),
+            ((spot.cy - spot.hh - g).floor() as i32).min(s[1] as i32),
+            (((spot.cx + spot.hw + g).max(b[2]) + 1.0).ceil() as i32).max(s[2] as i32),
+            (((spot.cy + spot.hh + g).max(b[3]) + 2.0).ceil() as i32).max(s[3] as i32),
+            self.manifest.face.w,
+            self.manifest.face.h,
+        )
     }
 
     fn preset_bar_rect(&self) -> FaceRect {
@@ -880,19 +1091,13 @@ impl PanelRenderer {
 
         // 1. Open upward preset dropdown menu (topmost z-order)
         if self.preset_menu_open {
-            let m = self.preset_menu_bounds();
-            if in_rect(m) {
-                let row_h = 36.0 * sk;
-                let pad = 8.0 * sk;
-                let n = crate::presets::FACTORY_PRESETS.len();
-                let rel_y = fy - (m[1] + pad);
-                if rel_y >= 0.0 {
-                    let row = (rel_y / row_h).floor() as usize;
-                    if row < n {
-                        return Some(HitTarget::PresetItem(row));
-                    }
-                }
-                return Some(HitTarget::PresetToggle);
+            if let Some(t) = self.preset_menu_layout().hit(
+                fx,
+                fy,
+                self.user_presets.len(),
+                self.user_scroll,
+            ) {
+                return Some(t);
             }
         }
 
@@ -917,6 +1122,9 @@ impl PanelRenderer {
         }
         if in_rect(bar.clear_btn) {
             return Some(HitTarget::PresetClearCables);
+        }
+        if let Some(t) = self.rail_rects().hit(fx, fy) {
+            return Some(t);
         }
         if in_rect(bar.tab_panel) {
             return Some(HitTarget::TabPanel);
@@ -1226,16 +1434,35 @@ impl PanelRenderer {
 
         let mut dirty: Vec<FaceRect> = Vec::new();
         let patchbay_changed = self.cables != self.prev_cables || cur_pending != self.prev_pending;
-        let cur_preset_state = (
-            self.preset_idx,
-            self.preset_modified,
-            self.preset_menu_open,
-            self.preset_hover,
-            self.cables.len(),
-        );
-        let preset_changed =
-            cur_preset_state != self.prev_preset_state || out_ui.rev2_active != self.prev_rev2;
-        let menu_was_open = self.prev_preset_state.2;
+        let quality_hi = get_norm("quality_hi") >= 0.5;
+        let cur_bar_state = BarState {
+            preset_idx: self.preset_idx,
+            modified: self.preset_modified,
+            menu_open: self.preset_menu_open,
+            hover: self.preset_hover,
+            cables: self.cables.len(),
+            rev2: out_ui.rev2_active,
+            quality_hi,
+            user_count: self.user_presets.len(),
+            user_scroll: self.user_scroll,
+            active_user: self.active_user.as_ref().map(|u| u.path.clone()),
+            active_user_name: self.active_user.as_ref().map(|u| u.name.clone()),
+            save_prompt: self.save_prompt.clone(),
+            message: self.vfd_message.clone(),
+            midi_armed: self.midi_armed,
+            midi_armed_cc: self
+                .midi_armed
+                .and_then(|i| self.midi_cc.get(i).copied().flatten())
+                .map(|(_, cc)| cc),
+        };
+        let preset_changed = self.prev_bar_state.as_ref() != Some(&cur_bar_state);
+        let menu_was_open = self.prev_bar_state.as_ref().is_some_and(|b| b.menu_open);
+        if self.midi_cc.len() != LEARNABLE_COUNT {
+            self.midi_cc.resize(LEARNABLE_COUNT, None);
+        }
+        let midi_changed =
+            self.midi_armed != self.prev_midi_armed || self.midi_cc != self.prev_midi_cc;
+        let spots = self.midi_spots();
 
         if self.full_dirty || lfo_drag_changed {
             dirty.push([0, 0, fw, fh]);
@@ -1278,6 +1505,21 @@ impl PanelRenderer {
                 dirty.push(self.preset_bar_rect());
                 if self.preset_menu_open || menu_was_open {
                     dirty.push(self.preset_menu_rect());
+                }
+            }
+            if midi_changed {
+                for sp in &spots {
+                    let was = (
+                        self.prev_midi_armed == Some(sp.learn),
+                        self.prev_midi_cc.get(sp.learn).copied().flatten(),
+                    );
+                    let now = (
+                        self.midi_armed == Some(sp.learn),
+                        self.midi_cc.get(sp.learn).copied().flatten(),
+                    );
+                    if was != now {
+                        dirty.push(self.midi_decor_rect(sp));
+                    }
                 }
             }
             // Refresh any modulated knobs while LFOs are moving so CA-72 rings animate smoothly
@@ -1334,6 +1576,44 @@ impl PanelRenderer {
             return dirty;
         }
 
+        // Overlays that are drawn over neighbours (MIDI rings / pills, rail labels, the open
+        // menu) must be restored whole whenever any part of them is touched, so translucent
+        // strokes never stack on pixels that were not restored.
+        let full_rect = [0, 0, fw, fh];
+        if !(dirty.len() == 1 && dirty[0] == full_rect) {
+            let mut overlays: Vec<FaceRect> = spots
+                .iter()
+                .filter(|sp| {
+                    self.midi_armed == Some(sp.learn)
+                        || self.midi_cc.get(sp.learn).copied().flatten().is_some()
+                })
+                .map(|sp| self.midi_decor_rect(sp))
+                .collect();
+            overlays.push(self.preset_bar_rect());
+            if self.preset_menu_open {
+                overlays.push(self.preset_menu_rect());
+            }
+            for _ in 0..3 {
+                let mut grew = false;
+                for &o in &overlays {
+                    let contained = dirty
+                        .iter()
+                        .any(|d| d[0] <= o[0] && d[1] <= o[1] && d[2] >= o[2] && d[3] >= o[3]);
+                    if !contained && dirty.iter().any(|&d| rects_intersect(o, d)) {
+                        dirty.push(o);
+                        grew = true;
+                    }
+                }
+                if !grew {
+                    break;
+                }
+            }
+            for d in &mut dirty {
+                d[3] = d[3].min(fh);
+            }
+            dirty.retain(|d| d[1] < d[3] && d[0] < d[2]);
+        }
+
         // Record latest state
         self.full_dirty = false;
         self.prev_knobs.copy_from_slice(&cur_knobs);
@@ -1344,7 +1624,9 @@ impl PanelRenderer {
             self.prev_cables = self.cables.clone();
             self.prev_pending = cur_pending;
         }
-        self.prev_preset_state = cur_preset_state;
+        self.prev_bar_state = Some(cur_bar_state);
+        self.prev_midi_armed = self.midi_armed;
+        self.prev_midi_cc.clone_from(&self.midi_cc);
         self.prev_rev2 = out_ui.rev2_active;
         self.prev_out_buttons = cur_out_buttons.clone();
         self.prev_out_readouts = cur_out_readouts.clone();
@@ -1723,31 +2005,64 @@ impl PanelRenderer {
             }
         }
 
+        // 7d. MIDI Learn: glowing ring on the armed control, `CC##` pill on bound controls
+        for sp in &spots {
+            let armed = self.midi_armed == Some(sp.learn);
+            let cc = self.midi_cc.get(sp.learn).copied().flatten();
+            if !armed && cc.is_none() {
+                continue;
+            }
+            if !touches_dirty(self.midi_decor_rect(sp)) {
+                continue;
+            }
+            if armed {
+                draw_midi_learn_ring(&mut self.frame, sp, sk);
+            }
+            if let (Some((_, cc)), true) = (cc, sp.badge) {
+                let b = self.midi_badge_bounds(sp);
+                draw_midi_cc_badge(&mut self.frame, b, cc, armed, sk);
+            }
+        }
+
         // 8. 3D Preset & Tab steel bar + upward-opening preset dropdown overlay
         let bar_rect = self.preset_bar_rect();
         if touches_dirty(bar_rect) {
-            draw_bottom_bar(
-                &mut self.frame,
-                &self.output.manifest.bar,
-                self.preset_idx,
-                self.preset_modified,
-                self.preset_menu_open,
-                self.preset_hover,
-                self.cables.len(),
-                self.active_drawer,
-                out_ui.rev2_active,
-                sk,
-            );
+            let midi_learn = self.midi_armed.map(|i| {
+                (
+                    Self::learn_label(i),
+                    self.midi_cc.get(i).copied().flatten().map(|(_, cc)| cc),
+                )
+            });
+            let view = BarView {
+                preset_idx: self.preset_idx,
+                user_preset: self.active_user.as_ref().map(|u| u.name.as_str()),
+                modified: self.preset_modified,
+                menu_open: self.preset_menu_open,
+                hover: self.preset_hover,
+                cable_count: self.cables.len(),
+                drawer: self.active_drawer,
+                rev2_active: out_ui.rev2_active,
+                quality_hi,
+                save_prompt: self.save_prompt.as_deref(),
+                midi_learn,
+                message: self.vfd_message.as_deref(),
+            };
+            draw_bottom_bar(&mut self.frame, &self.output.manifest.bar, &view, sk);
         }
         if self.preset_menu_open && touches_dirty(self.preset_menu_rect()) {
-            let menu_bounds = self.preset_menu_bounds();
-            draw_preset_menu_upward(
-                &mut self.frame,
-                menu_bounds,
-                self.preset_idx,
-                self.preset_hover,
-                sk,
-            );
+            let lay = self.preset_menu_layout();
+            let view = PresetMenuView {
+                active_factory: if self.active_user.is_some() {
+                    None
+                } else {
+                    Some(self.preset_idx)
+                },
+                active_user: self.active_user.as_ref().map(|u| u.path.as_path()),
+                user_presets: &self.user_presets,
+                user_scroll: self.user_scroll,
+                hover: self.preset_hover,
+            };
+            draw_preset_menu_upward(&mut self.frame, &lay, &view);
         }
 
         // 8b. Live LFO OUT drag target highlights + cord, OR CA-72 hover depth pop-up card
@@ -1929,6 +2244,75 @@ impl PanelRenderer {
 
         out_rects
     }
+}
+
+/// Glowing cyan ring around the control armed for MIDI Learn.
+fn draw_midi_learn_ring(pixmap: &mut Pixmap, sp: &MidiSpot, sk: f32) {
+    let glow = Color::from_rgba8(60, 214, 255, 70);
+    let core = Color::from_rgba8(110, 232, 255, 245);
+    if sp.round {
+        for (r, w, col) in [
+            (sp.hw + 1.5 * sk, 6.0 * sk, glow),
+            (sp.hw, 2.2 * sk, core),
+        ] {
+            if let Some(c) = PathBuilder::from_circle(sp.cx, sp.cy, r) {
+                let mut paint = Paint::default();
+                paint.anti_alias = true;
+                paint.set_color(col);
+                pixmap.stroke_path(
+                    &c,
+                    &paint,
+                    &Stroke {
+                        width: w,
+                        ..Stroke::default()
+                    },
+                    Transform::identity(),
+                    None,
+                );
+            }
+        }
+    } else {
+        let (x, y, w, h) = (sp.cx - sp.hw, sp.cy - sp.hh, sp.hw * 2.0, sp.hh * 2.0);
+        stroke_rrect(
+            pixmap,
+            x - 1.5 * sk,
+            y - 1.5 * sk,
+            w + 3.0 * sk,
+            h + 3.0 * sk,
+            5.0 * sk,
+            6.0 * sk,
+            glow,
+        );
+        stroke_rrect(pixmap, x, y, w, h, 4.0 * sk, 2.2 * sk, core);
+    }
+}
+
+/// Tiny dark pill showing the CC a control is bound to.
+fn draw_midi_cc_badge(pixmap: &mut Pixmap, b: [f32; 4], cc: u8, armed: bool, sk: f32) {
+    let (w, h) = (b[2] - b[0], b[3] - b[1]);
+    fill_rrect(pixmap, b[0], b[1], w, h, h * 0.5, Color::from_rgba8(10, 12, 16, 232));
+    stroke_rrect(
+        pixmap,
+        b[0],
+        b[1],
+        w,
+        h,
+        h * 0.5,
+        1.0 * sk,
+        if armed {
+            Color::from_rgba8(110, 232, 255, 240)
+        } else {
+            Color::from_rgba8(80, 170, 200, 190)
+        },
+    );
+    draw_text_5x7_centered(
+        pixmap,
+        &format!("CC{cc}"),
+        (b[0] + b[2]) * 0.5,
+        (b[1] + b[3]) * 0.5,
+        1.5 * sk,
+        Color::from_rgba8(180, 238, 255, 255),
+    );
 }
 
 fn draw_resize_grip(pixmap: &mut Pixmap, active_h: f32, s: f32) {
@@ -2142,6 +2526,24 @@ fn glyph_5x7(ch: char) -> [u8; 7] {
         '/' => [0b00001, 0b00010, 0b00010, 0b00100, 0b01000, 0b01000, 0b10000],
         ':' => [0b00000, 0b00100, 0b00100, 0b00000, 0b00100, 0b00100, 0b00000],
         '.' => [0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b01100, 0b01100],
+        '_' => [0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b11111],
+        ',' => [0b00000, 0b00000, 0b00000, 0b00000, 0b01100, 0b00100, 0b01000],
+        '\'' => [0b01100, 0b00100, 0b01000, 0b00000, 0b00000, 0b00000, 0b00000],
+        '"' => [0b01010, 0b01010, 0b01010, 0b00000, 0b00000, 0b00000, 0b00000],
+        '!' => [0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00000, 0b00100],
+        '?' => [0b01110, 0b10001, 0b00001, 0b00010, 0b00100, 0b00000, 0b00100],
+        '#' => [0b01010, 0b01010, 0b11111, 0b01010, 0b11111, 0b01010, 0b01010],
+        '=' => [0b00000, 0b00000, 0b11111, 0b00000, 0b11111, 0b00000, 0b00000],
+        '|' => [0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100],
+        ';' => [0b00000, 0b01100, 0b01100, 0b00000, 0b01100, 0b00100, 0b01000],
+        '@' => [0b01110, 0b10001, 0b10111, 0b10101, 0b10111, 0b10000, 0b01110],
+        '$' => [0b00100, 0b01111, 0b10100, 0b01110, 0b00101, 0b11110, 0b00100],
+        '^' => [0b00100, 0b01010, 0b10001, 0b00000, 0b00000, 0b00000, 0b00000],
+        '~' => [0b00000, 0b00000, 0b01000, 0b10101, 0b00010, 0b00000, 0b00000],
+        '`' => [0b01000, 0b00100, 0b00010, 0b00000, 0b00000, 0b00000, 0b00000],
+        '{' => [0b00010, 0b00100, 0b00100, 0b01000, 0b00100, 0b00100, 0b00010],
+        '}' => [0b01000, 0b00100, 0b00100, 0b00010, 0b00100, 0b00100, 0b01000],
+        '\\' => [0b10000, 0b01000, 0b01000, 0b00100, 0b00010, 0b00010, 0b00001],
         _ => [0; 7],
     }
 }
@@ -2528,12 +2930,97 @@ mod tests {
         }
     }
 
+    struct DrawerFixture {
+        lfo_settings: [LfoSettings; LFOS],
+        lfo_readings: [LfoReading; LFOS],
+        lfo_routing: LfoRouting,
+        arp_params: ArpParamsValues,
+        arp_records: arp_contour::Records,
+    }
+
+    impl DrawerFixture {
+        fn new(params: &Ms20Params) -> Self {
+            Self {
+                lfo_settings: params.lfo_settings(),
+                lfo_readings: [LfoReading::default(); LFOS],
+                lfo_routing: LfoRouting::default(),
+                arp_params: params.arp_values(),
+                arp_records: arp_contour::Records::default(),
+            }
+        }
+
+        fn input(&self) -> DrawerRenderInput<'_> {
+            DrawerRenderInput {
+                output: OutputUiState::default(),
+                lfo_settings: &self.lfo_settings,
+                lfo_readings: &self.lfo_readings,
+                lfo_routing: &self.lfo_routing,
+                lfo_patch_gen: 1,
+                arp_params: &self.arp_params,
+                arp_records: &self.arp_records,
+                arp_records_gen: 1,
+                arp_sequence: arp_contour::Sequence::default(),
+            }
+        }
+    }
+
+    fn render(r: &mut PanelRenderer, params: &Ms20Params, fx: &DrawerFixture) -> Vec<FaceRect> {
+        r.render_dirty(
+            |id| params.normalized_by_id(id),
+            false,
+            LedLevels::default(),
+            &fx.input(),
+        )
+    }
+
+    fn mid(rect: [f32; 4]) -> (f32, f32) {
+        ((rect[0] + rect[2]) * 0.5, (rect[1] + rect[3]) * 0.5)
+    }
+
+    fn overlaps(a: [f32; 4], b: [f32; 4]) -> bool {
+        a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
+    }
+
+    fn inside(inner: [f32; 4], outer: [f32; 4]) -> bool {
+        inner[0] >= outer[0] && inner[1] >= outer[1] && inner[2] <= outer[2] && inner[3] <= outer[3]
+    }
+
+    fn fake_user_presets(n: usize) -> Vec<UserPresetSummary> {
+        (0..n)
+            .map(|i| UserPresetSummary {
+                name: format!("My Patch {i}"),
+                category: "User".to_string(),
+                path: std::path::PathBuf::from(format!("/nonexistent/if20/my-patch-{i}.json")),
+            })
+            .collect()
+    }
+
+    /// Copies face rect `r` out of the rendered frame.
+    fn region(r: &PanelRenderer, rect: FaceRect) -> Vec<u8> {
+        let stride = r.frame.width() as usize * 4;
+        let mut out = Vec::new();
+        for y in rect[1] as usize..rect[3] as usize {
+            out.extend_from_slice(
+                &r.frame.data()[y * stride + rect[0] as usize * 4..y * stride + rect[2] as usize * 4],
+            );
+        }
+        out
+    }
+
+    fn to_face_rect(b: [f32; 4]) -> FaceRect {
+        [
+            b[0].floor() as u32,
+            b[1].floor() as u32,
+            b[2].ceil() as u32,
+            b[3].ceil() as u32,
+        ]
+    }
+
     #[test]
     fn render_preset_selector_and_dropdown_smoke() {
         let params = Ms20Params::default();
         let mut r = PanelRenderer::new();
         let b = &r.output.manifest.bar;
-        let mid = |rect: [f32; 4]| ((rect[0] + rect[2]) * 0.5, (rect[1] + rect[3]) * 0.5);
         let (px, py) = mid(b.prev);
         let (nx, ny) = mid(b.next);
         let (tx, ty) = mid(b.preset_box);
@@ -2551,52 +3038,327 @@ mod tests {
         assert_eq!(r.hit_test(lpx, lpy), Some(HitTarget::TabLfo));
         assert_eq!(r.hit_test(apx, apy), Some(HitTarget::TabArp));
 
-        let lfo_settings = params.lfo_settings();
-        let lfo_readings = [LfoReading::default(); LFOS];
-        let lfo_routing = LfoRouting::default();
-        let arp_params = params.arp_values();
-        let arp_records = arp_contour::Records::default();
-        let arp_seq = arp_contour::Sequence::default();
-        let din = DrawerRenderInput {
-            output: OutputUiState::default(),
-            lfo_settings: &lfo_settings,
-            lfo_readings: &lfo_readings,
-            lfo_routing: &lfo_routing,
-            lfo_patch_gen: 1,
-            arp_params: &arp_params,
-            arp_records: &arp_records,
-            arp_records_gen: 1,
-            arp_sequence: arp_seq,
-        };
+        let fx = DrawerFixture::new(&params);
+        assert!(!render(&mut r, &params, &fx).is_empty());
 
-        // Open upward dropdown menu and verify hit-testing every factory preset
+        // Open the upward two-column menu and hit-test every factory preset through the
+        // shared layout (the exact rects the renderer draws).
         r.preset_menu_open = true;
         r.preset_idx = 2;
         r.preset_hover = Some(HitTarget::PresetItem(2));
-        let dirty = r.render_dirty(
-            |id| params.normalized_by_id(id),
-            false,
-            LedLevels::default(),
-            &din,
-        );
+        let dirty = render(&mut r, &params, &fx);
         assert!(!dirty.is_empty());
-        let m = r.preset_menu_bounds();
-        let sk = r.manifest.face.w as f32 / 2400.0;
-        let row_h = 36.0 * sk;
-        let pad = 8.0 * sk;
-        let mx = (m[0] + m[2]) * 0.5;
-        for i in 0..crate::presets::FACTORY_PRESETS.len() {
-            let ry = m[1] + pad + (i as f32 + 0.5) * row_h;
-            assert_eq!(r.hit_test(mx, ry), Some(HitTarget::PresetItem(i)));
+        let lay = r.preset_menu_layout();
+        let m = lay.bounds;
+        assert_eq!(m, r.preset_menu_bounds());
+        assert!(m[1] >= 16.0, "menu top {} clamped against the window top", m[1]);
+        assert!(
+            m[3] <= r.output.manifest.bar.preset_box[1],
+            "menu opens upward above the VFD"
+        );
+        assert!(m[3] - m[1] < r.main_face_h as f32, "menu fits inside the faceplate");
+        let unclamped = lay.pad * 2.0 + lay.header_h + lay.rows as f32 * lay.row_h;
+        assert!(
+            ((m[3] - m[1]) - unclamped).abs() < 0.01,
+            "menu height is never clamped (all rows fit)"
+        );
+        let n = crate::presets::FACTORY_PRESETS.len();
+        assert_eq!(n, 24);
+        assert_eq!(lay.rows, 12, "24 factory presets in two columns of 12");
+        let rects: Vec<[f32; 4]> = (0..n).map(|i| lay.factory_rect(i)).collect();
+        for (i, &rr) in rects.iter().enumerate() {
+            assert!(rr[1] >= 16.0 && inside(rr, m), "preset {i} row {rr:?} inside {m:?}");
+            let (mx, my) = mid(rr);
+            assert_eq!(r.hit_test(mx, my), Some(HitTarget::PresetItem(i)), "preset {i}");
+            for (j, &other) in rects.iter().enumerate().skip(i + 1) {
+                assert!(!overlaps(rr, other), "preset rows {i} and {j} overlap");
+            }
         }
+        // Column-major: 0..12 in column A, 12..24 in column B at the same heights
+        assert!(rects[12][0] > rects[0][2]);
+        assert!((rects[12][1] - rects[0][1]).abs() < 0.01);
+        // Menu header background is part of the menu (closes it), not a preset
+        let (hx, _) = mid(rects[0]);
+        assert_eq!(
+            r.hit_test(hx, m[1] + lay.pad + lay.header_h * 0.5),
+            Some(HitTarget::PresetToggle)
+        );
+
         r.preset_menu_open = false;
         r.preset_hover = None;
-        let dirty_close = r.render_dirty(
+        let dirty_close = render(&mut r, &params, &fx);
+        assert!(!dirty_close.is_empty());
+        // The whole menu area is restored when it closes
+        let menu_face = to_face_rect(m);
+        assert!(dirty_close.iter().any(|d| d[0] <= menu_face[0]
+            && d[1] <= menu_face[1]
+            && d[2] >= menu_face[2]
+            && d[3] >= menu_face[3]));
+    }
+
+    #[test]
+    fn preset_menu_user_presets_hit_test_and_render() {
+        let params = Ms20Params::default();
+        let mut r = PanelRenderer::new();
+        let fx = DrawerFixture::new(&params);
+        let _ = render(&mut r, &params, &fx);
+
+        // Empty user column: footer still offers SAVE CURRENT
+        r.preset_menu_open = true;
+        let lay = r.preset_menu_layout();
+        let (fx0, fy0) = mid(lay.save_footer_rect());
+        assert_eq!(r.hit_test(fx0, fy0), Some(HitTarget::PresetSave));
+        let (ux, uy) = mid(lay.user_rect(0));
+        assert_eq!(r.hit_test(ux, uy), Some(HitTarget::PresetToggle));
+        assert!(!render(&mut r, &params, &fx).is_empty());
+
+        // More user presets than visible slots: scroll window + delete buttons
+        let n_user = 15;
+        r.user_presets = fake_user_presets(n_user);
+        let slots = lay.user_slots();
+        assert_eq!(slots, 11);
+        assert_eq!(lay.max_user_scroll(n_user), n_user - slots);
+        let factory: Vec<[f32; 4]> = (0..crate::presets::FACTORY_PRESETS.len())
+            .map(|i| lay.factory_rect(i))
+            .collect();
+        for slot in 0..slots {
+            let ur = lay.user_rect(slot);
+            let dr = lay.user_delete_rect(slot);
+            assert!(inside(ur, lay.bounds) && inside(dr, ur), "slot {slot}");
+            assert!(factory.iter().all(|&f| !overlaps(f, ur)), "user slot {slot} overlaps factory");
+            assert!(!overlaps(ur, lay.save_footer_rect()));
+            let (x, y) = mid(ur);
+            let x = (ur[0] + x) * 0.5; // left half: the name, clear of the delete button
+            assert_eq!(r.hit_test(x, y), Some(HitTarget::UserPresetItem(slot)));
+            let (dx, dy) = mid(dr);
+            assert_eq!(r.hit_test(dx, dy), Some(HitTarget::UserPresetDelete(slot)));
+        }
+        r.user_scroll = 3;
+        let (x, y) = mid(lay.user_rect(0));
+        assert_eq!(r.hit_test(x - 40.0, y), Some(HitTarget::UserPresetItem(3)));
+        // An over-large scroll is clamped to the last full window
+        r.user_scroll = 99;
+        assert_eq!(
+            r.hit_test(x - 40.0, y),
+            Some(HitTarget::UserPresetItem(n_user - slots))
+        );
+        r.user_scroll = 0;
+
+        // Fewer presets than slots: rows past the end are menu background
+        r.user_presets = fake_user_presets(2);
+        let (x2, y2) = mid(lay.user_rect(2));
+        assert_eq!(r.hit_test(x2, y2), Some(HitTarget::PresetToggle));
+
+        // Render with a loaded user preset, hover on its row and on a delete button
+        r.user_presets = fake_user_presets(n_user);
+        r.active_user = Some(r.user_presets[1].clone());
+        r.preset_hover = Some(HitTarget::UserPresetItem(1));
+        let d1 = render(&mut r, &params, &fx);
+        assert!(!d1.is_empty());
+        let row = region(&r, to_face_rect(lay.user_rect(1)));
+        r.preset_hover = Some(HitTarget::UserPresetDelete(1));
+        let d2 = render(&mut r, &params, &fx);
+        assert!(!d2.is_empty(), "hover change redraws the menu");
+        assert_ne!(row, region(&r, to_face_rect(lay.user_rect(1))));
+        // VFD shows the user preset (rendered without panicking, bar repainted)
+        let bar = r.preset_bar_rect();
+        assert!(d2.iter().any(|d| rects_intersect(*d, bar)));
+        if let Ok(out_path) = std::env::var("IF20_SAVE_MENU_PREVIEW") {
+            let _ = r.frame.save_png(out_path);
+        }
+    }
+
+    #[test]
+    fn steel_rail_quality_toggle_and_save_hit_test() {
+        let params = Ms20Params::default();
+        let mut r = PanelRenderer::new();
+        let rail = r.rail_rects();
+        let bar = &r.output.manifest.bar;
+        for (name, rect) in [
+            ("lo", rail.quality_lo),
+            ("hi", rail.quality_hi),
+            ("save", rail.save),
+        ] {
+            assert!(rect[0] >= bar.clear_btn[2], "{name} right of CLEAR CABLES");
+            assert!(rect[2] <= bar.tab_panel[0], "{name} left of the PANEL tab");
+            assert_eq!([rect[1], rect[3]], [bar.clear_btn[1], bar.clear_btn[3]], "{name} band");
+            assert!(rect[2] - rect[0] > 60.0, "{name} wide enough to click");
+        }
+        assert!(!overlaps(rail.quality_lo, rail.quality_hi));
+        assert!(!overlaps(rail.quality_hi, rail.save));
+        assert_eq!(rail.quality_lo[2], rail.quality_hi[0], "LO | HI halves meet");
+        let (lx, ly) = mid(rail.quality_lo);
+        let (hx, hy) = mid(rail.quality_hi);
+        let (sx, sy) = mid(rail.save);
+        assert_eq!(r.hit_test(lx, ly), Some(HitTarget::QualityLo));
+        assert_eq!(r.hit_test(hx, hy), Some(HitTarget::QualityHi));
+        assert_eq!(r.hit_test(sx, sy), Some(HitTarget::PresetSave));
+        // Nominal 4K placement from the brief (gap 2320..2690)
+        assert_eq!(rail.quality_lo[0], 2344.0);
+        assert_eq!(rail.quality_hi[2], 2528.0);
+        assert_eq!([rail.save[0], rail.save[2]], [2542.0, 2670.0]);
+
+        // Rendering: the LO/HI lit half follows `quality_hi`
+        let fx = DrawerFixture::new(&params);
+        let _ = render(&mut r, &params, &fx);
+        let lo_face = to_face_rect(rail.quality_lo);
+        let lo_px = region(&r, lo_face);
+        let hi_get = |id: &str| {
+            if id == "quality_hi" {
+                1.0
+            } else {
+                params.normalized_by_id(id)
+            }
+        };
+        let d = r.render_dirty(hi_get, false, LedLevels::default(), &fx.input());
+        assert!(d.iter().any(|d| rects_intersect(*d, lo_face)), "quality change repaints rail");
+        assert_ne!(lo_px, region(&r, lo_face));
+        // Hover + save prompt render
+        r.preset_hover = Some(HitTarget::PresetSave);
+        r.save_prompt = Some("My Bass_ 'Take 2'!".to_string());
+        let d = r.render_dirty(hi_get, false, LedLevels::default(), &fx.input());
+        assert!(d.iter().any(|d| rects_intersect(*d, r.preset_bar_rect())));
+        r.save_prompt = None;
+        r.vfd_message = Some("SAVED: MY BASS".to_string());
+        assert!(!r
+            .render_dirty(hi_get, false, LedLevels::default(), &fx.input())
+            .is_empty());
+    }
+
+    #[test]
+    fn midi_learn_targets_map_to_learnables() {
+        let r = PanelRenderer::new();
+        let ki = r.manifest.knobs.iter().position(|k| k.id == "lp_cut").unwrap();
+        assert_eq!(
+            r.learn_index_for_hit(HitTarget::Knob(ki)),
+            learnable_index("lp_cut")
+        );
+        let si = r.manifest.switches.iter().position(|s| s.id == "ftype").unwrap();
+        assert_eq!(
+            r.learn_index_for_hit(HitTarget::Switch(si)),
+            learnable_index("ftype")
+        );
+        let bi = r
+            .output
+            .manifest
+            .buttons
+            .iter()
+            .position(|b| b.id == "prio_last")
+            .unwrap();
+        assert_eq!(
+            r.learn_index_for_hit(HitTarget::OutputButton(bi)),
+            learnable_index("note_priority")
+        );
+        assert_eq!(r.learn_index_for_hit(HitTarget::Trig), None);
+        assert_eq!(r.learn_index_for_hit(HitTarget::PresetSave), None);
+        // Every Output button and every knob / switch on the faceplate is learnable
+        for b in &r.output.manifest.buttons {
+            assert!(output_button_param_id(&b.id).and_then(learnable_index).is_some(), "{}", b.id);
+        }
+        for k in &r.manifest.knobs {
+            assert!(learnable_index(&k.id).is_some(), "knob {}", k.id);
+        }
+        for s in &r.manifest.switches {
+            assert!(learnable_index(&s.id).is_some(), "switch {}", s.id);
+        }
+        // One pill per parameter for button groups
+        let spots = r.midi_spots();
+        let prio = learnable_index("note_priority").unwrap();
+        assert_eq!(spots.iter().filter(|s| s.learn == prio).count(), 3);
+        assert_eq!(spots.iter().filter(|s| s.learn == prio && s.badge).count(), 1);
+    }
+
+    #[test]
+    fn midi_learn_ring_and_cc_badge_render_and_invalidate() {
+        let params = Ms20Params::default();
+        let mut r = PanelRenderer::new();
+        let fx = DrawerFixture::new(&params);
+        let _ = render(&mut r, &params, &fx);
+        assert!(render(&mut r, &params, &fx).is_empty(), "idle frame is clean");
+
+        let learn = learnable_index("lp_cut").unwrap();
+        let spot = *r.midi_spots().iter().find(|s| s.learn == learn).unwrap();
+        let decor = r.midi_decor_rect(&spot);
+        let before = region(&r, decor);
+        let bar = r.preset_bar_rect();
+        let bar_before = region(&r, bar);
+
+        // Arm: ring around the knob + cyan badge over the VFD
+        r.midi_armed = Some(learn);
+        let d = render(&mut r, &params, &fx);
+        assert!(d.iter().any(|d| d[0] <= decor[0] && d[1] <= decor[1] && d[2] >= decor[2] && d[3] >= decor[3]));
+        assert!(d.iter().any(|d| rects_intersect(*d, bar)), "VFD shows the learn badge");
+        let armed_px = region(&r, decor);
+        assert_ne!(before, armed_px, "armed ring drawn");
+        assert_ne!(bar_before, region(&r, bar));
+
+        // Learned: disarmed, bound to CC 74 -> pill only
+        r.midi_armed = None;
+        r.midi_cc[learn] = Some((0, 74));
+        let d = render(&mut r, &params, &fx);
+        assert!(!d.is_empty());
+        let bound_px = region(&r, decor);
+        assert_ne!(before, bound_px, "CC pill drawn");
+        assert_ne!(armed_px, bound_px);
+        assert_eq!(bar_before, region(&r, bar), "VFD back to the preset name");
+
+        // A neighbouring knob change re-composites the overlay without stacking alpha
+        let peak_get = |id: &str| {
+            if id == "lp_peak" {
+                0.9
+            } else {
+                params.normalized_by_id(id)
+            }
+        };
+        let _ = r.render_dirty(peak_get, false, LedLevels::default(), &fx.input());
+        let _ = r.render_dirty(
             |id| params.normalized_by_id(id),
             false,
             LedLevels::default(),
-            &din,
+            &fx.input(),
         );
-        assert!(!dirty_close.is_empty());
+        let after = region(&r, decor);
+        if after != bound_px {
+            let w = (decor[2] - decor[0]) as usize;
+            let diffs: Vec<(usize, usize, [u8; 4], [u8; 4])> = (0..after.len() / 4)
+                .filter(|&i| after[i * 4..i * 4 + 4] != bound_px[i * 4..i * 4 + 4])
+                .take(8)
+                .map(|i| {
+                    (
+                        decor[0] as usize + i % w,
+                        decor[1] as usize + i / w,
+                        bound_px[i * 4..i * 4 + 4].try_into().unwrap(),
+                        after[i * 4..i * 4 + 4].try_into().unwrap(),
+                    )
+                })
+                .collect();
+            let n = (0..after.len() / 4)
+                .filter(|&i| after[i * 4..i * 4 + 4] != bound_px[i * 4..i * 4 + 4])
+                .count();
+            panic!("overlay changed after neighbour redraws: {n} px, decor {decor:?}, first {diffs:?}");
+        }
+
+        // Cleared: pixels return exactly to the unbound frame
+        r.midi_cc[learn] = None;
+        let d = render(&mut r, &params, &fx);
+        assert!(!d.is_empty());
+        assert_eq!(before, region(&r, decor), "clean invalidation when unbound");
+
+        // Bound switch + Output button render without panicking
+        let ftype = learnable_index("ftype").unwrap();
+        let auto = learnable_index("auto_gain").unwrap();
+        r.midi_cc[ftype] = Some((1, 20));
+        r.midi_cc[auto] = Some((0, 127));
+        r.midi_armed = Some(auto);
+        assert!(!render(&mut r, &params, &fx).is_empty());
+        r.render(
+            |id| params.normalized_by_id(id),
+            false,
+            LedLevels::default(),
+            &fx.input(),
+        );
+        if let Ok(out_path) = std::env::var("IF20_SAVE_MIDI_PREVIEW") {
+            let _ = r.frame.save_png(out_path);
+        }
     }
 }

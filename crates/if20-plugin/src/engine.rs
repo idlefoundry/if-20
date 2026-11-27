@@ -8,14 +8,11 @@
 //! - 4 CA-72-style LFOs (`LfoBank`) + native Ohr/Olifant `arp-contour` Arpeggiator (`ArpStage`)
 //! - Persistent lock-free multi-thread voice pool for smooth 8–10 voice chords with zero allocations.
 
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::Arc;
-use std::thread::{self, JoinHandle};
-
 use ms20::calibration::Calibration;
 use ms20::hi::eg2_events::PreparedHold;
 use ms20::hi::patchbay::{InJack, PatchMatrix};
 use ms20::hi::voice::Voice;
+use ms20::VoiceQuality;
 use ms20_circuit::controls::{AudioLaw, Control};
 use ms20_circuit::panel::{Filter, Panel, WaveformOne, WaveformTwo};
 use ms20_circuit::part::Taper;
@@ -31,12 +28,14 @@ use crate::lfo::{
     apply_offset, LfoBank, LfoModTarget, LfoRouting, LfoScope, LfoSettings, LfoTransport, LFOS,
 };
 use crate::params::NotePriority;
+use crate::pool::{global_pool, PoolLease};
 
 pub const MAX_PRIMARY_VOICES: usize = 10;
 pub const MAX_TOTAL_VOICES: usize = 20;
 const OUT_GAIN: f64 = 0.75;
 const CTRL_SUB_BLOCK: usize = 32;
 const HELD_CAP: usize = 32;
+const AFTERTOUCH_LP_LIFT: f32 = 0.15; // 1.5 divisions on the cutoff dial
 
 /// Calibrated K-weighted auto-gain compensation curves for MS-20 REV 1 & REV 2 pre-filter DRIVE
 /// (`0..=24 dB` in 4 steps of `6 dB`: derived from circuit drive saturation measurements).
@@ -176,6 +175,7 @@ pub struct ControlFrame {
     pub sync: bool,
     pub fm: bool,
     pub ftype: bool,
+    pub quality_hi: bool,
     pub trig_sw: bool,
     // Output / Voices / Stereo controls
     pub poly: bool,
@@ -309,110 +309,6 @@ impl VoiceSlot {
     }
 }
 
-/// Lightweight persistent worker pool for stepping multiple MS-20 voices in parallel
-/// with zero heap allocations on the audio thread.
-struct VoicePool {
-    shared: Arc<PoolShared>,
-    handles: Vec<JoinHandle<()>>,
-}
-
-struct PoolShared {
-    epoch: AtomicUsize,
-    next_task: AtomicUsize,
-    done_count: AtomicUsize,
-    task_count: AtomicUsize,
-    shutdown: AtomicBool,
-    // Raw pointer to active slice of VoiceSlot + sub-block len + ext audio slice, valid strictly
-    // during one `run()` call while the audio thread waits for `done_count == task_count`.
-    slots_ptr: AtomicUsize,
-    active_indices: [AtomicUsize; MAX_TOTAL_VOICES],
-    sub_len: AtomicUsize,
-    ext_ptr: AtomicUsize,
-}
-
-impl VoicePool {
-    fn new() -> Self {
-        let workers = thread::available_parallelism()
-            .map(|n| n.get().saturating_sub(1).clamp(1, 6))
-            .unwrap_or(3);
-        let shared = Arc::new(PoolShared {
-            epoch: AtomicUsize::new(0),
-            next_task: AtomicUsize::new(0),
-            done_count: AtomicUsize::new(0),
-            task_count: AtomicUsize::new(0),
-            shutdown: AtomicBool::new(false),
-            slots_ptr: AtomicUsize::new(0),
-            active_indices: std::array::from_fn(|_| AtomicUsize::new(0)),
-            sub_len: AtomicUsize::new(0),
-            ext_ptr: AtomicUsize::new(0),
-        });
-        let mut handles = Vec::with_capacity(workers);
-        for w in 0..workers {
-            let sh = Arc::clone(&shared);
-            if let Ok(h) = thread::Builder::new()
-                .name(format!("if20-voice-{w}"))
-                .spawn(move || worker_loop(sh))
-            {
-                handles.push(h);
-            }
-        }
-        Self { shared, handles }
-    }
-
-    fn run(
-        &self,
-        slots: &mut [VoiceSlot],
-        active: &[usize],
-        sub_len: usize,
-        ext_in: &[f32],
-    ) {
-        let n = active.len();
-        if n == 0 || sub_len == 0 {
-            return;
-        }
-        // Single-voice fast path: execute directly on the audio thread with zero sync overhead!
-        if n == 1 || self.handles.is_empty() {
-            for &idx in active {
-                step_slot(&mut slots[idx], sub_len, ext_in);
-            }
-            return;
-        }
-
-        for (i, &idx) in active.iter().enumerate() {
-            self.shared.active_indices[i].store(idx, Ordering::Relaxed);
-        }
-        self.shared
-            .slots_ptr
-            .store(slots.as_mut_ptr() as usize, Ordering::Relaxed);
-        self.shared
-            .ext_ptr
-            .store(ext_in.as_ptr() as usize, Ordering::Relaxed);
-        self.shared.sub_len.store(sub_len, Ordering::Relaxed);
-        self.shared.task_count.store(n, Ordering::Relaxed);
-        self.shared.next_task.store(0, Ordering::Relaxed);
-        self.shared.done_count.store(0, Ordering::Release);
-        self.shared.epoch.fetch_add(1, Ordering::AcqRel);
-
-        // Audio thread participates in stepping voices while workers help
-        run_claimed_tasks(&self.shared);
-
-        // Wait briefly for remaining workers to finish this sub-block (~15–40 µs)
-        while self.shared.done_count.load(Ordering::Acquire) < n {
-            std::hint::spin_loop();
-        }
-    }
-}
-
-impl Drop for VoicePool {
-    fn drop(&mut self) {
-        self.shared.shutdown.store(true, Ordering::Release);
-        self.shared.epoch.fetch_add(1, Ordering::AcqRel);
-        for h in self.handles.drain(..) {
-            let _ = h.join();
-        }
-    }
-}
-
 #[inline]
 fn step_slot(slot: &mut VoiceSlot, sub_len: usize, ext_in: &[f32]) {
     let mut peak = 0.0_f64;
@@ -436,55 +332,6 @@ fn step_slot(slot: &mut VoiceSlot, sub_len: usize, ext_in: &[f32]) {
     }
 }
 
-#[inline]
-fn run_claimed_tasks(sh: &PoolShared) {
-    let total = sh.task_count.load(Ordering::Acquire);
-    let slots_base = sh.slots_ptr.load(Ordering::Relaxed) as *mut VoiceSlot;
-    let ext_base = sh.ext_ptr.load(Ordering::Relaxed) as *const f32;
-    let sub_len = sh.sub_len.load(Ordering::Relaxed);
-    loop {
-        let t = sh.next_task.fetch_add(1, Ordering::AcqRel);
-        if t >= total {
-            break;
-        }
-        let slot_idx = sh.active_indices[t].load(Ordering::Relaxed);
-        // SAFETY: each `slot_idx` in `active_indices[0..total]` is unique and `slots_base`
-        // points to `PolyEngine::slots` which outlives the synchronous barrier in `VoicePool::run`.
-        unsafe {
-            let slot = &mut *slots_base.add(slot_idx);
-            let ext = std::slice::from_raw_parts(ext_base, sub_len);
-            step_slot(slot, sub_len, ext);
-        }
-        sh.done_count.fetch_add(1, Ordering::Release);
-    }
-}
-
-fn worker_loop(sh: Arc<PoolShared>) {
-    let mut seen_epoch = 0usize;
-    let mut spins = 0u32;
-    loop {
-        let ep = sh.epoch.load(Ordering::Acquire);
-        if ep != seen_epoch {
-            if sh.shutdown.load(Ordering::Acquire) {
-                break;
-            }
-            seen_epoch = ep;
-            spins = 0;
-            run_claimed_tasks(&sh);
-            continue;
-        }
-        if sh.shutdown.load(Ordering::Acquire) {
-            break;
-        }
-        if spins < 256 {
-            spins += 1;
-            std::hint::spin_loop();
-        } else {
-            thread::sleep(std::time::Duration::from_micros(150));
-        }
-    }
-}
-
 /// Telemetry returned by `PolyEngine::process` for lock-free UI publication.
 #[derive(Clone, Copy, Debug)]
 pub struct EngineTelemetry {
@@ -498,7 +345,7 @@ pub struct EngineTelemetry {
 
 pub struct PolyEngine {
     slots: Vec<VoiceSlot>,
-    pool: VoicePool,
+    _pool_lease: PoolLease,
     tapers: TaperTable,
     sample_rate: f64,
     // Held key stack for MONO / UNISON note priority
@@ -511,8 +358,7 @@ pub struct PolyEngine {
     last_unison: bool,
     last_doubled: bool,
     // MIDI controllers
-    pitch_bend_st: f64,
-    mod_wheel: f64,
+    aftertouch: f32,
     // Smoothed auto-gain multiplier & dB readout
     auto_gain_lin: f64,
     auto_gain_db_now: f32,
@@ -524,8 +370,8 @@ pub struct PolyEngine {
 
 impl PolyEngine {
     pub fn new(initial_panel: &Panel, cal: &Calibration, sample_rate: f64) -> Result<Self, String> {
-        let mut base = Voice::new(initial_panel, cal, sample_rate)?;
-        base.enable_rev2()?;
+        let mut base = Voice::new_poly(initial_panel, cal, sample_rate)?;
+        base.set_quality(VoiceQuality::Lo);
         base.set_rev2_level_match(true);
 
         let mut slots = Vec::with_capacity(MAX_TOTAL_VOICES);
@@ -533,7 +379,6 @@ impl PolyEngine {
             let mut v = base.clone();
             let seed = 0x517C_C1B7_2722_0A95_u64.wrapping_mul(i as u64 + 1);
             v.reseed_noise(seed);
-            v.set_rev2_level_match(true);
             slots.push(VoiceSlot::new(v, i));
         }
         // Keep Voice 0 awake briefly so initial MG LED pulses immediately on idle
@@ -541,7 +386,7 @@ impl PolyEngine {
 
         Ok(Self {
             slots,
-            pool: VoicePool::new(),
+            _pool_lease: global_pool().lease(),
             tapers: TaperTable::new(cal),
             sample_rate,
             held_keys: [0; HELD_CAP],
@@ -551,8 +396,7 @@ impl PolyEngine {
             last_poly: true,
             last_unison: false,
             last_doubled: false,
-            pitch_bend_st: 0.0,
-            mod_wheel: 0.0,
+            aftertouch: 0.0,
             auto_gain_lin: 1.0,
             auto_gain_db_now: 0.0,
             lfos: LfoBank::new(sample_rate),
@@ -573,11 +417,11 @@ impl PolyEngine {
         }
     }
 
-    pub fn set_midi_controllers(&mut self, pitch_bend_st: f64, mod_wheel: f64) {
-        self.pitch_bend_st = pitch_bend_st;
-        self.mod_wheel = mod_wheel;
-        for s in &mut self.slots {
-            s.voice.set_midi_controllers(pitch_bend_st, mod_wheel);
+    pub fn set_midi_controllers(&mut self, pitch_bend_st: f64, mod_wheel: f32, aftertouch: f32) {
+        self.aftertouch = aftertouch.clamp(0.0, 1.0);
+        for slot in &mut self.slots {
+            slot.voice
+                .set_midi_controllers(pitch_bend_st, f64::from(mod_wheel));
         }
     }
 
@@ -777,6 +621,15 @@ impl PolyEngine {
         out_r: &mut [f32],
     ) -> EngineTelemetry {
         let frames = out_l.len().min(out_r.len());
+        let target_quality = if cf.quality_hi {
+            VoiceQuality::Hi
+        } else {
+            VoiceQuality::Lo
+        };
+        for slot in &mut self.slots {
+            slot.voice.set_quality(target_quality);
+        }
+        let cutoff_lift = self.aftertouch * AFTERTOUCH_LP_LIFT;
 
         // Handle mode switches cleanly so no orphaned voices linger
         if cf.poly != self.last_poly || cf.unison != self.last_unison || cf.doubled != self.last_doubled {
@@ -900,6 +753,7 @@ impl PolyEngine {
             }
 
             // Prepare per-voice controls, LFO modulation, ENTROPY drift, DRIVE, and stereo target pan
+            shared_offs[LfoModTarget::LpCut.index()] += cutoff_lift;
             let shared_panel = cf.to_panel(&self.tapers, &shared_offs);
             for &idx in &active_list[..active_count] {
                 let is_twin = idx >= MAX_PRIMARY_VOICES;
@@ -937,6 +791,7 @@ impl PolyEngine {
                     let mut v_offs = [0.0f32; LfoModTarget::COUNT];
                     self.lfos
                         .target_offsets(lfo_routing, lfo_settings, Some(idx), &mut v_offs);
+                    v_offs[LfoModTarget::LpCut.index()] += cutoff_lift;
                     let vp = cf.to_panel(&self.tapers, &v_offs);
                     let _ = slot.voice.set_panel_realtime(&vp);
                     let (ext_mask, ext_volts) = self.lfos.external_jack_inputs(
@@ -975,8 +830,11 @@ impl PolyEngine {
             } else {
                 &[]
             };
-            self.pool
-                .run(&mut self.slots, &active_list[..active_count], sub_len, ext_slice);
+            global_pool().execute_indexed(
+                &active_list[..active_count],
+                &mut self.slots,
+                |slot, _| step_slot(slot, sub_len, ext_slice),
+            );
 
             // Mix active voices into stereo output with smooth 10 ms pan glide & auto-gain/level
             for s_i in 0..sub_len {

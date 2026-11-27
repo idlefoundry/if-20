@@ -20,6 +20,7 @@ use arp::{ArpInputEvent, ArpInputKind, ArpTransport, ArpWatch};
 use editor::Ms20Editor;
 use engine::{ControlFrame, PolyEngine, TaperTable, MAX_TOTAL_VOICES};
 use lfo::LfoScope;
+use midi_learn::{apply_learned, ExpressionState};
 use ms20::calibration::Calibration;
 use ms20::hi::eg2_events::PreparedHold;
 use ms20::hi::patchbay::PatchMatrix;
@@ -41,6 +42,13 @@ fn ensure_precomputed() {
     static INSTALLED: OnceLock<()> = OnceLock::new();
     INSTALLED.get_or_init(|| {
         let _ = ms20::hi::precomputed::install(PRECOMPUTED_TABLES);
+    });
+}
+
+fn ensure_warm_tables() {
+    static WARMED: OnceLock<()> = OnceLock::new();
+    WARMED.get_or_init(|| {
+        let _ = warm_shared_tables(&CAL);
     });
 }
 
@@ -104,7 +112,8 @@ impl Worker {
             .name("if20-worker".into())
             .spawn(move || {
                 ensure_precomputed();
-                let _ = warm_shared_tables(&CAL);
+                ensure_warm_tables();
+                let _ = ms20::hi::voice::warm_voice_template(&CAL, 48_000.0);
                 while let Ok(first) = req_rx.recv() {
                     let mut rebuild_hold: Option<Box<Panel>> = None;
                     let mut shutdown = false;
@@ -165,7 +174,7 @@ pub struct If20Test {
     pending_hold: f64,
     cables_gen: u64,
     pitch_bend_st: f64,
-    mod_wheel: f64,
+    expression: ExpressionState,
     trig_was_down: bool,
     // Pre-allocated audio-thread scratch buffers (zero allocs in `process`)
     arp_in_buf: Vec<ArpInputEvent>,
@@ -190,7 +199,7 @@ impl Default for If20Test {
             pending_hold: 0.0,
             cables_gen: 0,
             pitch_bend_st: 0.0,
-            mod_wheel: 0.0,
+            expression: ExpressionState::new(48_000.0),
             trig_was_down: false,
             arp_in_buf: Vec::with_capacity(256),
             ext_buf: vec![0.0; SCRATCH_CAP],
@@ -244,6 +253,7 @@ impl If20Test {
             sync: p.sync.value(),
             fm: p.fm.value(),
             ftype: p.ftype.value(),
+            quality_hi: p.quality_hi.value(),
             trig_sw,
             poly: p.poly.value(),
             unison: p.unison.value(),
@@ -338,8 +348,9 @@ impl Plugin for If20Test {
         _context: &mut impl InitContext<Self>,
     ) -> bool {
         ensure_precomputed();
-        let _ = warm_shared_tables(&CAL);
+        ensure_warm_tables();
         self.sample_rate = f64::from(buffer_config.sample_rate.max(8_000.0));
+        self.expression.set_sample_rate(self.sample_rate as f32);
 
         let max_f = (buffer_config.max_buffer_size as usize).max(SCRATCH_CAP);
         if self.ext_buf.len() < max_f {
@@ -371,9 +382,11 @@ impl Plugin for If20Test {
     }
 
     fn reset(&mut self) {
+        self.expression.reset();
         if let Some(eng) = self.engine.as_mut() {
             eng.all_notes_off();
             eng.arp.reset();
+            eng.set_midi_controllers(self.pitch_bend_st, 0.0, 0.0);
         }
         self.trig_was_down = false;
     }
@@ -392,16 +405,6 @@ impl Plugin for If20Test {
         self.sync_cables();
 
         let trig_now = self.ui.trig_button.load(Ordering::Relaxed);
-        let cf = self.snapshot_controls(frames as u32, trig_now);
-
-        // Request off-audio-thread EG2 Hold rebuild if `eg2_hold` changed
-        let hold_val = self.tapers.eval_norm(self.tapers.eg2_hold, f64::from(cf.eg2_hold));
-        if (hold_val - self.pending_hold).abs() > 1e-4 {
-            self.pending_hold = hold_val;
-            let zero_offs = [0.0f32; lfo::LfoModTarget::COUNT];
-            let p = cf.to_panel(&self.tapers, &zero_offs);
-            let _ = self.worker.tx.send(WorkerReq::RebuildHold { panel: Box::new(p) });
-        }
 
         // Collect all MIDI events for this block without allocating
         self.arp_in_buf.clear();
@@ -468,36 +471,57 @@ impl Plugin for If20Test {
                 }
                 NoteEvent::MidiPitchBend { value, .. } => {
                     self.pitch_bend_st = (f64::from(value) - 0.5) * 4.0;
-                    if let Some(eng) = self.engine.as_mut() {
-                        eng.set_midi_controllers(self.pitch_bend_st, self.mod_wheel);
+                }
+                NoteEvent::MidiCC {
+                    channel,
+                    cc,
+                    value,
+                    timing,
+                } => {
+                    if let Some((idx, norm)) =
+                        self.params.midi_map.map.incoming_cc(channel, cc, value)
+                    {
+                        apply_learned(&self.params, context, idx, norm, timing);
+                    }
+
+                    let arp_event = match cc {
+                        1 => {
+                            self.expression.set_mod_wheel(value);
+                            None
+                        }
+                        64 => Some(ArpInputKind::Sustain(value >= 0.5)),
+                        123 => Some(ArpInputKind::AllNotesOff),
+                        _ => None,
+                    };
+                    if let Some(kind) = arp_event {
+                        if self.arp_in_buf.len() < self.arp_in_buf.capacity() {
+                            self.arp_in_buf.push(ArpInputEvent {
+                                offset: timing.min(frames.saturating_sub(1) as u32),
+                                kind,
+                            });
+                        }
                     }
                 }
-                NoteEvent::MidiCC { cc: 1, value, .. } => {
-                    self.mod_wheel = f64::from(value).clamp(0.0, 1.0);
-                    if let Some(eng) = self.engine.as_mut() {
-                        eng.set_midi_controllers(self.pitch_bend_st, self.mod_wheel);
-                    }
-                }
-                NoteEvent::MidiCC { cc: 64, value, timing, .. } => {
-                    if self.arp_in_buf.len() < self.arp_in_buf.capacity() {
-                        self.arp_in_buf.push(ArpInputEvent {
-                            offset: timing.min(frames.saturating_sub(1) as u32),
-                            kind: ArpInputKind::Sustain(value >= 0.5),
-                        });
-                    }
-                }
-                NoteEvent::MidiCC { cc: 123, timing, .. }
-                    if self.arp_in_buf.len() < self.arp_in_buf.capacity() =>
-                {
-                    self.arp_in_buf.push(ArpInputEvent {
-                        offset: timing.min(frames.saturating_sub(1) as u32),
-                        kind: ArpInputKind::AllNotesOff,
-                    });
+                NoteEvent::MidiChannelPressure { pressure, .. } => {
+                    self.expression.set_aftertouch(pressure);
                 }
                 _ => {}
             }
             next_event = context.next_event();
         }
+
+        let cf = self.snapshot_controls(frames as u32, trig_now);
+
+        // Request off-audio-thread EG2 Hold rebuild if `eg2_hold` changed
+        let hold_val = self.tapers.eval_norm(self.tapers.eg2_hold, f64::from(cf.eg2_hold));
+        if (hold_val - self.pending_hold).abs() > 1e-4 {
+            self.pending_hold = hold_val;
+            let zero_offs = [0.0f32; lfo::LfoModTarget::COUNT];
+            let p = cf.to_panel(&self.tapers, &zero_offs);
+            let _ = self.worker.tx.send(WorkerReq::RebuildHold { panel: Box::new(p) });
+        }
+
+        self.expression.advance(frames);
 
         // Gather optional sidechain ESP external audio input
         let n = frames.min(self.out_l.len());
@@ -534,6 +558,11 @@ impl Plugin for If20Test {
         let mut block_peak = 0.0_f32;
         if let Some(eng) = self.engine.as_mut() {
             eng.arp.sync_records(&self.params.arp_records);
+            eng.set_midi_controllers(
+                self.pitch_bend_st,
+                self.expression.mod_wheel_smoothed(),
+                self.expression.aftertouch_smoothed(),
+            );
             let tel = eng.process_block(
                 &cf,
                 &arp_params,

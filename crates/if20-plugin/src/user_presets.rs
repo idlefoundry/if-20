@@ -236,7 +236,8 @@ pub struct SavedOutputState {
     pub drive: f32,
     pub auto_gain: bool,
     pub level: f32,
-    /// High-quality mode (Round 2). Stored when known; not applied by this version.
+    /// High-quality mode (`quality_hi`: `false` = LO, `true` = HI). Captured from the plug-in;
+    /// applied only when present.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub quality_hi: Option<bool>,
 }
@@ -504,7 +505,7 @@ pub fn capture_user_preset(params: &Ms20Params, name: impl Into<String>) -> User
             drive: params.drive.unmodulated_plain_value(),
             auto_gain: params.auto_gain.unmodulated_plain_value(),
             level: params.level.unmodulated_plain_value(),
-            quality_hi: None,
+            quality_hi: Some(params.quality_hi.value()),
         },
     }
 }
@@ -521,6 +522,9 @@ pub fn apply_user_preset_with(preset: &UserPreset, params: &Ms20Params, sink: &m
         |id| preset.switches.get(id).copied(),
     );
     write_output(params, sink, &preset.output.to_output_preset());
+    if let Some(q) = preset.output.quality_hi {
+        sink.set_normalized(params, "quality_hi", if q { 1.0 } else { 0.0 });
+    }
     write_cables(params, sanitized_cables(&preset.cables));
     let slots = std::array::from_fn(|k| Some(preset.lfo_slots[k].to_settings()));
     write_lfo_slots(params, sink, &slots);
@@ -876,7 +880,7 @@ mod tests {
                 drive: n("drive") * 24.0,
                 auto_gain: flag(n("auto_gain")),
                 level: n("level") * 42.0 - 30.0,
-                quality_hi: base.output.quality_hi,
+                quality_hi: rec.normalized.get("quality_hi").map(|&v| flag(v)),
             },
             ..base.clone()
         }
@@ -1188,6 +1192,7 @@ mod tests {
         let params = Ms20Params::default();
         let rec = apply_user_preset_direct(&p, &params);
         assert_eq!(rec.normalized["lp_cut"], 0.25);
+        assert_eq!(rec.normalized["quality_hi"], 1.0, "a named quality is applied");
         assert!(!rec.normalized.contains_key("bogus"));
         assert_eq!(
             rec.normalized["volume"],
@@ -1195,6 +1200,14 @@ mod tests {
         );
         assert_eq!(rec.arp["arp_on"], 0.0);
         assert_eq!(params.arp_records.snapshot(), default_arp_records());
+
+        let mut legacy = p;
+        legacy.output.quality_hi = None;
+        let rec = apply_user_preset_direct(&legacy, &params);
+        assert!(!rec.normalized.contains_key("quality_hi"));
+        legacy.output.quality_hi = Some(false);
+        let rec = apply_user_preset_direct(&legacy, &params);
+        assert_eq!(rec.normalized["quality_hi"], 0.0);
 
         // Listing skips what is not a readable preset.
         fs::write(tmp.0.join("notes.txt"), "x").unwrap();
@@ -1319,9 +1332,9 @@ mod tests {
         assert_eq!(v["knobs"]["lp_cut"].as_f64().unwrap() as f32, 6.8);
         assert_eq!(v["lfo_slots"].as_array().unwrap().len(), LFOS);
         assert_eq!(v["lfo_slots"][0]["wave"], "Triangle");
-        assert!(
-            v["output"].get("quality_hi").is_none(),
-            "unknown quality is not written"
+        assert_eq!(
+            v["output"]["quality_hi"], false,
+            "the captured quality (LO by default) is written"
         );
         assert_eq!(v["arp"]["records"]["pitch_preset"], "rise");
         let back: UserPreset = serde_json::from_str(&text).unwrap();

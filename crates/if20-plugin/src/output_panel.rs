@@ -334,19 +334,97 @@ pub fn eval_output_readouts(
         .collect()
 }
 
+/// Steel-rail `LO | HI` quality toggle and `SAVE` button rects (face space), placed in the open
+/// gap between `CLEAR CABLES` and the `PANEL` tab, on the same vertical band as `clear_btn`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RailRects {
+    pub quality_lo: [f32; 4],
+    pub quality_hi: [f32; 4],
+    pub save: [f32; 4],
+}
+
+impl RailRects {
+    /// The rail controls for `bar` (already shifted into stacked face space).
+    pub fn new(bar: &BarRects) -> Self {
+        let (y0, y1) = (bar.clear_btn[1], bar.clear_btn[3]);
+        let gap_x0 = bar.clear_btn[2];
+        let gap_x1 = bar.tab_panel[0];
+        // Nominal 4K layout: toggle 2344..2528 (LO | HI halves), SAVE 2542..2670; clamped so the
+        // controls always stay inside the gap even if the rail art moves.
+        let tog_x0 = (gap_x0 + 24.0).min(gap_x1);
+        let tog_x1 = (tog_x0 + 184.0).min(gap_x1);
+        let mid = (tog_x0 + tog_x1) * 0.5;
+        let save_x0 = (tog_x1 + 14.0).min(gap_x1);
+        let save_x1 = (save_x0 + 128.0).min(gap_x1 - 20.0).max(save_x0);
+        Self {
+            quality_lo: [tog_x0, y0, mid, y1],
+            quality_hi: [mid, y0, tog_x1, y1],
+            save: [save_x0, y0, save_x1, y1],
+        }
+    }
+
+    /// Which rail control `(fx, fy)` is on.
+    pub fn hit(&self, fx: f32, fy: f32) -> Option<HitTarget> {
+        let in_rect = |r: [f32; 4]| fx >= r[0] && fx <= r[2] && fy >= r[1] && fy <= r[3];
+        if in_rect(self.quality_lo) {
+            Some(HitTarget::QualityLo)
+        } else if in_rect(self.quality_hi) {
+            Some(HitTarget::QualityHi)
+        } else if in_rect(self.save) {
+            Some(HitTarget::PresetSave)
+        } else {
+            None
+        }
+    }
+}
+
+/// Everything the preset & tab rail shows this frame.
+#[derive(Clone, Copy, Debug)]
+pub struct BarView<'a> {
+    pub preset_idx: usize,
+    /// Name of the loaded user preset (shown as `USR <name>` instead of the factory slot).
+    pub user_preset: Option<&'a str>,
+    pub modified: bool,
+    pub menu_open: bool,
+    pub hover: Option<HitTarget>,
+    pub cable_count: usize,
+    pub drawer: ActiveDrawer,
+    pub rev2_active: bool,
+    pub quality_hi: bool,
+    /// Inline Save-As name being typed (VFD glows amber).
+    pub save_prompt: Option<&'a str>,
+    /// MIDI Learn armed: `(control label, its current CC if bound)` (VFD glows cyan).
+    pub midi_learn: Option<(&'a str, Option<u8>)>,
+    /// Short-lived status line (e.g. `SAVED: <name>`).
+    pub message: Option<&'a str>,
+}
+
+impl Default for BarView<'_> {
+    fn default() -> Self {
+        Self {
+            preset_idx: 0,
+            user_preset: None,
+            modified: false,
+            menu_open: false,
+            hover: None,
+            cable_count: 0,
+            drawer: ActiveDrawer::Output,
+            rev2_active: false,
+            quality_hi: false,
+            save_prompt: None,
+            midi_learn: None,
+            message: None,
+        }
+    }
+}
+
+/// Maximum characters typed into the inline Save-As prompt.
+pub const SAVE_NAME_MAX: usize = 40;
+
 /// Draws the 3D Preset & Tab steel bar interactive labels, hover states, and active tab indicator.
-pub fn draw_bottom_bar(
-    pixmap: &mut Pixmap,
-    bar: &BarRects,
-    preset_idx: usize,
-    modified: bool,
-    menu_open: bool,
-    hover: Option<HitTarget>,
-    cable_count: usize,
-    drawer: ActiveDrawer,
-    rev2_active: bool,
-    sk: f32,
-) {
+pub fn draw_bottom_bar(pixmap: &mut Pixmap, bar: &BarRects, v: &BarView<'_>, sk: f32) {
+    let hover = v.hover;
+    let drawer = v.drawer;
     let draw_well_hover = |pix: &mut Pixmap, r: [f32; 4], active: bool, hovered: bool| {
         let (x, y, w, h) = (r[0], r[1], r[2] - r[0], r[3] - r[1]);
         if active {
@@ -394,42 +472,29 @@ pub fn draw_bottom_bar(
 
     draw_well_hover(pixmap, bar.prev, false, hover == Some(HitTarget::PresetPrev));
     draw_well_hover(pixmap, bar.next, false, hover == Some(HitTarget::PresetNext));
-    draw_well_hover(
-        pixmap,
-        bar.preset_box,
-        menu_open,
-        hover == Some(HitTarget::PresetToggle),
-    );
+    let vfd_special = v.save_prompt.is_some() || v.midi_learn.is_some();
+    if !vfd_special {
+        draw_well_hover(
+            pixmap,
+            bar.preset_box,
+            v.menu_open,
+            hover == Some(HitTarget::PresetToggle),
+        );
+    }
     draw_well_hover(
         pixmap,
         bar.clear_btn,
         false,
         hover == Some(HitTarget::PresetClearCables),
     );
-    draw_well_hover(
-        pixmap,
-        bar.tab_panel,
-        drawer == ActiveDrawer::Panel,
-        hover == Some(HitTarget::TabPanel),
-    );
-    draw_well_hover(
-        pixmap,
-        bar.tab_output,
-        drawer == ActiveDrawer::Output,
-        hover == Some(HitTarget::TabOutput),
-    );
-    draw_well_hover(
-        pixmap,
-        bar.tab_lfo,
-        drawer == ActiveDrawer::Lfo,
-        hover == Some(HitTarget::TabLfo),
-    );
-    draw_well_hover(
-        pixmap,
-        bar.tab_arp,
-        drawer == ActiveDrawer::Arp,
-        hover == Some(HitTarget::TabArp),
-    );
+    for (rect, kind, target) in [
+        (bar.tab_panel, ActiveDrawer::Panel, HitTarget::TabPanel),
+        (bar.tab_output, ActiveDrawer::Output, HitTarget::TabOutput),
+        (bar.tab_lfo, ActiveDrawer::Lfo, HitTarget::TabLfo),
+        (bar.tab_arp, ActiveDrawer::Arp, HitTarget::TabArp),
+    ] {
+        draw_well_hover(pixmap, rect, drawer == kind, hover == Some(target));
+    }
 
     let arrow_col = Color::from_rgba8(224, 220, 208, 235);
     let arrow_hi = Color::from_rgba8(255, 198, 96, 255);
@@ -462,45 +527,125 @@ pub fn draw_bottom_bar(
         2.3 * sk,
     );
 
-    // Preset VFD readout
-    let presets = crate::presets::FACTORY_PRESETS;
-    let idx = preset_idx.min(presets.len().saturating_sub(1));
-    let rev_tag = if rev2_active { "REV 2" } else { "REV 1" };
-    let label = format!(
-        "{:02}  {}{}   [{}]",
-        idx + 1,
-        presets[idx].name,
-        if modified { "*" } else { "" },
-        rev_tag
-    );
-    let p_cx = (bar.preset_box[0] + bar.preset_box[2]) * 0.5 - 12.0 * sk;
+    // Preset VFD readout (normal / inline Save-As / MIDI Learn / status message)
     let p_cy = (bar.preset_box[1] + bar.preset_box[3]) * 0.5;
-    draw_text_5x7_centered(
-        pixmap,
-        &label,
-        p_cx,
-        p_cy,
-        2.5 * sk,
-        Color::from_rgba8(255, 186, 82, 250),
-    );
-    // Upward/downward caret on right side of VFD
-    draw_chevron(
-        pixmap,
-        bar.preset_box[2] - 24.0 * sk,
-        p_cy,
-        6.5 * sk,
-        0,
-        if menu_open {
-            arrow_hi
+    let pb = bar.preset_box;
+    let (bx, by, bw, bh) = (pb[0] + 3.0, pb[1] + 3.0, pb[2] - pb[0] - 6.0, pb[3] - pb[1] - 6.0);
+    if let Some(name) = v.save_prompt {
+        // Amber backlit glass: the whole VFD becomes a text field
+        fill_rrect(pixmap, bx, by, bw, bh, 4.0 * sk, Color::from_rgba8(58, 36, 10, 225));
+        stroke_rrect(
+            pixmap,
+            bx - 1.5 * sk,
+            by - 1.5 * sk,
+            bw + 3.0 * sk,
+            bh + 3.0 * sk,
+            5.0 * sk,
+            3.2 * sk,
+            Color::from_rgba8(255, 170, 60, 70),
+        );
+        stroke_rrect(
+            pixmap,
+            bx,
+            by,
+            bw,
+            bh,
+            4.0 * sk,
+            1.8 * sk,
+            Color::from_rgba8(255, 186, 82, 240),
+        );
+        let label = format!("SAVE: {name}_   [ENTER / ESC]");
+        draw_text_5x7_centered(
+            pixmap,
+            &label,
+            (pb[0] + pb[2]) * 0.5,
+            p_cy,
+            2.35 * sk,
+            Color::from_rgba8(255, 214, 140, 255),
+        );
+    } else if let Some((label, cc)) = v.midi_learn {
+        // Cyan learn badge over the VFD
+        fill_rrect(pixmap, bx, by, bw, bh, 4.0 * sk, Color::from_rgba8(6, 34, 42, 232));
+        stroke_rrect(
+            pixmap,
+            bx - 1.5 * sk,
+            by - 1.5 * sk,
+            bw + 3.0 * sk,
+            bh + 3.0 * sk,
+            5.0 * sk,
+            3.2 * sk,
+            Color::from_rgba8(70, 220, 255, 70),
+        );
+        stroke_rrect(
+            pixmap,
+            bx,
+            by,
+            bw,
+            bh,
+            4.0 * sk,
+            1.8 * sk,
+            Color::from_rgba8(96, 226, 255, 240),
+        );
+        let bound = cc.map(|c| format!(" [CC{c}]")).unwrap_or_default();
+        let text = format!("MIDI LEARN: {label}{bound}  - MOVE CC  (ESC CANCEL, DEL CLEAR)");
+        draw_text_5x7_centered(
+            pixmap,
+            &text,
+            (pb[0] + pb[2]) * 0.5,
+            p_cy,
+            2.05 * sk,
+            Color::from_rgba8(176, 242, 255, 255),
+        );
+    } else {
+        let rev_tag = if v.rev2_active { "REV 2" } else { "REV 1" };
+        let label = if let Some(msg) = v.message {
+            msg.to_string()
+        } else if let Some(user) = v.user_preset {
+            format!(
+                "USR  {}{}   [{}]",
+                user,
+                if v.modified { "*" } else { "" },
+                rev_tag
+            )
         } else {
-            Color::from_rgba8(185, 178, 162, 210)
-        },
-        2.0 * sk,
-    );
+            let presets = crate::presets::FACTORY_PRESETS;
+            let idx = v.preset_idx.min(presets.len().saturating_sub(1));
+            format!(
+                "{:02}  {}{}   [{}]",
+                idx + 1,
+                presets[idx].name,
+                if v.modified { "*" } else { "" },
+                rev_tag
+            )
+        };
+        let p_cx = (pb[0] + pb[2]) * 0.5 - 12.0 * sk;
+        draw_text_5x7_centered(
+            pixmap,
+            &label,
+            p_cx,
+            p_cy,
+            2.5 * sk,
+            Color::from_rgba8(255, 186, 82, 250),
+        );
+        // Upward/downward caret on right side of VFD
+        draw_chevron(
+            pixmap,
+            pb[2] - 24.0 * sk,
+            p_cy,
+            6.5 * sk,
+            0,
+            if v.menu_open {
+                arrow_hi
+            } else {
+                Color::from_rgba8(185, 178, 162, 210)
+            },
+            2.0 * sk,
+        );
+    }
 
     // CLEAR CABLES button
-    let clear_lbl = if cable_count > 0 {
-        format!("CLEAR ({cable_count})")
+    let clear_lbl = if v.cable_count > 0 {
+        format!("CLEAR ({})", v.cable_count)
     } else {
         "CLEAR CABLES".to_string()
     };
@@ -512,11 +657,21 @@ pub fn draw_bottom_bar(
         2.1 * sk,
         if hover == Some(HitTarget::PresetClearCables) {
             Color::from_rgba8(255, 178, 138, 255)
-        } else if cable_count > 0 {
+        } else if v.cable_count > 0 {
             Color::from_rgba8(240, 216, 176, 240)
         } else {
             Color::from_rgba8(196, 192, 182, 210)
         },
+    );
+
+    // LO | HI quality toggle + SAVE button
+    draw_rail_controls(
+        pixmap,
+        &RailRects::new(bar),
+        v.quality_hi,
+        v.save_prompt.is_some(),
+        hover,
+        sk,
     );
 
     // PANEL, OUTPUT, LFO & ARP tabs
@@ -559,31 +714,326 @@ pub fn draw_bottom_bar(
     }
 }
 
-/// Computes the face-space bounds `[x0, y0, x1, y1]` of the upward-opening preset dropdown menu.
-pub fn preset_menu_bounds(bar: &BarRects, sk: f32) -> [f32; 4] {
-    let rows = crate::presets::FACTORY_PRESETS.len();
-    let row_h = 36.0 * sk;
-    let pad = 8.0 * sk;
-    let h = pad * 2.0 + rows as f32 * row_h;
-    let x0 = bar.preset_box[0];
-    let x1 = (bar.preset_box[0] + 540.0 * sk).min(bar.preset_box[2]);
-    let y1 = bar.preset_box[1] - 6.0 * sk;
-    let y0 = (y1 - h).max(16.0);
-    [x0, y0, x1, y1]
-}
-
-/// Draws the upward-opening preset dropdown menu cleanly above the preset bar.
-pub fn draw_preset_menu_upward(
+/// Draws the `LO | HI` segmented quality toggle (amber backlit active half, smoked glass
+/// inactive half) and the `SAVE` button.
+pub fn draw_rail_controls(
     pixmap: &mut Pixmap,
-    m: [f32; 4],
-    active_idx: usize,
+    rail: &RailRects,
+    quality_hi: bool,
+    save_active: bool,
     hover: Option<HitTarget>,
     sk: f32,
 ) {
+    let inset = 5.0 * sk;
+    let r = 3.5 * sk;
+    let tog = [
+        rail.quality_lo[0],
+        rail.quality_lo[1],
+        rail.quality_hi[2],
+        rail.quality_hi[3],
+    ];
+    // Recessed bezel around the whole toggle
+    fill_rrect(
+        pixmap,
+        tog[0] + inset - 1.5 * sk,
+        tog[1] + inset - 1.5 * sk,
+        tog[2] - tog[0] - 2.0 * inset + 3.0 * sk,
+        tog[3] - tog[1] - 2.0 * inset + 3.0 * sk,
+        r + 1.0 * sk,
+        Color::from_rgba8(8, 8, 10, 220),
+    );
+    for (rect, active, target, label) in [
+        (rail.quality_lo, !quality_hi, HitTarget::QualityLo, "LO"),
+        (rail.quality_hi, quality_hi, HitTarget::QualityHi, "HI"),
+    ] {
+        let (x, y) = (rect[0] + inset, rect[1] + inset);
+        let (w, h) = (rect[2] - rect[0] - 2.0 * inset, rect[3] - rect[1] - 2.0 * inset);
+        let hovered = hover == Some(target);
+        if active {
+            // Amber backlit lens: warm halo, lit body, hot top highlight
+            fill_rrect(pixmap, x, y, w, h, r, Color::from_rgba8(236, 142, 36, 245));
+            fill_rrect(
+                pixmap,
+                x + 2.0 * sk,
+                y + 1.5 * sk,
+                w - 4.0 * sk,
+                h * 0.42,
+                r * 0.8,
+                Color::from_rgba8(255, 214, 140, 120),
+            );
+            stroke_rrect(
+                pixmap,
+                x,
+                y,
+                w,
+                h,
+                r,
+                1.2 * sk,
+                if hovered {
+                    Color::from_rgba8(255, 240, 200, 255)
+                } else {
+                    Color::from_rgba8(255, 196, 102, 235)
+                },
+            );
+        } else {
+            // Smoked dark glass
+            fill_rrect(
+                pixmap,
+                x,
+                y,
+                w,
+                h,
+                r,
+                if hovered {
+                    Color::from_rgba8(46, 40, 34, 240)
+                } else {
+                    Color::from_rgba8(26, 24, 22, 238)
+                },
+            );
+            stroke_rrect(
+                pixmap,
+                x,
+                y,
+                w,
+                h,
+                r,
+                1.0 * sk,
+                if hovered {
+                    Color::from_rgba8(200, 160, 110, 220)
+                } else {
+                    Color::from_rgba8(84, 76, 66, 200)
+                },
+            );
+        }
+        draw_text_5x7_centered(
+            pixmap,
+            label,
+            (rect[0] + rect[2]) * 0.5,
+            (rect[1] + rect[3]) * 0.5,
+            2.2 * sk,
+            if active {
+                Color::from_rgba8(30, 14, 4, 250)
+            } else if hovered {
+                Color::from_rgba8(255, 206, 138, 245)
+            } else {
+                Color::from_rgba8(150, 112, 74, 220)
+            },
+        );
+    }
+
+    // SAVE button
+    let s = rail.save;
+    let (x, y) = (s[0] + inset, s[1] + inset);
+    let (w, h) = (s[2] - s[0] - 2.0 * inset, s[3] - s[1] - 2.0 * inset);
+    let hovered = hover == Some(HitTarget::PresetSave);
+    let (fill, edge, ink) = if save_active {
+        (
+            Color::from_rgba8(236, 142, 36, 245),
+            Color::from_rgba8(255, 214, 140, 255),
+            Color::from_rgba8(30, 14, 4, 250),
+        )
+    } else if hovered {
+        (
+            Color::from_rgba8(52, 46, 38, 240),
+            Color::from_rgba8(232, 182, 112, 235),
+            Color::from_rgba8(255, 214, 150, 255),
+        )
+    } else {
+        (
+            Color::from_rgba8(28, 26, 24, 235),
+            Color::from_rgba8(110, 100, 88, 210),
+            Color::from_rgba8(214, 198, 172, 230),
+        )
+    };
+    fill_rrect(
+        pixmap,
+        x - 1.5 * sk,
+        y - 1.5 * sk,
+        w + 3.0 * sk,
+        h + 3.0 * sk,
+        r + 1.0 * sk,
+        Color::from_rgba8(8, 8, 10, 220),
+    );
+    fill_rrect(pixmap, x, y, w, h, r, fill);
+    stroke_rrect(pixmap, x, y, w, h, r, 1.2 * sk, edge);
+    draw_text_5x7_centered(
+        pixmap,
+        "SAVE",
+        (s[0] + s[2]) * 0.5,
+        (s[1] + s[3]) * 0.5,
+        2.2 * sk,
+        ink,
+    );
+}
+
+/// The one geometry of the upward-opening preset menu, shared by drawing, dirty tracking and
+/// hit-testing so the rows can never drift apart.
+///
+/// Three columns above the preset VFD (same width as `preset_box`): factory presets in two
+/// columns (`rows` each, column-major), then a USER PRESETS column with `rows - 1` visible
+/// (scrollable) slots and a `+ SAVE CURRENT...` footer in its last row.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PresetMenuLayout {
+    pub bounds: [f32; 4],
+    pub pad: f32,
+    pub header_h: f32,
+    pub row_h: f32,
+    pub gutter: f32,
+    /// Rows per column.
+    pub rows: usize,
+    pub n_factory: usize,
+    /// `[x0, x1]` of factory column A, factory column B and the user column.
+    pub cols: [[f32; 2]; 3],
+    pub sk: f32,
+}
+
+impl PresetMenuLayout {
+    pub fn new(bar: &BarRects, sk: f32) -> Self {
+        let n_factory = crate::presets::FACTORY_PRESETS.len();
+        let rows = n_factory.div_ceil(2).max(2);
+        let pad = 8.0 * sk;
+        let header_h = 30.0 * sk;
+        let row_h = 34.0 * sk;
+        let gutter = 8.0 * sk;
+        let h = pad * 2.0 + header_h + rows as f32 * row_h;
+        let x0 = bar.preset_box[0];
+        let x1 = bar.preset_box[2];
+        let y1 = bar.preset_box[1] - 6.0 * sk;
+        let y0 = (y1 - h).max(16.0);
+        let inner = (x1 - x0) - pad * 2.0 - gutter * 2.0;
+        let fw = inner * 0.37;
+        let uw = inner - fw * 2.0;
+        let a0 = x0 + pad;
+        let b0 = a0 + fw + gutter;
+        let u0 = b0 + fw + gutter;
+        Self {
+            bounds: [x0, y0, x1, y1],
+            pad,
+            header_h,
+            row_h,
+            gutter,
+            rows,
+            n_factory,
+            cols: [[a0, a0 + fw], [b0, b0 + fw], [u0, u0 + uw]],
+            sk,
+        }
+    }
+
+    /// Top of the first row.
+    #[inline]
+    pub fn rows_y0(&self) -> f32 {
+        self.bounds[1] + self.pad + self.header_h
+    }
+
+    fn cell(&self, col: usize, row: usize) -> [f32; 4] {
+        // Both edges from the row index, so adjacent rows share an exact boundary.
+        let y0 = self.rows_y0() + row as f32 * self.row_h;
+        let y1 = self.rows_y0() + (row + 1) as f32 * self.row_h;
+        [self.cols[col][0], y0, self.cols[col][1], y1]
+    }
+
+    /// Row rect of factory preset `i` (column-major: `0..rows` in A, then B).
+    pub fn factory_rect(&self, i: usize) -> [f32; 4] {
+        self.cell((i / self.rows).min(1), i % self.rows)
+    }
+
+    /// Visible user-preset slots (the last user row is the save footer).
+    #[inline]
+    pub fn user_slots(&self) -> usize {
+        self.rows - 1
+    }
+
+    /// Largest valid scroll offset for `n_user` presets.
+    pub fn max_user_scroll(&self, n_user: usize) -> usize {
+        n_user.saturating_sub(self.user_slots())
+    }
+
+    /// Row rect of visible user slot `slot`.
+    pub fn user_rect(&self, slot: usize) -> [f32; 4] {
+        self.cell(2, slot)
+    }
+
+    /// The `×` delete button inside visible user slot `slot`.
+    pub fn user_delete_rect(&self, slot: usize) -> [f32; 4] {
+        let r = self.user_rect(slot);
+        let s = self.row_h - 8.0 * self.sk;
+        let cy = (r[1] + r[3]) * 0.5;
+        [r[2] - 6.0 * self.sk - s, cy - s * 0.5, r[2] - 6.0 * self.sk, cy + s * 0.5]
+    }
+
+    /// The `+ SAVE CURRENT...` footer row.
+    pub fn save_footer_rect(&self) -> [f32; 4] {
+        self.cell(2, self.rows - 1)
+    }
+
+    /// The whole user column (for wheel scrolling).
+    pub fn user_column_rect(&self) -> [f32; 4] {
+        [
+            self.cols[2][0],
+            self.bounds[1],
+            self.cols[2][1],
+            self.bounds[3],
+        ]
+    }
+
+    /// What `(fx, fy)` is on inside the open menu (`None` outside its bounds; the menu
+    /// background is [`HitTarget::PresetToggle`]).
+    pub fn hit(&self, fx: f32, fy: f32, n_user: usize, scroll: usize) -> Option<HitTarget> {
+        let in_rect = |r: [f32; 4]| fx >= r[0] && fx < r[2] && fy >= r[1] && fy < r[3];
+        let b = self.bounds;
+        if !(fx >= b[0] && fx <= b[2] && fy >= b[1] && fy <= b[3]) {
+            return None;
+        }
+        for i in 0..self.n_factory {
+            if in_rect(self.factory_rect(i)) {
+                return Some(HitTarget::PresetItem(i));
+            }
+        }
+        let scroll = scroll.min(self.max_user_scroll(n_user));
+        for slot in 0..self.user_slots() {
+            let idx = scroll + slot;
+            if idx >= n_user {
+                break;
+            }
+            if in_rect(self.user_delete_rect(slot)) {
+                return Some(HitTarget::UserPresetDelete(idx));
+            }
+            if in_rect(self.user_rect(slot)) {
+                return Some(HitTarget::UserPresetItem(idx));
+            }
+        }
+        if in_rect(self.save_footer_rect()) {
+            return Some(HitTarget::PresetSave);
+        }
+        Some(HitTarget::PresetToggle)
+    }
+}
+
+/// Computes the face-space bounds `[x0, y0, x1, y1]` of the upward-opening preset dropdown menu.
+pub fn preset_menu_bounds(bar: &BarRects, sk: f32) -> [f32; 4] {
+    PresetMenuLayout::new(bar, sk).bounds
+}
+
+/// What the open preset menu shows.
+#[derive(Clone, Copy, Debug)]
+pub struct PresetMenuView<'a> {
+    /// Highlighted factory preset (`None` while a user preset is loaded).
+    pub active_factory: Option<usize>,
+    /// Path of the loaded user preset.
+    pub active_user: Option<&'a std::path::Path>,
+    pub user_presets: &'a [crate::user_presets::UserPresetSummary],
+    pub user_scroll: usize,
+    pub hover: Option<HitTarget>,
+}
+
+/// Draws the upward-opening two-column factory + user preset menu above the preset bar.
+pub fn draw_preset_menu_upward(pixmap: &mut Pixmap, lay: &PresetMenuLayout, v: &PresetMenuView<'_>) {
+    let sk = lay.sk;
+    let m = lay.bounds;
     let (x, y, w, h) = (m[0], m[1], m[2] - m[0], m[3] - m[1]);
     let r = 6.0 * sk;
-    let pad = 8.0 * sk;
-    let row_h = 36.0 * sk;
+    let row_h = lay.row_h;
+    let hover = v.hover;
 
     // Deep studio drop shadow + dark anodized glass menu panel
     fill_rrect(
@@ -607,71 +1057,255 @@ pub fn draw_preset_menu_upward(
         Color::from_rgba8(226, 174, 82, 205),
     );
 
-    let presets = crate::presets::FACTORY_PRESETS;
-    let cell = 2.05 * sk;
-    for (i, preset) in presets.iter().enumerate() {
-        let ry = y + pad + i as f32 * row_h;
-        let is_active = i == active_idx;
-        let is_hover = hover == Some(HitTarget::PresetItem(i));
-        if is_hover {
+    // Column headers + hairline dividers
+    let head_cell = 1.9 * sk;
+    let head_cy = y + lay.pad + lay.header_h * 0.5;
+    let head_col = Color::from_rgba8(176, 150, 108, 230);
+    let n_user = v.user_presets.len();
+    let scroll = v.user_scroll.min(lay.max_user_scroll(n_user));
+    let user_head = if n_user > lay.user_slots() {
+        format!(
+            "USER PRESETS  {}-{}/{}",
+            scroll + 1,
+            (scroll + lay.user_slots()).min(n_user),
+            n_user
+        )
+    } else {
+        "USER PRESETS".to_string()
+    };
+    for (col, text) in [
+        (0, "FACTORY".to_string()),
+        (1, "FACTORY".to_string()),
+        (2, user_head),
+    ] {
+        crate::panel::draw_text_5x7(
+            pixmap,
+            &text,
+            lay.cols[col][0] + 12.0 * sk,
+            head_cy - 3.5 * head_cell,
+            head_cell,
+            lay.cols[col][1] - lay.cols[col][0] - 16.0 * sk,
+            head_col,
+        );
+    }
+    let mut rule = Paint::default();
+    rule.set_color(Color::from_rgba8(96, 80, 56, 170));
+    if let Some(rr) = tiny_skia::Rect::from_xywh(
+        x + lay.pad,
+        lay.rows_y0() - 2.0 * sk,
+        w - lay.pad * 2.0,
+        1.0 * sk,
+    ) {
+        pixmap.fill_rect(rr, &rule, Transform::identity(), None);
+    }
+    for c in 1..3 {
+        let dx = lay.cols[c][0] - lay.gutter * 0.5;
+        if let Some(rr) = tiny_skia::Rect::from_xywh(
+            dx,
+            y + lay.pad + 4.0 * sk,
+            1.0 * sk,
+            h - lay.pad * 2.0 - 8.0 * sk,
+        ) {
+            pixmap.fill_rect(rr, &rule, Transform::identity(), None);
+        }
+    }
+
+    let row_bg = |pix: &mut Pixmap, rr: [f32; 4], hovered: bool, active: bool| {
+        if hovered || active {
             fill_rrect(
-                pixmap,
-                x + pad,
-                ry + 2.0 * sk,
-                w - pad * 2.0,
+                pix,
+                rr[0],
+                rr[1] + 2.0 * sk,
+                rr[2] - rr[0],
                 row_h - 4.0 * sk,
                 3.5 * sk,
-                Color::from_rgba8(56, 46, 30, 235),
-            );
-        } else if is_active {
-            fill_rrect(
-                pixmap,
-                x + pad,
-                ry + 2.0 * sk,
-                w - pad * 2.0,
-                row_h - 4.0 * sk,
-                3.5 * sk,
-                Color::from_rgba8(32, 30, 26, 225),
+                if hovered {
+                    Color::from_rgba8(56, 46, 30, 235)
+                } else {
+                    Color::from_rgba8(32, 30, 26, 225)
+                },
             );
         }
+    };
+    let active_dot = |pix: &mut Pixmap, cx: f32, cy: f32| {
+        let mut dot_paint = Paint::default();
+        dot_paint.anti_alias = true;
+        dot_paint.set_color(Color::from_rgba8(255, 182, 68, 255));
+        if let Some(circle) = PathBuilder::from_circle(cx, cy, 4.2 * sk) {
+            pix.fill_path(
+                &circle,
+                &dot_paint,
+                tiny_skia::FillRule::Winding,
+                Transform::identity(),
+                None,
+            );
+        }
+    };
+    let text_col = |hovered: bool, active: bool| {
+        if hovered {
+            Color::from_rgba8(255, 236, 182, 255)
+        } else if active {
+            Color::from_rgba8(255, 188, 84, 255)
+        } else {
+            Color::from_rgba8(222, 218, 206, 235)
+        }
+    };
 
-        // Amber indicator dot for active preset
+    // Factory presets (two columns)
+    let cell = 1.95 * sk;
+    let tag_cell = 1.55 * sk;
+    for (i, preset) in crate::presets::FACTORY_PRESETS.iter().enumerate() {
+        let rr = lay.factory_rect(i);
+        let cy = (rr[1] + rr[3]) * 0.5;
+        let is_active = v.active_factory == Some(i);
+        let is_hover = hover == Some(HitTarget::PresetItem(i));
+        row_bg(pixmap, rr, is_hover, is_active);
         if is_active {
-            let dot_r = 4.2 * sk;
-            let mut dot_paint = Paint::default();
-            dot_paint.anti_alias = true;
-            dot_paint.set_color(Color::from_rgba8(255, 182, 68, 255));
-            if let Some(circle) =
-                PathBuilder::from_circle(x + 22.0 * sk, ry + row_h * 0.5, dot_r)
-            {
-                pixmap.fill_path(
-                    &circle,
-                    &dot_paint,
-                    tiny_skia::FillRule::Winding,
+            active_dot(pixmap, rr[0] + 12.0 * sk, cy);
+        }
+        // Category tag, right-aligned in dim amber
+        let cat = preset.category;
+        let tag_w = (cat.chars().count() as f32 - 1.0) * 6.2 * tag_cell + 5.0 * tag_cell;
+        crate::panel::draw_text_5x7(
+            pixmap,
+            cat,
+            rr[2] - 10.0 * sk - tag_w,
+            cy - 3.5 * tag_cell,
+            tag_cell,
+            tag_w + tag_cell,
+            Color::from_rgba8(150, 118, 76, 210),
+        );
+        let txt = format!("{:02}  {}", i + 1, preset.name);
+        crate::panel::draw_text_5x7(
+            pixmap,
+            &txt,
+            rr[0] + 24.0 * sk,
+            cy - 3.5 * cell,
+            cell,
+            (rr[2] - rr[0]) - 24.0 * sk - tag_w - 18.0 * sk,
+            text_col(is_hover, is_active),
+        );
+    }
+
+    // User presets column (scroll window) + save footer
+    if n_user == 0 {
+        let rr = lay.user_rect(0);
+        crate::panel::draw_text_5x7(
+            pixmap,
+            "NO USER PRESETS YET",
+            rr[0] + 24.0 * sk,
+            (rr[1] + rr[3]) * 0.5 - 3.5 * tag_cell,
+            tag_cell,
+            rr[2] - rr[0] - 30.0 * sk,
+            Color::from_rgba8(120, 110, 96, 200),
+        );
+    }
+    for slot in 0..lay.user_slots() {
+        let idx = scroll + slot;
+        let Some(up) = v.user_presets.get(idx) else {
+            break;
+        };
+        let rr = lay.user_rect(slot);
+        let cy = (rr[1] + rr[3]) * 0.5;
+        let is_active = v.active_user == Some(up.path.as_path());
+        let del_hover = hover == Some(HitTarget::UserPresetDelete(idx));
+        let is_hover = hover == Some(HitTarget::UserPresetItem(idx)) || del_hover;
+        row_bg(pixmap, rr, is_hover, is_active);
+        if is_active {
+            active_dot(pixmap, rr[0] + 12.0 * sk, cy);
+        }
+        let dr = lay.user_delete_rect(slot);
+        crate::panel::draw_text_5x7(
+            pixmap,
+            &up.name,
+            rr[0] + 24.0 * sk,
+            cy - 3.5 * cell,
+            cell,
+            dr[0] - (rr[0] + 24.0 * sk) - 6.0 * sk,
+            text_col(is_hover, is_active),
+        );
+        if is_hover {
+            // Hover `×` delete button
+            let (dw, dh) = (dr[2] - dr[0], dr[3] - dr[1]);
+            fill_rrect(
+                pixmap,
+                dr[0],
+                dr[1],
+                dw,
+                dh,
+                3.0 * sk,
+                if del_hover {
+                    Color::from_rgba8(150, 40, 30, 240)
+                } else {
+                    Color::from_rgba8(40, 30, 26, 230)
+                },
+            );
+            let mut pb = PathBuilder::new();
+            let k = dw * 0.28;
+            let (cx, ccy) = ((dr[0] + dr[2]) * 0.5, (dr[1] + dr[3]) * 0.5);
+            pb.move_to(cx - k, ccy - k);
+            pb.line_to(cx + k, ccy + k);
+            pb.move_to(cx + k, ccy - k);
+            pb.line_to(cx - k, ccy + k);
+            if let Some(path) = pb.finish() {
+                let mut paint = Paint::default();
+                paint.anti_alias = true;
+                paint.set_color(if del_hover {
+                    Color::from_rgba8(255, 230, 220, 255)
+                } else {
+                    Color::from_rgba8(220, 150, 130, 235)
+                });
+                pixmap.stroke_path(
+                    &path,
+                    &paint,
+                    &Stroke {
+                        width: 1.8 * sk,
+                        line_cap: LineCap::Round,
+                        ..Stroke::default()
+                    },
                     Transform::identity(),
                     None,
                 );
             }
         }
-
-        let txt = format!("{:02}  {}   [{}]", i + 1, preset.name, preset.category);
-        let col = if is_hover {
-            Color::from_rgba8(255, 236, 182, 255)
-        } else if is_active {
-            Color::from_rgba8(255, 188, 84, 255)
-        } else {
-            Color::from_rgba8(222, 218, 206, 235)
-        };
-        crate::panel::draw_text_5x7(
-            pixmap,
-            &txt,
-            x + 36.0 * sk,
-            ry + row_h * 0.5 - 3.5 * cell,
-            cell,
-            w - 50.0 * sk,
-            col,
-        );
     }
+    let fr = lay.save_footer_rect();
+    let f_hover = hover == Some(HitTarget::PresetSave);
+    fill_rrect(
+        pixmap,
+        fr[0],
+        fr[1] + 3.0 * sk,
+        fr[2] - fr[0],
+        row_h - 6.0 * sk,
+        3.5 * sk,
+        if f_hover {
+            Color::from_rgba8(84, 56, 22, 240)
+        } else {
+            Color::from_rgba8(34, 28, 20, 230)
+        },
+    );
+    stroke_rrect(
+        pixmap,
+        fr[0],
+        fr[1] + 3.0 * sk,
+        fr[2] - fr[0],
+        row_h - 6.0 * sk,
+        3.5 * sk,
+        1.0 * sk,
+        Color::from_rgba8(200, 150, 76, if f_hover { 240 } else { 170 }),
+    );
+    draw_text_5x7_centered(
+        pixmap,
+        "+ SAVE CURRENT...",
+        (fr[0] + fr[2]) * 0.5,
+        (fr[1] + fr[3]) * 0.5,
+        cell,
+        if f_hover {
+            Color::from_rgba8(255, 226, 168, 255)
+        } else {
+            Color::from_rgba8(232, 184, 108, 240)
+        },
+    );
 }
 
 /// Draws the 11 backlit 1970s Cycles amber push-buttons on the Output Panel.
