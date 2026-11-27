@@ -434,6 +434,9 @@ pub struct Ms20Params {
     pub auto_gain: BoolParam,
     #[id = "level"]
     pub level: FloatParam,
+    /// DSP Quality mode: `false` = `LO` (6–7x faster poly-optimized MS-20), `true` = `HI` (exact circuit solver).
+    #[id = "quality_hi"]
+    pub quality_hi: BoolParam,
 
     // Arpeggiator Panel (Ohr / Olifant arp-contour parity, 14 params)
     #[id = "arp_on"]
@@ -490,6 +493,8 @@ pub struct Ms20Params {
     pub lfo_patch: PersistedLfoPatch,
     #[persist = "arp_records"]
     pub arp_records: PersistedArpRecords,
+    #[persist = "midi_map"]
+    pub midi_map: crate::midi_learn::PersistedMidiMap,
 }
 
 fn dial(name: &str, default: f32) -> FloatParam {
@@ -654,6 +659,13 @@ impl Default for Ms20Params {
             .with_smoother(SmoothingStyle::Linear(8.0))
             .with_unit(" dB")
             .with_value_to_string(formatters::v2s_f32_rounded(1)),
+            quality_hi: BoolParam::new("Quality", false).with_value_to_string(Arc::new(|v| {
+                if v {
+                    "HI".to_string()
+                } else {
+                    "LO".to_string()
+                }
+            })),
 
             // Arpeggiator (arp-contour)
             arp_on: BoolParam::new("Arp On", arp_def.on),
@@ -688,19 +700,22 @@ impl Default for Ms20Params {
                 "Arp Gate",
                 arp_def.gate,
                 FloatRange::Linear {
-                    min: 0.05,
-                    max: 1.0,
+                    min: 10.0,
+                    max: 150.0,
                 },
             )
             .with_unit("%")
-            .with_value_to_string(formatters::v2s_f32_percentage(0)),
+            .with_value_to_string(formatters::v2s_f32_rounded(0)),
             arp_swing: FloatParam::new(
                 "Arp Swing",
                 arp_def.swing,
-                FloatRange::Linear { min: 0.0, max: 1.0 },
+                FloatRange::Linear {
+                    min: 0.0,
+                    max: 60.0,
+                },
             )
             .with_unit("%")
-            .with_value_to_string(formatters::v2s_f32_percentage(0)),
+            .with_value_to_string(formatters::v2s_f32_rounded(0)),
             arp_rests_ties: BoolParam::new("Arp Rests & Ties", arp_def.rests_ties)
                 .with_value_to_string(Arc::new(|v| {
                     if v {
@@ -727,6 +742,7 @@ impl Default for Ms20Params {
             preset_idx: Arc::new(AtomicU32::new(0)),
             lfo_patch: PersistedLfoPatch::default(),
             arp_records: PersistedArpRecords::default(),
+            midi_map: crate::midi_learn::PersistedMidiMap::default(),
         }
     }
 }
@@ -839,7 +855,7 @@ impl Ms20Params {
             volume, esp_level, esp_low, esp_high, esp_cv, esp_thr,
             sync, fm, ftype,
             poly, unison, voices, entropy, note_priority, retrigger,
-            doubled, placement, spread, inner, double, drive, auto_gain, level,
+            doubled, placement, spread, inner, double, drive, auto_gain, level, quality_hi,
             arp_on, arp_shape, arp_rate, arp_steps, arp_auto_steps, arp_octaves,
             arp_gate, arp_swing, arp_rests_ties, arp_hold,
             arp_pitch_invert, arp_pitch_reverse, arp_vel_invert, arp_vel_reverse
@@ -859,7 +875,7 @@ impl Ms20Params {
             volume, esp_level, esp_low, esp_high, esp_cv, esp_thr,
             sync, fm, ftype,
             poly, unison, voices, entropy, note_priority, retrigger,
-            doubled, placement, spread, inner, double, drive, auto_gain, level,
+            doubled, placement, spread, inner, double, drive, auto_gain, level, quality_hi,
             arp_on, arp_shape, arp_rate, arp_steps, arp_auto_steps, arp_octaves,
             arp_gate, arp_swing, arp_rests_ties, arp_hold,
             arp_pitch_invert, arp_pitch_reverse, arp_vel_invert, arp_vel_reverse
@@ -879,7 +895,7 @@ impl Ms20Params {
             volume, esp_level, esp_low, esp_high, esp_cv, esp_thr,
             sync, fm, ftype,
             poly, unison, voices, entropy, note_priority, retrigger,
-            doubled, placement, spread, inner, double, drive, auto_gain, level,
+            doubled, placement, spread, inner, double, drive, auto_gain, level, quality_hi,
             arp_on, arp_shape, arp_rate, arp_steps, arp_auto_steps, arp_octaves,
             arp_gate, arp_swing, arp_rests_ties, arp_hold,
             arp_pitch_invert, arp_pitch_reverse, arp_vel_invert, arp_vel_reverse
@@ -900,7 +916,7 @@ impl Ms20Params {
             volume, esp_level, esp_low, esp_high, esp_cv, esp_thr,
             sync, fm, ftype,
             poly, unison, voices, entropy, note_priority, retrigger,
-            doubled, placement, spread, inner, double, drive, auto_gain, level,
+            doubled, placement, spread, inner, double, drive, auto_gain, level, quality_hi,
             arp_on, arp_shape, arp_rate, arp_steps, arp_auto_steps, arp_octaves,
             arp_gate, arp_swing, arp_rests_ties, arp_hold,
             arp_pitch_invert, arp_pitch_reverse, arp_vel_invert, arp_vel_reverse
@@ -920,7 +936,7 @@ impl Ms20Params {
             volume, esp_level, esp_low, esp_high, esp_cv, esp_thr,
             sync, fm, ftype,
             poly, unison, voices, entropy, note_priority, retrigger,
-            doubled, placement, spread, inner, double, drive, auto_gain, level,
+            doubled, placement, spread, inner, double, drive, auto_gain, level, quality_hi,
             arp_on, arp_shape, arp_rate, arp_steps, arp_auto_steps, arp_octaves,
             arp_gate, arp_swing, arp_rests_ties, arp_hold,
             arp_pitch_invert, arp_pitch_reverse, arp_vel_invert, arp_vel_reverse

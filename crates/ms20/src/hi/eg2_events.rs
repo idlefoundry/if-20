@@ -1821,7 +1821,7 @@ struct Comparator {
 }
 
 /// Off-audio-thread prepared HOLD tables for [`Envelope::swap_hold`].
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct PreparedHold {
     data: Box<Data>,
     hold: f64,

@@ -6,3 +6,6 @@ pub mod adapt;
 pub mod calibration;
 pub mod hi;
 pub mod lm13600;
+pub mod lo;
+
+pub use hi::voice::{Voice, VoiceQuality};

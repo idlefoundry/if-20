@@ -8,10 +8,13 @@ pub mod character;
 pub mod editor;
 pub mod engine;
 pub mod lfo;
+pub mod midi_learn;
 pub mod output_panel;
 pub mod panel;
 pub mod params;
+pub mod pool;
 pub mod presets;
+pub mod user_presets;
 
 use arp::{ArpInputEvent, ArpInputKind, ArpTransport, ArpWatch};
 use editor::Ms20Editor;

@@ -3842,6 +3842,12 @@ impl Rev1 {
         self.fc
     }
 
+    /// Each filter's control-voltage law at the present pots (high-pass, low-pass):
+    /// `fc = k[0] + k[1] eg2_vcf + k[2] to_vcf`, V (read-only; for the LO path's cutoff law).
+    pub fn fc_coefficients(&self) -> [[f64; 3]; 2] {
+        [self.fc_hp, self.fc_lp]
+    }
+
     pub fn rate(&self) -> f64 {
         self.rate
     }

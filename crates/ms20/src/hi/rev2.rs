@@ -2969,6 +2969,18 @@ impl Rev2 {
         ]
     }
 
+    /// Each filter's cutoff-sum Thevenin source at the present pots (high-pass, low-pass): its
+    /// voltage is `v0 + k_eg eg2_vcf + k_mg to_vcf` (read-only; for the LO path's cutoff law).
+    pub fn thevenins(&self) -> [Thevenin; 2] {
+        [
+            self.hp.expo.th,
+            match &self.lp {
+                Lp::Klm307(s) => s.expo.th,
+                Lp::Early(s) => s.expo.th,
+            },
+        ]
+    }
+
     /// Each filter's converter base voltage (node 5, node 9), V.
     pub fn bases(&self) -> [f64; 2] {
         let c = &self.controls;

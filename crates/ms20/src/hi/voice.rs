@@ -9,9 +9,17 @@
 //!   (`hi::aux::ModulationVca`), Wheel (`hi::aux::Wheel`), and KLM-129 External Signal Processor
 //!   (`hi::esp::Esp`).
 //!
+//! Two rendering qualities ([`VoiceQuality`]): `Hi` (the default, the circuit models above) and
+//! `Lo` (`crate::lo`'s calibrated VCOs and filter + VCA models on the same envelopes, MG, pitch
+//! path and patchbay, several times cheaper), switched live and clicklessly by
+//! [`Voice::set_quality`].
+//!
 //! Construction (`Voice::new`, `Voice::with_options`, `Voice::enable_rev2`) prepares or fetches
-//! cached tables off the audio thread. Audio stepping (`Voice::step`, `Voice::step_with_ext`,
-//! `Voice::process_block`) and `Voice::set_panel_realtime` allocate nothing.
+//! cached tables off the audio thread; whole voices and REV 2 paths are cached process-wide under
+//! their inputs, so building the same voice again is a clone, and [`Voice::new_poly`] builds a
+//! polyphonic voice from a per-(calibration, rate) template. Audio stepping (`Voice::step`,
+//! `Voice::step_with_ext`, `Voice::process_block`), `Voice::set_panel_realtime` and
+//! `Voice::set_quality` allocate nothing.
 
 use super::{
     aux::{ModulationVca, SampleHold, Wheel},
@@ -32,12 +40,17 @@ use super::{
     vco_prep::Boundary,
 };
 use crate::calibration::Calibration;
+use crate::lo::{
+    filter::{LoFilter, Revision},
+    osc::Oscillators,
+};
 use ms20_circuit::{
     Panel,
     circuit::Filters,
     panel::{WaveformOne, WaveformTwo},
     part::Section,
 };
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// Aggregated solver and event counters across every real-time block in [`Voice`].
 #[derive(Debug, Clone, Copy, Default)]
@@ -82,6 +95,13 @@ pub fn warm_shared_tables(cal: &Calibration) -> Result<(), String> {
     Ok(())
 }
 
+/// Builds [`Voice::new_poly`]'s process-wide template for (`cal`, `rate`) now (a few hundred
+/// milliseconds the first time; nothing after), so a later `new_poly` at that rate is a clone.
+/// Safe on a background thread at plug-in load, after [`warm_shared_tables`].
+pub fn warm_voice_template(cal: &Calibration, rate: f64) -> Result<(), String> {
+    Voice::poly_template(cal, rate).map(|_| ())
+}
+
 /// Post-VCA trim applied to REV 2 (`Filters::Klm307`) `SIGNAL OUT` when
 /// [`Voice::set_rev2_level_match`] is on, so REV 2's steady-state RMS meets REV 1's (`Korg35`)
 /// on `Calibration::REFERENCE_2026_11_23`. Measured on a single sawtooth (VCO 1, 16'), MIDI 48,
@@ -104,6 +124,44 @@ const SMOOTH_TAU_S: f64 = 0.005;
 /// Schmitt trigger) returns high 8.27 ms after the gate drops (397 samples at 48 kHz) and EG2
 /// retriggers from a 404-sample gap; 9.5 ms leaves ~15% margin.
 pub const RETRIGGER_GAP_S: f64 = 0.0095;
+
+/// Rendering quality of a [`Voice`].
+///
+/// `Hi` is the circuit-accurate path held to ngspice (the default; every HI test runs on it).
+/// `Lo` keeps every HI block that is already cheap and sets the instrument's timing (S-trigger,
+/// EG1, EG2, MG, noise, mixer, the pitch path up to the converters' currents, the 37-jack
+/// patchbay, Sample & Hold, Modulation VCA, Wheel, ESP) and runs the VCO cores, waveshapers, ring
+/// and the filter + VCA network as `crate::lo`'s calibrated real-time models, several times
+/// cheaper. [`Voice::set_quality`] switches live with a clickless crossfade.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum VoiceQuality {
+    Lo,
+    #[default]
+    Hi,
+}
+
+/// Length of [`Voice::set_quality`]'s live crossfade, host samples (both paths run meanwhile).
+pub const QUALITY_XFADE: usize = 256;
+
+/// What a sample renders.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Render {
+    Hi,
+    Lo,
+    Both,
+}
+
+/// LO's own state: its VCOs, both revisions' filter + VCA paths and a mixer of its own (so a
+/// crossfade can run both qualities side by side).
+#[derive(Debug, Clone)]
+struct LoPath {
+    osc: Oscillators,
+    rev1: LoFilter,
+    rev2: LoFilter,
+    mixer: Mixer,
+    last_i: [f64; 2],
+    hz: [f64; 2],
+}
 
 /// Complete real-time mono MS-20 voice (`SIGNAL OUT` in volts).
 ///
@@ -171,6 +229,108 @@ pub struct Voice {
     regate_rem: usize,
     regate_pending: bool,
     regate_gap: usize,
+    /// Rendering quality (the target while a crossfade runs) and the crossfade's samples left.
+    quality: VoiceQuality,
+    xq_rem: usize,
+    lo: LoPath,
+}
+
+/// Construction inputs a template is cached under.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct TemplateKey {
+    cal: Calibration,
+    rate_bits: u64,
+    panel: Panel,
+    noise: noise::Source,
+    filter_rate: rev1::Rate,
+}
+
+/// Inputs a prepared REV 2 path is cached under.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Rev2Key {
+    cal: Calibration,
+    rate_bits: u64,
+    panel: Panel,
+    filter_rate: rev1::Rate,
+    controls: [u64; 3],
+}
+
+/// Entries each process-wide cache keeps (least recently used out first).
+const CACHE_CAP: usize = 12;
+
+type Cache<K, V> = Mutex<Vec<(K, Arc<V>)>>;
+
+fn cache_get<K: PartialEq, V>(c: &'static OnceLock<Cache<K, V>>, key: &K) -> Option<Arc<V>> {
+    let m = c.get_or_init(|| Mutex::new(Vec::new()));
+    let mut g = m.lock().ok()?;
+    let i = g.iter().position(|(k, _)| k == key)?;
+    let e = g.remove(i);
+    let v = Arc::clone(&e.1);
+    g.push(e);
+    Some(v)
+}
+
+fn cache_put<K: PartialEq, V>(c: &'static OnceLock<Cache<K, V>>, key: K, v: Arc<V>) {
+    let m = c.get_or_init(|| Mutex::new(Vec::new()));
+    if let Ok(mut g) = m.lock() {
+        if g.iter().any(|(k, _)| *k == key) {
+            return;
+        }
+        if g.len() >= CACHE_CAP {
+            g.remove(0);
+        }
+        g.push((key, v));
+    }
+}
+
+static VOICES: OnceLock<Cache<TemplateKey, Voice>> = OnceLock::new();
+static REV2S: OnceLock<Cache<Rev2Key, rev2::Path>> = OnceLock::new();
+static POLY: OnceLock<Cache<(Calibration, u64), Voice>> = OnceLock::new();
+static HOLDS: OnceLock<Cache<(Calibration, u64), eg2_events::PreparedHold>> = OnceLock::new();
+
+/// The panel [`Voice::new_poly`]'s template rests at.
+fn poly_template_panel() -> Panel {
+    Panel::default()
+}
+
+/// Runs `a` on a scoped helper thread while `b` runs on this one (both here, in turn, if no
+/// thread can be spawned); a panic in `a` resumes here. Construction only: off the audio thread.
+fn join<A, B, RA, RB>(a: A, b: B) -> (RA, RB)
+where
+    A: FnOnce() -> RA + Send,
+    RA: Send,
+    B: FnOnce() -> RB,
+{
+    let cell = Mutex::new(Some(a));
+    let (ra, rb) = std::thread::scope(|sc| {
+        let h = std::thread::Builder::new()
+            .name("ms20-voice-build".into())
+            .spawn_scoped(sc, || {
+                let f = cell.lock().ok().and_then(|mut g| g.take());
+                f.map(|f| f())
+            });
+        let rb = b();
+        let ra = match h {
+            Ok(h) => match h.join() {
+                Ok(r) => r,
+                Err(p) => std::panic::resume_unwind(p),
+            },
+            Err(_) => None,
+        };
+        (ra, rb)
+    });
+    let ra = match ra {
+        Some(r) => r,
+        None => {
+            let f = cell
+                .into_inner()
+                .ok()
+                .flatten()
+                .expect("the builder ran on neither thread");
+            f()
+        }
+    };
+    (ra, rb)
 }
 
 impl Voice {
@@ -182,6 +342,11 @@ impl Voice {
 
     /// Builds a mono MS-20 voice with explicit noise source (`Source::White` for live play,
     /// `Source::Reference` for ngspice parity) and filter rate mode. Call off the audio thread.
+    ///
+    /// The built voice is cached process-wide under every input (calibration, rate, panel, noise
+    /// source, filter rate): building again with the same inputs clones the cached voice (well
+    /// under a millisecond) and is identical, sample for sample, to a fresh build. A fresh build
+    /// prepares its independent blocks on helper threads.
     pub fn with_options(
         panel: &Panel,
         cal: &Calibration,
@@ -192,19 +357,63 @@ impl Voice {
         if !rate.is_finite() || rate < 32_000.0 {
             return Err("invalid voice sample rate".into());
         }
+        let key = TemplateKey {
+            cal: *cal,
+            rate_bits: rate.to_bits(),
+            panel: *panel,
+            noise: noise_source,
+            filter_rate,
+        };
+        if let Some(t) = cache_get(&VOICES, &key) {
+            return Ok((*t).clone());
+        }
+        let v = Self::build(panel, cal, rate, noise_source, filter_rate, false)?;
+        cache_put(&VOICES, key, Arc::new(v.clone()));
+        Ok(v)
+    }
+
+    /// Builds a voice from scratch (no cache); with `rev2`, its REV 2 path too, alongside REV 1,
+    /// exactly as [`Voice::enable_rev2`] would build it straight after.
+    fn build(
+        panel: &Panel,
+        cal: &Calibration,
+        rate: f64,
+        noise_source: noise::Source,
+        filter_rate: rev1::Rate,
+        rev2: bool,
+    ) -> Result<Self, String> {
         let trigger = Trigger::new(panel, cal, rate, 1e6)?;
         let last_trigger = trigger.output();
-        let mg = Mg::new(panel, cal, rate)?;
-        let mut eg1 = Eg1::new(panel, cal, rate)?;
-        eg1.rest()?;
-        let eg1_source_r = eg1.output_nodes().vco.r;
-        let eg2 = Eg2::new(panel, &cal.trims, cal.build, rate)?;
-        let pitch = PitchPath::for_voice(panel, cal, rate, mg::TRIANGLE_SOURCE, eg1_source_r)?
-            .with_shapers(panel, cal, rate)?;
-        let mut noise = Noise::new(cal, rate, noise_source)?;
-        noise.start();
-        let ring = Ring::new(cal, rate)?;
-        let mixer = Mixer::new(cal, panel, rate)?;
+        // EG2's event tables and the waveshapers' glitch preparation dominate: each on a thread.
+        let (eg2, rest) = join(
+            || Eg2::new(panel, &cal.trims, cal.build, rate),
+            || -> Result<_, String> {
+                let mg = Mg::new(panel, cal, rate)?;
+                let mut eg1 = Eg1::new(panel, cal, rate)?;
+                eg1.rest()?;
+                let eg1_source_r = eg1.output_nodes().vco.r;
+                let (pitch, aux) = join(
+                    || {
+                        PitchPath::for_voice(panel, cal, rate, mg::TRIANGLE_SOURCE, eg1_source_r)
+                            .and_then(|p| p.with_shapers(panel, cal, rate))
+                    },
+                    || -> Result<_, String> {
+                        let mut noise = Noise::new(cal, rate, noise_source)?;
+                        noise.start();
+                        let ring = Ring::new(cal, rate)?;
+                        let mixer = Mixer::new(cal, panel, rate)?;
+                        let sh = SampleHold::new(cal, rate)?;
+                        let mvca = ModulationVca::new(cal, rate)?;
+                        let wheel = Wheel::new(cal)?;
+                        let esp = Esp::new(panel, cal, rate)?;
+                        Ok((noise, ring, mixer, sh, mvca, wheel, esp))
+                    },
+                );
+                Ok((mg, eg1, pitch?, aux?))
+            },
+        );
+        let eg2 = eg2?;
+        let (mg, eg1, pitch, (noise, ring, mixer, sh, mvca, wheel, esp)) = rest?;
 
         let last_mg = mg.output();
         let (_, to_vcf) = pitch.bus().eval(last_mg.triangle, eg1.output().vco);
@@ -214,22 +423,53 @@ impl Voice {
             to_vcf,
             eg2_vca: eg2_out.vca,
         };
-        let mut filters = rev1::Path::on(
-            *cal,
-            rev1::Read::SignalOut,
-            rate,
-            filter_rate,
-            panel,
-            controls,
-            rev1::Options::DEFAULT,
-        )?;
-        filters.enable_realtime_pots(panel)?;
+        let (filters, filters_rev2) = join(
+            || -> Result<rev1::Path, String> {
+                let mut filters = rev1::Path::on(
+                    *cal,
+                    rev1::Read::SignalOut,
+                    rate,
+                    filter_rate,
+                    panel,
+                    controls,
+                    rev1::Options::DEFAULT,
+                )?;
+                filters.enable_realtime_pots(panel)?;
+                Ok(filters)
+            },
+            || {
+                rev2.then(|| {
+                    let key = Rev2Key {
+                        cal: *cal,
+                        rate_bits: rate.to_bits(),
+                        panel: *panel,
+                        filter_rate,
+                        controls: [
+                            controls.eg2_vcf.to_bits(),
+                            controls.to_vcf.to_bits(),
+                            controls.eg2_vca.to_bits(),
+                        ],
+                    };
+                    if let Some(p) = cache_get(&REV2S, &key) {
+                        return Ok(Box::new((*p).clone()));
+                    }
+                    let p = Self::build_rev2(panel, cal, rate, filter_rate, controls)?;
+                    cache_put(&REV2S, key, Arc::new((*p).clone()));
+                    Ok::<_, String>(p)
+                })
+            },
+        );
+        let filters = filters?;
+        let filters_rev2 = filters_rev2.transpose()?;
 
-        let sh = SampleHold::new(cal, rate)?;
-        let mvca = ModulationVca::new(cal, rate)?;
-        let wheel = Wheel::new(cal)?;
-        let esp = Esp::new(panel, cal, rate)?;
-
+        let lo = LoPath {
+            osc: Oscillators::new(rate),
+            rev1: LoFilter::new(Revision::Korg35, rate),
+            rev2: LoFilter::new(Revision::Klm307, rate),
+            mixer: mixer.clone(),
+            last_i: [-1.0; 2],
+            hz: [0.0; 2],
+        };
         let mut v = Self {
             cal: *cal,
             rate,
@@ -249,7 +489,7 @@ impl Voice {
             ring_watching: false,
             mixer,
             filters,
-            filters_rev2: None,
+            filters_rev2,
             use_rev2: false,
             filter_rate,
             sh,
@@ -282,9 +522,195 @@ impl Voice {
             regate_rem: 0,
             regate_pending: false,
             regate_gap: (RETRIGGER_GAP_S * rate).ceil() as usize,
+            quality: VoiceQuality::Hi,
+            xq_rem: 0,
+            lo,
         };
         v.sync_mixer_and_ring(panel);
+        v.refresh_lo();
         Ok(v)
+    }
+
+    /// A voice for polyphony, fast: REV 2 built, cloned from a process-wide template for
+    /// (`cal`, `rate`) that rests at [`Panel::default`], then moved to `panel` with the real-time
+    /// setters (as an idle instrument's knobs are turned: the voice is silent, its operating
+    /// points follow within milliseconds) and EG2's HOLD swapped in from a cached preparation.
+    /// The first call for a (`cal`, `rate`) builds the template (a few hundred milliseconds; warm
+    /// it off the critical path with [`warm_voice_template`]); later calls take well under a
+    /// millisecond plus, for a HOLD not seen before, its preparation. Off the audio thread.
+    ///
+    /// [`Voice::new`] stays the exact path (settled at its own panel), for the circuit tests.
+    pub fn new_poly(panel: &Panel, cal: &Calibration, rate: f64) -> Result<Voice, String> {
+        let t = Self::poly_template(cal, rate)?;
+        let mut v = (*t).clone();
+        if *panel != v.panel {
+            v.set_panel_realtime(panel)?;
+        }
+        if panel.eg2.hold != v.panel.eg2.hold {
+            let prepared = Self::prepared_hold_cached(cal, panel)?;
+            v.swap_eg2_hold(prepared, panel.eg2.hold)?;
+        }
+        Ok(v)
+    }
+
+    fn poly_template(cal: &Calibration, rate: f64) -> Result<Arc<Voice>, String> {
+        let key = (*cal, rate.to_bits());
+        if let Some(t) = cache_get(&POLY, &key) {
+            return Ok(t);
+        }
+        let v = Self::build(
+            &poly_template_panel(),
+            cal,
+            rate,
+            noise::Source::White,
+            rev1::Rate::Hi,
+            true,
+        )?;
+        let t = Arc::new(v);
+        cache_put(&POLY, key, Arc::clone(&t));
+        Ok(t)
+    }
+
+    /// EG2 HOLD tables for `panel`'s HOLD, prepared once a process per (calibration, HOLD).
+    fn prepared_hold_cached(
+        cal: &Calibration,
+        panel: &Panel,
+    ) -> Result<eg2_events::PreparedHold, String> {
+        let key = (*cal, panel.eg2.hold.to_bits());
+        if let Some(h) = cache_get(&HOLDS, &key) {
+            return Ok((*h).clone());
+        }
+        let h = Self::prepare_eg2_hold(cal, panel)?;
+        cache_put(&HOLDS, key, Arc::new(h.clone()));
+        Ok(h)
+    }
+
+    // --- Quality ---------------------------------------------------------------------------------
+
+    /// Replaces LO's filter parameters (calibration studies; `crate::lo::cal` holds the fitted
+    /// ones). Off the audio thread.
+    #[doc(hidden)]
+    pub fn set_lo_params(&mut self, rev1: crate::lo::cal::RevParams, rev2: crate::lo::cal::RevParams) {
+        self.lo.rev1 = LoFilter::with_params(Revision::Korg35, self.rate, rev1);
+        self.lo.rev2 = LoFilter::with_params(Revision::Klm307, self.rate, rev2);
+        self.refresh_lo();
+    }
+
+    /// The rendering quality (the target, while a switch's crossfade runs).
+    pub fn quality(&self) -> VoiceQuality {
+        self.quality
+    }
+
+    /// Whether a [`Voice::set_quality`] crossfade is still running.
+    pub fn quality_switching(&self) -> bool {
+        self.xq_rem > 0
+    }
+
+    /// Switches the rendering quality live: both paths run for [`QUALITY_XFADE`] samples and
+    /// the output crossfades between them (an S-curve), LO's VCOs aligned onto HI's cores'
+    /// phases and LO's filters starting from rest. Envelopes, MG, portamento, noise and the
+    /// patchbay are shared, so nothing else moves. Reversing mid-crossfade continues from where
+    /// the blend is. Real-time safe: allocates nothing.
+    pub fn set_quality(&mut self, quality: VoiceQuality) {
+        if quality == self.quality {
+            return;
+        }
+        if self.xq_rem > 0 {
+            self.xq_rem = QUALITY_XFADE - self.xq_rem;
+        } else {
+            if quality == VoiceQuality::Lo {
+                self.lo.rev1.clear();
+                self.lo.rev2.clear();
+                self.lo.mixer.clone_from(&self.mixer);
+            }
+            self.align_lo_phases();
+            self.xq_rem = QUALITY_XFADE;
+        }
+        self.quality = quality;
+    }
+
+    /// Moves LO's VCO phases onto HI's cores (allowing for HI's band-limiting latency and the
+    /// paths' latencies), band-limited.
+    fn align_lo_phases(&mut self) {
+        self.lo_hz();
+        let lo_lat = 1.0 + self.lo_filter().latency();
+        let hi_lat = super::vco_core::Blep::LATENCY as f64 + self.hi_latency();
+        let mut ph = self.lo.osc.phases();
+        for (k, p) in ph.iter_mut().enumerate() {
+            let core = self.pitch.core(k);
+            let seg = core.segment();
+            let span = seg.top - seg.threshold;
+            if span > 1e-9 && seg.slope > 0.0 {
+                let now = ((seg.top - core.ramp()) / span).clamp(0.0, 1.0);
+                let inc = self.lo.hz[k] / self.rate;
+                *p = now - (hi_lat - lo_lat) * inc;
+            }
+        }
+        self.lo.osc.rephase(ph);
+    }
+
+    #[inline]
+    fn render(&self) -> Render {
+        if self.xq_rem > 0 {
+            Render::Both
+        } else if self.quality == VoiceQuality::Lo {
+            Render::Lo
+        } else {
+            Render::Hi
+        }
+    }
+
+    /// LO's filter for the active revision.
+    #[inline]
+    fn lo_filter(&self) -> &LoFilter {
+        if self.use_rev2 && self.filters_rev2.is_some() {
+            &self.lo.rev2
+        } else {
+            &self.lo.rev1
+        }
+    }
+
+    /// Hands LO the present pots: each filter's control law from HI's model (cutoff offset
+    /// included), PEAKs, VOLUME, VCO 1's PW, VCO 2's square and the ring's levels.
+    fn refresh_lo(&mut self) {
+        let fp = self.filter_panel(&self.panel);
+        let law1 = self.filters.model.fc_coefficients();
+        self.lo
+            .rev1
+            .set_pots(fp.high_pass.peak, fp.low_pass.peak, fp.volume, law1);
+        if let Some(f2) = self.filters_rev2.as_ref() {
+            let t = f2.model.thevenins();
+            let law2 = [[t[0].v0, t[0].k_eg, t[0].k_mg], [t[1].v0, t[1].k_eg, t[1].k_mg]];
+            self.lo
+                .rev2
+                .set_pots(fp.high_pass.peak, fp.low_pass.peak, fp.volume, law2);
+        }
+        self.lo.osc.set_vco2_square(matches!(
+            self.panel.waveform_two,
+            WaveformTwo::Square | WaveformTwo::Ring
+        ));
+        if !self.last_pw_patched {
+            self.lo.osc.set_pw(self.panel.pulse_width);
+        }
+        self.lo.osc.set_ring_levels(self.ring.levels);
+    }
+
+    /// Each VCO's frequency from its converter's present current, through HI's own core map.
+    #[inline]
+    fn lo_hz(&mut self) -> [f64; 2] {
+        let cur = self.pitch.currents();
+        for (k, &c) in cur.iter().enumerate() {
+            if c != self.lo.last_i[k] {
+                self.lo.last_i[k] = c;
+                let i = if c.is_nan() {
+                    super::vco_core::I_MIN
+                } else {
+                    c.clamp(super::vco_core::I_MIN, super::vco_core::I_MAX)
+                };
+                self.lo.hz[k] = 1.0 / self.pitch.core(k).map().period(i);
+            }
+        }
+        self.lo.hz
     }
 
     // --- Polyphony helpers ---------------------------------------------------------------------
@@ -352,6 +778,7 @@ impl Voice {
         if let Some(f2) = self.filters_rev2.as_mut() {
             f2.set_panel_realtime(&fp)?;
         }
+        self.refresh_lo();
         Ok(())
     }
 
@@ -448,9 +875,9 @@ impl Voice {
         }
     }
 
-    /// The mixed signal scaled by the smoothed DRIVE gain.
+    /// Moves the DRIVE smoother a sample.
     #[inline]
-    fn drive(&mut self, mixed: f64) -> f64 {
+    fn advance_drive(&mut self) {
         if self.drive_lin != self.drive_target {
             let d = self.drive_target - self.drive_lin;
             self.drive_lin = if d.abs() < 1e-7 {
@@ -459,6 +886,11 @@ impl Voice {
                 self.drive_lin + d * self.smooth_coef
             };
         }
+    }
+
+    /// `mixed` scaled by the smoothed DRIVE gain.
+    #[inline]
+    fn apply_drive(&self, mixed: f64) -> f64 {
         if self.drive_lin == 1.0 {
             mixed
         } else {
@@ -521,21 +953,37 @@ impl Voice {
     pub fn install_rev2(&mut self, mut p2: Box<rev2::Path>) -> Option<Box<rev2::Path>> {
         let _ = p2.set_panel_realtime(&self.filter_panel(&self.panel));
         let _ = p2.set_controls(self.last_controls);
-        self.filters_rev2.replace(p2)
+        let old = self.filters_rev2.replace(p2);
+        self.refresh_lo();
+        old
     }
 
+    /// Builds the REV 2 path at the voice's present panel and controls (off the audio thread).
+    /// Cached process-wide under those inputs: enabling REV 2 again on a voice in the same state
+    /// clones the cached path, identical to a fresh build.
     pub fn enable_rev2(&mut self) -> Result<(), String> {
         if self.filters_rev2.is_some() {
             return Ok(());
         }
-        let p2 = Self::build_rev2(
-            &self.filter_panel(&self.panel),
-            &self.cal,
-            self.rate,
-            self.filter_rate,
-            self.last_controls,
-        )?;
+        let fp = self.filter_panel(&self.panel);
+        let c = self.last_controls;
+        let key = Rev2Key {
+            cal: self.cal,
+            rate_bits: self.rate.to_bits(),
+            panel: fp,
+            filter_rate: self.filter_rate,
+            controls: [c.eg2_vcf.to_bits(), c.to_vcf.to_bits(), c.eg2_vca.to_bits()],
+        };
+        let p2 = match cache_get(&REV2S, &key) {
+            Some(p) => Box::new((*p).clone()),
+            None => {
+                let p = Self::build_rev2(&fp, &self.cal, self.rate, self.filter_rate, c)?;
+                cache_put(&REV2S, key, Arc::new((*p).clone()));
+                p
+            }
+        };
         self.filters_rev2 = Some(p2);
+        self.refresh_lo();
         Ok(())
     }
 
@@ -547,6 +995,12 @@ impl Voice {
             self.use_rev2 = want;
             self.xfade_from = self.last_out;
             self.xfade_rem = 64;
+            // LO's incoming revision starts from rest (HI's keeps its state, as before).
+            if want {
+                self.lo.rev2.clear();
+            } else {
+                self.lo.rev1.clear();
+            }
         }
     }
 
@@ -600,6 +1054,7 @@ impl Voice {
         }
         if !self.is_in_plugged(InJack::PwmIn) && self.last_pw_patched {
             let _ = self.pitch.set_pw_effective(self.panel.pulse_width);
+            self.lo.osc.set_pw(self.panel.pulse_width);
             self.last_pw_patched = false;
         }
     }
@@ -618,6 +1073,7 @@ impl Voice {
             }
             if !self.is_in_plugged(InJack::PwmIn) && self.last_pw_patched {
                 let _ = self.pitch.set_pw_effective(self.panel.pulse_width);
+                self.lo.osc.set_pw(self.panel.pulse_width);
                 self.last_pw_patched = false;
             }
         }
@@ -753,7 +1209,9 @@ impl Voice {
                 f2.set_panel(&fp)?;
             }
         }
+        self.lo.mixer.set_panel(panel)?;
         self.panel = *panel;
+        self.refresh_lo();
         Ok(())
     }
 
@@ -779,9 +1237,11 @@ impl Voice {
                 f2.set_panel_realtime(&fp)?;
             }
         }
+        self.lo.mixer.set_panel(panel)?;
         let kept_hold = self.panel.eg2.hold;
         self.panel = *panel;
         self.panel.eg2.hold = kept_hold;
+        self.refresh_lo();
         Ok(())
     }
 
@@ -839,6 +1299,7 @@ impl Voice {
         self.panel.volume = panel.volume;
         self.xfade_from = self.last_out;
         self.xfade_rem = 64;
+        self.refresh_lo();
         Ok(old)
     }
 
@@ -880,6 +1341,7 @@ impl Voice {
     pub fn step_with_ext(&mut self, ext_audio_v: f64) -> Result<f64, String> {
         self.tick_regate();
         let rev2_active = self.use_rev2 && self.filters_rev2.is_some();
+        let render = self.render();
         // Fast unpatched path: identical execution and CPU budget to REV 1/2 voice when no patch
         // cables, external audio, or ESP signal level are active.
         let esp_active = ext_audio_v.abs() > 1e-9
@@ -895,51 +1357,17 @@ impl Voice {
             let eg2_out = self.eg2.advance(prev_trig, trig, self.dt)?;
             let mg_out = self.mg.step();
             self.last_mg = mg_out;
-            let (vcos, to_vcf) = self.pitch.tick_outputs_mod(mg_out.triangle, eg1_out.vco);
-
-            let one = match self.panel.waveform_one {
-                WaveformOne::Noise => self.noise.step()[0],
-                WaveformOne::Pulse => vcos[0].pulse,
-                WaveformOne::Saw => vcos[0].saw,
-                WaveformOne::Triangle => vcos[0].triangle,
-            };
-            let two = match self.panel.waveform_two {
-                WaveformTwo::Ring => {
-                    let sh = self.pitch.shapers().ok_or("voice waveshapers missing")?;
-                    self.ring.step(sh[0].crossings(), sh[1].crossings())
-                }
-                WaveformTwo::Pulse | WaveformTwo::Square => vcos[1].pulse,
-                WaveformTwo::Saw => vcos[1].saw,
-            };
-
-            let mixed = self.mixer.step(one, two);
-            let mixed = self.drive(mixed);
-            let controls = rev1::Controls {
-                eg2_vcf: -eg2_out.reverse,
-                to_vcf,
-                eg2_vca: eg2_out.vca,
-            };
-            self.last_controls = controls;
-            let mut y = if self.use_rev2 {
-                if let Some(f2) = self.filters_rev2.as_mut() {
-                    f2.set_controls(controls)?;
-                    f2.process(mixed)
-                } else {
-                    self.filters.set_controls(controls)?;
-                    self.filters.process(mixed)
-                }
+            let noise1 = if self.panel.waveform_one == WaveformOne::Noise {
+                self.noise.step()[0]
             } else {
-                self.filters.set_controls(controls)?;
-                self.filters.process(mixed)
+                0.0
             };
-            y = self.rev2_trim(y, rev2_active);
-            if self.xfade_rem > 0 {
-                let alpha = (64 - self.xfade_rem) as f64 / 64.0;
-                y = self.xfade_from * (1.0 - alpha) + y * alpha;
-                self.xfade_rem -= 1;
-            }
-            self.last_out = y;
-            return Ok(y);
+            self.pitch.tick_currents_mod(mg_out.triangle, eg1_out.vco);
+            self.advance_drive();
+            let eg2_vcf = -eg2_out.reverse;
+            let (hp_eg, lp_eg, vca) = (eg2_vcf, eg2_vcf, eg2_out.vca);
+            let y = self.render_voice(render, noise1, None, [hp_eg, lp_eg, vca], false)?;
+            return Ok(self.finish(y, rev2_active));
         }
 
         // --- Full patchbay + ESP + Sample&Hold + Modulation VCA + Wheel path ---
@@ -1023,9 +1451,11 @@ impl Voice {
         if let Some(pwm_v) = self.read_in(InJack::PwmIn) {
             let eff_pw = (self.panel.pulse_width + pwm_v / 10.0).clamp(0.0, 1.0);
             let _ = self.pitch.set_pw_effective(eff_pw);
+            self.lo.osc.set_pw(eff_pw);
             self.last_pw_patched = true;
         } else if self.last_pw_patched {
             let _ = self.pitch.set_pw_effective(self.panel.pulse_width);
+            self.lo.osc.set_pw(self.panel.pulse_width);
             self.last_pw_patched = false;
         }
 
@@ -1037,12 +1467,71 @@ impl Voice {
             mg_out.triangle + self.mod_wheel * 4.0
         };
         let freq_in = self.read_in_or(InJack::Freq, eg1_out.vco);
-        let (vcos, to_vcf) = self.pitch.tick_outputs_mod(total_in, freq_in);
+        self.pitch.tick_currents_mod(total_in, freq_in);
         self.jacks.set(OutJack::KbdCv, self.pitch.cv_now());
 
-        // 7. Mixer + `EXT SIGNAL IN` audio injection (including feedback-safe `sig_out -> ext_in`).
+        // 7-8. VCOs, mixer + `EXT SIGNAL IN` (including feedback-safe `sig_out -> ext_in`),
+        // DRIVE, the independent HPF / LPF EG CV break jacks (`hp_cv`, `lp_cv`) and `INITIAL
+        // GAIN`'s OR-diode, into the filters + VCA.
+        let ext = self
+            .read_in(InJack::ExtIn)
+            .map(|ext_v| (ext_v * 0.35).clamp(-5.0, 5.0));
+        self.advance_drive();
+        let default_eg2_vcf = -eg2_out.reverse;
+        let hp_eg = self.read_in_or(InJack::HpCv, default_eg2_vcf);
+        let lp_eg = self.read_in_or(InJack::LpCv, default_eg2_vcf);
+        let init_gain_v = self.read_in_or(InJack::InitGain, 0.0);
+        let vca_ctrl = eg2_out.vca.max(init_gain_v.max(0.0));
+        let y = self.render_voice(render, noise_out[0], ext, [hp_eg, lp_eg, vca_ctrl], true)?;
+        let y = self.finish(y, rev2_active);
+        self.jacks.set(OutJack::SigOut, y);
+        self.jacks.set(OutJack::Phones, y);
+        Ok(y)
+    }
+
+    /// The VCOs through the filters + VCA at the rendering quality (both, crossfaded, while a
+    /// switch runs), the pitch path already moved this sample: `ctl` is `[hp_eg, lp_eg,
+    /// eg2_vca]`; `split` takes the patched path's independent HP/LP controls (otherwise HI takes
+    /// the shared ones, as it always has).
+    #[inline]
+    fn render_voice(
+        &mut self,
+        render: Render,
+        noise1: f64,
+        ext: Option<f64>,
+        ctl: [f64; 3],
+        split: bool,
+    ) -> Result<f64, String> {
+        match render {
+            Render::Hi => self.render_hi(noise1, ext, ctl, split),
+            Render::Lo => Ok(self.render_lo(noise1, ext, ctl)),
+            Render::Both => {
+                let hi = self.render_hi(noise1, ext, ctl, split)?;
+                let lo = self.render_lo(noise1, ext, ctl);
+                let a = (QUALITY_XFADE - self.xq_rem) as f64 / QUALITY_XFADE as f64;
+                let a = a * a * (3.0 - 2.0 * a);
+                self.xq_rem -= 1;
+                Ok(if self.quality == VoiceQuality::Lo {
+                    hi + (lo - hi) * a
+                } else {
+                    lo + (hi - lo) * a
+                })
+            }
+        }
+    }
+
+    /// HI: the cores, waveshapers and ring, the mixer, DRIVE and the circuit's filters + VCA.
+    #[inline]
+    fn render_hi(
+        &mut self,
+        noise1: f64,
+        ext: Option<f64>,
+        ctl: [f64; 3],
+        split: bool,
+    ) -> Result<f64, String> {
+        let (vcos, to_vcf) = self.pitch.tick_outputs_now();
         let one = match self.panel.waveform_one {
-            WaveformOne::Noise => noise_out[0],
+            WaveformOne::Noise => noise1,
             WaveformOne::Pulse => vcos[0].pulse,
             WaveformOne::Saw => vcos[0].saw,
             WaveformOne::Triangle => vcos[0].triangle,
@@ -1056,48 +1545,92 @@ impl Voice {
             WaveformTwo::Saw => vcos[1].saw,
         };
         let mut mixed = self.mixer.step(one, two);
-        if let Some(ext_v) = self.read_in(InJack::ExtIn) {
-            // Soft-clamped external injection scaled to mixer bus impedance (~0.35x).
-            mixed += (ext_v * 0.35).clamp(-5.0, 5.0);
+        if let Some(e) = ext {
+            mixed += e;
         }
-        let mixed = self.drive(mixed);
-
-        // 8. Independent HPF / LPF EG CV break jacks (`hp_cv`, `lp_cv`) and `INITIAL GAIN` OR-diode.
-        let default_eg2_vcf = -eg2_out.reverse;
-        let hp_eg = self.read_in_or(InJack::HpCv, default_eg2_vcf);
-        let lp_eg = self.read_in_or(InJack::LpCv, default_eg2_vcf);
-        let init_gain_v = self.read_in_or(InJack::InitGain, 0.0);
-        let vca_ctrl = eg2_out.vca.max(init_gain_v.max(0.0));
-
+        let mixed = self.apply_drive(mixed);
+        let [hp_eg, lp_eg, vca] = ctl;
         let controls = rev1::Controls {
             eg2_vcf: lp_eg,
             to_vcf,
-            eg2_vca: vca_ctrl,
+            eg2_vca: vca,
         };
         self.last_controls = controls;
-
-        let mut y = if self.use_rev2 {
+        let y = if split {
+            if self.use_rev2 {
+                if let Some(f2) = self.filters_rev2.as_mut() {
+                    f2.set_controls_split(hp_eg, lp_eg, to_vcf, vca)?;
+                    f2.process(mixed)
+                } else {
+                    self.filters.set_controls_split(hp_eg, lp_eg, to_vcf, vca)?;
+                    self.filters.process(mixed)
+                }
+            } else {
+                self.filters.set_controls_split(hp_eg, lp_eg, to_vcf, vca)?;
+                self.filters.process(mixed)
+            }
+        } else if self.use_rev2 {
             if let Some(f2) = self.filters_rev2.as_mut() {
-                f2.set_controls_split(hp_eg, lp_eg, to_vcf, vca_ctrl)?;
+                f2.set_controls(controls)?;
                 f2.process(mixed)
             } else {
-                self.filters.set_controls_split(hp_eg, lp_eg, to_vcf, vca_ctrl)?;
+                self.filters.set_controls(controls)?;
                 self.filters.process(mixed)
             }
         } else {
-            self.filters.set_controls_split(hp_eg, lp_eg, to_vcf, vca_ctrl)?;
+            self.filters.set_controls(controls)?;
             self.filters.process(mixed)
         };
-        y = self.rev2_trim(y, rev2_active);
+        Ok(y)
+    }
+
+    /// LO: `crate::lo`'s VCOs at HI's converters' currents, LO's mixer, DRIVE and LO's filters +
+    /// VCA.
+    #[inline]
+    fn render_lo(&mut self, noise1: f64, ext: Option<f64>, ctl: [f64; 3]) -> f64 {
+        let to_vcf = self.pitch.to_vcf_now();
+        let hz = self.lo_hz();
+        let w = self.lo.osc.tick(hz, self.sync, self.fm);
+        let one = match self.panel.waveform_one {
+            WaveformOne::Noise => noise1,
+            WaveformOne::Pulse => w.pulse[0],
+            WaveformOne::Saw => w.saw[0],
+            WaveformOne::Triangle => w.triangle,
+        };
+        let two = match self.panel.waveform_two {
+            WaveformTwo::Ring => w.ring,
+            WaveformTwo::Pulse | WaveformTwo::Square => w.pulse[1],
+            WaveformTwo::Saw => w.saw[1],
+        };
+        let mut mixed = self.lo.mixer.step(one, two);
+        if let Some(e) = ext {
+            mixed += e;
+        }
+        let mixed = self.apply_drive(mixed);
+        let [hp_eg, lp_eg, vca] = ctl;
+        self.last_controls = rev1::Controls {
+            eg2_vcf: lp_eg,
+            to_vcf,
+            eg2_vca: vca,
+        };
+        if self.use_rev2 && self.filters_rev2.is_some() {
+            self.lo.rev2.process(mixed, hp_eg, lp_eg, to_vcf, vca)
+        } else {
+            self.lo.rev1.process(mixed, hp_eg, lp_eg, to_vcf, vca)
+        }
+    }
+
+    /// The REV 2 level match and the REV 1 <-> REV 2 crossfade; records the output.
+    #[inline]
+    fn finish(&mut self, y: f64, rev2_active: bool) -> f64 {
+        let mut y = self.rev2_trim(y, rev2_active);
         if self.xfade_rem > 0 {
             let alpha = (64 - self.xfade_rem) as f64 / 64.0;
             y = self.xfade_from * (1.0 - alpha) + y * alpha;
             self.xfade_rem -= 1;
         }
         self.last_out = y;
-        self.jacks.set(OutJack::SigOut, y);
-        self.jacks.set(OutJack::Phones, y);
-        Ok(y)
+        y
     }
 
     /// Fills `out` with `SIGNAL OUT` samples in volts (allocates nothing).
@@ -1123,8 +1656,16 @@ impl Voice {
         &self.panel
     }
 
-    /// Filter path group latency in host samples.
+    /// Filter path group latency in host samples (of the quality rendering).
     pub fn latency(&self) -> f64 {
+        if self.quality == VoiceQuality::Lo {
+            return self.lo_filter().latency();
+        }
+        self.hi_latency()
+    }
+
+    /// HI's filter path group latency in host samples.
+    fn hi_latency(&self) -> f64 {
         if self.use_rev2
             && let Some(f2) = self.filters_rev2.as_ref()
         {
@@ -1870,6 +2411,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(clippy::field_reassign_with_default)]
     fn external_inputs_modulate_patchbay_and_restore_normal() {
         let cal = Calibration::REFERENCE_2026_11_23;
         let mut p = Panel::default();

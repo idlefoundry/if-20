@@ -528,6 +528,13 @@ impl PitchPath {
     #[inline]
     pub fn tick_outputs_mod(&mut self, mg_triangle: f64, eg1_vco: f64) -> ([Outputs; 2], f64) {
         self.advance_mod(mg_triangle, eg1_vco);
+        self.tick_outputs_now()
+    }
+
+    /// The cores and waveshapers a sample at the currents the last modulation step left
+    /// ([`PitchPath::tick_currents_mod`]); with it, the same as [`PitchPath::tick_outputs_mod`].
+    #[inline]
+    pub fn tick_outputs_now(&mut self) -> ([Outputs; 2], f64) {
         let mut out = [Outputs::default(); 2];
 
         // VCO 1 always runs freely.
@@ -559,6 +566,27 @@ impl PitchPath {
         }
         self.last_vco1_fm = out[0].saw;
         (out, self.last_to_vcf)
+    }
+
+    /// LO's pitch step: IC5's portamento, the modulation bus and both converters' currents
+    /// (as [`PitchPath::tick_outputs_mod`] moves them), without stepping the cores or the
+    /// waveshapers; returns `@to_vcf`. Allocates nothing.
+    #[inline]
+    pub fn tick_currents_mod(&mut self, mg_triangle: f64, eg1_vco: f64) -> f64 {
+        self.advance_mod(mg_triangle, eg1_vco);
+        self.last_to_vcf
+    }
+
+    /// `@to_vcf` of the last modulation evaluation, V.
+    #[inline]
+    pub fn to_vcf_now(&self) -> f64 {
+        self.last_to_vcf
+    }
+
+    /// Whether K-2 MK II `SYNC` and `FM` are on.
+    #[inline]
+    pub fn sync_fm(&self) -> (bool, bool) {
+        (self.sync, self.fm)
     }
 
     pub fn core(&self, k: usize) -> &Core {
