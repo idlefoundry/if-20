@@ -13,7 +13,11 @@ use clap_sys::events::{
 use clap_sys::ext::gui::{
     clap_plugin_gui, CLAP_EXT_GUI, CLAP_WINDOW_API_COCOA as CLAP_WINDOW_API_HOST,
 };
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "windows")]
+use clap_sys::ext::gui::{
+    clap_plugin_gui, CLAP_EXT_GUI, CLAP_WINDOW_API_WIN32 as CLAP_WINDOW_API_HOST,
+};
+#[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
 use clap_sys::ext::gui::{
     clap_plugin_gui, CLAP_EXT_GUI, CLAP_WINDOW_API_X11 as CLAP_WINDOW_API_HOST,
 };
@@ -145,17 +149,55 @@ struct RenderedBlock {
     power: [f64; 2],
 }
 
+#[cfg(unix)]
+unsafe fn open_lib(cpath: &CStr) -> *mut c_void {
+    libc::dlopen(cpath.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL)
+}
+
+#[cfg(unix)]
+unsafe fn get_sym(lib: *mut c_void, name: &CStr) -> *const c_void {
+    libc::dlsym(lib, name.as_ptr()) as *const c_void
+}
+
+#[cfg(unix)]
+unsafe fn close_lib(lib: *mut c_void) {
+    libc::dlclose(lib);
+}
+
+#[cfg(windows)]
+#[link(name = "kernel32")]
+extern "system" {
+    fn LoadLibraryA(lp_lib_file_name: *const i8) -> *mut c_void;
+    fn GetProcAddress(h_module: *mut c_void, lp_proc_name: *const i8) -> *const c_void;
+    fn FreeLibrary(h_lib_module: *mut c_void) -> i32;
+}
+
+#[cfg(windows)]
+unsafe fn open_lib(cpath: &CStr) -> *mut c_void {
+    LoadLibraryA(cpath.as_ptr())
+}
+
+#[cfg(windows)]
+unsafe fn get_sym(lib: *mut c_void, name: &CStr) -> *const c_void {
+    GetProcAddress(lib, name.as_ptr())
+}
+
+#[cfg(windows)]
+unsafe fn close_lib(lib: *mut c_void) {
+    let _ = FreeLibrary(lib);
+}
+
 fn main() {
     let path = std::env::args()
         .nth(1)
         .expect("usage: smoke_clap <path-to-clap>");
     let cpath = CString::new(path.as_str()).unwrap();
     unsafe {
-        let lib = libc::dlopen(cpath.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL);
-        assert!(!lib.is_null(), "dlopen failed");
+        let lib = open_lib(&cpath);
+        assert!(!lib.is_null(), "failed to load CLAP library: {path}");
 
         let sym_name = CString::new("clap_entry").unwrap();
-        let entry_ptr = libc::dlsym(lib, sym_name.as_ptr()) as *const clap_plugin_entry;
+        let entry_ptr = get_sym(lib, &sym_name) as *const clap_plugin_entry;
         assert!(!entry_ptr.is_null(), "missing clap_entry symbol");
         let entry = &*entry_ptr;
         assert!(
@@ -680,7 +722,7 @@ fn main() {
         (plugin.deactivate.unwrap())(plugin_ptr);
         (plugin.destroy.unwrap())(plugin_ptr);
         (entry.deinit.unwrap())();
-        libc::dlclose(lib);
+        close_lib(lib);
         println!("SMOKE TEST PASSED CLEANLY!");
     }
 }

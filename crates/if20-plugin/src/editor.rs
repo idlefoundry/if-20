@@ -1,6 +1,6 @@
 #![allow(dead_code, clippy::collapsible_match)]
 use std::any::Any;
-use std::num::NonZeroU32;
+use std::num::{NonZeroIsize, NonZeroU32};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::ptr::NonNull;
 use std::sync::atomic::Ordering;
@@ -129,6 +129,9 @@ fn make_target(window: &Window<'_>) -> Option<SurfaceTarget> {
         RawDisplayHandle::AppKit(_) => {
             rwh6::RawDisplayHandle::AppKit(rwh6::AppKitDisplayHandle::new())
         }
+        RawDisplayHandle::Windows(_) => {
+            rwh6::RawDisplayHandle::Windows(rwh6::WindowsDisplayHandle::new())
+        }
         _ => return None,
     };
     let window = match window.raw_window_handle() {
@@ -147,6 +150,11 @@ fn make_target(window: &Window<'_>) -> Option<SurfaceTarget> {
         }
         RawWindowHandle::AppKit(h) => {
             rwh6::RawWindowHandle::AppKit(rwh6::AppKitWindowHandle::new(NonNull::new(h.ns_view)?))
+        }
+        RawWindowHandle::Win32(h) => {
+            let mut wh = rwh6::Win32WindowHandle::new(NonZeroIsize::new(h.hwnd as isize)?);
+            wh.hinstance = NonZeroIsize::new(h.hinstance as isize);
+            rwh6::RawWindowHandle::Win32(wh)
         }
         _ => return None,
     };
