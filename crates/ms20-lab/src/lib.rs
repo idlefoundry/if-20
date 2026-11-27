@@ -14,6 +14,7 @@ pub mod measurements;
 pub mod note;
 pub mod pitch;
 
+#[path = "aux_blocks.rs"]
 pub mod aux;
 pub mod calibrate;
 pub mod convergence;
