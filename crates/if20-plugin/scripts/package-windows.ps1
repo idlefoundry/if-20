@@ -8,18 +8,20 @@ $ErrorActionPreference = "Stop"
 
 $CrateRoot = Split-Path -Parent $PSScriptRoot
 $RepoRoot = Split-Path -Parent (Split-Path -Parent $CrateRoot)
-$TargetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $RepoRoot "target" }
-$BundlesDir = Join-Path $TargetDir "bundled"
+$env:CARGO_NET_GIT_FETCH_WITH_CLI = "true"
 
 Write-Host "=== 1. Building release DLL + smoke_clap.exe ==="
 Push-Location $RepoRoot
 try {
     cargo build --release -p if20-plugin --lib --bin smoke_clap
     if ($LASTEXITCODE -ne 0) { throw "cargo build failed with exit code $LASTEXITCODE" }
+    $MetaJson = cargo metadata --format-version 1 --no-deps | Out-String
+    $TargetDir = ($MetaJson | ConvertFrom-Json).target_directory
 } finally {
     Pop-Location
 }
 
+$BundlesDir = Join-Path $TargetDir "bundled"
 $DllPath = Join-Path $TargetDir "release\if20_plugin.dll"
 $SmokeExe = Join-Path $TargetDir "release\smoke_clap.exe"
 if (-not (Test-Path $DllPath)) { throw "Missing $DllPath" }
