@@ -197,6 +197,31 @@ pub fn pitch_control(section: Section, panel: &Panel, cal: &Calibration) -> Resu
 
 type TableCache = Mutex<Vec<((Section, usize, Calibration), Arc<Table>)>>;
 
+/// Cached Catmull-Rom cubic coefficients `[c0, c1, c2, c3]` in `ty` for [`Table::current_cached`]
+/// when `(cv, ky)` is steady.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct CurrentCache {
+    cv: f64,
+    ky: usize,
+    coeffs: [f64; 4],
+    in_scale: f64,
+    ln_in_scale: f64,
+    table_ptr: usize,
+}
+
+impl Default for CurrentCache {
+    fn default() -> Self {
+        Self {
+            cv: f64::NAN,
+            ky: usize::MAX,
+            coeffs: [0.0; 4],
+            in_scale: 0.0,
+            ln_in_scale: f64::NEG_INFINITY,
+            table_ptr: 0,
+        }
+    }
+}
+
 impl Table {
     /// Builds the table at `panel`'s scale in `cal` (a few hundred DC solves, off the audio
     /// thread).
@@ -364,8 +389,89 @@ impl Table {
         Ok(self.pitch0 - pitch_control(section, panel, cal)?)
     }
 
+    /// Like [`Table::current`], caching the four `cv`-interpolated rows for `(cv, ky)` so held
+    /// notes under live MG/EG modulation evaluate a single 1D Catmull-Rom instead of five, and
+    /// returning `(current, ln(current))` so `CoreMap::at_ln` skips a redundant `ln()`.
+    #[inline]
+    pub(crate) fn current_cached(&self, cv: f64, exp: f64, cache: &mut CurrentCache) -> (f64, f64) {
+        let fy = ((exp - EXP_GRID.0) / EXP_GRID.1).clamp(0.0, (EXP_GRID.2 - 1) as f64);
+        let ky = (fy as usize).min(EXP_GRID.2 - 2);
+        let ty = fy - ky as f64;
+        let ptr = self.g.as_ptr() as usize;
+        if cache.cv != cv || cache.ky != ky || cache.table_ptr != ptr {
+            let fx = ((cv - CV_GRID.0) / CV_GRID.1).clamp(0.0, (CV_GRID.2 - 1) as f64);
+            let kx = (fx as usize).min(CV_GRID.2 - 2);
+            let tx = fx - kx as f64;
+            let [a, b, c, d] = if kx >= 1 && kx + 2 < CV_GRID.2 && ky >= 1 && ky + 2 < EXP_GRID.2 {
+                let stride = CV_GRID.2;
+                let base = (ky - 1) * stride + (kx - 1);
+                let tbl = &self.g;
+                [
+                    super::vco_core::catmull_rom(
+                        tbl[base],
+                        tbl[base + 1],
+                        tbl[base + 2],
+                        tbl[base + 3],
+                        tx,
+                    ),
+                    super::vco_core::catmull_rom(
+                        tbl[base + stride],
+                        tbl[base + stride + 1],
+                        tbl[base + stride + 2],
+                        tbl[base + stride + 3],
+                        tx,
+                    ),
+                    super::vco_core::catmull_rom(
+                        tbl[base + 2 * stride],
+                        tbl[base + 2 * stride + 1],
+                        tbl[base + 2 * stride + 2],
+                        tbl[base + 2 * stride + 3],
+                        tx,
+                    ),
+                    super::vco_core::catmull_rom(
+                        tbl[base + 3 * stride],
+                        tbl[base + 3 * stride + 1],
+                        tbl[base + 3 * stride + 2],
+                        tbl[base + 3 * stride + 3],
+                        tx,
+                    ),
+                ]
+            } else {
+                let at = |x: isize, y: isize| {
+                    let x = (kx as isize + x).clamp(0, CV_GRID.2 as isize - 1) as usize;
+                    let y = (ky as isize + y).clamp(0, EXP_GRID.2 as isize - 1) as usize;
+                    self.g[y * CV_GRID.2 + x]
+                };
+                let row = |y: isize| {
+                    super::vco_core::catmull_rom(at(-1, y), at(0, y), at(1, y), at(2, y), tx)
+                };
+                [row(-1), row(0), row(1), row(2)]
+            };
+            cache.coeffs = [
+                b,
+                0.5 * (c - a),
+                0.5 * (2.0 * a - 5.0 * b + 4.0 * c - d),
+                0.5 * (3.0 * (b - c) + d - a),
+            ];
+            cache.cv = cv;
+            cache.ky = ky;
+            let in_scale = (cv.max(CV_GRID.0) - self.v0) / self.r;
+            cache.in_scale = in_scale;
+            cache.ln_in_scale = in_scale.ln();
+            cache.table_ptr = ptr;
+        }
+        let c = cache.coeffs;
+        let g = super::rev1::fma(
+            ty,
+            super::rev1::fma(ty, super::rev1::fma(ty, c[3], c[2]), c[1]),
+            c[0],
+        );
+        (cache.in_scale * g.exp(), cache.ln_in_scale + g)
+    }
+
     /// The current, A, at `cv` and an effective `exp` (`exp_control` plus [`Table::shift`]);
     /// held at the grid's edges.
+    #[inline]
     pub fn current(&self, cv: f64, exp: f64) -> f64 {
         let fx = ((cv - CV_GRID.0) / CV_GRID.1).clamp(0.0, (CV_GRID.2 - 1) as f64);
         let fy = ((exp - EXP_GRID.0) / EXP_GRID.1).clamp(0.0, (EXP_GRID.2 - 1) as f64);
@@ -374,14 +480,52 @@ impl Table {
             (fy as usize).min(EXP_GRID.2 - 2),
         );
         let (tx, ty) = (fx - kx as f64, fy - ky as f64);
-        let at = |x: isize, y: isize| {
-            let x = (kx as isize + x).clamp(0, CV_GRID.2 as isize - 1) as usize;
-            let y = (ky as isize + y).clamp(0, EXP_GRID.2 as isize - 1) as usize;
-            self.g[y * CV_GRID.2 + x]
+        let g = if kx >= 1 && kx + 2 < CV_GRID.2 && ky >= 1 && ky + 2 < EXP_GRID.2 {
+            let stride = CV_GRID.2;
+            let base = (ky - 1) * stride + (kx - 1);
+            let tbl = &self.g;
+            let r0 = super::vco_core::catmull_rom(
+                tbl[base],
+                tbl[base + 1],
+                tbl[base + 2],
+                tbl[base + 3],
+                tx,
+            );
+            let b1 = base + stride;
+            let r1 = super::vco_core::catmull_rom(
+                tbl[b1],
+                tbl[b1 + 1],
+                tbl[b1 + 2],
+                tbl[b1 + 3],
+                tx,
+            );
+            let b2 = b1 + stride;
+            let r2 = super::vco_core::catmull_rom(
+                tbl[b2],
+                tbl[b2 + 1],
+                tbl[b2 + 2],
+                tbl[b2 + 3],
+                tx,
+            );
+            let b3 = b2 + stride;
+            let r3 = super::vco_core::catmull_rom(
+                tbl[b3],
+                tbl[b3 + 1],
+                tbl[b3 + 2],
+                tbl[b3 + 3],
+                tx,
+            );
+            super::vco_core::catmull_rom(r0, r1, r2, r3, ty)
+        } else {
+            let at = |x: isize, y: isize| {
+                let x = (kx as isize + x).clamp(0, CV_GRID.2 as isize - 1) as usize;
+                let y = (ky as isize + y).clamp(0, EXP_GRID.2 as isize - 1) as usize;
+                self.g[y * CV_GRID.2 + x]
+            };
+            let row =
+                |y: isize| super::vco_core::catmull_rom(at(-1, y), at(0, y), at(1, y), at(2, y), tx);
+            super::vco_core::catmull_rom(row(-1), row(0), row(1), row(2), ty)
         };
-        let row =
-            |y: isize| super::vco_core::catmull_rom(at(-1, y), at(0, y), at(1, y), at(2, y), tx);
-        let g = super::vco_core::catmull_rom(row(-1), row(0), row(1), row(2), ty);
-        (cv.max(CV_GRID.0) - self.v0) / self.r * libm::exp(g)
+        (cv.max(CV_GRID.0) - self.v0) / self.r * g.exp()
     }
 }

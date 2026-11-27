@@ -1284,6 +1284,7 @@ impl ModulationVca {
 
     /// One sample: `@mvca_input` and `@eg1_mvca`, V (the control linear across the sample);
     /// returns IC3.b's output (before R23).
+    #[inline]
     pub fn step(&mut self, input_v: f64, control_v: f64) -> f64 {
         let u1 = self.target(finite(control_v));
         let a = self.decay;
@@ -1292,6 +1293,17 @@ impl ModulationVca {
         self.update_g();
         self.out = self.output_at(finite(input_v));
         self.out
+    }
+
+    /// Advances the photocoupler light-memory state without evaluating the algebraic conductance
+    /// `powf` or amplifier output (exact when `VCA OUT` is unpatched; next `step()` computes the
+    /// exact output from the up-to-date `light` state).
+    #[inline]
+    pub fn step_state_only(&mut self, control_v: f64) {
+        let u1 = self.target(finite(control_v));
+        let a = self.decay;
+        self.light = (a * self.light + u1 - a * self.u_prev - (u1 - self.u_prev) * self.foh).max(0.0);
+        self.u_prev = u1;
     }
 
     /// IC3.b's output (before R23), V.

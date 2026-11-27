@@ -161,9 +161,9 @@ enum Generator {
     White {
         gauss: Gauss,
         sigma: f64,
-        /// Each output's FIR and its history of the outputs' departures from the operating point.
+        /// Each output's FIR and its doubled history of the outputs' departures from the operating point.
         fir: [[f64; 2 * FIR_HALF + 1]; 2],
-        hist: [[f64; 2 * FIR_HALF + 1]; 2],
+        hist: [[f64; 2 * (2 * FIR_HALF + 1)]; 2],
         at: usize,
     },
 }
@@ -324,7 +324,7 @@ impl Noise {
                 gauss: Gauss::new(NOISE_SEED),
                 sigma: 0.0,
                 fir: [[0.0; 2 * FIR_HALF + 1]; 2],
-                hist: [[0.0; 2 * FIR_HALF + 1]; 2],
+                hist: [[0.0; 2 * (2 * FIR_HALF + 1)]; 2],
                 at: 0,
             },
         };
@@ -384,7 +384,7 @@ impl Noise {
                     gauss: Gauss::new(NOISE_SEED),
                     sigma: Noise::white_sigma(rate),
                     fir,
-                    hist: [[0.0; 2 * FIR_HALF + 1]; 2],
+                    hist: [[0.0; 2 * (2 * FIR_HALF + 1)]; 2],
                     at: 0,
                 }
             }
@@ -502,7 +502,7 @@ impl Noise {
                 gauss, hist, at, ..
             } => {
                 *gauss = Gauss::new(NOISE_SEED);
-                *hist = [[0.0; 2 * FIR_HALF + 1]; 2];
+                *hist = [[0.0; 2 * (2 * FIR_HALF + 1)]; 2];
                 *at = 0;
                 0.0
             }
@@ -561,16 +561,22 @@ impl Noise {
         self.knots[0] = u;
         let mut y = self.advance();
         if let Generator::White { fir, hist, at, .. } = &mut self.generator {
-            let n = 2 * FIR_HALF + 1;
+            const N: usize = 2 * FIR_HALF + 1;
+            let idx = *at;
             for o in 0..2 {
-                hist[o][*at] = y[o] - self.linear.y0[o];
+                let d = y[o] - self.linear.y0[o];
+                hist[o][idx] = d;
+                hist[o][idx + N] = d;
+                let h = &hist[o][idx + 1..idx + 1 + N];
+                let f = &fir[o];
                 let mut v = self.linear.y0[o];
-                for (j, t) in fir[o].iter().enumerate() {
-                    v += t * hist[o][(*at + 1 + j) % n];
+                for j in 0..N {
+                    v += f[j] * h[j];
                 }
                 y[o] = v;
             }
-            *at = (*at + 1) % n;
+            let next = idx + 1;
+            *at = if next == N { 0 } else { next };
         }
         y
     }

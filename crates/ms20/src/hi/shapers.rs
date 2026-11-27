@@ -33,6 +33,8 @@
 //! the instants within each sample at which the comparator's output crosses up to two levels
 //! (the ring modulator's thresholds), from the same closed form that moves it.
 
+use std::sync::Arc;
+
 use super::pw;
 use super::rt_net::RtNet;
 use super::vco_core::{Blamp, Blep, Core, CoreMap, Segment};
@@ -61,6 +63,8 @@ pub struct Outputs {
 #[derive(Debug, Clone)]
 pub struct Shapers {
     h: f64,
+    inv_h: f64,
+    h_over_c: f64,
     // The follower.
     beta: f64,
     vto: f64,
@@ -70,18 +74,20 @@ pub struct Shapers {
     raw: f64,
     g_source: f64,
     // The saw node: its load current leaving the node and the triangle, over the saw voltage.
-    load: Vec<f64>,
-    triangle: Vec<f64>,
-    c_couple: f64,
+    load: Arc<[f64; POINTS]>,
+    triangle: Arc<[f64; POINTS]>,
+    has_tri: bool,
     // The comparator.
     reference: f64,
     a: f64,
     b: f64,
+    inv_b: f64,
     x_hi: f64,
     x_lo: f64,
     /// Output per internal node volt (rout into its divider), and the divider's ratio.
     k_out: f64,
     k_pulse: f64,
+    k_out_pulse: f64,
     // State.
     vc: f64,
     vb: f64,
@@ -123,6 +129,9 @@ pub struct Shapers {
     pw_div: Option<PwDivider>,
     /// VCO 2's comparator references `(open, grounded)` for `Pulse`/`Saw` vs `Square`/`Ring` (`None` for VCO 1).
     vco2_refs: Option<(f64, f64)>,
+    /// Pre-cached `load_at(self.kink)` and `load_at(self.reference)` (refreshed on load/ref changes).
+    kink_load: (f64, f64),
+    ref_load: (f64, f64),
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -219,7 +228,31 @@ fn ideal(seg: &Segment, h: f64, t: f64) -> f64 {
 #[inline]
 fn lncosh(z: f64) -> f64 {
     let a = z.abs();
-    a + libm::log1p(libm::exp(-2.0 * a)) - std::f64::consts::LN_2
+    // For a > 19, exp(-2a) < 3.1e-17 < f64::EPSILON / 2, so ln_1p(exp(-2a)) == 0.0 in f64.
+    if a > 19.0 {
+        a - std::f64::consts::LN_2
+    } else {
+        a + (-2.0 * a).exp().ln_1p() - std::f64::consts::LN_2
+    }
+}
+
+#[inline]
+fn acosh_exp(l: f64) -> f64 {
+    // acosh(exp(l)) = l + ln(1 + sqrt(1 - exp(-2l))); for l > 19, exp(-2l) < eps/2.
+    if l > 19.0 {
+        l + std::f64::consts::LN_2
+    } else {
+        l.exp().acosh()
+    }
+}
+
+#[inline]
+fn fast_tanh(u: f64) -> f64 {
+    if u.abs() > 19.0 {
+        1.0_f64.copysign(u)
+    } else {
+        u.tanh()
+    }
 }
 
 impl Shapers {
@@ -288,18 +321,24 @@ impl Shapers {
             guess = x;
         }
         // Resample onto an even grid of the saw voltage itself.
-        let even = |ys: &[f64]| -> Vec<f64> {
-            (0..POINTS)
+        let even = |ys: &[f64]| -> Arc<[f64; POINTS]> {
+            let v: Vec<f64> = (0..POINTS)
                 .map(|k| {
                     let v = SAW_SPAN.0 + (SAW_SPAN.1 - SAW_SPAN.0) * k as f64 / (POINTS - 1) as f64;
                     let j = at_saw.partition_point(|&s| s < v).clamp(1, POINTS - 1);
                     let f = (v - at_saw[j - 1]) / (at_saw[j] - at_saw[j - 1]);
                     ys[j - 1] + f * (ys[j] - ys[j - 1])
                 })
-                .collect()
+                .collect();
+            let boxed: Box<[f64; POINTS]> = v
+                .into_boxed_slice()
+                .try_into()
+                .expect("exact POINTS length");
+            Arc::from(boxed)
         };
         let load = even(&current);
         let triangle = even(&tri);
+        let has_tri = !triangle[0].is_nan();
         // The comparator's reference with its bias current, and its output's levels. VCO 1's is
         // `pw::PARTS`, the PWM IN normal included where the build has the jack (without it, VR9's
         // top is cut from the divider on such a build).
@@ -385,8 +424,13 @@ impl Shapers {
         } else {
             None
         };
+        let h = 1.0 / rate;
+        let b = gm / imax;
+        let k_pulse = r_b / (r_a + r_b);
         let mut s = Self {
-            h: 1.0 / rate,
+            h,
+            inv_h: rate,
+            h_over_c: h / c_couple,
             beta: card.beta,
             vto: card.vto,
             lambda: card.lambda,
@@ -399,14 +443,16 @@ impl Shapers {
             g_source: 1.0 / ohms(&parts, source)?,
             load,
             triangle,
-            c_couple,
+            has_tri,
             reference,
             a: imax / cx,
-            b: gm / imax,
+            b,
+            inv_b: 1.0 / b,
             x_hi: levels[0] / k_out,
             x_lo: levels[1] / k_out,
             k_out,
-            k_pulse: r_b / (r_a + r_b),
+            k_pulse,
+            k_out_pulse: k_out * k_pulse,
             vc: 0.0,
             vb: 0.0,
             x: levels[0] / k_out,
@@ -434,6 +480,8 @@ impl Shapers {
             crossings: Crossings::default(),
             pw_div,
             vco2_refs,
+            kink_load: (0.0, 0.0),
+            ref_load: (0.0, 0.0),
         };
         s.delay = [s.x; Blep::LATENCY + 1];
         // VCO 1's triangle: its kink where the table bends most within a volt of zero, and its
@@ -452,6 +500,7 @@ impl Shapers {
             s.below = s.triangle_slope(s.kink - 0.3);
             s.above = s.triangle_slope(s.kink + 0.3);
         }
+        s.refresh_cached_loads();
         Ok(s)
     }
 
@@ -554,7 +603,7 @@ impl Shapers {
         if n < 2 {
             return 0.0;
         }
-        let x = (libm::log(i / self.glitch_i0) / self.glitch_step).clamp(0.0, (n - 1) as f64);
+        let x = ((i / self.glitch_i0).ln() / self.glitch_step).clamp(0.0, (n - 1) as f64);
         let k = (x as usize).min(n - 2);
         let f = x - k as f64;
         self.glitch[k] * (1.0 - f) + self.glitch[k + 1] * f
@@ -575,11 +624,14 @@ impl Shapers {
     /// table, and the mixer's load where it is set.
     #[inline]
     fn load_at(&self, v: f64) -> (f64, f64) {
-        let step = (SAW_SPAN.1 - SAW_SPAN.0) / (POINTS - 1) as f64;
-        let f = ((v - SAW_SPAN.0) / step).clamp(0.0, (POINTS - 1) as f64 - 1e-9);
-        let k = f as usize;
-        let slope = (self.load[k + 1] - self.load[k]) / step;
-        let table = self.load[k] + (f - k as f64) * (self.load[k + 1] - self.load[k]);
+        const STEP: f64 = (SAW_SPAN.1 - SAW_SPAN.0) / (POINTS - 1) as f64;
+        const INV_STEP: f64 = (POINTS - 1) as f64 / (SAW_SPAN.1 - SAW_SPAN.0);
+        let vc = v.clamp(SAW_SPAN.0, SAW_SPAN.1);
+        let f = (vc - SAW_SPAN.0) * INV_STEP;
+        let k = (f as usize).min(POINTS - 2);
+        let d = self.load[k + 1] - self.load[k];
+        let slope = d * INV_STEP;
+        let table = self.load[k] + (vc - (SAW_SPAN.0 + k as f64 * STEP)) * slope;
         if self.saw_load == 0.0 {
             (table, slope)
         } else {
@@ -587,12 +639,19 @@ impl Shapers {
         }
     }
 
+    #[inline]
+    fn refresh_cached_loads(&mut self) {
+        self.kink_load = self.load_at(self.kink);
+        self.ref_load = self.load_at(self.reference);
+    }
+
     /// The mixer's load on the saw node, a conductance to ground, S (its LEVEL pot through R4 for
     /// VCO 1, straight for VCO 2, when the mixer selects the saw: `Mixer::source_loads`; 0 when
     /// it does not). Applied from the next sample; allocates nothing.
     pub fn set_saw_load(&mut self, siemens: f64) {
-        if siemens.is_finite() && siemens >= 0.0 {
+        if siemens.is_finite() && siemens >= 0.0 && siemens != self.saw_load {
             self.saw_load = siemens;
+            self.refresh_cached_loads();
         }
     }
 
@@ -602,7 +661,11 @@ impl Shapers {
             return Err("invalid pulse_width".into());
         }
         if let Some(div) = self.pw_div {
-            self.reference = div.threshold(pulse_width)?;
+            let next = div.threshold(pulse_width)?;
+            if next != self.reference {
+                self.reference = next;
+                self.ref_load = self.load_at(self.reference);
+            }
         }
         Ok(())
     }
@@ -611,7 +674,11 @@ impl Shapers {
     /// `SW-4.reference` (`Square`/`Ring`), allocating nothing (no-op on VCO 1).
     pub fn set_vco2_square(&mut self, grounded: bool) {
         if let Some((open, gnd)) = self.vco2_refs {
-            self.reference = if grounded { gnd } else { open };
+            let next = if grounded { gnd } else { open };
+            if next != self.reference {
+                self.reference = next;
+                self.ref_load = self.load_at(self.reference);
+            }
         }
     }
 
@@ -663,9 +730,10 @@ impl Shapers {
 
     #[inline]
     fn triangle_at(&self, v: f64) -> f64 {
-        let step = (SAW_SPAN.1 - SAW_SPAN.0) / (POINTS - 1) as f64;
-        let f = ((v - SAW_SPAN.0) / step).clamp(0.0, (POINTS - 1) as f64 - 1e-9);
-        let k = f as usize;
+        const INV_STEP: f64 = (POINTS - 1) as f64 / (SAW_SPAN.1 - SAW_SPAN.0);
+        const MAX_F: f64 = (POINTS - 1) as f64 - 1e-9;
+        let f = ((v - SAW_SPAN.0) * INV_STEP).clamp(0.0, MAX_F);
+        let k = (f as usize).min(POINTS - 2);
         self.triangle[k] + (f - k as f64) * (self.triangle[k + 1] - self.triangle[k])
     }
 
@@ -714,21 +782,29 @@ impl Shapers {
     }
 
     /// The per-sample follower: from the last solution moved by its slope, one or two Newton
-    /// steps (a step under a microvolt leaves an error of about its square).
-    fn follow_tracked(&mut self, vr: f64, vc: f64) -> f64 {
+    /// steps (a step under a microvolt leaves an error of about its square). Returns `(vb, i_saw)`
+    /// so the caller avoids a redundant `load_at(vb - vc)` lookup.
+    fn follow_tracked(&mut self, vr: f64, vc: f64) -> (f64, f64) {
         let mut vb = if self.last_vr.is_finite() && self.vb.is_finite() {
             self.vb + self.last_gain * (vr - self.last_vr)
         } else {
             self.follow(vr, vc)
         };
+        let mut last_ls = 0.0;
+        let mut last_dls = 0.0;
+        let mut last_step = 0.0;
         for k in 0..CAP {
             let (ls, dls) = self.load_at(vb - vc);
+            last_ls = ls;
+            last_dls = dls;
             let l = vb * self.g_source + ls;
             let dl = self.g_source + dls;
             let (id, d_vb, d_vr) = self.drain(vr, vb, l, dl);
             let df = d_vb - dl;
             let step = -(id - l) / df;
-            vb += step.clamp(-2.0, 2.0);
+            let clamped = step.clamp(-2.0, 2.0);
+            vb += clamped;
+            last_step = clamped;
             if step.abs() < 1e-6 {
                 self.last_gain = -d_vr / df;
                 break;
@@ -738,71 +814,93 @@ impl Shapers {
             }
         }
         self.last_vr = vr;
-        vb
+        (vb, last_ls + last_dls * last_step)
     }
 
-    /// The ramp voltage at which the saw is `saw`, and the follower's slope there.
-    fn inverse(&self, saw: f64) -> (f64, f64) {
+    /// Ramp voltage at which the saw is `saw`, given precomputed `ls = load_at(saw).0`.
+    #[inline]
+    fn inverse_vr_only(&self, saw: f64, ls: f64) -> (f64, f64, f64) {
         let vb = saw + self.vc;
-        let (ls, dls) = self.load_at(saw);
         let l = vb * self.g_source + ls;
-        let dl = self.g_source + dls;
         let w = self.raw - self.rd * l - vb - self.rs * l;
         let u = (l / (self.beta * (1.0 + self.lambda * w))).max(0.0).sqrt();
         let vr = vb + self.rs * l + self.vto + u;
+        (vr, vb, l)
+    }
+
+    /// Follower slope at `(vr, vb, l)` returned by [`Shapers::inverse_vr_only`] and `dls = load_at(saw).1`.
+    #[inline]
+    fn inverse_gain(&self, vr: f64, vb: f64, l: f64, dls: f64) -> f64 {
+        let dl = self.g_source + dls;
         let (_, d_vb, d_vr) = self.drain(vr, vb, l, dl);
-        (vr, if d_vb != dl { -d_vr / (d_vb - dl) } else { 1.0 })
+        if d_vb != dl { -d_vr / (d_vb - dl) } else { 1.0 }
+    }
+
+    /// The ramp voltage at which the saw is `saw`, and the follower's slope there.
+    #[inline]
+    fn inverse(&self, saw: f64) -> (f64, f64) {
+        let (ls, dls) = self.load_at(saw);
+        let (vr, vb, l) = self.inverse_vr_only(saw, ls);
+        (vr, self.inverse_gain(vr, vb, l, dls))
     }
 
     /// One sample after the core's: its outputs aligned with the core's.
     pub fn tick(&mut self, core: &Core) -> Outputs {
         let seg = *core.segment();
         let h = self.h;
+        let inv_h = self.inv_h;
+        let has_tri = self.has_tri;
         // Each reset: the saw's and triangle's jumps (steps), and their changes of slope there
         // (the follower's slope and the triangle's differ either side of the jump).
-        let keep = self.vb;
-        for k in 0..seg.count {
-            let low = self.follow(seg.reset_from[k], self.vc) - self.vc;
-            let high = self.follow(seg.top, self.vc) - self.vc;
-            let (_, g_low) = self.inverse(low);
-            let (_, g_high) = self.inverse(high);
-            let frac = seg.resets[k];
-            self.saw_steps.step(high - low, frac);
-            // The triangle's glitch: a pulse of its area, a quarter of a microsecond wide.
-            let area = self.glitch_at(core.current());
-            if area != 0.0 {
-                let w = 0.25e-6 / h;
-                let (a, b) = if frac + w <= 1.0 {
-                    (frac, frac + w)
-                } else {
-                    (frac - w, frac)
-                };
-                self.triangle_steps.step(area / (w * h), a.max(0.0));
-                self.triangle_steps.step(-area / (w * h), b.min(1.0));
+        if seg.count > 0 {
+            let keep = self.vb;
+            for k in 0..seg.count {
+                let low = self.follow(seg.reset_from[k], self.vc) - self.vc;
+                let high = self.follow(seg.top, self.vc) - self.vc;
+                let (_, g_low) = self.inverse(low);
+                let (_, g_high) = self.inverse(high);
+                let frac = seg.resets[k];
+                self.saw_steps.step(high - low, frac);
+                let (before, after) = (-g_low * seg.slope, -g_high * seg.slope);
+                self.saw_kinks.kink(after - before, frac);
+                if has_tri {
+                    // The triangle's glitch: a pulse of its area, a quarter of a microsecond wide.
+                    let area = self.glitch_at(core.current());
+                    if area != 0.0 {
+                        let w = 0.25e-6 * inv_h;
+                        let (a, b) = if frac + w <= 1.0 {
+                            (frac, frac + w)
+                        } else {
+                            (frac - w, frac)
+                        };
+                        let height = area / (w * h);
+                        self.triangle_steps.step(height, a.max(0.0));
+                        self.triangle_steps.step(-height, b.min(1.0));
+                    }
+                    self.triangle_steps
+                        .step(self.triangle_at(high) - self.triangle_at(low), frac);
+                    self.triangle_kinks.kink(
+                        self.triangle_slope(high) * after - self.triangle_slope(low) * before,
+                        frac,
+                    );
+                }
             }
-            self.triangle_steps
-                .step(self.triangle_at(high) - self.triangle_at(low), frac);
-            let (before, after) = (-g_low * seg.slope, -g_high * seg.slope);
-            self.saw_kinks.kink(after - before, frac);
-            self.triangle_kinks.kink(
-                self.triangle_slope(high) * after - self.triangle_slope(low) * before,
-                frac,
-            );
+            self.vb = keep;
         }
-        self.vb = keep;
         // The triangle's kink where the falling ideal saw crosses it.
-        if !self.triangle[0].is_nan() {
-            let (vr_kink, g) = self.inverse(self.kink);
+        if has_tri {
+            let (vr_kink, vb_kink, l_kink) = self.inverse_vr_only(self.kink, self.kink_load.0);
             let mut t = 0.0;
             let mut v = seg.v0;
             for k in 0..=seg.count {
                 let end = if k < seg.count { seg.resets[k] * h } else { h };
                 let v_end = v - seg.slope * (end - t);
                 if v > vr_kink && v_end <= vr_kink {
+                    let g = self.inverse_gain(vr_kink, vb_kink, l_kink, self.kink_load.1);
                     let at = t + (v - vr_kink) / seg.slope;
                     let ds = -g * seg.slope;
                     self.triangle_kinks
-                        .kink((self.below - self.above) * ds, at / h);
+                        .kink((self.below - self.above) * ds, at * inv_h);
                 }
                 t = end;
                 v = seg.top;
@@ -810,30 +908,44 @@ impl Shapers {
         }
         // Everything at the ideal ramp's undelayed instant (the comparator's input needs the
         // coupling capacitor at that instant), delayed for the output with the corrections.
-        let vb = self.follow_tracked(core.ramp(), self.vc);
+        let (vb, i) = self.follow_tracked(core.ramp(), self.vc);
         self.vb = vb;
         let vs = vb - self.vc;
-        let (i, _) = self.load_at(vs);
-        self.vc += self.h * i / self.c_couple;
-        self.late[self.at] = [vb, vs, self.triangle_at(vs)];
-        let shape = *core.shape();
-        let pulse = self.comparator(&seg, &shape);
+        self.vc += self.h_over_c * i;
+        let tri_now = if has_tri {
+            self.triangle_at(vs)
+        } else {
+            f64::NAN
+        };
+        self.late[self.at] = [vb, vs, tri_now];
+        let pulse = self.comparator_lazy(&seg, || core.shape_now());
         let [b, s, t] = self.late[self.at];
+        let triangle = if has_tri {
+            t + self.triangle_steps.take() + self.triangle_kinks.take()
+        } else {
+            f64::NAN
+        };
         Outputs {
             buffer: b,
             saw: s + self.saw_steps.take() + self.saw_kinks.take(),
-            triangle: t + self.triangle_steps.take() + self.triangle_kinks.take(),
+            triangle,
             pulse,
         }
+    }
+
+    /// The comparator over one sample; returns its output delayed.
+    #[cfg(test)]
+    fn comparator(&mut self, seg: &Segment, shape: &[f64; SHAPE]) -> f64 {
+        self.comparator_lazy(seg, || *shape)
     }
 
     /// The comparator over one sample; returns its output delayed. Its input follows the ideal
     /// ramp, and through each reset (from `SHAPE_PRE` before the ideal jump to `SHAPE_POST` after
     /// it) the real ramp: the falling line plus the reset's recorded rise. A reset due within
     /// `SHAPE_PRE` after the sample is predicted at the present slope.
-    fn comparator(&mut self, seg: &Segment, shape: &[f64; SHAPE]) -> f64 {
+    fn comparator_lazy(&mut self, seg: &Segment, get_shape: impl FnOnce() -> [f64; SHAPE]) -> f64 {
         self.crossings.count = 0;
-        let (vr_switch, gain) = self.inverse(self.reference);
+        let (vr_switch, vb_sw, l_sw) = self.inverse_vr_only(self.reference, self.ref_load.0);
         let h = self.h;
         // Resets whose windows touch this sample, as times from the sample's start.
         let mut resets = [f64::NAN; 6];
@@ -846,12 +958,63 @@ impl Shapers {
             resets[n] = seg.resets[k] * h;
             n += 1;
         }
-        let v_end = ideal(seg, h, h);
-        let next = h + (v_end - seg.threshold) / seg.slope;
-        if next - SHAPE_PRE < h && n < resets.len() {
-            resets[n] = next;
+        let v_end = if seg.count == 0 {
+            seg.v0 - seg.slope * h
+        } else {
+            ideal(seg, h, h)
+        };
+        if seg.slope > 0.0 && v_end - seg.threshold < SHAPE_PRE * seg.slope && n < resets.len() {
+            resets[n] = h + (v_end - seg.threshold) / seg.slope;
             n += 1;
         }
+        let inv_h = self.inv_h;
+        let (lo, hi) = (self.x_lo, self.x_hi);
+        // Fast path (>95% of all samples): no reset and no reset window touches this sample, so
+        // the ramp is a single straight line from `seg.v0` to `v_end` across `[0, h]`.
+        // Follower gain is strictly positive, so `outwards(v)` depends only on `vr_switch - v`.
+        if n == 0 && seg.count == 0 {
+            self.since_reset += h;
+            let clamped_out = (self.x >= hi && vr_switch > seg.v0 && vr_switch > v_end)
+                || (self.x <= lo && vr_switch < seg.v0 && vr_switch < v_end);
+            if clamped_out {
+                self.delay[self.at] = self.x;
+                self.at += 1;
+                if self.at == self.delay.len() {
+                    self.at = 0;
+                }
+                return (self.delay[self.at] + self.pulse_kinks.take()) * self.k_out_pulse;
+            }
+            let gain = self.inverse_gain(vr_switch, vb_sw, l_sw, self.ref_load.1);
+            let d0 = gain * (vr_switch - seg.v0);
+            let q = gain * seg.slope;
+            let (x1, _) = self.run_signed(self.x, d0, q, 0.0, h);
+            for side in 0..2 {
+                let (w, m1, m2) = self.curve[side];
+                if w != 0.0 {
+                    let mean = m1 / w;
+                    let spread = (m2 / w - mean * mean).max(0.0).sqrt();
+                    for at in [mean - spread, mean + spread] {
+                        self.pulse_kinks.kink(0.5 * w, (at * inv_h).clamp(0.0, 1.0));
+                    }
+                }
+            }
+            self.curve = [(0.0, 0.0, 0.0); 2];
+            self.x = x1;
+            self.delay[self.at] = x1;
+            self.at += 1;
+            if self.at == self.delay.len() {
+                self.at = 0;
+            }
+            return (self.delay[self.at] + self.pulse_kinks.take()) * self.k_out_pulse;
+        }
+
+        let gain = self.inverse_gain(vr_switch, vb_sw, l_sw, self.ref_load.1);
+        let outwards = |v: f64| {
+            let d = gain * (vr_switch - v);
+            (self.x >= hi && d > 0.0) || (self.x <= lo && d < 0.0)
+        };
+
+        let shape = get_shape();
         let window = &resets[..n];
         // The ramp at `t` in the sample.
         let ramp = |t: f64| -> f64 {
@@ -886,14 +1049,9 @@ impl Shapers {
         cuts[m] = h;
         m += 1;
         let cuts = &mut cuts[..m];
-        cuts.sort_by(|a, b| a.total_cmp(b));
+        cuts.sort_unstable_by(f64::total_cmp);
         // Clamped and pushed outwards at every cut (and so between them, the input being a line
         // between cuts): nothing moves this sample.
-        let (lo, hi) = (self.x_lo, self.x_hi);
-        let outwards = |v: f64| {
-            let d = gain * (vr_switch - v);
-            (self.x >= hi && d > 0.0) || (self.x <= lo && d < 0.0)
-        };
         if outwards(ramp(0.0))
             && cuts
                 .iter()
@@ -906,8 +1064,11 @@ impl Shapers {
                 self.since_reset + h
             };
             self.delay[self.at] = self.x;
-            self.at = (self.at + 1) % self.delay.len();
-            return (self.delay[self.at] + self.pulse_kinks.take()) * self.k_out * self.k_pulse;
+            self.at += 1;
+            if self.at == self.delay.len() {
+                self.at = 0;
+            }
+            return (self.delay[self.at] + self.pulse_kinks.take()) * self.k_out_pulse;
         }
         let mut x = self.x;
         let mut prev = cuts[0];
@@ -929,7 +1090,7 @@ impl Shapers {
                 let d_new = gain * (vr_switch - v_next);
                 let change = self.slope_of(x, d_new, 1.0) - self.slope_of(x, d_old, 1.0);
                 if change != 0.0 {
-                    self.pulse_kinks.kink(change, c / h);
+                    self.pulse_kinks.kink(change, c * inv_h);
                 }
             }
             prev = c;
@@ -948,26 +1109,29 @@ impl Shapers {
                 let mean = m1 / w;
                 let spread = (m2 / w - mean * mean).max(0.0).sqrt();
                 for at in [mean - spread, mean + spread] {
-                    self.pulse_kinks.kink(0.5 * w, (at / h).clamp(0.0, 1.0));
+                    self.pulse_kinks.kink(0.5 * w, (at * inv_h).clamp(0.0, 1.0));
                 }
             }
         }
         self.curve = [(0.0, 0.0, 0.0); 2];
         self.x = x;
         self.delay[self.at] = x;
-        self.at = (self.at + 1) % self.delay.len();
-        (self.delay[self.at] + self.pulse_kinks.take()) * self.k_out * self.k_pulse
+        self.at += 1;
+        if self.at == self.delay.len() {
+            self.at = 0;
+        }
+        (self.delay[self.at] + self.pulse_kinks.take()) * self.k_out_pulse
     }
 
     /// The node's slope at `x` with input `d` (zero while it is clamped and pushed outwards);
     /// `sign` -1 for the mirrored node.
+    #[inline]
     fn slope_of(&self, x: f64, d: f64, sign: f64) -> f64 {
         let (lo, hi) = self.clamps(sign);
-        let p = libm::tanh(self.b * d);
-        if (x >= hi && p >= 0.0) || (x <= lo && p <= 0.0) {
+        if (x >= hi && d >= 0.0) || (x <= lo && d <= 0.0) {
             0.0
         } else {
-            self.a * p
+            self.a * fast_tanh(self.b * d)
         }
     }
 
@@ -993,7 +1157,7 @@ impl Shapers {
     /// with `vd = d0 + q tau`, `q >= 0`; its changes of slope added as band-limited kinks (in the
     /// unmirrored node). Returns its end and its slope there.
     fn run(&mut self, mut x: f64, d0: f64, q: f64, t0: f64, len: f64, sign: f64) -> (f64, f64) {
-        let (a, b, h) = (self.a, self.b, self.h);
+        let (a, b, inv_b, inv_h) = (self.a, self.b, self.inv_b, self.inv_h);
         let (lo, hi) = self.clamps(sign);
         if len <= 0.0 {
             return (x, self.slope_of(x, d0, sign));
@@ -1014,44 +1178,48 @@ impl Shapers {
                 }
             }
             if tc < len {
-                self.pulse_kinks.kink(-sign * s, (t0 + tc) / h);
+                self.pulse_kinks.kink(-sign * s, (t0 + tc) * inv_h);
                 return (target, 0.0);
             }
             return (x + s * len, s);
         }
         let d = |tau: f64| d0 + q * tau;
+        let inv_q = 1.0 / q;
+        let tz_zero = -d0 * inv_q;
+        let inv_k = (b * q) / a;
+        let k = 1.0 / inv_k;
+        let watching = self.watch[0].is_finite() || self.watch[1].is_finite();
         let mut tau = 0.0;
         let mut released = false;
         for _ in 0..6 {
             if tau >= len {
                 break;
             }
-            let p = libm::tanh(b * d(tau));
+            let ds = d(tau);
             // At the instant of release the input stage gives nothing yet; the node is free.
-            let clamped = !released && ((x >= hi && p >= 0.0) || (x <= lo && p <= 0.0));
+            // `b > 0`, so `tanh(b * ds)` has the exact sign of `ds`.
+            let clamped = !released && ((x >= hi && ds >= 0.0) || (x <= lo && ds <= 0.0));
             released = false;
             if clamped {
-                let tz = -d0 / q;
-                if tz <= tau || tz >= len {
+                if tz_zero <= tau || tz_zero >= len {
                     return (x, 0.0);
                 }
-                tau = tz;
+                tau = tz_zero;
                 released = true;
                 continue;
             }
-            let ds = d(tau);
-            let k = a / (b * q);
+            let l_ds = lncosh(b * ds);
             let hit = |target: f64, s: f64| -> Option<f64> {
-                let l = lncosh(b * ds) + (target - x) / k;
+                let l = l_ds + (target - x) * inv_k;
                 if l < 0.0 {
                     return None;
                 }
-                let z = libm::acosh(libm::exp(l)) / b;
-                let tc = (s * z - d0) / q;
+                let z = acosh_exp(l) * inv_b;
+                let tc = (s * z - d0) * inv_q;
                 (tc > tau && tc <= len).then_some(tc)
             };
             let down = if ds < 0.0 {
-                let tz = (-d0 / q).min(len);
+                let tz = tz_zero.min(len);
                 hit(lo, -1.0).filter(|&tc| tc <= tz)
             } else {
                 None
@@ -1063,50 +1231,44 @@ impl Shapers {
                     None => (len, None),
                 },
             };
+            let end_x = match target {
+                Some(level) => level,
+                None => (x + k * (lncosh(b * d(stop)) - l_ds)).clamp(lo, hi),
+            };
             // The watched levels crossed in this piece: the same closed form, either side of
             // the input's zero (the node falls while it is negative, rises after), solved only for
             // a level within the piece's span (its ends and, where the input crosses zero in
             // it, its turning point).
-            let watching = self.watch[0].is_finite() || self.watch[1].is_finite();
-            let (span_lo, span_hi) = if watching {
-                let end = match target {
-                    Some(level) => level,
-                    None => (x + k * (lncosh(b * d(stop)) - lncosh(b * ds))).clamp(lo, hi),
-                };
-                let tz = -d0 / q;
-                let turn = if tz > tau && tz < stop {
-                    x - k * lncosh(b * ds)
+            if watching {
+                let turn = if tz_zero > tau && tz_zero < stop {
+                    x - k * l_ds
                 } else {
                     x
                 };
-                (x.min(end).min(turn), x.max(end).max(turn))
-            } else {
-                (f64::NAN, f64::NAN)
-            };
-            for (j, level) in self.targets(sign).into_iter().enumerate() {
-                if !(level >= span_lo && level <= span_hi) {
-                    continue;
-                }
-                let l = lncosh(b * ds) + (level - x) / k;
-                if l < 0.0 {
-                    continue;
-                }
-                let z = libm::acosh(libm::exp(l)) / b;
-                for s in [-1.0, 1.0] {
-                    let tc = (s * z - d0) / q;
-                    if tc > tau && tc <= stop {
-                        self.crossed(t0 + tc, j, s > 0.0, sign);
+                let span_lo = x.min(end_x).min(turn);
+                let span_hi = x.max(end_x).max(turn);
+                for (j, level) in self.targets(sign).into_iter().enumerate() {
+                    if !(level >= span_lo && level <= span_hi) {
+                        continue;
+                    }
+                    let l = l_ds + (level - x) * inv_k;
+                    if l < 0.0 {
+                        continue;
+                    }
+                    let z = acosh_exp(l) * inv_b;
+                    for s in [-1.0, 1.0] {
+                        let tc = (s * z - d0) * inv_q;
+                        if tc > tau && tc <= stop {
+                            self.crossed(t0 + tc, j, s > 0.0, sign);
+                        }
                     }
                 }
             }
             self.soft(d0, q, tau, stop, t0, sign);
-            x = match target {
-                Some(level) => level,
-                None => (x + k * (lncosh(b * d(stop)) - lncosh(b * ds))).clamp(lo, hi),
-            };
+            x = end_x;
             if target.is_some() {
                 self.pulse_kinks
-                    .kink(-sign * a * libm::tanh(b * d(stop)), (t0 + stop) / h);
+                    .kink(-sign * a * fast_tanh(b * d(stop)), (t0 + stop) * inv_h);
             }
             tau = stop;
         }
@@ -1119,17 +1281,19 @@ impl Shapers {
     /// already).
     fn soft(&mut self, d0: f64, q: f64, ta: f64, tb: f64, t0: f64, sign: f64) {
         let (a, b, h) = (self.a, self.b, self.h);
-        let edge = 4.0 / b;
-        let lo = ((-edge - d0) / q).max(ta);
-        let hi = ((edge - d0) / q).min(tb);
+        let edge = 4.0 * self.inv_b;
+        let inv_q = 1.0 / q;
+        let lo = ((-edge - d0) * inv_q).max(ta);
+        let hi = ((edge - d0) * inv_q).min(tb);
         if hi <= lo || hi - lo > 8.0 * h {
             return;
         }
         // On a fixed grid of sixteenths of the sample (so a split piece places the same kinks),
         // each cell's change of slope at the middle of its part within [lo, hi].
-        let cell = h / 16.0;
-        let mut c = ((t0 + lo) / cell).floor() * cell - t0;
-        let mut prev = libm::tanh(b * (d0 + q * lo));
+        let cell = h * (1.0 / 16.0);
+        let inv_cell = 16.0 * self.inv_h;
+        let mut c = ((t0 + lo) * inv_cell).floor() * cell - t0;
+        let mut prev = (b * (d0 + q * lo)).tanh();
         let mut from = lo;
         for _ in 0..200 {
             if from >= hi {
@@ -1137,7 +1301,7 @@ impl Shapers {
             }
             let to = (c + cell).min(hi);
             if to > from {
-                let next = libm::tanh(b * (d0 + q * to));
+                let next = (b * (d0 + q * to)).tanh();
                 let w = sign * a * (next - prev);
                 let at = t0 + 0.5 * (from + to);
                 let side = usize::from(w < 0.0);

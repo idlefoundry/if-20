@@ -207,6 +207,9 @@ pub struct Voice {
     last_controls: rev1::Controls,
     last_mg: mg::Output,
     last_esp: EspOutput,
+    /// True once ESP has received non-zero signal or been plugged into `EspIn` (avoids stepping
+    /// an idle, unpatched ESP at rest when `ext_audio_v == 0.0`).
+    esp_awake: bool,
     last_out: f64,
     last_pw_patched: bool,
     xfade_from: f64,
@@ -506,6 +509,7 @@ impl Voice {
             last_controls: controls,
             last_mg,
             last_esp: EspOutput::default(),
+            esp_awake: false,
             last_out: 0.0,
             last_pw_patched: false,
             xfade_from: 0.0,
@@ -1342,12 +1346,11 @@ impl Voice {
         self.tick_regate();
         let rev2_active = self.use_rev2 && self.filters_rev2.is_some();
         let render = self.render();
-        // Fast unpatched path: identical execution and CPU budget to REV 1/2 voice when no patch
-        // cables, external audio, or ESP signal level are active.
-        let esp_active = ext_audio_v.abs() > 1e-9
-            || self.panel.esp_gain > 1e-6
-            || self.is_in_plugged(InJack::EspIn);
-        if self.patch.is_empty() && self.ext_in_mask == 0 && !esp_active && self.mod_wheel == 0.0 {
+        // Fast unpatched path: identical execution and CPU budget when no patch cables, external
+        // CV, or live ESP input signal are active (mod wheel is applied directly to T.EXT).
+        let esp_needed =
+            self.esp_awake || ext_audio_v.abs() > 1e-9 || self.is_in_plugged(InJack::EspIn);
+        if self.patch.is_empty() && self.ext_in_mask == 0 && !esp_needed {
             let trig = self.trigger.tick(self.key_held);
             let prev_trig = self.last_trigger;
             self.last_trigger = trig;
@@ -1362,7 +1365,8 @@ impl Voice {
             } else {
                 0.0
             };
-            self.pitch.tick_currents_mod(mg_out.triangle, eg1_out.vco);
+            let total_in = mg_out.triangle + self.mod_wheel * 4.0;
+            self.pitch.tick_currents_mod(total_in, eg1_out.vco);
             self.advance_drive();
             let eg2_vcf = -eg2_out.reverse;
             let (hp_eg, lp_eg, vca) = (eg2_vcf, eg2_vcf, eg2_out.vca);
@@ -1396,12 +1400,21 @@ impl Voice {
         let prev_eg1_trig = self.last_eg1_trigger;
         self.last_eg1_trigger = eg1_trig;
 
-        // 2. Step envelopes, MG, and noise (always stepped so White/Pink jacks are live).
+        // 2. Step envelopes, MG, and noise (only step noise when needed by VCO 1, White/Pink, or S&H).
         let eg1_out = self.eg1.advance(prev_eg1_trig, eg1_trig, self.dt)?;
         let eg2_out = self.eg2.advance(prev_trig, trig, self.dt)?;
         let mg_out = self.mg.step();
         self.last_mg = mg_out;
-        let noise_out = self.noise.step();
+        let need_sh = self.patch.has_output(OutJack::ShOut);
+        let need_noise = self.panel.waveform_one == WaveformOne::Noise
+            || self.patch.has_output(OutJack::White)
+            || self.patch.has_output(OutJack::Pink)
+            || (need_sh && !self.is_in_plugged(InJack::ShIn));
+        let noise_out = if need_noise {
+            self.noise.step()
+        } else {
+            [0.0; 2]
+        };
 
         // Publish primary modulation/source outputs onto JackBus.
         self.jacks.set(OutJack::MgTri, mg_out.triangle);
@@ -1417,33 +1430,50 @@ impl Voice {
             .set(OutJack::TrigSwOut, if self.trig_sw_held { 5.0 } else { 0.0 });
         self.jacks.set(OutJack::Wheel, self.wheel.output().0);
 
-        // 3. Step ESP (External Signal Processor).
+        // 3. Step ESP (External Signal Processor) when driven or already awake.
         let esp_in = self.read_in_or(InJack::EspIn, ext_audio_v);
-        let esp_out = self.esp.step(esp_in);
-        self.last_esp = esp_out;
-        self.jacks.set(OutJack::EspAmp, esp_out.amp_out);
-        self.jacks.set(OutJack::EspBpf, esp_out.bpf_out);
-        self.jacks.set(OutJack::EspCvOut, esp_out.cv_out);
-        self.jacks.set(OutJack::EspEnv, esp_out.env_out);
-        self.jacks.set(OutJack::EspTrig, esp_out.trig_out);
+        if esp_in.abs() > 1e-9 {
+            self.esp_awake = true;
+        }
+        if self.esp_awake
+            || self.patch.has_output(OutJack::EspAmp)
+            || self.patch.has_output(OutJack::EspBpf)
+            || self.patch.has_output(OutJack::EspCvOut)
+            || self.patch.has_output(OutJack::EspEnv)
+            || self.patch.has_output(OutJack::EspTrig)
+        {
+            let esp_out = self.esp.step(esp_in);
+            self.last_esp = esp_out;
+            self.jacks.set(OutJack::EspAmp, esp_out.amp_out);
+            self.jacks.set(OutJack::EspBpf, esp_out.bpf_out);
+            self.jacks.set(OutJack::EspCvOut, esp_out.cv_out);
+            self.jacks.set(OutJack::EspEnv, esp_out.env_out);
+            self.jacks.set(OutJack::EspTrig, esp_out.trig_out);
+        }
 
-        // 4. Step Sample & Hold and optical Modulation VCA.
-        let sh_in = self.read_in_or(InJack::ShIn, noise_out[1]);
-        let sh_clk = self.read_in_or(InJack::ShClock, mg_out.pulse);
-        let sh_v = self.sh.step(sh_in, sh_clk);
-        self.jacks.set(OutJack::ShOut, sh_v);
+        // 4. Step Sample & Hold (when patched) and optical Modulation VCA (state-only when unpatched).
+        if need_sh {
+            let sh_in = self.read_in_or(InJack::ShIn, noise_out[1]);
+            let sh_clk = self.read_in_or(InJack::ShClock, mg_out.pulse);
+            let sh_v = self.sh.step(sh_in, sh_clk);
+            self.jacks.set(OutJack::ShOut, sh_v);
+        }
 
-        let vca_in = self.read_in_or(InJack::VcaIn, 0.0);
         let vca_cv = self.read_in_or(InJack::VcaCv, eg1_out.mvca);
-        let mvca_v = self.mvca.step(vca_in, vca_cv);
-        self.jacks.set(OutJack::VcaOut, mvca_v);
+        if self.patch.has_output(OutJack::VcaOut) {
+            let vca_in = self.read_in_or(InJack::VcaIn, 0.0);
+            let mvca_v = self.mvca.step(vca_in, vca_cv);
+            self.jacks.set(OutJack::VcaOut, mvca_v);
+        } else {
+            self.mvca.step_state_only(vca_cv);
+        }
 
         // 5. Pitch CV overrides (`hzv_in` or K-2 MK II `voct_in`) and `PWM IN`.
         if let Some(hzv) = self.read_in(InJack::HzvIn) {
             self.pitch.set_cv_override(Some(hzv));
         } else if let Some(voct) = self.read_in(InJack::VOctIn) {
             // 1 V/Oct -> Hz/V (0 V = C2 ~ 1.0 V Hz/V, +1 V = +1 octave).
-            let hzv = libm::exp2(voct.clamp(-3.0, 4.0));
+            let hzv = voct.clamp(-3.0, 4.0).exp2();
             self.pitch.set_cv_override(Some(hzv));
         } else {
             self.pitch.set_cv_override(None);

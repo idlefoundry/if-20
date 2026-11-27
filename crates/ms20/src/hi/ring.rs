@@ -348,6 +348,8 @@ pub struct Ring {
     h: f64,
     /// `@ring_wave`'s two levels at the present load (gates' output low, high).
     pub levels: [f64; 2],
+    /// Last applied load conductance (S) so repeated unchanged `set_load` calls skip bisection.
+    last_load: f64,
     /// Each input above each of its thresholds; each input's logic; the gates' output.
     above: [[bool; 2]; 2],
     logic: [bool; 2],
@@ -401,6 +403,7 @@ impl Ring {
             output,
             h: 1.0 / rate,
             levels: [output.level(false, 0.0), output.level(true, 0.0)],
+            last_load: 0.0,
             above: [[false; 2]; 2],
             logic: [false; 2],
             out: false,
@@ -425,9 +428,10 @@ impl Ring {
     /// while RING is selected). Applied at once, as a step of the present level; allocates
     /// nothing.
     pub fn set_load(&mut self, siemens: f64) {
-        if !siemens.is_finite() || siemens < 0.0 {
+        if !siemens.is_finite() || siemens < 0.0 || siemens == self.last_load {
             return;
         }
+        self.last_load = siemens;
         let old = self.levels[usize::from(self.out)];
         self.levels = [
             self.output.level(false, siemens),

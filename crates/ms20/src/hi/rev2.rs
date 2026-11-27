@@ -44,8 +44,10 @@
 #![allow(clippy::needless_range_loop)]
 
 use super::lin::{Lin, Reduced};
-use super::rev1::{self, CAP, Controls, Counters, DiodePair, Options, RETRY, Rate, Read, TOL};
-use super::up::Up2;
+use super::rev1::{
+    self, CAP, Controls, Counters, DiodePair, FastBjt, Options, RETRY, Rate, Read, TOL,
+};
+use super::up::{Down2, Up2};
 use crate::adapt;
 use crate::calibration::{self, Calibration};
 use ms20_circuit::Panel;
@@ -57,7 +59,6 @@ use plugin_kit_circuit::dev::{self, BjtP, DiodeP, OpIn, OtaP};
 use plugin_kit_circuit::devices as kd;
 use plugin_kit_circuit::la::{Lu, Mat};
 use plugin_kit_circuit::net::Net;
-use plugin_kit_circuit::over::Half;
 use std::collections::HashMap;
 use std::f64::consts::{PI, TAU};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -297,7 +298,7 @@ fn internal(l: &mut Lin, p: &Part, m: &md::Bjt) -> [String; 3] {
 
 /// A transistor whose junctions are Newton's controls: `[vbe, vbc]` (an NPN's sense: a PNP's
 /// reversed, as the kit does) and its outputs `[ic, ib]` (with their charges' currents).
-fn bjt_port(l: &mut Lin, p: &Part) -> Result<(BjtP, f64), String> {
+fn bjt_port(l: &mut Lin, p: &Part) -> Result<(BjtP, FastBjt, f64), String> {
     let Kind::Q(name) = p.kind else {
         return Err(format!("{} is not a transistor", p.refdes));
     };
@@ -313,7 +314,11 @@ fn bjt_port(l: &mut Lin, p: &Part) -> Result<(BjtP, f64), String> {
     }
     l.out(&[(&c, -s), (&e, s)]);
     l.out(&[(&b, -s), (&e, s)]);
-    Ok((BjtP::new(&kd_bjt(m)), vcrit(dev::vt(), m.is)))
+    Ok((
+        BjtP::new(&kd_bjt(m)),
+        FastBjt::new(m),
+        vcrit(dev::vt(), m.is),
+    ))
 }
 
 // --- The operating point -----------------------------------------------------------------------
@@ -647,6 +652,29 @@ impl Table {
             + (3.0 * t2 - 2.0 * t) * h * d1)
             / h;
         (y, dy)
+    }
+
+    #[inline]
+    fn eval_val(&self, v: f64) -> f64 {
+        let n = self.rows.len();
+        let x = (v - self.v0) / self.h;
+        if x <= 0.0 {
+            let (y, d) = self.rows[0];
+            return y + d * (v - self.v0);
+        }
+        if x >= (n - 1) as f64 {
+            let (y, d) = self.rows[n - 1];
+            return y + d * (v - self.v0 - (n - 1) as f64 * self.h);
+        }
+        let i = (x as usize).min(n - 2);
+        let t = x - i as f64;
+        let ((y0, d0), (y1, d1)) = (self.rows[i], self.rows[i + 1]);
+        let h = self.h;
+        let (t2, t3) = (t * t, t * t * t);
+        (2.0 * t3 - 3.0 * t2 + 1.0) * y0
+            + (t3 - 2.0 * t2 + t) * h * d0
+            + (-2.0 * t3 + 3.0 * t2) * y1
+            + (t3 - t2) * h * d1
     }
 }
 
@@ -1107,15 +1135,22 @@ impl Expo {
 
     /// The converter's base voltage (node 5 or 9) at `controls`: the cutoff sum's Thevenin
     /// voltage less what the reference half's base current drops across its resistance.
+    /// The Thevenin source voltage feeding the converter's base node at `controls`, V.
     #[inline]
-    pub fn base(&self, c: &Controls) -> f64 {
+    fn vth(&self, c: &Controls) -> f64 {
         let th = &self.th;
-        let vth = th.v0 + th.k_eg * c.eg2_vcf + th.k_mg * c.to_vcf;
-        let mut v = vth;
+        th.v0 + th.k_eg * c.eg2_vcf + th.k_mg * c.to_vcf
+    }
+
+    /// Solves the converter's base node voltage for a precomputed `vth`, starting from `guess`.
+    #[inline]
+    fn base_from_vth(&self, vth: f64, guess: f64) -> f64 {
+        let r = self.th.r;
+        let mut v = if guess.is_finite() { guess } else { vth };
         for _ in 0..6 {
             let (i, di) = self.tables.i_in.eval(v);
-            let g = v - vth - th.r * i;
-            let dv = g / (1.0 - th.r * di);
+            let g = v - vth - r * i;
+            let dv = g / (1.0 - r * di);
             v -= dv;
             if dv.abs() < 1e-13 {
                 break;
@@ -1124,10 +1159,21 @@ impl Expo {
         v
     }
 
+    pub fn base(&self, c: &Controls) -> f64 {
+        let vth = self.vth(c);
+        self.base_from_vth(vth, vth)
+    }
+
+    /// The bias current at a precomputed base node voltage `base`, A.
+    #[inline]
+    fn id_at_base(&self, base: f64) -> f64 {
+        self.tables.ln_id.eval_val(base).exp()
+    }
+
     /// The bias current each LM13600 section takes at `controls`, A.
     #[inline]
     pub fn id(&self, c: &Controls) -> f64 {
-        self.tables.ln_id.eval(self.base(c)).0.exp()
+        self.id_at_base(self.base(c))
     }
 
     /// The cutoff sum now.
@@ -1213,7 +1259,9 @@ fn junction<const P: usize>(
     } else {
         pnjlim(vnew, vold, vt, vc)
     };
-    dp[i] = p[i] - v / scale;
+    if v != vnew {
+        dp[i] = p[i] - v / scale;
+    }
 }
 
 /// A block's devices linearised ([`Devs::linear`]).
@@ -1269,10 +1317,11 @@ impl Filt {
     /// stands (its quadratic convergence kept).
     #[inline]
     fn limit_into<const P: usize>(&self, p: &[f64; P], dp: &mut [f64; P], limit: f64) {
+        const THIRD: f64 = 1.0 / 3.0;
         dp[0] = dp[0].clamp(-limit, limit);
         dp[1] = dp[1].clamp(-limit, limit);
         let vte = self.pair.vte;
-        let (vold, vnew) = (p[2] / 3.0, (p[2] - dp[2]) / 3.0);
+        let (vold, vnew) = (p[2] * THIRD, (p[2] - dp[2]) * THIRD);
         if vnew.abs() < vold.abs() && vold.abs() > 2.0 * vte && (vold - vnew).abs() > 0.5 * vte {
             let x = vold / vte;
             let s = x.sinh() + x.cosh() * (vnew - vold) / vte;
@@ -1281,7 +1330,31 @@ impl Filt {
                 return;
             }
         }
-        junction(p, dp, 2, 1.0 / 3.0, vte, self.vcrit, true);
+        junction(p, dp, 2, THIRD, vte, self.vcrit, true);
+    }
+
+    #[inline]
+    fn eval_compact(&mut self, p0: f64, p1: f64, p2: f64, y: &mut [f64]) -> [f64; 5] {
+        const THIRD: f64 = 1.0 / 3.0;
+        let t0 = (self.k * p0).tanh();
+        let d0 = self.k * (1.0 - t0 * t0);
+        let t1 = (self.k * p1).tanh();
+        let d1 = self.k * (1.0 - t1 * t1);
+        y[0] = self.full * t0;
+        y[1] = self.bid * t0;
+        y[2] = self.full * t1;
+        y[3] = self.bid * t1;
+        let (i, g, q, cq) = self.pair.eval_fast(p2 * THIRD);
+        y[4] = i + self.c * q - self.hq;
+        self.q = q;
+        self.cq = cq * THIRD;
+        [
+            self.full * d0,
+            self.bid * d0,
+            self.full * d1,
+            self.bid * d1,
+            (g + self.c * cq) * THIRD,
+        ]
     }
 
     #[inline]
@@ -1291,6 +1364,7 @@ impl Filt {
         y: &mut [f64; Y],
         f: &mut [[f64; P]; Y],
     ) {
+        const THIRD: f64 = 1.0 / 3.0;
         for s in 0..2 {
             let t = (self.k * p[s]).tanh();
             let d = self.k * (1.0 - t * t);
@@ -1299,11 +1373,11 @@ impl Filt {
             y[2 * s + 1] = self.bid * t;
             f[2 * s + 1][s] = self.bid * d;
         }
-        let (i, g, q, cq) = self.pair.eval(p[2] / 3.0);
+        let (i, g, q, cq) = self.pair.eval_fast(p[2] * THIRD);
         y[4] = i + self.c * q - self.hq;
-        f[4][2] = (g + self.c * cq) / 3.0;
+        f[4][2] = (g + self.c * cq) * THIRD;
         self.q = q;
-        self.cq = cq / 3.0;
+        self.cq = cq * THIRD;
     }
 
     #[inline]
@@ -1361,9 +1435,10 @@ impl Devs<3, 5> for Filt {
 }
 
 /// One transistor of a VCA with its charges' companions (`[qbe, qbc]`).
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 struct Qc {
     m: BjtP,
+    fast: FastBjt,
     /// Its junctions' critical voltage ([`vcrit`]), V.
     vcrit: f64,
     hq: [f64; 2],
@@ -1375,22 +1450,20 @@ impl Qc {
     /// Outputs `[ic - iqbc, ib + iqbe + iqbc]` and their Jacobian at `[vbe, vbc]`.
     #[inline]
     fn eval(&mut self, c: f64, v: [f64; 2]) -> ([f64; 2], [[f64; 2]; 2]) {
-        let (mut out, mut jac) = ([0.0; 4], [0.0; 8]);
-        self.m.eval(&v, &mut out, &mut jac);
-        let iqbe = c * out[2] - self.hq[0];
-        let iqbc = c * out[3] - self.hq[1];
-        self.q = [out[2], out[3]];
-        self.dq = [[jac[4], jac[5]], [jac[6], jac[7]]];
-        (
-            [out[0] - iqbc, out[1] + iqbe + iqbc],
-            [
-                [jac[0] - c * jac[6], jac[1] - c * jac[7]],
-                [
-                    jac[2] + c * (jac[4] + jac[6]),
-                    jac[3] + c * (jac[5] + jac[7]),
-                ],
-            ],
-        )
+        let (mut y0, mut y1) = (0.0, 0.0);
+        let j = self.fast.eval_compact(
+            c,
+            &self.hq,
+            &mut self.q,
+            &mut self.dq,
+            v[0],
+            v[1],
+            &mut y0,
+            &mut y1,
+            [(0.0, 0.0); 2],
+        );
+        let _ = &self.m;
+        ([y0, y1], j)
     }
 }
 
@@ -1827,6 +1900,630 @@ impl<const S: usize, const P: usize, const Y: usize, const U: usize, const O: us
             dd += self.ko[out][l] * dy_u[l];
         }
         (a, b, cc, dd)
+    }
+}
+
+impl Blk<6, 3, 5, 3, 1> {
+    /// Specialised step for the REV 2 high-pass block (`S=6, P=3, Y=5`): compact device
+    /// evaluation, hoisted control-constant sums, and cross-step cached 3x3 LU (reused within
+    /// 1.5 mV with exact error bound).
+    #[allow(clippy::too_many_arguments)]
+    pub fn step_hp(
+        &mut self,
+        d: &mut Filt,
+        u1: f64,
+        bp_ctrl: &[f64; 3],
+        gam_ctrl: &[f64; 6],
+        bo_ctrl: f64,
+        cached_lu: &mut Rev2HpLu,
+        n: &mut Counters,
+    ) -> f64 {
+        use super::rev1::{dot5, dot6, fma};
+        let mut p0 = [0.0; 3];
+        for i in 0..3 {
+            p0[i] = fma(self.bp[i][1], u1, bp_ctrl[i]) + dot6(&self.ap[i], &self.h);
+        }
+        n.guesses[self.guess as usize] += 1;
+        let mut p: [f64; 3] = if self.guess == 0 {
+            self.p1
+        } else {
+            [
+                2.0 * self.p1[0] - self.p2[0],
+                2.0 * self.p1[1] - self.p2[1],
+                2.0 * self.p1[2] - self.p2[2],
+            ]
+        };
+        let mut y = [0.0; 5];
+        let mut it = 0;
+        let mut retried = false;
+        let mut last = f64::INFINITY;
+        let mut prev_reused = false;
+        let mut prev_big = f64::INFINITY;
+        loop {
+            let jf = d.eval_compact(p[0], p[1], p[2], &mut y);
+            it += 1;
+            let mut r = [0.0; 3];
+            for i in 0..3 {
+                r[i] = p[i] - p0[i] - dot5(&self.k[i], &y);
+            }
+            let mut reused_lu = false;
+            let mut drift = 0.0f64;
+            if cached_lu.valid {
+                let full_drift = (d.full - cached_lu.full).abs() * cached_lu.inv_full;
+                let moved_01 = (p[0] - cached_lu.p[0])
+                    .abs()
+                    .max((p[1] - cached_lu.p[1]).abs());
+                drift = moved_01.max(0.052 * full_drift);
+                if drift <= 0.002 && (!prev_reused || prev_big <= 1e-4) {
+                    let delta = jf[4] - cached_lu.d;
+                    let den = 1.0 - delta * cached_lu.w_d[2];
+                    if den.abs() >= 0.05 {
+                        super::rev1::back_recip(&cached_lu.a, &cached_lu.piv, &mut r);
+                        if delta != 0.0 {
+                            let scale = (delta * r[2]) / den;
+                            for i in 0..3 {
+                                r[i] += cached_lu.w_d[i] * scale;
+                            }
+                        }
+                        reused_lu = true;
+                    }
+                }
+            }
+            if !reused_lu {
+                let mut w_d = [self.k[0][4], self.k[1][4], self.k[2][4]];
+                for i in 0..3 {
+                    let row = &self.k[i];
+                    cached_lu.a[i][0] = -(row[0] * jf[0] + row[1] * jf[1]);
+                    cached_lu.a[i][1] = -(row[2] * jf[2] + row[3] * jf[3]);
+                    cached_lu.a[i][2] = -(row[4] * jf[4]);
+                    cached_lu.a[i][i] += 1.0;
+                }
+                super::rev1::factor_solve_recip_two(
+                    &mut cached_lu.a,
+                    &mut cached_lu.piv,
+                    &mut r,
+                    &mut w_d,
+                );
+                cached_lu.w_d = w_d;
+                cached_lu.d = jf[4];
+                cached_lu.full = d.full;
+                cached_lu.inv_full = 1.0 / d.full.max(1e-18);
+                cached_lu.p = p;
+                cached_lu.valid = true;
+            }
+            let big = r[0].abs().max(r[1].abs()).max(r[2].abs());
+            if !big.is_finite() {
+                n.capped += 1;
+                p = self.p1;
+                d.eval_compact(p[0], p[1], p[2], &mut y);
+                d.commit_from(0.0);
+                break;
+            }
+            d.limit_into(&p, &mut r, self.limit);
+            p[0] -= r[0];
+            p[1] -= r[1];
+            p[2] -= r[2];
+            prev_reused = reused_lu;
+            prev_big = big;
+            if it == RETRY && big > self.tol && big > 0.5 * last && !retried && self.guess != 0 {
+                p = self.p1;
+                retried = true;
+                n.retries += 1;
+                continue;
+            }
+            last = big;
+            let converged = big <= self.tol && (!reused_lu || big * drift <= 2e-9);
+            if converged || it >= CAP {
+                if !converged {
+                    n.capped += 1;
+                }
+                y[0] -= jf[0] * r[0];
+                y[1] -= jf[1] * r[0];
+                y[2] -= jf[2] * r[1];
+                y[3] -= jf[3] * r[1];
+                y[4] -= jf[4] * r[2];
+                d.commit_from(r[2]);
+                break;
+            }
+        }
+        n.steps += 1;
+        n.iterations += it as u64;
+        n.most = n.most.max(it);
+        let o = fma(self.bo[0][1], u1, bo_ctrl) + dot6(&self.ao[0], &self.h) + dot5(&self.ko[0], &y);
+        let mut h = [0.0; 6];
+        for i in 0..6 {
+            h[i] = fma(self.gam[i][1], u1, gam_ctrl[i])
+                + dot6(&self.phi[i], &self.h)
+                + dot5(&self.psi[i], &y);
+        }
+        self.h_prev = self.h;
+        self.h = h;
+        let e0 = (p[0] - self.p1[0])
+            .abs()
+            .max((p[1] - self.p1[1]).abs())
+            .max((p[2] - self.p1[2]).abs());
+        let e1 = (p[0] - 2.0 * self.p1[0] + self.p2[0])
+            .abs()
+            .max((p[1] - 2.0 * self.p1[1] + self.p2[1]).abs())
+            .max((p[2] - 2.0 * self.p1[2] + self.p2[2]).abs());
+        self.guess = u8::from(e1 < e0);
+        self.p2 = self.p1;
+        self.p1 = p;
+        self.y = y;
+        o
+    }
+}
+
+impl Blk<10, 7, 9, 4, 2> {
+    /// Verifies the topological zero blocks of the joined REV 2 LP + KLM-307 VCA linear network.
+    pub(crate) fn check_klm307_sparsity(&self) {
+        for i in [0, 1, 2, 4] {
+            for j in 6..10 {
+                assert!(self.ap[i][j] == 0.0, "rev2 lp ap[{i}][{j}] = {}", self.ap[i][j]);
+            }
+        }
+        for i in [3, 6] {
+            for j in 0..6 {
+                assert!(self.ap[i][j] == 0.0, "rev2 lp ap[{i}][{j}] = {}", self.ap[i][j]);
+            }
+        }
+        for j in 0..10 {
+            assert!(self.ap[5][j] == 0.0, "rev2 lp ap[5][{j}] = {}", self.ap[5][j]);
+        }
+        for i in 0..3 {
+            assert!(self.bp[i][3] == 0.0, "rev2 lp bp[{i}][3] = {}", self.bp[i][3]);
+            for j in 6..9 {
+                assert!(self.k[i][j] == 0.0, "rev2 lp k[{i}][{j}] = {}", self.k[i][j]);
+            }
+        }
+        for i in [3, 6] {
+            assert!(self.bp[i][1] == 0.0 && self.bp[i][2] == 0.0);
+            for j in 0..5 {
+                assert!(self.k[i][j] == 0.0, "rev2 lp k[{i}][{j}] = {}", self.k[i][j]);
+            }
+        }
+        assert!(self.bp[5][0] == 0.0 && self.bp[5][1] == 0.0 && self.bp[5][2] == 0.0);
+        for j in 0..6 {
+            assert!(self.k[5][j] == 0.0, "rev2 lp k[5][{j}] = {}", self.k[5][j]);
+        }
+        assert!(self.k[4][7] == 0.0, "rev2 lp k[4][7] = {}", self.k[4][7]);
+        for i in 0..6 {
+            for j in 6..10 {
+                assert!(self.phi[i][j] == 0.0);
+            }
+            assert!(self.gam[i][3] == 0.0);
+            for j in 6..9 {
+                assert!(self.psi[i][j] == 0.0);
+            }
+        }
+        for i in 6..10 {
+            for j in 0..6 {
+                assert!(self.phi[i][j] == 0.0);
+            }
+            assert!(self.gam[i][1] == 0.0 && self.gam[i][2] == 0.0 && self.gam[i][3] == 0.0);
+            for j in 0..5 {
+                assert!(self.psi[i][j] == 0.0);
+            }
+            assert!(self.psi[i][8] == 0.0);
+        }
+        for j in 6..10 {
+            assert!(self.ao[0][j] == 0.0);
+        }
+        assert!(self.bo[0][3] == 0.0);
+        for j in 6..9 {
+            assert!(self.ko[0][j] == 0.0);
+        }
+        for j in 0..6 {
+            assert!(self.ao[1][j] == 0.0);
+        }
+        assert!(self.bo[1][1] == 0.0 && self.bo[1][2] == 0.0 && self.bo[1][3] == 0.0);
+        for j in 0..5 {
+            assert!(self.ko[1][j] == 0.0);
+        }
+        assert!(self.ko[1][8] == 0.0);
+    }
+
+    /// Specialised step for the REV 2 low-pass + KLM-307 VCA block (`S=10, P=7, Y=9`): compact
+    /// device evaluation with `FastBjt`, hoisted control sums, exact linear block-sparsity, and
+    /// cross-step cached rank-1 Schur complement (`4x4` VCA + `3x3` LP).
+    #[allow(clippy::too_many_arguments)]
+    pub fn step_lp_klm307(
+        &mut self,
+        d: &mut Joint<2>,
+        u1: f64,
+        bp_ctrl: &[f64; 7],
+        gam_ctrl: &[f64; 10],
+        bo_ctrl: &[f64; 2],
+        cached_lu: &mut Rev2SchurLu,
+        n: &mut Counters,
+    ) -> [f64; 2] {
+        use super::rev1::{dot4, dot6, dot7, fma};
+        let h0 = self.h;
+        let mut p0 = [0.0; 7];
+        for i in 0..3 {
+            p0[i] = fma(self.bp[i][1], u1, bp_ctrl[i]) + dot6(&self.ap[i][0..6], &h0[0..6]);
+        }
+        p0[3] = bp_ctrl[3] + dot4(&self.ap[3][6..10], &h0[6..10]);
+        p0[4] = fma(self.bp[4][1], u1, bp_ctrl[4]) + dot6(&self.ap[4][0..6], &h0[0..6]);
+        p0[5] = bp_ctrl[5];
+        p0[6] = bp_ctrl[6] + dot4(&self.ap[6][6..10], &h0[6..10]);
+
+        n.guesses[self.guess as usize] += 1;
+        let mut p: [f64; 7] = if self.guess == 0 {
+            self.p1
+        } else {
+            std::array::from_fn(|i| 2.0 * self.p1[i] - self.p2[i])
+        };
+        let mut y = [0.0; 9];
+        let mut it = 0;
+        let mut retried = false;
+        let mut last = f64::INFINITY;
+        let mut prev_reused = false;
+        let mut prev_big = f64::INFINITY;
+        loop {
+            let jf = d.f.eval_compact(p[0], p[1], p[2], &mut y[0..5]);
+            let (o0, j0) = d.q[0].eval(d.c, [p[3], p[4]]);
+            let (o1, j1) = d.q[1].eval(d.c, [p[5], p[6]]);
+            y[5] = o0[0];
+            y[6] = o0[1];
+            y[7] = o1[0];
+            y[8] = o1[1];
+            it += 1;
+            let k = &self.k;
+            let mut r = [
+                p[0] - p0[0] - dot6(&k[0][0..6], &y[0..6]),
+                p[1] - p0[1] - dot6(&k[1][0..6], &y[0..6]),
+                p[2] - p0[2] - dot6(&k[2][0..6], &y[0..6]),
+                p[3] - p0[3] - dot4(&k[3][5..9], &y[5..9]),
+                p[4] - p0[4] - (dot7(&k[4][0..7], &y[0..7]) + k[4][8] * y[8]),
+                p[5] - p0[5] - fma(k[5][6], y[6], fma(k[5][7], y[7], k[5][8] * y[8])),
+                p[6] - p0[6] - dot4(&k[6][5..9], &y[5..9]),
+            ];
+            let mut reused_lu = false;
+            let mut drift = 0.0f64;
+            let mut solved = false;
+            if cached_lu.valid {
+                let moved_vca = (p[3] - cached_lu.p[3])
+                    .abs()
+                    .max((p[4] - cached_lu.p[4]).abs())
+                    .max((p[5] - cached_lu.p[5]).abs())
+                    .max((p[6] - cached_lu.p[6]).abs());
+                if moved_vca <= 0.0004 && (!prev_reused || prev_big <= 1e-4) {
+                    let full_drift = (d.f.full - cached_lu.full).abs() * cached_lu.inv_full;
+                    let moved_lp01 = (p[0] - cached_lu.p[0])
+                        .abs()
+                        .max((p[1] - cached_lu.p[1]).abs())
+                        .max(0.052 * full_drift);
+                    let mut reused_lp = false;
+                    if moved_lp01 <= 0.002 {
+                        let delta = jf[4] - cached_lu.d_l;
+                        let den = 1.0 - delta * cached_lu.w_d[2];
+                        if den.abs() >= 0.05 {
+                            cached_lu.solve_with_d(k, jf[4], delta, den, &mut r);
+                            drift = (4.0 * moved_vca).max(moved_lp01);
+                            reused_lp = true;
+                        }
+                    }
+                    if !reused_lp {
+                        cached_lu.refactor_lp_and_solve(k, &jf, d.f.full, &mut r);
+                        cached_lu.p[0] = p[0];
+                        cached_lu.p[1] = p[1];
+                        cached_lu.p[2] = p[2];
+                        drift = 4.0 * moved_vca;
+                    }
+                    reused_lu = true;
+                    solved = true;
+                }
+            }
+            if !solved {
+                cached_lu.factor_and_solve_into(k, &jf, &j0, &j1, d.f.full, &p, &mut r);
+            }
+            let big = r.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+            if !big.is_finite() {
+                n.capped += 1;
+                p = self.p1;
+                let _ = d.f.eval_compact(p[0], p[1], p[2], &mut y[0..5]);
+                let (o0, _) = d.q[0].eval(d.c, [p[3], p[4]]);
+                let (o1, _) = d.q[1].eval(d.c, [p[5], p[6]]);
+                y[5] = o0[0];
+                y[6] = o0[1];
+                y[7] = o1[0];
+                y[8] = o1[1];
+                <Joint<2> as Devs<7, 9>>::commit(d, &[0.0; 7]);
+                break;
+            }
+            <Joint<2> as Devs<7, 9>>::limit(d, &p, &mut r, self.limit);
+            for i in 0..7 {
+                p[i] -= r[i];
+            }
+            prev_reused = reused_lu;
+            prev_big = big;
+            if it == RETRY && big > self.tol && big > 0.5 * last && !retried && self.guess != 0 {
+                p = self.p1;
+                retried = true;
+                n.retries += 1;
+                continue;
+            }
+            last = big;
+            let converged = big <= self.tol && (!reused_lu || big * drift <= 2e-9);
+            if converged || it >= CAP {
+                if !converged {
+                    n.capped += 1;
+                }
+                y[0] -= jf[0] * r[0];
+                y[1] -= jf[1] * r[0];
+                y[2] -= jf[2] * r[1];
+                y[3] -= jf[3] * r[1];
+                y[4] -= jf[4] * r[2];
+                y[5] -= j0[0][0] * r[3] + j0[0][1] * r[4];
+                y[6] -= j0[1][0] * r[3] + j0[1][1] * r[4];
+                y[7] -= j1[0][0] * r[5] + j1[0][1] * r[6];
+                y[8] -= j1[1][0] * r[5] + j1[1][1] * r[6];
+                <Joint<2> as Devs<7, 9>>::commit(d, &r);
+                break;
+            }
+        }
+        n.steps += 1;
+        n.iterations += it as u64;
+        n.most = n.most.max(it);
+
+        let o0 = fma(self.bo[0][1], u1, bo_ctrl[0])
+            + dot6(&self.ao[0][0..6], &h0[0..6])
+            + dot6(&self.ko[0][0..6], &y[0..6]);
+        let o1 = bo_ctrl[1]
+            + dot4(&self.ao[1][6..10], &h0[6..10])
+            + fma(self.ko[1][5], y[5], fma(self.ko[1][6], y[6], self.ko[1][7] * y[7]));
+
+        let mut h = [0.0; 10];
+        for i in 0..6 {
+            h[i] = fma(self.gam[i][1], u1, gam_ctrl[i])
+                + dot6(&self.phi[i][0..6], &h0[0..6])
+                + dot6(&self.psi[i][0..6], &y[0..6]);
+        }
+        for i in 6..10 {
+            h[i] = gam_ctrl[i]
+                + dot4(&self.phi[i][6..10], &h0[6..10])
+                + fma(self.psi[i][5], y[5], fma(self.psi[i][6], y[6], self.psi[i][7] * y[7]));
+        }
+        self.h_prev = h0;
+        self.h = h;
+        let (mut e0, mut e1) = (0.0f64, 0.0f64);
+        for i in 0..7 {
+            e0 = e0.max((p[i] - self.p1[i]).abs());
+            e1 = e1.max((p[i] - 2.0 * self.p1[i] + self.p2[i]).abs());
+        }
+        self.guess = u8::from(e1 < e0);
+        self.p2 = self.p1;
+        self.p1 = p;
+        self.y = y;
+        [o0, o1]
+    }
+}
+
+/// Reusable 3x3 LU factorisation for the REV 2 high-pass block (stored inline for zero-copy refactor),
+/// with exact rank-1 Woodbury update for the PEAK diode-string column (port 2).
+#[derive(Debug, Clone)]
+pub struct Rev2HpLu {
+    a: [[f64; 3]; 3],
+    piv: [u8; 3],
+    p: [f64; 3],
+    w_d: [f64; 3],
+    d: f64,
+    full: f64,
+    inv_full: f64,
+    valid: bool,
+}
+
+impl Rev2HpLu {
+    const fn empty() -> Self {
+        Self {
+            a: [[0.0; 3]; 3],
+            piv: [0; 3],
+            p: [0.0; 3],
+            w_d: [0.0; 3],
+            d: 0.0,
+            full: 0.0,
+            inv_full: 0.0,
+            valid: false,
+        }
+    }
+}
+
+/// Reusable rank-1 Schur factorisation for the joined REV 2 LP + KLM-307 VCA block (in-place),
+/// with exact rank-1 Woodbury update for the LP PEAK diode-string column (port 2).
+#[derive(Debug, Clone)]
+pub struct Rev2SchurLu {
+    jv: [[f64; 4]; 4],
+    piv_v: [u8; 4],
+    q_v: [f64; 4],
+    j0_0: [f64; 2],
+    alpha: f64,
+    v: [f64; 3],
+    s: [[f64; 3]; 3],
+    piv_l: [u8; 3],
+    w_d: [f64; 3],
+    d_l: f64,
+    p: [f64; 7],
+    full: f64,
+    inv_full: f64,
+    valid: bool,
+}
+
+impl Rev2SchurLu {
+    const fn empty() -> Self {
+        Self {
+            jv: [[0.0; 4]; 4],
+            piv_v: [0; 4],
+            q_v: [0.0; 4],
+            j0_0: [0.0; 2],
+            alpha: 0.0,
+            v: [0.0; 3],
+            s: [[0.0; 3]; 3],
+            piv_l: [0; 3],
+            w_d: [0.0; 3],
+            d_l: 0.0,
+            p: [0.0; 7],
+            full: 0.0,
+            inv_full: 0.0,
+            valid: false,
+        }
+    }
+
+    #[inline]
+    #[allow(clippy::too_many_arguments)]
+    fn factor_and_solve_into(
+        &mut self,
+        k: &[[f64; 9]; 7],
+        jf: &[f64; 5],
+        j0: &[[f64; 2]; 2],
+        j1: &[[f64; 2]; 2],
+        full: f64,
+        p: &[f64; 7],
+        r: &mut [f64; 7],
+    ) {
+        for i in 0..4 {
+            let row = &k[3 + i];
+            self.jv[i][0] = -(row[5] * j0[0][0] + row[6] * j0[1][0]);
+            self.jv[i][1] = -(row[5] * j0[0][1] + row[6] * j0[1][1]);
+            self.jv[i][2] = -(row[7] * j1[0][0] + row[8] * j1[1][0]);
+            self.jv[i][3] = -(row[7] * j1[0][1] + row[8] * j1[1][1]);
+            self.jv[i][i] += 1.0;
+        }
+        let mut z_v = [r[3], r[4], r[5], r[6]];
+        self.q_v = [0.0, 1.0, 0.0, 0.0];
+        super::rev1::factor_solve_recip_two(&mut self.jv, &mut self.piv_v, &mut z_v, &mut self.q_v);
+
+        let alpha = j0[0][0] * self.q_v[0] + j0[0][1] * self.q_v[1];
+        let beta = j0[0][0] * z_v[0] + j0[0][1] * z_v[1];
+        self.j0_0 = j0[0];
+        self.alpha = alpha;
+
+        let k4 = &k[4];
+        let v = [
+            -(k4[0] * jf[0] + k4[1] * jf[1]),
+            -(k4[2] * jf[2] + k4[3] * jf[3]),
+            -(k4[4] * jf[4]),
+        ];
+        self.v = v;
+
+        let mut rl = [0.0; 3];
+        let mut w_d = [0.0; 3];
+        let k44 = k4[4];
+        for i in 0..3 {
+            let row = &k[i];
+            let k5 = row[5];
+            let ak = alpha * k5;
+            self.s[i][0] = -(row[0] * jf[0] + row[1] * jf[1]) + ak * v[0];
+            self.s[i][1] = -(row[2] * jf[2] + row[3] * jf[3]) + ak * v[1];
+            let u2 = row[4] + ak * k44;
+            self.s[i][2] = -u2 * jf[4];
+            self.s[i][i] += 1.0;
+            rl[i] = r[i] + beta * k5;
+            w_d[i] = u2;
+        }
+        super::rev1::factor_solve_recip_two(&mut self.s, &mut self.piv_l, &mut rl, &mut w_d);
+        self.w_d = w_d;
+        self.d_l = jf[4];
+
+        let coupling = v[0] * rl[0] + v[1] * rl[1] + v[2] * rl[2];
+        r[0] = rl[0];
+        r[1] = rl[1];
+        r[2] = rl[2];
+        r[3] = z_v[0] - coupling * self.q_v[0];
+        r[4] = z_v[1] - coupling * self.q_v[1];
+        r[5] = z_v[2] - coupling * self.q_v[2];
+        r[6] = z_v[3] - coupling * self.q_v[3];
+        self.p = *p;
+        self.full = full;
+        self.inv_full = 1.0 / full.max(1e-18);
+        self.valid = true;
+    }
+
+    /// Reuses the cached 4x4 VCA factorisation while refactoring only the 3x3 LP Schur complement.
+    #[inline]
+    fn refactor_lp_and_solve(
+        &mut self,
+        k: &[[f64; 9]; 7],
+        jf: &[f64; 5],
+        full: f64,
+        r: &mut [f64; 7],
+    ) {
+        let mut z_v = [r[3], r[4], r[5], r[6]];
+        super::rev1::back_recip(&self.jv, &self.piv_v, &mut z_v);
+        let beta = self.j0_0[0] * z_v[0] + self.j0_0[1] * z_v[1];
+        let alpha = self.alpha;
+        let k4 = &k[4];
+        let v = [
+            -(k4[0] * jf[0] + k4[1] * jf[1]),
+            -(k4[2] * jf[2] + k4[3] * jf[3]),
+            -(k4[4] * jf[4]),
+        ];
+        self.v = v;
+
+        let mut rl = [0.0; 3];
+        let mut w_d = [0.0; 3];
+        let k44 = k4[4];
+        for i in 0..3 {
+            let row = &k[i];
+            let k5 = row[5];
+            let ak = alpha * k5;
+            self.s[i][0] = -(row[0] * jf[0] + row[1] * jf[1]) + ak * v[0];
+            self.s[i][1] = -(row[2] * jf[2] + row[3] * jf[3]) + ak * v[1];
+            let u2 = row[4] + ak * k44;
+            self.s[i][2] = -u2 * jf[4];
+            self.s[i][i] += 1.0;
+            rl[i] = r[i] + beta * k5;
+            w_d[i] = u2;
+        }
+        super::rev1::factor_solve_recip_two(&mut self.s, &mut self.piv_l, &mut rl, &mut w_d);
+        self.w_d = w_d;
+        self.d_l = jf[4];
+
+        let coupling = v[0] * rl[0] + v[1] * rl[1] + v[2] * rl[2];
+        r[0] = rl[0];
+        r[1] = rl[1];
+        r[2] = rl[2];
+        r[3] = z_v[0] - coupling * self.q_v[0];
+        r[4] = z_v[1] - coupling * self.q_v[1];
+        r[5] = z_v[2] - coupling * self.q_v[2];
+        r[6] = z_v[3] - coupling * self.q_v[3];
+        self.full = full;
+        self.inv_full = 1.0 / full.max(1e-18);
+    }
+
+    #[inline]
+    fn solve_with_d(
+        &self,
+        k: &[[f64; 9]; 7],
+        jf4: f64,
+        delta: f64,
+        den: f64,
+        r: &mut [f64; 7],
+    ) {
+        let mut z_v = [r[3], r[4], r[5], r[6]];
+        super::rev1::back_recip(&self.jv, &self.piv_v, &mut z_v);
+        let beta = self.j0_0[0] * z_v[0] + self.j0_0[1] * z_v[1];
+        let mut rl = [
+            r[0] + beta * k[0][5],
+            r[1] + beta * k[1][5],
+            r[2] + beta * k[2][5],
+        ];
+        super::rev1::back_recip(&self.s, &self.piv_l, &mut rl);
+        if delta != 0.0 {
+            let scale = (delta * rl[2]) / den;
+            for i in 0..3 {
+                rl[i] += self.w_d[i] * scale;
+            }
+        }
+        let v2 = -k[4][4] * jf4;
+        let coupling = self.v[0] * rl[0] + self.v[1] * rl[1] + v2 * rl[2];
+        r[0] = rl[0];
+        r[1] = rl[1];
+        r[2] = rl[2];
+        r[3] = z_v[0] - coupling * self.q_v[0];
+        r[4] = z_v[1] - coupling * self.q_v[1];
+        r[5] = z_v[2] - coupling * self.q_v[2];
+        r[6] = z_v[3] - coupling * self.q_v[3];
     }
 }
 
@@ -2288,7 +2985,7 @@ fn vca_into(
     parts: &Parts,
     vca: Vca,
     skip_volume: bool,
-) -> Result<Vec<(BjtP, f64)>, String> {
+) -> Result<Vec<(BjtP, FastBjt, f64)>, String> {
     let s = Section::VcaOutput;
     let (list, devices): (&[&str], &[&str]) = match vca {
         Vca::Klm307 => (&rev1::KLM307_LINEAR, &rev1::KLM307_DEVICES),
@@ -2327,7 +3024,7 @@ fn lp_lin(
     point: &Point,
     vca: Vca,
     skip: bool,
-) -> Result<(Lin, DiodePair, Vec<(BjtP, f64)>, Aliases), String> {
+) -> Result<(Lin, DiodePair, Vec<(BjtP, FastBjt, f64)>, Aliases), String> {
     let mut l = Lin::new(&["hp_out", "ib", "eg2_vca"]);
     let (pair, alias) = filter_into(&mut l, parts, &LP, point, skip)?;
     let q = vca_into(&mut l, parts, vca, skip)?;
@@ -2355,6 +3052,13 @@ pub struct Stage<
     caps: [usize; 2],
     id: f64,
     w: f64,
+    last_base: f64,
+    last_vth: f64,
+    last_r: f64,
+    last_eg2_vca: f64,
+    bp_ctrl: [f64; P],
+    gam_ctrl: [f64; S],
+    bo_ctrl: [f64; O],
 }
 
 impl<const S: usize, const P: usize, const Y: usize, const U: usize, const O: usize, D: Devs<P, Y>>
@@ -2405,6 +3109,13 @@ impl<const S: usize, const P: usize, const Y: usize, const U: usize, const O: us
             caps: [c0, c1],
             id: 0.0,
             w: 1.0,
+            last_base: f64::NAN,
+            last_vth: f64::NAN,
+            last_r: f64::NAN,
+            last_eg2_vca: f64::NAN,
+            bp_ctrl: [0.0; P],
+            gam_ctrl: [0.0; S],
+            bo_ctrl: [0.0; O],
         };
         // The natural frequency per unit full scale, from the block's own linearisation unwarped.
         let id = st.expo.id(controls);
@@ -2476,10 +3187,58 @@ impl<const S: usize, const P: usize, const Y: usize, const U: usize, const O: us
         Some((first.1 * second.1).sqrt())
     }
 
+    /// Recomputes the hoisted control-constant input sums (`u[0]=1, u[2]=bid, u[3]=eg2_vca`).
+    #[inline]
+    fn refresh_ctrl(&mut self, eg2_vca: f64) {
+        let bid = self.d.filt().bid;
+        let b = &self.blk;
+        for i in 0..P {
+            let mut s = b.bp[i][0] + b.bp[i][2] * bid;
+            if U > 3 {
+                s += b.bp[i][3] * eg2_vca;
+            }
+            self.bp_ctrl[i] = s;
+        }
+        for i in 0..S {
+            let mut s = b.gam[i][0] + b.gam[i][2] * bid;
+            if U > 3 {
+                s += b.gam[i][3] * eg2_vca;
+            }
+            self.gam_ctrl[i] = s;
+        }
+        for i in 0..O {
+            let mut s = b.bo[i][0] + b.bo[i][2] * bid;
+            if U > 3 {
+                s += b.bo[i][3] * eg2_vca;
+            }
+            self.bo_ctrl[i] = s;
+        }
+        self.last_eg2_vca = eg2_vca;
+    }
+
     /// The sections' bias at `controls` and its prewarping for `rate`; allocation-free.
     #[inline]
     fn bias(&mut self, c: &Controls, rate: f64) {
-        let id = self.expo.id(c);
+        let vth = self.expo.vth(c);
+        let r = self.expo.th.r;
+        let eg_changed = U > 3 && c.eg2_vca != self.last_eg2_vca;
+        if vth == self.last_vth && r == self.last_r && self.last_base.is_finite() {
+            if eg_changed {
+                self.refresh_ctrl(c.eg2_vca);
+            }
+            return;
+        }
+        let base = self.expo.base_from_vth(vth, self.last_base);
+        self.last_vth = vth;
+        self.last_r = r;
+        if base == self.last_base {
+            if eg_changed {
+                self.refresh_ctrl(c.eg2_vca);
+            }
+            return;
+        }
+        self.last_base = base;
+        let id = self.expo.id_at_base(base);
         let full = full_scale(id);
         let f0 = (self.alpha * full / TAU).min(PREWARP_MAX);
         let x = PI * f0 / rate;
@@ -2489,6 +3248,7 @@ impl<const S: usize, const P: usize, const Y: usize, const U: usize, const O: us
         f.bid = 0.5 / adapt::LM13600_OTA.beta_in * id;
         self.id = id;
         self.w = w;
+        self.refresh_ctrl(c.eg2_vca);
     }
 
     /// The prewarped natural frequency the bias gives, Hz.
@@ -2566,6 +3326,8 @@ pub struct Rev2 {
     /// The solves' counts: high-pass, low-pass with the VCA, (none: the VCA is the low-pass's).
     pub counters: [Counters; 3],
     rt: Option<Box<Realtime>>,
+    hp_lu: Rev2HpLu,
+    lp_schur: Rev2SchurLu,
 }
 
 /// The three blocks built at a panel.
@@ -2615,8 +3377,9 @@ fn build_at(
     )?;
     let (ll, pair, q, la) = lp_lin(&parts, &point, cal.build.vca, false)?;
     let lexpo = Expo::new(cal, &parts, Section::LowPass, &LP_EXPO, &point, panel)?;
-    let qc = |(m, vcrit): (BjtP, f64)| Qc {
+    let qc = |(m, fast, vcrit): (BjtP, FastBjt, f64)| Qc {
         m,
+        fast,
         vcrit,
         hq: [0.0; 2],
         q: [0.0; 2],
@@ -2624,7 +3387,7 @@ fn build_at(
     };
     let lp = match cal.build.vca {
         Vca::Klm307 => {
-            let [a, b] = q[..] else {
+            let Ok([a, b]) = <[(BjtP, FastBjt, f64); 2]>::try_from(q) else {
                 return Err("the KLM-307's VCA is two transistors".into());
             };
             let d = Joint {
@@ -2632,12 +3395,12 @@ fn build_at(
                 q: [qc(a), qc(b)],
                 c: c0,
             };
-            Lp::Klm307(Box::new(Stage::new(
-                ll, d, lexpo, &LP, &point, &la, &controls, rate, o,
-            )?))
+            let st = Stage::new(ll, d, lexpo, &LP, &point, &la, &controls, rate, o)?;
+            st.blk.check_klm307_sparsity();
+            Lp::Klm307(Box::new(st))
         }
         Vca::Early => {
-            let [a] = q[..] else {
+            let Ok([a]) = <[(BjtP, FastBjt, f64); 1]>::try_from(q) else {
                 return Err("the early VCA is one transistor".into());
             };
             let d = Joint {
@@ -2692,6 +3455,8 @@ impl Rev2 {
             point: Box::new(b.point),
             counters: [Counters::default(); 3],
             rt: None,
+            hp_lu: Rev2HpLu::empty(),
+            lp_schur: Rev2SchurLu::empty(),
         })
     }
 
@@ -2731,6 +3496,8 @@ impl Rev2 {
             point: Box::new(b.point),
             counters: [Counters::default(); 3],
             rt: None,
+            hp_lu: Rev2HpLu::empty(),
+            lp_schur: Rev2SchurLu::empty(),
         })
     }
 
@@ -2807,18 +3574,23 @@ impl Rev2 {
         self.hp.expo = b.hp.expo;
         self.hp.alpha = b.hp.alpha;
         self.hp.lin = b.hp.lin;
+        self.hp.last_base = f64::NAN;
+        self.hp_lu.valid = false;
+        self.lp_schur.valid = false;
         match (&mut self.lp, b.lp) {
             (Lp::Klm307(s), Lp::Klm307(n)) => {
                 s.blk.retarget(&n.blk);
                 s.expo = n.expo;
                 s.alpha = n.alpha;
                 s.lin = n.lin;
+                s.last_base = f64::NAN;
             }
             (Lp::Early(s), Lp::Early(n)) => {
                 s.blk.retarget(&n.blk);
                 s.expo = n.expo;
                 s.alpha = n.alpha;
                 s.lin = n.lin;
+                s.last_base = f64::NAN;
             }
             _ => return Err("the VCA changed".into()),
         }
@@ -2902,13 +3674,23 @@ impl Rev2 {
         if pots[0] {
             let (a, b) = adapt::pot_halves(rt.r_hp_peak, h.peak)?;
             rt.hp.apply(&[a, b], &mut self.hp.blk);
+            self.hp.last_base = f64::NAN;
+            self.hp_lu.valid = false;
         }
         if pots[1] {
             let (a, b) = adapt::pot_halves(rt.r_lp_peak, l.peak)?;
             let (c, d) = adapt::pot_halves(rt.r_volume, panel.volume)?;
             match (&mut self.lp, &rt.lp) {
-                (Lp::Klm307(s), LpBasis::Klm307(bs)) => bs.apply(&[a, b, c, d], &mut s.blk),
-                (Lp::Early(s), LpBasis::Early(bs)) => bs.apply(&[a, b, c, d], &mut s.blk),
+                (Lp::Klm307(s), LpBasis::Klm307(bs)) => {
+                    bs.apply(&[a, b, c, d], &mut s.blk);
+                    s.last_base = f64::NAN;
+                    self.lp_schur.valid = false;
+                }
+                (Lp::Early(s), LpBasis::Early(bs)) => {
+                    bs.apply(&[a, b, c, d], &mut s.blk);
+                    s.last_base = f64::NAN;
+                    self.lp_schur.valid = false;
+                }
                 _ => return Err("the VCA changed".into()),
             }
         }
@@ -2926,16 +3708,27 @@ impl Rev2 {
     #[inline]
     pub fn step(&mut self, mixed: f64) -> [f64; 3] {
         let hp = &mut *self.hp;
-        let uh = [1.0, mixed, hp.d.bid];
-        let h = hp.blk.step(&mut hp.d, &uh, &mut self.counters[0])[0];
-        let eg = self.controls.eg2_vca;
+        let h = hp.blk.step_hp(
+            &mut hp.d,
+            mixed,
+            &hp.bp_ctrl,
+            &hp.gam_ctrl,
+            hp.bo_ctrl[0],
+            &mut self.hp_lu,
+            &mut self.counters[0],
+        );
         let l = match &mut self.lp {
-            Lp::Klm307(s) => {
-                let u = [1.0, h, s.d.f.bid, eg];
-                s.blk.step(&mut s.d, &u, &mut self.counters[1])
-            }
+            Lp::Klm307(s) => s.blk.step_lp_klm307(
+                &mut s.d,
+                h,
+                &s.bp_ctrl,
+                &s.gam_ctrl,
+                &s.bo_ctrl,
+                &mut self.lp_schur,
+                &mut self.counters[1],
+            ),
             Lp::Early(s) => {
-                let u = [1.0, h, s.d.f.bid, eg];
+                let u = [1.0, h, s.d.f.bid, self.controls.eg2_vca];
                 s.blk.step(&mut s.d, &u, &mut self.counters[1])
             }
         };
@@ -3121,7 +3914,7 @@ pub fn operating_bias(
 pub struct Path {
     pub model: Rev2,
     up: Vec<Up2>,
-    down: Vec<Half>,
+    down: Vec<Down2>,
     factor: usize,
     buf: [f64; 8],
     read: usize,
@@ -3170,7 +3963,7 @@ impl Path {
         let up = (0..stages).map(|_| Up2::new()).collect();
         let down = (0..stages)
             .map(|_| {
-                let mut h = Half::new();
+                let mut h = Down2::new();
                 h.fill(rest);
                 h
             })
@@ -3259,6 +4052,12 @@ impl Path {
     #[inline]
     pub fn process(&mut self, x: f64) -> f64 {
         let n = self.factor;
+        if n == 2 {
+            let (a, b) = self.up[0].push(x);
+            let ya = self.model.step(a)[self.read];
+            let yb = self.model.step(b)[self.read];
+            return self.down[0].push(ya, yb);
+        }
         self.buf[0] = x;
         let mut len = 1;
         for u in &mut self.up {

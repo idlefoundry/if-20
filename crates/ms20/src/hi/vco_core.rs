@@ -290,31 +290,55 @@ impl CoreMap {
     /// The entry at current `i`: Catmull-Rom in ln(i) of the threshold, the capacitance and the
     /// event's charge (its duration times the current, nearly constant where the duration goes
     /// as 1 / i); held at the ends.
+    #[inline]
     pub fn at(&self, i: f64) -> Entry {
-        let e = &self.entries;
         let i = i.clamp(I_MIN, I_MAX);
-        let x = ((libm::log(i) - self.ln_i0) / self.step).clamp(0.0, (e.len() - 1) as f64);
-        let k = (x as usize).min(e.len() - 2);
-        let f = x - k as f64;
-        let p = |j: isize| {
-            let n = (k as isize + j).clamp(0, e.len() as isize - 1) as usize;
-            (e[n], self.charges[n])
+        self.at_ln(i, i.ln())
+    }
+
+    /// As [`CoreMap::at`], using a caller-supplied `ln_i = ln(i)` when `i` is in `[I_MIN, I_MAX]`
+    /// to avoid a redundant `ln()` right after `vco_expo::Table`'s `exp()`.
+    #[inline]
+    pub(crate) fn at_ln(&self, i: f64, ln_i: f64) -> Entry {
+        let e = &self.entries;
+        let len = e.len();
+        let (i, ln_i) = if i < I_MIN {
+            (I_MIN, self.ln_i0)
+        } else if i > I_MAX {
+            (I_MAX, I_MAX.ln())
+        } else {
+            (i, ln_i)
         };
-        let (p0, p1, p2, p3) = (p(-1), p(0), p(1), p(2));
-        let cr = |a: f64, b: f64, c: f64, d: f64| catmull_rom(a, b, c, d, f);
+        let x = ((ln_i - self.ln_i0) / self.step).clamp(0.0, (len - 1) as f64);
+        let k = (x as usize).min(len - 2);
+        let f = x - k as f64;
+        let (e0, e1, e2, e3, q0, q1, q2, q3) = if k >= 1 && k + 2 < len {
+            let q = &self.charges;
+            (
+                e[k - 1],
+                e[k],
+                e[k + 1],
+                e[k + 2],
+                q[k - 1],
+                q[k],
+                q[k + 1],
+                q[k + 2],
+            )
+        } else {
+            let idx = |j: isize| (k as isize + j).clamp(0, len as isize - 1) as usize;
+            let (i0, i1, i2, i3) = (idx(-1), idx(0), idx(1), idx(2));
+            let q = &self.charges;
+            (e[i0], e[i1], e[i2], e[i3], q[i0], q[i1], q[i2], q[i3])
+        };
         Entry {
-            threshold: cr(
-                p0.0.threshold,
-                p1.0.threshold,
-                p2.0.threshold,
-                p3.0.threshold,
-            ),
-            event: cr(p0.1, p1.1, p2.1, p3.1) / i,
-            capacitance: cr(
-                p0.0.capacitance,
-                p1.0.capacitance,
-                p2.0.capacitance,
-                p3.0.capacitance,
+            threshold: catmull_rom(e0.threshold, e1.threshold, e2.threshold, e3.threshold, f),
+            event: catmull_rom(q0, q1, q2, q3, f) / i,
+            capacitance: catmull_rom(
+                e0.capacitance,
+                e1.capacitance,
+                e2.capacitance,
+                e3.capacitance,
+                f,
             ),
         }
     }
@@ -327,7 +351,7 @@ impl CoreMap {
             return [0.0; vco_prep::SHAPE];
         }
         let i = i.clamp(I_MIN, I_MAX);
-        let x = ((libm::log(i) - self.ln_i0) / self.step).clamp(0.0, (n - 1) as f64);
+        let x = ((i.ln() - self.ln_i0) / self.step).clamp(0.0, (n - 1) as f64);
         let k = (x as usize).min(n - 2);
         let f = x - k as f64;
         let mut out = [0.0; vco_prep::SHAPE];
@@ -419,52 +443,44 @@ impl Blep {
 
     /// A step of `height` at `frac` of the sample now being made (0 its start, 1 its end;
     /// the sample is the value at its end).
+    #[inline]
     pub fn step(&mut self, height: f64, frac: f64) {
-        // The residual at output sample k (k = 0 the current one, at its end) is at time
-        // (k + 1 - frac) - LATENCY samples after the step's centre... in table units:
-        let d = (1.0 - frac).clamp(0.0, 1.0);
-        for k in 0..Self::TAPS {
-            let t = (k as f64 + d) * Self::PHASES as f64;
-            let j = t as usize;
-            let w = t - j as f64;
-            let b = if j + 1 < self.table.len() {
-                self.table[j] * (1.0 - w) + self.table[j + 1] * w
-            } else {
-                1.0
-            };
-            // Less the ideal step as the delayed ramp has it: in from the sample made now, so
-            // from LATENCY samples on.
-            let r = b - if k >= Self::LATENCY { 1.0 } else { 0.0 };
-            self.acc[(self.at + k) % Self::TAPS] += height * r;
-        }
+        self.step_fast(height, frac);
     }
 
     /// As [`Blep::step`], the table's phase found once for all the taps (the ring modulator's
     /// edges): the same table and interpolation, equal to within rounding.
+    #[inline]
     pub fn step_fast(&mut self, height: f64, frac: f64) {
         let d = (1.0 - frac).clamp(0.0, 1.0);
         let base = d * Self::PHASES as f64;
-        let (mut j0, mut w) = (base as usize, 0.0);
-        if j0 >= Self::PHASES {
-            j0 = Self::PHASES - 1;
-            w = 1.0;
+        let (j0, w) = if base >= Self::PHASES as f64 {
+            (Self::PHASES - 1, 1.0)
         } else {
-            w += base - j0 as f64;
-        }
+            let j0 = base as usize;
+            (j0, base - j0 as f64)
+        };
+        let w1 = 1.0 - w;
         let table = &self.table[..Self::TAPS * Self::PHASES + 1];
-        for k in 0..Self::TAPS {
+        let at = self.at;
+        for k in 0..Self::LATENCY {
             let j = k * Self::PHASES + j0;
-            let b = table[j] * (1.0 - w) + table[j + 1] * w;
-            let r = b - if k >= Self::LATENCY { 1.0 } else { 0.0 };
-            self.acc[(self.at + k) & (Self::TAPS - 1)] += height * r;
+            let b = table[j] * w1 + table[j + 1] * w;
+            self.acc[(at + k) & (Self::TAPS - 1)] += height * b;
+        }
+        for k in Self::LATENCY..Self::TAPS {
+            let j = k * Self::PHASES + j0;
+            let b = table[j] * w1 + table[j + 1] * w - 1.0;
+            self.acc[(at + k) & (Self::TAPS - 1)] += height * b;
         }
     }
 
     /// The correction for the sample now made; advances to the next.
+    #[inline]
     pub fn take(&mut self) -> f64 {
         let v = self.acc[self.at];
         self.acc[self.at] = 0.0;
-        self.at = (self.at + 1) % Self::TAPS;
+        self.at = (self.at + 1) & (Self::TAPS - 1);
         v
     }
 
@@ -516,31 +532,40 @@ impl Blamp {
     }
 
     /// A change of slope of `slope` (V/s) at `frac` of the sample now being made.
+    #[inline]
     pub fn kink(&mut self, slope: f64, frac: f64) {
         let d = (1.0 - frac).clamp(0.0, 1.0);
         let half = Blep::LATENCY as f64;
-        let n = self.table.len();
-        for k in 0..Blep::TAPS {
-            let x = k as f64 + d;
-            let t = x * Blep::PHASES as f64;
-            let j = t as usize;
-            let w = t - j as f64;
-            let b = if j + 1 < n {
-                self.table[j] * (1.0 - w) + self.table[j + 1] * w
-            } else {
-                // Past the table the band-limited ramp is the ideal one.
-                self.table[n - 1] + (x - (n - 1) as f64 / Blep::PHASES as f64)
-            };
-            let r = b - (x - half).max(0.0);
-            self.acc[(self.at + k) % Blep::TAPS] += slope * self.dt * r;
+        let scale = slope * self.dt;
+        let base = d * Blep::PHASES as f64;
+        let (j0, w) = if base >= Blep::PHASES as f64 {
+            (Blep::PHASES - 1, 1.0)
+        } else {
+            let j0 = base as usize;
+            (j0, base - j0 as f64)
+        };
+        let w1 = 1.0 - w;
+        let table = &self.table[..Blep::TAPS * Blep::PHASES + 1];
+        let at = self.at;
+        for k in 0..Blep::LATENCY {
+            let j = k * Blep::PHASES + j0;
+            let b = table[j] * w1 + table[j + 1] * w;
+            self.acc[(at + k) & (Blep::TAPS - 1)] += scale * b;
+        }
+        for k in Blep::LATENCY..Blep::TAPS {
+            let j = k * Blep::PHASES + j0;
+            let b = table[j] * w1 + table[j + 1] * w;
+            let r = b - (k as f64 + d - half);
+            self.acc[(at + k) & (Blep::TAPS - 1)] += scale * r;
         }
     }
 
     /// The correction for the sample now made; advances to the next.
+    #[inline]
     pub fn take(&mut self) -> f64 {
         let v = self.acc[self.at];
         self.acc[self.at] = 0.0;
-        self.at = (self.at + 1) % Blep::TAPS;
+        self.at = (self.at + 1) & (Blep::TAPS - 1);
         v
     }
 }
@@ -574,9 +599,11 @@ pub struct Core {
     delay: [f64; Blep::LATENCY + 1],
     at: usize,
     blep: Blep,
-    /// The last current and its entry, and its reset waveform.
+    /// The last current and its entry, and its reset waveform (refreshed lazily when a reset
+    /// window needs it).
     last: (f64, Entry),
     shape: [f64; vco_prep::SHAPE],
+    shape_dirty: bool,
     /// Resets so far, and the latest's time in samples since the start (fractional, the end of
     /// sample 0 at 1.0).
     pub resets: u64,
@@ -598,6 +625,7 @@ impl Core {
         Ok(Self {
             last: (1e-6, e),
             shape,
+            shape_dirty: false,
             map,
             dt: 1.0 / rate,
             v,
@@ -639,6 +667,17 @@ impl Core {
         &self.shape
     }
 
+    /// Returns the reset waveform at the core's current `self.current()`, computing it lazily
+    /// only when a reset window actually needs it.
+    #[inline]
+    pub fn shape_now(&self) -> [f64; vco_prep::SHAPE] {
+        if self.shape_dirty && !self.map.shapes.is_empty() {
+            self.map.shape_at(self.last.0)
+        } else {
+            self.shape
+        }
+    }
+
     /// The ideal ramp over the last sample (not delayed).
     pub fn segment(&self) -> &Segment {
         &self.segment
@@ -647,6 +686,7 @@ impl Core {
     /// One output sample at the converter's current `i` (A, held through the sample): the
     /// band-limited ramp, delayed by [`Blep::LATENCY`] samples. A current outside the map
     /// is held at its ends; NaN reads as the smallest.
+    #[inline]
     pub fn tick(&mut self, i: f64) -> f64 {
         let i = if i.is_nan() {
             I_MIN
@@ -655,10 +695,30 @@ impl Core {
         };
         if i != self.last.0 {
             self.last = (i, self.map.at(i));
-            if !self.map.shapes.is_empty() {
-                self.shape = self.map.shape_at(i);
-            }
+            self.shape_dirty = true;
         }
+        self.tick_inner(i)
+    }
+
+    /// Like [`Core::tick`], accepting precomputed `ln_i = ln(i)` from `vco_expo::Table`.
+    #[inline]
+    pub(crate) fn tick_with_ln(&mut self, i: f64, ln_i: f64) -> f64 {
+        let (i, ln_i) = if i.is_nan() || i < I_MIN {
+            (I_MIN, self.map.ln_i0)
+        } else if i > I_MAX {
+            (I_MAX, I_MAX.ln())
+        } else {
+            (i, ln_i)
+        };
+        if i != self.last.0 {
+            self.last = (i, self.map.at_ln(i, ln_i));
+            self.shape_dirty = true;
+        }
+        self.tick_inner(i)
+    }
+
+    #[inline]
+    fn tick_inner(&mut self, i: f64) -> f64 {
         let e = self.last.1;
         let s = i / e.capacitance;
         let top = self.map.end + s * e.event;
@@ -691,7 +751,10 @@ impl Core {
         self.v = v;
         self.samples += 1;
         self.delay[self.at] = v;
-        self.at = (self.at + 1) % self.delay.len();
+        self.at += 1;
+        if self.at == self.delay.len() {
+            self.at = 0;
+        }
         self.delayed = self.delay[self.at];
         self.delayed + self.blep.take()
     }
@@ -709,9 +772,7 @@ impl Core {
         };
         if i != self.last.0 {
             self.last = (i, self.map.at(i));
-            if !self.map.shapes.is_empty() {
-                self.shape = self.map.shape_at(i);
-            }
+            self.shape_dirty = true;
         }
         let e = self.last.1;
         let s = i / e.capacitance;
@@ -797,7 +858,10 @@ impl Core {
         self.v = v;
         self.samples += 1;
         self.delay[self.at] = v;
-        self.at = (self.at + 1) % self.delay.len();
+        self.at += 1;
+        if self.at == self.delay.len() {
+            self.at = 0;
+        }
         self.delayed = self.delay[self.at];
         self.delayed + self.blep.take()
     }

@@ -32,6 +32,9 @@ pub const ENTROPY_KNEE: f64 = 0.05;
 /// Full per-voice spread depth for ENTROPY `amount` (`0..=1`): `0` at or below `5%`,
 /// rising linearly to `ENTROPY_DEPTH` at `100%`.
 pub fn entropy_depth(amount: f64) -> f64 {
+    if amount <= ENTROPY_KNEE + 1e-6 {
+        return 0.0;
+    }
     let old = (amount * 100.0 - 5.0) * 20.0 / 19.0 / 100.0;
     old.clamp(0.0, 1.0) * ENTROPY_DEPTH
 }

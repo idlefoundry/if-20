@@ -219,6 +219,111 @@ pub struct Counters {
 
 // --- The devices ---------------------------------------------------------------------------
 
+#[cold]
+#[inline(never)]
+fn exp_anchor_refill(v: f64, inv_vt: f64, scale: f64, v_ref: &mut f64, val_ref: &mut f64) -> f64 {
+    let val = scale * (v * inv_vt).exp();
+    *v_ref = v;
+    *val_ref = val;
+    val
+}
+
+/// Hardware fused multiply-add when the target has native single-instruction FMA (`aarch64` or
+/// x86_64 with `+fma`), falling back to separate multiply + add on baseline x86_64 so we never
+/// incur a slow software `libm::fma` call.
+#[inline(always)]
+pub(crate) fn fma(a: f64, b: f64, c: f64) -> f64 {
+    #[cfg(any(target_arch = "aarch64", target_feature = "fma"))]
+    {
+        a.mul_add(b, c)
+    }
+    #[cfg(not(any(target_arch = "aarch64", target_feature = "fma")))]
+    {
+        a * b + c
+    }
+}
+
+/// 2-way/4-way FMA-tree dot products to break serial FMA dependency chains on wide OoO cores.
+#[inline(always)]
+pub(crate) fn dot4(a: &[f64], b: &[f64]) -> f64 {
+    let s0 = fma(a[2], b[2], a[0] * b[0]);
+    let s1 = fma(a[3], b[3], a[1] * b[1]);
+    s0 + s1
+}
+
+#[inline(always)]
+pub(crate) fn dot5(a: &[f64], b: &[f64]) -> f64 {
+    let s0 = fma(a[2], b[2], a[0] * b[0]);
+    let s1 = fma(a[3], b[3], a[1] * b[1]);
+    fma(a[4], b[4], s0 + s1)
+}
+
+#[inline(always)]
+pub(crate) fn dot6(a: &[f64], b: &[f64]) -> f64 {
+    let s0 = fma(a[3], b[3], a[0] * b[0]);
+    let s1 = fma(a[4], b[4], a[1] * b[1]);
+    let s2 = fma(a[5], b[5], a[2] * b[2]);
+    (s0 + s1) + s2
+}
+
+#[inline(always)]
+pub(crate) fn dot7(a: &[f64], b: &[f64]) -> f64 {
+    let s0 = fma(a[4], b[4], a[0] * b[0]);
+    let s1 = fma(a[5], b[5], a[1] * b[1]);
+    let s2 = fma(a[6], b[6], a[2] * b[2]);
+    (s0 + s1) + (s2 + a[3] * b[3])
+}
+
+#[inline(always)]
+pub(crate) fn dot8(a: &[f64], b: &[f64]) -> f64 {
+    let s0 = fma(a[4], b[4], a[0] * b[0]);
+    let s1 = fma(a[5], b[5], a[1] * b[1]);
+    let s2 = fma(a[6], b[6], a[2] * b[2]);
+    let s3 = fma(a[7], b[7], a[3] * b[3]);
+    (s0 + s1) + (s2 + s3)
+}
+
+/// Evaluates `scale * exp(v * inv_vt)` via a degree-8 Taylor shift about the last cached anchor
+/// when `|(v - v_ref) * inv_vt| <= 0.08` (relative error `< 4e-16`, zero external calls on hit).
+#[inline]
+fn exp_anchor(v: f64, inv_vt: f64, scale: f64, v_ref: &mut f64, val_ref: &mut f64) -> f64 {
+    let du = (v - *v_ref) * inv_vt;
+    if du.abs() <= 0.08 {
+        let e = fma(
+            du,
+            fma(
+                du,
+                fma(
+                    du,
+                    fma(
+                        du,
+                        fma(
+                            du,
+                            fma(
+                                du,
+                                fma(
+                                    du,
+                                    fma(du, 1.0 / 40_320.0, 1.0 / 5_040.0),
+                                    1.0 / 720.0,
+                                ),
+                                1.0 / 120.0,
+                            ),
+                            1.0 / 24.0,
+                        ),
+                        1.0 / 6.0,
+                    ),
+                    0.5,
+                ),
+                1.0,
+            ),
+            1.0,
+        );
+        *val_ref * e
+    } else {
+        exp_anchor_refill(v, inv_vt, scale, v_ref, val_ref)
+    }
+}
+
 /// A transistor with its emitter open (each Korg35's Q1): its emitter current is zero, so
 /// `cbe (1 / qb + 1 / bf) = cbc / qb` and the base current is
 /// `is (e^(v / vt) - 1) (1 / br + 1 / (bf + qb))` at the collector junction's voltage `v`,
@@ -229,21 +334,29 @@ pub struct OpenEmitter {
     is: f64,
     bf: f64,
     br: f64,
+    inv_bf: f64,
+    inv_br: f64,
     inv_vaf: f64,
     oik: f64,
     vt: f64,
+    inv_vt: f64,
     tf: f64,
     tr: f64,
     be: Depletion,
     bc: Depletion,
+    v_ref: f64,
+    ev_ref: f64,
 }
 
 impl OpenEmitter {
     pub fn new(m: &md::Bjt) -> OpenEmitter {
+        let vt = dev::vt();
         OpenEmitter {
             is: m.is,
             bf: m.bf,
             br: m.br,
+            inv_bf: 1.0 / m.bf,
+            inv_br: 1.0 / m.br,
             inv_vaf: if m.vaf.is_finite() && m.vaf > 0.0 {
                 1.0 / m.vaf
             } else {
@@ -254,11 +367,14 @@ impl OpenEmitter {
             } else {
                 0.0
             },
-            vt: dev::vt(),
+            vt,
+            inv_vt: 1.0 / vt,
             tf: m.tf,
             tr: m.tr,
             be: Depletion::new(m.cje, m.vje, m.mje),
             bc: Depletion::new(m.cjc, m.vjc, m.mjc),
+            v_ref: f64::NAN,
+            ev_ref: 1.0,
         }
     }
 
@@ -305,39 +421,50 @@ impl OpenEmitter {
         (i, g, q, c)
     }
 
-    /// As [`OpenEmitter::eval`], using standard-library `f64::exp`/`f64::ln` for the joined block.
+    /// As [`OpenEmitter::eval`], using cached Taylor-shift exponentials/depletion and reciprocal
+    /// reuse (5 divisions instead of 17).
     #[inline]
-    fn eval_fast(&self, v: f64, be: &FastDepletion, bc: &FastDepletion) -> (f64, f64, f64, f64) {
-        let ev = (v / self.vt).exp();
+    fn eval_fast(
+        &mut self,
+        v: f64,
+        be: &mut FastDepletion,
+        bc: &mut FastDepletion,
+    ) -> (f64, f64, f64, f64) {
+        let inv_vt = self.inv_vt;
+        let inv_bf = self.inv_bf;
+        let ev = exp_anchor(v, inv_vt, 1.0, &mut self.v_ref, &mut self.ev_ref);
         let e1 = ev - 1.0;
-        let dev_ = ev / self.vt;
+        let dev_ = ev * inv_vt;
         let q1 = 1.0 / (1.0 - v * self.inv_vaf);
         let dq1 = q1 * q1 * self.inv_vaf;
-        let s1 = self.bf + q1;
-        let cbe0 = self.is * e1 * self.bf / s1;
-        let dcbe0 = self.is * self.bf * (dev_ / s1 - e1 * dq1 / (s1 * s1));
+        let inv_s1 = 1.0 / (self.bf + q1);
+        let is_bf = self.is * self.bf;
+        let cbe0 = is_bf * e1 * inv_s1;
+        let dcbe0 = is_bf * (dev_ - e1 * dq1 * inv_s1) * inv_s1;
         let sq = (1.0 + 4.0 * self.oik * cbe0).sqrt();
-        let qb = q1 * (1.0 + sq) / 2.0;
-        let dqb = dq1 * (1.0 + sq) / 2.0 + q1 * self.oik * dcbe0 / sq;
-        let s = self.bf + qb;
-        let k = 1.0 / self.br + 1.0 / s;
-        let gm = dev::GMIN * (2.0 - qb / s);
+        let half_1_sq = 0.5 * (1.0 + sq);
+        let qb = q1 * half_1_sq;
+        let dqb = dq1 * half_1_sq + q1 * self.oik * dcbe0 / sq;
+        let inv_s = 1.0 / (self.bf + qb);
+        let k = self.inv_br + inv_s;
+        let gm = dev::GMIN * (2.0 - qb * inv_s);
         let i = self.is * e1 * k + gm * v;
-        let g = self.is * (dev_ * k - e1 * dqb / (s * s)) + gm;
-        let a = self.bf / s;
-        let da = -self.bf * dqb / (s * s);
-        let x = qb / self.bf;
-        let ln_a = -(x - x * x / 2.0 + x * x * x / 3.0);
-        let dln_a = -(1.0 - x + x * x) * dqb / self.bf;
+        let g = self.is * (dev_ * k - e1 * dqb * inv_s * inv_s) + gm;
+        let a = self.bf * inv_s;
+        let da = -self.bf * dqb * inv_s * inv_s;
+        let x = qb * inv_bf;
+        let ln_a = -(x - x * x * 0.5 + x * x * x * (1.0 / 3.0));
+        let dln_a = -(1.0 - x + x * x) * dqb * inv_bf;
         let vbe = v + self.vt * ln_a;
         let (qde, cde) = be.qc(vbe);
         let (qdc, cdc) = bc.qc(v);
         let cbe = self.is * e1 * a;
         let dcbe = self.is * (dev_ * a + e1 * da);
-        let q = self.tr * self.is * e1 + qdc + self.tf * cbe / qb + qde;
+        let inv_qb = 1.0 / qb;
+        let q = self.tr * self.is * e1 + qdc + self.tf * cbe * inv_qb + qde;
         let c = self.tr * self.is * dev_
             + cdc
-            + self.tf * (dcbe / qb - cbe * dqb / (qb * qb))
+            + self.tf * (dcbe - cbe * dqb * inv_qb) * inv_qb
             + cde * (1.0 + self.vt * dln_a);
         (i, g, q, c)
     }
@@ -439,10 +566,18 @@ impl DepletionTable {
 #[derive(Debug, Clone, Copy)]
 pub struct DiodePair {
     is: f64,
+    inv_2is: f64,
     pub(crate) vte: f64,
     inv_vte: f64,
+    neg3_vte: f64,
+    neg3_vte_over_e: f64,
     tt: f64,
     cj0: f64,
+    q_lin0: f64,
+    c_lin0: f64,
+    q_lin2: f64,
+    v_ref: f64,
+    e_ref: f64,
 }
 
 impl DiodePair {
@@ -454,12 +589,25 @@ impl DiodePair {
             ));
         }
         let vte = d.n * dev::vt();
+        let f1 = 2.0 * (1.0 - std::f64::consts::FRAC_1_SQRT_2);
+        let czf2 = d.cjo / (0.5 * std::f64::consts::FRAC_1_SQRT_2);
+        let q_lin0 = d.cjo * f1 - czf2 * (0.25 * 0.5 + 0.25 * 0.25);
+        let c_lin0 = czf2 * 0.25;
+        let q_lin2 = czf2 * 0.25;
         Ok(DiodePair {
             is: d.is,
+            inv_2is: 1.0 / (2.0 * d.is),
             vte,
             inv_vte: 1.0 / vte,
+            neg3_vte: -3.0 * vte,
+            neg3_vte_over_e: 3.0 * vte / std::f64::consts::E,
             tt: d.tt,
             cj0: d.cjo,
+            q_lin0,
+            c_lin0,
+            q_lin2,
+            v_ref: f64::NAN,
+            e_ref: 1.0,
         })
     }
 
@@ -467,27 +615,23 @@ impl DiodePair {
     /// where `v >= -3 vte`.
     #[inline]
     fn one(&self, v: f64, ev: f64) -> (f64, f64, f64, f64) {
-        let (cd, gd) = if v >= -3.0 * self.vte {
+        let (cd, gd) = if v >= self.neg3_vte {
             (self.is * (ev - 1.0), self.is * ev * self.inv_vte)
         } else {
-            let arg = 3.0 * self.vte / (v * std::f64::consts::E);
+            let inv_v = 1.0 / v;
+            let arg = self.neg3_vte_over_e * inv_v;
             let arg3 = arg * arg * arg;
-            (-self.is * (1.0 + arg3), self.is * 3.0 * arg3 / v)
+            (-self.is * (1.0 + arg3), self.is * 3.0 * arg3 * inv_v)
         };
         let (cd, gd) = (cd + dev::GMIN * v, gd + dev::GMIN);
         // Depletion at pb 1, m 1/2, fc 1/2.
         let (qd, cdep) = if v < 0.5 {
-            let arg = 1.0 - v;
-            let sq = arg.sqrt();
+            let sq = (1.0 - v).sqrt();
             (2.0 * self.cj0 * (1.0 - sq), self.cj0 / sq)
         } else {
-            // The linear extension above fc pb (f1 = 2 (1 - sqrt(1/2)), f2 = (1/2)^1.5,
-            // f3 = 1 - fc (1 + m) = 1/4).
-            let f1 = 2.0 * (1.0 - std::f64::consts::FRAC_1_SQRT_2);
-            let czf2 = self.cj0 / (0.5 * std::f64::consts::FRAC_1_SQRT_2);
             (
-                self.cj0 * f1 + czf2 * (0.25 * (v - 0.5) + 0.25 * (v * v - 0.25)),
-                czf2 * (0.25 + 0.5 * v),
+                self.q_lin0 + v * (self.c_lin0 + v * self.q_lin2),
+                self.c_lin0 + v * (2.0 * self.q_lin2),
             )
         };
         (cd, gd, self.tt * cd + qd, self.tt * gd + cdep)
@@ -496,17 +640,18 @@ impl DiodePair {
     /// The pair's exponential law `2 is sinh(v / n vt)` and its slope at `v`.
     #[inline]
     pub fn static_at(&self, v: f64) -> (f64, f64) {
-        let e = libm::exp(v * self.inv_vte);
+        let e = (v * self.inv_vte).exp();
+        let inv_e = 1.0 / e;
         (
-            self.is * (e - 1.0 / e),
-            self.is * (e + 1.0 / e) * self.inv_vte,
+            self.is * (e - inv_e),
+            self.is * (e + inv_e) * self.inv_vte,
         )
     }
 
     /// The voltage at which the pair's exponential law `2 is sinh(v / n vt)` carries `i`.
     #[inline]
     pub fn voltage(&self, i: f64) -> f64 {
-        self.vte * libm::asinh(i / (2.0 * self.is))
+        self.vte * (i * self.inv_2is).asinh()
     }
 
     /// The pair's (current, conductance, charge, capacitance) at `v` across it.
@@ -526,9 +671,10 @@ impl DiodePair {
         (a.0 - b.0, a.1 + b.1, a.2 - b.2, a.3 + b.3)
     }
 
-    /// As [`DiodePair::eval`], using standard-library `f64::exp` for the joined block.
+    /// As [`DiodePair::eval`], using standard-library `f64::exp` (preferred for REV 2's wide
+    /// diode swings).
     #[inline]
-    fn eval_fast(&self, v: f64) -> (f64, f64, f64, f64) {
+    pub(crate) fn eval_fast(&self, v: f64) -> (f64, f64, f64, f64) {
         let lim = -3.0 * self.vte;
         let (ea, eb) = if v >= -lim || v <= lim {
             let e = (v.abs() * self.inv_vte).exp();
@@ -541,21 +687,45 @@ impl DiodePair {
         let b = self.one(-v, eb);
         (a.0 - b.0, a.1 + b.1, a.2 - b.2, a.3 + b.3)
     }
+
+    /// As [`DiodePair::eval_fast`], using a cached Taylor-shift exponential (preferred for REV 1's
+    /// tight Korg35 clipper swings).
+    #[inline]
+    fn eval_fast_anchored(&mut self, v: f64) -> (f64, f64, f64, f64) {
+        let lim = -3.0 * self.vte;
+        let (ea, eb) = if v >= -lim || v <= lim {
+            let e = exp_anchor(v.abs(), self.inv_vte, 1.0, &mut self.v_ref, &mut self.e_ref);
+            if v >= 0.0 { (e, 0.0) } else { (0.0, e) }
+        } else {
+            let e = exp_anchor(v, self.inv_vte, 1.0, &mut self.v_ref, &mut self.e_ref);
+            (e, 1.0 / e)
+        };
+        let a = self.one(v, ea);
+        let b = self.one(-v, eb);
+        (a.0 - b.0, a.1 + b.1, a.2 - b.2, a.3 + b.3)
+    }
 }
 
-/// Exact ngspice junction depletion charge law using standard-library `f64::exp`/`f64::ln`,
-/// parameters read from the device card.
+/// Exact ngspice junction depletion charge law with a local binomial-shift anchor cache
+/// (degree-4 Horner for `|(v_ref - v) / (pb - v_ref)| <= 0.02`) and precomputed quadratic
+/// coefficients above `fcp`.
 #[derive(Debug, Clone, Copy)]
 struct FastDepletion {
     cj0: f64,
     m: f64,
     fcp: f64,
-    f1: f64,
-    f3: f64,
     inv_pb: f64,
     k1: f64,
-    czf2: f64,
-    mh: f64,
+    q_lin0: f64,
+    c_lin0: f64,
+    q_lin2: f64,
+    c1: f64,
+    c2: f64,
+    c3: f64,
+    c4: f64,
+    v_ref: f64,
+    inv_pb_v: f64,
+    sarg_ref: f64,
 }
 
 impl FastDepletion {
@@ -563,44 +733,80 @@ impl FastDepletion {
         let fc: f64 = 0.5;
         let xfc = (1.0 - fc).ln();
         let f2 = ((1.0 + m) * xfc).exp();
+        let fcp = fc * pb;
+        let f1 = pb * (1.0 - ((1.0 - m) * xfc).exp()) / (1.0 - m);
+        let f3 = 1.0 - fc * (1.0 + m);
+        let czf2 = cj0 / f2;
+        let mh = m / (pb + pb);
+        let q_lin0 = cj0 * f1 - czf2 * (f3 * fcp + mh * fcp * fcp);
+        let c_lin0 = czf2 * f3;
+        let q_lin2 = czf2 * mh;
+        let c1 = -m;
+        let c2 = m * (m + 1.0) * 0.5;
+        let c3 = -c2 * (m + 2.0) / 3.0;
+        let c4 = -c3 * (m + 3.0) * 0.25;
         FastDepletion {
             cj0,
             m,
-            fcp: fc * pb,
-            f1: pb * (1.0 - ((1.0 - m) * xfc).exp()) / (1.0 - m),
-            f3: 1.0 - fc * (1.0 + m),
+            fcp,
             inv_pb: 1.0 / pb,
             k1: pb * cj0 / (1.0 - m),
-            czf2: cj0 / f2,
-            mh: m / (pb + pb),
+            q_lin0,
+            c_lin0,
+            q_lin2,
+            c1,
+            c2,
+            c3,
+            c4,
+            v_ref: f64::NAN,
+            inv_pb_v: 0.0,
+            sarg_ref: 1.0,
         }
     }
 
+    #[cold]
+    #[inline(never)]
+    fn refill(&mut self, v: f64, arg: f64) -> f64 {
+        let sarg = (-self.m * arg.ln()).exp();
+        self.v_ref = v;
+        self.inv_pb_v = self.inv_pb / arg;
+        self.sarg_ref = sarg;
+        sarg
+    }
+
     #[inline]
-    fn qc(&self, v: f64) -> (f64, f64) {
+    fn qc(&mut self, v: f64) -> (f64, f64) {
         if self.cj0 == 0.0 {
             return (0.0, 0.0);
         }
         if v < self.fcp {
             let arg = 1.0 - v * self.inv_pb;
-            let sarg = (-self.m * arg.ln()).exp();
+            let u = (self.v_ref - v) * self.inv_pb_v;
+            let sarg = if u.abs() <= 0.02 {
+                self.sarg_ref
+                    * fma(
+                        u,
+                        fma(u, fma(u, fma(u, self.c4, self.c3), self.c2), self.c1),
+                        1.0,
+                    )
+            } else {
+                self.refill(v, arg)
+            };
             (self.k1 * (1.0 - arg * sarg), self.cj0 * sarg)
         } else {
             (
-                self.cj0 * self.f1
-                    + self.czf2
-                        * (self.f3 * (v - self.fcp) + self.mh * (v * v - self.fcp * self.fcp)),
-                self.czf2 * (self.f3 + self.m * v * self.inv_pb),
+                self.q_lin0 + v * (self.c_lin0 + v * self.q_lin2),
+                self.c_lin0 + v * (2.0 * self.q_lin2),
             )
         }
     }
 }
 
 /// Exact Gummel-Poon transistor evaluator for the joined KLM-307 block: same equations and card
-/// parameters as `BjtP`, using standard-library `f64::exp`/`f64::ln` and returning the 2x2
+/// parameters as `BjtP`, using cached Taylor-shift exponentials/depletion and returning the 2x2
 /// companion Jacobian directly without slice/scratch overhead.
 #[derive(Debug, Clone, Copy)]
-struct FastBjt {
+pub(crate) struct FastBjt {
     is: f64,
     inv_bf: f64,
     inv_br: f64,
@@ -608,14 +814,19 @@ struct FastBjt {
     oik: f64,
     inv_vt: f64,
     neg3_vt: f64,
+    neg3_vt_over_e: f64,
     tf: f64,
     tr: f64,
     be: FastDepletion,
     bc: FastDepletion,
+    be_v_ref: f64,
+    be_iev_ref: f64,
+    bc_v_ref: f64,
+    bc_iev_ref: f64,
 }
 
 impl FastBjt {
-    fn new(m: &md::Bjt) -> FastBjt {
+    pub(crate) fn new(m: &md::Bjt) -> FastBjt {
         let vt = dev::vt();
         FastBjt {
             is: m.is,
@@ -633,10 +844,15 @@ impl FastBjt {
             },
             inv_vt: 1.0 / vt,
             neg3_vt: -3.0 * vt,
+            neg3_vt_over_e: 3.0 * vt / std::f64::consts::E,
             tf: m.tf,
             tr: m.tr,
             be: FastDepletion::new(m.cje, m.vje, m.mje),
             bc: FastDepletion::new(m.cjc, m.vjc, m.mjc),
+            be_v_ref: f64::NAN,
+            be_iev_ref: 0.0,
+            bc_v_ref: f64::NAN,
+            bc_iev_ref: 0.0,
         }
     }
 
@@ -646,16 +862,17 @@ impl FastBjt {
             let iev = self.is * (v * self.inv_vt).exp();
             (iev - self.is, iev * self.inv_vt)
         } else {
-            let arg = -self.neg3_vt / (v * std::f64::consts::E);
+            let inv_v = 1.0 / v;
+            let arg = self.neg3_vt_over_e * inv_v;
             let arg3 = arg * arg * arg;
-            (-self.is * (1.0 + arg3), self.is * 3.0 * arg3 / v)
+            (-self.is * (1.0 + arg3), self.is * 3.0 * arg3 * inv_v)
         }
     }
 
     #[inline]
     #[allow(clippy::too_many_arguments)]
-    fn eval_compact(
-        &self,
+    pub(crate) fn eval_compact(
+        &mut self,
         c: f64,
         hq: &[f64],
         q: &mut [f64],
@@ -668,20 +885,106 @@ impl FastBjt {
     ) -> [[f64; 2]; 2] {
         let (cbe, gbe) = self.junction(vbe);
         let (cbc, gbc) = self.junction(vbc);
+        self.eval_body(c, hq, q, dq, vbe, vbc, cbe, gbe, cbc, gbc, y0, y1, extra)
+    }
+
+    #[inline]
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn eval_compact_anchored(
+        &mut self,
+        c: f64,
+        hq: &[f64],
+        q: &mut [f64],
+        dq: &mut [[f64; 2]],
+        vbe: f64,
+        vbc: f64,
+        y0: &mut f64,
+        y1: &mut f64,
+        extra: [(f64, f64); 2],
+    ) -> [[f64; 2]; 2] {
+        let (cbe, gbe) = if vbe >= self.neg3_vt {
+            let iev = exp_anchor(
+                vbe,
+                self.inv_vt,
+                self.is,
+                &mut self.be_v_ref,
+                &mut self.be_iev_ref,
+            );
+            (iev - self.is, iev * self.inv_vt)
+        } else {
+            let inv_v = 1.0 / vbe;
+            let arg = self.neg3_vt_over_e * inv_v;
+            let arg3 = arg * arg * arg;
+            (-self.is * (1.0 + arg3), self.is * 3.0 * arg3 * inv_v)
+        };
+        let (cbc, gbc) = if vbc >= self.neg3_vt {
+            let iev = exp_anchor(
+                vbc,
+                self.inv_vt,
+                self.is,
+                &mut self.bc_v_ref,
+                &mut self.bc_iev_ref,
+            );
+            (iev - self.is, iev * self.inv_vt)
+        } else {
+            let inv_v = 1.0 / vbc;
+            let arg = self.neg3_vt_over_e * inv_v;
+            let arg3 = arg * arg * arg;
+            (-self.is * (1.0 + arg3), self.is * 3.0 * arg3 * inv_v)
+        };
+        self.eval_body(c, hq, q, dq, vbe, vbc, cbe, gbe, cbc, gbc, y0, y1, extra)
+    }
+
+    #[inline]
+    #[allow(clippy::too_many_arguments)]
+    fn eval_body(
+        &mut self,
+        c: f64,
+        hq: &[f64],
+        q: &mut [f64],
+        dq: &mut [[f64; 2]],
+        vbe: f64,
+        vbc: f64,
+        cbe: f64,
+        gbe: f64,
+        cbc: f64,
+        gbc: f64,
+        y0: &mut f64,
+        y1: &mut f64,
+        extra: [(f64, f64); 2],
+    ) -> [[f64; 2]; 2] {
         let cben = dev::GMIN * vbe;
         let cbcn = dev::GMIN * vbc;
-        let one_m = 1.0 - self.inv_vaf * vbc;
-        let dqbdvc_iqb = self.inv_vaf / one_m;
+        let x_vaf = self.inv_vaf * vbc;
+        let one_m = 1.0 - x_vaf;
+        let inv_one_m = if x_vaf.abs() <= 0.02 {
+            // (1 + x)(1 + x^2)(1 + x^4) = 1 + x + ... + x^7; err <= 0.02^8 / 0.98 < 2.6e-14.
+            let x2 = x_vaf * x_vaf;
+            let x4 = x2 * x2;
+            (1.0 + x_vaf) * (1.0 + x2) * (1.0 + x4)
+        } else {
+            1.0 / one_m
+        };
+        let dqbdvc_iqb = self.inv_vaf * inv_one_m;
         let (iqb, dqbdve_iqb) = if self.oik == 0.0 {
             (one_m, 0.0)
         } else {
-            let arg = (1.0 + 4.0 * self.oik * cbe).max(0.0);
-            let sqarg = if arg != 0.0 { arg.sqrt() } else { 1.0 };
-            let inv_denom = 1.0 / (sqarg * (1.0 + sqarg));
-            (
-                2.0 * one_m * sqarg * inv_denom,
-                2.0 * self.oik * gbe * inv_denom,
-            )
+            let u = 4.0 * self.oik * cbe;
+            if u.abs() <= 1e-3 {
+                // Exact Taylor of 2/(1 + sqrt(1+u)) and 1/(sqrt(1+u)*(1 + sqrt(1+u))):
+                // |err| < 2.5e-13 for |u| <= 1e-3, avoiding both fsqrt and fdiv.
+                let f1 = fma(u, fma(u, fma(u, -0.078_125, 0.125), -0.25), 1.0);
+                let inv_denom = fma(u, fma(u, fma(u, -0.273_437_5, 0.3125), -0.375), 0.5);
+                (one_m * f1, 2.0 * self.oik * gbe * inv_denom)
+            } else {
+                let arg = (1.0 + u).max(0.0);
+                let sqarg = if arg != 0.0 { arg.sqrt() } else { 1.0 };
+                let inv_denom = 1.0 / (sqarg * (1.0 + sqarg));
+                (
+                    2.0 * one_m * sqarg * inv_denom,
+                    2.0 * self.oik * gbe * inv_denom,
+                )
+            }
         };
         let ct = (cbe - cbc) * iqb;
         let cc = ct - cbc * self.inv_br - cbcn;
@@ -730,6 +1033,10 @@ impl FastBjt {
 pub struct Korg35Devices {
     pub(crate) q2: BjtP,
     q3: BjtP,
+    /// Fast inline evaluators built from the same device cards (exact Gummel-Poon equations,
+    /// using standard-library `f64::exp`/`f64::ln` without slice/scratch overhead).
+    q_fast: [FastBjt; 2],
+    q1_dep: [FastDepletion; 2],
     /// Q2's and Q3's depletion charges, when not the kit's own ([`Charges`]): the law (emitter
     /// junction, collector junction), and each junction's operating point (voltage, charge,
     /// capacitance) for [`Charges::Linear`].
@@ -837,6 +1144,16 @@ fn bjt_into<const P: usize>(
     dq[1] = [jac[6], jac[7]];
 }
 
+/// Block-diagonal `dy/dp` for a standalone Korg35 block (10 non-zero entries instead of a dense
+/// 6x6 matrix).
+#[derive(Debug, Clone, Copy)]
+struct Korg35Jac {
+    q2: [[f64; 2]; 2],
+    q3: [[f64; 2]; 2],
+    q1: f64,
+    d: f64,
+}
+
 /// Block-diagonal `dy/dp` for the joined LP + KLM-307 VCA block (18 non-zero entries
 /// instead of a dense 10x10 matrix).
 #[derive(Debug, Clone, Copy)]
@@ -850,6 +1167,66 @@ struct Klm307Jac {
 }
 
 impl Korg35Devices {
+    /// Compact block-diagonal evaluation for a standalone Korg35 block (`HP` or early-VCA `LP`),
+    /// avoiding `BjtP` slice indirection, `libm` calls, and dense 6x6 scratch matrices.
+    #[inline]
+    fn eval_compact(&mut self, p: &[f64; 6], y: &mut [f64; 6]) -> Korg35Jac {
+        let c = self.c;
+        let extra = |k: usize, at: usize| -> [(f64, f64); 2] {
+            match (self.charges, &self.dep) {
+                (Charges::Table, Some(t)) => [t[0].qc(p[at]), t[1].qc(p[at + 1])],
+                (Charges::Linear, _) => std::array::from_fn(|j| {
+                    let (v0, q0, c0) = self.at_rest[k][j];
+                    (q0 + c0 * (p[at + j] - v0), c0)
+                }),
+                _ => [(0.0, 0.0); 2],
+            }
+        };
+        let (e2, e3) = (extra(0, 0), extra(1, 2));
+        let (mut y0, mut y1, mut y2, mut y3) = (0.0, 0.0, 0.0, 0.0);
+        let q2 = self.q_fast[0].eval_compact_anchored(
+            c,
+            &self.hq[0..2],
+            &mut self.q[0..2],
+            &mut self.dq[0..2],
+            p[0],
+            p[1],
+            &mut y0,
+            &mut y1,
+            e2,
+        );
+        let q3 = self.q_fast[1].eval_compact_anchored(
+            c,
+            &self.hq[2..4],
+            &mut self.q[2..4],
+            &mut self.dq[2..4],
+            p[2],
+            p[3],
+            &mut y2,
+            &mut y3,
+            e3,
+        );
+        y[0] = y0;
+        y[1] = y1;
+        y[2] = y2;
+        y[3] = y3;
+        let [q1_be, q1_bc] = &mut self.q1_dep;
+        let (i1, g1, q1, cq1) = self.q1.eval_fast(p[4], q1_be, q1_bc);
+        y[4] = i1 + c * q1 - self.hq[4];
+        self.q[4] = q1;
+        self.dq[4] = [cq1, 0.0];
+        let (id, gd, qd, cqd) = self.d.eval_fast_anchored(p[5]);
+        self.id_now = id;
+        y[5] = id + c * qd - self.hq[5];
+        self.q[5] = qd;
+        self.dq[5] = [cqd, 0.0];
+        Korg35Jac {
+            q2,
+            q3,
+            q1: g1 + c * cq1,
+            d: gd + c * cqd,
+        }
+    }
     /// [`Devices::eval`] on the first six controls of a block of `P` (a Korg35's alone, or the
     /// low-pass joined to the KLM-307's VCA, [`Klm307Devices`]): the same arithmetic at any `P`.
     #[inline]
@@ -1136,7 +1513,7 @@ impl Klm307Devices {
         };
         let (e2, e3) = (extra(0, 0), extra(1, 2));
         let (mut y0, mut y1, mut y2, mut y3) = (0.0, 0.0, 0.0, 0.0);
-        let q2 = self.lp_q_fast[0].eval_compact(
+        let q2 = self.lp_q_fast[0].eval_compact_anchored(
             c_lp,
             &self.lp.hq[0..2],
             &mut self.lp.q[0..2],
@@ -1147,7 +1524,7 @@ impl Klm307Devices {
             &mut y1,
             e2,
         );
-        let q3 = self.lp_q_fast[1].eval_compact(
+        let q3 = self.lp_q_fast[1].eval_compact_anchored(
             c_lp,
             &self.lp.hq[2..4],
             &mut self.lp.q[2..4],
@@ -1162,21 +1539,19 @@ impl Klm307Devices {
         y[1] = y1;
         y[2] = y2;
         y[3] = y3;
-        let (i1, g1, q1, cq1) = self
-            .lp
-            .q1
-            .eval_fast(p[4], &self.lp_q1_dep[0], &self.lp_q1_dep[1]);
+        let [q1_be, q1_bc] = &mut self.lp_q1_dep;
+        let (i1, g1, q1, cq1) = self.lp.q1.eval_fast(p[4], q1_be, q1_bc);
         y[4] = i1 + c_lp * q1 - self.lp.hq[4];
         self.lp.q[4] = q1;
         self.lp.dq[4] = [cq1, 0.0];
-        let (id, gd, qd, cqd) = self.lp.d.eval_fast(p[5]);
+        let (id, gd, qd, cqd) = self.lp.d.eval_fast_anchored(p[5]);
         self.lp.id_now = id;
         y[5] = id + c_lp * qd - self.lp.hq[5];
         self.lp.q[5] = qd;
         self.lp.dq[5] = [cqd, 0.0];
         let c_v = self.c;
         let (mut y6, mut y7, mut y8, mut y9) = (0.0, 0.0, 0.0, 0.0);
-        let v3 = self.vca_q_fast[0].eval_compact(
+        let v3 = self.vca_q_fast[0].eval_compact_anchored(
             c_v,
             &self.hq[0..2],
             &mut self.qv[0..2],
@@ -1187,7 +1562,7 @@ impl Klm307Devices {
             &mut y7,
             [(0.0, 0.0); 2],
         );
-        let v4 = self.vca_q_fast[1].eval_compact(
+        let v4 = self.vca_q_fast[1].eval_compact_anchored(
             c_v,
             &self.hq[2..4],
             &mut self.qv[2..4],
@@ -1333,10 +1708,13 @@ pub struct Block<const S: usize, const P: usize, const U: usize, const O: usize>
     count: u64,
     mean: f64,
     crossings: [f64; 2],
-    /// The last factorised Jacobian (LU with its pivots) and the controls it was taken at.
+    /// The last factorised Jacobian (LU with its pivots), controls, and rank-1 diode column data.
     lu: [[f64; P]; P],
     piv: [usize; P],
+    piv_u8: [u8; P],
     p_lu: [f64; P],
+    lu_w: [f64; P],
+    lu_d: f64,
     have_lu: bool,
 }
 
@@ -1383,7 +1761,10 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
             chord: 0.0,
             lu: [[0.0; P]; P],
             piv: [0; P],
+            piv_u8: [0; P],
             p_lu: [0.0; P],
+            lu_w: [0.0; P],
+            lu_d: 0.0,
             have_lu: false,
         }
     }
@@ -1675,6 +2056,510 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
     }
 }
 
+impl Block<8, 6, 4, 2> {
+    /// Verifies the topological zero entries of the REV 1 high-pass Korg35 linear network.
+    pub(crate) fn check_hp_sparsity(&self) {
+        for i in [1, 4] {
+            for j in 0..8 {
+                assert!(self.ap[i][j] == 0.0, "hp ap[{i}][{j}] = {}", self.ap[i][j]);
+            }
+        }
+        for j in 1..6 {
+            assert!(self.ap[2][j] == 0.0, "hp ap[2][{j}] = {}", self.ap[2][j]);
+        }
+        for i in [0, 2, 3, 5] {
+            assert!(self.bp[i][2] == 0.0, "hp bp[{i}][2] = {}", self.bp[i][2]);
+        }
+        assert!(self.bp[1][1] == 0.0 && self.bp[1][2] == 0.0 && self.bp[1][3] == 0.0);
+        assert!(self.bp[4][1] == 0.0);
+        assert!(self.k[1][2] == 0.0 && self.k[1][5] == 0.0);
+        assert!(self.k[2][0] == 0.0 && self.k[2][5] == 0.0);
+        assert!(self.k[4][0] == 0.0 && self.k[4][2] == 0.0 && self.k[4][5] == 0.0);
+        assert!(self.k[5][4] == 0.0);
+        for i in [0, 6, 7] {
+            for j in 1..6 {
+                assert!(self.phi[i][j] == 0.0);
+            }
+            for j in [0, 1, 4, 5] {
+                assert!(self.psi[i][j] == 0.0);
+            }
+        }
+        for i in 1..6 {
+            assert!(self.psi[i][4] == 0.0);
+        }
+        for i in 0..8 {
+            assert!(self.gam[i][2] == 0.0);
+        }
+        for j in 1..6 {
+            assert!(self.ao[1][j] == 0.0);
+        }
+        assert!(self.bo[0][2] == 0.0);
+        assert!(self.ko[0][4] == 0.0);
+        assert!(self.ko[1][0] == 0.0 && self.ko[1][1] == 0.0 && self.ko[1][5] == 0.0);
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn chord_solve_6x6(&mut self, jac: &Korg35Jac, p: &[f64; 6], r: &mut [f64; 6]) {
+        let moved = (0..6).fold(0.0f64, |m, i| m.max((p[i] - self.p_lu[i]).abs()));
+        if !(self.have_lu && moved < self.chord) {
+            let mut jm = [[0.0; 6]; 6];
+            for i in 0..6 {
+                let row = &self.k[i];
+                jm[i][0] = -(row[0] * jac.q2[0][0] + row[1] * jac.q2[1][0]);
+                jm[i][1] = -(row[0] * jac.q2[0][1] + row[1] * jac.q2[1][1]);
+                jm[i][2] = -(row[2] * jac.q3[0][0] + row[3] * jac.q3[1][0]);
+                jm[i][3] = -(row[2] * jac.q3[0][1] + row[3] * jac.q3[1][1]);
+                jm[i][4] = -(row[4] * jac.q1);
+                jm[i][5] = -(row[5] * jac.d);
+                jm[i][i] += 1.0;
+            }
+            factor(&mut jm, &mut self.piv);
+            self.lu = jm;
+            self.p_lu = *p;
+            self.have_lu = true;
+        }
+        back(&self.lu, &self.piv, r);
+    }
+
+    /// Specialised step for the REV 1 high-pass Korg35 block exploiting its exact topological
+    /// zeros in `ap`, `bp`, `k`, `phi`, `gam`, `psi`, `ao`, `bo`, `ko`.
+    pub fn step_hp_korg35(
+        &mut self,
+        d: &mut Korg35Devices,
+        u: &[f64; 4],
+        n: &mut Counters,
+    ) -> [f64; 2] {
+        let u1 = u[1];
+        let u2 = u[2];
+        let u3 = u[3];
+        let h0 = self.h;
+        let mut p0 = [0.0; 6];
+        for i in [0, 3, 5] {
+            p0[i] = fma(self.bp[i][3], u3, fma(self.bp[i][1], u1, self.bp[i][0]))
+                + dot8(&self.ap[i], &h0);
+        }
+        p0[1] = self.bp[1][0];
+        p0[2] = self.bp[2][0]
+            + self.bp[2][1] * u1
+            + self.bp[2][3] * u3
+            + self.ap[2][0] * h0[0]
+            + self.ap[2][6] * h0[6]
+            + self.ap[2][7] * h0[7];
+        p0[4] = self.bp[4][0] + self.bp[4][2] * u2 + self.bp[4][3] * u3;
+
+        let period = self.period_guess();
+        let taken = match (self.guess, period) {
+            (3, None) => 1,
+            (g, _) => g as usize,
+        };
+        n.guesses[taken] += 1;
+        let mut p: [f64; 6] = match (self.guess, period) {
+            (0, _) => self.p1,
+            (1, _) => std::array::from_fn(|i| 2.0 * self.p1[i] - self.p2[i]),
+            (3, Some(q)) => q,
+            _ => std::array::from_fn(|i| 3.0 * (self.p1[i] - self.p2[i]) + self.p3[i]),
+        };
+        d.guess_into(&mut p);
+        let mut y = [0.0; 6];
+        let mut it = 0;
+        let mut retried = false;
+        let use_chord = self.chord > 0.0;
+        let mut prev_reused = false;
+        let mut prev_big = f64::INFINITY;
+        loop {
+            let jac = d.eval_compact(&p, &mut y);
+            it += 1;
+            let k = &self.k;
+            let mut r = [
+                p[0] - p0[0] - dot6(&k[0], &y),
+                p[1] - p0[1]
+                    - (fma(k[1][0], y[0], k[1][1] * y[1]) + fma(k[1][3], y[3], k[1][4] * y[4])),
+                p[2] - p0[2]
+                    - (fma(k[2][1], y[1], k[2][2] * y[2]) + fma(k[2][3], y[3], k[2][4] * y[4])),
+                p[3] - p0[3] - dot6(&k[3], &y),
+                p[4] - p0[4] - fma(k[4][1], y[1], fma(k[4][3], y[3], k[4][4] * y[4])),
+                p[5] - p0[5] - (dot4(&k[5][0..4], &y[0..4]) + k[5][5] * y[5]),
+            ];
+            let mut reused_lu = false;
+            let mut moved_lu = 0.0f64;
+            if use_chord {
+                self.chord_solve_6x6(&jac, &p, &mut r);
+            } else {
+                if self.have_lu {
+                    let moved_04 = (p[0] - self.p_lu[0])
+                        .abs()
+                        .max((p[1] - self.p_lu[1]).abs())
+                        .max((p[2] - self.p_lu[2]).abs())
+                        .max((p[3] - self.p_lu[3]).abs())
+                        .max((p[4] - self.p_lu[4]).abs());
+                    if moved_04 <= 0.0005 && (!prev_reused || prev_big <= 1e-4) {
+                        let delta = jac.d - self.lu_d;
+                        let den = 1.0 - delta * self.lu_w[5];
+                        if den.abs() >= 0.05 {
+                            back_recip(&self.lu, &self.piv_u8, &mut r);
+                            if delta != 0.0 {
+                                let scale = (delta * r[5]) / den;
+                                for i in 0..6 {
+                                    r[i] += self.lu_w[i] * scale;
+                                }
+                            }
+                            moved_lu = moved_04;
+                            reused_lu = true;
+                        }
+                    }
+                }
+                if !reused_lu {
+                    let k = &self.k;
+                    let jm = &mut self.lu;
+                    jm[0][0] = 1.0 - (k[0][0] * jac.q2[0][0] + k[0][1] * jac.q2[1][0]);
+                    jm[0][1] = -(k[0][0] * jac.q2[0][1] + k[0][1] * jac.q2[1][1]);
+                    jm[0][2] = -(k[0][2] * jac.q3[0][0] + k[0][3] * jac.q3[1][0]);
+                    jm[0][3] = -(k[0][2] * jac.q3[0][1] + k[0][3] * jac.q3[1][1]);
+                    jm[0][4] = -(k[0][4] * jac.q1);
+                    jm[0][5] = -(k[0][5] * jac.d);
+
+                    jm[1][0] = -(k[1][0] * jac.q2[0][0] + k[1][1] * jac.q2[1][0]);
+                    jm[1][1] = 1.0 - (k[1][0] * jac.q2[0][1] + k[1][1] * jac.q2[1][1]);
+                    jm[1][2] = -(k[1][3] * jac.q3[1][0]);
+                    jm[1][3] = -(k[1][3] * jac.q3[1][1]);
+                    jm[1][4] = -(k[1][4] * jac.q1);
+                    jm[1][5] = 0.0;
+
+                    jm[2][0] = -(k[2][1] * jac.q2[1][0]);
+                    jm[2][1] = -(k[2][1] * jac.q2[1][1]);
+                    jm[2][2] = 1.0 - (k[2][2] * jac.q3[0][0] + k[2][3] * jac.q3[1][0]);
+                    jm[2][3] = -(k[2][2] * jac.q3[0][1] + k[2][3] * jac.q3[1][1]);
+                    jm[2][4] = -(k[2][4] * jac.q1);
+                    jm[2][5] = 0.0;
+
+                    jm[3][0] = -(k[3][0] * jac.q2[0][0] + k[3][1] * jac.q2[1][0]);
+                    jm[3][1] = -(k[3][0] * jac.q2[0][1] + k[3][1] * jac.q2[1][1]);
+                    jm[3][2] = -(k[3][2] * jac.q3[0][0] + k[3][3] * jac.q3[1][0]);
+                    jm[3][3] = 1.0 - (k[3][2] * jac.q3[0][1] + k[3][3] * jac.q3[1][1]);
+                    jm[3][4] = -(k[3][4] * jac.q1);
+                    jm[3][5] = -(k[3][5] * jac.d);
+
+                    jm[4][0] = -(k[4][1] * jac.q2[1][0]);
+                    jm[4][1] = -(k[4][1] * jac.q2[1][1]);
+                    jm[4][2] = -(k[4][3] * jac.q3[1][0]);
+                    jm[4][3] = -(k[4][3] * jac.q3[1][1]);
+                    jm[4][4] = 1.0 - k[4][4] * jac.q1;
+                    jm[4][5] = 0.0;
+
+                    jm[5][0] = -(k[5][0] * jac.q2[0][0] + k[5][1] * jac.q2[1][0]);
+                    jm[5][1] = -(k[5][0] * jac.q2[0][1] + k[5][1] * jac.q2[1][1]);
+                    jm[5][2] = -(k[5][2] * jac.q3[0][0] + k[5][3] * jac.q3[1][0]);
+                    jm[5][3] = -(k[5][2] * jac.q3[0][1] + k[5][3] * jac.q3[1][1]);
+                    jm[5][4] = 0.0;
+                    jm[5][5] = 1.0 - k[5][5] * jac.d;
+
+                    let mut w = [k[0][5], 0.0, 0.0, k[3][5], 0.0, k[5][5]];
+                    factor_solve_recip_two(jm, &mut self.piv_u8, &mut r, &mut w);
+                    self.lu_w = w;
+                    self.lu_d = jac.d;
+                    self.p_lu = p;
+                    self.have_lu = true;
+                }
+            }
+            let big = r.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+            if big > self.limit {
+                let s = self.limit / big;
+                r.iter_mut().for_each(|v| *v *= s);
+            }
+            let before = p;
+            for i in 0..6 {
+                p[i] -= r[i];
+            }
+            let limited = d.limit_into(&before, &mut p);
+            prev_reused = reused_lu;
+            prev_big = big;
+            if limited && it < CAP {
+                continue;
+            }
+            if it == RETRY && big > self.tol && !retried && self.guess != 0 {
+                p = self.p1;
+                retried = true;
+                n.retries += 1;
+                continue;
+            }
+            let converged = big <= self.tol && (!reused_lu || big * moved_lu <= 2e-9);
+            if converged || it >= CAP || !big.is_finite() {
+                if !converged || !big.is_finite() {
+                    n.capped += 1;
+                }
+                y[0] -= jac.q2[0][0] * r[0] + jac.q2[0][1] * r[1];
+                y[1] -= jac.q2[1][0] * r[0] + jac.q2[1][1] * r[1];
+                y[2] -= jac.q3[0][0] * r[2] + jac.q3[0][1] * r[3];
+                y[3] -= jac.q3[1][0] * r[2] + jac.q3[1][1] * r[3];
+                y[4] -= jac.q1 * r[4];
+                y[5] -= jac.d * r[5];
+                d.commit_from(&r);
+                break;
+            }
+        }
+        n.steps += 1;
+        n.iterations += it as u64;
+        n.most = n.most.max(it);
+
+        let o0 = fma(self.bo[0][3], u3, fma(self.bo[0][1], u1, self.bo[0][0]))
+            + dot8(&self.ao[0], &h0)
+            + (dot4(&self.ko[0][0..4], &y[0..4]) + self.ko[0][5] * y[5]);
+        let o1 = fma(
+            self.bo[1][3],
+            u3,
+            fma(
+                self.bo[1][2],
+                u2,
+                fma(self.bo[1][1], u1, self.bo[1][0]),
+            ),
+        ) + fma(self.ao[1][0], h0[0], fma(self.ao[1][6], h0[6], self.ao[1][7] * h0[7]))
+            + fma(self.ko[1][2], y[2], fma(self.ko[1][3], y[3], self.ko[1][4] * y[4]));
+
+        let mut h = [0.0; 8];
+        for i in [0, 6, 7] {
+            h[i] = fma(self.gam[i][3], u3, fma(self.gam[i][1], u1, self.gam[i][0]))
+                + fma(self.phi[i][0], h0[0], fma(self.phi[i][6], h0[6], self.phi[i][7] * h0[7]))
+                + fma(self.psi[i][2], y[2], self.psi[i][3] * y[3]);
+        }
+        for i in 1..6 {
+            h[i] = fma(self.gam[i][3], u3, fma(self.gam[i][1], u1, self.gam[i][0]))
+                + dot8(&self.phi[i], &h0)
+                + (dot4(&self.psi[i][0..4], &y[0..4]) + self.psi[i][5] * y[5]);
+        }
+        self.h_prev = h0;
+        self.h = h;
+        let mut err = [0.0f64, 0.0, f64::INFINITY, f64::INFINITY];
+        if self.order >= 2 {
+            err[2] = 0.0;
+            for i in 0..6 {
+                err[0] = err[0].max((p[i] - self.p1[i]).abs());
+                err[1] = err[1].max((p[i] - 2.0 * self.p1[i] + self.p2[i]).abs());
+                err[2] = err[2].max((p[i] - 3.0 * (self.p1[i] - self.p2[i]) - self.p3[i]).abs());
+            }
+            self.p3 = self.p2;
+            if let Some(q) = period {
+                err[3] = (0..6).fold(0.0f64, |m, i| m.max((p[i] - q[i]).abs()));
+            }
+            self.guess = (0..=self.order as usize)
+                .chain(self.periodic.then_some(3))
+                .min_by(|&a, &b| err[a].total_cmp(&err[b]))
+                .unwrap_or(1) as u8;
+        } else {
+            let (mut e0, mut e1) = (0.0f64, 0.0f64);
+            for i in 0..6 {
+                e0 = e0.max((p[i] - self.p1[i]).abs());
+                e1 = e1.max((p[i] - 2.0 * self.p1[i] + self.p2[i]).abs());
+            }
+            let mut best = if e1 < e0 { 1u8 } else { 0u8 };
+            let best_e = if e1 < e0 { e1 } else { e0 };
+            if let Some(q) = period {
+                let e3 = (0..6).fold(0.0f64, |m, i| m.max((p[i] - q[i]).abs()));
+                if e3 < best_e {
+                    best = 3;
+                }
+            }
+            self.guess = best;
+        }
+        self.track(&p);
+        self.p2 = self.p1;
+        self.p1 = p;
+        self.y = y;
+        [o0, o1]
+    }
+
+    /// Specialised step for a standalone Korg35 block (`HP` or early-VCA `LP`): compact device
+    /// Jacobian + fused 6x6 reciprocal-pivot solver (`solve_6x6`) when chord reuse is off.
+    #[inline]
+    pub fn step_korg35(
+        &mut self,
+        d: &mut Korg35Devices,
+        u: &[f64; 4],
+        n: &mut Counters,
+    ) -> [f64; 2] {
+        let mut p0 = [0.0; 6];
+        for i in 0..6 {
+            let mut s = self.bp[i][0] * u[0]
+                + self.bp[i][1] * u[1]
+                + self.bp[i][2] * u[2]
+                + self.bp[i][3] * u[3];
+            for j in 0..8 {
+                s += self.ap[i][j] * self.h[j];
+            }
+            p0[i] = s;
+        }
+        let period = self.period_guess();
+        let taken = match (self.guess, period) {
+            (3, None) => 1,
+            (g, _) => g as usize,
+        };
+        n.guesses[taken] += 1;
+        let mut p: [f64; 6] = match (self.guess, period) {
+            (0, _) => self.p1,
+            (1, _) => std::array::from_fn(|i| 2.0 * self.p1[i] - self.p2[i]),
+            (3, Some(q)) => q,
+            _ => std::array::from_fn(|i| 3.0 * (self.p1[i] - self.p2[i]) + self.p3[i]),
+        };
+        d.guess_into(&mut p);
+        let mut y = [0.0; 6];
+        let mut it = 0;
+        let mut retried = false;
+        let use_chord = self.chord > 0.0;
+        loop {
+            let jac = d.eval_compact(&p, &mut y);
+            it += 1;
+            let mut r = [0.0; 6];
+            for i in 0..6 {
+                let row = &self.k[i];
+                r[i] = p[i]
+                    - p0[i]
+                    - (row[0] * y[0]
+                        + row[1] * y[1]
+                        + row[2] * y[2]
+                        + row[3] * y[3]
+                        + row[4] * y[4]
+                        + row[5] * y[5]);
+            }
+            if use_chord {
+                let moved = (0..6).fold(0.0f64, |m, i| m.max((p[i] - self.p_lu[i]).abs()));
+                if !(self.have_lu && moved < self.chord) {
+                    let mut jm = [[0.0; 6]; 6];
+                    for i in 0..6 {
+                        let row = &self.k[i];
+                        jm[i][0] = -(row[0] * jac.q2[0][0] + row[1] * jac.q2[1][0]);
+                        jm[i][1] = -(row[0] * jac.q2[0][1] + row[1] * jac.q2[1][1]);
+                        jm[i][2] = -(row[2] * jac.q3[0][0] + row[3] * jac.q3[1][0]);
+                        jm[i][3] = -(row[2] * jac.q3[0][1] + row[3] * jac.q3[1][1]);
+                        jm[i][4] = -(row[4] * jac.q1);
+                        jm[i][5] = -(row[5] * jac.d);
+                        jm[i][i] += 1.0;
+                    }
+                    factor(&mut jm, &mut self.piv);
+                    self.lu = jm;
+                    self.p_lu = p;
+                    self.have_lu = true;
+                }
+                back(&self.lu, &self.piv, &mut r);
+            } else {
+                let mut jm = [[0.0; 6]; 6];
+                for i in 0..6 {
+                    let row = &self.k[i];
+                    jm[i][0] = -(row[0] * jac.q2[0][0] + row[1] * jac.q2[1][0]);
+                    jm[i][1] = -(row[0] * jac.q2[0][1] + row[1] * jac.q2[1][1]);
+                    jm[i][2] = -(row[2] * jac.q3[0][0] + row[3] * jac.q3[1][0]);
+                    jm[i][3] = -(row[2] * jac.q3[0][1] + row[3] * jac.q3[1][1]);
+                    jm[i][4] = -(row[4] * jac.q1);
+                    jm[i][5] = -(row[5] * jac.d);
+                    jm[i][i] += 1.0;
+                }
+                solve_6x6(&mut jm, &mut r);
+            }
+            let big = r.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+            if big > self.limit {
+                let s = self.limit / big;
+                r.iter_mut().for_each(|v| *v *= s);
+            }
+            let before = p;
+            for i in 0..6 {
+                p[i] -= r[i];
+            }
+            let limited = d.limit_into(&before, &mut p);
+            if limited && it < CAP {
+                continue;
+            }
+            if it == RETRY && big > self.tol && !retried && self.guess != 0 {
+                p = self.p1;
+                retried = true;
+                n.retries += 1;
+                continue;
+            }
+            if big <= self.tol || it >= CAP || !big.is_finite() {
+                if big > self.tol || !big.is_finite() {
+                    n.capped += 1;
+                }
+                y[0] -= jac.q2[0][0] * r[0] + jac.q2[0][1] * r[1];
+                y[1] -= jac.q2[1][0] * r[0] + jac.q2[1][1] * r[1];
+                y[2] -= jac.q3[0][0] * r[2] + jac.q3[0][1] * r[3];
+                y[3] -= jac.q3[1][0] * r[2] + jac.q3[1][1] * r[3];
+                y[4] -= jac.q1 * r[4];
+                y[5] -= jac.d * r[5];
+                d.commit_from(&r);
+                break;
+            }
+        }
+        n.steps += 1;
+        n.iterations += it as u64;
+        n.most = n.most.max(it);
+        let mut o = [0.0; 2];
+        for i in 0..2 {
+            let mut s = self.bo[i][0] * u[0]
+                + self.bo[i][1] * u[1]
+                + self.bo[i][2] * u[2]
+                + self.bo[i][3] * u[3];
+            for j in 0..8 {
+                s += self.ao[i][j] * self.h[j];
+            }
+            for j in 0..6 {
+                s += self.ko[i][j] * y[j];
+            }
+            o[i] = s;
+        }
+        let mut h = [0.0; 8];
+        for i in 0..8 {
+            let mut s = self.gam[i][0] * u[0]
+                + self.gam[i][1] * u[1]
+                + self.gam[i][2] * u[2]
+                + self.gam[i][3] * u[3];
+            for j in 0..8 {
+                s += self.phi[i][j] * self.h[j];
+            }
+            for j in 0..6 {
+                s += self.psi[i][j] * y[j];
+            }
+            h[i] = s;
+        }
+        self.h_prev = self.h;
+        self.h = h;
+        let mut err = [0.0f64, 0.0, f64::INFINITY, f64::INFINITY];
+        if self.order >= 2 {
+            err[2] = 0.0;
+            for i in 0..6 {
+                err[0] = err[0].max((p[i] - self.p1[i]).abs());
+                err[1] = err[1].max((p[i] - 2.0 * self.p1[i] + self.p2[i]).abs());
+                err[2] = err[2].max((p[i] - 3.0 * (self.p1[i] - self.p2[i]) - self.p3[i]).abs());
+            }
+            self.p3 = self.p2;
+            if let Some(q) = period {
+                err[3] = (0..6).fold(0.0f64, |m, i| m.max((p[i] - q[i]).abs()));
+            }
+            self.guess = (0..=self.order as usize)
+                .chain(self.periodic.then_some(3))
+                .min_by(|&a, &b| err[a].total_cmp(&err[b]))
+                .unwrap_or(1) as u8;
+        } else {
+            let (mut e0, mut e1) = (0.0f64, 0.0f64);
+            for i in 0..6 {
+                e0 = e0.max((p[i] - self.p1[i]).abs());
+                e1 = e1.max((p[i] - 2.0 * self.p1[i] + self.p2[i]).abs());
+            }
+            let mut best = if e1 < e0 { 1u8 } else { 0u8 };
+            let best_e = if e1 < e0 { e1 } else { e0 };
+            if let Some(q) = period {
+                let e3 = (0..6).fold(0.0f64, |m, i| m.max((p[i] - q[i]).abs()));
+                if e3 < best_e {
+                    best = 3;
+                }
+            }
+            self.guess = best;
+        }
+        self.track(&p);
+        self.p2 = self.p1;
+        self.p1 = p;
+        self.y = y;
+        o
+    }
+}
+
 impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P, U, O> {
     /// The step's linearisation about its last solution, for input `input` and output `out`:
     /// `x' = A x + B u`, `o = C x + D u`, the state `x` the capacitors' and charges' histories,
@@ -1872,15 +2757,21 @@ fn back<const P: usize>(lu: &[[f64; P]; P], piv: &[usize; P], b: &mut [f64; P]) 
     }
 }
 
-/// Fused partial-pivoting Gaussian elimination for two right-hand sides on a 4x4 system,
-/// eliminating both vectors during factorisation with reciprocal pivots (no pivot index array,
-/// no separate forward-substitution pass, zero divisions in back-substitution).
+/// Fused partial-pivoting LU factorisation + two-RHS solve storing reciprocal diagonal pivots.
 #[inline]
-fn solve_4x4_two(a: &mut [[f64; 4]; 4], b0: &mut [f64; 4], b1: &mut [f64; 4]) {
-    for k in 0..3 {
+pub(crate) fn factor_solve_recip_two<const P: usize>(
+    a: &mut [[f64; P]; P],
+    piv: &mut [u8; P],
+    b0: &mut [f64; P],
+    b1: &mut [f64; P],
+) {
+    for (i, v) in piv.iter_mut().enumerate() {
+        *v = i as u8;
+    }
+    for k in 0..P - 1 {
         let mut p = k;
         let mut best = a[k][k].abs();
-        for i in k + 1..4 {
+        for i in k + 1..P {
             let v = a[i][k].abs();
             if v > best {
                 best = v;
@@ -1889,32 +2780,245 @@ fn solve_4x4_two(a: &mut [[f64; 4]; 4], b0: &mut [f64; 4], b1: &mut [f64; 4]) {
         }
         if p != k {
             a.swap(k, p);
+            piv.swap(k, p);
             b0.swap(k, p);
             b1.swap(k, p);
         }
         let inv = 1.0 / a[k][k];
         a[k][k] = inv;
-        for i in k + 1..4 {
+        for i in k + 1..P {
             let m = a[i][k] * inv;
-            for j in k + 1..4 {
-                a[i][j] -= m * a[k][j];
+            a[i][k] = m;
+            for j in k + 1..P {
+                a[i][j] = fma(-m, a[k][j], a[i][j]);
             }
-            b0[i] -= m * b0[k];
-            b1[i] -= m * b1[k];
+            b0[i] = fma(-m, b0[k], b0[i]);
+            b1[i] = fma(-m, b1[k], b1[i]);
         }
     }
-    a[3][3] = 1.0 / a[3][3];
-    for i in (0..4).rev() {
+    a[P - 1][P - 1] = 1.0 / a[P - 1][P - 1];
+    for i in (0..P).rev() {
         let mut s0 = b0[i];
         let mut s1 = b1[i];
-        for j in i + 1..4 {
+        for j in i + 1..P {
             let aij = a[i][j];
-            s0 -= aij * b0[j];
-            s1 -= aij * b1[j];
+            s0 = fma(-aij, b0[j], s0);
+            s1 = fma(-aij, b1[j], s1);
         }
         let inv = a[i][i];
         b0[i] = s0 * inv;
         b1[i] = s1 * inv;
+    }
+}
+
+/// Zero-division forward/back substitution using a reciprocal-pivot LU from [`factor_solve_recip`].
+#[inline]
+pub(crate) fn back_recip<const P: usize>(
+    lu: &[[f64; P]; P],
+    piv: &[u8; P],
+    b: &mut [f64; P],
+) {
+    let x: [f64; P] = std::array::from_fn(|i| b[(piv[i] as usize).min(P - 1)]);
+    *b = x;
+    for i in 1..P {
+        let mut s = b[i];
+        for j in 0..i {
+            s = fma(-lu[i][j], b[j], s);
+        }
+        b[i] = s;
+    }
+    for i in (0..P).rev() {
+        let mut s = b[i];
+        for j in i + 1..P {
+            s = fma(-lu[i][j], b[j], s);
+        }
+        b[i] = s * lu[i][i];
+    }
+}
+
+/// Reusable rank-1 Schur factorisation for the joined LP + KLM-307 VCA block, with exact
+/// Sherman-Morrison rank-1 update for the LP limiting diode column (port 5).
+#[derive(Debug, Clone)]
+struct Klm307SchurLu {
+    jv: [[f64; 4]; 4],
+    piv_v: [u8; 4],
+    q_v: [f64; 4],
+    v3_0: [f64; 2],
+    alpha: f64,
+    v: [f64; 6],
+    s: [[f64; 6]; 6],
+    piv_l: [u8; 6],
+    w_l: [f64; 6],
+    d_l: f64,
+}
+
+impl Klm307SchurLu {
+    const fn zeroed() -> Self {
+        Klm307SchurLu {
+            jv: [[0.0; 4]; 4],
+            piv_v: [0; 4],
+            q_v: [0.0; 4],
+            v3_0: [0.0; 2],
+            alpha: 0.0,
+            v: [0.0; 6],
+            s: [[0.0; 6]; 6],
+            piv_l: [0; 6],
+            w_l: [0.0; 6],
+            d_l: 0.0,
+        }
+    }
+
+    #[inline]
+    fn factor_and_solve_into(&mut self, k: &[[f64; 10]; 10], jac: &Klm307Jac, r: &mut [f64; 10]) {
+        let v3 = jac.v3;
+        let v4 = jac.v4;
+        for i in 0..4 {
+            let row = &k[6 + i];
+            self.jv[i][0] = -(row[6] * v3[0][0] + row[7] * v3[1][0]);
+            self.jv[i][1] = -(row[6] * v3[0][1] + row[7] * v3[1][1]);
+            self.jv[i][2] = -(row[8] * v4[0][0] + row[9] * v4[1][0]);
+            self.jv[i][3] = -(row[8] * v4[0][1] + row[9] * v4[1][1]);
+            self.jv[i][i] += 1.0;
+        }
+        let mut z_v = [r[6], r[7], r[8], r[9]];
+        self.q_v = [0.0, 1.0, 0.0, 0.0];
+        factor_solve_recip_two(&mut self.jv, &mut self.piv_v, &mut z_v, &mut self.q_v);
+
+        let alpha = v3[0][0] * self.q_v[0] + v3[0][1] * self.q_v[1];
+        let beta = v3[0][0] * z_v[0] + v3[0][1] * z_v[1];
+        self.v3_0 = v3[0];
+        self.alpha = alpha;
+
+        let k7 = &k[7];
+        let v = [
+            -(k7[0] * jac.q2[0][0] + k7[1] * jac.q2[1][0]),
+            -(k7[0] * jac.q2[0][1] + k7[1] * jac.q2[1][1]),
+            -(k7[2] * jac.q3[0][0] + k7[3] * jac.q3[1][0]),
+            -(k7[2] * jac.q3[0][1] + k7[3] * jac.q3[1][1]),
+            -(k7[4] * jac.q1),
+            -(k7[5] * jac.d),
+        ];
+        self.v = v;
+
+        let mut rl = [0.0; 6];
+        let mut w_l = [0.0; 6];
+        let k75 = k7[5];
+        for i in 0..6 {
+            let row = &k[i];
+            let k6 = row[6];
+            let ak = alpha * k6;
+            self.s[i][0] = -(row[0] * jac.q2[0][0] + row[1] * jac.q2[1][0]) + ak * v[0];
+            self.s[i][1] = -(row[0] * jac.q2[0][1] + row[1] * jac.q2[1][1]) + ak * v[1];
+            self.s[i][2] = -(row[2] * jac.q3[0][0] + row[3] * jac.q3[1][0]) + ak * v[2];
+            self.s[i][3] = -(row[2] * jac.q3[0][1] + row[3] * jac.q3[1][1]) + ak * v[3];
+            self.s[i][4] = -(row[4] * jac.q1) + ak * v[4];
+            let u5 = row[5] + ak * k75;
+            self.s[i][5] = -u5 * jac.d;
+            self.s[i][i] += 1.0;
+            rl[i] = r[i] + beta * k6;
+            w_l[i] = u5;
+        }
+        factor_solve_recip_two(&mut self.s, &mut self.piv_l, &mut rl, &mut w_l);
+        self.w_l = w_l;
+        self.d_l = jac.d;
+
+        let coupling =
+            v[0] * rl[0] + v[1] * rl[1] + v[2] * rl[2] + v[3] * rl[3] + v[4] * rl[4] + v[5] * rl[5];
+        r[0..6].copy_from_slice(&rl);
+        r[6] = z_v[0] - coupling * self.q_v[0];
+        r[7] = z_v[1] - coupling * self.q_v[1];
+        r[8] = z_v[2] - coupling * self.q_v[2];
+        r[9] = z_v[3] - coupling * self.q_v[3];
+    }
+
+    /// Reuses the cached 4x4 VCA factorisation while refactoring only the 6x6 LP Schur complement.
+    #[inline]
+    fn refactor_lp_and_solve(&mut self, k: &[[f64; 10]; 10], jac: &Klm307Jac, r: &mut [f64; 10]) {
+        let mut z_v = [r[6], r[7], r[8], r[9]];
+        back_recip(&self.jv, &self.piv_v, &mut z_v);
+        let beta = self.v3_0[0] * z_v[0] + self.v3_0[1] * z_v[1];
+        let alpha = self.alpha;
+        let k7 = &k[7];
+        let v = [
+            -(k7[0] * jac.q2[0][0] + k7[1] * jac.q2[1][0]),
+            -(k7[0] * jac.q2[0][1] + k7[1] * jac.q2[1][1]),
+            -(k7[2] * jac.q3[0][0] + k7[3] * jac.q3[1][0]),
+            -(k7[2] * jac.q3[0][1] + k7[3] * jac.q3[1][1]),
+            -(k7[4] * jac.q1),
+            -(k7[5] * jac.d),
+        ];
+        self.v = v;
+
+        let mut rl = [0.0; 6];
+        let mut w_l = [0.0; 6];
+        let k75 = k7[5];
+        for i in 0..6 {
+            let row = &k[i];
+            let k6 = row[6];
+            let ak = alpha * k6;
+            self.s[i][0] = -(row[0] * jac.q2[0][0] + row[1] * jac.q2[1][0]) + ak * v[0];
+            self.s[i][1] = -(row[0] * jac.q2[0][1] + row[1] * jac.q2[1][1]) + ak * v[1];
+            self.s[i][2] = -(row[2] * jac.q3[0][0] + row[3] * jac.q3[1][0]) + ak * v[2];
+            self.s[i][3] = -(row[2] * jac.q3[0][1] + row[3] * jac.q3[1][1]) + ak * v[3];
+            self.s[i][4] = -(row[4] * jac.q1) + ak * v[4];
+            let u5 = row[5] + ak * k75;
+            self.s[i][5] = -u5 * jac.d;
+            self.s[i][i] += 1.0;
+            rl[i] = r[i] + beta * k6;
+            w_l[i] = u5;
+        }
+        factor_solve_recip_two(&mut self.s, &mut self.piv_l, &mut rl, &mut w_l);
+        self.w_l = w_l;
+        self.d_l = jac.d;
+
+        let coupling =
+            v[0] * rl[0] + v[1] * rl[1] + v[2] * rl[2] + v[3] * rl[3] + v[4] * rl[4] + v[5] * rl[5];
+        r[0..6].copy_from_slice(&rl);
+        r[6] = z_v[0] - coupling * self.q_v[0];
+        r[7] = z_v[1] - coupling * self.q_v[1];
+        r[8] = z_v[2] - coupling * self.q_v[2];
+        r[9] = z_v[3] - coupling * self.q_v[3];
+    }
+
+    #[inline]
+    fn solve_with_d(
+        &self,
+        k: &[[f64; 10]; 10],
+        jac_d: f64,
+        delta: f64,
+        den: f64,
+        r: &mut [f64; 10],
+    ) {
+        let mut z_v = [r[6], r[7], r[8], r[9]];
+        back_recip(&self.jv, &self.piv_v, &mut z_v);
+        let beta = self.v3_0[0] * z_v[0] + self.v3_0[1] * z_v[1];
+        let mut rl = [
+            r[0] + beta * k[0][6],
+            r[1] + beta * k[1][6],
+            r[2] + beta * k[2][6],
+            r[3] + beta * k[3][6],
+            r[4] + beta * k[4][6],
+            r[5] + beta * k[5][6],
+        ];
+        back_recip(&self.s, &self.piv_l, &mut rl);
+        if delta != 0.0 {
+            let scale = (delta * rl[5]) / den;
+            for i in 0..6 {
+                rl[i] += self.w_l[i] * scale;
+            }
+        }
+        let v5 = -k[7][5] * jac_d;
+        let coupling = self.v[0] * rl[0]
+            + self.v[1] * rl[1]
+            + self.v[2] * rl[2]
+            + self.v[3] * rl[3]
+            + self.v[4] * rl[4]
+            + v5 * rl[5];
+        r[0..6].copy_from_slice(&rl);
+        r[6] = z_v[0] - coupling * self.q_v[0];
+        r[7] = z_v[1] - coupling * self.q_v[1];
+        r[8] = z_v[2] - coupling * self.q_v[2];
+        r[9] = z_v[3] - coupling * self.q_v[3];
     }
 }
 
@@ -1953,65 +3057,6 @@ fn solve_6x6(a: &mut [[f64; 6]; 6], b: &mut [f64; 6]) {
         }
         b[i] = s * a[i][i];
     }
-}
-
-/// Solves `(I - K F) x = r` in place for the joined LP + KLM-307 VCA block via its exact
-/// rank-1 Schur complement: the VCA couples into LP only through `K[0..6][6]` (`Q3.ic`) and
-/// LP couples into the VCA only through `K[7][0..6]` (`Q3.vbc`), reducing the 10x10 solve to
-/// one 4x4 VCA solve and one 6x6 LP solve.
-#[inline]
-fn schur_solve_klm307(k: &[[f64; 10]; 10], jac: &Klm307Jac, r: &mut [f64; 10]) {
-    let v3 = jac.v3;
-    let v4 = jac.v4;
-    let mut jv = [[0.0; 4]; 4];
-    for i in 0..4 {
-        let row = &k[6 + i];
-        jv[i][0] = -(row[6] * v3[0][0] + row[7] * v3[1][0]);
-        jv[i][1] = -(row[6] * v3[0][1] + row[7] * v3[1][1]);
-        jv[i][2] = -(row[8] * v4[0][0] + row[9] * v4[1][0]);
-        jv[i][3] = -(row[8] * v4[0][1] + row[9] * v4[1][1]);
-        jv[i][i] += 1.0;
-    }
-    let mut z_v = [r[6], r[7], r[8], r[9]];
-    let mut q_v = [0.0, 1.0, 0.0, 0.0];
-    solve_4x4_two(&mut jv, &mut z_v, &mut q_v);
-
-    let alpha = v3[0][0] * q_v[0] + v3[0][1] * q_v[1];
-    let beta = v3[0][0] * z_v[0] + v3[0][1] * z_v[1];
-    let k7 = &k[7];
-    let v = [
-        -(k7[0] * jac.q2[0][0] + k7[1] * jac.q2[1][0]),
-        -(k7[0] * jac.q2[0][1] + k7[1] * jac.q2[1][1]),
-        -(k7[2] * jac.q3[0][0] + k7[3] * jac.q3[1][0]),
-        -(k7[2] * jac.q3[0][1] + k7[3] * jac.q3[1][1]),
-        -(k7[4] * jac.q1),
-        -(k7[5] * jac.d),
-    ];
-
-    let mut s = [[0.0; 6]; 6];
-    let mut rl = [0.0; 6];
-    for i in 0..6 {
-        let row = &k[i];
-        let k6 = row[6];
-        let ak = alpha * k6;
-        s[i][0] = -(row[0] * jac.q2[0][0] + row[1] * jac.q2[1][0]) + ak * v[0];
-        s[i][1] = -(row[0] * jac.q2[0][1] + row[1] * jac.q2[1][1]) + ak * v[1];
-        s[i][2] = -(row[2] * jac.q3[0][0] + row[3] * jac.q3[1][0]) + ak * v[2];
-        s[i][3] = -(row[2] * jac.q3[0][1] + row[3] * jac.q3[1][1]) + ak * v[3];
-        s[i][4] = -(row[4] * jac.q1) + ak * v[4];
-        s[i][5] = -(row[5] * jac.d) + ak * v[5];
-        s[i][i] += 1.0;
-        rl[i] = r[i] + beta * k6;
-    }
-    solve_6x6(&mut s, &mut rl);
-
-    let coupling =
-        v[0] * rl[0] + v[1] * rl[1] + v[2] * rl[2] + v[3] * rl[3] + v[4] * rl[4] + v[5] * rl[5];
-    r[0..6].copy_from_slice(&rl);
-    r[6] = z_v[0] - coupling * q_v[0];
-    r[7] = z_v[1] - coupling * q_v[1];
-    r[8] = z_v[2] - coupling * q_v[2];
-    r[9] = z_v[3] - coupling * q_v[3];
 }
 
 // --- Building the blocks from the transcription --------------------------------------------
@@ -2638,6 +3683,19 @@ fn korg35_into_ex(
         return Err("Q2 is not a transistor".into());
     };
     let card = bjt_card(qname)?;
+    let Kind::Q(q1name) = parts.get(k.section, &ic("Q1"))?.kind else {
+        return Err("Q1 is not a transistor".into());
+    };
+    let q1_card = bjt_card(q1name)?;
+    let q_fast_one = if charges == Charges::Full {
+        FastBjt::new(card)
+    } else {
+        FastBjt::new(&md::Bjt {
+            cje: 0.0,
+            cjc: 0.0,
+            ..*card
+        })
+    };
     let (q2, q3) = if charges == Charges::Full {
         (q2, q3)
     } else {
@@ -2652,6 +3710,11 @@ fn korg35_into_ex(
     let devices = Korg35Devices {
         q2,
         q3,
+        q_fast: [q_fast_one, q_fast_one],
+        q1_dep: [
+            FastDepletion::new(q1_card.cje, q1_card.vje, q1_card.mje),
+            FastDepletion::new(q1_card.cjc, q1_card.vjc, q1_card.mjc),
+        ],
         charges,
         dep: (charges == Charges::Table).then(|| {
             Box::new([
@@ -2886,6 +3949,9 @@ pub struct Klm307Stage {
     bo_ctrl: [f64; 3],
     ctrl_fc: f64,
     ctrl_eg2: f64,
+    /// Cross-step cached rank-1 Schur LU factorisation (valid while `block.have_lu` is true).
+    schur_lu: Klm307SchurLu,
+    have_schur_lu: bool,
 }
 
 impl Klm307Stage {
@@ -2991,9 +4057,36 @@ impl Klm307Stage {
         }
     }
 
+    #[cold]
+    #[inline(never)]
+    fn chord_solve_10x10(b: &mut Klm307Block, jac: &Klm307Jac, p: &[f64; 10], r: &mut [f64; 10]) {
+        let moved = (0..10).fold(0.0f64, |m, i| m.max((p[i] - b.p_lu[i]).abs()));
+        if !(b.have_lu && moved < b.chord) {
+            let mut jm = [[0.0; 10]; 10];
+            for i in 0..10 {
+                let row = &b.k[i];
+                jm[i][0] = -(row[0] * jac.q2[0][0] + row[1] * jac.q2[1][0]);
+                jm[i][1] = -(row[0] * jac.q2[0][1] + row[1] * jac.q2[1][1]);
+                jm[i][2] = -(row[2] * jac.q3[0][0] + row[3] * jac.q3[1][0]);
+                jm[i][3] = -(row[2] * jac.q3[0][1] + row[3] * jac.q3[1][1]);
+                jm[i][4] = -(row[4] * jac.q1);
+                jm[i][5] = -(row[5] * jac.d);
+                jm[i][6] = -(row[6] * jac.v3[0][0] + row[7] * jac.v3[1][0]);
+                jm[i][7] = -(row[6] * jac.v3[0][1] + row[7] * jac.v3[1][1]);
+                jm[i][8] = -(row[8] * jac.v4[0][0] + row[9] * jac.v4[1][0]);
+                jm[i][9] = -(row[8] * jac.v4[0][1] + row[9] * jac.v4[1][1]);
+                jm[i][i] += 1.0;
+            }
+            factor(&mut jm, &mut b.piv);
+            b.lu = jm;
+            b.p_lu = *p;
+            b.have_lu = true;
+        }
+        back(&b.lu, &b.piv, r);
+    }
+
     /// Specialised step for the joined LP + KLM-307 VCA block exploiting its exact linear
     /// block-sparsity and hoisted control-constant terms.
-    #[inline]
     fn step(&mut self, hp_out: f64, fneg: f64, n: &mut Counters) -> [f64; 3] {
         let b = &mut self.block;
         let d = &mut self.d;
@@ -3002,20 +4095,12 @@ impl Klm307Stage {
         let mut p0 = self.bp_ctrl;
         p0[1] += b.bp[1][1] * hp_out;
         for i in [0, 2, 3, 5, 7] {
-            let mut s = b.bp[i][3] * fneg;
-            for j in 0..8 {
-                s += b.ap[i][j] * b.h[j];
-            }
-            p0[i] += s;
+            p0[i] += fma(b.bp[i][3], fneg, dot8(&b.ap[i][0..8], &b.h[0..8]));
         }
         p0[1] += b.bp[1][3] * fneg;
         p0[4] += b.bp[4][3] * fneg;
         for i in [6, 9] {
-            let mut s = 0.0;
-            for j in 8..12 {
-                s += b.ap[i][j] * b.h[j];
-            }
-            p0[i] += s;
+            p0[i] += dot4(&b.ap[i][8..12], &b.h[8..12]);
         }
 
         // 2. First guess.
@@ -3034,67 +4119,74 @@ impl Klm307Stage {
         d.guess(&mut p);
 
         // 3. Newton loop: compact device Jacobian + block-sparse residual + exact rank-1 Schur
-        // solve (4x4 VCA + 6x6 LP with reciprocal-pivot LU).
+        // solve (4x4 VCA + 6x6 LP with reciprocal-pivot LU, cached across steps within 0.5 mV).
         let mut y = [0.0; 10];
         let mut it = 0;
         let mut retried = false;
         let use_chord = b.chord > 0.0;
+        if !b.have_lu {
+            self.have_schur_lu = false;
+        }
+        let mut prev_reused = false;
+        let mut prev_big = f64::INFINITY;
         loop {
             let jac = d.eval_compact(&p, &mut y);
             it += 1;
             let mut r = [0.0; 10];
             for i in 0..6 {
-                let mut s = p[i] - p0[i];
-                for l in 0..7 {
-                    s -= b.k[i][l] * y[l];
-                }
-                r[i] = s;
+                r[i] = p[i] - p0[i] - dot7(&b.k[i][0..7], &y[0..7]);
             }
-            {
-                let mut s6 = p[6] - p0[6];
-                let mut s9 = p[9] - p0[9];
-                for l in 6..10 {
-                    s6 -= b.k[6][l] * y[l];
-                    s9 -= b.k[9][l] * y[l];
-                }
-                r[6] = s6;
-                r[9] = s9;
-            }
-            {
-                let mut s7 = p[7] - p0[7] - b.k[7][9] * y[9];
-                for l in 0..8 {
-                    s7 -= b.k[7][l] * y[l];
-                }
-                r[7] = s7;
-                r[8] = p[8] - p0[8] - b.k[8][7] * y[7] - b.k[8][8] * y[8] - b.k[8][9] * y[9];
-            }
+            r[6] = p[6] - p0[6] - dot4(&b.k[6][6..10], &y[6..10]);
+            r[7] = p[7] - p0[7] - (dot8(&b.k[7][0..8], &y[0..8]) + b.k[7][9] * y[9]);
+            r[8] = p[8]
+                - p0[8]
+                - fma(b.k[8][7], y[7], fma(b.k[8][8], y[8], b.k[8][9] * y[9]));
+            r[9] = p[9] - p0[9] - dot4(&b.k[9][6..10], &y[6..10]);
 
+            let mut reused_lu = false;
+            let mut moved_lu = 0.0f64;
             if use_chord {
-                let moved = (0..10).fold(0.0f64, |m, i| m.max((p[i] - b.p_lu[i]).abs()));
-                if !(b.have_lu && moved < b.chord) {
-                    let mut jm = [[0.0; 10]; 10];
-                    for i in 0..10 {
-                        let row = &b.k[i];
-                        jm[i][0] = -(row[0] * jac.q2[0][0] + row[1] * jac.q2[1][0]);
-                        jm[i][1] = -(row[0] * jac.q2[0][1] + row[1] * jac.q2[1][1]);
-                        jm[i][2] = -(row[2] * jac.q3[0][0] + row[3] * jac.q3[1][0]);
-                        jm[i][3] = -(row[2] * jac.q3[0][1] + row[3] * jac.q3[1][1]);
-                        jm[i][4] = -(row[4] * jac.q1);
-                        jm[i][5] = -(row[5] * jac.d);
-                        jm[i][6] = -(row[6] * jac.v3[0][0] + row[7] * jac.v3[1][0]);
-                        jm[i][7] = -(row[6] * jac.v3[0][1] + row[7] * jac.v3[1][1]);
-                        jm[i][8] = -(row[8] * jac.v4[0][0] + row[9] * jac.v4[1][0]);
-                        jm[i][9] = -(row[8] * jac.v4[0][1] + row[9] * jac.v4[1][1]);
-                        jm[i][i] += 1.0;
+                Self::chord_solve_10x10(b, &jac, &p, &mut r);
+            } else {
+                let mut solved = false;
+                if self.have_schur_lu {
+                    let moved_vca = (p[6] - b.p_lu[6])
+                        .abs()
+                        .max((p[7] - b.p_lu[7]).abs())
+                        .max((p[8] - b.p_lu[8]).abs())
+                        .max((p[9] - b.p_lu[9]).abs());
+                    if moved_vca <= 0.00005 && (!prev_reused || prev_big <= 1e-4) {
+                        let moved_lp04 = (p[0] - b.p_lu[0])
+                            .abs()
+                            .max((p[1] - b.p_lu[1]).abs())
+                            .max((p[2] - b.p_lu[2]).abs())
+                            .max((p[3] - b.p_lu[3]).abs())
+                            .max((p[4] - b.p_lu[4]).abs());
+                        let mut reused_lp = false;
+                        if moved_lp04 <= 0.0005 {
+                            let delta = jac.d - self.schur_lu.d_l;
+                            let den = 1.0 - delta * self.schur_lu.w_l[5];
+                            if den.abs() >= 0.05 {
+                                self.schur_lu.solve_with_d(&b.k, jac.d, delta, den, &mut r);
+                                moved_lu = (4.0 * moved_vca).max(moved_lp04);
+                                reused_lp = true;
+                            }
+                        }
+                        if !reused_lp {
+                            self.schur_lu.refactor_lp_and_solve(&b.k, &jac, &mut r);
+                            b.p_lu[0..6].copy_from_slice(&p[0..6]);
+                            moved_lu = 4.0 * moved_vca;
+                        }
+                        reused_lu = true;
+                        solved = true;
                     }
-                    factor(&mut jm, &mut b.piv);
-                    b.lu = jm;
+                }
+                if !solved {
+                    self.schur_lu.factor_and_solve_into(&b.k, &jac, &mut r);
+                    self.have_schur_lu = true;
                     b.p_lu = p;
                     b.have_lu = true;
                 }
-                back(&b.lu, &b.piv, &mut r);
-            } else {
-                schur_solve_klm307(&b.k, &jac, &mut r);
             }
 
             let big = r.iter().fold(0.0f64, |m, v| m.max(v.abs()));
@@ -3107,6 +4199,8 @@ impl Klm307Stage {
                 p[i] -= r[i];
             }
             let limited = d.limit(&before, &mut p);
+            prev_reused = reused_lu;
+            prev_big = big;
             if limited && it < CAP {
                 continue;
             }
@@ -3116,8 +4210,9 @@ impl Klm307Stage {
                 n.retries += 1;
                 continue;
             }
-            if big <= b.tol || it >= CAP || !big.is_finite() {
-                if big > b.tol || !big.is_finite() {
+            let converged = big <= b.tol && (!reused_lu || big * moved_lu <= 2e-9);
+            if converged || it >= CAP || !big.is_finite() {
+                if !converged || !big.is_finite() {
                     n.capped += 1;
                 }
                 y[0] -= jac.q2[0][0] * r[0] + jac.q2[0][1] * r[1];
@@ -3141,69 +4236,57 @@ impl Klm307Stage {
         // 4. Block-sparse outputs o = ao * h + bo * u + ko * y.
         let mut o = self.bo_ctrl;
         for i in 0..2 {
-            let mut s = b.bo[i][3] * fneg;
-            for j in 0..8 {
-                s += b.ao[i][j] * b.h[j];
-            }
-            for j in 0..7 {
-                s += b.ko[i][j] * y[j];
-            }
-            o[i] += s;
+            o[i] += fma(b.bo[i][3], fneg, dot8(&b.ao[i][0..8], &b.h[0..8]))
+                + dot7(&b.ko[i][0..7], &y[0..7]);
         }
-        {
-            let mut s = 0.0;
-            for j in 8..12 {
-                s += b.ao[2][j] * b.h[j];
-            }
-            s += b.ko[2][6] * y[6] + b.ko[2][7] * y[7] + b.ko[2][8] * y[8];
-            o[2] += s;
-        }
+        o[2] += dot4(&b.ao[2][8..12], &b.h[8..12])
+            + fma(b.ko[2][6], y[6], fma(b.ko[2][7], y[7], b.ko[2][8] * y[8]));
 
         // 5. Block-sparse state update h = phi * h + gam * u + psi * y.
         let mut h = self.gam_ctrl;
         for i in 0..8 {
-            let mut s = b.gam[i][3] * fneg;
-            for j in 0..8 {
-                s += b.phi[i][j] * b.h[j];
-            }
-            for j in 0..7 {
-                s += b.psi[i][j] * y[j];
-            }
-            h[i] += s;
+            h[i] += fma(b.gam[i][3], fneg, dot8(&b.phi[i][0..8], &b.h[0..8]))
+                + dot7(&b.psi[i][0..7], &y[0..7]);
         }
         for i in 8..12 {
-            let mut s = b.psi[i][6] * y[6] + b.psi[i][7] * y[7] + b.psi[i][8] * y[8];
-            for j in 8..12 {
-                s += b.phi[i][j] * b.h[j];
-            }
-            h[i] += s;
+            h[i] += dot4(&b.phi[i][8..12], &b.h[8..12])
+                + fma(b.psi[i][6], y[6], fma(b.psi[i][7], y[7], b.psi[i][8] * y[8]));
         }
         b.h_prev = b.h;
         b.h = h;
 
         // 6. Next-step guess selection.
-        let mut err = [0.0f64, 0.0, f64::INFINITY, f64::INFINITY];
         if b.order >= 2 {
-            err[2] = 0.0;
+            let mut err = [0.0f64, 0.0, 0.0, f64::INFINITY];
             for i in 0..10 {
                 err[0] = err[0].max((p[i] - b.p1[i]).abs());
                 err[1] = err[1].max((p[i] - 2.0 * b.p1[i] + b.p2[i]).abs());
                 err[2] = err[2].max((p[i] - 3.0 * (b.p1[i] - b.p2[i]) - b.p3[i]).abs());
             }
             b.p3 = b.p2;
-        } else {
-            for i in 0..10 {
-                err[0] = err[0].max((p[i] - b.p1[i]).abs());
-                err[1] = err[1].max((p[i] - 2.0 * b.p1[i] + b.p2[i]).abs());
+            if let Some(q) = period {
+                err[3] = (0..10).fold(0.0f64, |m, i| m.max((p[i] - q[i]).abs()));
             }
+            b.guess = (0..=b.order as usize)
+                .chain(b.periodic.then_some(3))
+                .min_by(|&a, &c| err[a].total_cmp(&err[c]))
+                .unwrap_or(1) as u8;
+        } else {
+            let (mut e0, mut e1) = (0.0f64, 0.0f64);
+            for i in 0..10 {
+                e0 = e0.max((p[i] - b.p1[i]).abs());
+                e1 = e1.max((p[i] - 2.0 * b.p1[i] + b.p2[i]).abs());
+            }
+            let mut best = if e1 < e0 { 1u8 } else { 0u8 };
+            let best_e = if e1 < e0 { e1 } else { e0 };
+            if let Some(q) = period {
+                let e3 = (0..10).fold(0.0f64, |m, i| m.max((p[i] - q[i]).abs()));
+                if e3 < best_e {
+                    best = 3;
+                }
+            }
+            b.guess = best;
         }
-        if let Some(q) = period {
-            err[3] = (0..10).fold(0.0f64, |m, i| m.max((p[i] - q[i]).abs()));
-        }
-        b.guess = (0..=b.order as usize)
-            .chain(b.periodic.then_some(3))
-            .min_by(|&a, &c| err[a].total_cmp(&err[c]))
-            .unwrap_or(1) as u8;
         b.track(&p);
         b.p2 = b.p1;
         b.p1 = p;
@@ -3389,6 +4472,7 @@ impl Rev1 {
         }
         let point = Point::new(&typed, controls, input)?;
         let b = Built::new(&parts, &point, rate, warp, options)?;
+        b.hp.check_hp_sparsity();
         let r110 = value(&parts, Section::HighPass, "R110")?;
         let c25 = value(&parts, Section::HighPass, "C25")?;
         if alt.is_some() && options.disc == Disc::Exponential {
@@ -3536,24 +4620,29 @@ impl Rev1 {
         self.alt.as_ref().map(|a| a.rate)
     }
 
-    /// Each filter's least damped pair at its control voltage now, Hz (high-pass, low-pass),
-    /// from the table built with a second rate; `None` without one or where a filter has none.
-    pub fn predicted_pairs(&self) -> [Option<f64>; 2] {
+    /// High-pass least damped pair alone (avoids evaluating LP's pair when `Path::decide` only
+    /// needs the high-pass's).
+    #[inline]
+    pub fn predicted_hp_pair(&self) -> Option<f64> {
         if let Some(rt) = &self.rt
             && rt.hp_dirty
         {
-            let hp = if rt.hp_peak > 0.02 {
+            return if rt.hp_peak > 0.02 {
                 rt.hp_pair_full.as_ref().and_then(|t| t.at(0, self.fc[0]))
             } else {
                 None
             };
-            let lp = self.table.as_ref().and_then(|t| t.at(1, self.fc[1]));
-            return [hp, lp];
         }
-        match &self.table {
-            Some(t) => [t.at(0, self.fc[0]), t.at(1, self.fc[1])],
-            None => [None; 2],
-        }
+        self.table.as_ref().and_then(|t| t.at(0, self.fc[0]))
+    }
+
+    /// Each filter's least damped pair at its control voltage now, Hz (high-pass, low-pass),
+    /// from the table built with a second rate; `None` without one or where a filter has none.
+    pub fn predicted_pairs(&self) -> [Option<f64>; 2] {
+        [
+            self.predicted_hp_pair(),
+            self.table.as_ref().and_then(|t| t.at(1, self.fc[1])),
+        ]
     }
 
     /// New pots and switches (CUTOFF, PEAK, the depths, VOLUME): the blocks' equations rebuilt
@@ -3571,6 +4660,7 @@ impl Rev1 {
         let point = Point::new(&typed, self.controls, 0.0)?;
         let b = Built::new(&parts, &point, self.rate, self.warp, self.options)?;
         self.hp.retarget(&b.reduced[0]);
+        self.hp.check_hp_sparsity();
         self.hpd.recompanion(b.c[0]);
         if let (Some(k), Some(n)) = (&mut self.klm307, b.klm307) {
             k.block.retarget(&n.reduced);
@@ -3737,7 +4827,9 @@ impl Rev1 {
         let hp_fc = self.fc_hp[0] + self.fc_hp[1] * hp_eg2_vcf + self.fc_hp[2] * to_vcf;
         let lp_fc = self.fc_lp[0] + self.fc_lp[1] * lp_eg2_vcf + self.fc_lp[2] * to_vcf;
         self.fc = [hp_fc, lp_fc];
-        if let Some(k) = &mut self.klm307 {
+        if let Some(k) = &mut self.klm307
+            && (self.fc[1] != k.ctrl_fc || eg2_vca != k.ctrl_eg2)
+        {
             k.set_ctrl(self.fc[1], eg2_vca);
         }
         Ok(())
@@ -3867,7 +4959,7 @@ impl Rev1 {
             return [h[0], l[0], v[0]];
         }
         let uh = [1.0, mixed, self.fc[0], self.fneg];
-        let h = self.hp.step(&mut self.hpd, &uh, &mut self.counters[0]);
+        let h = self.hp.step_hp_korg35(&mut self.hpd, &uh, &mut self.counters[0]);
         if let Some(k) = &mut self.klm307 {
             let uj = [1.0, h[0], self.fc[1], self.fneg, self.controls.eg2_vca];
             let j = k.step(h[0], self.fneg, &mut self.counters[1]);
@@ -3878,7 +4970,7 @@ impl Rev1 {
             return [h[0], j[0], j[2]];
         }
         let ul = [1.0, h[0], self.fc[1], self.fneg];
-        let l = self.lp.step(&mut self.lpd, &ul, &mut self.counters[1]);
+        let l = self.lp.step_korg35(&mut self.lpd, &ul, &mut self.counters[1]);
         let uv = [1.0, l[0], self.controls.eg2_vca];
         let v = match &mut self.vca {
             Some(vs) => vs.block.step(&mut vs.d, &uv, &mut self.counters[2])[0],
@@ -4009,6 +5101,8 @@ fn klm307_stage(
         bo_ctrl: [0.0; 3],
         ctrl_fc: 0.0,
         ctrl_eg2: 0.0,
+        schur_lu: Klm307SchurLu::zeroed(),
+        have_schur_lu: false,
     })
 }
 
@@ -4534,7 +5628,7 @@ const RING: usize = 64;
 #[derive(Debug, Clone)]
 struct Switch {
     up: super::up::Up2,
-    down: plugin_kit_circuit::over::Half,
+    down: super::up::Down2,
     d: usize,
     xin: [f64; RING],
     yout: [f64; RING],
@@ -4547,6 +5641,8 @@ struct Switch {
     hold_steps: usize,
     switches: u64,
     forced: Option<bool>,
+    /// Last `fc[0]` passed to `Path::decide` (`NaN` when invalidated by panel/force change).
+    last_fc0: f64,
     /// The model's output read ([`Read::index`]).
     read: usize,
 }
@@ -4612,7 +5708,7 @@ impl Switch {
 pub struct Path {
     pub model: Rev1,
     up: Vec<super::up::Up2>,
-    down: Vec<plugin_kit_circuit::over::Half>,
+    down: Vec<super::up::Down2>,
     factor: usize,
     buf: [f64; 8],
     switch: Option<Box<Switch>>,
@@ -4742,12 +5838,12 @@ impl Path {
         let read = read.index();
         let rest = model.step(0.0)[read];
         let inner = super::up::Up2::new();
-        let mut down = plugin_kit_circuit::over::Half::new();
+        let mut down = super::up::Down2::new();
         if inner.delay().fract() != 0.0 || inner.delay() as usize != down.delay() {
             return Err("the inner pair's delays must be equal whole samples".into());
         }
         down.fill(rest);
-        let mut outer = plugin_kit_circuit::over::Half::new();
+        let mut outer = super::up::Down2::new();
         outer.fill(rest);
         let mut p = Path {
             model,
@@ -4770,6 +5866,7 @@ impl Path {
                 hold_steps: (SWITCH_HOLD * 2.0 * host).ceil() as usize,
                 switches: 0,
                 forced: None,
+                last_fc0: f64::NAN,
                 read,
             })),
             read,
@@ -4781,7 +5878,7 @@ impl Path {
     /// New controls (EG2's and the other modulation's voltages): HI chooses its rate again.
     pub fn set_controls(&mut self, controls: Controls) -> Result<(), String> {
         self.model.set_controls(controls)?;
-        self.decide();
+        self.decide_if_moved();
         Ok(())
     }
 
@@ -4795,7 +5892,7 @@ impl Path {
     ) -> Result<(), String> {
         self.model
             .set_controls_split(hp_eg2_vcf, lp_eg2_vcf, to_vcf, eg2_vca)?;
-        self.decide();
+        self.decide_if_moved();
         Ok(())
     }
 
@@ -4821,9 +5918,25 @@ impl Path {
         Ok(())
     }
 
+    #[inline]
+    fn decide_if_moved(&mut self) {
+        if let Some(s) = &mut self.switch {
+            let fc0 = self.model.fc[0];
+            if fc0 == s.last_fc0 {
+                return;
+            }
+            s.last_fc0 = fc0;
+            let p = self.model.predicted_hp_pair().unwrap_or(0.0);
+            s.want_four = s
+                .forced
+                .unwrap_or(p >= if s.want_four { SWITCH_DOWN } else { SWITCH_UP });
+        }
+    }
+
     fn decide(&mut self) {
         if let Some(s) = &mut self.switch {
-            let p = self.model.predicted_pairs()[0].unwrap_or(0.0);
+            s.last_fc0 = self.model.fc[0];
+            let p = self.model.predicted_hp_pair().unwrap_or(0.0);
             s.want_four = s
                 .forced
                 .unwrap_or(p >= if s.want_four { SWITCH_DOWN } else { SWITCH_UP });
@@ -4906,7 +6019,7 @@ impl Path {
         let up = (0..stages).map(|_| super::up::Up2::new()).collect();
         let down = (0..stages)
             .map(|_| {
-                let mut h = plugin_kit_circuit::over::Half::new();
+                let mut h = super::up::Down2::new();
                 h.fill(rest);
                 h
             })
@@ -5228,7 +6341,45 @@ mod tests {
             let mut x_dense = rhs;
             solve_dense(&mut jm, &mut x_dense);
             let mut x_schur = rhs;
-            schur_solve_klm307(&k.block.k, &jac, &mut x_schur);
+            let mut lu = Klm307SchurLu::zeroed();
+            lu.factor_and_solve_into(&k.block.k, &jac, &mut x_schur);
+            let mut x_reused = rhs;
+            lu.solve_with_d(&k.block.k, jac.d, 0.0, 1.0, &mut x_reused);
+            // Also verify rank-1 diode-column Woodbury update matches dense 10x10 for a shifted jac.d.
+            let d_shifted = jac.d * 10.0 + 5e-4;
+            let mut jm_shift = [[0.0; 10]; 10];
+            let mut fd_shift = fd;
+            fd_shift[5][5] = d_shifted;
+            for i in 0..10 {
+                for &(at, nb) in Klm307Devices::BLOCKS {
+                    for j in at..at + nb {
+                        let mut s = if i == j { 1.0 } else { 0.0 };
+                        for l in at..at + nb {
+                            s -= k.block.k[i][l] * fd_shift[l][j];
+                        }
+                        jm_shift[i][j] = s;
+                    }
+                }
+            }
+            let mut x_dense_shift = rhs;
+            solve_dense(&mut jm_shift, &mut x_dense_shift);
+            let delta = d_shifted - lu.d_l;
+            let den = 1.0 - delta * lu.w_l[5];
+            let mut x_woodbury = rhs;
+            lu.solve_with_d(&k.block.k, d_shifted, delta, den, &mut x_woodbury);
+            let err_woodbury = x_dense_shift
+                .iter()
+                .zip(x_woodbury)
+                .map(|(a, b)| (a - b).abs())
+                .fold(0.0f64, f64::max);
+            let scale_shift = x_dense_shift
+                .iter()
+                .fold(0.0f64, |m, x| m.max(x.abs()))
+                .max(1e-12);
+            assert!(
+                err_woodbury < 1e-11 * scale_shift,
+                "Schur Woodbury vs dense mismatch: {err_woodbury:e} (scale {scale_shift:e})"
+            );
             let scale = x_dense
                 .iter()
                 .fold(0.0f64, |m, x| m.max(x.abs()))
@@ -5241,6 +6392,15 @@ mod tests {
             assert!(
                 err < 1e-12 * scale,
                 "Schur vs dense mismatch: {err:e} (scale {scale:e})"
+            );
+            let err_reuse = x_dense
+                .iter()
+                .zip(x_reused)
+                .map(|(a, b)| (a - b).abs())
+                .fold(0.0f64, f64::max);
+            assert!(
+                err_reuse < 1e-12 * scale,
+                "Schur reuse vs dense mismatch: {err_reuse:e} (scale {scale:e})"
             );
         }
     }

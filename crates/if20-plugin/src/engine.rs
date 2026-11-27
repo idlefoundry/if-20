@@ -34,6 +34,7 @@ pub const MAX_PRIMARY_VOICES: usize = 10;
 pub const MAX_TOTAL_VOICES: usize = 20;
 const OUT_GAIN: f64 = 0.75;
 const CTRL_SUB_BLOCK: usize = 32;
+const MAX_SUB_BLOCK: usize = 256;
 const HELD_CAP: usize = 32;
 const AFTERTOUCH_LP_LIFT: f32 = 0.15; // 1.5 divisions on the cutoff dial
 
@@ -282,8 +283,8 @@ struct VoiceSlot {
     pan_pos: f32,
     target_pos: f32,
     env_bright: f32,
-    /// Scratch mono output buffer for one sub-block (`CTRL_SUB_BLOCK` samples).
-    buf: [f32; CTRL_SUB_BLOCK],
+    /// Scratch mono output buffer for one dispatched voice span (up to `MAX_SUB_BLOCK` samples).
+    buf: [f32; MAX_SUB_BLOCK],
 }
 
 impl VoiceSlot {
@@ -304,23 +305,23 @@ impl VoiceSlot {
             pan_pos: 0.0,
             target_pos: 0.0,
             env_bright: 0.0,
-            buf: [0.0; CTRL_SUB_BLOCK],
+            buf: [0.0; MAX_SUB_BLOCK],
         }
     }
 }
 
 #[inline]
-fn step_slot(slot: &mut VoiceSlot, sub_len: usize, ext_in: &[f32]) {
+fn step_slot_chunk(slot: &mut VoiceSlot, offset: usize, chunk_len: usize, ext_in: &[f32]) -> bool {
     let mut peak = 0.0_f64;
-    for i in 0..sub_len {
-        let ext_v = f64::from(*ext_in.get(i).unwrap_or(&0.0)) * 2.0;
+    for i in 0..chunk_len {
+        let ext_v = f64::from(*ext_in.get(offset + i).unwrap_or(&0.0)) * 2.0;
         let y = slot.voice.step_with_ext(ext_v).unwrap_or(0.0);
         let yf = if y.is_finite() {
             (y * OUT_GAIN) as f32
         } else {
             0.0
         };
-        slot.buf[i] = yf;
+        slot.buf[offset + i] = yf;
         peak = peak.max(y.abs());
     }
     let eg = slot.voice.eg2_vca_now();
@@ -329,6 +330,9 @@ fn step_slot(slot: &mut VoiceSlot, sub_len: usize, ext_in: &[f32]) {
     if !slot.held && !slot.voice.is_audible() && slot.env_bright < 0.005 {
         slot.active = false;
         slot.env_bright = 0.0;
+        false
+    } else {
+        true
     }
 }
 
@@ -676,11 +680,10 @@ impl PolyEngine {
         let mut active_list = [0usize; MAX_TOTAL_VOICES];
 
         while pos < frames {
-            let sub_end = (pos + CTRL_SUB_BLOCK).min(frames);
-            let sub_len = sub_end - pos;
+            let first_sub_end = (pos + CTRL_SUB_BLOCK).min(frames);
 
-            // Dispatch any MIDI / Arp note events landing within this sub-block
-            while ev_idx < ev_len && (self.arp_out_buf[ev_idx].offset as usize) < sub_end {
+            // Dispatch any MIDI / Arp note events landing within the first 32-sample sub-block
+            while ev_idx < ev_len && (self.arp_out_buf[ev_idx].offset as usize) < first_sub_end {
                 let ev = self.arp_out_buf[ev_idx];
                 ev_idx += 1;
                 if ev.on {
@@ -689,6 +692,23 @@ impl PolyEngine {
                     self.handle_note_off(ev.note, cf);
                 }
             }
+
+            // When no LFO routing is active, coalesce consecutive event-free 32-sample sub-blocks
+            // into one parallel pool dispatch (up to `MAX_SUB_BLOCK` frames). Inside each worker,
+            // per-voice ENTROPY drift still updates on the exact `CTRL_SUB_BLOCK` cadence.
+            let sub_end = if lfo_active {
+                first_sub_end
+            } else {
+                let limit = (pos + MAX_SUB_BLOCK).min(frames);
+                if ev_idx < ev_len {
+                    let ev_off = self.arp_out_buf[ev_idx].offset as usize;
+                    let aligned = pos + ((ev_off - pos) / CTRL_SUB_BLOCK) * CTRL_SUB_BLOCK;
+                    limit.min(aligned.max(first_sub_end))
+                } else {
+                    limit
+                }
+            };
+            let sub_len = sub_end - pos;
 
             // Advance 4-LFO bank & publish 60 FPS oscilloscope scope
             let lfo_tr = LfoTransport {
@@ -752,88 +772,97 @@ impl PolyEngine {
                 }
             }
 
-            // Prepare per-voice controls, LFO modulation, ENTROPY drift, DRIVE, and stereo target pan
+            // Prepare shared panel and run per-voice control application + audio rendering in
+            // parallel across the global voice pool (inline for 1 voice, workers for >=2).
             shared_offs[LfoModTarget::LpCut.index()] += cutoff_lift;
             let shared_panel = cf.to_panel(&self.tapers, &shared_offs);
-            for &idx in &active_list[..active_count] {
-                let is_twin = idx >= MAX_PRIMARY_VOICES;
-                let k = if is_twin { idx - MAX_PRIMARY_VOICES } else { idx };
-
-                // Update stereo target pan gains & display position
-                let (tl, tr, tpos) = if cf.doubled {
-                    let out = if is_mono {
-                        ALONE
-                    } else {
-                        cf.placement.pair(k, n_voices)
-                    };
-                    let [g_main, g_twin] = pair_gains(eff_spread, eff_inner, out);
-                    let at = pair_at(eff_spread, eff_inner, out) as f32;
-                    if is_twin {
-                        (g_twin.0, g_twin.1, -at)
-                    } else {
-                        (g_main.0, g_main.1, at)
-                    }
-                } else if is_mono {
-                    (1.0, 1.0, 0.0)
-                } else {
-                    let (gl, gr) = voice_gains(eff_spread, eff_inner, cf.placement, k, n_voices);
-                    let at = voice_at(eff_spread, eff_inner, cf.placement, k, n_voices) as f32;
-                    (gl, gr, at)
-                };
-
-                let slot = &mut self.slots[idx];
-                slot.target_l = tl;
-                slot.target_r = tr;
-                slot.target_pos = tpos;
-
-                // Per-voice LFO offsets (knobs + MS-20 patchbay input jacks)
-                if lfo_active {
-                    let mut v_offs = [0.0f32; LfoModTarget::COUNT];
-                    self.lfos
-                        .target_offsets(lfo_routing, lfo_settings, Some(idx), &mut v_offs);
-                    v_offs[LfoModTarget::LpCut.index()] += cutoff_lift;
-                    let vp = cf.to_panel(&self.tapers, &v_offs);
-                    let _ = slot.voice.set_panel_realtime(&vp);
-                    let (ext_mask, ext_volts) = self.lfos.external_jack_inputs(
-                        lfo_routing,
-                        lfo_settings,
-                        Some(idx),
-                    );
-                    slot.voice.set_external_inputs(ext_mask, ext_volts);
-                } else {
-                    let _ = slot.voice.set_panel_realtime(&shared_panel);
-                    slot.voice.set_external_inputs(0, [0.0; InJack::COUNT]);
-                }
-                slot.voice.set_switches(cf.sync, cf.fm, cf.ftype);
-                slot.voice.set_trig_sw(cf.trig_sw);
-                slot.voice.set_drive_db(eff_drive_db);
-
-                // ENTROPY thermal drift + DOUBLE detune
-                let (ent_cents, ent_cutoff) =
-                    slot.character.advance(sub_len as u32, eff_entropy, self.sample_rate);
-                let dbl_cents = if cf.doubled {
-                    if is_twin {
-                        0.5 * eff_double_cents
-                    } else {
-                        -0.5 * eff_double_cents
-                    }
-                } else {
-                    0.0
-                };
-                slot.voice.set_voice_detune_cents(ent_cents + dbl_cents);
-                let _ = slot.voice.set_voice_cutoff_offset(ent_cutoff);
-            }
-
-            // Step all active MS-20 voices (inline for 1 voice, parallel worker pool for >=2!)
             let ext_slice = if ext_in.len() >= sub_end {
                 &ext_in[pos..sub_end]
             } else {
                 &[]
             };
+            let lfos = &self.lfos;
+            let tapers = &self.tapers;
+            let sample_rate = self.sample_rate;
             global_pool().execute_indexed(
                 &active_list[..active_count],
                 &mut self.slots,
-                |slot, _| step_slot(slot, sub_len, ext_slice),
+                |slot, idx| {
+                    let is_twin = idx >= MAX_PRIMARY_VOICES;
+                    let k = if is_twin { idx - MAX_PRIMARY_VOICES } else { idx };
+
+                    // Update stereo target pan gains & display position
+                    let (tl, tr, tpos) = if cf.doubled {
+                        let out = if is_mono {
+                            ALONE
+                        } else {
+                            cf.placement.pair(k, n_voices)
+                        };
+                        let [g_main, g_twin] = pair_gains(eff_spread, eff_inner, out);
+                        let at = pair_at(eff_spread, eff_inner, out) as f32;
+                        if is_twin {
+                            (g_twin.0, g_twin.1, -at)
+                        } else {
+                            (g_main.0, g_main.1, at)
+                        }
+                    } else if is_mono {
+                        (1.0, 1.0, 0.0)
+                    } else {
+                        let (gl, gr) = voice_gains(eff_spread, eff_inner, cf.placement, k, n_voices);
+                        let at = voice_at(eff_spread, eff_inner, cf.placement, k, n_voices) as f32;
+                        (gl, gr, at)
+                    };
+
+                    slot.target_l = tl;
+                    slot.target_r = tr;
+                    slot.target_pos = tpos;
+
+                    // Per-voice LFO offsets (knobs + MS-20 patchbay input jacks)
+                    if lfo_active {
+                        let mut v_offs = [0.0f32; LfoModTarget::COUNT];
+                        lfos.target_offsets(lfo_routing, lfo_settings, Some(idx), &mut v_offs);
+                        v_offs[LfoModTarget::LpCut.index()] += cutoff_lift;
+                        let vp = cf.to_panel(tapers, &v_offs);
+                        let _ = slot.voice.set_panel_realtime(&vp);
+                        let (ext_mask, ext_volts) =
+                            lfos.external_jack_inputs(lfo_routing, lfo_settings, Some(idx));
+                        slot.voice.set_external_inputs(ext_mask, ext_volts);
+                    } else {
+                        let _ = slot.voice.set_panel_realtime(&shared_panel);
+                        slot.voice.set_external_inputs(0, [0.0; InJack::COUNT]);
+                    }
+                    slot.voice.set_switches(cf.sync, cf.fm, cf.ftype);
+                    slot.voice.set_trig_sw(cf.trig_sw);
+                    slot.voice.set_drive_db(eff_drive_db);
+
+                    let dbl_cents = if cf.doubled {
+                        if is_twin {
+                            0.5 * eff_double_cents
+                        } else {
+                            -0.5 * eff_double_cents
+                        }
+                    } else {
+                        0.0
+                    };
+
+                    // Step voice in exact `CTRL_SUB_BLOCK` chunks so ENTROPY drift cadence
+                    // and idle voice deactivation remain identical even on coalesced spans.
+                    let mut off = 0usize;
+                    while off < sub_len {
+                        let chunk = (sub_len - off).min(CTRL_SUB_BLOCK);
+                        let (ent_cents, ent_cutoff) =
+                            slot.character.advance(chunk as u32, eff_entropy, sample_rate);
+                        slot.voice.set_voice_detune_cents(ent_cents + dbl_cents);
+                        let _ = slot.voice.set_voice_cutoff_offset(ent_cutoff);
+                        slot.pan_pos += (slot.target_pos - slot.pan_pos) * 0.25;
+                        let stay_active = step_slot_chunk(slot, off, chunk, ext_slice);
+                        off += chunk;
+                        if !stay_active && idx != 0 {
+                            slot.buf[off..sub_len].fill(0.0);
+                            break;
+                        }
+                    }
+                },
             );
 
             // Mix active voices into stereo output with smooth 10 ms pan glide & auto-gain/level
@@ -852,11 +881,6 @@ impl PolyEngine {
                 }
                 out_l[pos + s_i] = sum_l * total_gain;
                 out_r[pos + s_i] = sum_r * total_gain;
-            }
-
-            for &idx in &active_list[..active_count] {
-                let slot = &mut self.slots[idx];
-                slot.pan_pos += (slot.target_pos - slot.pan_pos) * 0.25;
             }
 
             pos = sub_end;

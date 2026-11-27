@@ -50,6 +50,9 @@ pub struct Trigger {
     det_to: f64,
     drive: f64,
     drive_to: f64,
+    /// Precomputed `exp(-a * h)` for the constant-drive steady-state fast path.
+    exp_ah: f64,
+    inv_a: f64,
 }
 
 fn value(parts: &[Part], name: &str) -> Result<f64, String> {
@@ -168,6 +171,8 @@ impl Trigger {
             det_to: det_up,
             drive: drive_up,
             drive_to: drive_up,
+            exp_ah: (-g / c17 / rate).exp(),
+            inv_a: c17 / g,
         };
         s.vc = s.steady();
         Ok(s)
@@ -204,8 +209,22 @@ impl Trigger {
     }
 
     /// One sample with a key held or not; returns the trigger output at its end.
+    #[inline]
     pub fn tick(&mut self, held: bool) -> f64 {
         self.det_to = if held { self.det_down } else { self.det_up };
+        // Steady-state fast path (>99.9% of samples): neither amplifier is slewing, so the
+        // step factor `exp(-a * h)` is constant and precomputed.
+        if self.det == self.det_to && self.drive == self.drive_to {
+            let p0 = (self.k_det * self.det + self.k_drive * self.drive + self.k0) * self.inv_a;
+            let next = p0 + (self.vc - p0) * self.exp_ah;
+            let th = self.threshold(self.drive);
+            let up = self.drive == self.drive_up;
+            let crossed = if up { next <= th } else { next >= th };
+            if !crossed {
+                self.vc = next;
+                return self.output();
+            }
+        }
         let mut left = self.h;
         // Each piece ends where an output stops slewing or IC13.b switches (at most a few).
         for _ in 0..8 {

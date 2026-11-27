@@ -142,6 +142,7 @@ impl JackBus {
 pub struct PatchMatrix {
     inputs: [Option<OutJack>; InJack::COUNT],
     count: usize,
+    out_mask: u32,
 }
 
 impl PatchMatrix {
@@ -149,21 +150,37 @@ impl PatchMatrix {
         Self {
             inputs: [None; InJack::COUNT],
             count: 0,
+            out_mask: 0,
         }
     }
 
     pub fn clear(&mut self) {
         self.inputs = [None; InJack::COUNT];
         self.count = 0;
+        self.out_mask = 0;
+    }
+
+    fn rebuild_out_mask(&mut self) {
+        let mut mask = 0u32;
+        for src in self.inputs.iter().flatten() {
+            mask |= 1u32 << (*src as u8);
+        }
+        self.out_mask = mask;
     }
 
     /// Connects an output jack to an input jack (replaces any prior cable on `to`).
     pub fn connect(&mut self, from: OutJack, to: InJack) {
         let slot = &mut self.inputs[to as usize];
-        if slot.is_none() {
+        let had = slot.is_some();
+        if !had {
             self.count += 1;
         }
         *slot = Some(from);
+        if had {
+            self.rebuild_out_mask();
+        } else {
+            self.out_mask |= 1u32 << (from as u8);
+        }
     }
 
     /// Connects two jack IDs in either `(out, in)` or `(in, out)` order.
@@ -183,12 +200,19 @@ impl PatchMatrix {
         let slot = &mut self.inputs[to as usize];
         if slot.take().is_some() {
             self.count -= 1;
+            self.rebuild_out_mask();
         }
     }
 
     #[inline]
     pub fn is_empty(&self) -> bool {
         self.count == 0
+    }
+
+    /// Returns whether any input jack is patched from output `jack` (O(1) bitmask check).
+    #[inline]
+    pub fn has_output(&self, jack: OutJack) -> bool {
+        (self.out_mask & (1u32 << (jack as u8))) != 0
     }
 
     #[inline]

@@ -186,6 +186,8 @@ pub struct PitchPath {
     target: f64,
     /// The currents and `@to_vcf` of the last CV / modulation evaluation.
     currents: [f64; 2],
+    ln_currents: [f64; 2],
+    current_cache: [super::vco_expo::CurrentCache; 2],
     last_mg: f64,
     last_eg1: f64,
     last_to_vcf: f64,
@@ -236,6 +238,8 @@ impl PitchPath {
             v,
             target: v,
             currents: [0.0; 2],
+            ln_currents: [0.0; 2],
+            current_cache: [super::vco_expo::CurrentCache::default(); 2],
             last_mg: 0.0,
             last_eg1: 0.0,
             stale: true,
@@ -299,6 +303,8 @@ impl PitchPath {
             v,
             target: v,
             currents: [0.0; 2],
+            ln_currents: [0.0; 2],
+            current_cache: [super::vco_expo::CurrentCache::default(); 2],
             last_mg: 0.0,
             last_eg1: 0.0,
             stale: true,
@@ -497,10 +503,10 @@ impl PitchPath {
                 self.bus
                     .bases_mod(t1.input(c1), t2.input(c2), mg_triangle, eg1_vco)
             };
-            self.currents = [
-                t1.current(c1, base + self.shifts[0]),
-                t2.current(c2, base + self.shifts[1]),
-            ];
+            let (i0, ln0) = t1.current_cached(c1, base + self.shifts[0], &mut self.current_cache[0]);
+            let (i1, ln1) = t2.current_cached(c2, base + self.shifts[1], &mut self.current_cache[1]);
+            self.currents = [i0, i1];
+            self.ln_currents = [ln0, ln1];
             self.last_to_vcf = to_vcf;
             self.stale = false;
         }
@@ -511,8 +517,8 @@ impl PitchPath {
     pub fn tick(&mut self) -> [f64; 2] {
         self.advance_mod(0.0, 0.0);
         [
-            self.cores[0].tick(self.currents[0]),
-            self.cores[1].tick(self.currents[1]),
+            self.cores[0].tick_with_ln(self.currents[0], self.ln_currents[0]),
+            self.cores[1].tick_with_ln(self.currents[1], self.ln_currents[1]),
         ]
     }
 
@@ -538,28 +544,29 @@ impl PitchPath {
         let mut out = [Outputs::default(); 2];
 
         // VCO 1 always runs freely.
-        self.cores[0].tick(self.currents[0]);
+        self.cores[0].tick_with_ln(self.currents[0], self.ln_currents[0]);
         if let Some(sh) = self.shapers.as_mut() {
             out[0] = sh[0].tick(&self.cores[0]);
         }
 
         // VCO 2: optional K-2 MK II VCO 1 -> 2 FM and/or band-limited hard sync.
-        let i2 = if self.fm {
+        let (i2, ln_i2) = if self.fm {
             // Exponential FM from VCO 1 saw/triangle (~±1.5 octaves at full VCO 1 swing).
             let mod_oct = (self.last_vco1_fm * 0.35).clamp(-3.0, 3.0);
-            (self.currents[1] * libm::exp2(mod_oct)).clamp(
+            let i = (self.currents[1] * mod_oct.exp2()).clamp(
                 super::vco_core::I_MIN,
                 super::vco_core::I_MAX,
-            )
+            );
+            (i, self.ln_currents[1] + mod_oct * std::f64::consts::LN_2)
         } else {
-            self.currents[1]
+            (self.currents[1], self.ln_currents[1])
         };
         if self.sync {
             let seg0 = *self.cores[0].segment();
             let fracs = &seg0.resets[..seg0.count];
             self.cores[1].tick_synced(i2, fracs);
         } else {
-            self.cores[1].tick(i2);
+            self.cores[1].tick_with_ln(i2, ln_i2);
         }
         if let Some(sh) = self.shapers.as_mut() {
             out[1] = sh[1].tick(&self.cores[1]);
