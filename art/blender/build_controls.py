@@ -7,6 +7,7 @@ The output directory receives assets/ and renders/.
 
 import argparse
 import json
+import os
 from math import cos, pi, radians, sin, sqrt, tau
 from pathlib import Path
 
@@ -16,7 +17,9 @@ from mathutils.geometry import delaunay_2d_cdt
 
 
 MM = 0.001
-ROOT = Path(__file__).resolve().parent.parent
+BLENDER_DIR = Path(__file__).resolve().parent
+ROOT = Path(os.environ.get("MS20_ROOT", BLENDER_DIR.parent))
+SPEC = (ROOT if "MS20_ROOT" in os.environ else BLENDER_DIR) / "spec.json"
 STUDIO_ORDER = (
     ("jack_35mm", -41),
     ("slide_switch_bezel", -30),
@@ -503,7 +506,7 @@ def render_studio(parts, path, threads):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--spec", type=Path, default=ROOT / "spec.json")
+    parser.add_argument("--spec", type=Path, default=SPEC)
     parser.add_argument("--output-dir", type=Path, default=ROOT)
     parser.add_argument("--threads", type=int, default=0)
     args = parser.parse_args()

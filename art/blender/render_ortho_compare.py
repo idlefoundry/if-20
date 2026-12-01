@@ -9,13 +9,15 @@ from pathlib import Path
 import bpy
 from mathutils import Vector
 
-ROOT = Path(os.environ.get("MS20_ROOT", Path(__file__).resolve().parent.parent))
+BLENDER_DIR = Path(__file__).resolve().parent
+ROOT = Path(os.environ.get("MS20_ROOT", BLENDER_DIR.parent))
+SPEC = (ROOT if "MS20_ROOT" in os.environ else BLENDER_DIR) / "spec.json"
 ASSETS = ROOT / "assets"
 TEXTURES = ROOT / "textures"
 RENDERS = ROOT / "renders"
 RENDERS.mkdir(parents=True, exist_ok=True)
 
-spec = json.loads((ROOT / "spec.json").read_text())
+spec = json.loads(SPEC.read_text())
 SCALE = spec["scale_m_per_unit"]
 CX = spec["faceplate_svg_bounds"]["cx"]
 CY = spec["faceplate_svg_bounds"]["cy"]

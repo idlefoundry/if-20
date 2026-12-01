@@ -41,14 +41,16 @@ if PHASE in ("all", "render"):
 if PHASE in ("all", "textures", "post", "preview", "check"):
     from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-ROOT = Path(os.environ.get("MS20_ROOT", Path(__file__).resolve().parent.parent))
+BLENDER_DIR = Path(__file__).resolve().parent
+ROOT = Path(os.environ.get("MS20_ROOT", BLENDER_DIR.parent))
+SPEC = (ROOT if "MS20_ROOT" in os.environ else BLENDER_DIR) / "spec.json"
 ASSETS = ROOT / "assets"
 TEXTURES = ROOT / "textures"
 OUT = ROOT / "vst-pack"
 RAW = ROOT / "vst-pack-raw"  # uncalibrated Cycles render (post calibrates it into OUT)
 OUT.mkdir(parents=True, exist_ok=True)
 
-spec = json.loads((ROOT / "spec.json").read_text())
+spec = json.loads(SPEC.read_text())
 
 # Exact horizontal alignment with face-3d.png / output-face-3d.png (3840 px @ 0.4270 m)
 FACE_W = 3840
@@ -117,7 +119,7 @@ LAYOUT = {
     "face": {"w": FACE_W, "h": OUT_H},
     "border": [94, 28, 3743, 872],
     "separators": [505, 1250, 2135, 2477, 2925],
-    "title": {"text": "ARPEGGIATOR", "pos": [330.0, 72.0]},
+    "title": {"text": "ARPEGGIATOR", "pos": [330.75, 72.0]},
     "button_scale": BUTTON_SCALE,
     "buttons": [
         btn("on", "ON", 330.0, WIDE),
@@ -169,7 +171,7 @@ def load_font(size):
     ):
         if Path(c).exists():
             return ImageFont.truetype(c, size)
-    return ImageFont.load_default()
+    return ImageFont.load_default(size=size)
 
 
 def tracked_extent(draw, text, font, tracking):

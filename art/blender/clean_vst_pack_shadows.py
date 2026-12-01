@@ -3,17 +3,18 @@
 Resolution-independent lighting & directional shadow calibration for the MS-20 Cycles VST pack.
 Reads exact face dimensions, cell sizes, and anchors from vst-pack/manifest.json so it works
 at 2400x778, native 4K 3840x1245, or any higher resolution.
+Run export_vst_pack.py first, or supply the original unprocessed PNGs in vst-pack-raw/.
+The cleaner reads those PNGs and writes calibrated copies to vst-pack/.
 """
 import json
-import shutil
+import os
 from pathlib import Path
 import numpy as np
 from PIL import Image
 
-ROOT = Path("/Users/idlewile/Code/MS20 Reference 2026-11-06/ms20-3d-ui")
+ROOT = Path(os.environ.get("MS20_ROOT", Path(__file__).resolve().parents[1]))
 PACK = ROOT / "vst-pack"
 RAW = ROOT / "vst-pack-raw"
-RAW.mkdir(exist_ok=True)
 
 
 def smoothstep(t: np.ndarray) -> np.ndarray:
@@ -30,21 +31,8 @@ def linear_to_srgb(x: np.ndarray) -> np.ndarray:
     return np.where(x <= 0.0031308, x * 12.92, 1.055 * (x ** (1.0 / 2.4)) - 0.055)
 
 
-def ensure_raw_backup(filename: str) -> Path:
-    src = PACK / filename
-    raw = RAW / filename
-    if not raw.exists():
-        shutil.copy2(src, raw)
-    else:
-        # If resolution changed (e.g., 2400 -> 3840 4K upgrade), refresh raw backup
-        with Image.open(src) as a, Image.open(raw) as b:
-            if a.size != b.size:
-                shutil.copy2(src, raw)
-    return raw
-
-
 def calibrate_face(manifest: dict):
-    raw = ensure_raw_backup("face-3d.png")
+    raw = RAW / "face-3d.png"
     src = PACK / "face-3d.png"
 
     im = Image.open(raw).convert("RGB")
@@ -94,7 +82,7 @@ BASE_SPRITES = {
 
 def clean_sheet(key: str, meta: dict, cfg: dict, s: float):
     filename = meta["file"]
-    raw_path = ensure_raw_backup(filename)
+    raw_path = RAW / filename
     src_path = PACK / filename
 
     im = Image.open(raw_path).convert("RGBA")

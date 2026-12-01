@@ -6,6 +6,7 @@ Pass --spec, --assets, or --renders after "--" when running through Blender.
 
 import argparse
 import json
+import os
 import math
 from pathlib import Path
 import struct
@@ -350,9 +351,11 @@ def render_closeup(large, small, filepath):
 
 
 def main():
-    root = Path(__file__).resolve().parent.parent
+    blender_dir = Path(__file__).resolve().parent
+    root = Path(os.environ.get("MS20_ROOT", blender_dir.parent))
+    spec_dir = root if "MS20_ROOT" in os.environ else blender_dir
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--spec", type=Path, default=root / "spec.json")
+    parser.add_argument("--spec", type=Path, default=spec_dir / "spec.json")
     parser.add_argument("--assets", type=Path, default=root / "assets")
     parser.add_argument("--renders", type=Path, default=root / "renders")
     argv = []
