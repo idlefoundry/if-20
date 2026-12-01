@@ -21,10 +21,14 @@ use clap_sys::ext::gui::{
 use clap_sys::ext::gui::{
     clap_plugin_gui, CLAP_EXT_GUI, CLAP_WINDOW_API_X11 as CLAP_WINDOW_API_HOST,
 };
-use clap_sys::ext::params::{clap_param_info, clap_plugin_params, CLAP_EXT_PARAMS};
+use clap_sys::ext::params::{
+    clap_host_params, clap_param_clear_flags, clap_param_info, clap_param_rescan_flags,
+    clap_plugin_params, CLAP_EXT_PARAMS,
+};
 use clap_sys::ext::state::{clap_plugin_state, CLAP_EXT_STATE};
 use clap_sys::factory::plugin_factory::{clap_plugin_factory, CLAP_PLUGIN_FACTORY_ID};
 use clap_sys::host::clap_host;
+use clap_sys::id::clap_id;
 use clap_sys::plugin::clap_plugin;
 use clap_sys::process::{clap_process, CLAP_PROCESS_ERROR};
 use clap_sys::stream::{clap_istream, clap_ostream};
@@ -33,10 +37,27 @@ use std::ffi::{c_void, CStr, CString};
 use std::ptr;
 use std::time::{Duration, Instant};
 
-unsafe extern "C" fn host_get_ext(_host: *const clap_host, _id: *const i8) -> *const c_void {
-    ptr::null()
+static HOST_PARAMS: clap_host_params = clap_host_params {
+    rescan: Some(host_rescan),
+    clear: Some(host_clear),
+    request_flush: Some(host_noop),
+};
+
+unsafe extern "C" fn host_get_ext(_host: *const clap_host, id: *const i8) -> *const c_void {
+    if !id.is_null() && CStr::from_ptr(id) == CLAP_EXT_PARAMS {
+        ptr::from_ref(&HOST_PARAMS).cast()
+    } else {
+        ptr::null()
+    }
 }
 unsafe extern "C" fn host_noop(_host: *const clap_host) {}
+unsafe extern "C" fn host_rescan(_host: *const clap_host, _flags: clap_param_rescan_flags) {}
+unsafe extern "C" fn host_clear(
+    _host: *const clap_host,
+    _param_id: clap_id,
+    _flags: clap_param_clear_flags,
+) {
+}
 
 struct VecOutStream {
     buf: Vec<u8>,
@@ -69,6 +90,60 @@ unsafe extern "C" fn slice_read(
         ctx.pos += n;
     }
     n as i64
+}
+
+// The caller keeps the initialized plugin alive throughout each state call.
+unsafe fn state_extension(plugin: *const clap_plugin) -> *const clap_plugin_state {
+    let extension = ((*plugin).get_extension.unwrap())(plugin, CLAP_EXT_STATE.as_ptr())
+        .cast::<clap_plugin_state>();
+    assert!(!extension.is_null(), "missing CLAP_EXT_STATE");
+    extension
+}
+
+unsafe fn save_state(plugin: *const clap_plugin) -> Vec<u8> {
+    let extension = &*state_extension(plugin);
+    let mut output = VecOutStream { buf: Vec::new() };
+    let stream = clap_ostream {
+        ctx: ptr::from_mut(&mut output).cast(),
+        write: Some(vec_write),
+    };
+    assert!(
+        (extension.save.unwrap())(plugin, &stream),
+        "state.save failed"
+    );
+    output.buf
+}
+
+unsafe fn load_state(plugin: *const clap_plugin, bytes: &[u8]) {
+    let extension = &*state_extension(plugin);
+    let mut input = SliceInStream {
+        data: bytes,
+        pos: 0,
+    };
+    let stream = clap_istream {
+        ctx: ptr::from_mut(&mut input).cast(),
+        read: Some(slice_read),
+    };
+    assert!(
+        (extension.load.unwrap())(plugin, &stream),
+        "state.load failed"
+    );
+    assert_eq!(input.pos, bytes.len(), "state.load left unread bytes");
+}
+
+fn host() -> clap_host {
+    clap_host {
+        clap_version: CLAP_VERSION,
+        host_data: ptr::null_mut(),
+        name: c"smoke-host".as_ptr(),
+        vendor: c"smoke-host".as_ptr(),
+        url: c"smoke-host".as_ptr(),
+        version: c"smoke-host".as_ptr(),
+        get_extension: Some(host_get_ext),
+        request_restart: Some(host_noop),
+        request_process: Some(host_noop),
+        request_callback: Some(host_noop),
+    }
 }
 
 #[repr(C)]
@@ -218,19 +293,7 @@ fn main() {
         assert_eq!(id, "com.idlefoundry.if-20");
         assert_eq!(name, "IF-20");
 
-        let host_name = CString::new("smoke-host").unwrap();
-        let host = clap_host {
-            clap_version: CLAP_VERSION,
-            host_data: ptr::null_mut(),
-            name: host_name.as_ptr(),
-            vendor: host_name.as_ptr(),
-            url: host_name.as_ptr(),
-            version: host_name.as_ptr(),
-            get_extension: Some(host_get_ext),
-            request_restart: Some(host_noop),
-            request_process: Some(host_noop),
-            request_callback: Some(host_noop),
-        };
+        let host = host();
 
         let t0 = Instant::now();
         let plugin_ptr: *const clap_plugin =
@@ -653,25 +716,13 @@ fn main() {
         }
 
         // Verify CLAP_EXT_STATE save & load round-trip (params + cables + editor_width + active_drawer + lfo_patch + arp_records).
-        let state_ext = (plugin.get_extension.unwrap())(plugin_ptr, CLAP_EXT_STATE.as_ptr())
-            as *const clap_plugin_state;
-        assert!(!state_ext.is_null(), "missing CLAP_EXT_STATE");
-        let sext = &*state_ext;
-        let mut out_ctx = VecOutStream { buf: Vec::new() };
-        let ostream = clap_ostream {
-            ctx: (&mut out_ctx as *mut VecOutStream).cast(),
-            write: Some(vec_write),
-        };
+        let snapshot = save_state(plugin_ptr);
         assert!(
-            (sext.save.unwrap())(plugin_ptr, &ostream),
-            "state.save failed"
-        );
-        assert!(
-            out_ctx.buf.len() > 64,
+            snapshot.len() > 64,
             "saved state unexpectedly tiny: {}",
-            out_ctx.buf.len()
+            snapshot.len()
         );
-        let state_str = String::from_utf8_lossy(&out_ctx.buf);
+        let state_str = String::from_utf8_lossy(&snapshot);
         assert!(
             state_str.contains("cables"),
             "saved state missing persisted cables field"
@@ -701,21 +752,10 @@ fn main() {
             "saved state missing quality_hi"
         );
 
-        let mut in_ctx = SliceInStream {
-            data: &out_ctx.buf,
-            pos: 0,
-        };
-        let istream = clap_istream {
-            ctx: (&mut in_ctx as *mut SliceInStream<'_>).cast(),
-            read: Some(slice_read),
-        };
-        assert!(
-            (sext.load.unwrap())(plugin_ptr, &istream),
-            "state.load failed"
-        );
+        load_state(plugin_ptr, &snapshot);
         println!(
             "CLAP_EXT_STATE round-trip OK ({} bytes, includes cables & editor_width)",
-            out_ctx.buf.len()
+            snapshot.len()
         );
 
         (plugin.stop_processing.unwrap())(plugin_ptr);
@@ -724,5 +764,126 @@ fn main() {
         (entry.deinit.unwrap())();
         close_lib(lib);
         println!("SMOKE TEST PASSED CLEANLY!");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use if20_plugin::lfo::{LfoModTarget, LfoPatch, SavedLfoPatch};
+    use if20_plugin::params::SavedCable;
+    use nih_plug::wrapper::state::{ParamValue, PluginState};
+
+    struct Instance(*const clap_plugin);
+
+    impl Drop for Instance {
+        fn drop(&mut self) {
+            // SAFETY: the factory returned this unique instance and it was never activated.
+            unsafe { ((*self.0).destroy.unwrap())(self.0) }
+        }
+    }
+
+    fn decode_snapshot(bytes: &[u8]) -> PluginState {
+        // NIH-plug prefixes its JSON payload with a little-endian u64 byte count.
+        let (length, payload) = bytes.split_first_chunk::<8>().expect("state length prefix");
+        assert_eq!(u64::from_le_bytes(*length), payload.len() as u64);
+        serde_json::from_slice(payload).expect("saved host state")
+    }
+
+    #[test]
+    fn host_state_round_trip_into_fresh_instance() {
+        let host = host();
+        let entry = &if20_plugin::clap_entry;
+
+        // SAFETY: the host and entry outlive both instances and all callbacks are
+        // synchronous on this test thread. Neither instance opens an editor or starts audio.
+        unsafe {
+            assert!((entry.init.unwrap())(c"if20.clap".as_ptr()));
+            let factory = (entry.get_factory.unwrap())(CLAP_PLUGIN_FACTORY_ID.as_ptr())
+                .cast::<clap_plugin_factory>();
+            assert!(!factory.is_null(), "missing CLAP plugin factory");
+            let new_instance = || {
+                let plugin = ((*factory).create_plugin.unwrap())(
+                    factory,
+                    &host,
+                    c"com.idlefoundry.if-20".as_ptr(),
+                );
+                assert!(!plugin.is_null(), "create_plugin returned null");
+                let instance = Instance(plugin);
+                assert!(((*plugin).init.unwrap())(plugin), "plugin.init failed");
+                instance
+            };
+
+            let original = new_instance();
+            let defaults = save_state(original.0);
+            let mut fixture = decode_snapshot(&defaults);
+            fixture
+                .params
+                .insert("lp_cut".into(), ParamValue::F32(3.25));
+            fixture.params.insert("voices".into(), ParamValue::I32(4));
+            fixture
+                .params
+                .insert("ftype".into(), ParamValue::Bool(true));
+            let cables = vec![
+                SavedCable {
+                    from: "mg_tri".into(),
+                    to: "pwm_in".into(),
+                    color_idx: 2,
+                },
+                SavedCable {
+                    from: "pink".into(),
+                    to: "lp_cv".into(),
+                    color_idx: 4,
+                },
+            ];
+            let patch = LfoPatch::new();
+            patch.assign(1, LfoModTarget::LpCut, -0.375).unwrap();
+            patch.assign(3, LfoModTarget::JackFreq, 0.625).unwrap();
+            let routing = patch.saved();
+            fixture
+                .fields
+                .insert("cables".into(), serde_json::to_string(&cables).unwrap());
+            fixture
+                .fields
+                .insert("lfo_patch".into(), serde_json::to_string(&routing).unwrap());
+
+            let check_snapshot = |bytes: &[u8]| {
+                let state = decode_snapshot(bytes);
+                assert_eq!(state.params.len(), fixture.params.len(), "parameter count");
+                for (id, expected) in &fixture.params {
+                    assert_eq!(
+                        serde_json::to_value(&state.params[id]).unwrap(),
+                        serde_json::to_value(expected).unwrap(),
+                        "host parameter {id}",
+                    );
+                }
+                assert_eq!(
+                    serde_json::from_str::<Vec<SavedCable>>(&state.fields["cables"]).unwrap(),
+                    cables,
+                    "patch cable order, endpoints, and colors",
+                );
+                assert_eq!(
+                    serde_json::from_str::<SavedLfoPatch>(&state.fields["lfo_patch"]).unwrap(),
+                    routing,
+                    "LFO source slots, destinations, and signed depths",
+                );
+            };
+
+            // Seed a non-default patch through the host, then save the live instance.
+            let payload = serde_json::to_vec(&fixture).unwrap();
+            let mut seed = (payload.len() as u64).to_le_bytes().to_vec();
+            seed.extend_from_slice(&payload);
+            load_state(original.0, &seed);
+            let snapshot = save_state(original.0);
+            check_snapshot(&snapshot);
+            drop(original);
+
+            let restored = new_instance();
+            assert_eq!(save_state(restored.0), defaults, "fresh instance defaults");
+            load_state(restored.0, &snapshot);
+            check_snapshot(&save_state(restored.0));
+            drop(restored);
+            (entry.deinit.unwrap())();
+        }
     }
 }
