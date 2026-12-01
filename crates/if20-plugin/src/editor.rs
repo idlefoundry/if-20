@@ -64,6 +64,37 @@ pub fn clamp_width(w: f64) -> u32 {
     (w.round() as i64).clamp(MIN_LOGICAL_W as i64, MAX_LOGICAL_W as i64) as u32
 }
 
+fn apply_output_button(
+    id: &str,
+    auto_gain: bool,
+    mut set_param: impl FnMut(&'static str, f32),
+) -> bool {
+    match id {
+        "mode_mono" => {
+            set_param("poly", 0.0);
+            set_param("unison", 0.0);
+        }
+        "mode_poly" => {
+            set_param("unison", 0.0);
+            set_param("poly", 1.0);
+        }
+        "mode_unison" => {
+            set_param("poly", 0.0);
+            set_param("unison", 1.0);
+        }
+        "prio_low" => set_param("note_priority", 0.0),
+        "prio_last" => set_param("note_priority", 0.5),
+        "prio_high" => set_param("note_priority", 1.0),
+        "st_scatter" => set_param("doubled", 0.0),
+        "st_double" => set_param("doubled", 1.0),
+        "pl_even" => set_param("placement", 0.0),
+        "pl_center" => set_param("placement", 1.0),
+        "auto_gain" => set_param("auto_gain", if auto_gain { 0.0 } else { 1.0 }),
+        _ => return false,
+    }
+    true
+}
+
 pub struct Ms20Editor {
     params: Arc<Ms20Params>,
     ui: Arc<SharedUiState>,
@@ -760,40 +791,16 @@ impl Ms20Window {
     }
 
     fn handle_output_button(&mut self, idx: usize) {
-        let id = self.panel.output.manifest.buttons[idx].id.clone();
+        let id = &self.panel.output.manifest.buttons[idx].id;
         let setter = ParamSetter::new(self.context.as_ref());
         let set_p = |p_id: &str, norm: f32| {
             self.params.begin_gesture(&setter, p_id);
             self.params.set_normalized(&setter, p_id, norm);
             self.params.end_gesture(&setter, p_id);
         };
-        match id.as_str() {
-            "mode_mono" => {
-                set_p("poly", 0.0);
-                set_p("unison", 0.0);
-            }
-            "mode_poly" => {
-                set_p("unison", 0.0);
-                set_p("poly", 1.0);
-            }
-            "mode_unison" => {
-                set_p("poly", 0.0);
-                set_p("unison", 1.0);
-            }
-            "prio_low" => set_p("note_priority", 0.0),
-            "prio_last" => set_p("note_priority", 0.5),
-            "prio_high" => set_p("note_priority", 1.0),
-            "st_scatter" => set_p("doubled", 0.0),
-            "st_double" => set_p("doubled", 1.0),
-            "pl_even" => set_p("placement", 0.0),
-            "pl_center" => set_p("placement", 1.0),
-            "auto_gain" => {
-                let next = if self.params.auto_gain.value() { 0.0 } else { 1.0 };
-                set_p("auto_gain", next);
-            }
-            _ => return,
+        if apply_output_button(id, self.params.auto_gain.value(), set_p) {
+            self.panel.preset_modified = true;
         }
-        self.panel.preset_modified = true;
     }
 }
 
@@ -1841,4 +1848,92 @@ impl Editor for Ms20Editor {
     fn param_value_changed(&self, _id: &str, _normalized_value: f32) {}
     fn param_modulation_changed(&self, _id: &str, _modulation_offset: f32) {}
     fn param_values_changed(&self) {}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn editor_size_tracks_the_current_drawer_without_a_window() {
+        let params = Arc::new(Ms20Params::default());
+        let ui = Arc::new(SharedUiState::default());
+        let editor = Ms20Editor::new(Arc::clone(&params), Arc::clone(&ui));
+
+        assert_eq!(params.active_drawer.load(Ordering::Relaxed), 1);
+        assert_eq!(editor.size(), (1480, 871));
+
+        // Stale legacy open state must not override the persisted drawer selection.
+        for (drawer, open, height) in [
+            (0, false, 525),
+            (2, true, 871),
+            (3, true, 871),
+            (0, false, 525),
+            (1, true, 871),
+            (99, true, 871),
+        ] {
+            params.active_drawer.store(drawer, Ordering::Relaxed);
+            params.output_panel_open.store(!open, Ordering::Relaxed);
+            ui.output_panel_open.store(!open, Ordering::Relaxed);
+            assert_eq!(editor.size(), (1480, height), "drawer {drawer}");
+            assert_eq!(
+                ui.output_panel_open.load(Ordering::Relaxed),
+                open,
+                "drawer {drawer}"
+            );
+        }
+    }
+
+    #[test]
+    fn editor_size_clamps_restored_width_and_updates_shared_state() {
+        let params = Arc::new(Ms20Params::default());
+        let ui = Arc::new(SharedUiState::default());
+        let editor = Ms20Editor::new(Arc::clone(&params), Arc::clone(&ui));
+        params.active_drawer.store(0, Ordering::Relaxed);
+
+        for (saved, width, height) in [(800, 960, 340), (1200, 1200, 425), (2500, 2400, 851)] {
+            params.editor_width.store(saved, Ordering::Relaxed);
+            assert_eq!(editor.size(), (width, height));
+            assert_eq!(ui.editor_width.load(Ordering::Relaxed), width);
+        }
+    }
+
+    #[test]
+    fn output_buttons_write_their_normalized_parameters() {
+        type ParamWrites = &'static [(&'static str, f32)];
+        let cases: &[(&str, ParamWrites)] = &[
+            ("mode_mono", &[("poly", 0.0), ("unison", 0.0)]),
+            ("mode_poly", &[("unison", 0.0), ("poly", 1.0)]),
+            ("mode_unison", &[("poly", 0.0), ("unison", 1.0)]),
+            ("prio_low", &[("note_priority", 0.0)]),
+            ("prio_last", &[("note_priority", 0.5)]),
+            ("prio_high", &[("note_priority", 1.0)]),
+            ("st_scatter", &[("doubled", 0.0)]),
+            ("st_double", &[("doubled", 1.0)]),
+            ("pl_even", &[("placement", 0.0)]),
+            ("pl_center", &[("placement", 1.0)]),
+        ];
+        for &(button, expected) in cases {
+            let mut writes = Vec::new();
+            assert!(apply_output_button(button, false, |param, norm| {
+                writes.push((param, norm));
+            }));
+            assert_eq!(writes, expected, "{button}");
+        }
+    }
+
+    #[test]
+    fn output_auto_gain_toggles_and_unknown_buttons_do_nothing() {
+        for (current, expected) in [(false, 1.0), (true, 0.0)] {
+            let mut writes = Vec::new();
+            assert!(apply_output_button("auto_gain", current, |param, norm| {
+                assert_eq!(param, "auto_gain");
+                writes.push(norm);
+            }));
+            assert_eq!(writes, [expected]);
+        }
+        assert!(!apply_output_button("unknown", false, |_, _| {
+            panic!("unknown button wrote a parameter");
+        }));
+    }
 }
