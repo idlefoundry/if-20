@@ -611,10 +611,10 @@ impl Voice {
     }
 
     /// Switches the rendering quality live: both paths run for [`QUALITY_XFADE`] samples and
-    /// the output crossfades between them (an S-curve), LO's VCOs aligned onto HI's cores'
-    /// phases and LO's filters starting from rest. Envelopes, MG, portamento, noise and the
-    /// patchbay are shared, so nothing else moves. Reversing mid-crossfade continues from where
-    /// the blend is. Real-time safe: allocates nothing.
+    /// the output crossfades between them (an S-curve). When switching from steady HI to LO,
+    /// LO's VCOs align to HI's cores' phases and LO's filters start from rest.
+    /// Envelopes, MG, portamento, noise and the patchbay are shared. Reversing mid-crossfade
+    /// continues from where the blend is. Real-time safe: allocates nothing.
     pub fn set_quality(&mut self, quality: VoiceQuality) {
         if quality == self.quality {
             return;
@@ -626,8 +626,8 @@ impl Voice {
                 self.lo.rev1.clear();
                 self.lo.rev2.clear();
                 self.lo.mixer.clone_from(&self.mixer);
+                self.align_lo_phases();
             }
-            self.align_lo_phases();
             self.xq_rem = QUALITY_XFADE;
         }
         self.quality = quality;
