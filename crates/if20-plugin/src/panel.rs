@@ -2548,6 +2548,32 @@ fn glyph_5x7(ch: char) -> [u8; 7] {
     }
 }
 
+fn fill_glyph_dot(pixmap: &mut Pixmap, rect: tiny_skia::Rect, paint: &Paint) {
+    // tiny-skia 0.11.4 rounds the clipped edges to 1/256 px. Its AA rectangle
+    // fill asserts when a multirow rectangle has a full row but no full column,
+    // and its edges fall in adjacent pixel columns.
+    let subpixel = |edge: f32| (edge * 256.0).round() / 256.0;
+    let left = subpixel(rect.left().max(0.0));
+    let right = subpixel(rect.right().min(pixmap.width() as f32));
+    let boundary = left.ceil();
+    if left < boundary && boundary < right && right < boundary + 1.0 {
+        let top = subpixel(rect.top().max(0.0));
+        let bottom = subpixel(rect.bottom().min(pixmap.height() as f32));
+        if bottom > top.floor() + 1.0 && top.ceil() < bottom.floor() {
+            let path = PathBuilder::from_rect(rect);
+            pixmap.fill_path(
+                &path,
+                paint,
+                tiny_skia::FillRule::Winding,
+                Transform::identity(),
+                None,
+            );
+            return;
+        }
+    }
+    pixmap.fill_rect(rect, paint, Transform::identity(), None);
+}
+
 pub(crate) fn draw_text_5x7(pixmap: &mut Pixmap, text: &str, x0: f32, y0: f32, cell: f32, max_w: f32, col: Color) {
     let mut paint = Paint::default();
     paint.anti_alias = true;
@@ -2572,7 +2598,7 @@ pub(crate) fn draw_text_5x7(pixmap: &mut Pixmap, text: &str, x0: f32, y0: f32, c
                         dot,
                         dot,
                     ) {
-                        pixmap.fill_rect(rect, &paint, Transform::identity(), None);
+                        fill_glyph_dot(pixmap, rect, &paint);
                     }
                 }
             }
