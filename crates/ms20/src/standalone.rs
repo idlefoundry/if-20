@@ -10,8 +10,8 @@ use crate::hi::vco_core::{Blep, Core, CoreMap};
 use crate::hi::{rev1, rev2, vco_prep::Boundary};
 use ms20_circuit::part::Section;
 
-pub use crate::hi::rev1::Controls as FilterControls;
 pub use crate::hi::precomputed::install as install_precomputed;
+pub use crate::hi::rev1::Controls as FilterControls;
 pub use crate::hi::rev1::{
     Options as FilterOptions, Path as Rev1Filter, Rate as FilterRate, Read as FilterTap,
 };
