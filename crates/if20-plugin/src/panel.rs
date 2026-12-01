@@ -2871,6 +2871,24 @@ mod tests {
     use crate::params::Ms20Params;
 
     #[test]
+    fn fractional_glyph_dot_covers_both_pixel_columns() {
+        let mut pixmap = Pixmap::new(748, 152).unwrap();
+        // The F in the first LFO's FREE button has a dot spanning columns
+        // 738 and 739 with neither column fully covered, even on row 142.
+        draw_text_5x7(
+            &mut pixmap,
+            "F",
+            738.03076,
+            140.07692,
+            44.0 / 26.0,
+            10.0,
+            Color::WHITE,
+        );
+        assert!(pixmap.pixel(738, 142).unwrap().alpha() > 0);
+        assert!(pixmap.pixel(739, 142).unwrap().alpha() > 0);
+    }
+
+    #[test]
     fn render_3d_panel_smoke() {
         let params = Ms20Params::default();
         let mut r = PanelRenderer::new();
