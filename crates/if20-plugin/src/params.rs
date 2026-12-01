@@ -943,3 +943,6 @@ impl Ms20Params {
         )
     }
 }
+
+#[cfg(test)]
+mod tests;
