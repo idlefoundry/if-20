@@ -23,8 +23,8 @@
 //!   point every item is done and no other thread can touch the stack job or the caller's slice
 //!   again: the borrow ends soundly when `execute` returns. This is done by an RAII guard, so it
 //!   also holds when the caller's own closure panics.
-//! - Chunking: `count <= 1` runs inline without touching any atomic; `count < 4` claims 1 item
-//!   per steal; `count >= 4` claims 2 (CA-72's two-voices-per-thread sweet spot).
+//! - Chunking: `count <= 1` runs inline. Larger jobs claim pairs while there are no more
+//!   runners (workers plus the caller) than pairs. More runners can share single voices.
 //! - A panic inside a worker's call is caught (the worker thread survives, the item counts as
 //!   done) and re-raised on the caller's thread once the job is closed.
 //! - Workers take the caller's floating-point control word (flush-to-zero / denormals-are-zero
@@ -488,7 +488,8 @@ impl GlobalVoicePool {
     /// `ctx` must stay valid until this function returns (it does not return before every other
     /// thread has finished with it).
     unsafe fn dispatch(&self, ctx: *const (), run: unsafe fn(*const (), usize), count: usize) {
-        let chunk = if count >= 4 { 2 } else { 1 };
+        let live = self.live.load(Ordering::Acquire).min(MAX_WORKERS);
+        let chunk = voice_chunk_size(count, live);
         let job = ErasedJob {
             ctx,
             run,
@@ -522,7 +523,6 @@ impl GlobalVoicePool {
         let tasks = count.div_ceil(chunk);
         let spinning = self.spinning.load(Ordering::Relaxed);
         let mut want = tasks.saturating_sub(1).saturating_sub(spinning);
-        let live = self.live.load(Ordering::Acquire).min(MAX_WORKERS);
         for seat in &self.seats[..live] {
             if want == 0 {
                 break;
@@ -575,6 +575,14 @@ impl GlobalVoicePool {
         self.slots
             .iter()
             .any(|s| state_of(s.word.load(Ordering::SeqCst)) == ACTIVE)
+    }
+}
+
+fn voice_chunk_size(count: usize, live_workers: usize) -> usize {
+    if count >= 4 && live_workers < count.div_ceil(2) {
+        2
+    } else {
+        1
     }
 }
 
@@ -746,6 +754,16 @@ mod tests {
         let p = global_pool();
         assert!((1..=MAX_WORKERS).contains(&p.worker_count()));
         assert!(std::ptr::eq(p, GlobalVoicePool::shared()));
+    }
+
+    #[test]
+    fn large_pools_can_split_voice_pairs() {
+        // Include the callback thread alongside the workers. Once there are more
+        // runners than pairs, pairing would prevent some runners from helping.
+        assert_eq!(voice_chunk_size(10, 16), 1);
+        assert_eq!(voice_chunk_size(20, 16), 1);
+        assert_eq!(voice_chunk_size(10, 4), 2);
+        assert_eq!(voice_chunk_size(20, 8), 2);
     }
 
     #[test]
