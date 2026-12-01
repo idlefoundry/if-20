@@ -28,7 +28,7 @@ output processing. The trait dispatch is static for each concrete revision.
 | Circuit | Signal options and modulation |
 | --- | --- |
 | VCO 1 | Saw, triangle and variable pulse from `VcoOutputs`. Its original noise position belongs to the voice's noise generator. `Shapers::set_pw` accepts an electrical width setting from 0 to 1 and updates live without allocating. |
-| VCO 2 | Saw or pulse from `VcoOutputs`. The pulse shaper selects the fixed pulse or square using `set_vco2_square`. The ring position uses the square comparator and the separate `Ring` circuit. |
+| VCO 2 | Saw or pulse from `VcoOutputs`. The pulse shaper selects the fixed pulse or square using `set_vco2_square`. The ring position uses the square comparator and the separate `Ring` circuit. The shared output struct's triangle field has the shaper's NaN sentinel for VCO 2. |
 | Ring | Configure both shapers with the thresholds from `Ring::thresholds`, initialize with their comparator voltages using `Ring::start`, and pass their per-sample crossings to `Ring::step`. This models comparator logic, timing, levels and load. It needs events from both oscillators. |
 
 Prepare `Vco::new(kind, panel, calibration, host_rate, initial_current)` off
@@ -72,7 +72,9 @@ Prepare `Rev1Filter::on` or `Rev2Filter::on` with the matching build from
 the host rate and `FilterRate`. The inputs are mixer volts. `FilterTap`
 selects HP OUT, LP OUT or SIGNAL OUT. HP OUT and LP OUT are **loaded** probes of
 the original circuit. LP OUT receives the high-pass signal and SIGNAL OUT
-includes the VCA. REV 1 is the Korg35 6 dB/octave HP and 12 dB/octave
+includes the VCA. `FilterTap` is the existing `Read` enum with an added
+`HpOut` variant. Rust callers with an exhaustive match on `Read` need to
+handle the new tap. REV 1 is the Korg35 6 dB/octave HP and 12 dB/octave
 Sallen–Key LP. Both pull current from the negative rail held by C25 through
 R110. REV 2 uses the LM13600 OTA KLM-307 path. Its LP and VCA are solved in one
 Newton block. The default REV 1 build also couples its LP to the KLM-307 VCA
@@ -168,7 +170,9 @@ At complete-voice scale, save the five `hi_bench` captures from
 compare the saved files byte for byte. That checks the cached converter
 path, both filter revisions, and the existing sync/FM, sweep, drive, and
 patch routing through the actual HI voice. Keep the raw captures outside
-the repository. These parity checks qualify extraction, with circuit
+the repository. On Legion, all five 24,000-sample captures matched byte
+for byte and had zero solver caps. The standalone renders also passed
+at all three rates. These parity checks qualify extraction, with circuit
 accuracy still covered by the separate ngspice suites.
 
 ## Questions for Nolan
