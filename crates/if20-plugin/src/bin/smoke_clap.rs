@@ -72,8 +72,8 @@ unsafe extern "C" fn slice_read(
 }
 
 #[repr(C)]
-struct EventList {
-    events: Vec<RawEvent>,
+struct EventList<'a> {
+    events: &'a [RawEvent],
 }
 
 enum RawEvent {
@@ -82,12 +82,12 @@ enum RawEvent {
 }
 
 unsafe extern "C" fn in_size(list: *const clap_input_events) -> u32 {
-    let ctx = &*((*list).ctx as *const EventList);
+    let ctx = &*((*list).ctx as *const EventList<'_>);
     ctx.events.len() as u32
 }
 
 unsafe extern "C" fn in_get(list: *const clap_input_events, idx: u32) -> *const clap_event_header {
-    let ctx = &*((*list).ctx as *const EventList);
+    let ctx = &*((*list).ctx as *const EventList<'_>);
     match &ctx.events[idx as usize] {
         RawEvent::Note(e) => &e.header,
         RawEvent::Param(e) => &e.header,
@@ -147,6 +147,97 @@ struct RenderedBlock {
     peak: f32,
     stereo_diff: f32,
     power: [f64; 2],
+}
+
+// The plug-in must be started and called from the host's audio thread.
+unsafe fn render_block(
+    plugin: &clap_plugin,
+    events: &[RawEvent],
+    steady_time: i64,
+) -> RenderedBlock {
+    let mut out_l = [f32::NAN; FRAMES];
+    let mut out_r = [f32::NAN; FRAMES];
+    let mut out_ptrs = [out_l.as_mut_ptr(), out_r.as_mut_ptr()];
+    let mut out_buf = clap_audio_buffer {
+        data32: out_ptrs.as_mut_ptr(),
+        data64: ptr::null_mut(),
+        channel_count: 2,
+        latency: 0,
+        constant_mask: 0,
+    };
+    // The instrument has no main input and advertises a stereo ESP sidechain.
+    let [mut esp_l, mut esp_r] = [[0.0_f32; FRAMES]; 2];
+    let mut esp_ptrs = [esp_l.as_mut_ptr(), esp_r.as_mut_ptr()];
+    let esp_in = clap_audio_buffer {
+        data32: esp_ptrs.as_mut_ptr(),
+        data64: ptr::null_mut(),
+        channel_count: 2,
+        latency: 0,
+        constant_mask: 0,
+    };
+    let out_events = clap_output_events {
+        ctx: ptr::null_mut(),
+        try_push: Some(out_try_push),
+    };
+    let mut list = EventList { events };
+    let in_events = clap_input_events {
+        ctx: (&mut list as *mut EventList<'_>).cast(),
+        size: Some(in_size),
+        get: Some(in_get),
+    };
+    let proc = clap_process {
+        steady_time,
+        frames_count: FRAMES as u32,
+        transport: ptr::null(),
+        audio_inputs: &esp_in,
+        audio_outputs: &mut out_buf,
+        audio_inputs_count: 1,
+        audio_outputs_count: 1,
+        in_events: &in_events,
+        out_events: &out_events,
+    };
+    let start = Instant::now();
+    let status = (plugin.process.unwrap())(plugin, &proc);
+    let elapsed = start.elapsed();
+    assert_ne!(
+        status, CLAP_PROCESS_ERROR,
+        "process failed at sample {steady_time}"
+    );
+    let mut power = [0.0; 2];
+    let mut peak = 0.0f32;
+    let mut stereo_diff = 0.0f32;
+    for (i, (&l, &r)) in out_l.iter().zip(&out_r).enumerate() {
+        assert!(
+            l.is_finite() && r.is_finite(),
+            "non-finite audio at sample {}",
+            steady_time + i as i64
+        );
+        peak = peak.max(l.abs()).max(r.abs());
+        stereo_diff = stereo_diff.max((l - r).abs());
+        power[0] += f64::from(l).powi(2);
+        power[1] += f64::from(r).powi(2);
+    }
+    RenderedBlock {
+        elapsed,
+        peak,
+        stereo_diff,
+        power,
+    }
+}
+
+fn headless_host(name: &'static CStr) -> clap_host {
+    clap_host {
+        clap_version: CLAP_VERSION,
+        host_data: ptr::null_mut(),
+        name: name.as_ptr(),
+        vendor: ptr::null(),
+        url: ptr::null(),
+        version: c"1.0".as_ptr(),
+        get_extension: Some(host_get_ext),
+        request_restart: Some(host_noop),
+        request_process: Some(host_noop),
+        request_callback: Some(host_noop),
+    }
 }
 
 #[cfg(unix)]
@@ -218,19 +309,7 @@ fn main() {
         assert_eq!(id, "com.idlefoundry.if-20");
         assert_eq!(name, "IF-20");
 
-        let host_name = CString::new("smoke-host").unwrap();
-        let host = clap_host {
-            clap_version: CLAP_VERSION,
-            host_data: ptr::null_mut(),
-            name: host_name.as_ptr(),
-            vendor: host_name.as_ptr(),
-            url: host_name.as_ptr(),
-            version: host_name.as_ptr(),
-            get_extension: Some(host_get_ext),
-            request_restart: Some(host_noop),
-            request_process: Some(host_noop),
-            request_callback: Some(host_noop),
-        };
+        let host = headless_host(c"smoke-host");
 
         let t0 = Instant::now();
         let plugin_ptr: *const clap_plugin =
@@ -343,60 +422,8 @@ fn main() {
             "start_processing failed"
         );
 
-        let mut out_l = vec![0.0f32; FRAMES];
-        let mut out_r = vec![0.0f32; FRAMES];
-        let mut out_ptrs = [out_l.as_mut_ptr(), out_r.as_mut_ptr()];
-        let mut out_buf = clap_audio_buffer {
-            data32: out_ptrs.as_mut_ptr(),
-            data64: ptr::null_mut(),
-            channel_count: 2,
-            latency: 0,
-            constant_mask: 0,
-        };
-        let out_events = clap_output_events {
-            ctx: ptr::null_mut(),
-            try_push: Some(out_try_push),
-        };
-
-        let mut render_block = |events: Vec<RawEvent>, steady_time: i64| {
-            let mut list = EventList { events };
-            let in_events = clap_input_events {
-                ctx: (&mut list as *mut EventList).cast(),
-                size: Some(in_size),
-                get: Some(in_get),
-            };
-            let proc = clap_process {
-                steady_time,
-                frames_count: FRAMES as u32,
-                transport: ptr::null(),
-                audio_inputs: ptr::null(),
-                audio_outputs: &mut out_buf,
-                audio_inputs_count: 0,
-                audio_outputs_count: 1,
-                in_events: &in_events,
-                out_events: &out_events,
-            };
-            let start = Instant::now();
-            let status = (plugin.process.unwrap())(plugin_ptr, &proc);
-            let elapsed = start.elapsed();
-            assert_ne!(status, CLAP_PROCESS_ERROR, "process failed");
-            let mut power = [0.0; 2];
-            let mut peak = 0.0f32;
-            let mut max_lr_diff = 0.0f32;
-            for (&l, &r) in out_l.iter().zip(out_r.iter()) {
-                assert!(l.is_finite() && r.is_finite(), "non-finite audio sample!");
-                peak = peak.max(l.abs()).max(r.abs());
-                max_lr_diff = max_lr_diff.max((l - r).abs());
-                power[0] += f64::from(l).powi(2);
-                power[1] += f64::from(r).powi(2);
-            }
-            RenderedBlock {
-                elapsed,
-                peak,
-                stereo_diff: max_lr_diff,
-                power,
-            }
-        };
+        let render_block =
+            |events: Vec<RawEvent>, steady_time: i64| render_block(plugin, &events, steady_time);
 
         // Press C4 (MIDI 60) and pump blocks until the note has reached audible level.
         let mut sample_pos = 0i64;
@@ -724,5 +751,152 @@ fn main() {
         (entry.deinit.unwrap())();
         close_lib(lib);
         println!("SMOKE TEST PASSED CLEANLY!");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct ProcessingPlugin<'a> {
+        plugin: &'a clap_plugin,
+    }
+
+    impl Drop for ProcessingPlugin<'_> {
+        fn drop(&mut self) {
+            // This guard is created only after activation and start_processing succeed.
+            unsafe {
+                (self.plugin.stop_processing.unwrap())(self.plugin);
+                (self.plugin.deactivate.unwrap())(self.plugin);
+                (self.plugin.destroy.unwrap())(self.plugin);
+                (if20_plugin::clap_entry.deinit.unwrap())();
+            }
+        }
+    }
+
+    unsafe fn find_param(plugin: &clap_plugin, params: &clap_plugin_params, name: &CStr) -> u32 {
+        for index in 0..(params.count.unwrap())(plugin) {
+            let mut info = std::mem::zeroed::<clap_param_info>();
+            assert!((params.get_info.unwrap())(plugin, index, &mut info));
+            if CStr::from_ptr(info.name.as_ptr()) == name {
+                return info.id;
+            }
+        }
+        panic!("missing parameter {name:?}");
+    }
+
+    #[test]
+    fn held_note_responds_to_level_and_placement_automation_then_releases() {
+        unsafe {
+            // Use the linked export so cargo test can exercise the CLAP process callback
+            // without a separately packaged plug-in binary or an audio device.
+            let entry = &if20_plugin::clap_entry;
+            assert!((entry.init.unwrap())(c"if20-process-test".as_ptr()));
+            let factory = (entry.get_factory.unwrap())(CLAP_PLUGIN_FACTORY_ID.as_ptr())
+                .cast::<clap_plugin_factory>()
+                .as_ref()
+                .expect("missing CLAP factory");
+            let descriptor = (factory.get_plugin_descriptor.unwrap())(factory, 0)
+                .as_ref()
+                .expect("missing plug-in descriptor");
+            let host = headless_host(c"if20-process-test");
+            let plugin = (factory.create_plugin.unwrap())(factory, &host, descriptor.id)
+                .as_ref()
+                .expect("could not create plug-in");
+            assert!((plugin.init.unwrap())(plugin), "plug-in init failed");
+            let params = (plugin.get_extension.unwrap())(plugin, CLAP_EXT_PARAMS.as_ptr())
+                .cast::<clap_plugin_params>()
+                .as_ref()
+                .expect("missing CLAP params");
+            let level = find_param(plugin, params, c"Level");
+            let placement = find_param(plugin, params, c"Placement");
+
+            assert!((plugin.activate.unwrap())(
+                plugin,
+                SAMPLE_RATE,
+                FRAMES as u32,
+                FRAMES as u32
+            ));
+            assert!((plugin.start_processing.unwrap())(plugin));
+            let _processing = ProcessingPlugin { plugin };
+
+            let mut sample_pos = 0;
+            let mut render = |events: &[RawEvent]| {
+                let block = render_block(plugin, events, sample_pos);
+                sample_pos += FRAMES as i64;
+                block
+            };
+            let read_param = |id| {
+                let mut value = f64::NAN;
+                assert!((params.get_value.unwrap())(plugin, id, &mut value));
+                value
+            };
+
+            render(&[note_ev(CLAP_EVENT_NOTE_ON, 60, 0.8)]);
+            // Let the default patch reach sustain before comparing signal levels.
+            for _ in 0..128 {
+                render(&[]);
+            }
+            let baseline = render(&[]);
+            assert!(baseline.peak > 0.02, "held note is too quiet for the test");
+            assert!(baseline.peak < 0.95, "baseline is too close to clipping");
+            assert_eq!(read_param(placement), 0.0, "expected Even placement");
+            assert!(
+                baseline.power[0] > 4.0 * baseline.power[1],
+                "Even placement should pan the first polyphonic voice left"
+            );
+
+            let assert_held = |block: &RenderedBlock| {
+                assert!(
+                    block.peak > 0.001,
+                    "audio dropped out while the note was held"
+                );
+            };
+
+            // CLAP expresses continuous values as normalized floats. Level spans -30 to +12 dB.
+            let level_minus_12_db = 18.0 / 42.0;
+            assert_held(&render(&[param_ev(level, level_minus_12_db)]));
+            assert!((read_param(level) - level_minus_12_db).abs() < 1e-6);
+            // Eight blocks give the 8 ms level smoother time to settle.
+            for _ in 0..8 {
+                assert_held(&render(&[]));
+            }
+            let quieter = render(&[]);
+            assert_held(&quieter);
+            let gain = (quieter.power[0] / baseline.power[0]).sqrt();
+            assert!(
+                (0.18..0.34).contains(&gain),
+                "expected roughly a -12 dB change on the held note, got a gain of {gain:.3}"
+            );
+
+            // Placement is stepped. Center moves the first voice to equal stereo gains.
+            assert_held(&render(&[param_ev(placement, 1.0)]));
+            assert_eq!(read_param(placement), 1.0, "expected Center placement");
+            for _ in 0..12 {
+                assert_held(&render(&[]));
+            }
+            let centered = render(&[]);
+            assert_held(&centered);
+            let stereo_ratio = centered.power[0] / centered.power[1];
+            assert!(
+                (0.95..1.05).contains(&stereo_ratio),
+                "Center should balance the held note, got L/R power ratio {stereo_ratio:.3}"
+            );
+
+            render(&[note_ev(CLAP_EVENT_NOTE_OFF, 60, 0.0)]);
+            // Check the last 20 blocks of the default release's 3.2-second tail.
+            let mut tail_peak = 0.0_f32;
+            for block in 0..600 {
+                let peak = render(&[]).peak;
+                if block >= 580 {
+                    tail_peak = tail_peak.max(peak);
+                }
+            }
+            assert!(
+                tail_peak < centered.peak * 0.05,
+                "note stayed audible after release: peak {tail_peak:.5} vs {:.5} held",
+                centered.peak
+            );
+        }
     }
 }
