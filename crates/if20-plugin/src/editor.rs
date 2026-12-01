@@ -313,12 +313,32 @@ struct Ms20Window {
 
 impl Drop for Ms20Window {
     fn drop(&mut self) {
+        self.cancel_held_controls();
         // Closing the editor never leaves MIDI Learn silently armed.
         self.params.midi_map.map.cancel_arm();
     }
 }
 
 impl Ms20Window {
+    fn release_trig(&mut self) {
+        if self.trig_held {
+            self.trig_held = false;
+            self.ui.trig_button.store(false, Ordering::Relaxed);
+        }
+    }
+
+    fn cancel_held_controls(&mut self) {
+        self.release_trig();
+        if let Some(drag) = self.drag_knob.take() {
+            let setter = ParamSetter::new(self.context.as_ref());
+            self.params.end_gesture(&setter, &drag.id);
+            self.last_click = None;
+        }
+        if let Some(action) = on_arp_pointer_up(&mut self.panel.arp_ui) {
+            self.apply_arp_action(action);
+        }
+    }
+
     fn new(
         window: &mut Window<'_>,
         context: Arc<dyn GuiContext>,
@@ -886,6 +906,10 @@ impl WindowHandler for Ms20Window {
 
     fn on_event(&mut self, window: &mut Window<'_>, event: Event) -> EventStatus {
         match event {
+            Event::Window(WindowEvent::Unfocused | WindowEvent::WillClose) => {
+                self.cancel_held_controls();
+                EventStatus::Ignored
+            }
             Event::Window(WindowEvent::Resized(info)) => {
                 self.logical_size = (info.logical_size().width, info.logical_size().height);
                 self.scale = info.scale();
@@ -1621,6 +1645,7 @@ impl WindowHandler for Ms20Window {
                 button: MouseButton::Left,
                 ..
             }) => {
+                self.release_trig();
                 if self.drag_resize.take().is_some() {
                     window.set_mouse_cursor(MouseCursor::Default);
                 }
@@ -1659,10 +1684,6 @@ impl WindowHandler for Ms20Window {
                         }
                     }
                     self.params.end_gesture(&setter, &drag.id);
-                }
-                if self.trig_held {
-                    self.trig_held = false;
-                    self.ui.trig_button.store(false, Ordering::Relaxed);
                 }
                 if let Some((from, _)) = self.panel.pending_jack {
                     let pt = self.to_face_px(self.cursor.0, self.cursor.1);
