@@ -289,7 +289,8 @@ struct VoiceSlot {
 
 impl VoiceSlot {
     fn new(voice: Voice, idx: usize) -> Self {
-        let seed = 0x1F20_2026_0000_0001_u64.wrapping_add((idx as u64 + 1) * 0x9E37_79B9_7F4A_7C15);
+        let seed = 0x1F20_2026_0000_0001_u64
+            .wrapping_add((idx as u64 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15));
         Self {
             voice,
             character: Character::new(seed),
