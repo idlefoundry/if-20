@@ -100,7 +100,7 @@ pub struct Cable {
     pub color_idx: usize,
 }
 
-use crate::arp::{draw_arp_panel, ArpModel, ArpPanelAssets, ArpParamsValues, ArpUiState};
+use crate::arp::{draw_arp_panel, ArpHover, ArpModel, ArpPanelAssets, ArpParamsValues, ArpUiState};
 use crate::lfo::{
     draw_knob_mod_rings, draw_lfo_depth_popup, draw_lfo_drag_cord, draw_lfo_jack_cables,
     draw_lfo_panel, draw_lfo_target_highlights, knob_anchors_from_manifests, KnobAnchor, LfoHit,
@@ -240,6 +240,9 @@ pub struct PanelRenderer {
     prev_scope_sig: u64,
     prev_lfo_sig: u64,
     prev_arp_sig: u64,
+    prev_arp_keys: arp_contour::KeySet,
+    prev_arp_hover: Option<ArpHover>,
+    prev_arp_point: Option<i64>,
     prev_lfo_drag: Option<(usize, [i32; 2])>,
     prev_lfo_popup: Option<LfoModTarget>,
     prev_lfo_popup_hover: Option<PopupHit>,
@@ -825,6 +828,9 @@ impl PanelRenderer {
             prev_scope_sig: 0,
             prev_lfo_sig: 0,
             prev_arp_sig: 0,
+            prev_arp_keys: arp_contour::KeySet::default(),
+            prev_arp_hover: None,
+            prev_arp_point: None,
             prev_lfo_drag: None,
             prev_lfo_popup: None,
             prev_lfo_popup_hover: None,
@@ -1416,10 +1422,9 @@ impl PanelRenderer {
         let aseq = drawer_in.arp_sequence;
         mix_u32(&mut arp_sig, (aseq.running as u32) | (aseq.total << 1));
         mix_u32(&mut arp_sig, aseq.step.unwrap_or(u32::MAX));
-        mix_u32(&mut arp_sig, (aseq.keys.0[0] ^ aseq.keys.0[1]) as u32);
         mix_u32(&mut arp_sig, (self.arp_ui.draw as u32) | ((self.arp_ui.layer as u32) << 1));
         mix_u32(&mut arp_sig, self.arp_ui.hovered_step.unwrap_or(999) as u32);
-        mix_u32(&mut arp_sig, self.arp_ui.point.unwrap_or(-1) as u32);
+        let arp_hover = self.arp_ui.visual_hover();
 
         let cur_lfo_drag = self
             .lfo_drag
@@ -1565,7 +1570,11 @@ impl PanelRenderer {
                     }
                 }
                 ActiveDrawer::Arp => {
-                    if arp_sig != self.prev_arp_sig {
+                    if arp_sig != self.prev_arp_sig
+                        || aseq.keys != self.prev_arp_keys
+                        || arp_hover != self.prev_arp_hover
+                        || self.arp_ui.point != self.prev_arp_point
+                    {
                         dirty.push([0, self.output_y, fw, fh]);
                     }
                 }
@@ -1633,6 +1642,9 @@ impl PanelRenderer {
         self.prev_scope_sig = scope_sig;
         self.prev_lfo_sig = lfo_sig;
         self.prev_arp_sig = arp_sig;
+        self.prev_arp_keys = aseq.keys;
+        self.prev_arp_hover = arp_hover;
+        self.prev_arp_point = self.arp_ui.point;
         self.prev_lfo_drag = cur_lfo_drag;
         self.prev_lfo_popup = self.lfo_popup;
         self.prev_lfo_popup_hover = self.lfo_popup_hover;
@@ -2971,6 +2983,95 @@ mod tests {
             LedLevels::default(),
             &fx.input(),
         )
+    }
+
+    #[test]
+    fn render_dirty_arp_off_keys_invalidate_preview() {
+        let params = Ms20Params::default();
+        let mut fx = DrawerFixture::new(&params);
+        fx.arp_params.on = false;
+        let mut input = fx.input();
+        let mut r = PanelRenderer::new();
+        r.active_drawer = ActiveDrawer::Arp;
+        let drawer = [0, r.output_y, r.frame.width(), r.active_h()];
+        let [x0, y0, x1, y1] = r.arp.manifest.display;
+        let display = to_face_rect([x0, y0 + r.arp_ui.origin[1], x1, y1 + r.arp_ui.origin[1]]);
+        let render = |r: &mut PanelRenderer, input: &DrawerRenderInput<'_>| {
+            r.render_dirty(
+                |id| params.normalized_by_id(id),
+                false,
+                LedLevels::default(),
+                input,
+            )
+        };
+
+        render(&mut r, &input);
+        let preview = region(&r, display);
+        input.arp_sequence.keys = arp_contour::KeySet([1 << 60, 0]);
+        input.arp_sequence.down = input.arp_sequence.keys;
+        assert_eq!(render(&mut r, &input), vec![drawer]);
+        assert_ne!(region(&r, display), preview);
+        assert!(render(&mut r, &input).is_empty());
+
+        input.arp_sequence = arp_contour::Sequence::default();
+        assert_eq!(render(&mut r, &input), vec![drawer]);
+        assert_eq!(region(&r, display), preview);
+
+        // MIDI 28 and 92 have the same bit index within their respective halves.
+        for keys in [[1 << 28, 0], [0, 1 << 28], [0, 1 << 63]] {
+            input.arp_sequence.keys = arp_contour::KeySet(keys);
+            input.arp_sequence.down = input.arp_sequence.keys;
+            assert_eq!(render(&mut r, &input), vec![drawer]);
+        }
+    }
+
+    #[test]
+    fn render_dirty_arp_tracks_visual_hover_and_drag() {
+        use crate::arp::{on_arp_pointer_down, on_arp_pointer_up, ArpButton, ArpHit, ArpWell, At};
+
+        let params = Ms20Params::default();
+        let fx = DrawerFixture::new(&params);
+        let mut r = PanelRenderer::new();
+        r.active_drawer = ActiveDrawer::Arp;
+        let drawer = [0, r.output_y, r.frame.width(), r.active_h()];
+        render(&mut r, &params, &fx);
+
+        let button = Some(ArpHit::Button(ArpButton::On));
+        r.arp_ui.hover = button;
+        assert_eq!(render(&mut r, &params, &fx), vec![drawer]);
+
+        let (gx, gy) = mid(r.arp.well_spec(ArpWell::Gate).unwrap().rect);
+        let y = gy + r.arp_ui.origin[1];
+        let model = ArpModel {
+            params: &fx.arp_params,
+            records: &fx.arp_records,
+            sequence: arp_contour::Sequence::default(),
+        };
+        r.arp_ui.hover = Some(ArpHit::Well {
+            well: ArpWell::Gate,
+            right: false,
+        });
+        assert_eq!(render(&mut r, &params, &fx), vec![drawer]);
+        r.arp_ui.hover = Some(ArpHit::Well {
+            well: ArpWell::Gate,
+            right: true,
+        });
+        assert!(render(&mut r, &params, &fx).is_empty());
+        assert!(
+            on_arp_pointer_down(&mut r.arp_ui, &r.arp, &model, gx, y, Default::default()).is_some()
+        );
+        assert!(r.arp_ui.dragging());
+        assert!(render(&mut r, &params, &fx).is_empty());
+
+        r.arp_ui.hover = button;
+        assert_eq!(render(&mut r, &params, &fx), vec![drawer]);
+        assert!(on_arp_pointer_up(&mut r.arp_ui).is_some());
+        assert_eq!(render(&mut r, &params, &fx), vec![drawer]);
+
+        r.arp_ui.hover = Some(ArpHit::Plot(At { x: 0.25, y: 0.5 }));
+        assert_eq!(render(&mut r, &params, &fx), vec![drawer]);
+        r.arp_ui.hover = Some(ArpHit::Plot(At { x: 0.5, y: 0.5 }));
+        assert!(render(&mut r, &params, &fx).is_empty());
     }
 
     fn mid(rect: [f32; 4]) -> (f32, f32) {
