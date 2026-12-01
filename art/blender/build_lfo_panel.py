@@ -760,21 +760,23 @@ def render_preview_composite():
     main_m = json.loads((OUT / "manifest.json").read_text())
     ks = main_m["sprites"]["knob_small"]
     kw, kh, (kax, kay), kcols = ks["cell_w"], ks["cell_h"], ks["anchor"], ks["cols"]
+    last_frame = ks["frames"] - 1
 
     comp = face.copy()
     sample = [
-        # at, phase, frames for wave/rate/phase/fade, lit buttons, modulates text, rate text
-        dict(at=0.0, ph=0.0, frames=(0, 30, 0, 24), lit={"free", "mono", "on"}, mod="LP CUT +40", rate="2.00 HZ"),
-        dict(at=1.0, ph=0.25, frames=(10, 26, 12, 40), lit={"retrig", "uni", "on", "sync"}, mod="PW -25", rate="1/8"),
-        dict(at=4.0, ph=0.0, frames=(38, 18, 0, 8), lit={"env", "rev"}, mod="NOT IN USE", rate="0.35 HZ"),
-        dict(at=3.6, ph=0.5, frames=(29, 36, 24, 24), lit={"free", "mono", "cont", "on"}, mod="VOLUME +12 +2", rate="6.40 HZ"),
+        # at, phase, positions in 48 steps for wave/rate/phase/fade, lit buttons, modulates text, rate text
+        dict(at=0.0, ph=0.0, knob_steps=(0, 30, 0, 24), lit={"free", "mono", "on"}, mod="LP CUT +40", rate="2.00 HZ"),
+        dict(at=1.0, ph=0.25, knob_steps=(10, 26, 12, 40), lit={"retrig", "uni", "on", "sync"}, mod="PW -25", rate="1/8"),
+        dict(at=4.0, ph=0.0, knob_steps=(38, 18, 0, 8), lit={"env", "rev"}, mod="NOT IN USE", rate="0.35 HZ"),
+        dict(at=3.6, ph=0.5, knob_steps=(29, 36, 24, 24), lit={"free", "mono", "cont", "on"}, mod="VOLUME +12 +2", rate="6.40 HZ"),
     ]
     f_btn = load_font(20)
     f_led = load_font(36)
     draw = ImageDraw.Draw(comp)
     for lfo, smp in zip(LAYOUT["lfos"], sample):
         col = tuple(LAYOUT["colors"][lfo["index"]])
-        for k, fi in zip(lfo["knobs"], smp["frames"]):
+        for k, step in zip(lfo["knobs"], smp["knob_steps"]):
+            fi = (step * last_frame + 24) // 48
             c, r = fi % kcols, fi // kcols
             kf = knob_atlas.crop((c * kw, r * kh, (c + 1) * kw, (r + 1) * kh))
             comp.alpha_composite(kf, (int(round(k["pos"][0])) - kax, int(round(k["pos"][1])) - kay))
