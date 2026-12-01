@@ -44,6 +44,7 @@ use crate::lo::{
     filter::{LoFilter, Revision},
     osc::Oscillators,
 };
+use crate::standalone::FilterPath;
 use ms20_circuit::{
     Panel,
     circuit::Filters,
@@ -1590,26 +1591,26 @@ impl Voice {
             if self.use_rev2 {
                 if let Some(f2) = self.filters_rev2.as_mut() {
                     f2.set_controls_split(hp_eg, lp_eg, to_vcf, vca)?;
-                    f2.process(mixed)
+                    f2.tick(mixed)
                 } else {
                     self.filters.set_controls_split(hp_eg, lp_eg, to_vcf, vca)?;
-                    self.filters.process(mixed)
+                    self.filters.tick(mixed)
                 }
             } else {
                 self.filters.set_controls_split(hp_eg, lp_eg, to_vcf, vca)?;
-                self.filters.process(mixed)
+                self.filters.tick(mixed)
             }
         } else if self.use_rev2 {
             if let Some(f2) = self.filters_rev2.as_mut() {
                 f2.set_controls(controls)?;
-                f2.process(mixed)
+                f2.tick(mixed)
             } else {
                 self.filters.set_controls(controls)?;
-                self.filters.process(mixed)
+                self.filters.tick(mixed)
             }
         } else {
             self.filters.set_controls(controls)?;
-            self.filters.process(mixed)
+            self.filters.tick(mixed)
         };
         Ok(y)
     }

@@ -16,11 +16,11 @@ use super::{
     keyboard::Keys,
     shapers::{Outputs, Shapers},
     total::Bus,
-    vco_core::{Core, CoreMap},
+    vco_core::Core,
     vco_expo::Table,
-    vco_prep::Boundary,
 };
 use crate::calibration::Calibration;
+use crate::standalone::{VcoKind, step_vco};
 use ms20_circuit::{
     Panel, circuit, devices as md,
     part::{Kind, POT_MIN, Section},
@@ -217,9 +217,7 @@ impl PitchPath {
             t1.shift(Section::Vco1, panel, cal)?,
             t2.shift(Section::Vco2, panel, cal)?,
         ];
-        let m1 = CoreMap::shared_at(Section::Vco1, cal, Boundary::Core)?;
-        let m2 = CoreMap::shared_at(Section::Vco2, cal, Boundary::Loaded)?;
-        let cores = [Core::new(m1, rate)?, Core::new(m2, rate)?];
+        let cores = [VcoKind::One.core(cal, rate)?, VcoKind::Two.core(cal, rate)?];
         let glide = libm::exp(-1.0 / (rate * porta.tau(panel.portamento)?));
         let v = keys.buffered[24];
         let bus = Bus::new(panel, cal)?;
@@ -282,9 +280,7 @@ impl PitchPath {
             t1.shift(Section::Vco1, panel, cal)?,
             t2.pitch0() - vco2_pitch.eval(panel.interval)?,
         ];
-        let m1 = CoreMap::shared_at(Section::Vco1, cal, Boundary::Core)?;
-        let m2 = CoreMap::shared_at(Section::Vco2, cal, Boundary::Loaded)?;
-        let cores = [Core::new(m1, rate)?, Core::new(m2, rate)?];
+        let cores = [VcoKind::One.core(cal, rate)?, VcoKind::Two.core(cal, rate)?];
         let glide = libm::exp(-1.0 / (rate * porta.tau(panel.portamento)?));
         let v = keys.buffered[24];
         let bus = Bus::with_sources(panel, cal, mg_source_r, eg1_source_r)?;
@@ -402,24 +398,10 @@ impl PitchPath {
         rate: f64,
     ) -> Result<Self, String> {
         self.advance_mod(0.0, 0.0);
-        let mut out = Vec::with_capacity(2);
-        for (k, section) in [Section::Vco1, Section::Vco2].into_iter().enumerate() {
-            let map = self.cores[k].map();
-            let mut sh = Shapers::new(section, panel, cal, rate)?;
-            sh.prepare_glitch(panel, cal, map)?;
-            let e = map.at(self.currents[k]);
-            sh.start_between(
-                e.threshold,
-                map.end + self.currents[k] / e.capacitance * e.event,
-            );
-            out.push(sh);
-        }
-        let mut shapers: [Shapers; 2] = out.try_into().map_err(|_| "two shapers")?;
-        shapers[1].set_vco2_square(matches!(
-            panel.waveform_two,
-            ms20_circuit::panel::WaveformTwo::Square | ms20_circuit::panel::WaveformTwo::Ring
-        ));
-        self.shapers = Some(Box::new(shapers));
+        self.shapers = Some(Box::new([
+            VcoKind::One.shapers(panel, cal, rate, &self.cores[0], self.currents[0])?,
+            VcoKind::Two.shapers(panel, cal, rate, &self.cores[1], self.currents[1])?,
+        ]));
         Ok(self)
     }
 
@@ -541,38 +523,35 @@ impl PitchPath {
     /// ([`PitchPath::tick_currents_mod`]); with it, the same as [`PitchPath::tick_outputs_mod`].
     #[inline]
     pub fn tick_outputs_now(&mut self) -> ([Outputs; 2], f64) {
-        let mut out = [Outputs::default(); 2];
-
         // VCO 1 always runs freely.
-        self.cores[0].tick_with_ln(self.currents[0], self.ln_currents[0]);
-        if let Some(sh) = self.shapers.as_mut() {
-            out[0] = sh[0].tick(&self.cores[0]);
-        }
+        let one = step_vco(
+            &mut self.cores[0],
+            self.shapers.as_mut().map(|sh| &mut sh[0]),
+            self.currents[0],
+            Some(self.ln_currents[0]),
+            None,
+        );
 
         // VCO 2: optional K-2 MK II VCO 1 -> 2 FM and/or band-limited hard sync.
         let (i2, ln_i2) = if self.fm {
             // Exponential FM from VCO 1 saw/triangle (~±1.5 octaves at full VCO 1 swing).
             let mod_oct = (self.last_vco1_fm * 0.35).clamp(-3.0, 3.0);
-            let i = (self.currents[1] * mod_oct.exp2()).clamp(
-                super::vco_core::I_MIN,
-                super::vco_core::I_MAX,
-            );
+            let i = (self.currents[1] * mod_oct.exp2())
+                .clamp(super::vco_core::I_MIN, super::vco_core::I_MAX);
             (i, self.ln_currents[1] + mod_oct * std::f64::consts::LN_2)
         } else {
             (self.currents[1], self.ln_currents[1])
         };
-        if self.sync {
-            let seg0 = *self.cores[0].segment();
-            let fracs = &seg0.resets[..seg0.count];
-            self.cores[1].tick_synced(i2, fracs);
-        } else {
-            self.cores[1].tick_with_ln(i2, ln_i2);
-        }
-        if let Some(sh) = self.shapers.as_mut() {
-            out[1] = sh[1].tick(&self.cores[1]);
-        }
-        self.last_vco1_fm = out[0].saw;
-        (out, self.last_to_vcf)
+        let sync = self.sync.then(|| *self.cores[0].segment());
+        let two = step_vco(
+            &mut self.cores[1],
+            self.shapers.as_mut().map(|sh| &mut sh[1]),
+            i2,
+            Some(ln_i2),
+            sync.as_ref().map(|seg| &seg.resets[..seg.count]),
+        );
+        self.last_vco1_fm = one.saw;
+        ([one, two], self.last_to_vcf)
     }
 
     /// LO's pitch step: IC5's portamento, the modulation bus and both converters' currents
