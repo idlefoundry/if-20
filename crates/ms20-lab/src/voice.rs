@@ -538,15 +538,7 @@ pub fn run_cached(ng: &Ngspice, setup: &Setup, duration: f64, root: &Path) -> Re
     .map(|b| format!("{b:02x}"))
     .collect::<String>();
     let work = root.join(key);
-    std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
-    let cache_lock = std::fs::OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .read(true)
-        .write(true)
-        .open(work.join("cache.lock"))
-        .map_err(|e| e.to_string())?;
-    cache_lock.lock().map_err(|e| e.to_string())?;
+    let _cache_lock = power::lock_cache_entry(&work)?;
     let plot = if work.join("complete").is_file() {
         validate_log(
             &std::fs::read_to_string(work.join("ngspice.log")).map_err(|e| e.to_string())?,
