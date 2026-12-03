@@ -96,9 +96,8 @@ fn voice_homotopy_gate_rejects_missing_fallback_completion() {
     );
 }
 
-// Runs ngspice through the Unix child CPU-limit wrapper.
-#[cfg(unix)]
 #[test]
+#[cfg_attr(not(unix), ignore = "Requires the Unix ngspice child CPU limit")]
 fn typed_voice_joins_and_runs_five_ms_after_previous_note_release() {
     let Some(ng) =
         plugin_kit_spice::for_test("typed whole voice, five milliseconds after D28 release")
