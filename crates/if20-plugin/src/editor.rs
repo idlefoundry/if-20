@@ -688,6 +688,13 @@ impl Ms20Window {
         [fx, fy]
     }
 
+    /// Advances to the next theme in `THEME_IDS`.
+    fn cycle_theme(&mut self, window: &mut Window<'_>) {
+        let cur = self.params.editor_theme.read().map(|s| s.clone()).unwrap_or_default();
+        let next = crate::panel_pack::next_theme_id(crate::panel_pack::canonical_theme_id(&cur));
+        self.switch_theme(window, next);
+    }
+
     /// Live theme switch: build the new pack's renderer (GUI thread), carry the editor state
     /// over, persist the id, and resize to the pack's aspect. A broken pack keeps the current one.
     fn switch_theme(&mut self, window: &mut Window<'_>, id: &str) {
@@ -1037,9 +1044,7 @@ impl WindowHandler for Ms20Window {
                             return EventStatus::Captured;
                         }
                         if s.as_str() == "t" || s.as_str() == "T" {
-                            let cur = self.params.editor_theme.read().map(|s| s.clone()).unwrap_or_default();
-                            let next = crate::panel_pack::next_theme_id(crate::panel_pack::canonical_theme_id(&cur));
-                            self.switch_theme(window, next);
+                            self.cycle_theme(window);
                             return EventStatus::Captured;
                         }
                         if s.as_str() == "]" {
@@ -1586,6 +1591,11 @@ impl WindowHandler for Ms20Window {
                 modifiers,
             }) => {
                 let pt = self.to_face_px(self.cursor.0, self.cursor.1);
+                // Right-click on the preset display cycles the editor theme (also the T key).
+                if matches!(self.panel.hit_test(pt[0], pt[1]), Some(HitTarget::PresetToggle)) {
+                    self.cycle_theme(window);
+                    return EventStatus::Captured;
+                }
                 if self.panel.active_drawer == ActiveDrawer::Arp && pt[1] >= self.panel.output_y as f32 {
                     let arp_params = self.params.arp_values();
                     let seq = self.ui.arp_watch.read();

@@ -139,13 +139,19 @@ impl Default for PackStyle {
 impl PackStyle {
     /// Knob body radius in face pixels for `sprite`.
     pub fn knob_body_r(&self, sprite: &str, sk: f32) -> f32 {
-        let r = *self.knob_body_r.get(sprite).unwrap_or(&self.knob_body_r_default);
+        let r = *self
+            .knob_body_r
+            .get(sprite)
+            .unwrap_or(&self.knob_body_r_default);
         self.scale(r, sk)
     }
 
     /// MIDI Learn ring radius (body + pad) in face pixels for `sprite`.
     pub fn midi_ring_r(&self, sprite: &str, sk: f32) -> f32 {
-        let r = *self.midi_body_r.get(sprite).unwrap_or(&self.midi_body_r_default);
+        let r = *self
+            .midi_body_r
+            .get(sprite)
+            .unwrap_or(&self.midi_body_r_default);
         self.scale(r, sk) + self.scale(self.midi_ring_pad, sk)
     }
 
@@ -222,7 +228,11 @@ const FACES: [&str; 5] = [
 /// `~/Library/Application Support/Idle Foundry/IF-20/Themes` (macOS),
 /// `$XDG_DATA_HOME|~/.local/share/idle-foundry/if-20/themes` (Linux).
 pub fn theme_root() -> Option<PathBuf> {
-    let env = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
+    let env = |k: &str| {
+        std::env::var_os(k)
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+    };
     if let Some(d) = env("IF20_THEME_DIR") {
         return Some(d);
     }
@@ -266,7 +276,11 @@ pub fn aspect_for_theme(id: &str) -> Result<(f64, f64), PackError> {
 
 /// Canonical theme id for a stored string: unknown ids map to the default.
 pub fn canonical_theme_id(id: &str) -> &'static str {
-    THEME_IDS.iter().copied().find(|t| *t == id).unwrap_or(DEFAULT_THEME_ID)
+    THEME_IDS
+        .iter()
+        .copied()
+        .find(|t| *t == id)
+        .unwrap_or(DEFAULT_THEME_ID)
 }
 
 /// Next theme id in cycle order.
@@ -399,13 +413,20 @@ impl PanelPack {
         let img = self.png(file)?;
         let cols = cols.max(1);
         let rows = frames.div_ceil(cols);
-        if cell_w == 0 || cell_h == 0 || frames == 0 || img.width() < cell_w * cols || img.height() < cell_h * rows {
+        if cell_w == 0
+            || cell_h == 0
+            || frames == 0
+            || img.width() < cell_w * cols
+            || img.height() < cell_h * rows
+        {
             return Err(PackError::BadSprite(format!(
                 "{file}: {}x{} too small for {frames} cells of {cell_w}x{cell_h} in {cols} columns",
                 img.width(),
                 img.height()
             )));
         }
-        Ok(crate::panel::slice_atlas(&img, cell_w, cell_h, cols, frames))
+        Ok(crate::panel::slice_atlas(
+            &img, cell_w, cell_h, cols, frames,
+        ))
     }
 }
