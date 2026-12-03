@@ -278,6 +278,8 @@ fn calibration_requires_the_tool_even_with_a_populated_cache() {
     );
 }
 
+// Runs ngspice through the Unix child CPU-limit wrapper.
+#[cfg(unix)]
 #[test]
 #[ignore = "Slow: re-run service manual 7-2 and 7-3 on the proved control and oscillator groups, then check derived and stored pitch targets; report the scale findings. 7-4 awaits the filter group."]
 fn factory_adjustments_are_rederived_and_match_stored_trims() {
