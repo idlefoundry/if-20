@@ -58,6 +58,19 @@ if (-not $NoInstall) {
     $Vst3Dest = Join-Path $Vst3Install "IF-20.vst3"
     if (Test-Path $Vst3Dest) { Remove-Item -Recurse -Force $Vst3Dest }
     Copy-Item -Recurse -Force (Join-Path $BundlesDir "IF-20.vst3") $Vst3Dest
+
+    # Stage 2 editor theme packs (loaded at runtime; the default look stays embedded).
+    $ThemeSrc = Join-Path $CrateRoot "vst-pack-themes"
+    $ThemeDst = Join-Path $env:APPDATA "Idle Foundry\IF-20\Themes"
+    if (Test-Path $ThemeSrc) {
+        New-Item -ItemType Directory -Force -Path $ThemeDst | Out-Null
+        Get-ChildItem -Directory $ThemeSrc | ForEach-Object {
+            $Dst = Join-Path $ThemeDst $_.Name
+            if (Test-Path $Dst) { Remove-Item -Recurse -Force $Dst }
+            Copy-Item -Recurse -Force $_.FullName $Dst
+            Write-Host "Installed theme pack $($_.Name) -> $Dst"
+        }
+    }
     Write-Host "Installed IF-20.clap -> $ClapInstall"
     Write-Host "Installed IF-20.vst3 -> $Vst3Dest"
 }
