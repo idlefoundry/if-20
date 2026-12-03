@@ -51,17 +51,26 @@ unsafe extern "C" fn note_event(
 
 #[test]
 fn clap_activates_and_processes_at_unusual_sample_rates() {
-    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    clap_activates_and_processes(&[8_000.0, 11_025.0, 22_050.0, 192_000.0, 384_000.0]);
+}
+
+/// Native macOS AU hosts can activate on a 512 KiB thread. Shipped bundles are optimized, and
+/// unoptimized frames exceed that budget, so this regression runs under `cargo test --release`.
+#[test]
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+#[cfg_attr(
+    debug_assertions,
+    ignore = "unoptimized frames exceed a 512 KiB stack; run with --release"
+)]
+fn clap_activates_cold_on_a_512_kib_host_stack() {
     std::thread::Builder::new()
         .name("if20-host-activation".into())
         .stack_size(512 * 1024)
-        // The non-standard rate stays cold even if the VST3 test has used 96 kHz.
+        // The non-standard rate stays cold even if another test has used 96 kHz.
         .spawn(|| clap_activates_and_processes(&[44_100.0, 48_000.0, 96_000.0, 96_001.0]))
         .expect("start host activation thread")
         .join()
         .expect("activate and process on the host thread's stack");
-
-    clap_activates_and_processes(&[8_000.0, 11_025.0, 22_050.0, 192_000.0, 384_000.0]);
 }
 
 fn clap_activates_and_processes(rates: &[f64]) {
