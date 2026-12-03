@@ -51,6 +51,20 @@ unsafe extern "C" fn note_event(
 
 #[test]
 fn clap_activates_and_processes_at_unusual_sample_rates() {
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    std::thread::Builder::new()
+        .name("if20-host-activation".into())
+        .stack_size(512 * 1024)
+        // The non-standard rate stays cold even if the VST3 test has used 96 kHz.
+        .spawn(|| clap_activates_and_processes(&[44_100.0, 48_000.0, 96_000.0, 96_001.0]))
+        .expect("start host activation thread")
+        .join()
+        .expect("activate and process on the host thread's stack");
+
+    clap_activates_and_processes(&[8_000.0, 11_025.0, 22_050.0, 192_000.0, 384_000.0]);
+}
+
+fn clap_activates_and_processes(rates: &[f64]) {
     let host = clap_host {
         clap_version: CLAP_VERSION,
         host_data: null_mut(),
@@ -76,7 +90,7 @@ fn clap_activates_and_processes_at_unusual_sample_rates() {
         assert!(!instance.is_null());
         let plugin = &*instance;
         assert!(plugin.init.unwrap()(instance));
-        for rate in [8_000.0, 11_025.0, 22_050.0, 192_000.0, 384_000.0] {
+        for &rate in rates {
             if !plugin.activate.unwrap()(instance, rate, 1, FRAMES as u32) {
                 failed_rates.push(rate);
                 continue;

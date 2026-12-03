@@ -562,15 +562,26 @@ impl Voice {
         if let Some(t) = cache_get(&POLY, &key) {
             return Ok(t);
         }
-        let v = Self::build(
-            &poly_template_panel(),
-            cal,
-            rate,
-            noise::Source::White,
-            rev1::Rate::Hi,
-            true,
-        )?;
-        let t = Arc::new(v);
+        // Hosts can activate on threads with 512 KiB stacks. Keep the cold
+        // build on its own stack, independent of background parameter work.
+        let cal = *cal;
+        let t = std::thread::Builder::new()
+            .name("ms20-poly-template".into())
+            .stack_size(2 * 1024 * 1024)
+            .spawn(move || {
+                Self::build(
+                    &poly_template_panel(),
+                    &cal,
+                    rate,
+                    noise::Source::White,
+                    rev1::Rate::Hi,
+                    true,
+                )
+                .map(Arc::new)
+            })
+            .map_err(|error| format!("could not start the polyphonic voice builder: {error}"))?
+            .join()
+            .map_err(|_| "the polyphonic voice builder panicked".to_owned())??;
         cache_put(&POLY, key, Arc::clone(&t));
         Ok(t)
     }
