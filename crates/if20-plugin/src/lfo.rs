@@ -29,7 +29,7 @@ use tiny_skia::{
 
 use ms20::hi::patchbay::InJack;
 
-use crate::panel::{draw_text_5x7, draw_text_5x7_centered, fill_rrect, slice_atlas};
+use crate::panel::{draw_text_5x7, draw_text_5x7_centered, fill_rrect};
 
 pub const LFO_MANIFEST_JSON: &str = include_str!("../vst-pack/lfo-manifest.json");
 pub const LFO_FACE_PNG: &[u8] = include_bytes!("../vst-pack/lfo-face-3d.png");
@@ -1581,39 +1581,54 @@ pub struct LfoPanelAssets {
     pub btn_anchor: [f32; 2],
     pub knob_frames: Vec<Pixmap>,
     pub knob_anchor: [f32; 2],
+    /// Theme pack extras: a wider button cap, a fluted WAVE / RATE knob, legend inks.
+    pub btn_wide: Option<(Vec<Pixmap>, [f32; 2])>,
+    pub knob_fluted: Option<(Vec<Pixmap>, [f32; 2])>,
+    pub ink_lit: [u8; 4],
+    pub ink_unlit: [u8; 4],
 }
 
 impl LfoPanelAssets {
     /// Decodes the drawer, placed with its top at `y_offset` in the editor's 4K canvas.
     pub fn new(y_offset: f32) -> Self {
-        let mut manifest = LfoManifest::parse();
+        Self::new_from(y_offset, &crate::panel_pack::PanelPack::embedded()).expect("embedded LFO pack")
+    }
+
+    /// As [`Self::new`], from any theme pack; fails instead of panicking.
+    pub fn new_from(
+        y_offset: f32,
+        pack: &crate::panel_pack::PanelPack,
+    ) -> Result<Self, crate::panel_pack::PackError> {
+        use crate::panel_pack::PackError;
+        let mut manifest: LfoManifest = serde_json::from_str(pack.json("lfo-manifest.json")?)
+            .map_err(|e| PackError::BadJson("lfo-manifest.json".into(), e.to_string()))?;
         manifest.offset_y(y_offset);
-        let face = Pixmap::decode_png(LFO_FACE_PNG).expect("lfo-face-3d.png");
-        let b = manifest.sprites["illum_btn_xs"].clone();
-        let btn = slice_atlas(
-            &Pixmap::decode_png(ILLUM_BTN_XS_PNG).expect("illum-btn-xs-atlas.png"),
-            b.cell_w,
-            b.cell_h,
-            b.cols,
-            b.frames,
-        );
-        let k = manifest.sprites["knob_small"].clone();
-        let knob_frames = slice_atlas(
-            &Pixmap::decode_png(KNOB_SMALL_PNG).expect("knob-small-atlas.png"),
-            k.cell_w,
-            k.cell_h,
-            k.cols,
-            k.frames,
-        );
-        LfoPanelAssets {
+        let face = pack.png("lfo-face-3d.png")?;
+        let sprite = |key: &str| -> Result<(Vec<Pixmap>, [f32; 2]), PackError> {
+            let m = manifest
+                .sprites
+                .get(key)
+                .ok_or_else(|| PackError::BadSprite(format!("lfo-manifest.json: no sprite {key}")))?;
+            Ok((pack.atlas(&m.file, m.cell_w, m.cell_h, m.cols, m.frames)?, m.anchor))
+        };
+        let style = &pack.style;
+        let (btn, btn_anchor) = sprite("illum_btn_xs")?;
+        let (knob_frames, knob_anchor) = sprite(&style.lfo_knob_sprite)?;
+        let btn_wide = style.lfo_wide_button_sprite.as_deref().map(sprite).transpose()?;
+        let knob_fluted = style.lfo_fluted_sprite.as_deref().map(sprite).transpose()?;
+        Ok(LfoPanelAssets {
             manifest,
             face,
             y_offset,
             btn,
-            btn_anchor: b.anchor,
+            btn_anchor,
             knob_frames,
-            knob_anchor: k.anchor,
-        }
+            knob_anchor,
+            btn_wide,
+            knob_fluted,
+            ink_lit: style.lfo_ink_lit,
+            ink_unlit: style.lfo_ink_unlit,
+        })
     }
 
     pub fn height(&self) -> u32 {
@@ -1741,13 +1756,18 @@ pub fn draw_lfo_panel(pixmap: &mut Pixmap, assets: &LfoPanelAssets, view: &LfoPa
         draw_crt(pixmap, bay.screen, s, &view.readings[k], col);
 
         // Knobs: nearest of the atlas' 49 Cycles frames (frame 24 = 12 o'clock).
-        let nf = assets.knob_frames.len().max(1);
         for kn in &bay.knobs {
-            let t = s.knob_travel(kn.knob_kind());
+            let kind = kn.knob_kind();
+            let (frames, anc) = match &assets.knob_fluted {
+                Some((f, a)) if matches!(kind, LfoKnobKind::Wave | LfoKnobKind::Rate) => (f, *a),
+                _ => (&assets.knob_frames, assets.knob_anchor),
+            };
+            let nf = frames.len().max(1);
+            let t = s.knob_travel(kind);
             let fi = ((t * (nf - 1) as f32).round() as usize).min(nf - 1);
-            if let Some(frame) = assets.knob_frames.get(fi) {
-                let dx = (kn.pos[0] - assets.knob_anchor[0]).round() as i32;
-                let dy = (kn.pos[1] - assets.knob_anchor[1]).round() as i32;
+            if let Some(frame) = frames.get(fi) {
+                let dx = (kn.pos[0] - anc[0]).round() as i32;
+                let dy = (kn.pos[1] - anc[1]).round() as i32;
                 pixmap.draw_pixmap(dx, dy, frame.as_ref(), &over, Transform::identity(), None);
             }
         }
@@ -1755,12 +1775,17 @@ pub fn draw_lfo_panel(pixmap: &mut Pixmap, assets: &LfoPanelAssets, view: &LfoPa
         // Buttons
         for b in &bay.buttons {
             let lit = s.button_lit(b.button_kind());
-            if let Some(frame) = assets.btn.get(usize::from(lit)) {
-                let dx = (b.pos[0] - assets.btn_anchor[0]).round() as i32;
-                let dy = (b.pos[1] - assets.btn_anchor[1]).round() as i32;
+            let (frames, anc) = match &assets.btn_wide {
+                Some((f, a)) if b.w >= 96.0 => (f, *a),
+                _ => (&assets.btn, assets.btn_anchor),
+            };
+            if let Some(frame) = frames.get(usize::from(lit)) {
+                let dx = (b.pos[0] - anc[0]).round() as i32;
+                let dy = (b.pos[1] - anc[1]).round() as i32;
                 pixmap.draw_pixmap(dx, dy, frame.as_ref(), &over, Transform::identity(), None);
             }
-            let ink = if lit { Color::from_rgba8(24, 11, 4, 242) } else { Color::from_rgba8(216, 178, 138, 215) };
+            let [r, g, bl, a] = if lit { assets.ink_lit } else { assets.ink_unlit };
+            let ink = Color::from_rgba8(r, g, bl, a);
             // Legend size follows the cap's height (1.5 on the 38 px cap, 1.7 on the 44 px one).
             let cell = (b.h / 26.0).clamp(1.5, 2.0);
             draw_text_5x7_centered(pixmap, &b.label, b.pos[0], b.pos[1], cell, ink);

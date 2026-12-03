@@ -1,0 +1,16 @@
+{
+  "name": "Eastern Bloc",
+  "radius_units": "face",
+  "knob_body_r": { "knob_large": 62.0, "knob_medium": 54.5 },
+  "knob_body_r_default": 50.8,
+  "midi_body_r": { "knob_large": 66.0, "knob_large_detent": 66.0, "knob_medium": 58.0 },
+  "midi_body_r_default": 54.0,
+  "midi_ring_pad": 10.0,
+  "light": [1.02, 0.055, 0.0, 0.015],
+  "led_colors": { "on": "amber" },
+  "patchbay_x": 0.0,
+  "lfo_knob_sprite": "knob_small",
+  "lfo_fluted_sprite": "knob_lfo_fluted",
+  "lfo_ink_lit": [48, 44, 36, 248],
+  "lfo_ink_unlit": [241, 234, 215, 235]
+}

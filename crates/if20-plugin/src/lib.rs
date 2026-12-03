@@ -11,6 +11,7 @@ pub mod lfo;
 pub mod midi_learn;
 pub mod output_panel;
 pub mod panel;
+pub mod panel_pack;
 pub mod params;
 pub mod pool;
 pub mod presets;
@@ -61,6 +62,9 @@ pub struct SharedUiState {
     pub trig_button: AtomicBool,
     pub editor_width: AtomicU32,
     pub output_panel_open: AtomicBool,
+    /// Active theme's stack heights (3840 wide) when collapsed / expanded; 0 = not yet known.
+    pub aspect_h_collapsed: AtomicU32,
+    pub aspect_h_expanded: AtomicU32,
     pub auto_gain_db: AtomicU32,
     /// Packed `(pan_u16 << 16) | brightness_u16` for up to 20 active voices (`WHERE THE VOICES SOUND`).
     pub voice_dots: [AtomicU32; MAX_TOTAL_VOICES],
@@ -79,6 +83,8 @@ impl Default for SharedUiState {
             esp_trig_led: AtomicU32::new(0.0f32.to_bits()),
             trig_button: AtomicBool::new(false),
             editor_width: AtomicU32::new(editor::DEFAULT_LOGICAL_W),
+            aspect_h_collapsed: AtomicU32::new(0),
+            aspect_h_expanded: AtomicU32::new(0),
             output_panel_open: AtomicBool::new(true),
             auto_gain_db: AtomicU32::new(0.0f32.to_bits()),
             voice_dots: std::array::from_fn(|_| AtomicU32::new(0)),

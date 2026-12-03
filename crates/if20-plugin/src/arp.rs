@@ -40,8 +40,7 @@ use tiny_skia::{
     Stroke, Transform,
 };
 
-use crate::output_panel::{ILLUM_BTN_PNG, ILLUM_BTN_SM_PNG};
-use crate::panel::{draw_chevron, draw_text_5x7, fill_rrect, slice_atlas, stroke_rrect, SpriteMeta};
+use crate::panel::{draw_chevron, draw_text_5x7, fill_rrect, stroke_rrect, SpriteMeta};
 
 pub const ARP_FACE_PNG: &[u8] = include_bytes!("../vst-pack/arp-face-3d.png");
 pub const ARP_MANIFEST_JSON: &str = include_str!("../vst-pack/arp-manifest.json");
@@ -1709,22 +1708,32 @@ pub struct ArpPanelAssets {
 impl ArpPanelAssets {
     /// Decodes `arp-face-3d.png`, `arp-manifest.json` and the backlit button atlases.
     pub fn load() -> Self {
-        let manifest: ArpManifest =
-            serde_json::from_str(ARP_MANIFEST_JSON).expect("arp-manifest.json");
-        let face = Pixmap::decode_png(ARP_FACE_PNG).expect("arp-face-3d.png");
-        let atlas = |png: &[u8], key: &str| {
-            let m = &manifest.sprites[key];
-            let frames = slice_atlas(
-                &Pixmap::decode_png(png).expect("button atlas"),
+        Self::load_from(&crate::panel_pack::PanelPack::embedded()).expect("embedded arp pack")
+    }
+
+    /// As [`Self::load`], from any theme pack; fails instead of panicking.
+    pub fn load_from(pack: &crate::panel_pack::PanelPack) -> Result<Self, crate::panel_pack::PackError> {
+        use crate::panel_pack::PackError;
+        let manifest: ArpManifest = serde_json::from_str(pack.json("arp-manifest.json")?)
+            .map_err(|e| PackError::BadJson("arp-manifest.json".into(), e.to_string()))?;
+        let face = pack.png("arp-face-3d.png")?;
+        let atlas = |default_file: &str, key: &str| -> Result<(Vec<Pixmap>, [f32; 2]), PackError> {
+            let m = manifest
+                .sprites
+                .get(key)
+                .ok_or_else(|| PackError::BadSprite(format!("arp-manifest.json: no sprite {key}")))?;
+            let file = m.file.clone().unwrap_or_else(|| default_file.to_string());
+            let frames = pack.atlas(
+                &file,
                 m.cell_w.unwrap_or(196),
                 m.cell_h.unwrap_or(100),
                 m.cols.unwrap_or(2),
                 m.frames.unwrap_or(2),
-            );
-            (frames, m.anchor)
+            )?;
+            Ok((frames, m.anchor))
         };
-        let (illum_btn, btn_anchor) = atlas(ILLUM_BTN_PNG, "illum_btn");
-        let (illum_btn_sm, btn_sm_anchor) = atlas(ILLUM_BTN_SM_PNG, "illum_btn_sm");
+        let (illum_btn, btn_anchor) = atlas("illum-btn-atlas.png", "illum_btn")?;
+        let (illum_btn_sm, btn_sm_anchor) = atlas("illum-btn-sm-atlas.png", "illum_btn_sm")?;
         let buttons = manifest
             .buttons
             .iter()
@@ -1737,7 +1746,7 @@ impl ArpPanelAssets {
             .enumerate()
             .filter_map(|(i, w)| ArpWell::from_id(&w.id).map(|k| (k, i)))
             .collect();
-        Self {
+        Ok(Self {
             manifest,
             face,
             buttons,
@@ -1746,7 +1755,7 @@ impl ArpPanelAssets {
             illum_btn_sm,
             btn_anchor,
             btn_sm_anchor,
-        }
+        })
     }
 
     pub fn width(&self) -> u32 {

@@ -52,12 +52,39 @@ pub const MIN_LOGICAL_W: u32 = 960;
 pub const MAX_LOGICAL_W: u32 = 2400;
 
 pub fn height_for_width(w: u32, output_open: bool) -> u32 {
-    let ah = if output_open {
-        ASPECT_H_EXPANDED
-    } else {
-        ASPECT_H_COLLAPSED
-    };
+    height_for_width_aspect(w, output_open, (ASPECT_H_COLLAPSED, ASPECT_H_EXPANDED))
+}
+
+/// Height for `w` under a theme's `(collapsed, expanded)` stack heights.
+pub fn height_for_width_aspect(w: u32, output_open: bool, aspect: (f64, f64)) -> u32 {
+    let ah = if output_open { aspect.1 } else { aspect.0 };
     ((f64::from(w) * ah / ASPECT_W).round() as u32).max(1)
+}
+
+/// The instance's active theme stack heights, defaulting to the embedded pack's.
+pub fn ui_aspect(ui: &SharedUiState) -> (f64, f64) {
+    let c = ui.aspect_h_collapsed.load(Ordering::Relaxed);
+    let e = ui.aspect_h_expanded.load(Ordering::Relaxed);
+    if c == 0 || e == 0 {
+        (ASPECT_H_COLLAPSED, ASPECT_H_EXPANDED)
+    } else {
+        (f64::from(c), f64::from(e))
+    }
+}
+
+fn store_aspect(ui: &SharedUiState, panel: &PanelRenderer) {
+    ui.aspect_h_collapsed.store(panel.collapsed_h(), Ordering::Relaxed);
+    ui.aspect_h_expanded.store(panel.expanded_h(), Ordering::Relaxed);
+}
+
+/// Builds the renderer for theme `id`; on any pack error falls back to the embedded default
+/// and returns the error text to show.
+pub fn build_theme_renderer(id: &str) -> (PanelRenderer, Option<String>) {
+    let id = crate::panel_pack::canonical_theme_id(id);
+    match crate::panel_pack::PanelPack::load(id).and_then(|p| PanelRenderer::from_pack(&p)) {
+        Ok(r) => (r, None),
+        Err(e) => (PanelRenderer::new(), Some(format!("THEME {id} UNAVAILABLE: {e}"))),
+    }
 }
 
 pub fn clamp_width(w: f64) -> u32 {
@@ -332,14 +359,25 @@ impl Ms20Window {
         let lw = persisted_w.clamp(MIN_LOGICAL_W, MAX_LOGICAL_W);
         ui.editor_width.store(lw, Ordering::Relaxed);
         ui.output_panel_open.store(drawer.is_open(), Ordering::Relaxed);
-        let lh = height_for_width(lw, drawer.is_open());
+        let size_aspect = ui_aspect(&ui);
+        let theme_id = params
+            .editor_theme
+            .read()
+            .map(|s| s.clone())
+            .unwrap_or_default();
+        let (mut panel, theme_err) = build_theme_renderer(&theme_id);
+        store_aspect(&ui, &panel);
+        // The host sized the window from `size()`; if the pack that actually loaded has a
+        // different aspect (fallback), resize on the first frame.
+        let lh = height_for_width_aspect(lw, drawer.is_open(), size_aspect);
+        let fix_aspect = height_for_width_aspect(lw, drawer.is_open(), ui_aspect(&ui)) != lh;
         let logical_size = (f64::from(lw), f64::from(lh));
         let phys = (
             (logical_size.0 * scale).round() as u32,
             (logical_size.1 * scale).round() as u32,
         );
         let surface = PanelSurface::new(window, phys);
-        let mut panel = PanelRenderer::new();
+        panel.vfd_message = theme_err;
         panel.active_drawer = drawer;
         panel.preset_idx = (params.preset_idx.load(Ordering::Relaxed) as usize)
             .min(FACTORY_PRESETS.len().saturating_sub(1));
@@ -364,7 +402,7 @@ impl Ms20Window {
             drag_resize: None,
             arp_records_cache,
             arp_records_gen,
-            pending_resize_w: None,
+            pending_resize_w: fix_aspect.then_some(lw),
             last_click: None,
             trig_held: false,
             cables_gen,
@@ -650,6 +688,37 @@ impl Ms20Window {
         [fx, fy]
     }
 
+    /// Live theme switch: build the new pack's renderer (GUI thread), carry the editor state
+    /// over, persist the id, and resize to the pack's aspect. A broken pack keeps the current one.
+    fn switch_theme(&mut self, window: &mut Window<'_>, id: &str) {
+        let id = crate::panel_pack::canonical_theme_id(id);
+        let pack = crate::panel_pack::PanelPack::load(id);
+        let mut panel = match pack.and_then(|p| PanelRenderer::from_pack(&p)) {
+            Ok(p) => p,
+            Err(e) => {
+                self.flash(format!("THEME {id} UNAVAILABLE: {e}"));
+                return;
+            }
+        };
+        panel.carry_editor_state_from(&self.panel);
+        Self::load_cables_into_panel(&self.params, &mut panel);
+        self.panel = panel;
+        if let Ok(mut t) = self.params.editor_theme.write() {
+            *t = id.to_string();
+        }
+        store_aspect(&self.ui, &self.panel);
+        self.midi_version = u32::MAX;
+        self.drag_knob = None;
+        self.drag_lfo_knob = None;
+        self.reset_transient_ui();
+        let name = self.panel.style.name.to_uppercase();
+        self.flash(format!("THEME {name}"));
+        let w = self.logical_size.0.round() as u32;
+        let d = self.panel.active_drawer;
+        self.apply_drawer(window, w, d);
+        self.panel.invalidate_all();
+    }
+
     fn apply_drawer(&mut self, window: &mut Window<'_>, new_w: u32, drawer: ActiveDrawer) {
         let new_w = new_w.clamp(MIN_LOGICAL_W, MAX_LOGICAL_W);
         let cur_w = self.logical_size.0.round() as u32;
@@ -658,7 +727,8 @@ impl Ms20Window {
         let now_open = drawer.is_open();
 
         // Switching between two 3840x900 drawers at the same width requires ZERO window resize!
-        if new_w == cur_w && was_open == now_open {
+        let new_h = height_for_width_aspect(new_w, now_open, ui_aspect(&self.ui));
+        if new_w == cur_w && was_open == now_open && f64::from(new_h) == self.logical_size.1.round() {
             if drawer != cur_drawer {
                 self.panel.active_drawer = drawer;
                 self.params
@@ -669,7 +739,6 @@ impl Ms20Window {
             return;
         }
 
-        let new_h = height_for_width(new_w, now_open);
         let prev_w = self.ui.editor_width.swap(new_w, Ordering::Relaxed);
         let prev_open = self.ui.output_panel_open.swap(now_open, Ordering::Relaxed);
         let prev_drawer = self
@@ -967,6 +1036,12 @@ impl WindowHandler for Ms20Window {
                             self.apply_factory_preset(prev);
                             return EventStatus::Captured;
                         }
+                        if s.as_str() == "t" || s.as_str() == "T" {
+                            let cur = self.params.editor_theme.read().map(|s| s.clone()).unwrap_or_default();
+                            let next = crate::panel_pack::next_theme_id(crate::panel_pack::canonical_theme_id(&cur));
+                            self.switch_theme(window, next);
+                            return EventStatus::Captured;
+                        }
                         if s.as_str() == "]" {
                             let next = (self.panel.preset_idx + 1) % FACTORY_PRESETS.len();
                             self.apply_factory_preset(next);
@@ -1000,7 +1075,8 @@ impl WindowHandler for Ms20Window {
                 if let Some(grip) = &self.drag_resize {
                     // Use both horizontal and vertical motion so dragging diagonally feels locked 1:1
                     let w_from_x = position.x + grip.offset_x;
-                    let w_from_y = (position.y + grip.offset_y) * (ASPECT_W / (if self.panel.active_drawer.is_open() { ASPECT_H_EXPANDED } else { ASPECT_H_COLLAPSED }));
+                    let (ac, ae) = ui_aspect(&self.ui);
+                    let w_from_y = (position.y + grip.offset_y) * (ASPECT_W / (if self.panel.active_drawer.is_open() { ae } else { ac }));
                     let target_w = clamp_width(w_from_x.max(w_from_y));
                     self.pending_resize_w = Some(target_w);
                     window.set_mouse_cursor(MouseCursor::NwseResize);
@@ -1826,7 +1902,15 @@ impl Editor for Ms20Editor {
         let open = ActiveDrawer::from_u32(self.params.active_drawer.load(Ordering::Relaxed)).is_open();
         self.ui.editor_width.store(w, Ordering::Relaxed);
         self.ui.output_panel_open.store(open, Ordering::Relaxed);
-        (w, height_for_width(w, open))
+        if self.ui.aspect_h_collapsed.load(Ordering::Relaxed) == 0 {
+            // Before any window exists: read the persisted theme's heights from its manifests.
+            let id = self.params.editor_theme.read().map(|s| s.clone()).unwrap_or_default();
+            if let Ok((c, e)) = crate::panel_pack::aspect_for_theme(&id) {
+                self.ui.aspect_h_collapsed.store(c as u32, Ordering::Relaxed);
+                self.ui.aspect_h_expanded.store(e as u32, Ordering::Relaxed);
+            }
+        }
+        (w, height_for_width_aspect(w, open, ui_aspect(&self.ui)))
     }
 
     fn set_scale_factor(&self, factor: f32) -> bool {

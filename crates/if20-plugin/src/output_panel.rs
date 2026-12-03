@@ -15,7 +15,7 @@ use tiny_skia::{
 };
 
 use crate::panel::{
-    draw_chevron, draw_text_5x7_centered, fill_rrect, slice_atlas, stroke_rrect, HitTarget,
+    draw_chevron, draw_text_5x7_centered, fill_rrect, stroke_rrect, HitTarget,
     KnobSpec, SpriteMeta, SwitchSpec,
 };
 
@@ -130,10 +130,23 @@ impl OutputAssets {
     /// Loads `output-manifest.json`, composites the 3-tier static chassis (`face` + `bar` + `output`),
     /// and returns the stacked `3840x1901` base plate plus button sprite atlases.
     pub fn load_and_stack(main_face: &Pixmap) -> (Self, Pixmap, u32, u32, u32) {
-        let mut manifest: OutputManifest =
-            serde_json::from_str(OUTPUT_MANIFEST_JSON).expect("output-manifest.json");
-        let bar_pix = Pixmap::decode_png(BAR_PNG).expect("bar-3d.png");
-        let out_pix = Pixmap::decode_png(OUTPUT_FACE_PNG).expect("output-face-3d.png");
+        Self::load_and_stack_from(main_face, &crate::panel_pack::PanelPack::embedded())
+            .expect("embedded output pack")
+    }
+
+    /// As [`Self::load_and_stack`], from any theme pack; fails instead of panicking.
+    pub fn load_and_stack_from(
+        main_face: &Pixmap,
+        pack: &crate::panel_pack::PanelPack,
+    ) -> Result<(Self, Pixmap, u32, u32, u32), crate::panel_pack::PackError> {
+        use crate::panel_pack::PackError;
+        let mut manifest: OutputManifest = serde_json::from_str(pack.json("output-manifest.json")?)
+            .map_err(|e| PackError::BadJson("output-manifest.json".into(), e.to_string()))?;
+        let bar_pix = pack.png("bar-3d.png")?;
+        let out_pix = pack.png("output-face-3d.png")?;
+        if bar_pix.width() != main_face.width() || out_pix.width() != main_face.width() {
+            return Err(PackError::BadSprite("bar / output face width differs from main face".into()));
+        }
 
         let fw = main_face.width();
         let main_h = main_face.height();
@@ -144,7 +157,8 @@ impl OutputAssets {
         let total_h = out_y + out_h;
 
         // Stack all three 4K Cycles plates vertically into one unified base Pixmap
-        let mut stacked = Pixmap::new(fw, total_h).expect("stacked 4K plate");
+        let mut stacked =
+            Pixmap::new(fw, total_h).ok_or_else(|| PackError::BadSprite("stacked plate size".into()))?;
         let over = PixmapPaint {
             blend_mode: BlendMode::SourceOver,
             ..PixmapPaint::default()
@@ -201,31 +215,32 @@ impl OutputAssets {
             r[3] += by;
         }
 
-        let b_meta = &manifest.sprites["illum_btn"];
-        let bs_meta = &manifest.sprites["illum_btn_sm"];
-        let illum_btn = slice_atlas(
-            &Pixmap::decode_png(ILLUM_BTN_PNG).expect("illum-btn-atlas.png"),
-            b_meta.cell_w.unwrap(),
-            b_meta.cell_h.unwrap(),
-            b_meta.cols.unwrap(),
-            b_meta.frames.unwrap(),
-        );
-        let illum_btn_sm = slice_atlas(
-            &Pixmap::decode_png(ILLUM_BTN_SM_PNG).expect("illum-btn-sm-atlas.png"),
-            bs_meta.cell_w.unwrap(),
-            bs_meta.cell_h.unwrap(),
-            bs_meta.cols.unwrap(),
-            bs_meta.frames.unwrap(),
-        );
+        let sprite = |key: &str| -> Result<(Vec<Pixmap>, [f32; 2]), PackError> {
+            let m = manifest
+                .sprites
+                .get(key)
+                .ok_or_else(|| PackError::BadSprite(format!("output-manifest.json: no sprite {key}")))?;
+            let file = m.file.clone().unwrap_or_else(|| format!("{}-atlas.png", key.replace('_', "-")));
+            let frames = pack.atlas(
+                &file,
+                m.cell_w.unwrap_or(0),
+                m.cell_h.unwrap_or(0),
+                m.cols.unwrap_or(1),
+                m.frames.unwrap_or(0),
+            )?;
+            Ok((frames, m.anchor))
+        };
+        let (illum_btn, btn_anchor) = sprite("illum_btn")?;
+        let (illum_btn_sm, btn_sm_anchor) = sprite("illum_btn_sm")?;
 
         let assets = Self {
-            btn_anchor: b_meta.anchor,
-            btn_sm_anchor: bs_meta.anchor,
+            btn_anchor,
+            btn_sm_anchor,
             manifest,
             illum_btn,
             illum_btn_sm,
         };
-        (assets, stacked, bar_y, bar_h, out_h)
+        Ok((assets, stacked, bar_y, bar_h, out_h))
     }
 }
 

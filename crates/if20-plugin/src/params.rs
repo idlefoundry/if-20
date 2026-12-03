@@ -495,6 +495,9 @@ pub struct Ms20Params {
     pub arp_records: PersistedArpRecords,
     #[persist = "midi_map"]
     pub midi_map: crate::midi_learn::PersistedMidiMap,
+    /// Editor theme pack id (editor-only state, not a parameter; unknown ids load the default).
+    #[persist = "editor_theme"]
+    pub editor_theme: Arc<std::sync::RwLock<String>>,
 }
 
 fn dial(name: &str, default: f32) -> FloatParam {
@@ -737,6 +740,9 @@ impl Default for Ms20Params {
 
             cables: PersistedCables::default(),
             editor_width: Arc::new(AtomicU32::new(crate::editor::DEFAULT_LOGICAL_W)),
+            editor_theme: Arc::new(std::sync::RwLock::new(
+                crate::panel_pack::DEFAULT_THEME_ID.to_string(),
+            )),
             output_panel_open: Arc::new(AtomicBool::new(true)),
             active_drawer: Arc::new(AtomicU32::new(1)),
             preset_idx: Arc::new(AtomicU32::new(0)),

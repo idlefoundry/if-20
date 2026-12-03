@@ -1,0 +1,16 @@
+{
+  "name": "Brass Orrery",
+  "radius_units": "design",
+  "knob_body_r": { "knob_large": 43.4 },
+  "knob_body_r_default": 33.9,
+  "midi_body_r": { "knob_small": 34.0, "knob_voices_detent": 34.0 },
+  "midi_body_r_default": 43.2,
+  "midi_ring_pad": 7.0,
+  "light": [1.01, 0.0, 0.03, 0.015],
+  "led_colors": { "on": "amber", "mg": "amber", "peak": "amber" },
+  "patchbay_x": 0.0,
+  "lfo_knob_sprite": "knob_small",
+  "lfo_wide_button_sprite": "illum_btn_xs_wide",
+  "lfo_ink_lit": [24, 15, 6, 248],
+  "lfo_ink_unlit": [241, 230, 206, 230]
+}

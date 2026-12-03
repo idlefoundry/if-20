@@ -15,13 +15,6 @@ use tiny_skia::{
 
 // Embed the 0-degree flat-orthographic Blender Cycles VST pack into the plugin binary.
 const MANIFEST_JSON: &str = include_str!("../vst-pack/manifest.json");
-const FACE_PNG: &[u8] = include_bytes!("../vst-pack/face-3d.png");
-const KNOB_LARGE_PNG: &[u8] = include_bytes!("../vst-pack/knob-large-atlas.png");
-const KNOB_DETENT_PNG: &[u8] = include_bytes!("../vst-pack/knob-large-detent-atlas.png");
-const KNOB_SMALL_PNG: &[u8] = include_bytes!("../vst-pack/knob-small-atlas.png");
-const SWITCH_PNG: &[u8] = include_bytes!("../vst-pack/slide-switch-atlas.png");
-const TRIG_PNG: &[u8] = include_bytes!("../vst-pack/trig-button-atlas.png");
-const PLUGS_PNG: &[u8] = include_bytes!("../vst-pack/patch-plugs-atlas.png");
 
 #[derive(Debug, Deserialize)]
 pub struct Manifest {
@@ -42,6 +35,8 @@ pub struct FaceSpec {
 
 #[derive(Debug, Deserialize)]
 pub struct SpriteMeta {
+    #[serde(default)]
+    pub file: Option<String>,
     pub cell_w: Option<u32>,
     pub cell_h: Option<u32>,
     pub w: Option<u32>,
@@ -112,7 +107,6 @@ use crate::output_panel::{
     draw_bottom_bar, draw_output_buttons, draw_output_readouts, draw_preset_menu_upward,
     draw_stereo_scope, eval_output_buttons, eval_output_readouts, ActiveDrawer, BarView,
     OutputAssets, OutputUiState, PresetMenuLayout, PresetMenuView, RailRects,
-    OUTPUT_MANIFEST_JSON,
 };
 use crate::user_presets::UserPresetSummary;
 
@@ -194,9 +188,13 @@ pub type FaceRect = [u32; 4];
 pub struct PanelRenderer {
     pub manifest: Manifest,
     face: Pixmap,
-    knob_large: Vec<Pixmap>,
-    knob_detent: Vec<Pixmap>,
-    knob_small: Vec<Pixmap>,
+    /// Every `knob*` sprite atlas of the pack, keyed by manifest sprite name.
+    knob_atlases: HashMap<String, Vec<Pixmap>>,
+    /// Per-pack geometry and colour (`theme.json`; default reproduces the embedded pack).
+    pub style: crate::panel_pack::PackStyle,
+    /// Id and source of the pack this renderer was built from.
+    pub pack_id: String,
+    pub pack_source: crate::panel_pack::PackSource,
     /// Per-knob cached spatially-lit & angle-aligned interpolated Pixmap
     knob_cache: Vec<Option<(f32, Pixmap)>>,
     switches: Vec<Pixmap>,
@@ -378,10 +376,10 @@ fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
 /// Studio light field multiplier matching `face-3d.png`'s top-left key softbox falloff
 /// so right-side knobs (`VOLUME`, `ESP`) sit naturally in the same lighting as the steel plate.
 #[inline]
-fn studio_light_gain(pos: [f32; 2], face_w: f32, face_h: f32) -> f32 {
+fn studio_light_gain(style: &crate::panel_pack::PackStyle, pos: [f32; 2], face_w: f32, face_h: f32) -> f32 {
     let u = (pos[0] / face_w).clamp(0.0, 1.0);
     let v = (pos[1] / face_h).clamp(0.0, 1.0);
-    1.03 - 0.14 * u - 0.02 * v
+    style.light_gain(u, v)
 }
 
 /// Catmull-Rom bicubic weight kernel for crisp, blur-free sub-degree knob rotation.
@@ -709,86 +707,87 @@ fn clamp_rect(x0: i32, y0: i32, x1: i32, y1: i32, fw: u32, fh: u32) -> FaceRect 
 
 impl PanelRenderer {
     pub fn new() -> Self {
-        let mut manifest: Manifest = serde_json::from_str(MANIFEST_JSON).expect("manifest.json");
-        let face = Pixmap::decode_png(FACE_PNG).expect("face-3d.png");
+        Self::from_pack(&crate::panel_pack::PanelPack::embedded()).expect("embedded 3D pack")
+    }
 
-        let kl_meta = &manifest.sprites["knob_large"];
-        let kd_meta = &manifest.sprites["knob_large_detent"];
-        let ks_meta = &manifest.sprites["knob_small"];
-        let sw_meta = &manifest.sprites["slide_switch"];
-        let tr_meta = &manifest.sprites["trig_button"];
-        let pl_meta = &manifest.sprites["patch_plugs"];
-
-        let knob_large = slice_atlas(
-            &Pixmap::decode_png(KNOB_LARGE_PNG).expect("knob-large"),
-            kl_meta.cell_w.unwrap(),
-            kl_meta.cell_h.unwrap(),
-            kl_meta.cols.unwrap(),
-            kl_meta.frames.unwrap(),
-        );
-        let knob_detent = slice_atlas(
-            &Pixmap::decode_png(KNOB_DETENT_PNG).expect("knob-detent"),
-            kd_meta.cell_w.unwrap(),
-            kd_meta.cell_h.unwrap(),
-            kd_meta.cols.unwrap(),
-            kd_meta.frames.unwrap(),
-        );
-        let knob_small = slice_atlas(
-            &Pixmap::decode_png(KNOB_SMALL_PNG).expect("knob-small"),
-            ks_meta.cell_w.unwrap(),
-            ks_meta.cell_h.unwrap(),
-            ks_meta.cols.unwrap(),
-            ks_meta.frames.unwrap(),
-        );
-        let switches = slice_atlas(
-            &Pixmap::decode_png(SWITCH_PNG).expect("switches"),
-            sw_meta.cell_w.unwrap(),
-            sw_meta.cell_h.unwrap(),
-            sw_meta.cols.unwrap(),
-            sw_meta.frames.unwrap(),
-        );
-        let trig = slice_atlas(
-            &Pixmap::decode_png(TRIG_PNG).expect("trig"),
-            tr_meta.cell_w.unwrap(),
-            tr_meta.cell_h.unwrap(),
-            tr_meta.cols.unwrap(),
-            tr_meta.frames.unwrap(),
-        );
-        let plugs = slice_atlas(
-            &Pixmap::decode_png(PLUGS_PNG).expect("plugs"),
-            pl_meta.cell_w.unwrap(),
-            pl_meta.cell_h.unwrap(),
-            pl_meta.cols.unwrap(),
-            pl_meta.cols.unwrap(),
-        );
+    /// Builds the renderer from any theme pack. Every missing file, bad manifest or
+    /// undecodable atlas is an error (never a panic); callers fall back to [`Self::new`].
+    pub fn from_pack(pack: &crate::panel_pack::PanelPack) -> Result<Self, crate::panel_pack::PackError> {
+        use crate::panel_pack::PackError;
+        let main_json = pack.json("manifest.json")?;
+        let mut manifest: Manifest = serde_json::from_str(main_json)
+            .map_err(|e| PackError::BadJson("manifest.json".into(), e.to_string()))?;
+        let face = pack.png("face-3d.png")?;
+        if face.width() != manifest.face.w || face.height() != manifest.face.h {
+            return Err(PackError::BadSprite(format!(
+                "face-3d.png is {}x{}, manifest says {}x{}",
+                face.width(),
+                face.height(),
+                manifest.face.w,
+                manifest.face.h
+            )));
+        }
+        let load = |key: &str, frames_override: Option<u32>| -> Result<Vec<Pixmap>, PackError> {
+            let m = manifest
+                .sprites
+                .get(key)
+                .ok_or_else(|| PackError::BadSprite(format!("manifest.json: no sprite {key}")))?;
+            let file = m
+                .file
+                .clone()
+                .ok_or_else(|| PackError::BadSprite(format!("manifest.json: sprite {key} has no file")))?;
+            let cols = m.cols.unwrap_or(1);
+            pack.atlas(
+                &file,
+                m.cell_w.unwrap_or(0),
+                m.cell_h.unwrap_or(0),
+                cols,
+                frames_override.or(m.frames).unwrap_or(0),
+            )
+        };
+        let mut knob_atlases = HashMap::new();
+        for name in manifest.sprites.keys().filter(|k| k.starts_with("knob")) {
+            knob_atlases.insert(name.clone(), load(name, None)?);
+        }
+        for k in &manifest.knobs {
+            if !knob_atlases.contains_key(&k.sprite) {
+                return Err(PackError::BadSprite(format!("knob {} uses missing sprite {}", k.id, k.sprite)));
+            }
+        }
+        let switches = load("slide_switch", None)?;
+        let trig = load("trig_button", None)?;
+        let plug_cols = manifest.sprites.get("patch_plugs").and_then(|m| m.cols);
+        let plugs = load("patch_plugs", plug_cols)?;
         let main_face_h = manifest.face.h;
-        let (mut output, stacked_face, bar_y, bar_h, output_h) = OutputAssets::load_and_stack(&face);
+        let (mut output, stacked_face, bar_y, bar_h, output_h) = OutputAssets::load_and_stack_from(&face, pack)?;
         let output_y = bar_y + bar_h;
         manifest.face.h = stacked_face.height();
 
-        let lfo = LfoPanelAssets::new(output_y as f32);
-        let arp = ArpPanelAssets::load();
+        let lfo = LfoPanelAssets::new_from(output_y as f32, pack)?;
+        let arp = ArpPanelAssets::load_from(pack)?;
         let mut arp_ui = ArpUiState::default();
         arp_ui.origin = [0.0, output_y as f32];
         let knob_anchors =
-            knob_anchors_from_manifests(MANIFEST_JSON, OUTPUT_MANIFEST_JSON, output_y as f32);
+            knob_anchors_from_manifests(main_json, pack.json("output-manifest.json")?, output_y as f32);
 
         // Append Output Panel knobs & switches into the unified 4K hardware control lists
         manifest.knobs.append(&mut output.manifest.knobs);
         manifest.switches.append(&mut output.manifest.switches);
 
-        let frame = Pixmap::new(stacked_face.width(), stacked_face.height()).expect("frame pixmap");
+        let frame = Pixmap::new(stacked_face.width(), stacked_face.height())
+            .ok_or_else(|| PackError::BadSprite("frame size".into()))?;
         let knob_count = manifest.knobs.len();
         let sw_count = manifest.switches.len();
         let out_btn_count = output.manifest.buttons.len();
         let out_ro_count = output.manifest.readouts.len();
 
-        Self {
+        Ok(Self {
             manifest,
             face: stacked_face,
-            knob_large,
-            knob_detent,
-            knob_small,
+            knob_atlases,
+            style: pack.style.clone(),
+            pack_id: pack.id.clone(),
+            pack_source: pack.source.clone(),
             knob_cache: vec![None; knob_count],
             switches,
             trig,
@@ -845,7 +844,28 @@ impl PanelRenderer {
             prev_midi_armed: None,
             prev_midi_cc: vec![None; LEARNABLE_COUNT],
             prev_bar_state: None,
-        }
+        })
+    }
+
+    /// Stack height with the drawer closed / open (the theme's window aspect at 3840 wide).
+    pub fn collapsed_h(&self) -> u32 {
+        self.output_y
+    }
+
+    pub fn expanded_h(&self) -> u32 {
+        self.output_y + self.output_h
+    }
+
+    /// Copies the editor's own state (drawer, preset selection, user preset list) from the
+    /// renderer being replaced on a live theme switch. Parameters live in the params object.
+    pub fn carry_editor_state_from(&mut self, old: &PanelRenderer) {
+        self.active_drawer = old.active_drawer;
+        self.preset_idx = old.preset_idx;
+        self.preset_modified = old.preset_modified;
+        self.active_user = old.active_user.clone();
+        self.user_presets = old.user_presets.clone();
+        self.user_scroll = old.user_scroll;
+        self.invalidate_all();
     }
 
     #[inline]
@@ -944,8 +964,7 @@ impl PanelRenderer {
             let Some(learn) = learnable_index(&k.id) else {
                 continue;
             };
-            let body = if k.sprite == "knob_small" { 37.2 } else { 48.1 } * sk;
-            let r = body + 7.0 * sk;
+            let r = self.style.midi_ring_r(&k.sprite, sk);
             spots.push(MidiSpot {
                 learn,
                 cx: k.pos[0],
@@ -1318,7 +1337,7 @@ impl PanelRenderer {
         let fw = self.manifest.face.w;
         let fh = self.active_h();
         let sk = self.scale_k();
-        let patchbay_x = (1380.0 * sk).floor() as u32;
+        let patchbay_x = (self.style.patchbay_x * sk).floor().max(0.0) as u32;
         if self.active_drawer != self.prev_drawer {
             self.full_dirty = true;
             self.prev_drawer = self.active_drawer;
@@ -1706,9 +1725,6 @@ impl PanelRenderer {
 
         // 4. Knobs overlapping dirty rects (with cached bicubic angle-aligned interpolation + studio lighting)
         const CONTINUOUS_SWEEP_RAD: f32 = 300.0 * std::f32::consts::PI / 180.0;
-        let large_anc = self.manifest.sprites["knob_large"].anchor;
-        let detent_anc = self.manifest.sprites["knob_large_detent"].anchor;
-        let small_anc = self.manifest.sprites["knob_small"].anchor;
         let fw_f = fw as f32;
         let main_fh_f = self.main_face_h as f32;
         let out_y_f = self.output_y as f32;
@@ -1724,13 +1740,17 @@ impl PanelRenderer {
             }
             let v = cur_knobs[ki];
             let light_gain = if k.pos[1] >= out_y_f {
-                studio_light_gain([k.pos[0], k.pos[1] - out_y_f], fw_f, out_fh_f)
+                studio_light_gain(&self.style, [k.pos[0], k.pos[1] - out_y_f], fw_f, out_fh_f)
             } else {
-                studio_light_gain(k.pos, fw_f, main_fh_f)
+                studio_light_gain(&self.style, k.pos, fw_f, main_fh_f)
             };
+            let Some(frames) = self.knob_atlases.get(&k.sprite) else {
+                continue;
+            };
+            let anc = self.manifest.sprites.get(&k.sprite).map_or([0.0, 0.0], |m| m.anchor);
 
-            if k.sprite == "knob_large_detent" {
-                let n = self.knob_detent.len();
+            if k.sprite.contains("detent") {
+                let n = frames.len();
                 let idx = ((v * (n - 1) as f32).round() as usize).min(n - 1);
                 let key = idx as f32;
                 let need_update = match &self.knob_cache[ki] {
@@ -1738,7 +1758,7 @@ impl PanelRenderer {
                     None => true,
                 };
                 if need_update {
-                    let src_p = &self.knob_detent[idx];
+                    let src_p = &frames[idx];
                     let mut buf = self.knob_cache[ki]
                         .take()
                         .map(|(_, p)| p)
@@ -1748,8 +1768,8 @@ impl PanelRenderer {
                 }
                 if let Some((_, ref pix)) = self.knob_cache[ki] {
                     self.frame.draw_pixmap(
-                        (k.pos[0] - detent_anc[0]).round() as i32,
-                        (k.pos[1] - detent_anc[1]).round() as i32,
+                        (k.pos[0] - anc[0]).round() as i32,
+                        (k.pos[1] - anc[1]).round() as i32,
                         pix.as_ref(),
                         &over,
                         Transform::identity(),
@@ -1759,11 +1779,7 @@ impl PanelRenderer {
                 continue;
             }
 
-            let (frames, anc, body_r) = if k.sprite == "knob_large" {
-                (&self.knob_large, large_anc, 48.1_f32 * sk)
-            } else {
-                (&self.knob_small, small_anc, 37.2_f32 * sk)
-            };
+            let body_r = self.style.knob_body_r(&k.sprite, sk);
             let n = frames.len();
             let fpos = v * (n - 1) as f32;
             let i0 = (fpos.floor() as usize).min(n - 1);
@@ -1818,14 +1834,15 @@ impl PanelRenderer {
             if !touches_dirty(self.led_rect(i)) {
                 continue;
             }
-            let (color, level) = match l.id.as_str() {
-                "on" => (LedColor::Amber, cur_leds[0]),
-                "mg" => (LedColor::Red, cur_leds[1]),
-                "eg" => (LedColor::Red, cur_leds[2]),
-                "peak" => (LedColor::Red, cur_leds[3]),
-                "esptrig" => (LedColor::Red, cur_leds[4]),
-                _ => (LedColor::Red, 0.0),
+            let level = match l.id.as_str() {
+                "on" => cur_leds[0],
+                "mg" => cur_leds[1],
+                "eg" => cur_leds[2],
+                "peak" => cur_leds[3],
+                "esptrig" => cur_leds[4],
+                _ => 0.0,
             };
+            let color = if self.style.led_is_amber(&l.id) { LedColor::Amber } else { LedColor::Red };
             render_physical_led(&mut self.frame, l.pos[0], l.pos[1], color, level, sk);
         }
 
