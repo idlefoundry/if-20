@@ -251,16 +251,32 @@ impl ControlFrame {
         p.mg_rate = ev(tapers.mg_rate, self.mg_freq, LfoModTarget::MgFreq);
         p.eg1.delay = ev(tapers.eg1_delay, self.eg1_delay, LfoModTarget::Eg1Delay);
         p.eg1.attack = ev(tapers.eg1_attack, self.eg1_attack, LfoModTarget::Eg1Attack);
-        p.eg1.release = ev(tapers.eg1_release, self.eg1_release, LfoModTarget::Eg1Release);
+        p.eg1.release = ev(
+            tapers.eg1_release,
+            self.eg1_release,
+            LfoModTarget::Eg1Release,
+        );
         p.eg2.hold = tapers.eval_norm(tapers.eg2_hold, f64::from(self.eg2_hold.clamp(0.0, 1.0)));
         p.eg2.attack = ev(tapers.eg2_attack, self.eg2_attack, LfoModTarget::Eg2Attack);
         p.eg2.decay = ev(tapers.eg2_decay, self.eg2_decay, LfoModTarget::Eg2Decay);
-        p.eg2.sustain = ev(tapers.eg2_sustain, self.eg2_sustain, LfoModTarget::Eg2Sustain);
-        p.eg2.release = ev(tapers.eg2_release, self.eg2_release, LfoModTarget::Eg2Release);
+        p.eg2.sustain = ev(
+            tapers.eg2_sustain,
+            self.eg2_sustain,
+            LfoModTarget::Eg2Sustain,
+        );
+        p.eg2.release = ev(
+            tapers.eg2_release,
+            self.eg2_release,
+            LfoModTarget::Eg2Release,
+        );
         p.volume = ev(tapers.volume, self.volume, LfoModTarget::Volume);
         p.esp_gain = tapers.eval_norm(tapers.esp_gain, f64::from(self.esp_level.clamp(0.0, 1.0)));
-        p.esp_low_cut = tapers.eval_norm(tapers.esp_low_cut, f64::from(self.esp_low.clamp(0.0, 1.0)));
-        p.esp_high_cut = tapers.eval_norm(tapers.esp_high_cut, f64::from(self.esp_high.clamp(0.0, 1.0)));
+        p.esp_low_cut =
+            tapers.eval_norm(tapers.esp_low_cut, f64::from(self.esp_low.clamp(0.0, 1.0)));
+        p.esp_high_cut = tapers.eval_norm(
+            tapers.esp_high_cut,
+            f64::from(self.esp_high.clamp(0.0, 1.0)),
+        );
         p.esp_cv_adjust = tapers.eval_norm(tapers.esp_cv, f64::from(self.esp_cv.clamp(0.0, 1.0)));
         p.esp_threshold = tapers.eval_norm(tapers.esp_thr, f64::from(self.esp_thr.clamp(0.0, 1.0)));
         p
@@ -289,7 +305,8 @@ struct VoiceSlot {
 
 impl VoiceSlot {
     fn new(voice: Voice, idx: usize) -> Self {
-        let seed = 0x1F20_2026_0000_0001_u64.wrapping_add((idx as u64 + 1) * 0x9E37_79B9_7F4A_7C15);
+        let voice_offset = (idx as u64 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        let seed = 0x1F20_2026_0000_0001_u64.wrapping_add(voice_offset);
         Self {
             voice,
             character: Character::new(seed),
@@ -429,7 +446,9 @@ impl PolyEngine {
         }
     }
 
-    pub fn tapers(&self) -> &TaperTable { &self.tapers }
+    pub fn tapers(&self) -> &TaperTable {
+        &self.tapers
+    }
 
     pub fn all_notes_off(&mut self) {
         self.held_len = 0;
@@ -482,12 +501,7 @@ impl PolyEngine {
         s.voice.note_off();
     }
 
-    fn handle_note_on(
-        &mut self,
-        note: u8,
-        cf: &ControlFrame,
-        lfo_settings: &[LfoSettings; LFOS],
-    ) {
+    fn handle_note_on(&mut self, note: u8, cf: &ControlFrame, lfo_settings: &[LfoSettings; LFOS]) {
         let is_unison = cf.unison;
         let is_poly = cf.poly && !cf.unison;
         let n_voices = cf.voices.clamp(2, MAX_PRIMARY_VOICES);
@@ -495,7 +509,10 @@ impl PolyEngine {
 
         if !is_poly {
             // MONO or UNISON
-            if let Some(pos) = self.held_keys[..self.held_len].iter().position(|&k| k == note) {
+            if let Some(pos) = self.held_keys[..self.held_len]
+                .iter()
+                .position(|&k| k == note)
+            {
                 for j in pos + 1..self.held_len {
                     self.held_keys[j - 1] = self.held_keys[j];
                 }
@@ -517,10 +534,17 @@ impl PolyEngine {
                 let restart_shared = !was_sounding || cf.retrigger;
                 for k in 0..count {
                     self.trigger_slot(k, target, cf.retrigger, was_sounding);
-                    self.lfos.note_on(Some(k), lfo_settings, k == 0 && restart_shared);
+                    self.lfos
+                        .note_on(Some(k), lfo_settings, k == 0 && restart_shared);
                     if cf.doubled {
-                        self.trigger_slot(MAX_PRIMARY_VOICES + k, target, cf.retrigger, was_sounding);
-                        self.lfos.note_on(Some(MAX_PRIMARY_VOICES + k), lfo_settings, false);
+                        self.trigger_slot(
+                            MAX_PRIMARY_VOICES + k,
+                            target,
+                            cf.retrigger,
+                            was_sounding,
+                        );
+                        self.lfos
+                            .note_on(Some(MAX_PRIMARY_VOICES + k), lfo_settings, false);
                     }
                 }
             }
@@ -548,7 +572,8 @@ impl PolyEngine {
 
         let restart_shared = !any_held_before || cf.retrigger;
         self.trigger_slot(chosen, note, true, false);
-        self.lfos.note_on(Some(chosen), lfo_settings, restart_shared);
+        self.lfos
+            .note_on(Some(chosen), lfo_settings, restart_shared);
         if cf.doubled {
             let twin = MAX_PRIMARY_VOICES + chosen;
             self.trigger_slot(twin, note, true, false);
@@ -562,7 +587,10 @@ impl PolyEngine {
         let n_voices = cf.voices.clamp(2, MAX_PRIMARY_VOICES);
 
         if !is_poly {
-            if let Some(pos) = self.held_keys[..self.held_len].iter().position(|&k| k == note) {
+            if let Some(pos) = self.held_keys[..self.held_len]
+                .iter()
+                .position(|&k| k == note)
+            {
                 for j in pos + 1..self.held_len {
                     self.held_keys[j - 1] = self.held_keys[j];
                 }
@@ -636,7 +664,10 @@ impl PolyEngine {
         let cutoff_lift = self.aftertouch * AFTERTOUCH_LP_LIFT;
 
         // Handle mode switches cleanly so no orphaned voices linger
-        if cf.poly != self.last_poly || cf.unison != self.last_unison || cf.doubled != self.last_doubled {
+        if cf.poly != self.last_poly
+            || cf.unison != self.last_unison
+            || cf.doubled != self.last_doubled
+        {
             if !cf.doubled && self.last_doubled {
                 for k in MAX_PRIMARY_VOICES..MAX_TOTAL_VOICES {
                     if self.slots[k].held {
@@ -726,18 +757,31 @@ impl PolyEngine {
                     .target_offsets(lfo_routing, lfo_settings, None, &mut shared_offs);
             }
 
-            let eff_entropy = f64::from(apply_offset(cf.entropy, shared_offs[LfoModTarget::Entropy.index()]));
-            let eff_spread = f64::from(apply_offset(cf.spread, shared_offs[LfoModTarget::Spread.index()]));
-            let eff_inner = f64::from(apply_offset(cf.inner, shared_offs[LfoModTarget::Inner.index()]));
-            let eff_double_cents =
-                f64::from(apply_offset(cf.double_cents / 100.0, shared_offs[LfoModTarget::Double.index()]))
-                    * 100.0;
-            let eff_drive_db =
-                f64::from(apply_offset(cf.drive_db / 24.0, shared_offs[LfoModTarget::Drive.index()])) * 24.0;
-            let eff_level_db =
-                f64::from(apply_offset((cf.level_db + 30.0) / 42.0, shared_offs[LfoModTarget::Level.index()]))
-                    * 42.0
-                    - 30.0;
+            let eff_entropy = f64::from(apply_offset(
+                cf.entropy,
+                shared_offs[LfoModTarget::Entropy.index()],
+            ));
+            let eff_spread = f64::from(apply_offset(
+                cf.spread,
+                shared_offs[LfoModTarget::Spread.index()],
+            ));
+            let eff_inner = f64::from(apply_offset(
+                cf.inner,
+                shared_offs[LfoModTarget::Inner.index()],
+            ));
+            let eff_double_cents = f64::from(apply_offset(
+                cf.double_cents / 100.0,
+                shared_offs[LfoModTarget::Double.index()],
+            )) * 100.0;
+            let eff_drive_db = f64::from(apply_offset(
+                cf.drive_db / 24.0,
+                shared_offs[LfoModTarget::Drive.index()],
+            )) * 24.0;
+            let eff_level_db = f64::from(apply_offset(
+                (cf.level_db + 30.0) / 42.0,
+                shared_offs[LfoModTarget::Level.index()],
+            )) * 42.0
+                - 30.0;
 
             // Compute calibrated auto-gain compensation for DRIVE
             let ag_curve = if cf.ftype {
@@ -789,7 +833,11 @@ impl PolyEngine {
                 &mut self.slots,
                 |slot, idx| {
                     let is_twin = idx >= MAX_PRIMARY_VOICES;
-                    let k = if is_twin { idx - MAX_PRIMARY_VOICES } else { idx };
+                    let k = if is_twin {
+                        idx - MAX_PRIMARY_VOICES
+                    } else {
+                        idx
+                    };
 
                     // Update stereo target pan gains & display position
                     let (tl, tr, tpos) = if cf.doubled {
@@ -808,7 +856,8 @@ impl PolyEngine {
                     } else if is_mono {
                         (1.0, 1.0, 0.0)
                     } else {
-                        let (gl, gr) = voice_gains(eff_spread, eff_inner, cf.placement, k, n_voices);
+                        let (gl, gr) =
+                            voice_gains(eff_spread, eff_inner, cf.placement, k, n_voices);
                         let at = voice_at(eff_spread, eff_inner, cf.placement, k, n_voices) as f32;
                         (gl, gr, at)
                     };
@@ -851,7 +900,8 @@ impl PolyEngine {
                     while off < sub_len {
                         let chunk = (sub_len - off).min(CTRL_SUB_BLOCK);
                         let (ent_cents, ent_cutoff) =
-                            slot.character.advance(chunk as u32, eff_entropy, sample_rate);
+                            slot.character
+                                .advance(chunk as u32, eff_entropy, sample_rate);
                         slot.voice.set_voice_detune_cents(ent_cents + dbl_cents);
                         let _ = slot.voice.set_voice_cutoff_offset(ent_cutoff);
                         slot.pan_pos += (slot.target_pos - slot.pan_pos) * 0.25;

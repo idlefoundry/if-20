@@ -301,11 +301,7 @@ fn exp_anchor(v: f64, inv_vt: f64, scale: f64, v_ref: &mut f64, val_ref: &mut f6
                             du,
                             fma(
                                 du,
-                                fma(
-                                    du,
-                                    fma(du, 1.0 / 40_320.0, 1.0 / 5_040.0),
-                                    1.0 / 720.0,
-                                ),
+                                fma(du, fma(du, 1.0 / 40_320.0, 1.0 / 5_040.0), 1.0 / 720.0),
                                 1.0 / 120.0,
                             ),
                             1.0 / 24.0,
@@ -642,10 +638,7 @@ impl DiodePair {
     pub fn static_at(&self, v: f64) -> (f64, f64) {
         let e = (v * self.inv_vte).exp();
         let inv_e = 1.0 / e;
-        (
-            self.is * (e - inv_e),
-            self.is * (e + inv_e) * self.inv_vte,
-        )
+        (self.is * (e - inv_e), self.is * (e + inv_e) * self.inv_vte)
     }
 
     /// The voltage at which the pair's exponential law `2 is sinh(v / n vt)` carries `i`.
@@ -2308,18 +2301,25 @@ impl Block<8, 6, 4, 2> {
         let o1 = fma(
             self.bo[1][3],
             u3,
-            fma(
-                self.bo[1][2],
-                u2,
-                fma(self.bo[1][1], u1, self.bo[1][0]),
-            ),
-        ) + fma(self.ao[1][0], h0[0], fma(self.ao[1][6], h0[6], self.ao[1][7] * h0[7]))
-            + fma(self.ko[1][2], y[2], fma(self.ko[1][3], y[3], self.ko[1][4] * y[4]));
+            fma(self.bo[1][2], u2, fma(self.bo[1][1], u1, self.bo[1][0])),
+        ) + fma(
+            self.ao[1][0],
+            h0[0],
+            fma(self.ao[1][6], h0[6], self.ao[1][7] * h0[7]),
+        ) + fma(
+            self.ko[1][2],
+            y[2],
+            fma(self.ko[1][3], y[3], self.ko[1][4] * y[4]),
+        );
 
         let mut h = [0.0; 8];
         for i in [0, 6, 7] {
             h[i] = fma(self.gam[i][3], u3, fma(self.gam[i][1], u1, self.gam[i][0]))
-                + fma(self.phi[i][0], h0[0], fma(self.phi[i][6], h0[6], self.phi[i][7] * h0[7]))
+                + fma(
+                    self.phi[i][0],
+                    h0[0],
+                    fma(self.phi[i][6], h0[6], self.phi[i][7] * h0[7]),
+                )
                 + fma(self.psi[i][2], y[2], self.psi[i][3] * y[3]);
         }
         for i in 1..6 {
@@ -2813,11 +2813,7 @@ pub(crate) fn factor_solve_recip_two<const P: usize>(
 
 /// Zero-division forward/back substitution using a reciprocal-pivot LU from [`factor_solve_recip`].
 #[inline]
-pub(crate) fn back_recip<const P: usize>(
-    lu: &[[f64; P]; P],
-    piv: &[u8; P],
-    b: &mut [f64; P],
-) {
+pub(crate) fn back_recip<const P: usize>(lu: &[[f64; P]; P], piv: &[u8; P], b: &mut [f64; P]) {
     let x: [f64; P] = std::array::from_fn(|i| b[(piv[i] as usize).min(P - 1)]);
     *b = x;
     for i in 1..P {
@@ -4138,9 +4134,7 @@ impl Klm307Stage {
             }
             r[6] = p[6] - p0[6] - dot4(&b.k[6][6..10], &y[6..10]);
             r[7] = p[7] - p0[7] - (dot8(&b.k[7][0..8], &y[0..8]) + b.k[7][9] * y[9]);
-            r[8] = p[8]
-                - p0[8]
-                - fma(b.k[8][7], y[7], fma(b.k[8][8], y[8], b.k[8][9] * y[9]));
+            r[8] = p[8] - p0[8] - fma(b.k[8][7], y[7], fma(b.k[8][8], y[8], b.k[8][9] * y[9]));
             r[9] = p[9] - p0[9] - dot4(&b.k[9][6..10], &y[6..10]);
 
             let mut reused_lu = false;
@@ -4250,7 +4244,11 @@ impl Klm307Stage {
         }
         for i in 8..12 {
             h[i] += dot4(&b.phi[i][8..12], &b.h[8..12])
-                + fma(b.psi[i][6], y[6], fma(b.psi[i][7], y[7], b.psi[i][8] * y[8]));
+                + fma(
+                    b.psi[i][6],
+                    y[6],
+                    fma(b.psi[i][7], y[7], b.psi[i][8] * y[8]),
+                );
         }
         b.h_prev = b.h;
         b.h = h;
@@ -4454,8 +4452,8 @@ impl Rev1 {
         input: f64,
         options: Options,
     ) -> Result<Rev1, String> {
-        if !rate.is_finite() || !(8_000.0..=1_000_000.0).contains(&rate) {
-            return Err("the filters' rate must be finite, 8 kHz to 1 MHz".into());
+        if !(8_000.0..=super::MAX_SAMPLE_RATE).contains(&rate) {
+            return Err(format!("unsupported filter solve rate {rate} Hz"));
         }
         check(&controls)?;
         check_calibration(&cal)?;
@@ -4480,8 +4478,8 @@ impl Rev1 {
         }
         let alt = match alt {
             Some(a) => {
-                if !a.is_finite() || !(8_000.0..=1_000_000.0).contains(&a) || a == rate {
-                    return Err("the second rate must be finite, 8 kHz to 1 MHz, and differ".into());
+                if !(8_000.0..=super::MAX_SAMPLE_RATE).contains(&a) || a == rate {
+                    return Err(format!("invalid alternate filter solve rate {a} Hz"));
                 }
                 Some(Box::new(rate_set(
                     &parts,
@@ -4959,7 +4957,9 @@ impl Rev1 {
             return [h[0], l[0], v[0]];
         }
         let uh = [1.0, mixed, self.fc[0], self.fneg];
-        let h = self.hp.step_hp_korg35(&mut self.hpd, &uh, &mut self.counters[0]);
+        let h = self
+            .hp
+            .step_hp_korg35(&mut self.hpd, &uh, &mut self.counters[0]);
         if let Some(k) = &mut self.klm307 {
             let uj = [1.0, h[0], self.fc[1], self.fneg, self.controls.eg2_vca];
             let j = k.step(h[0], self.fneg, &mut self.counters[1]);
@@ -4970,7 +4970,9 @@ impl Rev1 {
             return [h[0], j[0], j[2]];
         }
         let ul = [1.0, h[0], self.fc[1], self.fneg];
-        let l = self.lp.step_korg35(&mut self.lpd, &ul, &mut self.counters[1]);
+        let l = self
+            .lp
+            .step_korg35(&mut self.lpd, &ul, &mut self.counters[1]);
         let uv = [1.0, l[0], self.controls.eg2_vca];
         let v = match &mut self.vca {
             Some(vs) => vs.block.step(&mut vs.d, &uv, &mut self.counters[2])[0],
@@ -5703,14 +5705,14 @@ impl Switch {
 /// The path as the plug-in would run it: the host's samples at the high-pass's input
 /// upsampled by [`Up2`] stages, the filters and VCA at `factor` times the host's rate, SIGNAL OUT
 /// decimated by the kit's `over::Half` stages. HI ([`Path::with_quality`]) changes between twice
-/// and four times as its settings ask ([`SWITCH_UP`]).
+/// and four times as its settings ask ([`SWITCH_UP`]) when the solver can use both rates.
 #[derive(Debug, Clone)]
 pub struct Path {
     pub model: Rev1,
     up: Vec<super::up::Up2>,
     down: Vec<super::up::Down2>,
     factor: usize,
-    buf: [f64; 8],
+    buf: [f64; MAX_HI_FACTOR],
     switch: Option<Box<Switch>>,
     /// The model's output read ([`Read::index`]).
     read: usize,
@@ -5744,6 +5746,25 @@ pub enum Rate {
     Fixed(usize),
 }
 
+// Keep the prewarp ceiling (20 kHz) below the solver's Nyquist frequency.
+const MIN_HI_SOLVE_RATE: f64 = 48_000.0;
+pub(super) const MAX_HI_FACTOR: usize = 64;
+
+impl Rate {
+    pub(super) fn fixed_factor(self, host: f64) -> Result<usize, String> {
+        match self {
+            // At high host rates the native rate is already above the circuit bandwidth.
+            Self::Hi if host * 2.0 > super::MAX_SAMPLE_RATE => Ok(1),
+            Self::Hi => [2, 4, 8, 16, 32, MAX_HI_FACTOR]
+                .into_iter()
+                .find(|&factor| host * factor as f64 >= MIN_HI_SOLVE_RATE)
+                .ok_or_else(|| format!("unsupported filter host rate {host} Hz")),
+            Self::Fixed(factor @ (2 | 4 | 8)) => Ok(factor),
+            Self::Fixed(_) => Err("the oversampling factor is 2, 4 or 8".into()),
+        }
+    }
+}
+
 impl Path {
     /// `factor` 2, 4 or 8.
     pub fn new(
@@ -5767,11 +5788,13 @@ impl Path {
         controls: Controls,
         options: Options,
     ) -> Result<Path, String> {
-        match rate {
-            Rate::Hi => Path::switching_on(cal, read, host, panel, controls, options),
-            Rate::Fixed(factor) => {
-                Path::fixed_on(cal, read, host, factor, panel, controls, options)
-            }
+        if rate == Rate::Hi
+            && (MIN_HI_SOLVE_RATE / 2.0..=super::MAX_SAMPLE_RATE / 4.0).contains(&host)
+        {
+            Path::switching_on(cal, read, host, panel, controls, options)
+        } else {
+            let factor = rate.fixed_factor(host)?;
+            Path::fixed_on(cal, read, host, factor, panel, controls, options)
         }
     }
 
@@ -5799,7 +5822,8 @@ impl Path {
         }
     }
 
-    /// HI's path: twice the host's rate, four times where the high-pass's pair asks.
+    /// HI's path: twice the host's rate, four times where the high-pass's pair asks,
+    /// or a fixed factor when that range would put the solver outside its operating rates.
     pub fn switching(
         host: f64,
         panel: &Panel,
@@ -5850,7 +5874,7 @@ impl Path {
             up: vec![super::up::Up2::new()],
             down: vec![outer],
             factor: 2,
-            buf: [0.0; 8],
+            buf: [0.0; MAX_HI_FACTOR],
             switch: Some(Box::new(Switch {
                 d: down.delay(),
                 up: inner,
@@ -6000,9 +6024,6 @@ impl Path {
         controls: Controls,
         options: Options,
     ) -> Result<Path, String> {
-        if ![2, 4, 8].contains(&factor) {
-            return Err("the oversampling factor is 2, 4 or 8".into());
-        }
         let mut model = Rev1::on(
             cal,
             host * factor as f64,
@@ -6029,7 +6050,7 @@ impl Path {
             up,
             down,
             factor,
-            buf: [0.0; 8],
+            buf: [0.0; MAX_HI_FACTOR],
             switch: None,
             read,
         })
@@ -6948,24 +6969,41 @@ mod tests {
                     let mut worst = 0.0_f64;
                     for i in 0..6 {
                         for j in 0..8 {
-                            worst = worst.max((m.hp.ap[i][j] - r.hp.ap[i][j]).abs() / r.hp.ap[i][j].abs().max(1.0));
+                            worst = worst.max(
+                                (m.hp.ap[i][j] - r.hp.ap[i][j]).abs()
+                                    / r.hp.ap[i][j].abs().max(1.0),
+                            );
                         }
                         for j in 0..4 {
-                            worst = worst.max((m.hp.bp[i][j] - r.hp.bp[i][j]).abs() / r.hp.bp[i][j].abs().max(1.0));
+                            worst = worst.max(
+                                (m.hp.bp[i][j] - r.hp.bp[i][j]).abs()
+                                    / r.hp.bp[i][j].abs().max(1.0),
+                            );
                         }
                         for j in 0..6 {
-                            worst = worst.max((m.hp.k[i][j] - r.hp.k[i][j]).abs() / r.hp.k[i][j].abs().max(1.0));
+                            worst = worst.max(
+                                (m.hp.k[i][j] - r.hp.k[i][j]).abs() / r.hp.k[i][j].abs().max(1.0),
+                            );
                         }
                     }
                     for i in 0..2 {
                         for j in 0..8 {
-                            worst = worst.max((m.hp.ao[i][j] - r.hp.ao[i][j]).abs() / r.hp.ao[i][j].abs().max(1.0));
+                            worst = worst.max(
+                                (m.hp.ao[i][j] - r.hp.ao[i][j]).abs()
+                                    / r.hp.ao[i][j].abs().max(1.0),
+                            );
                         }
                         for j in 0..4 {
-                            worst = worst.max((m.hp.bo[i][j] - r.hp.bo[i][j]).abs() / r.hp.bo[i][j].abs().max(1.0));
+                            worst = worst.max(
+                                (m.hp.bo[i][j] - r.hp.bo[i][j]).abs()
+                                    / r.hp.bo[i][j].abs().max(1.0),
+                            );
                         }
                         for j in 0..6 {
-                            worst = worst.max((m.hp.ko[i][j] - r.hp.ko[i][j]).abs() / r.hp.ko[i][j].abs().max(1.0));
+                            worst = worst.max(
+                                (m.hp.ko[i][j] - r.hp.ko[i][j]).abs()
+                                    / r.hp.ko[i][j].abs().max(1.0),
+                            );
                         }
                     }
                     assert!(
@@ -6979,24 +7017,42 @@ mod tests {
                         let mut kworst = 0.0_f64;
                         for i in 0..10 {
                             for j in 0..12 {
-                                kworst = kworst.max((mk.block.ap[i][j] - rk.block.ap[i][j]).abs() / rk.block.ap[i][j].abs().max(1.0));
+                                kworst = kworst.max(
+                                    (mk.block.ap[i][j] - rk.block.ap[i][j]).abs()
+                                        / rk.block.ap[i][j].abs().max(1.0),
+                                );
                             }
                             for j in 0..5 {
-                                kworst = kworst.max((mk.block.bp[i][j] - rk.block.bp[i][j]).abs() / rk.block.bp[i][j].abs().max(1.0));
+                                kworst = kworst.max(
+                                    (mk.block.bp[i][j] - rk.block.bp[i][j]).abs()
+                                        / rk.block.bp[i][j].abs().max(1.0),
+                                );
                             }
                             for j in 0..10 {
-                                kworst = kworst.max((mk.block.k[i][j] - rk.block.k[i][j]).abs() / rk.block.k[i][j].abs().max(1.0));
+                                kworst = kworst.max(
+                                    (mk.block.k[i][j] - rk.block.k[i][j]).abs()
+                                        / rk.block.k[i][j].abs().max(1.0),
+                                );
                             }
                         }
                         for i in 0..3 {
                             for j in 0..12 {
-                                kworst = kworst.max((mk.block.ao[i][j] - rk.block.ao[i][j]).abs() / rk.block.ao[i][j].abs().max(1.0));
+                                kworst = kworst.max(
+                                    (mk.block.ao[i][j] - rk.block.ao[i][j]).abs()
+                                        / rk.block.ao[i][j].abs().max(1.0),
+                                );
                             }
                             for j in 0..5 {
-                                kworst = kworst.max((mk.block.bo[i][j] - rk.block.bo[i][j]).abs() / rk.block.bo[i][j].abs().max(1.0));
+                                kworst = kworst.max(
+                                    (mk.block.bo[i][j] - rk.block.bo[i][j]).abs()
+                                        / rk.block.bo[i][j].abs().max(1.0),
+                                );
                             }
                             for j in 0..10 {
-                                kworst = kworst.max((mk.block.ko[i][j] - rk.block.ko[i][j]).abs() / rk.block.ko[i][j].abs().max(1.0));
+                                kworst = kworst.max(
+                                    (mk.block.ko[i][j] - rk.block.ko[i][j]).abs()
+                                        / rk.block.ko[i][j].abs().max(1.0),
+                                );
                             }
                         }
                         assert!(
