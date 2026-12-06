@@ -616,8 +616,8 @@ pub struct Core {
 
 impl Core {
     pub fn new(map: Arc<CoreMap>, rate: f64) -> Result<Self, String> {
-        if !(rate.is_finite() && (8_000.0..=1_000_000.0).contains(&rate)) {
-            return Err("core rate must be within 8 kHz to 1 MHz".into());
+        if !(super::MIN_SAMPLE_RATE..=super::MAX_SAMPLE_RATE).contains(&rate) {
+            return Err(format!("unsupported core sample rate {rate} Hz"));
         }
         let e = map.at(1e-6);
         let v = map.end;

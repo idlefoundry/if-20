@@ -166,14 +166,11 @@ impl LfoSlotParams {
             mono: BoolParam::new(format!("{p} Mono"), def.mono),
             uni: BoolParam::new(format!("{p} Unipolar"), def.uni),
             rev: BoolParam::new(format!("{p} Reverse"), def.rev),
-            wave: IntParam::new(
+            wave: labeled_int(
                 format!("{p} Waveform"),
                 def.wave.index() as i32,
-                IntRange::Linear { min: 0, max: 5 },
-            )
-            .with_value_to_string(Arc::new(|v| {
-                LfoWave::from_index(v.max(0) as usize).label().to_string()
-            })),
+                LfoWave::ALL.map(LfoWave::label),
+            ),
             shape_cont: FloatParam::new(
                 format!("{p} Shape"),
                 def.shape_cont,
@@ -184,17 +181,13 @@ impl LfoSlotParams {
                 rate_to_travel(def.rate_hz),
                 FloatRange::Linear { min: 0.0, max: 1.0 },
             )
-            .with_value_to_string(Arc::new(|t| format!("{:.2} Hz", rate_from_travel(t)))),
-            division: IntParam::new(
+            .with_value_to_string(Arc::new(|t| format!("{:.2} Hz", rate_from_travel(t))))
+            .with_string_to_value(Arc::new(|text| number_with_unit(text, "Hz").map(rate_to_travel))),
+            division: labeled_int(
                 format!("{p} Division"),
                 def.division.index() as i32,
-                IntRange::Linear { min: 0, max: 17 },
-            )
-            .with_value_to_string(Arc::new(|v| {
-                LfoDivision::from_index(v.max(0) as usize)
-                    .label()
-                    .to_string()
-            })),
+                LfoDivision::ALL.map(LfoDivision::label),
+            ),
             phase: FloatParam::new(
                 format!("{p} Phase"),
                 def.phase_deg,
@@ -219,25 +212,31 @@ impl LfoSlotParams {
                 } else {
                     format!("Out {:.2} s", -s)
                 }
+            }))
+            .with_string_to_value(Arc::new(|text| {
+                if text.eq_ignore_ascii_case("Off") {
+                    return Some(fade_to_travel(0.0));
+                }
+                let (direction, seconds) = text.split_once(' ')?;
+                let sign = if direction.eq_ignore_ascii_case("In") {
+                    1.0
+                } else if direction.eq_ignore_ascii_case("Out") {
+                    -1.0
+                } else {
+                    return None;
+                };
+                let seconds = number_with_unit(seconds, "s")?;
+                (seconds >= 0.0).then(|| fade_to_travel(sign * seconds))
             })),
-            mode: IntParam::new(
+            mode: labeled_int(
                 format!("{p} Mode"),
                 match def.mode {
                     LfoMode::Free => 0,
                     LfoMode::Retrig => 1,
                     LfoMode::Env => 2,
                 },
-                IntRange::Linear { min: 0, max: 2 },
-            )
-            .with_value_to_string(Arc::new(|v| {
-                match v {
-                    1 => LfoMode::Retrig,
-                    2 => LfoMode::Env,
-                    _ => LfoMode::Free,
-                }
-                .label()
-                .to_string()
-            })),
+                LfoMode::ALL.map(LfoMode::label),
+            ),
         }
     }
 
@@ -497,6 +496,12 @@ pub struct Ms20Params {
     pub midi_map: crate::midi_learn::PersistedMidiMap,
 }
 
+fn number_with_unit(text: &str, unit: &str) -> Option<f32> {
+    let text = text.trim();
+    let value: f32 = text.strip_suffix(unit).unwrap_or(text).trim_end().parse().ok()?;
+    value.is_finite().then_some(value)
+}
+
 fn dial(name: &str, default: f32) -> FloatParam {
     FloatParam::new(
         name,
@@ -509,23 +514,58 @@ fn dial(name: &str, default: f32) -> FloatParam {
     .with_smoother(SmoothingStyle::Linear(8.0))
 }
 
-fn det4(name: &str, default: i32, labels: &'static [&'static str; 4]) -> IntParam {
-    IntParam::new(name, default, IntRange::Linear { min: 0, max: 3 }).with_value_to_string(
-        Arc::new(move |v| labels[(v as usize).min(3)].to_string()),
-    )
+fn labeled_int<const N: usize>(
+    name: impl Into<String>,
+    default: i32,
+    labels: [&'static str; N],
+) -> IntParam {
+    let max = N as i32 - 1;
+    IntParam::new(name, default, IntRange::Linear { min: 0, max })
+        .with_value_to_string(Arc::new(move |value| {
+            labels[value.clamp(0, max) as usize].to_string()
+        }))
+        .with_string_to_value(Arc::new(move |text| {
+            labels
+                .iter()
+                .position(|label| label.eq_ignore_ascii_case(text))
+                .map(|index| index as i32)
+                .or_else(|| text.parse().ok())
+        }))
+}
+
+fn labeled_bool(
+    name: &str,
+    default: bool,
+    labels: [&'static str; 2],
+    on_alias: Option<&'static str>,
+) -> BoolParam {
+    BoolParam::new(name, default)
+        .with_value_to_string(Arc::new(move |value| {
+            labels[usize::from(value)].to_string()
+        }))
+        .with_string_to_value(Arc::new(move |text| {
+            // The default NIH-plug parser also treats "on" and "true" as true
+            // and falls back to false for any other input.
+            Some(
+                [labels[1], "on", "true"]
+                    .into_iter()
+                    .chain(on_alias)
+                    .any(|label| label.eq_ignore_ascii_case(text)),
+            )
+        }))
 }
 
 impl Default for Ms20Params {
     fn default() -> Self {
         let arp_def = ArpParamsValues::default();
         Self {
-            wave1: det4("VCO1 Waveform", 1, &["Triangle", "Saw", "Pulse", "Noise"]),
+            wave1: labeled_int("VCO1 Waveform", 1, ["Triangle", "Saw", "Pulse", "Noise"]),
             pw: dial("VCO1 PW", 5.0),
-            scale1: det4("VCO1 Scale", 2, &["32'", "16'", "8'", "4'"]),
+            scale1: labeled_int("VCO1 Scale", 2, ["32'", "16'", "8'", "4'"]),
             porta: dial("Portamento", 0.0),
-            wave2: det4("VCO2 Waveform", 0, &["Saw", "Square", "Pulse", "Ring"]),
+            wave2: labeled_int("VCO2 Waveform", 0, ["Saw", "Square", "Pulse", "Ring"]),
             pitch: dial("VCO2 Pitch", 5.0),
-            scale2: det4("VCO2 Scale", 1, &["16'", "8'", "4'", "2'"]),
+            scale2: labeled_int("VCO2 Scale", 1, ["16'", "8'", "4'", "2'"]),
             tune: dial("Master Tune", 5.0),
 
             lvl1: dial("VCO1 Level", 7.0),
@@ -565,66 +605,35 @@ impl Default for Ms20Params {
 
             sync: BoolParam::new("VCO Sync", false),
             fm: BoolParam::new("VCO FM", false),
-            ftype: BoolParam::new("Filter Type", false).with_value_to_string(Arc::new(|v| {
-                if v {
-                    "REV 2 (LM13600)".to_string()
-                } else {
-                    "REV 1 (Korg35)".to_string()
-                }
-            })),
+            ftype: labeled_bool(
+                "Filter Type",
+                false,
+                ["REV 1 (Korg35)", "REV 2 (LM13600)"],
+                Some("REV 2"),
+            ),
 
             // Output / Voices / Stereo Panel
             poly: BoolParam::new("Poly", true),
             unison: BoolParam::new("Unison", false),
             voices: IntParam::new("Voices", 8, IntRange::Linear { min: 2, max: 10 }),
-            entropy: FloatParam::new(
-                "Entropy",
-                0.05,
-                FloatRange::Linear { min: 0.0, max: 1.0 },
-            )
-            .with_unit("%")
-            .with_value_to_string(formatters::v2s_f32_percentage(0))
-            .with_string_to_value(formatters::s2v_f32_percentage()),
-            note_priority: IntParam::new("Priority", 1, IntRange::Linear { min: 0, max: 2 })
-                .with_value_to_string(Arc::new(|v| match v {
-                    0 => "Low".to_string(),
-                    2 => "High".to_string(),
-                    _ => "Last".to_string(),
-                })),
+            entropy: FloatParam::new("Entropy", 0.05, FloatRange::Linear { min: 0.0, max: 1.0 })
+                .with_unit("%")
+                .with_value_to_string(formatters::v2s_f32_percentage(0))
+                .with_string_to_value(formatters::s2v_f32_percentage()),
+            note_priority: labeled_int("Priority", 1, ["Low", "Last", "High"]),
             retrigger: BoolParam::new("Retrigger", true),
-            doubled: BoolParam::new("Stereo Mode", false).with_value_to_string(Arc::new(|v| {
-                if v {
-                    "Double".to_string()
-                } else {
-                    "Scatter".to_string()
-                }
-            })),
-            placement: IntParam::new("Placement", 0, IntRange::Linear { min: 0, max: 1 })
-                .with_value_to_string(Arc::new(|v| {
-                    if v == 1 {
-                        "Center".to_string()
-                    } else {
-                        "Even".to_string()
-                    }
-                })),
-            spread: FloatParam::new(
-                "Width",
-                0.60,
-                FloatRange::Linear { min: 0.0, max: 1.0 },
-            )
-            .with_smoother(SmoothingStyle::Linear(10.0))
-            .with_unit("%")
-            .with_value_to_string(formatters::v2s_f32_percentage(0))
-            .with_string_to_value(formatters::s2v_f32_percentage()),
-            inner: FloatParam::new(
-                "Inner",
-                0.0,
-                FloatRange::Linear { min: 0.0, max: 1.0 },
-            )
-            .with_smoother(SmoothingStyle::Linear(10.0))
-            .with_unit("%")
-            .with_value_to_string(formatters::v2s_f32_percentage(0))
-            .with_string_to_value(formatters::s2v_f32_percentage()),
+            doubled: labeled_bool("Stereo Mode", false, ["Scatter", "Double"], None),
+            placement: labeled_int("Placement", 0, ["Even", "Center"]),
+            spread: FloatParam::new("Width", 0.60, FloatRange::Linear { min: 0.0, max: 1.0 })
+                .with_smoother(SmoothingStyle::Linear(10.0))
+                .with_unit("%")
+                .with_value_to_string(formatters::v2s_f32_percentage(0))
+                .with_string_to_value(formatters::s2v_f32_percentage()),
+            inner: FloatParam::new("Inner", 0.0, FloatRange::Linear { min: 0.0, max: 1.0 })
+                .with_smoother(SmoothingStyle::Linear(10.0))
+                .with_unit("%")
+                .with_value_to_string(formatters::v2s_f32_percentage(0))
+                .with_string_to_value(formatters::s2v_f32_percentage()),
             double: FloatParam::new(
                 "Detune",
                 15.0,
@@ -659,32 +668,12 @@ impl Default for Ms20Params {
             .with_smoother(SmoothingStyle::Linear(8.0))
             .with_unit(" dB")
             .with_value_to_string(formatters::v2s_f32_rounded(1)),
-            quality_hi: BoolParam::new("Quality", false).with_value_to_string(Arc::new(|v| {
-                if v {
-                    "HI".to_string()
-                } else {
-                    "LO".to_string()
-                }
-            })),
+            quality_hi: labeled_bool("Quality", false, ["LO", "HI"], None),
 
             // Arpeggiator (arp-contour)
             arp_on: BoolParam::new("Arp On", arp_def.on),
-            arp_shape: IntParam::new(
-                "Arp Shape",
-                arp_def.shape as i32,
-                IntRange::Linear { min: 0, max: 7 },
-            )
-            .with_value_to_string(Arc::new(|v| {
-                SHAPE_NAMES[(v.max(0) as usize).min(SHAPE_NAMES.len() - 1)].to_string()
-            })),
-            arp_rate: IntParam::new(
-                "Arp Rate",
-                arp_def.rate as i32,
-                IntRange::Linear { min: 0, max: 8 },
-            )
-            .with_value_to_string(Arc::new(|v| {
-                RATE_NAMES[(v.max(0) as usize).min(RATE_NAMES.len() - 1)].to_string()
-            })),
+            arp_shape: labeled_int("Arp Shape", arp_def.shape as i32, SHAPE_NAMES),
+            arp_rate: labeled_int("Arp Rate", arp_def.rate as i32, RATE_NAMES),
             arp_steps: IntParam::new(
                 "Arp Steps",
                 arp_def.steps as i32,
@@ -716,14 +705,12 @@ impl Default for Ms20Params {
             )
             .with_unit("%")
             .with_value_to_string(formatters::v2s_f32_rounded(0)),
-            arp_rests_ties: BoolParam::new("Arp Rests & Ties", arp_def.rests_ties)
-                .with_value_to_string(Arc::new(|v| {
-                    if v {
-                        "Wait".to_string()
-                    } else {
-                        "Skip".to_string()
-                    }
-                })),
+            arp_rests_ties: labeled_bool(
+                "Arp Rests & Ties",
+                arp_def.rests_ties,
+                ["Skip", "Wait"],
+                None,
+            ),
             arp_hold: BoolParam::new("Arp Hold", arp_def.hold),
             arp_pitch_invert: BoolParam::new("Arp Pitch Invert", arp_def.pitch_invert),
             arp_pitch_reverse: BoolParam::new("Arp Pitch Reverse", arp_def.pitch_reverse),
@@ -941,5 +928,57 @@ impl Ms20Params {
             arp_gate, arp_swing, arp_rests_ties, arp_hold,
             arp_pitch_invert, arp_pitch_reverse, arp_vel_invert, arp_vel_reverse
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lfo_host_text_uses_hertz_and_signed_seconds() {
+        let lfo = LfoSlotParams::new(0);
+        for (text, seconds) in [("Out 10.00 s", -10.0), ("Off", 0.0), ("In 10.00 s", 10.0)] {
+            assert_eq!(lfo.fade.string_to_normalized_value(text), Some(fade_to_travel(seconds)));
+        }
+        for rate in [0.01, 2.0, 50.0] {
+            assert_eq!(
+                lfo.rate.string_to_normalized_value(&format!("{rate:.2} Hz")),
+                Some(rate_to_travel(rate))
+            );
+        }
+        assert_eq!(lfo.fade.string_to_normalized_value("In NaN s"), None);
+        assert_eq!(lfo.rate.string_to_normalized_value("inf Hz"), None);
+    }
+
+    #[test]
+    fn host_parameter_text_round_trips() {
+        let params = Ms20Params::default();
+        let map = params.param_map();
+        let samples = 4000_usize.div_ceil(map.len()).clamp(5, 100);
+        let mut failures = Vec::new();
+        for (id, param, _) in map {
+            // SAFETY: every pointer comes from params, which outlives this loop.
+            unsafe {
+                let steps = param.step_count();
+                // Sample exactly as clap-validator does, with a denser sweep for
+                // continuous values and every legal position of a stepped parameter.
+                let values = (0..samples).map(|i| i as f32 / (samples - 1) as f32);
+                let intervals = steps.unwrap_or(1024);
+                for value in values.chain((0..=intervals).map(|i| i as f32 / intervals as f32)) {
+                    let text = param.normalized_value_to_string(value, true);
+                    let Some(parsed) = param.string_to_normalized_value(&text) else {
+                        failures.push(format!("{id} ({value}): could not parse {text:?}"));
+                        continue;
+                    };
+                    let output = param.normalized_value_to_string(parsed, true);
+                    if output != text || param.string_to_normalized_value(&output) != Some(parsed) {
+                        failures.push(format!("{id} ({value}): {text:?} -> {parsed} -> {output:?}"));
+                    }
+                }
+            }
+        }
+        assert!(failures.is_empty(), "{} conversion failures. First failures: {:?}",
+            failures.len(), &failures[..failures.len().min(10)]);
     }
 }

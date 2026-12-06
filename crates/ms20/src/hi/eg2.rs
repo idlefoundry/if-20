@@ -386,12 +386,14 @@ impl RateTiming {
         rate: f64,
         every: usize,
     ) -> Result<Self, String> {
-        if !rate.is_finite() || rate < 32_000.0 || !(1..=16).contains(&every) {
+        if !rate.is_finite() || rate < super::MIN_SAMPLE_RATE || !(1..=16).contains(&every) {
             return Err("invalid EG2 contour rate".into());
         }
         Ok(Self {
             timing: Timing::new(panel, trims, build)?,
-            h: every as f64 / rate,
+            // At low host rates, keep the prediction interval bounded. The event solver
+            // still advances by the actual elapsed time and can cross multiple predictions.
+            h: every as f64 / rate.max(32_000.0),
             elapsed: 0.0,
             curve: [[0.0; 4]; 2],
             ready: false,

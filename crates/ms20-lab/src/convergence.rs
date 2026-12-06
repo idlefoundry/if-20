@@ -4,7 +4,9 @@ use ms20_circuit::panel::{WaveformOne, WaveformTwo};
 use plugin_kit_spice::{Ngspice, Plot};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{f64::consts::TAU, path::Path, time::Instant};
+#[cfg(unix)]
+use std::time::Instant;
+use std::{f64::consts::TAU, path::Path};
 
 pub const DURATION: f64 = 0.3;
 pub const CPU_LIMIT: u64 = 1200;
@@ -1337,6 +1339,7 @@ fn child_accounting(out: &Path) -> Result<(i32, f64), String> {
     Ok((status, cpu))
 }
 
+/// Read a retained run or start the original Linux study with a child CPU limit.
 pub fn run(
     ng: &Ngspice,
     case: Case,
@@ -1346,6 +1349,21 @@ pub fn run(
     if out.join("settings.json").exists() {
         return retained(ng, case, options, out);
     }
+    run_fresh(ng, case, options, out)
+}
+
+#[cfg(not(unix))]
+fn run_fresh(_: &Ngspice, _: Case, _: SolverOptions, _: &Path) -> Result<StudyRun, String> {
+    Err("fresh convergence runs require Linux /proc/loadavg and Bash CPU accounting".into())
+}
+
+#[cfg(unix)]
+fn run_fresh(
+    ng: &Ngspice,
+    case: Case,
+    options: SolverOptions,
+    out: &Path,
+) -> Result<StudyRun, String> {
     let load: f64 = std::fs::read_to_string("/proc/loadavg")
         .map_err(|e| e.to_string())?
         .split_whitespace()

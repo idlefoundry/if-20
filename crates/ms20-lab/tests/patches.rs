@@ -300,6 +300,8 @@ fn patch_gate_rejects_nan_short_missing_auxiliary_and_missing_tools() {
     assert!(patches::run_gate(&ng, &normal, &root.path().join("run")).is_err());
 }
 
+// Runs ngspice through the Unix child CPU-limit wrapper.
+#[cfg(unix)]
 #[test]
 fn every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start() {
     let Some(ng) = plugin_kit_spice::for_test("all fourteen manual patch gates") else {
@@ -454,6 +456,7 @@ fn reference_plan_covers_controls_selectors_manual_patches_keyboard_and_button()
     }
 }
 
+#[cfg(unix)]
 fn patch_cache() -> std::path::PathBuf {
     std::env::var_os("MS20_PATCH_CACHE")
         .map(std::path::PathBuf::from)
@@ -462,6 +465,8 @@ fn patch_cache() -> std::path::PathBuf {
         })
 }
 
+// Runs ngspice through the Unix child CPU-limit wrapper.
+#[cfg(unix)]
 #[test]
 fn cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool() {
     let Some(ng) = plugin_kit_spice::for_test("cached patch guards") else {

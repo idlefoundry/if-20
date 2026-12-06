@@ -349,8 +349,7 @@ impl Plugin for If20Test {
     ) -> bool {
         ensure_precomputed();
         ensure_warm_tables();
-        self.sample_rate = f64::from(buffer_config.sample_rate.max(8_000.0));
-        self.expression.set_sample_rate(self.sample_rate as f32);
+        let sample_rate = f64::from(buffer_config.sample_rate);
 
         let max_f = (buffer_config.max_buffer_size as usize).max(SCRATCH_CAP);
         if self.ext_buf.len() < max_f {
@@ -362,10 +361,12 @@ impl Plugin for If20Test {
         let cf = self.snapshot_controls(1, false);
         let zero_offs = [0.0f32; lfo::LfoModTarget::COUNT];
         let panel = cf.to_panel(&self.tapers, &zero_offs);
-        self.pending_hold = panel.eg2.hold;
 
-        match PolyEngine::new(&panel, &CAL, self.sample_rate) {
+        match PolyEngine::new(&panel, &CAL, sample_rate) {
             Ok(mut eng) => {
+                self.sample_rate = sample_rate;
+                self.expression.set_sample_rate(buffer_config.sample_rate);
+                self.pending_hold = panel.eg2.hold;
                 // Share the engine's ArpWatch with the UI state lock-free
                 let watch_ptr = eng.arp.watch();
                 self.ui.arp_watch.publish(&watch_ptr.read());
@@ -377,7 +378,10 @@ impl Plugin for If20Test {
                 self.sync_cables();
                 true
             }
-            Err(_) => false,
+            Err(error) => {
+                nih_warn!("IF-20 initialization failed at {sample_rate} Hz: {error}");
+                false
+            }
         }
     }
 

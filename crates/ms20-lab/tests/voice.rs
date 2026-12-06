@@ -97,6 +97,7 @@ fn voice_homotopy_gate_rejects_missing_fallback_completion() {
 }
 
 #[test]
+#[cfg_attr(not(unix), ignore = "Requires the Unix ngspice child CPU limit")]
 fn typed_voice_joins_and_runs_five_ms_after_previous_note_release() {
     let Some(ng) =
         plugin_kit_spice::for_test("typed whole voice, five milliseconds after D28 release")
@@ -150,7 +151,16 @@ fn voice_runner_fails_on_missing_ngspice() {
         path: root.path().join("missing-ngspice"),
         version: plugin_kit_spice::REFERENCE.into(),
     };
-    assert!(voice::five_ms(&ng, root.path()).is_err());
+    assert!(
+        voice::run(
+            &ng,
+            &voice::Setup::default(),
+            voice::GATE_DURATION,
+            root.path(),
+            0
+        )
+        .is_err()
+    );
 }
 
 #[test]

@@ -45,7 +45,8 @@
 
 use super::lin::{Lin, Reduced};
 use super::rev1::{
-    self, CAP, Controls, Counters, DiodePair, FastBjt, Options, RETRY, Rate, Read, TOL,
+    self, CAP, Controls, Counters, DiodePair, FastBjt, MAX_HI_FACTOR, Options, RETRY, Rate, Read,
+    TOL,
 };
 use super::up::{Down2, Up2};
 use crate::adapt;
@@ -2029,7 +2030,8 @@ impl Blk<6, 3, 5, 3, 1> {
         n.steps += 1;
         n.iterations += it as u64;
         n.most = n.most.max(it);
-        let o = fma(self.bo[0][1], u1, bo_ctrl) + dot6(&self.ao[0], &self.h) + dot5(&self.ko[0], &y);
+        let o =
+            fma(self.bo[0][1], u1, bo_ctrl) + dot6(&self.ao[0], &self.h) + dot5(&self.ko[0], &y);
         let mut h = [0.0; 6];
         for i in 0..6 {
             h[i] = fma(self.gam[i][1], u1, gam_ctrl[i])
@@ -2059,27 +2061,51 @@ impl Blk<10, 7, 9, 4, 2> {
     pub(crate) fn check_klm307_sparsity(&self) {
         for i in [0, 1, 2, 4] {
             for j in 6..10 {
-                assert!(self.ap[i][j] == 0.0, "rev2 lp ap[{i}][{j}] = {}", self.ap[i][j]);
+                assert!(
+                    self.ap[i][j] == 0.0,
+                    "rev2 lp ap[{i}][{j}] = {}",
+                    self.ap[i][j]
+                );
             }
         }
         for i in [3, 6] {
             for j in 0..6 {
-                assert!(self.ap[i][j] == 0.0, "rev2 lp ap[{i}][{j}] = {}", self.ap[i][j]);
+                assert!(
+                    self.ap[i][j] == 0.0,
+                    "rev2 lp ap[{i}][{j}] = {}",
+                    self.ap[i][j]
+                );
             }
         }
         for j in 0..10 {
-            assert!(self.ap[5][j] == 0.0, "rev2 lp ap[5][{j}] = {}", self.ap[5][j]);
+            assert!(
+                self.ap[5][j] == 0.0,
+                "rev2 lp ap[5][{j}] = {}",
+                self.ap[5][j]
+            );
         }
         for i in 0..3 {
-            assert!(self.bp[i][3] == 0.0, "rev2 lp bp[{i}][3] = {}", self.bp[i][3]);
+            assert!(
+                self.bp[i][3] == 0.0,
+                "rev2 lp bp[{i}][3] = {}",
+                self.bp[i][3]
+            );
             for j in 6..9 {
-                assert!(self.k[i][j] == 0.0, "rev2 lp k[{i}][{j}] = {}", self.k[i][j]);
+                assert!(
+                    self.k[i][j] == 0.0,
+                    "rev2 lp k[{i}][{j}] = {}",
+                    self.k[i][j]
+                );
             }
         }
         for i in [3, 6] {
             assert!(self.bp[i][1] == 0.0 && self.bp[i][2] == 0.0);
             for j in 0..5 {
-                assert!(self.k[i][j] == 0.0, "rev2 lp k[{i}][{j}] = {}", self.k[i][j]);
+                assert!(
+                    self.k[i][j] == 0.0,
+                    "rev2 lp k[{i}][{j}] = {}",
+                    self.k[i][j]
+                );
             }
         }
         assert!(self.bp[5][0] == 0.0 && self.bp[5][1] == 0.0 && self.bp[5][2] == 0.0);
@@ -2272,7 +2298,11 @@ impl Blk<10, 7, 9, 4, 2> {
             + dot6(&self.ko[0][0..6], &y[0..6]);
         let o1 = bo_ctrl[1]
             + dot4(&self.ao[1][6..10], &h0[6..10])
-            + fma(self.ko[1][5], y[5], fma(self.ko[1][6], y[6], self.ko[1][7] * y[7]));
+            + fma(
+                self.ko[1][5],
+                y[5],
+                fma(self.ko[1][6], y[6], self.ko[1][7] * y[7]),
+            );
 
         let mut h = [0.0; 10];
         for i in 0..6 {
@@ -2283,7 +2313,11 @@ impl Blk<10, 7, 9, 4, 2> {
         for i in 6..10 {
             h[i] = gam_ctrl[i]
                 + dot4(&self.phi[i][6..10], &h0[6..10])
-                + fma(self.psi[i][5], y[5], fma(self.psi[i][6], y[6], self.psi[i][7] * y[7]));
+                + fma(
+                    self.psi[i][5],
+                    y[5],
+                    fma(self.psi[i][6], y[6], self.psi[i][7] * y[7]),
+                );
         }
         self.h_prev = h0;
         self.h = h;
@@ -2492,14 +2526,7 @@ impl Rev2SchurLu {
     }
 
     #[inline]
-    fn solve_with_d(
-        &self,
-        k: &[[f64; 9]; 7],
-        jf4: f64,
-        delta: f64,
-        den: f64,
-        r: &mut [f64; 7],
-    ) {
+    fn solve_with_d(&self, k: &[[f64; 9]; 7], jf4: f64, delta: f64, den: f64, r: &mut [f64; 7]) {
         let mut z_v = [r[3], r[4], r[5], r[6]];
         super::rev1::back_recip(&self.jv, &self.piv_v, &mut z_v);
         let beta = self.j0_0[0] * z_v[0] + self.j0_0[1] * z_v[1];
@@ -3432,8 +3459,8 @@ impl Rev2 {
         input: f64,
         options: Options,
     ) -> Result<Rev2, String> {
-        if !rate.is_finite() || !(8_000.0..=1_000_000.0).contains(&rate) {
-            return Err("the filters' rate must be finite, 8 kHz to 1 MHz".into());
+        if !(8_000.0..=super::MAX_SAMPLE_RATE).contains(&rate) {
+            return Err(format!("unsupported filter solve rate {rate} Hz"));
         }
         if !input.is_finite() {
             return Err("the filters' input must be finite".into());
@@ -3474,8 +3501,8 @@ impl Rev2 {
         controls: Controls,
         options: Options,
     ) -> Result<Rev2, String> {
-        if !rate.is_finite() || !(8_000.0..=1_000_000.0).contains(&rate) {
-            return Err("the filters' rate must be finite, 8 kHz to 1 MHz".into());
+        if !(8_000.0..=super::MAX_SAMPLE_RATE).contains(&rate) {
+            return Err(format!("unsupported filter solve rate {rate} Hz"));
         }
         if options.disc != rev1::Disc::Trapezoid {
             return Err("the REV 2 model is the trapezoidal rule".into());
@@ -3909,14 +3936,15 @@ pub fn operating_bias(
 
 /// The path as the plug-in would run it ([`rev1::Path`]'s): the host's samples at the high-pass's
 /// input upsampled by [`Up2`] stages, the model at `factor` times the host's rate, its output
-/// decimated by the kit's `over::Half` stages. HI ([`Rate::Hi`]) runs at twice the host's rate.
+/// decimated by the kit's `over::Half` stages. HI ([`Rate::Hi`]) normally runs at twice the host's
+/// rate and adjusts the factor at the low and high ends of the supported range.
 #[derive(Debug, Clone)]
 pub struct Path {
     pub model: Rev2,
     up: Vec<Up2>,
     down: Vec<Down2>,
     factor: usize,
-    buf: [f64; 8],
+    buf: [f64; MAX_HI_FACTOR],
     read: usize,
 }
 
@@ -3949,13 +3977,7 @@ impl Path {
         controls: Controls,
         options: Options,
     ) -> Result<Path, String> {
-        let factor = match rate {
-            Rate::Hi => 2,
-            Rate::Fixed(f) => f,
-        };
-        if ![2, 4, 8].contains(&factor) {
-            return Err("the oversampling factor is 2, 4 or 8".into());
-        }
+        let factor = rate.fixed_factor(host)?;
         let mut model = Rev2::on(cal, host * factor as f64, panel, controls, 0.0, options)?;
         let read = read.index();
         let rest = model.step(0.0)[read];
@@ -3973,7 +3995,7 @@ impl Path {
             up,
             down,
             factor,
-            buf: [0.0; 8],
+            buf: [0.0; MAX_HI_FACTOR],
             read,
         })
     }
