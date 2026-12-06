@@ -1,6 +1,10 @@
 """Export a VST-ready 0-degree flat-orthographic Blender Cycles sprite pack for tiny-skia / softbuffer.
 
-Produces in <MS20_ROOT>/vst-pack/:
+By default, read blender/spec.json and use the parent art directory for textures,
+assets, and outputs. With MS20_ROOT set, read spec.json and use those subdirectories
+directly under the staging root.
+
+Produces in vst-pack/:
   - face-3d.png                 (2400x778 static panel plate: chassis, silkscreen, jacks, DIN, bezels, screws)
   - knob-large-atlas.png        (13x5 grid = 65 frames, -150..+150 deg, 180x180 RGBA with Shadow Catcher)
   - knob-large-detent-atlas.png (4x1 grid = 4 frames, -45/-15/+15/+45 deg, 180x180 RGBA with Shadow Catcher)
@@ -11,10 +15,13 @@ Produces in <MS20_ROOT>/vst-pack/:
   - led-red-glow.png            (128x128 RGB additive glow map for BlendMode::Plus)
   - patch-plugs-atlas.png       (6x1 grid = 6 cable-colored 3.5mm plugs, 72x72 RGBA with Shadow Catcher)
   - manifest.json               (exact pixel coordinates, anchors, grid geometry, and control metadata)
+
+The original face and sprite renders are also written to vst-pack-raw/ for the cleaner.
 """
 import json
 import math
 import os
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -22,13 +29,16 @@ import bpy
 import numpy as np
 from mathutils import Vector
 
-ROOT = Path(os.environ.get("MS20_ROOT", Path(__file__).resolve().parent.parent))
+BLENDER_DIR = Path(__file__).resolve().parent
+ROOT = Path(os.environ.get("MS20_ROOT", BLENDER_DIR.parent))
+SPEC = (ROOT if "MS20_ROOT" in os.environ else BLENDER_DIR) / "spec.json"
 ASSETS = ROOT / "assets"
 TEXTURES = ROOT / "textures"
 OUT = ROOT / "vst-pack"
+RAW = ROOT / "vst-pack-raw"
 OUT.mkdir(parents=True, exist_ok=True)
 
-spec = json.loads((ROOT / "spec.json").read_text())
+spec = json.loads(SPEC.read_text())
 SCALE = spec["scale_m_per_unit"]
 CX = spec["faceplate_svg_bounds"]["cx"]
 CY = spec["faceplate_svg_bounds"]["cy"]
@@ -188,6 +198,12 @@ def save_rgba_png(arr_top_down, out_path, mode="RGBA"):
     bpy.data.images.remove(img)
 
 
+def save_raw_atlas(atlas, filename):
+    RAW.mkdir(parents=True, exist_ok=True)
+    save_rgba_png(atlas, RAW / filename)
+    shutil.copyfile(RAW / filename, OUT / filename)
+
+
 def render_static_face():
     scene = reset_scene(SAMPLES_FACE, transparent=False)
     setup_studio_lights(scene, (0.0, 0.0, 0.0), with_world=True)
@@ -265,8 +281,11 @@ def render_static_face():
         instantiate(tpls["screw_phillips"], f"Screw_{idx}", svg_to_blender(sx, sy, 0.00008), (idx * 37) % 180)
 
     make_ortho_cam(scene, 0.0, 0.0, FACE_W, FACE_H)
-    scene.render.filepath = str(OUT / "face-3d.png")
+    RAW.mkdir(parents=True, exist_ok=True)
+    raw_face = RAW / "face-3d.png"
+    scene.render.filepath = str(raw_face)
     bpy.ops.render.render(write_still=True)
+    shutil.copyfile(raw_face, OUT / raw_face.name)
     print("EXPORTED face-3d.png", flush=True)
 
 
@@ -298,7 +317,7 @@ def render_knob_atlas(glb_name, angles_deg, cell_size, anchor_xy, cols, out_name
             r, c = divmod(i, cols)
             atlas[r * cell_size : (r + 1) * cell_size, c * cell_size : (c + 1) * cell_size] = frame
 
-    save_rgba_png(atlas, OUT / out_name, mode="RGBA")
+    save_raw_atlas(atlas, out_name)
     print(f"EXPORTED {out_name} ({cols}x{rows}, {len(angles_deg)} frames)", flush=True)
     return {"file": out_name, "cell_w": cell_size, "cell_h": cell_size, "anchor": [ax, ay], "cols": cols, "rows": rows, "frames": len(angles_deg)}
 
@@ -328,7 +347,7 @@ def render_switch_atlas():
             bpy.ops.render.render(write_still=True)
             atlas[:, i * cell_w : (i + 1) * cell_w] = read_png_rgba(tmp_png)
 
-    save_rgba_png(atlas, OUT / "slide-switch-atlas.png", mode="RGBA")
+    save_raw_atlas(atlas, "slide-switch-atlas.png")
     print("EXPORTED slide-switch-atlas.png", flush=True)
     return {"file": "slide-switch-atlas.png", "cell_w": cell_w, "cell_h": cell_h, "anchor": [ax, ay], "cols": 2, "rows": 1, "frames": 2}
 
@@ -358,7 +377,7 @@ def render_trig_atlas():
             bpy.ops.render.render(write_still=True)
             atlas[:, i * cell_w : (i + 1) * cell_w] = read_png_rgba(tmp_png)
 
-    save_rgba_png(atlas, OUT / "trig-button-atlas.png", mode="RGBA")
+    save_raw_atlas(atlas, "trig-button-atlas.png")
     print("EXPORTED trig-button-atlas.png", flush=True)
     return {"file": "trig-button-atlas.png", "cell_w": cell_w, "cell_h": cell_h, "anchor": [ax, ay], "cols": 2, "rows": 1, "frames": 2}
 
@@ -458,7 +477,7 @@ def render_plugs_atlas():
             bpy.ops.render.render(write_still=True)
             atlas[:, i * cell : (i + 1) * cell] = read_png_rgba(tmp_png)
 
-    save_rgba_png(atlas, OUT / "patch-plugs-atlas.png", mode="RGBA")
+    save_raw_atlas(atlas, "patch-plugs-atlas.png")
     print("EXPORTED patch-plugs-atlas.png", flush=True)
     return {"file": "patch-plugs-atlas.png", "cell_w": cell, "cell_h": cell, "anchor": [ax, ay], "cols": len(CABLE_HEX), "rows": 1, "colors": CABLE_HEX}
 

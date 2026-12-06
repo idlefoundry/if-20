@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Build native 5570x1789 PBR faceplate textures with IDLE FOUNDRY hardware silkscreen."""
+import os
+
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(os.environ.get("MS20_ROOT", Path(__file__).resolve().parents[1]))
 RAW = ROOT / "textures" / "silkscreen_raw_2x.png"
 OUT = ROOT / "textures"
 
@@ -26,7 +28,7 @@ font_candidates = [
     "/System/Library/Fonts/HelveticaNeue.ttc",
 ]
 font_path = next((p for p in font_candidates if Path(p).exists()), None)
-font = ImageFont.truetype(font_path, 76) if font_path else ImageFont.load_default()
+font = ImageFont.truetype(font_path, 76) if font_path else ImageFont.load_default(size=76)
 
 text = "IDLE FOUNDRY"
 tracking = 9.0  # architectural hardware silkscreen letter-spacing
