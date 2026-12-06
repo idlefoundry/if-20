@@ -4,6 +4,13 @@
 # as CI does). The AUv2 wrapper builds from the vendored third_party/; nothing outside the
 # repository is needed beyond Rust, CMake 3.27+ (clap-wrapper sets policy CMP0149) and the Xcode
 # command line tools.
+#
+# UNIVERSAL=1 builds the plug-in for Apple silicon and Intel (aarch64-apple-darwin and
+# x86_64-apple-darwin, added with rustup when missing) and joins them with lipo, so that every
+# bundle, the Audio Unit's wrapper as well, is universal, as the installer
+# (packaging/macos/package.sh) needs. Otherwise the bundles are for this Mac only. Either way
+# each slice targets macOS 11.0 (MACOSX_DEPLOYMENT_TARGET, .cargo/config.toml), which is
+# checked below.
 set -euo pipefail
 
 if [ "$(uname -s)" != Darwin ]; then
@@ -32,13 +39,50 @@ for d in clap-wrapper clap AudioUnitSDK; do
 done
 command -v cmake > /dev/null || { echo "package-macos.sh: CMake 3.27 or later is not installed" >&2; exit 1; }
 
+# The Big Sur minimum (.cargo/config.toml sets it for cargo; CMake and lipo's checks read it here).
+export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-11.0}"
+
+# The lowest macOS a Mach-O slice claims (LC_BUILD_VERSION's minos, or the older
+# LC_VERSION_MIN_MACOSX's version).
+minos() {
+    otool -arch "$2" -l "$1" | awk '
+        /LC_BUILD_VERSION/ { b = 1 } b && $1 == "minos" { print $2; exit }
+        /LC_VERSION_MIN_MACOSX/ { v = 1 } v && $1 == "version" { print $2; exit }'
+}
+check_minos() {
+    local bin="$1" arch got
+    for arch in $(lipo -archs "$bin"); do
+        got="$(minos "$bin" "$arch")"
+        if [ "$got" != "$MACOSX_DEPLOYMENT_TARGET" ]; then
+            echo "package-macos.sh: $bin ($arch) targets macOS $got, not $MACOSX_DEPLOYMENT_TARGET" >&2
+            exit 1
+        fi
+    done
+}
+
 echo "=== 1. Building release dylib + smoke_clap ==="
-(cd "$root" && CARGO_TARGET_DIR="$target_dir" cargo build --release -p if20-plugin --lib --bin smoke_clap)
-dylib="$target_dir/release/libif20_plugin.dylib"
+if [ "${UNIVERSAL:-0}" = 1 ]; then
+    installed="$(rustup target list --installed)"
+    for t in aarch64-apple-darwin x86_64-apple-darwin; do
+        grep -qx "$t" <<< "$installed" || rustup target add "$t"
+        (cd "$root" && CARGO_TARGET_DIR="$target_dir" cargo build --release -p if20-plugin --lib --target "$t")
+    done
+    mkdir -p "$target_dir/universal-apple-darwin/release"
+    dylib="$target_dir/universal-apple-darwin/release/libif20_plugin.dylib"
+    lipo -create -output "$dylib" \
+        "$target_dir/aarch64-apple-darwin/release/libif20_plugin.dylib" \
+        "$target_dir/x86_64-apple-darwin/release/libif20_plugin.dylib"
+    for arch in arm64 x86_64; do lipo "$dylib" -verify_arch "$arch"; done
+    (cd "$root" && CARGO_TARGET_DIR="$target_dir" cargo build --release -p if20-plugin --bin smoke_clap)
+else
+    (cd "$root" && CARGO_TARGET_DIR="$target_dir" cargo build --release -p if20-plugin --lib --bin smoke_clap)
+    dylib="$target_dir/release/libif20_plugin.dylib"
+fi
 if [ ! -f "$dylib" ]; then
     echo "package-macos.sh: missing $dylib" >&2
     exit 1
 fi
+check_minos "$dylib"
 
 write_bundle() {
     local ext="$1"
@@ -91,7 +135,7 @@ archs="$(lipo -archs "$bundles/$name.clap/Contents/MacOS/$name" | tr ' ' ';')"
 rm -rf "$au_build"
 mkdir -p "$au_build"
 cmake -S "$crate_root/scripts/auv2" -B "$au_build" -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_OSX_ARCHITECTURES="$archs" \
+    -DCMAKE_OSX_ARCHITECTURES="$archs" -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" \
     -DIF20_CLAP="$bundles/$name.clap" -DIF20_VERSION="$version" \
     -DCLAP_WRAPPER_ROOT="$third/clap-wrapper" -DCLAP_SDK_ROOT="$third/clap" \
     -DAUDIOUNIT_SDK_ROOT="$third/AudioUnitSDK"
@@ -100,6 +144,7 @@ rm -rf "$bundles/$name.component"
 ditto "$au_build/$name.component" "$bundles/$name.component"
 codesign --force --sign - "$bundles/$name.component"
 codesign --verify --strict "$bundles/$name.component"
+check_minos "$bundles/$name.component/Contents/MacOS/$name"
 echo "Created $bundles/$name.component ($(lipo -archs "$bundles/$name.component/Contents/MacOS/$name"))"
 
 if [ "${INSTALL:-1}" = "1" ]; then

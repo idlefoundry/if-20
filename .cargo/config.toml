@@ -1,0 +1,15 @@
+# As the CA-72's .cargo/config.toml.
+#
+# The plug-in's macOS minimum is Big Sur (11.0), the first release on Apple silicon: the
+# universal installer's Intel slice must not claim the toolchain's older default (10.12), and
+# both slices must agree with the Audio Unit wrapper (crates/if20-plugin/scripts/auv2, which
+# sets CMAKE_OSX_DEPLOYMENT_TARGET 11.0) and the installer's <os-version min="11.0"/>
+# (packaging/macos/distribution.xml.in). An environment variable of the same name wins.
+[env]
+MACOSX_DEPLOYMENT_TARGET = "11.0"
+
+# On Windows with MSVC, the C runtime is linked into the plug-in rather than taken from Visual
+# C++'s VCRUNTIME140.dll, which the installer (packaging/windows/IF-20.iss) does not bring and a
+# computer without that redistributable lacks. A RUSTFLAGS in the environment would replace this.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]

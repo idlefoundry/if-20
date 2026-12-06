@@ -5,7 +5,8 @@
 #   Linux    IF-20.clap (the shared library itself), IF-20.vst3/Contents/x86_64-linux/IF-20.so
 #   Windows  IF-20.clap (the DLL itself), IF-20.vst3/Contents/x86_64-win/IF-20.vst3
 #   macOS    crates/if20-plugin/scripts/package-macos.sh with INSTALL=0: signed ad hoc CLAP,
-#            VST3 and the AUv2 IF-20.component (built from the vendored third_party/)
+#            VST3 and the AUv2 IF-20.component (built from the vendored third_party/); with
+#            IF20_UNIVERSAL=1, universal (Apple silicon and Intel), as the installer needs
 #
 # Nothing is installed. The build honours CARGO_TARGET_DIR and CARGO_BUILD_JOBS.
 set -euo pipefail
@@ -21,7 +22,8 @@ cd "$root"
 
 case "$(uname -s)" in
 Darwin)
-    INSTALL="${INSTALL:-0}" exec "$root/crates/if20-plugin/scripts/package-macos.sh"
+    INSTALL="${INSTALL:-0}" UNIVERSAL="${IF20_UNIVERSAL:-0}" \
+        exec "$root/crates/if20-plugin/scripts/package-macos.sh"
     ;;
 Linux) os=linux ;;
 MINGW* | MSYS* | CYGWIN*) os=windows ;;
