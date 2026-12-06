@@ -1795,6 +1795,14 @@ pub enum ArpHit {
     Step(usize),
 }
 
+/// Pointer highlights that affect the ARP panel's pixels.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ArpHover {
+    Button(ArpButton),
+    Well(ArpWell),
+    Point(i64),
+}
+
 /// What the coordinator does after a pointer event.
 #[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, PartialEq)]
@@ -1880,6 +1888,15 @@ impl Default for ArpUiState {
 impl ArpUiState {
     pub fn dragging(&self) -> bool {
         self.drag.is_some()
+    }
+
+    pub(crate) fn visual_hover(&self) -> Option<ArpHover> {
+        match self.hover {
+            Some(ArpHit::Button(button)) if !self.dragging() => Some(ArpHover::Button(button)),
+            Some(ArpHit::Well { well, .. }) => Some(ArpHover::Well(well)),
+            Some(ArpHit::Point(id)) if self.point != Some(id) => Some(ArpHover::Point(id)),
+            _ => None,
+        }
     }
 }
 
@@ -2501,6 +2518,7 @@ fn draw_arp_controls(
         ..PixmapPaint::default()
     };
     let drawn = view.drawn();
+    let hover = ui.visual_hover();
     let bs = assets.button_scale();
     let scaled = PixmapPaint {
         blend_mode: BlendMode::SourceOver,
@@ -2544,7 +2562,7 @@ fn draw_arp_controls(
             (false, true) => rgba(130, 100, 76, 0.55),
         };
         text_centered(pixmap, &s.label, cx, cy, cell, col);
-        if ui.hover == Some(ArpHit::Button(*b)) && !ui.dragging() {
+        if hover == Some(ArpHover::Button(*b)) {
             stroke_rrect(
                 pixmap,
                 cx - s.w * 0.5 - 1.0,
@@ -2563,7 +2581,7 @@ fn draw_arp_controls(
         let r = [s.rect[0] + ox, s.rect[1] + oy, s.rect[2] + ox, s.rect[3] + oy];
         let (cx, cy) = ((r[0] + r[2]) * 0.5, (r[1] + r[3]) * 0.5);
         let width = r[2] - r[0];
-        let hovered = matches!(ui.hover, Some(ArpHit::Well { well, .. }) if well == *w);
+        let hovered = hover == Some(ArpHover::Well(*w));
         if hovered {
             fill_rrect(pixmap, r[0] + 2.0, r[1] + 2.0, width - 4.0, r[3] - r[1] - 4.0, 3.0 * sk, rgba(48, 40, 30, 0.5));
             stroke_rrect(pixmap, r[0] + 2.0, r[1] + 2.0, width - 4.0, r[3] - r[1] - 4.0, 3.0 * sk, 1.2 * sk, rgba(242, 174, 72, 0.6));
@@ -2630,6 +2648,7 @@ fn draw_arp_display(
     let v = view.view();
     let (n, total) = (view.tones(), view.total());
     let velocity = ui.layer == ArpLayer::Velocity;
+    let hover = ui.visual_hover();
     // Off, or previewing without a chord: the trace is dimmer.
     let live = if model.params.on && !view.preview { 1.0 } else { 0.62 };
     let rail_cell = 2.0 * sk;
@@ -2867,13 +2886,13 @@ fn draw_arp_display(
         stroke_line(pixmap, &curve, 7.0 * sk, c3(IVORY, 0.12));
         stroke_line(pixmap, &curve, 2.4 * sk, c3(IVORY, 0.95));
         for (id, at) in shown {
-            let on = ui.point == Some(id) || ui.hover == Some(ArpHit::Point(id));
+            let on = ui.point == Some(id) || hover == Some(ArpHover::Point(id));
             handle(pixmap, at, on, on, IVORY);
         }
     } else if view.drawn() {
         for q in &model.records.pitch_points {
             let at = view.shown(ArpLayer::Pitch, q);
-            let on = ui.point == Some(q.id) || ui.hover == Some(ArpHit::Point(q.id));
+            let on = ui.point == Some(q.id) || hover == Some(ArpHover::Point(q.id));
             handle(pixmap, at, on, on, AMBER);
         }
     } else {
