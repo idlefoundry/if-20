@@ -17,6 +17,12 @@ the work in progress is in [`docs/work/STATUS.md`](docs/work/STATUS.md).
 | `docs/work/` | The lead's status file, the workers' briefs and their reports |
 | `scripts/` | `ngspice.sh` (a run by hand in the machine's slots, at nice 19) |
 
+## Windows build check
+
+From PowerShell, run `./scripts/check-windows.ps1` with a Rust toolchain that supports
+`x86_64-pc-windows-msvc`. It checks every workspace target, including tests and examples.
+Fresh runs of the lab's original convergence study require Linux load and child CPU accounting.
+
 ## Status
 
 Started 2026-10-06. No reference yet; see `docs/work/STATUS.md`.
