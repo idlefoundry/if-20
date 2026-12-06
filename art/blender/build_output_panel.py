@@ -775,15 +775,13 @@ def render_preview_composite():
     btn_w_atlas = Image.open(OUT / "illum-btn-atlas.png").convert("RGBA")
     btn_s_atlas = Image.open(OUT / "illum-btn-sm-atlas.png").convert("RGBA")
 
-    # Crop exact 12-o'clock frame from manifest.json grid atlases
+    # Read the grid geometry and frame count from the exported manifest.
     main_m = json.loads((OUT / "manifest.json").read_text())
     ks = main_m["sprites"]["knob_small"]
     kw, kh = ks["cell_w"], ks["cell_h"]
     kax, kay = ks["anchor"]
     k_cols = ks["cols"]
-    f_mid = 24  # center of 0..48
-    kc, kr = f_mid % k_cols, f_mid // k_cols
-    knob_mid = knob_atlas.crop((kc * kw, kr * kh, (kc + 1) * kw, (kr + 1) * kh))
+    last_frame = ks["frames"] - 1
 
     sws = main_m["sprites"]["slide_switch"]
     sww, swh = sws["cell_w"], sws["cell_h"]
@@ -792,23 +790,12 @@ def render_preview_composite():
 
     # Composite controls onto output panel copy
     out_comp = outp.copy()
+    # The preview poses are specified in 48 steps across the knob sweep.
+    knob_steps = {"level": 34, "voices": 36, "entropy": 3, "spread": 35, "inner": 22, "double": 7}
     for k in LAYOUT["knobs"]:
         cx, cy = int(round(k["pos"][0])), int(round(k["pos"][1]))
-        # Place LEVEL knob at exact 0 dB mark (30/42 of 0..48 = frame 34)
-        if k["id"] == "level":
-            fi = 34
-        elif k["id"] == "voices":
-            fi = 36
-        elif k["id"] == "entropy":
-            fi = 3
-        elif k["id"] == "spread":
-            fi = 35
-        elif k["id"] == "inner":
-            fi = 22
-        elif k["id"] == "double":
-            fi = 7
-        else:
-            fi = 9
+        step = knob_steps.get(k["id"], 9)
+        fi = (step * last_frame + 24) // 48
         c, r = fi % k_cols, fi // k_cols
         kf = knob_atlas.crop((c * kw, r * kh, (c + 1) * kw, (r + 1) * kh))
         out_comp.alpha_composite(kf, (cx - kax, cy - kay))
