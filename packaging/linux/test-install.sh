@@ -78,8 +78,13 @@ echo "== ./uninstall.sh again (nothing to remove)"
 HOME="$home" XDG_DATA_HOME= "$pkg/uninstall.sh"
 
 prefix="$tmp/prefix"
-echo "== ./install.sh --prefix $prefix"
-HOME="$home" "$pkg/install.sh" --prefix "$prefix"
+echo "== ./install.sh --prefix $prefix, under umask 077"
+(umask 077 && HOME="$home" "$pkg/install.sh" --prefix "$prefix")
+for d in "$prefix/lib" "$prefix/lib/clap" "$prefix/lib/vst3" "$prefix/lib/vst3/IF-20.vst3" \
+    "$prefix/lib/vst3/IF-20.vst3/Contents" "$prefix/share/doc/IF-20" "$prefix/share/doc/IF-20/licenses"; do
+    expect_mode "$d" drwxr-xr-x
+done
+expect_mode "$prefix/share/doc/IF-20/LICENSE.txt" -rw-r--r--
 expect_mode "$prefix/lib/clap/IF-20.clap" -rwxr-xr-x
 expect_mode "$prefix/lib/vst3/IF-20.vst3/Contents/x86_64-linux/IF-20.so" -rwxr-xr-x
 [ -f "$prefix/share/doc/IF-20/LICENSE.txt" ] || fail "no licence in $prefix/share/doc/IF-20"

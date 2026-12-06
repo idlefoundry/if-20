@@ -21,7 +21,9 @@ fi
 crate_root="$(cd "$(dirname "$0")/.." && pwd)"
 root="$(cd "$crate_root/../.." && pwd)"
 name="IF-20"
-version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$crate_root/Cargo.toml" | head -n 1)"
+# [workspace.package] version, which the plug-in inherits (version.workspace = true), as the
+# installers (packaging/common.sh) read it.
+version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$root/Cargo.toml" | head -n 1)"
 target_dir="${CARGO_TARGET_DIR:-$root/target}"
 # Absolute, as cargo (run from the repository root) and the AU build (run from CMake's build
 # directory) must agree on it: a relative CARGO_TARGET_DIR is taken from the caller's directory.
@@ -128,6 +130,10 @@ echo "=== 2. Packaging CLAP & VST3 bundles ==="
 mkdir -p "$bundles"
 write_bundle "clap" "com.idlefoundry.if-20.clap" "BNDL"
 write_bundle "vst3" "com.idlefoundry.if-20.vst3" "BNDL"
+
+# The bundle's own CLAP entry, factory, state and audio callbacks, without an editor, as
+# scripts/bundle.sh runs it on Linux and Windows (this Mac's slice of a universal binary).
+"$target_dir/release/smoke_clap" "$bundles/$name.clap/Contents/MacOS/$name"
 
 echo "=== 3. Wrapping AUv2 (.component) via clap-wrapper ==="
 au_build="$target_dir/auv2"

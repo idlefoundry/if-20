@@ -8,6 +8,10 @@
 # The licences go in ~/.local/share/doc/IF-20 (system: /usr/share/doc/IF-20, prefix:
 # DIR/share/doc/IF-20). Installing again replaces an earlier version.
 set -eu
+# Folders this creates (and, through sudo, which keeps the stricter of the two) readable by
+# everyone, whatever the user's own umask: a 077 one would leave /usr/lib/clap unreadable by
+# the other users a --system install is for.
+umask 022
 here="$(cd "$(dirname "$0")" && pwd)"
 mode=user
 prefix=""

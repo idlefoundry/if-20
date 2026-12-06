@@ -83,7 +83,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libx11-dev libx11-xcb-dev libxcb1-dev libxcb-icccm4-dev \
             libxcursor-dev libxkbcommon-dev libgl-dev libasound2-dev libjack-jackd2-dev \
-            libreadline-dev bison flex xvfb
+            libreadline-dev bison flex xvfb libxaw7-dev libxmu-dev libxext-dev libxft-dev
 
       - name: Formatting
         if: runner.os == 'Linux'
@@ -96,13 +96,19 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
 
+      # Built as docs/work/solver-observation-evidence/protocol.md fixes it (GCC,
+      # CFLAGS="-m64 -O2", LDFLAGS="-m64", --with-x, --enable-cider, the source's defaults for
+      # XSPICE, KLU, OSDI, FFTW, readline and OpenMP), not CI's earlier --disable-debug recipe,
+      # under which ms20's MG marks at FREQ 0 WAVE 0 read 5.1 and 16.3 mV against ngspice where
+      # the owner's machines read 0.4 and 2.0. The cache is keyed on the recipe: change
+      # "recipe-2" with the configure line.
       - name: ngspice 47, cached
         if: runner.os == 'Linux'
         id: ngspice
         uses: actions/cache@v5
         with:
           path: ~/.local/opt/ngspice-47
-          key: ngspice-47-${{ matrix.os }}
+          key: ngspice-47-recipe-2-${{ matrix.os }}
 
       - name: ngspice 47, built
         if: runner.os == 'Linux' && steps.ngspice.outputs.cache-hit != 'true'
@@ -112,7 +118,8 @@ jobs:
           echo "894e649651f1838a14095e5a5439e7d3aa63e87ede14d283173fda4fcdef675f  ngspice-47.tar.gz" | sha256sum -c -
           tar xzf ngspice-47.tar.gz
           cd ngspice-47 && mkdir release && cd release
-          ../configure --prefix="$HOME/.local/opt/ngspice-47" --with-readline=yes --enable-openmp --without-x --disable-debug
+          CFLAGS="-m64 -O2" LDFLAGS="-m64" ../configure --prefix="$HOME/.local/opt/ngspice-47" \
+            --with-x --enable-cider
           make -j"$(nproc)"
           make install
 

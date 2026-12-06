@@ -52,14 +52,21 @@ In CI (`.github/workflows/release.yml`) the same come from the repository secret
 
 ## Releasing
 
-1. Set the version in `Cargo.toml`, run `python3 scripts/notices.py`, merge.
+1. Set `[workspace.package] version` in `Cargo.toml` (the plug-in inherits it:
+   `version.workspace = true`, checked by `packaging/common.sh`), run
+   `python3 scripts/notices.py`, merge.
 2. Push the tag `v<version>`. `release.yml` builds the three installers, installs and validates
-   each on a clean runner, and puts them with `SHA256SUMS.txt`, `LICENSE` and
-   `THIRD-PARTY-NOTICES.txt` into a **draft** release. A manual run (Actions, Release, Run
+   each on a clean runner, waits for `ci.yml` on the same commit to pass on macOS, Windows and
+   Linux (`packaging/ci-gate.sh`), then puts them with `SHA256SUMS.txt`, `LICENSE` and
+   `THIRD-PARTY-NOTICES.txt` into a **draft** release (`packaging/release-draft.sh`; only that
+   job can write to the repository). A release already published is never changed, and the
+   draft's earlier `SHA256SUMS.txt` lines for files the run does not bring are kept
+   (`packaging/test-release-draft.sh` tests both). A manual run (Actions, Release, Run
    workflow) on the tag with "dry run" unticked does the same.
 3. As the CA-72's releases, a macOS installer that is not notarised is left out of the draft:
    build it on a Mac with the identities and a notary profile set
-   (`IF20_REQUIRE_NOTARIZATION=1 IF20_UNIVERSAL=1 scripts/bundle.sh && scripts/package.sh`),
+   (`IF20_UNIVERSAL=1 scripts/bundle.sh && IF20_REQUIRE_NOTARIZATION=1 scripts/package.sh`, with
+   `IF20_MACOS_SIGN_APP`, `IF20_MACOS_SIGN_INSTALLER` and `IF20_NOTARY_PROFILE` set),
    upload it and its line of `SHA256SUMS.txt` to the draft, and publish.
 
 Every pull request that touches `packaging/`, `scripts/`, `.github/workflows/`, `.cargo/` or

@@ -14,6 +14,11 @@ if [ -z "$version" ]; then
     echo "packaging: no version in $root/Cargo.toml" >&2
     exit 1
 fi
+# One version for the installers and the plug-in's own (CARGO_PKG_VERSION, which hosts show).
+if ! grep -qx 'version.workspace = true' "$root/crates/if20-plugin/Cargo.toml"; then
+    echo "packaging: crates/if20-plugin/Cargo.toml must inherit the workspace version (version.workspace = true)" >&2
+    exit 1
+fi
 target_dir="${CARGO_TARGET_DIR:-$root/target}"
 mkdir -p "$target_dir"
 target_dir="$(cd "$target_dir" && pwd)"

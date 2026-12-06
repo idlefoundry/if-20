@@ -12,9 +12,11 @@
 # on macOS auval -strict and pluginval on the installed Audio Unit.
 #
 # When it runs:
-#   - a pushed v<version> tag (which must match Cargo.toml's version): the installers,
-#     SHA256SUMS.txt and the notices go into that version's DRAFT GitHub release, for a
-#     maintainer to publish;
+#   - a pushed v<version> tag (which must match Cargo.toml's version): once the workspace CI
+#     (ci.yml) has passed on the same commit on all three systems (packaging/ci-gate.sh), the
+#     installers, SHA256SUMS.txt and the notices go into that version's DRAFT GitHub release,
+#     for a maintainer to publish; a release already published is never changed
+#     (packaging/release-draft.sh);
 #   - by hand (workflow_dispatch), a dry run by default; on a v* tag with dry_run off, the same
 #     draft release as a pushed tag;
 #   - a pull request or push to main that changes the packaging, the scripts, the workflows or
@@ -127,6 +129,10 @@ jobs:
         if: runner.os == 'Linux'
         run: python3 scripts/notices.py --check
 
+      - name: The release scripts, against a stand-in for gh
+        if: runner.os == 'Linux'
+        run: packaging/test-release-draft.sh
+
       - name: Inno Setup
         if: runner.os == 'Windows'
         run: choco install innosetup --no-progress -y
@@ -238,12 +244,10 @@ jobs:
         if: always() && runner.os == 'Windows'
         run: rm -f "$RUNNER_TEMP/if20.pfx"
 
-  release:
-    name: Checksums and draft release
+  checksums:
+    name: Checksums
     needs: package
     runs-on: ubuntu-24.04
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v5
 
@@ -253,18 +257,12 @@ jobs:
           path: installers
           merge-multiple: true
 
+      # Every installer this run made, the macOS one whatever its signing (the publish job
+      # leaves out one that is not notarised).
       - name: SHA256SUMS.txt
         run: |
           cd installers
-          status="$(cat macos-signing-status.txt 2> /dev/null || echo missing)"
-          rm -f macos-signing-status.txt
-          echo "The macOS installer is $status."
-          if [ "$PUBLISH" = true ] && [ "$status" != notarized ]; then
-            # As the CA-72's: only a notarised installer for macOS goes into the release.
-            echo "::warning::the macOS installer is $status, not notarized: left out of the draft release"
-            rm -f IF-20-*-macOS.pkg IF-20-*-macOS.pkg.sha256
-          fi
-          # Each installer's own .sha256 is beside it; SHA256SUMS.txt lists the installers.
+          echo "The macOS installer is $(cat macos-signing-status.txt 2> /dev/null || echo missing)."
           sha256sum $(ls IF-20-* | grep -v '\.sha256$') > SHA256SUMS.txt
           cp ../THIRD-PARTY-NOTICES.txt ../LICENSE .
           cat SHA256SUMS.txt
@@ -277,16 +275,32 @@ jobs:
           if-no-files-found: error
           retention-days: ${{ startsWith(github.ref, 'refs/tags/v') && 30 || 7 }}
 
-      - name: Draft GitHub release
-        if: env.PUBLISH == 'true'
+  # The only job that may write: a v* tag's push, or a manual run on one with dry_run off
+  # (the PUBLISH expression above; a job's condition cannot read env). It waits for the
+  # workspace CI (ci.yml) to pass on the same commit on all three systems first.
+  publish:
+    name: Draft release
+    if: startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run))
+    needs: checksums
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: IF-20-release
+          path: installers
+
+      - name: Workspace CI passed on this commit (macOS, Windows, Linux)
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          if ! gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
-              --title "IF-20 $version" \
-              --notes "Installers for macOS (11 or later, Apple silicon and Intel; when notarised), Windows (10 or 11, 64-bit) and Linux (x86-64). Check them against SHA256SUMS.txt. How to install: README.txt in the Linux archive, or the installers' own screens."
-          fi
-          gh release upload "$GITHUB_REF_NAME" installers/* --clobber
-          gh release view "$GITHUB_REF_NAME"
+        run: packaging/ci-gate.sh "$GITHUB_SHA"
+
+      - name: Into the draft release (never a published one)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: packaging/release-draft.sh installers
