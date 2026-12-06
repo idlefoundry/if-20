@@ -8,7 +8,6 @@ command -v python3 >/dev/null
 install -d -m 755 "$output/diagnostic"
 install -m 644 "$repo/preview/listening/index.html" "$output/index.html"
 install -m 644 "$repo/preview/listening/recording.html" "$output/recording.html"
-install -m 644 "$repo/preview/listening/k2-jack-map.png" "$output/k2-jack-map.png"
 if [ -f "$repo/preview/rt-filter-hi/record.json" ]; then
   install -d -m 755 "$output/rt-filter-hi"
   install -m 644 "$repo/preview/listening/rt-filter-hi.html" "$output/rt-filter-hi.html"

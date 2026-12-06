@@ -266,8 +266,8 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
   K-2 MK II and MOTU 828ES. D83 priority: targeted EG2 diagnostic, filters, oscillators, general envelopes. Fifteen mono
   returns and three short note patterns are prepared; MIDI controls notes, ES-3
   outputs stay unpatched. The guide gives six exact ES-6 return connections.
-  The owner's photo is annotated at `k2-jack-map.png` on the private listening
-  service and copied to the Mac desktop as MS20 Jack Map.png.
+  The owner's annotated jack-map photo is kept privately (Mac desktop, MS20
+  Jack Map.png) and is not stored in this repository.
 - Connected preflight at 18:40 EST: hardware-meter activity is visible and MOTU
   routes match Analog 1 / ADAT A 1–6. The running menu still has SSH-attributed
   Microphone denial and zero host input. The owner must quit the old remote menu
