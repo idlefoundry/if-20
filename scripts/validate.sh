@@ -17,6 +17,10 @@
 #
 # On Linux without a display, pluginval's editor tests run under xvfb-run; IF20_SKIP_GUI_TESTS=1
 # leaves them out (as on any machine whose screen is in use).
+#
+# IF20_CLAP_BUNDLE, IF20_VST3_BUNDLE and (macOS) IF20_COMPONENT_BUNDLE validate other copies
+# than <target>/bundled's: the release workflow points them at the copies an installer put in
+# the system's plug-in folders (packaging/README.md).
 set -euo pipefail
 
 CLAP_VALIDATOR_VERSION=0.4.1
@@ -62,9 +66,12 @@ esac
 exe=""
 [ "$os" = windows ] && exe=.exe
 
-for b in IF-20.clap IF-20.vst3; do
-    if [ ! -e "$bundles/$b" ]; then
-        echo "validate.sh: $bundles/$b is missing: build it with scripts/bundle.sh" >&2
+clap_bundle="${IF20_CLAP_BUNDLE:-$bundles/IF-20.clap}"
+vst3_bundle="${IF20_VST3_BUNDLE:-$bundles/IF-20.vst3}"
+component_bundle="${IF20_COMPONENT_BUNDLE:-$bundles/IF-20.component}"
+for b in "$clap_bundle" "$vst3_bundle"; do
+    if [ ! -e "$b" ]; then
+        echo "validate.sh: $b is missing: build it with scripts/bundle.sh" >&2
         exit 1
     fi
 done
@@ -170,7 +177,7 @@ fi
 
 if [ -n "$clap" ]; then
     echo "== clap-validator ($("$clap" --version))"
-    "$clap" validate "$bundles/IF-20.clap"
+    "$clap" validate "$clap_bundle"
 else
     skipped+=("clap-validator")
 fi
@@ -178,27 +185,33 @@ fi
 if [ -n "$pluginval" ]; then
     echo "== pluginval $PLUGINVAL_VERSION, strictness 10${gui[*]:+, editor tests skipped}"
     ${display[@]+"${display[@]}"} "$pluginval" --strictness-level 10 --validate-in-process \
-        ${gui[@]+"${gui[@]}"} --validate "$bundles/IF-20.vst3"
+        ${gui[@]+"${gui[@]}"} --validate "$vst3_bundle"
 else
     skipped+=("pluginval")
 fi
 
 if [ -n "$vst3" ]; then
     echo "== Steinberg's VST3 validator, SDK $VST3_SDK"
-    "$vst3" "$bundles/IF-20.vst3"
+    "$vst3" "$vst3_bundle"
 else
     skipped+=("Steinberg VST3 validator")
 fi
 
 if [ "$os" = macos ]; then
-    if [ ! -e "$bundles/IF-20.component" ]; then
-        echo "validate.sh: $bundles/IF-20.component is missing: build it with scripts/bundle.sh" >&2
+    if [ ! -e "$component_bundle" ]; then
+        echo "validate.sh: $component_bundle is missing: build it with scripts/bundle.sh" >&2
         exit 1
     fi
     components="$HOME/Library/Audio/Plug-Ins/Components"
     mkdir -p "$components"
     rm -rf "$components/IF-20.component"
-    ditto "$bundles/IF-20.component" "$components/IF-20.component"
+    if [ "$component_bundle" = /Library/Audio/Plug-Ins/Components/IF-20.component ]; then
+        # Installed for every user already (the installer's copy): validated there, with no
+        # copy of the user's own in front of it.
+        components=/Library/Audio/Plug-Ins/Components
+    else
+        ditto "$component_bundle" "$components/IF-20.component"
+    fi
     # The system's registry of Audio Units, restarted so that it reads the new copy now.
     killall -9 AudioComponentRegistrar 2> /dev/null || true
     # The component's codes (crates/if20-plugin/scripts/auv2/CMakeLists.txt): never to change.

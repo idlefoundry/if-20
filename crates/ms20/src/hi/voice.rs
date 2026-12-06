@@ -2065,7 +2065,12 @@ mod tests {
         }
         println!("Voice::clone (REV 1 + REV 2 built): {:.1} us", best * 1e6);
         let limit = if cfg!(debug_assertions) { 50e-3 } else { 2e-3 };
-        assert!(best < limit, "clone took {:.3} ms", best * 1e3);
+        // Shared CI runners set IF20_NO_TIMING_LIMITS=1: measured and printed, not enforced.
+        assert!(
+            std::env::var_os("IF20_NO_TIMING_LIMITS").is_some() || best < limit,
+            "clone took {:.3} ms",
+            best * 1e3
+        );
 
         // Drive one clone somewhere else entirely; the original and an untouched clone must stay
         // sample-for-sample identical.

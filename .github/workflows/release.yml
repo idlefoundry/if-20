@@ -1,0 +1,306 @@
+# IF-20 release: the three installers, as the CA-72's CI makes its own (scripts/package.sh,
+# packaging/README.md), each installed, validated where it installed the plug-ins and
+# uninstalled again on a clean runner, with their checksums:
+#
+#   macOS    IF-20-<version>-macOS.pkg            universal (Apple silicon and Intel), macOS 11+
+#   Windows  IF-20-<version>-Windows-setup.exe    Inno Setup 6, Windows 10 or 11, 64-bit
+#   Linux    IF-20-<version>-Linux-x86_64.tar.gz  install.sh / uninstall.sh; Ubuntu 22.04's
+#                                                 C library, so that it loads on older systems
+#
+# Validated on every OS (packaging/<os>/test-install.sh, scripts/validate.sh): clap-validator,
+# pluginval at strictness 10 and Steinberg's VST3 validator on the installed CLAP and VST3, and
+# on macOS auval -strict and pluginval on the installed Audio Unit.
+#
+# When it runs:
+#   - a pushed v<version> tag (which must match Cargo.toml's version): once the workspace CI
+#     (ci.yml) has passed on the same commit on all three systems (packaging/ci-gate.sh), the
+#     installers, SHA256SUMS.txt and the notices go into that version's DRAFT GitHub release,
+#     for a maintainer to publish; a release already published is never changed
+#     (packaging/release-draft.sh);
+#   - by hand (workflow_dispatch), a dry run by default; on a v* tag with dry_run off, the same
+#     draft release as a pushed tag;
+#   - a pull request or push to main that changes the packaging, the scripts, the workflows or
+#     the build configuration: a dry run (installers and checksums as the run's artifacts only).
+#
+# Signing is optional and off without its secrets, so that dry runs need none. With them:
+#   macOS    MACOS_CERTIFICATES_P12 (base64 .p12 holding the Developer ID Application and
+#            Developer ID Installer identities), MACOS_CERTIFICATES_PASSWORD,
+#            MACOS_SIGN_APP_IDENTITY, MACOS_SIGN_INSTALLER_IDENTITY; to notarise as well,
+#            APPLE_ID, APPLE_TEAM_ID and APPLE_APP_PASSWORD (an app-specific password)
+#   Windows  WINDOWS_CERTIFICATE_PFX (base64 .pfx) and WINDOWS_CERTIFICATE_PASSWORD
+# As the CA-72's releases, an installer for macOS that is not notarised is left out of the
+# draft release (the signed one is then built and added from a Mac, packaging/README.md); it
+# is still the run's artifact.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+    branches: [main]
+    # Path filters are not evaluated for tag pushes, so every v* tag runs.
+    paths:
+      - "packaging/**"
+      - "scripts/**"
+      - ".github/workflows/**"
+      - ".cargo/**"
+      - "crates/if20-plugin/scripts/**"
+      - "THIRD-PARTY-NOTICES.txt"
+      - "rust-toolchain.toml"
+  pull_request:
+    paths:
+      - "packaging/**"
+      - "scripts/**"
+      - ".github/workflows/**"
+      - ".cargo/**"
+      - "crates/if20-plugin/scripts/**"
+      - "THIRD-PARTY-NOTICES.txt"
+      - "rust-toolchain.toml"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Build, install and validate only; on a v* tag, untick to make the draft release"
+        type: boolean
+        default: true
+
+concurrency:
+  group: release-${{ github.ref }}
+  # Never cancel a release in progress.
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+  # The bundle's smoke test (scripts/bundle.sh, smoke_clap) measures the poly cases' real-time
+  # cost but, on these shared virtual machines, does not enforce its 75 % budget: a hosted runner
+  # read 104 % where legion reads 25 %. Every other smoke check is enforced.
+  IF20_NO_TIMING_LIMITS: "1"
+  # A draft release is made for a pushed v* tag, or a manual run on one with dry_run off.
+  PUBLISH: ${{ startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run)) }}
+
+jobs:
+  package:
+    name: ${{ matrix.name }} installer
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macOS, os: macos-15 }
+          - { name: Windows, os: windows-2025 }
+          - { name: Linux, os: ubuntu-22.04 }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: The tag matches Cargo.toml's version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::tag $GITHUB_REF_NAME is not v$version (Cargo.toml)"
+            exit 1
+          fi
+
+      - name: Rust (rust-toolchain.toml)
+        run: rustup toolchain install
+
+      - name: Rust for Apple silicon and Intel
+        if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release
+
+      - name: The editor's and the validators' libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libx11-xcb-dev libxcb1-dev libxcb-icccm4-dev \
+            libxcursor-dev libxkbcommon-dev libgl-dev libasound2-dev libjack-jackd2-dev xvfb
+
+      - name: The third-party notices up to date
+        if: runner.os == 'Linux'
+        run: python3 scripts/notices.py --check
+
+      - name: The release scripts, against a stand-in for gh
+        if: runner.os == 'Linux'
+        run: packaging/test-release-draft.sh
+
+      - name: Inno Setup
+        if: runner.os == 'Windows'
+        run: choco install innosetup --no-progress -y
+
+      - name: Signing identities (only with the secrets)
+        if: runner.os == 'macOS'
+        env:
+          P12: ${{ secrets.MACOS_CERTIFICATES_P12 }}
+          P12_PASSWORD: ${{ secrets.MACOS_CERTIFICATES_PASSWORD }}
+          SIGN_APP: ${{ secrets.MACOS_SIGN_APP_IDENTITY }}
+          SIGN_INSTALLER: ${{ secrets.MACOS_SIGN_INSTALLER_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          if [ -z "$P12" ]; then
+            echo "No signing secrets: the bundles are signed ad hoc and the installer is unsigned."
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/if20-signing.keychain-db"
+          kc_password="$(openssl rand -hex 24)"
+          echo "::add-mask::$kc_password"
+          security create-keychain -p "$kc_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$kc_password" "$keychain"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/if20.p12"
+          security import "$RUNNER_TEMP/if20.p12" -k "$keychain" -P "$P12_PASSWORD" \
+            -T /usr/bin/codesign -T /usr/bin/productbuild -T /usr/bin/pkgbuild
+          rm -f "$RUNNER_TEMP/if20.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$kc_password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          {
+            echo "IF20_MACOS_SIGN_APP=$SIGN_APP"
+            echo "IF20_MACOS_SIGN_INSTALLER=$SIGN_INSTALLER"
+            echo "IF20_SIGNING_KEYCHAIN=$keychain"
+          } >> "$GITHUB_ENV"
+          if [ -n "$APPLE_ID" ]; then
+            xcrun notarytool store-credentials if20-notary --apple-id "$APPLE_ID" \
+              --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --keychain "$keychain"
+            {
+              echo "IF20_NOTARY_PROFILE=if20-notary"
+              echo "IF20_NOTARY_KEYCHAIN=$keychain"
+            } >> "$GITHUB_ENV"
+            # A release with notarisation credentials must come out notarised.
+            if [ "$PUBLISH" = true ]; then echo "IF20_REQUIRE_NOTARIZATION=1" >> "$GITHUB_ENV"; fi
+          fi
+
+      - name: Authenticode certificate (only with the secrets)
+        if: runner.os == 'Windows'
+        env:
+          PFX: ${{ secrets.WINDOWS_CERTIFICATE_PFX }}
+          PFX_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          if [ -z "$PFX" ]; then
+            echo "No signing secrets: the installer and plug-ins are unsigned."
+            exit 0
+          fi
+          echo "$PFX" | base64 --decode > "$RUNNER_TEMP/if20.pfx"
+          {
+            echo "IF20_WINDOWS_SIGN_PFX=$RUNNER_TEMP/if20.pfx"
+            echo "IF20_WINDOWS_SIGN_PASSWORD=$PFX_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: Bundles
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then
+            IF20_UNIVERSAL=1 scripts/bundle.sh
+          else
+            scripts/bundle.sh
+          fi
+
+      - name: Installer
+        run: scripts/package.sh
+
+      - name: Validators, cached
+        uses: actions/cache@v5
+        with:
+          path: ~/validators
+          key: validators-${{ matrix.os }}-${{ hashFiles('scripts/validate.sh') }}
+
+      - name: Install, validate the installed plug-ins, uninstall
+        run: |
+          case "$RUNNER_OS" in
+            macOS) os=macos ;;
+            Windows) os=windows ;;
+            *) os=linux ;;
+          esac
+          IF20_VALIDATORS="$HOME/validators" "packaging/$os/test-install.sh"
+
+      - name: The installer and its checksum
+        run: |
+          ls -la target/packages
+          cat target/packages/*.sha256
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: IF-20-${{ matrix.name }}-installer
+          path: target/packages/*
+          if-no-files-found: error
+          retention-days: ${{ startsWith(github.ref, 'refs/tags/v') && 30 || 7 }}
+
+      - name: Signing keychain removed
+        if: always() && runner.os == 'macOS'
+        run: |
+          if [ -n "${IF20_SIGNING_KEYCHAIN:-}" ]; then security delete-keychain "$IF20_SIGNING_KEYCHAIN"; fi
+          rm -f "$RUNNER_TEMP/if20.pfx" "$RUNNER_TEMP/if20.p12"
+
+      - name: Certificate removed
+        if: always() && runner.os == 'Windows'
+        run: rm -f "$RUNNER_TEMP/if20.pfx"
+
+  checksums:
+    name: Checksums
+    needs: package
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: IF-20-*-installer
+          path: installers
+          merge-multiple: true
+
+      # Every installer this run made, the macOS one whatever its signing (the publish job
+      # leaves out one that is not notarised).
+      - name: SHA256SUMS.txt
+        run: |
+          cd installers
+          echo "The macOS installer is $(cat macos-signing-status.txt 2> /dev/null || echo missing)."
+          sha256sum $(ls IF-20-* | grep -v '\.sha256$') > SHA256SUMS.txt
+          cp ../THIRD-PARTY-NOTICES.txt ../LICENSE .
+          cat SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: IF-20-release
+          path: installers/*
+          if-no-files-found: error
+          retention-days: ${{ startsWith(github.ref, 'refs/tags/v') && 30 || 7 }}
+
+  # The only job that may write: a v* tag's push, or a manual run on one with dry_run off
+  # (the PUBLISH expression above; a job's condition cannot read env). It waits for the
+  # workspace CI (ci.yml) to pass on the same commit on all three systems first.
+  publish:
+    name: Draft release
+    if: startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run))
+    needs: checksums
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: IF-20-release
+          path: installers
+
+      - name: Workspace CI passed on this commit (macOS, Windows, Linux)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: packaging/ci-gate.sh "$GITHUB_SHA"
+
+      - name: Into the draft release (never a published one)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: packaging/release-draft.sh installers

@@ -586,7 +586,13 @@ fn cached_construction_is_identical_fast_and_unaliased() {
         fresh.as_secs_f64() * 1e3,
         cached.as_secs_f64() * 1e3
     );
-    assert!(cached.as_secs_f64() < 10e-3, "cached build took {cached:?}");
+    // Wall-clock limits hold on the owner's and lab machines; shared CI runners set
+    // IF20_NO_TIMING_LIMITS=1, which keeps the measurement (printed above) and skips the limit.
+    let timed = std::env::var_os("IF20_NO_TIMING_LIMITS").is_none();
+    assert!(
+        !timed || cached.as_secs_f64() < 10e-3,
+        "cached build took {cached:?}"
+    );
     for v in [&mut a, &mut b] {
         v.set_switches(false, false, true);
         v.note_on(60);
@@ -638,7 +644,10 @@ fn cached_construction_is_identical_fast_and_unaliased() {
         "new_poly + 19 clones (warm): {:.3} ms",
         warm.as_secs_f64() * 1e3
     );
-    assert!(warm.as_secs_f64() < 10e-3, "20 voices took {warm:?}");
+    assert!(
+        !timed || warm.as_secs_f64() < 10e-3,
+        "20 voices took {warm:?}"
+    );
     assert_eq!(pool[19].panel().low_pass.cutoff, p.low_pass.cutoff);
     assert_eq!(pool[19].panel().eg2.hold, p.eg2.hold);
     // Noise voices reseeded apart: different sequences; an untouched pair stays identical.
