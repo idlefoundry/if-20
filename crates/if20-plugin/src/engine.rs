@@ -1108,3 +1108,295 @@ mod timing_tests {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ms20_circuit::{circuit::Filters, part::MeasuredLaw};
+
+    fn assert_fraction(actual: f64, expected: f64, label: impl std::fmt::Debug) {
+        assert!(
+            (actual - expected).abs() < 1e-12,
+            "{label:?}: expected {expected}, got {actual}"
+        );
+    }
+
+    #[test]
+    fn taper_table_caches_the_controls_for_each_build() {
+        let reference = Calibration::REFERENCE_2026_11_23;
+        for cal in [
+            Calibration::DRAWING,
+            reference,
+            reference.with_filters(Filters::Klm307),
+        ] {
+            let table = TaperTable::new(&cal);
+            for (control, cached) in [
+                (Control::PulseWidth, table.pulse_width),
+                (Control::Interval, table.interval),
+                (Control::MasterTune, table.master_tune),
+                (Control::Portamento, table.portamento),
+                (Control::MixerOne, table.mixer_one),
+                (Control::MixerTwo, table.mixer_two),
+                (Control::PitchMg, table.pitch_mg),
+                (Control::PitchEg, table.pitch_eg),
+                (Control::HpCutoff, table.hp_cutoff),
+                (Control::HpPeak, table.hp_peak),
+                (Control::HpMg, table.hp_mg),
+                (Control::HpEg, table.hp_eg),
+                (Control::LpCutoff, table.lp_cutoff),
+                (Control::LpPeak, table.lp_peak),
+                (Control::LpMg, table.lp_mg),
+                (Control::LpEg, table.lp_eg),
+                (Control::Eg1Delay, table.eg1_delay),
+                (Control::Eg1Attack, table.eg1_attack),
+                (Control::Eg1Release, table.eg1_release),
+                (Control::Eg2Hold, table.eg2_hold),
+                (Control::Eg2Attack, table.eg2_attack),
+                (Control::Eg2Decay, table.eg2_decay),
+                (Control::Eg2Sustain, table.eg2_sustain),
+                (Control::Eg2Release, table.eg2_release),
+                (Control::MgRate, table.mg_rate),
+                (Control::MgShape, table.mg_shape),
+                (Control::Volume, table.volume),
+                (Control::EspGain, table.esp_gain),
+                (Control::EspLowCut, table.esp_low_cut),
+                (Control::EspHighCut, table.esp_high_cut),
+                (Control::EspCvAdjust, table.esp_cv),
+                (Control::EspThreshold, table.esp_thr),
+            ] {
+                let expected = control.taper(cal.build).expect("panel control has a taper");
+                assert_eq!(cached, expected, "{control:?} in {:?}", cal.build);
+            }
+        }
+    }
+
+    #[test]
+    fn taper_table_evaluates_generic_curves_and_clamps_travel() {
+        let table = TaperTable::new(&Calibration::DRAWING);
+        for (taper, midpoint) in [
+            (Taper::A, 1.0 / 11.0),
+            (Taper::B, 0.5),
+            (Taper::C, 10.0 / 11.0),
+        ] {
+            for (travel, expected) in [(-0.25, 0.0), (0.5, midpoint), (1.25, 1.0)] {
+                assert_fraction(table.eval_norm(taper, travel), expected, (taper, travel));
+            }
+        }
+        assert_fraction(table.eval_norm(Taper::B, 0.25), 0.25, Taper::B);
+    }
+
+    #[test]
+    fn taper_table_interpolates_measured_marks_and_preserves_track_ends() {
+        let table = TaperTable::new(&Calibration::REFERENCE_2026_11_23);
+        // This measured track starts above zero, so clamping travel must precede evaluation.
+        let law = MeasuredLaw::PulseWidth;
+        let taper = Taper::Measured(law);
+        let marks = law.marks();
+        for (travel, expected) in [
+            (-0.25, marks[0]),
+            (0.5, marks[5]),
+            (0.55, (marks[5] + marks[6]) * 0.5),
+            (1.25, marks[10]),
+        ] {
+            assert_fraction(table.eval_norm(taper, travel), expected, (taper, travel));
+        }
+    }
+
+    fn control_frame() -> ControlFrame {
+        ControlFrame {
+            wave1: 0,
+            pw: 0.25,
+            scale1: 0,
+            porta: 1.25,
+            wave2: 0,
+            pitch: 0.5,
+            scale2: 0,
+            tune: 0.625,
+            lvl1: 0.125,
+            lvl2: 0.375,
+            fm_mg: 0.6875,
+            fm_eg1: 0.8125,
+            hp_cut: 0.1875,
+            hp_peak: 0.21875,
+            hp_mg: 0.28125,
+            hp_eg2: 0.3125,
+            lp_cut: 0.4375,
+            lp_peak: 0.46875,
+            lp_mg: 0.53125,
+            lp_eg2: 0.5625,
+            mg_wave: 0.59375,
+            mg_freq: 0.65625,
+            eg1_delay: 0.40625,
+            eg1_attack: 0.34375,
+            eg1_release: 0.71875,
+            eg2_hold: 0.15625,
+            eg2_attack: 0.75,
+            eg2_decay: 0.78125,
+            eg2_sustain: 0.84375,
+            eg2_release: 0.875,
+            volume: 0.90625,
+            esp_level: -0.25,
+            esp_low: 0.0625,
+            esp_high: 0.09375,
+            esp_cv: 0.96875,
+            esp_thr: 0.03125,
+            sync: false,
+            fm: false,
+            ftype: false,
+            quality_hi: false,
+            trig_sw: false,
+            poly: true,
+            unison: false,
+            voices: 4,
+            entropy: 0.0,
+            priority: NotePriority::Last,
+            retrigger: false,
+            doubled: false,
+            placement: Placement::Centre,
+            spread: 0.0,
+            inner: 0.0,
+            double_cents: 0.0,
+            drive_db: 0.0,
+            auto_gain: false,
+            level_db: 0.0,
+        }
+    }
+
+    #[test]
+    fn control_frame_maps_waveforms_and_range_detents() {
+        let tapers = TaperTable::new(&Calibration::DRAWING);
+        let mut frame = control_frame();
+        for (index, wave1, wave2, range) in [
+            (0, WaveformOne::Triangle, WaveformTwo::Saw, 8),
+            (1, WaveformOne::Saw, WaveformTwo::Square, 4),
+            (2, WaveformOne::Pulse, WaveformTwo::Pulse, 2),
+            (3, WaveformOne::Noise, WaveformTwo::Ring, 1),
+            (-1, WaveformOne::Noise, WaveformTwo::Ring, 1),
+            (4, WaveformOne::Noise, WaveformTwo::Ring, 1),
+        ] {
+            frame.wave1 = index;
+            frame.scale1 = index;
+            // Exercise the other oscillator in a separate conversion to catch crossed selectors.
+            let panel = frame.to_panel(&tapers, &[0.0; LfoModTarget::COUNT]);
+            assert_eq!((panel.waveform_one, panel.range_one), (wave1, range));
+            assert_eq!((panel.waveform_two, panel.range_two), (WaveformTwo::Saw, 8));
+
+            let panel = ControlFrame {
+                wave1: 0,
+                scale1: 0,
+                wave2: index,
+                scale2: index,
+                ..frame
+            }
+            .to_panel(&tapers, &[0.0; LfoModTarget::COUNT]);
+            assert_eq!(
+                (panel.waveform_one, panel.range_one),
+                (WaveformOne::Triangle, 8)
+            );
+            assert_eq!((panel.waveform_two, panel.range_two), (wave2, range));
+        }
+    }
+
+    #[test]
+    fn control_frame_applies_lfo_offsets_before_evaluating_tapers() {
+        use LfoModTarget as Target;
+
+        let cal = Calibration::REFERENCE_2026_11_23;
+        let tapers = TaperTable::new(&cal);
+        let frame = control_frame();
+        let routed = [
+            (Control::PulseWidth, Target::Pw, frame.pw),
+            (Control::Interval, Target::Pitch, frame.pitch),
+            (Control::MasterTune, Target::Tune, frame.tune),
+            (Control::MixerOne, Target::Lvl1, frame.lvl1),
+            (Control::MixerTwo, Target::Lvl2, frame.lvl2),
+            (Control::PitchMg, Target::FmMg, frame.fm_mg),
+            (Control::PitchEg, Target::FmEg1, frame.fm_eg1),
+            (Control::HpCutoff, Target::HpCut, frame.hp_cut),
+            (Control::HpPeak, Target::HpPeak, frame.hp_peak),
+            (Control::HpMg, Target::HpMg, frame.hp_mg),
+            (Control::HpEg, Target::HpEg2, frame.hp_eg2),
+            (Control::LpCutoff, Target::LpCut, frame.lp_cut),
+            (Control::LpPeak, Target::LpPeak, frame.lp_peak),
+            (Control::LpMg, Target::LpMg, frame.lp_mg),
+            (Control::LpEg, Target::LpEg2, frame.lp_eg2),
+            (Control::MgShape, Target::MgWave, frame.mg_wave),
+            (Control::MgRate, Target::MgFreq, frame.mg_freq),
+            (Control::Eg1Delay, Target::Eg1Delay, frame.eg1_delay),
+            (Control::Eg1Attack, Target::Eg1Attack, frame.eg1_attack),
+            (Control::Eg1Release, Target::Eg1Release, frame.eg1_release),
+            (Control::Eg2Attack, Target::Eg2Attack, frame.eg2_attack),
+            (Control::Eg2Decay, Target::Eg2Decay, frame.eg2_decay),
+            (Control::Eg2Sustain, Target::Eg2Sustain, frame.eg2_sustain),
+            (Control::Eg2Release, Target::Eg2Release, frame.eg2_release),
+            (Control::Volume, Target::Volume, frame.volume),
+        ];
+        let expected = |control: Control, travel: f64| {
+            let mark = travel * 10.0;
+            let position = match control {
+                Control::MasterTune | Control::Interval => mark - 5.0,
+                _ => mark,
+            };
+            control
+                .electrical_with(position, AudioLaw::GenericTwoDecades, cal.build)
+                .expect("valid dial mark")
+        };
+
+        let mut offsets = [0.0; Target::COUNT];
+        let unmodulated = frame.to_panel(&tapers, &offsets);
+        for (control, target, base) in routed {
+            assert_fraction(
+                control.get(&unmodulated),
+                expected(control, f64::from(base)),
+                control,
+            );
+
+            // Move one LFO destination at a time so an offset sent to the wrong control fails.
+            offsets[target.index()] = if base > 0.5 { -0.125 } else { 0.125 };
+            let modulated = frame.to_panel(&tapers, &offsets);
+            let travel = f64::from(base) + f64::from(offsets[target.index()]);
+            assert_fraction(control.get(&modulated), expected(control, travel), control);
+            for (other, _, _) in routed {
+                if other != control {
+                    assert_eq!(other.get(&modulated), other.get(&unmodulated), "{other:?}");
+                }
+            }
+            offsets[target.index()] = 0.0;
+        }
+
+        offsets[Target::Pw.index()] = -0.5;
+        offsets[Target::Pitch.index()] = 0.75;
+        let modulated = frame.to_panel(&tapers, &offsets);
+        assert_fraction(
+            modulated.pulse_width,
+            expected(Control::PulseWidth, 0.0),
+            "PW lower bound",
+        );
+        assert_fraction(
+            modulated.interval,
+            expected(Control::Interval, 1.0),
+            "PITCH upper bound",
+        );
+
+        for (control, travel) in [
+            (Control::Portamento, 1.0),
+            (Control::Eg2Hold, f64::from(frame.eg2_hold)),
+            (Control::EspGain, 0.0),
+            (Control::EspLowCut, f64::from(frame.esp_low)),
+            (Control::EspHighCut, f64::from(frame.esp_high)),
+            (Control::EspCvAdjust, f64::from(frame.esp_cv)),
+            (Control::EspThreshold, f64::from(frame.esp_thr)),
+        ] {
+            assert_fraction(
+                control.get(&unmodulated),
+                expected(control, travel),
+                control,
+            );
+            assert_eq!(
+                control.get(&modulated),
+                control.get(&unmodulated),
+                "{control:?}"
+            );
+        }
+    }
+}

@@ -136,3 +136,95 @@ impl Character {
         (cents, cutoff)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn entropy_maps_the_floor_and_spread_across_the_knob() {
+        for (amount, floor, depth) in [
+            (-0.25, 0.0, 0.0),
+            (0.0, 0.0, 0.0),
+            (0.025, 0.375, 0.0),
+            (0.05, 0.75, 0.0),
+            (0.050_000_5, 0.75, 0.0),
+            (0.525, 0.75, 1.0),
+            (1.0, 0.75, 2.0),
+            (1.25, 0.75, 2.0),
+        ] {
+            assert!(
+                (entropy_floor(amount) - floor).abs() < 1e-12,
+                "floor at {amount}"
+            );
+            assert!(
+                (entropy_depth(amount) - depth).abs() < 1e-12,
+                "depth at {amount}"
+            );
+        }
+    }
+
+    #[test]
+    fn disabled_entropy_returns_zero_and_preserves_the_sequence() {
+        let mut character = Character::new(42);
+        character.advance(97, 1.0, 48_000.0);
+        let mut uninterrupted = character.clone();
+
+        assert_eq!(character.advance(256, 0.0, 96_000.0), (0.0, 0.0));
+        assert_eq!(character.advance(256, 1e-6, 96_000.0), (0.0, 0.0));
+        assert_eq!(
+            character.advance(128, 1.0, 48_000.0),
+            uninterrupted.advance(128, 1.0, 48_000.0)
+        );
+    }
+
+    #[test]
+    fn entropy_knee_moves_pitch_before_cutoff_spread_starts() {
+        let mut character = Character::new(42);
+        let (knee_pitch, knee_cutoff) = character.advance(97, 0.05, 48_000.0);
+        let (half_pitch, half_cutoff) = character.advance(0, 0.525, 48_000.0);
+        let (full_pitch, full_cutoff) = character.advance(0, 1.0, 48_000.0);
+
+        assert_eq!(knee_cutoff, 0.0);
+        assert!(half_pitch.is_finite() && half_pitch != 0.0);
+        assert!(half_cutoff.is_finite() && half_cutoff != 0.0);
+        assert!((knee_pitch - half_pitch * 0.75).abs() < 1e-12);
+        assert!((full_pitch - half_pitch * 2.0).abs() < 1e-12);
+        assert!((full_cutoff - half_cutoff * 2.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn seeded_character_advances_the_same_across_block_boundaries() {
+        let mut whole = Character::new(42);
+        let mut split = Character::new(42);
+        let rate = 48_000.0;
+
+        let expected = whole.advance(193, 1.0, rate);
+        split.advance(7, 1.0, rate);
+        split.advance(57, 1.0, rate);
+        split.advance(64, 1.0, rate);
+        assert_eq!(split.advance(65, 1.0, rate), expected);
+        assert_eq!(split.advance(67, 1.0, rate), whole.advance(67, 1.0, rate));
+    }
+
+    #[test]
+    fn character_varies_by_seed_and_evolves_at_the_current_sample_rate() {
+        let mut first = Character::new(42);
+        let mut second = Character::new(84);
+        let initial = first.advance(0, 1.0, 48_000.0);
+        let other = second.advance(0, 1.0, 48_000.0);
+        assert!(initial.0.is_finite() && initial.1.is_finite());
+        assert!(other.0.is_finite() && other.1.is_finite());
+        assert_ne!(initial.0, other.0);
+        assert_ne!(initial.1, other.1);
+
+        let mut same_rate = first.clone();
+        let moved = first.advance(193, 1.0, 96_000.0);
+        let slower = same_rate.advance(193, 1.0, 48_000.0);
+        assert!(moved.0.is_finite() && moved.1.is_finite());
+        assert_ne!(moved.0, initial.0);
+        assert_ne!(moved.1, initial.1);
+        assert_ne!(moved.0, slower.0);
+        assert_ne!(moved.1, slower.1);
+    }
+}
