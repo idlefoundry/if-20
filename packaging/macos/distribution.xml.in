@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The IF-20's macOS product installer (productbuild), from packaging/macos/package.sh, which
+     replaces @VERSION@. Big Sur (11.0) or later, Apple silicon or Intel; each plug-in format
+     a choice of its own, all installed for every user in /Library/Audio/Plug-Ins. -->
+<installer-gui-script minSpecVersion="2">
+    <title>IF-20 @VERSION@</title>
+    <organization>com.idlefoundry</organization>
+    <domains enable_localSystem="true"/>
+    <options customize="allow" require-scripts="false" hostArchitectures="arm64,x86_64"/>
+    <volume-check>
+        <allowed-os-versions><os-version min="11.0"/></allowed-os-versions>
+    </volume-check>
+    <welcome file="welcome.html" mime-type="text/html"/>
+    <license file="LICENSE.txt" mime-type="text/plain"/>
+    <conclusion file="conclusion.html" mime-type="text/html"/>
+    <choices-outline>
+        <line choice="vst3"/>
+        <line choice="clap"/>
+        <line choice="au"/>
+    </choices-outline>
+    <choice id="vst3" title="VST3" description="IF-20.vst3, in /Library/Audio/Plug-Ins/VST3">
+        <pkg-ref id="com.idlefoundry.if-20.vst3.pkg"/>
+    </choice>
+    <choice id="clap" title="CLAP" description="IF-20.clap, in /Library/Audio/Plug-Ins/CLAP">
+        <pkg-ref id="com.idlefoundry.if-20.clap.pkg"/>
+    </choice>
+    <choice id="au" title="Audio Unit" description="IF-20.component, in /Library/Audio/Plug-Ins/Components (Logic Pro, GarageBand)">
+        <pkg-ref id="com.idlefoundry.if-20.component.pkg"/>
+    </choice>
+    <pkg-ref id="com.idlefoundry.if-20.vst3.pkg" version="@VERSION@" onConclusion="none">vst3.pkg</pkg-ref>
+    <pkg-ref id="com.idlefoundry.if-20.clap.pkg" version="@VERSION@" onConclusion="none">clap.pkg</pkg-ref>
+    <pkg-ref id="com.idlefoundry.if-20.component.pkg" version="@VERSION@" onConclusion="none">component.pkg</pkg-ref>
+</installer-gui-script>

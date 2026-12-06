@@ -6,14 +6,17 @@
 # Audio Unit. The bundles are kept as the run's artifacts (macOS ones signed ad hoc only).
 # Linux builds on Ubuntu 22.04 so that its bundles load on distributions as old as its C library.
 #
-# Cost control (a $10 a month Actions budget, as ca-74#36 and mc-79#23): GitHub bills macOS
-# minutes at 10x and Windows at 2x. Pull requests and pushes to main run the Linux job only, and
-# skip changes that touch only files no build or test reads (the root Markdown files, art/,
-# preview/, .agents/, LICENSE; docs/ is read by the lab's tests and is NOT ignored). Routine
-# macOS and Windows verification runs on the owner's own machines. The macOS and Windows jobs
-# run only for a v* tag (every release) or a manual run (workflow_dispatch, run_native, on by
-# default). A newer push to the same ref cancels the run in progress. Artifacts are kept 7 days,
-# 30 for a tag.
+# The installers (macOS .pkg, Windows Inno Setup .exe, Linux .tar.gz) are made, installed,
+# validated and uninstalled on all three systems by release.yml, which runs for every change to
+# the packaging, scripts, workflows or build configuration, and makes a v* tag's draft release.
+#
+# Which jobs run: pull requests and pushes to main run the Linux job only, and skip changes that
+# touch only files no build or test reads (the root Markdown files, art/, preview/, .agents/,
+# LICENSE; docs/ is read by the lab's tests and is NOT ignored). The macOS and Windows jobs run
+# for a v* tag (every release) or a manual run (workflow_dispatch, run_native, on by default).
+# The repository is public, so hosted runners cost nothing; the native jobs stay on demand
+# because each spends about twenty minutes on the full release test suite. A newer push to the
+# same ref cancels the run in progress. Artifacts are kept 7 days, 30 for a tag.
 name: CI
 
 on:
@@ -85,6 +88,10 @@ jobs:
       - name: Formatting
         if: runner.os == 'Linux'
         run: cargo fmt --all -- --check
+
+      - name: The third-party notices up to date (scripts/notices.py)
+        if: runner.os == 'Linux'
+        run: python3 scripts/notices.py --check
 
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
