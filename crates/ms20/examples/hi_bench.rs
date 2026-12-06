@@ -65,7 +65,10 @@ fn base_panel() -> Panel {
 
 fn make_voice(p: &Panel, rev2: bool, sync: bool, fm: bool, drive_db: f64, patched: bool) -> Voice {
     let cal = Calibration::REFERENCE_2026_11_23;
-    let mut v = Voice::new_poly(p, &cal, RATE).unwrap();
+    let rate = std::env::var("IF20_GOLDEN_RATE")
+        .map(|value| value.parse::<f64>().expect("IF20_GOLDEN_RATE in hertz"))
+        .unwrap_or(RATE);
+    let mut v = Voice::new_poly(p, &cal, rate).unwrap();
     v.set_quality(VoiceQuality::Hi);
     v.set_switches(sync, fm, rev2);
     v.set_drive_db(drive_db);
@@ -190,6 +193,35 @@ fn read_f64s(path: &Path) -> Vec<f64> {
 fn main() {
     promote_pcore_qos();
     let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|arg| arg == "--probe-rates") {
+        let cal = Calibration::REFERENCE_2026_11_23;
+        for rate in [
+            1_234.567_8,
+            8_000.0,
+            11_025.0,
+            22_050.0,
+            192_000.0,
+            384_000.0,
+            1_234_567.8,
+        ] {
+            for rev2 in [false, true] {
+                let revision = if rev2 { 2 } else { 1 };
+                let result = Voice::new_poly(&base_panel(), &cal, rate).and_then(|mut voice| {
+                    voice.set_switches(false, false, rev2);
+                    voice.note_on(57);
+                    let mut peak = 0.0_f64;
+                    for _ in 0..((0.05 * rate) as usize).max(256) {
+                        let y = voice.step()?;
+                        assert!(y.is_finite(), "rate {rate}, REV {revision}");
+                        peak = peak.max(y.abs());
+                    }
+                    Ok(peak)
+                });
+                println!("{rate} Hz REV {revision}: {result:?}");
+            }
+        }
+        return;
+    }
     let save_dir = args
         .iter()
         .position(|a| a == "--save-golden")
