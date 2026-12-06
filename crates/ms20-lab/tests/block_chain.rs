@@ -339,6 +339,8 @@ fn provisional_d47_applies_only_to_vco_residuals_with_other_budgets_unchanged() 
         );
     }
 }
+// Runs ngspice through the Unix child CPU-limit wrapper.
+#[cfg(unix)]
 #[test]
 fn native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes() {
     let Some(ng) = plugin_kit_spice::for_test("block chain native replay and cache") else {

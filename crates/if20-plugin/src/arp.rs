@@ -28,20 +28,21 @@ use std::time::{Duration, Instant};
 
 use arp_contour::{
     edit_points, Arp, Constant, KeyEvent, KeySet, Played, Point, PointEdit, Pool, Records,
-    Sequence, Settings, Shape, StepKind, View, MAX_KEYS, MAX_POINTS, MAX_POOL, MAX_STEPS,
-    PARAMS, PITCH_MIN_Y, P_AUTO, P_GATE, P_HOLD, P_OCTAVES, P_PITCH_INVERT, P_PITCH_REVERSE,
-    P_RATE, P_RESTS, P_SHAPE, P_STEPS, P_SWING, P_VEL_INVERT, P_VEL_REVERSE, RATE_BEATS,
-    VELOCITY_MIN_Y,
+    Sequence, Settings, Shape, StepKind, View, MAX_KEYS, MAX_POINTS, MAX_POOL, MAX_STEPS, PARAMS,
+    PITCH_MIN_Y, P_AUTO, P_GATE, P_HOLD, P_OCTAVES, P_PITCH_INVERT, P_PITCH_REVERSE, P_RATE,
+    P_RESTS, P_SHAPE, P_STEPS, P_SWING, P_VEL_INVERT, P_VEL_REVERSE, RATE_BEATS, VELOCITY_MIN_Y,
 };
 use nih_plug::params::persist::PersistentField;
 use serde::Deserialize;
 use tiny_skia::{
-    BlendMode, Color, FillRule, LineCap, LineJoin, Paint, PathBuilder, Pixmap, PixmapPaint,
-    Stroke, Transform,
+    BlendMode, Color, FillRule, LineCap, LineJoin, Paint, PathBuilder, Pixmap, PixmapPaint, Stroke,
+    Transform,
 };
 
 use crate::output_panel::{ILLUM_BTN_PNG, ILLUM_BTN_SM_PNG};
-use crate::panel::{draw_chevron, draw_text_5x7, fill_rrect, slice_atlas, stroke_rrect, SpriteMeta};
+use crate::panel::{
+    draw_chevron, draw_text_5x7, fill_rrect, slice_atlas, stroke_rrect, SpriteMeta,
+};
 
 pub const ARP_FACE_PNG: &[u8] = include_bytes!("../vst-pack/arp-face-3d.png");
 pub const ARP_MANIFEST_JSON: &str = include_str!("../vst-pack/arp-manifest.json");
@@ -296,7 +297,11 @@ impl ArpParamsValues {
     /// Sets a plain value, brought into range (whole numbers rounded, toggles at 0.5).
     pub fn set(&mut self, p: ArpParam, value: f32) {
         let (lo, hi, def) = p.range();
-        let v = if value.is_finite() { value.clamp(lo, hi) } else { def };
+        let v = if value.is_finite() {
+            value.clamp(lo, hi)
+        } else {
+            def
+        };
         let n = v.round() as usize;
         let b = v >= 0.5;
         match p {
@@ -560,8 +565,15 @@ pub struct ArpInputEvent {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ArpInputKind {
     /// Velocity 0..1 (0 is a note off).
-    NoteOn { note: u8, velocity: f32, channel: u8 },
-    NoteOff { note: u8, channel: u8 },
+    NoteOn {
+        note: u8,
+        velocity: f32,
+        channel: u8,
+    },
+    NoteOff {
+        note: u8,
+        channel: u8,
+    },
     /// CC 64: down (value >= 64) or up.
     Sustain(bool),
     /// CC 123 / a panic: everything ends now, the pedal and Hold's latch included.
@@ -601,7 +613,9 @@ impl Default for ArpTransport {
 
 impl ArpTransport {
     pub fn tempo(&self) -> f64 {
-        self.bpm.filter(|b| b.is_finite() && *b > 0.0).unwrap_or(120.0)
+        self.bpm
+            .filter(|b| b.is_finite() && *b > 0.0)
+            .unwrap_or(120.0)
     }
 }
 
@@ -798,7 +812,14 @@ impl ArpStage {
 
     /// Queues a key going down for the next block (`offset` within it).
     pub fn note_on(&mut self, offset: u32, note: u8, velocity: f32, channel: u8) {
-        self.push_extra(offset, ArpInputKind::NoteOn { note, velocity, channel });
+        self.push_extra(
+            offset,
+            ArpInputKind::NoteOn {
+                note,
+                velocity,
+                channel,
+            },
+        );
     }
 
     pub fn note_off(&mut self, offset: u32, note: u8, channel: u8) {
@@ -975,8 +996,25 @@ impl ArpStage {
         *queued = 0;
     }
 
-    fn emit(&mut self, out: &mut Vec<ArpNoteEvent>, offset: u32, on: bool, note: u8, velocity: f32, channel: u8) {
-        emit_note(out, &mut self.sounding, &mut self.dropped, offset, on, note, velocity, channel);
+    fn emit(
+        &mut self,
+        out: &mut Vec<ArpNoteEvent>,
+        offset: u32,
+        on: bool,
+        note: u8,
+        velocity: f32,
+        channel: u8,
+    ) {
+        emit_note(
+            out,
+            &mut self.sounding,
+            &mut self.dropped,
+            offset,
+            on,
+            note,
+            velocity,
+            channel,
+        );
     }
 
     /// Ends every note this stage started.
@@ -1046,7 +1084,8 @@ impl ArpStage {
                     self.emit(out, offset, true, note, velocity, channel);
                 }
             }
-            ArpInputKind::NoteOn { note, channel, .. } | ArpInputKind::NoteOff { note, channel } => {
+            ArpInputKind::NoteOn { note, channel, .. }
+            | ArpInputKind::NoteOff { note, channel } => {
                 let (note, channel) = (note & 127, channel & 15);
                 let Some(slot) = self.find_key(note, channel) else {
                     return;
@@ -1141,11 +1180,17 @@ pub struct At {
 /// The chord the display previews with while no key is held: C3 E3 G3 (C4 = 60).
 pub const PREVIEW_CHORD: [u8; 3] = [48, 52, 55];
 
-const NOTE_NAMES: [&str; 12] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const NOTE_NAMES: [&str; 12] = [
+    "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
+];
 
 /// `C4` = MIDI 60.
 pub fn note_name(n: u8) -> String {
-    format!("{}{}", NOTE_NAMES[usize::from(n % 12)], i32::from(n / 12) - 1)
+    format!(
+        "{}{}",
+        NOTE_NAMES[usize::from(n % 12)],
+        i32::from(n / 12) - 1
+    )
 }
 
 /// What the editor needs to draw and edit: the parameters, the records and the sequence.
@@ -1420,9 +1465,16 @@ pub fn press_point(records: &mut Records, layer: ArpLayer, on: Option<i64>, at: 
                 );
                 Some(id)
             }
-            None => edit_points(points, PointEdit::Add { x: at.x.clamp(0.0, 1.0), y }, floor)
-                .ok()
-                .flatten(),
+            None => edit_points(
+                points,
+                PointEdit::Add {
+                    x: at.x.clamp(0.0, 1.0),
+                    y,
+                },
+                floor,
+            )
+            .ok()
+            .flatten(),
         },
     };
     if layer == ArpLayer::Pitch && on.is_none() {
@@ -1520,7 +1572,11 @@ pub fn sketch(records: &mut Records, layer: ArpLayer, from: At, to: At, first: b
 /// Sets the pitch of a shown step to a height (an algorithmic shape's steps, one by one).
 pub fn edit_pitch(view: &ArpView<'_>, records: &mut Records, step: usize, y: f64) -> usize {
     let source = view.view().source_step(step as i64);
-    let level = if view.settings.pitch_invert { 1.0 - y } else { y };
+    let level = if view.settings.pitch_invert {
+        1.0 - y
+    } else {
+        y
+    };
     if source < MAX_STEPS {
         records.pitch_edits[source] = Some(level.clamp(0.0, 1.0));
     }
@@ -1759,7 +1815,10 @@ impl ArpPanelAssets {
 
     /// The scale the button atlases are drawn at (the manifest's `button_scale`, else 1).
     pub fn button_scale(&self) -> f32 {
-        self.manifest.button_scale.filter(|s| s.is_finite() && *s > 0.0).unwrap_or(1.0)
+        self.manifest
+            .button_scale
+            .filter(|s| s.is_finite() && *s > 0.0)
+            .unwrap_or(1.0)
     }
 
     pub fn button_spec(&self, b: ArpButton) -> Option<&ArpButtonSpec> {
@@ -1786,13 +1845,24 @@ impl ArpPanelAssets {
 pub enum ArpHit {
     Button(ArpButton),
     /// A well; `right` is its right half (select wells step up there, down on the left).
-    Well { well: ArpWell, right: bool },
+    Well {
+        well: ArpWell,
+        right: bool,
+    },
     /// A contour point of the layer showing.
     Point(i64),
     /// The plot, at a place of the graph as shown.
     Plot(At),
     /// A step tile.
     Step(usize),
+}
+
+/// Pointer highlights that affect the ARP panel's pixels.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ArpHover {
+    Button(ArpButton),
+    Well(ArpWell),
+    Point(i64),
 }
 
 /// What the coordinator does after a pointer event.
@@ -1802,11 +1872,20 @@ pub enum ArpAction {
     /// Flip a toggle (send `params.stepped(p, 1)`).
     ToggleParam(ArpParam),
     /// Set a plain value (radio buttons: SKIP / WAIT).
-    SetParam { param: ArpParam, value: f32 },
+    SetParam {
+        param: ArpParam,
+        value: f32,
+    },
     /// Step a choice or count by clicks (send `params.stepped(param, delta)`).
-    StepParam { param: ArpParam, delta: i32 },
+    StepParam {
+        param: ArpParam,
+        delta: i32,
+    },
     /// A drag's new plain value (GATE / SWING), between `BeginGesture` and `EndGesture`.
-    DragParam { param: ArpParam, value: f32 },
+    DragParam {
+        param: ArpParam,
+        value: f32,
+    },
     BeginGesture(ArpParam),
     EndGesture(ArpParam),
     /// Store these records (`PersistedArpRecords::set_records`).
@@ -1880,6 +1959,15 @@ impl Default for ArpUiState {
 impl ArpUiState {
     pub fn dragging(&self) -> bool {
         self.drag.is_some()
+    }
+
+    pub(crate) fn visual_hover(&self) -> Option<ArpHover> {
+        match self.hover {
+            Some(ArpHit::Button(button)) if !self.dragging() => Some(ArpHover::Button(button)),
+            Some(ArpHit::Well { well, .. }) => Some(ArpHover::Well(well)),
+            Some(ArpHit::Point(id)) if self.point != Some(id) => Some(ArpHover::Point(id)),
+            _ => None,
+        }
     }
 }
 
@@ -1964,7 +2052,11 @@ fn promote_pitch_to_drawn(view: &ArpView<'_>, r: &mut Records) {
         let sx = src.x.clamp(0.0, 1.0);
         let sy = src.y.clamp(PITCH_MIN_Y, 1.0);
         if pts.iter().all(|q| (q.x - sx).abs() > 1e-4) && pts.len() < MAX_POINTS {
-            pts.push(Point { id: next_id, x: sx, y: sy });
+            pts.push(Point {
+                id: next_id,
+                x: sx,
+                y: sy,
+            });
             next_id += 1;
         }
     }
@@ -1974,15 +2066,30 @@ fn promote_pitch_to_drawn(view: &ArpView<'_>, r: &mut Records) {
     } else {
         if pts.first().is_some_and(|p| p.x > 1e-4) {
             let y0 = pts[0].y;
-            pts.insert(0, Point { id: next_id, x: 0.0, y: y0 });
+            pts.insert(
+                0,
+                Point {
+                    id: next_id,
+                    x: 0.0,
+                    y: y0,
+                },
+            );
             next_id += 1;
         }
         if pts.last().is_some_and(|p| p.x < 1.0 - 1e-4) {
             let y1 = pts[pts.len() - 1].y;
-            pts.push(Point { id: next_id, x: 1.0, y: y1 });
+            pts.push(Point {
+                id: next_id,
+                x: 1.0,
+                y: y1,
+            });
         }
-        if let Some(f) = pts.first_mut() { f.x = 0.0; }
-        if let Some(l) = pts.last_mut() { l.x = 1.0; }
+        if let Some(f) = pts.first_mut() {
+            f.x = 0.0;
+        }
+        if let Some(l) = pts.last_mut() {
+            l.x = 1.0;
+        }
     }
     r.pitch_points = pts;
     r.pitch_edited = true;
@@ -2072,7 +2179,11 @@ pub fn on_arp_pointer_down(
                 ArpWell::Loop => None,
                 _ => {
                     let param = well.param()?;
-                    let delta = if well == ArpWell::Steps && mods.shift { 4 * sign } else { sign };
+                    let delta = if well == ArpWell::Steps && mods.shift {
+                        4 * sign
+                    } else {
+                        sign
+                    };
                     Some(ArpAction::StepParam { param, delta })
                 }
             }
@@ -2087,9 +2198,9 @@ pub fn on_arp_pointer_down(
             }
             let now = Instant::now();
             if !ui.draw
-                && ui
-                    .last_point_click
-                    .is_some_and(|(t, prev)| prev == id && now.duration_since(t) < Duration::from_millis(380))
+                && ui.last_point_click.is_some_and(|(t, prev)| {
+                    prev == id && now.duration_since(t) < Duration::from_millis(380)
+                })
             {
                 ui.point = None;
                 ui.last_point_click = None;
@@ -2228,7 +2339,13 @@ pub fn on_arp_scroll(
     let Some(ArpHit::Well { well, .. }) = hit_test_arp(ui, assets, model, x, y) else {
         return None;
     };
-    let delta = if notches > 0.0 { 1 } else if notches < 0.0 { -1 } else { return None };
+    let delta = if notches > 0.0 {
+        1
+    } else if notches < 0.0 {
+        -1
+    } else {
+        return None;
+    };
     match well {
         ArpWell::Pattern => Some(ArpAction::UpdateRecords(step_preset(model.records, delta))),
         ArpWell::Gate | ArpWell::Swing => {
@@ -2250,7 +2367,9 @@ pub fn on_arp_scroll(
 // Drawing
 // =========================================================================================
 
-const SHARP: [u8; 7] = [0b01010, 0b11111, 0b01010, 0b01010, 0b11111, 0b01010, 0b00000];
+const SHARP: [u8; 7] = [
+    0b01010, 0b11111, 0b01010, 0b01010, 0b11111, 0b01010, 0b00000,
+];
 
 fn rgba(r: u8, g: u8, b: u8, a: f32) -> Color {
     Color::from_rgba8(r, g, b, (a.clamp(0.0, 1.0) * 255.0).round() as u8)
@@ -2295,11 +2414,25 @@ fn text_at(pix: &mut Pixmap, text: &str, x0: f32, y0: f32, cell: f32, col: Color
 }
 
 fn text_centered(pix: &mut Pixmap, text: &str, cx: f32, cy: f32, cell: f32, col: Color) {
-    text_at(pix, text, cx - text_w(text, cell) * 0.5, cy - 3.5 * cell, cell, col);
+    text_at(
+        pix,
+        text,
+        cx - text_w(text, cell) * 0.5,
+        cy - 3.5 * cell,
+        cell,
+        col,
+    );
 }
 
 fn text_right(pix: &mut Pixmap, text: &str, right: f32, cy: f32, cell: f32, col: Color) {
-    text_at(pix, text, right - text_w(text, cell), cy - 3.5 * cell, cell, col);
+    text_at(
+        pix,
+        text,
+        right - text_w(text, cell),
+        cy - 3.5 * cell,
+        cell,
+        col,
+    );
 }
 
 /// The largest cell up to `max` that fits `text` in `width`.
@@ -2354,11 +2487,24 @@ fn fill_poly(pix: &mut Pixmap, pts: &[(f32, f32)], col: Color) {
         let mut paint = Paint::default();
         paint.anti_alias = true;
         paint.set_color(col);
-        pix.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+        pix.fill_path(
+            &path,
+            &paint,
+            FillRule::Winding,
+            Transform::identity(),
+            None,
+        );
     }
 }
 
-fn circle(pix: &mut Pixmap, cx: f32, cy: f32, r: f32, fill: Option<Color>, stroke: Option<(Color, f32)>) {
+fn circle(
+    pix: &mut Pixmap,
+    cx: f32,
+    cy: f32,
+    r: f32,
+    fill: Option<Color>,
+    stroke: Option<(Color, f32)>,
+) {
     let Some(path) = PathBuilder::from_circle(cx, cy, r) else {
         return;
     };
@@ -2366,7 +2512,13 @@ fn circle(pix: &mut Pixmap, cx: f32, cy: f32, r: f32, fill: Option<Color>, strok
     paint.anti_alias = true;
     if let Some(c) = fill {
         paint.set_color(c);
-        pix.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+        pix.fill_path(
+            &path,
+            &paint,
+            FillRule::Winding,
+            Transform::identity(),
+            None,
+        );
     }
     if let Some((c, w)) = stroke {
         paint.set_color(c);
@@ -2430,7 +2582,14 @@ pub fn eval_arp_well(w: ArpWell, view: &ArpView<'_>, model: &ArpModel<'_>) -> (S
                 r.pitch_edits.iter().any(Option::is_some)
             };
             let name = SHAPE_NAMES[p.shape.min(7)];
-            (if edited { format!("{name}*") } else { name.to_owned() }, true)
+            (
+                if edited {
+                    format!("{name}*")
+                } else {
+                    name.to_owned()
+                },
+                true,
+            )
         }
         ArpWell::Octaves => (format!("{}", p.octaves.clamp(1, 4)), true),
         ArpWell::Rate => (RATE_NAMES[p.rate.min(8)].to_owned(), true),
@@ -2442,14 +2601,29 @@ pub fn eval_arp_well(w: ArpWell, view: &ArpView<'_>, model: &ArpModel<'_>) -> (S
         ArpWell::Swing => (format!("{:.0}%", p.swing), true),
         ArpWell::Pattern => {
             let name = r.pitch_preset.to_ascii_uppercase();
-            let name = if name.is_empty() { "DRAWN".to_owned() } else { name };
-            (if r.pitch_edited { format!("{name}*") } else { name }, view.drawn())
+            let name = if name.is_empty() {
+                "DRAWN".to_owned()
+            } else {
+                name
+            };
+            (
+                if r.pitch_edited {
+                    format!("{name}*")
+                } else {
+                    name
+                },
+                view.drawn(),
+            )
         }
         ArpWell::Loop => {
             let beats = view.loop_beats();
             let b = format!("{beats:.2}");
             let b = b.trim_end_matches('0').trim_end_matches('.');
-            let unit = if (beats - 1.0).abs() < 1e-9 { "BEAT" } else { "BEATS" };
+            let unit = if (beats - 1.0).abs() < 1e-9 {
+                "BEAT"
+            } else {
+                "BEATS"
+            };
             let seq = model.sequence;
             match seq.step.filter(|_| seq.running && p.on) {
                 Some(s) => (format!("STEP {}/{}  {b} {unit}", s + 1, view.total()), true),
@@ -2501,6 +2675,7 @@ fn draw_arp_controls(
         ..PixmapPaint::default()
     };
     let drawn = view.drawn();
+    let hover = ui.visual_hover();
     let bs = assets.button_scale();
     let scaled = PixmapPaint {
         blend_mode: BlendMode::SourceOver,
@@ -2528,7 +2703,14 @@ fn draw_arp_controls(
                 );
             } else {
                 // Larger than the atlas cell: scaled about the anchor, filtered.
-                let t = Transform::from_row(bs, 0.0, 0.0, bs, (cx - anc[0] * bs).round(), (cy - anc[1] * bs).round());
+                let t = Transform::from_row(
+                    bs,
+                    0.0,
+                    0.0,
+                    bs,
+                    (cx - anc[0] * bs).round(),
+                    (cy - anc[1] * bs).round(),
+                );
                 pixmap.draw_pixmap(0, 0, frame.as_ref(), &scaled, t, None);
             }
         }
@@ -2536,7 +2718,11 @@ fn draw_arp_controls(
         let idle = drawn && matches!(b, ArpButton::Auto | ArpButton::Skip | ArpButton::Wait);
         // The atlases' caps are 80 and 148 px wide: the legend keeps clear of their edges.
         let cap = if s.small { 80.0 } else { 148.0 } * bs;
-        let cell = fit_cell(&s.label, cap - 22.0 * bs, if s.small { 1.78 } else { 2.02 } * sk * bs);
+        let cell = fit_cell(
+            &s.label,
+            cap - 22.0 * bs,
+            if s.small { 1.78 } else { 2.02 } * sk * bs,
+        );
         let col = match (lit, idle) {
             (true, false) => rgba(24, 11, 4, 0.95),
             (true, true) => rgba(60, 30, 12, 0.75),
@@ -2544,7 +2730,7 @@ fn draw_arp_controls(
             (false, true) => rgba(130, 100, 76, 0.55),
         };
         text_centered(pixmap, &s.label, cx, cy, cell, col);
-        if ui.hover == Some(ArpHit::Button(*b)) && !ui.dragging() {
+        if hover == Some(ArpHover::Button(*b)) {
             stroke_rrect(
                 pixmap,
                 cx - s.w * 0.5 - 1.0,
@@ -2560,13 +2746,35 @@ fn draw_arp_controls(
 
     for (w, i) in &assets.wells {
         let s = &assets.manifest.wells[*i];
-        let r = [s.rect[0] + ox, s.rect[1] + oy, s.rect[2] + ox, s.rect[3] + oy];
+        let r = [
+            s.rect[0] + ox,
+            s.rect[1] + oy,
+            s.rect[2] + ox,
+            s.rect[3] + oy,
+        ];
         let (cx, cy) = ((r[0] + r[2]) * 0.5, (r[1] + r[3]) * 0.5);
         let width = r[2] - r[0];
-        let hovered = matches!(ui.hover, Some(ArpHit::Well { well, .. }) if well == *w);
+        let hovered = hover == Some(ArpHover::Well(*w));
         if hovered {
-            fill_rrect(pixmap, r[0] + 2.0, r[1] + 2.0, width - 4.0, r[3] - r[1] - 4.0, 3.0 * sk, rgba(48, 40, 30, 0.5));
-            stroke_rrect(pixmap, r[0] + 2.0, r[1] + 2.0, width - 4.0, r[3] - r[1] - 4.0, 3.0 * sk, 1.2 * sk, rgba(242, 174, 72, 0.6));
+            fill_rrect(
+                pixmap,
+                r[0] + 2.0,
+                r[1] + 2.0,
+                width - 4.0,
+                r[3] - r[1] - 4.0,
+                3.0 * sk,
+                rgba(48, 40, 30, 0.5),
+            );
+            stroke_rrect(
+                pixmap,
+                r[0] + 2.0,
+                r[1] + 2.0,
+                width - 4.0,
+                r[3] - r[1] - 4.0,
+                3.0 * sk,
+                1.2 * sk,
+                rgba(242, 174, 72, 0.6),
+            );
         }
         let (text, lit) = eval_arp_well(*w, view, model);
         let select = s.kind == "select";
@@ -2606,7 +2814,14 @@ fn draw_arp_controls(
                 // Nothing at 0 %; at least 2 px otherwise (a sub-pixel AA rect straddling a
                 // pixel edge trips tiny-skia's hairline debug assertion).
                 if f > 0.0 {
-                    fill_rect(pixmap, bx, by, (bw * f).max(2.0), 1.5 * sk, rgba(255, 170, 60, 0.85));
+                    fill_rect(
+                        pixmap,
+                        bx,
+                        by,
+                        (bw * f).max(2.0),
+                        1.5 * sk,
+                        rgba(255, 170, 60, 0.85),
+                    );
                 }
             }
         }
@@ -2623,15 +2838,25 @@ fn draw_arp_display(
 ) {
     let (ox, oy) = (ui.origin[0], ui.origin[1]);
     let m = &assets.manifest;
-    let p = [m.plot[0] + ox, m.plot[1] + oy, m.plot[2] + ox, m.plot[3] + oy];
+    let p = [
+        m.plot[0] + ox,
+        m.plot[1] + oy,
+        m.plot[2] + ox,
+        m.plot[3] + oy,
+    ];
     let (pw, ph) = (p[2] - p[0], p[3] - p[1]);
     let px = |x: f64| p[0] + x as f32 * pw;
     let py = |y: f64| p[1] + (1.0 - y as f32) * ph;
     let v = view.view();
     let (n, total) = (view.tones(), view.total());
     let velocity = ui.layer == ArpLayer::Velocity;
+    let hover = ui.visual_hover();
     // Off, or previewing without a chord: the trace is dimmer.
-    let live = if model.params.on && !view.preview { 1.0 } else { 0.62 };
+    let live = if model.params.on && !view.preview {
+        1.0
+    } else {
+        0.62
+    };
     let rail_cell = 2.0 * sk;
     // The rail between the glass's edge and the plot: labels shrink to fit it.
     let rail_right = p[0] - 14.0 * sk;
@@ -2694,7 +2919,14 @@ fn draw_arp_display(
             let y = py(pct / 100.0);
             stroke_line(pixmap, &[(p[0], y), (p[2], y)], 1.2 * sk, c3(IVORY, 0.16));
             let t = format!("{pct:.0}%");
-            text_right(pixmap, &t, rail_right, y, fit_cell(&t, rail_room, rail_cell), c3(IVORY, 0.8));
+            text_right(
+                pixmap,
+                &t,
+                rail_right,
+                y,
+                fit_cell(&t, rail_room, rail_cell),
+                c3(IVORY, 0.8),
+            );
         }
     }
 
@@ -2723,7 +2955,12 @@ fn draw_arp_display(
     if let Some(s) = playing {
         let (x0, x1) = (px(view.phase(s)), px(view.cell_end(s)));
         fill_rect(pixmap, x0, p[1], x1 - x0, ph, rgba(255, 150, 40, 0.10));
-        stroke_line(pixmap, &[(x0, p[1]), (x0, p[3])], 6.0 * sk, rgba(255, 150, 40, 0.22));
+        stroke_line(
+            pixmap,
+            &[(x0, p[1]), (x0, p[3])],
+            6.0 * sk,
+            rgba(255, 150, 40, 0.22),
+        );
         stroke_line(pixmap, &[(x0, p[1]), (x0, p[3])], 2.0 * sk, c3(HOT, 0.95));
     }
     if let Some(h) = ui.hovered_step.filter(|h| *h < total) {
@@ -2773,7 +3010,11 @@ fn draw_arp_display(
                 let x_phase = view.phase(i);
                 let y_val = if view.drawn() {
                     let gx = i as f64 / total as f64;
-                    let sx = if view.settings.pitch_reverse { 1.0 - gx } else { gx };
+                    let sx = if view.settings.pitch_reverse {
+                        1.0 - gx
+                    } else {
+                        gx
+                    };
                     let mut raw = 0.5;
                     let pts = &model.records.pitch_points;
                     if let Some(last) = pts.last() {
@@ -2790,7 +3031,11 @@ fn draw_arp_display(
                             }
                         }
                     }
-                    if view.settings.pitch_invert { 1.0 - raw } else { raw }
+                    if view.settings.pitch_invert {
+                        1.0 - raw
+                    } else {
+                        raw
+                    }
                 } else {
                     view.level(v.rank_for(i as i64).max(0))
                 };
@@ -2820,21 +3065,48 @@ fn draw_arp_display(
             let hovered = ui.hovered_step == Some(i);
             let strength = (0.35 + 0.65 * v.velocity_at(i as i64) as f32 / 100.0) * quiet;
             let core = if hot || hovered { HOT } else { AMBER };
-            fill_rrect(pixmap, x0 - 2.0 * sk, y - 7.0 * sk, x1 - x0 + 4.0 * sk, 14.0 * sk, 6.0 * sk, c3(AMBER, if hot { 0.35 } else { 0.14 } * strength));
-            fill_rrect(pixmap, x0, y - 3.5 * sk, x1 - x0, 7.0 * sk, 3.0 * sk, c3(core, if hot { 1.0 } else { strength }));
+            fill_rrect(
+                pixmap,
+                x0 - 2.0 * sk,
+                y - 7.0 * sk,
+                x1 - x0 + 4.0 * sk,
+                14.0 * sk,
+                6.0 * sk,
+                c3(AMBER, if hot { 0.35 } else { 0.14 } * strength),
+            );
+            fill_rrect(
+                pixmap,
+                x0,
+                y - 3.5 * sk,
+                x1 - x0,
+                7.0 * sk,
+                3.0 * sk,
+                c3(core, if hot { 1.0 } else { strength }),
+            );
         }
     }
 
     let handle = |pix: &mut Pixmap, at: At, on: bool, filled: bool, ink: (u8, u8, u8)| {
         let r = if on { 8.5 } else { 6.5 } * sk;
         let (x, y) = (px(at.x), py(at.y));
-        circle(pix, x, y, r + 5.0 * sk, Some(c3(ink, if on { 0.25 } else { 0.10 })), None);
+        circle(
+            pix,
+            x,
+            y,
+            r + 5.0 * sk,
+            Some(c3(ink, if on { 0.25 } else { 0.10 })),
+            None,
+        );
         circle(
             pix,
             x,
             y,
             r,
-            Some(if filled { c3(ink, 1.0) } else { rgba(10, 9, 8, 1.0) }),
+            Some(if filled {
+                c3(ink, 1.0)
+            } else {
+                rgba(10, 9, 8, 1.0)
+            }),
             Some((c3(ink, 1.0), 2.4 * sk)),
         );
     };
@@ -2858,7 +3130,11 @@ fn draw_arp_display(
             .map(|q| (q.id, view.shown(ArpLayer::Velocity, q)))
             .collect();
         shown.sort_by(|a, b| a.1.x.total_cmp(&b.1.x));
-        let flat = if view.settings.velocity_invert { 0.01 } else { 1.0 };
+        let flat = if view.settings.velocity_invert {
+            0.01
+        } else {
+            1.0
+        };
         let curve: Vec<(f32, f32)> = if shown.is_empty() {
             vec![(px(0.0), py(flat)), (px(1.0), py(flat))]
         } else {
@@ -2867,13 +3143,13 @@ fn draw_arp_display(
         stroke_line(pixmap, &curve, 7.0 * sk, c3(IVORY, 0.12));
         stroke_line(pixmap, &curve, 2.4 * sk, c3(IVORY, 0.95));
         for (id, at) in shown {
-            let on = ui.point == Some(id) || ui.hover == Some(ArpHit::Point(id));
+            let on = ui.point == Some(id) || hover == Some(ArpHover::Point(id));
             handle(pixmap, at, on, on, IVORY);
         }
     } else if view.drawn() {
         for q in &model.records.pitch_points {
             let at = view.shown(ArpLayer::Pitch, q);
-            let on = ui.point == Some(q.id) || ui.hover == Some(ArpHit::Point(q.id));
+            let on = ui.point == Some(q.id) || hover == Some(ArpHover::Point(q.id));
             handle(pixmap, at, on, on, AMBER);
         }
     } else {
@@ -2882,7 +3158,13 @@ fn draw_arp_display(
             let Some(i) = *step else { continue };
             let source = v.source_step(i as i64);
             let edited = model.records.pitch_edits[source].is_some();
-            handle(pixmap, At { x: *x, y: *level }, ui.step == Some(source), edited, AMBER);
+            handle(
+                pixmap,
+                At { x: *x, y: *level },
+                ui.step == Some(source),
+                edited,
+                AMBER,
+            );
         }
         for i in 0..total {
             let source = v.source_step(i as i64);
@@ -2912,7 +3194,14 @@ fn draw_arp_display(
         (ArpLayer::Velocity, false) => "VELOCITY",
         (ArpLayer::Velocity, true) => "VELOCITY  DRAW",
     };
-    text_at(pixmap, mode, p[0] + 16.0 * sk, ly - 3.5 * legend, legend, c3(DIM, 0.7));
+    text_at(
+        pixmap,
+        mode,
+        p[0] + 16.0 * sk,
+        ly - 3.5 * legend,
+        legend,
+        c3(DIM, 0.7),
+    );
     if view.preview {
         let t = if ui.draw {
             "HOLD KEYS TO PLAY - FREEHAND CONTOUR"
@@ -2921,7 +3210,14 @@ fn draw_arp_display(
         };
         text_right(pixmap, t, p[2] - 16.0 * sk, ly, legend, c3(DIM, 0.78));
     } else if !model.params.on {
-        text_right(pixmap, "ARP OFF (HOLDING LIVE KEYS)", p[2] - 16.0 * sk, ly, legend, c3(DIM, 0.78));
+        text_right(
+            pixmap,
+            "ARP OFF (HOLDING LIVE KEYS)",
+            p[2] - 16.0 * sk,
+            ly,
+            legend,
+            c3(DIM, 0.78),
+        );
     }
 }
 
@@ -2961,7 +3257,11 @@ fn draw_arp_steps(
             w,
             h,
             3.0 * sk,
-            if hot { rgba(84, 52, 18, 0.95) } else { rgba(20, 19, 18, 0.92) },
+            if hot {
+                rgba(84, 52, 18, 0.95)
+            } else {
+                rgba(20, 19, 18, 0.92)
+            },
         );
         stroke_rrect(
             pixmap,
@@ -2980,7 +3280,15 @@ fn draw_arp_steps(
             },
         );
         if hot {
-            fill_rrect(pixmap, x + 3.0 * sk, y + h - 4.5 * sk, w - 6.0 * sk, 2.5 * sk, 1.2 * sk, c3(AMBER, 1.0));
+            fill_rrect(
+                pixmap,
+                x + 3.0 * sk,
+                y + h - 4.5 * sk,
+                w - 6.0 * sk,
+                2.5 * sk,
+                1.2 * sk,
+                c3(AMBER, 1.0),
+            );
         }
         let (cx, cy) = (x + w * 0.5, y + h * 0.5);
         let ink = if hot { c3(HOT, 1.0) } else { c3(DIM, 0.85) };
@@ -2997,7 +3305,11 @@ fn draw_arp_steps(
                     // 7 rows of 2.6 sk cells: ~29 px names in the 63 px tiles.
                     let cell = fit_cell(&name, w - 6.0 * sk, 2.6 * sk);
                     if cell >= 0.9 * sk {
-                        let col = if hot { c3(HOT, 1.0) } else { rgba(236, 196, 140, 0.92) };
+                        let col = if hot {
+                            c3(HOT, 1.0)
+                        } else {
+                            rgba(236, 196, 140, 0.92)
+                        };
                         text_centered(pixmap, &name, cx, cy, cell, col);
                     }
                 }
@@ -3107,7 +3419,11 @@ mod tests {
     }
 
     fn ons(events: &[(usize, ArpNoteEvent)]) -> Vec<u8> {
-        events.iter().filter(|(_, e)| e.on).map(|(_, e)| e.note).collect()
+        events
+            .iter()
+            .filter(|(_, e)| e.on)
+            .map(|(_, e)| e.note)
+            .collect()
     }
 
     fn balanced(events: &[(usize, ArpNoteEvent)]) -> bool {
@@ -3210,7 +3526,11 @@ mod tests {
         }
         input.push((4 * STEP + 100, pedal(0, false).kind));
         let ev = run(&mut stage, &on_params(), 0, 7 * STEP, &input);
-        assert_eq!(ons(&ev), [48, 52, 55, 48, 52], "held by the pedal, then stopped");
+        assert_eq!(
+            ons(&ev),
+            [48, 52, 55, 48, 52],
+            "held by the pedal, then stopped"
+        );
         assert!(balanced(&ev));
         assert!(!stage.watch().read().running);
         assert!(!stage.any_sounding());
@@ -3226,7 +3546,10 @@ mod tests {
         };
         let mut ev = run(&mut stage, &params, 0, 2 * STEP + 3000, &chord(0));
         assert!(stage.any_sounding());
-        let off = ArpParamsValues { on: false, ..params };
+        let off = ArpParamsValues {
+            on: false,
+            ..params
+        };
         let mut out = Vec::with_capacity(1024);
         stage.process_block(SR, ArpTransport::default(), 512, &off, &[], &mut out);
         // The ends come first, at offset 0; then the keys still held sound as played.
@@ -3234,12 +3557,17 @@ mod tests {
         assert!(!ends.is_empty() && ends.iter().all(|e| e.offset == 0));
         let first_on = out.iter().position(|e| e.on).expect("the held keys");
         assert!(out[..first_on].iter().all(|e| !e.on));
-        assert_eq!(out[first_on..].iter().map(|e| e.note).collect::<Vec<_>>(), [48, 52, 55]);
+        assert_eq!(
+            out[first_on..].iter().map(|e| e.note).collect::<Vec<_>>(),
+            [48, 52, 55]
+        );
         let base = 2 * STEP + 3000;
         ev.extend(out.iter().map(|e| (base, *e)));
         // Let go of the keys: the pass-through ends them too; nothing is left sounding.
-        let release: Vec<(usize, ArpInputKind)> =
-            [48u8, 52, 55].iter().map(|n| (base + 600, key_off(0, *n).kind)).collect();
+        let release: Vec<(usize, ArpInputKind)> = [48u8, 52, 55]
+            .iter()
+            .map(|n| (base + 600, key_off(0, *n).kind))
+            .collect();
         ev.extend(run(&mut stage, &off, base + 512, 2000, &release));
         assert!(balanced(&ev), "no stuck note");
         assert!(!stage.any_sounding());
@@ -3256,7 +3584,11 @@ mod tests {
         let mut ev = run(&mut stage, &off, 0, 1024, &chord(0));
         assert_eq!(ons(&ev), [48, 52, 55], "a pass-through while off");
         ev.extend(run(&mut stage, &on_params(), 1024, 2 * STEP, &[]));
-        let arp: Vec<u8> = ev[6..].iter().filter(|(_, e)| e.on).map(|(_, e)| e.note).collect();
+        let arp: Vec<u8> = ev[6..]
+            .iter()
+            .filter(|(_, e)| e.on)
+            .map(|(_, e)| e.note)
+            .collect();
         assert_eq!(arp, [48, 52]);
         // The pass-through notes ended at the switch.
         assert_eq!(ev[3..6].iter().filter(|(_, e)| !e.on).count(), 3);
@@ -3275,7 +3607,12 @@ mod tests {
         let ev = run(&mut stage, &params, 0, 4 * STEP, &input);
         assert_eq!(ons(&ev), [48, 52]);
         assert!(balanced(&ev));
-        let last = ev.iter().filter(|(_, e)| !e.on).map(|(f, _)| *f).max().unwrap_or(0);
+        let last = ev
+            .iter()
+            .filter(|(_, e)| !e.on)
+            .map(|(f, _)| *f)
+            .max()
+            .unwrap_or(0);
         assert_eq!(last, STEP + 777);
         assert!(!stage.watch().read().running);
     }
@@ -3286,11 +3623,31 @@ mod tests {
         stage.note_on(10, 60, 1.0, 0);
         stage.note_on(10, 64, 1.0, 0);
         let mut out = Vec::with_capacity(256);
-        stage.process_block(SR, ArpTransport::default(), 512, &on_params(), &[key_on(20, 67)], &mut out);
-        assert_eq!(out.iter().filter(|e| e.on).map(|e| (e.offset, e.note)).collect::<Vec<_>>(), [(10, 60)]);
+        stage.process_block(
+            SR,
+            ArpTransport::default(),
+            512,
+            &on_params(),
+            &[key_on(20, 67)],
+            &mut out,
+        );
+        assert_eq!(
+            out.iter()
+                .filter(|e| e.on)
+                .map(|e| (e.offset, e.note))
+                .collect::<Vec<_>>(),
+            [(10, 60)]
+        );
         stage.all_notes_off(0);
         out.clear();
-        stage.process_block(SR, ArpTransport::default(), 512, &on_params(), &[], &mut out);
+        stage.process_block(
+            SR,
+            ArpTransport::default(),
+            512,
+            &on_params(),
+            &[],
+            &mut out,
+        );
         assert!(out.iter().all(|e| !e.on && e.offset == 0));
         assert!(!stage.any_sounding());
     }
@@ -3304,7 +3661,11 @@ mod tests {
         drawn.step_states[3] = StepKind::Rest;
         drawn.step_states[5] = StepKind::Tie;
         drawn.pitch_edits[2] = Some(0.75);
-        let _ = edit_points(&mut drawn.velocity_points, PointEdit::Add { x: 0.5, y: 0.3 }, VELOCITY_MIN_Y);
+        let _ = edit_points(
+            &mut drawn.velocity_points,
+            PointEdit::Add { x: 0.5, y: 0.3 },
+            VELOCITY_MIN_Y,
+        );
         persisted.set_records(drawn.clone());
         assert!(persisted.generation() > g0);
         let g1 = persisted.generation();
@@ -3332,7 +3693,10 @@ mod tests {
         {
             let _held = persisted.records.lock().expect("lock");
             persisted.gen.fetch_add(1, Ordering::Release);
-            assert!(!stage.sync_records(&persisted), "the editor holds it: try again later");
+            assert!(
+                !stage.sync_records(&persisted),
+                "the editor holds it: try again later"
+            );
         }
         assert!(stage.sync_records(&persisted));
     }
@@ -3432,7 +3796,8 @@ mod tests {
             for y in r[1] as u32..r[3] as u32 {
                 for x in r[0] as u32..r[2] as u32 {
                     let c = pix.pixel(x, y).expect("pixel").demultiply();
-                    if c.red() > 180 && c.green() > 90 && c.blue() < 140 && c.red() > c.blue() + 80 {
+                    if c.red() > 180 && c.green() > 90 && c.blue() < 140 && c.red() > c.blue() + 80
+                    {
                         n += 1;
                     }
                 }
@@ -3441,7 +3806,10 @@ mod tests {
         };
         let plot = amber(&pix, m.plot);
         let tiles = amber(&pix, m.steps);
-        assert!(amber(&assets.face, m.plot) < 50, "the plate's glass is dark");
+        assert!(
+            amber(&assets.face, m.plot) < 50,
+            "the plate's glass is dark"
+        );
         assert!(plot > 20_000, "contour, bars and playhead: {plot} amber px");
         assert!(tiles > 1_000, "step tiles: {tiles} amber px");
         // The playing step's tile is lit, and step 4 (a rest) shows no note name.
@@ -3471,11 +3839,13 @@ mod tests {
             };
             let mut pix2 = Pixmap::new(3840, 900).expect("pixmap");
             draw_arp_panel(&mut pix2, &assets, &ui2, &m2, sk);
-            pix2.save_png(path.replace(".png", "-velocity.png")).expect("png");
+            pix2.save_png(path.replace(".png", "-velocity.png"))
+                .expect("png");
             let ui3 = ArpUiState::default();
             let mut pix3 = Pixmap::new(3840, 900).expect("pixmap");
             draw_arp_panel(&mut pix3, &assets, &ui3, &m2, sk);
-            pix3.save_png(path.replace(".png", "-drawn.png")).expect("png");
+            pix3.save_png(path.replace(".png", "-drawn.png"))
+                .expect("png");
         }
     }
 
@@ -3505,7 +3875,10 @@ mod tests {
             Some(ArpAction::ToggleParam(ArpParam::On))
         );
         let vel = btn("layer_velocity");
-        assert_eq!(on_arp_pointer_down(&mut ui, &assets, &model, vel[0], vel[1] + oy, none), Some(ArpAction::Ui));
+        assert_eq!(
+            on_arp_pointer_down(&mut ui, &assets, &model, vel[0], vel[1] + oy, none),
+            Some(ArpAction::Ui)
+        );
         assert_eq!(ui.layer, ArpLayer::Velocity);
         let inv = btn("invert");
         assert_eq!(
@@ -3515,16 +3888,39 @@ mod tests {
         let wait = btn("wait");
         assert_eq!(
             on_arp_pointer_down(&mut ui, &assets, &model, wait[0], wait[1] + oy, none),
-            Some(ArpAction::SetParam { param: ArpParam::RestsTies, value: 1.0 })
+            Some(ArpAction::SetParam {
+                param: ArpParam::RestsTies,
+                value: 1.0
+            })
         );
         let shape = well("shape");
         assert_eq!(
-            on_arp_pointer_down(&mut ui, &assets, &model, shape[2] - 10.0, shape[1] + oy + 20.0, none),
-            Some(ArpAction::StepParam { param: ArpParam::Shape, delta: 1 })
+            on_arp_pointer_down(
+                &mut ui,
+                &assets,
+                &model,
+                shape[2] - 10.0,
+                shape[1] + oy + 20.0,
+                none
+            ),
+            Some(ArpAction::StepParam {
+                param: ArpParam::Shape,
+                delta: 1
+            })
         );
         assert_eq!(
-            on_arp_pointer_down(&mut ui, &assets, &model, shape[0] + 10.0, shape[1] + oy + 20.0, none),
-            Some(ArpAction::StepParam { param: ArpParam::Shape, delta: -1 })
+            on_arp_pointer_down(
+                &mut ui,
+                &assets,
+                &model,
+                shape[0] + 10.0,
+                shape[1] + oy + 20.0,
+                none
+            ),
+            Some(ArpAction::StepParam {
+                param: ArpParam::Shape,
+                delta: -1
+            })
         );
         // GATE: a vertical drag, between gestures.
         let gate = well("gate");
@@ -3534,16 +3930,36 @@ mod tests {
             Some(ArpAction::BeginGesture(ArpParam::Gate))
         );
         match on_arp_pointer_move(&mut ui, &assets, &model, gx, gy - 80.0, none) {
-            Some(ArpAction::DragParam { param: ArpParam::Gate, value }) => {
-                assert!((value - (50.0 + 80.0 * 140.0 / 320.0)).abs() < 0.6, "{value}")
+            Some(ArpAction::DragParam {
+                param: ArpParam::Gate,
+                value,
+            }) => {
+                assert!(
+                    (value - (50.0 + 80.0 * 140.0 / 320.0)).abs() < 0.6,
+                    "{value}"
+                )
             }
             other => panic!("{other:?}"),
         }
-        assert_eq!(on_arp_pointer_up(&mut ui), Some(ArpAction::EndGesture(ArpParam::Gate)));
+        assert_eq!(
+            on_arp_pointer_up(&mut ui),
+            Some(ArpAction::EndGesture(ArpParam::Gate))
+        );
         // PATTERN steps the drawn preset and switches SHAPE -> DRAWN when on an algorithmic shape.
         let pat = well("pattern");
-        match on_arp_pointer_down(&mut ui, &assets, &model, pat[2] - 10.0, pat[1] + oy + 20.0, none) {
-            Some(ArpAction::SetParamAndRecords { param: ArpParam::Shape, value, records: r }) => {
+        match on_arp_pointer_down(
+            &mut ui,
+            &assets,
+            &model,
+            pat[2] - 10.0,
+            pat[1] + oy + 20.0,
+            none,
+        ) {
+            Some(ArpAction::SetParamAndRecords {
+                param: ArpParam::Shape,
+                value,
+                records: r,
+            }) => {
                 assert_eq!(value as usize, Shape::Drawn as usize);
                 assert_eq!(r.pitch_preset, "rise");
             }
@@ -3555,12 +3971,29 @@ mod tests {
         let p = m.plot;
         assert_eq!(ArpView::of(&model).total(), 3);
         let tile_x = p[0] + (p[2] - p[0]) * (1.5 / 3.0);
-        match on_arp_pointer_down(&mut ui, &assets, &model, tile_x, (s[1] + s[3]) * 0.5 + oy, none) {
+        match on_arp_pointer_down(
+            &mut ui,
+            &assets,
+            &model,
+            tile_x,
+            (s[1] + s[3]) * 0.5 + oy,
+            none,
+        ) {
             Some(ArpAction::UpdateRecords(r)) => assert_eq!(r.step_states[1], StepKind::Rest),
             other => panic!("{other:?}"),
         }
-        let shift = ArpModifiers { shift: true, ..none };
-        match on_arp_pointer_down(&mut ui, &assets, &model, tile_x, (s[1] + s[3]) * 0.5 + oy, shift) {
+        let shift = ArpModifiers {
+            shift: true,
+            ..none
+        };
+        match on_arp_pointer_down(
+            &mut ui,
+            &assets,
+            &model,
+            tile_x,
+            (s[1] + s[3]) * 0.5 + oy,
+            shift,
+        ) {
             Some(ArpAction::UpdateRecords(r)) => assert_eq!(r.step_states[1], StepKind::Tie),
             other => panic!("{other:?}"),
         }
@@ -3588,7 +4021,11 @@ mod tests {
         ui.layer = ArpLayer::Pitch;
         let (ax, ay) = (p[0] + (p[2] - p[0]) * 0.613, p[1] + oy + 20.0);
         let r2 = match on_arp_pointer_down(&mut ui, &assets, &model, ax, ay, none) {
-            Some(ArpAction::SetParamAndRecords { param: ArpParam::Shape, value, records }) => {
+            Some(ArpAction::SetParamAndRecords {
+                param: ArpParam::Shape,
+                value,
+                records,
+            }) => {
                 assert_eq!(value as usize, Shape::Drawn as usize);
                 records
             }
@@ -3622,8 +4059,18 @@ mod tests {
         // The wheel over RATE steps it.
         let rate = well("rate");
         assert_eq!(
-            on_arp_scroll(&ui, &assets, &model, rate[0] + 30.0, rate[1] + oy + 20.0, -1.0),
-            Some(ArpAction::StepParam { param: ArpParam::Rate, delta: -1 })
+            on_arp_scroll(
+                &ui,
+                &assets,
+                &model,
+                rate[0] + 30.0,
+                rate[1] + oy + 20.0,
+                -1.0
+            ),
+            Some(ArpAction::StepParam {
+                param: ArpParam::Rate,
+                delta: -1
+            })
         );
         assert_eq!(hit_test_arp(&ui, &assets, &model, 5.0, 5.0 + oy), None);
     }
@@ -3646,14 +4093,26 @@ mod tests {
         let cdefg = [60u8, 62, 64, 65, 67];
         let input: Vec<(usize, ArpInputKind)> = cdefg
             .iter()
-            .map(|&n| (0usize, ArpInputKind::NoteOn { note: n, velocity: 0.8, channel: 0 }))
+            .map(|&n| {
+                (
+                    0usize,
+                    ArpInputKind::NoteOn {
+                        note: n,
+                        velocity: 0.8,
+                        channel: 0,
+                    },
+                )
+            })
             .collect();
         let ev = run(&mut stage, &params, 0, 8 * STEP, &input);
         let notes = ons(&ev);
         assert_eq!(notes.len(), 8);
         assert_eq!(notes[0], 60, "starts on lowest held note C4");
         assert_eq!(*notes.last().unwrap(), 67, "reaches highest held note G4");
-        assert!(notes.windows(2).all(|w| w[0] <= w[1]), "monotonically ascending: {notes:?}");
+        assert!(
+            notes.windows(2).all(|w| w[0] <= w[1]),
+            "monotonically ascending: {notes:?}"
+        );
         for n in cdefg {
             assert!(notes.contains(&n), "must realize {n} in {notes:?}");
         }
@@ -3668,7 +4127,14 @@ mod tests {
         let plot = m.plot;
         let click_x = plot[0] + (plot[2] - plot[0]) * 0.317;
         let click_y = plot[1] + (plot[3] - plot[1]) * (1.0 - 0.631);
-        let act = on_arp_pointer_down(&mut ui, &assets, &model, click_x, click_y, ArpModifiers::default());
+        let act = on_arp_pointer_down(
+            &mut ui,
+            &assets,
+            &model,
+            click_x,
+            click_y,
+            ArpModifiers::default(),
+        );
         let Some(ArpAction::UpdateRecords(next_r)) = act else {
             panic!("expected UpdateRecords on freeform point add, got {act:?}");
         };
@@ -3677,13 +4143,24 @@ mod tests {
             .iter()
             .find(|pt| (pt.x - 0.317).abs() < 0.005)
             .expect("point placed at exact unsnapped x");
-        assert!((added.y - 0.631).abs() < 0.005, "point placed at exact unsnapped y: {:?}", added);
+        assert!(
+            (added.y - 0.631).abs() < 0.005,
+            "point placed at exact unsnapped y: {:?}",
+            added
+        );
 
         // 3. Even when ARP is OFF, held MIDI keys are published live to ArpWatch
         let mut off_stage = ArpStage::new(SR);
         let off_params = ArpParamsValues::default();
         let mut out = Vec::with_capacity(64);
-        off_stage.process_block(SR, ArpTransport::default(), 512, &off_params, &[key_on(0, 62), key_on(0, 69)], &mut out);
+        off_stage.process_block(
+            SR,
+            ArpTransport::default(),
+            512,
+            &off_params,
+            &[key_on(0, 62), key_on(0, 69)],
+            &mut out,
+        );
         let seq = off_stage.sequence();
         assert!(!seq.running);
         assert!(seq.keys.contains(62) && seq.keys.contains(69));

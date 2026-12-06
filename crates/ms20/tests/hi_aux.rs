@@ -101,7 +101,13 @@ fn at(time: &[f64], y: &[f64], t: f64) -> f64 {
 }
 
 fn max_abs(it: impl Iterator<Item = f64>) -> f64 {
-    it.fold(0.0, |m, v| if v.is_nan() { f64::INFINITY } else { m.max(v.abs()) })
+    it.fold(0.0, |m, v| {
+        if v.is_nan() {
+            f64::INFINITY
+        } else {
+            m.max(v.abs())
+        }
+    })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -115,7 +121,11 @@ fn sample_hold_clock_threshold_against_ngspice() {
         let th = sh.clock_threshold();
         let mut d = head(Section::SampleHold, &cal);
         d.push_str("v_in sh_input 0 DC 1\nv_clk sh_clock 0 DC 0\n.save sh_clock_drive\n");
-        let p = analysis(&ng, &d, &format!("dc v_clk {:.6} {:.6} 1e-6", th - 0.002, th + 0.002));
+        let p = analysis(
+            &ng,
+            &d,
+            &format!("dc v_clk {:.6} {:.6} 1e-6", th - 0.002, th + 0.002),
+        );
         let x = &p.real[0];
         let y = p.get("sh_clock_drive").expect("drive");
         let k = (1..y.len())
@@ -130,14 +140,22 @@ fn sample_hold_clock_threshold_against_ngspice() {
         for _ in 0..480 {
             m.step(2.0, th + 0.01);
         }
-        assert!(m.tracking() && (m.output() - 2.0).abs() < 2e-3, "{}", m.output());
+        assert!(
+            m.tracking() && (m.output() - 2.0).abs() < 2e-3,
+            "{}",
+            m.output()
+        );
         for _ in 0..480 {
             m.step(2.0, th - 0.01);
         }
         for _ in 0..480 {
             m.step(-3.0, th - 0.01);
         }
-        assert!(!m.tracking() && (m.output() - 2.0).abs() < 2e-3, "{}", m.output());
+        assert!(
+            !m.tracking() && (m.output() - 2.0).abs() < 2e-3,
+            "{}",
+            m.output()
+        );
     }
     let sh = SampleHold::new(&NEW, 48_000.0).expect("S&H");
     eprintln!(
@@ -366,7 +384,10 @@ fn sample_hold_hold_current_and_droop_against_ngspice() {
         }
         let rate = m.storage() - v;
         let expected = sh.hold_current(0.0, v) / 100e-9;
-        eprintln!("droop at {v} V: {:.4e} V/s (from the solve {:.4e} V/s)", rate, expected);
+        eprintln!(
+            "droop at {v} V: {:.4e} V/s (from the solve {:.4e} V/s)",
+            rate, expected
+        );
         assert!((rate - expected).abs() < 0.02 * expected.abs() + 1e-7);
         assert!(rate.abs() < 1e-3, "droop {rate} V/s");
     }
@@ -375,13 +396,22 @@ fn sample_hold_hold_current_and_droop_against_ngspice() {
 // ---------------------------------------------------------------------------------------------
 // Modulation VCA.
 
-fn mvca_dc(ng: &Ngspice, cal: &Calibration, input: f64, from: f64, to: f64) -> (Vec<f64>, Vec<f64>) {
+fn mvca_dc(
+    ng: &Ngspice,
+    cal: &Calibration,
+    input: f64,
+    from: f64,
+    to: f64,
+) -> (Vec<f64>, Vec<f64>) {
     let mut d = head(Section::ModulationVca, cal);
     // RELTOL far below ngspice's default 1e-3, so the comparison measures the model.
     write!(d, ".options reltol=1e-7\nv_in mvca_input 0 DC {input}\nv_ctl eg1_mvca 0 DC 0\n.save mvca_drive\n")
         .expect("string");
     let p = analysis(ng, &d, &format!("dc v_ctl {from} {to} 0.05"));
-    (p.real[0].clone(), p.get("mvca_drive").expect("drive").to_vec())
+    (
+        p.real[0].clone(),
+        p.get("mvca_drive").expect("drive").to_vec(),
+    )
 }
 
 #[test]
@@ -520,7 +550,11 @@ fn mvca_light_memory_against_ngspice() {
         }
     }
     let (a, b) = (t63.expect("attack"), d63.expect("decay"));
-    eprintln!("light 63 % attack {:.2} ms, decay {:.2} ms", a * 1e3, b * 1e3);
+    eprintln!(
+        "light 63 % attack {:.2} ms, decay {:.2} ms",
+        a * 1e3,
+        b * 1e3
+    );
     assert!((a - 0.02).abs() < 2e-4 && (b - 0.02).abs() < 2e-4);
 }
 
@@ -587,7 +621,15 @@ fn no_allocation_and_finite_outputs() {
         let mut mv = ModulationVca::new(&NEW, rate).expect("MVCA");
         let mut w = Wheel::new(&NEW).expect("wheel");
         let mut s = 0x1234_5678_9abc_def0u64;
-        let specials = [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, 1e9, -1e9, 30.0, -30.0];
+        let specials = [
+            f64::NAN,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            1e9,
+            -1e9,
+            30.0,
+            -30.0,
+        ];
         let before = audit::count();
         let mut clock = 0.0;
         let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
@@ -610,7 +652,11 @@ fn no_allocation_and_finite_outputs() {
             lo = lo.min(a);
             hi = hi.max(a);
         }
-        assert_eq!(audit::count(), before, "allocation while stepping at {rate} Hz");
+        assert_eq!(
+            audit::count(),
+            before,
+            "allocation while stepping at {rate} Hz"
+        );
         eprintln!("{rate} Hz: S&H output range {lo:.3} .. {hi:.3} V, no allocation");
         assert!(sh.storage().is_finite() && mv.light().is_finite());
     }
@@ -639,11 +685,19 @@ fn cost() {
     let track = time("S&H tracking", &mut |k| sh.step(5.0 * sine(k, 440.0), 5.0));
     let hold = time("S&H holding", &mut |k| sh.step(5.0 * sine(k, 440.0), 0.0));
     let slow = time("S&H clocked at 10 Hz", &mut |k| {
-        let c = if (k as f64 * 10.0 / rate).fract() < 0.5 { 5.0 } else { 0.0 };
+        let c = if (k as f64 * 10.0 / rate).fract() < 0.5 {
+            5.0
+        } else {
+            0.0
+        };
         sh.step(5.0 * sine(k, 440.0), c)
     });
     let fast = time("S&H clocked at 1 kHz", &mut |k| {
-        let c = if (k as f64 * 1000.0 / rate).fract() < 0.5 { 5.0 } else { 0.0 };
+        let c = if (k as f64 * 1000.0 / rate).fract() < 0.5 {
+            5.0
+        } else {
+            0.0
+        };
         sh.step(5.0 * sine(k, 440.0), c)
     });
     let mut mv = ModulationVca::new(&NEW, rate).expect("MVCA");

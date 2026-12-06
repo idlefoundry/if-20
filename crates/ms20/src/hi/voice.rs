@@ -357,9 +357,6 @@ impl Voice {
         noise_source: noise::Source,
         filter_rate: rev1::Rate,
     ) -> Result<Self, String> {
-        if !rate.is_finite() || rate < 32_000.0 {
-            return Err("invalid voice sample rate".into());
-        }
         let key = TemplateKey {
             cal: *cal,
             rate_bits: rate.to_bits(),
@@ -385,6 +382,9 @@ impl Voice {
         filter_rate: rev1::Rate,
         rev2: bool,
     ) -> Result<Self, String> {
+        if !(super::MIN_SAMPLE_RATE..=super::MAX_SAMPLE_RATE).contains(&rate) {
+            return Err(format!("invalid voice sample rate {rate} Hz"));
+        }
         let trigger = Trigger::new(panel, cal, rate, 1e6)?;
         let last_trigger = trigger.output();
         // EG2's event tables and the waveshapers' glitch preparation dominate: each on a thread.
@@ -562,15 +562,26 @@ impl Voice {
         if let Some(t) = cache_get(&POLY, &key) {
             return Ok(t);
         }
-        let v = Self::build(
-            &poly_template_panel(),
-            cal,
-            rate,
-            noise::Source::White,
-            rev1::Rate::Hi,
-            true,
-        )?;
-        let t = Arc::new(v);
+        // Hosts can activate on threads with 512 KiB stacks. Keep the cold
+        // build on its own stack, independent of background parameter work.
+        let cal = *cal;
+        let t = std::thread::Builder::new()
+            .name("ms20-poly-template".into())
+            .stack_size(2 * 1024 * 1024)
+            .spawn(move || {
+                Self::build(
+                    &poly_template_panel(),
+                    &cal,
+                    rate,
+                    noise::Source::White,
+                    rev1::Rate::Hi,
+                    true,
+                )
+                .map(Arc::new)
+            })
+            .map_err(|error| format!("could not start the polyphonic voice builder: {error}"))?
+            .join()
+            .map_err(|_| "the polyphonic voice builder panicked".to_owned())??;
         cache_put(&POLY, key, Arc::clone(&t));
         Ok(t)
     }
@@ -594,7 +605,11 @@ impl Voice {
     /// Replaces LO's filter parameters (calibration studies; `crate::lo::cal` holds the fitted
     /// ones). Off the audio thread.
     #[doc(hidden)]
-    pub fn set_lo_params(&mut self, rev1: crate::lo::cal::RevParams, rev2: crate::lo::cal::RevParams) {
+    pub fn set_lo_params(
+        &mut self,
+        rev1: crate::lo::cal::RevParams,
+        rev2: crate::lo::cal::RevParams,
+    ) {
         self.lo.rev1 = LoFilter::with_params(Revision::Korg35, self.rate, rev1);
         self.lo.rev2 = LoFilter::with_params(Revision::Klm307, self.rate, rev2);
         self.refresh_lo();
@@ -611,10 +626,10 @@ impl Voice {
     }
 
     /// Switches the rendering quality live: both paths run for [`QUALITY_XFADE`] samples and
-    /// the output crossfades between them (an S-curve), LO's VCOs aligned onto HI's cores'
-    /// phases and LO's filters starting from rest. Envelopes, MG, portamento, noise and the
-    /// patchbay are shared, so nothing else moves. Reversing mid-crossfade continues from where
-    /// the blend is. Real-time safe: allocates nothing.
+    /// the output crossfades between them (an S-curve). When switching from steady HI to LO,
+    /// LO's VCOs align to HI's cores' phases and LO's filters start from rest.
+    /// Envelopes, MG, portamento, noise and the patchbay are shared. Reversing mid-crossfade
+    /// continues from where the blend is. Real-time safe: allocates nothing.
     pub fn set_quality(&mut self, quality: VoiceQuality) {
         if quality == self.quality {
             return;
@@ -626,8 +641,8 @@ impl Voice {
                 self.lo.rev1.clear();
                 self.lo.rev2.clear();
                 self.lo.mixer.clone_from(&self.mixer);
+                self.align_lo_phases();
             }
-            self.align_lo_phases();
             self.xq_rem = QUALITY_XFADE;
         }
         self.quality = quality;
@@ -684,7 +699,10 @@ impl Voice {
             .set_pots(fp.high_pass.peak, fp.low_pass.peak, fp.volume, law1);
         if let Some(f2) = self.filters_rev2.as_ref() {
             let t = f2.model.thevenins();
-            let law2 = [[t[0].v0, t[0].k_eg, t[0].k_mg], [t[1].v0, t[1].k_eg, t[1].k_mg]];
+            let law2 = [
+                [t[0].v0, t[0].k_eg, t[0].k_mg],
+                [t[1].v0, t[1].k_eg, t[1].k_mg],
+            ];
             self.lo
                 .rev2
                 .set_pots(fp.high_pass.peak, fp.low_pass.peak, fp.volume, law2);
@@ -1093,7 +1111,11 @@ impl Voice {
         let phys = self.patch.read(jack, &self.jacks);
         let ext = if (self.ext_in_mask & (1u32 << (jack as u8))) != 0 {
             let v = self.ext_in_volts[jack as usize];
-            Some(if v.is_finite() { v.clamp(-15.0, 15.0) } else { 0.0 })
+            Some(if v.is_finite() {
+                v.clamp(-15.0, 15.0)
+            } else {
+                0.0
+            })
         } else {
             None
         };
@@ -1426,8 +1448,10 @@ impl Voice {
         self.jacks.set(OutJack::TrigOut, trig);
         self.jacks.set(OutJack::White, noise_out[0]);
         self.jacks.set(OutJack::Pink, noise_out[1]);
-        self.jacks
-            .set(OutJack::TrigSwOut, if self.trig_sw_held { 5.0 } else { 0.0 });
+        self.jacks.set(
+            OutJack::TrigSwOut,
+            if self.trig_sw_held { 5.0 } else { 0.0 },
+        );
         self.jacks.set(OutJack::Wheel, self.wheel.output().0);
 
         // 3. Step ESP (External Signal Processor) when driven or already awake.
@@ -1912,7 +1936,10 @@ mod tests {
             esp_env_max = esp_env_max.max(v.esp_output().env_out);
         }
         assert!(patched_peak > 0.05, "patched peak too low: {patched_peak}");
-        assert!(esp_env_max > 0.2, "ESP envelope did not respond: {esp_env_max}");
+        assert!(
+            esp_env_max > 0.2,
+            "ESP envelope did not respond: {esp_env_max}"
+        );
 
         // 3. Hot-swap back to REV 1 cleanly.
         v.set_switches(false, false, false);
@@ -2099,14 +2126,20 @@ mod tests {
              worst matched error {worst:.3} dB",
             20.0 * geo.log10()
         );
-        assert!(worst <= 0.8, "REV 2 matched level off by up to {worst:.3} dB");
+        assert!(
+            worst <= 0.8,
+            "REV 2 matched level off by up to {worst:.3} dB"
+        );
     }
 
     #[test]
     fn rev2_level_match_is_smooth_across_hotswap() {
         let cal = Calibration::REFERENCE_2026_11_23;
         let panel = saw_panel(0.78, 0.3);
-        let max_jump = |x: &[f64]| x.windows(2).fold(0.0_f64, |m, w| m.max((w[1] - w[0]).abs()));
+        let max_jump = |x: &[f64]| {
+            x.windows(2)
+                .fold(0.0_f64, |m, w| m.max((w[1] - w[0]).abs()))
+        };
         // Each revision's own largest sample-to-sample move (the saw's reset), steady state.
         let mut steady_jump = [0.0; 2];
         for (k, rev2) in [false, true].into_iter().enumerate() {
@@ -2204,7 +2237,10 @@ mod tests {
             assert!(gain12 > 1.2, "drive did not raise the level: x{gain12}");
             assert!(gain12 < 3.9, "drive did not saturate (linear x{gain12})");
             assert!(dev12 > 0.02, "drive did not change the waveform: {dev12}");
-            assert!(dev24 > dev12, "24 dB not harder than 12 dB: {dev24} vs {dev12}");
+            assert!(
+                dev24 > dev12,
+                "24 dB not harder than 12 dB: {dev24} vs {dev12}"
+            );
         }
         // 0 dB is the raw path, bit for bit.
         let (y0, _, _) = run(0.0, false);
@@ -2436,7 +2472,10 @@ mod tests {
             w.step().unwrap();
             peak_w = peak_w.max(w.eg2_vca_now());
         }
-        assert!(peak_w > before + 0.5, "recently released voice did not retrigger");
+        assert!(
+            peak_w > before + 0.5,
+            "recently released voice did not retrigger"
+        );
         assert_eq!(v.counters().total_caps(), 0);
     }
 

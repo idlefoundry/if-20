@@ -106,6 +106,22 @@ fn digest(text: &str) -> String {
         .collect()
 }
 
+// An entry has one set of rawfiles and a completion marker. Hold the same lock
+// through lookup, simulation and validation so another caller cannot remove
+// or read the rawfiles while they are being produced.
+pub(crate) fn lock_cache_entry(work: &Path) -> Result<std::fs::File, String> {
+    std::fs::create_dir_all(work).map_err(|e| e.to_string())?;
+    let lock = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(work.join("cache.lock"))
+        .map_err(|e| e.to_string())?;
+    lock.lock().map_err(|e| e.to_string())?;
+    Ok(lock)
+}
+
 /// Cached by the complete deck, commands, simulator and machine. Invalid cache
 /// contents fail; every new simulation still goes through the shared runner.
 pub fn run_cached(
@@ -123,6 +139,7 @@ pub fn run_cached(
         machine()
     ));
     let work = root.join(key);
+    let _cache_lock = lock_cache_entry(&work)?;
     let plots = if work.join("complete").is_file() {
         let mut result = Vec::new();
         for i in 0..analyses.len() {

@@ -2,7 +2,8 @@
 """Generate & render the 1970s Korg MS-20 style 3D Output / Voices / Stereo expansion panel,
 preset/tab bridge rail, and illuminated vintage push-button atlases in Blender Cycles (native 4K).
 
-Outputs into <MS20_ROOT>/vst-pack/:
+Render writes the output plate and bar to vst-pack-raw/. Post calibrates them into
+vst-pack/, which also holds the button atlases and manifest:
   - output-face-3d.png       (3840x540 static 3D expansion chassis + silkscreen + wells + bezels + screws)
   - bar-3d.png               (3840x116 static 3D dark steel preset & tab rail)
   - illum-btn-atlas.png      (2x1 frames: OFF / ON wide backlit 1970s amber push-button)
@@ -31,13 +32,16 @@ if PHASE in ("all", "render", "bar_render"):
 if PHASE in ("all", "textures", "post", "preview", "bar_post"):
     from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-ROOT = Path(os.environ.get("MS20_ROOT", Path(__file__).resolve().parent.parent))
+BLENDER_DIR = Path(__file__).resolve().parent
+ROOT = Path(os.environ.get("MS20_ROOT", BLENDER_DIR.parent))
+SPEC = (ROOT if "MS20_ROOT" in os.environ else BLENDER_DIR) / "spec.json"
 ASSETS = ROOT / "assets"
 TEXTURES = ROOT / "textures"
 OUT = ROOT / "vst-pack"
+RAW = ROOT / "vst-pack-raw"
 OUT.mkdir(parents=True, exist_ok=True)
 
-spec = json.loads((ROOT / "spec.json").read_text())
+spec = json.loads(SPEC.read_text())
 SCALE = spec["scale_m_per_unit"]
 CX = spec["faceplate_svg_bounds"]["cx"]
 
@@ -188,7 +192,7 @@ def load_font(size):
     for c in candidates:
         if Path(c).exists():
             return ImageFont.truetype(c, size)
-    return ImageFont.load_default()
+    return ImageFont.load_default(size=size)
 
 
 def draw_centered_tracked(draw, cx, cy, text, font, tracking=0.0, fill=0):
@@ -609,7 +613,8 @@ def render_output_face():
         )
 
     make_ortho_cam(scene, 0.0, 0.0, FACE_W, OUT_H)
-    scene.render.filepath = str(OUT / "output-face-3d.png")
+    RAW.mkdir(parents=True, exist_ok=True)
+    scene.render.filepath = str(RAW / "output-face-3d.png")
     bpy.ops.render.render(write_still=True)
     print("EXPORTED output-face-3d.png", flush=True)
 
@@ -641,7 +646,8 @@ def render_preset_bar():
         add_recessed_well(f"Bar_{key}", LAYOUT["bar"][key], BAR_H, bezel_mat, glass_mat)
 
     make_ortho_cam(scene, 0.0, 0.0, FACE_W, BAR_H)
-    scene.render.filepath = str(OUT / "bar-3d.png")
+    RAW.mkdir(parents=True, exist_ok=True)
+    scene.render.filepath = str(RAW / "bar-3d.png")
     bpy.ops.render.render(write_still=True)
     print("EXPORTED bar-3d.png", flush=True)
 
@@ -718,8 +724,7 @@ def render_illum_button_atlas(out_name, btn_w_px, btn_h_px, cell_w, cell_h):
 
 def calibrate_plate(filename, target_l=58.0, target_r=41.0, sample_bar=False):
     """Apply identical steel studio luminance calibration as clean_vst_pack_shadows.py."""
-    path = OUT / filename
-    im = Image.open(path).convert("RGB")
+    im = Image.open(RAW / filename).convert("RGB")
     arr = np.array(im, dtype=np.float32) / 255.0
     H, W, _ = arr.shape
 
@@ -756,7 +761,7 @@ def calibrate_plate(filename, target_l=58.0, target_r=41.0, sample_bar=False):
     gain = steel_gain * is_steel + accent_gain * (1.0 - is_steel)
 
     out_srgb = np.clip(np.round(l2s(lin * gain[:, :, None]) * 255.0), 0, 255).astype(np.uint8)
-    Image.fromarray(out_srgb, mode="RGB").save(path, optimize=True)
+    Image.fromarray(out_srgb, mode="RGB").save(OUT / filename, optimize=True)
     print(f"Calibrated {filename} ({W}x{H}, raw L={left_med:.1f} R={right_med:.1f})", flush=True)
 
 
@@ -770,15 +775,13 @@ def render_preview_composite():
     btn_w_atlas = Image.open(OUT / "illum-btn-atlas.png").convert("RGBA")
     btn_s_atlas = Image.open(OUT / "illum-btn-sm-atlas.png").convert("RGBA")
 
-    # Crop exact 12-o'clock frame from manifest.json grid atlases
+    # Read the grid geometry and frame count from the exported manifest.
     main_m = json.loads((OUT / "manifest.json").read_text())
     ks = main_m["sprites"]["knob_small"]
     kw, kh = ks["cell_w"], ks["cell_h"]
     kax, kay = ks["anchor"]
     k_cols = ks["cols"]
-    f_mid = 24  # center of 0..48
-    kc, kr = f_mid % k_cols, f_mid // k_cols
-    knob_mid = knob_atlas.crop((kc * kw, kr * kh, (kc + 1) * kw, (kr + 1) * kh))
+    last_frame = ks["frames"] - 1
 
     sws = main_m["sprites"]["slide_switch"]
     sww, swh = sws["cell_w"], sws["cell_h"]
@@ -787,23 +790,12 @@ def render_preview_composite():
 
     # Composite controls onto output panel copy
     out_comp = outp.copy()
+    # The preview poses are specified in 48 steps across the knob sweep.
+    knob_steps = {"level": 34, "voices": 36, "entropy": 3, "spread": 35, "inner": 22, "double": 7}
     for k in LAYOUT["knobs"]:
         cx, cy = int(round(k["pos"][0])), int(round(k["pos"][1]))
-        # Place LEVEL knob at exact 0 dB mark (30/42 of 0..48 = frame 34)
-        if k["id"] == "level":
-            fi = 34
-        elif k["id"] == "voices":
-            fi = 36
-        elif k["id"] == "entropy":
-            fi = 3
-        elif k["id"] == "spread":
-            fi = 35
-        elif k["id"] == "inner":
-            fi = 22
-        elif k["id"] == "double":
-            fi = 7
-        else:
-            fi = 9
+        step = knob_steps.get(k["id"], 9)
+        fi = (step * last_frame + 24) // 48
         c, r = fi % k_cols, fi // k_cols
         kf = knob_atlas.crop((c * kw, r * kh, (c + 1) * kw, (r + 1) * kh))
         out_comp.alpha_composite(kf, (cx - kax, cy - kay))

@@ -64,6 +64,37 @@ pub fn clamp_width(w: f64) -> u32 {
     (w.round() as i64).clamp(MIN_LOGICAL_W as i64, MAX_LOGICAL_W as i64) as u32
 }
 
+fn apply_output_button(
+    id: &str,
+    auto_gain: bool,
+    mut set_param: impl FnMut(&'static str, f32),
+) -> bool {
+    match id {
+        "mode_mono" => {
+            set_param("poly", 0.0);
+            set_param("unison", 0.0);
+        }
+        "mode_poly" => {
+            set_param("unison", 0.0);
+            set_param("poly", 1.0);
+        }
+        "mode_unison" => {
+            set_param("poly", 0.0);
+            set_param("unison", 1.0);
+        }
+        "prio_low" => set_param("note_priority", 0.0),
+        "prio_last" => set_param("note_priority", 0.5),
+        "prio_high" => set_param("note_priority", 1.0),
+        "st_scatter" => set_param("doubled", 0.0),
+        "st_double" => set_param("doubled", 1.0),
+        "pl_even" => set_param("placement", 0.0),
+        "pl_center" => set_param("placement", 1.0),
+        "auto_gain" => set_param("auto_gain", if auto_gain { 0.0 } else { 1.0 }),
+        _ => return false,
+    }
+    true
+}
+
 pub struct Ms20Editor {
     params: Arc<Ms20Params>,
     ui: Arc<SharedUiState>,
@@ -313,12 +344,32 @@ struct Ms20Window {
 
 impl Drop for Ms20Window {
     fn drop(&mut self) {
+        self.cancel_held_controls();
         // Closing the editor never leaves MIDI Learn silently armed.
         self.params.midi_map.map.cancel_arm();
     }
 }
 
 impl Ms20Window {
+    fn release_trig(&mut self) {
+        if self.trig_held {
+            self.trig_held = false;
+            self.ui.trig_button.store(false, Ordering::Relaxed);
+        }
+    }
+
+    fn cancel_held_controls(&mut self) {
+        self.release_trig();
+        if let Some(drag) = self.drag_knob.take() {
+            let setter = ParamSetter::new(self.context.as_ref());
+            self.params.end_gesture(&setter, &drag.id);
+            self.last_click = None;
+        }
+        if let Some(action) = on_arp_pointer_up(&mut self.panel.arp_ui) {
+            self.apply_arp_action(action);
+        }
+    }
+
     fn new(
         window: &mut Window<'_>,
         context: Arc<dyn GuiContext>,
@@ -331,7 +382,8 @@ impl Ms20Window {
         let drawer = ActiveDrawer::from_u32(params.active_drawer.load(Ordering::Relaxed));
         let lw = persisted_w.clamp(MIN_LOGICAL_W, MAX_LOGICAL_W);
         ui.editor_width.store(lw, Ordering::Relaxed);
-        ui.output_panel_open.store(drawer.is_open(), Ordering::Relaxed);
+        ui.output_panel_open
+            .store(drawer.is_open(), Ordering::Relaxed);
         let lh = height_for_width(lw, drawer.is_open());
         let logical_size = (f64::from(lw), f64::from(lh));
         let phys = (
@@ -376,8 +428,7 @@ impl Ms20Window {
     /// Shows `msg` in the preset VFD for a moment.
     fn flash(&mut self, msg: impl Into<String>) {
         self.panel.vfd_message = Some(msg.into());
-        self.vfd_message_until =
-            Some(Instant::now() + Duration::from_secs_f32(VFD_MESSAGE_SECS));
+        self.vfd_message_until = Some(Instant::now() + Duration::from_secs_f32(VFD_MESSAGE_SECS));
     }
 
     /// Re-reads the user preset folder into the panel's cached list.
@@ -690,7 +741,9 @@ impl Ms20Window {
             self.panel.invalidate_all();
         } else {
             self.ui.editor_width.store(prev_w, Ordering::Relaxed);
-            self.ui.output_panel_open.store(prev_open, Ordering::Relaxed);
+            self.ui
+                .output_panel_open
+                .store(prev_open, Ordering::Relaxed);
             self.params.editor_width.store(prev_w, Ordering::Relaxed);
             self.params
                 .output_panel_open
@@ -760,40 +813,16 @@ impl Ms20Window {
     }
 
     fn handle_output_button(&mut self, idx: usize) {
-        let id = self.panel.output.manifest.buttons[idx].id.clone();
+        let id = &self.panel.output.manifest.buttons[idx].id;
         let setter = ParamSetter::new(self.context.as_ref());
         let set_p = |p_id: &str, norm: f32| {
             self.params.begin_gesture(&setter, p_id);
             self.params.set_normalized(&setter, p_id, norm);
             self.params.end_gesture(&setter, p_id);
         };
-        match id.as_str() {
-            "mode_mono" => {
-                set_p("poly", 0.0);
-                set_p("unison", 0.0);
-            }
-            "mode_poly" => {
-                set_p("unison", 0.0);
-                set_p("poly", 1.0);
-            }
-            "mode_unison" => {
-                set_p("poly", 0.0);
-                set_p("unison", 1.0);
-            }
-            "prio_low" => set_p("note_priority", 0.0),
-            "prio_last" => set_p("note_priority", 0.5),
-            "prio_high" => set_p("note_priority", 1.0),
-            "st_scatter" => set_p("doubled", 0.0),
-            "st_double" => set_p("doubled", 1.0),
-            "pl_even" => set_p("placement", 0.0),
-            "pl_center" => set_p("placement", 1.0),
-            "auto_gain" => {
-                let next = if self.params.auto_gain.value() { 0.0 } else { 1.0 };
-                set_p("auto_gain", next);
-            }
-            _ => return,
+        if apply_output_button(id, self.params.auto_gain.value(), set_p) {
+            self.panel.preset_modified = true;
         }
-        self.panel.preset_modified = true;
     }
 }
 
@@ -886,6 +915,10 @@ impl WindowHandler for Ms20Window {
 
     fn on_event(&mut self, window: &mut Window<'_>, event: Event) -> EventStatus {
         match event {
+            Event::Window(WindowEvent::Unfocused | WindowEvent::WillClose) => {
+                self.cancel_held_controls();
+                EventStatus::Ignored
+            }
             Event::Window(WindowEvent::Resized(info)) => {
                 self.logical_size = (info.logical_size().width, info.logical_size().height);
                 self.scale = info.scale();
@@ -983,7 +1016,8 @@ impl WindowHandler for Ms20Window {
                             _ => None,
                         };
                         if let Some(w) = target {
-                            let d = self.panel.active_drawer; self.apply_drawer(window, w, d);
+                            let d = self.panel.active_drawer;
+                            self.apply_drawer(window, w, d);
                             return EventStatus::Captured;
                         }
                     }
@@ -1000,7 +1034,13 @@ impl WindowHandler for Ms20Window {
                 if let Some(grip) = &self.drag_resize {
                     // Use both horizontal and vertical motion so dragging diagonally feels locked 1:1
                     let w_from_x = position.x + grip.offset_x;
-                    let w_from_y = (position.y + grip.offset_y) * (ASPECT_W / (if self.panel.active_drawer.is_open() { ASPECT_H_EXPANDED } else { ASPECT_H_COLLAPSED }));
+                    let w_from_y = (position.y + grip.offset_y)
+                        * (ASPECT_W
+                            / (if self.panel.active_drawer.is_open() {
+                                ASPECT_H_EXPANDED
+                            } else {
+                                ASPECT_H_COLLAPSED
+                            }));
                     let target_w = clamp_width(w_from_x.max(w_from_y));
                     self.pending_resize_w = Some(target_w);
                     window.set_mouse_cursor(MouseCursor::NwseResize);
@@ -1377,7 +1417,9 @@ impl WindowHandler for Ms20Window {
                                 self.panel.lfo_drag = Some((lfo, pt));
                             }
                             LfoHit::Modulates(lfo) => {
-                                if modifiers.contains(Modifiers::ALT) || modifiers.contains(Modifiers::SHIFT) {
+                                if modifiers.contains(Modifiers::ALT)
+                                    || modifiers.contains(Modifiers::SHIFT)
+                                {
                                     self.params.lfo_patch.patch.clear_lfo(lfo);
                                     self.panel.lfo_popup = None;
                                     self.panel.lfo_popup_hover = None;
@@ -1510,7 +1552,9 @@ impl WindowHandler for Ms20Window {
                 modifiers,
             }) => {
                 let pt = self.to_face_px(self.cursor.0, self.cursor.1);
-                if self.panel.active_drawer == ActiveDrawer::Arp && pt[1] >= self.panel.output_y as f32 {
+                if self.panel.active_drawer == ActiveDrawer::Arp
+                    && pt[1] >= self.panel.output_y as f32
+                {
                     let arp_params = self.params.arp_values();
                     let seq = self.ui.arp_watch.read();
                     let model = ArpModel {
@@ -1561,7 +1605,9 @@ impl WindowHandler for Ms20Window {
                         }
                     }
                 }
-                if let Some(HitTarget::Lfo(LfoHit::Modulates(lfo_idx))) = self.panel.hit_test(pt[0], pt[1]) {
+                if let Some(HitTarget::Lfo(LfoHit::Modulates(lfo_idx))) =
+                    self.panel.hit_test(pt[0], pt[1])
+                {
                     self.params.lfo_patch.patch.clear_lfo(lfo_idx);
                     self.panel.lfo_popup = None;
                     self.panel.lfo_popup_hover = None;
@@ -1621,6 +1667,7 @@ impl WindowHandler for Ms20Window {
                 button: MouseButton::Left,
                 ..
             }) => {
+                self.release_trig();
                 if self.drag_resize.take().is_some() {
                     window.set_mouse_cursor(MouseCursor::Default);
                 }
@@ -1660,10 +1707,6 @@ impl WindowHandler for Ms20Window {
                     }
                     self.params.end_gesture(&setter, &drag.id);
                 }
-                if self.trig_held {
-                    self.trig_held = false;
-                    self.ui.trig_button.store(false, Ordering::Relaxed);
-                }
                 if let Some((from, _)) = self.panel.pending_jack {
                     let pt = self.to_face_px(self.cursor.0, self.cursor.1);
                     let origin = self.panel.manifest.jacks[from].pos;
@@ -1695,7 +1738,8 @@ impl WindowHandler for Ms20Window {
                             let steps = notches.abs().round().max(1.0) as usize;
                             let max = lay.max_user_scroll(self.panel.user_presets.len());
                             if notches > 0.0 {
-                                self.panel.user_scroll = self.panel.user_scroll.saturating_sub(steps);
+                                self.panel.user_scroll =
+                                    self.panel.user_scroll.saturating_sub(steps);
                             } else if notches < 0.0 {
                                 self.panel.user_scroll = (self.panel.user_scroll + steps).min(max);
                             }
@@ -1731,7 +1775,9 @@ impl WindowHandler for Ms20Window {
                         }
                     }
                 }
-                if self.panel.active_drawer == ActiveDrawer::Arp && pt[1] >= self.panel.output_y as f32 {
+                if self.panel.active_drawer == ActiveDrawer::Arp
+                    && pt[1] >= self.panel.output_y as f32
+                {
                     let notches = match delta {
                         ScrollDelta::Lines { y, .. } => y,
                         ScrollDelta::Pixels { y, .. } => y / 24.0,
@@ -1823,7 +1869,8 @@ impl Editor for Ms20Editor {
             .editor_width
             .load(Ordering::Relaxed)
             .clamp(MIN_LOGICAL_W, MAX_LOGICAL_W);
-        let open = ActiveDrawer::from_u32(self.params.active_drawer.load(Ordering::Relaxed)).is_open();
+        let open =
+            ActiveDrawer::from_u32(self.params.active_drawer.load(Ordering::Relaxed)).is_open();
         self.ui.editor_width.store(w, Ordering::Relaxed);
         self.ui.output_panel_open.store(open, Ordering::Relaxed);
         (w, height_for_width(w, open))
@@ -1841,4 +1888,92 @@ impl Editor for Ms20Editor {
     fn param_value_changed(&self, _id: &str, _normalized_value: f32) {}
     fn param_modulation_changed(&self, _id: &str, _modulation_offset: f32) {}
     fn param_values_changed(&self) {}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn editor_size_tracks_the_current_drawer_without_a_window() {
+        let params = Arc::new(Ms20Params::default());
+        let ui = Arc::new(SharedUiState::default());
+        let editor = Ms20Editor::new(Arc::clone(&params), Arc::clone(&ui));
+
+        assert_eq!(params.active_drawer.load(Ordering::Relaxed), 1);
+        assert_eq!(editor.size(), (1480, 871));
+
+        // Stale legacy open state must not override the persisted drawer selection.
+        for (drawer, open, height) in [
+            (0, false, 525),
+            (2, true, 871),
+            (3, true, 871),
+            (0, false, 525),
+            (1, true, 871),
+            (99, true, 871),
+        ] {
+            params.active_drawer.store(drawer, Ordering::Relaxed);
+            params.output_panel_open.store(!open, Ordering::Relaxed);
+            ui.output_panel_open.store(!open, Ordering::Relaxed);
+            assert_eq!(editor.size(), (1480, height), "drawer {drawer}");
+            assert_eq!(
+                ui.output_panel_open.load(Ordering::Relaxed),
+                open,
+                "drawer {drawer}"
+            );
+        }
+    }
+
+    #[test]
+    fn editor_size_clamps_restored_width_and_updates_shared_state() {
+        let params = Arc::new(Ms20Params::default());
+        let ui = Arc::new(SharedUiState::default());
+        let editor = Ms20Editor::new(Arc::clone(&params), Arc::clone(&ui));
+        params.active_drawer.store(0, Ordering::Relaxed);
+
+        for (saved, width, height) in [(800, 960, 340), (1200, 1200, 425), (2500, 2400, 851)] {
+            params.editor_width.store(saved, Ordering::Relaxed);
+            assert_eq!(editor.size(), (width, height));
+            assert_eq!(ui.editor_width.load(Ordering::Relaxed), width);
+        }
+    }
+
+    #[test]
+    fn output_buttons_write_their_normalized_parameters() {
+        type ParamWrites = &'static [(&'static str, f32)];
+        let cases: &[(&str, ParamWrites)] = &[
+            ("mode_mono", &[("poly", 0.0), ("unison", 0.0)]),
+            ("mode_poly", &[("unison", 0.0), ("poly", 1.0)]),
+            ("mode_unison", &[("poly", 0.0), ("unison", 1.0)]),
+            ("prio_low", &[("note_priority", 0.0)]),
+            ("prio_last", &[("note_priority", 0.5)]),
+            ("prio_high", &[("note_priority", 1.0)]),
+            ("st_scatter", &[("doubled", 0.0)]),
+            ("st_double", &[("doubled", 1.0)]),
+            ("pl_even", &[("placement", 0.0)]),
+            ("pl_center", &[("placement", 1.0)]),
+        ];
+        for &(button, expected) in cases {
+            let mut writes = Vec::new();
+            assert!(apply_output_button(button, false, |param, norm| {
+                writes.push((param, norm));
+            }));
+            assert_eq!(writes, expected, "{button}");
+        }
+    }
+
+    #[test]
+    fn output_auto_gain_toggles_and_unknown_buttons_do_nothing() {
+        for (current, expected) in [(false, 1.0), (true, 0.0)] {
+            let mut writes = Vec::new();
+            assert!(apply_output_button("auto_gain", current, |param, norm| {
+                assert_eq!(param, "auto_gain");
+                writes.push(norm);
+            }));
+            assert_eq!(writes, [expected]);
+        }
+        assert!(!apply_output_button("unknown", false, |_, _| {
+            panic!("unknown button wrote a parameter");
+        }));
+    }
 }

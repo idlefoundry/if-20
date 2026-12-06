@@ -70,6 +70,11 @@ pub const SPIN_WINDOW: Duration = Duration::from_micros(50);
 /// item slices run sequentially (always sound).
 const INDEX_BITSET_BITS: usize = 1024;
 
+// Low bits of the wake state hold the live seat count. Each in-flight wake scan adds
+// WAKE_READER to the high bits, keeping the published thread handles alive.
+const WAKE_READER: usize = (MAX_WORKERS + 1).next_power_of_two();
+const LIVE_MASK: usize = WAKE_READER - 1;
+
 // ---------------------------------------------------------------------------------------------
 // Slot word: bits 0..2 state, bits 2..18 references, bits 32..64 generation.
 // ---------------------------------------------------------------------------------------------
@@ -203,8 +208,7 @@ impl JobSlot {
 /// Per-worker parking seat.
 struct WorkerSeat {
     parked: AtomicBool,
-    /// A leaked `Thread` handle (never freed, so dispatchers may read it at any time; a few
-    /// hundred bytes per worker per lease cycle).
+    /// Owned by the lifecycle code. Dispatchers can dereference it during a pinned wake scan.
     thread: AtomicPtr<Thread>,
 }
 
@@ -227,8 +231,8 @@ pub struct GlobalVoicePool {
     slots: [JobSlot; MAX_CONCURRENT_JOBS],
     seats: [WorkerSeat; MAX_WORKERS],
     target_workers: usize,
-    /// Seats `0..live` have a running worker (dispatchers only wake those).
-    live: AtomicUsize,
+    /// Live seat count and in-flight wake scans in one word so admission and shutdown agree.
+    wake_state: AtomicUsize,
     /// Bumped on every start and stop; a worker exits when it differs from its own.
     run_gen: AtomicU64,
     /// Workers currently spinning idle (a wake heuristic, never relied on for correctness).
@@ -350,18 +354,22 @@ impl GlobalVoicePool {
     /// The process-global pool. Creating it allocates nothing on the audio thread beyond the
     /// static itself; workers are only started by [`GlobalVoicePool::lease`].
     pub fn shared() -> &'static GlobalVoicePool {
-        POOL.get_or_init(|| GlobalVoicePool {
+        POOL.get_or_init(|| Self::new(default_worker_count()))
+    }
+
+    fn new(target_workers: usize) -> Self {
+        Self {
             slots: [const { JobSlot::new() }; MAX_CONCURRENT_JOBS],
             seats: [const { WorkerSeat::new() }; MAX_WORKERS],
-            target_workers: default_worker_count(),
-            live: AtomicUsize::new(0),
+            target_workers,
+            wake_state: AtomicUsize::new(0),
             run_gen: AtomicU64::new(0),
             spinning: AtomicUsize::new(0),
             control: Mutex::new(Control {
                 leases: 0,
                 handles: Vec::with_capacity(MAX_WORKERS),
             }),
-        })
+        }
     }
 
     /// How many workers the pool runs while leased.
@@ -373,7 +381,7 @@ impl GlobalVoicePool {
     /// How many workers are running right now (0 without a lease).
     #[inline]
     pub fn live_workers(&self) -> usize {
-        self.live.load(Ordering::Acquire)
+        self.wake_state.load(Ordering::Acquire) & LIVE_MASK
     }
 
     /// Takes a lease, starting the workers if this is the first. Call off the audio thread
@@ -390,21 +398,21 @@ impl GlobalVoicePool {
     fn start_workers(&'static self, c: &mut Control) {
         let my_gen = self.run_gen.fetch_add(1, Ordering::AcqRel) + 1;
         for w in 0..self.target_workers {
+            self.seats[w].parked.store(false, Ordering::Relaxed);
             let spawned = thread::Builder::new()
                 .name(format!("if20-voice-{w}"))
                 .stack_size(512 * 1024)
                 .spawn(move || worker_main(self, w, my_gen));
             match spawned {
                 Ok(h) => {
-                    let t: &'static mut Thread = Box::leak(Box::new(h.thread().clone()));
-                    self.seats[w].parked.store(false, Ordering::Relaxed);
-                    self.seats[w].thread.store(t, Ordering::Release);
+                    let t = Box::into_raw(Box::new(h.thread().clone()));
+                    self.seats[w].thread.store(t, Ordering::Relaxed);
                     c.handles.push(h);
                 }
                 Err(_) => break,
             }
         }
-        self.live.store(c.handles.len(), Ordering::Release);
+        self.wake_state.store(c.handles.len(), Ordering::Release);
     }
 
     fn drop_lease(&self) {
@@ -413,17 +421,28 @@ impl GlobalVoicePool {
         if c.leases > 0 {
             return;
         }
-        self.live.store(0, Ordering::Release);
+        self.wake_state.fetch_and(!LIVE_MASK, Ordering::AcqRel);
         self.run_gen.fetch_add(1, Ordering::AcqRel);
-        for seat in &self.seats {
-            let t = seat.thread.load(Ordering::Acquire);
-            if !t.is_null() {
-                // SAFETY: seat threads are leaked `Box<Thread>`s, never freed.
-                unsafe { (*t).unpark() };
-            }
+        for h in &c.handles {
+            h.thread().unpark();
         }
         for h in c.handles.drain(..) {
             let _ = h.join();
+        }
+
+        // Dispatch is allowed without a lease. Wait for any scan admitted before the live count
+        // was cleared. The lifecycle mutex keeps the next start out until reclamation is done.
+        let mut spins = 0;
+        while self.wake_state.load(Ordering::Acquire) != 0 {
+            backoff(&mut spins);
+        }
+        for seat in &self.seats {
+            let t = seat.thread.swap(ptr::null_mut(), Ordering::Relaxed);
+            if !t.is_null() {
+                // SAFETY: start_workers installed one Box per occupied seat. Workers are joined
+                // and every admitted wake scan has released its pin.
+                unsafe { drop(Box::from_raw(t)) };
+            }
         }
     }
 
@@ -434,7 +453,7 @@ impl GlobalVoicePool {
     /// long as each call only touches its own item (the closure gets no other `&mut`).
     pub fn execute<T: Send, F: Fn(&mut T, usize) + Sync>(&self, items: &mut [T], f: F) {
         let count = items.len();
-        if count <= 1 || self.live.load(Ordering::Relaxed) == 0 {
+        if count <= 1 || self.live_workers() == 0 {
             for (i, it) in items.iter_mut().enumerate() {
                 f(it, i);
             }
@@ -447,7 +466,13 @@ impl GlobalVoicePool {
         };
         // SAFETY: `ctx` covers `0..count` with distinct items of a slice we borrow mutably for
         // this whole call; `dispatch` returns only after every other thread is done with it.
-        unsafe { self.dispatch(&ctx as *const Ctx<T, F> as *const (), run_item::<T, F>, count) };
+        unsafe {
+            self.dispatch(
+                &ctx as *const Ctx<T, F> as *const (),
+                run_item::<T, F>,
+                count,
+            )
+        };
     }
 
     /// Runs `f(&mut items[i], i)` for every `i` in `indices` (the engine's active voice list),
@@ -464,9 +489,8 @@ impl GlobalVoicePool {
     ) {
         let count = indices.len();
         let len = items.len();
-        let parallel_ok = count > 1
-            && self.live.load(Ordering::Relaxed) > 0
-            && indices_unique_in_bounds(indices, len);
+        let parallel_ok =
+            count > 1 && self.live_workers() > 0 && indices_unique_in_bounds(indices, len);
         if !parallel_ok {
             for &i in indices {
                 f(&mut items[i], i);
@@ -480,7 +504,13 @@ impl GlobalVoicePool {
         };
         // SAFETY: every `indices[k]` is `< items.len()` and distinct (checked above), so each
         // claimed `k` maps to its own item; the borrows outlive `dispatch`.
-        unsafe { self.dispatch(&ctx as *const Ctx<T, F> as *const (), run_item::<T, F>, count) };
+        unsafe {
+            self.dispatch(
+                &ctx as *const Ctx<T, F> as *const (),
+                run_item::<T, F>,
+                count,
+            )
+        };
     }
 
     /// # Safety
@@ -511,8 +541,10 @@ impl GlobalVoicePool {
             return;
         };
 
-        slot.job
-            .store(&job as *const ErasedJob as *mut ErasedJob, Ordering::Relaxed);
+        slot.job.store(
+            &job as *const ErasedJob as *mut ErasedJob,
+            Ordering::Relaxed,
+        );
         // SETUP -> ACTIVE (refs are 0 outside ACTIVE/CLOSING). SeqCst pairs with the workers'
         // SeqCst `parked` store + slot load (no lost wakeup).
         slot.word
@@ -521,21 +553,7 @@ impl GlobalVoicePool {
 
         let tasks = count.div_ceil(chunk);
         let spinning = self.spinning.load(Ordering::Relaxed);
-        let mut want = tasks.saturating_sub(1).saturating_sub(spinning);
-        let live = self.live.load(Ordering::Acquire).min(MAX_WORKERS);
-        for seat in &self.seats[..live] {
-            if want == 0 {
-                break;
-            }
-            if seat.parked.load(Ordering::SeqCst) && seat.parked.swap(false, Ordering::SeqCst) {
-                let t = seat.thread.load(Ordering::Acquire);
-                if !t.is_null() {
-                    // SAFETY: leaked `Box<Thread>`, never freed.
-                    unsafe { (*t).unpark() };
-                }
-                want -= 1;
-            }
-        }
+        self.wake_workers(tasks.saturating_sub(1).saturating_sub(spinning));
 
         // SAFETY: forwarded contract; we are the job's owner.
         unsafe { job.help(false) };
@@ -545,6 +563,39 @@ impl GlobalVoicePool {
         if job.panicked.load(Ordering::Relaxed) {
             panic!("if20 voice pool: a worker's call panicked");
         }
+    }
+
+    fn wake_workers(&self, mut want: usize) {
+        if want == 0 {
+            return;
+        }
+        let state = self.wake_state.load(Ordering::Relaxed);
+        let live = state & LIVE_MASK;
+        let Some(pinned) = state.checked_add(WAKE_READER) else {
+            return;
+        };
+        // Waking is optional. One CAS keeps the scan bounded if dispatch or shutdown races it.
+        if live == 0
+            || self
+                .wake_state
+                .compare_exchange(state, pinned, Ordering::Acquire, Ordering::Relaxed)
+                .is_err()
+        {
+            return;
+        }
+        for seat in &self.seats[..live] {
+            if want == 0 {
+                break;
+            }
+            if seat.parked.load(Ordering::SeqCst) && seat.parked.swap(false, Ordering::SeqCst) {
+                let t = seat.thread.load(Ordering::Relaxed);
+                // SAFETY: the acquire CAS sees publication of these seats. The scan holds a
+                // reader pin through unpark, and shutdown waits for all pins before freeing.
+                unsafe { (*t).unpark() };
+                want -= 1;
+            }
+        }
+        self.wake_state.fetch_sub(WAKE_READER, Ordering::Release);
     }
 
     /// Worker side: help one active job, starting the scan at `start`. Returns items run.
@@ -727,7 +778,9 @@ mod tests {
         // Deterministic, a little CPU per item.
         let mut v = *x ^ (i as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
         for _ in 0..200 {
-            v = v.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            v = v
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             v ^= v >> 29;
         }
         *x = v;
@@ -778,7 +831,10 @@ mod tests {
                     h.fetch_add(1, Ordering::Relaxed);
                 });
             }
-            assert!(hits.iter().all(|h| h.load(Ordering::Relaxed) == 200), "n={n}");
+            assert!(
+                hits.iter().all(|h| h.load(Ordering::Relaxed) == 200),
+                "n={n}"
+            );
         }
     }
 
@@ -792,7 +848,10 @@ mod tests {
         });
         let distinct: std::collections::HashSet<_> = ids.iter().flatten().collect();
         assert_eq!(ids.iter().flatten().count(), 8);
-        assert!(distinct.len() > 1, "expected workers to help, got {distinct:?}");
+        assert!(
+            distinct.len() > 1,
+            "expected workers to help, got {distinct:?}"
+        );
     }
 
     #[test]
@@ -873,6 +932,72 @@ mod tests {
         for h in handles {
             h.join().expect("stress thread panicked");
         }
+    }
+
+    #[test]
+    fn parked_worker_wakes_and_its_handle_is_cleared_on_each_restart() {
+        static POOL: OnceLock<GlobalVoicePool> = OnceLock::new();
+        let pool = POOL.get_or_init(|| GlobalVoicePool::new(1));
+        for _ in 0..8 {
+            let lease = pool.lease();
+            assert_eq!(pool.live_workers(), 1);
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while !pool.seats[0].parked.load(Ordering::SeqCst) {
+                assert!(
+                    Instant::now() < deadline,
+                    "worker did not advertise parking"
+                );
+                thread::yield_now();
+            }
+
+            let caller = thread::current().id();
+            let worker_ran = AtomicBool::new(false);
+            let deadline = Instant::now() + Duration::from_secs(5);
+            pool.execute(&mut [0, 0], |_, _| {
+                if thread::current().id() == caller {
+                    while !worker_ran.load(Ordering::Acquire) && Instant::now() < deadline {
+                        thread::yield_now();
+                    }
+                } else {
+                    worker_ran.store(true, Ordering::Release);
+                }
+            });
+            assert!(
+                worker_ran.load(Ordering::Acquire),
+                "parked worker missed the dispatch"
+            );
+
+            drop(lease);
+            assert_eq!(pool.live_workers(), 0);
+            assert!(pool.seats[0].thread.load(Ordering::Relaxed).is_null());
+
+            pool.execute(&mut [0, 0], |_, _| {
+                assert_eq!(thread::current().id(), caller)
+            });
+        }
+    }
+
+    #[test]
+    fn dispatch_without_a_lease_survives_worker_restarts() {
+        static POOL: OnceLock<GlobalVoicePool> = OnceLock::new();
+        let pool = POOL.get_or_init(|| GlobalVoicePool::new(2));
+        let start = std::sync::Barrier::new(2);
+        thread::scope(|scope| {
+            scope.spawn(|| {
+                start.wait();
+                for seed in 0..2_000 {
+                    let mut got = std::array::from_fn::<_, 8, _>(|i| i as u64 + seed);
+                    pool.execute(&mut got, work);
+                    assert_eq!(got.as_slice(), expected(8, seed));
+                }
+            });
+            start.wait();
+            for _ in 0..32 {
+                let lease = pool.lease();
+                thread::yield_now();
+                drop(lease);
+            }
+        });
     }
 
     #[test]

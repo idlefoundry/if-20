@@ -100,7 +100,7 @@ pub struct Cable {
     pub color_idx: usize,
 }
 
-use crate::arp::{draw_arp_panel, ArpModel, ArpPanelAssets, ArpParamsValues, ArpUiState};
+use crate::arp::{draw_arp_panel, ArpHover, ArpModel, ArpPanelAssets, ArpParamsValues, ArpUiState};
 use crate::lfo::{
     draw_knob_mod_rings, draw_lfo_depth_popup, draw_lfo_drag_cord, draw_lfo_jack_cables,
     draw_lfo_panel, draw_lfo_target_highlights, knob_anchors_from_manifests, KnobAnchor, LfoHit,
@@ -111,8 +111,7 @@ use crate::midi_learn::{learnable_index, LEARNABLE, LEARNABLE_COUNT};
 use crate::output_panel::{
     draw_bottom_bar, draw_output_buttons, draw_output_readouts, draw_preset_menu_upward,
     draw_stereo_scope, eval_output_buttons, eval_output_readouts, ActiveDrawer, BarView,
-    OutputAssets, OutputUiState, PresetMenuLayout, PresetMenuView, RailRects,
-    OUTPUT_MANIFEST_JSON,
+    OutputAssets, OutputUiState, PresetMenuLayout, PresetMenuView, RailRects, OUTPUT_MANIFEST_JSON,
 };
 use crate::user_presets::UserPresetSummary;
 
@@ -215,7 +214,10 @@ pub struct PanelRenderer {
     prev_trig: bool,
     prev_leds: [f32; 5],
     prev_cables: Vec<Cable>,
-    prev_pending: Option<(usize, [i32; 2])>,
+    prev_pending: Option<PendingPatch>,
+    prev_placed_bounds: Option<FaceRect>,
+    prev_pending_bounds: Option<FaceRect>,
+    prev_rings: Vec<RingState>,
 
     // 3-tier stacked layout (main MS-20 face + 3D preset/tab bar + switchable 3840x900 drawers)
     pub output: OutputAssets,
@@ -238,8 +240,11 @@ pub struct PanelRenderer {
     prev_out_buttons: Vec<bool>,
     prev_out_readouts: Vec<(String, bool)>,
     prev_scope_sig: u64,
-    prev_lfo_sig: u64,
+    prev_lfo_view: Option<LfoViewState>,
     prev_arp_sig: u64,
+    prev_arp_keys: arp_contour::KeySet,
+    prev_arp_hover: Option<ArpHover>,
+    prev_arp_point: Option<i64>,
     prev_lfo_drag: Option<(usize, [i32; 2])>,
     prev_lfo_popup: Option<LfoModTarget>,
     prev_lfo_popup_hover: Option<PopupHit>,
@@ -321,7 +326,13 @@ pub fn output_button_param_id(button_id: &str) -> Option<&'static str> {
     })
 }
 
-pub(crate) fn slice_atlas(sheet: &Pixmap, cell_w: u32, cell_h: u32, cols: u32, count: u32) -> Vec<Pixmap> {
+pub(crate) fn slice_atlas(
+    sheet: &Pixmap,
+    cell_w: u32,
+    cell_h: u32,
+    cols: u32,
+    count: u32,
+) -> Vec<Pixmap> {
     let mut out = Vec::with_capacity(count as usize);
     let sw = sheet.width() as usize;
     let cw = cell_w as usize;
@@ -707,6 +718,73 @@ fn clamp_rect(x0: i32, y0: i32, x1: i32, y1: i32, fw: u32, fh: u32) -> FaceRect 
     ]
 }
 
+#[derive(Clone, Copy, PartialEq)]
+struct PendingPatch {
+    from: usize,
+    snapped_to: Option<usize>,
+    end: [f32; 2],
+    color_idx: usize,
+}
+
+#[derive(PartialEq)]
+struct LfoViewState {
+    settings: [LfoSettings; LFOS],
+    // The scope and jack halos use phase, value and activity. Fade is already in value.
+    readings: [(f32, f32, bool); LFOS],
+    routing: LfoRouting,
+}
+
+#[derive(PartialEq)]
+struct RingState {
+    anchor: KnobAnchor,
+    sources: [Option<(f32, f32, bool)>; LFOS],
+    bounds: FaceRect,
+}
+
+fn union_rect(a: FaceRect, b: FaceRect) -> FaceRect {
+    [
+        a[0].min(b[0]),
+        a[1].min(b[1]),
+        a[2].max(b[2]),
+        a[3].max(b[3]),
+    ]
+}
+
+fn pixel_bounds(bounds: [f32; 4], w: u32, h: u32) -> FaceRect {
+    clamp_rect(
+        bounds[0].floor() as i32,
+        bounds[1].floor() as i32,
+        bounds[2].ceil() as i32,
+        bounds[3].ceil() as i32,
+        w,
+        h,
+    )
+}
+
+/// Some layers draw whole elements when touched. Restore all their pixels before painting
+/// any layer, following overlaps until every element that will be redrawn is covered.
+fn expand_damage(dirty: &mut Vec<FaceRect>, elements: Vec<FaceRect>) {
+    let mut remaining = elements;
+    loop {
+        let before = remaining.len();
+        remaining.retain(|&r| {
+            if !dirty.iter().any(|&d| rects_intersect(r, d)) {
+                return true;
+            }
+            if !dirty
+                .iter()
+                .any(|d| d[0] <= r[0] && d[1] <= r[1] && d[2] >= r[2] && d[3] >= r[3])
+            {
+                dirty.push(r);
+            }
+            false
+        });
+        if remaining.len() == before {
+            break;
+        }
+    }
+}
+
 impl PanelRenderer {
     pub fn new() -> Self {
         let mut manifest: Manifest = serde_json::from_str(MANIFEST_JSON).expect("manifest.json");
@@ -762,7 +840,8 @@ impl PanelRenderer {
             pl_meta.cols.unwrap(),
         );
         let main_face_h = manifest.face.h;
-        let (mut output, stacked_face, bar_y, bar_h, output_h) = OutputAssets::load_and_stack(&face);
+        let (mut output, stacked_face, bar_y, bar_h, output_h) =
+            OutputAssets::load_and_stack(&face);
         let output_y = bar_y + bar_h;
         manifest.face.h = stacked_face.height();
 
@@ -804,6 +883,9 @@ impl PanelRenderer {
             prev_leds: [-1.0; 5],
             prev_cables: Vec::new(),
             prev_pending: None,
+            prev_placed_bounds: None,
+            prev_pending_bounds: None,
+            prev_rings: Vec::new(),
             output,
             lfo,
             arp,
@@ -823,8 +905,11 @@ impl PanelRenderer {
             prev_out_buttons: vec![false; out_btn_count],
             prev_out_readouts: vec![(String::new(), false); out_ro_count],
             prev_scope_sig: 0,
-            prev_lfo_sig: 0,
+            prev_lfo_view: None,
             prev_arp_sig: 0,
+            prev_arp_keys: arp_contour::KeySet::default(),
+            prev_arp_hover: None,
+            prev_arp_point: None,
             prev_lfo_drag: None,
             prev_lfo_popup: None,
             prev_lfo_popup_hover: None,
@@ -876,7 +961,10 @@ impl PanelRenderer {
         if target.is_output_panel() && self.active_drawer != ActiveDrawer::Output {
             return None;
         }
-        self.knob_anchors.iter().find(|a| a.target == target).copied()
+        self.knob_anchors
+            .iter()
+            .find(|a| a.target == target)
+            .copied()
     }
 
     pub fn invalidate_all(&mut self) {
@@ -919,9 +1007,9 @@ impl PanelRenderer {
         match hit {
             HitTarget::Knob(i) => learnable_index(&self.manifest.knobs.get(i)?.id),
             HitTarget::Switch(i) => learnable_index(&self.manifest.switches.get(i)?.id),
-            HitTarget::OutputButton(i) => {
-                learnable_index(output_button_param_id(&self.output.manifest.buttons.get(i)?.id)?)
-            }
+            HitTarget::OutputButton(i) => learnable_index(output_button_param_id(
+                &self.output.manifest.buttons.get(i)?.id,
+            )?),
             _ => None,
         }
     }
@@ -1086,24 +1174,25 @@ impl PanelRenderer {
     }
 
     pub fn hit_test(&self, fx: f32, fy: f32) -> Option<HitTarget> {
+        let fw = self.manifest.face.w as f32;
+        let ah = self.active_h() as f32;
+        if !(0.0..=fw).contains(&fx) || !(0.0..=ah).contains(&fy) {
+            return None;
+        }
         let sk = self.scale_k();
         let in_rect = |r: [f32; 4]| fx >= r[0] && fx <= r[2] && fy >= r[1] && fy <= r[3];
 
         // 1. Open upward preset dropdown menu (topmost z-order)
         if self.preset_menu_open {
-            if let Some(t) = self.preset_menu_layout().hit(
-                fx,
-                fy,
-                self.user_presets.len(),
-                self.user_scroll,
-            ) {
+            if let Some(t) =
+                self.preset_menu_layout()
+                    .hit(fx, fy, self.user_presets.len(), self.user_scroll)
+            {
                 return Some(t);
             }
         }
 
         // 2. Bottom-right resize grip of the currently active window height
-        let fw = self.manifest.face.w as f32;
-        let ah = self.active_h() as f32;
         let grip_sz = 44.0 * sk;
         if fx >= fw - grip_sz && fy >= ah - grip_sz && fy <= ah {
             return Some(HitTarget::ResizeGrip);
@@ -1234,6 +1323,75 @@ impl PanelRenderer {
         self.cables.len() != before
     }
 
+    fn plug_bounds(&self, jack: usize, color: usize) -> FaceRect {
+        let [x, y] = self.manifest.jacks[jack].pos;
+        let [ax, ay] = self.manifest.sprites["patch_plugs"].anchor;
+        let x = (x - ax).round();
+        let y = (y - ay).round();
+        let plug = &self.plugs[color % self.plugs.len()];
+        pixel_bounds(
+            [x, y, x + plug.width() as f32, y + plug.height() as f32],
+            self.manifest.face.w,
+            self.active_h(),
+        )
+    }
+
+    fn cord_bounds(&self, a: [f32; 2], b: [f32; 2]) -> FaceRect {
+        let s = self.scale_k();
+        // A quadratic's sag contributes at most half the control-point offset. Include
+        // the displaced shadow, round stroke caps and the antialiasing fringe.
+        let pad = 28.0 * s + 2.0;
+        pixel_bounds(
+            [
+                a[0].min(b[0]) - pad,
+                a[1].min(b[1]) - pad,
+                a[0].max(b[0]) + pad,
+                a[1].max(b[1]) + cable_sag(a, b, s) * 0.5 + pad,
+            ],
+            self.manifest.face.w,
+            self.active_h(),
+        )
+    }
+
+    fn pending_patch(&self) -> Option<PendingPatch> {
+        let (from, cursor) = self.pending_jack?;
+        let snapped_to = match self.hit_test(cursor[0], cursor[1]) {
+            Some(HitTarget::Jack(to)) if self.can_connect(from, to) => Some(to),
+            _ => None,
+        };
+        Some(PendingPatch {
+            from,
+            snapped_to,
+            end: snapped_to.map_or(cursor, |to| self.manifest.jacks[to].pos),
+            color_idx: self.next_color_idx % self.plugs.len(),
+        })
+    }
+
+    fn pending_patch_bounds(&self, patch: PendingPatch) -> FaceRect {
+        let mut bounds = union_rect(
+            self.plug_bounds(patch.from, patch.color_idx),
+            self.cord_bounds(self.manifest.jacks[patch.from].pos, patch.end),
+        );
+        if let Some(to) = patch.snapped_to {
+            bounds = union_rect(bounds, self.plug_bounds(to, patch.color_idx));
+        }
+        let pad = 27.0 * self.scale_k() + 2.0;
+        for (i, jack) in self.manifest.jacks.iter().enumerate() {
+            if self.can_connect(patch.from, i) {
+                let [x, y] = jack.pos;
+                bounds = union_rect(
+                    bounds,
+                    pixel_bounds(
+                        [x - pad, y - pad, x + pad, y + pad],
+                        self.manifest.face.w,
+                        self.active_h(),
+                    ),
+                );
+            }
+        }
+        bounds
+    }
+
     fn knob_rect(&self, idx: usize) -> FaceRect {
         let k = &self.manifest.knobs[idx];
         let fw = self.manifest.face.w;
@@ -1305,8 +1463,8 @@ impl PanelRenderer {
         let _ = self.render_dirty(get_norm, trig_down, leds, drawer_in);
     }
 
-    /// Incremental dirty-rect render: updates ONLY changed regions of `self.frame` and
-    /// returns the exact dirty face-space rectangles (empty if nothing changed!).
+    /// Restores and recomposites damaged regions of `self.frame`. Returns their
+    /// face-space rectangles for the window blitter, or an empty list when idle.
     pub fn render_dirty(
         &mut self,
         get_norm: impl Fn(&str) -> f32,
@@ -1318,7 +1476,10 @@ impl PanelRenderer {
         let fw = self.manifest.face.w;
         let fh = self.active_h();
         let sk = self.scale_k();
-        let patchbay_x = (1380.0 * sk).floor() as u32;
+        let out_active = self.active_drawer == ActiveDrawer::Output;
+        let drawer_rect = [0, self.output_y, fw, fh];
+        let g_pad = (48.0 * sk).ceil() as u32;
+        let grip_rect = [fw.saturating_sub(g_pad), fh.saturating_sub(g_pad), fw, fh];
         if self.active_drawer != self.prev_drawer {
             self.full_dirty = true;
             self.prev_drawer = self.active_drawer;
@@ -1345,9 +1506,55 @@ impl PanelRenderer {
             leds.peak.clamp(0.0, 1.0),
             leds.esptrig.clamp(0.0, 1.0),
         ];
-        let cur_pending = self
-            .pending_jack
-            .map(|(j, p)| (j, [p[0].round() as i32, p[1].round() as i32]));
+        let cur_pending = self.pending_patch();
+        let placed_bounds = self
+            .cables
+            .iter()
+            .map(|c| {
+                let pa = self.manifest.jacks[c.a].pos;
+                let pb = self.manifest.jacks[c.b].pos;
+                union_rect(
+                    self.cord_bounds(pa, pb),
+                    union_rect(
+                        self.plug_bounds(c.a, c.color_idx),
+                        self.plug_bounds(c.b, c.color_idx),
+                    ),
+                )
+            })
+            .reduce(union_rect);
+        let pending_bounds = cur_pending.map(|patch| self.pending_patch_bounds(patch));
+
+        let mut rings = Vec::new();
+        if drawer_in.lfo_routing.any() {
+            for &anchor in &self.knob_anchors {
+                if anchor.target.is_output_panel() && !out_active {
+                    continue;
+                }
+                let sources = std::array::from_fn(|k| {
+                    drawer_in.lfo_routing.depth(k, anchor.target).map(|depth| {
+                        let reading = drawer_in.lfo_readings[k];
+                        (depth, reading.value, reading.active)
+                    })
+                });
+                let count = sources.iter().flatten().count();
+                if count == 0 {
+                    continue;
+                }
+                let travel = if anchor.target.is_patch_jack() {
+                    0.5
+                } else {
+                    get_norm(anchor.target.id()).clamp(0.0, 1.0)
+                };
+                // Outer ring radius, live dot and antialiasing fringe.
+                let pad = anchor.r + 7.0 * count as f32 + 8.0;
+                let (x, y) = (anchor.cx, anchor.cy);
+                rings.push(RingState {
+                    anchor: KnobAnchor { travel, ..anchor },
+                    sources,
+                    bounds: pixel_bounds([x - pad, y - pad, x + pad, y + pad], fw, fh),
+                });
+            }
+        }
 
         let cur_out_buttons = eval_output_buttons(&self.output.manifest.buttons, &get_norm);
         let cur_out_readouts = eval_output_readouts(
@@ -1369,30 +1576,32 @@ impl PanelRenderer {
             };
             mix_u32(&mut scope_sig, (pq << 8) | bq);
         }
-        for id in ["poly", "unison", "voices", "doubled", "placement", "spread", "inner"] {
+        for id in [
+            "poly",
+            "unison",
+            "voices",
+            "doubled",
+            "placement",
+            "spread",
+            "inner",
+        ] {
             mix_u32(&mut scope_sig, (get_norm(id) * 1000.0).round() as u32);
         }
 
-        let mut lfo_sig: u64 = 0xcbf2_9ce4_8422_2325 ^ drawer_in.lfo_patch_gen;
-        for (k, s) in drawer_in.lfo_settings.iter().enumerate() {
-            let r = drawer_in.lfo_readings[k];
-            let flags = (s.on as u32)
-                | ((s.timed as u32) << 1)
-                | ((s.cont as u32) << 2)
-                | ((s.mono as u32) << 3)
-                | ((s.uni as u32) << 4)
-                | ((s.rev as u32) << 5)
-                | ((s.wave.index() as u32) << 6)
-                | ((s.division.index() as u32) << 10)
-                | (((s.mode as u32) & 3) << 15);
-            mix_u32(&mut lfo_sig, flags);
-            mix_u32(&mut lfo_sig, (s.rate_hz * 100.0).round() as u32);
-            mix_u32(&mut lfo_sig, (s.phase_deg * 2.0).round() as u32);
-            mix_u32(&mut lfo_sig, ((s.fade_sec + 10.0) * 100.0).round() as u32);
-            mix_u32(&mut lfo_sig, (s.shape_cont * 1000.0).round() as u32);
-            mix_u32(&mut lfo_sig, (r.phase * 512.0).round() as u32);
-            mix_u32(&mut lfo_sig, ((r.value + 1.0) * 256.0).round() as u32);
-        }
+        // Compare settings directly: several RATE atlas frames fit within one hundredth
+        // of a hertz at the low end of the dial.
+        let lfo_view = LfoViewState {
+            settings: *drawer_in.lfo_settings,
+            readings: drawer_in.lfo_readings.map(|r| (r.phase, r.value, r.active)),
+            routing: *drawer_in.lfo_routing,
+        };
+        let lfo_view_changed = self.prev_lfo_view.as_ref() != Some(&lfo_view);
+        let lfo_cords_visible = self.active_drawer == ActiveDrawer::Lfo
+            && (lfo_view.routing.has_patch_jacks()
+                || self
+                    .prev_lfo_view
+                    .as_ref()
+                    .is_some_and(|v| v.routing.has_patch_jacks()));
 
         let mut arp_sig: u64 = 0xcbf2_9ce4_8422_2325 ^ drawer_in.arp_records_gen;
         let ap = drawer_in.arp_params;
@@ -1416,10 +1625,12 @@ impl PanelRenderer {
         let aseq = drawer_in.arp_sequence;
         mix_u32(&mut arp_sig, (aseq.running as u32) | (aseq.total << 1));
         mix_u32(&mut arp_sig, aseq.step.unwrap_or(u32::MAX));
-        mix_u32(&mut arp_sig, (aseq.keys.0[0] ^ aseq.keys.0[1]) as u32);
-        mix_u32(&mut arp_sig, (self.arp_ui.draw as u32) | ((self.arp_ui.layer as u32) << 1));
+        mix_u32(
+            &mut arp_sig,
+            (self.arp_ui.draw as u32) | ((self.arp_ui.layer as u32) << 1),
+        );
         mix_u32(&mut arp_sig, self.arp_ui.hovered_step.unwrap_or(999) as u32);
-        mix_u32(&mut arp_sig, self.arp_ui.point.unwrap_or(-1) as u32);
+        let arp_hover = self.arp_ui.visual_hover();
 
         let cur_lfo_drag = self
             .lfo_drag
@@ -1429,11 +1640,10 @@ impl PanelRenderer {
             || self.lfo_popup_hover != self.prev_lfo_popup_hover
             || self.lfo_depth_drag_lfo != self.prev_lfo_depth_drag_lfo
             || drawer_in.lfo_patch_gen != self.prev_lfo_patch_gen
-            || (self.lfo_popup.is_some() && lfo_sig != self.prev_lfo_sig)
-            || (drawer_in.lfo_routing.has_patch_jacks() && lfo_sig != self.prev_lfo_sig);
+            || (self.lfo_popup.is_some() && lfo_view_changed);
 
         let mut dirty: Vec<FaceRect> = Vec::new();
-        let patchbay_changed = self.cables != self.prev_cables || cur_pending != self.prev_pending;
+        let placed_changed = self.cables != self.prev_cables;
         let quality_hi = get_norm("quality_hi") >= 0.5;
         let cur_bar_state = BarState {
             preset_idx: self.preset_idx,
@@ -1467,7 +1677,6 @@ impl PanelRenderer {
         if self.full_dirty || lfo_drag_changed {
             dirty.push([0, 0, fw, fh]);
         } else {
-            let out_active = self.active_drawer == ActiveDrawer::Output;
             for (i, &v) in cur_knobs.iter().enumerate() {
                 if !out_active && self.manifest.knobs[i].pos[1] >= self.output_y as f32 {
                     continue;
@@ -1498,8 +1707,13 @@ impl PanelRenderer {
                     dirty.push(self.led_rect(i));
                 }
             }
-            if patchbay_changed {
-                dirty.push([patchbay_x, 0, fw, self.main_face_h]);
+            if placed_changed {
+                dirty.extend(self.prev_placed_bounds);
+                dirty.extend(placed_bounds);
+            }
+            if placed_changed || cur_pending != self.prev_pending {
+                dirty.extend(self.prev_pending_bounds);
+                dirty.extend(pending_bounds);
             }
             if preset_changed {
                 dirty.push(self.preset_bar_rect());
@@ -1522,23 +1736,10 @@ impl PanelRenderer {
                     }
                 }
             }
-            // Refresh any modulated knobs while LFOs are moving so CA-72 rings animate smoothly
-            if drawer_in.lfo_routing.any() && lfo_sig != self.prev_lfo_sig {
-                for a in &self.knob_anchors {
-                    if a.target.is_output_panel() && !out_active {
-                        continue;
-                    }
-                    let modulated = (0..LFOS).any(|k| drawer_in.lfo_routing.depth(k, a.target).is_some());
-                    if modulated {
-                        let pad = (a.r + 38.0).ceil() as i32;
-                        dirty.push(clamp_rect(
-                            a.cx.round() as i32 - pad,
-                            a.cy.round() as i32 - pad,
-                            a.cx.round() as i32 + pad,
-                            a.cy.round() as i32 + pad,
-                            fw,
-                            fh,
-                        ));
+            for (current, previous) in [(&rings, &self.prev_rings), (&self.prev_rings, &rings)] {
+                for ring in current {
+                    if !previous.contains(ring) && !dirty.contains(&ring.bounds) {
+                        dirty.push(ring.bounds);
                     }
                 }
             }
@@ -1560,13 +1761,17 @@ impl PanelRenderer {
                     }
                 }
                 ActiveDrawer::Lfo => {
-                    if lfo_sig != self.prev_lfo_sig {
-                        dirty.push([0, self.output_y, fw, fh]);
+                    if lfo_view_changed {
+                        dirty.push(drawer_rect);
                     }
                 }
                 ActiveDrawer::Arp => {
-                    if arp_sig != self.prev_arp_sig {
-                        dirty.push([0, self.output_y, fw, fh]);
+                    if arp_sig != self.prev_arp_sig
+                        || aseq.keys != self.prev_arp_keys
+                        || arp_hover != self.prev_arp_hover
+                        || self.arp_ui.point != self.prev_arp_point
+                    {
+                        dirty.push(drawer_rect);
                     }
                 }
             }
@@ -1576,12 +1781,14 @@ impl PanelRenderer {
             return dirty;
         }
 
-        // Overlays that are drawn over neighbours (MIDI rings / pills, rail labels, the open
-        // menu) must be restored whole whenever any part of them is touched, so translucent
-        // strokes never stack on pixels that were not restored.
         let full_rect = [0, 0, fw, fh];
-        if !(dirty.len() == 1 && dirty[0] == full_rect) {
-            let mut overlays: Vec<FaceRect> = spots
+        // The LFO drag, popup and open-drawer cords span multiple layers. They already
+        // repaint on animation, and must also be restored when another control changes.
+        if self.lfo_drag.is_some() || self.lfo_popup.is_some() || lfo_cords_visible {
+            dirty.clear();
+            dirty.push(full_rect);
+        } else if !(dirty.len() == 1 && dirty[0] == full_rect) {
+            let mut elements: Vec<FaceRect> = spots
                 .iter()
                 .filter(|sp| {
                     self.midi_armed == Some(sp.learn)
@@ -1589,29 +1796,46 @@ impl PanelRenderer {
                 })
                 .map(|sp| self.midi_decor_rect(sp))
                 .collect();
-            overlays.push(self.preset_bar_rect());
+            elements.extend(
+                self.manifest
+                    .knobs
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, k)| out_active || k.pos[1] < self.output_y as f32)
+                    .map(|(i, _)| self.knob_rect(i)),
+            );
+            elements.extend(
+                self.manifest
+                    .switches
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, sw)| out_active || sw.pos[1] < self.output_y as f32)
+                    .map(|(i, _)| self.switch_rect(i)),
+            );
+            elements.extend((0..self.manifest.leds.len()).map(|i| self.led_rect(i)));
+            elements.extend([self.trig_rect(), self.preset_bar_rect(), grip_rect]);
+            elements.extend(placed_bounds);
+            elements.extend(pending_bounds);
+            elements.extend(rings.iter().map(|ring| ring.bounds));
             if self.preset_menu_open {
-                overlays.push(self.preset_menu_rect());
+                elements.push(self.preset_menu_rect());
             }
-            for _ in 0..3 {
-                let mut grew = false;
-                for &o in &overlays {
-                    let contained = dirty
-                        .iter()
-                        .any(|d| d[0] <= o[0] && d[1] <= o[1] && d[2] >= o[2] && d[3] >= o[3]);
-                    if !contained && dirty.iter().any(|&d| rects_intersect(o, d)) {
-                        dirty.push(o);
-                        grew = true;
-                    }
+            match self.active_drawer {
+                ActiveDrawer::Panel => {}
+                ActiveDrawer::Output => {
+                    elements.extend((0..cur_out_buttons.len()).map(|i| self.output_button_rect(i)));
+                    elements
+                        .extend((0..cur_out_readouts.len()).map(|i| self.output_readout_rect(i)));
+                    elements.push(self.stereo_scope_rect());
                 }
-                if !grew {
-                    break;
-                }
+                ActiveDrawer::Lfo | ActiveDrawer::Arp => elements.push(drawer_rect),
             }
-            for d in &mut dirty {
-                d[3] = d[3].min(fh);
+            for r in dirty.iter_mut().chain(&mut elements) {
+                r[3] = r[3].min(fh);
             }
-            dirty.retain(|d| d[1] < d[3] && d[0] < d[2]);
+            dirty.retain(|r| r[0] < r[2] && r[1] < r[3]);
+            elements.retain(|r| r[0] < r[2] && r[1] < r[3]);
+            expand_damage(&mut dirty, elements);
         }
 
         // Record latest state
@@ -1620,10 +1844,13 @@ impl PanelRenderer {
         self.prev_switches.copy_from_slice(&cur_switches);
         self.prev_trig = trig_down;
         self.prev_leds = cur_leds;
-        if patchbay_changed {
-            self.prev_cables = self.cables.clone();
-            self.prev_pending = cur_pending;
+        if placed_changed {
+            self.prev_cables.clone_from(&self.cables);
         }
+        self.prev_pending = cur_pending;
+        self.prev_placed_bounds = placed_bounds;
+        self.prev_pending_bounds = pending_bounds;
+        self.prev_rings = rings;
         self.prev_bar_state = Some(cur_bar_state);
         self.prev_midi_armed = self.midi_armed;
         self.prev_midi_cc.clone_from(&self.midi_cc);
@@ -1631,8 +1858,11 @@ impl PanelRenderer {
         self.prev_out_buttons = cur_out_buttons.clone();
         self.prev_out_readouts = cur_out_readouts.clone();
         self.prev_scope_sig = scope_sig;
-        self.prev_lfo_sig = lfo_sig;
+        self.prev_lfo_view = Some(lfo_view);
         self.prev_arp_sig = arp_sig;
+        self.prev_arp_keys = aseq.keys;
+        self.prev_arp_hover = arp_hover;
+        self.prev_arp_point = self.arp_ui.point;
         self.prev_lfo_drag = cur_lfo_drag;
         self.prev_lfo_popup = self.lfo_popup;
         self.prev_lfo_popup_hover = self.lfo_popup_hover;
@@ -1829,16 +2059,16 @@ impl PanelRenderer {
             render_physical_led(&mut self.frame, l.pos[0], l.pos[1], color, level, sk);
         }
 
-        // 6. Patchbay cables & live point-to-point cable (only if patchbay is touched)
-        let patchbay_rect = [patchbay_x, 0, fw, fh];
-        if touches_dirty(patchbay_rect) && (!self.cables.is_empty() || self.pending_jack.is_some())
-        {
+        // 6. Placed patch cables and the live drag, in that order.
+        let paint_placed = placed_bounds.is_some_and(touches_dirty);
+        let paint_pending = pending_bounds.is_some_and(touches_dirty);
+        if paint_placed || paint_pending {
             let pl_anc = self.manifest.sprites["patch_plugs"].anchor;
             let colors = self.manifest.sprites["patch_plugs"]
                 .colors
                 .as_deref()
                 .unwrap_or(&[]);
-            for c in &self.cables {
+            for c in self.cables.iter().filter(|_| paint_placed) {
                 let pa = self.manifest.jacks[c.a].pos;
                 let pb = self.manifest.jacks[c.b].pos;
                 let plug = &self.plugs[c.color_idx % self.plugs.len()];
@@ -1865,18 +2095,18 @@ impl PanelRenderer {
                 draw_cable(&mut self.frame, pa, pb, col, 1.0, sk);
             }
 
-            if let Some((from, cursor_pt)) = self.pending_jack {
+            if let Some(PendingPatch {
+                from,
+                snapped_to,
+                end,
+                color_idx,
+            }) = cur_pending.filter(|_| paint_pending)
+            {
                 let pa = self.manifest.jacks[from].pos;
-                let color_idx = self.next_color_idx % self.plugs.len();
                 let col = colors
                     .get(color_idx % colors.len().max(1))
                     .map(|s| parse_hex_color(s))
                     .unwrap_or_else(|| Color::from_rgba8(217, 56, 46, 255));
-
-                let snapped_to = match self.hit_test(cursor_pt[0], cursor_pt[1]) {
-                    Some(HitTarget::Jack(to)) if self.can_connect(from, to) => Some(to),
-                    _ => None,
-                };
 
                 for (i, j) in self.manifest.jacks.iter().enumerate() {
                     if self.can_connect(from, i) {
@@ -1894,7 +2124,7 @@ impl PanelRenderer {
                     None,
                 );
 
-                let end_pt = if let Some(to) = snapped_to {
+                if let Some(to) = snapped_to {
                     let pb = self.manifest.jacks[to].pos;
                     self.frame.draw_pixmap(
                         (pb[0] - pl_anc[0]).round() as i32,
@@ -1904,15 +2134,12 @@ impl PanelRenderer {
                         Transform::identity(),
                         None,
                     );
-                    pb
-                } else {
-                    cursor_pt
-                };
+                }
 
                 draw_cable(
                     &mut self.frame,
                     pa,
-                    end_pt,
+                    end,
                     col,
                     if snapped_to.is_some() { 0.96 } else { 0.86 },
                     sk,
@@ -1949,7 +2176,7 @@ impl PanelRenderer {
                 }
             }
             ActiveDrawer::Lfo => {
-                if touches_dirty([0, self.output_y, fw, fh]) {
+                if touches_dirty(drawer_rect) {
                     let view = LfoPanelView {
                         settings: drawer_in.lfo_settings,
                         readings: drawer_in.lfo_readings,
@@ -1960,7 +2187,7 @@ impl PanelRenderer {
                 }
             }
             ActiveDrawer::Arp => {
-                if touches_dirty([0, self.output_y, fw, fh]) {
+                if touches_dirty(drawer_rect) {
                     let model = ArpModel {
                         params: drawer_in.arp_params,
                         records: drawer_in.arp_records,
@@ -1972,37 +2199,29 @@ impl PanelRenderer {
         }
 
         // 7b. CA-72 colored LFO modulation rings on visible knobs & MS-20 patchbay input jacks
-        if drawer_in.lfo_routing.any() {
-            let show_out = self.active_drawer == ActiveDrawer::Output;
-            let mut visible_anchors = Vec::new();
-            for a in &mut self.knob_anchors {
-                if a.target.is_output_panel() && !show_out {
-                    continue;
-                }
-                if a.target.is_patch_jack() {
-                    a.travel = 0.5;
-                } else {
-                    a.travel = get_norm(a.target.id()).clamp(0.0, 1.0);
-                }
-                visible_anchors.push(*a);
-            }
-            draw_knob_mod_rings(
+        let damaged_anchors: Vec<KnobAnchor> = self
+            .prev_rings
+            .iter()
+            .filter(|ring| touches_dirty(ring.bounds))
+            .map(|ring| ring.anchor)
+            .collect();
+        draw_knob_mod_rings(
+            &mut self.frame,
+            drawer_in.lfo_routing,
+            drawer_in.lfo_readings,
+            &damaged_anchors,
+        );
+        // 7c. On the LFO drawer there are full cords. Elsewhere the plug caps fit
+        // inside their jack ring bounds and can use the same damaged anchors.
+        if drawer_in.lfo_routing.has_patch_jacks() {
+            draw_lfo_jack_cables(
                 &mut self.frame,
+                &self.lfo,
                 drawer_in.lfo_routing,
                 drawer_in.lfo_readings,
-                &visible_anchors,
+                &damaged_anchors,
+                self.active_drawer == ActiveDrawer::Lfo,
             );
-            // 7c. LFO-to-patchbay cords (full cords when LFO tab open, colored plug caps always)
-            if drawer_in.lfo_routing.has_patch_jacks() {
-                draw_lfo_jack_cables(
-                    &mut self.frame,
-                    &self.lfo,
-                    drawer_in.lfo_routing,
-                    drawer_in.lfo_readings,
-                    &visible_anchors,
-                    self.active_drawer == ActiveDrawer::Lfo,
-                );
-            }
         }
 
         // 7d. MIDI Learn: glowing ring on the armed control, `CC##` pill on bound controls
@@ -2105,8 +2324,7 @@ impl PanelRenderer {
         }
 
         // 9. Bottom-right machined resize grip (pinned to currently active panel height)
-        let g_pad = (48.0 * sk).ceil() as u32;
-        if touches_dirty([fw.saturating_sub(g_pad), fh.saturating_sub(g_pad), fw, fh]) {
+        if touches_dirty(grip_rect) {
             draw_resize_grip(&mut self.frame, fh as f32, sk);
         }
 
@@ -2251,10 +2469,7 @@ fn draw_midi_learn_ring(pixmap: &mut Pixmap, sp: &MidiSpot, sk: f32) {
     let glow = Color::from_rgba8(60, 214, 255, 70);
     let core = Color::from_rgba8(110, 232, 255, 245);
     if sp.round {
-        for (r, w, col) in [
-            (sp.hw + 1.5 * sk, 6.0 * sk, glow),
-            (sp.hw, 2.2 * sk, core),
-        ] {
+        for (r, w, col) in [(sp.hw + 1.5 * sk, 6.0 * sk, glow), (sp.hw, 2.2 * sk, core)] {
             if let Some(c) = PathBuilder::from_circle(sp.cx, sp.cy, r) {
                 let mut paint = Paint::default();
                 paint.anti_alias = true;
@@ -2290,7 +2505,15 @@ fn draw_midi_learn_ring(pixmap: &mut Pixmap, sp: &MidiSpot, sk: f32) {
 /// Tiny dark pill showing the CC a control is bound to.
 fn draw_midi_cc_badge(pixmap: &mut Pixmap, b: [f32; 4], cc: u8, armed: bool, sk: f32) {
     let (w, h) = (b[2] - b[0], b[3] - b[1]);
-    fill_rrect(pixmap, b[0], b[1], w, h, h * 0.5, Color::from_rgba8(10, 12, 16, 232));
+    fill_rrect(
+        pixmap,
+        b[0],
+        b[1],
+        w,
+        h,
+        h * 0.5,
+        Color::from_rgba8(10, 12, 16, 232),
+    );
     stroke_rrect(
         pixmap,
         b[0],
@@ -2368,9 +2591,13 @@ fn draw_jack_ring(pixmap: &mut Pixmap, pos: [f32; 2], hovered: bool, col: Color,
     }
 }
 
-fn draw_cable(pixmap: &mut Pixmap, a: [f32; 2], b: [f32; 2], col: Color, alpha: f32, s: f32) {
+fn cable_sag(a: [f32; 2], b: [f32; 2], s: f32) -> f32 {
     let dist = (b[0] - a[0]).hypot(b[1] - a[1]);
-    let sag = (38.0 * s + dist * 0.32).min(205.0 * s);
+    (38.0 * s + dist * 0.32).min(205.0 * s)
+}
+
+fn draw_cable(pixmap: &mut Pixmap, a: [f32; 2], b: [f32; 2], col: Color, alpha: f32, s: f32) {
+    let sag = cable_sag(a, b, s);
     let mx = (a[0] + b[0]) * 0.5;
     let my = (a[1] + b[1]) * 0.5 + sag;
 
@@ -2437,7 +2664,6 @@ fn draw_cable(pixmap: &mut Pixmap, a: [f32; 2], b: [f32; 2], col: Color, alpha: 
     }
 }
 
-
 fn rounded_rect_path(x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<tiny_skia::Path> {
     let r = r.min(w * 0.5).min(h * 0.5);
     let mut pb = PathBuilder::new();
@@ -2459,16 +2685,34 @@ pub(crate) fn fill_rrect(pixmap: &mut Pixmap, x: f32, y: f32, w: f32, h: f32, r:
         let mut paint = Paint::default();
         paint.anti_alias = true;
         paint.set_color(col);
-        pixmap.fill_path(&path, &paint, tiny_skia::FillRule::Winding, Transform::identity(), None);
+        pixmap.fill_path(
+            &path,
+            &paint,
+            tiny_skia::FillRule::Winding,
+            Transform::identity(),
+            None,
+        );
     }
 }
 
-pub(crate) fn stroke_rrect(pixmap: &mut Pixmap, x: f32, y: f32, w: f32, h: f32, r: f32, width: f32, col: Color) {
+pub(crate) fn stroke_rrect(
+    pixmap: &mut Pixmap,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    r: f32,
+    width: f32,
+    col: Color,
+) {
     if let Some(path) = rounded_rect_path(x, y, w, h, r) {
         let mut paint = Paint::default();
         paint.anti_alias = true;
         paint.set_color(col);
-        let stroke = Stroke { width, ..Stroke::default() };
+        let stroke = Stroke {
+            width,
+            ..Stroke::default()
+        };
         pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
     }
 }
@@ -2476,79 +2720,249 @@ pub(crate) fn stroke_rrect(pixmap: &mut Pixmap, x: f32, y: f32, w: f32, h: f32, 
 /// Crisp 5x7 uppercase dot-matrix / vector glyph bitmap for zero-dependency hardware OLED text.
 fn glyph_5x7(ch: char) -> [u8; 7] {
     match ch.to_ascii_uppercase() {
-        'A' => [0b01110, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001],
-        'B' => [0b11110, 0b10001, 0b10001, 0b11110, 0b10001, 0b10001, 0b11110],
-        'C' => [0b01110, 0b10001, 0b10000, 0b10000, 0b10000, 0b10001, 0b01110],
-        'D' => [0b11100, 0b10010, 0b10001, 0b10001, 0b10001, 0b10010, 0b11100],
-        'E' => [0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b11111],
-        'F' => [0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b10000],
-        'G' => [0b01110, 0b10001, 0b10000, 0b10111, 0b10001, 0b10001, 0b01110],
-        'H' => [0b10001, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001],
-        'I' => [0b01110, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110],
-        'J' => [0b00111, 0b00010, 0b00010, 0b00010, 0b00010, 0b10010, 0b01100],
-        'K' => [0b10001, 0b10010, 0b10100, 0b11000, 0b10100, 0b10010, 0b10001],
-        'L' => [0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b11111],
-        'M' => [0b10001, 0b11011, 0b10101, 0b10101, 0b10001, 0b10001, 0b10001],
-        'N' => [0b10001, 0b11001, 0b10101, 0b10011, 0b10001, 0b10001, 0b10001],
-        'O' => [0b01110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110],
-        'P' => [0b11110, 0b10001, 0b10001, 0b11110, 0b10000, 0b10000, 0b10000],
-        'Q' => [0b01110, 0b10001, 0b10001, 0b10001, 0b10101, 0b10010, 0b01101],
-        'R' => [0b11110, 0b10001, 0b10001, 0b11110, 0b10100, 0b10010, 0b10001],
-        'S' => [0b01111, 0b10000, 0b10000, 0b01110, 0b00001, 0b00001, 0b11110],
-        'T' => [0b11111, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100],
-        'U' => [0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110],
-        'V' => [0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01010, 0b00100],
-        'W' => [0b10001, 0b10001, 0b10001, 0b10101, 0b10101, 0b11011, 0b10001],
-        'X' => [0b10001, 0b10001, 0b01010, 0b00100, 0b01010, 0b10001, 0b10001],
-        'Y' => [0b10001, 0b10001, 0b01010, 0b00100, 0b00100, 0b00100, 0b00100],
-        'Z' => [0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b10000, 0b11111],
-        '0' => [0b01110, 0b10011, 0b10101, 0b10101, 0b11001, 0b10001, 0b01110],
-        '1' => [0b00100, 0b01100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110],
-        '2' => [0b01110, 0b10001, 0b00001, 0b00110, 0b01000, 0b10000, 0b11111],
-        '3' => [0b11110, 0b00001, 0b00001, 0b01110, 0b00001, 0b00001, 0b11110],
-        '4' => [0b00010, 0b00110, 0b01010, 0b10010, 0b11111, 0b00010, 0b00010],
-        '5' => [0b11111, 0b10000, 0b11110, 0b00001, 0b00001, 0b10001, 0b01110],
-        '6' => [0b01110, 0b10000, 0b11110, 0b10001, 0b10001, 0b10001, 0b01110],
-        '7' => [0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b01000, 0b01000],
-        '8' => [0b01110, 0b10001, 0b10001, 0b01110, 0b10001, 0b10001, 0b01110],
-        '9' => [0b01110, 0b10001, 0b10001, 0b01111, 0b00001, 0b00001, 0b01110],
-        '-' => [0b00000, 0b00000, 0b00000, 0b11111, 0b00000, 0b00000, 0b00000],
-        '&' => [0b01100, 0b10010, 0b10100, 0b01000, 0b10101, 0b10010, 0b01101],
-        '(' => [0b00010, 0b00100, 0b01000, 0b01000, 0b01000, 0b00100, 0b00010],
-        ')' => [0b01000, 0b00100, 0b00010, 0b00010, 0b00010, 0b00100, 0b01000],
-        '*' => [0b00000, 0b10101, 0b01110, 0b11111, 0b01110, 0b10101, 0b00000],
-        '+' => [0b00000, 0b00100, 0b00100, 0b11111, 0b00100, 0b00100, 0b00000],
-        '%' => [0b11001, 0b11010, 0b00010, 0b00100, 0b01000, 0b01011, 0b10011],
-        '[' => [0b01110, 0b01000, 0b01000, 0b01000, 0b01000, 0b01000, 0b01110],
-        ']' => [0b01110, 0b00010, 0b00010, 0b00010, 0b00010, 0b00010, 0b01110],
-        '>' => [0b10000, 0b01000, 0b00100, 0b00010, 0b00100, 0b01000, 0b10000],
-        '<' => [0b00010, 0b00100, 0b01000, 0b10000, 0b01000, 0b00100, 0b00010],
-        '/' => [0b00001, 0b00010, 0b00010, 0b00100, 0b01000, 0b01000, 0b10000],
-        ':' => [0b00000, 0b00100, 0b00100, 0b00000, 0b00100, 0b00100, 0b00000],
-        '.' => [0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b01100, 0b01100],
-        '_' => [0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b11111],
-        ',' => [0b00000, 0b00000, 0b00000, 0b00000, 0b01100, 0b00100, 0b01000],
-        '\'' => [0b01100, 0b00100, 0b01000, 0b00000, 0b00000, 0b00000, 0b00000],
-        '"' => [0b01010, 0b01010, 0b01010, 0b00000, 0b00000, 0b00000, 0b00000],
-        '!' => [0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00000, 0b00100],
-        '?' => [0b01110, 0b10001, 0b00001, 0b00010, 0b00100, 0b00000, 0b00100],
-        '#' => [0b01010, 0b01010, 0b11111, 0b01010, 0b11111, 0b01010, 0b01010],
-        '=' => [0b00000, 0b00000, 0b11111, 0b00000, 0b11111, 0b00000, 0b00000],
-        '|' => [0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100],
-        ';' => [0b00000, 0b01100, 0b01100, 0b00000, 0b01100, 0b00100, 0b01000],
-        '@' => [0b01110, 0b10001, 0b10111, 0b10101, 0b10111, 0b10000, 0b01110],
-        '$' => [0b00100, 0b01111, 0b10100, 0b01110, 0b00101, 0b11110, 0b00100],
-        '^' => [0b00100, 0b01010, 0b10001, 0b00000, 0b00000, 0b00000, 0b00000],
-        '~' => [0b00000, 0b00000, 0b01000, 0b10101, 0b00010, 0b00000, 0b00000],
-        '`' => [0b01000, 0b00100, 0b00010, 0b00000, 0b00000, 0b00000, 0b00000],
-        '{' => [0b00010, 0b00100, 0b00100, 0b01000, 0b00100, 0b00100, 0b00010],
-        '}' => [0b01000, 0b00100, 0b00100, 0b00010, 0b00100, 0b00100, 0b01000],
-        '\\' => [0b10000, 0b01000, 0b01000, 0b00100, 0b00010, 0b00010, 0b00001],
+        'A' => [
+            0b01110, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001,
+        ],
+        'B' => [
+            0b11110, 0b10001, 0b10001, 0b11110, 0b10001, 0b10001, 0b11110,
+        ],
+        'C' => [
+            0b01110, 0b10001, 0b10000, 0b10000, 0b10000, 0b10001, 0b01110,
+        ],
+        'D' => [
+            0b11100, 0b10010, 0b10001, 0b10001, 0b10001, 0b10010, 0b11100,
+        ],
+        'E' => [
+            0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b11111,
+        ],
+        'F' => [
+            0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b10000,
+        ],
+        'G' => [
+            0b01110, 0b10001, 0b10000, 0b10111, 0b10001, 0b10001, 0b01110,
+        ],
+        'H' => [
+            0b10001, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001,
+        ],
+        'I' => [
+            0b01110, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110,
+        ],
+        'J' => [
+            0b00111, 0b00010, 0b00010, 0b00010, 0b00010, 0b10010, 0b01100,
+        ],
+        'K' => [
+            0b10001, 0b10010, 0b10100, 0b11000, 0b10100, 0b10010, 0b10001,
+        ],
+        'L' => [
+            0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b11111,
+        ],
+        'M' => [
+            0b10001, 0b11011, 0b10101, 0b10101, 0b10001, 0b10001, 0b10001,
+        ],
+        'N' => [
+            0b10001, 0b11001, 0b10101, 0b10011, 0b10001, 0b10001, 0b10001,
+        ],
+        'O' => [
+            0b01110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110,
+        ],
+        'P' => [
+            0b11110, 0b10001, 0b10001, 0b11110, 0b10000, 0b10000, 0b10000,
+        ],
+        'Q' => [
+            0b01110, 0b10001, 0b10001, 0b10001, 0b10101, 0b10010, 0b01101,
+        ],
+        'R' => [
+            0b11110, 0b10001, 0b10001, 0b11110, 0b10100, 0b10010, 0b10001,
+        ],
+        'S' => [
+            0b01111, 0b10000, 0b10000, 0b01110, 0b00001, 0b00001, 0b11110,
+        ],
+        'T' => [
+            0b11111, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100,
+        ],
+        'U' => [
+            0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110,
+        ],
+        'V' => [
+            0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01010, 0b00100,
+        ],
+        'W' => [
+            0b10001, 0b10001, 0b10001, 0b10101, 0b10101, 0b11011, 0b10001,
+        ],
+        'X' => [
+            0b10001, 0b10001, 0b01010, 0b00100, 0b01010, 0b10001, 0b10001,
+        ],
+        'Y' => [
+            0b10001, 0b10001, 0b01010, 0b00100, 0b00100, 0b00100, 0b00100,
+        ],
+        'Z' => [
+            0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b10000, 0b11111,
+        ],
+        '0' => [
+            0b01110, 0b10011, 0b10101, 0b10101, 0b11001, 0b10001, 0b01110,
+        ],
+        '1' => [
+            0b00100, 0b01100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110,
+        ],
+        '2' => [
+            0b01110, 0b10001, 0b00001, 0b00110, 0b01000, 0b10000, 0b11111,
+        ],
+        '3' => [
+            0b11110, 0b00001, 0b00001, 0b01110, 0b00001, 0b00001, 0b11110,
+        ],
+        '4' => [
+            0b00010, 0b00110, 0b01010, 0b10010, 0b11111, 0b00010, 0b00010,
+        ],
+        '5' => [
+            0b11111, 0b10000, 0b11110, 0b00001, 0b00001, 0b10001, 0b01110,
+        ],
+        '6' => [
+            0b01110, 0b10000, 0b11110, 0b10001, 0b10001, 0b10001, 0b01110,
+        ],
+        '7' => [
+            0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b01000, 0b01000,
+        ],
+        '8' => [
+            0b01110, 0b10001, 0b10001, 0b01110, 0b10001, 0b10001, 0b01110,
+        ],
+        '9' => [
+            0b01110, 0b10001, 0b10001, 0b01111, 0b00001, 0b00001, 0b01110,
+        ],
+        '-' => [
+            0b00000, 0b00000, 0b00000, 0b11111, 0b00000, 0b00000, 0b00000,
+        ],
+        '&' => [
+            0b01100, 0b10010, 0b10100, 0b01000, 0b10101, 0b10010, 0b01101,
+        ],
+        '(' => [
+            0b00010, 0b00100, 0b01000, 0b01000, 0b01000, 0b00100, 0b00010,
+        ],
+        ')' => [
+            0b01000, 0b00100, 0b00010, 0b00010, 0b00010, 0b00100, 0b01000,
+        ],
+        '*' => [
+            0b00000, 0b10101, 0b01110, 0b11111, 0b01110, 0b10101, 0b00000,
+        ],
+        '+' => [
+            0b00000, 0b00100, 0b00100, 0b11111, 0b00100, 0b00100, 0b00000,
+        ],
+        '%' => [
+            0b11001, 0b11010, 0b00010, 0b00100, 0b01000, 0b01011, 0b10011,
+        ],
+        '[' => [
+            0b01110, 0b01000, 0b01000, 0b01000, 0b01000, 0b01000, 0b01110,
+        ],
+        ']' => [
+            0b01110, 0b00010, 0b00010, 0b00010, 0b00010, 0b00010, 0b01110,
+        ],
+        '>' => [
+            0b10000, 0b01000, 0b00100, 0b00010, 0b00100, 0b01000, 0b10000,
+        ],
+        '<' => [
+            0b00010, 0b00100, 0b01000, 0b10000, 0b01000, 0b00100, 0b00010,
+        ],
+        '/' => [
+            0b00001, 0b00010, 0b00010, 0b00100, 0b01000, 0b01000, 0b10000,
+        ],
+        ':' => [
+            0b00000, 0b00100, 0b00100, 0b00000, 0b00100, 0b00100, 0b00000,
+        ],
+        '.' => [
+            0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b01100, 0b01100,
+        ],
+        '_' => [
+            0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b11111,
+        ],
+        ',' => [
+            0b00000, 0b00000, 0b00000, 0b00000, 0b01100, 0b00100, 0b01000,
+        ],
+        '\'' => [
+            0b01100, 0b00100, 0b01000, 0b00000, 0b00000, 0b00000, 0b00000,
+        ],
+        '"' => [
+            0b01010, 0b01010, 0b01010, 0b00000, 0b00000, 0b00000, 0b00000,
+        ],
+        '!' => [
+            0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00000, 0b00100,
+        ],
+        '?' => [
+            0b01110, 0b10001, 0b00001, 0b00010, 0b00100, 0b00000, 0b00100,
+        ],
+        '#' => [
+            0b01010, 0b01010, 0b11111, 0b01010, 0b11111, 0b01010, 0b01010,
+        ],
+        '=' => [
+            0b00000, 0b00000, 0b11111, 0b00000, 0b11111, 0b00000, 0b00000,
+        ],
+        '|' => [
+            0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100,
+        ],
+        ';' => [
+            0b00000, 0b01100, 0b01100, 0b00000, 0b01100, 0b00100, 0b01000,
+        ],
+        '@' => [
+            0b01110, 0b10001, 0b10111, 0b10101, 0b10111, 0b10000, 0b01110,
+        ],
+        '$' => [
+            0b00100, 0b01111, 0b10100, 0b01110, 0b00101, 0b11110, 0b00100,
+        ],
+        '^' => [
+            0b00100, 0b01010, 0b10001, 0b00000, 0b00000, 0b00000, 0b00000,
+        ],
+        '~' => [
+            0b00000, 0b00000, 0b01000, 0b10101, 0b00010, 0b00000, 0b00000,
+        ],
+        '`' => [
+            0b01000, 0b00100, 0b00010, 0b00000, 0b00000, 0b00000, 0b00000,
+        ],
+        '{' => [
+            0b00010, 0b00100, 0b00100, 0b01000, 0b00100, 0b00100, 0b00010,
+        ],
+        '}' => [
+            0b01000, 0b00100, 0b00100, 0b00010, 0b00100, 0b00100, 0b01000,
+        ],
+        '\\' => [
+            0b10000, 0b01000, 0b01000, 0b00100, 0b00010, 0b00010, 0b00001,
+        ],
         _ => [0; 7],
     }
 }
 
-pub(crate) fn draw_text_5x7(pixmap: &mut Pixmap, text: &str, x0: f32, y0: f32, cell: f32, max_w: f32, col: Color) {
+fn fill_glyph_dot(pixmap: &mut Pixmap, rect: tiny_skia::Rect, paint: &Paint) {
+    // tiny-skia 0.11.4 rounds the clipped edges to 1/256 px. Its AA rectangle
+    // fill asserts when a multirow rectangle has a full row but no full column,
+    // and its edges fall in adjacent pixel columns.
+    let subpixel = |edge: f32| (edge * 256.0).round() / 256.0;
+    let left = subpixel(rect.left().max(0.0));
+    let right = subpixel(rect.right().min(pixmap.width() as f32));
+    let boundary = left.ceil();
+    if left < boundary && boundary < right && right < boundary + 1.0 {
+        let top = subpixel(rect.top().max(0.0));
+        let bottom = subpixel(rect.bottom().min(pixmap.height() as f32));
+        if bottom > top.floor() + 1.0 && top.ceil() < bottom.floor() {
+            let path = PathBuilder::from_rect(rect);
+            pixmap.fill_path(
+                &path,
+                paint,
+                tiny_skia::FillRule::Winding,
+                Transform::identity(),
+                None,
+            );
+            return;
+        }
+    }
+    pixmap.fill_rect(rect, paint, Transform::identity(), None);
+}
+
+pub(crate) fn draw_text_5x7(
+    pixmap: &mut Pixmap,
+    text: &str,
+    x0: f32,
+    y0: f32,
+    cell: f32,
+    max_w: f32,
+    col: Color,
+) {
     let mut paint = Paint::default();
     paint.anti_alias = true;
     paint.set_color(col);
@@ -2572,7 +2986,7 @@ pub(crate) fn draw_text_5x7(pixmap: &mut Pixmap, text: &str, x0: f32, y0: f32, c
                         dot,
                         dot,
                     ) {
-                        pixmap.fill_rect(rect, &paint, Transform::identity(), None);
+                        fill_glyph_dot(pixmap, rect, &paint);
                     }
                 }
             }
@@ -2600,7 +3014,15 @@ pub(crate) fn draw_text_5x7_centered(
     draw_text_5x7(pixmap, text, x0, y0, cell, total_w + cell, col);
 }
 
-pub(crate) fn draw_chevron(pixmap: &mut Pixmap, cx: f32, cy: f32, sz: f32, dir: i8, col: Color, width: f32) {
+pub(crate) fn draw_chevron(
+    pixmap: &mut Pixmap,
+    cx: f32,
+    cy: f32,
+    sz: f32,
+    dir: i8,
+    col: Color,
+    width: f32,
+) {
     let mut pb = PathBuilder::new();
     match dir {
         -1 => {
@@ -2646,7 +3068,15 @@ fn draw_preset_bar(
     let btn_w = 34.0 * sk;
 
     // Outer recessed bezel shadow + dark anodized glass face
-    fill_rrect(pixmap, x, y + 1.5 * sk, w, h, r, Color::from_rgba8(0, 0, 0, 175));
+    fill_rrect(
+        pixmap,
+        x,
+        y + 1.5 * sk,
+        w,
+        h,
+        r,
+        Color::from_rgba8(0, 0, 0, 175),
+    );
     fill_rrect(pixmap, x, y, w, h, r, Color::from_rgba8(12, 13, 15, 242));
     // Subtle inner metallic rim
     stroke_rrect(
@@ -2666,11 +3096,35 @@ fn draw_preset_bar(
 
     // Hover highlights for prev / center / next segments
     if hover == Some(HitTarget::PresetPrev) {
-        fill_rrect(pixmap, x + 1.5 * sk, y + 1.5 * sk, btn_w - 2.0 * sk, h - 3.0 * sk, r * 0.7, Color::from_rgba8(50, 54, 62, 180));
+        fill_rrect(
+            pixmap,
+            x + 1.5 * sk,
+            y + 1.5 * sk,
+            btn_w - 2.0 * sk,
+            h - 3.0 * sk,
+            r * 0.7,
+            Color::from_rgba8(50, 54, 62, 180),
+        );
     } else if hover == Some(HitTarget::PresetNext) {
-        fill_rrect(pixmap, x + w - btn_w + 0.5 * sk, y + 1.5 * sk, btn_w - 2.0 * sk, h - 3.0 * sk, r * 0.7, Color::from_rgba8(50, 54, 62, 180));
+        fill_rrect(
+            pixmap,
+            x + w - btn_w + 0.5 * sk,
+            y + 1.5 * sk,
+            btn_w - 2.0 * sk,
+            h - 3.0 * sk,
+            r * 0.7,
+            Color::from_rgba8(50, 54, 62, 180),
+        );
     } else if hover == Some(HitTarget::PresetToggle) || menu_open {
-        fill_rrect(pixmap, x + btn_w, y + 1.5 * sk, w - 2.0 * btn_w, h - 3.0 * sk, 1.5 * sk, Color::from_rgba8(32, 34, 38, 165));
+        fill_rrect(
+            pixmap,
+            x + btn_w,
+            y + 1.5 * sk,
+            w - 2.0 * btn_w,
+            h - 3.0 * sk,
+            1.5 * sk,
+            Color::from_rgba8(32, 34, 38, 165),
+        );
     }
 
     // Hairline vertical dividers inside the recessed bezel
@@ -2692,7 +3146,11 @@ fn draw_preset_bar(
         cy,
         7.0 * sk,
         -1,
-        if hover == Some(HitTarget::PresetPrev) { arrow_hi } else { arrow_col },
+        if hover == Some(HitTarget::PresetPrev) {
+            arrow_hi
+        } else {
+            arrow_col
+        },
         2.0 * sk,
     );
     draw_chevron(
@@ -2701,7 +3159,11 @@ fn draw_preset_bar(
         cy,
         7.0 * sk,
         1,
-        if hover == Some(HitTarget::PresetNext) { arrow_hi } else { arrow_col },
+        if hover == Some(HitTarget::PresetNext) {
+            arrow_hi
+        } else {
+            arrow_col
+        },
         2.0 * sk,
     );
 
@@ -2735,7 +3197,11 @@ fn draw_preset_bar(
         cy,
         5.0 * sk,
         0,
-        if menu_open { arrow_hi } else { Color::from_rgba8(175, 168, 152, 200) },
+        if menu_open {
+            arrow_hi
+        } else {
+            Color::from_rgba8(175, 168, 152, 200)
+        },
         1.7 * sk,
     );
 }
@@ -2754,7 +3220,15 @@ fn draw_preset_menu(
     let row_h = 33.0 * sk;
 
     // Drop shadow + dark machined popup housing
-    fill_rrect(pixmap, x + 4.0 * sk, y + 6.0 * sk, w, h, r, Color::from_rgba8(0, 0, 0, 175));
+    fill_rrect(
+        pixmap,
+        x + 4.0 * sk,
+        y + 6.0 * sk,
+        w,
+        h,
+        r,
+        Color::from_rgba8(0, 0, 0, 175),
+    );
     fill_rrect(pixmap, x, y, w, h, r, Color::from_rgba8(16, 17, 20, 248));
     stroke_rrect(
         pixmap,
@@ -2803,7 +3277,13 @@ fn draw_preset_menu(
                 let mut paint = Paint::default();
                 paint.anti_alias = true;
                 paint.set_color(Color::from_rgba8(245, 192, 88, 255));
-                pixmap.fill_path(&path, &paint, tiny_skia::FillRule::Winding, Transform::identity(), None);
+                pixmap.fill_path(
+                    &path,
+                    &paint,
+                    tiny_skia::FillRule::Winding,
+                    Transform::identity(),
+                    None,
+                );
             }
         }
 
@@ -2866,9 +3346,31 @@ fn draw_preset_menu(
 }
 
 #[cfg(test)]
+#[path = "panel_layout_tests.rs"]
+mod layout_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::params::Ms20Params;
+
+    #[test]
+    fn fractional_glyph_dot_covers_both_pixel_columns() {
+        let mut pixmap = Pixmap::new(748, 152).unwrap();
+        // The F in the first LFO's FREE button has a dot spanning columns
+        // 738 and 739 with neither column fully covered, even on row 142.
+        draw_text_5x7(
+            &mut pixmap,
+            "F",
+            738.03076,
+            140.07692,
+            44.0 / 26.0,
+            10.0,
+            Color::WHITE,
+        );
+        assert!(pixmap.pixel(738, 142).unwrap().alpha() > 0);
+        assert!(pixmap.pixel(739, 142).unwrap().alpha() > 0);
+    }
 
     #[test]
     fn render_3d_panel_smoke() {
@@ -2973,6 +3475,289 @@ mod tests {
         )
     }
 
+    // Check both the backing frame and the damage handed to the window blitter.
+    fn check_partial_repaint(
+        r: &mut PanelRenderer,
+        before: &[u8],
+        dirty: &[FaceRect],
+        get_norm: impl Fn(&str) -> f32,
+        leds: LedLevels,
+        fx: &DrawerFixture,
+    ) {
+        let w = r.frame.width();
+        let full = [0, 0, w, r.active_h()];
+        let partial = region(r, full);
+        r.render(get_norm, false, leds, &fx.input());
+        for (i, ((old, actual), expected)) in before
+            .chunks_exact(4)
+            .zip(partial.chunks_exact(4))
+            .zip(r.frame.data().chunks_exact(4))
+            .enumerate()
+        {
+            if actual == expected && old == expected {
+                continue;
+            }
+            let x = i as u32 % w;
+            let y = i as u32 / w;
+            assert_eq!(
+                actual, expected,
+                "incremental repaint differs at ({x}, {y})"
+            );
+            if old != expected {
+                assert!(
+                    dirty
+                        .iter()
+                        .any(|&d| rects_intersect(d, [x, y, x + 1, y + 1])),
+                    "changed pixel omitted from damage at ({x}, {y})"
+                );
+            }
+        }
+        assert!(before != partial, "the fixture produced no visible change");
+    }
+
+    #[test]
+    fn patch_cord_drag_moves_and_cancels_across_panel_and_drawer() {
+        let params = Ms20Params::default();
+        let fx = DrawerFixture::new(&params);
+        let mut r = PanelRenderer::new();
+        r.active_drawer = ActiveDrawer::Output;
+        render(&mut r, &params, &fx);
+        let jack = r
+            .manifest
+            .jacks
+            .iter()
+            .position(|j| j.id == "sig_out")
+            .unwrap();
+        let snap = r
+            .manifest
+            .jacks
+            .iter()
+            .position(|j| j.id == "init_gain")
+            .unwrap();
+        let full = [0, 0, r.frame.width(), r.active_h()];
+        let original = region(&r, full);
+        let out_leds = LedLevels {
+            on: 0.15,
+            ..LedLevels::default()
+        };
+        let get = |id: &str| params.normalized_by_id(id);
+
+        for pending in [
+            Some((jack, [300.0, 450.0])),
+            Some((jack, [185.0, r.output_y as f32 + 90.0])),
+            Some((jack, r.manifest.jacks[snap].pos)),
+            None,
+        ] {
+            let before = region(&r, full);
+            r.pending_jack = pending;
+            let dirty = render(&mut r, &params, &fx);
+            assert!(!dirty.contains(&full));
+            check_partial_repaint(&mut r, &before, &dirty, get, LedLevels::default(), &fx);
+        }
+        assert!(
+            region(&r, full) == original,
+            "cancel should restore the original frame"
+        );
+
+        assert!(r.toggle_or_connect_jack(jack, snap));
+        render(&mut r, &params, &fx);
+        let before = region(&r, full);
+        let dirty = r.render_dirty(get, false, out_leds, &fx.input());
+        check_partial_repaint(&mut r, &before, &dirty, get, out_leds, &fx);
+        let before = region(&r, full);
+        assert!(r.unplug_jack(snap));
+        let dirty = r.render_dirty(get, false, out_leds, &fx.input());
+        check_partial_repaint(&mut r, &before, &dirty, get, out_leds, &fx);
+    }
+
+    #[test]
+    fn lfo_ring_travel_and_glow_repaint_without_stacking_other_rings() {
+        use crate::lfo::LfoAssign;
+
+        let params = Ms20Params::default();
+        let mut fx = DrawerFixture::new(&params);
+        let mut r = PanelRenderer::new();
+        r.active_drawer = ActiveDrawer::Panel;
+        fx.lfo_routing.to[0][0] = Some(LfoAssign {
+            target: LfoModTarget::LpCut,
+            depth: 0.7,
+        });
+        let distant_target = LfoModTarget::Volume;
+        let distant_anchor = r.anchor_for_target(distant_target).unwrap();
+        let pad = distant_anchor.r + 15.0;
+        let [x, y] = [distant_anchor.cx, distant_anchor.cy];
+        let distant = to_face_rect([x - pad, y - pad, x + pad, y + pad]);
+        fx.lfo_routing.to[1][0] = Some(LfoAssign {
+            target: distant_target,
+            depth: 0.2,
+        });
+        let params = &params;
+        let get = |travel| {
+            move |id: &str| {
+                if id == LfoModTarget::LpCut.id() {
+                    travel
+                } else {
+                    params.normalized_by_id(id)
+                }
+            }
+        };
+        let leds = LedLevels::default();
+        let old_get = get(0.15);
+        r.render(old_get, false, leds, &fx.input());
+        let full = [0, 0, r.frame.width(), r.active_h()];
+        let original_ring = region(&r, distant);
+
+        let moved = get(0.55);
+        let before = region(&r, full);
+        let dirty = r.render_dirty(moved, false, leds, &fx.input());
+        assert!(!dirty.iter().any(|&d| rects_intersect(d, distant)));
+        assert!(
+            region(&r, distant) == original_ring,
+            "the distant ring should stay untouched"
+        );
+        check_partial_repaint(&mut r, &before, &dirty, moved, leds, &fx);
+
+        let before = region(&r, full);
+        fx.lfo_readings[0].active = true;
+        let dirty = r.render_dirty(moved, false, leds, &fx.input());
+        assert!(!dirty.iter().any(|&d| rects_intersect(d, distant)));
+        check_partial_repaint(&mut r, &before, &dirty, moved, leds, &fx);
+        assert!(r.render_dirty(moved, false, leds, &fx.input()).is_empty());
+
+        let before = region(&r, full);
+        fx.lfo_routing.to[0][0] = None;
+        let dirty = r.render_dirty(moved, false, leds, &fx.input());
+        check_partial_repaint(&mut r, &before, &dirty, moved, leds, &fx);
+    }
+
+    #[test]
+    fn lfo_drawer_repaints_at_sub_centihertz_rate_changes_and_active_edges() {
+        let params = Ms20Params::default();
+        let mut fx = DrawerFixture::new(&params);
+        let mut r = PanelRenderer::new();
+        r.active_drawer = ActiveDrawer::Lfo;
+        // Keep the dial and OUT halo in view. The unrelated small CRT and button
+        // legends can hit tiny-skia's debug assertion for fractional text dots.
+        let offscreen = r.active_h() as f32;
+        for bay in &mut r.lfo.manifest.lfos {
+            bay.screen[1] += offscreen;
+            bay.screen[3] += offscreen;
+            bay.buttons.clear();
+        }
+        fx.lfo_routing.to[0][0] = Some(crate::lfo::LfoAssign {
+            target: LfoModTarget::LpCut,
+            depth: 0.5,
+        });
+        fx.lfo_settings[0].rate_hz = 0.01000;
+        let get = |id: &str| params.normalized_by_id(id);
+        let leds = LedLevels::default();
+        r.render(get, false, leds, &fx.input());
+        let full = [0, 0, r.frame.width(), r.active_h()];
+
+        let before = region(&r, full);
+        fx.lfo_settings[0].rate_hz = 0.01153;
+        let dirty = r.render_dirty(get, false, leds, &fx.input());
+        check_partial_repaint(&mut r, &before, &dirty, get, leds, &fx);
+
+        let [x, y] = r.lfo.jack_pos(0);
+        let jack = to_face_rect([x - 42.0, y - 42.0, x + 42.0, y + 42.0]);
+        let inactive = region(&r, jack);
+        let before = region(&r, full);
+        fx.lfo_readings[0].active = true;
+        let dirty = r.render_dirty(get, false, leds, &fx.input());
+        assert!(region(&r, jack) != inactive, "the OUT halo should change");
+        check_partial_repaint(&mut r, &before, &dirty, get, leds, &fx);
+    }
+
+    #[test]
+    fn render_dirty_arp_off_keys_invalidate_preview() {
+        let params = Ms20Params::default();
+        let mut fx = DrawerFixture::new(&params);
+        fx.arp_params.on = false;
+        let mut input = fx.input();
+        let mut r = PanelRenderer::new();
+        r.active_drawer = ActiveDrawer::Arp;
+        let drawer = [0, r.output_y, r.frame.width(), r.active_h()];
+        let [x0, y0, x1, y1] = r.arp.manifest.display;
+        let display = to_face_rect([x0, y0 + r.arp_ui.origin[1], x1, y1 + r.arp_ui.origin[1]]);
+        let render = |r: &mut PanelRenderer, input: &DrawerRenderInput<'_>| {
+            r.render_dirty(
+                |id| params.normalized_by_id(id),
+                false,
+                LedLevels::default(),
+                input,
+            )
+        };
+
+        render(&mut r, &input);
+        let preview = region(&r, display);
+        input.arp_sequence.keys = arp_contour::KeySet([1 << 60, 0]);
+        input.arp_sequence.down = input.arp_sequence.keys;
+        assert_eq!(render(&mut r, &input), vec![drawer]);
+        assert_ne!(region(&r, display), preview);
+        assert!(render(&mut r, &input).is_empty());
+
+        input.arp_sequence = arp_contour::Sequence::default();
+        assert_eq!(render(&mut r, &input), vec![drawer]);
+        assert_eq!(region(&r, display), preview);
+
+        // MIDI 28 and 92 have the same bit index within their respective halves.
+        for keys in [[1 << 28, 0], [0, 1 << 28], [0, 1 << 63]] {
+            input.arp_sequence.keys = arp_contour::KeySet(keys);
+            input.arp_sequence.down = input.arp_sequence.keys;
+            assert_eq!(render(&mut r, &input), vec![drawer]);
+        }
+    }
+
+    #[test]
+    fn render_dirty_arp_tracks_visual_hover_and_drag() {
+        use crate::arp::{on_arp_pointer_down, on_arp_pointer_up, ArpButton, ArpHit, ArpWell, At};
+
+        let params = Ms20Params::default();
+        let fx = DrawerFixture::new(&params);
+        let mut r = PanelRenderer::new();
+        r.active_drawer = ActiveDrawer::Arp;
+        let drawer = [0, r.output_y, r.frame.width(), r.active_h()];
+        render(&mut r, &params, &fx);
+
+        let button = Some(ArpHit::Button(ArpButton::On));
+        r.arp_ui.hover = button;
+        assert_eq!(render(&mut r, &params, &fx), vec![drawer]);
+
+        let (gx, gy) = mid(r.arp.well_spec(ArpWell::Gate).unwrap().rect);
+        let y = gy + r.arp_ui.origin[1];
+        let model = ArpModel {
+            params: &fx.arp_params,
+            records: &fx.arp_records,
+            sequence: arp_contour::Sequence::default(),
+        };
+        r.arp_ui.hover = Some(ArpHit::Well {
+            well: ArpWell::Gate,
+            right: false,
+        });
+        assert_eq!(render(&mut r, &params, &fx), vec![drawer]);
+        r.arp_ui.hover = Some(ArpHit::Well {
+            well: ArpWell::Gate,
+            right: true,
+        });
+        assert!(render(&mut r, &params, &fx).is_empty());
+        assert!(
+            on_arp_pointer_down(&mut r.arp_ui, &r.arp, &model, gx, y, Default::default()).is_some()
+        );
+        assert!(r.arp_ui.dragging());
+        assert!(render(&mut r, &params, &fx).is_empty());
+
+        r.arp_ui.hover = button;
+        assert_eq!(render(&mut r, &params, &fx), vec![drawer]);
+        assert!(on_arp_pointer_up(&mut r.arp_ui).is_some());
+        assert_eq!(render(&mut r, &params, &fx), vec![drawer]);
+
+        r.arp_ui.hover = Some(ArpHit::Plot(At { x: 0.25, y: 0.5 }));
+        assert_eq!(render(&mut r, &params, &fx), vec![drawer]);
+        r.arp_ui.hover = Some(ArpHit::Plot(At { x: 0.5, y: 0.5 }));
+        assert!(render(&mut r, &params, &fx).is_empty());
+    }
+
     fn mid(rect: [f32; 4]) -> (f32, f32) {
         ((rect[0] + rect[2]) * 0.5, (rect[1] + rect[3]) * 0.5)
     }
@@ -3001,7 +3786,8 @@ mod tests {
         let mut out = Vec::new();
         for y in rect[1] as usize..rect[3] as usize {
             out.extend_from_slice(
-                &r.frame.data()[y * stride + rect[0] as usize * 4..y * stride + rect[2] as usize * 4],
+                &r.frame.data()
+                    [y * stride + rect[0] as usize * 4..y * stride + rect[2] as usize * 4],
             );
         }
         out
@@ -3051,12 +3837,19 @@ mod tests {
         let lay = r.preset_menu_layout();
         let m = lay.bounds;
         assert_eq!(m, r.preset_menu_bounds());
-        assert!(m[1] >= 16.0, "menu top {} clamped against the window top", m[1]);
+        assert!(
+            m[1] >= 16.0,
+            "menu top {} clamped against the window top",
+            m[1]
+        );
         assert!(
             m[3] <= r.output.manifest.bar.preset_box[1],
             "menu opens upward above the VFD"
         );
-        assert!(m[3] - m[1] < r.main_face_h as f32, "menu fits inside the faceplate");
+        assert!(
+            m[3] - m[1] < r.main_face_h as f32,
+            "menu fits inside the faceplate"
+        );
         let unclamped = lay.pad * 2.0 + lay.header_h + lay.rows as f32 * lay.row_h;
         assert!(
             ((m[3] - m[1]) - unclamped).abs() < 0.01,
@@ -3067,9 +3860,16 @@ mod tests {
         assert_eq!(lay.rows, 12, "24 factory presets in two columns of 12");
         let rects: Vec<[f32; 4]> = (0..n).map(|i| lay.factory_rect(i)).collect();
         for (i, &rr) in rects.iter().enumerate() {
-            assert!(rr[1] >= 16.0 && inside(rr, m), "preset {i} row {rr:?} inside {m:?}");
+            assert!(
+                rr[1] >= 16.0 && inside(rr, m),
+                "preset {i} row {rr:?} inside {m:?}"
+            );
             let (mx, my) = mid(rr);
-            assert_eq!(r.hit_test(mx, my), Some(HitTarget::PresetItem(i)), "preset {i}");
+            assert_eq!(
+                r.hit_test(mx, my),
+                Some(HitTarget::PresetItem(i)),
+                "preset {i}"
+            );
             for (j, &other) in rects.iter().enumerate().skip(i + 1) {
                 assert!(!overlaps(rr, other), "preset rows {i} and {j} overlap");
             }
@@ -3125,7 +3925,10 @@ mod tests {
             let ur = lay.user_rect(slot);
             let dr = lay.user_delete_rect(slot);
             assert!(inside(ur, lay.bounds) && inside(dr, ur), "slot {slot}");
-            assert!(factory.iter().all(|&f| !overlaps(f, ur)), "user slot {slot} overlaps factory");
+            assert!(
+                factory.iter().all(|&f| !overlaps(f, ur)),
+                "user slot {slot} overlaps factory"
+            );
             assert!(!overlaps(ur, lay.save_footer_rect()));
             let (x, y) = mid(ur);
             let x = (ur[0] + x) * 0.5; // left half: the name, clear of the delete button
@@ -3181,12 +3984,19 @@ mod tests {
         ] {
             assert!(rect[0] >= bar.clear_btn[2], "{name} right of CLEAR CABLES");
             assert!(rect[2] <= bar.tab_panel[0], "{name} left of the PANEL tab");
-            assert_eq!([rect[1], rect[3]], [bar.clear_btn[1], bar.clear_btn[3]], "{name} band");
+            assert_eq!(
+                [rect[1], rect[3]],
+                [bar.clear_btn[1], bar.clear_btn[3]],
+                "{name} band"
+            );
             assert!(rect[2] - rect[0] > 60.0, "{name} wide enough to click");
         }
         assert!(!overlaps(rail.quality_lo, rail.quality_hi));
         assert!(!overlaps(rail.quality_hi, rail.save));
-        assert_eq!(rail.quality_lo[2], rail.quality_hi[0], "LO | HI halves meet");
+        assert_eq!(
+            rail.quality_lo[2], rail.quality_hi[0],
+            "LO | HI halves meet"
+        );
         let (lx, ly) = mid(rail.quality_lo);
         let (hx, hy) = mid(rail.quality_hi);
         let (sx, sy) = mid(rail.save);
@@ -3211,7 +4021,10 @@ mod tests {
             }
         };
         let d = r.render_dirty(hi_get, false, LedLevels::default(), &fx.input());
-        assert!(d.iter().any(|d| rects_intersect(*d, lo_face)), "quality change repaints rail");
+        assert!(
+            d.iter().any(|d| rects_intersect(*d, lo_face)),
+            "quality change repaints rail"
+        );
         assert_ne!(lo_px, region(&r, lo_face));
         // Hover + save prompt render
         r.preset_hover = Some(HitTarget::PresetSave);
@@ -3228,12 +4041,22 @@ mod tests {
     #[test]
     fn midi_learn_targets_map_to_learnables() {
         let r = PanelRenderer::new();
-        let ki = r.manifest.knobs.iter().position(|k| k.id == "lp_cut").unwrap();
+        let ki = r
+            .manifest
+            .knobs
+            .iter()
+            .position(|k| k.id == "lp_cut")
+            .unwrap();
         assert_eq!(
             r.learn_index_for_hit(HitTarget::Knob(ki)),
             learnable_index("lp_cut")
         );
-        let si = r.manifest.switches.iter().position(|s| s.id == "ftype").unwrap();
+        let si = r
+            .manifest
+            .switches
+            .iter()
+            .position(|s| s.id == "ftype")
+            .unwrap();
         assert_eq!(
             r.learn_index_for_hit(HitTarget::Switch(si)),
             learnable_index("ftype")
@@ -3253,7 +4076,13 @@ mod tests {
         assert_eq!(r.learn_index_for_hit(HitTarget::PresetSave), None);
         // Every Output button and every knob / switch on the faceplate is learnable
         for b in &r.output.manifest.buttons {
-            assert!(output_button_param_id(&b.id).and_then(learnable_index).is_some(), "{}", b.id);
+            assert!(
+                output_button_param_id(&b.id)
+                    .and_then(learnable_index)
+                    .is_some(),
+                "{}",
+                b.id
+            );
         }
         for k in &r.manifest.knobs {
             assert!(learnable_index(&k.id).is_some(), "knob {}", k.id);
@@ -3265,7 +4094,10 @@ mod tests {
         let spots = r.midi_spots();
         let prio = learnable_index("note_priority").unwrap();
         assert_eq!(spots.iter().filter(|s| s.learn == prio).count(), 3);
-        assert_eq!(spots.iter().filter(|s| s.learn == prio && s.badge).count(), 1);
+        assert_eq!(
+            spots.iter().filter(|s| s.learn == prio && s.badge).count(),
+            1
+        );
     }
 
     #[test]
@@ -3274,7 +4106,10 @@ mod tests {
         let mut r = PanelRenderer::new();
         let fx = DrawerFixture::new(&params);
         let _ = render(&mut r, &params, &fx);
-        assert!(render(&mut r, &params, &fx).is_empty(), "idle frame is clean");
+        assert!(
+            render(&mut r, &params, &fx).is_empty(),
+            "idle frame is clean"
+        );
 
         let learn = learnable_index("lp_cut").unwrap();
         let spot = *r.midi_spots().iter().find(|s| s.learn == learn).unwrap();
@@ -3286,8 +4121,13 @@ mod tests {
         // Arm: ring around the knob + cyan badge over the VFD
         r.midi_armed = Some(learn);
         let d = render(&mut r, &params, &fx);
-        assert!(d.iter().any(|d| d[0] <= decor[0] && d[1] <= decor[1] && d[2] >= decor[2] && d[3] >= decor[3]));
-        assert!(d.iter().any(|d| rects_intersect(*d, bar)), "VFD shows the learn badge");
+        assert!(d
+            .iter()
+            .any(|d| d[0] <= decor[0] && d[1] <= decor[1] && d[2] >= decor[2] && d[3] >= decor[3]));
+        assert!(
+            d.iter().any(|d| rects_intersect(*d, bar)),
+            "VFD shows the learn badge"
+        );
         let armed_px = region(&r, decor);
         assert_ne!(before, armed_px, "armed ring drawn");
         assert_ne!(bar_before, region(&r, bar));
@@ -3335,7 +4175,9 @@ mod tests {
             let n = (0..after.len() / 4)
                 .filter(|&i| after[i * 4..i * 4 + 4] != bound_px[i * 4..i * 4 + 4])
                 .count();
-            panic!("overlay changed after neighbour redraws: {n} px, decor {decor:?}, first {diffs:?}");
+            panic!(
+                "overlay changed after neighbour redraws: {n} px, decor {decor:?}, first {diffs:?}"
+            );
         }
 
         // Cleared: pixels return exactly to the unbound frame

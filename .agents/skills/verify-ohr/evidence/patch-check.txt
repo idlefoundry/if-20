@@ -1,0 +1,3 @@
+| J28 | CONTROL WHEEL OUT | Output | wheel | None | wheel |
+| J26 | VCO1+2 CV IN | Input | vco1_cv | keyboard_cv | keyboard |
+14 patch recipes. Normal Setting has no cables. Synthe Bass uses J28 and J26.

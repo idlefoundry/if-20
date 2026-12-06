@@ -20,6 +20,7 @@ Phases (the same split as build_output_panel.py):
 
 Outputs:
   textures/lfo_{albedo,roughness,bump}.png
+  vst-pack-raw/lfo-face-3d.png        (raw Cycles render)
   vst-pack/lfo-face-3d.png            (3840 x 900, steel calibrated L=58 / R=41)
   vst-pack/illum-btn-xs-atlas.png     (2 frames OFF / ON, 78 x 44 cap)
   vst-pack/lfo-manifest.json          (every control's 4K pixel coordinates)
@@ -47,13 +48,16 @@ if PHASE in ("all", "render"):
 if PHASE in ("all", "textures", "post", "preview"):
     from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-ROOT = Path(os.environ.get("MS20_ROOT", Path(__file__).resolve().parent.parent))
+BLENDER_DIR = Path(__file__).resolve().parent
+ROOT = Path(os.environ.get("MS20_ROOT", BLENDER_DIR.parent))
+SPEC = (ROOT if "MS20_ROOT" in os.environ else BLENDER_DIR) / "spec.json"
 ASSETS = ROOT / "assets"
 TEXTURES = ROOT / "textures"
 OUT = ROOT / "vst-pack"
+RAW = ROOT / "vst-pack-raw"
 OUT.mkdir(parents=True, exist_ok=True)
 
-spec = json.loads((ROOT / "spec.json").read_text())
+spec = json.loads(SPEC.read_text())
 
 FACE_W = 3840
 OUT_H = 900
@@ -238,7 +242,7 @@ def load_font(size):
     ):
         if Path(c).exists():
             return ImageFont.truetype(c, size)
-    return ImageFont.load_default()
+    return ImageFont.load_default(size=size)
 
 
 def draw_centered_tracked(draw, cx, cy, text, font, tracking=0.0, fill=0):
@@ -615,7 +619,8 @@ def render_lfo_face():
         instantiate(jack_col, f"Jack_{n}", (bx, by, 0.00008), 0.0)
 
     make_ortho_cam(scene, 0.0, 0.0, FACE_W, OUT_H)
-    scene.render.filepath = str(OUT / "lfo-face-3d.png")
+    RAW.mkdir(parents=True, exist_ok=True)
+    scene.render.filepath = str(RAW / "lfo-face-3d.png")
     bpy.ops.render.render(write_still=True)
     print("EXPORTED lfo-face-3d.png", flush=True)
 
@@ -691,8 +696,7 @@ def l2s(x):
 
 
 def calibrate_plate(filename, target_l=58.0, target_r=41.0):
-    path = OUT / filename
-    arr = np.array(Image.open(path).convert("RGB"), dtype=np.float32) / 255.0
+    arr = np.array(Image.open(RAW / filename).convert("RGB"), dtype=np.float32) / 255.0
     H, W, _ = arr.shape
     lin = s2l(arr)
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
@@ -714,7 +718,7 @@ def calibrate_plate(filename, target_l=58.0, target_r=41.0):
     accent_gain = 0.97 + 0.04 * (1.0 - u)
     gain = steel_gain * is_steel + accent_gain * (1.0 - is_steel)
     out_srgb = np.clip(np.round(l2s(lin * gain[:, :, None]) * 255.0), 0, 255).astype(np.uint8)
-    Image.fromarray(out_srgb, mode="RGB").save(path, optimize=True)
+    Image.fromarray(out_srgb, mode="RGB").save(OUT / filename, optimize=True)
     print(f"Calibrated {filename} ({W}x{H}, raw L={left_med:.1f} R={right_med:.1f})", flush=True)
 
 
@@ -760,21 +764,23 @@ def render_preview_composite():
     main_m = json.loads((OUT / "manifest.json").read_text())
     ks = main_m["sprites"]["knob_small"]
     kw, kh, (kax, kay), kcols = ks["cell_w"], ks["cell_h"], ks["anchor"], ks["cols"]
+    last_frame = ks["frames"] - 1
 
     comp = face.copy()
     sample = [
-        # at, phase, frames for wave/rate/phase/fade, lit buttons, modulates text, rate text
-        dict(at=0.0, ph=0.0, frames=(0, 30, 0, 24), lit={"free", "mono", "on"}, mod="LP CUT +40", rate="2.00 HZ"),
-        dict(at=1.0, ph=0.25, frames=(10, 26, 12, 40), lit={"retrig", "uni", "on", "sync"}, mod="PW -25", rate="1/8"),
-        dict(at=4.0, ph=0.0, frames=(38, 18, 0, 8), lit={"env", "rev"}, mod="NOT IN USE", rate="0.35 HZ"),
-        dict(at=3.6, ph=0.5, frames=(29, 36, 24, 24), lit={"free", "mono", "cont", "on"}, mod="VOLUME +12 +2", rate="6.40 HZ"),
+        # at, phase, positions in 48 steps for wave/rate/phase/fade, lit buttons, modulates text, rate text
+        dict(at=0.0, ph=0.0, knob_steps=(0, 30, 0, 24), lit={"free", "mono", "on"}, mod="LP CUT +40", rate="2.00 HZ"),
+        dict(at=1.0, ph=0.25, knob_steps=(10, 26, 12, 40), lit={"retrig", "uni", "on", "sync"}, mod="PW -25", rate="1/8"),
+        dict(at=4.0, ph=0.0, knob_steps=(38, 18, 0, 8), lit={"env", "rev"}, mod="NOT IN USE", rate="0.35 HZ"),
+        dict(at=3.6, ph=0.5, knob_steps=(29, 36, 24, 24), lit={"free", "mono", "cont", "on"}, mod="VOLUME +12 +2", rate="6.40 HZ"),
     ]
     f_btn = load_font(20)
     f_led = load_font(36)
     draw = ImageDraw.Draw(comp)
     for lfo, smp in zip(LAYOUT["lfos"], sample):
         col = tuple(LAYOUT["colors"][lfo["index"]])
-        for k, fi in zip(lfo["knobs"], smp["frames"]):
+        for k, step in zip(lfo["knobs"], smp["knob_steps"]):
+            fi = (step * last_frame + 24) // 48
             c, r = fi % kcols, fi // kcols
             kf = knob_atlas.crop((c * kw, r * kh, (c + 1) * kw, (r + 1) * kh))
             comp.alpha_composite(kf, (int(round(k["pos"][0])) - kax, int(round(k["pos"][1])) - kay))

@@ -5,6 +5,7 @@
 
 pub mod arp;
 pub mod character;
+mod clap_export;
 pub mod editor;
 pub mod engine;
 pub mod lfo;
@@ -349,8 +350,7 @@ impl Plugin for If20Test {
     ) -> bool {
         ensure_precomputed();
         ensure_warm_tables();
-        self.sample_rate = f64::from(buffer_config.sample_rate.max(8_000.0));
-        self.expression.set_sample_rate(self.sample_rate as f32);
+        let sample_rate = f64::from(buffer_config.sample_rate);
 
         let max_f = (buffer_config.max_buffer_size as usize).max(SCRATCH_CAP);
         if self.ext_buf.len() < max_f {
@@ -362,10 +362,12 @@ impl Plugin for If20Test {
         let cf = self.snapshot_controls(1, false);
         let zero_offs = [0.0f32; lfo::LfoModTarget::COUNT];
         let panel = cf.to_panel(&self.tapers, &zero_offs);
-        self.pending_hold = panel.eg2.hold;
 
-        match PolyEngine::new(&panel, &CAL, self.sample_rate) {
+        match PolyEngine::new(&panel, &CAL, sample_rate) {
             Ok(mut eng) => {
+                self.sample_rate = sample_rate;
+                self.expression.set_sample_rate(buffer_config.sample_rate);
+                self.pending_hold = panel.eg2.hold;
                 // Share the engine's ArpWatch with the UI state lock-free
                 let watch_ptr = eng.arp.watch();
                 self.ui.arp_watch.publish(&watch_ptr.read());
@@ -377,7 +379,10 @@ impl Plugin for If20Test {
                 self.sync_cables();
                 true
             }
-            Err(_) => false,
+            Err(error) => {
+                nih_warn!("IF-20 initialization failed at {sample_rate} Hz: {error}");
+                false
+            }
         }
     }
 
@@ -513,12 +518,17 @@ impl Plugin for If20Test {
         let cf = self.snapshot_controls(frames as u32, trig_now);
 
         // Request off-audio-thread EG2 Hold rebuild if `eg2_hold` changed
-        let hold_val = self.tapers.eval_norm(self.tapers.eg2_hold, f64::from(cf.eg2_hold));
+        let hold_val = self
+            .tapers
+            .eval_norm(self.tapers.eg2_hold, f64::from(cf.eg2_hold));
         if (hold_val - self.pending_hold).abs() > 1e-4 {
             self.pending_hold = hold_val;
             let zero_offs = [0.0f32; lfo::LfoModTarget::COUNT];
             let p = cf.to_panel(&self.tapers, &zero_offs);
-            let _ = self.worker.tx.send(WorkerReq::RebuildHold { panel: Box::new(p) });
+            let _ = self
+                .worker
+                .tx
+                .send(WorkerReq::RebuildHold { panel: Box::new(p) });
         }
 
         self.expression.advance(frames);
@@ -603,17 +613,24 @@ impl Plugin for If20Test {
             }
 
             // Publish telemetry lock-free to 4K UI
-            self.ui.mg_led.store(tel.mg_led.to_bits(), Ordering::Relaxed);
-            self.ui.eg_led.store(tel.eg_led.to_bits(), Ordering::Relaxed);
+            self.ui
+                .mg_led
+                .store(tel.mg_led.to_bits(), Ordering::Relaxed);
+            self.ui
+                .eg_led
+                .store(tel.eg_led.to_bits(), Ordering::Relaxed);
             let prev_peak = f32::from_bits(self.ui.peak_led.load(Ordering::Relaxed));
             let next_peak = (block_peak * 1.4)
                 .max(tel.peak_led)
                 .min(1.0)
                 .max(prev_peak * 0.85);
-            self.ui.peak_led.store(next_peak.to_bits(), Ordering::Relaxed);
             self.ui
-                .esp_trig_led
-                .store(tel.esp_trig_led.clamp(0.0, 1.0).to_bits(), Ordering::Relaxed);
+                .peak_led
+                .store(next_peak.to_bits(), Ordering::Relaxed);
+            self.ui.esp_trig_led.store(
+                tel.esp_trig_led.clamp(0.0, 1.0).to_bits(),
+                Ordering::Relaxed,
+            );
             self.ui
                 .auto_gain_db
                 .store(tel.auto_gain_db.to_bits(), Ordering::Relaxed);
@@ -630,8 +647,9 @@ impl Plugin for If20Test {
 
 impl ClapPlugin for If20Test {
     const CLAP_ID: &'static str = "com.idlefoundry.if-20";
-    const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("Korg MS-20 (REV 1 / REV 2, 2026-11-23 reference hardware) polyphonic stereo synthesizer");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some(
+        "Korg MS-20 (REV 1 / REV 2, 2026-11-23 reference hardware) polyphonic stereo synthesizer",
+    );
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
     const CLAP_FEATURES: &'static [ClapFeature] = &[
@@ -647,5 +665,5 @@ impl Vst3Plugin for If20Test {
         &[Vst3SubCategory::Instrument, Vst3SubCategory::Synth];
 }
 
-nih_export_clap!(If20Test);
+pub use clap_export::clap_entry;
 nih_export_vst3!(If20Test);

@@ -429,6 +429,25 @@ fn max_jump(x: &[f64]) -> f64 {
 }
 
 #[test]
+fn lo_to_hi_first_sample_matches_held_lo() {
+    let p = saw_panel(0.85, 0.3);
+    let mut held = voice(&p, false, VoiceQuality::Lo);
+    // E4 has a noninteger sample period at 48 kHz. Let the note settle in LO before switching.
+    let sustained = steady(&mut held, 64);
+    assert!(sustained.iter().all(|sample| sample.is_finite()));
+    assert!(rms(&sustained) > 0.02, "LO silent");
+    assert!(!held.quality_switching());
+
+    let mut switched = held.clone();
+    switched.set_quality(VoiceQuality::Hi);
+    assert!(switched.quality_switching());
+    let expected = held.step().expect("held LO");
+    let actual = switched.step().expect("first LO-to-HI sample");
+    assert!(expected.is_finite() && actual.is_finite());
+    assert_eq!(actual, expected);
+}
+
+#[test]
 fn lo_hi_live_switching_is_clickless() {
     for rev2 in [false, true] {
         // A smooth source (triangle) through a dark LPF, where any click would stand out.

@@ -280,11 +280,7 @@ fn prepare(out: &Path, label: &str, spec: &Value) -> Result<(), String> {
     } else {
         std::fs::create_dir_all(&hashed).map_err(|e| e.to_string())?;
     }
-    #[cfg(unix)]
-    std::os::unix::fs::symlink(Path::new("by-hash").join(&key), &work)
-        .map_err(|e| e.to_string())?;
-    #[cfg(not(unix))]
-    return Err("chain-note evidence is made on omarchy".into());
+    link_cache(&key, &work)?;
     if reused.is_none() {
         std::fs::write(work.join("circuit.cir"), &deck).map_err(|e| e.to_string())?;
     }
@@ -317,6 +313,17 @@ fn prepare(out: &Path, label: &str, spec: &Value) -> Result<(), String> {
     }
     Ok(())
 }
+
+#[cfg(unix)]
+fn link_cache(key: &str, work: &Path) -> Result<(), String> {
+    std::os::unix::fs::symlink(Path::new("by-hash").join(key), work).map_err(|e| e.to_string())
+}
+
+#[cfg(not(unix))]
+fn link_cache(_: &str, _: &Path) -> Result<(), String> {
+    Err("chain-note evidence is made on omarchy".into())
+}
+
 fn validate(root: &Path, label: &str) -> Result<(), String> {
     let (run, fixture) = artifact(root, label)?;
     let setup: voice::Setup =

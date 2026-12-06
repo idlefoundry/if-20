@@ -470,8 +470,18 @@ pub fn draw_bottom_bar(pixmap: &mut Pixmap, bar: &BarRects, v: &BarView<'_>, sk:
         }
     };
 
-    draw_well_hover(pixmap, bar.prev, false, hover == Some(HitTarget::PresetPrev));
-    draw_well_hover(pixmap, bar.next, false, hover == Some(HitTarget::PresetNext));
+    draw_well_hover(
+        pixmap,
+        bar.prev,
+        false,
+        hover == Some(HitTarget::PresetPrev),
+    );
+    draw_well_hover(
+        pixmap,
+        bar.next,
+        false,
+        hover == Some(HitTarget::PresetNext),
+    );
     let vfd_special = v.save_prompt.is_some() || v.midi_learn.is_some();
     if !vfd_special {
         draw_well_hover(
@@ -530,10 +540,23 @@ pub fn draw_bottom_bar(pixmap: &mut Pixmap, bar: &BarRects, v: &BarView<'_>, sk:
     // Preset VFD readout (normal / inline Save-As / MIDI Learn / status message)
     let p_cy = (bar.preset_box[1] + bar.preset_box[3]) * 0.5;
     let pb = bar.preset_box;
-    let (bx, by, bw, bh) = (pb[0] + 3.0, pb[1] + 3.0, pb[2] - pb[0] - 6.0, pb[3] - pb[1] - 6.0);
+    let (bx, by, bw, bh) = (
+        pb[0] + 3.0,
+        pb[1] + 3.0,
+        pb[2] - pb[0] - 6.0,
+        pb[3] - pb[1] - 6.0,
+    );
     if let Some(name) = v.save_prompt {
         // Amber backlit glass: the whole VFD becomes a text field
-        fill_rrect(pixmap, bx, by, bw, bh, 4.0 * sk, Color::from_rgba8(58, 36, 10, 225));
+        fill_rrect(
+            pixmap,
+            bx,
+            by,
+            bw,
+            bh,
+            4.0 * sk,
+            Color::from_rgba8(58, 36, 10, 225),
+        );
         stroke_rrect(
             pixmap,
             bx - 1.5 * sk,
@@ -565,7 +588,15 @@ pub fn draw_bottom_bar(pixmap: &mut Pixmap, bar: &BarRects, v: &BarView<'_>, sk:
         );
     } else if let Some((label, cc)) = v.midi_learn {
         // Cyan learn badge over the VFD
-        fill_rrect(pixmap, bx, by, bw, bh, 4.0 * sk, Color::from_rgba8(6, 34, 42, 232));
+        fill_rrect(
+            pixmap,
+            bx,
+            by,
+            bw,
+            bh,
+            4.0 * sk,
+            Color::from_rgba8(6, 34, 42, 232),
+        );
         stroke_rrect(
             pixmap,
             bx - 1.5 * sk,
@@ -747,7 +778,10 @@ pub fn draw_rail_controls(
         (rail.quality_hi, quality_hi, HitTarget::QualityHi, "HI"),
     ] {
         let (x, y) = (rect[0] + inset, rect[1] + inset);
-        let (w, h) = (rect[2] - rect[0] - 2.0 * inset, rect[3] - rect[1] - 2.0 * inset);
+        let (w, h) = (
+            rect[2] - rect[0] - 2.0 * inset,
+            rect[3] - rect[1] - 2.0 * inset,
+        );
         let hovered = hover == Some(target);
         if active {
             // Amber backlit lens: warm halo, lit body, hot top highlight
@@ -958,7 +992,12 @@ impl PresetMenuLayout {
         let r = self.user_rect(slot);
         let s = self.row_h - 8.0 * self.sk;
         let cy = (r[1] + r[3]) * 0.5;
-        [r[2] - 6.0 * self.sk - s, cy - s * 0.5, r[2] - 6.0 * self.sk, cy + s * 0.5]
+        [
+            r[2] - 6.0 * self.sk - s,
+            cy - s * 0.5,
+            r[2] - 6.0 * self.sk,
+            cy + s * 0.5,
+        ]
     }
 
     /// The `+ SAVE CURRENT...` footer row.
@@ -1027,7 +1066,11 @@ pub struct PresetMenuView<'a> {
 }
 
 /// Draws the upward-opening two-column factory + user preset menu above the preset bar.
-pub fn draw_preset_menu_upward(pixmap: &mut Pixmap, lay: &PresetMenuLayout, v: &PresetMenuView<'_>) {
+pub fn draw_preset_menu_upward(
+    pixmap: &mut Pixmap,
+    lay: &PresetMenuLayout,
+    v: &PresetMenuView<'_>,
+) {
     let sk = lay.sk;
     let m = lay.bounds;
     let (x, y, w, h) = (m[0], m[1], m[2] - m[0], m[3] - m[1]);
@@ -1555,6 +1598,147 @@ pub fn draw_stereo_scope(
                     None,
                 );
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn manifest() -> OutputManifest {
+        serde_json::from_str(OUTPUT_MANIFEST_JSON).expect("output panel manifest")
+    }
+
+    #[test]
+    fn drawer_ids_round_trip_and_only_panel_is_collapsed() {
+        for (id, drawer, open) in [
+            (0, ActiveDrawer::Panel, false),
+            (1, ActiveDrawer::Output, true),
+            (2, ActiveDrawer::Lfo, true),
+            (3, ActiveDrawer::Arp, true),
+        ] {
+            assert_eq!(drawer as u32, id);
+            assert_eq!(ActiveDrawer::from_u32(id), drawer);
+            assert_eq!(drawer.is_open(), open);
+        }
+        assert_eq!(ActiveDrawer::default(), ActiveDrawer::Output);
+        assert_eq!(ActiveDrawer::from_u32(u32::MAX), ActiveDrawer::Output);
+    }
+
+    #[test]
+    fn output_button_lights_follow_voice_priority_and_stereo_state() {
+        let manifest = manifest();
+        for ([poly, unison, priority, doubled, placement, auto_gain], expected) in [
+            (
+                [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                ["mode_mono", "prio_low", "st_scatter", "pl_even"].as_slice(),
+            ),
+            (
+                [1.0, 0.0, 0.5, 1.0, 1.0, 1.0],
+                [
+                    "mode_poly",
+                    "prio_last",
+                    "st_double",
+                    "pl_center",
+                    "auto_gain",
+                ]
+                .as_slice(),
+            ),
+            (
+                [0.0, 1.0, 1.0, 1.0, 0.0, 0.0],
+                ["mode_unison", "prio_high", "st_double", "pl_even"].as_slice(),
+            ),
+            (
+                [1.0, 1.0, 1.0, 0.0, 1.0, 0.0],
+                ["mode_unison", "prio_high", "st_scatter", "pl_center"].as_slice(),
+            ),
+        ] {
+            let lights = eval_output_buttons(&manifest.buttons, &|id| match id {
+                "poly" => poly,
+                "unison" => unison,
+                "note_priority" => priority,
+                "doubled" => doubled,
+                "placement" => placement,
+                "auto_gain" => auto_gain,
+                _ => panic!("unexpected button parameter {id}"),
+            });
+            assert_eq!(lights.len(), manifest.buttons.len());
+            let mut lit = manifest
+                .buttons
+                .iter()
+                .zip(lights)
+                .filter_map(|(button, lit)| lit.then_some(button.id.as_str()))
+                .collect::<Vec<_>>();
+            let mut expected = expected.to_vec();
+            lit.sort_unstable();
+            expected.sort_unstable();
+            assert_eq!(lit, expected);
+        }
+    }
+
+    #[test]
+    fn output_readouts_follow_voice_stereo_and_gain_state() {
+        let manifest = manifest();
+        for ([poly, unison, doubled, spread, auto_gain], gain_db, expected) in [
+            (
+                [0.0, 0.0, 0.0, 0.60, 0.0],
+                -2.4,
+                ["OFF", "OFF", "OFF", "OFF", "OFF"],
+            ),
+            (
+                [0.0, 0.0, 1.0, 0.60, 1.0],
+                -2.4,
+                ["OFF", "60", "25", "32", "-2.4"],
+            ),
+            (
+                [1.0, 0.0, 0.0, 0.0, 1.0],
+                -0.01,
+                ["8", "0", "OFF", "OFF", "0.0"],
+            ),
+            (
+                [0.0, 1.0, 1.0, 0.60, 1.0],
+                1.2,
+                ["8", "60", "25", "32", "+1.2"],
+            ),
+        ] {
+            let values = eval_output_readouts(
+                &manifest.readouts,
+                &|id| match id {
+                    "poly" => poly,
+                    "unison" => unison,
+                    "voices" => 0.75,
+                    "entropy" => 0.13,
+                    "spread" => spread,
+                    "inner" => 0.25,
+                    "doubled" => doubled,
+                    "double" => 0.32,
+                    "drive" => 0.25,
+                    "auto_gain" => auto_gain,
+                    "level" => 0.5,
+                    _ => panic!("unexpected readout parameter {id}"),
+                },
+                gain_db,
+            );
+            assert_eq!(values.len(), manifest.readouts.len());
+            let actual: HashMap<_, _> = manifest
+                .readouts
+                .iter()
+                .zip(&values)
+                .map(|(spec, (text, lit))| (spec.id.as_str(), (text.as_str(), *lit)))
+                .collect();
+            assert_eq!(
+                actual.len(),
+                manifest.readouts.len(),
+                "duplicate readout ID"
+            );
+            let expected: HashMap<_, _> = ["voices", "spread", "inner", "double", "auto_gain"]
+                .into_iter()
+                .zip(expected)
+                .chain([("entropy", "13"), ("drive", "6.0"), ("level", "-9.0")])
+                .map(|(id, text)| (id, (text, text != "OFF")))
+                .collect();
+            assert_eq!(actual, expected);
         }
     }
 }

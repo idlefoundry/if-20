@@ -1239,8 +1239,8 @@ impl Esp {
 
     /// As [`Esp::new`] with C5 chosen (the printed value or the named 15 nF alternative).
     pub fn with_c5(panel: &Panel, cal: &Calibration, rate: f64, c5: C5) -> Result<Self, String> {
-        if !rate.is_finite() || !(8_000.0..=1_536_000.0).contains(&rate) {
-            return Err("ESP sample rate must be 8 kHz to 1.536 MHz".into());
+        if !(super::MIN_SAMPLE_RATE..=super::MAX_SAMPLE_RATE).contains(&rate) {
+            return Err(format!("unsupported ESP sample rate {rate} Hz"));
         }
         let k = knobs(panel)?;
         let trim = cal.trims.esp_frequency;

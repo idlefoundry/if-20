@@ -74,7 +74,12 @@ pub const SCOPE_FPS: f64 = 60.0;
 const ENV_END: f64 = 1.0 - 1e-9;
 
 /// Each LFO's CRT phosphor: amber, emerald, electric blue, crimson.
-pub const PHOSPHOR: [[u8; 3]; LFOS] = [[255, 174, 56], [64, 224, 136], [88, 178, 255], [255, 84, 72]];
+pub const PHOSPHOR: [[u8; 3]; LFOS] = [
+    [255, 174, 56],
+    [64, 224, 136],
+    [88, 178, 255],
+    [255, 84, 72],
+];
 
 // ---------------------------------------------------------------------------------------------
 // Waveforms
@@ -299,16 +304,16 @@ impl LfoDivision {
     /// The scope's / tooltip's legend.
     pub fn label(self) -> &'static str {
         [
-            "4/1", "2/1", "1/1", "1/2D", "1/1T", "1/2", "1/4D", "1/2T", "1/4", "1/8D", "1/4T", "1/8",
-            "1/16D", "1/8T", "1/16", "1/32D", "1/16T", "1/32",
+            "4/1", "2/1", "1/1", "1/2D", "1/1T", "1/2", "1/4D", "1/2T", "1/4", "1/8D", "1/4T",
+            "1/8", "1/16D", "1/8T", "1/16", "1/32D", "1/16T", "1/32",
         ][self.index()]
     }
 
     /// CA-72's saved id.
     pub fn id(self) -> &'static str {
         [
-            "4bars", "2bars", "1bar", "1/2d", "1/1t", "1/2", "1/4d", "1/2t", "1/4", "1/8d", "1/4t", "1/8",
-            "1/16d", "1/8t", "1/16", "1/32d", "1/16t", "1/32",
+            "4bars", "2bars", "1bar", "1/2d", "1/1t", "1/2", "1/4d", "1/2t", "1/4", "1/8d", "1/4t",
+            "1/8", "1/16d", "1/8t", "1/16", "1/32d", "1/16t", "1/32",
         ][self.index()]
     }
 
@@ -580,7 +585,10 @@ pub enum RateLegend {
 impl RateLegend {
     /// Writes the legend into `buf`, returning the used `&str`.
     pub fn write<'a>(&self, buf: &'a mut [u8; 16]) -> &'a str {
-        let mut w = ByteWriter { buf: &mut buf[..], n: 0 };
+        let mut w = ByteWriter {
+            buf: &mut buf[..],
+            n: 0,
+        };
         match *self {
             RateLegend::Division(d) => w.push_str(d.label()),
             RateLegend::Hz(hz) => {
@@ -722,32 +730,159 @@ impl LfoModTarget {
     pub const ALL: [LfoModTarget; Self::COUNT] = {
         use LfoModTarget::*;
         [
-            Pw, Pitch, Tune, Lvl1, Lvl2, FmMg, FmEg1, HpCut, HpPeak, HpMg, HpEg2, LpCut, LpPeak, LpMg,
-            LpEg2, MgWave, MgFreq, Eg1Delay, Eg1Attack, Eg1Release, Eg2Hold, Eg2Attack, Eg2Decay,
-            Eg2Sustain, Eg2Release, Volume, Entropy, Spread, Inner, Double, Drive, Level,
-            JackTotal, JackFreq, JackExtIn, JackHpCv, JackLpCv, JackInitGain, JackPwmIn, JackVTrig,
-            JackHzvIn, JackShClock, JackVcaCv, JackEg1Trig, JackSTrig, JackVOctIn, JackShIn,
-            JackVcaIn, JackEspIn,
+            Pw,
+            Pitch,
+            Tune,
+            Lvl1,
+            Lvl2,
+            FmMg,
+            FmEg1,
+            HpCut,
+            HpPeak,
+            HpMg,
+            HpEg2,
+            LpCut,
+            LpPeak,
+            LpMg,
+            LpEg2,
+            MgWave,
+            MgFreq,
+            Eg1Delay,
+            Eg1Attack,
+            Eg1Release,
+            Eg2Hold,
+            Eg2Attack,
+            Eg2Decay,
+            Eg2Sustain,
+            Eg2Release,
+            Volume,
+            Entropy,
+            Spread,
+            Inner,
+            Double,
+            Drive,
+            Level,
+            JackTotal,
+            JackFreq,
+            JackExtIn,
+            JackHpCv,
+            JackLpCv,
+            JackInitGain,
+            JackPwmIn,
+            JackVTrig,
+            JackHzvIn,
+            JackShClock,
+            JackVcaCv,
+            JackEg1Trig,
+            JackSTrig,
+            JackVOctIn,
+            JackShIn,
+            JackVcaIn,
+            JackEspIn,
         ]
     };
 
     const IDS: [&'static str; Self::COUNT] = [
-        "pw", "pitch", "tune", "lvl1", "lvl2", "fm_mg", "fm_eg1", "hp_cut", "hp_peak", "hp_mg", "hp_eg2",
-        "lp_cut", "lp_peak", "lp_mg", "lp_eg2", "mg_wave", "mg_freq", "eg1_delay", "eg1_attack",
-        "eg1_release", "eg2_hold", "eg2_attack", "eg2_decay", "eg2_sustain", "eg2_release", "volume",
-        "entropy", "spread", "inner", "double", "drive", "level",
-        "jack_total", "jack_freq", "jack_ext_in", "jack_hp_cv", "jack_lp_cv", "jack_init_gain",
-        "jack_pwm_in", "jack_vtrig", "jack_hzv_in", "jack_sh_clock", "jack_vca_cv",
-        "jack_eg1_trig", "jack_strig", "jack_voct_in", "jack_sh_in", "jack_vca_in", "jack_esp_in",
+        "pw",
+        "pitch",
+        "tune",
+        "lvl1",
+        "lvl2",
+        "fm_mg",
+        "fm_eg1",
+        "hp_cut",
+        "hp_peak",
+        "hp_mg",
+        "hp_eg2",
+        "lp_cut",
+        "lp_peak",
+        "lp_mg",
+        "lp_eg2",
+        "mg_wave",
+        "mg_freq",
+        "eg1_delay",
+        "eg1_attack",
+        "eg1_release",
+        "eg2_hold",
+        "eg2_attack",
+        "eg2_decay",
+        "eg2_sustain",
+        "eg2_release",
+        "volume",
+        "entropy",
+        "spread",
+        "inner",
+        "double",
+        "drive",
+        "level",
+        "jack_total",
+        "jack_freq",
+        "jack_ext_in",
+        "jack_hp_cv",
+        "jack_lp_cv",
+        "jack_init_gain",
+        "jack_pwm_in",
+        "jack_vtrig",
+        "jack_hzv_in",
+        "jack_sh_clock",
+        "jack_vca_cv",
+        "jack_eg1_trig",
+        "jack_strig",
+        "jack_voct_in",
+        "jack_sh_in",
+        "jack_vca_in",
+        "jack_esp_in",
     ];
 
     const SHORT: [&'static str; Self::COUNT] = [
-        "PW", "PITCH", "TUNE", "VCO1 LVL", "VCO2 LVL", "FM MG", "FM EG1", "HP CUT", "HP PEAK", "HP MG",
-        "HP EG2", "LP CUT", "LP PEAK", "LP MG", "LP EG2", "MG WAVE", "MG FREQ", "EG1 DELAY", "EG1 ATK",
-        "EG1 REL", "EG2 HOLD", "EG2 ATK", "EG2 DECAY", "EG2 SUS", "EG2 REL", "VOLUME", "ENTROPY",
-        "WIDTH", "INNER", "DETUNE", "DRIVE", "LEVEL",
-        "TOTAL IN", "FREQ IN", "EXT IN", "HP CV IN", "LP CV IN", "GAIN IN", "PWM IN", "VTRIG IN",
-        "HZ/V IN", "SH CLK", "VCA CV", "EG1 TRG", "STRIG IN", "V/OCT IN", "SH IN", "VCA IN",
+        "PW",
+        "PITCH",
+        "TUNE",
+        "VCO1 LVL",
+        "VCO2 LVL",
+        "FM MG",
+        "FM EG1",
+        "HP CUT",
+        "HP PEAK",
+        "HP MG",
+        "HP EG2",
+        "LP CUT",
+        "LP PEAK",
+        "LP MG",
+        "LP EG2",
+        "MG WAVE",
+        "MG FREQ",
+        "EG1 DELAY",
+        "EG1 ATK",
+        "EG1 REL",
+        "EG2 HOLD",
+        "EG2 ATK",
+        "EG2 DECAY",
+        "EG2 SUS",
+        "EG2 REL",
+        "VOLUME",
+        "ENTROPY",
+        "WIDTH",
+        "INNER",
+        "DETUNE",
+        "DRIVE",
+        "LEVEL",
+        "TOTAL IN",
+        "FREQ IN",
+        "EXT IN",
+        "HP CV IN",
+        "LP CV IN",
+        "GAIN IN",
+        "PWM IN",
+        "VTRIG IN",
+        "HZ/V IN",
+        "SH CLK",
+        "VCA CV",
+        "EG1 TRG",
+        "STRIG IN",
+        "V/OCT IN",
+        "SH IN",
+        "VCA IN",
         "ESP IN",
     ];
 
@@ -765,7 +900,10 @@ impl LfoModTarget {
     }
 
     pub fn from_id(id: &str) -> Option<LfoModTarget> {
-        Self::IDS.iter().position(|s| *s == id).map(|i| Self::ALL[i])
+        Self::IDS
+            .iter()
+            .position(|s| *s == id)
+            .map(|i| Self::ALL[i])
     }
 
     /// Matches a manifest patchbay jack id (`"total"`, `"lp_cv"`, etc.) if and only if it is an INPUT jack.
@@ -972,7 +1110,10 @@ impl LfoPatch {
     /// `lfo` modulates `target` by `depth`: changed in place if already assigned, else appended.
     pub fn assign(&self, lfo: usize, target: LfoModTarget, depth: f32) -> Result<(), AssignError> {
         let slots = self.slots.get(lfo).ok_or(AssignError::NoLfo)?;
-        let new = word(Some(LfoAssign { target, depth: depth_within(depth) }));
+        let new = word(Some(LfoAssign {
+            target,
+            depth: depth_within(depth),
+        }));
         let same = slots
             .iter()
             .find(|s| of_word(s.load(Ordering::Acquire)).is_some_and(|a| a.target == target));
@@ -992,7 +1133,13 @@ impl LfoPatch {
         for s in slots {
             let w = s.load(Ordering::Acquire);
             if of_word(w).is_some_and(|a| a.target == target) {
-                s.store(word(Some(LfoAssign { target, depth: depth_within(depth) })), Ordering::Release);
+                s.store(
+                    word(Some(LfoAssign {
+                        target,
+                        depth: depth_within(depth),
+                    })),
+                    Ordering::Release,
+                );
                 self.bump();
                 return true;
             }
@@ -1071,7 +1218,9 @@ impl LfoPatch {
 
     /// Every assignment at once (audio thread, once per block).
     pub fn routing(&self) -> LfoRouting {
-        LfoRouting { to: std::array::from_fn(|k| self.assignments(k)) }
+        LfoRouting {
+            to: std::array::from_fn(|k| self.assignments(k)),
+        }
     }
 
     /// The serde form (presets, DAW sessions).
@@ -1082,7 +1231,10 @@ impl LfoPatch {
                     self.assignments(k)
                         .into_iter()
                         .flatten()
-                        .map(|a| SavedLfoAssign { target: a.target.id().to_string(), depth: a.depth })
+                        .map(|a| SavedLfoAssign {
+                            target: a.target.id().to_string(),
+                            depth: a.depth,
+                        })
                         .collect()
                 })
                 .collect(),
@@ -1100,10 +1252,16 @@ impl LfoPatch {
                         break;
                     }
                     if let Some(t) = LfoModTarget::from_id(&a.target) {
-                        if words[..n].iter().any(|w| of_word(*w).is_some_and(|x| x.target == t)) {
+                        if words[..n]
+                            .iter()
+                            .any(|w| of_word(*w).is_some_and(|x| x.target == t))
+                        {
                             continue;
                         }
-                        words[n] = word(Some(LfoAssign { target: t, depth: depth_within(a.depth) }));
+                        words[n] = word(Some(LfoAssign {
+                            target: t,
+                            depth: depth_within(a.depth),
+                        }));
                         n += 1;
                     }
                 }
@@ -1223,22 +1381,37 @@ impl Gen {
             _ => self.cycles,
         };
         self.at = (s.phase_cycles() + c).rem_euclid(1.0);
-        let x = s.shaped(self.at) * s.fade_gain(self.since, self.started) * f64::from(s.level.clamp(0.0, 1.0));
+        let x = s.shaped(self.at)
+            * s.fade_gain(self.since, self.started)
+            * f64::from(s.level.clamp(0.0, 1.0));
         let step = dt / MUTE_FADE_SEC;
-        self.muted = if s.on { (self.muted - step).max(0.0) } else { (self.muted + step).min(1.0) };
-        self.out = if self.muted == 0.0 { x } else { x * (1.0 - self.muted) };
+        self.muted = if s.on {
+            (self.muted - step).max(0.0)
+        } else {
+            (self.muted + step).min(1.0)
+        };
+        self.out = if self.muted == 0.0 {
+            x
+        } else {
+            x * (1.0 - self.muted)
+        };
         self.out
     }
 
     /// Moved on by `n` samples of `per` cycles each; `block_dt` is those samples' duration (s).
     fn advance(&mut self, s: &LfoSettings, per: f64, n: usize, block_dt: f64) {
         let c = self.cycles + per * n as f64;
-        self.cycles = if s.mode == LfoMode::Env { c.min(1.0) } else { c - c.floor() };
+        self.cycles = if s.mode == LfoMode::Env {
+            c.min(1.0)
+        } else {
+            c - c.floor()
+        };
         self.since += block_dt;
     }
 
     fn moving(&self, s: &LfoSettings) -> bool {
-        (s.on || self.muted < 1.0) && (s.mode != LfoMode::Env || (self.started && self.cycles < 1.0))
+        (s.on || self.muted < 1.0)
+            && (s.mode != LfoMode::Env || (self.started && self.cycles < 1.0))
     }
 
     fn reading(&self, s: &LfoSettings) -> LfoReading {
@@ -1262,7 +1435,11 @@ pub struct LfoTransport {
 
 impl Default for LfoTransport {
     fn default() -> Self {
-        LfoTransport { bpm: 120.0, beat_pos: None, playing: false }
+        LfoTransport {
+            bpm: 120.0,
+            beat_pos: None,
+            playing: false,
+        }
     }
 }
 
@@ -1313,7 +1490,12 @@ impl LfoBank {
     /// A note starts on `voice` (if any). Per-voice generators always restart (RETRIG / ENV from
     /// PHASE, FADE from its start). Shared ones restart in RETRIG on every note, and in FREE / ENV
     /// only when `restart_shared` (the caller passes: from silence, or the panel's RETRIGGER on).
-    pub fn note_on(&mut self, voice: Option<usize>, settings: &[LfoSettings; LFOS], restart_shared: bool) {
+    pub fn note_on(
+        &mut self,
+        voice: Option<usize>,
+        settings: &[LfoSettings; LFOS],
+        restart_shared: bool,
+    ) {
         for (k, s) in settings.iter().enumerate() {
             if s.mode == LfoMode::Retrig || restart_shared {
                 self.shared[k].start(s);
@@ -1338,7 +1520,11 @@ impl LfoBank {
     ) {
         // The block's duration: ON's mute step and FADE's clock.
         let dt = n as f64 / self.sample_rate;
-        let bpm = if transport.bpm.is_finite() && transport.bpm > 0.0 { transport.bpm } else { 120.0 };
+        let bpm = if transport.bpm.is_finite() && transport.bpm > 0.0 {
+            transport.bpm
+        } else {
+            120.0
+        };
         for (k, s) in settings.iter().enumerate() {
             let per = s.hz_at(bpm) / self.sample_rate;
             let clock = match (s.timed, transport.playing, transport.beat_pos) {
@@ -1384,14 +1570,26 @@ impl LfoBank {
 
     /// LFO `lfo`'s output on `voice` (MONO off), else 0.
     pub fn voice_value(&self, voice: usize, lfo: usize) -> f32 {
-        self.voice_out.get(voice).and_then(|v| v.get(lfo)).copied().unwrap_or(0.0)
+        self.voice_out
+            .get(voice)
+            .and_then(|v| v.get(lfo))
+            .copied()
+            .unwrap_or(0.0)
     }
 
     /// LFO `lfo`'s output for `target` on `voice`: the voice's own where MONO is off and the target
     /// is per-voice, else the shared one.
-    pub fn value_for(&self, settings: &[LfoSettings; LFOS], lfo: usize, target: LfoModTarget, voice: Option<usize>) -> f32 {
+    pub fn value_for(
+        &self,
+        settings: &[LfoSettings; LFOS],
+        lfo: usize,
+        target: LfoModTarget,
+        voice: Option<usize>,
+    ) -> f32 {
         match voice {
-            Some(v) if !settings[lfo].mono && target.per_voice() && v < MAX_VOICES => self.voice_out[v][lfo],
+            Some(v) if !settings[lfo].mono && target.per_voice() && v < MAX_VOICES => {
+                self.voice_out[v][lfo]
+            }
             _ => self.shared_value(lfo),
         }
     }
@@ -1564,8 +1762,14 @@ impl LfoManifest {
 /// What a click on the LFO panel hit.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum LfoHit {
-    Knob { lfo: usize, kind: LfoKnobKind },
-    Button { lfo: usize, kind: LfoButtonKind },
+    Knob {
+        lfo: usize,
+        kind: LfoKnobKind,
+    },
+    Button {
+        lfo: usize,
+        kind: LfoButtonKind,
+    },
     /// The OUT jack: start a modulation drag.
     Jack(usize),
     Screen(usize),
@@ -1638,12 +1842,20 @@ impl LfoPanelAssets {
             }
             for k in &bay.knobs {
                 if (x - k.pos[0]).hypot(y - k.pos[1]) <= k.hit_r {
-                    return Some(LfoHit::Knob { lfo, kind: k.knob_kind() });
+                    return Some(LfoHit::Knob {
+                        lfo,
+                        kind: k.knob_kind(),
+                    });
                 }
             }
             for b in &bay.buttons {
-                if (x - b.pos[0]).abs() <= b.w * 0.5 + 3.0 && (y - b.pos[1]).abs() <= b.h * 0.5 + 3.0 {
-                    return Some(LfoHit::Button { lfo, kind: b.button_kind() });
+                if (x - b.pos[0]).abs() <= b.w * 0.5 + 3.0
+                    && (y - b.pos[1]).abs() <= b.h * 0.5 + 3.0
+                {
+                    return Some(LfoHit::Button {
+                        lfo,
+                        kind: b.button_kind(),
+                    });
                 }
             }
             if inside(&bay.screen) {
@@ -1683,7 +1895,13 @@ fn fill_circle(p: &mut Pixmap, cx: f32, cy: f32, r: f32, col: Color) {
         let mut paint = Paint::default();
         paint.anti_alias = true;
         paint.set_color(col);
-        p.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+        p.fill_path(
+            &path,
+            &paint,
+            FillRule::Winding,
+            Transform::identity(),
+            None,
+        );
     }
 }
 
@@ -1723,12 +1941,18 @@ pub struct LfoPanelView<'a> {
 /// Draws the whole LFO drawer: the Cycles face, the four CRT scopes (grid, glowing trace,
 /// playhead), knobs, illuminated buttons, MODE, the MODULATES readouts and the OUT jacks' glow.
 pub fn draw_lfo_panel(pixmap: &mut Pixmap, assets: &LfoPanelAssets, view: &LfoPanelView) {
-    let over = PixmapPaint { blend_mode: BlendMode::SourceOver, ..PixmapPaint::default() };
+    let over = PixmapPaint {
+        blend_mode: BlendMode::SourceOver,
+        ..PixmapPaint::default()
+    };
     pixmap.draw_pixmap(
         0,
         assets.y_offset.round() as i32,
         assets.face.as_ref(),
-        &PixmapPaint { blend_mode: BlendMode::Source, ..PixmapPaint::default() },
+        &PixmapPaint {
+            blend_mode: BlendMode::Source,
+            ..PixmapPaint::default()
+        },
         Transform::identity(),
         None,
     );
@@ -1760,7 +1984,11 @@ pub fn draw_lfo_panel(pixmap: &mut Pixmap, assets: &LfoPanelAssets, view: &LfoPa
                 let dy = (b.pos[1] - assets.btn_anchor[1]).round() as i32;
                 pixmap.draw_pixmap(dx, dy, frame.as_ref(), &over, Transform::identity(), None);
             }
-            let ink = if lit { Color::from_rgba8(24, 11, 4, 242) } else { Color::from_rgba8(216, 178, 138, 215) };
+            let ink = if lit {
+                Color::from_rgba8(24, 11, 4, 242)
+            } else {
+                Color::from_rgba8(216, 178, 138, 215)
+            };
             // Legend size follows the cap's height (1.5 on the 38 px cap, 1.7 on the 44 px one).
             let cell = (b.h / 26.0).clamp(1.5, 2.0);
             draw_text_5x7_centered(pixmap, &b.label, b.pos[0], b.pos[1], cell, ink);
@@ -1778,7 +2006,11 @@ pub fn draw_lfo_panel(pixmap: &mut Pixmap, assets: &LfoPanelAssets, view: &LfoPa
             }
         }
         if assigned || view.dragging == Some(k) {
-            let live = if view.readings[k].active { 0.55 + 0.35 * view.readings[k].value.abs() } else { 0.4 };
+            let live = if view.readings[k].active {
+                0.55 + 0.35 * view.readings[k].value.abs()
+            } else {
+                0.4
+            };
             if let Some(ring) = PathBuilder::from_circle(jx, jy, 33.0) {
                 stroke_path(pixmap, &ring, rgba(col, live * 0.35), 7.0);
                 stroke_path(pixmap, &ring, rgba(col, live), 2.0);
@@ -1798,8 +2030,24 @@ fn draw_crt(p: &mut Pixmap, r: [f32; 4], s: &LfoSettings, reading: &LfoReading, 
     let dim = if s.on { 1.0 } else { 0.35 };
 
     // Phosphor-tinted tube face, a faint curved-glass sheen along its top, and the graticule
-    fill_rrect(p, x0 + 2.0, y0 + 2.0, x1 - x0 - 4.0, y1 - y0 - 4.0, 6.0 * k, rgba(col, 0.035));
-    fill_rrect(p, x0 + 6.0, y0 + 4.0, x1 - x0 - 12.0, (y1 - y0) * 0.22, 5.0 * k, Color::from_rgba8(255, 255, 255, 5));
+    fill_rrect(
+        p,
+        x0 + 2.0,
+        y0 + 2.0,
+        x1 - x0 - 4.0,
+        y1 - y0 - 4.0,
+        6.0 * k,
+        rgba(col, 0.035),
+    );
+    fill_rrect(
+        p,
+        x0 + 6.0,
+        y0 + 4.0,
+        x1 - x0 - 12.0,
+        (y1 - y0) * 0.22,
+        5.0 * k,
+        Color::from_rgba8(255, 255, 255, 5),
+    );
     // Divisions: 10 across, and 4 down on the short tube or 6 once it is tall enough
     let rows = if y1 - y0 >= 180.0 { 6 } else { 4 };
     let mut grid = PathBuilder::new();
@@ -1840,12 +2088,28 @@ fn draw_crt(p: &mut Pixmap, r: [f32; 4], s: &LfoSettings, reading: &LfoReading, 
     let legend_h = 20.0 * k;
     let lc = 1.6 * k;
     let inset = 4.0 * k;
-    draw_text_5x7(p, s.mode.label(), gx0 + inset, gy0 + inset, lc, 200.0 * k, rgba(col, 0.62 * dim));
+    draw_text_5x7(
+        p,
+        s.mode.label(),
+        gx0 + inset,
+        gy0 + inset,
+        lc,
+        200.0 * k,
+        rgba(col, 0.62 * dim),
+    );
     let mut buf = [0u8; 16];
     let txt = s.rate_legend().write(&mut buf);
     let n = txt.chars().count() as f32;
     let tw = (n - 1.0).max(0.0) * 6.2 * lc + 5.0 * lc;
-    draw_text_5x7(p, txt, gx1 - inset - tw, gy0 + inset, lc, tw + 4.0, rgba(col, 0.62 * dim));
+    draw_text_5x7(
+        p,
+        txt,
+        gx1 - inset - tw,
+        gy0 + inset,
+        lc,
+        tw + 4.0,
+        rgba(col, 0.62 * dim),
+    );
 
     // Trace: one cycle from PHASE across the glass
     let amp = (gy1 - gy0 - legend_h) * 0.5 - 7.0 * k;
@@ -1880,7 +2144,12 @@ fn draw_crt(p: &mut Pixmap, r: [f32; 4], s: &LfoSettings, reading: &LfoReading, 
             stroke_path(p, &path, rgba(col, a * dim), w * kw);
         }
         stroke_path(p, &path, rgba(col, dim), 2.0 * kw);
-        stroke_path(p, &path, Color::from_rgba8(255, 250, 236, (120.0 * dim) as u8), 0.9 * kw);
+        stroke_path(
+            p,
+            &path,
+            Color::from_rgba8(255, 250, 236, (120.0 * dim) as u8),
+            0.9 * kw,
+        );
     }
     if let Some(path) = fast.finish() {
         stroke_path(p, &path, rgba(col, 0.18 * dim), 3.4 * kw);
@@ -1889,28 +2158,53 @@ fn draw_crt(p: &mut Pixmap, r: [f32; 4], s: &LfoSettings, reading: &LfoReading, 
 
     // Playhead orb where the generator is now
     let f = (f64::from(reading.phase) - s.phase_cycles()).rem_euclid(1.0) as f32;
-    let f = if s.mode == LfoMode::Env && !reading.active { 1.0 } else { f };
+    let f = if s.mode == LfoMode::Env && !reading.active {
+        1.0
+    } else {
+        f
+    };
     let v = s.cycle_at(f64::from(f)) as f32;
     let (ox, oy) = (tx0 + (tx1 - tx0) * f, mid - amp * v.clamp(-1.0, 1.0));
     let glow = if reading.active { 1.0 } else { 0.45 } * dim;
     fill_circle(p, ox, oy, 13.0 * kw, rgba(col, 0.16 * glow));
     fill_circle(p, ox, oy, 8.0 * kw, rgba(col, 0.45 * glow));
-    fill_circle(p, ox, oy, 4.5 * kw, Color::from_rgba8(255, 248, 230, (255.0 * glow) as u8));
+    fill_circle(
+        p,
+        ox,
+        oy,
+        4.5 * kw,
+        Color::from_rgba8(255, 248, 230, (255.0 * glow) as u8),
+    );
 }
 
-fn draw_modulates(p: &mut Pixmap, r: [f32; 4], slots: &[Option<LfoAssign>; MAX_ASSIGNS_PER_LFO], col: [u8; 3]) {
+fn draw_modulates(
+    p: &mut Pixmap,
+    r: [f32; 4],
+    slots: &[Option<LfoAssign>; MAX_ASSIGNS_PER_LFO],
+    col: [u8; 3],
+) {
     let cx = (r[0] + r[2]) * 0.5;
     let cy = (r[1] + r[3]) * 0.5;
     // Dot-matrix size follows the window: 2.2 in the 52 px well, about 3.4 in the 74 px one.
     let cell = ((r[3] - r[1]) / 22.0).clamp(2.2, 3.6);
     let mut it = slots.iter().flatten();
     let Some(first) = it.next() else {
-        draw_text_5x7_centered(p, "NOT IN USE", cx, cy, cell, Color::from_rgba8(122, 82, 48, 175));
+        draw_text_5x7_centered(
+            p,
+            "NOT IN USE",
+            cx,
+            cy,
+            cell,
+            Color::from_rgba8(122, 82, 48, 175),
+        );
         return;
     };
     let more = it.count();
     let mut buf = [0u8; 32];
-    let mut w = ByteWriter { buf: &mut buf[..], n: 0 };
+    let mut w = ByteWriter {
+        buf: &mut buf[..],
+        n: 0,
+    };
     w.push_str(first.target.short_name());
     w.push(b' ');
     w.push_signed_int((first.depth * 100.0).round() as i32);
@@ -1958,13 +2252,23 @@ struct AnchorManifest {
 
 /// Anchors for every modulatable target: continuous knobs from `manifest.json` &
 /// `output-manifest.json`, PLUS all 17 MS-20 patchbay INPUT jacks from `manifest.json`.
-pub fn knob_anchors_from_manifests(main_json: &str, output_json: &str, output_y: f32) -> Vec<KnobAnchor> {
+pub fn knob_anchors_from_manifests(
+    main_json: &str,
+    output_json: &str,
+    output_y: f32,
+) -> Vec<KnobAnchor> {
     let mut out = Vec::new();
     for (json, dy) in [(main_json, 0.0f32), (output_json, output_y)] {
         if let Ok(m) = serde_json::from_str::<AnchorManifest>(json) {
             for k in m.knobs {
                 if let Some(target) = LfoModTarget::from_id(&k.id) {
-                    out.push(KnobAnchor { target, cx: k.pos[0], cy: k.pos[1] + dy, r: k.hit_r, travel: 0.0 });
+                    out.push(KnobAnchor {
+                        target,
+                        cx: k.pos[0],
+                        cy: k.pos[1] + dy,
+                        r: k.hit_r,
+                        travel: 0.0,
+                    });
                 }
             }
             for j in m.jacks {
@@ -2001,7 +2305,16 @@ pub fn draw_knob_mod_rings(
             let col = PHOSPHOR[k];
             let r = a.r + 7.0 + 7.0 * ring as f32;
             ring += 1;
-            dial_arc(pixmap, a.cx, a.cy, r, 0.0, 1.0, 3.0, Color::from_rgba8(8, 8, 10, 150));
+            dial_arc(
+                pixmap,
+                a.cx,
+                a.cy,
+                r,
+                0.0,
+                1.0,
+                3.0,
+                Color::from_rgba8(8, 8, 10, 150),
+            );
             let end = (a.travel + depth).clamp(0.0, 1.0);
             dial_arc(pixmap, a.cx, a.cy, r, a.travel, end, 6.0, rgba(col, 0.22));
             dial_arc(pixmap, a.cx, a.cy, r, a.travel, end, 3.0, rgba(col, 0.92));
@@ -2009,7 +2322,13 @@ pub fn draw_knob_mod_rings(
             let (dx, dy) = dial_point(a.cx, a.cy, r, live);
             let glow = if readings[k].active { 1.0 } else { 0.5 };
             fill_circle(pixmap, dx, dy, 6.5, rgba(col, 0.35 * glow));
-            fill_circle(pixmap, dx, dy, 3.2, Color::from_rgba8(255, 248, 232, (255.0 * glow) as u8));
+            fill_circle(
+                pixmap,
+                dx,
+                dy,
+                3.2,
+                Color::from_rgba8(255, 248, 232, (255.0 * glow) as u8),
+            );
         }
     }
 }
@@ -2017,7 +2336,13 @@ pub fn draw_knob_mod_rings(
 /// The patch cord while dragging from LFO `lfo`'s OUT jack (`from`) to the pointer (`to`): a
 /// sagging cubic Bézier with a soft shadow, a phosphor-tinted sleeve and a 3.5 mm plug tip.
 /// `over_knob` brightens it when it would drop onto a modulatable knob.
-pub fn draw_lfo_drag_cord(pixmap: &mut Pixmap, lfo: usize, from: (f32, f32), to: (f32, f32), over_knob: bool) {
+pub fn draw_lfo_drag_cord(
+    pixmap: &mut Pixmap,
+    lfo: usize,
+    from: (f32, f32),
+    to: (f32, f32),
+    over_knob: bool,
+) {
     let col = PHOSPHOR[lfo.min(LFOS - 1)];
     let (x0, y0) = from;
     let (x1, y1) = to;
@@ -2045,10 +2370,22 @@ pub fn draw_lfo_drag_cord(pixmap: &mut Pixmap, lfo: usize, from: (f32, f32), to:
     }
     // Plug at the jack and at the pointer
     for (x, y, r) in [(x0, y0, 15.0), (x1, y1, 17.0)] {
-        fill_circle(pixmap, x + 3.0, y + 5.0, r + 2.0, Color::from_rgba8(0, 0, 0, 80));
+        fill_circle(
+            pixmap,
+            x + 3.0,
+            y + 5.0,
+            r + 2.0,
+            Color::from_rgba8(0, 0, 0, 80),
+        );
         fill_circle(pixmap, x, y, r, Color::from_rgba8(30, 30, 33, 255));
         fill_circle(pixmap, x, y, r - 3.0, rgba(col, 0.95));
-        fill_circle(pixmap, x - r * 0.3, y - r * 0.3, r * 0.28, Color::from_rgba8(255, 255, 255, 110));
+        fill_circle(
+            pixmap,
+            x - r * 0.3,
+            y - r * 0.3,
+            r * 0.28,
+            Color::from_rgba8(255, 255, 255, 110),
+        );
     }
     if over_knob {
         if let Some(ring) = PathBuilder::from_circle(x1, y1, 28.0) {
@@ -2056,7 +2393,6 @@ pub fn draw_lfo_drag_cord(pixmap: &mut Pixmap, lfo: usize, from: (f32, f32), to:
         }
     }
 }
-
 
 // ---------------------------------------------------------------------------------------------
 // Drag target rings, LFO-to-patchbay cords, and CA-72 hover pop-up depth dial card
@@ -2139,12 +2475,31 @@ pub fn draw_lfo_jack_cables(
             }
 
             // Seated colored plug cap on the MS-20 patchbay INPUT jack (visible on every tab)
-            fill_circle(pixmap, x1 + 2.5, y1 + 4.0, 19.0, Color::from_rgba8(0, 0, 0, 95));
+            fill_circle(
+                pixmap,
+                x1 + 2.5,
+                y1 + 4.0,
+                19.0,
+                Color::from_rgba8(0, 0, 0, 95),
+            );
             fill_circle(pixmap, x1, y1, 17.5, Color::from_rgba8(26, 26, 30, 255));
             fill_circle(pixmap, x1, y1, 14.0, rgba(col, 0.92));
-            fill_circle(pixmap, x1 - 4.5, y1 - 4.5, 4.2, Color::from_rgba8(255, 255, 255, 115));
+            fill_circle(
+                pixmap,
+                x1 - 4.5,
+                y1 - 4.5,
+                4.2,
+                Color::from_rgba8(255, 255, 255, 115),
+            );
             let tag = ["L1", "L2", "L3", "L4"][lfo_idx];
-            draw_text_5x7_centered(pixmap, tag, x1, y1 + 0.5, 1.7, Color::from_rgba8(14, 14, 16, 245));
+            draw_text_5x7_centered(
+                pixmap,
+                tag,
+                x1,
+                y1 + 0.5,
+                1.7,
+                Color::from_rgba8(14, 14, 16, 245),
+            );
         }
     }
 }
@@ -2274,11 +2629,35 @@ pub fn draw_lfo_depth_popup(
     let h = y1 - y0;
 
     // Soft cast shadow behind card
-    fill_rrect(pixmap, x0 + 6.0, y0 + 10.0, w, h, 14.0, Color::from_rgba8(0, 0, 0, 125));
-    fill_rrect(pixmap, x0 + 2.0, y0 + 4.0, w, h, 14.0, Color::from_rgba8(0, 0, 0, 90));
+    fill_rrect(
+        pixmap,
+        x0 + 6.0,
+        y0 + 10.0,
+        w,
+        h,
+        14.0,
+        Color::from_rgba8(0, 0, 0, 125),
+    );
+    fill_rrect(
+        pixmap,
+        x0 + 2.0,
+        y0 + 4.0,
+        w,
+        h,
+        14.0,
+        Color::from_rgba8(0, 0, 0, 90),
+    );
 
     // Card body (sleek dark slate matching CA-72)
-    fill_rrect(pixmap, x0, y0, w, h, 13.0, Color::from_rgba8(24, 26, 31, 244));
+    fill_rrect(
+        pixmap,
+        x0,
+        y0,
+        w,
+        h,
+        13.0,
+        Color::from_rgba8(24, 26, 31, 244),
+    );
     // Crisp metallic bevel border
     let mut border = PathBuilder::new();
     let r = 13.0;
@@ -2337,7 +2716,13 @@ pub fn draw_lfo_depth_popup(
         }
 
         // Recessed dark circular dial well (matches CA-72 05-lfo.png)
-        fill_circle(pixmap, cx, cy, POPUP_DIAL_R + 3.0, Color::from_rgba8(10, 11, 14, 255));
+        fill_circle(
+            pixmap,
+            cx,
+            cy,
+            POPUP_DIAL_R + 3.0,
+            Color::from_rgba8(10, 11, 14, 255),
+        );
         fill_circle(
             pixmap,
             cx,
@@ -2353,14 +2738,27 @@ pub fn draw_lfo_depth_popup(
             stroke_path(
                 pixmap,
                 &rim,
-                if is_hot { rgba(col, 0.55) } else { Color::from_rgba8(62, 66, 76, 190) },
+                if is_hot {
+                    rgba(col, 0.55)
+                } else {
+                    Color::from_rgba8(62, 66, 76, 190)
+                },
                 1.6,
             );
         }
 
         // Dial track arc (0..1 = -135° .. +135°, 0.5 = 12 o'clock = 0% depth)
         let arc_r = POPUP_DIAL_R - 7.0;
-        dial_arc(pixmap, cx, cy, arc_r, 0.0, 1.0, 4.0, Color::from_rgba8(38, 41, 48, 220));
+        dial_arc(
+            pixmap,
+            cx,
+            cy,
+            arc_r,
+            0.0,
+            1.0,
+            4.0,
+            Color::from_rgba8(38, 41, 48, 220),
+        );
 
         // Glowing colored depth arc from 12 o'clock (0.5) to depth position
         let t_depth = (0.5 + depth * 0.5).clamp(0.0, 1.0);
@@ -2391,7 +2789,10 @@ pub fn draw_lfo_depth_popup(
         // Bottom percentage readout: "+25 %", "-40 %", "0 %"
         let pct = (depth * 100.0).round() as i32;
         let mut buf = [0u8; 16];
-        let mut bw = ByteWriter { buf: &mut buf[..], n: 0 };
+        let mut bw = ByteWriter {
+            buf: &mut buf[..],
+            n: 0,
+        };
         if pct == 0 {
             bw.push_str("0 %");
         } else {
@@ -2430,7 +2831,12 @@ mod tests {
     }
 
     fn settings1(s: LfoSettings) -> [LfoSettings; LFOS] {
-        [s, LfoSettings::default(), LfoSettings::default(), LfoSettings::default()]
+        [
+            s,
+            LfoSettings::default(),
+            LfoSettings::default(),
+            LfoSettings::default(),
+        ]
     }
 
     fn run(bank: &mut LfoBank, s: &[LfoSettings; LFOS], t: LfoTransport, secs: f64, block: usize) {
@@ -2465,13 +2871,21 @@ mod tests {
         assert_eq!(wave_value(5.0, 0.19), -1.0);
         // Continuous morph halfway TRI -> SHARK at p = 0.5
         let shark_half = -1.0 + 2.0 * 0.5 / SHARK_PEAK;
-        assert!(close(wave_value(0.5, 0.5), 0.5 * 1.0 + 0.5 * shark_half, 1e-12));
+        assert!(close(
+            wave_value(0.5, 0.5),
+            0.5 * 1.0 + 0.5 * shark_half,
+            1e-12
+        ));
         // ... and past NARROW to the 6.4 % floor
         assert!(close(duty(SHAPE_PLACES), 0.0640, 1e-3));
         // REV reads backwards: a falling saw
         assert!(close(wave_read(2.0, 0.25, true), 0.5, 1e-12));
         // UNI
-        let s = LfoSettings { uni: true, wave: LfoWave::Sawtooth, ..LfoSettings::default() };
+        let s = LfoSettings {
+            uni: true,
+            wave: LfoWave::Sawtooth,
+            ..LfoSettings::default()
+        };
         assert!(close(s.shaped(0.0), 0.0, 1e-12) && close(s.shaped(0.5), 0.5, 1e-12));
     }
 
@@ -2492,16 +2906,28 @@ mod tests {
             assert_eq!(LfoDivision::from_travel(d.travel()), d);
         }
         // FREE + SYNC follows the host's beat position: 1/4 at beat 0.25 is a quarter cycle in.
-        let s = settings1(LfoSettings { timed: true, wave: LfoWave::Sawtooth, ..LfoSettings::default() });
+        let s = settings1(LfoSettings {
+            timed: true,
+            wave: LfoWave::Sawtooth,
+            ..LfoSettings::default()
+        });
         let scope = LfoScope::new();
         let mut bank = LfoBank::new(SR);
-        let t = LfoTransport { bpm: 120.0, beat_pos: Some(8.25), playing: true };
+        let t = LfoTransport {
+            bpm: 120.0,
+            beat_pos: Some(8.25),
+            playing: true,
+        };
         bank.process(&s, t, 64, Some(&scope));
         assert!(close(f64::from(scope.read(0).phase), 0.25, 1e-6));
         assert!(close(f64::from(bank.shared_value(0)), -0.5, 1e-6));
         // Not playing: runs on its own at the division's rate (120 BPM 1/4 = 2 Hz).
         let mut bank = LfoBank::new(SR);
-        let stopped = LfoTransport { bpm: 120.0, beat_pos: None, playing: false };
+        let stopped = LfoTransport {
+            bpm: 120.0,
+            beat_pos: None,
+            playing: false,
+        };
         run(&mut bank, &s, stopped, 0.125, 50);
         bank.process(&s, stopped, 1, Some(&scope));
         assert!(close(f64::from(scope.read(0).phase), 0.25, 1e-3));
@@ -2523,24 +2949,47 @@ mod tests {
     #[test]
     fn fade_in_and_out() {
         // Square held high (PHASE 0, slow) so the output is just FADE's gain.
-        let base = LfoSettings { wave: LfoWave::Square, rate_hz: 0.01, mode: LfoMode::Retrig, ..LfoSettings::default() };
+        let base = LfoSettings {
+            wave: LfoWave::Square,
+            rate_hz: 0.01,
+            mode: LfoMode::Retrig,
+            ..LfoSettings::default()
+        };
         let t = LfoTransport::default();
-        let s = settings1(LfoSettings { fade_sec: 1.0, ..base });
+        let s = settings1(LfoSettings {
+            fade_sec: 1.0,
+            ..base
+        });
         let mut bank = LfoBank::new(SR);
         bank.process(&s, t, 64, None);
-        assert_eq!(bank.shared_value(0), 0.0, "fade-in before any note is silent");
+        assert_eq!(
+            bank.shared_value(0),
+            0.0,
+            "fade-in before any note is silent"
+        );
         bank.note_on(Some(0), &s, true);
         run(&mut bank, &s, t, 0.5, 48);
         bank.process(&s, t, 1, None);
-        assert!((bank.shared_value(0) - 0.5).abs() < 0.01, "{}", bank.shared_value(0));
+        assert!(
+            (bank.shared_value(0) - 0.5).abs() < 0.01,
+            "{}",
+            bank.shared_value(0)
+        );
         run(&mut bank, &s, t, 0.6, 48);
         bank.process(&s, t, 1, None);
         assert!((bank.shared_value(0) - 1.0).abs() < 1e-6);
 
-        let s = settings1(LfoSettings { fade_sec: -1.0, ..base });
+        let s = settings1(LfoSettings {
+            fade_sec: -1.0,
+            ..base
+        });
         let mut bank = LfoBank::new(SR);
         bank.process(&s, t, 64, None);
-        assert_eq!(bank.shared_value(0), 1.0, "fade-out before a note is at full");
+        assert_eq!(
+            bank.shared_value(0),
+            1.0,
+            "fade-out before a note is at full"
+        );
         bank.note_on(Some(0), &s, true);
         run(&mut bank, &s, t, 0.25, 48);
         bank.process(&s, t, 1, None);
@@ -2552,12 +3001,20 @@ mod tests {
 
     #[test]
     fn env_is_one_shot_and_holds() {
-        let s = settings1(LfoSettings { mode: LfoMode::Env, wave: LfoWave::Sawtooth, rate_hz: 10.0, ..LfoSettings::default() });
+        let s = settings1(LfoSettings {
+            mode: LfoMode::Env,
+            wave: LfoWave::Sawtooth,
+            rate_hz: 10.0,
+            ..LfoSettings::default()
+        });
         let t = LfoTransport::default();
         let scope = LfoScope::new();
         let mut bank = LfoBank::new(SR);
         bank.process(&s, t, 32, Some(&scope));
-        assert!(!scope.read(0).active, "ENV before its first note does not move");
+        assert!(
+            !scope.read(0).active,
+            "ENV before its first note does not move"
+        );
         bank.note_on(Some(0), &s, true);
         bank.process(&s, t, 32, Some(&scope));
         let first = bank.shared_value(0);
@@ -2576,7 +3033,11 @@ mod tests {
 
     #[test]
     fn on_mutes_over_ten_ms_and_retrig_restarts() {
-        let mut one = LfoSettings { wave: LfoWave::Square, rate_hz: 0.01, ..LfoSettings::default() };
+        let mut one = LfoSettings {
+            wave: LfoWave::Square,
+            rate_hz: 0.01,
+            ..LfoSettings::default()
+        };
         let t = LfoTransport::default();
         let mut bank = LfoBank::new(SR);
         bank.process(&settings1(one), t, 48, None);
@@ -2589,17 +3050,32 @@ mod tests {
         bank.process(&s, t, 48, None);
         assert_eq!(bank.shared_value(0), 0.0);
 
-        let s = settings1(LfoSettings { mode: LfoMode::Retrig, wave: LfoWave::Sawtooth, phase_deg: 90.0, ..LfoSettings::default() });
+        let s = settings1(LfoSettings {
+            mode: LfoMode::Retrig,
+            wave: LfoWave::Sawtooth,
+            phase_deg: 90.0,
+            ..LfoSettings::default()
+        });
         let mut bank = LfoBank::new(SR);
         run(&mut bank, &s, t, 0.3, 64);
         bank.note_on(None, &s, false); // RETRIG restarts the shared LFO even without restart_shared
         bank.process(&s, t, 1, None);
-        assert!((bank.shared_value(0) + 0.5).abs() < 1e-6, "restarted at PHASE 90: {}", bank.shared_value(0));
+        assert!(
+            (bank.shared_value(0) + 0.5).abs() < 1e-6,
+            "restarted at PHASE 90: {}",
+            bank.shared_value(0)
+        );
     }
 
     #[test]
     fn per_voice_lfos_when_mono_off() {
-        let s = settings1(LfoSettings { mono: false, mode: LfoMode::Retrig, wave: LfoWave::Sawtooth, rate_hz: 1.0, ..LfoSettings::default() });
+        let s = settings1(LfoSettings {
+            mono: false,
+            mode: LfoMode::Retrig,
+            wave: LfoWave::Sawtooth,
+            rate_hz: 1.0,
+            ..LfoSettings::default()
+        });
         let t = LfoTransport::default();
         let mut bank = LfoBank::new(SR);
         bank.note_on(Some(0), &s, true);
@@ -2636,21 +3112,42 @@ mod tests {
     fn patch_assign_remove_and_persist() {
         let p = LfoPatch::new();
         let g0 = p.generation();
-        for (i, t) in LfoModTarget::ALL.iter().take(MAX_ASSIGNS_PER_LFO).enumerate() {
+        for (i, t) in LfoModTarget::ALL
+            .iter()
+            .take(MAX_ASSIGNS_PER_LFO)
+            .enumerate()
+        {
             p.assign(1, *t, i as f32 * 0.1).unwrap();
         }
-        assert_eq!(p.assign(1, LfoModTarget::Level, 0.5), Err(AssignError::Full));
-        assert_eq!(p.assign(7, LfoModTarget::Level, 0.5), Err(AssignError::NoLfo));
+        assert_eq!(
+            p.assign(1, LfoModTarget::Level, 0.5),
+            Err(AssignError::Full)
+        );
+        assert_eq!(
+            p.assign(7, LfoModTarget::Level, 0.5),
+            Err(AssignError::NoLfo)
+        );
         assert!(p.set_depth(1, LfoModTarget::Tune, -2.0));
         assert_eq!(p.depth(1, LfoModTarget::Tune), Some(-1.0));
         assert!(!p.set_depth(1, LfoModTarget::Level, 0.1));
         assert!(p.remove(1, LfoModTarget::Pitch));
         assert!(!p.remove(1, LfoModTarget::Pitch));
-        let order: Vec<_> = p.assignments(1).into_iter().flatten().map(|a| a.target).collect();
-        assert_eq!(order[..3], [LfoModTarget::Pw, LfoModTarget::Tune, LfoModTarget::Lvl1]);
+        let order: Vec<_> = p
+            .assignments(1)
+            .into_iter()
+            .flatten()
+            .map(|a| a.target)
+            .collect();
+        assert_eq!(
+            order[..3],
+            [LfoModTarget::Pw, LfoModTarget::Tune, LfoModTarget::Lvl1]
+        );
         assert_eq!(order.len(), 7);
         p.assign(3, LfoModTarget::Tune, 0.4).unwrap();
-        assert_eq!(p.modulators_for_target(LfoModTarget::Tune), [None, Some(-1.0), None, Some(0.4)]);
+        assert_eq!(
+            p.modulators_for_target(LfoModTarget::Tune),
+            [None, Some(-1.0), None, Some(0.4)]
+        );
         assert!(p.generation() > g0);
 
         let json = serde_json::to_string(&p.saved()).unwrap();
@@ -2702,7 +3199,10 @@ mod tests {
         let mut b = [0u8; 16];
         assert_eq!(RateLegend::Hz(2.0).write(&mut b), "2.00 HZ");
         assert_eq!(RateLegend::Hz(12.345).write(&mut b), "12.3 HZ");
-        assert_eq!(RateLegend::Division(LfoDivision::EighthTriplet).write(&mut b), "1/8T");
+        assert_eq!(
+            RateLegend::Division(LfoDivision::EighthTriplet).write(&mut b),
+            "1/8T"
+        );
     }
 
     #[test]
@@ -2710,7 +3210,10 @@ mod tests {
         let assets = LfoPanelAssets::new(0.0);
         // The drawer is as tall as the OUTPUT / ARP drawers, and the manifest agrees with the art.
         assert_eq!((assets.face.width(), assets.face.height()), (3840, 900));
-        assert_eq!((assets.manifest.face.w, assets.manifest.face.h), (3840, 900));
+        assert_eq!(
+            (assets.manifest.face.w, assets.manifest.face.h),
+            (3840, 900)
+        );
         let (fw, fh) = (assets.face.width(), assets.face.height());
         assert_eq!(assets.manifest.lfos.len(), LFOS);
         assert_eq!(assets.knob_frames.len(), 49);
@@ -2724,10 +3227,24 @@ mod tests {
         patch.assign(0, LfoModTarget::LpCut, 0.4).unwrap();
         patch.assign(3, LfoModTarget::Volume, -0.12).unwrap();
         let routing = patch.routing();
-        let readings = [LfoReading { phase: 0.3, value: 0.5, active: true, fade: 1.0 }; LFOS];
+        let readings = [LfoReading {
+            phase: 0.3,
+            value: 0.5,
+            active: true,
+            fade: 1.0,
+        }; LFOS];
 
         let mut pm = Pixmap::new(fw, fh).unwrap();
-        draw_lfo_panel(&mut pm, &assets, &LfoPanelView { settings: &settings, readings: &readings, routing: &routing, dragging: Some(0) });
+        draw_lfo_panel(
+            &mut pm,
+            &assets,
+            &LfoPanelView {
+                settings: &settings,
+                readings: &readings,
+                routing: &routing,
+                dragging: Some(0),
+            },
+        );
         let face = assets.face.data();
         let px = pm.data();
         // Not empty, and every CRT carries its own phosphor
@@ -2744,27 +3261,52 @@ mod tests {
                         changed += 1;
                     }
                     // The added light points along the LFO's phosphor (cosine > 0.97), not white or grey.
-                    let d: [f32; 3] = std::array::from_fn(|c| px[i + c] as f32 - face[i + c] as f32);
+                    let d: [f32; 3] =
+                        std::array::from_fn(|c| px[i + c] as f32 - face[i + c] as f32);
                     let dl = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
-                    let cl = ((col[0] as f32).powi(2) + (col[1] as f32).powi(2) + (col[2] as f32).powi(2)).sqrt();
-                    let cos = (d[0] * col[0] as f32 + d[1] * col[1] as f32 + d[2] * col[2] as f32) / (dl * cl).max(1e-6);
+                    let cl = ((col[0] as f32).powi(2)
+                        + (col[1] as f32).powi(2)
+                        + (col[2] as f32).powi(2))
+                    .sqrt();
+                    let cos = (d[0] * col[0] as f32 + d[1] * col[1] as f32 + d[2] * col[2] as f32)
+                        / (dl * cl).max(1e-6);
                     if dl > 40.0 && cos > 0.97 {
                         hits += 1;
                     }
                 }
             }
-            assert!(changed > 5_000, "LFO {} screen barely drawn ({changed})", bay.index + 1);
-            assert!(hits > 200, "LFO {} trace not in its phosphor ({hits})", bay.index + 1);
+            assert!(
+                changed > 5_000,
+                "LFO {} screen barely drawn ({changed})",
+                bay.index + 1
+            );
+            assert!(
+                hits > 200,
+                "LFO {} trace not in its phosphor ({hits})",
+                bay.index + 1
+            );
         }
 
         // Hit testing
         let k = &assets.manifest.lfos[2].knobs[1];
-        assert_eq!(assets.hit_test(k.pos[0], k.pos[1]), Some(LfoHit::Knob { lfo: 2, kind: LfoKnobKind::Rate }));
+        assert_eq!(
+            assets.hit_test(k.pos[0], k.pos[1]),
+            Some(LfoHit::Knob {
+                lfo: 2,
+                kind: LfoKnobKind::Rate
+            })
+        );
         let j = assets.jack_pos(3);
         assert_eq!(assets.hit_test(j[0], j[1]), Some(LfoHit::Jack(3)));
 
         // Rings and the cord draw on an editor-sized canvas
-        let anchors = vec![KnobAnchor { target: LfoModTarget::LpCut, cx: 300.0, cy: 300.0, r: 86.0, travel: 0.3 }];
+        let anchors = vec![KnobAnchor {
+            target: LfoModTarget::LpCut,
+            cx: 300.0,
+            cy: 300.0,
+            r: 86.0,
+            travel: 0.3,
+        }];
         let mut ed = Pixmap::new(1000, 600).unwrap();
         draw_knob_mod_rings(&mut ed, &routing, &readings, &anchors);
         draw_lfo_drag_cord(&mut ed, 0, (100.0, 500.0), (800.0, 120.0), true);
@@ -2774,7 +3316,19 @@ mod tests {
     #[test]
     fn patchbay_input_jacks_supported_and_outputs_excluded() {
         // Every MS-20 input jack is a valid LFO target with +100% (±5 V) default depth
-        for jid in ["total", "freq", "ext_in", "hp_cv", "lp_cv", "init_gain", "pwm_in", "sh_clock", "vca_cv", "eg1_trig", "esp_in"] {
+        for jid in [
+            "total",
+            "freq",
+            "ext_in",
+            "hp_cv",
+            "lp_cv",
+            "init_gain",
+            "pwm_in",
+            "sh_clock",
+            "vca_cv",
+            "eg1_trig",
+            "esp_in",
+        ] {
             let t = LfoModTarget::from_patch_jack_id(jid).expect(jid);
             assert!(t.is_patch_jack());
             assert!(t.in_jack().is_some());
@@ -2782,8 +3336,13 @@ mod tests {
             assert_eq!(LfoModTarget::from_id(t.id()), Some(t));
         }
         // Output jacks must never be valid LFO targets
-        for oid in ["sig_out", "phones", "mg_tri", "eg1_out", "eg2_out", "pink", "white", "esp_env"] {
-            assert!(LfoModTarget::from_patch_jack_id(oid).is_none(), "output jack {oid} should be rejected");
+        for oid in [
+            "sig_out", "phones", "mg_tri", "eg1_out", "eg2_out", "pink", "white", "esp_env",
+        ] {
+            assert!(
+                LfoModTarget::from_patch_jack_id(oid).is_none(),
+                "output jack {oid} should be rejected"
+            );
         }
 
         // External CV computation produces ±5 V at 100% depth and scales with depth
@@ -2791,12 +3350,20 @@ mod tests {
         patch.assign(0, LfoModTarget::JackLpCv, 0.5).unwrap();
         patch.assign(0, LfoModTarget::LpCut, 0.25).unwrap();
         let routing = patch.routing();
-        let s = settings1(LfoSettings { wave: LfoWave::Square, rate_hz: 0.01, ..LfoSettings::default() });
+        let s = settings1(LfoSettings {
+            wave: LfoWave::Square,
+            rate_hz: 0.01,
+            ..LfoSettings::default()
+        });
         let mut bank = LfoBank::new(SR);
         bank.process(&s, LfoTransport::default(), 64, None);
         let (mask, volts) = bank.external_jack_inputs(&routing, &s, Some(0));
         assert_ne!(mask & (1u32 << (InJack::LpCv as u8)), 0);
-        assert!((volts[InJack::LpCv as usize] - 2.5).abs() < 1e-4, "volts={}", volts[InJack::LpCv as usize]);
+        assert!(
+            (volts[InJack::LpCv as usize] - 2.5).abs() < 1e-4,
+            "volts={}",
+            volts[InJack::LpCv as usize]
+        );
 
         // clear_patch_jacks removes only jack routes, keeping knob routes intact
         patch.clear_patch_jacks();
@@ -2804,13 +3371,32 @@ mod tests {
         assert_eq!(patch.depth(0, LfoModTarget::LpCut), Some(0.25));
 
         // Popup layout & hit-testing round-trip
-        let anc = KnobAnchor { target: LfoModTarget::LpCut, cx: 800.0, cy: 400.0, r: 50.0, travel: 0.5 };
+        let anc = KnobAnchor {
+            target: LfoModTarget::LpCut,
+            cx: 800.0,
+            cy: 400.0,
+            r: 50.0,
+            travel: 0.5,
+        };
         let sources = vec![(0usize, 0.25f32)];
         let b = popup_bounds(anc, 1, 3840.0, 2261.0);
         let (cx, cy) = popup_cell_center(b, 0);
-        assert_eq!(hit_popup(anc, &sources, 3840.0, 2261.0, cx, cy), Some(PopupHit::Dial(0)));
+        assert_eq!(
+            hit_popup(anc, &sources, 3840.0, 2261.0, cx, cy),
+            Some(PopupHit::Dial(0))
+        );
         let (rx, ry) = popup_remove_center(b, 0);
-        assert_eq!(hit_popup(anc, &sources, 3840.0, 2261.0, rx, ry), Some(PopupHit::Remove(0)));
-        assert!(popup_hover_zone_contains(anc, 1, 3840.0, 2261.0, anc.cx, anc.cy + anc.r + 8.0));
+        assert_eq!(
+            hit_popup(anc, &sources, 3840.0, 2261.0, rx, ry),
+            Some(PopupHit::Remove(0))
+        );
+        assert!(popup_hover_zone_contains(
+            anc,
+            1,
+            3840.0,
+            2261.0,
+            anc.cx,
+            anc.cy + anc.r + 8.0
+        ));
     }
 }

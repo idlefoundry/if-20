@@ -7,6 +7,7 @@ Options may follow Blender's -- separator.
 
 import argparse
 import json
+import os
 import math
 from pathlib import Path
 import sys
@@ -455,9 +456,11 @@ def render_verification(spec, screw, texture_dir, output_path, device):
 
 
 def main():
-    root = Path(__file__).resolve().parents[1]
+    blender_dir = Path(__file__).resolve().parent
+    root = Path(os.environ.get("MS20_ROOT", blender_dir.parent))
+    spec_dir = root if "MS20_ROOT" in os.environ else blender_dir
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--spec", type=Path, default=root / "spec.json")
+    parser.add_argument("--spec", type=Path, default=spec_dir / "spec.json")
     parser.add_argument("--texture-dir", type=Path, default=root / "textures")
     parser.add_argument("--output-dir", type=Path)
     parser.add_argument("--device", choices=("CPU", "CUDA", "OPTIX"), default="CPU")

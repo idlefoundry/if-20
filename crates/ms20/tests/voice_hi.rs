@@ -141,6 +141,7 @@ fn pitch_hz(sig: &[f64], rate: f64, start_s: f64, end_s: f64) -> f64 {
 }
 
 #[test]
+#[cfg_attr(not(unix), ignore = "Requires the Unix ngspice child CPU limit")]
 fn voice_hi_basic_saw_note_matches_ngspice() {
     let mut panel = Panel::default();
     panel.high_pass.cutoff = 0.0;
@@ -200,6 +201,7 @@ fn voice_hi_basic_saw_note_matches_ngspice() {
 }
 
 #[test]
+#[cfg_attr(not(unix), ignore = "Requires the Unix ngspice child CPU limit")]
 fn voice_hi_resonant_eg2_filter_sweep_matches_ngspice() {
     let mut panel = Panel::default();
     panel.high_pass.cutoff = 0.0;
@@ -234,6 +236,7 @@ fn voice_hi_resonant_eg2_filter_sweep_matches_ngspice() {
 }
 
 #[test]
+#[cfg_attr(not(unix), ignore = "Requires the Unix ngspice child CPU limit")]
 fn voice_hi_modulation_active_matches_ngspice() {
     let mut panel = Panel::default();
     panel.high_pass.cutoff = 0.0;
@@ -276,6 +279,7 @@ fn voice_hi_modulation_active_matches_ngspice() {
 }
 
 #[test]
+#[cfg_attr(not(unix), ignore = "Requires the Unix ngspice child CPU limit")]
 fn voice_hi_noise_and_ring_matches_ngspice() {
     let mut panel = Panel::default();
     panel.waveform_one = WaveformOne::Noise;

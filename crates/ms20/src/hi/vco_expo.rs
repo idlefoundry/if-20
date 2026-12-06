@@ -492,29 +492,14 @@ impl Table {
                 tx,
             );
             let b1 = base + stride;
-            let r1 = super::vco_core::catmull_rom(
-                tbl[b1],
-                tbl[b1 + 1],
-                tbl[b1 + 2],
-                tbl[b1 + 3],
-                tx,
-            );
+            let r1 =
+                super::vco_core::catmull_rom(tbl[b1], tbl[b1 + 1], tbl[b1 + 2], tbl[b1 + 3], tx);
             let b2 = b1 + stride;
-            let r2 = super::vco_core::catmull_rom(
-                tbl[b2],
-                tbl[b2 + 1],
-                tbl[b2 + 2],
-                tbl[b2 + 3],
-                tx,
-            );
+            let r2 =
+                super::vco_core::catmull_rom(tbl[b2], tbl[b2 + 1], tbl[b2 + 2], tbl[b2 + 3], tx);
             let b3 = b2 + stride;
-            let r3 = super::vco_core::catmull_rom(
-                tbl[b3],
-                tbl[b3 + 1],
-                tbl[b3 + 2],
-                tbl[b3 + 3],
-                tx,
-            );
+            let r3 =
+                super::vco_core::catmull_rom(tbl[b3], tbl[b3 + 1], tbl[b3 + 2], tbl[b3 + 3], tx);
             super::vco_core::catmull_rom(r0, r1, r2, r3, ty)
         } else {
             let at = |x: isize, y: isize| {
@@ -522,8 +507,9 @@ impl Table {
                 let y = (ky as isize + y).clamp(0, EXP_GRID.2 as isize - 1) as usize;
                 self.g[y * CV_GRID.2 + x]
             };
-            let row =
-                |y: isize| super::vco_core::catmull_rom(at(-1, y), at(0, y), at(1, y), at(2, y), tx);
+            let row = |y: isize| {
+                super::vco_core::catmull_rom(at(-1, y), at(0, y), at(1, y), at(2, y), tx)
+            };
             super::vco_core::catmull_rom(row(-1), row(0), row(1), row(2), ty)
         };
         (cv.max(CV_GRID.0) - self.v0) / self.r * g.exp()

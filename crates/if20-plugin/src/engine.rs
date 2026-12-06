@@ -38,6 +38,42 @@ const MAX_SUB_BLOCK: usize = 256;
 const HELD_CAP: usize = 32;
 const AFTERTOUCH_LP_LIFT: f32 = 0.15; // 1.5 divisions on the cutoff dial
 
+fn plan_render_span(
+    pos: usize,
+    frames: usize,
+    events: &[ArpNoteEvent],
+    lfo_active: bool,
+) -> (usize, usize) {
+    // ArpStage emits events in offset order. Consume all events due at this
+    // sample before rendering it, in the stage's order for simultaneous events.
+    let due = events
+        .iter()
+        .take_while(|event| event.offset as usize <= pos)
+        .count();
+    let next_event = events
+        .get(due)
+        .map_or(frames, |event| event.offset as usize);
+    // Keep the control grid anchored to the host block even when a note splits a cell.
+    let next_tick = pos + (CTRL_SUB_BLOCK - pos % CTRL_SUB_BLOCK);
+    let limit = if lfo_active {
+        next_tick
+    } else {
+        next_tick + (MAX_SUB_BLOCK - CTRL_SUB_BLOCK)
+    };
+    (due, limit.min(frames).min(next_event))
+}
+
+fn lfo_transport_at(transport: ArpTransport, pos: usize, sample_rate: f64) -> LfoTransport {
+    let bpm = transport.tempo();
+    LfoTransport {
+        bpm,
+        beat_pos: transport
+            .beat_pos
+            .map(|beat| beat + pos as f64 * bpm / (60.0 * sample_rate)),
+        playing: transport.playing,
+    }
+}
+
 /// Calibrated K-weighted auto-gain compensation curves for MS-20 REV 1 & REV 2 pre-filter DRIVE
 /// (`0..=24 dB` in 4 steps of `6 dB`: derived from circuit drive saturation measurements).
 const AUTO_GAIN_CURVE_REV1: Curve<4> = Curve([-4.20, -7.35, -8.80, -9.68]);
@@ -251,16 +287,32 @@ impl ControlFrame {
         p.mg_rate = ev(tapers.mg_rate, self.mg_freq, LfoModTarget::MgFreq);
         p.eg1.delay = ev(tapers.eg1_delay, self.eg1_delay, LfoModTarget::Eg1Delay);
         p.eg1.attack = ev(tapers.eg1_attack, self.eg1_attack, LfoModTarget::Eg1Attack);
-        p.eg1.release = ev(tapers.eg1_release, self.eg1_release, LfoModTarget::Eg1Release);
+        p.eg1.release = ev(
+            tapers.eg1_release,
+            self.eg1_release,
+            LfoModTarget::Eg1Release,
+        );
         p.eg2.hold = tapers.eval_norm(tapers.eg2_hold, f64::from(self.eg2_hold.clamp(0.0, 1.0)));
         p.eg2.attack = ev(tapers.eg2_attack, self.eg2_attack, LfoModTarget::Eg2Attack);
         p.eg2.decay = ev(tapers.eg2_decay, self.eg2_decay, LfoModTarget::Eg2Decay);
-        p.eg2.sustain = ev(tapers.eg2_sustain, self.eg2_sustain, LfoModTarget::Eg2Sustain);
-        p.eg2.release = ev(tapers.eg2_release, self.eg2_release, LfoModTarget::Eg2Release);
+        p.eg2.sustain = ev(
+            tapers.eg2_sustain,
+            self.eg2_sustain,
+            LfoModTarget::Eg2Sustain,
+        );
+        p.eg2.release = ev(
+            tapers.eg2_release,
+            self.eg2_release,
+            LfoModTarget::Eg2Release,
+        );
         p.volume = ev(tapers.volume, self.volume, LfoModTarget::Volume);
         p.esp_gain = tapers.eval_norm(tapers.esp_gain, f64::from(self.esp_level.clamp(0.0, 1.0)));
-        p.esp_low_cut = tapers.eval_norm(tapers.esp_low_cut, f64::from(self.esp_low.clamp(0.0, 1.0)));
-        p.esp_high_cut = tapers.eval_norm(tapers.esp_high_cut, f64::from(self.esp_high.clamp(0.0, 1.0)));
+        p.esp_low_cut =
+            tapers.eval_norm(tapers.esp_low_cut, f64::from(self.esp_low.clamp(0.0, 1.0)));
+        p.esp_high_cut = tapers.eval_norm(
+            tapers.esp_high_cut,
+            f64::from(self.esp_high.clamp(0.0, 1.0)),
+        );
         p.esp_cv_adjust = tapers.eval_norm(tapers.esp_cv, f64::from(self.esp_cv.clamp(0.0, 1.0)));
         p.esp_threshold = tapers.eval_norm(tapers.esp_thr, f64::from(self.esp_thr.clamp(0.0, 1.0)));
         p
@@ -289,7 +341,8 @@ struct VoiceSlot {
 
 impl VoiceSlot {
     fn new(voice: Voice, idx: usize) -> Self {
-        let seed = 0x1F20_2026_0000_0001_u64.wrapping_add((idx as u64 + 1) * 0x9E37_79B9_7F4A_7C15);
+        let voice_offset = (idx as u64 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        let seed = 0x1F20_2026_0000_0001_u64.wrapping_add(voice_offset);
         Self {
             voice,
             character: Character::new(seed),
@@ -429,7 +482,9 @@ impl PolyEngine {
         }
     }
 
-    pub fn tapers(&self) -> &TaperTable { &self.tapers }
+    pub fn tapers(&self) -> &TaperTable {
+        &self.tapers
+    }
 
     pub fn all_notes_off(&mut self) {
         self.held_len = 0;
@@ -482,12 +537,7 @@ impl PolyEngine {
         s.voice.note_off();
     }
 
-    fn handle_note_on(
-        &mut self,
-        note: u8,
-        cf: &ControlFrame,
-        lfo_settings: &[LfoSettings; LFOS],
-    ) {
+    fn handle_note_on(&mut self, note: u8, cf: &ControlFrame, lfo_settings: &[LfoSettings; LFOS]) {
         let is_unison = cf.unison;
         let is_poly = cf.poly && !cf.unison;
         let n_voices = cf.voices.clamp(2, MAX_PRIMARY_VOICES);
@@ -495,7 +545,10 @@ impl PolyEngine {
 
         if !is_poly {
             // MONO or UNISON
-            if let Some(pos) = self.held_keys[..self.held_len].iter().position(|&k| k == note) {
+            if let Some(pos) = self.held_keys[..self.held_len]
+                .iter()
+                .position(|&k| k == note)
+            {
                 for j in pos + 1..self.held_len {
                     self.held_keys[j - 1] = self.held_keys[j];
                 }
@@ -517,10 +570,17 @@ impl PolyEngine {
                 let restart_shared = !was_sounding || cf.retrigger;
                 for k in 0..count {
                     self.trigger_slot(k, target, cf.retrigger, was_sounding);
-                    self.lfos.note_on(Some(k), lfo_settings, k == 0 && restart_shared);
+                    self.lfos
+                        .note_on(Some(k), lfo_settings, k == 0 && restart_shared);
                     if cf.doubled {
-                        self.trigger_slot(MAX_PRIMARY_VOICES + k, target, cf.retrigger, was_sounding);
-                        self.lfos.note_on(Some(MAX_PRIMARY_VOICES + k), lfo_settings, false);
+                        self.trigger_slot(
+                            MAX_PRIMARY_VOICES + k,
+                            target,
+                            cf.retrigger,
+                            was_sounding,
+                        );
+                        self.lfos
+                            .note_on(Some(MAX_PRIMARY_VOICES + k), lfo_settings, false);
                     }
                 }
             }
@@ -548,7 +608,8 @@ impl PolyEngine {
 
         let restart_shared = !any_held_before || cf.retrigger;
         self.trigger_slot(chosen, note, true, false);
-        self.lfos.note_on(Some(chosen), lfo_settings, restart_shared);
+        self.lfos
+            .note_on(Some(chosen), lfo_settings, restart_shared);
         if cf.doubled {
             let twin = MAX_PRIMARY_VOICES + chosen;
             self.trigger_slot(twin, note, true, false);
@@ -562,7 +623,10 @@ impl PolyEngine {
         let n_voices = cf.voices.clamp(2, MAX_PRIMARY_VOICES);
 
         if !is_poly {
-            if let Some(pos) = self.held_keys[..self.held_len].iter().position(|&k| k == note) {
+            if let Some(pos) = self.held_keys[..self.held_len]
+                .iter()
+                .position(|&k| k == note)
+            {
                 for j in pos + 1..self.held_len {
                     self.held_keys[j - 1] = self.held_keys[j];
                 }
@@ -636,7 +700,10 @@ impl PolyEngine {
         let cutoff_lift = self.aftertouch * AFTERTOUCH_LP_LIFT;
 
         // Handle mode switches cleanly so no orphaned voices linger
-        if cf.poly != self.last_poly || cf.unison != self.last_unison || cf.doubled != self.last_doubled {
+        if cf.poly != self.last_poly
+            || cf.unison != self.last_unison
+            || cf.doubled != self.last_doubled
+        {
             if !cf.doubled && self.last_doubled {
                 for k in MAX_PRIMARY_VOICES..MAX_TOTAL_VOICES {
                     if self.slots[k].held {
@@ -671,7 +738,6 @@ impl PolyEngine {
         );
 
         let mut ev_idx = 0usize;
-        let ev_len = self.arp_out_buf.len();
         let lfo_active = lfo_routing.any();
         let glide_k = glide_share(self.sample_rate) as f32;
         let ag_alpha = 1.0 - (-1.0 / (0.020 * self.sample_rate)).exp();
@@ -680,42 +746,21 @@ impl PolyEngine {
         let mut active_list = [0usize; MAX_TOTAL_VOICES];
 
         while pos < frames {
-            let first_sub_end = (pos + CTRL_SUB_BLOCK).min(frames);
-
-            // Dispatch any MIDI / Arp note events landing within the first 32-sample sub-block
-            while ev_idx < ev_len && (self.arp_out_buf[ev_idx].offset as usize) < first_sub_end {
-                let ev = self.arp_out_buf[ev_idx];
-                ev_idx += 1;
+            let (due, sub_end) =
+                plan_render_span(pos, frames, &self.arp_out_buf[ev_idx..], lfo_active);
+            for i in ev_idx..ev_idx + due {
+                let ev = self.arp_out_buf[i];
                 if ev.on {
                     self.handle_note_on(ev.note, cf, lfo_settings);
                 } else {
                     self.handle_note_off(ev.note, cf);
                 }
             }
-
-            // When no LFO routing is active, coalesce consecutive event-free 32-sample sub-blocks
-            // into one parallel pool dispatch (up to `MAX_SUB_BLOCK` frames). Inside each worker,
-            // per-voice ENTROPY drift still updates on the exact `CTRL_SUB_BLOCK` cadence.
-            let sub_end = if lfo_active {
-                first_sub_end
-            } else {
-                let limit = (pos + MAX_SUB_BLOCK).min(frames);
-                if ev_idx < ev_len {
-                    let ev_off = self.arp_out_buf[ev_idx].offset as usize;
-                    let aligned = pos + ((ev_off - pos) / CTRL_SUB_BLOCK) * CTRL_SUB_BLOCK;
-                    limit.min(aligned.max(first_sub_end))
-                } else {
-                    limit
-                }
-            };
+            ev_idx += due;
             let sub_len = sub_end - pos;
 
             // Advance 4-LFO bank & publish 60 FPS oscilloscope scope
-            let lfo_tr = LfoTransport {
-                bpm: transport.tempo(),
-                beat_pos: transport.beat_pos,
-                playing: transport.playing,
-            };
+            let lfo_tr = lfo_transport_at(transport, pos, self.sample_rate);
             self.lfos
                 .process(lfo_settings, lfo_tr, sub_len, Some(lfo_scope));
 
@@ -726,18 +771,31 @@ impl PolyEngine {
                     .target_offsets(lfo_routing, lfo_settings, None, &mut shared_offs);
             }
 
-            let eff_entropy = f64::from(apply_offset(cf.entropy, shared_offs[LfoModTarget::Entropy.index()]));
-            let eff_spread = f64::from(apply_offset(cf.spread, shared_offs[LfoModTarget::Spread.index()]));
-            let eff_inner = f64::from(apply_offset(cf.inner, shared_offs[LfoModTarget::Inner.index()]));
-            let eff_double_cents =
-                f64::from(apply_offset(cf.double_cents / 100.0, shared_offs[LfoModTarget::Double.index()]))
-                    * 100.0;
-            let eff_drive_db =
-                f64::from(apply_offset(cf.drive_db / 24.0, shared_offs[LfoModTarget::Drive.index()])) * 24.0;
-            let eff_level_db =
-                f64::from(apply_offset((cf.level_db + 30.0) / 42.0, shared_offs[LfoModTarget::Level.index()]))
-                    * 42.0
-                    - 30.0;
+            let eff_entropy = f64::from(apply_offset(
+                cf.entropy,
+                shared_offs[LfoModTarget::Entropy.index()],
+            ));
+            let eff_spread = f64::from(apply_offset(
+                cf.spread,
+                shared_offs[LfoModTarget::Spread.index()],
+            ));
+            let eff_inner = f64::from(apply_offset(
+                cf.inner,
+                shared_offs[LfoModTarget::Inner.index()],
+            ));
+            let eff_double_cents = f64::from(apply_offset(
+                cf.double_cents / 100.0,
+                shared_offs[LfoModTarget::Double.index()],
+            )) * 100.0;
+            let eff_drive_db = f64::from(apply_offset(
+                cf.drive_db / 24.0,
+                shared_offs[LfoModTarget::Drive.index()],
+            )) * 24.0;
+            let eff_level_db = f64::from(apply_offset(
+                (cf.level_db + 30.0) / 42.0,
+                shared_offs[LfoModTarget::Level.index()],
+            )) * 42.0
+                - 30.0;
 
             // Compute calibrated auto-gain compensation for DRIVE
             let ag_curve = if cf.ftype {
@@ -789,7 +847,11 @@ impl PolyEngine {
                 &mut self.slots,
                 |slot, idx| {
                     let is_twin = idx >= MAX_PRIMARY_VOICES;
-                    let k = if is_twin { idx - MAX_PRIMARY_VOICES } else { idx };
+                    let k = if is_twin {
+                        idx - MAX_PRIMARY_VOICES
+                    } else {
+                        idx
+                    };
 
                     // Update stereo target pan gains & display position
                     let (tl, tr, tpos) = if cf.doubled {
@@ -808,7 +870,8 @@ impl PolyEngine {
                     } else if is_mono {
                         (1.0, 1.0, 0.0)
                     } else {
-                        let (gl, gr) = voice_gains(eff_spread, eff_inner, cf.placement, k, n_voices);
+                        let (gl, gr) =
+                            voice_gains(eff_spread, eff_inner, cf.placement, k, n_voices);
                         let at = voice_at(eff_spread, eff_inner, cf.placement, k, n_voices) as f32;
                         (gl, gr, at)
                     };
@@ -845,13 +908,15 @@ impl PolyEngine {
                         0.0
                     };
 
-                    // Step voice in exact `CTRL_SUB_BLOCK` chunks so ENTROPY drift cadence
-                    // and idle voice deactivation remain identical even on coalesced spans.
+                    // Keep drift updates and idle checks on the host block's control grid,
+                    // with partial chunks at note boundaries and at the end of the block.
                     let mut off = 0usize;
                     while off < sub_len {
-                        let chunk = (sub_len - off).min(CTRL_SUB_BLOCK);
+                        let to_tick = CTRL_SUB_BLOCK - (pos + off) % CTRL_SUB_BLOCK;
+                        let chunk = (sub_len - off).min(to_tick);
                         let (ent_cents, ent_cutoff) =
-                            slot.character.advance(chunk as u32, eff_entropy, sample_rate);
+                            slot.character
+                                .advance(chunk as u32, eff_entropy, sample_rate);
                         slot.voice.set_voice_detune_cents(ent_cents + dbl_cents);
                         let _ = slot.voice.set_voice_cutoff_offset(ent_cutoff);
                         slot.pan_pos += (slot.target_pos - slot.pan_pos) * 0.25;
@@ -909,6 +974,628 @@ impl PolyEngine {
             esp_trig_led: esp.trig_led as f32,
             auto_gain_db: self.auto_gain_db_now,
             voice_dots: dots,
+        }
+    }
+}
+
+#[cfg(test)]
+mod timing_tests {
+    use super::*;
+    use crate::lfo::LfoWave;
+
+    const SAMPLE_RATE: f64 = 48_000.0;
+
+    fn dispatch_schedule(
+        events: &[ArpNoteEvent],
+        frames: usize,
+        lfo_active: bool,
+    ) -> Vec<(usize, bool, u8)> {
+        let mut dispatched = Vec::new();
+        let mut remaining = events;
+        let mut pos = 0;
+        while pos < frames {
+            let (due, end) = plan_render_span(pos, frames, remaining, lfo_active);
+            assert!(end > pos && end <= frames && end - pos <= MAX_SUB_BLOCK);
+            dispatched.extend(
+                remaining[..due]
+                    .iter()
+                    .map(|event| (pos, event.on, event.note)),
+            );
+            remaining = &remaining[due..];
+            pos = end;
+        }
+        assert!(remaining.is_empty());
+        dispatched
+    }
+
+    #[test]
+    fn bypassed_midi_dispatches_at_its_sample_in_stage_order() {
+        let mut arp = ArpStage::new(SAMPLE_RATE as f32);
+        arp.note_on(271, 60, 1.0, 0);
+        arp.note_off(300, 60, 0);
+        arp.note_on(300, 62, 1.0, 0);
+        arp.note_off(320, 62, 0);
+        let mut events = Vec::with_capacity(1024);
+        arp.process_block(
+            SAMPLE_RATE as f32,
+            ArpTransport::default(),
+            321,
+            &ArpParamsValues::default(),
+            &[],
+            &mut events,
+        );
+        for lfo_active in [false, true] {
+            assert_eq!(
+                dispatch_schedule(&events, 321, lfo_active),
+                [
+                    (271, true, 60),
+                    (300, false, 60),
+                    (300, true, 62),
+                    (320, false, 62)
+                ]
+            );
+        }
+    }
+
+    #[test]
+    fn generated_arp_gate_dispatches_at_its_sample() {
+        let mut arp = ArpStage::new(SAMPLE_RATE as f32);
+        arp.note_on(271, 60, 1.0, 0);
+        let mut events = Vec::with_capacity(1024);
+        let params = ArpParamsValues {
+            on: true,
+            shape: arp_contour::Shape::Up as usize,
+            rate: 5, // Sixteenth notes.
+            gate: 50.0,
+            ..ArpParamsValues::default()
+        };
+        arp.process_block(
+            SAMPLE_RATE as f32,
+            ArpTransport::default(),
+            3300,
+            &params,
+            &[],
+            &mut events,
+        );
+        for lfo_active in [false, true] {
+            assert_eq!(
+                dispatch_schedule(&events, 3300, lfo_active),
+                [(271, true, 60), (3271, false, 60)]
+            );
+        }
+    }
+
+    #[test]
+    fn event_splits_preserve_control_grid_and_coalescing() {
+        let event = ArpNoteEvent {
+            offset: 271,
+            on: true,
+            note: 60,
+            velocity: 1.0,
+            channel: 0,
+        };
+        let events = &[event];
+        assert_eq!(plan_render_span(0, 600, events, false), (0, 256));
+        assert_eq!(plan_render_span(256, 600, events, false), (0, 271));
+        assert_eq!(plan_render_span(271, 600, events, false), (1, 512));
+        assert_eq!(plan_render_span(256, 600, events, true), (0, 271));
+        assert_eq!(plan_render_span(271, 600, events, true), (1, 288));
+        assert_eq!(plan_render_span(288, 600, &[], true), (0, 320));
+    }
+
+    #[test]
+    fn free_sync_lfo_uses_the_beat_at_each_span_start() {
+        let settings = [LfoSettings {
+            timed: true,
+            wave: LfoWave::Sawtooth,
+            ..LfoSettings::default()
+        }; LFOS];
+        let transport = ArpTransport {
+            bpm: Some(120.0),
+            beat_pos: Some(8.25),
+            playing: true,
+        };
+        let mut lfos = LfoBank::new(SAMPLE_RATE);
+        for (pos, len) in [(0, 17), (17, 15), (32, 32), (64, 32)] {
+            lfos.process(
+                &settings,
+                lfo_transport_at(transport, pos, SAMPLE_RATE),
+                len,
+                None,
+            );
+            let expected = -0.5 + pos as f32 / 12_000.0;
+            assert!((lfos.shared_value(0) - expected).abs() < 1e-6);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ms20_circuit::{circuit::Filters, part::MeasuredLaw};
+
+    fn assert_fraction(actual: f64, expected: f64, label: impl std::fmt::Debug) {
+        assert!(
+            (actual - expected).abs() < 1e-12,
+            "{label:?}: expected {expected}, got {actual}"
+        );
+    }
+
+    #[test]
+    fn taper_table_caches_the_controls_for_each_build() {
+        let reference = Calibration::REFERENCE_2026_11_23;
+        for cal in [
+            Calibration::DRAWING,
+            reference,
+            reference.with_filters(Filters::Klm307),
+        ] {
+            let table = TaperTable::new(&cal);
+            for (control, cached) in [
+                (Control::PulseWidth, table.pulse_width),
+                (Control::Interval, table.interval),
+                (Control::MasterTune, table.master_tune),
+                (Control::Portamento, table.portamento),
+                (Control::MixerOne, table.mixer_one),
+                (Control::MixerTwo, table.mixer_two),
+                (Control::PitchMg, table.pitch_mg),
+                (Control::PitchEg, table.pitch_eg),
+                (Control::HpCutoff, table.hp_cutoff),
+                (Control::HpPeak, table.hp_peak),
+                (Control::HpMg, table.hp_mg),
+                (Control::HpEg, table.hp_eg),
+                (Control::LpCutoff, table.lp_cutoff),
+                (Control::LpPeak, table.lp_peak),
+                (Control::LpMg, table.lp_mg),
+                (Control::LpEg, table.lp_eg),
+                (Control::Eg1Delay, table.eg1_delay),
+                (Control::Eg1Attack, table.eg1_attack),
+                (Control::Eg1Release, table.eg1_release),
+                (Control::Eg2Hold, table.eg2_hold),
+                (Control::Eg2Attack, table.eg2_attack),
+                (Control::Eg2Decay, table.eg2_decay),
+                (Control::Eg2Sustain, table.eg2_sustain),
+                (Control::Eg2Release, table.eg2_release),
+                (Control::MgRate, table.mg_rate),
+                (Control::MgShape, table.mg_shape),
+                (Control::Volume, table.volume),
+                (Control::EspGain, table.esp_gain),
+                (Control::EspLowCut, table.esp_low_cut),
+                (Control::EspHighCut, table.esp_high_cut),
+                (Control::EspCvAdjust, table.esp_cv),
+                (Control::EspThreshold, table.esp_thr),
+            ] {
+                let expected = control.taper(cal.build).expect("panel control has a taper");
+                assert_eq!(cached, expected, "{control:?} in {:?}", cal.build);
+            }
+        }
+    }
+
+    #[test]
+    fn taper_table_evaluates_generic_curves_and_clamps_travel() {
+        let table = TaperTable::new(&Calibration::DRAWING);
+        for (taper, midpoint) in [
+            (Taper::A, 1.0 / 11.0),
+            (Taper::B, 0.5),
+            (Taper::C, 10.0 / 11.0),
+        ] {
+            for (travel, expected) in [(-0.25, 0.0), (0.5, midpoint), (1.25, 1.0)] {
+                assert_fraction(table.eval_norm(taper, travel), expected, (taper, travel));
+            }
+        }
+        assert_fraction(table.eval_norm(Taper::B, 0.25), 0.25, Taper::B);
+    }
+
+    #[test]
+    fn taper_table_interpolates_measured_marks_and_preserves_track_ends() {
+        let table = TaperTable::new(&Calibration::REFERENCE_2026_11_23);
+        // This measured track starts above zero, so clamping travel must precede evaluation.
+        let law = MeasuredLaw::PulseWidth;
+        let taper = Taper::Measured(law);
+        let marks = law.marks();
+        for (travel, expected) in [
+            (-0.25, marks[0]),
+            (0.5, marks[5]),
+            (0.55, (marks[5] + marks[6]) * 0.5),
+            (1.25, marks[10]),
+        ] {
+            assert_fraction(table.eval_norm(taper, travel), expected, (taper, travel));
+        }
+    }
+
+    fn control_frame() -> ControlFrame {
+        ControlFrame {
+            wave1: 0,
+            pw: 0.25,
+            scale1: 0,
+            porta: 1.25,
+            wave2: 0,
+            pitch: 0.5,
+            scale2: 0,
+            tune: 0.625,
+            lvl1: 0.125,
+            lvl2: 0.375,
+            fm_mg: 0.6875,
+            fm_eg1: 0.8125,
+            hp_cut: 0.1875,
+            hp_peak: 0.21875,
+            hp_mg: 0.28125,
+            hp_eg2: 0.3125,
+            lp_cut: 0.4375,
+            lp_peak: 0.46875,
+            lp_mg: 0.53125,
+            lp_eg2: 0.5625,
+            mg_wave: 0.59375,
+            mg_freq: 0.65625,
+            eg1_delay: 0.40625,
+            eg1_attack: 0.34375,
+            eg1_release: 0.71875,
+            eg2_hold: 0.15625,
+            eg2_attack: 0.75,
+            eg2_decay: 0.78125,
+            eg2_sustain: 0.84375,
+            eg2_release: 0.875,
+            volume: 0.90625,
+            esp_level: -0.25,
+            esp_low: 0.0625,
+            esp_high: 0.09375,
+            esp_cv: 0.96875,
+            esp_thr: 0.03125,
+            sync: false,
+            fm: false,
+            ftype: false,
+            quality_hi: false,
+            trig_sw: false,
+            poly: true,
+            unison: false,
+            voices: 4,
+            entropy: 0.0,
+            priority: NotePriority::Last,
+            retrigger: false,
+            doubled: false,
+            placement: Placement::Centre,
+            spread: 0.0,
+            inner: 0.0,
+            double_cents: 0.0,
+            drive_db: 0.0,
+            auto_gain: false,
+            level_db: 0.0,
+        }
+    }
+
+    #[test]
+    fn control_frame_maps_waveforms_and_range_detents() {
+        let tapers = TaperTable::new(&Calibration::DRAWING);
+        let mut frame = control_frame();
+        for (index, wave1, wave2, range) in [
+            (0, WaveformOne::Triangle, WaveformTwo::Saw, 8),
+            (1, WaveformOne::Saw, WaveformTwo::Square, 4),
+            (2, WaveformOne::Pulse, WaveformTwo::Pulse, 2),
+            (3, WaveformOne::Noise, WaveformTwo::Ring, 1),
+            (-1, WaveformOne::Noise, WaveformTwo::Ring, 1),
+            (4, WaveformOne::Noise, WaveformTwo::Ring, 1),
+        ] {
+            frame.wave1 = index;
+            frame.scale1 = index;
+            // Exercise the other oscillator in a separate conversion to catch crossed selectors.
+            let panel = frame.to_panel(&tapers, &[0.0; LfoModTarget::COUNT]);
+            assert_eq!((panel.waveform_one, panel.range_one), (wave1, range));
+            assert_eq!((panel.waveform_two, panel.range_two), (WaveformTwo::Saw, 8));
+
+            let panel = ControlFrame {
+                wave1: 0,
+                scale1: 0,
+                wave2: index,
+                scale2: index,
+                ..frame
+            }
+            .to_panel(&tapers, &[0.0; LfoModTarget::COUNT]);
+            assert_eq!(
+                (panel.waveform_one, panel.range_one),
+                (WaveformOne::Triangle, 8)
+            );
+            assert_eq!((panel.waveform_two, panel.range_two), (wave2, range));
+        }
+    }
+
+    #[test]
+    fn control_frame_applies_lfo_offsets_before_evaluating_tapers() {
+        use LfoModTarget as Target;
+
+        let cal = Calibration::REFERENCE_2026_11_23;
+        let tapers = TaperTable::new(&cal);
+        let frame = control_frame();
+        let routed = [
+            (Control::PulseWidth, Target::Pw, frame.pw),
+            (Control::Interval, Target::Pitch, frame.pitch),
+            (Control::MasterTune, Target::Tune, frame.tune),
+            (Control::MixerOne, Target::Lvl1, frame.lvl1),
+            (Control::MixerTwo, Target::Lvl2, frame.lvl2),
+            (Control::PitchMg, Target::FmMg, frame.fm_mg),
+            (Control::PitchEg, Target::FmEg1, frame.fm_eg1),
+            (Control::HpCutoff, Target::HpCut, frame.hp_cut),
+            (Control::HpPeak, Target::HpPeak, frame.hp_peak),
+            (Control::HpMg, Target::HpMg, frame.hp_mg),
+            (Control::HpEg, Target::HpEg2, frame.hp_eg2),
+            (Control::LpCutoff, Target::LpCut, frame.lp_cut),
+            (Control::LpPeak, Target::LpPeak, frame.lp_peak),
+            (Control::LpMg, Target::LpMg, frame.lp_mg),
+            (Control::LpEg, Target::LpEg2, frame.lp_eg2),
+            (Control::MgShape, Target::MgWave, frame.mg_wave),
+            (Control::MgRate, Target::MgFreq, frame.mg_freq),
+            (Control::Eg1Delay, Target::Eg1Delay, frame.eg1_delay),
+            (Control::Eg1Attack, Target::Eg1Attack, frame.eg1_attack),
+            (Control::Eg1Release, Target::Eg1Release, frame.eg1_release),
+            (Control::Eg2Attack, Target::Eg2Attack, frame.eg2_attack),
+            (Control::Eg2Decay, Target::Eg2Decay, frame.eg2_decay),
+            (Control::Eg2Sustain, Target::Eg2Sustain, frame.eg2_sustain),
+            (Control::Eg2Release, Target::Eg2Release, frame.eg2_release),
+            (Control::Volume, Target::Volume, frame.volume),
+        ];
+        let expected = |control: Control, travel: f64| {
+            let mark = travel * 10.0;
+            let position = match control {
+                Control::MasterTune | Control::Interval => mark - 5.0,
+                _ => mark,
+            };
+            control
+                .electrical_with(position, AudioLaw::GenericTwoDecades, cal.build)
+                .expect("valid dial mark")
+        };
+
+        let mut offsets = [0.0; Target::COUNT];
+        let unmodulated = frame.to_panel(&tapers, &offsets);
+        for (control, target, base) in routed {
+            assert_fraction(
+                control.get(&unmodulated),
+                expected(control, f64::from(base)),
+                control,
+            );
+
+            // Move one LFO destination at a time so an offset sent to the wrong control fails.
+            offsets[target.index()] = if base > 0.5 { -0.125 } else { 0.125 };
+            let modulated = frame.to_panel(&tapers, &offsets);
+            let travel = f64::from(base) + f64::from(offsets[target.index()]);
+            assert_fraction(control.get(&modulated), expected(control, travel), control);
+            for (other, _, _) in routed {
+                if other != control {
+                    assert_eq!(other.get(&modulated), other.get(&unmodulated), "{other:?}");
+                }
+            }
+            offsets[target.index()] = 0.0;
+        }
+
+        offsets[Target::Pw.index()] = -0.5;
+        offsets[Target::Pitch.index()] = 0.75;
+        let modulated = frame.to_panel(&tapers, &offsets);
+        assert_fraction(
+            modulated.pulse_width,
+            expected(Control::PulseWidth, 0.0),
+            "PW lower bound",
+        );
+        assert_fraction(
+            modulated.interval,
+            expected(Control::Interval, 1.0),
+            "PITCH upper bound",
+        );
+
+        for (control, travel) in [
+            (Control::Portamento, 1.0),
+            (Control::Eg2Hold, f64::from(frame.eg2_hold)),
+            (Control::EspGain, 0.0),
+            (Control::EspLowCut, f64::from(frame.esp_low)),
+            (Control::EspHighCut, f64::from(frame.esp_high)),
+            (Control::EspCvAdjust, f64::from(frame.esp_cv)),
+            (Control::EspThreshold, f64::from(frame.esp_thr)),
+        ] {
+            assert_fraction(
+                control.get(&unmodulated),
+                expected(control, travel),
+                control,
+            );
+            assert_eq!(
+                control.get(&modulated),
+                control.get(&unmodulated),
+                "{control:?}"
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod poly_engine_tests {
+    use super::*;
+    use crate::arp::ArpInputKind;
+    use std::sync::Once;
+
+    fn controls() -> ControlFrame {
+        ControlFrame {
+            wave1: 1,
+            pw: 0.5,
+            scale1: 2,
+            porta: 0.0,
+            wave2: 0,
+            pitch: 0.5,
+            scale2: 1,
+            tune: 0.5,
+            lvl1: 0.7,
+            lvl2: 0.0,
+            fm_mg: 0.0,
+            fm_eg1: 0.0,
+            hp_cut: 0.0,
+            hp_peak: 0.0,
+            hp_mg: 0.0,
+            hp_eg2: 0.0,
+            lp_cut: 0.7,
+            lp_peak: 0.0,
+            lp_mg: 0.0,
+            lp_eg2: 0.0,
+            mg_wave: 0.5,
+            mg_freq: 0.5,
+            eg1_delay: 0.0,
+            eg1_attack: 0.0,
+            eg1_release: 0.0,
+            eg2_hold: 0.0,
+            eg2_attack: 0.0,
+            eg2_decay: 0.0,
+            eg2_sustain: 1.0,
+            eg2_release: 0.25,
+            volume: 0.7,
+            esp_level: 0.5,
+            esp_low: 0.1,
+            esp_high: 0.9,
+            esp_cv: 0.5,
+            esp_thr: 0.5,
+            sync: false,
+            fm: false,
+            ftype: false,
+            quality_hi: false,
+            trig_sw: false,
+            poly: true,
+            unison: false,
+            voices: 2,
+            entropy: 0.0,
+            priority: NotePriority::Last,
+            retrigger: true,
+            doubled: false,
+            placement: Placement::from_index(0),
+            spread: 0.0,
+            inner: 0.0,
+            double_cents: 0.0,
+            drive_db: 0.0,
+            auto_gain: false,
+            level_db: 0.0,
+        }
+    }
+
+    fn engine(cf: &ControlFrame) -> PolyEngine {
+        const SAMPLE_RATE: f64 = 48_000.0;
+        static WARM: Once = Once::new();
+        WARM.call_once(|| {
+            crate::ensure_precomputed();
+            ms20::hi::voice::warm_voice_template(&crate::CAL, SAMPLE_RATE)
+                .expect("prepare the voice template");
+        });
+        let panel = cf.to_panel(&TaperTable::new(&crate::CAL), &[0.0; LfoModTarget::COUNT]);
+        PolyEngine::new(&panel, &crate::CAL, SAMPLE_RATE).expect("construct the polyphonic engine")
+    }
+
+    fn render<const N: usize>(
+        engine: &mut PolyEngine,
+        cf: &ControlFrame,
+        events: &[ArpInputEvent],
+    ) -> [[f32; N]; 2] {
+        let mut left = [f32::NAN; N];
+        let mut right = [f32::NAN; N];
+        engine.process_block(
+            cf,
+            &ArpParamsValues::default(),
+            events,
+            ArpTransport::default(),
+            &[LfoSettings::default(); LFOS],
+            &LfoRouting::default(),
+            &LfoScope::new(),
+            &[],
+            &mut left,
+            &mut right,
+        );
+        assert!(
+            left.iter().chain(&right).all(|sample| sample.is_finite()),
+            "process_block must write finite audio to both channels"
+        );
+        [left, right]
+    }
+
+    fn held_notes(slots: &[VoiceSlot]) -> Vec<u8> {
+        let mut notes: Vec<_> = slots
+            .iter()
+            .filter(|slot| slot.held)
+            .map(|slot| slot.midi_note)
+            .collect();
+        notes.sort_unstable();
+        notes
+    }
+
+    #[test]
+    fn process_block_gates_and_releases_each_polyphonic_note() {
+        let cf = controls();
+        let mut engine = engine(&cf);
+        let note_on = |note| ArpInputEvent {
+            offset: 0,
+            kind: ArpInputKind::NoteOn {
+                note,
+                velocity: 1.0,
+                channel: 0,
+            },
+        };
+        let note_off = |note| ArpInputEvent {
+            offset: 0,
+            kind: ArpInputKind::NoteOff { note, channel: 0 },
+        };
+
+        let stereo = render::<1024>(&mut engine, &cf, &[note_on(60), note_on(64)]);
+        assert_eq!(held_notes(&engine.slots), [60, 64]);
+        assert!(engine
+            .slots
+            .iter()
+            .filter(|slot| slot.held)
+            .all(|slot| slot.active && slot.voice.key_held()));
+        for channel in stereo {
+            assert!(channel.iter().any(|sample| sample.abs() > 0.01));
+        }
+
+        render::<32>(&mut engine, &cf, &[note_off(60)]);
+        assert_eq!(held_notes(&engine.slots), [64]);
+        for slot in &engine.slots {
+            assert_eq!(slot.voice.key_held(), slot.held);
+        }
+
+        render::<32>(&mut engine, &cf, &[note_off(64)]);
+        assert!(held_notes(&engine.slots).is_empty());
+        assert!(engine.slots.iter().all(|slot| !slot.voice.key_held()));
+    }
+
+    #[test]
+    fn doubled_polyphony_caps_at_ten_pairs_and_steals_the_oldest() {
+        let cf = ControlFrame {
+            voices: MAX_TOTAL_VOICES,
+            doubled: true,
+            ..controls()
+        };
+        let mut engine = engine(&cf);
+        let lfos = [LfoSettings::default(); LFOS];
+
+        for note in 48..58 {
+            engine.handle_note_on(note, &cf, &lfos);
+        }
+        assert_eq!(
+            held_notes(&engine.slots[..MAX_PRIMARY_VOICES]),
+            (48..58).collect::<Vec<_>>()
+        );
+        for note in 58..60 {
+            engine.handle_note_on(note, &cf, &lfos);
+            let (primary, twins) = engine.slots.split_at(MAX_PRIMARY_VOICES);
+            assert_eq!(held_notes(primary), (note - 9..=note).collect::<Vec<_>>());
+            assert_eq!(primary.len(), twins.len());
+            for (slot, twin) in primary.iter().zip(twins) {
+                assert!(slot.held && twin.held);
+                assert_eq!(slot.midi_note, twin.midi_note);
+            }
+        }
+    }
+
+    #[test]
+    fn process_block_stays_at_idle_leakage_floor_without_notes() {
+        let cf = controls();
+        let mut engine = engine(&cf);
+
+        let stereo = render::<513>(&mut engine, &cf, &[]);
+        // The calibrated LO VCA has nonzero closed-gate feedthrough.
+        for channel in stereo {
+            let peak = channel
+                .iter()
+                .map(|sample| sample.abs())
+                .fold(0.0, f32::max);
+            assert!(peak < 0.002, "idle peak amplitude was {peak}");
         }
     }
 }

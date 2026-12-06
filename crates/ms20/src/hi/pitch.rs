@@ -503,8 +503,10 @@ impl PitchPath {
                 self.bus
                     .bases_mod(t1.input(c1), t2.input(c2), mg_triangle, eg1_vco)
             };
-            let (i0, ln0) = t1.current_cached(c1, base + self.shifts[0], &mut self.current_cache[0]);
-            let (i1, ln1) = t2.current_cached(c2, base + self.shifts[1], &mut self.current_cache[1]);
+            let (i0, ln0) =
+                t1.current_cached(c1, base + self.shifts[0], &mut self.current_cache[0]);
+            let (i1, ln1) =
+                t2.current_cached(c2, base + self.shifts[1], &mut self.current_cache[1]);
             self.currents = [i0, i1];
             self.ln_currents = [ln0, ln1];
             self.last_to_vcf = to_vcf;
@@ -553,10 +555,8 @@ impl PitchPath {
         let (i2, ln_i2) = if self.fm {
             // Exponential FM from VCO 1 saw/triangle (~±1.5 octaves at full VCO 1 swing).
             let mod_oct = (self.last_vco1_fm * 0.35).clamp(-3.0, 3.0);
-            let i = (self.currents[1] * mod_oct.exp2()).clamp(
-                super::vco_core::I_MIN,
-                super::vco_core::I_MAX,
-            );
+            let i = (self.currents[1] * mod_oct.exp2())
+                .clamp(super::vco_core::I_MIN, super::vco_core::I_MAX);
             (i, self.ln_currents[1] + mod_oct * std::f64::consts::LN_2)
         } else {
             (self.currents[1], self.ln_currents[1])

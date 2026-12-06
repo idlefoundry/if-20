@@ -36,3 +36,7 @@ pub mod vco_expo;
 pub mod vco_prep;
 pub mod vco_reset;
 pub mod voice;
+
+// EG1 and EG2 support intervals up to 1 ms; the ESP sets the upper host rate.
+const MIN_SAMPLE_RATE: f64 = 1_000.0;
+const MAX_SAMPLE_RATE: f64 = 1_536_000.0;
