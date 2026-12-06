@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Builds and ad-hoc signs macOS CLAP, VST3, and AUv2 (.component) bundles for IF-20,
-# then installs them into ~/Library/Audio/Plug-Ins/{CLAP,VST3,Components}.
+# then installs them into ~/Library/Audio/Plug-Ins/{CLAP,VST3,Components} (INSTALL=0 skips that,
+# as CI does). The AUv2 wrapper builds from the vendored third_party/; nothing outside the
+# repository is needed beyond Rust, CMake 3.21+ and the Xcode command line tools.
 set -euo pipefail
 
 if [ "$(uname -s)" != Darwin ]; then
@@ -14,15 +16,16 @@ name="IF-20"
 version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$crate_root/Cargo.toml" | head -n 1)"
 target_dir="${CARGO_TARGET_DIR:-$root/target}"
 bundles="$target_dir/bundled"
-kit="${PLUGIN_KIT_ROOT:-$HOME/Code/plugin-kit}"
-third="$kit/third_party"
+# clap-wrapper, the CLAP headers and Apple's AudioUnitSDK, vendored (third_party/README.md).
+third="$root/third_party"
 
 for d in clap-wrapper clap AudioUnitSDK; do
     if [ ! -d "$third/$d" ]; then
-        echo "package-macos.sh: missing $third/$d (set PLUGIN_KIT_ROOT)" >&2
+        echo "package-macos.sh: missing $third/$d (vendored in the repository)" >&2
         exit 1
     fi
 done
+command -v cmake > /dev/null || { echo "package-macos.sh: CMake 3.21 or later is not installed" >&2; exit 1; }
 
 echo "=== 1. Building release dylib + smoke_clap ==="
 (cd "$root" && CARGO_TARGET_DIR="$target_dir" cargo build --release -p if20-plugin --lib --bin smoke_clap)
