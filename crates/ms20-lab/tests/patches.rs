@@ -337,6 +337,34 @@ fn every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start() {
     }
 }
 
+/// A deck without its noise source's knots (`aux_blocks::noise_voltage`'s PWL block), or `None`
+/// when it has no noise source.
+fn without_noise_knots(deck: &str) -> Option<String> {
+    let start = deck.find("v_noise_series noise_junction 0 PWL(\n")?;
+    let end = start + deck[start..].find("+ )\n")? + "+ )\n".len();
+    Some(format!("{}{}", &deck[..start], &deck[end..]))
+}
+
+/// The noise patches' decks without the noise knots, as on Linux (glibc), where the retained
+/// gates ran. The knots are seeded Gaussian samples written at full precision through the
+/// platform C library's `ln`, `sin` and `cos`, whose last-place results differ between glibc,
+/// Apple's libm and the Microsoft C runtime: elsewhere the knots, and so the whole deck's hash,
+/// differ in their last digits while every other line must still match.
+const NOISE_DECKS_WITHOUT_KNOTS: [(&str, &str); 3] = [
+    (
+        "steam",
+        "922ed142523363444a3e1d480eb3f0b64d80f281f3128dc318103f8f61d1fbac",
+    ),
+    (
+        "sample-hold",
+        "653e23816fa4aa9cca3d3d708d937cfde09ed60d7ec7daff31c7bde6c463a82a",
+    ),
+    (
+        "pink-audio",
+        "a1983d87344e000b73c8bae56e22c4629db598dab022eddada458244cb83e502",
+    ),
+];
+
 #[test]
 fn retained_manual_gates_match_current_decks_with_only_inactive_esp_metadata_changed() {
     let results: Vec<serde_json::Value> = serde_json::from_str(include_str!(
@@ -361,10 +389,25 @@ fn retained_manual_gates_match_current_decks_with_only_inactive_esp_metadata_cha
             archived["patch"]["panel"][field] = current["patch"]["panel"][field].clone();
         }
         assert_eq!(archived, current);
-        assert_eq!(
-            result["deck_sha256"],
-            patches::deck_hash(&patches::gate_deck(patch).expect("deck"))
-        );
+        let deck = patches::gate_deck(patch).expect("deck");
+        let full = patches::deck_hash(&deck);
+        match without_noise_knots(&deck) {
+            None => assert_eq!(result["deck_sha256"], full, "{}", patch.id),
+            Some(rest) => {
+                let expected = NOISE_DECKS_WITHOUT_KNOTS
+                    .iter()
+                    .find(|(id, _)| *id == patch.id)
+                    .unwrap_or_else(|| {
+                        panic!("{}: a noise patch without a retained hash", patch.id)
+                    })
+                    .1;
+                assert_eq!(patches::deck_hash(&rest), expected, "{}", patch.id);
+                // The knots themselves only where the retained gates' C library computed them.
+                if cfg!(all(target_os = "linux", target_env = "gnu")) {
+                    assert_eq!(result["deck_sha256"], full, "{}", patch.id);
+                }
+            }
+        }
         assert_eq!(result["status"], "complete");
         assert_eq!(result["duration_seconds"], 0.025);
         assert_eq!(result["ngspice"], "ngspice-47");
