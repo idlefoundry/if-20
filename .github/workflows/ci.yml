@@ -69,22 +69,6 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      # idlefoundry/arp-contour (crates/if20-plugin/Cargo.toml) is private and the workflow's own
-      # GITHUB_TOKEN cannot read another repository. The repository secret ARP_CONTOUR_READ_TOKEN
-      # must hold a fine-grained token with read-only Contents access to idlefoundry/arp-contour
-      # alone. Only that URL is rewritten; Cargo fetches through git (CARGO_NET_GIT_FETCH_WITH_CLI).
-      - name: Read access to the private arp-contour crate
-        env:
-          ARP_CONTOUR_READ_TOKEN: ${{ secrets.ARP_CONTOUR_READ_TOKEN }}
-        run: |
-          if [ -z "$ARP_CONTOUR_READ_TOKEN" ]; then
-            echo "::error::The repository secret ARP_CONTOUR_READ_TOKEN is not set: add a fine-grained token with read-only Contents access to idlefoundry/arp-contour (Settings, Secrets and variables, Actions)."
-            exit 1
-          fi
-          git config --global \
-            "url.https://x-access-token:${ARP_CONTOUR_READ_TOKEN}@github.com/idlefoundry/arp-contour.insteadOf" \
-            https://github.com/idlefoundry/arp-contour
-
       - name: Rust (rust-toolchain.toml)
         run: rustup toolchain install
 
