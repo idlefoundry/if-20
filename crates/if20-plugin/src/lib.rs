@@ -5,6 +5,7 @@
 
 pub mod arp;
 pub mod character;
+mod clap_export;
 pub mod editor;
 pub mod engine;
 pub mod lfo;
@@ -651,5 +652,5 @@ impl Vst3Plugin for If20Test {
         &[Vst3SubCategory::Instrument, Vst3SubCategory::Synth];
 }
 
-nih_export_clap!(If20Test);
+pub use clap_export::clap_entry;
 nih_export_vst3!(If20Test);
