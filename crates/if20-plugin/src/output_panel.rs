@@ -470,8 +470,18 @@ pub fn draw_bottom_bar(pixmap: &mut Pixmap, bar: &BarRects, v: &BarView<'_>, sk:
         }
     };
 
-    draw_well_hover(pixmap, bar.prev, false, hover == Some(HitTarget::PresetPrev));
-    draw_well_hover(pixmap, bar.next, false, hover == Some(HitTarget::PresetNext));
+    draw_well_hover(
+        pixmap,
+        bar.prev,
+        false,
+        hover == Some(HitTarget::PresetPrev),
+    );
+    draw_well_hover(
+        pixmap,
+        bar.next,
+        false,
+        hover == Some(HitTarget::PresetNext),
+    );
     let vfd_special = v.save_prompt.is_some() || v.midi_learn.is_some();
     if !vfd_special {
         draw_well_hover(
@@ -530,10 +540,23 @@ pub fn draw_bottom_bar(pixmap: &mut Pixmap, bar: &BarRects, v: &BarView<'_>, sk:
     // Preset VFD readout (normal / inline Save-As / MIDI Learn / status message)
     let p_cy = (bar.preset_box[1] + bar.preset_box[3]) * 0.5;
     let pb = bar.preset_box;
-    let (bx, by, bw, bh) = (pb[0] + 3.0, pb[1] + 3.0, pb[2] - pb[0] - 6.0, pb[3] - pb[1] - 6.0);
+    let (bx, by, bw, bh) = (
+        pb[0] + 3.0,
+        pb[1] + 3.0,
+        pb[2] - pb[0] - 6.0,
+        pb[3] - pb[1] - 6.0,
+    );
     if let Some(name) = v.save_prompt {
         // Amber backlit glass: the whole VFD becomes a text field
-        fill_rrect(pixmap, bx, by, bw, bh, 4.0 * sk, Color::from_rgba8(58, 36, 10, 225));
+        fill_rrect(
+            pixmap,
+            bx,
+            by,
+            bw,
+            bh,
+            4.0 * sk,
+            Color::from_rgba8(58, 36, 10, 225),
+        );
         stroke_rrect(
             pixmap,
             bx - 1.5 * sk,
@@ -565,7 +588,15 @@ pub fn draw_bottom_bar(pixmap: &mut Pixmap, bar: &BarRects, v: &BarView<'_>, sk:
         );
     } else if let Some((label, cc)) = v.midi_learn {
         // Cyan learn badge over the VFD
-        fill_rrect(pixmap, bx, by, bw, bh, 4.0 * sk, Color::from_rgba8(6, 34, 42, 232));
+        fill_rrect(
+            pixmap,
+            bx,
+            by,
+            bw,
+            bh,
+            4.0 * sk,
+            Color::from_rgba8(6, 34, 42, 232),
+        );
         stroke_rrect(
             pixmap,
             bx - 1.5 * sk,
@@ -747,7 +778,10 @@ pub fn draw_rail_controls(
         (rail.quality_hi, quality_hi, HitTarget::QualityHi, "HI"),
     ] {
         let (x, y) = (rect[0] + inset, rect[1] + inset);
-        let (w, h) = (rect[2] - rect[0] - 2.0 * inset, rect[3] - rect[1] - 2.0 * inset);
+        let (w, h) = (
+            rect[2] - rect[0] - 2.0 * inset,
+            rect[3] - rect[1] - 2.0 * inset,
+        );
         let hovered = hover == Some(target);
         if active {
             // Amber backlit lens: warm halo, lit body, hot top highlight
@@ -958,7 +992,12 @@ impl PresetMenuLayout {
         let r = self.user_rect(slot);
         let s = self.row_h - 8.0 * self.sk;
         let cy = (r[1] + r[3]) * 0.5;
-        [r[2] - 6.0 * self.sk - s, cy - s * 0.5, r[2] - 6.0 * self.sk, cy + s * 0.5]
+        [
+            r[2] - 6.0 * self.sk - s,
+            cy - s * 0.5,
+            r[2] - 6.0 * self.sk,
+            cy + s * 0.5,
+        ]
     }
 
     /// The `+ SAVE CURRENT...` footer row.
@@ -1027,7 +1066,11 @@ pub struct PresetMenuView<'a> {
 }
 
 /// Draws the upward-opening two-column factory + user preset menu above the preset bar.
-pub fn draw_preset_menu_upward(pixmap: &mut Pixmap, lay: &PresetMenuLayout, v: &PresetMenuView<'_>) {
+pub fn draw_preset_menu_upward(
+    pixmap: &mut Pixmap,
+    lay: &PresetMenuLayout,
+    v: &PresetMenuView<'_>,
+) {
     let sk = lay.sk;
     let m = lay.bounds;
     let (x, y, w, h) = (m[0], m[1], m[2] - m[0], m[3] - m[1]);

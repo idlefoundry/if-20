@@ -382,7 +382,8 @@ impl Ms20Window {
         let drawer = ActiveDrawer::from_u32(params.active_drawer.load(Ordering::Relaxed));
         let lw = persisted_w.clamp(MIN_LOGICAL_W, MAX_LOGICAL_W);
         ui.editor_width.store(lw, Ordering::Relaxed);
-        ui.output_panel_open.store(drawer.is_open(), Ordering::Relaxed);
+        ui.output_panel_open
+            .store(drawer.is_open(), Ordering::Relaxed);
         let lh = height_for_width(lw, drawer.is_open());
         let logical_size = (f64::from(lw), f64::from(lh));
         let phys = (
@@ -427,8 +428,7 @@ impl Ms20Window {
     /// Shows `msg` in the preset VFD for a moment.
     fn flash(&mut self, msg: impl Into<String>) {
         self.panel.vfd_message = Some(msg.into());
-        self.vfd_message_until =
-            Some(Instant::now() + Duration::from_secs_f32(VFD_MESSAGE_SECS));
+        self.vfd_message_until = Some(Instant::now() + Duration::from_secs_f32(VFD_MESSAGE_SECS));
     }
 
     /// Re-reads the user preset folder into the panel's cached list.
@@ -741,7 +741,9 @@ impl Ms20Window {
             self.panel.invalidate_all();
         } else {
             self.ui.editor_width.store(prev_w, Ordering::Relaxed);
-            self.ui.output_panel_open.store(prev_open, Ordering::Relaxed);
+            self.ui
+                .output_panel_open
+                .store(prev_open, Ordering::Relaxed);
             self.params.editor_width.store(prev_w, Ordering::Relaxed);
             self.params
                 .output_panel_open
@@ -1014,7 +1016,8 @@ impl WindowHandler for Ms20Window {
                             _ => None,
                         };
                         if let Some(w) = target {
-                            let d = self.panel.active_drawer; self.apply_drawer(window, w, d);
+                            let d = self.panel.active_drawer;
+                            self.apply_drawer(window, w, d);
                             return EventStatus::Captured;
                         }
                     }
@@ -1031,7 +1034,13 @@ impl WindowHandler for Ms20Window {
                 if let Some(grip) = &self.drag_resize {
                     // Use both horizontal and vertical motion so dragging diagonally feels locked 1:1
                     let w_from_x = position.x + grip.offset_x;
-                    let w_from_y = (position.y + grip.offset_y) * (ASPECT_W / (if self.panel.active_drawer.is_open() { ASPECT_H_EXPANDED } else { ASPECT_H_COLLAPSED }));
+                    let w_from_y = (position.y + grip.offset_y)
+                        * (ASPECT_W
+                            / (if self.panel.active_drawer.is_open() {
+                                ASPECT_H_EXPANDED
+                            } else {
+                                ASPECT_H_COLLAPSED
+                            }));
                     let target_w = clamp_width(w_from_x.max(w_from_y));
                     self.pending_resize_w = Some(target_w);
                     window.set_mouse_cursor(MouseCursor::NwseResize);
@@ -1408,7 +1417,9 @@ impl WindowHandler for Ms20Window {
                                 self.panel.lfo_drag = Some((lfo, pt));
                             }
                             LfoHit::Modulates(lfo) => {
-                                if modifiers.contains(Modifiers::ALT) || modifiers.contains(Modifiers::SHIFT) {
+                                if modifiers.contains(Modifiers::ALT)
+                                    || modifiers.contains(Modifiers::SHIFT)
+                                {
                                     self.params.lfo_patch.patch.clear_lfo(lfo);
                                     self.panel.lfo_popup = None;
                                     self.panel.lfo_popup_hover = None;
@@ -1541,7 +1552,9 @@ impl WindowHandler for Ms20Window {
                 modifiers,
             }) => {
                 let pt = self.to_face_px(self.cursor.0, self.cursor.1);
-                if self.panel.active_drawer == ActiveDrawer::Arp && pt[1] >= self.panel.output_y as f32 {
+                if self.panel.active_drawer == ActiveDrawer::Arp
+                    && pt[1] >= self.panel.output_y as f32
+                {
                     let arp_params = self.params.arp_values();
                     let seq = self.ui.arp_watch.read();
                     let model = ArpModel {
@@ -1592,7 +1605,9 @@ impl WindowHandler for Ms20Window {
                         }
                     }
                 }
-                if let Some(HitTarget::Lfo(LfoHit::Modulates(lfo_idx))) = self.panel.hit_test(pt[0], pt[1]) {
+                if let Some(HitTarget::Lfo(LfoHit::Modulates(lfo_idx))) =
+                    self.panel.hit_test(pt[0], pt[1])
+                {
                     self.params.lfo_patch.patch.clear_lfo(lfo_idx);
                     self.panel.lfo_popup = None;
                     self.panel.lfo_popup_hover = None;
@@ -1723,7 +1738,8 @@ impl WindowHandler for Ms20Window {
                             let steps = notches.abs().round().max(1.0) as usize;
                             let max = lay.max_user_scroll(self.panel.user_presets.len());
                             if notches > 0.0 {
-                                self.panel.user_scroll = self.panel.user_scroll.saturating_sub(steps);
+                                self.panel.user_scroll =
+                                    self.panel.user_scroll.saturating_sub(steps);
                             } else if notches < 0.0 {
                                 self.panel.user_scroll = (self.panel.user_scroll + steps).min(max);
                             }
@@ -1759,7 +1775,9 @@ impl WindowHandler for Ms20Window {
                         }
                     }
                 }
-                if self.panel.active_drawer == ActiveDrawer::Arp && pt[1] >= self.panel.output_y as f32 {
+                if self.panel.active_drawer == ActiveDrawer::Arp
+                    && pt[1] >= self.panel.output_y as f32
+                {
                     let notches = match delta {
                         ScrollDelta::Lines { y, .. } => y,
                         ScrollDelta::Pixels { y, .. } => y / 24.0,
@@ -1851,7 +1869,8 @@ impl Editor for Ms20Editor {
             .editor_width
             .load(Ordering::Relaxed)
             .clamp(MIN_LOGICAL_W, MAX_LOGICAL_W);
-        let open = ActiveDrawer::from_u32(self.params.active_drawer.load(Ordering::Relaxed)).is_open();
+        let open =
+            ActiveDrawer::from_u32(self.params.active_drawer.load(Ordering::Relaxed)).is_open();
         self.ui.editor_width.store(w, Ordering::Relaxed);
         self.ui.output_panel_open.store(open, Ordering::Relaxed);
         (w, height_for_width(w, open))

@@ -466,7 +466,13 @@ impl GlobalVoicePool {
         };
         // SAFETY: `ctx` covers `0..count` with distinct items of a slice we borrow mutably for
         // this whole call; `dispatch` returns only after every other thread is done with it.
-        unsafe { self.dispatch(&ctx as *const Ctx<T, F> as *const (), run_item::<T, F>, count) };
+        unsafe {
+            self.dispatch(
+                &ctx as *const Ctx<T, F> as *const (),
+                run_item::<T, F>,
+                count,
+            )
+        };
     }
 
     /// Runs `f(&mut items[i], i)` for every `i` in `indices` (the engine's active voice list),
@@ -498,7 +504,13 @@ impl GlobalVoicePool {
         };
         // SAFETY: every `indices[k]` is `< items.len()` and distinct (checked above), so each
         // claimed `k` maps to its own item; the borrows outlive `dispatch`.
-        unsafe { self.dispatch(&ctx as *const Ctx<T, F> as *const (), run_item::<T, F>, count) };
+        unsafe {
+            self.dispatch(
+                &ctx as *const Ctx<T, F> as *const (),
+                run_item::<T, F>,
+                count,
+            )
+        };
     }
 
     /// # Safety
@@ -529,8 +541,10 @@ impl GlobalVoicePool {
             return;
         };
 
-        slot.job
-            .store(&job as *const ErasedJob as *mut ErasedJob, Ordering::Relaxed);
+        slot.job.store(
+            &job as *const ErasedJob as *mut ErasedJob,
+            Ordering::Relaxed,
+        );
         // SETUP -> ACTIVE (refs are 0 outside ACTIVE/CLOSING). SeqCst pairs with the workers'
         // SeqCst `parked` store + slot load (no lost wakeup).
         slot.word
@@ -764,7 +778,9 @@ mod tests {
         // Deterministic, a little CPU per item.
         let mut v = *x ^ (i as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
         for _ in 0..200 {
-            v = v.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            v = v
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             v ^= v >> 29;
         }
         *x = v;
@@ -815,7 +831,10 @@ mod tests {
                     h.fetch_add(1, Ordering::Relaxed);
                 });
             }
-            assert!(hits.iter().all(|h| h.load(Ordering::Relaxed) == 200), "n={n}");
+            assert!(
+                hits.iter().all(|h| h.load(Ordering::Relaxed) == 200),
+                "n={n}"
+            );
         }
     }
 
@@ -829,7 +848,10 @@ mod tests {
         });
         let distinct: std::collections::HashSet<_> = ids.iter().flatten().collect();
         assert_eq!(ids.iter().flatten().count(), 8);
-        assert!(distinct.len() > 1, "expected workers to help, got {distinct:?}");
+        assert!(
+            distinct.len() > 1,
+            "expected workers to help, got {distinct:?}"
+        );
     }
 
     #[test]

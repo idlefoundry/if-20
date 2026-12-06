@@ -606,11 +606,10 @@ fn hp_pair_cache() -> &'static Mutex<HpPairEntries> {
     CACHE.get_or_init(|| Mutex::new(Vec::new()))
 }
 
-pub(super) fn install_hp_pair_full(
-    cal: &Calibration,
-    table: Arc<PairTable>,
-) -> Result<(), String> {
-    let mut guard = hp_pair_cache().lock().map_err(|_| "hp pair cache poisoned")?;
+pub(super) fn install_hp_pair_full(cal: &Calibration, table: Arc<PairTable>) -> Result<(), String> {
+    let mut guard = hp_pair_cache()
+        .lock()
+        .map_err(|_| "hp pair cache poisoned")?;
     if let Some(slot) = guard.iter_mut().find(|(c, _)| c == cal) {
         slot.1 = table;
     } else {

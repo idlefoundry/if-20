@@ -49,10 +49,7 @@ impl PersistedCables {
     }
 
     pub fn snapshot(&self) -> Vec<SavedCable> {
-        self.cables
-            .lock()
-            .map(|g| g.clone())
-            .unwrap_or_default()
+        self.cables.lock().map(|g| g.clone()).unwrap_or_default()
     }
 
     /// Non-blocking snapshot for the audio thread (`try_lock` only on generation bump).
@@ -182,7 +179,9 @@ impl LfoSlotParams {
                 FloatRange::Linear { min: 0.0, max: 1.0 },
             )
             .with_value_to_string(Arc::new(|t| format!("{:.2} Hz", rate_from_travel(t))))
-            .with_string_to_value(Arc::new(|text| number_with_unit(text, "Hz").map(rate_to_travel))),
+            .with_string_to_value(Arc::new(|text| {
+                number_with_unit(text, "Hz").map(rate_to_travel)
+            })),
             division: labeled_int(
                 format!("{p} Division"),
                 def.division.index() as i32,
@@ -498,7 +497,12 @@ pub struct Ms20Params {
 
 fn number_with_unit(text: &str, unit: &str) -> Option<f32> {
     let text = text.trim();
-    let value: f32 = text.strip_suffix(unit).unwrap_or(text).trim_end().parse().ok()?;
+    let value: f32 = text
+        .strip_suffix(unit)
+        .unwrap_or(text)
+        .trim_end()
+        .parse()
+        .ok()?;
     value.is_finite().then_some(value)
 }
 
@@ -832,60 +836,222 @@ impl Ms20Params {
     pub fn normalized_by_id(&self, id: &str) -> f32 {
         macro_rules! go { ($($f:ident),* $(,)?) => { match id { $(stringify!($f) => self.$f.modulated_normalized_value(),)* _ => 0.0 } } }
         go!(
-            wave1, pw, scale1, porta, wave2, pitch, scale2, tune,
-            lvl1, lvl2, fm_mg, fm_eg1,
-            hp_cut, hp_peak, hp_mg, hp_eg2,
-            lp_cut, lp_peak, lp_mg, lp_eg2,
-            mg_wave, mg_freq,
-            eg1_delay, eg1_attack, eg1_release,
-            eg2_hold, eg2_attack, eg2_decay, eg2_sustain, eg2_release,
-            volume, esp_level, esp_low, esp_high, esp_cv, esp_thr,
-            sync, fm, ftype,
-            poly, unison, voices, entropy, note_priority, retrigger,
-            doubled, placement, spread, inner, double, drive, auto_gain, level, quality_hi,
-            arp_on, arp_shape, arp_rate, arp_steps, arp_auto_steps, arp_octaves,
-            arp_gate, arp_swing, arp_rests_ties, arp_hold,
-            arp_pitch_invert, arp_pitch_reverse, arp_vel_invert, arp_vel_reverse
+            wave1,
+            pw,
+            scale1,
+            porta,
+            wave2,
+            pitch,
+            scale2,
+            tune,
+            lvl1,
+            lvl2,
+            fm_mg,
+            fm_eg1,
+            hp_cut,
+            hp_peak,
+            hp_mg,
+            hp_eg2,
+            lp_cut,
+            lp_peak,
+            lp_mg,
+            lp_eg2,
+            mg_wave,
+            mg_freq,
+            eg1_delay,
+            eg1_attack,
+            eg1_release,
+            eg2_hold,
+            eg2_attack,
+            eg2_decay,
+            eg2_sustain,
+            eg2_release,
+            volume,
+            esp_level,
+            esp_low,
+            esp_high,
+            esp_cv,
+            esp_thr,
+            sync,
+            fm,
+            ftype,
+            poly,
+            unison,
+            voices,
+            entropy,
+            note_priority,
+            retrigger,
+            doubled,
+            placement,
+            spread,
+            inner,
+            double,
+            drive,
+            auto_gain,
+            level,
+            quality_hi,
+            arp_on,
+            arp_shape,
+            arp_rate,
+            arp_steps,
+            arp_auto_steps,
+            arp_octaves,
+            arp_gate,
+            arp_swing,
+            arp_rests_ties,
+            arp_hold,
+            arp_pitch_invert,
+            arp_pitch_reverse,
+            arp_vel_invert,
+            arp_vel_reverse
         )
     }
 
     pub fn default_normalized_by_id(&self, id: &str) -> f32 {
         macro_rules! go { ($($f:ident),* $(,)?) => { match id { $(stringify!($f) => self.$f.default_normalized_value(),)* _ => 0.0 } } }
         go!(
-            wave1, pw, scale1, porta, wave2, pitch, scale2, tune,
-            lvl1, lvl2, fm_mg, fm_eg1,
-            hp_cut, hp_peak, hp_mg, hp_eg2,
-            lp_cut, lp_peak, lp_mg, lp_eg2,
-            mg_wave, mg_freq,
-            eg1_delay, eg1_attack, eg1_release,
-            eg2_hold, eg2_attack, eg2_decay, eg2_sustain, eg2_release,
-            volume, esp_level, esp_low, esp_high, esp_cv, esp_thr,
-            sync, fm, ftype,
-            poly, unison, voices, entropy, note_priority, retrigger,
-            doubled, placement, spread, inner, double, drive, auto_gain, level, quality_hi,
-            arp_on, arp_shape, arp_rate, arp_steps, arp_auto_steps, arp_octaves,
-            arp_gate, arp_swing, arp_rests_ties, arp_hold,
-            arp_pitch_invert, arp_pitch_reverse, arp_vel_invert, arp_vel_reverse
+            wave1,
+            pw,
+            scale1,
+            porta,
+            wave2,
+            pitch,
+            scale2,
+            tune,
+            lvl1,
+            lvl2,
+            fm_mg,
+            fm_eg1,
+            hp_cut,
+            hp_peak,
+            hp_mg,
+            hp_eg2,
+            lp_cut,
+            lp_peak,
+            lp_mg,
+            lp_eg2,
+            mg_wave,
+            mg_freq,
+            eg1_delay,
+            eg1_attack,
+            eg1_release,
+            eg2_hold,
+            eg2_attack,
+            eg2_decay,
+            eg2_sustain,
+            eg2_release,
+            volume,
+            esp_level,
+            esp_low,
+            esp_high,
+            esp_cv,
+            esp_thr,
+            sync,
+            fm,
+            ftype,
+            poly,
+            unison,
+            voices,
+            entropy,
+            note_priority,
+            retrigger,
+            doubled,
+            placement,
+            spread,
+            inner,
+            double,
+            drive,
+            auto_gain,
+            level,
+            quality_hi,
+            arp_on,
+            arp_shape,
+            arp_rate,
+            arp_steps,
+            arp_auto_steps,
+            arp_octaves,
+            arp_gate,
+            arp_swing,
+            arp_rests_ties,
+            arp_hold,
+            arp_pitch_invert,
+            arp_pitch_reverse,
+            arp_vel_invert,
+            arp_vel_reverse
         )
     }
 
     pub fn begin_gesture(&self, setter: &ParamSetter<'_>, id: &str) {
         macro_rules! go { ($($f:ident),* $(,)?) => { match id { $(stringify!($f) => setter.begin_set_parameter(&self.$f),)* _ => {} } } }
         go!(
-            wave1, pw, scale1, porta, wave2, pitch, scale2, tune,
-            lvl1, lvl2, fm_mg, fm_eg1,
-            hp_cut, hp_peak, hp_mg, hp_eg2,
-            lp_cut, lp_peak, lp_mg, lp_eg2,
-            mg_wave, mg_freq,
-            eg1_delay, eg1_attack, eg1_release,
-            eg2_hold, eg2_attack, eg2_decay, eg2_sustain, eg2_release,
-            volume, esp_level, esp_low, esp_high, esp_cv, esp_thr,
-            sync, fm, ftype,
-            poly, unison, voices, entropy, note_priority, retrigger,
-            doubled, placement, spread, inner, double, drive, auto_gain, level, quality_hi,
-            arp_on, arp_shape, arp_rate, arp_steps, arp_auto_steps, arp_octaves,
-            arp_gate, arp_swing, arp_rests_ties, arp_hold,
-            arp_pitch_invert, arp_pitch_reverse, arp_vel_invert, arp_vel_reverse
+            wave1,
+            pw,
+            scale1,
+            porta,
+            wave2,
+            pitch,
+            scale2,
+            tune,
+            lvl1,
+            lvl2,
+            fm_mg,
+            fm_eg1,
+            hp_cut,
+            hp_peak,
+            hp_mg,
+            hp_eg2,
+            lp_cut,
+            lp_peak,
+            lp_mg,
+            lp_eg2,
+            mg_wave,
+            mg_freq,
+            eg1_delay,
+            eg1_attack,
+            eg1_release,
+            eg2_hold,
+            eg2_attack,
+            eg2_decay,
+            eg2_sustain,
+            eg2_release,
+            volume,
+            esp_level,
+            esp_low,
+            esp_high,
+            esp_cv,
+            esp_thr,
+            sync,
+            fm,
+            ftype,
+            poly,
+            unison,
+            voices,
+            entropy,
+            note_priority,
+            retrigger,
+            doubled,
+            placement,
+            spread,
+            inner,
+            double,
+            drive,
+            auto_gain,
+            level,
+            quality_hi,
+            arp_on,
+            arp_shape,
+            arp_rate,
+            arp_steps,
+            arp_auto_steps,
+            arp_octaves,
+            arp_gate,
+            arp_swing,
+            arp_rests_ties,
+            arp_hold,
+            arp_pitch_invert,
+            arp_pitch_reverse,
+            arp_vel_invert,
+            arp_vel_reverse
         )
     }
 
@@ -893,40 +1059,148 @@ impl Ms20Params {
         let v = v.clamp(0.0, 1.0);
         macro_rules! go { ($($f:ident),* $(,)?) => { match id { $(stringify!($f) => setter.set_parameter_normalized(&self.$f, v),)* _ => {} } } }
         go!(
-            wave1, pw, scale1, porta, wave2, pitch, scale2, tune,
-            lvl1, lvl2, fm_mg, fm_eg1,
-            hp_cut, hp_peak, hp_mg, hp_eg2,
-            lp_cut, lp_peak, lp_mg, lp_eg2,
-            mg_wave, mg_freq,
-            eg1_delay, eg1_attack, eg1_release,
-            eg2_hold, eg2_attack, eg2_decay, eg2_sustain, eg2_release,
-            volume, esp_level, esp_low, esp_high, esp_cv, esp_thr,
-            sync, fm, ftype,
-            poly, unison, voices, entropy, note_priority, retrigger,
-            doubled, placement, spread, inner, double, drive, auto_gain, level, quality_hi,
-            arp_on, arp_shape, arp_rate, arp_steps, arp_auto_steps, arp_octaves,
-            arp_gate, arp_swing, arp_rests_ties, arp_hold,
-            arp_pitch_invert, arp_pitch_reverse, arp_vel_invert, arp_vel_reverse
+            wave1,
+            pw,
+            scale1,
+            porta,
+            wave2,
+            pitch,
+            scale2,
+            tune,
+            lvl1,
+            lvl2,
+            fm_mg,
+            fm_eg1,
+            hp_cut,
+            hp_peak,
+            hp_mg,
+            hp_eg2,
+            lp_cut,
+            lp_peak,
+            lp_mg,
+            lp_eg2,
+            mg_wave,
+            mg_freq,
+            eg1_delay,
+            eg1_attack,
+            eg1_release,
+            eg2_hold,
+            eg2_attack,
+            eg2_decay,
+            eg2_sustain,
+            eg2_release,
+            volume,
+            esp_level,
+            esp_low,
+            esp_high,
+            esp_cv,
+            esp_thr,
+            sync,
+            fm,
+            ftype,
+            poly,
+            unison,
+            voices,
+            entropy,
+            note_priority,
+            retrigger,
+            doubled,
+            placement,
+            spread,
+            inner,
+            double,
+            drive,
+            auto_gain,
+            level,
+            quality_hi,
+            arp_on,
+            arp_shape,
+            arp_rate,
+            arp_steps,
+            arp_auto_steps,
+            arp_octaves,
+            arp_gate,
+            arp_swing,
+            arp_rests_ties,
+            arp_hold,
+            arp_pitch_invert,
+            arp_pitch_reverse,
+            arp_vel_invert,
+            arp_vel_reverse
         )
     }
 
     pub fn end_gesture(&self, setter: &ParamSetter<'_>, id: &str) {
         macro_rules! go { ($($f:ident),* $(,)?) => { match id { $(stringify!($f) => setter.end_set_parameter(&self.$f),)* _ => {} } } }
         go!(
-            wave1, pw, scale1, porta, wave2, pitch, scale2, tune,
-            lvl1, lvl2, fm_mg, fm_eg1,
-            hp_cut, hp_peak, hp_mg, hp_eg2,
-            lp_cut, lp_peak, lp_mg, lp_eg2,
-            mg_wave, mg_freq,
-            eg1_delay, eg1_attack, eg1_release,
-            eg2_hold, eg2_attack, eg2_decay, eg2_sustain, eg2_release,
-            volume, esp_level, esp_low, esp_high, esp_cv, esp_thr,
-            sync, fm, ftype,
-            poly, unison, voices, entropy, note_priority, retrigger,
-            doubled, placement, spread, inner, double, drive, auto_gain, level, quality_hi,
-            arp_on, arp_shape, arp_rate, arp_steps, arp_auto_steps, arp_octaves,
-            arp_gate, arp_swing, arp_rests_ties, arp_hold,
-            arp_pitch_invert, arp_pitch_reverse, arp_vel_invert, arp_vel_reverse
+            wave1,
+            pw,
+            scale1,
+            porta,
+            wave2,
+            pitch,
+            scale2,
+            tune,
+            lvl1,
+            lvl2,
+            fm_mg,
+            fm_eg1,
+            hp_cut,
+            hp_peak,
+            hp_mg,
+            hp_eg2,
+            lp_cut,
+            lp_peak,
+            lp_mg,
+            lp_eg2,
+            mg_wave,
+            mg_freq,
+            eg1_delay,
+            eg1_attack,
+            eg1_release,
+            eg2_hold,
+            eg2_attack,
+            eg2_decay,
+            eg2_sustain,
+            eg2_release,
+            volume,
+            esp_level,
+            esp_low,
+            esp_high,
+            esp_cv,
+            esp_thr,
+            sync,
+            fm,
+            ftype,
+            poly,
+            unison,
+            voices,
+            entropy,
+            note_priority,
+            retrigger,
+            doubled,
+            placement,
+            spread,
+            inner,
+            double,
+            drive,
+            auto_gain,
+            level,
+            quality_hi,
+            arp_on,
+            arp_shape,
+            arp_rate,
+            arp_steps,
+            arp_auto_steps,
+            arp_octaves,
+            arp_gate,
+            arp_swing,
+            arp_rests_ties,
+            arp_hold,
+            arp_pitch_invert,
+            arp_pitch_reverse,
+            arp_vel_invert,
+            arp_vel_reverse
         )
     }
 }
@@ -939,11 +1213,15 @@ mod host_text_tests {
     fn lfo_host_text_uses_hertz_and_signed_seconds() {
         let lfo = LfoSlotParams::new(0);
         for (text, seconds) in [("Out 10.00 s", -10.0), ("Off", 0.0), ("In 10.00 s", 10.0)] {
-            assert_eq!(lfo.fade.string_to_normalized_value(text), Some(fade_to_travel(seconds)));
+            assert_eq!(
+                lfo.fade.string_to_normalized_value(text),
+                Some(fade_to_travel(seconds))
+            );
         }
         for rate in [0.01, 2.0, 50.0] {
             assert_eq!(
-                lfo.rate.string_to_normalized_value(&format!("{rate:.2} Hz")),
+                lfo.rate
+                    .string_to_normalized_value(&format!("{rate:.2} Hz")),
                 Some(rate_to_travel(rate))
             );
         }
@@ -973,13 +1251,19 @@ mod host_text_tests {
                     };
                     let output = param.normalized_value_to_string(parsed, true);
                     if output != text || param.string_to_normalized_value(&output) != Some(parsed) {
-                        failures.push(format!("{id} ({value}): {text:?} -> {parsed} -> {output:?}"));
+                        failures.push(format!(
+                            "{id} ({value}): {text:?} -> {parsed} -> {output:?}"
+                        ));
                     }
                 }
             }
         }
-        assert!(failures.is_empty(), "{} conversion failures. First failures: {:?}",
-            failures.len(), &failures[..failures.len().min(10)]);
+        assert!(
+            failures.is_empty(),
+            "{} conversion failures. First failures: {:?}",
+            failures.len(),
+            &failures[..failures.len().min(10)]
+        );
     }
 }
 

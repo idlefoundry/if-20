@@ -90,7 +90,11 @@ fn thermal_voltage() -> f64 {
 }
 
 fn finite(v: f64) -> f64 {
-    if v.is_finite() { v.clamp(-1e3, 1e3) } else { 0.0 }
+    if v.is_finite() {
+        v.clamp(-1e3, 1e3)
+    } else {
+        0.0
+    }
 }
 
 /// `exp(z)` and its derivative, continued linearly above [`EXP_LIMIT`].
@@ -282,7 +286,10 @@ impl Junction {
             (-self.is + GMIN * v, GMIN)
         } else {
             let (e, de) = lexp(v / self.nvt);
-            (self.is * (e - 1.0) + GMIN * v, self.is * de / self.nvt + GMIN)
+            (
+                self.is * (e - 1.0) + GMIN * v,
+                self.is * de / self.nvt + GMIN,
+            )
         }
     }
 
@@ -446,14 +453,24 @@ impl Switch {
     /// The gate from its KCL at the drain node `n`, internal drain `d` and source `s` and drive
     /// `x`, from `g0`: quasi-static, or with the gate's charge (both junctions and D1) by
     /// backward Euler over `hs` from `prior`; and the gate's sensitivity to `n`.
-    fn gate(&self, n: f64, d: f64, s: f64, x: f64, g0: f64, prior: Option<(f64, &Operating)>) -> (f64, f64) {
+    fn gate(
+        &self,
+        n: f64,
+        d: f64,
+        s: f64,
+        x: f64,
+        g0: f64,
+        prior: Option<(f64, &Operating)>,
+    ) -> (f64, f64) {
         let (mut lo, mut hi) = (n.min(d).min(s).min(x) - 1.0, n.max(d).max(s) + 1.0);
         if let Some((_, p)) = prior {
             lo = lo.min(p.g - 1.0);
             hi = hi.max(p.g + 1.0);
         }
         let q0 = prior.map_or(0.0, |(_, p)| {
-            self.q_gs(p.g - p.s) + self.q_gd(p.g - p.d) + depletion_charge(self.cd1, D1_VJ, p.g - p.x)
+            self.q_gs(p.g - p.s)
+                + self.q_gd(p.g - p.d)
+                + depletion_charge(self.cd1, D1_VJ, p.g - p.x)
         });
         let kcl = |g: f64| {
             let (a, ga) = self.gate_j.current(g - d);
@@ -463,9 +480,12 @@ impl Switch {
             let mut df = -1.0 / self.r3 - ga - gb - gc;
             let mut num = 1.0 / self.r3 + ga;
             if let Some((hs, _)) = prior {
-                let q = self.q_gs(g - s) + self.q_gd(g - d) + depletion_charge(self.cd1, D1_VJ, g - x);
+                let q =
+                    self.q_gs(g - s) + self.q_gd(g - d) + depletion_charge(self.cd1, D1_VJ, g - x);
                 let cgd = depletion_cap(self.cgd, self.pb, g - d);
-                let c = depletion_cap(self.cgs, self.pb, g - s) + cgd + depletion_cap(self.cd1, D1_VJ, g - x);
+                let c = depletion_cap(self.cgs, self.pb, g - s)
+                    + cgd
+                    + depletion_cap(self.cd1, D1_VJ, g - x);
                 f -= (q - q0) / hs;
                 df -= c / hs;
                 num += cgd / hs;
@@ -686,8 +706,8 @@ impl SampleHold {
         // the pins, its wiper to vn through R11; the offset is coupling * (v(null1) - v(null5)).
         // Voltages from the legs' reference.
         let leg = null.rleg;
-        let w = (-null.reference_above_vn / r11)
-            / (1.0 / r11 + 1.0 / (leg + ru) + 1.0 / (leg + rl));
+        let w =
+            (-null.reference_above_vn / r11) / (1.0 / r11 + 1.0 / (leg + ru) + 1.0 / (leg + rl));
         let null_offset = null.coupling * w * leg * (1.0 / (leg + ru) - 1.0 / (leg + rl));
 
         let reference = vp * r9 / (r6 + r9) - ic2b.ib * (r6 * r9 / (r6 + r9));
@@ -1288,7 +1308,8 @@ impl ModulationVca {
     pub fn step(&mut self, input_v: f64, control_v: f64) -> f64 {
         let u1 = self.target(finite(control_v));
         let a = self.decay;
-        self.light = (a * self.light + u1 - a * self.u_prev - (u1 - self.u_prev) * self.foh).max(0.0);
+        self.light =
+            (a * self.light + u1 - a * self.u_prev - (u1 - self.u_prev) * self.foh).max(0.0);
         self.u_prev = u1;
         self.update_g();
         self.out = self.output_at(finite(input_v));
@@ -1302,7 +1323,8 @@ impl ModulationVca {
     pub fn step_state_only(&mut self, control_v: f64) {
         let u1 = self.target(finite(control_v));
         let a = self.decay;
-        self.light = (a * self.light + u1 - a * self.u_prev - (u1 - self.u_prev) * self.foh).max(0.0);
+        self.light =
+            (a * self.light + u1 - a * self.u_prev - (u1 - self.u_prev) * self.foh).max(0.0);
         self.u_prev = u1;
     }
 
@@ -1340,7 +1362,8 @@ impl ModulationVca {
     fn update_g(&mut self) {
         if self.light != self.g_light {
             let lp = 0.5 * (self.light + (self.light * self.light + LIGHT_SMOOTH).sqrt());
-            self.g = self.dark_g + ((LIGHT_BASE + lp).powf(self.exponent) - self.dark_pow) / self.lit_r;
+            self.g =
+                self.dark_g + ((LIGHT_BASE + lp).powf(self.exponent) - self.dark_pow) / self.lit_r;
             self.g_light = self.light;
         }
     }

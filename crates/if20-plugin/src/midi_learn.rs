@@ -519,59 +519,218 @@ macro_rules! for_learnable_fields {
     ($params:expr, $id:expr, |$p:ident| $body:expr, $default:expr) => {{
         let ps = $params;
         match $id {
-            "pw" => { let $p = &ps.pw; $body }
-            "porta" => { let $p = &ps.porta; $body }
-            "pitch" => { let $p = &ps.pitch; $body }
-            "tune" => { let $p = &ps.tune; $body }
-            "lvl1" => { let $p = &ps.lvl1; $body }
-            "lvl2" => { let $p = &ps.lvl2; $body }
-            "fm_mg" => { let $p = &ps.fm_mg; $body }
-            "fm_eg1" => { let $p = &ps.fm_eg1; $body }
-            "hp_cut" => { let $p = &ps.hp_cut; $body }
-            "hp_peak" => { let $p = &ps.hp_peak; $body }
-            "hp_mg" => { let $p = &ps.hp_mg; $body }
-            "hp_eg2" => { let $p = &ps.hp_eg2; $body }
-            "lp_cut" => { let $p = &ps.lp_cut; $body }
-            "lp_peak" => { let $p = &ps.lp_peak; $body }
-            "lp_mg" => { let $p = &ps.lp_mg; $body }
-            "lp_eg2" => { let $p = &ps.lp_eg2; $body }
-            "mg_wave" => { let $p = &ps.mg_wave; $body }
-            "mg_freq" => { let $p = &ps.mg_freq; $body }
-            "eg1_delay" => { let $p = &ps.eg1_delay; $body }
-            "eg1_attack" => { let $p = &ps.eg1_attack; $body }
-            "eg1_release" => { let $p = &ps.eg1_release; $body }
-            "eg2_hold" => { let $p = &ps.eg2_hold; $body }
-            "eg2_attack" => { let $p = &ps.eg2_attack; $body }
-            "eg2_decay" => { let $p = &ps.eg2_decay; $body }
-            "eg2_sustain" => { let $p = &ps.eg2_sustain; $body }
-            "eg2_release" => { let $p = &ps.eg2_release; $body }
-            "volume" => { let $p = &ps.volume; $body }
-            "esp_level" => { let $p = &ps.esp_level; $body }
-            "esp_low" => { let $p = &ps.esp_low; $body }
-            "esp_high" => { let $p = &ps.esp_high; $body }
-            "esp_cv" => { let $p = &ps.esp_cv; $body }
-            "esp_thr" => { let $p = &ps.esp_thr; $body }
-            "wave1" => { let $p = &ps.wave1; $body }
-            "scale1" => { let $p = &ps.scale1; $body }
-            "wave2" => { let $p = &ps.wave2; $body }
-            "scale2" => { let $p = &ps.scale2; $body }
-            "sync" => { let $p = &ps.sync; $body }
-            "fm" => { let $p = &ps.fm; $body }
-            "ftype" => { let $p = &ps.ftype; $body }
-            "poly" => { let $p = &ps.poly; $body }
-            "unison" => { let $p = &ps.unison; $body }
-            "voices" => { let $p = &ps.voices; $body }
-            "entropy" => { let $p = &ps.entropy; $body }
-            "note_priority" => { let $p = &ps.note_priority; $body }
-            "retrigger" => { let $p = &ps.retrigger; $body }
-            "doubled" => { let $p = &ps.doubled; $body }
-            "placement" => { let $p = &ps.placement; $body }
-            "spread" => { let $p = &ps.spread; $body }
-            "inner" => { let $p = &ps.inner; $body }
-            "double" => { let $p = &ps.double; $body }
-            "drive" => { let $p = &ps.drive; $body }
-            "auto_gain" => { let $p = &ps.auto_gain; $body }
-            "level" => { let $p = &ps.level; $body }
+            "pw" => {
+                let $p = &ps.pw;
+                $body
+            }
+            "porta" => {
+                let $p = &ps.porta;
+                $body
+            }
+            "pitch" => {
+                let $p = &ps.pitch;
+                $body
+            }
+            "tune" => {
+                let $p = &ps.tune;
+                $body
+            }
+            "lvl1" => {
+                let $p = &ps.lvl1;
+                $body
+            }
+            "lvl2" => {
+                let $p = &ps.lvl2;
+                $body
+            }
+            "fm_mg" => {
+                let $p = &ps.fm_mg;
+                $body
+            }
+            "fm_eg1" => {
+                let $p = &ps.fm_eg1;
+                $body
+            }
+            "hp_cut" => {
+                let $p = &ps.hp_cut;
+                $body
+            }
+            "hp_peak" => {
+                let $p = &ps.hp_peak;
+                $body
+            }
+            "hp_mg" => {
+                let $p = &ps.hp_mg;
+                $body
+            }
+            "hp_eg2" => {
+                let $p = &ps.hp_eg2;
+                $body
+            }
+            "lp_cut" => {
+                let $p = &ps.lp_cut;
+                $body
+            }
+            "lp_peak" => {
+                let $p = &ps.lp_peak;
+                $body
+            }
+            "lp_mg" => {
+                let $p = &ps.lp_mg;
+                $body
+            }
+            "lp_eg2" => {
+                let $p = &ps.lp_eg2;
+                $body
+            }
+            "mg_wave" => {
+                let $p = &ps.mg_wave;
+                $body
+            }
+            "mg_freq" => {
+                let $p = &ps.mg_freq;
+                $body
+            }
+            "eg1_delay" => {
+                let $p = &ps.eg1_delay;
+                $body
+            }
+            "eg1_attack" => {
+                let $p = &ps.eg1_attack;
+                $body
+            }
+            "eg1_release" => {
+                let $p = &ps.eg1_release;
+                $body
+            }
+            "eg2_hold" => {
+                let $p = &ps.eg2_hold;
+                $body
+            }
+            "eg2_attack" => {
+                let $p = &ps.eg2_attack;
+                $body
+            }
+            "eg2_decay" => {
+                let $p = &ps.eg2_decay;
+                $body
+            }
+            "eg2_sustain" => {
+                let $p = &ps.eg2_sustain;
+                $body
+            }
+            "eg2_release" => {
+                let $p = &ps.eg2_release;
+                $body
+            }
+            "volume" => {
+                let $p = &ps.volume;
+                $body
+            }
+            "esp_level" => {
+                let $p = &ps.esp_level;
+                $body
+            }
+            "esp_low" => {
+                let $p = &ps.esp_low;
+                $body
+            }
+            "esp_high" => {
+                let $p = &ps.esp_high;
+                $body
+            }
+            "esp_cv" => {
+                let $p = &ps.esp_cv;
+                $body
+            }
+            "esp_thr" => {
+                let $p = &ps.esp_thr;
+                $body
+            }
+            "wave1" => {
+                let $p = &ps.wave1;
+                $body
+            }
+            "scale1" => {
+                let $p = &ps.scale1;
+                $body
+            }
+            "wave2" => {
+                let $p = &ps.wave2;
+                $body
+            }
+            "scale2" => {
+                let $p = &ps.scale2;
+                $body
+            }
+            "sync" => {
+                let $p = &ps.sync;
+                $body
+            }
+            "fm" => {
+                let $p = &ps.fm;
+                $body
+            }
+            "ftype" => {
+                let $p = &ps.ftype;
+                $body
+            }
+            "poly" => {
+                let $p = &ps.poly;
+                $body
+            }
+            "unison" => {
+                let $p = &ps.unison;
+                $body
+            }
+            "voices" => {
+                let $p = &ps.voices;
+                $body
+            }
+            "entropy" => {
+                let $p = &ps.entropy;
+                $body
+            }
+            "note_priority" => {
+                let $p = &ps.note_priority;
+                $body
+            }
+            "retrigger" => {
+                let $p = &ps.retrigger;
+                $body
+            }
+            "doubled" => {
+                let $p = &ps.doubled;
+                $body
+            }
+            "placement" => {
+                let $p = &ps.placement;
+                $body
+            }
+            "spread" => {
+                let $p = &ps.spread;
+                $body
+            }
+            "inner" => {
+                let $p = &ps.inner;
+                $body
+            }
+            "double" => {
+                let $p = &ps.double;
+                $body
+            }
+            "drive" => {
+                let $p = &ps.drive;
+                $body
+            }
+            "auto_gain" => {
+                let $p = &ps.auto_gain;
+                $body
+            }
+            "level" => {
+                let $p = &ps.level;
+                $body
+            }
             _ => $default,
         }
     }};
@@ -796,7 +955,9 @@ mod tests {
 
     #[test]
     fn reserved_ccs() {
-        for cc in [0u8, 1, 6, 32, 38, 64, 96, 97, 98, 99, 100, 101, 120, 121, 123, 127, 128] {
+        for cc in [
+            0u8, 1, 6, 32, 38, 64, 96, 97, 98, 99, 100, 101, 120, 121, 123, 127, 128,
+        ] {
             assert!(is_reserved_cc(cc), "cc {cc}");
         }
         for cc in [2u8, 7, 10, 11, 16, 31, 33, 63, 65, 74, 95, 102, 119] {
@@ -807,7 +968,11 @@ mod tests {
         assert_eq!(m.binding_for(0), None);
         m.arm(0);
         assert_eq!(m.incoming_cc(0, 64, 1.0), None);
-        assert_eq!(m.armed_param(), Some(0), "reserved CC must not consume the arming");
+        assert_eq!(
+            m.armed_param(),
+            Some(0),
+            "reserved CC must not consume the arming"
+        );
         assert_eq!(m.poll_learned(), None);
     }
 

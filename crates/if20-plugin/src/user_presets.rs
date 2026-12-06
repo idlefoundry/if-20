@@ -1192,7 +1192,10 @@ mod tests {
         let params = Ms20Params::default();
         let rec = apply_user_preset_direct(&p, &params);
         assert_eq!(rec.normalized["lp_cut"], 0.25);
-        assert_eq!(rec.normalized["quality_hi"], 1.0, "a named quality is applied");
+        assert_eq!(
+            rec.normalized["quality_hi"], 1.0,
+            "a named quality is applied"
+        );
         assert!(!rec.normalized.contains_key("bogus"));
         assert_eq!(
             rec.normalized["volume"],

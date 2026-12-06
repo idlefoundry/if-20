@@ -111,8 +111,7 @@ use crate::midi_learn::{learnable_index, LEARNABLE, LEARNABLE_COUNT};
 use crate::output_panel::{
     draw_bottom_bar, draw_output_buttons, draw_output_readouts, draw_preset_menu_upward,
     draw_stereo_scope, eval_output_buttons, eval_output_readouts, ActiveDrawer, BarView,
-    OutputAssets, OutputUiState, PresetMenuLayout, PresetMenuView, RailRects,
-    OUTPUT_MANIFEST_JSON,
+    OutputAssets, OutputUiState, PresetMenuLayout, PresetMenuView, RailRects, OUTPUT_MANIFEST_JSON,
 };
 use crate::user_presets::UserPresetSummary;
 
@@ -327,7 +326,13 @@ pub fn output_button_param_id(button_id: &str) -> Option<&'static str> {
     })
 }
 
-pub(crate) fn slice_atlas(sheet: &Pixmap, cell_w: u32, cell_h: u32, cols: u32, count: u32) -> Vec<Pixmap> {
+pub(crate) fn slice_atlas(
+    sheet: &Pixmap,
+    cell_w: u32,
+    cell_h: u32,
+    cols: u32,
+    count: u32,
+) -> Vec<Pixmap> {
     let mut out = Vec::with_capacity(count as usize);
     let sw = sheet.width() as usize;
     let cw = cell_w as usize;
@@ -835,7 +840,8 @@ impl PanelRenderer {
             pl_meta.cols.unwrap(),
         );
         let main_face_h = manifest.face.h;
-        let (mut output, stacked_face, bar_y, bar_h, output_h) = OutputAssets::load_and_stack(&face);
+        let (mut output, stacked_face, bar_y, bar_h, output_h) =
+            OutputAssets::load_and_stack(&face);
         let output_y = bar_y + bar_h;
         manifest.face.h = stacked_face.height();
 
@@ -955,7 +961,10 @@ impl PanelRenderer {
         if target.is_output_panel() && self.active_drawer != ActiveDrawer::Output {
             return None;
         }
-        self.knob_anchors.iter().find(|a| a.target == target).copied()
+        self.knob_anchors
+            .iter()
+            .find(|a| a.target == target)
+            .copied()
     }
 
     pub fn invalidate_all(&mut self) {
@@ -998,9 +1007,9 @@ impl PanelRenderer {
         match hit {
             HitTarget::Knob(i) => learnable_index(&self.manifest.knobs.get(i)?.id),
             HitTarget::Switch(i) => learnable_index(&self.manifest.switches.get(i)?.id),
-            HitTarget::OutputButton(i) => {
-                learnable_index(output_button_param_id(&self.output.manifest.buttons.get(i)?.id)?)
-            }
+            HitTarget::OutputButton(i) => learnable_index(output_button_param_id(
+                &self.output.manifest.buttons.get(i)?.id,
+            )?),
             _ => None,
         }
     }
@@ -1175,12 +1184,10 @@ impl PanelRenderer {
 
         // 1. Open upward preset dropdown menu (topmost z-order)
         if self.preset_menu_open {
-            if let Some(t) = self.preset_menu_layout().hit(
-                fx,
-                fy,
-                self.user_presets.len(),
-                self.user_scroll,
-            ) {
+            if let Some(t) =
+                self.preset_menu_layout()
+                    .hit(fx, fy, self.user_presets.len(), self.user_scroll)
+            {
                 return Some(t);
             }
         }
@@ -1569,7 +1576,15 @@ impl PanelRenderer {
             };
             mix_u32(&mut scope_sig, (pq << 8) | bq);
         }
-        for id in ["poly", "unison", "voices", "doubled", "placement", "spread", "inner"] {
+        for id in [
+            "poly",
+            "unison",
+            "voices",
+            "doubled",
+            "placement",
+            "spread",
+            "inner",
+        ] {
             mix_u32(&mut scope_sig, (get_norm(id) * 1000.0).round() as u32);
         }
 
@@ -1610,7 +1625,10 @@ impl PanelRenderer {
         let aseq = drawer_in.arp_sequence;
         mix_u32(&mut arp_sig, (aseq.running as u32) | (aseq.total << 1));
         mix_u32(&mut arp_sig, aseq.step.unwrap_or(u32::MAX));
-        mix_u32(&mut arp_sig, (self.arp_ui.draw as u32) | ((self.arp_ui.layer as u32) << 1));
+        mix_u32(
+            &mut arp_sig,
+            (self.arp_ui.draw as u32) | ((self.arp_ui.layer as u32) << 1),
+        );
         mix_u32(&mut arp_sig, self.arp_ui.hovered_step.unwrap_or(999) as u32);
         let arp_hover = self.arp_ui.visual_hover();
 
@@ -2451,10 +2469,7 @@ fn draw_midi_learn_ring(pixmap: &mut Pixmap, sp: &MidiSpot, sk: f32) {
     let glow = Color::from_rgba8(60, 214, 255, 70);
     let core = Color::from_rgba8(110, 232, 255, 245);
     if sp.round {
-        for (r, w, col) in [
-            (sp.hw + 1.5 * sk, 6.0 * sk, glow),
-            (sp.hw, 2.2 * sk, core),
-        ] {
+        for (r, w, col) in [(sp.hw + 1.5 * sk, 6.0 * sk, glow), (sp.hw, 2.2 * sk, core)] {
             if let Some(c) = PathBuilder::from_circle(sp.cx, sp.cy, r) {
                 let mut paint = Paint::default();
                 paint.anti_alias = true;
@@ -2490,7 +2505,15 @@ fn draw_midi_learn_ring(pixmap: &mut Pixmap, sp: &MidiSpot, sk: f32) {
 /// Tiny dark pill showing the CC a control is bound to.
 fn draw_midi_cc_badge(pixmap: &mut Pixmap, b: [f32; 4], cc: u8, armed: bool, sk: f32) {
     let (w, h) = (b[2] - b[0], b[3] - b[1]);
-    fill_rrect(pixmap, b[0], b[1], w, h, h * 0.5, Color::from_rgba8(10, 12, 16, 232));
+    fill_rrect(
+        pixmap,
+        b[0],
+        b[1],
+        w,
+        h,
+        h * 0.5,
+        Color::from_rgba8(10, 12, 16, 232),
+    );
     stroke_rrect(
         pixmap,
         b[0],
@@ -2641,7 +2664,6 @@ fn draw_cable(pixmap: &mut Pixmap, a: [f32; 2], b: [f32; 2], col: Color, alpha: 
     }
 }
 
-
 fn rounded_rect_path(x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<tiny_skia::Path> {
     let r = r.min(w * 0.5).min(h * 0.5);
     let mut pb = PathBuilder::new();
@@ -2663,16 +2685,34 @@ pub(crate) fn fill_rrect(pixmap: &mut Pixmap, x: f32, y: f32, w: f32, h: f32, r:
         let mut paint = Paint::default();
         paint.anti_alias = true;
         paint.set_color(col);
-        pixmap.fill_path(&path, &paint, tiny_skia::FillRule::Winding, Transform::identity(), None);
+        pixmap.fill_path(
+            &path,
+            &paint,
+            tiny_skia::FillRule::Winding,
+            Transform::identity(),
+            None,
+        );
     }
 }
 
-pub(crate) fn stroke_rrect(pixmap: &mut Pixmap, x: f32, y: f32, w: f32, h: f32, r: f32, width: f32, col: Color) {
+pub(crate) fn stroke_rrect(
+    pixmap: &mut Pixmap,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    r: f32,
+    width: f32,
+    col: Color,
+) {
     if let Some(path) = rounded_rect_path(x, y, w, h, r) {
         let mut paint = Paint::default();
         paint.anti_alias = true;
         paint.set_color(col);
-        let stroke = Stroke { width, ..Stroke::default() };
+        let stroke = Stroke {
+            width,
+            ..Stroke::default()
+        };
         pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
     }
 }
@@ -2680,74 +2720,210 @@ pub(crate) fn stroke_rrect(pixmap: &mut Pixmap, x: f32, y: f32, w: f32, h: f32, 
 /// Crisp 5x7 uppercase dot-matrix / vector glyph bitmap for zero-dependency hardware OLED text.
 fn glyph_5x7(ch: char) -> [u8; 7] {
     match ch.to_ascii_uppercase() {
-        'A' => [0b01110, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001],
-        'B' => [0b11110, 0b10001, 0b10001, 0b11110, 0b10001, 0b10001, 0b11110],
-        'C' => [0b01110, 0b10001, 0b10000, 0b10000, 0b10000, 0b10001, 0b01110],
-        'D' => [0b11100, 0b10010, 0b10001, 0b10001, 0b10001, 0b10010, 0b11100],
-        'E' => [0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b11111],
-        'F' => [0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b10000],
-        'G' => [0b01110, 0b10001, 0b10000, 0b10111, 0b10001, 0b10001, 0b01110],
-        'H' => [0b10001, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001],
-        'I' => [0b01110, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110],
-        'J' => [0b00111, 0b00010, 0b00010, 0b00010, 0b00010, 0b10010, 0b01100],
-        'K' => [0b10001, 0b10010, 0b10100, 0b11000, 0b10100, 0b10010, 0b10001],
-        'L' => [0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b11111],
-        'M' => [0b10001, 0b11011, 0b10101, 0b10101, 0b10001, 0b10001, 0b10001],
-        'N' => [0b10001, 0b11001, 0b10101, 0b10011, 0b10001, 0b10001, 0b10001],
-        'O' => [0b01110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110],
-        'P' => [0b11110, 0b10001, 0b10001, 0b11110, 0b10000, 0b10000, 0b10000],
-        'Q' => [0b01110, 0b10001, 0b10001, 0b10001, 0b10101, 0b10010, 0b01101],
-        'R' => [0b11110, 0b10001, 0b10001, 0b11110, 0b10100, 0b10010, 0b10001],
-        'S' => [0b01111, 0b10000, 0b10000, 0b01110, 0b00001, 0b00001, 0b11110],
-        'T' => [0b11111, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100],
-        'U' => [0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110],
-        'V' => [0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01010, 0b00100],
-        'W' => [0b10001, 0b10001, 0b10001, 0b10101, 0b10101, 0b11011, 0b10001],
-        'X' => [0b10001, 0b10001, 0b01010, 0b00100, 0b01010, 0b10001, 0b10001],
-        'Y' => [0b10001, 0b10001, 0b01010, 0b00100, 0b00100, 0b00100, 0b00100],
-        'Z' => [0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b10000, 0b11111],
-        '0' => [0b01110, 0b10011, 0b10101, 0b10101, 0b11001, 0b10001, 0b01110],
-        '1' => [0b00100, 0b01100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110],
-        '2' => [0b01110, 0b10001, 0b00001, 0b00110, 0b01000, 0b10000, 0b11111],
-        '3' => [0b11110, 0b00001, 0b00001, 0b01110, 0b00001, 0b00001, 0b11110],
-        '4' => [0b00010, 0b00110, 0b01010, 0b10010, 0b11111, 0b00010, 0b00010],
-        '5' => [0b11111, 0b10000, 0b11110, 0b00001, 0b00001, 0b10001, 0b01110],
-        '6' => [0b01110, 0b10000, 0b11110, 0b10001, 0b10001, 0b10001, 0b01110],
-        '7' => [0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b01000, 0b01000],
-        '8' => [0b01110, 0b10001, 0b10001, 0b01110, 0b10001, 0b10001, 0b01110],
-        '9' => [0b01110, 0b10001, 0b10001, 0b01111, 0b00001, 0b00001, 0b01110],
-        '-' => [0b00000, 0b00000, 0b00000, 0b11111, 0b00000, 0b00000, 0b00000],
-        '&' => [0b01100, 0b10010, 0b10100, 0b01000, 0b10101, 0b10010, 0b01101],
-        '(' => [0b00010, 0b00100, 0b01000, 0b01000, 0b01000, 0b00100, 0b00010],
-        ')' => [0b01000, 0b00100, 0b00010, 0b00010, 0b00010, 0b00100, 0b01000],
-        '*' => [0b00000, 0b10101, 0b01110, 0b11111, 0b01110, 0b10101, 0b00000],
-        '+' => [0b00000, 0b00100, 0b00100, 0b11111, 0b00100, 0b00100, 0b00000],
-        '%' => [0b11001, 0b11010, 0b00010, 0b00100, 0b01000, 0b01011, 0b10011],
-        '[' => [0b01110, 0b01000, 0b01000, 0b01000, 0b01000, 0b01000, 0b01110],
-        ']' => [0b01110, 0b00010, 0b00010, 0b00010, 0b00010, 0b00010, 0b01110],
-        '>' => [0b10000, 0b01000, 0b00100, 0b00010, 0b00100, 0b01000, 0b10000],
-        '<' => [0b00010, 0b00100, 0b01000, 0b10000, 0b01000, 0b00100, 0b00010],
-        '/' => [0b00001, 0b00010, 0b00010, 0b00100, 0b01000, 0b01000, 0b10000],
-        ':' => [0b00000, 0b00100, 0b00100, 0b00000, 0b00100, 0b00100, 0b00000],
-        '.' => [0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b01100, 0b01100],
-        '_' => [0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b11111],
-        ',' => [0b00000, 0b00000, 0b00000, 0b00000, 0b01100, 0b00100, 0b01000],
-        '\'' => [0b01100, 0b00100, 0b01000, 0b00000, 0b00000, 0b00000, 0b00000],
-        '"' => [0b01010, 0b01010, 0b01010, 0b00000, 0b00000, 0b00000, 0b00000],
-        '!' => [0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00000, 0b00100],
-        '?' => [0b01110, 0b10001, 0b00001, 0b00010, 0b00100, 0b00000, 0b00100],
-        '#' => [0b01010, 0b01010, 0b11111, 0b01010, 0b11111, 0b01010, 0b01010],
-        '=' => [0b00000, 0b00000, 0b11111, 0b00000, 0b11111, 0b00000, 0b00000],
-        '|' => [0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100],
-        ';' => [0b00000, 0b01100, 0b01100, 0b00000, 0b01100, 0b00100, 0b01000],
-        '@' => [0b01110, 0b10001, 0b10111, 0b10101, 0b10111, 0b10000, 0b01110],
-        '$' => [0b00100, 0b01111, 0b10100, 0b01110, 0b00101, 0b11110, 0b00100],
-        '^' => [0b00100, 0b01010, 0b10001, 0b00000, 0b00000, 0b00000, 0b00000],
-        '~' => [0b00000, 0b00000, 0b01000, 0b10101, 0b00010, 0b00000, 0b00000],
-        '`' => [0b01000, 0b00100, 0b00010, 0b00000, 0b00000, 0b00000, 0b00000],
-        '{' => [0b00010, 0b00100, 0b00100, 0b01000, 0b00100, 0b00100, 0b00010],
-        '}' => [0b01000, 0b00100, 0b00100, 0b00010, 0b00100, 0b00100, 0b01000],
-        '\\' => [0b10000, 0b01000, 0b01000, 0b00100, 0b00010, 0b00010, 0b00001],
+        'A' => [
+            0b01110, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001,
+        ],
+        'B' => [
+            0b11110, 0b10001, 0b10001, 0b11110, 0b10001, 0b10001, 0b11110,
+        ],
+        'C' => [
+            0b01110, 0b10001, 0b10000, 0b10000, 0b10000, 0b10001, 0b01110,
+        ],
+        'D' => [
+            0b11100, 0b10010, 0b10001, 0b10001, 0b10001, 0b10010, 0b11100,
+        ],
+        'E' => [
+            0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b11111,
+        ],
+        'F' => [
+            0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b10000,
+        ],
+        'G' => [
+            0b01110, 0b10001, 0b10000, 0b10111, 0b10001, 0b10001, 0b01110,
+        ],
+        'H' => [
+            0b10001, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001,
+        ],
+        'I' => [
+            0b01110, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110,
+        ],
+        'J' => [
+            0b00111, 0b00010, 0b00010, 0b00010, 0b00010, 0b10010, 0b01100,
+        ],
+        'K' => [
+            0b10001, 0b10010, 0b10100, 0b11000, 0b10100, 0b10010, 0b10001,
+        ],
+        'L' => [
+            0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b11111,
+        ],
+        'M' => [
+            0b10001, 0b11011, 0b10101, 0b10101, 0b10001, 0b10001, 0b10001,
+        ],
+        'N' => [
+            0b10001, 0b11001, 0b10101, 0b10011, 0b10001, 0b10001, 0b10001,
+        ],
+        'O' => [
+            0b01110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110,
+        ],
+        'P' => [
+            0b11110, 0b10001, 0b10001, 0b11110, 0b10000, 0b10000, 0b10000,
+        ],
+        'Q' => [
+            0b01110, 0b10001, 0b10001, 0b10001, 0b10101, 0b10010, 0b01101,
+        ],
+        'R' => [
+            0b11110, 0b10001, 0b10001, 0b11110, 0b10100, 0b10010, 0b10001,
+        ],
+        'S' => [
+            0b01111, 0b10000, 0b10000, 0b01110, 0b00001, 0b00001, 0b11110,
+        ],
+        'T' => [
+            0b11111, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100,
+        ],
+        'U' => [
+            0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110,
+        ],
+        'V' => [
+            0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01010, 0b00100,
+        ],
+        'W' => [
+            0b10001, 0b10001, 0b10001, 0b10101, 0b10101, 0b11011, 0b10001,
+        ],
+        'X' => [
+            0b10001, 0b10001, 0b01010, 0b00100, 0b01010, 0b10001, 0b10001,
+        ],
+        'Y' => [
+            0b10001, 0b10001, 0b01010, 0b00100, 0b00100, 0b00100, 0b00100,
+        ],
+        'Z' => [
+            0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b10000, 0b11111,
+        ],
+        '0' => [
+            0b01110, 0b10011, 0b10101, 0b10101, 0b11001, 0b10001, 0b01110,
+        ],
+        '1' => [
+            0b00100, 0b01100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110,
+        ],
+        '2' => [
+            0b01110, 0b10001, 0b00001, 0b00110, 0b01000, 0b10000, 0b11111,
+        ],
+        '3' => [
+            0b11110, 0b00001, 0b00001, 0b01110, 0b00001, 0b00001, 0b11110,
+        ],
+        '4' => [
+            0b00010, 0b00110, 0b01010, 0b10010, 0b11111, 0b00010, 0b00010,
+        ],
+        '5' => [
+            0b11111, 0b10000, 0b11110, 0b00001, 0b00001, 0b10001, 0b01110,
+        ],
+        '6' => [
+            0b01110, 0b10000, 0b11110, 0b10001, 0b10001, 0b10001, 0b01110,
+        ],
+        '7' => [
+            0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b01000, 0b01000,
+        ],
+        '8' => [
+            0b01110, 0b10001, 0b10001, 0b01110, 0b10001, 0b10001, 0b01110,
+        ],
+        '9' => [
+            0b01110, 0b10001, 0b10001, 0b01111, 0b00001, 0b00001, 0b01110,
+        ],
+        '-' => [
+            0b00000, 0b00000, 0b00000, 0b11111, 0b00000, 0b00000, 0b00000,
+        ],
+        '&' => [
+            0b01100, 0b10010, 0b10100, 0b01000, 0b10101, 0b10010, 0b01101,
+        ],
+        '(' => [
+            0b00010, 0b00100, 0b01000, 0b01000, 0b01000, 0b00100, 0b00010,
+        ],
+        ')' => [
+            0b01000, 0b00100, 0b00010, 0b00010, 0b00010, 0b00100, 0b01000,
+        ],
+        '*' => [
+            0b00000, 0b10101, 0b01110, 0b11111, 0b01110, 0b10101, 0b00000,
+        ],
+        '+' => [
+            0b00000, 0b00100, 0b00100, 0b11111, 0b00100, 0b00100, 0b00000,
+        ],
+        '%' => [
+            0b11001, 0b11010, 0b00010, 0b00100, 0b01000, 0b01011, 0b10011,
+        ],
+        '[' => [
+            0b01110, 0b01000, 0b01000, 0b01000, 0b01000, 0b01000, 0b01110,
+        ],
+        ']' => [
+            0b01110, 0b00010, 0b00010, 0b00010, 0b00010, 0b00010, 0b01110,
+        ],
+        '>' => [
+            0b10000, 0b01000, 0b00100, 0b00010, 0b00100, 0b01000, 0b10000,
+        ],
+        '<' => [
+            0b00010, 0b00100, 0b01000, 0b10000, 0b01000, 0b00100, 0b00010,
+        ],
+        '/' => [
+            0b00001, 0b00010, 0b00010, 0b00100, 0b01000, 0b01000, 0b10000,
+        ],
+        ':' => [
+            0b00000, 0b00100, 0b00100, 0b00000, 0b00100, 0b00100, 0b00000,
+        ],
+        '.' => [
+            0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b01100, 0b01100,
+        ],
+        '_' => [
+            0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b11111,
+        ],
+        ',' => [
+            0b00000, 0b00000, 0b00000, 0b00000, 0b01100, 0b00100, 0b01000,
+        ],
+        '\'' => [
+            0b01100, 0b00100, 0b01000, 0b00000, 0b00000, 0b00000, 0b00000,
+        ],
+        '"' => [
+            0b01010, 0b01010, 0b01010, 0b00000, 0b00000, 0b00000, 0b00000,
+        ],
+        '!' => [
+            0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00000, 0b00100,
+        ],
+        '?' => [
+            0b01110, 0b10001, 0b00001, 0b00010, 0b00100, 0b00000, 0b00100,
+        ],
+        '#' => [
+            0b01010, 0b01010, 0b11111, 0b01010, 0b11111, 0b01010, 0b01010,
+        ],
+        '=' => [
+            0b00000, 0b00000, 0b11111, 0b00000, 0b11111, 0b00000, 0b00000,
+        ],
+        '|' => [
+            0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100,
+        ],
+        ';' => [
+            0b00000, 0b01100, 0b01100, 0b00000, 0b01100, 0b00100, 0b01000,
+        ],
+        '@' => [
+            0b01110, 0b10001, 0b10111, 0b10101, 0b10111, 0b10000, 0b01110,
+        ],
+        '$' => [
+            0b00100, 0b01111, 0b10100, 0b01110, 0b00101, 0b11110, 0b00100,
+        ],
+        '^' => [
+            0b00100, 0b01010, 0b10001, 0b00000, 0b00000, 0b00000, 0b00000,
+        ],
+        '~' => [
+            0b00000, 0b00000, 0b01000, 0b10101, 0b00010, 0b00000, 0b00000,
+        ],
+        '`' => [
+            0b01000, 0b00100, 0b00010, 0b00000, 0b00000, 0b00000, 0b00000,
+        ],
+        '{' => [
+            0b00010, 0b00100, 0b00100, 0b01000, 0b00100, 0b00100, 0b00010,
+        ],
+        '}' => [
+            0b01000, 0b00100, 0b00100, 0b00010, 0b00100, 0b00100, 0b01000,
+        ],
+        '\\' => [
+            0b10000, 0b01000, 0b01000, 0b00100, 0b00010, 0b00010, 0b00001,
+        ],
         _ => [0; 7],
     }
 }
@@ -2778,7 +2954,15 @@ fn fill_glyph_dot(pixmap: &mut Pixmap, rect: tiny_skia::Rect, paint: &Paint) {
     pixmap.fill_rect(rect, paint, Transform::identity(), None);
 }
 
-pub(crate) fn draw_text_5x7(pixmap: &mut Pixmap, text: &str, x0: f32, y0: f32, cell: f32, max_w: f32, col: Color) {
+pub(crate) fn draw_text_5x7(
+    pixmap: &mut Pixmap,
+    text: &str,
+    x0: f32,
+    y0: f32,
+    cell: f32,
+    max_w: f32,
+    col: Color,
+) {
     let mut paint = Paint::default();
     paint.anti_alias = true;
     paint.set_color(col);
@@ -2830,7 +3014,15 @@ pub(crate) fn draw_text_5x7_centered(
     draw_text_5x7(pixmap, text, x0, y0, cell, total_w + cell, col);
 }
 
-pub(crate) fn draw_chevron(pixmap: &mut Pixmap, cx: f32, cy: f32, sz: f32, dir: i8, col: Color, width: f32) {
+pub(crate) fn draw_chevron(
+    pixmap: &mut Pixmap,
+    cx: f32,
+    cy: f32,
+    sz: f32,
+    dir: i8,
+    col: Color,
+    width: f32,
+) {
     let mut pb = PathBuilder::new();
     match dir {
         -1 => {
@@ -2876,7 +3068,15 @@ fn draw_preset_bar(
     let btn_w = 34.0 * sk;
 
     // Outer recessed bezel shadow + dark anodized glass face
-    fill_rrect(pixmap, x, y + 1.5 * sk, w, h, r, Color::from_rgba8(0, 0, 0, 175));
+    fill_rrect(
+        pixmap,
+        x,
+        y + 1.5 * sk,
+        w,
+        h,
+        r,
+        Color::from_rgba8(0, 0, 0, 175),
+    );
     fill_rrect(pixmap, x, y, w, h, r, Color::from_rgba8(12, 13, 15, 242));
     // Subtle inner metallic rim
     stroke_rrect(
@@ -2896,11 +3096,35 @@ fn draw_preset_bar(
 
     // Hover highlights for prev / center / next segments
     if hover == Some(HitTarget::PresetPrev) {
-        fill_rrect(pixmap, x + 1.5 * sk, y + 1.5 * sk, btn_w - 2.0 * sk, h - 3.0 * sk, r * 0.7, Color::from_rgba8(50, 54, 62, 180));
+        fill_rrect(
+            pixmap,
+            x + 1.5 * sk,
+            y + 1.5 * sk,
+            btn_w - 2.0 * sk,
+            h - 3.0 * sk,
+            r * 0.7,
+            Color::from_rgba8(50, 54, 62, 180),
+        );
     } else if hover == Some(HitTarget::PresetNext) {
-        fill_rrect(pixmap, x + w - btn_w + 0.5 * sk, y + 1.5 * sk, btn_w - 2.0 * sk, h - 3.0 * sk, r * 0.7, Color::from_rgba8(50, 54, 62, 180));
+        fill_rrect(
+            pixmap,
+            x + w - btn_w + 0.5 * sk,
+            y + 1.5 * sk,
+            btn_w - 2.0 * sk,
+            h - 3.0 * sk,
+            r * 0.7,
+            Color::from_rgba8(50, 54, 62, 180),
+        );
     } else if hover == Some(HitTarget::PresetToggle) || menu_open {
-        fill_rrect(pixmap, x + btn_w, y + 1.5 * sk, w - 2.0 * btn_w, h - 3.0 * sk, 1.5 * sk, Color::from_rgba8(32, 34, 38, 165));
+        fill_rrect(
+            pixmap,
+            x + btn_w,
+            y + 1.5 * sk,
+            w - 2.0 * btn_w,
+            h - 3.0 * sk,
+            1.5 * sk,
+            Color::from_rgba8(32, 34, 38, 165),
+        );
     }
 
     // Hairline vertical dividers inside the recessed bezel
@@ -2922,7 +3146,11 @@ fn draw_preset_bar(
         cy,
         7.0 * sk,
         -1,
-        if hover == Some(HitTarget::PresetPrev) { arrow_hi } else { arrow_col },
+        if hover == Some(HitTarget::PresetPrev) {
+            arrow_hi
+        } else {
+            arrow_col
+        },
         2.0 * sk,
     );
     draw_chevron(
@@ -2931,7 +3159,11 @@ fn draw_preset_bar(
         cy,
         7.0 * sk,
         1,
-        if hover == Some(HitTarget::PresetNext) { arrow_hi } else { arrow_col },
+        if hover == Some(HitTarget::PresetNext) {
+            arrow_hi
+        } else {
+            arrow_col
+        },
         2.0 * sk,
     );
 
@@ -2965,7 +3197,11 @@ fn draw_preset_bar(
         cy,
         5.0 * sk,
         0,
-        if menu_open { arrow_hi } else { Color::from_rgba8(175, 168, 152, 200) },
+        if menu_open {
+            arrow_hi
+        } else {
+            Color::from_rgba8(175, 168, 152, 200)
+        },
         1.7 * sk,
     );
 }
@@ -2984,7 +3220,15 @@ fn draw_preset_menu(
     let row_h = 33.0 * sk;
 
     // Drop shadow + dark machined popup housing
-    fill_rrect(pixmap, x + 4.0 * sk, y + 6.0 * sk, w, h, r, Color::from_rgba8(0, 0, 0, 175));
+    fill_rrect(
+        pixmap,
+        x + 4.0 * sk,
+        y + 6.0 * sk,
+        w,
+        h,
+        r,
+        Color::from_rgba8(0, 0, 0, 175),
+    );
     fill_rrect(pixmap, x, y, w, h, r, Color::from_rgba8(16, 17, 20, 248));
     stroke_rrect(
         pixmap,
@@ -3033,7 +3277,13 @@ fn draw_preset_menu(
                 let mut paint = Paint::default();
                 paint.anti_alias = true;
                 paint.set_color(Color::from_rgba8(245, 192, 88, 255));
-                pixmap.fill_path(&path, &paint, tiny_skia::FillRule::Winding, Transform::identity(), None);
+                pixmap.fill_path(
+                    &path,
+                    &paint,
+                    tiny_skia::FillRule::Winding,
+                    Transform::identity(),
+                    None,
+                );
             }
         }
 
@@ -3536,7 +3786,8 @@ mod tests {
         let mut out = Vec::new();
         for y in rect[1] as usize..rect[3] as usize {
             out.extend_from_slice(
-                &r.frame.data()[y * stride + rect[0] as usize * 4..y * stride + rect[2] as usize * 4],
+                &r.frame.data()
+                    [y * stride + rect[0] as usize * 4..y * stride + rect[2] as usize * 4],
             );
         }
         out
@@ -3586,12 +3837,19 @@ mod tests {
         let lay = r.preset_menu_layout();
         let m = lay.bounds;
         assert_eq!(m, r.preset_menu_bounds());
-        assert!(m[1] >= 16.0, "menu top {} clamped against the window top", m[1]);
+        assert!(
+            m[1] >= 16.0,
+            "menu top {} clamped against the window top",
+            m[1]
+        );
         assert!(
             m[3] <= r.output.manifest.bar.preset_box[1],
             "menu opens upward above the VFD"
         );
-        assert!(m[3] - m[1] < r.main_face_h as f32, "menu fits inside the faceplate");
+        assert!(
+            m[3] - m[1] < r.main_face_h as f32,
+            "menu fits inside the faceplate"
+        );
         let unclamped = lay.pad * 2.0 + lay.header_h + lay.rows as f32 * lay.row_h;
         assert!(
             ((m[3] - m[1]) - unclamped).abs() < 0.01,
@@ -3602,9 +3860,16 @@ mod tests {
         assert_eq!(lay.rows, 12, "24 factory presets in two columns of 12");
         let rects: Vec<[f32; 4]> = (0..n).map(|i| lay.factory_rect(i)).collect();
         for (i, &rr) in rects.iter().enumerate() {
-            assert!(rr[1] >= 16.0 && inside(rr, m), "preset {i} row {rr:?} inside {m:?}");
+            assert!(
+                rr[1] >= 16.0 && inside(rr, m),
+                "preset {i} row {rr:?} inside {m:?}"
+            );
             let (mx, my) = mid(rr);
-            assert_eq!(r.hit_test(mx, my), Some(HitTarget::PresetItem(i)), "preset {i}");
+            assert_eq!(
+                r.hit_test(mx, my),
+                Some(HitTarget::PresetItem(i)),
+                "preset {i}"
+            );
             for (j, &other) in rects.iter().enumerate().skip(i + 1) {
                 assert!(!overlaps(rr, other), "preset rows {i} and {j} overlap");
             }
@@ -3660,7 +3925,10 @@ mod tests {
             let ur = lay.user_rect(slot);
             let dr = lay.user_delete_rect(slot);
             assert!(inside(ur, lay.bounds) && inside(dr, ur), "slot {slot}");
-            assert!(factory.iter().all(|&f| !overlaps(f, ur)), "user slot {slot} overlaps factory");
+            assert!(
+                factory.iter().all(|&f| !overlaps(f, ur)),
+                "user slot {slot} overlaps factory"
+            );
             assert!(!overlaps(ur, lay.save_footer_rect()));
             let (x, y) = mid(ur);
             let x = (ur[0] + x) * 0.5; // left half: the name, clear of the delete button
@@ -3716,12 +3984,19 @@ mod tests {
         ] {
             assert!(rect[0] >= bar.clear_btn[2], "{name} right of CLEAR CABLES");
             assert!(rect[2] <= bar.tab_panel[0], "{name} left of the PANEL tab");
-            assert_eq!([rect[1], rect[3]], [bar.clear_btn[1], bar.clear_btn[3]], "{name} band");
+            assert_eq!(
+                [rect[1], rect[3]],
+                [bar.clear_btn[1], bar.clear_btn[3]],
+                "{name} band"
+            );
             assert!(rect[2] - rect[0] > 60.0, "{name} wide enough to click");
         }
         assert!(!overlaps(rail.quality_lo, rail.quality_hi));
         assert!(!overlaps(rail.quality_hi, rail.save));
-        assert_eq!(rail.quality_lo[2], rail.quality_hi[0], "LO | HI halves meet");
+        assert_eq!(
+            rail.quality_lo[2], rail.quality_hi[0],
+            "LO | HI halves meet"
+        );
         let (lx, ly) = mid(rail.quality_lo);
         let (hx, hy) = mid(rail.quality_hi);
         let (sx, sy) = mid(rail.save);
@@ -3746,7 +4021,10 @@ mod tests {
             }
         };
         let d = r.render_dirty(hi_get, false, LedLevels::default(), &fx.input());
-        assert!(d.iter().any(|d| rects_intersect(*d, lo_face)), "quality change repaints rail");
+        assert!(
+            d.iter().any(|d| rects_intersect(*d, lo_face)),
+            "quality change repaints rail"
+        );
         assert_ne!(lo_px, region(&r, lo_face));
         // Hover + save prompt render
         r.preset_hover = Some(HitTarget::PresetSave);
@@ -3763,12 +4041,22 @@ mod tests {
     #[test]
     fn midi_learn_targets_map_to_learnables() {
         let r = PanelRenderer::new();
-        let ki = r.manifest.knobs.iter().position(|k| k.id == "lp_cut").unwrap();
+        let ki = r
+            .manifest
+            .knobs
+            .iter()
+            .position(|k| k.id == "lp_cut")
+            .unwrap();
         assert_eq!(
             r.learn_index_for_hit(HitTarget::Knob(ki)),
             learnable_index("lp_cut")
         );
-        let si = r.manifest.switches.iter().position(|s| s.id == "ftype").unwrap();
+        let si = r
+            .manifest
+            .switches
+            .iter()
+            .position(|s| s.id == "ftype")
+            .unwrap();
         assert_eq!(
             r.learn_index_for_hit(HitTarget::Switch(si)),
             learnable_index("ftype")
@@ -3788,7 +4076,13 @@ mod tests {
         assert_eq!(r.learn_index_for_hit(HitTarget::PresetSave), None);
         // Every Output button and every knob / switch on the faceplate is learnable
         for b in &r.output.manifest.buttons {
-            assert!(output_button_param_id(&b.id).and_then(learnable_index).is_some(), "{}", b.id);
+            assert!(
+                output_button_param_id(&b.id)
+                    .and_then(learnable_index)
+                    .is_some(),
+                "{}",
+                b.id
+            );
         }
         for k in &r.manifest.knobs {
             assert!(learnable_index(&k.id).is_some(), "knob {}", k.id);
@@ -3800,7 +4094,10 @@ mod tests {
         let spots = r.midi_spots();
         let prio = learnable_index("note_priority").unwrap();
         assert_eq!(spots.iter().filter(|s| s.learn == prio).count(), 3);
-        assert_eq!(spots.iter().filter(|s| s.learn == prio && s.badge).count(), 1);
+        assert_eq!(
+            spots.iter().filter(|s| s.learn == prio && s.badge).count(),
+            1
+        );
     }
 
     #[test]
@@ -3809,7 +4106,10 @@ mod tests {
         let mut r = PanelRenderer::new();
         let fx = DrawerFixture::new(&params);
         let _ = render(&mut r, &params, &fx);
-        assert!(render(&mut r, &params, &fx).is_empty(), "idle frame is clean");
+        assert!(
+            render(&mut r, &params, &fx).is_empty(),
+            "idle frame is clean"
+        );
 
         let learn = learnable_index("lp_cut").unwrap();
         let spot = *r.midi_spots().iter().find(|s| s.learn == learn).unwrap();
@@ -3821,8 +4121,13 @@ mod tests {
         // Arm: ring around the knob + cyan badge over the VFD
         r.midi_armed = Some(learn);
         let d = render(&mut r, &params, &fx);
-        assert!(d.iter().any(|d| d[0] <= decor[0] && d[1] <= decor[1] && d[2] >= decor[2] && d[3] >= decor[3]));
-        assert!(d.iter().any(|d| rects_intersect(*d, bar)), "VFD shows the learn badge");
+        assert!(d
+            .iter()
+            .any(|d| d[0] <= decor[0] && d[1] <= decor[1] && d[2] >= decor[2] && d[3] >= decor[3]));
+        assert!(
+            d.iter().any(|d| rects_intersect(*d, bar)),
+            "VFD shows the learn badge"
+        );
         let armed_px = region(&r, decor);
         assert_ne!(before, armed_px, "armed ring drawn");
         assert_ne!(bar_before, region(&r, bar));
@@ -3870,7 +4175,9 @@ mod tests {
             let n = (0..after.len() / 4)
                 .filter(|&i| after[i * 4..i * 4 + 4] != bound_px[i * 4..i * 4 + 4])
                 .count();
-            panic!("overlay changed after neighbour redraws: {n} px, decor {decor:?}, first {diffs:?}");
+            panic!(
+                "overlay changed after neighbour redraws: {n} px, decor {decor:?}, first {diffs:?}"
+            );
         }
 
         // Cleared: pixels return exactly to the unbound frame

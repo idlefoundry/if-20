@@ -107,7 +107,10 @@ impl Character {
             let a = (-f64::from(entropy::STEP) / (rate * entropy::DRIFT_TAU)).exp();
             self.drift_ab = (a, (1.0 - a * a).max(0.0).sqrt());
             let w = (-std::f64::consts::TAU * entropy::WAVER_HZ / rate).exp();
-            self.waver_ws = (w, entropy::WAVER_CENTS * (12.0 * (1.0 + w) / (1.0 - w)).sqrt());
+            self.waver_ws = (
+                w,
+                entropy::WAVER_CENTS * (12.0 * (1.0 + w) / (1.0 - w)).sqrt(),
+            );
         }
         let (a, b) = self.drift_ab;
         let (w, scale) = self.waver_ws;
@@ -131,8 +134,8 @@ impl Character {
         let pitch_spread = depth.max(floor);
         let cents = pitch_spread
             * (entropy::CENTS * self.tune + entropy::DRIFT_CENTS * self.drift_pitch + self.waver);
-        let cutoff = depth
-            * (entropy::CUTOFF * self.cutoff + entropy::CUTOFF_DRIFT * self.drift_cutoff);
+        let cutoff =
+            depth * (entropy::CUTOFF * self.cutoff + entropy::CUTOFF_DRIFT * self.drift_cutoff);
         (cents, cutoff)
     }
 }
