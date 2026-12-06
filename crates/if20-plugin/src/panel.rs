@@ -1165,6 +1165,11 @@ impl PanelRenderer {
     }
 
     pub fn hit_test(&self, fx: f32, fy: f32) -> Option<HitTarget> {
+        let fw = self.manifest.face.w as f32;
+        let ah = self.active_h() as f32;
+        if !(0.0..=fw).contains(&fx) || !(0.0..=ah).contains(&fy) {
+            return None;
+        }
         let sk = self.scale_k();
         let in_rect = |r: [f32; 4]| fx >= r[0] && fx <= r[2] && fy >= r[1] && fy <= r[3];
 
@@ -1181,8 +1186,6 @@ impl PanelRenderer {
         }
 
         // 2. Bottom-right resize grip of the currently active window height
-        let fw = self.manifest.face.w as f32;
-        let ah = self.active_h() as f32;
         let grip_sz = 44.0 * sk;
         if fx >= fw - grip_sz && fy >= ah - grip_sz && fy <= ah {
             return Some(HitTarget::ResizeGrip);
@@ -3091,6 +3094,10 @@ fn draw_preset_menu(
         },
     );
 }
+
+#[cfg(test)]
+#[path = "panel_layout_tests.rs"]
+mod layout_tests;
 
 #[cfg(test)]
 mod tests {
