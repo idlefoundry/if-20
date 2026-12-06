@@ -60,13 +60,30 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS and Windows only for a v* tag or a manual run with run_native; Linux always.
-        include: ${{ fromJSON((startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.run_native)) && '[{"name":"macOS","os":"macos-15"},{"name":"Windows","os":"windows-2025"},{"name":"Linux","os":"ubuntu-22.04"}]' || '[{"name":"Linux","os":"ubuntu-22.04"}]') }}
+        # macOS and Windows only for a pushed v* tag or a manual run with run_native (which a
+        # manual run on a v* tag also respects); Linux always.
+        include: ${{ fromJSON(((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && inputs.run_native)) && '[{"name":"macOS","os":"macos-15"},{"name":"Windows","os":"windows-2025"},{"name":"Linux","os":"ubuntu-22.04"}]' || '[{"name":"Linux","os":"ubuntu-22.04"}]') }}
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@v5
+
+      # idlefoundry/arp-contour (crates/if20-plugin/Cargo.toml) is private and the workflow's own
+      # GITHUB_TOKEN cannot read another repository. The repository secret ARP_CONTOUR_READ_TOKEN
+      # must hold a fine-grained token with read-only Contents access to idlefoundry/arp-contour
+      # alone. Only that URL is rewritten; Cargo fetches through git (CARGO_NET_GIT_FETCH_WITH_CLI).
+      - name: Read access to the private arp-contour crate
+        env:
+          ARP_CONTOUR_READ_TOKEN: ${{ secrets.ARP_CONTOUR_READ_TOKEN }}
+        run: |
+          if [ -z "$ARP_CONTOUR_READ_TOKEN" ]; then
+            echo "::error::The repository secret ARP_CONTOUR_READ_TOKEN is not set: add a fine-grained token with read-only Contents access to idlefoundry/arp-contour (Settings, Secrets and variables, Actions)."
+            exit 1
+          fi
+          git config --global \
+            "url.https://x-access-token:${ARP_CONTOUR_READ_TOKEN}@github.com/idlefoundry/arp-contour.insteadOf" \
+            https://github.com/idlefoundry/arp-contour
 
       - name: Rust (rust-toolchain.toml)
         run: rustup toolchain install
@@ -108,8 +125,8 @@ jobs:
           make -j"$(nproc)"
           make install
 
-      # Release, as the plug-in ships: the 512 KiB AU host-stack regression
-      # (clap_activates_cold_on_a_512_kib_host_stack) runs in release builds only.
+      # Release, as the plug-in ships: the 512 KiB host-stack regression
+      # (clap_activates_cold_on_a_512_kib_host_stack) runs in release builds only, on every OS.
       - name: Tests
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
@@ -120,13 +137,28 @@ jobs:
       - name: Bundles
         run: scripts/bundle.sh
 
+      # One .tar.gz, because upload-artifact drops the executable bit (the macOS bundles' binaries
+      # would arrive 0644), with the licences of the code the bundles carry: the plug-in's own and,
+      # for the AUv2 component, clap-wrapper's (MIT), AudioUnitSDK's (Apache 2.0) and CLAP's (MIT).
+      - name: Bundle archive
+        run: |
+          stage="$RUNNER_TEMP/IF-20-${{ matrix.name }}"
+          rm -rf "$stage" && mkdir -p "$stage/licenses"
+          for b in IF-20.clap IF-20.vst3 IF-20.component; do
+            if [ -e "target/bundled/$b" ]; then cp -pR "target/bundled/$b" "$stage/"; fi
+          done
+          cp LICENSE "$stage/licenses/IF-20-LICENSE.txt"
+          cp third_party/clap-wrapper/LICENSE "$stage/licenses/clap-wrapper-LICENSE.txt"
+          cp third_party/AudioUnitSDK/LICENSE.txt "$stage/licenses/AudioUnitSDK-LICENSE.txt"
+          cp third_party/clap/LICENSE "$stage/licenses/clap-LICENSE.txt"
+          mkdir -p target/artifacts
+          tar -czf "target/artifacts/IF-20-${{ matrix.name }}.tar.gz" -C "$RUNNER_TEMP" "IF-20-${{ matrix.name }}"
+          tar -tzvf "target/artifacts/IF-20-${{ matrix.name }}.tar.gz" | head -n 40
+
       - uses: actions/upload-artifact@v7
         with:
           name: IF-20-${{ matrix.name }}
-          path: |
-            target/bundled/IF-20.clap
-            target/bundled/IF-20.vst3
-            target/bundled/IF-20.component
+          path: target/artifacts/IF-20-${{ matrix.name }}.tar.gz
           if-no-files-found: error
           retention-days: ${{ startsWith(github.ref, 'refs/tags/v') && 30 || 7 }}
 

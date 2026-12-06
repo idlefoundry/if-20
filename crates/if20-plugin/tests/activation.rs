@@ -54,10 +54,11 @@ fn clap_activates_and_processes_at_unusual_sample_rates() {
     clap_activates_and_processes(&[8_000.0, 11_025.0, 22_050.0, 192_000.0, 384_000.0]);
 }
 
-/// Native macOS AU hosts can activate on a 512 KiB thread. Shipped bundles are optimized, and
-/// unoptimized frames exceed that budget, so this regression runs under `cargo test --release`.
+/// Native macOS AU hosts can activate on a 512 KiB thread. Cold voice templates are built on
+/// their own thread on every platform, so the regression runs everywhere (Linux, Windows and
+/// macOS CI included). Shipped bundles are optimized, and unoptimized frames exceed that
+/// budget, so it runs under `cargo test --release`.
 #[test]
-#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 #[cfg_attr(
     debug_assertions,
     ignore = "unoptimized frames exceed a 512 KiB stack; run with --release"

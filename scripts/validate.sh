@@ -113,7 +113,7 @@ if [ -z "$pluginval" ]; then
     if [ ! -x "$pluginval" ]; then
         if [ "$no_fetch" != 1 ]; then
             fetch Tracktion/pluginval "$PLUGINVAL_VERSION" "$pluginval_asset" "$pluginval_sha" "$pluginval_dir"
-            chmod +x "$pluginval"
+            if [ -e "$pluginval" ]; then chmod +x "$pluginval"; else pluginval=""; fi
         else
             pluginval=""
         fi
@@ -136,6 +136,25 @@ if [ -z "$vst3" ] && [ "$no_fetch" != 1 ]; then
     cmake --build "$sdk/build" --config Release --target validator --parallel
     vst3="$(find "$sdk/build/bin" -type f -name "validator$exe" | head -n 1)"
 fi
+
+# Each validator must now be an executable file. Only IF20_NO_FETCH=1 may leave one out (it is
+# then reported as SKIPPED); otherwise a release that unpacked, or an SDK that built, without the
+# expected binary, or a CLAP_VALIDATOR, PLUGINVAL or VST3_VALIDATOR path that is not an
+# executable file, fails the run.
+check_tool() {
+    local name="$1" path="$2" where="$3"
+    if [ -n "$path" ] && [ ! -x "$path" ]; then
+        echo "validate.sh: $name: $path is not an executable file" >&2
+        exit 1
+    fi
+    if [ -z "$path" ] && [ "$no_fetch" != 1 ]; then
+        echo "validate.sh: $name: fetched or built, but no executable was found under $where" >&2
+        exit 1
+    fi
+}
+check_tool clap-validator "$clap" "$work"
+check_tool pluginval "$pluginval" "$pluginval_dir"
+check_tool "Steinberg's VST3 validator" "$vst3" "$sdk/build/bin"
 
 gui=()
 display=()
@@ -195,6 +214,6 @@ if [ "$os" = macos ]; then
 fi
 
 if [ ${#skipped[@]} -gt 0 ]; then
-    echo "== SKIPPED (not installed, IF20_NO_FETCH=1): ${skipped[*]}"
+    echo "== SKIPPED (not installed; IF20_NO_FETCH=1 allows this): ${skipped[*]}"
 fi
 echo "== validate.sh: every validator that ran passed"

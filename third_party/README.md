@@ -22,11 +22,22 @@ thread, saved state including the host's latest changes, restored values visible
 parameter order, editor changes flushed while the host is stopped, channel pitch bend kept as
 MIDI, and a presence-only occlusion capability that hosts without it ignore.
 
-Each `VENDORED.md` and `PATCHES.md` records its tree's SHA-256, computed from that directory as:
+Each tree's SHA-256 is computed from its directory, leaving out its own record file
+(`VENDORED.md`, or `PATCHES.md` for clap-wrapper), as:
 
 ```sh
-find . -type f ! -name VENDORED.md -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256 | shasum -a 256
+find . -type f ! -name VENDORED.md ! -name PATCHES.md -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256 | shasum -a 256
 ```
+
+| Tree | SHA-256 |
+|---|---|
+| `clap/` (unmodified, as in `clap/VENDORED.md`) | `67259d07eca07bb095486e09c7d177a3d4f6217ffc48c95bcb409b1bfadbbb57` |
+| `AudioUnitSDK/` (unmodified, as in `AudioUnitSDK/VENDORED.md`) | `8a49a7e53a5e0f8fe4518671e1ab35a232a0117cf820df87ab5c58a9ce7a86bd` |
+| `clap-wrapper/` upstream v0.16.0 as copied, before the patches (`clap-wrapper/PATCHES.md`) | `8a2ba5677ba806cee610fef7247df7787fc34455f07608c9181eedd76026b8ae` |
+| `clap-wrapper/` as vendored here, with the patches applied | `24c07fa9aeb6d097c249488eb8c8340ddc7758bb1bed01b7cd4c2f72aea10932` |
+
+The patched clap-wrapper hash differs from the pristine one because `PATCHES.md`'s changes edit
+`src/wrapasauv2.cpp`, `src/detail/auv2/` and the files it lists; recompute it after any update.
 
 To update, take the CA-72's copies at a newer commit (or follow `clap-wrapper/PATCHES.md`),
 then build and validate the component on a Mac (`package-macos.sh`, then `scripts/validate.sh`

@@ -2,7 +2,8 @@
 # CLAP bundle, which goes inside it, so that the component plays the CLAP it was built with.
 # Built by crates/if20-plugin/scripts/package-macos.sh, which passes IF20_CLAP (the CLAP
 # bundle to wrap) and IF20_VERSION (Cargo.toml's).
-cmake_minimum_required(VERSION 3.21)
+# 3.27: clap-wrapper sets policy CMP0149, which older CMake does not know.
+cmake_minimum_required(VERSION 3.27)
 set(CMAKE_OSX_DEPLOYMENT_TARGET 11.0 CACHE STRING "")
 set(CMAKE_CXX_STANDARD 17)
 

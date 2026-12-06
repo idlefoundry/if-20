@@ -11,6 +11,12 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
+# A relative CARGO_TARGET_DIR is taken from the caller's directory, made absolute before the cd.
+if [ -n "${CARGO_TARGET_DIR:-}" ]; then
+    mkdir -p "$CARGO_TARGET_DIR"
+    CARGO_TARGET_DIR="$(cd "$CARGO_TARGET_DIR" && pwd)"
+    export CARGO_TARGET_DIR
+fi
 cd "$root"
 
 case "$(uname -s)" in
