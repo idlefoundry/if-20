@@ -125,7 +125,10 @@ jobs:
           fi
           cargo test --workspace --release
 
+      # The smoke test's real-time budget is not enforced on hosted runners (release.yml).
       - name: Bundles
+        env:
+          IF20_SMOKE_NO_BUDGET: "1"
         run: scripts/bundle.sh
 
       # One .tar.gz, because upload-artifact drops the executable bit (the macOS bundles' binaries

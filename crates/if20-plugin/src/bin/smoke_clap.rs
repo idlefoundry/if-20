@@ -216,6 +216,10 @@ const SAMPLE_RATE: f64 = 48_000.0;
 const FRAMES: usize = 256;
 const BENCH_BLOCKS: usize = 188; // 48,128 samples
 const MAX_POLY_BUDGET_PCT: f64 = 75.0;
+/// Set to 1 on shared, virtualised machines (GitHub's hosted runners) whose CPU time says
+/// nothing about the plug-in's real-time cost: the poly cases' budget is then measured and
+/// printed but not enforced. Every other check still is. Owner and lab machines leave it unset.
+const NO_BUDGET_ENV: &str = "IF20_SMOKE_NO_BUDGET";
 
 struct RenderedBlock {
     elapsed: Duration,
@@ -675,7 +679,12 @@ fn main() {
         println!("48 kHz activation       ms");
         println!("Cold                {cold_ms:7.3}");
         println!("Warm                {warm_ms:7.3}");
-        println!("CLAP process wall time against the 48 kHz real-time budget");
+        let enforce_budget = std::env::var(NO_BUDGET_ENV).map_or(true, |v| v != "1");
+        if enforce_budget {
+            println!("CLAP process wall time against the 48 kHz real-time budget");
+        } else {
+            println!("CLAP process wall time, NOT enforced ({NO_BUDGET_ENV}=1: a shared machine)");
+        }
         println!("48 kHz rendering    µs/sample  % of 1 core");
         let cases = [
             ("LO REV 1", false, false, false),
@@ -730,7 +739,7 @@ fn main() {
             let [rms_l, rms_r] = power.map(|p| (p / samples).sqrt());
             assert!(rms_l.min(rms_r) > 0.01, "{label} audio too quiet");
             if poly {
-                assert!(budget_pct < MAX_POLY_BUDGET_PCT, "{label} exceeded {MAX_POLY_BUDGET_PCT}% of the real-time block budget ({budget_pct:.1}%)");
+                assert!(!enforce_budget || budget_pct < MAX_POLY_BUDGET_PCT, "{label} exceeded {MAX_POLY_BUDGET_PCT}% of the real-time block budget ({budget_pct:.1}%)");
                 assert!(stereo_diff > 0.01, "{label} stereo separation too low");
                 poly_audio.push((label, rms_l, rms_r, stereo_diff));
             }
