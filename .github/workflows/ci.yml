@@ -125,17 +125,21 @@ jobs:
 
       # Release, as the plug-in ships: the 512 KiB host-stack regression
       # (clap_activates_cold_on_a_512_kib_host_stack) runs in release builds only, on every OS.
+      # Wall-clock limits (the voices' construction and clone times, the ESP's step cost, the
+      # smoke test's real-time budget) are measured but not enforced on shared runners, whose
+      # timing varies run to run; every result and bit-exactness check still is.
       - name: Tests
+        env:
+          IF20_NO_TIMING_LIMITS: "1"
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
             export NGSPICE="$HOME/.local/opt/ngspice-47/bin/ngspice" REQUIRE_NGSPICE=1
           fi
           cargo test --workspace --release
 
-      # The smoke test's real-time budget is not enforced on hosted runners (release.yml).
       - name: Bundles
         env:
-          IF20_SMOKE_NO_BUDGET: "1"
+          IF20_NO_TIMING_LIMITS: "1"
         run: scripts/bundle.sh
 
       # One .tar.gz, because upload-artifact drops the executable bit (the macOS bundles' binaries

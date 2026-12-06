@@ -216,10 +216,11 @@ const SAMPLE_RATE: f64 = 48_000.0;
 const FRAMES: usize = 256;
 const BENCH_BLOCKS: usize = 188; // 48,128 samples
 const MAX_POLY_BUDGET_PCT: f64 = 75.0;
-/// Set to 1 on shared, virtualised machines (GitHub's hosted runners) whose CPU time says
-/// nothing about the plug-in's real-time cost: the poly cases' budget is then measured and
+/// Set (to anything) on shared, virtualised machines (GitHub's hosted runners) whose CPU time
+/// says nothing about the plug-in's real-time cost: the poly cases' budget is then measured and
 /// printed but not enforced. Every other check still is. Owner and lab machines leave it unset.
-const NO_BUDGET_ENV: &str = "IF20_SMOKE_NO_BUDGET";
+/// The workspace's tests read the same variable for their wall-clock limits.
+const NO_BUDGET_ENV: &str = "IF20_NO_TIMING_LIMITS";
 
 struct RenderedBlock {
     elapsed: Duration,
@@ -679,11 +680,13 @@ fn main() {
         println!("48 kHz activation       ms");
         println!("Cold                {cold_ms:7.3}");
         println!("Warm                {warm_ms:7.3}");
-        let enforce_budget = std::env::var(NO_BUDGET_ENV).map_or(true, |v| v != "1");
+        let enforce_budget = std::env::var_os(NO_BUDGET_ENV).is_none();
         if enforce_budget {
             println!("CLAP process wall time against the 48 kHz real-time budget");
         } else {
-            println!("CLAP process wall time, NOT enforced ({NO_BUDGET_ENV}=1: a shared machine)");
+            println!(
+                "CLAP process wall time, NOT enforced ({NO_BUDGET_ENV} set: a shared machine)"
+            );
         }
         println!("48 kHz rendering    µs/sample  % of 1 core");
         let cases = [
