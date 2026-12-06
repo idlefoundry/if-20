@@ -1558,3 +1558,144 @@ pub fn draw_stereo_scope(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn manifest() -> OutputManifest {
+        serde_json::from_str(OUTPUT_MANIFEST_JSON).expect("output panel manifest")
+    }
+
+    #[test]
+    fn drawer_ids_round_trip_and_only_panel_is_collapsed() {
+        for (id, drawer, open) in [
+            (0, ActiveDrawer::Panel, false),
+            (1, ActiveDrawer::Output, true),
+            (2, ActiveDrawer::Lfo, true),
+            (3, ActiveDrawer::Arp, true),
+        ] {
+            assert_eq!(drawer as u32, id);
+            assert_eq!(ActiveDrawer::from_u32(id), drawer);
+            assert_eq!(drawer.is_open(), open);
+        }
+        assert_eq!(ActiveDrawer::default(), ActiveDrawer::Output);
+        assert_eq!(ActiveDrawer::from_u32(u32::MAX), ActiveDrawer::Output);
+    }
+
+    #[test]
+    fn output_button_lights_follow_voice_priority_and_stereo_state() {
+        let manifest = manifest();
+        for ([poly, unison, priority, doubled, placement, auto_gain], expected) in [
+            (
+                [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                ["mode_mono", "prio_low", "st_scatter", "pl_even"].as_slice(),
+            ),
+            (
+                [1.0, 0.0, 0.5, 1.0, 1.0, 1.0],
+                [
+                    "mode_poly",
+                    "prio_last",
+                    "st_double",
+                    "pl_center",
+                    "auto_gain",
+                ]
+                .as_slice(),
+            ),
+            (
+                [0.0, 1.0, 1.0, 1.0, 0.0, 0.0],
+                ["mode_unison", "prio_high", "st_double", "pl_even"].as_slice(),
+            ),
+            (
+                [1.0, 1.0, 1.0, 0.0, 1.0, 0.0],
+                ["mode_unison", "prio_high", "st_scatter", "pl_center"].as_slice(),
+            ),
+        ] {
+            let lights = eval_output_buttons(&manifest.buttons, &|id| match id {
+                "poly" => poly,
+                "unison" => unison,
+                "note_priority" => priority,
+                "doubled" => doubled,
+                "placement" => placement,
+                "auto_gain" => auto_gain,
+                _ => panic!("unexpected button parameter {id}"),
+            });
+            assert_eq!(lights.len(), manifest.buttons.len());
+            let mut lit = manifest
+                .buttons
+                .iter()
+                .zip(lights)
+                .filter_map(|(button, lit)| lit.then_some(button.id.as_str()))
+                .collect::<Vec<_>>();
+            let mut expected = expected.to_vec();
+            lit.sort_unstable();
+            expected.sort_unstable();
+            assert_eq!(lit, expected);
+        }
+    }
+
+    #[test]
+    fn output_readouts_follow_voice_stereo_and_gain_state() {
+        let manifest = manifest();
+        for ([poly, unison, doubled, spread, auto_gain], gain_db, expected) in [
+            (
+                [0.0, 0.0, 0.0, 0.60, 0.0],
+                -2.4,
+                ["OFF", "OFF", "OFF", "OFF", "OFF"],
+            ),
+            (
+                [0.0, 0.0, 1.0, 0.60, 1.0],
+                -2.4,
+                ["OFF", "60", "25", "32", "-2.4"],
+            ),
+            (
+                [1.0, 0.0, 0.0, 0.0, 1.0],
+                -0.01,
+                ["8", "0", "OFF", "OFF", "0.0"],
+            ),
+            (
+                [0.0, 1.0, 1.0, 0.60, 1.0],
+                1.2,
+                ["8", "60", "25", "32", "+1.2"],
+            ),
+        ] {
+            let values = eval_output_readouts(
+                &manifest.readouts,
+                &|id| match id {
+                    "poly" => poly,
+                    "unison" => unison,
+                    "voices" => 0.75,
+                    "entropy" => 0.13,
+                    "spread" => spread,
+                    "inner" => 0.25,
+                    "doubled" => doubled,
+                    "double" => 0.32,
+                    "drive" => 0.25,
+                    "auto_gain" => auto_gain,
+                    "level" => 0.5,
+                    _ => panic!("unexpected readout parameter {id}"),
+                },
+                gain_db,
+            );
+            assert_eq!(values.len(), manifest.readouts.len());
+            let actual: HashMap<_, _> = manifest
+                .readouts
+                .iter()
+                .zip(&values)
+                .map(|(spec, (text, lit))| (spec.id.as_str(), (text.as_str(), *lit)))
+                .collect();
+            assert_eq!(
+                actual.len(),
+                manifest.readouts.len(),
+                "duplicate readout ID"
+            );
+            let expected: HashMap<_, _> = ["voices", "spread", "inner", "double", "auto_gain"]
+                .into_iter()
+                .zip(expected)
+                .chain([("entropy", "13"), ("drive", "6.0"), ("level", "-9.0")])
+                .map(|(id, text)| (id, (text, text != "OFF")))
+                .collect();
+            assert_eq!(actual, expected);
+        }
+    }
+}
