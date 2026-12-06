@@ -932,7 +932,7 @@ impl Ms20Params {
 }
 
 #[cfg(test)]
-mod tests {
+mod host_text_tests {
     use super::*;
 
     #[test]
@@ -982,3 +982,6 @@ mod tests {
             failures.len(), &failures[..failures.len().min(10)]);
     }
 }
+
+#[cfg(test)]
+mod tests;
