@@ -38,6 +38,42 @@ const MAX_SUB_BLOCK: usize = 256;
 const HELD_CAP: usize = 32;
 const AFTERTOUCH_LP_LIFT: f32 = 0.15; // 1.5 divisions on the cutoff dial
 
+fn plan_render_span(
+    pos: usize,
+    frames: usize,
+    events: &[ArpNoteEvent],
+    lfo_active: bool,
+) -> (usize, usize) {
+    // ArpStage emits events in offset order. Consume all events due at this
+    // sample before rendering it, in the stage's order for simultaneous events.
+    let due = events
+        .iter()
+        .take_while(|event| event.offset as usize <= pos)
+        .count();
+    let next_event = events
+        .get(due)
+        .map_or(frames, |event| event.offset as usize);
+    // Keep the control grid anchored to the host block even when a note splits a cell.
+    let next_tick = pos + (CTRL_SUB_BLOCK - pos % CTRL_SUB_BLOCK);
+    let limit = if lfo_active {
+        next_tick
+    } else {
+        next_tick + (MAX_SUB_BLOCK - CTRL_SUB_BLOCK)
+    };
+    (due, limit.min(frames).min(next_event))
+}
+
+fn lfo_transport_at(transport: ArpTransport, pos: usize, sample_rate: f64) -> LfoTransport {
+    let bpm = transport.tempo();
+    LfoTransport {
+        bpm,
+        beat_pos: transport
+            .beat_pos
+            .map(|beat| beat + pos as f64 * bpm / (60.0 * sample_rate)),
+        playing: transport.playing,
+    }
+}
+
 /// Calibrated K-weighted auto-gain compensation curves for MS-20 REV 1 & REV 2 pre-filter DRIVE
 /// (`0..=24 dB` in 4 steps of `6 dB`: derived from circuit drive saturation measurements).
 const AUTO_GAIN_CURVE_REV1: Curve<4> = Curve([-4.20, -7.35, -8.80, -9.68]);
@@ -702,7 +738,6 @@ impl PolyEngine {
         );
 
         let mut ev_idx = 0usize;
-        let ev_len = self.arp_out_buf.len();
         let lfo_active = lfo_routing.any();
         let glide_k = glide_share(self.sample_rate) as f32;
         let ag_alpha = 1.0 - (-1.0 / (0.020 * self.sample_rate)).exp();
@@ -711,42 +746,21 @@ impl PolyEngine {
         let mut active_list = [0usize; MAX_TOTAL_VOICES];
 
         while pos < frames {
-            let first_sub_end = (pos + CTRL_SUB_BLOCK).min(frames);
-
-            // Dispatch any MIDI / Arp note events landing within the first 32-sample sub-block
-            while ev_idx < ev_len && (self.arp_out_buf[ev_idx].offset as usize) < first_sub_end {
-                let ev = self.arp_out_buf[ev_idx];
-                ev_idx += 1;
+            let (due, sub_end) =
+                plan_render_span(pos, frames, &self.arp_out_buf[ev_idx..], lfo_active);
+            for i in ev_idx..ev_idx + due {
+                let ev = self.arp_out_buf[i];
                 if ev.on {
                     self.handle_note_on(ev.note, cf, lfo_settings);
                 } else {
                     self.handle_note_off(ev.note, cf);
                 }
             }
-
-            // When no LFO routing is active, coalesce consecutive event-free 32-sample sub-blocks
-            // into one parallel pool dispatch (up to `MAX_SUB_BLOCK` frames). Inside each worker,
-            // per-voice ENTROPY drift still updates on the exact `CTRL_SUB_BLOCK` cadence.
-            let sub_end = if lfo_active {
-                first_sub_end
-            } else {
-                let limit = (pos + MAX_SUB_BLOCK).min(frames);
-                if ev_idx < ev_len {
-                    let ev_off = self.arp_out_buf[ev_idx].offset as usize;
-                    let aligned = pos + ((ev_off - pos) / CTRL_SUB_BLOCK) * CTRL_SUB_BLOCK;
-                    limit.min(aligned.max(first_sub_end))
-                } else {
-                    limit
-                }
-            };
+            ev_idx += due;
             let sub_len = sub_end - pos;
 
             // Advance 4-LFO bank & publish 60 FPS oscilloscope scope
-            let lfo_tr = LfoTransport {
-                bpm: transport.tempo(),
-                beat_pos: transport.beat_pos,
-                playing: transport.playing,
-            };
+            let lfo_tr = lfo_transport_at(transport, pos, self.sample_rate);
             self.lfos
                 .process(lfo_settings, lfo_tr, sub_len, Some(lfo_scope));
 
@@ -894,11 +908,12 @@ impl PolyEngine {
                         0.0
                     };
 
-                    // Step voice in exact `CTRL_SUB_BLOCK` chunks so ENTROPY drift cadence
-                    // and idle voice deactivation remain identical even on coalesced spans.
+                    // Keep drift updates and idle checks on the host block's control grid,
+                    // with partial chunks at note boundaries and at the end of the block.
                     let mut off = 0usize;
                     while off < sub_len {
-                        let chunk = (sub_len - off).min(CTRL_SUB_BLOCK);
+                        let to_tick = CTRL_SUB_BLOCK - (pos + off) % CTRL_SUB_BLOCK;
+                        let chunk = (sub_len - off).min(to_tick);
                         let (ent_cents, ent_cutoff) =
                             slot.character
                                 .advance(chunk as u32, eff_entropy, sample_rate);
@@ -959,6 +974,137 @@ impl PolyEngine {
             esp_trig_led: esp.trig_led as f32,
             auto_gain_db: self.auto_gain_db_now,
             voice_dots: dots,
+        }
+    }
+}
+
+#[cfg(test)]
+mod timing_tests {
+    use super::*;
+    use crate::lfo::LfoWave;
+
+    const SAMPLE_RATE: f64 = 48_000.0;
+
+    fn dispatch_schedule(
+        events: &[ArpNoteEvent],
+        frames: usize,
+        lfo_active: bool,
+    ) -> Vec<(usize, bool, u8)> {
+        let mut dispatched = Vec::new();
+        let mut remaining = events;
+        let mut pos = 0;
+        while pos < frames {
+            let (due, end) = plan_render_span(pos, frames, remaining, lfo_active);
+            assert!(end > pos && end <= frames && end - pos <= MAX_SUB_BLOCK);
+            dispatched.extend(
+                remaining[..due]
+                    .iter()
+                    .map(|event| (pos, event.on, event.note)),
+            );
+            remaining = &remaining[due..];
+            pos = end;
+        }
+        assert!(remaining.is_empty());
+        dispatched
+    }
+
+    #[test]
+    fn bypassed_midi_dispatches_at_its_sample_in_stage_order() {
+        let mut arp = ArpStage::new(SAMPLE_RATE as f32);
+        arp.note_on(271, 60, 1.0, 0);
+        arp.note_off(300, 60, 0);
+        arp.note_on(300, 62, 1.0, 0);
+        arp.note_off(320, 62, 0);
+        let mut events = Vec::with_capacity(1024);
+        arp.process_block(
+            SAMPLE_RATE as f32,
+            ArpTransport::default(),
+            321,
+            &ArpParamsValues::default(),
+            &[],
+            &mut events,
+        );
+        for lfo_active in [false, true] {
+            assert_eq!(
+                dispatch_schedule(&events, 321, lfo_active),
+                [
+                    (271, true, 60),
+                    (300, false, 60),
+                    (300, true, 62),
+                    (320, false, 62)
+                ]
+            );
+        }
+    }
+
+    #[test]
+    fn generated_arp_gate_dispatches_at_its_sample() {
+        let mut arp = ArpStage::new(SAMPLE_RATE as f32);
+        arp.note_on(271, 60, 1.0, 0);
+        let mut events = Vec::with_capacity(1024);
+        let params = ArpParamsValues {
+            on: true,
+            shape: arp_contour::Shape::Up as usize,
+            rate: 5, // Sixteenth notes.
+            gate: 50.0,
+            ..ArpParamsValues::default()
+        };
+        arp.process_block(
+            SAMPLE_RATE as f32,
+            ArpTransport::default(),
+            3300,
+            &params,
+            &[],
+            &mut events,
+        );
+        for lfo_active in [false, true] {
+            assert_eq!(
+                dispatch_schedule(&events, 3300, lfo_active),
+                [(271, true, 60), (3271, false, 60)]
+            );
+        }
+    }
+
+    #[test]
+    fn event_splits_preserve_control_grid_and_coalescing() {
+        let event = ArpNoteEvent {
+            offset: 271,
+            on: true,
+            note: 60,
+            velocity: 1.0,
+            channel: 0,
+        };
+        let events = &[event];
+        assert_eq!(plan_render_span(0, 600, events, false), (0, 256));
+        assert_eq!(plan_render_span(256, 600, events, false), (0, 271));
+        assert_eq!(plan_render_span(271, 600, events, false), (1, 512));
+        assert_eq!(plan_render_span(256, 600, events, true), (0, 271));
+        assert_eq!(plan_render_span(271, 600, events, true), (1, 288));
+        assert_eq!(plan_render_span(288, 600, &[], true), (0, 320));
+    }
+
+    #[test]
+    fn free_sync_lfo_uses_the_beat_at_each_span_start() {
+        let settings = [LfoSettings {
+            timed: true,
+            wave: LfoWave::Sawtooth,
+            ..LfoSettings::default()
+        }; LFOS];
+        let transport = ArpTransport {
+            bpm: Some(120.0),
+            beat_pos: Some(8.25),
+            playing: true,
+        };
+        let mut lfos = LfoBank::new(SAMPLE_RATE);
+        for (pos, len) in [(0, 17), (17, 15), (32, 32), (64, 32)] {
+            lfos.process(
+                &settings,
+                lfo_transport_at(transport, pos, SAMPLE_RATE),
+                len,
+                None,
+            );
+            let expected = -0.5 + pos as f32 / 12_000.0;
+            assert!((lfos.shared_value(0) - expected).abs() < 1e-6);
         }
     }
 }
