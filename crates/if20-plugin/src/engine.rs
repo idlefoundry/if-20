@@ -1400,3 +1400,202 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod poly_engine_tests {
+    use super::*;
+    use crate::arp::ArpInputKind;
+    use std::sync::Once;
+
+    fn controls() -> ControlFrame {
+        ControlFrame {
+            wave1: 1,
+            pw: 0.5,
+            scale1: 2,
+            porta: 0.0,
+            wave2: 0,
+            pitch: 0.5,
+            scale2: 1,
+            tune: 0.5,
+            lvl1: 0.7,
+            lvl2: 0.0,
+            fm_mg: 0.0,
+            fm_eg1: 0.0,
+            hp_cut: 0.0,
+            hp_peak: 0.0,
+            hp_mg: 0.0,
+            hp_eg2: 0.0,
+            lp_cut: 0.7,
+            lp_peak: 0.0,
+            lp_mg: 0.0,
+            lp_eg2: 0.0,
+            mg_wave: 0.5,
+            mg_freq: 0.5,
+            eg1_delay: 0.0,
+            eg1_attack: 0.0,
+            eg1_release: 0.0,
+            eg2_hold: 0.0,
+            eg2_attack: 0.0,
+            eg2_decay: 0.0,
+            eg2_sustain: 1.0,
+            eg2_release: 0.25,
+            volume: 0.7,
+            esp_level: 0.5,
+            esp_low: 0.1,
+            esp_high: 0.9,
+            esp_cv: 0.5,
+            esp_thr: 0.5,
+            sync: false,
+            fm: false,
+            ftype: false,
+            quality_hi: false,
+            trig_sw: false,
+            poly: true,
+            unison: false,
+            voices: 2,
+            entropy: 0.0,
+            priority: NotePriority::Last,
+            retrigger: true,
+            doubled: false,
+            placement: Placement::from_index(0),
+            spread: 0.0,
+            inner: 0.0,
+            double_cents: 0.0,
+            drive_db: 0.0,
+            auto_gain: false,
+            level_db: 0.0,
+        }
+    }
+
+    fn engine(cf: &ControlFrame) -> PolyEngine {
+        const SAMPLE_RATE: f64 = 48_000.0;
+        static WARM: Once = Once::new();
+        WARM.call_once(|| {
+            crate::ensure_precomputed();
+            ms20::hi::voice::warm_voice_template(&crate::CAL, SAMPLE_RATE)
+                .expect("prepare the voice template");
+        });
+        let panel = cf.to_panel(&TaperTable::new(&crate::CAL), &[0.0; LfoModTarget::COUNT]);
+        PolyEngine::new(&panel, &crate::CAL, SAMPLE_RATE).expect("construct the polyphonic engine")
+    }
+
+    fn render<const N: usize>(
+        engine: &mut PolyEngine,
+        cf: &ControlFrame,
+        events: &[ArpInputEvent],
+    ) -> [[f32; N]; 2] {
+        let mut left = [f32::NAN; N];
+        let mut right = [f32::NAN; N];
+        engine.process_block(
+            cf,
+            &ArpParamsValues::default(),
+            events,
+            ArpTransport::default(),
+            &[LfoSettings::default(); LFOS],
+            &LfoRouting::default(),
+            &LfoScope::new(),
+            &[],
+            &mut left,
+            &mut right,
+        );
+        assert!(
+            left.iter().chain(&right).all(|sample| sample.is_finite()),
+            "process_block must write finite audio to both channels"
+        );
+        [left, right]
+    }
+
+    fn held_notes(slots: &[VoiceSlot]) -> Vec<u8> {
+        let mut notes: Vec<_> = slots
+            .iter()
+            .filter(|slot| slot.held)
+            .map(|slot| slot.midi_note)
+            .collect();
+        notes.sort_unstable();
+        notes
+    }
+
+    #[test]
+    fn process_block_gates_and_releases_each_polyphonic_note() {
+        let cf = controls();
+        let mut engine = engine(&cf);
+        let note_on = |note| ArpInputEvent {
+            offset: 0,
+            kind: ArpInputKind::NoteOn {
+                note,
+                velocity: 1.0,
+                channel: 0,
+            },
+        };
+        let note_off = |note| ArpInputEvent {
+            offset: 0,
+            kind: ArpInputKind::NoteOff { note, channel: 0 },
+        };
+
+        let stereo = render::<1024>(&mut engine, &cf, &[note_on(60), note_on(64)]);
+        assert_eq!(held_notes(&engine.slots), [60, 64]);
+        assert!(engine
+            .slots
+            .iter()
+            .filter(|slot| slot.held)
+            .all(|slot| slot.active && slot.voice.key_held()));
+        for channel in stereo {
+            assert!(channel.iter().any(|sample| sample.abs() > 0.01));
+        }
+
+        render::<32>(&mut engine, &cf, &[note_off(60)]);
+        assert_eq!(held_notes(&engine.slots), [64]);
+        for slot in &engine.slots {
+            assert_eq!(slot.voice.key_held(), slot.held);
+        }
+
+        render::<32>(&mut engine, &cf, &[note_off(64)]);
+        assert!(held_notes(&engine.slots).is_empty());
+        assert!(engine.slots.iter().all(|slot| !slot.voice.key_held()));
+    }
+
+    #[test]
+    fn doubled_polyphony_caps_at_ten_pairs_and_steals_the_oldest() {
+        let cf = ControlFrame {
+            voices: MAX_TOTAL_VOICES,
+            doubled: true,
+            ..controls()
+        };
+        let mut engine = engine(&cf);
+        let lfos = [LfoSettings::default(); LFOS];
+
+        for note in 48..58 {
+            engine.handle_note_on(note, &cf, &lfos);
+        }
+        assert_eq!(
+            held_notes(&engine.slots[..MAX_PRIMARY_VOICES]),
+            (48..58).collect::<Vec<_>>()
+        );
+        for note in 58..60 {
+            engine.handle_note_on(note, &cf, &lfos);
+            let (primary, twins) = engine.slots.split_at(MAX_PRIMARY_VOICES);
+            assert_eq!(held_notes(primary), (note - 9..=note).collect::<Vec<_>>());
+            assert_eq!(primary.len(), twins.len());
+            for (slot, twin) in primary.iter().zip(twins) {
+                assert!(slot.held && twin.held);
+                assert_eq!(slot.midi_note, twin.midi_note);
+            }
+        }
+    }
+
+    #[test]
+    fn process_block_stays_at_idle_leakage_floor_without_notes() {
+        let cf = controls();
+        let mut engine = engine(&cf);
+
+        let stereo = render::<513>(&mut engine, &cf, &[]);
+        // The calibrated LO VCA has nonzero closed-gate feedthrough.
+        for channel in stereo {
+            let peak = channel
+                .iter()
+                .map(|sample| sample.abs())
+                .fold(0.0, f32::max);
+            assert!(peak < 0.002, "idle peak amplitude was {peak}");
+        }
+    }
+}
