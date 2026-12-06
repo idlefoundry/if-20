@@ -62,14 +62,15 @@ if [ -n "${IF20_WINDOWS_SIGN_PFX:-}" ]; then
         MSYS2_ARG_CONV_EXCL='*' "$signtool" "${sign_args[@]}" "$(cygpath -w "$f")"
         MSYS2_ARG_CONV_EXCL='*' "$signtool" verify /pa "$(cygpath -w "$f")"
     done
-    # Inno Setup's own signing command ($f is the file, $q a quote, $$ a dollar sign): the
-    # installer and the uninstaller it carries. Each value quoted, so that a password or path
-    # with spaces stays one argument; a double quote cannot be passed through it.
+    # Inno Setup's own signing command ($f is the file, already quoted by Inno Setup; $q a quote;
+    # $$ a dollar sign): the installer and the uninstaller it carries. Each of our values quoted,
+    # so that a password or path with spaces stays one argument; a double quote cannot be passed
+    # through it.
     case "$IF20_WINDOWS_SIGN_PASSWORD$pfx$ts" in
     *'"'*) echo 'windows/package.sh: the password, certificate path or timestamp URL holds a double quote' >&2; exit 1 ;;
     esac
     inno() { printf '%s' "${1//\$/\$\$}"; }
-    signing=("/Sif20=\$q$(inno "$(cygpath -w "$signtool")")\$q sign /fd sha256 /f \$q$(inno "$pfx")\$q /p \$q$(inno "$IF20_WINDOWS_SIGN_PASSWORD")\$q /tr \$q$(inno "$ts")\$q /td sha256 \$q\$f\$q" /DSign)
+    signing=("/Sif20=\$q$(inno "$(cygpath -w "$signtool")")\$q sign /fd sha256 /f \$q$(inno "$pfx")\$q /p \$q$(inno "$IF20_WINDOWS_SIGN_PASSWORD")\$q /tr \$q$(inno "$ts")\$q /td sha256 \$f" /DSign)
 fi
 
 # Git Bash would take ISCC's /switches for paths and rewrite them.

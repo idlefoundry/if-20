@@ -7,7 +7,9 @@
 # release-draft.sh: a new tag gets a draft with every installer; an existing draft keeps its
 # earlier SHA256SUMS.txt line for a file this run does not bring (a notarised macOS installer
 # added by hand) while this run's lines win; an unsigned macOS installer is left out; a
-# published release is refused before anything is uploaded.
+# published release is refused before anything is uploaded; so is a release gh cannot read, or
+# reports as neither a draft nor published, before the upload; a draft whose SHA256SUMS.txt
+# cannot be downloaded is left as it is.
 # ci-gate.sh: passes on a successful three-system run, fails on a Linux-only or failed one.
 set -euo pipefail
 
@@ -17,7 +19,10 @@ trap 'rm -rf "$tmp"' EXIT
 fail() { echo "test-release-draft.sh: FAIL: $*" >&2; exit 1; }
 
 # The stand-in: its state in $STUB (state: none, draft or published; earlier-sums: the
-# draft's SHA256SUMS.txt; uploaded/: what was uploaded; calls: every call).
+# draft's SHA256SUMS.txt; uploaded/: what was uploaded; calls: every call). Faults:
+# download-fails (the draft lists SHA256SUMS.txt but downloading it fails); garbled-after N
+# (every isDraft view after the Nth prints nothing); view-error (every view fails as the network
+# would).
 mkdir -p "$tmp/bin"
 cat > "$tmp/bin/gh" <<'EOF'
 #!/usr/bin/env bash
@@ -26,9 +31,20 @@ echo "gh $*" >> "$STUB/calls"
 state="$(cat "$STUB/state")"
 case "$1 $2" in
 "release view")
-    [ "$state" != none ] || exit 1
-    [ "$state" = published ] && echo false || echo true ;;
+    [ ! -e "$STUB/view-error" ] || { echo "HTTP 502: Bad Gateway" >&2; exit 1; }
+    [ "$state" != none ] || { echo "release not found" >&2; exit 1; }
+    case "$*" in
+    *assets*)
+        [ ! -f "$STUB/earlier-sums" ] || echo SHA256SUMS.txt
+        echo LICENSE ;;
+    *)
+        echo x >> "$STUB/draft-views"
+        if [ -f "$STUB/garbled-after" ] && [ "$(wc -l < "$STUB/draft-views")" -gt "$(cat "$STUB/garbled-after")" ]; then
+            echo
+        elif [ "$state" = published ]; then echo false; else echo true; fi ;;
+    esac ;;
 "release download")
+    [ ! -e "$STUB/download-fails" ] || { echo "HTTP 500" >&2; exit 1; }
     [ "$state" != none ] && [ -f "$STUB/earlier-sums" ] || exit 1
     while [ "$#" -gt 0 ]; do [ "$1" = -D ] && cp "$STUB/earlier-sums" "$2/SHA256SUMS.txt"; shift; done ;;
 "release create")
@@ -108,6 +124,31 @@ if "$here/release-draft.sh" "$tmp/art" > "$tmp/out" 2>&1; then fail "a published
 grep -q "already published" "$tmp/out" || fail "no refusal message: $(cat "$tmp/out")"
 [ ! -e "$STUB/uploaded" ] || fail "files were uploaded to a published release"
 grep -q "release upload" "$STUB/calls" && fail "gh release upload was called"
+
+echo "== a draft whose SHA256SUMS.txt cannot be downloaded: stopped, nothing uploaded"
+stub draft
+artifact notarized
+echo "aaaa  IF-20-9.9.9-macOS.pkg" > "$STUB/earlier-sums"
+touch "$STUB/download-fails"
+if "$here/release-draft.sh" "$tmp/art" > "$tmp/out" 2>&1; then fail "a draft's unreadable SHA256SUMS.txt was overwritten"; fi
+grep -q "could not be downloaded" "$tmp/out" || fail "no message: $(cat "$tmp/out")"
+[ ! -e "$STUB/uploaded" ] || fail "files were uploaded over an unread SHA256SUMS.txt"
+
+echo "== a draft gh reports as neither draft nor published just before the upload: refused"
+stub draft
+artifact notarized
+echo 1 > "$STUB/garbled-after"
+if "$here/release-draft.sh" "$tmp/art" > "$tmp/out" 2>&1; then fail "uploaded without a positive draft state"; fi
+grep -q "isDraft ''" "$tmp/out" || fail "no refusal message: $(cat "$tmp/out")"
+[ ! -e "$STUB/uploaded" ] || fail "files were uploaded without a positive draft state"
+
+echo "== a release gh cannot read: stopped, nothing created or uploaded"
+stub draft
+artifact notarized
+touch "$STUB/view-error"
+if "$here/release-draft.sh" "$tmp/art" > "$tmp/out" 2>&1; then fail "went on after gh failed to read the release"; fi
+grep -q "cannot read the release" "$tmp/out" || fail "no message: $(cat "$tmp/out")"
+grep -Eq "release (create|upload)" "$STUB/calls" && fail "created or uploaded after gh failed"
 
 echo "== ci-gate.sh: a three-system run passes"
 stub none
