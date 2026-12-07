@@ -122,6 +122,41 @@ pub struct MacroView {
 /// Shift).
 pub const MACRO_DRAG_PX: f32 = 300.0;
 
+/// The pointer travel, in face pixels, that turns a press on a macro's line into a drag.
+pub const MACRO_DRAG_SLOP: f32 = 3.0;
+
+/// A macro's line held on the MACROS page.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct MacroPress {
+    row: usize,
+    m: usize,
+    /// Where the press was (face pixels across) and the macro's value then.
+    x0: f32,
+    start: f32,
+    /// Whether it has moved far enough to be a drag (its gesture begun).
+    moved: bool,
+}
+
+/// A held macro line dragged: the macro, its new value, and whether this is the drag's first
+/// step (its gesture begins).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MacroDragStep {
+    pub m: usize,
+    pub value: f32,
+    pub begins: bool,
+}
+
+/// What letting go of a held macro line did.
+#[derive(Clone, Debug, PartialEq)]
+pub enum MacroRelease {
+    /// No line was held (or the press was dropped: the page changed, Escape, the card closed).
+    Nothing,
+    /// A click: the line's action.
+    Click(Outcome),
+    /// The end of a drag of this macro (its gesture ends).
+    DragEnded(usize),
+}
+
 /// A macro's value dragged `dx` face pixels from `start` (finely with `fine`), within 0..1.
 pub fn macro_drag_value(start: f32, dx: f32, fine: bool) -> f32 {
     let per_px = if fine { 0.1 } else { 1.0 } / MACRO_DRAG_PX;
@@ -162,6 +197,10 @@ pub struct SettingsCard {
     pub update_line: (String, String),
     /// The macros' page's contents.
     pub macros: MacroView,
+    /// A macro's line held down (a click arms it on release, a drag sets its value); dropped
+    /// whenever the page changes or the card goes back or closes, so a release never lands on
+    /// another page's line.
+    pressed: Option<MacroPress>,
     /// What's New's notes and the page shown.
     pub notes: Option<Notes>,
     pub notes_page: usize,
@@ -206,6 +245,7 @@ impl SettingsCard {
             page: Page::Main,
             update_line: (String::new(), "CHECK FOR UPDATES".into()),
             macros: MacroView::default(),
+            pressed: None,
             notes: None,
             notes_page: 0,
             path,
@@ -443,8 +483,7 @@ impl SettingsCard {
         match action {
             RowAction::Theme => flash(self.step_theme(step as isize)),
             RowAction::Scroll => {
-                let reverse = !self.settings.input.reverse_scroll;
-                let saved = self.update(|s| s.input.reverse_scroll = reverse);
+                let saved = self.toggle_scroll();
                 flash(format!(
                     "SCROLL: {}{}",
                     if self.reverse_scroll() {
@@ -459,8 +498,7 @@ impl SettingsCard {
             RowAction::PasteSound => effect(Effect::PasteSound),
             RowAction::Update => effect(Effect::Update),
             RowAction::Agents => {
-                let allow = !self.settings.agents.allow;
-                let saved = self.update(|s| s.agents.allow = allow);
+                let saved = self.toggle_agents();
                 Outcome {
                     flash: Some(format!(
                         "AGENTS: {}{}",
@@ -476,6 +514,9 @@ impl SettingsCard {
             }
             RowAction::Open(page) => {
                 let leaving_macros = self.page == Page::Macros && page != Page::Macros;
+                if page != self.page {
+                    self.pressed = None;
+                }
                 self.page = page;
                 if page == Page::WhatsNew {
                     self.notes = Some(crate::whats_new::current());
@@ -578,7 +619,65 @@ impl SettingsCard {
         })
     }
 
+    /// A press on line `row` at `x` (face pixels): held, if it is a macro's line.
+    pub fn macro_press(&mut self, row: usize, x: f32) -> bool {
+        let Some(m) = self.macro_at(row) else {
+            return false;
+        };
+        self.pressed = Some(MacroPress {
+            row,
+            m,
+            x0: x,
+            start: self.macros.values[m].clamp(0.0, 1.0),
+            moved: false,
+        });
+        true
+    }
+
+    /// Whether a macro's line is held.
+    pub fn macro_held(&self) -> bool {
+        self.pressed.is_some()
+    }
+
+    /// The held macro line dragged to `x` (finely with `fine`): its new value, once the pointer
+    /// has moved past [`MACRO_DRAG_SLOP`].
+    pub fn macro_drag(&mut self, x: f32, fine: bool) -> Option<MacroDragStep> {
+        let p = self.pressed.as_mut()?;
+        let dx = x - p.x0;
+        let begins = !p.moved;
+        if begins && dx.abs() < MACRO_DRAG_SLOP {
+            return None;
+        }
+        p.moved = true;
+        let value = macro_drag_value(p.start, dx, fine);
+        let m = p.m;
+        self.macros.values[m] = value;
+        Some(MacroDragStep { m, value, begins })
+    }
+
+    /// The held macro line let go: a click (it never moved, and it is still that macro's line
+    /// on this page) takes the line's action; a drag ends.
+    pub fn macro_release(&mut self) -> MacroRelease {
+        let Some(p) = self.pressed.take() else {
+            return MacroRelease::Nothing;
+        };
+        if p.moved {
+            return MacroRelease::DragEnded(p.m);
+        }
+        if self.macro_at(p.row) != Some(p.m) {
+            return MacroRelease::Nothing;
+        }
+        MacroRelease::Click(self.activate(p.row, 1))
+    }
+
+    /// Drops a held macro line without its click (Escape, the page changing, the card closing):
+    /// the macro whose drag gesture must end, if it had begun.
+    pub fn cancel_macro_press(&mut self) -> Option<usize> {
+        self.pressed.take().filter(|p| p.moved).map(|p| p.m)
+    }
+
     pub fn back(&mut self) -> bool {
+        self.pressed = None;
         if self.page == Page::Main {
             return false;
         }
@@ -605,6 +704,17 @@ impl SettingsCard {
                 false
             }
         }
+    }
+
+    /// Flips the scroll direction, from the file as it is now (another card may have flipped it
+    /// since this one read it), not from this card's copy. Whether it was saved.
+    fn toggle_scroll(&mut self) -> bool {
+        self.update(|s| s.input.reverse_scroll = !s.input.reverse_scroll)
+    }
+
+    /// Flips the agents' permission, as [`toggle_scroll`](Self::toggle_scroll) does.
+    fn toggle_agents(&mut self) -> bool {
+        self.update(|s| s.agents.allow = !s.agents.allow)
     }
 
     /// Steps the theme and saves it.
@@ -820,6 +930,68 @@ mod tests {
     }
 
     #[test]
+    fn toggles_in_two_open_cards_flip_what_the_file_holds_now() {
+        let d = temp("toggles");
+        let file = d.join("settings.toml");
+        let skins = d.join("Skins");
+        let (mut a, _) = SettingsCard::load_from(&file, &skins);
+        let (mut b, _) = SettingsCard::load_from(&file, &skins);
+        let on_disk = || settings::load_from(&file).0;
+        // A flips each on; B, still showing both off, flips each again: off, not on twice.
+        assert!(a.toggle_scroll());
+        assert!(a.toggle_agents());
+        assert!(on_disk().input.reverse_scroll && on_disk().agents.allow);
+        assert!(
+            !b.reverse_scroll() && !b.agents_allowed(),
+            "B's copy is stale"
+        );
+        assert!(b.toggle_scroll());
+        assert!(b.toggle_agents());
+        assert!(!on_disk().input.reverse_scroll, "B flipped its stale copy");
+        assert!(!on_disk().agents.allow, "B flipped its stale copy");
+        assert!(!b.reverse_scroll() && !b.agents_allowed());
+        // And A, now stale in turn, flips them back on.
+        assert!(a.toggle_scroll());
+        assert!(a.toggle_agents());
+        assert!(on_disk().input.reverse_scroll && on_disk().agents.allow);
+        // Through the SCROLL line too.
+        let scroll = row_of(&b, RowAction::Scroll);
+        assert_eq!(b.activate(scroll, 1).flash.unwrap(), "SCROLL: STANDARD");
+        assert!(!on_disk().input.reverse_scroll);
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_settings_lock_that_cannot_be_had_writes_nothing() {
+        let d = temp("nolock");
+        let file = d.join("settings.toml");
+        let skins = d.join("Skins");
+        settings::update_at(&file, |s| s.input.reverse_scroll = true).unwrap();
+        let before = fs::read(&file).unwrap();
+        // A folder where the lock file goes: it cannot be opened, so it cannot be locked.
+        let _ = fs::remove_file(d.join(settings::LOCK_FILE));
+        fs::create_dir_all(d.join(settings::LOCK_FILE)).unwrap();
+        let err = settings::update_at(&file, |s| s.agents.allow = true).unwrap_err();
+        assert!(err.contains(settings::LOCK_FILE), "{err}");
+        assert_eq!(fs::read(&file).unwrap(), before, "written without the lock");
+        assert!(settings::claim_whats_new(&file, crate::whats_new::VERSION).is_none());
+        assert_eq!(
+            fs::read(&file).unwrap(),
+            before,
+            "What's New written without the lock"
+        );
+        // A card says so, and keeps the change for itself only.
+        let (mut card, _) = SettingsCard::load_from(&file, &skins);
+        let scroll = row_of(&card, RowAction::Scroll);
+        assert_eq!(
+            card.activate(scroll, 1).flash.unwrap(),
+            "SCROLL: STANDARD (NOT SAVED)"
+        );
+        assert_eq!(fs::read(&file).unwrap(), before);
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
     fn settings_changed_from_many_threads_at_once_are_all_kept() {
         let d = temp("threads");
         let file = d.join("settings.toml");
@@ -941,6 +1113,52 @@ mod tests {
         assert!((macro_drag_value(0.5, 30.0, true) - 0.51).abs() < 1e-6);
         assert_eq!(macro_drag_value(0.9, 1e9, false), 1.0);
         assert_eq!(macro_drag_value(0.2, f32::NAN, false), 0.2);
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_held_macro_line_never_clicks_another_page_s_line() {
+        let d = temp("macro-press");
+        let (mut card, _) = SettingsCard::load_from(&d.join("settings.toml"), &d.join("Skins"));
+        let open = row_of(&card, RowAction::Open(Page::Macros));
+        card.activate(open, 1);
+        let m4 = row_of(&card, RowAction::Macro(3));
+        // Held, Escape (back to SETTINGS), then let go: nothing, not the line now under it.
+        assert!(card.macro_press(m4, 100.0));
+        assert!(card.back());
+        assert_eq!(card.page, Page::Main);
+        assert!(!card.macro_held());
+        assert_eq!(card.macro_release(), MacroRelease::Nothing);
+        assert_eq!(card.page, Page::Main);
+        // The same with the drag begun: Escape's cancel names the gesture to end.
+        card.activate(open, 1);
+        assert!(card.macro_press(m4, 100.0));
+        assert!(card.macro_drag(101.0, false).is_none(), "within the slop");
+        let step = card.macro_drag(130.0, false).unwrap();
+        assert!(step.begins && step.m == 3 && (step.value - 0.1).abs() < 1e-6);
+        assert!(!card.macro_drag(160.0, false).unwrap().begins);
+        assert_eq!(card.cancel_macro_press(), Some(3));
+        assert_eq!(card.macro_release(), MacroRelease::Nothing);
+        // A press that leaves the page another way (BACK chosen) is dropped too.
+        assert!(card.macro_press(m4, 0.0));
+        card.activate(0, 1);
+        assert_eq!(card.page, Page::Main);
+        assert_eq!(card.macro_release(), MacroRelease::Nothing);
+        // A plain click still arms; a drag ends its gesture.
+        card.activate(open, 1);
+        assert!(card.macro_press(m4, 0.0));
+        assert!(matches!(
+            card.macro_release(),
+            MacroRelease::Click(Outcome {
+                effect: Some(Effect::ArmMacro(Some(3))),
+                ..
+            })
+        ));
+        assert!(card.macro_press(m4, 0.0));
+        card.macro_drag(-50.0, true);
+        assert_eq!(card.macro_release(), MacroRelease::DragEnded(3));
+        // Other lines are not held.
+        assert!(!card.macro_press(0, 0.0));
         let _ = fs::remove_dir_all(&d);
     }
 

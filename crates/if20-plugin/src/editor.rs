@@ -450,6 +450,7 @@ impl Ms20Window {
 
     /// Opens the settings card in the preset menu, re-reading the skins and settings.
     fn open_settings(&mut self) {
+        self.cancel_macro_press();
         let (card, why) = crate::settings_card::SettingsCard::load();
         self.settings_card = card;
         self.panel.accent = self.settings_card.accent();
@@ -492,6 +493,7 @@ impl Ms20Window {
     }
 
     fn reset_transient_ui(&mut self) {
+        self.cancel_macro_press();
         self.panel.preset_menu_open = false;
         self.panel.settings_open = false;
         self.wave5.armed = None;
@@ -1157,7 +1159,7 @@ impl WindowHandler for Ms20Window {
                     self.drag_wheel_to(pt[1]);
                     return EventStatus::Captured;
                 }
-                if self.wave5.macro_drag.is_some() {
+                if self.settings_card.macro_held() {
                     let pt = self.to_face_px(self.cursor.0, self.cursor.1);
                     self.macro_drag_to(pt[0], self.shift);
                     return EventStatus::Captured;
@@ -1433,6 +1435,7 @@ impl WindowHandler for Ms20Window {
                         )
                     )
                 {
+                    self.cancel_macro_press();
                     self.panel.preset_menu_open = false;
                     self.panel.settings_open = false;
                     self.wave5.armed = None;
@@ -1461,6 +1464,7 @@ impl WindowHandler for Ms20Window {
                         EventStatus::Captured
                     }
                     Some(HitTarget::PresetToggle) => {
+                        self.cancel_macro_press();
                         self.panel.preset_menu_open = !self.panel.preset_menu_open;
                         self.panel.settings_open = false;
                         self.wave5.armed = None;
@@ -1886,7 +1890,7 @@ impl WindowHandler for Ms20Window {
                 if self.wave5.wheels.drag.take().is_some() {
                     return EventStatus::Captured;
                 }
-                if self.macro_release(true) {
+                if self.macro_release() {
                     return EventStatus::Captured;
                 }
                 if self.drag_lfo_depth.take().is_some() {

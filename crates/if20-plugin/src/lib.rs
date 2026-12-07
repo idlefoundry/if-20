@@ -43,7 +43,7 @@ use nih_plug::prelude::*;
 use nih_plug::wrapper::state::ParamValue;
 use params::{Ms20Params, NotePriority, ParamDefault, STATE_VERSION, WAVE5_DEFAULTS};
 use plugin_kit_stereo::place::Placement;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
 
 const CAL: Calibration = Calibration::REFERENCE_2026_11_23;
@@ -80,9 +80,10 @@ pub struct SharedUiState {
     pub lfo_scope: Arc<LfoScope>,
     /// Lock-free arpeggiator playhead & active key set for the `ARP` contour tab.
     pub arp_watch: Arc<ArpWatch>,
-    /// The editor's PITCH wheel, -1..1 (f32 bits): read once a block, taken as the shared pitch
-    /// bend whenever it moves (a MIDI bend after it wins until it moves again).
-    pub ui_bend: AtomicU32,
+    /// The editor's PITCH wheel, -1..1, and who wrote the shared pitch bend last: read once a
+    /// block, taken as the shared pitch bend whenever an editor writes it (a MIDI bend after it
+    /// wins, and a stale editor's spring or close cannot undo that).
+    pub ui_bend: BendSlot,
     /// The editor's MOD wheel, 0..1 (f32 bits), taken as CC 1 whenever it moves.
     pub ui_mod: AtomicU32,
 }
@@ -101,9 +102,75 @@ impl Default for SharedUiState {
             voice_dots: std::array::from_fn(|_| AtomicU32::new(0)),
             lfo_scope: Arc::new(LfoScope::new()),
             arp_watch: Arc::new(ArpWatch::default()),
-            ui_bend: AtomicU32::new(0.0f32.to_bits()),
+            ui_bend: BendSlot::default(),
             ui_mod: AtomicU32::new(0.0f32.to_bits()),
         }
+    }
+}
+
+/// The editor's PITCH wheel and the shared pitch bend's last writer, in one atomic word: a
+/// generation (high 32 bits) bumped by every write, editor or MIDI, and the value's f32 bits (low
+/// 32). An editor holding the wheel writes unconditionally ([`claim`](Self::claim)); a released
+/// wheel's spring and an editor's close write only while that editor's own write is still the
+/// latest ([`write_if_latest`](Self::write_if_latest)), so they never undo a MIDI bend that came
+/// after it, nor another editor's drag. Lock-free; nothing allocated on either side.
+#[derive(Debug, Default)]
+pub struct BendSlot(AtomicU64);
+
+impl BendSlot {
+    fn pack(generation: u32, bend: f32) -> u64 {
+        (u64::from(generation) << 32) | u64::from(bend.to_bits())
+    }
+
+    /// The word as it is now (compare it with one seen before to learn whether anyone wrote).
+    pub fn word(&self) -> u64 {
+        self.0.load(Ordering::Acquire)
+    }
+
+    /// The value a word holds.
+    pub fn bend_of(word: u64) -> f32 {
+        f32::from_bits(word as u32)
+    }
+
+    /// The value now.
+    pub fn bend(&self) -> f32 {
+        Self::bend_of(self.word())
+    }
+
+    fn write(&self, bend: f32) -> u64 {
+        let mut now = self.word();
+        loop {
+            let next = Self::pack(((now >> 32) as u32).wrapping_add(1), bend);
+            match self
+                .0
+                .compare_exchange_weak(now, next, Ordering::AcqRel, Ordering::Acquire)
+            {
+                Ok(_) => return next,
+                Err(seen) => now = seen,
+            }
+        }
+    }
+
+    /// An editor holding the wheel writes `bend`, whoever wrote last. Its token (the word
+    /// written) is what a later [`write_if_latest`](Self::write_if_latest) needs.
+    pub fn claim(&self, bend: f32) -> u64 {
+        self.write(bend)
+    }
+
+    /// Writes `bend` only if `token` (this writer's last word) is still the latest: the new
+    /// token, or `None` when someone (a MIDI bend, another editor) wrote since.
+    pub fn write_if_latest(&self, token: u64, bend: f32) -> Option<u64> {
+        let next = Self::pack(((token >> 32) as u32).wrapping_add(1), bend);
+        self.0
+            .compare_exchange(token, next, Ordering::AcqRel, Ordering::Acquire)
+            .ok()
+            .map(|_| next)
+    }
+
+    /// A MIDI pitch bend (or controllers reset) heard on the audio thread: it is now the latest
+    /// writer. The word written, which the audio thread takes as already seen.
+    pub fn midi(&self, bend: f32) -> u64 {
+        self.write(bend)
     }
 }
 
@@ -160,8 +227,11 @@ pub struct If20 {
     cables_gen: u64,
     /// The shared pitch bend, -1..1 (outside MPE's member channels).
     shared_bend: f32,
-    /// The editor's wheels as last taken (`SharedUiState::ui_bend`, `ui_mod`).
+    /// The editor's MOD wheel as last taken (`SharedUiState::ui_mod`; index 1).
     ui_wheels: [f32; 2],
+    /// The PITCH wheel's word as last seen (`SharedUiState::ui_bend`): an editor wrote when it
+    /// differs.
+    ui_bend_seen: u64,
     expression: ExpressionState,
     notes: Expressions,
     trig_was_down: bool,
@@ -192,6 +262,7 @@ impl Default for If20 {
             cables_gen: 0,
             shared_bend: 0.0,
             ui_wheels: [0.0; 2],
+            ui_bend_seen: 0,
             expression: ExpressionState::new(48_000.0),
             notes: Expressions::default(),
             trig_was_down: false,
@@ -273,15 +344,17 @@ impl If20 {
         self.engine.as_deref().map(PolyEngine::quality_hi)
     }
 
-    /// The host BYPASS fade's gain now (1 playing, 0 bypassed).
-    /// The editor's PITCH and MOD wheels, when they moved since the last block (two atomic
-    /// loads; nothing allocated).
+    /// The editor's PITCH and MOD wheels, when an editor wrote them since the last block (two
+    /// atomic loads; nothing allocated).
     fn take_ui_wheels(&mut self) {
-        let bend = f32::from_bits(self.ui.ui_bend.load(Ordering::Relaxed));
+        let word = self.ui.ui_bend.word();
         let wheel = f32::from_bits(self.ui.ui_mod.load(Ordering::Relaxed));
-        if bend.is_finite() && bend != self.ui_wheels[0] {
-            self.ui_wheels[0] = bend;
-            self.shared_bend = bend.clamp(-1.0, 1.0);
+        if word != self.ui_bend_seen {
+            self.ui_bend_seen = word;
+            let bend = BendSlot::bend_of(word);
+            if bend.is_finite() {
+                self.shared_bend = bend.clamp(-1.0, 1.0);
+            }
         }
         if wheel.is_finite() && wheel != self.ui_wheels[1] {
             self.ui_wheels[1] = wheel;
@@ -299,6 +372,7 @@ impl If20 {
         self.shared_bend
     }
 
+    /// The host BYPASS fade's gain now (1 playing, 0 bypassed).
     pub fn bypass_gain(&self) -> f32 {
         self.bypass_gain
     }
@@ -514,6 +588,8 @@ impl If20 {
                     } else {
                         0.0
                     };
+                    // The latest writer now: an editor's spring or close no longer undoes it.
+                    self.ui_bend_seen = self.ui.ui_bend.midi(self.shared_bend);
                 }
             }
             NoteEvent::MidiChannelPressure {
@@ -550,6 +626,7 @@ impl If20 {
                     121 => {
                         self.expression.reset_controllers();
                         self.shared_bend = 0.0;
+                        self.ui_bend_seen = self.ui.ui_bend.midi(0.0);
                     }
                     // All Sound Off (120) releases every note as All Notes Off (123) does: the
                     // circuit's envelopes and filters decay as they would on the hardware rather

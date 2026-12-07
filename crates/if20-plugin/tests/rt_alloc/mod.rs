@@ -297,7 +297,7 @@ pub fn drive_in(stall_us: u64, mode: ProcessMode) {
             use std::sync::atomic::Ordering;
             let ui = p.shared_ui();
             let bend = (((b * 7) % 41) as f32 / 20.0) - 1.0;
-            ui.ui_bend.store(bend.to_bits(), Ordering::Relaxed);
+            ui.ui_bend.claim(bend);
             ui.ui_mod
                 .store((((b * 3) % 11) as f32 / 10.0).to_bits(), Ordering::Relaxed);
         }

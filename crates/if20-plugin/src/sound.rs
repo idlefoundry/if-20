@@ -6,17 +6,23 @@
 //! preset schema's version must be there, every key at every depth must be one the schema
 //! knows (a key the preset loader would quietly skip is refused here), the knobs must be there,
 //! every knob, detent and switch must be one of the panel's and within its range, every cable
-//! must join a real output jack to a real input jack, every MACRO within its own. Anything else (a sentence, half a sound, a sound from a newer schema) is refused
-//! with a reason and the sound is left as it was. A sound that passes is applied as a preset is,
+//! must join a real output jack to a real input jack, every MACRO, LFO, LFO route, arpeggiator
+//! value and record and output value within its own range and known to this IF-20 (the loader
+//! holds such values within range or skips them; a paste refuses them). Anything else (a
+//! sentence, half a sound, a sound from a newer schema) is refused with a reason and the sound
+//! is left as it was. A sound from before ULTRA that names neither quality turns ULTRA off. A sound that passes is applied as a preset is,
 //! on the editor's thread through the host's parameters: the audio thread only sees parameters
 //! move, as when a preset loads.
 
+use crate::arp::ArpParam;
 use crate::lfo::LfoModTarget;
+use crate::lfo::{LFOS, MAX_ASSIGNS_PER_LFO};
 use crate::macros::{assignable, MACROS};
 use crate::params::Ms20Params;
-use crate::presets::{DETENT_IDS, DIAL_IDS, SWITCH_IDS};
+use crate::presets::{output_in_range, DETENT_IDS, DIAL_IDS, SWITCH_IDS};
 use crate::user_presets::{
-    capture_user_preset, clean_display_name, UserPreset, DEFAULT_CATEGORY, USER_PRESET_VERSION,
+    capture_user_preset, clean_display_name, records_from_map, records_to_map, SavedArpParams,
+    SavedLfoSlot, UserPreset, DEFAULT_CATEGORY, USER_PRESET_VERSION,
 };
 
 /// The marker key and the value this version writes.
@@ -144,6 +150,15 @@ pub fn parse(text: &str) -> Result<UserPreset, Refused> {
     }
     check_cables(&preset)?;
     check_macros(&preset)?;
+    check_lfos(&preset)?;
+    check_arp(&preset)?;
+    if let Err(id) = output_in_range(&preset.output.to_output_preset()) {
+        return refuse(format!("the output's {id} is out of range"));
+    }
+    // From before ULTRA, naming neither quality: not ULTRA (a paste never leaves it on).
+    if preset.output.quality_ultra.is_none() && preset.output.quality_hi.is_none() {
+        preset.output.quality_ultra = Some(false);
+    }
     preset.name = clean_display_name(&preset.name);
     if preset.category.trim().is_empty() {
         preset.category = DEFAULT_CATEGORY.to_string();
@@ -226,6 +241,86 @@ fn check_cables(preset: &UserPreset) -> Result<(), Refused> {
         }
     }
     Ok(())
+}
+
+/// Every LFO's values within their ranges (the loader would hold them there), and every LFO
+/// route to a target this IF-20 has, at a depth within -100..100 %, at most eight an LFO and
+/// none twice.
+fn check_lfos(preset: &UserPreset) -> Result<(), Refused> {
+    for (k, slot) in preset.lfo_slots.iter().enumerate() {
+        if SavedLfoSlot::from(slot.to_settings()) != *slot {
+            return refuse(format!("LFO {} has a value out of range", k + 1));
+        }
+    }
+    let lfos = &preset.lfo_patch.lfos;
+    if lfos.len() > LFOS {
+        return refuse(format!("the sound routes more than {LFOS} LFOs"));
+    }
+    for (k, list) in lfos.iter().enumerate() {
+        if list.len() > MAX_ASSIGNS_PER_LFO {
+            return refuse(format!(
+                "LFO {} has more than {MAX_ASSIGNS_PER_LFO} routes",
+                k + 1
+            ));
+        }
+        let mut seen = Vec::with_capacity(list.len());
+        for a in list {
+            let Some(t) = LfoModTarget::from_id(&a.target) else {
+                return refuse(format!("LFO {} has no such target: {}", k + 1, a.target));
+            };
+            if seen.contains(&t) {
+                return refuse(format!("LFO {} goes to {} twice", k + 1, a.target));
+            }
+            seen.push(t);
+            if !a.depth.is_finite() || !(-1.0..=1.0).contains(&a.depth) {
+                return refuse(format!(
+                    "LFO {}'s depth to {} is out of range",
+                    k + 1,
+                    a.target
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The arpeggiator's values within their ranges, and its records ones this IF-20 reads as they
+/// are (no unknown key, no value it would change).
+fn check_arp(preset: &UserPreset) -> Result<(), Refused> {
+    let p = &preset.arp.params;
+    let in_range = |v: f32, param: ArpParam| {
+        let (lo, hi, _) = param.range();
+        v.is_finite() && (lo..=hi).contains(&v)
+    };
+    if SavedArpParams::from(p.to_values()) != *p
+        || !in_range(p.gate, ArpParam::Gate)
+        || !in_range(p.swing, ArpParam::Swing)
+    {
+        return refuse("an arpeggiator value is out of range");
+    }
+    let given = &preset.arp.records;
+    if given.is_empty() {
+        return Ok(());
+    }
+    let read = records_to_map(&records_from_map(given));
+    for (k, v) in given {
+        match read.get(k) {
+            None => return refuse(format!("the arpeggiator has an unknown record: {k}")),
+            Some(r) if !same_scalar(v, r) => {
+                return refuse(format!("the arpeggiator's record {k} is out of range"))
+            }
+            Some(_) => {}
+        }
+    }
+    Ok(())
+}
+
+/// Two record values alike (numbers compared as numbers: `8` and `8.0` are one).
+fn same_scalar(a: &serde_json::Value, b: &serde_json::Value) -> bool {
+    match (a.as_f64(), b.as_f64()) {
+        (Some(x), Some(y)) => x == y,
+        _ => a == b,
+    }
 }
 
 fn check_macros(preset: &UserPreset) -> Result<(), Refused> {
@@ -345,6 +440,28 @@ mod tests {
                 "if20_sound = 1\nversion = 1\n[knobs]\nlp_cut = 4\n[arp.params]\nsparkle = 1\n".into(),
                 "unknown part: arp.params.sparkle",
             ),
+            (
+                "if20_sound = 1\nversion = 1\n[knobs]\nlp_cut = 4\n[lfo_patch]\nlfos = [[{ target = \"nope\", depth = 0.5 }]]\n".into(),
+                "no such target: nope",
+            ),
+            (
+                "if20_sound = 1\nversion = 1\n[knobs]\nlp_cut = 4\n[lfo_patch]\nlfos = [[{ target = \"pw\", depth = 3.0 }]]\n".into(),
+                "depth to pw is out of range",
+            ),
+            (
+                "if20_sound = 1\nversion = 1\n[knobs]\nlp_cut = 4\n[lfo_patch]\nlfos = [[{ target = \"pw\", depth = 0.5 }, { target = \"pw\", depth = 0.2 }]]\n".into(),
+                "twice",
+            ),
+            (
+                "if20_sound = 1\nversion = 1\n[knobs]\nlp_cut = 4\n[lfo_patch]\nlfos = [[], [], [], [], []]\n".into(),
+                "more than 4 LFOs",
+            ),
+            ("if20_sound = 1\nversion = 1\n[knobs]\nlp_cut = 4\n[[lfo_slots]]\nrate_hz = 1e6\n".into(), "LFO 1 has a value out of range"),
+            ("if20_sound = 1\nversion = 1\n[knobs]\nlp_cut = 4\n[arp.records]\nsparkle = 1\n".into(), "unknown record: sparkle"),
+            ("if20_sound = 1\nversion = 1\n[knobs]\nlp_cut = 4\n[arp.params]\nsteps = 999\n".into(), "arpeggiator value is out of range"),
+            ("if20_sound = 1\nversion = 1\n[knobs]\nlp_cut = 4\n[arp.params]\ngate = 400.0\n".into(), "arpeggiator value is out of range"),
+            ("if20_sound = 1\nversion = 1\n[knobs]\nlp_cut = 4\n[output]\nvoices = 999\n".into(), "output's voices is out of range"),
+            ("if20_sound = 1\nversion = 1\n[knobs]\nlp_cut = 4\n[output]\nlevel = 99.0\n".into(), "output's level is out of range"),
             ("x".repeat(MAX_BYTES + 1), "too much"),
             (good.replace("if20_sound = 1", ""), "no IF-20 sound"),
         ];
@@ -410,6 +527,40 @@ mod tests {
             capture_user_preset(&to, "x").output.quality_ultra,
             Some(false)
         );
+    }
+
+    #[test]
+    fn a_sound_naming_neither_quality_turns_ultra_off() {
+        // From before ULTRA and HI were saved: neither quality_hi nor quality_ultra.
+        let text = "if20_sound = 1\nversion = 1\n[knobs]\nlp_cut = 4\n[output]\nvoices = 4\n";
+        let legacy = parse(text).unwrap();
+        assert_eq!(legacy.output.quality_hi, None, "HI as the instance has it");
+        assert_eq!(legacy.output.quality_ultra, Some(false));
+        // Pasted onto an instance at ULTRA: ULTRA goes off.
+        let to = Ms20Params::default();
+        let mut ultra = capture_user_preset(&to, "u");
+        ultra.output.quality_ultra = Some(true);
+        let mut sink = RecordingSink::default();
+        apply_user_preset_with(&ultra, &to, &mut sink);
+        assert_eq!(sink.normalized["quality_ultra"], 1.0);
+        let mut sink = RecordingSink::default();
+        apply_user_preset_with(&legacy, &to, &mut sink);
+        assert_eq!(sink.normalized.get("quality_ultra"), Some(&0.0));
+        assert!(!sink.normalized.contains_key("quality_hi"));
+    }
+
+    #[test]
+    fn a_full_sound_with_routes_and_records_passes_the_strict_checks() {
+        let p = moved_params();
+        p.lfo_patch.patch.assign(0, LfoModTarget::Pw, 0.5).unwrap();
+        p.lfo_patch
+            .patch
+            .assign(1, LfoModTarget::LpCut, -0.25)
+            .unwrap();
+        let text = copy_text(&p, "Full").unwrap();
+        let back = parse(&text).unwrap();
+        assert_eq!(back.lfo_patch, capture_user_preset(&p, "Full").lfo_patch);
+        assert!(!back.arp.records.is_empty(), "records were checked");
     }
 
     #[test]

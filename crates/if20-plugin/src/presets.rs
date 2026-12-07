@@ -400,6 +400,27 @@ pub(crate) fn write_panel(
 }
 
 /// Output / Voices / Stereo stage (plain values, clamped into each parameter's range).
+/// Whether every value of `o` is within the range [`write_output`] holds it to: `Err` names the
+/// first that is not (a pasted sound is refused for it rather than held within range).
+pub(crate) fn output_in_range(o: &OutputPreset) -> Result<(), &'static str> {
+    let within = |v: f32, lo: f32, hi: f32| v.is_finite() && (lo..=hi).contains(&v);
+    let checks: [(&'static str, bool); 9] = [
+        ("voices", (2..=10).contains(&o.voices)),
+        ("entropy", within(o.entropy, 0.0, 1.0)),
+        ("note_priority", (0..=2).contains(&o.note_priority)),
+        ("placement", (0..=1).contains(&o.placement)),
+        ("spread", within(o.spread, 0.0, 1.0)),
+        ("inner", within(o.inner, 0.0, 1.0)),
+        ("double", within(o.double, 0.0, 100.0)),
+        ("drive", within(o.drive, 0.0, 24.0)),
+        ("level", within(o.level, -30.0, 12.0)),
+    ];
+    checks
+        .into_iter()
+        .find(|(_, ok)| !ok)
+        .map_or(Ok(()), |(id, _)| Err(id))
+}
+
 pub(crate) fn write_output(params: &Ms20Params, sink: &mut dyn PresetSink, o: &OutputPreset) {
     let f = |v: f32, lo: f32, hi: f32, def: f32| {
         if v.is_finite() {

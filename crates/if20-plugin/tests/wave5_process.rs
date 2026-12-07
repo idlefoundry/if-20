@@ -412,7 +412,7 @@ fn the_editor_s_wheels_reach_the_voices_and_a_midi_bend_after_them_wins() {
     rig.render(2);
     assert_eq!(rig.p.shared_bend(), 0.0);
     let ui = rig.p.shared_ui().clone();
-    ui.ui_bend.store(0.5f32.to_bits(), Ordering::Relaxed);
+    let token = ui.ui_bend.claim(0.5);
     rig.render(1);
     assert_eq!(rig.p.shared_bend(), 0.5);
     // A MIDI bend after the wheel moved is the bend until the wheel moves again.
@@ -429,11 +429,20 @@ fn the_editor_s_wheels_reach_the_voices_and_a_midi_bend_after_them_wins() {
     );
     rig.render(1);
     assert!((rig.p.shared_bend() + 0.5).abs() < 1e-6);
-    ui.ui_bend.store(0.0f32.to_bits(), Ordering::Relaxed);
+    // The released wheel's spring (or its editor closing) cannot undo the MIDI bend: the
+    // editor's write is no longer the latest.
+    assert_eq!(ui.ui_bend.write_if_latest(token, 0.0), None);
+    rig.render(1);
+    assert!(
+        (rig.p.shared_bend() + 0.5).abs() < 1e-6,
+        "the MIDI bend was undone"
+    );
+    // A wheel dragged again takes it back.
+    ui.ui_bend.claim(0.0);
     rig.render(1);
     assert_eq!(rig.p.shared_bend(), 0.0);
     // Garbage in the slot is ignored.
-    ui.ui_bend.store(f32::NAN.to_bits(), Ordering::Relaxed);
+    ui.ui_bend.claim(f32::NAN);
     rig.render(1);
     assert_eq!(rig.p.shared_bend(), 0.0);
 }

@@ -119,7 +119,7 @@ impl Settings {
 /// does not show them again). `None` when there is nothing new or the settings cannot be kept
 /// (rather than show the notes on every opening).
 pub fn claim_whats_new(path: &Path, installed: &str) -> Option<crate::whats_new::Notes> {
-    locked(path, || {
+    locked(path, || -> Option<crate::whats_new::Notes> {
         let (mut s, err) = load_from(path);
         if err.is_some() {
             return None;
@@ -131,6 +131,8 @@ pub fn claim_whats_new(path: &Path, installed: &str) -> Option<crate::whats_new:
         save_to(path, &s).ok()?;
         Some(notes)
     })
+    .ok()
+    .flatten()
 }
 
 /// The hidden file beside `settings.toml` whose lock serialises changes to it across processes
@@ -139,8 +141,10 @@ pub const LOCK_FILE: &str = ".if20-settings.lock";
 
 /// Runs `f` while holding the settings' lock: a mutex within this process, and an exclusive
 /// lock on [`LOCK_FILE`] beside `path` across processes (released by the system when its holder
-/// ends, even by a crash). Where the folder cannot lock, `f` runs under the mutex alone.
-fn locked<R>(path: &Path, f: impl FnOnce() -> R) -> R {
+/// ends, even by a crash). When the lock cannot be had (its file cannot be opened, is a folder,
+/// or the system refuses to lock it), `f` does not run at all and the reason is returned: an
+/// unlocked write could lose another process's change.
+fn locked<R>(path: &Path, f: impl FnOnce() -> R) -> Result<R, String> {
     static CHANGES: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _one_at_a_time = CHANGES.lock().unwrap_or_else(|e| e.into_inner());
     let dir = path
@@ -148,14 +152,18 @@ fn locked<R>(path: &Path, f: impl FnOnce() -> R) -> R {
         .filter(|d| !d.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
     let _ = fs::create_dir_all(dir);
+    let lock_path = dir.join(LOCK_FILE);
     let lock = fs::OpenOptions::new()
         .create(true)
         .truncate(false)
         .write(true)
-        .open(dir.join(LOCK_FILE))
-        .ok();
-    let _other_processes = lock.as_ref().filter(|f| f.lock().is_ok());
-    f()
+        .open(&lock_path)
+        .map_err(|e| format!("{}: {e}", lock_path.display()))?;
+    lock.lock()
+        .map_err(|e| format!("{}: cannot lock: {e}", lock_path.display()))?;
+    let r = f();
+    drop(lock);
+    Ok(r)
 }
 
 /// Changes one setting without losing anyone else's: under the settings' lock, reads the file
@@ -169,7 +177,7 @@ pub fn update_at(path: &Path, change: impl FnOnce(&mut Settings)) -> Result<Sett
         change(&mut s);
         save_to(path, &s)?;
         Ok(s)
-    })
+    })?
 }
 
 /// [`update_at`] of the computer's settings ([`settings_path`]).

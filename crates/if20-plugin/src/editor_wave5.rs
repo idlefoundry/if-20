@@ -11,7 +11,7 @@ use crate::agent;
 use crate::macros;
 use crate::panel::TypedPopover;
 use crate::presets::FACTORY_PRESETS;
-use crate::settings_card::{Effect, MacroView, Outcome};
+use crate::settings_card::{Effect, MacroRelease, MacroView, Outcome};
 use crate::typed_entry::{EntryKey, KeyOutcome, TypedEntry};
 use crate::user_presets::list_user_presets;
 use nih_plug::prelude::ParamSetter;
@@ -39,24 +39,7 @@ pub(super) struct Wave5 {
     pub wheels: Wheels,
     /// When the wheels were last stepped (the PITCH wheel's spring).
     pub wheel_tick: Option<std::time::Instant>,
-    /// A macro's line pressed on the MACROS page: a click arms it, a drag sets its value.
-    pub macro_drag: Option<MacroDrag>,
 }
-
-/// A macro's line held on the MACROS page.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct MacroDrag {
-    pub row: usize,
-    pub m: usize,
-    /// Where the press was (face pixels across) and the macro's value then.
-    pub x0: f32,
-    pub start: f32,
-    /// Whether it has moved far enough to be a drag (its gesture begun).
-    pub moved: bool,
-}
-
-/// The pointer travel, in face pixels, that turns a press on a macro's line into a drag.
-const MACRO_DRAG_SLOP: f32 = 3.0;
 
 /// A macro's parameter id.
 fn macro_id(m: usize) -> String {
@@ -64,12 +47,17 @@ fn macro_id(m: usize) -> String {
 }
 
 /// The editor's PITCH (0, -1..1) and MOD (1, 0..1) wheels, and the one being dragged. Every
-/// change goes straight to the audio thread's two atomics ([`crate::SharedUiState::ui_bend`],
-/// `ui_mod`).
+/// change goes straight to the audio thread ([`crate::SharedUiState::ui_bend`], `ui_mod`). A
+/// dragged PITCH wheel takes the shared bend whoever had it; once let go, its spring (and the
+/// editor's close) writes only while this editor's last write is still the latest, so neither
+/// undoes a MIDI bend that came after it nor another editor's drag.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Wheels {
     pub value: [f32; 2],
     pub drag: Option<usize>,
+    /// This editor's last PITCH write ([`crate::BendSlot`]'s token), while it is the latest one
+    /// this editor knows of; `None` once someone else wrote.
+    pub bend_token: Option<u64>,
 }
 
 impl Wheels {
@@ -82,8 +70,21 @@ impl Wheels {
             v.clamp(0.0, 1.0)
         };
         self.value[w] = v;
-        let slot = if w == 0 { &ui.ui_bend } else { &ui.ui_mod };
-        slot.store(v.to_bits(), std::sync::atomic::Ordering::Relaxed);
+        if w == 0 {
+            self.bend_token = Some(ui.ui_bend.claim(v));
+        } else {
+            ui.ui_mod
+                .store(v.to_bits(), std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+
+    /// The released PITCH wheel to `v`: shown, and written only while this editor's last write
+    /// is still the latest (a MIDI bend or another editor since keeps its own).
+    fn follow(&mut self, v: f32, ui: &crate::SharedUiState) {
+        self.value[0] = v;
+        self.bend_token = self
+            .bend_token
+            .and_then(|token| ui.ui_bend.write_if_latest(token, v));
     }
 
     /// The mouse let go (or the window lost the focus mid-drag): no wheel is held, so the PITCH
@@ -97,16 +98,17 @@ impl Wheels {
         if self.drag == Some(0) || self.value[0] == 0.0 {
             return false;
         }
-        self.set(0, spring_step(self.value[0], dt), ui);
+        self.follow(spring_step(self.value[0], dt), ui);
         true
     }
 
     /// The editor closing: no frame will run the spring again, so the PITCH wheel goes to its
-    /// centre at once (the MOD wheel stays where it was left, as on the hardware).
+    /// centre at once, if this editor is still the bend's latest writer (the MOD wheel stays
+    /// where it was left, as on the hardware).
     pub fn close(&mut self, ui: &crate::SharedUiState) {
         self.drag = None;
         if self.value[0] != 0.0 {
-            self.set(0, 0.0, ui);
+            self.follow(0.0, ui);
         }
     }
 }
@@ -128,7 +130,6 @@ impl Wave5 {
             agents: None,
             wheels: Wheels::default(),
             wheel_tick: None,
-            macro_drag: None,
         }
     }
 }
@@ -263,6 +264,7 @@ impl Ms20Window {
 
     /// Escape in the settings card: back a page, or closed (an armed macro disarmed).
     pub(super) fn settings_escape(&mut self) {
+        self.cancel_macro_press();
         if self.settings_card.back() {
             self.wave5.armed = None;
             self.refresh_card();
@@ -441,7 +443,7 @@ impl Ms20Window {
     /// the PITCH wheel is centred at once (no frame will run its spring); a typed value still
     /// open is left unset.
     pub(super) fn release_wave5_controls(&mut self, closing: bool) {
-        self.macro_release(false);
+        self.cancel_macro_press();
         let was_typing = let_go(&mut self.wave5.wheels, &mut self.typing, closing, &self.ui);
         self.panel.wheels = self.wave5.wheels.value;
         if was_typing {
@@ -449,58 +451,52 @@ impl Ms20Window {
         }
     }
 
-    /// A press on settings line `row` at `x` (face pixels): held, if it is a macro's line (a
-    /// click arms it on release, a drag sets its value).
+    /// A press on settings line `row` at `x` (face pixels): held by the card, if it is a
+    /// macro's line (a click arms it on release, a drag sets its value).
     pub(super) fn macro_press(&mut self, row: usize, x: f32) -> bool {
-        let Some(m) = self.settings_card.macro_at(row) else {
-            return false;
-        };
-        self.wave5.macro_drag = Some(MacroDrag {
-            row,
-            m,
-            x0: x,
-            start: self.params.macro_targets()[m],
-            moved: false,
-        });
-        true
+        self.settings_card.macro_press(row, x)
     }
 
     /// The held macro line dragged to `x` (face pixels; finely with `fine`).
     pub(super) fn macro_drag_to(&mut self, x: f32, fine: bool) {
-        let Some(drag) = self.wave5.macro_drag.as_mut() else {
+        let Some(step) = self.settings_card.macro_drag(x, fine) else {
             return;
         };
-        let dx = x - drag.x0;
         let setter = ParamSetter::new(self.context.as_ref());
-        let id = macro_id(drag.m);
-        if !drag.moved {
-            if dx.abs() < MACRO_DRAG_SLOP {
-                return;
-            }
-            drag.moved = true;
+        let id = macro_id(step.m);
+        if step.begins {
             self.params.begin_gesture(&setter, &id);
         }
-        let v = crate::settings_card::macro_drag_value(drag.start, dx, fine);
-        let m = drag.m;
-        self.params.set_normalized(&setter, &id, v);
+        self.params.set_normalized(&setter, &id, step.value);
         self.panel.preset_modified = true;
-        self.flash(format!("MACRO {}: {:.0} %", m + 1, v * 100.0));
+        self.flash(format!("MACRO {}: {:.0} %", step.m + 1, step.value * 100.0));
         self.refresh_card();
     }
 
-    /// The held macro line let go: a click (`click`, and it never moved) arms the macro; a drag
-    /// ends its gesture. Whether a line was held.
-    pub(super) fn macro_release(&mut self, click: bool) -> bool {
-        let Some(drag) = self.wave5.macro_drag.take() else {
-            return false;
-        };
-        if drag.moved {
-            let setter = ParamSetter::new(self.context.as_ref());
-            self.params.end_gesture(&setter, &macro_id(drag.m));
-        } else if click {
-            self.activate_setting(drag.row, 1);
+    /// The held macro line let go: a click arms the macro, a drag ends its gesture. Whether a
+    /// line was held.
+    pub(super) fn macro_release(&mut self) -> bool {
+        match self.settings_card.macro_release() {
+            MacroRelease::Nothing => false,
+            MacroRelease::Click(outcome) => {
+                self.apply_card_outcome(outcome);
+                true
+            }
+            MacroRelease::DragEnded(m) => {
+                let setter = ParamSetter::new(self.context.as_ref());
+                self.params.end_gesture(&setter, &macro_id(m));
+                true
+            }
         }
-        true
+    }
+
+    /// Drops a held macro line without its click (Escape, the card going back or closing, the
+    /// focus lost), ending its drag's gesture if it had begun.
+    pub(super) fn cancel_macro_press(&mut self) {
+        if let Some(m) = self.settings_card.cancel_macro_press() {
+            let setter = ParamSetter::new(self.context.as_ref());
+            self.params.end_gesture(&setter, &macro_id(m));
+        }
     }
 
     /// Once a frame: the released PITCH wheel springs back.
@@ -732,7 +728,6 @@ mod tests {
 
     #[test]
     fn losing_focus_cancels_a_typed_value_and_lets_go_of_the_wheel() {
-        use std::sync::atomic::Ordering;
         let ui = crate::SharedUiState::default();
         let params = crate::params::Ms20Params::default();
         let before = params.normalized_by_id("lp_cut");
@@ -753,17 +748,17 @@ mod tests {
         assert_eq!(params.normalized_by_id("lp_cut"), before, "the knob moved");
         assert_eq!(wheels.drag, None);
         // Not closing: the spring brings PITCH home on the frames that follow.
-        assert_eq!(f32::from_bits(ui.ui_bend.load(Ordering::Relaxed)), 0.8);
+        assert_eq!(ui.ui_bend.bend(), 0.8);
         // Closing: centred at once; nothing was being typed now.
         assert!(!let_go(&mut wheels, &mut typing, true, &ui));
-        assert_eq!(f32::from_bits(ui.ui_bend.load(Ordering::Relaxed)), 0.0);
+        assert_eq!(ui.ui_bend.bend(), 0.0);
     }
 
     #[test]
     fn the_pitch_wheel_never_stays_bent_when_the_editor_loses_focus_or_closes() {
         use std::sync::atomic::Ordering;
         let ui = crate::SharedUiState::default();
-        let bend = |ui: &crate::SharedUiState| f32::from_bits(ui.ui_bend.load(Ordering::Relaxed));
+        let bend = |ui: &crate::SharedUiState| ui.ui_bend.bend();
         let wheel = |ui: &crate::SharedUiState| f32::from_bits(ui.ui_mod.load(Ordering::Relaxed));
 
         // Focus lost mid-drag: let go, and the spring brings it home on the frames that follow.
@@ -804,7 +799,7 @@ mod tests {
         assert_eq!(bend(&ui), 0.0);
 
         // Closing with the wheel already centred writes nothing (a MIDI bend is not undone).
-        ui.ui_bend.store(0.0f32.to_bits(), Ordering::Relaxed);
+        ui.ui_bend.midi(0.0);
         let mut w = Wheels::default();
         w.close(&ui);
         assert_eq!(bend(&ui), 0.0);
@@ -813,6 +808,74 @@ mod tests {
         assert_eq!(bend(&ui), 1.0);
         w.set(1, f32::NAN, &ui);
         assert_eq!(wheel(&ui), 0.0);
+    }
+
+    #[test]
+    fn a_stale_editor_never_undoes_a_newer_midi_bend_or_another_editor_s_drag() {
+        let ui = crate::SharedUiState::default();
+        // (a) Let go at 0.8; a MIDI bend arrives mid-spring (the audio thread writes it).
+        let mut w = Wheels {
+            drag: Some(0),
+            ..Wheels::default()
+        };
+        w.set(0, 0.8, &ui);
+        w.release();
+        assert!(w.step(1.0 / 60.0, &ui));
+        assert!(
+            ui.ui_bend.bend() < 0.8 && ui.ui_bend.bend() > 0.0,
+            "springing"
+        );
+        ui.ui_bend.midi(-0.3);
+        // The spring still shows on the wheel but no longer writes; closing writes nothing.
+        let mut frames = 0;
+        while w.step(1.0 / 60.0, &ui) {
+            frames += 1;
+            assert!(frames < 120);
+        }
+        assert_eq!(w.value[0], 0.0, "the wheel itself is home");
+        assert_eq!(ui.ui_bend.bend(), -0.3, "the spring undid the MIDI bend");
+        let mut w = Wheels {
+            drag: Some(0),
+            ..Wheels::default()
+        };
+        w.set(0, 0.6, &ui);
+        w.release();
+        w.step(1.0 / 60.0, &ui);
+        ui.ui_bend.midi(0.25);
+        w.close(&ui);
+        assert_eq!(ui.ui_bend.bend(), 0.25, "the close undid the MIDI bend");
+
+        // (b) An old editor let go and is closing; a reopened one is already dragging.
+        let mut old = Wheels {
+            drag: Some(0),
+            ..Wheels::default()
+        };
+        old.set(0, -0.9, &ui);
+        old.release();
+        let mut new = Wheels {
+            drag: Some(0),
+            ..Wheels::default()
+        };
+        new.set(0, 0.4, &ui);
+        assert!(old.step(1.0 / 60.0, &ui));
+        assert_eq!(
+            ui.ui_bend.bend(),
+            0.4,
+            "the old spring wrote over the new drag"
+        );
+        old.close(&ui);
+        assert_eq!(ui.ui_bend.bend(), 0.4, "the old close zeroed the new drag");
+        // The new editor, still the latest writer, springs and closes as before.
+        new.release();
+        new.step(1.0 / 60.0, &ui);
+        assert!(ui.ui_bend.bend() < 0.4);
+        new.close(&ui);
+        assert_eq!(ui.ui_bend.bend(), 0.0);
+        // A new drag always takes the bend, whoever had it.
+        ui.ui_bend.midi(0.7);
+        new.drag = Some(0);
+        new.set(0, -0.2, &ui);
+        assert_eq!(ui.ui_bend.bend(), -0.2);
     }
 
     #[test]
