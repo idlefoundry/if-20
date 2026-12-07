@@ -1820,6 +1820,17 @@ struct Comparator {
     ag_rate: f64,
 }
 
+/// Why [`Envelope::swap_hold`] refused tables: a plain value, so that the caller (the audio
+/// thread) is never handed a message to drop. (The model's own failure inside it, like any step
+/// error, still formats its message where it fails.)
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SwapRefused {
+    /// HOLD's present level could not be found.
+    Hold,
+    /// The latch's next flip could not be planned with the new tables.
+    Latch,
+}
+
 /// Off-audio-thread prepared HOLD tables for [`Envelope::swap_hold`].
 #[derive(Debug, Clone)]
 pub struct PreparedHold {
@@ -1977,15 +1988,29 @@ impl Envelope {
     }
 
     /// Swaps in HOLD tables prepared off the audio thread, returning the old tables so the caller
-    /// can drop them off the audio thread.
-    pub fn swap_hold(&mut self, mut prepared: PreparedHold) -> Result<PreparedHold, String> {
-        let h = self.hold_at(self.time)?;
+    /// can drop them off the audio thread. On an error the tables not in use come back too (the
+    /// prepared ones if the swap never happened, the old ones if it did): nothing is dropped
+    /// here, on the audio thread.
+    pub fn swap_hold(
+        &mut self,
+        mut prepared: PreparedHold,
+    ) -> Result<PreparedHold, (PreparedHold, SwapRefused)> {
+        let Ok(h) = self.hold_at(self.time) else {
+            return Err((prepared, SwapRefused::Hold));
+        };
         self.hold = h;
         self.hold_t = self.time;
         std::mem::swap(&mut self.d, &mut prepared.data);
         std::mem::swap(&mut self.last_hold, &mut prepared.hold);
-        self.plan_latch()?;
-        Ok(prepared)
+        match self.plan_latch() {
+            Ok(()) => Ok(prepared),
+            Err(_) => Err((prepared, SwapRefused::Latch)),
+        }
+    }
+
+    /// The HOLD (0..1) the tables in use were prepared for.
+    pub fn table_hold(&self) -> f64 {
+        self.last_hold
     }
 
     /// Applies EG2 controls: ADSR updates allocate nothing; HOLD changes rebuild only `Data`.
@@ -2234,6 +2259,22 @@ impl Envelope {
         Ok(())
     }
 
+    /// Hand the gates from the pulse schedule to a trigger edge.
+    fn interrupt_transition(&mut self) {
+        if self.transition.is_some_and(|tr| tr.next > 0) {
+            // The window has followed the decay gate up to this time. Freeze it at
+            // that voltage so ending the schedule preserves C41's charge, C41 * (x - dg).
+            self.dg = self.dg_at(self.time);
+            self.gates.decay = self.dg;
+            self.gates_dirty = true;
+            // The decay gate is now stationary, so restart the window's extrapolation.
+            self.comp.q_prev = None;
+            self.comp.h = 0.0;
+            self.comp.ag_rate = 0.0;
+        }
+        self.transition = None;
+    }
+
     /// A fold-governed flip's gates begin to move: C41 follows the decay gate in the
     /// window unless the flip is a release with the attack gate already high (no gate can
     /// move then; C41 takes the closed-form kick at the crossing).
@@ -2257,7 +2298,7 @@ impl Envelope {
     }
 
     /// The decay gate at `t`: a pulse-governed reset's schedule, or a fold-governed
-    /// flip's (through its interval middles), linear in time; otherwise its rail.
+    /// flip's (through its interval middles), linear in time; otherwise its held level.
     fn dg_at(&self, t: f64) -> f64 {
         if let Some(tail) = &self.tail
             && tail.continuous
@@ -2309,6 +2350,16 @@ impl Envelope {
                 t.next = 4;
             }
         }
+        let continuous = ours && self.tail.is_some_and(|t| t.continuous);
+        let old_dg = self.dg_at(at);
+        if !continuous {
+            // Bring C41 to the flip with the old decay gate still in place. A lagging
+            // window must never integrate the new gate back through the old interval.
+            self.comparator_to(at)?;
+            if self.comp.mode == Mode::Window && self.comp.t < at {
+                self.catch_up()?;
+            }
+        }
         if !ours {
             self.tail = None;
         }
@@ -2328,18 +2379,13 @@ impl Envelope {
                 Event::HoldOff
             },
         );
-        if self.tail.is_some_and(|t| t.continuous) {
+        if continuous {
             // C41 follows the decay gate's schedule in the window.
             return self.plan_latch();
         }
-        // The decay gate kicks C41 (C41 and D26 sit between x and the decay gate).
-        let kick = dg - self.dg;
+        // Move both C41 terminals together so the kick carries its stored charge.
         self.dg = dg;
-        self.comparator_to(at)?;
-        if self.comp.mode == Mode::Window && self.comp.t < self.time {
-            self.catch_up()?;
-        }
-        self.comp.s[0] += kick;
+        self.comp.s[0] += dg - old_dg;
         self.comp.q_prev = None;
         self.comp.h = 0.0;
         if self.d.detail.comparator_window {
@@ -2370,13 +2416,7 @@ impl Envelope {
 
     fn switch_q22(&mut self, at: f64, on: bool) -> Result<(), String> {
         self.reanchor(at)?;
-        if let Some(tr) = self.transition.take() {
-            // An interrupted reset: the gates jump to where the schedule stood.
-            let k = tr.next.min(tr.n - 1);
-            self.gates.hold = tr.hl[k];
-            self.gates.decay = tr.dg[k];
-            self.gates_dirty = true;
-        }
+        self.interrupt_transition();
         if self.edge.is_some() || self.edge_plan.is_some() {
             // Q22's edge carries C43 and C42 through the switch; it hands them over when
             // it closes.
@@ -2736,7 +2776,10 @@ impl Envelope {
                     self.counters.contour_restarts += 1;
                 }
                 let (dg0, dg1) = (self.dg_at(self.comp.t), self.dg_at(self.comp.t + h));
-                let (s, ag, pin) = window_step(
+                // Newton's cap is a rejected step, as a large error is: the step is cut until
+                // H_MIN (a voice once stopped here for good when its released contour moved
+                // too far for one step).
+                let (s, ag, pin) = match window_try(
                     &self.d,
                     &self.comp,
                     dg0,
@@ -2744,7 +2787,15 @@ impl Envelope {
                     &mut self.counters,
                     h,
                     out.vca,
-                )?;
+                ) {
+                    Ok(r) => r,
+                    Err(e) if e.is_empty() && h > H_MIN => {
+                        self.contour = saved.clone();
+                        h = (h * 0.25).max(H_MIN);
+                        continue;
+                    }
+                    Err(e) => return Err(capped_message(e, h, out.vca, &self.comp)),
+                };
                 let err = self.step_error(&s, h);
                 let mid = 0.5 * (self.comp.ag + ag);
                 let coupled = (mid - ag_pred).abs() < 0.5 * self.gate_delta_over(mid, h)
@@ -3091,14 +3142,7 @@ impl Envelope {
             plan.switch = Some((t_th, c_prev < half));
         }
         // The edge now decides the pulse: a reset scheduled from the slow decay is void.
-        if let Some(tr) = self.transition.take()
-            && tr.next > 0
-        {
-            let k = tr.next - 1;
-            self.gates.hold = tr.hl[k];
-            self.gates.decay = tr.dg[k];
-            self.gates_dirty = true;
-        }
+        self.interrupt_transition();
         self.edge_plan = Some(plan);
         // The pulse is the edge's now: a reset waiting on it is void until it hands over.
         if self.latch && self.pending_rate.is_none() {
@@ -3169,14 +3213,7 @@ impl Envelope {
             }
             self.edge = Some(e);
             // The edge now decides the pulse: a reset scheduled from the slow decay is void.
-            if let Some(tr) = self.transition.take()
-                && tr.next > 0
-            {
-                let k = tr.next - 1;
-                self.gates.hold = tr.hl[k];
-                self.gates.decay = tr.dg[k];
-                self.gates_dirty = true;
-            }
+            self.interrupt_transition();
             self.plan_latch()?;
         }
         let Some(mut e) = self.edge else {
@@ -3483,11 +3520,38 @@ fn input_pin(
     Err("IC23.e input solve stopped at its cap".into())
 }
 
-/// One implicit (variable-step BDF2, backward Euler after a discontinuity) step of C41,
-/// Q21's base and collector and IC23.e's input over `h`, with the VCA output `vca` at its
-/// end. Returns the new state, attack gate and pin; commits nothing.
+/// `window_try`, its Newton cap named.
 #[allow(clippy::too_many_arguments)]
 fn window_step(
+    d: &Data,
+    comp: &Comparator,
+    dg0: f64,
+    dg: f64,
+    c: &mut Counters,
+    h: f64,
+    vca: f64,
+) -> Result<([f64; 4], f64, f64), String> {
+    window_try(d, comp, dg0, dg, c, h, vca).map_err(|e| capped_message(e, h, vca, comp))
+}
+
+/// A Newton cap's message (the empty error `window_try` gives for it), or `e` itself.
+fn capped_message(e: String, h: f64, vca: f64, comp: &Comparator) -> String {
+    if e.is_empty() {
+        format!(
+            "EG2 comparator Newton stopped at its cap: h {h:e}, vca {vca}, from {:?}",
+            comp.s
+        )
+    } else {
+        e
+    }
+}
+
+/// One implicit (variable-step BDF2, backward Euler after a discontinuity) step of C41,
+/// Q21's base and collector and IC23.e's input over `h`, with the VCA output `vca` at its
+/// end. Returns the new state, attack gate and pin; commits nothing. Newton's cap is an empty
+/// error, which allocates nothing.
+#[allow(clippy::too_many_arguments)]
+fn window_try(
     d: &Data,
     comp: &Comparator,
     dg0: f64,
@@ -3584,15 +3648,74 @@ fn window_step(
         }
     }
     c.capped += 1;
-    Err(format!(
-        "EG2 comparator Newton stopped at its cap: h {h:e}, vca {vca}, from {:?} to {s:?}",
-        comp.s
-    ))
+    // (Empty: allocates nothing, so that a caller may take it as a rejected step; see
+    // `window_step`.)
+    Err(String::new())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const RATE: f64 = 48_000.0;
+    const DT: f64 = 1.0 / RATE;
+
+    // Reach the rising decay gate before the pulse reset has finished.
+    fn during_pulse_reset() -> Envelope {
+        let cal = crate::calibration::Calibration::REFERENCE_2026_11_23;
+        let mut marks = Panel::default();
+        marks.eg2.attack = 0.2;
+        marks.eg2.decay = 3.5;
+        marks.eg2.sustain = 6.5;
+        marks.eg2.release = 2.5;
+        let mut panel = cal.panel(&marks).expect("panel");
+        panel.eg2.hold = 0.1303;
+        let mut env = Envelope::new(&panel, &cal.trims, cal.build, RATE).expect("envelope");
+
+        env.advance(5.0, 0.0, DT).expect("press key");
+        for _ in 0..4_800 {
+            if !env.latch && env.transition.is_some() && env.comp.s[0] > 5.0 {
+                break;
+            }
+            env.advance(0.0, 0.0, DT)
+                .expect("hold key through pulse reset");
+        }
+        assert!(!env.latch && env.transition.is_some() && env.comp.s[0] > 5.0);
+        assert_eq!(env.comp.mode, Mode::Window);
+        env
+    }
+
+    #[test]
+    fn release_during_a_pulse_reset_preserves_the_decay_gate() {
+        let mut env = during_pulse_reset();
+        let before = env.dg_at(env.time);
+        let start = env.time;
+        env.advance(0.0, 5.0, DT).expect("release during the reset");
+        assert!(env.transition.is_none());
+        assert_eq!(env.dg, before);
+        assert_eq!(env.time, start + DT);
+        for _ in 0..4_800 {
+            env.advance(5.0, 5.0, DT).expect("continue the release");
+        }
+        assert_eq!(env.counters.capped, 0);
+    }
+
+    #[test]
+    fn a_lagged_comparator_catches_up_before_the_latch_kicks_c41() {
+        let mut env = during_pulse_reset();
+        env.interrupt_transition();
+
+        // Emulate the contour's advance while the comparator is lagging.
+        let at = env.time + DT;
+        env.contour_to(at).expect("advance contour");
+        env.time = at;
+        assert!(env.comp.t < at);
+        env.flip_latch(at).expect("catch up and flip the latch");
+        assert_eq!(env.comp.t, at);
+        assert_eq!(env.dg, 0.0);
+        env.advance_to(at + DT).expect("continue after the kick");
+        assert_eq!(env.counters.capped, 0);
+    }
 
     #[test]
     fn time_maps_match_their_flow() {

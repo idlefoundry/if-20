@@ -407,7 +407,8 @@ fn main() {
         let pext = &*params_ext;
         let pcount = (pext.count.unwrap())(plugin_ptr);
         println!("parameter count: {pcount}");
-        assert_eq!(pcount, 120, "expected 120 IF-20 parameters with Quality");
+        // 0.1.0's 120 (with Quality) and Wave 3's 11 MIDI expression parameters.
+        assert_eq!(pcount, 131, "expected 131 IF-20 parameters");
         let mut lp_cutoff_id = None;
         let mut ftype_id = None;
         let mut sync_id = None;

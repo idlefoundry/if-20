@@ -1094,6 +1094,15 @@ pub fn run_gate_cached(
         .open(work.with_extension("lock"))
         .map_err(|e| e.to_string())?;
     lock.lock().map_err(|e| e.to_string())?;
+    // An entry without its finished record is no result: a run cut off before it wrote one
+    // (its record still "running"), or a directory a build cache restored without its files
+    // (GitHub's Rust cache keeps `target/`). It is run again, under the lock.
+    let record = std::fs::read(work.join("settings.json"))
+        .ok()
+        .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok());
+    if work.exists() && record.is_none_or(|r| r["status"] == "running") {
+        std::fs::remove_dir_all(&work).map_err(|e| format!("{e}; {}", work.display()))?;
+    }
     if !work.exists() {
         let info = run_gate(ng, patch, &work)?;
         if info["status"] != "complete" {

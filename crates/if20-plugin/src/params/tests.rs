@@ -226,7 +226,10 @@ fn cables_persist_in_order_and_only_changes_bump_generation() {
     cables.set_cables(expected.clone());
     assert_eq!(cables.generation(), initial + 1);
     assert_eq!(cables.snapshot(), expected);
-    assert_eq!(cables.try_snapshot().as_deref(), Some(expected.as_slice()));
+    assert_eq!(
+        cables.try_matrix(),
+        Some((matrix_of(&expected), initial + 1))
+    );
     cables.set_cables(expected.clone());
     assert_eq!(cables.generation(), initial + 1);
 
@@ -253,18 +256,21 @@ fn cables_persist_in_order_and_only_changes_bump_generation() {
 }
 
 #[test]
-fn cable_try_snapshot_returns_none_while_locked() {
+fn cable_try_matrix_returns_none_while_locked() {
     let cables = PersistedCables::default();
     std::thread::scope(|scope| {
-        let guard = cables.cables.lock().expect("cable lock");
+        let guard = cables.matrix.lock().expect("matrix lock");
         let (send, receive) = std::sync::mpsc::channel();
         let cables = &cables;
-        scope.spawn(move || send.send(cables.try_snapshot()));
+        scope.spawn(move || send.send(cables.try_matrix()));
         let snapshot = receive.recv_timeout(std::time::Duration::from_secs(5));
         drop(guard);
         assert_eq!(snapshot.expect("snapshot must finish while locked"), None);
     });
-    assert_eq!(cables.try_snapshot(), Some(Vec::new()));
+    assert_eq!(
+        cables.try_matrix(),
+        Some((matrix_of(&[]), cables.generation()))
+    );
 }
 
 #[test]

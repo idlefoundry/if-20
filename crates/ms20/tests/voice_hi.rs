@@ -20,6 +20,11 @@ use std::f64::consts::TAU;
 const HI_RATE: f64 = 48_000.0;
 const SPICE_RATE: f64 = audio::RATE as f64;
 
+enum ReferenceStep {
+    Fixed(f64),
+    RetryVco2Reset,
+}
+
 fn run_pair(
     panel: Panel,
     key: usize,
@@ -27,6 +32,7 @@ fn run_pair(
     key_dur: f64,
     duration: f64,
     noise_source: noise::Source,
+    reference: ReferenceStep,
 ) -> Option<(Vec<f64>, Vec<f64>, ms20::hi::voice::Counters)> {
     let ng = common::ngspice()?;
     let setup = lab_voice::Setup {
@@ -39,7 +45,23 @@ fn run_pair(
         build: NEW.build,
     };
     let root = common::cache().join("voice-hi-2026-11-23");
-    let plot = lab_voice::run_cached(&ng, &setup, duration, &root).expect("ngspice voice run");
+    let deck = lab_voice::deck_for_duration(&setup, duration).expect("ngspice voice deck");
+    let maximum_step = match reference {
+        ReferenceStep::Fixed(step) => step,
+        ReferenceStep::RetryVco2Reset => 2e-6,
+    };
+    let result = lab_voice::run_cached_deck(&ng, &deck, duration, maximum_step, &root);
+    let plot = match (reference, result) {
+        (ReferenceStep::RetryVco2Reset, Err(error))
+            if error.contains("Timestep too small") && error.contains("j_vco2_q8") =>
+        {
+            eprintln!("ngspice lost convergence at VCO 2's reset; retrying with a 0.5 us cap");
+            lab_voice::run_cached_deck(&ng, &deck, duration, 0.5e-6, &root)
+                .map_err(|retry| format!("{error}\nretry at 0.5 us: {retry}"))
+        }
+        (_, result) => result,
+    }
+    .expect("ngspice voice run");
     let fn0 = plot.get("filter_negative").expect("filter_negative")[0];
     assert!(
         fn0 < -12.0,
@@ -155,8 +177,15 @@ fn voice_hi_basic_saw_note_matches_ngspice() {
     let key_on = 0.05;
     let key_dur = 0.12;
     let duration = 0.25;
-    let Some((spice, hi, _)) = run_pair(panel, 24, key_on, key_dur, duration, noise::Source::White)
-    else {
+    let Some((spice, hi, _)) = run_pair(
+        panel,
+        24,
+        key_on,
+        key_dur,
+        duration,
+        noise::Source::White,
+        ReferenceStep::Fixed(2e-6),
+    ) else {
         return;
     };
 
@@ -216,7 +245,15 @@ fn voice_hi_resonant_eg2_filter_sweep_matches_ngspice() {
     panel.eg2.release = 0.02;
     panel.volume = 0.5;
 
-    let Some((spice, hi, _)) = run_pair(panel, 24, 0.05, 0.14, 0.22, noise::Source::White) else {
+    let Some((spice, hi, _)) = run_pair(
+        panel,
+        24,
+        0.05,
+        0.14,
+        0.22,
+        noise::Source::White,
+        ReferenceStep::RetryVco2Reset,
+    ) else {
         return;
     };
     for (label, a, b) in [
@@ -255,7 +292,15 @@ fn voice_hi_modulation_active_matches_ngspice() {
     panel.mixer_two = 0.05;
     panel.volume = 0.5;
 
-    let Some((spice, hi, _)) = run_pair(panel, 24, 0.05, 0.15, 0.22, noise::Source::White) else {
+    let Some((spice, hi, _)) = run_pair(
+        panel,
+        24,
+        0.05,
+        0.15,
+        0.22,
+        noise::Source::White,
+        ReferenceStep::Fixed(0.5e-6),
+    ) else {
         return;
     };
     let r_sp = rms_window(&spice, SPICE_RATE, 0.07, 0.19);
@@ -293,8 +338,15 @@ fn voice_hi_noise_and_ring_matches_ngspice() {
     panel.eg2.release = 0.02;
     panel.volume = 0.5;
 
-    let Some((spice, hi, _)) = run_pair(panel, 24, 0.05, 0.10, 0.18, noise::Source::Reference)
-    else {
+    let Some((spice, hi, _)) = run_pair(
+        panel,
+        24,
+        0.05,
+        0.10,
+        0.18,
+        noise::Source::Reference,
+        ReferenceStep::Fixed(2e-6),
+    ) else {
         return;
     };
     let r_sp = rms_window(&spice, SPICE_RATE, 0.07, 0.14);

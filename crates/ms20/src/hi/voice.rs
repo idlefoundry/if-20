@@ -552,7 +552,8 @@ impl Voice {
         }
         if panel.eg2.hold != v.panel.eg2.hold {
             let prepared = Self::prepared_hold_cached(cal, panel)?;
-            v.swap_eg2_hold(prepared, panel.eg2.hold)?;
+            v.swap_eg2_hold(prepared, panel.eg2.hold)
+                .map_err(|(_, e)| format!("EG2 HOLD tables refused: {e:?}"))?;
         }
         Ok(v)
     }
@@ -1338,15 +1339,21 @@ impl Voice {
     }
 
     /// Swaps in EG2 HOLD tables prepared off the audio thread, returning the old tables to drop
-    /// off the audio thread.
+    /// off the audio thread. On an error the tables not in use come back with it
+    /// ([`eg2_events::Envelope::swap_hold`]), never dropped here.
     pub fn swap_eg2_hold(
         &mut self,
         prepared: eg2_events::PreparedHold,
         hold: f64,
-    ) -> Result<eg2_events::PreparedHold, String> {
+    ) -> Result<eg2_events::PreparedHold, (eg2_events::PreparedHold, eg2_events::SwapRefused)> {
         let old = self.eg2.swap_hold(prepared)?;
         self.panel.eg2.hold = hold;
         Ok(old)
+    }
+
+    /// The HOLD (0..1) EG2's tables in use were prepared for.
+    pub fn eg2_table_hold(&self) -> f64 {
+        self.eg2.table_hold()
     }
 
     /// Converts dial `marks` through this voice's calibration tapers and applies them.
