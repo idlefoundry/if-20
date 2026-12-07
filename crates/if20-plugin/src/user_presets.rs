@@ -669,7 +669,7 @@ pub fn sanitize_preset_name(raw: &str) -> String {
     s
 }
 
-fn nonempty_env(key: &str) -> Option<PathBuf> {
+pub(crate) fn nonempty_env(key: &str) -> Option<PathBuf> {
     std::env::var_os(key)
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
@@ -679,7 +679,7 @@ fn nonempty_env(key: &str) -> Option<PathBuf> {
 /// the module docs): `<data>/Idle Foundry/IF-20/<name>` on macOS and Windows,
 /// `<data>/idle-foundry/if-20/<name in lower case>` on Linux. `None` when the environment names
 /// no home folder.
-fn user_data_dir(name: &str) -> Option<PathBuf> {
+pub(crate) fn user_data_dir(name: &str) -> Option<PathBuf> {
     if cfg!(windows) {
         nonempty_env("APPDATA").map(|a| a.join("Idle Foundry").join("IF-20").join(name))
     } else if cfg!(target_os = "macos") {

@@ -322,6 +322,8 @@ struct Ms20Window {
     params: Arc<Ms20Params>,
     ui: Arc<SharedUiState>,
     panel: PanelRenderer,
+    /// The settings card's model (the theme, and the desktop application's devices).
+    settings_card: crate::settings_card::SettingsCard,
     surface: PanelSurface,
     logical_size: (f64, f64),
     scale: f64,
@@ -401,7 +403,8 @@ impl Ms20Window {
         let arp_records_cache = params.arp_records.snapshot();
         let arp_records_gen = params.arp_records.generation();
         Self::load_cables_into_panel(&params, &mut panel);
-        Self {
+        let (settings_card, skin_fallback) = crate::settings_card::SettingsCard::load();
+        let mut handler = Self {
             context,
             params,
             ui,
@@ -424,6 +427,41 @@ impl Ms20Window {
             cables_gen,
             vfd_message_until: None,
             midi_version: u32::MAX,
+            settings_card,
+        };
+        handler.panel.accent = handler.settings_card.accent();
+        if let Some(why) = skin_fallback {
+            nih_log!("IF-20 settings: {why}");
+            handler.flash("SKIN UNAVAILABLE: USING DEFAULT");
+        }
+        handler
+    }
+
+    /// Opens the settings card in the preset menu, re-reading the skins and settings.
+    fn open_settings(&mut self) {
+        let (card, why) = crate::settings_card::SettingsCard::load();
+        self.settings_card = card;
+        self.panel.accent = self.settings_card.accent();
+        self.panel.settings_rows = self.settings_card.panel_rows();
+        self.panel.settings_open = true;
+        self.panel.preset_menu_open = true;
+        self.panel.preset_hover = None;
+        if why.is_some() {
+            self.flash("SKIN UNAVAILABLE: USING DEFAULT");
+        }
+    }
+
+    /// Takes the settings card's line `row`'s next or previous choice.
+    fn activate_setting(&mut self, row: usize, step: i32) {
+        let before = self.settings_card.accent();
+        if let Some(msg) = self.settings_card.activate(row, step) {
+            self.flash(msg);
+        }
+        self.panel.settings_rows = self.settings_card.panel_rows();
+        let accent = self.settings_card.accent();
+        if accent != before {
+            self.panel.accent = accent;
+            self.panel.invalidate_all();
         }
     }
 
@@ -445,6 +483,7 @@ impl Ms20Window {
 
     fn reset_transient_ui(&mut self) {
         self.panel.preset_menu_open = false;
+        self.panel.settings_open = false;
         self.panel.preset_hover = None;
         self.panel.lfo_popup = None;
         self.panel.lfo_popup_hover = None;
@@ -995,6 +1034,16 @@ impl WindowHandler for Ms20Window {
                 // The open preset menu owns the keyboard: typing searches, the arrows step through
                 // what it shows (left and right: the category), Escape clears the search, then
                 // closes it.
+                if self.panel.preset_menu_open && self.panel.settings_open {
+                    match &ke.key {
+                        Key::Escape | Key::Enter => {
+                            self.panel.settings_open = false;
+                            self.panel.preset_hover = None;
+                        }
+                        _ => return EventStatus::Ignored,
+                    }
+                    return EventStatus::Captured;
+                }
                 if self.panel.preset_menu_open {
                     match &ke.key {
                         Key::Escape if !self.panel.preset_search.is_empty() => {
@@ -1182,6 +1231,10 @@ impl WindowHandler for Ms20Window {
                         | HitTarget::UserPresetItem(_)
                         | HitTarget::UserPresetDelete(_)
                         | HitTarget::PresetSave
+                        | HitTarget::PresetCategory
+                        | HitTarget::PresetSearch
+                        | HitTarget::PresetSettings
+                        | HitTarget::SettingsRow(_)
                         | HitTarget::QualityLo
                         | HitTarget::QualityHi
                         | HitTarget::PresetClearCables
@@ -1319,6 +1372,9 @@ impl WindowHandler for Ms20Window {
                                 | HitTarget::PresetSave
                                 | HitTarget::PresetCategory
                                 | HitTarget::PresetSearch
+                                | HitTarget::PresetSettings
+                                | HitTarget::SettingsRow(_)
+                                | HitTarget::SettingsCard
                                 | HitTarget::QualityLo
                                 | HitTarget::QualityHi
                                 | HitTarget::PresetClearCables
@@ -1330,10 +1386,20 @@ impl WindowHandler for Ms20Window {
                     )
                 {
                     self.panel.preset_menu_open = false;
+                    self.panel.settings_open = false;
                     self.panel.preset_hover = None;
                     return EventStatus::Captured;
                 }
                 match hit {
+                    Some(HitTarget::PresetSettings) => {
+                        self.open_settings();
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::SettingsRow(row)) => {
+                        self.activate_setting(row, 1);
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::SettingsCard) => EventStatus::Captured,
                     Some(HitTarget::PresetPrev) => {
                         self.step_factory_preset(-1);
                         EventStatus::Captured
@@ -1344,6 +1410,7 @@ impl WindowHandler for Ms20Window {
                     }
                     Some(HitTarget::PresetToggle) => {
                         self.panel.preset_menu_open = !self.panel.preset_menu_open;
+                        self.panel.settings_open = false;
                         if self.panel.preset_menu_open {
                             self.refresh_user_presets();
                             let idx = self.panel.preset_idx;
@@ -1604,11 +1671,22 @@ impl WindowHandler for Ms20Window {
                 modifiers,
             }) => {
                 let pt = self.to_face_px(self.cursor.0, self.cursor.1);
-                if self.panel.preset_menu_open
-                    && self.panel.hit_test(pt[0], pt[1]) == Some(HitTarget::PresetCategory)
-                {
-                    self.panel.step_preset_category(-1);
-                    return EventStatus::Captured;
+                match self.panel.hit_test(pt[0], pt[1]) {
+                    Some(HitTarget::PresetCategory) if self.panel.preset_menu_open => {
+                        self.panel.step_preset_category(-1);
+                        return EventStatus::Captured;
+                    }
+                    Some(HitTarget::SettingsRow(row)) => {
+                        self.activate_setting(row, -1);
+                        return EventStatus::Captured;
+                    }
+                    Some(HitTarget::SettingsCard) => return EventStatus::Captured,
+                    // Right clicking the preset display opens the settings card.
+                    Some(HitTarget::PresetToggle) if !self.panel.settings_open => {
+                        self.open_settings();
+                        return EventStatus::Captured;
+                    }
+                    _ => {}
                 }
                 if self.panel.active_drawer == ActiveDrawer::Arp
                     && pt[1] >= self.panel.output_y as f32

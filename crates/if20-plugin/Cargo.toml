@@ -27,6 +27,8 @@ ms20-circuit = { path = "../ms20-circuit" }
 plugin-kit-stereo.workspace = true
 plugin-kit-pool.workspace = true
 plugin-kit-learn.workspace = true
+# Skin packs read as untrusted input: manifest, licence, limits (plugin-kit's K-SKIN-PACK).
+plugin-kit-skin-pack.workspace = true
 arp-contour = { git = "https://github.com/idlefoundry/arp-contour", rev = "84025323fd0591f37f4ca2167cb545d1c64e5433" }
 nih_plug = { workspace = true, features = ["vst3"] }
 baseview.workspace = true

@@ -1,0 +1,236 @@
+//! The computer's own settings, as the CA-72 keeps its `settings.toml`: what belongs to this
+//! machine rather than to a session or a preset, shared by every IF-20 instance on it (the
+//! plug-in in any host, and the desktop application). Today that is the skin pack the editor
+//! draws with ([`Settings::skin`]).
+//!
+//! The file is `<user data>/IF-20/settings.toml` beside the presets' folder (`settings.toml` in
+//! `~/Library/Application Support/Idle Foundry/IF-20`, `%APPDATA%\Idle Foundry\IF-20`, or
+//! `$XDG_DATA_HOME/idle-foundry/if-20`); `IF20_SETTINGS_FILE` names another. It is read when an
+//! editor opens and written, whole, when a setting changes there (a temporary file in the same
+//! folder, then renamed into place, so another instance never reads half of one). A missing,
+//! unreadable or malformed file reads as the defaults and is left as it is until a setting is
+//! changed; keys this version does not know are kept when it is written.
+
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use crate::skins::DEFAULT_SKIN;
+use crate::user_presets::{nonempty_env, user_data_dir};
+
+/// Files larger than this are not read as settings.
+const MAX_BYTES: u64 = 64 << 10;
+
+/// The editor's look.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LookSettings {
+    /// The skin pack's id ([`DEFAULT_SKIN`]: the built-in IF-20 panel).
+    pub skin: String,
+    /// What this version does not know, kept as it was.
+    #[serde(flatten)]
+    pub other: toml::Table,
+}
+
+impl Default for LookSettings {
+    fn default() -> Self {
+        Self {
+            skin: DEFAULT_SKIN.to_string(),
+            other: toml::Table::new(),
+        }
+    }
+}
+
+/// The settings file.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    /// The file's format.
+    pub format: u32,
+    pub look: LookSettings,
+    /// What this version does not know, kept as it was.
+    #[serde(flatten)]
+    pub other: toml::Table,
+}
+
+/// The settings file's format this version writes.
+pub const FORMAT: u32 = 1;
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            format: FORMAT,
+            look: LookSettings::default(),
+            other: toml::Table::new(),
+        }
+    }
+}
+
+impl Settings {
+    /// The chosen skin's id (the default when none is named).
+    pub fn skin(&self) -> &str {
+        let s = self.look.skin.trim();
+        if s.is_empty() {
+            DEFAULT_SKIN
+        } else {
+            s
+        }
+    }
+}
+
+/// The settings file's path (see the module docs), or `None` when the environment names no home
+/// folder.
+pub fn settings_path() -> Option<PathBuf> {
+    nonempty_env("IF20_SETTINGS_FILE").or_else(|| user_data_dir("settings.toml"))
+}
+
+/// The settings at `path`, and what went wrong reading them (`None` when the file is fine or
+/// simply missing). Never fails: what cannot be read is the defaults.
+pub fn load_from(path: &Path) -> (Settings, Option<String>) {
+    let meta = match fs::metadata(path) {
+        Ok(m) => m,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return (Settings::default(), None),
+        Err(e) => {
+            return (
+                Settings::default(),
+                Some(format!("{}: {e}", path.display())),
+            )
+        }
+    };
+    if !meta.is_file() || meta.len() > MAX_BYTES {
+        return (
+            Settings::default(),
+            Some(format!("{}: not a settings file", path.display())),
+        );
+    }
+    match fs::read_to_string(path)
+        .map_err(|e| e.to_string())
+        .and_then(|t| toml::from_str::<Settings>(&t).map_err(|e| e.to_string()))
+    {
+        Ok(s) => (s, None),
+        Err(e) => (
+            Settings::default(),
+            Some(format!("{}: {e}", path.display())),
+        ),
+    }
+}
+
+/// The computer's settings ([`load_from`] of [`settings_path`]).
+pub fn load() -> (Settings, Option<String>) {
+    match settings_path() {
+        Some(p) => load_from(&p),
+        None => (Settings::default(), None),
+    }
+}
+
+/// Writes `settings` to `path`, whole and atomically.
+pub fn save_to(path: &Path, settings: &Settings) -> Result<(), String> {
+    let mut s = settings.clone();
+    s.format = FORMAT;
+    let text = toml::to_string_pretty(&s).map_err(|e| format!("settings: {e}"))?;
+    let dir = path
+        .parent()
+        .filter(|d| !d.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    static WRITES: AtomicU64 = AtomicU64::new(0);
+    let n = WRITES.fetch_add(1, Ordering::Relaxed);
+    let tmp = dir.join(format!(".settings.{}-{n}.tmp", std::process::id()));
+    fs::write(&tmp, text.as_bytes()).map_err(|e| {
+        let _ = fs::remove_file(&tmp);
+        format!("{}: {e}", tmp.display())
+    })?;
+    fs::rename(&tmp, path).map_err(|e| {
+        let _ = fs::remove_file(&tmp);
+        format!("{}: {e}", path.display())
+    })
+}
+
+/// Writes the computer's settings ([`save_to`] of [`settings_path`]).
+pub fn save(settings: &Settings) -> Result<(), String> {
+    let path = settings_path().ok_or("no settings folder (HOME / APPDATA unset)")?;
+    save_to(&path, settings)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp(tag: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!(
+            "if20-settings-{tag}-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn a_missing_file_is_the_defaults_and_a_save_reads_back() {
+        let d = temp("roundtrip");
+        let path = d.join("nested").join("settings.toml");
+        let (s, err) = load_from(&path);
+        assert_eq!(s, Settings::default());
+        assert!(err.is_none());
+        assert_eq!(s.skin(), DEFAULT_SKIN);
+
+        let mut s = s;
+        s.look.skin = "org.example.night".into();
+        save_to(&path, &s).unwrap();
+        let (back, err) = load_from(&path);
+        assert!(err.is_none(), "{err:?}");
+        assert_eq!(back, s);
+        assert_eq!(back.skin(), "org.example.night");
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.contains("format = 1"), "{text}");
+        assert!(text.contains("[look]"), "{text}");
+        // No temporary file is left behind.
+        let left: Vec<_> = fs::read_dir(path.parent().unwrap())
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(left, vec!["settings.toml".to_string()]);
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn unknown_keys_are_kept_and_a_bad_file_reads_as_the_defaults() {
+        let d = temp("unknown");
+        let path = d.join("settings.toml");
+        fs::write(
+            &path,
+            "format = 1\nfuture = 3\n[look]\nskin = \"org.example.a\"\nscale = 1.5\n[audio]\nx = \"y\"\n",
+        )
+        .unwrap();
+        let (mut s, err) = load_from(&path);
+        assert!(err.is_none());
+        assert_eq!(s.skin(), "org.example.a");
+        s.look.skin = DEFAULT_SKIN.into();
+        save_to(&path, &s).unwrap();
+        let text = fs::read_to_string(&path).unwrap();
+        for kept in ["future = 3", "scale = 1.5", "[audio]", "x = \"y\""] {
+            assert!(text.contains(kept), "{kept} lost: {text}");
+        }
+
+        for bad in ["[look\nskin = 1", "look = 3", "[look]\nskin = 42\n"] {
+            fs::write(&path, bad).unwrap();
+            let (s, err) = load_from(&path);
+            assert_eq!(s, Settings::default(), "{bad}");
+            assert!(err.is_some(), "{bad}");
+        }
+        fs::write(&path, vec![b'#'; (MAX_BYTES + 1) as usize]).unwrap();
+        assert!(load_from(&path).1.is_some());
+        // A folder where the file should be.
+        let (s, err) = load_from(&d);
+        assert_eq!(s, Settings::default());
+        assert!(err.is_some());
+        // An empty skin is the default one.
+        fs::write(&path, "[look]\nskin = \"  \"\n").unwrap();
+        assert_eq!(load_from(&path).0.skin(), DEFAULT_SKIN);
+        let _ = fs::remove_dir_all(&d);
+    }
+}

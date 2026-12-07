@@ -16,6 +16,9 @@ pub mod output_panel;
 pub mod panel;
 pub mod params;
 pub mod presets;
+pub mod settings;
+pub mod settings_card;
+pub mod skins;
 /// The desktop application's audio and MIDI settings as plain data, for the editor's device
 /// selector (the `standalone-production` feature only).
 #[cfg(feature = "standalone-production")]
@@ -451,7 +454,10 @@ impl If20Test {
                         self.expression.reset_controllers();
                         self.shared_bend = 0.0;
                     }
-                    123 => {
+                    // All Sound Off (120) releases every note as All Notes Off (123) does: the
+                    // circuit's envelopes and filters decay as they would on the hardware rather
+                    // than being cut mid-cycle.
+                    120 | 123 => {
                         self.notes.release();
                         self.push_arp(offset, ArpInputKind::AllNotesOff);
                     }

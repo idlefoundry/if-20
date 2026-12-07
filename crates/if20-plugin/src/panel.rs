@@ -110,8 +110,9 @@ use crate::lfo::{
 use crate::midi_learn::{learnable_index, LEARNABLE, LEARNABLE_COUNT};
 use crate::output_panel::{
     draw_bottom_bar, draw_output_buttons, draw_output_readouts, draw_preset_menu_upward,
-    draw_stereo_scope, eval_output_buttons, eval_output_readouts, ActiveDrawer, BarView,
-    OutputAssets, OutputUiState, PresetMenuLayout, PresetMenuView, RailRects, OUTPUT_MANIFEST_JSON,
+    draw_settings_card, draw_stereo_scope, eval_output_buttons, eval_output_readouts, settings_hit,
+    ActiveDrawer, BarView, OutputAssets, OutputUiState, PresetMenuLayout, PresetMenuView,
+    RailRects, SettingsRow, OUTPUT_MANIFEST_JSON,
 };
 use crate::user_presets::UserPresetSummary;
 use plugin_kit_learn::Cc;
@@ -151,6 +152,13 @@ pub enum HitTarget {
     PresetCategory,
     /// The open menu's search field (click: cleared).
     PresetSearch,
+    /// The open menu's SETTINGS chip (opens the settings card).
+    PresetSettings,
+    /// A row of the open settings card that changes something (click: next; right click:
+    /// previous).
+    SettingsRow(usize),
+    /// Anything else inside the open settings card.
+    SettingsCard,
     /// Steel-rail quality toggle, `LO` half.
     QualityLo,
     /// Steel-rail quality toggle, `HI` half.
@@ -272,6 +280,12 @@ pub struct PanelRenderer {
     pub preset_search: String,
     /// First visible factory preset among those the filter shows.
     pub factory_scroll: usize,
+    /// The open menu shows the settings card instead of the presets.
+    pub settings_open: bool,
+    /// The settings card's lines (the editor fills them when it opens and after a change).
+    pub settings_rows: Vec<SettingsRow>,
+    /// The skin's ink for the preset display and menus (`None`: the built-in amber).
+    pub accent: Option<[u8; 3]>,
     /// The loaded user preset (`None` = the factory slot `preset_idx` is shown).
     pub active_user: Option<UserPresetSummary>,
     /// Inline Save-As name being typed in the VFD (`None` = not saving).
@@ -302,6 +316,9 @@ struct BarState {
     preset_category: Option<usize>,
     preset_search: String,
     factory_scroll: usize,
+    settings_open: bool,
+    settings_rows: Vec<SettingsRow>,
+    accent: Option<[u8; 3]>,
     active_user: Option<std::path::PathBuf>,
     active_user_name: Option<String>,
     save_prompt: Option<String>,
@@ -939,6 +956,9 @@ impl PanelRenderer {
             preset_category: None,
             preset_search: String::new(),
             factory_scroll: 0,
+            settings_open: false,
+            settings_rows: Vec::new(),
+            accent: None,
             active_user: None,
             save_prompt: None,
             vfd_message: None,
@@ -1240,7 +1260,11 @@ impl PanelRenderer {
         let in_rect = |r: [f32; 4]| fx >= r[0] && fx <= r[2] && fy >= r[1] && fy <= r[3];
 
         // 1. Open upward preset dropdown menu (topmost z-order)
-        if self.preset_menu_open {
+        if self.preset_menu_open && self.settings_open {
+            if let Some(t) = settings_hit(&self.preset_menu_layout(), &self.settings_rows, fx, fy) {
+                return Some(t);
+            }
+        } else if self.preset_menu_open {
             let shown = self.shown_factory();
             if let Some(t) = self.preset_menu_layout().hit(
                 fx,
@@ -1720,6 +1744,9 @@ impl PanelRenderer {
             preset_category: self.preset_category,
             preset_search: self.preset_search.clone(),
             factory_scroll: self.factory_scroll,
+            settings_open: self.settings_open,
+            settings_rows: self.settings_rows.clone(),
+            accent: self.accent,
             active_user: self.active_user.as_ref().map(|u| u.path.clone()),
             active_user_name: self.active_user.as_ref().map(|u| u.name.clone()),
             save_prompt: self.save_prompt.clone(),
@@ -2331,10 +2358,20 @@ impl PanelRenderer {
                 save_prompt: self.save_prompt.as_deref(),
                 midi_learn,
                 message: self.vfd_message.as_deref(),
+                accent: self.accent,
             };
             draw_bottom_bar(&mut self.frame, &self.output.manifest.bar, &view, sk);
         }
-        if self.preset_menu_open && touches_dirty(self.preset_menu_rect()) {
+        if self.preset_menu_open && self.settings_open && touches_dirty(self.preset_menu_rect()) {
+            let lay = self.preset_menu_layout();
+            draw_settings_card(
+                &mut self.frame,
+                &lay,
+                &self.settings_rows,
+                self.preset_hover,
+                self.accent,
+            );
+        } else if self.preset_menu_open && touches_dirty(self.preset_menu_rect()) {
             let lay = self.preset_menu_layout();
             let shown = self.shown_factory();
             let view = PresetMenuView {
@@ -2351,6 +2388,7 @@ impl PanelRenderer {
                 user_presets: &self.user_presets,
                 user_scroll: self.user_scroll,
                 hover: self.preset_hover,
+                accent: self.accent,
             };
             draw_preset_menu_upward(&mut self.frame, &lay, &view);
         }
@@ -4029,6 +4067,66 @@ mod tests {
             && d[1] <= menu_face[1]
             && d[2] >= menu_face[2]
             && d[3] >= menu_face[3]));
+    }
+
+    #[test]
+    fn the_settings_card_opens_from_its_chip_hits_its_rows_and_takes_the_accent() {
+        let params = Ms20Params::default();
+        let mut r = PanelRenderer::new();
+        let fx = DrawerFixture::new(&params);
+        let _ = render(&mut r, &params, &fx);
+        r.preset_menu_open = true;
+        let lay = r.preset_menu_layout();
+        let chip = lay.settings_rect();
+        assert!(inside(chip, lay.bounds));
+        assert!(!overlaps(chip, lay.search_rect()) && !overlaps(chip, lay.category_rect()));
+        let (cx, cy) = mid(chip);
+        assert_eq!(r.hit_test(cx, cy), Some(HitTarget::PresetSettings));
+        let _ = render(&mut r, &params, &fx);
+
+        r.settings_open = true;
+        r.settings_rows = vec![
+            SettingsRow {
+                label: "THEME".into(),
+                value: "IF-20".into(),
+                action: true,
+            },
+            SettingsRow {
+                label: String::new(),
+                value: "1 SKIN INSTALLED".into(),
+                action: false,
+            },
+        ];
+        let (x0, y0) = mid(crate::output_panel::settings_row_rect(&lay, 0));
+        assert_eq!(r.hit_test(x0, y0), Some(HitTarget::SettingsRow(0)));
+        let (x1, y1) = mid(crate::output_panel::settings_row_rect(&lay, 1));
+        assert_eq!(r.hit_test(x1, y1), Some(HitTarget::SettingsCard));
+        // The preset rows under the card are not reachable while it is open.
+        let (fx0, fy0) = mid(lay.save_footer_rect());
+        assert_eq!(r.hit_test(fx0, fy0), Some(HitTarget::SettingsCard));
+        let d = render(&mut r, &params, &fx);
+        assert!(!d.is_empty(), "opening the card redraws the menu");
+        let row0 = region(
+            &r,
+            to_face_rect(crate::output_panel::settings_row_rect(&lay, 0)),
+        );
+        r.preset_hover = Some(HitTarget::SettingsRow(0));
+        assert!(!render(&mut r, &params, &fx).is_empty());
+        assert_ne!(
+            row0,
+            region(
+                &r,
+                to_face_rect(crate::output_panel::settings_row_rect(&lay, 0))
+            )
+        );
+
+        // A skin's accent repaints the preset display in its ink.
+        let bar = r.preset_bar_rect();
+        let before = region(&r, bar);
+        r.accent = Some([64, 192, 255]);
+        let d = render(&mut r, &params, &fx);
+        assert!(d.iter().any(|x| rects_intersect(*x, bar)));
+        assert_ne!(before, region(&r, bar));
     }
 
     #[test]
