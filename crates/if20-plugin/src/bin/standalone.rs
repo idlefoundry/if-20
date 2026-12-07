@@ -52,6 +52,9 @@ fn parse(arguments: impl IntoIterator<Item = String>) -> Result<Command, String>
 }
 
 fn main() {
+    // The X11 window class, which the desktop entry's StartupWMClass matches (other systems
+    // ignore it), set before any window opens.
+    baseview::set_application_class("IF-20");
     let (device_access, state_dir) = match parse(std::env::args().skip(1)) {
         Ok(Command::Help) => {
             println!("{HELP}");
