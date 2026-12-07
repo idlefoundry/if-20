@@ -506,7 +506,7 @@ pub struct Ms20Params {
 
     // MIDI expression (Wave 3, the CA-72's conventions: decisions.md R-MPE, R-VELOCITY), after
     // everything so that no parameter before them moves. Each default plays as 0.1.0 did, and a
-    // state saved before them reads its default (`If20Test::filter_state`).
+    // state saved before them reads its default (`If20::filter_state`).
     /// How far a full MIDI pitch bend moves the pitch, semitones (0.1.0: 2).
     #[id = "midi_bend_range"]
     pub midi_bend_range: FloatParam,
@@ -573,7 +573,7 @@ pub struct Ms20Params {
 pub const STATE_VERSION: u32 = 2;
 
 /// The parameters 0.1.0 did not have, with the value of each that plays as 0.1.0 did: what a
-/// state saved before them reads (`If20Test::filter_state`).
+/// state saved before them reads (`If20::filter_state`).
 pub const EXPRESSION_DEFAULTS: [(&str, f32); 11] = [
     ("midi_bend_range", 2.0),
     ("velocity_curve", 0.0),

@@ -11,7 +11,7 @@ use if20_plugin::presets::{
     FACTORY_PRESETS, FACTORY_TOML, SWITCH_IDS,
 };
 use if20_plugin::user_presets::parse_factory;
-use if20_plugin::If20Test;
+use if20_plugin::If20;
 use ms20::hi::patchbay::{InJack, OutJack};
 use nih_plug::context::process::TestProcessContext;
 use nih_plug::prelude::*;
@@ -62,7 +62,7 @@ unsafe impl GlobalAlloc for Counting {
 static A: Counting = Counting;
 
 struct Init;
-impl InitContext<If20Test> for Init {
+impl InitContext<If20> for Init {
     fn plugin_api(&self) -> PluginApi {
         PluginApi::Clap
     }
@@ -154,7 +154,7 @@ fn the_factory_file_parses_whole_with_42_or_more_presets() {
 
 #[test]
 fn every_factory_preset_switches_with_nothing_allocated_and_plays_finite_audio() {
-    let mut p = If20Test::default();
+    let mut p = If20::default();
     let params = p.params();
     let ms20 = p.ms20_params().clone();
     let config = BufferConfig {
@@ -163,9 +163,9 @@ fn every_factory_preset_switches_with_nothing_allocated_and_plays_finite_audio()
         max_buffer_size: BLOCK as u32,
         process_mode: ProcessMode::Realtime,
     };
-    assert!(p.initialize(&If20Test::AUDIO_IO_LAYOUTS[0], &config, &mut Init));
+    assert!(p.initialize(&If20::AUDIO_IO_LAYOUTS[0], &config, &mut Init));
     p.reset();
-    let mut c: TestProcessContext<If20Test> =
+    let mut c: TestProcessContext<If20> =
         TestProcessContext::new(params.clone(), RATE, ProcessMode::Realtime);
     c.reported.reserve(1 << 16);
     let by_key: Vec<(usize, ParamPtr)> = params

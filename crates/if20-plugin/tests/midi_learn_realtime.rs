@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use if20_plugin::midi_learn::{control_change, learnable_index};
 use if20_plugin::params::Ms20Params;
-use if20_plugin::If20Test;
+use if20_plugin::If20;
 use nih_plug::context::process::TestProcessContext;
 use nih_plug::prelude::{Param, ProcessMode};
 use plugin_kit_learn::Cc;
@@ -55,7 +55,7 @@ static ALLOCATOR: Counting = Counting;
 fn midi_learn_process_path_allocates_and_frees_zero_bytes() {
     let params = Arc::new(Ms20Params::default());
     let mut context =
-        TestProcessContext::<If20Test>::new(params.clone(), 48_000.0, ProcessMode::Realtime);
+        TestProcessContext::<If20>::new(params.clone(), 48_000.0, ProcessMode::Realtime);
     context.reported.reserve(2);
     let pw = learnable_index("pw").unwrap();
     let controller = Cc { channel: 3, cc: 20 };

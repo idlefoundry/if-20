@@ -4,7 +4,7 @@
 
 use if20_plugin::engine::STALL_WORKER_US;
 use if20_plugin::params::SavedCable;
-use if20_plugin::If20Test;
+use if20_plugin::If20;
 use nih_plug::context::process::TestProcessContext;
 use nih_plug::prelude::*;
 use std::alloc::{GlobalAlloc, Layout, System};
@@ -62,7 +62,7 @@ unsafe impl GlobalAlloc for Counting {
 static A: Counting = Counting;
 
 struct Init;
-impl InitContext<If20Test> for Init {
+impl InitContext<If20> for Init {
     fn plugin_api(&self) -> PluginApi {
         PluginApi::Clap
     }
@@ -114,7 +114,7 @@ fn note(timing: u32, channel: u8, key: u8, on: bool, velocity: f32) -> NoteEvent
 
 /// The MPE Configuration Message for a lower zone of `members` member channels (RPN 6 on
 /// channel 1, data entry MSB), as a controller sends it.
-fn mcm(c: &mut TestProcessContext<If20Test>, members: u8) {
+fn mcm(c: &mut TestProcessContext<If20>, members: u8) {
     c.push_event(cc(0, 0, 101, 0));
     c.push_event(cc(0, 0, 100, 6));
     c.push_event(cc(0, 0, 6, members));
@@ -123,7 +123,7 @@ fn mcm(c: &mut TestProcessContext<If20Test>, members: u8) {
 /// Drives `process` under the count. With `stall_us` above zero a voice worker stalls that
 /// long in a run of every block, so that the audio thread meets pairs a late worker holds.
 pub fn drive(stall_us: u64) {
-    let mut p = If20Test::default();
+    let mut p = If20::default();
     let params = p.params();
     let config = BufferConfig {
         sample_rate: RATE,
@@ -131,9 +131,9 @@ pub fn drive(stall_us: u64) {
         max_buffer_size: BLOCK as u32,
         process_mode: ProcessMode::Realtime,
     };
-    assert!(p.initialize(&If20Test::AUDIO_IO_LAYOUTS[0], &config, &mut Init));
+    assert!(p.initialize(&If20::AUDIO_IO_LAYOUTS[0], &config, &mut Init));
     p.reset();
-    let mut c: TestProcessContext<If20Test> =
+    let mut c: TestProcessContext<If20> =
         TestProcessContext::new(params.clone(), RATE, ProcessMode::Realtime);
     c.reported.reserve(1 << 16);
     // Every smoother at its parameter's value, as a host's wrapper sets them on activation.

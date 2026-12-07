@@ -5,7 +5,7 @@
 
 #![allow(unsafe_code, clippy::unwrap_used)]
 
-use if20_plugin::If20Test;
+use if20_plugin::If20;
 use nih_plug::context::process::TestProcessContext;
 use nih_plug::prelude::*;
 use std::alloc::{GlobalAlloc, Layout, System};
@@ -52,7 +52,7 @@ unsafe impl GlobalAlloc for Counting {
 static ALLOCATOR: Counting = Counting;
 
 struct Init;
-impl InitContext<If20Test> for Init {
+impl InitContext<If20> for Init {
     fn plugin_api(&self) -> PluginApi {
         PluginApi::Clap
     }
@@ -67,8 +67,8 @@ const BLOCK: usize = 256;
 const FLOOD: usize = 1_100;
 
 /// A plug-in (MONO) holding key 60, its workers settled.
-fn holding() -> (If20Test, TestProcessContext<If20Test>) {
-    let mut p = If20Test::default();
+fn holding() -> (If20, TestProcessContext<If20>) {
+    let mut p = If20::default();
     let params = p.params();
     let c = TestProcessContext::new(params.clone(), RATE, ProcessMode::Realtime);
     let poly = params
@@ -84,7 +84,7 @@ fn holding() -> (If20Test, TestProcessContext<If20Test>) {
         max_buffer_size: BLOCK as u32,
         process_mode: ProcessMode::Realtime,
     };
-    assert!(p.initialize(&If20Test::AUDIO_IO_LAYOUTS[0], &config, &mut Init));
+    assert!(p.initialize(&If20::AUDIO_IO_LAYOUTS[0], &config, &mut Init));
     p.reset();
     let mut rig = (p, c);
     rig.1.push_event(NoteEvent::NoteOn {
@@ -102,7 +102,7 @@ fn holding() -> (If20Test, TestProcessContext<If20Test>) {
 }
 
 /// One block through `process`; bytes the audio thread allocated or freed in it.
-fn block(p: &mut If20Test, c: &mut TestProcessContext<If20Test>) -> usize {
+fn block(p: &mut If20, c: &mut TestProcessContext<If20>) -> usize {
     let (mut l, mut r) = (vec![0.0f32; BLOCK], vec![0.0f32; BLOCK]);
     let mut buffer = Buffer::default();
     // SAFETY: both slices are BLOCK long and outlive `process`.
@@ -183,7 +183,7 @@ fn a_note_off_reaching_a_full_scratch_displaces_a_pedal_move() {
 }
 
 /// 1,201 releases of a key never pressed, all at one sample, then the held key's release.
-fn duplicate_release_flood(c: &mut TestProcessContext<If20Test>, timing: u32) {
+fn duplicate_release_flood(c: &mut TestProcessContext<If20>, timing: u32) {
     for _ in 0..DUPLICATES {
         c.push_event(NoteEvent::NoteOff {
             timing,

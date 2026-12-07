@@ -23,7 +23,7 @@ use clap_sys::version::CLAP_VERSION;
 use if20_plugin::expression::{Mode, Routing};
 use if20_plugin::midi_learn::learnable_index;
 use if20_plugin::params::{SavedCable, EXPRESSION_DEFAULTS, STATE_VERSION};
-use if20_plugin::If20Test;
+use if20_plugin::If20;
 use nih_plug::prelude::*;
 use nih_plug::wrapper::state::{ParamValue, PluginState};
 use plugin_kit_learn::Incoming;
@@ -173,7 +173,7 @@ fn every_0_1_0_parameter_id_is_kept_and_the_new_ones_are_only_added() {
     let old = state(DEFAULT_0_1_0);
     assert_eq!(old.version, "0.1.0");
     assert_eq!(old.params.len(), 120, "0.1.0 saved 120 parameters");
-    let p = If20Test::default();
+    let p = If20::default();
     let ptrs: std::collections::BTreeMap<String, ParamPtr> = p
         .params()
         .param_map()
@@ -285,8 +285,8 @@ fn saved_states_load_through_clap() {
 #[test]
 fn a_0_1_0_patch_s_cables_and_midi_bindings_load() {
     let mut saved = state(PATCH_0_1_0);
-    If20Test::filter_state(&mut saved);
-    let p = If20Test::default();
+    If20::filter_state(&mut saved);
+    let p = If20::default();
     p.params().deserialize_fields(&saved.fields);
     let m = p.ms20_params();
     assert_eq!(

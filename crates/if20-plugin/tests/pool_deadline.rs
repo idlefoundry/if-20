@@ -9,7 +9,7 @@
 
 use if20_plugin::engine::STALL_WORKER_US;
 use if20_plugin::params::SavedCable;
-use if20_plugin::If20Test;
+use if20_plugin::If20;
 use nih_plug::context::process::TestProcessContext;
 use nih_plug::prelude::*;
 use std::sync::atomic::Ordering;
@@ -17,7 +17,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 struct Init;
-impl InitContext<If20Test> for Init {
+impl InitContext<If20> for Init {
     fn plugin_api(&self) -> PluginApi {
         PluginApi::Clap
     }
@@ -35,7 +35,7 @@ const NOTES: [u8; 10] = [36, 40, 43, 47, 50, 53, 57, 60, 64, 67];
 static SERIAL: Mutex<()> = Mutex::new(());
 
 /// One block through `process`; how long it took.
-fn block(p: &mut If20Test, c: &mut TestProcessContext<If20Test>) -> Duration {
+fn block(p: &mut If20, c: &mut TestProcessContext<If20>) -> Duration {
     let (mut l, mut r) = (vec![0.0f32; BLOCK], vec![0.0f32; BLOCK]);
     let mut buffer = Buffer::default();
     // SAFETY: both slices are BLOCK long and outlive `process`.
@@ -69,10 +69,10 @@ fn bound() -> Duration {
 }
 
 /// A POLY chord of ten voices sounding, its workers started.
-fn chord() -> (If20Test, TestProcessContext<If20Test>) {
-    let mut p = If20Test::default();
+fn chord() -> (If20, TestProcessContext<If20>) {
+    let mut p = If20::default();
     let params = p.params();
-    let mut c: TestProcessContext<If20Test> =
+    let mut c: TestProcessContext<If20> =
         TestProcessContext::new(params.clone(), RATE, ProcessMode::Realtime);
     for (id, ptr, _) in params.param_map() {
         // SAFETY: `ptr` is one of `params`', alive here.
@@ -93,7 +93,7 @@ fn chord() -> (If20Test, TestProcessContext<If20Test>) {
         max_buffer_size: BLOCK as u32,
         process_mode: ProcessMode::Realtime,
     };
-    assert!(p.initialize(&If20Test::AUDIO_IO_LAYOUTS[0], &config, &mut Init));
+    assert!(p.initialize(&If20::AUDIO_IO_LAYOUTS[0], &config, &mut Init));
     p.reset();
     for (k, note) in NOTES.into_iter().enumerate() {
         c.push_event(NoteEvent::NoteOn {
@@ -115,9 +115,9 @@ fn chord() -> (If20Test, TestProcessContext<If20Test>) {
 /// A worker stalls in a run; `act` runs on the first block after it took the run, then eight
 /// more blocks follow at the host's pace. The slowest of those blocks, and the pair runs late.
 fn stall(
-    p: &mut If20Test,
-    c: &mut TestProcessContext<If20Test>,
-    mut act: impl FnMut(&mut If20Test, &mut TestProcessContext<If20Test>),
+    p: &mut If20,
+    c: &mut TestProcessContext<If20>,
+    mut act: impl FnMut(&mut If20, &mut TestProcessContext<If20>),
 ) -> (Duration, u64) {
     let late_before = p.late_runs();
     // A worker takes a run and stalls in it; until one has, the stall waits (this thread may
@@ -150,7 +150,7 @@ fn stall(
 }
 
 /// Blocks until nothing waits for a pair any more (the stalled worker has let go).
-fn settle(p: &mut If20Test, c: &mut TestProcessContext<If20Test>) {
+fn settle(p: &mut If20, c: &mut TestProcessContext<If20>) {
     for _ in 0..200 {
         if p.pending_voice_events() == 0 {
             return;

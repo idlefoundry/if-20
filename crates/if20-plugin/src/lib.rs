@@ -123,7 +123,7 @@ fn warm() {
     ensure_warm_tables();
 }
 
-pub struct If20Test {
+pub struct If20 {
     params: Arc<Ms20Params>,
     ui: Arc<SharedUiState>,
     tapers: TaperTable,
@@ -144,7 +144,7 @@ pub struct If20Test {
     out_r: Vec<f32>,
 }
 
-impl Default for If20Test {
+impl Default for If20 {
     fn default() -> Self {
         let params = Arc::new(Ms20Params::default());
         let ui = Arc::new(SharedUiState::default());
@@ -172,7 +172,7 @@ impl Default for If20Test {
     }
 }
 
-impl If20Test {
+impl If20 {
     /// The parameters, for tests and the standalone.
     pub fn ms20_params(&self) -> &Arc<Ms20Params> {
         &self.params
@@ -469,7 +469,7 @@ impl If20Test {
     }
 }
 
-impl Plugin for If20Test {
+impl Plugin for If20 {
     const NAME: &'static str = "IF-20";
     const VENDOR: &'static str = "Idle Foundry";
     const URL: &'static str = "";
@@ -809,7 +809,7 @@ impl Plugin for If20Test {
     }
 }
 
-impl ClapPlugin for If20Test {
+impl ClapPlugin for If20 {
     const CLAP_ID: &'static str = "com.idlefoundry.if-20";
     const CLAP_DESCRIPTION: Option<&'static str> = Some(
         "Korg MS-20 (REV 1 / REV 2, 2026-11-23 reference hardware) polyphonic stereo synthesizer",
@@ -823,11 +823,11 @@ impl ClapPlugin for If20Test {
     ];
 }
 
-impl Vst3Plugin for If20Test {
+impl Vst3Plugin for If20 {
     const VST3_CLASS_ID: [u8; 16] = *b"IdleFoundryIF20!";
     const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
         &[Vst3SubCategory::Instrument, Vst3SubCategory::Synth];
 }
 
 pub use clap_export::clap_entry;
-nih_export_vst3!(If20Test);
+nih_export_vst3!(If20);
