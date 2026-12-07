@@ -407,8 +407,15 @@ fn main() {
         let pext = &*params_ext;
         let pcount = (pext.count.unwrap())(plugin_ptr);
         println!("parameter count: {pcount}");
-        // 0.1.0's 120 (with Quality) and Wave 3's 11 MIDI expression parameters.
-        assert_eq!(pcount, 131, "expected 131 IF-20 parameters");
+        // 0.1.0's 120 (with Quality), Wave 3's 11 MIDI expression parameters and Wave 5's 8
+        // (Ultra, six macros and the host's bypass).
+        let expected =
+            120 + if20_plugin::params::WAVE3_IDS.len() + if20_plugin::params::WAVE5_DEFAULTS.len();
+        assert_eq!(expected, 139);
+        assert_eq!(
+            pcount as usize, expected,
+            "expected {expected} IF-20 parameters"
+        );
         let mut lp_cutoff_id = None;
         let mut ftype_id = None;
         let mut sync_id = None;
