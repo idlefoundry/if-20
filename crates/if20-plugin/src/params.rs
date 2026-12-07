@@ -1345,17 +1345,32 @@ mod host_text_tests {
 mod tests;
 
 /// [`Ms20Params::normalized_from_text`] for one parameter: its own reading of the text (units
-/// and labels as it shows them), else the text's first word as a bare number, held within the
-/// parameter's range.
+/// and labels as it shows them), else the whole text as a bare number (a `%` after it allowed),
+/// held within the parameter's range. A typographic minus (U+2212) reads as `-`; text naming a
+/// number that is not finite ("inf", "NaN", "1e999") and a number with anything after it
+/// ("5 junk") are refused, never held at an end of the range.
 fn typed<P: Param>(param: &P, text: &str) -> Option<f32> {
-    let text = text.trim();
-    if text.is_empty() || text.len() > 32 || !text.is_ascii() {
+    let text = text.trim().replace('\u{2212}', "-");
+    let text = text.as_str();
+    if text.is_empty() || text.len() > 32 || !text.is_ascii() || names_non_finite(text) {
         return None;
     }
     let parsed = param.string_to_normalized_value(text).or_else(|| {
-        let first = text.split_whitespace().next()?.trim_end_matches('%');
-        first.parse::<f64>().ok().filter(|v| v.is_finite())?;
-        param.string_to_normalized_value(first)
+        let bare = text.strip_suffix('%').unwrap_or(text).trim_end();
+        bare.parse::<f64>().ok().filter(|v| v.is_finite())?;
+        param.string_to_normalized_value(bare)
     })?;
     parsed.is_finite().then(|| parsed.clamp(0.0, 1.0))
+}
+
+/// Whether any word of `text` is a number that is not finite: infinity or NaN by name, or one
+/// too large for an `f64` ("1e999").
+fn names_non_finite(text: &str) -> bool {
+    text.split(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '.' | '+' | '-')))
+        .filter(|w| !w.is_empty())
+        .any(|w| {
+            let bare = w.trim_start_matches(['+', '-']).to_ascii_lowercase();
+            matches!(bare.as_str(), "inf" | "infinity" | "nan")
+                || w.parse::<f64>().is_ok_and(|v| !v.is_finite())
+        })
 }

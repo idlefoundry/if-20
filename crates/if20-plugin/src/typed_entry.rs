@@ -83,6 +83,8 @@ impl TypedEntry {
                     self.fresh = false;
                 }
                 for c in s.chars() {
+                    // A typographic minus is the minus sign, not a character to drop.
+                    let c = if c == '\u{2212}' { '-' } else { c };
                     if (' '..='~').contains(&c) && self.text.chars().count() < MAX_CHARS {
                         self.text.push(c);
                     }
@@ -162,6 +164,51 @@ mod tests {
         e.key(&p, EntryKey::Text("1".repeat(100)));
         assert_eq!(e.text.len(), MAX_CHARS);
         assert!(TypedEntry::open(&p, "no_such_knob", "X").is_none());
+    }
+
+    #[test]
+    fn numbers_that_are_not_finite_or_have_junk_after_them_are_refused() {
+        let p = params();
+        let mut e = TypedEntry::open(&p, "lp_cut", "Cutoff").unwrap();
+        for text in [
+            "inf",
+            "Inf",
+            "-Infinity",
+            "+inf",
+            "NaN",
+            "nan",
+            "1e999",
+            "-1e999",
+            "inf %",
+            "5 junk",
+            "5junk",
+            "5 5",
+        ] {
+            e.text = text.into();
+            e.fresh = false;
+            assert!(
+                matches!(e.key(&p, EntryKey::Enter), KeyOutcome::Refused(_)),
+                "{text:?} was taken"
+            );
+        }
+        // A value with a percent sign, or the knob's own unit, still is one.
+        e.text = "40 %".into();
+        assert!(matches!(e.key(&p, EntryKey::Enter), KeyOutcome::Commit(_)));
+        e.text = "1e2".into();
+        assert_eq!(e.key(&p, EntryKey::Enter), KeyOutcome::Commit(1.0));
+    }
+
+    #[test]
+    fn a_typographic_minus_is_a_minus() {
+        let p = params();
+        let mut e = TypedEntry::open(&p, "lp_cut", "Cutoff").unwrap();
+        e.key(&p, EntryKey::Text("\u{2212}40".into()));
+        assert_eq!(e.text, "-40");
+        assert_eq!(e.key(&p, EntryKey::Enter), KeyOutcome::Commit(0.0));
+        // The same through the parameter's text, as a host or the agent sends it.
+        assert_eq!(p.normalized_from_text("lp_cut", "\u{2212}40"), Some(0.0));
+        let minus = p.normalized_from_text("eg1_delay", "\u{2212}0").unwrap();
+        assert_eq!(Some(minus), p.normalized_from_text("eg1_delay", "-0"));
     }
 
     #[test]

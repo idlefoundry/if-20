@@ -35,10 +35,80 @@ pub(super) struct Wave5 {
     pub whats_new_checked: bool,
     /// The desktop application's agents' server, while allowed.
     pub agents: Option<plugin_kit_agent::server::Server>,
-    /// The wheel being dragged (0: PITCH, 1: MOD).
-    pub wheel_drag: Option<usize>,
+    /// The PITCH and MOD wheels.
+    pub wheels: Wheels,
     /// When the wheels were last stepped (the PITCH wheel's spring).
     pub wheel_tick: Option<std::time::Instant>,
+    /// A macro's line pressed on the MACROS page: a click arms it, a drag sets its value.
+    pub macro_drag: Option<MacroDrag>,
+}
+
+/// A macro's line held on the MACROS page.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct MacroDrag {
+    pub row: usize,
+    pub m: usize,
+    /// Where the press was (face pixels across) and the macro's value then.
+    pub x0: f32,
+    pub start: f32,
+    /// Whether it has moved far enough to be a drag (its gesture begun).
+    pub moved: bool,
+}
+
+/// The pointer travel, in face pixels, that turns a press on a macro's line into a drag.
+const MACRO_DRAG_SLOP: f32 = 3.0;
+
+/// A macro's parameter id.
+fn macro_id(m: usize) -> String {
+    format!("macro{}", m + 1)
+}
+
+/// The editor's PITCH (0, -1..1) and MOD (1, 0..1) wheels, and the one being dragged. Every
+/// change goes straight to the audio thread's two atomics ([`crate::SharedUiState::ui_bend`],
+/// `ui_mod`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Wheels {
+    pub value: [f32; 2],
+    pub drag: Option<usize>,
+}
+
+impl Wheels {
+    /// Wheel `w` to `v`, and on to the audio thread.
+    pub fn set(&mut self, w: usize, v: f32, ui: &crate::SharedUiState) {
+        let v = if v.is_finite() { v } else { 0.0 };
+        let v = if w == 0 {
+            v.clamp(-1.0, 1.0)
+        } else {
+            v.clamp(0.0, 1.0)
+        };
+        self.value[w] = v;
+        let slot = if w == 0 { &ui.ui_bend } else { &ui.ui_mod };
+        slot.store(v.to_bits(), std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// The mouse let go (or the window lost the focus mid-drag): no wheel is held, so the PITCH
+    /// wheel's spring takes it back from the next frame.
+    pub fn release(&mut self) {
+        self.drag = None;
+    }
+
+    /// `dt` seconds of the released PITCH wheel's spring. True when it moved.
+    pub fn step(&mut self, dt: f32, ui: &crate::SharedUiState) -> bool {
+        if self.drag == Some(0) || self.value[0] == 0.0 {
+            return false;
+        }
+        self.set(0, spring_step(self.value[0], dt), ui);
+        true
+    }
+
+    /// The editor closing: no frame will run the spring again, so the PITCH wheel goes to its
+    /// centre at once (the MOD wheel stays where it was left, as on the hardware).
+    pub fn close(&mut self, ui: &crate::SharedUiState) {
+        self.drag = None;
+        if self.value[0] != 0.0 {
+            self.set(0, 0.0, ui);
+        }
+    }
 }
 
 /// The IF-20 as the update check knows it.
@@ -56,8 +126,9 @@ impl Wave5 {
             clip: None,
             whats_new_checked: false,
             agents: None,
-            wheel_drag: None,
+            wheels: Wheels::default(),
             wheel_tick: None,
+            macro_drag: None,
         }
     }
 }
@@ -120,6 +191,17 @@ impl Ms20Window {
             self.params.macro_targets(),
             self.wave5.armed,
         );
+        let map = &self.params.midi_map;
+        let (ccs, armed) = (map.assignments(), map.armed());
+        for m in 0..crate::macros::MACROS {
+            let learn = crate::midi_learn::learnable_index(&macro_id(m));
+            self.settings_card.macros.cc[m] = learn
+                .and_then(|l| ccs[l])
+                .map(|c| format!("CC {} CH {}", c.cc, u32::from(c.channel) + 1));
+            if learn.is_some() && learn == armed {
+                self.settings_card.macros.learning = Some(m);
+            }
+        }
         let rows = self.settings_card.panel_rows();
         let title = self.settings_card.page.title();
         if rows != self.panel.settings_rows || title != self.panel.settings_title {
@@ -145,6 +227,35 @@ impl Ms20Window {
                     self.params.macro_patch.patch.remove(m, t);
                 }
                 self.panel.preset_modified = true;
+            }
+            Some(Effect::SetMacro(m, v)) => {
+                let setter = ParamSetter::new(self.context.as_ref());
+                let id = macro_id(m);
+                self.params.begin_gesture(&setter, &id);
+                self.params.set_normalized(&setter, &id, v);
+                self.params.end_gesture(&setter, &id);
+                self.panel.preset_modified = true;
+            }
+            Some(Effect::LearnMacro(m)) => {
+                if let Some(learn) = crate::midi_learn::learnable_index(&macro_id(m)) {
+                    let map = &self.params.midi_map;
+                    if map.armed() == Some(learn) {
+                        map.cancel();
+                    } else {
+                        map.arm(learn);
+                    }
+                    self.sync_midi_state();
+                }
+            }
+            Some(Effect::ForgetMacroCc(m)) => {
+                if let Some(learn) = crate::midi_learn::learnable_index(&macro_id(m)) {
+                    let map = &self.params.midi_map;
+                    map.remove(learn);
+                    if map.armed() == Some(learn) {
+                        map.cancel();
+                    }
+                    self.sync_midi_state();
+                }
             }
         }
         self.refresh_card();
@@ -317,22 +428,79 @@ impl Ms20Window {
 
     /// The dragged wheel to the pointer's height `fy` (face pixels), and on to the audio thread.
     pub(super) fn drag_wheel_to(&mut self, fy: f32) {
-        let Some(w) = self.wave5.wheel_drag else {
+        let Some(w) = self.wave5.wheels.drag else {
             return;
         };
         let rect = crate::output_panel::wheel_rects(&self.panel.output.manifest.bar)[w];
         let v = crate::output_panel::wheel_value(w, rect, fy);
-        self.set_wheel(w, v);
+        self.wave5.wheels.set(w, v, &self.ui);
+        self.panel.wheels = self.wave5.wheels.value;
     }
 
-    fn set_wheel(&mut self, w: usize, v: f32) {
-        self.panel.wheels[w] = v;
-        let slot = if w == 0 {
-            &self.ui.ui_bend
-        } else {
-            &self.ui.ui_mod
+    /// Focus lost, or the editor closing (`closing`): any wheel held is let go, and on closing
+    /// the PITCH wheel is centred at once (no frame will run its spring); a typed value still
+    /// open is left unset.
+    pub(super) fn release_wave5_controls(&mut self, closing: bool) {
+        self.macro_release(false);
+        let was_typing = let_go(&mut self.wave5.wheels, &mut self.typing, closing, &self.ui);
+        self.panel.wheels = self.wave5.wheels.value;
+        if was_typing {
+            self.close_typing();
+        }
+    }
+
+    /// A press on settings line `row` at `x` (face pixels): held, if it is a macro's line (a
+    /// click arms it on release, a drag sets its value).
+    pub(super) fn macro_press(&mut self, row: usize, x: f32) -> bool {
+        let Some(m) = self.settings_card.macro_at(row) else {
+            return false;
         };
-        slot.store(v.to_bits(), std::sync::atomic::Ordering::Relaxed);
+        self.wave5.macro_drag = Some(MacroDrag {
+            row,
+            m,
+            x0: x,
+            start: self.params.macro_targets()[m],
+            moved: false,
+        });
+        true
+    }
+
+    /// The held macro line dragged to `x` (face pixels; finely with `fine`).
+    pub(super) fn macro_drag_to(&mut self, x: f32, fine: bool) {
+        let Some(drag) = self.wave5.macro_drag.as_mut() else {
+            return;
+        };
+        let dx = x - drag.x0;
+        let setter = ParamSetter::new(self.context.as_ref());
+        let id = macro_id(drag.m);
+        if !drag.moved {
+            if dx.abs() < MACRO_DRAG_SLOP {
+                return;
+            }
+            drag.moved = true;
+            self.params.begin_gesture(&setter, &id);
+        }
+        let v = crate::settings_card::macro_drag_value(drag.start, dx, fine);
+        let m = drag.m;
+        self.params.set_normalized(&setter, &id, v);
+        self.panel.preset_modified = true;
+        self.flash(format!("MACRO {}: {:.0} %", m + 1, v * 100.0));
+        self.refresh_card();
+    }
+
+    /// The held macro line let go: a click (`click`, and it never moved) arms the macro; a drag
+    /// ends its gesture. Whether a line was held.
+    pub(super) fn macro_release(&mut self, click: bool) -> bool {
+        let Some(drag) = self.wave5.macro_drag.take() else {
+            return false;
+        };
+        if drag.moved {
+            let setter = ParamSetter::new(self.context.as_ref());
+            self.params.end_gesture(&setter, &macro_id(drag.m));
+        } else if click {
+            self.activate_setting(drag.row, 1);
+        }
+        true
     }
 
     /// Once a frame: the released PITCH wheel springs back.
@@ -343,9 +511,8 @@ impl Ms20Window {
             .wheel_tick
             .replace(now)
             .map_or(0.0, |t| now.duration_since(t).as_secs_f32().min(0.1));
-        if self.wave5.wheel_drag != Some(0) && self.panel.wheels[0] != 0.0 {
-            let v = spring_step(self.panel.wheels[0], dt);
-            self.set_wheel(0, v);
+        if self.wave5.wheels.step(dt, &self.ui) {
+            self.panel.wheels = self.wave5.wheels.value;
         }
     }
 
@@ -543,9 +710,110 @@ impl agent::Host for EditorHost<'_> {
     }
 }
 
+/// What losing focus (or closing, `closing`) lets go of: a wheel held is released (and, closing,
+/// PITCH is centred at once), and a value being typed is cancelled, the knob as it was. Whether
+/// a value was being typed.
+pub(super) fn let_go(
+    wheels: &mut Wheels,
+    typing: &mut Option<TypedEntry>,
+    closing: bool,
+    ui: &crate::SharedUiState,
+) -> bool {
+    wheels.release();
+    if closing {
+        wheels.close(ui);
+    }
+    typing.take().is_some()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn losing_focus_cancels_a_typed_value_and_lets_go_of_the_wheel() {
+        use std::sync::atomic::Ordering;
+        let ui = crate::SharedUiState::default();
+        let params = crate::params::Ms20Params::default();
+        let before = params.normalized_by_id("lp_cut");
+        let mut typing = TypedEntry::open(&params, "lp_cut", "Cutoff");
+        if let Some(e) = typing.as_mut() {
+            e.key(&params, EntryKey::Text("0".into()));
+        }
+        let mut wheels = Wheels {
+            drag: Some(0),
+            ..Wheels::default()
+        };
+        wheels.set(0, 0.8, &ui);
+        assert!(
+            let_go(&mut wheels, &mut typing, false, &ui),
+            "it was typing"
+        );
+        assert!(typing.is_none(), "the typed value was not cancelled");
+        assert_eq!(params.normalized_by_id("lp_cut"), before, "the knob moved");
+        assert_eq!(wheels.drag, None);
+        // Not closing: the spring brings PITCH home on the frames that follow.
+        assert_eq!(f32::from_bits(ui.ui_bend.load(Ordering::Relaxed)), 0.8);
+        // Closing: centred at once; nothing was being typed now.
+        assert!(!let_go(&mut wheels, &mut typing, true, &ui));
+        assert_eq!(f32::from_bits(ui.ui_bend.load(Ordering::Relaxed)), 0.0);
+    }
+
+    #[test]
+    fn the_pitch_wheel_never_stays_bent_when_the_editor_loses_focus_or_closes() {
+        use std::sync::atomic::Ordering;
+        let ui = crate::SharedUiState::default();
+        let bend = |ui: &crate::SharedUiState| f32::from_bits(ui.ui_bend.load(Ordering::Relaxed));
+        let wheel = |ui: &crate::SharedUiState| f32::from_bits(ui.ui_mod.load(Ordering::Relaxed));
+
+        // Focus lost mid-drag: let go, and the spring brings it home on the frames that follow.
+        let mut w = Wheels {
+            drag: Some(0),
+            ..Wheels::default()
+        };
+        w.set(0, 0.9, &ui);
+        w.set(1, 0.6, &ui);
+        assert!(!w.step(1.0 / 60.0, &ui), "held: no spring");
+        assert_eq!(bend(&ui), 0.9);
+        w.release();
+        let mut frames = 0;
+        while w.step(1.0 / 60.0, &ui) {
+            frames += 1;
+            assert!(frames < 120);
+        }
+        assert_eq!(bend(&ui), 0.0);
+        assert_eq!(wheel(&ui), 0.6, "the MOD wheel stays");
+
+        // Closed mid-drag: centred at once, no frame needed.
+        let mut w = Wheels {
+            drag: Some(0),
+            ..Wheels::default()
+        };
+        w.set(0, -0.7, &ui);
+        w.close(&ui);
+        assert_eq!(w.drag, None);
+        assert_eq!(bend(&ui), 0.0);
+        assert_eq!(w.value[0], 0.0);
+
+        // Closed mid-spring: centred at once too.
+        let mut w = Wheels::default();
+        w.set(0, 0.5, &ui);
+        w.step(0.01, &ui);
+        assert!(bend(&ui) > 0.0);
+        w.close(&ui);
+        assert_eq!(bend(&ui), 0.0);
+
+        // Closing with the wheel already centred writes nothing (a MIDI bend is not undone).
+        ui.ui_bend.store(0.0f32.to_bits(), Ordering::Relaxed);
+        let mut w = Wheels::default();
+        w.close(&ui);
+        assert_eq!(bend(&ui), 0.0);
+        // Out-of-range and non-finite values are held within the wheel's range.
+        w.set(0, 7.0, &ui);
+        assert_eq!(bend(&ui), 1.0);
+        w.set(1, f32::NAN, &ui);
+        assert_eq!(wheel(&ui), 0.0);
+    }
 
     #[test]
     fn the_depth_steps_are_the_lfos_and_the_update_check_is_the_if_20_s() {

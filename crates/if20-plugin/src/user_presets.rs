@@ -250,6 +250,10 @@ pub struct SavedOutputState {
     /// applied only when present.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub quality_hi: Option<bool>,
+    /// QUALITY: ULTRA (`quality_ultra`). Captured from the plug-in; applied when present. A
+    /// preset from before it that names `quality_hi` turns ULTRA off (its LO or HI, as saved).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quality_ultra: Option<bool>,
 }
 
 impl Default for SavedOutputState {
@@ -276,6 +280,7 @@ impl From<OutputPreset> for SavedOutputState {
             auto_gain: o.auto_gain,
             level: o.level,
             quality_hi: None,
+            quality_ultra: None,
         }
     }
 }
@@ -629,6 +634,7 @@ pub fn capture_user_preset(params: &Ms20Params, name: impl Into<String>) -> User
             auto_gain: params.auto_gain.unmodulated_plain_value(),
             level: params.level.unmodulated_plain_value(),
             quality_hi: Some(params.quality_hi.value()),
+            quality_ultra: Some(params.quality_ultra.value()),
         },
         macros: SavedMacros::capture(params),
     }
@@ -648,6 +654,14 @@ pub fn apply_user_preset_with(preset: &UserPreset, params: &Ms20Params, sink: &m
     write_output(params, sink, &preset.output.to_output_preset());
     if let Some(q) = preset.output.quality_hi {
         sink.set_normalized(params, "quality_hi", if q { 1.0 } else { 0.0 });
+    }
+    // ULTRA as saved; a preset that names only LO or HI (from before ULTRA) is not ULTRA.
+    let ultra = preset
+        .output
+        .quality_ultra
+        .or(preset.output.quality_hi.map(|_| false));
+    if let Some(u) = ultra {
+        sink.set_normalized(params, "quality_ultra", if u { 1.0 } else { 0.0 });
     }
     write_cables(params, sanitized_cables(&preset.cables));
     let slots = std::array::from_fn(|k| Some(preset.lfo_slots[k].to_settings()));
@@ -1186,6 +1200,7 @@ mod tests {
                 auto_gain: flag(n("auto_gain")),
                 level: n("level") * 42.0 - 30.0,
                 quality_hi: rec.normalized.get("quality_hi").map(|&v| flag(v)),
+                quality_ultra: rec.normalized.get("quality_ultra").map(|&v| flag(v)),
             },
             ..base.clone()
         }

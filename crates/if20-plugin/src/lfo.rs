@@ -1618,6 +1618,18 @@ impl LfoBank {
         out: &mut [f32; LfoModTarget::COUNT],
     ) {
         *out = [0.0; LfoModTarget::COUNT];
+        self.add_target_offsets(routing, settings, voice, out);
+    }
+
+    /// [`target_offsets`](Self::target_offsets) added to what `out` already holds (the macros'
+    /// offsets, which the LFOs move on top of). Allocates nothing.
+    pub fn add_target_offsets(
+        &self,
+        routing: &LfoRouting,
+        settings: &[LfoSettings; LFOS],
+        voice: Option<usize>,
+        out: &mut [f32; LfoModTarget::COUNT],
+    ) {
         for (k, slots) in routing.to.iter().enumerate() {
             for a in slots.iter().flatten() {
                 out[a.target.index()] += a.depth * self.value_for(settings, k, a.target, voice);
@@ -3107,6 +3119,39 @@ mod tests {
         assert!((out[LfoModTarget::LpCut.index()] - 0.5 * bank.voice_value(19, 0)).abs() < 1e-6);
         assert!((out[LfoModTarget::Volume.index()] - bank.shared_value(0)).abs() < 1e-6);
         assert_eq!(apply_offset(0.9, 0.5), 1.0);
+    }
+
+    #[test]
+    fn lfo_offsets_add_to_what_the_macros_put_there() {
+        let s = settings1(LfoSettings {
+            wave: LfoWave::Sawtooth,
+            rate_hz: 1.0,
+            ..LfoSettings::default()
+        });
+        let mut bank = LfoBank::new(SR);
+        bank.note_on(None, &s, true);
+        run(&mut bank, &s, LfoTransport::default(), 0.25, 48);
+        let lfo = bank.shared_value(0);
+        assert!(lfo.abs() > 0.1, "the LFO is moving: {lfo}");
+        let patch = LfoPatch::new();
+        patch.assign(0, LfoModTarget::Pw, 0.5).unwrap();
+        patch.assign(0, LfoModTarget::LpCut, 0.25).unwrap();
+        // The macros' offsets already there: one on the LFO's target, one elsewhere.
+        let mut out = [0.0; LfoModTarget::COUNT];
+        out[LfoModTarget::LpCut.index()] = -0.75;
+        out[LfoModTarget::HpCut.index()] = 0.4;
+        bank.add_target_offsets(&patch.routing(), &s, None, &mut out);
+        assert_eq!(
+            out[LfoModTarget::HpCut.index()],
+            0.4,
+            "an unrelated macro target kept"
+        );
+        assert!((out[LfoModTarget::LpCut.index()] - (-0.75 + 0.25 * lfo)).abs() < 1e-6);
+        assert!((out[LfoModTarget::Pw.index()] - 0.5 * lfo).abs() < 1e-6);
+        // `target_offsets` still starts from nothing.
+        bank.target_offsets(&patch.routing(), &s, None, &mut out);
+        assert_eq!(out[LfoModTarget::HpCut.index()], 0.0);
+        assert!((out[LfoModTarget::LpCut.index()] - 0.25 * lfo).abs() < 1e-6);
     }
 
     #[test]

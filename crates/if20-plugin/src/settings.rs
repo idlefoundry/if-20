@@ -119,15 +119,63 @@ impl Settings {
 /// does not show them again). `None` when there is nothing new or the settings cannot be kept
 /// (rather than show the notes on every opening).
 pub fn claim_whats_new(path: &Path, installed: &str) -> Option<crate::whats_new::Notes> {
-    let (mut s, err) = load_from(path);
-    if err.is_some() {
-        return None;
-    }
-    let previous = (!s.last_version_shown.trim().is_empty()).then(|| s.last_version_shown.clone());
-    let notes = crate::whats_new::assemble(previous.as_deref(), installed)?;
-    s.last_version_shown = installed.to_string();
-    save_to(path, &s).ok()?;
-    Some(notes)
+    locked(path, || {
+        let (mut s, err) = load_from(path);
+        if err.is_some() {
+            return None;
+        }
+        let previous =
+            (!s.last_version_shown.trim().is_empty()).then(|| s.last_version_shown.clone());
+        let notes = crate::whats_new::assemble(previous.as_deref(), installed)?;
+        s.last_version_shown = installed.to_string();
+        save_to(path, &s).ok()?;
+        Some(notes)
+    })
+}
+
+/// The hidden file beside `settings.toml` whose lock serialises changes to it across processes
+/// (as the presets' folder has `.if20-presets.lock`).
+pub const LOCK_FILE: &str = ".if20-settings.lock";
+
+/// Runs `f` while holding the settings' lock: a mutex within this process, and an exclusive
+/// lock on [`LOCK_FILE`] beside `path` across processes (released by the system when its holder
+/// ends, even by a crash). Where the folder cannot lock, `f` runs under the mutex alone.
+fn locked<R>(path: &Path, f: impl FnOnce() -> R) -> R {
+    static CHANGES: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one_at_a_time = CHANGES.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = path
+        .parent()
+        .filter(|d| !d.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let _ = fs::create_dir_all(dir);
+    let lock = fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(dir.join(LOCK_FILE))
+        .ok();
+    let _other_processes = lock.as_ref().filter(|f| f.lock().is_ok());
+    f()
+}
+
+/// Changes one setting without losing anyone else's: under the settings' lock, reads the file
+/// as it is now (another editor or the desktop application may have changed it since this one
+/// read it), lets `change` alter only what it means to, and writes it back atomically. Returns
+/// the settings as written, for the caller's own view. A file that cannot be read is replaced by
+/// the defaults with the change (as a save always did).
+pub fn update_at(path: &Path, change: impl FnOnce(&mut Settings)) -> Result<Settings, String> {
+    locked(path, || {
+        let (mut s, _) = load_from(path);
+        change(&mut s);
+        save_to(path, &s)?;
+        Ok(s)
+    })
+}
+
+/// [`update_at`] of the computer's settings ([`settings_path`]).
+pub fn update(change: impl FnOnce(&mut Settings)) -> Result<Settings, String> {
+    let path = settings_path().ok_or("no settings folder (HOME / APPDATA unset)")?;
+    update_at(&path, change)
 }
 
 /// The settings file's path (see the module docs), or `None` when the environment names no home

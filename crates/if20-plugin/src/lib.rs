@@ -303,6 +303,13 @@ impl If20 {
         self.bypass_gain
     }
 
+    /// The BYPASS fade's gain set to where BYPASS is, with no fade: at `initialize` and `reset`,
+    /// which the wrappers also call after loading a state, so a session saved bypassed is
+    /// silent from its first sample (and one saved playing does not fade in).
+    fn sync_bypass(&mut self) {
+        self.bypass_gain = if self.params.bypass.value() { 0.0 } else { 1.0 };
+    }
+
     fn snapshot_controls(&self, step: u32, trig_sw: bool) -> ControlFrame {
         let p = &self.params;
         let sm = |fp: &FloatParam| (fp.smoothed.next_step(step) / 10.0).clamp(0.0, 1.0);
@@ -673,6 +680,7 @@ impl Plugin for If20 {
                 }
                 self.cables_gen = 0;
                 self.sync_cables();
+                self.sync_bypass();
                 true
             }
             Err(error) => {
@@ -696,6 +704,7 @@ impl Plugin for If20 {
             eng.arp.reset();
         }
         self.trig_was_down = false;
+        self.sync_bypass();
     }
 
     fn process(

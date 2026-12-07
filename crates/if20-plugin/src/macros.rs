@@ -35,9 +35,11 @@ pub fn macro_of_id(id: &str) -> Option<usize> {
     MACRO_IDS.iter().position(|m| *m == id)
 }
 
-/// Whether a macro may move `target` (a knob, never a patchbay jack).
+/// Whether a macro may move `target`: a knob the voices read continuously, never a patchbay
+/// jack, and never EG2's HOLD (a new HOLD is a new envelope generation, made off the audio
+/// thread when the knob settles, so an offset on it would move nothing).
 pub fn assignable(target: LfoModTarget) -> bool {
-    !target.is_patch_jack()
+    !target.is_patch_jack() && target != LfoModTarget::Eg2Hold
 }
 
 /// The macros' assignments, one source per macro.

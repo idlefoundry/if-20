@@ -3,9 +3,10 @@
 //! IF-20 (another track, another host, another computer) or kept in a message.
 //!
 //! A paste is checked strictly before anything changes: the marker (`if20_sound = 1`) and the
-//! preset schema's version must be there, every key must be one the schema knows, every knob,
-//! detent and switch must be one of the panel's and within its range, every MACRO within
-//! its own. Anything else (a sentence, half a sound, a sound from a newer schema) is refused
+//! preset schema's version must be there, every key at every depth must be one the schema
+//! knows (a key the preset loader would quietly skip is refused here), the knobs must be there,
+//! every knob, detent and switch must be one of the panel's and within its range, every cable
+//! must join a real output jack to a real input jack, every MACRO within its own. Anything else (a sentence, half a sound, a sound from a newer schema) is refused
 //! with a reason and the sound is left as it was. A sound that passes is applied as a preset is,
 //! on the editor's thread through the host's parameters: the audio thread only sees parameters
 //! move, as when a preset loads.
@@ -118,15 +119,30 @@ pub fn parse(text: &str) -> Result<UserPreset, Refused> {
             }
         }
     }
-    if !table.get("knobs").is_some_and(toml::Value::is_table) {
+    if !table
+        .get("knobs")
+        .and_then(toml::Value::as_table)
+        .is_some_and(|t| !t.is_empty())
+    {
         return refuse("the sound has no knobs");
     }
     let mut table = table;
     table.remove(MARKER);
-    let mut preset: UserPreset = match toml::Value::Table(table).try_into() {
+    let given = toml::Value::Table(table);
+    let mut preset: UserPreset = match given.clone().try_into() {
         Ok(p) => p,
         Err(e) => return refuse(format!("the sound is malformed: {e}")),
     };
+    // Every key given must be one the preset keeps: written back out, the preset must hold each
+    // (the loader is lenient and skips what it does not know; a paste is not).
+    let kept = match toml::Value::try_from(&preset) {
+        Ok(v) => v,
+        Err(e) => return refuse(format!("the sound is malformed: {e}")),
+    };
+    if let Some(path) = unknown_key(&given, &kept, String::new()) {
+        return refuse(format!("the sound has an unknown part: {path}"));
+    }
+    check_cables(&preset)?;
     check_macros(&preset)?;
     preset.name = clean_display_name(&preset.name);
     if preset.category.trim().is_empty() {
@@ -160,6 +176,53 @@ fn check_numbers(
         };
         if !n.is_finite() || n < lo || n > hi {
             return refuse(format!("{k} is outside {lo}..{hi}"));
+        }
+    }
+    Ok(())
+}
+
+/// The first key in `given` (at any depth) that `kept` has no place for, as a dotted path.
+fn unknown_key(given: &toml::Value, kept: &toml::Value, at: String) -> Option<String> {
+    match (given, kept) {
+        (toml::Value::Table(g), toml::Value::Table(k)) => g.iter().find_map(|(key, gv)| {
+            let path = if at.is_empty() {
+                key.clone()
+            } else {
+                format!("{at}.{key}")
+            };
+            match k.get(key) {
+                None => Some(path),
+                Some(kv) => unknown_key(gv, kv, path),
+            }
+        }),
+        (toml::Value::Array(g), toml::Value::Array(k)) => {
+            if g.len() > k.len() {
+                return Some(format!("{at}[{}]", k.len()));
+            }
+            g.iter()
+                .zip(k)
+                .enumerate()
+                .find_map(|(i, (gv, kv))| unknown_key(gv, kv, format!("{at}[{i}]")))
+        }
+        // A table where the preset keeps a plain value (or the other way round) is malformed.
+        (toml::Value::Table(_), _) | (toml::Value::Array(_), _) => Some(at),
+        _ => None,
+    }
+}
+
+/// Every cable joins one of the patchbay's output jacks to one of its input jacks (either way
+/// round, as the loader takes them), in one of the six colours.
+fn check_cables(preset: &UserPreset) -> Result<(), Refused> {
+    for c in &preset.cables {
+        let mut m = ms20::hi::patchbay::PatchMatrix::new();
+        if !m.connect_ids(&c.from, &c.to) {
+            return refuse(format!(
+                "a cable does not join an output jack to an input jack (unknown jacks: {} to {})",
+                c.from, c.to
+            ));
+        }
+        if c.color_idx > 5 {
+            return refuse("a cable has no such colour");
         }
     }
     Ok(())
@@ -253,16 +316,35 @@ mod tests {
             ("if20_sound = 1\nversion = 1\n[knobs]\n[detents]\nwave1 = 9\n".into(), "outside"),
             ("if20_sound = 1\nversion = 1\n[knobs]\n[switches]\nsync = 1\n".into(), "neither"),
             ("if20_sound = 1\nversion = 1\n[knobs]\n[switches]\nzap = true\n".into(), "unknown switch"),
-            ("if20_sound = 1\nversion = 1\n[knobs]\n[macros]\nvalues = [120.0]\n".into(), "macro"),
+            ("if20_sound = 1\nversion = 1\n[knobs]\nlp_cut = 4\n[macros]\nvalues = [120.0]\n".into(), "macro"),
             (
-                "if20_sound = 1\nversion = 1\n[knobs]\n[[macros.assign]]\nmacro = 7\ntarget = \"pw\"\ndepth = 1.0\n".into(),
+                "if20_sound = 1\nversion = 1\n[knobs]\nlp_cut = 4\n[[macros.assign]]\nmacro = 7\ntarget = \"pw\"\ndepth = 1.0\n".into(),
                 "no macro 7",
             ),
             (
-                "if20_sound = 1\nversion = 1\n[knobs]\n[[macros.assign]]\nmacro = 1\ntarget = \"jack_total\"\ndepth = 1.0\n".into(),
+                "if20_sound = 1\nversion = 1\n[knobs]\nlp_cut = 4\n[[macros.assign]]\nmacro = 1\ntarget = \"jack_total\"\ndepth = 1.0\n".into(),
                 "cannot move",
             ),
-            ("if20_sound = 1\nversion = 1\noutput = 4\n[knobs]\n".into(), "malformed"),
+            ("if20_sound = 1\nversion = 1\noutput = 4\n[knobs]\nlp_cut = 4\n".into(), "malformed"),
+            ("if20_sound = 1\nversion = 1\n[knobs]\n".into(), "no knobs"),
+            (
+                "if20_sound = 1\nversion = 1\n[knobs]\nlp_cut = 4\n[[cables]]\nfrom = \"nowhere\"\nto = \"total\"\ncolor_idx = 0\n"
+                    .into(),
+                "unknown jacks",
+            ),
+            (
+                "if20_sound = 1\nversion = 1\n[knobs]\nlp_cut = 4\n[[cables]]\nfrom = \"total\"\nto = \"lp_cv\"\ncolor_idx = 0\n"
+                    .into(),
+                "unknown jacks",
+            ),
+            (
+                "if20_sound = 1\nversion = 1\n[knobs]\nlp_cut = 4\n[output]\nvoices = 4\nturbo = true\n".into(),
+                "unknown part: output.turbo",
+            ),
+            (
+                "if20_sound = 1\nversion = 1\n[knobs]\nlp_cut = 4\n[arp.params]\nsparkle = 1\n".into(),
+                "unknown part: arp.params.sparkle",
+            ),
             ("x".repeat(MAX_BYTES + 1), "too much"),
             (good.replace("if20_sound = 1", ""), "no IF-20 sound"),
         ];
@@ -274,6 +356,60 @@ mod tests {
                 &text[..text.len().min(80)]
             );
         }
+    }
+
+    #[test]
+    fn a_refused_paste_leaves_the_sound_as_it_was() {
+        // The check is whole before anything is applied: parse refuses, so nothing reaches the
+        // parameters (the editor applies only what parse returns).
+        for text in [
+            "if20_sound = 1\nversion = 1\n[knobs]\n",
+            "if20_sound = 1\nversion = 1\n[knobs]\nlp_cut = 4\n[output]\nturbo = 1\n",
+        ] {
+            assert!(parse(text).is_err(), "{text}");
+        }
+    }
+
+    #[test]
+    fn ultra_survives_copy_and_paste_and_an_older_sound_turns_it_off() {
+        use crate::presets::RecordingSink;
+        // Copied from an instance at ULTRA ...
+        let from = Ms20Params::default();
+        let mut sink = RecordingSink::default();
+        let mut ultra = capture_user_preset(&from, "u");
+        ultra.output.quality_hi = Some(true);
+        ultra.output.quality_ultra = Some(true);
+        apply_user_preset_with(&ultra, &from, &mut sink);
+        assert_eq!(sink.normalized["quality_ultra"], 1.0);
+        let text = toml::to_string_pretty(&ultra).unwrap();
+        let text = format!("{MARKER} = {MARKER_VERSION}\n{text}");
+        let back = parse(&text).unwrap();
+        assert_eq!(back.output.quality_ultra, Some(true));
+        // ... pasted into one that is not: ULTRA arrives.
+        let to = Ms20Params::default();
+        let mut sink = RecordingSink::default();
+        apply_user_preset_with(&back, &to, &mut sink);
+        assert_eq!(sink.normalized["quality_ultra"], 1.0);
+        assert_eq!(sink.normalized["quality_hi"], 1.0);
+        // A sound copied at HI (not ULTRA) turns a destination's ULTRA off.
+        let mut hi = back.clone();
+        hi.output.quality_ultra = Some(false);
+        let mut sink = RecordingSink::default();
+        apply_user_preset_with(&hi, &to, &mut sink);
+        assert_eq!(sink.normalized["quality_ultra"], 0.0);
+        // A sound from before ULTRA names only LO or HI: not ULTRA either.
+        let mut old = back.clone();
+        old.output.quality_ultra = None;
+        old.output.quality_hi = Some(false);
+        let mut sink = RecordingSink::default();
+        apply_user_preset_with(&old, &to, &mut sink);
+        assert_eq!(sink.normalized["quality_ultra"], 0.0);
+        assert_eq!(sink.normalized["quality_hi"], 0.0);
+        // A capture always records it.
+        assert_eq!(
+            capture_user_preset(&to, "x").output.quality_ultra,
+            Some(false)
+        );
     }
 
     #[test]

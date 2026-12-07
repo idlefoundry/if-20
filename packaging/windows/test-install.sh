@@ -48,6 +48,11 @@ help="$("$app/IF-20.exe" --help)" || fail "IF-20.exe --help exited $?"
 case "$help" in "IF-20 standalone"*) ;; *) fail "IF-20.exe --help printed: $help" ;; esac
 echo "  $app/IF-20.exe --help: exit 0"
 
+echo "== the installed agents' bridge's --version"
+mcp="$("$app/if20-mcp.exe" --version)" || fail "if20-mcp.exe --version exited $?"
+case "$mcp" in "if20-mcp "[0-9]*) ;; *) fail "if20-mcp.exe --version printed: $mcp" ;; esac
+echo "  $app/if20-mcp.exe --version: $mcp"
+
 echo "== validators on the installed copies"
 IF20_CLAP_BUNDLE="$clap" IF20_VST3_BUNDLE="$vst3" "$root/scripts/validate.sh"
 

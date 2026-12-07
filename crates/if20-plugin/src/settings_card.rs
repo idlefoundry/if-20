@@ -9,7 +9,10 @@
 //! - **AUDIO & MIDI** (the desktop application only): its devices, and what is running.
 //! - **MACROS**: each macro's value and the knobs it moves. Clicking a macro arms it: the next
 //!   knob clicked on the panel is assigned to it (or unassigned, if it was), and the scroll
-//!   wheel over an assigned knob sets its depth. Right clicking a macro clears it.
+//!   wheel over an assigned knob sets its depth. Dragging a macro's line sideways, or scrolling
+//!   over it, sets the macro's value (Shift: finely). Right clicking a macro arms MIDI Learn for
+//!   it, as right clicking a knob does (Shift: forgets its controller); Alt and right click
+//!   clears what it moves.
 //! - **WHAT'S NEW**: this release's highlights (`whats_new.rs`), a page at a time.
 //!
 //! The scroll direction, the agents' permission and the theme are kept in the computer's
@@ -41,7 +44,7 @@ impl Page {
             Page::Main => "SETTINGS   CLICK: NEXT   RIGHT CLICK: PREVIOUS   ESC: CLOSE",
             #[cfg(feature = "standalone-production")]
             Page::AudioMidi => "AUDIO & MIDI   CLICK: NEXT   RIGHT CLICK: PREVIOUS   ESC: CLOSE",
-            Page::Macros => "MACROS   CLICK: ARM, THEN CLICK A KNOB   RIGHT CLICK: CLEAR",
+            Page::Macros => "MACROS  CLICK: ARM  DRAG: VALUE  RIGHT: LEARN  ALT+RIGHT: CLEAR",
             Page::WhatsNew => "WHAT'S NEW   ESC: CLOSE",
         }
     }
@@ -62,7 +65,8 @@ pub enum RowAction {
     Update,
     /// Whether agents may operate the desktop application.
     Agents,
-    /// Arms (click) or clears (right click) a macro.
+    /// Arms (click) a macro for assignment, or MIDI Learn for it (right click); its value
+    /// dragged or scrolled.
     Macro(usize),
     /// The next (or previous) page of What's New.
     NotesPage,
@@ -72,7 +76,7 @@ pub enum RowAction {
 }
 
 /// What the editor does for a line the card cannot carry out alone.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Effect {
     CopySound,
     PasteSound,
@@ -84,10 +88,16 @@ pub enum Effect {
     ArmMacro(Option<usize>),
     /// A macro's assignments cleared.
     ClearMacro(usize),
+    /// A macro set to this value (0..1), as one gesture.
+    SetMacro(usize, f32),
+    /// MIDI Learn armed for a macro (or disarmed, if it was).
+    LearnMacro(usize),
+    /// A macro's MIDI controller forgotten.
+    ForgetMacroCc(usize),
 }
 
 /// What a click on a line did: what to flash in the preset display, and what the editor does.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Outcome {
     pub flash: Option<String>,
     pub effect: Option<Effect>,
@@ -102,6 +112,25 @@ pub struct MacroView {
     pub assigns: [Vec<(LfoModTarget, f32)>; MACROS],
     /// The macro armed for assignment.
     pub armed: Option<usize>,
+    /// Each macro's MIDI controller, as the editor shows one (`CC 74 CH 1`).
+    pub cc: [Option<String>; MACROS],
+    /// The macro MIDI Learn is armed for.
+    pub learning: Option<usize>,
+}
+
+/// The pointer travel, in face pixels, that drags a macro from 0 to 100 % (ten times that with
+/// Shift).
+pub const MACRO_DRAG_PX: f32 = 300.0;
+
+/// A macro's value dragged `dx` face pixels from `start` (finely with `fine`), within 0..1.
+pub fn macro_drag_value(start: f32, dx: f32, fine: bool) -> f32 {
+    let per_px = if fine { 0.1 } else { 1.0 } / MACRO_DRAG_PX;
+    let v = start + dx * per_px;
+    if v.is_finite() {
+        v.clamp(0.0, 1.0)
+    } else {
+        start.clamp(0.0, 1.0)
+    }
 }
 
 impl MacroView {
@@ -110,6 +139,7 @@ impl MacroView {
             values,
             assigns: std::array::from_fn(|m| patch.assignments(m)),
             armed,
+            ..Self::default()
         }
     }
 }
@@ -339,20 +369,29 @@ impl SettingsCard {
                     .collect::<Vec<_>>()
                     .join(", ")
             };
-            let armed = if v.armed == Some(m) {
+            let armed = if v.learning == Some(m) {
+                "MOVE A CONTROLLER  "
+            } else if v.armed == Some(m) {
                 "CLICK A KNOB  "
             } else {
                 ""
             };
+            let cc = v.cc[m]
+                .as_deref()
+                .map_or(String::new(), |c| format!("  [{c}]"));
             rows.push(act(
                 &format!("MACRO {}", m + 1),
-                format!("{armed}{pct:.0} %  {}", moves.to_uppercase()),
+                format!("{armed}{pct:.0} %  {}{cc}", moves.to_uppercase()),
                 RowAction::Macro(m),
             ));
         }
         rows.push(info(
             "",
             "SCROLL OVER AN ASSIGNED KNOB: DEPTH (ARMED)".into(),
+        ));
+        rows.push(info(
+            "",
+            "SCROLL OR DRAG A MACRO: VALUE   SHIFT+RIGHT: FORGET CC".into(),
         ));
         rows
     }
@@ -404,8 +443,8 @@ impl SettingsCard {
         match action {
             RowAction::Theme => flash(self.step_theme(step as isize)),
             RowAction::Scroll => {
-                self.settings.input.reverse_scroll = !self.settings.input.reverse_scroll;
-                let saved = self.save();
+                let reverse = !self.settings.input.reverse_scroll;
+                let saved = self.update(|s| s.input.reverse_scroll = reverse);
                 flash(format!(
                     "SCROLL: {}{}",
                     if self.reverse_scroll() {
@@ -420,8 +459,8 @@ impl SettingsCard {
             RowAction::PasteSound => effect(Effect::PasteSound),
             RowAction::Update => effect(Effect::Update),
             RowAction::Agents => {
-                self.settings.agents.allow = !self.settings.agents.allow;
-                let saved = self.save();
+                let allow = !self.settings.agents.allow;
+                let saved = self.update(|s| s.agents.allow = allow);
                 Outcome {
                     flash: Some(format!(
                         "AGENTS: {}{}",
@@ -449,10 +488,7 @@ impl SettingsCard {
             }
             RowAction::Macro(m) => {
                 if step < 0 {
-                    return Outcome {
-                        flash: Some(format!("MACRO {} CLEARED", m + 1)),
-                        effect: Some(Effect::ClearMacro(m)),
-                    };
+                    return self.macro_learn(m);
                 }
                 let armed = if self.macros.armed == Some(m) {
                     None
@@ -492,6 +528,56 @@ impl SettingsCard {
 
     /// Escape: back to the first page from another (true), or nothing to go back to (false:
     /// the card closes).
+    /// The macro line `row` is (on the MACROS page).
+    pub fn macro_at(&self, row: usize) -> Option<usize> {
+        match self.rows().get(row)?.1? {
+            RowAction::Macro(m) => Some(m),
+            _ => None,
+        }
+    }
+
+    /// A right click on macro line `row`: MIDI Learn armed (or disarmed) for it, its controller
+    /// forgotten with `shift`, what it moves cleared with `alt`. `None`: not a macro line.
+    pub fn macro_right_click(&mut self, row: usize, shift: bool, alt: bool) -> Option<Outcome> {
+        let m = self.macro_at(row)?;
+        Some(if alt {
+            Outcome {
+                flash: Some(format!("MACRO {} CLEARED", m + 1)),
+                effect: Some(Effect::ClearMacro(m)),
+            }
+        } else if shift {
+            Outcome {
+                flash: Some(format!("MACRO {}: MIDI CONTROLLER FORGOTTEN", m + 1)),
+                effect: Some(Effect::ForgetMacroCc(m)),
+            }
+        } else {
+            self.macro_learn(m)
+        })
+    }
+
+    fn macro_learn(&self, m: usize) -> Outcome {
+        Outcome {
+            flash: Some(if self.macros.learning == Some(m) {
+                "MIDI LEARN: CANCELLED".into()
+            } else {
+                format!("MACRO {}: MOVE A MIDI CONTROLLER", m + 1)
+            }),
+            effect: Some(Effect::LearnMacro(m)),
+        }
+    }
+
+    /// The scroll wheel over macro line `row`: its value `notches` steps on (5 % each, 1 %
+    /// with `fine`). `None`: not a macro line.
+    pub fn macro_scroll(&self, row: usize, notches: f32, fine: bool) -> Option<Outcome> {
+        let m = self.macro_at(row)?;
+        let step = notches * if fine { 0.01 } else { 0.05 };
+        let v = (self.macros.values[m] + if step.is_finite() { step } else { 0.0 }).clamp(0.0, 1.0);
+        Some(Outcome {
+            flash: Some(format!("MACRO {}: {:.0} %", m + 1, v * 100.0)),
+            effect: Some(Effect::SetMacro(m, v)),
+        })
+    }
+
     pub fn back(&mut self) -> bool {
         if self.page == Page::Main {
             return false;
@@ -500,20 +586,33 @@ impl SettingsCard {
         true
     }
 
-    fn save(&self) -> bool {
-        match &self.path {
-            Some(p) => settings::save_to(p, &self.settings),
-            None => settings::save(&self.settings),
+    /// Changes only what `change` touches in the settings file as it is now (never writing this
+    /// card's older copy of the rest over another editor's newer choices), then takes the file's
+    /// settings as this card's own. False when it could not be written (the card still shows the
+    /// change).
+    fn update(&mut self, change: impl Fn(&mut Settings)) -> bool {
+        let written = match &self.path {
+            Some(p) => settings::update_at(p, &change),
+            None => settings::update(&change),
+        };
+        match written {
+            Ok(s) => {
+                self.settings = s;
+                true
+            }
+            Err(_) => {
+                change(&mut self.settings);
+                false
+            }
         }
-        .is_ok()
     }
 
     /// Steps the theme and saves it.
     fn step_theme(&mut self, step: isize) -> String {
         let next = self.discovery.step(&self.skin.id, step);
-        self.settings.look.skin = next.id.clone();
+        let id = next.id.clone();
         self.skin = next;
-        if self.save() {
+        if self.update(|s| s.look.skin = id.clone()) {
             format!("THEME: {}", self.skin.name.to_uppercase())
         } else {
             format!("THEME: {} (NOT SAVED)", self.skin.name.to_uppercase())
@@ -675,6 +774,84 @@ mod tests {
     }
 
     #[test]
+    fn a_setting_changed_in_an_older_card_keeps_everything_another_changed_since() {
+        let d = temp("merge");
+        let file = d.join("settings.toml");
+        let skins = d.join("Skins");
+        crate::skins::tests::pack(
+            &skins,
+            "night",
+            "org.example.night",
+            "Night",
+            "[look]\nbase = \"default\"\naccent = \"#40c0ff\"\n",
+        );
+        // Two editors open on the same file.
+        let (mut old, _) = SettingsCard::load_from(&file, &skins);
+        let (mut new, _) = SettingsCard::load_from(&file, &skins);
+        // The newer one allows agents (as the desktop application would) and changes the theme;
+        // What's New is claimed, and a key from a later version is in the file.
+        settings::update_at(&file, |s| {
+            s.agents.allow = true;
+            s.other.insert("future".into(), toml::Value::Integer(7));
+        })
+        .unwrap();
+        assert_eq!(new.activate(0, 1).flash.unwrap(), "THEME: NIGHT");
+        assert!(settings::claim_whats_new(&file, crate::whats_new::VERSION).is_some());
+
+        // The older card, which saw none of that, reverses the scroll wheel.
+        let scroll = row_of(&old, RowAction::Scroll);
+        assert_eq!(old.activate(scroll, 1).flash.unwrap(), "SCROLL: REVERSED");
+
+        let (now, err) = settings::load_from(&file);
+        assert!(err.is_none(), "{err:?}");
+        assert!(now.input.reverse_scroll, "the change itself");
+        assert!(now.agents.allow, "agents.allow lost");
+        assert_eq!(now.look.skin, "org.example.night", "the theme lost");
+        assert_eq!(
+            now.last_version_shown,
+            crate::whats_new::VERSION,
+            "What's New lost"
+        );
+        assert_eq!(now.other.get("future"), Some(&toml::Value::Integer(7)));
+        // And the older card now shows the file as it is.
+        assert!(old.agents_allowed());
+        assert_eq!(old.settings.look.skin, "org.example.night");
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn settings_changed_from_many_threads_at_once_are_all_kept() {
+        let d = temp("threads");
+        let file = d.join("settings.toml");
+        let f2 = file.clone();
+        let f3 = file.clone();
+        let a = std::thread::spawn(move || {
+            for i in 0..40 {
+                settings::update_at(&f2, |s| s.input.reverse_scroll = i % 2 == 0).unwrap();
+            }
+        });
+        let b = std::thread::spawn(move || {
+            for i in 0..40 {
+                settings::update_at(&f3, |s| {
+                    s.other.insert(format!("k{i}"), toml::Value::Integer(i));
+                })
+                .unwrap();
+            }
+        });
+        a.join().unwrap();
+        b.join().unwrap();
+        let (now, _) = settings::load_from(&file);
+        for i in 0..40 {
+            assert_eq!(
+                now.other.get(&format!("k{i}")),
+                Some(&toml::Value::Integer(i))
+            );
+        }
+        assert!(!now.input.reverse_scroll);
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
     fn macros_arm_disarm_and_clear_and_show_what_they_move() {
         let d = temp("macros");
         let (mut card, _) = SettingsCard::load_from(&d.join("settings.toml"), &d.join("Skins"));
@@ -694,11 +871,76 @@ mod tests {
         assert_eq!(card.activate(m2, 1).effect, Some(Effect::ArmMacro(Some(1))));
         assert!(card.panel_rows()[m2].value.starts_with("CLICK A KNOB"));
         assert_eq!(card.activate(m2, 1).effect, Some(Effect::ArmMacro(None)));
-        assert_eq!(card.activate(m2, -1).effect, Some(Effect::ClearMacro(1)));
+        assert_eq!(card.activate(m2, -1).effect, Some(Effect::LearnMacro(1)));
+        assert_eq!(
+            card.macro_right_click(m2, false, true).unwrap().effect,
+            Some(Effect::ClearMacro(1))
+        );
         // Leaving the page while armed disarms.
         card.activate(m2, 1);
         assert_eq!(card.activate(0, 1).effect, Some(Effect::ArmMacro(None)));
         assert_eq!(card.page, Page::Main);
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_macro_line_sets_its_value_and_takes_midi_learn() {
+        let d = temp("macro-value");
+        let (mut card, _) = SettingsCard::load_from(&d.join("settings.toml"), &d.join("Skins"));
+        let open = row_of(&card, RowAction::Open(Page::Macros));
+        card.activate(open, 1);
+        let patch = MacroPatch::new();
+        card.macros = MacroView::of(&patch, [0.0, 0.4, 0.0, 0.0, 0.0, 0.98], None);
+        assert!(card.panel_rows().len() <= crate::output_panel::MENU_ROWS);
+        for m in 0..MACROS {
+            let row = row_of(&card, RowAction::Macro(m));
+            assert_eq!(card.macro_at(row), Some(m));
+            // Scrolled: 5 % a notch, 1 % with Shift, held within 0..100 %.
+            let set = |o: Option<Outcome>| match o.and_then(|o| o.effect) {
+                Some(Effect::SetMacro(k, v)) => {
+                    assert_eq!(k, m);
+                    v
+                }
+                e => panic!("{e:?}"),
+            };
+            let v0 = card.macros.values[m];
+            assert!((set(card.macro_scroll(row, 1.0, false)) - (v0 + 0.05).min(1.0)).abs() < 1e-6);
+            assert!((set(card.macro_scroll(row, -1.0, true)) - (v0 - 0.01).max(0.0)).abs() < 1e-6);
+            assert_eq!(set(card.macro_scroll(row, 100.0, false)), 1.0);
+            assert_eq!(set(card.macro_scroll(row, -100.0, false)), 0.0);
+            assert_eq!(set(card.macro_scroll(row, f32::NAN, false)), v0);
+            // MIDI Learn: a right click; Shift forgets the controller; Alt clears.
+            let r = |c: &mut SettingsCard, s, a| c.macro_right_click(row, s, a).unwrap().effect;
+            assert_eq!(r(&mut card, false, false), Some(Effect::LearnMacro(m)));
+            assert_eq!(r(&mut card, true, false), Some(Effect::ForgetMacroCc(m)));
+            assert_eq!(r(&mut card, false, true), Some(Effect::ClearMacro(m)));
+        }
+        // Other lines are not macros.
+        assert_eq!(card.macro_at(0), None);
+        assert!(card.macro_scroll(0, 1.0, false).is_none());
+        assert!(card.macro_right_click(0, false, false).is_none());
+        // What the lines show while learning, and a controller once learnt.
+        card.macros.learning = Some(2);
+        card.macros.cc[3] = Some("CC 74 CH 1".into());
+        let rows = card.panel_rows();
+        let m3 = row_of(&card, RowAction::Macro(2));
+        let m4 = row_of(&card, RowAction::Macro(3));
+        assert!(
+            rows[m3].value.starts_with("MOVE A CONTROLLER"),
+            "{}",
+            rows[m3].value
+        );
+        assert!(
+            rows[m4].value.ends_with("[CC 74 CH 1]"),
+            "{}",
+            rows[m4].value
+        );
+        // Dragging: 300 face pixels from 0 to 100 %, ten times finer with Shift.
+        assert_eq!(macro_drag_value(0.0, MACRO_DRAG_PX, false), 1.0);
+        assert!((macro_drag_value(0.5, -30.0, false) - 0.4).abs() < 1e-6);
+        assert!((macro_drag_value(0.5, 30.0, true) - 0.51).abs() < 1e-6);
+        assert_eq!(macro_drag_value(0.9, 1e9, false), 1.0);
+        assert_eq!(macro_drag_value(0.2, f32::NAN, false), 0.2);
         let _ = fs::remove_dir_all(&d);
     }
 

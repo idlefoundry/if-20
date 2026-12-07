@@ -102,6 +102,16 @@ impl Rig {
         out
     }
 
+    fn note_off(&mut self, note: u8) {
+        self.c.push_event(NoteEvent::NoteOff {
+            timing: 0,
+            voice_id: None,
+            channel: 0,
+            note,
+            velocity: 0.0,
+        });
+    }
+
     fn note_on(&mut self, note: u8) {
         self.c.push_event(NoteEvent::NoteOn {
             timing: 0,
@@ -217,6 +227,34 @@ fn bypass_fades_the_output_out_and_back_in_without_a_step() {
 }
 
 #[test]
+fn a_session_saved_bypassed_is_silent_from_its_first_sample() {
+    // Loaded bypassed (the wrappers load the state, then `initialize` and `reset`).
+    for mode in [ProcessMode::Realtime, ProcessMode::Offline] {
+        let mut rig = Rig::new(mode, &[("bypass", 1.0)]);
+        assert_eq!(rig.p.bypass_gain(), 0.0, "{mode:?}");
+        rig.note_on(45);
+        let out = rig.render(8);
+        assert!(out.iter().all(|&x| x == 0.0), "{mode:?}: not silent");
+    }
+    // Bypassed while stopped, then reset (a state loaded into a running instance): silent at
+    // once too; and back again, playing at once, with no fade in.
+    let mut rig = Rig::new(ProcessMode::Offline, &[]);
+    rig.set("bypass", 1.0);
+    rig.p.reset();
+    rig.note_on(45);
+    assert!(
+        rig.render(4).iter().all(|&x| x == 0.0),
+        "not silent after reset"
+    );
+    rig.set("bypass", 0.0);
+    rig.p.reset();
+    assert_eq!(rig.p.bypass_gain(), 1.0);
+    rig.note_on(45);
+    let back = rig.render(8);
+    assert!(rms(&back[BLOCK..]) > 1e-4, "it did not play");
+}
+
+#[test]
 fn a_macro_moves_the_knobs_assigned_to_it_and_nothing_else() {
     let render = |assign: bool, value: f32| {
         let mut rig = Rig::new(ProcessMode::Offline, &[("macro1", value)]);
@@ -248,6 +286,122 @@ fn a_macro_moves_the_knobs_assigned_to_it_and_nothing_else() {
     assert!(
         closed < 0.5 * open,
         "the macro did not close the filter: {closed} vs {open}"
+    );
+}
+
+#[test]
+fn a_macro_still_moves_its_knob_when_an_lfo_is_assigned_elsewhere_or_to_the_same_knob() {
+    // `lfo`: where LFO 1 goes (at a small depth), if anywhere. Macro 1 closes the low-pass.
+    let render = |lfo: Option<LfoModTarget>, value: f32| {
+        let mut rig = Rig::new(ProcessMode::Offline, &[("macro1", value)]);
+        let params = rig.p.ms20_params();
+        params
+            .macro_patch
+            .patch
+            .assign(0, LfoModTarget::LpCut, -1.0)
+            .unwrap();
+        if let Some(target) = lfo {
+            params.lfo_patch.patch.assign(0, target, 0.05).unwrap();
+        }
+        rig.note_on(57);
+        let y = rig.render(24);
+        rms(&y[y.len() / 2..])
+    };
+    for lfo in [
+        None,
+        Some(LfoModTarget::Pw),
+        Some(LfoModTarget::Tune),
+        Some(LfoModTarget::LpCut),
+    ] {
+        let open = render(lfo, 0.0);
+        assert!(open > 1e-3, "{lfo:?}: silent");
+        let closed = render(lfo, 1.0);
+        assert!(
+            closed < 0.5 * open,
+            "with an LFO on {lfo:?} the macro did not close the filter: {closed} vs {open}"
+        );
+    }
+}
+
+#[test]
+fn every_knob_a_macro_may_move_is_heard_moving_and_eg2_hold_is_not_offered() {
+    use if20_plugin::macros::assignable;
+    // A patch in which every knob is in the sound: both VCOs (a pulse), every modulation depth
+    // open, both filters resonant, EG2's sustain below its peak, DOUBLED, POLY with two notes
+    // let go halfway (so the releases are heard).
+    let busy: &[(&str, f32)] = &[
+        ("poly", 1.0),
+        ("wave1", 2.0 / 3.0),
+        ("lvl1", 0.6),
+        ("lvl2", 0.5),
+        ("fm_mg", 0.2),
+        ("fm_eg1", 0.3),
+        ("hp_cut", 0.2),
+        ("hp_peak", 0.4),
+        ("hp_mg", 0.3),
+        ("hp_eg2", 0.4),
+        ("lp_cut", 0.5),
+        ("lp_peak", 0.4),
+        ("lp_mg", 0.3),
+        ("lp_eg2", 0.4),
+        ("mg_freq", 0.6),
+        ("eg2_sustain", 0.3),
+        ("doubled", 1.0),
+    ];
+    let render = |target: Option<(LfoModTarget, f32)>, value: f32| {
+        let mut set = busy.to_vec();
+        set.push(("macro1", value));
+        let mut rig = Rig::new(ProcessMode::Realtime, &set);
+        if let Some((t, depth)) = target {
+            rig.p
+                .ms20_params()
+                .macro_patch
+                .patch
+                .assign(0, t, depth)
+                .unwrap();
+        }
+        rig.note_on(52);
+        rig.note_on(59);
+        let mut y = rig.render(12);
+        rig.note_off(52);
+        rig.note_off(59);
+        y.extend(rig.render(12));
+        y
+    };
+    let quiet: Vec<_> = LfoModTarget::ALL
+        .into_iter()
+        .filter(|&t| assignable(t))
+        .filter(|&t| {
+            // Away from where the knob sits, so the offset is never held at an end.
+            let base = {
+                let rig = Rig::new(ProcessMode::Realtime, busy);
+                let id = t.id();
+                let p = ptr(&rig.params, id);
+                // SAFETY: `p` is one of `rig.params`', alive here.
+                unsafe { p.unmodulated_normalized_value() }
+            };
+            let depth = if base < 0.5 { 1.0 } else { -1.0 };
+            let rest = render(Some((t, depth)), 0.0);
+            let moved = render(Some((t, depth)), 1.0);
+            let diff: Vec<f32> = rest.iter().zip(&moved).map(|(a, b)| a - b).collect();
+            // Not heard moving.
+            rms(&diff) <= 0.01 * rms(&rest).max(1e-4)
+        })
+        .collect();
+    assert!(
+        quiet.is_empty(),
+        "macro targets that move nothing: {quiet:?}"
+    );
+    // EG2 HOLD (made off the audio thread) and the patchbay jacks are not offered.
+    assert!(!assignable(LfoModTarget::Eg2Hold));
+    let patch = if20_plugin::macros::MacroPatch::new();
+    assert!(patch.assign(0, LfoModTarget::Eg2Hold, 0.5).is_err());
+    assert_eq!(
+        LfoModTarget::ALL
+            .into_iter()
+            .filter(|&t| assignable(t))
+            .count(),
+        LfoModTarget::KNOB_COUNT - 1
     );
 }
 

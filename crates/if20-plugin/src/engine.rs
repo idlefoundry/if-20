@@ -1413,7 +1413,7 @@ impl PolyEngine {
             let mut shared_offs = cf.macro_offs;
             if lfo_active {
                 self.lfos
-                    .target_offsets(lfo_routing, lfo_settings, None, &mut shared_offs);
+                    .add_target_offsets(lfo_routing, lfo_settings, None, &mut shared_offs);
             }
 
             let eff_entropy = f64::from(apply_offset(
@@ -1545,8 +1545,12 @@ impl PolyEngine {
                 let panel = if lfo_active || own_cutoff {
                     let mut v_offs = cf.macro_offs;
                     if lfo_active {
-                        self.lfos
-                            .target_offsets(lfo_routing, lfo_settings, Some(idx), &mut v_offs);
+                        self.lfos.add_target_offsets(
+                            lfo_routing,
+                            lfo_settings,
+                            Some(idx),
+                            &mut v_offs,
+                        );
                     }
                     v_offs[LfoModTarget::LpCut.index()] += applied.cutoff;
                     cf.to_panel(&self.tapers, &v_offs)

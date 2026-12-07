@@ -356,6 +356,8 @@ struct Ms20Window {
 impl Drop for Ms20Window {
     fn drop(&mut self) {
         self.cancel_held_controls();
+        // No frame will run the PITCH wheel's spring again: centred now.
+        self.wave5.wheels.close(&self.ui);
         // Closing the editor never leaves MIDI Learn silently armed.
         self.params.midi_map.cancel();
     }
@@ -980,8 +982,14 @@ impl WindowHandler for Ms20Window {
 
     fn on_event(&mut self, window: &mut Window<'_>, event: Event) -> EventStatus {
         match event {
-            Event::Window(WindowEvent::Unfocused | WindowEvent::WillClose) => {
+            Event::Window(WindowEvent::Unfocused) => {
                 self.cancel_held_controls();
+                self.release_wave5_controls(false);
+                EventStatus::Ignored
+            }
+            Event::Window(WindowEvent::WillClose) => {
+                self.cancel_held_controls();
+                self.release_wave5_controls(true);
                 EventStatus::Ignored
             }
             Event::Window(WindowEvent::Resized(info)) => {
@@ -1144,9 +1152,14 @@ impl WindowHandler for Ms20Window {
             }) => {
                 self.cursor = (position.x, position.y);
                 self.shift = modifiers.contains(Modifiers::SHIFT);
-                if self.wave5.wheel_drag.is_some() {
+                if self.wave5.wheels.drag.is_some() {
                     let pt = self.to_face_px(self.cursor.0, self.cursor.1);
                     self.drag_wheel_to(pt[1]);
+                    return EventStatus::Captured;
+                }
+                if self.wave5.macro_drag.is_some() {
+                    let pt = self.to_face_px(self.cursor.0, self.cursor.1);
+                    self.macro_drag_to(pt[0], self.shift);
                     return EventStatus::Captured;
                 }
                 if let Some(grip) = &self.drag_resize {
@@ -1432,7 +1445,10 @@ impl WindowHandler for Ms20Window {
                         EventStatus::Captured
                     }
                     Some(HitTarget::SettingsRow(row)) => {
-                        self.activate_setting(row, 1);
+                        let x = self.to_face_px(self.cursor.0, self.cursor.1)[0];
+                        if !self.macro_press(row, x) {
+                            self.activate_setting(row, 1);
+                        }
                         EventStatus::Captured
                     }
                     Some(HitTarget::SettingsCard) => EventStatus::Captured,
@@ -1495,7 +1511,7 @@ impl WindowHandler for Ms20Window {
                         EventStatus::Captured
                     }
                     Some(HitTarget::Wheel(w)) => {
-                        self.wave5.wheel_drag = Some(w);
+                        self.wave5.wheels.drag = Some(w);
                         let pt = self.to_face_px(self.cursor.0, self.cursor.1);
                         self.drag_wheel_to(pt[1]);
                         EventStatus::Captured
@@ -1729,7 +1745,14 @@ impl WindowHandler for Ms20Window {
                         return EventStatus::Captured;
                     }
                     Some(HitTarget::SettingsRow(row)) => {
-                        self.activate_setting(row, -1);
+                        let (shift, alt) = (
+                            modifiers.contains(Modifiers::SHIFT),
+                            modifiers.contains(Modifiers::ALT),
+                        );
+                        match self.settings_card.macro_right_click(row, shift, alt) {
+                            Some(outcome) => self.apply_card_outcome(outcome),
+                            None => self.activate_setting(row, -1),
+                        }
                         return EventStatus::Captured;
                     }
                     Some(HitTarget::SettingsCard) => return EventStatus::Captured,
@@ -1860,7 +1883,10 @@ impl WindowHandler for Ms20Window {
                     window.set_mouse_cursor(MouseCursor::Default);
                 }
                 // The PITCH wheel springs back to its centre from here; the MOD wheel stays.
-                if self.wave5.wheel_drag.take().is_some() {
+                if self.wave5.wheels.drag.take().is_some() {
+                    return EventStatus::Captured;
+                }
+                if self.macro_release(true) {
                     return EventStatus::Captured;
                 }
                 if self.drag_lfo_depth.take().is_some() {
@@ -1917,6 +1943,21 @@ impl WindowHandler for Ms20Window {
             }
             Event::Mouse(MouseEvent::WheelScrolled { delta, modifiers }) => {
                 let pt = self.to_face_px(self.cursor.0, self.cursor.1);
+                // The scroll wheel over a macro's line on the MACROS page: its value.
+                if self.panel.settings_open {
+                    if let Some(HitTarget::SettingsRow(row)) = self.panel.hit_test(pt[0], pt[1]) {
+                        let delta = wave5::knob_delta(delta, self.settings_card.reverse_scroll());
+                        let notches = match delta {
+                            ScrollDelta::Lines { y, .. } => y,
+                            ScrollDelta::Pixels { y, .. } => y / 24.0,
+                        };
+                        let fine = modifiers.contains(Modifiers::SHIFT);
+                        if let Some(o) = self.settings_card.macro_scroll(row, notches, fine) {
+                            self.apply_card_outcome(o);
+                            return EventStatus::Captured;
+                        }
+                    }
+                }
                 if self.panel.preset_menu_open {
                     let lay = self.panel.preset_menu_layout();
                     let b = lay.bounds;
