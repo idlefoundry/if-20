@@ -395,6 +395,9 @@ pub struct Expressions {
     rpn: [u16; 16],
     /// Each member channel's pitch bend (-1..1), pressure and timbre (0..1, [`UNHEARD`]).
     bend: [f32; 16],
+    /// Each zone's master channel's pitch bend (-1..1; lower on channel 1, upper on 16):
+    /// heard by that zone's notes alone, never the other zone's or a channel outside both.
+    master_bend: [f32; 2],
     pressure: [f32; 16],
     timbre: [f32; 16],
     /// The keys held, by channel, and each note's polyphonic aftertouch.
@@ -410,6 +413,7 @@ impl Default for Expressions {
             range: [MEMBER_BEND; 2],
             rpn: [NULL; 16],
             bend: [0.0; 16],
+            master_bend: [0.0; 2],
             pressure: [0.0; 16],
             timbre: [UNHEARD; 16],
             held: [0; 16],
@@ -443,6 +447,26 @@ impl Expressions {
 
     pub fn is_member(&self, channel: u8) -> bool {
         self.zone_of(channel).is_some()
+    }
+
+    /// The zone whose master `channel` is (channel 1 the lower's, 16 the upper's), if that
+    /// zone has members.
+    pub fn master_of(&self, channel: u8) -> Option<usize> {
+        let [lower, upper] = self.zones();
+        match channel {
+            0 if lower > 0 => Some(0),
+            15 if upper > 0 => Some(1),
+            _ => None,
+        }
+    }
+
+    /// The master pitch bend (-1..1) a note on `channel` hears: its zone's master channel's, if
+    /// `channel` is in a zone (a member or the master); `None` outside every zone, where the
+    /// shared wheel's bend applies (all of ordinary MIDI).
+    pub fn zone_bend(&self, channel: u8) -> Option<f32> {
+        self.zone_of(channel)
+            .or_else(|| self.master_of(channel))
+            .map(|zone| self.master_bend[zone])
     }
 
     pub fn held(&self, channel: u8, key: u8) -> bool {
@@ -503,15 +527,19 @@ impl Expressions {
         }
     }
 
-    /// Pitch bend (nih-plug's 0..1, 0.5 at rest): a member channel's own, else the shared
-    /// wheel's.
+    /// Pitch bend (nih-plug's 0..1, 0.5 at rest): a member channel's own, a zone's master
+    /// channel's for that zone alone, else the shared wheel's.
     pub fn pitch_bend(&mut self, channel: u8, value: f32) -> Heard {
+        let v = if value.is_finite() {
+            (value * 2.0 - 1.0).clamp(-1.0, 1.0)
+        } else {
+            0.0
+        };
         if channel < 16 && self.is_member(channel) {
-            self.bend[usize::from(channel)] = if value.is_finite() {
-                (value * 2.0 - 1.0).clamp(-1.0, 1.0)
-            } else {
-                0.0
-            };
+            self.bend[usize::from(channel)] = v;
+            Heard::Own
+        } else if let Some(zone) = self.master_of(channel) {
+            self.master_bend[zone] = v;
             Heard::Own
         } else {
             Heard::Shared
@@ -551,6 +579,7 @@ impl Expressions {
                 self.mcm[zone] = n;
                 // (MPE's: a zone's MCM resets its bend range; the other zone gives way.)
                 self.range[zone] = MEMBER_BEND;
+                self.master_bend[zone] = 0.0;
                 let other = 1 - zone;
                 self.mcm[other] = self.mcm[other].min(14u8.saturating_sub(n));
             }
@@ -566,6 +595,7 @@ impl Expressions {
     /// Reset All Controllers: every member's bend, pressure and timbre at rest.
     pub fn reset_controllers(&mut self) {
         self.bend = [0.0; 16];
+        self.master_bend = [0.0; 2];
         self.pressure = [0.0; 16];
         self.timbre = [UNHEARD; 16];
         fill(&mut self.key_pressure, 0.0);
@@ -733,8 +763,11 @@ mod tests {
         assert_eq!(x.of(2, 64).timbre, 1.0);
         assert_eq!(cc(&mut x, 1, TIMBRE_CC, 64), Heard::Own);
         assert_eq!(x.of(1, 60).timbre, 0.0, "CC 74 at 64 rests");
-        // The master channel is everyone's.
-        assert_eq!(x.pitch_bend(0, 1.0), Heard::Shared);
+        // The master channel's bend is the zone's: every member's, and its own notes'.
+        assert_eq!(x.pitch_bend(0, 1.0), Heard::Own);
+        assert_eq!(x.zone_bend(1), Some(1.0));
+        assert_eq!(x.zone_bend(0), Some(1.0));
+        assert_eq!(x.pitch_bend(0, 0.5), Heard::Own);
         // RPN 0 on a member: the zone's bend range.
         cc(&mut x, 1, 101, 0);
         cc(&mut x, 1, 100, 0);
@@ -760,6 +793,46 @@ mod tests {
         assert!(x.is_member(1) && x.is_member(15));
         assert_eq!(Mode::of_code(Mode::Lower.code()), Mode::Lower);
         assert_eq!(Mode::of_code(9), Mode::Auto);
+    }
+
+    /// Each zone's master bend reaches its own zone only (Gate B P0-3); ordinary MIDI's bend
+    /// stays the shared wheel's.
+    #[test]
+    fn master_bend_is_each_zones_own() {
+        let mut x = Expressions::default();
+        assert_eq!(
+            x.pitch_bend(0, 1.0),
+            Heard::Shared,
+            "no zone: the shared wheel"
+        );
+        assert_eq!(x.zone_bend(0), None);
+        mcm(&mut x, 0, 7);
+        mcm(&mut x, 15, 7);
+        assert_eq!(x.zones(), [7, 7]);
+        assert_eq!(x.pitch_bend(15, 1.0), Heard::Own);
+        assert_eq!(
+            x.zone_bend(2),
+            Some(0.0),
+            "the upper master leaves the lower zone"
+        );
+        assert_eq!(x.zone_bend(0), Some(0.0));
+        assert_eq!(x.zone_bend(10), Some(1.0));
+        assert_eq!(x.zone_bend(15), Some(1.0));
+        assert_eq!(x.pitch_bend(0, 0.0), Heard::Own);
+        assert_eq!(x.zone_bend(2), Some(-1.0));
+        assert_eq!(
+            x.zone_bend(10),
+            Some(1.0),
+            "the lower master leaves the upper zone"
+        );
+        assert_eq!(x.pitch_bend(0, f32::NAN), Heard::Own);
+        assert_eq!(x.zone_bend(2), Some(0.0));
+        cc(&mut x, 0, 121, 0);
+        assert_eq!(x.zone_bend(10), Some(0.0));
+        // Only the lower zone: channel 16 is neither a member nor a master.
+        mcm(&mut x, 15, 0);
+        assert_eq!(x.pitch_bend(15, 1.0), Heard::Shared);
+        assert_eq!(x.zone_bend(15), None);
     }
 
     #[test]

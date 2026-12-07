@@ -36,8 +36,20 @@ use crate::params::NotePriority;
 use plugin_kit_pool::{
     Ask, Crew, Deadlines, Helper, Play, Pool, Run, Shared, Threads, AUTO, BUDGET, SERVE,
 };
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, TryLockError};
+use std::time::{Duration, Instant};
+
+/// The share of a host block's period by which the voices' runs are due in real time (the
+/// CA-72's `engine::DEADLINE`, decisions.md R11 there): past it a voice a worker has not played
+/// is silent for its run rather than holding the host's thread; offline every voice is waited
+/// for.
+pub const DEADLINE: f64 = 0.75;
+
+/// A test's stall: the next voice run one of plugin-kit-pool's workers takes first sleeps this
+/// long (µs; 0, none), as a descheduled worker would (Gate B P1-5's stalled-helper check).
+#[doc(hidden)]
+pub static STALL_WORKER_US: AtomicU64 = AtomicU64::new(0);
 
 pub const MAX_PRIMARY_VOICES: usize = 10;
 pub const MAX_TOTAL_VOICES: usize = 20;
@@ -458,6 +470,14 @@ impl Play for Pair {
     type Run = Span;
 
     fn play(&mut self, run: &Span) {
+        if STALL_WORKER_US.load(Ordering::Relaxed) != 0
+            && std::thread::current()
+                .name()
+                .is_some_and(|n| n.contains("-voices-"))
+        {
+            let us = STALL_WORKER_US.swap(0, Ordering::Relaxed);
+            std::thread::sleep(Duration::from_micros(us));
+        }
         for v in &mut self.v {
             if v.playing {
                 v.render(run);
@@ -625,8 +645,18 @@ fn lock(p: &Shared<Pair>) -> std::sync::MutexGuard<'_, Pair> {
     p.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+/// The pair if no worker holds it (one still playing a run past its deadline does), never
+/// waiting: the audio thread's way to it during a span.
+fn try_lock(p: &Shared<Pair>) -> Option<std::sync::MutexGuard<'_, Pair>> {
+    match p.try_lock() {
+        Ok(g) => Some(g),
+        Err(TryLockError::Poisoned(e)) => Some(e.into_inner()),
+        Err(TryLockError::WouldBlock) => None,
+    }
+}
+
 /// Telemetry returned by `PolyEngine::process` for lock-free UI publication.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct EngineTelemetry {
     pub mg_led: f32,
     pub eg_led: f32,
@@ -646,13 +676,20 @@ pub struct PolyEngine {
     crew: Arc<Crew<Pair>>,
     ask: Ask,
     generation: u64,
+    /// The present host block's deadline for the voices' runs (`None` offline: all waited
+    /// for).
+    deadline: Option<Instant>,
+    /// What [`Self::telemetry`] showed last (kept for a voice a late worker holds).
+    last_telemetry: EngineTelemetry,
+    /// Pair runs not heard so far: a worker past the deadline, or the pair still held by one.
+    late: u64,
     tapers: TaperTable,
     sample_rate: f64,
     // Held key stack for MONO / UNISON note priority (and each key's channel)
     held_keys: [u8; HELD_CAP],
     held_ch: [u8; HELD_CAP],
     held_len: usize,
-    current_mono_note: Option<u8>,
+    current_mono_note: Option<(u8, u8)>,
     order_counter: u64,
     // Mode tracking to cleanly release extra voices on mode change
     last_poly: bool,
@@ -735,6 +772,9 @@ impl PolyEngine {
             crew,
             ask: Ask::Not,
             generation,
+            deadline: None,
+            last_telemetry: EngineTelemetry::default(),
+            late: 0,
             tapers: TaperTable::new(cal),
             sample_rate,
             held_keys: [0; HELD_CAP],
@@ -770,13 +810,24 @@ impl PolyEngine {
     }
 
     /// Swaps prepared EG2 HOLD tables into the voices (`hold_worker`): each slot of `preps` is
-    /// left holding its voice's old table, for the worker to drop. Allocates and frees nothing.
+    /// left holding its voice's old table (or, if its swap failed, the table not in use), for the
+    /// worker to drop. Allocates and frees nothing.
     pub fn swap_eg2_hold(&mut self, preps: &mut [Option<PreparedHold>], hold: f64) {
         for (idx, slot) in preps.iter_mut().enumerate().take(MAX_TOTAL_VOICES) {
             if let Some(prep) = slot.take() {
-                *slot = self.with_voice(idx, |v| v.voice.swap_eg2_hold(prep, hold).ok());
+                *slot = Some(
+                    self.with_voice(idx, |v| match v.voice.swap_eg2_hold(prep, hold) {
+                        Ok(old) => old,
+                        Err((unused, _)) => unused,
+                    }),
+                );
             }
         }
+    }
+
+    /// The HOLD (0..1) voice `idx`'s EG2 tables were prepared for.
+    pub fn table_hold(&self, idx: usize) -> f64 {
+        self.with_voice(idx, |v| v.voice.eg2_table_hold())
     }
 
     pub fn tapers(&self) -> &TaperTable {
@@ -868,8 +919,15 @@ impl PolyEngine {
         });
     }
 
+    /// Whether voice `idx` sounds (one a late worker still holds does).
     fn slot_active(&self, idx: usize) -> bool {
-        self.with_voice(idx, |v| v.active)
+        try_lock(&self.pairs[idx % PAIRS]).is_none_or(|p| p.v[idx / PAIRS].active)
+    }
+
+    /// Pair runs not heard so far (a worker past the block's deadline, or still holding the
+    /// pair).
+    pub fn late_runs(&self) -> u64 {
+        self.late
     }
 
     fn handle_note_on(
@@ -887,16 +945,7 @@ impl PolyEngine {
 
         if !is_poly {
             // MONO or UNISON
-            if let Some(pos) = self.held_keys[..self.held_len]
-                .iter()
-                .position(|&k| k == note)
-            {
-                for j in pos + 1..self.held_len {
-                    self.held_keys[j - 1] = self.held_keys[j];
-                    self.held_ch[j - 1] = self.held_ch[j];
-                }
-                self.held_len -= 1;
-            }
+            self.forget_key(note, channel);
             if self.held_len < HELD_CAP {
                 self.held_keys[self.held_len] = note;
                 self.held_ch[self.held_len] = channel;
@@ -907,9 +956,9 @@ impl PolyEngine {
             }
             let (target, target_ch) = self.pick_priority(cf.priority).unwrap_or((note, channel));
             let was_sounding = self.current_mono_note.is_some();
-            let note_changed = self.current_mono_note != Some(target);
-            self.current_mono_note = Some(target);
-            let vel = (target == note).then_some(vel);
+            let note_changed = self.current_mono_note != Some((target, target_ch));
+            self.current_mono_note = Some((target, target_ch));
+            let vel = (target == note && target_ch == channel).then_some(vel);
 
             if !was_sounding || note_changed || cf.retrigger {
                 let count = if is_unison { n_voices } else { 1 };
@@ -966,26 +1015,36 @@ impl PolyEngine {
         }
     }
 
-    fn handle_note_off(&mut self, note: u8, cf: &ControlFrame, expr: &ExpressionFrame<'_>) {
+    /// Takes `(note, channel)` off the held-key stack (MONO and UNISON): a key is its note on
+    /// its channel, so two MPE member channels on one pitch are two keys.
+    fn forget_key(&mut self, note: u8, channel: u8) {
+        let held = self.held_len;
+        if let Some(pos) =
+            (0..held).find(|&i| self.held_keys[i] == note && self.held_ch[i] == channel)
+        {
+            self.held_keys.copy_within(pos + 1..held, pos);
+            self.held_ch.copy_within(pos + 1..held, pos);
+            self.held_len -= 1;
+        }
+    }
+
+    fn handle_note_off(
+        &mut self,
+        note: u8,
+        channel: u8,
+        cf: &ControlFrame,
+        expr: &ExpressionFrame<'_>,
+    ) {
         let is_unison = cf.unison;
         let is_poly = cf.poly && !cf.unison;
         let n_voices = cf.voices.clamp(2, MAX_PRIMARY_VOICES);
 
         if !is_poly {
-            if let Some(pos) = self.held_keys[..self.held_len]
-                .iter()
-                .position(|&k| k == note)
-            {
-                for j in pos + 1..self.held_len {
-                    self.held_keys[j - 1] = self.held_keys[j];
-                    self.held_ch[j - 1] = self.held_ch[j];
-                }
-                self.held_len -= 1;
-            }
+            self.forget_key(note, channel);
             let count = if is_unison { n_voices } else { 1 };
             if let Some((next_note, next_ch)) = self.pick_priority(cf.priority) {
-                if self.current_mono_note != Some(next_note) {
-                    self.current_mono_note = Some(next_note);
+                if self.current_mono_note != Some((next_note, next_ch)) {
+                    self.current_mono_note = Some((next_note, next_ch));
                     for k in 0..count {
                         self.trigger_slot(k, next_note, next_ch, None, false, true, expr);
                         if cf.doubled {
@@ -1015,9 +1074,11 @@ impl PolyEngine {
             return;
         }
 
-        // POLY mode: release matching held slot(s)
+        // POLY mode: release the held slot(s) of this note on this channel only (another MPE
+        // member channel on the same pitch keeps sounding).
         for k in 0..MAX_PRIMARY_VOICES {
-            if self.meta[k].held && self.meta[k].midi_note == note {
+            let m = &self.meta[k];
+            if m.held && m.midi_note == note && m.channel == channel {
                 self.release_slot(k);
                 if self.meta[MAX_PRIMARY_VOICES + k].held {
                     self.release_slot(MAX_PRIMARY_VOICES + k);
@@ -1035,7 +1096,8 @@ impl PolyEngine {
     /// 5. Calibrated `AUTO GAIN` + master `LEVEL`.
     ///
     /// The voices of a span are played on plugin-kit-pool's workers when the pool has started
-    /// them (more than one pair sounding), else on this thread; every voice is waited for.
+    /// them (more than one pair sounding), else on this thread; here every voice is waited for
+    /// (no deadline: the plug-in's own blocks have one in real time).
     ///
     /// One host block in one call: [`Self::begin_block`], [`Self::process_chunk`],
     /// [`Self::end_block`] and [`Self::telemetry`]. The plug-in calls those itself, a chunk per
@@ -1055,7 +1117,7 @@ impl PolyEngine {
         out_l: &mut [f32],
         out_r: &mut [f32],
     ) -> EngineTelemetry {
-        self.begin_block(cf.poly || cf.unison || cf.doubled);
+        self.begin_block(cf.poly || cf.unison || cf.doubled, None);
         self.process_chunk(
             cf,
             arp_params,
@@ -1075,8 +1137,11 @@ impl PolyEngine {
 
     /// A host block begins: plugin-kit-pool's workers are asked for while more than one pair
     /// can sound (K-POOL), and let go when not (the helper thread starts and stops them).
-    /// `wide`: POLY, UNISON or DOUBLE on.
-    pub fn begin_block(&mut self, wide: bool) {
+    /// `wide`: POLY, UNISON or DOUBLE on. `deadline`: when the voices' runs are due, a share
+    /// ([`DEADLINE`]) of the block's period from its start (the CA-72's); runs past it are
+    /// still shared until the period's end (the pool's grace), then played here or, a worker
+    /// still holding the pair, silent for the run. `None` (offline): every voice waited for.
+    pub fn begin_block(&mut self, wide: bool, deadline: Option<Instant>) {
         let want = if wide { PAIRS - 1 } else { 0 };
         if self
             .crew
@@ -1086,8 +1151,11 @@ impl PolyEngine {
                 h.ask(SERVE);
             }
         }
+        self.deadline = deadline;
         if let Some(pool) = self.pool.as_mut() {
-            pool.block(None);
+            let now = Instant::now();
+            let grace = deadline.map(|d| now + d.saturating_duration_since(now).div_f64(DEADLINE));
+            pool.block(grace);
         }
     }
 
@@ -1122,11 +1190,20 @@ impl PolyEngine {
             VoiceQuality::Lo
         };
         if target_quality != self.quality {
-            self.quality = target_quality;
+            // (A pair a late worker still holds is switched at a later chunk.)
+            let mut every = true;
             for p in &self.pairs {
-                for v in &mut lock(p).v {
-                    v.voice.set_quality(target_quality);
+                match try_lock(p) {
+                    Some(mut p) => {
+                        for v in &mut p.v {
+                            v.voice.set_quality(target_quality);
+                        }
+                    }
+                    None => every = false,
                 }
+            }
+            if every {
+                self.quality = target_quality;
             }
         }
 
@@ -1186,7 +1263,7 @@ impl PolyEngine {
                 if ev.on {
                     self.handle_note_on(&ev, cf, lfo_settings, expr);
                 } else {
-                    self.handle_note_off(ev.note, cf, expr);
+                    self.handle_note_off(ev.note, ev.channel, cf, expr);
                 }
             }
             ev_idx += due;
@@ -1318,7 +1395,11 @@ impl PolyEngine {
                 let pressure = expr.pressure.max(m.expr.pressure);
                 let timbre = farther(m.expr.timbre, expr.timbre);
                 let applied = routing.apply(expr.wheel, pressure, timbre, m.vel);
-                let bend_st = expr.bend_st + f64::from(m.expr.bend);
+                // (A note in an MPE zone hears its zone's master bend, not the shared wheel's.)
+                let shared_bend = expr.notes.zone_bend(m.channel).map_or(expr.bend_st, |b| {
+                    f64::from(b) * f64::from(routing.bend_range)
+                });
+                let bend_st = shared_bend + f64::from(m.expr.bend);
                 let own_cutoff = applied.cutoff != shared_applied.cutoff;
 
                 let panel = if lfo_active || own_cutoff {
@@ -1348,7 +1429,9 @@ impl PolyEngine {
                     0.0
                 };
                 let held = m.held;
-                self.with_voice(idx, |v| {
+                // (A pair a late worker still holds is left as it is: silent for the span.)
+                if let Some(mut p) = try_lock(&self.pairs[idx % PAIRS]) {
+                    let v = &mut p.v[idx / PAIRS];
                     v.playing = true;
                     v.held = held;
                     v.panel = panel;
@@ -1357,7 +1440,7 @@ impl PolyEngine {
                     v.dbl_cents = dbl_cents;
                     v.bend_st = bend_st;
                     v.wheel = f64::from(applied.wheel);
-                });
+                }
             }
 
             // The span's shared settings and side chain, then the pairs with a voice to play.
@@ -1378,13 +1461,21 @@ impl PolyEngine {
             }
             let mut pair_count = 0usize;
             for (k, p) in self.pairs.iter().enumerate() {
-                if lock(p).v.iter().any(|v| v.playing) {
-                    pair_list[pair_count] = k;
-                    pair_count += 1;
+                match try_lock(p) {
+                    Some(p) if p.v.iter().any(|v| v.playing) => {
+                        pair_list[pair_count] = k;
+                        pair_count += 1;
+                    }
+                    Some(_) => {}
+                    None => self.late += 1,
                 }
             }
             let played = match self.pool.as_mut() {
-                Some(pool) => pool.play(&pair_list[..pair_count], &self.span, Deadlines::NONE),
+                Some(pool) => pool.play(
+                    &pair_list[..pair_count],
+                    &self.span,
+                    Deadlines::at(self.deadline),
+                ),
                 None => {
                     let mut played = [false; plugin_kit_pool::MAX];
                     for (ok, &k) in played.iter_mut().zip(&pair_list[..pair_count]) {
@@ -1396,7 +1487,7 @@ impl PolyEngine {
             };
 
             // Mix active voices into stereo output with smooth 10 ms pan glide & auto-gain/level.
-            // (A pair a failed worker left unplayed is silent for the span.)
+            // (A pair a failed or late worker left unplayed is silent for the span.)
             for s in out_l[pos..sub_end].iter_mut() {
                 *s = 0.0;
             }
@@ -1414,7 +1505,12 @@ impl PolyEngine {
                 self.auto_gain_lin = ag;
             }
             for (place, &k) in pair_list[..pair_count].iter().enumerate() {
-                let mut p = lock(&self.pairs[k]);
+                if !played[place] {
+                    self.late += 1;
+                }
+                let Some(mut p) = try_lock(&self.pairs[k]) else {
+                    continue;
+                };
                 for (half, v) in p.v.iter_mut().enumerate() {
                     if !v.playing {
                         continue;
@@ -1439,30 +1535,47 @@ impl PolyEngine {
         }
     }
 
-    /// The LEDs and the 20 stereo voice dots, now.
-    pub fn telemetry(&self) -> EngineTelemetry {
-        let (mg, esp) = self.with_voice(0, |v| (v.voice.mg_output(), v.voice.esp_output()));
+    /// The LEDs and the 20 stereo voice dots, now. (A voice a late worker still holds keeps
+    /// what it showed last: never waited for.)
+    pub fn telemetry(&mut self) -> EngineTelemetry {
+        let last = self.last_telemetry;
+        let (mg_led, peak_led, esp_trig_led) = match try_lock(&self.pairs[0]) {
+            Some(p) => {
+                let v = &p.v[0].voice;
+                let (mg, esp) = (v.mg_output(), v.esp_output());
+                (
+                    ((mg.inverted as f32 + 15.0 - 1.8) / 26.7).clamp(0.0, 1.0),
+                    esp.peak_led as f32,
+                    esp.trig_led as f32,
+                )
+            }
+            None => (last.mg_led, last.peak_led, last.esp_trig_led),
+        };
         let mut max_eg = 0.0_f64;
         let mut dots = [(0.0f32, 0.0f32); MAX_TOTAL_VOICES];
         for (i, d) in dots.iter_mut().enumerate() {
-            let (active, eg, bright) =
-                self.with_voice(i, |v| (v.active, v.voice.eg2_vca_now(), v.env_bright));
-            if active {
-                max_eg = max_eg.max(eg);
-                if bright > 0.01 {
-                    *d = (self.meta[i].pan_pos, bright);
+            let Some(p) = try_lock(&self.pairs[i % PAIRS]) else {
+                *d = last.voice_dots[i];
+                continue;
+            };
+            let v = &p.v[i / PAIRS];
+            if v.active {
+                max_eg = max_eg.max(v.voice.eg2_vca_now());
+                if v.env_bright > 0.01 {
+                    *d = (self.meta[i].pan_pos, v.env_bright);
                 }
             }
         }
-        let mg_led = ((mg.inverted as f32 + 15.0 - 1.8) / 26.7).clamp(0.0, 1.0);
-        EngineTelemetry {
+        let t = EngineTelemetry {
             mg_led,
             eg_led: (max_eg / 5.0).clamp(0.0, 1.0) as f32,
-            peak_led: esp.peak_led as f32,
-            esp_trig_led: esp.trig_led as f32,
+            peak_led,
+            esp_trig_led,
             auto_gain_db: self.auto_gain_db_now,
             voice_dots: dots,
-        }
+        };
+        self.last_telemetry = t;
+        t
     }
 }
 
@@ -2228,5 +2341,73 @@ mod poly_engine_tests {
         };
         assert!(bend_of(&engine, 60).abs() < 1e-6);
         assert!((bend_of(&engine, 67) - 2.0).abs() < 0.01);
+    }
+
+    /// Two MPE member channels on one pitch are two keys: releasing one leaves the other
+    /// sounding, on its own channel, in POLY, MONO and UNISON (Gate B P0-2).
+    #[test]
+    fn releasing_one_member_channel_keeps_the_other_on_the_same_pitch() {
+        let mut notes = Expressions::default();
+        for (cc, v) in [(101u8, 0.0f32), (100, 6.0 / 127.0), (6, 15.0 / 127.0)] {
+            notes.cc(0, cc, v);
+        }
+        let (a, b) = (1u8, 2u8);
+        assert!(notes.is_member(a) && notes.is_member(b));
+        let on = |channel| ArpInputEvent {
+            offset: 0,
+            kind: ArpInputKind::NoteOn {
+                note: 60,
+                velocity: 1.0,
+                channel,
+            },
+        };
+        let off = |channel| ArpInputEvent {
+            offset: 0,
+            kind: ArpInputKind::NoteOff { note: 60, channel },
+        };
+        let held = |engine: &PolyEngine| -> Vec<u8> {
+            let mut ch: Vec<_> = engine.meta[..MAX_PRIMARY_VOICES]
+                .iter()
+                .filter(|m| m.held)
+                .map(|m| m.channel)
+                .collect();
+            ch.dedup();
+            ch
+        };
+        let modes = [
+            ("POLY", controls()),
+            (
+                "MONO",
+                ControlFrame {
+                    poly: false,
+                    ..controls()
+                },
+            ),
+            (
+                "UNISON",
+                ControlFrame {
+                    unison: true,
+                    ..controls()
+                },
+            ),
+        ];
+        for (name, cf) in modes {
+            // Either release order: the later key first, then the earlier one.
+            for (first, second) in [(b, a), (a, b)] {
+                let mut engine = engine(&cf);
+                let expr = frame(&notes);
+                render_with::<64>(&mut engine, &cf, &[on(a), on(b)], &expr);
+                let both = held(&engine);
+                assert!(both.contains(&b), "{name}: channel {b} sounds: {both:?}");
+                render_with::<64>(&mut engine, &cf, &[off(first)], &expr);
+                assert_eq!(
+                    held(&engine),
+                    [second],
+                    "{name}: releasing ({first}, 60) must keep only ({second}, 60) held"
+                );
+                render_with::<64>(&mut engine, &cf, &[off(second)], &expr);
+                assert!(held(&engine).is_empty(), "{name}: all released");
+            }
+        }
     }
 }

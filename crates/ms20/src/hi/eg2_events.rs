@@ -1977,15 +1977,30 @@ impl Envelope {
     }
 
     /// Swaps in HOLD tables prepared off the audio thread, returning the old tables so the caller
-    /// can drop them off the audio thread.
-    pub fn swap_hold(&mut self, mut prepared: PreparedHold) -> Result<PreparedHold, String> {
-        let h = self.hold_at(self.time)?;
+    /// can drop them off the audio thread. On an error the tables not in use come back too (the
+    /// prepared ones if the swap never happened, the old ones if it did): nothing is dropped
+    /// here, on the audio thread.
+    pub fn swap_hold(
+        &mut self,
+        mut prepared: PreparedHold,
+    ) -> Result<PreparedHold, (PreparedHold, String)> {
+        let h = match self.hold_at(self.time) {
+            Ok(h) => h,
+            Err(e) => return Err((prepared, e)),
+        };
         self.hold = h;
         self.hold_t = self.time;
         std::mem::swap(&mut self.d, &mut prepared.data);
         std::mem::swap(&mut self.last_hold, &mut prepared.hold);
-        self.plan_latch()?;
-        Ok(prepared)
+        match self.plan_latch() {
+            Ok(()) => Ok(prepared),
+            Err(e) => Err((prepared, e)),
+        }
+    }
+
+    /// The HOLD (0..1) the tables in use were prepared for.
+    pub fn table_hold(&self) -> f64 {
+        self.last_hold
     }
 
     /// Applies EG2 controls: ADSR updates allocate nothing; HOLD changes rebuild only `Data`.

@@ -22,6 +22,7 @@ use clap_sys::events::{
     clap_output_events, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_NOTE_ON, CLAP_EVENT_PARAM_VALUE,
 };
 use clap_sys::ext::params::{clap_param_info, clap_plugin_params, CLAP_EXT_PARAMS};
+use clap_sys::ext::render::{clap_plugin_render, CLAP_EXT_RENDER, CLAP_RENDER_OFFLINE};
 use clap_sys::factory::plugin_factory::{clap_plugin_factory, CLAP_PLUGIN_FACTORY_ID};
 use clap_sys::host::clap_host;
 use clap_sys::plugin::clap_plugin;
@@ -131,6 +132,12 @@ impl Instance {
             let desc = (*factory).get_plugin_descriptor.unwrap()(factory, 0);
             let plugin = ((*factory).create_plugin.unwrap())(factory, host, (*desc).id);
             assert!(((*plugin).init.unwrap())(plugin));
+            // Offline: every voice waited for (in real time a voice past the block's deadline
+            // is silent for its run, which would part the two renders by chance).
+            let render = ((*plugin).get_extension.unwrap())(plugin, CLAP_EXT_RENDER.as_ptr())
+                .cast::<clap_plugin_render>();
+            assert!(!render.is_null(), "the plug-in offers clap.render");
+            assert!(((*render).set.unwrap())(plugin, CLAP_RENDER_OFFLINE));
             assert!(((*plugin).activate.unwrap())(
                 plugin,
                 RATE,

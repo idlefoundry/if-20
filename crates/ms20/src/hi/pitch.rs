@@ -429,11 +429,12 @@ impl PitchPath {
         self.v
     }
 
-    /// Sets MIDI pitch bend in semitones (applied as exact Hz/V ratio `2^(st/12)`).
+    /// Sets MIDI pitch bend in semitones (applied as exact Hz/V ratio `2^(st/12)`; up to ±96, an
+    /// MPE member's widest range, the CV still held to its 0.25 to 10.5 V span).
     #[inline]
     pub fn set_pitch_bend(&mut self, semitones: f64) {
         let ratio = if semitones.is_finite() {
-            libm::exp2(semitones.clamp(-24.0, 24.0) / 12.0)
+            libm::exp2(semitones.clamp(-96.0, 96.0) / 12.0)
         } else {
             1.0
         };

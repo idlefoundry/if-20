@@ -92,6 +92,10 @@ impl Default for SharedUiState {
 /// each automation event lands).
 pub const CONTROL_CHUNK: usize = 32;
 
+/// The notes, sustain and panics one host block holds for the arpeggiator and voices (four
+/// times 0.1.0's 256: a block of fifteen MPE member channels' notes; Gate B P1-6).
+pub const ARP_EVENTS: usize = 1024;
+
 /// The most a sample of the output may reach, ±32 (+30 dBFS): no ordinary patch comes near it.
 /// Only a runaway (a circuit solve gone wrong) is held here; 0.1.0's ±1.0 clamp, which squared
 /// off every loud patch, is gone (Wave 3). A non-finite sample is silenced.
@@ -151,7 +155,9 @@ impl Default for If20Test {
             expression: ExpressionState::new(48_000.0),
             notes: Expressions::default(),
             trig_was_down: false,
-            arp_in_buf: Vec::with_capacity(256),
+            // (Room for a dense MPE block's events: past it, events are dropped, never
+            // allocated for.)
+            arp_in_buf: Vec::with_capacity(ARP_EVENTS),
             ext_buf: vec![0.0; SCRATCH_CAP],
             out_l: vec![0.0; SCRATCH_CAP],
             out_r: vec![0.0; SCRATCH_CAP],
@@ -173,6 +179,23 @@ impl If20Test {
     /// Whether EG2 HOLD's worker has tables waiting to be swapped in at the next block.
     pub fn hold_ready(&self) -> bool {
         self.hold.ready()
+    }
+
+    /// Stale EG2 HOLD sets (asked for before `initialize` or `reset`) handed back unswapped.
+    pub fn hold_stale(&self) -> u64 {
+        self.hold.stale()
+    }
+
+    /// The HOLD (0..1) every voice's EG2 tables were prepared for (`None` before `initialize`).
+    pub fn table_holds(&self) -> Option<Vec<f64>> {
+        let e = self.engine.as_ref()?;
+        Some((0..MAX_TOTAL_VOICES).map(|i| e.table_hold(i)).collect())
+    }
+
+    /// Voice pair runs not heard so far (a worker past a block's deadline, or still holding
+    /// the pair).
+    pub fn late_runs(&self) -> u64 {
+        self.engine.as_ref().map_or(0, |e| e.late_runs())
     }
 
     /// Each note's own MIDI expression, as received.
@@ -259,7 +282,15 @@ impl If20Test {
     }
 
     fn push_arp(&mut self, offset: u32, kind: ArpInputKind) {
-        if self.arp_in_buf.len() < self.arp_in_buf.capacity() {
+        // (Note-ons stop a quarter short of the end: the rest is kept for note-offs, sustain
+        // and panics, so a flood of notes never leaves one hung. Nothing allocated.)
+        let room = self.arp_in_buf.capacity() - self.arp_in_buf.len();
+        let keep = if matches!(kind, ArpInputKind::NoteOn { .. }) {
+            ARP_EVENTS / 4
+        } else {
+            0
+        };
+        if room > keep {
             self.arp_in_buf.push(ArpInputEvent { offset, kind });
         }
     }
@@ -320,7 +351,11 @@ impl If20Test {
                 value,
                 timing,
             } => {
-                midi_learn::control_change(&self.params, context, channel, cc, value, timing);
+                // (An MPE member channel's CC 74 is its note's timbre, never a learned control:
+                // fifteen channels of it would move the learned knob with every note.)
+                if !(cc == expression::TIMBRE_CC && self.notes.is_member(channel)) {
+                    midi_learn::control_change(&self.params, context, channel, cc, value, timing);
+                }
                 if self.notes.cc(channel, cc, value) == Heard::Own {
                     return;
                 }
@@ -430,6 +465,8 @@ impl Plugin for If20Test {
                 self.sample_rate = sample_rate;
                 self.expression.set_sample_rate(buffer_config.sample_rate);
                 self.pending_hold = panel.eg2.hold;
+                // (A hold asked for the old engine is not this one's.)
+                self.hold.renew();
                 // Share the engine's ArpWatch with the UI state lock-free
                 let watch_ptr = eng.arp.watch();
                 self.ui.arp_watch.publish(&watch_ptr.read());
@@ -449,6 +486,10 @@ impl Plugin for If20Test {
     }
 
     fn reset(&mut self) {
+        // A hold in flight is discarded, and the present HOLD asked for again at the next block
+        // (no HOLD is below 0).
+        self.hold.renew();
+        self.pending_hold = -1.0;
         self.expression.reset();
         self.notes.release();
         self.notes.reset_controllers();
@@ -517,7 +558,19 @@ impl Plugin for If20Test {
         };
         eng.arp.sync_records(&self.params.arp_records);
         let p = &self.params;
-        eng.begin_block(p.poly.value() || p.unison.value() || p.doubled.value());
+        // The voices' deadline: a share of the block's period from now (the CA-72's, decisions.md
+        // R11 there); none offline, where every voice is waited for. (A stalled worker held the
+        // host's thread for its whole stall while every voice was waited for: Gate B P1-5.)
+        let deadline = (context.process_mode() != ProcessMode::Offline).then(|| {
+            std::time::Instant::now()
+                + std::time::Duration::from_secs_f64(
+                    n as f64 / self.sample_rate.max(1.0) * engine::DEADLINE,
+                )
+        });
+        eng.begin_block(
+            p.poly.value() || p.unison.value() || p.doubled.value(),
+            deadline,
+        );
 
         // The block in control chunks: each chunk's MIDI at its offset, the smoothers stepped,
         // the engine's panel and expression set, and its samples rendered.

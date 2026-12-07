@@ -127,33 +127,32 @@ fn cc(channel: u8, cc: u8, value: u8) -> NoteEvent<()> {
     }
 }
 
-/// The frequency (Hz) of `x`, from its autocorrelation's first peak between 30 Hz and 2 kHz.
+/// The frequency (Hz) of `x`, from its autocorrelation (normalized by each lag's overlap)
+/// between 30 Hz and 2 kHz: the first peak within 10 % of the highest, the period rather than a
+/// multiple of it.
 fn pitch(x: &[f32]) -> f64 {
     let x: Vec<f64> = {
         let mean = x.iter().map(|&s| f64::from(s)).sum::<f64>() / x.len() as f64;
         x.iter().map(|&s| f64::from(s) - mean).collect()
     };
-    let r = |lag: usize| -> f64 { x.iter().zip(&x[lag..]).map(|(a, b)| a * b).sum() };
+    let r = |lag: usize| -> f64 {
+        x.iter().zip(&x[lag..]).map(|(a, b)| a * b).sum::<f64>() / (x.len() - lag) as f64
+    };
     let (lo, hi) = (
         (f64::from(RATE) / 2000.0) as usize,
         (f64::from(RATE) / 30.0) as usize,
     );
-    let r0 = r(0);
-    let mut best = (lo, f64::MIN);
-    for lag in lo..hi {
-        let v = r(lag);
-        if v > best.1 {
-            best = (lag, v);
-        }
-        // The first peak above most of r(0): the period, not a multiple.
-        if best.1 > 0.8 * r0 && v < best.1 {
-            break;
-        }
+    let rs: Vec<f64> = (lo..=hi).map(r).collect();
+    let most = rs.iter().copied().fold(f64::MIN, f64::max);
+    let mut at = rs.iter().position(|&v| v >= 0.9 * most).unwrap();
+    while at + 1 < rs.len() && rs[at + 1] > rs[at] {
+        at += 1;
     }
+    let lag = lo + at;
     // Parabolic interpolation around the peak.
-    let (l, c, rr) = (r(best.0 - 1), r(best.0), r(best.0 + 1));
+    let (l, c, rr) = (r(lag - 1), r(lag), r(lag + 1));
     let d = 0.5 * (l - rr) / (l - 2.0 * c + rr);
-    f64::from(RATE) / (best.0 as f64 + d)
+    f64::from(RATE) / (lag as f64 + d)
 }
 
 fn cents(a: f64, b: f64) -> f64 {
@@ -207,6 +206,67 @@ fn an_mpe_member_channel_bends_its_own_note_only() {
         moved.abs() < 5.0,
         "another member's bend moved {moved:.1} cents"
     );
+}
+
+/// A member channel's full bend reaches its whole 48 semitones (Gate B P0-3: it was clipped
+/// at 24). The MS-20's Hz/V keyboard CV spans 0.25 to 10.5 V (about 31 Hz to 1.3 kHz at this
+/// patch's scale), so four octaves fit only from a note low enough, going up, or high enough,
+/// going down: from note 24 up it lands on note 72's pitch (4800 cents above note 24), and from
+/// note 84 down it falls 4800 cents. (From note 36 up the CV reaches 10.5 V about 40 semitones
+/// in, as the hardware's would.)
+#[test]
+fn a_full_member_bend_reaches_48_semitones() {
+    let mcm = || vec![cc(0, 101, 0), cc(0, 100, 6), cc(0, 6, 15)];
+    let bent = |note: u8, value: f32| {
+        let mut events = mcm();
+        events.extend([bend(2, value), on(2, note, 1.0)]);
+        pitch_after(&[], events)
+    };
+    let up = cents(bent(24, 1.0), pitch_after(&[], vec![on(0, 72, 1.0)]));
+    assert!(
+        up.abs() < 15.0,
+        "note 24 bent a full 48 semitones up is {up:.1} cents from note 72"
+    );
+    let down = cents(bent(84, 0.0), pitch_after(&[], vec![on(0, 84, 1.0)]));
+    assert!(
+        (down + 4800.0).abs() < 15.0,
+        "note 84 bent a full 48 semitones down moved {down:.1} cents, not -4800"
+    );
+}
+
+/// With both zones, each master channel's bend moves its own zone's notes and leaves the
+/// other zone's where they are (Gate B P0-3).
+#[test]
+fn each_zones_master_bend_stays_in_its_zone() {
+    // A lower zone of 7 members (channels 2 to 8) and an upper zone of 7 (9 to 15).
+    let zones = || {
+        vec![
+            cc(0, 101, 0),
+            cc(0, 100, 6),
+            cc(0, 6, 7),
+            cc(15, 101, 0),
+            cc(15, 100, 6),
+            cc(15, 6, 7),
+        ]
+    };
+    let rest = pitch_after(&[], vec![on(0, 48, 1.0)]);
+    // (lower member channel 2, upper member channel 10; masters 0 and 15.)
+    for (note_ch, master, owner) in [
+        (1u8, 15u8, false),
+        (9, 0, false),
+        (1, 0, true),
+        (9, 15, true),
+    ] {
+        let mut events = zones();
+        events.extend([on(note_ch, 48, 1.0), bend(master, 1.0)]);
+        let moved = cents(pitch_after(&[], events), rest);
+        let want = if owner { 200.0 } else { 0.0 };
+        assert!(
+            (moved - want).abs() < if owner { 15.0 } else { 5.0 },
+            "master channel {master}'s bend moved a note on channel {note_ch} by {moved:.1} \
+             cents, not {want}"
+        );
+    }
 }
 
 fn rms(x: &[f32]) -> f64 {

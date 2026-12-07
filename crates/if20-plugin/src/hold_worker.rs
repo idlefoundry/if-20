@@ -17,6 +17,12 @@
 //!   worker holds the lock or has not yet emptied the last one, the audio thread keeps it and
 //!   tries again at its next block.
 //!
+//! Every request and every prepared set carries the **generation** it was asked in, a number
+//! [`HoldWorker::renew`] moves on when `initialize` or `reset` makes the engine anew: a set
+//! asked for before then (for a HOLD the engine no longer has) is stale. It is never swapped
+//! in; it goes back to the worker through **spent**, like old tables, so nothing is dropped on
+//! the audio thread.
+//!
 //! The worker is woken with `Thread::unpark` (a futex or ulock wake, no allocation). On macOS the
 //! standard library makes a mutex's lock on its first use: every mailbox is locked once when it
 //! is made, off the audio thread.
@@ -30,12 +36,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle, Thread};
 
-/// A set of prepared tables, one per voice, and the HOLD they were prepared for.
-pub type Prepared = (Vec<Option<PreparedHold>>, f64);
+/// A set of prepared tables, one per voice, the HOLD they were prepared for and the generation
+/// they were asked in.
+pub type Prepared = (Vec<Option<PreparedHold>>, f64, u64);
 
 #[derive(Default)]
 struct Mailboxes {
-    request: Mutex<Option<Panel>>,
+    request: Mutex<Option<(Panel, u64)>>,
     ready: Mutex<Option<Prepared>>,
     spent: Mutex<Option<Vec<Option<PreparedHold>>>>,
     /// Engines replaced by `initialize` (not the audio thread), dropped by the worker.
@@ -63,6 +70,10 @@ pub struct HoldWorker {
     unspent: Option<Vec<Option<PreparedHold>>>,
     /// Prepared sets swapped into an engine so far.
     swaps: u64,
+    /// The engine's generation (moved on by [`HoldWorker::renew`]).
+    generation: u64,
+    /// Stale prepared sets handed back unswapped so far.
+    stale: u64,
 }
 
 impl std::fmt::Debug for HoldWorker {
@@ -95,8 +106,8 @@ impl HoldWorker {
                         .map(|mut e| std::mem::take(&mut *e))
                         .unwrap_or_default();
                     drop(engines);
-                    let panel = b.request.lock().ok().and_then(|mut r| r.take());
-                    if let Some(panel) = panel {
+                    let request = b.request.lock().ok().and_then(|mut r| r.take());
+                    if let Some((panel, generation)) = request {
                         // The tables depend only on the panel and the calibration, the same for
                         // every voice: made once (the costly part, a solve of the envelope's
                         // circuit) and copied for the rest.
@@ -104,11 +115,10 @@ impl HoldWorker {
                             let mut preps = Vec::with_capacity(MAX_TOTAL_VOICES);
                             preps.resize(MAX_TOTAL_VOICES - 1, Some(prep.clone()));
                             preps.push(Some(prep));
-                            let old = b
-                                .ready
-                                .lock()
-                                .ok()
-                                .and_then(|mut r| r.replace((preps, panel.eg2.hold)));
+                            let old =
+                                b.ready.lock().ok().and_then(|mut r| {
+                                    r.replace((preps, panel.eg2.hold, generation))
+                                });
                             // A set the audio thread had not taken yet is superseded.
                             drop(old);
                         }
@@ -126,6 +136,8 @@ impl HoldWorker {
             unsent: None,
             unspent: None,
             swaps: 0,
+            generation: 0,
+            stale: 0,
         }
     }
 
@@ -141,12 +153,20 @@ impl HoldWorker {
         self.flush();
     }
 
+    /// A new engine (`initialize`) or one reset: every request and prepared set asked before
+    /// now is stale, handed back to the worker unswapped (audio thread or not: allocates
+    /// nothing, never waits).
+    pub fn renew(&mut self) {
+        self.generation = self.generation.wrapping_add(1);
+        self.unsent = None;
+    }
+
     /// Posts what the worker's locks kept back at an earlier block (audio thread).
     pub fn flush(&mut self) {
         let mut woke = false;
         if let Some(panel) = self.unsent {
             if let Ok(mut r) = self.boxes.request.try_lock() {
-                *r = Some(panel);
+                *r = Some((panel, self.generation));
                 self.unsent = None;
                 woke = true;
             }
@@ -181,9 +201,14 @@ impl HoldWorker {
             Ok(mut r) => r.take(),
             Err(_) => None,
         };
-        if let Some((mut preps, hold)) = ready {
-            engine.swap_eg2_hold(&mut preps, hold);
-            self.swaps += 1;
+        if let Some((mut preps, hold, generation)) = ready {
+            if generation == self.generation {
+                engine.swap_eg2_hold(&mut preps, hold);
+                self.swaps += 1;
+            } else {
+                // Asked for an engine since made anew: back to the worker, never swapped in.
+                self.stale += 1;
+            }
             self.unspent = Some(preps);
             self.flush();
         }
@@ -198,6 +223,11 @@ impl HoldWorker {
     /// Prepared sets swapped into an engine so far.
     pub fn swaps(&self) -> u64 {
         self.swaps
+    }
+
+    /// Stale prepared sets handed back unswapped so far.
+    pub fn stale(&self) -> u64 {
+        self.stale
     }
 
     /// Hands an engine `initialize` replaced to the worker to drop (not the audio thread).
