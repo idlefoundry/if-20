@@ -6,11 +6,13 @@
 pub mod arp;
 pub mod character;
 mod clap_export;
+pub mod clipboard;
 pub mod editor;
 pub mod engine;
 pub mod expression;
 pub mod hold_worker;
 pub mod lfo;
+pub mod macros;
 pub mod midi_learn;
 pub mod output_panel;
 pub mod panel;
@@ -19,6 +21,7 @@ pub mod presets;
 pub mod settings;
 pub mod settings_card;
 pub mod skins;
+pub mod sound;
 /// The desktop application's audio and MIDI settings as plain data, for the editor's device
 /// selector (the `standalone-production` feature only).
 #[cfg(feature = "standalone-production")]
@@ -35,7 +38,7 @@ use ms20::calibration::Calibration;
 use ms20::hi::voice::warm_shared_tables;
 use nih_plug::prelude::*;
 use nih_plug::wrapper::state::ParamValue;
-use params::{Ms20Params, NotePriority, STATE_VERSION};
+use params::{Ms20Params, NotePriority, ParamDefault, STATE_VERSION, WAVE5_DEFAULTS};
 use plugin_kit_stereo::place::Placement;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, OnceLock};
@@ -108,6 +111,19 @@ pub const ARP_EVENTS: usize = 1024;
 /// off every loud patch, is gone (Wave 3). A non-finite sample is silenced.
 pub const RUNAWAY_CEILING: f32 = 32.0;
 
+/// How long the host's BYPASS takes to fade the output out or back in, s (the CA-72's
+/// `POWER_FADE`): a straight line, never a step.
+pub const BYPASS_FADE: f64 = 0.010;
+
+/// The QUALITY a block renders at: what QUALITY and ULTRA ask, and ULTRA whenever the host
+/// renders offline (a bounce or a freeze, where no deadline is kept: the CA-72 keeps ULTRA for
+/// offline renders, decisions.md R48 there). Returns `(hi, ultra)`.
+#[inline]
+pub fn render_quality(quality_hi: bool, ultra: bool, offline: bool) -> (bool, bool) {
+    let ultra = ultra || offline;
+    (quality_hi || ultra, ultra)
+}
+
 /// A sample of the output: as it is, unless non-finite (0) or a runaway (held at the ceiling).
 #[inline]
 pub fn safe_sample(x: f32) -> f32 {
@@ -142,6 +158,10 @@ pub struct If20 {
     ext_buf: Vec<f32>,
     out_l: Vec<f32>,
     out_r: Vec<f32>,
+    /// The host's BYPASS fade: the output's gain, 1 playing, 0 bypassed ([`BYPASS_FADE`]).
+    bypass_gain: f32,
+    /// Whether the last block was rendered offline (ULTRA forced).
+    offline: bool,
 }
 
 impl Default for If20 {
@@ -168,6 +188,8 @@ impl Default for If20 {
             ext_buf: vec![0.0; SCRATCH_CAP],
             out_l: vec![0.0; SCRATCH_CAP],
             out_r: vec![0.0; SCRATCH_CAP],
+            bypass_gain: 1.0,
+            offline: false,
         }
     }
 }
@@ -223,9 +245,37 @@ impl If20 {
         &self.notes
     }
 
+    /// Whether the last block played offline, so at ULTRA ([`render_quality`]).
+    pub fn rendered_offline(&self) -> bool {
+        self.offline
+    }
+
+    /// Whether every voice has taken ULTRA (`None` before `initialize`).
+    pub fn engine_ultra(&self) -> Option<bool> {
+        self.engine.as_deref().map(PolyEngine::ultra)
+    }
+
+    /// Whether every voice renders HI or ULTRA rather than LO (`None` before `initialize`).
+    pub fn engine_quality_hi(&self) -> Option<bool> {
+        self.engine.as_deref().map(PolyEngine::quality_hi)
+    }
+
+    /// The host BYPASS fade's gain now (1 playing, 0 bypassed).
+    pub fn bypass_gain(&self) -> f32 {
+        self.bypass_gain
+    }
+
     fn snapshot_controls(&self, step: u32, trig_sw: bool) -> ControlFrame {
         let p = &self.params;
         let sm = |fp: &FloatParam| (fp.smoothed.next_step(step) / 10.0).clamp(0.0, 1.0);
+        let (quality_hi, ultra) =
+            render_quality(p.quality_hi.value(), p.quality_ultra.value(), self.offline);
+        let mut macro_offs = [0.0f32; lfo::LfoModTarget::COUNT];
+        macros::add_offsets(
+            &p.macro_patch.patch.routing(),
+            &p.macro_values(step),
+            &mut macro_offs,
+        );
         ControlFrame {
             wave1: p.wave1.value(),
             pw: sm(&p.pw),
@@ -266,7 +316,9 @@ impl If20 {
             sync: p.sync.value(),
             fm: p.fm.value(),
             ftype: p.ftype.value(),
-            quality_hi: p.quality_hi.value(),
+            quality_hi,
+            ultra,
+            macro_offs,
             trig_sw,
             poly: p.poly.value(),
             unison: p.unison.value(),
@@ -519,6 +571,18 @@ impl Plugin for If20 {
                 .entry(id.to_owned())
                 .or_insert(ParamValue::F32(value));
         }
+        for (id, value) in WAVE5_DEFAULTS {
+            state.params.entry(id.to_owned()).or_insert(match value {
+                ParamDefault::Bool(b) => ParamValue::Bool(b),
+                ParamDefault::F32(v) => ParamValue::F32(v),
+            });
+        }
+        state
+            .fields
+            .entry("macro_patch".to_owned())
+            .or_insert_with(|| {
+                serde_json::to_string(&macros::SavedMacroPatch::default()).unwrap_or_default()
+            });
         state
             .fields
             .entry("mpe_mode".to_owned())
@@ -532,8 +596,13 @@ impl Plugin for If20 {
         &mut self,
         _audio_io_layout: &AudioIOLayout,
         buffer_config: &BufferConfig,
-        _context: &mut impl InitContext<Self>,
+        context: &mut impl InitContext<Self>,
     ) -> bool {
+        // The voices' paths are aligned inside the engine (HI's change of rate and ULTRA keep
+        // the output where it was): the host compensates nothing (the CA-72 reports its one
+        // latency here too).
+        context.set_latency_samples(0);
+        self.offline = buffer_config.process_mode == ProcessMode::Offline;
         ensure_precomputed();
         ensure_warm_tables();
         let sample_rate = f64::from(buffer_config.sample_rate);
@@ -602,6 +671,9 @@ impl Plugin for If20 {
             return ProcessStatus::KeepAlive;
         }
         let n = frames.min(self.out_l.len());
+        // An offline render (a bounce) plays ULTRA ([`render_quality`]); the switch is the
+        // voices' own, never a step.
+        self.offline = context.process_mode() == ProcessMode::Offline;
         self.hold.poll(self.engine.as_deref_mut());
         self.sync_cables();
         self.notes.mode = self.params.mpe_mode();
@@ -752,6 +824,23 @@ impl Plugin for If20 {
         // Publish latest Arp sequence lock-free to UI
         self.ui.arp_watch.publish(&eng.arp.sequence());
         self.engine = Some(eng);
+
+        // The host's BYPASS: the output faded out (and back in) along a straight line.
+        let bypass_to = if self.params.bypass.value() { 0.0 } else { 1.0 };
+        let bypass_step = (1.0 / (BYPASS_FADE * self.sample_rate.max(1.0))) as f32;
+        let mut gain = self.bypass_gain;
+        if gain != bypass_to || gain != 1.0 {
+            for (l, r) in self.out_l[..n].iter_mut().zip(self.out_r[..n].iter_mut()) {
+                gain = if gain < bypass_to {
+                    (gain + bypass_step).min(bypass_to)
+                } else {
+                    (gain - bypass_step).max(bypass_to)
+                };
+                *l *= gain;
+                *r *= gain;
+            }
+        }
+        self.bypass_gain = gain;
 
         // Write the stereo output: as rendered, only non-finite samples and runaways held.
         let mut block_peak = 0.0_f32;

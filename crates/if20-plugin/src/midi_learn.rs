@@ -110,6 +110,13 @@ learnables! {
     knob drive => "Drive",
     switch auto_gain => "Auto Gain",
     knob level => "Level",
+    // MACROs (Wave 5: after every earlier learnable, so none moves)
+    knob macro1 => "Macro 1",
+    knob macro2 => "Macro 2",
+    knob macro3 => "Macro 3",
+    knob macro4 => "Macro 4",
+    knob macro5 => "Macro 5",
+    knob macro6 => "Macro 6",
 }
 
 pub fn learnable_index(id: &str) -> Option<usize> {
@@ -237,7 +244,7 @@ mod tests {
     fn every_learnable_resolves_to_a_real_param() {
         let params = Ms20Params::default();
         let host = params.param_map();
-        assert_eq!(LEARNABLE.len(), 53);
+        assert_eq!(LEARNABLE.len(), 53 + crate::macros::MACROS);
         assert!(LEARNABLE[..32].iter().all(|p| p.kind == Kind::Continuous));
         for (i, learnable) in LEARNABLE.iter().enumerate() {
             let (_, host_ptr, _) = host.iter().find(|(id, _, _)| id == learnable.id).unwrap();

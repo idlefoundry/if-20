@@ -123,18 +123,22 @@ fn mcm(c: &mut TestProcessContext<If20>, members: u8) {
 /// Drives `process` under the count. With `stall_us` above zero a voice worker stalls that
 /// long in a run of every block, so that the audio thread meets pairs a late worker holds.
 pub fn drive(stall_us: u64) {
+    drive_in(stall_us, ProcessMode::Realtime);
+}
+
+/// [`drive`] with the host's process mode `mode` (offline: a bounce, at ULTRA).
+pub fn drive_in(stall_us: u64, mode: ProcessMode) {
     let mut p = If20::default();
     let params = p.params();
     let config = BufferConfig {
         sample_rate: RATE,
         min_buffer_size: None,
         max_buffer_size: BLOCK as u32,
-        process_mode: ProcessMode::Realtime,
+        process_mode: mode,
     };
     assert!(p.initialize(&If20::AUDIO_IO_LAYOUTS[0], &config, &mut Init));
     p.reset();
-    let mut c: TestProcessContext<If20> =
-        TestProcessContext::new(params.clone(), RATE, ProcessMode::Realtime);
+    let mut c: TestProcessContext<If20> = TestProcessContext::new(params.clone(), RATE, mode);
     c.reported.reserve(1 << 16);
     // Every smoother at its parameter's value, as a host's wrapper sets them on activation.
     for (id, ptr, _) in params.param_map() {
@@ -153,6 +157,19 @@ pub fn drive(stall_us: u64) {
     let pressure_filter = ptr(&params, "pressure_filter");
     let timbre_filter = ptr(&params, "timbre_filter");
     let wheel_filter = ptr(&params, "wheel_filter");
+    // Wave 5: ULTRA, the MACROs (two assigned, from the editor's thread, off the count) and the
+    // host's BYPASS.
+    let ultra = ptr(&params, "quality_ultra");
+    let macro1 = ptr(&params, "macro1");
+    let macro2 = ptr(&params, "macro2");
+    let bypass = ptr(&params, "bypass");
+    {
+        use if20_plugin::lfo::LfoModTarget;
+        let m = &p.ms20_params().macro_patch.patch;
+        m.assign(0, LfoModTarget::LpCut, -0.6).unwrap();
+        m.assign(0, LfoModTarget::Spread, 0.5).unwrap();
+        m.assign(1, LfoModTarget::Drive, 0.75).unwrap();
+    }
     assert!(c.automate(velocity_curve, 0.8));
     assert!(c.automate(velocity_floor, 0.2));
     assert!(c.automate(bend_range, 0.5));
@@ -250,6 +267,30 @@ pub fn drive(stall_us: u64) {
         }
         if b % 40 == 28 {
             assert!(c.automate(quality, 0.0));
+        }
+        // ULTRA on and off (HI's REV 1 path changes rate in the voices).
+        if b % 40 == 10 {
+            assert!(c.automate(ultra, 1.0));
+        }
+        if b % 40 == 32 {
+            assert!(c.automate(ultra, 0.0));
+        }
+        // The MACROs swept; their assignments changed from the editor's side now and then.
+        if b % 3 == 0 {
+            assert!(c.automate(macro1, ((b * 13) % 100) as f32 / 100.0));
+            assert!(c.automate(macro2, ((b * 29) % 100) as f32 / 100.0));
+        }
+        if b % 70 == 35 {
+            use if20_plugin::lfo::LfoModTarget;
+            let m = &p.ms20_params().macro_patch.patch;
+            m.set_depth(1, LfoModTarget::Drive, ((b % 7) as f32 - 3.0) / 3.0);
+        }
+        // The host's BYPASS, for a few blocks at a time.
+        if b % 60 == 30 {
+            assert!(c.automate(bypass, 1.0));
+        }
+        if b % 60 == 34 {
+            assert!(c.automate(bypass, 0.0));
         }
         // The editor patches a cable and takes it out again (its own thread, off the count).
         if b % 50 == 25 {
