@@ -1,6 +1,7 @@
-//! IF-20 factory presets: 24 Korg MS-20 patches (front-panel dial marks, switches, patchbay
-//! cables, Output / Voices / Stereo stage), with optional preset-scoped CA-72-style LFO slots and
-//! routes and an optional drawn `arp-contour` arpeggio.
+//! IF-20 factory presets: 44 tagged Korg MS-20 patches (front-panel dial marks, switches,
+//! patchbay cables, Output / Voices / Stereo stage), with optional preset-scoped CA-72-style LFO
+//! slots and routes and an optional drawn `arp-contour` arpeggio, read from the TOML file built
+//! into the plug-in ([`FACTORY_TOML`], `sounds/presets.toml`) in the user preset files' schema.
 //!
 //! Applying a preset (factory or user) always goes through a [`PresetSink`], so the same code
 //! path drives the host (`ParamSetter`, via [`SetterSink`]) and tests (no host, via
@@ -12,14 +13,16 @@
 //! - all LFO routes are cleared and all 4 LFO slots return to [`LfoSettings::default`] before the
 //!   preset's own slots and routes (if any) are applied;
 //! - the arpeggiator is switched off, its 13 other parameters returned to their defaults and its
-//!   records to [`default_arp_records`], unless the preset carries an [`ArpPreset`].
+//!   records to their defaults, unless the preset switches it on (`[preset.arp.params] on`).
 
-use crate::arp::{default_arp_records, ArpParam, ArpParamsValues};
-use crate::lfo::{LfoDivision, LfoModTarget, LfoMode, LfoSettings, LfoWave, DEFAULT_RATE_HZ, LFOS};
+use crate::arp::{ArpParam, ArpParamsValues};
+use crate::lfo::{LfoSettings, LFOS};
 use crate::params::{Ms20Params, SavedCable};
-use arp_contour::{Point, Records, StepKind, MAX_STEPS};
+use crate::user_presets::{apply_user_preset_with, parse_factory, UserPreset};
+use arp_contour::Records;
 use nih_plug::prelude::*;
 use std::collections::BTreeMap;
+use std::sync::LazyLock;
 
 // =============================================================================================
 // Parameter id lists (params.rs)
@@ -168,1149 +171,84 @@ impl OutputPreset {
     };
 }
 
-/// `LfoSettings::default()` as a `const`, so presets can override single fields with
-/// `LfoSettings { rate_hz: 0.2, ..LFO_BASE }` (checked equal to the default by a test).
-pub const LFO_BASE: LfoSettings = LfoSettings {
-    on: true,
-    timed: false,
-    cont: false,
-    mono: true,
-    uni: false,
-    rev: false,
-    wave: LfoWave::Triangle,
-    shape_cont: 0.0,
-    rate_hz: DEFAULT_RATE_HZ,
-    division: LfoDivision::Quarter,
-    phase_deg: 0.0,
-    fade_sec: 0.0,
-    mode: LfoMode::Free,
-    level: 1.0,
-};
+/// The factory presets' file, built into the plug-in (`sounds/presets.toml`, the user preset
+/// files' schema: [`UserPreset`]).
+pub const FACTORY_TOML: &str = include_str!("../sounds/presets.toml");
 
-/// A drawn `arp-contour` arpeggio carried by a preset (the arpeggiator is switched ON).
-///
-/// Values are `ArpParam` plain units ([`ArpParam::range`]): GATE and SWING are percent.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ArpPreset {
-    /// `arp_contour::SHAPES` index 0..=7 (7 = drawn).
-    pub shape: usize,
-    /// `arp_contour::RATES` index 0..=8 (5 = 1/16).
-    pub rate: usize,
-    pub steps: usize,
-    pub auto_steps: bool,
-    pub octaves: usize,
-    /// Percent of a step, 10..=150.
-    pub gate: f32,
-    /// Percent of a step, 0..=60.
-    pub swing: f32,
-    pub rests_ties: bool,
-    pub hold: bool,
-    pub pitch_invert: bool,
-    pub pitch_reverse: bool,
-    pub vel_invert: bool,
-    pub vel_reverse: bool,
-    /// Freeform drawn pitch contour, source coordinates `(x 0..=1, y 0..=1)`, sorted by x, first
-    /// at x = 0 and last at x = 1.
-    pub pitch_points: &'static [(f64, f64)],
-    /// Drawn velocity contour, `(x 0..=1, y 0.01..=1)`; empty = full velocity.
-    pub velocity_points: &'static [(f64, f64)],
-    /// Steps that rest or tie instead of playing (`(step, kind)`).
-    pub step_states: &'static [(usize, StepKind)],
+/// A factory or user preset: the one schema both are written in.
+pub type Preset = UserPreset;
+
+/// The factory presets, parsed from [`FACTORY_TOML`] the first time they are needed (on the
+/// editor's or the loader's thread, never the audio thread). The file is part of the build and
+/// `tests/factory_presets.rs` parses it, so it cannot fail at run time; if it ever did, the
+/// browser would offer the Init preset alone rather than take the host down.
+pub static FACTORY_PRESETS: LazyLock<Vec<Preset>> =
+    LazyLock::new(|| match parse_factory(FACTORY_TOML) {
+        Ok(list) if !list.is_empty() => list,
+        Ok(_) => vec![init_preset()],
+        Err(e) => {
+            nih_log!("IF-20: {e}");
+            vec![init_preset()]
+        }
+    });
+
+/// The browser's categories, in the order its filter steps through them.
+pub const CATEGORIES: [&str; 13] = [
+    "Init", "Bass", "Acid", "Lead", "Brass", "Strings", "Pad", "Keys", "Pluck", "Drums", "Arp",
+    "FX", "Modular",
+];
+
+/// Whether `preset` is in `category` (any when `None`) and matches every whitespace-separated
+/// word of `search` in its name, category, tags or description (ignoring case).
+pub fn preset_matches(preset: &Preset, category: Option<&str>, search: &str) -> bool {
+    if category.is_some_and(|c| !preset.category.eq_ignore_ascii_case(c)) {
+        return false;
+    }
+    search.split_whitespace().all(|word| {
+        let word = word.to_lowercase();
+        preset.name.to_lowercase().contains(&word)
+            || preset.category.to_lowercase().contains(&word)
+            || preset.tags.iter().any(|t| t.to_lowercase().contains(&word))
+            || preset.description.to_lowercase().contains(&word)
+    })
 }
 
-impl ArpPreset {
-    /// The 14 arpeggiator parameters, plain, with ON set.
-    pub fn values(&self) -> ArpParamsValues {
-        ArpParamsValues {
-            on: true,
-            shape: self.shape,
-            rate: self.rate,
-            steps: self.steps,
-            auto_steps: self.auto_steps,
-            octaves: self.octaves,
-            gate: self.gate,
-            swing: self.swing,
-            rests_ties: self.rests_ties,
-            hold: self.hold,
-            pitch_invert: self.pitch_invert,
-            pitch_reverse: self.pitch_reverse,
-            vel_invert: self.vel_invert,
-            vel_reverse: self.vel_reverse,
-        }
-    }
+/// The factory presets' indices the browser shows for `category` and `search`, in the file's
+/// order.
+pub fn filter_factory(category: Option<&str>, search: &str) -> Vec<usize> {
+    FACTORY_PRESETS
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| preset_matches(p, category, search))
+        .map(|(i, _)| i)
+        .collect()
+}
 
-    /// The drawn contour as `arp_contour::Records` (an edited "rise", as a drawing over the
-    /// default records reads back).
-    pub fn records(&self) -> Records {
-        let pts = |list: &[(f64, f64)]| -> Vec<Point> {
-            list.iter()
-                .enumerate()
-                .map(|(i, &(x, y))| Point {
-                    id: i as i64 + 1,
-                    x,
-                    y,
-                })
-                .collect()
-        };
-        let mut r = default_arp_records();
-        if !self.pitch_points.is_empty() {
-            r.pitch_points = pts(self.pitch_points);
-            r.pitch_edited = true;
-        }
-        r.velocity_points = pts(self.velocity_points);
-        for &(s, k) in self.step_states {
-            if s < MAX_STEPS {
-                r.step_states[s] = k;
-            }
-        }
-        r
+/// The preset after (`step` 1) or before (`step` -1) `current` among `shown`, wrapping; the first
+/// shown when `current` is not among them (or `None` when nothing is shown).
+pub fn step_in(shown: &[usize], current: usize, step: isize) -> Option<usize> {
+    if shown.is_empty() {
+        return None;
+    }
+    let Some(at) = shown.iter().position(|&i| i == current) else {
+        return Some(if step < 0 {
+            shown[shown.len() - 1]
+        } else {
+            shown[0]
+        });
+    };
+    let n = shown.len() as isize;
+    Some(shown[(at as isize + step).rem_euclid(n) as usize])
+}
+
+/// The plain starting patch (every value at its default), as the browser's INIT offers it.
+pub fn init_preset() -> Preset {
+    Preset {
+        name: "Init".to_string(),
+        category: "Init".to_string(),
+        ..Preset::default()
     }
 }
-
-/// A complete MS-20 patch (knobs in panel units `0..=10` or detent `0..=3`, switches, cables,
-/// output stage, plus optional preset-scoped LFOs and arpeggio).
-#[derive(Debug, Clone)]
-pub struct Preset {
-    pub name: &'static str,
-    pub category: &'static str,
-    pub knobs: &'static [(&'static str, f32)],
-    pub detents: &'static [(&'static str, i32)],
-    pub switches: &'static [(&'static str, bool)],
-    /// `(out jack id, in jack id, plug colour index)`.
-    pub cables: &'static [(&'static str, &'static str, usize)],
-    pub output: OutputPreset,
-    /// LFO slot overrides `(slot 0..4, settings)`; slots not named stay at the default.
-    pub lfo_slots: &'static [(usize, LfoSettings)],
-    /// LFO routes `(slot 0..4, target, depth -1..=1)`.
-    pub lfo_routes: &'static [(usize, LfoModTarget, f32)],
-    /// `Some` switches the arpeggiator on with this drawn arpeggio; `None` switches it off.
-    pub arp: Option<ArpPreset>,
-}
-
-// =============================================================================================
-// Factory presets
-// =============================================================================================
-
-const NO_SWITCHES: &[(&str, bool)] = &[("sync", false), ("fm", false), ("ftype", false)];
-const REV2: &[(&str, bool)] = &[("sync", false), ("fm", false), ("ftype", true)];
-
-const INIT_KNOBS: &[(&str, f32)] = &[
-    ("pw", 5.0),
-    ("porta", 0.0),
-    ("pitch", 5.0),
-    ("tune", 5.0),
-    ("lvl1", 7.0),
-    ("lvl2", 3.0),
-    ("fm_mg", 0.0),
-    ("fm_eg1", 0.0),
-    ("hp_cut", 0.0),
-    ("hp_peak", 2.0),
-    ("hp_mg", 0.0),
-    ("hp_eg2", 0.0),
-    ("lp_cut", 6.8),
-    ("lp_peak", 4.5),
-    ("lp_mg", 0.0),
-    ("lp_eg2", 4.0),
-    ("mg_wave", 5.0),
-    ("mg_freq", 4.5),
-    ("eg1_delay", 0.0),
-    ("eg1_attack", 0.0),
-    ("eg1_release", 2.0),
-    ("eg2_hold", 0.0),
-    ("eg2_attack", 0.2),
-    ("eg2_decay", 3.5),
-    ("eg2_sustain", 6.5),
-    ("eg2_release", 2.5),
-    ("volume", 7.0),
-];
-const INIT_DETENTS: &[(&str, i32)] = &[("wave1", 1), ("scale1", 2), ("wave2", 0), ("scale2", 1)];
-
-const ACID_KNOBS: &[(&str, f32)] = &[
-    ("pw", 5.0),
-    ("porta", 1.2),
-    ("pitch", 5.0),
-    ("tune", 5.0),
-    ("lvl1", 8.5),
-    ("lvl2", 6.0),
-    ("hp_cut", 1.5),
-    ("hp_peak", 6.2),
-    ("lp_cut", 3.2),
-    ("lp_peak", 7.8),
-    ("lp_eg2", 6.8),
-    ("eg2_hold", 0.0),
-    ("eg2_attack", 0.0),
-    ("eg2_decay", 2.8),
-    ("eg2_sustain", 1.5),
-    ("eg2_release", 1.8),
-    ("volume", 7.5),
-];
-const ACID_DETENTS: &[(&str, i32)] = &[("wave1", 1), ("scale1", 0), ("wave2", 1), ("scale2", 0)];
-
-pub const FACTORY_PRESETS: &[Preset] = &[
-    // ---------------------------------------------------------------------------------- Init
-    Preset {
-        name: "Init Poly REV1",
-        category: "Init",
-        knobs: INIT_KNOBS,
-        detents: INIT_DETENTS,
-        switches: NO_SWITCHES,
-        cables: &[],
-        output: OutputPreset::POLY_DEFAULT,
-        lfo_slots: &[],
-        lfo_routes: &[],
-        arp: None,
-    },
-    Preset {
-        name: "Init Poly REV2",
-        category: "Init",
-        knobs: INIT_KNOBS,
-        detents: INIT_DETENTS,
-        switches: REV2,
-        cables: &[],
-        output: OutputPreset::POLY_DEFAULT,
-        lfo_slots: &[],
-        lfo_routes: &[],
-        arp: None,
-    },
-    // ---------------------------------------------------------------------------------- Bass
-    Preset {
-        name: "Korg35 Acid",
-        category: "Bass",
-        knobs: ACID_KNOBS,
-        detents: ACID_DETENTS,
-        switches: NO_SWITCHES,
-        cables: &[],
-        output: OutputPreset {
-            drive: 6.0,
-            ..OutputPreset::MONO_PUNCH
-        },
-        lfo_slots: &[],
-        lfo_routes: &[],
-        arp: None,
-    },
-    Preset {
-        // Two 16' saws a few cents apart through the LM13600 low-pass, a slow LFO breathing
-        // the cutoff: the detune beating does the "Reese" movement.
-        name: "REV2 Sub Reese",
-        category: "Bass",
-        knobs: &[
-            ("pw", 5.0),
-            ("porta", 0.6),
-            ("pitch", 5.07),
-            ("tune", 5.0),
-            ("lvl1", 8.0),
-            ("lvl2", 8.0),
-            ("hp_cut", 0.6),
-            ("hp_peak", 1.0),
-            ("lp_cut", 3.8),
-            ("lp_peak", 3.2),
-            ("lp_eg2", 2.6),
-            ("eg2_attack", 0.0),
-            ("eg2_decay", 5.0),
-            ("eg2_sustain", 7.0),
-            ("eg2_release", 2.0),
-            ("volume", 7.5),
-        ],
-        detents: &[("wave1", 1), ("scale1", 1), ("wave2", 0), ("scale2", 0)],
-        switches: REV2,
-        cables: &[],
-        output: OutputPreset {
-            poly: false,
-            unison: true,
-            voices: 3,
-            entropy: 0.10,
-            note_priority: 0,
-            retrigger: false,
-            spread: 0.45,
-            drive: 5.0,
-            ..OutputPreset::MONO_PUNCH
-        },
-        lfo_slots: &[(
-            0,
-            LfoSettings {
-                rate_hz: 0.22,
-                ..LFO_BASE
-            },
-        )],
-        lfo_routes: &[(0, LfoModTarget::LpCut, 0.06)],
-        arp: None,
-    },
-    Preset {
-        // Narrow pulse over a square an octave up, snappy EG2 into a resonant Korg35.
-        name: "Funky MS Pluck",
-        category: "Bass",
-        knobs: &[
-            ("pw", 3.4),
-            ("porta", 0.0),
-            ("pitch", 5.0),
-            ("tune", 5.0),
-            ("lvl1", 8.0),
-            ("lvl2", 3.5),
-            ("hp_cut", 2.0),
-            ("hp_peak", 2.5),
-            ("lp_cut", 2.6),
-            ("lp_peak", 6.5),
-            ("lp_eg2", 7.0),
-            ("eg2_attack", 0.0),
-            ("eg2_decay", 2.0),
-            ("eg2_sustain", 0.0),
-            ("eg2_release", 1.5),
-            ("volume", 7.5),
-        ],
-        detents: &[("wave1", 2), ("scale1", 1), ("wave2", 1), ("scale2", 1)],
-        switches: NO_SWITCHES,
-        cables: &[],
-        output: OutputPreset {
-            drive: 3.0,
-            ..OutputPreset::MONO_PUNCH
-        },
-        lfo_slots: &[],
-        lfo_routes: &[],
-        arp: None,
-    },
-    Preset {
-        name: "Drive Saw Bass",
-        category: "Bass",
-        knobs: &[
-            ("pw", 5.0),
-            ("porta", 0.4),
-            ("pitch", 4.96),
-            ("tune", 5.0),
-            ("lvl1", 8.5),
-            ("lvl2", 7.0),
-            ("hp_cut", 0.8),
-            ("hp_peak", 2.0),
-            ("lp_cut", 4.0),
-            ("lp_peak", 5.5),
-            ("lp_eg2", 5.0),
-            ("eg2_attack", 0.0),
-            ("eg2_decay", 3.5),
-            ("eg2_sustain", 5.0),
-            ("eg2_release", 1.8),
-            ("volume", 7.5),
-        ],
-        detents: &[("wave1", 1), ("scale1", 1), ("wave2", 0), ("scale2", 0)],
-        switches: NO_SWITCHES,
-        cables: &[],
-        output: OutputPreset {
-            drive: 12.0,
-            level: -2.0,
-            ..OutputPreset::MONO_PUNCH
-        },
-        lfo_slots: &[],
-        lfo_routes: &[],
-        arp: None,
-    },
-    // ---------------------------------------------------------------------------------- Lead
-    Preset {
-        // VCO 2 hard-synced to VCO 1, its pitch swept by EG1 (FM EG1) for the classic rip.
-        name: "Hard Sync Lead",
-        category: "Lead",
-        knobs: &[
-            ("pw", 5.0),
-            ("porta", 0.8),
-            ("pitch", 7.4),
-            ("tune", 5.0),
-            ("lvl1", 2.5),
-            ("lvl2", 9.0),
-            ("fm_eg1", 4.5),
-            ("hp_cut", 0.5),
-            ("hp_peak", 1.5),
-            ("lp_cut", 8.2),
-            ("lp_peak", 4.8),
-            ("lp_eg2", 3.5),
-            ("eg1_delay", 0.0),
-            ("eg1_attack", 1.8),
-            ("eg1_release", 3.5),
-            ("eg2_attack", 0.0),
-            ("eg2_decay", 4.5),
-            ("eg2_sustain", 7.5),
-            ("eg2_release", 2.2),
-            ("volume", 7.2),
-        ],
-        detents: &[("wave1", 1), ("scale1", 1), ("wave2", 0), ("scale2", 2)],
-        switches: &[("sync", true), ("fm", false), ("ftype", false)],
-        cables: &[],
-        output: OutputPreset {
-            poly: false,
-            unison: false,
-            voices: 6,
-            entropy: 0.06,
-            note_priority: 1,
-            retrigger: true,
-            doubled: true,
-            placement: 0,
-            spread: 0.55,
-            inner: 0.0,
-            double: 18.0,
-            drive: 5.0,
-            auto_gain: true,
-            level: 0.0,
-        },
-        lfo_slots: &[],
-        lfo_routes: &[],
-        arp: None,
-    },
-    Preset {
-        // VCO 1 frequency-modulating VCO 2 at audio rate (FM switch) into both filters' peaks:
-        // the MS-20's scream.
-        name: "Cross-Mod Screamer",
-        category: "Lead",
-        knobs: &[
-            ("pw", 5.0),
-            ("porta", 1.5),
-            ("pitch", 6.2),
-            ("tune", 5.0),
-            ("lvl1", 1.5),
-            ("lvl2", 8.5),
-            ("fm_eg1", 2.5),
-            ("hp_cut", 2.8),
-            ("hp_peak", 6.0),
-            ("lp_cut", 6.5),
-            ("lp_peak", 7.4),
-            ("lp_eg2", 4.0),
-            ("eg1_attack", 0.8),
-            ("eg1_release", 3.0),
-            ("eg2_attack", 0.1),
-            ("eg2_decay", 4.5),
-            ("eg2_sustain", 7.0),
-            ("eg2_release", 2.5),
-            ("volume", 7.0),
-        ],
-        detents: &[("wave1", 0), ("scale1", 2), ("wave2", 0), ("scale2", 1)],
-        switches: &[("sync", false), ("fm", true), ("ftype", false)],
-        cables: &[],
-        output: OutputPreset {
-            drive: 6.0,
-            ..OutputPreset::MONO_PUNCH
-        },
-        lfo_slots: &[],
-        lfo_routes: &[],
-        arp: None,
-    },
-    Preset {
-        // Gliding REV 2 unison lead with a delayed vibrato (LFO 1 fades in on each note).
-        name: "Mono Glide Lead",
-        category: "Lead",
-        knobs: &[
-            ("pw", 4.0),
-            ("porta", 2.4),
-            ("pitch", 5.08),
-            ("tune", 5.0),
-            ("lvl1", 8.0),
-            ("lvl2", 7.5),
-            ("hp_cut", 2.2),
-            ("hp_peak", 5.0),
-            ("lp_cut", 5.4),
-            ("lp_peak", 8.2),
-            ("lp_eg2", 5.2),
-            ("mg_wave", 5.0),
-            ("mg_freq", 6.2),
-            ("eg2_attack", 0.1),
-            ("eg2_decay", 4.0),
-            ("eg2_sustain", 7.2),
-            ("eg2_release", 3.0),
-            ("volume", 7.2),
-        ],
-        detents: &[("wave1", 1), ("scale1", 2), ("wave2", 0), ("scale2", 2)],
-        switches: REV2,
-        cables: &[],
-        output: OutputPreset::UNISON_LEAD,
-        lfo_slots: &[(
-            0,
-            LfoSettings {
-                rate_hz: 5.6,
-                fade_sec: 1.2,
-                mode: LfoMode::Retrig,
-                ..LFO_BASE
-            },
-        )],
-        lfo_routes: &[
-            (0, LfoModTarget::Pitch, 0.008),
-            (0, LfoModTarget::Tune, 0.004),
-        ],
-        arp: None,
-    },
-    Preset {
-        // FM switch: VCO 1's triangle modulating VCO 2 at a clangorous interval, a fast-decaying
-        // EG2 and an open filter for the bell.
-        name: "FM Bell Lead",
-        category: "Lead",
-        knobs: &[
-            ("pw", 5.0),
-            ("porta", 0.3),
-            ("pitch", 7.1),
-            ("tune", 5.0),
-            ("lvl1", 2.0),
-            ("lvl2", 8.0),
-            ("fm_eg1", 2.0),
-            ("hp_cut", 1.5),
-            ("hp_peak", 2.0),
-            ("lp_cut", 8.0),
-            ("lp_peak", 2.0),
-            ("lp_eg2", 2.5),
-            ("eg1_attack", 0.0),
-            ("eg1_release", 4.0),
-            ("eg2_attack", 0.0),
-            ("eg2_decay", 6.0),
-            ("eg2_sustain", 1.5),
-            ("eg2_release", 5.0),
-            ("volume", 7.0),
-        ],
-        detents: &[("wave1", 0), ("scale1", 2), ("wave2", 0), ("scale2", 2)],
-        switches: &[("sync", false), ("fm", true), ("ftype", false)],
-        cables: &[],
-        output: OutputPreset {
-            poly: false,
-            doubled: true,
-            spread: 0.6,
-            double: 12.0,
-            drive: 1.0,
-            ..OutputPreset::MONO_PUNCH
-        },
-        lfo_slots: &[],
-        lfo_routes: &[],
-        arp: None,
-    },
-    // ----------------------------------------------------------------------------------- Pad
-    Preset {
-        // MG triangle into PWM IN for the ensemble shimmer, REV 2 filter, slow LFO on cutoff.
-        name: "Lush REV2 Strings",
-        category: "Pad",
-        knobs: &[
-            ("pw", 5.0),
-            ("porta", 0.0),
-            ("pitch", 5.06),
-            ("tune", 5.0),
-            ("lvl1", 8.0),
-            ("lvl2", 5.0),
-            ("hp_cut", 1.0),
-            ("hp_peak", 1.0),
-            ("lp_cut", 6.4),
-            ("lp_peak", 3.0),
-            ("lp_eg2", 3.2),
-            ("mg_wave", 5.0),
-            ("mg_freq", 3.8),
-            ("eg2_attack", 2.6),
-            ("eg2_decay", 5.0),
-            ("eg2_sustain", 8.0),
-            ("eg2_release", 4.5),
-            ("volume", 7.0),
-        ],
-        detents: &[("wave1", 2), ("scale1", 2), ("wave2", 0), ("scale2", 1)],
-        switches: REV2,
-        cables: &[("mg_tri", "pwm_in", 0)],
-        output: OutputPreset {
-            entropy: 0.14,
-            ..OutputPreset::POLY_WIDE
-        },
-        lfo_slots: &[(
-            0,
-            LfoSettings {
-                rate_hz: 0.18,
-                ..LFO_BASE
-            },
-        )],
-        lfo_routes: &[(0, LfoModTarget::LpCut, 0.04)],
-        arp: None,
-    },
-    Preset {
-        // Two detuned 8' saws, DOUBLE stereo, LFO 1 breathing the width and LFO 2 the inner
-        // spread (stereo wobble).
-        name: "Wide Double Pad",
-        category: "Pad",
-        knobs: &[
-            ("pw", 5.0),
-            ("pitch", 5.05),
-            ("tune", 5.0),
-            ("lvl1", 7.5),
-            ("lvl2", 7.0),
-            ("hp_cut", 1.2),
-            ("hp_peak", 1.5),
-            ("lp_cut", 5.5),
-            ("lp_peak", 2.5),
-            ("lp_eg2", 2.0),
-            ("eg2_attack", 3.5),
-            ("eg2_decay", 5.0),
-            ("eg2_sustain", 8.0),
-            ("eg2_release", 5.5),
-            ("volume", 7.0),
-        ],
-        detents: &[("wave1", 1), ("scale1", 2), ("wave2", 0), ("scale2", 1)],
-        switches: NO_SWITCHES,
-        cables: &[],
-        output: OutputPreset {
-            spread: 0.9,
-            inner: 0.4,
-            double: 22.0,
-            ..OutputPreset::POLY_WIDE
-        },
-        lfo_slots: &[
-            (
-                0,
-                LfoSettings {
-                    rate_hz: 0.12,
-                    ..LFO_BASE
-                },
-            ),
-            (
-                1,
-                LfoSettings {
-                    rate_hz: 0.35,
-                    phase_deg: 90.0,
-                    ..LFO_BASE
-                },
-            ),
-        ],
-        lfo_routes: &[
-            (0, LfoModTarget::Spread, 0.12),
-            (1, LfoModTarget::Inner, 0.30),
-        ],
-        arp: None,
-    },
-    Preset {
-        // Pulse + 4' saw through a resonant high-pass (vowel-ish), every voice drifting on its
-        // own slow LFO (MONO off) like worn tape, LFO 2 a shared wow on the cutoff.
-        name: "Tape Drift Choir",
-        category: "Pad",
-        knobs: &[
-            ("pw", 4.0),
-            ("pitch", 5.0),
-            ("tune", 5.0),
-            ("lvl1", 7.5),
-            ("lvl2", 3.0),
-            ("hp_cut", 2.5),
-            ("hp_peak", 3.5),
-            ("lp_cut", 5.0),
-            ("lp_peak", 5.0),
-            ("lp_eg2", 1.0),
-            ("eg2_attack", 4.0),
-            ("eg2_decay", 5.0),
-            ("eg2_sustain", 8.5),
-            ("eg2_release", 6.0),
-            ("volume", 7.0),
-        ],
-        detents: &[("wave1", 2), ("scale1", 2), ("wave2", 0), ("scale2", 2)],
-        switches: NO_SWITCHES,
-        cables: &[],
-        output: OutputPreset {
-            entropy: 0.25,
-            ..OutputPreset::POLY_WIDE
-        },
-        lfo_slots: &[
-            (
-                0,
-                LfoSettings {
-                    rate_hz: 0.21,
-                    mono: false,
-                    ..LFO_BASE
-                },
-            ),
-            (
-                1,
-                LfoSettings {
-                    rate_hz: 0.07,
-                    wave: LfoWave::Skewed,
-                    ..LFO_BASE
-                },
-            ),
-        ],
-        lfo_routes: &[
-            (0, LfoModTarget::Tune, 0.006),
-            (1, LfoModTarget::LpCut, 0.05),
-        ],
-        arp: None,
-    },
-    Preset {
-        // High 4' / 2' oscillators through a resonant high-pass that LFO 1 sweeps slowly and
-        // per-voice LFO 2 shimmers.
-        name: "HPF Shimmer Wash",
-        category: "Pad",
-        knobs: &[
-            ("pw", 5.0),
-            ("pitch", 6.75),
-            ("tune", 5.0),
-            ("lvl1", 7.0),
-            ("lvl2", 4.0),
-            ("hp_cut", 5.5),
-            ("hp_peak", 6.5),
-            ("lp_cut", 8.5),
-            ("lp_peak", 2.0),
-            ("lp_eg2", 1.0),
-            ("eg2_attack", 5.0),
-            ("eg2_decay", 6.0),
-            ("eg2_sustain", 7.0),
-            ("eg2_release", 7.0),
-            ("volume", 7.0),
-        ],
-        detents: &[("wave1", 1), ("scale1", 3), ("wave2", 1), ("scale2", 3)],
-        switches: NO_SWITCHES,
-        cables: &[],
-        output: OutputPreset {
-            spread: 1.0,
-            inner: 0.35,
-            double: 20.0,
-            ..OutputPreset::POLY_WIDE
-        },
-        lfo_slots: &[
-            (
-                0,
-                LfoSettings {
-                    rate_hz: 0.4,
-                    ..LFO_BASE
-                },
-            ),
-            (
-                1,
-                LfoSettings {
-                    rate_hz: 3.1,
-                    mono: false,
-                    ..LFO_BASE
-                },
-            ),
-        ],
-        lfo_routes: &[
-            (0, LfoModTarget::HpCut, 0.08),
-            (1, LfoModTarget::HpPeak, 0.05),
-        ],
-        arp: None,
-    },
-    // ---------------------------------------------------------------------------------- Keys
-    Preset {
-        // Two saws, a slow-ish EG2 attack opening the Korg35: the brass "blat".
-        name: "Poly Brass REV1",
-        category: "Keys",
-        knobs: &[
-            ("pw", 5.0),
-            ("pitch", 5.04),
-            ("tune", 5.0),
-            ("lvl1", 8.0),
-            ("lvl2", 6.0),
-            ("hp_cut", 0.8),
-            ("hp_peak", 1.5),
-            ("lp_cut", 3.8),
-            ("lp_peak", 3.0),
-            ("lp_eg2", 6.5),
-            ("eg2_attack", 1.2),
-            ("eg2_decay", 4.0),
-            ("eg2_sustain", 6.0),
-            ("eg2_release", 2.5),
-            ("volume", 7.0),
-        ],
-        detents: &[("wave1", 1), ("scale1", 2), ("wave2", 0), ("scale2", 1)],
-        switches: NO_SWITCHES,
-        cables: &[],
-        output: OutputPreset {
-            entropy: 0.10,
-            spread: 0.7,
-            ..OutputPreset::POLY_DEFAULT
-        },
-        lfo_slots: &[],
-        lfo_routes: &[],
-        arp: None,
-    },
-    Preset {
-        name: "Clavinet Bite",
-        category: "Keys",
-        knobs: &[
-            ("pw", 1.5),
-            ("pitch", 5.0),
-            ("tune", 5.0),
-            ("lvl1", 8.0),
-            ("lvl2", 2.0),
-            ("hp_cut", 3.5),
-            ("hp_peak", 4.0),
-            ("lp_cut", 5.0),
-            ("lp_peak", 5.5),
-            ("lp_eg2", 5.5),
-            ("eg2_attack", 0.0),
-            ("eg2_decay", 2.2),
-            ("eg2_sustain", 2.5),
-            ("eg2_release", 0.8),
-            ("volume", 7.2),
-        ],
-        detents: &[("wave1", 2), ("scale1", 2), ("wave2", 2), ("scale2", 2)],
-        switches: NO_SWITCHES,
-        cables: &[],
-        output: OutputPreset {
-            voices: 6,
-            drive: 2.0,
-            ..OutputPreset::POLY_DEFAULT
-        },
-        lfo_slots: &[],
-        lfo_routes: &[],
-        arp: None,
-    },
-    Preset {
-        // Square 8' + square 4', organ gate envelope, MG vibrato on both VCOs.
-        name: "Vintage Combo Organ",
-        category: "Keys",
-        knobs: &[
-            ("pw", 5.0),
-            ("pitch", 5.0),
-            ("tune", 5.0),
-            ("lvl1", 7.0),
-            ("lvl2", 6.0),
-            ("fm_mg", 0.6),
-            ("hp_cut", 1.0),
-            ("hp_peak", 1.0),
-            ("lp_cut", 7.0),
-            ("lp_peak", 1.0),
-            ("lp_eg2", 0.0),
-            ("mg_wave", 5.0),
-            ("mg_freq", 6.5),
-            ("eg2_attack", 0.0),
-            ("eg2_decay", 0.0),
-            ("eg2_sustain", 10.0),
-            ("eg2_release", 0.6),
-            ("volume", 7.0),
-        ],
-        detents: &[("wave1", 2), ("scale1", 2), ("wave2", 1), ("scale2", 2)],
-        switches: NO_SWITCHES,
-        cables: &[],
-        output: OutputPreset::POLY_DEFAULT,
-        lfo_slots: &[],
-        lfo_routes: &[],
-        arp: None,
-    },
-    Preset {
-        name: "Glass Poly Pluck",
-        category: "Keys",
-        knobs: &[
-            ("pw", 5.0),
-            ("pitch", 5.0),
-            ("tune", 5.0),
-            ("lvl1", 7.0),
-            ("lvl2", 4.0),
-            ("hp_cut", 2.0),
-            ("hp_peak", 3.5),
-            ("lp_cut", 6.0),
-            ("lp_peak", 6.5),
-            ("lp_eg2", 4.5),
-            ("eg2_attack", 0.0),
-            ("eg2_decay", 3.0),
-            ("eg2_sustain", 1.0),
-            ("eg2_release", 3.5),
-            ("volume", 7.0),
-        ],
-        detents: &[("wave1", 0), ("scale1", 3), ("wave2", 2), ("scale2", 2)],
-        switches: REV2,
-        cables: &[],
-        output: OutputPreset {
-            doubled: true,
-            spread: 0.9,
-            ..OutputPreset::POLY_DEFAULT
-        },
-        lfo_slots: &[],
-        lfo_routes: &[],
-        arp: None,
-    },
-    // ----------------------------------------------------------------------------------- Arp
-    Preset {
-        name: "Rising Acid Arp",
-        category: "Arp",
-        knobs: ACID_KNOBS,
-        detents: &[("wave1", 1), ("scale1", 1), ("wave2", 1), ("scale2", 1)],
-        switches: NO_SWITCHES,
-        cables: &[],
-        output: OutputPreset {
-            drive: 6.0,
-            ..OutputPreset::MONO_PUNCH
-        },
-        lfo_slots: &[],
-        lfo_routes: &[],
-        arp: Some(ArpPreset {
-            shape: 7,
-            rate: 5,
-            steps: 16,
-            auto_steps: false,
-            octaves: 2,
-            gate: 55.0,
-            swing: 12.0,
-            rests_ties: false,
-            hold: false,
-            pitch_invert: false,
-            pitch_reverse: false,
-            vel_invert: false,
-            vel_reverse: false,
-            pitch_points: &[
-                (0.0, 0.0),
-                (0.22, 0.32),
-                (0.38, 0.12),
-                (0.6, 0.62),
-                (0.76, 0.44),
-                (1.0, 1.0),
-            ],
-            velocity_points: &[
-                (0.0, 1.0),
-                (0.12, 0.45),
-                (0.25, 1.0),
-                (0.5, 0.5),
-                (1.0, 0.9),
-            ],
-            step_states: &[(5, StepKind::Tie), (11, StepKind::Rest)],
-        }),
-    },
-    Preset {
-        // One cycle of a drawn wave across 12 triplet-eighth steps, LFO 1 synced to a bar on
-        // the cutoff.
-        name: "Contour Wave Arp",
-        category: "Arp",
-        knobs: &[
-            ("pw", 5.0),
-            ("pitch", 5.04),
-            ("tune", 5.0),
-            ("lvl1", 7.5),
-            ("lvl2", 4.0),
-            ("hp_cut", 1.0),
-            ("hp_peak", 2.0),
-            ("lp_cut", 5.2),
-            ("lp_peak", 5.5),
-            ("lp_eg2", 4.0),
-            ("eg2_attack", 0.0),
-            ("eg2_decay", 3.0),
-            ("eg2_sustain", 3.0),
-            ("eg2_release", 2.5),
-            ("volume", 7.0),
-        ],
-        detents: &[("wave1", 1), ("scale1", 2), ("wave2", 1), ("scale2", 2)],
-        switches: REV2,
-        cables: &[],
-        output: OutputPreset {
-            doubled: true,
-            spread: 0.8,
-            ..OutputPreset::POLY_DEFAULT
-        },
-        lfo_slots: &[(
-            0,
-            LfoSettings {
-                timed: true,
-                division: LfoDivision::Bar,
-                ..LFO_BASE
-            },
-        )],
-        lfo_routes: &[(0, LfoModTarget::LpCut, 0.12)],
-        arp: Some(ArpPreset {
-            shape: 7,
-            rate: 3,
-            steps: 12,
-            auto_steps: false,
-            octaves: 2,
-            gate: 80.0,
-            swing: 0.0,
-            rests_ties: false,
-            hold: false,
-            pitch_invert: false,
-            pitch_reverse: false,
-            vel_invert: false,
-            vel_reverse: false,
-            pitch_points: &[
-                (0.0, 0.5),
-                (0.125, 0.85),
-                (0.25, 1.0),
-                (0.375, 0.85),
-                (0.5, 0.5),
-                (0.625, 0.15),
-                (0.75, 0.0),
-                (0.875, 0.15),
-                (1.0, 0.5),
-            ],
-            velocity_points: &[],
-            step_states: &[],
-        }),
-    },
-    Preset {
-        // A ball bouncing to rest: falling contour peaks, decaying velocity, short gates.
-        name: "Poly Bounce Arp",
-        category: "Arp",
-        knobs: &[
-            ("pw", 5.0),
-            ("pitch", 5.0),
-            ("tune", 5.0),
-            ("lvl1", 7.0),
-            ("lvl2", 4.0),
-            ("hp_cut", 1.5),
-            ("hp_peak", 3.0),
-            ("lp_cut", 6.2),
-            ("lp_peak", 5.0),
-            ("lp_eg2", 3.5),
-            ("eg2_attack", 0.0),
-            ("eg2_decay", 2.4),
-            ("eg2_sustain", 0.5),
-            ("eg2_release", 2.0),
-            ("volume", 7.0),
-        ],
-        detents: &[("wave1", 0), ("scale1", 3), ("wave2", 2), ("scale2", 2)],
-        switches: NO_SWITCHES,
-        cables: &[],
-        output: OutputPreset {
-            doubled: true,
-            spread: 0.9,
-            inner: 0.2,
-            ..OutputPreset::POLY_DEFAULT
-        },
-        lfo_slots: &[],
-        lfo_routes: &[],
-        arp: Some(ArpPreset {
-            shape: 7,
-            rate: 5,
-            steps: 16,
-            auto_steps: false,
-            octaves: 3,
-            gate: 40.0,
-            swing: 0.0,
-            rests_ties: true,
-            hold: false,
-            pitch_invert: false,
-            pitch_reverse: false,
-            vel_invert: false,
-            vel_reverse: false,
-            pitch_points: &[
-                (0.0, 1.0),
-                (0.18, 0.0),
-                (0.34, 0.7),
-                (0.48, 0.0),
-                (0.6, 0.45),
-                (0.7, 0.0),
-                (0.78, 0.25),
-                (0.85, 0.0),
-                (1.0, 0.1),
-            ],
-            velocity_points: &[(0.0, 1.0), (0.5, 0.6), (1.0, 0.25)],
-            step_states: &[(15, StepKind::Rest)],
-        }),
-    },
-    // ------------------------------------------------------------------------------------ FX
-    Preset {
-        // VCO 2 RING with VCO 1, FM on, LFO 1 sawtooth sweeping VCO 2's pitch.
-        name: "Ring Mod Sci-Fi",
-        category: "FX",
-        knobs: &[
-            ("pw", 5.0),
-            ("porta", 2.0),
-            ("pitch", 6.7),
-            ("tune", 5.0),
-            ("lvl1", 3.0),
-            ("lvl2", 8.5),
-            ("fm_eg1", 3.8),
-            ("hp_cut", 2.5),
-            ("hp_peak", 5.5),
-            ("lp_cut", 7.2),
-            ("lp_peak", 6.0),
-            ("lp_eg2", 4.5),
-            ("eg1_delay", 0.5),
-            ("eg1_attack", 3.5),
-            ("eg1_release", 4.0),
-            ("eg2_attack", 0.2),
-            ("eg2_decay", 5.0),
-            ("eg2_sustain", 7.0),
-            ("eg2_release", 4.2),
-            ("volume", 7.0),
-        ],
-        detents: &[("wave1", 0), ("scale1", 2), ("wave2", 3), ("scale2", 2)],
-        switches: &[("sync", false), ("fm", true), ("ftype", false)],
-        cables: &[],
-        output: OutputPreset {
-            voices: 6,
-            entropy: 0.08,
-            spread: 0.75,
-            inner: 0.10,
-            drive: 2.0,
-            ..OutputPreset::POLY_DEFAULT
-        },
-        lfo_slots: &[(
-            0,
-            LfoSettings {
-                rate_hz: 0.6,
-                wave: LfoWave::Sawtooth,
-                ..LFO_BASE
-            },
-        )],
-        lfo_routes: &[(0, LfoModTarget::Pitch, 0.25)],
-        arp: None,
-    },
-    Preset {
-        // Pink noise sampled by the MG's square: random pitch steps, the 70s computer.
-        name: "S&H Computer",
-        category: "FX",
-        knobs: &[
-            ("pw", 5.0),
-            ("pitch", 5.0),
-            ("tune", 5.0),
-            ("lvl1", 8.0),
-            ("lvl2", 4.0),
-            ("hp_cut", 0.8),
-            ("hp_peak", 3.0),
-            ("lp_cut", 6.0),
-            ("lp_peak", 6.5),
-            ("lp_eg2", 2.0),
-            ("mg_wave", 5.0),
-            ("mg_freq", 7.0),
-            ("eg2_attack", 0.0),
-            ("eg2_decay", 1.5),
-            ("eg2_sustain", 8.0),
-            ("eg2_release", 1.0),
-            ("volume", 7.0),
-        ],
-        detents: &[("wave1", 2), ("scale1", 2), ("wave2", 1), ("scale2", 2)],
-        switches: NO_SWITCHES,
-        cables: &[
-            ("pink", "sh_in", 1),
-            ("mg_sq", "sh_clock", 2),
-            ("sh_out", "freq", 3),
-        ],
-        output: OutputPreset {
-            voices: 6,
-            entropy: 0.10,
-            placement: 1,
-            spread: 0.8,
-            inner: 0.2,
-            drive: 2.0,
-            ..OutputPreset::POLY_DEFAULT
-        },
-        lfo_slots: &[],
-        lfo_routes: &[],
-        arp: None,
-    },
-    Preset {
-        // The Korg35 low-pass at full PEAK, whistling on its own; the MG triangle through
-        // LP MG sweeps it like a siren.
-        name: "Self-Osc Siren",
-        category: "FX",
-        knobs: &[
-            ("pw", 5.0),
-            ("pitch", 5.0),
-            ("tune", 5.0),
-            ("lvl1", 2.0),
-            ("lvl2", 0.0),
-            ("hp_cut", 0.0),
-            ("hp_peak", 0.0),
-            ("lp_cut", 5.0),
-            ("lp_peak", 10.0),
-            ("lp_mg", 6.0),
-            ("lp_eg2", 0.0),
-            ("mg_wave", 5.0),
-            ("mg_freq", 3.5),
-            ("eg2_attack", 0.5),
-            ("eg2_decay", 5.0),
-            ("eg2_sustain", 10.0),
-            ("eg2_release", 3.0),
-            ("volume", 6.5),
-        ],
-        detents: &[("wave1", 0), ("scale1", 2), ("wave2", 0), ("scale2", 1)],
-        switches: NO_SWITCHES,
-        cables: &[],
-        output: OutputPreset {
-            poly: false,
-            spread: 0.4,
-            drive: 1.0,
-            ..OutputPreset::MONO_PUNCH
-        },
-        lfo_slots: &[],
-        lfo_routes: &[],
-        arp: None,
-    },
-];
 
 // =============================================================================================
 // Sinks
@@ -1491,80 +429,15 @@ pub(crate) fn write_arp(
 // Factory preset apply
 // =============================================================================================
 
-/// The preset's cables as persisted [`SavedCable`]s.
-pub fn preset_cables(preset: &Preset) -> Vec<SavedCable> {
-    preset
-        .cables
-        .iter()
-        .map(|&(a, b, c)| SavedCable {
-            from: a.to_string(),
-            to: b.to_string(),
-            color_idx: c,
-        })
-        .collect()
-}
-
-/// The preset's 4 LFO slots (overrides on top of the default).
-pub fn preset_lfo_slots(preset: &Preset) -> [Option<LfoSettings>; LFOS] {
-    let mut slots = [None; LFOS];
-    for &(k, s) in preset.lfo_slots {
-        if k < LFOS {
-            slots[k] = Some(s);
-        }
-    }
-    slots
-}
-
-/// Applies a [`Preset`] through any [`PresetSink`] (see the module docs for the hygiene rules).
+/// Applies a preset (factory or user) through any [`PresetSink`] (see the module docs for the
+/// hygiene rules).
 pub fn apply_preset_with(params: &Ms20Params, sink: &mut dyn PresetSink, preset: &Preset) {
-    let find = |id: &str| preset.knobs.iter().find(|(k, _)| *k == id).map(|&(_, v)| v);
-    let det = |id: &str| {
-        preset
-            .detents
-            .iter()
-            .find(|(k, _)| *k == id)
-            .map(|&(_, v)| v)
-    };
-    let sw = |id: &str| {
-        preset
-            .switches
-            .iter()
-            .find(|(k, _)| *k == id)
-            .map(|&(_, v)| v)
-    };
-    write_panel(params, sink, find, det, sw);
-    write_output(params, sink, &preset.output);
-    write_cables(params, preset_cables(preset));
-
-    // LFO connections and LFO slot parameters belong to the preset (CA-72 workflow):
-    // switching presets clears prior user LFO routings and resets LFO generators cleanly.
-    write_lfo_slots(params, sink, &preset_lfo_slots(preset));
-    let patch = &params.lfo_patch.patch;
-    patch.clear_all();
-    for &(k, target, depth) in preset.lfo_routes {
-        let _ = patch.assign(k, target, depth);
-    }
-
-    // The arpeggiator is off unless the preset carries an arpeggio.
-    match &preset.arp {
-        Some(a) => write_arp(params, sink, &a.values(), a.records()),
-        None => write_arp(
-            params,
-            sink,
-            &ArpParamsValues::default(),
-            default_arp_records(),
-        ),
-    }
+    apply_user_preset_with(preset, params, sink);
 }
 
-/// Applies a [`Preset`] onto [`Ms20Params`] via a `ParamSetter` (UI / preset loader).
+/// Applies a preset onto [`Ms20Params`] via a `ParamSetter` (UI / preset loader).
 pub fn apply_preset(params: &Ms20Params, setter: &ParamSetter<'_>, preset: &Preset) {
     apply_preset_with(params, &mut SetterSink::new(setter), preset);
-}
-
-/// Same as [`apply_preset`] (name kept for callers that spell out the setter).
-pub fn apply_preset_with_setter(params: &Ms20Params, setter: &ParamSetter<'_>, preset: &Preset) {
-    apply_preset(params, setter, preset);
 }
 
 /// Applies the preset's persisted state (cables, LFO routes, arp records) onto `params` and
@@ -1585,9 +458,9 @@ pub fn find_factory_preset(name: &str) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::lfo::{fade_to_travel, MAX_ASSIGNS_PER_LFO, RATE_HZ};
+    use crate::arp::default_arp_records;
+    use crate::lfo::{fade_to_travel, LfoModTarget, MAX_ASSIGNS_PER_LFO, RATE_HZ};
     use crate::params::PersistedCables;
-    use arp_contour::Scalar;
     use ms20::calibration::Calibration;
     use ms20::hi::patchbay::{InJack, OutJack, PatchMatrix};
     use ms20::hi::voice::Voice;
@@ -1597,78 +470,139 @@ mod tests {
     const PLUG_COLORS: usize = 6;
 
     #[test]
-    fn lfo_base_is_the_default() {
-        assert_eq!(LFO_BASE, LfoSettings::default());
-    }
-
-    #[test]
-    fn twenty_four_unique_presets_in_their_categories() {
-        assert_eq!(FACTORY_PRESETS.len(), 24);
+    fn forty_four_unique_tagged_presets_in_their_categories() {
+        assert_eq!(FACTORY_PRESETS.len(), 44);
         let mut names = HashSet::new();
-        for p in FACTORY_PRESETS {
+        for p in FACTORY_PRESETS.iter() {
             assert!(
                 names.insert(p.name.to_ascii_lowercase()),
                 "duplicate preset name {:?}",
                 p.name
             );
             assert!(!p.name.is_empty() && p.name.len() <= 24, "{:?}", p.name);
+            assert!(
+                CATEGORIES.contains(&p.category.as_str()),
+                "{}: {}",
+                p.name,
+                p.category
+            );
+            assert!(p.tags.len() >= 3, "{}: tags", p.name);
+            for t in &p.tags {
+                assert!(
+                    !t.is_empty()
+                        && t.chars()
+                            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'),
+                    "{}: tag {t:?}",
+                    p.name
+                );
+            }
+            assert!(!p.description.is_empty(), "{}: description", p.name);
         }
-        let count = |c: &str| FACTORY_PRESETS.iter().filter(|p| p.category == c).count();
-        for (c, n) in [
-            ("Init", 2),
-            ("Bass", 4),
-            ("Lead", 4),
-            ("Pad", 4),
-            ("Keys", 4),
-            ("Arp", 3),
-            ("FX", 3),
-        ] {
-            assert_eq!(count(c), n, "category {c}");
+        for c in CATEGORIES {
+            let n = FACTORY_PRESETS.iter().filter(|p| p.category == c).count();
+            assert!(n >= 2, "category {c} has {n}");
         }
-        assert_eq!(FACTORY_PRESETS[0].name, "Init Poly REV1");
+        // 0.1.0's 24 keep their indices (a saved session names its preset by index).
+        for (i, name) in [
+            "Init Poly REV1",
+            "Init Poly REV2",
+            "Korg35 Acid",
+            "REV2 Sub Reese",
+            "Funky MS Pluck",
+            "Drive Saw Bass",
+            "Hard Sync Lead",
+            "Cross-Mod Screamer",
+            "Mono Glide Lead",
+            "FM Bell Lead",
+            "Lush REV2 Strings",
+            "Wide Double Pad",
+            "Tape Drift Choir",
+            "HPF Shimmer Wash",
+            "Poly Brass REV1",
+            "Clavinet Bite",
+            "Vintage Combo Organ",
+            "Glass Poly Pluck",
+            "Rising Acid Arp",
+            "Contour Wave Arp",
+            "Poly Bounce Arp",
+            "Ring Mod Sci-Fi",
+            "S&H Computer",
+            "Self-Osc Siren",
+        ]
+        .iter()
+        .enumerate()
+        {
+            assert_eq!(FACTORY_PRESETS[i].name, *name, "index {i}");
+        }
         assert_eq!(find_factory_preset("init poly rev2"), Some(1));
         // Arp presets are exactly the Arp category.
-        for p in FACTORY_PRESETS {
-            assert_eq!(p.arp.is_some(), p.category == "Arp", "{}", p.name);
+        for p in FACTORY_PRESETS.iter() {
+            assert_eq!(p.arp.params.on, p.category == "Arp", "{}", p.name);
         }
+        // At least six presets use the patchbay, both filters are represented.
+        assert!(
+            FACTORY_PRESETS
+                .iter()
+                .filter(|p| !p.cables.is_empty())
+                .count()
+                >= 6
+        );
+        assert!(
+            FACTORY_PRESETS
+                .iter()
+                .filter(|p| p.switches.get("ftype") == Some(&true))
+                .count()
+                >= 10
+        );
+        assert!(
+            FACTORY_PRESETS
+                .iter()
+                .filter(|p| p.switches.get("ftype") == Some(&false))
+                .count()
+                >= 10
+        );
     }
 
     #[test]
     fn every_id_and_value_is_valid() {
-        for p in FACTORY_PRESETS {
-            let n = p.name;
-            let mut seen = HashSet::new();
-            for &(id, v) in p.knobs {
-                assert!(DIAL_IDS.contains(&id), "{n}: unknown knob {id}");
+        for p in FACTORY_PRESETS.iter() {
+            let n = &p.name;
+            for (id, &v) in &p.knobs {
+                assert!(DIAL_IDS.contains(&id.as_str()), "{n}: unknown knob {id}");
                 assert!((0.0..=10.0).contains(&v), "{n}: {id}={v}");
-                assert!(seen.insert(id), "{n}: knob {id} twice");
             }
-            for &(id, v) in p.detents {
-                assert!(DETENT_IDS.contains(&id), "{n}: unknown detent {id}");
+            for (id, &v) in &p.detents {
+                assert!(
+                    DETENT_IDS.contains(&id.as_str()),
+                    "{n}: unknown detent {id}"
+                );
                 assert!((0..=3).contains(&v), "{n}: {id}={v}");
-                assert!(seen.insert(id), "{n}: detent {id} twice");
             }
             assert_eq!(p.detents.len(), 4, "{n}: names every detent");
-            for &(id, _) in p.switches {
-                assert!(SWITCH_IDS.contains(&id), "{n}: unknown switch {id}");
-                assert!(seen.insert(id), "{n}: switch {id} twice");
+            for id in p.switches.keys() {
+                assert!(
+                    SWITCH_IDS.contains(&id.as_str()),
+                    "{n}: unknown switch {id}"
+                );
             }
             assert_eq!(p.switches.len(), 3, "{n}: names every switch");
 
             let mut ins = HashSet::new();
             let mut outs = HashSet::new();
-            for &(a, bb, c) in p.cables {
+            for c in &p.cables {
                 assert!(
-                    OutJack::from_id(a).is_some(),
-                    "{n}: {a} is not an output jack"
+                    OutJack::from_id(&c.from).is_some(),
+                    "{n}: {} is not an output jack",
+                    c.from
                 );
                 assert!(
-                    InJack::from_id(bb).is_some(),
-                    "{n}: {bb} is not an input jack"
+                    InJack::from_id(&c.to).is_some(),
+                    "{n}: {} is not an input jack",
+                    c.to
                 );
-                assert!(ins.insert(bb), "{n}: two cables into {bb}");
-                assert!(outs.insert(a), "{n}: two cables out of {a}");
-                assert!(c < PLUG_COLORS, "{n}: colour {c}");
+                assert!(ins.insert(&c.to), "{n}: two cables into {}", c.to);
+                assert!(outs.insert(&c.from), "{n}: two cables out of {}", c.from);
+                assert!(c.color_idx < PLUG_COLORS, "{n}: colour {}", c.color_idx);
             }
 
             let o = p.output;
@@ -1681,80 +615,66 @@ mod tests {
             assert!((0.0..=100.0).contains(&o.double), "{n}: double");
             assert!((0.0..=24.0).contains(&o.drive), "{n}: drive");
             assert!((-30.0..=12.0).contains(&o.level), "{n}: level");
+            assert!(
+                o.quality_hi.is_none(),
+                "{n}: QUALITY is the computer's, not a preset's"
+            );
 
-            let mut slots = HashSet::new();
-            for &(k, s) in p.lfo_slots {
-                assert!(k < LFOS, "{n}: LFO slot {k}");
-                assert!(slots.insert(k), "{n}: LFO slot {k} twice");
+            for slot in &p.lfo_slots {
+                let s = slot.to_settings();
+                assert_eq!(
+                    *slot,
+                    crate::user_presets::SavedLfoSlot::from(s),
+                    "{n}: LFO slot in range"
+                );
                 assert!((RATE_HZ.0..=RATE_HZ.1).contains(&s.rate_hz), "{n}: rate");
-                assert!((0.0..=360.0).contains(&s.phase_deg), "{n}: phase");
-                assert!(s.fade_sec.abs() <= crate::lfo::FADE_MAX_SEC, "{n}: fade");
-                assert!((0.0..=1.0).contains(&s.shape_cont), "{n}: shape");
                 assert!(
                     (0.0..=1.0).contains(&fade_to_travel(s.fade_sec)),
                     "{n}: fade travel"
                 );
-                assert_eq!(s.level, 1.0, "{n}: LFO LEVEL is not a parameter");
             }
-            let mut routes = HashSet::new();
-            for &(k, t, d) in p.lfo_routes {
-                assert!(k < LFOS, "{n}: route LFO {k}");
-                assert!((-1.0..=1.0).contains(&d) && d != 0.0, "{n}: depth {d}");
-                assert!(routes.insert((k, t)), "{n}: route {k}->{t:?} twice");
-                assert_eq!(LfoModTarget::from_id(t.id()), Some(t));
-            }
-            for k in 0..LFOS {
-                let c = p.lfo_routes.iter().filter(|r| r.0 == k).count();
-                assert!(c <= MAX_ASSIGNS_PER_LFO, "{n}: LFO {k} has {c} routes");
+            assert!(p.lfo_patch.lfos.len() <= LFOS, "{n}: LFO lists");
+            for (k, list) in p.lfo_patch.lfos.iter().enumerate() {
+                assert!(
+                    list.len() <= MAX_ASSIGNS_PER_LFO,
+                    "{n}: LFO {k} has {} routes",
+                    list.len()
+                );
+                let mut seen = HashSet::new();
+                for r in list {
+                    assert!(
+                        LfoModTarget::from_id(&r.target).is_some(),
+                        "{n}: LFO target {}",
+                        r.target
+                    );
+                    assert!(
+                        (-1.0..=1.0).contains(&r.depth) && r.depth != 0.0,
+                        "{n}: depth {}",
+                        r.depth
+                    );
+                    assert!(seen.insert(&r.target), "{n}: route {k}->{} twice", r.target);
+                }
             }
 
-            if let Some(a) = &p.arp {
+            let a = &p.arp.params;
+            if a.on {
                 assert!(a.shape <= 7 && a.rate <= 8, "{n}: arp shape/rate");
                 assert!((1..=32).contains(&a.steps), "{n}: arp steps");
                 assert!((1..=4).contains(&a.octaves), "{n}: arp octaves");
                 assert!((10.0..=150.0).contains(&a.gate), "{n}: arp gate %");
                 assert!((0.0..=60.0).contains(&a.swing), "{n}: arp swing %");
-                for (pts, lo) in [(a.pitch_points, 0.0), (a.velocity_points, 0.01)] {
-                    if pts.is_empty() {
-                        continue;
-                    }
-                    assert_eq!(pts.first().unwrap().0, 0.0, "{n}: contour starts at x 0");
-                    assert_eq!(pts.last().unwrap().0, 1.0, "{n}: contour ends at x 1");
-                    for w in pts.windows(2) {
-                        assert!(w[0].0 < w[1].0, "{n}: contour x increases");
-                    }
-                    for &(x, y) in pts {
-                        assert!((0.0..=1.0).contains(&x) && (lo..=1.0).contains(&y), "{n}");
-                    }
-                }
-                for &(s, k) in a.step_states {
-                    assert!(s < a.steps && k != StepKind::Note, "{n}: step state {s}");
-                }
-                // The records pass arp-contour's strict validator and survive the bytes form.
-                let r = a.records();
-                let mut rows: Vec<(String, String, Option<f64>, Option<bool>)> = Vec::new();
-                r.write(&mut |k, v| {
-                    rows.push((
-                        k.to_string(),
-                        v.as_str().unwrap_or_default().to_string(),
-                        v.as_number(),
-                        v.as_bool(),
-                    ))
-                });
-                let pairs: Vec<(&str, Scalar<'_>)> = rows
-                    .iter()
-                    .map(|(k, s, num, bo)| {
-                        let v = match (num, bo) {
-                            (Some(x), _) => Scalar::Number(*x),
-                            (_, Some(bv)) => Scalar::Bool(*bv),
-                            _ => Scalar::Text(s.as_str()),
-                        };
-                        (k.as_str(), v)
-                    })
-                    .collect();
-                let strict = Records::validate(&pairs).unwrap_or_else(|e| panic!("{n}: {e}"));
-                assert_eq!(strict, r, "{n}: records valid as given");
+                assert_eq!(
+                    a.to_values(),
+                    crate::user_presets::SavedArpParams::from(a.to_values()).to_values()
+                );
+                // The records survive arp-contour's bytes form.
+                let r = p.arp_records();
                 assert_eq!(Records::from_bytes(&r.to_bytes()).unwrap(), r, "{n}: bytes");
+            } else {
+                assert!(
+                    p.arp.records.is_empty(),
+                    "{n}: records without the arpeggiator"
+                );
             }
         }
     }
@@ -1762,7 +682,7 @@ mod tests {
     #[test]
     fn every_preset_writes_every_parameter_in_range() {
         let params = Ms20Params::default();
-        for p in FACTORY_PRESETS {
+        for p in FACTORY_PRESETS.iter() {
             let rec = apply_preset_direct(&params, p);
             for id in DIAL_IDS.iter().chain(&DETENT_IDS).chain(&SWITCH_IDS) {
                 assert!(rec.normalized.contains_key(*id), "{}: {id} unset", p.name);
@@ -1785,14 +705,19 @@ mod tests {
             ] {
                 assert!(rec.normalized.contains_key(id), "{}: {id} unset", p.name);
             }
+            assert!(
+                !rec.normalized.contains_key("quality_hi"),
+                "{}: QUALITY set",
+                p.name
+            );
             for (id, v) in &rec.normalized {
                 assert!((0.0..=1.0).contains(v), "{}: {id}={v}", p.name);
             }
-            for &(id, v) in p.knobs {
+            for (id, &v) in &p.knobs {
                 let got = rec.normalized[id];
                 assert!((got - v / 10.0).abs() < 1e-6, "{}: {id}", p.name);
             }
-            for &(id, d) in p.detents {
+            for (id, &d) in &p.detents {
                 let got = rec.normalized[id];
                 assert!((got - d as f32 / 3.0).abs() < 1e-6, "{}: {id}", p.name);
             }
@@ -1802,19 +727,23 @@ mod tests {
                 p.name
             );
             assert_eq!(rec.arp.len(), ArpParam::ALL.len(), "{}: arp params", p.name);
-            assert_eq!(rec.arp["arp_on"], b(p.arp.is_some()), "{}: arp on", p.name);
-            assert_eq!(
-                params.cables.snapshot(),
-                preset_cables(p),
-                "{}: cables",
-                p.name
-            );
+            assert_eq!(rec.arp["arp_on"], b(p.arp.params.on), "{}: arp on", p.name);
+            assert_eq!(params.cables.snapshot(), p.cables, "{}: cables", p.name);
             let saved = params.lfo_patch.patch.saved();
             let n_routes: usize = saved.lfos.iter().map(Vec::len).sum();
-            assert_eq!(n_routes, p.lfo_routes.len(), "{}: LFO routes", p.name);
-            for &(k, t, d) in p.lfo_routes {
-                let got = params.lfo_patch.patch.depth(k, t).expect("route");
-                assert!((got - d).abs() < 1e-3, "{}: depth {got} vs {d}", p.name);
+            let want: usize = p.lfo_patch.lfos.iter().map(Vec::len).sum();
+            assert_eq!(n_routes, want, "{}: LFO routes", p.name);
+            for (k, list) in p.lfo_patch.lfos.iter().enumerate() {
+                for r in list {
+                    let t = LfoModTarget::from_id(&r.target).unwrap();
+                    let got = params.lfo_patch.patch.depth(k, t).expect("route");
+                    assert!(
+                        (got - r.depth).abs() < 1e-3,
+                        "{}: depth {got} vs {}",
+                        p.name,
+                        r.depth
+                    );
+                }
             }
         }
     }
@@ -1843,15 +772,71 @@ mod tests {
             rec.normalized["esp_level"],
             params.default_normalized_by_id("esp_level")
         );
+
+        // A patchbay preset's cables go, and the Init preset returns every value to its default.
+        let sh = find_factory_preset("S&H Computer").unwrap();
+        apply_preset_direct(&params, &FACTORY_PRESETS[sh]);
+        assert_eq!(params.cables.snapshot().len(), 3);
+        let rec = apply_preset_direct(&params, &init_preset());
+        assert!(params.cables.snapshot().is_empty());
+        for id in DIAL_IDS.iter().chain(&DETENT_IDS).chain(&SWITCH_IDS) {
+            assert_eq!(
+                rec.normalized[*id],
+                params.default_normalized_by_id(id),
+                "{id}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_browser_filters_by_category_and_searches_every_word() {
+        let all = filter_factory(None, "");
+        assert_eq!(all.len(), FACTORY_PRESETS.len());
+        let bass = filter_factory(Some("Bass"), "");
+        assert!(bass.len() >= 4);
+        assert!(bass.iter().all(|&i| FACTORY_PRESETS[i].category == "Bass"));
+        // Tags, name and description are searched; every word must match; case is ignored.
+        let acid = filter_factory(None, "ACID");
+        assert!(acid.contains(&find_factory_preset("Korg35 Acid").unwrap()));
+        assert!(acid.contains(&find_factory_preset("Rising Acid Arp").unwrap()));
+        let rev2_acid = filter_factory(None, "acid rev2");
+        assert_eq!(
+            rev2_acid,
+            vec![find_factory_preset("REV2 Acid Rubber").unwrap()]
+        );
+        let patch = filter_factory(None, "patchbay");
+        assert!(patch.len() >= 6, "{patch:?}");
+        assert!(filter_factory(Some("Drums"), "kick").len() == 1);
+        assert!(filter_factory(None, "no such sound").is_empty());
+        assert!(filter_factory(Some("Init"), "acid").is_empty());
+
+        // Stepping wraps within what is shown.
+        assert_eq!(step_in(&[3, 5, 9], 5, 1), Some(9));
+        assert_eq!(step_in(&[3, 5, 9], 9, 1), Some(3));
+        assert_eq!(step_in(&[3, 5, 9], 3, -1), Some(9));
+        assert_eq!(step_in(&[3, 5, 9], 4, 1), Some(3));
+        assert_eq!(step_in(&[3, 5, 9], 4, -1), Some(9));
+        assert_eq!(step_in(&[], 0, 1), None);
+        for c in CATEGORIES {
+            assert!(!filter_factory(Some(c), "").is_empty(), "{c}");
+        }
+    }
+
+    #[test]
+    fn the_factory_file_is_rejected_whole_when_malformed() {
+        assert!(parse_factory("format = 2\n").is_err());
+        assert!(parse_factory("format = 1\n[[preset]]\nname = 3\n").is_err());
+        assert!(parse_factory("not toml").is_err());
+        assert_eq!(parse_factory("format = 1\n").unwrap().len(), 0);
     }
 
     #[test]
     fn all_factory_presets_render_finite_audio_with_zero_caps() {
         let cal = Calibration::REFERENCE_2026_11_23;
         let defaults = Ms20Params::default();
-        for preset in FACTORY_PRESETS {
+        for preset in FACTORY_PRESETS.iter() {
             let cables = PersistedCables::default();
-            cables.set_cables(preset_cables(preset));
+            cables.set_cables(preset.cables.clone());
             let mut patch = PatchMatrix::new();
             for sc in cables.snapshot() {
                 assert!(patch.connect_ids(&sc.from, &sc.to), "{}", preset.name);
@@ -1862,26 +847,13 @@ mod tests {
             let knob = |name: &str| -> f64 {
                 preset
                     .knobs
-                    .iter()
-                    .find(|&&(k, _)| k == name)
-                    .map(|&(_, v)| (f64::from(v) / 10.0).clamp(0.0, 1.0))
+                    .get(name)
+                    .map(|&v| (f64::from(v) / 10.0).clamp(0.0, 1.0))
                     .unwrap_or_else(|| f64::from(defaults.default_normalized_by_id(name)))
             };
-            let det = |name: &str, def: i32| -> i32 {
-                preset
-                    .detents
-                    .iter()
-                    .find(|&&(k, _)| k == name)
-                    .map(|&(_, v)| v)
-                    .unwrap_or(def)
-            };
-            let sw = |name: &str| -> bool {
-                preset
-                    .switches
-                    .iter()
-                    .find(|&&(k, _)| k == name)
-                    .is_some_and(|&(_, v)| v)
-            };
+            let det =
+                |name: &str, def: i32| -> i32 { preset.detents.get(name).copied().unwrap_or(def) };
+            let sw = |name: &str| -> bool { preset.switches.get(name).copied().unwrap_or(false) };
             panel.waveform_one = match det("wave1", 1) {
                 0 => WaveformOne::Triangle,
                 1 => WaveformOne::Saw,

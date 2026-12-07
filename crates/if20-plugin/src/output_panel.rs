@@ -639,7 +639,7 @@ pub fn draw_bottom_bar(pixmap: &mut Pixmap, bar: &BarRects, v: &BarView<'_>, sk:
                 rev_tag
             )
         } else {
-            let presets = crate::presets::FACTORY_PRESETS;
+            let presets = &*crate::presets::FACTORY_PRESETS;
             let idx = v.preset_idx.min(presets.len().saturating_sub(1));
             format!(
                 "{:02}  {}{}   [{}]",
@@ -900,12 +900,17 @@ pub fn draw_rail_controls(
     );
 }
 
+/// Rows in each of the preset menu's columns.
+pub const MENU_ROWS: usize = 12;
+
 /// The one geometry of the upward-opening preset menu, shared by drawing, dirty tracking and
 /// hit-testing so the rows can never drift apart.
 ///
-/// Three columns above the preset VFD (same width as `preset_box`): factory presets in two
-/// columns (`rows` each, column-major), then a USER PRESETS column with `rows - 1` visible
-/// (scrollable) slots and a `+ SAVE CURRENT...` footer in its last row.
+/// Three columns above the preset VFD (same width as `preset_box`): the factory presets the
+/// browser's category and search show, in two columns ([`MENU_ROWS`] each, column-major,
+/// scrollable), then a USER PRESETS column with `rows - 1` visible (scrollable) slots and a
+/// `+ SAVE CURRENT...` footer in its last row. The header over the factory columns holds the
+/// category filter (left) and the search field (right).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PresetMenuLayout {
     pub bounds: [f32; 4],
@@ -915,7 +920,6 @@ pub struct PresetMenuLayout {
     pub gutter: f32,
     /// Rows per column.
     pub rows: usize,
-    pub n_factory: usize,
     /// `[x0, x1]` of factory column A, factory column B and the user column.
     pub cols: [[f32; 2]; 3],
     pub sk: f32,
@@ -923,8 +927,7 @@ pub struct PresetMenuLayout {
 
 impl PresetMenuLayout {
     pub fn new(bar: &BarRects, sk: f32) -> Self {
-        let n_factory = crate::presets::FACTORY_PRESETS.len();
-        let rows = n_factory.div_ceil(2).max(2);
+        let rows = MENU_ROWS;
         let pad = 8.0 * sk;
         let header_h = 30.0 * sk;
         let row_h = 34.0 * sk;
@@ -947,7 +950,6 @@ impl PresetMenuLayout {
             row_h,
             gutter,
             rows,
-            n_factory,
             cols: [[a0, a0 + fw], [b0, b0 + fw], [u0, u0 + uw]],
             sk,
         }
@@ -966,9 +968,51 @@ impl PresetMenuLayout {
         [self.cols[col][0], y0, self.cols[col][1], y1]
     }
 
-    /// Row rect of factory preset `i` (column-major: `0..rows` in A, then B).
+    /// Row rect of visible factory slot `i` (column-major: `0..rows` in A, then B).
     pub fn factory_rect(&self, i: usize) -> [f32; 4] {
         self.cell((i / self.rows).min(1), i % self.rows)
+    }
+
+    /// Visible factory slots (both columns).
+    #[inline]
+    pub fn factory_slots(&self) -> usize {
+        self.rows * 2
+    }
+
+    /// Largest valid scroll offset for `n` shown factory presets (a column's row at a time).
+    pub fn max_factory_scroll(&self, n: usize) -> usize {
+        n.saturating_sub(self.factory_slots())
+    }
+
+    fn header_rect(&self, col: usize) -> [f32; 4] {
+        let y0 = self.bounds[1] + self.pad + 2.0 * self.sk;
+        [
+            self.cols[col][0],
+            y0,
+            self.cols[col][1],
+            y0 + self.header_h - 4.0 * self.sk,
+        ]
+    }
+
+    /// The category filter in the header over factory column A (click: next; right click:
+    /// previous).
+    pub fn category_rect(&self) -> [f32; 4] {
+        self.header_rect(0)
+    }
+
+    /// The search field in the header over factory column B (click: cleared).
+    pub fn search_rect(&self) -> [f32; 4] {
+        self.header_rect(1)
+    }
+
+    /// The two factory columns (for wheel scrolling).
+    pub fn factory_columns_rect(&self) -> [f32; 4] {
+        [
+            self.cols[0][0],
+            self.rows_y0(),
+            self.cols[1][1],
+            self.bounds[3],
+        ]
     }
 
     /// Visible user-preset slots (the last user row is the save footer).
@@ -1017,14 +1061,35 @@ impl PresetMenuLayout {
 
     /// What `(fx, fy)` is on inside the open menu (`None` outside its bounds; the menu
     /// background is [`HitTarget::PresetToggle`]).
-    pub fn hit(&self, fx: f32, fy: f32, n_user: usize, scroll: usize) -> Option<HitTarget> {
+    ///
+    /// `factory` is the factory presets' indices shown (the browser's filter), of which the
+    /// first `factory_scroll` are scrolled away; a factory row answers its preset's index.
+    pub fn hit(
+        &self,
+        fx: f32,
+        fy: f32,
+        n_user: usize,
+        scroll: usize,
+        factory: &[usize],
+        factory_scroll: usize,
+    ) -> Option<HitTarget> {
         let in_rect = |r: [f32; 4]| fx >= r[0] && fx < r[2] && fy >= r[1] && fy < r[3];
         let b = self.bounds;
         if !(fx >= b[0] && fx <= b[2] && fy >= b[1] && fy <= b[3]) {
             return None;
         }
-        for i in 0..self.n_factory {
-            if in_rect(self.factory_rect(i)) {
+        if in_rect(self.category_rect()) {
+            return Some(HitTarget::PresetCategory);
+        }
+        if in_rect(self.search_rect()) {
+            return Some(HitTarget::PresetSearch);
+        }
+        let fscroll = factory_scroll.min(self.max_factory_scroll(factory.len()));
+        for slot in 0..self.factory_slots() {
+            let Some(&i) = factory.get(fscroll + slot) else {
+                break;
+            };
+            if in_rect(self.factory_rect(slot)) {
                 return Some(HitTarget::PresetItem(i));
             }
         }
@@ -1063,6 +1128,14 @@ pub struct PresetMenuView<'a> {
     pub user_presets: &'a [crate::user_presets::UserPresetSummary],
     pub user_scroll: usize,
     pub hover: Option<HitTarget>,
+    /// The factory presets' indices the browser shows (its category and search).
+    pub factory: &'a [usize],
+    /// The first of them shown.
+    pub factory_scroll: usize,
+    /// The category shown (`None`: all).
+    pub category: Option<&'a str>,
+    /// The search typed.
+    pub search: &'a str,
 }
 
 /// Draws the upward-opening two-column factory + user preset menu above the preset bar.
@@ -1116,11 +1189,55 @@ pub fn draw_preset_menu_upward(
     } else {
         "USER PRESETS".to_string()
     };
-    for (col, text) in [
-        (0, "FACTORY".to_string()),
-        (1, "FACTORY".to_string()),
-        (2, user_head),
+    // The category filter and the search field: chips in the header over the factory columns.
+    let n_shown = v.factory.len();
+    let cat_text = format!(
+        "< {} >  {}",
+        v.category.unwrap_or("ALL PRESETS").to_uppercase(),
+        n_shown
+    );
+    let search_text = if v.search.is_empty() {
+        "SEARCH: TYPE A NAME OR TAG".to_string()
+    } else {
+        format!("SEARCH: {}_", v.search.to_uppercase())
+    };
+    for (rr, active, hovered) in [
+        (
+            lay.category_rect(),
+            v.category.is_some(),
+            hover == Some(HitTarget::PresetCategory),
+        ),
+        (
+            lay.search_rect(),
+            !v.search.is_empty(),
+            hover == Some(HitTarget::PresetSearch),
+        ),
     ] {
+        fill_rrect(
+            pixmap,
+            rr[0],
+            rr[1],
+            rr[2] - rr[0],
+            rr[3] - rr[1],
+            3.5 * sk,
+            if hovered {
+                Color::from_rgba8(56, 46, 30, 235)
+            } else {
+                Color::from_rgba8(26, 24, 21, 225)
+            },
+        );
+        stroke_rrect(
+            pixmap,
+            rr[0],
+            rr[1],
+            rr[2] - rr[0],
+            rr[3] - rr[1],
+            3.5 * sk,
+            1.0 * sk,
+            Color::from_rgba8(200, 150, 76, if active || hovered { 230 } else { 120 }),
+        );
+    }
+    for (col, text) in [(0, cat_text), (1, search_text), (2, user_head)] {
         crate::panel::draw_text_5x7(
             pixmap,
             &text,
@@ -1197,8 +1314,25 @@ pub fn draw_preset_menu_upward(
     // Factory presets (two columns)
     let cell = 1.95 * sk;
     let tag_cell = 1.55 * sk;
-    for (i, preset) in crate::presets::FACTORY_PRESETS.iter().enumerate() {
-        let rr = lay.factory_rect(i);
+    let fscroll = v.factory_scroll.min(lay.max_factory_scroll(n_shown));
+    if n_shown == 0 {
+        let rr = lay.factory_rect(0);
+        crate::panel::draw_text_5x7(
+            pixmap,
+            "NO PRESET MATCHES",
+            rr[0] + 24.0 * sk,
+            (rr[1] + rr[3]) * 0.5 - 3.5 * tag_cell,
+            tag_cell,
+            rr[2] - rr[0] - 30.0 * sk,
+            Color::from_rgba8(120, 110, 96, 200),
+        );
+    }
+    for slot in 0..lay.factory_slots() {
+        let Some(&i) = v.factory.get(fscroll + slot) else {
+            break;
+        };
+        let preset = &crate::presets::FACTORY_PRESETS[i];
+        let rr = lay.factory_rect(slot);
         let cy = (rr[1] + rr[3]) * 0.5;
         let is_active = v.active_factory == Some(i);
         let is_hover = hover == Some(HitTarget::PresetItem(i));
@@ -1207,7 +1341,7 @@ pub fn draw_preset_menu_upward(
             active_dot(pixmap, rr[0] + 12.0 * sk, cy);
         }
         // Category tag, right-aligned in dim amber
-        let cat = preset.category;
+        let cat = preset.category.as_str();
         let tag_w = (cat.chars().count() as f32 - 1.0) * 6.2 * tag_cell + 5.0 * tag_cell;
         crate::panel::draw_text_5x7(
             pixmap,

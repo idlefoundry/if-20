@@ -1,5 +1,8 @@
-//! IF-20 user presets: one versioned JSON file per preset in a per-user folder, written
+//! IF-20 user presets: one versioned TOML file per preset in a per-user folder, written
 //! atomically (a temporary file in the same folder, then `fs::rename`), as CA-72's library does.
+//! The factory presets (`sounds/presets.toml`, [`parse_factory`]) are written in the same schema.
+//! 0.1.0 wrote JSON files; they are still listed and loaded, and saving one again writes its
+//! TOML file in its place.
 //!
 //! Folder ([`user_presets_dir`]):
 //! - macOS: `$HOME/Library/Application Support/Idle Foundry/IF-20/Presets`
@@ -8,7 +11,7 @@
 //! - Windows: `%APPDATA%\Idle Foundry\IF-20\Presets`
 //! - `IF20_USER_PRESETS_DIR` overrides all of them.
 //!
-//! The file name is [`sanitize_preset_name`] of the preset's name plus `.json`; the display name
+//! The file name is [`sanitize_preset_name`] of the preset's name plus `.toml`; the display name
 //! (any text) is kept inside the file.
 //!
 //! # Units in [`UserPreset`]
@@ -45,7 +48,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 /// The schema version [`UserPreset`] files are written with.
 pub const USER_PRESET_VERSION: u32 = 1;
 /// The extension of a user preset file.
-pub const USER_PRESET_EXT: &str = "json";
+pub const USER_PRESET_EXT: &str = "toml";
+/// The extension 0.1.0 wrote user presets with (read, and replaced when saved again).
+pub const LEGACY_PRESET_EXT: &str = "json";
 /// The category a preset gets when none is given.
 pub const DEFAULT_CATEGORY: &str = "User";
 /// The name a preset gets when none (or nothing usable) is given.
@@ -298,14 +303,32 @@ pub struct UserPreset {
     pub version: u32,
     pub name: String,
     pub category: String,
+    /// One line about the sound, shown by the browser.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub description: String,
+    /// Free-form tags the browser filters and searches by (`acid`, `rev2`, `patchbay`, ...).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
     pub knobs: BTreeMap<String, f32>,
     pub detents: BTreeMap<String, i32>,
     pub switches: BTreeMap<String, bool>,
     pub cables: Vec<SavedCable>,
     pub lfo_patch: SavedLfoPatch,
+    /// The four LFOs; a file may list fewer (the rest at their defaults) or more (the extra
+    /// ignored).
+    #[serde(deserialize_with = "lenient_lfo_slots")]
     pub lfo_slots: [SavedLfoSlot; LFOS],
     pub arp: SavedArpState,
     pub output: SavedOutputState,
+}
+
+fn lenient_lfo_slots<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<[SavedLfoSlot; LFOS], D::Error> {
+    let listed: Vec<SavedLfoSlot> = Vec::deserialize(d)?;
+    Ok(std::array::from_fn(|k| {
+        listed.get(k).copied().unwrap_or_default()
+    }))
 }
 
 impl Default for UserPreset {
@@ -314,6 +337,8 @@ impl Default for UserPreset {
             version: USER_PRESET_VERSION,
             name: UNTITLED.to_string(),
             category: DEFAULT_CATEGORY.to_string(),
+            description: String::new(),
+            tags: Vec::new(),
             knobs: BTreeMap::new(),
             detents: BTreeMap::new(),
             switches: BTreeMap::new(),
@@ -332,7 +357,7 @@ impl UserPreset {
         records_from_map(&self.arp.records)
     }
 
-    /// The file name this preset saves under (`<sanitized name>.json`).
+    /// The file name this preset saves under (`<sanitized name>.toml`).
     pub fn file_name(&self) -> String {
         format!("{}.{USER_PRESET_EXT}", sanitize_preset_name(&self.name))
     }
@@ -480,6 +505,8 @@ pub fn capture_user_preset(params: &Ms20Params, name: impl Into<String>) -> User
         version: USER_PRESET_VERSION,
         name: clean_display_name(&name.into()),
         category: DEFAULT_CATEGORY.to_string(),
+        description: String::new(),
+        tags: Vec::new(),
         knobs,
         detents,
         switches,
@@ -673,14 +700,13 @@ pub fn user_presets_dir() -> Option<PathBuf> {
 fn is_preset_file(path: &Path) -> bool {
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
     !name.starts_with('.')
-        && path
-            .extension()
-            .and_then(|e| e.to_str())
-            .is_some_and(|e| e.eq_ignore_ascii_case(USER_PRESET_EXT))
+        && path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
+            e.eq_ignore_ascii_case(USER_PRESET_EXT) || e.eq_ignore_ascii_case(LEGACY_PRESET_EXT)
+        })
 }
 
 /// Every readable preset file in `dir`, sorted by name (ignoring case). Files that are not
-/// presets (other extensions, temporaries, hidden files, unreadable or corrupt JSON) are
+/// presets (other extensions, temporaries, hidden files, unreadable or corrupt files) are
 /// skipped. A missing folder lists nothing.
 pub fn list_in_dir(dir: &Path) -> Vec<UserPresetSummary> {
     let Ok(rd) = fs::read_dir(dir) else {
@@ -715,7 +741,8 @@ pub fn list_user_presets() -> Vec<UserPresetSummary> {
         .unwrap_or_default()
 }
 
-/// Writes `preset` to `dir/<sanitized name>.json` (replacing a file of that name), atomically:
+/// Writes `preset` to `dir/<sanitized name>.toml` (replacing a file of that name, and 0.1.0's
+/// `.json` file of that name once the new one is in place), atomically:
 /// a temporary file of this process's own in `dir`, then a rename. The written preset carries
 /// [`USER_PRESET_VERSION`] and a cleaned display name. Returns the file's path.
 pub fn save_in_dir(dir: &Path, preset: &UserPreset) -> Result<PathBuf, String> {
@@ -725,7 +752,7 @@ pub fn save_in_dir(dir: &Path, preset: &UserPreset) -> Result<PathBuf, String> {
     if p.category.trim().is_empty() {
         p.category = DEFAULT_CATEGORY.to_string();
     }
-    let text = serde_json::to_string_pretty(&p).map_err(|e| format!("preset {}: {e}", p.name))?;
+    let text = toml::to_string_pretty(&p).map_err(|e| format!("preset {}: {e}", p.name))?;
     fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let file = dir.join(p.file_name());
     // One temporary name per write (process id and a counter), so two hosts or two plug-in
@@ -745,6 +772,10 @@ pub fn save_in_dir(dir: &Path, preset: &UserPreset) -> Result<PathBuf, String> {
         let _ = fs::remove_file(&tmp);
         format!("{}: {e}", file.display())
     })?;
+    let legacy = file.with_extension(LEGACY_PRESET_EXT);
+    if fs::symlink_metadata(&legacy).is_ok_and(|m| m.file_type().is_file()) {
+        let _ = fs::remove_file(&legacy);
+    }
     Ok(file)
 }
 
@@ -755,7 +786,7 @@ pub fn save_user_preset(preset: &UserPreset) -> Result<PathBuf, String> {
 }
 
 /// Reads a preset file. Errors name the file and say what is wrong (not found, too large,
-/// not JSON, not a preset).
+/// not TOML (or, for 0.1.0's `.json` files, not JSON), not a preset).
 pub fn load_from_path(path: &Path) -> Result<UserPreset, String> {
     let meta = fs::metadata(path).map_err(|e| format!("{}: {e}", path.display()))?;
     if !meta.is_file() {
@@ -769,8 +800,15 @@ pub fn load_from_path(path: &Path) -> Result<UserPreset, String> {
         ));
     }
     let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let mut p: UserPreset =
-        serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+    let legacy = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case(LEGACY_PRESET_EXT));
+    let mut p: UserPreset = if legacy {
+        serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?
+    } else {
+        toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?
+    };
     p.name = clean_display_name(&p.name);
     if p.category.trim().is_empty() {
         p.category = DEFAULT_CATEGORY.to_string();
@@ -778,7 +816,43 @@ pub fn load_from_path(path: &Path) -> Result<UserPreset, String> {
     Ok(p)
 }
 
-/// Deletes a preset file. Only a regular `.json` file (not a folder, not a symbolic link) is
+/// The factory file's form: `format` and its `[[preset]]` entries, each a [`UserPreset`].
+#[derive(Debug, Deserialize)]
+struct FactoryFile {
+    format: u32,
+    #[serde(default)]
+    preset: Vec<UserPreset>,
+}
+
+/// The factory presets' file format this version reads.
+pub const FACTORY_FORMAT: u32 = 1;
+
+/// Parses a factory preset file (`sounds/presets.toml`): each entry a preset in the user files'
+/// schema, its name cleaned, its category defaulted. An unknown `format` or a malformed entry is
+/// an error naming it.
+pub fn parse_factory(text: &str) -> Result<Vec<UserPreset>, String> {
+    let file: FactoryFile = toml::from_str(text).map_err(|e| format!("factory presets: {e}"))?;
+    if file.format != FACTORY_FORMAT {
+        return Err(format!(
+            "factory presets: format {} (this version reads {FACTORY_FORMAT})",
+            file.format
+        ));
+    }
+    Ok(file
+        .preset
+        .into_iter()
+        .map(|mut p| {
+            p.version = USER_PRESET_VERSION;
+            p.name = clean_display_name(&p.name);
+            if p.category.trim().is_empty() {
+                p.category = DEFAULT_CATEGORY.to_string();
+            }
+            p
+        })
+        .collect())
+}
+
+/// Deletes a preset file. Only a regular `.toml` or `.json` file (not a folder, not a symbolic link) is
 /// removed.
 pub fn delete_preset(path: &Path) -> Result<(), String> {
     let meta = fs::symlink_metadata(path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -1006,7 +1080,7 @@ mod tests {
 
         // Save, list, load.
         let path = save_in_dir(&tmp.0, &preset).unwrap();
-        assert_eq!(path, tmp.0.join("Acid - Test- 1.json"));
+        assert_eq!(path, tmp.0.join("Acid - Test- 1.toml"));
         assert_eq!(path.parent(), Some(tmp.0.as_path()));
         let listed = list_in_dir(&tmp.0);
         assert_eq!(listed.len(), 1);
@@ -1050,11 +1124,11 @@ mod tests {
         // Factory preset -> what it set -> a user preset -> saved -> loaded -> applied: the
         // same values and persisted state.
         let tmp = TempDir::new("factory");
-        for f in FACTORY_PRESETS {
+        for f in FACTORY_PRESETS.iter() {
             let src = Ms20Params::default();
             let rec = apply_preset_direct(&src, f);
-            let mut base = capture_user_preset(&src, f.name);
-            base.category = f.category.to_string();
+            let mut base = capture_user_preset(&src, &f.name);
+            base.category = f.category.clone();
             let user = preset_from_recording(&rec, &src, &base);
             let path = save_in_dir(&tmp.0, &user).unwrap();
             let loaded = load_from_path(&path).unwrap();
@@ -1145,7 +1219,7 @@ mod tests {
             ..UserPreset::default()
         };
         let path = save_in_dir(&tmp.0, &preset).unwrap();
-        assert_eq!(path, tmp.0.join("escape.json"));
+        assert_eq!(path, tmp.0.join("escape.toml"));
         assert_eq!(load_from_path(&path).unwrap().name, "../../escape");
         // Deleting refuses folders and other files.
         assert!(delete_preset(&tmp.0).is_err());
@@ -1322,6 +1396,49 @@ mod tests {
                 assert!(s.ends_with("idle-foundry/if-20/presets"), "{s}");
             }
         }
+    }
+
+    #[test]
+    fn toml_is_versioned_and_readable() {
+        let params = Ms20Params::default();
+        let mut p = capture_user_preset(&params, "Readable");
+        p.tags = vec!["warm".into(), "rev1".into()];
+        p.description = "A test sound.".into();
+        let text = toml::to_string_pretty(&p).unwrap();
+        let v: toml::Value = toml::from_str(&text).unwrap();
+        assert_eq!(v["version"].as_integer(), Some(1));
+        assert_eq!(v["category"].as_str(), Some("User"));
+        assert_eq!(v["knobs"]["lp_cut"].as_float().unwrap() as f32, 6.8);
+        assert_eq!(v["lfo_slots"].as_array().unwrap().len(), LFOS);
+        assert_eq!(v["lfo_slots"][0]["wave"].as_str(), Some("Triangle"));
+        assert_eq!(v["output"]["quality_hi"].as_bool(), Some(false));
+        assert_eq!(v["arp"]["records"]["pitch_preset"].as_str(), Some("rise"));
+        assert_eq!(v["tags"][1].as_str(), Some("rev1"));
+        let back: UserPreset = toml::from_str(&text).unwrap();
+        assert_eq!(back, p);
+    }
+
+    #[test]
+    fn a_legacy_json_preset_loads_and_is_replaced_when_saved() {
+        let tmp = TempDir::new("legacy");
+        let params = Ms20Params::default();
+        let p = capture_user_preset(&params, "Old One");
+        let old = tmp.0.join("Old One.json");
+        fs::write(&old, serde_json::to_string_pretty(&p).unwrap()).unwrap();
+        let listed = list_in_dir(&tmp.0);
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].path, old);
+        let loaded = load_from_path(&old).unwrap();
+        assert_eq!(loaded, p);
+        let new = save_in_dir(&tmp.0, &loaded).unwrap();
+        assert_eq!(new, tmp.0.join("Old One.toml"));
+        assert!(!old.exists(), "the JSON file is replaced");
+        assert_eq!(list_in_dir(&tmp.0).len(), 1);
+        assert_eq!(load_from_path(&new).unwrap(), p);
+        // A corrupt TOML file is reported, not listed.
+        fs::write(tmp.0.join("broken.toml"), "name = [").unwrap();
+        assert!(load_from_path(&tmp.0.join("broken.toml")).is_err());
+        assert_eq!(list_in_dir(&tmp.0).len(), 1);
     }
 
     #[test]

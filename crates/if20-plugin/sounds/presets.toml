@@ -1,0 +1,2297 @@
+# IF-20's factory presets, built into the plug-in (`presets::FACTORY_PRESETS`). A user preset
+# file (`<user presets folder>/<name>.toml`) has the same fields, so a factory preset saved
+# from the browser reads exactly like an entry here.
+#
+# Every preset names a `category` the browser filters by and `tags` it searches; a value it
+# does not name is at its default:
+# - `knobs`: the front panel's dials in panel units, 0 to 10 (ids as `params.rs` registers
+#   them: `lp_cut`, `hp_peak`, `eg2_attack`, ...);
+# - `detents`: `wave1` (0 triangle, 1 sawtooth, 2 pulse, 3 noise), `scale1` (0 32', 1 16',
+#   2 8', 3 4'), `wave2` (0 sawtooth, 1 square, 2 pulse, 3 ring), `scale2` (0 16', 1 8',
+#   2 4', 3 2');
+# - `switches`: `sync`, `fm` and `ftype` (false REV 1, the Korg35 filter; true REV 2, the
+#   LM13600 filter);
+# - `output`: the Output, Voices and Stereo stage (`poly`, `voices` 2 to 10, `entropy`,
+#   `spread` and `inner` 0 to 1, `double` cents, `drive` dB 0 to 24, `level` dB -30 to 12);
+# - `cables`: patchbay cables from an output jack to an input jack (`color_idx` 0 to 5);
+# - `lfo_slots`, `lfo_patch`: the four LFOs' settings and their routes;
+# - `arp`: the arpeggiator's parameters and drawn contour (arp-contour's keyed records).
+#
+# The first 24 keep their places: a session saved by 0.1.0 names its preset by its index.
+# `tests/factory_presets.rs` checks every one parses, names only real parameters and jacks,
+# renders finite audio and switches with nothing allocated on the audio thread.
+
+format = 1
+
+[[preset]]
+name = "Init Poly REV1"
+category = "Init"
+tags = ["init", "poly", "rev1"]
+description = "A plain sawtooth patch through the REV 1 (Korg35) low-pass: the starting point for a sound of your own."
+
+[preset.knobs]
+pw = 5.0
+porta = 0.0
+pitch = 5.0
+tune = 5.0
+lvl1 = 7.0
+lvl2 = 3.0
+fm_mg = 0.0
+fm_eg1 = 0.0
+hp_cut = 0.0
+hp_peak = 2.0
+hp_mg = 0.0
+hp_eg2 = 0.0
+lp_cut = 6.8
+lp_peak = 4.5
+lp_mg = 0.0
+lp_eg2 = 4.0
+mg_wave = 5.0
+mg_freq = 4.5
+eg1_delay = 0.0
+eg1_attack = 0.0
+eg1_release = 2.0
+eg2_hold = 0.0
+eg2_attack = 0.2
+eg2_decay = 3.5
+eg2_sustain = 6.5
+eg2_release = 2.5
+volume = 7.0
+
+[preset.detents]
+wave1 = 1
+scale1 = 2
+wave2 = 0
+scale2 = 1
+
+[preset.switches]
+sync = false
+fm = false
+ftype = false
+
+
+[[preset]]
+name = "Init Poly REV2"
+category = "Init"
+tags = ["init", "poly", "rev2"]
+description = "The same plain patch through the REV 2 (LM13600) low-pass."
+
+[preset.knobs]
+pw = 5.0
+porta = 0.0
+pitch = 5.0
+tune = 5.0
+lvl1 = 7.0
+lvl2 = 3.0
+fm_mg = 0.0
+fm_eg1 = 0.0
+hp_cut = 0.0
+hp_peak = 2.0
+hp_mg = 0.0
+hp_eg2 = 0.0
+lp_cut = 6.8
+lp_peak = 4.5
+lp_mg = 0.0
+lp_eg2 = 4.0
+mg_wave = 5.0
+mg_freq = 4.5
+eg1_delay = 0.0
+eg1_attack = 0.0
+eg1_release = 2.0
+eg2_hold = 0.0
+eg2_attack = 0.2
+eg2_decay = 3.5
+eg2_sustain = 6.5
+eg2_release = 2.5
+volume = 7.0
+
+[preset.detents]
+wave1 = 1
+scale1 = 2
+wave2 = 0
+scale2 = 1
+
+[preset.switches]
+sync = false
+fm = false
+ftype = true
+
+
+[[preset]]
+name = "Korg35 Acid"
+category = "Acid"
+tags = ["acid", "mono", "rev1", "glide", "303"]
+description = "32' sawtooth and square into a screaming Korg35 low-pass with a short filter envelope and a little glide."
+
+[preset.knobs]
+pw = 5.0
+porta = 1.2
+pitch = 5.0
+tune = 5.0
+lvl1 = 8.5
+lvl2 = 6.0
+hp_cut = 1.5
+hp_peak = 6.2
+lp_cut = 3.2
+lp_peak = 7.8
+lp_eg2 = 6.8
+eg2_hold = 0.0
+eg2_attack = 0.0
+eg2_decay = 2.8
+eg2_sustain = 1.5
+eg2_release = 1.8
+volume = 7.5
+
+[preset.detents]
+wave1 = 1
+scale1 = 0
+wave2 = 1
+scale2 = 0
+
+[preset.switches]
+sync = false
+fm = false
+ftype = false
+
+[preset.output]
+poly = false
+spread = 0.0
+drive = 6.0
+
+
+[[preset]]
+name = "REV2 Sub Reese"
+category = "Bass"
+tags = ["bass", "unison", "rev2", "detuned", "dnb"]
+description = "Two 16' sawtooths a few cents apart through the LM13600 low-pass; the beating does the Reese movement."
+
+[preset.knobs]
+pw = 5.0
+porta = 0.6
+pitch = 5.07
+tune = 5.0
+lvl1 = 8.0
+lvl2 = 8.0
+hp_cut = 0.6
+hp_peak = 1.0
+lp_cut = 3.8
+lp_peak = 3.2
+lp_eg2 = 2.6
+eg2_attack = 0.0
+eg2_decay = 5.0
+eg2_sustain = 7.0
+eg2_release = 2.0
+volume = 7.5
+
+[preset.detents]
+wave1 = 1
+scale1 = 1
+wave2 = 0
+scale2 = 0
+
+[preset.switches]
+sync = false
+fm = false
+ftype = true
+
+[preset.output]
+poly = false
+unison = true
+voices = 3
+entropy = 0.1
+note_priority = 0
+retrigger = false
+spread = 0.45
+drive = 5.0
+
+[preset.lfo_patch]
+lfos = [[{ target = "lp_cut", depth = 0.06 }], [], [], []]
+
+[[preset.lfo_slots]]
+rate_hz = 0.22
+
+
+[[preset]]
+name = "Funky MS Pluck"
+category = "Bass"
+tags = ["bass", "mono", "rev1", "pluck", "funk"]
+description = "A narrow pulse over a square an octave up, a snappy filter envelope into a resonant Korg35."
+
+[preset.knobs]
+pw = 3.4
+porta = 0.0
+pitch = 5.0
+tune = 5.0
+lvl1 = 8.0
+lvl2 = 3.5
+hp_cut = 2.0
+hp_peak = 2.5
+lp_cut = 2.6
+lp_peak = 6.5
+lp_eg2 = 7.0
+eg2_attack = 0.0
+eg2_decay = 2.0
+eg2_sustain = 0.0
+eg2_release = 1.5
+volume = 7.5
+
+[preset.detents]
+wave1 = 2
+scale1 = 1
+wave2 = 1
+scale2 = 1
+
+[preset.switches]
+sync = false
+fm = false
+ftype = false
+
+[preset.output]
+poly = false
+spread = 0.0
+drive = 3.0
+
+
+[[preset]]
+name = "Drive Saw Bass"
+category = "Bass"
+tags = ["bass", "mono", "drive", "rev1"]
+description = "A driven 16' sawtooth bass with the low-pass closed down for weight."
+
+[preset.knobs]
+pw = 5.0
+porta = 0.4
+pitch = 4.96
+tune = 5.0
+lvl1 = 8.5
+lvl2 = 7.0
+hp_cut = 0.8
+hp_peak = 2.0
+lp_cut = 4.0
+lp_peak = 5.5
+lp_eg2 = 5.0
+eg2_attack = 0.0
+eg2_decay = 3.5
+eg2_sustain = 5.0
+eg2_release = 1.8
+volume = 7.5
+
+[preset.detents]
+wave1 = 1
+scale1 = 1
+wave2 = 0
+scale2 = 0
+
+[preset.switches]
+sync = false
+fm = false
+ftype = false
+
+[preset.output]
+poly = false
+spread = 0.0
+drive = 12.0
+level = -2.0
+
+
+[[preset]]
+name = "Hard Sync Lead"
+category = "Lead"
+tags = ["lead", "mono", "sync", "eg1"]
+description = "VCO 2 hard-synced to VCO 1, its pitch swept by EG 1: the classic sync rip."
+
+[preset.knobs]
+pw = 5.0
+porta = 0.8
+pitch = 7.4
+tune = 5.0
+lvl1 = 2.5
+lvl2 = 9.0
+fm_eg1 = 4.5
+hp_cut = 0.5
+hp_peak = 1.5
+lp_cut = 8.2
+lp_peak = 4.8
+lp_eg2 = 3.5
+eg1_delay = 0.0
+eg1_attack = 1.8
+eg1_release = 3.5
+eg2_attack = 0.0
+eg2_decay = 4.5
+eg2_sustain = 7.5
+eg2_release = 2.2
+volume = 7.2
+
+[preset.detents]
+wave1 = 1
+scale1 = 1
+wave2 = 0
+scale2 = 2
+
+[preset.switches]
+sync = true
+fm = false
+ftype = false
+
+[preset.output]
+poly = false
+voices = 6
+entropy = 0.06
+doubled = true
+spread = 0.55
+double = 18.0
+drive = 5.0
+
+
+[[preset]]
+name = "Cross-Mod Screamer"
+category = "Lead"
+tags = ["lead", "mono", "fm", "aggressive"]
+description = "VCO 1 modulating VCO 2 at audio rate into both filters' peaks: the MS-20's scream."
+
+[preset.knobs]
+pw = 5.0
+porta = 1.5
+pitch = 6.2
+tune = 5.0
+lvl1 = 1.5
+lvl2 = 8.5
+fm_eg1 = 2.5
+hp_cut = 2.8
+hp_peak = 6.0
+lp_cut = 6.5
+lp_peak = 7.4
+lp_eg2 = 4.0
+eg1_attack = 0.8
+eg1_release = 3.0
+eg2_attack = 0.1
+eg2_decay = 4.5
+eg2_sustain = 7.0
+eg2_release = 2.5
+volume = 7.0
+
+[preset.detents]
+wave1 = 0
+scale1 = 2
+wave2 = 0
+scale2 = 1
+
+[preset.switches]
+sync = false
+fm = true
+ftype = false
+
+[preset.output]
+poly = false
+spread = 0.0
+drive = 6.0
+
+
+[[preset]]
+name = "Mono Glide Lead"
+category = "Lead"
+tags = ["lead", "mono", "unison", "rev2", "glide", "vibrato", "lfo"]
+description = "A gliding REV 2 unison lead whose vibrato fades in on each note."
+
+[preset.knobs]
+pw = 4.0
+porta = 2.4
+pitch = 5.08
+tune = 5.0
+lvl1 = 8.0
+lvl2 = 7.5
+hp_cut = 2.2
+hp_peak = 5.0
+lp_cut = 5.4
+lp_peak = 8.2
+lp_eg2 = 5.2
+mg_wave = 5.0
+mg_freq = 6.2
+eg2_attack = 0.1
+eg2_decay = 4.0
+eg2_sustain = 7.2
+eg2_release = 3.0
+volume = 7.2
+
+[preset.detents]
+wave1 = 1
+scale1 = 2
+wave2 = 0
+scale2 = 2
+
+[preset.switches]
+sync = false
+fm = false
+ftype = true
+
+[preset.output]
+poly = false
+unison = true
+voices = 4
+entropy = 0.12
+retrigger = false
+spread = 0.72
+inner = 0.15
+drive = 3.5
+
+[preset.lfo_patch]
+lfos = [[{ target = "pitch", depth = 0.008 }, { target = "tune", depth = 0.004 }], [], [], []]
+
+[[preset.lfo_slots]]
+fade_sec = 1.2
+mode = "Retrig"
+rate_hz = 5.6
+
+
+[[preset]]
+name = "FM Bell Lead"
+category = "Keys"
+tags = ["bell", "fm", "poly", "digital"]
+description = "VCO 1's triangle modulating VCO 2 at a clangorous interval, a fast decay and an open filter."
+
+[preset.knobs]
+pw = 5.0
+porta = 0.3
+pitch = 7.1
+tune = 5.0
+lvl1 = 2.0
+lvl2 = 8.0
+fm_eg1 = 2.0
+hp_cut = 1.5
+hp_peak = 2.0
+lp_cut = 8.0
+lp_peak = 2.0
+lp_eg2 = 2.5
+eg1_attack = 0.0
+eg1_release = 4.0
+eg2_attack = 0.0
+eg2_decay = 6.0
+eg2_sustain = 1.5
+eg2_release = 5.0
+volume = 7.0
+
+[preset.detents]
+wave1 = 0
+scale1 = 2
+wave2 = 0
+scale2 = 2
+
+[preset.switches]
+sync = false
+fm = true
+ftype = false
+
+[preset.output]
+poly = false
+doubled = true
+double = 12.0
+drive = 1.0
+
+
+[[preset]]
+name = "Lush REV2 Strings"
+category = "Strings"
+tags = ["strings", "poly", "rev2", "pwm", "patchbay", "lfo"]
+description = "The MG's triangle patched into PWM IN for an ensemble shimmer, a slow LFO on the cutoff."
+
+[preset.knobs]
+pw = 5.0
+porta = 0.0
+pitch = 5.06
+tune = 5.0
+lvl1 = 8.0
+lvl2 = 5.0
+hp_cut = 1.0
+hp_peak = 1.0
+lp_cut = 6.4
+lp_peak = 3.0
+lp_eg2 = 3.2
+mg_wave = 5.0
+mg_freq = 3.8
+eg2_attack = 2.6
+eg2_decay = 5.0
+eg2_sustain = 8.0
+eg2_release = 4.5
+volume = 7.0
+
+[preset.detents]
+wave1 = 2
+scale1 = 2
+wave2 = 0
+scale2 = 1
+
+[preset.switches]
+sync = false
+fm = false
+ftype = true
+
+[preset.output]
+entropy = 0.14
+doubled = true
+spread = 0.85
+inner = 0.25
+double = 16.0
+
+[[preset.cables]]
+from = "mg_tri"
+to = "pwm_in"
+color_idx = 0
+
+[preset.lfo_patch]
+lfos = [[{ target = "lp_cut", depth = 0.04 }], [], [], []]
+
+[[preset.lfo_slots]]
+rate_hz = 0.18
+
+
+[[preset]]
+name = "Wide Double Pad"
+category = "Pad"
+tags = ["pad", "poly", "stereo", "double", "lfo", "wide"]
+description = "Two detuned 8' sawtooths in DOUBLE stereo, the LFOs breathing the width and inner spread."
+
+[preset.knobs]
+pw = 5.0
+pitch = 5.05
+tune = 5.0
+lvl1 = 7.5
+lvl2 = 7.0
+hp_cut = 1.2
+hp_peak = 1.5
+lp_cut = 5.5
+lp_peak = 2.5
+lp_eg2 = 2.0
+eg2_attack = 3.5
+eg2_decay = 5.0
+eg2_sustain = 8.0
+eg2_release = 5.5
+volume = 7.0
+
+[preset.detents]
+wave1 = 1
+scale1 = 2
+wave2 = 0
+scale2 = 1
+
+[preset.switches]
+sync = false
+fm = false
+ftype = false
+
+[preset.output]
+entropy = 0.12
+doubled = true
+spread = 0.9
+inner = 0.4
+double = 22.0
+
+[preset.lfo_patch]
+lfos = [[{ target = "spread", depth = 0.12 }], [{ target = "inner", depth = 0.3 }], [], []]
+
+[[preset.lfo_slots]]
+rate_hz = 0.12
+
+[[preset.lfo_slots]]
+phase_deg = 90.0
+rate_hz = 0.35
+
+
+[[preset]]
+name = "Tape Drift Choir"
+category = "Pad"
+tags = ["pad", "poly", "choir", "drift", "lfo", "vintage"]
+description = "Pulse and 4' sawtooth through a resonant high-pass, every voice drifting on its own LFO like worn tape."
+
+[preset.knobs]
+pw = 4.0
+pitch = 5.0
+tune = 5.0
+lvl1 = 7.5
+lvl2 = 3.0
+hp_cut = 2.5
+hp_peak = 3.5
+lp_cut = 5.0
+lp_peak = 5.0
+lp_eg2 = 1.0
+eg2_attack = 4.0
+eg2_decay = 5.0
+eg2_sustain = 8.5
+eg2_release = 6.0
+volume = 7.0
+
+[preset.detents]
+wave1 = 2
+scale1 = 2
+wave2 = 0
+scale2 = 2
+
+[preset.switches]
+sync = false
+fm = false
+ftype = false
+
+[preset.output]
+entropy = 0.25
+doubled = true
+spread = 0.85
+inner = 0.25
+double = 16.0
+
+[preset.lfo_patch]
+lfos = [[{ target = "tune", depth = 0.006 }], [{ target = "lp_cut", depth = 0.05 }], [], []]
+
+[[preset.lfo_slots]]
+mono = false
+rate_hz = 0.21
+
+[[preset.lfo_slots]]
+rate_hz = 0.07
+wave = "Skewed"
+
+
+[[preset]]
+name = "HPF Shimmer Wash"
+category = "Pad"
+tags = ["pad", "poly", "hpf", "shimmer", "lfo", "ambient"]
+description = "High oscillators through a resonant high-pass swept slowly by one LFO and shimmered per voice by another."
+
+[preset.knobs]
+pw = 5.0
+pitch = 6.75
+tune = 5.0
+lvl1 = 7.0
+lvl2 = 4.0
+hp_cut = 5.5
+hp_peak = 6.5
+lp_cut = 8.5
+lp_peak = 2.0
+lp_eg2 = 1.0
+eg2_attack = 5.0
+eg2_decay = 6.0
+eg2_sustain = 7.0
+eg2_release = 7.0
+volume = 7.0
+
+[preset.detents]
+wave1 = 1
+scale1 = 3
+wave2 = 1
+scale2 = 3
+
+[preset.switches]
+sync = false
+fm = false
+ftype = false
+
+[preset.output]
+entropy = 0.12
+doubled = true
+spread = 1.0
+inner = 0.35
+double = 20.0
+
+[preset.lfo_patch]
+lfos = [[{ target = "hp_cut", depth = 0.08 }], [{ target = "hp_peak", depth = 0.05 }], [], []]
+
+[[preset.lfo_slots]]
+rate_hz = 0.4
+
+[[preset.lfo_slots]]
+mono = false
+rate_hz = 3.1
+
+
+[[preset]]
+name = "Poly Brass REV1"
+category = "Brass"
+tags = ["brass", "poly", "rev1", "stab"]
+description = "Two sawtooths and a slow-ish filter attack opening the Korg35: the brass blat."
+
+[preset.knobs]
+pw = 5.0
+pitch = 5.04
+tune = 5.0
+lvl1 = 8.0
+lvl2 = 6.0
+hp_cut = 0.8
+hp_peak = 1.5
+lp_cut = 3.8
+lp_peak = 3.0
+lp_eg2 = 6.5
+eg2_attack = 1.2
+eg2_decay = 4.0
+eg2_sustain = 6.0
+eg2_release = 2.5
+volume = 7.0
+
+[preset.detents]
+wave1 = 1
+scale1 = 2
+wave2 = 0
+scale2 = 1
+
+[preset.switches]
+sync = false
+fm = false
+ftype = false
+
+[preset.output]
+entropy = 0.1
+spread = 0.7
+
+
+[[preset]]
+name = "Clavinet Bite"
+category = "Keys"
+tags = ["keys", "clav", "poly", "funk", "pluck"]
+description = "A biting pulse with a fast decay, played like a clavinet."
+
+[preset.knobs]
+pw = 1.5
+pitch = 5.0
+tune = 5.0
+lvl1 = 8.0
+lvl2 = 2.0
+hp_cut = 3.5
+hp_peak = 4.0
+lp_cut = 5.0
+lp_peak = 5.5
+lp_eg2 = 5.5
+eg2_attack = 0.0
+eg2_decay = 2.2
+eg2_sustain = 2.5
+eg2_release = 0.8
+volume = 7.2
+
+[preset.detents]
+wave1 = 2
+scale1 = 2
+wave2 = 2
+scale2 = 2
+
+[preset.switches]
+sync = false
+fm = false
+ftype = false
+
+[preset.output]
+voices = 6
+drive = 2.0
+
+
+[[preset]]
+name = "Vintage Combo Organ"
+category = "Keys"
+tags = ["organ", "keys", "poly", "vibrato", "vintage"]
+description = "Square 8' and square 4', an organ gate envelope, MG vibrato on both oscillators."
+
+[preset.knobs]
+pw = 5.0
+pitch = 5.0
+tune = 5.0
+lvl1 = 7.0
+lvl2 = 6.0
+fm_mg = 0.6
+hp_cut = 1.0
+hp_peak = 1.0
+lp_cut = 7.0
+lp_peak = 1.0
+lp_eg2 = 0.0
+mg_wave = 5.0
+mg_freq = 6.5
+eg2_attack = 0.0
+eg2_decay = 0.0
+eg2_sustain = 10.0
+eg2_release = 0.6
+volume = 7.0
+
+[preset.detents]
+wave1 = 2
+scale1 = 2
+wave2 = 1
+scale2 = 2
+
+[preset.switches]
+sync = false
+fm = false
+ftype = false
+
+
+[[preset]]
+name = "Glass Poly Pluck"
+category = "Pluck"
+tags = ["pluck", "poly", "glass", "bright"]
+description = "A bright, glassy poly pluck with a quick decay and a long release."
+
+[preset.knobs]
+pw = 5.0
+pitch = 5.0
+tune = 5.0
+lvl1 = 7.0
+lvl2 = 4.0
+hp_cut = 2.0
+hp_peak = 3.5
+lp_cut = 6.0
+lp_peak = 6.5
+lp_eg2 = 4.5
+eg2_attack = 0.0
+eg2_decay = 3.0
+eg2_sustain = 1.0
+eg2_release = 3.5
+volume = 7.0
+
+[preset.detents]
+wave1 = 0
+scale1 = 3
+wave2 = 2
+scale2 = 2
+
+[preset.switches]
+sync = false
+fm = false
+ftype = true
+
+[preset.output]
+doubled = true
+spread = 0.9
+
+
+[[preset]]
+name = "Rising Acid Arp"
+category = "Arp"
+tags = ["arp", "acid", "mono", "rev1", "sequence"]
+description = "A drawn rising arpeggio through the acid filter."
+
+[preset.knobs]
+pw = 5.0
+porta = 1.2
+pitch = 5.0
+tune = 5.0
+lvl1 = 8.5
+lvl2 = 6.0
+hp_cut = 1.5
+hp_peak = 6.2
+lp_cut = 3.2
+lp_peak = 7.8
+lp_eg2 = 6.8
+eg2_hold = 0.0
+eg2_attack = 0.0
+eg2_decay = 2.8
+eg2_sustain = 1.5
+eg2_release = 1.8
+volume = 7.5
+
+[preset.detents]
+wave1 = 1
+scale1 = 1
+wave2 = 1
+scale2 = 1
+
+[preset.switches]
+sync = false
+fm = false
+ftype = false
+
+[preset.output]
+poly = false
+spread = 0.0
+drive = 6.0
+
+[preset.arp.params]
+gate = 55.0
+octaves = 2
+on = true
+steps = 16
+swing = 12.0
+
+[preset.arp.records]
+pitch_edited = true
+"pitch_point.1.x" = 0.0
+"pitch_point.1.y" = 0.0
+"pitch_point.2.x" = 0.22
+"pitch_point.2.y" = 0.32
+"pitch_point.3.x" = 0.38
+"pitch_point.3.y" = 0.12
+"pitch_point.4.x" = 0.6
+"pitch_point.4.y" = 0.62
+"pitch_point.5.x" = 0.76
+"pitch_point.5.y" = 0.44
+"pitch_point.6.x" = 1.0
+"pitch_point.6.y" = 1.0
+pitch_preset = "rise"
+"step_state.11" = "rest"
+"step_state.5" = "tie"
+"velocity_point.1.x" = 0.0
+"velocity_point.1.y" = 1.0
+"velocity_point.2.x" = 0.12
+"velocity_point.2.y" = 0.45
+"velocity_point.3.x" = 0.25
+"velocity_point.3.y" = 1.0
+"velocity_point.4.x" = 0.5
+"velocity_point.4.y" = 0.5
+"velocity_point.5.x" = 1.0
+"velocity_point.5.y" = 0.9
+
+
+[[preset]]
+name = "Contour Wave Arp"
+category = "Arp"
+tags = ["arp", "drawn", "rev2", "lfo", "triplet"]
+description = "One cycle of a drawn wave across twelve triplet-eighth steps, an LFO synced to a bar on the cutoff."
+
+[preset.knobs]
+pw = 5.0
+pitch = 5.04
+tune = 5.0
+lvl1 = 7.5
+lvl2 = 4.0
+hp_cut = 1.0
+hp_peak = 2.0
+lp_cut = 5.2
+lp_peak = 5.5
+lp_eg2 = 4.0
+eg2_attack = 0.0
+eg2_decay = 3.0
+eg2_sustain = 3.0
+eg2_release = 2.5
+volume = 7.0
+
+[preset.detents]
+wave1 = 1
+scale1 = 2
+wave2 = 1
+scale2 = 2
+
+[preset.switches]
+sync = false
+fm = false
+ftype = true
+
+[preset.output]
+doubled = true
+spread = 0.8
+
+[preset.lfo_patch]
+lfos = [[{ target = "lp_cut", depth = 0.12 }], [], [], []]
+
+[[preset.lfo_slots]]
+division = "Bar"
+timed = true
+
+[preset.arp.params]
+gate = 80.0
+octaves = 2
+on = true
+rate = 3
+steps = 12
+
+[preset.arp.records]
+pitch_edited = true
+"pitch_point.1.x" = 0.0
+"pitch_point.1.y" = 0.5
+"pitch_point.2.x" = 0.125
+"pitch_point.2.y" = 0.85
+"pitch_point.3.x" = 0.25
+"pitch_point.3.y" = 1.0
+"pitch_point.4.x" = 0.375
+"pitch_point.4.y" = 0.85
+"pitch_point.5.x" = 0.5
+"pitch_point.5.y" = 0.5
+"pitch_point.6.x" = 0.625
+"pitch_point.6.y" = 0.15
+"pitch_point.7.x" = 0.75
+"pitch_point.7.y" = 0.0
+"pitch_point.8.x" = 0.875
+"pitch_point.8.y" = 0.15
+"pitch_point.9.x" = 1.0
+"pitch_point.9.y" = 0.5
+pitch_preset = "rise"
+
+
+[[preset]]
+name = "Poly Bounce Arp"
+category = "Arp"
+tags = ["arp", "poly", "bounce", "drawn"]
+description = "A ball bouncing to rest: falling contour peaks, decaying velocity, short gates."
+
+[preset.knobs]
+pw = 5.0
+pitch = 5.0
+tune = 5.0
+lvl1 = 7.0
+lvl2 = 4.0
+hp_cut = 1.5
+hp_peak = 3.0
+lp_cut = 6.2
+lp_peak = 5.0
+lp_eg2 = 3.5
+eg2_attack = 0.0
+eg2_decay = 2.4
+eg2_sustain = 0.5
+eg2_release = 2.0
+volume = 7.0
+
+[preset.detents]
+wave1 = 0
+scale1 = 3
+wave2 = 2
+scale2 = 2
+
+[preset.switches]
+sync = false
+fm = false
+ftype = false
+
+[preset.output]
+doubled = true
+spread = 0.9
+inner = 0.2
+
+[preset.arp.params]
+gate = 40.0
+octaves = 3
+on = true
+rests_ties = true
+steps = 16
+
+[preset.arp.records]
+pitch_edited = true
+"pitch_point.1.x" = 0.0
+"pitch_point.1.y" = 1.0
+"pitch_point.2.x" = 0.18
+"pitch_point.2.y" = 0.0
+"pitch_point.3.x" = 0.34
+"pitch_point.3.y" = 0.7
+"pitch_point.4.x" = 0.48
+"pitch_point.4.y" = 0.0
+"pitch_point.5.x" = 0.6
+"pitch_point.5.y" = 0.45
+"pitch_point.6.x" = 0.7
+"pitch_point.6.y" = 0.0
+"pitch_point.7.x" = 0.78
+"pitch_point.7.y" = 0.25
+"pitch_point.8.x" = 0.85
+"pitch_point.8.y" = 0.0
+"pitch_point.9.x" = 1.0
+"pitch_point.9.y" = 0.1
+pitch_preset = "rise"
+"step_state.15" = "rest"
+"velocity_point.1.x" = 0.0
+"velocity_point.1.y" = 1.0
+"velocity_point.2.x" = 0.5
+"velocity_point.2.y" = 0.6
+"velocity_point.3.x" = 1.0
+"velocity_point.3.y" = 0.25
+
+
+[[preset]]
+name = "Ring Mod Sci-Fi"
+category = "FX"
+tags = ["fx", "ring-mod", "fm", "sci-fi", "lfo"]
+description = "VCO 2's ring modulator with VCO 1, FM on, an LFO sawtooth sweeping VCO 2's pitch."
+
+[preset.knobs]
+pw = 5.0
+porta = 2.0
+pitch = 6.7
+tune = 5.0
+lvl1 = 3.0
+lvl2 = 8.5
+fm_eg1 = 3.8
+hp_cut = 2.5
+hp_peak = 5.5
+lp_cut = 7.2
+lp_peak = 6.0
+lp_eg2 = 4.5
+eg1_delay = 0.5
+eg1_attack = 3.5
+eg1_release = 4.0
+eg2_attack = 0.2
+eg2_decay = 5.0
+eg2_sustain = 7.0
+eg2_release = 4.2
+volume = 7.0
+
+[preset.detents]
+wave1 = 0
+scale1 = 2
+wave2 = 3
+scale2 = 2
+
+[preset.switches]
+sync = false
+fm = true
+ftype = false
+
+[preset.output]
+voices = 6
+entropy = 0.08
+spread = 0.75
+inner = 0.1
+drive = 2.0
+
+[preset.lfo_patch]
+lfos = [[{ target = "pitch", depth = 0.25 }], [], [], []]
+
+[[preset.lfo_slots]]
+rate_hz = 0.6
+wave = "Sawtooth"
+
+
+[[preset]]
+name = "S&H Computer"
+category = "Modular"
+tags = ["fx", "sample-and-hold", "patchbay", "random", "computer"]
+description = "Pink noise sampled by the MG's square onto the oscillators' pitch: the 1970s computer."
+
+[preset.knobs]
+pw = 5.0
+pitch = 5.0
+tune = 5.0
+lvl1 = 8.0
+lvl2 = 4.0
+hp_cut = 0.8
+hp_peak = 3.0
+lp_cut = 6.0
+lp_peak = 6.5
+lp_eg2 = 2.0
+mg_wave = 5.0
+mg_freq = 7.0
+eg2_attack = 0.0
+eg2_decay = 1.5
+eg2_sustain = 8.0
+eg2_release = 1.0
+volume = 7.0
+
+[preset.detents]
+wave1 = 2
+scale1 = 2
+wave2 = 1
+scale2 = 2
+
+[preset.switches]
+sync = false
+fm = false
+ftype = false
+
+[preset.output]
+voices = 6
+entropy = 0.1
+placement = 1
+spread = 0.8
+inner = 0.2
+drive = 2.0
+
+[[preset.cables]]
+from = "pink"
+to = "sh_in"
+color_idx = 1
+
+[[preset.cables]]
+from = "mg_sq"
+to = "sh_clock"
+color_idx = 2
+
+[[preset.cables]]
+from = "sh_out"
+to = "freq"
+color_idx = 3
+
+
+[[preset]]
+name = "Self-Osc Siren"
+category = "FX"
+tags = ["fx", "self-oscillation", "siren", "rev1", "mg"]
+description = "The Korg35 low-pass whistling on its own at full PEAK, the MG sweeping it like a siren."
+
+[preset.knobs]
+pw = 5.0
+pitch = 5.0
+tune = 5.0
+lvl1 = 2.0
+lvl2 = 0.0
+hp_cut = 0.0
+hp_peak = 0.0
+lp_cut = 5.0
+lp_peak = 10.0
+lp_mg = 6.0
+lp_eg2 = 0.0
+mg_wave = 5.0
+mg_freq = 3.5
+eg2_attack = 0.5
+eg2_decay = 5.0
+eg2_sustain = 10.0
+eg2_release = 3.0
+volume = 6.5
+
+[preset.detents]
+wave1 = 0
+scale1 = 2
+wave2 = 0
+scale2 = 1
+
+[preset.switches]
+sync = false
+fm = false
+ftype = false
+
+[preset.output]
+poly = false
+spread = 0.4
+drive = 1.0
+
+
+[[preset]]
+name = "Rubber Sub Bass"
+category = "Bass"
+tags = ["bass", "mono", "sub", "rev2", "round"]
+description = "A 32' triangle under a 16' square, the REV 2 low-pass nearly closed: round, rubbery sub weight."
+
+[preset.knobs]
+pw = 5.0
+porta = 0.4
+pitch = 5.0
+tune = 5.0
+lvl1 = 8.5
+lvl2 = 4.0
+fm_mg = 0.0
+fm_eg1 = 0.0
+hp_cut = 0.0
+hp_peak = 2.0
+hp_mg = 0.0
+hp_eg2 = 0.0
+lp_cut = 3.6
+lp_peak = 2.0
+lp_mg = 0.0
+lp_eg2 = 3.0
+mg_wave = 5.0
+mg_freq = 4.5
+eg1_delay = 0.0
+eg1_attack = 0.0
+eg1_release = 2.0
+eg2_hold = 0.0
+eg2_attack = 0.0
+eg2_decay = 3.0
+eg2_sustain = 5.0
+eg2_release = 1.5
+volume = 7.5
+
+[preset.detents]
+wave1 = 0
+scale1 = 0
+wave2 = 1
+scale2 = 0
+
+[preset.switches]
+sync = false
+fm = false
+ftype = true
+
+[preset.output]
+poly = false
+spread = 0.0
+drive = 2.0
+
+
+[[preset]]
+name = "Octave Pump Bass"
+category = "Bass"
+tags = ["bass", "mono", "octave", "rev1", "punchy"]
+description = "Sawtooths an octave apart, the Korg35 slammed open by a short envelope: a pumping disco bass."
+
+[preset.knobs]
+pw = 5.0
+porta = 0.0
+pitch = 5.0
+tune = 5.0
+lvl1 = 8.0
+lvl2 = 7.0
+fm_mg = 0.0
+fm_eg1 = 0.0
+hp_cut = 0.0
+hp_peak = 2.0
+hp_mg = 0.0
+hp_eg2 = 0.0
+lp_cut = 3.0
+lp_peak = 5.5
+lp_mg = 0.0
+lp_eg2 = 6.0
+mg_wave = 5.0
+mg_freq = 4.5
+eg1_delay = 0.0
+eg1_attack = 0.0
+eg1_release = 2.0
+eg2_hold = 0.0
+eg2_attack = 0.0
+eg2_decay = 2.4
+eg2_sustain = 2.5
+eg2_release = 1.2
+volume = 7.5
+
+[preset.detents]
+wave1 = 1
+scale1 = 1
+wave2 = 0
+scale2 = 1
+
+[preset.switches]
+sync = false
+fm = false
+ftype = false
+
+[preset.output]
+poly = false
+spread = 0.0
+drive = 4.0
+
+
+[[preset]]
+name = "Acid Squelch Square"
+category = "Acid"
+tags = ["acid", "mono", "rev1", "square", "resonant", "glide"]
+description = "A 16' square through the Korg35 at the edge of oscillation, a short decay and glide between notes."
+
+[preset.knobs]
+pw = 5.0
+porta = 1.5
+pitch = 5.0
+tune = 5.0
+lvl1 = 0.0
+lvl2 = 8.5
+fm_mg = 0.0
+fm_eg1 = 0.0
+hp_cut = 1.0
+hp_peak = 4.0
+hp_mg = 0.0
+hp_eg2 = 0.0
+lp_cut = 2.6
+lp_peak = 8.4
+lp_mg = 0.0
+lp_eg2 = 7.4
+mg_wave = 5.0
+mg_freq = 4.5
+eg1_delay = 0.0
+eg1_attack = 0.0
+eg1_release = 2.0
+eg2_hold = 0.0
+eg2_attack = 0.0
+eg2_decay = 2.2
+eg2_sustain = 0.8
+eg2_release = 1.4
+volume = 7.5
+
+[preset.detents]
+wave1 = 1
+scale1 = 1
+wave2 = 1
+scale2 = 0
+
+[preset.switches]
+sync = false
+fm = false
+ftype = false
+
+[preset.output]
+poly = false
+spread = 0.0
+drive = 7.0
+
+
+[[preset]]
+name = "REV2 Acid Rubber"
+category = "Acid"
+tags = ["acid", "mono", "rev2", "saw", "glide"]
+description = "The acid line through the smoother LM13600 low-pass: rubbery rather than screaming."
+
+[preset.knobs]
+pw = 5.0
+porta = 1.0
+pitch = 5.0
+tune = 5.0
+lvl1 = 8.5
+lvl2 = 3.0
+fm_mg = 0.0
+fm_eg1 = 0.0
+hp_cut = 0.0
+hp_peak = 2.0
+hp_mg = 0.0
+hp_eg2 = 0.0
+lp_cut = 2.8
+lp_peak = 7.6
+lp_mg = 0.0
+lp_eg2 = 7.0
+mg_wave = 5.0
+mg_freq = 4.5
+eg1_delay = 0.0
+eg1_attack = 0.0
+eg1_release = 2.0
+eg2_hold = 0.0
+eg2_attack = 0.0
+eg2_decay = 2.6
+eg2_sustain = 1.2
+eg2_release = 1.6
+volume = 7.5
+
+[preset.detents]
+wave1 = 1
+scale1 = 1
+wave2 = 0
+scale2 = 0
+
+[preset.switches]
+sync = false
+fm = false
+ftype = true
+
+[preset.output]
+poly = false
+spread = 0.0
+drive = 5.0
+
+
+[[preset]]
+name = "Thin Sync Sweep"
+category = "Lead"
+tags = ["lead", "mono", "sync", "eg1", "bright"]
+description = "A slow EG 1 sweep across VCO 2's synced pitch, bright high-pass on top: a lead that talks."
+
+[preset.knobs]
+pw = 5.0
+porta = 0.8
+pitch = 6.5
+tune = 5.0
+lvl1 = 0.0
+lvl2 = 8.5
+fm_mg = 0.0
+fm_eg1 = 6.5
+hp_cut = 2.0
+hp_peak = 3.0
+hp_mg = 0.0
+hp_eg2 = 0.0
+lp_cut = 7.0
+lp_peak = 3.0
+lp_mg = 0.0
+lp_eg2 = 4.0
+mg_wave = 5.0
+mg_freq = 4.5
+eg1_delay = 0.0
+eg1_attack = 4.0
+eg1_release = 4.0
+eg2_hold = 0.0
+eg2_attack = 0.4
+eg2_decay = 3.5
+eg2_sustain = 7.0
+eg2_release = 2.5
+volume = 7.0
+
+[preset.detents]
+wave1 = 1
+scale1 = 2
+wave2 = 0
+scale2 = 1
+
+[preset.switches]
+sync = true
+fm = false
+ftype = false
+
+[preset.output]
+poly = false
+spread = 0.0
+
+
+[[preset]]
+name = "Whistling Peak Lead"
+category = "Lead"
+tags = ["lead", "mono", "rev1", "resonant", "vibrato"]
+description = "A triangle through a Korg35 tuned to sing at its peak, MG vibrato on the oscillators."
+
+[preset.knobs]
+pw = 5.0
+porta = 1.0
+pitch = 5.0
+tune = 5.0
+lvl1 = 8.0
+lvl2 = 0.0
+fm_mg = 0.8
+fm_eg1 = 0.0
+hp_cut = 0.0
+hp_peak = 2.0
+hp_mg = 0.0
+hp_eg2 = 0.0
+lp_cut = 5.5
+lp_peak = 8.0
+lp_mg = 0.0
+lp_eg2 = 2.0
+mg_wave = 5.0
+mg_freq = 5.5
+eg1_delay = 0.0
+eg1_attack = 0.0
+eg1_release = 2.0
+eg2_hold = 0.0
+eg2_attack = 1.0
+eg2_decay = 3.5
+eg2_sustain = 8.0
+eg2_release = 3.0
+volume = 7.0
+
+[preset.detents]
+wave1 = 0
+scale1 = 2
+wave2 = 0
+scale2 = 1
+
+[preset.switches]
+sync = false
+fm = false
+ftype = false
+
+[preset.output]
+poly = false
+spread = 0.0
+
+
+[[preset]]
+name = "Analog Brass Stack"
+category = "Brass"
+tags = ["brass", "poly", "rev2", "unison", "stab"]
+description = "Two sawtooths an octave apart, a soft attack on the LM13600 low-pass and a wide stereo stack."
+
+[preset.knobs]
+pw = 5.0
+porta = 0.0
+pitch = 5.0
+tune = 5.0
+lvl1 = 7.5
+lvl2 = 6.5
+fm_mg = 0.0
+fm_eg1 = 0.0
+hp_cut = 0.0
+hp_peak = 2.0
+hp_mg = 0.0
+hp_eg2 = 0.0
+lp_cut = 4.4
+lp_peak = 2.5
+lp_mg = 0.0
+lp_eg2 = 5.0
+mg_wave = 5.0
+mg_freq = 4.5
+eg1_delay = 0.0
+eg1_attack = 0.0
+eg1_release = 2.0
+eg2_hold = 0.0
+eg2_attack = 1.2
+eg2_decay = 4.0
+eg2_sustain = 6.0
+eg2_release = 3.0
+volume = 7.0
+
+[preset.detents]
+wave1 = 1
+scale1 = 2
+wave2 = 0
+scale2 = 1
+
+[preset.switches]
+sync = false
+fm = false
+ftype = true
+
+[preset.output]
+entropy = 0.12
+spread = 0.8
+
+
+[[preset]]
+name = "Bowed Pulse Strings"
+category = "Strings"
+tags = ["strings", "poly", "rev1", "pwm", "slow"]
+description = "A slowly bowed pulse and sawtooth with a long release: a Korg35 string section."
+
+[preset.knobs]
+pw = 3.5
+porta = 0.0
+pitch = 5.04
+tune = 5.0
+lvl1 = 6.5
+lvl2 = 6.0
+fm_mg = 0.0
+fm_eg1 = 0.0
+hp_cut = 1.5
+hp_peak = 2.0
+hp_mg = 0.0
+hp_eg2 = 0.0
+lp_cut = 5.8
+lp_peak = 1.5
+lp_mg = 0.0
+lp_eg2 = 2.0
+mg_wave = 5.0
+mg_freq = 4.5
+eg1_delay = 0.0
+eg1_attack = 0.0
+eg1_release = 2.0
+eg2_hold = 0.0
+eg2_attack = 4.5
+eg2_decay = 5.0
+eg2_sustain = 8.0
+eg2_release = 5.5
+volume = 7.0
+
+[preset.detents]
+wave1 = 2
+scale1 = 2
+wave2 = 0
+scale2 = 1
+
+[preset.switches]
+sync = false
+fm = false
+ftype = false
+
+[preset.output]
+entropy = 0.15
+spread = 0.9
+double = 18.0
+
+
+[[preset]]
+name = "Slow Filter Pad"
+category = "Pad"
+tags = ["pad", "poly", "rev2", "slow", "warm", "lfo"]
+description = "Detuned sawtooths with a slow attack, the LM13600 low-pass breathing on an LFO."
+
+[preset.knobs]
+pw = 5.0
+porta = 0.0
+pitch = 5.05
+tune = 5.0
+lvl1 = 6.5
+lvl2 = 6.5
+fm_mg = 0.0
+fm_eg1 = 0.0
+hp_cut = 0.0
+hp_peak = 2.0
+hp_mg = 0.0
+hp_eg2 = 0.0
+lp_cut = 4.6
+lp_peak = 3.0
+lp_mg = 0.0
+lp_eg2 = 2.0
+mg_wave = 5.0
+mg_freq = 4.5
+eg1_delay = 0.0
+eg1_attack = 0.0
+eg1_release = 2.0
+eg2_hold = 0.0
+eg2_attack = 5.5
+eg2_decay = 6.0
+eg2_sustain = 7.5
+eg2_release = 6.5
+volume = 7.0
+
+[preset.detents]
+wave1 = 1
+scale1 = 2
+wave2 = 0
+scale2 = 1
+
+[preset.switches]
+sync = false
+fm = false
+ftype = true
+
+[preset.output]
+entropy = 0.1
+spread = 0.85
+
+[preset.lfo_patch]
+lfos = [[{ target = "lp_cut", depth = 0.18 }], [], [], []]
+
+[[preset.lfo_slots]]
+rate_hz = 0.18
+
+
+[[preset]]
+name = "Dark Noise Drone"
+category = "Pad"
+tags = ["pad", "poly", "noise", "dark", "ambient", "drone"]
+description = "A low triangle drone with a breath of noise through both filters, the MG slowly moving the high-pass."
+
+[preset.knobs]
+pw = 5.0
+porta = 0.0
+pitch = 5.0
+tune = 5.0
+lvl1 = 7.0
+lvl2 = 2.5
+fm_mg = 0.0
+fm_eg1 = 0.0
+hp_cut = 1.0
+hp_peak = 5.0
+hp_mg = 2.0
+hp_eg2 = 0.0
+lp_cut = 4.2
+lp_peak = 4.0
+lp_mg = 0.0
+lp_eg2 = 1.0
+mg_wave = 5.0
+mg_freq = 2.0
+eg1_delay = 0.0
+eg1_attack = 0.0
+eg1_release = 2.0
+eg2_hold = 0.0
+eg2_attack = 6.0
+eg2_decay = 3.5
+eg2_sustain = 9.0
+eg2_release = 7.0
+volume = 7.0
+
+[preset.detents]
+wave1 = 0
+scale1 = 1
+wave2 = 0
+scale2 = 0
+
+[preset.switches]
+sync = false
+fm = false
+ftype = false
+
+[preset.output]
+spread = 0.7
+
+
+[[preset]]
+name = "Wooden Mallet"
+category = "Pluck"
+tags = ["pluck", "poly", "mallet", "rev1", "percussive"]
+description = "A triangle and square struck by a short filter envelope: a soft wooden mallet."
+
+[preset.knobs]
+pw = 5.0
+porta = 0.0
+pitch = 5.0
+tune = 5.0
+lvl1 = 7.5
+lvl2 = 3.5
+fm_mg = 0.0
+fm_eg1 = 0.0
+hp_cut = 0.0
+hp_peak = 2.0
+hp_mg = 0.0
+hp_eg2 = 0.0
+lp_cut = 3.6
+lp_peak = 4.5
+lp_mg = 0.0
+lp_eg2 = 5.5
+mg_wave = 5.0
+mg_freq = 4.5
+eg1_delay = 0.0
+eg1_attack = 0.0
+eg1_release = 2.0
+eg2_hold = 0.0
+eg2_attack = 0.0
+eg2_decay = 2.6
+eg2_sustain = 0.0
+eg2_release = 2.6
+volume = 7.5
+
+[preset.detents]
+wave1 = 0
+scale1 = 2
+wave2 = 1
+scale2 = 2
+
+[preset.switches]
+sync = false
+fm = false
+ftype = false
+
+[preset.output]
+spread = 0.6
+
+
+[[preset]]
+name = "Rev2 Harp Pluck"
+category = "Pluck"
+tags = ["pluck", "poly", "rev2", "harp", "bright"]
+description = "A bright sawtooth plucked through the LM13600 with a long, ringing release."
+
+[preset.knobs]
+pw = 5.0
+porta = 0.0
+pitch = 5.0
+tune = 5.0
+lvl1 = 8.0
+lvl2 = 2.0
+fm_mg = 0.0
+fm_eg1 = 0.0
+hp_cut = 0.0
+hp_peak = 2.0
+hp_mg = 0.0
+hp_eg2 = 0.0
+lp_cut = 4.2
+lp_peak = 3.5
+lp_mg = 0.0
+lp_eg2 = 6.0
+mg_wave = 5.0
+mg_freq = 4.5
+eg1_delay = 0.0
+eg1_attack = 0.0
+eg1_release = 2.0
+eg2_hold = 0.0
+eg2_attack = 0.0
+eg2_decay = 3.2
+eg2_sustain = 0.0
+eg2_release = 4.0
+volume = 7.5
+
+[preset.detents]
+wave1 = 1
+scale1 = 2
+wave2 = 0
+scale2 = 2
+
+[preset.switches]
+sync = false
+fm = false
+ftype = true
+
+[preset.output]
+spread = 0.7
+
+
+[[preset]]
+name = "Electric Piano Tine"
+category = "Keys"
+tags = ["keys", "poly", "ep", "tine", "soft"]
+description = "A soft triangle with a touch of square an octave up and a slow decay: a mellow electric piano."
+
+[preset.knobs]
+pw = 5.0
+porta = 0.0
+pitch = 5.0
+tune = 5.0
+lvl1 = 8.0
+lvl2 = 2.5
+fm_mg = 0.0
+fm_eg1 = 0.0
+hp_cut = 0.0
+hp_peak = 2.0
+hp_mg = 0.0
+hp_eg2 = 0.0
+lp_cut = 5.0
+lp_peak = 1.5
+lp_mg = 0.0
+lp_eg2 = 2.5
+mg_wave = 5.0
+mg_freq = 4.5
+eg1_delay = 0.0
+eg1_attack = 0.0
+eg1_release = 2.0
+eg2_hold = 0.0
+eg2_attack = 0.0
+eg2_decay = 5.0
+eg2_sustain = 2.0
+eg2_release = 3.0
+volume = 7.5
+
+[preset.detents]
+wave1 = 0
+scale1 = 2
+wave2 = 1
+scale2 = 2
+
+[preset.switches]
+sync = false
+fm = false
+ftype = false
+
+[preset.output]
+spread = 0.5
+
+
+[[preset]]
+name = "Analog Kick"
+category = "Drums"
+tags = ["drums", "kick", "percussion", "mono", "patchbay", "eg1"]
+description = "A 32' triangle whose pitch EG 1's reversed output drops through FREQ, a short decay: a kick drum."
+
+[preset.knobs]
+pw = 5.0
+porta = 0.0
+pitch = 5.0
+tune = 5.0
+lvl1 = 9.0
+lvl2 = 0.0
+fm_mg = 0.0
+fm_eg1 = 0.0
+hp_cut = 0.0
+hp_peak = 2.0
+hp_mg = 0.0
+hp_eg2 = 0.0
+lp_cut = 4.0
+lp_peak = 3.0
+lp_mg = 0.0
+lp_eg2 = 2.0
+mg_wave = 5.0
+mg_freq = 4.5
+eg1_delay = 0.0
+eg1_attack = 0.0
+eg1_release = 1.4
+eg2_hold = 0.0
+eg2_attack = 0.0
+eg2_decay = 2.2
+eg2_sustain = 0.0
+eg2_release = 2.0
+volume = 8.0
+
+[preset.detents]
+wave1 = 0
+scale1 = 0
+wave2 = 0
+scale2 = 0
+
+[preset.switches]
+sync = false
+fm = false
+ftype = false
+
+[preset.output]
+poly = false
+retrigger = true
+spread = 0.0
+
+[[preset.cables]]
+from = "eg1_out"
+to = "freq"
+color_idx = 0
+
+
+[[preset]]
+name = "Noise Snare"
+category = "Drums"
+tags = ["drums", "snare", "percussion", "noise", "mono"]
+description = "Noise and a high square through the high-pass, a snappy decay: an analogue snare."
+
+[preset.knobs]
+pw = 5.0
+porta = 0.0
+pitch = 5.0
+tune = 5.0
+lvl1 = 8.0
+lvl2 = 4.0
+fm_mg = 0.0
+fm_eg1 = 0.0
+hp_cut = 3.5
+hp_peak = 3.0
+hp_mg = 0.0
+hp_eg2 = 0.0
+lp_cut = 7.0
+lp_peak = 2.0
+lp_mg = 0.0
+lp_eg2 = 2.0
+mg_wave = 5.0
+mg_freq = 4.5
+eg1_delay = 0.0
+eg1_attack = 0.0
+eg1_release = 2.0
+eg2_hold = 0.0
+eg2_attack = 0.0
+eg2_decay = 2.0
+eg2_sustain = 0.0
+eg2_release = 1.8
+volume = 8.0
+
+[preset.detents]
+wave1 = 3
+scale1 = 2
+wave2 = 1
+scale2 = 2
+
+[preset.switches]
+sync = false
+fm = false
+ftype = false
+
+[preset.output]
+poly = false
+spread = 0.0
+
+
+[[preset]]
+name = "Metal Hat"
+category = "Drums"
+tags = ["drums", "hi-hat", "percussion", "noise", "ring-mod"]
+description = "Noise against VCO 2's ring modulator, the high-pass wide open at the top: a metallic hi-hat."
+
+[preset.knobs]
+pw = 5.0
+porta = 0.0
+pitch = 7.3
+tune = 5.0
+lvl1 = 8.0
+lvl2 = 5.0
+fm_mg = 0.0
+fm_eg1 = 0.0
+hp_cut = 6.0
+hp_peak = 4.0
+hp_mg = 0.0
+hp_eg2 = 0.0
+lp_cut = 9.0
+lp_peak = 1.0
+lp_mg = 0.0
+lp_eg2 = 4.0
+mg_wave = 5.0
+mg_freq = 4.5
+eg1_delay = 0.0
+eg1_attack = 0.0
+eg1_release = 2.0
+eg2_hold = 0.0
+eg2_attack = 0.0
+eg2_decay = 1.4
+eg2_sustain = 0.0
+eg2_release = 1.2
+volume = 7.5
+
+[preset.detents]
+wave1 = 3
+scale1 = 3
+wave2 = 3
+scale2 = 3
+
+[preset.switches]
+sync = false
+fm = false
+ftype = false
+
+[preset.output]
+spread = 0.5
+
+
+[[preset]]
+name = "Laser Zap"
+category = "FX"
+tags = ["fx", "zap", "percussion", "eg1", "resonant"]
+description = "EG 1 diving down the oscillators' pitch through a resonant low-pass: a laser zap."
+
+[preset.knobs]
+pw = 5.0
+porta = 0.0
+pitch = 5.0
+tune = 5.0
+lvl1 = 8.0
+lvl2 = 0.0
+fm_mg = 0.0
+fm_eg1 = 9.0
+hp_cut = 0.0
+hp_peak = 2.0
+hp_mg = 0.0
+hp_eg2 = 0.0
+lp_cut = 6.0
+lp_peak = 7.0
+lp_mg = 0.0
+lp_eg2 = 3.0
+mg_wave = 5.0
+mg_freq = 4.5
+eg1_delay = 0.0
+eg1_attack = 0.0
+eg1_release = 2.2
+eg2_hold = 0.0
+eg2_attack = 0.0
+eg2_decay = 2.6
+eg2_sustain = 0.0
+eg2_release = 2.4
+volume = 7.0
+
+[preset.detents]
+wave1 = 2
+scale1 = 3
+wave2 = 0
+scale2 = 1
+
+[preset.switches]
+sync = false
+fm = false
+ftype = false
+
+[preset.output]
+poly = false
+spread = 0.0
+
+
+[[preset]]
+name = "S&H Filter Burble"
+category = "Modular"
+tags = ["modular", "patchbay", "sample-and-hold", "random", "rev1"]
+description = "White noise sampled by the MG's square onto the low-pass cutoff: a burbling random filter."
+
+[preset.knobs]
+pw = 5.0
+porta = 0.0
+pitch = 5.0
+tune = 5.0
+lvl1 = 8.0
+lvl2 = 4.0
+fm_mg = 0.0
+fm_eg1 = 0.0
+hp_cut = 0.0
+hp_peak = 2.0
+hp_mg = 0.0
+hp_eg2 = 0.0
+lp_cut = 4.5
+lp_peak = 6.5
+lp_mg = 0.0
+lp_eg2 = 1.0
+mg_wave = 5.0
+mg_freq = 6.0
+eg1_delay = 0.0
+eg1_attack = 0.0
+eg1_release = 2.0
+eg2_hold = 0.0
+eg2_attack = 0.2
+eg2_decay = 3.5
+eg2_sustain = 8.0
+eg2_release = 2.5
+volume = 7.0
+
+[preset.detents]
+wave1 = 1
+scale1 = 1
+wave2 = 1
+scale2 = 1
+
+[preset.switches]
+sync = false
+fm = false
+ftype = false
+
+[preset.output]
+poly = false
+spread = 0.0
+
+[[preset.cables]]
+from = "white"
+to = "sh_in"
+color_idx = 1
+
+[[preset.cables]]
+from = "mg_sq"
+to = "sh_clock"
+color_idx = 2
+
+[[preset.cables]]
+from = "sh_out"
+to = "lp_cv"
+color_idx = 3
+
+
+[[preset]]
+name = "Reverse EG Swell"
+category = "Modular"
+tags = ["modular", "patchbay", "eg2", "swell", "rev2"]
+description = "EG 2's reversed output patched into the low-pass CV: the filter closes as the note swells in."
+
+[preset.knobs]
+pw = 5.0
+porta = 0.0
+pitch = 5.04
+tune = 5.0
+lvl1 = 7.0
+lvl2 = 6.0
+fm_mg = 0.0
+fm_eg1 = 0.0
+hp_cut = 0.0
+hp_peak = 2.0
+hp_mg = 0.0
+hp_eg2 = 0.0
+lp_cut = 6.0
+lp_peak = 4.0
+lp_mg = 0.0
+lp_eg2 = 0.0
+mg_wave = 5.0
+mg_freq = 4.5
+eg1_delay = 0.0
+eg1_attack = 0.0
+eg1_release = 2.0
+eg2_hold = 0.0
+eg2_attack = 4.0
+eg2_decay = 5.0
+eg2_sustain = 6.0
+eg2_release = 4.0
+volume = 7.0
+
+[preset.detents]
+wave1 = 1
+scale1 = 2
+wave2 = 0
+scale2 = 1
+
+[preset.switches]
+sync = false
+fm = false
+ftype = true
+
+[preset.output]
+spread = 0.7
+
+[[preset.cables]]
+from = "eg2_rev"
+to = "lp_cv"
+color_idx = 4
+
+
+[[preset]]
+name = "Keyboard Tracked Peak"
+category = "Modular"
+tags = ["modular", "patchbay", "keyboard-tracking", "rev1", "resonant"]
+description = "The keyboard's CV patched into the high-pass CV, so its resonant peak follows the notes you play."
+
+[preset.knobs]
+pw = 5.0
+porta = 0.0
+pitch = 5.0
+tune = 5.0
+lvl1 = 8.0
+lvl2 = 3.0
+fm_mg = 0.0
+fm_eg1 = 0.0
+hp_cut = 2.0
+hp_peak = 7.0
+hp_mg = 0.0
+hp_eg2 = 0.0
+lp_cut = 6.5
+lp_peak = 3.0
+lp_mg = 0.0
+lp_eg2 = 4.0
+mg_wave = 5.0
+mg_freq = 4.5
+eg1_delay = 0.0
+eg1_attack = 0.0
+eg1_release = 2.0
+eg2_hold = 0.0
+eg2_attack = 0.2
+eg2_decay = 3.5
+eg2_sustain = 7.0
+eg2_release = 2.5
+volume = 7.0
+
+[preset.detents]
+wave1 = 1
+scale1 = 2
+wave2 = 0
+scale2 = 1
+
+[preset.switches]
+sync = false
+fm = false
+ftype = false
+
+[preset.output]
+poly = false
+spread = 0.0
+
+[[preset.cables]]
+from = "kbd_cv"
+to = "hp_cv"
+color_idx = 5

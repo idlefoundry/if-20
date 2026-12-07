@@ -36,6 +36,9 @@ use crate::user_presets::{
 
 /// How long a VFD status line (saved / learned / error) stays up.
 const VFD_MESSAGE_SECS: f32 = 2.4;
+/// The longest search the preset menu takes (characters).
+const SEARCH_MAX: usize = 24;
+
 /// Name offered by the Save-As prompt when the current preset has none.
 const DEFAULT_SAVE_NAME: &str = "Custom Patch";
 use crate::SharedUiState;
@@ -636,6 +639,16 @@ impl Ms20Window {
         self.panel.active_user = None;
         self.panel.preset_modified = false;
         self.reset_transient_ui();
+        self.panel.reveal_factory(i);
+    }
+
+    /// The factory preset after (`step` 1) or before (-1) the current one among those the
+    /// browser's category filter and search show (all of them when neither is set), wrapping.
+    fn step_factory_preset(&mut self, step: isize) {
+        let shown = self.panel.shown_factory();
+        if let Some(i) = crate::presets::step_in(&shown, self.panel.preset_idx, step) {
+            self.apply_factory_preset(i);
+        }
     }
 
     fn update_lfo_popup_hover(&mut self, pt: [f32; 2]) {
@@ -937,7 +950,7 @@ impl WindowHandler for Ms20Window {
                 self.shift = ke.modifiers.contains(Modifiers::SHIFT);
                 self.alt = ke.modifiers.contains(Modifiers::ALT);
                 if ke.state != KeyState::Down {
-                    return if self.panel.save_prompt.is_some() {
+                    return if self.panel.save_prompt.is_some() || self.panel.preset_menu_open {
                         EventStatus::Captured
                     } else {
                         EventStatus::Ignored
@@ -979,12 +992,44 @@ impl WindowHandler for Ms20Window {
                         _ => {}
                     }
                 }
-                match &ke.key {
-                    Key::Escape if self.panel.preset_menu_open => {
-                        self.panel.preset_menu_open = false;
-                        self.panel.preset_hover = None;
-                        return EventStatus::Captured;
+                // The open preset menu owns the keyboard: typing searches, the arrows step through
+                // what it shows (left and right: the category), Escape clears the search, then
+                // closes it.
+                if self.panel.preset_menu_open {
+                    match &ke.key {
+                        Key::Escape if !self.panel.preset_search.is_empty() => {
+                            self.panel.preset_search.clear();
+                            self.panel.factory_scroll = 0;
+                        }
+                        Key::Escape | Key::Enter => {
+                            self.panel.preset_menu_open = false;
+                            self.panel.preset_hover = None;
+                        }
+                        Key::Backspace => {
+                            self.panel.preset_search.pop();
+                            self.panel.factory_scroll = 0;
+                        }
+                        Key::ArrowUp => self.step_factory_preset(-1),
+                        Key::ArrowDown => self.step_factory_preset(1),
+                        Key::ArrowLeft => self.panel.step_preset_category(-1),
+                        Key::ArrowRight => self.panel.step_preset_category(1),
+                        Key::Character(s) if s.as_str() == "[" => self.step_factory_preset(-1),
+                        Key::Character(s) if s.as_str() == "]" => self.step_factory_preset(1),
+                        Key::Character(s) => {
+                            for c in s.chars() {
+                                if (c.is_alphanumeric() || " &-'".contains(c))
+                                    && self.panel.preset_search.chars().count() < SEARCH_MAX
+                                {
+                                    self.panel.preset_search.push(c);
+                                }
+                            }
+                            self.panel.factory_scroll = 0;
+                        }
+                        _ => return EventStatus::Ignored,
                     }
+                    return EventStatus::Captured;
+                }
+                match &ke.key {
                     Key::Escape if self.panel.lfo_drag.is_some() => {
                         self.panel.lfo_drag = None;
                         return EventStatus::Captured;
@@ -995,14 +1040,11 @@ impl WindowHandler for Ms20Window {
                     }
                     Key::Character(s) => {
                         if s.as_str() == "[" {
-                            let n = FACTORY_PRESETS.len();
-                            let prev = (self.panel.preset_idx + n - 1) % n;
-                            self.apply_factory_preset(prev);
+                            self.step_factory_preset(-1);
                             return EventStatus::Captured;
                         }
                         if s.as_str() == "]" {
-                            let next = (self.panel.preset_idx + 1) % FACTORY_PRESETS.len();
-                            self.apply_factory_preset(next);
+                            self.step_factory_preset(1);
                             return EventStatus::Captured;
                         }
                         let cur_w = self.logical_size.0.round() as u32;
@@ -1275,6 +1317,8 @@ impl WindowHandler for Ms20Window {
                                 | HitTarget::UserPresetItem(_)
                                 | HitTarget::UserPresetDelete(_)
                                 | HitTarget::PresetSave
+                                | HitTarget::PresetCategory
+                                | HitTarget::PresetSearch
                                 | HitTarget::QualityLo
                                 | HitTarget::QualityHi
                                 | HitTarget::PresetClearCables
@@ -1291,21 +1335,29 @@ impl WindowHandler for Ms20Window {
                 }
                 match hit {
                     Some(HitTarget::PresetPrev) => {
-                        let n = FACTORY_PRESETS.len();
-                        let prev = (self.panel.preset_idx + n - 1) % n;
-                        self.apply_factory_preset(prev);
+                        self.step_factory_preset(-1);
                         EventStatus::Captured
                     }
                     Some(HitTarget::PresetNext) => {
-                        let next = (self.panel.preset_idx + 1) % FACTORY_PRESETS.len();
-                        self.apply_factory_preset(next);
+                        self.step_factory_preset(1);
                         EventStatus::Captured
                     }
                     Some(HitTarget::PresetToggle) => {
                         self.panel.preset_menu_open = !self.panel.preset_menu_open;
                         if self.panel.preset_menu_open {
                             self.refresh_user_presets();
+                            let idx = self.panel.preset_idx;
+                            self.panel.reveal_factory(idx);
                         }
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::PresetCategory) => {
+                        self.panel.step_preset_category(1);
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::PresetSearch) => {
+                        self.panel.preset_search.clear();
+                        self.panel.factory_scroll = 0;
                         EventStatus::Captured
                     }
                     Some(HitTarget::PresetItem(idx)) => {
@@ -1552,6 +1604,12 @@ impl WindowHandler for Ms20Window {
                 modifiers,
             }) => {
                 let pt = self.to_face_px(self.cursor.0, self.cursor.1);
+                if self.panel.preset_menu_open
+                    && self.panel.hit_test(pt[0], pt[1]) == Some(HitTarget::PresetCategory)
+                {
+                    self.panel.step_preset_category(-1);
+                    return EventStatus::Captured;
+                }
                 if self.panel.active_drawer == ActiveDrawer::Arp
                     && pt[1] >= self.panel.output_y as f32
                 {
@@ -1730,12 +1788,22 @@ impl WindowHandler for Ms20Window {
                     let b = lay.bounds;
                     if pt[0] >= b[0] && pt[0] <= b[2] && pt[1] >= b[1] && pt[1] <= b[3] {
                         let u = lay.user_column_rect();
+                        let f = lay.factory_columns_rect();
+                        let notches = match delta {
+                            ScrollDelta::Lines { y, .. } => y,
+                            ScrollDelta::Pixels { y, .. } => y / 24.0,
+                        };
+                        let steps = notches.abs().round().max(1.0) as usize;
+                        if pt[0] >= f[0] && pt[0] <= f[2] && pt[1] >= f[1] {
+                            let max = lay.max_factory_scroll(self.panel.shown_factory().len());
+                            let s = &mut self.panel.factory_scroll;
+                            if notches > 0.0 {
+                                *s = s.saturating_sub(steps);
+                            } else if notches < 0.0 {
+                                *s = (*s + steps).min(max);
+                            }
+                        }
                         if pt[0] >= u[0] && pt[0] <= u[2] {
-                            let notches = match delta {
-                                ScrollDelta::Lines { y, .. } => y,
-                                ScrollDelta::Pixels { y, .. } => y / 24.0,
-                            };
-                            let steps = notches.abs().round().max(1.0) as usize;
                             let max = lay.max_user_scroll(self.panel.user_presets.len());
                             if notches > 0.0 {
                                 self.panel.user_scroll =

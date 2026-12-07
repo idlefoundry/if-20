@@ -147,6 +147,10 @@ pub enum HitTarget {
     UserPresetDelete(usize),
     /// Steel-rail `SAVE` button, or the menu's `+ SAVE CURRENT...` footer.
     PresetSave,
+    /// The open menu's category filter (click: next category; right click: previous).
+    PresetCategory,
+    /// The open menu's search field (click: cleared).
+    PresetSearch,
     /// Steel-rail quality toggle, `LO` half.
     QualityLo,
     /// Steel-rail quality toggle, `HI` half.
@@ -262,6 +266,12 @@ pub struct PanelRenderer {
     pub user_presets: Vec<UserPresetSummary>,
     /// First visible user preset in the menu's user column.
     pub user_scroll: usize,
+    /// The menu's category filter: an index into [`crate::presets::CATEGORIES`] (`None`: all).
+    pub preset_category: Option<usize>,
+    /// The menu's search, typed while it is open.
+    pub preset_search: String,
+    /// First visible factory preset among those the filter shows.
+    pub factory_scroll: usize,
     /// The loaded user preset (`None` = the factory slot `preset_idx` is shown).
     pub active_user: Option<UserPresetSummary>,
     /// Inline Save-As name being typed in the VFD (`None` = not saving).
@@ -289,6 +299,9 @@ struct BarState {
     quality_hi: bool,
     user_count: usize,
     user_scroll: usize,
+    preset_category: Option<usize>,
+    preset_search: String,
+    factory_scroll: usize,
     active_user: Option<std::path::PathBuf>,
     active_user_name: Option<String>,
     save_prompt: Option<String>,
@@ -923,6 +936,9 @@ impl PanelRenderer {
             preset_hover: None,
             user_presets: Vec::new(),
             user_scroll: 0,
+            preset_category: None,
+            preset_search: String::new(),
+            factory_scroll: 0,
             active_user: None,
             save_prompt: None,
             vfd_message: None,
@@ -988,6 +1004,46 @@ impl PanelRenderer {
     }
 
     /// The one shared geometry of the upward preset menu (drawing, dirty rects, hit-testing).
+    /// The factory presets' indices the menu shows (its category filter and search).
+    pub fn shown_factory(&self) -> Vec<usize> {
+        crate::presets::filter_factory(self.preset_category_name(), &self.preset_search)
+    }
+
+    /// The menu's category filter by name (`None`: all).
+    pub fn preset_category_name(&self) -> Option<&'static str> {
+        self.preset_category
+            .and_then(|i| crate::presets::CATEGORIES.get(i).copied())
+    }
+
+    /// Steps the category filter forward (`step` 1) or back (-1) through all, then each
+    /// category; the factory list returns to its top.
+    pub fn step_preset_category(&mut self, step: isize) {
+        let n = crate::presets::CATEGORIES.len() as isize + 1;
+        let at = self.preset_category.map_or(0, |i| i as isize + 1);
+        let next = (at + step).rem_euclid(n);
+        self.preset_category = if next == 0 {
+            None
+        } else {
+            Some(next as usize - 1)
+        };
+        self.factory_scroll = 0;
+    }
+
+    /// Scrolls the factory list so that factory preset `idx` is visible, if the filter shows it.
+    pub fn reveal_factory(&mut self, idx: usize) {
+        let shown = self.shown_factory();
+        let lay = self.preset_menu_layout();
+        if let Some(at) = shown.iter().position(|&i| i == idx) {
+            let slots = lay.factory_slots();
+            if at < self.factory_scroll {
+                self.factory_scroll = at;
+            } else if at >= self.factory_scroll + slots {
+                self.factory_scroll = at + 1 - slots;
+            }
+        }
+        self.factory_scroll = self.factory_scroll.min(lay.max_factory_scroll(shown.len()));
+    }
+
     pub fn preset_menu_layout(&self) -> PresetMenuLayout {
         PresetMenuLayout::new(&self.output.manifest.bar, self.scale_k())
     }
@@ -1185,10 +1241,15 @@ impl PanelRenderer {
 
         // 1. Open upward preset dropdown menu (topmost z-order)
         if self.preset_menu_open {
-            if let Some(t) =
-                self.preset_menu_layout()
-                    .hit(fx, fy, self.user_presets.len(), self.user_scroll)
-            {
+            let shown = self.shown_factory();
+            if let Some(t) = self.preset_menu_layout().hit(
+                fx,
+                fy,
+                self.user_presets.len(),
+                self.user_scroll,
+                &shown,
+                self.factory_scroll,
+            ) {
                 return Some(t);
             }
         }
@@ -1656,6 +1717,9 @@ impl PanelRenderer {
             quality_hi,
             user_count: self.user_presets.len(),
             user_scroll: self.user_scroll,
+            preset_category: self.preset_category,
+            preset_search: self.preset_search.clone(),
+            factory_scroll: self.factory_scroll,
             active_user: self.active_user.as_ref().map(|u| u.path.clone()),
             active_user_name: self.active_user.as_ref().map(|u| u.name.clone()),
             save_prompt: self.save_prompt.clone(),
@@ -2272,7 +2336,12 @@ impl PanelRenderer {
         }
         if self.preset_menu_open && touches_dirty(self.preset_menu_rect()) {
             let lay = self.preset_menu_layout();
+            let shown = self.shown_factory();
             let view = PresetMenuView {
+                factory: &shown,
+                factory_scroll: self.factory_scroll,
+                category: self.preset_category_name(),
+                search: &self.preset_search,
                 active_factory: if self.active_user.is_some() {
                     None
                 } else {
@@ -3170,7 +3239,7 @@ fn draw_preset_bar(
     );
 
     // Active preset label in warm vintage phosphor amber/ivory
-    let presets = crate::presets::FACTORY_PRESETS;
+    let presets = &*crate::presets::FACTORY_PRESETS;
     let idx = preset_idx.min(presets.len().saturating_sub(1));
     let label = format!(
         "{:02} {}{}",
@@ -3243,7 +3312,7 @@ fn draw_preset_menu(
         Color::from_rgba8(110, 102, 86, 210),
     );
 
-    let presets = crate::presets::FACTORY_PRESETS;
+    let presets = &*crate::presets::FACTORY_PRESETS;
     let cell = 1.75 * sk;
     for (i, preset) in presets.iter().enumerate() {
         let ry = y + pad + i as f32 * row_h;
@@ -3857,9 +3926,12 @@ mod tests {
             ((m[3] - m[1]) - unclamped).abs() < 0.01,
             "menu height is never clamped (all rows fit)"
         );
-        let n = crate::presets::FACTORY_PRESETS.len();
-        assert_eq!(n, 24);
-        assert_eq!(lay.rows, 12, "24 factory presets in two columns of 12");
+        let n = lay.factory_slots();
+        assert_eq!(lay.rows, 12, "two columns of 12 visible factory presets");
+        assert!(
+            crate::presets::FACTORY_PRESETS.len() > n,
+            "the list scrolls"
+        );
         let rects: Vec<[f32; 4]> = (0..n).map(|i| lay.factory_rect(i)).collect();
         for (i, &rr) in rects.iter().enumerate() {
             assert!(
@@ -3879,12 +3951,73 @@ mod tests {
         // Column-major: 0..12 in column A, 12..24 in column B at the same heights
         assert!(rects[12][0] > rects[0][2]);
         assert!((rects[12][1] - rects[0][1]).abs() < 0.01);
-        // Menu header background is part of the menu (closes it), not a preset
-        let (hx, _) = mid(rects[0]);
+        // The header holds the category filter and the search field, clear of the rows.
+        let (cx0, cy0) = mid(lay.category_rect());
+        assert_eq!(r.hit_test(cx0, cy0), Some(HitTarget::PresetCategory));
+        let (sx0, sy0) = mid(lay.search_rect());
+        assert_eq!(r.hit_test(sx0, sy0), Some(HitTarget::PresetSearch));
+        for rr in &rects {
+            assert!(!overlaps(*rr, lay.category_rect()) && !overlaps(*rr, lay.search_rect()));
+        }
+        // The header over the user column is part of the menu (closes it), not a preset.
+        let (ux0, _) = mid(lay.user_column_rect());
         assert_eq!(
-            r.hit_test(hx, m[1] + lay.pad + lay.header_h * 0.5),
+            r.hit_test(ux0, m[1] + lay.pad + lay.header_h * 0.5),
             Some(HitTarget::PresetToggle)
         );
+
+        // Scrolled: the first row is the scroll's first shown preset.
+        r.factory_scroll = 5;
+        let (mx, my) = mid(rects[0]);
+        assert_eq!(r.hit_test(mx, my), Some(HitTarget::PresetItem(5)));
+        r.factory_scroll = 999;
+        let last = crate::presets::FACTORY_PRESETS.len() - 1;
+        let (lx, ly) = mid(rects[n - 1]);
+        assert_eq!(
+            r.hit_test(lx, ly),
+            Some(HitTarget::PresetItem(last)),
+            "clamped"
+        );
+        r.factory_scroll = 0;
+
+        // Filtered by category and search: rows answer the presets shown, in order.
+        r.step_preset_category(1);
+        assert_eq!(r.preset_category_name(), Some("Init"));
+        r.step_preset_category(-1);
+        assert_eq!(r.preset_category_name(), None);
+        r.step_preset_category(-1);
+        assert_eq!(r.preset_category_name(), Some("Modular"));
+        let shown = r.shown_factory();
+        assert!(shown.len() >= 2);
+        let (mx, my) = mid(rects[1]);
+        assert_eq!(r.hit_test(mx, my), Some(HitTarget::PresetItem(shown[1])));
+        let (px, py) = mid(rects[shown.len()]);
+        assert_eq!(
+            r.hit_test(px, py),
+            Some(HitTarget::PresetToggle),
+            "past the shown"
+        );
+        assert!(
+            !render(&mut r, &params, &fx).is_empty(),
+            "the filter redraws"
+        );
+        r.preset_category = None;
+        r.preset_search = "kick".into();
+        let shown = r.shown_factory();
+        assert_eq!(shown.len(), 1);
+        assert!(
+            !render(&mut r, &params, &fx).is_empty(),
+            "the search redraws"
+        );
+        r.preset_search = "zzz no match".into();
+        assert!(r.shown_factory().is_empty());
+        let _ = render(&mut r, &params, &fx);
+        r.preset_search.clear();
+        // Revealing a preset scrolls it into view.
+        r.reveal_factory(last);
+        assert!(r.factory_scroll > 0);
+        r.reveal_factory(0);
+        assert_eq!(r.factory_scroll, 0);
 
         r.preset_menu_open = false;
         r.preset_hover = None;
@@ -3920,7 +4053,7 @@ mod tests {
         let slots = lay.user_slots();
         assert_eq!(slots, 11);
         assert_eq!(lay.max_user_scroll(n_user), n_user - slots);
-        let factory: Vec<[f32; 4]> = (0..crate::presets::FACTORY_PRESETS.len())
+        let factory: Vec<[f32; 4]> = (0..lay.factory_slots())
             .map(|i| lay.factory_rect(i))
             .collect();
         for slot in 0..slots {
