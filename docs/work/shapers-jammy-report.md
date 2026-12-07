@@ -108,3 +108,23 @@ fail before running its script. Hosted Linux CI already runs Python for the noti
 I made legion's existing standalone Python 3.12.16 available inside the lane container.
 The recordings target then passed all 15 tests with
 `cargo test --offline -p ms20-lab --release --test recordings -- --nocapture`.
+
+## ESP converter at 1 kHz
+
+The `esp_converter_tracks_settled_points_below_the_manual_cv_ceiling` test failed at
+1 kHz with `tran 5u 400m 0 5u`. The input was the original 0.4 V peak sinusoid.
+The Jammy deck ran to 0.4 s with 200 timing pulses per 100 ms window, but the shortest
+pulse was 250.14 µs in the earlier window and 254.58 µs in the later window. The
+IC2.c timing pulse drives the CV smoother. Its changed duty moved the mean CV from
+7.342845760 V to 7.344761677 V, a 1.915917 mV settling difference against the existing
+1 mV limit. Arch's original deck moved by 0.416106 mV.
+
+A 0.3125 µs maximum step at 1 kHz resolves the timing pulses. The input, output time
+step, circuit, 100 ms windows and 1 mV guard are unchanged. The Rust test measured
+a final mean of 7.345003045 V and a settling difference of −0.450373 mV on Arch.
+Jammy measured 7.345342334 V and +0.144618 mV. A further Jammy refinement to
+0.15625 µs measured 7.344805763 V and −0.064727 mV, within 0.537 mV of the
+patched test's final mean. All 200 pulses remain present per window.
+
+`cargo test --offline -p ms20-lab --release --test esp -- --nocapture` passed all
+eight tests on both hosts. The `patches` target also passed all 13 on both hosts.
