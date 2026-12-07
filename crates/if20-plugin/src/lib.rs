@@ -167,8 +167,8 @@ impl BendSlot {
             .map(|_| next)
     }
 
-    /// A MIDI pitch bend (or controllers reset) heard on the audio thread: it is now the latest
-    /// writer. The word written, which the audio thread takes as already seen.
+    /// A MIDI pitch bend, controllers reset or the plug-in's `reset()` on the audio thread: it
+    /// is now the latest writer. The word written, which the audio thread takes as already seen.
     pub fn midi(&self, bend: f32) -> u64 {
         self.write(bend)
     }
@@ -776,6 +776,8 @@ impl Plugin for If20 {
         self.notes.release();
         self.notes.reset_controllers();
         self.shared_bend = 0.0;
+        // The latest writer now, as CC 121 is: a released wheel's stale spring cannot undo it.
+        self.ui_bend_seen = self.ui.ui_bend.midi(0.0);
         if let Some(eng) = self.engine.as_mut() {
             eng.all_notes_off();
             eng.arp.reset();

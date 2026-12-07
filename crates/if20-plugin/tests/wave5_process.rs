@@ -406,6 +406,28 @@ fn every_knob_a_macro_may_move_is_heard_moving_and_eg2_hold_is_not_offered() {
 }
 
 #[test]
+fn a_reset_centres_the_bend_and_a_stale_wheel_spring_cannot_undo_it() {
+    let mut rig = Rig::new(ProcessMode::Realtime, &[]);
+    let ui = rig.p.shared_ui().clone();
+    // The editor's wheel, let go at 0.6 and springing back ...
+    let token = ui.ui_bend.claim(0.6);
+    rig.render(1);
+    assert_eq!(rig.p.shared_bend(), 0.6);
+    // ... when the host resets the plug-in: centred.
+    rig.p.reset();
+    assert_eq!(rig.p.shared_bend(), 0.0);
+    assert_eq!(ui.ui_bend.bend(), 0.0);
+    // The spring's next write is stale and refused; the next block stays centred.
+    assert_eq!(ui.ui_bend.write_if_latest(token, 0.55), None);
+    rig.render(1);
+    assert_eq!(rig.p.shared_bend(), 0.0);
+    // A new drag takes it again.
+    ui.ui_bend.claim(-0.4);
+    rig.render(1);
+    assert_eq!(rig.p.shared_bend(), -0.4);
+}
+
+#[test]
 fn the_editor_s_wheels_reach_the_voices_and_a_midi_bend_after_them_wins() {
     let mut rig = Rig::new(ProcessMode::Realtime, &[]);
     rig.note_on(57);

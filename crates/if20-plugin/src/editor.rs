@@ -468,6 +468,8 @@ impl Ms20Window {
     fn activate_setting(&mut self, row: usize, step: i32) {
         let before = self.settings_card.accent();
         let outcome = self.settings_card.activate(row, step);
+        // A held macro drag the line's page change dropped: its host gesture ends here.
+        self.end_dropped_macro_gesture();
         self.apply_card_outcome(outcome);
         let accent = self.settings_card.accent();
         if accent != before {

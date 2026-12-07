@@ -265,7 +265,9 @@ impl Ms20Window {
     /// Escape in the settings card: back a page, or closed (an armed macro disarmed).
     pub(super) fn settings_escape(&mut self) {
         self.cancel_macro_press();
-        if self.settings_card.back() {
+        let went_back = self.settings_card.back();
+        self.end_dropped_macro_gesture();
+        if went_back {
             self.wave5.armed = None;
             self.refresh_card();
             return;
@@ -494,6 +496,15 @@ impl Ms20Window {
     /// focus lost), ending its drag's gesture if it had begun.
     pub(super) fn cancel_macro_press(&mut self) {
         if let Some(m) = self.settings_card.cancel_macro_press() {
+            let setter = ParamSetter::new(self.context.as_ref());
+            self.params.end_gesture(&setter, &macro_id(m));
+        }
+    }
+
+    /// Ends the host gesture of a macro drag the card dropped on its own (its page changed
+    /// while the line was held).
+    pub(super) fn end_dropped_macro_gesture(&mut self) {
+        if let Some(m) = self.settings_card.take_dropped_gesture() {
             let setter = ParamSetter::new(self.context.as_ref());
             self.params.end_gesture(&setter, &macro_id(m));
         }

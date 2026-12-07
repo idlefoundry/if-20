@@ -494,13 +494,9 @@ pub fn records_to_map(r: &Records) -> BTreeMap<String, Value> {
     m
 }
 
-/// Records from the keyed form (lenient: bad rows skipped, values clamped). Empty = default.
-pub fn records_from_map(m: &BTreeMap<String, Value>) -> Records {
-    if m.is_empty() {
-        return default_arp_records();
-    }
-    let pairs: Vec<(&str, Scalar<'_>)> = m
-        .iter()
+/// The keyed form as arp-contour's pairs.
+fn record_pairs(m: &BTreeMap<String, Value>) -> Vec<(&str, Scalar<'_>)> {
+    m.iter()
         .map(|(k, v)| {
             let s = match v {
                 Value::Number(n) => n.as_f64().map_or(Scalar::Other, Scalar::Number),
@@ -510,7 +506,21 @@ pub fn records_from_map(m: &BTreeMap<String, Value>) -> Records {
             };
             (k.as_str(), s)
         })
-        .collect();
+        .collect()
+}
+
+/// Records from the keyed form, strictly (arp-contour's own check): an unknown key, pitch
+/// preset or step state, or a value out of range, is the reason it is refused.
+pub fn validate_records_map(m: &BTreeMap<String, Value>) -> Result<Records, String> {
+    Records::validate(&record_pairs(m))
+}
+
+/// Records from the keyed form (lenient: bad rows skipped, values clamped). Empty = default.
+pub fn records_from_map(m: &BTreeMap<String, Value>) -> Records {
+    if m.is_empty() {
+        return default_arp_records();
+    }
+    let pairs = record_pairs(m);
     let mut r = Records::parse(&pairs);
     if r.pitch_points.is_empty() {
         let name = r.pitch_preset.clone();

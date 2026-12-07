@@ -201,6 +201,11 @@ pub struct SettingsCard {
     /// whenever the page changes or the card goes back or closes, so a release never lands on
     /// another page's line.
     pressed: Option<MacroPress>,
+    /// A dragged macro whose press was dropped by the card itself (a page change, BACK): its
+    /// host gesture is still open, for the editor to end ([`take_dropped_gesture`]).
+    ///
+    /// [`take_dropped_gesture`]: Self::take_dropped_gesture
+    dropped_gesture: Option<usize>,
     /// What's New's notes and the page shown.
     pub notes: Option<Notes>,
     pub notes_page: usize,
@@ -246,6 +251,7 @@ impl SettingsCard {
             update_line: (String::new(), "CHECK FOR UPDATES".into()),
             macros: MacroView::default(),
             pressed: None,
+            dropped_gesture: None,
             notes: None,
             notes_page: 0,
             path,
@@ -515,7 +521,7 @@ impl SettingsCard {
             RowAction::Open(page) => {
                 let leaving_macros = self.page == Page::Macros && page != Page::Macros;
                 if page != self.page {
-                    self.pressed = None;
+                    self.drop_press();
                 }
                 self.page = page;
                 if page == Page::WhatsNew {
@@ -673,11 +679,28 @@ impl SettingsCard {
     /// Drops a held macro line without its click (Escape, the page changing, the card closing):
     /// the macro whose drag gesture must end, if it had begun.
     pub fn cancel_macro_press(&mut self) -> Option<usize> {
-        self.pressed.take().filter(|p| p.moved).map(|p| p.m)
+        let held = self.pressed.take().filter(|p| p.moved).map(|p| p.m);
+        held.or(self.dropped_gesture.take())
+    }
+
+    /// The macro whose drag the card dropped on its own (a page change, BACK) with its host
+    /// gesture still open: taken once, for the editor to end it.
+    pub fn take_dropped_gesture(&mut self) -> Option<usize> {
+        self.dropped_gesture.take()
+    }
+
+    /// Drops the held macro line (the page is changing); a drag's gesture is kept for
+    /// [`take_dropped_gesture`](Self::take_dropped_gesture).
+    fn drop_press(&mut self) {
+        if let Some(p) = self.pressed.take() {
+            if p.moved {
+                self.dropped_gesture = Some(p.m);
+            }
+        }
     }
 
     pub fn back(&mut self) -> bool {
-        self.pressed = None;
+        self.drop_press();
         if self.page == Page::Main {
             return false;
         }
@@ -1159,6 +1182,68 @@ mod tests {
         assert_eq!(card.macro_release(), MacroRelease::DragEnded(3));
         // Other lines are not held.
         assert!(!card.macro_press(0, 0.0));
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn every_macro_drag_gesture_that_begins_ends_once_whatever_drops_it() {
+        let d = temp("macro-gestures");
+        let (mut card, _) = SettingsCard::load_from(&d.join("settings.toml"), &d.join("Skins"));
+        let open = row_of(&card, RowAction::Open(Page::Macros));
+        // What the editor does with the card's answers: begins and ends counted.
+        let (mut begins, mut ends) = (0, 0);
+        let drain = |card: &mut SettingsCard, ends: &mut i32| {
+            if card.take_dropped_gesture().is_some() {
+                *ends += 1;
+            }
+        };
+        type Leave = fn(&mut SettingsCard) -> Option<usize>;
+        let leaves: [(&str, Leave); 4] = [
+            ("right click BACK", |c| {
+                c.activate(0, -1);
+                None
+            }),
+            ("click BACK", |c| {
+                c.activate(0, 1);
+                None
+            }),
+            ("Escape", |c| {
+                let m = c.cancel_macro_press();
+                c.back();
+                m
+            }),
+            ("back alone", |c| {
+                c.back();
+                None
+            }),
+        ];
+        for (how, leave) in leaves {
+            card.activate(open, 1);
+            let m4 = row_of(&card, RowAction::Macro(3));
+            assert!(card.macro_press(m4, 100.0));
+            for x in [110.0, 120.0, 130.0] {
+                if card.macro_drag(x, false).is_some_and(|s| s.begins) {
+                    begins += 1;
+                }
+            }
+            // Left held: the page is left, then the mouse let go.
+            if leave(&mut card).is_some() {
+                ends += 1;
+            }
+            drain(&mut card, &mut ends);
+            match card.macro_release() {
+                MacroRelease::DragEnded(_) => ends += 1,
+                MacroRelease::Click(_) => panic!("{how}: a release clicked"),
+                MacroRelease::Nothing => {}
+            }
+            drain(&mut card, &mut ends);
+            assert_eq!(card.page, Page::Main, "{how}");
+            assert_eq!(ends, begins, "{how}: a gesture leaked");
+        }
+        assert_eq!(begins, 4);
+        // Nothing left to end afterwards, and a drag on the page still ends on release.
+        assert_eq!(card.take_dropped_gesture(), None);
+        assert_eq!(card.cancel_macro_press(), None);
         let _ = fs::remove_dir_all(&d);
     }
 

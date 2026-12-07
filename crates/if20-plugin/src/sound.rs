@@ -21,8 +21,9 @@ use crate::macros::{assignable, MACROS};
 use crate::params::Ms20Params;
 use crate::presets::{output_in_range, DETENT_IDS, DIAL_IDS, SWITCH_IDS};
 use crate::user_presets::{
-    capture_user_preset, clean_display_name, records_from_map, records_to_map, SavedArpParams,
-    SavedLfoSlot, UserPreset, DEFAULT_CATEGORY, USER_PRESET_VERSION,
+    capture_user_preset, clean_display_name, records_from_map, records_to_map,
+    validate_records_map, SavedArpParams, SavedLfoSlot, UserPreset, DEFAULT_CATEGORY,
+    USER_PRESET_VERSION,
 };
 
 /// The marker key and the value this version writes.
@@ -302,6 +303,11 @@ fn check_arp(preset: &UserPreset) -> Result<(), Refused> {
     if given.is_empty() {
         return Ok(());
     }
+    // arp-contour's strict reading first: an unknown pitch preset (which the lenient loader
+    // would keep by name, drawing a fallback contour), key or step state is refused.
+    if let Err(why) = validate_records_map(given) {
+        return refuse(format!("the arpeggiator's records are not valid: {why}"));
+    }
     let read = records_to_map(&records_from_map(given));
     for (k, v) in given {
         match read.get(k) {
@@ -457,7 +463,11 @@ mod tests {
                 "more than 4 LFOs",
             ),
             ("if20_sound = 1\nversion = 1\n[knobs]\nlp_cut = 4\n[[lfo_slots]]\nrate_hz = 1e6\n".into(), "LFO 1 has a value out of range"),
-            ("if20_sound = 1\nversion = 1\n[knobs]\nlp_cut = 4\n[arp.records]\nsparkle = 1\n".into(), "unknown record: sparkle"),
+            ("if20_sound = 1\nversion = 1\n[knobs]\nlp_cut = 4\n[arp.records]\nsparkle = 1\n".into(), "sparkle"),
+            (
+                "if20_sound = 1\nversion = 1\n[knobs]\nlp_cut = 4\n[arp.records]\npitch_preset = 'no-such-preset'\n".into(),
+                "unknown pitch preset `no-such-preset`",
+            ),
             ("if20_sound = 1\nversion = 1\n[knobs]\nlp_cut = 4\n[arp.params]\nsteps = 999\n".into(), "arpeggiator value is out of range"),
             ("if20_sound = 1\nversion = 1\n[knobs]\nlp_cut = 4\n[arp.params]\ngate = 400.0\n".into(), "arpeggiator value is out of range"),
             ("if20_sound = 1\nversion = 1\n[knobs]\nlp_cut = 4\n[output]\nvoices = 999\n".into(), "output's voices is out of range"),
@@ -527,6 +537,19 @@ mod tests {
             capture_user_preset(&to, "x").output.quality_ultra,
             Some(false)
         );
+    }
+
+    #[test]
+    fn an_unknown_pitch_preset_is_refused_and_a_known_one_taken() {
+        let head = "if20_sound = 1\nversion = 1\n[knobs]\nlp_cut = 4\n[arp.records]\n";
+        let err = parse(&format!("{head}pitch_preset = 'no-such-preset'\n")).unwrap_err();
+        assert!(err.0.contains("no-such-preset"), "{err}");
+        // (parse refusing is the whole check: the editor applies only what it returns.)
+        let ok = parse(&format!("{head}pitch_preset = 'tide'\n")).unwrap();
+        assert_eq!(ok.arp_records().pitch_preset, "tide");
+        // A captured sound's records (all of them) still pass.
+        let p = Ms20Params::default();
+        assert!(parse(&copy_text(&p, "x").unwrap()).is_ok());
     }
 
     #[test]
