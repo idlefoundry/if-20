@@ -27,12 +27,20 @@ fn eg2(t: f64, seconds: f64) -> f64 {
 }
 
 /// HI's output, and HI held at twice and at four times, at the time each stands for, with the
-/// sample of each change of rate. `force`: HI's changes forced every `force` samples instead.
+/// sample of each change of rate.
 struct Run {
     y: [Vec<f64>; 3],
     changes: Vec<usize>,
     to_four: Vec<bool>,
     pairs: Vec<f64>,
+    latency: usize,
+}
+
+#[derive(Clone, Copy)]
+enum Changes {
+    Automatic,
+    Periodic(usize),
+    Scheduled { up: usize, down: usize },
 }
 
 fn run_paths(
@@ -41,7 +49,7 @@ fn run_paths(
     p: &Panel,
     seconds: f64,
     controls: impl Fn(f64) -> Controls,
-    force: Option<usize>,
+    timing: Changes,
 ) -> Run {
     let k = knots();
     let mut paths: Vec<Path> = (0..3)
@@ -62,10 +70,12 @@ fn run_paths(
                 q.set_controls(controls(t)).expect("controls");
             }
         }
-        if let Some(f) = force
-            && i % f == 0
-        {
-            paths[0].force(Some((i / f) % 2 == 1));
+        match timing {
+            Changes::Periodic(f) if i % f == 0 => paths[0].force(Some((i / f) % 2 == 1)),
+            Changes::Scheduled { up, down } if i == 0 || i == up || i == down => {
+                paths[0].force(Some(i == up));
+            }
+            _ => {}
         }
         let x = drive(&k, t);
         for (j, q) in paths.iter_mut().enumerate() {
@@ -92,6 +102,7 @@ fn run_paths(
         changes,
         to_four,
         pairs,
+        latency: lat,
     }
 }
 
@@ -139,7 +150,7 @@ fn hi_rate_change_carries_the_state_without_a_step() {
         &p,
         0.3,
         |_| Controls::default(),
-        Some(1440),
+        Changes::Periodic(1440),
     );
     let e = effects(&r);
     assert!(e.len() >= 6, "{} changes", e.len());
@@ -175,7 +186,7 @@ fn ref23_hi_rate_change_carries_the_state_without_a_step() {
         &p,
         0.3,
         |_| Controls::default(),
-        Some(1440),
+        Changes::Periodic(1440),
     );
     let e = effects(&r);
     assert!(e.len() >= 6, "{} changes", e.len());
@@ -219,8 +230,8 @@ fn signal_out_renders_on_both_calibrations() {
 /// predicted pair crosses it, once up and once down. At PEAK 7 it follows HI held at the new rate
 /// with no step. At PEAK 10, oscillating, the two rates' oscillations hold different means inside
 /// the filter (63 mV at its gain stage), so a change leaves a step that the coupling capacitors
-/// take tens of milliseconds to remove: a recorded shortfall, held here at its size (0.18 V, below
-/// the 0.20 V HI held at twice reaches by itself over the same span).
+/// take tens of milliseconds to remove. The automatic sweep keeps its 0.19 V ceiling for
+/// that thump. The forced offsets exercise the immediate handoff at different sample phases.
 #[test]
 fn hi_rate_follows_the_high_pass_pair_through_a_sweep() {
     for peak in [0.7, 1.0] {
@@ -234,7 +245,7 @@ fn hi_rate_follows_the_high_pass_pair_through_a_sweep() {
                 eg2_vcf: eg2(t, seconds),
                 ..Controls::default()
             },
-            None,
+            Changes::Automatic,
         );
         eprintln!(
             "PEAK {}: changes at {:?} s, to four {:?}, the pair {:?} Hz",
@@ -271,9 +282,44 @@ fn hi_rate_follows_the_high_pass_pair_through_a_sweep() {
             // Found -74.9 dB, and no jump over the held path's.
             assert!(e.iter().all(|x| x.0 < -70.0 && x.1 <= x.2 + 0.01), "{e:?}");
         } else {
-            // Found 0.1825 V, and second differences 4.07 and 10.05 times those before.
             assert!(largest(span) < 0.19, "{}", largest(span));
             assert!(e.iter().all(|x| x.1 < 11.0), "{e:?}");
+            check_switch_phases(&r);
+        }
+    }
+}
+
+fn check_switch_phases(automatic: &Run) {
+    let [up, down] = std::array::from_fn(|j| automatic.changes[j] + automatic.latency);
+    let seconds = 1.0;
+    for (direction, to_four) in [true, false].into_iter().enumerate() {
+        // Move only the edge under study. The three-sample pattern on the rising sweep
+        // repeats several times within this 0.5 ms interval.
+        for offset in 0..24 {
+            let timing = Changes::Scheduled {
+                up: up + if to_four { offset } else { 0 },
+                down: down + if to_four { 0 } else { offset },
+            };
+            let r = run_paths(
+                OLD,
+                Read::SignalOut,
+                &sweep_panel(1.0),
+                seconds,
+                |t| Controls {
+                    eg2_vcf: eg2(t, seconds),
+                    ..Controls::default()
+                },
+                timing,
+            );
+            assert_eq!(r.to_four, [true, false]);
+            assert_eq!(r.changes[direction], automatic.changes[direction] + offset);
+            let e = effects(&r);
+            assert_eq!(e.len(), 2);
+            let (_, jump, held) = e[direction];
+            eprintln!(
+                "to 4x {to_four}, offset {offset}: second difference {jump:.3}, held {held:.3}"
+            );
+            assert!(jump < 11.0, "to 4x {to_four}, offset {offset}: {jump}");
         }
     }
 }
@@ -340,7 +386,7 @@ fn rate_change_sweep(cal: Calibration, read: Read) {
                 eg2_vcf: eg2(t, seconds),
                 ..Controls::default()
             },
-            None,
+            Changes::Automatic,
         );
         let mut worst = [0.0f64; 3];
         let mut levels = (f64::INFINITY, 0.0f64);
