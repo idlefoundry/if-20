@@ -7,9 +7,12 @@
 #   Linux    IF-20-<version>-Linux-x86_64.tar.gz  install.sh / uninstall.sh; Ubuntu 22.04's
 #                                                 C library, so that it loads on older systems
 #
-# Validated on every OS (packaging/<os>/test-install.sh, scripts/validate.sh): clap-validator,
-# pluginval at strictness 10 and Steinberg's VST3 validator on the installed CLAP and VST3, and
-# on macOS auval -strict and pluginval on the installed Audio Unit.
+# Each installer carries the plug-ins and the desktop application (scripts/standalone.sh:
+# IF-20.app, IF-20.exe, if20-standalone). Validated on every OS (packaging/<os>/test-install.sh,
+# scripts/validate.sh): clap-validator, pluginval at strictness 10 and Steinberg's VST3
+# validator on the installed CLAP and VST3, and on macOS auval -strict and pluginval on the
+# installed Audio Unit; the installed application's --help exits 0 (the runners have no audio
+# devices, and nothing here opens a window or a device).
 #
 # When it runs:
 #   - a pushed v<version> tag (which must match Cargo.toml's version): once the workspace CI
@@ -203,6 +206,9 @@ jobs:
           else
             scripts/bundle.sh
           fi
+
+      - name: Desktop application
+        run: scripts/standalone.sh
 
       - name: Installer
         run: scripts/package.sh

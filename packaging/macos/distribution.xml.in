@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The IF-20's macOS product installer (productbuild), from packaging/macos/package.sh, which
      replaces @VERSION@. Big Sur (11.0) or later, Apple silicon or Intel; each plug-in format
-     a choice of its own, all installed for every user in /Library/Audio/Plug-Ins. -->
+     a choice of its own, all installed for every user in /Library/Audio/Plug-Ins, and the
+     desktop application, IF-20.app, a choice too, in /Applications. -->
 <installer-gui-script minSpecVersion="2">
     <title>IF-20 @VERSION@</title>
     <organization>com.idlefoundry</organization>
@@ -17,6 +18,7 @@
         <line choice="vst3"/>
         <line choice="clap"/>
         <line choice="au"/>
+        <line choice="standalone"/>
     </choices-outline>
     <choice id="vst3" title="VST3" description="IF-20.vst3, in /Library/Audio/Plug-Ins/VST3">
         <pkg-ref id="com.idlefoundry.if-20.vst3.pkg"/>
@@ -27,7 +29,11 @@
     <choice id="au" title="Audio Unit" description="IF-20.component, in /Library/Audio/Plug-Ins/Components (Logic Pro, GarageBand)">
         <pkg-ref id="com.idlefoundry.if-20.component.pkg"/>
     </choice>
+    <choice id="standalone" title="Standalone application" description="IF-20.app, in /Applications: plays without an audio host, through the Mac's audio and MIDI devices">
+        <pkg-ref id="com.idlefoundry.if-20.standalone.pkg"/>
+    </choice>
     <pkg-ref id="com.idlefoundry.if-20.vst3.pkg" version="@VERSION@" onConclusion="none">vst3.pkg</pkg-ref>
     <pkg-ref id="com.idlefoundry.if-20.clap.pkg" version="@VERSION@" onConclusion="none">clap.pkg</pkg-ref>
     <pkg-ref id="com.idlefoundry.if-20.component.pkg" version="@VERSION@" onConclusion="none">component.pkg</pkg-ref>
+    <pkg-ref id="com.idlefoundry.if-20.standalone.pkg" version="@VERSION@" onConclusion="none">standalone.pkg</pkg-ref>
 </installer-gui-script>

@@ -3,7 +3,10 @@
 # bundles (scripts/bundle.sh; on macOS the AUv2 component as well, built from the vendored
 # third_party/), and the validators on them (scripts/validate.sh): clap-validator, pluginval at
 # strictness 10 and Steinberg's VST3 validator; on macOS auval -strict and pluginval on the
-# Audio Unit. The bundles are kept as the run's artifacts (macOS ones signed ad hoc only).
+# Audio Unit. The bundles are kept as the run's artifacts (macOS ones signed ad hoc only). The
+# desktop application (the if20-plugin feature standalone-production) is linted, its tests run
+# and its binary started headless (--help, an unknown argument): the runners have no audio
+# devices, and nothing opens a window or a device.
 # Linux builds on Ubuntu 22.04 so that its bundles load on distributions as old as its C library.
 #
 # The installers (macOS .pkg, Windows Inno Setup .exe, Linux .tar.gz) are made, installed,
@@ -98,6 +101,9 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
 
+      - name: Clippy, the desktop application
+        run: cargo clippy -p if20-plugin --features standalone-production --all-targets -- -D warnings
+
       # Built as docs/work/solver-observation-evidence/protocol.md fixes it (GCC,
       # CFLAGS="-m64 -O2", LDFLAGS="-m64", --with-x, --enable-cider, the source's defaults for
       # XSPICE, KLU, OSDI, FFTW, readline and OpenMP) rather than with --disable-debug. The
@@ -136,6 +142,21 @@ jobs:
             export NGSPICE="$HOME/.local/opt/ngspice-47/bin/ngspice" REQUIRE_NGSPICE=1
           fi
           cargo test --workspace --release
+
+      # The settings model's unit tests, the argument parser's, and tests/standalone_smoke.rs,
+      # which runs the built binary's --help and an unknown argument.
+      - name: Tests, the desktop application
+        run: |
+          cargo test -p if20-plugin --features standalone-production --release --lib standalone_settings
+          cargo test -p if20-plugin --features standalone-production --release \
+            --bin if20-standalone --test standalone_smoke
+
+      - name: The desktop application, headless
+        run: |
+          cargo build -p if20-plugin --features standalone-production --release --bin if20-standalone
+          app=target/release/if20-standalone
+          "$app" --help
+          if "$app" --no-such-option; then echo "::error::an unknown option was accepted"; exit 1; fi
 
       - name: Bundles
         env:

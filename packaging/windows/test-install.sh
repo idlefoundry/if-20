@@ -4,9 +4,11 @@
 #
 #   packaging/windows/test-install.sh [<target>/packages/IF-20-<version>-Windows-setup.exe]
 #
-# Checks IF-20.vst3 in Common Files\VST3, IF-20.clap in Common Files\CLAP and the licences in
-# Program Files\Idle Foundry\IF-20, runs scripts/validate.sh on the installed copies, then the
-# uninstaller, which must remove all of them. It changes the machine's plug-in folders: do not
+# Checks IF-20.vst3 in Common Files\VST3, IF-20.clap in Common Files\CLAP, the desktop
+# application IF-20.exe and the licences in Program Files\Idle Foundry\IF-20 and the
+# application's Start menu shortcut, runs the installed application's --help (exit 0; no window,
+# no device) and scripts/validate.sh on the installed plug-ins, then the uninstaller, which must
+# remove all of them. It changes the machine's plug-in folders: do not
 # run it on a machine with an IF-20 installed that you want to keep.
 set -euo pipefail
 
@@ -23,6 +25,8 @@ pf="$(cygpath -u "${PROGRAMFILES:-C:\\Program Files}")"
 clap="$cf/CLAP/IF-20.clap"
 vst3="$cf/VST3/IF-20.vst3"
 app="$pf/Idle Foundry/IF-20"
+programdata="$(cygpath -u "${PROGRAMDATA:-C:\\ProgramData}")"
+shortcut="$programdata/Microsoft/Windows/Start Menu/Programs/IF-20.lnk"
 log="$(mktemp -d)"
 
 echo "== $(basename "$setup") /VERYSILENT"
@@ -33,10 +37,16 @@ if [ "$rc" != 0 ]; then
     fail "the installer exited $rc"
 fi
 for f in "$clap" "$vst3/Contents/x86_64-win/IF-20.vst3" "$vst3/Contents/Resources/LICENSE.txt" \
-    "$app/LICENSE.txt" "$app/THIRD-PARTY-NOTICES.txt" "$app/licenses/clap-LICENSE.txt" "$app/unins000.exe"; do
+    "$app/LICENSE.txt" "$app/THIRD-PARTY-NOTICES.txt" "$app/licenses/clap-LICENSE.txt" "$app/unins000.exe" \
+    "$app/IF-20.exe" "$app/IF-20.ico" "$shortcut"; do
     [ -f "$f" ] || fail "not installed: $f"
     echo "  $f"
 done
+
+echo "== the installed application's --help"
+help="$("$app/IF-20.exe" --help)" || fail "IF-20.exe --help exited $?"
+case "$help" in "IF-20 standalone"*) ;; *) fail "IF-20.exe --help printed: $help" ;; esac
+echo "  $app/IF-20.exe --help: exit 0"
 
 echo "== validators on the installed copies"
 IF20_CLAP_BUNDLE="$clap" IF20_VST3_BUNDLE="$vst3" "$root/scripts/validate.sh"
@@ -45,10 +55,10 @@ echo "== uninstall"
 MSYS2_ARG_CONV_EXCL='*' "$app/unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
 # The uninstaller hands over to a copy of itself and returns at once: wait for it.
 for _ in $(seq 1 120); do
-    [ ! -e "$clap" ] && [ ! -e "$vst3" ] && [ ! -e "$app" ] && break
+    [ ! -e "$clap" ] && [ ! -e "$vst3" ] && [ ! -e "$app" ] && [ ! -e "$shortcut" ] && break
     sleep 1
 done
-for f in "$clap" "$vst3" "$app"; do
+for f in "$clap" "$vst3" "$app" "$shortcut"; do
     [ ! -e "$f" ] || fail "the uninstaller left $f"
 done
-echo "== test-install.sh: install, validators and uninstall all passed"
+echo "== test-install.sh: install, application, validators and uninstall all passed"
