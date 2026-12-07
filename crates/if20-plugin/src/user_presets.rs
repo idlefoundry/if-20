@@ -47,6 +47,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
 
 /// The schema version [`UserPreset`] files are written with.
 pub const USER_PRESET_VERSION: u32 = 1;
@@ -766,21 +767,58 @@ pub fn list_user_presets() -> Vec<UserPresetSummary> {
         .unwrap_or_default()
 }
 
-/// Whether the preset file at `path` is missing or holds the preset named `name` (compared as
-/// the menu shows names, ignoring case, as macOS's and Windows's file names do). A file that
+/// Whether two display names are the same preset's (ignoring case, as the menu sorts them and as
+/// macOS's and Windows's file names compare).
+fn same_name(a: &str, b: &str) -> bool {
+    a.to_lowercase() == b.to_lowercase()
+}
+
+/// Whether the preset file at `path` is missing or holds the preset named `name`. A file that
 /// cannot be read belongs to no one and is never replaced.
 fn free_or_named(path: &Path, name: &str) -> bool {
     match fs::symlink_metadata(path) {
         Err(e) => e.kind() == std::io::ErrorKind::NotFound,
-        Ok(_) => load_from_path(path).is_ok_and(|p| p.name.to_lowercase() == name.to_lowercase()),
+        Ok(_) => load_from_path(path).is_ok_and(|p| same_name(&p.name, name)),
     }
 }
 
-/// The file stem `name` saves under in `dir`: its sanitized name, unless a `.toml` or 0.1.0
-/// `.json` file there holds a different preset (two names can sanitize alike, such as
-/// `Distinct:Name` and `Distinct/Name`), when the first of `<stem>-2`, `<stem>-3`, ... that is
-/// free or already this preset's.
-fn stem_for(dir: &Path, name: &str) -> Result<String, String> {
+/// The stem of the file in `dir` that already holds the preset `name`, if any: a `.toml` file
+/// before a 0.1.0 `.json` one, then the shortest stem (the plain sanitized name before
+/// `<stem>-<n>`).
+fn owner_stem(dir: &Path, name: &str) -> Option<String> {
+    let mut owners: Vec<(bool, String)> = fs::read_dir(dir)
+        .ok()?
+        .filter_map(|e| e.ok())
+        .map(|e| e.path())
+        .filter(|path| is_preset_file(path) && path.is_file())
+        .filter(|path| load_from_path(path).is_ok_and(|p| same_name(&p.name, name)))
+        .filter_map(|path| {
+            let legacy = path
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| e.eq_ignore_ascii_case(LEGACY_PRESET_EXT));
+            Some((legacy, path.file_stem()?.to_str()?.to_string()))
+        })
+        .collect();
+    owners.sort_by(|a, b| (a.0, a.1.len(), &a.1).cmp(&(b.0, b.1.len(), &b.1)));
+    owners.into_iter().map(|(_, stem)| stem).next()
+}
+
+/// The `.toml` file `name` saves to in `dir`, and whether this call created it (empty) to claim
+/// it. The file that already holds this preset (see [`owner_stem`]) is reused. Otherwise the
+/// first of `<sanitized name>`, `<sanitized name>-2`, ... with no file of either extension is
+/// claimed with `create_new`, so a save in another thread or process that chose the same stem
+/// at the same moment takes the next one: two names can sanitize alike (`Distinct:Name` and
+/// `Distinct/Name`), and neither ever replaces the other's file.
+fn target_for(dir: &Path, name: &str) -> Result<(PathBuf, bool), String> {
+    let toml_of = |stem: &str| dir.join(format!("{stem}.{USER_PRESET_EXT}"));
+    if let Some(stem) = owner_stem(dir, name) {
+        let file = toml_of(&stem);
+        // A legacy owner's `.toml` stem may hold another preset: then a new stem is claimed.
+        if free_or_named(&file, name) {
+            return Ok((file, false));
+        }
+    }
     let base = sanitize_preset_name(name);
     for n in 1..=999 {
         let stem = if n == 1 {
@@ -788,21 +826,32 @@ fn stem_for(dir: &Path, name: &str) -> Result<String, String> {
         } else {
             format!("{base}-{n}")
         };
-        let toml = dir.join(format!("{stem}.{USER_PRESET_EXT}"));
-        let json = dir.join(format!("{stem}.{LEGACY_PRESET_EXT}"));
-        if free_or_named(&toml, name) && free_or_named(&json, name) {
-            return Ok(stem);
+        let file = toml_of(&stem);
+        if fs::symlink_metadata(file.with_extension(LEGACY_PRESET_EXT)).is_ok() {
+            continue;
+        }
+        match fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&file)
+        {
+            Ok(_) => return Ok((file, true)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(format!("{}: {e}", file.display())),
         }
     }
     Err(format!("{}: no free file name for {name}", dir.display()))
 }
 
-/// Writes `preset` to `dir/<sanitized name>.toml` (replacing that file and 0.1.0's `.json` file
-/// of that name, once the new one is in place, only when they hold this same preset name;
-/// otherwise under the first free `<sanitized name>-<n>.toml`, see [`stem_for`]), atomically:
-/// a temporary file of this process's own in `dir`, then a rename. The written preset carries
-/// [`USER_PRESET_VERSION`] and a cleaned display name. Returns the file's path.
+/// Writes `preset` to its file in `dir` (see [`target_for`]: the file already holding this
+/// preset name, else a newly claimed `<sanitized name>[-<n>].toml`), atomically: a temporary
+/// file of this process's own in `dir`, then a rename. 0.1.0's `.json` file of the same stem is
+/// removed once the new one is in place, only when it holds this same preset name. Saves in one
+/// process are serialised. The written preset carries [`USER_PRESET_VERSION`] and a cleaned
+/// display name. Returns the file's path.
 pub fn save_in_dir(dir: &Path, preset: &UserPreset) -> Result<PathBuf, String> {
+    static SAVES: Mutex<()> = Mutex::new(());
+    let _one_at_a_time = SAVES.lock().unwrap_or_else(|e| e.into_inner());
     let mut p = preset.clone();
     p.version = USER_PRESET_VERSION;
     p.name = clean_display_name(&p.name);
@@ -811,7 +860,12 @@ pub fn save_in_dir(dir: &Path, preset: &UserPreset) -> Result<PathBuf, String> {
     }
     let text = toml::to_string_pretty(&p).map_err(|e| format!("preset {}: {e}", p.name))?;
     fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let file = dir.join(format!("{}.{USER_PRESET_EXT}", stem_for(dir, &p.name)?));
+    let (file, claimed) = target_for(dir, &p.name)?;
+    let unclaim = || {
+        if claimed {
+            let _ = fs::remove_file(&file);
+        }
+    };
     // One temporary name per write (process id and a counter), so two hosts or two plug-in
     // instances never rename each other's half-written file into place.
     static WRITES: AtomicU64 = AtomicU64::new(0);
@@ -823,13 +877,15 @@ pub fn save_in_dir(dir: &Path, preset: &UserPreset) -> Result<PathBuf, String> {
     ));
     fs::write(&tmp, text.as_bytes()).map_err(|e| {
         let _ = fs::remove_file(&tmp);
+        unclaim();
         format!("{}: {e}", tmp.display())
     })?;
     fs::rename(&tmp, &file).map_err(|e| {
         let _ = fs::remove_file(&tmp);
+        unclaim();
         format!("{}: {e}", file.display())
     })?;
-    // 0.1.0's file of this same preset, now replaced (`stem_for` checked it holds this name).
+    // 0.1.0's file of this same preset, now replaced.
     let legacy = file.with_extension(LEGACY_PRESET_EXT);
     if fs::symlink_metadata(&legacy).is_ok_and(|m| m.file_type().is_file())
         && free_or_named(&legacy, &p.name)
@@ -1543,6 +1599,78 @@ mod tests {
             fs::read_to_string(tmp.0.join("Broken.toml")).unwrap(),
             "name = ["
         );
+    }
+
+    #[test]
+    fn a_resave_finds_its_own_file_after_an_earlier_one_is_freed() {
+        let tmp = TempDir::new("freed");
+        let params = Ms20Params::default();
+        let mut colon = capture_user_preset(&params, "Distinct:Name");
+        colon.knobs.insert("lp_cut".into(), 1.0);
+        let mut slash = capture_user_preset(&params, "Distinct/Name");
+        slash.knobs.insert("lp_cut".into(), 9.0);
+        let first = save_in_dir(&tmp.0, &colon).unwrap();
+        let second = save_in_dir(&tmp.0, &slash).unwrap();
+        assert_eq!(first, tmp.0.join("Distinct-Name.toml"));
+        assert_eq!(second, tmp.0.join("Distinct-Name-2.toml"));
+        delete_preset(&first).unwrap();
+
+        slash.knobs.insert("lp_cut".into(), 7.0);
+        assert_eq!(save_in_dir(&tmp.0, &slash).unwrap(), second);
+        let listed = list_in_dir(&tmp.0);
+        assert_eq!(listed.len(), 1, "{listed:?}");
+        assert_eq!(listed[0].name, "Distinct/Name");
+        assert_eq!(
+            load_from_path(&listed[0].path).unwrap().knobs["lp_cut"],
+            7.0
+        );
+    }
+
+    #[test]
+    fn colliding_saves_at_the_same_moment_keep_both_presets() {
+        let params = Ms20Params::default();
+        let mut colon = capture_user_preset(&params, "Distinct:Name");
+        colon.knobs.insert("lp_cut".into(), 1.0);
+        let mut slash = capture_user_preset(&params, "Distinct/Name");
+        slash.knobs.insert("lp_cut".into(), 9.0);
+        for trial in 0..20 {
+            let tmp = TempDir::new(&format!("race-{trial}"));
+            let barrier = std::sync::Barrier::new(2);
+            let (a, b) = std::thread::scope(|s| {
+                let a = s.spawn(|| {
+                    barrier.wait();
+                    save_in_dir(&tmp.0, &colon).unwrap()
+                });
+                let b = s.spawn(|| {
+                    barrier.wait();
+                    save_in_dir(&tmp.0, &slash).unwrap()
+                });
+                (a.join().unwrap(), b.join().unwrap())
+            });
+            assert_ne!(a, b, "trial {trial}");
+            assert_eq!(
+                load_from_path(&a).unwrap().knobs["lp_cut"],
+                1.0,
+                "trial {trial}"
+            );
+            assert_eq!(
+                load_from_path(&b).unwrap().knobs["lp_cut"],
+                9.0,
+                "trial {trial}"
+            );
+            assert_eq!(list_in_dir(&tmp.0).len(), 2, "trial {trial}");
+        }
+    }
+
+    #[test]
+    fn a_stem_claimed_by_another_process_is_skipped() {
+        // Another process's claim: an empty file of the plain stem, made before this save.
+        let tmp = TempDir::new("claimed");
+        fs::write(tmp.0.join("Taken.toml"), "").unwrap();
+        let params = Ms20Params::default();
+        let path = save_in_dir(&tmp.0, &capture_user_preset(&params, "Taken")).unwrap();
+        assert_eq!(path, tmp.0.join("Taken-2.toml"));
+        assert_eq!(fs::read_to_string(tmp.0.join("Taken.toml")).unwrap(), "");
     }
 
     #[test]
