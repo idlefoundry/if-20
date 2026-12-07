@@ -1820,6 +1820,17 @@ struct Comparator {
     ag_rate: f64,
 }
 
+/// Why [`Envelope::swap_hold`] refused tables: a plain value, so that the caller (the audio
+/// thread) is never handed a message to drop. (The model's own failure inside it, like any step
+/// error, still formats its message where it fails.)
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SwapRefused {
+    /// HOLD's present level could not be found.
+    Hold,
+    /// The latch's next flip could not be planned with the new tables.
+    Latch,
+}
+
 /// Off-audio-thread prepared HOLD tables for [`Envelope::swap_hold`].
 #[derive(Debug, Clone)]
 pub struct PreparedHold {
@@ -1983,10 +1994,9 @@ impl Envelope {
     pub fn swap_hold(
         &mut self,
         mut prepared: PreparedHold,
-    ) -> Result<PreparedHold, (PreparedHold, String)> {
-        let h = match self.hold_at(self.time) {
-            Ok(h) => h,
-            Err(e) => return Err((prepared, e)),
+    ) -> Result<PreparedHold, (PreparedHold, SwapRefused)> {
+        let Ok(h) = self.hold_at(self.time) else {
+            return Err((prepared, SwapRefused::Hold));
         };
         self.hold = h;
         self.hold_t = self.time;
@@ -1994,7 +2004,7 @@ impl Envelope {
         std::mem::swap(&mut self.last_hold, &mut prepared.hold);
         match self.plan_latch() {
             Ok(()) => Ok(prepared),
-            Err(e) => Err((prepared, e)),
+            Err(_) => Err((prepared, SwapRefused::Latch)),
         }
     }
 

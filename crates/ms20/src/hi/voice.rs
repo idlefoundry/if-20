@@ -553,7 +553,7 @@ impl Voice {
         if panel.eg2.hold != v.panel.eg2.hold {
             let prepared = Self::prepared_hold_cached(cal, panel)?;
             v.swap_eg2_hold(prepared, panel.eg2.hold)
-                .map_err(|(_, e)| e)?;
+                .map_err(|(_, e)| format!("EG2 HOLD tables refused: {e:?}"))?;
         }
         Ok(v)
     }
@@ -1345,7 +1345,7 @@ impl Voice {
         &mut self,
         prepared: eg2_events::PreparedHold,
         hold: f64,
-    ) -> Result<eg2_events::PreparedHold, (eg2_events::PreparedHold, String)> {
+    ) -> Result<eg2_events::PreparedHold, (eg2_events::PreparedHold, eg2_events::SwapRefused)> {
         let old = self.eg2.swap_hold(prepared)?;
         self.panel.eg2.hold = hold;
         Ok(old)

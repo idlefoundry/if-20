@@ -198,6 +198,19 @@ impl If20Test {
         self.engine.as_ref().map_or(0, |e| e.late_runs())
     }
 
+    /// Note events and patch-cable changes still waiting for voice pairs a late worker held.
+    pub fn pending_voice_events(&self) -> usize {
+        self.engine.as_ref().map_or(0, |e| e.pending())
+    }
+
+    /// Voices whose circuit holds its key (waits for each pair: for tests, not the audio
+    /// thread).
+    pub fn keys_held(&self) -> usize {
+        self.engine.as_ref().map_or(0, |e| {
+            (0..MAX_TOTAL_VOICES).filter(|&i| e.key_held(i)).count()
+        })
+    }
+
     /// Each note's own MIDI expression, as received.
     pub fn expressions(&self) -> &Expressions {
         &self.notes
@@ -282,15 +295,37 @@ impl If20Test {
     }
 
     fn push_arp(&mut self, offset: u32, kind: ArpInputKind) {
-        // (Note-ons stop a quarter short of the end: the rest is kept for note-offs, sustain
-        // and panics, so a flood of notes never leaves one hung. Nothing allocated.)
+        // A pedal moved again at the same instant: only where it ends up counts.
+        if matches!(kind, ArpInputKind::Sustain(_)) {
+            if let Some(last) = self.arp_in_buf.last_mut() {
+                if last.offset == offset && matches!(last.kind, ArpInputKind::Sustain(_)) {
+                    last.kind = kind;
+                    return;
+                }
+            }
+        }
+        // (Note-ons stop a quarter short of the end and the pedal an eighth: the rest is kept
+        // for note-offs and panics, so a flood never leaves a note hung. Nothing allocated.)
         let room = self.arp_in_buf.capacity() - self.arp_in_buf.len();
-        let keep = if matches!(kind, ArpInputKind::NoteOn { .. }) {
-            ARP_EVENTS / 4
-        } else {
-            0
+        let keep = match kind {
+            ArpInputKind::NoteOn { .. } => ARP_EVENTS / 4,
+            ArpInputKind::Sustain(_) => ARP_EVENTS / 8,
+            ArpInputKind::NoteOff { .. } | ArpInputKind::AllNotesOff => 0,
         };
         if room > keep {
+            self.arp_in_buf.push(ArpInputEvent { offset, kind });
+            return;
+        }
+        // Full of releases and what came with them: a release is never lost, the latest
+        // earlier note-on or pedal gives way (`remove` shifts in place).
+        let release = |k: &ArpInputKind| {
+            matches!(k, ArpInputKind::NoteOff { .. } | ArpInputKind::AllNotesOff)
+        };
+        if !release(&kind) {
+            return;
+        }
+        if let Some(i) = self.arp_in_buf.iter().rposition(|e| !release(&e.kind)) {
+            self.arp_in_buf.remove(i);
             self.arp_in_buf.push(ArpInputEvent { offset, kind });
         }
     }

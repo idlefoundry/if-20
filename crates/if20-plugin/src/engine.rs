@@ -655,6 +655,51 @@ fn try_lock(p: &Shared<Pair>) -> Option<std::sync::MutexGuard<'_, Pair>> {
     }
 }
 
+/// A note event for a voice whose pair a late worker held when it came: kept, in order, and
+/// applied when the pair is free (before the voice plays again), never waited for.
+#[derive(Clone, Copy, Debug)]
+enum VoiceOp {
+    Trigger {
+        note: u8,
+        level: f32,
+        retrigger: bool,
+        from_legato: bool,
+    },
+    Release,
+}
+
+/// Note events one voice may have waiting; a longer run keeps only its newest.
+const VOICE_OPS: usize = 8;
+
+impl VoiceOp {
+    fn apply(self, v: &mut Voicing) {
+        match self {
+            VoiceOp::Trigger {
+                note,
+                level,
+                retrigger,
+                from_legato,
+            } => {
+                v.active = true;
+                v.held = true;
+                v.level = level;
+                if from_legato && !retrigger {
+                    v.voice.hold_midi_at(note);
+                } else {
+                    if retrigger && v.voice.key_held() {
+                        v.voice.reset_for_note(true);
+                    }
+                    v.voice.note_on(note);
+                }
+            }
+            VoiceOp::Release => {
+                v.held = false;
+                v.voice.note_off();
+            }
+        }
+    }
+}
+
 /// Telemetry returned by `PolyEngine::process` for lock-free UI publication.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct EngineTelemetry {
@@ -683,6 +728,12 @@ pub struct PolyEngine {
     last_telemetry: EngineTelemetry,
     /// Pair runs not heard so far: a worker past the deadline, or the pair still held by one.
     late: u64,
+    /// Each voice's note events waiting for its pair (a late worker held it when they came).
+    ops: [[Option<VoiceOp>; VOICE_OPS]; MAX_TOTAL_VOICES],
+    ops_len: [usize; MAX_TOTAL_VOICES],
+    /// The patch cables, and each pair still to be given them (a late worker held it).
+    patch: PatchMatrix,
+    patch_due: [bool; PAIRS],
     tapers: TaperTable,
     sample_rate: f64,
     // Held key stack for MONO / UNISON note priority (and each key's channel)
@@ -775,6 +826,10 @@ impl PolyEngine {
             deadline: None,
             last_telemetry: EngineTelemetry::default(),
             late: 0,
+            ops: [[None; VOICE_OPS]; MAX_TOTAL_VOICES],
+            ops_len: [0; MAX_TOTAL_VOICES],
+            patch: PatchMatrix::default(),
+            patch_due: [false; PAIRS],
             tapers: TaperTable::new(cal),
             sample_rate,
             held_keys: [0; HELD_CAP],
@@ -801,11 +856,67 @@ impl PolyEngine {
         f(&mut p.v[idx / PAIRS])
     }
 
+    /// The patch cables for every voice: a pair a late worker holds takes them as soon as it is
+    /// free, before it plays again (never waited for).
     pub fn set_patch(&mut self, patch: PatchMatrix) {
-        for p in &self.pairs {
-            for v in &mut lock(p).v {
-                v.voice.set_patch(patch);
+        self.patch = patch;
+        self.patch_due = [true; PAIRS];
+        self.settle_pending();
+    }
+
+    /// Note events and patch cables kept for pairs a late worker held, applied to each pair
+    /// now free. Allocates nothing; never waits.
+    fn settle_pending(&mut self) {
+        for k in 0..PAIRS {
+            let due = self.patch_due[k] || self.ops_len[k] > 0 || self.ops_len[k + PAIRS] > 0;
+            if !due {
+                continue;
             }
+            let Some(mut p) = try_lock(&self.pairs[k]) else {
+                continue;
+            };
+            if self.patch_due[k] {
+                for v in &mut p.v {
+                    v.voice.set_patch(self.patch);
+                }
+                self.patch_due[k] = false;
+            }
+            for half in 0..2 {
+                let idx = k + half * PAIRS;
+                for op in self.ops[idx][..self.ops_len[idx]].iter_mut() {
+                    if let Some(op) = op.take() {
+                        op.apply(&mut p.v[half]);
+                    }
+                }
+                self.ops_len[idx] = 0;
+            }
+        }
+    }
+
+    /// Applies `op` to voice `idx` now if its pair is free (after any it already has waiting),
+    /// or keeps it for when it is.
+    fn voice_op(&mut self, idx: usize, op: VoiceOp) {
+        let k = idx % PAIRS;
+        if let Some(mut p) = try_lock(&self.pairs[k]) {
+            let v = &mut p.v[idx / PAIRS];
+            for waiting in self.ops[idx][..self.ops_len[idx]].iter_mut() {
+                if let Some(w) = waiting.take() {
+                    w.apply(v);
+                }
+            }
+            self.ops_len[idx] = 0;
+            op.apply(v);
+            return;
+        }
+        let n = self.ops_len[idx];
+        if n == VOICE_OPS {
+            // (A run of note events longer than a late worker's hold: the newest decides.)
+            self.ops[idx] = [None; VOICE_OPS];
+            self.ops[idx][0] = Some(op);
+            self.ops_len[idx] = 1;
+        } else {
+            self.ops[idx][n] = Some(op);
+            self.ops_len[idx] = n + 1;
         }
     }
 
@@ -843,10 +954,7 @@ impl PolyEngine {
         self.current_mono_note = None;
         for idx in 0..MAX_TOTAL_VOICES {
             self.meta[idx].held = false;
-            self.with_voice(idx, |v| {
-                v.held = false;
-                v.voice.note_off();
-            });
+            self.voice_op(idx, VoiceOp::Release);
         }
     }
 
@@ -897,19 +1005,15 @@ impl PolyEngine {
         // note): no glide from the last note's.
         m.expr = expr.notes.of(channel, note);
         let level = expr.routing.level(m.vel);
-        self.with_voice(idx, |v| {
-            v.active = true;
-            v.held = true;
-            v.level = level;
-            if from_legato && !retrigger {
-                v.voice.hold_midi_at(note);
-            } else {
-                if retrigger && v.voice.key_held() {
-                    v.voice.reset_for_note(true);
-                }
-                v.voice.note_on(note);
-            }
-        });
+        self.voice_op(
+            idx,
+            VoiceOp::Trigger {
+                note,
+                level,
+                retrigger,
+                from_legato,
+            },
+        );
     }
 
     fn release_slot(&mut self, idx: usize) {
@@ -917,16 +1021,19 @@ impl PolyEngine {
         let m = &mut self.meta[idx];
         m.held = false;
         m.released_order = ord;
-        self.with_voice(idx, |v| {
-            v.held = false;
-            v.voice.note_off();
-        });
+        self.voice_op(idx, VoiceOp::Release);
     }
 
-    /// Whether voice `idx` sounds (waiting for a worker still holding its pair, as note
-    /// events do).
+    /// Whether voice `idx` sounds. One a late worker still holds, or with note events waiting,
+    /// counts as sounding (never waited for, never taken as idle).
     fn slot_active(&self, idx: usize) -> bool {
-        self.with_voice(idx, |v| v.active)
+        self.ops_len[idx] > 0
+            || try_lock(&self.pairs[idx % PAIRS]).is_none_or(|p| p.v[idx / PAIRS].active)
+    }
+
+    /// Note events and patch-cable changes still waiting for pairs a late worker held.
+    pub fn pending(&self) -> usize {
+        self.ops_len.iter().sum::<usize>() + self.patch_due.iter().filter(|&&d| d).count()
     }
 
     /// Pair runs not heard so far (a worker past the block's deadline, or still holding the
@@ -1273,6 +1380,8 @@ impl PolyEngine {
             }
             ev_idx += due;
             let sub_len = sub_end - pos;
+            // What waited for a pair a late worker held, now that it may be free.
+            self.settle_pending();
 
             // Advance 4-LFO bank & publish 60 FPS oscilloscope scope
             let lfo_tr = lfo_transport_at(transport, pos, self.sample_rate);
