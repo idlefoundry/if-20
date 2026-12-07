@@ -99,9 +99,7 @@ jobs:
       # Built as docs/work/solver-observation-evidence/protocol.md fixes it (GCC,
       # CFLAGS="-m64 -O2", LDFLAGS="-m64", --with-x, --enable-cider, the source's defaults for
       # XSPICE, KLU, OSDI, FFTW, readline and OpenMP) rather than with --disable-debug. The
-      # cache is keyed on the recipe: change "recipe-2" with the configure line. (ms20's MG
-      # marks at FREQ 0 WAVE 0 read 5.08 and 16.28 mV here under either recipe, bit for bit,
-      # against 0.38 and 2.03 on legion: not the recipe; an open follow-up.)
+      # cache is keyed on the recipe: change "recipe-2" with the configure line.
       - name: ngspice 47, cached
         if: runner.os == 'Linux'
         id: ngspice
