@@ -614,8 +614,13 @@ impl SettingsCard {
     }
 
     /// The scroll wheel over macro line `row`: its value `notches` steps on (5 % each, 1 %
-    /// with `fine`). `None`: not a macro line.
+    /// with `fine`). `None`: not a macro line, or a macro line is held (its drag's gesture is
+    /// open).
     pub fn macro_scroll(&self, row: usize, notches: f32, fine: bool) -> Option<Outcome> {
+        // A held line's drag owns the macro's host gesture: no second one inside it.
+        if self.pressed.is_some() {
+            return None;
+        }
         let m = self.macro_at(row)?;
         let step = notches * if fine { 0.01 } else { 0.05 };
         let v = (self.macros.values[m] + if step.is_finite() { step } else { 0.0 }).clamp(0.0, 1.0);
@@ -1244,6 +1249,80 @@ mod tests {
         // Nothing left to end afterwards, and a drag on the page still ends on release.
         assert_eq!(card.take_dropped_gesture(), None);
         assert_eq!(card.cancel_macro_press(), None);
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn scrolling_during_a_macro_drag_opens_no_second_gesture() {
+        let d = temp("macro-scroll-drag");
+        let (mut card, _) = SettingsCard::load_from(&d.join("settings.toml"), &d.join("Skins"));
+        let open = row_of(&card, RowAction::Open(Page::Macros));
+        // The host's view: the gestures open, and every value set outside one.
+        let (mut open_gestures, mut nested, mut stray_sets) = (0i32, 0, 0);
+        let mut begin = |open: &mut i32| {
+            if *open > 0 {
+                nested += 1;
+            }
+            *open += 1;
+        };
+        let set = |open: i32, stray: &mut i32| {
+            if open == 0 {
+                *stray += 1;
+            }
+        };
+        for leave in [
+            "right click BACK",
+            "release",
+            "Escape with MIDI Learn armed",
+        ] {
+            card.activate(open, 1);
+            let m4 = row_of(&card, RowAction::Macro(3));
+            assert!(card.macro_press(m4, 100.0));
+            for x in [130.0, 150.0] {
+                if let Some(step) = card.macro_drag(x, false) {
+                    if step.begins {
+                        begin(&mut open_gestures);
+                    }
+                    set(open_gestures, &mut stray_sets);
+                }
+            }
+            // The wheel over the same line while it is held: refused (no Begin/Set/End).
+            assert!(card.macro_scroll(m4, 1.0, false).is_none(), "{leave}");
+            assert!(card.macro_scroll(m4, -3.0, true).is_none(), "{leave}");
+            // Moved again: still the one gesture.
+            let step = card.macro_drag(170.0, false).unwrap();
+            assert!(!step.begins);
+            set(open_gestures, &mut stray_sets);
+            match leave {
+                "right click BACK" => {
+                    card.activate(0, -1);
+                    if card.take_dropped_gesture().is_some() {
+                        open_gestures -= 1;
+                    }
+                    assert_eq!(card.macro_release(), MacroRelease::Nothing);
+                }
+                "release" => {
+                    assert_eq!(card.macro_release(), MacroRelease::DragEnded(3));
+                    open_gestures -= 1;
+                    card.back();
+                }
+                _ => {
+                    // The editor's Escape with MIDI Learn armed drops the press too (as every
+                    // Escape does) before disarming the learn.
+                    if card.cancel_macro_press().is_some() {
+                        open_gestures -= 1;
+                    }
+                    assert_eq!(card.macro_release(), MacroRelease::Nothing);
+                    card.back();
+                }
+            }
+            assert_eq!(open_gestures, 0, "{leave}: a gesture left open");
+        }
+        assert_eq!((nested, stray_sets), (0, 0));
+        // With nothing held, the wheel sets the macro again.
+        card.activate(open, 1);
+        let m4 = row_of(&card, RowAction::Macro(3));
+        assert!(card.macro_scroll(m4, 1.0, false).is_some());
         let _ = fs::remove_dir_all(&d);
     }
 

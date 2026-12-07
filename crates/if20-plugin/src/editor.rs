@@ -708,6 +708,14 @@ impl Ms20Window {
         }
     }
 
+    /// Whether a drag holds a host parameter gesture open.
+    fn gesture_held(&self) -> bool {
+        self.drag_knob.is_some()
+            || self.drag_lfo_knob.is_some()
+            || self.drag_lfo_depth.is_some()
+            || self.settings_card.macro_held()
+    }
+
     fn update_lfo_popup_hover(&mut self, pt: [f32; 2]) {
         if self.panel.preset_menu_open
             || self.panel.lfo_drag.is_some()
@@ -1055,6 +1063,8 @@ impl WindowHandler for Ms20Window {
                 if let Some(idx) = self.params.midi_map.armed() {
                     match &ke.key {
                         Key::Escape => {
+                            // A macro line held mid-drag is let go too (its gesture ended).
+                            self.cancel_macro_press();
                             self.params.midi_map.cancel();
                             self.sync_midi_state();
                             return EventStatus::Captured;
@@ -1948,6 +1958,12 @@ impl WindowHandler for Ms20Window {
                 EventStatus::Captured
             }
             Event::Mouse(MouseEvent::WheelScrolled { delta, modifiers }) => {
+                // A drag holds a host gesture open (a knob, an LFO knob or depth, a macro's
+                // line): the wheel changes nothing until it is let go, so no gesture opens
+                // inside it.
+                if self.gesture_held() {
+                    return EventStatus::Captured;
+                }
                 let pt = self.to_face_px(self.cursor.0, self.cursor.1);
                 // The scroll wheel over a macro's line on the MACROS page: its value.
                 if self.panel.settings_open {
