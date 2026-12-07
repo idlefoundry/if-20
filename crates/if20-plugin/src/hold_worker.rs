@@ -11,8 +11,9 @@
 //!   an older one not yet taken). If the worker holds the lock, the audio thread keeps the panel
 //!   and tries again at its next block.
 //! - **ready**: the prepared tables, one per voice, in a `Vec<Option<PreparedHold>>` the worker
-//!   allocated. The audio thread takes the `Vec` (moving it allocates nothing) and swaps each
-//!   table into its voice in place: the slot is left holding the voice's old table.
+//!   allocated. The audio thread swaps each table into its voice in place once every pair
+//!   is available: the slot is left holding the voice's old table. While a late pair is
+//!   busy, the set stays ready and a newer set can supersede it.
 //! - **spent**: that same `Vec`, now of old tables, handed back for the worker to drop. If the
 //!   worker holds the lock or has not yet emptied the last one, the audio thread keeps it and
 //!   tries again at its next block.
@@ -197,21 +198,24 @@ impl HoldWorker {
         let Some(engine) = engine else {
             return;
         };
-        let ready = match self.boxes.ready.try_lock() {
-            Ok(mut r) => r.take(),
-            Err(_) => None,
+        let Ok(mut ready) = self.boxes.ready.try_lock() else {
+            return;
         };
-        if let Some((mut preps, hold, generation)) = ready {
-            if generation == self.generation {
-                engine.swap_eg2_hold(&mut preps, hold);
-                self.swaps += 1;
-            } else {
-                // Asked for an engine since made anew: back to the worker, never swapped in.
-                self.stale += 1;
+        let Some((preps, hold, generation)) = ready.as_mut() else {
+            return;
+        };
+        if *generation == self.generation {
+            if !engine.try_swap_eg2_hold(preps, *hold) {
+                return;
             }
-            self.unspent = Some(preps);
-            self.flush();
+            self.swaps += 1;
+        } else {
+            // Asked for an engine since made anew: back to the worker, never swapped in.
+            self.stale += 1;
         }
+        self.unspent = ready.take().map(|(preps, _, _)| preps);
+        drop(ready);
+        self.flush();
     }
 
     /// Whether a prepared set waits to be swapped in (or the worker holds its mailbox), for
