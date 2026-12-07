@@ -4,6 +4,7 @@ use crate::lfo::{
     LfoPatch, LfoSettings, LfoWave, SavedLfoPatch, LFOS,
 };
 use crate::midi_learn::PersistedMidiMap;
+use ms20::hi::patchbay::PatchMatrix;
 use nih_plug::params::persist::PersistentField;
 use nih_plug::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -20,19 +21,39 @@ pub struct SavedCable {
 
 /// Persisted cable list with an atomic generation counter so the audio thread and UI
 /// detect changes (from either UI clicks or DAW state loads) lock-free.
+///
+/// The patchbay's routing table ([`PatchMatrix`], a `Copy` value) is built from the list where
+/// the list is set, off the audio thread; the audio thread only copies it out with a `try_lock`
+/// ([`PersistedCables::try_matrix`]), never cloning the list's strings (Wave 3's real-time
+/// audit: the clone allocated and freed on the audio thread whenever a cable moved).
 #[derive(Debug)]
 pub struct PersistedCables {
     cables: Mutex<Vec<SavedCable>>,
+    matrix: Mutex<PatchMatrix>,
     gen: AtomicU64,
 }
 
 impl Default for PersistedCables {
     fn default() -> Self {
-        Self {
+        let s = Self {
             cables: Mutex::new(Vec::new()),
+            matrix: Mutex::new(PatchMatrix::new()),
             gen: AtomicU64::new(1),
-        }
+        };
+        // (On macOS the standard library makes a mutex's lock on its first use: taken once here,
+        // off the audio thread.)
+        drop(s.matrix.lock());
+        s
     }
+}
+
+/// The routing table a cable list makes.
+pub fn matrix_of(cables: &[SavedCable]) -> PatchMatrix {
+    let mut m = PatchMatrix::new();
+    for c in cables {
+        m.connect_ids(&c.from, &c.to);
+    }
+    m
 }
 
 impl PersistedCables {
@@ -43,7 +64,11 @@ impl PersistedCables {
     pub fn set_cables(&self, next: Vec<SavedCable>) {
         if let Ok(mut g) = self.cables.lock() {
             if *g != next {
+                let m = matrix_of(&next);
                 *g = next;
+                if let Ok(mut mm) = self.matrix.lock() {
+                    *mm = m;
+                }
                 self.gen.fetch_add(1, Ordering::Release);
             }
         }
@@ -53,9 +78,11 @@ impl PersistedCables {
         self.cables.lock().map(|g| g.clone()).unwrap_or_default()
     }
 
-    /// Non-blocking snapshot for the audio thread (`try_lock` only on generation bump).
-    pub fn try_snapshot(&self) -> Option<Vec<SavedCable>> {
-        self.cables.try_lock().ok().map(|g| g.clone())
+    /// The routing table and the generation it is of, for the audio thread: a `try_lock` and a
+    /// copy, nothing allocated (`None` while the editor or a state load holds it).
+    pub fn try_matrix(&self) -> Option<(PatchMatrix, u64)> {
+        let m = self.matrix.try_lock().ok()?;
+        Some((*m, self.gen.load(Ordering::Acquire)))
     }
 }
 
@@ -477,6 +504,44 @@ pub struct Ms20Params {
     #[nested(id_prefix = "lfo4_", group = "LFO 4")]
     pub lfo4: LfoSlotParams,
 
+    // MIDI expression (Wave 3, the CA-72's conventions: decisions.md R-MPE, R-VELOCITY), after
+    // everything so that no parameter before them moves. Each default plays as 0.1.0 did, and a
+    // state saved before them reads its default (`If20Test::filter_state`).
+    /// How far a full MIDI pitch bend moves the pitch, semitones (0.1.0: 2).
+    #[id = "midi_bend_range"]
+    pub midi_bend_range: FloatParam,
+    /// The velocity's CURVE: -100 % (SOFT) to 100 % (HARD), 0 a straight line.
+    #[id = "velocity_curve"]
+    pub velocity_curve: FloatParam,
+    /// The velocity's FLOOR: the least the softest note gives, 0 to 100 %.
+    #[id = "velocity_floor"]
+    pub velocity_floor: FloatParam,
+    /// Velocity on the voice's level, 0 to 100 % (0.1.0: 0, velocity ignored).
+    #[id = "velocity_level"]
+    pub velocity_level: FloatParam,
+    /// Velocity on the low-pass cutoff, divisions of the dial either way from the middle
+    /// velocity (0.1.0: 0).
+    #[id = "velocity_filter"]
+    pub velocity_filter: FloatParam,
+    /// The mod wheel (CC 1) on the MS-20's MODULATION wheel, -100 to 100 % (0.1.0: 100 %).
+    #[id = "wheel_mod"]
+    pub wheel_mod: FloatParam,
+    /// The mod wheel on the low-pass cutoff, divisions at full wheel (0.1.0: 0).
+    #[id = "wheel_filter"]
+    pub wheel_filter: FloatParam,
+    /// PRESSURE (channel, polyphonic or MPE) on the MODULATION wheel (0.1.0: 0).
+    #[id = "pressure_mod"]
+    pub pressure_mod: FloatParam,
+    /// PRESSURE on the low-pass cutoff, divisions at full pressure (0.1.0: 1.5).
+    #[id = "pressure_filter"]
+    pub pressure_filter: FloatParam,
+    /// TIMBRE (CC 74, MPE's slide) on the MODULATION wheel (0.1.0: 0).
+    #[id = "timbre_mod"]
+    pub timbre_mod: FloatParam,
+    /// TIMBRE on the low-pass cutoff, divisions at its top (0.1.0: 0).
+    #[id = "timbre_filter"]
+    pub timbre_filter: FloatParam,
+
     // Persisted non-automatable UI, patchbay, LFO routing & arp contour state
     #[persist = "cables"]
     pub cables: PersistedCables,
@@ -494,6 +559,70 @@ pub struct Ms20Params {
     pub arp_records: PersistedArpRecords,
     #[persist = "midi_map"]
     pub midi_map: PersistedMidiMap,
+    /// Where MPE's zones come from ([`crate::expression::Mode`]'s code; a state saved before it
+    /// reads `Auto`, the MPE Configuration Message).
+    #[persist = "mpe_mode"]
+    pub mpe_mode: Arc<AtomicU32>,
+    /// The state's layout ([`STATE_VERSION`]); a state saved before it, 0.1.0's, reads none.
+    #[persist = "state_version"]
+    pub state_version: Arc<AtomicU32>,
+}
+
+/// The state layout this build writes: 1 was 0.1.0's (no `state_version` field), 2 adds the
+/// MIDI expression parameters, `mpe_mode` and the kit's MIDI map.
+pub const STATE_VERSION: u32 = 2;
+
+/// The parameters 0.1.0 did not have, with the value of each that plays as 0.1.0 did: what a
+/// state saved before them reads (`If20Test::filter_state`).
+pub const EXPRESSION_DEFAULTS: [(&str, f32); 11] = [
+    ("midi_bend_range", 2.0),
+    ("velocity_curve", 0.0),
+    ("velocity_floor", 0.0),
+    ("velocity_level", 0.0),
+    ("velocity_filter", 0.0),
+    ("wheel_mod", 100.0),
+    ("wheel_filter", 0.0),
+    ("pressure_mod", 0.0),
+    ("pressure_filter", 1.5),
+    ("timbre_mod", 0.0),
+    ("timbre_filter", 0.0),
+];
+
+fn expression_default(id: &str) -> f32 {
+    EXPRESSION_DEFAULTS
+        .iter()
+        .find(|(i, _)| *i == id)
+        .map_or(0.0, |&(_, v)| v)
+}
+
+/// A reach in percent, -100 to 100 % (or 0 to 100 % when `bipolar` is false).
+fn reach_percent(name: &str, id: &str, bipolar: bool) -> FloatParam {
+    FloatParam::new(
+        name,
+        expression_default(id),
+        FloatRange::Linear {
+            min: if bipolar { -100.0 } else { 0.0 },
+            max: 100.0,
+        },
+    )
+    .with_smoother(SmoothingStyle::Linear(10.0))
+    .with_unit(" %")
+    .with_value_to_string(formatters::v2s_f32_rounded(0))
+}
+
+/// A reach on the low-pass cutoff, divisions of its dial either way.
+fn reach_divisions(name: &str, id: &str) -> FloatParam {
+    FloatParam::new(
+        name,
+        expression_default(id),
+        FloatRange::Linear {
+            min: -10.0,
+            max: 10.0,
+        },
+    )
+    .with_smoother(SmoothingStyle::Linear(10.0))
+    .with_unit(" div")
+    .with_value_to_string(formatters::v2s_f32_rounded(2))
 }
 
 fn number_with_unit(text: &str, unit: &str) -> Option<f32> {
@@ -727,6 +856,27 @@ impl Default for Ms20Params {
             lfo3: LfoSlotParams::new(2),
             lfo4: LfoSlotParams::new(3),
 
+            midi_bend_range: FloatParam::new(
+                "MIDI Bend Range",
+                expression_default("midi_bend_range"),
+                FloatRange::Linear {
+                    min: 0.0,
+                    max: 24.0,
+                },
+            )
+            .with_unit(" st")
+            .with_value_to_string(formatters::v2s_f32_rounded(1)),
+            velocity_curve: reach_percent("Velocity Curve", "velocity_curve", true),
+            velocity_floor: reach_percent("Velocity Floor", "velocity_floor", false),
+            velocity_level: reach_percent("Velocity to Level", "velocity_level", false),
+            velocity_filter: reach_divisions("Velocity to Filter", "velocity_filter"),
+            wheel_mod: reach_percent("Wheel to Modulation", "wheel_mod", true),
+            wheel_filter: reach_divisions("Wheel to Filter", "wheel_filter"),
+            pressure_mod: reach_percent("Pressure to Modulation", "pressure_mod", true),
+            pressure_filter: reach_divisions("Pressure to Filter", "pressure_filter"),
+            timbre_mod: reach_percent("Timbre to Modulation", "timbre_mod", true),
+            timbre_filter: reach_divisions("Timbre to Filter", "timbre_filter"),
+
             cables: PersistedCables::default(),
             editor_width: Arc::new(AtomicU32::new(crate::editor::DEFAULT_LOGICAL_W)),
             output_panel_open: Arc::new(AtomicBool::new(true)),
@@ -735,6 +885,10 @@ impl Default for Ms20Params {
             lfo_patch: PersistedLfoPatch::default(),
             arp_records: PersistedArpRecords::default(),
             midi_map: PersistedMidiMap::default(),
+            mpe_mode: Arc::new(AtomicU32::new(u32::from(
+                crate::expression::Mode::Auto.code(),
+            ))),
+            state_version: Arc::new(AtomicU32::new(STATE_VERSION)),
         }
     }
 }
@@ -747,6 +901,42 @@ impl Ms20Params {
             2 => &self.lfo3,
             _ => &self.lfo4,
         }
+    }
+
+    /// The MIDI expression routing at this sample (each reach's smoother stepped `step` samples;
+    /// 1 for a control chunk's first sample).
+    pub fn routing(&self, step: u32) -> crate::expression::Routing {
+        self.routing_with(|p| p.smoothed.next_step(step))
+    }
+
+    /// The routing the parameters are set to (their smoothers' targets).
+    pub fn routing_target(&self) -> crate::expression::Routing {
+        self.routing_with(FloatParam::value)
+    }
+
+    fn routing_with(&self, at: impl Fn(&FloatParam) -> f32) -> crate::expression::Routing {
+        let pct = |p: &FloatParam| at(p) / 100.0;
+        let div = |p: &FloatParam| at(p) / 10.0;
+        crate::expression::Routing {
+            bend_range: self.midi_bend_range.value().clamp(0.0, 24.0),
+            wheel_mod: pct(&self.wheel_mod),
+            wheel_filter: div(&self.wheel_filter),
+            pressure_mod: pct(&self.pressure_mod),
+            pressure_filter: div(&self.pressure_filter),
+            timbre_mod: pct(&self.timbre_mod),
+            timbre_filter: div(&self.timbre_filter),
+            velocity_level: pct(&self.velocity_level),
+            velocity_filter: div(&self.velocity_filter),
+            velocity: crate::expression::Velocity {
+                curve: self.velocity_curve.value() / 100.0,
+                floor: self.velocity_floor.value() / 100.0,
+            },
+        }
+    }
+
+    /// Where MPE's zones come from.
+    pub fn mpe_mode(&self) -> crate::expression::Mode {
+        crate::expression::Mode::of_code(self.mpe_mode.load(Ordering::Relaxed).min(255) as u8)
     }
 
     pub fn lfo_settings(&self) -> [LfoSettings; LFOS] {

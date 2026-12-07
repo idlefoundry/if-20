@@ -6,7 +6,9 @@
 //! - Post-VCA REV 1 / REV 2 level matching (`REV2_LEVEL_MATCH_GAIN`)
 //! - Pre-filter `DRIVE` (`0..=24 dB`) + calibrated K-weighted `AUTO GAIN` + master `LEVEL`
 //! - 4 CA-72-style LFOs (`LfoBank`) + native Ohr/Olifant `arp-contour` Arpeggiator (`ArpStage`)
-//! - Persistent lock-free multi-thread voice pool for smooth 8–10 voice chords with zero allocations.
+//! - plugin-kit-pool's voice workers (K-POOL, the CA-72's thread model): pairs of voices played
+//!   on workers held only while more than one pair can sound, never allocating on the audio thread
+//! - Each note's own MIDI expression (MPE, polyphonic aftertouch, velocity CURVE / FLOOR)
 
 use ms20::calibration::Calibration;
 use ms20::hi::eg2_events::PreparedHold;
@@ -24,11 +26,18 @@ use plugin_kit_stereo::place::{
 
 use crate::arp::{ArpInputEvent, ArpNoteEvent, ArpParamsValues, ArpStage, ArpTransport};
 use crate::character::Character;
+#[cfg(test)]
+use crate::expression::Velocity;
+use crate::expression::{farther, Expressions, NoteExpression, Routing};
 use crate::lfo::{
     apply_offset, LfoBank, LfoModTarget, LfoRouting, LfoScope, LfoSettings, LfoTransport, LFOS,
 };
 use crate::params::NotePriority;
-use crate::pool::{global_pool, PoolLease};
+use plugin_kit_pool::{
+    Ask, Crew, Deadlines, Helper, Play, Pool, Run, Shared, Threads, AUTO, BUDGET, SERVE,
+};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 pub const MAX_PRIMARY_VOICES: usize = 10;
 pub const MAX_TOTAL_VOICES: usize = 20;
@@ -36,7 +45,6 @@ const OUT_GAIN: f64 = 0.75;
 const CTRL_SUB_BLOCK: usize = 32;
 const MAX_SUB_BLOCK: usize = 256;
 const HELD_CAP: usize = 32;
-const AFTERTOUCH_LP_LIFT: f32 = 0.15; // 1.5 divisions on the cutoff dial
 
 fn plan_render_span(
     pos: usize,
@@ -319,13 +327,247 @@ impl ControlFrame {
     }
 }
 
-/// One hardware voice slot (0..10 primary, 10..20 DOUBLE twins).
-struct VoiceSlot {
+/// Voices a pair holds: a primary voice `k` and its DOUBLE twin `k + MAX_PRIMARY_VOICES`, played
+/// by the same thread (plugin-kit-pool plays at most 16 voices in a run; IF-20 has 20).
+pub const PAIRS: usize = MAX_PRIMARY_VOICES;
+
+/// One voice's audio: the MS-20 voice and everything its rendering needs for a span, written by
+/// the audio thread before the span is played (on it or on one of plugin-kit-pool's workers).
+struct Voicing {
     voice: Voice,
     character: Character,
+    /// Whether it renders this span.
+    playing: bool,
     held: bool,
     active: bool,
+    /// Voice 0 renders on idle so that the MG LED keeps pulsing.
+    keep_awake: bool,
+    env_bright: f32,
+    /// The panel it is set to before the span, and its patchbay inputs from the LFOs.
+    panel: Panel,
+    ext_mask: u32,
+    ext_volts: [f64; InJack::COUNT],
+    /// DOUBLE's half detune, cents.
+    dbl_cents: f64,
+    /// The note's velocity on its level (1.0: ignored).
+    level: f32,
+    /// Pitch bend (semitones) and the MS-20 wheel's MIDI share (0..1) for the span.
+    bend_st: f64,
+    wheel: f64,
+    /// Scratch mono output for one span (up to `MAX_SUB_BLOCK` samples).
+    buf: [f32; MAX_SUB_BLOCK],
+}
+
+impl Voicing {
+    fn new(voice: Voice, idx: usize) -> Self {
+        let voice_offset = (idx as u64 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        let seed = 0x1F20_2026_0000_0001_u64.wrapping_add(voice_offset);
+        let panel = *voice.panel();
+        Self {
+            voice,
+            character: Character::new(seed),
+            playing: false,
+            held: false,
+            active: false,
+            keep_awake: idx == 0,
+            env_bright: 0.0,
+            panel,
+            ext_mask: 0,
+            ext_volts: [0.0; InJack::COUNT],
+            dbl_cents: 0.0,
+            level: 1.0,
+            bend_st: 0.0,
+            wheel: 0.0,
+            buf: [0.0; MAX_SUB_BLOCK],
+        }
+    }
+
+    /// Plays one span into `buf[..run.len]`.
+    fn render(&mut self, run: &Span) {
+        let _ = self.voice.set_panel_realtime(&self.panel);
+        self.voice
+            .set_external_inputs(self.ext_mask, self.ext_volts);
+        self.voice.set_switches(run.sync, run.fm, run.ftype);
+        self.voice.set_trig_sw(run.trig_sw);
+        self.voice.set_drive_db(run.drive_db);
+        self.voice.set_midi_controllers(self.bend_st, self.wheel);
+        let len = run.len.min(MAX_SUB_BLOCK);
+        // Keep drift updates and idle checks on the host block's control grid, with partial
+        // chunks at note boundaries and at the end of the block.
+        let mut off = 0usize;
+        while off < len {
+            let to_tick = CTRL_SUB_BLOCK - (run.pos + off) % CTRL_SUB_BLOCK;
+            let chunk = (len - off).min(to_tick);
+            let (ent_cents, ent_cutoff) =
+                self.character
+                    .advance(chunk as u32, run.entropy, run.sample_rate);
+            self.voice
+                .set_voice_detune_cents(ent_cents + self.dbl_cents);
+            let _ = self.voice.set_voice_cutoff_offset(ent_cutoff);
+            let stay_active = self.step_chunk(off, chunk, run);
+            off += chunk;
+            if !stay_active && !self.keep_awake {
+                self.buf[off..len].fill(0.0);
+                break;
+            }
+        }
+    }
+
+    #[inline]
+    fn step_chunk(&mut self, offset: usize, chunk_len: usize, run: &Span) -> bool {
+        let mut peak = 0.0_f64;
+        let level = f64::from(self.level);
+        for i in 0..chunk_len {
+            let ext_v = f64::from(run.ext(offset + i)) * 2.0;
+            let y = self.voice.step_with_ext(ext_v).unwrap_or(0.0);
+            let yf = if y.is_finite() {
+                (y * OUT_GAIN * level) as f32
+            } else {
+                0.0
+            };
+            self.buf[offset + i] = yf;
+            if y.is_finite() {
+                peak = peak.max(y.abs());
+            }
+        }
+        let eg = self.voice.eg2_vca_now();
+        let target_b = (eg / 5.0).max(peak * 0.45).clamp(0.0, 1.0) as f32;
+        self.env_bright += (target_b - self.env_bright) * 0.35;
+        if !self.held && !self.voice.is_audible() && self.env_bright < 0.005 {
+            self.active = false;
+            self.env_bright = 0.0;
+            false
+        } else {
+            true
+        }
+    }
+}
+
+/// A primary voice and its DOUBLE twin, as plugin-kit-pool's workers play them.
+pub struct Pair {
+    v: [Voicing; 2],
+}
+
+impl std::fmt::Debug for Pair {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Pair").finish_non_exhaustive()
+    }
+}
+
+impl Play for Pair {
+    type Run = Span;
+
+    fn play(&mut self, run: &Span) {
+        for v in &mut self.v {
+            if v.playing {
+                v.render(run);
+            }
+        }
+    }
+}
+
+/// What a span tells every voice: where it starts in the host block, how long it is, the
+/// shared settings and the side chain's samples.
+#[derive(Clone, Copy, Debug)]
+pub struct Span {
+    pos: usize,
+    len: usize,
+    entropy: f64,
+    sample_rate: f64,
+    drive_db: f64,
+    sync: bool,
+    fm: bool,
+    ftype: bool,
+    trig_sw: bool,
+    ext_len: usize,
+    ext: [f32; MAX_SUB_BLOCK],
+}
+
+impl Default for Span {
+    fn default() -> Self {
+        Self {
+            pos: 0,
+            len: 0,
+            entropy: 0.0,
+            sample_rate: 48_000.0,
+            drive_db: 0.0,
+            sync: false,
+            fm: false,
+            ftype: false,
+            trig_sw: false,
+            ext_len: 0,
+            ext: [0.0; MAX_SUB_BLOCK],
+        }
+    }
+}
+
+impl Span {
+    #[inline]
+    fn ext(&self, i: usize) -> f32 {
+        if i < self.ext_len {
+            self.ext[i]
+        } else {
+            0.0
+        }
+    }
+}
+
+/// Words a span takes: six, and the side chain's samples two to a word.
+const SPAN_HEAD: usize = 6;
+
+impl Run for Span {
+    const WORDS: usize = SPAN_HEAD + MAX_SUB_BLOCK / 2;
+
+    fn put(&self, words: &mut [u64]) -> usize {
+        let flags = u64::from(self.sync)
+            | u64::from(self.fm) << 1
+            | u64::from(self.ftype) << 2
+            | u64::from(self.trig_sw) << 3;
+        let ext_len = self.ext_len.min(MAX_SUB_BLOCK);
+        words[0] = self.pos as u64 | (self.len as u64) << 32;
+        words[1] = self.entropy.to_bits();
+        words[2] = self.sample_rate.to_bits();
+        words[3] = self.drive_db.to_bits();
+        words[4] = flags;
+        words[5] = ext_len as u64;
+        let pairs = ext_len.div_ceil(2);
+        for (k, w) in words[SPAN_HEAD..SPAN_HEAD + pairs].iter_mut().enumerate() {
+            let a = self.ext[2 * k].to_bits();
+            let b = self.ext.get(2 * k + 1).map_or(0, |x| x.to_bits());
+            *w = u64::from(a) | u64::from(b) << 32;
+        }
+        SPAN_HEAD + pairs
+    }
+
+    fn get(&mut self, words: &[u64]) {
+        let w = |i: usize| words.get(i).copied().unwrap_or(0);
+        self.pos = (w(0) & 0xffff_ffff) as usize;
+        self.len = (w(0) >> 32) as usize;
+        self.entropy = f64::from_bits(w(1));
+        self.sample_rate = f64::from_bits(w(2));
+        self.drive_db = f64::from_bits(w(3));
+        let flags = w(4);
+        self.sync = flags & 1 != 0;
+        self.fm = flags & 2 != 0;
+        self.ftype = flags & 4 != 0;
+        self.trig_sw = flags & 8 != 0;
+        self.ext_len = (w(5) as usize).min(MAX_SUB_BLOCK);
+        for k in 0..self.ext_len.div_ceil(2) {
+            let x = w(SPAN_HEAD + k);
+            self.ext[2 * k] = f32::from_bits(x as u32);
+            if 2 * k + 1 < MAX_SUB_BLOCK {
+                self.ext[2 * k + 1] = f32::from_bits((x >> 32) as u32);
+            }
+        }
+    }
+}
+
+/// One voice slot's bookkeeping, the engine's own (0..10 primary, 10..20 DOUBLE twins).
+#[derive(Clone, Copy, Debug)]
+struct SlotMeta {
+    held: bool,
     midi_note: u8,
+    channel: u8,
     order: u64,
     released_order: u64,
     pan_l: f32,
@@ -334,21 +576,18 @@ struct VoiceSlot {
     target_r: f32,
     pan_pos: f32,
     target_pos: f32,
-    env_bright: f32,
-    /// Scratch mono output buffer for one dispatched voice span (up to `MAX_SUB_BLOCK` samples).
-    buf: [f32; MAX_SUB_BLOCK],
+    /// The note's velocity through CURVE and FLOOR.
+    vel: f32,
+    /// Its note's own expression, glided ([`EXPRESSION_GLIDE`]).
+    expr: NoteExpression,
 }
 
-impl VoiceSlot {
-    fn new(voice: Voice, idx: usize) -> Self {
-        let voice_offset = (idx as u64 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15);
-        let seed = 0x1F20_2026_0000_0001_u64.wrapping_add(voice_offset);
+impl Default for SlotMeta {
+    fn default() -> Self {
         Self {
-            voice,
-            character: Character::new(seed),
             held: false,
-            active: false,
             midi_note: 60,
+            channel: 0,
             order: 0,
             released_order: 0,
             pan_l: 1.0,
@@ -357,36 +596,33 @@ impl VoiceSlot {
             target_r: 1.0,
             pan_pos: 0.0,
             target_pos: 0.0,
-            env_bright: 0.0,
-            buf: [0.0; MAX_SUB_BLOCK],
+            vel: 1.0,
+            expr: NoteExpression::default(),
         }
     }
 }
 
-#[inline]
-fn step_slot_chunk(slot: &mut VoiceSlot, offset: usize, chunk_len: usize, ext_in: &[f32]) -> bool {
-    let mut peak = 0.0_f64;
-    for i in 0..chunk_len {
-        let ext_v = f64::from(*ext_in.get(offset + i).unwrap_or(&0.0)) * 2.0;
-        let y = slot.voice.step_with_ext(ext_v).unwrap_or(0.0);
-        let yf = if y.is_finite() {
-            (y * OUT_GAIN) as f32
-        } else {
-            0.0
-        };
-        slot.buf[offset + i] = yf;
-        peak = peak.max(y.abs());
-    }
-    let eg = slot.voice.eg2_vca_now();
-    let target_b = (eg / 5.0).max(peak * 0.45).clamp(0.0, 1.0) as f32;
-    slot.env_bright += (target_b - slot.env_bright) * 0.35;
-    if !slot.held && !slot.voice.is_audible() && slot.env_bright < 0.005 {
-        slot.active = false;
-        slot.env_bright = 0.0;
-        false
-    } else {
-        true
-    }
+/// How long a voice's own expression takes to follow its note's, s (a controller's steps a few
+/// milliseconds apart are not heard as steps; the CA-72's `EXPRESSION_GLIDE`).
+pub const EXPRESSION_GLIDE: f64 = 0.004;
+
+/// What the plug-in hands the engine of MIDI expression for a block: each note's own
+/// ([`Expressions`]), the routing from the parameters, and the shared pitch bend (semitones),
+/// wheel (0..1), pressure (0..1) and timbre (-1..1), smoothed.
+#[derive(Clone, Copy, Debug)]
+pub struct ExpressionFrame<'a> {
+    pub notes: &'a Expressions,
+    pub routing: Routing,
+    pub bend_st: f64,
+    pub wheel: f32,
+    pub pressure: f32,
+    pub timbre: f32,
+}
+
+/// Locks a pair (never contended outside a run; a pair a panicking worker left poisoned is
+/// still used).
+fn lock(p: &Shared<Pair>) -> std::sync::MutexGuard<'_, Pair> {
+    p.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// Telemetry returned by `PolyEngine::process` for lock-free UI publication.
@@ -401,12 +637,20 @@ pub struct EngineTelemetry {
 }
 
 pub struct PolyEngine {
-    slots: Vec<VoiceSlot>,
-    _pool_lease: PoolLease,
+    pairs: Vec<Shared<Pair>>,
+    meta: [SlotMeta; MAX_TOTAL_VOICES],
+    // plugin-kit-pool's workers (K-POOL): the crew plans them for the pairs, the helper thread
+    // starts and stops them, the audio thread asks and lets go (`Crew::follow`).
+    helper: Option<Helper>,
+    pool: Option<Pool<Pair>>,
+    crew: Arc<Crew<Pair>>,
+    ask: Ask,
+    generation: u64,
     tapers: TaperTable,
     sample_rate: f64,
-    // Held key stack for MONO / UNISON note priority
+    // Held key stack for MONO / UNISON note priority (and each key's channel)
     held_keys: [u8; HELD_CAP],
+    held_ch: [u8; HELD_CAP],
     held_len: usize,
     current_mono_note: Option<u8>,
     order_counter: u64,
@@ -414,8 +658,6 @@ pub struct PolyEngine {
     last_poly: bool,
     last_unison: bool,
     last_doubled: bool,
-    // MIDI controllers
-    aftertouch: f32,
     // Smoothed auto-gain multiplier & dB readout
     auto_gain_lin: f64,
     auto_gain_db_now: f32,
@@ -423,62 +665,117 @@ pub struct PolyEngine {
     pub lfos: LfoBank,
     pub arp: ArpStage,
     arp_out_buf: Vec<ArpNoteEvent>,
+    span: Span,
+    quality: VoiceQuality,
+}
+
+impl std::fmt::Debug for PolyEngine {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PolyEngine")
+            .field("sample_rate", &self.sample_rate)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Drop for PolyEngine {
+    fn drop(&mut self) {
+        // The helper first (it may be starting a pool), then the pool's workers, then the plan.
+        drop(self.helper.take());
+        drop(self.pool.take());
+        self.crew.clear();
+    }
 }
 
 impl PolyEngine {
-    pub fn new(initial_panel: &Panel, cal: &Calibration, sample_rate: f64) -> Result<Self, String> {
+    /// The engine at `sample_rate` for host blocks of up to `max_block` samples (its workers
+    /// are made audio threads for blocks of that period). Not on the audio thread.
+    pub fn new(
+        initial_panel: &Panel,
+        cal: &Calibration,
+        sample_rate: f64,
+        max_block: usize,
+    ) -> Result<Self, String> {
         let mut base = Voice::new_poly(initial_panel, cal, sample_rate)?;
         base.set_quality(VoiceQuality::Lo);
         base.set_rev2_level_match(true);
 
-        let mut slots = Vec::with_capacity(MAX_TOTAL_VOICES);
-        for i in 0..MAX_TOTAL_VOICES {
-            let mut v = base.clone();
-            let seed = 0x517C_C1B7_2722_0A95_u64.wrapping_mul(i as u64 + 1);
-            v.reseed_noise(seed);
-            slots.push(VoiceSlot::new(v, i));
-        }
+        let mut voicings: Vec<Voicing> = (0..MAX_TOTAL_VOICES)
+            .map(|i| {
+                let mut v = base.clone();
+                let seed = 0x517C_C1B7_2722_0A95_u64.wrapping_mul(i as u64 + 1);
+                v.reseed_noise(seed);
+                Voicing::new(v, i)
+            })
+            .collect();
         // Keep Voice 0 awake briefly so initial MG LED pulses immediately on idle
-        slots[0].active = true;
+        voicings[0].active = true;
+        let twins = voicings.split_off(MAX_PRIMARY_VOICES);
+        let pairs: Vec<Shared<Pair>> = voicings
+            .into_iter()
+            .zip(twins)
+            .map(|(a, b)| Arc::new(Mutex::new(Pair { v: [a, b] })))
+            .collect();
+
+        let crew = Arc::new(Crew::new(&BUDGET, "if20"));
+        let period = Duration::from_secs_f64(max_block.max(1) as f64 / sample_rate.max(1.0));
+        let generation = crew.plan(&pairs, AUTO, Threads::Audio(period));
+        let c = Arc::clone(&crew);
+        let helper = Helper::start("if20-helper", &BUDGET, move |asks, stopping| {
+            if asks & SERVE != 0 && !stopping.now() {
+                c.serve();
+            }
+        })
+        .ok();
 
         Ok(Self {
-            slots,
-            _pool_lease: global_pool().lease(),
+            pairs,
+            meta: [SlotMeta::default(); MAX_TOTAL_VOICES],
+            helper,
+            pool: None,
+            crew,
+            ask: Ask::Not,
+            generation,
             tapers: TaperTable::new(cal),
             sample_rate,
             held_keys: [0; HELD_CAP],
+            held_ch: [0; HELD_CAP],
             held_len: 0,
             current_mono_note: None,
             order_counter: 1,
             last_poly: true,
             last_unison: false,
             last_doubled: false,
-            aftertouch: 0.0,
             auto_gain_lin: 1.0,
             auto_gain_db_now: 0.0,
             lfos: LfoBank::new(sample_rate),
             arp: ArpStage::new(sample_rate as f32),
             arp_out_buf: Vec::with_capacity(1024),
+            span: Span::default(),
+            quality: VoiceQuality::Lo,
         })
     }
 
+    /// Runs `f` on voice `idx` (0..20).
+    fn with_voice<R>(&self, idx: usize, f: impl FnOnce(&mut Voicing) -> R) -> R {
+        let mut p = lock(&self.pairs[idx % PAIRS]);
+        f(&mut p.v[idx / PAIRS])
+    }
+
     pub fn set_patch(&mut self, patch: PatchMatrix) {
-        for s in &mut self.slots {
-            s.voice.set_patch(patch);
+        for p in &self.pairs {
+            for v in &mut lock(p).v {
+                v.voice.set_patch(patch);
+            }
         }
     }
 
-    pub fn swap_eg2_hold(&mut self, preps: Vec<PreparedHold>, hold: f64) {
-        for (s, prep) in self.slots.iter_mut().zip(preps) {
-            let _ = s.voice.swap_eg2_hold(prep, hold);
-        }
-    }
-
-    pub fn set_midi_controllers(&mut self, pitch_bend_st: f64, mod_wheel: f32, aftertouch: f32) {
-        self.aftertouch = aftertouch.clamp(0.0, 1.0);
-        for slot in &mut self.slots {
-            slot.voice
-                .set_midi_controllers(pitch_bend_st, f64::from(mod_wheel));
+    /// Swaps prepared EG2 HOLD tables into the voices (`hold_worker`): each slot of `preps` is
+    /// left holding its voice's old table, for the worker to drop. Allocates and frees nothing.
+    pub fn swap_eg2_hold(&mut self, preps: &mut [Option<PreparedHold>], hold: f64) {
+        for (idx, slot) in preps.iter_mut().enumerate().take(MAX_TOTAL_VOICES) {
+            if let Some(prep) = slot.take() {
+                *slot = self.with_voice(idx, |v| v.voice.swap_eg2_hold(prep, hold).ok());
+            }
         }
     }
 
@@ -489,10 +786,18 @@ impl PolyEngine {
     pub fn all_notes_off(&mut self) {
         self.held_len = 0;
         self.current_mono_note = None;
-        for s in &mut self.slots {
-            s.held = false;
-            s.voice.note_off();
+        for idx in 0..MAX_TOTAL_VOICES {
+            self.meta[idx].held = false;
+            self.with_voice(idx, |v| {
+                v.held = false;
+                v.voice.note_off();
+            });
         }
+    }
+
+    /// Whether voice `idx` holds its key (its circuit's gate), for tests and the editor.
+    pub fn key_held(&self, idx: usize) -> bool {
+        self.with_voice(idx, |v| v.voice.key_held())
     }
 
     fn next_order(&mut self) -> u64 {
@@ -500,48 +805,85 @@ impl PolyEngine {
         self.order_counter
     }
 
-    fn pick_priority_note(&self, prio: NotePriority) -> Option<u8> {
+    fn pick_priority(&self, prio: NotePriority) -> Option<(u8, u8)> {
         if self.held_len == 0 {
             return None;
         }
-        let slice = &self.held_keys[..self.held_len];
-        match prio {
-            NotePriority::Low => slice.iter().copied().min(),
-            NotePriority::High => slice.iter().copied().max(),
-            NotePriority::Last => slice.last().copied(),
-        }
+        let keys = &self.held_keys[..self.held_len];
+        let at = match prio {
+            NotePriority::Low => (0..self.held_len).min_by_key(|&i| keys[i]),
+            NotePriority::High => (0..self.held_len).max_by_key(|&i| keys[i]),
+            NotePriority::Last => Some(self.held_len - 1),
+        }?;
+        Some((self.held_keys[at], self.held_ch[at]))
     }
 
-    fn trigger_slot(&mut self, idx: usize, note: u8, retrigger: bool, from_legato: bool) {
+    #[allow(clippy::too_many_arguments)]
+    fn trigger_slot(
+        &mut self,
+        idx: usize,
+        note: u8,
+        channel: u8,
+        vel: Option<f32>,
+        retrigger: bool,
+        from_legato: bool,
+        expr: &ExpressionFrame<'_>,
+    ) {
         let ord = self.next_order();
-        let s = &mut self.slots[idx];
-        s.active = true;
-        s.held = true;
-        s.midi_note = note;
-        s.order = ord;
-        if from_legato && !retrigger {
-            s.voice.hold_midi_at(note);
-        } else {
-            if retrigger && s.voice.key_held() {
-                s.voice.reset_for_note(true);
-            }
-            s.voice.note_on(note);
+        let m = &mut self.meta[idx];
+        m.held = true;
+        m.midi_note = note;
+        m.channel = channel;
+        m.order = ord;
+        if let Some(vel) = vel {
+            m.vel = expr.routing.velocity.at(vel);
         }
+        // A new note's own expression from where its note is now (MPE sends it before the
+        // note): no glide from the last note's.
+        m.expr = expr.notes.of(channel, note);
+        let level = expr.routing.level(m.vel);
+        self.with_voice(idx, |v| {
+            v.active = true;
+            v.held = true;
+            v.level = level;
+            if from_legato && !retrigger {
+                v.voice.hold_midi_at(note);
+            } else {
+                if retrigger && v.voice.key_held() {
+                    v.voice.reset_for_note(true);
+                }
+                v.voice.note_on(note);
+            }
+        });
     }
 
     fn release_slot(&mut self, idx: usize) {
         let ord = self.next_order();
-        let s = &mut self.slots[idx];
-        s.held = false;
-        s.released_order = ord;
-        s.voice.note_off();
+        let m = &mut self.meta[idx];
+        m.held = false;
+        m.released_order = ord;
+        self.with_voice(idx, |v| {
+            v.held = false;
+            v.voice.note_off();
+        });
     }
 
-    fn handle_note_on(&mut self, note: u8, cf: &ControlFrame, lfo_settings: &[LfoSettings; LFOS]) {
+    fn slot_active(&self, idx: usize) -> bool {
+        self.with_voice(idx, |v| v.active)
+    }
+
+    fn handle_note_on(
+        &mut self,
+        ev: &ArpNoteEvent,
+        cf: &ControlFrame,
+        lfo_settings: &[LfoSettings; LFOS],
+        expr: &ExpressionFrame<'_>,
+    ) {
+        let (note, channel, vel) = (ev.note, ev.channel, ev.velocity);
         let is_unison = cf.unison;
         let is_poly = cf.poly && !cf.unison;
         let n_voices = cf.voices.clamp(2, MAX_PRIMARY_VOICES);
-        let any_held_before = self.slots[..MAX_PRIMARY_VOICES].iter().any(|s| s.held);
+        let any_held_before = self.meta[..MAX_PRIMARY_VOICES].iter().any(|s| s.held);
 
         if !is_poly {
             // MONO or UNISON
@@ -551,33 +893,40 @@ impl PolyEngine {
             {
                 for j in pos + 1..self.held_len {
                     self.held_keys[j - 1] = self.held_keys[j];
+                    self.held_ch[j - 1] = self.held_ch[j];
                 }
                 self.held_len -= 1;
             }
             if self.held_len < HELD_CAP {
                 self.held_keys[self.held_len] = note;
+                self.held_ch[self.held_len] = channel;
                 self.held_len += 1;
             } else {
                 self.held_keys[HELD_CAP - 1] = note;
+                self.held_ch[HELD_CAP - 1] = channel;
             }
-            let target = self.pick_priority_note(cf.priority).unwrap_or(note);
+            let (target, target_ch) = self.pick_priority(cf.priority).unwrap_or((note, channel));
             let was_sounding = self.current_mono_note.is_some();
             let note_changed = self.current_mono_note != Some(target);
             self.current_mono_note = Some(target);
+            let vel = (target == note).then_some(vel);
 
             if !was_sounding || note_changed || cf.retrigger {
                 let count = if is_unison { n_voices } else { 1 };
                 let restart_shared = !was_sounding || cf.retrigger;
                 for k in 0..count {
-                    self.trigger_slot(k, target, cf.retrigger, was_sounding);
+                    self.trigger_slot(k, target, target_ch, vel, cf.retrigger, was_sounding, expr);
                     self.lfos
                         .note_on(Some(k), lfo_settings, k == 0 && restart_shared);
                     if cf.doubled {
                         self.trigger_slot(
                             MAX_PRIMARY_VOICES + k,
                             target,
+                            target_ch,
+                            vel,
                             cf.retrigger,
                             was_sounding,
+                            expr,
                         );
                         self.lfos
                             .note_on(Some(MAX_PRIMARY_VOICES + k), lfo_settings, false);
@@ -590,34 +939,34 @@ impl PolyEngine {
         // POLY mode: pick voice slot in 0..n_voices
         // 1. Reuse voice already on this note if free/releasing
         let chosen = (0..n_voices)
-            .find(|&i| self.slots[i].midi_note == note && !self.slots[i].held)
+            .find(|&i| self.meta[i].midi_note == note && !self.meta[i].held)
             // 2. Otherwise pick completely idle voice
-            .or_else(|| (0..n_voices).find(|&i| !self.slots[i].held && !self.slots[i].active))
+            .or_else(|| (0..n_voices).find(|&i| !self.meta[i].held && !self.slot_active(i)))
             // 3. Otherwise steal the oldest released voice
             .or_else(|| {
                 (0..n_voices)
-                    .filter(|&i| !self.slots[i].held)
-                    .min_by_key(|&i| self.slots[i].released_order)
+                    .filter(|&i| !self.meta[i].held)
+                    .min_by_key(|&i| self.meta[i].released_order)
             })
             // 4. Otherwise steal the oldest held voice
             .unwrap_or_else(|| {
                 (0..n_voices)
-                    .min_by_key(|&i| self.slots[i].order)
+                    .min_by_key(|&i| self.meta[i].order)
                     .unwrap_or(0)
             });
 
         let restart_shared = !any_held_before || cf.retrigger;
-        self.trigger_slot(chosen, note, true, false);
+        self.trigger_slot(chosen, note, channel, Some(vel), true, false, expr);
         self.lfos
             .note_on(Some(chosen), lfo_settings, restart_shared);
         if cf.doubled {
             let twin = MAX_PRIMARY_VOICES + chosen;
-            self.trigger_slot(twin, note, true, false);
+            self.trigger_slot(twin, note, channel, Some(vel), true, false, expr);
             self.lfos.note_on(Some(twin), lfo_settings, false);
         }
     }
 
-    fn handle_note_off(&mut self, note: u8, cf: &ControlFrame) {
+    fn handle_note_off(&mut self, note: u8, cf: &ControlFrame, expr: &ExpressionFrame<'_>) {
         let is_unison = cf.unison;
         let is_poly = cf.poly && !cf.unison;
         let n_voices = cf.voices.clamp(2, MAX_PRIMARY_VOICES);
@@ -629,27 +978,36 @@ impl PolyEngine {
             {
                 for j in pos + 1..self.held_len {
                     self.held_keys[j - 1] = self.held_keys[j];
+                    self.held_ch[j - 1] = self.held_ch[j];
                 }
                 self.held_len -= 1;
             }
             let count = if is_unison { n_voices } else { 1 };
-            if let Some(next_note) = self.pick_priority_note(cf.priority) {
+            if let Some((next_note, next_ch)) = self.pick_priority(cf.priority) {
                 if self.current_mono_note != Some(next_note) {
                     self.current_mono_note = Some(next_note);
                     for k in 0..count {
-                        self.trigger_slot(k, next_note, false, true);
+                        self.trigger_slot(k, next_note, next_ch, None, false, true, expr);
                         if cf.doubled {
-                            self.trigger_slot(MAX_PRIMARY_VOICES + k, next_note, false, true);
+                            self.trigger_slot(
+                                MAX_PRIMARY_VOICES + k,
+                                next_note,
+                                next_ch,
+                                None,
+                                false,
+                                true,
+                                expr,
+                            );
                         }
                     }
                 }
             } else {
                 self.current_mono_note = None;
                 for k in 0..MAX_PRIMARY_VOICES {
-                    if self.slots[k].held {
+                    if self.meta[k].held {
                         self.release_slot(k);
                     }
-                    if self.slots[MAX_PRIMARY_VOICES + k].held {
+                    if self.meta[MAX_PRIMARY_VOICES + k].held {
                         self.release_slot(MAX_PRIMARY_VOICES + k);
                     }
                 }
@@ -659,9 +1017,9 @@ impl PolyEngine {
 
         // POLY mode: release matching held slot(s)
         for k in 0..MAX_PRIMARY_VOICES {
-            if self.slots[k].held && self.slots[k].midi_note == note {
+            if self.meta[k].held && self.meta[k].midi_note == note {
                 self.release_slot(k);
-                if self.slots[MAX_PRIMARY_VOICES + k].held {
+                if self.meta[MAX_PRIMARY_VOICES + k].held {
                     self.release_slot(MAX_PRIMARY_VOICES + k);
                 }
             }
@@ -671,9 +1029,17 @@ impl PolyEngine {
     /// Processes a full audio block through:
     /// 1. Native `arp-contour` Arpeggiator (`ArpStage`),
     /// 2. CA-72 4-LFO bank (`LfoBank`),
-    /// 3. Up to 20 MS-20 circuit voices with `ENTROPY` + `DRIVE` + post-VCA REV 1/2 level match,
+    /// 3. Up to 20 MS-20 circuit voices with `ENTROPY` + `DRIVE` + post-VCA REV 1/2 level match
+    ///    and each note's own MIDI expression (MPE, polyphonic aftertouch, velocity),
     /// 4. `plugin-kit-stereo` constant-power `SCATTER`/`DOUBLE` panning with 10 ms glide,
     /// 5. Calibrated `AUTO GAIN` + master `LEVEL`.
+    ///
+    /// The voices of a span are played on plugin-kit-pool's workers when the pool has started
+    /// them (more than one pair sounding), else on this thread; every voice is waited for.
+    ///
+    /// One host block in one call: [`Self::begin_block`], [`Self::process_chunk`],
+    /// [`Self::end_block`] and [`Self::telemetry`]. The plug-in calls those itself, a chunk per
+    /// control period, for sample-accurate automation.
     #[allow(clippy::too_many_arguments)]
     pub fn process_block(
         &mut self,
@@ -684,20 +1050,85 @@ impl PolyEngine {
         lfo_settings: &[LfoSettings; LFOS],
         lfo_routing: &LfoRouting,
         lfo_scope: &LfoScope,
+        expr: &ExpressionFrame<'_>,
         ext_in: &[f32],
         out_l: &mut [f32],
         out_r: &mut [f32],
     ) -> EngineTelemetry {
+        self.begin_block(cf.poly || cf.unison || cf.doubled);
+        self.process_chunk(
+            cf,
+            arp_params,
+            arp_in,
+            transport,
+            lfo_settings,
+            lfo_routing,
+            lfo_scope,
+            expr,
+            ext_in,
+            out_l,
+            out_r,
+        );
+        self.end_block();
+        self.telemetry()
+    }
+
+    /// A host block begins: plugin-kit-pool's workers are asked for while more than one pair
+    /// can sound (K-POOL), and let go when not (the helper thread starts and stops them).
+    /// `wide`: POLY, UNISON or DOUBLE on.
+    pub fn begin_block(&mut self, wide: bool) {
+        let want = if wide { PAIRS - 1 } else { 0 };
+        if self
+            .crew
+            .follow(want, self.generation, &mut self.pool, &mut self.ask)
+        {
+            if let Some(h) = &self.helper {
+                h.ask(SERVE);
+            }
+        }
+        if let Some(pool) = self.pool.as_mut() {
+            pool.block(None);
+        }
+    }
+
+    /// The host block is over: the workers park as they finish.
+    pub fn end_block(&mut self) {
+        if let Some(pool) = self.pool.as_ref() {
+            pool.rest();
+        }
+    }
+
+    /// Renders `out_l.len()` samples (a control chunk of the host block, between
+    /// [`Self::begin_block`] and [`Self::end_block`]), `arp_in`'s offsets from its start.
+    #[allow(clippy::too_many_arguments)]
+    pub fn process_chunk(
+        &mut self,
+        cf: &ControlFrame,
+        arp_params: &ArpParamsValues,
+        arp_in: &[ArpInputEvent],
+        transport: ArpTransport,
+        lfo_settings: &[LfoSettings; LFOS],
+        lfo_routing: &LfoRouting,
+        lfo_scope: &LfoScope,
+        expr: &ExpressionFrame<'_>,
+        ext_in: &[f32],
+        out_l: &mut [f32],
+        out_r: &mut [f32],
+    ) {
         let frames = out_l.len().min(out_r.len());
         let target_quality = if cf.quality_hi {
             VoiceQuality::Hi
         } else {
             VoiceQuality::Lo
         };
-        for slot in &mut self.slots {
-            slot.voice.set_quality(target_quality);
+        if target_quality != self.quality {
+            self.quality = target_quality;
+            for p in &self.pairs {
+                for v in &mut lock(p).v {
+                    v.voice.set_quality(target_quality);
+                }
+            }
         }
-        let cutoff_lift = self.aftertouch * AFTERTOUCH_LP_LIFT;
 
         // Handle mode switches cleanly so no orphaned voices linger
         if cf.poly != self.last_poly
@@ -706,17 +1137,17 @@ impl PolyEngine {
         {
             if !cf.doubled && self.last_doubled {
                 for k in MAX_PRIMARY_VOICES..MAX_TOTAL_VOICES {
-                    if self.slots[k].held {
+                    if self.meta[k].held {
                         self.release_slot(k);
                     }
                 }
             }
             if !cf.poly && !cf.unison && (self.last_poly || self.last_unison) {
                 for k in 1..MAX_PRIMARY_VOICES {
-                    if self.slots[k].held {
+                    if self.meta[k].held {
                         self.release_slot(k);
                     }
-                    if self.slots[MAX_PRIMARY_VOICES + k].held {
+                    if self.meta[MAX_PRIMARY_VOICES + k].held {
                         self.release_slot(MAX_PRIMARY_VOICES + k);
                     }
                 }
@@ -741,9 +1172,11 @@ impl PolyEngine {
         let lfo_active = lfo_routing.any();
         let glide_k = glide_share(self.sample_rate) as f32;
         let ag_alpha = 1.0 - (-1.0 / (0.020 * self.sample_rate)).exp();
+        let routing = expr.routing;
 
         let mut pos = 0usize;
         let mut active_list = [0usize; MAX_TOTAL_VOICES];
+        let mut pair_list = [0usize; PAIRS];
 
         while pos < frames {
             let (due, sub_end) =
@@ -751,9 +1184,9 @@ impl PolyEngine {
             for i in ev_idx..ev_idx + due {
                 let ev = self.arp_out_buf[i];
                 if ev.on {
-                    self.handle_note_on(ev.note, cf, lfo_settings);
+                    self.handle_note_on(&ev, cf, lfo_settings, expr);
                 } else {
-                    self.handle_note_off(ev.note, cf);
+                    self.handle_note_off(ev.note, cf, expr);
                 }
             }
             ev_idx += due;
@@ -824,146 +1257,201 @@ impl PolyEngine {
             // Collect active voices (always include Voice 0 so MG LED stays alive on idle)
             let mut active_count = 0usize;
             for i in 0..MAX_TOTAL_VOICES {
-                if i == 0 || self.slots[i].active || self.slots[i].held {
+                if i == 0 || self.meta[i].held || self.slot_active(i) {
                     active_list[active_count] = i;
                     active_count += 1;
                 }
             }
 
-            // Prepare shared panel and run per-voice control application + audio rendering in
-            // parallel across the global voice pool (inline for 1 voice, workers for >=2).
-            shared_offs[LfoModTarget::LpCut.index()] += cutoff_lift;
+            // The shared expression: every voice's when no note has its own.
+            let shared_applied = routing.apply(expr.wheel, expr.pressure, expr.timbre, 0.5);
+            shared_offs[LfoModTarget::LpCut.index()] += shared_applied.cutoff;
             let shared_panel = cf.to_panel(&self.tapers, &shared_offs);
-            let ext_slice = if ext_in.len() >= sub_end {
-                &ext_in[pos..sub_end]
-            } else {
-                &[]
-            };
-            let lfos = &self.lfos;
-            let tapers = &self.tapers;
-            let sample_rate = self.sample_rate;
-            global_pool().execute_indexed(
-                &active_list[..active_count],
-                &mut self.slots,
-                |slot, idx| {
-                    let is_twin = idx >= MAX_PRIMARY_VOICES;
-                    let k = if is_twin {
-                        idx - MAX_PRIMARY_VOICES
+            let glide_a = 1.0 - (-(sub_len as f64) / (EXPRESSION_GLIDE * self.sample_rate)).exp();
+
+            // Each voice made ready for the span on this thread (its panel, patchbay inputs,
+            // pan, detune and expression); then the voices play.
+            for &idx in &active_list[..active_count] {
+                let is_twin = idx >= MAX_PRIMARY_VOICES;
+                let k = if is_twin {
+                    idx - MAX_PRIMARY_VOICES
+                } else {
+                    idx
+                };
+
+                // Update stereo target pan gains & display position
+                let (tl, tr, tpos) = if cf.doubled {
+                    let out = if is_mono {
+                        ALONE
                     } else {
-                        idx
+                        cf.placement.pair(k, n_voices)
                     };
-
-                    // Update stereo target pan gains & display position
-                    let (tl, tr, tpos) = if cf.doubled {
-                        let out = if is_mono {
-                            ALONE
-                        } else {
-                            cf.placement.pair(k, n_voices)
-                        };
-                        let [g_main, g_twin] = pair_gains(eff_spread, eff_inner, out);
-                        let at = pair_at(eff_spread, eff_inner, out) as f32;
-                        if is_twin {
-                            (g_twin.0, g_twin.1, -at)
-                        } else {
-                            (g_main.0, g_main.1, at)
-                        }
-                    } else if is_mono {
-                        (1.0, 1.0, 0.0)
+                    let [g_main, g_twin] = pair_gains(eff_spread, eff_inner, out);
+                    let at = pair_at(eff_spread, eff_inner, out) as f32;
+                    if is_twin {
+                        (g_twin.0, g_twin.1, -at)
                     } else {
-                        let (gl, gr) =
-                            voice_gains(eff_spread, eff_inner, cf.placement, k, n_voices);
-                        let at = voice_at(eff_spread, eff_inner, cf.placement, k, n_voices) as f32;
-                        (gl, gr, at)
-                    };
-
-                    slot.target_l = tl;
-                    slot.target_r = tr;
-                    slot.target_pos = tpos;
-
-                    // Per-voice LFO offsets (knobs + MS-20 patchbay input jacks)
-                    if lfo_active {
-                        let mut v_offs = [0.0f32; LfoModTarget::COUNT];
-                        lfos.target_offsets(lfo_routing, lfo_settings, Some(idx), &mut v_offs);
-                        v_offs[LfoModTarget::LpCut.index()] += cutoff_lift;
-                        let vp = cf.to_panel(tapers, &v_offs);
-                        let _ = slot.voice.set_panel_realtime(&vp);
-                        let (ext_mask, ext_volts) =
-                            lfos.external_jack_inputs(lfo_routing, lfo_settings, Some(idx));
-                        slot.voice.set_external_inputs(ext_mask, ext_volts);
-                    } else {
-                        let _ = slot.voice.set_panel_realtime(&shared_panel);
-                        slot.voice.set_external_inputs(0, [0.0; InJack::COUNT]);
+                        (g_main.0, g_main.1, at)
                     }
-                    slot.voice.set_switches(cf.sync, cf.fm, cf.ftype);
-                    slot.voice.set_trig_sw(cf.trig_sw);
-                    slot.voice.set_drive_db(eff_drive_db);
+                } else if is_mono {
+                    (1.0, 1.0, 0.0)
+                } else {
+                    let (gl, gr) = voice_gains(eff_spread, eff_inner, cf.placement, k, n_voices);
+                    let at = voice_at(eff_spread, eff_inner, cf.placement, k, n_voices) as f32;
+                    (gl, gr, at)
+                };
 
-                    let dbl_cents = if cf.doubled {
-                        if is_twin {
-                            0.5 * eff_double_cents
-                        } else {
-                            -0.5 * eff_double_cents
-                        }
-                    } else {
-                        0.0
-                    };
-
-                    // Keep drift updates and idle checks on the host block's control grid,
-                    // with partial chunks at note boundaries and at the end of the block.
-                    let mut off = 0usize;
-                    while off < sub_len {
-                        let to_tick = CTRL_SUB_BLOCK - (pos + off) % CTRL_SUB_BLOCK;
-                        let chunk = (sub_len - off).min(to_tick);
-                        let (ent_cents, ent_cutoff) =
-                            slot.character
-                                .advance(chunk as u32, eff_entropy, sample_rate);
-                        slot.voice.set_voice_detune_cents(ent_cents + dbl_cents);
-                        let _ = slot.voice.set_voice_cutoff_offset(ent_cutoff);
-                        slot.pan_pos += (slot.target_pos - slot.pan_pos) * 0.25;
-                        let stay_active = step_slot_chunk(slot, off, chunk, ext_slice);
-                        off += chunk;
-                        if !stay_active && idx != 0 {
-                            slot.buf[off..sub_len].fill(0.0);
-                            break;
-                        }
-                    }
-                },
-            );
-
-            // Mix active voices into stereo output with smooth 10 ms pan glide & auto-gain/level
-            for s_i in 0..sub_len {
-                self.auto_gain_lin += (target_ag_lin - self.auto_gain_lin) * ag_alpha;
-                let total_gain = (self.auto_gain_lin * master_level_lin * mode_trim) as f32;
-                let mut sum_l = 0.0_f32;
-                let mut sum_r = 0.0_f32;
-                for &idx in &active_list[..active_count] {
-                    let slot = &mut self.slots[idx];
-                    slot.pan_l += (slot.target_l - slot.pan_l) * glide_k;
-                    slot.pan_r += (slot.target_r - slot.pan_r) * glide_k;
-                    let y = slot.buf[s_i];
-                    sum_l += y * slot.pan_l;
-                    sum_r += y * slot.pan_r;
+                // The note's own expression, glided towards where its note is now.
+                let m = &mut self.meta[idx];
+                m.target_l = tl;
+                m.target_r = tr;
+                m.target_pos = tpos;
+                m.pan_pos += (m.target_pos - m.pan_pos) * 0.25;
+                // (A voice let go keeps what its note had.)
+                if m.held {
+                    let now = expr.notes.of(m.channel, m.midi_note);
+                    let a = glide_a as f32;
+                    m.expr.pressure += (now.pressure - m.expr.pressure) * a;
+                    m.expr.timbre += (now.timbre - m.expr.timbre) * a;
+                    m.expr.bend += (now.bend - m.expr.bend) * a;
                 }
-                out_l[pos + s_i] = sum_l * total_gain;
-                out_r[pos + s_i] = sum_r * total_gain;
+                let pressure = expr.pressure.max(m.expr.pressure);
+                let timbre = farther(m.expr.timbre, expr.timbre);
+                let applied = routing.apply(expr.wheel, pressure, timbre, m.vel);
+                let bend_st = expr.bend_st + f64::from(m.expr.bend);
+                let own_cutoff = applied.cutoff != shared_applied.cutoff;
+
+                let panel = if lfo_active || own_cutoff {
+                    let mut v_offs = [0.0f32; LfoModTarget::COUNT];
+                    if lfo_active {
+                        self.lfos
+                            .target_offsets(lfo_routing, lfo_settings, Some(idx), &mut v_offs);
+                    }
+                    v_offs[LfoModTarget::LpCut.index()] += applied.cutoff;
+                    cf.to_panel(&self.tapers, &v_offs)
+                } else {
+                    shared_panel
+                };
+                let (ext_mask, ext_volts) = if lfo_active {
+                    self.lfos
+                        .external_jack_inputs(lfo_routing, lfo_settings, Some(idx))
+                } else {
+                    (0, [0.0; InJack::COUNT])
+                };
+                let dbl_cents = if cf.doubled {
+                    if is_twin {
+                        0.5 * eff_double_cents
+                    } else {
+                        -0.5 * eff_double_cents
+                    }
+                } else {
+                    0.0
+                };
+                let held = m.held;
+                self.with_voice(idx, |v| {
+                    v.playing = true;
+                    v.held = held;
+                    v.panel = panel;
+                    v.ext_mask = ext_mask;
+                    v.ext_volts = ext_volts;
+                    v.dbl_cents = dbl_cents;
+                    v.bend_st = bend_st;
+                    v.wheel = f64::from(applied.wheel);
+                });
+            }
+
+            // The span's shared settings and side chain, then the pairs with a voice to play.
+            self.span.pos = pos;
+            self.span.len = sub_len;
+            self.span.entropy = eff_entropy;
+            self.span.sample_rate = self.sample_rate;
+            self.span.drive_db = eff_drive_db;
+            self.span.sync = cf.sync;
+            self.span.fm = cf.fm;
+            self.span.ftype = cf.ftype;
+            self.span.trig_sw = cf.trig_sw;
+            if ext_in.len() >= sub_end {
+                self.span.ext[..sub_len].copy_from_slice(&ext_in[pos..sub_end]);
+                self.span.ext_len = sub_len;
+            } else {
+                self.span.ext_len = 0;
+            }
+            let mut pair_count = 0usize;
+            for (k, p) in self.pairs.iter().enumerate() {
+                if lock(p).v.iter().any(|v| v.playing) {
+                    pair_list[pair_count] = k;
+                    pair_count += 1;
+                }
+            }
+            let played = match self.pool.as_mut() {
+                Some(pool) => pool.play(&pair_list[..pair_count], &self.span, Deadlines::NONE),
+                None => {
+                    let mut played = [false; plugin_kit_pool::MAX];
+                    for (ok, &k) in played.iter_mut().zip(&pair_list[..pair_count]) {
+                        lock(&self.pairs[k]).play(&self.span);
+                        *ok = true;
+                    }
+                    played
+                }
+            };
+
+            // Mix active voices into stereo output with smooth 10 ms pan glide & auto-gain/level.
+            // (A pair a failed worker left unplayed is silent for the span.)
+            for s in out_l[pos..sub_end].iter_mut() {
+                *s = 0.0;
+            }
+            for s in out_r[pos..sub_end].iter_mut() {
+                *s = 0.0;
+            }
+            let ag_start = self.auto_gain_lin;
+            let mut gains = [0.0f32; MAX_SUB_BLOCK];
+            {
+                let mut ag = ag_start;
+                for g in gains[..sub_len].iter_mut() {
+                    ag += (target_ag_lin - ag) * ag_alpha;
+                    *g = (ag * master_level_lin * mode_trim) as f32;
+                }
+                self.auto_gain_lin = ag;
+            }
+            for (place, &k) in pair_list[..pair_count].iter().enumerate() {
+                let mut p = lock(&self.pairs[k]);
+                for (half, v) in p.v.iter_mut().enumerate() {
+                    if !v.playing {
+                        continue;
+                    }
+                    v.playing = false;
+                    let idx = k + half * PAIRS;
+                    let m = &mut self.meta[idx];
+                    let sounded = played[place];
+                    for s_i in 0..sub_len {
+                        m.pan_l += (m.target_l - m.pan_l) * glide_k;
+                        m.pan_r += (m.target_r - m.pan_r) * glide_k;
+                        if sounded {
+                            let y = v.buf[s_i] * gains[s_i];
+                            out_l[pos + s_i] += y * m.pan_l;
+                            out_r[pos + s_i] += y * m.pan_r;
+                        }
+                    }
+                }
             }
 
             pos = sub_end;
         }
+    }
 
-        // Publish telemetry from Voice 0 + all 20 stereo voice dots
-        let mg = self.slots[0].voice.mg_output();
-        let esp = self.slots[0].voice.esp_output();
-        let max_eg = self
-            .slots
-            .iter()
-            .filter(|s| s.active)
-            .map(|s| s.voice.eg2_vca_now())
-            .fold(0.0_f64, f64::max);
+    /// The LEDs and the 20 stereo voice dots, now.
+    pub fn telemetry(&self) -> EngineTelemetry {
+        let (mg, esp) = self.with_voice(0, |v| (v.voice.mg_output(), v.voice.esp_output()));
+        let mut max_eg = 0.0_f64;
         let mut dots = [(0.0f32, 0.0f32); MAX_TOTAL_VOICES];
-        for (i, s) in self.slots.iter().enumerate() {
-            if s.active && s.env_bright > 0.01 {
-                dots[i] = (s.pan_pos, s.env_bright);
+        for (i, d) in dots.iter_mut().enumerate() {
+            let (active, eg, bright) =
+                self.with_voice(i, |v| (v.active, v.voice.eg2_vca_now(), v.env_bright));
+            if active {
+                max_eg = max_eg.max(eg);
+                if bright > 0.01 {
+                    *d = (self.meta[i].pan_pos, bright);
+                }
             }
         }
         let mg_led = ((mg.inverted as f32 + 15.0 - 1.8) / 26.7).clamp(0.0, 1.0);
@@ -1476,13 +1964,26 @@ mod poly_engine_tests {
                 .expect("prepare the voice template");
         });
         let panel = cf.to_panel(&TaperTable::new(&crate::CAL), &[0.0; LfoModTarget::COUNT]);
-        PolyEngine::new(&panel, &crate::CAL, SAMPLE_RATE).expect("construct the polyphonic engine")
+        PolyEngine::new(&panel, &crate::CAL, SAMPLE_RATE, 1024)
+            .expect("construct the polyphonic engine")
     }
 
-    fn render<const N: usize>(
+    fn frame(notes: &Expressions) -> ExpressionFrame<'_> {
+        ExpressionFrame {
+            notes,
+            routing: Routing::default(),
+            bend_st: 0.0,
+            wheel: 0.0,
+            pressure: 0.0,
+            timbre: 0.0,
+        }
+    }
+
+    fn render_with<const N: usize>(
         engine: &mut PolyEngine,
         cf: &ControlFrame,
         events: &[ArpInputEvent],
+        expr: &ExpressionFrame<'_>,
     ) -> [[f32; N]; 2] {
         let mut left = [f32::NAN; N];
         let mut right = [f32::NAN; N];
@@ -1494,6 +1995,7 @@ mod poly_engine_tests {
             &[LfoSettings::default(); LFOS],
             &LfoRouting::default(),
             &LfoScope::new(),
+            expr,
             &[],
             &mut left,
             &mut right,
@@ -1505,8 +2007,17 @@ mod poly_engine_tests {
         [left, right]
     }
 
-    fn held_notes(slots: &[VoiceSlot]) -> Vec<u8> {
-        let mut notes: Vec<_> = slots
+    fn render<const N: usize>(
+        engine: &mut PolyEngine,
+        cf: &ControlFrame,
+        events: &[ArpInputEvent],
+    ) -> [[f32; N]; 2] {
+        let notes = Expressions::default();
+        render_with(engine, cf, events, &frame(&notes))
+    }
+
+    fn held_notes(engine: &PolyEngine, slots: std::ops::Range<usize>) -> Vec<u8> {
+        let mut notes: Vec<_> = engine.meta[slots]
             .iter()
             .filter(|slot| slot.held)
             .map(|slot| slot.midi_note)
@@ -1515,43 +2026,67 @@ mod poly_engine_tests {
         notes
     }
 
-    #[test]
-    fn process_block_gates_and_releases_each_polyphonic_note() {
-        let cf = controls();
-        let mut engine = engine(&cf);
-        let note_on = |note| ArpInputEvent {
+    fn note_on(note: u8) -> ArpInputEvent {
+        ArpInputEvent {
             offset: 0,
             kind: ArpInputKind::NoteOn {
                 note,
                 velocity: 1.0,
                 channel: 0,
             },
-        };
-        let note_off = |note| ArpInputEvent {
+        }
+    }
+
+    fn note_off(note: u8) -> ArpInputEvent {
+        ArpInputEvent {
             offset: 0,
             kind: ArpInputKind::NoteOff { note, channel: 0 },
-        };
+        }
+    }
+
+    fn key(note: u8, velocity: f32) -> ArpNoteEvent {
+        ArpNoteEvent {
+            offset: 0,
+            on: true,
+            note,
+            velocity,
+            channel: 0,
+        }
+    }
+
+    fn rms(stereo: &[[f32; 4096]; 2]) -> f64 {
+        let sum: f64 = stereo[0][2048..]
+            .iter()
+            .map(|&x| f64::from(x) * f64::from(x))
+            .sum();
+        (sum / 2048.0).sqrt()
+    }
+
+    #[test]
+    fn process_block_gates_and_releases_each_polyphonic_note() {
+        let cf = controls();
+        let mut engine = engine(&cf);
 
         let stereo = render::<1024>(&mut engine, &cf, &[note_on(60), note_on(64)]);
-        assert_eq!(held_notes(&engine.slots), [60, 64]);
-        assert!(engine
-            .slots
-            .iter()
-            .filter(|slot| slot.held)
-            .all(|slot| slot.active && slot.voice.key_held()));
+        assert_eq!(held_notes(&engine, 0..MAX_TOTAL_VOICES), [60, 64]);
+        for idx in 0..MAX_TOTAL_VOICES {
+            if engine.meta[idx].held {
+                assert!(engine.slot_active(idx) && engine.key_held(idx));
+            }
+        }
         for channel in stereo {
             assert!(channel.iter().any(|sample| sample.abs() > 0.01));
         }
 
         render::<32>(&mut engine, &cf, &[note_off(60)]);
-        assert_eq!(held_notes(&engine.slots), [64]);
-        for slot in &engine.slots {
-            assert_eq!(slot.voice.key_held(), slot.held);
+        assert_eq!(held_notes(&engine, 0..MAX_TOTAL_VOICES), [64]);
+        for idx in 0..MAX_TOTAL_VOICES {
+            assert_eq!(engine.key_held(idx), engine.meta[idx].held);
         }
 
         render::<32>(&mut engine, &cf, &[note_off(64)]);
-        assert!(held_notes(&engine.slots).is_empty());
-        assert!(engine.slots.iter().all(|slot| !slot.voice.key_held()));
+        assert!(held_notes(&engine, 0..MAX_TOTAL_VOICES).is_empty());
+        assert!((0..MAX_TOTAL_VOICES).all(|idx| !engine.key_held(idx)));
     }
 
     #[test]
@@ -1563,20 +2098,24 @@ mod poly_engine_tests {
         };
         let mut engine = engine(&cf);
         let lfos = [LfoSettings::default(); LFOS];
+        let notes = Expressions::default();
+        let expr = frame(&notes);
 
         for note in 48..58 {
-            engine.handle_note_on(note, &cf, &lfos);
+            engine.handle_note_on(&key(note, 1.0), &cf, &lfos, &expr);
         }
         assert_eq!(
-            held_notes(&engine.slots[..MAX_PRIMARY_VOICES]),
+            held_notes(&engine, 0..MAX_PRIMARY_VOICES),
             (48..58).collect::<Vec<_>>()
         );
         for note in 58..60 {
-            engine.handle_note_on(note, &cf, &lfos);
-            let (primary, twins) = engine.slots.split_at(MAX_PRIMARY_VOICES);
-            assert_eq!(held_notes(primary), (note - 9..=note).collect::<Vec<_>>());
-            assert_eq!(primary.len(), twins.len());
-            for (slot, twin) in primary.iter().zip(twins) {
+            engine.handle_note_on(&key(note, 1.0), &cf, &lfos, &expr);
+            assert_eq!(
+                held_notes(&engine, 0..MAX_PRIMARY_VOICES),
+                (note - 9..=note).collect::<Vec<_>>()
+            );
+            for k in 0..MAX_PRIMARY_VOICES {
+                let (slot, twin) = (engine.meta[k], engine.meta[MAX_PRIMARY_VOICES + k]);
                 assert!(slot.held && twin.held);
                 assert_eq!(slot.midi_note, twin.midi_note);
             }
@@ -1597,5 +2136,97 @@ mod poly_engine_tests {
                 .fold(0.0, f32::max);
             assert!(peak < 0.002, "idle peak amplitude was {peak}");
         }
+    }
+
+    /// The default routing ignores velocity (the 0.1.0 sound); VELOCITY LEVEL makes a soft key
+    /// quieter, through CURVE and FLOOR.
+    #[test]
+    fn velocity_reaches_the_level_only_when_routed() {
+        let cf = controls();
+        let soft = |routing: Routing| {
+            let mut engine = engine(&cf);
+            let notes = Expressions::default();
+            let expr = ExpressionFrame {
+                routing,
+                ..frame(&notes)
+            };
+            let ev = ArpInputEvent {
+                offset: 0,
+                kind: ArpInputKind::NoteOn {
+                    note: 60,
+                    velocity: 0.25,
+                    channel: 0,
+                },
+            };
+            rms(&render_with::<4096>(&mut engine, &cf, &[ev], &expr))
+        };
+        let plain = soft(Routing::default());
+        let loud = {
+            let mut engine = engine(&cf);
+            rms(&render::<4096>(&mut engine, &cf, &[note_on(60)]))
+        };
+        assert!(
+            (plain / loud - 1.0).abs() < 1e-6,
+            "the default routing must ignore velocity: {plain} vs {loud}"
+        );
+        let routed = soft(Routing {
+            velocity_level: 1.0,
+            ..Routing::default()
+        });
+        assert!(
+            routed < 0.5 * plain,
+            "VELOCITY LEVEL must make a soft key quieter: {routed} vs {plain}"
+        );
+        let floored = soft(Routing {
+            velocity_level: 1.0,
+            velocity: Velocity {
+                curve: 0.0,
+                floor: 1.0,
+            },
+            ..Routing::default()
+        });
+        assert!(
+            (floored / plain - 1.0).abs() < 1e-6,
+            "FLOOR 100 % must make every key full level: {floored} vs {plain}"
+        );
+    }
+
+    /// An MPE member channel's own pitch bend reaches only its note's voice.
+    #[test]
+    fn a_member_channel_bends_only_its_own_note() {
+        use crate::expression::Heard;
+        let cf = controls();
+        let mut engine = engine(&cf);
+        let mut notes = Expressions::default();
+        // MPE configuration: lower zone, 15 members (RPN 6 on channel 1).
+        for (cc, v) in [(101u8, 0.0f32), (100, 6.0 / 127.0), (6, 15.0 / 127.0)] {
+            notes.cc(0, cc, v);
+        }
+        assert!(notes.is_member(1) && notes.is_member(2));
+        notes.note_on(1, 60);
+        notes.note_on(2, 67);
+        let on = |note, channel| ArpInputEvent {
+            offset: 0,
+            kind: ArpInputKind::NoteOn {
+                note,
+                velocity: 1.0,
+                channel,
+            },
+        };
+        render_with::<64>(&mut engine, &cf, &[on(60, 1), on(67, 2)], &frame(&notes));
+        // Channel 2 bends up 2 semitones of its 48.
+        let up = 0.5 + 2.0 / (2.0 * 48.0);
+        assert_eq!(notes.pitch_bend(2, up), Heard::Own);
+        for _ in 0..40 {
+            render_with::<256>(&mut engine, &cf, &[], &frame(&notes));
+        }
+        let bend_of = |engine: &PolyEngine, note: u8| {
+            let idx = (0..MAX_PRIMARY_VOICES)
+                .find(|&i| engine.meta[i].held && engine.meta[i].midi_note == note)
+                .expect("the note's voice");
+            engine.meta[idx].expr.bend
+        };
+        assert!(bend_of(&engine, 60).abs() < 1e-6);
+        assert!((bend_of(&engine, 67) - 2.0).abs() < 0.01);
     }
 }
