@@ -9,6 +9,18 @@ description = "IF-20: real-time Korg MS-20 REV 1 / REV 2 (2026-11-23 hardware re
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[features]
+# The IF-20 as a desktop application of its own (`if20-standalone`): the kit's production
+# standalone host, with audio and MIDI devices, their settings and a saved session
+# (packaging/README.md). Never part of the CLAP, VST3 or Audio Unit builds.
+standalone-production = ["nih_plug/standalone-production", "dep:plugin-kit-standalone"]
+
+# The shipped desktop application (scripts/standalone.sh lays it out for each system).
+[[bin]]
+name = "if20-standalone"
+path = "src/bin/standalone.rs"
+required-features = ["standalone-production"]
+
 [dependencies]
 ms20 = { path = "../ms20" }
 ms20-circuit = { path = "../ms20-circuit" }
@@ -28,6 +40,7 @@ serde_json = "1"
 # Match NIH-plug's bindings so the CLAP export can forward its callbacks directly.
 clap-sys = { git = "https://github.com/micahrj/clap-sys.git", rev = "25d7f53fdb6363ad63fbd80049cb7a42a97ac156" }
 libc = "0.2"
+plugin-kit-standalone = { workspace = true, optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 softbuffer = { workspace = true, features = ["x11", "x11-dlopen"] }
