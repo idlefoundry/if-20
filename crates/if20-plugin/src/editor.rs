@@ -25,7 +25,6 @@ use crate::arp::{
 use crate::lfo::{
     hit_popup, popup_hover_zone_contains, LfoHit, LfoKnobKind, LfoModTarget, LfoSettings, PopupHit,
 };
-use crate::midi_learn::LEARNABLE_COUNT;
 use crate::output_panel::{ActiveDrawer, OutputUiState, SAVE_NAME_MAX};
 use crate::panel::{Cable, DrawerRenderInput, FaceRect, HitTarget, LedLevels, PanelRenderer};
 use crate::params::{Ms20Params, SavedCable};
@@ -346,7 +345,7 @@ impl Drop for Ms20Window {
     fn drop(&mut self) {
         self.cancel_held_controls();
         // Closing the editor never leaves MIDI Learn silently armed.
-        self.params.midi_map.map.cancel_arm();
+        self.params.midi_map.cancel();
     }
 }
 
@@ -569,11 +568,11 @@ impl Ms20Window {
 
     /// Copies MIDI Learn's armed parameter and (when changed) its bindings into the panel.
     fn sync_midi_state(&mut self) {
-        let map = &self.params.midi_map.map;
-        self.panel.midi_armed = map.armed_param();
+        let map = &self.params.midi_map;
+        self.panel.midi_armed = map.armed();
         let v = map.version();
         if v != self.midi_version {
-            self.panel.midi_cc = (0..LEARNABLE_COUNT).map(|i| map.binding_for(i)).collect();
+            self.panel.midi_cc = map.assignments();
             self.midi_version = v;
         }
     }
@@ -589,14 +588,14 @@ impl Ms20Window {
         else {
             return false;
         };
-        let map = &self.params.midi_map.map;
+        let map = &self.params.midi_map;
         if clear {
-            map.clear_param(learn);
-            if map.armed_param() == Some(learn) {
-                map.cancel_arm();
+            map.remove(learn);
+            if map.armed() == Some(learn) {
+                map.cancel();
             }
-        } else if map.armed_param() == Some(learn) {
-            map.cancel_arm();
+        } else if map.armed() == Some(learn) {
+            map.cancel();
         } else {
             map.arm(learn);
         }
@@ -840,9 +839,10 @@ impl WindowHandler for Ms20Window {
         }
 
         // MIDI Learn: commit a CC caught while armed, then mirror armed / bindings into the panel
-        if let Some((p, ch, cc)) = self.params.midi_map.map.poll_learned() {
-            let label = PanelRenderer::learn_label(p);
-            self.flash(format!("LEARNED: {label} = CC{cc} CH{}", ch + 1));
+        if let Some(assigned) = self.params.midi_map.poll() {
+            let label = PanelRenderer::learn_label(assigned.param);
+            let plugin_kit_learn::Cc { channel, cc } = assigned.cc;
+            self.flash(format!("LEARNED: {label} = CC{cc} CH{}", channel + 1));
         }
         self.sync_midi_state();
         if self.vfd_message_until.is_some_and(|t| Instant::now() >= t) {
@@ -963,16 +963,16 @@ impl WindowHandler for Ms20Window {
                     }
                     return EventStatus::Captured;
                 }
-                if let Some(idx) = self.params.midi_map.map.armed_param() {
+                if let Some(idx) = self.params.midi_map.armed() {
                     match &ke.key {
                         Key::Escape => {
-                            self.params.midi_map.map.cancel_arm();
+                            self.params.midi_map.cancel();
                             self.sync_midi_state();
                             return EventStatus::Captured;
                         }
                         Key::Backspace | Key::Delete => {
-                            self.params.midi_map.map.clear_param(idx);
-                            self.params.midi_map.map.cancel_arm();
+                            self.params.midi_map.remove(idx);
+                            self.params.midi_map.cancel();
                             self.sync_midi_state();
                             return EventStatus::Captured;
                         }

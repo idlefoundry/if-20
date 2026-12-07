@@ -1,989 +1,432 @@
-//! MIDI Learn and musical expression for IF-20 (modelled on CA-72's `learn.rs`).
-//!
-//! - **What may be learned** ([`LEARNABLE`]): the MS-20 panel's 27 knobs and 5 ESP knobs, the
-//!   four waveform / scale detents, the SYNC, FM and filter-type switches, and the Output /
-//!   Voices / Stereo strip (POLY, UNISON, VOICES, ENTROPY, PRIORITY, RETRIGGER, STEREO MODE,
-//!   PLACEMENT, SPREAD, INNER, DOUBLE, DRIVE, AUTO GAIN, LEVEL).
-//! - **What is never learned** ([`is_reserved_cc`]): bank select (CC 0, 32), the modulation
-//!   wheel (CC 1), data entry and RPN/NRPN (CC 6, 38, 96–101), sustain (CC 64) and the channel
-//!   mode messages (CC 120–127). The ones the plug-in follows keep doing what they did.
-//! - **One controller per parameter, one parameter per controller**: assigning a parameter
-//!   replaces its controller; assigning a controller another parameter had moves it
-//!   ([`MidiLearnMap::assign`] returns the parameter that lost it).
-//! - **Learning**: the editor arms a parameter ([`MidiLearnMap::arm`]); the audio thread takes
-//!   the next learnable CC as the one ([`MidiLearnMap::incoming_cc`]), changing nothing with
-//!   it; the editor commits it at its next frame ([`MidiLearnMap::poll_learned`]). Nothing of
-//!   learning (the arming) is saved; the bindings are, with the host project
-//!   ([`PersistedMidiMap`]).
-//! - **Playing**: a learned CC sets its parameter through the host with
-//!   `ProcessContext::set_parameter_normalized(ptr, normalized, timing)` (plugin-kit's nih-plug
-//!   patch: realtime-safe, sets the value immediately and tells the host). [`apply_learned`]
-//!   wraps that. Knobs jump to value/127 of their travel, detents to the step whose equal share
-//!   of 0–127 the value falls in, switches off at 0–63 and on at 64–127.
-//!
-//! The audio thread only ever loads and compare-and-swaps atomics here: no locks, no
-//! allocation. Every change of the table is made off it, under a mutex it never takes.
+//! IF-20's MIDI Learn targets, sustain reservation and v0.1.0 state migration.
+
+use std::collections::BTreeMap;
+use std::ops::Deref;
+use std::sync::Arc;
+
+use nih_plug::params::persist::PersistentField;
+use nih_plug::prelude::{FloatParam, Plugin, ProcessContext};
+use plugin_kit_learn::{
+    knob, stepped, switch, Cc, Dezip, Incoming, LearnTargets, Learnable, MidiMap, Persisted, Saved,
+    Target, STATE_KEY,
+};
+use serde::Deserialize;
+use serde_json::Value;
 
 use crate::params::Ms20Params;
-use nih_plug::params::internals::ParamPtr;
-use nih_plug::params::persist::PersistentField;
-use nih_plug::prelude::*;
-use serde::{Deserialize, Serialize};
-use std::sync::atomic::{AtomicU16, AtomicU32, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
 
-/// How a learned CC value maps onto a parameter.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ParamKind {
-    /// A knob: value / 127 of its travel.
-    Continuous,
-    /// A detent / integer selector with plain range `min..=max`: each position an equal share
-    /// of 0–127.
-    Stepped(i32, i32),
-    /// A switch: off at 0–63, on at 64–127.
-    Switch,
-}
+// Keep each parameter field and its published id, label and kind together.
+macro_rules! learnables {
+    ($($kind:ident $field:ident => $label:literal,)+) => {
+        pub const LEARNABLE_COUNT: usize = [$(stringify!($field)),+].len();
+        pub static LEARNABLE: [Learnable; LEARNABLE_COUNT] = [
+            $($kind(stringify!($field), $label),)+
+        ];
 
-/// A parameter MIDI Learn may bind a controller to.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct LearnableParam {
-    /// The parameter's `#[id = "..."]` in [`Ms20Params`] (also the saved name).
-    pub id: &'static str,
-    /// Display name for the editor.
-    pub label: &'static str,
-    pub kind: ParamKind,
-}
+        impl LearnTargets for Ms20Params {
+            fn target(&self, i: usize) -> Option<&dyn Target> {
+                Some(match LEARNABLE.get(i)?.id {
+                    $(stringify!($field) => &self.$field,)+
+                    _ => return None,
+                })
+            }
 
-const fn knob(id: &'static str, label: &'static str) -> LearnableParam {
-    LearnableParam {
-        id,
-        label,
-        kind: ParamKind::Continuous,
-    }
-}
-
-const fn stepped(id: &'static str, label: &'static str, min: i32, max: i32) -> LearnableParam {
-    LearnableParam {
-        id,
-        label,
-        kind: ParamKind::Stepped(min, max),
-    }
-}
-
-const fn switch(id: &'static str, label: &'static str) -> LearnableParam {
-    LearnableParam {
-        id,
-        label,
-        kind: ParamKind::Switch,
-    }
-}
-
-/// Number of learnable parameters.
-pub const LEARNABLE_COUNT: usize = 53;
-
-/// Every learnable parameter, in editor order. Indices into this table are the `param_idx`
-/// used throughout this module.
-pub const LEARNABLE: &[LearnableParam] = &LEARNABLE_TABLE;
-
-const LEARNABLE_TABLE: [LearnableParam; LEARNABLE_COUNT] = [
-    // VCO 1 & 2 (knobs)
-    knob("pw", "VCO1 PW"),
-    knob("porta", "Portamento"),
-    knob("pitch", "VCO2 Pitch"),
-    knob("tune", "Master Tune"),
-    // Mixer & Freq Mod
-    knob("lvl1", "VCO1 Level"),
-    knob("lvl2", "VCO2 Level"),
-    knob("fm_mg", "Freq Mod MG"),
-    knob("fm_eg1", "Freq Mod EG1"),
-    // HPF
-    knob("hp_cut", "HPF Cutoff"),
-    knob("hp_peak", "HPF Peak"),
-    knob("hp_mg", "HPF MG Mod"),
-    knob("hp_eg2", "HPF EG2 Mod"),
-    // LPF
-    knob("lp_cut", "LPF Cutoff"),
-    knob("lp_peak", "LPF Peak"),
-    knob("lp_mg", "LPF MG Mod"),
-    knob("lp_eg2", "LPF EG2 Mod"),
-    // MG
-    knob("mg_wave", "MG Waveform"),
-    knob("mg_freq", "MG Frequency"),
-    // EG 1
-    knob("eg1_delay", "EG1 Delay"),
-    knob("eg1_attack", "EG1 Attack"),
-    knob("eg1_release", "EG1 Release"),
-    // EG 2
-    knob("eg2_hold", "EG2 Hold"),
-    knob("eg2_attack", "EG2 Attack"),
-    knob("eg2_decay", "EG2 Decay"),
-    knob("eg2_sustain", "EG2 Sustain"),
-    knob("eg2_release", "EG2 Release"),
-    // Master
-    knob("volume", "Volume"),
-    // ESP
-    knob("esp_level", "ESP Signal Level"),
-    knob("esp_low", "ESP Low Cut"),
-    knob("esp_high", "ESP High Cut"),
-    knob("esp_cv", "ESP CV Adjust"),
-    knob("esp_thr", "ESP Threshold"),
-    // Detents
-    stepped("wave1", "VCO1 Waveform", 0, 3),
-    stepped("scale1", "VCO1 Scale", 0, 3),
-    stepped("wave2", "VCO2 Waveform", 0, 3),
-    stepped("scale2", "VCO2 Scale", 0, 3),
-    // Slide switches
-    switch("sync", "VCO Sync"),
-    switch("fm", "VCO FM"),
-    switch("ftype", "Filter Type"),
-    // Output / Voices / Stereo
-    switch("poly", "Poly"),
-    switch("unison", "Unison"),
-    stepped("voices", "Voices", 2, 10),
-    knob("entropy", "Entropy"),
-    stepped("note_priority", "Priority", 0, 2),
-    switch("retrigger", "Retrigger"),
-    switch("doubled", "Stereo Mode"),
-    stepped("placement", "Placement", 0, 1),
-    knob("spread", "Spread"),
-    knob("inner", "Inner"),
-    knob("double", "Double"),
-    knob("drive", "Drive"),
-    switch("auto_gain", "Auto Gain"),
-    knob("level", "Level"),
-];
-
-/// The index of learnable `id`, if it is one.
-pub fn learnable_index(id: &str) -> Option<usize> {
-    LEARNABLE.iter().position(|p| p.id == id)
-}
-
-/// Whether `cc` is never learned (and never looked up as a binding).
-#[inline]
-pub const fn is_reserved_cc(cc: u8) -> bool {
-    matches!(cc, 0 | 1 | 6 | 32 | 38 | 64 | 96..=101 | 120..=127) || cc > 127
-}
-
-/// Short text for the editor explaining what cannot be learned.
-pub const RESERVED_TEXT: &str = "NOT LEARNED: CC 0/32 (BANK), 1 (MOD WHEEL), 6/38 (DATA ENTRY), \
-     64 (SUSTAIN), 96-101 (RPN/NRPN), 120-127 (CHANNEL MODE)";
-
-/// Maps a CC value (`0..=1`, i.e. value/127 as nih-plug delivers it) to the parameter's
-/// normalized value for `kind`.
-#[inline]
-pub fn map_cc_value(kind: ParamKind, value_0_1: f32) -> f32 {
-    let v = if value_0_1.is_finite() {
-        value_0_1.clamp(0.0, 1.0)
-    } else {
-        0.0
+            fn knob(&self, i: usize) -> Option<&FloatParam> {
+                match LEARNABLE.get(i)?.id {
+                    $(stringify!($field) => learnables!(@knob $kind self.$field),)+
+                    _ => None,
+                }
+            }
+        }
     };
-    match kind {
-        ParamKind::Continuous => v,
-        ParamKind::Switch => {
-            if v >= 0.5 {
-                1.0
-            } else {
-                0.0
-            }
-        }
-        ParamKind::Stepped(min, max) => {
-            let span = (max - min).max(0) as u32;
-            if span == 0 {
-                return 0.0;
-            }
-            let positions = span + 1;
-            let value7 = (v * 127.0).round() as u32; // 0..=127
-            let pos = (value7 * positions / 128).min(span);
-            pos as f32 / span as f32
-        }
-    }
+    (@knob knob $field:expr) => { Some(&$field) };
+    (@knob stepped $field:expr) => { None };
+    (@knob switch $field:expr) => { None };
 }
 
-const CHANNELS: usize = 16;
-const CCS: usize = 128;
-
-#[inline]
-fn key(channel: u8, cc: u8) -> usize {
-    usize::from(channel & 0x0F) * CCS + usize::from(cc & 0x7F)
+learnables! {
+    // VCO 1 & 2 (knobs)
+    knob pw => "VCO1 PW",
+    knob porta => "Portamento",
+    knob pitch => "VCO2 Pitch",
+    knob tune => "Master Tune",
+    // Mixer & Freq Mod
+    knob lvl1 => "VCO1 Level",
+    knob lvl2 => "VCO2 Level",
+    knob fm_mg => "Freq Mod MG",
+    knob fm_eg1 => "Freq Mod EG1",
+    // HPF
+    knob hp_cut => "HPF Cutoff",
+    knob hp_peak => "HPF Peak",
+    knob hp_mg => "HPF MG Mod",
+    knob hp_eg2 => "HPF EG2 Mod",
+    // LPF
+    knob lp_cut => "LPF Cutoff",
+    knob lp_peak => "LPF Peak",
+    knob lp_mg => "LPF MG Mod",
+    knob lp_eg2 => "LPF EG2 Mod",
+    // MG
+    knob mg_wave => "MG Waveform",
+    knob mg_freq => "MG Frequency",
+    // EG 1
+    knob eg1_delay => "EG1 Delay",
+    knob eg1_attack => "EG1 Attack",
+    knob eg1_release => "EG1 Release",
+    // EG 2
+    knob eg2_hold => "EG2 Hold",
+    knob eg2_attack => "EG2 Attack",
+    knob eg2_decay => "EG2 Decay",
+    knob eg2_sustain => "EG2 Sustain",
+    knob eg2_release => "EG2 Release",
+    // Master
+    knob volume => "Volume",
+    // ESP
+    knob esp_level => "ESP Signal Level",
+    knob esp_low => "ESP Low Cut",
+    knob esp_high => "ESP High Cut",
+    knob esp_cv => "ESP CV Adjust",
+    knob esp_thr => "ESP Threshold",
+    // Detents
+    stepped wave1 => "VCO1 Waveform",
+    stepped scale1 => "VCO1 Scale",
+    stepped wave2 => "VCO2 Waveform",
+    stepped scale2 => "VCO2 Scale",
+    // Slide switches
+    switch sync => "VCO Sync",
+    switch fm => "VCO FM",
+    switch ftype => "Filter Type",
+    // Output / Voices / Stereo
+    switch poly => "Poly",
+    switch unison => "Unison",
+    stepped voices => "Voices",
+    knob entropy => "Entropy",
+    stepped note_priority => "Priority",
+    switch retrigger => "Retrigger",
+    switch doubled => "Stereo Mode",
+    stepped placement => "Placement",
+    knob spread => "Spread",
+    knob inner => "Inner",
+    knob double => "Double",
+    knob drive => "Drive",
+    switch auto_gain => "Auto Gain",
+    knob level => "Level",
 }
 
-#[inline]
-fn unkey(k: usize) -> (u8, u8) {
-    ((k / CCS) as u8, (k % CCS) as u8)
+pub fn learnable_index(id: &str) -> Option<usize> {
+    plugin_kit_learn::index(&LEARNABLE, id)
 }
 
-/// Captured-learn word: bit 63 valid, bits 16..32 param index, bits 8..16 channel, 0..8 cc.
-const CAPTURED_VALID: u64 = 1 << 63;
+// The generic map allows CC 64. IF-20 uses it for sustain and never learns it.
+const SUSTAIN_CC: u8 = 64;
 
-#[inline]
-fn pack_captured(param: usize, channel: u8, cc: u8) -> u64 {
-    CAPTURED_VALID | ((param as u64 & 0xFFFF) << 16) | (u64::from(channel) << 8) | u64::from(cc)
-}
-
-#[inline]
-fn unpack_captured(w: u64) -> Option<(usize, u8, u8)> {
-    if w & CAPTURED_VALID == 0 {
+/// Consult MIDI Learn before the plug-in handles its own reserved MIDI messages.
+pub fn control_change<P: Plugin>(
+    params: &Ms20Params,
+    context: &mut impl ProcessContext<P>,
+    channel: u8,
+    cc: u8,
+    value: f32,
+    timing: u32,
+) -> Option<bool> {
+    if cc == SUSTAIN_CC || plugin_kit_learn::reserved(cc).is_some() {
+        params.midi_map.refuse(cc);
         return None;
     }
-    Some((
-        ((w >> 16) & 0xFFFF) as usize,
-        ((w >> 8) & 0xFF) as u8,
-        (w & 0xFF) as u8,
+    let Incoming::Assigned(i) = params.midi_map.incoming(channel, cc) else {
+        return Some(false);
+    };
+    // IF-20 reads its own parameter smoothers in the control snapshot. A zero-slot
+    // Dezip keeps that path while using the kit's host parameter update.
+    let mut dezip = Dezip::<0>::default();
+    let value = if value.is_finite() { value } else { 0.0 };
+    Some(plugin_kit_learn::learned(
+        params, &mut dezip, i, value, timing, context,
     ))
 }
 
-/// The lock-free (for the audio thread) controller table.
-pub struct MidiLearnMap {
-    /// `(channel, cc)` -> `param_idx + 1`, `0` unbound.
-    table: [AtomicU16; CHANNELS * CCS],
-    /// `param_idx` -> `key(channel, cc) + 1`, `0` unbound.
-    bindings: [AtomicU16; LEARNABLE_COUNT],
-    /// `param_idx + 1` while learning, `0` otherwise.
-    armed: AtomicU32,
-    /// What the audio thread caught while armed, for [`MidiLearnMap::poll_learned`].
-    captured: AtomicU64,
-    /// Bumped on every change of the bindings.
-    version: AtomicU32,
-    /// Serializes table edits (never taken by the audio thread).
-    edit: Mutex<()>,
-}
+/// Keeps the shared map and its persistence, with compatibility for direct state loads.
+#[derive(Debug)]
+pub struct PersistedMidiMap(Arc<MidiMap<LEARNABLE_COUNT>>);
 
-impl Default for MidiLearnMap {
+impl Default for PersistedMidiMap {
     fn default() -> Self {
-        Self {
-            table: std::array::from_fn(|_| AtomicU16::new(0)),
-            bindings: std::array::from_fn(|_| AtomicU16::new(0)),
-            armed: AtomicU32::new(0),
-            captured: AtomicU64::new(0),
-            version: AtomicU32::new(0),
-            edit: Mutex::new(()),
-        }
+        Self(Arc::new(MidiMap::new(&LEARNABLE)))
     }
 }
 
-impl std::fmt::Debug for MidiLearnMap {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("MidiLearnMap")
-            .field("armed", &self.armed_param())
-            .field("bindings", &self.saved().bindings)
-            .finish()
+impl Deref for PersistedMidiMap {
+    type Target = MidiMap<LEARNABLE_COUNT>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
     }
 }
 
-impl MidiLearnMap {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    // ----- Learning (editor) -----
-
-    /// Arms `param_idx` for learning (moves an earlier arming there). Out-of-range is ignored.
-    pub fn arm(&self, param_idx: usize) {
-        if param_idx >= LEARNABLE_COUNT {
-            return;
-        }
-        self.captured.store(0, Ordering::Release);
-        self.armed.store(param_idx as u32 + 1, Ordering::Release);
-    }
-
-    /// Arms the learnable with `id`. Returns whether it is one.
-    pub fn arm_by_id(&self, id: &str) -> bool {
-        match learnable_index(id) {
-            Some(i) => {
-                self.arm(i);
-                true
+impl PersistentField<'_, Persisted> for PersistedMidiMap {
+    fn set(&self, persisted: Persisted) {
+        let persisted = match persisted {
+            Persisted::Read(json) => compatible_state(json),
+            Persisted::Written(list, mut saved) => {
+                saved.0.retain(|&(_, c)| c.cc != SUSTAIN_CC);
+                Persisted::Written(list, saved)
             }
-            None => false,
-        }
-    }
-
-    /// Disarms learning and drops anything caught but not yet committed.
-    pub fn cancel_arm(&self) {
-        self.armed.store(0, Ordering::Release);
-        self.captured.store(0, Ordering::Release);
-    }
-
-    /// The parameter armed for learning.
-    pub fn armed_param(&self) -> Option<usize> {
-        match self.armed.load(Ordering::Acquire) {
-            0 => None,
-            n => Some(n as usize - 1),
-        }
-    }
-
-    // ----- Audio thread -----
-
-    /// Audio thread: a CC arrived (`value_0_1` as nih-plug's `NoteEvent::MidiCC::value`).
-    ///
-    /// While armed, a learnable CC is captured for [`MidiLearnMap::poll_learned`] and `None`
-    /// is returned (no jump while learning). Otherwise returns the bound parameter and its new
-    /// normalized value. Atomics only: no locks, no allocation.
-    #[inline]
-    pub fn incoming_cc(&self, channel: u8, cc: u8, value_0_1: f32) -> Option<(usize, f32)> {
-        if is_reserved_cc(cc) {
-            return None;
-        }
-        let channel = channel & 0x0F;
-        let armed = self.armed.load(Ordering::Acquire);
-        if armed != 0
-            && self
-                .armed
-                .compare_exchange(armed, 0, Ordering::AcqRel, Ordering::Acquire)
-                .is_ok()
-        {
-            self.captured.store(
-                pack_captured(armed as usize - 1, channel, cc),
-                Ordering::Release,
-            );
-            return None;
-        }
-        let p = self.table[key(channel, cc)].load(Ordering::Acquire);
-        if p == 0 {
-            return None;
-        }
-        let idx = usize::from(p) - 1;
-        let kind = LEARNABLE.get(idx)?.kind;
-        Some((idx, map_cc_value(kind, value_0_1)))
-    }
-
-    // ----- Editor / non-RT -----
-
-    /// Editor, each frame: commits a CC captured while armed (1-to-1) and returns
-    /// `(param_idx, channel, cc)`.
-    pub fn poll_learned(&self) -> Option<(usize, u8, u8)> {
-        let w = self.captured.swap(0, Ordering::AcqRel);
-        let (p, ch, cc) = unpack_captured(w)?;
-        if p >= LEARNABLE_COUNT {
-            return None;
-        }
-        self.assign(p, ch, cc);
-        Some((p, ch, cc))
-    }
-
-    /// Binds `(channel, cc)` to `param_idx`, replacing the parameter's earlier controller.
-    /// Returns the other parameter that had this controller (now unbound), if any. Reserved
-    /// CCs and out-of-range parameters are refused (nothing changes, `None`).
-    pub fn assign(&self, param_idx: usize, channel: u8, cc: u8) -> Option<usize> {
-        if param_idx >= LEARNABLE_COUNT || is_reserved_cc(cc) || channel > 15 {
-            return None;
-        }
-        let _g = self.edit.lock().unwrap_or_else(PoisonError::into_inner);
-        let k = key(channel, cc);
-        // Free this parameter's earlier controller.
-        let old = self.bindings[param_idx].load(Ordering::Acquire);
-        if old != 0 && usize::from(old) - 1 != k {
-            self.table[usize::from(old) - 1].store(0, Ordering::Release);
-        }
-        // Take the controller from whoever had it.
-        let prev = self.table[k].load(Ordering::Acquire);
-        let displaced = if prev != 0 && usize::from(prev) - 1 != param_idx {
-            let other = usize::from(prev) - 1;
-            self.bindings[other].store(0, Ordering::Release);
-            Some(other)
-        } else {
-            None
         };
-        self.table[k].store(param_idx as u16 + 1, Ordering::Release);
-        self.bindings[param_idx].store(k as u16 + 1, Ordering::Release);
-        self.version.fetch_add(1, Ordering::AcqRel);
-        displaced
-    }
-
-    /// Removes `param_idx`'s controller (the parameter keeps its value).
-    pub fn clear_param(&self, param_idx: usize) {
-        if param_idx >= LEARNABLE_COUNT {
-            return;
-        }
-        let _g = self.edit.lock().unwrap_or_else(PoisonError::into_inner);
-        let old = self.bindings[param_idx].swap(0, Ordering::AcqRel);
-        if old != 0 {
-            self.table[usize::from(old) - 1].store(0, Ordering::Release);
-            self.version.fetch_add(1, Ordering::AcqRel);
-        }
-    }
-
-    /// Removes every binding.
-    pub fn clear_all(&self) {
-        let _g = self.edit.lock().unwrap_or_else(PoisonError::into_inner);
-        self.clear_all_locked();
-        self.version.fetch_add(1, Ordering::AcqRel);
-    }
-
-    fn clear_all_locked(&self) {
-        for b in &self.bindings {
-            b.store(0, Ordering::Release);
-        }
-        for t in &self.table {
-            t.store(0, Ordering::Release);
-        }
-    }
-
-    /// `(channel, cc)` bound to `param_idx`.
-    pub fn binding_for(&self, param_idx: usize) -> Option<(u8, u8)> {
-        let b = self.bindings.get(param_idx)?.load(Ordering::Acquire);
-        (b != 0).then(|| unkey(usize::from(b) - 1))
-    }
-
-    /// `(channel, cc)` bound to the learnable with `id`.
-    pub fn binding_for_id(&self, id: &str) -> Option<(u8, u8)> {
-        self.binding_for(learnable_index(id)?)
-    }
-
-    /// The parameter bound to `(channel, cc)`.
-    pub fn param_for(&self, channel: u8, cc: u8) -> Option<usize> {
-        if cc > 127 {
-            return None;
-        }
-        match self.table[key(channel, cc)].load(Ordering::Acquire) {
-            0 => None,
-            p => Some(usize::from(p) - 1),
-        }
-    }
-
-    /// Changes with every edit of the bindings (for editor refresh).
-    pub fn version(&self) -> u32 {
-        self.version.load(Ordering::Acquire)
-    }
-
-    /// The bindings as saved (in [`LEARNABLE`] order).
-    pub fn saved(&self) -> SavedMidiMap {
-        let bindings = (0..LEARNABLE_COUNT)
-            .filter_map(|i| {
-                self.binding_for(i).map(|(channel, cc)| SavedMidiBinding {
-                    id: LEARNABLE[i].id.to_string(),
-                    channel,
-                    cc,
-                })
-            })
-            .collect();
-        SavedMidiMap { bindings }
-    }
-
-    /// Replaces every binding with `saved`'s. Unknown ids, reserved CCs and out-of-range
-    /// channels are skipped; a later entry wins a controller or parameter given twice.
-    pub fn load(&self, saved: &SavedMidiMap) {
-        {
-            let _g = self.edit.lock().unwrap_or_else(PoisonError::into_inner);
-            self.clear_all_locked();
-        }
-        for b in &saved.bindings {
-            if let Some(i) = learnable_index(&b.id) {
-                self.assign(i, b.channel, b.cc);
-            }
-        }
-        self.version.fetch_add(1, Ordering::AcqRel);
-    }
-}
-
-/// One saved binding (human-readable in the host's project state).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SavedMidiBinding {
-    /// The parameter's id (see [`LEARNABLE`]).
-    pub id: String,
-    /// MIDI channel 0–15.
-    pub channel: u8,
-    /// Controller number 0–127.
-    pub cc: u8,
-}
-
-/// Every binding as saved with the host project.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SavedMidiMap {
-    #[serde(default)]
-    pub bindings: Vec<SavedMidiBinding>,
-}
-
-/// `#[persist = "midi_map"]` field for [`Ms20Params`] (like `PersistedLfoPatch`).
-#[derive(Debug, Default)]
-pub struct PersistedMidiMap {
-    pub map: Arc<MidiLearnMap>,
-}
-
-impl<'a> PersistentField<'a, SavedMidiMap> for PersistedMidiMap {
-    fn set(&self, new_value: SavedMidiMap) {
-        self.map.load(&new_value);
+        self.0.set(persisted);
     }
 
     fn map<F, R>(&self, f: F) -> R
     where
-        F: Fn(&SavedMidiMap) -> R,
+        F: Fn(&Persisted) -> R,
     {
-        let saved = self.map.saved();
-        f(&saved)
+        self.0.map(f)
     }
 }
 
-// ----- Applying learned values to host parameters -----
+#[derive(Deserialize)]
+struct LegacyBinding {
+    id: String,
+    channel: u8,
+    cc: u8,
+}
 
-macro_rules! for_learnable_fields {
-    ($params:expr, $id:expr, |$p:ident| $body:expr, $default:expr) => {{
-        let ps = $params;
-        match $id {
-            "pw" => {
-                let $p = &ps.pw;
-                $body
+fn compatible_state(mut json: Value) -> Persisted {
+    if let (None, Some(entries)) = (json.get("version"), json.get("bindings")) {
+        let bindings: Vec<LegacyBinding> = Vec::deserialize(entries).unwrap_or_default();
+        let mut saved = Saved::default();
+        for LegacyBinding { id, channel, cc } in bindings {
+            let controller = Cc { channel, cc };
+            let Some(param) = learnable_index(&id) else {
+                continue;
+            };
+            if cc != SUSTAIN_CC && controller.learnable() {
+                // A later valid entry replaces both its parameter's and its CC's old bindings.
+                saved.0.retain(|&(p, c)| p != param && c != controller);
+                saved.0.push((param, controller));
             }
-            "porta" => {
-                let $p = &ps.porta;
-                $body
-            }
-            "pitch" => {
-                let $p = &ps.pitch;
-                $body
-            }
-            "tune" => {
-                let $p = &ps.tune;
-                $body
-            }
-            "lvl1" => {
-                let $p = &ps.lvl1;
-                $body
-            }
-            "lvl2" => {
-                let $p = &ps.lvl2;
-                $body
-            }
-            "fm_mg" => {
-                let $p = &ps.fm_mg;
-                $body
-            }
-            "fm_eg1" => {
-                let $p = &ps.fm_eg1;
-                $body
-            }
-            "hp_cut" => {
-                let $p = &ps.hp_cut;
-                $body
-            }
-            "hp_peak" => {
-                let $p = &ps.hp_peak;
-                $body
-            }
-            "hp_mg" => {
-                let $p = &ps.hp_mg;
-                $body
-            }
-            "hp_eg2" => {
-                let $p = &ps.hp_eg2;
-                $body
-            }
-            "lp_cut" => {
-                let $p = &ps.lp_cut;
-                $body
-            }
-            "lp_peak" => {
-                let $p = &ps.lp_peak;
-                $body
-            }
-            "lp_mg" => {
-                let $p = &ps.lp_mg;
-                $body
-            }
-            "lp_eg2" => {
-                let $p = &ps.lp_eg2;
-                $body
-            }
-            "mg_wave" => {
-                let $p = &ps.mg_wave;
-                $body
-            }
-            "mg_freq" => {
-                let $p = &ps.mg_freq;
-                $body
-            }
-            "eg1_delay" => {
-                let $p = &ps.eg1_delay;
-                $body
-            }
-            "eg1_attack" => {
-                let $p = &ps.eg1_attack;
-                $body
-            }
-            "eg1_release" => {
-                let $p = &ps.eg1_release;
-                $body
-            }
-            "eg2_hold" => {
-                let $p = &ps.eg2_hold;
-                $body
-            }
-            "eg2_attack" => {
-                let $p = &ps.eg2_attack;
-                $body
-            }
-            "eg2_decay" => {
-                let $p = &ps.eg2_decay;
-                $body
-            }
-            "eg2_sustain" => {
-                let $p = &ps.eg2_sustain;
-                $body
-            }
-            "eg2_release" => {
-                let $p = &ps.eg2_release;
-                $body
-            }
-            "volume" => {
-                let $p = &ps.volume;
-                $body
-            }
-            "esp_level" => {
-                let $p = &ps.esp_level;
-                $body
-            }
-            "esp_low" => {
-                let $p = &ps.esp_low;
-                $body
-            }
-            "esp_high" => {
-                let $p = &ps.esp_high;
-                $body
-            }
-            "esp_cv" => {
-                let $p = &ps.esp_cv;
-                $body
-            }
-            "esp_thr" => {
-                let $p = &ps.esp_thr;
-                $body
-            }
-            "wave1" => {
-                let $p = &ps.wave1;
-                $body
-            }
-            "scale1" => {
-                let $p = &ps.scale1;
-                $body
-            }
-            "wave2" => {
-                let $p = &ps.wave2;
-                $body
-            }
-            "scale2" => {
-                let $p = &ps.scale2;
-                $body
-            }
-            "sync" => {
-                let $p = &ps.sync;
-                $body
-            }
-            "fm" => {
-                let $p = &ps.fm;
-                $body
-            }
-            "ftype" => {
-                let $p = &ps.ftype;
-                $body
-            }
-            "poly" => {
-                let $p = &ps.poly;
-                $body
-            }
-            "unison" => {
-                let $p = &ps.unison;
-                $body
-            }
-            "voices" => {
-                let $p = &ps.voices;
-                $body
-            }
-            "entropy" => {
-                let $p = &ps.entropy;
-                $body
-            }
-            "note_priority" => {
-                let $p = &ps.note_priority;
-                $body
-            }
-            "retrigger" => {
-                let $p = &ps.retrigger;
-                $body
-            }
-            "doubled" => {
-                let $p = &ps.doubled;
-                $body
-            }
-            "placement" => {
-                let $p = &ps.placement;
-                $body
-            }
-            "spread" => {
-                let $p = &ps.spread;
-                $body
-            }
-            "inner" => {
-                let $p = &ps.inner;
-                $body
-            }
-            "double" => {
-                let $p = &ps.double;
-                $body
-            }
-            "drive" => {
-                let $p = &ps.drive;
-                $body
-            }
-            "auto_gain" => {
-                let $p = &ps.auto_gain;
-                $body
-            }
-            "level" => {
-                let $p = &ps.level;
-                $body
-            }
-            _ => $default,
         }
-    }};
+        saved.0.sort_unstable_by_key(|&(param, _)| param);
+        return Persisted::Written(&LEARNABLE, saved);
+    }
+
+    if let Some(entries) = json.get_mut("assignments").and_then(Value::as_array_mut) {
+        // Reserve sustain before the kit resolves duplicate params and controllers.
+        entries
+            .retain(|entry| entry.get("cc").and_then(Value::as_u64) != Some(u64::from(SUSTAIN_CC)));
+    }
+    Persisted::Read(json)
 }
 
-/// The host pointer of the parameter with `id`, if it is learnable.
-pub fn param_ptr_by_id(params: &Ms20Params, id: &str) -> Option<ParamPtr> {
-    for_learnable_fields!(params, id, |p| Some(p.as_ptr()), None)
-}
-
-/// The host pointer of learnable `param_idx`.
-pub fn param_ptr(params: &Ms20Params, param_idx: usize) -> Option<ParamPtr> {
-    param_ptr_by_id(params, LEARNABLE.get(param_idx)?.id)
-}
-
-/// The unmodulated normalized value of learnable `param_idx`.
-pub fn current_normalized(params: &Ms20Params, param_idx: usize) -> Option<f32> {
-    let id = LEARNABLE.get(param_idx)?.id;
-    for_learnable_fields!(params, id, |p| Some(p.unmodulated_normalized_value()), None)
-}
-
-/// Audio thread: sets learnable `param_idx` to `normalized` at sample `timing` of the current
-/// block through the host (`ProcessContext::set_parameter_normalized`: realtime-safe, value
-/// set at once, host told, no gesture). Skips (returns `false`) when the parameter is already
-/// there, so a detent swept across one step does not flood the host. Returns whether a change
-/// was sent.
-pub fn apply_learned<P: Plugin>(
-    params: &Ms20Params,
-    context: &mut impl ProcessContext<P>,
-    param_idx: usize,
-    normalized: f32,
-    timing: u32,
-) -> bool {
-    let Some(ptr) = param_ptr(params, param_idx) else {
-        return false;
-    };
-    let n = normalized.clamp(0.0, 1.0);
-    if let Some(cur) = current_normalized(params, param_idx) {
-        if (cur - n).abs() < 1e-6 {
-            return false;
+/// Migrate v0.1.0's zero-based channels and let the kit validate the resulting state.
+pub fn filter_state(fields: &mut BTreeMap<String, String>) {
+    if let Some(text) = fields.get_mut(STATE_KEY) {
+        if let Ok(json) = serde_json::from_str(text) {
+            *text = serde_json::to_string(&compatible_state(json)).unwrap_or_default();
         }
     }
-    context.set_parameter_normalized(ptr, n, timing);
-    true
+    plugin_kit_learn::filter_state(fields, &LEARNABLE);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::HashSet;
-
-    #[test]
-    fn learnable_ids_unique_and_count() {
-        let mut seen = HashSet::new();
-        for p in LEARNABLE {
-            assert!(seen.insert(p.id), "duplicate id {}", p.id);
-        }
-        assert_eq!(LEARNABLE.len(), LEARNABLE_COUNT);
-        // 27 panel knobs + 5 ESP knobs
-        let knobs = LEARNABLE
-            .iter()
-            .take(32)
-            .filter(|p| p.kind == ParamKind::Continuous)
-            .count();
-        assert_eq!(knobs, 32);
-        assert!(LEARNABLE_COUNT < u16::MAX as usize);
-    }
+    use nih_plug::prelude::{Param, Params};
+    use plugin_kit_learn::Kind;
+    use serde_json::json;
 
     #[test]
     fn every_learnable_resolves_to_a_real_param() {
         let params = Ms20Params::default();
-        let map = params.param_map();
-        let host_ids: HashSet<&str> = map.iter().map(|(id, _, _)| id.as_str()).collect();
-        for (i, p) in LEARNABLE.iter().enumerate() {
-            assert!(host_ids.contains(p.id), "{} is not a host param id", p.id);
-            let ptr = param_ptr(&params, i).unwrap_or_else(|| panic!("no ptr for {}", p.id));
-            let host_ptr = map.iter().find(|(id, _, _)| id == p.id).unwrap().1;
-            assert!(ptr == host_ptr, "{} ptr mismatch", p.id);
-            assert!(current_normalized(&params, i).is_some());
-            // Kind agrees with the parameter's step count.
-            // SAFETY: the pointer comes from `params`, alive for this test.
-            let steps = unsafe { ptr.step_count() };
-            match p.kind {
-                ParamKind::Continuous => assert_eq!(steps, None, "{}", p.id),
-                ParamKind::Switch => assert_eq!(steps, Some(1), "{}", p.id),
-                ParamKind::Stepped(min, max) => {
-                    assert_eq!(steps, Some((max - min) as usize), "{}", p.id)
-                }
+        let host = params.param_map();
+        assert_eq!(LEARNABLE.len(), 53);
+        assert!(LEARNABLE[..32].iter().all(|p| p.kind == Kind::Continuous));
+        for (i, learnable) in LEARNABLE.iter().enumerate() {
+            let (_, host_ptr, _) = host.iter().find(|(id, _, _)| id == learnable.id).unwrap();
+            let target = params.target(i).unwrap();
+            assert_eq!(target.ptr(), *host_ptr, "{}", learnable.id);
+            match learnable.id {
+                "wave1" | "scale1" | "wave2" | "scale2" => assert_eq!(target.positions(), Some(4)),
+                "voices" => assert_eq!(target.positions(), Some(9)),
+                "note_priority" => assert_eq!(target.positions(), Some(3)),
+                _ => {}
             }
         }
-        assert!(param_ptr_by_id(&params, "nope").is_none());
-    }
+        assert!(params.target(LEARNABLE.len()).is_none());
+        assert!(learnable_index("nope").is_none());
 
-    #[test]
-    fn reserved_ccs() {
-        for cc in [
-            0u8, 1, 6, 32, 38, 64, 96, 97, 98, 99, 100, 101, 120, 121, 123, 127, 128,
-        ] {
-            assert!(is_reserved_cc(cc), "cc {cc}");
-        }
-        for cc in [2u8, 7, 10, 11, 16, 31, 33, 63, 65, 74, 95, 102, 119] {
-            assert!(!is_reserved_cc(cc), "cc {cc}");
-        }
-        let m = MidiLearnMap::new();
-        assert_eq!(m.assign(0, 0, 1), None);
-        assert_eq!(m.binding_for(0), None);
-        m.arm(0);
-        assert_eq!(m.incoming_cc(0, 64, 1.0), None);
-        assert_eq!(
-            m.armed_param(),
-            Some(0),
-            "reserved CC must not consume the arming"
-        );
-        assert_eq!(m.poll_learned(), None);
-    }
-
-    #[test]
-    fn arm_capture_poll_flow() {
-        let m = MidiLearnMap::new();
-        let cut = learnable_index("lp_cut").unwrap();
-        assert!(m.arm_by_id("lp_cut"));
-        assert!(!m.arm_by_id("nope"));
-        assert_eq!(m.armed_param(), Some(cut));
-        // Learning: captured, no jump.
-        assert_eq!(m.incoming_cc(3, 74, 0.7), None);
-        assert_eq!(m.armed_param(), None);
-        assert_eq!(m.binding_for(cut), None, "not committed until polled");
-        assert_eq!(m.poll_learned(), Some((cut, 3, 74)));
-        assert_eq!(m.poll_learned(), None);
-        assert_eq!(m.binding_for(cut), Some((3, 74)));
-        assert_eq!(m.binding_for_id("lp_cut"), Some((3, 74)));
-        // Playing.
-        let (i, v) = m.incoming_cc(3, 74, 0.25).unwrap();
-        assert_eq!(i, cut);
-        assert!((v - 0.25).abs() < 1e-6);
-        // Other channel / cc unbound.
-        assert_eq!(m.incoming_cc(4, 74, 0.25), None);
-        assert_eq!(m.incoming_cc(3, 75, 0.25), None);
-        // Cancel drops a capture.
-        m.arm(0);
-        let _ = m.incoming_cc(0, 20, 1.0);
-        m.cancel_arm();
-        assert_eq!(m.poll_learned(), None);
-        assert_eq!(m.binding_for(0), None);
-    }
-
-    #[test]
-    fn one_to_one_reassignment() {
-        let m = MidiLearnMap::new();
-        let a = learnable_index("hp_cut").unwrap();
-        let b = learnable_index("lp_cut").unwrap();
-        assert_eq!(m.assign(a, 0, 20), None);
-        // Same controller to b: moves from a.
-        assert_eq!(m.assign(b, 0, 20), Some(a));
-        assert_eq!(m.binding_for(a), None);
-        assert_eq!(m.binding_for(b), Some((0, 20)));
-        // New controller for b: old one freed.
-        assert_eq!(m.assign(b, 1, 21), None);
-        assert_eq!(m.param_for(0, 20), None);
-        assert_eq!(m.param_for(1, 21), Some(b));
-        // Re-assigning the same pair is a no-op displacement.
-        assert_eq!(m.assign(b, 1, 21), None);
-        m.clear_param(b);
-        assert_eq!(m.binding_for(b), None);
-        assert_eq!(m.param_for(1, 21), None);
-        m.assign(a, 0, 2);
-        m.assign(b, 0, 3);
-        m.clear_all();
-        assert!(m.saved().bindings.is_empty());
+        // IF-20 lists Placement as a two-position selector. The kit's checker calls
+        // every two-position target a switch. Both use the same CC threshold.
+        let mut checked = LEARNABLE;
+        let placement = learnable_index("placement").unwrap();
+        assert_eq!(checked[placement].kind, Kind::Stepped);
+        assert_eq!(params.target(placement).unwrap().positions(), Some(2));
+        checked[placement].kind = Kind::Switch;
+        plugin_kit_learn::check(&checked, &params).unwrap();
     }
 
     #[test]
     fn quantization() {
-        // Continuous
-        assert_eq!(map_cc_value(ParamKind::Continuous, 0.0), 0.0);
-        assert_eq!(map_cc_value(ParamKind::Continuous, 1.0), 1.0);
-        assert_eq!(map_cc_value(ParamKind::Continuous, 2.0), 1.0);
-        assert_eq!(map_cc_value(ParamKind::Continuous, f32::NAN), 0.0);
-        // Switch: 0..=63 off, 64..=127 on
-        assert_eq!(map_cc_value(ParamKind::Switch, 63.0 / 127.0), 0.0);
-        assert_eq!(map_cc_value(ParamKind::Switch, 64.0 / 127.0), 1.0);
-        // Stepped 0..=3: four equal shares of 0..=127
-        let k = ParamKind::Stepped(0, 3);
-        let at = |v: u32| map_cc_value(k, v as f32 / 127.0);
-        assert_eq!(at(0), 0.0);
-        assert_eq!(at(31), 0.0);
-        assert!((at(32) - 1.0 / 3.0).abs() < 1e-6);
-        assert!((at(63) - 1.0 / 3.0).abs() < 1e-6);
-        assert!((at(64) - 2.0 / 3.0).abs() < 1e-6);
-        assert!((at(95) - 2.0 / 3.0).abs() < 1e-6);
-        assert_eq!(at(96), 1.0);
-        assert_eq!(at(127), 1.0);
-        // Stepped 2..=10 (VOICES): 9 positions, every one reachable, monotonic
-        let v = ParamKind::Stepped(2, 10);
-        let mut seen = HashSet::new();
-        let mut last = -1.0f32;
-        for c in 0..=127u32 {
-            let n = map_cc_value(v, c as f32 / 127.0);
-            assert!(n >= last);
-            last = n;
-            seen.insert((n * 8.0).round() as i32);
-        }
-        assert_eq!(seen.len(), 9);
-        // Maps onto the real IntParam's plain values.
         let params = Ms20Params::default();
-        let plain = params.voices.preview_plain(map_cc_value(v, 1.0));
-        assert_eq!(plain, 10);
-        let plain = params.voices.preview_plain(map_cc_value(v, 0.0));
-        assert_eq!(plain, 2);
-        // Through the map.
-        let m = MidiLearnMap::new();
-        let w = learnable_index("wave1").unwrap();
-        m.assign(w, 0, 30);
-        assert_eq!(m.incoming_cc(0, 30, 100.0 / 127.0), Some((w, 1.0)));
-        let s = learnable_index("sync").unwrap();
-        m.assign(s, 0, 31);
-        assert_eq!(m.incoming_cc(0, 31, 10.0 / 127.0), Some((s, 0.0)));
+        let normalized = |id, cc| {
+            params
+                .target(learnable_index(id).unwrap())
+                .unwrap()
+                .normalized_for(cc)
+        };
+        assert_eq!(normalized("pw", 0), 0.0);
+        assert_eq!(normalized("pw", 64), 64.0 / 127.0);
+        assert_eq!(normalized("pw", 127), 1.0);
+        for id in ["sync", "placement"] {
+            assert_eq!(normalized(id, 63), 0.0);
+            assert_eq!(normalized(id, 64), 1.0);
+        }
+        for (value, expected) in [
+            (0, 0),
+            (31, 0),
+            (32, 1),
+            (63, 1),
+            (64, 2),
+            (95, 2),
+            (96, 3),
+            (127, 3),
+        ] {
+            assert_eq!(
+                params.wave1.preview_plain(normalized("wave1", value)),
+                expected
+            );
+        }
+        let voices: Vec<_> = (0..=127)
+            .map(|cc| params.voices.preview_plain(normalized("voices", cc)))
+            .collect();
+        assert!(voices.windows(2).all(|v| v[0] <= v[1]));
+        for count in 2..=10 {
+            assert!(voices.contains(&count));
+        }
+    }
+
+    const LEGACY: &str = r#"{"bindings":[
+        {"id":"pw","channel":0,"cc":20},
+        {"id":"porta","channel":0,"cc":21},
+        {"id":"tune","channel":0,"cc":21},
+        {"id":"tune","channel":15,"cc":21},
+        {"id":"pw","channel":16,"cc":26},
+        {"id":"pw","channel":1,"cc":64},
+        {"id":"tune","channel":0,"cc":1},
+        {"id":"unknown","channel":0,"cc":20},
+        {"id":"volume","channel":0,"cc":128}
+    ]}"#;
+
+    fn fields_with(text: &str) -> BTreeMap<String, String> {
+        BTreeMap::from([(STATE_KEY.to_owned(), text.to_owned())])
+    }
+
+    #[test]
+    fn legacy_state_preserves_bindings_and_last_valid_assignment() {
+        let mut fields = fields_with(LEGACY);
+        filter_state(&mut fields);
+        let expected = json!({
+            "version": 1,
+            "assignments": [
+                {"param": "pw", "channel": 1, "cc": 20},
+                {"param": "tune", "channel": 16, "cc": 21}
+            ]
+        });
+        assert_eq!(
+            serde_json::from_str::<Value>(&fields[STATE_KEY]).unwrap(),
+            expected
+        );
+
+        let params = Ms20Params::default();
+        let old = learnable_index("volume").unwrap();
+        params
+            .midi_map
+            .assign(old, Cc { channel: 0, cc: 9 })
+            .unwrap();
+        params.deserialize_fields(&fields_with(LEGACY));
+        assert_eq!(params.serialize_fields()[STATE_KEY], fields[STATE_KEY]);
+        assert_eq!(params.midi_map.assignment(old), None);
+        let pw = learnable_index("pw").unwrap();
+        let tune = learnable_index("tune").unwrap();
+        assert_eq!(
+            params.midi_map.assignment(pw),
+            Some(Cc { channel: 0, cc: 20 })
+        );
+        assert_eq!(
+            params.midi_map.assignment(tune),
+            Some(Cc {
+                channel: 15,
+                cc: 21
+            })
+        );
     }
 
     #[test]
     fn saved_map_json_round_trip() {
-        let m = MidiLearnMap::new();
-        m.assign(learnable_index("lp_cut").unwrap(), 0, 74);
-        m.assign(learnable_index("lp_peak").unwrap(), 0, 71);
-        m.assign(learnable_index("voices").unwrap(), 15, 20);
-        let saved = m.saved();
-        assert_eq!(saved.bindings.len(), 3);
-        let json = serde_json::to_string(&saved).unwrap();
-        assert!(json.contains("\"lp_cut\""), "human-readable ids: {json}");
-        let back: SavedMidiMap = serde_json::from_str(&json).unwrap();
-        assert_eq!(back, saved);
+        let params = Ms20Params::default();
+        for (id, channel, cc) in [("lp_cut", 0, 74), ("lp_peak", 0, 71), ("voices", 15, 20)] {
+            params
+                .midi_map
+                .assign(learnable_index(id).unwrap(), Cc { channel, cc })
+                .unwrap();
+        }
+        let source = params.serialize_fields();
+        let mut fields = fields_with(&source[STATE_KEY]);
+        filter_state(&mut fields);
+        assert_eq!(fields[STATE_KEY], source[STATE_KEY]);
 
-        let m2 = MidiLearnMap::new();
-        m2.assign(0, 0, 2); // replaced by load
-        m2.load(&back);
-        assert_eq!(m2.saved(), saved);
-        assert_eq!(m2.binding_for(0), None);
+        let restored = Ms20Params::default();
+        restored.deserialize_fields(&fields);
+        assert_eq!(
+            restored.midi_map.assignments(),
+            params.midi_map.assignments()
+        );
+        assert_eq!(restored.serialize_fields()[STATE_KEY], source[STATE_KEY]);
+    }
 
-        // Garbage tolerated.
-        let junk: SavedMidiMap = serde_json::from_str(
-            r#"{"bindings":[{"id":"bogus","channel":0,"cc":5},{"id":"pw","channel":0,"cc":1},
-                {"id":"pw","channel":0,"cc":9},{"id":"tune","channel":0,"cc":9}]}"#,
-        )
-        .unwrap();
-        m2.load(&junk);
-        assert_eq!(m2.binding_for_id("pw"), None, "cc 9 moved to tune");
-        assert_eq!(m2.binding_for_id("tune"), Some((0, 9)));
-        let empty: SavedMidiMap = serde_json::from_str("{}").unwrap();
-        assert_eq!(empty, SavedMidiMap::default());
+    #[test]
+    fn sustain_is_reserved_in_kit_format_too() {
+        let mut fields = fields_with(
+            r#"{"version":1,"assignments":[
+            {"param":"pw","channel":1,"cc":64},
+            {"param":"pw","channel":1,"cc":20}
+        ]}"#,
+        );
+        let params = Ms20Params::default();
+        params.deserialize_fields(&fields);
+        filter_state(&mut fields);
+        assert_eq!(params.serialize_fields()[STATE_KEY], fields[STATE_KEY]);
+        assert_eq!(
+            params.midi_map.assignment(learnable_index("pw").unwrap()),
+            Some(Cc { channel: 0, cc: 20 })
+        );
+    }
 
-        // PersistentField plumbing.
-        let p = PersistedMidiMap::default();
-        p.set(saved.clone());
-        assert_eq!(p.map(|s| s.clone()), saved);
+    fn assert_clears_bindings(mut fields: BTreeMap<String, String>) {
+        filter_state(&mut fields);
+        let params = Ms20Params::default();
+        params
+            .midi_map
+            .assign(0, Cc { channel: 0, cc: 20 })
+            .unwrap();
+        params.deserialize_fields(&fields);
+        assert!(params.midi_map.saved().0.is_empty());
+        assert_eq!(fields[STATE_KEY], r#"{"version":1,"assignments":[]}"#);
+    }
+
+    #[test]
+    fn garbage_state_clears_bindings() {
+        for text in [
+            "!not json",
+            "null",
+            "{}",
+            r#"{"bindings":[null]}"#,
+            r#"{"version":9}"#,
+        ] {
+            assert_clears_bindings(fields_with(text));
+        }
+    }
+
+    #[test]
+    fn missing_state_clears_bindings() {
+        assert_clears_bindings(BTreeMap::new());
     }
 }

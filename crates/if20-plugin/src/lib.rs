@@ -23,7 +23,6 @@ use editor::Ms20Editor;
 use engine::{ControlFrame, PolyEngine, TaperTable, MAX_TOTAL_VOICES};
 use expression::ExpressionState;
 use lfo::LfoScope;
-use midi_learn::apply_learned;
 use ms20::calibration::Calibration;
 use ms20::hi::eg2_events::PreparedHold;
 use ms20::hi::patchbay::PatchMatrix;
@@ -485,11 +484,7 @@ impl Plugin for If20Test {
                     value,
                     timing,
                 } => {
-                    if let Some((idx, norm)) =
-                        self.params.midi_map.map.incoming_cc(channel, cc, value)
-                    {
-                        apply_learned(&self.params, context, idx, norm, timing);
-                    }
+                    midi_learn::control_change(&self.params, context, channel, cc, value, timing);
 
                     let arp_event = match cc {
                         1 => {
