@@ -170,7 +170,7 @@ DEALINGS IN THE SOFTWARE.
 ==============================================================================
 adler2 2.0.1  https://github.com/oyvindln/adler2
 anyhow 1.0.105  https://github.com/dtolnay/anyhow
-baseview 0.1.0  https://github.com/idlefoundry/plugin-kit at 729103aa5647
+baseview 0.1.0  https://github.com/idlefoundry/plugin-kit at f3973bea670d
 clap-sys 0.5.0  https://github.com/micahrj/clap-sys.git at 25d7f53fdb63
 fastrand 2.5.0  https://github.com/smol-rs/fastrand
 itoa 1.0.18  https://github.com/dtolnay/itoa
@@ -1563,7 +1563,7 @@ OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 
 ==============================================================================
-nih_plug 0.0.0  https://github.com/idlefoundry/plugin-kit at 729103aa5647
+nih_plug 0.0.0  https://github.com/idlefoundry/plugin-kit at f3973bea670d
 ------------------------------------------------------------------------------
 ISC License
 
@@ -1995,7 +1995,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
-softbuffer 0.4.8  https://github.com/idlefoundry/plugin-kit at 729103aa5647
+softbuffer 0.4.8  https://github.com/idlefoundry/plugin-kit at f3973bea670d
 ------------------------------------------------------------------------------
 Copyright 2022 Kirill Chibisov
 

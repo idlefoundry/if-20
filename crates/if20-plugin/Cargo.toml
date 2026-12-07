@@ -12,14 +12,16 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 ms20 = { path = "../ms20" }
 ms20-circuit = { path = "../ms20-circuit" }
-plugin-kit-stereo = { git = "https://github.com/idlefoundry/plugin-kit", rev = "729103aa5647ed2799587fe06f8535070635256d" }
+plugin-kit-stereo.workspace = true
+plugin-kit-pool.workspace = true
+plugin-kit-learn.workspace = true
 arp-contour = { git = "https://github.com/idlefoundry/arp-contour", rev = "84025323fd0591f37f4ca2167cb545d1c64e5433" }
-nih_plug = { git = "https://github.com/idlefoundry/plugin-kit", rev = "729103aa5647ed2799587fe06f8535070635256d", features = ["vst3"] }
-baseview = { git = "https://github.com/idlefoundry/plugin-kit", rev = "729103aa5647ed2799587fe06f8535070635256d" }
+nih_plug = { workspace = true, features = ["vst3"] }
+baseview.workspace = true
 keyboard-types = { version = "0.6.2", default-features = false }
 raw-window-handle = "0.5"
 raw-window-handle-06 = { package = "raw-window-handle", version = "0.6" }
-softbuffer = { git = "https://github.com/idlefoundry/plugin-kit", rev = "729103aa5647ed2799587fe06f8535070635256d", default-features = false }
+softbuffer.workspace = true
 tiny-skia = "0.11.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -28,4 +30,4 @@ clap-sys = { git = "https://github.com/micahrj/clap-sys.git", rev = "25d7f53fdb6
 libc = "0.2"
 
 [target.'cfg(target_os = "linux")'.dependencies]
-softbuffer = { git = "https://github.com/idlefoundry/plugin-kit", rev = "729103aa5647ed2799587fe06f8535070635256d", default-features = false, features = ["x11", "x11-dlopen"] }
+softbuffer = { workspace = true, features = ["x11", "x11-dlopen"] }
