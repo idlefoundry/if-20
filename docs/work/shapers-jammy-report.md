@@ -128,3 +128,76 @@ patched test's final mean. All 200 pulses remain present per window.
 
 `cargo test --offline -p ms20-lab --release --test esp -- --nocapture` passed all
 eight tests on both hosts. The `patches` target also passed all 13 on both hosts.
+
+## Whole-voice reset failures
+
+The `voice_hi` target exposed two more Jammy aborts in 2026-11-23 whole-voice decks.
+Both decks use `tran 2u 220m 0 2u` and both completed byte-identical decks on Arch.
+
+| Test | Jammy abort |
+|---|---|
+| `voice_hi_modulation_active_matches_ngspice` | VCO 1 Q5 at 0.173964 s, with a final retry at 2.5 × 10⁻¹⁸ s. |
+| `voice_hi_resonant_eg2_filter_sweep_matches_ngspice` | VCO 2 Q8 at 0.189648 s, with a final retry at 2.5 × 10⁻¹⁸ s. |
+
+The partial traces show the ramps rising through reset at the abort, near 10.21 V on
+VCO 1 and 10.51 V on VCO 2. Halving the step alone moved the SPARSE aborts to earlier
+resets. KLU brought the modulation deck to the end from an invalid −6.46 V filter
+supply, which the existing operating-point check rejects. The SPARSE modulation
+reference with a 0.5 µs cap starts at −12.949 V and reaches 0.22 s. Its RMS error
+against the model is +0.91 dB on Arch and +0.30 dB on Jammy. The mean pitch error
+is +0.5 cent on both. On Jammy, halving the new cap changes reference RMS by 0.271 dB
+and mean pitch by 0.591 cent, inside the 2 dB and 40 cent comparison thresholds.
+
+In the resonant sweep, changing the cap globally also changed when the two nearly
+unison oscillators began to run. At the start of the early attack window, the
+original Arch reference had their ramp crossings separated by about 0.725 ms.
+The finer Arch deck put them 0.079 ms apart and increased the mixed RMS from
+0.410 V to 0.452 V. The EG2 contour hardly moved. That changed interference is enough
+to break the existing 2.5 dB RMS comparison. The sweep therefore keeps the 2 µs
+deck where it converges and retries at 0.5 µs only after a timestep collapse
+reported at VCO 2 Q8. The retry uses the same circuit, controls, duration and
+validation. Halving the Jammy retry cap moved the reference RMS by 0.569, 0.681
+and 0.514 dB in the three scored windows. The finer deck also illustrates the
+phase sensitivity. Its early-attack RMS is too high for the same model comparison,
+so the retry uses the tested 0.5 µs cap.
+
+The full `voice_hi` target passed on both hosts. In the resonant sweep, the Arch
+run kept the original cap and reported signed model-to-reference RMS errors of
+−1.85, +0.30 and +1.12 dB. Jammy took the retry and reported −2.17, +0.08 and
++0.74 dB. The modulation deck used the smaller cap on both hosts.
+
+## Sweep and verification
+
+Both hosts used Rust 1.97.1, `REQUIRE_NGSPICE=1` and `IF20_NO_TIMING_LIMITS=1`
+for the SPICE tests. The combined Jammy command was
+`cargo test --offline -p ms20 -p ms20-lab -p ms20-circuit --release --no-fail-fast -- --nocapture`.
+Its `ms20` portion finished at 248 passes and the two whole-voice failures, using the
+shaper and pitch fixes by the time it reached those binaries. The original shaper
+failures were reproduced by replaying the two unmodified decks. The original
+`vco_pitch` test target on Jammy had three passes and one failure. The separate
+`cargo test --offline -p ms20-lab -p ms20-circuit --release --no-fail-fast -- --nocapture`
+sweep ran in parallel and finished at 213 passes, three failures and one existing
+ignored calibration test. I ended the duplicated lab portion of the combined command
+after the full `ms20` portion finished.
+
+The list of Jammy-specific code failures is the two shaper tests, the original VCO 1
+pitch test, the two whole-voice tests, the ESP converter test and the manual gate
+hash test described above. The missing Python explains the additional container-only
+failure. After the fixes, the complete sweeps and the targeted reruns account for
+250 passing tests in `ms20` and 216 passing tests plus one existing ignored test
+in `ms20-lab`. The `ms20-circuit` package declares zero tests.
+
+The commands below used `--offline` and `-- --nocapture`. The counts are from
+the targeted release reruns.
+
+| Command | Jammy passes | Arch passes |
+|---|---:|---:|
+| `cargo test -p ms20 --release --test shapers` | 3 | 3 |
+| `cargo test -p ms20 --release --test vco_pitch` | 4 | 4 |
+| `cargo test -p ms20 --release --test voice_hi` | 4 | 4 |
+| `cargo test -p ms20-lab --release --test esp` | 8 | 8 |
+| `cargo test -p ms20-lab --release --test patches` | 13 | 13 |
+| `cargo test -p ms20-lab --release --test recordings` | 15 | 15 |
+
+Arch debug runs passed `shapers` (3), `vco_pitch` (4), `voice_hi` (4), `esp` (8)
+and the exact manual gate hash test (1). Workspace formatting and Clippy passed.
