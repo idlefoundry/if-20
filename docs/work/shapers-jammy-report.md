@@ -81,3 +81,30 @@ This pitch deck also selects KLU. The original-cap Jammy KLU run finished with a
 1,045.026093745 Hz, 0.000005 cent above the Arch SPARSE reference. Halving the cap to
 239.2267 ns gave 1,045.022648243 Hz, a change of 0.005708 cent from the original-cap KLU
 reference. The comparison against the model retains its 0.05 cent ceiling.
+
+The complete pitch test target had three passes and one failure on unpatched Jammy.
+It now passes all four on Jammy and Arch via
+`cargo test --offline -p ms20 --release --test vco_pitch -- --nocapture`. The changed case's
+model error is +0.01322 cent on Arch and +0.01321 cent on Jammy. The four tests also pass
+in debug on Arch.
+
+## Manual-patch deck hashes
+
+The `ms20-lab` sweep found a different Jammy-only failure in
+`retained_manual_gates_match_current_decks_with_only_inactive_esp_metadata_changed`.
+The seeded Gaussian source uses the system C library's transcendental functions. Comparing
+glibc 2.35 on Jammy with the native Arch build's glibc 2.44 showed that `steam`,
+`sample-hold` and `pink-audio` differ at four of their 4,803 PWL knot voltages, by at most
+8.674 × 10⁻¹⁹ V. All knot times and every other deck byte agree. Arch matches the retained
+digests. The other manual patch decks exactly match across the two machines.
+
+Each of the three Jammy decks reached 25 ms under the original settings and passed the
+lab's patch gate, with complete native vectors. The test still compares the noise-free
+deck hash against its previous value and requires an exact, evidenced full-deck digest on
+GNU/Linux. The two allowed digests are the archived deck and the measured Jammy variant.
+
+The container also lacked `python3`, which caused the synthetic recordings driver test to
+fail before running its script. Hosted Linux CI already runs Python for the notices check.
+I made legion's existing standalone Python 3.12.16 available inside the lane container.
+The recordings target then passed all 15 tests with
+`cargo test --offline -p ms20-lab --release --test recordings -- --nocapture`.
