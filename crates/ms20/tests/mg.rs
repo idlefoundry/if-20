@@ -148,15 +148,22 @@ fn check(
     }
     assert_eq!(m.counters.capped, 0);
     let name = format!("f{freq}-w{wave}");
+    // The shortest ramp at FREQ 0 WAVE 0 turns at a Schmitt knee that a 100 us
+    // step can cross before ngspice resolves the turn. Cap this reference at 20 us.
+    let max_step = if freq == 0.0 && wave == 0.0 {
+        20e-6
+    } else {
+        100e-6
+    };
     let plot = ms20_lab::eg1_mg_hi::run_mg(
         ng,
         cal.build,
         &cal.trims,
         &p,
         stop + period,
-        // A ten-thousandth of the period (2 to 100 us): at a two-thousandth ngspice put FREQ 5
+        // A ten-thousandth of the period: at a two-thousandth ngspice put FREQ 5
         // WAVE 5's period 0.08 % long; at 10 us it agrees with finer runs.
-        (period / 10_000.0).clamp(2e-6, 1e-4),
+        (period / 10_000.0).clamp(2e-6, max_step),
         "reltol=1e-6",
         &work(cal, &name),
     )

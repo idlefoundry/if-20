@@ -100,6 +100,7 @@ offsets and residuals scaled by the two slopes' magnitudes. The marks the tests 
 points; between them the interpolation is measured (report).
 
 **The reference** is the lab's MG deck with `reltol=1e-6` and a maximum step of a
-ten-thousandth of the period (2 to 100 us): at the default tolerances its turning levels wander
-by 0.6 mV from cycle to cycle, and at a two-thousandth of the period FREQ 5 WAVE 5 came out
-0.08 % long (with 10 us it agrees with finer runs to 0.0002 %).
+ten-thousandth of the period (2 to 100 us). At FREQ 0 WAVE 0 the cap is 20 us so the solver
+resolves the Schmitt knee on the short falling ramp. At the default tolerances the turning
+levels wander by 0.6 mV from cycle to cycle. At a two-thousandth of the period FREQ 5 WAVE 5
+came out 0.08 % long (with 10 us it agrees with finer runs to 0.0002 %).
