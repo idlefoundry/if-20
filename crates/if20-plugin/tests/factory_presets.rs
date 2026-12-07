@@ -137,7 +137,12 @@ fn the_factory_file_parses_whole_with_42_or_more_presets() {
             assert!(SWITCH_IDS.contains(&id.as_str()), "{}: {id}", p.name);
         }
         for c in &p.cables {
-            assert!(OutJack::from_id(&c.from).is_some(), "{}: {}", p.name, c.from);
+            assert!(
+                OutJack::from_id(&c.from).is_some(),
+                "{}: {}",
+                p.name,
+                c.from
+            );
             assert!(InJack::from_id(&c.to).is_some(), "{}: {}", p.name, c.to);
         }
     }
