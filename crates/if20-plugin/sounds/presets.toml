@@ -1822,18 +1822,18 @@ pw = 5.0
 porta = 0.0
 pitch = 5.0
 tune = 5.0
-lvl1 = 8.0
-lvl2 = 2.0
+lvl1 = 8.5
+lvl2 = 3.0
 fm_mg = 0.0
 fm_eg1 = 0.0
 hp_cut = 0.0
 hp_peak = 2.0
 hp_mg = 0.0
 hp_eg2 = 0.0
-lp_cut = 4.2
-lp_peak = 3.5
+lp_cut = 6.5
+lp_peak = 3.0
 lp_mg = 0.0
-lp_eg2 = 6.0
+lp_eg2 = 4.0
 mg_wave = 5.0
 mg_freq = 4.5
 eg1_delay = 0.0
@@ -1841,10 +1841,10 @@ eg1_attack = 0.0
 eg1_release = 2.0
 eg2_hold = 0.0
 eg2_attack = 0.0
-eg2_decay = 3.2
-eg2_sustain = 0.0
-eg2_release = 4.0
-volume = 7.5
+eg2_decay = 4.2
+eg2_sustain = 2.5
+eg2_release = 3.5
+volume = 8.5
 
 [preset.detents]
 wave1 = 1
@@ -1859,7 +1859,7 @@ ftype = true
 
 [preset.output]
 spread = 0.7
-
+level = 4.0
 
 [[preset]]
 name = "Electric Piano Tine"
@@ -1880,7 +1880,7 @@ hp_cut = 0.0
 hp_peak = 2.0
 hp_mg = 0.0
 hp_eg2 = 0.0
-lp_cut = 5.0
+lp_cut = 6.8
 lp_peak = 1.5
 lp_mg = 0.0
 lp_eg2 = 2.5
@@ -1891,10 +1891,10 @@ eg1_attack = 0.0
 eg1_release = 2.0
 eg2_hold = 0.0
 eg2_attack = 0.0
-eg2_decay = 5.0
-eg2_sustain = 2.0
+eg2_decay = 5.5
+eg2_sustain = 3.0
 eg2_release = 3.0
-volume = 7.5
+volume = 8.5
 
 [preset.detents]
 wave1 = 0
@@ -1909,7 +1909,7 @@ ftype = false
 
 [preset.output]
 spread = 0.5
-
+level = 4.0
 
 [[preset]]
 name = "Analog Kick"
@@ -1998,10 +1998,10 @@ eg1_attack = 0.0
 eg1_release = 2.0
 eg2_hold = 0.0
 eg2_attack = 0.0
-eg2_decay = 2.0
+eg2_decay = 2.6
 eg2_sustain = 0.0
 eg2_release = 1.8
-volume = 8.0
+volume = 8.5
 
 [preset.detents]
 wave1 = 3
@@ -2017,7 +2017,7 @@ ftype = false
 [preset.output]
 poly = false
 spread = 0.0
-
+level = 3.0
 
 [[preset]]
 name = "Metal Hat"
