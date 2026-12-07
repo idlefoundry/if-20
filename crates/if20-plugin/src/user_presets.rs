@@ -767,6 +767,10 @@ pub fn list_user_presets() -> Vec<UserPresetSummary> {
         .unwrap_or_default()
 }
 
+/// The hidden file whose lock serialises saves into a preset folder across processes (never
+/// listed: it starts with a dot and is not a preset file).
+const SAVE_LOCK_FILE: &str = ".if20-presets.lock";
+
 /// Whether two display names are the same preset's (ignoring case, as the menu sorts them and as
 /// macOS's and Windows's file names compare).
 fn same_name(a: &str, b: &str) -> bool {
@@ -846,8 +850,12 @@ fn target_for(dir: &Path, name: &str) -> Result<(PathBuf, bool), String> {
 /// Writes `preset` to its file in `dir` (see [`target_for`]: the file already holding this
 /// preset name, else a newly claimed `<sanitized name>[-<n>].toml`), atomically: a temporary
 /// file of this process's own in `dir`, then a rename. 0.1.0's `.json` file of the same stem is
-/// removed once the new one is in place, only when it holds this same preset name. Saves in one
-/// process are serialised. The written preset carries [`USER_PRESET_VERSION`] and a cleaned
+/// removed once the new one is in place, only when it holds this same preset name. Saves are
+/// serialised: in one process by a mutex, and across processes (two hosts, or a host and the
+/// desktop application) by an exclusive lock on `dir/.if20-presets.lock`, which the system
+/// releases when its holder ends, even by a crash. Where the folder's file system cannot lock,
+/// the save goes ahead without it (still never replacing another preset's file, as
+/// [`target_for`] claims new names atomically). The written preset carries [`USER_PRESET_VERSION`] and a cleaned
 /// display name. Returns the file's path.
 pub fn save_in_dir(dir: &Path, preset: &UserPreset) -> Result<PathBuf, String> {
     static SAVES: Mutex<()> = Mutex::new(());
@@ -860,6 +868,13 @@ pub fn save_in_dir(dir: &Path, preset: &UserPreset) -> Result<PathBuf, String> {
     }
     let text = toml::to_string_pretty(&p).map_err(|e| format!("preset {}: {e}", p.name))?;
     fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let lock = fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(dir.join(SAVE_LOCK_FILE))
+        .ok();
+    let _other_processes = lock.as_ref().filter(|f| f.lock().is_ok());
     let (file, claimed) = target_for(dir, &p.name)?;
     let unclaim = || {
         if claimed {
@@ -1205,12 +1220,13 @@ mod tests {
         assert_eq!(listed[0].path, path);
         let loaded = load_from_path(&path).unwrap();
         assert_eq!(loaded, preset);
-        // No temporaries left behind.
-        let files: Vec<_> = fs::read_dir(&tmp.0)
+        // No temporaries left behind (the folder's save lock stays, hidden and never listed).
+        let mut files: Vec<_> = fs::read_dir(&tmp.0)
             .unwrap()
             .map(|e| e.unwrap().path())
             .collect();
-        assert_eq!(files, vec![path.clone()]);
+        files.sort();
+        assert_eq!(files, vec![tmp.0.join(SAVE_LOCK_FILE), path.clone()]);
 
         // Apply onto a fresh patch; the apply's values read back as the same preset.
         let target = Ms20Params::default();
@@ -1659,6 +1675,77 @@ mod tests {
                 "trial {trial}"
             );
             assert_eq!(list_in_dir(&tmp.0).len(), 2, "trial {trial}");
+        }
+    }
+
+    /// The child half of `the_same_name_saved_by_two_processes_at_once_is_one_file`: saves one
+    /// preset into `IF20_SAVE_CHILD_DIR` when that is set (and does nothing in a normal run).
+    #[test]
+    fn save_child_process() {
+        let Some(dir) = std::env::var_os("IF20_SAVE_CHILD_DIR") else {
+            return;
+        };
+        let start = std::env::var("IF20_SAVE_CHILD_AT")
+            .ok()
+            .and_then(|v| v.parse::<u128>().ok())
+            .unwrap_or(0);
+        // Both children wait for the same moment, so their saves overlap.
+        while std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(u128::MAX)
+            < start
+        {
+            std::hint::spin_loop();
+        }
+        let mut p = capture_user_preset(&Ms20Params::default(), "Distinct:Name");
+        p.knobs.insert("lp_cut".into(), 5.0);
+        save_in_dir(Path::new(&dir), &p).unwrap();
+    }
+
+    #[test]
+    fn the_same_name_saved_by_two_processes_at_once_is_one_file() {
+        let exe = std::env::current_exe().unwrap();
+        for trial in 0..24 {
+            let tmp = TempDir::new(&format!("procs-{trial}"));
+            let at = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_millis()
+                + 400;
+            let children: Vec<_> = (0..2)
+                .map(|_| {
+                    std::process::Command::new(&exe)
+                        .args([
+                            "--exact",
+                            "user_presets::tests::save_child_process",
+                            "--test-threads=1",
+                        ])
+                        .env("IF20_SAVE_CHILD_DIR", &tmp.0)
+                        .env("IF20_SAVE_CHILD_AT", at.to_string())
+                        .stdout(std::process::Stdio::null())
+                        .stderr(std::process::Stdio::null())
+                        .spawn()
+                        .unwrap()
+                })
+                .collect();
+            for mut c in children {
+                assert!(c.wait().unwrap().success(), "trial {trial}");
+            }
+            let listed = list_in_dir(&tmp.0);
+            assert_eq!(listed.len(), 1, "trial {trial}: {listed:?}");
+            assert_eq!(listed[0].path, tmp.0.join("Distinct-Name.toml"));
+            let files: Vec<_> = fs::read_dir(&tmp.0)
+                .unwrap()
+                .filter_map(|e| e.ok())
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .filter(|n| !n.starts_with('.'))
+                .collect();
+            assert_eq!(
+                files,
+                vec!["Distinct-Name.toml".to_string()],
+                "trial {trial}"
+            );
         }
     }
 
