@@ -525,12 +525,28 @@ pub fn run_deck_saved(
 /// Hash-addressed notes use the same D28 builder and D31 runner as uncached notes.
 /// Cache reads recheck the exact log gate and all transient guards.
 pub fn run_cached(ng: &Ngspice, setup: &Setup, duration: f64, root: &Path) -> Result<Plot, String> {
+    run_cached_deck(
+        ng,
+        &deck_for_duration(setup, duration)?,
+        duration,
+        2e-6,
+        root,
+    )
+}
+
+/// Cache a prepared voice deck and validate its transient against the requested step cap.
+pub fn run_cached_deck(
+    ng: &Ngspice,
+    deck: &str,
+    duration: f64,
+    maximum_step: f64,
+    root: &Path,
+) -> Result<Plot, String> {
     if !ng.path.is_file() || ng.version != plugin_kit_spice::REFERENCE {
         return Err("cached voice requires an existing ngspice 47 executable".into());
     }
-    let deck = deck_for_duration(setup, duration)?;
     let key = Sha256::digest(format!(
-        "{}\n{}\n{deck}\n{duration:.12e}\n2e-6",
+        "{}\n{}\n{deck}\n{duration:.12e}\n{maximum_step:e}",
         ng.version,
         power::machine()
     ))
@@ -555,10 +571,10 @@ pub fn run_cached(ng: &Ngspice, setup: &Setup, duration: f64, root: &Path) -> Re
         // The highest VCO2 scale runs both oscillators at about 4.2 and 1 kHz.
         // Its valid note outlives the earlier 1200 CPU-second allowance.
         // This process limit does not change the deck or numerical settings.
-        run_deck(ng, &deck, duration, 2e-6, &work, 3600)
+        run_deck(ng, deck, duration, maximum_step, &work, 3600)
             .map_err(|e| format!("{e}; {}", work.display()))?
     };
-    validate(&plot, duration)?;
+    validate_with_step(&plot, duration, maximum_step)?;
     std::fs::write(
         work.join("complete"),
         format!("{} on {}", ng.version, power::machine()),

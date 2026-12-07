@@ -27,6 +27,7 @@ fn run_pair(
     key_dur: f64,
     duration: f64,
     noise_source: noise::Source,
+    maximum_step: f64,
 ) -> Option<(Vec<f64>, Vec<f64>, ms20::hi::voice::Counters)> {
     let ng = common::ngspice()?;
     let setup = lab_voice::Setup {
@@ -39,7 +40,9 @@ fn run_pair(
         build: NEW.build,
     };
     let root = common::cache().join("voice-hi-2026-11-23");
-    let plot = lab_voice::run_cached(&ng, &setup, duration, &root).expect("ngspice voice run");
+    let deck = lab_voice::deck_for_duration(&setup, duration).expect("ngspice voice deck");
+    let plot = lab_voice::run_cached_deck(&ng, &deck, duration, maximum_step, &root)
+        .expect("ngspice voice run");
     let fn0 = plot.get("filter_negative").expect("filter_negative")[0];
     assert!(
         fn0 < -12.0,
@@ -155,8 +158,15 @@ fn voice_hi_basic_saw_note_matches_ngspice() {
     let key_on = 0.05;
     let key_dur = 0.12;
     let duration = 0.25;
-    let Some((spice, hi, _)) = run_pair(panel, 24, key_on, key_dur, duration, noise::Source::White)
-    else {
+    let Some((spice, hi, _)) = run_pair(
+        panel,
+        24,
+        key_on,
+        key_dur,
+        duration,
+        noise::Source::White,
+        2e-6,
+    ) else {
         return;
     };
 
@@ -216,7 +226,8 @@ fn voice_hi_resonant_eg2_filter_sweep_matches_ngspice() {
     panel.eg2.release = 0.02;
     panel.volume = 0.5;
 
-    let Some((spice, hi, _)) = run_pair(panel, 24, 0.05, 0.14, 0.22, noise::Source::White) else {
+    let Some((spice, hi, _)) = run_pair(panel, 24, 0.05, 0.14, 0.22, noise::Source::White, 2e-6)
+    else {
         return;
     };
     for (label, a, b) in [
@@ -255,7 +266,8 @@ fn voice_hi_modulation_active_matches_ngspice() {
     panel.mixer_two = 0.05;
     panel.volume = 0.5;
 
-    let Some((spice, hi, _)) = run_pair(panel, 24, 0.05, 0.15, 0.22, noise::Source::White) else {
+    let Some((spice, hi, _)) = run_pair(panel, 24, 0.05, 0.15, 0.22, noise::Source::White, 0.5e-6)
+    else {
         return;
     };
     let r_sp = rms_window(&spice, SPICE_RATE, 0.07, 0.19);
@@ -293,7 +305,8 @@ fn voice_hi_noise_and_ring_matches_ngspice() {
     panel.eg2.release = 0.02;
     panel.volume = 0.5;
 
-    let Some((spice, hi, _)) = run_pair(panel, 24, 0.05, 0.10, 0.18, noise::Source::Reference)
+    let Some((spice, hi, _)) =
+        run_pair(panel, 24, 0.05, 0.10, 0.18, noise::Source::Reference, 2e-6)
     else {
         return;
     };
