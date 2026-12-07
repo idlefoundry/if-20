@@ -292,6 +292,15 @@ pub fn drive_in(stall_us: u64, mode: ProcessMode) {
         if b % 60 == 34 {
             assert!(c.automate(bypass, 0.0));
         }
+        // The editor's PITCH and MOD wheels moving (two atomics the block reads).
+        {
+            use std::sync::atomic::Ordering;
+            let ui = p.shared_ui();
+            let bend = (((b * 7) % 41) as f32 / 20.0) - 1.0;
+            ui.ui_bend.store(bend.to_bits(), Ordering::Relaxed);
+            ui.ui_mod
+                .store((((b * 3) % 11) as f32 / 10.0).to_bits(), Ordering::Relaxed);
+        }
         // The editor patches a cable and takes it out again (its own thread, off the count).
         if b % 50 == 25 {
             p.ms20_params().cables.set_cables(vec![SavedCable {

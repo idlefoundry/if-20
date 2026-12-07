@@ -130,6 +130,68 @@ pub struct DrawerRenderInput<'a> {
     pub arp_sequence: arp_contour::Sequence,
 }
 
+/// What the typed-value popover shows, and over which knob (face pixels).
+#[derive(Clone, Debug, PartialEq)]
+pub struct TypedPopover {
+    pub cx: f32,
+    pub cy: f32,
+    pub name: String,
+    pub text: String,
+}
+
+/// The typed-value popover's box: above the knob, inside the face.
+pub fn typed_popover_rect(pop: &TypedPopover, fw: f32, fh: f32, sk: f32) -> [f32; 4] {
+    let (w, h) = (300.0 * sk, 74.0 * sk);
+    let x = (pop.cx - w * 0.5).clamp(4.0, (fw - w - 4.0).max(4.0));
+    let y = (pop.cy - h - 46.0 * sk).clamp(4.0, (fh - h - 4.0).max(4.0));
+    [x, y, x + w, y + h]
+}
+
+/// Draws the typed-value popover in the preset menu's style (dark glass, amber ink).
+pub fn draw_typed_popover(pixmap: &mut Pixmap, pop: &TypedPopover, fw: f32, fh: f32, sk: f32) {
+    let [x0, y0, x1, y1] = typed_popover_rect(pop, fw, fh, sk);
+    let (w, h, r) = (x1 - x0, y1 - y0, 6.0 * sk);
+    fill_rrect(
+        pixmap,
+        x0 + 3.0 * sk,
+        y0 + 5.0 * sk,
+        w,
+        h,
+        r,
+        Color::from_rgba8(0, 0, 0, 190),
+    );
+    fill_rrect(pixmap, x0, y0, w, h, r, Color::from_rgba8(14, 15, 18, 248));
+    stroke_rrect(
+        pixmap,
+        x0 + 0.8 * sk,
+        y0 + 0.8 * sk,
+        w - 1.6 * sk,
+        h - 1.6 * sk,
+        r,
+        1.4 * sk,
+        Color::from_rgba8(226, 174, 82, 205),
+    );
+    let cell = 1.9 * sk;
+    draw_text_5x7(
+        pixmap,
+        &format!("{}  ENTER: SET  ESC: CANCEL", pop.name),
+        x0 + 12.0 * sk,
+        y0 + 12.0 * sk,
+        cell * 0.8,
+        w - 24.0 * sk,
+        Color::from_rgba8(176, 150, 108, 230),
+    );
+    draw_text_5x7(
+        pixmap,
+        &pop.text,
+        x0 + 12.0 * sk,
+        y0 + 36.0 * sk,
+        cell * 1.3,
+        w - 24.0 * sk,
+        Color::from_rgba8(255, 188, 84, 255),
+    );
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum HitTarget {
     Knob(usize),
@@ -163,6 +225,8 @@ pub enum HitTarget {
     QualityLo,
     /// Steel-rail quality toggle, `HI` half.
     QualityHi,
+    /// The PITCH (0) or MOD (1) wheel in the preset display.
+    Wheel(usize),
     PresetClearCables,
     TabPanel,
     TabOutput,
@@ -241,6 +305,10 @@ pub struct PanelRenderer {
     pub lfo_drag: Option<(usize, [f32; 2])>,
     /// Target whose CA-72 modulation depth pop-up card is currently open.
     pub lfo_popup: Option<LfoModTarget>,
+    /// The typed-value popover over a knob (`typed_entry.rs`).
+    pub typed_popover: Option<TypedPopover>,
+    /// The editor's PITCH (-1..1) and MOD (0..1) wheels.
+    pub wheels: [f32; 2],
     pub lfo_popup_hover: Option<PopupHit>,
     pub lfo_depth_drag_lfo: Option<usize>,
     pub main_face_h: u32,
@@ -288,6 +356,8 @@ pub struct PanelRenderer {
     pub settings_open: bool,
     /// The settings card's lines (the editor fills them when it opens and after a change).
     pub settings_rows: Vec<SettingsRow>,
+    /// The settings card's heading (its page's).
+    pub settings_title: &'static str,
     /// The skin's ink for the preset display and menus (`None`: the built-in amber).
     pub accent: Option<[u8; 3]>,
     /// The loaded user preset (`None` = the factory slot `preset_idx` is shown).
@@ -315,6 +385,8 @@ struct BarState {
     cables: usize,
     rev2: bool,
     quality_hi: bool,
+    ultra: bool,
+    wheels: [i32; 2],
     user_count: usize,
     user_scroll: usize,
     preset_category: Option<usize>,
@@ -322,6 +394,7 @@ struct BarState {
     factory_scroll: usize,
     settings_open: bool,
     settings_rows: Vec<SettingsRow>,
+    settings_title: &'static str,
     accent: Option<[u8; 3]>,
     active_user: Option<std::path::PathBuf>,
     active_user_name: Option<String>,
@@ -928,6 +1001,8 @@ impl PanelRenderer {
             knob_anchors,
             lfo_drag: None,
             lfo_popup: None,
+            typed_popover: None,
+            wheels: [0.0; 2],
             lfo_popup_hover: None,
             lfo_depth_drag_lfo: None,
             main_face_h,
@@ -963,6 +1038,7 @@ impl PanelRenderer {
             factory_scroll: 0,
             settings_open: false,
             settings_rows: Vec::new(),
+            settings_title: crate::settings_card::Page::Main.title(),
             accent: None,
             active_user: None,
             save_prompt: None,
@@ -1322,6 +1398,9 @@ impl PanelRenderer {
         }
         if in_rect(bar.next) {
             return Some(HitTarget::PresetNext);
+        }
+        if let Some(w) = crate::output_panel::wheel_hit(bar, fx, fy) {
+            return Some(HitTarget::Wheel(w));
         }
         if in_rect(bar.preset_box) {
             return Some(HitTarget::PresetToggle);
@@ -1764,6 +1843,7 @@ impl PanelRenderer {
         let mut dirty: Vec<FaceRect> = Vec::new();
         let placed_changed = self.cables != self.prev_cables;
         let quality_hi = get_norm("quality_hi") >= 0.5;
+        let ultra = get_norm("quality_ultra") >= 0.5;
         let cur_bar_state = BarState {
             preset_idx: self.preset_idx,
             modified: self.preset_modified,
@@ -1772,6 +1852,8 @@ impl PanelRenderer {
             cables: self.cables.len(),
             rev2: out_ui.rev2_active,
             quality_hi,
+            ultra,
+            wheels: self.wheels.map(|w| (w * 512.0).round() as i32),
             user_count: self.user_presets.len(),
             user_scroll: self.user_scroll,
             preset_category: self.preset_category,
@@ -1779,6 +1861,7 @@ impl PanelRenderer {
             factory_scroll: self.factory_scroll,
             settings_open: self.settings_open,
             settings_rows: self.settings_rows.clone(),
+            settings_title: self.settings_title,
             accent: self.accent,
             active_user: self.active_user.as_ref().map(|u| u.path.clone()),
             active_user_name: self.active_user.as_ref().map(|u| u.name.clone()),
@@ -1906,7 +1989,11 @@ impl PanelRenderer {
         let full_rect = [0, 0, fw, fh];
         // The LFO drag, popup and open-drawer cords span multiple layers. They already
         // repaint on animation, and must also be restored when another control changes.
-        if self.lfo_drag.is_some() || self.lfo_popup.is_some() || lfo_cords_visible {
+        if self.lfo_drag.is_some()
+            || self.lfo_popup.is_some()
+            || self.typed_popover.is_some()
+            || lfo_cords_visible
+        {
             dirty.clear();
             dirty.push(full_rect);
         } else if !(dirty.len() == 1 && dirty[0] == full_rect) {
@@ -2387,7 +2474,9 @@ impl PanelRenderer {
                 cable_count: self.cables.len(),
                 drawer: self.active_drawer,
                 rev2_active: out_ui.rev2_active,
-                quality_hi,
+                quality_hi: quality_hi || ultra,
+                ultra,
+                wheels: self.wheels,
                 save_prompt: self.save_prompt.as_deref(),
                 midi_learn,
                 message: self.vfd_message.as_deref(),
@@ -2400,6 +2489,7 @@ impl PanelRenderer {
             draw_settings_card(
                 &mut self.frame,
                 &lay,
+                self.settings_title,
                 &self.settings_rows,
                 self.preset_hover,
                 self.accent,
@@ -2464,6 +2554,10 @@ impl PanelRenderer {
                     }
                 }
             }
+        }
+
+        if let Some(pop) = &self.typed_popover {
+            draw_typed_popover(&mut self.frame, pop, fw as f32, fh as f32, sk);
         }
 
         // 9. Bottom-right machined resize grip (pinned to currently active panel height)
@@ -4102,6 +4196,61 @@ mod tests {
             && d[1] <= menu_face[1]
             && d[2] >= menu_face[2]
             && d[3] >= menu_face[3]));
+    }
+
+    #[test]
+    fn the_wheels_sit_in_the_display_s_glass_and_the_typed_popover_inside_the_face() {
+        let params = Ms20Params::default();
+        let mut r = PanelRenderer::new();
+        let fx = DrawerFixture::new(&params);
+        let _ = render(&mut r, &params, &fx);
+        let bar = &r.output.manifest.bar;
+        let [pitch, wheel] = crate::output_panel::wheel_rects(bar);
+        let preset_box = bar.preset_box;
+        for w in [pitch, wheel] {
+            assert!(inside(w, preset_box), "{w:?} outside {preset_box:?}");
+        }
+        assert!(!overlaps(pitch, wheel));
+        // Clear of the menu's caret at the display's right end.
+        assert!(wheel[2] < preset_box[2] - 40.0);
+        let (px, py) = mid(pitch);
+        let (mx, my) = mid(wheel);
+        assert_eq!(r.hit_test(px, py), Some(HitTarget::Wheel(0)));
+        assert_eq!(r.hit_test(mx, my), Some(HitTarget::Wheel(1)));
+        // The display's middle still opens the menu.
+        let (bx, by) = mid(preset_box);
+        assert_eq!(r.hit_test(bx, by), Some(HitTarget::PresetToggle));
+        // PITCH from -1 (bottom) through 0 (middle) to 1 (top); MOD from 0 to 1.
+        use crate::output_panel::wheel_value;
+        assert_eq!(wheel_value(0, pitch, pitch[3]), -1.0);
+        assert_eq!(wheel_value(0, pitch, pitch[1]), 1.0);
+        assert!(wheel_value(0, pitch, py).abs() < 1e-3);
+        assert_eq!(wheel_value(1, wheel, wheel[3] + 50.0), 0.0);
+        assert_eq!(wheel_value(1, wheel, wheel[1]), 1.0);
+        // Drawn with the wheels moved, and with the typed-value popover over a corner knob.
+        r.wheels = [0.7, 0.4];
+        let k = &r.manifest.knobs[0];
+        r.typed_popover = Some(TypedPopover {
+            cx: k.pos[0],
+            cy: k.pos[1],
+            name: "CUTOFF".into(),
+            text: "5.5_".into(),
+        });
+        let _ = render(&mut r, &params, &fx);
+        let (fw, fh) = (r.manifest.face.w as f32, r.active_h() as f32);
+        for (cx, cy) in [(0.0, 0.0), (fw, fh), (fw, 0.0), (0.0, fh)] {
+            let pop = TypedPopover {
+                cx,
+                cy,
+                name: String::new(),
+                text: String::new(),
+            };
+            let b = typed_popover_rect(&pop, fw, fh, r.scale_k());
+            assert!(
+                b[0] >= 0.0 && b[1] >= 0.0 && b[2] <= fw && b[3] <= fh,
+                "{b:?}"
+            );
+        }
     }
 
     #[test]

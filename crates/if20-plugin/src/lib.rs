@@ -27,6 +27,7 @@ pub mod sound;
 /// selector (the `standalone-production` feature only).
 #[cfg(feature = "standalone-production")]
 pub mod standalone_settings;
+pub mod typed_entry;
 pub mod user_presets;
 pub mod whats_new;
 
@@ -79,6 +80,11 @@ pub struct SharedUiState {
     pub lfo_scope: Arc<LfoScope>,
     /// Lock-free arpeggiator playhead & active key set for the `ARP` contour tab.
     pub arp_watch: Arc<ArpWatch>,
+    /// The editor's PITCH wheel, -1..1 (f32 bits): read once a block, taken as the shared pitch
+    /// bend whenever it moves (a MIDI bend after it wins until it moves again).
+    pub ui_bend: AtomicU32,
+    /// The editor's MOD wheel, 0..1 (f32 bits), taken as CC 1 whenever it moves.
+    pub ui_mod: AtomicU32,
 }
 
 impl Default for SharedUiState {
@@ -95,6 +101,8 @@ impl Default for SharedUiState {
             voice_dots: std::array::from_fn(|_| AtomicU32::new(0)),
             lfo_scope: Arc::new(LfoScope::new()),
             arp_watch: Arc::new(ArpWatch::default()),
+            ui_bend: AtomicU32::new(0.0f32.to_bits()),
+            ui_mod: AtomicU32::new(0.0f32.to_bits()),
         }
     }
 }
@@ -152,6 +160,8 @@ pub struct If20 {
     cables_gen: u64,
     /// The shared pitch bend, -1..1 (outside MPE's member channels).
     shared_bend: f32,
+    /// The editor's wheels as last taken (`SharedUiState::ui_bend`, `ui_mod`).
+    ui_wheels: [f32; 2],
     expression: ExpressionState,
     notes: Expressions,
     trig_was_down: bool,
@@ -181,6 +191,7 @@ impl Default for If20 {
             pending_hold: 0.0,
             cables_gen: 0,
             shared_bend: 0.0,
+            ui_wheels: [0.0; 2],
             expression: ExpressionState::new(48_000.0),
             notes: Expressions::default(),
             trig_was_down: false,
@@ -263,6 +274,31 @@ impl If20 {
     }
 
     /// The host BYPASS fade's gain now (1 playing, 0 bypassed).
+    /// The editor's PITCH and MOD wheels, when they moved since the last block (two atomic
+    /// loads; nothing allocated).
+    fn take_ui_wheels(&mut self) {
+        let bend = f32::from_bits(self.ui.ui_bend.load(Ordering::Relaxed));
+        let wheel = f32::from_bits(self.ui.ui_mod.load(Ordering::Relaxed));
+        if bend.is_finite() && bend != self.ui_wheels[0] {
+            self.ui_wheels[0] = bend;
+            self.shared_bend = bend.clamp(-1.0, 1.0);
+        }
+        if wheel.is_finite() && wheel != self.ui_wheels[1] {
+            self.ui_wheels[1] = wheel;
+            self.expression.set_mod_wheel(wheel);
+        }
+    }
+
+    /// The state the editor shares with the audio thread (the tests').
+    pub fn shared_ui(&self) -> &Arc<SharedUiState> {
+        &self.ui
+    }
+
+    /// The shared pitch bend now, -1..1 (the tests').
+    pub fn shared_bend(&self) -> f32 {
+        self.shared_bend
+    }
+
     pub fn bypass_gain(&self) -> f32 {
         self.bypass_gain
     }
@@ -679,6 +715,7 @@ impl Plugin for If20 {
         self.hold.poll(self.engine.as_deref_mut());
         self.sync_cables();
         self.notes.mode = self.params.mpe_mode();
+        self.take_ui_wheels();
 
         // Gather optional sidechain ESP external audio input
         if let Some(aux_in) = aux.inputs.first() {

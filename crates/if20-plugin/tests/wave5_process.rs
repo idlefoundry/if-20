@@ -250,3 +250,36 @@ fn a_macro_moves_the_knobs_assigned_to_it_and_nothing_else() {
         "the macro did not close the filter: {closed} vs {open}"
     );
 }
+
+#[test]
+fn the_editor_s_wheels_reach_the_voices_and_a_midi_bend_after_them_wins() {
+    let mut rig = Rig::new(ProcessMode::Realtime, &[]);
+    rig.note_on(57);
+    rig.render(2);
+    assert_eq!(rig.p.shared_bend(), 0.0);
+    let ui = rig.p.shared_ui().clone();
+    ui.ui_bend.store(0.5f32.to_bits(), Ordering::Relaxed);
+    rig.render(1);
+    assert_eq!(rig.p.shared_bend(), 0.5);
+    // A MIDI bend after the wheel moved is the bend until the wheel moves again.
+    rig.c.push_event(NoteEvent::MidiPitchBend {
+        timing: 0,
+        channel: 0,
+        value: 0.25,
+    });
+    rig.render(1);
+    assert!(
+        (rig.p.shared_bend() + 0.5).abs() < 1e-6,
+        "{}",
+        rig.p.shared_bend()
+    );
+    rig.render(1);
+    assert!((rig.p.shared_bend() + 0.5).abs() < 1e-6);
+    ui.ui_bend.store(0.0f32.to_bits(), Ordering::Relaxed);
+    rig.render(1);
+    assert_eq!(rig.p.shared_bend(), 0.0);
+    // Garbage in the slot is ignored.
+    ui.ui_bend.store(f32::NAN.to_bits(), Ordering::Relaxed);
+    rig.render(1);
+    assert_eq!(rig.p.shared_bend(), 0.0);
+}

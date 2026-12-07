@@ -43,6 +43,9 @@ const SEARCH_MAX: usize = 24;
 const DEFAULT_SAVE_NAME: &str = "Custom Patch";
 use crate::SharedUiState;
 
+#[path = "editor_wave5.rs"]
+mod wave5;
+
 // Aspect ratio locked to the 3840-wide 3-tier Blender Cycles stack:
 // - Collapsed (PANEL tab): 3840 x (1245 + 116) = 3840 x 1361
 // - Expanded  (OUTPUT / LFO / ARP tabs): 3840 x (1245 + 116 + 900) = 3840 x 2261
@@ -344,6 +347,10 @@ struct Ms20Window {
     vfd_message_until: Option<Instant>,
     /// Last `midi_map.version()` copied into the panel.
     midi_version: u32,
+    /// The update check, the armed macro, the clipboard and the agents (`editor_wave5.rs`).
+    wave5: wave5::Wave5,
+    /// A knob's value being typed (Ctrl-click, Cmd-click on macOS).
+    typing: Option<crate::typed_entry::TypedEntry>,
 }
 
 impl Drop for Ms20Window {
@@ -428,6 +435,8 @@ impl Ms20Window {
             vfd_message_until: None,
             midi_version: u32::MAX,
             settings_card,
+            wave5: wave5::Wave5::new(),
+            typing: None,
         };
         handler.panel.accent = handler.settings_card.accent();
         if let Some(why) = skin_fallback {
@@ -442,7 +451,8 @@ impl Ms20Window {
         let (card, why) = crate::settings_card::SettingsCard::load();
         self.settings_card = card;
         self.panel.accent = self.settings_card.accent();
-        self.panel.settings_rows = self.settings_card.panel_rows();
+        self.wave5.armed = None;
+        self.refresh_card();
         self.panel.settings_open = true;
         self.panel.preset_menu_open = true;
         self.panel.preset_hover = None;
@@ -454,10 +464,8 @@ impl Ms20Window {
     /// Takes the settings card's line `row`'s next or previous choice.
     fn activate_setting(&mut self, row: usize, step: i32) {
         let before = self.settings_card.accent();
-        if let Some(msg) = self.settings_card.activate(row, step) {
-            self.flash(msg);
-        }
-        self.panel.settings_rows = self.settings_card.panel_rows();
+        let outcome = self.settings_card.activate(row, step);
+        self.apply_card_outcome(outcome);
         let accent = self.settings_card.accent();
         if accent != before {
             self.panel.accent = accent;
@@ -484,6 +492,7 @@ impl Ms20Window {
     fn reset_transient_ui(&mut self) {
         self.panel.preset_menu_open = false;
         self.panel.settings_open = false;
+        self.wave5.armed = None;
         self.panel.preset_hover = None;
         self.panel.lfo_popup = None;
         self.panel.lfo_popup_hover = None;
@@ -900,6 +909,7 @@ impl WindowHandler for Ms20Window {
             self.flash(format!("LEARNED: {label} = CC{cc} CH{}", channel + 1));
         }
         self.sync_midi_state();
+        self.poll_wave5();
         if self.vfd_message_until.is_some_and(|t| Instant::now() >= t) {
             self.vfd_message_until = None;
             self.panel.vfd_message = None;
@@ -998,6 +1008,18 @@ impl WindowHandler for Ms20Window {
                         EventStatus::Ignored
                     };
                 }
+                // A typed value owns the keyboard while its popover is open.
+                if self.typing.is_some() {
+                    let key = match &ke.key {
+                        Key::Enter => crate::typed_entry::EntryKey::Enter,
+                        Key::Escape => crate::typed_entry::EntryKey::Escape,
+                        Key::Backspace => crate::typed_entry::EntryKey::Backspace,
+                        Key::Character(s) => crate::typed_entry::EntryKey::Text(s.to_string()),
+                        _ => return EventStatus::Captured,
+                    };
+                    self.typed_key(key);
+                    return EventStatus::Captured;
+                }
                 // Inline Save-As prompt owns the keyboard while open
                 if let Some(name) = self.panel.save_prompt.as_mut() {
                     match &ke.key {
@@ -1039,10 +1061,7 @@ impl WindowHandler for Ms20Window {
                 // closes it.
                 if self.panel.preset_menu_open && self.panel.settings_open {
                     match &ke.key {
-                        Key::Escape | Key::Enter => {
-                            self.panel.settings_open = false;
-                            self.panel.preset_hover = None;
-                        }
+                        Key::Escape | Key::Enter => self.settings_escape(),
                         _ => return EventStatus::Ignored,
                     }
                     return EventStatus::Captured;
@@ -1125,6 +1144,11 @@ impl WindowHandler for Ms20Window {
             }) => {
                 self.cursor = (position.x, position.y);
                 self.shift = modifiers.contains(Modifiers::SHIFT);
+                if self.wave5.wheel_drag.is_some() {
+                    let pt = self.to_face_px(self.cursor.0, self.cursor.1);
+                    self.drag_wheel_to(pt[1]);
+                    return EventStatus::Captured;
+                }
                 if let Some(grip) = &self.drag_resize {
                     // Use both horizontal and vertical motion so dragging diagonally feels locked 1:1
                     let w_from_x = position.x + grip.offset_x;
@@ -1270,6 +1294,11 @@ impl WindowHandler for Ms20Window {
             }) => {
                 self.shift = modifiers.contains(Modifiers::SHIFT);
                 let pt = self.to_face_px(self.cursor.0, self.cursor.1);
+                // A click anywhere leaves a typed value unset.
+                if self.typing.is_some() {
+                    self.close_typing();
+                    return EventStatus::Captured;
+                }
                 if !self.panel.preset_menu_open {
                     if let Some(target) = self.panel.lfo_popup {
                         let routing = self.params.lfo_patch.patch.routing();
@@ -1358,6 +1387,9 @@ impl WindowHandler for Ms20Window {
                     }
                 }
                 let hit = self.panel.hit_test(pt[0], pt[1]);
+                if self.macro_click(pt) {
+                    return EventStatus::Captured;
+                }
                 if self.panel.save_prompt.is_some() && hit != Some(HitTarget::PresetSave) {
                     // Clicking anywhere but SAVE abandons the Save-As prompt
                     self.panel.save_prompt = None;
@@ -1390,6 +1422,7 @@ impl WindowHandler for Ms20Window {
                 {
                     self.panel.preset_menu_open = false;
                     self.panel.settings_open = false;
+                    self.wave5.armed = None;
                     self.panel.preset_hover = None;
                     return EventStatus::Captured;
                 }
@@ -1414,6 +1447,7 @@ impl WindowHandler for Ms20Window {
                     Some(HitTarget::PresetToggle) => {
                         self.panel.preset_menu_open = !self.panel.preset_menu_open;
                         self.panel.settings_open = false;
+                        self.wave5.armed = None;
                         if self.panel.preset_menu_open {
                             self.refresh_user_presets();
                             let idx = self.panel.preset_idx;
@@ -1451,11 +1485,19 @@ impl WindowHandler for Ms20Window {
                         EventStatus::Captured
                     }
                     Some(HitTarget::QualityLo) => {
+                        self.set_ultra(false);
                         self.set_quality(false);
                         EventStatus::Captured
                     }
                     Some(HitTarget::QualityHi) => {
-                        self.set_quality(true);
+                        // HI, then ULTRA, then back to HI.
+                        self.click_quality_hi();
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::Wheel(w)) => {
+                        self.wave5.wheel_drag = Some(w);
+                        let pt = self.to_face_px(self.cursor.0, self.cursor.1);
+                        self.drag_wheel_to(pt[1]);
                         EventStatus::Captured
                     }
                     Some(HitTarget::PresetClearCables) => {
@@ -1593,6 +1635,13 @@ impl WindowHandler for Ms20Window {
                             offset_y: self.logical_size.1 - self.cursor.1,
                         });
                         window.set_mouse_cursor(MouseCursor::NwseResize);
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::Knob(idx))
+                        if modifiers.contains(Modifiers::CONTROL)
+                            || modifiers.contains(Modifiers::META) =>
+                    {
+                        self.open_typing(idx);
                         EventStatus::Captured
                     }
                     Some(HitTarget::Knob(idx)) => {
@@ -1810,6 +1859,10 @@ impl WindowHandler for Ms20Window {
                 if self.drag_resize.take().is_some() {
                     window.set_mouse_cursor(MouseCursor::Default);
                 }
+                // The PITCH wheel springs back to its centre from here; the MOD wheel stays.
+                if self.wave5.wheel_drag.take().is_some() {
+                    return EventStatus::Captured;
+                }
                 if self.drag_lfo_depth.take().is_some() {
                     self.panel.lfo_depth_drag_lfo = None;
                     return EventStatus::Captured;
@@ -1894,6 +1947,17 @@ impl WindowHandler for Ms20Window {
                             }
                         }
                         // The open menu swallows the wheel (no knob turns underneath it)
+                        return EventStatus::Captured;
+                    }
+                }
+                // SETTINGS > SCROLL: REVERSED turns knobs and depths the other way round.
+                let delta = wave5::knob_delta(delta, self.settings_card.reverse_scroll());
+                {
+                    let notches = match delta {
+                        ScrollDelta::Lines { y, .. } => y,
+                        ScrollDelta::Pixels { y, .. } => y / 24.0,
+                    };
+                    if self.macro_scroll(pt, notches, modifiers.contains(Modifiers::SHIFT)) {
                         return EventStatus::Captured;
                     }
                 }
