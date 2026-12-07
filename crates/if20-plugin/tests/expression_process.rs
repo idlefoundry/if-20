@@ -321,3 +321,40 @@ fn the_output_is_no_longer_clamped_at_unity() {
         "a loud patch must pass above 1.0 unclamped (peak {peak})"
     );
 }
+
+/// An MPE member channel's CC 74 is its note's timbre, never a learned control (Gate B P1-6):
+/// with MIDI Learn armed it is not caught while the zone stands, and the same message is caught
+/// once the zone is gone.
+#[test]
+fn a_member_channels_timbre_never_reaches_midi_learn() {
+    let mut rig = Rig::new(&[]);
+    let params = rig.p.ms20_params().clone();
+    let pw = if20_plugin::midi_learn::learnable_index("pw").unwrap();
+    // A lower zone of 15 member channels (channels 2 to 16).
+    for e in [cc(0, 101, 0), cc(0, 100, 6), cc(0, 6, 15)] {
+        rig.event(e);
+    }
+    rig.render(1);
+    params.midi_map.arm(pw);
+    rig.event(cc(1, 74, 90));
+    rig.render(1);
+    assert!(
+        params.midi_map.poll().is_none(),
+        "a member channel's CC 74 was learned"
+    );
+    assert_eq!(params.midi_map.armed(), Some(pw));
+
+    // The zone given up: channel 2's CC 74 is an ordinary controller again.
+    for e in [cc(0, 101, 0), cc(0, 100, 6), cc(0, 6, 0)] {
+        rig.event(e);
+    }
+    rig.render(1);
+    rig.event(cc(1, 74, 90));
+    rig.render(1);
+    let caught = params
+        .midi_map
+        .poll()
+        .expect("CC 74 outside MPE was not learned");
+    assert_eq!(caught.param, pw);
+    assert_eq!((caught.cc.channel, caught.cc.cc), (1, 74));
+}
