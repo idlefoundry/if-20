@@ -39,6 +39,8 @@ struct Case {
     sections: usize,
     cv: f64,
     pw: f64,
+    /// Divisor of the period for ngspice's maximum transient step.
+    max_step_divisor: f64,
     /// The triangle's and the pulse's ceilings, dB: a little above this test's first figures on
     /// omarchy (2026-11-09), a recorded shortfall where above the brief's 0.05.
     triangle: f64,
@@ -54,6 +56,7 @@ const CASES: [Case; 6] = [
         sections: 8,
         cv: 1.046_053_959_761_812_4,
         pw: 0.0,
+        max_step_divisor: 2000.0,
         triangle: 0.055,
         pulse: 0.125,
     },
@@ -62,6 +65,7 @@ const CASES: [Case; 6] = [
         sections: 2,
         cv: 4.191_404_469_946_772_5,
         pw: 0.5,
+        max_step_divisor: 4000.0,
         triangle: 1.25,
         pulse: 0.17,
     },
@@ -70,6 +74,7 @@ const CASES: [Case; 6] = [
         sections: 1,
         cv: 8.379_586_329_380_327,
         pw: 0.0,
+        max_step_divisor: 2000.0,
         triangle: 2.9,
         pulse: 0.2,
     },
@@ -79,6 +84,7 @@ const CASES: [Case; 6] = [
         sections: 8,
         cv: 1.046_053_959_761_812_4,
         pw: 0.0,
+        max_step_divisor: 2000.0,
         triangle: 0.0,
         pulse: 1.95,
     },
@@ -87,6 +93,7 @@ const CASES: [Case; 6] = [
         sections: 2,
         cv: 4.191_404_469_946_772_5,
         pw: 0.0,
+        max_step_divisor: 2000.0,
         triangle: 0.0,
         pulse: 0.21,
     },
@@ -95,6 +102,7 @@ const CASES: [Case; 6] = [
         sections: 1,
         cv: 8.379_586_329_380_327,
         pw: 0.0,
+        max_step_divisor: 2000.0,
         triangle: 0.0,
         pulse: 0.1,
     },
@@ -119,6 +127,7 @@ const CASES_23: [Case; 5] = [
         sections: 8,
         cv: 1.046_053_959_761_812_4,
         pw: 0.0,
+        max_step_divisor: 2000.0,
         triangle: 0.055,
         pulse: 0.125,
     },
@@ -127,6 +136,7 @@ const CASES_23: [Case; 5] = [
         sections: 2,
         cv: 4.191_404_469_946_772_5,
         pw: 0.5,
+        max_step_divisor: 2000.0,
         triangle: 1.25,
         pulse: 0.17,
     },
@@ -135,6 +145,7 @@ const CASES_23: [Case; 5] = [
         sections: 8,
         cv: 1.046_053_959_761_812_4,
         pw: 0.0,
+        max_step_divisor: 2000.0,
         triangle: 0.0,
         pulse: 2.1,
     },
@@ -143,6 +154,7 @@ const CASES_23: [Case; 5] = [
         sections: 2,
         cv: 4.191_404_469_946_772_5,
         pw: 0.0,
+        max_step_divisor: 2000.0,
         triangle: 0.0,
         pulse: 0.55,
     },
@@ -151,6 +163,7 @@ const CASES_23: [Case; 5] = [
         sections: 1,
         cv: 8.379_586_329_380_327,
         pw: 0.0,
+        max_step_divisor: 2000.0,
         triangle: 0.0,
         pulse: 0.1,
     },
@@ -271,6 +284,7 @@ const CASE_23_C4: [Case; 1] = [Case {
     sections: 1,
     cv: 8.379_586_329_380_327,
     pw: 0.5,
+    max_step_divisor: 4000.0,
     triangle: 2.9,
     pulse: 0.1,
 }];
@@ -350,11 +364,14 @@ fn check(cal: Calibration, cases: &[Case], saw_ceiling: f64) {
                     .expect("string");
                     let stop = rounded(SETTLED + period * (PERIODS + 1) as f64);
                     let step = rounded(period / 2000.0);
+                    // The two finer VCO 1 references resolve the regenerative reset on Jammy.
+                    // See docs/work/shapers-jammy-report.md for the half-step comparison.
+                    let max_step = rounded(period / case.max_step_divisor);
                     let plot = ms20_lab::power::run_cached(
                         ng,
                         &deck,
                         &[&format!(
-                            "tran {step:.6e} {stop:.6e} {SETTLED:.6e} {step:.6e}"
+                            "tran {step:.6e} {stop:.6e} {SETTLED:.6e} {max_step:.6e}"
                         )],
                         cache,
                     )
