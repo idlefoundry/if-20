@@ -809,20 +809,24 @@ impl PolyEngine {
         }
     }
 
-    /// Swaps prepared EG2 HOLD tables into the voices (`hold_worker`): each slot of `preps` is
-    /// left holding its voice's old table (or, if its swap failed, the table not in use), for the
-    /// worker to drop. Allocates and frees nothing.
-    pub fn swap_eg2_hold(&mut self, preps: &mut [Option<PreparedHold>], hold: f64) {
+    /// Swaps one prepared EG2 HOLD set when all voice pairs are free. A late worker can
+    /// hold a pair past the deadline, so leave the set ready for another block in that case.
+    /// Each swapped slot holds its old table for the worker to drop.
+    pub fn try_swap_eg2_hold(&mut self, preps: &mut [Option<PreparedHold>], hold: f64) -> bool {
+        let mut pairs: [_; PAIRS] = std::array::from_fn(|k| try_lock(&self.pairs[k]));
+        if pairs.iter().any(Option::is_none) {
+            return false;
+        }
         for (idx, slot) in preps.iter_mut().enumerate().take(MAX_TOTAL_VOICES) {
             if let Some(prep) = slot.take() {
-                *slot = Some(
-                    self.with_voice(idx, |v| match v.voice.swap_eg2_hold(prep, hold) {
-                        Ok(old) => old,
-                        Err((unused, _)) => unused,
-                    }),
-                );
+                let pair = pairs[idx % PAIRS].as_mut().expect("all pairs are locked");
+                *slot = Some(match pair.v[idx / PAIRS].voice.swap_eg2_hold(prep, hold) {
+                    Ok(old) => old,
+                    Err((unused, _)) => unused,
+                });
             }
         }
+        true
     }
 
     /// The HOLD (0..1) voice `idx`'s EG2 tables were prepared for.
