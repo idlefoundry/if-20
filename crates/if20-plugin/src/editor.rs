@@ -314,6 +314,33 @@ struct DragLfoDepth {
     depth: f32,
 }
 
+/// The LFO drawer's drags: an LFO's knob (RATE, PHASE, ...) or a route's depth held.
+#[derive(Default)]
+struct LfoDrags {
+    knob: Option<DragLfoKnob>,
+    depth: Option<DragLfoDepth>,
+}
+
+impl LfoDrags {
+    /// Whether either is held.
+    fn held(&self) -> bool {
+        self.knob.is_some() || self.depth.is_some()
+    }
+
+    /// Both let go (the focus lost, the editor closing: no button-up will come). Each move
+    /// wrote its own value, so no gesture is left open.
+    fn release(&mut self) {
+        self.knob = None;
+        self.depth = None;
+    }
+}
+
+/// Whether the scroll wheel is held off: a drag (a panel knob, an LFO knob or depth, a macro's
+/// line) is under way, and a gesture must not open inside it.
+fn wheel_held_off(knob_drag: bool, lfo: &LfoDrags, macro_held: bool) -> bool {
+    knob_drag || lfo.held() || macro_held
+}
+
 struct DragResize {
     /// Distance from mouse x/y to the window's right/bottom edge at drag start
     offset_x: f64,
@@ -334,8 +361,7 @@ struct Ms20Window {
     shift: bool,
     alt: bool,
     drag_knob: Option<DragKnob>,
-    drag_lfo_knob: Option<DragLfoKnob>,
-    drag_lfo_depth: Option<DragLfoDepth>,
+    lfo_drags: LfoDrags,
     drag_resize: Option<DragResize>,
     arp_records_cache: arp_contour::Records,
     arp_records_gen: u64,
@@ -371,6 +397,8 @@ impl Ms20Window {
         }
     }
 
+    /// The focus lost or the editor closing: every drag let go (no button-up will come), each
+    /// open host gesture ended once.
     fn cancel_held_controls(&mut self) {
         self.release_trig();
         if let Some(drag) = self.drag_knob.take() {
@@ -378,6 +406,11 @@ impl Ms20Window {
             self.params.end_gesture(&setter, &drag.id);
             self.last_click = None;
         }
+        self.lfo_drags.release();
+        self.panel.lfo_depth_drag_lfo = None;
+        // An LFO's cord being dragged to a target, and the window being resized.
+        self.panel.lfo_drag = None;
+        self.drag_resize = None;
         if let Some(action) = on_arp_pointer_up(&mut self.panel.arp_ui) {
             self.apply_arp_action(action);
         }
@@ -425,8 +458,7 @@ impl Ms20Window {
             shift: false,
             alt: false,
             drag_knob: None,
-            drag_lfo_knob: None,
-            drag_lfo_depth: None,
+            lfo_drags: LfoDrags::default(),
             drag_resize: None,
             arp_records_cache,
             arp_records_gen,
@@ -504,7 +536,7 @@ impl Ms20Window {
         self.panel.lfo_popup_hover = None;
         self.panel.lfo_depth_drag_lfo = None;
         self.panel.lfo_drag = None;
-        self.drag_lfo_depth = None;
+        self.lfo_drags.depth = None;
     }
 
     fn apply_user_preset_at(&mut self, idx: usize) {
@@ -710,17 +742,18 @@ impl Ms20Window {
 
     /// Whether a drag holds a host parameter gesture open.
     fn gesture_held(&self) -> bool {
-        self.drag_knob.is_some()
-            || self.drag_lfo_knob.is_some()
-            || self.drag_lfo_depth.is_some()
-            || self.settings_card.macro_held()
+        wheel_held_off(
+            self.drag_knob.is_some(),
+            &self.lfo_drags,
+            self.settings_card.macro_held(),
+        )
     }
 
     fn update_lfo_popup_hover(&mut self, pt: [f32; 2]) {
         if self.panel.preset_menu_open
             || self.panel.lfo_drag.is_some()
             || self.drag_knob.is_some()
-            || self.drag_lfo_knob.is_some()
+            || self.lfo_drags.knob.is_some()
             || self.drag_resize.is_some()
             || self.panel.pending_jack.is_some()
         {
@@ -1211,7 +1244,7 @@ impl WindowHandler for Ms20Window {
                     self.panel.preset_modified = true;
                     return EventStatus::Captured;
                 }
-                if let Some(ref mut drag) = self.drag_lfo_depth {
+                if let Some(ref mut drag) = self.lfo_drags.depth {
                     let dy = drag.last_y - position.y;
                     drag.last_y = position.y;
                     let sens = if self.shift { 0.0014 } else { 0.0065 };
@@ -1225,7 +1258,7 @@ impl WindowHandler for Ms20Window {
                     self.panel.preset_modified = true;
                     return EventStatus::Captured;
                 }
-                if let Some(ref mut drag) = self.drag_lfo_knob {
+                if let Some(ref mut drag) = self.lfo_drags.knob {
                     let dy = drag.last_y - position.y;
                     drag.last_y = position.y;
                     let sens = if self.shift { 0.0012 } else { 0.0045 };
@@ -1382,7 +1415,7 @@ impl WindowHandler for Ms20Window {
                                             .patch
                                             .depth(lfo_idx, target)
                                             .unwrap_or_else(|| target.default_depth());
-                                        self.drag_lfo_depth = Some(DragLfoDepth {
+                                        self.lfo_drags.depth = Some(DragLfoDepth {
                                             lfo: lfo_idx,
                                             target,
                                             last_y: self.cursor.1,
@@ -1402,7 +1435,7 @@ impl WindowHandler for Ms20Window {
                             if let Some(&(lfo_idx, depth)) = sources.first() {
                                 self.panel.lfo_popup = Some(target);
                                 self.panel.lfo_depth_drag_lfo = Some(lfo_idx);
-                                self.drag_lfo_depth = Some(DragLfoDepth {
+                                self.lfo_drags.depth = Some(DragLfoDepth {
                                     lfo: lfo_idx,
                                     target,
                                     last_y: self.cursor.1,
@@ -1600,7 +1633,7 @@ impl WindowHandler for Ms20Window {
                                 }
                                 self.last_click = Some((now, key));
                                 let st = self.params.lfo_slot(lfo).to_settings();
-                                self.drag_lfo_knob = Some(DragLfoKnob {
+                                self.lfo_drags.knob = Some(DragLfoKnob {
                                     lfo,
                                     kind,
                                     last_y: self.cursor.1,
@@ -1905,11 +1938,11 @@ impl WindowHandler for Ms20Window {
                 if self.macro_release() {
                     return EventStatus::Captured;
                 }
-                if self.drag_lfo_depth.take().is_some() {
+                if self.lfo_drags.depth.take().is_some() {
                     self.panel.lfo_depth_drag_lfo = None;
                     return EventStatus::Captured;
                 }
-                if self.drag_lfo_knob.take().is_some() {
+                if self.lfo_drags.knob.take().is_some() {
                     return EventStatus::Captured;
                 }
                 if let Some((lfo_idx, _)) = self.panel.lfo_drag.take() {
@@ -2169,6 +2202,46 @@ impl Editor for Ms20Editor {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn losing_focus_lets_go_of_the_lfo_drags_and_the_wheel_works_again() {
+        let mut lfo = LfoDrags {
+            knob: Some(DragLfoKnob {
+                lfo: 1,
+                kind: LfoKnobKind::Phase,
+                last_y: 10.0,
+                travel: 0.3,
+            }),
+            depth: Some(DragLfoDepth {
+                lfo: 2,
+                target: LfoModTarget::LpCut,
+                last_y: 10.0,
+                depth: 0.5,
+            }),
+        };
+        assert!(lfo.held());
+        assert!(
+            wheel_held_off(false, &lfo, false),
+            "a drag holds the wheel off"
+        );
+        lfo.release();
+        assert!(lfo.knob.is_none() && lfo.depth.is_none());
+        assert!(!lfo.held());
+        assert!(
+            !wheel_held_off(false, &lfo, false),
+            "the wheel stays held off"
+        );
+        // Each held alone holds it off too.
+        lfo.depth = Some(DragLfoDepth {
+            lfo: 0,
+            target: LfoModTarget::Pw,
+            last_y: 0.0,
+            depth: 0.0,
+        });
+        assert!(wheel_held_off(false, &lfo, false));
+        lfo.release();
+        assert!(wheel_held_off(true, &lfo, false) && wheel_held_off(false, &lfo, true));
+    }
 
     #[test]
     fn editor_size_tracks_the_current_drawer_without_a_window() {
