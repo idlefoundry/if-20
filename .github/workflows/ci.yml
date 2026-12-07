@@ -59,7 +59,9 @@ jobs:
   build:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 120
+    # The first full Linux run with ngspice required (b128a6e) took 113 minutes on the
+    # two-core runner: its reference decks run at the step caps the Jammy lane needed.
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
