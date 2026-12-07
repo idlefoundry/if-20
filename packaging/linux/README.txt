@@ -37,6 +37,9 @@ instrument's state, in ~/.local/share/idle-foundry/if-20/standalone. if20-standa
 lists its options: --no-devices opens it without touching audio or MIDI hardware, and
 --state-dir DIR keeps a session elsewhere.
 
+if20-mcp, installed beside it, is the MCP bridge an AI agent's client starts to operate the
+application once SETTINGS > AGENTS allows it (off by default; see the README).
+
 Uninstall
 ---------
     ./uninstall.sh            (or ./uninstall.sh --system, --prefix DIR, as installed)

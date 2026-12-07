@@ -141,7 +141,7 @@ pub struct TypedPopover {
 
 /// The typed-value popover's box: above the knob, inside the face.
 pub fn typed_popover_rect(pop: &TypedPopover, fw: f32, fh: f32, sk: f32) -> [f32; 4] {
-    let (w, h) = (300.0 * sk, 74.0 * sk);
+    let (w, h) = (390.0 * sk, 74.0 * sk);
     let x = (pop.cx - w * 0.5).clamp(4.0, (fw - w - 4.0).max(4.0));
     let y = (pop.cy - h - 46.0 * sk).clamp(4.0, (fh - h - 4.0).max(4.0));
     [x, y, x + w, y + h]

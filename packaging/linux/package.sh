@@ -27,7 +27,7 @@ set -euo pipefail
 packaging_start linux
 
 here="$root/packaging/linux"
-standalone=(if20-standalone IF-20.desktop com.idlefoundry.if20.png)
+standalone=(if20-standalone if20-mcp IF-20.desktop com.idlefoundry.if20.png)
 for f in "${standalone[@]}"; do
     if [ ! -e "$bundles/$f" ]; then
         echo "linux/package.sh: $bundles/$f is missing: build the application first (scripts/standalone.sh)" >&2
@@ -40,7 +40,8 @@ mkdir -p "$stage"
 cp -R "$bundles/IF-20.vst3" "$stage/"
 cp "$bundles/IF-20.clap" "$stage/"
 for f in "${standalone[@]}"; do cp "$bundles/$f" "$stage/"; done
-chmod 755 "$stage/IF-20.clap" "$stage"/IF-20.vst3/Contents/*/IF-20.so "$stage/if20-standalone"
+chmod 755 "$stage/IF-20.clap" "$stage"/IF-20.vst3/Contents/*/IF-20.so "$stage/if20-standalone" \
+    "$stage/if20-mcp"
 chmod 644 "$stage/IF-20.desktop" "$stage/com.idlefoundry.if20.png"
 mkdir -p "$stage/IF-20.vst3/Contents/Resources"
 docs "$stage/IF-20.vst3/Contents/Resources"

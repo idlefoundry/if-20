@@ -982,7 +982,7 @@ pub fn draw_rail_controls(
             label,
             (rect[0] + rect[2]) * 0.5,
             (rect[1] + rect[3]) * 0.5,
-            if label.len() > 2 { 1.6 * sk } else { 2.2 * sk },
+            if label.len() > 2 { 1.35 * sk } else { 2.2 * sk },
             if active {
                 Color::from_rgba8(30, 14, 4, 250)
             } else if hovered {

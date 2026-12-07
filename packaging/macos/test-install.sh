@@ -38,6 +38,10 @@ bin="$app/Contents/MacOS/if20-standalone"
 for arch in arm64 x86_64; do lipo "$bin" -verify_arch "$arch" || fail "$bin has no $arch slice"; done
 [ -f "$app/Contents/Resources/LICENSE.txt" ] || fail "$app has no LICENSE.txt"
 codesign --verify --strict "$app" || fail "$app's signature does not verify"
+for arch in arm64 x86_64; do
+    lipo "$app/Contents/MacOS/if20-mcp" -verify_arch "$arch" || fail "if20-mcp has no $arch slice"
+done
+"$app/Contents/MacOS/if20-mcp" --version > /dev/null || fail "if20-mcp --version failed"
 help="$("$bin" --help)" || fail "$bin --help exited $?"
 case "$help" in "IF-20 standalone"*) ;; *) fail "$bin --help printed: $help" ;; esac
 echo "  $app ($(lipo -archs "$bin")), --help: exit 0"

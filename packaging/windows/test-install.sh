@@ -38,7 +38,7 @@ if [ "$rc" != 0 ]; then
 fi
 for f in "$clap" "$vst3/Contents/x86_64-win/IF-20.vst3" "$vst3/Contents/Resources/LICENSE.txt" \
     "$app/LICENSE.txt" "$app/THIRD-PARTY-NOTICES.txt" "$app/licenses/clap-LICENSE.txt" "$app/unins000.exe" \
-    "$app/IF-20.exe" "$app/IF-20.ico" "$shortcut"; do
+    "$app/IF-20.exe" "$app/if20-mcp.exe" "$app/IF-20.ico" "$shortcut"; do
     [ -f "$f" ] || fail "not installed: $f"
     echo "  $f"
 done
