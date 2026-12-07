@@ -234,3 +234,9 @@ and on M4 Pro with `REQUIRE_NGSPICE=1`.
 | Forced low-pass PEAK 7 difference, 2026-11-23 | −91.3 dB | −91.3 dB |
 | ngspice window-level error at PEAK 7 / 10, 2026-11-06 | 0.95 / 34.40 dB | 0.95 / 34.40 dB |
 | ngspice window-level error at PEAK 7 / 10, 2026-11-23 | 1.00 / 36.32 dB | 1.00 / 36.31 dB |
+
+On Legion, the full release package run (`cargo test --release -p ms20` with
+`--no-fail-fast -- --nocapture`) finished with 250 passed, 0 failed, and 0 ignored.
+The debug `hi_switch` run passed all six tests. Formatting and workspace Clippy
+also passed with `cargo fmt --all -- --check` and
+`cargo clippy --workspace --all-targets -- -D warnings`.
