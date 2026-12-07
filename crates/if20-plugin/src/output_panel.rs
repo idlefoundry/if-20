@@ -1014,7 +1014,7 @@ impl PresetMenuLayout {
     /// The SETTINGS chip at the right of the user column's header (opens the settings card).
     pub fn settings_rect(&self) -> [f32; 4] {
         let h = self.header_rect(2);
-        let w = 104.0 * self.sk;
+        let w = 124.0 * self.sk;
         [h[2] - w, h[1], h[2], h[3]]
     }
 
