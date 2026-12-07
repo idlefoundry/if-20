@@ -35,7 +35,7 @@ find . -type f ! -name VENDORED.md ! -name PATCHES.md -print0 | LC_ALL=C sort -z
 | `clap/` (unmodified, as in `clap/VENDORED.md`) | `67259d07eca07bb095486e09c7d177a3d4f6217ffc48c95bcb409b1bfadbbb57` |
 | `AudioUnitSDK/` (unmodified, as in `AudioUnitSDK/VENDORED.md`) | `8a49a7e53a5e0f8fe4518671e1ab35a232a0117cf820df87ab5c58a9ce7a86bd` |
 | `clap-wrapper/` upstream v0.16.0 as copied, before the patches (`clap-wrapper/PATCHES.md`) | `8a2ba5677ba806cee610fef7247df7787fc34455f07608c9181eedd76026b8ae` |
-| `clap-wrapper/` as vendored here, with the patches applied | `0238053e9fa3842cff891f7c2b71fdc3f2512b2a7341416418106a833191debc` |
+| `clap-wrapper/` as vendored here, with the patches applied | `bbd30fc12f82858f678c815c934e9e71a931d5a7b8074e43bf2ddb9f423fd227` |
 
 The patched clap-wrapper hash differs from the pristine one because `PATCHES.md`'s changes edit
 `src/wrapasauv2.cpp`, `src/detail/auv2/` and the files it lists; recompute it after any update.

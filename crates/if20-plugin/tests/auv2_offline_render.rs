@@ -51,12 +51,31 @@ fn the_audio_unit_declares_reports_and_forwards_offline_render() {
         "CLAP_RENDER_REALTIME",
         "has_hard_realtime_requirement",
         "kAudioUnitErr_InvalidPropertyValue",
+        // A plugin refusing the mode: an error, and the cached flag left as it was.
+        "if (!render->set(",
+        "kAudioUnitErr_CannotDoInCurrentContext",
     ] {
         assert!(
             case.contains(needed),
             "SetProperty(OfflineRender) lacks {needed}"
         );
     }
+    // The flag is stored only after the plugin took the mode, and read and written atomically.
+    let refusal = case.find("kAudioUnitErr_CannotDoInCurrentContext").unwrap();
+    let store = case
+        .find("_offlineRender.store(offline)")
+        .expect("an atomic store");
+    assert!(
+        store > refusal,
+        "the flag is set before the plugin's answer"
+    );
+    assert!(get.contains("_offlineRender.load()"));
+    let header = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../third_party/clap-wrapper/src/detail/auv2/auv2_base_classes.h"),
+    )
+    .unwrap();
+    assert!(header.contains("std::atomic_bool _offlineRender{false};"));
     // Writable, one UInt32.
     let declared = &info[info.find("case kAudioUnitProperty_OfflineRender:").unwrap()..];
     let declared = &declared[..declared.find("return noErr;").unwrap()];

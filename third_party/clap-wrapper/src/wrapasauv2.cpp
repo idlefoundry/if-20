@@ -983,7 +983,7 @@ OSStatus WrapAsAUV2::GetProperty(AudioUnitPropertyID inID, AudioUnitScope inScop
         *static_cast<UInt32 *>(outData) = (IsBypassEffect() ? 1 : 0);  // NOLINT
         return noErr;
       case kAudioUnitProperty_OfflineRender:
-        *static_cast<UInt32 *>(outData) = (_offlineRender ? 1 : 0);  // NOLINT
+        *static_cast<UInt32 *>(outData) = (_offlineRender.load() ? 1 : 0);  // NOLINT
         return noErr;
         //    case kAudioUnitProperty_InPlaceProcessing:
         //      *static_cast<UInt32*>(outData) = (mProcessesInPlace ? 1 : 0); // NOLINT
@@ -1118,7 +1118,8 @@ OSStatus WrapAsAUV2::SetProperty(AudioUnitPropertyID inID, AudioUnitScope inScop
       {
         // patch 8: a host bouncing offline sets this; the CLAP render extension tells the
         // plugin (nih-plug: ProcessMode::Offline, read again at every block), as the VST3
-        // wrapper does from setupProcessing(). A plugin that must run in real time refuses.
+        // wrapper does from setupProcessing(). A plugin that must run in real time, or that
+        // refuses the mode, leaves the property as it was.
         if (inData == nullptr || inDataSize < sizeof(UInt32))
         {
           return kAudioUnitErr_InvalidPropertyValue;
@@ -1130,9 +1131,12 @@ OSStatus WrapAsAUV2::SetProperty(AudioUnitPropertyID inID, AudioUnitScope inScop
           {
             return kAudioUnitErr_InvalidPropertyValue;
           }
-          render->set(_plugin->_plugin, offline ? CLAP_RENDER_OFFLINE : CLAP_RENDER_REALTIME);
+          if (!render->set(_plugin->_plugin, offline ? CLAP_RENDER_OFFLINE : CLAP_RENDER_REALTIME))
+          {
+            return kAudioUnitErr_CannotDoInCurrentContext;
+          }
         }
-        _offlineRender = offline;
+        _offlineRender.store(offline);
         return noErr;
       }
       case kAudioUnitProperty_MIDIOutputCallbackInfo:

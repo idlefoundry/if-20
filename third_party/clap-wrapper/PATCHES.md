@@ -122,7 +122,10 @@ play it in GarageBand or Logic, and record the tag, commit and hash here.
    scope; `SetProperty()` keeps the value and passes it on through the CLAP render extension
    (`clap_plugin_render.set()`, `CLAP_RENDER_OFFLINE` or `CLAP_RENDER_REALTIME`), as the VST3
    wrapper does from `setupProcessing()`; a plugin with a hard real-time requirement refuses
-   offline with `kAudioUnitErr_InvalidPropertyValue`. NIH-plug reads the mode again at every
+   offline with `kAudioUnitErr_InvalidPropertyValue`, and a plugin whose `set()` returns false
+   with `kAudioUnitErr_CannotDoInCurrentContext`; either way the property keeps its value (an
+   atomic flag, so `GetProperty()` and `SetProperty()` from different threads do not race).
+   NIH-plug reads the mode again at every
    block, so the change needs no reinitialization. AU `Reset()` is not forwarded to the
    plugin's `clap_plugin.reset()`: hosts call it from the main thread while a render may be
    running, and the CLAP call belongs to the audio thread.
