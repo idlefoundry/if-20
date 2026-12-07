@@ -66,3 +66,18 @@ On both builds, `cargo test --offline -p ms20 --release --test shapers -- --noca
 passed all three tests with `REQUIRE_NGSPICE=1` and `IF20_NO_TIMING_LIMITS=1`. The same
 test target passed all three in debug on Arch. Arch also passed `cargo fmt --all -- --check`
 and `cargo clippy --offline --workspace --all-targets -- -D warnings`.
+
+## The same reset in the pitch matrix
+
+The Jammy sweep also exposed `vco1_pitch_from_its_cv_matches_ngspice_at_every_scale`.
+The 2026-11-06 VCO 1 pitch deck for C-3 with one ladder section uses CV
+4.191404469946773 V and `tran 4.784533e-7 0.5114829 0.5 4.784533e-7`. SPARSE stopped
+at Q5 at 0.109584 s with a step of 5.98067 × 10⁻¹⁹ s. Saving that reset showed the ramp
+rising through 8.15094 V while its last accepted step fell to 7.3 fs. The byte-identical
+Arch SPARSE deck finished with 46,666 saved points and a measured pitch of
+1,045.026090694 Hz.
+
+This pitch deck also selects KLU. The original-cap Jammy KLU run finished with a pitch of
+1,045.026093745 Hz, 0.000005 cent above the Arch SPARSE reference. Halving the cap to
+239.2267 ns gave 1,045.022648243 Hz, a change of 0.005708 cent from the original-cap KLU
+reference. The comparison against the model retains its 0.05 cent ceiling.
