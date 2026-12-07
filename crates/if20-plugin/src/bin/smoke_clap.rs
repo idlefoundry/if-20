@@ -25,6 +25,9 @@ use clap_sys::ext::params::{
     clap_host_params, clap_param_clear_flags, clap_param_info, clap_param_rescan_flags,
     clap_plugin_params, CLAP_EXT_PARAMS,
 };
+use clap_sys::ext::render::{
+    clap_plugin_render, CLAP_EXT_RENDER, CLAP_RENDER_OFFLINE, CLAP_RENDER_REALTIME,
+};
 use clap_sys::ext::state::{clap_plugin_state, CLAP_EXT_STATE};
 use clap_sys::factory::plugin_factory::{clap_plugin_factory, CLAP_PLUGIN_FACTORY_ID};
 use clap_sys::host::clap_host;
@@ -489,6 +492,26 @@ fn main() {
         );
         println!("CLAP_EXT_GUI: embedded GUI supported, size={gw}x{gh}");
         assert_eq!((gw, gh), (1480, 871));
+
+        // The render extension: what the AUv2 wrapper's kAudioUnitProperty_OfflineRender and
+        // the VST3 wrapper's offline process mode call, so a bounce switches to ULTRA.
+        let render_ext = (plugin.get_extension.unwrap())(plugin_ptr, CLAP_EXT_RENDER.as_ptr())
+            as *const clap_plugin_render;
+        assert!(!render_ext.is_null(), "missing CLAP_EXT_RENDER extension");
+        let rext = &*render_ext;
+        assert!(
+            !(rext.has_hard_realtime_requirement.unwrap())(plugin_ptr),
+            "IF-20 must be able to render offline"
+        );
+        assert!(
+            (rext.set.unwrap())(plugin_ptr, CLAP_RENDER_OFFLINE),
+            "render.set(offline)"
+        );
+        assert!(
+            (rext.set.unwrap())(plugin_ptr, CLAP_RENDER_REALTIME),
+            "render.set(realtime)"
+        );
+        println!("CLAP_EXT_RENDER: offline and realtime both accepted");
 
         assert!(
             (plugin.start_processing.unwrap())(plugin_ptr),
