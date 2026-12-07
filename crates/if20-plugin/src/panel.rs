@@ -114,6 +114,7 @@ use crate::output_panel::{
     OutputAssets, OutputUiState, PresetMenuLayout, PresetMenuView, RailRects, OUTPUT_MANIFEST_JSON,
 };
 use crate::user_presets::UserPresetSummary;
+use plugin_kit_learn::Cc;
 
 /// Real-time telemetry & state needed to render whichever lower drawer is active (plus knob mod rings).
 pub struct DrawerRenderInput<'a> {
@@ -270,9 +271,9 @@ pub struct PanelRenderer {
     /// MIDI Learn: the [`LEARNABLE`] index armed for learning.
     pub midi_armed: Option<usize>,
     /// MIDI Learn: `(channel, cc)` bound to each [`LEARNABLE`] index.
-    pub midi_cc: Vec<Option<(u8, u8)>>,
+    pub midi_cc: [Option<Cc>; LEARNABLE_COUNT],
     prev_midi_armed: Option<usize>,
-    prev_midi_cc: Vec<Option<(u8, u8)>>,
+    prev_midi_cc: [Option<Cc>; LEARNABLE_COUNT],
     prev_bar_state: Option<BarState>,
 }
 
@@ -926,9 +927,9 @@ impl PanelRenderer {
             save_prompt: None,
             vfd_message: None,
             midi_armed: None,
-            midi_cc: vec![None; LEARNABLE_COUNT],
+            midi_cc: [None; LEARNABLE_COUNT],
             prev_midi_armed: None,
-            prev_midi_cc: vec![None; LEARNABLE_COUNT],
+            prev_midi_cc: [None; LEARNABLE_COUNT],
             prev_bar_state: None,
         }
     }
@@ -1663,13 +1664,10 @@ impl PanelRenderer {
             midi_armed_cc: self
                 .midi_armed
                 .and_then(|i| self.midi_cc.get(i).copied().flatten())
-                .map(|(_, cc)| cc),
+                .map(|controller| controller.cc),
         };
         let preset_changed = self.prev_bar_state.as_ref() != Some(&cur_bar_state);
         let menu_was_open = self.prev_bar_state.as_ref().is_some_and(|b| b.menu_open);
-        if self.midi_cc.len() != LEARNABLE_COUNT {
-            self.midi_cc.resize(LEARNABLE_COUNT, None);
-        }
         let midi_changed =
             self.midi_armed != self.prev_midi_armed || self.midi_cc != self.prev_midi_cc;
         let spots = self.midi_spots();
@@ -1853,7 +1851,7 @@ impl PanelRenderer {
         self.prev_rings = rings;
         self.prev_bar_state = Some(cur_bar_state);
         self.prev_midi_armed = self.midi_armed;
-        self.prev_midi_cc.clone_from(&self.midi_cc);
+        self.prev_midi_cc = self.midi_cc;
         self.prev_rev2 = out_ui.rev2_active;
         self.prev_out_buttons = cur_out_buttons.clone();
         self.prev_out_readouts = cur_out_readouts.clone();
@@ -2237,9 +2235,9 @@ impl PanelRenderer {
             if armed {
                 draw_midi_learn_ring(&mut self.frame, sp, sk);
             }
-            if let (Some((_, cc)), true) = (cc, sp.badge) {
+            if let (Some(controller), true) = (cc, sp.badge) {
                 let b = self.midi_badge_bounds(sp);
-                draw_midi_cc_badge(&mut self.frame, b, cc, armed, sk);
+                draw_midi_cc_badge(&mut self.frame, b, controller.cc, armed, sk);
             }
         }
 
@@ -2249,7 +2247,11 @@ impl PanelRenderer {
             let midi_learn = self.midi_armed.map(|i| {
                 (
                     Self::learn_label(i),
-                    self.midi_cc.get(i).copied().flatten().map(|(_, cc)| cc),
+                    self.midi_cc
+                        .get(i)
+                        .copied()
+                        .flatten()
+                        .map(|controller| controller.cc),
                 )
             });
             let view = BarView {
@@ -4134,7 +4136,7 @@ mod tests {
 
         // Learned: disarmed, bound to CC 74 -> pill only
         r.midi_armed = None;
-        r.midi_cc[learn] = Some((0, 74));
+        r.midi_cc[learn] = Some(Cc { channel: 0, cc: 74 });
         let d = render(&mut r, &params, &fx);
         assert!(!d.is_empty());
         let bound_px = region(&r, decor);
@@ -4189,8 +4191,11 @@ mod tests {
         // Bound switch + Output button render without panicking
         let ftype = learnable_index("ftype").unwrap();
         let auto = learnable_index("auto_gain").unwrap();
-        r.midi_cc[ftype] = Some((1, 20));
-        r.midi_cc[auto] = Some((0, 127));
+        r.midi_cc[ftype] = Some(Cc { channel: 1, cc: 20 });
+        r.midi_cc[auto] = Some(Cc {
+            channel: 0,
+            cc: 127,
+        });
         r.midi_armed = Some(auto);
         assert!(!render(&mut r, &params, &fx).is_empty());
         r.render(

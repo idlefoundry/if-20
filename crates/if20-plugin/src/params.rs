@@ -3,6 +3,7 @@ use crate::lfo::{
     fade_from_travel, fade_to_travel, rate_from_travel, rate_to_travel, LfoDivision, LfoMode,
     LfoPatch, LfoSettings, LfoWave, SavedLfoPatch, LFOS,
 };
+use crate::midi_learn::PersistedMidiMap;
 use nih_plug::params::persist::PersistentField;
 use nih_plug::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -492,7 +493,7 @@ pub struct Ms20Params {
     #[persist = "arp_records"]
     pub arp_records: PersistedArpRecords,
     #[persist = "midi_map"]
-    pub midi_map: crate::midi_learn::PersistedMidiMap,
+    pub midi_map: PersistedMidiMap,
 }
 
 fn number_with_unit(text: &str, unit: &str) -> Option<f32> {
@@ -733,7 +734,7 @@ impl Default for Ms20Params {
             preset_idx: Arc::new(AtomicU32::new(0)),
             lfo_patch: PersistedLfoPatch::default(),
             arp_records: PersistedArpRecords::default(),
-            midi_map: crate::midi_learn::PersistedMidiMap::default(),
+            midi_map: PersistedMidiMap::default(),
         }
     }
 }
