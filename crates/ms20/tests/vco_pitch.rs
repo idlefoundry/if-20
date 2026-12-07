@@ -86,8 +86,16 @@ fn check(cal: Calibration, section: Section, ceilings: [f64; 2]) {
                     let typed =
                         ms20_circuit::circuit::section_with(section, &panel, &cal.trims, cal.build)
                             .expect("section");
+                    // Jammy's SPARSE build loses convergence during this VCO 1 reset.
+                    // KLU resolves it on the original time grid (shapers-jammy-report.md).
+                    let linear_solver =
+                        if cal == &OLD && section == Section::Vco1 && sections == 1 && cv == KEYS[2] {
+                            "klu "
+                        } else {
+                            ""
+                        };
                     let mut deck = format!(
-                        "MS-20 {id} section, ideal CV; omarchy\n.temp 25\n.options method=gear maxord=2 reltol=1e-6 abstol=1e-14 vntol=1e-9 chgtol=1e-18 trtol=1\n"
+                        "MS-20 {id} section, ideal CV; omarchy\n.temp 25\n.options {linear_solver}method=gear maxord=2 reltol=1e-6 abstol=1e-14 vntol=1e-9 chgtol=1e-18 trtol=1\n"
                     );
                     deck.push_str(&ms20_lab::models::library());
                     for (rail, volts) in ms20_circuit::circuit::RAILS {
