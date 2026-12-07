@@ -919,9 +919,10 @@ impl PolyEngine {
         });
     }
 
-    /// Whether voice `idx` sounds (one a late worker still holds does).
+    /// Whether voice `idx` sounds (waiting for a worker still holding its pair, as note
+    /// events do).
     fn slot_active(&self, idx: usize) -> bool {
-        try_lock(&self.pairs[idx % PAIRS]).is_none_or(|p| p.v[idx / PAIRS].active)
+        self.with_voice(idx, |v| v.active)
     }
 
     /// Pair runs not heard so far (a worker past the block's deadline, or still holding the
@@ -1334,7 +1335,12 @@ impl PolyEngine {
             // Collect active voices (always include Voice 0 so MG LED stays alive on idle)
             let mut active_count = 0usize;
             for i in 0..MAX_TOTAL_VOICES {
-                if i == 0 || self.meta[i].held || self.slot_active(i) {
+                // (Never waiting for a pair a late worker holds: its voices sit this span out.
+                // Counting them would let an idle voice of it play.)
+                if i == 0
+                    || self.meta[i].held
+                    || try_lock(&self.pairs[i % PAIRS]).is_some_and(|p| p.v[i / PAIRS].active)
+                {
                     active_list[active_count] = i;
                     active_count += 1;
                 }
@@ -1430,8 +1436,12 @@ impl PolyEngine {
                 };
                 let held = m.held;
                 // (A pair a late worker still holds is left as it is: silent for the span.)
+                // Only a sounding voice plays (voice 0 always): an idle one stays as it stopped.
                 if let Some(mut p) = try_lock(&self.pairs[idx % PAIRS]) {
                     let v = &mut p.v[idx / PAIRS];
+                    if idx != 0 && !v.active {
+                        continue;
+                    }
                     v.playing = true;
                     v.held = held;
                     v.panel = panel;

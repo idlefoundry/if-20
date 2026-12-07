@@ -2751,7 +2751,10 @@ impl Envelope {
                     self.counters.contour_restarts += 1;
                 }
                 let (dg0, dg1) = (self.dg_at(self.comp.t), self.dg_at(self.comp.t + h));
-                let (s, ag, pin) = window_step(
+                // Newton's cap is a rejected step, as a large error is: the step is cut until
+                // H_MIN (a voice once stopped here for good when its released contour moved
+                // too far for one step).
+                let (s, ag, pin) = match window_try(
                     &self.d,
                     &self.comp,
                     dg0,
@@ -2759,7 +2762,15 @@ impl Envelope {
                     &mut self.counters,
                     h,
                     out.vca,
-                )?;
+                ) {
+                    Ok(r) => r,
+                    Err(e) if e.is_empty() && h > H_MIN => {
+                        self.contour = saved.clone();
+                        h = (h * 0.25).max(H_MIN);
+                        continue;
+                    }
+                    Err(e) => return Err(capped_message(e, h, out.vca, &self.comp)),
+                };
                 let err = self.step_error(&s, h);
                 let mid = 0.5 * (self.comp.ag + ag);
                 let coupled = (mid - ag_pred).abs() < 0.5 * self.gate_delta_over(mid, h)
@@ -3498,11 +3509,38 @@ fn input_pin(
     Err("IC23.e input solve stopped at its cap".into())
 }
 
-/// One implicit (variable-step BDF2, backward Euler after a discontinuity) step of C41,
-/// Q21's base and collector and IC23.e's input over `h`, with the VCA output `vca` at its
-/// end. Returns the new state, attack gate and pin; commits nothing.
+/// `window_try`, its Newton cap named.
 #[allow(clippy::too_many_arguments)]
 fn window_step(
+    d: &Data,
+    comp: &Comparator,
+    dg0: f64,
+    dg: f64,
+    c: &mut Counters,
+    h: f64,
+    vca: f64,
+) -> Result<([f64; 4], f64, f64), String> {
+    window_try(d, comp, dg0, dg, c, h, vca).map_err(|e| capped_message(e, h, vca, comp))
+}
+
+/// A Newton cap's message (the empty error `window_try` gives for it), or `e` itself.
+fn capped_message(e: String, h: f64, vca: f64, comp: &Comparator) -> String {
+    if e.is_empty() {
+        format!(
+            "EG2 comparator Newton stopped at its cap: h {h:e}, vca {vca}, from {:?}",
+            comp.s
+        )
+    } else {
+        e
+    }
+}
+
+/// One implicit (variable-step BDF2, backward Euler after a discontinuity) step of C41,
+/// Q21's base and collector and IC23.e's input over `h`, with the VCA output `vca` at its
+/// end. Returns the new state, attack gate and pin; commits nothing. Newton's cap is an empty
+/// error, which allocates nothing.
+#[allow(clippy::too_many_arguments)]
+fn window_try(
     d: &Data,
     comp: &Comparator,
     dg0: f64,
@@ -3599,10 +3637,9 @@ fn window_step(
         }
     }
     c.capped += 1;
-    Err(format!(
-        "EG2 comparator Newton stopped at its cap: h {h:e}, vca {vca}, from {:?} to {s:?}",
-        comp.s
-    ))
+    // (Empty: allocates nothing, so that a caller may take it as a rejected step; see
+    // `window_step`.)
+    Err(String::new())
 }
 
 #[cfg(test)]
