@@ -377,16 +377,19 @@ pub fn converter_frequency(ng: &Ngspice, hz: f64, root: &Path) -> Result<Convert
     let start = settled_start + width;
     let duration = start + width;
     let step = 5e-6_f64.min(1.0 / (100.0 * hz));
+    // The 1 kHz fixture needs finer steps at the timing pulse edges to keep
+    // their mean charge stable between the two settling windows.
+    let max_step = if hz == 1000.0 { 0.3125e-6 } else { step };
     let mut s = deck(
         &panel,
         C5::Drawing,
         &format!("v_fixture_signal esp_input 0 SIN(0 .4 {hz:.17e})"),
     )?;
     s.push_str(".save v(esp_cv_drive)\n");
-    let analysis = format!("tran {step:.17e} {duration:.17e} 0 {step:.17e}");
+    let analysis = format!("tran {step:.17e} {duration:.17e} 0 {max_step:.17e}");
     let mut p = aux::run_esp_cached(ng, &s, &[&analysis], root)?;
     let p = p.remove(0);
-    validate_transient(&p, duration, step)?;
+    validate_transient(&p, duration, max_step)?;
     let response = frequency_row(&p, hz, start, duration)?;
     let early = window(&p, "esp_cv_out", settled_start, start)?.0;
     let difference = response.cv_mean_v - early;
