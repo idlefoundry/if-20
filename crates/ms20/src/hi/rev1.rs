@@ -4540,6 +4540,25 @@ impl Rev1 {
         self.cal
     }
 
+    /// A 4x high-pass oscillation at or above the host's Nyquist frequency has at most
+    /// eight solver steps per cycle. Require a recent crossing and at least 0.5 V across
+    /// the diode voltage's extrema to distinguish strong limiting from small-signal ringing.
+    fn hp_is_limiting_above_host_nyquist(&self) -> bool {
+        let hp = &self.hp;
+        let period = hp.period_steps();
+        let since_crossing = hp.count as f64 - hp.crossings[1];
+        if !(2.0..=8.0).contains(&period) || since_crossing > period + 1.0 {
+            return false;
+        }
+        let (min, max) = hp
+            .hist
+            .iter()
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(min, max), p| {
+                (min.min(p[hp.track]), max.max(p[hp.track]))
+            });
+        max - min >= 0.5
+    }
+
     /// Changes to the second rate built beside this one ([`Rev1::with_rates`]), carrying the
     /// state: each capacitor's voltage and current, and each junction charge's, mapped exactly to
     /// the new step's companions (as a new prewarping does); Newton's last solutions kept, its
@@ -5625,8 +5644,10 @@ const RING: usize = 64;
 /// later, so the model's time is the same at either rate and its state carries across
 /// ([`Rev1::switch_rate`]). Going up, the inner interpolator is loaded from the ring of inputs and
 /// the model takes the half step the four-times path would have taken; the output is read from
-/// the ring until the inner decimator holds only four-times outputs. Going down, the change
-/// follows a step on the twice-rate grid and the ring holds the outputs the delay still owes.
+/// the ring until the inner decimator holds only four-times outputs. Going down, the inner
+/// decimator keeps filtering its four-times history. The new input pairs come from the twice-rate
+/// solve with an interpolated half-step. Once the old samples leave the filter, the output fades
+/// to the ring at the same latency.
 #[derive(Debug, Clone)]
 struct Switch {
     up: super::up::Up2,
@@ -5638,7 +5659,9 @@ struct Switch {
     four: bool,
     want_four: bool,
     pending: f64,
-    settle: usize,
+    /// Twice-rate samples left in the current output handoff.
+    handoff: usize,
+    smooth_return: bool,
     hold: usize,
     hold_steps: usize,
     switches: u64,
@@ -5665,24 +5688,55 @@ impl Switch {
             let ya = m.step(a)[self.read];
             self.yout[self.at] = ya;
             let o = self.down.push(self.pending, ya);
-            let out = if self.settle > 0 {
-                self.settle -= 1;
+            let out = if self.handoff > 0 {
+                self.handoff -= 1;
                 Switch::back(&self.yout, self.at, self.d)
             } else {
                 o
             };
-            if !self.want_four && self.hold == 0 && m.switch_rate().is_ok() {
-                self.four = false;
-                self.hold = self.hold_steps;
-                self.switches += 1;
-            } else {
-                self.pending = m.step(b)[self.read];
+            if !self.want_four && self.hold == 0 {
+                let smooth = m.hp_is_limiting_above_host_nyquist();
+                if m.switch_rate().is_ok() {
+                    self.four = false;
+                    self.pending = ya;
+                    // Allow 2*d+1 steps to replace the FIR history, then d to fade it out.
+                    self.handoff = 3 * self.d + 1;
+                    self.smooth_return = smooth;
+                    self.hold = self.hold_steps;
+                    self.switches += 1;
+                    return out;
+                }
             }
+            self.pending = m.step(b)[self.read];
             out
         } else {
             let y = m.step(Switch::back(&self.xin, self.at, self.d))[self.read];
             self.yout[self.at] = y;
-            let out = Switch::back(&self.yout, self.at, self.d);
+            let delayed = Switch::back(&self.yout, self.at, self.d);
+            let out = if self.handoff > 0 {
+                let next = if self.smooth_return {
+                    // The first twice-rate steps can re-lock the ultrasonic oscillation
+                    // and create a broadband transient. A short binomial FIR rounds that
+                    // transient before decimation. Its four-step delay lasts only until
+                    // the handoff fades to the normal ring.
+                    let at = |n| Switch::back(&self.yout, self.at, n);
+                    (y + at(8)
+                        + 8.0 * (at(1) + at(7))
+                        + 28.0 * (at(2) + at(6))
+                        + 56.0 * (at(3) + at(5))
+                        + 70.0 * at(4))
+                        / 256.0
+                } else {
+                    y
+                };
+                let filtered = self.down.push((self.pending + next) * 0.5, next);
+                self.pending = next;
+                let mix = self.handoff.min(self.d) as f64 / self.d as f64;
+                self.handoff -= 1;
+                delayed + mix * (filtered - delayed)
+            } else {
+                delayed
+            };
             if self.want_four && self.hold == 0 && m.switch_rate().is_ok() {
                 // The interpolator holds the inputs to the last one, then interpolates it: its
                 // on-grid output is the input the model just took, its other the half step on.
@@ -5692,7 +5746,7 @@ impl Switch {
                 }
                 let (_, b) = self.up.push(x);
                 self.pending = m.step(b)[self.read];
-                self.settle = 2 * self.d + 1;
+                self.handoff = 2 * self.d + 1;
                 self.four = true;
                 self.hold = self.hold_steps;
                 self.switches += 1;
@@ -5885,7 +5939,8 @@ impl Path {
                 four: false,
                 want_four: false,
                 pending: rest,
-                settle: 0,
+                handoff: 0,
+                smooth_return: false,
                 hold: 0,
                 hold_steps: (SWITCH_HOLD * 2.0 * host).ceil() as usize,
                 switches: 0,

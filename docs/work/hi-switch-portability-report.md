@@ -94,3 +94,149 @@ The baseline package run
 `cargo test --offline --release -p ms20 --no-fail-fast -- --nocapture`
 was stopped during `eg2_events` after the PEAK 10 experiment met the stop rule.
 The 73 library tests and the `adapt`, `eg1`, and `eg2_boundary` binaries had passed.
+
+## Phase sweep and output handoff
+
+The follow-up used the original platform arithmetic and solver tolerances on each host.
+The automatic switches occurred at host input samples 6880 and 41408 at 48 kHz. In
+each forced sweep one switch moved 0 to 23 host samples later while the other stayed
+at its automatic sample. The drive, controls, two held paths, and latency compensation
+were identical. The upswitch showed a repeating three-sample pattern, with slow
+variation from the changing control and drive. The 4× oscillation near the downswitch
+had a four-solver-step period on Mac, about one host sample. The host-grid offsets
+thus probe changes in its trajectory as well as phase. A separate finer sweep used
+both legal 2× grid positions within each host sample.
+
+In the Legion host-grid sweep the old downswitch ratio reached 11.018 at offset 3.
+The tested offsets did not produce a ratio of 16 on Legion with native math. The
+earlier single-arithmetic experiment did reach 16.620 on Legion. On Mac the host-grid
+downswitch ranged from 11.082 to 16.675. Phase and rounding affect the size, and the
+original Legion pass was specific to its trajectory and switch instant.
+
+The old downswitch changed directly from the inner 4× decimator to the delayed ring.
+That ring still held the on-grid half of the 4× waveform. It bypassed the inner
+anti-alias filter for the history it owed and then exposed the first new 2× steps.
+Continuing the inner decimator with midpoint-interpolated 2× samples removed the
+splice, but the first 2× steps still carried a broadband transient as the high-pass
+re-locked. On Mac the history-only prototype reached 16.060. Its largest second
+difference was 117.8 mV at host sample 34 after the switch, while samples 0 through 15
+stayed below 0.05 mV. Smoothing the first incoming samples, before decimation,
+reduced that late peak. Applying the extra smoothing to all returns caused both
+low-pass PEAK 7 no-step checks to fail, so it is applied only when the outgoing
+high-pass is strongly limiting above the host's Nyquist frequency.
+
+The final change keeps the working inner FIR history and feeds it interpolated
+half-steps from the new 2× solve. When the outgoing high-pass diode voltage was
+swinging at least 0.5 V peak to peak with a recent oscillation at or above the host's
+Nyquist frequency, a nine-tap binomial FIR smooths the incoming samples during the
+handoff. Observed diode spans on Mac were about 0.64 V at PEAK 10 and 0.002 V at
+PEAK 7 in the sweep. After 43 twice-rate samples have replaced the inner decimator
+history, the output fades to the normally delayed ring over the next 21. At 48 kHz
+the whole inner handoff lasts about 0.67 ms. There are no additional solves or
+allocations. The mean shift and its longer thump remain measurable. The original
+0.19 V ceiling for the automatic sweep and 11.0 ratio ceiling are still enforced,
+and the latter also covers all 48 scheduled offsets. The forced upswitch sometimes
+selects a different eventual 2× re-lock and raises the full-sweep peak above 0.19 V
+on both versions, as shown below. The forced check measures each moved edge.
+
+The Legion tables give the maximum absolute second difference Δ² in the preceding
+10 ms and following 1 ms for each held path, in that order. HI's ratio divides its
+post-switch Δ² peak by its pre-switch peak. HI peak voltage is from the first
+switch through 50 ms after the second. Arrows compare the original and final
+implementations. The held-path values are the same with both implementations.
+
+### 2× → 4× at PEAK 10
+
+| Offset (host samples) | HI ratio before → after | HI peak before → after (V) | Held 2× Δ² before / after (mV) | Held 4× Δ² before / after (mV) |
+|---:|---:|---:|---:|---:|
+| 0 | 4.070 → 4.070 | 0.1825 → 0.1795 | 18.223 / 7.758 | 57.870 / 5.393 |
+| 1 | 2.387 → 2.387 | 0.1838 → 0.1793 | 18.223 / 7.758 | 57.870 / 5.393 |
+| 2 | 3.656 → 3.656 | 0.2010 → 0.2010 | 18.223 / 7.758 | 57.870 / 5.393 |
+| 3 | 4.076 → 4.076 | 0.1838 → 0.1790 | 18.223 / 7.758 | 57.870 / 5.393 |
+| 4 | 2.388 → 2.388 | 0.1825 → 0.1795 | 18.223 / 7.758 | 57.870 / 5.393 |
+| 5 | 3.664 → 3.664 | 0.2013 → 0.2013 | 18.223 / 7.758 | 57.870 / 5.393 |
+| 6 | 4.077 → 4.077 | 0.1825 → 0.1795 | 18.223 / 7.758 | 57.870 / 5.393 |
+| 7 | 2.388 → 2.388 | 0.1834 → 0.1795 | 18.223 / 7.758 | 57.870 / 5.393 |
+| 8 | 3.669 → 3.669 | 0.2014 → 0.2014 | 18.223 / 7.758 | 57.870 / 5.393 |
+| 9 | 4.077 → 4.077 | 0.1834 → 0.1795 | 18.223 / 7.758 | 57.870 / 5.393 |
+| 10 | 2.389 → 2.389 | 0.1834 → 0.1795 | 18.223 / 7.758 | 57.870 / 5.393 |
+| 11 | 3.673 → 3.673 | 0.2015 → 0.2015 | 18.223 / 7.758 | 57.870 / 5.393 |
+| 12 | 4.078 → 4.078 | 0.1834 → 0.1795 | 18.223 / 7.758 | 57.870 / 5.393 |
+| 13 | 2.389 → 2.389 | 0.1834 → 0.1795 | 18.223 / 7.758 | 57.870 / 5.393 |
+| 14 | 3.679 → 3.679 | 0.2015 → 0.2015 | 18.223 / 7.758 | 57.870 / 5.393 |
+| 15 | 4.079 → 4.079 | 0.1834 → 0.1795 | 18.223 / 7.758 | 57.870 / 5.393 |
+| 16 | 2.390 → 2.390 | 0.1797 → 0.1795 | 18.223 / 7.758 | 57.870 / 5.393 |
+| 17 | 3.769 → 3.769 | 0.2021 → 0.2021 | 18.223 / 7.758 | 57.870 / 5.393 |
+| 18 | 4.088 → 4.088 | 0.1825 → 0.1795 | 18.223 / 7.758 | 57.870 / 5.393 |
+| 19 | 2.397 → 2.397 | 0.1838 → 0.1796 | 18.223 / 7.758 | 57.870 / 2.467 |
+| 20 | 3.824 → 3.824 | 0.1954 → 0.1954 | 18.223 / 3.638 | 57.870 / 1.673 |
+| 21 | 4.082 → 4.082 | 0.1834 → 0.1795 | 18.223 / 3.638 | 57.870 / 0.610 |
+| 22 | 2.396 → 2.396 | 0.1834 → 0.1797 | 18.223 / 3.638 | 57.870 / 0.610 |
+| 23 | 3.728 → 3.728 | 0.1962 → 0.1962 | 18.223 / 0.886 | 57.870 / 0.297 |
+
+### 4× → 2× at PEAK 10
+
+| Offset (host samples) | HI ratio before → after | HI peak before → after (V) | Held 2× Δ² before / after (mV) | Held 4× Δ² before / after (mV) |
+|---:|---:|---:|---:|---:|
+| 0 | 10.054 → 5.182 | 0.1825 → 0.1795 | 11.218 / 13.762 | 7.130 / 7.355 |
+| 1 | 10.200 → 5.274 | 0.1818 → 0.1779 | 11.218 / 13.762 | 7.130 / 7.355 |
+| 2 | 9.812 → 5.316 | 0.1793 → 0.1779 | 11.218 / 13.762 | 7.130 / 7.355 |
+| 3 | 11.018 → 5.501 | 0.1807 → 0.1779 | 11.218 / 13.762 | 7.130 / 7.355 |
+| 4 | 9.202 → 4.733 | 0.1800 → 0.1779 | 11.218 / 13.762 | 7.130 / 7.355 |
+| 5 | 9.793 → 4.853 | 0.1800 → 0.1779 | 11.218 / 13.762 | 7.130 / 7.355 |
+| 6 | 10.292 → 5.367 | 0.1797 → 0.1779 | 11.218 / 13.762 | 7.130 / 7.355 |
+| 7 | 10.031 → 5.332 | 0.1798 → 0.1779 | 11.218 / 13.762 | 7.130 / 7.355 |
+| 8 | 10.138 → 5.314 | 0.1797 → 0.1779 | 11.218 / 13.762 | 7.130 / 7.355 |
+| 9 | 10.002 → 5.212 | 0.1797 → 0.1779 | 11.218 / 13.762 | 7.130 / 7.355 |
+| 10 | 10.108 → 5.245 | 0.1797 → 0.1779 | 11.218 / 13.762 | 7.130 / 7.355 |
+| 11 | 10.021 → 5.196 | 0.1797 → 0.1779 | 11.218 / 13.762 | 7.130 / 7.355 |
+| 12 | 10.096 → 5.229 | 0.1796 → 0.1779 | 11.218 / 13.762 | 7.130 / 7.355 |
+| 13 | 10.037 → 5.197 | 0.1796 → 0.1779 | 11.218 / 13.762 | 7.130 / 7.355 |
+| 14 | 10.086 → 5.221 | 0.1795 → 0.1779 | 11.218 / 13.762 | 7.130 / 7.355 |
+| 15 | 10.048 → 5.200 | 0.1796 → 0.1779 | 11.218 / 13.762 | 7.130 / 7.355 |
+| 16 | 10.084 → 5.215 | 0.1795 → 0.1779 | 11.218 / 13.762 | 7.130 / 7.355 |
+| 17 | 10.039 → 5.198 | 0.1795 → 0.1779 | 11.218 / 13.762 | 7.130 / 7.355 |
+| 18 | 10.061 → 5.208 | 0.1795 → 0.1779 | 11.218 / 13.762 | 7.130 / 7.355 |
+| 19 | 10.044 → 5.202 | 0.1795 → 0.1779 | 11.218 / 13.762 | 7.130 / 7.355 |
+| 20 | 10.052 → 5.205 | 0.1795 → 0.1779 | 11.218 / 13.762 | 7.130 / 7.355 |
+| 21 | 10.044 → 5.201 | 0.1795 → 0.1779 | 11.218 / 13.762 | 7.130 / 7.355 |
+| 22 | 10.048 → 5.203 | 0.1795 → 0.1779 | 11.218 / 13.762 | 7.130 / 7.355 |
+| 23 | 10.044 → 5.201 | 0.1795 → 0.1779 | 11.218 / 13.762 | 7.130 / 7.355 |
+
+### Half-sample timing
+
+The temporary probe used 24 offsets in consecutive twice-rate steps (0 to 11.5 host
+samples). To select the second half of a host sample it requested the switch at the
+start of that sample and set the existing rate hold to two twice-rate steps. The
+switch remained on the twice-rate grid. The peak original Legion downswitch ratio
+was 12.618 at offset 0.5, with 90.027 mV maximum second difference and a 0.1799 V
+full-sweep peak. The held 2× peaks there were 11.218 / 13.762 mV and the held 4×
+peaks were 7.130 / 7.355 mV. The fix lowered that ratio to 10.526. The fixed Mac
+half-sample sweep peaked at 10.357 on the downswitch and 4.077 on the upswitch.
+These timing probes did not change production scheduling.
+
+## Verification of the handoff
+
+Both builds used Rust 1.97.1 and ngspice 47. The standalone release
+`cargo test --release -p ms20 --test hi_switch` passed all six tests on Legion
+and on M4 Pro with `REQUIRE_NGSPICE=1`.
+
+| Metric | Legion x86-64 | Mac ARM64 |
+|---|---:|---:|
+| Automatic PEAK 10 ratio at 2× → 4× | 4.070 | 4.069 |
+| Automatic PEAK 10 ratio at 4× → 2× | 5.182 | 10.357 |
+| Automatic PEAK 10 peak output | 0.179470 V | 0.177931 V |
+| Largest forced PEAK 10 upswitch ratio on the host grid | 4.088 | 4.088 |
+| Largest forced PEAK 10 downswitch ratio on the host grid | 5.501 | 10.357 |
+| Automatic PEAK 7 difference from the held path, 10 to 30 ms after the switch | −74.9 dB | −74.9 dB |
+| Automatic PEAK 7 downswitch ratio, HI / held 2× | 0.441 / 0.555 | 0.441 / 0.555 |
+| Forced low-pass PEAK 7 difference, 2026-11-06 | −99.2 dB | −99.2 dB |
+| Forced low-pass PEAK 7 difference, 2026-11-23 | −91.3 dB | −91.3 dB |
+| ngspice window-level error at PEAK 7 / 10, 2026-11-06 | 0.95 / 34.40 dB | 0.95 / 34.40 dB |
+| ngspice window-level error at PEAK 7 / 10, 2026-11-23 | 1.00 / 36.32 dB | 1.00 / 36.31 dB |
+
+On Legion, the full release package run (`cargo test --release -p ms20` with
+`--no-fail-fast -- --nocapture`) finished with 250 passed, 0 failed, and 0 ignored.
+The debug `hi_switch` run passed all six tests. Formatting and workspace Clippy
+also passed with `cargo fmt --all -- --check` and
+`cargo clippy --workspace --all-targets -- -D warnings`.
