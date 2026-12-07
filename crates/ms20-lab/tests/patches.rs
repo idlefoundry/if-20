@@ -514,6 +514,29 @@ fn patch_cache() -> std::path::PathBuf {
 // Runs ngspice through the Unix child CPU-limit wrapper.
 #[cfg(unix)]
 #[test]
+fn a_cache_entry_without_its_finished_record_is_run_again() {
+    let Some(ng) = plugin_kit_spice::for_test("an incomplete patch cache entry") else {
+        return;
+    };
+    let patch = patches::manual().expect("patches").remove(0);
+    for record in [None, Some(r#"{"status":"running"}"#)] {
+        let root = tempfile::tempdir().expect("cache root");
+        let work = patches::cache_work(&ng, &patch, root.path()).expect("cache path");
+        // As GitHub's Rust cache restored it (the directory, not its files), or as a run cut
+        // off before it finished left it.
+        std::fs::create_dir(&work).expect("directory");
+        if let Some(record) = record {
+            std::fs::write(work.join("settings.json"), record).expect("record");
+        }
+        let info = patches::run_gate_cached(&ng, &patch, root.path())
+            .unwrap_or_else(|e| panic!("{record:?}: {e}"));
+        assert_eq!(info["status"], "complete", "{record:?}");
+    }
+}
+
+// Runs ngspice through the Unix child CPU-limit wrapper.
+#[cfg(unix)]
+#[test]
 fn cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool() {
     let Some(ng) = plugin_kit_spice::for_test("cached patch guards") else {
         return;
