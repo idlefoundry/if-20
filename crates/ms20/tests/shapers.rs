@@ -39,6 +39,8 @@ struct Case {
     sections: usize,
     cv: f64,
     pw: f64,
+    /// KLU carries the stiff VCO 1 reset through the points where SPARSE loses convergence.
+    klu: bool,
     /// The triangle's and the pulse's ceilings, dB: a little above this test's first figures on
     /// omarchy (2026-11-09), a recorded shortfall where above the brief's 0.05.
     triangle: f64,
@@ -54,6 +56,7 @@ const CASES: [Case; 6] = [
         sections: 8,
         cv: 1.046_053_959_761_812_4,
         pw: 0.0,
+        klu: false,
         triangle: 0.055,
         pulse: 0.125,
     },
@@ -62,6 +65,7 @@ const CASES: [Case; 6] = [
         sections: 2,
         cv: 4.191_404_469_946_772_5,
         pw: 0.5,
+        klu: true,
         triangle: 1.25,
         pulse: 0.17,
     },
@@ -70,6 +74,7 @@ const CASES: [Case; 6] = [
         sections: 1,
         cv: 8.379_586_329_380_327,
         pw: 0.0,
+        klu: false,
         triangle: 2.9,
         pulse: 0.2,
     },
@@ -79,6 +84,7 @@ const CASES: [Case; 6] = [
         sections: 8,
         cv: 1.046_053_959_761_812_4,
         pw: 0.0,
+        klu: false,
         triangle: 0.0,
         pulse: 1.95,
     },
@@ -87,6 +93,7 @@ const CASES: [Case; 6] = [
         sections: 2,
         cv: 4.191_404_469_946_772_5,
         pw: 0.0,
+        klu: false,
         triangle: 0.0,
         pulse: 0.21,
     },
@@ -95,6 +102,7 @@ const CASES: [Case; 6] = [
         sections: 1,
         cv: 8.379_586_329_380_327,
         pw: 0.0,
+        klu: false,
         triangle: 0.0,
         pulse: 0.1,
     },
@@ -119,6 +127,7 @@ const CASES_23: [Case; 5] = [
         sections: 8,
         cv: 1.046_053_959_761_812_4,
         pw: 0.0,
+        klu: false,
         triangle: 0.055,
         pulse: 0.125,
     },
@@ -127,6 +136,7 @@ const CASES_23: [Case; 5] = [
         sections: 2,
         cv: 4.191_404_469_946_772_5,
         pw: 0.5,
+        klu: false,
         triangle: 1.25,
         pulse: 0.17,
     },
@@ -135,6 +145,7 @@ const CASES_23: [Case; 5] = [
         sections: 8,
         cv: 1.046_053_959_761_812_4,
         pw: 0.0,
+        klu: false,
         triangle: 0.0,
         pulse: 2.1,
     },
@@ -143,6 +154,7 @@ const CASES_23: [Case; 5] = [
         sections: 2,
         cv: 4.191_404_469_946_772_5,
         pw: 0.0,
+        klu: false,
         triangle: 0.0,
         pulse: 0.55,
     },
@@ -151,6 +163,7 @@ const CASES_23: [Case; 5] = [
         sections: 1,
         cv: 8.379_586_329_380_327,
         pw: 0.0,
+        klu: false,
         triangle: 0.0,
         pulse: 0.1,
     },
@@ -271,6 +284,7 @@ const CASE_23_C4: [Case; 1] = [Case {
     sections: 1,
     cv: 8.379_586_329_380_327,
     pw: 0.5,
+    klu: true,
     triangle: 2.9,
     pulse: 0.1,
 }];
@@ -330,8 +344,9 @@ fn check(cal: Calibration, cases: &[Case], saw_ceiling: f64) {
                         cal.build,
                     )
                     .expect("section");
+                    let linear_solver = if case.klu { "klu " } else { "" };
                     let mut deck = format!(
-                        "MS-20 {id} section and shapers, ideal CV; omarchy\n.temp 25\n.options method=gear maxord=2 reltol=1e-6 abstol=1e-14 vntol=1e-9 chgtol=1e-18 trtol=1\n"
+                        "MS-20 {id} section and shapers, ideal CV; omarchy\n.temp 25\n.options {linear_solver}method=gear maxord=2 reltol=1e-6 abstol=1e-14 vntol=1e-9 chgtol=1e-18 trtol=1\n"
                     );
                     deck.push_str(&ms20_lab::models::library());
                     for (rail, volts) in ms20_circuit::circuit::RAILS {
