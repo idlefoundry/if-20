@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=IF-20
+Comment=Polyphonic synthesizer derived from the Korg MS-20's circuit, by Idle Foundry
+Exec=if20-standalone
+Icon=com.idlefoundry.if20
+Terminal=false
+Categories=AudioVideo;Audio;Midi;
+StartupNotify=true
+StartupWMClass=IF-20

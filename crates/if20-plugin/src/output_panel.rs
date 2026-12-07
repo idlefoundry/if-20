@@ -397,6 +397,8 @@ pub struct BarView<'a> {
     pub midi_learn: Option<(&'a str, Option<u8>)>,
     /// Short-lived status line (e.g. `SAVED: <name>`).
     pub message: Option<&'a str>,
+    /// The skin's ink for the preset display (`None`: the built-in amber).
+    pub accent: Option<[u8; 3]>,
 }
 
 impl Default for BarView<'_> {
@@ -414,6 +416,7 @@ impl Default for BarView<'_> {
             save_prompt: None,
             midi_learn: None,
             message: None,
+            accent: None,
         }
     }
 }
@@ -639,7 +642,7 @@ pub fn draw_bottom_bar(pixmap: &mut Pixmap, bar: &BarRects, v: &BarView<'_>, sk:
                 rev_tag
             )
         } else {
-            let presets = crate::presets::FACTORY_PRESETS;
+            let presets = &*crate::presets::FACTORY_PRESETS;
             let idx = v.preset_idx.min(presets.len().saturating_sub(1));
             format!(
                 "{:02}  {}{}   [{}]",
@@ -656,7 +659,10 @@ pub fn draw_bottom_bar(pixmap: &mut Pixmap, bar: &BarRects, v: &BarView<'_>, sk:
             p_cx,
             p_cy,
             2.5 * sk,
-            Color::from_rgba8(255, 186, 82, 250),
+            v.accent
+                .map_or(Color::from_rgba8(255, 186, 82, 250), |[r, g, b]| {
+                    Color::from_rgba8(r, g, b, 250)
+                }),
         );
         // Upward/downward caret on right side of VFD
         draw_chevron(
@@ -900,12 +906,17 @@ pub fn draw_rail_controls(
     );
 }
 
+/// Rows in each of the preset menu's columns.
+pub const MENU_ROWS: usize = 12;
+
 /// The one geometry of the upward-opening preset menu, shared by drawing, dirty tracking and
 /// hit-testing so the rows can never drift apart.
 ///
-/// Three columns above the preset VFD (same width as `preset_box`): factory presets in two
-/// columns (`rows` each, column-major), then a USER PRESETS column with `rows - 1` visible
-/// (scrollable) slots and a `+ SAVE CURRENT...` footer in its last row.
+/// Three columns above the preset VFD (same width as `preset_box`): the factory presets the
+/// browser's category and search show, in two columns ([`MENU_ROWS`] each, column-major,
+/// scrollable), then a USER PRESETS column with `rows - 1` visible (scrollable) slots and a
+/// `+ SAVE CURRENT...` footer in its last row. The header over the factory columns holds the
+/// category filter (left) and the search field (right).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PresetMenuLayout {
     pub bounds: [f32; 4],
@@ -915,7 +926,6 @@ pub struct PresetMenuLayout {
     pub gutter: f32,
     /// Rows per column.
     pub rows: usize,
-    pub n_factory: usize,
     /// `[x0, x1]` of factory column A, factory column B and the user column.
     pub cols: [[f32; 2]; 3],
     pub sk: f32,
@@ -923,8 +933,7 @@ pub struct PresetMenuLayout {
 
 impl PresetMenuLayout {
     pub fn new(bar: &BarRects, sk: f32) -> Self {
-        let n_factory = crate::presets::FACTORY_PRESETS.len();
-        let rows = n_factory.div_ceil(2).max(2);
+        let rows = MENU_ROWS;
         let pad = 8.0 * sk;
         let header_h = 30.0 * sk;
         let row_h = 34.0 * sk;
@@ -947,7 +956,6 @@ impl PresetMenuLayout {
             row_h,
             gutter,
             rows,
-            n_factory,
             cols: [[a0, a0 + fw], [b0, b0 + fw], [u0, u0 + uw]],
             sk,
         }
@@ -966,9 +974,58 @@ impl PresetMenuLayout {
         [self.cols[col][0], y0, self.cols[col][1], y1]
     }
 
-    /// Row rect of factory preset `i` (column-major: `0..rows` in A, then B).
+    /// Row rect of visible factory slot `i` (column-major: `0..rows` in A, then B).
     pub fn factory_rect(&self, i: usize) -> [f32; 4] {
         self.cell((i / self.rows).min(1), i % self.rows)
+    }
+
+    /// Visible factory slots (both columns).
+    #[inline]
+    pub fn factory_slots(&self) -> usize {
+        self.rows * 2
+    }
+
+    /// Largest valid scroll offset for `n` shown factory presets (a column's row at a time).
+    pub fn max_factory_scroll(&self, n: usize) -> usize {
+        n.saturating_sub(self.factory_slots())
+    }
+
+    fn header_rect(&self, col: usize) -> [f32; 4] {
+        let y0 = self.bounds[1] + self.pad + 2.0 * self.sk;
+        [
+            self.cols[col][0],
+            y0,
+            self.cols[col][1],
+            y0 + self.header_h - 4.0 * self.sk,
+        ]
+    }
+
+    /// The category filter in the header over factory column A (click: next; right click:
+    /// previous).
+    pub fn category_rect(&self) -> [f32; 4] {
+        self.header_rect(0)
+    }
+
+    /// The search field in the header over factory column B (click: cleared).
+    pub fn search_rect(&self) -> [f32; 4] {
+        self.header_rect(1)
+    }
+
+    /// The SETTINGS chip at the right of the user column's header (opens the settings card).
+    pub fn settings_rect(&self) -> [f32; 4] {
+        let h = self.header_rect(2);
+        let w = 124.0 * self.sk;
+        [h[2] - w, h[1], h[2], h[3]]
+    }
+
+    /// The two factory columns (for wheel scrolling).
+    pub fn factory_columns_rect(&self) -> [f32; 4] {
+        [
+            self.cols[0][0],
+            self.rows_y0(),
+            self.cols[1][1],
+            self.bounds[3],
+        ]
     }
 
     /// Visible user-preset slots (the last user row is the save footer).
@@ -1017,14 +1074,38 @@ impl PresetMenuLayout {
 
     /// What `(fx, fy)` is on inside the open menu (`None` outside its bounds; the menu
     /// background is [`HitTarget::PresetToggle`]).
-    pub fn hit(&self, fx: f32, fy: f32, n_user: usize, scroll: usize) -> Option<HitTarget> {
+    ///
+    /// `factory` is the factory presets' indices shown (the browser's filter), of which the
+    /// first `factory_scroll` are scrolled away; a factory row answers its preset's index.
+    pub fn hit(
+        &self,
+        fx: f32,
+        fy: f32,
+        n_user: usize,
+        scroll: usize,
+        factory: &[usize],
+        factory_scroll: usize,
+    ) -> Option<HitTarget> {
         let in_rect = |r: [f32; 4]| fx >= r[0] && fx < r[2] && fy >= r[1] && fy < r[3];
         let b = self.bounds;
         if !(fx >= b[0] && fx <= b[2] && fy >= b[1] && fy <= b[3]) {
             return None;
         }
-        for i in 0..self.n_factory {
-            if in_rect(self.factory_rect(i)) {
+        if in_rect(self.category_rect()) {
+            return Some(HitTarget::PresetCategory);
+        }
+        if in_rect(self.search_rect()) {
+            return Some(HitTarget::PresetSearch);
+        }
+        if in_rect(self.settings_rect()) {
+            return Some(HitTarget::PresetSettings);
+        }
+        let fscroll = factory_scroll.min(self.max_factory_scroll(factory.len()));
+        for slot in 0..self.factory_slots() {
+            let Some(&i) = factory.get(fscroll + slot) else {
+                break;
+            };
+            if in_rect(self.factory_rect(slot)) {
                 return Some(HitTarget::PresetItem(i));
             }
         }
@@ -1061,8 +1142,20 @@ pub struct PresetMenuView<'a> {
     /// Path of the loaded user preset.
     pub active_user: Option<&'a std::path::Path>,
     pub user_presets: &'a [crate::user_presets::UserPresetSummary],
+    /// How many user presets the folder holds (`user_presets` is those the filter shows).
+    pub user_total: usize,
     pub user_scroll: usize,
     pub hover: Option<HitTarget>,
+    /// The factory presets' indices the browser shows (its category and search).
+    pub factory: &'a [usize],
+    /// The first of them shown.
+    pub factory_scroll: usize,
+    /// The category shown (`None`: all).
+    pub category: Option<&'a str>,
+    /// The search typed.
+    pub search: &'a str,
+    /// The skin's ink for the menu's highlights (`None`: the built-in amber).
+    pub accent: Option<[u8; 3]>,
 }
 
 /// Draws the upward-opening two-column factory + user preset menu above the preset bar.
@@ -1116,18 +1209,106 @@ pub fn draw_preset_menu_upward(
     } else {
         "USER PRESETS".to_string()
     };
-    for (col, text) in [
-        (0, "FACTORY".to_string()),
-        (1, "FACTORY".to_string()),
-        (2, user_head),
+    // The category filter and the search field: chips in the header over the factory columns.
+    let n_shown = v.factory.len();
+    let cat_text = format!(
+        "< {} >  {}",
+        v.category.unwrap_or("ALL PRESETS").to_uppercase(),
+        n_shown
+    );
+    let search_text = if v.search.is_empty() {
+        "SEARCH: TYPE A NAME OR TAG".to_string()
+    } else {
+        format!("SEARCH: {}_", v.search.to_uppercase())
+    };
+    for (rr, active, hovered) in [
+        (
+            lay.category_rect(),
+            v.category.is_some(),
+            hover == Some(HitTarget::PresetCategory),
+        ),
+        (
+            lay.search_rect(),
+            !v.search.is_empty(),
+            hover == Some(HitTarget::PresetSearch),
+        ),
     ] {
+        fill_rrect(
+            pixmap,
+            rr[0],
+            rr[1],
+            rr[2] - rr[0],
+            rr[3] - rr[1],
+            3.5 * sk,
+            if hovered {
+                Color::from_rgba8(56, 46, 30, 235)
+            } else {
+                Color::from_rgba8(26, 24, 21, 225)
+            },
+        );
+        stroke_rrect(
+            pixmap,
+            rr[0],
+            rr[1],
+            rr[2] - rr[0],
+            rr[3] - rr[1],
+            3.5 * sk,
+            1.0 * sk,
+            Color::from_rgba8(200, 150, 76, if active || hovered { 230 } else { 120 }),
+        );
+    }
+    // The SETTINGS chip at the right of the user column's header.
+    let set_r = lay.settings_rect();
+    let set_hover = hover == Some(HitTarget::PresetSettings);
+    fill_rrect(
+        pixmap,
+        set_r[0],
+        set_r[1],
+        set_r[2] - set_r[0],
+        set_r[3] - set_r[1],
+        3.5 * sk,
+        if set_hover {
+            Color::from_rgba8(56, 46, 30, 235)
+        } else {
+            Color::from_rgba8(26, 24, 21, 225)
+        },
+    );
+    stroke_rrect(
+        pixmap,
+        set_r[0],
+        set_r[1],
+        set_r[2] - set_r[0],
+        set_r[3] - set_r[1],
+        3.5 * sk,
+        1.0 * sk,
+        Color::from_rgba8(200, 150, 76, if set_hover { 230 } else { 120 }),
+    );
+    crate::panel::draw_text_5x7(
+        pixmap,
+        "SETTINGS",
+        set_r[0] + 10.0 * sk,
+        head_cy - 3.5 * head_cell,
+        head_cell,
+        set_r[2] - set_r[0] - 14.0 * sk,
+        if set_hover {
+            Color::from_rgba8(255, 236, 182, 255)
+        } else {
+            head_col
+        },
+    );
+    for (col, text) in [(0, cat_text), (1, search_text), (2, user_head)] {
+        let right = if col == 2 {
+            set_r[0] - 8.0 * sk
+        } else {
+            lay.cols[col][1] - 4.0 * sk
+        };
         crate::panel::draw_text_5x7(
             pixmap,
             &text,
             lay.cols[col][0] + 12.0 * sk,
             head_cy - 3.5 * head_cell,
             head_cell,
-            lay.cols[col][1] - lay.cols[col][0] - 16.0 * sk,
+            right - lay.cols[col][0] - 12.0 * sk,
             head_col,
         );
     }
@@ -1184,11 +1365,16 @@ pub fn draw_preset_menu_upward(
             );
         }
     };
+    let active_ink = v
+        .accent
+        .map_or(Color::from_rgba8(255, 188, 84, 255), |[r, g, b]| {
+            Color::from_rgba8(r, g, b, 255)
+        });
     let text_col = |hovered: bool, active: bool| {
         if hovered {
             Color::from_rgba8(255, 236, 182, 255)
         } else if active {
-            Color::from_rgba8(255, 188, 84, 255)
+            active_ink
         } else {
             Color::from_rgba8(222, 218, 206, 235)
         }
@@ -1197,8 +1383,25 @@ pub fn draw_preset_menu_upward(
     // Factory presets (two columns)
     let cell = 1.95 * sk;
     let tag_cell = 1.55 * sk;
-    for (i, preset) in crate::presets::FACTORY_PRESETS.iter().enumerate() {
-        let rr = lay.factory_rect(i);
+    let fscroll = v.factory_scroll.min(lay.max_factory_scroll(n_shown));
+    if n_shown == 0 {
+        let rr = lay.factory_rect(0);
+        crate::panel::draw_text_5x7(
+            pixmap,
+            "NO PRESET MATCHES",
+            rr[0] + 24.0 * sk,
+            (rr[1] + rr[3]) * 0.5 - 3.5 * tag_cell,
+            tag_cell,
+            rr[2] - rr[0] - 30.0 * sk,
+            Color::from_rgba8(120, 110, 96, 200),
+        );
+    }
+    for slot in 0..lay.factory_slots() {
+        let Some(&i) = v.factory.get(fscroll + slot) else {
+            break;
+        };
+        let preset = &crate::presets::FACTORY_PRESETS[i];
+        let rr = lay.factory_rect(slot);
         let cy = (rr[1] + rr[3]) * 0.5;
         let is_active = v.active_factory == Some(i);
         let is_hover = hover == Some(HitTarget::PresetItem(i));
@@ -1207,7 +1410,7 @@ pub fn draw_preset_menu_upward(
             active_dot(pixmap, rr[0] + 12.0 * sk, cy);
         }
         // Category tag, right-aligned in dim amber
-        let cat = preset.category;
+        let cat = preset.category.as_str();
         let tag_w = (cat.chars().count() as f32 - 1.0) * 6.2 * tag_cell + 5.0 * tag_cell;
         crate::panel::draw_text_5x7(
             pixmap,
@@ -1235,7 +1438,11 @@ pub fn draw_preset_menu_upward(
         let rr = lay.user_rect(0);
         crate::panel::draw_text_5x7(
             pixmap,
-            "NO USER PRESETS YET",
+            if v.user_total > 0 {
+                "NO PRESET MATCHES"
+            } else {
+                "NO USER PRESETS YET"
+            },
             rr[0] + 24.0 * sk,
             (rr[1] + rr[3]) * 0.5 - 3.5 * tag_cell,
             tag_cell,
@@ -1349,6 +1556,143 @@ pub fn draw_preset_menu_upward(
             Color::from_rgba8(232, 184, 108, 240)
         },
     );
+}
+
+/// A line of the settings card: a setting the player can change (click: the next choice, right
+/// click: the previous) or a line of information.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SettingsRow {
+    pub label: String,
+    pub value: String,
+    /// Whether clicking it changes it.
+    pub action: bool,
+}
+
+/// Row `i` of the settings card (the preset menu's footprint, its rows spanning the width).
+pub fn settings_row_rect(lay: &PresetMenuLayout, i: usize) -> [f32; 4] {
+    let y0 = lay.rows_y0() + i as f32 * lay.row_h;
+    [lay.cols[0][0], y0, lay.cols[2][1], y0 + lay.row_h]
+}
+
+/// What `(fx, fy)` is on in the open settings card: a row that changes something, the card
+/// (anything else inside it), or nothing (outside).
+pub fn settings_hit(
+    lay: &PresetMenuLayout,
+    rows: &[SettingsRow],
+    fx: f32,
+    fy: f32,
+) -> Option<HitTarget> {
+    let b = lay.bounds;
+    if !(fx >= b[0] && fx <= b[2] && fy >= b[1] && fy <= b[3]) {
+        return None;
+    }
+    for (i, row) in rows.iter().enumerate().take(lay.rows) {
+        let r = settings_row_rect(lay, i);
+        if row.action && fx >= r[0] && fx < r[2] && fy >= r[1] && fy < r[3] {
+            return Some(HitTarget::SettingsRow(i));
+        }
+    }
+    Some(HitTarget::SettingsCard)
+}
+
+/// Draws the settings card (THEME, and the desktop application's audio and MIDI devices) in the
+/// preset menu's footprint and style.
+pub fn draw_settings_card(
+    pixmap: &mut Pixmap,
+    lay: &PresetMenuLayout,
+    rows: &[SettingsRow],
+    hover: Option<HitTarget>,
+    accent: Option<[u8; 3]>,
+) {
+    let sk = lay.sk;
+    let m = lay.bounds;
+    let (x, y, w, h) = (m[0], m[1], m[2] - m[0], m[3] - m[1]);
+    let r = 6.0 * sk;
+    let ink = accent.map_or(Color::from_rgba8(255, 188, 84, 255), |[r, g, b]| {
+        Color::from_rgba8(r, g, b, 255)
+    });
+    fill_rrect(
+        pixmap,
+        x + 4.0 * sk,
+        y + 6.0 * sk,
+        w,
+        h,
+        r,
+        Color::from_rgba8(0, 0, 0, 200),
+    );
+    fill_rrect(pixmap, x, y, w, h, r, Color::from_rgba8(14, 15, 18, 248));
+    stroke_rrect(
+        pixmap,
+        x + 0.8 * sk,
+        y + 0.8 * sk,
+        w - 1.6 * sk,
+        h - 1.6 * sk,
+        r,
+        1.4 * sk,
+        Color::from_rgba8(226, 174, 82, 205),
+    );
+    let head_cell = 1.9 * sk;
+    let head_cy = y + lay.pad + lay.header_h * 0.5;
+    crate::panel::draw_text_5x7(
+        pixmap,
+        "SETTINGS   CLICK: NEXT   RIGHT CLICK: PREVIOUS   ESC: CLOSE",
+        lay.cols[0][0] + 12.0 * sk,
+        head_cy - 3.5 * head_cell,
+        head_cell,
+        w - 24.0 * sk,
+        Color::from_rgba8(176, 150, 108, 230),
+    );
+    let cell = 1.95 * sk;
+    let label_w = (lay.cols[0][1] - lay.cols[0][0]) * 0.8;
+    for (i, row) in rows.iter().enumerate().take(lay.rows) {
+        let rr = settings_row_rect(lay, i);
+        let cy = (rr[1] + rr[3]) * 0.5;
+        let hovered = hover == Some(HitTarget::SettingsRow(i));
+        if row.action {
+            fill_rrect(
+                pixmap,
+                rr[0],
+                rr[1] + 2.0 * sk,
+                rr[2] - rr[0],
+                lay.row_h - 4.0 * sk,
+                3.5 * sk,
+                if hovered {
+                    Color::from_rgba8(56, 46, 30, 235)
+                } else {
+                    Color::from_rgba8(26, 24, 21, 225)
+                },
+            );
+        }
+        crate::panel::draw_text_5x7(
+            pixmap,
+            &row.label,
+            rr[0] + 16.0 * sk,
+            cy - 3.5 * cell,
+            cell,
+            label_w,
+            Color::from_rgba8(176, 150, 108, 230),
+        );
+        let value = if row.action {
+            format!("< {} >", row.value)
+        } else {
+            row.value.clone()
+        };
+        crate::panel::draw_text_5x7(
+            pixmap,
+            &value,
+            rr[0] + 16.0 * sk + label_w,
+            cy - 3.5 * cell,
+            cell,
+            rr[2] - rr[0] - label_w - 32.0 * sk,
+            if hovered {
+                Color::from_rgba8(255, 236, 182, 255)
+            } else if row.action {
+                ink
+            } else {
+                Color::from_rgba8(222, 218, 206, 235)
+            },
+        );
+    }
 }
 
 /// Draws the 11 backlit 1970s Cycles amber push-buttons on the Output Panel.

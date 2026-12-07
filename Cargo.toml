@@ -27,9 +27,16 @@ plugin-kit-learn = { git = "https://github.com/idlefoundry/plugin-kit", rev = "f
 nih_plug = { git = "https://github.com/idlefoundry/plugin-kit", rev = "f3973bea670d984731f75a36402e190da76a485f" }
 baseview = { git = "https://github.com/idlefoundry/plugin-kit", rev = "f3973bea670d984731f75a36402e190da76a485f" }
 softbuffer = { git = "https://github.com/idlefoundry/plugin-kit", rev = "f3973bea670d984731f75a36402e190da76a485f", default-features = false }
+# Skin packs (K-SKIN-PACK), read as untrusted input, at the same commit as every crate above.
+plugin-kit-skin-pack = { git = "https://github.com/idlefoundry/plugin-kit", rev = "f3973bea670d984731f75a36402e190da76a485f" }
+# The desktop application's audio, MIDI, device settings and saved session (the kit's nih-plug
+# `standalone-production` feature builds on it), at the same commit as every crate above.
+plugin-kit-standalone = { git = "https://github.com/idlefoundry/plugin-kit", rev = "f3973bea670d984731f75a36402e190da76a485f" }
 libm = "0.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
+# The presets' and per-machine settings' files, at the version plugin-kit-skin-pack reads.
+toml = "0.7"
 sha2 = "0.11"
 tempfile = "3.27"
 

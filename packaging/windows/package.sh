@@ -5,14 +5,16 @@
 #   <target>/packages/IF-20-<version>-Windows-setup.exe (and its .sha256)
 #
 # It stages IF-20.vst3 (with LICENSE.txt and the notices in Contents/Resources), IF-20.clap,
-# LICENSE.txt, THIRD-PARTY-NOTICES.txt and licenses/, and compiles IF-20.iss with the version
-# from Cargo.toml. $IF20_ISCC names ISCC.exe when it is not in its usual place.
+# the desktop application IF-20.exe and its IF-20.ico (scripts/standalone.sh), LICENSE.txt,
+# THIRD-PARTY-NOTICES.txt and licenses/, and compiles IF-20.iss with the version from
+# Cargo.toml. $IF20_ISCC names ISCC.exe when it is not in its usual place.
 #
 # Authenticode signing is optional, so that pull requests and local builds work without a
 # certificate:
 #
 #   IF20_WINDOWS_SIGN_PFX       a code-signing certificate (.pfx): signs the plug-in binaries
-#                               before they are packed, then the installer and uninstaller
+#                               and the application before they are packed, then the installer
+#                               and uninstaller
 #   IF20_WINDOWS_SIGN_PASSWORD  its password
 #   IF20_WINDOWS_TIMESTAMP_URL  an RFC 3161 timestamp server (default DigiCert's)
 #   IF20_SIGNTOOL               signtool.exe, when not found in the Windows SDK
@@ -26,10 +28,16 @@ esac
 . "$(dirname "$0")/../common.sh"
 packaging_start windows
 
+for f in IF-20.exe IF-20.ico; do
+    if [ ! -e "$bundles/$f" ]; then
+        echo "windows/package.sh: $bundles/$f is missing: build the application first (scripts/standalone.sh)" >&2
+        exit 1
+    fi
+done
 stage="$work/stage"
 mkdir -p "$stage"
 cp -R "$bundles/IF-20.vst3" "$stage/"
-cp "$bundles/IF-20.clap" "$stage/"
+cp "$bundles/IF-20.clap" "$bundles/IF-20.exe" "$bundles/IF-20.ico" "$stage/"
 mkdir -p "$stage/IF-20.vst3/Contents/Resources"
 docs "$stage/IF-20.vst3/Contents/Resources"
 docs "$stage"
@@ -57,8 +65,8 @@ if [ -n "${IF20_WINDOWS_SIGN_PFX:-}" ]; then
     ts="${IF20_WINDOWS_TIMESTAMP_URL:-http://timestamp.digicert.com}"
     pfx="$(cygpath -w "$IF20_WINDOWS_SIGN_PFX")"
     sign_args=(sign /fd sha256 /f "$pfx" /p "$IF20_WINDOWS_SIGN_PASSWORD" /tr "$ts" /td sha256)
-    # The binaries the hosts load, before Inno Setup packs them.
-    for f in "$stage/IF-20.clap" "$stage/IF-20.vst3/Contents/x86_64-win/IF-20.vst3"; do
+    # The binaries the hosts load and the application, before Inno Setup packs them.
+    for f in "$stage/IF-20.clap" "$stage/IF-20.vst3/Contents/x86_64-win/IF-20.vst3" "$stage/IF-20.exe"; do
         MSYS2_ARG_CONV_EXCL='*' "$signtool" "${sign_args[@]}" "$(cygpath -w "$f")"
         MSYS2_ARG_CONV_EXCL='*' "$signtool" verify /pa "$(cygpath -w "$f")"
     done

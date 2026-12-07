@@ -1,7 +1,7 @@
 # Audit of the archive's carryover
 
-This source audit was made on omarchy on 2026-10-06 against the read-only archive
-`/home/idlewile/Code/ms20-reference` at commit
+This source audit was made on omarchy on 2026-10-06 against the read-only archive of earlier
+work (`ms20-reference`, private) at commit
 `2c6745690b1088bcb63b0e00da14bc12d3cd5aa3`. Document references below are relative
 to its `docs/ms20/`; builder references are relative to
 `crates/daw-ms20-lab/src/`. Line numbers refer to that commit. No archive file,

@@ -5,12 +5,15 @@
 #   <target>/packages/IF-20-<version>-macOS.pkg (and its .sha256)
 #
 # Build the bundles first, universal: IF20_UNIVERSAL=1 scripts/bundle.sh (IF-20.clap,
-# IF-20.vst3 and the Audio Unit IF-20.component, Apple silicon and Intel, macOS 11.0). This
-# script stages a copy of each, sets its identifier, version, minimum system and copyright,
-# puts LICENSE.txt, THIRD-PARTY-NOTICES.txt and licenses/ in its Contents/Resources, signs it,
-# makes one component package per format (pkgbuild) and the product installer
-# (productbuild, distribution.xml.in, with the welcome, licence and conclusion screens in
-# resources/), then checks the installer's payload: every binary universal and for macOS 11.0.
+# IF-20.vst3 and the Audio Unit IF-20.component, Apple silicon and Intel, macOS 11.0), and the
+# desktop application, scripts/standalone.sh (IF-20.app, universal too). This script stages a
+# copy of each, sets its identifier, version, minimum system and copyright, puts LICENSE.txt,
+# THIRD-PARTY-NOTICES.txt and licenses/ in its Contents/Resources, signs it (the application
+# with scripts/standalone/entitlements.plist, for the audio input it may use), makes one
+# component package per format (pkgbuild; the application's installs in /Applications) and the
+# product installer (productbuild, distribution.xml.in, with the welcome, licence and conclusion
+# screens in resources/), then checks the installer's payload: every binary universal and for
+# macOS 11.0.
 #
 # Signing is optional, so that pull requests and local builds work without Apple credentials:
 #
@@ -43,6 +46,10 @@ if [ ! -e "$bundles/IF-20.component" ]; then
     echo "macos/package.sh: $bundles/IF-20.component is missing: build it with IF20_UNIVERSAL=1 scripts/bundle.sh" >&2
     exit 1
 fi
+if [ ! -e "$bundles/IF-20.app" ]; then
+    echo "macos/package.sh: $bundles/IF-20.app is missing: build it with scripts/standalone.sh" >&2
+    exit 1
+fi
 # Never notarise an unsigned payload, or sign only the outer package.
 if [ -n "${IF20_MACOS_SIGN_APP:-}${IF20_MACOS_SIGN_INSTALLER:-}${IF20_NOTARY_PROFILE:-}" ] ||
     [ "${IF20_REQUIRE_NOTARIZATION:-0}" = 1 ]; then
@@ -71,18 +78,22 @@ universal() {
     done
 }
 
+# sign <bundle> [codesign options]: the Developer ID identity with the hardened runtime, else
+# ad hoc.
 sign() {
+    local b="$1"
+    shift
     if [ -n "${IF20_MACOS_SIGN_APP:-}" ]; then
-        codesign --force --timestamp --options runtime --sign "$IF20_MACOS_SIGN_APP" "$1"
+        codesign --force --timestamp --options runtime "$@" --sign "$IF20_MACOS_SIGN_APP" "$b"
     else
-        codesign --force --sign - "$1"
+        codesign --force "$@" --sign - "$b"
     fi
-    codesign --verify --strict --verbose=2 "$1"
+    codesign --verify --strict --verbose=2 "$b"
 }
 
 stage="$work/stage"
 pkgs="$work/pkgs"
-mkdir -p "$stage/VST3" "$stage/CLAP" "$stage/Components" "$pkgs"
+mkdir -p "$stage/VST3" "$stage/CLAP" "$stage/Components" "$stage/Applications" "$pkgs"
 ditto "$bundles/IF-20.vst3" "$stage/VST3/IF-20.vst3"
 ditto "$bundles/IF-20.clap" "$stage/CLAP/IF-20.clap"
 ditto "$bundles/IF-20.component" "$stage/Components/IF-20.component"
@@ -128,6 +139,27 @@ for kind in vst3 clap component; do
         "$pkgs/$kind.pkg"
 done
 
+# The desktop application, in /Applications: its own identifier, the plug-ins' version.
+ditto "$bundles/IF-20.app" "$stage/Applications/IF-20.app"
+app="$stage/Applications/IF-20.app"
+plist="$app/Contents/Info.plist"
+universal "$app/Contents/MacOS/if20-standalone"
+[ "$(plutil -extract CFBundleIdentifier raw -o - "$plist")" = com.idlefoundry.if20.standalone ] ||
+    { echo "macos/package.sh: IF-20.app is not com.idlefoundry.if20.standalone" >&2; exit 1; }
+plutil -replace CFBundleShortVersionString -string "$version" "$plist"
+plutil -replace CFBundleVersion -string "$version" "$plist"
+plutil -replace LSMinimumSystemVersion -string "$min_macos" "$plist"
+plutil -replace NSHumanReadableCopyright -string "© 2026 Idle Foundry Ltd. GNU GPL version 3 or later." "$plist"
+docs "$app/Contents/Resources"
+sign "$app" --entitlements "$root/scripts/standalone/entitlements.plist"
+pkgbuild --analyze --root "$stage/Applications" "$work/standalone.plist" > /dev/null
+plutil -replace 0.BundleIsRelocatable -bool NO "$work/standalone.plist"
+plutil -replace 0.BundleIsVersionChecked -bool NO "$work/standalone.plist"
+pkgbuild --quiet --root "$stage/Applications" --component-plist "$work/standalone.plist" \
+    --install-location /Applications \
+    --identifier com.idlefoundry.if-20.standalone.pkg --version "$version" \
+    "$pkgs/standalone.pkg"
+
 resources="$work/resources"
 mkdir -p "$resources"
 cp "$root/LICENSE" "$resources/LICENSE.txt"
@@ -165,6 +197,17 @@ for kind in vst3 clap component; do
     echo "  IF-20.$kind -> /Library/Audio/Plug-Ins/$dir ($(lipo -archs "$b/Contents/MacOS/IF-20"), macOS $min_macos)"
 done
 universal "$expanded/component.pkg/Payload/IF-20.component/Contents/PlugIns/IF-20.clap/Contents/MacOS/IF-20"
+b="$expanded/standalone.pkg/Payload/IF-20.app"
+[ -d "$b" ] || { echo "macos/package.sh: the installer has no IF-20.app" >&2; exit 1; }
+universal "$b/Contents/MacOS/if20-standalone"
+for f in LICENSE.txt THIRD-PARTY-NOTICES.txt IF-20.icns licenses/clap-LICENSE.txt; do
+    [ -f "$b/Contents/Resources/$f" ] || { echo "macos/package.sh: IF-20.app lacks $f" >&2; exit 1; }
+done
+codesign --verify --strict "$b"
+codesign -d --entitlements - "$b" 2> /dev/null | grep -q com.apple.security.device.audio-input ||
+    { echo "macos/package.sh: IF-20.app is signed without the audio input entitlement" >&2; exit 1; }
+"$b/Contents/MacOS/if20-standalone" --help > /dev/null
+echo "  IF-20.app -> /Applications ($(lipo -archs "$b/Contents/MacOS/if20-standalone"), macOS $min_macos)"
 grep -q 'os-version min="11.0"' "$expanded/Distribution"
 
 if [ -n "${IF20_NOTARY_PROFILE:-}" ]; then

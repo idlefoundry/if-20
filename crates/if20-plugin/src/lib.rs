@@ -16,6 +16,13 @@ pub mod output_panel;
 pub mod panel;
 pub mod params;
 pub mod presets;
+pub mod settings;
+pub mod settings_card;
+pub mod skins;
+/// The desktop application's audio and MIDI settings as plain data, for the editor's device
+/// selector (the `standalone-production` feature only).
+#[cfg(feature = "standalone-production")]
+pub mod standalone_settings;
 pub mod user_presets;
 
 use arp::{ArpInputEvent, ArpInputKind, ArpTransport, ArpWatch};
@@ -304,6 +311,14 @@ impl If20Test {
                 }
             }
         }
+        // A key released again at the same instant, with no press of it since the earlier
+        // release (or a panic) at that instant, changes nothing: it is dropped, so that a flood
+        // of duplicates never fills the scratch ahead of a release that matters.
+        if let ArpInputKind::NoteOff { note, channel } = kind {
+            if self.redundant_release(offset, note, channel) {
+                return;
+            }
+        }
         // (Note-ons stop a quarter short of the end and the pedal an eighth: the rest is kept
         // for note-offs and panics, so a flood never leaves a note hung. Nothing allocated.)
         let room = self.arp_in_buf.capacity() - self.arp_in_buf.len();
@@ -327,7 +342,44 @@ impl If20Test {
         if let Some(i) = self.arp_in_buf.iter().rposition(|e| !release(&e.kind)) {
             self.arp_in_buf.remove(i);
             self.arp_in_buf.push(ArpInputEvent { offset, kind });
+            return;
         }
+        // Nothing but releases: a panic releases every key, so it takes the place of the
+        // latest single release before it (whatever that one released, it releases too).
+        if matches!(kind, ArpInputKind::AllNotesOff) {
+            if let Some(i) = self
+                .arp_in_buf
+                .iter()
+                .rposition(|e| matches!(e.kind, ArpInputKind::NoteOff { .. }))
+            {
+                self.arp_in_buf.remove(i);
+                self.arp_in_buf.push(ArpInputEvent { offset, kind });
+            }
+        }
+    }
+
+    /// Whether a release of `(channel, note)` at `offset` repeats one already buffered at that
+    /// offset (a release of that key, or a panic) with no press of that key after it.
+    fn redundant_release(&self, offset: u32, note: u8, channel: u8) -> bool {
+        for e in self.arp_in_buf.iter().rev() {
+            if e.offset != offset {
+                return false;
+            }
+            match e.kind {
+                ArpInputKind::NoteOn {
+                    note: n,
+                    channel: ch,
+                    ..
+                } if n == note && ch == channel => return false,
+                ArpInputKind::NoteOff {
+                    note: n,
+                    channel: ch,
+                } if n == note && ch == channel => return true,
+                ArpInputKind::AllNotesOff => return true,
+                _ => {}
+            }
+        }
+        false
     }
 
     /// One MIDI event at `offset` into the current chunk.
@@ -402,7 +454,10 @@ impl If20Test {
                         self.expression.reset_controllers();
                         self.shared_bend = 0.0;
                     }
-                    123 => {
+                    // All Sound Off (120) releases every note as All Notes Off (123) does: the
+                    // circuit's envelopes and filters decay as they would on the hardware rather
+                    // than being cut mid-cycle.
+                    120 | 123 => {
                         self.notes.release();
                         self.push_arp(offset, ArpInputKind::AllNotesOff);
                     }

@@ -1,5 +1,8 @@
-//! IF-20 user presets: one versioned JSON file per preset in a per-user folder, written
+//! IF-20 user presets: one versioned TOML file per preset in a per-user folder, written
 //! atomically (a temporary file in the same folder, then `fs::rename`), as CA-72's library does.
+//! The factory presets (`sounds/presets.toml`, [`parse_factory`]) are written in the same schema.
+//! 0.1.0 wrote JSON files; they are still listed and loaded, and saving one again writes its
+//! TOML file in its place.
 //!
 //! Folder ([`user_presets_dir`]):
 //! - macOS: `$HOME/Library/Application Support/Idle Foundry/IF-20/Presets`
@@ -8,7 +11,10 @@
 //! - Windows: `%APPDATA%\Idle Foundry\IF-20\Presets`
 //! - `IF20_USER_PRESETS_DIR` overrides all of them.
 //!
-//! The file name is [`sanitize_preset_name`] of the preset's name plus `.json`; the display name
+//! The desktop application keeps its session in a `Standalone` folder beside `Presets`
+//! ([`standalone_state_dir`]; `standalone` on Linux).
+//!
+//! The file name is [`sanitize_preset_name`] of the preset's name plus `.toml`; the display name
 //! (any text) is kept inside the file.
 //!
 //! # Units in [`UserPreset`]
@@ -41,11 +47,14 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
 
 /// The schema version [`UserPreset`] files are written with.
 pub const USER_PRESET_VERSION: u32 = 1;
 /// The extension of a user preset file.
-pub const USER_PRESET_EXT: &str = "json";
+pub const USER_PRESET_EXT: &str = "toml";
+/// The extension 0.1.0 wrote user presets with (read, and replaced when saved again).
+pub const LEGACY_PRESET_EXT: &str = "json";
 /// The category a preset gets when none is given.
 pub const DEFAULT_CATEGORY: &str = "User";
 /// The name a preset gets when none (or nothing usable) is given.
@@ -298,14 +307,32 @@ pub struct UserPreset {
     pub version: u32,
     pub name: String,
     pub category: String,
+    /// One line about the sound, shown by the browser.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub description: String,
+    /// Free-form tags the browser filters and searches by (`acid`, `rev2`, `patchbay`, ...).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
     pub knobs: BTreeMap<String, f32>,
     pub detents: BTreeMap<String, i32>,
     pub switches: BTreeMap<String, bool>,
     pub cables: Vec<SavedCable>,
     pub lfo_patch: SavedLfoPatch,
+    /// The four LFOs; a file may list fewer (the rest at their defaults) or more (the extra
+    /// ignored).
+    #[serde(deserialize_with = "lenient_lfo_slots")]
     pub lfo_slots: [SavedLfoSlot; LFOS],
     pub arp: SavedArpState,
     pub output: SavedOutputState,
+}
+
+fn lenient_lfo_slots<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<[SavedLfoSlot; LFOS], D::Error> {
+    let listed: Vec<SavedLfoSlot> = Vec::deserialize(d)?;
+    Ok(std::array::from_fn(|k| {
+        listed.get(k).copied().unwrap_or_default()
+    }))
 }
 
 impl Default for UserPreset {
@@ -314,6 +341,8 @@ impl Default for UserPreset {
             version: USER_PRESET_VERSION,
             name: UNTITLED.to_string(),
             category: DEFAULT_CATEGORY.to_string(),
+            description: String::new(),
+            tags: Vec::new(),
             knobs: BTreeMap::new(),
             detents: BTreeMap::new(),
             switches: BTreeMap::new(),
@@ -332,19 +361,22 @@ impl UserPreset {
         records_from_map(&self.arp.records)
     }
 
-    /// The file name this preset saves under (`<sanitized name>.json`).
+    /// The file name this preset saves under (`<sanitized name>.toml`).
     pub fn file_name(&self) -> String {
         format!("{}.{USER_PRESET_EXT}", sanitize_preset_name(&self.name))
     }
 }
 
 /// A preset found in a folder.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct UserPresetSummary {
     /// The display name inside the file.
     pub name: String,
     pub category: String,
     pub path: PathBuf,
+    /// The preset's tags and description, for the menu's search.
+    pub tags: Vec<String>,
+    pub description: String,
 }
 
 // =============================================================================================
@@ -480,6 +512,8 @@ pub fn capture_user_preset(params: &Ms20Params, name: impl Into<String>) -> User
         version: USER_PRESET_VERSION,
         name: clean_display_name(&name.into()),
         category: DEFAULT_CATEGORY.to_string(),
+        description: String::new(),
+        tags: Vec::new(),
         knobs,
         detents,
         switches,
@@ -639,48 +673,64 @@ pub fn sanitize_preset_name(raw: &str) -> String {
     s
 }
 
-fn nonempty_env(key: &str) -> Option<PathBuf> {
+pub(crate) fn nonempty_env(key: &str) -> Option<PathBuf> {
     std::env::var_os(key)
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
 }
 
-/// The per-user preset folder (see the module docs), or `None` when the environment names no
-/// home folder.
-pub fn user_presets_dir() -> Option<PathBuf> {
-    if let Some(d) = nonempty_env("IF20_USER_PRESETS_DIR") {
-        return Some(d);
-    }
+/// The IF-20's folder `name` in the user's application data, by each system's convention (see
+/// the module docs): `<data>/Idle Foundry/IF-20/<name>` on macOS and Windows,
+/// `<data>/idle-foundry/if-20/<name in lower case>` on Linux. `None` when the environment names
+/// no home folder.
+pub(crate) fn user_data_dir(name: &str) -> Option<PathBuf> {
     if cfg!(windows) {
-        nonempty_env("APPDATA").map(|a| a.join("Idle Foundry").join("IF-20").join("Presets"))
+        nonempty_env("APPDATA").map(|a| a.join("Idle Foundry").join("IF-20").join(name))
     } else if cfg!(target_os = "macos") {
         nonempty_env("HOME").map(|h| {
             h.join("Library")
                 .join("Application Support")
                 .join("Idle Foundry")
                 .join("IF-20")
-                .join("Presets")
+                .join(name)
         })
     } else {
         // XDG: a relative XDG_DATA_HOME is invalid and ignored.
         nonempty_env("XDG_DATA_HOME")
             .filter(|x| x.is_absolute())
             .or_else(|| nonempty_env("HOME").map(|h| h.join(".local").join("share")))
-            .map(|d| d.join("idle-foundry").join("if-20").join("presets"))
+            .map(|d| {
+                d.join("idle-foundry")
+                    .join("if-20")
+                    .join(name.to_ascii_lowercase())
+            })
     }
+}
+
+/// The per-user preset folder (see the module docs), or `None` when the environment names no
+/// home folder.
+pub fn user_presets_dir() -> Option<PathBuf> {
+    nonempty_env("IF20_USER_PRESETS_DIR").or_else(|| user_data_dir("Presets"))
+}
+
+/// The desktop application's session folder (its audio and MIDI settings and the instrument's
+/// state when it last closed), beside the presets: `.../Idle Foundry/IF-20/Standalone` on macOS
+/// and Windows, `.../idle-foundry/if-20/standalone` on Linux. `IF20_STANDALONE_STATE_DIR`
+/// overrides it. `None` when the environment names no home folder.
+pub fn standalone_state_dir() -> Option<PathBuf> {
+    nonempty_env("IF20_STANDALONE_STATE_DIR").or_else(|| user_data_dir("Standalone"))
 }
 
 fn is_preset_file(path: &Path) -> bool {
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
     !name.starts_with('.')
-        && path
-            .extension()
-            .and_then(|e| e.to_str())
-            .is_some_and(|e| e.eq_ignore_ascii_case(USER_PRESET_EXT))
+        && path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
+            e.eq_ignore_ascii_case(USER_PRESET_EXT) || e.eq_ignore_ascii_case(LEGACY_PRESET_EXT)
+        })
 }
 
 /// Every readable preset file in `dir`, sorted by name (ignoring case). Files that are not
-/// presets (other extensions, temporaries, hidden files, unreadable or corrupt JSON) are
+/// presets (other extensions, temporaries, hidden files, unreadable or corrupt files) are
 /// skipped. A missing folder lists nothing.
 pub fn list_in_dir(dir: &Path) -> Vec<UserPresetSummary> {
     let Ok(rd) = fs::read_dir(dir) else {
@@ -696,6 +746,8 @@ pub fn list_in_dir(dir: &Path) -> Vec<UserPresetSummary> {
                 name: preset.name,
                 category: preset.category,
                 path: p,
+                tags: preset.tags,
+                description: preset.description,
             })
         })
         .collect();
@@ -715,19 +767,120 @@ pub fn list_user_presets() -> Vec<UserPresetSummary> {
         .unwrap_or_default()
 }
 
-/// Writes `preset` to `dir/<sanitized name>.json` (replacing a file of that name), atomically:
-/// a temporary file of this process's own in `dir`, then a rename. The written preset carries
-/// [`USER_PRESET_VERSION`] and a cleaned display name. Returns the file's path.
+/// The hidden file whose lock serialises saves into a preset folder across processes (never
+/// listed: it starts with a dot and is not a preset file).
+const SAVE_LOCK_FILE: &str = ".if20-presets.lock";
+
+/// Whether two display names are the same preset's (ignoring case, as the menu sorts them and as
+/// macOS's and Windows's file names compare).
+fn same_name(a: &str, b: &str) -> bool {
+    a.to_lowercase() == b.to_lowercase()
+}
+
+/// Whether the preset file at `path` is missing or holds the preset named `name`. A file that
+/// cannot be read belongs to no one and is never replaced.
+fn free_or_named(path: &Path, name: &str) -> bool {
+    match fs::symlink_metadata(path) {
+        Err(e) => e.kind() == std::io::ErrorKind::NotFound,
+        Ok(_) => load_from_path(path).is_ok_and(|p| same_name(&p.name, name)),
+    }
+}
+
+/// The stem of the file in `dir` that already holds the preset `name`, if any: a `.toml` file
+/// before a 0.1.0 `.json` one, then the shortest stem (the plain sanitized name before
+/// `<stem>-<n>`).
+fn owner_stem(dir: &Path, name: &str) -> Option<String> {
+    let mut owners: Vec<(bool, String)> = fs::read_dir(dir)
+        .ok()?
+        .filter_map(|e| e.ok())
+        .map(|e| e.path())
+        .filter(|path| is_preset_file(path) && path.is_file())
+        .filter(|path| load_from_path(path).is_ok_and(|p| same_name(&p.name, name)))
+        .filter_map(|path| {
+            let legacy = path
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| e.eq_ignore_ascii_case(LEGACY_PRESET_EXT));
+            Some((legacy, path.file_stem()?.to_str()?.to_string()))
+        })
+        .collect();
+    owners.sort_by(|a, b| (a.0, a.1.len(), &a.1).cmp(&(b.0, b.1.len(), &b.1)));
+    owners.into_iter().map(|(_, stem)| stem).next()
+}
+
+/// The `.toml` file `name` saves to in `dir`, and whether this call created it (empty) to claim
+/// it. The file that already holds this preset (see [`owner_stem`]) is reused. Otherwise the
+/// first of `<sanitized name>`, `<sanitized name>-2`, ... with no file of either extension is
+/// claimed with `create_new`, so a save in another thread or process that chose the same stem
+/// at the same moment takes the next one: two names can sanitize alike (`Distinct:Name` and
+/// `Distinct/Name`), and neither ever replaces the other's file.
+fn target_for(dir: &Path, name: &str) -> Result<(PathBuf, bool), String> {
+    let toml_of = |stem: &str| dir.join(format!("{stem}.{USER_PRESET_EXT}"));
+    if let Some(stem) = owner_stem(dir, name) {
+        let file = toml_of(&stem);
+        // A legacy owner's `.toml` stem may hold another preset: then a new stem is claimed.
+        if free_or_named(&file, name) {
+            return Ok((file, false));
+        }
+    }
+    let base = sanitize_preset_name(name);
+    for n in 1..=999 {
+        let stem = if n == 1 {
+            base.clone()
+        } else {
+            format!("{base}-{n}")
+        };
+        let file = toml_of(&stem);
+        if fs::symlink_metadata(file.with_extension(LEGACY_PRESET_EXT)).is_ok() {
+            continue;
+        }
+        match fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&file)
+        {
+            Ok(_) => return Ok((file, true)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(format!("{}: {e}", file.display())),
+        }
+    }
+    Err(format!("{}: no free file name for {name}", dir.display()))
+}
+
+/// Writes `preset` to its file in `dir` (see [`target_for`]: the file already holding this
+/// preset name, else a newly claimed `<sanitized name>[-<n>].toml`), atomically: a temporary
+/// file of this process's own in `dir`, then a rename. 0.1.0's `.json` file of the same stem is
+/// removed once the new one is in place, only when it holds this same preset name. Saves are
+/// serialised: in one process by a mutex, and across processes (two hosts, or a host and the
+/// desktop application) by an exclusive lock on `dir/.if20-presets.lock`, which the system
+/// releases when its holder ends, even by a crash. Where the folder's file system cannot lock,
+/// the save goes ahead without it (still never replacing another preset's file, as
+/// [`target_for`] claims new names atomically). The written preset carries [`USER_PRESET_VERSION`] and a cleaned
+/// display name. Returns the file's path.
 pub fn save_in_dir(dir: &Path, preset: &UserPreset) -> Result<PathBuf, String> {
+    static SAVES: Mutex<()> = Mutex::new(());
+    let _one_at_a_time = SAVES.lock().unwrap_or_else(|e| e.into_inner());
     let mut p = preset.clone();
     p.version = USER_PRESET_VERSION;
     p.name = clean_display_name(&p.name);
     if p.category.trim().is_empty() {
         p.category = DEFAULT_CATEGORY.to_string();
     }
-    let text = serde_json::to_string_pretty(&p).map_err(|e| format!("preset {}: {e}", p.name))?;
+    let text = toml::to_string_pretty(&p).map_err(|e| format!("preset {}: {e}", p.name))?;
     fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let file = dir.join(p.file_name());
+    let lock = fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(dir.join(SAVE_LOCK_FILE))
+        .ok();
+    let _other_processes = lock.as_ref().filter(|f| f.lock().is_ok());
+    let (file, claimed) = target_for(dir, &p.name)?;
+    let unclaim = || {
+        if claimed {
+            let _ = fs::remove_file(&file);
+        }
+    };
     // One temporary name per write (process id and a counter), so two hosts or two plug-in
     // instances never rename each other's half-written file into place.
     static WRITES: AtomicU64 = AtomicU64::new(0);
@@ -739,12 +892,21 @@ pub fn save_in_dir(dir: &Path, preset: &UserPreset) -> Result<PathBuf, String> {
     ));
     fs::write(&tmp, text.as_bytes()).map_err(|e| {
         let _ = fs::remove_file(&tmp);
+        unclaim();
         format!("{}: {e}", tmp.display())
     })?;
     fs::rename(&tmp, &file).map_err(|e| {
         let _ = fs::remove_file(&tmp);
+        unclaim();
         format!("{}: {e}", file.display())
     })?;
+    // 0.1.0's file of this same preset, now replaced.
+    let legacy = file.with_extension(LEGACY_PRESET_EXT);
+    if fs::symlink_metadata(&legacy).is_ok_and(|m| m.file_type().is_file())
+        && free_or_named(&legacy, &p.name)
+    {
+        let _ = fs::remove_file(&legacy);
+    }
     Ok(file)
 }
 
@@ -755,7 +917,7 @@ pub fn save_user_preset(preset: &UserPreset) -> Result<PathBuf, String> {
 }
 
 /// Reads a preset file. Errors name the file and say what is wrong (not found, too large,
-/// not JSON, not a preset).
+/// not TOML (or, for 0.1.0's `.json` files, not JSON), not a preset).
 pub fn load_from_path(path: &Path) -> Result<UserPreset, String> {
     let meta = fs::metadata(path).map_err(|e| format!("{}: {e}", path.display()))?;
     if !meta.is_file() {
@@ -769,8 +931,15 @@ pub fn load_from_path(path: &Path) -> Result<UserPreset, String> {
         ));
     }
     let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let mut p: UserPreset =
-        serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+    let legacy = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case(LEGACY_PRESET_EXT));
+    let mut p: UserPreset = if legacy {
+        serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?
+    } else {
+        toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?
+    };
     p.name = clean_display_name(&p.name);
     if p.category.trim().is_empty() {
         p.category = DEFAULT_CATEGORY.to_string();
@@ -778,7 +947,43 @@ pub fn load_from_path(path: &Path) -> Result<UserPreset, String> {
     Ok(p)
 }
 
-/// Deletes a preset file. Only a regular `.json` file (not a folder, not a symbolic link) is
+/// The factory file's form: `format` and its `[[preset]]` entries, each a [`UserPreset`].
+#[derive(Debug, Deserialize)]
+struct FactoryFile {
+    format: u32,
+    #[serde(default)]
+    preset: Vec<UserPreset>,
+}
+
+/// The factory presets' file format this version reads.
+pub const FACTORY_FORMAT: u32 = 1;
+
+/// Parses a factory preset file (`sounds/presets.toml`): each entry a preset in the user files'
+/// schema, its name cleaned, its category defaulted. An unknown `format` or a malformed entry is
+/// an error naming it.
+pub fn parse_factory(text: &str) -> Result<Vec<UserPreset>, String> {
+    let file: FactoryFile = toml::from_str(text).map_err(|e| format!("factory presets: {e}"))?;
+    if file.format != FACTORY_FORMAT {
+        return Err(format!(
+            "factory presets: format {} (this version reads {FACTORY_FORMAT})",
+            file.format
+        ));
+    }
+    Ok(file
+        .preset
+        .into_iter()
+        .map(|mut p| {
+            p.version = USER_PRESET_VERSION;
+            p.name = clean_display_name(&p.name);
+            if p.category.trim().is_empty() {
+                p.category = DEFAULT_CATEGORY.to_string();
+            }
+            p
+        })
+        .collect())
+}
+
+/// Deletes a preset file. Only a regular `.toml` or `.json` file (not a folder, not a symbolic link) is
 /// removed.
 pub fn delete_preset(path: &Path) -> Result<(), String> {
     let meta = fs::symlink_metadata(path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -1006,7 +1211,7 @@ mod tests {
 
         // Save, list, load.
         let path = save_in_dir(&tmp.0, &preset).unwrap();
-        assert_eq!(path, tmp.0.join("Acid - Test- 1.json"));
+        assert_eq!(path, tmp.0.join("Acid - Test- 1.toml"));
         assert_eq!(path.parent(), Some(tmp.0.as_path()));
         let listed = list_in_dir(&tmp.0);
         assert_eq!(listed.len(), 1);
@@ -1015,12 +1220,13 @@ mod tests {
         assert_eq!(listed[0].path, path);
         let loaded = load_from_path(&path).unwrap();
         assert_eq!(loaded, preset);
-        // No temporaries left behind.
-        let files: Vec<_> = fs::read_dir(&tmp.0)
+        // No temporaries left behind (the folder's save lock stays, hidden and never listed).
+        let mut files: Vec<_> = fs::read_dir(&tmp.0)
             .unwrap()
             .map(|e| e.unwrap().path())
             .collect();
-        assert_eq!(files, vec![path.clone()]);
+        files.sort();
+        assert_eq!(files, vec![tmp.0.join(SAVE_LOCK_FILE), path.clone()]);
 
         // Apply onto a fresh patch; the apply's values read back as the same preset.
         let target = Ms20Params::default();
@@ -1050,11 +1256,11 @@ mod tests {
         // Factory preset -> what it set -> a user preset -> saved -> loaded -> applied: the
         // same values and persisted state.
         let tmp = TempDir::new("factory");
-        for f in FACTORY_PRESETS {
+        for f in FACTORY_PRESETS.iter() {
             let src = Ms20Params::default();
             let rec = apply_preset_direct(&src, f);
-            let mut base = capture_user_preset(&src, f.name);
-            base.category = f.category.to_string();
+            let mut base = capture_user_preset(&src, &f.name);
+            base.category = f.category.clone();
             let user = preset_from_recording(&rec, &src, &base);
             let path = save_in_dir(&tmp.0, &user).unwrap();
             let loaded = load_from_path(&path).unwrap();
@@ -1145,7 +1351,7 @@ mod tests {
             ..UserPreset::default()
         };
         let path = save_in_dir(&tmp.0, &preset).unwrap();
-        assert_eq!(path, tmp.0.join("escape.json"));
+        assert_eq!(path, tmp.0.join("escape.toml"));
         assert_eq!(load_from_path(&path).unwrap().name, "../../escape");
         // Deleting refuses folders and other files.
         assert!(delete_preset(&tmp.0).is_err());
@@ -1320,6 +1526,255 @@ mod tests {
                 );
             } else {
                 assert!(s.ends_with("idle-foundry/if-20/presets"), "{s}");
+            }
+        }
+    }
+
+    #[test]
+    fn toml_is_versioned_and_readable() {
+        let params = Ms20Params::default();
+        let mut p = capture_user_preset(&params, "Readable");
+        p.tags = vec!["warm".into(), "rev1".into()];
+        p.description = "A test sound.".into();
+        let text = toml::to_string_pretty(&p).unwrap();
+        let v: toml::Value = toml::from_str(&text).unwrap();
+        assert_eq!(v["version"].as_integer(), Some(1));
+        assert_eq!(v["category"].as_str(), Some("User"));
+        assert_eq!(v["knobs"]["lp_cut"].as_float().unwrap() as f32, 6.8);
+        assert_eq!(v["lfo_slots"].as_array().unwrap().len(), LFOS);
+        assert_eq!(v["lfo_slots"][0]["wave"].as_str(), Some("Triangle"));
+        assert_eq!(v["output"]["quality_hi"].as_bool(), Some(false));
+        assert_eq!(v["arp"]["records"]["pitch_preset"].as_str(), Some("rise"));
+        assert_eq!(v["tags"][1].as_str(), Some("rev1"));
+        let back: UserPreset = toml::from_str(&text).unwrap();
+        assert_eq!(back, p);
+    }
+
+    #[test]
+    fn a_legacy_json_preset_loads_and_is_replaced_when_saved() {
+        let tmp = TempDir::new("legacy");
+        let params = Ms20Params::default();
+        let p = capture_user_preset(&params, "Old One");
+        let old = tmp.0.join("Old One.json");
+        fs::write(&old, serde_json::to_string_pretty(&p).unwrap()).unwrap();
+        let listed = list_in_dir(&tmp.0);
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].path, old);
+        let loaded = load_from_path(&old).unwrap();
+        assert_eq!(loaded, p);
+        let new = save_in_dir(&tmp.0, &loaded).unwrap();
+        assert_eq!(new, tmp.0.join("Old One.toml"));
+        assert!(!old.exists(), "the JSON file is replaced");
+        assert_eq!(list_in_dir(&tmp.0).len(), 1);
+        assert_eq!(load_from_path(&new).unwrap(), p);
+        // A corrupt TOML file is reported, not listed.
+        fs::write(tmp.0.join("broken.toml"), "name = [").unwrap();
+        assert!(load_from_path(&tmp.0.join("broken.toml")).is_err());
+        assert_eq!(list_in_dir(&tmp.0).len(), 1);
+    }
+
+    #[test]
+    fn names_that_sanitize_alike_never_replace_or_delete_each_other() {
+        let tmp = TempDir::new("alike");
+        let params = Ms20Params::default();
+        let mut legacy = capture_user_preset(&params, "Distinct:Name");
+        legacy.knobs.insert("lp_cut".into(), 1.0);
+        assert_eq!(sanitize_preset_name("Distinct:Name"), "Distinct-Name");
+        assert_eq!(sanitize_preset_name("Distinct/Name"), "Distinct-Name");
+        let old = tmp.0.join("Distinct-Name.json");
+        fs::write(&old, serde_json::to_string_pretty(&legacy).unwrap()).unwrap();
+
+        let mut other = capture_user_preset(&params, "Distinct/Name");
+        other.knobs.insert("lp_cut".into(), 9.0);
+        let new = save_in_dir(&tmp.0, &other).unwrap();
+        assert!(old.exists(), "another preset's JSON file was deleted");
+        assert_eq!(new, tmp.0.join("Distinct-Name-2.toml"));
+        let cut = |path: &Path| load_from_path(path).unwrap().knobs["lp_cut"];
+        assert_eq!(cut(&old), 1.0);
+        assert_eq!(cut(&new), 9.0);
+        let listed = list_in_dir(&tmp.0);
+        let names: Vec<&str> = listed.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(names, vec!["Distinct/Name", "Distinct:Name"]);
+
+        // Saving each again overwrites its own file only.
+        other.knobs.insert("lp_cut".into(), 8.0);
+        assert_eq!(save_in_dir(&tmp.0, &other).unwrap(), new);
+        assert_eq!(cut(&new), 8.0);
+        let migrated = save_in_dir(&tmp.0, &load_from_path(&old).unwrap()).unwrap();
+        assert_eq!(migrated, tmp.0.join("Distinct-Name.toml"));
+        assert!(!old.exists(), "its own JSON file is replaced");
+        assert_eq!(cut(&migrated), 1.0);
+        assert_eq!(cut(&new), 8.0);
+        assert_eq!(list_in_dir(&tmp.0).len(), 2);
+
+        // A file that cannot be read is never replaced: the save takes the next free name.
+        fs::write(tmp.0.join("Broken.toml"), "name = [").unwrap();
+        let b = save_in_dir(&tmp.0, &capture_user_preset(&params, "Broken")).unwrap();
+        assert_eq!(b, tmp.0.join("Broken-2.toml"));
+        assert_eq!(
+            fs::read_to_string(tmp.0.join("Broken.toml")).unwrap(),
+            "name = ["
+        );
+    }
+
+    #[test]
+    fn a_resave_finds_its_own_file_after_an_earlier_one_is_freed() {
+        let tmp = TempDir::new("freed");
+        let params = Ms20Params::default();
+        let mut colon = capture_user_preset(&params, "Distinct:Name");
+        colon.knobs.insert("lp_cut".into(), 1.0);
+        let mut slash = capture_user_preset(&params, "Distinct/Name");
+        slash.knobs.insert("lp_cut".into(), 9.0);
+        let first = save_in_dir(&tmp.0, &colon).unwrap();
+        let second = save_in_dir(&tmp.0, &slash).unwrap();
+        assert_eq!(first, tmp.0.join("Distinct-Name.toml"));
+        assert_eq!(second, tmp.0.join("Distinct-Name-2.toml"));
+        delete_preset(&first).unwrap();
+
+        slash.knobs.insert("lp_cut".into(), 7.0);
+        assert_eq!(save_in_dir(&tmp.0, &slash).unwrap(), second);
+        let listed = list_in_dir(&tmp.0);
+        assert_eq!(listed.len(), 1, "{listed:?}");
+        assert_eq!(listed[0].name, "Distinct/Name");
+        assert_eq!(
+            load_from_path(&listed[0].path).unwrap().knobs["lp_cut"],
+            7.0
+        );
+    }
+
+    #[test]
+    fn colliding_saves_at_the_same_moment_keep_both_presets() {
+        let params = Ms20Params::default();
+        let mut colon = capture_user_preset(&params, "Distinct:Name");
+        colon.knobs.insert("lp_cut".into(), 1.0);
+        let mut slash = capture_user_preset(&params, "Distinct/Name");
+        slash.knobs.insert("lp_cut".into(), 9.0);
+        for trial in 0..20 {
+            let tmp = TempDir::new(&format!("race-{trial}"));
+            let barrier = std::sync::Barrier::new(2);
+            let (a, b) = std::thread::scope(|s| {
+                let a = s.spawn(|| {
+                    barrier.wait();
+                    save_in_dir(&tmp.0, &colon).unwrap()
+                });
+                let b = s.spawn(|| {
+                    barrier.wait();
+                    save_in_dir(&tmp.0, &slash).unwrap()
+                });
+                (a.join().unwrap(), b.join().unwrap())
+            });
+            assert_ne!(a, b, "trial {trial}");
+            assert_eq!(
+                load_from_path(&a).unwrap().knobs["lp_cut"],
+                1.0,
+                "trial {trial}"
+            );
+            assert_eq!(
+                load_from_path(&b).unwrap().knobs["lp_cut"],
+                9.0,
+                "trial {trial}"
+            );
+            assert_eq!(list_in_dir(&tmp.0).len(), 2, "trial {trial}");
+        }
+    }
+
+    /// The child half of `the_same_name_saved_by_two_processes_at_once_is_one_file`: saves one
+    /// preset into `IF20_SAVE_CHILD_DIR` when that is set (and does nothing in a normal run).
+    #[test]
+    fn save_child_process() {
+        let Some(dir) = std::env::var_os("IF20_SAVE_CHILD_DIR") else {
+            return;
+        };
+        let start = std::env::var("IF20_SAVE_CHILD_AT")
+            .ok()
+            .and_then(|v| v.parse::<u128>().ok())
+            .unwrap_or(0);
+        // Both children wait for the same moment, so their saves overlap.
+        while std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(u128::MAX)
+            < start
+        {
+            std::hint::spin_loop();
+        }
+        let mut p = capture_user_preset(&Ms20Params::default(), "Distinct:Name");
+        p.knobs.insert("lp_cut".into(), 5.0);
+        save_in_dir(Path::new(&dir), &p).unwrap();
+    }
+
+    #[test]
+    fn the_same_name_saved_by_two_processes_at_once_is_one_file() {
+        let exe = std::env::current_exe().unwrap();
+        for trial in 0..24 {
+            let tmp = TempDir::new(&format!("procs-{trial}"));
+            let at = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_millis()
+                + 400;
+            let children: Vec<_> = (0..2)
+                .map(|_| {
+                    std::process::Command::new(&exe)
+                        .args([
+                            "--exact",
+                            "user_presets::tests::save_child_process",
+                            "--test-threads=1",
+                        ])
+                        .env("IF20_SAVE_CHILD_DIR", &tmp.0)
+                        .env("IF20_SAVE_CHILD_AT", at.to_string())
+                        .stdout(std::process::Stdio::null())
+                        .stderr(std::process::Stdio::null())
+                        .spawn()
+                        .unwrap()
+                })
+                .collect();
+            for mut c in children {
+                assert!(c.wait().unwrap().success(), "trial {trial}");
+            }
+            let listed = list_in_dir(&tmp.0);
+            assert_eq!(listed.len(), 1, "trial {trial}: {listed:?}");
+            assert_eq!(listed[0].path, tmp.0.join("Distinct-Name.toml"));
+            let files: Vec<_> = fs::read_dir(&tmp.0)
+                .unwrap()
+                .filter_map(|e| e.ok())
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .filter(|n| !n.starts_with('.'))
+                .collect();
+            assert_eq!(
+                files,
+                vec!["Distinct-Name.toml".to_string()],
+                "trial {trial}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_stem_claimed_by_another_process_is_skipped() {
+        // Another process's claim: an empty file of the plain stem, made before this save.
+        let tmp = TempDir::new("claimed");
+        fs::write(tmp.0.join("Taken.toml"), "").unwrap();
+        let params = Ms20Params::default();
+        let path = save_in_dir(&tmp.0, &capture_user_preset(&params, "Taken")).unwrap();
+        assert_eq!(path, tmp.0.join("Taken-2.toml"));
+        assert_eq!(fs::read_to_string(tmp.0.join("Taken.toml")).unwrap(), "");
+    }
+
+    #[test]
+    fn standalone_folder_sits_beside_the_presets() {
+        // Only checks the shape (the environment is the test runner's own).
+        if std::env::var_os("IF20_STANDALONE_STATE_DIR").is_some()
+            || std::env::var_os("IF20_USER_PRESETS_DIR").is_some()
+        {
+            return;
+        }
+        if let (Some(state), Some(presets)) = (standalone_state_dir(), user_presets_dir()) {
+            assert_eq!(state.parent(), presets.parent());
+            let name = state.file_name().map(|n| n.to_string_lossy().into_owned());
+            if cfg!(any(windows, target_os = "macos")) {
+                assert_eq!(name.as_deref(), Some("Standalone"));
+            } else {
+                assert_eq!(name.as_deref(), Some("standalone"));
             }
         }
     }

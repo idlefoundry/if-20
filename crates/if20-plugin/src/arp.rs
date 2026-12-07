@@ -16,8 +16,8 @@
 //!   handlers: the 4K Cycles panel (`arp-face-3d.png` + `arp-manifest.json`) with the live
 //!   contour display and the step tiles.
 //!
-//! Integration (coordinator): `arp-contour = { path = "/home/idlewile/Code/arp-contour" }` in
-//! Cargo.toml, `pub mod arp;` in lib.rs, the 14 parameters (ids in [`ArpParam::id`], ranges in
+//! Integration (coordinator): `arp-contour` (a git dependency in
+//! Cargo.toml), `pub mod arp;` in lib.rs, the 14 parameters (ids in [`ArpParam::id`], ranges in
 //! [`ArpParam::range`]), `#[persist = "arp_records"] arp_records: Arc<PersistedArpRecords>`, an
 //! [`ArpStage`] in the processor, and the panel drawn at the arp tab's origin.
 

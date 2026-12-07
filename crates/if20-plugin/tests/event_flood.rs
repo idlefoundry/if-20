@@ -165,18 +165,95 @@ fn a_note_off_reaching_a_full_scratch_displaces_a_pedal_move() {
     let (mut p, mut c) = holding();
     // Pedal releases interleaved with releases of a key never pressed, at one sample: the pedal
     // stops an eighth short, the releases fill the scratch to the last slot. The held key's
-    // release then comes to a full scratch and must displace a pedal move.
-    for _ in 0..FLOOD / 2 {
+    // release then comes to a full scratch and must displace a pedal move. (Each release is of
+    // a different key, on channels 1 to 15: repeats of one key at one sample are dropped.)
+    for k in 0..FLOOD / 2 {
         c.push_event(pedal(7, false));
         c.push_event(NoteEvent::NoteOff {
             timing: 7,
             voice_id: None,
-            channel: 0,
-            note: 90,
+            channel: 1 + (k / 128) as u8,
+            note: (k % 128) as u8,
             velocity: 0.0,
         });
     }
     c.push_event(note_off(7));
     assert_eq!(block(&mut p, &mut c), 0, "the flood allocated or freed");
     assert_eq!(p.keys_held(), 0, "the note-off was lost at a full scratch");
+}
+
+/// 1,201 releases of a key never pressed, all at one sample, then the held key's release.
+fn duplicate_release_flood(c: &mut TestProcessContext<If20Test>, timing: u32) {
+    for _ in 0..DUPLICATES {
+        c.push_event(NoteEvent::NoteOff {
+            timing,
+            voice_id: None,
+            channel: 0,
+            note: 90,
+            velocity: 0.0,
+        });
+    }
+}
+
+/// More same-sample duplicates than the scratch holds (1,024).
+const DUPLICATES: usize = 1_201;
+
+#[test]
+fn a_note_off_after_a_same_sample_duplicate_release_flood_still_releases() {
+    let (mut p, mut c) = holding();
+    duplicate_release_flood(&mut c, 9);
+    c.push_event(note_off(9));
+    assert_eq!(block(&mut p, &mut c), 0, "the flood allocated or freed");
+    assert_eq!(
+        p.keys_held(),
+        0,
+        "the note-off was stranded behind 1,201 duplicate releases"
+    );
+}
+
+#[test]
+fn an_all_notes_off_after_a_same_sample_duplicate_release_flood_still_releases() {
+    let (mut p, mut c) = holding();
+    duplicate_release_flood(&mut c, 11);
+    // CC 123, All Notes Off, at the same sample.
+    c.push_event(NoteEvent::MidiCC {
+        timing: 11,
+        channel: 0,
+        cc: 123,
+        value: 0.0,
+    });
+    assert_eq!(block(&mut p, &mut c), 0, "the flood allocated or freed");
+    assert_eq!(
+        p.keys_held(),
+        0,
+        "the All Notes Off was stranded behind 1,201 duplicate releases"
+    );
+}
+
+#[test]
+fn an_all_notes_off_reaching_a_scratch_full_of_releases_is_kept() {
+    let (mut p, mut c) = holding();
+    // 1,100 releases of distinct keys never pressed (channels 1 to 15) fill the scratch with
+    // releases only; the panic that follows takes the place of the latest of them.
+    for k in 0..FLOOD {
+        c.push_event(NoteEvent::NoteOff {
+            timing: 13,
+            voice_id: None,
+            channel: 1 + (k / 128) as u8,
+            note: (k % 128) as u8,
+            velocity: 0.0,
+        });
+    }
+    c.push_event(NoteEvent::MidiCC {
+        timing: 13,
+        channel: 0,
+        cc: 123,
+        value: 0.0,
+    });
+    assert_eq!(block(&mut p, &mut c), 0, "the flood allocated or freed");
+    assert_eq!(
+        p.keys_held(),
+        0,
+        "the All Notes Off was lost at a full scratch"
+    );
 }

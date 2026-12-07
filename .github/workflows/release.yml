@@ -7,9 +7,12 @@
 #   Linux    IF-20-<version>-Linux-x86_64.tar.gz  install.sh / uninstall.sh; Ubuntu 22.04's
 #                                                 C library, so that it loads on older systems
 #
-# Validated on every OS (packaging/<os>/test-install.sh, scripts/validate.sh): clap-validator,
-# pluginval at strictness 10 and Steinberg's VST3 validator on the installed CLAP and VST3, and
-# on macOS auval -strict and pluginval on the installed Audio Unit.
+# Each installer carries the plug-ins and the desktop application (scripts/standalone.sh:
+# IF-20.app, IF-20.exe, if20-standalone). Validated on every OS (packaging/<os>/test-install.sh,
+# scripts/validate.sh): clap-validator, pluginval at strictness 10 and Steinberg's VST3
+# validator on the installed CLAP and VST3, and on macOS auval -strict and pluginval on the
+# installed Audio Unit; the installed application's --help exits 0 (the runners have no audio
+# devices, and nothing here opens a window or a device).
 #
 # When it runs:
 #   - a pushed v<version> tag (which must match Cargo.toml's version): once the workspace CI
@@ -75,7 +78,7 @@ env:
   CARGO_NET_GIT_FETCH_WITH_CLI: "true"
   # The bundle's smoke test (scripts/bundle.sh, smoke_clap) measures the poly cases' real-time
   # cost but, on these shared virtual machines, does not enforce its 75 % budget: a hosted runner
-  # read 104 % where legion reads 25 %. Every other smoke check is enforced.
+  # read 104 % where a desktop computer reads 25 %. Every other smoke check is enforced.
   IF20_NO_TIMING_LIMITS: "1"
   # A draft release is made for a pushed v* tag, or a manual run on one with dry_run off.
   PUBLISH: ${{ startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run)) }}
@@ -203,6 +206,9 @@ jobs:
           else
             scripts/bundle.sh
           fi
+
+      - name: Desktop application
+        run: scripts/standalone.sh
 
       - name: Installer
         run: scripts/package.sh
