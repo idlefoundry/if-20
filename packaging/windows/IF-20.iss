@@ -1,8 +1,8 @@
 ; The IF-20's installer for Windows (Inno Setup 6), made by packaging/windows/package.sh from
 ; the bundles it stages, as the CA-72's scripts/installer/CA-72.iss: IF-20.vst3 into
-; Common Files\VST3, IF-20.clap into Common Files\CLAP, and the licence, notices and uninstaller
-; into Program Files\Idle Foundry\IF-20. The licence (GPL-3.0-or-later) is shown before
-; installing.
+; Common Files\VST3, IF-20.clap into Common Files\CLAP, the desktop application IF-20.exe (with
+; its icon and a Start menu shortcut) and the licence, notices and uninstaller into
+; Program Files\Idle Foundry\IF-20. The licence (GPL-3.0-or-later) is shown before installing.
 ;
 ; Defines, from package.sh: Version (Cargo.toml's), NumericVersion (its x.y.z), Stage (the
 ; staged files), Output (where the installer goes), and Sign when an Authenticode signing
@@ -53,12 +53,13 @@ SignedUninstaller=yes
 #endif
 
 [Types]
-Name: "full"; Description: "VST3 and CLAP plug-ins"
+Name: "full"; Description: "VST3 and CLAP plug-ins and the standalone application"
 Name: "custom"; Description: "Choose what to install"; Flags: iscustom
 
 [Components]
 Name: "vst3"; Description: "VST3, in C:\Program Files\Common Files\VST3"; Types: full custom
 Name: "clap"; Description: "CLAP, in C:\Program Files\Common Files\CLAP"; Types: full custom
+Name: "standalone"; Description: "Standalone application (plays without an audio host), with a Start menu shortcut"; Types: full custom
 
 [InstallDelete]
 ; A bundle from an earlier version goes first, so that none of its files outlive it.
@@ -67,9 +68,14 @@ Type: filesandordirs; Name: "{commoncf64}\VST3\IF-20.vst3"; Components: vst3
 [Files]
 Source: "{#Stage}\IF-20.vst3\*"; DestDir: "{commoncf64}\VST3\IF-20.vst3"; Components: vst3; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#Stage}\IF-20.clap"; DestDir: "{commoncf64}\CLAP"; Components: clap; Flags: ignoreversion
+Source: "{#Stage}\IF-20.exe"; DestDir: "{app}"; Components: standalone; Flags: ignoreversion
+Source: "{#Stage}\IF-20.ico"; DestDir: "{app}"; Components: standalone; Flags: ignoreversion
 Source: "{#Stage}\LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Stage}\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Stage}\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion
+
+[Icons]
+Name: "{autoprograms}\IF-20"; Filename: "{app}\IF-20.exe"; IconFilename: "{app}\IF-20.ico"; Comment: "IF-20 synthesizer, without an audio host"; Components: standalone
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{commoncf64}\VST3\IF-20.vst3"; Components: vst3

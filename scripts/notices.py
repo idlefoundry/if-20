@@ -4,7 +4,9 @@ binaries, which their licences ask to accompany every copy. Ported from the CA-7
 scripts/notices.py.
 
 The crates are those `if20-plugin` links (normal dependencies, not build scripts, tests or
-procedural macros) on any platform it is released for, read from `cargo metadata` and
+procedural macros) on any platform it is released for, with its `standalone-production`
+feature (the desktop application's audio and MIDI: cpal, midir and what they use, which the
+plug-ins do not link but the installers ship), read from `cargo metadata` and
 Cargo.lock, with the licence files each crate ships; a crate that ships none gets its
 licence's standard text with its authors. Idle Foundry's own crates under the IF-20's licence
 (GPL-3.0-or-later, from github.com/idlefoundry: plugin-kit's and arp-contour) are left out.
@@ -69,7 +71,10 @@ DEALINGS IN THE SOFTWARE.
 
 def metadata(platform):
     out = subprocess.check_output(
-        ["cargo", "metadata", "--format-version", "1", "--locked", "--filter-platform", platform],
+        [
+            "cargo", "metadata", "--format-version", "1", "--locked",
+            "--features", "if20-plugin/standalone-production", "--filter-platform", platform,
+        ],
         cwd=ROOT,
     )
     return json.loads(out)

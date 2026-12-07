@@ -11,6 +11,9 @@
 //! - Windows: `%APPDATA%\Idle Foundry\IF-20\Presets`
 //! - `IF20_USER_PRESETS_DIR` overrides all of them.
 //!
+//! The desktop application keeps its session in a `Standalone` folder beside `Presets`
+//! ([`standalone_state_dir`]; `standalone` on Linux).
+//!
 //! The file name is [`sanitize_preset_name`] of the preset's name plus `.toml`; the display name
 //! (any text) is kept inside the file.
 //!
@@ -672,29 +675,46 @@ fn nonempty_env(key: &str) -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
-/// The per-user preset folder (see the module docs), or `None` when the environment names no
-/// home folder.
-pub fn user_presets_dir() -> Option<PathBuf> {
-    if let Some(d) = nonempty_env("IF20_USER_PRESETS_DIR") {
-        return Some(d);
-    }
+/// The IF-20's folder `name` in the user's application data, by each system's convention (see
+/// the module docs): `<data>/Idle Foundry/IF-20/<name>` on macOS and Windows,
+/// `<data>/idle-foundry/if-20/<name in lower case>` on Linux. `None` when the environment names
+/// no home folder.
+fn user_data_dir(name: &str) -> Option<PathBuf> {
     if cfg!(windows) {
-        nonempty_env("APPDATA").map(|a| a.join("Idle Foundry").join("IF-20").join("Presets"))
+        nonempty_env("APPDATA").map(|a| a.join("Idle Foundry").join("IF-20").join(name))
     } else if cfg!(target_os = "macos") {
         nonempty_env("HOME").map(|h| {
             h.join("Library")
                 .join("Application Support")
                 .join("Idle Foundry")
                 .join("IF-20")
-                .join("Presets")
+                .join(name)
         })
     } else {
         // XDG: a relative XDG_DATA_HOME is invalid and ignored.
         nonempty_env("XDG_DATA_HOME")
             .filter(|x| x.is_absolute())
             .or_else(|| nonempty_env("HOME").map(|h| h.join(".local").join("share")))
-            .map(|d| d.join("idle-foundry").join("if-20").join("presets"))
+            .map(|d| {
+                d.join("idle-foundry")
+                    .join("if-20")
+                    .join(name.to_ascii_lowercase())
+            })
     }
+}
+
+/// The per-user preset folder (see the module docs), or `None` when the environment names no
+/// home folder.
+pub fn user_presets_dir() -> Option<PathBuf> {
+    nonempty_env("IF20_USER_PRESETS_DIR").or_else(|| user_data_dir("Presets"))
+}
+
+/// The desktop application's session folder (its audio and MIDI settings and the instrument's
+/// state when it last closed), beside the presets: `.../Idle Foundry/IF-20/Standalone` on macOS
+/// and Windows, `.../idle-foundry/if-20/standalone` on Linux. `IF20_STANDALONE_STATE_DIR`
+/// overrides it. `None` when the environment names no home folder.
+pub fn standalone_state_dir() -> Option<PathBuf> {
+    nonempty_env("IF20_STANDALONE_STATE_DIR").or_else(|| user_data_dir("Standalone"))
 }
 
 fn is_preset_file(path: &Path) -> bool {
@@ -1439,6 +1459,25 @@ mod tests {
         fs::write(tmp.0.join("broken.toml"), "name = [").unwrap();
         assert!(load_from_path(&tmp.0.join("broken.toml")).is_err());
         assert_eq!(list_in_dir(&tmp.0).len(), 1);
+    }
+
+    #[test]
+    fn standalone_folder_sits_beside_the_presets() {
+        // Only checks the shape (the environment is the test runner's own).
+        if std::env::var_os("IF20_STANDALONE_STATE_DIR").is_some()
+            || std::env::var_os("IF20_USER_PRESETS_DIR").is_some()
+        {
+            return;
+        }
+        if let (Some(state), Some(presets)) = (standalone_state_dir(), user_presets_dir()) {
+            assert_eq!(state.parent(), presets.parent());
+            let name = state.file_name().map(|n| n.to_string_lossy().into_owned());
+            if cfg!(any(windows, target_os = "macos")) {
+                assert_eq!(name.as_deref(), Some("Standalone"));
+            } else {
+                assert_eq!(name.as_deref(), Some("standalone"));
+            }
+        }
     }
 
     #[test]

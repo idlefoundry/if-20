@@ -16,6 +16,10 @@ pub mod output_panel;
 pub mod panel;
 pub mod params;
 pub mod presets;
+/// The desktop application's audio and MIDI settings as plain data, for the editor's device
+/// selector (the `standalone-production` feature only).
+#[cfg(feature = "standalone-production")]
+pub mod standalone_settings;
 pub mod user_presets;
 
 use arp::{ArpInputEvent, ArpInputKind, ArpTransport, ArpWatch};

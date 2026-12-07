@@ -5,10 +5,12 @@
 #   packaging/macos/test-install.sh [<target>/packages/IF-20-<version>-macOS.pkg]
 #
 # Checks IF-20.vst3, IF-20.clap and IF-20.component in /Library/Audio/Plug-Ins/{VST3,CLAP,
-# Components}, each universal with its licences, runs scripts/validate.sh on the installed
-# copies (the Audio Unit with auval -strict and pluginval, where Installer put it), then removes
-# the three bundles and forgets their package receipts. It changes the machine's plug-in
-# folders: do not run it on a Mac with an IF-20 installed that you want to keep.
+# Components}, each universal with its licences, and the desktop application IF-20.app in
+# /Applications, universal, signed, its --help exiting 0 (no window, no device); runs
+# scripts/validate.sh on the installed plug-ins (the Audio Unit with auval -strict and
+# pluginval, where Installer put it), then removes the four bundles and forgets their package
+# receipts. It changes the machine's plug-in folders and /Applications: do not run it on a Mac
+# with an IF-20 installed that you want to keep.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -30,7 +32,16 @@ for b in VST3/IF-20.vst3 CLAP/IF-20.clap Components/IF-20.component; do
     codesign --verify --strict "$plugins/$b" || fail "$plugins/$b's signature does not verify"
     echo "  $plugins/$b ($(lipo -archs "$bin"))"
 done
-for id in vst3 clap component; do
+app=/Applications/IF-20.app
+bin="$app/Contents/MacOS/if20-standalone"
+[ -f "$bin" ] || fail "not installed: $app"
+for arch in arm64 x86_64; do lipo "$bin" -verify_arch "$arch" || fail "$bin has no $arch slice"; done
+[ -f "$app/Contents/Resources/LICENSE.txt" ] || fail "$app has no LICENSE.txt"
+codesign --verify --strict "$app" || fail "$app's signature does not verify"
+help="$("$bin" --help)" || fail "$bin --help exited $?"
+case "$help" in "IF-20 standalone"*) ;; *) fail "$bin --help printed: $help" ;; esac
+echo "  $app ($(lipo -archs "$bin")), --help: exit 0"
+for id in vst3 clap component standalone; do
     pkgutil --pkg-info "com.idlefoundry.if-20.$id.pkg" > /dev/null || fail "no receipt for com.idlefoundry.if-20.$id.pkg"
 done
 
@@ -39,6 +50,9 @@ IF20_CLAP_BUNDLE="$plugins/CLAP/IF-20.clap" IF20_VST3_BUNDLE="$plugins/VST3/IF-2
     IF20_COMPONENT_BUNDLE="$plugins/Components/IF-20.component" "$root/scripts/validate.sh"
 
 echo "== remove"
-sudo rm -rf "$plugins/VST3/IF-20.vst3" "$plugins/CLAP/IF-20.clap" "$plugins/Components/IF-20.component"
-for id in vst3 clap component; do sudo pkgutil --forget "com.idlefoundry.if-20.$id.pkg" > /dev/null; done
-echo "== test-install.sh: install, validators and removal all passed"
+sudo rm -rf "$plugins/VST3/IF-20.vst3" "$plugins/CLAP/IF-20.clap" "$plugins/Components/IF-20.component" "$app"
+for id in vst3 clap component standalone; do sudo pkgutil --forget "com.idlefoundry.if-20.$id.pkg" > /dev/null; done
+for f in "$plugins/VST3/IF-20.vst3" "$plugins/CLAP/IF-20.clap" "$plugins/Components/IF-20.component" "$app"; do
+    [ ! -e "$f" ] || fail "removal left $f"
+done
+echo "== test-install.sh: install, application, validators and removal all passed"

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Makes the installer for the platform it runs on from the bundles in <target>/bundled
 # (scripts/bundle.sh; on macOS IF20_UNIVERSAL=1 scripts/bundle.sh, for Apple silicon and
-# Intel), into <target>/packages, as the CA-72's scripts/package.sh:
+# Intel) and the desktop application beside them (scripts/standalone.sh), into
+# <target>/packages, as the CA-72's scripts/package.sh:
 #
 #   macOS    IF-20-<version>-macOS.pkg            packaging/macos/package.sh
 #   Windows  IF-20-<version>-Windows-setup.exe    packaging/windows/package.sh (Inno Setup 6)
