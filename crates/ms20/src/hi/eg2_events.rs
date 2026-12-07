@@ -2288,7 +2288,7 @@ impl Envelope {
     }
 
     /// The decay gate at `t`: a pulse-governed reset's schedule, or a fold-governed
-    /// flip's (through its interval middles), linear in time; otherwise its rail.
+    /// flip's (through its interval middles), linear in time; otherwise its held level.
     fn dg_at(&self, t: f64) -> f64 {
         if let Some(tail) = &self.tail
             && tail.continuous
@@ -2340,6 +2340,16 @@ impl Envelope {
                 t.next = 4;
             }
         }
+        let continuous = ours && self.tail.is_some_and(|t| t.continuous);
+        let old_dg = self.dg_at(at);
+        if !continuous {
+            // Bring C41 to the flip with the old decay gate still in place. A lagging
+            // window must never integrate the new gate back through the old interval.
+            self.comparator_to(at)?;
+            if self.comp.mode == Mode::Window && self.comp.t < at {
+                self.catch_up()?;
+            }
+        }
         if !ours {
             self.tail = None;
         }
@@ -2359,18 +2369,13 @@ impl Envelope {
                 Event::HoldOff
             },
         );
-        if self.tail.is_some_and(|t| t.continuous) {
+        if continuous {
             // C41 follows the decay gate's schedule in the window.
             return self.plan_latch();
         }
-        // The decay gate kicks C41 (C41 and D26 sit between x and the decay gate).
-        let kick = dg - self.dg;
+        // Move both C41 terminals together so the kick carries its stored charge.
         self.dg = dg;
-        self.comparator_to(at)?;
-        if self.comp.mode == Mode::Window && self.comp.t < self.time {
-            self.catch_up()?;
-        }
-        self.comp.s[0] += kick;
+        self.comp.s[0] += dg - old_dg;
         self.comp.q_prev = None;
         self.comp.h = 0.0;
         if self.d.detail.comparator_window {
@@ -3642,11 +3647,12 @@ fn window_try(
 mod tests {
     use super::*;
 
-    #[test]
-    fn release_during_a_pulse_reset_preserves_the_decay_gate() {
-        const RATE: f64 = 48_000.0;
-        const DT: f64 = 1.0 / RATE;
-        let cal = crate::calibration::DEFAULT;
+    const RATE: f64 = 48_000.0;
+    const DT: f64 = 1.0 / RATE;
+
+    // Reach the rising decay gate before the pulse reset has finished.
+    fn during_pulse_reset() -> Envelope {
+        let cal = crate::calibration::Calibration::REFERENCE_2026_11_23;
         let mut marks = Panel::default();
         marks.eg2.attack = 0.2;
         marks.eg2.decay = 3.5;
@@ -3666,6 +3672,12 @@ mod tests {
         }
         assert!(!env.latch && env.transition.is_some() && env.comp.s[0] > 5.0);
         assert_eq!(env.comp.mode, Mode::Window);
+        env
+    }
+
+    #[test]
+    fn release_during_a_pulse_reset_preserves_the_decay_gate() {
+        let mut env = during_pulse_reset();
         let before = env.dg_at(env.time);
         let start = env.time;
         env.advance(0.0, 5.0, DT).expect("release during the reset");
@@ -3675,6 +3687,23 @@ mod tests {
         for _ in 0..4_800 {
             env.advance(5.0, 5.0, DT).expect("continue the release");
         }
+        assert_eq!(env.counters.capped, 0);
+    }
+
+    #[test]
+    fn a_lagged_comparator_catches_up_before_the_latch_kicks_c41() {
+        let mut env = during_pulse_reset();
+        env.interrupt_transition();
+
+        // Emulate the contour's advance while the comparator is lagging.
+        let at = env.time + DT;
+        env.contour_to(at).expect("advance contour");
+        env.time = at;
+        assert!(env.comp.t < at);
+        env.flip_latch(at).expect("catch up and flip the latch");
+        assert_eq!(env.comp.t, at);
+        assert_eq!(env.dg, 0.0);
+        env.advance_to(at + DT).expect("continue after the kick");
         assert_eq!(env.counters.capped, 0);
     }
 
