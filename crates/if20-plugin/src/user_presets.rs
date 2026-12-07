@@ -367,12 +367,15 @@ impl UserPreset {
 }
 
 /// A preset found in a folder.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct UserPresetSummary {
     /// The display name inside the file.
     pub name: String,
     pub category: String,
     pub path: PathBuf,
+    /// The preset's tags and description, for the menu's search.
+    pub tags: Vec<String>,
+    pub description: String,
 }
 
 // =============================================================================================
@@ -742,6 +745,8 @@ pub fn list_in_dir(dir: &Path) -> Vec<UserPresetSummary> {
                 name: preset.name,
                 category: preset.category,
                 path: p,
+                tags: preset.tags,
+                description: preset.description,
             })
         })
         .collect();
@@ -761,8 +766,40 @@ pub fn list_user_presets() -> Vec<UserPresetSummary> {
         .unwrap_or_default()
 }
 
-/// Writes `preset` to `dir/<sanitized name>.toml` (replacing a file of that name, and 0.1.0's
-/// `.json` file of that name once the new one is in place), atomically:
+/// Whether the preset file at `path` is missing or holds the preset named `name` (compared as
+/// the menu shows names, ignoring case, as macOS's and Windows's file names do). A file that
+/// cannot be read belongs to no one and is never replaced.
+fn free_or_named(path: &Path, name: &str) -> bool {
+    match fs::symlink_metadata(path) {
+        Err(e) => e.kind() == std::io::ErrorKind::NotFound,
+        Ok(_) => load_from_path(path).is_ok_and(|p| p.name.to_lowercase() == name.to_lowercase()),
+    }
+}
+
+/// The file stem `name` saves under in `dir`: its sanitized name, unless a `.toml` or 0.1.0
+/// `.json` file there holds a different preset (two names can sanitize alike, such as
+/// `Distinct:Name` and `Distinct/Name`), when the first of `<stem>-2`, `<stem>-3`, ... that is
+/// free or already this preset's.
+fn stem_for(dir: &Path, name: &str) -> Result<String, String> {
+    let base = sanitize_preset_name(name);
+    for n in 1..=999 {
+        let stem = if n == 1 {
+            base.clone()
+        } else {
+            format!("{base}-{n}")
+        };
+        let toml = dir.join(format!("{stem}.{USER_PRESET_EXT}"));
+        let json = dir.join(format!("{stem}.{LEGACY_PRESET_EXT}"));
+        if free_or_named(&toml, name) && free_or_named(&json, name) {
+            return Ok(stem);
+        }
+    }
+    Err(format!("{}: no free file name for {name}", dir.display()))
+}
+
+/// Writes `preset` to `dir/<sanitized name>.toml` (replacing that file and 0.1.0's `.json` file
+/// of that name, once the new one is in place, only when they hold this same preset name;
+/// otherwise under the first free `<sanitized name>-<n>.toml`, see [`stem_for`]), atomically:
 /// a temporary file of this process's own in `dir`, then a rename. The written preset carries
 /// [`USER_PRESET_VERSION`] and a cleaned display name. Returns the file's path.
 pub fn save_in_dir(dir: &Path, preset: &UserPreset) -> Result<PathBuf, String> {
@@ -774,7 +811,7 @@ pub fn save_in_dir(dir: &Path, preset: &UserPreset) -> Result<PathBuf, String> {
     }
     let text = toml::to_string_pretty(&p).map_err(|e| format!("preset {}: {e}", p.name))?;
     fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let file = dir.join(p.file_name());
+    let file = dir.join(format!("{}.{USER_PRESET_EXT}", stem_for(dir, &p.name)?));
     // One temporary name per write (process id and a counter), so two hosts or two plug-in
     // instances never rename each other's half-written file into place.
     static WRITES: AtomicU64 = AtomicU64::new(0);
@@ -792,8 +829,11 @@ pub fn save_in_dir(dir: &Path, preset: &UserPreset) -> Result<PathBuf, String> {
         let _ = fs::remove_file(&tmp);
         format!("{}: {e}", file.display())
     })?;
+    // 0.1.0's file of this same preset, now replaced (`stem_for` checked it holds this name).
     let legacy = file.with_extension(LEGACY_PRESET_EXT);
-    if fs::symlink_metadata(&legacy).is_ok_and(|m| m.file_type().is_file()) {
+    if fs::symlink_metadata(&legacy).is_ok_and(|m| m.file_type().is_file())
+        && free_or_named(&legacy, &p.name)
+    {
         let _ = fs::remove_file(&legacy);
     }
     Ok(file)
@@ -1459,6 +1499,50 @@ mod tests {
         fs::write(tmp.0.join("broken.toml"), "name = [").unwrap();
         assert!(load_from_path(&tmp.0.join("broken.toml")).is_err());
         assert_eq!(list_in_dir(&tmp.0).len(), 1);
+    }
+
+    #[test]
+    fn names_that_sanitize_alike_never_replace_or_delete_each_other() {
+        let tmp = TempDir::new("alike");
+        let params = Ms20Params::default();
+        let mut legacy = capture_user_preset(&params, "Distinct:Name");
+        legacy.knobs.insert("lp_cut".into(), 1.0);
+        assert_eq!(sanitize_preset_name("Distinct:Name"), "Distinct-Name");
+        assert_eq!(sanitize_preset_name("Distinct/Name"), "Distinct-Name");
+        let old = tmp.0.join("Distinct-Name.json");
+        fs::write(&old, serde_json::to_string_pretty(&legacy).unwrap()).unwrap();
+
+        let mut other = capture_user_preset(&params, "Distinct/Name");
+        other.knobs.insert("lp_cut".into(), 9.0);
+        let new = save_in_dir(&tmp.0, &other).unwrap();
+        assert!(old.exists(), "another preset's JSON file was deleted");
+        assert_eq!(new, tmp.0.join("Distinct-Name-2.toml"));
+        let cut = |path: &Path| load_from_path(path).unwrap().knobs["lp_cut"];
+        assert_eq!(cut(&old), 1.0);
+        assert_eq!(cut(&new), 9.0);
+        let listed = list_in_dir(&tmp.0);
+        let names: Vec<&str> = listed.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(names, vec!["Distinct/Name", "Distinct:Name"]);
+
+        // Saving each again overwrites its own file only.
+        other.knobs.insert("lp_cut".into(), 8.0);
+        assert_eq!(save_in_dir(&tmp.0, &other).unwrap(), new);
+        assert_eq!(cut(&new), 8.0);
+        let migrated = save_in_dir(&tmp.0, &load_from_path(&old).unwrap()).unwrap();
+        assert_eq!(migrated, tmp.0.join("Distinct-Name.toml"));
+        assert!(!old.exists(), "its own JSON file is replaced");
+        assert_eq!(cut(&migrated), 1.0);
+        assert_eq!(cut(&new), 8.0);
+        assert_eq!(list_in_dir(&tmp.0).len(), 2);
+
+        // A file that cannot be read is never replaced: the save takes the next free name.
+        fs::write(tmp.0.join("Broken.toml"), "name = [").unwrap();
+        let b = save_in_dir(&tmp.0, &capture_user_preset(&params, "Broken")).unwrap();
+        assert_eq!(b, tmp.0.join("Broken-2.toml"));
+        assert_eq!(
+            fs::read_to_string(tmp.0.join("Broken.toml")).unwrap(),
+            "name = ["
+        );
     }
 
     #[test]

@@ -201,15 +201,49 @@ pub const CATEGORIES: [&str; 13] = [
 /// Whether `preset` is in `category` (any when `None`) and matches every whitespace-separated
 /// word of `search` in its name, category, tags or description (ignoring case).
 pub fn preset_matches(preset: &Preset, category: Option<&str>, search: &str) -> bool {
-    if category.is_some_and(|c| !preset.category.eq_ignore_ascii_case(c)) {
+    fields_match(
+        &preset.name,
+        &preset.category,
+        &preset.tags,
+        &preset.description,
+        category,
+        search,
+    )
+}
+
+/// [`preset_matches`] for a user preset as the menu lists it.
+pub fn summary_matches(
+    summary: &crate::user_presets::UserPresetSummary,
+    category: Option<&str>,
+    search: &str,
+) -> bool {
+    fields_match(
+        &summary.name,
+        &summary.category,
+        &summary.tags,
+        &summary.description,
+        category,
+        search,
+    )
+}
+
+fn fields_match(
+    name: &str,
+    preset_category: &str,
+    tags: &[String],
+    description: &str,
+    category: Option<&str>,
+    search: &str,
+) -> bool {
+    if category.is_some_and(|c| !preset_category.eq_ignore_ascii_case(c)) {
         return false;
     }
     search.split_whitespace().all(|word| {
         let word = word.to_lowercase();
-        preset.name.to_lowercase().contains(&word)
-            || preset.category.to_lowercase().contains(&word)
-            || preset.tags.iter().any(|t| t.to_lowercase().contains(&word))
-            || preset.description.to_lowercase().contains(&word)
+        name.to_lowercase().contains(&word)
+            || preset_category.to_lowercase().contains(&word)
+            || tags.iter().any(|t| t.to_lowercase().contains(&word))
+            || description.to_lowercase().contains(&word)
     })
 }
 

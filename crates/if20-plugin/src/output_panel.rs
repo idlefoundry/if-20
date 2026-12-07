@@ -1142,6 +1142,8 @@ pub struct PresetMenuView<'a> {
     /// Path of the loaded user preset.
     pub active_user: Option<&'a std::path::Path>,
     pub user_presets: &'a [crate::user_presets::UserPresetSummary],
+    /// How many user presets the folder holds (`user_presets` is those the filter shows).
+    pub user_total: usize,
     pub user_scroll: usize,
     pub hover: Option<HitTarget>,
     /// The factory presets' indices the browser shows (its category and search).
@@ -1436,7 +1438,11 @@ pub fn draw_preset_menu_upward(
         let rr = lay.user_rect(0);
         crate::panel::draw_text_5x7(
             pixmap,
-            "NO USER PRESETS YET",
+            if v.user_total > 0 {
+                "NO PRESET MATCHES"
+            } else {
+                "NO USER PRESETS YET"
+            },
             rr[0] + 24.0 * sk,
             (rr[1] + rr[3]) * 0.5 - 3.5 * tag_cell,
             tag_cell,

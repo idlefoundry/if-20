@@ -473,7 +473,7 @@ impl Ms20Window {
 
     /// Re-reads the user preset folder into the panel's cached list.
     fn refresh_user_presets(&mut self) {
-        self.panel.user_presets = list_user_presets();
+        self.panel.set_user_presets(list_user_presets());
         let max = self
             .panel
             .preset_menu_layout()
@@ -506,6 +506,8 @@ impl Ms20Window {
                     name: preset.name.clone(),
                     category: preset.category.clone(),
                     path: summary.path,
+                    tags: preset.tags.clone(),
+                    description: preset.description.clone(),
                 });
                 self.panel.preset_modified = false;
                 self.reset_transient_ui();
@@ -584,6 +586,7 @@ impl Ms20Window {
                     name: preset.name.clone(),
                     category: preset.category.clone(),
                     path,
+                    ..Default::default()
                 });
                 self.panel.preset_modified = false;
                 self.refresh_user_presets();

@@ -270,8 +270,12 @@ pub struct PanelRenderer {
     pub preset_modified: bool,
     pub preset_menu_open: bool,
     pub preset_hover: Option<HitTarget>,
-    /// Cached user presets (refreshed by the editor when the menu opens and after save/delete).
+    /// The user presets the menu shows: [`Self::all_user_presets`] through the category filter
+    /// and the search ([`Self::filter_user_presets`]). `UserPresetItem` indexes this list.
     pub user_presets: Vec<UserPresetSummary>,
+    /// Every user preset in the folder (refreshed by the editor when the menu opens and after
+    /// save/delete, through [`Self::set_user_presets`]).
+    pub all_user_presets: Vec<UserPresetSummary>,
     /// First visible user preset in the menu's user column.
     pub user_scroll: usize,
     /// The menu's category filter: an index into [`crate::presets::CATEGORIES`] (`None`: all).
@@ -952,6 +956,7 @@ impl PanelRenderer {
             preset_menu_open: false,
             preset_hover: None,
             user_presets: Vec::new(),
+            all_user_presets: Vec::new(),
             user_scroll: 0,
             preset_category: None,
             preset_search: String::new(),
@@ -1037,6 +1042,31 @@ impl PanelRenderer {
 
     /// Steps the category filter forward (`step` 1) or back (-1) through all, then each
     /// category; the factory list returns to its top.
+    /// Sets the folder's user presets and filters them as the menu shows them.
+    pub fn set_user_presets(&mut self, all: Vec<UserPresetSummary>) {
+        self.all_user_presets = all;
+        self.filter_user_presets();
+    }
+
+    /// Filters [`Self::all_user_presets`] by the menu's category and search into
+    /// [`Self::user_presets`], as the factory columns are filtered.
+    pub fn filter_user_presets(&mut self) {
+        let category = self.preset_category_name();
+        let shown: Vec<UserPresetSummary> = self
+            .all_user_presets
+            .iter()
+            .filter(|s| crate::presets::summary_matches(s, category, &self.preset_search))
+            .cloned()
+            .collect();
+        if shown != self.user_presets {
+            self.user_presets = shown;
+            let max = self
+                .preset_menu_layout()
+                .max_user_scroll(self.user_presets.len());
+            self.user_scroll = self.user_scroll.min(max);
+        }
+    }
+
     pub fn step_preset_category(&mut self, step: isize) {
         let n = crate::presets::CATEGORIES.len() as isize + 1;
         let at = self.preset_category.map_or(0, |i| i as isize + 1);
@@ -1047,6 +1077,7 @@ impl PanelRenderer {
             Some(next as usize - 1)
         };
         self.factory_scroll = 0;
+        self.filter_user_presets();
     }
 
     /// Scrolls the factory list so that factory preset `idx` is visible, if the filter shows it.
@@ -1558,6 +1589,8 @@ impl PanelRenderer {
         leds: LedLevels,
         drawer_in: &DrawerRenderInput<'_>,
     ) -> Vec<FaceRect> {
+        // The search typed since the last frame filters the user column too.
+        self.filter_user_presets();
         let out_ui = drawer_in.output;
         let fw = self.manifest.face.w;
         let fh = self.active_h();
@@ -2386,6 +2419,7 @@ impl PanelRenderer {
                 },
                 active_user: self.active_user.as_ref().map(|u| u.path.as_path()),
                 user_presets: &self.user_presets,
+                user_total: self.all_user_presets.len(),
                 user_scroll: self.user_scroll,
                 hover: self.preset_hover,
                 accent: self.accent,
@@ -3885,6 +3919,7 @@ mod tests {
                 name: format!("My Patch {i}"),
                 category: "User".to_string(),
                 path: std::path::PathBuf::from(format!("/nonexistent/if20/my-patch-{i}.json")),
+                ..Default::default()
             })
             .collect()
     }
@@ -4130,6 +4165,68 @@ mod tests {
     }
 
     #[test]
+    fn the_search_and_category_filter_the_user_column_too() {
+        let params = Ms20Params::default();
+        let mut r = PanelRenderer::new();
+        let fx = DrawerFixture::new(&params);
+        let _ = render(&mut r, &params, &fx);
+        let summary =
+            |name: &str, category: &str, tags: &[&str], description: &str| UserPresetSummary {
+                name: name.into(),
+                category: category.into(),
+                path: std::path::PathBuf::from(format!("/nonexistent/if20/{name}.toml")),
+                tags: tags.iter().map(|t| t.to_string()).collect(),
+                description: description.into(),
+            };
+        r.set_user_presets(vec![
+            summary("Night Bass", "Bass", &["dark"], "A low growl."),
+            summary("Glass Bell", "Keys", &["bright", "fm"], "Struck glass."),
+            summary("Wide Pad", "User", &[], "Slow strings."),
+        ]);
+        r.preset_menu_open = true;
+        let names = |r: &PanelRenderer| -> Vec<String> {
+            r.user_presets.iter().map(|s| s.name.clone()).collect()
+        };
+        assert_eq!(names(&r).len(), 3);
+
+        // The search filters names, categories, tags and descriptions, every word matching.
+        r.preset_search = "bright".into();
+        let _ = render(&mut r, &params, &fx);
+        assert_eq!(names(&r), vec!["Glass Bell"]);
+        r.preset_search = "slow strings".into();
+        let _ = render(&mut r, &params, &fx);
+        assert_eq!(names(&r), vec!["Wide Pad"]);
+        // The visible row hits the filtered list's preset.
+        let lay = r.preset_menu_layout();
+        let ur = lay.user_rect(0);
+        let (x, y) = mid(ur);
+        assert_eq!(
+            r.hit_test((ur[0] + x) * 0.5, y),
+            Some(HitTarget::UserPresetItem(0))
+        );
+        r.preset_search = "nothing like this".into();
+        let _ = render(&mut r, &params, &fx);
+        assert!(names(&r).is_empty());
+        assert_eq!(r.all_user_presets.len(), 3, "the folder's list is kept");
+
+        // The category filter, with and without a search.
+        r.preset_search.clear();
+        while r.preset_category_name() != Some("Bass") {
+            r.step_preset_category(1);
+        }
+        assert_eq!(names(&r), vec!["Night Bass"]);
+        r.preset_search = "glass".into();
+        let _ = render(&mut r, &params, &fx);
+        assert!(names(&r).is_empty());
+        r.preset_search.clear();
+        while r.preset_category.is_some() {
+            r.step_preset_category(1);
+        }
+        let _ = render(&mut r, &params, &fx);
+        assert_eq!(names(&r).len(), 3);
+    }
+
+    #[test]
     fn preset_menu_user_presets_hit_test_and_render() {
         let params = Ms20Params::default();
         let mut r = PanelRenderer::new();
@@ -4147,7 +4244,7 @@ mod tests {
 
         // More user presets than visible slots: scroll window + delete buttons
         let n_user = 15;
-        r.user_presets = fake_user_presets(n_user);
+        r.set_user_presets(fake_user_presets(n_user));
         let slots = lay.user_slots();
         assert_eq!(slots, 11);
         assert_eq!(lay.max_user_scroll(n_user), n_user - slots);
@@ -4181,12 +4278,12 @@ mod tests {
         r.user_scroll = 0;
 
         // Fewer presets than slots: rows past the end are menu background
-        r.user_presets = fake_user_presets(2);
+        r.set_user_presets(fake_user_presets(2));
         let (x2, y2) = mid(lay.user_rect(2));
         assert_eq!(r.hit_test(x2, y2), Some(HitTarget::PresetToggle));
 
         // Render with a loaded user preset, hover on its row and on a delete button
-        r.user_presets = fake_user_presets(n_user);
+        r.set_user_presets(fake_user_presets(n_user));
         r.active_user = Some(r.user_presets[1].clone());
         r.preset_hover = Some(HitTarget::UserPresetItem(1));
         let d1 = render(&mut r, &params, &fx);
