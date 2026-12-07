@@ -1,7 +1,6 @@
 # Listening diagnostic and default-note preview
 
-[Open the private listening page](https://[tailnet-host-redacted]:8443/).
-This is the standing delivery URL, verified from oma-laptop. Browser playback
+The previews were delivered on a private listening page, not part of this repository. Browser playback
 uses a 48 kHz, 16-bit derivative raised to a comfortable listening level; the
 96 kHz originals and all validation labels are retained.
 

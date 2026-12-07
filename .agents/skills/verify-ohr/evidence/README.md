@@ -10,6 +10,6 @@ The end-to-end run passed on 2026-12-01 UTC on vast-a2000, with runtime hostname
 | Drive | `ms20-lab manual-patches` and the feature's Python cross-check | Exit 0. The [patch check](patch-check.txt) confirms 14 unique recipes, the unpatched Normal Setting and the Synthe Bass cable from J28 to J26. |
 | Cleanup | `rm -r -- "$scratch"` and `test ! -e "$scratch"` | Exit 0. The target was removed and the evidence remained readable. |
 
-The full JSON and build log are retained on the proof host at `/home/idlewile/QA/ohr-verification-20261201-740UbbwA/`. [Checksums](sha256.txt) were verified against the retained files after cleanup. The workflow is a reference lookup and produced no audio.
+The full JSON and build log are retained on the proof host. [Checksums](sha256.txt) were verified against the retained files after cleanup. The workflow is a reference lookup and produced no audio.
 
 The CLAP build and workspace Clippy both exited 101 during offline dependency resolution because `addr2line v0.27.1` was missing. CLAP runtime, editor interaction and simulator journeys remain unverified. The workspace formatting check exited 1 on existing Rust formatting differences.
