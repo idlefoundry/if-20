@@ -3,6 +3,7 @@
 //! post-VCA REV 1 / REV 2 level matching, CA-72-style 4-LFO modulation matrix,
 //! Ohr/Olifant native `arp-contour` arpeggiator, and `plugin-kit-stereo` Output Stage.
 
+pub mod agent;
 pub mod arp;
 pub mod character;
 mod clap_export;
@@ -27,6 +28,7 @@ pub mod sound;
 #[cfg(feature = "standalone-production")]
 pub mod standalone_settings;
 pub mod user_presets;
+pub mod whats_new;
 
 use arp::{ArpInputEvent, ArpInputKind, ArpTransport, ArpWatch};
 use editor::Ms20Editor;

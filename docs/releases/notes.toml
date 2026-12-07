@@ -1,0 +1,25 @@
+# What's New: each release's highlights, newest last, built into the plug-in
+# (crates/if20-plugin/src/whats_new.rs). The editor shows the releases newer than the last one
+# shown on the computer, once (settings.toml's `last_version_shown`); SETTINGS > WHAT'S NEW
+# shows the current release's again. Every release adds its entry here before it is tagged;
+# `cargo test -p if20-plugin --lib whats_new` checks the workspace version has one.
+#
+# Each line is short: the dialog sets them in the panel's dot-matrix capitals.
+
+[[release]]
+version = "0.1.0"
+features = [
+    "ULTRA quality: HI with the REV 1 filter at four times the rate; bounces render at ULTRA",
+    "Six macros, each moving up to eight knobs, kept in sessions and presets",
+    "Copy Sound and Paste Sound through the clipboard",
+    "Type a value: Ctrl-click a knob (Cmd-click on a Mac)",
+    "Pitch and mod wheels on the rail; the pitch wheel springs back to the middle",
+    "Reverse scroll, update check and AI agents in SETTINGS",
+    "44 factory presets, skin packs, the desktop application",
+]
+performance_improvements = [
+    "Nothing allocated on the audio thread, live or offline",
+]
+bug_fixes = [
+    "The host's bypass fades the output out and back in without a click",
+]
