@@ -58,7 +58,7 @@ fi
 
 removed=0
 for path in "$clap/IF-20.clap" "$vst3/IF-20.vst3" "$vst3/IF-20.vst3.new" "$doc" \
-    "$bin/if20-standalone" "$desktop" "$icon"; do
+    "$bin/if20-standalone" "$bin/if20-mcp" "$desktop" "$icon"; do
     if [ -e "$path" ] || [ -L "$path" ]; then
         $use_sudo rm -rf "$path"
         removed=1

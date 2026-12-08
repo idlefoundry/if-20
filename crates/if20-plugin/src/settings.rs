@@ -1,7 +1,9 @@
 //! The computer's own settings, as the CA-72 keeps its `settings.toml`: what belongs to this
 //! machine rather than to a session or a preset, shared by every IF-20 instance on it (the
-//! plug-in in any host, and the desktop application). Today that is the skin pack the editor
-//! draws with ([`Settings::skin`]).
+//! plug-in in any host, and the desktop application): the skin pack the editor draws with
+//! ([`Settings::skin`]), the scroll wheel's direction ([`InputSettings::reverse_scroll`]), whether
+//! the desktop application listens for AI agents ([`AgentSettings::allow`]) and the last version
+//! whose What's New was shown ([`claim_whats_new`]).
 //!
 //! The file is `<user data>/IF-20/settings.toml` beside the presets' folder (`settings.toml` in
 //! `~/Library/Application Support/Idle Foundry/IF-20`, `%APPDATA%\Idle Foundry\IF-20`, or
@@ -42,13 +44,42 @@ impl Default for LookSettings {
     }
 }
 
+/// The mouse and the keyboard.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct InputSettings {
+    /// The scroll wheel the other way round (a trackpad's "natural" scrolling): scrolling up
+    /// turns a knob down. Off: scrolling up turns it up.
+    pub reverse_scroll: bool,
+    /// What this version does not know, kept as it was.
+    #[serde(flatten)]
+    pub other: toml::Table,
+}
+
+/// AI agents (MCP, the desktop application only: [`crate::agent`]).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AgentSettings {
+    /// Whether the desktop application listens for agents (off unless the player allows it).
+    pub allow: bool,
+    /// What this version does not know, kept as it was.
+    #[serde(flatten)]
+    pub other: toml::Table,
+}
+
 /// The settings file.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     /// The file's format.
     pub format: u32,
+    /// The newest version whose What's New was shown on this computer (the CA-72's
+    /// `last_version_shown`: never lowered by an older version).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub last_version_shown: String,
     pub look: LookSettings,
+    pub input: InputSettings,
+    pub agents: AgentSettings,
     /// What this version does not know, kept as it was.
     #[serde(flatten)]
     pub other: toml::Table,
@@ -61,7 +92,10 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             format: FORMAT,
+            last_version_shown: String::new(),
             look: LookSettings::default(),
+            input: InputSettings::default(),
+            agents: AgentSettings::default(),
             other: toml::Table::new(),
         }
     }
@@ -77,6 +111,79 @@ impl Settings {
             s
         }
     }
+}
+
+/// What's New for this computer: the release notes newer than the last version shown here up
+/// to `installed`, the first time `installed` (or anything newer than the last shown) opens an
+/// editor, and records `installed` as shown straight away (so another editor opening meanwhile
+/// does not show them again). `None` when there is nothing new or the settings cannot be kept
+/// (rather than show the notes on every opening).
+pub fn claim_whats_new(path: &Path, installed: &str) -> Option<crate::whats_new::Notes> {
+    locked(path, || -> Option<crate::whats_new::Notes> {
+        let (mut s, err) = load_from(path);
+        if err.is_some() {
+            return None;
+        }
+        let previous =
+            (!s.last_version_shown.trim().is_empty()).then(|| s.last_version_shown.clone());
+        let notes = crate::whats_new::assemble(previous.as_deref(), installed)?;
+        s.last_version_shown = installed.to_string();
+        save_to(path, &s).ok()?;
+        Some(notes)
+    })
+    .ok()
+    .flatten()
+}
+
+/// The hidden file beside `settings.toml` whose lock serialises changes to it across processes
+/// (as the presets' folder has `.if20-presets.lock`).
+pub const LOCK_FILE: &str = ".if20-settings.lock";
+
+/// Runs `f` while holding the settings' lock: a mutex within this process, and an exclusive
+/// lock on [`LOCK_FILE`] beside `path` across processes (released by the system when its holder
+/// ends, even by a crash). When the lock cannot be had (its file cannot be opened, is a folder,
+/// or the system refuses to lock it), `f` does not run at all and the reason is returned: an
+/// unlocked write could lose another process's change.
+fn locked<R>(path: &Path, f: impl FnOnce() -> R) -> Result<R, String> {
+    static CHANGES: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one_at_a_time = CHANGES.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = path
+        .parent()
+        .filter(|d| !d.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let _ = fs::create_dir_all(dir);
+    let lock_path = dir.join(LOCK_FILE);
+    let lock = fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&lock_path)
+        .map_err(|e| format!("{}: {e}", lock_path.display()))?;
+    lock.lock()
+        .map_err(|e| format!("{}: cannot lock: {e}", lock_path.display()))?;
+    let r = f();
+    drop(lock);
+    Ok(r)
+}
+
+/// Changes one setting without losing anyone else's: under the settings' lock, reads the file
+/// as it is now (another editor or the desktop application may have changed it since this one
+/// read it), lets `change` alter only what it means to, and writes it back atomically. Returns
+/// the settings as written, for the caller's own view. A file that cannot be read is replaced by
+/// the defaults with the change (as a save always did).
+pub fn update_at(path: &Path, change: impl FnOnce(&mut Settings)) -> Result<Settings, String> {
+    locked(path, || {
+        let (mut s, _) = load_from(path);
+        change(&mut s);
+        save_to(path, &s)?;
+        Ok(s)
+    })?
+}
+
+/// [`update_at`] of the computer's settings ([`settings_path`]).
+pub fn update(change: impl FnOnce(&mut Settings)) -> Result<Settings, String> {
+    let path = settings_path().ok_or("no settings folder (HOME / APPDATA unset)")?;
+    update_at(&path, change)
 }
 
 /// The settings file's path (see the module docs), or `None` when the environment names no home
@@ -231,6 +338,55 @@ mod tests {
         // An empty skin is the default one.
         fs::write(&path, "[look]\nskin = \"  \"\n").unwrap();
         assert_eq!(load_from(&path).0.skin(), DEFAULT_SKIN);
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn the_scroll_direction_and_agents_are_kept_and_default_off() {
+        let d = temp("input");
+        let path = d.join("settings.toml");
+        let (mut s, _) = load_from(&path);
+        assert!(!s.input.reverse_scroll);
+        assert!(!s.agents.allow);
+        s.input.reverse_scroll = true;
+        s.agents.allow = true;
+        save_to(&path, &s).unwrap();
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(
+            text.contains("[input]") && text.contains("reverse_scroll = true"),
+            "{text}"
+        );
+        assert!(
+            text.contains("[agents]") && text.contains("allow = true"),
+            "{text}"
+        );
+        let (back, err) = load_from(&path);
+        assert!(err.is_none());
+        assert!(back.input.reverse_scroll && back.agents.allow);
+        // A Wave 4 file (no [input], no [agents]) reads them off.
+        fs::write(&path, "format = 1\n[look]\nskin = \"default\"\n").unwrap();
+        let (old, err) = load_from(&path);
+        assert!(err.is_none());
+        assert!(!old.input.reverse_scroll && !old.agents.allow);
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn what_s_new_is_claimed_once_per_version_and_never_by_an_older_one() {
+        let d = temp("whatsnew");
+        let path = d.join("settings.toml");
+        let v = env!("CARGO_PKG_VERSION");
+        // First opening on this computer: the current release's notes, then never again.
+        let first = claim_whats_new(&path, v).expect("first opening shows the notes");
+        assert_eq!(first.installed, v);
+        assert!(claim_whats_new(&path, v).is_none(), "shown twice");
+        assert_eq!(load_from(&path).0.last_version_shown, v);
+        // An older version opening afterwards neither shows them nor lowers the mark.
+        assert!(claim_whats_new(&path, "0.0.1").is_none());
+        assert_eq!(load_from(&path).0.last_version_shown, v);
+        // A file that cannot be read shows nothing (rather than on every opening).
+        fs::write(&path, "[look\n").unwrap();
+        assert!(claim_whats_new(&path, "99.0.0").is_none());
         let _ = fs::remove_dir_all(&d);
     }
 }

@@ -144,6 +144,7 @@ ditto "$bundles/IF-20.app" "$stage/Applications/IF-20.app"
 app="$stage/Applications/IF-20.app"
 plist="$app/Contents/Info.plist"
 universal "$app/Contents/MacOS/if20-standalone"
+universal "$app/Contents/MacOS/if20-mcp"
 [ "$(plutil -extract CFBundleIdentifier raw -o - "$plist")" = com.idlefoundry.if20.standalone ] ||
     { echo "macos/package.sh: IF-20.app is not com.idlefoundry.if20.standalone" >&2; exit 1; }
 plutil -replace CFBundleShortVersionString -string "$version" "$plist"
@@ -151,6 +152,8 @@ plutil -replace CFBundleVersion -string "$version" "$plist"
 plutil -replace LSMinimumSystemVersion -string "$min_macos" "$plist"
 plutil -replace NSHumanReadableCopyright -string "© 2026 Idle Foundry Ltd. GNU GPL version 3 or later." "$plist"
 docs "$app/Contents/Resources"
+# The MCP bridge beside the application is nested code: signed before the bundle around it.
+sign "$app/Contents/MacOS/if20-mcp"
 sign "$app" --entitlements "$root/scripts/standalone/entitlements.plist"
 pkgbuild --analyze --root "$stage/Applications" "$work/standalone.plist" > /dev/null
 plutil -replace 0.BundleIsRelocatable -bool NO "$work/standalone.plist"
@@ -200,6 +203,7 @@ universal "$expanded/component.pkg/Payload/IF-20.component/Contents/PlugIns/IF-2
 b="$expanded/standalone.pkg/Payload/IF-20.app"
 [ -d "$b" ] || { echo "macos/package.sh: the installer has no IF-20.app" >&2; exit 1; }
 universal "$b/Contents/MacOS/if20-standalone"
+universal "$b/Contents/MacOS/if20-mcp"
 for f in LICENSE.txt THIRD-PARTY-NOTICES.txt IF-20.icns licenses/clap-LICENSE.txt; do
     [ -f "$b/Contents/Resources/$f" ] || { echo "macos/package.sh: IF-20.app lacks $f" >&2; exit 1; }
 done
@@ -207,6 +211,7 @@ codesign --verify --strict "$b"
 codesign -d --entitlements - "$b" 2> /dev/null | grep -q com.apple.security.device.audio-input ||
     { echo "macos/package.sh: IF-20.app is signed without the audio input entitlement" >&2; exit 1; }
 "$b/Contents/MacOS/if20-standalone" --help > /dev/null
+"$b/Contents/MacOS/if20-mcp" --version > /dev/null
 echo "  IF-20.app -> /Applications ($(lipo -archs "$b/Contents/MacOS/if20-standalone"), macOS $min_macos)"
 grep -q 'os-version min="11.0"' "$expanded/Distribution"
 

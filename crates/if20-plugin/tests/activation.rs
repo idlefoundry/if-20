@@ -9,7 +9,7 @@ use clap_sys::events::{
     CLAP_EVENT_NOTE_ON,
 };
 use clap_sys::process::{clap_process, CLAP_PROCESS_ERROR};
-use if20_plugin::{clap_entry, GetPluginFactory, If20Test};
+use if20_plugin::{clap_entry, GetPluginFactory, If20};
 use nih_plug::prelude::Vst3Plugin;
 use nih_plug::wrapper::clap::{
     clap_host, clap_plugin_factory, CLAP_PLUGIN_FACTORY_ID, CLAP_VERSION,
@@ -211,7 +211,7 @@ fn vst3_process_format_reactivates_at_validator_sample_rates() {
     unsafe {
         let factory = VstPtr::<dyn IPluginFactory>::owned(GetPluginFactory().cast()).unwrap();
         let cid = IID {
-            data: If20Test::PLATFORM_VST3_CLASS_ID,
+            data: If20::PLATFORM_VST3_CLASS_ID,
         };
         let mut object = null_mut();
         assert_eq!(

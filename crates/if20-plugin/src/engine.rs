@@ -233,6 +233,12 @@ pub struct ControlFrame {
     pub fm: bool,
     pub ftype: bool,
     pub quality_hi: bool,
+    /// ULTRA (Wave 5): HI with its REV 1 filter path held at four times the host's rate
+    /// (`ms20::Voice::set_ultra`). Implies HI.
+    pub ultra: bool,
+    /// The MACROs' pull on each knob (a share of its travel, [`crate::macros::add_offsets`]),
+    /// added to the LFOs' wherever the knobs are read.
+    pub macro_offs: [f32; LfoModTarget::COUNT],
     pub trig_sw: bool,
     // Output / Voices / Stereo controls
     pub poly: bool,
@@ -755,6 +761,7 @@ pub struct PolyEngine {
     arp_out_buf: Vec<ArpNoteEvent>,
     span: Span,
     quality: VoiceQuality,
+    ultra: bool,
 }
 
 impl std::fmt::Debug for PolyEngine {
@@ -847,6 +854,7 @@ impl PolyEngine {
             arp_out_buf: Vec::with_capacity(1024),
             span: Span::default(),
             quality: VoiceQuality::Lo,
+            ultra: false,
         })
     }
 
@@ -1271,6 +1279,16 @@ impl PolyEngine {
         }
     }
 
+    /// Whether every voice has taken ULTRA (`ControlFrame::ultra`).
+    pub fn ultra(&self) -> bool {
+        self.ultra
+    }
+
+    /// Whether every voice renders HI (or ULTRA) rather than LO.
+    pub fn quality_hi(&self) -> bool {
+        self.quality == VoiceQuality::Hi
+    }
+
     /// The host block is over: the workers park as they finish.
     pub fn end_block(&mut self) {
         if let Some(pool) = self.pool.as_ref() {
@@ -1296,12 +1314,12 @@ impl PolyEngine {
         out_r: &mut [f32],
     ) {
         let frames = out_l.len().min(out_r.len());
-        let target_quality = if cf.quality_hi {
+        let target_quality = if cf.quality_hi || cf.ultra {
             VoiceQuality::Hi
         } else {
             VoiceQuality::Lo
         };
-        if target_quality != self.quality {
+        if target_quality != self.quality || cf.ultra != self.ultra {
             // (A pair a late worker still holds is switched at a later chunk.)
             let mut every = true;
             for p in &self.pairs {
@@ -1309,6 +1327,7 @@ impl PolyEngine {
                     Some(mut p) => {
                         for v in &mut p.v {
                             v.voice.set_quality(target_quality);
+                            v.voice.set_ultra(cf.ultra);
                         }
                     }
                     None => every = false,
@@ -1316,6 +1335,7 @@ impl PolyEngine {
             }
             if every {
                 self.quality = target_quality;
+                self.ultra = cf.ultra;
             }
         }
 
@@ -1389,10 +1409,11 @@ impl PolyEngine {
                 .process(lfo_settings, lfo_tr, sub_len, Some(lfo_scope));
 
             // Shared LFO offsets (used for output-panel knobs and shared-mode LFOs)
-            let mut shared_offs = [0.0f32; LfoModTarget::COUNT];
+            // (The MACROs' pull first: every knob read below hears it.)
+            let mut shared_offs = cf.macro_offs;
             if lfo_active {
                 self.lfos
-                    .target_offsets(lfo_routing, lfo_settings, None, &mut shared_offs);
+                    .add_target_offsets(lfo_routing, lfo_settings, None, &mut shared_offs);
             }
 
             let eff_entropy = f64::from(apply_offset(
@@ -1522,10 +1543,14 @@ impl PolyEngine {
                 let own_cutoff = applied.cutoff != shared_applied.cutoff;
 
                 let panel = if lfo_active || own_cutoff {
-                    let mut v_offs = [0.0f32; LfoModTarget::COUNT];
+                    let mut v_offs = cf.macro_offs;
                     if lfo_active {
-                        self.lfos
-                            .target_offsets(lfo_routing, lfo_settings, Some(idx), &mut v_offs);
+                        self.lfos.add_target_offsets(
+                            lfo_routing,
+                            lfo_settings,
+                            Some(idx),
+                            &mut v_offs,
+                        );
                     }
                     v_offs[LfoModTarget::LpCut.index()] += applied.cutoff;
                     cf.to_panel(&self.tapers, &v_offs)
@@ -1968,6 +1993,8 @@ mod tests {
             fm: false,
             ftype: false,
             quality_hi: false,
+            ultra: false,
+            macro_offs: [0.0; LfoModTarget::COUNT],
             trig_sw: false,
             poly: true,
             unison: false,
@@ -2173,6 +2200,8 @@ mod poly_engine_tests {
             fm: false,
             ftype: false,
             quality_hi: false,
+            ultra: false,
+            macro_offs: [0.0; LfoModTarget::COUNT],
             trig_sw: false,
             poly: true,
             unison: false,

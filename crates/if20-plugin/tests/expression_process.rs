@@ -4,13 +4,13 @@
 
 #![allow(clippy::unwrap_used)]
 
-use if20_plugin::{safe_sample, If20Test, RUNAWAY_CEILING};
+use if20_plugin::{safe_sample, If20, RUNAWAY_CEILING};
 use nih_plug::context::process::TestProcessContext;
 use nih_plug::prelude::*;
 use std::sync::Arc;
 
 struct Init;
-impl InitContext<If20Test> for Init {
+impl InitContext<If20> for Init {
     fn plugin_api(&self) -> PluginApi {
         PluginApi::Clap
     }
@@ -33,7 +33,7 @@ fn ptr(params: &Arc<dyn Params>, id: &str) -> ParamPtr {
 
 /// Every parameter's smoother to its value, as a host's wrapper does when it activates the
 /// plug-in (`TestProcessContext` does it only for the parameters it automates).
-fn sync_smoothers(c: &TestProcessContext<If20Test>, params: &Arc<dyn Params>) {
+fn sync_smoothers(c: &TestProcessContext<If20>, params: &Arc<dyn Params>) {
     for (id, p, _) in params.param_map() {
         // SAFETY: `p` is one of `params`', alive here.
         let v = unsafe { p.unmodulated_normalized_value() };
@@ -42,14 +42,14 @@ fn sync_smoothers(c: &TestProcessContext<If20Test>, params: &Arc<dyn Params>) {
 }
 
 struct Rig {
-    p: If20Test,
-    c: TestProcessContext<If20Test>,
+    p: If20,
+    c: TestProcessContext<If20>,
 }
 
 impl Rig {
     /// A plug-in playing one voice (MONO), its filter open, `set` applied before it starts.
     fn new(set: &[(&str, f32)]) -> Self {
-        let mut p = If20Test::default();
+        let mut p = If20::default();
         let params = p.params();
         let c = TestProcessContext::new(params.clone(), RATE, ProcessMode::Realtime);
         for &(id, norm) in [("poly", 0.0), ("lp_cut", 1.0), ("lp_peak", 0.0)]
@@ -65,7 +65,7 @@ impl Rig {
             max_buffer_size: BLOCK as u32,
             process_mode: ProcessMode::Realtime,
         };
-        assert!(p.initialize(&If20Test::AUDIO_IO_LAYOUTS[0], &config, &mut Init));
+        assert!(p.initialize(&If20::AUDIO_IO_LAYOUTS[0], &config, &mut Init));
         p.reset();
         Self { p, c }
     }

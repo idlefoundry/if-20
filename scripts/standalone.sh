@@ -8,6 +8,9 @@
 #   Linux    if20-standalone, IF-20.desktop and com.idlefoundry.if20.png
 #   Windows  IF-20.exe and IF-20.ico
 #
+# Beside the application on every system goes if20-mcp (if20-mcp.exe on Windows), the MCP
+# bridge an AI client starts to operate it (src/agent.rs), in IF-20.app's Contents/MacOS.
+#
 # IF20_STANDALONE_PROFILE chooses the Cargo profile (default release). Nothing is installed.
 # The build honours CARGO_TARGET_DIR and CARGO_BUILD_JOBS. It ends by running the built
 # application's --help, which opens no window and touches no device.
@@ -31,8 +34,8 @@ mkdir -p "$bundles"
 version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
 
 build() {
-    cargo build -p if20-plugin --bin if20-standalone --features standalone-production \
-        --profile "$profile" "$@"
+    cargo build -p if20-plugin --bin if20-standalone --bin if20-mcp \
+        --features standalone-production --profile "$profile" "$@"
 }
 
 case "$(uname -s)" in
@@ -46,6 +49,9 @@ Darwin)
     lipo -create "$target_dir/aarch64-apple-darwin/$profile_dir/if20-standalone" \
         "$target_dir/x86_64-apple-darwin/$profile_dir/if20-standalone" \
         -output "$app/Contents/MacOS/if20-standalone"
+    lipo -create "$target_dir/aarch64-apple-darwin/$profile_dir/if20-mcp" \
+        "$target_dir/x86_64-apple-darwin/$profile_dir/if20-mcp" \
+        -output "$app/Contents/MacOS/if20-mcp"
     cp "$resources/IF-20.icns" "$app/Contents/Resources/"
     cp LICENSE "$app/Contents/Resources/LICENSE.txt"
     cp THIRD-PARTY-NOTICES.txt "$app/Contents/Resources/"
@@ -75,28 +81,36 @@ PY
     # Apple's lipo versions differ in parsing architecture lists: each slice checked alone.
     for arch in arm64 x86_64; do
         lipo "$app/Contents/MacOS/if20-standalone" -verify_arch "$arch"
+        lipo "$app/Contents/MacOS/if20-mcp" -verify_arch "$arch"
     done
+    # The bridge signed first, as nested code is, then the application around it.
+    codesign --force --sign - "$app/Contents/MacOS/if20-mcp"
     # Ad hoc here, as scripts/bundle.sh signs the plug-ins; packaging/macos/package.sh signs it
     # again with the Developer ID identity when it has one.
     codesign --force --entitlements "$resources/entitlements.plist" --sign - "$app"
     codesign --verify --strict "$app"
     "$app/Contents/MacOS/if20-standalone" --help > /dev/null
+    "$app/Contents/MacOS/if20-mcp" --version > /dev/null
     echo "Created $app ($(lipo -archs "$app/Contents/MacOS/if20-standalone"))"
     ;;
 Linux)
     build
     install -m 755 "$target_dir/$profile_dir/if20-standalone" "$bundles/if20-standalone"
+    install -m 755 "$target_dir/$profile_dir/if20-mcp" "$bundles/if20-mcp"
     install -m 644 "$resources/IF-20.desktop" "$resources/com.idlefoundry.if20.png" "$bundles/"
     "$bundles/if20-standalone" --help > /dev/null
-    echo "Created $bundles/if20-standalone, IF-20.desktop and com.idlefoundry.if20.png"
+    "$bundles/if20-mcp" --version > /dev/null
+    echo "Created $bundles/if20-standalone, if20-mcp, IF-20.desktop and com.idlefoundry.if20.png"
     ;;
 MINGW* | MSYS* | CYGWIN*)
     build
     cp "$target_dir/$profile_dir/if20-standalone.exe" "$bundles/IF-20.exe"
     cp "$resources/IF-20.ico" "$bundles/"
+    cp "$target_dir/$profile_dir/if20-mcp.exe" "$bundles/if20-mcp.exe"
+    "$bundles/if20-mcp.exe" --version > /dev/null
     # A release build is a windows-subsystem program: --help writes to no console, but exits 0.
     "$bundles/IF-20.exe" --help > /dev/null
-    echo "Created $bundles/IF-20.exe and IF-20.ico"
+    echo "Created $bundles/IF-20.exe, if20-mcp.exe and IF-20.ico"
     ;;
 *) echo "standalone.sh: $(uname -s) is not a platform the application is built for" >&2; exit 1 ;;
 esac

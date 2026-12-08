@@ -851,6 +851,10 @@ class WrapAsAUV2 : public ausdk::AUBase,
   MIDIProtocolID _host_midi_protocol = kMIDIProtocol_1_0;
 #endif
 
+  // patch 8: kAudioUnitProperty_OfflineRender as the host last set it (atomic: a host may
+  // read it while another thread sets it)
+  std::atomic_bool _offlineRender{false};
+
   std::atomic_bool _requestUICallback = false;
   std::atomic_bool _requestParamFlush = false;
 

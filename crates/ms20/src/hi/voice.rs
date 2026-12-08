@@ -235,6 +235,9 @@ pub struct Voice {
     /// Rendering quality (the target while a crossfade runs) and the crossfade's samples left.
     quality: VoiceQuality,
     xq_rem: usize,
+    /// ULTRA: HI's REV 1 filter + VCA path held at four times the host's rate
+    /// ([`Voice::set_ultra`]).
+    ultra: bool,
     lo: LoPath,
 }
 
@@ -528,6 +531,7 @@ impl Voice {
             regate_gap: (RETRIGGER_GAP_S * rate).ceil() as usize,
             quality: VoiceQuality::Hi,
             xq_rem: 0,
+            ultra: false,
             lo,
         };
         v.sync_mixer_and_ring(panel);
@@ -647,6 +651,30 @@ impl Voice {
             self.xq_rem = QUALITY_XFADE;
         }
         self.quality = quality;
+    }
+
+    /// ULTRA (`true`): HI's REV 1 filter + VCA path held at four times the host's rate, the
+    /// higher of the two rates the model was accepted on (`rev1::Quality::Higher`), instead of
+    /// HI's choice between twice and four times as the settings ask. The change of rate is
+    /// HI's own (`rev1::Path::force`): from the next sample after its hold, through the ring of
+    /// twice-rate samples, so the output never steps. REV 2's path keeps its rate; at host rates
+    /// where HI has a single rate nothing changes. Real-time safe: allocates nothing.
+    pub fn set_ultra(&mut self, ultra: bool) {
+        if ultra == self.ultra {
+            return;
+        }
+        self.ultra = ultra;
+        self.filters.force(ultra.then_some(true));
+    }
+
+    /// Whether ULTRA is asked for ([`Voice::set_ultra`]).
+    pub fn ultra(&self) -> bool {
+        self.ultra
+    }
+
+    /// Whether the REV 1 filter + VCA path runs at four times the host's rate now.
+    pub fn filters_at_four(&self) -> bool {
+        self.filters.four()
     }
 
     /// Moves LO's VCO phases onto HI's cores (allowing for HI's band-limiting latency and the
@@ -1317,6 +1345,7 @@ impl Voice {
         panel: &Panel,
     ) -> Result<rev1::Path, String> {
         next.set_controls(self.last_controls)?;
+        next.force(self.ultra.then_some(true));
         if self.cutoff_offset != 0.0 {
             next.set_panel_realtime(&self.filter_panel(panel))?;
         }

@@ -3,6 +3,7 @@ use crate::lfo::{
     fade_from_travel, fade_to_travel, rate_from_travel, rate_to_travel, LfoDivision, LfoMode,
     LfoPatch, LfoSettings, LfoWave, SavedLfoPatch, LFOS,
 };
+use crate::macros::{PersistedMacroPatch, MACROS};
 use crate::midi_learn::PersistedMidiMap;
 use ms20::hi::patchbay::PatchMatrix;
 use nih_plug::params::persist::PersistentField;
@@ -127,6 +128,91 @@ impl<'a> PersistentField<'a, SavedLfoPatch> for PersistedLfoPatch {
         let saved = self.patch.saved();
         f(&saved)
     }
+}
+
+/// Runs `$go!` over the ids the editor, the presets and the agents read and write by name: the
+/// front panel, the Output / Voices / Stereo stage, QUALITY, ULTRA, the arpeggiator's and the
+/// MACROs' parameters (the LFOs', MIDI expression's and the host's BYPASS are reached otherwise).
+macro_rules! for_each_id {
+    ($go:ident) => {
+        $go!(
+            wave1,
+            pw,
+            scale1,
+            porta,
+            wave2,
+            pitch,
+            scale2,
+            tune,
+            lvl1,
+            lvl2,
+            fm_mg,
+            fm_eg1,
+            hp_cut,
+            hp_peak,
+            hp_mg,
+            hp_eg2,
+            lp_cut,
+            lp_peak,
+            lp_mg,
+            lp_eg2,
+            mg_wave,
+            mg_freq,
+            eg1_delay,
+            eg1_attack,
+            eg1_release,
+            eg2_hold,
+            eg2_attack,
+            eg2_decay,
+            eg2_sustain,
+            eg2_release,
+            volume,
+            esp_level,
+            esp_low,
+            esp_high,
+            esp_cv,
+            esp_thr,
+            sync,
+            fm,
+            ftype,
+            poly,
+            unison,
+            voices,
+            entropy,
+            note_priority,
+            retrigger,
+            doubled,
+            placement,
+            spread,
+            inner,
+            double,
+            drive,
+            auto_gain,
+            level,
+            quality_hi,
+            arp_on,
+            arp_shape,
+            arp_rate,
+            arp_steps,
+            arp_auto_steps,
+            arp_octaves,
+            arp_gate,
+            arp_swing,
+            arp_rests_ties,
+            arp_hold,
+            arp_pitch_invert,
+            arp_pitch_reverse,
+            arp_vel_invert,
+            arp_vel_reverse,
+            quality_ultra,
+            macro1,
+            macro2,
+            macro3,
+            macro4,
+            macro5,
+            macro6
+        )
+    };
 }
 
 /// Note priority in MONO and UNISON modes (matches CA-72 / CA-74).
@@ -506,7 +592,7 @@ pub struct Ms20Params {
 
     // MIDI expression (Wave 3, the CA-72's conventions: decisions.md R-MPE, R-VELOCITY), after
     // everything so that no parameter before them moves. Each default plays as 0.1.0 did, and a
-    // state saved before them reads its default (`If20Test::filter_state`).
+    // state saved before them reads its default (`If20::filter_state`).
     /// How far a full MIDI pitch bend moves the pitch, semitones (0.1.0: 2).
     #[id = "midi_bend_range"]
     pub midi_bend_range: FloatParam,
@@ -542,6 +628,32 @@ pub struct Ms20Params {
     #[id = "timbre_filter"]
     pub timbre_filter: FloatParam,
 
+    // Wave 5 (the CA-72's P2 parity), after everything so that no parameter before them moves.
+    // A state saved before them reads each one's default (`If20::filter_state`): ULTRA off, every
+    // MACRO at 0 % and BYPASS off, which play as before.
+    /// ULTRA: HI with its REV 1 filter path held at four times the host's rate (the CA-72's
+    /// QUALITY ULTRA, `ms20::Voice::set_ultra`). On, it plays HI whatever QUALITY says; an offline
+    /// render (a bounce) always plays ULTRA.
+    #[id = "quality_ultra"]
+    pub quality_ultra: BoolParam,
+    /// The six MACROs, `0..100 %` ([`crate::macros`]).
+    #[id = "macro1"]
+    pub macro1: FloatParam,
+    #[id = "macro2"]
+    pub macro2: FloatParam,
+    #[id = "macro3"]
+    pub macro3: FloatParam,
+    #[id = "macro4"]
+    pub macro4: FloatParam,
+    #[id = "macro5"]
+    pub macro5: FloatParam,
+    #[id = "macro6"]
+    pub macro6: FloatParam,
+    /// The host's bypass (nih-plug's `make_bypass`: CLAP's and VST3's bypass switch). The
+    /// output fades out over 10 ms and back in, never stepping.
+    #[id = "bypass"]
+    pub bypass: BoolParam,
+
     // Persisted non-automatable UI, patchbay, LFO routing & arp contour state
     #[persist = "cables"]
     pub cables: PersistedCables,
@@ -566,14 +678,54 @@ pub struct Ms20Params {
     /// The state's layout ([`STATE_VERSION`]); a state saved before it, 0.1.0's, reads none.
     #[persist = "state_version"]
     pub state_version: Arc<AtomicU32>,
+    /// The MACROs' assignments ([`crate::macros::MacroPatch`]; a state saved before them reads
+    /// none).
+    #[persist = "macro_patch"]
+    pub macro_patch: PersistedMacroPatch,
 }
 
 /// The state layout this build writes: 1 was 0.1.0's (no `state_version` field), 2 adds the
-/// MIDI expression parameters, `mpe_mode` and the kit's MIDI map.
-pub const STATE_VERSION: u32 = 2;
+/// MIDI expression parameters, `mpe_mode` and the kit's MIDI map, 3 (Wave 5) ULTRA, the MACROs
+/// and their `macro_patch`, and the host's BYPASS.
+pub const STATE_VERSION: u32 = 3;
+
+/// The Wave 3 parameters' ids: what [`EXPRESSION_DEFAULTS`] lists.
+pub const WAVE3_IDS: [&str; 11] = [
+    "midi_bend_range",
+    "velocity_curve",
+    "velocity_floor",
+    "velocity_level",
+    "velocity_filter",
+    "wheel_mod",
+    "wheel_filter",
+    "pressure_mod",
+    "pressure_filter",
+    "timbre_mod",
+    "timbre_filter",
+];
+
+/// The Wave 5 parameters 0.1.0 and Wave 3 did not have, in order, with the value of each that
+/// plays as they did: what a state saved before them reads (`If20::filter_state`).
+pub const WAVE5_DEFAULTS: [(&str, ParamDefault); 8] = [
+    ("quality_ultra", ParamDefault::Bool(false)),
+    ("macro1", ParamDefault::F32(0.0)),
+    ("macro2", ParamDefault::F32(0.0)),
+    ("macro3", ParamDefault::F32(0.0)),
+    ("macro4", ParamDefault::F32(0.0)),
+    ("macro5", ParamDefault::F32(0.0)),
+    ("macro6", ParamDefault::F32(0.0)),
+    ("bypass", ParamDefault::Bool(false)),
+];
+
+/// A parameter's value as a saved state holds it ([`WAVE5_DEFAULTS`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ParamDefault {
+    Bool(bool),
+    F32(f32),
+}
 
 /// The parameters 0.1.0 did not have, with the value of each that plays as 0.1.0 did: what a
-/// state saved before them reads (`If20Test::filter_state`).
+/// state saved before them reads (`If20::filter_state`).
 pub const EXPRESSION_DEFAULTS: [(&str, f32); 11] = [
     ("midi_bend_range", 2.0),
     ("velocity_curve", 0.0),
@@ -634,6 +786,21 @@ fn number_with_unit(text: &str, unit: &str) -> Option<f32> {
         .parse()
         .ok()?;
     value.is_finite().then_some(value)
+}
+
+/// MACRO `n` (1..6): `0..100 %`, gliding as the knobs do (the CA-72's `lfo::macro_param`).
+fn macro_param(n: usize) -> FloatParam {
+    FloatParam::new(
+        format!("Macro {n}"),
+        0.0,
+        FloatRange::Linear {
+            min: 0.0,
+            max: 100.0,
+        },
+    )
+    .with_smoother(SmoothingStyle::Linear(10.0))
+    .with_unit(" %")
+    .with_value_to_string(formatters::v2s_f32_rounded(0))
 }
 
 fn dial(name: &str, default: f32) -> FloatParam {
@@ -877,6 +1044,15 @@ impl Default for Ms20Params {
             timbre_mod: reach_percent("Timbre to Modulation", "timbre_mod", true),
             timbre_filter: reach_divisions("Timbre to Filter", "timbre_filter"),
 
+            quality_ultra: labeled_bool("Ultra", false, ["OFF", "ULTRA"], None),
+            macro1: macro_param(1),
+            macro2: macro_param(2),
+            macro3: macro_param(3),
+            macro4: macro_param(4),
+            macro5: macro_param(5),
+            macro6: macro_param(6),
+            bypass: BoolParam::new("Bypass", false).make_bypass(),
+
             cables: PersistedCables::default(),
             editor_width: Arc::new(AtomicU32::new(crate::editor::DEFAULT_LOGICAL_W)),
             output_panel_open: Arc::new(AtomicBool::new(true)),
@@ -889,11 +1065,43 @@ impl Default for Ms20Params {
                 crate::expression::Mode::Auto.code(),
             ))),
             state_version: Arc::new(AtomicU32::new(STATE_VERSION)),
+            macro_patch: PersistedMacroPatch::default(),
         }
     }
 }
 
 impl Ms20Params {
+    /// MACRO `m` (0-based)'s parameter.
+    pub fn macro_param(&self, m: usize) -> Option<&FloatParam> {
+        Some(match m {
+            0 => &self.macro1,
+            1 => &self.macro2,
+            2 => &self.macro3,
+            3 => &self.macro4,
+            4 => &self.macro5,
+            5 => &self.macro6,
+            _ => return None,
+        })
+    }
+
+    /// The MACROs' values, `0..1`, each smoothed `step` samples on (the audio thread, once a
+    /// control chunk).
+    pub fn macro_values(&self, step: u32) -> [f32; MACROS] {
+        std::array::from_fn(|m| {
+            self.macro_param(m).map_or(0.0, |p| {
+                (p.smoothed.next_step(step) / 100.0).clamp(0.0, 1.0)
+            })
+        })
+    }
+
+    /// The MACROs' values as set, `0..1` (no smoothing).
+    pub fn macro_targets(&self) -> [f32; MACROS] {
+        std::array::from_fn(|m| {
+            self.macro_param(m)
+                .map_or(0.0, |p| (p.value() / 100.0).clamp(0.0, 1.0))
+        })
+    }
+
     pub fn lfo_slot(&self, idx: usize) -> &LfoSlotParams {
         match idx {
             0 => &self.lfo1,
@@ -1026,373 +1234,48 @@ impl Ms20Params {
 
     pub fn normalized_by_id(&self, id: &str) -> f32 {
         macro_rules! go { ($($f:ident),* $(,)?) => { match id { $(stringify!($f) => self.$f.modulated_normalized_value(),)* _ => 0.0 } } }
-        go!(
-            wave1,
-            pw,
-            scale1,
-            porta,
-            wave2,
-            pitch,
-            scale2,
-            tune,
-            lvl1,
-            lvl2,
-            fm_mg,
-            fm_eg1,
-            hp_cut,
-            hp_peak,
-            hp_mg,
-            hp_eg2,
-            lp_cut,
-            lp_peak,
-            lp_mg,
-            lp_eg2,
-            mg_wave,
-            mg_freq,
-            eg1_delay,
-            eg1_attack,
-            eg1_release,
-            eg2_hold,
-            eg2_attack,
-            eg2_decay,
-            eg2_sustain,
-            eg2_release,
-            volume,
-            esp_level,
-            esp_low,
-            esp_high,
-            esp_cv,
-            esp_thr,
-            sync,
-            fm,
-            ftype,
-            poly,
-            unison,
-            voices,
-            entropy,
-            note_priority,
-            retrigger,
-            doubled,
-            placement,
-            spread,
-            inner,
-            double,
-            drive,
-            auto_gain,
-            level,
-            quality_hi,
-            arp_on,
-            arp_shape,
-            arp_rate,
-            arp_steps,
-            arp_auto_steps,
-            arp_octaves,
-            arp_gate,
-            arp_swing,
-            arp_rests_ties,
-            arp_hold,
-            arp_pitch_invert,
-            arp_pitch_reverse,
-            arp_vel_invert,
-            arp_vel_reverse
-        )
+        for_each_id!(go)
     }
 
     pub fn default_normalized_by_id(&self, id: &str) -> f32 {
         macro_rules! go { ($($f:ident),* $(,)?) => { match id { $(stringify!($f) => self.$f.default_normalized_value(),)* _ => 0.0 } } }
-        go!(
-            wave1,
-            pw,
-            scale1,
-            porta,
-            wave2,
-            pitch,
-            scale2,
-            tune,
-            lvl1,
-            lvl2,
-            fm_mg,
-            fm_eg1,
-            hp_cut,
-            hp_peak,
-            hp_mg,
-            hp_eg2,
-            lp_cut,
-            lp_peak,
-            lp_mg,
-            lp_eg2,
-            mg_wave,
-            mg_freq,
-            eg1_delay,
-            eg1_attack,
-            eg1_release,
-            eg2_hold,
-            eg2_attack,
-            eg2_decay,
-            eg2_sustain,
-            eg2_release,
-            volume,
-            esp_level,
-            esp_low,
-            esp_high,
-            esp_cv,
-            esp_thr,
-            sync,
-            fm,
-            ftype,
-            poly,
-            unison,
-            voices,
-            entropy,
-            note_priority,
-            retrigger,
-            doubled,
-            placement,
-            spread,
-            inner,
-            double,
-            drive,
-            auto_gain,
-            level,
-            quality_hi,
-            arp_on,
-            arp_shape,
-            arp_rate,
-            arp_steps,
-            arp_auto_steps,
-            arp_octaves,
-            arp_gate,
-            arp_swing,
-            arp_rests_ties,
-            arp_hold,
-            arp_pitch_invert,
-            arp_pitch_reverse,
-            arp_vel_invert,
-            arp_vel_reverse
-        )
+        for_each_id!(go)
     }
 
     pub fn begin_gesture(&self, setter: &ParamSetter<'_>, id: &str) {
         macro_rules! go { ($($f:ident),* $(,)?) => { match id { $(stringify!($f) => setter.begin_set_parameter(&self.$f),)* _ => {} } } }
-        go!(
-            wave1,
-            pw,
-            scale1,
-            porta,
-            wave2,
-            pitch,
-            scale2,
-            tune,
-            lvl1,
-            lvl2,
-            fm_mg,
-            fm_eg1,
-            hp_cut,
-            hp_peak,
-            hp_mg,
-            hp_eg2,
-            lp_cut,
-            lp_peak,
-            lp_mg,
-            lp_eg2,
-            mg_wave,
-            mg_freq,
-            eg1_delay,
-            eg1_attack,
-            eg1_release,
-            eg2_hold,
-            eg2_attack,
-            eg2_decay,
-            eg2_sustain,
-            eg2_release,
-            volume,
-            esp_level,
-            esp_low,
-            esp_high,
-            esp_cv,
-            esp_thr,
-            sync,
-            fm,
-            ftype,
-            poly,
-            unison,
-            voices,
-            entropy,
-            note_priority,
-            retrigger,
-            doubled,
-            placement,
-            spread,
-            inner,
-            double,
-            drive,
-            auto_gain,
-            level,
-            quality_hi,
-            arp_on,
-            arp_shape,
-            arp_rate,
-            arp_steps,
-            arp_auto_steps,
-            arp_octaves,
-            arp_gate,
-            arp_swing,
-            arp_rests_ties,
-            arp_hold,
-            arp_pitch_invert,
-            arp_pitch_reverse,
-            arp_vel_invert,
-            arp_vel_reverse
-        )
+        for_each_id!(go)
     }
 
     pub fn set_normalized(&self, setter: &ParamSetter<'_>, id: &str, v: f32) {
         let v = v.clamp(0.0, 1.0);
         macro_rules! go { ($($f:ident),* $(,)?) => { match id { $(stringify!($f) => setter.set_parameter_normalized(&self.$f, v),)* _ => {} } } }
-        go!(
-            wave1,
-            pw,
-            scale1,
-            porta,
-            wave2,
-            pitch,
-            scale2,
-            tune,
-            lvl1,
-            lvl2,
-            fm_mg,
-            fm_eg1,
-            hp_cut,
-            hp_peak,
-            hp_mg,
-            hp_eg2,
-            lp_cut,
-            lp_peak,
-            lp_mg,
-            lp_eg2,
-            mg_wave,
-            mg_freq,
-            eg1_delay,
-            eg1_attack,
-            eg1_release,
-            eg2_hold,
-            eg2_attack,
-            eg2_decay,
-            eg2_sustain,
-            eg2_release,
-            volume,
-            esp_level,
-            esp_low,
-            esp_high,
-            esp_cv,
-            esp_thr,
-            sync,
-            fm,
-            ftype,
-            poly,
-            unison,
-            voices,
-            entropy,
-            note_priority,
-            retrigger,
-            doubled,
-            placement,
-            spread,
-            inner,
-            double,
-            drive,
-            auto_gain,
-            level,
-            quality_hi,
-            arp_on,
-            arp_shape,
-            arp_rate,
-            arp_steps,
-            arp_auto_steps,
-            arp_octaves,
-            arp_gate,
-            arp_swing,
-            arp_rests_ties,
-            arp_hold,
-            arp_pitch_invert,
-            arp_pitch_reverse,
-            arp_vel_invert,
-            arp_vel_reverse
-        )
+        for_each_id!(go)
     }
 
     pub fn end_gesture(&self, setter: &ParamSetter<'_>, id: &str) {
         macro_rules! go { ($($f:ident),* $(,)?) => { match id { $(stringify!($f) => setter.end_set_parameter(&self.$f),)* _ => {} } } }
-        go!(
-            wave1,
-            pw,
-            scale1,
-            porta,
-            wave2,
-            pitch,
-            scale2,
-            tune,
-            lvl1,
-            lvl2,
-            fm_mg,
-            fm_eg1,
-            hp_cut,
-            hp_peak,
-            hp_mg,
-            hp_eg2,
-            lp_cut,
-            lp_peak,
-            lp_mg,
-            lp_eg2,
-            mg_wave,
-            mg_freq,
-            eg1_delay,
-            eg1_attack,
-            eg1_release,
-            eg2_hold,
-            eg2_attack,
-            eg2_decay,
-            eg2_sustain,
-            eg2_release,
-            volume,
-            esp_level,
-            esp_low,
-            esp_high,
-            esp_cv,
-            esp_thr,
-            sync,
-            fm,
-            ftype,
-            poly,
-            unison,
-            voices,
-            entropy,
-            note_priority,
-            retrigger,
-            doubled,
-            placement,
-            spread,
-            inner,
-            double,
-            drive,
-            auto_gain,
-            level,
-            quality_hi,
-            arp_on,
-            arp_shape,
-            arp_rate,
-            arp_steps,
-            arp_auto_steps,
-            arp_octaves,
-            arp_gate,
-            arp_swing,
-            arp_rests_ties,
-            arp_hold,
-            arp_pitch_invert,
-            arp_pitch_reverse,
-            arp_vel_invert,
-            arp_vel_reverse
-        )
+        for_each_id!(go)
+    }
+
+    /// Whether `id` is one of the parameters reached by name ([`for_each_id`]).
+    pub fn has_id(&self, id: &str) -> bool {
+        macro_rules! go { ($($f:ident),* $(,)?) => { matches!(id, $(stringify!($f))|*) } }
+        for_each_id!(go)
+    }
+
+    /// `id`'s value at `normalized` as the host shows it, with its unit (`None`: no such id).
+    pub fn text_by_id(&self, id: &str, normalized: f32) -> Option<String> {
+        macro_rules! go { ($($f:ident),* $(,)?) => { match id { $(stringify!($f) => Some(self.$f.normalized_value_to_string(normalized, true)),)* _ => None } } }
+        for_each_id!(go)
+    }
+
+    /// The normalized value typed `text` names for `id` (the parameter's own reading, then a
+    /// plain number in its units), held within the parameter's range; `None` when the text is
+    /// not a value of it or the id is unknown.
+    pub fn normalized_from_text(&self, id: &str, text: &str) -> Option<f32> {
+        macro_rules! go { ($($f:ident),* $(,)?) => { match id { $(stringify!($f) => typed(&self.$f, text),)* _ => None } } }
+        for_each_id!(go)
     }
 }
 
@@ -1460,3 +1343,34 @@ mod host_text_tests {
 
 #[cfg(test)]
 mod tests;
+
+/// [`Ms20Params::normalized_from_text`] for one parameter: its own reading of the text (units
+/// and labels as it shows them), else the whole text as a bare number (a `%` after it allowed),
+/// held within the parameter's range. A typographic minus (U+2212) reads as `-`; text naming a
+/// number that is not finite ("inf", "NaN", "1e999") and a number with anything after it
+/// ("5 junk") are refused, never held at an end of the range.
+fn typed<P: Param>(param: &P, text: &str) -> Option<f32> {
+    let text = text.trim().replace('\u{2212}', "-");
+    let text = text.as_str();
+    if text.is_empty() || text.len() > 32 || !text.is_ascii() || names_non_finite(text) {
+        return None;
+    }
+    let parsed = param.string_to_normalized_value(text).or_else(|| {
+        let bare = text.strip_suffix('%').unwrap_or(text).trim_end();
+        bare.parse::<f64>().ok().filter(|v| v.is_finite())?;
+        param.string_to_normalized_value(bare)
+    })?;
+    parsed.is_finite().then(|| parsed.clamp(0.0, 1.0))
+}
+
+/// Whether any word of `text` is a number that is not finite: infinity or NaN by name, or one
+/// too large for an `f64` ("1e999").
+fn names_non_finite(text: &str) -> bool {
+    text.split(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '.' | '+' | '-')))
+        .filter(|w| !w.is_empty())
+        .any(|w| {
+            let bare = w.trim_start_matches(['+', '-']).to_ascii_lowercase();
+            matches!(bare.as_str(), "inf" | "infinity" | "nan")
+                || w.parse::<f64>().is_ok_and(|v| !v.is_finite())
+        })
+}

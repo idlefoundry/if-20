@@ -43,7 +43,7 @@ expect_mode() {
 }
 
 echo "== archive $(basename "$archive")"
-for f in IF-20.clap IF-20.vst3 if20-standalone IF-20.desktop com.idlefoundry.if20.png \
+for f in IF-20.clap IF-20.vst3 if20-standalone if20-mcp IF-20.desktop com.idlefoundry.if20.png \
     install.sh uninstall.sh README.txt LICENSE.txt THIRD-PARTY-NOTICES.txt \
     licenses/clap-LICENSE.txt licenses/clap-wrapper-LICENSE.txt \
     licenses/AudioUnitSDK-LICENSE.txt IF-20.vst3/Contents/Resources/LICENSE.txt; do
@@ -53,6 +53,7 @@ expect_mode "$pkg/install.sh" -rwxr-xr-x
 expect_mode "$pkg/uninstall.sh" -rwxr-xr-x
 expect_mode "$pkg/IF-20.clap" -rwxr-xr-x
 expect_mode "$pkg/if20-standalone" -rwxr-xr-x
+expect_mode "$pkg/if20-mcp" -rwxr-xr-x
 
 # check_app <bin> <share>: the application installed in <bin>, its menu entry and icon in
 # <share>, the entry running that binary, and its --help answering without a window or device.
@@ -62,6 +63,9 @@ check_app() {
     expect_mode "$entry" -rw-r--r--
     expect_mode "$2/icons/hicolor/256x256/apps/com.idlefoundry.if20.png" -rw-r--r--
     cmp -s "$app" "$pkg/if20-standalone" || fail "the installed if20-standalone differs from the archive's"
+    expect_mode "$1/if20-mcp" -rwxr-xr-x
+    cmp -s "$1/if20-mcp" "$pkg/if20-mcp" || fail "the installed if20-mcp differs from the archive's"
+    "$1/if20-mcp" --version > /dev/null || fail "$1/if20-mcp --version failed"
     grep -qx 'Name=IF-20' "$entry" || fail "$entry has no Name=IF-20"
     grep -q "^Exec=.*$app" "$entry" || fail "$entry does not run $app"
     if command -v desktop-file-validate > /dev/null 2>&1; then

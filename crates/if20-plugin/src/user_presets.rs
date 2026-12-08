@@ -33,7 +33,8 @@
 //! versions load as far as this version understands them.
 
 use crate::arp::{default_arp_records, ArpParamsValues};
-use crate::lfo::{LfoDivision, LfoMode, LfoSettings, LfoWave, SavedLfoPatch, LFOS};
+use crate::lfo::{LfoDivision, LfoMode, LfoSettings, LfoWave, SavedLfoAssign, SavedLfoPatch, LFOS};
+use crate::macros::{SavedMacroPatch, MACROS, MACRO_IDS};
 use crate::params::{Ms20Params, SavedCable};
 use crate::presets::{
     write_arp, write_cables, write_lfo_slots, write_output, write_panel, OutputPreset, PresetSink,
@@ -249,6 +250,10 @@ pub struct SavedOutputState {
     /// applied only when present.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub quality_hi: Option<bool>,
+    /// QUALITY: ULTRA (`quality_ultra`). Captured from the plug-in; applied when present. A
+    /// preset from before it that names `quality_hi` turns ULTRA off (its LO or HI, as saved).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quality_ultra: Option<bool>,
 }
 
 impl Default for SavedOutputState {
@@ -275,6 +280,7 @@ impl From<OutputPreset> for SavedOutputState {
             auto_gain: o.auto_gain,
             level: o.level,
             quality_hi: None,
+            quality_ultra: None,
         }
     }
 }
@@ -324,6 +330,93 @@ pub struct UserPreset {
     pub lfo_slots: [SavedLfoSlot; LFOS],
     pub arp: SavedArpState,
     pub output: SavedOutputState,
+    /// The MACROs (Wave 5): written only when one is away from 0 % or assigned; a file
+    /// without them has every macro at 0 % and assigned to nothing.
+    #[serde(skip_serializing_if = "SavedMacros::is_rest")]
+    pub macros: SavedMacros,
+}
+
+/// The six MACROs in a preset: each value in percent (`0..100`), and each assignment's macro
+/// (1..6), knob and depth in percent of the knob's travel (`-100..100`).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SavedMacros {
+    /// Up to six values, MACRO 1 first (missing ones at 0 %).
+    pub values: Vec<f32>,
+    pub assign: Vec<SavedMacroAssign>,
+}
+
+/// One MACRO assignment in a preset.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SavedMacroAssign {
+    /// The macro, 1..6.
+    #[serde(rename = "macro")]
+    pub which: usize,
+    /// The knob's id (an LFO target's: `lp_cut`, `drive`, ...).
+    pub target: String,
+    /// Percent of the knob's travel, -100..100.
+    pub depth: f32,
+}
+
+impl SavedMacros {
+    /// Every macro at 0 % and none assigned: what a file without `[macros]` means.
+    pub fn is_rest(&self) -> bool {
+        self.values.iter().all(|v| *v == 0.0) && self.assign.is_empty()
+    }
+
+    /// The macros as `params` has them now.
+    pub fn capture(params: &Ms20Params) -> Self {
+        let targets = params.macro_targets();
+        // (At rest, nothing: the same as a file without `[macros]`, so it reads back equal.)
+        let values = if targets.iter().all(|v| *v == 0.0) {
+            Vec::new()
+        } else {
+            targets.iter().map(|v| v * 100.0).collect()
+        };
+        let patch = params.macro_patch.patch.saved();
+        let assign = patch
+            .macros
+            .iter()
+            .enumerate()
+            .flat_map(|(m, list)| {
+                list.iter().map(move |a| SavedMacroAssign {
+                    which: m + 1,
+                    target: a.target.clone(),
+                    depth: a.depth * 100.0,
+                })
+            })
+            .collect();
+        Self { values, assign }
+    }
+
+    /// Each macro's value, `0..1` (missing, non-finite or out of range values held to it).
+    pub fn normalized_values(&self) -> [f32; MACROS] {
+        std::array::from_fn(|m| {
+            self.values
+                .get(m)
+                .copied()
+                .filter(|v| v.is_finite())
+                .map_or(0.0, |v| (v / 100.0).clamp(0.0, 1.0))
+        })
+    }
+
+    /// The assignments as the session keeps them (macros outside 1..6 skipped).
+    pub fn patch(&self) -> SavedMacroPatch {
+        let mut macros = vec![Vec::new(); MACROS];
+        for a in &self.assign {
+            if let Some(list) = a.which.checked_sub(1).and_then(|m| macros.get_mut(m)) {
+                list.push(SavedLfoAssign {
+                    target: a.target.clone(),
+                    depth: if a.depth.is_finite() {
+                        a.depth / 100.0
+                    } else {
+                        0.0
+                    },
+                });
+            }
+        }
+        SavedMacroPatch { macros }
+    }
 }
 
 fn lenient_lfo_slots<'de, D: serde::Deserializer<'de>>(
@@ -351,6 +444,7 @@ impl Default for UserPreset {
             lfo_slots: [SavedLfoSlot::default(); LFOS],
             arp: SavedArpState::default(),
             output: SavedOutputState::default(),
+            macros: SavedMacros::default(),
         }
     }
 }
@@ -400,13 +494,9 @@ pub fn records_to_map(r: &Records) -> BTreeMap<String, Value> {
     m
 }
 
-/// Records from the keyed form (lenient: bad rows skipped, values clamped). Empty = default.
-pub fn records_from_map(m: &BTreeMap<String, Value>) -> Records {
-    if m.is_empty() {
-        return default_arp_records();
-    }
-    let pairs: Vec<(&str, Scalar<'_>)> = m
-        .iter()
+/// The keyed form as arp-contour's pairs.
+fn record_pairs(m: &BTreeMap<String, Value>) -> Vec<(&str, Scalar<'_>)> {
+    m.iter()
         .map(|(k, v)| {
             let s = match v {
                 Value::Number(n) => n.as_f64().map_or(Scalar::Other, Scalar::Number),
@@ -416,7 +506,21 @@ pub fn records_from_map(m: &BTreeMap<String, Value>) -> Records {
             };
             (k.as_str(), s)
         })
-        .collect();
+        .collect()
+}
+
+/// Records from the keyed form, strictly (arp-contour's own check): an unknown key, pitch
+/// preset or step state, or a value out of range, is the reason it is refused.
+pub fn validate_records_map(m: &BTreeMap<String, Value>) -> Result<Records, String> {
+    Records::validate(&record_pairs(m))
+}
+
+/// Records from the keyed form (lenient: bad rows skipped, values clamped). Empty = default.
+pub fn records_from_map(m: &BTreeMap<String, Value>) -> Records {
+    if m.is_empty() {
+        return default_arp_records();
+    }
+    let pairs = record_pairs(m);
     let mut r = Records::parse(&pairs);
     if r.pitch_points.is_empty() {
         let name = r.pitch_preset.clone();
@@ -540,7 +644,9 @@ pub fn capture_user_preset(params: &Ms20Params, name: impl Into<String>) -> User
             auto_gain: params.auto_gain.unmodulated_plain_value(),
             level: params.level.unmodulated_plain_value(),
             quality_hi: Some(params.quality_hi.value()),
+            quality_ultra: Some(params.quality_ultra.value()),
         },
+        macros: SavedMacros::capture(params),
     }
 }
 
@@ -559,6 +665,14 @@ pub fn apply_user_preset_with(preset: &UserPreset, params: &Ms20Params, sink: &m
     if let Some(q) = preset.output.quality_hi {
         sink.set_normalized(params, "quality_hi", if q { 1.0 } else { 0.0 });
     }
+    // ULTRA as saved; a preset that names only LO or HI (from before ULTRA) is not ULTRA.
+    let ultra = preset
+        .output
+        .quality_ultra
+        .or(preset.output.quality_hi.map(|_| false));
+    if let Some(u) = ultra {
+        sink.set_normalized(params, "quality_ultra", if u { 1.0 } else { 0.0 });
+    }
     write_cables(params, sanitized_cables(&preset.cables));
     let slots = std::array::from_fn(|k| Some(preset.lfo_slots[k].to_settings()));
     write_lfo_slots(params, sink, &slots);
@@ -569,6 +683,16 @@ pub fn apply_user_preset_with(preset: &UserPreset, params: &Ms20Params, sink: &m
         &preset.arp.params.to_values(),
         preset.arp_records(),
     );
+    write_macros(params, sink, &preset.macros);
+}
+
+/// The MACROs' values (through the sink) and assignments (onto the session): a preset without
+/// `[macros]` puts every macro at 0 % and assigns nothing.
+pub(crate) fn write_macros(params: &Ms20Params, sink: &mut dyn PresetSink, macros: &SavedMacros) {
+    for (id, v) in MACRO_IDS.iter().zip(macros.normalized_values()) {
+        sink.set_normalized(params, id, v);
+    }
+    params.macro_patch.patch.load(&macros.patch());
 }
 
 /// Applies a user preset onto the host's parameters (the UI's load).
@@ -1086,6 +1210,7 @@ mod tests {
                 auto_gain: flag(n("auto_gain")),
                 level: n("level") * 42.0 - 30.0,
                 quality_hi: rec.normalized.get("quality_hi").map(|&v| flag(v)),
+                quality_ultra: rec.normalized.get("quality_ultra").map(|&v| flag(v)),
             },
             ..base.clone()
         }
@@ -1797,5 +1922,57 @@ mod tests {
         assert_eq!(v["arp"]["records"]["pitch_preset"], "rise");
         let back: UserPreset = serde_json::from_str(&text).unwrap();
         assert_eq!(back, p);
+    }
+}
+
+#[cfg(test)]
+mod macro_tests {
+    use super::*;
+    use crate::lfo::LfoModTarget;
+
+    #[test]
+    fn a_preset_keeps_its_macros_and_one_without_them_puts_them_at_rest() {
+        let p = Ms20Params::default();
+        p.macro_patch
+            .patch
+            .assign(0, LfoModTarget::LpCut, 0.5)
+            .unwrap();
+        p.macro_patch
+            .patch
+            .assign(5, LfoModTarget::Drive, -0.25)
+            .unwrap();
+        let mut preset = capture_user_preset(&p, "Macros");
+        preset.macros.values = vec![40.0, 0.0, 0.0, 0.0, 0.0, 100.0];
+        let text = toml::to_string_pretty(&preset).unwrap();
+        assert!(text.contains("[macros]"), "{text}");
+        assert!(text.contains("[[macros.assign]]"), "{text}");
+        assert!(text.contains("macro = 6"), "{text}");
+        let back: UserPreset = toml::from_str(&text).unwrap();
+        assert_eq!(back, preset);
+
+        // Applied: the values through the sink, the assignments onto the session.
+        let q = Ms20Params::default();
+        let sink = apply_user_preset_direct(&back, &q);
+        assert!((sink.normalized["macro1"] - 0.4).abs() < 1e-6);
+        assert_eq!(sink.normalized["macro6"], 1.0);
+        assert_eq!(sink.normalized["macro2"], 0.0);
+        assert_eq!(q.macro_patch.patch.depth(0, LfoModTarget::LpCut), Some(0.5));
+        assert_eq!(
+            q.macro_patch.patch.depth(5, LfoModTarget::Drive),
+            Some(-0.25)
+        );
+
+        // A Wave 4 preset (no `[macros]`) leaves nothing assigned and every macro at 0 %.
+        let wave4 = "version = 1\nname = \"Old\"\n[knobs]\nlp_cut = 4.0\n";
+        let old: UserPreset = toml::from_str(wave4).unwrap();
+        assert!(old.macros.is_rest());
+        let sink = apply_user_preset_direct(&old, &q);
+        for id in MACRO_IDS {
+            assert_eq!(sink.normalized[id], 0.0, "{id}");
+        }
+        assert!(q.macro_patch.patch.saved().is_empty());
+        // And it is written without `[macros]`.
+        let again = toml::to_string_pretty(&old).unwrap();
+        assert!(!again.contains("macros"), "{again}");
     }
 }

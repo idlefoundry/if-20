@@ -876,6 +876,11 @@ OSStatus WrapAsAUV2::GetPropertyInfo(AudioUnitPropertyID inID, AudioUnitScope in
         outWritable = true;
         outDataSize = sizeof(UInt32);
         return noErr;
+      case kAudioUnitProperty_OfflineRender:
+        // patch 8: the host's offline (bounce) flag, passed on to clap_plugin_render
+        outWritable = true;
+        outDataSize = sizeof(UInt32);
+        return noErr;
 #ifdef DUAL_SCHEDULING_ENABLED
       case kMusicDeviceProperty_DualSchedulingMode:
         outWritable = true;
@@ -976,6 +981,9 @@ OSStatus WrapAsAUV2::GetProperty(AudioUnitPropertyID inID, AudioUnitScope inScop
 
       case kAudioUnitProperty_BypassEffect:
         *static_cast<UInt32 *>(outData) = (IsBypassEffect() ? 1 : 0);  // NOLINT
+        return noErr;
+      case kAudioUnitProperty_OfflineRender:
+        *static_cast<UInt32 *>(outData) = (_offlineRender.load() ? 1 : 0);  // NOLINT
         return noErr;
         //    case kAudioUnitProperty_InPlaceProcessing:
         //      *static_cast<UInt32*>(outData) = (mProcessesInPlace ? 1 : 0); // NOLINT
@@ -1106,6 +1114,31 @@ OSStatus WrapAsAUV2::SetProperty(AudioUnitPropertyID inID, AudioUnitScope inScop
       //      mProcessesInPlace = *static_cast<const UInt32*>(inData) != 0;
       //      return noErr;
       break;
+      case kAudioUnitProperty_OfflineRender:
+      {
+        // patch 8: a host bouncing offline sets this; the CLAP render extension tells the
+        // plugin (nih-plug: ProcessMode::Offline, read again at every block), as the VST3
+        // wrapper does from setupProcessing(). A plugin that must run in real time, or that
+        // refuses the mode, leaves the property as it was.
+        if (inData == nullptr || inDataSize < sizeof(UInt32))
+        {
+          return kAudioUnitErr_InvalidPropertyValue;
+        }
+        const bool offline = *static_cast<const UInt32 *>(inData) != 0;
+        if (auto render = _plugin ? _plugin->_ext._render : nullptr)
+        {
+          if (offline && render->has_hard_realtime_requirement(_plugin->_plugin))
+          {
+            return kAudioUnitErr_InvalidPropertyValue;
+          }
+          if (!render->set(_plugin->_plugin, offline ? CLAP_RENDER_OFFLINE : CLAP_RENDER_REALTIME))
+          {
+            return kAudioUnitErr_CannotDoInCurrentContext;
+          }
+        }
+        _offlineRender.store(offline);
+        return noErr;
+      }
       case kAudioUnitProperty_MIDIOutputCallbackInfo:
         // this is actually read only
         return noErr;

@@ -28,7 +28,7 @@ esac
 . "$(dirname "$0")/../common.sh"
 packaging_start windows
 
-for f in IF-20.exe IF-20.ico; do
+for f in IF-20.exe if20-mcp.exe IF-20.ico; do
     if [ ! -e "$bundles/$f" ]; then
         echo "windows/package.sh: $bundles/$f is missing: build the application first (scripts/standalone.sh)" >&2
         exit 1
@@ -37,7 +37,7 @@ done
 stage="$work/stage"
 mkdir -p "$stage"
 cp -R "$bundles/IF-20.vst3" "$stage/"
-cp "$bundles/IF-20.clap" "$bundles/IF-20.exe" "$bundles/IF-20.ico" "$stage/"
+cp "$bundles/IF-20.clap" "$bundles/IF-20.exe" "$bundles/if20-mcp.exe" "$bundles/IF-20.ico" "$stage/"
 mkdir -p "$stage/IF-20.vst3/Contents/Resources"
 docs "$stage/IF-20.vst3/Contents/Resources"
 docs "$stage"
@@ -66,7 +66,8 @@ if [ -n "${IF20_WINDOWS_SIGN_PFX:-}" ]; then
     pfx="$(cygpath -w "$IF20_WINDOWS_SIGN_PFX")"
     sign_args=(sign /fd sha256 /f "$pfx" /p "$IF20_WINDOWS_SIGN_PASSWORD" /tr "$ts" /td sha256)
     # The binaries the hosts load and the application, before Inno Setup packs them.
-    for f in "$stage/IF-20.clap" "$stage/IF-20.vst3/Contents/x86_64-win/IF-20.vst3" "$stage/IF-20.exe"; do
+    for f in "$stage/IF-20.clap" "$stage/IF-20.vst3/Contents/x86_64-win/IF-20.vst3" "$stage/IF-20.exe" \
+        "$stage/if20-mcp.exe"; do
         MSYS2_ARG_CONV_EXCL='*' "$signtool" "${sign_args[@]}" "$(cygpath -w "$f")"
         MSYS2_ARG_CONV_EXCL='*' "$signtool" verify /pa "$(cygpath -w "$f")"
     done

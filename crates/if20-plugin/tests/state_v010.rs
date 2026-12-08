@@ -22,8 +22,10 @@ use clap_sys::stream::{clap_istream, clap_ostream};
 use clap_sys::version::CLAP_VERSION;
 use if20_plugin::expression::{Mode, Routing};
 use if20_plugin::midi_learn::learnable_index;
-use if20_plugin::params::{SavedCable, EXPRESSION_DEFAULTS, STATE_VERSION};
-use if20_plugin::If20Test;
+use if20_plugin::params::{
+    ParamDefault, SavedCable, EXPRESSION_DEFAULTS, STATE_VERSION, WAVE3_IDS, WAVE5_DEFAULTS,
+};
+use if20_plugin::If20;
 use nih_plug::prelude::*;
 use nih_plug::wrapper::state::{ParamValue, PluginState};
 use plugin_kit_learn::Incoming;
@@ -163,9 +165,46 @@ fn moved(from: &PluginState) -> String {
         s.params
             .insert(id.to_owned(), ParamValue::F32(default * 0.5 + 0.75));
     }
+    for (id, default) in WAVE5_DEFAULTS {
+        s.params.insert(
+            id.to_owned(),
+            match default {
+                ParamDefault::Bool(b) => ParamValue::Bool(!b),
+                ParamDefault::F32(v) => ParamValue::F32(v + 50.0),
+            },
+        );
+    }
     s.fields
         .insert("mpe_mode".into(), u32::from(Mode::Off.code()).to_string());
+    s.fields.insert("macro_patch".into(), MOVED_MACROS.into());
     serde_json::to_string(&s).unwrap()
+}
+
+/// MACRO 1 on the low-pass cutoff, MACRO 6 on DRIVE (a state field, as nih-plug keeps it).
+const MOVED_MACROS: &str = r#"{"macros":[[{"target":"lp_cut","depth":0.5}],[],[],[],[],[{"target":"drive","depth":-0.25}]]}"#;
+
+/// Every Wave 5 parameter at its default and no MACRO assigned: as a state from before them
+/// played.
+fn assert_wave5_defaults(now: &PluginState, p: Option<&If20>) {
+    for (id, default) in WAVE5_DEFAULTS {
+        let want = match default {
+            ParamDefault::Bool(b) => j(ParamValue::Bool(b)),
+            ParamDefault::F32(v) => j(ParamValue::F32(v)),
+        };
+        assert_eq!(j(now.params.get(id)), want, "{id}");
+    }
+    let macros: serde_json::Value = serde_json::from_str(&now.fields["macro_patch"]).unwrap();
+    assert!(
+        macros["macros"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|l| l.as_array().unwrap().is_empty()),
+        "{macros}"
+    );
+    if let Some(p) = p {
+        assert!(p.ms20_params().macro_patch.patch.saved().is_empty());
+    }
 }
 
 #[test]
@@ -173,7 +212,7 @@ fn every_0_1_0_parameter_id_is_kept_and_the_new_ones_are_only_added() {
     let old = state(DEFAULT_0_1_0);
     assert_eq!(old.version, "0.1.0");
     assert_eq!(old.params.len(), 120, "0.1.0 saved 120 parameters");
-    let p = If20Test::default();
+    let p = If20::default();
     let ptrs: std::collections::BTreeMap<String, ParamPtr> = p
         .params()
         .param_map()
@@ -201,15 +240,57 @@ fn every_0_1_0_parameter_id_is_kept_and_the_new_ones_are_only_added() {
         .filter(|id| !old.params.contains_key(*id))
         .map(String::as_str)
         .collect();
-    let mut expected: Vec<&str> = EXPRESSION_DEFAULTS.iter().map(|&(id, _)| id).collect();
+    // Only Wave 3's eleven and Wave 5's eight were added.
+    let mut expected: Vec<&str> = EXPRESSION_DEFAULTS
+        .iter()
+        .map(|&(id, _)| id)
+        .chain(WAVE5_DEFAULTS.iter().map(|&(id, _)| id))
+        .collect();
     expected.sort_unstable();
     assert_eq!(added, expected);
-    assert_eq!(ptrs.len(), 120 + EXPRESSION_DEFAULTS.len());
+    assert_eq!(
+        ptrs.len(),
+        120 + EXPRESSION_DEFAULTS.len() + WAVE5_DEFAULTS.len()
+    );
+    assert_eq!(
+        WAVE3_IDS.to_vec(),
+        EXPRESSION_DEFAULTS
+            .iter()
+            .map(|&(id, _)| id)
+            .collect::<Vec<_>>()
+    );
     // Each new parameter's own default is the value that plays as 0.1.0 did.
     for (id, value) in EXPRESSION_DEFAULTS {
         // SAFETY: the pointer is `p`'s, alive here.
         assert_eq!(unsafe { ptrs[id].default_plain_value() }, value, "{id}");
     }
+    for (id, value) in WAVE5_DEFAULTS {
+        let plain = match value {
+            ParamDefault::Bool(b) => f32::from(u8::from(b)),
+            ParamDefault::F32(v) => v,
+        };
+        // SAFETY: the pointer is `p`'s, alive here.
+        assert_eq!(unsafe { ptrs[id].default_plain_value() }, plain, "{id}");
+    }
+    // The parameters keep their order: 0.1.0's first, then Wave 3's, then Wave 5's last (the
+    // host's lists and generic editors show them in this order).
+    let order: Vec<String> = p
+        .params()
+        .param_map()
+        .into_iter()
+        .map(|(id, _, _)| id)
+        .collect();
+    let at = |id: &str| order.iter().position(|o| o == id).unwrap();
+    let last_old = old.params.keys().map(|id| at(id)).max().unwrap();
+    let first_w3 = WAVE3_IDS.iter().map(|id| at(id)).min().unwrap();
+    let last_w3 = WAVE3_IDS.iter().map(|id| at(id)).max().unwrap();
+    let w5: Vec<usize> = WAVE5_DEFAULTS.iter().map(|&(id, _)| at(id)).collect();
+    assert!(
+        last_old < first_w3,
+        "a Wave 3 parameter moved before 0.1.0's"
+    );
+    assert!(w5.iter().all(|&i| i > last_w3), "a Wave 5 parameter moved");
+    assert!(w5.windows(2).all(|w| w[0] < w[1]), "Wave 5's order changed");
     assert_eq!(p.ms20_params().routing_target(), Routing::default());
 }
 
@@ -239,6 +320,7 @@ fn saved_states_load_through_clap() {
         );
         assert_eq!(now.fields["state_version"], STATE_VERSION.to_string());
         assert_eq!(now.fields["cables"], saved.fields["cables"]);
+        assert_wave5_defaults(&now, None);
         if fixture == DEFAULT_0_1_0 {
             // A 0.1.0 default state is a fresh instance.
             assert_eq!(j(&now.params), j(&fresh.params));
@@ -262,9 +344,19 @@ fn saved_states_load_through_clap() {
             .insert("midi_bend_range".into(), ParamValue::F32(12.0));
         s.fields
             .insert("mpe_mode".into(), u32::from(Mode::Lower.code()).to_string());
+        s.params.insert("macro3".into(), ParamValue::F32(64.0));
+        s.params
+            .insert("quality_ultra".into(), ParamValue::Bool(true));
+        s.fields.insert("macro_patch".into(), MOVED_MACROS.into());
         a.load(&serde_json::to_string(&s).unwrap());
         a.save()
     };
+    assert_eq!(f32_of(&first, "macro3"), 64.0);
+    assert_eq!(j(&first.params["quality_ultra"]), j(ParamValue::Bool(true)));
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&first.fields["macro_patch"]).unwrap(),
+        serde_json::from_str::<serde_json::Value>(MOVED_MACROS).unwrap()
+    );
     let b = Instance::new(&host);
     b.load(&moved(&fresh));
     b.load(&serde_json::to_string(&first).unwrap());
@@ -285,8 +377,8 @@ fn saved_states_load_through_clap() {
 #[test]
 fn a_0_1_0_patch_s_cables_and_midi_bindings_load() {
     let mut saved = state(PATCH_0_1_0);
-    If20Test::filter_state(&mut saved);
-    let p = If20Test::default();
+    If20::filter_state(&mut saved);
+    let p = If20::default();
     p.params().deserialize_fields(&saved.fields);
     let m = p.ms20_params();
     assert_eq!(
@@ -307,4 +399,31 @@ fn a_0_1_0_patch_s_cables_and_midi_bindings_load() {
         m.state_version.load(std::sync::atomic::Ordering::Relaxed),
         STATE_VERSION
     );
+}
+
+/// A Wave 4 state (layout 2: no ULTRA, MACROs or BYPASS) loaded over an instance that has them
+/// moved plays as Wave 4 did: each at its default, no MACRO assigned.
+#[test]
+fn a_wave_4_state_loads_with_the_wave_5_parameters_at_rest() {
+    let p = If20::default();
+    let fresh = p.params().serialize_fields();
+    let mut wave4 = state(PATCH_0_1_0);
+    If20::filter_state(&mut wave4);
+    for (id, _) in WAVE5_DEFAULTS {
+        wave4.params.remove(id);
+    }
+    wave4.fields.remove("macro_patch");
+    wave4.fields.insert("state_version".into(), "2".into());
+    assert!(fresh.contains_key("macro_patch"));
+
+    // The instance's MACROs moved first.
+    let moved: PluginState = serde_json::from_str(&moved(&wave4)).unwrap();
+    p.params().deserialize_fields(&moved.fields);
+    assert!(!p.ms20_params().macro_patch.patch.saved().is_empty());
+
+    let mut loaded = wave4.clone();
+    If20::filter_state(&mut loaded);
+    assert_eq!(loaded.fields["state_version"], STATE_VERSION.to_string());
+    p.params().deserialize_fields(&loaded.fields);
+    assert_wave5_defaults(&loaded, Some(&p));
 }

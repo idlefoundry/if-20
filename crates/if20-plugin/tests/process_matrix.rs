@@ -1,4 +1,4 @@
-use if20_plugin::If20Test;
+use if20_plugin::If20;
 use nih_plug::context::process::TestProcessContext;
 use nih_plug::prelude::{
     AuxiliaryBuffers, Buffer, BufferConfig, InitContext, NoteEvent, ParamPtr, Plugin, PluginApi,
@@ -7,7 +7,7 @@ use nih_plug::prelude::{
 
 struct HeadlessInit;
 
-impl InitContext<If20Test> for HeadlessInit {
+impl InitContext<If20> for HeadlessInit {
     fn plugin_api(&self) -> PluginApi {
         PluginApi::Standalone
     }
@@ -27,7 +27,7 @@ fn check_process(sample_rate: u32, frames: usize) {
         max_buffer_size: 1024,
         process_mode: ProcessMode::Realtime,
     };
-    let mut plugin = If20Test::default();
+    let mut plugin = If20::default();
     let params = plugin.params();
     // The host wrapper normally seeds the continuous controls before calling initialize.
     for (_, param, _) in params.param_map() {
@@ -38,7 +38,7 @@ fn check_process(sample_rate: u32, frames: usize) {
         }
     }
     assert!(
-        plugin.initialize(&If20Test::AUDIO_IO_LAYOUTS[0], &config, &mut HeadlessInit),
+        plugin.initialize(&If20::AUDIO_IO_LAYOUTS[0], &config, &mut HeadlessInit),
         "{case}: initialize failed"
     );
     plugin.reset();
@@ -55,7 +55,7 @@ fn check_process(sample_rate: u32, frames: usize) {
             channels.extend([left.as_mut_slice(), right.as_mut_slice()])
         });
     }
-    let mut process = |context: &mut TestProcessContext<If20Test>, phase, block| {
+    let mut process = |context: &mut TestProcessContext<If20>, phase, block| {
         for channel in buffer.as_slice() {
             channel.fill(f32::NAN);
         }

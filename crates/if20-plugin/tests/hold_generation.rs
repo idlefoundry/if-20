@@ -7,7 +7,7 @@
 
 #![allow(unsafe_code, clippy::unwrap_used)]
 
-use if20_plugin::If20Test;
+use if20_plugin::If20;
 use nih_plug::context::process::TestProcessContext;
 use nih_plug::prelude::*;
 use std::alloc::{GlobalAlloc, Layout, System};
@@ -56,7 +56,7 @@ unsafe impl GlobalAlloc for Counting {
 static A: Counting = Counting;
 
 struct Init;
-impl InitContext<If20Test> for Init {
+impl InitContext<If20> for Init {
     fn plugin_api(&self) -> PluginApi {
         PluginApi::Clap
     }
@@ -87,7 +87,7 @@ fn config() -> BufferConfig {
 }
 
 /// One block through `process`, its allocations and frees counted.
-fn block(p: &mut If20Test, c: &mut TestProcessContext<If20Test>) {
+fn block(p: &mut If20, c: &mut TestProcessContext<If20>) {
     let (mut l, mut r) = (vec![0.0f32; BLOCK], vec![0.0f32; BLOCK]);
     let mut buffer = Buffer::default();
     // SAFETY: both slices are BLOCK long and outlive `process`.
@@ -110,12 +110,12 @@ fn block(p: &mut If20Test, c: &mut TestProcessContext<If20Test>) {
 }
 
 /// EG2 HOLD's knob straight to `norm`, its smoother settled (as a host's activation does).
-fn set_hold(p: &If20Test, c: &TestProcessContext<If20Test>, params: &Arc<dyn Params>, norm: f32) {
+fn set_hold(p: &If20, c: &TestProcessContext<If20>, params: &Arc<dyn Params>, norm: f32) {
     assert!(c.automate(ptr(params, "eg2_hold"), norm));
     p.ms20_params().eg2_hold.smoothed.next_step(RATE as u32);
 }
 
-fn wait_ready(p: &If20Test) {
+fn wait_ready(p: &If20) {
     let since = Instant::now();
     while !p.hold_ready() {
         assert!(
@@ -128,9 +128,9 @@ fn wait_ready(p: &If20Test) {
 
 #[test]
 fn a_hold_prepared_before_initialize_never_reaches_the_new_engine() {
-    let mut p = If20Test::default();
+    let mut p = If20::default();
     let params = p.params();
-    let mut c: TestProcessContext<If20Test> =
+    let mut c: TestProcessContext<If20> =
         TestProcessContext::new(params.clone(), RATE, ProcessMode::Realtime);
     c.reported.reserve(1 << 12);
     for (id, ptr, _) in params.param_map() {
@@ -138,7 +138,7 @@ fn a_hold_prepared_before_initialize_never_reaches_the_new_engine() {
         let v = unsafe { ptr.unmodulated_normalized_value() };
         assert!(c.automate(ptr, v), "{id}");
     }
-    assert!(p.initialize(&If20Test::AUDIO_IO_LAYOUTS[0], &config(), &mut Init));
+    assert!(p.initialize(&If20::AUDIO_IO_LAYOUTS[0], &config(), &mut Init));
     // (No `reset` yet: the first block asks for nothing but the 80 % below.)
     block(&mut p, &mut c);
 
@@ -150,7 +150,7 @@ fn a_hold_prepared_before_initialize_never_reaches_the_new_engine() {
 
     // The host reactivates the plug-in at 10 %.
     set_hold(&p, &c, &params, 0.1);
-    assert!(p.initialize(&If20Test::AUDIO_IO_LAYOUTS[0], &config(), &mut Init));
+    assert!(p.initialize(&If20::AUDIO_IO_LAYOUTS[0], &config(), &mut Init));
     p.reset();
     let fresh = p.table_holds().unwrap();
     assert!(fresh.windows(2).all(|w| w[0] == w[1]), "{fresh:?}");

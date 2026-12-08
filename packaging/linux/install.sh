@@ -77,7 +77,7 @@ if [ "$uninstall" = 1 ]; then
 fi
 
 # The whole payload first, so that nothing installed is replaced by half a copy.
-for f in IF-20.clap IF-20.vst3 if20-standalone IF-20.desktop com.idlefoundry.if20.png \
+for f in IF-20.clap IF-20.vst3 if20-standalone if20-mcp IF-20.desktop com.idlefoundry.if20.png \
     LICENSE.txt THIRD-PARTY-NOTICES.txt licenses; do
     [ -e "$here/$f" ] || { echo "install.sh: $here/$f is missing; unpack the whole archive" >&2; exit 1; }
 done
@@ -91,6 +91,7 @@ $use_sudo rm -rf "$vst3/IF-20.vst3"
 $use_sudo mv "$vst3/IF-20.vst3.new" "$vst3/IF-20.vst3"
 $use_sudo install -m 755 "$here/IF-20.clap" "$clap/IF-20.clap"
 $use_sudo install -m 755 "$here/if20-standalone" "$bin/if20-standalone"
+$use_sudo install -m 755 "$here/if20-mcp" "$bin/if20-mcp"
 $use_sudo install -m 644 "$here/com.idlefoundry.if20.png" "$icons/com.idlefoundry.if20.png"
 
 # The menu entry runs the installed binary by its absolute path, whatever PATH holds. The

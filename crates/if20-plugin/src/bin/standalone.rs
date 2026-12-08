@@ -87,7 +87,7 @@ fn main() {
     // whose own note tracker answers All Notes Off (CC 123) and Reset All Controllers (CC 121)
     // across its MPE zones, and its arpeggiator must hear CC 123 to let go of held notes; a
     // per-channel reset would turn CC 123 into note-offs the arpeggiator never sees.
-    let result = nih_plug::wrapper::production::run_with_midi_reset_scope::<if20_plugin::If20Test>(
+    let result = nih_plug::wrapper::production::run_with_midi_reset_scope::<if20_plugin::If20>(
         options,
         &[],
         plugin_kit_standalone::MidiResetScope::Global,

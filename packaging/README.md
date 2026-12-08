@@ -43,7 +43,9 @@ macOS and Windows ones change the machine's plug-in folders and are meant for CI
 standalone host, with audio and MIDI through cpal and midir) and lays it out in
 `target/bundled`: `IF-20.app` on macOS (universal, for macOS 11.0, signed ad hoc with
 `scripts/standalone/entitlements.plist`), `if20-standalone` with `IF-20.desktop` and its icon on
-Linux, `IF-20.exe` with `IF-20.ico` on Windows. `IF20_STANDALONE_PROFILE` chooses the Cargo
+Linux, `IF-20.exe` with `IF-20.ico` on Windows, each with the MCP bridge `if20-mcp`
+(`if20-mcp.exe` on Windows; in `Contents/MacOS` on macOS, signed before the application around
+it) for AI agents (`crates/if20-plugin/src/agent.rs`). `IF20_STANDALONE_PROFILE` chooses the Cargo
 profile (default `release`). The icons and the menu entry are in `scripts/standalone/`, whose
 README says where they come from.
 

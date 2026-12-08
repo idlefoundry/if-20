@@ -1,4 +1,4 @@
-use crate::If20Test;
+use crate::If20;
 use clap_sys::entry::clap_plugin_entry;
 use clap_sys::ext::params::{
     clap_param_info, clap_plugin_params, CLAP_EXT_PARAMS, CLAP_PARAM_IS_STEPPED,
@@ -62,7 +62,7 @@ unsafe extern "C" fn get_descriptor(
 ) -> *const clap_plugin_descriptor {
     if index == 0 {
         return DESCRIPTOR
-            .get_or_init(PluginDescriptor::for_plugin::<If20Test>)
+            .get_or_init(PluginDescriptor::for_plugin::<If20>)
             .clap_plugin_descriptor();
     }
     ptr::null()
@@ -73,12 +73,12 @@ unsafe extern "C" fn create_plugin(
     host: *const clap_host,
     id: *const c_char,
 ) -> *const clap_plugin {
-    let descriptor = DESCRIPTOR.get_or_init(PluginDescriptor::for_plugin::<If20Test>);
+    let descriptor = DESCRIPTOR.get_or_init(PluginDescriptor::for_plugin::<If20>);
     if host.is_null() || id.is_null() || CStr::from_ptr(id) != descriptor.clap_id() {
         return ptr::null();
     }
 
-    let wrapper = Wrapper::<If20Test>::new(host);
+    let wrapper = Wrapper::<If20>::new(host);
     let plugin = wrapper.clap_plugin.as_ptr();
     // NIH-plug stores these tables per instance, but the callbacks are the same
     // for every instance of this plug-in type. Copy the function pointers only.

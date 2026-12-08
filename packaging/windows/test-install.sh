@@ -38,7 +38,7 @@ if [ "$rc" != 0 ]; then
 fi
 for f in "$clap" "$vst3/Contents/x86_64-win/IF-20.vst3" "$vst3/Contents/Resources/LICENSE.txt" \
     "$app/LICENSE.txt" "$app/THIRD-PARTY-NOTICES.txt" "$app/licenses/clap-LICENSE.txt" "$app/unins000.exe" \
-    "$app/IF-20.exe" "$app/IF-20.ico" "$shortcut"; do
+    "$app/IF-20.exe" "$app/if20-mcp.exe" "$app/IF-20.ico" "$shortcut"; do
     [ -f "$f" ] || fail "not installed: $f"
     echo "  $f"
 done
@@ -47,6 +47,11 @@ echo "== the installed application's --help"
 help="$("$app/IF-20.exe" --help)" || fail "IF-20.exe --help exited $?"
 case "$help" in "IF-20 standalone"*) ;; *) fail "IF-20.exe --help printed: $help" ;; esac
 echo "  $app/IF-20.exe --help: exit 0"
+
+echo "== the installed agents' bridge's --version"
+mcp="$("$app/if20-mcp.exe" --version)" || fail "if20-mcp.exe --version exited $?"
+case "$mcp" in "if20-mcp "[0-9]*) ;; *) fail "if20-mcp.exe --version printed: $mcp" ;; esac
+echo "  $app/if20-mcp.exe --version: $mcp"
 
 echo "== validators on the installed copies"
 IF20_CLAP_BUNDLE="$clap" IF20_VST3_BUNDLE="$vst3" "$root/scripts/validate.sh"

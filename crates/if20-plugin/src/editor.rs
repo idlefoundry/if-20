@@ -43,6 +43,9 @@ const SEARCH_MAX: usize = 24;
 const DEFAULT_SAVE_NAME: &str = "Custom Patch";
 use crate::SharedUiState;
 
+#[path = "editor_wave5.rs"]
+mod wave5;
+
 // Aspect ratio locked to the 3840-wide 3-tier Blender Cycles stack:
 // - Collapsed (PANEL tab): 3840 x (1245 + 116) = 3840 x 1361
 // - Expanded  (OUTPUT / LFO / ARP tabs): 3840 x (1245 + 116 + 900) = 3840 x 2261
@@ -311,6 +314,33 @@ struct DragLfoDepth {
     depth: f32,
 }
 
+/// The LFO drawer's drags: an LFO's knob (RATE, PHASE, ...) or a route's depth held.
+#[derive(Default)]
+struct LfoDrags {
+    knob: Option<DragLfoKnob>,
+    depth: Option<DragLfoDepth>,
+}
+
+impl LfoDrags {
+    /// Whether either is held.
+    fn held(&self) -> bool {
+        self.knob.is_some() || self.depth.is_some()
+    }
+
+    /// Both let go (the focus lost, the editor closing: no button-up will come). Each move
+    /// wrote its own value, so no gesture is left open.
+    fn release(&mut self) {
+        self.knob = None;
+        self.depth = None;
+    }
+}
+
+/// Whether the scroll wheel is held off: a drag (a panel knob, an LFO knob or depth, a macro's
+/// line) is under way, and a gesture must not open inside it.
+fn wheel_held_off(knob_drag: bool, lfo: &LfoDrags, macro_held: bool) -> bool {
+    knob_drag || lfo.held() || macro_held
+}
+
 struct DragResize {
     /// Distance from mouse x/y to the window's right/bottom edge at drag start
     offset_x: f64,
@@ -331,8 +361,7 @@ struct Ms20Window {
     shift: bool,
     alt: bool,
     drag_knob: Option<DragKnob>,
-    drag_lfo_knob: Option<DragLfoKnob>,
-    drag_lfo_depth: Option<DragLfoDepth>,
+    lfo_drags: LfoDrags,
     drag_resize: Option<DragResize>,
     arp_records_cache: arp_contour::Records,
     arp_records_gen: u64,
@@ -344,11 +373,17 @@ struct Ms20Window {
     vfd_message_until: Option<Instant>,
     /// Last `midi_map.version()` copied into the panel.
     midi_version: u32,
+    /// The update check, the armed macro, the clipboard and the agents (`editor_wave5.rs`).
+    wave5: wave5::Wave5,
+    /// A knob's value being typed (Ctrl-click, Cmd-click on macOS).
+    typing: Option<crate::typed_entry::TypedEntry>,
 }
 
 impl Drop for Ms20Window {
     fn drop(&mut self) {
         self.cancel_held_controls();
+        // No frame will run the PITCH wheel's spring again: centred now.
+        self.wave5.wheels.close(&self.ui);
         // Closing the editor never leaves MIDI Learn silently armed.
         self.params.midi_map.cancel();
     }
@@ -362,6 +397,8 @@ impl Ms20Window {
         }
     }
 
+    /// The focus lost or the editor closing: every drag let go (no button-up will come), each
+    /// open host gesture ended once.
     fn cancel_held_controls(&mut self) {
         self.release_trig();
         if let Some(drag) = self.drag_knob.take() {
@@ -369,6 +406,11 @@ impl Ms20Window {
             self.params.end_gesture(&setter, &drag.id);
             self.last_click = None;
         }
+        self.lfo_drags.release();
+        self.panel.lfo_depth_drag_lfo = None;
+        // An LFO's cord being dragged to a target, and the window being resized.
+        self.panel.lfo_drag = None;
+        self.drag_resize = None;
         if let Some(action) = on_arp_pointer_up(&mut self.panel.arp_ui) {
             self.apply_arp_action(action);
         }
@@ -416,8 +458,7 @@ impl Ms20Window {
             shift: false,
             alt: false,
             drag_knob: None,
-            drag_lfo_knob: None,
-            drag_lfo_depth: None,
+            lfo_drags: LfoDrags::default(),
             drag_resize: None,
             arp_records_cache,
             arp_records_gen,
@@ -428,6 +469,8 @@ impl Ms20Window {
             vfd_message_until: None,
             midi_version: u32::MAX,
             settings_card,
+            wave5: wave5::Wave5::new(),
+            typing: None,
         };
         handler.panel.accent = handler.settings_card.accent();
         if let Some(why) = skin_fallback {
@@ -439,10 +482,12 @@ impl Ms20Window {
 
     /// Opens the settings card in the preset menu, re-reading the skins and settings.
     fn open_settings(&mut self) {
+        self.cancel_macro_press();
         let (card, why) = crate::settings_card::SettingsCard::load();
         self.settings_card = card;
         self.panel.accent = self.settings_card.accent();
-        self.panel.settings_rows = self.settings_card.panel_rows();
+        self.wave5.armed = None;
+        self.refresh_card();
         self.panel.settings_open = true;
         self.panel.preset_menu_open = true;
         self.panel.preset_hover = None;
@@ -454,10 +499,10 @@ impl Ms20Window {
     /// Takes the settings card's line `row`'s next or previous choice.
     fn activate_setting(&mut self, row: usize, step: i32) {
         let before = self.settings_card.accent();
-        if let Some(msg) = self.settings_card.activate(row, step) {
-            self.flash(msg);
-        }
-        self.panel.settings_rows = self.settings_card.panel_rows();
+        let outcome = self.settings_card.activate(row, step);
+        // A held macro drag the line's page change dropped: its host gesture ends here.
+        self.end_dropped_macro_gesture();
+        self.apply_card_outcome(outcome);
         let accent = self.settings_card.accent();
         if accent != before {
             self.panel.accent = accent;
@@ -482,14 +527,16 @@ impl Ms20Window {
     }
 
     fn reset_transient_ui(&mut self) {
+        self.cancel_macro_press();
         self.panel.preset_menu_open = false;
         self.panel.settings_open = false;
+        self.wave5.armed = None;
         self.panel.preset_hover = None;
         self.panel.lfo_popup = None;
         self.panel.lfo_popup_hover = None;
         self.panel.lfo_depth_drag_lfo = None;
         self.panel.lfo_drag = None;
-        self.drag_lfo_depth = None;
+        self.lfo_drags.depth = None;
     }
 
     fn apply_user_preset_at(&mut self, idx: usize) {
@@ -693,11 +740,20 @@ impl Ms20Window {
         }
     }
 
+    /// Whether a drag holds a host parameter gesture open.
+    fn gesture_held(&self) -> bool {
+        wheel_held_off(
+            self.drag_knob.is_some(),
+            &self.lfo_drags,
+            self.settings_card.macro_held(),
+        )
+    }
+
     fn update_lfo_popup_hover(&mut self, pt: [f32; 2]) {
         if self.panel.preset_menu_open
             || self.panel.lfo_drag.is_some()
             || self.drag_knob.is_some()
-            || self.drag_lfo_knob.is_some()
+            || self.lfo_drags.knob.is_some()
             || self.drag_resize.is_some()
             || self.panel.pending_jack.is_some()
         {
@@ -900,6 +956,7 @@ impl WindowHandler for Ms20Window {
             self.flash(format!("LEARNED: {label} = CC{cc} CH{}", channel + 1));
         }
         self.sync_midi_state();
+        self.poll_wave5();
         if self.vfd_message_until.is_some_and(|t| Instant::now() >= t) {
             self.vfd_message_until = None;
             self.panel.vfd_message = None;
@@ -970,8 +1027,14 @@ impl WindowHandler for Ms20Window {
 
     fn on_event(&mut self, window: &mut Window<'_>, event: Event) -> EventStatus {
         match event {
-            Event::Window(WindowEvent::Unfocused | WindowEvent::WillClose) => {
+            Event::Window(WindowEvent::Unfocused) => {
                 self.cancel_held_controls();
+                self.release_wave5_controls(false);
+                EventStatus::Ignored
+            }
+            Event::Window(WindowEvent::WillClose) => {
+                self.cancel_held_controls();
+                self.release_wave5_controls(true);
                 EventStatus::Ignored
             }
             Event::Window(WindowEvent::Resized(info)) => {
@@ -998,6 +1061,18 @@ impl WindowHandler for Ms20Window {
                         EventStatus::Ignored
                     };
                 }
+                // A typed value owns the keyboard while its popover is open.
+                if self.typing.is_some() {
+                    let key = match &ke.key {
+                        Key::Enter => crate::typed_entry::EntryKey::Enter,
+                        Key::Escape => crate::typed_entry::EntryKey::Escape,
+                        Key::Backspace => crate::typed_entry::EntryKey::Backspace,
+                        Key::Character(s) => crate::typed_entry::EntryKey::Text(s.to_string()),
+                        _ => return EventStatus::Captured,
+                    };
+                    self.typed_key(key);
+                    return EventStatus::Captured;
+                }
                 // Inline Save-As prompt owns the keyboard while open
                 if let Some(name) = self.panel.save_prompt.as_mut() {
                     match &ke.key {
@@ -1021,6 +1096,8 @@ impl WindowHandler for Ms20Window {
                 if let Some(idx) = self.params.midi_map.armed() {
                     match &ke.key {
                         Key::Escape => {
+                            // A macro line held mid-drag is let go too (its gesture ended).
+                            self.cancel_macro_press();
                             self.params.midi_map.cancel();
                             self.sync_midi_state();
                             return EventStatus::Captured;
@@ -1039,10 +1116,7 @@ impl WindowHandler for Ms20Window {
                 // closes it.
                 if self.panel.preset_menu_open && self.panel.settings_open {
                     match &ke.key {
-                        Key::Escape | Key::Enter => {
-                            self.panel.settings_open = false;
-                            self.panel.preset_hover = None;
-                        }
+                        Key::Escape | Key::Enter => self.settings_escape(),
                         _ => return EventStatus::Ignored,
                     }
                     return EventStatus::Captured;
@@ -1125,6 +1199,16 @@ impl WindowHandler for Ms20Window {
             }) => {
                 self.cursor = (position.x, position.y);
                 self.shift = modifiers.contains(Modifiers::SHIFT);
+                if self.wave5.wheels.drag.is_some() {
+                    let pt = self.to_face_px(self.cursor.0, self.cursor.1);
+                    self.drag_wheel_to(pt[1]);
+                    return EventStatus::Captured;
+                }
+                if self.settings_card.macro_held() {
+                    let pt = self.to_face_px(self.cursor.0, self.cursor.1);
+                    self.macro_drag_to(pt[0], self.shift);
+                    return EventStatus::Captured;
+                }
                 if let Some(grip) = &self.drag_resize {
                     // Use both horizontal and vertical motion so dragging diagonally feels locked 1:1
                     let w_from_x = position.x + grip.offset_x;
@@ -1160,7 +1244,7 @@ impl WindowHandler for Ms20Window {
                     self.panel.preset_modified = true;
                     return EventStatus::Captured;
                 }
-                if let Some(ref mut drag) = self.drag_lfo_depth {
+                if let Some(ref mut drag) = self.lfo_drags.depth {
                     let dy = drag.last_y - position.y;
                     drag.last_y = position.y;
                     let sens = if self.shift { 0.0014 } else { 0.0065 };
@@ -1174,7 +1258,7 @@ impl WindowHandler for Ms20Window {
                     self.panel.preset_modified = true;
                     return EventStatus::Captured;
                 }
-                if let Some(ref mut drag) = self.drag_lfo_knob {
+                if let Some(ref mut drag) = self.lfo_drags.knob {
                     let dy = drag.last_y - position.y;
                     drag.last_y = position.y;
                     let sens = if self.shift { 0.0012 } else { 0.0045 };
@@ -1270,6 +1354,11 @@ impl WindowHandler for Ms20Window {
             }) => {
                 self.shift = modifiers.contains(Modifiers::SHIFT);
                 let pt = self.to_face_px(self.cursor.0, self.cursor.1);
+                // A click anywhere leaves a typed value unset.
+                if self.typing.is_some() {
+                    self.close_typing();
+                    return EventStatus::Captured;
+                }
                 if !self.panel.preset_menu_open {
                     if let Some(target) = self.panel.lfo_popup {
                         let routing = self.params.lfo_patch.patch.routing();
@@ -1326,7 +1415,7 @@ impl WindowHandler for Ms20Window {
                                             .patch
                                             .depth(lfo_idx, target)
                                             .unwrap_or_else(|| target.default_depth());
-                                        self.drag_lfo_depth = Some(DragLfoDepth {
+                                        self.lfo_drags.depth = Some(DragLfoDepth {
                                             lfo: lfo_idx,
                                             target,
                                             last_y: self.cursor.1,
@@ -1346,7 +1435,7 @@ impl WindowHandler for Ms20Window {
                             if let Some(&(lfo_idx, depth)) = sources.first() {
                                 self.panel.lfo_popup = Some(target);
                                 self.panel.lfo_depth_drag_lfo = Some(lfo_idx);
-                                self.drag_lfo_depth = Some(DragLfoDepth {
+                                self.lfo_drags.depth = Some(DragLfoDepth {
                                     lfo: lfo_idx,
                                     target,
                                     last_y: self.cursor.1,
@@ -1358,6 +1447,9 @@ impl WindowHandler for Ms20Window {
                     }
                 }
                 let hit = self.panel.hit_test(pt[0], pt[1]);
+                if self.macro_click(pt) {
+                    return EventStatus::Captured;
+                }
                 if self.panel.save_prompt.is_some() && hit != Some(HitTarget::PresetSave) {
                     // Clicking anywhere but SAVE abandons the Save-As prompt
                     self.panel.save_prompt = None;
@@ -1388,8 +1480,10 @@ impl WindowHandler for Ms20Window {
                         )
                     )
                 {
+                    self.cancel_macro_press();
                     self.panel.preset_menu_open = false;
                     self.panel.settings_open = false;
+                    self.wave5.armed = None;
                     self.panel.preset_hover = None;
                     return EventStatus::Captured;
                 }
@@ -1399,7 +1493,10 @@ impl WindowHandler for Ms20Window {
                         EventStatus::Captured
                     }
                     Some(HitTarget::SettingsRow(row)) => {
-                        self.activate_setting(row, 1);
+                        let x = self.to_face_px(self.cursor.0, self.cursor.1)[0];
+                        if !self.macro_press(row, x) {
+                            self.activate_setting(row, 1);
+                        }
                         EventStatus::Captured
                     }
                     Some(HitTarget::SettingsCard) => EventStatus::Captured,
@@ -1412,8 +1509,10 @@ impl WindowHandler for Ms20Window {
                         EventStatus::Captured
                     }
                     Some(HitTarget::PresetToggle) => {
+                        self.cancel_macro_press();
                         self.panel.preset_menu_open = !self.panel.preset_menu_open;
                         self.panel.settings_open = false;
+                        self.wave5.armed = None;
                         if self.panel.preset_menu_open {
                             self.refresh_user_presets();
                             let idx = self.panel.preset_idx;
@@ -1451,11 +1550,19 @@ impl WindowHandler for Ms20Window {
                         EventStatus::Captured
                     }
                     Some(HitTarget::QualityLo) => {
+                        self.set_ultra(false);
                         self.set_quality(false);
                         EventStatus::Captured
                     }
                     Some(HitTarget::QualityHi) => {
-                        self.set_quality(true);
+                        // HI, then ULTRA, then back to HI.
+                        self.click_quality_hi();
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::Wheel(w)) => {
+                        self.wave5.wheels.drag = Some(w);
+                        let pt = self.to_face_px(self.cursor.0, self.cursor.1);
+                        self.drag_wheel_to(pt[1]);
                         EventStatus::Captured
                     }
                     Some(HitTarget::PresetClearCables) => {
@@ -1526,7 +1633,7 @@ impl WindowHandler for Ms20Window {
                                 }
                                 self.last_click = Some((now, key));
                                 let st = self.params.lfo_slot(lfo).to_settings();
-                                self.drag_lfo_knob = Some(DragLfoKnob {
+                                self.lfo_drags.knob = Some(DragLfoKnob {
                                     lfo,
                                     kind,
                                     last_y: self.cursor.1,
@@ -1593,6 +1700,13 @@ impl WindowHandler for Ms20Window {
                             offset_y: self.logical_size.1 - self.cursor.1,
                         });
                         window.set_mouse_cursor(MouseCursor::NwseResize);
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::Knob(idx))
+                        if modifiers.contains(Modifiers::CONTROL)
+                            || modifiers.contains(Modifiers::META) =>
+                    {
+                        self.open_typing(idx);
                         EventStatus::Captured
                     }
                     Some(HitTarget::Knob(idx)) => {
@@ -1680,7 +1794,14 @@ impl WindowHandler for Ms20Window {
                         return EventStatus::Captured;
                     }
                     Some(HitTarget::SettingsRow(row)) => {
-                        self.activate_setting(row, -1);
+                        let (shift, alt) = (
+                            modifiers.contains(Modifiers::SHIFT),
+                            modifiers.contains(Modifiers::ALT),
+                        );
+                        match self.settings_card.macro_right_click(row, shift, alt) {
+                            Some(outcome) => self.apply_card_outcome(outcome),
+                            None => self.activate_setting(row, -1),
+                        }
                         return EventStatus::Captured;
                     }
                     Some(HitTarget::SettingsCard) => return EventStatus::Captured,
@@ -1810,11 +1931,18 @@ impl WindowHandler for Ms20Window {
                 if self.drag_resize.take().is_some() {
                     window.set_mouse_cursor(MouseCursor::Default);
                 }
-                if self.drag_lfo_depth.take().is_some() {
+                // The PITCH wheel springs back to its centre from here; the MOD wheel stays.
+                if self.wave5.wheels.drag.take().is_some() {
+                    return EventStatus::Captured;
+                }
+                if self.macro_release() {
+                    return EventStatus::Captured;
+                }
+                if self.lfo_drags.depth.take().is_some() {
                     self.panel.lfo_depth_drag_lfo = None;
                     return EventStatus::Captured;
                 }
-                if self.drag_lfo_knob.take().is_some() {
+                if self.lfo_drags.knob.take().is_some() {
                     return EventStatus::Captured;
                 }
                 if let Some((lfo_idx, _)) = self.panel.lfo_drag.take() {
@@ -1863,7 +1991,28 @@ impl WindowHandler for Ms20Window {
                 EventStatus::Captured
             }
             Event::Mouse(MouseEvent::WheelScrolled { delta, modifiers }) => {
+                // A drag holds a host gesture open (a knob, an LFO knob or depth, a macro's
+                // line): the wheel changes nothing until it is let go, so no gesture opens
+                // inside it.
+                if self.gesture_held() {
+                    return EventStatus::Captured;
+                }
                 let pt = self.to_face_px(self.cursor.0, self.cursor.1);
+                // The scroll wheel over a macro's line on the MACROS page: its value.
+                if self.panel.settings_open {
+                    if let Some(HitTarget::SettingsRow(row)) = self.panel.hit_test(pt[0], pt[1]) {
+                        let delta = wave5::knob_delta(delta, self.settings_card.reverse_scroll());
+                        let notches = match delta {
+                            ScrollDelta::Lines { y, .. } => y,
+                            ScrollDelta::Pixels { y, .. } => y / 24.0,
+                        };
+                        let fine = modifiers.contains(Modifiers::SHIFT);
+                        if let Some(o) = self.settings_card.macro_scroll(row, notches, fine) {
+                            self.apply_card_outcome(o);
+                            return EventStatus::Captured;
+                        }
+                    }
+                }
                 if self.panel.preset_menu_open {
                     let lay = self.panel.preset_menu_layout();
                     let b = lay.bounds;
@@ -1894,6 +2043,17 @@ impl WindowHandler for Ms20Window {
                             }
                         }
                         // The open menu swallows the wheel (no knob turns underneath it)
+                        return EventStatus::Captured;
+                    }
+                }
+                // SETTINGS > SCROLL: REVERSED turns knobs and depths the other way round.
+                let delta = wave5::knob_delta(delta, self.settings_card.reverse_scroll());
+                {
+                    let notches = match delta {
+                        ScrollDelta::Lines { y, .. } => y,
+                        ScrollDelta::Pixels { y, .. } => y / 24.0,
+                    };
+                    if self.macro_scroll(pt, notches, modifiers.contains(Modifiers::SHIFT)) {
                         return EventStatus::Captured;
                     }
                 }
@@ -2042,6 +2202,46 @@ impl Editor for Ms20Editor {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn losing_focus_lets_go_of_the_lfo_drags_and_the_wheel_works_again() {
+        let mut lfo = LfoDrags {
+            knob: Some(DragLfoKnob {
+                lfo: 1,
+                kind: LfoKnobKind::Phase,
+                last_y: 10.0,
+                travel: 0.3,
+            }),
+            depth: Some(DragLfoDepth {
+                lfo: 2,
+                target: LfoModTarget::LpCut,
+                last_y: 10.0,
+                depth: 0.5,
+            }),
+        };
+        assert!(lfo.held());
+        assert!(
+            wheel_held_off(false, &lfo, false),
+            "a drag holds the wheel off"
+        );
+        lfo.release();
+        assert!(lfo.knob.is_none() && lfo.depth.is_none());
+        assert!(!lfo.held());
+        assert!(
+            !wheel_held_off(false, &lfo, false),
+            "the wheel stays held off"
+        );
+        // Each held alone holds it off too.
+        lfo.depth = Some(DragLfoDepth {
+            lfo: 0,
+            target: LfoModTarget::Pw,
+            last_y: 0.0,
+            depth: 0.0,
+        });
+        assert!(wheel_held_off(false, &lfo, false));
+        lfo.release();
+        assert!(wheel_held_off(true, &lfo, false) && wheel_held_off(false, &lfo, true));
+    }
 
     #[test]
     fn editor_size_tracks_the_current_drawer_without_a_window() {

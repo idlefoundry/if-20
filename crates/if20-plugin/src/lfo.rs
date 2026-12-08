@@ -992,12 +992,23 @@ pub enum AssignError {
 }
 
 /// A snapshot of every assignment, read once per block on the audio thread (plain `Copy`).
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct LfoRouting {
-    pub to: [[Option<LfoAssign>; MAX_ASSIGNS_PER_LFO]; LFOS],
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ModRouting<const N: usize> {
+    pub to: [[Option<LfoAssign>; MAX_ASSIGNS_PER_LFO]; N],
 }
 
-impl LfoRouting {
+/// The LFOs' assignments ([`ModRouting`] of the four LFOs).
+pub type LfoRouting = ModRouting<LFOS>;
+
+impl<const N: usize> Default for ModRouting<N> {
+    fn default() -> Self {
+        Self {
+            to: [[None; MAX_ASSIGNS_PER_LFO]; N],
+        }
+    }
+}
+
+impl<const N: usize> ModRouting<N> {
     pub fn any(&self) -> bool {
         self.to.iter().any(|l| l.iter().any(Option::is_some))
     }
@@ -1014,7 +1025,7 @@ impl LfoRouting {
     /// Collects all `(lfo_idx, depth)` entries modulating `target` in LFO order.
     pub fn sources_on(&self, target: LfoModTarget) -> Vec<(usize, f32)> {
         let mut out = Vec::new();
-        for k in 0..LFOS {
+        for k in 0..N {
             if let Some(d) = self.depth(k, target) {
                 out.push((k, d));
             }
@@ -1033,28 +1044,31 @@ impl LfoRouting {
 /// audio thread never sees a torn assignment. Edits come from one thread at a time (the editor /
 /// state loading); [`LfoPatch::generation`] counts every change so the UI can redraw rings.
 #[derive(Debug)]
-pub struct LfoPatch {
-    slots: [[AtomicU64; MAX_ASSIGNS_PER_LFO]; LFOS],
+pub struct ModPatch<const N: usize> {
+    slots: [[AtomicU64; MAX_ASSIGNS_PER_LFO]; N],
     generation: AtomicU64,
 }
 
-impl Default for LfoPatch {
+/// The LFOs' modulation matrix ([`ModPatch`] of the four LFOs).
+pub type LfoPatch = ModPatch<LFOS>;
+
+impl<const N: usize> Default for ModPatch<N> {
     fn default() -> Self {
-        LfoPatch {
+        ModPatch {
             slots: std::array::from_fn(|_| std::array::from_fn(|_| AtomicU64::new(0))),
             generation: AtomicU64::new(0),
         }
     }
 }
 
-fn word(a: Option<LfoAssign>) -> u64 {
+pub(crate) fn word(a: Option<LfoAssign>) -> u64 {
     match a {
         None => 0,
         Some(a) => ((a.target.index() as u64 + 1) << 32) | u64::from(a.depth.to_bits()),
     }
 }
 
-fn of_word(w: u64) -> Option<LfoAssign> {
+pub(crate) fn of_word(w: u64) -> Option<LfoAssign> {
     let k = ((w >> 32) as usize).checked_sub(1)?;
     Some(LfoAssign {
         target: LfoModTarget::from_index(k)?,
@@ -1062,7 +1076,7 @@ fn of_word(w: u64) -> Option<LfoAssign> {
     })
 }
 
-fn depth_within(d: f32) -> f32 {
+pub(crate) fn depth_within(d: f32) -> f32 {
     if d.is_finite() {
         d.clamp(-1.0, 1.0)
     } else {
@@ -1070,7 +1084,7 @@ fn depth_within(d: f32) -> f32 {
     }
 }
 
-impl LfoPatch {
+impl<const N: usize> ModPatch<N> {
     pub fn new() -> Self {
         Self::default()
     }
@@ -1103,7 +1117,7 @@ impl LfoPatch {
     }
 
     /// Every LFO's depth on `target` (the knob's rings).
-    pub fn modulators_for_target(&self, target: LfoModTarget) -> [Option<f32>; LFOS] {
+    pub fn modulators_for_target(&self, target: LfoModTarget) -> [Option<f32>; N] {
         std::array::from_fn(|k| self.depth(k, target))
     }
 
@@ -1188,7 +1202,7 @@ impl LfoPatch {
     }
 
     pub fn clear_all(&self) {
-        for k in 0..LFOS {
+        for k in 0..N {
             for s in &self.slots[k] {
                 s.store(0, Ordering::Release);
             }
@@ -1198,7 +1212,7 @@ impl LfoPatch {
 
     /// Removes every LFO assignment pointing at an MS-20 patchbay input jack (keeps knob routes).
     pub fn clear_patch_jacks(&self) {
-        for k in 0..LFOS {
+        for k in 0..N {
             for a in self.assignments(k).into_iter().flatten() {
                 if a.target.is_patch_jack() {
                     self.remove(k, a.target);
@@ -1217,8 +1231,8 @@ impl LfoPatch {
     }
 
     /// Every assignment at once (audio thread, once per block).
-    pub fn routing(&self) -> LfoRouting {
-        LfoRouting {
+    pub fn routing(&self) -> ModRouting<N> {
+        ModRouting {
             to: std::array::from_fn(|k| self.assignments(k)),
         }
     }
@@ -1226,7 +1240,7 @@ impl LfoPatch {
     /// The serde form (presets, DAW sessions).
     pub fn saved(&self) -> SavedLfoPatch {
         SavedLfoPatch {
-            lfos: (0..LFOS)
+            lfos: (0..N)
                 .map(|k| {
                     self.assignments(k)
                         .into_iter()
@@ -1241,9 +1255,9 @@ impl LfoPatch {
         }
     }
 
-    /// Replaces every assignment with `saved`'s (unknown targets and LFOs past 4 skipped).
+    /// Replaces every assignment with `saved`'s (unknown targets and sources past `N` skipped).
     pub fn load(&self, saved: &SavedLfoPatch) {
-        for k in 0..LFOS {
+        for k in 0..N {
             let mut words = [0u64; MAX_ASSIGNS_PER_LFO];
             let mut n = 0;
             if let Some(list) = saved.lfos.get(k) {
@@ -1604,6 +1618,18 @@ impl LfoBank {
         out: &mut [f32; LfoModTarget::COUNT],
     ) {
         *out = [0.0; LfoModTarget::COUNT];
+        self.add_target_offsets(routing, settings, voice, out);
+    }
+
+    /// [`target_offsets`](Self::target_offsets) added to what `out` already holds (the macros'
+    /// offsets, which the LFOs move on top of). Allocates nothing.
+    pub fn add_target_offsets(
+        &self,
+        routing: &LfoRouting,
+        settings: &[LfoSettings; LFOS],
+        voice: Option<usize>,
+        out: &mut [f32; LfoModTarget::COUNT],
+    ) {
         for (k, slots) in routing.to.iter().enumerate() {
             for a in slots.iter().flatten() {
                 out[a.target.index()] += a.depth * self.value_for(settings, k, a.target, voice);
@@ -3093,6 +3119,39 @@ mod tests {
         assert!((out[LfoModTarget::LpCut.index()] - 0.5 * bank.voice_value(19, 0)).abs() < 1e-6);
         assert!((out[LfoModTarget::Volume.index()] - bank.shared_value(0)).abs() < 1e-6);
         assert_eq!(apply_offset(0.9, 0.5), 1.0);
+    }
+
+    #[test]
+    fn lfo_offsets_add_to_what_the_macros_put_there() {
+        let s = settings1(LfoSettings {
+            wave: LfoWave::Sawtooth,
+            rate_hz: 1.0,
+            ..LfoSettings::default()
+        });
+        let mut bank = LfoBank::new(SR);
+        bank.note_on(None, &s, true);
+        run(&mut bank, &s, LfoTransport::default(), 0.25, 48);
+        let lfo = bank.shared_value(0);
+        assert!(lfo.abs() > 0.1, "the LFO is moving: {lfo}");
+        let patch = LfoPatch::new();
+        patch.assign(0, LfoModTarget::Pw, 0.5).unwrap();
+        patch.assign(0, LfoModTarget::LpCut, 0.25).unwrap();
+        // The macros' offsets already there: one on the LFO's target, one elsewhere.
+        let mut out = [0.0; LfoModTarget::COUNT];
+        out[LfoModTarget::LpCut.index()] = -0.75;
+        out[LfoModTarget::HpCut.index()] = 0.4;
+        bank.add_target_offsets(&patch.routing(), &s, None, &mut out);
+        assert_eq!(
+            out[LfoModTarget::HpCut.index()],
+            0.4,
+            "an unrelated macro target kept"
+        );
+        assert!((out[LfoModTarget::LpCut.index()] - (-0.75 + 0.25 * lfo)).abs() < 1e-6);
+        assert!((out[LfoModTarget::Pw.index()] - 0.5 * lfo).abs() < 1e-6);
+        // `target_offsets` still starts from nothing.
+        bank.target_offsets(&patch.routing(), &s, None, &mut out);
+        assert_eq!(out[LfoModTarget::HpCut.index()], 0.0);
+        assert!((out[LfoModTarget::LpCut.index()] - 0.25 * lfo).abs() < 1e-6);
     }
 
     #[test]

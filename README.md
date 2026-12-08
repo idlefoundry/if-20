@@ -28,6 +28,7 @@ It is free software under the GNU General Public License, version 3 or later. Co
 - [Settings and skin packs](#settings-and-skin-packs)
 - [MIDI, MPE and MIDI Learn](#midi-mpe-and-midi-learn)
 - [Standalone application](#standalone-application)
+- [AI agents (MCP)](#ai-agents-mcp)
 - [Where your files are](#where-your-files-are)
 - [Building](#building)
 - [Testing](#testing)
@@ -115,10 +116,31 @@ The upper panel is the MS-20's, control for control:
 - **VOLUME**, the **TRIG** button, and the five lights.
 
 Every control is a host parameter, for automation and MIDI Learn. Double-click a dial to return
-it to its default; hold Shift while dragging to move it finely.
+it to its default; hold Shift while dragging to move it finely. **Ctrl-click** a dial
+(**Cmd-click** on macOS) to type its value as the panel shows it (`5.5`, `40 %`, `HI`): Enter
+sets it, held within the dial's range; Escape or a click elsewhere leaves it as it was, and text
+that is not a value is refused with the reason in the preset display.
 
 **QUALITY** in the rail chooses **LO** (the light voices: what a new instance starts with) or
-**HI** (the costlier circuit numerics, closer to the ngspice reference). Projects keep their own.
+**HI** (the costlier circuit numerics, closer to the ngspice reference); click **HI** again for
+**ULTRA**, which also holds the REV 1 filters at four times oversampling (the **Ultra**
+parameter). An offline render (a bounce or export) always plays ULTRA, whatever the switch says,
+and live playback goes back to the switch's choice afterwards; the change is the voices' own
+crossfade, never a click. Projects keep their own.
+
+**PITCH** and **MOD**, the two small wheels at the right end of the preset display, bend the
+pitch and move the modulation wheel with the mouse: the PITCH wheel springs back to its centre
+when you let go, the MOD wheel stays where you leave it. A MIDI bend or mod wheel after them
+takes over until you move them again.
+
+**MACROS**: six automatable **Macro** parameters (0 to 100 %), each moving the dials you assign
+to it by its own depth. Open SETTINGS > **MACROS**, click a macro to arm it, then click dials on
+the panel to assign them (click one again to remove it); with a macro armed, the scroll wheel
+over an assigned dial sets its depth (Shift for fine steps). Right-click a macro to clear it.
+Macros are kept with the project and with presets, and can be MIDI-learned like any dial.
+
+**Bypass**: the host's bypass switch fades the IF-20 out and back in over ten milliseconds,
+without a click. The IF-20 reports no latency.
 
 ## The patchbay
 
@@ -169,8 +191,8 @@ Strings, Pad, Keys, Pluck, Drums, Arp, FX and Modular. Each is tagged (for examp
 - **Init Poly REV1** (the first preset) is the starting point: no cables, no LFO routes, the
   arpeggiator off.
 
-A preset holds every dial, switch, cable, LFO and arpeggiator setting, and the OUTPUT drawer's
-settings. A factory preset never changes QUALITY; a user preset restores the QUALITY it was
+A preset holds every dial, switch, cable, LFO and arpeggiator setting, the macros (their values
+and assignments, in a `[macros]` table) and the OUTPUT drawer's settings. A factory preset never changes QUALITY; a user preset restores the QUALITY it was
 saved with. A `*` after the name means you have changed the
 sound since loading it. Loading a preset is safe while playing: the change reaches the audio
 thread without allocating memory.
@@ -181,6 +203,12 @@ whose header documents it. You can copy them between computers, or write your ow
 editor; a file that does not parse is skipped. Presets saved by 0.1.0 as JSON still load, and
 saving one again writes its TOML file in its place. Projects saved with 0.1.0 open with the same
 factory preset.
+
+**COPY SOUND** and **PASTE SOUND** (in SETTINGS) put the sound on the clipboard as text, in the
+user preset format with an `if20_sound = 1` line, and read one back: paste it into a message or
+a forum post, and paste one from there into any IF-20. A paste is checked whole before anything
+changes (every value in range, every name known); anything else on the clipboard is refused
+with the reason in the preset display.
 
 ## Settings and skin packs
 
@@ -217,7 +245,16 @@ presets.
   and the standalone application) uses it. If the chosen pack is removed or no longer passes its
   checks, the IF-20 draws the built-in panel and says **SKIN UNAVAILABLE: USING DEFAULT** in the
   preset display.
-- In the standalone application, the card also has the audio and MIDI devices (below).
+- **SCROLL**: **STANDARD** or **REVERSED (NATURAL)**, the direction the scroll wheel turns
+  dials and depths, kept in `settings.toml` (`[input] reverse_scroll`).
+- **COPY SOUND**, **PASTE SOUND** (above) and **MACROS** (see The instrument).
+- **WHAT'S NEW**: this release's highlights. They also open by themselves the first time the
+  editor opens after an update (once per new version, kept in `settings.toml` as
+  `last_version_shown`); nothing is fetched for them.
+- **UPDATES**: checks GitHub for a newer release when you click it (never by itself, never
+  from the audio thread, giving up after twenty seconds), then offers its download.
+- In the standalone application, **AGENTS** (below) and **AUDIO & MIDI**, the audio and MIDI
+  devices.
 
 ## MIDI, MPE and MIDI Learn
 
@@ -241,7 +278,7 @@ The installers include the IF-20 as a desktop application (`IF-20.app` on macOS,
 the Start menu on Windows, `if20-standalone` or its menu entry on Linux). It is the same
 instrument and editor, with its own audio and MIDI:
 
-- Open the settings card (**SETTINGS** in the preset menu) to choose the **output device** and
+- Open the settings card (**SETTINGS** in the preset menu, then **AUDIO & MIDI**) to choose the **output device** and
   its channels, the **audio input** (for the ESP; disabled by default) and its channels, the
   **sample rate**, the **buffer size** and the **MIDI channel**. A change is checked against the
   devices before it is used; the card's last line shows what is running.
@@ -253,6 +290,24 @@ instrument and editor, with its own audio and MIDI:
 On macOS the application asks for the microphone when you choose an audio input, since the
 ESP processes it.
 
+## AI agents (MCP)
+
+The standalone application can be operated by an AI agent (Claude Code, Claude Desktop or any
+MCP client), through plugin-kit's agent transport, as the CA-72 can. It is off until you allow
+it: SETTINGS > **AGENTS: ALLOWED** (kept in `settings.toml`, `[agents] allow = true`). A plug-in
+in a host never listens.
+
+- There is no network listener: the application listens on a private local socket (only your
+  user can open it) in a folder of the temporary directory (`IF20_AGENT_DIR` names another).
+- The agent's client starts **`if20-mcp`**, installed beside the application
+  (`IF-20.app/Contents/MacOS/if20-mcp`, `if20-mcp.exe` beside `IF-20.exe`, `if20-mcp` beside
+  `if20-standalone`), which speaks MCP on its standard input and output. For Claude Code:
+  `claude mcp add if-20 -- /path/to/if20-mcp`.
+- Its tools read and set every parameter by id (by value or by the text the panel shows), list
+  and load presets, and read the macros. The editor answers a few requests a frame, as the mouse
+  would; the audio thread sees only parameters move, and nothing runs when no agent is
+  connected.
+
 ## Where your files are
 
 | | macOS | Windows | Linux |
@@ -263,8 +318,8 @@ ESP processes it.
 | Standalone session | `.../IF-20/Standalone` | `...\IF-20\Standalone` | `.../if-20/standalone` |
 
 On Linux `$XDG_DATA_HOME` replaces `~/.local/share` when it is set. The environment variables
-`IF20_USER_PRESETS_DIR`, `IF20_SKINS_DIR`, `IF20_SETTINGS_FILE` and `IF20_STANDALONE_STATE_DIR`
-name other places.
+`IF20_USER_PRESETS_DIR`, `IF20_SKINS_DIR`, `IF20_SETTINGS_FILE`, `IF20_STANDALONE_STATE_DIR`
+and `IF20_AGENT_DIR` name other places.
 
 ## Building
 

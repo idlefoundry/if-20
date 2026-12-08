@@ -334,6 +334,124 @@ pub fn eval_output_readouts(
         .collect()
 }
 
+/// The PITCH and MOD wheels' slots (face space): two slim vertical slots inside the preset
+/// display's glass, at its right end, left of the menu's caret (nothing of the bar's artwork
+/// moves).
+pub fn wheel_rects(bar: &BarRects) -> [[f32; 4]; 2] {
+    let pb = bar.preset_box;
+    let (y0, y1) = (pb[1] + 10.0, pb[3] - 10.0);
+    let w = 26.0;
+    let x1 = pb[2] - 60.0;
+    [
+        [x1 - 2.0 * w - 22.0, y0, x1 - w - 22.0, y1],
+        [x1 - w, y0, x1, y1],
+    ]
+}
+
+/// The wheel at `(fx, fy)`, if any (0: PITCH, 1: MOD).
+pub fn wheel_hit(bar: &BarRects, fx: f32, fy: f32) -> Option<usize> {
+    wheel_rects(bar)
+        .iter()
+        .position(|r| fx >= r[0] - 6.0 && fx <= r[2] + 6.0 && fy >= r[1] && fy <= r[3])
+}
+
+/// A wheel's value for a pointer at `fy` in its slot `rect`: PITCH -1 (bottom) .. 1 (top),
+/// MOD 0 (bottom) .. 1 (top).
+pub fn wheel_value(which: usize, rect: [f32; 4], fy: f32) -> f32 {
+    let t = ((rect[3] - fy) / (rect[3] - rect[1]).max(1.0)).clamp(0.0, 1.0);
+    if which == 0 {
+        t * 2.0 - 1.0
+    } else {
+        t
+    }
+}
+
+/// Draws the two wheels as VFD slots with a lit thumb (PITCH from its centre, MOD from the
+/// bottom), and their letters.
+fn draw_wheels(
+    pixmap: &mut Pixmap,
+    bar: &BarRects,
+    wheels: [f32; 2],
+    hover: Option<HitTarget>,
+    accent: Option<[u8; 3]>,
+    sk: f32,
+) {
+    let ink = accent.map_or([255, 186, 82], |c| c);
+    for (i, r) in wheel_rects(bar).into_iter().enumerate() {
+        let hovered = hover == Some(HitTarget::Wheel(i));
+        let (x, y, w, h) = (r[0], r[1], r[2] - r[0], r[3] - r[1]);
+        fill_rrect(
+            pixmap,
+            x,
+            y,
+            w,
+            h,
+            4.0 * sk,
+            Color::from_rgba8(6, 6, 8, 235),
+        );
+        stroke_rrect(
+            pixmap,
+            x,
+            y,
+            w,
+            h,
+            4.0 * sk,
+            1.2 * sk,
+            if hovered {
+                Color::from_rgba8(ink[0], ink[1], ink[2], 230)
+            } else {
+                Color::from_rgba8(90, 80, 66, 200)
+            },
+        );
+        let v = if wheels[i].is_finite() {
+            wheels[i]
+        } else {
+            0.0
+        };
+        let (lo, hi) = if i == 0 {
+            let c = y + h * 0.5;
+            let t = c - v.clamp(-1.0, 1.0) * (h * 0.5 - 4.0);
+            (c.min(t), c.max(t))
+        } else {
+            (y + h - 3.0 - v.clamp(0.0, 1.0) * (h - 6.0), y + h - 3.0)
+        };
+        if hi - lo > 0.5 {
+            fill_rrect(
+                pixmap,
+                x + 5.0,
+                lo,
+                w - 10.0,
+                hi - lo,
+                2.0 * sk,
+                Color::from_rgba8(ink[0], ink[1], ink[2], 120),
+            );
+        }
+        // The thumb.
+        let ty = if i == 0 {
+            y + h * 0.5 - v.clamp(-1.0, 1.0) * (h * 0.5 - 4.0)
+        } else {
+            y + h - 3.0 - v.clamp(0.0, 1.0) * (h - 6.0)
+        };
+        fill_rrect(
+            pixmap,
+            x + 3.0,
+            ty - 3.0,
+            w - 6.0,
+            6.0,
+            2.0 * sk,
+            Color::from_rgba8(ink[0], ink[1], ink[2], 250),
+        );
+        draw_text_5x7_centered(
+            pixmap,
+            if i == 0 { "P" } else { "M" },
+            x - 11.0,
+            y + h * 0.5,
+            1.5 * sk,
+            Color::from_rgba8(150, 130, 100, 210),
+        );
+    }
+}
+
 /// Steel-rail `LO | HI` quality toggle and `SAVE` button rects (face space), placed in the open
 /// gap between `CLEAR CABLES` and the `PANEL` tab, on the same vertical band as `clear_btn`.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -391,6 +509,10 @@ pub struct BarView<'a> {
     pub drawer: ActiveDrawer,
     pub rev2_active: bool,
     pub quality_hi: bool,
+    /// QUALITY: ULTRA (the HI half reads ULTRA, lit hotter).
+    pub ultra: bool,
+    /// The PITCH (-1..1) and MOD (0..1) wheels drawn at the display's right end.
+    pub wheels: [f32; 2],
     /// Inline Save-As name being typed (VFD glows amber).
     pub save_prompt: Option<&'a str>,
     /// MIDI Learn armed: `(control label, its current CC if bound)` (VFD glows cyan).
@@ -413,6 +535,8 @@ impl Default for BarView<'_> {
             drawer: ActiveDrawer::Output,
             rev2_active: false,
             quality_hi: false,
+            ultra: false,
+            wheels: [0.0; 2],
             save_prompt: None,
             midi_learn: None,
             message: None,
@@ -678,6 +802,7 @@ pub fn draw_bottom_bar(pixmap: &mut Pixmap, bar: &BarRects, v: &BarView<'_>, sk:
             },
             2.0 * sk,
         );
+        draw_wheels(pixmap, bar, v.wheels, hover, v.accent, sk);
     }
 
     // CLEAR CABLES button
@@ -706,6 +831,7 @@ pub fn draw_bottom_bar(pixmap: &mut Pixmap, bar: &BarRects, v: &BarView<'_>, sk:
         pixmap,
         &RailRects::new(bar),
         v.quality_hi,
+        v.ultra,
         v.save_prompt.is_some(),
         hover,
         sk,
@@ -757,6 +883,7 @@ pub fn draw_rail_controls(
     pixmap: &mut Pixmap,
     rail: &RailRects,
     quality_hi: bool,
+    ultra: bool,
     save_active: bool,
     hover: Option<HitTarget>,
     sk: f32,
@@ -781,7 +908,12 @@ pub fn draw_rail_controls(
     );
     for (rect, active, target, label) in [
         (rail.quality_lo, !quality_hi, HitTarget::QualityLo, "LO"),
-        (rail.quality_hi, quality_hi, HitTarget::QualityHi, "HI"),
+        (
+            rail.quality_hi,
+            quality_hi,
+            HitTarget::QualityHi,
+            if ultra { "ULTRA" } else { "HI" },
+        ),
     ] {
         let (x, y) = (rect[0] + inset, rect[1] + inset);
         let (w, h) = (
@@ -850,7 +982,7 @@ pub fn draw_rail_controls(
             label,
             (rect[0] + rect[2]) * 0.5,
             (rect[1] + rect[3]) * 0.5,
-            2.2 * sk,
+            if label.len() > 2 { 1.35 * sk } else { 2.2 * sk },
             if active {
                 Color::from_rgba8(30, 14, 4, 250)
             } else if hovered {
@@ -1595,11 +1727,12 @@ pub fn settings_hit(
     Some(HitTarget::SettingsCard)
 }
 
-/// Draws the settings card (THEME, and the desktop application's audio and MIDI devices) in the
-/// preset menu's footprint and style.
+/// Draws the settings card's page (`title` its heading) in the preset menu's footprint and
+/// style.
 pub fn draw_settings_card(
     pixmap: &mut Pixmap,
     lay: &PresetMenuLayout,
+    title: &str,
     rows: &[SettingsRow],
     hover: Option<HitTarget>,
     accent: Option<[u8; 3]>,
@@ -1635,7 +1768,7 @@ pub fn draw_settings_card(
     let head_cy = y + lay.pad + lay.header_h * 0.5;
     crate::panel::draw_text_5x7(
         pixmap,
-        "SETTINGS   CLICK: NEXT   RIGHT CLICK: PREVIOUS   ESC: CLOSE",
+        title,
         lay.cols[0][0] + 12.0 * sk,
         head_cy - 3.5 * head_cell,
         head_cell,
