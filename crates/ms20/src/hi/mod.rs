@@ -18,6 +18,8 @@ pub mod lin;
 pub mod mg;
 pub mod mg_prep;
 pub mod mixer;
+pub mod neural;
+pub mod neural_weights;
 pub mod noise;
 pub mod patchbay;
 pub mod pitch;
