@@ -132,24 +132,24 @@ impl Corrector {
         let mut h1 = [0.0; HYP_H];
         for (i, h) in h1.iter_mut().enumerate() {
             let mut acc = w.b1[i];
-            for j in 0..KNOBS {
-                acc += w.w1[i][j] * k[j];
+            for (wij, xj) in w.w1[i].iter().zip(k.iter()) {
+                acc += wij * xj;
             }
             *h = acc.tanh();
         }
         let mut h2 = [0.0; HYP_H];
         for (i, h) in h2.iter_mut().enumerate() {
             let mut acc = w.b2[i];
-            for j in 0..HYP_H {
-                acc += w.w2[i][j] * h1[j];
+            for (wij, xj) in w.w2[i].iter().zip(h1.iter()) {
+                acc += wij * xj;
             }
             *h = acc.tanh();
         }
         let mut raw = [0.0; P_OUT];
         for (i, r) in raw.iter_mut().enumerate() {
             let mut acc = w.b3[i];
-            for j in 0..HYP_H {
-                acc += w.w3[i][j] * h2[j];
+            for (wij, xj) in w.w3[i].iter().zip(h2.iter()) {
+                acc += wij * xj;
             }
             *r = 0.1 * acc;
         }
@@ -217,7 +217,12 @@ pub enum NeuralPath {
 impl NeuralPath {
     /// The path for `cal`'s filter type with its corrector when the host is 48 kHz and the HI
     /// rate's latency is the corrector's; the path alone otherwise.
-    pub fn on(cal: Calibration, host: f64, panel: &Panel, controls: Controls) -> Result<NeuralPath, String> {
+    pub fn on(
+        cal: Calibration,
+        host: f64,
+        panel: &Panel,
+        controls: Controls,
+    ) -> Result<NeuralPath, String> {
         let knobs = [
             panel.high_pass.cutoff,
             panel.high_pass.peak,
@@ -229,11 +234,27 @@ impl NeuralPath {
             (host == 48_000.0 && latency == c.latency() as f64).then_some(c)
         };
         Ok(if cal.build.filters == Filters::Klm307 {
-            let p = super::rev2::Path::on(cal, Read::SignalOut, host, Rate::Hi, panel, controls, Options::DEFAULT)?;
+            let p = super::rev2::Path::on(
+                cal,
+                Read::SignalOut,
+                host,
+                Rate::Hi,
+                panel,
+                controls,
+                Options::DEFAULT,
+            )?;
             let c = make(Block::Rev2, p.latency());
             NeuralPath::Rev2(Box::new(p), c)
         } else {
-            let p = super::rev1::Path::on(cal, Read::SignalOut, host, Rate::Hi, panel, controls, Options::DEFAULT)?;
+            let p = super::rev1::Path::on(
+                cal,
+                Read::SignalOut,
+                host,
+                Rate::Hi,
+                panel,
+                controls,
+                Options::DEFAULT,
+            )?;
             let c = make(Block::Rev1, p.latency());
             NeuralPath::Rev1(Box::new(p), c)
         })

@@ -74,7 +74,16 @@ fn correctors_allocate_nothing_and_are_silent_at_rest() {
 
 #[test]
 fn correctors_are_bounded_under_abuse() {
-    let bad = [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, 1e12, -1e12, 30.0, -30.0, 0.0];
+    let bad = [
+        f64::NAN,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        1e12,
+        -1e12,
+        30.0,
+        -30.0,
+        0.0,
+    ];
     for b in BLOCKS {
         let bound = b.weights().bound;
         let mut c = Corrector::new(b, [f64::NAN, -5.0, 5.0, f64::INFINITY]);
@@ -82,9 +91,16 @@ fn correctors_are_bounded_under_abuse() {
             for &rt in &bad {
                 for _ in 0..100 {
                     let y = c.process(x, rt);
-                    let lim = if rt.is_nan() { 0.0 } else { rt.clamp(-1e3, 1e3) };
+                    let lim = if rt.is_nan() {
+                        0.0
+                    } else {
+                        rt.clamp(-1e3, 1e3)
+                    };
                     assert!(y.is_finite(), "{b:?}: {x} {rt} -> {y}");
-                    assert!((y - lim).abs() <= bound * (1.0 + 1e-12), "{b:?}: {x} {rt} -> {y}");
+                    assert!(
+                        (y - lim).abs() <= bound * (1.0 + 1e-12),
+                        "{b:?}: {x} {rt} -> {y}"
+                    );
                 }
             }
         }
@@ -112,6 +128,9 @@ fn corrected_paths_allocate_nothing_and_only_at_48_khz() {
         assert_eq!(audit::count(), before, "the corrected path allocated");
         assert!(peak > 0.01 && peak < 20.0, "{peak}");
         let other = NeuralPath::on(cal, 44_100.0, &p, Controls::default()).expect("path");
-        assert!(!other.corrected(), "a corrector trained at 48 kHz ran at 44.1 kHz");
+        assert!(
+            !other.corrected(),
+            "a corrector trained at 48 kHz ran at 44.1 kHz"
+        );
     }
 }

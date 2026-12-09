@@ -34,7 +34,10 @@ fn write_f64(p: &Path, v: &[f64]) {
 
 fn field<'a>(line: &'a str, key: &str) -> &'a str {
     let k = format!("\"{key}\":");
-    let i = line.find(&k).unwrap_or_else(|| panic!("no {key} in {line}")) + k.len();
+    let i = line
+        .find(&k)
+        .unwrap_or_else(|| panic!("no {key} in {line}"))
+        + k.len();
     let rest = &line[i..];
     let rest = rest.trim_start_matches('"');
     let end = rest.find(['"', ',', '}']).expect("end");
@@ -93,7 +96,8 @@ fn main() -> Result<(), String> {
             let out = PathBuf::from(&args[2]);
             std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
             let split = opt("--split").unwrap_or_else(|| "all".into());
-            let man = std::fs::read_to_string(ds.join("manifest.json")).map_err(|e| e.to_string())?;
+            let man =
+                std::fs::read_to_string(ds.join("manifest.json")).map_err(|e| e.to_string())?;
             for line in man.lines().filter(|l| l.starts_with("{\"name\"")) {
                 let sp = field(line, "split");
                 if split != "all" && sp != split {
@@ -107,12 +111,19 @@ fn main() -> Result<(), String> {
                 let jobs: Vec<(Block, &str, &str)> = match block {
                     "rev1" => vec![(Block::Rev1, "rt", "rev1")],
                     "rev2" => vec![(Block::Rev2, "rt", "rev2")],
-                    _ => vec![(Block::EspAmp, "rt", "esp_amp"), (Block::EspBpf, "rt2", "esp_bpf")],
+                    _ => vec![
+                        (Block::EspAmp, "rt", "esp_amp"),
+                        (Block::EspBpf, "rt2", "esp_bpf"),
+                    ],
                 };
                 for (b, ext, tag) in jobs {
                     let rt = read_f64(&base.with_extension(ext));
                     let mut c = Corrector::new(b, kn);
-                    let y: Vec<f64> = x.iter().zip(&rt).map(|(&xi, &ri)| c.process(xi, ri)).collect();
+                    let y: Vec<f64> = x
+                        .iter()
+                        .zip(&rt)
+                        .map(|(&xi, &ri)| c.process(xi, ri))
+                        .collect();
                     if y.iter().any(|v| !v.is_finite()) {
                         return Err(format!("{name}: non-finite"));
                     }
@@ -125,7 +136,9 @@ fn main() -> Result<(), String> {
             let mut rows = Vec::new();
             for b in [Block::Rev1, Block::Rev2, Block::EspAmp, Block::EspBpf] {
                 let mut c = Corrector::new(b, [0.3, 0.6, 0.7, 0.7]);
-                rows.push(bench_one(&format!("{b:?} corrector alone"), |x| c.process(x, 0.9 * x)));
+                rows.push(bench_one(&format!("{b:?} corrector alone"), |x| {
+                    c.process(x, 0.9 * x)
+                }));
             }
             let mut p = Panel::default();
             (p.high_pass.cutoff, p.high_pass.peak) = (0.0, 0.0);
@@ -133,28 +146,60 @@ fn main() -> Result<(), String> {
             p.volume = 1.0;
             for (label, cal) in [
                 ("REV 1", Calibration::REFERENCE_2026_11_23),
-                ("REV 2", Calibration::REFERENCE_2026_11_23.with_filters(Filters::Klm307)),
+                (
+                    "REV 2",
+                    Calibration::REFERENCE_2026_11_23.with_filters(Filters::Klm307),
+                ),
             ] {
                 if cal.build.filters == Filters::Klm307 {
-                    let mut m = rev2::Path::on(cal, Read::SignalOut, 48_000.0, Rate::Hi, &p, Controls::default(), Options::DEFAULT)?;
+                    let mut m = rev2::Path::on(
+                        cal,
+                        Read::SignalOut,
+                        48_000.0,
+                        Rate::Hi,
+                        &p,
+                        Controls::default(),
+                        Options::DEFAULT,
+                    )?;
                     rows.push(bench_one(&format!("{label} HI path"), |x| m.process(x)));
                 } else {
-                    let mut m = rev1::Path::on(cal, Read::SignalOut, 48_000.0, Rate::Hi, &p, Controls::default(), Options::DEFAULT)?;
+                    let mut m = rev1::Path::on(
+                        cal,
+                        Read::SignalOut,
+                        48_000.0,
+                        Rate::Hi,
+                        &p,
+                        Controls::default(),
+                        Options::DEFAULT,
+                    )?;
                     rows.push(bench_one(&format!("{label} HI path"), |x| m.process(x)));
                 }
                 let mut np = NeuralPath::on(cal, 48_000.0, &p, Controls::default())?;
-                assert!(np.corrected(), "{label}: the corrector is not active at 48 kHz");
-                rows.push(bench_one(&format!("{label} HI path + corrector"), |x| np.process(x)));
+                assert!(
+                    np.corrected(),
+                    "{label}: the corrector is not active at 48 kHz"
+                );
+                rows.push(bench_one(&format!("{label} HI path + corrector"), |x| {
+                    np.process(x)
+                }));
             }
             if let Some(path) = opt("--out-json") {
                 let body: Vec<String> = rows
                     .iter()
-                    .map(|(n, p, w)| format!("{{\"name\":\"{n}\",\"cpu_pct\":{p},\"worst_block_us\":{w}}}"))
+                    .map(|(n, p, w)| {
+                        format!("{{\"name\":\"{n}\",\"cpu_pct\":{p},\"worst_block_us\":{w}}}")
+                    })
                     .collect();
-                std::fs::write(path, format!("[{}]\n", body.join(",\n"))).map_err(|e| e.to_string())?;
+                std::fs::write(path, format!("[{}]\n", body.join(",\n")))
+                    .map_err(|e| e.to_string())?;
             }
         }
-        _ => return Err("usage: spice_neural_verify render DATASET OUT [--split S] | bench [--out-json P]".into()),
+        _ => {
+            return Err(
+                "usage: spice_neural_verify render DATASET OUT [--split S] | bench [--out-json P]"
+                    .into(),
+            );
+        }
     }
     Ok(())
 }

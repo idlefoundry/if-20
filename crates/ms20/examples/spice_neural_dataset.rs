@@ -264,24 +264,47 @@ fn corners() -> Vec<Corner> {
             ([0.4, 0.8, 0.8, 0.6], Stim::Noise(s_b), 1.0),
             ([0.0, 0.0, 0.7, 0.9], Stim::Chord(146.8), 2.0),
         ] {
-            push(
-                "train",
-                format!("tr_mix{:02}", i + 1),
-                k,
-                stim.clone(),
-                amp,
-            );
+            push("train", format!("tr_mix{:02}", i + 1), k, stim.clone(), amp);
             i += 1;
         }
         // The frozen holdout: unseen knob settings, frequencies, levels and a noise seed.
         for &(name, k, ref stim, amp) in &[
-            ("hold_lp_mid_res", [0.0, 0.0, 0.58, 0.62], Stim::Saw(98.0), 0.7),
-            ("hold_lp_scream", [0.0, 0.0, 0.66, 0.93], Stim::Saw(73.4), 1.6),
-            ("hold_lp_selfosc_click", [0.0, 0.0, 0.40, 1.0], Stim::Kick, 0.8),
-            ("hold_lp_dark_hot", [0.0, 0.0, 0.33, 0.35], Stim::Chord(130.8), 1.8),
-            ("hold_hp_peak", [0.62, 0.85, 1.0, 0.0], Stim::Saw(164.8), 0.6),
-            ("hold_dual_res_noise", [0.35, 0.75, 0.72, 0.75], Stim::Noise(s_hold), 0.9),
-
+            (
+                "hold_lp_mid_res",
+                [0.0, 0.0, 0.58, 0.62],
+                Stim::Saw(98.0),
+                0.7,
+            ),
+            (
+                "hold_lp_scream",
+                [0.0, 0.0, 0.66, 0.93],
+                Stim::Saw(73.4),
+                1.6,
+            ),
+            (
+                "hold_lp_selfosc_click",
+                [0.0, 0.0, 0.40, 1.0],
+                Stim::Kick,
+                0.8,
+            ),
+            (
+                "hold_lp_dark_hot",
+                [0.0, 0.0, 0.33, 0.35],
+                Stim::Chord(130.8),
+                1.8,
+            ),
+            (
+                "hold_hp_peak",
+                [0.62, 0.85, 1.0, 0.0],
+                Stim::Saw(164.8),
+                0.6,
+            ),
+            (
+                "hold_dual_res_noise",
+                [0.35, 0.75, 0.72, 0.75],
+                Stim::Noise(s_hold),
+                0.9,
+            ),
         ] {
             push("holdout", name.into(), k, stim.clone(), amp);
         }
@@ -299,7 +322,13 @@ fn corners() -> Vec<Corner> {
             seconds: 0.20,
         });
     };
-    push("smoke", "smoke".into(), [0.5, 0.5, 0.5, 0.0], Stim::Saw(110.0), 0.2);
+    push(
+        "smoke",
+        "smoke".into(),
+        [0.5, 0.5, 0.5, 0.0],
+        Stim::Saw(110.0),
+        0.2,
+    );
     let stims = [
         Stim::Saw(110.0),
         Stim::Chord(196.0),
@@ -332,11 +361,25 @@ fn corners() -> Vec<Corner> {
     }
     for &(name, k, ref stim, amp) in &[
         ("hold_default", [0.5, 0.5, 0.5, 0.0], Stim::Saw(146.8), 0.15),
-        ("hold_clip_hot", [0.88, 0.15, 0.85, 0.0], Stim::Saw(73.4), 0.7),
-        ("hold_clip_noise", [0.95, 0.4, 0.7, 0.0], Stim::Noise(s_hold), 0.5),
-
+        (
+            "hold_clip_hot",
+            [0.88, 0.15, 0.85, 0.0],
+            Stim::Saw(73.4),
+            0.7,
+        ),
+        (
+            "hold_clip_noise",
+            [0.95, 0.4, 0.7, 0.0],
+            Stim::Noise(s_hold),
+            0.5,
+        ),
         ("hold_mid_sweep", [0.62, 0.35, 0.55, 0.0], Stim::Sweep, 0.3),
-        ("hold_dark_square", [0.7, 0.05, 0.3, 0.0], Stim::Square(110.0), 0.25),
+        (
+            "hold_dark_square",
+            [0.7, 0.05, 0.3, 0.0],
+            Stim::Square(110.0),
+            0.25,
+        ),
     ] {
         push("holdout", name.into(), k, stim.clone(), amp);
     }
@@ -353,13 +396,19 @@ fn write_f64(path: &Path, v: &[f64]) -> Result<(), String> {
 
 fn sha256_hex(b: &[u8]) -> String {
     use sha2::{Digest, Sha256};
-    Sha256::digest(b).iter().map(|x| format!("{x:02x}")).collect()
+    Sha256::digest(b)
+        .iter()
+        .map(|x| format!("{x:02x}"))
+        .collect()
 }
 
 struct Done {
     json: String,
     holdout_line: Option<String>,
 }
+
+/// RT output, second RT output, latency, ngspice time, output, second output.
+type Traces = (Vec<f64>, Vec<f64>, f64, Vec<f64>, Vec<f64>, Vec<f64>);
 
 fn run_one(ng: &Ngspice, c: &Corner, out: &Path, cache: &Path) -> Result<Done, String> {
     let x = stimulus(c);
@@ -368,104 +417,101 @@ fn run_one(ng: &Ngspice, c: &Corner, out: &Path, cache: &Path) -> Result<Done, S
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let base = dir.join(&c.name);
     let t_stop = n as f64 / RATE - 1.0 / RATE;
-    let (rt, rt2, latency, st, sy, sy2): (Vec<f64>, Vec<f64>, f64, Vec<f64>, Vec<f64>, Vec<f64>) =
-        if c.block == "esp" {
-            let panel = esp_panel(c.knobs);
-            let cal = Calibration::REFERENCE_2026_11_23;
-            let mut esp = Esp::with_c5(&panel, &cal, RATE, C5::Drawing)?;
-            let (mut a, mut b) = (Vec::with_capacity(n), Vec::with_capacity(n));
-            for &v in &x {
-                let o = esp.step(v);
-                a.push(o.amp_out);
-                b.push(o.bpf_out);
-            }
-            let src = format!("v_fixture_signal esp_input 0 {}", pwl(&x));
-            let deck = ms20_lab::esp::transient_deck(&panel, C5::Drawing, &src)?;
-            let tran = format!("tran 2u {t_stop:.9} 0 2u");
-            let mut plots = ms20_lab::aux::run_esp_cached(ng, &deck, &[tran.as_str()], cache)?;
-            let p = plots.remove(0);
-            let get = |k: &str| -> Result<Vec<f64>, String> {
-                p.get(k)
-                    .or_else(|| p.get(&format!("v({k})")))
-                    .map(<[f64]>::to_vec)
-                    .ok_or_else(|| format!("missing {k}: {:?}", p.names))
-            };
-            (
-                a,
-                b,
-                0.0,
-                get("time")?,
-                get("esp_amplifier_out")?,
-                get("esp_filter_out")?,
-            )
-        } else {
-            let cal = cal_for(c.block);
-            let panel = filter_panel(c.knobs);
-            let ctl = Controls::default();
-            let mut ys = Vec::with_capacity(n);
-            let latency = if c.block == "rev2" {
-                let mut p = rev2::Path::on(
-                    cal,
-                    Read::SignalOut,
-                    RATE,
-                    Rate::Hi,
-                    &panel,
-                    ctl,
-                    Options::DEFAULT,
-                )?;
-                for &v in &x {
-                    ys.push(p.process(v));
-                }
-                p.latency()
-            } else {
-                let mut p = rev1::Path::on(
-                    cal,
-                    Read::SignalOut,
-                    RATE,
-                    Rate::Hi,
-                    &panel,
-                    ctl,
-                    Options::DEFAULT,
-                )?;
-                for &v in &x {
-                    ys.push(p.process(v));
-                }
-                p.latency()
-            };
-            let base_deck = ms20_lab::filters::deck_with(
-                &[Section::HighPass, Section::LowPass, Section::VcaOutput],
-                false,
-                &panel,
-                &cal.trims,
-                cal.build,
-            )?;
-            let bench = "v_fixture_high_pass mixed 0 SIN(0 .001 500)";
-            if base_deck.matches(bench).count() != 1 {
-                return Err("the bench's source has changed".into());
-            }
-            let mut deck = base_deck.replace(
-                bench,
-                &format!("v_fixture_high_pass mixed 0 {}", pwl(&x)),
-            );
-            deck.push_str(".save v(mixed) v(lp_out) v(signal_output)\n");
-            let tran = format!("tran 1u {t_stop:.9} 0 1u");
-            let mut plots = ms20_lab::power::run_cached(ng, &deck, &[tran.as_str()], cache)?;
-            let p = plots.remove(0);
-            let get = |k: &str| -> Result<Vec<f64>, String> {
-                p.get(k)
-                    .or_else(|| p.get(&format!("v({k})")))
-                    .map(<[f64]>::to_vec)
-                    .ok_or_else(|| format!("missing {k}: {:?}", p.names))
-            };
-            (
-                ys,
-                Vec::new(),
-                latency,
-                get("time")?,
-                get("signal_output")?,
-                get("lp_out")?,
-            )
+    let (rt, rt2, latency, st, sy, sy2): Traces = if c.block == "esp" {
+        let panel = esp_panel(c.knobs);
+        let cal = Calibration::REFERENCE_2026_11_23;
+        let mut esp = Esp::with_c5(&panel, &cal, RATE, C5::Drawing)?;
+        let (mut a, mut b) = (Vec::with_capacity(n), Vec::with_capacity(n));
+        for &v in &x {
+            let o = esp.step(v);
+            a.push(o.amp_out);
+            b.push(o.bpf_out);
+        }
+        let src = format!("v_fixture_signal esp_input 0 {}", pwl(&x));
+        let deck = ms20_lab::esp::transient_deck(&panel, C5::Drawing, &src)?;
+        let tran = format!("tran 2u {t_stop:.9} 0 2u");
+        let mut plots = ms20_lab::aux::run_esp_cached(ng, &deck, &[tran.as_str()], cache)?;
+        let p = plots.remove(0);
+        let get = |k: &str| -> Result<Vec<f64>, String> {
+            p.get(k)
+                .or_else(|| p.get(&format!("v({k})")))
+                .map(<[f64]>::to_vec)
+                .ok_or_else(|| format!("missing {k}: {:?}", p.names))
         };
+        (
+            a,
+            b,
+            0.0,
+            get("time")?,
+            get("esp_amplifier_out")?,
+            get("esp_filter_out")?,
+        )
+    } else {
+        let cal = cal_for(c.block);
+        let panel = filter_panel(c.knobs);
+        let ctl = Controls::default();
+        let mut ys = Vec::with_capacity(n);
+        let latency = if c.block == "rev2" {
+            let mut p = rev2::Path::on(
+                cal,
+                Read::SignalOut,
+                RATE,
+                Rate::Hi,
+                &panel,
+                ctl,
+                Options::DEFAULT,
+            )?;
+            for &v in &x {
+                ys.push(p.process(v));
+            }
+            p.latency()
+        } else {
+            let mut p = rev1::Path::on(
+                cal,
+                Read::SignalOut,
+                RATE,
+                Rate::Hi,
+                &panel,
+                ctl,
+                Options::DEFAULT,
+            )?;
+            for &v in &x {
+                ys.push(p.process(v));
+            }
+            p.latency()
+        };
+        let base_deck = ms20_lab::filters::deck_with(
+            &[Section::HighPass, Section::LowPass, Section::VcaOutput],
+            false,
+            &panel,
+            &cal.trims,
+            cal.build,
+        )?;
+        let bench = "v_fixture_high_pass mixed 0 SIN(0 .001 500)";
+        if base_deck.matches(bench).count() != 1 {
+            return Err("the bench's source has changed".into());
+        }
+        let mut deck =
+            base_deck.replace(bench, &format!("v_fixture_high_pass mixed 0 {}", pwl(&x)));
+        deck.push_str(".save v(mixed) v(lp_out) v(signal_output)\n");
+        let tran = format!("tran 1u {t_stop:.9} 0 1u");
+        let mut plots = ms20_lab::power::run_cached(ng, &deck, &[tran.as_str()], cache)?;
+        let p = plots.remove(0);
+        let get = |k: &str| -> Result<Vec<f64>, String> {
+            p.get(k)
+                .or_else(|| p.get(&format!("v({k})")))
+                .map(<[f64]>::to_vec)
+                .ok_or_else(|| format!("missing {k}: {:?}", p.names))
+        };
+        (
+            ys,
+            Vec::new(),
+            latency,
+            get("time")?,
+            get("signal_output")?,
+            get("lp_out")?,
+        )
+    };
     for v in [&rt, &rt2, &st, &sy, &sy2] {
         if v.iter().any(|x| !x.is_finite()) {
             return Err(format!("{}: non-finite output", c.name));
@@ -513,14 +559,20 @@ fn run_one(ng: &Ngspice, c: &Corner, out: &Path, cache: &Path) -> Result<Done, S
 
 fn main() -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let out = PathBuf::from(args.first().ok_or("usage: OUT_DIR [--jobs N] [--blocks ..] [--split ..]")?);
+    let out = PathBuf::from(
+        args.first()
+            .ok_or("usage: OUT_DIR [--jobs N] [--blocks ..] [--split ..]")?,
+    );
     let opt = |f: &str| {
         args.iter()
             .position(|a| a == f)
             .and_then(|i| args.get(i + 1))
             .cloned()
     };
-    let jobs: usize = opt("--jobs").and_then(|s| s.parse().ok()).unwrap_or(2).clamp(1, 4);
+    let jobs: usize = opt("--jobs")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(2)
+        .clamp(1, 4);
     let blocks: Vec<String> = opt("--blocks")
         .unwrap_or_else(|| "rev1,rev2,esp".into())
         .split(',')
@@ -542,7 +594,11 @@ fn main() -> Result<(), String> {
         })
         .collect();
     let total = todo.len();
-    eprintln!("ngspice {} | {total} corners | {jobs} workers -> {}", ng.version, out.display());
+    eprintln!(
+        "ngspice {} | {total} corners | {jobs} workers -> {}",
+        ng.version,
+        out.display()
+    );
     let queue = Mutex::new(todo.into_iter());
     let done = Mutex::new(Vec::<Done>::new());
     let t0 = std::time::Instant::now();
