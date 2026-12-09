@@ -15,6 +15,8 @@
 //! at a 48 kHz host and the HI rate whose latency the corrector was trained with, and is the
 //! model itself otherwise. No allocation after construction.
 
+#![deny(unsafe_code)]
+
 use super::neural_weights as nw;
 use super::rev1::{Controls, Options, Rate, Read};
 use crate::calibration::Calibration;
