@@ -55,6 +55,21 @@ def spice_at_48k(st: np.ndarray, sy: np.ndarray, n: int) -> np.ndarray:
     return out
 
 
+def spice_target_48k(base, n, second=False):
+    """ngspice's output at 48 kHz (`spice_at_48k`), cached beside the traces as `.y48`/`.y48b`
+    so a training machine needs only the cache, never the raw ngspice time points."""
+    cache = Path(str(base) + (".y48b" if second else ".y48"))
+    if cache.exists():
+        y = np.fromfile(cache)
+        if len(y) == n:
+            return y
+    st = np.fromfile(str(base) + ".st")
+    sy = np.fromfile(str(base) + (".sy2" if second else ".sy"))
+    y = spice_at_48k(st, sy, n)
+    y.tofile(cache)
+    return y
+
+
 def load_block(dataset: str | Path, block: str, split: str | None = None):
     """Corners of one corrector block: `rev1`, `rev2`, `esp_amp` or `esp_bpf`."""
     root = Path(dataset)
@@ -67,14 +82,9 @@ def load_block(dataset: str | Path, block: str, split: str | None = None):
         b = root / e["base"]
         x = np.fromfile(str(b) + ".x")
         n = len(x)
-        st = np.fromfile(str(b) + ".st")
-        if block == "esp_bpf":
-            rt = np.fromfile(str(b) + ".rt2")
-            sy = np.fromfile(str(b) + ".sy2")
-        else:
-            rt = np.fromfile(str(b) + ".rt")
-            sy = np.fromfile(str(b) + ".sy")
-        y = spice_at_48k(st, sy, n)
+        two = block == "esp_bpf"
+        rt = np.fromfile(str(b) + (".rt2" if two else ".rt"))
+        y = spice_target_48k(b, n, two)
         L = int(round(e["latency"]))
         # The corrector's target at output sample n is ngspice at n - L.
         tgt = np.zeros(n)
