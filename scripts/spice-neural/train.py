@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Train the four correctors (`rev1`, `rev2`, `esp_amp`, `esp_bpf`) on the TRAIN split.
 
-    python3 train.py --dataset DIR --out models/ [--blocks rev1,rev2,esp_amp,esp_bpf] [--steps 3000]
+    python3 train.py --dataset DIR --out models/ [--blocks rev1,rev2,esp_amp,esp_bpf] [--steps 3000] [--seeds 1]
 
 Three training corners per block are set aside as validation for choosing the step (the frozen
 holdout is never read); the untrained corrector (exactly the analytical path) is a candidate, so a
@@ -124,13 +124,16 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--blocks", default="rev1,rev2,esp_amp,esp_bpf")
     ap.add_argument("--steps", type=int, default=3000)
+    ap.add_argument("--seeds", type=int, default=1, help="restarts per block; the lowest VALIDATION loss wins")
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     a = ap.parse_args()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     logs = []
     for b in a.blocks.split(","):
-        w, lg = train_block(b, a.dataset, a.steps, a.device)
+        runs = [train_block(b, a.dataset, a.steps, a.device, seed=sd) for sd in range(a.seeds)]
+        w, lg = min(runs, key=lambda r: r[1]["val_loss_best"])
+        lg["seed_val_losses"] = [r[1]["val_loss_best"] for r in runs]
         (out / f"{b}.json").write_text(json.dumps({k: v.tolist() for k, v in w.items()}))
         logs.append(lg)
         (out / "train_log.json").write_text(json.dumps(logs, indent=1))
