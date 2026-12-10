@@ -6,7 +6,7 @@ members = ["crates/*"]
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.97"
-license = "GPL-3.0-or-later"
+license = "MIT OR Apache-2.0"
 publish = false
 
 [workspace.dependencies]
@@ -24,7 +24,7 @@ plugin-kit-circuit = { git = "https://github.com/idlefoundry/plugin-kit", rev = 
 plugin-kit-stereo = { git = "https://github.com/idlefoundry/plugin-kit", rev = "f3973bea670d984731f75a36402e190da76a485f" }
 plugin-kit-pool = { git = "https://github.com/idlefoundry/plugin-kit", rev = "f3973bea670d984731f75a36402e190da76a485f" }
 plugin-kit-learn = { git = "https://github.com/idlefoundry/plugin-kit", rev = "f3973bea670d984731f75a36402e190da76a485f" }
-nih_plug = { git = "https://github.com/idlefoundry/plugin-kit", rev = "f3973bea670d984731f75a36402e190da76a485f" }
+nih_plug = { git = "https://github.com/idlefoundry/plugin-kit", rev = "f3973bea670d984731f75a36402e190da76a485f", default-features = false }
 baseview = { git = "https://github.com/idlefoundry/plugin-kit", rev = "f3973bea670d984731f75a36402e190da76a485f" }
 softbuffer = { git = "https://github.com/idlefoundry/plugin-kit", rev = "f3973bea670d984731f75a36402e190da76a485f", default-features = false }
 # Skin packs (K-SKIN-PACK), read as untrusted input, at the same commit as every crate above.

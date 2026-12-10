@@ -11,8 +11,9 @@ them.
 It plays as the original did (one voice) or as up to ten whole instruments, one per note, in
 stereo, with the patchbay, four extra LFOs, an arpeggiator, MPE and MIDI Learn on top.
 
-It is free software under the GNU General Public License, version 3 or later. Copyright ©
-2026 Idle Foundry Ltd.
+It is open-source software dual-licensed under MIT OR Apache-2.0 (`LICENSE-MIT`,
+`LICENSE-APACHE`). Copyright © 2026 Idle Foundry Ltd. See `TRADEMARKS.md` for brand,
+trademark, and proprietary paid 4K `.ifskin` skin pack terms.
 
 **Status:** 0.1.x, in development. There is no published release yet: build it from source
 (below), or take the installers a pull request's Release dry run makes.
@@ -373,9 +374,10 @@ Windows on request; `release.yml` builds and installs the three installers.
 
 ## Licence and trademarks
 
-GPL-3.0-or-later ([`LICENSE`](LICENSE)); the third-party licences are in
-[`THIRD-PARTY-NOTICES.txt`](THIRD-PARTY-NOTICES.txt). Report security problems as
-[`SECURITY.md`](SECURITY.md) says.
+Dual-licensed under [`MIT`](LICENSE-MIT) OR [`Apache-2.0`](LICENSE-APACHE); brand, product marks,
+and proprietary paid 4K `.ifskin` skin packs are governed by [`TRADEMARKS.md`](TRADEMARKS.md).
+The third-party licences are in [`THIRD-PARTY-NOTICES.txt`](THIRD-PARTY-NOTICES.txt). Report
+security problems as [`SECURITY.md`](SECURITY.md) says.
 
 "Korg" and "MS-20" are trademarks of their owner. They are used here only to say which
 instrument's circuit is modelled; Idle Foundry is not affiliated with or endorsed by Korg.

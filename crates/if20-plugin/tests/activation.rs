@@ -9,18 +9,9 @@ use clap_sys::events::{
     CLAP_EVENT_NOTE_ON,
 };
 use clap_sys::process::{clap_process, CLAP_PROCESS_ERROR};
-use if20_plugin::{clap_entry, GetPluginFactory, If20};
-use nih_plug::prelude::Vst3Plugin;
+use if20_plugin::clap_entry;
 use nih_plug::wrapper::clap::{
     clap_host, clap_plugin_factory, CLAP_PLUGIN_FACTORY_ID, CLAP_VERSION,
-};
-use nih_plug::wrapper::vst3::vst3_sys::{
-    base::{kResultOk, IPluginBase, IPluginFactory},
-    vst::{
-        AudioBusBuffers, IAudioProcessor, IComponent, ProcessData, ProcessModes, ProcessSetup,
-        SymbolicSampleSizes,
-    },
-    ComInterface, VstPtr, IID,
 };
 
 const FRAMES: usize = 256;
@@ -183,100 +174,5 @@ fn clap_activates_and_processes(rates: &[f64]) {
     assert!(
         failed_rates.is_empty(),
         "CLAP activate() failed at {failed_rates:?} Hz"
-    );
-}
-
-#[test]
-fn vst3_process_format_reactivates_at_validator_sample_rates() {
-    const BLOCK: usize = 64;
-    // The Steinberg 3.8.1 Process Format test reconfigures and reactivates the same
-    // 32-bit component at each of these rates.
-    let rates = [
-        22_050.0,
-        32_000.0,
-        44_100.0,
-        48_000.0,
-        88_200.0,
-        96_000.0,
-        192_000.0,
-        384_000.0,
-        1_234.567_8,
-        12_345.678,
-        123_456.78,
-        1_234_567.8,
-    ];
-    let mut failed_rates = Vec::new();
-    // The factory and component hand us owned COM references. The audio buffers and
-    // their channel pointers remain live through each synchronous process call.
-    unsafe {
-        let factory = VstPtr::<dyn IPluginFactory>::owned(GetPluginFactory().cast()).unwrap();
-        let cid = IID {
-            data: If20::PLATFORM_VST3_CLASS_ID,
-        };
-        let mut object = null_mut();
-        assert_eq!(
-            factory.create_instance(&cid, &<dyn IComponent as ComInterface>::IID, &mut object),
-            kResultOk
-        );
-        let component = VstPtr::<dyn IComponent>::owned(object.cast()).unwrap();
-        let processor = component.cast::<dyn IAudioProcessor>().unwrap();
-        assert_eq!(component.initialize(null_mut()), kResultOk);
-
-        for rate in rates {
-            let setup = ProcessSetup {
-                process_mode: ProcessModes::kRealtime as i32,
-                symbolic_sample_size: SymbolicSampleSizes::kSample32 as i32,
-                max_samples_per_block: 8192,
-                sample_rate: rate,
-            };
-            assert_eq!(processor.setup_processing(&setup), kResultOk, "{rate} Hz");
-            if component.set_active(1) != kResultOk {
-                failed_rates.push(rate);
-                continue;
-            }
-            assert_eq!(processor.set_processing(1), kResultOk, "{rate} Hz");
-            let mut aux = [[0.0f32; BLOCK]; 2];
-            let mut aux_channels = aux.each_mut().map(|channel| channel.as_mut_ptr().cast());
-            let mut input = AudioBusBuffers {
-                num_channels: 2,
-                silence_flags: 0b11,
-                buffers: aux_channels.as_mut_ptr(),
-            };
-
-            let mut audio = [[f32::NAN; BLOCK]; 2];
-            let mut channels = audio.each_mut().map(|channel| channel.as_mut_ptr().cast());
-            let mut output = AudioBusBuffers {
-                num_channels: 2,
-                silence_flags: 0,
-                buffers: channels.as_mut_ptr(),
-            };
-            let mut data = ProcessData {
-                process_mode: setup.process_mode,
-                symbolic_sample_size: setup.symbolic_sample_size,
-                num_samples: BLOCK as i32,
-                num_inputs: 1,
-                num_outputs: 1,
-                inputs: &mut input,
-                outputs: &mut output,
-                // StaticVstPtr is a transparent wrapper around a nullable raw pointer.
-                input_param_changes: std::mem::zeroed(),
-                output_param_changes: std::mem::zeroed(),
-                input_events: std::mem::zeroed(),
-                output_events: std::mem::zeroed(),
-                context: null_mut(),
-            };
-            assert_eq!(processor.process(&mut data), kResultOk, "{rate} Hz");
-            assert!(
-                audio.iter().flatten().all(|sample| sample.is_finite()),
-                "{rate} Hz"
-            );
-            assert_eq!(processor.set_processing(0), kResultOk, "{rate} Hz");
-            assert_eq!(component.set_active(0), kResultOk, "{rate} Hz");
-        }
-        assert_eq!(component.terminate(), kResultOk);
-    }
-    assert!(
-        failed_rates.is_empty(),
-        "VST3 setActive(true) failed at {failed_rates:?} Hz"
     );
 }

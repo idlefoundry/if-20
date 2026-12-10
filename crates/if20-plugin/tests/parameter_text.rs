@@ -4,12 +4,7 @@ use clap_sys::ext::params::{
 use clap_sys::factory::plugin_factory::{clap_plugin_factory, CLAP_PLUGIN_FACTORY_ID};
 use clap_sys::host::clap_host;
 use clap_sys::version::CLAP_VERSION;
-use if20_plugin::{clap_entry, GetPluginFactory};
-use nih_plug::wrapper::vst3::vst3_sys::{
-    base::{kResultOk, IPluginBase, IPluginFactory, PClassInfo},
-    vst::{IEditController, ParameterInfo, TChar},
-    ComInterface, VstPtr,
-};
+use if20_plugin::clap_entry;
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::mem::MaybeUninit;
 use std::ptr;
@@ -137,93 +132,4 @@ fn clap_stepped_parameter_text_round_trip() {
     assert_eq!(aliases, ALIASES.len());
     assert!(failures.is_empty(), "{}", failures.join("\n"));
     println!("CLAP: {steps} steps and {aliases} aliases round-tripped");
-}
-
-#[test]
-fn vst3_stepped_parameter_text_round_trip() {
-    let mut failures = Vec::new();
-    let mut steps = 0;
-    let mut aliases = 0;
-
-    // Exercise the same COM interfaces a VST3 host uses.
-    unsafe {
-        let factory = VstPtr::<dyn IPluginFactory>::owned(GetPluginFactory().cast()).unwrap();
-        let mut class = MaybeUninit::<PClassInfo>::uninit();
-        assert_eq!(factory.get_class_info(0, class.as_mut_ptr()), kResultOk);
-        let class = class.assume_init();
-        let mut controller = ptr::null_mut();
-        assert_eq!(
-            factory.create_instance(&class.cid, &<dyn IEditController>::IID, &mut controller),
-            kResultOk,
-        );
-        let controller = VstPtr::<dyn IEditController>::owned(controller.cast()).unwrap();
-        assert_eq!(controller.initialize(ptr::null_mut()), kResultOk);
-
-        for index in 0..controller.get_parameter_count() {
-            let mut info = MaybeUninit::<ParameterInfo>::uninit();
-            assert_eq!(
-                controller.get_parameter_info(index, info.as_mut_ptr()),
-                kResultOk
-            );
-            let info = info.assume_init();
-            if info.step_count == 0 {
-                continue;
-            }
-            let name = vst3_text(&info.title);
-            let parse = |text: &[TChar]| {
-                let mut value = f64::NAN;
-                (controller.get_param_value_by_string(info.id, text.as_ptr(), &mut value)
-                    == kResultOk)
-                    .then_some(value)
-            };
-            // Use the controller's exact normalized representation for each exposed step.
-            let min = controller.normalized_param_to_plain(info.id, 0.0);
-            let normalized = |step| {
-                let plain = min + f64::from(step);
-                let value = controller.plain_param_to_normalized(info.id, plain);
-                assert_eq!(controller.normalized_param_to_plain(info.id, value), plain);
-                value
-            };
-            for step in 0..=info.step_count {
-                let expected = normalized(step);
-                let mut buffer = [0; 128];
-                assert_eq!(
-                    controller.get_param_string_by_value(info.id, expected, buffer.as_mut_ptr()),
-                    kResultOk,
-                );
-                check_value(
-                    &mut failures,
-                    &name,
-                    &vst3_text(&buffer),
-                    expected,
-                    parse(&buffer),
-                );
-                steps += 1;
-            }
-            for &(_, label, step) in ALIASES.iter().filter(|alias| alias.0 == name) {
-                let text: Vec<TChar> = label
-                    .encode_utf16()
-                    .chain([0])
-                    .map(|c| c as TChar)
-                    .collect();
-                check_value(&mut failures, &name, label, normalized(step), parse(&text));
-                aliases += 1;
-            }
-        }
-        assert_eq!(controller.terminate(), kResultOk);
-    }
-
-    assert!(steps > 0);
-    assert_eq!(aliases, ALIASES.len());
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
-    println!("VST3: {steps} steps and {aliases} aliases round-tripped");
-}
-
-fn vst3_text(buffer: &[TChar]) -> String {
-    let units: Vec<u16> = buffer
-        .iter()
-        .take_while(|&&c| c != 0)
-        .map(|&c| c as u16)
-        .collect();
-    String::from_utf16(&units).unwrap()
 }

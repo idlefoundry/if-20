@@ -2,7 +2,7 @@
 name = "if20-plugin"
 version.workspace = true
 edition = "2021"
-license = "GPL-3.0-or-later"
+license = "MIT OR Apache-2.0"
 publish = false
 description = "IF-20: real-time Korg MS-20 REV 1 / REV 2 (2026-11-23 hardware reference) polyphonic stereo synthesizer with 4K 3D-lit Cycles UI"
 
@@ -39,7 +39,7 @@ plugin-kit-skin-pack.workspace = true
 plugin-kit-update.workspace = true
 plugin-kit-agent.workspace = true
 arp-contour = { git = "https://github.com/idlefoundry/arp-contour", rev = "84025323fd0591f37f4ca2167cb545d1c64e5433" }
-nih_plug = { workspace = true, features = ["vst3"] }
+nih_plug.workspace = true
 baseview.workspace = true
 keyboard-types = { version = "0.6.2", default-features = false }
 raw-window-handle = "0.5"

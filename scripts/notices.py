@@ -82,12 +82,14 @@ def metadata(platform):
 
 def own(p):
     """Idle Foundry's own code under the IF-20's licence: the workspace's crates, plugin-kit's
-    crates and arp-contour (GPL-3.0-or-later, from github.com/idlefoundry). The third-party
+    crates and arp-contour (from github.com/idlefoundry). The third-party
     crates plugin-kit carries (NIH-plug, baseview, softbuffer, ...) keep their own licences and
     are listed."""
     src = p.get("source") or ""
+    lic = p.get("license") or ""
     return p["name"].startswith("plugin-kit-") or (
-        "github.com/idlefoundry/" in src and (p.get("license") or "").startswith("GPL-3.0")
+        "github.com/idlefoundry/" in src
+        and (lic == "MIT OR Apache-2.0" or lic.startswith("GPL-3.0"))
     )
 
 
@@ -208,16 +210,16 @@ def render():
     out = []
     out.append("THIRD-PARTY NOTICES FOR THE IF-20\n")
     out.append(
-        "The IF-20, copyright © 2026 Idle Foundry Ltd., is free software under the GNU General\n"
-        "Public License, version 3 or later (LICENSE); its source is at\n"
-        "https://github.com/idlefoundry/if-20, and the code it shares with Idle Foundry's other\n"
-        "plug-ins, under the same licence, at https://github.com/idlefoundry/plugin-kit and\n"
+        "The IF-20, copyright © 2026 Idle Foundry Ltd., is open-source software dual-licensed\n"
+        "under MIT OR Apache-2.0 (LICENSE-MIT, LICENSE-APACHE; see TRADEMARKS.md); its source is\n"
+        "at https://github.com/idlefoundry/if-20, and the code it shares with Idle Foundry's other\n"
+        "plug-ins at https://github.com/idlefoundry/plugin-kit and\n"
         "https://github.com/idlefoundry/arp-contour. Its plug-ins are built with the works below,\n"
         "each under its own licence, whose notices follow. The crates are those Cargo.lock names,\n"
         "from crates.io or, where a source is given, the git repository and commit. The macOS\n"
-        "Audio Unit wraps the CLAP plug-in in clap-wrapper, built with the CLAP headers and\n"
-        "Apple's AudioUnitSDK, whose sources are in the IF-20's repository (third_party).\n"
-        "Written by scripts/notices.py from Cargo.lock: do not edit by hand.\n"
+        "Audio Unit and VST3 wrappers wrap the CLAP plug-in in clap-wrapper (MIT), built with\n"
+        "the CLAP headers (MIT), Apple's AudioUnitSDK (Apache-2.0), and Steinberg's VST3 SDK\n"
+        "3.8+ (MIT). Written by scripts/notices.py from Cargo.lock: do not edit by hand.\n"
     )
     out.append("CRATES\n")
     for key in sorted(crates):
