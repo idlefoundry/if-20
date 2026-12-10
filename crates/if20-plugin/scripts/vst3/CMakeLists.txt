@@ -11,10 +11,17 @@
 # and -DIF20_CLAP=/path/to/IF-20.clap (CLAP_WRAPPER_ROOT / CLAP_SDK_ROOT default to the
 # vendored third_party/ and honour CLAP_WRAPPER_DIR / CLAP_SDK_DIR env overrides).
 cmake_minimum_required(VERSION 3.27)
+cmake_policy(SET CMP0091 NEW)
 if(APPLE)
     set(CMAKE_OSX_DEPLOYMENT_TARGET 11.0 CACHE STRING "")
 endif()
+if(WIN32)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
 set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 
 set(IF20_VERSION "0.1.0" CACHE STRING "IF-20 version")
 project(if20-vst3 VERSION ${IF20_VERSION} LANGUAGES C CXX)
