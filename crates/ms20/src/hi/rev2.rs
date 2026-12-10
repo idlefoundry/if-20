@@ -4002,10 +4002,10 @@ impl Path {
 
     /// The output the path reads.
     pub fn read(&self) -> Read {
-        if self.read == Read::LpOut.index() {
-            Read::LpOut
-        } else {
-            Read::SignalOut
+        match self.read {
+            0 => Read::HpOut,
+            1 => Read::LpOut,
+            _ => Read::SignalOut,
         }
     }
 
