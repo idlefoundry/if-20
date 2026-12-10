@@ -1155,6 +1155,7 @@ dependencies = [
  "ms20-lab",
  "plugin-kit-circuit",
  "plugin-kit-spice",
+ "sha2 0.11.0",
 ]
 
 [[package]]
