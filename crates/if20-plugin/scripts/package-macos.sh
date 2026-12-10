@@ -1,17 +1,21 @@
 #!/usr/bin/env bash
 # Builds and ad-hoc signs macOS CLAP, VST3, and AUv2 (.component) bundles for IF-20,
 # then installs them into ~/Library/Audio/Plug-Ins/{CLAP,VST3,Components} (INSTALL=0 skips that,
-# as CI does). The AUv2 wrapper builds from the vendored third_party/; nothing outside the
-# repository is needed beyond Rust, CMake 3.27+ (clap-wrapper sets policy CMP0149) and the Xcode
-# command line tools.
+# as CI does). Both the VST3 and AUv2 wrappers build with clap-wrapper around the CLAP bundle,
+# embedding IF-20.clap inside Contents/PlugIns so each bundle is 100% self-contained.
+# The VST3 wrapper links Steinberg's MIT-licensed VST3 SDK v3.8.1_build_84 (honouring
+# VST3_SDK_DIR / VST3_SDK_ROOT to reuse a local checkout without cloning; also honours
+# CLAP_WRAPPER_DIR / CLAP_SDK_DIR).
 #
 # UNIVERSAL=1 builds the plug-in for Apple silicon and Intel (aarch64-apple-darwin and
 # x86_64-apple-darwin, added with rustup when missing) and joins them with lipo, so that every
-# bundle, the Audio Unit's wrapper as well, is universal, as the installer
+# bundle, the VST3 and Audio Unit wrappers as well, is universal, as the installer
 # (packaging/macos/package.sh) needs. Otherwise the bundles are for this Mac only. Either way
 # each slice targets macOS 11.0 (MACOSX_DEPLOYMENT_TARGET, .cargo/config.toml), which is
 # checked below.
 set -euo pipefail
+
+VST3_SDK_TAG="v3.8.1_build_84"
 
 if [ "$(uname -s)" != Darwin ]; then
     echo "package-macos.sh: macOS only" >&2
@@ -25,21 +29,39 @@ name="IF-20"
 # installers (packaging/common.sh) read it.
 version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$root/Cargo.toml" | head -n 1)"
 target_dir="${CARGO_TARGET_DIR:-$root/target}"
-# Absolute, as cargo (run from the repository root) and the AU build (run from CMake's build
+# Absolute, as cargo (run from the repository root) and the CMake builds (run from CMake's build
 # directory) must agree on it: a relative CARGO_TARGET_DIR is taken from the caller's directory.
 mkdir -p "$target_dir"
 target_dir="$(cd "$target_dir" && pwd)"
 bundles="$target_dir/bundled"
 # clap-wrapper, the CLAP headers and Apple's AudioUnitSDK, vendored (third_party/README.md).
 third="$root/third_party"
+clap_wrapper="${CLAP_WRAPPER_DIR:-${CLAP_WRAPPER_ROOT:-$third/clap-wrapper}}"
+clap_sdk="${CLAP_SDK_DIR:-${CLAP_SDK_ROOT:-$third/clap}}"
+au_sdk="$third/AudioUnitSDK"
 
-for d in clap-wrapper clap AudioUnitSDK; do
-    if [ ! -d "$third/$d" ]; then
-        echo "package-macos.sh: missing $third/$d (vendored in the repository)" >&2
+for d in "$clap_wrapper" "$clap_sdk" "$au_sdk"; do
+    if [ ! -d "$d" ]; then
+        echo "package-macos.sh: missing $d" >&2
         exit 1
     fi
 done
 command -v cmake > /dev/null || { echo "package-macos.sh: CMake 3.27 or later is not installed" >&2; exit 1; }
+
+vst3_sdk="${VST3_SDK_DIR:-${VST3_SDK_ROOT:-}}"
+if [ -z "$vst3_sdk" ]; then
+    vst3_sdk="$target_dir/vst3sdk-$VST3_SDK_TAG"
+    if [ ! -f "$vst3_sdk/public.sdk/source/main/pluginfactory.cpp" ]; then
+        rm -rf "$vst3_sdk"
+        echo "Cloning Steinberg VST3 SDK $VST3_SDK_TAG (MIT) into $vst3_sdk ..."
+        git clone -q --depth 1 --branch "$VST3_SDK_TAG" https://github.com/steinbergmedia/vst3sdk.git "$vst3_sdk"
+        git -C "$vst3_sdk" submodule update -q --init --depth 1 base cmake pluginterfaces public.sdk
+    fi
+fi
+if [ ! -f "$vst3_sdk/public.sdk/source/main/pluginfactory.cpp" ]; then
+    echo "package-macos.sh: VST3 SDK not found at $vst3_sdk (set VST3_SDK_DIR to a $VST3_SDK_TAG checkout)" >&2
+    exit 1
+fi
 
 # The Big Sur minimum (.cargo/config.toml sets it for cargo; CMake and lipo's checks read it here).
 export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-11.0}"
@@ -126,25 +148,56 @@ PLIST
     echo "Created $out ($(lipo -archs "$out/Contents/MacOS/$name"))"
 }
 
-echo "=== 2. Packaging CLAP & VST3 bundles ==="
+echo "=== 2. Packaging CLAP bundle ==="
 mkdir -p "$bundles"
 write_bundle "clap" "com.idlefoundry.if-20.clap" "BNDL"
-write_bundle "vst3" "com.idlefoundry.if-20.vst3" "BNDL"
 
 # The bundle's own CLAP entry, factory, state and audio callbacks, without an editor, as
 # scripts/bundle.sh runs it on Linux and Windows (this Mac's slice of a universal binary).
 "$target_dir/release/smoke_clap" "$bundles/$name.clap/Contents/MacOS/$name"
 
-echo "=== 3. Wrapping AUv2 (.component) via clap-wrapper ==="
-au_build="$target_dir/auv2"
 archs="$(lipo -archs "$bundles/$name.clap/Contents/MacOS/$name" | tr ' ' ';')"
+
+echo "=== 3. Wrapping VST3 (.vst3) via clap-wrapper + Steinberg VST3 SDK ($VST3_SDK_TAG, MIT) ==="
+vst3_build="$target_dir/vst3"
+rm -rf "$vst3_build"
+mkdir -p "$vst3_build"
+cmake -S "$crate_root/scripts/vst3" -B "$vst3_build" -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_OSX_ARCHITECTURES="$archs" -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" \
+    -DIF20_CLAP="$bundles/$name.clap" -DIF20_VERSION="$version" \
+    -DCLAP_WRAPPER_ROOT="$clap_wrapper" -DCLAP_SDK_ROOT="$clap_sdk" \
+    -DVST3_SDK_ROOT="$vst3_sdk"
+cmake --build "$vst3_build" --config Release --parallel
+rm -rf "$bundles/$name.vst3"
+if [ -d "$vst3_build/$name.vst3" ]; then
+    ditto "$vst3_build/$name.vst3" "$bundles/$name.vst3"
+elif [ -d "$vst3_build/Release/$name.vst3" ]; then
+    ditto "$vst3_build/Release/$name.vst3" "$bundles/$name.vst3"
+else
+    echo "package-macos.sh: CMake did not emit $name.vst3 under $vst3_build" >&2
+    exit 1
+fi
+if [ ! -d "$bundles/$name.vst3/Contents/PlugIns/$name.clap" ]; then
+    echo "package-macos.sh: $bundles/$name.vst3 lacks embedded Contents/PlugIns/$name.clap" >&2
+    exit 1
+fi
+plutil -replace CFBundleDisplayName -string "$name" "$bundles/$name.vst3/Contents/Info.plist"
+plutil -replace NSHighResolutionCapable -bool YES "$bundles/$name.vst3/Contents/Info.plist"
+plutil -replace LSMinimumSystemVersion -string "$MACOSX_DEPLOYMENT_TARGET" "$bundles/$name.vst3/Contents/Info.plist"
+codesign --force --sign - "$bundles/$name.vst3"
+codesign --verify --strict "$bundles/$name.vst3"
+check_minos "$bundles/$name.vst3/Contents/MacOS/$name"
+echo "Created $bundles/$name.vst3 ($(lipo -archs "$bundles/$name.vst3/Contents/MacOS/$name"))"
+
+echo "=== 4. Wrapping AUv2 (.component) via clap-wrapper ==="
+au_build="$target_dir/auv2"
 rm -rf "$au_build"
 mkdir -p "$au_build"
 cmake -S "$crate_root/scripts/auv2" -B "$au_build" -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_OSX_ARCHITECTURES="$archs" -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" \
     -DIF20_CLAP="$bundles/$name.clap" -DIF20_VERSION="$version" \
-    -DCLAP_WRAPPER_ROOT="$third/clap-wrapper" -DCLAP_SDK_ROOT="$third/clap" \
-    -DAUDIOUNIT_SDK_ROOT="$third/AudioUnitSDK"
+    -DCLAP_WRAPPER_ROOT="$clap_wrapper" -DCLAP_SDK_ROOT="$clap_sdk" \
+    -DAUDIOUNIT_SDK_ROOT="$au_sdk"
 cmake --build "$au_build" --config Release --parallel
 rm -rf "$bundles/$name.component"
 ditto "$au_build/$name.component" "$bundles/$name.component"
@@ -154,7 +207,7 @@ check_minos "$bundles/$name.component/Contents/MacOS/$name"
 echo "Created $bundles/$name.component ($(lipo -archs "$bundles/$name.component/Contents/MacOS/$name"))"
 
 if [ "${INSTALL:-1}" = "1" ]; then
-    echo "=== 4. Installing to ~/Library/Audio/Plug-Ins ==="
+    echo "=== 5. Installing to ~/Library/Audio/Plug-Ins ==="
     mkdir -p "$HOME/Library/Audio/Plug-Ins/CLAP" \
              "$HOME/Library/Audio/Plug-Ins/VST3" \
              "$HOME/Library/Audio/Plug-Ins/Components"

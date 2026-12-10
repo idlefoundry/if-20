@@ -7,7 +7,7 @@ with the `if20-plugin` feature `standalone-production`) from these files; the in
 - `com.idlefoundry.if20.png`, `IF-20.ico` and `IF-20.icns` are the application's icon on
   Linux, Windows and macOS. They are the IF-20's own large knob (a frame of
   `crates/if20-plugin/vst-pack/knob-large-atlas.png`), cropped and resized by `icons.sh`, and
-  carry the IF-20's licence (GPL-3.0-or-later). Run `icons.sh` again after the knob's art
+  carry the IF-20's licence (Apache-2.0). Run `icons.sh` again after the knob's art
   changes; it needs ImageMagick 7 and Python 3, which the build does not.
 - `IF-20.desktop` is the Linux menu entry. The installer writes the absolute path of the
   installed binary into its `Exec` line.

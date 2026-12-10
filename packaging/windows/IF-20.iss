@@ -2,7 +2,7 @@
 ; the bundles it stages, as the CA-72's scripts/installer/CA-72.iss: IF-20.vst3 into
 ; Common Files\VST3, IF-20.clap into Common Files\CLAP, the desktop application IF-20.exe (with
 ; its icon and a Start menu shortcut) and the licence, notices and uninstaller into
-; Program Files\Idle Foundry\IF-20. The licence (GPL-3.0-or-later) is shown before installing.
+; Program Files\Idle Foundry\IF-20. The licence (Apache-2.0) is shown before installing.
 ;
 ; Defines, from package.sh: Version (Cargo.toml's), NumericVersion (its x.y.z), Stage (the
 ; staged files), Output (where the installer goes), and Sign when an Authenticode signing
@@ -26,7 +26,7 @@ AppPublisher=Idle Foundry Ltd.
 AppPublisherURL=https://github.com/idlefoundry/if-20
 AppSupportURL=https://github.com/idlefoundry/if-20/issues
 AppUpdatesURL=https://github.com/idlefoundry/if-20/releases
-AppCopyright=Copyright (C) 2026 Idle Foundry Ltd. GNU GPL version 3 or later.
+AppCopyright=Copyright (C) 2026 Idle Foundry Ltd. Apache-2.0.
 DefaultDirName={commonpf64}\Idle Foundry\IF-20
 DisableDirPage=yes
 DisableProgramGroupPage=yes

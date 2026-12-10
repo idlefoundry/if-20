@@ -1,15 +1,15 @@
 THIRD-PARTY NOTICES FOR THE IF-20
 
-The IF-20, copyright © 2026 Idle Foundry Ltd., is free software under the GNU General
-Public License, version 3 or later (LICENSE); its source is at
-https://github.com/idlefoundry/if-20, and the code it shares with Idle Foundry's other
-plug-ins, under the same licence, at https://github.com/idlefoundry/plugin-kit and
+The IF-20, copyright © 2026 Idle Foundry Ltd., is open-source software licensed
+under Apache-2.0 (LICENSE; see TRADEMARKS.md); its source is
+at https://github.com/idlefoundry/if-20, and the code it shares with Idle Foundry's other
+plug-ins at https://github.com/idlefoundry/plugin-kit and
 https://github.com/idlefoundry/arp-contour. Its plug-ins are built with the works below,
 each under its own licence, whose notices follow. The crates are those Cargo.lock names,
 from crates.io or, where a source is given, the git repository and commit. The macOS
-Audio Unit wraps the CLAP plug-in in clap-wrapper, built with the CLAP headers and
-Apple's AudioUnitSDK, whose sources are in the IF-20's repository (third_party).
-Written by scripts/notices.py from Cargo.lock: do not edit by hand.
+Audio Unit and VST3 wrappers wrap the CLAP plug-in in clap-wrapper (MIT), built with
+the CLAP headers (MIT), Apple's AudioUnitSDK (Apache-2.0), and Steinberg's VST3 SDK
+3.8+ (MIT). Written by scripts/notices.py from Cargo.lock: do not edit by hand.
 
 CRATES
 
@@ -172,8 +172,6 @@ CRATES
   uds_windows 1.2.1  (MIT)
   usvg 0.45.1  (Apache-2.0 OR MIT, used under MIT)
   uuid 0.8.2  (Apache-2.0 OR MIT, used under MIT)
-  vst3-com 0.1.0  (MIT)
-  vst3-sys 0.1.0  (GPLv3)
   widestring 1.2.1  (MIT OR Apache-2.0, used under MIT)
   winapi 0.3.9  (MIT/Apache-2.0, used under MIT)
   winapi-util 0.1.11  (Unlicense OR MIT, used under MIT)
@@ -200,10 +198,11 @@ CRATES
   zmij 1.0.23  (MIT)
 
   The Rust standard library, Rust 1.97.1  (MIT OR Apache-2.0, used under MIT)
-  clap-wrapper 0.16.0  (MIT; the Audio Unit)
-  CLAP 1.2.6  (MIT; the Audio Unit)
-  {fmt}, as clap-wrapper 0.16.0 vendors it  (MIT; the Audio Unit)
+  clap-wrapper 0.16.0  (MIT; the Audio Unit and VST3 wrappers)
+  CLAP 1.2.6  (MIT; the Audio Unit and VST3 wrappers)
+  {fmt}, as clap-wrapper 0.16.0 vendors it  (MIT; the Audio Unit and VST3 wrappers)
   AudioUnitSDK 1.1.0, by Apple  (Apache-2.0; the Audio Unit)
+  Steinberg VST3 SDK v3.8.1_build_84  (MIT; the VST3 wrapper)
 
 ==============================================================================
 addr2line 0.27.1  https://github.com/gimli-rs/addr2line
@@ -3593,51 +3592,6 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
-vst3-com 0.1.0  https://github.com/robbert-vdh/vst3-sys.git at b3ff4d775940
-windows 0.43.0  https://github.com/microsoft/windows-rs
-windows 0.44.0  https://github.com/microsoft/windows-rs
-windows 0.54.0  https://github.com/microsoft/windows-rs
-windows-core 0.54.0  https://github.com/microsoft/windows-rs
-windows-link 0.2.1  https://github.com/microsoft/windows-rs
-windows-result 0.1.2  https://github.com/microsoft/windows-rs
-windows-sys 0.61.2  https://github.com/microsoft/windows-rs
-windows-targets 0.42.2  https://github.com/microsoft/windows-rs
-windows-targets 0.52.6  https://github.com/microsoft/windows-rs
-windows_x86_64_msvc 0.42.2  https://github.com/microsoft/windows-rs
-windows_x86_64_msvc 0.52.6  https://github.com/microsoft/windows-rs
-------------------------------------------------------------------------------
-    MIT License
-
-    Copyright (c) Microsoft Corporation.
-
-    Permission is hereby granted, free of charge, to any person obtaining a copy
-    of this software and associated documentation files (the "Software"), to deal
-    in the Software without restriction, including without limitation the rights
-    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-    copies of the Software, and to permit persons to whom the Software is
-    furnished to do so, subject to the following conditions:
-
-    The above copyright notice and this permission notice shall be included in all
-    copies or substantial portions of the Software.
-
-    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-    SOFTWARE
-
-==============================================================================
-vst3-sys 0.1.0  https://github.com/robbert-vdh/vst3-sys.git at b3ff4d775940
-------------------------------------------------------------------------------
-This crate is free software: you can redistribute it and/or modifyit under the terms of the GNU General Public License as published bythe Free Software Foundation, either version 3 of the License, or (at your option) any later version.
-
-This program is distributed in the hope that it will be useful,but WITHOUT ANY WARRANTY; without even the implied warranty ofMERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License along with this program. If not, see <https://www.gnu.org/licenses/>.
-
-==============================================================================
 widestring 1.2.1  https://github.com/VoidStarKat/widestring-rs
 ------------------------------------------------------------------------------
 MIT License
@@ -3707,6 +3661,41 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+==============================================================================
+windows 0.43.0  https://github.com/microsoft/windows-rs
+windows 0.44.0  https://github.com/microsoft/windows-rs
+windows 0.54.0  https://github.com/microsoft/windows-rs
+windows-core 0.54.0  https://github.com/microsoft/windows-rs
+windows-link 0.2.1  https://github.com/microsoft/windows-rs
+windows-result 0.1.2  https://github.com/microsoft/windows-rs
+windows-sys 0.61.2  https://github.com/microsoft/windows-rs
+windows-targets 0.42.2  https://github.com/microsoft/windows-rs
+windows-targets 0.52.6  https://github.com/microsoft/windows-rs
+windows_x86_64_msvc 0.42.2  https://github.com/microsoft/windows-rs
+windows_x86_64_msvc 0.52.6  https://github.com/microsoft/windows-rs
+------------------------------------------------------------------------------
+    MIT License
+
+    Copyright (c) Microsoft Corporation.
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE
 
 ==============================================================================
 winnow 0.5.40  https://github.com/winnow-rs/winnow
@@ -4196,3 +4185,28 @@ AudioUnitSDK 1.1.0, by Apple  https://github.com/apple/AudioUnitSDK
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
+
+==============================================================================
+Steinberg VST3 SDK v3.8.1_build_84  https://github.com/steinbergmedia/vst3sdk
+------------------------------------------------------------------------------
+MIT License
+
+Copyright (c) 2026, Steinberg Media Technologies GmbH
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

@@ -49,6 +49,6 @@ nothing else: presets and the application's session are kept.
 
 Licence
 -------
-The IF-20 is free software under the GNU General Public License, version 3 or later
+The IF-20 is free software under the Apache-2.0 license
 (LICENSE.txt). THIRD-PARTY-NOTICES.txt and licenses/ hold the notices of the works it is
 built with. Its source is at https://github.com/idlefoundry/if-20.

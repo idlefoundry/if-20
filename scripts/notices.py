@@ -9,7 +9,7 @@ feature (the desktop application's audio and MIDI: cpal, midir and what they use
 plug-ins do not link but the installers ship), read from `cargo metadata` and
 Cargo.lock, with the licence files each crate ships; a crate that ships none gets its
 licence's standard text with its authors. Idle Foundry's own crates under the IF-20's licence
-(GPL-3.0-or-later, from github.com/idlefoundry: plugin-kit's and arp-contour) are left out.
+(Apache-2.0, from github.com/idlefoundry: plugin-kit's and arp-contour) are left out.
 The Rust standard library, built into every Rust binary, and the macOS Audio Unit's wrapper
 (third_party/) follow. Run it after any change to the dependencies, to rust-toolchain.toml or
 to the vendored wrapper:
@@ -36,16 +36,19 @@ PLATFORMS = [
     "x86_64-pc-windows-msvc",
     "x86_64-unknown-linux-gnu",
 ]
-# The Audio Unit's wrapper and what it is built with, vendored (third_party/README.md): the
+# The Audio Unit and VST3 wrappers and what they are built with (third_party/): the
 # name, where it is from, its licence, and the files whose text is its notice.
-AUV2 = [
+WRAPPERS = [
     ("clap-wrapper 0.16.0", "https://github.com/free-audio/clap-wrapper", "MIT",
-     ["third_party/clap-wrapper/LICENSE"]),
-    ("CLAP 1.2.6", "https://github.com/free-audio/clap", "MIT", ["third_party/clap/LICENSE"]),
+     "the Audio Unit and VST3 wrappers", ["third_party/clap-wrapper/LICENSE"]),
+    ("CLAP 1.2.6", "https://github.com/free-audio/clap", "MIT",
+     "the Audio Unit and VST3 wrappers", ["third_party/clap/LICENSE"]),
     ("{fmt}, as clap-wrapper 0.16.0 vendors it", "https://github.com/fmtlib/fmt", "MIT",
-     ["third_party/clap-wrapper/libs/fmt/fmt/format.h"]),
+     "the Audio Unit and VST3 wrappers", ["third_party/clap-wrapper/libs/fmt/fmt/format.h"]),
     ("AudioUnitSDK 1.1.0, by Apple", "https://github.com/apple/AudioUnitSDK", "Apache-2.0",
-     ["third_party/AudioUnitSDK/LICENSE.txt"]),
+     "the Audio Unit", ["third_party/AudioUnitSDK/LICENSE.txt"]),
+    ("Steinberg VST3 SDK v3.8.1_build_84", "https://github.com/steinbergmedia/vst3sdk", "MIT",
+     "the VST3 wrapper", ["third_party/vst3sdk-LICENSE.txt"]),
 ]
 LICENCE_FILE = re.compile(r"^(licen[cs]e|copying|notice|unlicense|copyright)", re.I)
 
@@ -82,12 +85,17 @@ def metadata(platform):
 
 def own(p):
     """Idle Foundry's own code under the IF-20's licence: the workspace's crates, plugin-kit's
-    crates and arp-contour (GPL-3.0-or-later, from github.com/idlefoundry). The third-party
-    crates plugin-kit carries (NIH-plug, baseview, softbuffer, ...) keep their own licences and
-    are listed."""
+    crates and arp-contour (from github.com/idlefoundry). The third-party
+    crates plugin-kit carries (NIH-plug, baseview, softbuffer, cpal, ...) keep their own
+    licences and are listed."""
     src = p.get("source") or ""
+    manifest = (p.get("manifest_path") or "").replace("\\", "/")
+    if "/third_party/" in manifest:
+        return False
+    lic = p.get("license") or ""
     return p["name"].startswith("plugin-kit-") or (
-        "github.com/idlefoundry/" in src and (p.get("license") or "").startswith("GPL-3.0")
+        "github.com/idlefoundry/" in src
+        and (lic == "Apache-2.0" or lic.startswith("GPL-3.0"))
     )
 
 
@@ -208,16 +216,16 @@ def render():
     out = []
     out.append("THIRD-PARTY NOTICES FOR THE IF-20\n")
     out.append(
-        "The IF-20, copyright © 2026 Idle Foundry Ltd., is free software under the GNU General\n"
-        "Public License, version 3 or later (LICENSE); its source is at\n"
-        "https://github.com/idlefoundry/if-20, and the code it shares with Idle Foundry's other\n"
-        "plug-ins, under the same licence, at https://github.com/idlefoundry/plugin-kit and\n"
+        "The IF-20, copyright © 2026 Idle Foundry Ltd., is open-source software licensed\n"
+        "under Apache-2.0 (LICENSE; see TRADEMARKS.md); its source is\n"
+        "at https://github.com/idlefoundry/if-20, and the code it shares with Idle Foundry's other\n"
+        "plug-ins at https://github.com/idlefoundry/plugin-kit and\n"
         "https://github.com/idlefoundry/arp-contour. Its plug-ins are built with the works below,\n"
         "each under its own licence, whose notices follow. The crates are those Cargo.lock names,\n"
         "from crates.io or, where a source is given, the git repository and commit. The macOS\n"
-        "Audio Unit wraps the CLAP plug-in in clap-wrapper, built with the CLAP headers and\n"
-        "Apple's AudioUnitSDK, whose sources are in the IF-20's repository (third_party).\n"
-        "Written by scripts/notices.py from Cargo.lock: do not edit by hand.\n"
+        "Audio Unit and VST3 wrappers wrap the CLAP plug-in in clap-wrapper (MIT), built with\n"
+        "the CLAP headers (MIT), Apple's AudioUnitSDK (Apache-2.0), and Steinberg's VST3 SDK\n"
+        "3.8+ (MIT). Written by scripts/notices.py from Cargo.lock: do not edit by hand.\n"
     )
     out.append("CRATES\n")
     for key in sorted(crates):
@@ -226,8 +234,8 @@ def render():
         out.append(f"  {p['name']} {p['version']}  ({expr}" + (", used under MIT)" if mit_elected(expr) and expr != "MIT" else ")"))
     out.append("")
     out.append(f"  The Rust standard library, Rust {toolchain()}  (MIT OR Apache-2.0, used under MIT)")
-    for name, _, expr, _ in AUV2:
-        out.append(f"  {name}  ({expr}; the Audio Unit)")
+    for name, _, expr, scope, _ in WRAPPERS:
+        out.append(f"  {name}  ({expr}; {scope})")
     out.append("")
     for body, members in sorted(groups.values(), key=lambda g: (g[1][0]["name"], g[1][0]["version"])):
         out.append("=" * 78)
@@ -241,7 +249,7 @@ def render():
     out.append("  https://github.com/rust-lang/rust")
     out.append("-" * 78)
     out.append(RUST_MIT)
-    for name, url, _, files in AUV2:
+    for name, url, _, _, files in WRAPPERS:
         out.append("=" * 78)
         out.append(f"{name}  {url}")
         out.append("-" * 78)

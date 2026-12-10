@@ -98,8 +98,8 @@ ditto "$bundles/IF-20.vst3" "$stage/VST3/IF-20.vst3"
 ditto "$bundles/IF-20.clap" "$stage/CLAP/IF-20.clap"
 ditto "$bundles/IF-20.component" "$stage/Components/IF-20.component"
 
-# The CLAP before the component, which then carries that same CLAP, signed.
-for kind in vst3 clap component; do
+# The CLAP before VST3 and AUv2, which each carry that same CLAP, signed.
+for kind in clap vst3 component; do
     case "$kind" in
     component) dir=Components ;;
     *) dir="$(echo "$kind" | tr '[:lower:]' '[:upper:]')" ;;
@@ -107,21 +107,22 @@ for kind in vst3 clap component; do
     b="$stage/$dir/IF-20.$kind"
     plist="$b/Contents/Info.plist"
     universal "$b/Contents/MacOS/IF-20"
-    if [ "$kind" = component ]; then
+    if [ "$kind" = vst3 ] || [ "$kind" = component ]; then
         if [ ! -d "$b/Contents/PlugIns/IF-20.clap" ]; then
             echo "macos/package.sh: $b has no embedded IF-20.clap (clap-wrapper's MACOS_EMBEDDED_CLAP_LOCATION)" >&2
             exit 1
         fi
         rm -rf "$b/Contents/PlugIns/IF-20.clap"
         ditto "$stage/CLAP/IF-20.clap" "$b/Contents/PlugIns/IF-20.clap"
-    else
+    fi
+    if [ "$kind" != component ]; then
         # package-macos.sh writes these; set again so that the installer's are certain.
         plutil -replace CFBundleIdentifier -string "com.idlefoundry.if-20.$kind" "$plist"
     fi
     plutil -replace CFBundleShortVersionString -string "$version" "$plist"
     plutil -replace CFBundleVersion -string "$version" "$plist"
     plutil -replace LSMinimumSystemVersion -string "$min_macos" "$plist"
-    plutil -replace NSHumanReadableCopyright -string "© 2026 Idle Foundry Ltd. GNU GPL version 3 or later." "$plist"
+    plutil -replace NSHumanReadableCopyright -string "© 2026 Idle Foundry Ltd. Apache-2.0." "$plist"
     mkdir -p "$b/Contents/Resources"
     docs "$b/Contents/Resources"
     sign "$b"
@@ -150,7 +151,7 @@ universal "$app/Contents/MacOS/if20-mcp"
 plutil -replace CFBundleShortVersionString -string "$version" "$plist"
 plutil -replace CFBundleVersion -string "$version" "$plist"
 plutil -replace LSMinimumSystemVersion -string "$min_macos" "$plist"
-plutil -replace NSHumanReadableCopyright -string "© 2026 Idle Foundry Ltd. GNU GPL version 3 or later." "$plist"
+plutil -replace NSHumanReadableCopyright -string "© 2026 Idle Foundry Ltd. Apache-2.0." "$plist"
 docs "$app/Contents/Resources"
 # The MCP bridge beside the application is nested code: signed before the bundle around it.
 sign "$app/Contents/MacOS/if20-mcp"
@@ -165,7 +166,7 @@ pkgbuild --quiet --root "$stage/Applications" --component-plist "$work/standalon
 
 resources="$work/resources"
 mkdir -p "$resources"
-cp "$root/LICENSE" "$resources/LICENSE.txt"
+write_combined_license "$resources/LICENSE.txt"
 for f in welcome.html conclusion.html; do
     sed "s/@VERSION@/$version/g" "$here/resources/$f" > "$resources/$f"
 done
@@ -193,12 +194,14 @@ for kind in vst3 clap component; do
     [ -d "$b" ] || { echo "macos/package.sh: the installer has no IF-20.$kind" >&2; exit 1; }
     universal "$b/Contents/MacOS/IF-20"
     for f in LICENSE.txt THIRD-PARTY-NOTICES.txt licenses/clap-LICENSE.txt \
-        licenses/clap-wrapper-LICENSE.txt licenses/AudioUnitSDK-LICENSE.txt; do
+        licenses/clap-wrapper-LICENSE.txt licenses/AudioUnitSDK-LICENSE.txt \
+        licenses/vst3sdk-LICENSE.txt; do
         [ -f "$b/Contents/Resources/$f" ] || { echo "macos/package.sh: IF-20.$kind lacks $f" >&2; exit 1; }
     done
     codesign --verify --strict "$b"
     echo "  IF-20.$kind -> /Library/Audio/Plug-Ins/$dir ($(lipo -archs "$b/Contents/MacOS/IF-20"), macOS $min_macos)"
 done
+universal "$expanded/vst3.pkg/Payload/IF-20.vst3/Contents/PlugIns/IF-20.clap/Contents/MacOS/IF-20"
 universal "$expanded/component.pkg/Payload/IF-20.component/Contents/PlugIns/IF-20.clap/Contents/MacOS/IF-20"
 b="$expanded/standalone.pkg/Payload/IF-20.app"
 [ -d "$b" ] || { echo "macos/package.sh: the installer has no IF-20.app" >&2; exit 1; }

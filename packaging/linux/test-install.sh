@@ -46,7 +46,8 @@ echo "== archive $(basename "$archive")"
 for f in IF-20.clap IF-20.vst3 if20-standalone if20-mcp IF-20.desktop com.idlefoundry.if20.png \
     install.sh uninstall.sh README.txt LICENSE.txt THIRD-PARTY-NOTICES.txt \
     licenses/clap-LICENSE.txt licenses/clap-wrapper-LICENSE.txt \
-    licenses/AudioUnitSDK-LICENSE.txt IF-20.vst3/Contents/Resources/LICENSE.txt; do
+    licenses/AudioUnitSDK-LICENSE.txt licenses/vst3sdk-LICENSE.txt \
+    IF-20.vst3/Contents/Resources/LICENSE.txt IF-20.vst3/Contents/Resources/IF-20.clap; do
     [ -e "$pkg/$f" ] || fail "the archive has no $f"
 done
 expect_mode "$pkg/install.sh" -rwxr-xr-x
