@@ -11,8 +11,8 @@ them.
 It plays as the original did (one voice) or as up to ten whole instruments, one per note, in
 stereo, with the patchbay, four extra LFOs, an arpeggiator, MPE and MIDI Learn on top.
 
-It is open-source software dual-licensed under MIT OR Apache-2.0 (`LICENSE-MIT`,
-`LICENSE-APACHE`). Copyright © 2026 Idle Foundry Ltd. See `TRADEMARKS.md` for brand,
+It is open-source software licensed under Apache-2.0 (`LICENSE`).
+Copyright © 2026 Idle Foundry Ltd. See `TRADEMARKS.md` for brand,
 trademark, and proprietary paid 4K `.ifskin` skin pack terms.
 
 **Status:** 0.1.x, in development. There is no published release yet: build it from source
@@ -374,7 +374,7 @@ Windows on request; `release.yml` builds and installs the three installers.
 
 ## Licence and trademarks
 
-Dual-licensed under [`MIT`](LICENSE-MIT) OR [`Apache-2.0`](LICENSE-APACHE); brand, product marks,
+Licensed under [`Apache-2.0`](LICENSE); brand, product marks,
 and proprietary paid 4K `.ifskin` skin packs are governed by [`TRADEMARKS.md`](TRADEMARKS.md).
 The third-party licences are in [`THIRD-PARTY-NOTICES.txt`](THIRD-PARTY-NOTICES.txt). Report
 security problems as [`SECURITY.md`](SECURITY.md) says.

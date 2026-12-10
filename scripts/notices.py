@@ -9,7 +9,7 @@ feature (the desktop application's audio and MIDI: cpal, midir and what they use
 plug-ins do not link but the installers ship), read from `cargo metadata` and
 Cargo.lock, with the licence files each crate ships; a crate that ships none gets its
 licence's standard text with its authors. Idle Foundry's own crates under the IF-20's licence
-(GPL-3.0-or-later, from github.com/idlefoundry: plugin-kit's and arp-contour) are left out.
+(Apache-2.0, from github.com/idlefoundry: plugin-kit's and arp-contour) are left out.
 The Rust standard library, built into every Rust binary, and the macOS Audio Unit's wrapper
 (third_party/) follow. Run it after any change to the dependencies, to rust-toolchain.toml or
 to the vendored wrapper:
@@ -83,13 +83,16 @@ def metadata(platform):
 def own(p):
     """Idle Foundry's own code under the IF-20's licence: the workspace's crates, plugin-kit's
     crates and arp-contour (from github.com/idlefoundry). The third-party
-    crates plugin-kit carries (NIH-plug, baseview, softbuffer, ...) keep their own licences and
-    are listed."""
+    crates plugin-kit carries (NIH-plug, baseview, softbuffer, cpal, ...) keep their own
+    licences and are listed."""
     src = p.get("source") or ""
+    manifest = (p.get("manifest_path") or "").replace("\\", "/")
+    if "/third_party/" in manifest:
+        return False
     lic = p.get("license") or ""
     return p["name"].startswith("plugin-kit-") or (
         "github.com/idlefoundry/" in src
-        and (lic == "MIT OR Apache-2.0" or lic.startswith("GPL-3.0"))
+        and (lic == "Apache-2.0" or lic.startswith("GPL-3.0"))
     )
 
 
@@ -210,8 +213,8 @@ def render():
     out = []
     out.append("THIRD-PARTY NOTICES FOR THE IF-20\n")
     out.append(
-        "The IF-20, copyright © 2026 Idle Foundry Ltd., is open-source software dual-licensed\n"
-        "under MIT OR Apache-2.0 (LICENSE-MIT, LICENSE-APACHE; see TRADEMARKS.md); its source is\n"
+        "The IF-20, copyright © 2026 Idle Foundry Ltd., is open-source software licensed\n"
+        "under Apache-2.0 (LICENSE; see TRADEMARKS.md); its source is\n"
         "at https://github.com/idlefoundry/if-20, and the code it shares with Idle Foundry's other\n"
         "plug-ins at https://github.com/idlefoundry/plugin-kit and\n"
         "https://github.com/idlefoundry/arp-contour. Its plug-ins are built with the works below,\n"

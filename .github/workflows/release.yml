@@ -270,7 +270,7 @@ jobs:
           cd installers
           echo "The macOS installer is $(cat macos-signing-status.txt 2> /dev/null || echo missing)."
           sha256sum $(ls IF-20-* | grep -v '\.sha256$') > SHA256SUMS.txt
-          cp ../THIRD-PARTY-NOTICES.txt ../LICENSE-MIT ../LICENSE-APACHE ../TRADEMARKS.md .
+          cp ../THIRD-PARTY-NOTICES.txt ../LICENSE ../TRADEMARKS.md .
           cat SHA256SUMS.txt
           sha256sum -c SHA256SUMS.txt
 

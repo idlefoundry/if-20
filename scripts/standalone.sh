@@ -54,13 +54,11 @@ Darwin)
         -output "$app/Contents/MacOS/if20-mcp"
     cp "$resources/IF-20.icns" "$app/Contents/Resources/"
     {
-        cat LICENSE-MIT
-        printf '\n==============================================================================\n\n'
-        cat LICENSE-APACHE
+        cat LICENSE
         printf '\n==============================================================================\n\n'
         cat TRADEMARKS.md
     } > "$app/Contents/Resources/LICENSE.txt"
-    cp LICENSE-MIT LICENSE-APACHE TRADEMARKS.md THIRD-PARTY-NOTICES.txt "$app/Contents/Resources/"
+    cp LICENSE TRADEMARKS.md THIRD-PARTY-NOTICES.txt "$app/Contents/Resources/"
     # The microphone's reason: the External Signal Processor's input is an audio input the
     # player may choose in the editor (disabled until then, when macOS never asks).
     python3 - "$app/Contents/Info.plist" "$version" <<'PY'
@@ -81,7 +79,7 @@ with open(path, "wb") as stream:
         "LSMinimumSystemVersion": "11.0",
         "NSHighResolutionCapable": True,
         "NSMicrophoneUsageDescription": "IF-20 plays the audio input you choose through its External Signal Processor.",
-        "NSHumanReadableCopyright": "© 2026 Idle Foundry Ltd. MIT OR Apache-2.0.",
+        "NSHumanReadableCopyright": "© 2026 Idle Foundry Ltd. Apache-2.0.",
     }, stream)
 PY
     # Apple's lipo versions differ in parsing architecture lists: each slice checked alone.

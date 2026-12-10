@@ -25,7 +25,7 @@ target_dir="$(cd "$target_dir" && pwd)"
 bundles="$target_dir/bundled"
 out="$target_dir/packages"
 
-# The licence files every installer carries: the plug-in's own (MIT OR Apache-2.0 plus
+# The licence files every installer carries: the plug-in's own (Apache-2.0 plus
 # TRADEMARKS.md) combined as LICENSE.txt (and individually in licenses/), the notices of
 # everything built into it (scripts/notices.py) as THIRD-PARTY-NOTICES.txt, and, in licenses/,
 # the vendored sources' own licence files (third_party/: the CLAP headers and the macOS Audio
@@ -36,13 +36,11 @@ vendored_licences=(
     "third_party/AudioUnitSDK/LICENSE.txt:AudioUnitSDK-LICENSE.txt"
 )
 
-# write_combined_license <dest>: writes MIT + Apache-2.0 + TRADEMARKS.md into one plain-text
+# write_combined_license <dest>: writes Apache-2.0 + TRADEMARKS.md into one plain-text
 # LICENSE.txt for installer licence screens and bundle Resources.
 write_combined_license() {
     {
-        cat "$root/LICENSE-MIT"
-        printf '\n==============================================================================\n\n'
-        cat "$root/LICENSE-APACHE"
+        cat "$root/LICENSE"
         printf '\n==============================================================================\n\n'
         cat "$root/TRADEMARKS.md"
     } > "$1"
@@ -60,7 +58,7 @@ packaging_start() {
             exit 1
         fi
     done
-    for f in LICENSE-MIT LICENSE-APACHE TRADEMARKS.md THIRD-PARTY-NOTICES.txt "${vendored_licences[@]%%:*}"; do
+    for f in LICENSE TRADEMARKS.md THIRD-PARTY-NOTICES.txt "${vendored_licences[@]%%:*}"; do
         [ -f "$root/$f" ] || { echo "packaging: $root/$f is missing" >&2; exit 1; }
     done
 }
@@ -71,8 +69,7 @@ docs() {
     local f
     mkdir -p "$1/licenses"
     write_combined_license "$1/LICENSE.txt"
-    cp "$root/LICENSE-MIT" "$1/licenses/LICENSE-MIT.txt"
-    cp "$root/LICENSE-APACHE" "$1/licenses/LICENSE-APACHE.txt"
+    cp "$root/LICENSE" "$1/licenses/LICENSE.txt"
     cp "$root/TRADEMARKS.md" "$1/licenses/TRADEMARKS.md"
     cp "$root/THIRD-PARTY-NOTICES.txt" "$1/THIRD-PARTY-NOTICES.txt"
     for f in "${vendored_licences[@]}"; do

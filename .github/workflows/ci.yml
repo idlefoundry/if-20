@@ -32,8 +32,7 @@ on:
       - "art/**"
       - "preview/**"
       - ".agents/**"
-      - "LICENSE-MIT"
-      - "LICENSE-APACHE"
+      - "LICENSE"
       - "TRADEMARKS.md"
   pull_request:
     paths-ignore:
@@ -41,8 +40,7 @@ on:
       - "art/**"
       - "preview/**"
       - ".agents/**"
-      - "LICENSE-MIT"
-      - "LICENSE-APACHE"
+      - "LICENSE"
       - "TRADEMARKS.md"
   workflow_dispatch:
     inputs:
@@ -178,14 +176,11 @@ jobs:
             if [ -e "target/bundled/$b" ]; then cp -pR "target/bundled/$b" "$stage/"; fi
           done
           {
-            cat LICENSE-MIT
-            printf '\n==============================================================================\n\n'
-            cat LICENSE-APACHE
+            cat LICENSE
             printf '\n==============================================================================\n\n'
             cat TRADEMARKS.md
           } > "$stage/licenses/IF-20-LICENSE.txt"
-          cp LICENSE-MIT "$stage/licenses/LICENSE-MIT.txt"
-          cp LICENSE-APACHE "$stage/licenses/LICENSE-APACHE.txt"
+          cp LICENSE "$stage/licenses/LICENSE.txt"
           cp TRADEMARKS.md "$stage/licenses/TRADEMARKS.md"
           cp third_party/clap-wrapper/LICENSE "$stage/licenses/clap-wrapper-LICENSE.txt"
           cp third_party/AudioUnitSDK/LICENSE.txt "$stage/licenses/AudioUnitSDK-LICENSE.txt"

@@ -1,7 +1,7 @@
 # Packaging and releases
 
 The IF-20's installers, one per platform, as the CA-72 makes its own (its `scripts/package.sh`
-and `scripts/installer/`). Each carries `LICENSE.txt` (MIT OR Apache-2.0 + `TRADEMARKS.md`),
+and `scripts/installer/`). Each carries `LICENSE.txt` (Apache-2.0 + `TRADEMARKS.md`),
 `THIRD-PARTY-NOTICES.txt` (written by `scripts/notices.py`; CI fails when it is out of date)
 and `licenses/` (the vendored CLAP, clap-wrapper and AudioUnitSDK licences), beside the
 plug-ins and inside each bundle's `Contents/Resources`. Each also installs the desktop
@@ -82,7 +82,7 @@ In CI (`.github/workflows/release.yml`) the same come from the repository secret
    `python3 scripts/notices.py`, merge.
 2. Push the tag `v<version>`. `release.yml` builds the three installers, installs and validates
    each on a clean runner, waits for `ci.yml` on the same commit to pass on macOS, Windows and
-   Linux (`packaging/ci-gate.sh`), then puts them with `SHA256SUMS.txt`, `LICENSE-MIT`, `LICENSE-APACHE`, `TRADEMARKS.md` and
+   Linux (`packaging/ci-gate.sh`), then puts them with `SHA256SUMS.txt`, `LICENSE`, `TRADEMARKS.md` and
    `THIRD-PARTY-NOTICES.txt` into a **draft** release (`packaging/release-draft.sh`; only that
    job can write to the repository). A release already published is never changed, and the
    draft's earlier `SHA256SUMS.txt` lines for files the run does not bring are kept

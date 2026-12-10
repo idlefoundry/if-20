@@ -2,7 +2,7 @@
 name = "if20-plugin"
 version.workspace = true
 edition = "2021"
-license = "MIT OR Apache-2.0"
+license = "Apache-2.0"
 publish = false
 description = "IF-20: real-time Korg MS-20 REV 1 / REV 2 (2026-11-23 hardware reference) polyphonic stereo synthesizer with 4K 3D-lit Cycles UI"
 
