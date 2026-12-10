@@ -42,6 +42,9 @@ cp "$bundles/IF-20.clap" "$stage/"
 for f in "${standalone[@]}"; do cp "$bundles/$f" "$stage/"; done
 chmod 755 "$stage/IF-20.clap" "$stage"/IF-20.vst3/Contents/*/IF-20.so "$stage/if20-standalone" \
     "$stage/if20-mcp"
+if [ -f "$stage/IF-20.vst3/Contents/Resources/IF-20.clap" ]; then
+    chmod 755 "$stage/IF-20.vst3/Contents/Resources/IF-20.clap"
+fi
 chmod 644 "$stage/IF-20.desktop" "$stage/com.idlefoundry.if20.png"
 mkdir -p "$stage/IF-20.vst3/Contents/Resources"
 docs "$stage/IF-20.vst3/Contents/Resources"

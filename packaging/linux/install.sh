@@ -87,6 +87,9 @@ $use_sudo rm -rf "$vst3/IF-20.vst3.new"
 $use_sudo cp -R "$here/IF-20.vst3" "$vst3/IF-20.vst3.new"
 $use_sudo chmod -R u=rwX,go=rX "$vst3/IF-20.vst3.new"
 $use_sudo chmod 755 "$vst3"/IF-20.vst3.new/Contents/*/IF-20.so
+if [ -f "$vst3/IF-20.vst3.new/Contents/Resources/IF-20.clap" ]; then
+    $use_sudo chmod 755 "$vst3/IF-20.vst3.new/Contents/Resources/IF-20.clap"
+fi
 $use_sudo rm -rf "$vst3/IF-20.vst3"
 $use_sudo mv "$vst3/IF-20.vst3.new" "$vst3/IF-20.vst3"
 $use_sudo install -m 755 "$here/IF-20.clap" "$clap/IF-20.clap"

@@ -160,14 +160,29 @@ jobs:
           "$app" --help
           if "$app" --no-such-option; then echo "::error::an unknown option was accepted"; exit 1; fi
 
+      - name: Steinberg VST3 SDK v3.8.1_build_84 (MIT), cached
+        id: vst3sdk
+        uses: actions/cache@v5
+        with:
+          path: ~/vst3sdk-v3.8.1_build_84
+          key: vst3sdk-v3.8.1_build_84-v1
+
+      - name: Steinberg VST3 SDK v3.8.1_build_84 (MIT), checked out
+        if: steps.vst3sdk.outputs.cache-hit != 'true'
+        run: |
+          rm -rf "$HOME/vst3sdk-v3.8.1_build_84"
+          git clone -q --depth 1 --branch v3.8.1_build_84 https://github.com/steinbergmedia/vst3sdk.git "$HOME/vst3sdk-v3.8.1_build_84"
+          git -C "$HOME/vst3sdk-v3.8.1_build_84" submodule update -q --init --depth 1 base cmake pluginterfaces public.sdk
+
       - name: Bundles
         env:
           IF20_NO_TIMING_LIMITS: "1"
-        run: scripts/bundle.sh
+        run: VST3_SDK_DIR="$HOME/vst3sdk-v3.8.1_build_84" scripts/bundle.sh
 
       # One .tar.gz, because upload-artifact drops the executable bit (the macOS bundles' binaries
       # would arrive 0644), with the licences of the code the bundles carry: the plug-in's own and,
-      # for the AUv2 component, clap-wrapper's (MIT), AudioUnitSDK's (Apache 2.0) and CLAP's (MIT).
+      # for the AUv2 and VST3 wrappers, clap-wrapper's (MIT), AudioUnitSDK's (Apache 2.0), CLAP's
+      # (MIT) and Steinberg's VST3 SDK (MIT).
       - name: Bundle archive
         run: |
           stage="$RUNNER_TEMP/IF-20-${{ matrix.name }}"
@@ -185,6 +200,7 @@ jobs:
           cp third_party/clap-wrapper/LICENSE "$stage/licenses/clap-wrapper-LICENSE.txt"
           cp third_party/AudioUnitSDK/LICENSE.txt "$stage/licenses/AudioUnitSDK-LICENSE.txt"
           cp third_party/clap/LICENSE "$stage/licenses/clap-LICENSE.txt"
+          cp third_party/vst3sdk-LICENSE.txt "$stage/licenses/vst3sdk-LICENSE.txt"
           mkdir -p target/artifacts
           tar -czf "target/artifacts/IF-20-${{ matrix.name }}.tar.gz" -C "$RUNNER_TEMP" "IF-20-${{ matrix.name }}"
           tar -tzvf "target/artifacts/IF-20-${{ matrix.name }}.tar.gz" | head -n 40

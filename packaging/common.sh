@@ -34,6 +34,7 @@ vendored_licences=(
     "third_party/clap/LICENSE:clap-LICENSE.txt"
     "third_party/clap-wrapper/LICENSE:clap-wrapper-LICENSE.txt"
     "third_party/AudioUnitSDK/LICENSE.txt:AudioUnitSDK-LICENSE.txt"
+    "third_party/vst3sdk-LICENSE.txt:vst3sdk-LICENSE.txt"
 )
 
 # write_combined_license <dest>: writes Apache-2.0 + TRADEMARKS.md into one plain-text

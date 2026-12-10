@@ -66,7 +66,8 @@ if [ -n "${IF20_WINDOWS_SIGN_PFX:-}" ]; then
     pfx="$(cygpath -w "$IF20_WINDOWS_SIGN_PFX")"
     sign_args=(sign /fd sha256 /f "$pfx" /p "$IF20_WINDOWS_SIGN_PASSWORD" /tr "$ts" /td sha256)
     # The binaries the hosts load and the application, before Inno Setup packs them.
-    for f in "$stage/IF-20.clap" "$stage/IF-20.vst3/Contents/x86_64-win/IF-20.vst3" "$stage/IF-20.exe" \
+    for f in "$stage/IF-20.clap" "$stage/IF-20.vst3/Contents/x86_64-win/IF-20.vst3" \
+        "$stage/IF-20.vst3/Contents/Resources/IF-20.clap" "$stage/IF-20.exe" \
         "$stage/if20-mcp.exe"; do
         MSYS2_ARG_CONV_EXCL='*' "$signtool" "${sign_args[@]}" "$(cygpath -w "$f")"
         MSYS2_ARG_CONV_EXCL='*' "$signtool" verify /pa "$(cygpath -w "$f")"

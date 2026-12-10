@@ -36,16 +36,19 @@ PLATFORMS = [
     "x86_64-pc-windows-msvc",
     "x86_64-unknown-linux-gnu",
 ]
-# The Audio Unit's wrapper and what it is built with, vendored (third_party/README.md): the
+# The Audio Unit and VST3 wrappers and what they are built with (third_party/): the
 # name, where it is from, its licence, and the files whose text is its notice.
-AUV2 = [
+WRAPPERS = [
     ("clap-wrapper 0.16.0", "https://github.com/free-audio/clap-wrapper", "MIT",
-     ["third_party/clap-wrapper/LICENSE"]),
-    ("CLAP 1.2.6", "https://github.com/free-audio/clap", "MIT", ["third_party/clap/LICENSE"]),
+     "the Audio Unit and VST3 wrappers", ["third_party/clap-wrapper/LICENSE"]),
+    ("CLAP 1.2.6", "https://github.com/free-audio/clap", "MIT",
+     "the Audio Unit and VST3 wrappers", ["third_party/clap/LICENSE"]),
     ("{fmt}, as clap-wrapper 0.16.0 vendors it", "https://github.com/fmtlib/fmt", "MIT",
-     ["third_party/clap-wrapper/libs/fmt/fmt/format.h"]),
+     "the Audio Unit and VST3 wrappers", ["third_party/clap-wrapper/libs/fmt/fmt/format.h"]),
     ("AudioUnitSDK 1.1.0, by Apple", "https://github.com/apple/AudioUnitSDK", "Apache-2.0",
-     ["third_party/AudioUnitSDK/LICENSE.txt"]),
+     "the Audio Unit", ["third_party/AudioUnitSDK/LICENSE.txt"]),
+    ("Steinberg VST3 SDK v3.8.1_build_84", "https://github.com/steinbergmedia/vst3sdk", "MIT",
+     "the VST3 wrapper", ["third_party/vst3sdk-LICENSE.txt"]),
 ]
 LICENCE_FILE = re.compile(r"^(licen[cs]e|copying|notice|unlicense|copyright)", re.I)
 
@@ -231,8 +234,8 @@ def render():
         out.append(f"  {p['name']} {p['version']}  ({expr}" + (", used under MIT)" if mit_elected(expr) and expr != "MIT" else ")"))
     out.append("")
     out.append(f"  The Rust standard library, Rust {toolchain()}  (MIT OR Apache-2.0, used under MIT)")
-    for name, _, expr, _ in AUV2:
-        out.append(f"  {name}  ({expr}; the Audio Unit)")
+    for name, _, expr, scope, _ in WRAPPERS:
+        out.append(f"  {name}  ({expr}; {scope})")
     out.append("")
     for body, members in sorted(groups.values(), key=lambda g: (g[1][0]["name"], g[1][0]["version"])):
         out.append("=" * 78)
@@ -246,7 +249,7 @@ def render():
     out.append("  https://github.com/rust-lang/rust")
     out.append("-" * 78)
     out.append(RUST_MIT)
-    for name, url, _, files in AUV2:
+    for name, url, _, _, files in WRAPPERS:
         out.append("=" * 78)
         out.append(f"{name}  {url}")
         out.append("-" * 78)

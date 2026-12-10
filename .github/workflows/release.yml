@@ -199,8 +199,23 @@ jobs:
             echo "IF20_WINDOWS_SIGN_PASSWORD=$PFX_PASSWORD"
           } >> "$GITHUB_ENV"
 
+      - name: Steinberg VST3 SDK v3.8.1_build_84 (MIT), cached
+        id: vst3sdk
+        uses: actions/cache@v5
+        with:
+          path: ~/vst3sdk-v3.8.1_build_84
+          key: vst3sdk-v3.8.1_build_84-v1
+
+      - name: Steinberg VST3 SDK v3.8.1_build_84 (MIT), checked out
+        if: steps.vst3sdk.outputs.cache-hit != 'true'
+        run: |
+          rm -rf "$HOME/vst3sdk-v3.8.1_build_84"
+          git clone -q --depth 1 --branch v3.8.1_build_84 https://github.com/steinbergmedia/vst3sdk.git "$HOME/vst3sdk-v3.8.1_build_84"
+          git -C "$HOME/vst3sdk-v3.8.1_build_84" submodule update -q --init --depth 1 base cmake pluginterfaces public.sdk
+
       - name: Bundles
         run: |
+          export VST3_SDK_DIR="$HOME/vst3sdk-v3.8.1_build_84"
           if [ "$RUNNER_OS" = macOS ]; then
             IF20_UNIVERSAL=1 scripts/bundle.sh
           else
