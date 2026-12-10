@@ -165,7 +165,7 @@ pkgbuild --quiet --root "$stage/Applications" --component-plist "$work/standalon
 
 resources="$work/resources"
 mkdir -p "$resources"
-cp "$root/LICENSE" "$resources/LICENSE.txt"
+write_combined_license "$resources/LICENSE.txt"
 for f in welcome.html conclusion.html; do
     sed "s/@VERSION@/$version/g" "$here/resources/$f" > "$resources/$f"
 done

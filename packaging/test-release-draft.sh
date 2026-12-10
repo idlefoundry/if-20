@@ -36,7 +36,9 @@ case "$1 $2" in
     case "$*" in
     *assets*)
         [ ! -f "$STUB/earlier-sums" ] || echo SHA256SUMS.txt
-        echo LICENSE ;;
+        echo LICENSE-MIT
+        echo LICENSE-APACHE
+        echo TRADEMARKS.md ;;
     *)
         echo x >> "$STUB/draft-views"
         if [ -f "$STUB/garbled-after" ] && [ "$(wc -l < "$STUB/draft-views")" -gt "$(cat "$STUB/garbled-after")" ]; then
@@ -74,7 +76,9 @@ artifact() {
             sha256sum "$f" > "$f.sha256"
         done
         echo "$1" > macos-signing-status.txt
-        echo licence > LICENSE
+        echo mit > LICENSE-MIT
+        echo apache > LICENSE-APACHE
+        echo trademarks > TRADEMARKS.md
         echo notices > THIRD-PARTY-NOTICES.txt)
 }
 stub() {
@@ -88,7 +92,7 @@ stub none
 artifact unsigned
 "$here/release-draft.sh" "$tmp/art" > "$tmp/out" 2>&1 || { cat "$tmp/out"; fail "release-draft.sh failed"; }
 [ "$(cat "$STUB/state")" = draft ] || fail "no draft created"
-for f in IF-20-9.9.9-Windows-setup.exe IF-20-9.9.9-Linux-x86_64.tar.gz SHA256SUMS.txt LICENSE THIRD-PARTY-NOTICES.txt; do
+for f in IF-20-9.9.9-Windows-setup.exe IF-20-9.9.9-Linux-x86_64.tar.gz SHA256SUMS.txt LICENSE-MIT LICENSE-APACHE TRADEMARKS.md THIRD-PARTY-NOTICES.txt; do
     [ -f "$STUB/uploaded/$f" ] || fail "$f not uploaded"
 done
 [ ! -e "$STUB/uploaded/IF-20-9.9.9-macOS.pkg" ] || fail "the unsigned macOS installer was uploaded"
