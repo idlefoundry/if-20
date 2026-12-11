@@ -38,7 +38,7 @@ plugin-kit-skin-pack.workspace = true
 # Update checks (K-UPDATE) and AI agents over MCP (K-AGENT).
 plugin-kit-update.workspace = true
 plugin-kit-agent.workspace = true
-arp-contour = { git = "https://github.com/idlefoundry/arp-contour", rev = "84025323fd0591f37f4ca2167cb545d1c64e5433" }
+arp-contour = { git = "https://github.com/idlefoundry/arp-contour", rev = "0343b286d494544e247226532a8134a32dc36bdc" }
 nih_plug.workspace = true
 baseview.workspace = true
 keyboard-types = { version = "0.6.2", default-features = false }
