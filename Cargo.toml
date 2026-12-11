@@ -15,26 +15,25 @@ ms20-circuit = { path = "crates/ms20-circuit" }
 # CA-72's P1 parity): the ngspice runner and analysis the labs share, the real-time circuit
 # engine (K-CIRCUIT, with K-CIRCUIT-OTA), the kit's nih-plug, baseview and softbuffer, the
 # stereo stage (K6/K7), the voice workers (K-POOL) and MIDI Learn (K3). The commit is the kit's
-# `main` (pull request 24, K-CIRCUIT-LIVE) plus K-CIRCUIT-OTA (branch `circuit-wayb`), whose
-# vendored nih-plug, baseview and softbuffer are byte-identical to `main`'s. A fix to any of
-# them is made there, never here; moving the pin moves every crate together.
-plugin-kit-spice = { git = "https://github.com/idlefoundry/plugin-kit", rev = "f3973bea670d984731f75a36402e190da76a485f" }
-plugin-kit-analysis = { git = "https://github.com/idlefoundry/plugin-kit", rev = "f3973bea670d984731f75a36402e190da76a485f" }
-plugin-kit-circuit = { git = "https://github.com/idlefoundry/plugin-kit", rev = "f3973bea670d984731f75a36402e190da76a485f" }
-plugin-kit-stereo = { git = "https://github.com/idlefoundry/plugin-kit", rev = "f3973bea670d984731f75a36402e190da76a485f" }
-plugin-kit-pool = { git = "https://github.com/idlefoundry/plugin-kit", rev = "f3973bea670d984731f75a36402e190da76a485f" }
-plugin-kit-learn = { git = "https://github.com/idlefoundry/plugin-kit", rev = "f3973bea670d984731f75a36402e190da76a485f" }
-nih_plug = { git = "https://github.com/idlefoundry/plugin-kit", rev = "f3973bea670d984731f75a36402e190da76a485f", default-features = false }
-baseview = { git = "https://github.com/idlefoundry/plugin-kit", rev = "f3973bea670d984731f75a36402e190da76a485f" }
-softbuffer = { git = "https://github.com/idlefoundry/plugin-kit", rev = "f3973bea670d984731f75a36402e190da76a485f", default-features = false }
+# Apache-2.0 `main` (`2aa315b9`, after pull requests 36, 37 and 38). A fix to any of them is
+# made there, never here; moving the pin moves every crate together.
+plugin-kit-spice = { git = "https://github.com/idlefoundry/plugin-kit", rev = "2aa315b9a368ba0d2c4197aad5eeef396b1ddb60" }
+plugin-kit-analysis = { git = "https://github.com/idlefoundry/plugin-kit", rev = "2aa315b9a368ba0d2c4197aad5eeef396b1ddb60" }
+plugin-kit-circuit = { git = "https://github.com/idlefoundry/plugin-kit", rev = "2aa315b9a368ba0d2c4197aad5eeef396b1ddb60" }
+plugin-kit-stereo = { git = "https://github.com/idlefoundry/plugin-kit", rev = "2aa315b9a368ba0d2c4197aad5eeef396b1ddb60" }
+plugin-kit-pool = { git = "https://github.com/idlefoundry/plugin-kit", rev = "2aa315b9a368ba0d2c4197aad5eeef396b1ddb60" }
+plugin-kit-learn = { git = "https://github.com/idlefoundry/plugin-kit", rev = "2aa315b9a368ba0d2c4197aad5eeef396b1ddb60" }
+nih_plug = { git = "https://github.com/idlefoundry/plugin-kit", rev = "2aa315b9a368ba0d2c4197aad5eeef396b1ddb60", default-features = false }
+baseview = { git = "https://github.com/idlefoundry/plugin-kit", rev = "2aa315b9a368ba0d2c4197aad5eeef396b1ddb60" }
+softbuffer = { git = "https://github.com/idlefoundry/plugin-kit", rev = "2aa315b9a368ba0d2c4197aad5eeef396b1ddb60", default-features = false }
 # Skin packs (K-SKIN-PACK), read as untrusted input, at the same commit as every crate above.
-plugin-kit-skin-pack = { git = "https://github.com/idlefoundry/plugin-kit", rev = "f3973bea670d984731f75a36402e190da76a485f" }
+plugin-kit-skin-pack = { git = "https://github.com/idlefoundry/plugin-kit", rev = "2aa315b9a368ba0d2c4197aad5eeef396b1ddb60" }
 # The desktop application's audio, MIDI, device settings and saved session (the kit's nih-plug
 # `standalone-production` feature builds on it), at the same commit as every crate above.
-plugin-kit-standalone = { git = "https://github.com/idlefoundry/plugin-kit", rev = "f3973bea670d984731f75a36402e190da76a485f" }
+plugin-kit-standalone = { git = "https://github.com/idlefoundry/plugin-kit", rev = "2aa315b9a368ba0d2c4197aad5eeef396b1ddb60" }
 # Update checks (K-UPDATE) and AI agents over MCP (K-AGENT), at the same commit as every crate above.
-plugin-kit-update = { git = "https://github.com/idlefoundry/plugin-kit", rev = "f3973bea670d984731f75a36402e190da76a485f" }
-plugin-kit-agent = { git = "https://github.com/idlefoundry/plugin-kit", rev = "f3973bea670d984731f75a36402e190da76a485f" }
+plugin-kit-update = { git = "https://github.com/idlefoundry/plugin-kit", rev = "2aa315b9a368ba0d2c4197aad5eeef396b1ddb60" }
+plugin-kit-agent = { git = "https://github.com/idlefoundry/plugin-kit", rev = "2aa315b9a368ba0d2c4197aad5eeef396b1ddb60" }
 libm = "0.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
