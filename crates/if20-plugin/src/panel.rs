@@ -6,6 +6,7 @@
     clippy::unnecessary_cast,
     clippy::new_without_default
 )]
+pub mod wave4;
 use serde::Deserialize;
 use std::collections::HashMap;
 use tiny_skia::{
@@ -270,6 +271,8 @@ pub type FaceRect = [u32; 4];
 pub struct PanelRenderer {
     pub manifest: Manifest,
     face: Pixmap,
+    wave: Option<std::sync::Arc<wave4::Pack>>,
+    pub motion: wave4::Motion,
     knob_large: Vec<Pixmap>,
     knob_detent: Vec<Pixmap>,
     knob_small: Vec<Pixmap>,
@@ -293,6 +296,8 @@ pub struct PanelRenderer {
     prev_cables: Vec<Cable>,
     prev_pending: Option<PendingPatch>,
     prev_placed_bounds: Option<FaceRect>,
+    cords: Vec<(Cable, wave4::CordLayer)>,
+    bends: HashMap<(usize, usize), [f32; 2]>,
     prev_pending_bounds: Option<FaceRect>,
     prev_rings: Vec<RingState>,
 
@@ -973,6 +978,8 @@ impl PanelRenderer {
         Self {
             manifest,
             face: stacked_face,
+            wave: None,
+            motion: Default::default(),
             knob_large,
             knob_detent,
             knob_small,
@@ -992,6 +999,8 @@ impl PanelRenderer {
             prev_cables: Vec::new(),
             prev_pending: None,
             prev_placed_bounds: None,
+            cords: Vec::new(),
+            bends: HashMap::new(),
             prev_pending_bounds: None,
             prev_rings: Vec::new(),
             output,
@@ -1316,6 +1325,14 @@ impl PanelRenderer {
 
     fn output_button_rect(&self, idx: usize) -> FaceRect {
         let b = &self.output.manifest.buttons[idx];
+        if self.wave.is_some() {
+            let [x, y] = b.pos;
+            return pixel_bounds(
+                [x - b.w * 0.5, y - b.h * 0.5, x + b.w * 0.5, y + b.h * 0.5],
+                self.manifest.face.w,
+                self.manifest.face.h,
+            );
+        }
         let (frames, anc) = if b.small {
             (&self.output.illum_btn_sm, self.output.btn_sm_anchor)
         } else {
@@ -1532,20 +1549,33 @@ impl PanelRenderer {
         )
     }
 
-    fn cord_bounds(&self, a: [f32; 2], b: [f32; 2]) -> FaceRect {
+    fn cord_bounds(&self, a: [f32; 2], b: [f32; 2], bend: Option<[f32; 2]>) -> FaceRect {
         let s = self.scale_k();
         // A quadratic's sag contributes at most half the control-point offset. Include
         // the displaced shadow, round stroke caps and the antialiasing fringe.
         let pad = 28.0 * s + 2.0;
+        let [dx, dy] = bend.unwrap_or_else(|| [0., cable_sag(a, b, s)]);
         pixel_bounds(
             [
-                a[0].min(b[0]) - pad,
-                a[1].min(b[1]) - pad,
-                a[0].max(b[0]) + pad,
-                a[1].max(b[1]) + cable_sag(a, b, s) * 0.5 + pad,
+                a[0].min(b[0]) + dx.min(0.) * 0.5 - pad,
+                a[1].min(b[1]) + dy.min(0.) * 0.5 - pad,
+                a[0].max(b[0]) + dx.max(0.) * 0.5 + pad,
+                a[1].max(b[1]) + dy.max(0.) * 0.5 + pad,
             ],
             self.manifest.face.w,
             self.active_h(),
+        )
+    }
+
+    fn placed_cable_rect(&self, c: &Cable) -> FaceRect {
+        let pa = self.manifest.jacks[c.a].pos;
+        let pb = self.manifest.jacks[c.b].pos;
+        union_rect(
+            self.cord_bounds(pa, pb, self.bends.get(&(c.a, c.b)).copied()),
+            union_rect(
+                self.plug_bounds(c.a, c.color_idx),
+                self.plug_bounds(c.b, c.color_idx),
+            ),
         )
     }
 
@@ -1566,7 +1596,13 @@ impl PanelRenderer {
     fn pending_patch_bounds(&self, patch: PendingPatch) -> FaceRect {
         let mut bounds = union_rect(
             self.plug_bounds(patch.from, patch.color_idx),
-            self.cord_bounds(self.manifest.jacks[patch.from].pos, patch.end),
+            self.cord_bounds(
+                self.manifest.jacks[patch.from].pos,
+                patch.end,
+                patch
+                    .snapped_to
+                    .and_then(|to| self.bends.get(&(patch.from, to)).copied()),
+            ),
         );
         if let Some(to) = patch.snapped_to {
             bounds = union_rect(bounds, self.plug_bounds(to, patch.color_idx));
@@ -1592,6 +1628,9 @@ impl PanelRenderer {
         let k = &self.manifest.knobs[idx];
         let fw = self.manifest.face.w;
         let fh = self.manifest.face.h;
+        if let Some(p) = &self.wave {
+            return p.knob_bounds(k);
+        }
         let meta = &self.manifest.sprites[&k.sprite];
         let x0 = (k.pos[0] - meta.anchor[0]).round() as i32;
         let y0 = (k.pos[1] - meta.anchor[1]).round() as i32;
@@ -1607,6 +1646,9 @@ impl PanelRenderer {
 
     fn switch_rect(&self, idx: usize) -> FaceRect {
         let sw = &self.manifest.switches[idx];
+        if self.wave.is_some() {
+            return wave4::bounds(sw.pos, 52.);
+        }
         let meta = &self.manifest.sprites["slide_switch"];
         let x0 = (sw.pos[0] - meta.anchor[0]).round() as i32;
         let y0 = (sw.pos[1] - meta.anchor[1]).round() as i32;
@@ -1621,6 +1663,9 @@ impl PanelRenderer {
     }
 
     fn trig_rect(&self) -> FaceRect {
+        if self.wave.is_some() {
+            return wave4::bounds(self.manifest.trig_sw.pos, 37.);
+        }
         let meta = &self.manifest.sprites["trig_button"];
         let x0 = (self.manifest.trig_sw.pos[0] - meta.anchor[0]).round() as i32;
         let y0 = (self.manifest.trig_sw.pos[1] - meta.anchor[1]).round() as i32;
@@ -1636,6 +1681,9 @@ impl PanelRenderer {
 
     fn led_rect(&self, idx: usize) -> FaceRect {
         let l = &self.manifest.leds[idx];
+        if self.wave.is_some() {
+            return wave4::bounds(l.pos, 47.);
+        }
         let r = (50.0 * self.scale_k()).ceil() as i32;
         clamp_rect(
             l.pos[0].round() as i32 - r,
@@ -1681,6 +1729,7 @@ impl PanelRenderer {
         if self.active_drawer != self.prev_drawer {
             self.full_dirty = true;
             self.prev_drawer = self.active_drawer;
+            self.cords.clear();
         }
 
         let cur_knobs: Vec<f32> = self
@@ -1705,21 +1754,16 @@ impl PanelRenderer {
             leds.esptrig.clamp(0.0, 1.0),
         ];
         let cur_pending = self.pending_patch();
-        let placed_bounds = self
-            .cables
-            .iter()
-            .map(|c| {
-                let pa = self.manifest.jacks[c.a].pos;
-                let pb = self.manifest.jacks[c.b].pos;
-                union_rect(
-                    self.cord_bounds(pa, pb),
-                    union_rect(
-                        self.plug_bounds(c.a, c.color_idx),
-                        self.plug_bounds(c.b, c.color_idx),
-                    ),
-                )
-            })
-            .reduce(union_rect);
+        if self.wave.is_some() {
+            let snapped = cur_pending.and_then(|q| q.snapped_to.map(|to| (q.from, to)));
+            for (a, b) in self.cables.iter().map(|c| (c.a, c.b)).chain(snapped) {
+                self.bends
+                    .entry((a, b))
+                    .or_insert_with(|| wave4::route(&self.manifest, self.main_face_h, a, b, sk));
+            }
+        }
+        let cable_rect = |c: &Cable| self.placed_cable_rect(c);
+        let placed_bounds = self.cables.iter().map(cable_rect).reduce(union_rect);
         let pending_bounds = cur_pending.map(|patch| self.pending_patch_bounds(patch));
 
         let mut rings = Vec::new();
@@ -1879,6 +1923,11 @@ impl PanelRenderer {
             self.midi_armed != self.prev_midi_armed || self.midi_cc != self.prev_midi_cc;
         let spots = self.midi_spots();
 
+        let (knob_step, led_step) = if self.wave.is_some() {
+            (0., 0.)
+        } else {
+            (1e-4, 0.008)
+        };
         if self.full_dirty || lfo_drag_changed {
             dirty.push([0, 0, fw, fh]);
         } else {
@@ -1886,7 +1935,7 @@ impl PanelRenderer {
                 if !out_active && self.manifest.knobs[i].pos[1] >= self.output_y as f32 {
                     continue;
                 }
-                if (v - self.prev_knobs[i]).abs() > 1e-4 {
+                if (v - self.prev_knobs[i]).abs() > knob_step {
                     let r = self.knob_rect(i);
                     if r[1] < fh {
                         dirty.push([r[0], r[1], r[2], r[3].min(fh)]);
@@ -1908,13 +1957,29 @@ impl PanelRenderer {
                 dirty.push(self.trig_rect());
             }
             for i in 0..5.min(self.manifest.leds.len()) {
-                if (cur_leds[i] - self.prev_leds[i]).abs() > 0.008 {
+                if (cur_leds[i] - self.prev_leds[i]).abs() > led_step {
                     dirty.push(self.led_rect(i));
                 }
             }
             if placed_changed {
-                dirty.extend(self.prev_placed_bounds);
-                dirty.extend(placed_bounds);
+                if self.wave.is_some() && self.cables.starts_with(&self.prev_cables) {
+                    dirty.extend(self.cables[self.prev_cables.len()..].iter().map(cable_rect));
+                } else if self.wave.is_some()
+                    && self
+                        .cables
+                        .iter()
+                        .eq(self.prev_cables.iter().filter(|c| self.cables.contains(c)))
+                {
+                    dirty.extend(
+                        self.prev_cables
+                            .iter()
+                            .filter(|c| !self.cables.contains(c))
+                            .map(cable_rect),
+                    );
+                } else {
+                    dirty.extend(self.prev_placed_bounds);
+                    dirty.extend(placed_bounds);
+                }
             }
             if placed_changed || cur_pending != self.prev_pending {
                 dirty.extend(self.prev_pending_bounds);
@@ -1982,6 +2047,12 @@ impl PanelRenderer {
             }
         }
 
+        if let Some(p) = &self.wave {
+            self.motion.advance(&get_norm, cur_leds);
+            if !self.full_dirty {
+                p.damage(&mut dirty, &self.manifest);
+            }
+        }
         if dirty.is_empty() {
             return dirty;
         }
@@ -2023,7 +2094,10 @@ impl PanelRenderer {
             );
             elements.extend((0..self.manifest.leds.len()).map(|i| self.led_rect(i)));
             elements.extend([self.trig_rect(), self.preset_bar_rect(), grip_rect]);
-            elements.extend(placed_bounds);
+            // A cached cord can repaint just the pixels over a changing lamp.
+            if self.wave.is_none() {
+                elements.extend(placed_bounds);
+            }
             elements.extend(pending_bounds);
             elements.extend(rings.iter().map(|ring| ring.bounds));
             if self.preset_menu_open {
@@ -2057,6 +2131,9 @@ impl PanelRenderer {
             self.prev_cables.clone_from(&self.cables);
         }
         self.prev_pending = cur_pending;
+        if placed_changed {
+            self.cords.retain(|(c, _)| self.cables.contains(c));
+        }
         self.prev_placed_bounds = placed_bounds;
         self.prev_pending_bounds = pending_bounds;
         self.prev_rings = rings;
@@ -2082,11 +2159,12 @@ impl PanelRenderer {
         let is_full = dirty.len() == 1 && dirty[0] == [0, 0, fw, fh];
 
         // 1. Restore static base plate ONLY inside dirty rects!
+        let plate = self.wave.as_deref().map_or(&self.face, |p| &p.plate);
         if is_full {
             let bytes = (fw as usize) * (fh as usize) * 4;
-            self.frame.data_mut()[..bytes].copy_from_slice(&self.face.data()[..bytes]);
+            self.frame.data_mut()[..bytes].copy_from_slice(&plate.data()[..bytes]);
         } else {
-            let src = self.face.data();
+            let src = plate.data();
             let dst = self.frame.data_mut();
             let stride = fw as usize * 4;
             for r in &dirty {
@@ -2109,6 +2187,15 @@ impl PanelRenderer {
             quality: FilterQuality::Nearest,
         };
 
+        if let Some(p) = &self.wave {
+            p.animate(
+                &mut self.frame,
+                &self.motion,
+                &self.manifest,
+                &self.cables,
+                cur_leds,
+            );
+        }
         // 2. Slide switches overlapping dirty rects
         let sw_anc = self.manifest.sprites["slide_switch"].anchor;
         let out_sw_active = self.active_drawer == ActiveDrawer::Output;
@@ -2117,6 +2204,10 @@ impl PanelRenderer {
                 continue;
             }
             if !touches_dirty(self.switch_rect(i)) {
+                continue;
+            }
+            if let Some(p) = &self.wave {
+                p.switch(&mut self.frame, sw, cur_switches[i]);
                 continue;
             }
             let idx = usize::from(cur_switches[i]);
@@ -2132,17 +2223,20 @@ impl PanelRenderer {
 
         // 3. TRIG SW button
         if touches_dirty(self.trig_rect()) {
-            let tr_anc = self.manifest.sprites["trig_button"].anchor;
-            self.frame.draw_pixmap(
-                (self.manifest.trig_sw.pos[0] - tr_anc[0]).round() as i32,
-                (self.manifest.trig_sw.pos[1] - tr_anc[1]).round() as i32,
-                self.trig[usize::from(trig_down)].as_ref(),
-                &over,
-                Transform::identity(),
-                None,
-            );
+            if let Some(p) = &self.wave {
+                p.trigger(&mut self.frame, self.manifest.trig_sw.pos, trig_down);
+            } else {
+                let tr_anc = self.manifest.sprites["trig_button"].anchor;
+                self.frame.draw_pixmap(
+                    (self.manifest.trig_sw.pos[0] - tr_anc[0]).round() as i32,
+                    (self.manifest.trig_sw.pos[1] - tr_anc[1]).round() as i32,
+                    self.trig[usize::from(trig_down)].as_ref(),
+                    &over,
+                    Transform::identity(),
+                    None,
+                );
+            }
         }
-
         // 4. Knobs overlapping dirty rects (with cached bicubic angle-aligned interpolation + studio lighting)
         const CONTINUOUS_SWEEP_RAD: f32 = 300.0 * std::f32::consts::PI / 180.0;
         let large_anc = self.manifest.sprites["knob_large"].anchor;
@@ -2162,6 +2256,10 @@ impl PanelRenderer {
                 continue;
             }
             let v = cur_knobs[ki];
+            if let Some(p) = &self.wave {
+                p.knob(&mut self.frame, k, v);
+                continue;
+            }
             let light_gain = if k.pos[1] >= out_y_f {
                 studio_light_gain([k.pos[0], k.pos[1] - out_y_f], fw_f, out_fh_f)
             } else {
@@ -2265,7 +2363,11 @@ impl PanelRenderer {
                 "esptrig" => (LedColor::Red, cur_leds[4]),
                 _ => (LedColor::Red, 0.0),
             };
-            render_physical_led(&mut self.frame, l.pos[0], l.pos[1], color, level, sk);
+            if self.wave.is_some() {
+                wave4::pilot(&mut self.frame, l.pos, color, level);
+            } else {
+                render_physical_led(&mut self.frame, l.pos[0], l.pos[1], color, level, sk);
+            }
         }
 
         // 6. Placed patch cables and the live drag, in that order.
@@ -2277,33 +2379,45 @@ impl PanelRenderer {
                 .colors
                 .as_deref()
                 .unwrap_or(&[]);
-            for c in self.cables.iter().filter(|_| paint_placed) {
-                let pa = self.manifest.jacks[c.a].pos;
-                let pb = self.manifest.jacks[c.b].pos;
-                let plug = &self.plugs[c.color_idx % self.plugs.len()];
-                self.frame.draw_pixmap(
-                    (pa[0] - pl_anc[0]).round() as i32,
-                    (pa[1] - pl_anc[1]).round() as i32,
-                    plug.as_ref(),
-                    &over,
-                    Transform::identity(),
-                    None,
-                );
-                self.frame.draw_pixmap(
-                    (pb[0] - pl_anc[0]).round() as i32,
-                    (pb[1] - pl_anc[1]).round() as i32,
-                    plug.as_ref(),
-                    &over,
-                    Transform::identity(),
-                    None,
-                );
-                let col = colors
-                    .get(c.color_idx % colors.len().max(1))
-                    .map(|s| parse_hex_color(s))
-                    .unwrap_or_else(|| Color::from_rgba8(217, 56, 46, 255));
-                draw_cable(&mut self.frame, pa, pb, col, 1.0, sk);
+            if paint_placed {
+                if self.wave.is_some() {
+                    for cable in &self.cables {
+                        let layer = match self.cords.iter().position(|(c, _)| c == cable) {
+                            Some(index) => &self.cords[index].1,
+                            None => {
+                                let rect = self.placed_cable_rect(cable);
+                                let [x, y, r, b] = rect;
+                                let mut image = Pixmap::new(r - x, b - y).expect("cable bounds");
+                                paint_cords(
+                                    &mut image,
+                                    std::slice::from_ref(cable),
+                                    &self.manifest,
+                                    &self.plugs,
+                                    [x as f32, y as f32],
+                                    sk,
+                                    self.bends.get(&(cable.a, cable.b)).copied(),
+                                );
+                                self.cords
+                                    .push((cable.clone(), wave4::CordLayer::new(rect, &image)));
+                                &self.cords.last().expect("new cable").1
+                            }
+                        };
+                        if touches_dirty(layer.rect) {
+                            layer.over(&mut self.frame, &dirty);
+                        }
+                    }
+                } else {
+                    paint_cords(
+                        &mut self.frame,
+                        &self.cables,
+                        &self.manifest,
+                        &self.plugs,
+                        [0., 0.],
+                        sk,
+                        None,
+                    );
+                }
             }
-
             if let Some(PendingPatch {
                 from,
                 snapped_to,
@@ -2352,6 +2466,7 @@ impl PanelRenderer {
                     col,
                     if snapped_to.is_some() { 0.96 } else { 0.86 },
                     sk,
+                    snapped_to.and_then(|to| self.bends.get(&(from, to)).copied()),
                 );
             }
         }
@@ -2360,13 +2475,31 @@ impl PanelRenderer {
         match self.active_drawer {
             ActiveDrawer::Panel => {}
             ActiveDrawer::Output => {
-                draw_output_buttons(
-                    &mut self.frame,
-                    &self.output,
-                    &cur_out_buttons,
-                    &touches_dirty,
-                    sk,
-                );
+                if self.wave.is_some() {
+                    for (i, b) in self.output.manifest.buttons.iter().enumerate() {
+                        if cur_out_buttons[i] && touches_dirty(self.output_button_rect(i)) {
+                            let [x, y] = b.pos;
+                            stroke_rrect(
+                                &mut self.frame,
+                                x - b.w * 0.42,
+                                y - b.h * 0.36,
+                                b.w * 0.84,
+                                b.h * 0.72,
+                                4.,
+                                3.,
+                                Color::from_rgba8(255, 178, 60, 255),
+                            );
+                        }
+                    }
+                } else {
+                    draw_output_buttons(
+                        &mut self.frame,
+                        &self.output,
+                        &cur_out_buttons,
+                        &touches_dirty,
+                        sk,
+                    );
+                }
                 draw_output_readouts(
                     &mut self.frame,
                     &self.output.manifest.readouts,
@@ -2828,14 +2961,64 @@ fn draw_jack_ring(pixmap: &mut Pixmap, pos: [f32; 2], hovered: bool, col: Color,
     }
 }
 
+fn paint_cords(
+    dst: &mut Pixmap,
+    cables: &[Cable],
+    manifest: &Manifest,
+    plugs: &[Pixmap],
+    origin: [f32; 2],
+    sk: f32,
+    bend: Option<[f32; 2]>,
+) {
+    let local = |[x, y]: [f32; 2]| [x - origin[0], y - origin[1]];
+    let meta = &manifest.sprites["patch_plugs"];
+    let pl_anc = meta.anchor;
+    let colors = meta.colors.as_deref().unwrap_or(&[]);
+    let over = PixmapPaint::default();
+    for c in cables {
+        let pa = local(manifest.jacks[c.a].pos);
+        let pb = local(manifest.jacks[c.b].pos);
+        let plug = &plugs[c.color_idx % plugs.len()];
+        dst.draw_pixmap(
+            (pa[0] - pl_anc[0]).round() as i32,
+            (pa[1] - pl_anc[1]).round() as i32,
+            plug.as_ref(),
+            &over,
+            Transform::identity(),
+            None,
+        );
+        dst.draw_pixmap(
+            (pb[0] - pl_anc[0]).round() as i32,
+            (pb[1] - pl_anc[1]).round() as i32,
+            plug.as_ref(),
+            &over,
+            Transform::identity(),
+            None,
+        );
+        let col = colors
+            .get(c.color_idx % colors.len().max(1))
+            .map(|s| parse_hex_color(s))
+            .unwrap_or_else(|| Color::from_rgba8(217, 56, 46, 255));
+        draw_cable(dst, pa, pb, col, 1.0, sk, bend);
+    }
+}
+
 fn cable_sag(a: [f32; 2], b: [f32; 2], s: f32) -> f32 {
     let dist = (b[0] - a[0]).hypot(b[1] - a[1]);
     (38.0 * s + dist * 0.32).min(205.0 * s)
 }
 
-fn draw_cable(pixmap: &mut Pixmap, a: [f32; 2], b: [f32; 2], col: Color, alpha: f32, s: f32) {
-    let sag = cable_sag(a, b, s);
-    let mx = (a[0] + b[0]) * 0.5;
+fn draw_cable(
+    pixmap: &mut Pixmap,
+    a: [f32; 2],
+    b: [f32; 2],
+    col: Color,
+    alpha: f32,
+    s: f32,
+    bend: Option<[f32; 2]>,
+) {
+    let [dx, sag] = bend.unwrap_or_else(|| [0., cable_sag(a, b, s)]);
+    let mx = (a[0] + b[0]) * 0.5 + dx;
     let my = (a[1] + b[1]) * 0.5 + sag;
 
     let mut stroke = Stroke {

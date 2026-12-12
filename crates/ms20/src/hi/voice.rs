@@ -880,6 +880,11 @@ impl Voice {
             || self.xfade_rem > 0
     }
 
+    /// EG1 charges towards ten volts at rest and discharges towards zero on attack.
+    pub fn eg1_activity(&self) -> f32 {
+        (1.0 - self.eg1.output().env * 0.1).clamp(0.0, 1.0) as f32
+    }
+
     /// EG2's present VCA control (V): for quietest-voice stealing and visualizer brightness.
     pub fn eg2_vca_now(&self) -> f64 {
         self.last_controls.eg2_vca

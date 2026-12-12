@@ -69,6 +69,14 @@ pub fn clamp_width(w: f64) -> u32 {
     (w.round() as i64).clamp(MIN_LOGICAL_W as i64, MAX_LOGICAL_W as i64) as u32
 }
 
+// Reserve room for the host title bar and taskbar on a 768-pixel display.
+fn panel_size(w: u32, face: u32, open: bool) -> (u32, u32) {
+    let height = face + 116 + if open { 900 } else { 0 };
+    let min = MIN_LOGICAL_W.min(680 * 3840 / height);
+    let w = w.clamp(min, MAX_LOGICAL_W);
+    (w, (w * height + 1920) / 3840)
+}
+
 fn apply_output_button(
     id: &str,
     auto_gain: bool,
@@ -104,13 +112,17 @@ pub struct Ms20Editor {
     params: Arc<Ms20Params>,
     ui: Arc<SharedUiState>,
     scale_bits: Arc<std::sync::atomic::AtomicU32>,
+    face_height: Arc<std::sync::atomic::AtomicU32>,
 }
 
 impl Ms20Editor {
     pub fn new(params: Arc<Ms20Params>, ui: Arc<SharedUiState>) -> Self {
+        // Read the saved skin once here: hosts call `size()` often and it must not touch disk.
+        let face = crate::panel::wave4::main_height(crate::settings::load().0.skin());
         Self {
             params,
             ui,
+            face_height: Arc::new(std::sync::atomic::AtomicU32::new(face)),
             scale_bits: Arc::new(std::sync::atomic::AtomicU32::new(1.0f32.to_bits())),
         }
     }
@@ -352,6 +364,7 @@ struct Ms20Window {
     params: Arc<Ms20Params>,
     ui: Arc<SharedUiState>,
     panel: PanelRenderer,
+    face_height: Arc<std::sync::atomic::AtomicU32>,
     /// The settings card's model (the theme, and the desktop application's devices).
     settings_card: crate::settings_card::SettingsCard,
     surface: PanelSurface,
@@ -381,6 +394,7 @@ struct Ms20Window {
 
 impl Drop for Ms20Window {
     fn drop(&mut self) {
+        self.ui.meter.watch(false);
         self.cancel_held_controls();
         // No frame will run the PITCH wheel's spring again: centred now.
         self.wave5.wheels.close(&self.ui);
@@ -422,15 +436,19 @@ impl Ms20Window {
         params: Arc<Ms20Params>,
         ui: Arc<SharedUiState>,
         initial_scale: f64,
+        face_height: Arc<std::sync::atomic::AtomicU32>,
     ) -> Self {
         let scale = initial_scale; // Updated on WindowEvent::Resized
         let persisted_w = params.editor_width.load(Ordering::Relaxed);
         let drawer = ActiveDrawer::from_u32(params.active_drawer.load(Ordering::Relaxed));
-        let lw = persisted_w.clamp(MIN_LOGICAL_W, MAX_LOGICAL_W);
+        let (settings_card, skin_fallback) = crate::settings_card::SettingsCard::load();
+        let face = crate::panel::wave4::main_height(&settings_card.skin.id);
+        face_height.store(face, Ordering::Relaxed);
+        let (lw, lh) = panel_size(persisted_w, face, drawer.is_open());
         ui.editor_width.store(lw, Ordering::Relaxed);
         ui.output_panel_open
             .store(drawer.is_open(), Ordering::Relaxed);
-        let lh = height_for_width(lw, drawer.is_open());
+
         let logical_size = (f64::from(lw), f64::from(lh));
         let phys = (
             (logical_size.0 * scale).round() as u32,
@@ -438,6 +456,7 @@ impl Ms20Window {
         );
         let surface = PanelSurface::new(window, phys);
         let mut panel = PanelRenderer::new();
+        panel.set_theme(&settings_card.skin.id);
         panel.active_drawer = drawer;
         panel.preset_idx = (params.preset_idx.load(Ordering::Relaxed) as usize)
             .min(FACTORY_PRESETS.len().saturating_sub(1));
@@ -445,12 +464,13 @@ impl Ms20Window {
         let arp_records_cache = params.arp_records.snapshot();
         let arp_records_gen = params.arp_records.generation();
         Self::load_cables_into_panel(&params, &mut panel);
-        let (settings_card, skin_fallback) = crate::settings_card::SettingsCard::load();
+
         let mut handler = Self {
             context,
             params,
             ui,
             panel,
+            face_height,
             surface,
             logical_size,
             scale,
@@ -485,7 +505,7 @@ impl Ms20Window {
         self.cancel_macro_press();
         let (card, why) = crate::settings_card::SettingsCard::load();
         self.settings_card = card;
-        self.panel.accent = self.settings_card.accent();
+        self.sync_panel();
         self.wave5.armed = None;
         self.refresh_card();
         self.panel.settings_open = true;
@@ -498,15 +518,29 @@ impl Ms20Window {
 
     /// Takes the settings card's line `row`'s next or previous choice.
     fn activate_setting(&mut self, row: usize, step: i32) {
-        let before = self.settings_card.accent();
+        let before = self.settings_card.skin.id.clone();
         let outcome = self.settings_card.activate(row, step);
         // A held macro drag the line's page change dropped: its host gesture ends here.
         self.end_dropped_macro_gesture();
         self.apply_card_outcome(outcome);
-        let accent = self.settings_card.accent();
-        if accent != before {
-            self.panel.accent = accent;
-            self.panel.invalidate_all();
+        if before != self.settings_card.skin.id {
+            self.sync_panel();
+        }
+    }
+
+    fn sync_panel(&mut self) {
+        self.panel.set_theme(&self.settings_card.skin.id);
+        self.panel.accent = self.settings_card.accent();
+        self.panel.invalidate_all();
+        let old = self
+            .face_height
+            .swap(self.panel.main_face_h, Ordering::Relaxed);
+        if old != self.panel.main_face_h {
+            let w = self.logical_size.0.round() as u32;
+            // Preserve the current height when switching to a taller panel.
+            let fit =
+                (self.logical_size.1 * ASPECT_W / f64::from(self.panel.active_h())).round() as u32;
+            self.pending_resize_w = Some(w.min(fit));
         }
     }
 
@@ -812,14 +846,14 @@ impl Ms20Window {
     }
 
     fn apply_drawer(&mut self, window: &mut Window<'_>, new_w: u32, drawer: ActiveDrawer) {
-        let new_w = new_w.clamp(MIN_LOGICAL_W, MAX_LOGICAL_W);
+        let (new_w, new_h) = panel_size(new_w, self.panel.main_face_h, drawer.is_open());
         let cur_w = self.logical_size.0.round() as u32;
         let cur_drawer = self.panel.active_drawer;
         let was_open = cur_drawer.is_open();
         let now_open = drawer.is_open();
 
         // Switching between two 3840x900 drawers at the same width requires ZERO window resize!
-        if new_w == cur_w && was_open == now_open {
+        if new_w == cur_w && was_open == now_open && new_h == self.logical_size.1.round() as u32 {
             if drawer != cur_drawer {
                 self.panel.active_drawer = drawer;
                 self.params
@@ -830,7 +864,6 @@ impl Ms20Window {
             return;
         }
 
-        let new_h = height_for_width(new_w, now_open);
         let prev_w = self.ui.editor_width.swap(new_w, Ordering::Relaxed);
         let prev_open = self.ui.output_panel_open.swap(now_open, Ordering::Relaxed);
         let prev_drawer = self
@@ -1016,6 +1049,7 @@ impl WindowHandler for Ms20Window {
             arp_records_gen: self.arp_records_gen,
             arp_sequence,
         };
+        self.panel.read_meter(&self.ui.meter, self.trig_held);
         let dirty = self.panel.render_dirty(
             |id| params.normalized_by_id(id),
             self.trig_held,
@@ -1212,14 +1246,9 @@ impl WindowHandler for Ms20Window {
                 if let Some(grip) = &self.drag_resize {
                     // Use both horizontal and vertical motion so dragging diagonally feels locked 1:1
                     let w_from_x = position.x + grip.offset_x;
-                    let w_from_y = (position.y + grip.offset_y)
-                        * (ASPECT_W
-                            / (if self.panel.active_drawer.is_open() {
-                                ASPECT_H_EXPANDED
-                            } else {
-                                ASPECT_H_COLLAPSED
-                            }));
-                    let target_w = clamp_width(w_from_x.max(w_from_y));
+                    let w_from_y =
+                        (position.y + grip.offset_y) * ASPECT_W / f64::from(self.panel.active_h());
+                    let target_w = w_from_x.max(w_from_y).round() as u32;
                     self.pending_resize_w = Some(target_w);
                     window.set_mouse_cursor(MouseCursor::NwseResize);
                     return EventStatus::Captured;
@@ -2159,6 +2188,7 @@ impl Editor for Ms20Editor {
         let ui = Arc::clone(&self.ui);
         let scale =
             f64::from(f32::from_bits(self.scale_bits.load(Ordering::Relaxed)).clamp(0.5, 4.0));
+        let face_height = self.face_height.clone();
         let (lw, lh) = self.size();
         let handle = Window::open_parented(
             &parent,
@@ -2167,22 +2197,21 @@ impl Editor for Ms20Editor {
                 size: Size::new(f64::from(lw), f64::from(lh)),
                 scale: WindowScalePolicy::ScaleFactor(scale),
             },
-            move |window: &mut Window<'_>| Ms20Window::new(window, context, params, ui, scale),
+            move |window: &mut Window<'_>| {
+                Ms20Window::new(window, context, params, ui, scale, face_height)
+            },
         );
         Box::new(EditorHandle(Some(handle)))
     }
 
     fn size(&self) -> (u32, u32) {
-        let w = self
-            .params
-            .editor_width
-            .load(Ordering::Relaxed)
-            .clamp(MIN_LOGICAL_W, MAX_LOGICAL_W);
+        let face = self.face_height.load(Ordering::Relaxed);
         let open =
             ActiveDrawer::from_u32(self.params.active_drawer.load(Ordering::Relaxed)).is_open();
+        let (w, h) = panel_size(self.params.editor_width.load(Ordering::Relaxed), face, open);
         self.ui.editor_width.store(w, Ordering::Relaxed);
         self.ui.output_panel_open.store(open, Ordering::Relaxed);
-        (w, height_for_width(w, open))
+        (w, h)
     }
 
     fn set_scale_factor(&self, factor: f32) -> bool {
@@ -2241,6 +2270,19 @@ mod tests {
         assert!(wheel_held_off(false, &lfo, false));
         lfo.release();
         assert!(wheel_held_off(true, &lfo, false) && wheel_held_off(false, &lfo, true));
+    }
+
+    #[test]
+    fn minimum_width_leaves_room_for_host_on_a_768_line_display() {
+        for theme in crate::panel::wave4::THEMES {
+            for open in [true, false] {
+                let face = crate::panel::wave4::main_height(theme.id);
+                let (width, height) = panel_size(0, face, open);
+                assert!(height <= 680);
+                assert!(width >= 600);
+                assert_eq!(panel_size(width, face, open), (width, height));
+            }
+        }
     }
 
     #[test]

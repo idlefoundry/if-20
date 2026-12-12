@@ -126,6 +126,44 @@ pub struct OutputAssets {
     pub btn_sm_anchor: [f32; 2],
 }
 
+impl OutputManifest {
+    pub(crate) fn place(&mut self, bar_y: u32, out_y: u32) {
+        // Shift output-panel coordinates into unified stacked 4K space
+        let oy = out_y as f32;
+        for k in &mut self.knobs {
+            k.pos[1] += oy;
+        }
+        for sw in &mut self.switches {
+            sw.pos[1] += oy;
+        }
+        for b in &mut self.buttons {
+            b.pos[1] += oy;
+        }
+        for ro in &mut self.readouts {
+            ro.rect[1] += oy;
+            ro.rect[3] += oy;
+        }
+        self.stereo_scope[1] += oy;
+        self.stereo_scope[3] += oy;
+
+        // Shift bar coordinates into unified stacked 4K space
+        let by = bar_y as f32;
+        for r in [
+            &mut self.bar.prev,
+            &mut self.bar.next,
+            &mut self.bar.preset_box,
+            &mut self.bar.clear_btn,
+            &mut self.bar.tab_panel,
+            &mut self.bar.tab_output,
+            &mut self.bar.tab_lfo,
+            &mut self.bar.tab_arp,
+        ] {
+            r[1] += by;
+            r[3] += by;
+        }
+    }
+}
+
 impl OutputAssets {
     /// Loads `output-manifest.json`, composites the 3-tier static chassis (`face` + `bar` + `output`),
     /// and returns the stacked `3840x1901` base plate plus button sprite atlases.
@@ -167,40 +205,7 @@ impl OutputAssets {
             None,
         );
 
-        // Shift output-panel coordinates into unified stacked 4K space
-        let oy = out_y as f32;
-        for k in &mut manifest.knobs {
-            k.pos[1] += oy;
-        }
-        for sw in &mut manifest.switches {
-            sw.pos[1] += oy;
-        }
-        for b in &mut manifest.buttons {
-            b.pos[1] += oy;
-        }
-        for ro in &mut manifest.readouts {
-            ro.rect[1] += oy;
-            ro.rect[3] += oy;
-        }
-        manifest.stereo_scope[1] += oy;
-        manifest.stereo_scope[3] += oy;
-
-        // Shift bar coordinates into unified stacked 4K space
-        let by = bar_y as f32;
-        for r in [
-            &mut manifest.bar.prev,
-            &mut manifest.bar.next,
-            &mut manifest.bar.preset_box,
-            &mut manifest.bar.clear_btn,
-            &mut manifest.bar.tab_panel,
-            &mut manifest.bar.tab_output,
-            &mut manifest.bar.tab_lfo,
-            &mut manifest.bar.tab_arp,
-        ] {
-            r[1] += by;
-            r[3] += by;
-        }
-
+        manifest.place(bar_y, out_y);
         let b_meta = &manifest.sprites["illum_btn"];
         let bs_meta = &manifest.sprites["illum_btn_sm"];
         let illum_btn = slice_atlas(

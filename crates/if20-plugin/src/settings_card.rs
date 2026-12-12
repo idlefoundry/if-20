@@ -231,7 +231,11 @@ impl SettingsCard {
         Self::with(
             s,
             err,
-            skins::discover_in(skins_dir),
+            {
+                let mut d = skins::discover_in(skins_dir);
+                d.add_panels();
+                d
+            },
             Some(settings_file.to_path_buf()),
         )
     }
@@ -801,6 +805,25 @@ mod tests {
         let d = std::env::temp_dir().join(format!("if20-card-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         d
+    }
+
+    #[test]
+    fn built_in_panels_reopen_from_settings_without_external_files() {
+        let dir = temp("wave4");
+        let file = dir.join("settings.toml");
+        let skins = dir.join("Skins");
+        let (mut card, why) = SettingsCard::load_from(&file, &skins);
+        assert!(why.is_none());
+        for theme in crate::panel::wave4::THEMES {
+            card.activate(0, 1);
+            let (again, why) = SettingsCard::load_from(&file, &skins);
+            assert!(why.is_none());
+            assert_eq!(again.skin.id, theme.id);
+            assert_eq!(again.accent(), Some(theme.accent));
+        }
+        card.activate(0, 1);
+        assert_eq!(card.skin.id, crate::skins::DEFAULT_SKIN);
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
