@@ -479,7 +479,7 @@ mod tests {
             cut: [0.15, 0.8],
             ..Motion::default()
         };
-        let read = |m, drive| {
+        let read = |m: &Motion, drive| {
             Instruments::read(m, &|id| if id == "drive" { drive } else { 0.64 }, [0.; 5]).lamps
         };
         assert_eq!(read(&m, 0.), [0.; 20]);
