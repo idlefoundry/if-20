@@ -995,9 +995,13 @@ impl Plugin for If20 {
             }
         }
 
-        self.ui
-            .meter
-            .publish(tel.gate, tel.eg1, &self.out_l[..n], &self.out_r[..n]);
+        self.ui.meter.publish(
+            tel.gate,
+            tel.eg1,
+            tel.cutoff_offsets,
+            &self.out_l[..n],
+            &self.out_r[..n],
+        );
 
         // Publish telemetry lock-free to 4K UI
         self.ui

@@ -205,6 +205,7 @@ pub struct Voice {
     fm: bool,
     mod_wheel: f64,
     last_controls: rev1::Controls,
+    last_hp_cv: f64,
     last_mg: mg::Output,
     last_esp: EspOutput,
     /// True once ESP has received non-zero signal or been plugged into `EspIn` (avoids stepping
@@ -510,6 +511,7 @@ impl Voice {
             fm: false,
             mod_wheel: 0.0,
             last_controls: controls,
+            last_hp_cv: controls.eg2_vcf,
             last_mg,
             last_esp: EspOutput::default(),
             esp_awake: false,
@@ -1310,6 +1312,17 @@ impl Voice {
         self.last_controls
     }
 
+    /// Display displacement from the two independent filter CVs and the MG bus.
+    /// Use the active revision's cutoff law for both signal paths. One octave
+    /// occupies one division on the radio dial. No state of the filters changes.
+    pub fn filter_meter_offsets(&self) -> [f32; 2] {
+        let f = self.lo_filter();
+        let c = self.last_controls;
+        let base = f.cutoffs(0., 0., 0.);
+        let current = f.cutoffs(self.last_hp_cv, c.eg2_vcf, c.to_vcf);
+        std::array::from_fn(|i| ((current[i] / base[i]).log2() * 0.1) as f32)
+    }
+
     /// Last modulation generator outputs (`triangle`, `square`, `inverted`, `pulse`, in volts)
     /// produced by [`Voice::step`]. Hardware `LED1` is driven by `inverted` through `R152`.
     pub fn mg_output(&self) -> mg::Output {
@@ -1645,6 +1658,7 @@ impl Voice {
         }
         let mixed = self.apply_drive(mixed);
         let [hp_eg, lp_eg, vca] = ctl;
+        self.last_hp_cv = hp_eg;
         let controls = rev1::Controls {
             eg2_vcf: lp_eg,
             to_vcf,
@@ -1703,6 +1717,7 @@ impl Voice {
         }
         let mixed = self.apply_drive(mixed);
         let [hp_eg, lp_eg, vca] = ctl;
+        self.last_hp_cv = hp_eg;
         self.last_controls = rev1::Controls {
             eg2_vcf: lp_eg,
             to_vcf,
@@ -2561,6 +2576,10 @@ mod tests {
             rms_hi > rms_lo * 2.0,
             "external LP CV +4.5V should open LPF much brighter than -4.5V: hi={rms_hi}, lo={rms_lo}"
         );
+        let [hp_lo, lp_lo] = v_lo.filter_meter_offsets();
+        let [hp_hi, lp_hi] = v_hi.filter_meter_offsets();
+        assert_eq!(hp_lo, hp_hi, "LP patch must not move HP needle");
+        assert!(lp_hi > lp_lo, "LP needle must follow the LP patch");
         // Unplug restores normalled state cleanly
         v_hi.set_external_inputs(0, [0.0; InJack::COUNT]);
         for _ in 0..256 {

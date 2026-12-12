@@ -6,7 +6,10 @@
 //! no editor shows, and closing the last editor on a theme frees its pixels.
 use super::*;
 use crate::output_panel::OutputManifest;
-use std::sync::{Arc, Mutex, PoisonError, Weak};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
+mod native;
+const DECO: &str = "if20-deco-waterfall-radio";
+const SUBWAY: &str = "if20-subway-interlocking";
 
 pub struct Theme {
     pub id: &'static str,
@@ -15,6 +18,7 @@ pub struct Theme {
     layout: &'static str,
     art: fn() -> (&'static [u8], &'static [u8]),
     cache: Mutex<Weak<Pack>>,
+    header: OnceLock<Header>,
 }
 
 macro_rules! theme {
@@ -36,11 +40,12 @@ macro_rules! theme {
                 images
             },
             cache: Mutex::new(Weak::new()),
+            header: OnceLock::new(),
         }
     };
 }
 pub static THEMES: &[Theme] = &BUILTINS;
-static BUILTINS: [Theme; 5] = [
+static BUILTINS: [Theme; 7] = [
     theme!("if20-brass-orrery", "BRASS ORRERY", [255, 195, 96]),
     theme!(
         "if20-exchange-switchboard",
@@ -54,6 +59,16 @@ static BUILTINS: [Theme; 5] = [
         [91, 242, 232]
     ),
     theme!("if20-ligne-claire", "LIGNE CLAIRE", [255, 125, 86]),
+    theme!(
+        "if20-deco-waterfall-radio",
+        "DECO WATERFALL RADIO",
+        [255, 186, 101]
+    ),
+    theme!(
+        "if20-subway-interlocking",
+        "SUBWAY INTERLOCKING",
+        [255, 193, 110]
+    ),
 ];
 
 #[derive(Deserialize)]
@@ -62,6 +77,7 @@ struct Control {
     size: [f32; 2],
     radius: f32,
     sprite: String,
+    stop: Option<native::Stop>,
 }
 impl Control {
     fn rect(&self) -> [f32; 4] {
@@ -76,6 +92,12 @@ struct Layout {
     main_h: u32,
     controls: HashMap<String, Control>,
     sprites: HashMap<String, [usize; 2]>,
+    #[serde(default)]
+    native_h: Option<u32>,
+    #[serde(default)]
+    rail: HashMap<String, [f32; 4]>,
+    #[serde(default)]
+    signals: Vec<Control>,
 }
 // Leave one byte of headroom for each premultiplied channel. Every
 // weighted sum fits in four independent 16-bit lanes of a single u64.
@@ -121,18 +143,41 @@ pub(super) struct Pack {
     layout: Layout,
     pub(super) plate: Pixmap,
     cells: Vec<Cell>,
+    keys: Vec<u8>,
 }
+#[derive(Deserialize)]
+pub(crate) struct Header {
+    pub main_h: u32,
+    #[serde(default)]
+    pub native_h: Option<u32>,
+}
+
+// The editor publishes a single index to size() so a concurrent host resize
+// never sees mixed dimensions. Zero is uninitialized, one is the stock panel.
+pub(crate) fn theme_index(id: &str) -> u32 {
+    THEMES
+        .iter()
+        .position(|t| t.id == id)
+        .map_or(1, |i| i as u32 + 2)
+}
+
+pub(crate) fn header(index: u32) -> &'static Header {
+    static STOCK: Header = Header {
+        main_h: 1245,
+        native_h: None,
+    };
+    let Some(theme) = THEMES.get(index.wrapping_sub(2) as usize) else {
+        return &STOCK;
+    };
+    theme
+        .header
+        .get_or_init(|| serde_json::from_str(theme.layout).expect("embedded layout"))
+}
+
 pub fn main_height(id: &str) -> u32 {
-    #[derive(Deserialize)]
-    struct Header {
-        main_h: u32,
-    }
-    THEMES.iter().find(|t| t.id == id).map_or(1245, |t| {
-        serde_json::from_str::<Header>(t.layout)
-            .expect("embedded layout")
-            .main_h
-    })
+    header(theme_index(id)).main_h
 }
+
 #[cfg(test)]
 thread_local! {
     /// Wave 4 decodes performed on the current thread, so tests stay independent.
@@ -154,40 +199,43 @@ impl Theme {
     fn decode(&self, stock: &Pixmap) -> Pack {
         #[cfg(test)]
         DECODES.with(|n| n.set(n.get() + 1));
-        {
-            let layout: Layout = serde_json::from_str(self.layout).expect("embedded Wave 4 layout");
-            let (background, strip) = (self.art)();
-            let mut plate = Pixmap::decode_png(background).expect("Wave 4 face");
-            let sheet = Pixmap::decode_png(strip).expect("Wave 4 strip");
-            let cells = slice_atlas(&sheet, 160, 160, 10, sheet.height() / 160 * 10)
-                .into_iter()
-                .map(Cell::from_image)
-                .collect();
-            let y = layout.main_h as usize;
-            let stride = 3840 * 4;
-            // Share the existing preset bridge, including the two performance wheels.
+        let layout: Layout = serde_json::from_str(self.layout).expect("embedded Wave 4 layout");
+        let (background, strip) = (self.art)();
+        let mut plate = Pixmap::decode_png(background).expect("Wave 4 face");
+        let sheet = Pixmap::decode_png(strip).expect("Wave 4 strip");
+        let cells = slice_atlas(&sheet, 160, 160, 10, sheet.height() / 160 * 10)
+            .into_iter()
+            .map(Cell::from_image)
+            .collect();
+        let y = layout.main_h as usize;
+        let stride = 3840 * 4;
+        let keys = if let Some(h) = layout.native_h {
+            let bank = &mut plate.data_mut()[h as usize * stride..(h as usize + 128) * stride];
+            let keys = bank.to_vec();
+            bank.fill(0);
+            keys
+        } else {
             plate.data_mut()[y * stride..(y + 116) * stride]
                 .copy_from_slice(&stock.data()[1245 * stride..1361 * stride]);
-            Pack {
-                id: self.id,
-                layout,
-                plate,
-                cells,
-            }
+            Vec::new()
+        };
+        Pack {
+            keys,
+            id: self.id,
+            layout,
+            plate,
+            cells,
         }
     }
 }
 impl PanelRenderer {
-    /// Install a skin. A Wave 4 theme is decoded here on first use and shared
-    /// with any other open editor showing it; the stock skin decodes nothing.
+    /// Decode only the selected panel and share it with any other open editor.
     pub fn set_theme(&mut self, id: &str) {
-        let pack = THEMES
-            .iter()
-            .find(|t| t.id == id)
-            .map(|t| t.pack(&self.face));
-        if self.wave.as_ref().map(|p| p.id) == pack.as_ref().map(|p| p.id) {
+        let theme = THEMES.iter().find(|t| t.id == id);
+        if self.wave.as_ref().map(|p| p.id) == theme.map(|p| p.id) {
             return;
         }
+        let pack = theme.map(|t| t.pack(&self.face));
         let mut m: Manifest = serde_json::from_str(MANIFEST_JSON).expect("base layout");
         let mut out: OutputManifest =
             serde_json::from_str(OUTPUT_MANIFEST_JSON).expect("output layout");
@@ -200,6 +248,7 @@ impl PanelRenderer {
         self.knob_anchors =
             knob_anchors_from_manifests(MANIFEST_JSON, OUTPUT_MANIFEST_JSON, output_y as f32);
         if let Some(p) = &pack {
+            p.place_rail(&mut out.bar);
             let c = &p.layout.controls;
             for k in &mut m.knobs {
                 let a = &c[&k.id];
@@ -220,7 +269,7 @@ impl PanelRenderer {
                 l.pos = c[&l.id].pos;
             }
             m.trig_sw.pos = c["trig_sw"].pos;
-            m.trig_sw.hit_r = 35.;
+            m.trig_sw.hit_r = if p.native() { 58. } else { 35. };
             for b in &mut out.buttons {
                 let a = &c[&b.id];
                 b.pos = a.pos;
@@ -249,7 +298,10 @@ impl PanelRenderer {
         self.arp_ui.origin[1] = output_y as f32;
         self.output_y = output_y;
         self.main_face_h = main_h;
-        self.bar_y = main_h;
+        self.bar_y = pack
+            .as_ref()
+            .filter(|p| p.native())
+            .map_or(main_h, |p| p.rail_y() - 58);
         self.frame = Pixmap::new(m.face.w, m.face.h).expect("panel frame");
         self.manifest = m;
         self.knob_cache.fill(None);
@@ -257,6 +309,7 @@ impl PanelRenderer {
         self.cords.clear();
         self.bends.clear();
         self.wave = pack;
+        self.motion = Motion::default();
         self.invalidate_all();
     }
 }
@@ -326,7 +379,9 @@ impl Pack {
         }
     }
     pub(super) fn switch(&self, dst: &mut Pixmap, sw: &SwitchSpec, on: bool) {
-        let key = if self.id == "if20-ligne-claire" && sw.id == "ftype" {
+        let key = if self.native() {
+            &self.layout.controls[&sw.id].sprite
+        } else if self.id == "if20-ligne-claire" && sw.id == "ftype" {
             "horizontal"
         } else {
             "switch"
@@ -341,13 +396,18 @@ impl Pack {
         let [_, n] = self.layout.sprites[&c.sprite];
         let frame = v * (n - 1) as f32;
         let nearest = frame.round();
-        let sweep = if n == 4 { 114.0_f32 } else { 300.0 };
+        let sweep: f32 = match (self.id, n) {
+            (_, 4) => 114.,
+            (DECO, _) => 280.,
+            (SUBWAY, _) => 274.,
+            _ => 300.,
+        };
         let angle = (frame - nearest) * sweep.to_radians() / (n - 1) as f32;
         Self::stamp(
             dst,
             self.sprite(&c.sprite, nearest as usize),
             c.pos,
-            c.radius / 64.,
+            c.radius / if self.native() { 72. } else { 64. },
             angle,
         );
     }
@@ -360,8 +420,9 @@ const N: usize = 256;
 pub struct Meter {
     gate: AtomicBool,
     eg1: AtomicU32,
+    offsets: [AtomicU32; 2],
     cursor: AtomicU32,
-    samples: [AtomicU32; N],
+    samples: [[AtomicU32; 2]; N],
     spectrum: AtomicBool,
 }
 impl Default for Meter {
@@ -369,22 +430,27 @@ impl Default for Meter {
         Self {
             gate: AtomicBool::new(false),
             eg1: AtomicU32::new(0),
+            offsets: std::array::from_fn(|_| AtomicU32::new(0)),
             cursor: AtomicU32::new(0),
-            samples: std::array::from_fn(|_| AtomicU32::new(0)),
+            samples: std::array::from_fn(|_| std::array::from_fn(|_| AtomicU32::new(0))),
             spectrum: AtomicBool::new(false),
         }
     }
 }
 impl Meter {
-    pub(crate) fn publish(&self, gate: bool, eg1: f32, l: &[f32], r: &[f32]) {
+    pub(crate) fn publish(&self, gate: bool, eg1: f32, offsets: [f32; 2], l: &[f32], r: &[f32]) {
         self.gate.store(gate, Ordering::Relaxed);
         self.eg1.store(eg1.to_bits(), Ordering::Relaxed);
         if !self.spectrum.load(Ordering::Relaxed) {
             return;
         }
+        for (value, slot) in offsets.into_iter().zip(&self.offsets) {
+            slot.store(value.to_bits(), Ordering::Relaxed);
+        }
         let mut pos = self.cursor.load(Ordering::Relaxed) as usize;
         for (left, right) in l.iter().zip(r).skip(l.len().saturating_sub(N)) {
-            self.samples[pos].store(((left + right) * 0.5).to_bits(), Ordering::Relaxed);
+            self.samples[pos][0].store(left.to_bits(), Ordering::Relaxed);
+            self.samples[pos][1].store(right.to_bits(), Ordering::Relaxed);
             pos = (pos + 1) % N;
         }
         self.cursor.store(pos as u32, Ordering::Release);
@@ -399,6 +465,10 @@ pub struct Motion {
     pub gate: bool,
     pub eg1: f32,
     pub bands: [f32; 16],
+    /// Audio-rate modulation expressed as an offset along each tuning scale.
+    pub cut_mod: [f32; 2],
+    level: f32,
+    instruments: native::Instruments,
     prev: [f32; 2],
     stage: [Option<usize>; 2],
     turn: [f32; 2],
@@ -409,17 +479,25 @@ pub struct Motion {
 }
 impl Motion {
     pub fn spectrum(&mut self, samples: &[f32; N]) {
-        // Hann window and logarithmically spaced Goertzel bins on the GUI thread.
-        use std::f32::consts::TAU;
-        let window: [f32; N] =
-            std::array::from_fn(|i| samples[i] * (0.5 - 0.5 * (TAU * i as f32 / N as f32).cos()));
+        self.stereo_spectrum(samples, samples);
+    }
+    pub fn stereo_spectrum(&mut self, left: &[f32; N], right: &[f32; N]) {
+        let peak = left.iter().chain(right).map(|s| s.abs()).fold(0., f32::max);
+        self.level = (self.level - 0.055).max(peak.sqrt()).min(1.);
+        // Window each channel independently to preserve hard-panned and
+        // opposite-phase signals. All frequency analysis runs on the GUI thread.
+        let window: [[f32; 2]; N] = std::array::from_fn(|i| {
+            let gain = 0.5 - 0.5 * (TAU * i as f32 / N as f32).cos();
+            [left[i] * gain, right[i] * gain]
+        });
         for (i, value) in self.bands.iter_mut().enumerate() {
             let coefficient = 2. * (TAU * 2.0_f32.powf(i as f32 * 0.45) / N as f32).cos();
-            let (mut a, mut b) = (0., 0.);
-            for x in window {
-                (a, b) = (x + coefficient * a - b, a);
+            let (mut a, mut b) = ([0.; 2], [0.; 2]);
+            for x in &window {
+                (a, b) = (std::array::from_fn(|j| x[j] + coefficient * a[j] - b[j]), a);
             }
-            let mag = (a * a + b * b - coefficient * a * b).max(0.).sqrt() / 64.;
+            let power = |j: usize| a[j] * a[j] + b[j] * b[j] - coefficient * a[j] * b[j];
+            let mag = power(0).max(power(1)).max(0.).sqrt() / 64.;
             *value = ((*value - 0.06).max((1. + mag * 128.).ln() * 0.23)).min(1.);
         }
     }
@@ -457,16 +535,20 @@ impl PanelRenderer {
         let spectrum = self
             .wave
             .as_ref()
-            .is_some_and(|p| p.id == "if20-deep-space-freighter");
+            .is_some_and(|p| matches!(p.id, "if20-deep-space-freighter" | DECO | SUBWAY));
         meter.watch(spectrum);
         self.motion.gate = meter.gate.load(Ordering::Relaxed) || trigger;
         self.motion.eg1 = f32::from_bits(meter.eg1.load(Ordering::Relaxed));
         if spectrum {
             let pos = meter.cursor.load(Ordering::Acquire) as usize;
-            let samples = std::array::from_fn(|i| {
-                f32::from_bits(meter.samples[(pos + i) % N].load(Ordering::Relaxed))
-            });
-            self.motion.spectrum(&samples);
+            self.motion.cut_mod =
+                std::array::from_fn(|i| f32::from_bits(meter.offsets[i].load(Ordering::Relaxed)));
+            let samples = |channel: usize| {
+                std::array::from_fn(|i| {
+                    f32::from_bits(meter.samples[(pos + i) % N][channel].load(Ordering::Relaxed))
+                })
+            };
+            self.motion.stereo_spectrum(&samples(0), &samples(1));
         }
     }
 }
@@ -537,6 +619,36 @@ pub(super) fn pilot(p: &mut Pixmap, pos: [f32; 2], color: LedColor, level: f32) 
 }
 
 impl Pack {
+    pub(super) fn advance(
+        &self,
+        motion: &mut Motion,
+        get: &impl Fn(&str) -> f32,
+        led: [f32; 5],
+        m: &Manifest,
+        dirty: &mut Vec<FaceRect>,
+        full: bool,
+    ) {
+        motion.advance(get, led);
+        if self.native() {
+            let next = native::Instruments::read(motion, get, led);
+            if !full && next.changed(motion.instruments, self.id == DECO) {
+                self.instrument_bounds(motion.instruments, dirty);
+                if self.id == DECO {
+                    self.instrument_bounds(next, dirty);
+                }
+            }
+            motion.instruments = next;
+        } else if !full {
+            self.damage(dirty, m);
+        }
+    }
+
+    pub(super) fn elements(&self, motion: &Motion, elements: &mut Vec<FaceRect>) {
+        if self.native() {
+            self.instrument_bounds(motion.instruments, elements);
+        }
+    }
+
     pub(super) fn damage(&self, dirty: &mut Vec<FaceRect>, m: &Manifest) {
         let s = self.layout.scale;
         let mut rect = |x: f32, y: f32, w: f32, h: f32| {
@@ -581,7 +693,12 @@ impl Pack {
         m: &Manifest,
         cables: &[Cable],
         led: [f32; 5],
+        touches: &impl Fn(FaceRect) -> bool,
     ) {
+        if self.native() {
+            self.instruments(frame, motion.instruments, touches);
+            return;
+        }
         let s = self.layout.scale;
         let pos = |x: f32, y: f32| [s * x, s * y];
         let amber = [255, 118, 19];
@@ -737,7 +854,14 @@ impl Pack {
 /// Gravity alone sends a vertical lead straight through every socket below it.
 /// Choose the least obstructed quadratic path, keeping both plug centres fixed.
 /// The result is cached by socket pair, including while a live drag is snapped.
-pub(super) fn route(m: &Manifest, main_h: u32, a: usize, b: usize, scale: f32) -> [f32; 2] {
+pub(super) fn route(
+    m: &Manifest,
+    main_h: u32,
+    a: usize,
+    b: usize,
+    scale: f32,
+    cabinet: bool,
+) -> [f32; 2] {
     let start = m.jacks[a].pos;
     let end = m.jacks[b].pos;
     let sag = cable_sag(start, end, scale);
@@ -749,7 +873,11 @@ pub(super) fn route(m: &Manifest, main_h: u32, a: usize, b: usize, scale: f32) -
         if idx != a && idx != b {
             avoid.push((x, y, 65., 140.));
         }
-        avoid.push((x, y + 63., 52., 1.));
+        avoid.push(if cabinet {
+            (x, y + 78., 49., 3.)
+        } else {
+            (x, y + 63., 52., 1.)
+        });
     }
     for k in &m.knobs {
         if k.pos[1] < main_h as f32 {
@@ -761,13 +889,37 @@ pub(super) fn route(m: &Manifest, main_h: u32, a: usize, b: usize, scale: f32) -
         avoid.push((sw.pos[0], sw.pos[1], 62., 120.));
     }
     avoid.push((m.trig_sw.pos[0], m.trig_sw.pos[1], 62., 120.));
+    let [vx, vy] = [end[0] - start[0], end[1] - start[1]];
+    let length = vx.hypot(vy).max(1.);
     let mut best = [0., sag];
     let mut min_score = f32::INFINITY;
-    for dx in [
-        0_f32, 126., -126., 180., -180., 246., -246., 332., -332., 448., -448.,
-    ] {
-        for dy in [sag, 96., 198., 0., -120., -238., 340.] {
+    let xs = [
+        0_f32, 126., -126., 180., -180., 246., -246., 332., -332., 448., -448., 60., -60.,
+    ];
+    let ys = [
+        sag, 96., 198., 0., -120., -238., 340., 44., 148., 260., 410.,
+    ];
+    // The two tighter grids need intermediate bends to thread a row of hex nuts.
+    let (xs, ys) = if cabinet {
+        (&xs[..], &ys[..])
+    } else {
+        (&xs[..11], &ys[..7])
+    };
+    for &dx in xs {
+        for &dy in ys {
             let mut score = 0.00002 * (dx * dx + (sag - dy) * (sag - dy));
+            if cabinet {
+                // Keep the control point between the two ends along the chord.
+                // Otherwise the lead can double back over its own plug.
+                if (vx * dx + vy * dy).abs() > 0.44 * length * length {
+                    continue;
+                }
+                // Reserve a little slack perpendicular to the plug-to-plug line,
+                // including for nearly vertical runs in the switch cabinet.
+                let bend = (vx * dy - vy * dx).abs() / length;
+                score += (1. - bend / 110.).max(0.) * 17.;
+                score += if dy <= 0. { 4. } else { 0. };
+            }
             for i in 1..32 {
                 if score >= min_score {
                     break;
@@ -937,18 +1089,18 @@ mod tests {
     #[test]
     fn meter_retains_the_last_window_even_across_block_boundaries() {
         let m = Meter::default();
-        m.publish(true, 0.75, &[1.; 16], &[1.; 16]);
+        m.publish(true, 0.75, [0.; 2], &[1.; 16], &[1.; 16]);
         assert!(m.gate.load(Ordering::Relaxed));
         assert_eq!(f32::from_bits(m.eg1.load(Ordering::Relaxed)), 0.75);
         assert_eq!(m.cursor.load(Ordering::Relaxed), 0);
         m.watch(true);
         let left: [f32; N + 4] = std::array::from_fn(|k| k as f32 * 2.);
-        m.publish(false, 0., &left, &[0.; N + 4]);
-        m.publish(false, 0., &[1.; 3], &[0.; 3]);
+        m.publish(false, 0., [0.; 2], &left, &[0.; N + 4]);
+        m.publish(false, 0., [0.; 2], &[1.; 3], &[0.; 3]);
         let start = m.cursor.load(Ordering::Acquire) as usize;
         for i in 0..N {
-            let sample = f32::from_bits(m.samples[(start + i) % N].load(Ordering::Relaxed));
-            assert_eq!(sample, if i < N - 3 { (i + 7) as f32 } else { 0.5 });
+            let sample = f32::from_bits(m.samples[(start + i) % N][0].load(Ordering::Relaxed));
+            assert_eq!(sample, if i < N - 3 { 2. * (i + 7) as f32 } else { 1. });
         }
     }
 
@@ -964,6 +1116,9 @@ mod tests {
             let peak = m.bands[i];
             assert!(peak > 0.5);
             assert!(m.bands.iter().all(|&b| b <= peak));
+            m.bands.fill(0.);
+            m.stereo_spectrum(&tone, &tone.map(|v| -v));
+            assert_eq!(m.bands[i], peak);
             m.spectrum(&[0.; N]);
             assert!(m.bands[i] < peak);
         }
@@ -985,7 +1140,11 @@ mod tests {
             p.set_theme(t.id);
             let pack = p.wave.clone().expect("installed panel");
             assert_eq!(pack.layout.controls.len(), 110);
-            assert_eq!(pack.plate.height(), p.active_h());
+            assert_eq!(pack.plate.height(), p.output_y + p.output_h);
+            assert_eq!(
+                pack.layout.native_h.unwrap_or(pack.plate.height()),
+                p.active_h()
+            );
             for (i, j) in p.manifest.jacks.iter().enumerate() {
                 assert_eq!((&j.id, j.out), (&jack_ids[i].0, jack_ids[i].1));
                 assert_eq!(p.hit_test(j.pos[0], j.pos[1]), Some(HitTarget::Jack(i)));
@@ -996,6 +1155,57 @@ mod tests {
                 assert_eq!(
                     pack.layout.sprites[key][1],
                     if key.ends_with("-det") { 4 } else { 49 }
+                );
+            }
+            if pack.native() {
+                for (from, to) in [
+                    ("white", "sh_in"),
+                    ("eg2_out", "lp_cv"),
+                    ("sh_out", "freq"),
+                    ("mg_tri", "hp_cv"),
+                ] {
+                    let jack = |id| p.manifest.jacks.iter().position(|j| j.id == id).unwrap();
+                    let (a, b) = (jack(from), jack(to));
+                    let [x, y] = p.manifest.jacks[a].pos;
+                    let [r, d] = p.manifest.jacks[b].pos;
+                    let [dx, dy] = route(&p.manifest, p.main_face_h, a, b, p.scale_k(), true);
+                    let (vx, vy) = (r - x, d - y);
+                    assert!(
+                        (vx * dx + vy * dy).abs() < 0.5 * (vx * vx + vy * vy),
+                        "folded cable {from} to {to}"
+                    );
+                }
+                let meter = Meter::default();
+                p.read_meter(&meter, false);
+                meter.publish(true, 0.6, [0.14, -0.25], &[0.49; N], &[-0.49; N]);
+                p.read_meter(&meter, false);
+                assert_eq!(p.motion.cut_mod, [0.14, -0.25]);
+                assert!(p.motion.gate && p.motion.level > 0.6);
+                let bar = &p.output.manifest.bar;
+                let rail = p.rail_rects();
+                for (r, target) in [
+                    (bar.prev, HitTarget::PresetPrev),
+                    (bar.next, HitTarget::PresetNext),
+                    (bar.preset_box, HitTarget::PresetToggle),
+                    (bar.clear_btn, HitTarget::PresetClearCables),
+                    (bar.tab_output, HitTarget::TabOutput),
+                    (bar.tab_panel, HitTarget::TabPanel),
+                    (bar.tab_arp, HitTarget::TabArp),
+                    (bar.tab_lfo, HitTarget::TabLfo),
+                    (rail.save, HitTarget::PresetSave),
+                    (rail.quality_lo, HitTarget::QualityLo),
+                    (rail.quality_hi, HitTarget::QualityHi),
+                ] {
+                    assert_eq!(
+                        p.hit_test((r[0] + r[2]) * 0.5, (r[1] + r[3]) * 0.5),
+                        Some(target)
+                    );
+                }
+                let [x, y, r, b] = p.preset_menu_bounds();
+                assert!(
+                    x >= 0. && y >= 0. && r <= 3840. && b <= p.output_y as f32,
+                    "{} menu outside panel: {x} {y} {r} {b}",
+                    t.id
                 );
             }
             for cell in &pack.cells {
@@ -1049,20 +1259,33 @@ mod tests {
     #[test]
     fn closing_the_last_holder_frees_the_decoded_art() {
         // A private copy of a theme, so no other test can hold its art.
-        let theme = theme!("if20-ligne-claire", "LIGNE CLAIRE", [255, 125, 86]);
         let stock = PanelRenderer::new().face;
-        let before = decodes();
-        let first = theme.pack(&stock);
-        let second = theme.pack(&stock);
-        assert!(Arc::ptr_eq(&first, &second));
-        assert_eq!(decodes(), before + 1);
-        let weak = Arc::downgrade(&first);
-        drop(first);
-        assert!(weak.upgrade().is_some(), "freed while still held");
-        drop(second);
-        assert!(weak.upgrade().is_none());
-        assert!(theme.cache.lock().unwrap().upgrade().is_none());
-        drop(theme.pack(&stock));
-        assert_eq!(decodes(), before + 2, "a reopened editor decodes afresh");
+        for theme in [
+            theme!("if20-ligne-claire", "LIGNE CLAIRE", [255, 125, 86]),
+            theme!(
+                "if20-deco-waterfall-radio",
+                "DECO WATERFALL RADIO",
+                [255, 186, 101]
+            ),
+            theme!(
+                "if20-subway-interlocking",
+                "SUBWAY INTERLOCKING",
+                [255, 193, 110]
+            ),
+        ] {
+            let before = decodes();
+            let first = theme.pack(&stock);
+            let second = theme.pack(&stock);
+            assert!(Arc::ptr_eq(&first, &second));
+            assert_eq!(decodes(), before + 1);
+            let weak = Arc::downgrade(&first);
+            drop(first);
+            assert!(weak.upgrade().is_some(), "freed while still held");
+            drop(second);
+            assert!(weak.upgrade().is_none());
+            assert!(theme.cache.lock().unwrap().upgrade().is_none());
+            drop(theme.pack(&stock));
+            assert_eq!(decodes(), before + 2, "a reopened editor decodes afresh");
+        }
     }
 }
