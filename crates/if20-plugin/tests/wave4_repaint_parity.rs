@@ -1,6 +1,6 @@
-//! Wave 4 incremental repaint against a full repaint: 5 themes x 6 animated
-//! frames, each compared pixel for pixel. Mirrors `examples/wave4.rs verify`,
-//! with the same deterministic input, so `cargo test` guards it.
+//! Wave 4 incremental repaint against a full repaint: 7 themes x 6 animated
+//! frames, each compared pixel for pixel. The wave4 example test also covers
+//! every frame of both new cabinets at both output widths during live patching.
 
 use if20_plugin::{
     lfo::{LfoReading, LfoRouting, LFOS},
@@ -139,5 +139,5 @@ fn incremental_repaint_matches_full_repaint_for_every_wave4_theme() {
         }
     }
     assert_eq!(checked, THEMES.len() * CHECKPOINTS.len());
-    assert_eq!(checked, 30);
+    assert_eq!(checked, 42);
 }

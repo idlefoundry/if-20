@@ -56,3 +56,7 @@ plugin-kit-standalone = { workspace = true, optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 softbuffer = { workspace = true, features = ["x11", "x11-dlopen"] }
+
+[[example]]
+name = "wave4"
+test = true
