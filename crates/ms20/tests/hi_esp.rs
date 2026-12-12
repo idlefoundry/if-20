@@ -474,6 +474,89 @@ fn band_pass_matches_the_continuous_time_circuit() {
     }
 }
 
+/// Complex response of the actual sample loop from IC7.b to J17. A 1 V impulse stays well
+/// inside the followers' rails. Sum it at the lab's frequencies, without phase or gain fitting.
+fn band_pass_esr(panel: &Panel, rate: f64, c5: C5, reference: &plugin_kit_spice::Plot) -> f64 {
+    let mut processor = build(panel, rate, c5);
+    let impulse: Vec<_> = (0..(rate * 0.5) as usize)
+        .map(|i| {
+            processor
+                .step_with_bpf_in(0.0, Some(f64::from(i == 0)))
+                .bpf_out
+        })
+        .collect();
+    assert!(impulse.iter().all(|v| v.is_finite()));
+    assert!(
+        impulse[impulse.len() - 128..]
+            .iter()
+            .all(|v| v.abs() < 1e-14)
+    );
+    let frequencies = reference.get("frequency").expect("AC grid");
+    let input = reference.complex_vec("esp_amplifier").expect("IC7.b");
+    let output = reference.complex_vec("esp_filter_out").expect("J17");
+    let (mut error, mut energy, mut bins) = (0.0, 0.0, 0);
+    for (i, &hz) in frequencies.iter().enumerate() {
+        if !(20.0..=20_000.0).contains(&hz) {
+            continue;
+        }
+        let at = |(re, im)| Cx { re, im };
+        let spice = at(output[i]) / at(input[i]);
+        let (im, re) = (-TAU * hz / rate).sin_cos();
+        let z = Cx { re, im };
+        let dsp = impulse
+            .iter()
+            .rev()
+            .fold(Cx::ZERO, |sum, &v| sum * z + Cx::real(v));
+        error += (dsp - spice).abs().powi(2);
+        energy += spice.abs().powi(2);
+        bins += 1;
+    }
+    assert_eq!(bins, 600);
+    assert!(energy.is_finite() && energy > 0.0 && error.is_finite());
+    10.0 * (error / energy).log10()
+}
+
+#[test]
+fn band_pass_complex_response_matches_ngspice() {
+    let Some(ng) = plugin_kit_spice::for_test("ESP band pass") else {
+        return;
+    };
+    let cache = std::env::var_os("CARGO_TARGET_DIR")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir)
+        .join("ms20-esp-ac");
+    let mut worst = f64::NEG_INFINITY;
+    for (low, high) in [
+        (0.0, 0.0),
+        (0.0, 1.0),
+        (1.0, 0.0),
+        (1.0, 1.0),
+        (0.5, 0.5),
+        (0.25, 0.75),
+        (0.95, 0.98),
+    ] {
+        let p = panel(0.5, low, high, 1.0, 0.5);
+        for c5 in [C5::Drawing, C5::EqualCapacitorAlternative] {
+            let reference = ms20_lab::esp::ac(&ng, &p, c5, &cache).expect("ESP AC sweep");
+            for rate in [44_100.0, 48_000.0, 96_000.0] {
+                let esr = band_pass_esr(&p, rate, c5, &reference);
+                println!("ESP {low} {high} {c5:?} {rate} {esr:.5} dB");
+                worst = worst.max(esr);
+                if low == 1.0 && high == 1.0 {
+                    // Negative control. Raise all four HIGH CUT series resistances by 1% on
+                    // the DSP side only (2k fixed plus VR5's 100k track, 0.1 ohm end stop).
+                    let mut shifted = p;
+                    shifted.esp_high_cut = 1.0 - (1.01 * 2000.1 - 2000.0) / 100_000.0;
+                    let shifted_esr = band_pass_esr(&shifted, rate, c5, &reference);
+                    println!("Perturbed {c5:?} {rate} {shifted_esr:.5} dB");
+                    assert!(shifted_esr > -50.0);
+                }
+            }
+        }
+    }
+    assert!(worst <= -50.0, "worst sweep {worst} dB");
+}
+
 // ---------------------------------------------------------------------------------------------
 // 3. Envelope, trigger, PEAK LED.
 
