@@ -33,6 +33,7 @@ ms20-circuit = { path = "../ms20-circuit" }
 plugin-kit-stereo.workspace = true
 plugin-kit-pool.workspace = true
 plugin-kit-learn.workspace = true
+plugin-kit-pixels.workspace = true
 # Skin packs read as untrusted input: manifest, licence, limits (plugin-kit's K-SKIN-PACK).
 plugin-kit-skin-pack.workspace = true
 # Update checks (K-UPDATE) and AI agents over MCP (K-AGENT).
@@ -46,6 +47,7 @@ raw-window-handle = "0.5"
 raw-window-handle-06 = { package = "raw-window-handle", version = "0.6" }
 softbuffer.workspace = true
 tiny-skia = "0.11.4"
+tiny-skia-path = "0.11.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 toml.workspace = true

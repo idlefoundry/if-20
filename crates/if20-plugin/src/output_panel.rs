@@ -75,7 +75,7 @@ impl ActiveDrawer {
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize)]
 pub struct BarRects {
     pub prev: [f32; 4],
     pub next: [f32; 4],
@@ -239,30 +239,37 @@ pub fn eval_output_buttons(
     buttons: &[OutputButtonSpec],
     get_norm: &impl Fn(&str) -> f32,
 ) -> Vec<bool> {
+    let mut out = Vec::with_capacity(buttons.len());
+    eval_output_buttons_into(buttons, get_norm, &mut out);
+    out
+}
+
+pub(crate) fn eval_output_buttons_into(
+    buttons: &[OutputButtonSpec],
+    get_norm: &impl Fn(&str) -> f32,
+    out: &mut Vec<bool>,
+) {
     let poly_on = get_norm("poly") >= 0.5;
     let unison_on = get_norm("unison") >= 0.5;
     let prio = (get_norm("note_priority") * 2.0).round() as i32;
     let doubled = get_norm("doubled") >= 0.5;
     let placement = get_norm("placement") >= 0.5;
     let auto_gain = get_norm("auto_gain") >= 0.5;
-
-    buttons
-        .iter()
-        .map(|b| match b.id.as_str() {
-            "mode_mono" => !poly_on && !unison_on,
-            "mode_poly" => poly_on && !unison_on,
-            "mode_unison" => unison_on,
-            "prio_low" => prio == 0,
-            "prio_last" => prio == 1,
-            "prio_high" => prio == 2,
-            "st_scatter" => !doubled,
-            "st_double" => doubled,
-            "pl_even" => !placement,
-            "pl_center" => placement,
-            "auto_gain" => auto_gain,
-            _ => false,
-        })
-        .collect()
+    out.clear();
+    out.extend(buttons.iter().map(|b| match b.id.as_str() {
+        "mode_mono" => !poly_on && !unison_on,
+        "mode_poly" => poly_on && !unison_on,
+        "mode_unison" => unison_on,
+        "prio_low" => prio == 0,
+        "prio_last" => prio == 1,
+        "prio_high" => prio == 2,
+        "st_scatter" => !doubled,
+        "st_double" => doubled,
+        "pl_even" => !placement,
+        "pl_center" => placement,
+        "auto_gain" => auto_gain,
+        _ => false,
+    }));
 }
 
 /// Computes the 8 LED numeric readout strings `(text, active_lit)`.
@@ -271,6 +278,18 @@ pub fn eval_output_readouts(
     get_norm: &impl Fn(&str) -> f32,
     auto_gain_db: f32,
 ) -> Vec<(String, bool)> {
+    let mut out = Vec::with_capacity(readouts.len());
+    eval_output_readouts_into(readouts, get_norm, auto_gain_db, &mut out);
+    out
+}
+
+pub(crate) fn eval_output_readouts_into(
+    readouts: &[OutputReadoutSpec],
+    get_norm: &impl Fn(&str) -> f32,
+    auto_gain_db: f32,
+    out: &mut Vec<(String, bool)>,
+) {
+    use std::fmt::Write as _;
     let poly_on = get_norm("poly") >= 0.5;
     let unison_on = get_norm("unison") >= 0.5;
     let is_mono = !poly_on && !unison_on;
@@ -285,58 +304,84 @@ pub fn eval_output_readouts(
     let auto_gain = get_norm("auto_gain") >= 0.5;
     let level_db = -30.0 + get_norm("level") * 42.0;
 
-    readouts
-        .iter()
-        .map(|ro| match ro.id.as_str() {
+    while out.len() < readouts.len() {
+        out.push((String::with_capacity(16), false));
+    }
+    out.truncate(readouts.len());
+    for (ro, (buf, lit)) in readouts.iter().zip(out.iter_mut()) {
+        buf.clear();
+        *lit = match ro.id.as_str() {
             "voices" => {
                 if is_mono {
-                    ("OFF".to_string(), false)
+                    buf.push_str("OFF");
+                    false
                 } else {
-                    (format!("{voices}"), true)
+                    let _ = write!(buf, "{voices}");
+                    true
                 }
             }
-            "entropy" => (format!("{entropy}"), true),
+            "entropy" => {
+                let _ = write!(buf, "{entropy}");
+                true
+            }
             "spread" => {
                 if is_mono && !doubled {
-                    ("OFF".to_string(), false)
+                    buf.push_str("OFF");
+                    false
                 } else {
-                    (format!("{spread_pct}"), true)
+                    let _ = write!(buf, "{spread_pct}");
+                    true
                 }
             }
             "inner" => {
                 if spread < 0.005 || (is_mono && !doubled) {
-                    ("OFF".to_string(), false)
+                    buf.push_str("OFF");
+                    false
                 } else {
-                    (format!("{inner_pct}"), true)
+                    let _ = write!(buf, "{inner_pct}");
+                    true
                 }
             }
             "double" => {
                 if !doubled {
-                    ("OFF".to_string(), false)
+                    buf.push_str("OFF");
+                    false
                 } else {
-                    (format!("{detune_ct}"), true)
+                    let _ = write!(buf, "{detune_ct}");
+                    true
                 }
             }
             "auto_gain" => {
                 if !auto_gain {
-                    ("OFF".to_string(), false)
+                    buf.push_str("OFF");
+                    false
                 } else if auto_gain_db.abs() < 0.05 {
-                    ("0.0".to_string(), true)
+                    buf.push_str("0.0");
+                    true
                 } else {
-                    (format!("{auto_gain_db:+.1}"), true)
+                    let _ = write!(buf, "{auto_gain_db:+.1}");
+                    true
                 }
             }
-            "drive" => (format!("{drive_db:.1}"), true),
+            "drive" => {
+                let _ = write!(buf, "{drive_db:.1}");
+                true
+            }
             "level" => {
                 if level_db.abs() < 0.05 {
-                    ("0.0".to_string(), true)
+                    buf.push_str("0.0");
+                    true
                 } else {
-                    (format!("{level_db:+.1}"), true)
+                    let _ = write!(buf, "{level_db:+.1}");
+                    true
                 }
             }
-            _ => ("0".to_string(), true),
-        })
-        .collect()
+            _ => {
+                buf.push('0');
+                true
+            }
+        };
+    }
 }
 
 /// The PITCH and MOD wheels' slots (face space): two slim vertical slots inside the preset
@@ -459,7 +504,7 @@ pub(crate) fn draw_wheels(
 
 /// Steel-rail `LO | HI` quality toggle and `SAVE` button rects (face space), placed in the open
 /// gap between `CLEAR CABLES` and the `PANEL` tab, on the same vertical band as `clear_btn`.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
 pub struct RailRects {
     pub quality_lo: [f32; 4],
     pub quality_hi: [f32; 4],
@@ -1932,12 +1977,11 @@ pub fn draw_output_readouts(
     }
 }
 
-/// Draws the live 60 FPS glowing `WHERE THE VOICES SOUND` stereo voice-placement scope.
-pub fn draw_stereo_scope(
+/// Draws the static oscilloscope graticule, center tick, and resting voice preview dots.
+pub(crate) fn draw_stereo_scope_bg(
     pixmap: &mut Pixmap,
     scope: [f32; 4],
     get_norm: &impl Fn(&str) -> f32,
-    voice_dots: &[(f32, f32); 20],
     sk: f32,
 ) {
     let [x0, y0, x1, y1] = scope;
@@ -1947,43 +1991,20 @@ pub fn draw_stereo_scope(
     let span = ((x1 - x0) - pad * 2.0).max(10.0);
 
     // Subtle vintage oscilloscope graticule line + center tick
-    let mut rail_paint = Paint::default();
-    rail_paint.anti_alias = true;
-    rail_paint.set_color(Color::from_rgba8(92, 68, 42, 170));
-    let mut pb = PathBuilder::new();
-    pb.move_to(x0 + 16.0 * sk, cy);
-    pb.line_to(x1 - 16.0 * sk, cy);
-    if let Some(p) = pb.finish() {
-        pixmap.stroke_path(
-            &p,
-            &rail_paint,
-            &Stroke {
-                width: 1.4 * sk,
-                line_cap: LineCap::Round,
-                ..Stroke::default()
-            },
-            Transform::identity(),
-            None,
-        );
-    }
-    let mut tick_paint = Paint::default();
-    tick_paint.anti_alias = true;
-    tick_paint.set_color(Color::from_rgba8(135, 98, 56, 200));
-    let mut pb = PathBuilder::new();
-    pb.move_to(cx, y0 + 8.0 * sk);
-    pb.line_to(cx, y1 - 8.0 * sk);
-    if let Some(p) = pb.finish() {
-        pixmap.stroke_path(
-            &p,
-            &tick_paint,
-            &Stroke {
-                width: 1.6 * sk,
-                ..Stroke::default()
-            },
-            Transform::identity(),
-            None,
-        );
-    }
+    crate::panel::stroke_round_line_aa(
+        pixmap,
+        [x0 + 16.0 * sk, cy],
+        [x1 - 16.0 * sk, cy],
+        1.4 * sk,
+        Color::from_rgba8(92, 68, 42, 170),
+    );
+    let (left, right) = (cx - 0.8 * sk, cx + 0.8 * sk);
+    let (top, bottom) = (y0 + 8.0 * sk, y1 - 8.0 * sk);
+    crate::panel::fill_poly_aa(
+        pixmap,
+        &[[left, top], [right, top], [right, bottom], [left, bottom]],
+        Color::from_rgba8(135, 98, 56, 200),
+    );
 
     // 1. Faint resting preview dots showing where voices WILL sit for current WIDTH/INNER/PLACEMENT/MODE
     let poly_on = get_norm("poly") >= 0.5;
@@ -1999,21 +2020,9 @@ pub fn draw_stereo_scope(
     let spread = f64::from(get_norm("spread"));
     let inner = f64::from(get_norm("inner"));
 
-    let mut ghost_paint = Paint::default();
-    ghost_paint.anti_alias = true;
-    ghost_paint.set_color(Color::from_rgba8(215, 148, 62, 62));
-
     let draw_ghost = |pix: &mut Pixmap, pan: f64| {
         let px = cx + (pan as f32).clamp(-1.0, 1.0) * (span * 0.5);
-        if let Some(c) = PathBuilder::from_circle(px, cy, 4.6 * sk) {
-            pix.fill_path(
-                &c,
-                &ghost_paint,
-                tiny_skia::FillRule::Winding,
-                Transform::identity(),
-                None,
-            );
-        }
+        crate::panel::fill_circle_aa(pix, px, cy, 4.6 * sk, Color::from_rgba8(215, 148, 62, 62));
     };
 
     if is_mono {
@@ -2036,57 +2045,63 @@ pub fn draw_stereo_scope(
             draw_ghost(pixmap, a);
         }
     }
+}
 
-    // 2. Live glowing incandescent amber voice dots driven by real-time VCA envelope + pan glide
+/// Draws the live 60 FPS glowing incandescent voice dots on the stereo scope (zero heap allocations).
+pub(crate) fn draw_stereo_scope_dots(
+    pixmap: &mut Pixmap,
+    scope: [f32; 4],
+    voice_dots: &[(f32, f32); 20],
+    sk: f32,
+) {
+    let [x0, y0, x1, y1] = scope;
+    let cy = (y0 + y1) * 0.5;
+    let cx = (x0 + x1) * 0.5;
+    let pad = 26.0 * sk;
+    let span = ((x1 - x0) - pad * 2.0).max(10.0);
+
     for &(pan, bright) in voice_dots.iter() {
         let b = bright.clamp(0.0, 1.0);
         if b < 0.015 {
             continue;
         }
         let px = cx + pan.clamp(-1.0, 1.0) * (span * 0.5);
-
-        // Outer soft amber LED halo
-        let mut halo_paint = Paint::default();
-        halo_paint.anti_alias = true;
-        halo_paint.set_color(Color::from_rgba(1.0, 0.56, 0.14, 0.28 * b).unwrap());
-        if let Some(c) = PathBuilder::from_circle(px, cy, (10.0 + 5.0 * b) * sk) {
-            pixmap.fill_path(
-                &c,
-                &halo_paint,
-                tiny_skia::FillRule::Winding,
-                Transform::identity(),
-                None,
-            );
-        }
-        // Bright warm amber-gold core
-        let mut core_paint = Paint::default();
-        core_paint.anti_alias = true;
-        core_paint.set_color(Color::from_rgba(1.0, 0.80, 0.36, 0.45 + 0.55 * b).unwrap());
-        if let Some(c) = PathBuilder::from_circle(px, cy, (4.8 + 2.2 * b) * sk) {
-            pixmap.fill_path(
-                &c,
-                &core_paint,
-                tiny_skia::FillRule::Winding,
-                Transform::identity(),
-                None,
-            );
-        }
-        // Hot incandescent center pinpoint
+        crate::panel::fill_circle_aa(
+            pixmap,
+            px,
+            cy,
+            (10.0 + 5.0 * b) * sk,
+            Color::from_rgba(1.0, 0.56, 0.14, 0.28 * b).unwrap(),
+        );
+        crate::panel::fill_circle_aa(
+            pixmap,
+            px,
+            cy,
+            (4.8 + 2.2 * b) * sk,
+            Color::from_rgba(1.0, 0.80, 0.36, 0.45 + 0.55 * b).unwrap(),
+        );
         if b > 0.35 {
-            let mut hot_paint = Paint::default();
-            hot_paint.anti_alias = true;
-            hot_paint.set_color(Color::from_rgba(1.0, 0.96, 0.82, 0.75 * b).unwrap());
-            if let Some(c) = PathBuilder::from_circle(px, cy, 2.2 * sk) {
-                pixmap.fill_path(
-                    &c,
-                    &hot_paint,
-                    tiny_skia::FillRule::Winding,
-                    Transform::identity(),
-                    None,
-                );
-            }
+            crate::panel::fill_circle_aa(
+                pixmap,
+                px,
+                cy,
+                2.2 * sk,
+                Color::from_rgba(1.0, 0.96, 0.82, 0.75 * b).unwrap(),
+            );
         }
     }
+}
+
+/// Draws the live 60 FPS glowing `WHERE THE VOICES SOUND` stereo voice-placement scope.
+pub fn draw_stereo_scope(
+    pixmap: &mut Pixmap,
+    scope: [f32; 4],
+    get_norm: &impl Fn(&str) -> f32,
+    voice_dots: &[(f32, f32); 20],
+    sk: f32,
+) {
+    draw_stereo_scope_bg(pixmap, scope, get_norm, sk);
+    draw_stereo_scope_dots(pixmap, scope, voice_dots, sk);
 }
 
 #[cfg(test)]
