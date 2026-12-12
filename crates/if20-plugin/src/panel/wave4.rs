@@ -9,8 +9,7 @@ pub struct Theme {
     pub name: &'static str,
     pub accent: [u8; 3],
     layout: &'static str,
-    plate: &'static [u8],
-    strip: &'static [u8],
+    art: fn() -> (&'static [u8], &'static [u8]),
     cache: OnceLock<Pack>,
 }
 
@@ -21,8 +20,17 @@ macro_rules! theme {
             name: $name,
             accent: $accent,
             layout: include_str!(concat!("../../vst-pack/wave4/", $id, "/layout.json")),
-            plate: include_bytes!(concat!("../../vst-pack/wave4/", $id, "/plate.png")),
-            strip: include_bytes!(concat!("../../vst-pack/wave4/", $id, "/strip.png")),
+            art: {
+                // Keep the image bytes out of the public constant's metadata.
+                #[inline(never)]
+                fn images() -> (&'static [u8], &'static [u8]) {
+                    (
+                        include_bytes!(concat!("../../vst-pack/wave4/", $id, "/plate.png")),
+                        include_bytes!(concat!("../../vst-pack/wave4/", $id, "/strip.png")),
+                    )
+                }
+                images
+            },
             cache: OnceLock::new(),
         }
     };
@@ -65,11 +73,50 @@ struct Layout {
     controls: HashMap<String, Control>,
     sprites: HashMap<String, [usize; 2]>,
 }
+// Leave one byte of headroom for each premultiplied channel. Every
+// weighted sum fits in four independent 16-bit lanes of a single u64.
+const LANES: u64 = 0x00ff_00ff_00ff_00ff;
+const ROUND: u64 = 0x0080_0080_0080_0080;
+#[inline]
+fn lanes(px: &[u8]) -> u64 {
+    let word = u32::from_le_bytes([px[0], px[1], px[2], px[3]]) as u64;
+    (word | word << 24) & LANES
+}
+#[inline]
+fn mix(left: u64, right: u64, weight: u64) -> u64 {
+    ((left * (256 - weight) + right * weight + ROUND) >> 8) & LANES
+}
+struct Cell {
+    pixels: Box<[u64]>,
+    radius: f32,
+}
+impl Cell {
+    fn from_image(image: Pixmap) -> Self {
+        let mut radius = 0f32;
+        let pixels = image
+            .data()
+            .chunks_exact(4)
+            .enumerate()
+            .map(|(i, px)| {
+                if px[3] != 0 {
+                    let (x, y) = ((i % 160) as f32 - 79.5, (i / 160) as f32 - 79.5);
+                    radius = radius.max(x * x + y * y);
+                }
+                lanes(px)
+            })
+            .collect();
+        Self {
+            pixels,
+            radius: radius.sqrt() + 1.5,
+        }
+    }
+}
+
 pub(super) struct Pack {
     id: &'static str,
     layout: Layout,
     pub(super) plate: Pixmap,
-    cells: Vec<Pixmap>,
+    cells: Vec<Cell>,
 }
 pub fn main_height(id: &str) -> u32 {
     #[derive(Deserialize)]
@@ -86,9 +133,13 @@ impl Theme {
     fn pack(&'static self, stock: &Pixmap) -> &'static Pack {
         self.cache.get_or_init(|| {
             let layout: Layout = serde_json::from_str(self.layout).expect("embedded Wave 4 layout");
-            let mut plate = Pixmap::decode_png(self.plate).expect("Wave 4 face");
-            let sheet = Pixmap::decode_png(self.strip).expect("Wave 4 strip");
-            let cells = slice_atlas(&sheet, 160, 160, 10, sheet.height() / 160 * 10);
+            let (background, strip) = (self.art)();
+            let mut plate = Pixmap::decode_png(background).expect("Wave 4 face");
+            let sheet = Pixmap::decode_png(strip).expect("Wave 4 strip");
+            let cells = slice_atlas(&sheet, 160, 160, 10, sheet.height() / 160 * 10)
+                .into_iter()
+                .map(Cell::from_image)
+                .collect();
             let y = layout.main_h as usize;
             let stride = 3840 * 4;
             // Share the existing preset bridge, including the two performance wheels.
@@ -185,7 +236,7 @@ impl PanelRenderer {
         self.manifest = m;
         self.knob_cache.fill(None);
         self.pending_jack = None;
-        self.cords = None;
+        self.cords.clear();
         self.wave = pack;
         self.invalidate_all();
     }
@@ -200,22 +251,60 @@ pub(super) fn bounds([x, y]: [f32; 2], r: f32) -> FaceRect {
     ]
 }
 impl Pack {
-    fn sprite(&self, key: &str, k: usize) -> &Pixmap {
+    fn sprite(&self, key: &str, k: usize) -> &Cell {
         let [start, n] = self.layout.sprites[key];
         &self.cells[start + k.min(n - 1)]
     }
     pub(super) fn knob_bounds(&self, k: &KnobSpec) -> FaceRect {
         bounds(k.pos, self.layout.controls[&k.id].radius * 1.06 + 2.)
     }
-    fn stamp(dst: &mut Pixmap, src: &Pixmap, [x, y]: [f32; 2], s: f32, angle: f32) {
+    fn stamp(dst: &mut Pixmap, src: &Cell, [x, y]: [f32; 2], s: f32, angle: f32) {
+        // Inverse affine map from pixel centres to the 160-pixel cell. Advance
+        // in 16.16 fixed point and sample only the part that can contain ink.
         let (sin, cos) = angle.sin_cos();
-        let (a, b) = (s * cos, s * sin);
-        let t = Transform::from_row(a, b, -b, a, x - 80. * (a - b), y - 80. * (a + b));
-        let paint = PixmapPaint {
-            quality: FilterQuality::Bilinear,
-            ..Default::default()
-        };
-        dst.draw_pixmap(0, 0, src.as_ref(), &paint, t, None);
+        let (a, b) = (cos * 65536. / s, sin * 65536. / s);
+        let (du, dv) = (a.round() as i32, -b.round() as i32);
+        let [x0, y0, x1, y1] = bounds([x, y], src.radius * s);
+        let stride = dst.width();
+        let x1 = x1.min(stride);
+        let dx = x0 as f32 + 0.5 - x;
+        for j in y0..y1.min(dst.height()) {
+            let dy = j as f32 + 0.5 - y;
+            let mut u = (79.5 * 65536. + a * dx + b * dy).round() as i32;
+            let mut v = (79.5 * 65536. - b * dx + a * dy).round() as i32;
+            let row = j * stride;
+            let out = &mut dst.data_mut()[((row + x0) * 4) as usize..((row + x1) * 4) as usize];
+            for pixel in out.chunks_exact_mut(4) {
+                let (ix, iy) = (u as u32 >> 16, v as u32 >> 16);
+                let (fx, fy) = ((u >> 8 & 255) as u64, (v >> 8 & 255) as u64);
+                u += du;
+                v += dv;
+                if ix >= 159 || iy >= 159 {
+                    continue;
+                }
+                let index = (iy * 160 + ix) as usize;
+                let q = &src.pixels[index..index + 162];
+                if (q[0] | q[1] | q[160] | q[161]) == 0 {
+                    continue;
+                }
+                let top = mix(q[0], q[1], fx);
+                let bottom = mix(q[160], q[161], fx);
+                let fg = mix(top, bottom, fy);
+                let alpha = fg >> 48;
+                if alpha == 0 {
+                    continue;
+                }
+                let rgb = if alpha == 255 {
+                    fg
+                } else {
+                    let bg = lanes(pixel);
+                    let t = bg * (255 - alpha) + ROUND;
+                    fg + (((t + ((t >> 8) & LANES)) >> 8) & LANES)
+                };
+                let rgba = ((rgb | (rgb >> 24)) as u32 | 0xff00_0000).to_le_bytes();
+                pixel.copy_from_slice(&rgba);
+            }
+        }
     }
     pub(super) fn switch(&self, dst: &mut Pixmap, sw: &SwitchSpec, on: bool) {
         let key = if self.id == "if20-ligne-claire" && sw.id == "ftype" {
@@ -370,10 +459,10 @@ fn mesh_angles(bearing: f32, drive: f32) -> [f32; 2] {
     [bearing + drive, bearing + PI + PI / 14. - drive * 24. / 14.]
 }
 const TRAINS: [(f32, f32, f32, f32, &str); 4] = [
-    (344., 66., 376., 62., "satin-orb"),
-    (492., 80., 462., 64., "azure-orb"),
-    (551., 411., 585., 416., "jade-orb"),
-    (253., 442., 280., 429., "red-orb"),
+    (350., 64., 380., 60., "satin-orb"),
+    (475., 65., 446., 58., "azure-orb"),
+    (558., 412., 586., 412., "jade-orb"),
+    (262., 443., 286., 425., "red-orb"),
 ];
 fn line(p: &mut Pixmap, a: [f32; 2], b: [f32; 2], width: f32, color: Color) {
     let mut path = PathBuilder::new();
@@ -440,11 +529,11 @@ impl Pack {
         match self.id {
             "if20-brass-orrery" => {
                 for (x, y, _, _, _) in TRAINS {
-                    rect(x, y, 54., 54.)
+                    rect(x, y, 46., 46.)
                 }
             }
             "if20-exchange-switchboard" => {
-                rect(412., 51., 105., 40.);
+                rect(412., 60., 92., 17.);
                 rect(288., 675., 205., 10.);
                 rect(706., 294., 34., 18.);
                 for j in &m.jacks {
@@ -492,7 +581,7 @@ impl Pack {
                         Self::stamp(frame, self.sprite(key, 0), center, r / 20., angle);
                     }
                     let arm = drive + i as f32 * FRAC_PI_2;
-                    let tip = pos(x + 30. * arm.sin(), y - 30. * arm.cos());
+                    let tip = pos(x + 21. * arm.sin(), y - 21. * arm.cos());
                     line(frame, hub, tip, 4.6 * s, Color::from_rgba8(95, 54, 18, 255));
                     line(
                         frame,
@@ -501,7 +590,7 @@ impl Pack {
                         2.7 * s,
                         Color::from_rgba8(236, 195, 121, 255),
                     );
-                    Self::stamp(frame, self.sprite(orb, 0), tip, 1., 0.);
+                    Self::stamp(frame, self.sprite(orb, 0), tip, 0.82, 0.);
                 }
             }
             "if20-exchange-switchboard" => {
@@ -540,14 +629,21 @@ impl Pack {
                         amber,
                     );
                 }
-                for j in 0..5 {
-                    light(
-                        frame,
-                        pos(344. + 34. * j as f32, 52.),
-                        33. * s,
-                        0.09 + 0.21 * mg + 0.07 * gate,
-                        [18, 255, 112],
-                    );
+                // The long lamp behind the brass lip illuminates a narrow
+                // band of green glass, brightest next to the filament.
+                let drive = 0.22 + 0.37 * mg + 0.08 * gate + 0.07 * motion.turn[0].sin();
+                let width = frame.width() as usize;
+                let left = (321. * s) as usize;
+                let right = (503. * s) as usize;
+                for y in (44. * s) as usize..(76. * s) as usize {
+                    let dy = ((y as f32 + 0.5) / s - 60.) / 16.;
+                    let power = (drive * (1. - dy * dy).max(0.).powi(2) * 256.) as u32;
+                    let start = (y * width + left) * 4;
+                    let end = (y * width + right) * 4;
+                    for px in frame.data_mut()[start..end].chunks_exact_mut(4) {
+                        px[1] += (((255 - px[1]) as u32 * power) >> 8) as u8;
+                        px[2] += (((255 - px[2]) as u32 * power) >> 10) as u8;
+                    }
                 }
             }
             "if20-eastern-bloc-v2" => {
@@ -580,7 +676,7 @@ impl Pack {
                     &label,
                     1058. * s,
                     59. * s,
-                    2.12 * s,
+                    1.91 * s,
                     Color::from_rgba8(83, 255, 221, 242),
                 );
                 for (j, &v) in motion.bands.iter().enumerate() {
@@ -618,36 +714,71 @@ impl Pack {
     }
 }
 
-// A lamp under a stationary cable should not invalidate the entire patch field.
-// The cached layer has the tight bounds of the placed cables. Combine dirty
-// intervals before blending to avoid darkening a translucent shadow twice.
+// Each placed lead is rendered once, with the same path, plug and shadow
+// as a live drag. Store only the non-transparent runs. Long diagonal leads
+// would otherwise reserve several megapixels of blank space per cable.
+struct Run {
+    y: u32,
+    left: u32,
+    offset: usize,
+    len: u32,
+}
 pub(super) struct CordLayer {
-    rect: FaceRect,
-    pub(super) image: Pixmap,
+    pub(super) rect: FaceRect,
+    runs: Vec<Run>,
+    pixels: Vec<u8>,
 }
 impl CordLayer {
-    pub(super) fn new(rect: FaceRect) -> Self {
+    pub(super) fn new(rect: FaceRect, image: &Pixmap) -> Self {
         let [x, y, r, b] = rect;
-        Self {
-            rect,
-            image: Pixmap::new(r - x, b - y).expect("cord bounds"),
+        assert_eq!((image.width(), image.height()), (r - x, b - y));
+        let mut runs = Vec::new();
+        let mut pixels = Vec::new();
+        let w = image.width() as usize;
+        for (j, row) in image.data().chunks_exact(w * 4).enumerate() {
+            let mut i = 0;
+            while i < w {
+                if row[4 * i + 3] == 0 {
+                    i += 1;
+                    continue;
+                }
+                let start = i;
+                while i < w && row[i * 4 + 3] != 0 {
+                    i += 1;
+                }
+                runs.push(Run {
+                    y: y + j as u32,
+                    left: x + start as u32,
+                    offset: pixels.len(),
+                    len: (i - start) as u32,
+                });
+                pixels.extend_from_slice(&row[4 * start..4 * i]);
+            }
         }
+        Self { rect, runs, pixels }
     }
+
     pub(super) fn over(&self, frame: &mut Pixmap, dirty: &[FaceRect]) {
-        let [x0, y0, x1, y1] = self.rect;
-        let source = self.image.data();
         let stride = frame.width() as usize;
         let dst = frame.data_mut();
-        let mut intervals = Vec::with_capacity(dirty.len());
-        for y in y0..y1 {
+        let clips: Vec<_> = dirty
+            .iter()
+            .filter(|&&d| rects_intersect(d, self.rect))
+            .collect();
+        let mut intervals = Vec::with_capacity(clips.len());
+        for run in &self.runs {
+            let left = run.left;
+            let right = left + run.len;
             intervals.clear();
-            for &[a, b, c, d] in dirty {
-                if b <= y && y < d && x0 < c && x1 > a {
-                    intervals.push((x0.max(a), x1.min(c)));
+            for &&[a, b, c, d] in &clips {
+                if b <= run.y && run.y < d && left < c && right > a {
+                    intervals.push((left.max(a), right.min(c)));
                 }
             }
+            // An overlay or an adjacent control may damage the same pixel.
+            // Blend a translucent cable shadow only once.
             intervals.sort_unstable();
-            let mut until = x0;
+            let mut until = left;
             for &(start, end) in &intervals {
                 let x = until.max(start);
                 if x >= end {
@@ -655,15 +786,12 @@ impl CordLayer {
                 }
                 until = end;
                 let n = ((end - x) * 4) as usize;
-                let si = (((y - y0) * (x1 - x0) + x - x0) * 4) as usize;
-                let di = (y as usize * stride + x as usize) * 4;
-                for (s, d) in source[si..si + n]
+                let si = run.offset + ((x - left) * 4) as usize;
+                let di = (run.y as usize * stride + x as usize) * 4;
+                for (s, d) in self.pixels[si..si + n]
                     .chunks_exact(4)
                     .zip(dst[di..di + n].chunks_exact_mut(4))
                 {
-                    if s[3] == 0 {
-                        continue;
-                    }
                     let inv = 255 - u16::from(s[3]);
                     for i in 0..3 {
                         d[i] = s[i] + ((u16::from(d[i]) * inv + 127) / 255) as u8;
@@ -679,8 +807,9 @@ mod tests {
 
     #[test]
     fn cord_layer_blends_each_damaged_pixel_once() {
-        let mut layer = CordLayer::new([1, 1, 7, 4]);
-        layer.image.fill(Color::from_rgba8(0, 0, 0, 128));
+        let mut image = Pixmap::new(6, 3).expect("cord surface");
+        image.fill(Color::from_rgba8(0, 0, 0, 128));
+        let layer = CordLayer::new([1, 1, 7, 4], &image);
         let mut dst = Pixmap::new(8, 6).expect("test surface");
         dst.fill(Color::from_rgba8(255, 255, 255, 255));
         layer.over(&mut dst, &[[4, 1, 8, 3], [0, 2, 6, 4], [2, 2, 3, 3]]);
@@ -705,6 +834,22 @@ mod tests {
             let [a, b] = mesh_angles(bearing, step as f32 * 0.037);
             let phase = (bearing - a) * 24. + (bearing + PI - b) * 14.;
             assert!((phase + PI).abs() < 0.0001);
+        }
+    }
+
+    #[test]
+    fn packed_filter_agrees_with_separate_channels() {
+        for k in 0..=255 {
+            let p = [k as u8, 255 - k as u8, 109, 255];
+            let q = [1, 62, 254, 17];
+            let result = mix(lanes(&p), lanes(&q), k);
+            let px = ((result | (result >> 24)) as u32).to_le_bytes();
+            for i in 0..4 {
+                assert_eq!(
+                    px[i] as u64,
+                    (p[i] as u64 * (256 - k) + q[i] as u64 * k + 128) / 256
+                );
+            }
         }
     }
 
@@ -775,7 +920,7 @@ mod tests {
             for cell in &pack.cells {
                 for j in 0..160 {
                     for (x, y) in [(0, j), (159, j), (j, 0), (j, 159)] {
-                        assert_eq!(cell.data()[(y * 160 + x) * 4 + 3], 0, "{} {x},{y}", t.id);
+                        assert_eq!(cell.pixels[y * 160 + x] >> 48, 0, "{} {x},{y}", t.id);
                     }
                 }
             }

@@ -296,7 +296,7 @@ pub struct PanelRenderer {
     prev_cables: Vec<Cable>,
     prev_pending: Option<PendingPatch>,
     prev_placed_bounds: Option<FaceRect>,
-    cords: Option<wave4::CordLayer>,
+    cords: Vec<(Cable, wave4::CordLayer)>,
     prev_pending_bounds: Option<FaceRect>,
     prev_rings: Vec<RingState>,
 
@@ -998,7 +998,7 @@ impl PanelRenderer {
             prev_cables: Vec::new(),
             prev_pending: None,
             prev_placed_bounds: None,
-            cords: None,
+            cords: Vec::new(),
             prev_pending_bounds: None,
             prev_rings: Vec::new(),
             output,
@@ -1564,6 +1564,18 @@ impl PanelRenderer {
         )
     }
 
+    fn placed_cable_rect(&self, c: &Cable) -> FaceRect {
+        let pa = self.manifest.jacks[c.a].pos;
+        let pb = self.manifest.jacks[c.b].pos;
+        union_rect(
+            self.cord_bounds(pa, pb),
+            union_rect(
+                self.plug_bounds(c.a, c.color_idx),
+                self.plug_bounds(c.b, c.color_idx),
+            ),
+        )
+    }
+
     fn pending_patch(&self) -> Option<PendingPatch> {
         let (from, cursor) = self.pending_jack?;
         let snapped_to = match self.hit_test(cursor[0], cursor[1]) {
@@ -1708,6 +1720,7 @@ impl PanelRenderer {
         if self.active_drawer != self.prev_drawer {
             self.full_dirty = true;
             self.prev_drawer = self.active_drawer;
+            self.cords.clear();
         }
 
         let cur_knobs: Vec<f32> = self
@@ -1732,21 +1745,8 @@ impl PanelRenderer {
             leds.esptrig.clamp(0.0, 1.0),
         ];
         let cur_pending = self.pending_patch();
-        let placed_bounds = self
-            .cables
-            .iter()
-            .map(|c| {
-                let pa = self.manifest.jacks[c.a].pos;
-                let pb = self.manifest.jacks[c.b].pos;
-                union_rect(
-                    self.cord_bounds(pa, pb),
-                    union_rect(
-                        self.plug_bounds(c.a, c.color_idx),
-                        self.plug_bounds(c.b, c.color_idx),
-                    ),
-                )
-            })
-            .reduce(union_rect);
+        let cable_rect = |c: &Cable| self.placed_cable_rect(c);
+        let placed_bounds = self.cables.iter().map(cable_rect).reduce(union_rect);
         let pending_bounds = cur_pending.map(|patch| self.pending_patch_bounds(patch));
 
         let mut rings = Vec::new();
@@ -1945,8 +1945,24 @@ impl PanelRenderer {
                 }
             }
             if placed_changed {
-                dirty.extend(self.prev_placed_bounds);
-                dirty.extend(placed_bounds);
+                if self.wave.is_some() && self.cables.starts_with(&self.prev_cables) {
+                    dirty.extend(self.cables[self.prev_cables.len()..].iter().map(cable_rect));
+                } else if self.wave.is_some()
+                    && self
+                        .cables
+                        .iter()
+                        .eq(self.prev_cables.iter().filter(|c| self.cables.contains(c)))
+                {
+                    dirty.extend(
+                        self.prev_cables
+                            .iter()
+                            .filter(|c| !self.cables.contains(c))
+                            .map(cable_rect),
+                    );
+                } else {
+                    dirty.extend(self.prev_placed_bounds);
+                    dirty.extend(placed_bounds);
+                }
             }
             if placed_changed || cur_pending != self.prev_pending {
                 dirty.extend(self.prev_pending_bounds);
@@ -2098,8 +2114,8 @@ impl PanelRenderer {
             self.prev_cables.clone_from(&self.cables);
         }
         self.prev_pending = cur_pending;
-        if placed_changed || self.prev_placed_bounds != placed_bounds {
-            self.cords = None;
+        if placed_changed {
+            self.cords.retain(|(c, _)| self.cables.contains(c));
         }
         self.prev_placed_bounds = placed_bounds;
         self.prev_pending_bounds = pending_bounds;
@@ -2346,21 +2362,32 @@ impl PanelRenderer {
                 .colors
                 .as_deref()
                 .unwrap_or(&[]);
-            if let Some(rect) = placed_bounds.filter(|_| paint_placed) {
+            if paint_placed {
                 if self.wave.is_some() {
-                    let layer = self.cords.get_or_insert_with(|| {
-                        let mut layer = wave4::CordLayer::new(rect);
-                        paint_cords(
-                            &mut layer.image,
-                            &self.cables,
-                            &self.manifest,
-                            &self.plugs,
-                            [rect[0] as f32, rect[1] as f32],
-                            sk,
-                        );
-                        layer
-                    });
-                    layer.over(&mut self.frame, &dirty);
+                    for cable in &self.cables {
+                        let layer = match self.cords.iter().position(|(c, _)| c == cable) {
+                            Some(index) => &self.cords[index].1,
+                            None => {
+                                let rect = self.placed_cable_rect(cable);
+                                let [x, y, r, b] = rect;
+                                let mut image = Pixmap::new(r - x, b - y).expect("cable bounds");
+                                paint_cords(
+                                    &mut image,
+                                    std::slice::from_ref(cable),
+                                    &self.manifest,
+                                    &self.plugs,
+                                    [x as f32, y as f32],
+                                    sk,
+                                );
+                                self.cords
+                                    .push((cable.clone(), wave4::CordLayer::new(rect, &image)));
+                                &self.cords.last().expect("new cable").1
+                            }
+                        };
+                        if touches_dirty(layer.rect) {
+                            layer.over(&mut self.frame, &dirty);
+                        }
+                    }
                 } else {
                     paint_cords(
                         &mut self.frame,

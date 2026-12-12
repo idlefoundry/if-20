@@ -198,24 +198,33 @@ fn main() -> io::Result<()> {
                     }
                     stdout.write_all(&video)?;
                 }
-                if mode == "verify" && i == 70 {
-                    let dir = Path::new(&args[2]);
-                    std::fs::create_dir_all(dir)?;
-                    p.frame
-                        .save_png(dir.join(format!("{}.png", theme.id)))
-                        .expect("4K keyframe");
+                if mode == "verify" && matches!(i, 10 | 40 | 61 | 70 | 90 | 115) {
+                    if i == 70 {
+                        let dir = Path::new(&args[2]);
+                        std::fs::create_dir_all(dir)?;
+                        p.frame
+                            .save_png(dir.join(format!("{}.png", theme.id)))
+                            .expect("4K keyframe");
+                    }
                     let incremental = p.frame.clone();
                     p.invalidate_all();
                     p.motion.interval = Some(0.);
                     p.render_dirty(get, false, leds, &din);
-                    let differing = p
+                    let different = p
                         .frame
                         .data()
                         .chunks_exact(4)
                         .zip(incremental.data().chunks_exact(4))
-                        .filter(|(a, b)| a != b)
-                        .count();
-                    eprintln!("{} incremental vs full: {} pixels", theme.id, differing);
+                        .position(|(a, b)| a != b);
+                    if let Some(n) = different {
+                        panic!(
+                            "{} frame {i}: repaint mismatch at ({}, {})",
+                            theme.id,
+                            n % 3840,
+                            n / 3840
+                        );
+                    }
+                    eprintln!("{} frame {i}: identical to full repaint", theme.id);
                     p.motion.interval = Some(1. / 60.);
                 }
             }
