@@ -506,11 +506,16 @@ fn lance(dst: &mut Pixmap, v: f32, l: f32, inner: bool) {
     }
 }
 fn light(p: &mut Pixmap, [cx, cy]: [f32; 2], r: f32, lv: f32, tint: [u8; 3]) {
-    if lv <= 0. {
+    let peak = lv * 255.;
+    if peak < 1. {
         return;
     }
     let ([x0, y0, x1, y1], w, h) = (bounds([cx, cy], r), p.width(), p.height());
     let (x1, y1, r2, inv, st) = (x1.min(w), y1.min(h), r * r, 1. / (r * r), w as usize * 4);
+    // The glow truncates to zero where peak * (1 - d^2/r^2)^2 < 1.
+    // Bound the chord conservatively for f32 rounding. Keep the original
+    // reciprocal and operation order for every surviving pixel.
+    let r2 = r2 * (1. - 1. / peak.sqrt() + 8. * f32::EPSILON);
     let (t, data) = (tint.map(u32::from), p.data_mut());
     for y in y0..y1 {
         let dy = y as f32 + 0.5 - cy;
@@ -726,6 +731,25 @@ impl Pack {
         );
         Self::stamp(dst, sp, c.pos, c.radius / denom, ang);
     }
+    // Lamp energy is a weighted sum of squared bytes with weights summing
+    // to 256. Dropping the fraction before the integer root preserves floor
+    // rounding. The differential test checks every possible energy.
+    #[inline(always)]
+    fn lamp_channel(energy: u32) -> u8 {
+        static ROOT: [u8; 65536] = {
+            let mut table = [0; 65536];
+            let (mut i, mut root) = (0, 0);
+            while i < table.len() {
+                if (root + 1) * (root + 1) <= i {
+                    root += 1;
+                }
+                table[i] = root as u8;
+                i += 1;
+            }
+            table
+        };
+        ROOT[(energy >> 8) as u16 as usize]
+    }
     fn lens(&self, frame: &mut Pixmap, c: &Control, lv: f32) {
         if lv <= 0. {
             return;
@@ -754,7 +778,7 @@ impl Pack {
                     let lit = ((source | (source >> 24)) as u32).to_le_bytes();
                     for ch in 0..3 {
                         let (a, bv) = (u32::from(px[ch]), u32::from(lit[ch]));
-                        px[ch] = (((a * a * keep + bv * bv * wt) as f32).sqrt() * 0.0625) as u8;
+                        px[ch] = Self::lamp_channel(a * a * keep + bv * bv * wt);
                     }
                 }
             }
@@ -1290,6 +1314,45 @@ mod tests {
         }
         assert_eq!(div_65025(255 * 255 * 255), 255);
     }
+    #[test]
+    fn lamp_energy_and_glow_match_the_full_reference() {
+        for energy in 0..=255 * 255 * 256 {
+            let reference = ((energy as f32).sqrt() * 0.0625) as u8;
+            assert_eq!(Pack::lamp_channel(energy), reference, "energy {energy}");
+        }
+        let tint = [255, 118, 19];
+        for (cx, cy, r) in [(39.5, 32.5, 31.), (4.27, 12.95, 46.), (58.25, 57.625, 13.2)] {
+            for level in [
+                0.,
+                0.0039,
+                1. / 255.,
+                0.004,
+                0.06,
+                0.08,
+                0.18,
+                0.55,
+                1.,
+                1.8,
+            ] {
+                let mut dst = Pixmap::new(80, 65).unwrap();
+                dst.fill(Color::from_rgba8(0, 51, 124, 255));
+                let mut expected = dst.clone();
+                light(&mut dst, [cx, cy], r, level, tint);
+                let inv = 1. / (r * r);
+                for (i, px) in expected.data_mut().chunks_exact_mut(4).enumerate() {
+                    let dx = (i % 80) as f32 + 0.5 - cx;
+                    let dy = (i / 80) as f32 + 0.5 - cy;
+                    let k = (1. - (dx * dx + dy * dy) * inv).max(0.);
+                    let v = (level * k * k * 255.).min(255.) as u32;
+                    for c in 0..3 {
+                        px[c] += ((255 - u32::from(px[c])) * v * u32::from(tint[c]) / 65025) as u8;
+                    }
+                }
+                assert!(dst.data() == expected.data(), "level {level}, radius {r}");
+            }
+        }
+    }
+
     #[test]
     fn opposite_teeth_maintain_half_a_pitch_of_separation() {
         for step in -360..=360 {
