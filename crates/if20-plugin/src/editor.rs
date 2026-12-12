@@ -226,6 +226,9 @@ struct PanelSurface {
         softbuffer::Context<SurfaceTarget>,
     )>,
     phys: (u32, u32),
+    dirty_buf: Vec<FaceRect>,
+    rects_buf: Vec<[u32; 4]>,
+    damage_buf: Vec<softbuffer::Rect>,
 }
 
 impl PanelSurface {
@@ -260,7 +263,13 @@ impl PanelSurface {
             .ok()
             .flatten(),
         };
-        Self { inner, phys }
+        Self {
+            inner,
+            phys,
+            dirty_buf: Vec::with_capacity(128),
+            rects_buf: Vec::with_capacity(128),
+            damage_buf: Vec::with_capacity(128),
+        }
     }
 
     fn resize(&mut self, phys: (u32, u32)) -> bool {
@@ -279,33 +288,38 @@ impl PanelSurface {
         false
     }
 
-    fn present_dirty(&mut self, panel: &PanelRenderer, dirty: &[FaceRect]) {
-        if dirty.is_empty() {
+    fn present_dirty(&mut self, panel: &PanelRenderer) {
+        if self.dirty_buf.is_empty() {
             return;
         }
         let Some((surf, _)) = &mut self.inner else {
             return;
         };
         let (pw, ph) = self.phys;
+        let dirty = &self.dirty_buf;
+        let rects = &mut self.rects_buf;
+        let damage = &mut self.damage_buf;
         let _ = catch_unwind(AssertUnwindSafe(|| {
             if let Ok(mut buf) = surf.buffer_mut() {
-                let rects = panel.blit_dirty_to_u32(dirty, &mut buf, pw, ph);
+                panel.blit_dirty_into(dirty, &mut buf, pw, ph, rects);
                 if rects.is_empty() {
                     return;
                 }
-                let damage: Vec<softbuffer::Rect> = rects
-                    .into_iter()
-                    .filter_map(|r| {
-                        Some(softbuffer::Rect {
+                damage.clear();
+                for r in rects.iter() {
+                    if let (Some(width), Some(height)) =
+                        (NonZeroU32::new(r[2]), NonZeroU32::new(r[3]))
+                    {
+                        damage.push(softbuffer::Rect {
                             x: r[0],
                             y: r[1],
-                            width: NonZeroU32::new(r[2])?,
-                            height: NonZeroU32::new(r[3])?,
-                        })
-                    })
-                    .collect();
+                            width,
+                            height,
+                        });
+                    }
+                }
                 if !damage.is_empty() {
-                    let _ = buf.present_with_damage(&damage);
+                    let _ = buf.present_with_damage(damage);
                 }
             }
         }));
@@ -1058,13 +1072,14 @@ impl WindowHandler for Ms20Window {
             arp_sequence,
         };
         self.panel.read_meter(&self.ui.meter, self.trig_held);
-        let dirty = self.panel.render_dirty(
+        self.panel.render_dirty_into(
             |id| params.normalized_by_id(id),
             self.trig_held,
             leds,
             &drawer_in,
+            &mut self.surface.dirty_buf,
         );
-        self.surface.present_dirty(&self.panel, &dirty);
+        self.surface.present_dirty(&self.panel);
     }
 
     fn on_event(&mut self, window: &mut Window<'_>, event: Event) -> EventStatus {
