@@ -440,7 +440,7 @@ def ifcase():
         plate(u, base + 3, v, hh - 10)
     if I == 4:
         plate(18, base + 4, ww - 18, hh - 10)
-        for x in [192, 486, 976]:
+        for x in [192, 501, 976]:
             lo = 724
             beam((x, lo), (x, 819), 2, 2, 3, G)
             for y in [lo, 819]:

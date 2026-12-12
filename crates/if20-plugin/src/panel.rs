@@ -297,6 +297,7 @@ pub struct PanelRenderer {
     prev_pending: Option<PendingPatch>,
     prev_placed_bounds: Option<FaceRect>,
     cords: Vec<(Cable, wave4::CordLayer)>,
+    bends: HashMap<(usize, usize), [f32; 2]>,
     prev_pending_bounds: Option<FaceRect>,
     prev_rings: Vec<RingState>,
 
@@ -999,6 +1000,7 @@ impl PanelRenderer {
             prev_pending: None,
             prev_placed_bounds: None,
             cords: Vec::new(),
+            bends: HashMap::new(),
             prev_pending_bounds: None,
             prev_rings: Vec::new(),
             output,
@@ -1547,17 +1549,18 @@ impl PanelRenderer {
         )
     }
 
-    fn cord_bounds(&self, a: [f32; 2], b: [f32; 2]) -> FaceRect {
+    fn cord_bounds(&self, a: [f32; 2], b: [f32; 2], bend: Option<[f32; 2]>) -> FaceRect {
         let s = self.scale_k();
         // A quadratic's sag contributes at most half the control-point offset. Include
         // the displaced shadow, round stroke caps and the antialiasing fringe.
         let pad = 28.0 * s + 2.0;
+        let [dx, dy] = bend.unwrap_or_else(|| [0., cable_sag(a, b, s)]);
         pixel_bounds(
             [
-                a[0].min(b[0]) - pad,
-                a[1].min(b[1]) - pad,
-                a[0].max(b[0]) + pad,
-                a[1].max(b[1]) + cable_sag(a, b, s) * 0.5 + pad,
+                a[0].min(b[0]) + dx.min(0.) * 0.5 - pad,
+                a[1].min(b[1]) + dy.min(0.) * 0.5 - pad,
+                a[0].max(b[0]) + dx.max(0.) * 0.5 + pad,
+                a[1].max(b[1]) + dy.max(0.) * 0.5 + pad,
             ],
             self.manifest.face.w,
             self.active_h(),
@@ -1568,7 +1571,7 @@ impl PanelRenderer {
         let pa = self.manifest.jacks[c.a].pos;
         let pb = self.manifest.jacks[c.b].pos;
         union_rect(
-            self.cord_bounds(pa, pb),
+            self.cord_bounds(pa, pb, self.bends.get(&(c.a, c.b)).copied()),
             union_rect(
                 self.plug_bounds(c.a, c.color_idx),
                 self.plug_bounds(c.b, c.color_idx),
@@ -1593,7 +1596,13 @@ impl PanelRenderer {
     fn pending_patch_bounds(&self, patch: PendingPatch) -> FaceRect {
         let mut bounds = union_rect(
             self.plug_bounds(patch.from, patch.color_idx),
-            self.cord_bounds(self.manifest.jacks[patch.from].pos, patch.end),
+            self.cord_bounds(
+                self.manifest.jacks[patch.from].pos,
+                patch.end,
+                patch
+                    .snapped_to
+                    .and_then(|to| self.bends.get(&(patch.from, to)).copied()),
+            ),
         );
         if let Some(to) = patch.snapped_to {
             bounds = union_rect(bounds, self.plug_bounds(to, patch.color_idx));
@@ -1745,6 +1754,14 @@ impl PanelRenderer {
             leds.esptrig.clamp(0.0, 1.0),
         ];
         let cur_pending = self.pending_patch();
+        if self.wave.is_some() {
+            let snapped = cur_pending.and_then(|q| q.snapped_to.map(|to| (q.from, to)));
+            for (a, b) in self.cables.iter().map(|c| (c.a, c.b)).chain(snapped) {
+                self.bends
+                    .entry((a, b))
+                    .or_insert_with(|| wave4::route(&self.manifest, self.main_face_h, a, b, sk));
+            }
+        }
         let cable_rect = |c: &Cable| self.placed_cable_rect(c);
         let placed_bounds = self.cables.iter().map(cable_rect).reduce(union_rect);
         let pending_bounds = cur_pending.map(|patch| self.pending_patch_bounds(patch));
@@ -2378,6 +2395,7 @@ impl PanelRenderer {
                                     &self.plugs,
                                     [x as f32, y as f32],
                                     sk,
+                                    self.bends.get(&(cable.a, cable.b)).copied(),
                                 );
                                 self.cords
                                     .push((cable.clone(), wave4::CordLayer::new(rect, &image)));
@@ -2396,6 +2414,7 @@ impl PanelRenderer {
                         &self.plugs,
                         [0., 0.],
                         sk,
+                        None,
                     );
                 }
             }
@@ -2447,6 +2466,7 @@ impl PanelRenderer {
                     col,
                     if snapped_to.is_some() { 0.96 } else { 0.86 },
                     sk,
+                    snapped_to.and_then(|to| self.bends.get(&(from, to)).copied()),
                 );
             }
         }
@@ -2948,6 +2968,7 @@ fn paint_cords(
     plugs: &[Pixmap],
     origin: [f32; 2],
     sk: f32,
+    bend: Option<[f32; 2]>,
 ) {
     let local = |[x, y]: [f32; 2]| [x - origin[0], y - origin[1]];
     let meta = &manifest.sprites["patch_plugs"];
@@ -2978,7 +2999,7 @@ fn paint_cords(
             .get(c.color_idx % colors.len().max(1))
             .map(|s| parse_hex_color(s))
             .unwrap_or_else(|| Color::from_rgba8(217, 56, 46, 255));
-        draw_cable(dst, pa, pb, col, 1.0, sk);
+        draw_cable(dst, pa, pb, col, 1.0, sk, bend);
     }
 }
 
@@ -2987,9 +3008,17 @@ fn cable_sag(a: [f32; 2], b: [f32; 2], s: f32) -> f32 {
     (38.0 * s + dist * 0.32).min(205.0 * s)
 }
 
-fn draw_cable(pixmap: &mut Pixmap, a: [f32; 2], b: [f32; 2], col: Color, alpha: f32, s: f32) {
-    let sag = cable_sag(a, b, s);
-    let mx = (a[0] + b[0]) * 0.5;
+fn draw_cable(
+    pixmap: &mut Pixmap,
+    a: [f32; 2],
+    b: [f32; 2],
+    col: Color,
+    alpha: f32,
+    s: f32,
+    bend: Option<[f32; 2]>,
+) {
+    let [dx, sag] = bend.unwrap_or_else(|| [0., cable_sag(a, b, s)]);
+    let mx = (a[0] + b[0]) * 0.5 + dx;
     let my = (a[1] + b[1]) * 0.5 + sag;
 
     let mut stroke = Stroke {

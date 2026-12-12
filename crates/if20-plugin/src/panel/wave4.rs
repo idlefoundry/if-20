@@ -237,6 +237,7 @@ impl PanelRenderer {
         self.knob_cache.fill(None);
         self.pending_jack = None;
         self.cords.clear();
+        self.bends.clear();
         self.wave = pack;
         self.invalidate_all();
     }
@@ -712,6 +713,67 @@ impl Pack {
             _ => unreachable!(),
         }
     }
+}
+
+/// Gravity alone sends a vertical lead straight through every socket below it.
+/// Choose the least obstructed quadratic path, keeping both plug centres fixed.
+/// The result is cached by socket pair, including while a live drag is snapped.
+pub(super) fn route(m: &Manifest, main_h: u32, a: usize, b: usize, scale: f32) -> [f32; 2] {
+    let start = m.jacks[a].pos;
+    let end = m.jacks[b].pos;
+    let sag = cable_sag(start, end, scale);
+    // Inner bores, dial faces and toggle bats must stay accessible. Legends
+    // below a jack are a softer constraint when the patch field is crowded.
+    let mut avoid = Vec::new();
+    for (idx, j) in m.jacks.iter().enumerate() {
+        let [x, y] = j.pos;
+        if idx != a && idx != b {
+            avoid.push((x, y, 65., 140.));
+        }
+        avoid.push((x, y + 63., 52., 1.));
+    }
+    for k in &m.knobs {
+        if k.pos[1] < main_h as f32 {
+            avoid.push((k.pos[0], k.pos[1], k.hit_r + 35., 180.));
+            avoid.push((k.pos[0], k.pos[1] + k.hit_r + 24., 56., 2.));
+        }
+    }
+    for sw in &m.switches {
+        avoid.push((sw.pos[0], sw.pos[1], 62., 120.));
+    }
+    avoid.push((m.trig_sw.pos[0], m.trig_sw.pos[1], 62., 120.));
+    let mut best = [0., sag];
+    let mut min_score = f32::INFINITY;
+    for dx in [
+        0_f32, 126., -126., 180., -180., 246., -246., 332., -332., 448., -448.,
+    ] {
+        for dy in [sag, 96., 198., 0., -120., -238., 340.] {
+            let mut score = 0.00002 * (dx * dx + (sag - dy) * (sag - dy));
+            for i in 1..32 {
+                if score >= min_score {
+                    break;
+                }
+                let t = i as f32 / 32.;
+                let k = 2. * t * (1. - t);
+                let x = start[0] + (end[0] - start[0]) * t + k * dx;
+                let y = start[1] + (end[1] - start[1]) * t + k * dy;
+                if x < 38. || x > m.face.w as f32 - 38. || y < 38. || y > main_h as f32 - 38. {
+                    score += 500.;
+                }
+                for &(cx, cy, r, weight) in &avoid {
+                    let dist = (x - cx) * (x - cx) + (y - cy) * (y - cy);
+                    if dist < r * r {
+                        score += weight * (1. - dist / (r * r));
+                    }
+                }
+            }
+            if score < min_score {
+                best = [dx, dy];
+                min_score = score;
+            }
+        }
+    }
+    best
 }
 
 // Each placed lead is rendered once, with the same path, plug and shadow
