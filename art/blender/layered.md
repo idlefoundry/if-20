@@ -31,3 +31,32 @@ pressed rail keys. The compositor extracts them on load. A 160-pixel cell uses a
 72-pixel rotary radius, with 49 angles over the engraved travel or one angle per
 selector position. RGB values are rounded to the nearest multiple of four and
 clamped to 255. Alpha is preserved exactly.
+
+## Exercise the editor
+
+Select either cabinet with the example's environment filter. These commands
+exercise the same software renderer and output conversion as the editor.
+
+```sh
+export IF20_THEME=if20-deco-waterfall-radio
+cargo run --release -p if20-plugin --example wave4 -- bench
+cargo run --release -p if20-plugin --example wave4 -- verify proof
+cargo test --release -p if20-plugin --example wave4
+```
+
+Use `if20-subway-interlocking` for the other cabinet. The benchmark starts
+after first paint and times 120 frames at 3840 and 1920 pixels wide. It
+includes stereo analysis, display motion, dragging two loose leads, placing
+and removing connections, painting and writing the scaled buffer. Verification
+compares each native raster and each scaled buffer with a full repaint. The
+example test covers both cabinets without saving images. The workspace also
+checks the seven panels at six checkpoints each.
+
+With a single cabinet selected, `video` writes eight seconds of raw 60 fps
+BGRA to standard output. The radio measures 1920 by 1700 and the switchboard
+1920 by 1200. The silent example uses repeatable control and signal sweeps.
+In the editor the needles follow the cutoff settings, modulation offsets and
+filter CV of an active voice. Each stereo spectrum bin takes the larger
+channel magnitude. The track lights indicate activity from the gate, mixer
+levels, drive, filter settings, envelope, peak and measured stereo output.
+Intermediate lights are indicators derived from these values.
