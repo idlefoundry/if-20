@@ -88,9 +88,17 @@ impl Pack {
             if latched {
                 for j in y..b {
                     let a = ((j * 3840 + x) * 4) as usize;
-                    let from = (((j + 64 - cy) * 3840 + x) * 4) as usize;
-                    let n = ((r - x) * 4) as usize;
-                    dst.data_mut()[a..a + n].copy_from_slice(&self.keys[from..from + n]);
+                    let Some(row) = (j + 64).checked_sub(cy) else {
+                        continue;
+                    };
+                    let from = ((row * 3840 + x) * 4) as usize;
+                    let n = (r.saturating_sub(x) * 4) as usize;
+                    if let (Some(to), Some(src)) = (
+                        dst.data_mut().get_mut(a..a + n),
+                        self.keys.get(from..from + n),
+                    ) {
+                        to.copy_from_slice(src);
+                    }
                 }
             }
             if v.hover == Some(target) {
@@ -268,7 +276,14 @@ impl Instruments {
     pub(super) fn read(motion: &Motion, get: &impl Fn(&str) -> f32, led: [f32; 5]) -> Self {
         let [_, mg, eg, peak, trig] = led;
         let gate = u8::from(motion.gate) as f32;
-        let hands = std::array::from_fn(|i| (motion.cut[i] + motion.cut_mod[i]).clamp(0., 1.));
+        let hands = std::array::from_fn(|i| {
+            let hand = motion.cut[i] + motion.cut_mod[i];
+            if hand.is_finite() {
+                hand.clamp(0., 1.)
+            } else {
+                0.
+            }
+        });
         let v1 = gate * get("lvl1").sqrt();
         let v2 = gate * get("lvl2").sqrt();
         let mix = (v1 + v2) * 0.5;

@@ -511,7 +511,7 @@ impl Voice {
             fm: false,
             mod_wheel: 0.0,
             last_controls: controls,
-            last_hp_cv: controls.eg2_vcf,
+            last_hp_cv: -eg2_out.reverse,
             last_mg,
             last_esp: EspOutput::default(),
             esp_awake: false,

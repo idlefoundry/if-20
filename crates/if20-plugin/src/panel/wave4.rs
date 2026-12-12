@@ -541,8 +541,14 @@ impl PanelRenderer {
         self.motion.eg1 = f32::from_bits(meter.eg1.load(Ordering::Relaxed));
         if spectrum {
             let pos = meter.cursor.load(Ordering::Acquire) as usize;
-            self.motion.cut_mod =
-                std::array::from_fn(|i| f32::from_bits(meter.offsets[i].load(Ordering::Relaxed)));
+            self.motion.cut_mod = std::array::from_fn(|i| {
+                let offset = f32::from_bits(meter.offsets[i].load(Ordering::Relaxed));
+                if offset.is_finite() {
+                    offset
+                } else {
+                    0.
+                }
+            });
             let samples = |channel: usize| {
                 std::array::from_fn(|i| {
                     f32::from_bits(meter.samples[(pos + i) % N][channel].load(Ordering::Relaxed))

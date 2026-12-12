@@ -79,7 +79,7 @@ fn panel_size(w: u32, index: u32, drawer: ActiveDrawer) -> (u32, u32) {
         ActiveDrawer::Lfo | ActiveDrawer::Arp => main + 900,
     };
     let min = if header.native_h.is_some() {
-        768
+        768.min(680 * 3840 / height)
     } else {
         MIN_LOGICAL_W.min(680 * 3840 / height)
     };
@@ -2295,17 +2295,10 @@ mod tests {
             ] {
                 let face = crate::panel::wave4::theme_index(theme.id);
                 let (width, height) = panel_size(0, face, open);
-                assert!(
-                    height
-                        <= if matches!(open, ActiveDrawer::Arp | ActiveDrawer::Lfo) {
-                            728
-                        } else {
-                            680
-                        }
-                );
+                assert!(height <= 680, "{} {open:?}: {width}x{height}", theme.id);
                 assert!(width >= 600);
                 if crate::panel::wave4::header(face).native_h.is_some() {
-                    assert_eq!(width, 768);
+                    assert!(width <= 768, "{} {open:?}: {width}x{height}", theme.id);
                 }
                 assert_eq!(panel_size(width, face, open), (width, height));
             }
