@@ -119,6 +119,17 @@ fn two_drive(cal: &Calibration, w: WaveformTwo, value: &str) -> Drive {
 
 /// The deck: the mixer at `panel`, its two drives and the high-pass's input as its load.
 fn deck(cal: &Calibration, panel: &Panel, one: &Drive, two: &Drive, full_hp: bool) -> String {
+    mixer_deck(cal, panel, one, two, full_hp, None)
+}
+
+fn mixer_deck(
+    cal: &Calibration,
+    panel: &Panel,
+    one: &Drive,
+    two: &Drive,
+    full_hp: bool,
+    external_r90_scale: Option<f64>,
+) -> String {
     let mut s = String::from("MS-20 mixer at HI against ngspice\n.temp 25\n");
     s.push_str(&ms20_lab::models::library());
     for (name, v) in circuit::RAILS {
@@ -126,6 +137,19 @@ fn deck(cal: &Calibration, panel: &Panel, one: &Drive, two: &Drive, full_hp: boo
     }
     let mut parts =
         circuit::section_with(Section::Mixer, panel, &cal.trims, cal.build).expect("mixer");
+    if let Some(scale) = external_r90_scale {
+        let normal = parts
+            .iter()
+            .position(|p| p.refdes == "J13.normal")
+            .expect("J13 normal");
+        parts.remove(normal);
+        let r90 = parts.iter_mut().find(|p| p.refdes == "R90").expect("R90");
+        let Kind::R(r) = &mut r90.kind else {
+            panic!("R90 is not a resistor")
+        };
+        *r *= scale;
+        s.push_str("v_j13 ext_signal 0 DC 0 AC 1\n");
+    }
     parts.extend(one.parts.iter().cloned());
     parts.extend(two.parts.iter().cloned());
     if full_hp {
@@ -548,5 +572,137 @@ fn the_step_is_the_reported_response() {
         let want_ring = 1.0 / (p.two[0].ohms + u2 + l2 * p.r77 / (l2 + p.r77));
         assert_eq!(gr1, 0.0);
         assert!((gr2 - want_ring).abs() < 1e-15 * want_ring);
+    }
+}
+
+/// The J13 normal opens when a cable drives the tip. Keep both oscillator
+/// branches (AC grounded at their sources) and the actual high-pass load.
+fn external_reference(
+    ng: &Ngspice,
+    cal: &Calibration,
+    panel: &Panel,
+    scale: f64,
+) -> plugin_kit_spice::Plot {
+    let d = mixer_deck(
+        cal,
+        panel,
+        &one_drive(cal, panel.waveform_one, "DC 0"),
+        &two_drive(cal, panel.waveform_two, "DC 0"),
+        true,
+        Some(scale),
+    );
+    let dir = target_dir().join(format!("ms20-j13-{}", std::process::id()));
+    std::fs::create_dir(&dir).expect("fresh J13 work directory");
+    let mut plots = ng
+        .run(&d, &["ac dec 200 20 20k"], &dir)
+        .expect("uncached J13 sweep");
+    assert_eq!(plots.len(), 1);
+    std::fs::remove_dir_all(dir).expect("remove temporary J13 deck");
+    plots.remove(0)
+}
+
+/// Sum complex error over the entire sweep with no gain or delay fitting.
+fn external_esr(impulse: &[f64], rate: f64, plot: &plugin_kit_spice::Plot) -> f64 {
+    let hz = plot.get("frequency").expect("AC frequencies");
+    let response = plot.complex_vec("mixed").expect("IC8.a");
+    assert_eq!(hz.len(), 601);
+    assert_eq!(hz.len(), response.len());
+    assert!(hz.windows(2).all(|w| w[0] < w[1]));
+    assert!((hz[0] - 20.0).abs() < 1e-6 && (hz[600] - 20000.0).abs() < 1e-6);
+    let (mut error, mut energy) = (0.0, 0.0);
+    for (&f, &(re, im)) in hz.iter().zip(response) {
+        let (s, c) = (-std::f64::consts::TAU * f / rate).sin_cos();
+        let (mut x, mut y) = (0.0, 0.0);
+        for &v in impulse.iter().rev() {
+            (x, y) = (x * c - y * s + v, x * s + y * c);
+        }
+        error += (x - re).powi(2) + (y - im).powi(2);
+        energy += re * re + im * im;
+    }
+    assert!(energy.is_finite() && energy > 0.0 && error.is_finite());
+    10.0 * (error / energy).log10()
+}
+
+#[test]
+fn external_signal_matches_loaded_mixer() {
+    let Some(ng) = plugin_kit_spice::for_test("J13 mixer") else {
+        return;
+    };
+    use WaveformOne as A;
+    use WaveformTwo as B;
+    let mut worst = f64::NEG_INFINITY;
+    for (set, cal, one, two, level_one, level_two) in [
+        ("primary", NEW, A::Saw, B::Saw, 0.0, 0.0),
+        ("primary", NEW, A::Saw, B::Saw, 1.0, 1.0),
+        ("primary", NEW, A::Noise, B::Ring, 0.5, 0.5),
+        ("primary", NEW, A::Pulse, B::Square, 0.25, 0.75),
+        ("holdout", OLD, A::Triangle, B::Pulse, 0.137, 0.901),
+        ("holdout", NEW, A::Saw, B::Ring, 0.853, 0.369),
+        ("holdout", OLD, A::Noise, B::Saw, 0.641, 0.052),
+        (
+            "holdout",
+            Calibration::DRAWING,
+            A::Pulse,
+            B::Saw,
+            0.996,
+            0.231,
+        ),
+    ] {
+        let panel = Panel {
+            waveform_one: one,
+            waveform_two: two,
+            mixer_one: level_one,
+            mixer_two: level_two,
+            ..Panel::default()
+        };
+        let plots = [1.0, 0.99, 1.01].map(|scale| external_reference(&ng, &cal, &panel, scale));
+        for rate in [44100., 48000., 96000., 192000.] {
+            let mut mixer = Mixer::new(&cal, &panel, rate).expect("mixer");
+            let impulse: [f64; 512] = std::array::from_fn(|i| {
+                let v = f64::from(i == 0);
+                mixer.external_signal(Some(v)).expect("plugged J13")
+            });
+            assert!(impulse.iter().all(|v| v.is_finite()));
+            assert!(impulse[480..].iter().all(|v| v.abs() < 1e-14));
+            let [nominal, minus, plus] = plots
+                .each_ref()
+                .map(|plot| external_esr(&impulse, rate, plot));
+            println!(
+                "J13 {set} {one:?} {two:?} {level_one} {level_two} {rate} {nominal:.6} {minus:.6} {plus:.6}"
+            );
+            assert!(minus > -50.0 && plus > -50.0);
+            worst = worst.max(nominal);
+        }
+    }
+    assert!(worst <= -50.0, "worst J13 sweep {worst} dB");
+}
+
+#[test]
+fn external_signal_clears_on_unplug_and_at_rest() {
+    for rate in [44_100., 48_000., 63_999., 64_000., 96_000., 192_000.] {
+        let mut m = Mixer::new(&NEW, &Panel::default(), rate).expect("mixer");
+        for v in [
+            f64::NAN,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            f64::from_bits(1),
+        ] {
+            assert_eq!(m.external_signal(Some(v)), Some(0.0));
+        }
+        let first = m.external_signal(Some(1.0)).expect("J13");
+        assert!((-1.1..-0.9).contains(&first));
+        assert_ne!(m.external_signal(Some(0.0)), Some(0.0));
+        assert_eq!(m.external_signal(None), None);
+        assert_eq!(m.external_signal(Some(1.0)), Some(first));
+        m.rest(0.0, 0.0);
+        assert_eq!(m.external_signal(Some(0.0)), Some(0.0));
+        for x in [f64::MAX, f64::MIN] {
+            assert_eq!(m.external_signal(Some(x)), Some(-5.0 * x.signum()));
+        }
+        for _ in 0..4096 {
+            let y = m.external_signal(Some(0.0)).expect("J13");
+            assert!(y.is_finite() && !y.is_subnormal() && y.abs() <= 5.0);
+        }
+        assert_eq!(m.external_signal(Some(0.0)), Some(0.0));
     }
 }

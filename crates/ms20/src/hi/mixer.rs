@@ -10,7 +10,10 @@
 //! output stays far inside them at the voice's levels). The one capacitor `Cx` is the one state,
 //! stepped by the trapezoidal rule (the bilinear transform of the network's own response), and
 //! every other node is solved in closed form, so a panel change recomputes a handful of numbers
-//! and allocates nothing.
+//! and allocates nothing. With J13 plugged, [`Mixer::external_signal`] adds the response
+//! from the tip by superposition. For this branch the normal opens. The oscillator
+//! terms retain its 0.1 ohm contact in series with R90 (a one ppm change in that
+//! branch) so a silent patch leaves their samples unchanged.
 //!
 //! The sources. Where a source is a linear divider (VCO 1's and VCO 2's pulse outputs, R2 into R1
 //! and R63 into R64 from the comparator's `rout`; VCO 1's triangle, R6 and R7; WHITE, R37 from
@@ -130,6 +133,10 @@ fn index_two(w: WaveformTwo) -> usize {
 impl Parts {
     /// The parts of `cal`'s mixer, its sources and its load.
     pub fn of(cal: &Calibration) -> Result<Parts, String> {
+        Self::with_external(cal).map(|(parts, _)| parts)
+    }
+
+    fn with_external(cal: &Calibration) -> Result<(Parts, f64), String> {
         let section =
             |s: Section, panel: &Panel| circuit::section_with(s, panel, &cal.trims, cal.build);
         let base = Panel::default();
@@ -207,14 +214,15 @@ impl Parts {
             }
             Filters::Klm307 => (0.0, 0.0),
         };
-        Ok(Parts {
+        let r90 = ohms(&mixer, "R90")?;
+        let parts = Parts {
             one,
             two,
             vr13: pot(&mixer, "VR13")?,
             vr14: pot(&mixer, "VR14")?,
             r75: ohms(&mixer, "R75")?,
             r77: ohms(&mixer, "R77")?,
-            r90: ohms(&mixer, "R90")? + ohms(&mixer, "J13.normal")?,
+            r90: r90 + ohms(&mixer, "J13.normal")?,
             r73: ohms(&mixer, "R73")?,
             r74: ohms(&mixer, "R74")?,
             a0: amp.a0,
@@ -224,7 +232,8 @@ impl Parts {
             sr: amp.sr,
             sr_load: amp.sr_load,
             g_load,
-        })
+        };
+        Ok((parts, 1.0 / r90))
     }
 }
 
@@ -242,6 +251,94 @@ struct Form {
     load: [f64; 2],
 }
 
+/// J13's contribution to IC8.a, by superposition. The LEVEL pots load the
+/// summing node even when the oscillators are silent. Both rendering qualities
+/// use the same tip voltage and the same history, including during a crossfade.
+#[derive(Debug, Clone, Default)]
+struct External {
+    g90: f64,
+    dc: f64,
+    scale: f64,
+    bilinear_pole: Option<f64>,
+    history: [f64; 5],
+    connected: bool,
+}
+
+impl External {
+    fn prepare(&mut self, f: &Form, pt: &Parts, gm: f64, gx: f64, gc: f64, h: f64) {
+        // The plug opens the ground contact. Replace the normalled branch
+        // (R90 + contact) by R90 alone, driven by the voltage at the tip.
+        let s = f.s - 1.0 / pt.r90 + self.g90;
+        let beta = f.beta / s;
+        let g = gx + gm * f.alpha / (pt.r73 * s);
+        // H(s) = beta*g90 - b/(1 + s*Cx/g). d is the pole's time
+        // constant in samples (gc = 2*rate*Cx).
+        let b = f.alpha * (1.0 + beta / pt.r73) * gm * self.g90 / (s * g);
+        self.dc = beta * self.g90 - b;
+        let d = 0.5 * gc / g;
+        // At 64 kHz and above the audio band ends at or below 5/8 of Nyquist.
+        (self.scale, self.bilinear_pole) = if h <= 1.0 / 64_000.0 {
+            (0.5 * b, Some((1.0 - 2.0 * d) / (1.0 + 2.0 * d)))
+        } else {
+            (b * d, None)
+        };
+    }
+
+    #[inline]
+    fn step(&mut self, tip: Option<f64>) -> Option<f64> {
+        let Some(v) = tip else {
+            if self.connected {
+                self.history.fill(0.0);
+                self.connected = false;
+            }
+            return None;
+        };
+        self.connected = true;
+        let v = if v.is_finite() && v.abs() >= 1e-30 {
+            v.clamp(-15.0, 15.0)
+        } else {
+            0.0
+        };
+        let y = if let Some(pole) = self.bilinear_pole {
+            // Bilinear high-pass contribution b*d*2(1-z^-1) /
+            // ((1+2d) + (1-2d)z^-1), written as a difference of all-pass outputs.
+            let a = Self::all_pass(&mut self.history[0], v, pole);
+            self.dc * v + self.scale * (v - a)
+        } else {
+            // Here the bilinear derivative bends sharply in the audible band.
+            // Approximate j*w in the first-order term b*d*j*w. For q=exp(-j*w)
+            // and A=(2/3+q)/(1+2q/3), these real weights minimise
+            // integral |sum c[k]*(A^(k+1)-1) - j*w|^2 dw/w on [0,0.91*pi]
+            // (4096 equal midpoint intervals). No circuit data enter this fit.
+            // Differencing preserves DC exactly. All five poles are at -2/3.
+            const C: [f64; 5] = [
+                -7.93744651634,
+                7.06939695512,
+                -5.84269767672,
+                3.22142298196,
+                -0.97113315407,
+            ];
+            let (mut a, mut derivative) = (v, 0.0);
+            for (state, c) in self.history.iter_mut().zip(C) {
+                a = Self::all_pass(state, a, 2.0 / 3.0);
+                derivative += c * (a - v);
+            }
+            self.dc * v + self.scale * derivative
+        };
+        // Keep the voice's existing limit on external drive into the filters,
+        // including previous-sample feedback from SIGNAL OUT.
+        Some(y.clamp(-5.0, 5.0))
+    }
+
+    #[inline]
+    fn all_pass(state: &mut f64, x: f64, a: f64) -> f64 {
+        let y = a * x + *state;
+        let next = x - a * y;
+        *state = if next.abs() < 1e-30 { 0.0 } else { next };
+        y
+    }
+}
+
 /// The mixer at HI.
 #[derive(Debug, Clone)]
 pub struct Mixer {
@@ -250,6 +347,8 @@ pub struct Mixer {
     gm: f64,
     gx: f64,
     cx: f64,
+    /// Cx companion conductance, shared by all three input branches.
+    gc: f64,
     /// The plus input's voltage (R74 carrying its bias current).
     p: f64,
     form: Form,
@@ -259,6 +358,7 @@ pub struct Mixer {
     hx: f64,
     /// The last step's summing node (for [`Mixer::input_stage`]).
     last_s: f64,
+    external: External,
 }
 
 /// A complex number as (re, im), for the responses.
@@ -275,19 +375,26 @@ impl Mixer {
         if !rate.is_finite() || rate <= 0.0 {
             return Err("invalid rate".into());
         }
-        let parts = Parts::of(cal)?;
+        let (parts, g90) = Parts::with_external(cal)?;
         let gm = OPAMP_GM;
+        let h = 1.0 / rate;
+        let cx = gm / (2.0 * std::f64::consts::PI * parts.gbw);
         let mut m = Mixer {
             parts,
-            h: 1.0 / rate,
+            h,
             gm,
             gx: gm / parts.a0,
-            cx: gm / (2.0 * std::f64::consts::PI * parts.gbw),
+            cx,
+            gc: 2.0 / h * cx,
             p: -parts.ib * parts.r74,
             form: Form::default(),
             k: [0.0; 4],
             hx: 0.0,
             last_s: 0.0,
+            external: External {
+                g90,
+                ..External::default()
+            },
         };
         m.set_panel(panel)?;
         m.rest(0.0, 0.0);
@@ -332,7 +439,7 @@ impl Mixer {
     /// allocates nothing.
     pub fn set_panel(&mut self, panel: &Panel) -> Result<(), String> {
         let f = self.form(panel)?;
-        let gc = 2.0 / self.h * self.cx;
+        let gc = self.gc;
         let (gm, g73, ib) = (self.gm, 1.0 / self.parts.r73, self.parts.ib);
         // The internal node: x (gx + gc) = gm (p - s) + hx, with
         // s = (iu1 u1 + iu2 u2 - ib + g73 alpha x) / S.
@@ -343,6 +450,8 @@ impl Mixer {
             -gm * f.iu[1] / f.s / kk,
             1.0 / kk,
         ];
+        self.external
+            .prepare(&f, &self.parts, gm, self.gx, gc, self.h);
         self.form = f;
         Ok(())
     }
@@ -366,13 +475,20 @@ impl Mixer {
         self.form.alpha * x + self.form.beta * self.summing(x, u1, u2)
     }
 
+    /// J13's contribution in volts at IC8.a. Add it to [`Mixer::step`] before
+    /// DRIVE. Call once per frame, passing `None` for an unplugged jack.
+    #[inline]
+    pub fn external_signal(&mut self, tip: Option<f64>) -> Option<f64> {
+        self.external.step(tip)
+    }
+
     /// One step: `one` and `two` are the selected sources' voltages (open-circuit, or the carried
     /// node's); returns `mixed`.
     #[inline]
     pub fn step(&mut self, one: f64, two: f64) -> f64 {
         let k = &self.k;
         let x = k[0] + k[1] * one + k[2] * two + k[3] * self.hx;
-        self.hx = 2.0 * (2.0 / self.h * self.cx) * x - self.hx;
+        self.hx = 2.0 * self.gc * x - self.hx;
         let sum = self.summing(x, one, two);
         self.last_s = sum;
         self.form.alpha * x + self.form.beta * sum
@@ -380,8 +496,9 @@ impl Mixer {
 
     /// The steady state with `one` and `two` held: `mixed`, and the state set to it.
     pub fn rest(&mut self, one: f64, two: f64) -> f64 {
+        self.external_signal(None);
         let x = self.dc_x(one, two);
-        self.hx = 2.0 / self.h * self.cx * x;
+        self.hx = self.gc * x;
         self.last_s = self.summing(x, one, two);
         self.outputs(x, one, two)
     }
