@@ -66,6 +66,7 @@ fn ensure_warm_tables() {
 
 /// Lock-free audio-to-UI & UI-to-audio shared state for the 4K 3D IF-20 hardware interface.
 pub struct SharedUiState {
+    pub meter: panel::wave4::Meter,
     pub mg_led: AtomicU32,
     pub eg_led: AtomicU32,
     pub peak_led: AtomicU32,
@@ -91,6 +92,7 @@ pub struct SharedUiState {
 impl Default for SharedUiState {
     fn default() -> Self {
         Self {
+            meter: Default::default(),
             mg_led: AtomicU32::new(0.8f32.to_bits()),
             eg_led: AtomicU32::new(0.0f32.to_bits()),
             peak_led: AtomicU32::new(0.0f32.to_bits()),
@@ -992,6 +994,10 @@ impl Plugin for If20 {
                 block_peak = block_peak.max(m.abs());
             }
         }
+
+        self.ui
+            .meter
+            .publish(tel.gate, tel.eg1, &self.out_l[..n], &self.out_r[..n]);
 
         // Publish telemetry lock-free to 4K UI
         self.ui

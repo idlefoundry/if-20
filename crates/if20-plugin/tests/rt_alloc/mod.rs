@@ -129,6 +129,8 @@ pub fn drive(stall_us: u64) {
 /// [`drive`] with the host's process mode `mode` (offline: a bounce, at ULTRA).
 pub fn drive_in(stall_us: u64, mode: ProcessMode) {
     let mut p = If20::default();
+    // Include live spectrum capture in the allocation audit.
+    p.shared_ui().meter.watch(true);
     let params = p.params();
     let config = BufferConfig {
         sample_rate: RATE,

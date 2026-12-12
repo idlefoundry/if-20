@@ -12,7 +12,7 @@
 //!
 //! The IF-20's `[look]` table: `base = "default"` (the panel the pack dresses: the only one),
 //! and `accent = "#rrggbb"`, the ink of the preset display and the preset menu. The panel's
-//! artwork itself is the built-in one in every pack for now; what a pack may change grows here,
+//! artwork itself is shared by external packs; what a pack may change grows here,
 //! one checked property at a time.
 
 use std::fs;
@@ -57,7 +57,7 @@ impl Skin {
 
     /// Whether this is the built-in skin.
     pub fn is_builtin(&self) -> bool {
-        self.id == DEFAULT_SKIN
+        self.source.is_none()
     }
 }
 
@@ -167,8 +167,15 @@ pub fn open_pack(path: &Path) -> Result<Skin, String> {
             .map_or_else(|| "rejected".to_string(), |f| f.message.clone())
     })?;
     let accent = read_look(&pack)?;
-    if pack.manifest.id == DEFAULT_SKIN {
-        return Err(format!("the id {DEFAULT_SKIN} is the built-in skin's"));
+    if pack.manifest.id == DEFAULT_SKIN
+        || crate::panel::wave4::THEMES
+            .iter()
+            .any(|t| t.id == pack.manifest.id)
+    {
+        return Err(format!(
+            "the id {} belongs to a built-in skin",
+            pack.manifest.id
+        ));
     }
     Ok(Skin {
         id: pack.manifest.id.clone(),
@@ -225,12 +232,27 @@ pub fn discover_in(dir: &Path) -> Discovery {
 
 /// The installed skins ([`discover_in`] of [`skins_dir`]).
 pub fn discover() -> Discovery {
-    match skins_dir() {
+    let mut d = match skins_dir() {
         Some(d) => discover_in(&d),
         None => Discovery {
             skins: vec![Skin::builtin()],
             rejected: Vec::new(),
         },
+    };
+    d.add_panels();
+    d
+}
+
+impl Discovery {
+    pub(crate) fn add_panels(&mut self) {
+        self.skins
+            .extend(crate::panel::wave4::THEMES.iter().map(|t| Skin {
+                id: t.id.into(),
+                name: t.name.into(),
+                summary: Some("Animated Cycles panel".into()),
+                accent: Some(t.accent),
+                source: None,
+            }));
     }
 }
 

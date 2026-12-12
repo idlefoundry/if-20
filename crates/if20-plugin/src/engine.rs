@@ -711,6 +711,8 @@ impl VoiceOp {
 pub struct EngineTelemetry {
     pub mg_led: f32,
     pub eg_led: f32,
+    pub eg1: f32,
+    pub gate: bool,
     pub peak_led: f32,
     pub esp_trig_led: f32,
     pub auto_gain_db: f32,
@@ -1700,6 +1702,7 @@ impl PolyEngine {
             None => (last.mg_led, last.peak_led, last.esp_trig_led),
         };
         let mut max_eg = 0.0_f64;
+        let mut eg1 = 0.0_f32;
         let mut dots = [(0.0f32, 0.0f32); MAX_TOTAL_VOICES];
         for (i, d) in dots.iter_mut().enumerate() {
             let Some(p) = try_lock(&self.pairs[i % PAIRS]) else {
@@ -1709,6 +1712,7 @@ impl PolyEngine {
             let v = &p.v[i / PAIRS];
             if v.active {
                 max_eg = max_eg.max(v.voice.eg2_vca_now());
+                eg1 = eg1.max(v.voice.eg1_activity());
                 if v.env_bright > 0.01 {
                     *d = (self.meta[i].pan_pos, v.env_bright);
                 }
@@ -1716,6 +1720,8 @@ impl PolyEngine {
         }
         let t = EngineTelemetry {
             mg_led,
+            eg1,
+            gate: self.meta.iter().any(|slot| slot.held),
             eg_led: (max_eg / 5.0).clamp(0.0, 1.0) as f32,
             peak_led,
             esp_trig_led,
