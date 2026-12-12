@@ -5,6 +5,8 @@ import json
 import math
 import os
 
+from PIL import Image
+
 import atlas
 import parts
 from export import layout
@@ -47,6 +49,20 @@ def verify(index, main, output):
             assert sprites[sprite][1] == (4 if sprite.endswith("-det") else 49), name
     clearance = 80 - data["scale"] * max(extent(q) for cell in cells for q in cell)
     assert clearance > 2, (spec["slug"], clearance)
+    folder = Path("../../../crates/if20-plugin/vst-pack/wave4") / spec["slug"]
+    data["sprites"] = sprites
+    assert json.loads((folder / "layout.json").read_text()) == data
+    with Image.open(folder / "plate.png") as plate:
+        assert plate.size == (3840, data["main_h"] + 1016)
+        assert plate.mode == "RGB" and not plate.info
+        plate.verify()
+    with Image.open(folder / "strip.png") as strip:
+        assert strip.mode == "RGBA" and not strip.info
+        for j in range(len(cells)):
+            x, y = j % 10 * 160, j // 10 * 160
+            a = strip.crop((x, y, x + 160, y + 160)).getchannel("A")
+            l, t, r, b = a.getbbox()
+            assert min(l, t, 160 - r, 160 - b) >= 2, (spec["slug"], j)
     print(f'{spec["slug"]}  {len(controls)} controls, {len(jacks)} jacks, '
           f'{len(cells)} cells, {clearance:.2f}px minimum mesh clearance')
 

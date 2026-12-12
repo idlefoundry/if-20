@@ -14,7 +14,7 @@ Metal GPU with 40 samples for each plate and 32 for the atlas. To reproduce,
 copy the Python and JSON files to a clean temporary directory. Set `BLENDER`
 to the Blender executable and `IF20_CYCLES_BACKEND` to `METAL`. Run
 `python -B export.py 4` there with Pillow installed. Repeat in separate
-directories for scenes 5–8. macOS uses system fonts. Other hosts use the
+directories for scenes 5 to 8. macOS uses system fonts. Other hosts use the
 DejaVu fonts supplied by Matplotlib. The exporter also supports `OPTIX`
 (the default) and `HIP`.
 

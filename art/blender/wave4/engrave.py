@@ -10,7 +10,7 @@ colors = dict(cream='fff1d4', dark='1a252d', ivory='f9f4dc', night='0d2236', blu
 def font(style, sz):
     typ = {'serif': 'DejaVuSerif.ttf', 'matrix': 'DejaVuSansMono-Bold.ttf', 'number': 'DejaVuSansMono.ttf', 'italic': 'DejaVuSans-Bold.ttf'}.get(style, 'DejaVuSans-Bold.ttf')
     if sys.platform == 'darwin':
-        face = {'serif': 'Georgia', 'matrix': 'Courier New Bold', 'number': 'Courier New'}.get(style, 'Verdana Bold')
+        face = {'arrow': 'Arial Bold', 'serif': 'Georgia', 'matrix': 'Courier New Bold', 'number': 'Courier New'}.get(style, 'Verdana Bold')
         return ImageFont.truetype('/System/Library/Fonts/Supplemental/' + face + '.ttf', sz)
     import matplotlib
     return ImageFont.truetype(str(Path(matplotlib.get_data_path()) / 'fonts' / 'ttf' / typ), sz)
@@ -27,7 +27,12 @@ def bake(i):
             ImageDraw.Draw(surface).line([(int(x * scale), int(y * scale)) for x, y in pts], fill='#' + colors[color], width=max(1, round(w * scale)), joint='curve')
         else:
             _, x, y, txt, s, w, color, style, ang, _ = item
-            f = font(style, round(scale * s * 2.4))
+            # Verdana and Georgia on macOS lack the signal-direction arrow.
+            face = 'arrow' if '\u2192' in txt and sys.platform == 'darwin' else style
+            f = font(face, round(scale * s * 2.4))
+            for ch in set(txt):
+                if not ch.isascii():
+                    assert bytes(f.getmask(ch)) != bytes(f.getmask(chr(0xffff))), (face, ch)
             u, v, r, b = f.getbbox(txt)
             if r <= u or b <= v:
                 continue
