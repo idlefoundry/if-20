@@ -5,7 +5,8 @@
 //!    AMP OUT divider, and overdrive clipping at the OA4558 card's rails.
 //! 2. The band pass's magnitude at several LOW CUT / HIGH CUT settings and both C5 readings
 //!    against the continuous-time circuit (complex nodal analysis of R55/R56, the Sallen-Key
-//!    sections and R39/R40), and the high cut's composite -3 dB points against ngspice.
+//!    sections and R39/R40), and the high cut's composite -3 dB points and complex J17
+//!    response against ngspice.
 //! 3. The envelope follower's tone burst against the lab's ngspice burst (peak, attack,
 //!    R3 C1 discharge, TRIG OUT levels), THRESHOLD's firing and release levels against VR3's
 //!    divider with R19's hysteresis, and the PEAK LED's onset.
@@ -474,6 +475,50 @@ fn band_pass_matches_the_continuous_time_circuit() {
     }
 }
 
+#[test]
+fn band_pass_survives_abrupt_automation_and_returns_to_silence() {
+    for rate in [
+        1_000.0,
+        31_999.0,
+        32_000.0,
+        44_100.0,
+        48_000.0,
+        192_000.0,
+        1_536_000.0,
+    ] {
+        for c5 in [C5::Drawing, C5::EqualCapacitorAlternative] {
+            let mut p = Panel::default();
+            let mut e = build(&p, rate, c5);
+            let before = audit::count();
+            for i in 0..2048 {
+                p.esp_low_cut = f64::from(i & 1 == 0);
+                p.esp_high_cut = f64::from(i & 2 == 0);
+                e.set_panel(&p).expect("valid controls");
+                let x = match i % 127 {
+                    0 => f64::NAN,
+                    1 => f64::INFINITY,
+                    2 => f64::NEG_INFINITY,
+                    3 => f64::from_bits(1),
+                    _ => 12.0 * (0.41 * i as f64).sin(),
+                };
+                let y = e.step_with_bpf_in(x, Some(x)).bpf_out;
+                assert!(y.is_finite() && !y.is_subnormal() && y.abs() <= 14.0 * 2.7 / 12.7);
+            }
+            assert_eq!(audit::count(), before);
+            // Let the widest setting ring down from an impulse, without resetting.
+            p.esp_low_cut = 1.0;
+            p.esp_high_cut = 1.0;
+            e.set_panel(&p).expect("open cuts");
+            e.step_with_bpf_in(0.0, Some(1.0));
+            for _ in 0..(rate * 0.12) as usize + 16_384 {
+                let y = e.step_with_bpf_in(0.0, Some(0.0)).bpf_out;
+                assert!(y.is_finite() && !y.is_subnormal());
+            }
+            assert_eq!(e.nodes().lp_two, 0.0, "{rate} Hz {c5:?}");
+        }
+    }
+}
+
 /// Complex response of the actual sample loop from IC7.b to J17. A 1 V impulse stays well
 /// inside the followers' rails. Sum it at the lab's frequencies, without phase or gain fitting.
 fn band_pass_esr(panel: &Panel, rate: f64, c5: C5, reference: &plugin_kit_spice::Plot) -> f64 {
@@ -534,6 +579,12 @@ fn band_pass_complex_response_matches_ngspice() {
         (0.5, 0.5),
         (0.25, 0.75),
         (0.95, 0.98),
+        // Held out until the pole and numerator mapping was fixed.
+        (0.16, 0.995),
+        (0.994, 0.997),
+        (0.723, 0.887),
+        (0.985, 0.462),
+        (0.363, 0.143),
     ] {
         let p = panel(0.5, low, high, 1.0, 0.5);
         for c5 in [C5::Drawing, C5::EqualCapacitorAlternative] {
