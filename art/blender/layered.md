@@ -16,3 +16,18 @@ browser and wheel controls. Patch cords are entirely live.
 The plate keeps stationary contact shadows and unlit glass. The strip carries the
 rotary hardware and switch travel. Live displays, lamps, indicators and all edits
 belong to the software compositor.
+
+## Build and inspect
+
+The checked-in exports use Blender 5.1.2, an Apple M4 Pro Metal device, the macOS
+system fonts, Python with Pillow, NumPy and Shapely 2.1, 48 samples for the plate
+and key bank, and 32 for the strip. Set `BLENDER` to the Blender executable.
+Run `python -B art/blender/pack_layers.py deco --render`, then repeat for
+`subway`. Each invocation removes its work directory before returning. Omit
+`--render` to validate existing layers without Blender.
+
+The last 128 rows of artwork after the visible face hold a second exposure of the
+pressed rail keys. The compositor extracts them on load. A 160-pixel cell uses a
+72-pixel rotary radius, with 49 angles over the engraved travel or one angle per
+selector position. RGB values are rounded to the nearest multiple of four and
+clamped to 255. Alpha is preserved exactly.
