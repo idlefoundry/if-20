@@ -1,0 +1,1753 @@
+{
+  "scale": 1,
+  "main_h": 1780,
+  "native_h": 2400,
+  "rail": {
+    "prev": [
+      1597.0,
+      114.5,
+      1683.0,
+      195.5
+    ],
+    "preset_box": [
+      1698.0,
+      114.5,
+      2262.0,
+      195.5
+    ],
+    "next": [
+      2277.0,
+      114.5,
+      2363.0,
+      195.5
+    ],
+    "save": [
+      2387.0,
+      114.5,
+      2533.0,
+      195.5
+    ],
+    "clear_btn": [
+      2548.0,
+      114.5,
+      2774.0,
+      195.5
+    ],
+    "quality_lo": [
+      2807.0,
+      114.5,
+      2903.0,
+      195.5
+    ],
+    "quality_hi": [
+      2912.0,
+      114.5,
+      3008.0,
+      195.5
+    ],
+    "tab_panel": [
+      3037.0,
+      114.5,
+      3203.0,
+      195.5
+    ],
+    "tab_output": [
+      3217.0,
+      114.5,
+      3403.0,
+      195.5
+    ],
+    "tab_lfo": [
+      3420.0,
+      114.5,
+      3570.0,
+      195.5
+    ],
+    "tab_arp": [
+      3580.0,
+      114.5,
+      3730.0,
+      195.5
+    ]
+  },
+  "signals": [
+    {
+      "pos": [
+        1015,
+        457
+      ],
+      "radius": 52,
+      "sprite": "lit-amber",
+      "size": [
+        104,
+        104
+      ]
+    },
+    {
+      "pos": [
+        1420,
+        457
+      ],
+      "radius": 52,
+      "sprite": "lit-red",
+      "size": [
+        104,
+        104
+      ]
+    },
+    {
+      "pos": [
+        1950,
+        457
+      ],
+      "radius": 52,
+      "sprite": "lit-green",
+      "size": [
+        104,
+        104
+      ]
+    },
+    {
+      "pos": [
+        2445,
+        457
+      ],
+      "radius": 52,
+      "sprite": "lit-amber",
+      "size": [
+        104,
+        104
+      ]
+    },
+    {
+      "pos": [
+        3035,
+        457
+      ],
+      "radius": 52,
+      "sprite": "lit-green",
+      "size": [
+        104,
+        104
+      ]
+    },
+    {
+      "pos": [
+        431,
+        421
+      ],
+      "radius": 41,
+      "sprite": "lit-green",
+      "size": [
+        82,
+        82
+      ]
+    },
+    {
+      "pos": [
+        431,
+        556
+      ],
+      "radius": 41,
+      "sprite": "lit-amber",
+      "size": [
+        82,
+        82
+      ]
+    },
+    {
+      "pos": [
+        731,
+        421
+      ],
+      "radius": 24,
+      "sprite": "lit-amber",
+      "size": [
+        48,
+        48
+      ]
+    },
+    {
+      "pos": [
+        734,
+        556
+      ],
+      "radius": 24,
+      "sprite": "lit-red",
+      "size": [
+        48,
+        48
+      ]
+    },
+    {
+      "pos": [
+        1200,
+        457
+      ],
+      "radius": 24,
+      "sprite": "lit-green",
+      "size": [
+        48,
+        48
+      ]
+    },
+    {
+      "pos": [
+        1685,
+        457
+      ],
+      "radius": 24,
+      "sprite": "lit-amber",
+      "size": [
+        48,
+        48
+      ]
+    },
+    {
+      "pos": [
+        2215,
+        457
+      ],
+      "radius": 24,
+      "sprite": "lit-green",
+      "size": [
+        48,
+        48
+      ]
+    },
+    {
+      "pos": [
+        2745,
+        457
+      ],
+      "radius": 24,
+      "sprite": "lit-red",
+      "size": [
+        48,
+        48
+      ]
+    },
+    {
+      "pos": [
+        3420,
+        382
+      ],
+      "radius": 24,
+      "sprite": "lit-green",
+      "size": [
+        48,
+        48
+      ]
+    },
+    {
+      "pos": [
+        3420,
+        532
+      ],
+      "radius": 24,
+      "sprite": "lit-amber",
+      "size": [
+        48,
+        48
+      ]
+    },
+    {
+      "pos": [
+        1222,
+        561
+      ],
+      "radius": 19,
+      "sprite": "lit-amber",
+      "size": [
+        38,
+        38
+      ]
+    },
+    {
+      "pos": [
+        1650,
+        561
+      ],
+      "radius": 19,
+      "sprite": "lit-green",
+      "size": [
+        38,
+        38
+      ]
+    },
+    {
+      "pos": [
+        2175,
+        561
+      ],
+      "radius": 19,
+      "sprite": "lit-green",
+      "size": [
+        38,
+        38
+      ]
+    },
+    {
+      "pos": [
+        2645,
+        561
+      ],
+      "radius": 19,
+      "sprite": "lit-amber",
+      "size": [
+        38,
+        38
+      ]
+    },
+    {
+      "pos": [
+        2240,
+        561
+      ],
+      "radius": 19,
+      "sprite": "lit-green",
+      "size": [
+        38,
+        38
+      ]
+    }
+  ],
+  "controls": {
+    "sig_out": {
+      "pos": [
+        3590,
+        382
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "phones": {
+      "pos": [
+        3590,
+        532
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "wave1": {
+      "pos": [
+        218,
+        831
+      ],
+      "size": [
+        128.0,
+        128.0
+      ],
+      "radius": 64.0,
+      "sprite": "paddle-det"
+    },
+    "pw": {
+      "pos": [
+        430,
+        831
+      ],
+      "size": [
+        128.0,
+        128.0
+      ],
+      "radius": 64.0,
+      "sprite": "black"
+    },
+    "scale1": {
+      "pos": [
+        626,
+        831
+      ],
+      "size": [
+        138.0,
+        138.0
+      ],
+      "radius": 69.0,
+      "sprite": "paddle-det"
+    },
+    "sync": {
+      "pos": [
+        805,
+        831
+      ],
+      "size": [
+        116,
+        148
+      ],
+      "radius": 0,
+      "sprite": "switch"
+    },
+    "lvl1": {
+      "pos": [
+        1015,
+        847
+      ],
+      "size": [
+        142.0,
+        142.0
+      ],
+      "radius": 71.0,
+      "sprite": "black"
+    },
+    "wave2": {
+      "pos": [
+        218,
+        1103
+      ],
+      "size": [
+        128.0,
+        128.0
+      ],
+      "radius": 64.0,
+      "sprite": "paddle-det"
+    },
+    "pitch": {
+      "pos": [
+        430,
+        1103
+      ],
+      "size": [
+        128.0,
+        128.0
+      ],
+      "radius": 64.0,
+      "sprite": "black"
+    },
+    "scale2": {
+      "pos": [
+        626,
+        1103
+      ],
+      "size": [
+        138.0,
+        138.0
+      ],
+      "radius": 69.0,
+      "sprite": "paddle-det"
+    },
+    "fm": {
+      "pos": [
+        805,
+        1103
+      ],
+      "size": [
+        116,
+        148
+      ],
+      "radius": 0,
+      "sprite": "switch"
+    },
+    "lvl2": {
+      "pos": [
+        1015,
+        1103
+      ],
+      "size": [
+        142.0,
+        142.0
+      ],
+      "radius": 71.0,
+      "sprite": "black"
+    },
+    "hp_cut": {
+      "pos": [
+        1284,
+        854
+      ],
+      "size": [
+        188.0,
+        188.0
+      ],
+      "radius": 94.0,
+      "sprite": "oxblood"
+    },
+    "hp_peak": {
+      "pos": [
+        1547,
+        854
+      ],
+      "size": [
+        156.0,
+        156.0
+      ],
+      "radius": 78.0,
+      "sprite": "black"
+    },
+    "hp_mg": {
+      "pos": [
+        1284,
+        1103
+      ],
+      "size": [
+        140.0,
+        140.0
+      ],
+      "radius": 70.0,
+      "sprite": "black"
+    },
+    "hp_eg2": {
+      "pos": [
+        1547,
+        1103
+      ],
+      "size": [
+        140.0,
+        140.0
+      ],
+      "radius": 70.0,
+      "sprite": "black"
+    },
+    "lp_cut": {
+      "pos": [
+        1827,
+        854
+      ],
+      "size": [
+        188.0,
+        188.0
+      ],
+      "radius": 94.0,
+      "sprite": "oxblood"
+    },
+    "lp_peak": {
+      "pos": [
+        2090,
+        854
+      ],
+      "size": [
+        156.0,
+        156.0
+      ],
+      "radius": 78.0,
+      "sprite": "black"
+    },
+    "lp_mg": {
+      "pos": [
+        1827,
+        1103
+      ],
+      "size": [
+        140.0,
+        140.0
+      ],
+      "radius": 70.0,
+      "sprite": "black"
+    },
+    "lp_eg2": {
+      "pos": [
+        2090,
+        1103
+      ],
+      "size": [
+        140.0,
+        140.0
+      ],
+      "radius": 70.0,
+      "sprite": "black"
+    },
+    "volume": {
+      "pos": [
+        2384,
+        863
+      ],
+      "size": [
+        202.0,
+        202.0
+      ],
+      "radius": 101.0,
+      "sprite": "black"
+    },
+    "on": {
+      "pos": [
+        2570,
+        864
+      ],
+      "size": [
+        92.0,
+        92.0
+      ],
+      "radius": 46.0,
+      "sprite": "lit-green"
+    },
+    "porta": {
+      "pos": [
+        2345,
+        1103
+      ],
+      "size": [
+        134.0,
+        134.0
+      ],
+      "radius": 67.0,
+      "sprite": "black"
+    },
+    "tune": {
+      "pos": [
+        2555,
+        1103
+      ],
+      "size": [
+        134.0,
+        134.0
+      ],
+      "radius": 67.0,
+      "sprite": "black"
+    },
+    "fm_mg": {
+      "pos": [
+        218,
+        1427
+      ],
+      "size": [
+        134.0,
+        134.0
+      ],
+      "radius": 67.0,
+      "sprite": "black"
+    },
+    "fm_eg1": {
+      "pos": [
+        460,
+        1427
+      ],
+      "size": [
+        134.0,
+        134.0
+      ],
+      "radius": 67.0,
+      "sprite": "black"
+    },
+    "mg_wave": {
+      "pos": [
+        727,
+        1427
+      ],
+      "size": [
+        134.0,
+        134.0
+      ],
+      "radius": 67.0,
+      "sprite": "black"
+    },
+    "mg_freq": {
+      "pos": [
+        956,
+        1427
+      ],
+      "size": [
+        134.0,
+        134.0
+      ],
+      "radius": 67.0,
+      "sprite": "black"
+    },
+    "esp_level": {
+      "pos": [
+        1632,
+        1427
+      ],
+      "size": [
+        134.0,
+        134.0
+      ],
+      "radius": 67.0,
+      "sprite": "black"
+    },
+    "esp_low": {
+      "pos": [
+        1825,
+        1427
+      ],
+      "size": [
+        134.0,
+        134.0
+      ],
+      "radius": 67.0,
+      "sprite": "black"
+    },
+    "esp_high": {
+      "pos": [
+        2026,
+        1427
+      ],
+      "size": [
+        134.0,
+        134.0
+      ],
+      "radius": 67.0,
+      "sprite": "black"
+    },
+    "esp_cv": {
+      "pos": [
+        2227,
+        1427
+      ],
+      "size": [
+        134.0,
+        134.0
+      ],
+      "radius": 67.0,
+      "sprite": "black"
+    },
+    "esp_thr": {
+      "pos": [
+        2428,
+        1427
+      ],
+      "size": [
+        134.0,
+        134.0
+      ],
+      "radius": 67.0,
+      "sprite": "black"
+    },
+    "mg": {
+      "pos": [
+        842,
+        1385
+      ],
+      "size": [
+        58.0,
+        58.0
+      ],
+      "radius": 29.0,
+      "sprite": "lit-amber"
+    },
+    "ftype": {
+      "pos": [
+        1292,
+        1427
+      ],
+      "size": [
+        116,
+        148
+      ],
+      "radius": 0,
+      "sprite": "switch"
+    },
+    "peak": {
+      "pos": [
+        2590,
+        1363
+      ],
+      "size": [
+        56.0,
+        56.0
+      ],
+      "radius": 28.0,
+      "sprite": "lit-red"
+    },
+    "esptrig": {
+      "pos": [
+        2590,
+        1474
+      ],
+      "size": [
+        56.0,
+        56.0
+      ],
+      "radius": 28.0,
+      "sprite": "lit-amber"
+    },
+    "eg1_delay": {
+      "pos": [
+        241,
+        1760
+      ],
+      "size": [
+        146.0,
+        146.0
+      ],
+      "radius": 73.0,
+      "sprite": "black"
+    },
+    "eg1_attack": {
+      "pos": [
+        493,
+        1760
+      ],
+      "size": [
+        146.0,
+        146.0
+      ],
+      "radius": 73.0,
+      "sprite": "black"
+    },
+    "eg1_release": {
+      "pos": [
+        745,
+        1760
+      ],
+      "size": [
+        146.0,
+        146.0
+      ],
+      "radius": 73.0,
+      "sprite": "black"
+    },
+    "eg2_hold": {
+      "pos": [
+        1070,
+        1760
+      ],
+      "size": [
+        146.0,
+        146.0
+      ],
+      "radius": 73.0,
+      "sprite": "black"
+    },
+    "eg2_attack": {
+      "pos": [
+        1321,
+        1760
+      ],
+      "size": [
+        146.0,
+        146.0
+      ],
+      "radius": 73.0,
+      "sprite": "black"
+    },
+    "eg2_decay": {
+      "pos": [
+        1572,
+        1760
+      ],
+      "size": [
+        146.0,
+        146.0
+      ],
+      "radius": 73.0,
+      "sprite": "black"
+    },
+    "eg2_sustain": {
+      "pos": [
+        1823,
+        1760
+      ],
+      "size": [
+        146.0,
+        146.0
+      ],
+      "radius": 73.0,
+      "sprite": "black"
+    },
+    "eg2_release": {
+      "pos": [
+        2074,
+        1760
+      ],
+      "size": [
+        146.0,
+        146.0
+      ],
+      "radius": 73.0,
+      "sprite": "black"
+    },
+    "trig_sw": {
+      "pos": [
+        2328,
+        1760
+      ],
+      "size": [
+        116,
+        148
+      ],
+      "radius": 0,
+      "sprite": "trigger"
+    },
+    "eg": {
+      "pos": [
+        2530,
+        1760
+      ],
+      "size": [
+        80.0,
+        80.0
+      ],
+      "radius": 40.0,
+      "sprite": "lit-red"
+    },
+    "total": {
+      "pos": [
+        2817,
+        825
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "freq": {
+      "pos": [
+        3020,
+        825
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "pwm_in": {
+      "pos": [
+        3223,
+        825
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "hzv_in": {
+      "pos": [
+        3426,
+        825
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "voct_in": {
+      "pos": [
+        3629,
+        825
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "kbd_cv": {
+      "pos": [
+        2817,
+        982
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "hp_cv": {
+      "pos": [
+        3020,
+        982
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "lp_cv": {
+      "pos": [
+        3223,
+        982
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "init_gain": {
+      "pos": [
+        3426,
+        982
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "vca_cv": {
+      "pos": [
+        3629,
+        982
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "mg_tri": {
+      "pos": [
+        2817,
+        1139
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "mg_sq": {
+      "pos": [
+        3020,
+        1139
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "eg1_out": {
+      "pos": [
+        3223,
+        1139
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "eg1_rev": {
+      "pos": [
+        3426,
+        1139
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "eg2_out": {
+      "pos": [
+        3629,
+        1139
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "eg2_rev": {
+      "pos": [
+        2817,
+        1296
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "vtrig": {
+      "pos": [
+        3020,
+        1296
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "strig": {
+      "pos": [
+        3223,
+        1296
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "eg1_trig": {
+      "pos": [
+        3426,
+        1296
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "trig_out": {
+      "pos": [
+        3629,
+        1296
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "trigsw_out": {
+      "pos": [
+        2817,
+        1453
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "sh_clock": {
+      "pos": [
+        3020,
+        1453
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "sh_in": {
+      "pos": [
+        3223,
+        1453
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "sh_out": {
+      "pos": [
+        3426,
+        1453
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "pink": {
+      "pos": [
+        3629,
+        1453
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "white": {
+      "pos": [
+        2817,
+        1610
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "ext_in": {
+      "pos": [
+        3020,
+        1610
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "vca_in": {
+      "pos": [
+        3223,
+        1610
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "vca_out": {
+      "pos": [
+        3426,
+        1610
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "esp_in": {
+      "pos": [
+        3629,
+        1610
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "esp_amp": {
+      "pos": [
+        2817,
+        1767
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "esp_bpf": {
+      "pos": [
+        3020,
+        1767
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "esp_cvout": {
+      "pos": [
+        3223,
+        1767
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "esp_env": {
+      "pos": [
+        3426,
+        1767
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "esp_trig": {
+      "pos": [
+        3629,
+        1767
+      ],
+      "size": [
+        108.0,
+        108.0
+      ],
+      "radius": 54.0,
+      "sprite": ""
+    },
+    "stereo_scope": {
+      "pos": [
+        381,
+        2154
+      ],
+      "size": [
+        418,
+        41
+      ],
+      "radius": 0,
+      "sprite": ""
+    },
+    "prio_low": {
+      "pos": [
+        760.3333333333334,
+        2155
+      ],
+      "size": [
+        52.666666666666664,
+        158.0
+      ],
+      "radius": 79.0,
+      "sprite": "paddle-three",
+      "stop": {
+        "center": [
+          813,
+          2155
+        ],
+        "index": 0
+      }
+    },
+    "prio_last": {
+      "pos": [
+        813.0,
+        2155
+      ],
+      "size": [
+        52.666666666666664,
+        158.0
+      ],
+      "radius": 79.0,
+      "sprite": "paddle-three",
+      "stop": {
+        "center": [
+          813,
+          2155
+        ],
+        "index": 1
+      }
+    },
+    "prio_high": {
+      "pos": [
+        865.6666666666666,
+        2155
+      ],
+      "size": [
+        52.666666666666664,
+        158.0
+      ],
+      "radius": 79.0,
+      "sprite": "paddle-three",
+      "stop": {
+        "center": [
+          813,
+          2155
+        ],
+        "index": 2
+      }
+    },
+    "mode_mono": {
+      "pos": [
+        1037.3333333333333,
+        2155
+      ],
+      "size": [
+        52.666666666666664,
+        158.0
+      ],
+      "radius": 79.0,
+      "sprite": "paddle-three",
+      "stop": {
+        "center": [
+          1090,
+          2155
+        ],
+        "index": 0
+      }
+    },
+    "mode_poly": {
+      "pos": [
+        1090.0,
+        2155
+      ],
+      "size": [
+        52.666666666666664,
+        158.0
+      ],
+      "radius": 79.0,
+      "sprite": "paddle-three",
+      "stop": {
+        "center": [
+          1090,
+          2155
+        ],
+        "index": 1
+      }
+    },
+    "mode_unison": {
+      "pos": [
+        1142.6666666666667,
+        2155
+      ],
+      "size": [
+        52.666666666666664,
+        158.0
+      ],
+      "radius": 79.0,
+      "sprite": "paddle-three",
+      "stop": {
+        "center": [
+          1090,
+          2155
+        ],
+        "index": 2
+      }
+    },
+    "st_scatter": {
+      "pos": [
+        1980.5,
+        2155
+      ],
+      "size": [
+        79.0,
+        158.0
+      ],
+      "radius": 79.0,
+      "sprite": "paddle-two",
+      "stop": {
+        "center": [
+          2020,
+          2155
+        ],
+        "index": 0
+      }
+    },
+    "st_double": {
+      "pos": [
+        2059.5,
+        2155
+      ],
+      "size": [
+        79.0,
+        158.0
+      ],
+      "radius": 79.0,
+      "sprite": "paddle-two",
+      "stop": {
+        "center": [
+          2020,
+          2155
+        ],
+        "index": 1
+      }
+    },
+    "pl_even": {
+      "pos": [
+        2242.5,
+        2155
+      ],
+      "size": [
+        79.0,
+        158.0
+      ],
+      "radius": 79.0,
+      "sprite": "paddle-two",
+      "stop": {
+        "center": [
+          2282,
+          2155
+        ],
+        "index": 0
+      }
+    },
+    "pl_center": {
+      "pos": [
+        2321.5,
+        2155
+      ],
+      "size": [
+        79.0,
+        158.0
+      ],
+      "radius": 79.0,
+      "sprite": "paddle-two",
+      "stop": {
+        "center": [
+          2282,
+          2155
+        ],
+        "index": 1
+      }
+    },
+    "voices": {
+      "pos": [
+        1551,
+        2155
+      ],
+      "size": [
+        154.0,
+        154.0
+      ],
+      "radius": 77.0,
+      "sprite": "black"
+    },
+    "voices_readout": {
+      "pos": [
+        1551,
+        2310
+      ],
+      "size": [
+        124,
+        36
+      ],
+      "radius": 0,
+      "sprite": ""
+    },
+    "entropy": {
+      "pos": [
+        1773,
+        2155
+      ],
+      "size": [
+        154.0,
+        154.0
+      ],
+      "radius": 77.0,
+      "sprite": "black"
+    },
+    "entropy_readout": {
+      "pos": [
+        1773,
+        2310
+      ],
+      "size": [
+        124,
+        36
+      ],
+      "radius": 0,
+      "sprite": ""
+    },
+    "spread": {
+      "pos": [
+        2515,
+        2155
+      ],
+      "size": [
+        154.0,
+        154.0
+      ],
+      "radius": 77.0,
+      "sprite": "black"
+    },
+    "spread_readout": {
+      "pos": [
+        2515,
+        2310
+      ],
+      "size": [
+        124,
+        36
+      ],
+      "radius": 0,
+      "sprite": ""
+    },
+    "inner": {
+      "pos": [
+        2735,
+        2155
+      ],
+      "size": [
+        154.0,
+        154.0
+      ],
+      "radius": 77.0,
+      "sprite": "black"
+    },
+    "inner_readout": {
+      "pos": [
+        2735,
+        2310
+      ],
+      "size": [
+        124,
+        36
+      ],
+      "radius": 0,
+      "sprite": ""
+    },
+    "double": {
+      "pos": [
+        2955,
+        2155
+      ],
+      "size": [
+        154.0,
+        154.0
+      ],
+      "radius": 77.0,
+      "sprite": "black"
+    },
+    "double_readout": {
+      "pos": [
+        2955,
+        2310
+      ],
+      "size": [
+        124,
+        36
+      ],
+      "radius": 0,
+      "sprite": ""
+    },
+    "drive": {
+      "pos": [
+        3395,
+        2155
+      ],
+      "size": [
+        154.0,
+        154.0
+      ],
+      "radius": 77.0,
+      "sprite": "red"
+    },
+    "drive_readout": {
+      "pos": [
+        3395,
+        2310
+      ],
+      "size": [
+        124,
+        36
+      ],
+      "radius": 0,
+      "sprite": ""
+    },
+    "level": {
+      "pos": [
+        3620,
+        2155
+      ],
+      "size": [
+        154.0,
+        154.0
+      ],
+      "radius": 77.0,
+      "sprite": "black"
+    },
+    "level_readout": {
+      "pos": [
+        3620,
+        2310
+      ],
+      "size": [
+        124,
+        36
+      ],
+      "radius": 0,
+      "sprite": ""
+    },
+    "retrigger": {
+      "pos": [
+        1334,
+        2155
+      ],
+      "size": [
+        116,
+        148
+      ],
+      "radius": 0,
+      "sprite": "switch"
+    },
+    "auto_gain": {
+      "pos": [
+        3174,
+        2155
+      ],
+      "size": [
+        116,
+        148
+      ],
+      "radius": 0,
+      "sprite": "switch"
+    },
+    "auto_gain_readout": {
+      "pos": [
+        3174,
+        2310
+      ],
+      "size": [
+        124,
+        36
+      ],
+      "radius": 0,
+      "sprite": ""
+    }
+  },
+  "sprites": {
+    "red": [
+      0,
+      49
+    ],
+    "black": [
+      49,
+      49
+    ],
+    "oxblood": [
+      98,
+      49
+    ],
+    "paddle-det": [
+      147,
+      4
+    ],
+    "paddle-three": [
+      151,
+      3
+    ],
+    "paddle-two": [
+      154,
+      2
+    ],
+    "switch": [
+      156,
+      2
+    ],
+    "trigger": [
+      158,
+      2
+    ],
+    "lit-red": [
+      160,
+      1
+    ],
+    "lit-green": [
+      161,
+      1
+    ],
+    "lit-amber": [
+      162,
+      1
+    ]
+  }
+}

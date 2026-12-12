@@ -363,6 +363,7 @@ struct Voicing {
     env_bright: f32,
     /// The panel it is set to before the span, and its patchbay inputs from the LFOs.
     panel: Panel,
+    cutoff_offsets: [f32; 2],
     ext_mask: u32,
     ext_volts: [f64; InJack::COUNT],
     /// DOUBLE's half detune, cents.
@@ -390,6 +391,7 @@ impl Voicing {
             keep_awake: idx == 0,
             env_bright: 0.0,
             panel,
+            cutoff_offsets: [0.; 2],
             ext_mask: 0,
             ext_volts: [0.0; InJack::COUNT],
             dbl_cents: 0.0,
@@ -710,6 +712,7 @@ impl VoiceOp {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct EngineTelemetry {
     pub mg_led: f32,
+    pub cutoff_offsets: [f32; 2],
     pub eg_led: f32,
     pub eg1: f32,
     pub gate: bool,
@@ -1544,7 +1547,13 @@ impl PolyEngine {
                 let bend_st = shared_bend + f64::from(m.expr.bend);
                 let own_cutoff = applied.cutoff != shared_applied.cutoff;
 
-                let panel = if lfo_active || own_cutoff {
+                let cutoff_offsets = |o: &[f32; LfoModTarget::COUNT]| {
+                    [
+                        apply_offset(cf.hp_cut, o[LfoModTarget::HpCut.index()]) - cf.hp_cut,
+                        apply_offset(cf.lp_cut, o[LfoModTarget::LpCut.index()]) - cf.lp_cut,
+                    ]
+                };
+                let (panel, offsets) = if lfo_active || own_cutoff {
                     let mut v_offs = cf.macro_offs;
                     if lfo_active {
                         self.lfos.add_target_offsets(
@@ -1555,9 +1564,9 @@ impl PolyEngine {
                         );
                     }
                     v_offs[LfoModTarget::LpCut.index()] += applied.cutoff;
-                    cf.to_panel(&self.tapers, &v_offs)
+                    (cf.to_panel(&self.tapers, &v_offs), cutoff_offsets(&v_offs))
                 } else {
-                    shared_panel
+                    (shared_panel, cutoff_offsets(&shared_offs))
                 };
                 let (ext_mask, ext_volts) = if lfo_active {
                     self.lfos
@@ -1585,6 +1594,7 @@ impl PolyEngine {
                     v.playing = true;
                     v.held = held;
                     v.panel = panel;
+                    v.cutoff_offsets = offsets;
                     v.ext_mask = ext_mask;
                     v.ext_volts = ext_volts;
                     v.dbl_cents = dbl_cents;
@@ -1701,6 +1711,10 @@ impl PolyEngine {
             }
             None => (last.mg_led, last.peak_led, last.esp_trig_led),
         };
+        // Sample one voice already borrowed for the meters. Prefer the first
+        // active voice, falling back to the always-running MG on voice zero.
+        let mut chosen = false;
+        let mut cutoff_offsets = last.cutoff_offsets;
         let mut max_eg = 0.0_f64;
         let mut eg1 = 0.0_f32;
         let mut dots = [(0.0f32, 0.0f32); MAX_TOTAL_VOICES];
@@ -1710,6 +1724,11 @@ impl PolyEngine {
                 continue;
             };
             let v = &p.v[i / PAIRS];
+            if !chosen && (i == 0 || v.active) {
+                let cv = v.voice.filter_meter_offsets();
+                cutoff_offsets = std::array::from_fn(|k| v.cutoff_offsets[k] + cv[k]);
+                chosen = v.active;
+            }
             if v.active {
                 max_eg = max_eg.max(v.voice.eg2_vca_now());
                 eg1 = eg1.max(v.voice.eg1_activity());
@@ -1720,6 +1739,7 @@ impl PolyEngine {
         }
         let t = EngineTelemetry {
             mg_led,
+            cutoff_offsets,
             eg1,
             gate: self.meta.iter().any(|slot| slot.held),
             eg_led: (max_eg / 5.0).clamp(0.0, 1.0) as f32,

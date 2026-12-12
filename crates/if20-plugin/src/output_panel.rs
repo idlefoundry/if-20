@@ -373,7 +373,7 @@ pub fn wheel_value(which: usize, rect: [f32; 4], fy: f32) -> f32 {
 
 /// Draws the two wheels as VFD slots with a lit thumb (PITCH from its centre, MOD from the
 /// bottom), and their letters.
-fn draw_wheels(
+pub(crate) fn draw_wheels(
     pixmap: &mut Pixmap,
     bar: &BarRects,
     wheels: [f32; 2],
@@ -1077,8 +1077,13 @@ impl PresetMenuLayout {
         let gutter = 8.0 * sk;
         let h = pad * 2.0 + header_h + rows as f32 * row_h;
         let x0 = bar.preset_box[0];
-        let x1 = bar.preset_box[2];
-        let y1 = bar.preset_box[1] - 6.0 * sk;
+        let x1 = bar.preset_box[2].max(x0 + 1706.);
+        let above = bar.preset_box[1] - 6.0 * sk;
+        let y1 = if above < h {
+            bar.preset_box[3] + 6.0 * sk + h
+        } else {
+            above
+        };
         let y0 = (y1 - h).max(16.0);
         let inner = (x1 - x0) - pad * 2.0 - gutter * 2.0;
         let fw = inner * 0.37;

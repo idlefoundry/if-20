@@ -1062,7 +1062,12 @@ impl PanelRenderer {
 
     #[inline]
     pub fn active_h(&self) -> u32 {
-        if self.active_drawer.is_open() {
+        if self.active_drawer == ActiveDrawer::Output {
+            self.wave
+                .as_ref()
+                .and_then(|p| p.native_height())
+                .unwrap_or(self.output_y + self.output_h)
+        } else if self.active_drawer.is_open() {
             self.output_y + self.output_h
         } else {
             self.output_y
@@ -1191,7 +1196,10 @@ impl PanelRenderer {
 
     /// Steel-rail `LO | HI` toggle and `SAVE` button rects.
     pub fn rail_rects(&self) -> RailRects {
-        RailRects::new(&self.output.manifest.bar)
+        self.wave
+            .as_ref()
+            .and_then(|p| p.rail())
+            .unwrap_or_else(|| RailRects::new(&self.output.manifest.bar))
     }
 
     /// The [`LEARNABLE`] index of the control under `hit` (knobs, detents, switches, Output
@@ -1325,7 +1333,10 @@ impl PanelRenderer {
 
     fn output_button_rect(&self, idx: usize) -> FaceRect {
         let b = &self.output.manifest.buttons[idx];
-        if self.wave.is_some() {
+        if let Some(p) = &self.wave {
+            if p.native() {
+                return p.button_bounds(&b.id);
+            }
             let [x, y] = b.pos;
             return pixel_bounds(
                 [x - b.w * 0.5, y - b.h * 0.5, x + b.w * 0.5, y + b.h * 0.5],
@@ -1607,20 +1618,6 @@ impl PanelRenderer {
         if let Some(to) = patch.snapped_to {
             bounds = union_rect(bounds, self.plug_bounds(to, patch.color_idx));
         }
-        let pad = 27.0 * self.scale_k() + 2.0;
-        for (i, jack) in self.manifest.jacks.iter().enumerate() {
-            if self.can_connect(patch.from, i) {
-                let [x, y] = jack.pos;
-                bounds = union_rect(
-                    bounds,
-                    pixel_bounds(
-                        [x - pad, y - pad, x + pad, y + pad],
-                        self.manifest.face.w,
-                        self.active_h(),
-                    ),
-                );
-            }
-        }
         bounds
     }
 
@@ -1646,8 +1643,8 @@ impl PanelRenderer {
 
     fn switch_rect(&self, idx: usize) -> FaceRect {
         let sw = &self.manifest.switches[idx];
-        if self.wave.is_some() {
-            return wave4::bounds(sw.pos, 52.);
+        if let Some(p) = &self.wave {
+            return wave4::bounds(sw.pos, if p.native() { 75. } else { 52. });
         }
         let meta = &self.manifest.sprites["slide_switch"];
         let x0 = (sw.pos[0] - meta.anchor[0]).round() as i32;
@@ -1663,8 +1660,11 @@ impl PanelRenderer {
     }
 
     fn trig_rect(&self) -> FaceRect {
-        if self.wave.is_some() {
-            return wave4::bounds(self.manifest.trig_sw.pos, 37.);
+        if let Some(p) = &self.wave {
+            return wave4::bounds(
+                self.manifest.trig_sw.pos,
+                if p.native() { 64. } else { 37. },
+            );
         }
         let meta = &self.manifest.sprites["trig_button"];
         let x0 = (self.manifest.trig_sw.pos[0] - meta.anchor[0]).round() as i32;
@@ -1681,8 +1681,8 @@ impl PanelRenderer {
 
     fn led_rect(&self, idx: usize) -> FaceRect {
         let l = &self.manifest.leds[idx];
-        if self.wave.is_some() {
-            return wave4::bounds(l.pos, 47.);
+        if let Some(p) = &self.wave {
+            return wave4::bounds(l.pos, p.pilot_radius(&l.id));
         }
         let r = (50.0 * self.scale_k()).ceil() as i32;
         clamp_rect(
@@ -1754,17 +1754,22 @@ impl PanelRenderer {
             leds.esptrig.clamp(0.0, 1.0),
         ];
         let cur_pending = self.pending_patch();
-        if self.wave.is_some() {
+        if let Some(pack) = &self.wave {
             let snapped = cur_pending.and_then(|q| q.snapped_to.map(|to| (q.from, to)));
             for (a, b) in self.cables.iter().map(|c| (c.a, c.b)).chain(snapped) {
-                self.bends
-                    .entry((a, b))
-                    .or_insert_with(|| wave4::route(&self.manifest, self.main_face_h, a, b, sk));
+                self.bends.entry((a, b)).or_insert_with(|| {
+                    wave4::route(&self.manifest, self.main_face_h, a, b, sk, pack.native())
+                });
             }
         }
         let cable_rect = |c: &Cable| self.placed_cable_rect(c);
         let placed_bounds = self.cables.iter().map(cable_rect).reduce(union_rect);
         let pending_bounds = cur_pending.map(|patch| self.pending_patch_bounds(patch));
+        // Compatibility rings only change when the source or occupancy changes.
+        // Keep them separate from the moving lead so a drag doesn't invalidate
+        // the rectangle spanning the entire patch field at every mouse event.
+        let jack_ring = |pos| wave4::bounds(pos, 27. * sk + 2.);
+        let jack_rings = || self.manifest.jacks.iter().map(|jack| jack_ring(jack.pos));
 
         let mut rings = Vec::new();
         if drawer_in.lfo_routing.any() {
@@ -1828,6 +1833,12 @@ impl PanelRenderer {
             "inner",
         ] {
             mix_u32(&mut scope_sig, (get_norm(id) * 1000.0).round() as u32);
+        }
+
+        if self.wave.as_ref().is_some_and(|p| p.native()) {
+            for value in self.motion.bands {
+                mix_u32(&mut scope_sig, value.to_bits());
+            }
         }
 
         // Compare settings directly: several RATE atlas frames fit within one hundredth
@@ -1982,6 +1993,13 @@ impl PanelRenderer {
                 }
             }
             if placed_changed || cur_pending != self.prev_pending {
+                if (cur_pending.is_some() || self.prev_pending.is_some())
+                    && (placed_changed
+                        || cur_pending.map(|p| (p.from, p.color_idx))
+                            != self.prev_pending.map(|p| (p.from, p.color_idx)))
+                {
+                    dirty.extend(jack_rings());
+                }
                 dirty.extend(self.prev_pending_bounds);
                 dirty.extend(pending_bounds);
             }
@@ -2048,10 +2066,14 @@ impl PanelRenderer {
         }
 
         if let Some(p) = &self.wave {
-            self.motion.advance(&get_norm, cur_leds);
-            if !self.full_dirty {
-                p.damage(&mut dirty, &self.manifest);
-            }
+            p.advance(
+                &mut self.motion,
+                &get_norm,
+                cur_leds,
+                &self.manifest,
+                &mut dirty,
+                self.full_dirty,
+            );
         }
         if dirty.is_empty() {
             return dirty;
@@ -2094,11 +2116,17 @@ impl PanelRenderer {
             );
             elements.extend((0..self.manifest.leds.len()).map(|i| self.led_rect(i)));
             elements.extend([self.trig_rect(), self.preset_bar_rect(), grip_rect]);
+            if let Some(p) = &self.wave {
+                p.elements(&self.motion, &mut elements);
+            }
             // A cached cord can repaint just the pixels over a changing lamp.
             if self.wave.is_none() {
                 elements.extend(placed_bounds);
             }
             elements.extend(pending_bounds);
+            if cur_pending.is_some() {
+                elements.extend(jack_rings());
+            }
             elements.extend(rings.iter().map(|ring| ring.bounds));
             if self.preset_menu_open {
                 elements.push(self.preset_menu_rect());
@@ -2194,6 +2222,7 @@ impl PanelRenderer {
                 &self.manifest,
                 &self.cables,
                 cur_leds,
+                &touches_dirty,
             );
         }
         // 2. Slide switches overlapping dirty rects
@@ -2363,8 +2392,8 @@ impl PanelRenderer {
                 "esptrig" => (LedColor::Red, cur_leds[4]),
                 _ => (LedColor::Red, 0.0),
             };
-            if self.wave.is_some() {
-                wave4::pilot(&mut self.frame, l.pos, color, level);
+            if let Some(p) = &self.wave {
+                p.pilot(&mut self.frame, l, color, level);
             } else {
                 render_physical_led(&mut self.frame, l.pos[0], l.pos[1], color, level, sk);
             }
@@ -2373,7 +2402,7 @@ impl PanelRenderer {
         // 6. Placed patch cables and the live drag, in that order.
         let paint_placed = placed_bounds.is_some_and(touches_dirty);
         let paint_pending = pending_bounds.is_some_and(touches_dirty);
-        if paint_placed || paint_pending {
+        if paint_placed || cur_pending.is_some() {
             let pl_anc = self.manifest.sprites["patch_plugs"].anchor;
             let colors = self.manifest.sprites["patch_plugs"]
                 .colors
@@ -2423,7 +2452,7 @@ impl PanelRenderer {
                 snapped_to,
                 end,
                 color_idx,
-            }) = cur_pending.filter(|_| paint_pending)
+            }) = cur_pending
             {
                 let pa = self.manifest.jacks[from].pos;
                 let col = colors
@@ -2432,50 +2461,58 @@ impl PanelRenderer {
                     .unwrap_or_else(|| Color::from_rgba8(217, 56, 46, 255));
 
                 for (i, j) in self.manifest.jacks.iter().enumerate() {
-                    if self.can_connect(from, i) {
+                    if touches_dirty(jack_ring(j.pos)) && self.can_connect(from, i) {
                         draw_jack_ring(&mut self.frame, j.pos, snapped_to == Some(i), col, sk);
                     }
                 }
 
-                let plug = &self.plugs[color_idx];
-                self.frame.draw_pixmap(
-                    (pa[0] - pl_anc[0]).round() as i32,
-                    (pa[1] - pl_anc[1]).round() as i32,
-                    plug.as_ref(),
-                    &over,
-                    Transform::identity(),
-                    None,
-                );
-
-                if let Some(to) = snapped_to {
-                    let pb = self.manifest.jacks[to].pos;
+                if paint_pending {
+                    let plug = &self.plugs[color_idx];
                     self.frame.draw_pixmap(
-                        (pb[0] - pl_anc[0]).round() as i32,
-                        (pb[1] - pl_anc[1]).round() as i32,
+                        (pa[0] - pl_anc[0]).round() as i32,
+                        (pa[1] - pl_anc[1]).round() as i32,
                         plug.as_ref(),
                         &over,
                         Transform::identity(),
                         None,
                     );
-                }
 
-                draw_cable(
-                    &mut self.frame,
-                    pa,
-                    end,
-                    col,
-                    if snapped_to.is_some() { 0.96 } else { 0.86 },
-                    sk,
-                    snapped_to.and_then(|to| self.bends.get(&(from, to)).copied()),
-                );
+                    if let Some(to) = snapped_to {
+                        let pb = self.manifest.jacks[to].pos;
+                        self.frame.draw_pixmap(
+                            (pb[0] - pl_anc[0]).round() as i32,
+                            (pb[1] - pl_anc[1]).round() as i32,
+                            plug.as_ref(),
+                            &over,
+                            Transform::identity(),
+                            None,
+                        );
+                    }
+
+                    draw_cable(
+                        &mut self.frame,
+                        pa,
+                        end,
+                        col,
+                        if snapped_to.is_some() { 0.96 } else { 0.86 },
+                        sk,
+                        snapped_to.and_then(|to| self.bends.get(&(from, to)).copied()),
+                    );
+                }
             }
         }
-
         // 7. Active lower 3840x900 expansion drawer (OUTPUT | LFO | ARP)
         match self.active_drawer {
             ActiveDrawer::Panel => {}
             ActiveDrawer::Output => {
-                if self.wave.is_some() {
+                if let Some(p) = self.wave.as_ref().filter(|p| p.native()) {
+                    p.draw_selectors(
+                        &mut self.frame,
+                        &self.output.manifest,
+                        &cur_out_buttons,
+                        &touches_dirty,
+                    );
+                } else if self.wave.is_some() {
                     for (i, b) in self.output.manifest.buttons.iter().enumerate() {
                         if cur_out_buttons[i] && touches_dirty(self.output_button_rect(i)) {
                             let [x, y] = b.pos;
@@ -2505,16 +2542,24 @@ impl PanelRenderer {
                     &self.output.manifest.readouts,
                     &cur_out_readouts,
                     &touches_dirty,
-                    sk,
+                    if self.wave.as_ref().is_some_and(|p| p.native()) {
+                        1.
+                    } else {
+                        sk
+                    },
                 );
                 if touches_dirty(self.stereo_scope_rect()) {
-                    draw_stereo_scope(
-                        &mut self.frame,
-                        self.output.manifest.stereo_scope,
-                        &get_norm,
-                        &out_ui.voice_dots,
-                        sk,
-                    );
+                    if let Some(p) = self.wave.as_ref().filter(|p| p.native()) {
+                        p.scope(&mut self.frame, &self.motion, &out_ui.voice_dots);
+                    } else {
+                        draw_stereo_scope(
+                            &mut self.frame,
+                            self.output.manifest.stereo_scope,
+                            &get_norm,
+                            &out_ui.voice_dots,
+                            sk,
+                        );
+                    }
                 }
             }
             ActiveDrawer::Lfo => {
@@ -2615,7 +2660,11 @@ impl PanelRenderer {
                 message: self.vfd_message.as_deref(),
                 accent: self.accent,
             };
-            draw_bottom_bar(&mut self.frame, &self.output.manifest.bar, &view, sk);
+            if let Some(p) = self.wave.as_ref().filter(|p| p.native()) {
+                p.draw_rail(&mut self.frame, &self.output.manifest.bar, &view, sk);
+            } else {
+                draw_bottom_bar(&mut self.frame, &self.output.manifest.bar, &view, sk);
+            }
         }
         if self.preset_menu_open && self.settings_open && touches_dirty(self.preset_menu_rect()) {
             let lay = self.preset_menu_layout();
