@@ -1991,43 +1991,20 @@ pub(crate) fn draw_stereo_scope_bg(
     let span = ((x1 - x0) - pad * 2.0).max(10.0);
 
     // Subtle vintage oscilloscope graticule line + center tick
-    let mut rail_paint = Paint::default();
-    rail_paint.anti_alias = true;
-    rail_paint.set_color(Color::from_rgba8(92, 68, 42, 170));
-    let mut pb = PathBuilder::new();
-    pb.move_to(x0 + 16.0 * sk, cy);
-    pb.line_to(x1 - 16.0 * sk, cy);
-    if let Some(p) = pb.finish() {
-        pixmap.stroke_path(
-            &p,
-            &rail_paint,
-            &Stroke {
-                width: 1.4 * sk,
-                line_cap: LineCap::Round,
-                ..Stroke::default()
-            },
-            Transform::identity(),
-            None,
-        );
-    }
-    let mut tick_paint = Paint::default();
-    tick_paint.anti_alias = true;
-    tick_paint.set_color(Color::from_rgba8(135, 98, 56, 200));
-    let mut pb = PathBuilder::new();
-    pb.move_to(cx, y0 + 8.0 * sk);
-    pb.line_to(cx, y1 - 8.0 * sk);
-    if let Some(p) = pb.finish() {
-        pixmap.stroke_path(
-            &p,
-            &tick_paint,
-            &Stroke {
-                width: 1.6 * sk,
-                ..Stroke::default()
-            },
-            Transform::identity(),
-            None,
-        );
-    }
+    crate::panel::stroke_round_line_aa(
+        pixmap,
+        [x0 + 16.0 * sk, cy],
+        [x1 - 16.0 * sk, cy],
+        1.4 * sk,
+        Color::from_rgba8(92, 68, 42, 170),
+    );
+    let (left, right) = (cx - 0.8 * sk, cx + 0.8 * sk);
+    let (top, bottom) = (y0 + 8.0 * sk, y1 - 8.0 * sk);
+    crate::panel::fill_poly_aa(
+        pixmap,
+        &[[left, top], [right, top], [right, bottom], [left, bottom]],
+        Color::from_rgba8(135, 98, 56, 200),
+    );
 
     // 1. Faint resting preview dots showing where voices WILL sit for current WIDTH/INNER/PLACEMENT/MODE
     let poly_on = get_norm("poly") >= 0.5;
@@ -2043,21 +2020,9 @@ pub(crate) fn draw_stereo_scope_bg(
     let spread = f64::from(get_norm("spread"));
     let inner = f64::from(get_norm("inner"));
 
-    let mut ghost_paint = Paint::default();
-    ghost_paint.anti_alias = true;
-    ghost_paint.set_color(Color::from_rgba8(215, 148, 62, 62));
-
     let draw_ghost = |pix: &mut Pixmap, pan: f64| {
         let px = cx + (pan as f32).clamp(-1.0, 1.0) * (span * 0.5);
-        if let Some(c) = PathBuilder::from_circle(px, cy, 4.6 * sk) {
-            pix.fill_path(
-                &c,
-                &ghost_paint,
-                tiny_skia::FillRule::Winding,
-                Transform::identity(),
-                None,
-            );
-        }
+        crate::panel::fill_circle_aa(pix, px, cy, 4.6 * sk, Color::from_rgba8(215, 148, 62, 62));
     };
 
     if is_mono {

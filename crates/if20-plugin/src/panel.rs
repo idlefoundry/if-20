@@ -6,6 +6,8 @@
     clippy::unnecessary_cast,
     clippy::new_without_default
 )]
+mod clip;
+use clip::{Edges, CAPACITY};
 pub mod wave4;
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -111,9 +113,9 @@ use crate::lfo::{
 use crate::midi_learn::{learnable_index, LEARNABLE, LEARNABLE_COUNT};
 use crate::output_panel::{
     draw_bottom_bar, draw_output_buttons, draw_output_readouts, draw_preset_menu_upward,
-    draw_settings_card, draw_stereo_scope_bg, draw_stereo_scope_dots, eval_output_buttons_into,
-    eval_output_readouts_into, settings_hit, ActiveDrawer, BarView, OutputAssets, OutputUiState,
-    PresetMenuLayout, PresetMenuView, RailRects, SettingsRow, OUTPUT_MANIFEST_JSON,
+    draw_settings_card, draw_stereo_scope, eval_output_buttons_into, eval_output_readouts_into,
+    settings_hit, ActiveDrawer, BarView, OutputAssets, OutputUiState, PresetMenuLayout,
+    PresetMenuView, RailRects, SettingsRow, OUTPUT_MANIFEST_JSON,
 };
 use crate::user_presets::UserPresetSummary;
 use plugin_kit_learn::Cc;
@@ -390,7 +392,7 @@ pub struct PanelRenderer {
     scratch_damage: Damage,
     cached_midi_spots: Vec<MidiSpot>,
     cached_midi_drawer: Option<ActiveDrawer>,
-    scope_bg_cache: Option<(u64, FaceRect, Pixmap)>,
+    prev_scope_params: [u32; 7],
 }
 
 /// Everything that changes the preset rail / open menu pixels (dirty tracking).
@@ -1190,7 +1192,7 @@ impl PanelRenderer {
             },
             cached_midi_spots: Vec::new(),
             cached_midi_drawer: None,
-            scope_bg_cache: None,
+            prev_scope_params: [0; 7],
         }
     }
 
@@ -1961,8 +1963,9 @@ impl PanelRenderer {
             *h ^= u64::from(v);
             *h = h.wrapping_mul(0x0000_0100_0000_01b3);
         };
-        let mut scope_bg_sig: u64 = 0xcbf2_9ce4_8422_2325;
-        for id in [
+        // The ghost positions use the full normalized values. Never cache composited
+        // scope pixels: the layer underneath can include a moving patch cord.
+        let scope_params = [
             "poly",
             "unison",
             "voices",
@@ -1970,9 +1973,8 @@ impl PanelRenderer {
             "placement",
             "spread",
             "inner",
-        ] {
-            mix_u32(&mut scope_bg_sig, (get_norm(id) * 1000.0).round() as u32);
-        }
+        ]
+        .map(|id| get_norm(id).to_bits());
         let mut scope_sig: u64 = 0xcbf2_9ce4_8422_2325;
         for &(pan, b) in &out_ui.voice_dots {
             let bq = (b.clamp(0.0, 1.0) * 127.0).round() as u32;
@@ -1983,18 +1985,6 @@ impl PanelRenderer {
             };
             mix_u32(&mut scope_sig, (pq << 8) | bq);
         }
-        for id in [
-            "poly",
-            "unison",
-            "voices",
-            "doubled",
-            "placement",
-            "spread",
-            "inner",
-        ] {
-            mix_u32(&mut scope_sig, (get_norm(id) * 1000.0).round() as u32);
-        }
-
         if self.wave.as_ref().is_some_and(|p| p.native()) {
             for value in self.motion.bands {
                 mix_u32(&mut scope_sig, value.to_bits());
@@ -2179,7 +2169,7 @@ impl PanelRenderer {
                             dirty.push(self.output_readout_rect(i));
                         }
                     }
-                    if scope_sig != self.prev_scope_sig {
+                    if scope_sig != self.prev_scope_sig || scope_params != self.prev_scope_params {
                         dirty.push(self.stereo_scope_rect());
                     }
                 }
@@ -2340,6 +2330,7 @@ impl PanelRenderer {
             dst.1 = src.1;
         }
         self.prev_scope_sig = scope_sig;
+        self.prev_scope_params = scope_params;
         self.prev_lfo_view = Some(lfo_view);
         self.prev_arp_sig = arp_sig;
         self.prev_arp_keys = aseq.keys;
@@ -2712,37 +2703,10 @@ impl PanelRenderer {
                     if let Some(p) = self.wave.as_ref().filter(|p| p.native()) {
                         p.scope(&mut self.frame, &self.motion, &out_ui.voice_dots);
                     } else {
-                        let [sx0, sy0, sx1, sy1] = scope_rect;
-                        let need_bg = match &self.scope_bg_cache {
-                            Some((sig, r, _)) => *sig != scope_bg_sig || *r != scope_rect,
-                            None => true,
-                        };
-                        if need_bg {
-                            draw_stereo_scope_bg(
-                                &mut self.frame,
-                                self.output.manifest.stereo_scope,
-                                &get_norm,
-                                sk,
-                            );
-                            let mut bg = Pixmap::new(sx1 - sx0, sy1 - sy0).expect("scope bg");
-                            copy_pixels(
-                                &mut bg,
-                                &self.frame,
-                                (-(sx0 as i32), -(sy0 as i32)),
-                                PixelRect::new(0, 0, (sx1 - sx0) as i32, (sy1 - sy0) as i32),
-                            );
-                            self.scope_bg_cache = Some((scope_bg_sig, scope_rect, bg));
-                        } else if let Some((_, _, ref bg)) = self.scope_bg_cache {
-                            copy_pixels(
-                                &mut self.frame,
-                                bg,
-                                (sx0 as i32, sy0 as i32),
-                                to_pk_rect(scope_rect),
-                            );
-                        }
-                        draw_stereo_scope_dots(
+                        draw_stereo_scope(
                             &mut self.frame,
                             self.output.manifest.stereo_scope,
+                            &get_norm,
                             &out_ui.voice_dots,
                             sk,
                         );
@@ -3022,8 +2986,8 @@ impl PanelRenderer {
         let inv_sy = dh as f64 / sh as f64;
         let max_sx = sw - 2;
         let max_sy = sh - 2;
-        let mut x_idx_stack = [0usize; 3840];
-        let mut x_frac_stack = [0u32; 3840];
+        let mut x_idx_stack = [0usize; 5120];
+        let mut x_frac_stack = [0u32; 5120];
 
         for &r in dirty {
             let dx0 = ((r[0] as f64 * inv_sx).floor() as usize).saturating_sub(1);
@@ -3036,7 +3000,7 @@ impl PanelRenderer {
             let rw = dx1 - dx0;
             let mut x_idx_heap = Vec::new();
             let mut x_frac_heap = Vec::new();
-            let (x_idx, x_frac): (&mut [usize], &mut [u32]) = if rw <= 3840 {
+            let (x_idx, x_frac): (&mut [usize], &mut [u32]) = if rw <= x_idx_stack.len() {
                 (&mut x_idx_stack[..rw], &mut x_frac_stack[..rw])
             } else {
                 x_idx_heap.resize(rw, 0);
@@ -3367,53 +3331,34 @@ pub(crate) fn fill_rrect(pixmap: &mut Pixmap, x: f32, y: f32, w: f32, h: f32, r:
     if w <= 0.0 || h <= 0.0 {
         return;
     }
-    if w <= 620.0 {
-        let r = r.min(w * 0.5).min(h * 0.5);
-        let (x1, y1) = (x + w, y + h);
-        let mut edges = [StackEdge::default(); 64];
-        let mut n = 0usize;
-        for (a, b) in [
-            ([x + r, y], [x1 - r, y]),
-            ([x1, y + r], [x1, y1 - r]),
-            ([x1 - r, y1], [x + r, y1]),
-            ([x, y1 - r], [x, y + r]),
-        ] {
-            if let Some(e) = StackEdge::new_line(a, b, 2) {
-                edges[n] = e;
-                n += 1;
-            }
-        }
-        for (a, b, c) in [
-            ([x1 - r, y], [x1, y], [x1, y + r]),
-            ([x1, y1 - r], [x1, y1], [x1 - r, y1]),
-            ([x + r, y1], [x, y1], [x, y1 - r]),
-            ([x, y + r], [x, y], [x + r, y]),
-        ] {
-            push_mono_quad(a, b, c, 2, &mut edges, &mut n);
-        }
-        fill_edges_aa(
-            pixmap,
-            &mut edges[..n],
-            x.floor() as i32 - 1,
-            x1.ceil() as i32 + 1,
-            y.floor() as i32 - 1,
-            y1.ceil() as i32 + 1,
-            col,
-        );
-        return;
+    let r = r.min(w * 0.5).min(h * 0.5);
+    let (x1, y1) = (x + w, y + h);
+    let mut edges = Edges::new(pixmap, [x, y, x1, y1]);
+    for (a, b) in [
+        ([x + r, y], [x1 - r, y]),
+        ([x1, y + r], [x1, y1 - r]),
+        ([x1 - r, y1], [x + r, y1]),
+        ([x, y1 - r], [x, y + r]),
+    ] {
+        edges.line(a, b);
     }
-    if let Some(path) = rounded_rect_path(x, y, w, h, r) {
-        let mut paint = Paint::default();
-        paint.anti_alias = true;
-        paint.set_color(col);
-        pixmap.fill_path(
-            &path,
-            &paint,
-            tiny_skia::FillRule::Winding,
-            Transform::identity(),
-            None,
-        );
+    for (a, b, c) in [
+        ([x1 - r, y], [x1, y], [x1, y + r]),
+        ([x1, y1 - r], [x1, y1], [x1 - r, y1]),
+        ([x + r, y1], [x, y1], [x, y1 - r]),
+        ([x, y + r], [x, y], [x + r, y]),
+    ] {
+        edges.quad(a, b, c);
     }
+    fill_edges_aa(
+        pixmap,
+        &mut edges.data[..edges.len],
+        x.floor() as i32 - 1,
+        x1.ceil() as i32 + 1,
+        y.floor() as i32 - 1,
+        y1.ceil() as i32 + 1,
+        col,
+    );
 }
 
 pub(crate) fn stroke_rrect(
@@ -3798,52 +3743,17 @@ impl StackEdge {
     }
 }
 
-fn push_mono_quad(
-    p0: [f32; 2],
-    p1: [f32; 2],
-    p2: [f32; 2],
-    shift: i32,
-    edges: &mut [StackEdge; 64],
-    n: &mut usize,
-) {
-    let mut push = |a, b, c| {
-        if *n < edges.len() {
-            if let Some(e) = StackEdge::new_quad(a, b, c, shift) {
-                edges[*n] = e;
-                *n += 1;
-            }
-        }
-    };
-    let (a, b, c) = (p0[1], p1[1], p2[1]);
-    if (b < a && b < c) || (b > a && b > c) {
-        let denom = a - 2.0 * b + c;
-        if denom != 0.0 {
-            let t = ((a - b) / denom).clamp(0.0, 1.0);
-            if t > 0.0 && t < 1.0 {
-                let s = 1.0 - t;
-                let ab = [s * p0[0] + t * p1[0], s * p0[1] + t * p1[1]];
-                let bc = [s * p1[0] + t * p2[0], s * p1[1] + t * p2[1]];
-                let mid = [s * ab[0] + t * bc[0], s * ab[1] + t * bc[1]];
-                push(p0, ab, mid);
-                push(mid, bc, p2);
-                return;
-            }
-        }
-    }
-    push(p0, p1, p2);
-}
-
-fn push_conic_quads(
+fn conic_quads(
     p0: [f32; 2],
     p1: [f32; 2],
     p2: [f32; 2],
     w: f32,
-    shift: i32,
-    edges: &mut [StackEdge; 64],
-    n: &mut usize,
+    edges: &mut impl FnMut([f32; 2], [f32; 2], [f32; 2]),
 ) {
     let k = (w - 1.0) / (4.0 * (1.0 + w));
-    let mut err = (k * (p0[0] - 2.0 * p1[0] + p2[0])).hypot(k * (p0[1] - 2.0 * p1[1] + p2[1]));
+    let dx = k * (p0[0] - 2. * p1[0] + p2[0]);
+    let dy = k * (p0[1] - 2. * p1[1] + p2[1]);
+    let mut err = (dx * dx + dy * dy).sqrt();
     let mut pow2 = 0u8;
     while pow2 < 4 && err > 0.25 {
         err *= 0.25;
@@ -3855,12 +3765,10 @@ fn push_conic_quads(
         p2: [f32; 2],
         w: f32,
         lvl: u8,
-        sh: i32,
-        edges: &mut [StackEdge; 64],
-        n: &mut usize,
+        edges: &mut impl FnMut([f32; 2], [f32; 2], [f32; 2]),
     ) {
         if lvl == 0 {
-            return push_mono_quad(p0, p1, p2, sh, edges, n);
+            return edges(p0, p1, p2);
         }
         let sc = 1.0 / (1.0 + w);
         let wp = [w * p1[0], w * p1[1]];
@@ -3887,15 +3795,15 @@ fn push_conic_quads(
             }
         }
         let wn = (0.5 + w * 0.5).sqrt();
-        sub(p0, q0, mid, wn, lvl - 1, sh, edges, n);
-        sub(mid, q1, p2, wn, lvl - 1, sh, edges, n);
+        sub(p0, q0, mid, wn, lvl - 1, edges);
+        sub(mid, q1, p2, wn, lvl - 1, edges);
     }
-    sub(p0, p1, p2, w, pow2.max(1), shift, edges, n);
+    sub(p0, p1, p2, w, pow2.max(1), edges);
 }
 
 #[inline(always)]
-fn blend_tiny_skia(px: &mut [u8], p: [u16; 4], cov: u8) {
-    if p[3] == 255 {
+fn blend_tiny_skia(px: &mut [u8], p: [u16; 4], cov: u8, opaque: bool) {
+    if opaque {
         if cov == 255 {
             px.copy_from_slice(&[p[0] as u8, p[1] as u8, p[2] as u8, 255]);
         } else {
@@ -3928,61 +3836,117 @@ fn fill_edges_aa(
 ) {
     let (pw, ph) = (dst.width() as i32, dst.height() as i32);
     let (x0, x1, y0, y1) = (x_min.max(0), x_max.min(pw), y_min.max(0), y_max.min(ph));
-    let span_w = (x1 - x0).max(0) as usize;
-    if edges.is_empty() || span_w == 0 || span_w > 640 || y0 >= y1 {
+    if edges.is_empty() || x0 >= x1 || y0 >= y1 {
         return;
     }
+    // Vertical clipping can start halfway through a line or after several
+    // pieces of a quadratic. Skip whole pieces before advancing the live one.
+    for edge in edges.iter_mut() {
+        while edge.last_y < y0 * 4 && edge.curve_count > 0 {
+            if !edge.step_quad() {
+                break;
+            }
+        }
+        if edge.first_y < y0 * 4 && edge.last_y >= y0 * 4 {
+            edge.x = edge
+                .x
+                .wrapping_add(edge.dx.wrapping_mul(y0 * 4 - edge.first_y));
+            edge.first_y = y0 * 4;
+        }
+    }
+    if x1 - x0 <= STRIP {
+        fill_strip(dst, edges, x0, x1, y0, y1, color);
+    } else {
+        // Every strip starts with identical edge state. Keep global coordinates
+        // until after winding and rounding, including at strip boundaries.
+        let mut work = [StackEdge::default(); CAPACITY];
+        for x in (x0..x1).step_by(STRIP as usize) {
+            work[..edges.len()].copy_from_slice(edges);
+            fill_strip(
+                dst,
+                &mut work[..edges.len()],
+                x,
+                x1.min(x + STRIP),
+                y0,
+                y1,
+                color,
+            );
+        }
+    }
+}
+
+const STRIP: i32 = 640;
+fn fill_strip(
+    dst: &mut Pixmap,
+    edges: &mut [StackEdge],
+    x0: i32,
+    x1: i32,
+    y0: i32,
+    y1: i32,
+    color: Color,
+) {
+    let pw = dst.width();
+    let span_w = (x1 - x0) as usize;
     let pm = color.premultiply().to_color_u8();
     let premul = [pm.red(), pm.green(), pm.blue(), pm.alpha()].map(u16::from);
-    let (data, stride, mut active) = (dst.data_mut(), pw as usize * 4, [0usize; 64]);
-    let mut cov = [0u16; 640];
+    let (data, stride) = (dst.data_mut(), pw as usize * 4);
+    let mut cov = [0u16; STRIP as usize];
+    let mut crossings = [(0i32, 0i8); CAPACITY];
     for py in y0..y1 {
         let (mut rx0, mut rx1) = (span_w, 0usize);
         for sub in 0..4 {
-            let (sy, max_val, mut na) = ((py << 2) + sub, if sub == 3 { 63u16 } else { 64 }, 0);
-            for (idx, e) in edges.iter().enumerate() {
-                if e.first_y <= sy && sy <= e.last_y {
-                    active[na] = idx;
-                    na += 1;
+            let sy = (py << 2) + sub;
+            let mut n = 0;
+            // Insert crossings while advancing each edge. In a convex contour
+            // only two are live, so there is at most one comparison.
+            for edge in edges.iter_mut() {
+                if sy < edge.first_y || sy > edge.last_y {
+                    continue;
                 }
-            }
-            for i in 1..na {
-                let (key, mut j) = (active[i], i);
-                let kx = edges[key].x;
-                while j > 0 && edges[active[j - 1]].x > kx {
-                    active[j] = active[j - 1];
-                    j -= 1;
+                let x = edge.x;
+                let mut slot = n;
+                while slot > 0 && crossings[slot - 1].0 > x {
+                    crossings[slot] = crossings[slot - 1];
+                    slot -= 1;
                 }
-                active[j] = key;
+                crossings[slot] = (x, edge.winding);
+                n += 1;
+                if sy < edge.last_y {
+                    edge.x += edge.dx;
+                } else if edge.curve_count > 0 {
+                    edge.step_quad();
+                }
             }
             let (mut wind, mut lx) = (0i32, 0i32);
-            for &idx in &active[..na] {
-                let e = &edges[idx];
-                let prev = wind;
-                wind += i32::from(e.winding);
-                if prev == 0 && wind != 0 {
-                    lx = (e.x + 32768) >> 16;
-                } else if prev != 0 && wind == 0 {
-                    let (sl, sr) = (lx.max(x0 << 2), ((e.x + 32768) >> 16).min(x1 << 2));
-                    if sr > sl {
-                        let (px0, px1) = (sl >> 2, (sr - 1) >> 2);
-                        rx0 = rx0.min((px0 - x0) as usize);
-                        rx1 = rx1.max((px1 - x0) as usize + 1);
-                        for px in px0..=px1 {
-                            let c = (sr.min((px + 1) << 2) - sl.max(px << 2)) as u16;
-                            cov[(px - x0) as usize] += if c == 4 { max_val } else { c << 4 };
-                        }
-                    }
+            for &(fixed, delta) in &crossings[..n] {
+                let x = (fixed + 32768) >> 16;
+                if wind == 0 {
+                    lx = x;
                 }
-            }
-            for &idx in &active[..na] {
-                let e = &mut edges[idx];
-                if sy >= e.last_y {
-                    if e.curve_count == 0 || !e.step_quad() {
-                        (e.first_y, e.last_y) = (i32::MAX, i32::MIN);
-                    }
-                } else {
-                    e.x += e.dx;
+                wind += i32::from(delta);
+                if wind != 0 {
+                    continue;
+                }
+                let (sl, sr) = (lx.max(x0 << 2) - (x0 << 2), x.min(x1 << 2) - (x0 << 2));
+                if sr <= sl {
+                    continue;
+                }
+                let (left, right) = ((sl >> 2) as usize, ((sr - 1) >> 2) as usize);
+                rx0 = rx0.min(left);
+                rx1 = rx1.max(right + 1);
+                let max_val = if sub == 3 { 63 } else { 64 };
+                let mut run = &mut cov[left..=right];
+                if sl & 3 != 0 {
+                    run[0] += ((sr - sl).min(4 - (sl & 3)) << 4) as u16;
+                    run = &mut run[1..];
+                }
+                if sr & 3 != 0 && !run.is_empty() {
+                    let (last, rest) = run.split_last_mut().unwrap();
+                    *last += ((sr & 3) << 4) as u16;
+                    run = rest;
+                }
+                for c in run {
+                    *c += max_val;
                 }
             }
         }
@@ -3993,7 +3957,7 @@ fn fill_edges_aa(
                 let cv = *c;
                 *c = 0;
                 if cv > 0 {
-                    blend_tiny_skia(px, premul, (cv - (cv >> 8)) as u8);
+                    blend_tiny_skia(px, premul, (cv - (cv >> 8)) as u8, color.is_opaque());
                 }
             }
         }
@@ -4001,7 +3965,26 @@ fn fill_edges_aa(
 }
 
 pub(crate) fn fill_poly_aa(dst: &mut Pixmap, pts: &[[f32; 2]], color: Color) {
-    let (mut edges, mut n) = ([StackEdge::default(); 64], 0);
+    if pts.len() > CAPACITY / 3 {
+        let mut path = PathBuilder::new();
+        path.move_to(pts[0][0], pts[0][1]);
+        for &[x, y] in &pts[1..] {
+            path.line_to(x, y);
+        }
+        path.close();
+        if let Some(path) = path.finish() {
+            let mut paint = Paint::default();
+            paint.set_color(color);
+            dst.fill_path(
+                &path,
+                &paint,
+                tiny_skia::FillRule::Winding,
+                Transform::identity(),
+                None,
+            );
+        }
+        return;
+    }
     let (mut x0, mut y0, mut x1, mut y1) = (
         f32::INFINITY,
         f32::INFINITY,
@@ -4015,16 +3998,14 @@ pub(crate) fn fill_poly_aa(dst: &mut Pixmap, pts: &[[f32; 2]], color: Color) {
             x1.max(pts[i][0]),
             y1.max(pts[i][1]),
         );
-        if n < edges.len() {
-            if let Some(e) = StackEdge::new_line(pts[i], pts[(i + 1) % pts.len()], 2) {
-                edges[n] = e;
-                n += 1;
-            }
-        }
+    }
+    let mut edges = Edges::new(dst, [x0, y0, x1, y1]);
+    for i in 0..pts.len() {
+        edges.line(pts[i], pts[(i + 1) % pts.len()]);
     }
     fill_edges_aa(
         dst,
-        &mut edges[..n],
+        &mut edges.data[..edges.len],
         x0.floor() as i32 - 1,
         x1.ceil() as i32 + 1,
         y0.floor() as i32 - 1,
@@ -4040,14 +4021,41 @@ pub(crate) fn stroke_round_line_aa(
     width: f32,
     color: Color,
 ) {
-    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-    let len = dx.hypot(dy);
-    if len <= 1e-6 || width <= 0.0 {
+    if width < 0. || !width.is_finite() {
+        return;
+    }
+    // Hairlines use a distinct coverage algorithm in tiny-skia. Animated
+    // panel strokes are wider than a pixel and stay on the stack path.
+    if width <= 1. {
+        let mut path = PathBuilder::new();
+        path.move_to(a[0], a[1]);
+        path.line_to(b[0], b[1]);
+        if let Some(path) = path.finish() {
+            let mut paint = Paint::default();
+            paint.set_color(color);
+            dst.stroke_path(
+                &path,
+                &paint,
+                &Stroke {
+                    width,
+                    line_cap: LineCap::Round,
+                    ..Default::default()
+                },
+                Transform::identity(),
+                None,
+            );
+        }
         return;
     }
     let r = width * 0.5;
-    let (ux, uy) = (dx / len * r, dy / len * r);
-    let (nx, ny) = (-uy, ux);
+    // The reference stroker normalizes in double precision and constructs
+    // the outer contour first. Reversing a conic can change its last bit.
+    let mut unit = tiny_skia::Point::from_xy(b[0] - a[0], b[1] - a[1]);
+    if !unit.normalize() {
+        unit = tiny_skia::Point::from_xy(0., 1.);
+    }
+    let (ux, uy) = (unit.x * r, unit.y * r);
+    let (nx, ny) = (uy, -ux);
     let (ap, an, bp, bn) = (
         [a[0] + nx, a[1] + ny],
         [a[0] - nx, a[1] - ny],
@@ -4059,24 +4067,51 @@ pub(crate) fn stroke_round_line_aa(
         [b[0] + ux, b[1] + uy],
         std::f32::consts::FRAC_1_SQRT_2,
     );
-    let (mut edges, mut n) = ([StackEdge::default(); 64], 0);
-    for (p0, p1) in [(ap, bp), (bn, an)] {
-        if let Some(e) = StackEdge::new_line(p0, p1, 2) {
-            edges[n] = e;
-            n += 1;
-        }
-    }
-    for (p0, p1, p2) in [
+    let caps = [
         (bp, [bt[0] + nx, bt[1] + ny], bt),
         (bt, [bt[0] - nx, bt[1] - ny], bn),
         (an, [at[0] - nx, at[1] - ny], at),
         (at, [at[0] + nx, at[1] + ny], ap),
-    ] {
-        push_conic_quads(p0, p1, p2, w, 2, &mut edges, &mut n);
+    ];
+    // tiny-skia chooses its clipper from the quadratic control hull (which
+    // can protrude past the nominal radius), even for a barely inset cap.
+    let mut bounds = [
+        a[0].min(b[0]) - r,
+        a[1].min(b[1]) - r,
+        a[0].max(b[0]) + r,
+        a[1].max(b[1]) + r,
+    ];
+    if caps.iter().any(|(_, [x, y], _)| {
+        *x < 0. || *y < 0. || *x > dst.width() as f32 || *y > dst.height() as f32
+    }) {
+        bounds = [
+            f32::INFINITY,
+            f32::INFINITY,
+            f32::NEG_INFINITY,
+            f32::NEG_INFINITY,
+        ];
+        for (p0, p1, p2) in caps {
+            conic_quads(p0, p1, p2, w, &mut |a, b, c| {
+                for [x, y] in [a, b, c] {
+                    bounds = [
+                        bounds[0].min(x),
+                        bounds[1].min(y),
+                        bounds[2].max(x),
+                        bounds[3].max(y),
+                    ];
+                }
+            });
+        }
+    }
+    let mut edges = Edges::new(dst, bounds);
+    edges.line(ap, bp);
+    edges.line(bn, an);
+    for (p0, p1, p2) in caps {
+        conic_quads(p0, p1, p2, w, &mut |a, b, c| edges.quad(a, b, c));
     }
     fill_edges_aa(
         dst,
-        &mut edges[..n],
+        &mut edges.data[..edges.len],
         (a[0].min(b[0]) - r).floor() as i32 - 1,
         (a[0].max(b[0]) + r).ceil() as i32 + 1,
         (a[1].min(b[1]) - r).floor() as i32 - 1,
@@ -4093,22 +4128,21 @@ pub(crate) fn fill_circle_aa(dst: &mut Pixmap, cx: f32, cy: f32, r: f32, color: 
     let (mx, my) = (l * 0.5 + ri * 0.5, t * 0.5 + b * 0.5);
     let oval = [[mx, b], [l, my], [mx, t], [ri, my]];
     let rect = [[ri, b], [l, b], [l, t], [ri, t]];
-    let (mut edges, mut n, mut prev) = ([StackEdge::default(); 64], 0, oval[3]);
+    let mut edges = Edges::new(dst, [l, t, ri, b]);
+    let mut prev = oval[3];
     for (&rp, &op) in rect.iter().zip(oval.iter()) {
-        push_conic_quads(
+        conic_quads(
             prev,
             rp,
             op,
             std::f32::consts::FRAC_1_SQRT_2,
-            2,
-            &mut edges,
-            &mut n,
+            &mut |a, b, c| edges.quad(a, b, c),
         );
         prev = op;
     }
     fill_edges_aa(
         dst,
-        &mut edges[..n],
+        &mut edges.data[..edges.len],
         l.floor() as i32,
         ri.ceil() as i32,
         t.floor() as i32,
@@ -4120,6 +4154,9 @@ pub(crate) fn fill_circle_aa(dst: &mut Pixmap, cx: f32, cy: f32, r: f32, color: 
 #[cfg(test)]
 #[path = "panel_layout_tests.rs"]
 mod layout_tests;
+
+#[cfg(test)]
+mod raster_tests;
 
 #[cfg(test)]
 mod tests {
@@ -4285,6 +4322,77 @@ mod tests {
             }
         }
         assert!(before != partial, "the fixture produced no visible change");
+    }
+
+    #[test]
+    fn scope_tracks_fine_automation_and_the_current_drag_layer() {
+        let params = Ms20Params::default();
+        let fx = DrawerFixture::new(&params);
+        let mut p = PanelRenderer::new();
+        p.active_drawer = ActiveDrawer::Output;
+        let inner = |i: usize| 0.5 - 0.5 * (std::f32::consts::TAU * (i as f32 / 120. * 0.21)).cos();
+        for theme in ["default", "if20-brass-orrery"] {
+            p.set_theme(theme);
+            p.motion.interval = Some(0.);
+            let rect = p.stereo_scope_rect();
+            let snapshot = |p: &mut PanelRenderer, value: f32| {
+                p.render_dirty(
+                    |id| {
+                        if id == "inner" {
+                            value
+                        } else {
+                            params.normalized_by_id(id)
+                        }
+                    },
+                    false,
+                    LedLevels::default(),
+                    &fx.input(),
+                );
+                region(p, rect)
+            };
+            for i in [281, 292, 294] {
+                let (a, b) = (inner(i - 1), inner(i));
+                assert_ne!(a, b);
+                assert_eq!((a * 1000.).round(), (b * 1000.).round());
+                let before = snapshot(&mut p, a);
+                let incremental = snapshot(&mut p, b);
+                // Force an unrelated ghost layout between renders so even an
+                // incorrectly retained background cannot act as its own oracle.
+                snapshot(&mut p, 0.);
+                p.invalidate_all();
+                let fresh = snapshot(&mut p, b);
+                assert!(before != fresh, "{theme} frame {i} must move a ghost");
+                assert!(
+                    incremental == fresh,
+                    "{theme} frame {i} reused stale ghost pixels"
+                );
+            }
+            let original = snapshot(&mut p, 0.6);
+            let from = p
+                .manifest
+                .jacks
+                .iter()
+                .position(|j| j.id == "eg1_out")
+                .unwrap();
+            let [x0, y0, x1, y1] = p.output.manifest.stereo_scope;
+            let mut last = original.clone();
+            for t in [0.25, 0.75] {
+                p.pending_jack = Some((from, [x0 + (x1 - x0) * t, (y0 + y1) * 0.5 + 6.]));
+                let drag = snapshot(&mut p, 0.6);
+                assert!(
+                    drag != original && drag != last,
+                    "{theme} missing live cord"
+                );
+                p.invalidate_all();
+                assert!(drag == snapshot(&mut p, 0.6), "{theme} stale drag");
+                last = drag;
+            }
+            p.pending_jack = None;
+            assert!(
+                original == snapshot(&mut p, 0.6),
+                "{theme} cord left a trail"
+            );
+        }
     }
 
     #[test]

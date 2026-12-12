@@ -894,6 +894,7 @@ dependencies = [
  "serde_json",
  "softbuffer",
  "tiny-skia",
+ "tiny-skia-path",
  "toml",
 ]
 

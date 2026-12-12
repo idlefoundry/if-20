@@ -124,7 +124,10 @@ fn lanes(p: &[u8]) -> u64 {
 }
 #[inline(always)]
 fn mix(l: u64, r: u64, w: u64) -> u64 {
-    ((l * (256 - w) + r * w + ROUND) >> 8) & LANES
+    // l*256 + (r-l)*w, modulo 2^64. The final weighted sum plus
+    // rounding fits in each 16-bit lane, even when the difference borrows.
+    let delta = r.wrapping_sub(l).wrapping_mul(w);
+    (((l << 8).wrapping_add(delta) + ROUND) >> 8) & LANES
 }
 #[inline(always)]
 fn div_65025(n: u32) -> u8 {
@@ -139,20 +142,22 @@ fn chord(cx: f32, x0: u32, x1: u32, r2: f32, dy: f32, pad: f32) -> Option<(u32, 
 }
 
 struct Cell {
-    pixels: Box<[[u32; 160]; 160]>,
+    // Expand once at decode. Stamp samples four neighbours per output
+    // pixel and can interpolate these lanes without unpacking them again.
+    pixels: Box<[[u64; 160]; 160]>,
     radius: f32,
 }
 impl Cell {
     fn from_image(image: Pixmap) -> Self {
         let mut r2 = 0f32;
-        let mut px = vec![[0u32; 160]; 160].into_boxed_slice();
+        let mut px = vec![[0u64; 160]; 160].into_boxed_slice();
         for (y, row) in image.data().chunks_exact(160 * 4).enumerate() {
             for (x, p) in row.chunks_exact(4).enumerate() {
                 if p[3] != 0 {
                     let (dx, dy) = (x as f32 - 79.5, y as f32 - 79.5);
                     r2 = r2.max(dx * dx + dy * dy);
                 }
-                px[y][x] = u32::from_le_bytes([p[0], p[1], p[2], p[3]]);
+                px[y][x] = lanes(p);
             }
         }
         Self {
@@ -271,11 +276,8 @@ impl PanelRenderer {
         self.frame = Pixmap::new(m.face.w, m.face.h).expect("panel frame");
         self.manifest = m;
         self.knob_cache.fill(None);
-        (
-            self.pending_jack,
-            self.cached_midi_drawer,
-            self.scope_bg_cache,
-        ) = (None, None, None);
+        self.pending_jack = None;
+        self.cached_midi_drawer = None;
         self.cords.clear();
         self.bends.clear();
         (self.wave, self.motion) = (pack, Motion::default());
@@ -519,13 +521,10 @@ fn light(p: &mut Pixmap, [cx, cy]: [f32; 2], r: f32, lv: f32, tint: [u8; 3]) {
         for (i, px) in row.chunks_exact_mut(4).enumerate() {
             let dx = (rx0 + i as u32) as f32 + 0.5 - cx;
             let k = 1. - (dx * dx + dy * dy) * inv;
-            let v = if k > 0. {
-                (lv * k * k * 255.).min(255.) as u32
-            } else {
-                0
-            };
-            if v != 0 {
-                (0..3).for_each(|c| px[c] += div_65025((255 - u32::from(px[c])) * (v * t[c])));
+            let k = k.max(0.);
+            let v = (lv * k * k * 255.).min(255.) as u32;
+            for c in 0..3 {
+                px[c] += div_65025((255 - u32::from(px[c])) * v * t[c]);
             }
         }
     }
@@ -558,14 +557,11 @@ fn clip_axis(v0: i32, dv: i32, lo: &mut i32, hi: &mut i32) {
     }
 }
 #[inline(always)]
-fn stamp_px(px: &mut [u8; 4], w00: u32, w10: u32, w01: u32, w11: u32, fx: u64, fy: u64) {
+fn stamp_px(px: &mut [u8; 4], w00: u64, w10: u64, w01: u64, w11: u64, fx: u64, fy: u64) {
     if (w00 | w10 | w01 | w11) == 0 {
         return;
     }
-    let ifx = 256 - fx;
-    let t0 = ((lanes_u32(w00) * ifx + lanes_u32(w10) * fx + ROUND) >> 8) & LANES;
-    let t1 = ((lanes_u32(w01) * ifx + lanes_u32(w11) * fx + ROUND) >> 8) & LANES;
-    let fg = ((t0 * (256 - fy) + t1 * fy + ROUND) >> 8) & LANES;
+    let fg = mix(mix(w00, w10, fx), mix(w01, w11, fx), fy);
     let al = fg >> 48;
     if al == 0 {
         return;
@@ -754,7 +750,8 @@ impl Pack {
             {
                 let dx = ((rx0 as usize + col) as f32 + 0.5 - cx) * sc;
                 if dx * dx + dy * dy <= 35. * 35. {
-                    let lit = row[(80. + dx) as usize].to_le_bytes();
+                    let source = row[(80. + dx) as usize];
+                    let lit = ((source | (source >> 24)) as u32).to_le_bytes();
                     for ch in 0..3 {
                         let (a, bv) = (u32::from(px[ch]), u32::from(lit[ch]));
                         px[ch] = (((a * a * keep + bv * bv * wt) as f32).sqrt() * 0.0625) as u8;
@@ -1462,7 +1459,7 @@ mod tests {
                 for j in 0..160 {
                     assert!([(0, j), (159, j), (j, 0), (j, 159)]
                         .into_iter()
-                        .all(|(x, y)| cell.pixels[y][x] >> 24 == 0));
+                        .all(|(x, y)| cell.pixels[y][x] >> 48 == 0));
                 }
             }
             assert_eq!(p.cables, cords);
