@@ -22,7 +22,7 @@ use ms20_circuit::{
     part::{Kind, POT_MIN, Section},
 };
 use plugin_kit_circuit::dev::{BjtP, MosP};
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Arc};
 
 const ROOT_CAP: usize = 100;
 const NEWTON_CAP: usize = 40;
@@ -678,8 +678,9 @@ impl TimeMap {
     }
 }
 
-/// Prepared circuit data (built off the audio thread).
-#[derive(Debug, Clone)]
+/// Prepared off the audio thread. Voices share these immutable tables. All live
+/// capacitor, latch and contour state belongs to each envelope.
+#[derive(Debug)]
 struct Data {
     p: Parts,
     /// Q22 switches when the trigger crosses this voltage (collector at IC23.a's midpoint).
@@ -1834,14 +1835,14 @@ pub enum SwapRefused {
 /// Off-audio-thread prepared HOLD tables for [`Envelope::swap_hold`].
 #[derive(Debug, Clone)]
 pub struct PreparedHold {
-    data: Box<Data>,
+    data: Arc<Data>,
     hold: f64,
 }
 
 /// The complete EG2 at HI: the accepted contour and the events.
 #[derive(Debug, Clone)]
 pub struct Envelope {
-    d: Data,
+    d: Arc<Data>,
     contour: RateTiming,
     gates: Gates,
     gates_dirty: bool,
@@ -1911,7 +1912,7 @@ impl Envelope {
             ag_rate: 0.0,
         };
         let mut m = Self {
-            d,
+            d: Arc::new(d),
             contour,
             gates,
             gates_dirty: true,
@@ -1982,7 +1983,7 @@ impl Envelope {
         }
         let data = Data::new(Parts::new(panel, trims, build)?, Detail::default())?;
         Ok(PreparedHold {
-            data: Box::new(data),
+            data: Arc::new(data),
             hold: panel.eg2.hold,
         })
     }
@@ -2023,7 +2024,10 @@ impl Envelope {
             let h = self.hold_at(self.time)?;
             self.hold = h;
             self.hold_t = self.time;
-            self.d = Data::new(Parts::new(panel, &self.trims, self.build)?, self.d.detail)?;
+            self.d = Arc::new(Data::new(
+                Parts::new(panel, &self.trims, self.build)?,
+                self.d.detail,
+            )?);
             self.last_hold = panel.eg2.hold;
             self.plan_latch()?;
         }

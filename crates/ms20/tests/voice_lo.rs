@@ -569,6 +569,35 @@ fn lo_audio_thread_calls_allocate_nothing() {
 }
 
 #[test]
+fn cloned_envelopes_swap_hold_independently_without_allocating() {
+    use ms20::hi::eg2_events::Envelope;
+
+    let mut p = Panel::default();
+    p.eg2.hold = 0.0;
+    let mut original = Envelope::new(&p, &CAL.trims, CAL.build, RATE).expect("envelope");
+    p.eg2.hold = 0.75;
+    let prepared = Envelope::prepare_hold(&p, &CAL.trims, CAL.build).expect("long hold");
+    let before = audit::count();
+    let mut other = original.clone();
+    let old = other.swap_hold(prepared.clone()).expect("replace hold");
+    assert_eq!(audit::count(), before);
+
+    let dt = 1.0 / RATE;
+    for envelope in [&mut original, &mut other] {
+        envelope.advance(5.0, 0.0, dt).expect("key down");
+        for _ in 0..480 {
+            envelope.advance(0.0, 0.0, dt).expect("sustain");
+        }
+    }
+    let voltage = original.memory_now().expect("original C42").0;
+    assert!((voltage - other.memory_now().expect("other C42").0).abs() > 0.01);
+    let before = audit::count();
+    let returned = other.swap_hold(old).expect("restore hold");
+    assert_eq!(audit::count(), before);
+    drop(returned);
+}
+
+#[test]
 fn cached_construction_is_identical_fast_and_unaliased() {
     // A panel no other test builds, so the first build here is fresh.
     let mut p = saw_panel(0.613, 0.271);

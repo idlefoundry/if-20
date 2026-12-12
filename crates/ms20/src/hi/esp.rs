@@ -13,10 +13,9 @@
 //! - **Band pass** (VR6 LOW CUT, VR5 HIGH CUT): R55/R56 into IC6.a's unity Sallen-Key high-pass
 //!   (C12, C10, R52 and R45 with two VR6 gangs), then IC6.b's and IC5.a's unity Sallen-Key
 //!   low-passes (C8/C9 and C5/C7, R44/R42 and R43/R41 with four VR5 gangs); J17 is R39/R40.
-//!   Each section is its exact two-state circuit in its capacitors' voltages (the divider's
-//!   source resistance included), discretised by the trapezoidal rule in topology-preserving
-//!   form, prewarped between the section's natural and -3 dB frequencies; the integrator
-//!   states carry through knob sweeps. The followers clamp at the rails.
+//!   At 32 kHz and above, match the sampled poles of the three sections with the
+//!   followers' finite gain and bandwidth to first order. At lower rates prewarp
+//!   each ideal section. States carry through sweeps and the outputs clamp at the rails.
 //! - **Envelope, trigger and indicators**: D4 and R48 charging C1 against R3 (a half-wave
 //!   positive peak follower, as drawn), the diode's Shockley law with its series resistance
 //!   solved in closed form (Wright omega) each sample; IC1.a's gain of 2 into R11/R35 (J29); TR5
@@ -711,12 +710,61 @@ impl Preamp {
     }
 }
 
-/// One buffered two-capacitor section, x' = A x + B u, y = C x + D u in its capacitors'
-/// voltages, by the trapezoidal rule in topology-preserving form. It is prewarped at the
-/// geometric mean of its natural frequency (sqrt det A) and its own -3 dB frequency: at 48 kHz
-/// the best compromise between the passband's magnitude and the corners' frequency (prewarping
-/// at the natural frequency alone leaves a low-Q pair's composite corner 3 % high); the two
-/// converge as the rate rises.
+/// A denominator 1 + d1 s + d2 s², mapped to two trapezoidal integrators. Match both
+/// sampled poles, including a repeated real pole, without subtracting nearly equal roots.
+struct PolePair {
+    g: f64,
+    k: f64,
+    linear: f64,
+    quadratic: f64,
+}
+
+impl PolePair {
+    fn new(d1: f64, d2: f64, dt: f64) -> Self {
+        // Continuous poles in samples are p = -a +/- sqrt(a² - b). Equating the
+        // denominator to (1 - exp(p1) z^-1)(1 - exp(p2) z^-1) fixes g² and g k.
+        let a = 0.5 * d1 * dt / d2;
+        let b = dt * dt / d2;
+        let delta = a * a - b;
+        let u = a.cosh();
+        let v = if delta >= 0.0 {
+            delta.sqrt().cosh()
+        } else {
+            (-delta).sqrt().cos()
+        };
+        let g = ((u - v) / (u + v)).sqrt();
+        let k = 2.0 * a.sinh() / ((u + v) * g);
+
+        // First two coefficients of log(sinhc((x-p)/2)) summed over the pair,
+        // x = s dt. Use the power sums of p so no complex arithmetic is needed.
+        let s1 = -2.0 * a;
+        let s2 = s1 * s1 - 2.0 * b;
+        let s3 = s1 * s2 - b * s1;
+        let s4 = s1 * s3 - b * s2;
+        let s5 = s1 * s4 - b * s3;
+        Self {
+            g,
+            k,
+            linear: -s1 / 12.0 + s3 / 720.0 - s5 / 30240.0,
+            quadratic: -s2 / 480.0 + s4 / 12096.0,
+        }
+    }
+
+    /// The two integrators hold band-pass and low-pass state. Read a weighted sum
+    /// of low, band and high, with high = input - k band - low.
+    fn install(&self, section: &mut Section, omega: f64, low: f64, band: f64, high: f64) {
+        let (g, k) = (self.g, self.k);
+        let m = 1.0 / (1.0 + g * (k + g));
+        section.m = [[m, -g * m], [g * m, 1.0 - g * g * m]];
+        section.bk = [g, 0.0];
+        section.c = [band - k * high, low - high];
+        section.d = high;
+        section.omega = omega;
+    }
+}
+
+/// A two-integrator section with fixed-size state. The CV smoother and low sample
+/// rates use the capacitor voltages with a single prewarp per section.
 #[derive(Debug, Clone, Copy, Default)]
 struct Section {
     /// (I - A / K)^-1.
@@ -781,6 +829,15 @@ impl Section {
         ];
         self.design(a, [1.0 / (r1 * cf), 0.0], ([0.0, 1.0], 0.0), false, dt)
     }
+    /// A silent audio tail must come to rest before it enters the subnormal range.
+    fn audio(&mut self, input: f64, lo: f64, hi: f64) -> f64 {
+        let y = self.step(if input.abs() < 1e-100 { 0.0 } else { input });
+        if self.s[0].abs() < 1e-100 && self.s[1].abs() < 1e-100 {
+            self.s = [0.0; 2];
+        }
+        clamp_soft(y, lo, hi)
+    }
+
     fn step(&mut self, u: f64) -> f64 {
         let r0 = self.s[0] + self.bk[0] * u;
         let r1 = self.s[1] + self.bk[1] * u;
@@ -1277,11 +1334,69 @@ impl Esp {
     }
 
     /// Move the processor's five controls to `panel`'s electrical fractions (other fields are
-    /// ignored). Only the blocks whose controls changed are redesigned; every capacitor's state
-    /// carries over. Allocates nothing unless it returns an error.
+    /// ignored). Only the blocks whose controls changed are redesigned; the integrator states
+    /// carry over. Allocates nothing unless it returns an error.
     pub fn set_panel(&mut self, panel: &Panel) -> Result<(), String> {
         let k = knobs(panel)?;
         self.apply(k, false)
+    }
+
+    /// The three followers share a numerator correction, so a turn of either cut
+    /// updates the cascade as a unit. No state is reset on a knob change.
+    fn design_band_pass(&mut self, low: f64, high: f64) {
+        let v = &self.v;
+        let dt = self.dt;
+        let eps = 1.0 / v.oa.a0;
+        let tau = 1.0 / (std::f64::consts::TAU * v.oa.gbw);
+        let gain = 1.0 - eps;
+
+        // IC6.a. The divider has a finite source resistance. With follower
+        // F(s) ≈ 1 - eps - tau s, the denominator gains
+        // (1-F) s Rg C10 (1 + s Rth C12). Factor the fast pole out to first order.
+        let rf = v.r52 + rheo(v.vr6_hp_feedback, low);
+        let rg = v.r45 + rheo(v.vr6_hp_ground, low);
+        let divider = v.r56 / (v.r55 + v.r56);
+        let rth = v.r55 * divider;
+        let rc = rg * v.c10;
+        let source = rth * v.c12;
+        let d1 = rf * (v.c10 + v.c12) + source;
+        let d2 = rf * (rg + rth) * v.c10 * v.c12;
+        let fast = tau * rc * source / d2;
+        let hp = PolePair::new(
+            d1 + eps * rc - fast,
+            d2 + rc * (tau + eps * source) - fast * d1,
+            dt,
+        );
+        // Match the leading s² coefficient, preserving both DC zeros.
+        let scale = gain * divider * rf * v.c12 * rc * (2.0 * hp.g / dt).powi(2);
+        hp.install(&mut self.hp, 1.0 / d2.sqrt(), 0.0, 0.0, scale);
+
+        // IC6.b and IC5.a. Each low-pass gains (1-F) s R1 Cf.
+        let lp = |i: usize, r1: f64, r2: f64, cf: f64, cg: f64| {
+            let r1 = r1 + rheo(v.vr5[i], high);
+            let r2 = r2 + rheo(v.vr5[i + 1], high);
+            let d2 = r1 * r2 * cf * cg;
+            let pair = PolePair::new((r1 + r2) * cg + eps * r1 * cf, d2 + tau * r1 * cf, dt);
+            (pair, 1.0 / d2.sqrt())
+        };
+        let (one, w1) = lp(0, v.r44, v.r42, v.c8, v.c9);
+        let (two, w2) = lp(2, v.r43, v.r41, v.c5, v.c7);
+
+        // After matching the poles the remaining numerator, centred on a two-sample
+        // delay, is 1 + a x + b x² near DC. The two DC zeros remove two of the six
+        // x²/24 terms. For q = z^-1, low - g² high gives the numerator 4 g² q.
+        // On the final stage multiply this by 1 + a (q^-1 - q)/2 + b (q^-1 - 2 + q),
+        // using the same two states. The resulting filter is causal.
+        let a = hp.linear + one.linear + two.linear - (3.0 * tau + fast) / dt;
+        let b = 1.0 / 6.0 + hp.quadratic + one.quadratic + two.quadratic + 0.5 * a * a;
+        one.install(&mut self.lp_one, w1, gain, 0.0, -gain * one.g * one.g);
+        two.install(
+            &mut self.lp_two,
+            w2,
+            gain,
+            2.0 * gain * a * two.g,
+            gain * (4.0 * b - 1.0) * two.g * two.g,
+        );
     }
 
     fn apply(&mut self, k: [f64; 5], force: bool) -> Result<(), String> {
@@ -1294,22 +1409,6 @@ impl Esp {
         }
         if changed(1) {
             let x = 1.0 - k[1];
-            // Low cut: R55/R56's Thevenin source into C12; R52 + VR6 from the middle to the
-            // follower's output, R45 + VR6 from its plus input to ground. States: C12's voltage
-            // (feed minus middle) and C10's (middle minus output).
-            let rf = v.r52 + rheo(v.vr6_hp_feedback, x);
-            let rg = v.r45 + rheo(v.vr6_hp_ground, x);
-            let g = v.r56 / (v.r55 + v.r56);
-            let rth = v.r55 * v.r56 / (v.r55 + v.r56);
-            let d = rg + rth;
-            let kf = 1.0 + rth / rf;
-            let a = [
-                [-1.0 / (d * v.c12), (1.0 / rf - kf / d) / v.c12],
-                [-1.0 / (d * v.c10), -kf / (d * v.c10)],
-            ];
-            let b = [g / (d * v.c12), g / (d * v.c10)];
-            let out = ([-rg / d, -rg * kf / d], rg * g / d);
-            self.hp.design(a, b, out, true, dt)?;
             self.smoother.low_pass(
                 v.r37 + rheo(v.vr6_cv[0], x),
                 rheo(v.vr6_cv[1], x) + v.r54,
@@ -1318,22 +1417,49 @@ impl Esp {
                 dt,
             )?;
         }
-        if changed(2) {
-            let x = 1.0 - k[2];
-            self.lp_one.low_pass(
-                v.r44 + rheo(v.vr5[0], x),
-                rheo(v.vr5[1], x) + v.r42,
-                v.c8,
-                v.c9,
-                dt,
-            )?;
-            self.lp_two.low_pass(
-                v.r43 + rheo(v.vr5[2], x),
-                rheo(v.vr5[3], x) + v.r41,
-                v.c5,
-                v.c7,
-                dt,
-            )?;
+        // The small-argument expansion assumes poles within about one radian
+        // per sample. Keep the original prewarp below the audio rates.
+        if self.rate >= 32_000.0 {
+            if changed(1) || changed(2) {
+                self.design_band_pass(1.0 - k[1], 1.0 - k[2]);
+            }
+        } else {
+            if changed(1) {
+                let x = 1.0 - k[1];
+                // Low cut: R55/R56's Thevenin source into C12; R52 + VR6 from the middle to the
+                // follower's output, R45 + VR6 from its plus input to ground. States: C12's voltage
+                // (feed minus middle) and C10's (middle minus output).
+                let rf = v.r52 + rheo(v.vr6_hp_feedback, x);
+                let rg = v.r45 + rheo(v.vr6_hp_ground, x);
+                let g = v.r56 / (v.r55 + v.r56);
+                let rth = v.r55 * v.r56 / (v.r55 + v.r56);
+                let d = rg + rth;
+                let kf = 1.0 + rth / rf;
+                let a = [
+                    [-1.0 / (d * v.c12), (1.0 / rf - kf / d) / v.c12],
+                    [-1.0 / (d * v.c10), -kf / (d * v.c10)],
+                ];
+                let b = [g / (d * v.c12), g / (d * v.c10)];
+                let out = ([-rg / d, -rg * kf / d], rg * g / d);
+                self.hp.design(a, b, out, true, dt)?;
+            }
+            if changed(2) {
+                let x = 1.0 - k[2];
+                self.lp_one.low_pass(
+                    v.r44 + rheo(v.vr5[0], x),
+                    rheo(v.vr5[1], x) + v.r42,
+                    v.c8,
+                    v.c9,
+                    dt,
+                )?;
+                self.lp_two.low_pass(
+                    v.r43 + rheo(v.vr5[2], x),
+                    rheo(v.vr5[3], x) + v.r41,
+                    v.c5,
+                    v.c7,
+                    dt,
+                )?;
+            }
         }
         if changed(3) {
             // VR4: R36 to terminal 3, R38 from terminal 1; CV OUT on the wiper, unloaded.
@@ -1383,9 +1509,9 @@ impl Esp {
             None => amplifier,
         };
         let (lo, hi) = (self.pre.lo, self.pre.hi);
-        let hp = clamp_soft(self.hp.step(feed), lo, hi);
-        let lp_one = clamp_soft(self.lp_one.step(hp), lo, hi);
-        let lp_two = clamp_soft(self.lp_two.step(lp_one), lo, hi);
+        let hp = self.hp.audio(feed, lo, hi);
+        let lp_one = self.lp_one.audio(hp, lo, hi);
+        let lp_two = self.lp_two.audio(lp_one, lo, hi);
         self.env.step(amplifier);
         let logic = self.fv.step(lp_two);
         let cv_drive = clamp_soft(self.smoother.step(logic), self.cv_lo, self.cv_hi);
