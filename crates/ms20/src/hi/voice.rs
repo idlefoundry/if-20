@@ -1581,9 +1581,7 @@ impl Voice {
         // 7-8. VCOs, mixer + `EXT SIGNAL IN` (including feedback-safe `sig_out -> ext_in`),
         // DRIVE, the independent HPF / LPF EG CV break jacks (`hp_cv`, `lp_cv`) and `INITIAL
         // GAIN`'s OR-diode, into the filters + VCA.
-        let ext = self
-            .read_in(InJack::ExtIn)
-            .map(|ext_v| (ext_v * 0.35).clamp(-5.0, 5.0));
+        let ext = self.read_in(InJack::ExtIn);
         self.advance_drive();
         let default_eg2_vcf = -eg2_out.reverse;
         let hp_eg = self.read_in_or(InJack::HpCv, default_eg2_vcf);
@@ -1610,6 +1608,7 @@ impl Voice {
         ctl: [f64; 3],
         split: bool,
     ) -> Result<f64, String> {
+        let ext = self.mixer.external_signal(ext);
         match render {
             Render::Hi => self.render_hi(noise1, ext, ctl, split),
             Render::Lo => Ok(self.render_lo(noise1, ext, ctl)),
