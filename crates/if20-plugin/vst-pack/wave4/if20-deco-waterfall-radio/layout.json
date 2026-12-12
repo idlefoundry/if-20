@@ -1066,7 +1066,14 @@
         134
       ],
       "radius": 67,
-      "sprite": "amber-three"
+      "sprite": "amber-three",
+      "stop": {
+        "center": [
+          360,
+          2980
+        ],
+        "index": 0
+      }
     },
     "mode_poly": {
       "pos": [
@@ -1078,7 +1085,14 @@
         134
       ],
       "radius": 67,
-      "sprite": "amber-three"
+      "sprite": "amber-three",
+      "stop": {
+        "center": [
+          360,
+          2980
+        ],
+        "index": 1
+      }
     },
     "mode_unison": {
       "pos": [
@@ -1090,7 +1104,14 @@
         134
       ],
       "radius": 67,
-      "sprite": "amber-three"
+      "sprite": "amber-three",
+      "stop": {
+        "center": [
+          360,
+          2980
+        ],
+        "index": 2
+      }
     },
     "prio_low": {
       "pos": [
@@ -1102,7 +1123,14 @@
         134
       ],
       "radius": 67,
-      "sprite": "amber-three"
+      "sprite": "amber-three",
+      "stop": {
+        "center": [
+          597,
+          2980
+        ],
+        "index": 0
+      }
     },
     "prio_last": {
       "pos": [
@@ -1114,7 +1142,14 @@
         134
       ],
       "radius": 67,
-      "sprite": "amber-three"
+      "sprite": "amber-three",
+      "stop": {
+        "center": [
+          597,
+          2980
+        ],
+        "index": 1
+      }
     },
     "prio_high": {
       "pos": [
@@ -1126,7 +1161,14 @@
         134
       ],
       "radius": 67,
-      "sprite": "amber-three"
+      "sprite": "amber-three",
+      "stop": {
+        "center": [
+          597,
+          2980
+        ],
+        "index": 2
+      }
     },
     "retrigger": {
       "pos": [
@@ -1198,7 +1240,14 @@
         134
       ],
       "radius": 67,
-      "sprite": "amber-two"
+      "sprite": "amber-two",
+      "stop": {
+        "center": [
+          1418,
+          2983
+        ],
+        "index": 0
+      }
     },
     "st_double": {
       "pos": [
@@ -1210,7 +1259,14 @@
         134
       ],
       "radius": 67,
-      "sprite": "amber-two"
+      "sprite": "amber-two",
+      "stop": {
+        "center": [
+          1418,
+          2983
+        ],
+        "index": 1
+      }
     },
     "pl_even": {
       "pos": [
@@ -1222,7 +1278,14 @@
         134
       ],
       "radius": 67,
-      "sprite": "amber-two"
+      "sprite": "amber-two",
+      "stop": {
+        "center": [
+          2206,
+          2983
+        ],
+        "index": 0
+      }
     },
     "pl_center": {
       "pos": [
@@ -1234,7 +1297,14 @@
         134
       ],
       "radius": 67,
-      "sprite": "amber-two"
+      "sprite": "amber-two",
+      "stop": {
+        "center": [
+          2206,
+          2983
+        ],
+        "index": 1
+      }
     },
     "spread": {
       "pos": [

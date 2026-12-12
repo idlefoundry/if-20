@@ -1319,7 +1319,14 @@
         158.0
       ],
       "radius": 79.0,
-      "sprite": "paddle-three"
+      "sprite": "paddle-three",
+      "stop": {
+        "center": [
+          813,
+          2155
+        ],
+        "index": 0
+      }
     },
     "prio_last": {
       "pos": [
@@ -1331,7 +1338,14 @@
         158.0
       ],
       "radius": 79.0,
-      "sprite": "paddle-three"
+      "sprite": "paddle-three",
+      "stop": {
+        "center": [
+          813,
+          2155
+        ],
+        "index": 1
+      }
     },
     "prio_high": {
       "pos": [
@@ -1343,7 +1357,14 @@
         158.0
       ],
       "radius": 79.0,
-      "sprite": "paddle-three"
+      "sprite": "paddle-three",
+      "stop": {
+        "center": [
+          813,
+          2155
+        ],
+        "index": 2
+      }
     },
     "mode_mono": {
       "pos": [
@@ -1355,7 +1376,14 @@
         158.0
       ],
       "radius": 79.0,
-      "sprite": "paddle-three"
+      "sprite": "paddle-three",
+      "stop": {
+        "center": [
+          1090,
+          2155
+        ],
+        "index": 0
+      }
     },
     "mode_poly": {
       "pos": [
@@ -1367,7 +1395,14 @@
         158.0
       ],
       "radius": 79.0,
-      "sprite": "paddle-three"
+      "sprite": "paddle-three",
+      "stop": {
+        "center": [
+          1090,
+          2155
+        ],
+        "index": 1
+      }
     },
     "mode_unison": {
       "pos": [
@@ -1379,7 +1414,14 @@
         158.0
       ],
       "radius": 79.0,
-      "sprite": "paddle-three"
+      "sprite": "paddle-three",
+      "stop": {
+        "center": [
+          1090,
+          2155
+        ],
+        "index": 2
+      }
     },
     "st_scatter": {
       "pos": [
@@ -1391,7 +1433,14 @@
         158.0
       ],
       "radius": 79.0,
-      "sprite": "paddle-two"
+      "sprite": "paddle-two",
+      "stop": {
+        "center": [
+          2020,
+          2155
+        ],
+        "index": 0
+      }
     },
     "st_double": {
       "pos": [
@@ -1403,7 +1452,14 @@
         158.0
       ],
       "radius": 79.0,
-      "sprite": "paddle-two"
+      "sprite": "paddle-two",
+      "stop": {
+        "center": [
+          2020,
+          2155
+        ],
+        "index": 1
+      }
     },
     "pl_even": {
       "pos": [
@@ -1415,7 +1471,14 @@
         158.0
       ],
       "radius": 79.0,
-      "sprite": "paddle-two"
+      "sprite": "paddle-two",
+      "stop": {
+        "center": [
+          2282,
+          2155
+        ],
+        "index": 0
+      }
     },
     "pl_center": {
       "pos": [
@@ -1427,7 +1490,14 @@
         158.0
       ],
       "radius": 79.0,
-      "sprite": "paddle-two"
+      "sprite": "paddle-two",
+      "stop": {
+        "center": [
+          2282,
+          2155
+        ],
+        "index": 1
+      }
     },
     "voices": {
       "pos": [

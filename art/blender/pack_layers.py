@@ -51,6 +51,7 @@ def layout(theme, sprites):
                 w = r * 2 / len(targets)
                 for i, key in enumerate(targets):
                     add(key, [x - r + (i + 0.5) * w, y], [w, 2*r], r, sprite)
+                    controls[key]["stop"] = dict(center=pos, index=i)
             else:
                 add(name, pos, [2*r, 2*r], r, sprite)
         elif kind in ("pilot", "lamp", "jack"):
