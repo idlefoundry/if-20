@@ -271,7 +271,7 @@ pub type FaceRect = [u32; 4];
 pub struct PanelRenderer {
     pub manifest: Manifest,
     face: Pixmap,
-    wave: Option<&'static wave4::Pack>,
+    wave: Option<std::sync::Arc<wave4::Pack>>,
     pub motion: wave4::Motion,
     knob_large: Vec<Pixmap>,
     knob_detent: Vec<Pixmap>,
@@ -1628,7 +1628,7 @@ impl PanelRenderer {
         let k = &self.manifest.knobs[idx];
         let fw = self.manifest.face.w;
         let fh = self.manifest.face.h;
-        if let Some(p) = self.wave {
+        if let Some(p) = &self.wave {
             return p.knob_bounds(k);
         }
         let meta = &self.manifest.sprites[&k.sprite];
@@ -2047,7 +2047,7 @@ impl PanelRenderer {
             }
         }
 
-        if let Some(p) = self.wave {
+        if let Some(p) = &self.wave {
             self.motion.advance(&get_norm, cur_leds);
             if !self.full_dirty {
                 p.damage(&mut dirty, &self.manifest);
@@ -2159,7 +2159,7 @@ impl PanelRenderer {
         let is_full = dirty.len() == 1 && dirty[0] == [0, 0, fw, fh];
 
         // 1. Restore static base plate ONLY inside dirty rects!
-        let plate = self.wave.map_or(&self.face, |p| &p.plate);
+        let plate = self.wave.as_deref().map_or(&self.face, |p| &p.plate);
         if is_full {
             let bytes = (fw as usize) * (fh as usize) * 4;
             self.frame.data_mut()[..bytes].copy_from_slice(&plate.data()[..bytes]);
@@ -2187,7 +2187,7 @@ impl PanelRenderer {
             quality: FilterQuality::Nearest,
         };
 
-        if let Some(p) = self.wave {
+        if let Some(p) = &self.wave {
             p.animate(
                 &mut self.frame,
                 &self.motion,
@@ -2206,7 +2206,7 @@ impl PanelRenderer {
             if !touches_dirty(self.switch_rect(i)) {
                 continue;
             }
-            if let Some(p) = self.wave {
+            if let Some(p) = &self.wave {
                 p.switch(&mut self.frame, sw, cur_switches[i]);
                 continue;
             }
@@ -2223,7 +2223,7 @@ impl PanelRenderer {
 
         // 3. TRIG SW button
         if touches_dirty(self.trig_rect()) {
-            if let Some(p) = self.wave {
+            if let Some(p) = &self.wave {
                 p.trigger(&mut self.frame, self.manifest.trig_sw.pos, trig_down);
             } else {
                 let tr_anc = self.manifest.sprites["trig_button"].anchor;
@@ -2256,7 +2256,7 @@ impl PanelRenderer {
                 continue;
             }
             let v = cur_knobs[ki];
-            if let Some(p) = self.wave {
+            if let Some(p) = &self.wave {
                 p.knob(&mut self.frame, k, v);
                 continue;
             }

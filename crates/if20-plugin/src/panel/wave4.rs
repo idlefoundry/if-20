@@ -1,8 +1,12 @@
 //! Immutable artwork shared by every editor. Positions are in 3840-wide face pixels.
 //! Parameter and patch IDs always come from the original host manifests.
+//!
+//! Decoded artwork is cached per theme behind a `Weak`: editors that render a
+//! theme hold its `Arc`, so they share one copy, nothing is decoded for a theme
+//! no editor shows, and closing the last editor on a theme frees its pixels.
 use super::*;
 use crate::output_panel::OutputManifest;
-use std::sync::OnceLock;
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 pub struct Theme {
     pub id: &'static str,
@@ -10,7 +14,7 @@ pub struct Theme {
     pub accent: [u8; 3],
     layout: &'static str,
     art: fn() -> (&'static [u8], &'static [u8]),
-    cache: OnceLock<Pack>,
+    cache: Mutex<Weak<Pack>>,
 }
 
 macro_rules! theme {
@@ -31,7 +35,7 @@ macro_rules! theme {
                 }
                 images
             },
-            cache: OnceLock::new(),
+            cache: Mutex::new(Weak::new()),
         }
     };
 }
@@ -129,9 +133,28 @@ pub fn main_height(id: &str) -> u32 {
             .main_h
     })
 }
+#[cfg(test)]
+thread_local! {
+    /// Wave 4 decodes performed on the current thread, so tests stay independent.
+    static DECODES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
 impl Theme {
-    fn pack(&'static self, stock: &Pixmap) -> &'static Pack {
-        self.cache.get_or_init(|| {
+    /// The decoded artwork, shared with every other holder of this theme.
+    /// Decodes only when no live editor already holds it.
+    fn pack(&self, stock: &Pixmap) -> Arc<Pack> {
+        let mut slot = self.cache.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(pack) = slot.upgrade() {
+            return pack;
+        }
+        let pack = Arc::new(self.decode(stock));
+        *slot = Arc::downgrade(&pack);
+        pack
+    }
+
+    fn decode(&self, stock: &Pixmap) -> Pack {
+        #[cfg(test)]
+        DECODES.with(|n| n.set(n.get() + 1));
+        {
             let layout: Layout = serde_json::from_str(self.layout).expect("embedded Wave 4 layout");
             let (background, strip) = (self.art)();
             let mut plate = Pixmap::decode_png(background).expect("Wave 4 face");
@@ -151,29 +174,24 @@ impl Theme {
                 plate,
                 cells,
             }
-        })
+        }
     }
 }
 impl PanelRenderer {
-    /// Warm once on editor creation, outside the rendering and resizing paths.
-    pub fn warm_themes(&self) {
-        for t in THEMES {
-            t.pack(&self.face);
-        }
-    }
-
+    /// Install a skin. A Wave 4 theme is decoded here on first use and shared
+    /// with any other open editor showing it; the stock skin decodes nothing.
     pub fn set_theme(&mut self, id: &str) {
         let pack = THEMES
             .iter()
             .find(|t| t.id == id)
             .map(|t| t.pack(&self.face));
-        if self.wave.map(|p| p.id) == pack.map(|p| p.id) {
+        if self.wave.as_ref().map(|p| p.id) == pack.as_ref().map(|p| p.id) {
             return;
         }
         let mut m: Manifest = serde_json::from_str(MANIFEST_JSON).expect("base layout");
         let mut out: OutputManifest =
             serde_json::from_str(OUTPUT_MANIFEST_JSON).expect("output layout");
-        let main_h = pack.map_or(m.face.h, |p| p.layout.main_h);
+        let main_h = pack.as_ref().map_or(m.face.h, |p| p.layout.main_h);
         let output_y = main_h + self.bar_h;
         out.place(main_h, output_y);
         m.face.h = output_y + self.output_h;
@@ -181,7 +199,7 @@ impl PanelRenderer {
         m.switches.append(&mut out.switches);
         self.knob_anchors =
             knob_anchors_from_manifests(MANIFEST_JSON, OUTPUT_MANIFEST_JSON, output_y as f32);
-        if let Some(p) = pack {
+        if let Some(p) = &pack {
             let c = &p.layout.controls;
             for k in &mut m.knobs {
                 let a = &c[&k.id];
@@ -438,6 +456,7 @@ impl PanelRenderer {
     pub(crate) fn read_meter(&mut self, meter: &Meter, trigger: bool) {
         let spectrum = self
             .wave
+            .as_ref()
             .is_some_and(|p| p.id == "if20-deep-space-freighter");
         meter.watch(spectrum);
         self.motion.gate = meter.gate.load(Ordering::Relaxed) || trigger;
@@ -964,7 +983,7 @@ mod tests {
         let cords = p.cables.clone();
         for t in THEMES {
             p.set_theme(t.id);
-            let pack = p.wave.expect("installed panel");
+            let pack = p.wave.clone().expect("installed panel");
             assert_eq!(pack.layout.controls.len(), 110);
             assert_eq!(pack.plate.height(), p.active_h());
             for (i, j) in p.manifest.jacks.iter().enumerate() {
@@ -990,7 +1009,60 @@ mod tests {
             p.set_theme("default");
             assert_eq!(p.active_h(), 2261);
             p.set_theme(t.id);
-            assert!(std::ptr::eq(p.wave.expect("reopened panel"), pack));
+            assert!(Arc::ptr_eq(p.wave.as_ref().expect("reopened panel"), &pack));
         }
+    }
+
+    fn decodes() -> usize {
+        DECODES.with(std::cell::Cell::get)
+    }
+
+    #[test]
+    fn default_skin_decodes_no_wave4_theme() {
+        let before = decodes();
+        let mut p = PanelRenderer::new();
+        p.set_theme("default");
+        p.set_theme("no-such-skin");
+        assert!(p.wave.is_none());
+        assert_eq!(p.active_h(), 2261);
+        assert_eq!(
+            decodes(),
+            before,
+            "the stock skin must not decode Wave 4 art"
+        );
+    }
+
+    #[test]
+    fn editors_on_the_same_theme_share_one_decoded_copy() {
+        let id = THEMES[1].id;
+        let mut a = PanelRenderer::new();
+        a.set_theme(id);
+        let after_first = decodes();
+        let mut b = PanelRenderer::new();
+        b.set_theme(id);
+        assert_eq!(decodes(), after_first, "second editor re-decoded");
+        let (pa, pb) = (a.wave.as_ref().unwrap(), b.wave.as_ref().unwrap());
+        assert!(Arc::ptr_eq(pa, pb));
+        assert!(Arc::strong_count(pa) >= 2);
+    }
+
+    #[test]
+    fn closing_the_last_holder_frees_the_decoded_art() {
+        // A private copy of a theme, so no other test can hold its art.
+        let theme = theme!("if20-ligne-claire", "LIGNE CLAIRE", [255, 125, 86]);
+        let stock = PanelRenderer::new().face;
+        let before = decodes();
+        let first = theme.pack(&stock);
+        let second = theme.pack(&stock);
+        assert!(Arc::ptr_eq(&first, &second));
+        assert_eq!(decodes(), before + 1);
+        let weak = Arc::downgrade(&first);
+        drop(first);
+        assert!(weak.upgrade().is_some(), "freed while still held");
+        drop(second);
+        assert!(weak.upgrade().is_none());
+        assert!(theme.cache.lock().unwrap().upgrade().is_none());
+        drop(theme.pack(&stock));
+        assert_eq!(decodes(), before + 2, "a reopened editor decodes afresh");
     }
 }

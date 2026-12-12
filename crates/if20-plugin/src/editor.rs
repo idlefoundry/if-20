@@ -117,10 +117,12 @@ pub struct Ms20Editor {
 
 impl Ms20Editor {
     pub fn new(params: Arc<Ms20Params>, ui: Arc<SharedUiState>) -> Self {
+        // Read the saved skin once here: hosts call `size()` often and it must not touch disk.
+        let face = crate::panel::wave4::main_height(crate::settings::load().0.skin());
         Self {
             params,
             ui,
-            face_height: Arc::new(std::sync::atomic::AtomicU32::new(0)),
+            face_height: Arc::new(std::sync::atomic::AtomicU32::new(face)),
             scale_bits: Arc::new(std::sync::atomic::AtomicU32::new(1.0f32.to_bits())),
         }
     }
@@ -454,7 +456,6 @@ impl Ms20Window {
         );
         let surface = PanelSurface::new(window, phys);
         let mut panel = PanelRenderer::new();
-        panel.warm_themes();
         panel.set_theme(&settings_card.skin.id);
         panel.active_drawer = drawer;
         panel.preset_idx = (params.preset_idx.load(Ordering::Relaxed) as usize)
@@ -2204,11 +2205,7 @@ impl Editor for Ms20Editor {
     }
 
     fn size(&self) -> (u32, u32) {
-        let mut face = self.face_height.load(Ordering::Relaxed);
-        if face == 0 {
-            face = crate::panel::wave4::main_height(crate::settings::load().0.skin());
-            self.face_height.store(face, Ordering::Relaxed);
-        }
+        let face = self.face_height.load(Ordering::Relaxed);
         let open =
             ActiveDrawer::from_u32(self.params.active_drawer.load(Ordering::Relaxed)).is_open();
         let (w, h) = panel_size(self.params.editor_width.load(Ordering::Relaxed), face, open);

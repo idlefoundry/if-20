@@ -93,7 +93,6 @@ fn main() -> io::Result<()> {
         arp_sequence: arp_contour::Sequence::default(),
     };
     let mut p = PanelRenderer::new();
-    p.warm_themes();
     p.active_drawer = ActiveDrawer::Output;
     for theme in THEMES {
         p.set_theme(theme.id);
