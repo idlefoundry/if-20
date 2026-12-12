@@ -302,3 +302,77 @@ fn live_external_signal_is_bounded_and_heap_free() {
         );
     }
 }
+
+#[test]
+fn external_signal_only_tracks_the_full_patchbay() {
+    use ms20::hi::patchbay::{InJack, OutJack, PatchMatrix};
+    use ms20_circuit::panel::WaveformOne;
+    install_tables();
+    let p = Panel {
+        waveform_one: WaveformOne::Noise,
+        mixer_one: 0.2,
+        volume: 0.6,
+        ..Panel::default()
+    };
+    let mut cable = PatchMatrix::new();
+    cable.connect(OutJack::VcaOut, InJack::HpCv);
+    cable.connect(OutJack::SigOut, InJack::ExtIn);
+    cable.connect(OutJack::White, InJack::VcaIn);
+    let mut volts = [0.0; InJack::COUNT];
+    let bit = |jack: InJack| 1u32 << jack as u8;
+    let overrides = bit(InJack::Eg1Trig) | bit(InJack::PwmIn) | bit(InJack::HzvIn);
+    volts[InJack::PwmIn as usize] = 1.5;
+    volts[InJack::HzvIn as usize] = 2.0;
+    for rate in [44100., 48000., 96000., 192000.] {
+        let mut direct = ms20::Voice::new_poly(&p, &NEW, rate).expect("voice");
+        direct.note_on(55);
+        direct.set_midi_controllers(0.25, 0.7);
+        let mut routed = direct.clone();
+        for i in 0..2048 {
+            if i == 800 || i == 1400 {
+                let q = if i == 800 {
+                    ms20::VoiceQuality::Lo
+                } else {
+                    ms20::VoiceQuality::Hi
+                };
+                direct.set_quality(q);
+                routed.set_quality(q);
+            }
+            if i == 1800 {
+                direct.set_patch(cable);
+                routed.set_patch(cable);
+            }
+            let mask = bit(InJack::ExtIn) | if i < 256 { overrides } else { 0 };
+            volts[InJack::ExtIn as usize] = 0.15 * (0.07 * f64::from(i)).sin();
+            direct.set_external_inputs(mask, volts);
+            // A voltage on the unused S&H input forces normal patch routing.
+            routed.set_external_inputs(mask | bit(InJack::ShIn), volts);
+            let a = direct.step().expect("direct");
+            let b = routed.step().expect("routed");
+            assert_eq!(a.to_bits(), b.to_bits(), "{rate} sample {i}");
+            for jack in [
+                OutJack::SigOut,
+                OutJack::Phones,
+                OutJack::MgTri,
+                OutJack::MgSq,
+                OutJack::Eg1Out,
+                OutJack::Eg1Rev,
+                OutJack::Eg2Out,
+                OutJack::Eg2Rev,
+                OutJack::TrigOut,
+                OutJack::White,
+                OutJack::Pink,
+                OutJack::KbdCv,
+                OutJack::TrigSwOut,
+                OutJack::Wheel,
+                OutJack::VcaOut,
+            ] {
+                assert_eq!(
+                    direct.jacks().get(jack).to_bits(),
+                    routed.jacks().get(jack).to_bits(),
+                    "{rate} sample {i} {jack:?}"
+                );
+            }
+        }
+    }
+}

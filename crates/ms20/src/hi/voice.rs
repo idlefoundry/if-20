@@ -1422,31 +1422,48 @@ impl Voice {
         self.tick_regate();
         let rev2_active = self.use_rev2 && self.filters_rev2.is_some();
         let render = self.render();
-        // Fast unpatched path: identical execution and CPU budget when no patch cables, external
-        // CV, or live ESP input signal are active (mod wheel is applied directly to T.EXT).
+        // A host driving only J13 leaves every control normalled. Like an unpatched
+        // voice it can skip routing, but must still publish the bus and run the
+        // modulation VCA's state so adding a cable next sample is transparent.
         let esp_needed =
             self.esp_awake || ext_audio_v.abs() > 1e-9 || self.is_in_plugged(InJack::EspIn);
-        if self.patch.is_empty() && self.ext_in_mask == 0 && !esp_needed {
+        const J13: u32 = 1 << InJack::ExtIn as u8;
+        if self.patch.is_empty() && self.ext_in_mask & !J13 == 0 && !esp_needed {
+            let plugged = self.ext_in_mask == J13;
             let trig = self.trigger.tick(self.key_held);
             let prev_trig = self.last_trigger;
+            let prev_eg1 = if plugged {
+                self.last_eg1_trigger
+            } else {
+                prev_trig
+            };
             self.last_trigger = trig;
             self.last_eg1_trigger = trig;
 
-            let eg1_out = self.eg1.advance(prev_trig, trig, self.dt)?;
+            let eg1_out = self.eg1.advance(prev_eg1, trig, self.dt)?;
             let eg2_out = self.eg2.advance(prev_trig, trig, self.dt)?;
             let mg_out = self.mg.step();
             self.last_mg = mg_out;
-            let noise1 = if self.panel.waveform_one == WaveformOne::Noise {
-                self.noise.step()[0]
+            let noise = if self.panel.waveform_one == WaveformOne::Noise {
+                self.noise.step()
             } else {
-                0.0
+                [0.0; 2]
             };
+            if plugged {
+                self.publish_sources(eg1_out, eg2_out, trig, noise);
+                self.mvca.step_state_only(eg1_out.mvca);
+            }
             let total_in = mg_out.triangle + self.mod_wheel * 4.0;
             self.pitch.tick_currents_mod(total_in, eg1_out.vco);
             self.advance_drive();
             let eg2_vcf = -eg2_out.reverse;
-            let (hp_eg, lp_eg, vca) = (eg2_vcf, eg2_vcf, eg2_out.vca);
-            let y = self.render_voice(render, noise1, None, [hp_eg, lp_eg, vca], false)?;
+            if plugged {
+                self.jacks.set(OutJack::KbdCv, self.pitch.cv_now());
+                let ctl = [eg2_vcf, eg2_vcf, eg2_out.vca.max(0.0)];
+                return self.render_patched(render, noise[0], ctl, rev2_active);
+            }
+            let ctl = [eg2_vcf, eg2_vcf, eg2_out.vca];
+            let y = self.render_voice(render, noise[0], None, ctl, false)?;
             return Ok(self.finish(y, rev2_active));
         }
 
@@ -1492,21 +1509,7 @@ impl Voice {
             [0.0; 2]
         };
 
-        // Publish primary modulation/source outputs onto JackBus.
-        self.jacks.set(OutJack::MgTri, mg_out.triangle);
-        self.jacks.set(OutJack::MgSq, mg_out.pulse);
-        self.jacks.set(OutJack::Eg1Out, eg1_out.j12);
-        self.jacks.set(OutJack::Eg1Rev, eg1_out.reverse);
-        self.jacks.set(OutJack::Eg2Out, eg2_out.vca);
-        self.jacks.set(OutJack::Eg2Rev, -eg2_out.reverse);
-        self.jacks.set(OutJack::TrigOut, trig);
-        self.jacks.set(OutJack::White, noise_out[0]);
-        self.jacks.set(OutJack::Pink, noise_out[1]);
-        self.jacks.set(
-            OutJack::TrigSwOut,
-            if self.trig_sw_held { 5.0 } else { 0.0 },
-        );
-        self.jacks.set(OutJack::Wheel, self.wheel.output().0);
+        self.publish_sources(eg1_out, eg2_out, trig, noise_out);
 
         // 3. Step ESP (External Signal Processor) when driven or already awake.
         let esp_in = self.read_in_or(InJack::EspIn, ext_audio_v);
@@ -1581,18 +1584,55 @@ impl Voice {
         // 7-8. VCOs, mixer + `EXT SIGNAL IN` (including feedback-safe `sig_out -> ext_in`),
         // DRIVE, the independent HPF / LPF EG CV break jacks (`hp_cv`, `lp_cv`) and `INITIAL
         // GAIN`'s OR-diode, into the filters + VCA.
-        let ext = self.read_in(InJack::ExtIn);
         self.advance_drive();
         let default_eg2_vcf = -eg2_out.reverse;
         let hp_eg = self.read_in_or(InJack::HpCv, default_eg2_vcf);
         let lp_eg = self.read_in_or(InJack::LpCv, default_eg2_vcf);
         let init_gain_v = self.read_in_or(InJack::InitGain, 0.0);
         let vca_ctrl = eg2_out.vca.max(init_gain_v.max(0.0));
-        let y = self.render_voice(render, noise_out[0], ext, [hp_eg, lp_eg, vca_ctrl], true)?;
+        self.render_patched(render, noise_out[0], [hp_eg, lp_eg, vca_ctrl], rev2_active)
+    }
+
+    #[inline]
+    fn render_patched(
+        &mut self,
+        render: Render,
+        noise: f64,
+        ctl: [f64; 3],
+        rev2_active: bool,
+    ) -> Result<f64, String> {
+        let ext = self.read_in(InJack::ExtIn);
+        let y = self.render_voice(render, noise, ext, ctl, true)?;
         let y = self.finish(y, rev2_active);
         self.jacks.set(OutJack::SigOut, y);
         self.jacks.set(OutJack::Phones, y);
         Ok(y)
+    }
+
+    #[inline]
+    fn publish_sources(
+        &mut self,
+        eg1_out: eg1::Output,
+        eg2_out: eg2::Output,
+        trig: f64,
+        noise_out: [f64; 2],
+    ) {
+        let mg_out = self.last_mg;
+        // Publish primary modulation/source outputs onto JackBus.
+        self.jacks.set(OutJack::MgTri, mg_out.triangle);
+        self.jacks.set(OutJack::MgSq, mg_out.pulse);
+        self.jacks.set(OutJack::Eg1Out, eg1_out.j12);
+        self.jacks.set(OutJack::Eg1Rev, eg1_out.reverse);
+        self.jacks.set(OutJack::Eg2Out, eg2_out.vca);
+        self.jacks.set(OutJack::Eg2Rev, -eg2_out.reverse);
+        self.jacks.set(OutJack::TrigOut, trig);
+        self.jacks.set(OutJack::White, noise_out[0]);
+        self.jacks.set(OutJack::Pink, noise_out[1]);
+        self.jacks.set(
+            OutJack::TrigSwOut,
+            if self.trig_sw_held { 5.0 } else { 0.0 },
+        );
+        self.jacks.set(OutJack::Wheel, self.wheel.output().0);
     }
 
     /// The VCOs through the filters + VCA at the rendering quality (both, crossfaded, while a
