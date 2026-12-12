@@ -2,12 +2,12 @@ import os, sys, time, math, json
 from pathlib import Path
 import bpy
 from mathutils import Vector
-sys.path.insert(0, '/content')
+sys.path.insert(0, os.getcwd())
 from engine import configure
 from geometry import mesh
 from parts import build
 from math import radians, sin, cos
-assert os.getcwd() == '/content'
+assert Path('scene8.json').is_file()
 i = int(sys.argv[sys.argv.index('--') + 1])
 spp = 40
 spec, parts, art = build(i)
@@ -15,7 +15,7 @@ W, H = (spec['width'], spec['height'])
 scale = 0.62 / W
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc, backend = configure(spp)
-assert backend == 'OPTIX' and bpy.app.version_string == '5.1.2'
+assert bpy.app.version_string == '5.1.2'
 coll = sc.collection
 
 def obj(name, data, loc=(0, 0, 0)):
@@ -32,7 +32,7 @@ def color(hex):
 palette = {'night': ('102536', 0.32, 0.51), 'blue': ('1354a2', 0.24, 0.31), 'jade': ('188567', 0.31, 0.19), 'azure': ('1683bc', 0.46, 0.17), 'teal': ('077a83', 0.16, 0.29), 'red': ('cf3718', 0.17, 0.27), 'gold': ('e5b46c', 0.92, 0.219), 'satin': ('f5b96d', 0.88, 0.33), 'bronze': ('97532b', 0.91, 0.31), 'chrome': ('d7e1ed', 1, 0.16), 'steel': ('aebac0', 0.88, 0.275), 'ivory': ('eee5cc', 0.095, 0.41), 'cream': ('f4e6c7', 0.12, 0.36), 'dark': ('182431', 0.48, 0.33), 'black': ('0b0e12', 0.18, 0.5), 'ebonite': ('251b19' if i == 5 else '202529', 0.12, 0.47 if i == 5 else 0.295), 'hole': ('030304', 0, 0.92), 'screen': ('081619', 0.09, 0.34), 'amber': ('ff780e', 0.19, 0.17), 'aqua': ('00e3dd', 0.2, 0.23), 'ruby': ('ed180b', 0.21, 0.16), 'alloy': ('9ca5a2', 0.46, 0.44), 'gun': ('263344', 0.58, 0.41), 'ochre': ('f6ad30', 0.19, 0.33), 'mustard': ('c57c25', 0.17, 0.35), 'glass': ('dcf6ff', 0, 0.016), 'wood': ('d69b66' if i == 1 else '783416', 0.04, 0.38)}
 textures = []
 for fname in ['engraving', 'roughness', 'relief']:
-    im = bpy.data.images.load('/content/' + fname + '.png')
+    im = bpy.data.images.load(str(Path.cwd() / (fname + '.png')))
     if fname != 'engraving':
         im.colorspace_settings.name = 'Non-Color'
     assert im.size[0] >= 6144
@@ -245,7 +245,7 @@ def shoot(name, w, h):
     cam.data.ortho_scale = w * W * scale / 3840
     sc.render.resolution_x = w
     sc.render.resolution_y = h
-    sc.render.filepath = f'/content/{name}.png'
+    sc.render.filepath = str(Path.cwd() / f'{name}.png')
     t = time.monotonic()
     bpy.ops.render.render(write_still=True)
     print('RENDERED', i, name, backend, sc.cycles.samples, time.monotonic() - t, flush=True)

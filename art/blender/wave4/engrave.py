@@ -1,7 +1,6 @@
-"""Rasterize only on the owned Colab VM from FreeType outlines and vector paths."""
+"""Build the ink and relief textures on the render host."""
 import os, sys, math
 from pathlib import Path
-import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from functools import lru_cache
 from parts import build
@@ -10,11 +9,13 @@ colors = dict(cream='fff1d4', dark='1a252d', ivory='f9f4dc', night='0d2236', blu
 @lru_cache(None)
 def font(style, sz):
     typ = {'serif': 'DejaVuSerif.ttf', 'matrix': 'DejaVuSansMono-Bold.ttf', 'number': 'DejaVuSansMono.ttf', 'italic': 'DejaVuSans-Bold.ttf'}.get(style, 'DejaVuSans-Bold.ttf')
+    if sys.platform == 'darwin':
+        face = {'serif': 'Georgia', 'matrix': 'Courier New Bold', 'number': 'Courier New'}.get(style, 'Verdana Bold')
+        return ImageFont.truetype('/System/Library/Fonts/Supplemental/' + face + '.ttf', sz)
     import matplotlib
     return ImageFont.truetype(str(Path(matplotlib.get_data_path()) / 'fonts' / 'ttf' / typ), sz)
 
 def bake(i):
-    assert os.getcwd() == '/content'
     spec, parts, art = build(i)
     width = 7680
     height = spec['native'][1] * 2

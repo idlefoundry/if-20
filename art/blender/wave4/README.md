@@ -9,11 +9,17 @@ Run `python -B art/blender/wave4/verify.py` in the checkout with Pillow. It
 compares the host controls and jack directions against the scene, then projects
 the mesh extents of each 160-pixel cell. This check can run without Blender.
 
-On a single L4 with Blender 5.1.2 at `/content/blender/blender`, put these
-scripts and scene files directly under `/content`. With Pillow and Matplotlib
-available in the system Python, run `python -u export.py 4 5 6 7 8` there.
-The script checks the OptiX backend, renders one plate and one atlas per
-scene and rejects cell borders with nonzero alpha. Each ZIP contains a
+The checked-in layers were rendered by Blender 5.1.2 on one Apple M4 Pro
+Metal GPU with 40 samples for each plate and 32 for the atlas. To reproduce,
+copy the Python and JSON files to a clean temporary directory. Set `BLENDER`
+to the Blender executable and `IF20_CYCLES_BACKEND` to `METAL`. Run
+`python -B export.py 4` there with Pillow installed. Repeat in separate
+directories for scenes 5–8. macOS uses system fonts. Other hosts use the
+DejaVu fonts supplied by Matplotlib. The exporter also supports `OPTIX`
+(the default) and `HIP`.
+
+The script enables one matching GPU, renders a plate and an atlas, and
+rejects cell borders with nonzero alpha. Each ZIP contains a
 metadata-free plate, transparent strip and the matching layout. The printed
 SHA-256 covers the ZIP. Use the directory named by the scene's slug under
 `crates/if20-plugin/vst-pack/wave4` for its three files.

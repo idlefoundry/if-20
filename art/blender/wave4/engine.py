@@ -3,19 +3,17 @@ import bpy
 def configure(samples):
     sc = bpy.context.scene
     cp = bpy.context.preferences.addons['cycles'].preferences
-    for backend in ('OPTIX',):
-        try:
-            cp.compute_device_type = backend
-            cp.get_devices()
-            for d in cp.devices:
-                d.use = d.type == backend and 'NVIDIA L4' in d.name
-            if sum((bool(d.use) for d in cp.devices)) == 1:
-                break
-        except Exception:
-            continue
-    else:
-        raise RuntimeError('No L4 GPU found')
-    assert all((d.type == backend for d in cp.devices if d.use))
+    import os
+    backend = os.environ.get('IF20_CYCLES_BACKEND', 'OPTIX')
+    assert backend in ('METAL', 'OPTIX', 'HIP')
+    cp.compute_device_type = backend
+    cp.get_devices()
+    gpu = next((d for d in cp.devices if d.type == backend), None)
+    if gpu is None:
+        raise RuntimeError(f'Cycles device {backend} unavailable')
+    for d in cp.devices:
+        d.use = d.id == gpu.id
+    assert sum(bool(d.use) for d in cp.devices) == 1
     sc.render.engine = 'CYCLES'
     c = sc.cycles
     c.device = 'GPU'

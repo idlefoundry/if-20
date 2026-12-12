@@ -63,9 +63,9 @@ def pack(i):
             z.write(file)
     print(name, Path(name).stat().st_size, hashlib.sha256(Path(name).read_bytes()).hexdigest(), flush=True)
 if __name__ == '__main__':
-    assert os.getcwd() == '/content'
+    blender = os.environ.get('BLENDER', 'blender')
     for i in map(int, sys.argv[1:]):
         sp.run([sys.executable, 'engrave.py', str(i)], check=True)
-        sp.run(['./blender/blender', '-b', '--factory-startup', '--python-exit-code', '1', '-P', 'render.py', '--', str(i)], check=True)
+        sp.run([blender, '-b', '--factory-startup', '--python-exit-code', '1', '-P', 'render.py', '--', str(i)], check=True)
         pack(i)
     print('DONE', flush=True)
