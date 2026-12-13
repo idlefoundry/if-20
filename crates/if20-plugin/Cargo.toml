@@ -38,6 +38,7 @@ plugin-kit-pixels.workspace = true
 plugin-kit-skin-pack.workspace = true
 # Update checks (K-UPDATE) and AI agents over MCP (K-AGENT).
 plugin-kit-update.workspace = true
+plugin-kit-settings.workspace = true
 plugin-kit-agent.workspace = true
 arp-contour = { git = "https://github.com/idlefoundry/arp-contour", rev = "0343b286d494544e247226532a8134a32dc36bdc" }
 nih_plug.workspace = true
@@ -62,3 +63,6 @@ softbuffer = { workspace = true, features = ["x11", "x11-dlopen"] }
 [[example]]
 name = "wave4"
 test = true
+
+[dev-dependencies]
+tempfile.workspace = true

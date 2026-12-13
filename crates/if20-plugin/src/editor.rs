@@ -43,6 +43,7 @@ const SEARCH_MAX: usize = 24;
 const DEFAULT_SAVE_NAME: &str = "Custom Patch";
 use crate::SharedUiState;
 
+mod star;
 #[path = "editor_wave5.rs"]
 mod wave5;
 
@@ -391,6 +392,7 @@ struct Ms20Window {
     theme_index: Arc<std::sync::atomic::AtomicU32>,
     /// The settings card's model (the theme, and the desktop application's devices).
     settings_card: crate::settings_card::SettingsCard,
+    star: Option<star::Star>,
     surface: PanelSurface,
     logical_size: (f64, f64),
     scale: f64,
@@ -513,6 +515,8 @@ impl Ms20Window {
             vfd_message_until: None,
             midi_version: u32::MAX,
             settings_card,
+            star: crate::settings::settings_path()
+                .and_then(|path| star::Star::open(path, Instant::now())),
             wave5: wave5::Wave5::new(),
             typing: None,
         };
@@ -805,6 +809,14 @@ impl Ms20Window {
         )
     }
 
+    fn star_blocked(&self) -> bool {
+        star::overlay_open(&self.panel)
+            || self.gesture_held()
+            || self.drag_resize.is_some()
+            || self.wave5.wheels.drag.is_some()
+            || self.trig_held
+    }
+
     fn update_lfo_popup_hover(&mut self, pt: [f32; 2]) {
         if self.panel.preset_menu_open
             || self.panel.lfo_drag.is_some()
@@ -816,34 +828,37 @@ impl Ms20Window {
             return;
         }
         let routing = self.params.lfo_patch.patch.routing();
-        let fw = self.panel.manifest.face.w as f32;
-        let fh = self.panel.active_h() as f32;
+        Self::hover_lfo_target(&mut self.panel, &routing, pt);
+    }
 
-        if let Some(cur_t) = self.panel.lfo_popup {
-            if let Some(anc) = self.panel.anchor_for_target(cur_t) {
+    fn hover_lfo_target(panel: &mut PanelRenderer, routing: &crate::lfo::LfoRouting, pt: [f32; 2]) {
+        let fw = panel.manifest.face.w as f32;
+        let fh = panel.active_h() as f32;
+
+        if let Some(cur_t) = panel.lfo_popup {
+            if let Some(anc) = panel.anchor_for_target(cur_t) {
                 let sources = routing.sources_on(cur_t);
                 if !sources.is_empty()
                     && popup_hover_zone_contains(anc, sources.len(), fw, fh, pt[0], pt[1])
                 {
-                    self.panel.lfo_popup_hover = hit_popup(anc, &sources, fw, fh, pt[0], pt[1]);
+                    panel.lfo_popup_hover = hit_popup(anc, &sources, fw, fh, pt[0], pt[1]);
                     return;
                 }
             }
         }
 
-        if let Some(target) = self.panel.modulatable_target_at(pt[0], pt[1]) {
+        if let Some(target) = panel.modulatable_target_at(pt[0], pt[1]) {
             let sources = routing.sources_on(target);
             if !sources.is_empty() {
-                self.panel.lfo_popup = Some(target);
-                self.panel.lfo_popup_hover = self
-                    .panel
+                panel.lfo_popup = Some(target);
+                panel.lfo_popup_hover = panel
                     .anchor_for_target(target)
                     .and_then(|anc| hit_popup(anc, &sources, fw, fh, pt[0], pt[1]));
                 return;
             }
         }
-        self.panel.lfo_popup = None;
-        self.panel.lfo_popup_hover = None;
+        panel.lfo_popup = None;
+        panel.lfo_popup_hover = None;
     }
 
     fn save_panel_cables(&mut self) {
@@ -1012,6 +1027,12 @@ impl WindowHandler for Ms20Window {
         }
         self.sync_midi_state();
         self.poll_wave5();
+        // What's New can open the settings card on this very frame.
+        let blocked = self.star_blocked();
+        if let Some(star) = &mut self.star {
+            self.panel
+                .set_star_scene(star.frame(blocked, Instant::now()));
+        }
         if self.vfd_message_until.is_some_and(|t| Instant::now() >= t) {
             self.vfd_message_until = None;
             self.panel.vfd_message = None;
@@ -1083,6 +1104,32 @@ impl WindowHandler for Ms20Window {
     }
 
     fn on_event(&mut self, window: &mut Window<'_>, event: Event) -> EventStatus {
+        if let Event::Mouse(MouseEvent::CursorMoved {
+            position,
+            modifiers,
+        }) = &event
+        {
+            self.cursor = (position.x, position.y);
+            self.shift = modifiers.contains(Modifiers::SHIFT);
+        }
+        if matches!(event, Event::Mouse(_) | Event::Keyboard(_)) {
+            let now = Instant::now();
+            let blocked = self.star_blocked();
+            let pt = self.to_face_px(self.cursor.0, self.cursor.1);
+            if let Some(star) = &mut self.star {
+                star.record_activity(now);
+                star.set_blocked(blocked, now);
+                // A panel gesture already in progress keeps its release.
+                if !blocked {
+                    if let (Event::Mouse(mouse), Some(hit)) = (&event, self.panel.star_hit(pt)) {
+                        self.panel.preset_hover = None;
+                        window.set_mouse_cursor(hit.cursor());
+                        star.mouse(hit, mouse, now);
+                        return EventStatus::Captured;
+                    }
+                }
+            }
+        }
         match event {
             Event::Window(WindowEvent::Unfocused) => {
                 self.cancel_held_controls();
@@ -1221,6 +1268,9 @@ impl WindowHandler for Ms20Window {
                         self.panel.pending_jack = None;
                         return EventStatus::Captured;
                     }
+                    Key::Escape if self.star.as_mut().is_some_and(star::Star::escape) => {
+                        return EventStatus::Captured;
+                    }
                     Key::Character(s) => {
                         if s.as_str() == "[" {
                             self.step_factory_preset(-1);
@@ -1250,12 +1300,7 @@ impl WindowHandler for Ms20Window {
                 }
                 EventStatus::Ignored
             }
-            Event::Mouse(MouseEvent::CursorMoved {
-                position,
-                modifiers,
-            }) => {
-                self.cursor = (position.x, position.y);
-                self.shift = modifiers.contains(Modifiers::SHIFT);
+            Event::Mouse(MouseEvent::CursorMoved { position, .. }) => {
                 if self.wave5.wheels.drag.is_some() {
                     let pt = self.to_face_px(self.cursor.0, self.cursor.1);
                     self.drag_wheel_to(pt[1]);
