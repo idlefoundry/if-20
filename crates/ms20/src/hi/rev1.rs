@@ -862,40 +862,93 @@ impl FastBjt {
         }
     }
 
-    #[inline]
+    #[inline(never)]
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn eval_compact(
         &mut self,
         c: f64,
-        hq: &[f64],
-        q: &mut [f64],
-        dq: &mut [[f64; 2]],
+        hq0: f64,
+        hq1: f64,
+        q: &mut [f64; 2],
+        dq: &mut [[f64; 2]; 2],
         vbe: f64,
         vbc: f64,
-        y0: &mut f64,
-        y1: &mut f64,
-        extra: [(f64, f64); 2],
+        y: &mut [f64; 2],
     ) -> [[f64; 2]; 2] {
         let (cbe, gbe) = self.junction(vbe);
         let (cbc, gbc) = self.junction(vbc);
-        self.eval_body(c, hq, q, dq, vbe, vbc, cbe, gbe, cbc, gbc, y0, y1, extra)
+        self.eval_body::<false>(
+            c,
+            hq0,
+            hq1,
+            q,
+            dq,
+            vbe,
+            vbc,
+            cbe,
+            gbe,
+            cbc,
+            gbc,
+            y,
+            [(0.0, 0.0); 2],
+        )
     }
 
-    #[inline]
+    #[inline(never)]
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn eval_compact_anchored(
         &mut self,
         c: f64,
-        hq: &[f64],
-        q: &mut [f64],
-        dq: &mut [[f64; 2]],
+        hq0: f64,
+        hq1: f64,
+        q: &mut [f64; 2],
+        dq: &mut [[f64; 2]; 2],
         vbe: f64,
         vbc: f64,
-        y0: &mut f64,
-        y1: &mut f64,
+        y: &mut [f64; 2],
+    ) -> [[f64; 2]; 2] {
+        let (cbe, gbe) = self.junction_be_anchored(vbe);
+        let (cbc, gbc) = self.junction_bc_anchored(vbc);
+        self.eval_body::<false>(
+            c,
+            hq0,
+            hq1,
+            q,
+            dq,
+            vbe,
+            vbc,
+            cbe,
+            gbe,
+            cbc,
+            gbc,
+            y,
+            [(0.0, 0.0); 2],
+        )
+    }
+
+    #[cold]
+    #[inline(never)]
+    #[allow(clippy::too_many_arguments)]
+    fn eval_compact_anchored_extra(
+        &mut self,
+        c: f64,
+        hq0: f64,
+        hq1: f64,
+        q: &mut [f64; 2],
+        dq: &mut [[f64; 2]; 2],
+        vbe: f64,
+        vbc: f64,
+        y: &mut [f64; 2],
         extra: [(f64, f64); 2],
     ) -> [[f64; 2]; 2] {
-        let (cbe, gbe) = if vbe >= self.neg3_vt {
+        let (cbe, gbe) = self.junction_be_anchored(vbe);
+        let (cbc, gbc) = self.junction_bc_anchored(vbc);
+        self.eval_body::<true>(c, hq0, hq1, q, dq, vbe, vbc, cbe, gbe, cbc, gbc, y, extra)
+    }
+
+    #[inline(always)]
+    fn junction_be_anchored(&mut self, vbe: f64) -> (f64, f64) {
+        if vbe >= self.neg3_vt {
             let iev = exp_anchor(
                 vbe,
                 self.inv_vt,
@@ -909,8 +962,12 @@ impl FastBjt {
             let arg = self.neg3_vt_over_e * inv_v;
             let arg3 = arg * arg * arg;
             (-self.is * (1.0 + arg3), self.is * 3.0 * arg3 * inv_v)
-        };
-        let (cbc, gbc) = if vbc >= self.neg3_vt {
+        }
+    }
+
+    #[inline(always)]
+    fn junction_bc_anchored(&mut self, vbc: f64) -> (f64, f64) {
+        if vbc >= self.neg3_vt {
             let iev = exp_anchor(
                 vbc,
                 self.inv_vt,
@@ -924,26 +981,25 @@ impl FastBjt {
             let arg = self.neg3_vt_over_e * inv_v;
             let arg3 = arg * arg * arg;
             (-self.is * (1.0 + arg3), self.is * 3.0 * arg3 * inv_v)
-        };
-        self.eval_body(c, hq, q, dq, vbe, vbc, cbe, gbe, cbc, gbc, y0, y1, extra)
+        }
     }
 
-    #[inline]
+    #[inline(always)]
     #[allow(clippy::too_many_arguments)]
-    fn eval_body(
+    fn eval_body<const HAS_EXTRA: bool>(
         &mut self,
         c: f64,
-        hq: &[f64],
-        q: &mut [f64],
-        dq: &mut [[f64; 2]],
+        hq0: f64,
+        hq1: f64,
+        q: &mut [f64; 2],
+        dq: &mut [[f64; 2]; 2],
         vbe: f64,
         vbc: f64,
         cbe: f64,
         gbe: f64,
         cbc: f64,
         gbc: f64,
-        y0: &mut f64,
-        y1: &mut f64,
+        y: &mut [f64; 2],
         extra: [(f64, f64); 2],
     ) -> [[f64; 2]; 2] {
         let cben = dev::GMIN * vbe;
@@ -998,15 +1054,26 @@ impl FastBjt {
         } else {
             (self.tf * cbe, self.tf * gbe, 0.0)
         };
-        let qbe = qtf + qde + extra[0].0;
-        let qbc = self.tr * cbc + qdc + extra[1].0;
-        let dqbe_dve = dqtf_dve + cde + extra[0].1;
+        let (qbe, qbc, dqbe_dve, dqbc_dvc) = if HAS_EXTRA {
+            (
+                qtf + qde + extra[0].0,
+                self.tr * cbc + qdc + extra[1].0,
+                dqtf_dve + cde + extra[0].1,
+                self.tr * gbc + cdc + extra[1].1,
+            )
+        } else {
+            (
+                qtf + qde,
+                self.tr * cbc + qdc,
+                dqtf_dve + cde,
+                self.tr * gbc + cdc,
+            )
+        };
         let dqbe_dvc = dqtf_dvc;
-        let dqbc_dvc = self.tr * gbc + cdc + extra[1].1;
-        let iqbe = c * qbe - hq[0];
-        let iqbc = c * qbc - hq[1];
-        *y0 = cc - iqbc;
-        *y1 = cb + iqbe + iqbc;
+        let iqbe = c * qbe - hq0;
+        let iqbc = c * qbc - hq1;
+        y[0] = cc - iqbc;
+        y[1] = cb + iqbe + iqbc;
         q[0] = qbe;
         q[1] = qbc;
         dq[0] = [dqbe_dve, dqbe_dvc];
@@ -1160,49 +1227,66 @@ struct Klm307Jac {
 }
 
 impl Korg35Devices {
+    #[cold]
+    #[inline(never)]
+    fn extra_charges_cold(&self, p0: f64, p1: f64, p2: f64, p3: f64) -> [[(f64, f64); 2]; 2] {
+        match (self.charges, &self.dep) {
+            (Charges::Table, Some(t)) => [[t[0].qc(p0), t[1].qc(p1)], [t[0].qc(p2), t[1].qc(p3)]],
+            (Charges::Linear, _) => {
+                let p = [p0, p1, p2, p3];
+                [
+                    std::array::from_fn(|j| {
+                        let (v0, q0, c0) = self.at_rest[0][j];
+                        (q0 + c0 * (p[j] - v0), c0)
+                    }),
+                    std::array::from_fn(|j| {
+                        let (v0, q0, c0) = self.at_rest[1][j];
+                        (q0 + c0 * (p[2 + j] - v0), c0)
+                    }),
+                ]
+            }
+            _ => [[(0.0, 0.0); 2]; 2],
+        }
+    }
+
     /// Compact block-diagonal evaluation for a standalone Korg35 block (`HP` or early-VCA `LP`),
     /// avoiding `BjtP` slice indirection, `libm` calls, and dense 6x6 scratch matrices.
     #[inline]
     fn eval_compact(&mut self, p: &[f64; 6], y: &mut [f64; 6]) -> Korg35Jac {
         let c = self.c;
-        let extra = |k: usize, at: usize| -> [(f64, f64); 2] {
-            match (self.charges, &self.dep) {
-                (Charges::Table, Some(t)) => [t[0].qc(p[at]), t[1].qc(p[at + 1])],
-                (Charges::Linear, _) => std::array::from_fn(|j| {
-                    let (v0, q0, c0) = self.at_rest[k][j];
-                    (q0 + c0 * (p[at + j] - v0), c0)
-                }),
-                _ => [(0.0, 0.0); 2],
-            }
+        let (mut y01, mut y23) = ([0.0; 2], [0.0; 2]);
+        let (mut q01, mut q23) = ([0.0; 2], [0.0; 2]);
+        let (mut dq01, mut dq23) = ([[0.0; 2]; 2], [[0.0; 2]; 2]);
+        let (q2, q3) = if matches!(self.charges, Charges::Full | Charges::None) {
+            let q2 = self.q_fast[0].eval_compact_anchored(
+                c, self.hq[0], self.hq[1], &mut q01, &mut dq01, p[0], p[1], &mut y01,
+            );
+            let q3 = self.q_fast[1].eval_compact_anchored(
+                c, self.hq[2], self.hq[3], &mut q23, &mut dq23, p[2], p[3], &mut y23,
+            );
+            (q2, q3)
+        } else {
+            let [e2, e3] = self.extra_charges_cold(p[0], p[1], p[2], p[3]);
+            let q2 = self.q_fast[0].eval_compact_anchored_extra(
+                c, self.hq[0], self.hq[1], &mut q01, &mut dq01, p[0], p[1], &mut y01, e2,
+            );
+            let q3 = self.q_fast[1].eval_compact_anchored_extra(
+                c, self.hq[2], self.hq[3], &mut q23, &mut dq23, p[2], p[3], &mut y23, e3,
+            );
+            (q2, q3)
         };
-        let (e2, e3) = (extra(0, 0), extra(1, 2));
-        let (mut y0, mut y1, mut y2, mut y3) = (0.0, 0.0, 0.0, 0.0);
-        let q2 = self.q_fast[0].eval_compact_anchored(
-            c,
-            &self.hq[0..2],
-            &mut self.q[0..2],
-            &mut self.dq[0..2],
-            p[0],
-            p[1],
-            &mut y0,
-            &mut y1,
-            e2,
-        );
-        let q3 = self.q_fast[1].eval_compact_anchored(
-            c,
-            &self.hq[2..4],
-            &mut self.q[2..4],
-            &mut self.dq[2..4],
-            p[2],
-            p[3],
-            &mut y2,
-            &mut y3,
-            e3,
-        );
-        y[0] = y0;
-        y[1] = y1;
-        y[2] = y2;
-        y[3] = y3;
+        self.q[0] = q01[0];
+        self.q[1] = q01[1];
+        self.q[2] = q23[0];
+        self.q[3] = q23[1];
+        self.dq[0] = dq01[0];
+        self.dq[1] = dq01[1];
+        self.dq[2] = dq23[0];
+        self.dq[3] = dq23[1];
+        y[0] = y01[0];
+        y[1] = y01[1];
+        y[2] = y23[0];
+        y[3] = y23[1];
         let [q1_be, q1_bc] = &mut self.q1_dep;
         let (i1, g1, q1, cq1) = self.q1.eval_fast(p[4], q1_be, q1_bc);
         y[4] = i1 + c * q1 - self.hq[4];
@@ -1274,7 +1358,23 @@ impl Korg35Devices {
         self.dq[5] = [cq, 0.0];
     }
 
+    #[cold]
+    #[inline(never)]
+    fn limit_cold(&self, v0: f64, v1: f64) -> Option<f64> {
+        if v1.abs() <= 3.0 * self.d.vte || v1.abs() <= v0.abs() && v0 * v1 > 0.0 {
+            return None;
+        }
+        let (i0, g0) = self.d.static_at(v0);
+        let v = self.d.voltage(i0 + g0 * (v1 - v0));
+        if v.abs() < v1.abs() && v * v1 > 0.0 {
+            Some(v)
+        } else {
+            None
+        }
+    }
+
     /// [`Devices::limit`] on the first six controls of a block of `P`.
+    #[inline(always)]
     fn limit_into<const P: usize>(&self, old: &[f64; P], new: &mut [f64; P]) -> bool {
         // The pair's update outward along its exponential taken to the voltage its current
         // would reach on its tangent at the old voltage (the overshoot otherwise comes back one
@@ -1282,13 +1382,7 @@ impl Korg35Devices {
         if !self.current_limit {
             return false;
         }
-        let (v0, v1) = (old[5], new[5]);
-        if v1.abs() <= 3.0 * self.d.vte || v1.abs() <= v0.abs() && v0 * v1 > 0.0 {
-            return false;
-        }
-        let (i0, g0) = self.d.static_at(v0);
-        let v = self.d.voltage(i0 + g0 * (v1 - v0));
-        if v.abs() < v1.abs() && v * v1 > 0.0 {
+        if let Some(v) = self.limit_cold(old[5], new[5]) {
             new[5] = v;
             true
         } else {
@@ -1296,16 +1390,24 @@ impl Korg35Devices {
         }
     }
 
+    #[cold]
+    #[inline(never)]
+    fn guess_cold(&self) -> f64 {
+        self.d.voltage(2.0 * self.id[0] - self.id[1])
+    }
+
     /// [`Devices::guess`] on the first six controls of a block of `P`.
+    #[inline(always)]
     fn guess_into<const P: usize>(&self, p: &mut [f64; P]) {
         if self.current_guess {
             // The pair's current moves smoothly where its voltage jumps (a clipper's): the
             // voltage at the current extrapolated from the last two, through the pair's law.
-            p[5] = self.d.voltage(2.0 * self.id[0] - self.id[1]);
+            p[5] = self.guess_cold();
         }
     }
 
     /// [`Devices::commit`] from the first six controls' updates of a block of `P`.
+    #[inline]
     fn commit_from<const P: usize>(&mut self, dp: &[f64; P]) {
         self.id = [self.id_now, self.id[0]];
         self.hq_prev = self.hq;
@@ -1494,44 +1596,69 @@ impl Klm307Devices {
     #[inline]
     fn eval_compact(&mut self, p: &[f64; 10], y: &mut [f64; 10]) -> Klm307Jac {
         let c_lp = self.lp.c;
-        let extra = |k: usize, at: usize| -> [(f64, f64); 2] {
-            match (self.lp.charges, &self.lp.dep) {
-                (Charges::Table, Some(t)) => [t[0].qc(p[at]), t[1].qc(p[at + 1])],
-                (Charges::Linear, _) => std::array::from_fn(|j| {
-                    let (v0, q0, c0) = self.lp.at_rest[k][j];
-                    (q0 + c0 * (p[at + j] - v0), c0)
-                }),
-                _ => [(0.0, 0.0); 2],
-            }
+        let (mut y01, mut y23) = ([0.0; 2], [0.0; 2]);
+        let (mut q01, mut q23) = ([0.0; 2], [0.0; 2]);
+        let (mut dq01, mut dq23) = ([[0.0; 2]; 2], [[0.0; 2]; 2]);
+        let (q2, q3) = if matches!(self.lp.charges, Charges::Full | Charges::None) {
+            let q2 = self.lp_q_fast[0].eval_compact_anchored(
+                c_lp,
+                self.lp.hq[0],
+                self.lp.hq[1],
+                &mut q01,
+                &mut dq01,
+                p[0],
+                p[1],
+                &mut y01,
+            );
+            let q3 = self.lp_q_fast[1].eval_compact_anchored(
+                c_lp,
+                self.lp.hq[2],
+                self.lp.hq[3],
+                &mut q23,
+                &mut dq23,
+                p[2],
+                p[3],
+                &mut y23,
+            );
+            (q2, q3)
+        } else {
+            let [e2, e3] = self.lp.extra_charges_cold(p[0], p[1], p[2], p[3]);
+            let q2 = self.lp_q_fast[0].eval_compact_anchored_extra(
+                c_lp,
+                self.lp.hq[0],
+                self.lp.hq[1],
+                &mut q01,
+                &mut dq01,
+                p[0],
+                p[1],
+                &mut y01,
+                e2,
+            );
+            let q3 = self.lp_q_fast[1].eval_compact_anchored_extra(
+                c_lp,
+                self.lp.hq[2],
+                self.lp.hq[3],
+                &mut q23,
+                &mut dq23,
+                p[2],
+                p[3],
+                &mut y23,
+                e3,
+            );
+            (q2, q3)
         };
-        let (e2, e3) = (extra(0, 0), extra(1, 2));
-        let (mut y0, mut y1, mut y2, mut y3) = (0.0, 0.0, 0.0, 0.0);
-        let q2 = self.lp_q_fast[0].eval_compact_anchored(
-            c_lp,
-            &self.lp.hq[0..2],
-            &mut self.lp.q[0..2],
-            &mut self.lp.dq[0..2],
-            p[0],
-            p[1],
-            &mut y0,
-            &mut y1,
-            e2,
-        );
-        let q3 = self.lp_q_fast[1].eval_compact_anchored(
-            c_lp,
-            &self.lp.hq[2..4],
-            &mut self.lp.q[2..4],
-            &mut self.lp.dq[2..4],
-            p[2],
-            p[3],
-            &mut y2,
-            &mut y3,
-            e3,
-        );
-        y[0] = y0;
-        y[1] = y1;
-        y[2] = y2;
-        y[3] = y3;
+        self.lp.q[0] = q01[0];
+        self.lp.q[1] = q01[1];
+        self.lp.q[2] = q23[0];
+        self.lp.q[3] = q23[1];
+        self.lp.dq[0] = dq01[0];
+        self.lp.dq[1] = dq01[1];
+        self.lp.dq[2] = dq23[0];
+        self.lp.dq[3] = dq23[1];
+        y[0] = y01[0];
+        y[1] = y01[1];
+        y[2] = y23[0];
+        y[3] = y23[1];
         let [q1_be, q1_bc] = &mut self.lp_q1_dep;
         let (i1, g1, q1, cq1) = self.lp.q1.eval_fast(p[4], q1_be, q1_bc);
         y[4] = i1 + c_lp * q1 - self.lp.hq[4];
@@ -1543,33 +1670,27 @@ impl Klm307Devices {
         self.lp.q[5] = qd;
         self.lp.dq[5] = [cqd, 0.0];
         let c_v = self.c;
-        let (mut y6, mut y7, mut y8, mut y9) = (0.0, 0.0, 0.0, 0.0);
+        let (mut y67, mut y89) = ([0.0; 2], [0.0; 2]);
+        let (mut qv01, mut qv23) = ([0.0; 2], [0.0; 2]);
+        let (mut dqv01, mut dqv23) = ([[0.0; 2]; 2], [[0.0; 2]; 2]);
         let v3 = self.vca_q_fast[0].eval_compact_anchored(
-            c_v,
-            &self.hq[0..2],
-            &mut self.qv[0..2],
-            &mut self.dq[0..2],
-            p[6],
-            p[7],
-            &mut y6,
-            &mut y7,
-            [(0.0, 0.0); 2],
+            c_v, self.hq[0], self.hq[1], &mut qv01, &mut dqv01, p[6], p[7], &mut y67,
         );
         let v4 = self.vca_q_fast[1].eval_compact_anchored(
-            c_v,
-            &self.hq[2..4],
-            &mut self.qv[2..4],
-            &mut self.dq[2..4],
-            p[8],
-            p[9],
-            &mut y8,
-            &mut y9,
-            [(0.0, 0.0); 2],
+            c_v, self.hq[2], self.hq[3], &mut qv23, &mut dqv23, p[8], p[9], &mut y89,
         );
-        y[6] = y6;
-        y[7] = y7;
-        y[8] = y8;
-        y[9] = y9;
+        self.qv[0] = qv01[0];
+        self.qv[1] = qv01[1];
+        self.qv[2] = qv23[0];
+        self.qv[3] = qv23[1];
+        self.dq[0] = dqv01[0];
+        self.dq[1] = dqv01[1];
+        self.dq[2] = dqv23[0];
+        self.dq[3] = dqv23[1];
+        y[6] = y67[0];
+        y[7] = y67[1];
+        y[8] = y89[0];
+        y[9] = y89[1];
         Klm307Jac {
             q2,
             q3,
@@ -1577,6 +1698,17 @@ impl Klm307Devices {
             d: gd + c_lp * cqd,
             v3,
             v4,
+        }
+    }
+
+    #[inline]
+    fn commit_compact(&mut self, dp: &[f64; 10]) {
+        self.lp.commit_from(dp);
+        self.hq_prev = self.hq;
+        for i in 0..4 {
+            let at = 6 + 2 * (i / 2);
+            let q = self.qv[i] - self.dq[i][0] * dp[at] - self.dq[i][1] * dp[at + 1];
+            self.hq[i] = 2.0 * self.c * q - self.hq[i];
         }
     }
 
@@ -1799,8 +1931,9 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
     /// The guess one oscillation period back: the period from the tracked control's last two
     /// rising crossings of its mean, steady within 5 %, between 3 and 28 steps; the solutions'
     /// history interpolated there by the cubic through four steps.
+    #[inline(always)]
     fn period_guess(&self) -> Option<[f64; P]> {
-        if !self.periodic {
+        if !self.periodic || self.count < 34 {
             return None;
         }
         let t = self.crossings[1] - self.crossings[0];
@@ -1808,12 +1941,17 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
         if !(3.0..=28.0).contains(&t) || !(0.0..=1.5 * t).contains(&last) {
             return None;
         }
+        self.period_guess_interp(t)
+    }
+
+    #[inline(never)]
+    fn period_guess_interp(&self, t: f64) -> Option<[f64; P]> {
         // The step being solved is `count`; one period back lies between steps.
         let back = self.count as f64 - t;
         let k = back.floor();
         let x = back - k;
         let at = |j: f64| -> &[f64; P] { &self.hist[(j as u64 % 32) as usize] };
-        if self.count < 34 || k + 2.0 > self.count as f64 - 1.0 {
+        if k + 2.0 > self.count as f64 - 1.0 {
             return None;
         }
         // Lagrange's cubic through steps k - 1 to k + 2, at k + x.
@@ -1827,6 +1965,25 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
         Some(std::array::from_fn(|i| {
             w[0] * a[i] + w[1] * b[i] + w[2] * c[i] + w[3] * d[i]
         }))
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn select_guess_order2(&mut self, p: &[f64; P], period: Option<[f64; P]>) {
+        let mut err = [0.0f64, 0.0, 0.0, f64::INFINITY];
+        for i in 0..P {
+            err[0] = err[0].max((p[i] - self.p1[i]).abs());
+            err[1] = err[1].max((p[i] - 2.0 * self.p1[i] + self.p2[i]).abs());
+            err[2] = err[2].max((p[i] - 3.0 * (self.p1[i] - self.p2[i]) - self.p3[i]).abs());
+        }
+        self.p3 = self.p2;
+        if let Some(q) = period {
+            err[3] = (0..P).fold(0.0f64, |m, i| m.max((p[i] - q[i]).abs()));
+        }
+        self.guess = (0..=self.order as usize)
+            .chain(self.periodic.then_some(3))
+            .min_by(|&a, &b| err[a].total_cmp(&err[b]))
+            .unwrap_or(1) as u8;
     }
 
     /// After a change of step by `ratio` (new over old): the line and parabola through the last
@@ -1845,12 +2002,14 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
     }
 
     /// Records the step's solution and the tracked control's crossings.
+    #[inline]
     fn track(&mut self, p: &[f64; P]) {
         if !self.periodic {
             return;
         }
-        let v = p[self.track];
-        let prev = self.hist[((self.count + 31) % 32) as usize][self.track];
+        let tr = self.track.min(P - 1);
+        let v = p[tr];
+        let prev = self.hist[((self.count + 31) % 32) as usize][tr];
         self.mean += 0.01 * (v - self.mean);
         if self.count > 0 && prev < self.mean && v >= self.mean {
             let at = self.count as f64 - 1.0 + (self.mean - prev) / (v - prev);
@@ -2115,6 +2274,60 @@ impl Block<8, 6, 4, 2> {
         back(&self.lu, &self.piv, r);
     }
 
+    #[inline(never)]
+    fn refactor_hp_and_solve(&mut self, jac: &Korg35Jac, p: &[f64; 6], r: &mut [f64; 6]) {
+        let k = &self.k;
+        let jm = &mut self.lu;
+        jm[0][0] = 1.0 - (k[0][0] * jac.q2[0][0] + k[0][1] * jac.q2[1][0]);
+        jm[0][1] = -(k[0][0] * jac.q2[0][1] + k[0][1] * jac.q2[1][1]);
+        jm[0][2] = -(k[0][2] * jac.q3[0][0] + k[0][3] * jac.q3[1][0]);
+        jm[0][3] = -(k[0][2] * jac.q3[0][1] + k[0][3] * jac.q3[1][1]);
+        jm[0][4] = -(k[0][4] * jac.q1);
+        jm[0][5] = -(k[0][5] * jac.d);
+
+        jm[1][0] = -(k[1][0] * jac.q2[0][0] + k[1][1] * jac.q2[1][0]);
+        jm[1][1] = 1.0 - (k[1][0] * jac.q2[0][1] + k[1][1] * jac.q2[1][1]);
+        jm[1][2] = -(k[1][3] * jac.q3[1][0]);
+        jm[1][3] = -(k[1][3] * jac.q3[1][1]);
+        jm[1][4] = -(k[1][4] * jac.q1);
+        jm[1][5] = 0.0;
+
+        jm[2][0] = -(k[2][1] * jac.q2[1][0]);
+        jm[2][1] = -(k[2][1] * jac.q2[1][1]);
+        jm[2][2] = 1.0 - (k[2][2] * jac.q3[0][0] + k[2][3] * jac.q3[1][0]);
+        jm[2][3] = -(k[2][2] * jac.q3[0][1] + k[2][3] * jac.q3[1][1]);
+        jm[2][4] = -(k[2][4] * jac.q1);
+        jm[2][5] = 0.0;
+
+        jm[3][0] = -(k[3][0] * jac.q2[0][0] + k[3][1] * jac.q2[1][0]);
+        jm[3][1] = -(k[3][0] * jac.q2[0][1] + k[3][1] * jac.q2[1][1]);
+        jm[3][2] = -(k[3][2] * jac.q3[0][0] + k[3][3] * jac.q3[1][0]);
+        jm[3][3] = 1.0 - (k[3][2] * jac.q3[0][1] + k[3][3] * jac.q3[1][1]);
+        jm[3][4] = -(k[3][4] * jac.q1);
+        jm[3][5] = -(k[3][5] * jac.d);
+
+        jm[4][0] = -(k[4][1] * jac.q2[1][0]);
+        jm[4][1] = -(k[4][1] * jac.q2[1][1]);
+        jm[4][2] = -(k[4][3] * jac.q3[1][0]);
+        jm[4][3] = -(k[4][3] * jac.q3[1][1]);
+        jm[4][4] = 1.0 - k[4][4] * jac.q1;
+        jm[4][5] = 0.0;
+
+        jm[5][0] = -(k[5][0] * jac.q2[0][0] + k[5][1] * jac.q2[1][0]);
+        jm[5][1] = -(k[5][0] * jac.q2[0][1] + k[5][1] * jac.q2[1][1]);
+        jm[5][2] = -(k[5][2] * jac.q3[0][0] + k[5][3] * jac.q3[1][0]);
+        jm[5][3] = -(k[5][2] * jac.q3[0][1] + k[5][3] * jac.q3[1][1]);
+        jm[5][4] = 0.0;
+        jm[5][5] = 1.0 - k[5][5] * jac.d;
+
+        let mut w = [k[0][5], 0.0, 0.0, k[3][5], 0.0, k[5][5]];
+        factor_solve_recip_two(jm, &mut self.piv_u8, r, &mut w);
+        self.lu_w = w;
+        self.lu_d = jac.d;
+        self.p_lu = *p;
+        self.have_lu = true;
+    }
+
     /// Specialised step for the REV 1 high-pass Korg35 block exploiting its exact topological
     /// zeros in `ap`, `bp`, `k`, `phi`, `gam`, `psi`, `ao`, `bo`, `ko`.
     pub fn step_hp_korg35(
@@ -2144,7 +2357,7 @@ impl Block<8, 6, 4, 2> {
         let period = self.period_guess();
         let taken = match (self.guess, period) {
             (3, None) => 1,
-            (g, _) => g as usize,
+            (g, _) => (g as usize) & 3,
         };
         n.guesses[taken] += 1;
         let mut p: [f64; 6] = match (self.guess, period) {
@@ -2203,56 +2416,7 @@ impl Block<8, 6, 4, 2> {
                     }
                 }
                 if !reused_lu {
-                    let k = &self.k;
-                    let jm = &mut self.lu;
-                    jm[0][0] = 1.0 - (k[0][0] * jac.q2[0][0] + k[0][1] * jac.q2[1][0]);
-                    jm[0][1] = -(k[0][0] * jac.q2[0][1] + k[0][1] * jac.q2[1][1]);
-                    jm[0][2] = -(k[0][2] * jac.q3[0][0] + k[0][3] * jac.q3[1][0]);
-                    jm[0][3] = -(k[0][2] * jac.q3[0][1] + k[0][3] * jac.q3[1][1]);
-                    jm[0][4] = -(k[0][4] * jac.q1);
-                    jm[0][5] = -(k[0][5] * jac.d);
-
-                    jm[1][0] = -(k[1][0] * jac.q2[0][0] + k[1][1] * jac.q2[1][0]);
-                    jm[1][1] = 1.0 - (k[1][0] * jac.q2[0][1] + k[1][1] * jac.q2[1][1]);
-                    jm[1][2] = -(k[1][3] * jac.q3[1][0]);
-                    jm[1][3] = -(k[1][3] * jac.q3[1][1]);
-                    jm[1][4] = -(k[1][4] * jac.q1);
-                    jm[1][5] = 0.0;
-
-                    jm[2][0] = -(k[2][1] * jac.q2[1][0]);
-                    jm[2][1] = -(k[2][1] * jac.q2[1][1]);
-                    jm[2][2] = 1.0 - (k[2][2] * jac.q3[0][0] + k[2][3] * jac.q3[1][0]);
-                    jm[2][3] = -(k[2][2] * jac.q3[0][1] + k[2][3] * jac.q3[1][1]);
-                    jm[2][4] = -(k[2][4] * jac.q1);
-                    jm[2][5] = 0.0;
-
-                    jm[3][0] = -(k[3][0] * jac.q2[0][0] + k[3][1] * jac.q2[1][0]);
-                    jm[3][1] = -(k[3][0] * jac.q2[0][1] + k[3][1] * jac.q2[1][1]);
-                    jm[3][2] = -(k[3][2] * jac.q3[0][0] + k[3][3] * jac.q3[1][0]);
-                    jm[3][3] = 1.0 - (k[3][2] * jac.q3[0][1] + k[3][3] * jac.q3[1][1]);
-                    jm[3][4] = -(k[3][4] * jac.q1);
-                    jm[3][5] = -(k[3][5] * jac.d);
-
-                    jm[4][0] = -(k[4][1] * jac.q2[1][0]);
-                    jm[4][1] = -(k[4][1] * jac.q2[1][1]);
-                    jm[4][2] = -(k[4][3] * jac.q3[1][0]);
-                    jm[4][3] = -(k[4][3] * jac.q3[1][1]);
-                    jm[4][4] = 1.0 - k[4][4] * jac.q1;
-                    jm[4][5] = 0.0;
-
-                    jm[5][0] = -(k[5][0] * jac.q2[0][0] + k[5][1] * jac.q2[1][0]);
-                    jm[5][1] = -(k[5][0] * jac.q2[0][1] + k[5][1] * jac.q2[1][1]);
-                    jm[5][2] = -(k[5][2] * jac.q3[0][0] + k[5][3] * jac.q3[1][0]);
-                    jm[5][3] = -(k[5][2] * jac.q3[0][1] + k[5][3] * jac.q3[1][1]);
-                    jm[5][4] = 0.0;
-                    jm[5][5] = 1.0 - k[5][5] * jac.d;
-
-                    let mut w = [k[0][5], 0.0, 0.0, k[3][5], 0.0, k[5][5]];
-                    factor_solve_recip_two(jm, &mut self.piv_u8, &mut r, &mut w);
-                    self.lu_w = w;
-                    self.lu_d = jac.d;
-                    self.p_lu = p;
-                    self.have_lu = true;
+                    self.refactor_hp_and_solve(&jac, &p, &mut r);
                 }
             }
             let big = r.iter().fold(0.0f64, |m, v| m.max(v.abs()));
@@ -2329,22 +2493,8 @@ impl Block<8, 6, 4, 2> {
         }
         self.h_prev = h0;
         self.h = h;
-        let mut err = [0.0f64, 0.0, f64::INFINITY, f64::INFINITY];
         if self.order >= 2 {
-            err[2] = 0.0;
-            for i in 0..6 {
-                err[0] = err[0].max((p[i] - self.p1[i]).abs());
-                err[1] = err[1].max((p[i] - 2.0 * self.p1[i] + self.p2[i]).abs());
-                err[2] = err[2].max((p[i] - 3.0 * (self.p1[i] - self.p2[i]) - self.p3[i]).abs());
-            }
-            self.p3 = self.p2;
-            if let Some(q) = period {
-                err[3] = (0..6).fold(0.0f64, |m, i| m.max((p[i] - q[i]).abs()));
-            }
-            self.guess = (0..=self.order as usize)
-                .chain(self.periodic.then_some(3))
-                .min_by(|&a, &b| err[a].total_cmp(&err[b]))
-                .unwrap_or(1) as u8;
+            self.select_guess_order2(&p, period);
         } else {
             let (mut e0, mut e1) = (0.0f64, 0.0f64);
             for i in 0..6 {
@@ -2520,22 +2670,8 @@ impl Block<8, 6, 4, 2> {
         }
         self.h_prev = self.h;
         self.h = h;
-        let mut err = [0.0f64, 0.0, f64::INFINITY, f64::INFINITY];
         if self.order >= 2 {
-            err[2] = 0.0;
-            for i in 0..6 {
-                err[0] = err[0].max((p[i] - self.p1[i]).abs());
-                err[1] = err[1].max((p[i] - 2.0 * self.p1[i] + self.p2[i]).abs());
-                err[2] = err[2].max((p[i] - 3.0 * (self.p1[i] - self.p2[i]) - self.p3[i]).abs());
-            }
-            self.p3 = self.p2;
-            if let Some(q) = period {
-                err[3] = (0..6).fold(0.0f64, |m, i| m.max((p[i] - q[i]).abs()));
-            }
-            self.guess = (0..=self.order as usize)
-                .chain(self.periodic.then_some(3))
-                .min_by(|&a, &b| err[a].total_cmp(&err[b]))
-                .unwrap_or(1) as u8;
+            self.select_guess_order2(&p, period);
         } else {
             let (mut e0, mut e1) = (0.0f64, 0.0f64);
             for i in 0..6 {
@@ -2864,27 +3000,16 @@ impl Klm307SchurLu {
         }
     }
 
-    #[inline]
-    fn factor_and_solve_into(&mut self, k: &[[f64; 10]; 10], jac: &Klm307Jac, r: &mut [f64; 10]) {
-        let v3 = jac.v3;
-        let v4 = jac.v4;
-        for i in 0..4 {
-            let row = &k[6 + i];
-            self.jv[i][0] = -(row[6] * v3[0][0] + row[7] * v3[1][0]);
-            self.jv[i][1] = -(row[6] * v3[0][1] + row[7] * v3[1][1]);
-            self.jv[i][2] = -(row[8] * v4[0][0] + row[9] * v4[1][0]);
-            self.jv[i][3] = -(row[8] * v4[0][1] + row[9] * v4[1][1]);
-            self.jv[i][i] += 1.0;
-        }
-        let mut z_v = [r[6], r[7], r[8], r[9]];
-        self.q_v = [0.0, 1.0, 0.0, 0.0];
-        factor_solve_recip_two(&mut self.jv, &mut self.piv_v, &mut z_v, &mut self.q_v);
-
-        let alpha = v3[0][0] * self.q_v[0] + v3[0][1] * self.q_v[1];
-        let beta = v3[0][0] * z_v[0] + v3[0][1] * z_v[1];
-        self.v3_0 = v3[0];
-        self.alpha = alpha;
-
+    #[inline(never)]
+    fn solve_schur_lp(
+        &mut self,
+        k: &[[f64; 10]; 10],
+        jac: &Klm307Jac,
+        z_v: [f64; 4],
+        beta: f64,
+        r: &mut [f64; 10],
+    ) {
+        let alpha = self.alpha;
         let k7 = &k[7];
         let v = [
             -(k7[0] * jac.q2[0][0] + k7[1] * jac.q2[1][0]),
@@ -2927,53 +3052,36 @@ impl Klm307SchurLu {
         r[9] = z_v[3] - coupling * self.q_v[3];
     }
 
+    #[inline(never)]
+    fn factor_and_solve_into(&mut self, k: &[[f64; 10]; 10], jac: &Klm307Jac, r: &mut [f64; 10]) {
+        let v3 = jac.v3;
+        let v4 = jac.v4;
+        for i in 0..4 {
+            let row = &k[6 + i];
+            self.jv[i][0] = -(row[6] * v3[0][0] + row[7] * v3[1][0]);
+            self.jv[i][1] = -(row[6] * v3[0][1] + row[7] * v3[1][1]);
+            self.jv[i][2] = -(row[8] * v4[0][0] + row[9] * v4[1][0]);
+            self.jv[i][3] = -(row[8] * v4[0][1] + row[9] * v4[1][1]);
+            self.jv[i][i] += 1.0;
+        }
+        let mut z_v = [r[6], r[7], r[8], r[9]];
+        self.q_v = [0.0, 1.0, 0.0, 0.0];
+        factor_solve_recip_two(&mut self.jv, &mut self.piv_v, &mut z_v, &mut self.q_v);
+
+        let alpha = v3[0][0] * self.q_v[0] + v3[0][1] * self.q_v[1];
+        let beta = v3[0][0] * z_v[0] + v3[0][1] * z_v[1];
+        self.v3_0 = v3[0];
+        self.alpha = alpha;
+        self.solve_schur_lp(k, jac, z_v, beta, r);
+    }
+
     /// Reuses the cached 4x4 VCA factorisation while refactoring only the 6x6 LP Schur complement.
-    #[inline]
+    #[inline(never)]
     fn refactor_lp_and_solve(&mut self, k: &[[f64; 10]; 10], jac: &Klm307Jac, r: &mut [f64; 10]) {
         let mut z_v = [r[6], r[7], r[8], r[9]];
         back_recip(&self.jv, &self.piv_v, &mut z_v);
         let beta = self.v3_0[0] * z_v[0] + self.v3_0[1] * z_v[1];
-        let alpha = self.alpha;
-        let k7 = &k[7];
-        let v = [
-            -(k7[0] * jac.q2[0][0] + k7[1] * jac.q2[1][0]),
-            -(k7[0] * jac.q2[0][1] + k7[1] * jac.q2[1][1]),
-            -(k7[2] * jac.q3[0][0] + k7[3] * jac.q3[1][0]),
-            -(k7[2] * jac.q3[0][1] + k7[3] * jac.q3[1][1]),
-            -(k7[4] * jac.q1),
-            -(k7[5] * jac.d),
-        ];
-        self.v = v;
-
-        let mut rl = [0.0; 6];
-        let mut w_l = [0.0; 6];
-        let k75 = k7[5];
-        for i in 0..6 {
-            let row = &k[i];
-            let k6 = row[6];
-            let ak = alpha * k6;
-            self.s[i][0] = -(row[0] * jac.q2[0][0] + row[1] * jac.q2[1][0]) + ak * v[0];
-            self.s[i][1] = -(row[0] * jac.q2[0][1] + row[1] * jac.q2[1][1]) + ak * v[1];
-            self.s[i][2] = -(row[2] * jac.q3[0][0] + row[3] * jac.q3[1][0]) + ak * v[2];
-            self.s[i][3] = -(row[2] * jac.q3[0][1] + row[3] * jac.q3[1][1]) + ak * v[3];
-            self.s[i][4] = -(row[4] * jac.q1) + ak * v[4];
-            let u5 = row[5] + ak * k75;
-            self.s[i][5] = -u5 * jac.d;
-            self.s[i][i] += 1.0;
-            rl[i] = r[i] + beta * k6;
-            w_l[i] = u5;
-        }
-        factor_solve_recip_two(&mut self.s, &mut self.piv_l, &mut rl, &mut w_l);
-        self.w_l = w_l;
-        self.d_l = jac.d;
-
-        let coupling =
-            v[0] * rl[0] + v[1] * rl[1] + v[2] * rl[2] + v[3] * rl[3] + v[4] * rl[4] + v[5] * rl[5];
-        r[0..6].copy_from_slice(&rl);
-        r[6] = z_v[0] - coupling * self.q_v[0];
-        r[7] = z_v[1] - coupling * self.q_v[1];
-        r[8] = z_v[2] - coupling * self.q_v[2];
-        r[9] = z_v[3] - coupling * self.q_v[3];
+        self.solve_schur_lp(k, jac, z_v, beta, r);
     }
 
     #[inline]
@@ -4103,7 +4211,7 @@ impl Klm307Stage {
         let period = b.period_guess();
         let taken = match (b.guess, period) {
             (3, None) => 1,
-            (g, _) => g as usize,
+            (g, _) => (g as usize) & 3,
         };
         n.guesses[taken] += 1;
         let mut p: [f64; 10] = match (b.guess, period) {
@@ -4112,7 +4220,7 @@ impl Klm307Stage {
             (3, Some(q)) => q,
             _ => std::array::from_fn(|i| 3.0 * (b.p1[i] - b.p2[i]) + b.p3[i]),
         };
-        d.guess(&mut p);
+        d.lp.guess_into(&mut p);
 
         // 3. Newton loop: compact device Jacobian + block-sparse residual + exact rank-1 Schur
         // solve (4x4 VCA + 6x6 LP with reciprocal-pivot LU, cached across steps within 0.5 mV).
@@ -4192,7 +4300,7 @@ impl Klm307Stage {
             for i in 0..10 {
                 p[i] -= r[i];
             }
-            let limited = d.limit(&before, &mut p);
+            let limited = d.lp.limit_into(&before, &mut p);
             prev_reused = reused_lu;
             prev_big = big;
             if limited && it < CAP {
@@ -4219,7 +4327,7 @@ impl Klm307Stage {
                 y[7] -= jac.v3[1][0] * r[6] + jac.v3[1][1] * r[7];
                 y[8] -= jac.v4[0][0] * r[8] + jac.v4[0][1] * r[9];
                 y[9] -= jac.v4[1][0] * r[8] + jac.v4[1][1] * r[9];
-                d.commit(&r);
+                d.commit_compact(&r);
                 break;
             }
         }
@@ -4255,20 +4363,7 @@ impl Klm307Stage {
 
         // 6. Next-step guess selection.
         if b.order >= 2 {
-            let mut err = [0.0f64, 0.0, 0.0, f64::INFINITY];
-            for i in 0..10 {
-                err[0] = err[0].max((p[i] - b.p1[i]).abs());
-                err[1] = err[1].max((p[i] - 2.0 * b.p1[i] + b.p2[i]).abs());
-                err[2] = err[2].max((p[i] - 3.0 * (b.p1[i] - b.p2[i]) - b.p3[i]).abs());
-            }
-            b.p3 = b.p2;
-            if let Some(q) = period {
-                err[3] = (0..10).fold(0.0f64, |m, i| m.max((p[i] - q[i]).abs()));
-            }
-            b.guess = (0..=b.order as usize)
-                .chain(b.periodic.then_some(3))
-                .min_by(|&a, &c| err[a].total_cmp(&err[c]))
-                .unwrap_or(1) as u8;
+            b.select_guess_order2(&p, period);
         } else {
             let (mut e0, mut e1) = (0.0f64, 0.0f64);
             for i in 0..10 {
@@ -4961,33 +5056,26 @@ impl Rev1 {
         self.rate
     }
 
-    /// One step with `mixed` at the high-pass's input: `[hp_out, lp_out, signal_output]`.
-    #[inline]
-    pub fn step(&mut self, mixed: f64) -> [f64; 3] {
-        if let (Some(e), Some(vs)) = (&mut self.exp, &mut self.vca) {
-            let uh = [1.0, mixed, self.fc[0], self.fneg];
-            let h = e.hp.step(&mut self.hpd, &uh, &mut self.counters[0]);
-            let ul = [1.0, h[0], self.fc[1], self.fneg];
-            let l = e.lp.step(&mut self.lpd, &ul, &mut self.counters[1]);
-            let uv = [1.0, l[0], self.controls.eg2_vca];
-            let v = e.vca.step(&mut vs.d, &uv, &mut self.counters[2]);
-            let target = self.vn + self.r110 * (h[1] + l[1]);
-            self.fneg = target + (self.fneg - target) * self.keep;
-            return [h[0], l[0], v[0]];
-        }
+    #[cold]
+    #[inline(never)]
+    fn step_exp(&mut self, mixed: f64) -> [f64; 3] {
+        let (Some(e), Some(vs)) = (&mut self.exp, &mut self.vca) else {
+            return [0.0; 3];
+        };
         let uh = [1.0, mixed, self.fc[0], self.fneg];
-        let h = self
-            .hp
-            .step_hp_korg35(&mut self.hpd, &uh, &mut self.counters[0]);
-        if let Some(k) = &mut self.klm307 {
-            let uj = [1.0, h[0], self.fc[1], self.fneg, self.controls.eg2_vca];
-            let j = k.step(h[0], self.fneg, &mut self.counters[1]);
-            let target = self.vn + self.r110 * (h[1] + j[1]);
-            self.fneg = target + (self.fneg - target) * self.keep;
-            self.inputs.0 = uh;
-            k.u = uj;
-            return [h[0], j[0], j[2]];
-        }
+        let h = e.hp.step(&mut self.hpd, &uh, &mut self.counters[0]);
+        let ul = [1.0, h[0], self.fc[1], self.fneg];
+        let l = e.lp.step(&mut self.lpd, &ul, &mut self.counters[1]);
+        let uv = [1.0, l[0], self.controls.eg2_vca];
+        let v = e.vca.step(&mut vs.d, &uv, &mut self.counters[2]);
+        let target = self.vn + self.r110 * (h[1] + l[1]);
+        self.fneg = target + (self.fneg - target) * self.keep;
+        [h[0], l[0], v[0]]
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn step_early(&mut self, uh: [f64; 4], h: [f64; 2]) -> [f64; 3] {
         let ul = [1.0, h[0], self.fc[1], self.fneg];
         let l = self
             .lp
@@ -5002,6 +5090,28 @@ impl Rev1 {
         self.fneg = target + (self.fneg - target) * self.keep;
         self.inputs = (uh, ul, uv);
         [h[0], l[0], v]
+    }
+
+    /// One step with `mixed` at the high-pass's input: `[hp_out, lp_out, signal_output]`.
+    #[inline]
+    pub fn step(&mut self, mixed: f64) -> [f64; 3] {
+        if self.exp.is_some() && self.vca.is_some() {
+            return self.step_exp(mixed);
+        }
+        let uh = [1.0, mixed, self.fc[0], self.fneg];
+        let h = self
+            .hp
+            .step_hp_korg35(&mut self.hpd, &uh, &mut self.counters[0]);
+        if let Some(k) = &mut self.klm307 {
+            let uj = [1.0, h[0], self.fc[1], self.fneg, self.controls.eg2_vca];
+            let j = k.step(h[0], self.fneg, &mut self.counters[1]);
+            let target = self.vn + self.r110 * (h[1] + j[1]);
+            self.fneg = target + (self.fneg - target) * self.keep;
+            self.inputs.0 = uh;
+            k.u = uj;
+            return [h[0], j[0], j[2]];
+        }
+        self.step_early(uh, h)
     }
 
     /// Every node of a block (0 high-pass, 1 low-pass, 2 VCA) at the last step, by name.
@@ -5677,6 +5787,80 @@ impl Switch {
         r[(at + RING - n) & (RING - 1)]
     }
 
+    #[inline(never)]
+    fn step_four(&mut self, m: &mut Rev1, x: f64) -> f64 {
+        let read = self.read.min(2);
+        let (a, b) = self.up.push(x);
+        let ya = m.step(a)[read];
+        self.yout[self.at] = ya;
+        let o = self.down.push(self.pending, ya);
+        let out = if self.handoff > 0 {
+            self.handoff -= 1;
+            Switch::back(&self.yout, self.at, self.d)
+        } else {
+            o
+        };
+        if !self.want_four && self.hold == 0 {
+            let smooth = m.hp_is_limiting_above_host_nyquist();
+            if m.switch_rate().is_ok() {
+                self.four = false;
+                self.pending = ya;
+                // Allow 2*d+1 steps to replace the FIR history, then d to fade it out.
+                self.handoff = 3 * self.d + 1;
+                self.smooth_return = smooth;
+                self.hold = self.hold_steps;
+                self.switches += 1;
+                return out;
+            }
+        }
+        self.pending = m.step(b)[read];
+        out
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn step_two_handoff(&mut self, y: f64, delayed: f64) -> f64 {
+        let next = if self.smooth_return {
+            // The first twice-rate steps can re-lock the ultrasonic oscillation
+            // and create a broadband transient. A short binomial FIR rounds that
+            // transient before decimation. Its four-step delay lasts only until
+            // the handoff fades to the normal ring.
+            let at = |n| Switch::back(&self.yout, self.at, n);
+            (y + at(8)
+                + 8.0 * (at(1) + at(7))
+                + 28.0 * (at(2) + at(6))
+                + 56.0 * (at(3) + at(5))
+                + 70.0 * at(4))
+                / 256.0
+        } else {
+            y
+        };
+        let filtered = self.down.push((self.pending + next) * 0.5, next);
+        self.pending = next;
+        let mix = self.handoff.min(self.d) as f64 / self.d as f64;
+        self.handoff -= 1;
+        delayed + mix * (filtered - delayed)
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn try_switch_to_four(&mut self, m: &mut Rev1, x: f64) {
+        if m.switch_rate().is_ok() {
+            // The interpolator holds the inputs to the last one, then interpolates it: its
+            // on-grid output is the input the model just took, its other the half step on.
+            let len = self.up.len();
+            for j in (1..=len).rev() {
+                self.up.load(Switch::back(&self.xin, self.at, j));
+            }
+            let (_, b) = self.up.push(x);
+            self.pending = m.step(b)[self.read.min(2)];
+            self.handoff = 2 * self.d + 1;
+            self.four = true;
+            self.hold = self.hold_steps;
+            self.switches += 1;
+        }
+    }
+
     /// One sample at twice the host's rate.
     #[inline]
     fn step(&mut self, m: &mut Rev1, x: f64) -> f64 {
@@ -5684,75 +5868,20 @@ impl Switch {
         self.xin[self.at] = x;
         self.hold = self.hold.saturating_sub(1);
         if self.four {
-            let (a, b) = self.up.push(x);
-            let ya = m.step(a)[self.read];
-            self.yout[self.at] = ya;
-            let o = self.down.push(self.pending, ya);
-            let out = if self.handoff > 0 {
-                self.handoff -= 1;
-                Switch::back(&self.yout, self.at, self.d)
-            } else {
-                o
-            };
-            if !self.want_four && self.hold == 0 {
-                let smooth = m.hp_is_limiting_above_host_nyquist();
-                if m.switch_rate().is_ok() {
-                    self.four = false;
-                    self.pending = ya;
-                    // Allow 2*d+1 steps to replace the FIR history, then d to fade it out.
-                    self.handoff = 3 * self.d + 1;
-                    self.smooth_return = smooth;
-                    self.hold = self.hold_steps;
-                    self.switches += 1;
-                    return out;
-                }
-            }
-            self.pending = m.step(b)[self.read];
-            out
-        } else {
-            let y = m.step(Switch::back(&self.xin, self.at, self.d))[self.read];
-            self.yout[self.at] = y;
-            let delayed = Switch::back(&self.yout, self.at, self.d);
-            let out = if self.handoff > 0 {
-                let next = if self.smooth_return {
-                    // The first twice-rate steps can re-lock the ultrasonic oscillation
-                    // and create a broadband transient. A short binomial FIR rounds that
-                    // transient before decimation. Its four-step delay lasts only until
-                    // the handoff fades to the normal ring.
-                    let at = |n| Switch::back(&self.yout, self.at, n);
-                    (y + at(8)
-                        + 8.0 * (at(1) + at(7))
-                        + 28.0 * (at(2) + at(6))
-                        + 56.0 * (at(3) + at(5))
-                        + 70.0 * at(4))
-                        / 256.0
-                } else {
-                    y
-                };
-                let filtered = self.down.push((self.pending + next) * 0.5, next);
-                self.pending = next;
-                let mix = self.handoff.min(self.d) as f64 / self.d as f64;
-                self.handoff -= 1;
-                delayed + mix * (filtered - delayed)
-            } else {
-                delayed
-            };
-            if self.want_four && self.hold == 0 && m.switch_rate().is_ok() {
-                // The interpolator holds the inputs to the last one, then interpolates it: its
-                // on-grid output is the input the model just took, its other the half step on.
-                let len = self.up.len();
-                for j in (1..=len).rev() {
-                    self.up.load(Switch::back(&self.xin, self.at, j));
-                }
-                let (_, b) = self.up.push(x);
-                self.pending = m.step(b)[self.read];
-                self.handoff = 2 * self.d + 1;
-                self.four = true;
-                self.hold = self.hold_steps;
-                self.switches += 1;
-            }
-            out
+            return self.step_four(m, x);
         }
+        let y = m.step(Switch::back(&self.xin, self.at, self.d))[self.read.min(2)];
+        self.yout[self.at] = y;
+        let delayed = Switch::back(&self.yout, self.at, self.d);
+        let out = if self.handoff > 0 {
+            self.step_two_handoff(y, delayed)
+        } else {
+            delayed
+        };
+        if self.want_four && self.hold == 0 {
+            self.try_switch_to_four(m, x);
+        }
+        out
     }
 }
 
@@ -6127,13 +6256,37 @@ impl Path {
     /// One host sample in, one out.
     #[inline]
     pub fn process(&mut self, x: f64) -> f64 {
-        if let Some(s) = &mut self.switch {
-            let (a, b) = self.up[0].push(x);
+        if let (Some(s), Some(up), Some(down)) =
+            (&mut self.switch, self.up.first_mut(), self.down.first_mut())
+        {
+            let (a, b) = up.push(x);
             let ya = s.step(&mut self.model, a);
             let yb = s.step(&mut self.model, b);
-            return self.down[0].push(ya, yb);
+            return down.push(ya, yb);
         }
+        if self.factor == 4
+            && let ([u0, u1], [d0, d1]) = (self.up.as_mut_slice(), self.down.as_mut_slice())
+        {
+            let (x0, x1) = u0.push(x);
+            // Match the reverse-order loop below so stateful `u1` sees `x1` then `x0`.
+            let (b0, b1) = u1.push(x1);
+            let (a0, a1) = u1.push(x0);
+            let read = self.read.min(2);
+            let y0 = self.model.step(a0)[read];
+            let y1 = self.model.step(a1)[read];
+            let y2 = self.model.step(b0)[read];
+            let y3 = self.model.step(b1)[read];
+            let z0 = d0.push(y0, y1);
+            let z1 = d0.push(y2, y3);
+            return d1.push(z0, z1);
+        }
+        self.process_fixed(x)
+    }
+
+    #[inline(never)]
+    fn process_fixed(&mut self, x: f64) -> f64 {
         let n = self.factor;
+        let read = self.read.min(2);
         // Up: each stage doubles the samples in `buf`.
         self.buf[0] = x;
         let mut len = 1;
@@ -6147,7 +6300,7 @@ impl Path {
         }
         debug_assert_eq!(len, n);
         for i in 0..n {
-            self.buf[i] = self.model.step(self.buf[i])[self.read];
+            self.buf[i] = self.model.step(self.buf[i])[read];
         }
         // Down: each stage halves them.
         for h in &mut self.down {

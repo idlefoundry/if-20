@@ -343,6 +343,12 @@ impl PitchPath {
         Ok(())
     }
 
+    /// Marks the modulation/CV current cache stale without recomputing unchanged panel constants.
+    #[inline]
+    pub(crate) fn mark_stale(&mut self) {
+        self.stale = true;
+    }
+
     /// Holds `key` (0 to 36): IC5's output glides to its steady value.
     pub fn key(&mut self, key: usize) {
         self.target = self.keys.buffered[key.min(36)];

@@ -368,12 +368,63 @@ impl CoreMap {
     }
 }
 
+type TransposedTable = [[f64; Blep::TAPS]; Blep::PHASES + 1];
+
+#[inline(always)]
+fn blep_add_slice(
+    acc: &mut [f64],
+    t0: &[f64],
+    t1: &[f64],
+    w1: f64,
+    w: f64,
+    height: f64,
+    sub_one: bool,
+) {
+    if sub_one {
+        for ((a, &x0), &x1) in acc.iter_mut().zip(t0).zip(t1) {
+            *a += height * (x0 * w1 + x1 * w - 1.0);
+        }
+    } else {
+        for ((a, &x0), &x1) in acc.iter_mut().zip(t0).zip(t1) {
+            *a += height * (x0 * w1 + x1 * w);
+        }
+    }
+}
+
+#[inline(always)]
+fn blamp_add_first(acc: &mut [f64], t0: &[f64], t1: &[f64], w1: f64, w: f64, scale: f64) {
+    for ((a, &x0), &x1) in acc.iter_mut().zip(t0).zip(t1) {
+        *a += scale * (x0 * w1 + x1 * w);
+    }
+}
+
+#[inline(always)]
+#[allow(clippy::too_many_arguments)]
+fn blamp_add_second(
+    acc: &mut [f64],
+    t0: &[f64],
+    t1: &[f64],
+    base_k: usize,
+    d: f64,
+    half: f64,
+    w1: f64,
+    w: f64,
+    scale: f64,
+) {
+    for (i, ((a, &x0), &x1)) in acc.iter_mut().zip(t0).zip(t1).enumerate() {
+        let b = x0 * w1 + x1 * w;
+        let r = b - ((base_k + i) as f64 + d - half);
+        *a += scale * r;
+    }
+}
+
 /// A band-limited step: a Kaiser-windowed sinc integrated, tabulated at [`Blep::PHASES`] phases a
 /// sample and interpolated linearly between them; the ideal step is subtracted exactly at each
 /// sample (interpolating the residual itself across its jump at the instant left spurs at -59 dB).
 #[derive(Debug, Clone)]
 pub struct Blep {
-    table: Arc<Vec<f64>>,
+    /// Phase-major transposed table `[phase][tap]` so each step reads two contiguous 64-tap rows.
+    table: Arc<TransposedTable>,
     acc: [f64; Blep::TAPS],
     at: usize,
 }
@@ -433,9 +484,29 @@ impl Blep {
             .clone()
     }
 
+    fn transposed_table() -> Arc<TransposedTable> {
+        static TRANSPOSED: OnceLock<Arc<TransposedTable>> = OnceLock::new();
+        TRANSPOSED
+            .get_or_init(|| {
+                let flat = Self::table();
+                let mut rows = vec![[0.0; Self::TAPS]; Self::PHASES + 1];
+                for p in 0..=Self::PHASES {
+                    for k in 0..Self::TAPS {
+                        rows[p][k] = flat[k * Self::PHASES + p];
+                    }
+                }
+                let boxed: Box<TransposedTable> = rows
+                    .into_boxed_slice()
+                    .try_into()
+                    .expect("exact PHASES + 1 length");
+                Arc::from(boxed)
+            })
+            .clone()
+    }
+
     pub fn new() -> Self {
         Self {
-            table: Self::table(),
+            table: Self::transposed_table(),
             acc: [0.0; Self::TAPS],
             at: 0,
         }
@@ -461,26 +532,62 @@ impl Blep {
             (j0, base - j0 as f64)
         };
         let w1 = 1.0 - w;
-        let table = &self.table[..Self::TAPS * Self::PHASES + 1];
-        let at = self.at;
-        for k in 0..Self::LATENCY {
-            let j = k * Self::PHASES + j0;
-            let b = table[j] * w1 + table[j + 1] * w;
-            self.acc[(at + k) & (Self::TAPS - 1)] += height * b;
-        }
-        for k in Self::LATENCY..Self::TAPS {
-            let j = k * Self::PHASES + j0;
-            let b = table[j] * w1 + table[j + 1] * w - 1.0;
-            self.acc[(at + k) & (Self::TAPS - 1)] += height * b;
+        let t0 = &self.table[j0];
+        let t1 = &self.table[j0 + 1];
+        let at = self.at & (Self::TAPS - 1);
+        let (lo, hi) = self.acc.split_at_mut(at);
+        let split = Self::TAPS - at;
+        if split >= Self::LATENCY {
+            blep_add_slice(
+                &mut hi[..Self::LATENCY],
+                &t0[..Self::LATENCY],
+                &t1[..Self::LATENCY],
+                w1,
+                w,
+                height,
+                false,
+            );
+            blep_add_slice(
+                &mut hi[Self::LATENCY..],
+                &t0[Self::LATENCY..split],
+                &t1[Self::LATENCY..split],
+                w1,
+                w,
+                height,
+                true,
+            );
+            blep_add_slice(lo, &t0[split..], &t1[split..], w1, w, height, true);
+        } else {
+            let rem = Self::LATENCY - split;
+            blep_add_slice(hi, &t0[..split], &t1[..split], w1, w, height, false);
+            blep_add_slice(
+                &mut lo[..rem],
+                &t0[split..Self::LATENCY],
+                &t1[split..Self::LATENCY],
+                w1,
+                w,
+                height,
+                false,
+            );
+            blep_add_slice(
+                &mut lo[rem..],
+                &t0[Self::LATENCY..],
+                &t1[Self::LATENCY..],
+                w1,
+                w,
+                height,
+                true,
+            );
         }
     }
 
     /// The correction for the sample now made; advances to the next.
     #[inline]
     pub fn take(&mut self) -> f64 {
-        let v = self.acc[self.at];
-        self.acc[self.at] = 0.0;
-        self.at = (self.at + 1) & (Self::TAPS - 1);
+        let at = self.at & (Self::TAPS - 1);
+        let v = self.acc[at];
+        self.acc[at] = 0.0;
+        self.at = (at + 1) & (Self::TAPS - 1);
         v
     }
 
@@ -499,15 +606,15 @@ impl Default for Blep {
 /// latency and phases, its ideal kink subtracted exactly at each sample.
 #[derive(Debug, Clone)]
 pub struct Blamp {
-    table: Arc<Vec<f64>>,
+    table: Arc<TransposedTable>,
     acc: [f64; Blep::TAPS],
     at: usize,
     dt: f64,
 }
 
 impl Blamp {
-    fn table() -> Arc<Vec<f64>> {
-        static TABLE: OnceLock<Arc<Vec<f64>>> = OnceLock::new();
+    fn table() -> Arc<TransposedTable> {
+        static TABLE: OnceLock<Arc<TransposedTable>> = OnceLock::new();
         TABLE
             .get_or_init(|| {
                 let step = Blep::table();
@@ -516,7 +623,17 @@ impl Blamp {
                 for j in 1..step.len() {
                     ramp[j] = ramp[j - 1] + 0.5 * (step[j] + step[j - 1]) / Blep::PHASES as f64;
                 }
-                Arc::new(ramp)
+                let mut rows = vec![[0.0; Blep::TAPS]; Blep::PHASES + 1];
+                for p in 0..=Blep::PHASES {
+                    for k in 0..Blep::TAPS {
+                        rows[p][k] = ramp[k * Blep::PHASES + p];
+                    }
+                }
+                let boxed: Box<TransposedTable> = rows
+                    .into_boxed_slice()
+                    .try_into()
+                    .expect("exact PHASES + 1 length");
+                Arc::from(boxed)
             })
             .clone()
     }
@@ -545,27 +662,64 @@ impl Blamp {
             (j0, base - j0 as f64)
         };
         let w1 = 1.0 - w;
-        let table = &self.table[..Blep::TAPS * Blep::PHASES + 1];
-        let at = self.at;
-        for k in 0..Blep::LATENCY {
-            let j = k * Blep::PHASES + j0;
-            let b = table[j] * w1 + table[j + 1] * w;
-            self.acc[(at + k) & (Blep::TAPS - 1)] += scale * b;
-        }
-        for k in Blep::LATENCY..Blep::TAPS {
-            let j = k * Blep::PHASES + j0;
-            let b = table[j] * w1 + table[j + 1] * w;
-            let r = b - (k as f64 + d - half);
-            self.acc[(at + k) & (Blep::TAPS - 1)] += scale * r;
+        let t0 = &self.table[j0];
+        let t1 = &self.table[j0 + 1];
+        let at = self.at & (Blep::TAPS - 1);
+        let (lo, hi) = self.acc.split_at_mut(at);
+        let split = Blep::TAPS - at;
+        if split >= Blep::LATENCY {
+            blamp_add_first(
+                &mut hi[..Blep::LATENCY],
+                &t0[..Blep::LATENCY],
+                &t1[..Blep::LATENCY],
+                w1,
+                w,
+                scale,
+            );
+            blamp_add_second(
+                &mut hi[Blep::LATENCY..],
+                &t0[Blep::LATENCY..split],
+                &t1[Blep::LATENCY..split],
+                Blep::LATENCY,
+                d,
+                half,
+                w1,
+                w,
+                scale,
+            );
+            blamp_add_second(lo, &t0[split..], &t1[split..], split, d, half, w1, w, scale);
+        } else {
+            let rem = Blep::LATENCY - split;
+            blamp_add_first(hi, &t0[..split], &t1[..split], w1, w, scale);
+            blamp_add_first(
+                &mut lo[..rem],
+                &t0[split..Blep::LATENCY],
+                &t1[split..Blep::LATENCY],
+                w1,
+                w,
+                scale,
+            );
+            blamp_add_second(
+                &mut lo[rem..],
+                &t0[Blep::LATENCY..],
+                &t1[Blep::LATENCY..],
+                Blep::LATENCY,
+                d,
+                half,
+                w1,
+                w,
+                scale,
+            );
         }
     }
 
     /// The correction for the sample now made; advances to the next.
     #[inline]
     pub fn take(&mut self) -> f64 {
-        let v = self.acc[self.at];
-        self.acc[self.at] = 0.0;
-        self.at = (self.at + 1) & (Blep::TAPS - 1);
+        let at = self.at & (Blep::TAPS - 1);
+        let v = self.acc[at];
+        self.acc[at] = 0.0;
+        self.at = (at + 1) & (Blep::TAPS - 1);
         v
     }
 }
@@ -717,12 +871,32 @@ impl Core {
         self.tick_inner(i)
     }
 
+    #[inline(never)]
+    fn tick_resets(&mut self, mut v: f64, s: f64, top: f64, threshold: f64) -> f64 {
+        let mut left = self.dt;
+        while v - s * left <= threshold {
+            let to = (v - threshold) / s;
+            let frac = (self.dt - left + to) / self.dt;
+            if self.segment.count < self.segment.resets.len() {
+                self.segment.resets[self.segment.count] = frac;
+                self.segment.reset_from[self.segment.count] = threshold;
+                self.segment.count += 1;
+            }
+            self.blep.step(top - threshold, frac);
+            left -= to;
+            v = top;
+            self.resets += 1;
+            self.last_reset = self.samples as f64 + frac;
+        }
+        v - s * left
+    }
+
     #[inline]
     fn tick_inner(&mut self, i: f64) -> f64 {
         let e = self.last.1;
         let s = i / e.capacitance;
         let top = self.map.end + s * e.event;
-        let mut left = self.dt;
+        let left = self.dt;
         let mut v = self.v;
         self.segment = Segment {
             v0: v,
@@ -733,29 +907,19 @@ impl Core {
             ..Segment::default()
         };
         // Resets within the sample, each at its exact instant.
-        while v - s * left <= e.threshold {
-            let to = (v - e.threshold) / s;
-            let frac = (self.dt - left + to) / self.dt;
-            if self.segment.count < self.segment.resets.len() {
-                self.segment.resets[self.segment.count] = frac;
-                self.segment.reset_from[self.segment.count] = e.threshold;
-                self.segment.count += 1;
-            }
-            self.blep.step(top - e.threshold, frac);
-            left -= to;
-            v = top;
-            self.resets += 1;
-            self.last_reset = self.samples as f64 + frac;
-        }
-        v -= s * left;
+        let v_next = v - s * left;
+        v = if v_next <= e.threshold {
+            self.tick_resets(v, s, top, e.threshold)
+        } else {
+            v_next
+        };
         self.v = v;
         self.samples += 1;
-        self.delay[self.at] = v;
-        self.at += 1;
-        if self.at == self.delay.len() {
-            self.at = 0;
-        }
-        self.delayed = self.delay[self.at];
+        let at = self.at.min(Blep::LATENCY);
+        self.delay[at] = v;
+        let next = if at >= Blep::LATENCY { 0 } else { at + 1 };
+        self.at = next;
+        self.delayed = self.delay[next];
         self.delayed + self.blep.take()
     }
 
@@ -975,6 +1139,68 @@ mod blamp_tests {
             }
             let err = (sum - exact) / exact;
             assert!(err.abs() < 1e-4, "phase {phase}: area off by {err:e}");
+        }
+    }
+
+    #[test]
+    fn blep_and_blamp_transposed_match_direct_formula_bit_exact() {
+        let flat_step = Blep::table();
+        let mut flat_ramp = vec![0.0; flat_step.len()];
+        for j in 1..flat_step.len() {
+            flat_ramp[j] =
+                flat_ramp[j - 1] + 0.5 * (flat_step[j] + flat_step[j - 1]) / Blep::PHASES as f64;
+        }
+        let rate = 48_000.0;
+        let dt = 1.0 / rate;
+        for &frac in &[0.0_f64, 1e-6, 0.25, 0.5, 0.731_9, 0.999_999, 1.0] {
+            let d = (1.0 - frac).clamp(0.0, 1.0);
+            let base = d * Blep::PHASES as f64;
+            let (j0, w) = if base >= Blep::PHASES as f64 {
+                (Blep::PHASES - 1, 1.0)
+            } else {
+                let j0 = base as usize;
+                (j0, base - j0 as f64)
+            };
+            let w1 = 1.0 - w;
+            for align in 0..Blep::TAPS {
+                let mut blep = Blep::new();
+                let mut blamp = Blamp::new(rate);
+                for _ in 0..align {
+                    let _ = blep.take();
+                    let _ = blamp.take();
+                }
+                let height = -1.75;
+                let slope = 4200.0;
+                let scale = slope * dt;
+                blep.step_fast(height, frac);
+                blamp.kink(slope, frac);
+                for k in 0..Blep::TAPS {
+                    let j = k * Blep::PHASES + j0;
+                    let exp_b = 0.0
+                        + if k < Blep::LATENCY {
+                            height * (flat_step[j] * w1 + flat_step[j + 1] * w)
+                        } else {
+                            height * (flat_step[j] * w1 + flat_step[j + 1] * w - 1.0)
+                        };
+                    assert_eq!(
+                        blep.take().to_bits(),
+                        exp_b.to_bits(),
+                        "Blep mismatch at frac={frac} align={align} k={k}"
+                    );
+                    let rb = flat_ramp[j] * w1 + flat_ramp[j + 1] * w;
+                    let exp_r = 0.0
+                        + if k < Blep::LATENCY {
+                            scale * rb
+                        } else {
+                            scale * (rb - (k as f64 + d - Blep::LATENCY as f64))
+                        };
+                    assert_eq!(
+                        blamp.take().to_bits(),
+                        exp_r.to_bits(),
+                        "Blamp mismatch at frac={frac} align={align} k={k}"
+                    );
+                }
+            }
         }
     }
 }

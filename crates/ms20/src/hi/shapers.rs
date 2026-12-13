@@ -844,66 +844,82 @@ impl Shapers {
         (vr, self.inverse_gain(vr, vb, l, dls))
     }
 
+    #[inline(never)]
+    fn handle_resets(&mut self, seg: &Segment, current: f64) {
+        let h = self.h;
+        let inv_h = self.inv_h;
+        let has_tri = self.has_tri;
+        let keep = self.vb;
+        for k in 0..seg.count {
+            let low = self.follow(seg.reset_from[k], self.vc) - self.vc;
+            let high = self.follow(seg.top, self.vc) - self.vc;
+            let (_, g_low) = self.inverse(low);
+            let (_, g_high) = self.inverse(high);
+            let frac = seg.resets[k];
+            self.saw_steps.step(high - low, frac);
+            let (before, after) = (-g_low * seg.slope, -g_high * seg.slope);
+            self.saw_kinks.kink(after - before, frac);
+            if has_tri {
+                // The triangle's glitch: a pulse of its area, a quarter of a microsecond wide.
+                let area = self.glitch_at(current);
+                if area != 0.0 {
+                    let w = 0.25e-6 * inv_h;
+                    let (a, b) = if frac + w <= 1.0 {
+                        (frac, frac + w)
+                    } else {
+                        (frac - w, frac)
+                    };
+                    let height = area / (w * h);
+                    self.triangle_steps.step(height, a.max(0.0));
+                    self.triangle_steps.step(-height, b.min(1.0));
+                }
+                self.triangle_steps
+                    .step(self.triangle_at(high) - self.triangle_at(low), frac);
+                self.triangle_kinks.kink(
+                    self.triangle_slope(high) * after - self.triangle_slope(low) * before,
+                    frac,
+                );
+            }
+        }
+        self.vb = keep;
+    }
+
+    #[inline(never)]
+    fn handle_kink_crossings(&mut self, seg: &Segment, vr_kink: f64, vb_kink: f64, l_kink: f64) {
+        let h = self.h;
+        let inv_h = self.inv_h;
+        let mut t = 0.0;
+        let mut v = seg.v0;
+        for k in 0..=seg.count {
+            let end = if k < seg.count { seg.resets[k] * h } else { h };
+            let v_end = v - seg.slope * (end - t);
+            if v > vr_kink && v_end <= vr_kink {
+                let g = self.inverse_gain(vr_kink, vb_kink, l_kink, self.kink_load.1);
+                let at = t + (v - vr_kink) / seg.slope;
+                let ds = -g * seg.slope;
+                self.triangle_kinks
+                    .kink((self.below - self.above) * ds, at * inv_h);
+            }
+            t = end;
+            v = seg.top;
+        }
+    }
+
     /// One sample after the core's: its outputs aligned with the core's.
     pub fn tick(&mut self, core: &Core) -> Outputs {
         let seg = *core.segment();
         let h = self.h;
-        let inv_h = self.inv_h;
         let has_tri = self.has_tri;
         // Each reset: the saw's and triangle's jumps (steps), and their changes of slope there
         // (the follower's slope and the triangle's differ either side of the jump).
         if seg.count > 0 {
-            let keep = self.vb;
-            for k in 0..seg.count {
-                let low = self.follow(seg.reset_from[k], self.vc) - self.vc;
-                let high = self.follow(seg.top, self.vc) - self.vc;
-                let (_, g_low) = self.inverse(low);
-                let (_, g_high) = self.inverse(high);
-                let frac = seg.resets[k];
-                self.saw_steps.step(high - low, frac);
-                let (before, after) = (-g_low * seg.slope, -g_high * seg.slope);
-                self.saw_kinks.kink(after - before, frac);
-                if has_tri {
-                    // The triangle's glitch: a pulse of its area, a quarter of a microsecond wide.
-                    let area = self.glitch_at(core.current());
-                    if area != 0.0 {
-                        let w = 0.25e-6 * inv_h;
-                        let (a, b) = if frac + w <= 1.0 {
-                            (frac, frac + w)
-                        } else {
-                            (frac - w, frac)
-                        };
-                        let height = area / (w * h);
-                        self.triangle_steps.step(height, a.max(0.0));
-                        self.triangle_steps.step(-height, b.min(1.0));
-                    }
-                    self.triangle_steps
-                        .step(self.triangle_at(high) - self.triangle_at(low), frac);
-                    self.triangle_kinks.kink(
-                        self.triangle_slope(high) * after - self.triangle_slope(low) * before,
-                        frac,
-                    );
-                }
-            }
-            self.vb = keep;
+            self.handle_resets(&seg, core.current());
         }
         // The triangle's kink where the falling ideal saw crosses it.
         if has_tri {
             let (vr_kink, vb_kink, l_kink) = self.inverse_vr_only(self.kink, self.kink_load.0);
-            let mut t = 0.0;
-            let mut v = seg.v0;
-            for k in 0..=seg.count {
-                let end = if k < seg.count { seg.resets[k] * h } else { h };
-                let v_end = v - seg.slope * (end - t);
-                if v > vr_kink && v_end <= vr_kink {
-                    let g = self.inverse_gain(vr_kink, vb_kink, l_kink, self.kink_load.1);
-                    let at = t + (v - vr_kink) / seg.slope;
-                    let ds = -g * seg.slope;
-                    self.triangle_kinks
-                        .kink((self.below - self.above) * ds, at * inv_h);
-                }
-                t = end;
-                v = seg.top;
+            if seg.count > 0 || (seg.v0 > vr_kink && seg.v0 - seg.slope * h <= vr_kink) {
+                self.handle_kink_crossings(&seg, vr_kink, vb_kink, l_kink);
             }
         }
         // Everything at the ideal ramp's undelayed instant (the comparator's input needs the
@@ -917,9 +933,10 @@ impl Shapers {
         } else {
             f64::NAN
         };
-        self.late[self.at] = [vb, vs, tri_now];
+        let at = self.at.min(Blep::LATENCY);
+        self.late[at] = [vb, vs, tri_now];
         let pulse = self.comparator_lazy(&seg, || core.shape_now());
-        let [b, s, t] = self.late[self.at];
+        let [b, s, t] = self.late[self.at.min(Blep::LATENCY)];
         let triangle = if has_tri {
             t + self.triangle_steps.take() + self.triangle_kinks.take()
         } else {
@@ -933,88 +950,60 @@ impl Shapers {
         }
     }
 
-    /// The comparator over one sample; returns its output delayed.
-    #[cfg(test)]
-    fn comparator(&mut self, seg: &Segment, shape: &[f64; SHAPE]) -> f64 {
-        self.comparator_lazy(seg, || *shape)
+    #[inline(never)]
+    fn comparator_active_fast(
+        &mut self,
+        seg: &Segment,
+        vr_switch: f64,
+        vb_sw: f64,
+        l_sw: f64,
+    ) -> f64 {
+        let h = self.h;
+        let inv_h = self.inv_h;
+        let gain = self.inverse_gain(vr_switch, vb_sw, l_sw, self.ref_load.1);
+        let d0 = gain * (vr_switch - seg.v0);
+        let q = gain * seg.slope;
+        let (x1, _) = self.run_signed(self.x, d0, q, 0.0, h);
+        for side in 0..2 {
+            let (w, m1, m2) = self.curve[side];
+            if w != 0.0 {
+                let mean = m1 / w;
+                let spread = (m2 / w - mean * mean).max(0.0).sqrt();
+                for at in [mean - spread, mean + spread] {
+                    self.pulse_kinks.kink(0.5 * w, (at * inv_h).clamp(0.0, 1.0));
+                }
+            }
+        }
+        self.curve = [(0.0, 0.0, 0.0); 2];
+        self.x = x1;
+        let at = self.at.min(Blep::LATENCY);
+        self.delay[at] = x1;
+        let next = if at >= Blep::LATENCY { 0 } else { at + 1 };
+        self.at = next;
+        (self.delay[next] + self.pulse_kinks.take()) * self.k_out_pulse
     }
 
-    /// The comparator over one sample; returns its output delayed. Its input follows the ideal
-    /// ramp, and through each reset (from `SHAPE_PRE` before the ideal jump to `SHAPE_POST` after
-    /// it) the real ramp: the falling line plus the reset's recorded rise. A reset due within
-    /// `SHAPE_PRE` after the sample is predicted at the present slope.
-    fn comparator_lazy(&mut self, seg: &Segment, get_shape: impl FnOnce() -> [f64; SHAPE]) -> f64 {
-        self.crossings.count = 0;
-        let (vr_switch, vb_sw, l_sw) = self.inverse_vr_only(self.reference, self.ref_load.0);
+    #[inline(never)]
+    #[allow(clippy::too_many_arguments)]
+    fn comparator_slow(
+        &mut self,
+        seg: &Segment,
+        vr_switch: f64,
+        vb_sw: f64,
+        l_sw: f64,
+        resets: &[f64; 6],
+        n: usize,
+        shape: [f64; SHAPE],
+    ) -> f64 {
         let h = self.h;
-        // Resets whose windows touch this sample, as times from the sample's start.
-        let mut resets = [f64::NAN; 6];
-        let mut n = 0;
-        if self.since_reset.is_finite() && self.since_reset < SHAPE_POST {
-            resets[n] = -self.since_reset;
-            n += 1;
-        }
-        for k in 0..seg.count {
-            resets[n] = seg.resets[k] * h;
-            n += 1;
-        }
-        let v_end = if seg.count == 0 {
-            seg.v0 - seg.slope * h
-        } else {
-            ideal(seg, h, h)
-        };
-        if seg.slope > 0.0 && v_end - seg.threshold < SHAPE_PRE * seg.slope && n < resets.len() {
-            resets[n] = h + (v_end - seg.threshold) / seg.slope;
-            n += 1;
-        }
         let inv_h = self.inv_h;
         let (lo, hi) = (self.x_lo, self.x_hi);
-        // Fast path (>95% of all samples): no reset and no reset window touches this sample, so
-        // the ramp is a single straight line from `seg.v0` to `v_end` across `[0, h]`.
-        // Follower gain is strictly positive, so `outwards(v)` depends only on `vr_switch - v`.
-        if n == 0 && seg.count == 0 {
-            self.since_reset += h;
-            let clamped_out = (self.x >= hi && vr_switch > seg.v0 && vr_switch > v_end)
-                || (self.x <= lo && vr_switch < seg.v0 && vr_switch < v_end);
-            if clamped_out {
-                self.delay[self.at] = self.x;
-                self.at += 1;
-                if self.at == self.delay.len() {
-                    self.at = 0;
-                }
-                return (self.delay[self.at] + self.pulse_kinks.take()) * self.k_out_pulse;
-            }
-            let gain = self.inverse_gain(vr_switch, vb_sw, l_sw, self.ref_load.1);
-            let d0 = gain * (vr_switch - seg.v0);
-            let q = gain * seg.slope;
-            let (x1, _) = self.run_signed(self.x, d0, q, 0.0, h);
-            for side in 0..2 {
-                let (w, m1, m2) = self.curve[side];
-                if w != 0.0 {
-                    let mean = m1 / w;
-                    let spread = (m2 / w - mean * mean).max(0.0).sqrt();
-                    for at in [mean - spread, mean + spread] {
-                        self.pulse_kinks.kink(0.5 * w, (at * inv_h).clamp(0.0, 1.0));
-                    }
-                }
-            }
-            self.curve = [(0.0, 0.0, 0.0); 2];
-            self.x = x1;
-            self.delay[self.at] = x1;
-            self.at += 1;
-            if self.at == self.delay.len() {
-                self.at = 0;
-            }
-            return (self.delay[self.at] + self.pulse_kinks.take()) * self.k_out_pulse;
-        }
-
         let gain = self.inverse_gain(vr_switch, vb_sw, l_sw, self.ref_load.1);
         let outwards = |v: f64| {
             let d = gain * (vr_switch - v);
             (self.x >= hi && d > 0.0) || (self.x <= lo && d < 0.0)
         };
 
-        let shape = get_shape();
         let window = &resets[..n];
         // The ramp at `t` in the sample.
         let ramp = |t: f64| -> f64 {
@@ -1063,12 +1052,11 @@ impl Shapers {
             } else {
                 self.since_reset + h
             };
-            self.delay[self.at] = self.x;
-            self.at += 1;
-            if self.at == self.delay.len() {
-                self.at = 0;
-            }
-            return (self.delay[self.at] + self.pulse_kinks.take()) * self.k_out_pulse;
+            let at = self.at.min(Blep::LATENCY);
+            self.delay[at] = self.x;
+            let next = if at >= Blep::LATENCY { 0 } else { at + 1 };
+            self.at = next;
+            return (self.delay[next] + self.pulse_kinks.take()) * self.k_out_pulse;
         }
         let mut x = self.x;
         let mut prev = cuts[0];
@@ -1115,12 +1103,67 @@ impl Shapers {
         }
         self.curve = [(0.0, 0.0, 0.0); 2];
         self.x = x;
-        self.delay[self.at] = x;
-        self.at += 1;
-        if self.at == self.delay.len() {
-            self.at = 0;
+        let at = self.at.min(Blep::LATENCY);
+        self.delay[at] = x;
+        let next = if at >= Blep::LATENCY { 0 } else { at + 1 };
+        self.at = next;
+        (self.delay[next] + self.pulse_kinks.take()) * self.k_out_pulse
+    }
+
+    /// The comparator over one sample; returns its output delayed.
+    #[cfg(test)]
+    fn comparator(&mut self, seg: &Segment, shape: &[f64; SHAPE]) -> f64 {
+        self.comparator_lazy(seg, || *shape)
+    }
+
+    /// The comparator over one sample; returns its output delayed. Its input follows the ideal
+    /// ramp, and through each reset (from `SHAPE_PRE` before the ideal jump to `SHAPE_POST` after
+    /// it) the real ramp: the falling line plus the reset's recorded rise. A reset due within
+    /// `SHAPE_PRE` after the sample is predicted at the present slope.
+    #[inline]
+    fn comparator_lazy(&mut self, seg: &Segment, get_shape: impl FnOnce() -> [f64; SHAPE]) -> f64 {
+        self.crossings.count = 0;
+        let (vr_switch, vb_sw, l_sw) = self.inverse_vr_only(self.reference, self.ref_load.0);
+        let h = self.h;
+        // Resets whose windows touch this sample, as times from the sample's start.
+        let mut resets = [f64::NAN; 6];
+        let mut n = 0;
+        if self.since_reset.is_finite() && self.since_reset < SHAPE_POST {
+            resets[n] = -self.since_reset;
+            n += 1;
         }
-        (self.delay[self.at] + self.pulse_kinks.take()) * self.k_out_pulse
+        for k in 0..seg.count {
+            resets[n] = seg.resets[k] * h;
+            n += 1;
+        }
+        let v_end = if seg.count == 0 {
+            seg.v0 - seg.slope * h
+        } else {
+            ideal(seg, h, h)
+        };
+        if seg.slope > 0.0 && v_end - seg.threshold < SHAPE_PRE * seg.slope && n < resets.len() {
+            resets[n] = h + (v_end - seg.threshold) / seg.slope;
+            n += 1;
+        }
+        // Fast path (>95% of all samples): no reset and no reset window touches this sample, so
+        // the ramp is a single straight line from `seg.v0` to `v_end` across `[0, h]`.
+        // Follower gain is strictly positive, so `outwards(v)` depends only on `vr_switch - v`.
+        if n == 0 && seg.count == 0 {
+            self.since_reset += h;
+            let clamped_out = (self.x >= self.x_hi && vr_switch > seg.v0 && vr_switch > v_end)
+                || (self.x <= self.x_lo && vr_switch < seg.v0 && vr_switch < v_end);
+            if clamped_out {
+                let at = self.at.min(Blep::LATENCY);
+                self.delay[at] = self.x;
+                let next = if at >= Blep::LATENCY { 0 } else { at + 1 };
+                self.at = next;
+                return (self.delay[next] + self.pulse_kinks.take()) * self.k_out_pulse;
+            }
+            return self.comparator_active_fast(seg, vr_switch, vb_sw, l_sw);
+        }
+
+        let shape = get_shape();
+        self.comparator_slow(seg, vr_switch, vb_sw, l_sw, &resets, n, shape)
     }
 
     /// The node's slope at `x` with input `d` (zero while it is clamped and pushed outwards);

@@ -3401,23 +3401,16 @@ impl Envelope {
         Ok(())
     }
 
-    /// Advance by `seconds` with the S-trigger moving linearly from `from` to `to` volts.
-    pub fn advance(&mut self, from: f64, to: f64, seconds: f64) -> Result<Output, String> {
-        if !from.is_finite()
-            || !to.is_finite()
-            || !(-1.0..=16.0).contains(&from)
-            || !(-1.0..=16.0).contains(&to)
-            || !seconds.is_finite()
-            || seconds <= 0.0
-            || seconds > 1e-3
-        {
-            return Err("invalid EG2 trigger or time".into());
-        }
-        let end = self.time + seconds;
+    #[cold]
+    #[inline(never)]
+    fn advance_slow(
+        &mut self,
+        from: f64,
+        to: f64,
+        seconds: f64,
+        end: f64,
+    ) -> Result<Output, String> {
         if self.d.detail.q22 == Q22Edge::Prepared {
-            // An edge is laid out as the trigger comes within 1.5 V of Q22's threshold,
-            // its crossing extrapolated along this interval's slope, so that what the edge
-            // does before the crossing falls in time.
             let th = self.d.trigger;
             let slope = (to - from) / seconds;
             if self.edge_plan.is_none() && slope != 0.0 && (slope > 0.0) != self.q22_on {
@@ -3471,6 +3464,77 @@ impl Envelope {
             return Err("non-finite EG2 output".into());
         }
         Ok(out)
+    }
+
+    #[inline(never)]
+    fn handle_vca_enter(&mut self, end: f64, vca: f64) -> Result<(), String> {
+        self.comparator_to(end)?;
+        if self.d.detail.comparator_window {
+            self.open_window(end);
+            self.comp.ag_rate = 0.0;
+            self.comp.h = 1e-6;
+        } else if vca >= self.d.vca_switch {
+            // Switch-only simplification: the gate flips at the DC threshold.
+            self.comp.mode = Mode::Saturated;
+            self.comp.s[0] = 0.0;
+            self.gates.attack = self.d.attack_high;
+            self.gates_dirty = true;
+            self.record(end, Event::AttackOff);
+        }
+        Ok(())
+    }
+
+    /// Advance by `seconds` with the S-trigger moving linearly from `from` to `to` volts.
+    #[inline]
+    pub fn advance(&mut self, from: f64, to: f64, seconds: f64) -> Result<Output, String> {
+        if !(-1.0..=16.0).contains(&from)
+            || !(-1.0..=16.0).contains(&to)
+            || !seconds.is_finite()
+            || seconds <= 0.0
+            || seconds > 1e-3
+        {
+            return Err("invalid EG2 trigger or time".into());
+        }
+        let end = self.time + seconds;
+        // Steady-state fast path (>99% of host samples): prepared Q22 edge, constant trigger,
+        // no pending events/schedules, comparator outside its BDF2 window.
+        if self.d.detail.q22 == Q22Edge::Prepared
+            && from == to
+            && self.pending.is_none()
+            && self.tail.is_none()
+            && self.transition.is_none()
+            && self.transition_from.is_none()
+            && self.edge_plan.is_none()
+            && self.comp.mode != Mode::Window
+        {
+            let dt = end - self.time;
+            let out = if dt > 0.0 {
+                if self.comp.mode == Mode::Off {
+                    let (a, b) = self.d.attack_off;
+                    self.comp.ag = a + b * self.contour.present().vca;
+                    self.gates.attack = self.comp.ag;
+                }
+                let restart = self.gates_dirty;
+                let out = self.contour.step(self.gates, dt, restart)?;
+                if restart {
+                    self.counters.contour_restarts += 1;
+                    self.gates_dirty = false;
+                }
+                if self.comp.mode == Mode::Off && out.vca >= self.d.vca_enter {
+                    self.handle_vca_enter(end, out.vca)?;
+                }
+                self.time = end;
+                out
+            } else {
+                self.time = end;
+                self.contour.present()
+            };
+            if !out.vca.is_finite() || !out.reverse.is_finite() {
+                return Err("non-finite EG2 output".into());
+            }
+            return Ok(out);
+        }
+        self.advance_slow(from, to, seconds, end)
     }
 }
 

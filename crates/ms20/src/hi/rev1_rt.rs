@@ -317,74 +317,51 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize, const K: us
             }
         }
 
-        // Update block matrices in place via Schur complement.
+        // Update block matrices in place via Schur complement (contiguous row axpy, skipping
+        // exact-zero coupling entries while preserving the exact `k = 0..K` addition order).
+        #[inline(always)]
+        fn axpy<const N: usize>(y: &mut [f64; N], a: f64, x: &[f64; N]) {
+            for (y, &x) in y.iter_mut().zip(x) {
+                *y += a * x;
+            }
+        }
         for i in 0..P {
-            for j in 0..S {
-                let mut v = self.ap0[i][j];
-                for k in 0..K {
-                    v += self.z_pq[i][k] * t_h[k][j];
+            block.ap[i] = self.ap0[i];
+            block.bp[i] = self.bp0[i];
+            block.k[i] = self.k0[i];
+            for k in 0..K {
+                let z = self.z_pq[i][k];
+                if z != 0.0 {
+                    axpy(&mut block.ap[i], z, &t_h[k]);
+                    axpy(&mut block.bp[i], z, &t_u[k]);
+                    axpy(&mut block.k[i], z, &t_y[k]);
                 }
-                block.ap[i][j] = v;
-            }
-            for j in 0..U {
-                let mut v = self.bp0[i][j];
-                for k in 0..K {
-                    v += self.z_pq[i][k] * t_u[k][j];
-                }
-                block.bp[i][j] = v;
-            }
-            for j in 0..P {
-                let mut v = self.k0[i][j];
-                for k in 0..K {
-                    v += self.z_pq[i][k] * t_y[k][j];
-                }
-                block.k[i][j] = v;
             }
         }
         for i in 0..S {
-            for j in 0..S {
-                let mut v = self.phi0[i][j];
-                for k in 0..K {
-                    v += self.z_phi_q[i][k] * t_h[k][j];
+            block.phi[i] = self.phi0[i];
+            block.gam[i] = self.gam0[i];
+            block.psi[i] = self.psi0[i];
+            for k in 0..K {
+                let z = self.z_phi_q[i][k];
+                if z != 0.0 {
+                    axpy(&mut block.phi[i], z, &t_h[k]);
+                    axpy(&mut block.gam[i], z, &t_u[k]);
+                    axpy(&mut block.psi[i], z, &t_y[k]);
                 }
-                block.phi[i][j] = v;
-            }
-            for j in 0..U {
-                let mut v = self.gam0[i][j];
-                for k in 0..K {
-                    v += self.z_phi_q[i][k] * t_u[k][j];
-                }
-                block.gam[i][j] = v;
-            }
-            for j in 0..P {
-                let mut v = self.psi0[i][j];
-                for k in 0..K {
-                    v += self.z_phi_q[i][k] * t_y[k][j];
-                }
-                block.psi[i][j] = v;
             }
         }
         for i in 0..O {
-            for j in 0..S {
-                let mut v = self.ao0[i][j];
-                for k in 0..K {
-                    v += self.z_oq[i][k] * t_h[k][j];
+            block.ao[i] = self.ao0[i];
+            block.bo[i] = self.bo0[i];
+            block.ko[i] = self.ko0[i];
+            for k in 0..K {
+                let z = self.z_oq[i][k];
+                if z != 0.0 {
+                    axpy(&mut block.ao[i], z, &t_h[k]);
+                    axpy(&mut block.bo[i], z, &t_u[k]);
+                    axpy(&mut block.ko[i], z, &t_y[k]);
                 }
-                block.ao[i][j] = v;
-            }
-            for j in 0..U {
-                let mut v = self.bo0[i][j];
-                for k in 0..K {
-                    v += self.z_oq[i][k] * t_u[k][j];
-                }
-                block.bo[i][j] = v;
-            }
-            for j in 0..P {
-                let mut v = self.ko0[i][j];
-                for k in 0..K {
-                    v += self.z_oq[i][k] * t_y[k][j];
-                }
-                block.ko[i][j] = v;
             }
         }
 

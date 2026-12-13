@@ -1586,6 +1586,7 @@ impl Eg1 {
     /// `env` after `len` s with `control` going linearly from `t0` to `t1`: fourth-order
     /// Runge-Kutta, or Heun's second order where a step is under [`HEUN_SPAN`] of env's
     /// local time constant (its error there is under a microvolt over the whole contour).
+    #[inline]
     fn envelope(&mut self, len: f64, t0: f64, t1: f64) {
         // Settled: env's slope moves it less than a picovolt and `control` holds still.
         if (self.slope * len).abs() < 1e-12
@@ -1594,6 +1595,11 @@ impl Eg1 {
         {
             return;
         }
+        self.envelope_integrate(len, t0, t1);
+    }
+
+    #[inline(never)]
+    fn envelope_integrate(&mut self, len: f64, t0: f64, t1: f64) {
         self.settled_at = t1;
         let n = (len / self.controls.h_env).ceil().max(1.0) as usize;
         let k = len / n as f64;
@@ -1685,14 +1691,10 @@ impl Eg1 {
         (g, t)
     }
 
-    /// Advances `len` s in the static Q20 state (outside key-edge transients).
-    fn run(&mut self, len: f64) {
+    #[inline(never)]
+    fn run_active(&mut self, len: f64) {
         let mid = 0.5 * self.vdd;
         let (y0, g0, t0) = (self.y, self.g, self.t);
-        if self.still {
-            self.envelope(len, t0, t0);
-            return;
-        }
         let (u0, c0) = (self.u, self.c);
         let (y1, g1, t1) = self.delay_step(y0, g0, t0, len, false);
         let fast =
@@ -1730,7 +1732,18 @@ impl Eg1 {
         }
     }
 
+    /// Advances `len` s in the static Q20 state (outside key-edge transients).
+    #[inline]
+    fn run(&mut self, len: f64) {
+        if self.still {
+            self.envelope(len, self.t, self.t);
+            return;
+        }
+        self.run_active(len);
+    }
+
     /// Advances `len` s with Q20's switching charges active, trigger linear from `from` to `to`.
+    #[inline(never)]
     fn run_edge(&mut self, from: f64, to: f64, len: f64) {
         let mid = 0.5 * self.vdd;
         let n = (len / EDGE_STEP).ceil().max(1.0) as usize;
@@ -1807,25 +1820,33 @@ impl Eg1 {
         }
     }
 
+    #[inline]
     fn run_segment(&mut self, from: f64, to: f64, len: f64) {
         let settled = if self.key {
             (to - self.q20.levels.down).abs() < 1e-3
         } else {
             to >= self.q20.levels.up - 1e-4
         };
-        if !self.edge_active && ((to - from).abs() > 1e-9 || !settled) {
+        if !self.edge_active && (to - from).abs() <= 1e-9 && settled {
+            self.run(len);
+            return;
+        }
+        self.run_segment_edge(from, to, len);
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn run_segment_edge(&mut self, from: f64, to: f64, len: f64) {
+        if !self.edge_active {
             let z = self.k_y * self.y + self.k_t * self.t + self.k_g * self.g;
             self.enter_edge(from, z);
         }
-        if self.edge_active {
-            self.run_edge(from, to, len);
-        } else {
-            self.run(len);
-        }
+        self.run_edge(from, to, len);
     }
 
     /// Advances `seconds` with the trigger going linearly from `from` to `to` V; returns the
     /// outputs at the end.
+    #[inline]
     pub fn advance(&mut self, from: f64, to: f64, seconds: f64) -> Result<Output, String> {
         if !from.is_finite() || !to.is_finite() || !seconds.is_finite() || seconds <= 0.0 {
             return Err("invalid EG1 step".into());
@@ -1834,31 +1855,38 @@ impl Eg1 {
             return Err("an EG1 step longer than a millisecond".into());
         }
         let th = self.shared.threshold;
-        // A key is held below the threshold (the S-trigger's low).
-        let held = |v: f64| v < th;
-        let mut done = 0.0;
-        let mut cur = from;
-        if held(from) != held(to) {
-            let f = ((th - from) / (to - from)).clamp(0.0, 1.0);
-            let at = f * seconds;
-            if at > 0.0 {
-                self.run_segment(from, th, at);
-            }
-            self.time += at;
-            done = at;
-            cur = th;
-            let e = if held(to) {
-                Event::KeyDown
-            } else {
-                Event::KeyUp
-            };
-            let now = self.time;
-            self.log(now, e);
+        if (from < th) == (to < th) {
+            let t0 = self.time;
+            self.run_segment(from, to, seconds);
+            self.time = t0 + seconds;
+            self.trigger = to;
+            return Ok(self.output());
         }
-        let left = seconds - done;
+        self.advance_crossing(from, to, seconds)
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn advance_crossing(&mut self, from: f64, to: f64, seconds: f64) -> Result<Output, String> {
+        let th = self.shared.threshold;
+        let held = |v: f64| v < th;
+        let f = ((th - from) / (to - from)).clamp(0.0, 1.0);
+        let at = f * seconds;
+        if at > 0.0 {
+            self.run_segment(from, th, at);
+        }
+        self.time += at;
+        let e = if held(to) {
+            Event::KeyDown
+        } else {
+            Event::KeyUp
+        };
+        let now = self.time;
+        self.log(now, e);
+        let left = seconds - at;
         if left > 0.0 {
             let t0 = self.time;
-            self.run_segment(cur, to, left);
+            self.run_segment(th, to, left);
             self.time = t0 + left;
         }
         self.trigger = to;

@@ -97,25 +97,27 @@ impl Up2 {
     /// interpolated).
     #[inline]
     pub fn load(&mut self, v: f64) {
-        self.at += 1;
-        if self.at == HALF_LEN {
-            self.at = 0;
+        let mut at = self.at + 1;
+        if at >= HALF_LEN {
+            at = 0;
         }
-        self.x[self.at] = v;
-        self.x[self.at + HALF_LEN] = v;
+        self.at = at;
+        self.x[at] = v;
+        self.x[at + HALF_LEN] = v;
     }
 
     /// One input sample in, two output samples out.
     #[inline]
     pub fn push(&mut self, v: f64) -> (f64, f64) {
-        self.at += 1;
-        if self.at == HALF_LEN {
-            self.at = 0;
+        let mut at = self.at + 1;
+        if at >= HALF_LEN {
+            at = 0;
         }
-        self.x[self.at] = v;
-        self.x[self.at + HALF_LEN] = v;
+        self.at = at;
+        self.x[at] = v;
+        self.x[at + HALF_LEN] = v;
         // Newest input at `at + HALF_LEN`, oldest at `at + 1`.
-        let x = &self.x[self.at + 1..self.at + 1 + HALF_LEN];
+        let x = &self.x[at + 1..at + 1 + HALF_LEN];
         // Even phase of a unit-DC-gain half-band filter is the centre sample alone.
         let even = x[D];
         // Odd phase: 21 symmetric pairs (`x[1 + k] + x[42 - k]`), 4-way accumulated for FMA ILP.
@@ -187,13 +189,13 @@ impl Down2 {
     #[inline]
     pub fn push(&mut self, a: f64, b: f64) -> f64 {
         let mut at = self.at + 1;
-        if at == N {
+        if at >= N {
             at = 0;
         }
         self.x[at] = a;
         self.x[at + N] = a;
         at += 1;
-        if at == N {
+        if at >= N {
             at = 0;
         }
         self.x[at] = b;

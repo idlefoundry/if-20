@@ -404,12 +404,14 @@ impl RateTiming {
         self.timing.counters()
     }
 
+    #[inline]
     fn at(&self, time: f64) -> [f64; 2] {
         let s = time / self.h;
         self.curve
             .map(|c| c[0] + s * (c[1] + s * (c[2] + s * c[3])))
     }
 
+    #[inline(never)]
     fn prepare(&mut self, g: Gates) -> Result<(), String> {
         let e0 = self.timing.env;
         let (i0, j0, w0, dw0) = self.timing.current(e0, g)?;
@@ -448,16 +450,34 @@ impl RateTiming {
         Ok(())
     }
 
+    #[inline]
     pub fn step(&mut self, gates: Gates, seconds: f64, event: bool) -> Result<Output, String> {
         if !seconds.is_finite()
             || seconds <= 0.0
             || seconds > 1e-3
-            || [gates.attack, gates.decay, gates.hold]
-                .iter()
-                .any(|v| !v.is_finite() || !(-1.0..=16.0).contains(v))
+            || !(-1.0..=16.0).contains(&gates.attack)
+            || !(-1.0..=16.0).contains(&gates.decay)
+            || !(-1.0..=16.0).contains(&gates.hold)
         {
             return Err("invalid EG2 contour input".into());
         }
+        if !event && self.ready && seconds <= self.h - self.elapsed {
+            self.elapsed += seconds;
+        } else {
+            self.step_slow(gates, seconds, event)?;
+        }
+        let [env, sustain] = self.at(self.elapsed);
+        if !env.is_finite() || !sustain.is_finite() {
+            return Err("non-finite EG2 contour output".into());
+        }
+        Ok(Output {
+            vca: env,
+            reverse: sustain - env,
+        })
+    }
+
+    #[inline(never)]
+    fn step_slow(&mut self, gates: Gates, seconds: f64, event: bool) -> Result<(), String> {
         if event && self.ready {
             self.timing.env = self.at(self.elapsed)[0];
             self.ready = false;
@@ -474,14 +494,7 @@ impl RateTiming {
                 break;
             }
         }
-        let [env, sustain] = self.at(self.elapsed);
-        if !env.is_finite() || !sustain.is_finite() {
-            return Err("non-finite EG2 contour output".into());
-        }
-        Ok(Output {
-            vca: env,
-            reverse: sustain - env,
-        })
+        Ok(())
     }
 }
 
