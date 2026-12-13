@@ -828,34 +828,37 @@ impl Ms20Window {
             return;
         }
         let routing = self.params.lfo_patch.patch.routing();
-        let fw = self.panel.manifest.face.w as f32;
-        let fh = self.panel.active_h() as f32;
+        Self::hover_lfo_target(&mut self.panel, &routing, pt);
+    }
 
-        if let Some(cur_t) = self.panel.lfo_popup {
-            if let Some(anc) = self.panel.anchor_for_target(cur_t) {
+    fn hover_lfo_target(panel: &mut PanelRenderer, routing: &crate::lfo::LfoRouting, pt: [f32; 2]) {
+        let fw = panel.manifest.face.w as f32;
+        let fh = panel.active_h() as f32;
+
+        if let Some(cur_t) = panel.lfo_popup {
+            if let Some(anc) = panel.anchor_for_target(cur_t) {
                 let sources = routing.sources_on(cur_t);
                 if !sources.is_empty()
                     && popup_hover_zone_contains(anc, sources.len(), fw, fh, pt[0], pt[1])
                 {
-                    self.panel.lfo_popup_hover = hit_popup(anc, &sources, fw, fh, pt[0], pt[1]);
+                    panel.lfo_popup_hover = hit_popup(anc, &sources, fw, fh, pt[0], pt[1]);
                     return;
                 }
             }
         }
 
-        if let Some(target) = self.panel.modulatable_target_at(pt[0], pt[1]) {
+        if let Some(target) = panel.modulatable_target_at(pt[0], pt[1]) {
             let sources = routing.sources_on(target);
             if !sources.is_empty() {
-                self.panel.lfo_popup = Some(target);
-                self.panel.lfo_popup_hover = self
-                    .panel
+                panel.lfo_popup = Some(target);
+                panel.lfo_popup_hover = panel
                     .anchor_for_target(target)
                     .and_then(|anc| hit_popup(anc, &sources, fw, fh, pt[0], pt[1]));
                 return;
             }
         }
-        self.panel.lfo_popup = None;
-        self.panel.lfo_popup_hover = None;
+        panel.lfo_popup = None;
+        panel.lfo_popup_hover = None;
     }
 
     fn save_panel_cables(&mut self) {

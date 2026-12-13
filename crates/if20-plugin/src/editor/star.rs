@@ -111,7 +111,6 @@ pub(super) fn overlay_open(p: &PanelRenderer) -> bool {
     p.preset_menu_open
         || p.save_prompt.is_some()
         || p.typed_popover.is_some()
-        || p.lfo_popup.is_some()
         || p.lfo_drag.is_some()
         || p.pending_jack.is_some()
         || p.midi_armed.is_some()
@@ -248,9 +247,7 @@ mod tests {
         }
     }
 
-    #[test]
-    fn only_a_primary_click_starts_a_command_and_blocking_does_not_stop_polling() {
-        let now = Instant::now();
+    fn star_with_successful_command(now: Instant) -> Star {
         let prompt = StarPrompt::with(
             config(),
             5,
@@ -269,10 +266,67 @@ mod tests {
             },
             |_| panic!("unexpected browser"),
         );
-        let mut star = Star {
+        Star {
             prompt,
             pause: Pause::None,
-        };
+        }
+    }
+
+    #[test]
+    fn star_card_stays_clickable_across_an_lfo_routed_knob() {
+        use crate::editor::Ms20Window;
+        use crate::lfo::{LfoModTarget, LfoPatch};
+
+        let mut panel = PanelRenderer::new();
+        let target = LfoModTarget::LpCut;
+        let knob = panel.anchor_for_target(target).unwrap();
+        let patch = LfoPatch::new();
+        patch.assign(0, target, 0.5).unwrap();
+        let routing = patch.routing();
+        let start = Instant::now();
+        let mut star = star_with_successful_command(start);
+        let mut now = start + IDLE;
+        panel.set_star_scene(star.frame(overlay_open(&panel), now));
+        let button = [3000., 265.];
+        assert_eq!(panel.star_hit(button), Some(Hit::Star));
+
+        // Start before the knob, cross its centre and finish on Star on GitHub.
+        for step in -8..=32 {
+            let t = step as f32 / 32.;
+            let pt = [
+                knob.cx + t * (button[0] - knob.cx),
+                knob.cy + t * (button[1] - knob.cy),
+            ];
+            now += STEP;
+            star.record_activity(now);
+            if panel.star_hit(pt).is_none() {
+                Ms20Window::hover_lfo_target(&mut panel, &routing, pt);
+            }
+            if step == 0 {
+                assert_eq!(panel.lfo_popup, Some(target));
+            }
+            panel.set_star_scene(star.frame(overlay_open(&panel), now));
+            assert_eq!(
+                panel.star_hit(button),
+                Some(Hit::Star),
+                "step {step}, hover {:?}",
+                panel.lfo_popup
+            );
+        }
+
+        let hit = panel.star_hit(button).unwrap();
+        star.mouse(hit, &press(MouseButton::Left), now);
+        assert!(matches!(star.prompt.scene(), Scene::Starring { .. }));
+        assert!(matches!(
+            star.frame(overlay_open(&panel), now + STEP),
+            Scene::Thanks { .. }
+        ));
+    }
+
+    #[test]
+    fn only_a_primary_click_starts_a_command_and_blocking_does_not_stop_polling() {
+        let now = Instant::now();
+        let mut star = star_with_successful_command(now);
         let click = now + IDLE;
         assert!(matches!(star.frame(false, click), Scene::Prompt { .. }));
         star.mouse(Hit::Card, &press(MouseButton::Left), click);
