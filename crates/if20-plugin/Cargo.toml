@@ -63,3 +63,6 @@ softbuffer = { workspace = true, features = ["x11", "x11-dlopen"] }
 [[example]]
 name = "wave4"
 test = true
+
+[dev-dependencies]
+tempfile.workspace = true

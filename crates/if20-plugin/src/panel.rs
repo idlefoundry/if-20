@@ -8,6 +8,7 @@
 )]
 mod clip;
 use clip::{Edges, CAPACITY};
+pub(crate) mod star_card;
 pub mod wave4;
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -362,6 +363,8 @@ pub struct PanelRenderer {
     pub factory_scroll: usize,
     /// The open menu shows the settings card instead of the presets.
     pub settings_open: bool,
+    star_scene: plugin_kit_update::star::Scene,
+    star_changed: bool,
     /// The settings card's lines (the editor fills them when it opens and after a change).
     pub settings_rows: Vec<SettingsRow>,
     /// The settings card's heading (its page's).
@@ -1162,6 +1165,8 @@ impl PanelRenderer {
             preset_search: String::new(),
             factory_scroll: 0,
             settings_open: false,
+            star_scene: plugin_kit_update::star::Scene::Hidden,
+            star_changed: false,
             settings_rows: Vec::new(),
             settings_title: crate::settings_card::Page::Main.title(),
             accent: None,
@@ -2190,6 +2195,9 @@ impl PanelRenderer {
             }
         }
 
+        if std::mem::take(&mut self.star_changed) && !self.full_dirty {
+            dirty.push(star_card::DAMAGE);
+        }
         if let Some(p) = &self.wave {
             let d = (!self.full_dirty).then_some(&mut *dirty);
             p.advance(
@@ -2261,6 +2269,9 @@ impl PanelRenderer {
             }
             if self.preset_menu_open {
                 self.scratch_elements.push(self.preset_menu_rect());
+            }
+            if self.star_visible() {
+                self.scratch_elements.push(star_card::DAMAGE);
             }
             match self.active_drawer {
                 ActiveDrawer::Panel => {}
@@ -2899,6 +2910,9 @@ impl PanelRenderer {
         // 9. Bottom-right machined resize grip (pinned to currently active panel height)
         if touches_dirty(grip_rect) {
             draw_resize_grip(&mut self.frame, fh as f32, sk);
+        }
+        if self.star_visible() && touches_dirty(star_card::DAMAGE) {
+            star_card::draw(&mut self.frame, &self.star_scene, self.accent);
         }
     }
 
@@ -4282,6 +4296,108 @@ mod tests {
             LedLevels::default(),
             &fx.input(),
         )
+    }
+
+    #[test]
+    fn star_card_hits_only_its_buttons_and_captures_the_background() {
+        use plugin_kit_update::star::Scene;
+        use star_card::Hit;
+
+        let mut p = PanelRenderer::new();
+        assert_eq!(p.star_hit([3000., 265.]), None);
+        p.set_star_scene(star_question());
+        for w in [960., 1480., 2400., 3840.] {
+            let scale = w / 3840.;
+            let hit = |x: f32, y: f32| {
+                p.star_hit([(x * scale).round() / scale, (y * scale).round() / scale])
+            };
+            assert_eq!(hit(3000., 265.), Some(Hit::Star));
+            assert_eq!(hit(3550., 265.), Some(Hit::Dismiss));
+            assert_eq!(hit(3358., 265.), Some(Hit::Card));
+            assert_eq!(hit(2800., 100.), Some(Hit::Card));
+            assert_eq!(hit(2610., 280.), None);
+        }
+        p.set_star_scene(Scene::Starring {
+            label: "Starring...",
+        });
+        assert_eq!(p.star_hit([3550., 100.]), Some(Hit::Card));
+        assert_eq!(p.star_hit([3550., 265.]), None);
+        p.set_star_scene(star_thanks());
+        assert_eq!(p.star_hit([3000., 150.]), Some(Hit::Card));
+        assert_eq!(p.star_hit([3000., 265.]), None);
+    }
+
+    fn star_question() -> plugin_kit_update::star::Scene {
+        plugin_kit_update::star::Scene::Prompt {
+            title: "Enjoying IF-20?".into(),
+            body: "Give us a star on GitHub to let us know!",
+            primary: "Star on GitHub",
+            secondary: "Dismiss",
+        }
+    }
+
+    fn star_thanks() -> plugin_kit_update::star::Scene {
+        plugin_kit_update::star::Scene::Thanks {
+            title: "Thanks for the star!",
+            body: "It really helps IF-20 grow.".into(),
+        }
+    }
+
+    #[test]
+    fn star_card_repaints_and_restores_every_skin_at_multiple_sizes() {
+        use plugin_kit_update::star::Scene;
+
+        let params = Ms20Params::default();
+        let fx = DrawerFixture::new(&params);
+        let mut panel = PanelRenderer::new();
+        panel.active_drawer = ActiveDrawer::Panel;
+        let skins = wave4::THEMES.iter().map(|t| (t.id, Some(t.accent)));
+        for (id, accent) in std::iter::once(("default", None)).chain(skins) {
+            panel.set_theme(id);
+            panel.accent = accent;
+            panel.motion.interval = Some(0.);
+            let full = [[0, 0, panel.frame.width(), panel.active_h()]];
+            render(&mut panel, &params, &fx);
+            let original = panel.frame.clone();
+            let mut screens = [960, 1480, 2400].map(|w| {
+                let h = (panel.active_h() * w + 1920) / 3840;
+                let mut pixels = vec![0; (w * h) as usize];
+                panel.blit_dirty_to_u32(&full, &mut pixels, w, h);
+                (w, h, pixels)
+            });
+
+            for scene in [
+                star_question(),
+                Scene::Starring {
+                    label: "Starring...",
+                },
+                star_thanks(),
+                Scene::Hidden,
+            ] {
+                panel.set_star_scene(scene);
+                let dirty = render(&mut panel, &params, &fx);
+                assert!(!dirty.is_empty(), "{id}");
+                let mut expected = original.clone();
+                star_card::draw(&mut expected, &panel.star_scene, accent);
+                assert!(
+                    expected.data() == panel.frame.data(),
+                    "{id}: stale card pixels"
+                );
+                assert_eq!(
+                    original.data() != expected.data(),
+                    panel.star_visible(),
+                    "{id}"
+                );
+                for (w, h, pixels) in &mut screens {
+                    let before = pixels.clone();
+                    panel.blit_dirty_to_u32(&dirty, pixels, *w, *h);
+                    assert!(*pixels != before, "{id} {w}: scene did not change");
+                    let mut full_frame = vec![0; pixels.len()];
+                    panel.blit_dirty_to_u32(&full, &mut full_frame, *w, *h);
+                    assert!(*pixels == full_frame, "{id} {w}: incomplete damage");
+                }
+            }
+        }
     }
 
     // Check both the backing frame and the damage handed to the window blitter.

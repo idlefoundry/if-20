@@ -3,11 +3,13 @@
 //! plug-in in any host, and the desktop application): the skin pack the editor draws with
 //! ([`Settings::skin`]), the scroll wheel's direction ([`InputSettings::reverse_scroll`]), whether
 //! the desktop application listens for AI agents ([`AgentSettings::allow`]) and the last version
-//! whose What's New was shown ([`claim_whats_new`]).
+//! whose What's New was shown ([`claim_whats_new`]). The shared star prompt keeps its open
+//! count and dismissal in the same file.
 //!
 //! The file is `<user data>/IF-20/settings.toml` beside the presets' folder (`settings.toml` in
 //! `~/Library/Application Support/Idle Foundry/IF-20`, `%APPDATA%\Idle Foundry\IF-20`, or
-//! `$XDG_DATA_HOME/idle-foundry/if-20`); `IF20_SETTINGS_FILE` names another. It is read when an
+//! `$XDG_DATA_HOME/idle-foundry/if-20`). An explicit `IDLE_FOUNDRY_SHARED` root selects its
+//! `IF-20` folder. `IF20_SETTINGS_FILE` takes precedence over both. It is read when an
 //! editor opens and written, whole, when a setting changes there (a temporary file in the same
 //! folder, then renamed into place, so another instance never reads half of one). A missing,
 //! unreadable or malformed file reads as the defaults and is left as it is until a setting is
@@ -189,7 +191,32 @@ pub fn update(change: impl FnOnce(&mut Settings)) -> Result<Settings, String> {
 /// The settings file's path (see the module docs), or `None` when the environment names no home
 /// folder.
 pub fn settings_path() -> Option<PathBuf> {
-    nonempty_env("IF20_SETTINGS_FILE").or_else(|| user_data_dir("settings.toml"))
+    nonempty_env("IF20_SETTINGS_FILE").or_else(|| {
+        // Keep the existing lower-case XDG path unless a shared root is explicitly set.
+        if nonempty_env("IDLE_FOUNDRY_SHARED").is_some() {
+            return Some(
+                plugin_kit_settings::plugin_dir("IF-20")
+                    .ok()?
+                    .join("settings.toml"),
+            );
+        }
+        user_data_dir("settings.toml")
+    })
+}
+
+/// Take IF-20's lock before the kit's own transaction so a concurrent settings card or
+/// What's New claim cannot overwrite it. Also enforce IF-20's schema and file size limit.
+pub(crate) fn change_star<T>(
+    file: &plugin_kit_settings::Settings,
+    change: impl FnOnce(&plugin_kit_settings::Settings) -> Option<T>,
+) -> Option<T> {
+    locked(file.path(), || {
+        if load_from(file.path()).1.is_some() {
+            return None;
+        }
+        change(file)
+    })
+    .ok()?
 }
 
 /// The settings at `path`, and what went wrong reading them (`None` when the file is fine or

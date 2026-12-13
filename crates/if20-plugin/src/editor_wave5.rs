@@ -625,9 +625,9 @@ impl Ms20Window {
             }
         }
         self.step_wheels();
-        let before = self.wave5.update.scene();
+        let before = self.panel.settings_open.then(|| self.wave5.update.scene());
         self.wave5.update.tick();
-        if self.panel.settings_open && self.wave5.update.scene() != before {
+        if before.is_some_and(|scene| self.wave5.update.scene() != scene) {
             self.refresh_card();
         }
         if let Some(rx) = &self.wave5.clip {
