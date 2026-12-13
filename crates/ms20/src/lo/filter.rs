@@ -317,8 +317,10 @@ struct Tone {
     g_hp: f64,
     g_shelf: f64,
     r_shelf: f64,
+    one_m_r_shelf: f64,
     g_top: f64,
-    r_top: f64,
+    top_2r_g: f64,
+    top_den: f64,
 }
 
 impl Tone {
@@ -327,12 +329,17 @@ impl Tone {
             let g = tan_pi((hz / rate).min(0.49));
             g / (1.0 + g)
         };
+        let r_shelf = p.shelf_pole_hz / p.shelf_zero_hz;
+        let g_top = tan_pi((p.top_hz / rate).min(0.45));
+        let r_top = 0.5 / p.top_q;
         Tone {
             g_hp: bg(p.hp_hz),
             g_shelf: bg(p.shelf_pole_hz),
-            r_shelf: p.shelf_pole_hz / p.shelf_zero_hz,
-            g_top: tan_pi((p.top_hz / rate).min(0.45)),
-            r_top: 0.5 / p.top_q,
+            r_shelf,
+            one_m_r_shelf: 1.0 - r_shelf,
+            g_top,
+            top_2r_g: 2.0 * r_top + g_top,
+            top_den: 1.0 + 2.0 * r_top * g_top + g_top * g_top,
             ..Tone::default()
         }
     }
@@ -341,11 +348,10 @@ impl Tone {
     fn tick(&mut self, x: f64) -> f64 {
         let x = self.hp.hp(x, self.g_hp);
         let lp = self.shelf.lp(x, self.g_shelf);
-        let x = self.r_shelf * x + (1.0 - self.r_shelf) * lp;
+        let x = self.r_shelf * x + self.one_m_r_shelf * lp;
         // Linear TPT SVF low-pass at the top's corner.
         let g = self.g_top;
-        let r = self.r_top;
-        let hp = (x - (2.0 * r + g) * self.s1 - self.s2) / (1.0 + 2.0 * r * g + g * g);
+        let hp = (x - self.top_2r_g * self.s1 - self.s2) / self.top_den;
         let v1 = g * hp;
         let bp = v1 + self.s1;
         self.s1 = bp + v1;
@@ -499,26 +505,57 @@ impl LoFilter {
         to_vcf: f64,
         eg2_vca: f64,
     ) -> f64 {
-        let [hz_hp, hz_lp] = self.cutoffs(hp_eg, lp_eg, to_vcf);
-        let korg35 = self.rev == Revision::Korg35;
-        self.coef[0].set(hz_hp, self.peak[0], self.wd, korg35);
-        self.coef[1].set(hz_lp, self.peak[1], self.wd, korg35);
-        let x = self.up.tick(mixed * self.p.in_gain);
-        let mut y = [0.0; 2];
-        if korg35 {
-            for (o, &xi) in y.iter_mut().zip(x.iter()) {
-                let xi = self.in_sat * fast_tanh(xi * self.inv_in_sat);
-                let h = self.k35.0.tick(xi, &self.coef[0], &self.sat[0]);
-                *o = self.k35.1.tick(h, &self.coef[1], &self.sat[1]);
-            }
+        if self.rev == Revision::Korg35 {
+            self.process_korg35(mixed, hp_eg, lp_eg, to_vcf, eg2_vca)
         } else {
-            for (o, &xi) in y.iter_mut().zip(x.iter()) {
-                let (h, _) = self.svf.0.tick(xi, &self.coef[0], &self.sat[0]);
-                let (_, l) = self.svf.1.tick(h, &self.coef[1], &self.sat[1]);
-                *o = l;
-            }
+            self.process_klm307(mixed, hp_eg, lp_eg, to_vcf, eg2_vca)
         }
-        let lp = self.down.tick(y);
+    }
+
+    /// Specialised REV 1 (Korg35) sample step (no runtime revision branch).
+    #[inline]
+    pub(crate) fn process_korg35(
+        &mut self,
+        mixed: f64,
+        hp_eg: f64,
+        lp_eg: f64,
+        to_vcf: f64,
+        eg2_vca: f64,
+    ) -> f64 {
+        let [hz_hp, hz_lp] = self.cutoffs(hp_eg, lp_eg, to_vcf);
+        self.coef[0].set(hz_hp, self.peak[0], self.wd, true);
+        self.coef[1].set(hz_lp, self.peak[1], self.wd, true);
+        let x = self.up.tick(mixed * self.p.in_gain);
+        let xi0 = self.in_sat * fast_tanh(x[0] * self.inv_in_sat);
+        let h0 = self.k35.0.tick(xi0, &self.coef[0], &self.sat[0]);
+        let y0 = self.k35.1.tick(h0, &self.coef[1], &self.sat[1]);
+        let xi1 = self.in_sat * fast_tanh(x[1] * self.inv_in_sat);
+        let h1 = self.k35.0.tick(xi1, &self.coef[0], &self.sat[0]);
+        let y1 = self.k35.1.tick(h1, &self.coef[1], &self.sat[1]);
+        let lp = self.down.tick([y0, y1]);
+        let vca = cal::VCA.at(eg2_vca);
+        self.tone.tick(lp * vca * self.vol * self.p.out_gain)
+    }
+
+    /// Specialised REV 2 (KLM-307 SVF) sample step (no runtime revision branch).
+    #[inline]
+    pub(crate) fn process_klm307(
+        &mut self,
+        mixed: f64,
+        hp_eg: f64,
+        lp_eg: f64,
+        to_vcf: f64,
+        eg2_vca: f64,
+    ) -> f64 {
+        let [hz_hp, hz_lp] = self.cutoffs(hp_eg, lp_eg, to_vcf);
+        self.coef[0].set(hz_hp, self.peak[0], self.wd, false);
+        self.coef[1].set(hz_lp, self.peak[1], self.wd, false);
+        let x = self.up.tick(mixed * self.p.in_gain);
+        let (h0, _) = self.svf.0.tick(x[0], &self.coef[0], &self.sat[0]);
+        let (_, y0) = self.svf.1.tick(h0, &self.coef[1], &self.sat[1]);
+        let (h1, _) = self.svf.0.tick(x[1], &self.coef[0], &self.sat[0]);
+        let (_, y1) = self.svf.1.tick(h1, &self.coef[1], &self.sat[1]);
+        let lp = self.down.tick([y0, y1]);
         let vca = cal::VCA.at(eg2_vca);
         self.tone.tick(lp * vca * self.vol * self.p.out_gain)
     }

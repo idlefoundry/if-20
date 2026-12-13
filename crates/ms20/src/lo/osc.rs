@@ -245,7 +245,6 @@ impl Oscillators {
     /// One sample at each VCO's frequency `hz` (Hz, before FM), with `SYNC` and `FM`.
     #[inline]
     pub fn tick(&mut self, hz: [f64; 2], sync: bool, fm: bool) -> Waves {
-        let mut st = std::mem::take(&mut self.pre);
         let inc1 = (hz[0] * self.inv_rate).clamp(1e-9, 0.49);
         let mut f2 = hz[1];
         if fm {
@@ -253,6 +252,49 @@ impl Oscillators {
             f2 *= super::filter::fast_exp(oct * std::f64::consts::LN_2);
         }
         let inc2 = (f2 * self.inv_rate).clamp(1e-9, 0.49);
+        // Fast path (~95% of samples): no pending rephase steps and neither VCO crosses its
+        // wrap or pulse-width threshold, avoiding the 584-byte `Steps` stack buffer entirely.
+        if self.pre.n == 0 {
+            let p0 = self.phase[0];
+            let p1 = self.phase[1];
+            let d0 = self.duty[0];
+            let d1 = self.duty[1];
+            let next0 = p0 + inc1;
+            let next1 = p1 + inc2;
+            let no_ev0 = 1.0 - p0 > inc1
+                && (p0 >= d0 || d0 >= 1.0 || d0 - p0 > inc1)
+                && ((next0 < d0) == self.high[0]);
+            let no_ev1 = 1.0 - p1 > inc2
+                && (p1 >= d1 || d1 >= 1.0 || d1 - p1 > inc2)
+                && ((next1 < d1) == self.high[1]);
+            if no_ev0 && no_ev1 {
+                self.phase[0] = next0;
+                self.phase[1] = next1;
+                let cur = self.naive();
+                let prev = self.pend;
+                self.pend = cur;
+                self.last_saw1 = level::SAW[0] * (1.0 - 2.0 * next0);
+                let p1_tri = (next0 - inc1).rem_euclid(1.0);
+                let tri =
+                    level::TRIANGLE.0 + level::TRIANGLE.1 * (4.0 * (p1_tri - 0.5).abs() - 1.0);
+                return Waves {
+                    saw: [prev[CH_SAW1], prev[CH_SAW2]],
+                    triangle: tri,
+                    pulse: [prev[CH_PULSE1], prev[CH_PULSE2]],
+                    ring: prev[CH_RING],
+                };
+            }
+        }
+        self.tick_events(inc1, inc2, sync)
+    }
+
+    #[inline(never)]
+    fn tick_events(&mut self, inc1: f64, inc2: f64, sync: bool) -> Waves {
+        let mut st = if self.pre.n > 0 {
+            std::mem::take(&mut self.pre)
+        } else {
+            Steps::default()
+        };
         let resets = self.run(0, inc1, 1.0, 0.0, &mut st);
         if sync && resets[0].is_some() {
             let mut from = 1.0;

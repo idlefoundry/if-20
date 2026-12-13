@@ -1282,13 +1282,46 @@ impl Voice {
     /// REV 1 and REV 2) with zero allocations. Leaves only `eg2.hold` untouched so HOLD tables
     /// can be prepared on a background thread and swapped in via [`Voice::swap_eg2_hold`].
     pub fn set_panel_realtime(&mut self, panel: &Panel) -> Result<(), String> {
-        self.pitch.set_panel(panel)?;
-        self.mg.set_panel(panel)?;
+        let old = self.panel;
+        let pitch_changed = panel.master_tune.to_bits() != old.master_tune.to_bits()
+            || panel.pitch_mg_depth.to_bits() != old.pitch_mg_depth.to_bits()
+            || panel.pitch_eg_depth.to_bits() != old.pitch_eg_depth.to_bits()
+            || panel.range_one != old.range_one
+            || panel.range_two != old.range_two
+            || panel.interval.to_bits() != old.interval.to_bits()
+            || panel.portamento.to_bits() != old.portamento.to_bits()
+            || panel.pulse_width.to_bits() != old.pulse_width.to_bits()
+            || panel.waveform_two != old.waveform_two
+            || self.last_pw_patched;
+        if pitch_changed {
+            self.pitch.set_panel(panel)?;
+        } else {
+            self.pitch.mark_stale();
+        }
+        if panel.mg_rate.to_bits() != old.mg_rate.to_bits()
+            || panel.mg_shape.to_bits() != old.mg_shape.to_bits()
+        {
+            self.mg.set_panel(panel)?;
+        }
         self.eg1.set_panel(panel)?;
         self.eg2.set_adsr_panel(panel)?;
-        self.mixer.set_panel(panel)?;
-        self.esp.set_panel(panel)?;
-        self.sync_mixer_and_ring(panel);
+        let mixer_changed = panel.mixer_one.to_bits() != old.mixer_one.to_bits()
+            || panel.mixer_two.to_bits() != old.mixer_two.to_bits()
+            || panel.waveform_one != old.waveform_one
+            || panel.waveform_two != old.waveform_two;
+        if mixer_changed {
+            self.mixer.set_panel(panel)?;
+            self.sync_mixer_and_ring(panel);
+            self.lo.mixer.set_panel(panel)?;
+        }
+        if panel.esp_gain.to_bits() != old.esp_gain.to_bits()
+            || panel.esp_low_cut.to_bits() != old.esp_low_cut.to_bits()
+            || panel.esp_high_cut.to_bits() != old.esp_high_cut.to_bits()
+            || panel.esp_cv_adjust.to_bits() != old.esp_cv_adjust.to_bits()
+            || panel.esp_threshold.to_bits() != old.esp_threshold.to_bits()
+        {
+            self.esp.set_panel(panel)?;
+        }
         let filter_changed = panel.high_pass != self.panel.high_pass
             || panel.low_pass != self.panel.low_pass
             || (panel.volume - self.panel.volume).abs() > 1e-12;
@@ -1299,11 +1332,12 @@ impl Voice {
                 f2.set_panel_realtime(&fp)?;
             }
         }
-        self.lo.mixer.set_panel(panel)?;
         let kept_hold = self.panel.eg2.hold;
         self.panel = *panel;
         self.panel.eg2.hold = kept_hold;
-        self.refresh_lo();
+        if filter_changed || mixer_changed || pitch_changed {
+            self.refresh_lo();
+        }
         Ok(())
     }
 
@@ -1450,24 +1484,48 @@ impl Voice {
                 [0.0; 2]
             };
             if plugged {
-                self.publish_sources(eg1_out, eg2_out, trig, noise);
-                self.mvca.step_state_only(eg1_out.mvca);
+                return self.step_j13_tail(render, eg1_out, eg2_out, trig, noise, rev2_active);
             }
             let total_in = mg_out.triangle + self.mod_wheel * 4.0;
             self.pitch.tick_currents_mod(total_in, eg1_out.vco);
             self.advance_drive();
             let eg2_vcf = -eg2_out.reverse;
-            if plugged {
-                self.jacks.set(OutJack::KbdCv, self.pitch.cv_now());
-                let ctl = [eg2_vcf, eg2_vcf, eg2_out.vca.max(0.0)];
-                return self.render_patched(render, noise[0], ctl, rev2_active);
-            }
             let ctl = [eg2_vcf, eg2_vcf, eg2_out.vca];
             let y = self.render_voice(render, noise[0], None, ctl, false)?;
             return Ok(self.finish(y, rev2_active));
         }
 
-        // --- Full patchbay + ESP + Sample&Hold + Modulation VCA + Wheel path ---
+        self.step_patched_full(ext_audio_v, render, rev2_active)
+    }
+
+    #[inline(never)]
+    fn step_j13_tail(
+        &mut self,
+        render: Render,
+        eg1_out: eg1::Output,
+        eg2_out: eg2::Output,
+        trig: f64,
+        noise: [f64; 2],
+        rev2_active: bool,
+    ) -> Result<f64, String> {
+        self.publish_sources(eg1_out, eg2_out, trig, noise);
+        self.mvca.step_state_only(eg1_out.mvca);
+        let total_in = self.last_mg.triangle + self.mod_wheel * 4.0;
+        self.pitch.tick_currents_mod(total_in, eg1_out.vco);
+        self.advance_drive();
+        let eg2_vcf = -eg2_out.reverse;
+        self.jacks.set(OutJack::KbdCv, self.pitch.cv_now());
+        let ctl = [eg2_vcf, eg2_vcf, eg2_out.vca.max(0.0)];
+        self.render_patched(render, noise[0], ctl, rev2_active)
+    }
+
+    #[inline(never)]
+    fn step_patched_full(
+        &mut self,
+        ext_audio_v: f64,
+        render: Render,
+        rev2_active: bool,
+    ) -> Result<f64, String> {
         // 1. Trigger resolution (keyboard + V-TRIG IN + S-TRIG IN + independent EG1 TRIG IN).
         let vtrig_high = self.read_in(InJack::VTrig).is_some_and(|v| v > 1.5);
         let strig_low = self.read_in(InJack::STrig).is_some_and(|v| v < 1.0);
@@ -1763,9 +1821,13 @@ impl Voice {
             eg2_vca: vca,
         };
         if self.use_rev2 && self.filters_rev2.is_some() {
-            self.lo.rev2.process(mixed, hp_eg, lp_eg, to_vcf, vca)
+            self.lo
+                .rev2
+                .process_klm307(mixed, hp_eg, lp_eg, to_vcf, vca)
         } else {
-            self.lo.rev1.process(mixed, hp_eg, lp_eg, to_vcf, vca)
+            self.lo
+                .rev1
+                .process_korg35(mixed, hp_eg, lp_eg, to_vcf, vca)
         }
     }
 
@@ -1784,8 +1846,267 @@ impl Voice {
 
     /// Fills `out` with `SIGNAL OUT` samples in volts (allocates nothing).
     pub fn process_block(&mut self, out: &mut [f64]) -> Result<(), String> {
+        if out.is_empty() {
+            return Ok(());
+        }
+        // Steady unpatched block fast path: hoist block-invariant routing/quality/crossfade
+        // checks out of the per-sample loop.
+        if self.patch.is_empty()
+            && self.ext_in_mask == 0
+            && !self.esp_awake
+            && !self.regate_pending
+            && self.regate_rem == 0
+            && self.xq_rem == 0
+            && self.xfade_rem == 0
+        {
+            let rev2_active = self.use_rev2 && self.filters_rev2.is_some();
+            if self.quality == VoiceQuality::Hi {
+                if rev2_active {
+                    return self.process_block_hi_rev2(out);
+                } else {
+                    return self.process_block_hi_rev1(out);
+                }
+            } else if rev2_active {
+                return self.process_block_lo_rev2(out);
+            } else {
+                return self.process_block_lo_rev1(out);
+            }
+        }
         for s in out.iter_mut() {
             *s = self.step()?;
+        }
+        Ok(())
+    }
+
+    #[inline(never)]
+    fn process_block_hi_rev1(&mut self, out: &mut [f64]) -> Result<(), String> {
+        let noise_on = self.panel.waveform_one == WaveformOne::Noise;
+        let mw_offset = self.mod_wheel * 4.0;
+        let dt = self.dt;
+        let key_held = self.key_held;
+        let w1 = self.panel.waveform_one;
+        let w2 = self.panel.waveform_two;
+        for slot in out.iter_mut() {
+            let trig = self.trigger.tick(key_held);
+            let prev_trig = self.last_trigger;
+            self.last_trigger = trig;
+            self.last_eg1_trigger = trig;
+            let eg1_out = self.eg1.advance(prev_trig, trig, dt)?;
+            let eg2_out = self.eg2.advance(prev_trig, trig, dt)?;
+            let mg_out = self.mg.step();
+            self.last_mg = mg_out;
+            let noise0 = if noise_on { self.noise.step()[0] } else { 0.0 };
+            self.pitch
+                .tick_currents_mod(mg_out.triangle + mw_offset, eg1_out.vco);
+            self.advance_drive();
+            let (vcos, to_vcf) = self.pitch.tick_outputs_now();
+            let one = match w1 {
+                WaveformOne::Noise => noise0,
+                WaveformOne::Pulse => vcos[0].pulse,
+                WaveformOne::Saw => vcos[0].saw,
+                WaveformOne::Triangle => vcos[0].triangle,
+            };
+            let two = match w2 {
+                WaveformTwo::Ring => {
+                    let sh = self.pitch.shapers().ok_or("voice waveshapers missing")?;
+                    self.ring.step(sh[0].crossings(), sh[1].crossings())
+                }
+                WaveformTwo::Pulse | WaveformTwo::Square => vcos[1].pulse,
+                WaveformTwo::Saw => vcos[1].saw,
+            };
+            let _ = self.mixer.external_signal(None);
+            let mixed = self.mixer.step(one, two);
+            let mixed = self.apply_drive(mixed);
+            let eg2_vcf = -eg2_out.reverse;
+            self.last_hp_cv = eg2_vcf;
+            let controls = rev1::Controls {
+                eg2_vcf,
+                to_vcf,
+                eg2_vca: eg2_out.vca,
+            };
+            self.last_controls = controls;
+            self.filters.set_controls(controls)?;
+            let y = self.filters.process(mixed);
+            let y = self.rev2_trim(y, false);
+            self.last_out = y;
+            *slot = y;
+        }
+        Ok(())
+    }
+
+    #[inline(never)]
+    fn process_block_hi_rev2(&mut self, out: &mut [f64]) -> Result<(), String> {
+        let noise_on = self.panel.waveform_one == WaveformOne::Noise;
+        let mw_offset = self.mod_wheel * 4.0;
+        let dt = self.dt;
+        let key_held = self.key_held;
+        let w1 = self.panel.waveform_one;
+        let w2 = self.panel.waveform_two;
+        for slot in out.iter_mut() {
+            let trig = self.trigger.tick(key_held);
+            let prev_trig = self.last_trigger;
+            self.last_trigger = trig;
+            self.last_eg1_trigger = trig;
+            let eg1_out = self.eg1.advance(prev_trig, trig, dt)?;
+            let eg2_out = self.eg2.advance(prev_trig, trig, dt)?;
+            let mg_out = self.mg.step();
+            self.last_mg = mg_out;
+            let noise0 = if noise_on { self.noise.step()[0] } else { 0.0 };
+            self.pitch
+                .tick_currents_mod(mg_out.triangle + mw_offset, eg1_out.vco);
+            self.advance_drive();
+            let (vcos, to_vcf) = self.pitch.tick_outputs_now();
+            let one = match w1 {
+                WaveformOne::Noise => noise0,
+                WaveformOne::Pulse => vcos[0].pulse,
+                WaveformOne::Saw => vcos[0].saw,
+                WaveformOne::Triangle => vcos[0].triangle,
+            };
+            let two = match w2 {
+                WaveformTwo::Ring => {
+                    let sh = self.pitch.shapers().ok_or("voice waveshapers missing")?;
+                    self.ring.step(sh[0].crossings(), sh[1].crossings())
+                }
+                WaveformTwo::Pulse | WaveformTwo::Square => vcos[1].pulse,
+                WaveformTwo::Saw => vcos[1].saw,
+            };
+            let _ = self.mixer.external_signal(None);
+            let mixed = self.mixer.step(one, two);
+            let mixed = self.apply_drive(mixed);
+            let eg2_vcf = -eg2_out.reverse;
+            self.last_hp_cv = eg2_vcf;
+            let controls = rev1::Controls {
+                eg2_vcf,
+                to_vcf,
+                eg2_vca: eg2_out.vca,
+            };
+            self.last_controls = controls;
+            let y = if let Some(f2) = self.filters_rev2.as_mut() {
+                f2.set_controls(controls)?;
+                f2.process(mixed)
+            } else {
+                self.filters.set_controls(controls)?;
+                self.filters.process(mixed)
+            };
+            let y = self.rev2_trim(y, true);
+            self.last_out = y;
+            *slot = y;
+        }
+        Ok(())
+    }
+
+    #[inline(never)]
+    fn process_block_lo_rev1(&mut self, out: &mut [f64]) -> Result<(), String> {
+        let noise_on = self.panel.waveform_one == WaveformOne::Noise;
+        let mw_offset = self.mod_wheel * 4.0;
+        let dt = self.dt;
+        let key_held = self.key_held;
+        let w1 = self.panel.waveform_one;
+        let w2 = self.panel.waveform_two;
+        let sync = self.sync;
+        let fm = self.fm;
+        for slot in out.iter_mut() {
+            let trig = self.trigger.tick(key_held);
+            let prev_trig = self.last_trigger;
+            self.last_trigger = trig;
+            self.last_eg1_trigger = trig;
+            let eg1_out = self.eg1.advance(prev_trig, trig, dt)?;
+            let eg2_out = self.eg2.advance(prev_trig, trig, dt)?;
+            let mg_out = self.mg.step();
+            self.last_mg = mg_out;
+            let noise0 = if noise_on { self.noise.step()[0] } else { 0.0 };
+            let to_vcf = self
+                .pitch
+                .tick_currents_mod(mg_out.triangle + mw_offset, eg1_out.vco);
+            self.advance_drive();
+            let hz = self.lo_hz();
+            let w = self.lo.osc.tick(hz, sync, fm);
+            let one = match w1 {
+                WaveformOne::Noise => noise0,
+                WaveformOne::Pulse => w.pulse[0],
+                WaveformOne::Saw => w.saw[0],
+                WaveformOne::Triangle => w.triangle,
+            };
+            let two = match w2 {
+                WaveformTwo::Ring => w.ring,
+                WaveformTwo::Pulse | WaveformTwo::Square => w.pulse[1],
+                WaveformTwo::Saw => w.saw[1],
+            };
+            let _ = self.mixer.external_signal(None);
+            let mixed = self.lo.mixer.step(one, two);
+            let mixed = self.apply_drive(mixed);
+            let eg2_vcf = -eg2_out.reverse;
+            self.last_hp_cv = eg2_vcf;
+            self.last_controls = rev1::Controls {
+                eg2_vcf,
+                to_vcf,
+                eg2_vca: eg2_out.vca,
+            };
+            let y = self
+                .lo
+                .rev1
+                .process_korg35(mixed, eg2_vcf, eg2_vcf, to_vcf, eg2_out.vca);
+            let y = self.rev2_trim(y, false);
+            self.last_out = y;
+            *slot = y;
+        }
+        Ok(())
+    }
+
+    #[inline(never)]
+    fn process_block_lo_rev2(&mut self, out: &mut [f64]) -> Result<(), String> {
+        let noise_on = self.panel.waveform_one == WaveformOne::Noise;
+        let mw_offset = self.mod_wheel * 4.0;
+        let dt = self.dt;
+        let key_held = self.key_held;
+        let w1 = self.panel.waveform_one;
+        let w2 = self.panel.waveform_two;
+        let sync = self.sync;
+        let fm = self.fm;
+        for slot in out.iter_mut() {
+            let trig = self.trigger.tick(key_held);
+            let prev_trig = self.last_trigger;
+            self.last_trigger = trig;
+            self.last_eg1_trigger = trig;
+            let eg1_out = self.eg1.advance(prev_trig, trig, dt)?;
+            let eg2_out = self.eg2.advance(prev_trig, trig, dt)?;
+            let mg_out = self.mg.step();
+            self.last_mg = mg_out;
+            let noise0 = if noise_on { self.noise.step()[0] } else { 0.0 };
+            let to_vcf = self
+                .pitch
+                .tick_currents_mod(mg_out.triangle + mw_offset, eg1_out.vco);
+            self.advance_drive();
+            let hz = self.lo_hz();
+            let w = self.lo.osc.tick(hz, sync, fm);
+            let one = match w1 {
+                WaveformOne::Noise => noise0,
+                WaveformOne::Pulse => w.pulse[0],
+                WaveformOne::Saw => w.saw[0],
+                WaveformOne::Triangle => w.triangle,
+            };
+            let two = match w2 {
+                WaveformTwo::Ring => w.ring,
+                WaveformTwo::Pulse | WaveformTwo::Square => w.pulse[1],
+                WaveformTwo::Saw => w.saw[1],
+            };
+            let _ = self.mixer.external_signal(None);
+            let mixed = self.lo.mixer.step(one, two);
+            let mixed = self.apply_drive(mixed);
+            let eg2_vcf = -eg2_out.reverse;
+            self.last_hp_cv = eg2_vcf;
+            self.last_controls = rev1::Controls {
+                eg2_vcf,
+                to_vcf,
+                eg2_vca: eg2_out.vca,
+            };
+            let y = self
+                .lo
+                .rev2
+                .process_klm307(mixed, eg2_vcf, eg2_vcf, to_vcf, eg2_out.vca);
+            let y = self.rev2_trim(y, true);
+            self.last_out = y;
+            *slot = y;
         }
         Ok(())
     }
@@ -2623,6 +2944,88 @@ mod tests {
         v_hi.set_external_inputs(0, [0.0; InJack::COUNT]);
         for _ in 0..256 {
             assert!(v_hi.step().unwrap().is_finite());
+        }
+    }
+
+    #[test]
+    fn process_block_matches_step_bit_exact_and_zero_allocs() {
+        let cal = Calibration::REFERENCE_2026_11_23;
+        let mut panel = saw_panel(0.65, 0.55);
+        panel.low_pass.eg_depth = 0.4;
+        panel.mg_rate = 0.5;
+        panel.pitch_mg_depth = 0.15;
+        let base_voice = Voice::new_poly(&panel, &cal, RATE).unwrap();
+
+        let sizes = [1usize, 3, 7, 16, 32, 64, 128, 256, 512];
+        let total: usize = sizes.iter().sum();
+        let mut blk_buf = vec![0.0; total];
+        let mut step_buf = vec![0.0; total];
+
+        for &(quality, use_rev2, ultra, trigger_note) in &[
+            (VoiceQuality::Hi, false, false, true),
+            (VoiceQuality::Hi, true, false, true),
+            (VoiceQuality::Hi, false, true, true),
+            (VoiceQuality::Lo, false, false, true),
+            (VoiceQuality::Lo, true, false, true),
+            (VoiceQuality::Hi, false, false, false),
+        ] {
+            let mut v_blk = base_voice.clone();
+            v_blk.set_quality(quality);
+            v_blk.set_ultra(ultra);
+            v_blk.set_filter_type(use_rev2);
+            if quality == VoiceQuality::Lo || use_rev2 {
+                // Flush crossfade so steady block fast paths are exercised.
+                let mut settle = [0.0; 300];
+                v_blk.process_block(&mut settle).unwrap();
+            }
+            let mut v_step = v_blk.clone();
+
+            let alloc_before = audit::count();
+            if trigger_note {
+                v_blk.note_on(60);
+                v_step.note_on(60);
+            }
+            let mut off = 0;
+            for &bs in &sizes {
+                v_blk.process_block(&mut blk_buf[off..off + bs]).unwrap();
+                for slot in &mut step_buf[off..off + bs] {
+                    *slot = v_step.step().unwrap();
+                }
+                off += bs;
+            }
+            // Also verify zero-alloc realtime sweep + note-off + patch change.
+            let mut swept = panel;
+            swept.low_pass.cutoff = 0.45;
+            swept.low_pass.peak = 0.72;
+            v_blk.set_panel_realtime(&swept).unwrap();
+            v_step.set_panel_realtime(&swept).unwrap();
+            v_blk.note_off();
+            v_step.note_off();
+            let mut tail_blk = [0.0; 64];
+            v_blk.process_block(&mut tail_blk).unwrap();
+            for (i, &got) in tail_blk.iter().enumerate() {
+                let want = v_step.step().unwrap();
+                assert_eq!(
+                    got.to_bits(),
+                    want.to_bits(),
+                    "tail mismatch at {i} for ({quality:?}, rev2={use_rev2}, ultra={ultra})"
+                );
+            }
+            let alloc_after = audit::count();
+            assert_eq!(
+                alloc_after - alloc_before,
+                0,
+                "audio-thread heap allocation in ({quality:?}, rev2={use_rev2}, ultra={ultra})"
+            );
+
+            for i in 0..total {
+                assert_eq!(
+                    blk_buf[i].to_bits(),
+                    step_buf[i].to_bits(),
+                    "chunking mismatch at sample {i} for ({quality:?}, rev2={use_rev2}, ultra={ultra})"
+                );
+            }
+            assert_eq!(v_blk.counters().total_caps(), 0);
         }
     }
 }
