@@ -324,8 +324,9 @@ and `IF20_AGENT_DIR` name other places.
 
 ## Building
 
-You need Rust (the version in `rust-toolchain.toml` is installed by `rustup` on first use) and,
-on Linux, the X11, ALSA and JACK development packages (on Debian or Ubuntu:
+You need Git, Python 3, Rust (the version in `rust-toolchain.toml` is installed by `rustup` on
+first use), and CMake 3.27 or later with a C++17 compiler for the native wrappers. On Linux
+install the X11, ALSA and JACK development packages (on Debian or Ubuntu:
 `libx11-dev libx11-xcb-dev libxcb1-dev libxcb-icccm4-dev libxcursor-dev libxkbcommon-dev
 libgl-dev libasound2-dev libjack-jackd2-dev`).
 
@@ -343,7 +344,13 @@ covers the installers, signing and releases.
 
 ## Testing
 
+Before the first Cargo command in a fresh checkout and after changing the plugin-kit pin or
+patches, run the preparation step below. Use `python` on Windows. The bundle and standalone
+scripts run it automatically. It stages the [wrapper sources and patches](third_party/README.md)
+from Cargo's locked checkout without changing that checkout.
+
 ```sh
+python3 scripts/prepare-deps.py
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo clippy -p if20-plugin --features standalone-production --all-targets -- -D warnings

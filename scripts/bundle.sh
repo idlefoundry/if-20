@@ -32,8 +32,8 @@ Darwin)
     INSTALL="${INSTALL:-0}" UNIVERSAL="${IF20_UNIVERSAL:-0}" \
         exec "$root/crates/if20-plugin/scripts/package-macos.sh"
     ;;
-Linux) os=linux ;;
-MINGW* | MSYS* | CYGWIN*) os=windows ;;
+Linux) os=linux; python_cmd=python3 ;;
+MINGW* | MSYS* | CYGWIN*) os=windows; python_cmd=python ;;
 *) echo "bundle.sh: $(uname -s) is not a platform the plug-in is built for" >&2; exit 1 ;;
 esac
 
@@ -53,6 +53,7 @@ cmake_path() {
     fi
 }
 
+"$python_cmd" scripts/prepare-deps.py
 cargo build --release -p if20-plugin --lib --bin smoke_clap
 target_dir="${CARGO_TARGET_DIR:-$root/target}"
 bundles="$target_dir/bundled"
@@ -75,8 +76,8 @@ fi
 "$smoke" "$bundles/IF-20.clap"
 
 # Resolve clap-wrapper, CLAP headers, and Steinberg's MIT VST3 SDK v3.8.1_build_84.
-clap_wrapper="${CLAP_WRAPPER_DIR:-${CLAP_WRAPPER_ROOT:-$root/third_party/clap-wrapper}}"
-clap_sdk="${CLAP_SDK_DIR:-${CLAP_SDK_ROOT:-$root/third_party/clap}}"
+clap_wrapper="${CLAP_WRAPPER_DIR:-${CLAP_WRAPPER_ROOT:-$root/third_party/kit/clap-wrapper}}"
+clap_sdk="${CLAP_SDK_DIR:-${CLAP_SDK_ROOT:-$root/third_party/kit/clap}}"
 vst3_sdk="${VST3_SDK_DIR:-${VST3_SDK_ROOT:-}}"
 if [ -z "$vst3_sdk" ]; then
     vst3_sdk="$target_dir/vst3sdk-$VST3_SDK_TAG"

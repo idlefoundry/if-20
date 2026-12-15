@@ -3,7 +3,7 @@
 The IF-20's installers, one per platform, as the CA-72 makes its own (its `scripts/package.sh`
 and `scripts/installer/`). Each carries `LICENSE.txt` (Apache-2.0 + `TRADEMARKS.md`),
 `THIRD-PARTY-NOTICES.txt` (written by `scripts/notices.py`; CI fails when it is out of date)
-and `licenses/` (the vendored CLAP, clap-wrapper and AudioUnitSDK licences), beside the
+and `licenses/` (the CLAP, clap-wrapper, AudioUnitSDK and VST3 SDK licences), beside the
 plug-ins and inside each bundle's `Contents/Resources`. Each also installs the desktop
 application, which plays the IF-20 without an audio host (below).
 
@@ -18,6 +18,9 @@ Each format is a choice of its own in the macOS and Windows installers, the appl
 The version is `[workspace.package] version` in `Cargo.toml`; a release tag is `v<version>`.
 
 ## Building one
+
+The bundle and standalone scripts use Python 3 and Git to stage the sources and licences
+from the locked plugin-kit checkout. See [third_party](../third_party/README.md) for details.
 
 ```sh
 # macOS: universal bundles (adds the two Rust targets with rustup when missing), the universal

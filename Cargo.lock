@@ -1252,7 +1252,6 @@ dependencies = [
 [[package]]
 name = "nih_plug"
 version = "0.0.0"
-source = "git+https://github.com/idlefoundry/plugin-kit?rev=2052ab554a3c2dda247a6d3058c9c94fb87cb868#2052ab554a3c2dda247a6d3058c9c94fb87cb868"
 dependencies = [
  "anyhow",
  "anymap3",

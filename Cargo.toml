@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
+exclude = ["third_party/nih-plug", "third_party/kit"]
 
 [workspace.package]
 version = "0.1.0"
@@ -43,6 +44,10 @@ serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 toml = "0.7"
 sha2 = "0.11"
 tempfile = "3.27"
+
+# Both IF-20 and plugin-kit-learn must use the same automation fix.
+[patch."https://github.com/idlefoundry/plugin-kit"]
+nih_plug = { path = "third_party/nih-plug" }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

@@ -12,12 +12,12 @@ licence's standard text with its authors. Idle Foundry's own crates under the IF
 (Apache-2.0, from github.com/idlefoundry: plugin-kit's and arp-contour) are left out.
 The Rust standard library, built into every Rust binary, and the macOS Audio Unit's wrapper
 (third_party/) follow. Run it after any change to the dependencies, to rust-toolchain.toml or
-to the vendored wrapper:
+to the staged wrapper:
 
     python3 scripts/notices.py           # writes THIRD-PARTY-NOTICES.txt
     python3 scripts/notices.py --check   # fails if the file is out of date (CI)
 
-The installers (packaging/) carry the file, with LICENSE and the vendored licences, in every
+The installers (packaging/) carry the file, with LICENSE and the wrapper licences, in every
 copy.
 """
 
@@ -40,13 +40,13 @@ PLATFORMS = [
 # name, where it is from, its licence, and the files whose text is its notice.
 WRAPPERS = [
     ("clap-wrapper 0.16.0", "https://github.com/free-audio/clap-wrapper", "MIT",
-     "the Audio Unit and VST3 wrappers", ["third_party/clap-wrapper/LICENSE"]),
+     "the Audio Unit and VST3 wrappers", ["third_party/kit/clap-wrapper/LICENSE"]),
     ("CLAP 1.2.6", "https://github.com/free-audio/clap", "MIT",
-     "the Audio Unit and VST3 wrappers", ["third_party/clap/LICENSE"]),
+     "the Audio Unit and VST3 wrappers", ["third_party/kit/clap/LICENSE"]),
     ("{fmt}, as clap-wrapper 0.16.0 vendors it", "https://github.com/fmtlib/fmt", "MIT",
-     "the Audio Unit and VST3 wrappers", ["third_party/clap-wrapper/libs/fmt/fmt/format.h"]),
+     "the Audio Unit and VST3 wrappers", ["third_party/kit/clap-wrapper/libs/fmt/fmt/format.h"]),
     ("AudioUnitSDK 1.1.0, by Apple", "https://github.com/apple/AudioUnitSDK", "Apache-2.0",
-     "the Audio Unit", ["third_party/AudioUnitSDK/LICENSE.txt"]),
+     "the Audio Unit", ["third_party/kit/AudioUnitSDK/LICENSE.txt"]),
     ("Steinberg VST3 SDK v3.8.1_build_84", "https://github.com/steinbergmedia/vst3sdk", "MIT",
      "the VST3 wrapper", ["third_party/vst3sdk-LICENSE.txt"]),
 ]
@@ -180,6 +180,8 @@ def mit_elected(expr):
 def licences(p):
     """The crate's licence texts: its files, else its licence's standard text."""
     d = os.path.dirname(p["manifest_path"])
+    if p["name"] == "nih_plug":
+        d = os.path.join(ROOT, "third_party", "kit", "nih-plug")
     names = sorted(f for f in os.listdir(d) if LICENCE_FILE.match(f) and os.path.isfile(os.path.join(d, f)))
     if p.get("license_file"):
         names.append(os.path.relpath(os.path.join(d, p["license_file"]), d))
@@ -202,7 +204,12 @@ def licences(p):
 def render():
     crates = {}
     for platform in PLATFORMS:
-        for p in linked(metadata(platform)):
+        packages = linked(metadata(platform))
+        kit_source, = (p["source"] for p in packages if p["name"] == "baseview")
+        for p in packages:
+            # The path override changes the library location, not its provenance.
+            if p["name"] == "nih_plug":
+                p = dict(p, source=kit_source)
             # Equal name/version does not imply equal source or attribution.
             source = p.get("source") or "path+" + os.path.relpath(p["manifest_path"], ROOT)
             crates[(p["name"], p["version"], source)] = p
@@ -225,7 +232,9 @@ def render():
         "from crates.io or, where a source is given, the git repository and commit. The macOS\n"
         "Audio Unit and VST3 wrappers wrap the CLAP plug-in in clap-wrapper (MIT), built with\n"
         "the CLAP headers (MIT), Apple's AudioUnitSDK (Apache-2.0), and Steinberg's VST3 SDK\n"
-        "3.8+ (MIT). Written by scripts/notices.py from Cargo.lock: do not edit by hand.\n"
+        "3.8+ (MIT). The wrapper, CLAP headers, AudioUnitSDK and nih_plug come from the same\n"
+        "plugin-kit revision as baseview, with IF-20's changes in third_party/patches.\n"
+        "Written by scripts/notices.py from Cargo.lock: do not edit by hand.\n"
     )
     out.append("CRATES\n")
     for key in sorted(crates):

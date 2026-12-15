@@ -9,7 +9,9 @@ each under its own licence, whose notices follow. The crates are those Cargo.loc
 from crates.io or, where a source is given, the git repository and commit. The macOS
 Audio Unit and VST3 wrappers wrap the CLAP plug-in in clap-wrapper (MIT), built with
 the CLAP headers (MIT), Apple's AudioUnitSDK (Apache-2.0), and Steinberg's VST3 SDK
-3.8+ (MIT). Written by scripts/notices.py from Cargo.lock: do not edit by hand.
+3.8+ (MIT). The wrapper, CLAP headers, AudioUnitSDK and nih_plug come from the same
+plugin-kit revision as baseview, with IF-20's changes in third_party/patches.
+Written by scripts/notices.py from Cargo.lock: do not edit by hand.
 
 CRATES
 

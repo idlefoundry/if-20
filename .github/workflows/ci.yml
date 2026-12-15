@@ -1,7 +1,7 @@
 # IF-20 CI, ported from the CA-72's: rustfmt and clippy, every test in release (on Linux with
 # ngspice 47, required, so the lab's circuit tests really simulate), the release CLAP and VST3
-# bundles (scripts/bundle.sh; on macOS the AUv2 component as well, built from the vendored
-# third_party/), and the validators on them (scripts/validate.sh): clap-validator, pluginval at
+# bundles (scripts/bundle.sh; on macOS the AUv2 component as well, built from the staged
+# third_party/kit/ sources), and the validators on them (scripts/validate.sh): clap-validator, pluginval at
 # strictness 10 and Steinberg's VST3 validator; on macOS auval -strict and pluginval on the
 # Audio Unit. The bundles are kept as the run's artifacts (macOS ones signed ad hoc only). The
 # desktop application (the if20-plugin feature standalone-production) is linted, its tests run
@@ -83,6 +83,12 @@ jobs:
         run: rustup toolchain install
 
       - uses: Swatinem/rust-cache@v2
+
+      - name: Prepare plug-in dependencies
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then python scripts/prepare-deps.py
+          else python3 scripts/prepare-deps.py
+          fi
 
       - name: The editor's, ngspice's and the validators' libraries
         if: runner.os == 'Linux'
@@ -197,9 +203,9 @@ jobs:
           } > "$stage/licenses/IF-20-LICENSE.txt"
           cp LICENSE "$stage/licenses/LICENSE.txt"
           cp TRADEMARKS.md "$stage/licenses/TRADEMARKS.md"
-          cp third_party/clap-wrapper/LICENSE "$stage/licenses/clap-wrapper-LICENSE.txt"
-          cp third_party/AudioUnitSDK/LICENSE.txt "$stage/licenses/AudioUnitSDK-LICENSE.txt"
-          cp third_party/clap/LICENSE "$stage/licenses/clap-LICENSE.txt"
+          cp third_party/kit/clap-wrapper/LICENSE "$stage/licenses/clap-wrapper-LICENSE.txt"
+          cp third_party/kit/AudioUnitSDK/LICENSE.txt "$stage/licenses/AudioUnitSDK-LICENSE.txt"
+          cp third_party/kit/clap/LICENSE "$stage/licenses/clap-LICENSE.txt"
           cp third_party/vst3sdk-LICENSE.txt "$stage/licenses/vst3sdk-LICENSE.txt"
           mkdir -p target/artifacts
           tar -czf "target/artifacts/IF-20-${{ matrix.name }}.tar.gz" -C "$RUNNER_TEMP" "IF-20-${{ matrix.name }}"

@@ -3,3 +3,4 @@
 *.raw binary
 *.png binary
 *.pdf binary
+third_party/patches/*.patch text eol=lf whitespace=-blank-at-eol

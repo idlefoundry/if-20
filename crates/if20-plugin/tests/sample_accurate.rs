@@ -8,11 +8,8 @@
 //! `SAMPLE_ACCURATE_AUTOMATION` off, nih-plug applies the change at the block's start and the
 //! outputs part at sample 0.)
 //!
-//! A known limit of plugin-kit's nih-plug (`wrapper/clap/wrapper.rs`,
-//! `handle_in_events_until`): the block's *first* event is applied at once, whatever its time,
-//! and only the events after it can split the block. A block whose only event is one parameter
-//! change therefore still has it at sample 0; `a_lone_parameter_change_lands_at_its_own_sample`
-//! (ignored) shows it, for the kit's fix.
+//! Exercise the first event both on its own and with a note at the same sample.
+//! A host split at that sample provides a bit-exact reference for the latter.
 
 #![allow(unsafe_code, clippy::unwrap_used)]
 
@@ -91,8 +88,12 @@ fn header(size: usize, time: u32, type_: u16) -> clap_event_header {
 }
 
 fn note_on(key: i16) -> Event {
+    note_on_at(key, 0)
+}
+
+fn note_on_at(key: i16, time: u32) -> Event {
     Event::Note(clap_event_note {
-        header: header(size_of::<clap_event_note>(), 0, CLAP_EVENT_NOTE_ON),
+        header: header(size_of::<clap_event_note>(), time, CLAP_EVENT_NOTE_ON),
         note_id: -1,
         port_index: 0,
         channel: 0,
@@ -177,8 +178,13 @@ impl Instance {
     }
 
     fn render(&mut self, events: &[Event]) -> [Vec<f32>; 2] {
-        let mut l = vec![f32::NAN; FRAMES];
-        let mut r = vec![f32::NAN; FRAMES];
+        self.render_frames(FRAMES, events)
+    }
+
+    fn render_frames(&mut self, frames: usize, events: &[Event]) -> [Vec<f32>; 2] {
+        assert!((1..=FRAMES).contains(&frames));
+        let mut l = vec![f32::NAN; frames];
+        let mut r = vec![f32::NAN; frames];
         let mut outs = [l.as_mut_ptr(), r.as_mut_ptr()];
         let mut out = clap_audio_buffer {
             data32: outs.as_mut_ptr(),
@@ -208,7 +214,7 @@ impl Instance {
         };
         let proc = clap_process {
             steady_time: self.steady,
-            frames_count: FRAMES as u32,
+            frames_count: frames as u32,
             transport: ptr::null(),
             audio_inputs: &side,
             audio_outputs: &mut out,
@@ -219,7 +225,7 @@ impl Instance {
         };
         let status = unsafe { ((*self.plugin).process.unwrap())(self.plugin, &proc) };
         assert_ne!(status, CLAP_PROCESS_ERROR);
-        self.steady += FRAMES as i64;
+        self.steady += frames as i64;
         [l, r]
     }
 }
@@ -276,29 +282,71 @@ fn pair(host: &clap_host) -> (Instance, Instance, u32, f64) {
     (a, b, level, now)
 }
 
-#[test]
-fn a_parameter_change_lands_at_its_own_sample() {
+fn with_host(run: impl FnOnce(&clap_host)) {
     let host = host();
     unsafe { assert!((if20_plugin::clap_entry.init.unwrap())(c"".as_ptr())) };
-    let (mut a, mut b, level, now) = pair(&host);
-    // Both get the block's first event (LEVEL where it is, at sample 0); one of them also LEVEL
-    // fully down at sample 600.
-    let x = a.render(&[param(level, 0, now), param(level, AT, 0.0)]);
-    let y = b.render(&[param(level, 0, now)]);
-    parts_at(&x, &y, AT as usize);
-    drop((a, b));
+    run(&host);
     unsafe { (if20_plugin::clap_entry.deinit.unwrap())() };
 }
 
 #[test]
-#[ignore = "plugin-kit's nih-plug applies a block's first event at once (see the module's note)"]
+fn a_parameter_change_lands_at_its_own_sample() {
+    with_host(|host| {
+        let (mut a, mut b, level, now) = pair(host);
+        // Both get the block's first event (LEVEL where it is, at sample 0); one of them also LEVEL
+        // fully down at sample 600.
+        let x = a.render(&[param(level, 0, now), param(level, AT, 0.0)]);
+        let y = b.render(&[param(level, 0, now)]);
+        parts_at(&x, &y, AT as usize);
+    });
+}
+
+#[test]
 fn a_lone_parameter_change_lands_at_its_own_sample() {
-    let host = host();
-    unsafe { assert!((if20_plugin::clap_entry.init.unwrap())(c"".as_ptr())) };
-    let (mut a, mut b, level, _) = pair(&host);
-    let x = a.render(&[param(level, AT, 0.0)]);
-    let y = b.render(&[]);
-    parts_at(&x, &y, AT as usize);
-    drop((a, b));
-    unsafe { (if20_plugin::clap_entry.deinit.unwrap())() };
+    with_host(|host| {
+        let (mut a, mut b, level, _) = pair(host);
+        let x = a.render(&[param(level, AT, 0.0)]);
+        let y = b.render(&[]);
+        parts_at(&x, &y, AT as usize);
+    });
+}
+
+/// After start_processing resets the instrument, the first event can be automation
+/// followed by a note at the same sample. Include the next block so the last-frame
+/// note has time to sound. Applying the change at sample zero must sound different.
+#[test]
+fn first_automation_and_note_match_an_exact_host_split() {
+    with_host(|host| {
+        for at in [1, AT as usize, FRAMES - 1] {
+            let render = |start: usize, change: u32| {
+                let mut p = Instance::new(host);
+                let level = p.param_id("Level");
+                let mut out = Vec::new();
+                let mut append = |channels: [Vec<f32>; 2]| {
+                    for (&l, &r) in channels[0].iter().zip(&channels[1]) {
+                        assert!(l.is_finite() && r.is_finite());
+                        out.push([l.to_bits(), r.to_bits()]);
+                    }
+                };
+                if start > 0 {
+                    append(p.render_frames(start, &[]));
+                }
+                let time = (at - start) as u32;
+                let events = [param(level, change, 0.0), note_on_at(48, time)];
+                append(p.render_frames(FRAMES - start, &events));
+                assert_eq!(p.value(level), 0.0);
+                append(p.render(&[]));
+                out
+            };
+            let actual = render(0, at as u32);
+            let expected = render(at, 0);
+            assert_eq!((actual.len(), expected.len()), (2 * FRAMES, 2 * FRAMES));
+            assert_eq!(
+                actual.iter().zip(&expected).position(|(a, b)| a != b),
+                None,
+                "offset {at}"
+            );
+            assert!(actual != render(0, 0), "insensitive at offset {at}");
+        }
+    });
 }

@@ -1,6 +1,6 @@
 //! The Audio Unit tells the plugin when a host bounces offline (clap-wrapper change 8), so a
 //! bounce switches the IF-20 to ULTRA on its own. The AU is built and validated only on macOS
-//! (`auval -strict` in the packaging job); this checks, on every system, that the vendored
+//! (`auval -strict` in the packaging job); this checks, on every system, that the staged
 //! wrapper still declares, reports and forwards `kAudioUnitProperty_OfflineRender`.
 //! `smoke_clap` checks the plugin's side (the render extension accepts both modes), and the
 //! offline allocation tests check that an offline block renders in ULTRA without allocating.
@@ -9,7 +9,7 @@ use std::path::Path;
 
 fn wrapper() -> String {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../third_party/clap-wrapper/src/wrapasauv2.cpp");
+        .join("../../third_party/kit/clap-wrapper/src/wrapasauv2.cpp");
     std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
 
@@ -72,7 +72,7 @@ fn the_audio_unit_declares_reports_and_forwards_offline_render() {
     assert!(get.contains("_offlineRender.load()"));
     let header = std::fs::read_to_string(
         Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../third_party/clap-wrapper/src/detail/auv2/auv2_base_classes.h"),
+            .join("../../third_party/kit/clap-wrapper/src/detail/auv2/auv2_base_classes.h"),
     )
     .unwrap();
     assert!(header.contains("std::atomic_bool _offlineRender{false};"));
