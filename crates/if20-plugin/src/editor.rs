@@ -2104,6 +2104,12 @@ impl WindowHandler for Ms20Window {
                             ScrollDelta::Pixels { y, .. } => y / 24.0,
                         };
                         let fine = modifiers.contains(Modifiers::SHIFT);
+                        if self.settings_card.page == crate::settings_card::Page::Expression
+                            && row > 0
+                        {
+                            self.adjust_expression(row - 1, notches * if fine { 0.1 } else { 1.0 });
+                            return EventStatus::Captured;
+                        }
                         if let Some(o) = self.settings_card.macro_scroll(row, notches, fine) {
                             self.apply_card_outcome(o);
                             return EventStatus::Captured;

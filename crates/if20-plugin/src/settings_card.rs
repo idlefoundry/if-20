@@ -34,6 +34,7 @@ pub enum Page {
     #[cfg(feature = "standalone-production")]
     AudioMidi,
     Macros,
+    Expression,
     WhatsNew,
 }
 
@@ -45,6 +46,7 @@ impl Page {
             #[cfg(feature = "standalone-production")]
             Page::AudioMidi => "AUDIO & MIDI   CLICK: NEXT   RIGHT CLICK: PREVIOUS   ESC: CLOSE",
             Page::Macros => "MACROS  CLICK: ARM  DRAG: VALUE  RIGHT: LEARN  ALT+RIGHT: CLEAR",
+            Page::Expression => "MIDI EXPRESSION   CLICK +   RIGHT CLICK -   SHIFT + SCROLL: FINE",
             Page::WhatsNew => "WHAT'S NEW   ESC: CLOSE",
         }
     }
@@ -68,6 +70,8 @@ pub enum RowAction {
     /// Arms (click) a macro for assignment, or MIDI Learn for it (right click); its value
     /// dragged or scrolled.
     Macro(usize),
+    Expression(usize),
+    Bypass,
     /// The next (or previous) page of What's New.
     NotesPage,
     /// One of the desktop application's audio or MIDI settings.
@@ -90,6 +94,8 @@ pub enum Effect {
     ClearMacro(usize),
     /// A macro set to this value (0..1), as one gesture.
     SetMacro(usize, f32),
+    AdjustExpression(usize, f32),
+    ToggleBypass,
     /// MIDI Learn armed for a macro (or disarmed, if it was).
     LearnMacro(usize),
     /// A macro's MIDI controller forgotten.
@@ -197,6 +203,8 @@ pub struct SettingsCard {
     pub update_line: (String, String),
     /// The macros' page's contents.
     pub macros: MacroView,
+    expression: [String; crate::params::WAVE3_IDS.len()],
+    bypass: bool,
     /// A macro's line held down (a click arms it on release, a drag sets its value); dropped
     /// whenever the page changes or the card goes back or closes, so a release never lands on
     /// another page's line.
@@ -254,6 +262,8 @@ impl SettingsCard {
             page: Page::Main,
             update_line: (String::new(), "CHECK FOR UPDATES".into()),
             macros: MacroView::default(),
+            expression: Default::default(),
+            bypass: false,
             pressed: None,
             dropped_gesture: None,
             notes: None,
@@ -304,6 +314,14 @@ impl SettingsCard {
             #[cfg(feature = "standalone-production")]
             Page::AudioMidi => self.audio_rows(),
             Page::Macros => self.macro_rows(),
+            Page::Expression => {
+                let mut rows = vec![back()];
+                for (i, value) in self.expression.iter().enumerate() {
+                    let label = crate::params::WAVE3_IDS[i].replace('_', " ").to_uppercase();
+                    rows.push(act(&label, value.clone(), RowAction::Expression(i)));
+                }
+                rows
+            }
             Page::WhatsNew => self.notes_rows(),
         }
     }
@@ -381,7 +399,38 @@ impl SettingsCard {
                 RowAction::Open(Page::AudioMidi),
             ));
         }
+        if self.animated() {
+            rows.push(act(
+                "MIDI EXPRESSION",
+                "OPEN".into(),
+                RowAction::Open(Page::Expression),
+            ));
+            rows.push(act(
+                "BYPASS",
+                if self.bypass { "ON" } else { "OFF" }.into(),
+                RowAction::Bypass,
+            ));
+        }
         rows
+    }
+
+    pub(crate) fn animated(&self) -> bool {
+        crate::panel::wave4::THEMES
+            .iter()
+            .any(|t| t.id == self.skin.id)
+    }
+
+    pub(crate) fn bypass_changed(&self, params: &crate::params::Ms20Params) -> bool {
+        self.bypass != params.bypass.value()
+    }
+
+    pub(crate) fn read_performance(&mut self, params: &crate::params::Ms20Params) {
+        self.bypass = params.bypass.value();
+        if self.page == Page::Expression {
+            self.expression = params
+                .expression_controls()
+                .map(|p| p.to_string().to_uppercase());
+        }
     }
 
     #[cfg(feature = "standalone-production")]
@@ -504,6 +553,8 @@ impl SettingsCard {
                     if saved { "" } else { " (NOT SAVED)" }
                 ))
             }
+            RowAction::Expression(i) => effect(Effect::AdjustExpression(i, step as f32)),
+            RowAction::Bypass => effect(Effect::ToggleBypass),
             RowAction::CopySound => effect(Effect::CopySound),
             RowAction::PasteSound => effect(Effect::PasteSound),
             RowAction::Update => effect(Effect::Update),

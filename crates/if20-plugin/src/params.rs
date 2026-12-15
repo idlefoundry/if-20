@@ -1232,6 +1232,23 @@ impl Ms20Params {
         }
     }
 
+    /// The order is shared with WAVE3_IDS and the expression page.
+    pub(crate) fn expression_controls(&self) -> [&FloatParam; WAVE3_IDS.len()] {
+        [
+            &self.midi_bend_range,
+            &self.velocity_curve,
+            &self.velocity_floor,
+            &self.velocity_level,
+            &self.velocity_filter,
+            &self.wheel_mod,
+            &self.wheel_filter,
+            &self.pressure_mod,
+            &self.pressure_filter,
+            &self.timbre_mod,
+            &self.timbre_filter,
+        ]
+    }
+
     pub fn normalized_by_id(&self, id: &str) -> f32 {
         macro_rules! go { ($($f:ident),* $(,)?) => { match id { $(stringify!($f) => self.$f.modulated_normalized_value(),)* _ => 0.0 } } }
         for_each_id!(go)

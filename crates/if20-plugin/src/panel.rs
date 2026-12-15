@@ -1330,7 +1330,9 @@ impl PanelRenderer {
     }
 
     pub fn preset_menu_layout(&self) -> PresetMenuLayout {
-        PresetMenuLayout::new(&self.output.manifest.bar, self.scale_k())
+        let mut layout = PresetMenuLayout::new(&self.output.manifest.bar, self.scale_k());
+        layout.rail_save_only = self.wave.is_some();
+        layout
     }
 
     /// Face-space `[x0, y0, x1, y1]` of the upward-opening preset dropdown overlay.
@@ -4171,6 +4173,9 @@ mod layout_tests;
 
 #[cfg(test)]
 mod raster_tests;
+
+#[cfg(test)]
+mod theme_tests;
 
 #[cfg(test)]
 mod tests {

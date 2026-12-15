@@ -1101,6 +1101,7 @@ pub const MENU_ROWS: usize = 12;
 /// category filter (left) and the search field (right).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PresetMenuLayout {
+    pub(crate) rail_save_only: bool,
     pub bounds: [f32; 4],
     pub pad: f32,
     pub header_h: f32,
@@ -1137,6 +1138,7 @@ impl PresetMenuLayout {
         let b0 = a0 + fw + gutter;
         let u0 = b0 + fw + gutter;
         Self {
+            rail_save_only: false,
             bounds: [x0, y0, x1, y1],
             pad,
             header_h,
@@ -1215,10 +1217,10 @@ impl PresetMenuLayout {
         ]
     }
 
-    /// Visible user-preset slots (the last user row is the save footer).
+    /// Only the stock browser reserves its last user row for the save footer.
     #[inline]
     pub fn user_slots(&self) -> usize {
-        self.rows - 1
+        self.rows - usize::from(!self.rail_save_only)
     }
 
     /// Largest valid scroll offset for `n_user` presets.
@@ -1309,7 +1311,7 @@ impl PresetMenuLayout {
                 return Some(HitTarget::UserPresetItem(idx));
             }
         }
-        if in_rect(self.save_footer_rect()) {
+        if !self.rail_save_only && in_rect(self.save_footer_rect()) {
             return Some(HitTarget::PresetSave);
         }
         Some(HitTarget::PresetToggle)
@@ -1705,6 +1707,9 @@ pub fn draw_preset_menu_upward(
                 );
             }
         }
+    }
+    if lay.rail_save_only {
+        return;
     }
     let fr = lay.save_footer_rect();
     let f_hover = hover == Some(HitTarget::PresetSave);

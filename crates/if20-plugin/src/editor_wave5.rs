@@ -14,7 +14,7 @@ use crate::presets::FACTORY_PRESETS;
 use crate::settings_card::{Effect, MacroRelease, MacroView, Outcome};
 use crate::typed_entry::{EntryKey, KeyOutcome, TypedEntry};
 use crate::user_presets::list_user_presets;
-use nih_plug::prelude::ParamSetter;
+use nih_plug::prelude::{Param, ParamSetter};
 use std::sync::mpsc;
 
 /// What a clipboard job finished with.
@@ -203,6 +203,7 @@ impl Ms20Window {
                 self.settings_card.macros.learning = Some(m);
             }
         }
+        self.settings_card.read_performance(&self.params);
         let rows = self.settings_card.panel_rows();
         let title = self.settings_card.page.title();
         if rows != self.panel.settings_rows || title != self.panel.settings_title {
@@ -218,6 +219,14 @@ impl Ms20Window {
         }
         match outcome.effect {
             None => {}
+            Some(Effect::AdjustExpression(i, amount)) => self.adjust_expression(i, amount),
+            Some(Effect::ToggleBypass) => {
+                let setter = ParamSetter::new(self.context.as_ref());
+                let p = &self.params.bypass;
+                setter.begin_set_parameter(p);
+                setter.set_parameter(p, !p.value());
+                setter.end_set_parameter(p);
+            }
             Some(Effect::CopySound) => self.copy_sound(),
             Some(Effect::PasteSound) => self.paste_sound(),
             Some(Effect::Update) => self.wave5.update.press(),
@@ -260,6 +269,20 @@ impl Ms20Window {
             }
         }
         self.refresh_card();
+    }
+
+    pub(super) fn adjust_expression(&mut self, index: usize, amount: f32) {
+        let Some(&p) = self.params.expression_controls().get(index) else {
+            return;
+        };
+        let step = if p.unit() == " div" { 0.1 } else { 1.0 };
+        let setter = ParamSetter::new(self.context.as_ref());
+        setter.begin_set_parameter(p);
+        setter.set_parameter_normalized(
+            p,
+            p.preview_normalized(p.unmodulated_plain_value() + amount * step),
+        );
+        setter.end_set_parameter(p);
     }
 
     /// Escape in the settings card: back a page, or closed (an armed macro disarmed).
@@ -649,7 +672,12 @@ impl Ms20Window {
                 Err(mpsc::TryRecvError::Disconnected) => self.wave5.clip = None,
             }
         }
-        if self.panel.settings_open && self.settings_card.page == crate::settings_card::Page::Macros
+        if self.panel.settings_open
+            && (self.settings_card.page == crate::settings_card::Page::Macros
+                || self.settings_card.animated()
+                    && (self.settings_card.page == crate::settings_card::Page::Expression
+                        || self.settings_card.page == crate::settings_card::Page::Main
+                            && self.settings_card.bypass_changed(&self.params)))
         {
             self.refresh_card();
         }
