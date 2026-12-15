@@ -3,6 +3,7 @@
 //! decode nothing, and closing the last editor on a theme frees its pixels.
 use super::*;
 use crate::output_panel::{draw_wheels, BarRects, BarView, OutputButtonSpec, OutputManifest};
+use smallvec::SmallVec;
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use std::fmt::Write as _;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -1225,17 +1226,15 @@ impl CordLayer {
         Self { rect, runs, pixels }
     }
     pub(super) fn over(&self, frame: &mut Pixmap, dirty: &[FaceRect]) {
-        let (mut clips, mut nc, mut y0, mut y1) = ([[0u32; 4]; 64], 0, u32::MAX, 0);
+        // Keep common repaints on the stack. A bounding box would repaint the gaps
+        // between restored regions, and separate batches could blend overlaps twice.
+        let mut clips = SmallVec::<[FaceRect; 64]>::new();
+        let (mut y0, mut y1) = (u32::MAX, 0);
         for &d in dirty.iter().filter(|&&d| rects_intersect(d, self.rect)) {
             (y0, y1) = (y0.min(d[1]), y1.max(d[3]));
-            if nc < 64 {
-                clips[nc] = d;
-                nc += 1;
-            } else {
-                clips[63] = union_rect(clips[63], d);
-            }
+            clips.push(d);
         }
-        if nc == 0 {
+        if clips.is_empty() {
             return;
         }
         let (stride, dst, first) = (
@@ -1243,23 +1242,21 @@ impl CordLayer {
             frame.data_mut(),
             self.runs.partition_point(|r| r.y < y0),
         );
-        let mut ivs = [(0u32, 0u32); 64];
+        let mut ivs = SmallVec::<[(u32, u32); 64]>::new();
         for run in &self.runs[first..] {
             if run.y >= y1 {
                 break;
             }
-            let (left, right, mut ni) = (run.left, run.left + run.len, 0);
-            for &[a, b, c, d] in &clips[..nc] {
+            let (left, right) = (run.left, run.left + run.len);
+            ivs.clear();
+            for &[a, b, c, d] in &clips {
                 if b <= run.y && run.y < d && left < c && right > a {
-                    ivs[ni] = (left.max(a), right.min(c));
-                    ni += 1;
+                    ivs.push((left.max(a), right.min(c)));
                 }
             }
-            if ni > 1 {
-                ivs[..ni].sort_unstable();
-            }
+            ivs.sort_unstable();
             let mut until = left;
-            for &(s, e) in &ivs[..ni] {
+            for &(s, e) in &ivs {
                 let x = until.max(s);
                 if x < e {
                     until = e;
@@ -1295,6 +1292,27 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn cord_layer_keeps_gaps_between_more_than_64_damage_rects() {
+        let mut img = Pixmap::new(260, 2).unwrap();
+        img.fill(Color::from_rgba8(0, 0, 0, 128));
+        let cord = CordLayer::new([0, 0, 260, 2], img);
+        let mut frame = Pixmap::new(260, 2).unwrap();
+        // The cord was already painted. Restore only alternating pixels on the first row.
+        frame.fill(Color::from_rgba8(127, 127, 127, 255));
+        let mut dirty = Vec::new();
+        for x in (0..260).step_by(2) {
+            frame.data_mut()[4 * x..4 * x + 4].fill(255);
+            dirty.push([x as u32, 0, x as u32 + 1, 1]);
+        }
+        // Repeated damage across the old limit must still blend just once.
+        dirty.push(dirty[0]);
+        cord.over(&mut frame, &dirty);
+        for (i, pixel) in frame.data().chunks_exact(4).enumerate() {
+            assert_eq!(pixel, [127, 127, 127, 255], "pixel {i}");
+        }
+    }
+
     #[test]
     fn swar_helpers_are_bit_exact() {
         for d in 0u8..=255 {
