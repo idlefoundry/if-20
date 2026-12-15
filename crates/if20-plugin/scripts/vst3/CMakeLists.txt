@@ -9,7 +9,7 @@
 #
 # Configure with -DVST3_SDK_ROOT=/path/to/vst3sdk (or env VST3_SDK_DIR), -DIF20_VERSION=<ver>,
 # and -DIF20_CLAP=/path/to/IF-20.clap (CLAP_WRAPPER_ROOT / CLAP_SDK_ROOT default to the
-# vendored third_party/ and honour CLAP_WRAPPER_DIR / CLAP_SDK_DIR env overrides).
+# staged third_party/kit/ and honour CLAP_WRAPPER_DIR / CLAP_SDK_DIR env overrides).
 cmake_minimum_required(VERSION 3.27)
 cmake_policy(SET CMP0091 NEW)
 if(APPLE)
@@ -29,7 +29,7 @@ if(APPLE)
     enable_language(OBJC OBJCXX)
 endif()
 
-get_filename_component(IF20_THIRD_PARTY "${CMAKE_CURRENT_LIST_DIR}/../../../../third_party" ABSOLUTE)
+get_filename_component(IF20_THIRD_PARTY "${CMAKE_CURRENT_LIST_DIR}/../../../../third_party/kit" ABSOLUTE)
 set(_default_clap_wrapper "${IF20_THIRD_PARTY}/clap-wrapper")
 if(DEFINED ENV{CLAP_WRAPPER_DIR} AND NOT "$ENV{CLAP_WRAPPER_DIR}" STREQUAL "")
     set(_default_clap_wrapper "$ENV{CLAP_WRAPPER_DIR}")

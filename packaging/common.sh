@@ -28,12 +28,12 @@ out="$target_dir/packages"
 # The licence files every installer carries: the plug-in's own (Apache-2.0 plus
 # TRADEMARKS.md) combined as LICENSE.txt (and individually in licenses/), the notices of
 # everything built into it (scripts/notices.py) as THIRD-PARTY-NOTICES.txt, and, in licenses/,
-# the vendored sources' own licence files (third_party/: the CLAP headers and the macOS Audio
+# the wrappers' own licence files (third_party/kit/ for the CLAP headers and the macOS Audio
 # Unit's wrapper and SDK), whose texts the notices quote as well.
-vendored_licences=(
-    "third_party/clap/LICENSE:clap-LICENSE.txt"
-    "third_party/clap-wrapper/LICENSE:clap-wrapper-LICENSE.txt"
-    "third_party/AudioUnitSDK/LICENSE.txt:AudioUnitSDK-LICENSE.txt"
+wrapper_licences=(
+    "third_party/kit/clap/LICENSE:clap-LICENSE.txt"
+    "third_party/kit/clap-wrapper/LICENSE:clap-wrapper-LICENSE.txt"
+    "third_party/kit/AudioUnitSDK/LICENSE.txt:AudioUnitSDK-LICENSE.txt"
     "third_party/vst3sdk-LICENSE.txt:vst3sdk-LICENSE.txt"
 )
 
@@ -59,12 +59,12 @@ packaging_start() {
             exit 1
         fi
     done
-    for f in LICENSE TRADEMARKS.md THIRD-PARTY-NOTICES.txt "${vendored_licences[@]%%:*}"; do
+    for f in LICENSE TRADEMARKS.md THIRD-PARTY-NOTICES.txt "${wrapper_licences[@]%%:*}"; do
         [ -f "$root/$f" ] || { echo "packaging: $root/$f is missing" >&2; exit 1; }
     done
 }
 
-# docs <dir>: LICENSE.txt and THIRD-PARTY-NOTICES.txt in <dir>, the individual and vendored
+# docs <dir>: LICENSE.txt and THIRD-PARTY-NOTICES.txt in <dir>, the individual and wrapper
 # licences in <dir>/licenses.
 docs() {
     local f
@@ -73,7 +73,7 @@ docs() {
     cp "$root/LICENSE" "$1/licenses/LICENSE.txt"
     cp "$root/TRADEMARKS.md" "$1/licenses/TRADEMARKS.md"
     cp "$root/THIRD-PARTY-NOTICES.txt" "$1/THIRD-PARTY-NOTICES.txt"
-    for f in "${vendored_licences[@]}"; do
+    for f in "${wrapper_licences[@]}"; do
         cp "$root/${f%%:*}" "$1/licenses/${f#*:}"
     done
 }

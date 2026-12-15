@@ -24,6 +24,11 @@ if [ -n "${CARGO_TARGET_DIR:-}" ]; then
     export CARGO_TARGET_DIR
 fi
 cd "$root"
+case "$(uname -s)" in
+MINGW* | MSYS* | CYGWIN*) python scripts/prepare-deps.py ;;
+*) python3 scripts/prepare-deps.py ;;
+esac
+
 profile="${IF20_STANDALONE_PROFILE:-release}"
 profile_dir="$profile"
 if [ "$profile" = dev ]; then profile_dir=debug; fi

@@ -2,6 +2,7 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
+python3 scripts/prepare-deps.py
 cargo build --release -p if20-plugin --lib --bin smoke_clap
 target_dir="$(cargo metadata --format-version 1 --no-deps | python3 -c 'import sys,json; print(json.load(sys.stdin)["target_directory"])')"
 mkdir -p "$HOME/.clap"

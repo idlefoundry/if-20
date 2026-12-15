@@ -43,6 +43,9 @@ on:
     # Path filters are not evaluated for tag pushes, so every v* tag runs.
     paths:
       - "packaging/**"
+      - "third_party/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
       - "scripts/**"
       - ".github/workflows/**"
       - ".cargo/**"
@@ -52,6 +55,9 @@ on:
   pull_request:
     paths:
       - "packaging/**"
+      - "third_party/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
       - "scripts/**"
       - ".github/workflows/**"
       - ".cargo/**"
@@ -120,6 +126,12 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: release
+
+      - name: Prepare plug-in dependencies
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then python scripts/prepare-deps.py
+          else python3 scripts/prepare-deps.py
+          fi
 
       - name: The editor's and the validators' libraries
         if: runner.os == 'Linux'

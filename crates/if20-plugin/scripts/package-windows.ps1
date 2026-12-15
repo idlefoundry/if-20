@@ -19,6 +19,8 @@ $Version = $VersionLine.Matches[0].Groups[1].Value
 Write-Host "=== 1. Building release DLL + smoke_clap.exe ==="
 Push-Location $RepoRoot
 try {
+    python scripts/prepare-deps.py
+    if ($LASTEXITCODE -ne 0) { throw "Dependency preparation failed" }
     cargo build --release -p if20-plugin --lib --bin smoke_clap
     if ($LASTEXITCODE -ne 0) { throw "cargo build failed with exit code $LASTEXITCODE" }
     $MetaJson = cargo metadata --format-version 1 --no-deps | Out-String
@@ -45,8 +47,8 @@ Write-Host "=== 3. Running smoke_clap.exe ==="
 if ($LASTEXITCODE -ne 0) { throw "smoke_clap failed with exit code $LASTEXITCODE" }
 
 Write-Host "=== 4. Wrapping IF-20.vst3 via clap-wrapper + Steinberg VST3 SDK ($Vst3SdkTag, MIT) ==="
-$ClapWrapperRoot = if ($env:CLAP_WRAPPER_DIR) { $env:CLAP_WRAPPER_DIR } elseif ($env:CLAP_WRAPPER_ROOT) { $env:CLAP_WRAPPER_ROOT } else { Join-Path $RepoRoot "third_party\clap-wrapper" }
-$ClapSdkRoot = if ($env:CLAP_SDK_DIR) { $env:CLAP_SDK_DIR } elseif ($env:CLAP_SDK_ROOT) { $env:CLAP_SDK_ROOT } else { Join-Path $RepoRoot "third_party\clap" }
+$ClapWrapperRoot = if ($env:CLAP_WRAPPER_DIR) { $env:CLAP_WRAPPER_DIR } elseif ($env:CLAP_WRAPPER_ROOT) { $env:CLAP_WRAPPER_ROOT } else { Join-Path $RepoRoot "third_party\kit\clap-wrapper" }
+$ClapSdkRoot = if ($env:CLAP_SDK_DIR) { $env:CLAP_SDK_DIR } elseif ($env:CLAP_SDK_ROOT) { $env:CLAP_SDK_ROOT } else { Join-Path $RepoRoot "third_party\kit\clap" }
 $Vst3SdkRoot = if ($env:VST3_SDK_DIR) { $env:VST3_SDK_DIR } elseif ($env:VST3_SDK_ROOT) { $env:VST3_SDK_ROOT } else { "" }
 if (-not $Vst3SdkRoot) {
     $Vst3SdkRoot = Join-Path $TargetDir "vst3sdk-$Vst3SdkTag"

@@ -34,8 +34,9 @@ target_dir="${CARGO_TARGET_DIR:-$root/target}"
 mkdir -p "$target_dir"
 target_dir="$(cd "$target_dir" && pwd)"
 bundles="$target_dir/bundled"
-# clap-wrapper, the CLAP headers and Apple's AudioUnitSDK, vendored (third_party/README.md).
-third="$root/third_party"
+# clap-wrapper, the CLAP headers and Apple's AudioUnitSDK, from plugin-kit.
+python3 "$root/scripts/prepare-deps.py"
+third="$root/third_party/kit"
 clap_wrapper="${CLAP_WRAPPER_DIR:-${CLAP_WRAPPER_ROOT:-$third/clap-wrapper}}"
 clap_sdk="${CLAP_SDK_DIR:-${CLAP_SDK_ROOT:-$third/clap}}"
 au_sdk="$third/AudioUnitSDK"

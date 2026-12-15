@@ -1,45 +1,35 @@
-# Vendored sources for the Audio Unit
+# Shared plug-in dependencies
 
-The IF-20's Audio Unit (version 2) is clap-wrapper's AUv2 wrapper around the CLAP bundle,
-built by `crates/if20-plugin/scripts/package-macos.sh` through
-`crates/if20-plugin/scripts/auv2/CMakeLists.txt`. Its sources are vendored here so that a fresh
-clone or a CI runner builds the component with no checkout of plugin-kit beside it (it used to
-need `PLUGIN_KIT_ROOT`, default `~/Code/plugin-kit/third_party`).
+Run `python3 scripts/prepare-deps.py` from the repository root before using Cargo directly
+(`python` on Windows). The bundle and standalone scripts run it for you. Repeat after changing
+the plugin-kit revision or any patch. The first run needs network access for any dependencies
+Cargo has yet to download. After that, `CARGO_NET_OFFLINE=true` works with a populated cache.
 
-The three directories are copied from the CA-72
-([idlefoundry/ca-72](https://github.com/idlefoundry/ca-72), `third_party/`, at commit
-`bd7f5ad8`), which builds the same wrapper around another NIH-plug instrument:
+The script reads the locked Cargo graph, including the desktop application, and stages files
+from [plugin-kit at 2052ab55](https://github.com/idlefoundry/plugin-kit/tree/2052ab554a3c2dda247a6d3058c9c94fb87cb868/third_party)
+in the ignored `third_party/kit/` directory. It applies patches to a temporary copy before
+replacing the staged tree. Cargo's checkout stays untouched.
 
-| Directory | Upstream | Notes |
-|---|---|---|
-| `clap/` | free-audio/clap 1.2.6 | Unmodified; `clap/VENDORED.md` |
-| `clap-wrapper/` | free-audio/clap-wrapper 0.16.0 | Patched; `clap-wrapper/PATCHES.md` |
-| `AudioUnitSDK/` | apple/AudioUnitSDK 1.1.0 | Unmodified; `AudioUnitSDK/VENDORED.md` |
+- The [nih-plug manifest](nih-plug/Cargo.toml) points at the staged library. The workspace
+  patch gives the plug-in and MIDI Learn one copy of that library. Its derive macro, baseview,
+  softbuffer and the production standalone host come directly from the same revision.
+- The VST3 and Audio Unit builds use clap-wrapper 0.16.0 with the CLAP 1.2.6 headers. The
+  Audio Unit also uses AudioUnitSDK 1.1.0. The separate Steinberg VST3 SDK comes from the
+  bundle scripts. Its licence remains here.
 
-The `decisions.md` and issue numbers in those files are the CA-72's. The clap-wrapper patches
-fix NIH-plug and AUv2 behaviour that is not specific to the CA-72: parameter changes from any
-thread, saved state including the host's latest changes, restored values visible at once,
-parameter order, editor changes flushed while the host is stopped, channel pitch bend kept as
-MIDI, a presence-only occlusion capability that hosts without it ignore, and (the IF-20's own
-change 8) the host's offline-render flag passed on to the plugin.
+## Local changes
 
-Each tree's SHA-256 is computed from its directory, leaving out its own record file
-(`VENDORED.md`, or `PATCHES.md` for clap-wrapper), as:
+- [CLAP event timing](patches/clap-first-event.patch) lets the first automation point split
+  the block at its timestamp. The [host test](../crates/if20-plugin/tests/sample_accurate.rs)
+  compares both channels with a host that splits the audio at the same frame.
+- The [event loop patch](patches/event-loop.patch) builds native event loops only for the legacy
+  standalone and VST3 features. The shipped VST3 uses the CLAP wrapper.
+- [Audio Unit offline rendering](patches/auv2-offline-render.patch) forwards the host's
+  offline flag through the CLAP render extension so bounces still select ULTRA. The
+  [offline-render test](../crates/if20-plugin/tests/auv2_offline_render.rs) checks the
+  property on every platform.
 
-```sh
-find . -type f ! -name VENDORED.md ! -name PATCHES.md -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256 | shasum -a 256
-```
-
-| Tree | SHA-256 |
-|---|---|
-| `clap/` (unmodified, as in `clap/VENDORED.md`) | `67259d07eca07bb095486e09c7d177a3d4f6217ffc48c95bcb409b1bfadbbb57` |
-| `AudioUnitSDK/` (unmodified, as in `AudioUnitSDK/VENDORED.md`) | `8a49a7e53a5e0f8fe4518671e1ab35a232a0117cf820df87ab5c58a9ce7a86bd` |
-| `clap-wrapper/` upstream v0.16.0 as copied, before the patches (`clap-wrapper/PATCHES.md`) | `8a2ba5677ba806cee610fef7247df7787fc34455f07608c9181eedd76026b8ae` |
-| `clap-wrapper/` as vendored here, with the patches applied | `bbd30fc12f82858f678c815c934e9e71a931d5a7b8074e43bf2ddb9f423fd227` |
-
-The patched clap-wrapper hash differs from the pristine one because `PATCHES.md`'s changes edit
-`src/wrapasauv2.cpp`, `src/detail/auv2/` and the files it lists; recompute it after any update.
-
-To update, take the CA-72's copies at a newer commit (or follow `clap-wrapper/PATCHES.md`),
-then build and validate the component on a Mac (`package-macos.sh`, then `scripts/validate.sh`
-for auval and pluginval).
+When updating plugin-kit, update the revision in both Cargo manifests, compare the local
+nih-plug manifest with the kit's, refresh the lockfile and drop patches already upstream.
+Run preparation again, regenerate `THIRD-PARTY-NOTICES.txt` with `python3 scripts/notices.py`
+and check the plug-in and standalone builds.

@@ -9,10 +9,8 @@ set(CMAKE_CXX_STANDARD 17)
 
 project(if20-auv2 VERSION ${IF20_VERSION} LANGUAGES C CXX OBJC OBJCXX)
 
-# The wrapper and the SDKs it builds against are vendored in the repository's third_party/
-# (third_party/README.md), so a fresh clone or a CI runner needs nothing beside it. Each can
-# still be pointed elsewhere with -D<name>=<path>.
-get_filename_component(IF20_THIRD_PARTY "${CMAKE_CURRENT_LIST_DIR}/../../../../third_party" ABSOLUTE)
+# scripts/prepare-deps.py stages the wrapper and SDKs. Override each with -D<name>=<path>.
+get_filename_component(IF20_THIRD_PARTY "${CMAKE_CURRENT_LIST_DIR}/../../../../third_party/kit" ABSOLUTE)
 set(CLAP_WRAPPER_ROOT "${IF20_THIRD_PARTY}/clap-wrapper" CACHE PATH "clap-wrapper's sources")
 set(CLAP_SDK_ROOT "${IF20_THIRD_PARTY}/clap" CACHE PATH "the CLAP headers")
 set(AUDIOUNIT_SDK_ROOT "${IF20_THIRD_PARTY}/AudioUnitSDK" CACHE PATH "Apple's AudioUnitSDK")
@@ -22,7 +20,7 @@ if(NOT DEFINED IF20_CLAP)
 endif()
 foreach(v CLAP_WRAPPER_ROOT CLAP_SDK_ROOT AUDIOUNIT_SDK_ROOT)
     if(NOT EXISTS "${${v}}/CMakeLists.txt" AND NOT EXISTS "${${v}}/include")
-        message(FATAL_ERROR "if20-auv2: ${v} (${${v}}) does not hold the vendored sources")
+        message(FATAL_ERROR "if20-auv2: ${v} (${${v}}) does not hold the staged sources")
     endif()
 endforeach()
 
