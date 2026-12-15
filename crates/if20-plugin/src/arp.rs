@@ -2642,23 +2642,36 @@ pub fn draw_arp_panel(
     model: &ArpModel<'_>,
     sk: f32,
 ) {
+    draw_drawer(pixmap, assets, ui, model, sk, None)
+}
+
+pub(crate) fn draw_drawer(
+    pixmap: &mut Pixmap,
+    assets: &ArpPanelAssets,
+    ui: &ArpUiState,
+    model: &ArpModel<'_>,
+    sk: f32,
+    cabinet: Option<&crate::panel::wave4::Pack>,
+) {
     let (ox, oy) = (ui.origin[0], ui.origin[1]);
-    let over = PixmapPaint {
-        blend_mode: BlendMode::SourceOver,
-        ..PixmapPaint::default()
-    };
-    pixmap.draw_pixmap(
-        ox.round() as i32,
-        oy.round() as i32,
-        assets.face.as_ref(),
-        &over,
-        Transform::identity(),
-        None,
-    );
+    let over = PixmapPaint::default();
+    let finish = cabinet.map(|p| p.finish);
+    if let Some(pack) = cabinet {
+        crate::panel::wave4::Pack::restore_drawer(pixmap, pack.arp_plate(assets), oy);
+    } else {
+        pixmap.draw_pixmap(
+            ox.round() as i32,
+            oy.round() as i32,
+            assets.face.as_ref(),
+            &over,
+            Transform::identity(),
+            None,
+        );
+    }
     let view = ArpView::of(model);
-    draw_arp_controls(pixmap, assets, ui, model, &view, sk);
-    draw_arp_display(pixmap, assets, ui, model, &view, sk);
-    draw_arp_steps(pixmap, assets, ui, model, &view, sk);
+    draw_arp_controls(pixmap, assets, ui, model, &view, sk, finish);
+    draw_arp_display(pixmap, assets, ui, model, &view, sk, finish);
+    draw_arp_steps(pixmap, assets, ui, model, &view, sk, finish);
 }
 
 fn draw_arp_controls(
@@ -2668,6 +2681,7 @@ fn draw_arp_controls(
     model: &ArpModel<'_>,
     view: &ArpView<'_>,
     sk: f32,
+    finish: Option<crate::panel::wave4::Finish>,
 ) {
     let (ox, oy) = (ui.origin[0], ui.origin[1]);
     let over = PixmapPaint {
@@ -2685,6 +2699,24 @@ fn draw_arp_controls(
     for (b, i) in &assets.buttons {
         let s = &assets.manifest.buttons[*i];
         let lit = eval_arp_button(*b, ui, model.params);
+        if let Some(f) = finish {
+            let (x, y, w, h) = (s.pos[0] + ox, s.pos[1] + oy, s.w * 0.5, s.h * 0.5);
+            let idle = drawn && matches!(b, ArpButton::Auto | ArpButton::Skip | ArpButton::Wait);
+            let mut cap = f;
+            if idle {
+                cap.text = f.muted();
+                cap.lamp = f.muted();
+            }
+            cap.button(
+                pixmap,
+                [x - w, y - h, x + w, y + h],
+                &s.label,
+                lit,
+                hover == Some(ArpHover::Button(*b)),
+                if s.small { 3. } else { 3.55 },
+            );
+            continue;
+        }
         let (frames, anc) = if s.small {
             (&assets.illum_btn_sm, assets.btn_sm_anchor)
         } else {
@@ -2773,7 +2805,9 @@ fn draw_arp_controls(
                 r[3] - r[1] - 4.0,
                 3.0 * sk,
                 1.2 * sk,
-                rgba(242, 174, 72, 0.6),
+                finish.map_or(rgba(242, 174, 72, 0.6), |f| {
+                    crate::panel::wave4::paint(f.trim)
+                }),
             );
         }
         let (text, lit) = eval_arp_well(*w, view, model);
@@ -2787,19 +2821,27 @@ fn draw_arp_controls(
         // As tall as the 72 px wells allow (7 rows of 3.1 sk cells, ~35 px).
         let cell = fit_cell(&text, room, 3.1 * sk);
         let col = if lit {
-            rgba(255, 182, 72, 1.0)
+            finish.map_or(rgba(255, 182, 72, 1.0), |f| {
+                crate::panel::wave4::paint(f.lamp)
+            })
         } else {
-            rgba(122, 82, 48, 0.7)
+            finish.map_or(rgba(122, 82, 48, 0.7), |f| {
+                crate::panel::wave4::paint(f.muted())
+            })
         };
-        if lit {
+        if lit && finish.is_none() {
             text_centered(pixmap, &text, cx, cy, cell, rgba(255, 140, 32, 0.3));
         }
         text_centered(pixmap, &text, cx, cy, cell, col);
         if select {
             let chev = if hovered {
-                rgba(255, 198, 96, 1.0)
+                finish.map_or(rgba(255, 198, 96, 1.0), |f| {
+                    crate::panel::wave4::paint(f.text)
+                })
             } else {
-                rgba(190, 140, 80, 0.75)
+                finish.map_or(rgba(190, 140, 80, 0.75), |f| {
+                    crate::panel::wave4::paint(f.muted())
+                })
             };
             draw_chevron(pixmap, r[0] + 14.0 * sk, cy, 8.5 * sk, -1, chev, 2.1 * sk);
             draw_chevron(pixmap, r[2] - 14.0 * sk, cy, 8.5 * sk, 1, chev, 2.1 * sk);
@@ -2820,7 +2862,9 @@ fn draw_arp_controls(
                         by,
                         (bw * f).max(2.0),
                         1.5 * sk,
-                        rgba(255, 170, 60, 0.85),
+                        finish.map_or(rgba(255, 170, 60, 0.85), |f| {
+                            crate::panel::wave4::paint(f.lamp)
+                        }),
                     );
                 }
             }
@@ -2828,6 +2872,16 @@ fn draw_arp_controls(
     }
 }
 
+pub(crate) fn draw_glass(pixmap: &mut Pixmap, p: [f32; 4], sk: f32, wash: Color) {
+    let (pw, ph) = (p[2] - p[0], p[3] - p[1]);
+    // Faint phosphor wash and scanlines on the glass.
+    fill_rect(pixmap, p[0], p[1], pw, ph, wash);
+    let mut yy = p[1];
+    while yy < p[3] {
+        fill_rect(pixmap, p[0], yy, pw, 1.0, rgba(0, 0, 0, 0.18));
+        yy += 4.0 * sk * 0.75;
+    }
+}
 fn draw_arp_display(
     pixmap: &mut Pixmap,
     assets: &ArpPanelAssets,
@@ -2835,7 +2889,17 @@ fn draw_arp_display(
     model: &ArpModel<'_>,
     view: &ArpView<'_>,
     sk: f32,
+    finish: Option<crate::panel::wave4::Finish>,
 ) {
+    let amber_ink = finish.map_or(AMBER, |f| f.lamp.into());
+    let dim_ink = finish.map_or(DIM, |f| f.muted().into());
+    let ivory_ink = finish.map_or(IVORY, |f| f.text.into());
+    let hot_ink = finish.map_or(HOT, |f| {
+        crate::panel::wave4::blend(f.lamp, [255; 3], 0.6).into()
+    });
+    let grid_ink = finish.map_or(GRID, |f| {
+        crate::panel::wave4::blend(f.glass, f.lamp, 0.65).into()
+    });
     let (ox, oy) = (ui.origin[0], ui.origin[1]);
     let m = &assets.manifest;
     let p = [
@@ -2862,12 +2926,8 @@ fn draw_arp_display(
     let rail_right = p[0] - 14.0 * sk;
     let rail_room = rail_right - (m.display[0] + ox + 6.0 * sk);
 
-    // Faint phosphor wash and scanlines on the glass.
-    fill_rect(pixmap, p[0], p[1], pw, ph, rgba(255, 140, 40, 0.025));
-    let mut yy = p[1];
-    while yy < p[3] {
-        fill_rect(pixmap, p[0], yy, pw, 1.0, rgba(0, 0, 0, 0.18));
-        yy += 4.0 * sk * 0.75;
+    if finish.is_none() {
+        draw_glass(pixmap, p, sk, rgba(255, 140, 40, 0.025));
     }
 
     // Horizontal pitch guide lines:
@@ -2887,11 +2947,11 @@ fn draw_arp_display(
                 pixmap,
                 &[(p[0], y), (p[2], y)],
                 if major { 1.5 * sk } else { 1.0 * sk },
-                c3(GRID, if major { 0.36 } else { 0.18 }),
+                c3(grid_ink, if major { 0.36 } else { 0.18 }),
             );
             if let Some(name) = lbl {
                 let cell = fit_cell(name, rail_room, rail_cell * 0.9);
-                text_right(pixmap, name, rail_right, y, cell, c3(DIM, 0.78));
+                text_right(pixmap, name, rail_right, y, cell, c3(dim_ink, 0.78));
             }
         }
     } else if !velocity {
@@ -2905,19 +2965,24 @@ fn draw_arp_display(
                 pixmap,
                 &[(p[0], y), (p[2], y)],
                 if octave { 1.8 * sk } else { 1.2 * sk },
-                c3(GRID, if octave { 0.55 } else { 0.28 } * live),
+                c3(grid_ink, if octave { 0.55 } else { 0.28 } * live),
             );
             if octave || i == 0 || i == n - 1 || room >= 8.5 * rail_cell {
                 let name = note_name(pitch);
                 let cell = fit_cell(&name, rail_room, rail_cell);
-                text_right(pixmap, &name, rail_right, y, cell, c3(DIM, 0.92));
+                text_right(pixmap, &name, rail_right, y, cell, c3(dim_ink, 0.92));
             }
         }
     }
     if velocity {
         for pct in [100.0f64, 50.0, 0.0] {
             let y = py(pct / 100.0);
-            stroke_line(pixmap, &[(p[0], y), (p[2], y)], 1.2 * sk, c3(IVORY, 0.16));
+            stroke_line(
+                pixmap,
+                &[(p[0], y), (p[2], y)],
+                1.2 * sk,
+                c3(ivory_ink, 0.16),
+            );
             let t = format!("{pct:.0}%");
             text_right(
                 pixmap,
@@ -2925,7 +2990,7 @@ fn draw_arp_display(
                 rail_right,
                 y,
                 fit_cell(&t, rail_room, rail_cell),
-                c3(IVORY, 0.8),
+                c3(ivory_ink, 0.8),
             );
         }
     }
@@ -2941,7 +3006,7 @@ fn draw_arp_display(
             pixmap,
             &[(x, p[1]), (x, p[3])],
             if beat { 1.5 * sk } else { 1.0 * sk },
-            c3(GRID, if beat { 0.42 } else { 0.18 } * live),
+            c3(grid_ink, if beat { 0.42 } else { 0.18 } * live),
         );
     }
 
@@ -2954,18 +3019,37 @@ fn draw_arp_display(
         .filter(|s| *s < total);
     if let Some(s) = playing {
         let (x0, x1) = (px(view.phase(s)), px(view.cell_end(s)));
-        fill_rect(pixmap, x0, p[1], x1 - x0, ph, rgba(255, 150, 40, 0.10));
+        fill_rect(
+            pixmap,
+            x0,
+            p[1],
+            x1 - x0,
+            ph,
+            finish.map_or(rgba(255, 150, 40, 0.10), |f| f.glow(26)),
+        );
         stroke_line(
             pixmap,
             &[(x0, p[1]), (x0, p[3])],
             6.0 * sk,
-            rgba(255, 150, 40, 0.22),
+            finish.map_or(rgba(255, 150, 40, 0.22), |f| f.glow(56)),
         );
-        stroke_line(pixmap, &[(x0, p[1]), (x0, p[3])], 2.0 * sk, c3(HOT, 0.95));
+        stroke_line(
+            pixmap,
+            &[(x0, p[1]), (x0, p[3])],
+            2.0 * sk,
+            c3(hot_ink, 0.95),
+        );
     }
     if let Some(h) = ui.hovered_step.filter(|h| *h < total) {
         let (x0, x1) = (px(view.phase(h)), px(view.cell_end(h)));
-        fill_rect(pixmap, x0, p[1], x1 - x0, ph, rgba(255, 230, 190, 0.04));
+        fill_rect(
+            pixmap,
+            x0,
+            p[1],
+            x1 - x0,
+            ph,
+            finish.map_or(rgba(255, 230, 190, 0.04), |f| c3(f.text.into(), 0.04)),
+        );
     }
 
     // The contour: the drawn points, or the algorithm's corners.
@@ -2993,10 +3077,10 @@ fn draw_arp_display(
             area.insert(0, (p[0], first.1));
             area.insert(area.len() - 2, (p[2], last.1));
         }
-        fill_poly(pixmap, &area, c3(AMBER, 0.07 * quiet));
-        stroke_line(pixmap, &pts, 11.0 * sk, c3(AMBER, 0.12 * quiet));
-        stroke_line(pixmap, &pts, 5.5 * sk, c3(AMBER, 0.22 * quiet));
-        stroke_line(pixmap, &pts, 2.2 * sk, c3(AMBER, 0.95 * quiet));
+        fill_poly(pixmap, &area, c3(amber_ink, 0.07 * quiet));
+        stroke_line(pixmap, &pts, 11.0 * sk, c3(amber_ink, 0.12 * quiet));
+        stroke_line(pixmap, &pts, 5.5 * sk, c3(amber_ink, 0.22 * quiet));
+        stroke_line(pixmap, &pts, 2.2 * sk, c3(amber_ink, 0.95 * quiet));
     }
 
     // What plays: when keys are held, glowing quantized bars on the live pitch collection;
@@ -3044,7 +3128,7 @@ fn draw_arp_display(
                     px(x_phase),
                     py(y_val.clamp(0.0, 1.0)),
                     3.2 * sk,
-                    Some(c3(AMBER, 0.55)),
+                    Some(c3(amber_ink, 0.55)),
                     None,
                 );
             }
@@ -3064,7 +3148,7 @@ fn draw_arp_display(
             let hot = playing == Some(i);
             let hovered = ui.hovered_step == Some(i);
             let strength = (0.35 + 0.65 * v.velocity_at(i as i64) as f32 / 100.0) * quiet;
-            let core = if hot || hovered { HOT } else { AMBER };
+            let core = if hot || hovered { hot_ink } else { amber_ink };
             fill_rrect(
                 pixmap,
                 x0 - 2.0 * sk,
@@ -3072,7 +3156,7 @@ fn draw_arp_display(
                 x1 - x0 + 4.0 * sk,
                 14.0 * sk,
                 6.0 * sk,
-                c3(AMBER, if hot { 0.35 } else { 0.14 } * strength),
+                c3(amber_ink, if hot { 0.35 } else { 0.14 } * strength),
             );
             fill_rrect(
                 pixmap,
@@ -3119,7 +3203,7 @@ fn draw_arp_display(
                 px(view.phase(i)),
                 py(f64::from(v.velocity_at(i as i64)) / 100.0),
                 if rest { 3.0 } else { 4.6 } * sk,
-                Some(c3(IVORY, if rest { 0.4 } else { 1.0 })),
+                Some(c3(ivory_ink, if rest { 0.4 } else { 1.0 })),
                 None,
             );
         }
@@ -3140,17 +3224,17 @@ fn draw_arp_display(
         } else {
             shown.iter().map(|(_, a)| (px(a.x), py(a.y))).collect()
         };
-        stroke_line(pixmap, &curve, 7.0 * sk, c3(IVORY, 0.12));
-        stroke_line(pixmap, &curve, 2.4 * sk, c3(IVORY, 0.95));
+        stroke_line(pixmap, &curve, 7.0 * sk, c3(ivory_ink, 0.12));
+        stroke_line(pixmap, &curve, 2.4 * sk, c3(ivory_ink, 0.95));
         for (id, at) in shown {
             let on = ui.point == Some(id) || hover == Some(ArpHover::Point(id));
-            handle(pixmap, at, on, on, IVORY);
+            handle(pixmap, at, on, on, ivory_ink);
         }
     } else if view.drawn() {
         for q in &model.records.pitch_points {
             let at = view.shown(ArpLayer::Pitch, q);
             let on = ui.point == Some(q.id) || hover == Some(ArpHover::Point(q.id));
-            handle(pixmap, at, on, on, AMBER);
+            handle(pixmap, at, on, on, amber_ink);
         }
     } else {
         // The algorithm's corners; a step whose pitch was set by hand is filled.
@@ -3163,7 +3247,7 @@ fn draw_arp_display(
                 At { x: *x, y: *level },
                 ui.step == Some(source),
                 edited,
-                AMBER,
+                amber_ink,
             );
         }
         for i in 0..total {
@@ -3179,7 +3263,7 @@ fn draw_arp_display(
                     },
                     ui.step == Some(source),
                     true,
-                    AMBER,
+                    amber_ink,
                 );
             }
         }
@@ -3200,7 +3284,7 @@ fn draw_arp_display(
         p[0] + 16.0 * sk,
         ly - 3.5 * legend,
         legend,
-        c3(DIM, 0.7),
+        c3(dim_ink, 0.7),
     );
     if view.preview {
         let t = if ui.draw {
@@ -3208,7 +3292,7 @@ fn draw_arp_display(
         } else {
             "HOLD KEYS TO PLAY - FREE CONTOUR"
         };
-        text_right(pixmap, t, p[2] - 16.0 * sk, ly, legend, c3(DIM, 0.78));
+        text_right(pixmap, t, p[2] - 16.0 * sk, ly, legend, c3(dim_ink, 0.78));
     } else if !model.params.on {
         text_right(
             pixmap,
@@ -3216,7 +3300,7 @@ fn draw_arp_display(
             p[2] - 16.0 * sk,
             ly,
             legend,
-            c3(DIM, 0.78),
+            c3(dim_ink, 0.78),
         );
     }
 }
@@ -3228,7 +3312,13 @@ fn draw_arp_steps(
     model: &ArpModel<'_>,
     view: &ArpView<'_>,
     sk: f32,
+    finish: Option<crate::panel::wave4::Finish>,
 ) {
+    let amber_ink = finish.map_or(AMBER, |f| f.lamp.into());
+    let dim_ink = finish.map_or(DIM, |f| f.muted().into());
+    let hot_ink = finish.map_or(HOT, |f| {
+        crate::panel::wave4::blend(f.lamp, [255; 3], 0.6).into()
+    });
     let (ox, oy) = (ui.origin[0], ui.origin[1]);
     let m = &assets.manifest;
     let p = [m.plot[0] + ox, m.plot[2] + ox];
@@ -3258,9 +3348,11 @@ fn draw_arp_steps(
             h,
             3.0 * sk,
             if hot {
-                rgba(84, 52, 18, 0.95)
+                finish.map_or(rgba(84, 52, 18, 0.95), |f| f.row(true))
             } else {
-                rgba(20, 19, 18, 0.92)
+                finish.map_or(rgba(20, 19, 18, 0.92), |f| {
+                    crate::panel::wave4::paint(f.glass)
+                })
             },
         );
         stroke_rrect(
@@ -3272,11 +3364,11 @@ fn draw_arp_steps(
             3.0 * sk,
             if hot { 2.0 } else { 1.3 } * sk,
             if hot {
-                c3(HOT, 1.0)
+                c3(hot_ink, 1.0)
             } else if hovered {
-                c3(DIM, 0.8)
+                c3(dim_ink, 0.8)
             } else {
-                rgba(84, 72, 58, 0.75)
+                finish.map_or(rgba(84, 72, 58, 0.75), |f| c3(f.trim.into(), 0.75))
             },
         );
         if hot {
@@ -3287,18 +3379,22 @@ fn draw_arp_steps(
                 w - 6.0 * sk,
                 2.5 * sk,
                 1.2 * sk,
-                c3(AMBER, 1.0),
+                c3(amber_ink, 1.0),
             );
         }
         let (cx, cy) = (x + w * 0.5, y + h * 0.5);
-        let ink = if hot { c3(HOT, 1.0) } else { c3(DIM, 0.85) };
+        let ink = if hot {
+            c3(hot_ink, 1.0)
+        } else {
+            c3(dim_ink, 0.85)
+        };
         match kind {
             StepKind::Note => {
                 if view.preview {
                     let lbl = format!("{}", i + 1);
                     let cell = fit_cell(&lbl, w - 6.0 * sk, 2.2 * sk);
                     if cell >= 0.9 * sk {
-                        text_centered(pixmap, &lbl, cx, cy, cell, c3(DIM, 0.65));
+                        text_centered(pixmap, &lbl, cx, cy, cell, c3(dim_ink, 0.65));
                     }
                 } else if let Some(note) = view.sounding(i) {
                     let name = note_name(note);
@@ -3306,7 +3402,7 @@ fn draw_arp_steps(
                     let cell = fit_cell(&name, w - 6.0 * sk, 2.6 * sk);
                     if cell >= 0.9 * sk {
                         let col = if hot {
-                            c3(HOT, 1.0)
+                            c3(hot_ink, 1.0)
                         } else {
                             rgba(236, 196, 140, 0.92)
                         };

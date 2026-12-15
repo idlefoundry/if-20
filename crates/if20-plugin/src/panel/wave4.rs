@@ -1,8 +1,10 @@
 //! Table-driven 7-skin animated Cycles panel runtime (3840-wide face pixels).
 //! Decoded artwork sits behind a per-theme `Weak`: open editors share one `Arc`, unused themes
 //! decode nothing, and closing the last editor on a theme frees its pixels.
+mod finish;
 use super::*;
 use crate::output_panel::{draw_wheels, BarRects, BarView, OutputButtonSpec, OutputManifest};
+pub(crate) use finish::{blend, paint, Finish};
 use smallvec::SmallVec;
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use std::fmt::Write as _;
@@ -167,7 +169,10 @@ impl Cell {
         }
     }
 }
-pub(super) struct Pack {
+pub(crate) struct Pack {
+    pub(crate) finish: Finish,
+    lfo: OnceLock<Pixmap>,
+    arp: OnceLock<Pixmap>,
     id: &'static str,
     skin: Skin,
     damage: &'static [[f32; 4]],
@@ -200,15 +205,15 @@ pub fn main_height(id: &str) -> u32 {
 thread_local! { static DECODES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }
 
 impl Theme {
-    fn pack(&self, stock: &Pixmap) -> Arc<Pack> {
+    fn pack(&self) -> Arc<Pack> {
         let mut slot = self.cache.lock().unwrap_or_else(PoisonError::into_inner);
         slot.upgrade().unwrap_or_else(|| {
-            let p = Arc::new(self.decode(stock));
+            let p = Arc::new(self.decode());
             *slot = Arc::downgrade(&p);
             p
         })
     }
-    fn decode(&self, stock: &Pixmap) -> Pack {
+    fn decode(&self) -> Pack {
         #[cfg(test)]
         DECODES.with(|n| n.set(n.get() + 1));
         let layout: Layout = serde_json::from_str(self.layout).expect("Wave 4 layout");
@@ -229,12 +234,13 @@ impl Theme {
             k
         });
         if keys.is_none() {
-            let y = layout.main_h as usize;
-            plate.data_mut()[y * st..(y + 116) * st]
-                .copy_from_slice(&stock.data()[1245 * st..1361 * st]);
+            self.finish().rail_base(&mut plate, layout.main_h);
         }
         let (id, skin, damage) = (self.id, self.skin, self.damage);
         Pack {
+            finish: self.finish(),
+            lfo: OnceLock::new(),
+            arp: OnceLock::new(),
             id,
             skin,
             damage,
@@ -253,7 +259,7 @@ impl PanelRenderer {
         if self.wave.as_ref().map(|p| p.id) == theme.map(|p| p.id) {
             return;
         }
-        let pack = theme.map(|t| t.pack(&self.face));
+        let pack = theme.map(|t| t.pack());
         let mut m: Manifest = serde_json::from_str(MANIFEST_JSON).expect("base");
         let mut out: OutputManifest = serde_json::from_str(OUTPUT_MANIFEST_JSON).expect("output");
         let mh = pack.as_ref().map_or(m.face.h, |p| p.layout.main_h);
@@ -263,7 +269,10 @@ impl PanelRenderer {
         m.knobs.append(&mut out.knobs);
         m.switches.append(&mut out.switches);
         let mut anc = knob_anchors_from_manifests(MANIFEST_JSON, OUTPUT_MANIFEST_JSON, oy as f32);
+        let plugs = m.sprites.get_mut("patch_plugs").expect("plug atlas");
+        self.plugs = patch_plugs(plugs);
         if let Some(p) = &pack {
+            p.finish.cords(plugs, &mut self.plugs);
             p.relayout(&mut m, &mut out, &mut anc);
         }
         (self.knob_anchors, self.output.manifest) = (anc, out);
@@ -795,10 +804,12 @@ impl Pack {
         if self.native() {
             self.lens(f, &self.layout.controls[&l.id], lv);
         } else if lv > 0. {
-            let t = if matches!(col, LedColor::Red) {
+            let t = if l.id == "peak" {
                 [255, 32, 11]
+            } else if matches!(col, LedColor::Red) {
+                blend(self.finish.lamp, [255, 52, 26], 0.58)
             } else {
-                [255, 144, 17]
+                self.finish.lamp
             };
             light(f, l.pos, 46., lv * lv * 0.34, t);
             light(f, l.pos, 16., lv * 1.65, t);
@@ -828,37 +839,80 @@ impl Pack {
     }
     pub(super) fn draw_rail(&self, dst: &mut Pixmap, bar: &BarRects, v: &BarView<'_>, sk: f32) {
         use {ActiveDrawer as D, HitTarget as H};
-        let (cy, rail, keys) = (
-            self.rail_y(),
-            self.rail().expect("keys"),
-            self.keys.as_ref().expect("keys"),
-        );
-        let hi = Color::from_rgba8(255, 206, 119, 226);
+        let cy = (bar.preset_box[1] + bar.preset_box[3]) * 0.5;
+        let rail = self.rail().unwrap_or_else(|| RailRects::new(bar));
+        let mut clear = StackStr::<32>::new();
+        let _ = write!(clear, "CLEAR ({})", v.cable_count);
         let items = [
-            (bar.prev, H::PresetPrev, false),
-            (bar.next, H::PresetNext, false),
-            (bar.clear_btn, H::PresetClearCables, false),
-            (rail.save, H::PresetSave, v.save_prompt.is_some()),
-            (rail.quality_lo, H::QualityLo, !v.quality_hi),
-            (rail.quality_hi, H::QualityHi, v.quality_hi),
-            (bar.tab_panel, H::TabPanel, v.drawer == D::Panel),
-            (bar.tab_output, H::TabOutput, v.drawer == D::Output),
-            (bar.tab_lfo, H::TabLfo, v.drawer == D::Lfo),
-            (bar.tab_arp, H::TabArp, v.drawer == D::Arp),
+            (bar.prev, H::PresetPrev, false, "<"),
+            (bar.next, H::PresetNext, false, ">"),
+            (bar.clear_btn, H::PresetClearCables, false, clear.as_str()),
+            (rail.save, H::PresetSave, v.save_prompt.is_some(), "SAVE"),
+            (rail.quality_lo, H::QualityLo, !v.quality_hi, "LO"),
+            (rail.quality_hi, H::QualityHi, v.quality_hi, "HI"),
+            (bar.tab_panel, H::TabPanel, v.drawer == D::Panel, "PANEL"),
+            (
+                bar.tab_output,
+                H::TabOutput,
+                v.drawer == D::Output,
+                "OUTPUT",
+            ),
+            (bar.tab_lfo, H::TabLfo, v.drawer == D::Lfo, "LFO"),
+            (bar.tab_arp, H::TabArp, v.drawer == D::Arp, "ARP"),
         ];
-        for (r, tgt, on) in items {
-            if on {
-                copy_pixels(
-                    dst,
-                    keys,
-                    (0, cy as i32 - 64),
-                    to_pk_rect(pixel_bounds(r, 3840, dst.height())),
-                );
+        for (r, tgt, on, caption) in items {
+            let hot = v.hover == Some(tgt);
+            if let Some(keys) = &self.keys {
+                if on {
+                    copy_pixels(
+                        dst,
+                        keys,
+                        (0, cy as i32 - 64),
+                        to_pk_rect(pixel_bounds(r, 3840, dst.height())),
+                    );
+                }
+                if hot {
+                    stroke_rrect(
+                        dst,
+                        r[0] + 3.,
+                        r[1] + 3.,
+                        r[2] - r[0] - 6.,
+                        r[3] - r[1] - 6.,
+                        8.,
+                        3.,
+                        paint(self.finish.lamp),
+                    );
+                }
+            } else {
+                self.finish.button(dst, r, caption, on, hot, 4.2);
             }
-            if v.hover == Some(tgt) {
-                let (w, h) = (r[2] - r[0] - 6., r[3] - r[1] - 6.);
-                stroke_rrect(dst, r[0] + 3., r[1] + 3., w, h, 8., 3., hi);
-            }
+        }
+        if !self.native() {
+            let [x, y, r, b] = bar.preset_box;
+            fill_rrect(
+                dst,
+                x,
+                y,
+                r - x,
+                b - y,
+                self.finish.radius,
+                paint(self.finish.glass),
+            );
+            let hot = v.menu_open || v.hover == Some(H::PresetToggle);
+            stroke_rrect(
+                dst,
+                x + 2.,
+                y + 2.,
+                r - x - 4.,
+                b - y - 4.,
+                self.finish.radius,
+                3.,
+                paint(if hot {
+                    self.finish.lamp
+                } else {
+                    self.finish.trim
+                }),
+            );
         }
         let mut lb = StackStr::<128>::new();
         let _ = match (v.save_prompt, v.midi_learn, v.message) {
@@ -883,14 +937,22 @@ impl Pack {
             }
         };
         let (txt, [x, _, r, _]) = (lb.as_str(), bar.preset_box);
-        let (tw, [red, g, bl]) = (r - x - 205., v.accent.unwrap_or([255, 185, 98]));
+        let (tw, [red, g, bl]) = (r - x - 205., self.finish.lamp);
         let (sz, ink) = (
             (tw / (6.2 * txt.chars().count().max(1) as f32)).min(3.7),
             Color::from_rgba8(red, g, bl, 255),
         );
-        draw_text_5x7_centered(dst, txt, x + 20. + tw / 2., cy as f32, sz, ink);
-        draw_wheels(dst, bar, v.wheels, v.hover, v.accent, sk);
-        draw_chevron(dst, r - 34., cy as f32, 10., 0, ink, 3.);
+        draw_text_5x7_centered(dst, txt, x + 20. + tw / 2., cy, sz, ink);
+        draw_wheels(
+            dst,
+            bar,
+            v.wheels,
+            v.hover,
+            Some(self.finish.lamp),
+            sk,
+            Some(self.finish),
+        );
+        draw_chevron(dst, r - 34., cy, 10., 0, ink, 3.);
     }
     pub(super) fn scope(&self, f: &mut Pixmap, m: &Motion, dots: &[(f32, f32); 20]) {
         let [x, y] = self.layout.controls["stereo_scope"].pos;
@@ -1571,20 +1633,19 @@ mod tests {
     }
     #[test]
     fn closing_the_last_holder_frees_the_decoded_art() {
-        let stock = PanelRenderer::new().face;
         for t in themes! {
             ("if20-ligne-claire", "LIGNE CLAIRE", [255, 125, 86], Ligne, &[]),
             ("if20-deco-waterfall-radio", "DECO WATERFALL RADIO", [255, 186, 101], Deco, &[]),
             ("if20-subway-interlocking", "SUBWAY INTERLOCKING", [255, 193, 110], Subway, &[]),
         } {
-            let (before, first, second) = (decodes(), t.pack(&stock), t.pack(&stock));
+            let (before, first, second) = (decodes(), t.pack(), t.pack());
             assert!(Arc::ptr_eq(&first, &second) && decodes() == before + 1);
             let weak = Arc::downgrade(&first);
             drop(first);
             assert!(weak.upgrade().is_some());
             drop(second);
             assert!(weak.upgrade().is_none() && t.cache.lock().unwrap().upgrade().is_none());
-            drop(t.pack(&stock));
+            drop(t.pack());
             assert_eq!(decodes(), before + 2);
         }
     }

@@ -14,6 +14,7 @@ use tiny_skia::{
     BlendMode, Color, LineCap, Paint, PathBuilder, Pixmap, PixmapPaint, Stroke, Transform,
 };
 
+use crate::panel::wave4::{paint, Finish};
 use crate::panel::{
     draw_chevron, draw_text_5x7_centered, fill_rrect, slice_atlas, stroke_rrect, HitTarget,
     KnobSpec, SpriteMeta, SwitchSpec,
@@ -425,6 +426,7 @@ pub(crate) fn draw_wheels(
     hover: Option<HitTarget>,
     accent: Option<[u8; 3]>,
     sk: f32,
+    finish: Option<Finish>,
 ) {
     let ink = accent.map_or([255, 186, 82], |c| c);
     for (i, r) in wheel_rects(bar).into_iter().enumerate() {
@@ -450,7 +452,7 @@ pub(crate) fn draw_wheels(
             if hovered {
                 Color::from_rgba8(ink[0], ink[1], ink[2], 230)
             } else {
-                Color::from_rgba8(90, 80, 66, 200)
+                finish.map_or(Color::from_rgba8(90, 80, 66, 200), |f| paint(f.trim))
             },
         );
         let v = if wheels[i].is_finite() {
@@ -497,7 +499,7 @@ pub(crate) fn draw_wheels(
             x - 11.0,
             y + h * 0.5,
             1.5 * sk,
-            Color::from_rgba8(150, 130, 100, 210),
+            finish.map_or(Color::from_rgba8(150, 130, 100, 210), |f| paint(f.text)),
         );
     }
 }
@@ -852,7 +854,7 @@ pub fn draw_bottom_bar(pixmap: &mut Pixmap, bar: &BarRects, v: &BarView<'_>, sk:
             },
             2.0 * sk,
         );
-        draw_wheels(pixmap, bar, v.wheels, hover, v.accent, sk);
+        draw_wheels(pixmap, bar, v.wheels, hover, v.accent, sk, None);
     }
 
     // CLEAR CABLES button
@@ -1101,6 +1103,7 @@ pub const MENU_ROWS: usize = 12;
 /// category filter (left) and the search field (right).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PresetMenuLayout {
+    pub(crate) finish: Option<crate::panel::wave4::Finish>,
     pub bounds: [f32; 4],
     pub pad: f32,
     pub header_h: f32,
@@ -1137,6 +1140,7 @@ impl PresetMenuLayout {
         let b0 = a0 + fw + gutter;
         let u0 = b0 + fw + gutter;
         Self {
+            finish: None,
             bounds: [x0, y0, x1, y1],
             pad,
             header_h,
@@ -1215,10 +1219,10 @@ impl PresetMenuLayout {
         ]
     }
 
-    /// Visible user-preset slots (the last user row is the save footer).
+    /// Only the stock browser reserves its last user row for the save footer.
     #[inline]
     pub fn user_slots(&self) -> usize {
-        self.rows - 1
+        self.rows - usize::from(self.finish.is_none())
     }
 
     /// Largest valid scroll offset for `n_user` presets.
@@ -1309,7 +1313,7 @@ impl PresetMenuLayout {
                 return Some(HitTarget::UserPresetItem(idx));
             }
         }
-        if in_rect(self.save_footer_rect()) {
+        if self.finish.is_none() && in_rect(self.save_footer_rect()) {
             return Some(HitTarget::PresetSave);
         }
         Some(HitTarget::PresetToggle)
@@ -1354,7 +1358,7 @@ pub fn draw_preset_menu_upward(
     let sk = lay.sk;
     let m = lay.bounds;
     let (x, y, w, h) = (m[0], m[1], m[2] - m[0], m[3] - m[1]);
-    let r = 6.0 * sk;
+    let r = lay.finish.map_or(6. * sk, |f| f.radius);
     let row_h = lay.row_h;
     let hover = v.hover;
 
@@ -1368,7 +1372,16 @@ pub fn draw_preset_menu_upward(
         r,
         Color::from_rgba8(0, 0, 0, 200),
     );
-    fill_rrect(pixmap, x, y, w, h, r, Color::from_rgba8(14, 15, 18, 248));
+    fill_rrect(
+        pixmap,
+        x,
+        y,
+        w,
+        h,
+        r,
+        lay.finish
+            .map_or(Color::from_rgba8(14, 15, 18, 248), |f| paint(f.glass)),
+    );
     stroke_rrect(
         pixmap,
         x + 0.8 * sk,
@@ -1377,16 +1390,26 @@ pub fn draw_preset_menu_upward(
         h - 1.6 * sk,
         r,
         1.4 * sk,
-        Color::from_rgba8(226, 174, 82, 205),
+        lay.finish
+            .map_or(Color::from_rgba8(226, 174, 82, 205), |f| paint(f.trim)),
     );
 
     // Column headers + hairline dividers
     let head_cell = 1.9 * sk;
     let head_cy = y + lay.pad + lay.header_h * 0.5;
-    let head_col = Color::from_rgba8(176, 150, 108, 230);
+    let head_col = lay
+        .finish
+        .map_or(Color::from_rgba8(176, 150, 108, 230), |f| paint(f.text));
     let n_user = v.user_presets.len();
     let scroll = v.user_scroll.min(lay.max_user_scroll(n_user));
-    let user_head = if n_user > lay.user_slots() {
+    let user_head = if lay.finish.is_some() {
+        // Leave room for the Settings key even at the narrowest cabinet width.
+        if n_user > lay.user_slots() {
+            format!("{}/{}", scroll + 1, n_user)
+        } else {
+            format!("USER  {n_user}")
+        }
+    } else if n_user > lay.user_slots() {
         format!(
             "USER PRESETS  {}-{}/{}",
             scroll + 1,
@@ -1428,9 +1451,11 @@ pub fn draw_preset_menu_upward(
             rr[3] - rr[1],
             3.5 * sk,
             if hovered {
-                Color::from_rgba8(56, 46, 30, 235)
+                lay.finish
+                    .map_or(Color::from_rgba8(56, 46, 30, 235), |f| f.row(true))
             } else {
-                Color::from_rgba8(26, 24, 21, 225)
+                lay.finish
+                    .map_or(Color::from_rgba8(26, 24, 21, 225), |f| f.row(false))
             },
         );
         stroke_rrect(
@@ -1441,7 +1466,10 @@ pub fn draw_preset_menu_upward(
             rr[3] - rr[1],
             3.5 * sk,
             1.0 * sk,
-            Color::from_rgba8(200, 150, 76, if active || hovered { 230 } else { 120 }),
+            lay.finish.map_or(
+                Color::from_rgba8(200, 150, 76, if active || hovered { 230 } else { 120 }),
+                |f| paint(if active || hovered { f.lamp } else { f.trim }),
+            ),
         );
     }
     // The SETTINGS chip at the right of the user column's header.
@@ -1455,9 +1483,11 @@ pub fn draw_preset_menu_upward(
         set_r[3] - set_r[1],
         3.5 * sk,
         if set_hover {
-            Color::from_rgba8(56, 46, 30, 235)
+            lay.finish
+                .map_or(Color::from_rgba8(56, 46, 30, 235), |f| f.row(true))
         } else {
-            Color::from_rgba8(26, 24, 21, 225)
+            lay.finish
+                .map_or(Color::from_rgba8(26, 24, 21, 225), |f| f.row(false))
         },
     );
     stroke_rrect(
@@ -1468,7 +1498,10 @@ pub fn draw_preset_menu_upward(
         set_r[3] - set_r[1],
         3.5 * sk,
         1.0 * sk,
-        Color::from_rgba8(200, 150, 76, if set_hover { 230 } else { 120 }),
+        lay.finish.map_or(
+            Color::from_rgba8(200, 150, 76, if set_hover { 230 } else { 120 }),
+            |f| paint(if set_hover { f.lamp } else { f.trim }),
+        ),
     );
     crate::panel::draw_text_5x7(
         pixmap,
@@ -1478,7 +1511,8 @@ pub fn draw_preset_menu_upward(
         head_cell,
         set_r[2] - set_r[0] - 14.0 * sk,
         if set_hover {
-            Color::from_rgba8(255, 236, 182, 255)
+            lay.finish
+                .map_or(Color::from_rgba8(255, 236, 182, 255), |f| paint(f.lamp))
         } else {
             head_col
         },
@@ -1500,7 +1534,10 @@ pub fn draw_preset_menu_upward(
         );
     }
     let mut rule = Paint::default();
-    rule.set_color(Color::from_rgba8(96, 80, 56, 170));
+    rule.set_color(
+        lay.finish
+            .map_or(Color::from_rgba8(96, 80, 56, 170), |f| paint(f.trim)),
+    );
     if let Some(rr) = tiny_skia::Rect::from_xywh(
         x + lay.pad,
         lay.rows_y0() - 2.0 * sk,
@@ -1531,9 +1568,11 @@ pub fn draw_preset_menu_upward(
                 row_h - 4.0 * sk,
                 3.5 * sk,
                 if hovered {
-                    Color::from_rgba8(56, 46, 30, 235)
+                    lay.finish
+                        .map_or(Color::from_rgba8(56, 46, 30, 235), |f| f.row(true))
                 } else {
-                    Color::from_rgba8(32, 30, 26, 225)
+                    lay.finish
+                        .map_or(Color::from_rgba8(32, 30, 26, 225), |f| f.row(false))
                 },
             );
         }
@@ -1541,7 +1580,10 @@ pub fn draw_preset_menu_upward(
     let active_dot = |pix: &mut Pixmap, cx: f32, cy: f32| {
         let mut dot_paint = Paint::default();
         dot_paint.anti_alias = true;
-        dot_paint.set_color(Color::from_rgba8(255, 182, 68, 255));
+        dot_paint.set_color(
+            lay.finish
+                .map_or(Color::from_rgba8(255, 182, 68, 255), |f| paint(f.lamp)),
+        );
         if let Some(circle) = PathBuilder::from_circle(cx, cy, 4.2 * sk) {
             pix.fill_path(
                 &circle,
@@ -1552,18 +1594,22 @@ pub fn draw_preset_menu_upward(
             );
         }
     };
-    let active_ink = v
-        .accent
+    let active_ink = lay
+        .finish
+        .map(|f| f.lamp)
+        .or(v.accent)
         .map_or(Color::from_rgba8(255, 188, 84, 255), |[r, g, b]| {
             Color::from_rgba8(r, g, b, 255)
         });
     let text_col = |hovered: bool, active: bool| {
         if hovered {
-            Color::from_rgba8(255, 236, 182, 255)
+            lay.finish
+                .map_or(Color::from_rgba8(255, 236, 182, 255), |f| paint(f.lamp))
         } else if active {
             active_ink
         } else {
-            Color::from_rgba8(222, 218, 206, 235)
+            lay.finish
+                .map_or(Color::from_rgba8(222, 218, 206, 235), |f| paint(f.text))
         }
     };
 
@@ -1580,7 +1626,8 @@ pub fn draw_preset_menu_upward(
             (rr[1] + rr[3]) * 0.5 - 3.5 * tag_cell,
             tag_cell,
             rr[2] - rr[0] - 30.0 * sk,
-            Color::from_rgba8(120, 110, 96, 200),
+            lay.finish
+                .map_or(Color::from_rgba8(120, 110, 96, 200), |f| paint(f.muted())),
         );
     }
     for slot in 0..lay.factory_slots() {
@@ -1606,7 +1653,8 @@ pub fn draw_preset_menu_upward(
             cy - 3.5 * tag_cell,
             tag_cell,
             tag_w + tag_cell,
-            Color::from_rgba8(150, 118, 76, 210),
+            lay.finish
+                .map_or(Color::from_rgba8(150, 118, 76, 210), |f| paint(f.muted())),
         );
         let txt = format!("{:02}  {}", i + 1, preset.name);
         crate::panel::draw_text_5x7(
@@ -1634,7 +1682,8 @@ pub fn draw_preset_menu_upward(
             (rr[1] + rr[3]) * 0.5 - 3.5 * tag_cell,
             tag_cell,
             rr[2] - rr[0] - 30.0 * sk,
-            Color::from_rgba8(120, 110, 96, 200),
+            lay.finish
+                .map_or(Color::from_rgba8(120, 110, 96, 200), |f| paint(f.muted())),
         );
     }
     for slot in 0..lay.user_slots() {
@@ -1674,7 +1723,8 @@ pub fn draw_preset_menu_upward(
                 if del_hover {
                     Color::from_rgba8(150, 40, 30, 240)
                 } else {
-                    Color::from_rgba8(40, 30, 26, 230)
+                    lay.finish
+                        .map_or(Color::from_rgba8(40, 30, 26, 230), |f| f.row(false))
                 },
             );
             let mut pb = PathBuilder::new();
@@ -1705,6 +1755,9 @@ pub fn draw_preset_menu_upward(
                 );
             }
         }
+    }
+    if lay.finish.is_some() {
+        return;
     }
     let fr = lay.save_footer_rect();
     let f_hover = hover == Some(HitTarget::PresetSave);
@@ -1795,10 +1848,14 @@ pub fn draw_settings_card(
     let sk = lay.sk;
     let m = lay.bounds;
     let (x, y, w, h) = (m[0], m[1], m[2] - m[0], m[3] - m[1]);
-    let r = 6.0 * sk;
-    let ink = accent.map_or(Color::from_rgba8(255, 188, 84, 255), |[r, g, b]| {
-        Color::from_rgba8(r, g, b, 255)
-    });
+    let r = lay.finish.map_or(6. * sk, |f| f.radius);
+    let ink = lay
+        .finish
+        .map(|f| f.lamp)
+        .or(accent)
+        .map_or(Color::from_rgba8(255, 188, 84, 255), |[r, g, b]| {
+            Color::from_rgba8(r, g, b, 255)
+        });
     fill_rrect(
         pixmap,
         x + 4.0 * sk,
@@ -1808,7 +1865,16 @@ pub fn draw_settings_card(
         r,
         Color::from_rgba8(0, 0, 0, 200),
     );
-    fill_rrect(pixmap, x, y, w, h, r, Color::from_rgba8(14, 15, 18, 248));
+    fill_rrect(
+        pixmap,
+        x,
+        y,
+        w,
+        h,
+        r,
+        lay.finish
+            .map_or(Color::from_rgba8(14, 15, 18, 248), |f| paint(f.glass)),
+    );
     stroke_rrect(
         pixmap,
         x + 0.8 * sk,
@@ -1817,7 +1883,8 @@ pub fn draw_settings_card(
         h - 1.6 * sk,
         r,
         1.4 * sk,
-        Color::from_rgba8(226, 174, 82, 205),
+        lay.finish
+            .map_or(Color::from_rgba8(226, 174, 82, 205), |f| paint(f.trim)),
     );
     let head_cell = 1.9 * sk;
     let head_cy = y + lay.pad + lay.header_h * 0.5;
@@ -1828,7 +1895,8 @@ pub fn draw_settings_card(
         head_cy - 3.5 * head_cell,
         head_cell,
         w - 24.0 * sk,
-        Color::from_rgba8(176, 150, 108, 230),
+        lay.finish
+            .map_or(Color::from_rgba8(176, 150, 108, 230), |f| paint(f.text)),
     );
     let cell = 1.95 * sk;
     let label_w = (lay.cols[0][1] - lay.cols[0][0]) * 0.8;
@@ -1845,9 +1913,11 @@ pub fn draw_settings_card(
                 lay.row_h - 4.0 * sk,
                 3.5 * sk,
                 if hovered {
-                    Color::from_rgba8(56, 46, 30, 235)
+                    lay.finish
+                        .map_or(Color::from_rgba8(56, 46, 30, 235), |f| f.row(true))
                 } else {
-                    Color::from_rgba8(26, 24, 21, 225)
+                    lay.finish
+                        .map_or(Color::from_rgba8(26, 24, 21, 225), |f| f.row(false))
                 },
             );
         }
@@ -1858,7 +1928,8 @@ pub fn draw_settings_card(
             cy - 3.5 * cell,
             cell,
             label_w,
-            Color::from_rgba8(176, 150, 108, 230),
+            lay.finish
+                .map_or(Color::from_rgba8(176, 150, 108, 230), |f| paint(f.text)),
         );
         let value = if row.action {
             format!("< {} >", row.value)
@@ -1873,11 +1944,13 @@ pub fn draw_settings_card(
             cell,
             rr[2] - rr[0] - label_w - 32.0 * sk,
             if hovered {
-                Color::from_rgba8(255, 236, 182, 255)
+                lay.finish
+                    .map_or(Color::from_rgba8(255, 236, 182, 255), |f| paint(f.lamp))
             } else if row.action {
                 ink
             } else {
-                Color::from_rgba8(222, 218, 206, 235)
+                lay.finish
+                    .map_or(Color::from_rgba8(222, 218, 206, 235), |f| paint(f.text))
             },
         );
     }
@@ -1938,6 +2011,17 @@ pub fn draw_output_readouts(
     touches_dirty: &impl Fn([u32; 4]) -> bool,
     sk: f32,
 ) {
+    draw_readouts(pixmap, readouts, values, touches_dirty, sk, None);
+}
+
+pub(crate) fn draw_readouts(
+    pixmap: &mut Pixmap,
+    readouts: &[OutputReadoutSpec],
+    values: &[(String, bool)],
+    touches_dirty: &impl Fn([u32; 4]) -> bool,
+    sk: f32,
+    finish: Option<Finish>,
+) {
     let fw = pixmap.width();
     let fh = pixmap.height();
     for (i, ro) in readouts.iter().enumerate() {
@@ -1957,6 +2041,18 @@ pub fn draw_output_readouts(
         let cx = (ro.rect[0] + ro.rect[2]) * 0.5;
         let cy = (ro.rect[1] + ro.rect[3]) * 0.5;
         let cell = 2.45 * sk;
+        if let Some(f) = finish {
+            let cell = cell.min((ro.rect[2] - ro.rect[0] - 10.) / (6.2 * txt.len().max(1) as f32));
+            draw_text_5x7_centered(
+                pixmap,
+                txt,
+                cx,
+                cy,
+                cell,
+                paint(if active { f.lamp } else { f.muted() }),
+            );
+            continue;
+        }
         let col = if active {
             Color::from_rgba8(255, 182, 72, 255)
         } else {
@@ -1983,6 +2079,7 @@ pub(crate) fn draw_stereo_scope_bg(
     scope: [f32; 4],
     get_norm: &impl Fn(&str) -> f32,
     sk: f32,
+    finish: Option<Finish>,
 ) {
     let [x0, y0, x1, y1] = scope;
     let cy = (y0 + y1) * 0.5;
@@ -1996,14 +2093,14 @@ pub(crate) fn draw_stereo_scope_bg(
         [x0 + 16.0 * sk, cy],
         [x1 - 16.0 * sk, cy],
         1.4 * sk,
-        Color::from_rgba8(92, 68, 42, 170),
+        finish.map_or(Color::from_rgba8(92, 68, 42, 170), |f| f.glow(85)),
     );
     let (left, right) = (cx - 0.8 * sk, cx + 0.8 * sk);
     let (top, bottom) = (y0 + 8.0 * sk, y1 - 8.0 * sk);
     crate::panel::fill_poly_aa(
         pixmap,
         &[[left, top], [right, top], [right, bottom], [left, bottom]],
-        Color::from_rgba8(135, 98, 56, 200),
+        finish.map_or(Color::from_rgba8(135, 98, 56, 200), |f| f.glow(118)),
     );
 
     // 1. Faint resting preview dots showing where voices WILL sit for current WIDTH/INNER/PLACEMENT/MODE
@@ -2022,7 +2119,13 @@ pub(crate) fn draw_stereo_scope_bg(
 
     let draw_ghost = |pix: &mut Pixmap, pan: f64| {
         let px = cx + (pan as f32).clamp(-1.0, 1.0) * (span * 0.5);
-        crate::panel::fill_circle_aa(pix, px, cy, 4.6 * sk, Color::from_rgba8(215, 148, 62, 62));
+        crate::panel::fill_circle_aa(
+            pix,
+            px,
+            cy,
+            4.6 * sk,
+            finish.map_or(Color::from_rgba8(215, 148, 62, 62), |f| f.glow(70)),
+        );
     };
 
     if is_mono {
@@ -2053,6 +2156,7 @@ pub(crate) fn draw_stereo_scope_dots(
     scope: [f32; 4],
     voice_dots: &[(f32, f32); 20],
     sk: f32,
+    finish: Option<Finish>,
 ) {
     let [x0, y0, x1, y1] = scope;
     let cy = (y0 + y1) * 0.5;
@@ -2071,14 +2175,19 @@ pub(crate) fn draw_stereo_scope_dots(
             px,
             cy,
             (10.0 + 5.0 * b) * sk,
-            Color::from_rgba(1.0, 0.56, 0.14, 0.28 * b).unwrap(),
+            finish.map_or(Color::from_rgba(1.0, 0.56, 0.14, 0.28 * b).unwrap(), |f| {
+                f.glow((255. * (0.28 * b)) as u8)
+            }),
         );
         crate::panel::fill_circle_aa(
             pixmap,
             px,
             cy,
             (4.8 + 2.2 * b) * sk,
-            Color::from_rgba(1.0, 0.80, 0.36, 0.45 + 0.55 * b).unwrap(),
+            finish.map_or(
+                Color::from_rgba(1.0, 0.80, 0.36, 0.45 + 0.55 * b).unwrap(),
+                |f| f.glow((255. * (0.45 + 0.55 * b)) as u8),
+            ),
         );
         if b > 0.35 {
             crate::panel::fill_circle_aa(
@@ -2100,8 +2209,8 @@ pub fn draw_stereo_scope(
     voice_dots: &[(f32, f32); 20],
     sk: f32,
 ) {
-    draw_stereo_scope_bg(pixmap, scope, get_norm, sk);
-    draw_stereo_scope_dots(pixmap, scope, voice_dots, sk);
+    draw_stereo_scope_bg(pixmap, scope, get_norm, sk, None);
+    draw_stereo_scope_dots(pixmap, scope, voice_dots, sk, None);
 }
 
 #[cfg(test)]

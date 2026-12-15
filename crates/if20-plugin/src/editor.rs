@@ -836,7 +836,7 @@ impl Ms20Window {
         let fh = panel.active_h() as f32;
 
         if let Some(cur_t) = panel.lfo_popup {
-            if let Some(anc) = panel.anchor_for_target(cur_t) {
+            if let Some(anc) = panel.popup_anchor(cur_t) {
                 let sources = routing.sources_on(cur_t);
                 if !sources.is_empty()
                     && popup_hover_zone_contains(anc, sources.len(), fw, fh, pt[0], pt[1])
@@ -852,7 +852,7 @@ impl Ms20Window {
             if !sources.is_empty() {
                 panel.lfo_popup = Some(target);
                 panel.lfo_popup_hover = panel
-                    .anchor_for_target(target)
+                    .popup_anchor(target)
                     .and_then(|anc| hit_popup(anc, &sources, fw, fh, pt[0], pt[1]));
                 return;
             }
@@ -1460,7 +1460,7 @@ impl WindowHandler for Ms20Window {
                     if let Some(target) = self.panel.lfo_popup {
                         let routing = self.params.lfo_patch.patch.routing();
                         let sources = routing.sources_on(target);
-                        if let Some(anc) = self.panel.anchor_for_target(target) {
+                        if let Some(anc) = self.panel.popup_anchor(target) {
                             let fw = self.panel.manifest.face.w as f32;
                             let fh = self.panel.active_h() as f32;
                             if let Some(phit) = hit_popup(anc, &sources, fw, fh, pt[0], pt[1]) {
@@ -1939,7 +1939,7 @@ impl WindowHandler for Ms20Window {
                 if let Some(target) = self.panel.lfo_popup {
                     let routing = self.params.lfo_patch.patch.routing();
                     let sources = routing.sources_on(target);
-                    if let Some(anc) = self.panel.anchor_for_target(target) {
+                    if let Some(anc) = self.panel.popup_anchor(target) {
                         let fw = self.panel.manifest.face.w as f32;
                         let fh = self.panel.active_h() as f32;
                         if let Some(PopupHit::Dial(lfo_idx) | PopupHit::Remove(lfo_idx)) =
@@ -2104,6 +2104,12 @@ impl WindowHandler for Ms20Window {
                             ScrollDelta::Pixels { y, .. } => y / 24.0,
                         };
                         let fine = modifiers.contains(Modifiers::SHIFT);
+                        if self.settings_card.page == crate::settings_card::Page::Expression
+                            && row > 0
+                        {
+                            self.adjust_expression(row - 1, notches * if fine { 0.1 } else { 1.0 });
+                            return EventStatus::Captured;
+                        }
                         if let Some(o) = self.settings_card.macro_scroll(row, notches, fine) {
                             self.apply_card_outcome(o);
                             return EventStatus::Captured;
@@ -2157,7 +2163,7 @@ impl WindowHandler for Ms20Window {
                 if let Some(target) = self.panel.lfo_popup {
                     let routing = self.params.lfo_patch.patch.routing();
                     let sources = routing.sources_on(target);
-                    if let Some(anc) = self.panel.anchor_for_target(target) {
+                    if let Some(anc) = self.panel.popup_anchor(target) {
                         let fw = self.panel.manifest.face.w as f32;
                         let fh = self.panel.active_h() as f32;
                         if let Some(PopupHit::Dial(lfo_idx)) =

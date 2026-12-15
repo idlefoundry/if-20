@@ -104,19 +104,18 @@ pub struct Cable {
     pub color_idx: usize,
 }
 
-use crate::arp::{draw_arp_panel, ArpHover, ArpModel, ArpPanelAssets, ArpParamsValues, ArpUiState};
+use crate::arp::{ArpHover, ArpModel, ArpPanelAssets, ArpParamsValues, ArpUiState};
 use crate::lfo::{
-    draw_knob_mod_rings, draw_lfo_depth_popup, draw_lfo_drag_cord, draw_lfo_jack_cables,
-    draw_lfo_panel, draw_lfo_target_highlights, knob_anchors_from_manifests, KnobAnchor, LfoHit,
-    LfoModTarget, LfoPanelAssets, LfoPanelView, LfoReading, LfoRouting, LfoSettings, PopupHit,
-    LFOS,
+    draw_knob_mod_rings, draw_lfo_drag_cord, draw_lfo_jack_cables, draw_lfo_target_highlights,
+    knob_anchors_from_manifests, KnobAnchor, LfoHit, LfoModTarget, LfoPanelAssets, LfoPanelView,
+    LfoReading, LfoRouting, LfoSettings, PopupHit, LFOS,
 };
 use crate::midi_learn::{learnable_index, LEARNABLE, LEARNABLE_COUNT};
 use crate::output_panel::{
-    draw_bottom_bar, draw_output_buttons, draw_output_readouts, draw_preset_menu_upward,
-    draw_settings_card, draw_stereo_scope, eval_output_buttons_into, eval_output_readouts_into,
-    settings_hit, ActiveDrawer, BarView, OutputAssets, OutputUiState, PresetMenuLayout,
-    PresetMenuView, RailRects, SettingsRow, OUTPUT_MANIFEST_JSON,
+    draw_bottom_bar, draw_output_buttons, draw_preset_menu_upward, draw_settings_card,
+    eval_output_buttons_into, eval_output_readouts_into, settings_hit, ActiveDrawer, BarView,
+    OutputAssets, OutputUiState, PresetMenuLayout, PresetMenuView, RailRects, SettingsRow,
+    OUTPUT_MANIFEST_JSON,
 };
 use crate::user_presets::UserPresetSummary;
 use plugin_kit_learn::Cc;
@@ -154,6 +153,17 @@ pub fn typed_popover_rect(pop: &TypedPopover, fw: f32, fh: f32, sk: f32) -> [f32
 
 /// Draws the typed-value popover in the preset menu's style (dark glass, amber ink).
 pub fn draw_typed_popover(pixmap: &mut Pixmap, pop: &TypedPopover, fw: f32, fh: f32, sk: f32) {
+    draw_entry(pixmap, pop, fw, fh, sk, None)
+}
+
+fn draw_entry(
+    pixmap: &mut Pixmap,
+    pop: &TypedPopover,
+    fw: f32,
+    fh: f32,
+    sk: f32,
+    finish: Option<wave4::Finish>,
+) {
     let [x0, y0, x1, y1] = typed_popover_rect(pop, fw, fh, sk);
     let (w, h, r) = (x1 - x0, y1 - y0, 6.0 * sk);
     fill_rrect(
@@ -165,7 +175,17 @@ pub fn draw_typed_popover(pixmap: &mut Pixmap, pop: &TypedPopover, fw: f32, fh: 
         r,
         Color::from_rgba8(0, 0, 0, 190),
     );
-    fill_rrect(pixmap, x0, y0, w, h, r, Color::from_rgba8(14, 15, 18, 248));
+    fill_rrect(
+        pixmap,
+        x0,
+        y0,
+        w,
+        h,
+        r,
+        finish.map_or(Color::from_rgba8(14, 15, 18, 248), |f| {
+            wave4::paint(f.glass)
+        }),
+    );
     stroke_rrect(
         pixmap,
         x0 + 0.8 * sk,
@@ -174,7 +194,9 @@ pub fn draw_typed_popover(pixmap: &mut Pixmap, pop: &TypedPopover, fw: f32, fh: 
         h - 1.6 * sk,
         r,
         1.4 * sk,
-        Color::from_rgba8(226, 174, 82, 205),
+        finish.map_or(Color::from_rgba8(226, 174, 82, 205), |f| {
+            wave4::paint(f.trim)
+        }),
     );
     let cell = 1.9 * sk;
     draw_text_5x7(
@@ -184,7 +206,9 @@ pub fn draw_typed_popover(pixmap: &mut Pixmap, pop: &TypedPopover, fw: f32, fh: 
         y0 + 12.0 * sk,
         cell * 0.8,
         w - 24.0 * sk,
-        Color::from_rgba8(176, 150, 108, 230),
+        finish.map_or(Color::from_rgba8(176, 150, 108, 230), |f| {
+            wave4::paint(f.text)
+        }),
     );
     draw_text_5x7(
         pixmap,
@@ -193,7 +217,9 @@ pub fn draw_typed_popover(pixmap: &mut Pixmap, pop: &TypedPopover, fw: f32, fh: 
         y0 + 36.0 * sk,
         cell * 1.3,
         w - 24.0 * sk,
-        Color::from_rgba8(255, 188, 84, 255),
+        finish.map_or(Color::from_rgba8(255, 188, 84, 255), |f| {
+            wave4::paint(f.lamp)
+        }),
     );
 }
 
@@ -1062,13 +1088,7 @@ impl PanelRenderer {
             tr_meta.cols.unwrap(),
             tr_meta.frames.unwrap(),
         );
-        let plugs = slice_atlas(
-            &Pixmap::decode_png(PLUGS_PNG).expect("plugs"),
-            pl_meta.cell_w.unwrap(),
-            pl_meta.cell_h.unwrap(),
-            pl_meta.cols.unwrap(),
-            pl_meta.cols.unwrap(),
-        );
+        let plugs = patch_plugs(pl_meta);
         let main_face_h = manifest.face.h;
         let (mut output, stacked_face, bar_y, bar_h, output_h) =
             OutputAssets::load_and_stack(&face);
@@ -1240,6 +1260,15 @@ impl PanelRenderer {
             .copied()
     }
 
+    /// Reserve the engraved legend below the dial for both popup painting and hit testing.
+    pub(crate) fn popup_anchor(&self, target: LfoModTarget) -> Option<KnobAnchor> {
+        let mut anchor = self.anchor_for_target(target)?;
+        if self.wave.is_some() && !target.is_patch_jack() {
+            anchor.r += 60.;
+        }
+        Some(anchor)
+    }
+
     pub fn invalidate_all(&mut self) {
         self.full_dirty = true;
     }
@@ -1330,7 +1359,9 @@ impl PanelRenderer {
     }
 
     pub fn preset_menu_layout(&self) -> PresetMenuLayout {
-        PresetMenuLayout::new(&self.output.manifest.bar, self.scale_k())
+        let mut layout = PresetMenuLayout::new(&self.output.manifest.bar, self.scale_k());
+        layout.finish = self.wave.as_ref().map(|p| p.finish);
+        layout
     }
 
     /// Face-space `[x0, y0, x1, y1]` of the upward-opening preset dropdown overlay.
@@ -1378,7 +1409,11 @@ impl PanelRenderer {
                 continue;
             };
             let body = if k.sprite == "knob_small" { 37.2 } else { 48.1 } * sk;
-            let r = body + 7.0 * sk;
+            let r = if self.wave.is_some() {
+                k.hit_r + 4.
+            } else {
+                body + 7.0 * sk
+            };
             spots.push(MidiSpot {
                 learn,
                 cx: k.pos[0],
@@ -1438,7 +1473,11 @@ impl PanelRenderer {
         let cell = 1.5 * sk;
         let w = 4.0 * 6.2 * cell + 5.0 * cell + 12.0 * sk;
         let h = 7.0 * cell + 8.0 * sk;
-        let y0 = spot.cy + spot.hh - 2.0 * sk;
+        let y0 = if self.wave.is_some() {
+            spot.cy + spot.hh - h
+        } else {
+            spot.cy + spot.hh - 2.0 * sk
+        };
         [spot.cx - w * 0.5, y0, spot.cx + w * 0.5, y0 + h]
     }
 
@@ -1871,6 +1910,7 @@ impl PanelRenderer {
         // The search typed since the last frame filters the user column too.
         self.filter_user_presets();
         let out_ui = drawer_in.output;
+        let finish = self.wave.as_ref().map(|p| p.finish);
         let fw = self.manifest.face.w;
         let fh = self.active_h();
         let sk = self.scale_k();
@@ -2357,12 +2397,25 @@ impl PanelRenderer {
 
         // 1. Restore static base plate ONLY inside merged non-overlapping damage rects via plugin-kit-pixels.
         let plate = self.wave.as_deref().map_or(&self.face, |p| &p.plate);
+        // The two alternate drawers restore their own opaque plate. Avoid copying the
+        // entire Output plate underneath them on every playhead tick.
+        let restore_h = if self.wave.is_some()
+            && matches!(self.active_drawer, ActiveDrawer::Lfo | ActiveDrawer::Arp)
+        {
+            self.output_y
+        } else {
+            fh
+        };
         if is_full {
-            let bytes = (fw as usize) * (fh as usize) * 4;
+            let bytes = (fw as usize) * (restore_h as usize) * 4;
             self.frame.data_mut()[..bytes].copy_from_slice(&plate.data()[..bytes]);
         } else {
             for &r in self.scratch_damage.rects() {
-                copy_pixels(&mut self.frame, plate, (0, 0), r);
+                let mut bounds = from_pk_rect(r);
+                bounds[3] = bounds[3].min(restore_h);
+                if bounds[1] < bounds[3] {
+                    copy_pixels(&mut self.frame, plate, (0, 0), to_pk_rect(bounds));
+                }
             }
         }
 
@@ -2623,7 +2676,14 @@ impl PanelRenderer {
 
                 for (i, j) in self.manifest.jacks.iter().enumerate() {
                     if touches_dirty(jack_ring(j.pos)) && self.can_connect(from, i) {
-                        draw_jack_ring(&mut self.frame, j.pos, snapped_to == Some(i), col, sk);
+                        draw_jack_ring(
+                            &mut self.frame,
+                            j.pos,
+                            snapped_to == Some(i),
+                            col,
+                            sk,
+                            finish,
+                        );
                     }
                 }
 
@@ -2673,7 +2733,7 @@ impl PanelRenderer {
                         &self.prev_out_buttons,
                         &touches_dirty,
                     );
-                } else if self.wave.is_some() {
+                } else if let Some(p) = &self.wave {
                     for (i, b) in self.output.manifest.buttons.iter().enumerate() {
                         if self.prev_out_buttons[i] && touches_dirty(self.output_button_rect(i)) {
                             let [x, y] = b.pos;
@@ -2685,7 +2745,7 @@ impl PanelRenderer {
                                 b.h * 0.72,
                                 4.,
                                 3.,
-                                Color::from_rgba8(255, 178, 60, 255),
+                                wave4::paint(p.finish.lamp),
                             );
                         }
                     }
@@ -2698,7 +2758,7 @@ impl PanelRenderer {
                         sk,
                     );
                 }
-                draw_output_readouts(
+                crate::output_panel::draw_readouts(
                     &mut self.frame,
                     &self.output.manifest.readouts,
                     &self.prev_out_readouts,
@@ -2708,18 +2768,27 @@ impl PanelRenderer {
                     } else {
                         sk
                     },
+                    finish,
                 );
                 let scope_rect = self.stereo_scope_rect();
                 if touches_dirty(scope_rect) {
                     if let Some(p) = self.wave.as_ref().filter(|p| p.native()) {
                         p.scope(&mut self.frame, &self.motion, &out_ui.voice_dots);
                     } else {
-                        draw_stereo_scope(
+                        let scope = self.output.manifest.stereo_scope;
+                        crate::output_panel::draw_stereo_scope_bg(
                             &mut self.frame,
-                            self.output.manifest.stereo_scope,
+                            scope,
                             &get_norm,
+                            sk,
+                            finish,
+                        );
+                        crate::output_panel::draw_stereo_scope_dots(
+                            &mut self.frame,
+                            scope,
                             &out_ui.voice_dots,
                             sk,
+                            finish,
                         );
                     }
                 }
@@ -2732,7 +2801,12 @@ impl PanelRenderer {
                         routing: drawer_in.lfo_routing,
                         dragging: self.lfo_drag.map(|(k, _)| k),
                     };
-                    draw_lfo_panel(&mut self.frame, &self.lfo, &view);
+                    crate::lfo::draw_drawer(
+                        &mut self.frame,
+                        &self.lfo,
+                        &view,
+                        self.wave.as_deref(),
+                    );
                 }
             }
             ActiveDrawer::Arp => {
@@ -2742,7 +2816,14 @@ impl PanelRenderer {
                         records: drawer_in.arp_records,
                         sequence: drawer_in.arp_sequence,
                     };
-                    draw_arp_panel(&mut self.frame, &self.arp, &self.arp_ui, &model, sk);
+                    crate::arp::draw_drawer(
+                        &mut self.frame,
+                        &self.arp,
+                        &self.arp_ui,
+                        &model,
+                        sk,
+                        self.wave.as_deref(),
+                    );
                 }
             }
         }
@@ -2787,11 +2868,11 @@ impl PanelRenderer {
                 continue;
             }
             if armed {
-                draw_midi_learn_ring(&mut self.frame, &sp, sk);
+                draw_midi_learn_ring(&mut self.frame, &sp, sk, finish);
             }
             if let (Some(controller), true) = (cc, sp.badge) {
                 let b = self.midi_badge_bounds(&sp);
-                draw_midi_cc_badge(&mut self.frame, b, controller.cc, armed, sk);
+                draw_midi_cc_badge(&mut self.frame, b, controller.cc, armed, sk, finish);
             }
         }
 
@@ -2825,7 +2906,7 @@ impl PanelRenderer {
                 message: self.vfd_message.as_deref(),
                 accent: self.accent,
             };
-            if let Some(p) = self.wave.as_ref().filter(|p| p.native()) {
+            if let Some(p) = &self.wave {
                 p.draw_rail(&mut self.frame, &self.output.manifest.bar, &view, sk);
             } else {
                 draw_bottom_bar(&mut self.frame, &self.output.manifest.bar, &view, sk);
@@ -2885,10 +2966,10 @@ impl PanelRenderer {
             );
         } else if !self.preset_menu_open {
             if let Some(target) = self.lfo_popup {
-                if let Some(anc) = self.anchor_for_target(target) {
+                if let Some(anc) = self.popup_anchor(target) {
                     let sources = drawer_in.lfo_routing.sources_on(target);
                     if !sources.is_empty() {
-                        draw_lfo_depth_popup(
+                        crate::lfo::draw_depth_card(
                             &mut self.frame,
                             anc,
                             &sources,
@@ -2897,6 +2978,7 @@ impl PanelRenderer {
                             self.lfo_depth_drag_lfo,
                             fw as f32,
                             fh as f32,
+                            finish,
                         );
                     }
                 }
@@ -2904,15 +2986,15 @@ impl PanelRenderer {
         }
 
         if let Some(pop) = &self.typed_popover {
-            draw_typed_popover(&mut self.frame, pop, fw as f32, fh as f32, sk);
+            draw_entry(&mut self.frame, pop, fw as f32, fh as f32, sk, finish);
         }
 
         // 9. Bottom-right machined resize grip (pinned to currently active panel height)
         if touches_dirty(grip_rect) {
-            draw_resize_grip(&mut self.frame, fh as f32, sk);
+            draw_resize_grip(&mut self.frame, fh as f32, sk, finish);
         }
         if self.star_visible() && touches_dirty(star_card::DAMAGE) {
-            star_card::draw(&mut self.frame, &self.star_scene, self.accent);
+            star_card::draw(&mut self.frame, &self.star_scene, self.accent, finish);
         }
     }
 
@@ -3011,6 +3093,35 @@ impl PanelRenderer {
             if dx1 <= dx0 || dy1 <= dy0 {
                 continue;
             }
+            // At exactly half size the four bilinear weights are all 1/4. Traverse
+            // contiguous pixel pairs and round once, as in the fixed-point path below.
+            if self.wave.is_some() && 2 * dw == sw && 2 * dh == sh {
+                for y in dy0..dy1 {
+                    let start = (2 * y * sw + 2 * dx0) * 4;
+                    let len = (dx1 - dx0) * 8;
+                    let row = |i| src[i..i + len].as_chunks::<8>().0;
+                    let pixels = &mut dst[y * dw + dx0..y * dw + dx1];
+                    for ((pixel, a), b) in
+                        pixels.iter_mut().zip(row(start)).zip(row(start + 4 * sw))
+                    {
+                        let avg = |c: usize| {
+                            let sum = u16::from(a[c])
+                                + u16::from(a[c + 4])
+                                + u16::from(b[c])
+                                + u16::from(b[c + 4]);
+                            u32::from((sum + 2) >> 2)
+                        };
+                        *pixel = 0xff00_0000 | (avg(0) << 16) | (avg(1) << 8) | avg(2);
+                    }
+                }
+                out_rects.push([
+                    dx0 as u32,
+                    dy0 as u32,
+                    (dx1 - dx0) as u32,
+                    (dy1 - dy0) as u32,
+                ]);
+                continue;
+            }
             let rw = dx1 - dx0;
             let mut x_idx_heap = Vec::new();
             let mut x_frac_heap = Vec::new();
@@ -3076,9 +3187,14 @@ impl PanelRenderer {
 }
 
 /// Glowing cyan ring around the control armed for MIDI Learn.
-fn draw_midi_learn_ring(pixmap: &mut Pixmap, sp: &MidiSpot, sk: f32) {
-    let glow = Color::from_rgba8(60, 214, 255, 70);
-    let core = Color::from_rgba8(110, 232, 255, 245);
+fn draw_midi_learn_ring(
+    pixmap: &mut Pixmap,
+    sp: &MidiSpot,
+    sk: f32,
+    finish: Option<wave4::Finish>,
+) {
+    let glow = finish.map_or(Color::from_rgba8(60, 214, 255, 70), |f| f.glow(90));
+    let core = finish.map_or(Color::from_rgba8(110, 232, 255, 245), |f| f.glow(255));
     if sp.round {
         for (r, w, col) in [(sp.hw + 1.5 * sk, 6.0 * sk, glow), (sp.hw, 2.2 * sk, core)] {
             if let Some(c) = PathBuilder::from_circle(sp.cx, sp.cy, r) {
@@ -3114,7 +3230,14 @@ fn draw_midi_learn_ring(pixmap: &mut Pixmap, sp: &MidiSpot, sk: f32) {
 }
 
 /// Tiny dark pill showing the CC a control is bound to.
-fn draw_midi_cc_badge(pixmap: &mut Pixmap, b: [f32; 4], cc: u8, armed: bool, sk: f32) {
+fn draw_midi_cc_badge(
+    pixmap: &mut Pixmap,
+    b: [f32; 4],
+    cc: u8,
+    armed: bool,
+    sk: f32,
+    finish: Option<wave4::Finish>,
+) {
     let (w, h) = (b[2] - b[0], b[3] - b[1]);
     fill_rrect(
         pixmap,
@@ -3123,7 +3246,9 @@ fn draw_midi_cc_badge(pixmap: &mut Pixmap, b: [f32; 4], cc: u8, armed: bool, sk:
         w,
         h,
         h * 0.5,
-        Color::from_rgba8(10, 12, 16, 232),
+        finish.map_or(Color::from_rgba8(10, 12, 16, 232), |f| {
+            wave4::paint(f.glass)
+        }),
     );
     stroke_rrect(
         pixmap,
@@ -3134,9 +3259,11 @@ fn draw_midi_cc_badge(pixmap: &mut Pixmap, b: [f32; 4], cc: u8, armed: bool, sk:
         h * 0.5,
         1.0 * sk,
         if armed {
-            Color::from_rgba8(110, 232, 255, 240)
+            finish.map_or(Color::from_rgba8(110, 232, 255, 240), |f| f.glow(255))
         } else {
-            Color::from_rgba8(80, 170, 200, 190)
+            finish.map_or(Color::from_rgba8(80, 170, 200, 190), |f| {
+                wave4::paint(f.trim)
+            })
         },
     );
     draw_text_5x7_centered(
@@ -3145,11 +3272,13 @@ fn draw_midi_cc_badge(pixmap: &mut Pixmap, b: [f32; 4], cc: u8, armed: bool, sk:
         (b[0] + b[2]) * 0.5,
         (b[1] + b[3]) * 0.5,
         1.5 * sk,
-        Color::from_rgba8(180, 238, 255, 255),
+        finish.map_or(Color::from_rgba8(180, 238, 255, 255), |f| {
+            wave4::paint(f.text)
+        }),
     );
 }
 
-fn draw_resize_grip(pixmap: &mut Pixmap, active_h: f32, s: f32) {
+fn draw_resize_grip(pixmap: &mut Pixmap, active_h: f32, s: f32, finish: Option<wave4::Finish>) {
     let w = pixmap.width() as f32;
     let h = active_h;
     let mut stroke = Stroke {
@@ -3174,7 +3303,11 @@ fn draw_resize_grip(pixmap: &mut Pixmap, active_h: f32, s: f32) {
         if let Some(path) = pb.finish() {
             let mut paint = Paint::default();
             paint.anti_alias = true;
-            paint.set_color(Color::from_rgba(0.84, 0.86, 0.90, 0.42).unwrap());
+            paint.set_color(
+                finish.map_or(Color::from_rgba(0.84, 0.86, 0.90, 0.42).unwrap(), |f| {
+                    f.glow(185)
+                }),
+            );
             stroke.width = 1.6 * s;
             pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
             stroke.width = 2.2 * s;
@@ -3182,7 +3315,14 @@ fn draw_resize_grip(pixmap: &mut Pixmap, active_h: f32, s: f32) {
     }
 }
 
-fn draw_jack_ring(pixmap: &mut Pixmap, pos: [f32; 2], hovered: bool, col: Color, s: f32) {
+fn draw_jack_ring(
+    pixmap: &mut Pixmap,
+    pos: [f32; 2],
+    hovered: bool,
+    col: Color,
+    s: f32,
+    finish: Option<wave4::Finish>,
+) {
     let mut pb = PathBuilder::new();
     let r = (if hovered { 25.0 } else { 22.0 }) * s;
     pb.push_circle(pos[0], pos[1], r);
@@ -3192,7 +3332,11 @@ fn draw_jack_ring(pixmap: &mut Pixmap, pos: [f32; 2], hovered: bool, col: Color,
         if hovered {
             paint.set_color(Color::from_rgba(col.red(), col.green(), col.blue(), 0.92).unwrap());
         } else {
-            paint.set_color(Color::from_rgba(1.0, 0.86, 0.56, 0.34).unwrap());
+            paint.set_color(
+                finish.map_or(Color::from_rgba(1.0, 0.86, 0.56, 0.34).unwrap(), |f| {
+                    f.glow(145)
+                }),
+            );
         }
         let stroke = Stroke {
             width: (if hovered { 3.5 } else { 2.0 }) * s,
@@ -3200,6 +3344,16 @@ fn draw_jack_ring(pixmap: &mut Pixmap, pos: [f32; 2], hovered: bool, col: Color,
         };
         pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
     }
+}
+
+fn patch_plugs(pl_meta: &SpriteMeta) -> Vec<Pixmap> {
+    slice_atlas(
+        &Pixmap::decode_png(PLUGS_PNG).expect("plugs"),
+        pl_meta.cell_w.unwrap(),
+        pl_meta.cell_h.unwrap(),
+        pl_meta.cols.unwrap(),
+        pl_meta.cols.unwrap(),
+    )
 }
 
 fn paint_cords(
@@ -4173,6 +4327,9 @@ mod layout_tests;
 mod raster_tests;
 
 #[cfg(test)]
+mod theme_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::params::Ms20Params;
@@ -4255,7 +4412,7 @@ mod tests {
         }
     }
 
-    struct DrawerFixture {
+    pub(super) struct DrawerFixture {
         lfo_settings: [LfoSettings; LFOS],
         lfo_readings: [LfoReading; LFOS],
         lfo_routing: LfoRouting,
@@ -4264,7 +4421,7 @@ mod tests {
     }
 
     impl DrawerFixture {
-        fn new(params: &Ms20Params) -> Self {
+        pub(super) fn new(params: &Ms20Params) -> Self {
             Self {
                 lfo_settings: params.lfo_settings(),
                 lfo_readings: [LfoReading::default(); LFOS],
@@ -4274,7 +4431,7 @@ mod tests {
             }
         }
 
-        fn input(&self) -> DrawerRenderInput<'_> {
+        pub(super) fn input(&self) -> DrawerRenderInput<'_> {
             DrawerRenderInput {
                 output: OutputUiState::default(),
                 lfo_settings: &self.lfo_settings,
@@ -4378,7 +4535,12 @@ mod tests {
                 let dirty = render(&mut panel, &params, &fx);
                 assert!(!dirty.is_empty(), "{id}");
                 let mut expected = original.clone();
-                star_card::draw(&mut expected, &panel.star_scene, accent);
+                star_card::draw(
+                    &mut expected,
+                    &panel.star_scene,
+                    accent,
+                    panel.wave.as_ref().map(|p| p.finish),
+                );
                 assert!(
                     expected.data() == panel.frame.data(),
                     "{id}: stale card pixels"
