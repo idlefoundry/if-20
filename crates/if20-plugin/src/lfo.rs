@@ -1967,6 +1967,15 @@ pub struct LfoPanelView<'a> {
 /// Draws the whole LFO drawer: the Cycles face, the four CRT scopes (grid, glowing trace,
 /// playhead), knobs, illuminated buttons, MODE, the MODULATES readouts and the OUT jacks' glow.
 pub fn draw_lfo_panel(pixmap: &mut Pixmap, assets: &LfoPanelAssets, view: &LfoPanelView) {
+    draw_drawer(pixmap, assets, view, None)
+}
+
+pub(crate) fn draw_drawer(
+    pixmap: &mut Pixmap,
+    assets: &LfoPanelAssets,
+    view: &LfoPanelView,
+    cabinet: Option<&crate::panel::wave4::Pack>,
+) {
     let over = PixmapPaint {
         blend_mode: BlendMode::SourceOver,
         ..PixmapPaint::default()
@@ -1974,7 +1983,9 @@ pub fn draw_lfo_panel(pixmap: &mut Pixmap, assets: &LfoPanelAssets, view: &LfoPa
     pixmap.draw_pixmap(
         0,
         assets.y_offset.round() as i32,
-        assets.face.as_ref(),
+        cabinet
+            .map_or(&assets.face, |p| p.lfo_plate(assets))
+            .as_ref(),
         &PixmapPaint {
             blend_mode: BlendMode::Source,
             ..PixmapPaint::default()
@@ -1994,6 +2005,10 @@ pub fn draw_lfo_panel(pixmap: &mut Pixmap, assets: &LfoPanelAssets, view: &LfoPa
         let nf = assets.knob_frames.len().max(1);
         for kn in &bay.knobs {
             let t = s.knob_travel(kn.knob_kind());
+            if let Some(p) = cabinet {
+                p.lfo_knob(pixmap, kn.pos, t);
+                continue;
+            }
             let fi = ((t * (nf - 1) as f32).round() as usize).min(nf - 1);
             if let Some(frame) = assets.knob_frames.get(fi) {
                 let dx = (kn.pos[0] - assets.knob_anchor[0]).round() as i32;
@@ -2005,6 +2020,19 @@ pub fn draw_lfo_panel(pixmap: &mut Pixmap, assets: &LfoPanelAssets, view: &LfoPa
         // Buttons
         for b in &bay.buttons {
             let lit = s.button_lit(b.button_kind());
+            if let Some(p) = cabinet {
+                let [x, y] = b.pos;
+                let (w, h) = (b.w * 0.5, b.h * 0.5);
+                p.finish.button(
+                    pixmap,
+                    [x - w, y - h, x + w, y + h],
+                    &b.label,
+                    lit,
+                    false,
+                    2.2,
+                );
+                continue;
+            }
             if let Some(frame) = assets.btn.get(usize::from(lit)) {
                 let dx = (b.pos[0] - assets.btn_anchor[0]).round() as i32;
                 let dy = (b.pos[1] - assets.btn_anchor[1]).round() as i32;
@@ -2021,7 +2049,13 @@ pub fn draw_lfo_panel(pixmap: &mut Pixmap, assets: &LfoPanelAssets, view: &LfoPa
         }
 
         // MODULATES readout
-        draw_modulates(pixmap, bay.modulates, &view.routing.to[k], col);
+        draw_modulates(
+            pixmap,
+            bay.modulates,
+            &view.routing.to[k],
+            col,
+            cabinet.map(|p| p.finish),
+        );
 
         // OUT jack: phosphor halo while it modulates something or is being dragged
         let assigned = view.routing.to[k].iter().any(Option::is_some);
@@ -2208,6 +2242,7 @@ fn draw_modulates(
     r: [f32; 4],
     slots: &[Option<LfoAssign>; MAX_ASSIGNS_PER_LFO],
     col: [u8; 3],
+    finish: Option<crate::panel::wave4::Finish>,
 ) {
     let cx = (r[0] + r[2]) * 0.5;
     let cy = (r[1] + r[3]) * 0.5;
@@ -2221,7 +2256,9 @@ fn draw_modulates(
             cx,
             cy,
             cell,
-            Color::from_rgba8(122, 82, 48, 175),
+            finish.map_or(Color::from_rgba8(122, 82, 48, 175), |f| {
+                crate::panel::wave4::paint(f.muted())
+            }),
         );
         return;
     };
@@ -2646,6 +2683,32 @@ pub fn draw_lfo_depth_popup(
     canvas_w: f32,
     canvas_h: f32,
 ) {
+    draw_depth_card(
+        pixmap,
+        anchor,
+        sources,
+        readings,
+        hover,
+        active_drag_lfo,
+        canvas_w,
+        canvas_h,
+        None,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw_depth_card(
+    pixmap: &mut Pixmap,
+    anchor: KnobAnchor,
+    sources: &[(usize, f32)],
+    readings: &[LfoReading; LFOS],
+    hover: Option<PopupHit>,
+    active_drag_lfo: Option<usize>,
+    canvas_w: f32,
+    canvas_h: f32,
+    finish: Option<crate::panel::wave4::Finish>,
+) {
+    use crate::panel::wave4::paint;
     if sources.is_empty() {
         return;
     }
@@ -2682,7 +2745,7 @@ pub fn draw_lfo_depth_popup(
         w,
         h,
         13.0,
-        Color::from_rgba8(24, 26, 31, 244),
+        finish.map_or(Color::from_rgba8(24, 26, 31, 244), |f| paint(f.glass)),
     );
     // Crisp metallic bevel border
     let mut border = PathBuilder::new();
@@ -2698,7 +2761,12 @@ pub fn draw_lfo_depth_popup(
     border.quad_to(x0, y0, x0 + r, y0);
     border.close();
     if let Some(path) = border.finish() {
-        stroke_path(pixmap, &path, Color::from_rgba8(96, 102, 114, 215), 2.0);
+        stroke_path(
+            pixmap,
+            &path,
+            finish.map_or(Color::from_rgba8(96, 102, 114, 215), |f| paint(f.trim)),
+            2.0,
+        );
     }
 
     for (idx, &(lfo, depth)) in sources.iter().enumerate() {
@@ -2713,7 +2781,12 @@ pub fn draw_lfo_depth_popup(
             pb.move_to(dx, y0 + 14.0);
             pb.line_to(dx, y1 - 14.0);
             if let Some(p) = pb.finish() {
-                stroke_path(pixmap, &p, Color::from_rgba8(64, 68, 78, 160), 1.5);
+                stroke_path(
+                    pixmap,
+                    &p,
+                    finish.map_or(Color::from_rgba8(64, 68, 78, 160), |f| paint(f.key)),
+                    1.5,
+                );
             }
         }
 
@@ -2730,7 +2803,7 @@ pub fn draw_lfo_depth_popup(
         let x_col = if rm_hot {
             Color::from_rgba8(255, 248, 244, 255)
         } else {
-            Color::from_rgba8(130, 136, 148, 200)
+            finish.map_or(Color::from_rgba8(130, 136, 148, 200), |f| paint(f.text))
         };
         let mut xpb = PathBuilder::new();
         xpb.move_to(rx - 5.0, ry - 5.0);
@@ -2747,7 +2820,7 @@ pub fn draw_lfo_depth_popup(
             cx,
             cy,
             POPUP_DIAL_R + 3.0,
-            Color::from_rgba8(10, 11, 14, 255),
+            finish.map_or(Color::from_rgba8(10, 11, 14, 255), |f| paint(f.trim)),
         );
         fill_circle(
             pixmap,
@@ -2755,9 +2828,9 @@ pub fn draw_lfo_depth_popup(
             cy,
             POPUP_DIAL_R,
             if is_hot {
-                Color::from_rgba8(20, 22, 27, 255)
+                finish.map_or(Color::from_rgba8(20, 22, 27, 255), |f| paint(f.key))
             } else {
-                Color::from_rgba8(15, 16, 20, 255)
+                finish.map_or(Color::from_rgba8(15, 16, 20, 255), |f| paint(f.glass))
             },
         );
         if let Some(rim) = PathBuilder::from_circle(cx, cy, POPUP_DIAL_R) {
@@ -2767,7 +2840,7 @@ pub fn draw_lfo_depth_popup(
                 if is_hot {
                     rgba(col, 0.55)
                 } else {
-                    Color::from_rgba8(62, 66, 76, 190)
+                    finish.map_or(Color::from_rgba8(62, 66, 76, 190), |f| paint(f.trim))
                 },
                 1.6,
             );
@@ -2783,7 +2856,7 @@ pub fn draw_lfo_depth_popup(
             0.0,
             1.0,
             4.0,
-            Color::from_rgba8(38, 41, 48, 220),
+            finish.map_or(Color::from_rgba8(38, 41, 48, 220), |f| paint(f.key)),
         );
 
         // Glowing colored depth arc from 12 o'clock (0.5) to depth position
@@ -2808,9 +2881,20 @@ pub fn draw_lfo_depth_popup(
         npb.move_to(cx, cy);
         npb.line_to(nx, ny);
         if let Some(np) = npb.finish() {
-            stroke_path(pixmap, &np, Color::from_rgba8(244, 245, 248, 250), 3.0);
+            stroke_path(
+                pixmap,
+                &np,
+                finish.map_or(Color::from_rgba8(244, 245, 248, 250), |f| paint(f.text)),
+                3.0,
+            );
         }
-        fill_circle(pixmap, cx, cy, 4.2, Color::from_rgba8(210, 214, 222, 255));
+        fill_circle(
+            pixmap,
+            cx,
+            cy,
+            4.2,
+            finish.map_or(Color::from_rgba8(210, 214, 222, 255), |f| paint(f.lamp)),
+        );
 
         // Bottom percentage readout: "+25 %", "-40 %", "0 %"
         let pct = (depth * 100.0).round() as i32;
@@ -2836,7 +2920,7 @@ pub fn draw_lfo_depth_popup(
             if is_hot {
                 Color::from_rgba8(255, 250, 240, 255)
             } else {
-                Color::from_rgba8(216, 220, 228, 235)
+                finish.map_or(Color::from_rgba8(216, 220, 228, 235), |f| paint(f.text))
             },
         );
     }

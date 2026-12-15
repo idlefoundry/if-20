@@ -429,7 +429,7 @@ impl SettingsCard {
         if self.page == Page::Expression {
             self.expression = params
                 .expression_controls()
-                .map(|p| p.to_string().to_uppercase());
+                .map(|(p, _)| p.to_string().to_uppercase());
         }
     }
 

@@ -1232,21 +1232,22 @@ impl Ms20Params {
         }
     }
 
-    /// The order is shared with WAVE3_IDS and the expression page.
-    pub(crate) fn expression_controls(&self) -> [&FloatParam; WAVE3_IDS.len()] {
-        [
-            &self.midi_bend_range,
-            &self.velocity_curve,
-            &self.velocity_floor,
-            &self.velocity_level,
-            &self.velocity_filter,
-            &self.wheel_mod,
-            &self.wheel_filter,
-            &self.pressure_mod,
-            &self.pressure_filter,
-            &self.timbre_mod,
-            &self.timbre_filter,
-        ]
+    /// Expression rows use whole semitones and percentages or tenths of a dial division.
+    pub(crate) fn expression_controls(&self) -> [(&FloatParam, f32); WAVE3_IDS.len()] {
+        WAVE3_IDS.map(|id| match id {
+            "midi_bend_range" => (&self.midi_bend_range, 1.0),
+            "velocity_curve" => (&self.velocity_curve, 1.0),
+            "velocity_floor" => (&self.velocity_floor, 1.0),
+            "velocity_level" => (&self.velocity_level, 1.0),
+            "velocity_filter" => (&self.velocity_filter, 0.1),
+            "wheel_mod" => (&self.wheel_mod, 1.0),
+            "wheel_filter" => (&self.wheel_filter, 0.1),
+            "pressure_mod" => (&self.pressure_mod, 1.0),
+            "pressure_filter" => (&self.pressure_filter, 0.1),
+            "timbre_mod" => (&self.timbre_mod, 1.0),
+            "timbre_filter" => (&self.timbre_filter, 0.1),
+            _ => unreachable!("unknown expression parameter {id}"),
+        })
     }
 
     pub fn normalized_by_id(&self, id: &str) -> f32 {

@@ -272,10 +272,9 @@ impl Ms20Window {
     }
 
     pub(super) fn adjust_expression(&mut self, index: usize, amount: f32) {
-        let Some(&p) = self.params.expression_controls().get(index) else {
+        let Some(&(p, step)) = self.params.expression_controls().get(index) else {
             return;
         };
-        let step = if p.unit() == " div" { 0.1 } else { 1.0 };
         let setter = ParamSetter::new(self.context.as_ref());
         setter.begin_set_parameter(p);
         setter.set_parameter_normalized(

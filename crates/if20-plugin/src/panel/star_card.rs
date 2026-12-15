@@ -89,14 +89,20 @@ fn star(frame: &mut Pixmap, x: f32, y: f32, ink: Color) {
     }
 }
 
-pub(super) fn draw(frame: &mut Pixmap, scene: &Scene, accent: Option<[u8; 3]>) {
+pub(super) fn draw(
+    frame: &mut Pixmap,
+    scene: &Scene,
+    accent: Option<[u8; 3]>,
+    finish: Option<super::wave4::Finish>,
+) {
+    use super::wave4::paint;
     let Some(rect) = bounds(scene) else { return };
     let [x, y, r, b] = rect.map(|v| v as f32);
     let (w, h) = (r - x, b - y);
-    let [red, green, blue] = accent.unwrap_or([255, 188, 84]);
+    let [red, green, blue] = finish.map(|f| f.lamp).or(accent).unwrap_or([255, 188, 84]);
     let ink = Color::from_rgba8(red, green, blue, 255);
-    let dark = Color::from_rgba8(14, 15, 18, 255);
-    let light = Color::from_rgba8(240, 237, 226, 255);
+    let dark = finish.map_or(Color::from_rgba8(14, 15, 18, 255), |f| paint(f.glass));
+    let light = finish.map_or(Color::from_rgba8(240, 237, 226, 255), |f| paint(f.text));
     fill_rrect(
         frame,
         x + 8.,
@@ -106,7 +112,15 @@ pub(super) fn draw(frame: &mut Pixmap, scene: &Scene, accent: Option<[u8; 3]>) {
         20.,
         Color::from_rgba8(0, 0, 0, 165),
     );
-    fill_rrect(frame, x, y, w, h, 20., ink);
+    fill_rrect(
+        frame,
+        x,
+        y,
+        w,
+        h,
+        20.,
+        finish.map_or(ink, |f| paint(f.trim)),
+    );
     fill_rrect(frame, x + 4., y + 4., w - 8., h - 8., 16., dark);
     star(frame, x + 40., y + 38., ink);
     let (title, body) = match scene {
@@ -122,7 +136,7 @@ pub(super) fn draw(frame: &mut Pixmap, scene: &Scene, accent: Option<[u8; 3]>) {
                 frame,
                 SECONDARY,
                 secondary,
-                Color::from_rgba8(50, 52, 57, 255),
+                finish.map_or(Color::from_rgba8(50, 52, 57, 255), |f| f.row(true)),
                 light,
             );
             (title.as_str(), *body)
