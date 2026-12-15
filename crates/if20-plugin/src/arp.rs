@@ -2656,16 +2656,18 @@ pub(crate) fn draw_drawer(
     let (ox, oy) = (ui.origin[0], ui.origin[1]);
     let over = PixmapPaint::default();
     let finish = cabinet.map(|p| p.finish);
-    pixmap.draw_pixmap(
-        ox.round() as i32,
-        oy.round() as i32,
-        cabinet
-            .map_or(&assets.face, |p| p.arp_plate(&assets.face))
-            .as_ref(),
-        &over,
-        Transform::identity(),
-        None,
-    );
+    if let Some(pack) = cabinet {
+        crate::panel::wave4::Pack::restore_drawer(pixmap, pack.arp_plate(assets), oy);
+    } else {
+        pixmap.draw_pixmap(
+            ox.round() as i32,
+            oy.round() as i32,
+            assets.face.as_ref(),
+            &over,
+            Transform::identity(),
+            None,
+        );
+    }
     let view = ArpView::of(model);
     draw_arp_controls(pixmap, assets, ui, model, &view, sk, finish);
     draw_arp_display(pixmap, assets, ui, model, &view, sk, finish);
@@ -2870,6 +2872,16 @@ fn draw_arp_controls(
     }
 }
 
+pub(crate) fn draw_glass(pixmap: &mut Pixmap, p: [f32; 4], sk: f32, wash: Color) {
+    let (pw, ph) = (p[2] - p[0], p[3] - p[1]);
+    // Faint phosphor wash and scanlines on the glass.
+    fill_rect(pixmap, p[0], p[1], pw, ph, wash);
+    let mut yy = p[1];
+    while yy < p[3] {
+        fill_rect(pixmap, p[0], yy, pw, 1.0, rgba(0, 0, 0, 0.18));
+        yy += 4.0 * sk * 0.75;
+    }
+}
 fn draw_arp_display(
     pixmap: &mut Pixmap,
     assets: &ArpPanelAssets,
@@ -2914,12 +2926,8 @@ fn draw_arp_display(
     let rail_right = p[0] - 14.0 * sk;
     let rail_room = rail_right - (m.display[0] + ox + 6.0 * sk);
 
-    // Faint phosphor wash and scanlines on the glass.
-    fill_rect(pixmap, p[0], p[1], pw, ph, rgba(255, 140, 40, 0.025));
-    let mut yy = p[1];
-    while yy < p[3] {
-        fill_rect(pixmap, p[0], yy, pw, 1.0, rgba(0, 0, 0, 0.18));
-        yy += 4.0 * sk * 0.75;
+    if finish.is_none() {
+        draw_glass(pixmap, p, sk, rgba(255, 140, 40, 0.025));
     }
 
     // Horizontal pitch guide lines:
@@ -3011,12 +3019,19 @@ fn draw_arp_display(
         .filter(|s| *s < total);
     if let Some(s) = playing {
         let (x0, x1) = (px(view.phase(s)), px(view.cell_end(s)));
-        fill_rect(pixmap, x0, p[1], x1 - x0, ph, rgba(255, 150, 40, 0.10));
+        fill_rect(
+            pixmap,
+            x0,
+            p[1],
+            x1 - x0,
+            ph,
+            finish.map_or(rgba(255, 150, 40, 0.10), |f| f.glow(26)),
+        );
         stroke_line(
             pixmap,
             &[(x0, p[1]), (x0, p[3])],
             6.0 * sk,
-            rgba(255, 150, 40, 0.22),
+            finish.map_or(rgba(255, 150, 40, 0.22), |f| f.glow(56)),
         );
         stroke_line(
             pixmap,
@@ -3027,7 +3042,14 @@ fn draw_arp_display(
     }
     if let Some(h) = ui.hovered_step.filter(|h| *h < total) {
         let (x0, x1) = (px(view.phase(h)), px(view.cell_end(h)));
-        fill_rect(pixmap, x0, p[1], x1 - x0, ph, rgba(255, 230, 190, 0.04));
+        fill_rect(
+            pixmap,
+            x0,
+            p[1],
+            x1 - x0,
+            ph,
+            finish.map_or(rgba(255, 230, 190, 0.04), |f| c3(f.text.into(), 0.04)),
+        );
     }
 
     // The contour: the drawn points, or the algorithm's corners.
@@ -3326,9 +3348,11 @@ fn draw_arp_steps(
             h,
             3.0 * sk,
             if hot {
-                rgba(84, 52, 18, 0.95)
+                finish.map_or(rgba(84, 52, 18, 0.95), |f| f.row(true))
             } else {
-                rgba(20, 19, 18, 0.92)
+                finish.map_or(rgba(20, 19, 18, 0.92), |f| {
+                    crate::panel::wave4::paint(f.glass)
+                })
             },
         );
         stroke_rrect(
@@ -3344,7 +3368,7 @@ fn draw_arp_steps(
             } else if hovered {
                 c3(dim_ink, 0.8)
             } else {
-                rgba(84, 72, 58, 0.75)
+                finish.map_or(rgba(84, 72, 58, 0.75), |f| c3(f.trim.into(), 0.75))
             },
         );
         if hot {

@@ -318,9 +318,22 @@ impl Finish {
 }
 
 impl Pack {
-    pub(crate) fn arp_plate<'a>(&'a self, source: &Pixmap) -> &'a Pixmap {
+    /// Both extension plates are opaque RGB artwork spanning the frame width.
+    pub(crate) fn restore_drawer(dst: &mut Pixmap, plate: &Pixmap, y: f32) {
+        assert_eq!(dst.width(), plate.width());
+        let offset = (y.round() as usize) * dst.width() as usize * 4;
+        dst.data_mut()[offset..offset + plate.data().len()].copy_from_slice(plate.data());
+    }
+
+    pub(crate) fn arp_plate(&self, assets: &crate::arp::ArpPanelAssets) -> &Pixmap {
         self.arp.get_or_init(|| {
-            let mut face = self.finish.plate_art(source);
+            let mut face = self.finish.plate_art(&assets.face);
+            crate::arp::draw_glass(
+                &mut face,
+                assets.manifest.plot,
+                assets.face.width() as f32 / 2400.,
+                self.finish.glow(6),
+            );
             self.finish.trim_plate(&mut face, self.skin);
             face
         })

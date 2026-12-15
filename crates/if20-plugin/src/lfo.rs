@@ -1980,19 +1980,21 @@ pub(crate) fn draw_drawer(
         blend_mode: BlendMode::SourceOver,
         ..PixmapPaint::default()
     };
-    pixmap.draw_pixmap(
-        0,
-        assets.y_offset.round() as i32,
-        cabinet
-            .map_or(&assets.face, |p| p.lfo_plate(assets))
-            .as_ref(),
-        &PixmapPaint {
-            blend_mode: BlendMode::Source,
-            ..PixmapPaint::default()
-        },
-        Transform::identity(),
-        None,
-    );
+    if let Some(pack) = cabinet {
+        crate::panel::wave4::Pack::restore_drawer(pixmap, pack.lfo_plate(assets), assets.y_offset);
+    } else {
+        pixmap.draw_pixmap(
+            0,
+            assets.y_offset.round() as i32,
+            assets.face.as_ref(),
+            &PixmapPaint {
+                blend_mode: BlendMode::Source,
+                ..PixmapPaint::default()
+            },
+            Transform::identity(),
+            None,
+        );
+    }
 
     for bay in &assets.manifest.lfos {
         let k = bay.index.min(LFOS - 1);

@@ -127,6 +127,16 @@ fn animated_controls_have_no_orphan_labels_or_hidden_drawer_hits() {
                 check_hit(&p, j.pos, HitTarget::Jack(i));
             }
             if drawer == Lfo {
+                let dial = p.anchor_for_target(LfoModTarget::LpCut).unwrap();
+                let anchor = p.popup_anchor(LfoModTarget::LpCut).unwrap();
+                let (w, h) = (p.frame.width() as f32, p.active_h() as f32);
+                let card = crate::lfo::popup_bounds(anchor, 1, w, h);
+                assert!(card[1] > dial.cy + dial.r + 60.);
+                let [x, y] = center(card);
+                assert_eq!(
+                    crate::lfo::hit_popup(anchor, &[(0, 0.7)], w, h, x, y),
+                    Some(PopupHit::Dial(0))
+                );
                 let plate = pack.lfo_plate(&p.lfo);
                 for bay in &p.lfo.manifest.lfos {
                     for k in &bay.knobs {
@@ -138,7 +148,7 @@ fn animated_controls_have_no_orphan_labels_or_hidden_drawer_hits() {
                 }
             }
             if drawer == Arp {
-                let plate = pack.arp_plate(&p.arp.face);
+                let plate = pack.arp_plate(&p.arp);
                 for b in &p.arp.manifest.buttons {
                     check_paint(
                         &p,
@@ -377,5 +387,80 @@ fn animated_skins_have_one_interactive_home_per_registered_parameter() {
         homes.arp(&mut p, &fx);
         homes.settings(&mut p, &mut card, &params);
         assert_eq!(homes.0, registered, "{}", t.id);
+    }
+}
+
+#[test]
+fn animated_drawer_playheads_match_full_repaint() {
+    let params = Ms20Params::default();
+    let fx = DrawerFixture::new(&params);
+    let mut p = PanelRenderer::new();
+    let get = |id: &str| params.normalized_by_id(id);
+    let leds = LedLevels::default();
+    let mut arp = params.arp_values();
+    arp.on = true;
+    let mut readings = [LfoReading::default(); LFOS];
+    for (i, r) in readings.iter_mut().enumerate() {
+        r.active = true;
+        r.phase = 0.19 * (i + 1) as f32;
+        r.value = 0.75;
+    }
+    for theme in wave4::THEMES {
+        p.set_theme(theme.id);
+        p.motion.interval = Some(0.);
+        for drawer in [ActiveDrawer::Lfo, ActiveDrawer::Arp] {
+            p.active_drawer = drawer;
+            let mut view = fx.input();
+            view.arp_params = &arp;
+            p.render(get, false, leds, &view);
+            let from = (p.output_y * p.frame.width() * 4) as usize;
+            let before = p.frame.data()[from..].to_vec();
+            view.lfo_readings = &readings;
+            view.arp_sequence.running = true;
+            view.arp_sequence.step = Some(2);
+            view.arp_sequence.total = 8;
+            let damage = p.render_dirty(get, false, leds, &view);
+            assert!(damage.iter().any(|rect| rect[3] > p.output_y));
+            let updated = p.frame.data()[from..].to_vec();
+            assert!(updated != before, "{} {drawer:?} did not advance", theme.id);
+            p.render(get, false, leds, &view);
+            assert!(
+                updated == p.frame.data()[from..],
+                "{} {drawer:?} left stale pixels",
+                theme.id
+            );
+        }
+    }
+}
+
+#[test]
+fn half_size_cabinet_damage_matches_general_bilinear_scaling() {
+    let mut p = PanelRenderer::new();
+    p.set_theme(wave4::THEMES[0].id);
+    p.active_drawer = ActiveDrawer::Lfo;
+    let (w, h) = (p.frame.width() / 2, p.active_h() / 2);
+    assert_eq!(p.active_h(), h * 2);
+    let mut seed = 37u32;
+    for px in p.frame.data_mut().chunks_exact_mut(4) {
+        seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+        px.copy_from_slice(&(seed | 0xff00_0000).to_le_bytes());
+    }
+    let mut fast = vec![0u32; (w * h) as usize];
+    let mut reference = fast.clone();
+    for damage in [
+        &[[0, 0, 2 * w, 2 * h]][..],
+        &[
+            [0, 0, 1, 5],
+            [37, 53, 2749, 1333],
+            [2 * w - 1, 2 * h - 1, 2 * w, 2 * h],
+        ][..],
+    ] {
+        fast.fill(0);
+        reference.fill(0);
+        let spans = p.blit_dirty_to_u32(damage, &mut fast, w, h);
+        let pack = p.wave.take();
+        assert_eq!(p.blit_dirty_to_u32(damage, &mut reference, w, h), spans);
+        assert!(fast == reference);
+        p.wave = pack;
     }
 }

@@ -1260,6 +1260,15 @@ impl PanelRenderer {
             .copied()
     }
 
+    /// Reserve the engraved legend below the dial for both popup painting and hit testing.
+    pub(crate) fn popup_anchor(&self, target: LfoModTarget) -> Option<KnobAnchor> {
+        let mut anchor = self.anchor_for_target(target)?;
+        if self.wave.is_some() && !target.is_patch_jack() {
+            anchor.r += 60.;
+        }
+        Some(anchor)
+    }
+
     pub fn invalidate_all(&mut self) {
         self.full_dirty = true;
     }
@@ -2388,12 +2397,25 @@ impl PanelRenderer {
 
         // 1. Restore static base plate ONLY inside merged non-overlapping damage rects via plugin-kit-pixels.
         let plate = self.wave.as_deref().map_or(&self.face, |p| &p.plate);
+        // The two alternate drawers restore their own opaque plate. Avoid copying the
+        // entire Output plate underneath them on every playhead tick.
+        let restore_h = if self.wave.is_some()
+            && matches!(self.active_drawer, ActiveDrawer::Lfo | ActiveDrawer::Arp)
+        {
+            self.output_y
+        } else {
+            fh
+        };
         if is_full {
-            let bytes = (fw as usize) * (fh as usize) * 4;
+            let bytes = (fw as usize) * (restore_h as usize) * 4;
             self.frame.data_mut()[..bytes].copy_from_slice(&plate.data()[..bytes]);
         } else {
             for &r in self.scratch_damage.rects() {
-                copy_pixels(&mut self.frame, plate, (0, 0), r);
+                let mut bounds = from_pk_rect(r);
+                bounds[3] = bounds[3].min(restore_h);
+                if bounds[1] < bounds[3] {
+                    copy_pixels(&mut self.frame, plate, (0, 0), to_pk_rect(bounds));
+                }
             }
         }
 
@@ -2944,7 +2966,7 @@ impl PanelRenderer {
             );
         } else if !self.preset_menu_open {
             if let Some(target) = self.lfo_popup {
-                if let Some(anc) = self.anchor_for_target(target) {
+                if let Some(anc) = self.popup_anchor(target) {
                     let sources = drawer_in.lfo_routing.sources_on(target);
                     if !sources.is_empty() {
                         crate::lfo::draw_depth_card(
@@ -3069,6 +3091,35 @@ impl PanelRenderer {
             let dx1 = ((r[2] as f64 * inv_sx).ceil() as usize + 1).min(dw);
             let dy1 = ((r[3] as f64 * inv_sy).ceil() as usize + 1).min(dh);
             if dx1 <= dx0 || dy1 <= dy0 {
+                continue;
+            }
+            // At exactly half size the four bilinear weights are all 1/4. Traverse
+            // contiguous pixel pairs and round once, as in the fixed-point path below.
+            if self.wave.is_some() && 2 * dw == sw && 2 * dh == sh {
+                for y in dy0..dy1 {
+                    let start = (2 * y * sw + 2 * dx0) * 4;
+                    let len = (dx1 - dx0) * 8;
+                    let row = |i| src[i..i + len].as_chunks::<8>().0;
+                    let pixels = &mut dst[y * dw + dx0..y * dw + dx1];
+                    for ((pixel, a), b) in
+                        pixels.iter_mut().zip(row(start)).zip(row(start + 4 * sw))
+                    {
+                        let avg = |c: usize| {
+                            let sum = u16::from(a[c])
+                                + u16::from(a[c + 4])
+                                + u16::from(b[c])
+                                + u16::from(b[c + 4]);
+                            u32::from((sum + 2) >> 2)
+                        };
+                        *pixel = 0xff00_0000 | (avg(0) << 16) | (avg(1) << 8) | avg(2);
+                    }
+                }
+                out_rects.push([
+                    dx0 as u32,
+                    dy0 as u32,
+                    (dx1 - dx0) as u32,
+                    (dy1 - dy0) as u32,
+                ]);
                 continue;
             }
             let rw = dx1 - dx0;
