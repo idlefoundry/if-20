@@ -59,6 +59,7 @@ pub enum ActiveDrawer {
     Output = 1,
     Lfo = 2,
     Arp = 3,
+    Keys = 4,
 }
 
 impl ActiveDrawer {
@@ -67,6 +68,7 @@ impl ActiveDrawer {
             0 => Self::Panel,
             2 => Self::Lfo,
             3 => Self::Arp,
+            4 => Self::Keys,
             _ => Self::Output,
         }
     }
@@ -210,14 +212,14 @@ impl OutputAssets {
         let b_meta = &manifest.sprites["illum_btn"];
         let bs_meta = &manifest.sprites["illum_btn_sm"];
         let illum_btn = slice_atlas(
-            &Pixmap::decode_png(ILLUM_BTN_PNG).expect("illum-btn-atlas.png"),
+            crate::panel::atlas::button(),
             b_meta.cell_w.unwrap(),
             b_meta.cell_h.unwrap(),
             b_meta.cols.unwrap(),
             b_meta.frames.unwrap(),
         );
         let illum_btn_sm = slice_atlas(
-            &Pixmap::decode_png(ILLUM_BTN_SM_PNG).expect("illum-btn-sm-atlas.png"),
+            crate::panel::atlas::short(),
             bs_meta.cell_w.unwrap(),
             bs_meta.cell_h.unwrap(),
             bs_meta.cols.unwrap(),
@@ -913,7 +915,7 @@ pub fn draw_bottom_bar(pixmap: &mut Pixmap, bar: &BarRects, v: &BarView<'_>, sk:
     // Subtle warm amber indicator bar along bottom of active tab
     let active_tab = match drawer {
         ActiveDrawer::Panel => bar.tab_panel,
-        ActiveDrawer::Output => bar.tab_output,
+        ActiveDrawer::Output | ActiveDrawer::Keys => bar.tab_output,
         ActiveDrawer::Lfo => bar.tab_lfo,
         ActiveDrawer::Arp => bar.tab_arp,
     };

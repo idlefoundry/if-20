@@ -6,6 +6,7 @@
     clippy::unnecessary_cast,
     clippy::new_without_default
 )]
+pub(crate) mod atlas;
 mod clip;
 use clip::{Edges, CAPACITY};
 pub(crate) mod star_card;
@@ -263,6 +264,7 @@ pub enum HitTarget {
     TabOutput,
     TabLfo,
     TabArp,
+    TabKeys,
     OutputButton(usize),
     Lfo(LfoHit),
     ArpArea,
@@ -359,6 +361,7 @@ pub struct PanelRenderer {
     prev_lfo_view: Option<LfoViewState>,
     prev_arp_sig: u64,
     prev_arp_keys: arp_contour::KeySet,
+    prev_down: arp_contour::KeySet,
     prev_arp_hover: Option<ArpHover>,
     prev_arp_point: Option<i64>,
     prev_lfo_drag: Option<(usize, [i32; 2])>,
@@ -1054,35 +1057,35 @@ impl PanelRenderer {
         let pl_meta = &manifest.sprites["patch_plugs"];
 
         let knob_large = slice_atlas(
-            &Pixmap::decode_png(KNOB_LARGE_PNG).expect("knob-large"),
+            atlas::large(),
             kl_meta.cell_w.unwrap(),
             kl_meta.cell_h.unwrap(),
             kl_meta.cols.unwrap(),
             kl_meta.frames.unwrap(),
         );
         let knob_detent = slice_atlas(
-            &Pixmap::decode_png(KNOB_DETENT_PNG).expect("knob-detent"),
+            atlas::selector(),
             kd_meta.cell_w.unwrap(),
             kd_meta.cell_h.unwrap(),
             kd_meta.cols.unwrap(),
             kd_meta.frames.unwrap(),
         );
         let knob_small = slice_atlas(
-            &Pixmap::decode_png(KNOB_SMALL_PNG).expect("knob-small"),
+            atlas::small(),
             ks_meta.cell_w.unwrap(),
             ks_meta.cell_h.unwrap(),
             ks_meta.cols.unwrap(),
             ks_meta.frames.unwrap(),
         );
         let switches = slice_atlas(
-            &Pixmap::decode_png(SWITCH_PNG).expect("switches"),
+            atlas::switch(),
             sw_meta.cell_w.unwrap(),
             sw_meta.cell_h.unwrap(),
             sw_meta.cols.unwrap(),
             sw_meta.frames.unwrap(),
         );
         let trig = slice_atlas(
-            &Pixmap::decode_png(TRIG_PNG).expect("trig"),
+            atlas::trigger(),
             tr_meta.cell_w.unwrap(),
             tr_meta.cell_h.unwrap(),
             tr_meta.cols.unwrap(),
@@ -1166,6 +1169,7 @@ impl PanelRenderer {
             prev_lfo_view: None,
             prev_arp_sig: 0,
             prev_arp_keys: arp_contour::KeySet::default(),
+            prev_down: arp_contour::KeySet::default(),
             prev_arp_hover: None,
             prev_arp_point: None,
             prev_lfo_drag: None,
@@ -1219,6 +1223,10 @@ impl PanelRenderer {
             cached_midi_drawer: None,
             prev_scope_params: [0; 7],
         }
+    }
+
+    pub(crate) fn themed(&self) -> bool {
+        self.wave.is_some()
     }
 
     #[inline]
@@ -1614,6 +1622,9 @@ impl PanelRenderer {
         if let Some(t) = self.rail_rects().hit(fx, fy) {
             return Some(t);
         }
+        if self.wave.is_some() && in_rect(wave4::keys_tab(bar)) {
+            return Some(HitTarget::TabKeys);
+        }
         if in_rect(bar.tab_panel) {
             return Some(HitTarget::TabPanel);
         }
@@ -1631,6 +1642,12 @@ impl PanelRenderer {
         if fy >= self.output_y as f32 {
             match self.active_drawer {
                 ActiveDrawer::Panel => return None,
+                ActiveDrawer::Keys => {
+                    return wave4::key_wheels(self.output_y as f32)
+                        .into_iter()
+                        .position(in_rect)
+                        .map(HitTarget::Wheel)
+                }
                 ActiveDrawer::Lfo => {
                     return self.lfo.hit_test(fx, fy).map(HitTarget::Lfo);
                 }
@@ -1911,6 +1928,9 @@ impl PanelRenderer {
         self.filter_user_presets();
         let out_ui = drawer_in.output;
         let finish = self.wave.as_ref().map(|p| p.finish);
+        if self.active_drawer == ActiveDrawer::Keys && self.wave.is_none() {
+            self.active_drawer = ActiveDrawer::Output;
+        }
         let fw = self.manifest.face.w;
         let fh = self.active_h();
         let sk = self.scale_k();
@@ -2218,6 +2238,14 @@ impl PanelRenderer {
                         dirty.push(self.stereo_scope_rect());
                     }
                 }
+                ActiveDrawer::Keys => {
+                    if aseq.down != self.prev_down
+                        || aseq.keys != self.prev_arp_keys
+                        || preset_changed
+                    {
+                        dirty.push(drawer_rect);
+                    }
+                }
                 ActiveDrawer::Lfo => {
                     if lfo_view_changed {
                         dirty.push(drawer_rect);
@@ -2324,7 +2352,9 @@ impl PanelRenderer {
                     }
                     self.scratch_elements.push(self.stereo_scope_rect());
                 }
-                ActiveDrawer::Lfo | ActiveDrawer::Arp => self.scratch_elements.push(drawer_rect),
+                ActiveDrawer::Lfo | ActiveDrawer::Arp | ActiveDrawer::Keys => {
+                    self.scratch_elements.push(drawer_rect)
+                }
             }
             for r in &mut self.scratch_elements {
                 r[3] = r[3].min(fh);
@@ -2385,6 +2415,7 @@ impl PanelRenderer {
         self.prev_lfo_view = Some(lfo_view);
         self.prev_arp_sig = arp_sig;
         self.prev_arp_keys = aseq.keys;
+        self.prev_down = aseq.down;
         self.prev_arp_hover = arp_hover;
         self.prev_arp_point = self.arp_ui.point;
         self.prev_lfo_drag = cur_lfo_drag;
@@ -2400,8 +2431,10 @@ impl PanelRenderer {
         // The two alternate drawers restore their own opaque plate. Avoid copying the
         // entire Output plate underneath them on every playhead tick.
         let restore_h = if self.wave.is_some()
-            && matches!(self.active_drawer, ActiveDrawer::Lfo | ActiveDrawer::Arp)
-        {
+            && matches!(
+                self.active_drawer,
+                ActiveDrawer::Lfo | ActiveDrawer::Arp | ActiveDrawer::Keys
+            ) {
             self.output_y
         } else {
             fh
@@ -2725,6 +2758,20 @@ impl PanelRenderer {
         // 7. Active lower 3840x900 expansion drawer (OUTPUT | LFO | ARP)
         match self.active_drawer {
             ActiveDrawer::Panel => {}
+            ActiveDrawer::Keys => {
+                if touches_dirty(drawer_rect) {
+                    if let Some(pack) = &self.wave {
+                        pack.draw_keys(
+                            &mut self.frame,
+                            self.output_y,
+                            aseq.down,
+                            aseq.keys,
+                            self.wheels,
+                            self.preset_hover,
+                        );
+                    }
+                }
+            }
             ActiveDrawer::Output => {
                 if let Some(p) = self.wave.as_ref().filter(|p| p.native()) {
                     p.draw_selectors(
@@ -2735,17 +2782,16 @@ impl PanelRenderer {
                     );
                 } else if let Some(p) = &self.wave {
                     for (i, b) in self.output.manifest.buttons.iter().enumerate() {
-                        if self.prev_out_buttons[i] && touches_dirty(self.output_button_rect(i)) {
+                        if touches_dirty(self.output_button_rect(i)) {
                             let [x, y] = b.pos;
-                            stroke_rrect(
+                            let (w, h) = (b.w * 0.5, b.h * 0.5);
+                            p.finish.button(
                                 &mut self.frame,
-                                x - b.w * 0.42,
-                                y - b.h * 0.36,
-                                b.w * 0.84,
-                                b.h * 0.72,
-                                4.,
-                                3.,
-                                wave4::paint(p.finish.lamp),
+                                [x - w, y - h, x + w, y + h],
+                                &b.label,
+                                self.prev_out_buttons[i],
+                                false,
+                                3.6,
                             );
                         }
                     }
@@ -2773,7 +2819,22 @@ impl PanelRenderer {
                 let scope_rect = self.stereo_scope_rect();
                 if touches_dirty(scope_rect) {
                     if let Some(p) = self.wave.as_ref().filter(|p| p.native()) {
+                        let scope = self.output.manifest.stereo_scope;
+                        crate::output_panel::draw_stereo_scope_bg(
+                            &mut self.frame,
+                            scope,
+                            &get_norm,
+                            1.,
+                            finish,
+                        );
                         p.scope(&mut self.frame, &self.motion, &out_ui.voice_dots);
+                        crate::output_panel::draw_stereo_scope_dots(
+                            &mut self.frame,
+                            scope,
+                            &out_ui.voice_dots,
+                            1.,
+                            finish,
+                        );
                     } else {
                         let scope = self.output.manifest.stereo_scope;
                         crate::output_panel::draw_stereo_scope_bg(
@@ -3348,7 +3409,7 @@ fn draw_jack_ring(
 
 fn patch_plugs(pl_meta: &SpriteMeta) -> Vec<Pixmap> {
     slice_atlas(
-        &Pixmap::decode_png(PLUGS_PNG).expect("plugs"),
+        atlas::plug(),
         pl_meta.cell_w.unwrap(),
         pl_meta.cell_h.unwrap(),
         pl_meta.cols.unwrap(),
@@ -4328,6 +4389,9 @@ mod raster_tests;
 
 #[cfg(test)]
 mod theme_tests;
+
+#[cfg(test)]
+mod drawer_tests;
 
 #[cfg(test)]
 mod tests {

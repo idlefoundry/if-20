@@ -39,7 +39,6 @@ use tiny_skia::{
     Transform,
 };
 
-use crate::output_panel::{ILLUM_BTN_PNG, ILLUM_BTN_SM_PNG};
 use crate::panel::{
     draw_chevron, draw_text_5x7, fill_rrect, slice_atlas, stroke_rrect, SpriteMeta,
 };
@@ -1768,10 +1767,10 @@ impl ArpPanelAssets {
         let manifest: ArpManifest =
             serde_json::from_str(ARP_MANIFEST_JSON).expect("arp-manifest.json");
         let face = Pixmap::decode_png(ARP_FACE_PNG).expect("arp-face-3d.png");
-        let atlas = |png: &[u8], key: &str| {
+        let atlas = |sheet: &Pixmap, key: &str| {
             let m = &manifest.sprites[key];
             let frames = slice_atlas(
-                &Pixmap::decode_png(png).expect("button atlas"),
+                sheet,
                 m.cell_w.unwrap_or(196),
                 m.cell_h.unwrap_or(100),
                 m.cols.unwrap_or(2),
@@ -1779,8 +1778,8 @@ impl ArpPanelAssets {
             );
             (frames, m.anchor)
         };
-        let (illum_btn, btn_anchor) = atlas(ILLUM_BTN_PNG, "illum_btn");
-        let (illum_btn_sm, btn_sm_anchor) = atlas(ILLUM_BTN_SM_PNG, "illum_btn_sm");
+        let (illum_btn, btn_anchor) = atlas(crate::panel::atlas::button(), "illum_btn");
+        let (illum_btn_sm, btn_sm_anchor) = atlas(crate::panel::atlas::short(), "illum_btn_sm");
         let buttons = manifest
             .buttons
             .iter()

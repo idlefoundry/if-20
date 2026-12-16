@@ -77,7 +77,7 @@ fn panel_size(w: u32, index: u32, drawer: ActiveDrawer) -> (u32, u32) {
     let height = match drawer {
         ActiveDrawer::Panel => main,
         ActiveDrawer::Output => header.native_h.unwrap_or(main + 900),
-        ActiveDrawer::Lfo | ActiveDrawer::Arp => main + 900,
+        ActiveDrawer::Lfo | ActiveDrawer::Arp | ActiveDrawer::Keys => main + 900,
     };
     let min = if header.native_h.is_some() {
         768.min(680 * 3840 / height)
@@ -469,6 +469,11 @@ impl Ms20Window {
         let drawer = ActiveDrawer::from_u32(params.active_drawer.load(Ordering::Relaxed));
         let (settings_card, skin_fallback) = crate::settings_card::SettingsCard::load();
         let face = crate::panel::wave4::theme_index(&settings_card.skin.id);
+        let drawer = if face == 1 && drawer == ActiveDrawer::Keys {
+            ActiveDrawer::Output
+        } else {
+            drawer
+        };
         theme_index.store(face, Ordering::Relaxed);
         let (lw, lh) = panel_size(persisted_w, face, drawer);
         ui.editor_width.store(lw, Ordering::Relaxed);
@@ -558,6 +563,9 @@ impl Ms20Window {
 
     fn sync_panel(&mut self) {
         self.panel.set_theme(&self.settings_card.skin.id);
+        self.params
+            .active_drawer
+            .store(self.panel.active_drawer as u32, Ordering::Relaxed);
         self.panel.accent = self.settings_card.accent();
         self.panel.invalidate_all();
         let index = crate::panel::wave4::theme_index(&self.settings_card.skin.id);
@@ -1425,8 +1433,10 @@ impl WindowHandler for Ms20Window {
                         | HitTarget::TabPanel
                         | HitTarget::TabOutput
                         | HitTarget::TabLfo
-                        | HitTarget::TabArp),
+                        | HitTarget::TabArp
+                        | HitTarget::TabKeys),
                     ) => Some(t),
+                    Some(t @ HitTarget::Wheel(_)) if self.panel.themed() => Some(t),
                     _ => None,
                 };
                 self.update_lfo_popup_hover(pt);
@@ -1574,6 +1584,7 @@ impl WindowHandler for Ms20Window {
                                 | HitTarget::TabOutput
                                 | HitTarget::TabLfo
                                 | HitTarget::TabArp
+                                | HitTarget::TabKeys
                         )
                     )
                 {
@@ -1657,8 +1668,10 @@ impl WindowHandler for Ms20Window {
                         EventStatus::Captured
                     }
                     Some(HitTarget::Wheel(w)) => {
-                        self.wave5.wheels.drag = Some(w);
                         let pt = self.to_face_px(self.cursor.0, self.cursor.1);
+                        self.wave5.wheels.drag = Some(w);
+                        self.wave5.wheels.on_keys = self.panel.active_drawer == ActiveDrawer::Keys
+                            && pt[1] >= self.panel.output_y as f32;
                         self.drag_wheel_to(pt[1]);
                         EventStatus::Captured
                     }
@@ -1691,6 +1704,12 @@ impl WindowHandler for Ms20Window {
                         let cur_w = self.logical_size.0.round() as u32;
                         self.panel.preset_menu_open = false;
                         self.apply_drawer(window, cur_w, ActiveDrawer::Lfo);
+                        EventStatus::Captured
+                    }
+                    Some(HitTarget::TabKeys) => {
+                        let cur_w = self.logical_size.0.round() as u32;
+                        self.panel.preset_menu_open = false;
+                        self.apply_drawer(window, cur_w, ActiveDrawer::Keys);
                         EventStatus::Captured
                     }
                     Some(HitTarget::TabArp) => {
