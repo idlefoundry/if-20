@@ -39,7 +39,6 @@ use tiny_skia::{
     Transform,
 };
 
-use crate::output_panel::{ILLUM_BTN_PNG, ILLUM_BTN_SM_PNG};
 use crate::panel::{
     draw_chevron, draw_text_5x7, fill_rrect, slice_atlas, stroke_rrect, SpriteMeta,
 };
@@ -1768,10 +1767,10 @@ impl ArpPanelAssets {
         let manifest: ArpManifest =
             serde_json::from_str(ARP_MANIFEST_JSON).expect("arp-manifest.json");
         let face = Pixmap::decode_png(ARP_FACE_PNG).expect("arp-face-3d.png");
-        let atlas = |png: &[u8], key: &str| {
+        let atlas = |sheet: &Pixmap, key: &str| {
             let m = &manifest.sprites[key];
             let frames = slice_atlas(
-                &Pixmap::decode_png(png).expect("button atlas"),
+                sheet,
                 m.cell_w.unwrap_or(196),
                 m.cell_h.unwrap_or(100),
                 m.cols.unwrap_or(2),
@@ -1779,8 +1778,8 @@ impl ArpPanelAssets {
             );
             (frames, m.anchor)
         };
-        let (illum_btn, btn_anchor) = atlas(ILLUM_BTN_PNG, "illum_btn");
-        let (illum_btn_sm, btn_sm_anchor) = atlas(ILLUM_BTN_SM_PNG, "illum_btn_sm");
+        let (illum_btn, btn_anchor) = atlas(crate::panel::atlas::button(), "illum_btn");
+        let (illum_btn_sm, btn_sm_anchor) = atlas(crate::panel::atlas::short(), "illum_btn_sm");
         let buttons = manifest
             .buttons
             .iter()
@@ -2642,10 +2641,24 @@ pub fn draw_arp_panel(
     model: &ArpModel<'_>,
     sk: f32,
 ) {
-    draw_drawer(pixmap, assets, ui, model, sk, None)
+    draw_drawer(None, pixmap, assets, ui, model, sk, None)
+}
+
+/// The selector artwork is independent of the moving trace and step lamps.
+#[derive(PartialEq)]
+struct Selectors {
+    lights: u16,
+    drawn: bool,
+    hover: Option<ArpButton>,
+}
+
+pub(crate) struct StockPlate {
+    selectors: Selectors,
+    image: Pixmap,
 }
 
 pub(crate) fn draw_drawer(
+    stock: Option<&mut Option<StockPlate>>,
     pixmap: &mut Pixmap,
     assets: &ArpPanelAssets,
     ui: &ArpUiState,
@@ -2656,8 +2669,52 @@ pub(crate) fn draw_drawer(
     let (ox, oy) = (ui.origin[0], ui.origin[1]);
     let over = PixmapPaint::default();
     let finish = cabinet.map(|p| p.finish);
+    let view = ArpView::of(model);
+    let standalone = stock.is_none() && finish.is_none();
     if let Some(pack) = cabinet {
         crate::panel::wave4::Pack::restore_drawer(pixmap, pack.arp_plate(assets), oy);
+    } else if let Some(cache) = stock {
+        // Render once at the editor's actual origin. Fractional scan
+        // lines would round differently if translated after rasterizing.
+        let selectors = Selectors {
+            lights: assets
+                .buttons
+                .iter()
+                .enumerate()
+                .fold(0, |mask, (i, (button, _))| {
+                    mask | (u16::from(eval_arp_button(*button, ui, model.params)) << i)
+                }),
+            drawn: view.drawn(),
+            hover: match ui.visual_hover() {
+                Some(ArpHover::Button(b)) => Some(b),
+                _ => None,
+            },
+        };
+        if let Some(plate) = cache.as_ref().filter(|p| p.selectors == selectors) {
+            crate::panel::wave4::Pack::restore_drawer(pixmap, &plate.image, oy);
+        } else {
+            crate::panel::wave4::Pack::restore_drawer(pixmap, &assets.face, oy);
+            let [l, t, r, b] = assets.manifest.plot;
+            draw_glass(
+                pixmap,
+                [l, t + oy, r, b + oy],
+                sk,
+                rgba(255, 140, 40, 0.025),
+            );
+            draw_arp_buttons(pixmap, assets, ui, model, &view, sk, finish);
+            let image = pixmap
+                .clone_rect(
+                    tiny_skia::IntRect::from_xywh(
+                        0,
+                        oy as i32,
+                        assets.face.width(),
+                        assets.face.height(),
+                    )
+                    .expect("plate"),
+                )
+                .expect("drawer");
+            *cache = Some(StockPlate { selectors, image });
+        }
     } else {
         pixmap.draw_pixmap(
             ox.round() as i32,
@@ -2668,13 +2725,15 @@ pub(crate) fn draw_drawer(
             None,
         );
     }
-    let view = ArpView::of(model);
-    draw_arp_controls(pixmap, assets, ui, model, &view, sk, finish);
-    draw_arp_display(pixmap, assets, ui, model, &view, sk, finish);
+    if standalone || finish.is_some() {
+        draw_arp_buttons(pixmap, assets, ui, model, &view, sk, finish);
+    }
+    draw_arp_wells(pixmap, assets, ui, model, &view, sk, finish);
+    draw_arp_display(pixmap, assets, ui, model, &view, sk, finish, standalone);
     draw_arp_steps(pixmap, assets, ui, model, &view, sk, finish);
 }
 
-fn draw_arp_controls(
+fn draw_arp_buttons(
     pixmap: &mut Pixmap,
     assets: &ArpPanelAssets,
     ui: &ArpUiState,
@@ -2702,17 +2761,11 @@ fn draw_arp_controls(
         if let Some(f) = finish {
             let (x, y, w, h) = (s.pos[0] + ox, s.pos[1] + oy, s.w * 0.5, s.h * 0.5);
             let idle = drawn && matches!(b, ArpButton::Auto | ArpButton::Skip | ArpButton::Wait);
-            let mut cap = f;
-            if idle {
-                cap.text = f.muted();
-                cap.lamp = f.muted();
-            }
-            cap.button(
+            f.selector(
                 pixmap,
                 [x - w, y - h, x + w, y + h],
                 &s.label,
-                lit,
-                hover == Some(ArpHover::Button(*b)),
+                [lit, hover == Some(ArpHover::Button(*b)), idle],
                 if s.small { 3. } else { 3.55 },
             );
             continue;
@@ -2775,7 +2828,19 @@ fn draw_arp_controls(
             );
         }
     }
+}
 
+fn draw_arp_wells(
+    pixmap: &mut Pixmap,
+    assets: &ArpPanelAssets,
+    ui: &ArpUiState,
+    model: &ArpModel<'_>,
+    view: &ArpView<'_>,
+    sk: f32,
+    finish: Option<crate::panel::wave4::Finish>,
+) {
+    let (ox, oy) = (ui.origin[0], ui.origin[1]);
+    let hover = ui.visual_hover();
     for (w, i) in &assets.wells {
         let s = &assets.manifest.wells[*i];
         let r = [
@@ -2890,6 +2955,7 @@ fn draw_arp_display(
     view: &ArpView<'_>,
     sk: f32,
     finish: Option<crate::panel::wave4::Finish>,
+    needs_glass: bool,
 ) {
     let amber_ink = finish.map_or(AMBER, |f| f.lamp.into());
     let dim_ink = finish.map_or(DIM, |f| f.muted().into());
@@ -2926,7 +2992,7 @@ fn draw_arp_display(
     let rail_right = p[0] - 14.0 * sk;
     let rail_room = rail_right - (m.display[0] + ox + 6.0 * sk);
 
-    if finish.is_none() {
+    if needs_glass {
         draw_glass(pixmap, p, sk, rgba(255, 140, 40, 0.025));
     }
 

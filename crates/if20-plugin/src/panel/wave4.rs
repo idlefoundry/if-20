@@ -1,17 +1,19 @@
 //! Table-driven 7-skin animated Cycles panel runtime (3840-wide face pixels).
-//! Decoded artwork sits behind a per-theme `Weak`: open editors share one `Arc`, unused themes
-//! decode nothing, and closing the last editor on a theme frees its pixels.
+//! Editors share one cabinet while it is open. The large plates are reclaimed
+//! on close. Hardware sheets decode once, only for selected finishes.
 mod finish;
+pub(crate) mod hardware;
 use super::*;
-use crate::output_panel::{draw_wheels, BarRects, BarView, OutputButtonSpec, OutputManifest};
+use crate::output_panel::{BarRects, BarView, OutputButtonSpec, OutputManifest};
 pub(crate) use finish::{blend, paint, Finish};
+pub(crate) use hardware::{key_wheels, keys_tab};
 use smallvec::SmallVec;
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use std::fmt::Write as _;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Skin {
     Orrery,
     Switch,
@@ -30,6 +32,8 @@ pub struct Theme {
     layout: &'static str,
     art: fn() -> (&'static [u8], &'static [u8]),
     cache: Mutex<Weak<Pack>>,
+    strip: OnceLock<Pixmap>,
+    hardware: fn() -> &'static hardware::Hardware,
     header: OnceLock<Header>,
 }
 const TRAINS: [(f32, f32, f32, f32, &str); 4] = [
@@ -54,6 +58,16 @@ macro_rules! themes {
                 img
             },
             cache: Mutex::new(Weak::new()), header: OnceLock::new(),
+            strip: OnceLock::new(),
+            hardware: {
+                fn parts() -> &'static hardware::Hardware {
+                    static ART: OnceLock<hardware::Hardware> = OnceLock::new();
+                    ART.get_or_init(|| hardware::Hardware::load(include_bytes!(
+                        concat!("../../vst-pack/wave4/", $id, "/hardware.png")
+                    )))
+                }
+                parts
+            },
         }
     ),*]};
 }
@@ -179,7 +193,7 @@ pub(crate) struct Pack {
     layout: Layout,
     pub(super) plate: Pixmap,
     cells: Vec<Cell>,
-    keys: Option<Pixmap>,
+    keybed: OnceLock<Pixmap>,
 }
 pub(crate) fn theme_index(id: &str) -> u32 {
     THEMES
@@ -217,23 +231,22 @@ impl Theme {
         #[cfg(test)]
         DECODES.with(|n| n.set(n.get() + 1));
         let layout: Layout = serde_json::from_str(self.layout).expect("Wave 4 layout");
+        (self.hardware)();
         let (bg, strip) = (self.art)();
         let mut plate = Pixmap::decode_png(bg).expect("face");
-        let sheet = Pixmap::decode_png(strip).expect("strip");
+        let sheet = self
+            .strip
+            .get_or_init(|| Pixmap::decode_png(strip).expect("strip"));
         let n = sheet.height() / 160 * 10;
-        let cells = slice_atlas(&sheet, 160, 160, 10, n)
+        let cells = slice_atlas(sheet, 160, 160, 10, n)
             .into_iter()
             .map(Cell::from_image)
             .collect();
         let st = 3840 * 4;
-        let keys = layout.native_h.map(|h| {
-            let bank = &mut plate.data_mut()[h as usize * st..(h as usize + 128) * st];
-            let sz = tiny_skia::IntSize::from_wh(3840, 128).unwrap();
-            let k = Pixmap::from_vec(bank.to_vec(), sz).unwrap();
-            bank.fill(0);
-            k
-        });
-        if keys.is_none() {
+        if let Some(h) = layout.native_h {
+            // The old four-tab highlight strip is outside the visible cabinet.
+            plate.data_mut()[h as usize * st..].fill(0);
+        } else {
             self.finish().rail_base(&mut plate, layout.main_h);
         }
         let (id, skin, damage) = (self.id, self.skin, self.damage);
@@ -247,7 +260,7 @@ impl Theme {
             layout,
             plate,
             cells,
-            keys,
+            keybed: OnceLock::new(),
         }
     }
 }
@@ -256,6 +269,9 @@ impl PanelRenderer {
     /// Decode only the selected panel and share it with any other open editor.
     pub fn set_theme(&mut self, id: &str) {
         let theme = THEMES.iter().find(|t| t.id == id);
+        if theme.is_none() && self.active_drawer == ActiveDrawer::Keys {
+            self.active_drawer = ActiveDrawer::Output;
+        }
         if self.wave.as_ref().map(|p| p.id) == theme.map(|p| p.id) {
             return;
         }
@@ -286,6 +302,7 @@ impl PanelRenderer {
         self.frame = Pixmap::new(m.face.w, m.face.h).expect("panel frame");
         self.manifest = m;
         self.knob_cache.fill(None);
+        self.lfo_backing = None;
         self.pending_jack = None;
         self.cached_midi_drawer = None;
         self.cords.clear();
@@ -612,6 +629,7 @@ impl Pack {
         if let Some(r) = &self.layout.rail {
             out.bar = r.bar;
         }
+        hardware::place_tabs(&mut out.bar);
         let g = |id: &str| &self.layout.controls[id];
         m.knobs
             .iter_mut()
@@ -842,14 +860,23 @@ impl Pack {
         let cy = (bar.preset_box[1] + bar.preset_box[3]) * 0.5;
         let rail = self.rail().unwrap_or_else(|| RailRects::new(bar));
         let mut clear = StackStr::<32>::new();
-        let _ = write!(clear, "CLEAR ({})", v.cable_count);
+        if v.cable_count > 0 {
+            let _ = write!(clear, "CLEAR ({})", v.cable_count);
+        } else {
+            let _ = clear.write_str("CLEAR CABLES");
+        }
         let items = [
-            (bar.prev, H::PresetPrev, false, "<"),
-            (bar.next, H::PresetNext, false, ">"),
+            (bar.prev, H::PresetPrev, false, ""),
+            (bar.next, H::PresetNext, false, ""),
             (bar.clear_btn, H::PresetClearCables, false, clear.as_str()),
             (rail.save, H::PresetSave, v.save_prompt.is_some(), "SAVE"),
             (rail.quality_lo, H::QualityLo, !v.quality_hi, "LO"),
-            (rail.quality_hi, H::QualityHi, v.quality_hi, "HI"),
+            (
+                rail.quality_hi,
+                H::QualityHi,
+                v.quality_hi,
+                if v.ultra { "ULTRA" } else { "HI" },
+            ),
             (bar.tab_panel, H::TabPanel, v.drawer == D::Panel, "PANEL"),
             (
                 bar.tab_output,
@@ -859,100 +886,110 @@ impl Pack {
             ),
             (bar.tab_lfo, H::TabLfo, v.drawer == D::Lfo, "LFO"),
             (bar.tab_arp, H::TabArp, v.drawer == D::Arp, "ARP"),
+            (keys_tab(bar), H::TabKeys, v.drawer == D::Keys, "KEYS"),
         ];
-        for (r, tgt, on, caption) in items {
-            let hot = v.hover == Some(tgt);
-            if let Some(keys) = &self.keys {
-                if on {
-                    copy_pixels(
-                        dst,
-                        keys,
-                        (0, cy as i32 - 64),
-                        to_pk_rect(pixel_bounds(r, 3840, dst.height())),
-                    );
-                }
-                if hot {
-                    stroke_rrect(
-                        dst,
-                        r[0] + 3.,
-                        r[1] + 3.,
-                        r[2] - r[0] - 6.,
-                        r[3] - r[1] - 6.,
-                        8.,
-                        3.,
-                        paint(self.finish.lamp),
-                    );
-                }
-            } else {
-                self.finish.button(dst, r, caption, on, hot, 4.2);
-            }
-        }
-        if !self.native() {
-            let [x, y, r, b] = bar.preset_box;
+        let f = self.finish;
+        if self.native() {
+            let [x, y, _, b] = bar.tab_panel;
             fill_rrect(
                 dst,
-                x,
-                y,
-                r - x,
-                b - y,
-                self.finish.radius,
-                paint(self.finish.glass),
-            );
-            let hot = v.menu_open || v.hover == Some(H::PresetToggle);
-            stroke_rrect(
-                dst,
-                x + 2.,
-                y + 2.,
-                r - x - 4.,
-                b - y - 4.,
-                self.finish.radius,
-                3.,
-                paint(if hot {
-                    self.finish.lamp
-                } else {
-                    self.finish.trim
-                }),
+                x - 3.,
+                y - 3.,
+                keys_tab(bar)[2] - x + 6.,
+                b - y + 6.,
+                4.,
+                paint(f.glass),
             );
         }
-        let mut lb = StackStr::<128>::new();
-        let _ = match (v.save_prompt, v.midi_learn, v.message) {
-            (Some(s), _, _) => write!(lb, "SAVE  {s}_"),
-            (_, Some((l, Some(n))), _) => write!(lb, "LEARN {l}  CC {n}"),
-            (_, Some((l, None)), _) => write!(lb, "LEARN {l}  MOVE CC"),
-            (_, _, Some(msg)) => lb.write_str(msg),
-            _ => {
-                let _ = match v.user_preset {
-                    Some(s) => write!(lb, "USR  {s}"),
-                    None => {
-                        let list = &*crate::presets::FACTORY_PRESETS;
-                        let i = v.preset_idx.min(list.len() - 1);
-                        write!(lb, "{:02}  {}", i + 1, list[i].name)
-                    }
-                };
-                let (m, u) = (
-                    if v.modified { "*" } else { "" },
-                    if v.ultra { "  ULTRA" } else { "" },
+        for (r, tgt, on, caption) in items {
+            let hot = v.hover == Some(tgt);
+            f.button(dst, r, caption, on, hot, 4.2);
+            if matches!(tgt, H::PresetNext | H::PresetPrev) {
+                draw_chevron(
+                    dst,
+                    (r[0] + r[2]) * 0.5,
+                    cy,
+                    8. * sk,
+                    if tgt == H::PresetPrev { -1 } else { 1 },
+                    paint(f.text),
+                    3.,
                 );
-                write!(lb, "{m}{u}")
+            }
+        }
+        let [x, y, r, b] = bar.preset_box;
+        let edit = v.save_prompt.is_some() || v.midi_learn.is_some();
+        let hot = v.menu_open || v.hover == Some(H::PresetToggle) || edit;
+        fill_rrect(dst, x, y, r - x, b - y, f.radius, paint(f.glass));
+        stroke_rrect(
+            dst,
+            x + 2.,
+            y + 2.,
+            r - x - 4.,
+            b - y - 4.,
+            f.radius,
+            if hot { 5. } else { 3. },
+            paint(if hot { f.lamp } else { f.trim }),
+        );
+        let mut lb = StackStr::<256>::new();
+        let mut hint = StackStr::<64>::new();
+        let _ = match (v.save_prompt, v.midi_learn, v.message) {
+            (Some(name), _, _) => {
+                let _ = hint.write_str("ENTER SAVE   ESC CANCEL");
+                write!(lb, "SAVE  {name}_")
+            }
+            (_, Some((label, cc)), _) => {
+                let _ = hint.write_str("MOVE CC   ESC CANCEL   DEL CLEAR");
+                let _ = write!(lb, "MIDI LEARN  {label}");
+                if let Some(n) = cc {
+                    write!(lb, "  CC {n}")
+                } else {
+                    Ok(())
+                }
+            }
+            (_, _, Some(message)) => lb.write_str(message),
+            _ => {
+                let _ = if let Some(name) = v.user_preset {
+                    write!(lb, "USR  {name}")
+                } else {
+                    let list = &*crate::presets::FACTORY_PRESETS;
+                    let i = v.preset_idx.min(list.len() - 1);
+                    write!(lb, "{:02}  {}", i + 1, list[i].name)
+                };
+                write!(
+                    lb,
+                    "{}  [REV {}]",
+                    if v.modified { "*" } else { "" },
+                    if v.rev2_active { 2 } else { 1 }
+                )
             }
         };
-        let (txt, [x, _, r, _]) = (lb.as_str(), bar.preset_box);
-        let (tw, [red, g, bl]) = (r - x - 205., self.finish.lamp);
-        let (sz, ink) = (
-            (tw / (6.2 * txt.chars().count().max(1) as f32)).min(3.7),
-            Color::from_rgba8(red, g, bl, 255),
-        );
-        draw_text_5x7_centered(dst, txt, x + 20. + tw / 2., cy, sz, ink);
-        draw_wheels(
-            dst,
-            bar,
-            v.wheels,
-            v.hover,
-            Some(self.finish.lamp),
-            sk,
-            Some(self.finish),
-        );
-        draw_chevron(dst, r - 34., cy, 10., 0, ink, 3.);
+        let tw = r - x - if edit { 32. } else { 200. };
+        let cx = x + 16. + tw / 2.;
+        let line = |dst: &mut Pixmap, text: &str, y: f32, cell: f32, color| {
+            let sz = cell.min(tw / (6.2 * text.chars().count().max(1) as f32));
+            draw_text_5x7_centered(dst, text, cx, y, sz, paint(color));
+        };
+        if edit {
+            line(dst, lb.as_str(), cy - 13., 3.2, f.lamp);
+            line(dst, hint.as_str(), cy + 14., 2.4, f.text);
+        } else {
+            line(dst, lb.as_str(), cy, 3.7, f.lamp);
+            f.hardware().wheels(
+                dst,
+                crate::output_panel::wheel_rects(bar),
+                v.wheels,
+                v.hover,
+            );
+            draw_chevron(
+                dst,
+                r - 34.,
+                cy,
+                10.,
+                0,
+                paint(if hot { f.text } else { f.lamp }),
+                3.,
+            );
+        }
     }
     pub(super) fn scope(&self, f: &mut Pixmap, m: &Motion, dots: &[(f32, f32); 20]) {
         let [x, y] = self.layout.controls["stereo_scope"].pos;

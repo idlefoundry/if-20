@@ -59,6 +59,7 @@ pub enum ActiveDrawer {
     Output = 1,
     Lfo = 2,
     Arp = 3,
+    Keys = 4,
 }
 
 impl ActiveDrawer {
@@ -67,6 +68,7 @@ impl ActiveDrawer {
             0 => Self::Panel,
             2 => Self::Lfo,
             3 => Self::Arp,
+            4 => Self::Keys,
             _ => Self::Output,
         }
     }
@@ -210,14 +212,14 @@ impl OutputAssets {
         let b_meta = &manifest.sprites["illum_btn"];
         let bs_meta = &manifest.sprites["illum_btn_sm"];
         let illum_btn = slice_atlas(
-            &Pixmap::decode_png(ILLUM_BTN_PNG).expect("illum-btn-atlas.png"),
+            crate::panel::atlas::button(),
             b_meta.cell_w.unwrap(),
             b_meta.cell_h.unwrap(),
             b_meta.cols.unwrap(),
             b_meta.frames.unwrap(),
         );
         let illum_btn_sm = slice_atlas(
-            &Pixmap::decode_png(ILLUM_BTN_SM_PNG).expect("illum-btn-sm-atlas.png"),
+            crate::panel::atlas::short(),
             bs_meta.cell_w.unwrap(),
             bs_meta.cell_h.unwrap(),
             bs_meta.cols.unwrap(),
@@ -913,7 +915,7 @@ pub fn draw_bottom_bar(pixmap: &mut Pixmap, bar: &BarRects, v: &BarView<'_>, sk:
     // Subtle warm amber indicator bar along bottom of active tab
     let active_tab = match drawer {
         ActiveDrawer::Panel => bar.tab_panel,
-        ActiveDrawer::Output => bar.tab_output,
+        ActiveDrawer::Output | ActiveDrawer::Keys => bar.tab_output,
         ActiveDrawer::Lfo => bar.tab_lfo,
         ActiveDrawer::Arp => bar.tab_arp,
     };
@@ -1475,48 +1477,46 @@ pub fn draw_preset_menu_upward(
     // The SETTINGS chip at the right of the user column's header.
     let set_r = lay.settings_rect();
     let set_hover = hover == Some(HitTarget::PresetSettings);
-    fill_rrect(
-        pixmap,
-        set_r[0],
-        set_r[1],
-        set_r[2] - set_r[0],
-        set_r[3] - set_r[1],
-        3.5 * sk,
-        if set_hover {
-            lay.finish
-                .map_or(Color::from_rgba8(56, 46, 30, 235), |f| f.row(true))
-        } else {
-            lay.finish
-                .map_or(Color::from_rgba8(26, 24, 21, 225), |f| f.row(false))
-        },
-    );
-    stroke_rrect(
-        pixmap,
-        set_r[0],
-        set_r[1],
-        set_r[2] - set_r[0],
-        set_r[3] - set_r[1],
-        3.5 * sk,
-        1.0 * sk,
-        lay.finish.map_or(
+    if let Some(finish) = lay.finish {
+        finish.button(pixmap, set_r, "SETTINGS", false, set_hover, head_cell);
+    } else {
+        fill_rrect(
+            pixmap,
+            set_r[0],
+            set_r[1],
+            set_r[2] - set_r[0],
+            set_r[3] - set_r[1],
+            3.5 * sk,
+            if set_hover {
+                Color::from_rgba8(56, 46, 30, 235)
+            } else {
+                Color::from_rgba8(26, 24, 21, 225)
+            },
+        );
+        stroke_rrect(
+            pixmap,
+            set_r[0],
+            set_r[1],
+            set_r[2] - set_r[0],
+            set_r[3] - set_r[1],
+            3.5 * sk,
+            1.0 * sk,
             Color::from_rgba8(200, 150, 76, if set_hover { 230 } else { 120 }),
-            |f| paint(if set_hover { f.lamp } else { f.trim }),
-        ),
-    );
-    crate::panel::draw_text_5x7(
-        pixmap,
-        "SETTINGS",
-        set_r[0] + 10.0 * sk,
-        head_cy - 3.5 * head_cell,
-        head_cell,
-        set_r[2] - set_r[0] - 14.0 * sk,
-        if set_hover {
-            lay.finish
-                .map_or(Color::from_rgba8(255, 236, 182, 255), |f| paint(f.lamp))
-        } else {
-            head_col
-        },
-    );
+        );
+        crate::panel::draw_text_5x7(
+            pixmap,
+            "SETTINGS",
+            set_r[0] + 10.0 * sk,
+            head_cy - 3.5 * head_cell,
+            head_cell,
+            set_r[2] - set_r[0] - 14.0 * sk,
+            if set_hover {
+                Color::from_rgba8(255, 236, 182, 255)
+            } else {
+                head_col
+            },
+        );
+    }
     for (col, text) in [(0, cat_text), (1, search_text), (2, user_head)] {
         let right = if col == 2 {
             set_r[0] - 8.0 * sk
@@ -1931,6 +1931,45 @@ pub fn draw_settings_card(
             lay.finish
                 .map_or(Color::from_rgba8(176, 150, 108, 230), |f| paint(f.text)),
         );
+        if let Some(finish) = lay.finish.filter(|_| row.action) {
+            let left = rr[0] + 16. * sk + label_w;
+            let right = rr[2] - 16. * sk;
+            match row.value.as_str() {
+                "ON" | "OFF" | "OPEN" => {
+                    finish.button(
+                        pixmap,
+                        [left, rr[1], left + 94. * sk, rr[3]],
+                        &row.value,
+                        row.value == "ON",
+                        hovered,
+                        cell,
+                    );
+                    continue;
+                }
+                _ => {
+                    for (x, label) in [(left, "<"), (right - 37. * sk, ">")] {
+                        finish.button(
+                            pixmap,
+                            [x, rr[1], x + 37. * sk, rr[3]],
+                            label,
+                            false,
+                            hovered,
+                            cell,
+                        );
+                    }
+                    crate::panel::draw_text_5x7(
+                        pixmap,
+                        &row.value,
+                        left + 43. * sk,
+                        cy - 3.5 * cell,
+                        cell,
+                        right - left - 86. * sk,
+                        if hovered { paint(finish.text) } else { ink },
+                    );
+                    continue;
+                }
+            }
+        }
         let value = if row.action {
             format!("< {} >", row.value)
         } else {

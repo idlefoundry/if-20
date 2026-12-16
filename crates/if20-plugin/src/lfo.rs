@@ -1821,7 +1821,7 @@ impl LfoPanelAssets {
         let face = Pixmap::decode_png(LFO_FACE_PNG).expect("lfo-face-3d.png");
         let b = manifest.sprites["illum_btn_xs"].clone();
         let btn = slice_atlas(
-            &Pixmap::decode_png(ILLUM_BTN_XS_PNG).expect("illum-btn-xs-atlas.png"),
+            crate::panel::atlas::mini(),
             b.cell_w,
             b.cell_h,
             b.cols,
@@ -1829,7 +1829,7 @@ impl LfoPanelAssets {
         );
         let k = manifest.sprites["knob_small"].clone();
         let knob_frames = slice_atlas(
-            &Pixmap::decode_png(KNOB_SMALL_PNG).expect("knob-small-atlas.png"),
+            crate::panel::atlas::small(),
             k.cell_w,
             k.cell_h,
             k.cols,
@@ -1967,10 +1967,47 @@ pub struct LfoPanelView<'a> {
 /// Draws the whole LFO drawer: the Cycles face, the four CRT scopes (grid, glowing trace,
 /// playhead), knobs, illuminated buttons, MODE, the MODULATES readouts and the OUT jacks' glow.
 pub fn draw_lfo_panel(pixmap: &mut Pixmap, assets: &LfoPanelAssets, view: &LfoPanelView) {
-    draw_drawer(pixmap, assets, view, None)
+    paint_controls(pixmap, assets, view, None);
+    paint_lights(pixmap, assets, view);
 }
 
+// The face, traces and controls stop changing once their settings and
+// routes settle. Only the playheads and the jack lamps run at meter rate.
+pub(crate) struct Backing {
+    settings: [LfoSettings; LFOS],
+    routing: LfoRouting,
+    image: Pixmap,
+}
 pub(crate) fn draw_drawer(
+    cache: &mut Option<Backing>,
+    pixmap: &mut Pixmap,
+    assets: &LfoPanelAssets,
+    view: &LfoPanelView,
+    cabinet: Option<&crate::panel::wave4::Pack>,
+) {
+    if let Some(bg) = cache
+        .as_ref()
+        .filter(|b| b.settings == *view.settings && b.routing == *view.routing)
+    {
+        crate::panel::wave4::Pack::restore_drawer(pixmap, &bg.image, assets.y_offset);
+    } else {
+        paint_controls(pixmap, assets, view, cabinet);
+        let bounds = tiny_skia::IntRect::from_xywh(
+            0,
+            assets.y_offset as i32,
+            assets.face.width(),
+            assets.face.height(),
+        )
+        .expect("bounds");
+        *cache = Some(Backing {
+            settings: *view.settings,
+            routing: *view.routing,
+            image: pixmap.clone_rect(bounds).expect("LFO drawer"),
+        });
+    }
+    paint_lights(pixmap, assets, view);
+}
+fn paint_controls(
     pixmap: &mut Pixmap,
     assets: &LfoPanelAssets,
     view: &LfoPanelView,
@@ -2001,7 +2038,7 @@ pub(crate) fn draw_drawer(
         let s = &view.settings[k];
         let col = PHOSPHOR[k];
 
-        draw_crt(pixmap, bay.screen, s, &view.readings[k], col);
+        draw_crt(pixmap, bay.screen, s, col);
 
         // Knobs: nearest of the atlas' 49 Cycles frames (frame 24 = 12 o'clock).
         let nf = assets.knob_frames.len().max(1);
@@ -2058,7 +2095,20 @@ pub(crate) fn draw_drawer(
             col,
             cabinet.map(|p| p.finish),
         );
+    }
+}
 
+fn paint_lights(pixmap: &mut Pixmap, assets: &LfoPanelAssets, view: &LfoPanelView) {
+    for bay in &assets.manifest.lfos {
+        let k = bay.index.min(LFOS - 1);
+        let col = PHOSPHOR[k];
+        draw_playhead(
+            pixmap,
+            bay.screen,
+            &view.settings[k],
+            &view.readings[k],
+            col,
+        );
         // OUT jack: phosphor halo while it modulates something or is being dragged
         let assigned = view.routing.to[k].iter().any(Option::is_some);
         let [jx, jy] = bay.jack.pos;
@@ -2081,7 +2131,7 @@ pub(crate) fn draw_drawer(
     }
 }
 
-fn draw_crt(p: &mut Pixmap, r: [f32; 4], s: &LfoSettings, reading: &LfoReading, col: [u8; 3]) {
+fn draw_crt(p: &mut Pixmap, r: [f32; 4], s: &LfoSettings, col: [u8; 3]) {
     let [x0, y0, x1, y1] = r;
     // Everything scales with the tube: `k` = 1 on the old 136 px tube, about 1.6 on the 215 px one;
     // strokes and dots grow by its square root so the trace stays crisp rather than fat.
@@ -2217,7 +2267,18 @@ fn draw_crt(p: &mut Pixmap, r: [f32; 4], s: &LfoSettings, reading: &LfoReading, 
         stroke_path(p, &path, rgba(col, 0.18 * dim), 3.4 * kw);
         stroke_path(p, &path, rgba(col, 0.40 * dim), 1.1 * kw);
     }
-
+}
+fn draw_playhead(p: &mut Pixmap, r: [f32; 4], s: &LfoSettings, reading: &LfoReading, col: [u8; 3]) {
+    let [x0, y0, x1, y1] = r;
+    let k = ((y1 - y0) / 136.).max(1.);
+    let kw = k.sqrt();
+    let pad = 10. * kw;
+    let (gx0, gy0, gx1, gy1) = (x0 + pad, y0 + pad, x1 - pad, y1 - pad);
+    let dim = if s.on { 1. } else { 0.35 };
+    let legend_h = 20. * k;
+    let amp = (gy1 - gy0 - legend_h) * 0.5 - 7. * k;
+    let mid = (gy0 + legend_h + gy1) * 0.5;
+    let (tx0, tx1) = (gx0 + 6. * k, gx1 - 6. * k);
     // Playhead orb where the generator is now
     let f = (f64::from(reading.phase) - s.phase_cycles()).rem_euclid(1.0) as f32;
     let f = if s.mode == LfoMode::Env && !reading.active {

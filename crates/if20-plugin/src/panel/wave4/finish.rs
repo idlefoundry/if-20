@@ -5,6 +5,7 @@ type Rgb = [u8; 3];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Finish {
+    pub(super) skin: Skin,
     pub plate: Rgb,
     pub legend: Rgb,
     pub trim: Rgb,
@@ -92,6 +93,7 @@ impl Theme {
             ),
         };
         Finish {
+            skin: self.skin,
             plate,
             legend,
             trim,
@@ -142,7 +144,7 @@ impl Finish {
         face
     }
 
-    fn trim_plate(self, face: &mut Pixmap, skin: Skin) {
+    pub(super) fn trim_plate(self, face: &mut Pixmap, skin: Skin) {
         let h = face.height() as f32;
         let w = face.width() as f32;
         for x in [0., w - 72.] {
@@ -199,68 +201,6 @@ impl Finish {
         );
     }
 
-    /// A recessed key with a bevel lit along the top edge. The caption and
-    /// illuminated face move together and stay inside the same hit rectangle.
-    pub(crate) fn button(
-        self,
-        dst: &mut Pixmap,
-        rect: [f32; 4],
-        caption: &str,
-        on: bool,
-        hot: bool,
-        cell: f32,
-    ) {
-        let [x, y, r, b] = rect;
-        let (w, h) = (r - x, b - y);
-        let rad = self.radius.min(h * 0.16);
-        let face = if on {
-            self.lamp
-        } else if hot {
-            blend(self.key, self.text, 0.19)
-        } else {
-            self.key
-        };
-        fill_rrect(dst, x, y, w, h, rad, paint([8, 10, 12]));
-        stroke_rrect(
-            dst,
-            x + 1.5,
-            y + 1.5,
-            w - 3.,
-            h - 3.,
-            rad,
-            2.,
-            paint(if hot { self.text } else { self.trim }),
-        );
-        let top = if on { 6. } else { 4. };
-        fill_rrect(
-            dst,
-            x + 4.,
-            y + top,
-            w - 8.,
-            h - 10.,
-            rad * 0.7,
-            paint(face),
-        );
-        fill_rrect(
-            dst,
-            x + 6.,
-            y + top,
-            w - 12.,
-            2.,
-            1.,
-            paint(blend(face, [255; 3], 0.30)),
-        );
-        let scale = cell.min((w - 12.) / (6.2 * caption.len().max(1) as f32));
-        draw_text_5x7_centered(
-            dst,
-            caption,
-            (x + r) * 0.5,
-            (y + b) * 0.5 + top - 5.,
-            scale,
-            paint(if on { [10, 19, 24] } else { self.text }),
-        );
-    }
-
     /// Start from the original plug atlas on each switch. Keep the six cable
     /// identities and tint both ends and the jacket by the same amount.
     pub(super) fn cords(self, meta: &mut SpriteMeta, plugs: &mut [Pixmap]) {
@@ -286,33 +226,10 @@ impl Finish {
     }
 
     pub(super) fn rail_base(self, plate: &mut Pixmap, y: u32) {
-        for (i, row) in plate
-            .data_mut()
-            .chunks_exact_mut(3840 * 4)
-            .skip(y as usize)
-            .take(116)
-            .enumerate()
-        {
-            let c = match i {
-                0..=3 | 112.. => self.glass,
-                4..=7 | 108..=111 => self.trim,
-                _ => blend(self.plate, self.glass, i as f32 / 420.),
-            };
-            for pixel in row.chunks_exact_mut(4) {
-                pixel.copy_from_slice(&[c[0], c[1], c[2], 255]);
-            }
-        }
+        let art = self.hardware();
+        art.bar(plate, [0., y as f32, 3840., y as f32 + 116.]);
         for x in [45., 3795.] {
-            let cy = y as f32 + 58.;
-            fill_circle_aa(plate, x, cy + 2., 16., paint(self.glass));
-            fill_circle_aa(plate, x, cy, 13., paint(self.trim));
-            stroke_round_line_aa(
-                plate,
-                [x - 7., cy + 6.],
-                [x + 7., cy - 6.],
-                3.,
-                paint(self.glass),
-            );
+            art.screw(plate, x, y as f32 + 58.);
         }
     }
 }
@@ -345,15 +262,7 @@ impl Pack {
             for bay in &assets.manifest.lfos {
                 let [x, y] = bay.jack.pos;
                 let y = y - assets.y_offset;
-                for (r, c) in [
-                    (34., self.finish.glass),
-                    (31., self.finish.trim),
-                    (26., self.finish.key),
-                    (21., self.finish.text),
-                    (18., [9, 10, 12]),
-                ] {
-                    fill_circle_aa(&mut face, x, y, r, paint(c));
-                }
+                self.finish.hardware().jack(&mut face, x, y);
             }
             face
         })

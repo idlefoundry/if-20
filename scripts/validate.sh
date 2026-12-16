@@ -80,6 +80,21 @@ sha() {
     if command -v sha256sum > /dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1
 }
 
+extract_zip() {
+    if command -v unzip >/dev/null; then
+        unzip -o -q "$1"
+    elif command -v 7z >/dev/null; then
+        7z x -y "$1" >/dev/null
+    elif command -v python3 >/dev/null; then
+        python3 -m zipfile -e "$1" .
+    elif command -v python >/dev/null; then
+        python -m zipfile -e "$1" .
+    else
+        ZIP_NAME="$1" powershell -NoProfile -NonInteractive -Command \
+            'Expand-Archive -LiteralPath $env:ZIP_NAME -DestinationPath . -Force -ErrorAction Stop'
+    fi
+}
+
 # A release asset into a folder, checked against its SHA-256 and unpacked.
 fetch() {
     local repo="$1" tag="$2" asset="$3" sum="$4" into="$5"
@@ -92,7 +107,7 @@ fetch() {
         rm -f "$into/$asset"
         exit 1
     fi
-    (cd "$into" && unzip -o -q "$asset")
+    (cd "$into" && extract_zip "$asset")
 }
 
 skipped=()

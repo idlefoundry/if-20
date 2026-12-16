@@ -458,9 +458,9 @@ fn half_size_cabinet_damage_matches_general_bilinear_scaling() {
         fast.fill(0);
         reference.fill(0);
         let spans = p.blit_dirty_to_u32(damage, &mut fast, w, h);
-        let pack = p.wave.take();
-        assert_eq!(p.blit_dirty_to_u32(damage, &mut reference, w, h), spans);
+        let mut regions = Vec::new();
+        p.blit_scaled::<false>(damage, &mut reference, w, h, &mut regions);
+        assert_eq!(regions, spans);
         assert!(fast == reference);
-        p.wave = pack;
     }
 }

@@ -55,6 +55,7 @@ fn macro_id(m: usize) -> String {
 pub struct Wheels {
     pub value: [f32; 2],
     pub drag: Option<usize>,
+    pub on_keys: bool,
     /// This editor's last PITCH write ([`crate::BendSlot`]'s token), while it is the latest one
     /// this editor knows of; `None` once someone else wrote.
     pub bend_token: Option<u64>,
@@ -457,7 +458,11 @@ impl Ms20Window {
         let Some(w) = self.wave5.wheels.drag else {
             return;
         };
-        let rect = crate::output_panel::wheel_rects(&self.panel.output.manifest.bar)[w];
+        let rect = if self.wave5.wheels.on_keys {
+            crate::panel::wave4::key_wheels(self.panel.output_y as f32)[w]
+        } else {
+            crate::output_panel::wheel_rects(&self.panel.output.manifest.bar)[w]
+        };
         let v = crate::output_panel::wheel_value(w, rect, fy);
         self.wave5.wheels.set(w, v, &self.ui);
         self.panel.wheels = self.wave5.wheels.value;
