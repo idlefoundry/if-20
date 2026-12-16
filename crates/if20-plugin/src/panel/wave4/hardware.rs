@@ -34,6 +34,29 @@ fn stamp(dst: &mut Pixmap, src: &Pixmap, [x, y, r, b]: [f32; 4]) {
     );
 }
 
+// Bake a soft contact shadow into each accidental once. The light is
+// above and left. A pressed key sits closer to the neighbouring keys.
+fn accidental(key: Pixmap, down: bool) -> Pixmap {
+    let mut out = Pixmap::new(108, 432).expect("key and shadow");
+    let (shift, spread) = if down { (2., 5.) } else { (5., 9.) };
+    for (i, pixel) in out.data_mut().chunks_exact_mut(4).enumerate() {
+        let dx = ((i % 108) as f32 - 52. - shift).abs() - 28.;
+        let dy = (i / 108) as f32 - 401. - shift;
+        let distance = dx.max(0.).hypot(dy.max(0.)) - 7.;
+        let t = (0.5 - distance / (2. * spread)).clamp(0., 1.);
+        pixel[3] = (125. * t * t * (3. - 2. * t)).round() as u8;
+    }
+    out.draw_pixmap(
+        12,
+        0,
+        key.as_ref(),
+        &PixmapPaint::default(),
+        Transform::identity(),
+        None,
+    );
+    out
+}
+
 impl Hardware {
     pub(super) fn load(bytes: &[u8]) -> Self {
         let sheet = Pixmap::decode_png(bytes).expect("drawer hardware");
@@ -45,7 +68,10 @@ impl Hardware {
         };
         Self {
             naturals: [cut(0, 0, 112, 656), cut(112, 0, 112, 656)],
-            sharps: [cut(224, 0, 80, 416), cut(304, 0, 80, 416)],
+            sharps: [
+                accidental(cut(224, 0, 80, 416), false),
+                accidental(cut(304, 0, 80, 416), true),
+            ],
             wheels: std::array::from_fn(|i| {
                 cut(384 + 128 * (i % 11) as i32, 256 * (i / 11) as i32, 128, 256)
             }),
@@ -121,8 +147,18 @@ impl Finish {
         hot: bool,
         cell: f32,
     ) {
+        self.selector(dst, rect, caption, [on, hot, false], cell);
+    }
+
+    pub(crate) fn selector(
+        self,
+        dst: &mut Pixmap,
+        rect: [f32; 4],
+        caption: &str,
+        [on, hot, dim]: [bool; 3],
+        cell: f32,
+    ) {
         let [x, y, r, b] = rect;
-        let dim = self.lamp == self.text;
         let index = match (dim, on, hot) {
             (true, true, _) => 4,
             (true, false, _) => 3,
@@ -153,7 +189,13 @@ impl Finish {
             (x + r) * 0.5,
             (y + b) * 0.5 + travel * (b - y) / 112.,
             size,
-            paint(if on { [10, 16, 21] } else { self.text }),
+            paint(if on {
+                [10, 16, 21]
+            } else if dim {
+                self.muted()
+            } else {
+                self.text
+            }),
         );
     }
 }
@@ -196,12 +238,12 @@ pub(crate) fn key_rect(note: u8, origin: u32) -> ([u32; 4], bool) {
         (3, 0),
         (4, -10),
         (4, 0),
-        (5, 1),
+        (5, 0),
         (5, 0),
         (6, 10),
         (6, 0),
     ][usize::from(semitone % 12)];
-    let sharp = offset != 0;
+    let sharp = matches!(semitone % 12, 1 | 3 | 6 | 8 | 10);
     let x = (LEFT + (octave * 7 + slot) * PITCH + offset - if sharp { 40 } else { 0 }) as u32;
     let y = origin + TOP as u32;
     (
@@ -220,21 +262,8 @@ impl Pack {
         let ([x, y, r, b], sharp) = key_rect(note, origin);
         let art = self.finish.hardware();
         let sprite = if sharp { &art.sharps } else { &art.naturals };
-        if sharp {
-            for (pad, alpha) in [(8., 26), (5., 47), (2., 83)] {
-                fill_rrect(
-                    dst,
-                    x as f32 + 6. - pad,
-                    y as f32,
-                    76. + 2. * pad,
-                    410. + pad,
-                    9.,
-                    Color::from_rgba8(9, 8, 7, alpha),
-                );
-            }
-        }
         dst.draw_pixmap(
-            x as i32,
+            x as i32 - if sharp { 12 } else { 0 },
             y as i32,
             sprite[usize::from(down)].as_ref(),
             &PixmapPaint::default(),
@@ -276,11 +305,9 @@ impl Pack {
         draw_text_5x7_centered(&mut plate, "MOD", 352., 635., 3.4, paint(f.legend));
         draw_text_5x7_centered(&mut plate, "C2  -  C6", 270., 706., 3., paint(f.legend));
         fill_rrect(&mut plate, 472., 115., 3272., 666., 4., paint([11, 12, 14]));
-        for sharp in [false, true] {
-            for note in FIRST..=LAST {
-                if key_rect(note, 0).1 == sharp {
-                    self.key(&mut plate, 0, note, false, false);
-                }
+        for note in FIRST..=LAST {
+            if !key_rect(note, 0).1 {
+                self.key(&mut plate, 0, note, false, false);
             }
         }
         plate
@@ -323,7 +350,7 @@ impl Pack {
             }
         }
         for note in FIRST..=LAST {
-            if key_rect(note, 0).1 && (active(note) || active(note - 1) || active(note + 1)) {
+            if key_rect(note, 0).1 {
                 self.key(dst, y, note, down.contains(note), keys.contains(note));
             }
         }

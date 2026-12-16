@@ -25,7 +25,7 @@ fn snapshot(dir: &Path, id: &str, p: &PanelRenderer, tag: &str) {
     let oy = p.output_y as i32;
     match tag {
         "idle" | "held" => {
-            save(&format!("chord-{tag}"), 1910, oy + 75, 1190, 750);
+            save(&format!("chord-{tag}"), 1910, oy + 75, 1190, 722);
             save(&format!("wheels-{tag}"), 72, oy + 107, 399, 677);
         }
         "lfo" => {
@@ -63,6 +63,23 @@ fn snapshot(dir: &Path, id: &str, p: &PanelRenderer, tag: &str) {
             );
         }
         "arp" => save("caps", 140, oy + 15, 1220, 286),
+        "drawn" => save("caps-drawn", 140, oy + 15, 1220, 286),
+        "patched" => {
+            let [x, y] = p
+                .manifest
+                .jacks
+                .iter()
+                .find(|j| j.id == "lp_cv")
+                .expect("input")
+                .pos;
+            save(
+                "patch",
+                (x as i32 - 340).clamp(0, 3160),
+                (y as i32 - 245).max(0),
+                680,
+                490,
+            );
+        }
         _ => {}
     }
 }
@@ -106,8 +123,12 @@ fn main() {
             ("assigned", D::Output),
             ("browser", D::Output),
             ("settings", D::Output),
+            ("expression", D::Output),
+            ("macros", D::Output),
+            ("patched", D::Output),
+            ("drawn", D::Arp),
         ] {
-            if (id == "default" && drawer == D::Keys)
+            if (id == "default" && (drawer == D::Keys || tag == "expression"))
                 || (gallery.is_none() && !matches!(tag, "output" | "lfo" | "arp" | "held"))
             {
                 continue;
@@ -116,14 +137,39 @@ fn main() {
             p.midi_armed = (tag == "learn").then_some(learn);
             p.midi_cc[learn] =
                 (tag == "assigned").then_some(plugin_kit_learn::Cc { channel: 0, cc: 74 });
-            p.preset_menu_open = matches!(tag, "browser" | "settings");
-            p.settings_open = tag == "settings";
+            p.settings_open = matches!(tag, "settings" | "macros" | "expression");
+            p.preset_menu_open = tag == "browser" || p.settings_open;
+            card.page = match tag {
+                "expression" => Page::Expression,
+                "macros" => Page::Macros,
+                _ => Page::Main,
+            };
+            card.macros.armed = Some(1);
+            card.macros.values[0] = 0.64;
+            card.macros.cc[0] = Some("CC 74 CH 1".into());
+            card.macros.assigns[0] = vec![(LfoModTarget::LpCut, 0.75)];
+            card.read_performance(&params);
             p.settings_rows = card.panel_rows();
-            p.settings_title = Page::Main.title();
+            p.settings_title = card.page.title();
+            p.cables.clear();
+            p.next_color_idx = 0;
+            if tag == "patched" {
+                let jack = |id: &str| {
+                    p.manifest
+                        .jacks
+                        .iter()
+                        .position(|j| j.id == id)
+                        .expect("jack")
+                };
+                assert!(p.toggle_or_connect_jack(jack("mg_tri"), jack("lp_cv")));
+            }
             let mut settings = params.lfo_settings();
             settings[0].on = true;
             let mut arp = params.arp_values();
             arp.on = drawer == D::Arp;
+            if tag == "drawn" {
+                arp.shape = 7;
+            }
             let mut routing = LfoRouting::default();
             if drawer == D::Lfo {
                 routing.to[0][0] = Some(LfoAssign {

@@ -424,7 +424,8 @@ impl SettingsCard {
         self.bypass != params.bypass.value()
     }
 
-    pub(crate) fn read_performance(&mut self, params: &crate::params::Ms20Params) {
+    /// Refresh bypass and the current expression page from the instrument.
+    pub fn read_performance(&mut self, params: &crate::params::Ms20Params) {
         self.bypass = params.bypass.value();
         if self.page == Page::Expression {
             self.expression = params

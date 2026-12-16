@@ -2761,17 +2761,11 @@ fn draw_arp_buttons(
         if let Some(f) = finish {
             let (x, y, w, h) = (s.pos[0] + ox, s.pos[1] + oy, s.w * 0.5, s.h * 0.5);
             let idle = drawn && matches!(b, ArpButton::Auto | ArpButton::Skip | ArpButton::Wait);
-            let mut cap = f;
-            if idle {
-                cap.text = f.muted();
-                cap.lamp = f.muted();
-            }
-            cap.button(
+            f.selector(
                 pixmap,
                 [x - w, y - h, x + w, y + h],
                 &s.label,
-                lit,
-                hover == Some(ArpHover::Button(*b)),
+                [lit, hover == Some(ArpHover::Button(*b)), idle],
                 if s.small { 3. } else { 3.55 },
             );
             continue;

@@ -562,10 +562,13 @@ impl Ms20Window {
     }
 
     fn sync_panel(&mut self) {
+        let previous = self.panel.active_drawer;
         self.panel.set_theme(&self.settings_card.skin.id);
-        self.params
-            .active_drawer
-            .store(self.panel.active_drawer as u32, Ordering::Relaxed);
+        if previous != self.panel.active_drawer {
+            self.params
+                .active_drawer
+                .store(self.panel.active_drawer as u32, Ordering::Relaxed);
+        }
         self.panel.accent = self.settings_card.accent();
         self.panel.invalidate_all();
         let index = crate::panel::wave4::theme_index(&self.settings_card.skin.id);
