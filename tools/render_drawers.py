@@ -3,10 +3,16 @@
 Pass -- followed by one or more cabinet IDs to limit the run. Add --cpu after
 the separator for a machine without Metal. Atlas coordinates are pixels,
 measured from the upper left. Camera and softboxes stay fixed for all finishes.
+Metal can round a few channels differently. Report the raw difference and
+retain the reference for one-code RGB rounding with identical alpha. Use
+--raw to write the fresh result even when it only differs in rounding.
 """
 import math
 from pathlib import Path
 import sys
+import tempfile
+
+import numpy as np
 
 import bpy
 import bmesh
@@ -185,7 +191,53 @@ def controls():
               (46, 46, 10 if not j else 23), 4 if not j else 11, 96)
 
 
-for cabinet in [s for s in args if s != "--cpu"] or FINISHES:
+def remove_render_stamps(path):
+    """Keep the PNG image stream intact and drop variable render times."""
+    data = path.read_bytes()
+    result = bytearray(data[:8])
+    cursor = 8
+    while cursor < len(data):
+        end = cursor + 12 + int.from_bytes(data[cursor:cursor + 4], "big")
+        if end > len(data):
+            raise ValueError(f"Truncated PNG at {path}")
+        if data[cursor + 4:cursor + 8] not in (b"tEXt", b"zTXt", b"iTXt", b"tIME"):
+            result.extend(data[cursor:end])
+        cursor = end
+    path.write_bytes(result)
+
+
+def samples(path):
+    image = bpy.data.images.load(str(path), check_existing=False)
+    try:
+        image.colorspace_settings.name = "Non-Color"
+        image.alpha_mode = "CHANNEL_PACKED"
+        pixels = np.empty(len(image.pixels), dtype=np.single)
+        image.pixels.foreach_get(pixels)
+        return np.rint(255 * pixels).astype(np.int16).reshape(-1, 4)
+    finally:
+        bpy.data.images.remove(image)
+
+
+def render(path):
+    with tempfile.TemporaryDirectory(dir=path.parent) as work:
+        fresh = Path(work) / path.name
+        scene.render.filepath = str(fresh)
+        bpy.ops.render.render(write_still=True)
+        remove_render_stamps(fresh)
+        if path.exists():
+            previous, current = samples(path), samples(fresh)
+            if previous.shape == current.shape:
+                diff = np.abs(previous - current)
+                rgb, alpha = diff[:, :3].max(), diff[:, 3].max()
+                print(path.parent.name, "channel changes", np.count_nonzero(diff),
+                      "max RGB", rgb, "max alpha", alpha)
+                if "--raw" not in args and rgb <= 1 and alpha == 0:
+                    print("Retaining reference", path.name)
+                    return
+        fresh.replace(path)
+
+
+for cabinet in [s for s in args if s not in ("--cpu", "--raw")] or FINISHES:
     for obj in list(scene.objects):
         if obj.type == "MESH":
             bpy.data.objects.remove(obj, do_unlink=True)
@@ -207,5 +259,4 @@ for cabinet in [s for s in args if s != "--cpu"] or FINISHES:
     for index in range(33):
         drum(448 + 128 * (index % 11), 128 + 256 * (index // 11), index)
     controls()
-    scene.render.filepath = str(PACK / cabinet / "hardware.png")
-    bpy.ops.render.render(write_still=True)
+    render(PACK / cabinet / "hardware.png")
