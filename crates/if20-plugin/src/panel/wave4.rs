@@ -231,6 +231,7 @@ impl Theme {
         #[cfg(test)]
         DECODES.with(|n| n.set(n.get() + 1));
         let layout: Layout = serde_json::from_str(self.layout).expect("Wave 4 layout");
+        (self.hardware)();
         let (bg, strip) = (self.art)();
         let mut plate = Pixmap::decode_png(bg).expect("face");
         let sheet = self
@@ -301,6 +302,7 @@ impl PanelRenderer {
         self.frame = Pixmap::new(m.face.w, m.face.h).expect("panel frame");
         self.manifest = m;
         self.knob_cache.fill(None);
+        self.lfo_backing = None;
         self.pending_jack = None;
         self.cached_midi_drawer = None;
         self.cords.clear();

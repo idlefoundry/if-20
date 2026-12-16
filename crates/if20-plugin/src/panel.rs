@@ -358,6 +358,8 @@ pub struct PanelRenderer {
     prev_out_buttons: Vec<bool>,
     prev_out_readouts: Vec<(String, bool)>,
     prev_scope_sig: u64,
+    lfo_backing: Option<crate::lfo::Backing>,
+    stock_arp: Option<crate::arp::StockPlate>,
     prev_lfo_view: Option<LfoViewState>,
     prev_arp_sig: u64,
     prev_arp_keys: arp_contour::KeySet,
@@ -652,22 +654,19 @@ fn sample_bicubic(src: &[u8], w: usize, h: usize, sx: f32, sy: f32) -> [f32; 4] 
     for j in 0..4 {
         let row = ((iy + j as isize - 1) as usize) * w;
         let ky = wy[j];
-        let mut r = 0.0_f32;
-        let mut g = 0.0_f32;
-        let mut b = 0.0_f32;
-        let mut a = 0.0_f32;
-        for i in 0..4 {
-            let p = (row + (ix + i as isize - 1) as usize) * 4;
-            let kx = wx[i];
-            r += src[p] as f32 * kx;
-            g += src[p + 1] as f32 * kx;
-            b += src[p + 2] as f32 * kx;
-            a += src[p + 3] as f32 * kx;
+        // Prove the whole four-pixel footprint once per row. Preserve
+        // tap order so the filtered bytes round exactly as before.
+        let start = (row + ix as usize - 1) * 4;
+        let samples = src[start..start + 16].as_chunks::<4>().0;
+        let mut pixel = [0.0; 4];
+        for (sample, weight) in samples.iter().zip(wx) {
+            for c in 0..4 {
+                pixel[c] += f32::from(sample[c]) * weight;
+            }
         }
-        acc[0] += r * ky;
-        acc[1] += g * ky;
-        acc[2] += b * ky;
-        acc[3] += a * ky;
+        for c in 0..4 {
+            acc[c] += pixel[c] * ky;
+        }
     }
     acc
 }
@@ -1166,6 +1165,8 @@ impl PanelRenderer {
                 .map(|_| (String::with_capacity(16), false))
                 .collect(),
             prev_scope_sig: 0,
+            lfo_backing: None,
+            stock_arp: None,
             prev_lfo_view: None,
             prev_arp_sig: 0,
             prev_arp_keys: arp_contour::KeySet::default(),
@@ -2430,11 +2431,10 @@ impl PanelRenderer {
         let plate = self.wave.as_deref().map_or(&self.face, |p| &p.plate);
         // The two alternate drawers restore their own opaque plate. Avoid copying the
         // entire Output plate underneath them on every playhead tick.
-        let restore_h = if self.wave.is_some()
-            && matches!(
-                self.active_drawer,
-                ActiveDrawer::Lfo | ActiveDrawer::Arp | ActiveDrawer::Keys
-            ) {
+        let restore_h = if matches!(
+            self.active_drawer,
+            ActiveDrawer::Lfo | ActiveDrawer::Arp | ActiveDrawer::Keys
+        ) {
             self.output_y
         } else {
             fh
@@ -2863,6 +2863,7 @@ impl PanelRenderer {
                         dragging: self.lfo_drag.map(|(k, _)| k),
                     };
                     crate::lfo::draw_drawer(
+                        &mut self.lfo_backing,
                         &mut self.frame,
                         &self.lfo,
                         &view,
@@ -2878,6 +2879,7 @@ impl PanelRenderer {
                         sequence: drawer_in.arp_sequence,
                     };
                     crate::arp::draw_drawer(
+                        Some(&mut self.stock_arp),
                         &mut self.frame,
                         &self.arp,
                         &self.arp_ui,
@@ -3082,6 +3084,17 @@ impl PanelRenderer {
         dst_h: u32,
         out_rects: &mut Vec<[u32; 4]>,
     ) {
+        self.blit_scaled::<true>(dirty, dst, dst_w, dst_h, out_rects);
+    }
+
+    fn blit_scaled<const HALF_WIDTH: bool>(
+        &self,
+        dirty: &[FaceRect],
+        dst: &mut [u32],
+        dst_w: u32,
+        dst_h: u32,
+        out_rects: &mut Vec<[u32; 4]>,
+    ) {
         out_rects.clear();
         let sw = self.frame.width() as usize;
         let sh = self.active_h() as usize;
@@ -3154,11 +3167,14 @@ impl PanelRenderer {
             if dx1 <= dx0 || dy1 <= dy0 {
                 continue;
             }
-            // At exactly half size the four bilinear weights are all 1/4. Traverse
-            // contiguous pixel pairs and round once, as in the fixed-point path below.
-            if self.wave.is_some() && 2 * dw == sw && 2 * dh == sh {
+            // Half-width always has equal horizontal weights. Use the
+            // original vertical weight for odd heights and round only once.
+            if HALF_WIDTH && 2 * dw == sw {
                 for y in dy0..dy1 {
-                    let start = (2 * y * sw + 2 * dx0) * 4;
+                    let fy = ((y as f64 + 0.5) * sy_scale - 0.5).clamp(0., (sh - 1) as f64);
+                    let iy = (fy.floor() as usize).min(max_sy);
+                    let wy = ((fy - iy as f64) * 256.).round() as u32;
+                    let start = (iy * sw + 2 * dx0) * 4;
                     let len = (dx1 - dx0) * 8;
                     let row = |i| src[i..i + len].as_chunks::<8>().0;
                     let pixels = &mut dst[y * dw + dx0..y * dw + dx1];
@@ -3166,11 +3182,9 @@ impl PanelRenderer {
                         pixels.iter_mut().zip(row(start)).zip(row(start + 4 * sw))
                     {
                         let avg = |c: usize| {
-                            let sum = u16::from(a[c])
-                                + u16::from(a[c + 4])
-                                + u16::from(b[c])
-                                + u16::from(b[c + 4]);
-                            u32::from((sum + 2) >> 2)
+                            let top = u32::from(a[c]) + u32::from(a[c + 4]);
+                            let lower = u32::from(b[c]) + u32::from(b[c + 4]);
+                            (top * (256 - wy) + lower * wy + 256) >> 9
                         };
                         *pixel = 0xff00_0000 | (avg(0) << 16) | (avg(1) << 8) | avg(2);
                     }

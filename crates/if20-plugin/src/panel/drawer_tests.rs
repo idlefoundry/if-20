@@ -86,3 +86,258 @@ fn every_held_key_changes_mean_luma_at_half_and_full_size() {
         assert_eq!(p.active_drawer, ActiveDrawer::Output);
     }
 }
+
+// Measure the element in question. A moving instrument elsewhere in the
+// cabinet must never count as evidence for a missing lamp or label.
+fn region(p: &PanelRenderer, [x, y, r, b]: FaceRect) -> Vec<u8> {
+    assert!(x < r && y < b && b <= p.active_h() && r <= 3840);
+    let mut out = Vec::with_capacity(((r - x) * (b - y) * 4) as usize);
+    for row in y..b {
+        out.extend_from_slice(
+            &p.frame.data()[((row * 3840 + x) * 4) as usize..((row * 3840 + r) * 4) as usize],
+        );
+    }
+    out
+}
+
+#[test]
+fn cabinet_states_change_their_own_pixels() {
+    use crate::lfo::LfoAssign;
+    use HitTarget as H;
+    let params = Ms20Params::default();
+    let fx = DrawerFixture::new(&params);
+    let mut p = PanelRenderer::new();
+    for theme in wave4::THEMES {
+        p.set_theme(theme.id);
+        p.motion.interval = Some(0.);
+        p.accent = Some(theme.accent);
+        p.active_drawer = ActiveDrawer::Output;
+        let mut input = fx.input();
+        let mut levels = LedLevels::default();
+        let mut trigger = false;
+        let mut quality = 0;
+        let mut poly = false;
+        let mut doubled = false;
+        let mut sync = false;
+        let mut cutoff = 0.35;
+        let bar = p.output.manifest.bar;
+        let rail = p.rail_rects();
+        let rect = |r| pixel_bounds(r, 3840, 6000);
+        let learn = learnable_index("lp_cut").expect("filter");
+        let spot = p
+            .midi_spots()
+            .into_iter()
+            .find(|s| s.learn == learn)
+            .expect("MIDI target");
+        let ring = p.midi_decor_rect(&spot);
+        let badge = rect(p.midi_badge_bounds(&spot));
+        macro_rules! render {
+            () => {{
+                p.render_dirty(
+                    |id| match id {
+                        "quality_hi" => f32::from(u8::from(quality > 0)),
+                        "quality_ultra" => f32::from(u8::from(quality == 2)),
+                        "poly" => f32::from(u8::from(poly)),
+                        "unison" => 0.,
+                        "sync" => f32::from(u8::from(sync)),
+                        "doubled" => f32::from(u8::from(doubled)),
+                        "lp_cut" => cutoff,
+                        "spread" => 0.84,
+                        _ => params.normalized_by_id(id),
+                    },
+                    trigger,
+                    levels,
+                    &input,
+                )
+            }};
+        }
+        macro_rules! check {
+            ($area:expr,$change:expr) => {{
+                let area = $area;
+                let was = region(&p, area);
+                $change;
+                let dirty = render!();
+                assert!(
+                    dirty.iter().any(|&r| rects_intersect(r, area)),
+                    "{} missed damage for {}",
+                    theme.id,
+                    stringify!($change)
+                );
+                let now = region(&p, area);
+                let diff = was
+                    .chunks_exact(4)
+                    .zip(now.chunks_exact(4))
+                    .filter(|(a, b)| a != b)
+                    .count();
+                assert!(
+                    diff >= 8,
+                    "{} {} changed only {diff} pixels in {area:?}",
+                    theme.id,
+                    stringify!($change)
+                );
+            }};
+        }
+        render!();
+        for (i, slot) in crate::output_panel::wheel_rects(&bar)
+            .into_iter()
+            .enumerate()
+        {
+            check!(rect(slot), p.wheels[i] = 1.);
+            check!(rect(slot), p.wheels[i] = 0.);
+        }
+        check!(rect(rail.quality_hi), quality = 1);
+        check!(rect(rail.quality_hi), quality = 2);
+        check!(rect(rail.quality_lo), quality = 0);
+        check!(rect(bar.preset_box), input.output.rev2_active = true);
+        check!(rect(bar.preset_box), p.preset_modified = true);
+        check!(rect(bar.preset_box), p.preset_idx = 1);
+        check!(
+            rect(bar.preset_box),
+            p.vfd_message = Some("CC IN USE".into())
+        );
+        check!(rect(bar.preset_box), p.vfd_message = None);
+        check!(rect(rail.save), p.save_prompt = Some("VOICE".into()));
+        check!(rect(bar.preset_box), p.save_prompt = None);
+        check!(ring, p.midi_armed = Some(learn));
+        check!(badge, p.midi_cc[learn] = Some(Cc { channel: 0, cc: 74 }));
+        check!(rect(bar.preset_box), p.midi_armed = None);
+        check!(badge, p.midi_cc[learn] = None);
+        check!(ring, cutoff = 0.75);
+        check!(p.trig_rect(), trigger = true);
+        check!(p.trig_rect(), trigger = false);
+        check!(p.led_rect(0), levels.on = 0.);
+        check!(p.led_rect(1), levels.mg = 1.);
+        check!(p.led_rect(2), levels.eg = 1.);
+        check!(p.led_rect(3), levels.peak = 1.);
+        check!(p.led_rect(4), levels.esptrig = 1.);
+        let sw = p
+            .manifest
+            .switches
+            .iter()
+            .position(|s| s.id == "sync")
+            .expect("sync");
+        check!(p.switch_rect(sw), sync = true);
+        let index = |id: &str| {
+            p.output
+                .manifest
+                .buttons
+                .iter()
+                .position(|b| b.id == id)
+                .expect("button")
+        };
+        let mode = p.output_button_rect(index("mode_poly"));
+        let pair = p.output_button_rect(index("st_double"));
+        let voices = p.output_readout_rect(
+            p.output
+                .manifest
+                .readouts
+                .iter()
+                .position(|r| r.id == "voices")
+                .expect("voices"),
+        );
+        check!(mode, poly = true);
+        check!(voices, poly = false);
+        check!(pair, doubled = true);
+        check!(p.stereo_scope_rect(), doubled = false);
+        check!(
+            p.stereo_scope_rect(),
+            input.output.voice_dots[0] = (0.3, 1.)
+        );
+        let jack = |id: &str| {
+            p.manifest
+                .jacks
+                .iter()
+                .position(|j| j.id == id)
+                .expect("jack")
+        };
+        let (from, to) = (jack("mg_tri"), jack("lp_cv"));
+        let target = p.manifest.jacks[to].pos;
+        check!(
+            wave4::bounds(target, 36.),
+            p.pending_jack = Some((from, target))
+        );
+        p.pending_jack = None;
+        check!(
+            rect(bar.clear_btn),
+            assert!(p.toggle_or_connect_jack(from, to))
+        );
+        check!(rect(bar.clear_btn), assert!(p.unplug_jack(from)));
+        let mut routing = LfoRouting::default();
+        routing.to[0][0] = Some(LfoAssign {
+            target: LfoModTarget::LpCut,
+            depth: 0.7,
+        });
+        check!(ring, input.lfo_routing = &routing);
+        let readings = [LfoReading {
+            phase: 0.6,
+            value: 0.82,
+            active: true,
+            fade: 1.,
+        }; LFOS];
+        check!(ring, input.lfo_readings = &readings);
+        for (r, t) in [
+            (bar.prev, H::PresetPrev),
+            (bar.next, H::PresetNext),
+            (bar.preset_box, H::PresetToggle),
+            (bar.clear_btn, H::PresetClearCables),
+            (rail.save, H::PresetSave),
+            (rail.quality_lo, H::QualityLo),
+            (rail.quality_hi, H::QualityHi),
+            (bar.tab_panel, H::TabPanel),
+            (bar.tab_output, H::TabOutput),
+            (bar.tab_arp, H::TabArp),
+            (bar.tab_lfo, H::TabLfo),
+            (wave4::keys_tab(&bar), H::TabKeys),
+        ] {
+            check!(rect(r), p.preset_hover = Some(t));
+            check!(rect(r), p.preset_hover = None);
+        }
+        check!(rect(bar.tab_lfo), p.active_drawer = ActiveDrawer::Lfo);
+        let bay = &p.lfo.manifest.lfos[0];
+        let screen = rect(bay.screen);
+        let socket = wave4::bounds(bay.jack.pos, 38.);
+        let morph = wave4::bounds(bay.knobs[0].pos, 50.);
+        let plain = LfoRouting::default();
+        check!(socket, input.lfo_routing = &plain);
+        let mut settings = params.lfo_settings();
+        settings[0].on = !settings[0].on;
+        check!(screen, input.lfo_settings = &settings);
+        let mut continuous = settings;
+        continuous[0].cont = true;
+        continuous[0].shape_cont = 2.3;
+        check!(morph, input.lfo_settings = &continuous);
+        check!(rect(bar.tab_arp), p.active_drawer = ActiveDrawer::Arp);
+        let mut arp = params.arp_values();
+        arp.shape = if arp.shape == 7 { 0 } else { 7 };
+        let control = p
+            .arp
+            .manifest
+            .buttons
+            .iter()
+            .find(|b| b.label == "AUTO")
+            .expect("auto");
+        let pos = [control.pos[0], control.pos[1] + p.output_y as f32];
+        check!(wave4::bounds(pos, 23.), input.arp_params = &arp);
+        let menu = p.preset_menu_rect();
+        check!(menu, p.preset_menu_open = true);
+        check!(menu, p.preset_search = "BASS".into());
+        p.settings_rows = vec![SettingsRow {
+            label: "BYPASS".into(),
+            value: "OFF".into(),
+            action: true,
+        }];
+        check!(menu, p.settings_open = true);
+        let row = rect(crate::output_panel::settings_row_rect(
+            &p.preset_menu_layout(),
+            0,
+        ));
+        check!(row, p.settings_rows[0].value = "ON".into());
+        check!(row, p.preset_hover = Some(H::SettingsRow(0)));
+        p.settings_open = false;
+        p.preset_menu_open = false;
+        p.preset_hover = None;
+        p.preset_search.clear();
+        p.preset_idx = 0;
+        p.preset_modified = false;
+    }
+}
