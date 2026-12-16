@@ -356,3 +356,28 @@ impl Pack {
         }
     }
 }
+
+#[test]
+fn wheel_positions_are_distinct_on_each_cabinet() {
+    for theme in THEMES {
+        let mut wheel = Pixmap::new(400, 300).expect("wheels");
+        let art = (theme.hardware)();
+        assert!(std::ptr::eq(art, (theme.hardware)()));
+        let slots = [[0., 0., 136., 272.], [200., 0., 336., 272.]];
+        let mut previous = wheel.clone();
+        for i in 0..=32 {
+            let v = i as f32 / 32.;
+            wheel.fill(Color::BLACK);
+            art.wheels(&mut wheel, slots, [v * 2. - 1., v], None);
+            for x in [0, 200] {
+                let r = tiny_skia::IntRect::from_xywh(x, 0, 136, 272).unwrap();
+                assert!(
+                    wheel.clone_rect(r).unwrap().data() != previous.clone_rect(r).unwrap().data(),
+                    "{} wheel {x} frame {i}",
+                    theme.id
+                );
+            }
+            previous.data_mut().copy_from_slice(wheel.data());
+        }
+    }
+}

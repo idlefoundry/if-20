@@ -341,3 +341,101 @@ fn cabinet_states_change_their_own_pixels() {
         p.preset_modified = false;
     }
 }
+
+#[test]
+fn stock_drawer_caches_follow_live_controls_and_hover() {
+    use crate::arp::{ArpButton, ArpHit, ArpLayer};
+    let params = Ms20Params::default();
+    let fx = DrawerFixture::new(&params);
+    let mut p = PanelRenderer::new();
+    let mut direct = p.frame.clone();
+    let sk = p.scale_k();
+    let mut arp = params.arp_values();
+    let mut settings = params.lfo_settings();
+    let mut routing = LfoRouting::default();
+    for i in 0..8 {
+        let u = i as f32 / 8.;
+        p.arp_ui.hover = (i == 1).then_some(ArpHit::Button(ArpButton::On));
+        p.arp_ui.layer = if i >= 4 {
+            ArpLayer::Velocity
+        } else {
+            ArpLayer::Pitch
+        };
+        p.arp_ui.draw = i == 5;
+        arp.on = i >= 2;
+        arp.shape = if i > 5 { 7 } else { 0 };
+        let mut input = fx.input();
+        input.arp_sequence.running = arp.on;
+        input.arp_sequence.total = 8;
+        input.arp_sequence.step = Some(i);
+        let model = ArpModel {
+            params: &arp,
+            records: input.arp_records,
+            sequence: input.arp_sequence,
+        };
+        crate::arp::draw_arp_panel(&mut direct, &p.arp, &p.arp_ui, &model, sk);
+        crate::arp::draw_drawer(
+            Some(&mut p.stock_arp),
+            &mut p.frame,
+            &p.arp,
+            &p.arp_ui,
+            &model,
+            sk,
+            None,
+        );
+        assert!(p.frame.data() == direct.data(), "ARP state {i}");
+        settings[0].on = i >= 2;
+        routing.to[0][0] = (i >= 4).then_some(crate::lfo::LfoAssign {
+            target: LfoModTarget::LpCut,
+            depth: 0.72,
+        });
+        let view = LfoPanelView {
+            settings: &settings,
+            readings: &[LfoReading {
+                active: true,
+                phase: u,
+                value: u,
+                fade: 1.,
+            }; LFOS],
+            routing: &routing,
+            dragging: (i == 5).then_some(1),
+        };
+        crate::lfo::draw_lfo_panel(&mut direct, &p.lfo, &view);
+        crate::lfo::draw_drawer(&mut p.lfo_backing, &mut p.frame, &p.lfo, &view, None);
+        assert!(p.frame.data() == direct.data(), "LFO state {i}");
+    }
+}
+
+#[test]
+fn every_panel_dial_and_switch_changes_pixels() {
+    let params = Ms20Params::default();
+    let fx = DrawerFixture::new(&params);
+    let mut p = PanelRenderer::new();
+    p.active_drawer = ActiveDrawer::Output;
+    for theme in wave4::THEMES {
+        p.set_theme(theme.id);
+        p.motion.interval = Some(0.);
+        p.render(|_| 0., false, LedLevels::default(), &fx.input());
+        let neutral = p.frame.clone();
+        p.render(|_| 1., true, LedLevels::default(), &fx.input());
+        let changed = |[x, y, r, b]: FaceRect, id: &str| {
+            let crop =
+                tiny_skia::IntRect::from_xywh(x as i32, y as i32, r - x, b - y).expect("control");
+            let before = neutral.clone_rect(crop).expect("before");
+            let after = p.frame.clone_rect(crop).expect("after");
+            let different = before
+                .pixels()
+                .iter()
+                .zip(after.pixels())
+                .filter(|(a, b)| a != b)
+                .count();
+            assert!(different > 8, "{} {id} unchanged", theme.id);
+        };
+        for (i, control) in p.manifest.knobs.iter().enumerate() {
+            changed(p.knob_rect(i), &control.id);
+        }
+        for (i, control) in p.manifest.switches.iter().enumerate() {
+            changed(p.switch_rect(i), &control.id);
+        }
+    }
+}
