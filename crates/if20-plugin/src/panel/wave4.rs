@@ -1723,7 +1723,7 @@ mod tests {
                 let wheels = [frame as f32 / 4. - 1., frame as f32 / 8.];
                 let (none, hover) = (KeySet::default(), Some(HitTarget::KeyWheel(1)));
                 holder.draw_keys(&mut dst, 0, none, none, wheels, hover);
-                let _ = holder.finish.hardware();
+                assert!(Arc::ptr_eq(&holder.hardware, &t.hardware()));
             }
             assert_eq!((decodes(), hardware_decodes()), (packs + 1, parts + 1));
             let (pack, hardware) = (Arc::downgrade(&first), Arc::downgrade(&first.hardware));
@@ -1755,7 +1755,13 @@ mod tests {
             )
         };
         let before = count();
-        for drawer in [ActiveDrawer::Output, ActiveDrawer::Keys, ActiveDrawer::Lfo] {
+        assert!(Arc::ptr_eq(&pa.hardware, &pa.finish.hardware()));
+        for drawer in [
+            ActiveDrawer::Output,
+            ActiveDrawer::Keys,
+            ActiveDrawer::Lfo,
+            ActiveDrawer::Arp,
+        ] {
             for p in [&mut a, &mut b] {
                 p.active_drawer = drawer;
                 p.render(
