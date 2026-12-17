@@ -16,7 +16,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parents[2]
-OLD = Path('/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence')
+OLD = Path('~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence')
 CACHE = Path.home() / '.cache/ms20-chain-comparison-630a20b'
 START, END = 0.13001400000000002, 0.185014
 DURATION, OFFSET, RATE = 0.3, 0.25e-6, 100000.

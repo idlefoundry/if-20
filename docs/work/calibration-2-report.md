@@ -98,7 +98,7 @@ The obsolete compiled stored-Factory check was replaced for recompilation after 
 During the requested pause, the lock-free retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs test fails on old deck hashes after the Factory update.
 Patch code, guard and evidence are untouched; regeneration of that separate evidence belongs to the lead.
 
-The lead released the timing lock after the MC-79 grid finished at 21:34:55; the requested pause is excluded from the limits.
+The lead released the timing lock after the SY-1 grid finished at 21:34:55; the requested pause is excluded from the limits.
 The adopted-Factory ignored test resumes once from the retained caches; the lead now also excludes the stale retained-deck test from the workspace run.
 The adopted-build native readings pass all four stored VCO1 Cs; VCO2 and the complete ignored-test result remain pending at this checkpoint.
 The adopted Factory meets all eight native pitch targets and three halvings, with largest pitch error +1.816873 cents; the same ignored test continues through stored scale checks.

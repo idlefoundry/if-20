@@ -8,7 +8,7 @@
     "wall_seconds": 19.258262671,
     "statistics": {},
     "log_sha256": "d7b4ff8ed6d2a61167170ab37361b8c70257562fa9e047635710550b45ed0deb",
-    "work": "/home/idlewile/.cache/ms20-council-pulse-20261109/vco1-saw-reference",
+    "work": "~/.cache/ms20-council-pulse-20261109/vco1-saw-reference",
     "status": "complete",
     "measured": {
       "mixer_rms_volts": 0.28251303023087687
@@ -25,7 +25,7 @@
     "wall_seconds": 15.525206061,
     "statistics": {},
     "log_sha256": "59571ab4f0dc1ba3eec05a81e274696136749698515caf5f492656661a0bf9dc",
-    "work": "/home/idlewile/.cache/ms20-council-pulse-20261109/drawn",
+    "work": "~/.cache/ms20-council-pulse-20261109/drawn",
     "status": "complete",
     "measured": {
       "saw_peak_volts": 2.7488803350887103,
@@ -50,7 +50,7 @@
     "wall_seconds": 15.380176405,
     "statistics": {},
     "log_sha256": "5f4efa47b27c64013141fae3b87d506cd91ff98e7d839f05121f7d5dce4b5abc",
-    "work": "/home/idlewile/.cache/ms20-council-pulse-20261109/sheet-reset",
+    "work": "~/.cache/ms20-council-pulse-20261109/sheet-reset",
     "status": "complete",
     "measured": {
       "saw_peak_volts": 2.77365074291521,
@@ -75,7 +75,7 @@
     "wall_seconds": 15.755701001,
     "statistics": {},
     "log_sha256": "dd69beae35656b095b20707474f09b24faee6f3ee4e9e3a23378e8022bdf7d15",
-    "work": "/home/idlewile/.cache/ms20-council-pulse-20261109/zero-timing-resistance",
+    "work": "~/.cache/ms20-council-pulse-20261109/zero-timing-resistance",
     "status": "complete",
     "measured": {
       "saw_peak_volts": 2.7812255240686135,
@@ -100,7 +100,7 @@
     "wall_seconds": 14.141705805,
     "statistics": {},
     "log_sha256": "1b52c89492fd27f69a423f83d1c6ce7fa9f641d99a6c18ad2bf00b7620121a15",
-    "work": "/home/idlewile/.cache/ms20-council-pulse-20261109/tight-charge",
+    "work": "~/.cache/ms20-council-pulse-20261109/tight-charge",
     "status": "complete",
     "measured": {
       "saw_peak_volts": 2.7508748640862866,
@@ -125,7 +125,7 @@
     "wall_seconds": 14.078725124,
     "statistics": {},
     "log_sha256": "44d916f2deee2daa2d66907d21e1f7db639fcf1f1cc035c60f7cc4949f4ed153",
-    "work": "/home/idlewile/.cache/ms20-council-pulse-20261109/combination",
+    "work": "~/.cache/ms20-council-pulse-20261109/combination",
     "status": "complete",
     "measured": {
       "saw_peak_volts": 2.763082977501515,

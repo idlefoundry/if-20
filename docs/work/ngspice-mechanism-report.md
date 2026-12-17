@@ -1,6 +1,6 @@
 # Why ngspice stops the replayed filters: report
 
-Research agent, 2026-11-04, on omarchy, branch `w/ngspice-mechanism` from main at fcc50da. Source read: ngspice 47 in `~/.cache/ms20-sources/ngspice-source/ngspice-47/src` (paths below are relative to it). The installed ngspice is an XSPICE build (its code models are installed in `~/.local/opt/ngspice-47/lib/ngspice`), so the XSPICE branches of the transient loop apply. Scripts, decks and logs are in `docs/work/ngspice-mechanism/`.
+Research worker, 2026-11-04, on omarchy, branch `w/ngspice-mechanism` from main at fcc50da. Source read: ngspice 47 in `~/.cache/ms20-sources/ngspice-source/ngspice-47/src` (paths below are relative to it). The installed ngspice is an XSPICE build (its code models are installed in `~/.local/opt/ngspice-47/lib/ngspice`), so the XSPICE branches of the transient loop apply. Scripts, decks and logs are in `docs/work/ngspice-mechanism/`.
 
 ## The mechanism
 

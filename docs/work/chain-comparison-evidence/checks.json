@@ -5,16 +5,16 @@
   "io_priority": "systemd IOSchedulingClass=idle",
   "profile": "debug",
   "environment": {
-    "CARGO_TARGET_DIR": "/home/idlewile/.cache/ms20-target-chain-comparison",
+    "CARGO_TARGET_DIR": "~/.cache/ms20-target-chain-comparison",
     "CARGO_BUILD_JOBS": "4",
     "REQUIRE_NGSPICE": "1",
     "MS20_CHAIN_SHARE_SLOTS": "1",
     "PYTHONDONTWRITEBYTECODE": "1",
-    "MS20_AUX_CACHE": "/home/idlewile/.cache/ms20-chain-comparison-630a20b/verification/aux",
-    "MS20_PITCH_CACHE": "/home/idlewile/.cache/ms20-chain-comparison-630a20b/verification/pitch",
-    "MS20_FILTERS_CACHE": "/home/idlewile/.cache/ms20-chain-comparison-630a20b/verification/filters",
-    "MS20_POWER_CACHE": "/home/idlewile/.cache/ms20-chain-comparison-630a20b/verification/power",
-    "MS20_DEVICES_CACHE": "/home/idlewile/.cache/ms20-chain-comparison-630a20b/verification/devices"
+    "MS20_AUX_CACHE": "~/.cache/ms20-chain-comparison-630a20b/verification/aux",
+    "MS20_PITCH_CACHE": "~/.cache/ms20-chain-comparison-630a20b/verification/pitch",
+    "MS20_FILTERS_CACHE": "~/.cache/ms20-chain-comparison-630a20b/verification/filters",
+    "MS20_POWER_CACHE": "~/.cache/ms20-chain-comparison-630a20b/verification/power",
+    "MS20_DEVICES_CACHE": "~/.cache/ms20-chain-comparison-630a20b/verification/devices"
   },
   "commands": {
     "fmt": {
@@ -28,7 +28,7 @@
       "exit_code": 0,
       "wall_seconds": 0.23476468306034803,
       "child_cpu_seconds": 0.232162,
-      "log": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/docs/work/chain-comparison-evidence/fmt-checks.log",
+      "log": "~/worktrees/ms20-circuit/wt-c0597949/docs/work/chain-comparison-evidence/fmt-checks.log",
       "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     "clippy": {
@@ -45,7 +45,7 @@
       "exit_code": 0,
       "wall_seconds": 0.07880046893842518,
       "child_cpu_seconds": 0.079251,
-      "log": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/docs/work/chain-comparison-evidence/clippy-checks.log",
+      "log": "~/worktrees/ms20-circuit/wt-c0597949/docs/work/chain-comparison-evidence/clippy-checks.log",
       "log_sha256": "02db5a66fa0c60ca8618bd08aac556eac4f3ec863e8630a0d353dba6a0f6e126"
     },
     "workspace": {
@@ -67,7 +67,7 @@
       "exit_code": 0,
       "wall_seconds": 167.26349202892743,
       "child_cpu_seconds": 166.361443,
-      "log": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/docs/work/chain-comparison-evidence/workspace-checks.log",
+      "log": "~/worktrees/ms20-circuit/wt-c0597949/docs/work/chain-comparison-evidence/workspace-checks.log",
       "log_sha256": "c2400d35bbb930db90bf7c5a1d4356979078658caec8f5e8d07b67f8aae0760f",
       "counts": {
         "passed": 168,
@@ -88,7 +88,7 @@
       "exit_code": 0,
       "wall_seconds": 6.5512895761057734,
       "child_cpu_seconds": 12.233095999999987,
-      "log": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/docs/work/chain-comparison-evidence/examples-checks.log",
+      "log": "~/worktrees/ms20-circuit/wt-c0597949/docs/work/chain-comparison-evidence/examples-checks.log",
       "log_sha256": "b0a12e80eca162c9069b443480795ec1e27725cdfd0440df587907a1c1e3bf60",
       "counts": {
         "passed": 13,
@@ -103,7 +103,7 @@
         "unittest",
         "discover",
         "-s",
-        "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/docs/work/chain-comparison-evidence",
+        "~/worktrees/ms20-circuit/wt-c0597949/docs/work/chain-comparison-evidence",
         "-p",
         "test_*.py",
         "-v"
@@ -111,7 +111,7 @@
       "exit_code": 0,
       "wall_seconds": 0.9289618560578674,
       "child_cpu_seconds": 0.9072810000000064,
-      "log": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/docs/work/chain-comparison-evidence/python-checks.log",
+      "log": "~/worktrees/ms20-circuit/wt-c0597949/docs/work/chain-comparison-evidence/python-checks.log",
       "log_sha256": "f8e8e196ef2e54edbb18889549ef565835b967154c8d1fba2a35dd4d61b6acda"
     },
     "raw-gate": {
@@ -123,7 +123,7 @@
       "exit_code": 0,
       "wall_seconds": 0.04310857900418341,
       "child_cpu_seconds": 0.042574999999993146,
-      "log": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/docs/work/chain-comparison-evidence/raw-gate-checks.log",
+      "log": "~/worktrees/ms20-circuit/wt-c0597949/docs/work/chain-comparison-evidence/raw-gate-checks.log",
       "log_sha256": "d10ffbd9f0faa72cd6837063279524e199b59fbc3d035051302a1e8dbc4b36ad"
     },
     "runner": {
@@ -141,7 +141,7 @@
       "exit_code": 0,
       "wall_seconds": 0.06299712392501533,
       "child_cpu_seconds": 0.06234299999999804,
-      "log": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/docs/work/chain-comparison-evidence/runner-checks.log",
+      "log": "~/worktrees/ms20-circuit/wt-c0597949/docs/work/chain-comparison-evidence/runner-checks.log",
       "log_sha256": "cacafc89f8297b9e0baa87a993eb932fe669c7312fc47baf897277bba44234a9"
     }
   },

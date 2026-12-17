@@ -1,6 +1,6 @@
 # Worker brief: the filters, the VCA and output, the envelopes and the modulation generator as typed data, with the review's fixes
 
-Written 2026-10-07 by the lead for one Codex worker. Read `AGENTS.md`, `docs/brief.md`,
+Written 2026-10-07 by the lead for one worker. Read the shared-machine rules, `docs/brief.md`,
 `docs/circuit/conventions.md` and `docs/circuit/review-transcription.md` first; they hold the
 project's rules, and this brief adds to them.
 
@@ -25,7 +25,7 @@ distribution branches R1, R2, R18 to R21), **Eg2** and **ModulationGenerator**, 
 PRODUCTION (service PDF page 4) and KLM-128 (page 6) where named.
 
 1. **Each section as data** in `crates/ms20-circuit/src/circuit/<section>.rs`, in the shape of
-   `power.rs` and the TR-808's sections (`~/Code/808-circuit/crates/tr808-circuit/src/circuit/`):
+   `power.rs` and the TR-808's sections (`<tr808-lab>/crates/<tr808>/src/circuit/`):
    every part by its printed designator, with its value, its nodes in the conventions' terminal
    order, its package pins where it has them, and a note for anything not plainly printed.
    Device models from `crates/ms20-circuit/src/devices.rs` (D15), not the archive's cards.
@@ -74,7 +74,7 @@ it yourself.
 `crates/ms20-lab/src/blocks/`, the sections that are not yours (the pitch side's are merged; another worker
 may be doing KLM-128's and KLM-129's), `main`, any
 other branch, any remote, `~/Code/ms20-reference` (read only), other repositories, the machine's
-settings, other agents' processes. No push, no merge, no download.
+settings, other users' processes. No push, no merge, no download.
 
 ## Done when
 

@@ -1,6 +1,6 @@
 # Worker brief: the VCO cores with the reset as an event, then the pitch path
 
-Written 2026-11-08 by the lead. Read `AGENTS.md`, `docs/brief-realtime.md`, the last records of
+Written 2026-11-08 by the lead. Read the shared-machine rules, `docs/brief-realtime.md`, the last records of
 `docs/decisions.md` (D100 to D116), `docs/work/rt-vco-hi.md` (the first brief, whose scope and
 figures stand) and on `w/rt-vco-hi` its report and `docs/realtime/rt-vco-hi/` first. Then the
 CA-72 (`~/Code/ca-72`, `git show github/main:`): `docs/circuit/numerics.md` ("Real-time

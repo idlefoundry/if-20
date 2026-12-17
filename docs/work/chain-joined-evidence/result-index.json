@@ -7,7 +7,7 @@
       "record": "joined-L3.json",
       "fixture": "joined-L3-fixture.json",
       "native_readiness": "joined-L3-validation.json",
-      "cache": "/home/idlewile/.cache/ms20-chain-joined/native/joined-L3",
+      "cache": "~/.cache/ms20-chain-joined/native/joined-L3",
       "record_sha256": "30bf0d938b3bec28a82a0c9493583218e49ef7823ac0bf215889ef2fa11bc40b"
     },
     "control-L3": {

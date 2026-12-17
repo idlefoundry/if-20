@@ -1,6 +1,6 @@
 # Worker brief: patch cables, the owner's manual's patches, and the reference set's plan
 
-Written 2026-10-07 by the lead for one Codex worker. Read `AGENTS.md`, `docs/brief.md` (its
+Written 2026-10-07 by the lead for one worker. Read the shared-machine rules, `docs/brief.md` (its
 deliverable 14 and the scope), `docs/decisions.md` (D17, D18, D23, D28, D29, D31, D35, D37, D41)
 and `docs/circuit/conventions.md` first.
 
@@ -44,7 +44,7 @@ reference can be planned and run; another worker is choosing the solver settings
 `docs/decisions.md`, `docs/work/STATUS.md`, `docs/circuit/assumptions.md` (the lead's), the
 sections' parts, the device cards, the trims, the solver options, `crates/ms20-lab/src/
 convergence.rs` (another worker's), `main`, any other branch, any remote, `~/Code/ms20-reference`,
-other repositories, the machine's settings, other agents' processes. No push, no merge, no
+other repositories, the machine's settings, other users' processes. No push, no merge, no
 download.
 
 ## Machines

@@ -1,6 +1,6 @@
 # Worker brief: the convergence study, again, on the calibrated voice
 
-Written 2026-10-07 by the lead for one Codex worker. Read `AGENTS.md`, `docs/brief.md`,
+Written 2026-10-07 by the lead for one worker. Read the shared-machine rules, `docs/brief.md`,
 `docs/decisions.md` (D28 to D39), `docs/circuit/convergence.md` (the first study, its thirty runs
 and its tables), `docs/work/smoothness/README.md` and `docs/work/bjt-ohmic/README.md` first.
 
@@ -53,7 +53,7 @@ case's rungs on one machine.
 
 `docs/decisions.md`, `docs/work/STATUS.md`, `docs/circuit/assumptions.md` (the lead's), the
 sections' parts, the device cards, the trims, `main`, any other branch, any remote,
-`~/Code/ms20-reference`, other repositories, the machine's settings, other agents' processes. No
+`~/Code/ms20-reference`, other repositories, the machine's settings, other users' processes. No
 push, no merge, no download.
 
 ## Done when

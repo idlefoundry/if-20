@@ -1,7 +1,7 @@
 D53's bounded study runs on omarchy with ngspice 47, nice 19 and idle I/O priority.
 Every simulator launch goes through scripts/ngspice.sh, which owns the four shared
 slots and the shared timing lock. There is no CPU cap, fixed pause or time chunking.
-The build target is /home/idlewile/.cache/ms20-target-filters-l3, with four Cargo jobs.
+The build target is ~/.cache/ms20-target-filters-l3, with four Cargo jobs.
 
 The example filters_l3 prepares the two L3 decimal audio grids and the L3h window
 from the retained D49 executable. It verifies that the current builder reproduces

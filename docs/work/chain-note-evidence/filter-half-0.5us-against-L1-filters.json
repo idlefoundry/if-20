@@ -1,7 +1,7 @@
 {
   "first": "filter-half-0.5us",
   "second": "L1",
-  "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-ea8c8df4/docs/work/filters-l3-evidence/offset",
+  "other_root": "~/worktrees/ms20-circuit/wt-ea8c8df4/docs/work/filters-l3-evidence/offset",
   "group": "Filters",
   "outputs": {
     "hp_out": {

@@ -215,7 +215,7 @@ macro_rules! for_each_id {
     };
 }
 
-/// Note priority in MONO and UNISON modes (matches CA-72 / CA-74).
+/// Note priority in MONO and UNISON modes (matches the CA-72).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NotePriority {
     Low = 0,
@@ -550,7 +550,7 @@ pub struct Ms20Params {
     #[id = "quality_hi"]
     pub quality_hi: BoolParam,
 
-    // Arpeggiator Panel (Ohr / Olifant arp-contour parity, 14 params)
+    // Arpeggiator Panel (arp-contour parity, 14 params)
     #[id = "arp_on"]
     pub arp_on: BoolParam,
     #[id = "arp_shape"]

@@ -5,7 +5,7 @@
     "L1": {
       "first": "output-L1",
       "second": "output-L3e",
-      "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+      "other_root": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence",
       "group": "Output",
       "outputs": {
         "signal_output": {
@@ -73,7 +73,7 @@
     "L3": {
       "first": "output-L3",
       "second": "output-L3e",
-      "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+      "other_root": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence",
       "group": "Output",
       "outputs": {
         "signal_output": {
@@ -141,7 +141,7 @@
     "L3h": {
       "first": "output-L3h",
       "second": "output-L3e",
-      "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+      "other_root": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence",
       "group": "Output",
       "outputs": {
         "signal_output": {
@@ -209,7 +209,7 @@
     "L3q": {
       "first": "output-L3q",
       "second": "output-L3e",
-      "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+      "other_root": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence",
       "group": "Output",
       "outputs": {
         "signal_output": {
@@ -277,7 +277,7 @@
     "L5": {
       "first": "output-L5",
       "second": "output-L3e",
-      "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+      "other_root": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence",
       "group": "Output",
       "outputs": {
         "signal_output": {
@@ -345,7 +345,7 @@
     "L6": {
       "first": "output-L6",
       "second": "output-L3e",
-      "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+      "other_root": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence",
       "group": "Output",
       "outputs": {
         "signal_output": {
@@ -415,7 +415,7 @@
   "preliminary-control": {
     "first": "output-L3e",
     "second": "output-preliminary-control",
-    "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+    "other_root": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence",
     "group": "Output",
     "outputs": {
       "signal_output": {
@@ -483,7 +483,7 @@
   "preliminary-audio": {
     "first": "output-L3e",
     "second": "output-preliminary-audio",
-    "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+    "other_root": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence",
     "group": "Output",
     "outputs": {
       "signal_output": {
@@ -561,7 +561,7 @@
   "half_step": {
     "first": "output-L1",
     "second": "output-half",
-    "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+    "other_root": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence",
     "group": "Output",
     "outputs": {
       "signal_output": {
@@ -636,7 +636,7 @@
   "chosen-control": {
     "first": "output-L1",
     "second": "output-chosen-control",
-    "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+    "other_root": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence",
     "group": "Output",
     "outputs": {
       "signal_output": {
@@ -711,7 +711,7 @@
   "chosen-audio": {
     "first": "output-L1",
     "second": "output-chosen-audio",
-    "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+    "other_root": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence",
     "group": "Output",
     "outputs": {
       "signal_output": {

@@ -1,7 +1,7 @@
-   Compiling ms20-lab v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-6dd8c941/crates/ms20-lab)
-   Compiling ms20 v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-6dd8c941/crates/ms20)
+   Compiling ms20-lab v0.1.0 (~/worktrees/ms20-circuit/wt-6dd8c941/crates/ms20-lab)
+   Compiling ms20 v0.1.0 (~/worktrees/ms20-circuit/wt-6dd8c941/crates/ms20)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 14.83s
-     Running unittests src/lib.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/ms20-3a87616dd5d170de)
+     Running unittests src/lib.rs (~/.cache/ms20-target-council-fixes/debug/deps/ms20-3a87616dd5d170de)
 
 running 23 tests
 test hi::eg2::tests::contour_rate_and_step_inputs_fail_closed ... ok
@@ -30,7 +30,7 @@ test hi::rev1::tests::newton_tolerance_changes_nothing_measurable ... ok
 
 test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.50s
 
-     Running tests/adapt.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/adapt-a6639df4b47db5d7)
+     Running tests/adapt.rs (~/.cache/ms20-target-council-fixes/debug/deps/adapt-a6639df4b47db5d7)
 
 running 3 tests
 test eg2_operating_point_matches_ngspice ... ok
@@ -39,7 +39,7 @@ test rev2_filters_operating_point_matches_ngspice ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
 
-     Running tests/eg2_boundary.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/eg2_boundary-4c93a9425d1d5fd5)
+     Running tests/eg2_boundary.rs (~/.cache/ms20-target-council-fixes/debug/deps/eg2_boundary-4c93a9425d1d5fd5)
 
 running 4 tests
 test timing_comparison_rejects_nan_short_missing_and_coarse_reference ... ok
@@ -49,7 +49,7 @@ test diagnostic_b_timing_network_with_ngspice_gate_voltages ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.03s
 
-     Running tests/eg2_events.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/eg2_events-91ed4f3d28c08baf)
+     Running tests/eg2_events.rs (~/.cache/ms20-target-council-fixes/debug/deps/eg2_events-91ed4f3d28c08baf)
 
 running 4 tests
 test invalid_controls_and_inputs_fail_closed ... ok
@@ -60,7 +60,7 @@ test control_matrix_against_ngspice ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 207.32s
 
-     Running tests/eg2_hybrid.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/eg2_hybrid-3297eb4487d3ecce)
+     Running tests/eg2_hybrid.rs (~/.cache/ms20-target-council-fixes/debug/deps/eg2_hybrid-3297eb4487d3ecce)
 
 running 2 tests
 test hybrid_memory_edges_smoke ... ok
@@ -68,7 +68,7 @@ test rejected_hybrid_candidate_bounds_its_fine_edge_shortfall ... ok
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.58s
 
-     Running tests/eg2_timing.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/eg2_timing-49b4fd62912dfeac)
+     Running tests/eg2_timing.rs (~/.cache/ms20-target-council-fixes/debug/deps/eg2_timing-49b4fd62912dfeac)
 
 running 2 tests
 test timing_network_rejects_invalid_inputs_and_controls ... ok
@@ -76,7 +76,7 @@ test supplied_gate_edges_and_control_extremes_have_finite_outputs_and_no_caps ..
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
 
-     Running tests/hi_filter.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/hi_filter-c01b2aba8ba3ac9d)
+     Running tests/hi_filter.rs (~/.cache/ms20-target-council-fixes/debug/deps/hi_filter-c01b2aba8ba3ac9d)
 
 running 2 tests
 test filter_fidelity_measurements_reject_short_nonfinite_and_silent_inputs ... ok
@@ -84,7 +84,7 @@ test lp_seven_peak_seven_drive_one_has_bounded_harmonic_error_against_ngspice ..
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.58s
 
-     Running tests/hi_rev1.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/hi_rev1-453a9a4c6142ab40)
+     Running tests/hi_rev1.rs (~/.cache/ms20-target-council-fixes/debug/deps/hi_rev1-453a9a4c6142ab40)
 
 running 6 tests
 test hi_cutoff_sweep_follows_ngspice ... ok
@@ -96,7 +96,7 @@ test harmonics_at_the_takes_drive_match_ngspice ... ok
 
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.82s
 
-     Running tests/hi_rev1_ac.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/hi_rev1_ac-e968b93b8521b570)
+     Running tests/hi_rev1_ac.rs (~/.cache/ms20-target-council-fixes/debug/deps/hi_rev1_ac-e968b93b8521b570)
 
 running 6 tests
 test hi_vca_law_matches_ngspice ... ok
@@ -108,7 +108,7 @@ test resonance_at_every_cutoff_and_peak_mark_matches_ngspice ... ok
 
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.75s
 
-     Running tests/hi_switch.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/hi_switch-59d4673e2cf98b56)
+     Running tests/hi_switch.rs (~/.cache/ms20-target-council-fixes/debug/deps/hi_switch-59d4673e2cf98b56)
 
 running 3 tests
 test hi_rate_change_carries_the_state_without_a_step ... ok
@@ -117,20 +117,20 @@ test hi_rate_change_sweep_follows_ngspice ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 18.76s
 
-     Running tests/lm13600.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/lm13600-152782f3a6035341)
+     Running tests/lm13600.rs (~/.cache/ms20-target-council-fixes/debug/deps/lm13600-152782f3a6035341)
 
 running 1 test
 test the_lm13600_device_follows_its_transistors ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.52s
 
-     Running unittests src/lib.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/ms20_circuit-5575adbcc4ba2f02)
+     Running unittests src/lib.rs (~/.cache/ms20-target-council-fixes/debug/deps/ms20_circuit-5575adbcc4ba2f02)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src/lib.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/ms20_lab-cd9e861749d9ea42)
+     Running unittests src/lib.rs (~/.cache/ms20-target-council-fixes/debug/deps/ms20_lab-cd9e861749d9ea42)
 
 running 8 tests
 test block_chain::continuation::tests::refining_one_replay_cut_leaves_other_rate_unchanged ... ok
@@ -144,19 +144,19 @@ test block_chain::calibration_endpoint_tests::calibration_stop_matches_replay_an
 
 test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running unittests src/bin/measure-recording.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/measure_recording-1dc60792dbcd4f96)
+     Running unittests src/bin/measure-recording.rs (~/.cache/ms20-target-council-fixes/debug/deps/measure_recording-1dc60792dbcd4f96)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src/bin/ms20-lab.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/ms20_lab-ae303e11badb91e4)
+     Running unittests src/bin/ms20-lab.rs (~/.cache/ms20-target-council-fixes/debug/deps/ms20_lab-ae303e11badb91e4)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/aux_equivalence.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/aux_equivalence-d8de7573bf83eced)
+     Running tests/aux_equivalence.rs (~/.cache/ms20-target-council-fixes/debug/deps/aux_equivalence-d8de7573bf83eced)
 
 running 2 tests
 test reviewed_auxiliary_and_archive_esp_elements_map_both_ways_with_named_fixes ... ok
@@ -164,7 +164,7 @@ test auxiliary_equivalence_rejects_mutated_values_nodes_models_helpers_and_inven
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests/aux_runs.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/aux_runs-1ce391f312039077)
+     Running tests/aux_runs.rs (~/.cache/ms20-target-council-fixes/debug/deps/aux_runs-1ce391f312039077)
 
 running 4 tests
 test esp_log_accepts_only_ordered_gmin_failures_recovered_by_source_stepping ... ok
@@ -174,7 +174,7 @@ test each_auxiliary_section_converges_for_five_ms ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
 
-     Running tests/aux_tables.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/aux_tables-1b3583c932131196)
+     Running tests/aux_tables.rs (~/.cache/ms20-target-council-fixes/debug/deps/aux_tables-1b3583c932131196)
 
 running 4 tests
 test wheel_track_and_button_states_preserve_the_drawn_total ... ok
@@ -184,7 +184,7 @@ test aux_tables_match_code_and_netlist_part_for_part ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/block_chain.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/block_chain-4af5ea7734cc5111)
+     Running tests/block_chain.rs (~/.cache/ms20-target-council-fixes/debug/deps/block_chain-4af5ea7734cc5111)
 
 running 13 tests
 test group_transient_gate_rejects_nan_short_missing_tool_coarse_and_wrong_rails ... ok
@@ -203,7 +203,7 @@ test native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes ... ok
 
 test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.22s
 
-     Running tests/calibration.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/calibration-73debbe1ec164680)
+     Running tests/calibration.rs (~/.cache/ms20-target-council-fixes/debug/deps/calibration-73debbe1ec164680)
 
 running 13 tests
 test calibration_requires_the_tool_even_with_a_populated_cache ... ok
@@ -222,7 +222,7 @@ test calibration_uses_the_validated_serialized_end_time_and_still_rejects_short_
 
 test result: ok. 12 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/convergence.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/convergence-b7fd37fca568ff13)
+     Running tests/convergence.rs (~/.cache/ms20-target-council-fixes/debug/deps/convergence-b7fd37fca568ff13)
 
 running 16 tests
 test a_cpu_limited_rung_requires_cpu_and_exit_evidence_and_no_simulator_error ... ok
@@ -244,7 +244,7 @@ test comparisons_enforce_node_times_audio_and_pitch_targets_independently ... ok
 
 test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.02s
 
-     Running tests/devices.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/devices-40b6a5b1802cb1d1)
+     Running tests/devices.rs (~/.cache/ms20-target-council-fixes/debug/deps/devices-40b6a5b1802cb1d1)
 
 running 35 tests
 test cd4007_channel_pad_charge_is_an_explicit_assumption ... ok
@@ -285,7 +285,7 @@ test upc339_proxy_response_saturation_sink_and_bias ... ok
 
 test result: ok. 35 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.77s
 
-     Running tests/eg2_hi.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/eg2_hi-4db323a9649c3261)
+     Running tests/eg2_hi.rs (~/.cache/ms20-target-council-fixes/debug/deps/eg2_hi-4db323a9649c3261)
 
 running 2 tests
 test fine_eg2_bench_rejects_missing_tool_and_invalid_windows ... ok
@@ -293,7 +293,7 @@ test fine_eg2_bench_completes_and_enforces_one_us_around_all_edges ... ok
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.17s
 
-     Running tests/esp.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/esp-e938f9e68cb4d08e)
+     Running tests/esp.rs (~/.cache/ms20-target-council-fixes/debug/deps/esp-e938f9e68cb4d08e)
 
 running 8 tests
 test esp_ac_guard_rejects_nonfinite_short_missing_and_wrong_frequency_grid ... ok
@@ -307,7 +307,7 @@ test esp_converter_tracks_settled_points_below_the_manual_cv_ceiling ... ok
 
 test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.77s
 
-     Running tests/filters_equivalence.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/filters_equivalence-378424d1611d43fe)
+     Running tests/filters_equivalence.rs (~/.cache/ms20-target-council-fixes/debug/deps/filters_equivalence-378424d1611d43fe)
 
 running 2 tests
 test reviewed_filter_vca_envelope_mg_elements_and_typed_parts_are_bijective ... ok
@@ -315,7 +315,7 @@ test filter_equivalence_rejects_changed_values_nodes_models_missing_and_extra_pa
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests/filters_runs.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/filters_runs-63f477d3efc093c5)
+     Running tests/filters_runs.rs (~/.cache/ms20-target-council-fixes/debug/deps/filters_runs-63f477d3efc093c5)
 
 running 4 tests
 test filter_convergence_validation_rejects_nan_short_missing_and_coarse_vectors ... ok
@@ -325,7 +325,7 @@ test each_filter_side_section_and_all_twelve_voice_sections_converge_for_five_ms
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
 
-     Running tests/filters_tables.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/filters_tables-4971007f0c260e63)
+     Running tests/filters_tables.rs (~/.cache/ms20-target-council-fixes/debug/deps/filters_tables-4971007f0c260e63)
 
 running 3 tests
 test filter_inventory_classes_and_package_pins_match_sources ... ok
@@ -334,7 +334,7 @@ test filter_side_tables_match_code_and_netlist_part_for_part ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/isolate.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/isolate-90407a3a1048490c)
+     Running tests/isolate.rs (~/.cache/ms20-target-council-fixes/debug/deps/isolate-90407a3a1048490c)
 
 running 3 tests
 test isolation_runner_rejects_missing_tool_before_using_retained_files ... ok
@@ -343,7 +343,7 @@ test isolation_decks_preserve_models_options_contacts_and_selected_typed_parts .
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 
-     Running tests/klm307.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/klm307-1a836391fd2fcad5)
+     Running tests/klm307.rs (~/.cache/ms20-target-council-fixes/debug/deps/klm307-1a836391fd2fcad5)
 
 running 4 tests
 test the_board_parts_carry_the_drawings_values ... ok
@@ -353,14 +353,14 @@ test the_voice_builds_either_filter_and_old_trims_read_the_middle ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/korg35_devices.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/korg35_devices-b867bea4533439d0)
+     Running tests/korg35_devices.rs (~/.cache/ms20-target-council-fixes/debug/deps/korg35_devices-b867bea4533439d0)
 
 running 1 test
 test all_sections_outside_korg35_chips_keep_byte_identical_netlists ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/patches.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/patches-1e888a4019258813)
+     Running tests/patches.rs (~/.cache/ms20-target-council-fixes/debug/deps/patches-1e888a4019258813)
 
 running 13 tests
 test cables_reject_two_plugs_in_a_jack_self_connections_and_excluded_phones ... ok
@@ -379,7 +379,7 @@ test every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start ... ok
 
 test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.85s
 
-     Running tests/pitch_equivalence.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/pitch_equivalence-2a6088cf5ecbe6b5)
+     Running tests/pitch_equivalence.rs (~/.cache/ms20-target-council-fixes/debug/deps/pitch_equivalence-2a6088cf5ecbe6b5)
 
 running 2 tests
 test reviewed_pitch_elements_and_typed_parts_are_bijective_with_named_fixes ... ok
@@ -387,7 +387,7 @@ test equivalence_rejects_changed_values_nodes_models_missing_and_extra_parts ...
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/pitch_runs.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/pitch_runs-371ca64a2b04f68c)
+     Running tests/pitch_runs.rs (~/.cache/ms20-target-council-fixes/debug/deps/pitch_runs-371ca64a2b04f68c)
 
 running 3 tests
 test convergence_validation_rejects_nan_short_missing_and_coarse_vectors ... ok
@@ -396,7 +396,7 @@ test each_pitch_section_and_all_six_together_converge_for_five_ms ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
 
-     Running tests/pitch_tables.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/pitch_tables-422e362196d1a8ea)
+     Running tests/pitch_tables.rs (~/.cache/ms20-target-council-fixes/debug/deps/pitch_tables-422e362196d1a8ea)
 
 running 4 tests
 test pitch_inventory_classes_and_package_pins_match_sources ... ok
@@ -406,7 +406,7 @@ test keyboard_seventeen_shunt_candidates_remove_only_the_named_interior_shunt ..
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/power.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/power-daa219811f4c1c54)
+     Running tests/power.rs (~/.cache/ms20-target-council-fixes/debug/deps/power-daa219811f4c1c54)
 
 running 9 tests
 test power_table_and_netlist_match_each_drawn_part ... ok
@@ -421,7 +421,7 @@ test supply_converges_and_rails_meet_sheet_limits_in_all_four_cases ... ok
 
 test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
 
-     Running tests/recordings.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/recordings-af574204eb702812)
+     Running tests/recordings.rs (~/.cache/ms20-target-council-fixes/debug/deps/recordings-af574204eb702812)
 
 running 15 tests
 test banded_spectrogram_recovers_modulation_beneath_an_audio_component ... ok
@@ -442,7 +442,7 @@ test recording_sources_regenerate_committed_data_and_tables ... ok
 
 test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.72s
 
-     Running tests/vco2_pulse_study.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/vco2_pulse_study-0022600fcc513b57)
+     Running tests/vco2_pulse_study.rs (~/.cache/ms20-target-council-fixes/debug/deps/vco2_pulse_study-0022600fcc513b57)
 
 running 3 tests
 test pulse_measurements_reject_nonfinite_short_missing_and_silent_inputs ... ok
@@ -451,7 +451,7 @@ test pulse_study_rejects_missing_or_wrong_simulators_and_retains_exact_deck_iden
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests/voice.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/voice-55c47c7b4232a501)
+     Running tests/voice.rs (~/.cache/ms20-target-council-fixes/debug/deps/voice-55c47c7b4232a501)
 
 running 16 tests
 test cable_reachability_adds_connected_modules_transitively_without_rail_connections ... ok

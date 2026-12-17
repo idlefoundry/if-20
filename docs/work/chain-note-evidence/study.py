@@ -11,8 +11,8 @@ import time
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parents[2]
 EXAMPLE = Path.home() / '.cache/ms20-target-chain-note/debug/examples/chain_note'
-OLD = Path('/home/idlewile/.t3/worktrees/ms20-circuit/t3-ea8c8df4/docs/work/filters-l3-evidence/offset')
-STUDY = Path('/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study')
+OLD = Path('~/worktrees/ms20-circuit/wt-ea8c8df4/docs/work/filters-l3-evidence/offset')
+STUDY = Path('~/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study')
 
 
 def read(path):

@@ -2,8 +2,8 @@
 
 Requested by the lead on 2026-11-05 after the matched solver observation.
 This is a fresh cross-vendor review under the circuit-plugin review workflow.
-Use T3's supplied checkout and branch; no additional checkout or subagents.
-Read AGENTS.md and docs/brief.md first. Review the sources, current transcription,
+Use the supplied checkout and branch; no additional checkout or subagents.
+Read the shared-machine rules and docs/brief.md first. Review the sources, current transcription,
 model equations and the bounded solver-observation result below. No parent chat
 history is needed. Produce a committed source-backed report; do not change code.
 

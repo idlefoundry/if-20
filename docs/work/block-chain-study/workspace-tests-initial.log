@@ -1,5 +1,5 @@
-   Compiling ms20-lab v0.1.0 (/home/idlewile/Code/ms20-circuit-w-block-chain/crates/ms20-lab)
-   Compiling ms20-circuit v0.1.0 (/home/idlewile/Code/ms20-circuit-w-block-chain/crates/ms20-circuit)
+   Compiling ms20-lab v0.1.0 (~/Code/ms20-circuit-w-block-chain/crates/ms20-lab)
+   Compiling ms20-circuit v0.1.0 (~/Code/ms20-circuit-w-block-chain/crates/ms20-circuit)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 8.19s
      Running unittests src/lib.rs (target/block-chain/debug/deps/ms20_circuit-361f4e1a136e5f13)
 
@@ -294,10 +294,10 @@ Measured Oscillator1 complete/pulsePW5.wav
 Measured Oscillator1 complete/noise.wav
 
 Traceback (most recent call last):
-  File "/home/idlewile/Code/ms20-circuit-w-block-chain/crates/ms20-lab/../../scripts/measure-recordings.py", line 315, in <module>
+  File "~/Code/ms20-circuit-w-block-chain/crates/ms20-lab/../../scripts/measure-recordings.py", line 315, in <module>
     main()
     ~~~~^^
-  File "/home/idlewile/Code/ms20-circuit-w-block-chain/crates/ms20-lab/../../scripts/measure-recordings.py", line 308, in main
+  File "~/Code/ms20-circuit-w-block-chain/crates/ms20-lab/../../scripts/measure-recordings.py", line 308, in main
     raise ValueError("Committed recording data or tables differ from regeneration.")
 ValueError: Committed recording data or tables differ from regeneration.
 

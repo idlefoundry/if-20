@@ -1,6 +1,6 @@
 # Worker brief: replay grids on exact binary fractions of a second
 
-Written 2026-11-04 by the lead for one Codex worker. Read `AGENTS.md`, the last records of
+Written 2026-11-04 by the lead for one worker. Read the shared-machine rules, the last records of
 `docs/decisions.md` (D45 to D51), `docs/work/filter-time-report.md` and its evidence (on
 `w/filter-time`), and `docs/work/block-chain-continuation.md` first.
 
@@ -42,7 +42,7 @@ so they sit at nice 19 under `ionice -c3`, with `CARGO_BUILD_JOBS=4`. Another wo
 
 `docs/decisions.md`, `docs/work/STATUS.md`, `docs/circuit/assumptions.md` (the lead's), any part
 value, trim, device card or solver option, ngspice itself, `main`, any other branch, any remote,
-`~/Code/ms20-reference`, other repositories, the machine's settings, other agents' processes. No
+`~/Code/ms20-reference`, other repositories, the machine's settings, other users' processes. No
 push, no merge, no download. Put proposals in your report.
 
 ## Done when

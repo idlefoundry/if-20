@@ -1,7 +1,7 @@
 # Worker brief: the whole voice from the typed sections, one note, timed, heard
 
-Written 2026-10-07 by the lead for one Codex worker (amended before it started: KLM-128's modules join
-later). Read `AGENTS.md`, `docs/brief.md`,
+Written 2026-10-07 by the lead for one worker (amended before it started: KLM-128's modules join
+later). Read the shared-machine rules, `docs/brief.md`,
 `docs/circuit/conventions.md`, `docs/decisions.md` (D17, D18, D20, D21) and
 `docs/work/voice-first-run-report.md` first; they hold the project's rules, and this brief adds
 to them.
@@ -53,7 +53,7 @@ the data-sheet device models, each converging alone. Join them and run one note.
 `docs/decisions.md`, `docs/work/STATUS.md`, `docs/circuit/assumptions.md` (the lead's), the
 sections' parts (if one is wrong, say so in the report with the evidence; don't edit it),
 `main`, any other branch, any remote, `~/Code/ms20-reference`, other repositories, the machine's
-settings, other agents' processes. No push, no merge, no download.
+settings, other users' processes. No push, no merge, no download.
 
 ## The machine
 

@@ -2,7 +2,7 @@
   "machine": "omarchy",
   "source_commit": "d0d9e3af606e5b4626ed5ad43818d9f9dabbbf21",
   "profile": "debug",
-  "cargo_target_dir": "/home/idlewile/.cache/ms20-target-chain-note",
+  "cargo_target_dir": "~/.cache/ms20-target-chain-note",
   "cargo_build_jobs": 4,
   "nice": 19,
   "io_priority": "idle, ionice -c3",

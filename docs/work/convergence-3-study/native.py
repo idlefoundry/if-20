@@ -9,7 +9,7 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[3]
 TEMPLATES = Path(__file__).resolve().parent
 RECORDS = Path(os.environ.get('CONVERGENCE_3_RECORDS', TEMPLATES)).resolve()
-BASE = os.environ.get('CONVERGENCE_3_WINDOWS', r'C:\Users\idlewile\ms20-runs\convergence-3-20261007')
+BASE = os.environ.get('CONVERGENCE_3_WINDOWS', r'C:\Users\lab\ms20-runs\convergence-3-20261007')
 SSH = ['ssh', '-o', 'BatchMode=yes', 'windows']
 RUNNER = ROOT / 'target/convergence-3/runner'
 LABELS = ['L0', 'L1', 'L3', 'L3h', 'L3q', 'L3e', 'L5']

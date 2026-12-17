@@ -90,7 +90,7 @@
   "body_sha256": "361e8fc3dc03add93c66d5434a9597f7cb332f22a153c36373b26f7b4ee5ca79",
   "executable_deck_sha256": "c8d89321a922e8cab1f39aca36288878f5c0ec7d59baf53812ef777c8510c1c3",
   "sources": {
-    "baseline": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c90ede71/docs/work/korg35-devices-evidence/cache/3c14e3430c6a63475b3bc866fe11e7cd37600b3192f559fe27dd7159362ec7e7/circuit.cir",
+    "baseline": "~/worktrees/ms20-circuit/wt-c90ede71/docs/work/korg35-devices-evidence/cache/3c14e3430c6a63475b3bc866fe11e7cd37600b3192f559fe27dd7159362ec7e7/circuit.cir",
     "baseline_sha256": "41b6272552460ab292adb3203ff5ecc4c158bdbfd4520faee7f4c100eac33a2e",
     "sources": [
       {

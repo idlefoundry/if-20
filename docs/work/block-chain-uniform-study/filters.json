@@ -500,7 +500,7 @@
       }
     },
     "grid-filters-audio-100000-1000000": {
-      "error": "unaccepted voice diagnostic: doAnalyses: TRAN:  Timestep too small; time = 0.06262, timestep = 3.125e-19: trouble with j2sk94-instance j_hp_ic9_q4; ngspice process: ngspice reported errors:\ndoAnalyses: TRAN:  Timestep too small; time = 0.06262, timestep = 3.125e-19: trouble with j2sk94-instance j_hp_ic9_q4\ntran simulation(s) aborted; /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/9d0db03a6122fe79288a955fa3e0df16c830617c241e790cea336016c9089483",
+      "error": "unaccepted voice diagnostic: doAnalyses: TRAN:  Timestep too small; time = 0.06262, timestep = 3.125e-19: trouble with j2sk94-instance j_hp_ic9_q4; ngspice process: ngspice reported errors:\ndoAnalyses: TRAN:  Timestep too small; time = 0.06262, timestep = 3.125e-19: trouble with j2sk94-instance j_hp_ic9_q4\ntran simulation(s) aborted; ~/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/9d0db03a6122fe79288a955fa3e0df16c830617c241e790cea336016c9089483",
       "failure": {
         "identity": {
           "netlist_sha256": "e2a030ee5f9fdb69b4fa057da559e3c53b49028b9fa883b87038200ed5e31287",
@@ -702,7 +702,7 @@
       }
     },
     "grid-filters-audio-100000-2000000": {
-      "error": "unaccepted voice diagnostic: doAnalyses: TRAN:  Timestep too small; time = 0.06285, timestep = 3.125e-19: trouble with j2sk94-instance j_hp_ic9_q4; ngspice process: ngspice reported errors:\ndoAnalyses: TRAN:  Timestep too small; time = 0.06285, timestep = 3.125e-19: trouble with j2sk94-instance j_hp_ic9_q4\ntran simulation(s) aborted; /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/6f37e0580e40b9bbb2ce5f361c92ef0f3cd3fb45a2739bf9338754685b99dd76",
+      "error": "unaccepted voice diagnostic: doAnalyses: TRAN:  Timestep too small; time = 0.06285, timestep = 3.125e-19: trouble with j2sk94-instance j_hp_ic9_q4; ngspice process: ngspice reported errors:\ndoAnalyses: TRAN:  Timestep too small; time = 0.06285, timestep = 3.125e-19: trouble with j2sk94-instance j_hp_ic9_q4\ntran simulation(s) aborted; ~/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/6f37e0580e40b9bbb2ce5f361c92ef0f3cd3fb45a2739bf9338754685b99dd76",
       "failure": {
         "identity": {
           "netlist_sha256": "34e12213c881369fb96c56358e79dd7d076058045ac3bf007a75b96e5d9296a6",
@@ -856,7 +856,7 @@
       }
     },
     "filters-L3e-c100000-a1000000": {
-      "error": "unaccepted voice diagnostic: doAnalyses: TRAN:  Timestep too small; time = 0.06262, timestep = 3.125e-19: trouble with j2sk94-instance j_hp_ic9_q4; ngspice process: ngspice reported errors:\ndoAnalyses: TRAN:  Timestep too small; time = 0.06262, timestep = 3.125e-19: trouble with j2sk94-instance j_hp_ic9_q4\ntran simulation(s) aborted; /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/9d0db03a6122fe79288a955fa3e0df16c830617c241e790cea336016c9089483",
+      "error": "unaccepted voice diagnostic: doAnalyses: TRAN:  Timestep too small; time = 0.06262, timestep = 3.125e-19: trouble with j2sk94-instance j_hp_ic9_q4; ngspice process: ngspice reported errors:\ndoAnalyses: TRAN:  Timestep too small; time = 0.06262, timestep = 3.125e-19: trouble with j2sk94-instance j_hp_ic9_q4\ntran simulation(s) aborted; ~/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/9d0db03a6122fe79288a955fa3e0df16c830617c241e790cea336016c9089483",
       "failure": {
         "identity": {
           "netlist_sha256": "e2a030ee5f9fdb69b4fa057da559e3c53b49028b9fa883b87038200ed5e31287",
@@ -1450,7 +1450,7 @@
       }
     },
     "filters-L3h-c100000-a1000000": {
-      "error": "unaccepted voice diagnostic: doAnalyses: TRAN:  Timestep too small; time = 0.25001, timestep = 1.25e-18: trouble with j2sk94-instance j_lp_ic10_q4; ngspice process: ngspice reported errors:\ndoAnalyses: TRAN:  Timestep too small; time = 0.25001, timestep = 1.25e-18: trouble with j2sk94-instance j_lp_ic10_q4\ntran simulation(s) aborted; /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/cb7ef7964c43937579518470e59963c0db11e34e3aa0d68c15331c7597b1f83c",
+      "error": "unaccepted voice diagnostic: doAnalyses: TRAN:  Timestep too small; time = 0.25001, timestep = 1.25e-18: trouble with j2sk94-instance j_lp_ic10_q4; ngspice process: ngspice reported errors:\ndoAnalyses: TRAN:  Timestep too small; time = 0.25001, timestep = 1.25e-18: trouble with j2sk94-instance j_lp_ic10_q4\ntran simulation(s) aborted; ~/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/cb7ef7964c43937579518470e59963c0db11e34e3aa0d68c15331c7597b1f83c",
       "failure": {
         "identity": {
           "netlist_sha256": "e2a030ee5f9fdb69b4fa057da559e3c53b49028b9fa883b87038200ed5e31287",
@@ -1652,7 +1652,7 @@
       }
     },
     "filters-L3q-c100000-a1000000": {
-      "error": "unaccepted voice diagnostic: doAnalyses: TRAN:  Timestep too small; time = 0.12503, timestep = 6.25e-19: trouble with j2sk94-instance j_hp_ic9_q4; ngspice process: ngspice reported errors:\ndoAnalyses: TRAN:  Timestep too small; time = 0.12503, timestep = 6.25e-19: trouble with j2sk94-instance j_hp_ic9_q4\ntran simulation(s) aborted; /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/ec34c29b62d1d586c1f3b110154753705586d1ea8525974c8af806ab9792ad9e",
+      "error": "unaccepted voice diagnostic: doAnalyses: TRAN:  Timestep too small; time = 0.12503, timestep = 6.25e-19: trouble with j2sk94-instance j_hp_ic9_q4; ngspice process: ngspice reported errors:\ndoAnalyses: TRAN:  Timestep too small; time = 0.12503, timestep = 6.25e-19: trouble with j2sk94-instance j_hp_ic9_q4\ntran simulation(s) aborted; ~/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/ec34c29b62d1d586c1f3b110154753705586d1ea8525974c8af806ab9792ad9e",
       "failure": {
         "identity": {
           "netlist_sha256": "e2a030ee5f9fdb69b4fa057da559e3c53b49028b9fa883b87038200ed5e31287",
@@ -1809,8 +1809,8 @@
   "results": {
     "grid-filters-audio-1000000-incomplete-pair": {
       "passes": false,
-      "coarse_error": "unaccepted voice diagnostic: doAnalyses: TRAN:  Timestep too small; time = 0.06262, timestep = 3.125e-19: trouble with j2sk94-instance j_hp_ic9_q4; ngspice process: ngspice reported errors:\ndoAnalyses: TRAN:  Timestep too small; time = 0.06262, timestep = 3.125e-19: trouble with j2sk94-instance j_hp_ic9_q4\ntran simulation(s) aborted; /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/9d0db03a6122fe79288a955fa3e0df16c830617c241e790cea336016c9089483",
-      "fine_error": "unaccepted voice diagnostic: doAnalyses: TRAN:  Timestep too small; time = 0.06285, timestep = 3.125e-19: trouble with j2sk94-instance j_hp_ic9_q4; ngspice process: ngspice reported errors:\ndoAnalyses: TRAN:  Timestep too small; time = 0.06285, timestep = 3.125e-19: trouble with j2sk94-instance j_hp_ic9_q4\ntran simulation(s) aborted; /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/6f37e0580e40b9bbb2ce5f361c92ef0f3cd3fb45a2739bf9338754685b99dd76",
+      "coarse_error": "unaccepted voice diagnostic: doAnalyses: TRAN:  Timestep too small; time = 0.06262, timestep = 3.125e-19: trouble with j2sk94-instance j_hp_ic9_q4; ngspice process: ngspice reported errors:\ndoAnalyses: TRAN:  Timestep too small; time = 0.06262, timestep = 3.125e-19: trouble with j2sk94-instance j_hp_ic9_q4\ntran simulation(s) aborted; ~/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/9d0db03a6122fe79288a955fa3e0df16c830617c241e790cea336016c9089483",
+      "fine_error": "unaccepted voice diagnostic: doAnalyses: TRAN:  Timestep too small; time = 0.06285, timestep = 3.125e-19: trouble with j2sk94-instance j_hp_ic9_q4; ngspice process: ngspice reported errors:\ndoAnalyses: TRAN:  Timestep too small; time = 0.06285, timestep = 3.125e-19: trouble with j2sk94-instance j_hp_ic9_q4\ntran simulation(s) aborted; ~/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/6f37e0580e40b9bbb2ce5f361c92ef0f3cd3fb45a2739bf9338754685b99dd76",
       "rates_hz": {
         "control_hz": 100000.0,
         "audio_hz": 1000000.0
@@ -1850,7 +1850,7 @@
   "preliminary_grid_error": "Receiving grid pair is incomplete; retained numerical failures do not approve a grid.",
   "rungs": {
     "L3e": {
-      "error": "unaccepted voice diagnostic: doAnalyses: TRAN:  Timestep too small; time = 0.06262, timestep = 3.125e-19: trouble with j2sk94-instance j_hp_ic9_q4; ngspice process: ngspice reported errors:\ndoAnalyses: TRAN:  Timestep too small; time = 0.06262, timestep = 3.125e-19: trouble with j2sk94-instance j_hp_ic9_q4\ntran simulation(s) aborted; /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/9d0db03a6122fe79288a955fa3e0df16c830617c241e790cea336016c9089483"
+      "error": "unaccepted voice diagnostic: doAnalyses: TRAN:  Timestep too small; time = 0.06262, timestep = 3.125e-19: trouble with j2sk94-instance j_hp_ic9_q4; ngspice process: ngspice reported errors:\ndoAnalyses: TRAN:  Timestep too small; time = 0.06262, timestep = 3.125e-19: trouble with j2sk94-instance j_hp_ic9_q4\ntran simulation(s) aborted; ~/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/9d0db03a6122fe79288a955fa3e0df16c830617c241e790cea336016c9089483"
     },
     "L1": {
       "run": {
@@ -2283,7 +2283,7 @@
       }
     },
     "L3h": {
-      "error": "unaccepted voice diagnostic: doAnalyses: TRAN:  Timestep too small; time = 0.25001, timestep = 1.25e-18: trouble with j2sk94-instance j_lp_ic10_q4; ngspice process: ngspice reported errors:\ndoAnalyses: TRAN:  Timestep too small; time = 0.25001, timestep = 1.25e-18: trouble with j2sk94-instance j_lp_ic10_q4\ntran simulation(s) aborted; /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/cb7ef7964c43937579518470e59963c0db11e34e3aa0d68c15331c7597b1f83c"
+      "error": "unaccepted voice diagnostic: doAnalyses: TRAN:  Timestep too small; time = 0.25001, timestep = 1.25e-18: trouble with j2sk94-instance j_lp_ic10_q4; ngspice process: ngspice reported errors:\ndoAnalyses: TRAN:  Timestep too small; time = 0.25001, timestep = 1.25e-18: trouble with j2sk94-instance j_lp_ic10_q4\ntran simulation(s) aborted; ~/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/cb7ef7964c43937579518470e59963c0db11e34e3aa0d68c15331c7597b1f83c"
     }
   },
   "error": "Task stop rule: three experiments without an identified cause; no further simulation is launched."

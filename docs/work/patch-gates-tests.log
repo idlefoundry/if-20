@@ -1,8 +1,8 @@
 Date: 2026-11-08. Machine: omarchy. Baseline: c3cd57b. Branch: w/patch-gates.
 Command: REQUIRE_NGSPICE=1 cargo test -p ms20-lab --test patches
 Scheduling: nice 19, ionice -c3. CARGO_BUILD_JOBS=4 for Cargo commands.
-CARGO_TARGET_DIR=/home/idlewile/.cache/ms20-target-patch-gates; CARGO_NET_OFFLINE=true.
-MS20_PATCH_CACHE=/home/idlewile/.cache/ms20-patch-gates-native-c889e0ad for tests.
+CARGO_TARGET_DIR=~/.cache/ms20-target-patch-gates; CARGO_NET_OFFLINE=true.
+MS20_PATCH_CACHE=~/.cache/ms20-patch-gates-native-c889e0ad for tests.
 Exit status: 0.
 
    Compiling libc v0.2.190
@@ -10,12 +10,12 @@ Exit status: 0.
    Compiling bitflags v2.13.2
    Compiling once_cell v1.21.4
    Compiling fastrand v2.5.0
-   Compiling ms20-lab v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-c889e0ad/crates/ms20-lab)
+   Compiling ms20-lab v0.1.0 (~/worktrees/ms20-circuit/wt-c889e0ad/crates/ms20-lab)
    Compiling rustix v1.1.5
    Compiling getrandom v0.4.3
    Compiling tempfile v3.27.0
     Finished `test` profile [unoptimized + debuginfo] target(s) in 2.28s
-     Running tests/patches.rs (/home/idlewile/.cache/ms20-target-patch-gates/debug/deps/patches-164251c7c03adc29)
+     Running tests/patches.rs (~/.cache/ms20-target-patch-gates/debug/deps/patches-164251c7c03adc29)
 
 running 12 tests
 test cables_reject_two_plugs_in_a_jack_self_connections_and_excluded_phones ... ok

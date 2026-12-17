@@ -21,8 +21,7 @@ SCALE_TAKES = {  # stage: (vco, wave, footage multiplier re 8')
 }
 VCO2_ROUGH = 2 ** (-36 / 1200)    # notes.md: VCO2 about 36 cents flat at PITCH centre (search start only)
 NH = 20
-PRIOR_DOCS = Path('/private/tmp/claude-501/-Users-idlewile-Code-MS20-Reference-2026-11-06/'
-                  '3d27db9c-7f49-4ac5-be54-225245ccfd07/scratchpad/ms20docs/docs/calibration/reference-2026-11-06')
+PRIOR_DOCS = Path(__file__).resolve().parents[4] / 'docs/calibration/reference-2026-11-06'
 PROJECT = SESSION.parent       # the 2026-11-06 capture project (receipts, media, tracks)
 
 

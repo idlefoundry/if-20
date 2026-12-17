@@ -1,6 +1,6 @@
 {
   "directory": "L3-self-oscillating",
-  "machine": "DESKTOP-KHN6H8K",
+  "machine": "lab-windows",
   "child_cpu_seconds": 60.65625,
   "statistics": {
     "Total elapsed time (seconds)": 60.757,

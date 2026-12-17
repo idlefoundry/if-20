@@ -1,8 +1,8 @@
 start 12:38:28 12:38:28 up 3 days, 14:55, 10 users, load average: 8.15, 5.82, 6.14
 == hi_rev1
-   Compiling ms20 v0.1.0 (/home/idlewile/Code/ms20-circuit-w-reference-2026-11-23-build/crates/ms20)
+   Compiling ms20 v0.1.0 (~/Code/ms20-circuit-w-reference-2026-11-23-build/crates/ms20)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.99s
-     Running tests/hi_rev1.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/hi_rev1-d2c5fb2710fd592a)
+     Running tests/hi_rev1.rs (~/.cache/ms20-vca/target/debug/deps/hi_rev1-d2c5fb2710fd592a)
 
 running 8 tests
 2026-11-23 cutoff sweep at 192000 Hz: window levels within 0.0156 dB after the first, 0.0135 dB in it; difference at most -23.8 dB under the window
@@ -57,9 +57,9 @@ test ref23_self_oscillation_pitch_matches_ngspice ... ok
 test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 17.40s
 
 == hi_rev1_ac
-   Compiling ms20 v0.1.0 (/home/idlewile/Code/ms20-circuit-w-reference-2026-11-23-build/crates/ms20)
+   Compiling ms20 v0.1.0 (~/Code/ms20-circuit-w-reference-2026-11-23-build/crates/ms20)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.25s
-     Running tests/hi_rev1_ac.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/hi_rev1_ac-9c2a1c7d4a02fe5b)
+     Running tests/hi_rev1_ac.rs (~/.cache/ms20-vca/target/debug/deps/hi_rev1_ac-9c2a1c7d4a02fe5b)
 
 running 8 tests
 output 0: stepped 1.061753e-1, linearised 1.061749e-1 (3.80e-6)
@@ -190,9 +190,9 @@ test ref23_small_signal_matches_a_small_sine ... ok
 test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 28.06s
 
 == hi_switch
-   Compiling ms20 v0.1.0 (/home/idlewile/Code/ms20-circuit-w-reference-2026-11-23-build/crates/ms20)
+   Compiling ms20 v0.1.0 (~/Code/ms20-circuit-w-reference-2026-11-23-build/crates/ms20)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.32s
-     Running tests/hi_switch.rs (/home/idlewile/.cache/ms20-vca/target/debug/deps/hi_switch-1dc6b24c11273bda)
+     Running tests/hi_switch.rs (~/.cache/ms20-vca/target/debug/deps/hi_switch-1dc6b24c11273bda)
 
 running 2 tests
 2026-11-23, SIGNAL OUT: largest -91.3 dB; second difference over the held path's by 0.0097

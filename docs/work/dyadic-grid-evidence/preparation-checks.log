@@ -1,6 +1,6 @@
-   Compiling ms20-lab v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-c5fa5f7a/crates/ms20-lab)
+   Compiling ms20-lab v0.1.0 (~/worktrees/ms20-circuit/wt-c5fa5f7a/crates/ms20-lab)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.66s
-     Running unittests examples/dyadic_grid.rs (/home/idlewile/.cache/ms20-target-dyadic-grid/debug/examples/dyadic_grid-cc80174b4aa6d739)
+     Running unittests examples/dyadic_grid.rs (~/.cache/ms20-target-dyadic-grid/debug/examples/dyadic_grid-cc80174b4aa6d739)
 
 running 3 tests
 test tests::dyadic_preparation_rejects_nonfinite_short_and_changed_native_endpoints ... ok
@@ -36,8 +36,8 @@ test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
     Checking getrandom v0.4.3
     Checking once_cell v1.21.4
     Checking fastrand v2.5.0
-    Checking ms20-circuit v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-c5fa5f7a/crates/ms20-circuit)
+    Checking ms20-circuit v0.1.0 (~/worktrees/ms20-circuit/wt-c5fa5f7a/crates/ms20-circuit)
     Checking plugin-kit-analysis v0.2.0 (https://github.com/idlefoundry/plugin-kit?rev=15e79be7117aa4a047205c07d2a3fed2344bc30e#15e79be7)
     Checking tempfile v3.27.0
-    Checking ms20-lab v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-c5fa5f7a/crates/ms20-lab)
+    Checking ms20-lab v0.1.0 (~/worktrees/ms20-circuit/wt-c5fa5f7a/crates/ms20-lab)
     Finished `dev` profile [unoptimized + debuginfo] target(s) in 7.34s

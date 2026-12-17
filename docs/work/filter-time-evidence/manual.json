@@ -1,6 +1,6 @@
 {
   "machine": "omarchy",
-  "manual_path": "/home/idlewile/.cache/ms20-sources/ngspice-manual.pdf",
+  "manual_path": "~/.cache/ms20-sources/ngspice-manual.pdf",
   "manual_sha256": "15a08f05e9551555989b3d7ce2d8a83bb826d62ee34168803d056009c57a3619",
   "manual_version": "47+, September 28, 2026",
   "read_after_clock_result": true,

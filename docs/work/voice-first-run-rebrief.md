@@ -1,6 +1,6 @@
 # Re-brief: voice-first-run, 2026-10-06 22:57
 
-Given to the worker by `codex exec resume`, after it stopped under the stop rule and its process
+Given to the worker by `resuming its session`, after it stopped under the stop rule and its process
 was then ended by a restart of the lead's session (not by anything it did).
 
 Your stop was right. The whole voice fails at 21 ns ("timestep too small" at the sample-and-hold's
@@ -21,7 +21,7 @@ step.
    JFET gate. Check the VCOs' `.ic` of 14 V on their ramps the same way.
 4. **The one remedy allowed:** give each oscillator a starting `.ic` that puts its comparator
    firmly on one side of its threshold, as the TR-808 did for its metal bank
-   (`~/Code/808-circuit/docs/decisions.md` D13), and record each value and why in your report.
+   (`<tr808-lab>/docs/decisions.md` D13), and record each value and why in your report.
    Not allowed: changing tolerances, the time step, gmin, any part value or any model parameter.
    If the remedy works in the three-block deck, run the whole voice for 1.0 s as your brief says
    and finish its "Done when".

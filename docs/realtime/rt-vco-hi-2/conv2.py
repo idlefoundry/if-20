@@ -1,5 +1,5 @@
 import numpy as np, sys, os
-W='/home/idlewile/.cache/ms20-rt-vco-hi-2/'
+W='~/.cache/ms20-rt-vco-hi-2/'
 cases={l.split()[0]:l.split() for l in open(W+'windows/cases.txt')}
 def per(p):
     d=np.loadtxt(p); t=d[:,0]; r=d[:,1]

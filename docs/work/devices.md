@@ -1,6 +1,6 @@
 # Worker brief: the device models from their data sheets, each tested against them
 
-Written 2026-10-06 by the lead for one Codex worker. Read `AGENTS.md` and `docs/brief.md` first;
+Written 2026-10-06 by the lead for one worker. Read the shared-machine rules and `docs/brief.md` first;
 they hold the project's rules, and this brief adds to them.
 
 ## The task and why
@@ -16,10 +16,10 @@ macros with behavioural "power-on" functions written for the mains-powered voice
 requires every model from its data sheet and tested against it before anything long is rendered.
 
 1. **Write the models as typed data** in `crates/ms20-circuit/src/devices.rs`, in the shape of
-   `~/Code/808-circuit/crates/tr808-circuit/src/devices.rs` (`Bjt`, `Diode`, `Jfet`, `OpAmp`,
+   `<tr808-lab>/crates/<tr808>/src/devices.rs` (`Bjt`, `Diode`, `Jfet`, `OpAmp`,
    `Comparator`, and a CMOS gate type), with the netlist cards written in a new
    `crates/ms20-lab/src/models.rs`.
-   Where the TR-808 or the SY-1 (`~/Code/mc-79/crates/mc79/src/devices.rs`) already has a
+   Where the TR-808 or the SY-1 (`<sy1-lab>/crates/<sy1>/src/devices.rs`) already has a
    data-sheet model of the same part, reuse it and cite it: the uPC4558 (`OA4558`), the
    2SC945 (`Q2SC945`, the VCA's selected transistor), the 2SK30A (the method of `J2SK30AY`, with
    the MS-20's ranks), the 2SC1583 (`Q2SC1583`), the TL08x (`OATL082`), the LM339-class
@@ -53,7 +53,7 @@ requires every model from its data sheet and tested against it before anything l
 ## Don't touch
 
 `docs/decisions.md`, `docs/work/STATUS.md` (the lead's), `crates/ms20-lab/src/blocks/`, `main`, any other branch, any remote, `~/Code/ms20-reference` (read only), other
-repositories, the machine's settings, other agents' processes. No push, no merge, no download.
+repositories, the machine's settings, other users' processes. No push, no merge, no download.
 
 ## Done when
 

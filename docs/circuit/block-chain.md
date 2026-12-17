@@ -121,7 +121,7 @@ older caches are revalidated and reused. Dense cache files are ignored by Git.
 
 All continuation runs use omarchy, ngspice 47, nice 19 and idle I/O priority
 through plugin-kit-spice's four slots and shared timing lock. Continuous studies
-now inherit the caller's unlimited CPU time and run as long as needed, as AGENTS
+now inherit the caller's unlimited CPU time and run as long as needed, as the shared-machine rules
 requires. The initial 3600-second cap was the worker's mistake: it terminated the
 8 MHz oscillator replay at 3652.703 wall seconds without a complete trace or a
 timestep diagnostic. That execution failure is retained separately and does not

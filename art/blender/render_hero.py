@@ -1,4 +1,4 @@
-"""Assemble all Codex-built Blender GLB hardware meshes + PBR silkscreen faceplate and render photorealistic Cycles studio hero stills."""
+"""Assemble all Blender GLB hardware meshes + PBR silkscreen faceplate and render photorealistic Cycles studio hero stills."""
 import json
 import math
 import os

@@ -2,7 +2,7 @@ The lab now states STRAY_CAPACITANCE = 1e-12 F and writes one cshunt option into
 every note, short voice, patch and section deck. Device cards and their fixtures,
 typed parts, factory trims, target tolerances and lead-owned records are unchanged.
 
-All 28 prescribed 300 ms runs are recorded on Windows, DESKTOP-KHN6H8K, through
+All 28 prescribed 300 ms runs are recorded on Windows, lab-windows, through
 the pinned native kit's four shared slots and timing lock, with a verified
 1,200 user CPU-second bound. Their total child user plus system cost is
 4,139.297 CPU s. Omarchy's initial load exceeded 24; Windows was checked idle.

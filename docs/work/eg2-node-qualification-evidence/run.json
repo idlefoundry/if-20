@@ -1,6 +1,6 @@
 {
   "command": [
-    "/home/idlewile/Code/ms20-circuit-lead-eg2-node-qualification/scripts/ngspice.sh",
+    "~/Code/ms20-circuit-lead-eg2-node-qualification/scripts/ngspice.sh",
     "-b",
     "-o",
     "ngspice.log",

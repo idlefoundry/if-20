@@ -11,8 +11,8 @@ root = Path(__file__).resolve().parents[3]
 folder = f"{label}-plain-{phase}"
 local = root / "docs/work/bjt-ohmic" / folder
 subprocess.run([str(root / "target/convergence/bjt-ohmic-runner"), phase, label, "--prepare"], check=True, cwd=root)
-remote = rf"C:\Users\idlewile\ms20-runs\bjt-ohmic-20261007\{folder}"
-base = r"C:\Users\idlewile\ms20-runs\bjt-ohmic-20261007"
+remote = rf"C:\Users\lab\ms20-runs\bjt-ohmic-20261007\{folder}"
+base = r"C:\Users\lab\ms20-runs\bjt-ohmic-20261007"
 ssh = ["ssh", "-o", "BatchMode=yes", "windows"]
 subprocess.run(ssh + [f"if (Test-Path '{remote}') {{ throw 'run exists' }}; New-Item -ItemType Directory -Path '{remote}' | Out-Null"], check=True)
 destination = "windows:" + remote.replace("\\", "/") + "/"

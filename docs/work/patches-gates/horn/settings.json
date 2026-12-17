@@ -291,7 +291,7 @@
   "deck_sha256": "ffb8a0eede5efbf8b432093f6d9fbec6f58665ce50fff62d7fb989549d0c8407",
   "machine": "omarchy",
   "ngspice": "ngspice-47",
-  "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
+  "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
   "duration_seconds": 0.025,
   "options": ".options method=gear maxord=2",
   "maximum_step_seconds": 2e-6,

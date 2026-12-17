@@ -3,7 +3,7 @@
   "protocol_commit": "8ba4ae8da30d17eb74ced5dd0eba2afe277c41ce",
   "diagnostic_transients": 1,
   "status": "collapsed; cause of initial contraction unestablished",
-  "native_cache": "/home/idlewile/.cache/ms20-joined-startup/one-diagnostic",
+  "native_cache": "~/.cache/ms20-joined-startup/one-diagnostic",
   "files": {
     "docs/work/joined-startup-evidence/additional-source-provenance.json": "42fb733ed109f04de2f53684b6beaae87a6774d0667eb7bbcd372b601174203b",
     "docs/work/joined-startup-evidence/audit.py": "0b7fd1b7164055c1330470788fd40b0418a3e7faf59efc7f79c8dfe48c032768",

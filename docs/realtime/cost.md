@@ -732,9 +732,9 @@ helps there. A sweep through the threshold at PEAK 10 passes it.
 at PEAK 7 and PEAK 10 added as cases) has not run. Its first queue for the exclusive lock
 (2026-11-08 23:19 to 01:15) ended when the owner gave another project's real-time measurements
 priority. Then it waited two hours twice on 2026-11-09, 04:39 to 06:39 and 10:08 to 12:08, without
-the lock ever coming free. Other projects held it shared without a gap: mc79's reference batch,
+the lock ever coming free. Other projects held it shared without a gap: the SY-1 lab's reference batch,
 the 808 plug-in's audition renders (four ngspice jobs on two-hour timeouts), and another ms20
-worker's tests. Two other exclusive waiters were starved with it. The mc79 session stopped its
+worker's tests. Two other exclusive waiters were starved with it. The SY-1 session stopped its
 batch for a window at 08:40, but the other holders kept the lock. Until it runs, HI's cost is the
 threshold study above (under the lock at load 1 to 2) and the figures of the fixed rates: at
 twice where HI runs at twice, at four times where it runs at four.

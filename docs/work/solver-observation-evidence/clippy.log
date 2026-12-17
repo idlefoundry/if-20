@@ -31,7 +31,7 @@
     Checking once_cell v1.21.4
     Checking fastrand v2.5.0
     Checking tempfile v3.27.0
-    Checking ms20-circuit v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7/crates/ms20-circuit)
+    Checking ms20-circuit v0.1.0 (~/worktrees/ms20-circuit/wt-58d2fff7/crates/ms20-circuit)
     Checking plugin-kit-analysis v0.2.0 (https://github.com/idlefoundry/plugin-kit?rev=15e79be7117aa4a047205c07d2a3fed2344bc30e#15e79be7)
-    Checking ms20-lab v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7/crates/ms20-lab)
+    Checking ms20-lab v0.1.0 (~/worktrees/ms20-circuit/wt-58d2fff7/crates/ms20-lab)
     Finished `dev` profile [unoptimized + debuginfo] target(s) in 5.83s

@@ -84,142 +84,142 @@
     {
       "label": "L3",
       "case": "Plain",
-      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3-plain"
+      "directory": "~/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3-plain"
     },
     {
       "label": "L3",
       "case": "SingleVco",
-      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3-single-vco"
+      "directory": "~/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3-single-vco"
     },
     {
       "label": "L3",
       "case": "Bright",
-      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3-bright"
+      "directory": "~/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3-bright"
     },
     {
       "label": "L3",
       "case": "SelfOscillating",
-      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3-self-oscillating"
+      "directory": "~/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3-self-oscillating"
     },
     {
       "label": "L3h",
       "case": "Plain",
-      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3h-plain"
+      "directory": "~/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3h-plain"
     },
     {
       "label": "L3h",
       "case": "SingleVco",
-      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3h-single-vco"
+      "directory": "~/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3h-single-vco"
     },
     {
       "label": "L3h",
       "case": "Bright",
-      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3h-bright"
+      "directory": "~/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3h-bright"
     },
     {
       "label": "L3h",
       "case": "SelfOscillating",
-      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3h-self-oscillating"
+      "directory": "~/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3h-self-oscillating"
     },
     {
       "label": "L3q",
       "case": "Plain",
-      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3q-plain"
+      "directory": "~/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3q-plain"
     },
     {
       "label": "L3q",
       "case": "SingleVco",
-      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3q-single-vco"
+      "directory": "~/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3q-single-vco"
     },
     {
       "label": "L3q",
       "case": "Bright",
-      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3q-bright"
+      "directory": "~/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3q-bright"
     },
     {
       "label": "L3q",
       "case": "SelfOscillating",
-      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3q-self-oscillating"
+      "directory": "~/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3q-self-oscillating"
     },
     {
       "label": "L3e",
       "case": "Plain",
-      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3e-plain"
+      "directory": "~/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3e-plain"
     },
     {
       "label": "L3e",
       "case": "SingleVco",
-      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3e-single-vco"
+      "directory": "~/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3e-single-vco"
     },
     {
       "label": "L3e",
       "case": "Bright",
-      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3e-bright"
+      "directory": "~/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3e-bright"
     },
     {
       "label": "L3e",
       "case": "SelfOscillating",
-      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3e-self-oscillating"
+      "directory": "~/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L3e-self-oscillating"
     },
     {
       "label": "L5",
       "case": "Plain",
-      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L5-plain"
+      "directory": "~/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L5-plain"
     },
     {
       "label": "L5",
       "case": "SingleVco",
-      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L5-single-vco"
+      "directory": "~/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L5-single-vco"
     },
     {
       "label": "L5",
       "case": "Bright",
-      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L5-bright"
+      "directory": "~/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L5-bright"
     },
     {
       "label": "L5",
       "case": "SelfOscillating",
-      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L5-self-oscillating"
+      "directory": "~/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L5-self-oscillating"
     },
     {
       "label": "L0",
       "case": "Plain",
-      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L0-plain"
+      "directory": "~/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L0-plain"
     },
     {
       "label": "L0",
       "case": "SingleVco",
-      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L0-single-vco"
+      "directory": "~/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L0-single-vco"
     },
     {
       "label": "L0",
       "case": "Bright",
-      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L0-bright"
+      "directory": "~/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L0-bright"
     },
     {
       "label": "L0",
       "case": "SelfOscillating",
-      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L0-self-oscillating"
+      "directory": "~/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L0-self-oscillating"
     },
     {
       "label": "L1",
       "case": "Plain",
-      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L1-plain"
+      "directory": "~/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L1-plain"
     },
     {
       "label": "L1",
       "case": "SingleVco",
-      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L1-single-vco"
+      "directory": "~/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L1-single-vco"
     },
     {
       "label": "L1",
       "case": "Bright",
-      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L1-bright"
+      "directory": "~/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L1-bright"
     },
     {
       "label": "L1",
       "case": "SelfOscillating",
-      "directory": "/home/idlewile/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L1-self-oscillating"
+      "directory": "~/Code/ms20-circuit-w-convergence-2/docs/work/convergence-2-study/L1-self-oscillating"
     }
   ],
   "comparison_label": "L3e",

@@ -210,7 +210,7 @@ ngspice's transient does; its own equations then drift by under 0.3 mV at LP OUT
 DC differs from the kit's operating point by microvolts, which the coupling capacitors' slow
 modes carry). The [listening page](https://[tailnet-host-redacted]:8443/rt-filter-hi-2.html)
 has two labelled pairs (LP 7 PEAK 7, and the EG2 sweep), the model through its production
-decimator beside ngspice; its files were fetched from the Windows machine (`DESKTOP-KHN6H8K`),
+decimator beside ngspice; its files were fetched from the Windows machine (`lab-windows`),
 their SHA-256 and PCM headers checked against the staged ones.
 
 Reproduce with `REQUIRE_NGSPICE=1 cargo test -p ms20 -- --nocapture` (`MS20_HI_NATIVE` sets the
@@ -283,7 +283,7 @@ labelled diagnostic A/B at this one setting, using the same native outputs. The 
 fifty measured periods to three seconds, remove DC, resample to 48 kHz and apply one shared
 gain and end fades. They are not whole voice or production-decimator renders. The page,
 records and both audio files were fetched and their hashes and PCM headers checked from
-the Windows machine, `DESKTOP-KHN6H8K`, after staging with `scripts/publish-listening.sh`.
+the Windows machine, `lab-windows`, after staging with `scripts/publish-listening.sh`.
 
 
 ## HI: EG2

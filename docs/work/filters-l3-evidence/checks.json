@@ -3,11 +3,11 @@
   "recorded_utc": "2026-11-04T21:17:33.434875+00:00",
   "source_commit": "66e20d6",
   "environment": {
-    "CARGO_TARGET_DIR": "/home/idlewile/.cache/ms20-target-filters-l3",
+    "CARGO_TARGET_DIR": "~/.cache/ms20-target-filters-l3",
     "CARGO_BUILD_JOBS": "4",
     "REQUIRE_NGSPICE": "1",
     "MS20_CHAIN_SHARE_SLOTS": "1",
-    "MS20_SPICE_CACHE": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-ea8c8df4/target/test-cache",
+    "MS20_SPICE_CACHE": "~/worktrees/ms20-circuit/wt-ea8c8df4/target/test-cache",
     "nice": 19,
     "io_priority_class": 3
   },

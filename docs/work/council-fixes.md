@@ -1,6 +1,6 @@
 # Worker brief: the council's fixes to the circuit reference
 
-Written 2026-11-09 by the lead. Read `AGENTS.md`, `docs/brief.md`, the last records of
+Written 2026-11-09 by the lead. Read the shared-machine rules, `docs/brief.md`, the last records of
 `docs/decisions.md` (D14, D35, D38, D49, D54, D86 to D99, D118, D121, D122) and
 `docs/circuit/assumptions.md` first.
 

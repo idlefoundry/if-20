@@ -1,6 +1,6 @@
 # Worker brief: the fourteen manual patch gates on the current reference
 
-Written 2026-11-08 by the lead for one Codex worker. Read `AGENTS.md`, `docs/brief.md`, the last
+Written 2026-11-08 by the lead for one worker. Read the shared-machine rules, `docs/brief.md`, the last
 records of `docs/decisions.md` (D43, D49, D55, D99) and `docs/work/patches-report.md` first.
 
 ## The task and why
@@ -33,7 +33,7 @@ it as the gate requires; never bypass the gate.
 
 `docs/decisions.md`, `docs/work/STATUS.md`, `docs/circuit/assumptions.md` (the lead's), any part,
 card, trim, solver setting, tolerance or gate condition, `main`, any other branch, any remote,
-other repositories, the machine's settings, other agents' processes. No push, no merge, no
+other repositories, the machine's settings, other users' processes. No push, no merge, no
 download.
 
 ## Done when
@@ -44,4 +44,4 @@ download.
   recorded as findings.
 - `docs/work/patch-gates-report.md`: at most 25 lines of plain prose, with the commits.
 
-Commit as you go; nothing left uncommitted at the end. Stop rule as `AGENTS.md`.
+Commit as you go; nothing left uncommitted at the end. Stop rule as the shared-machine rules.

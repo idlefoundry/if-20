@@ -272,7 +272,7 @@
       }
     },
     "grid-oscillators-8000000": {
-      "error": "voice transient did not start and finish normally; /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/1357e91fbc0ed98bda8678d0d96171c73c515677aea800c73c763ed8016ab320",
+      "error": "voice transient did not start and finish normally; ~/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/1357e91fbc0ed98bda8678d0d96171c73c515677aea800c73c763ed8016ab320",
       "failure": {
         "identity": {
           "netlist_sha256": "b81785ab50b60f56f2573015a2ae3b180117dec3552ad09470034dece83385a1",
@@ -388,5 +388,5 @@
     "residual_db": -60.0
   },
   "oscillator_reference_gap": "The first study's L3 residual of -56.590509 dB remains unproved against -60 dB.",
-  "error": "voice transient did not start and finish normally; /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/1357e91fbc0ed98bda8678d0d96171c73c515677aea800c73c763ed8016ab320"
+  "error": "voice transient did not start and finish normally; ~/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/1357e91fbc0ed98bda8678d0d96171c73c515677aea800c73c763ed8016ab320"
 }

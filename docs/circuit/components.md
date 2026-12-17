@@ -24,8 +24,8 @@ optical response and comparator saturation with a shifted common and 15 V supply
 
 The cached sources are identified by URL and SHA-256 in `sources/manifest.tsv`. The offline
 fetch check verified all 25 sources before modelling. No vendor SPICE card is copied.
-The owner's GPL precedents are the TR-808's `tr808-circuit/src/devices.rs` and
-`tr808-lab/src/models.rs`, and the SY-1's `mc79/src/devices.rs`. The transistor structures,
+The owner's GPL precedents are the TR-808's `<tr808>/src/devices.rs` and
+`tr808-lab/src/models.rs`, and the SY-1's `<sy1>/src/devices.rs`. The transistor structures,
 Q2SC945 parameters, amplifier dominant-pole method and bounded comparator sink are reused
 from them. Changes needed by the cached MS-20 sheets are disclosed here.
 

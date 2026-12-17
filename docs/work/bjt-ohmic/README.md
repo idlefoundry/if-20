@@ -12,7 +12,7 @@ trtol 1 and 2 us). Each run has a 1,200 user CPU-second Windows job limit.
 Total user plus system CPU time is recorded separately. The lab's pinned kit owns each launch. The baseline's transport also holds
 Windows' four shared slots and timing lock; the after runs use the native
 Windows kit directly, so they occupy only Windows slots.
-The machine is DESKTOP-KHN6H8K, ngspice 47. Omarchy's load exceeded 150 at
+The machine is lab-windows, ngspice 47. Omarchy's load exceeded 150 at
 preflight; Windows reported three percent CPU load, no ngspice and 329 GB free.
 All new before and after comparisons use Windows; the historical collapsed
 L4 and L3h runs were made on omarchy and are identified as such.

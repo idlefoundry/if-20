@@ -3,7 +3,7 @@
 Written 2026-11-05 by the lead after the owner's "do it". This approves the
 bounded qualification/model task recommended after D73, including one conditional
 joined-fixture check. It is not another request for the previous observation runs.
-Read AGENTS.md, docs/brief.md, decisions D15, D38 and D68 onward, the MC-family
+Read the shared-machine rules, docs/brief.md, decisions D15, D38 and D68 onward, the MC-family
 source report, independent EG2 CMOS review, lead addendum and frozen-node
 qualification before implementation. Use the circuit-plugin and PDF skills.
 
@@ -88,7 +88,7 @@ and one conditional joined run. A malformed/incomplete result stays failed.
 
 ## Machine, boundaries and checks
 
-Use T3's supplied checkout/branch only and
+Use the supplied checkout/branch only and
 CARGO_TARGET_DIR=~/.cache/ms20-target-cmos-qualification. Check nice; builds,
 rendering and simulations at nice 19 under ionice -c3, CARGO_BUILD_JOBS=4.
 Stock ngspice 47 only via plugin-kit-spice or scripts/ngspice.sh with the four

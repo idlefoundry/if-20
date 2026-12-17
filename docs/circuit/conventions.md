@@ -1,6 +1,6 @@
 # Conventions of the transcription
 
-The typed parts, builder and section gathering follow `tr808-circuit`; the lab's
+The typed parts, builder and section gathering follow `<tr808>`; the lab's
 element writer and parts table follow `tr808-lab`. Power, the six pitch sections
 and the six filter, output, envelope and modulation-generator sections are
 filled. Requests for an unfinished section return an error.

@@ -5,12 +5,12 @@
   "code_commit": "a2238c4be2e95cf965605c98b9c095ed45c4e107",
   "environment": {
     "CARGO_BUILD_JOBS": "4",
-    "CARGO_TARGET_DIR": "/home/idlewile/.cache/ms20-target-council-fixes",
-    "TMPDIR": "/home/idlewile/.cache/ms20-council-tmp",
+    "CARGO_TARGET_DIR": "~/.cache/ms20-target-council-fixes",
+    "TMPDIR": "~/.cache/ms20-council-tmp",
     "CARGO_NET_OFFLINE": "true",
     "REQUIRE_NGSPICE": "1",
     "RUST_TEST_THREADS": "4",
-    "MS20_PATCH_CACHE": "/home/idlewile/.cache/ms20-council-patch-runs"
+    "MS20_PATCH_CACHE": "~/.cache/ms20-council-patch-runs"
   },
   "priority": "nice 19, ionice idle; ngspice through plugin-kit-spice",
   "checks": [

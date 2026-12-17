@@ -1,6 +1,6 @@
 # Worker brief: a stray capacitance on every node, and the convergence study again
 
-Written 2026-10-07 by the lead for one Codex worker. Read `AGENTS.md`, `docs/brief.md`,
+Written 2026-10-07 by the lead for one worker. Read the shared-machine rules, `docs/brief.md`,
 `docs/decisions.md` (D28 to D44, in particular D40 and D42), `docs/circuit/convergence.md` (both
 studies) and `docs/work/convergence-2.md` (the second study's brief, whose cases, rungs, targets
 and choice this study repeats) first.
@@ -37,7 +37,7 @@ physical one. Recorded on merge as decision D45 and assumption A29.
 
 `docs/decisions.md`, `docs/work/STATUS.md`, `docs/circuit/assumptions.md` (the lead's), the
 sections' parts, the device cards, the trims, `main`, any other branch, any remote,
-`~/Code/ms20-reference`, other repositories, the machine's settings, other agents' processes. No
+`~/Code/ms20-reference`, other repositories, the machine's settings, other users' processes. No
 push, no merge, no download.
 
 ## Done when

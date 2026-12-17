@@ -1,5 +1,5 @@
 {
-  "machine": "DESKTOP-KHN6H8K",
+  "machine": "lab-windows",
   "ngspice": "ngspice-47",
   "kind": "hp",
   "phase": "after",

@@ -436,7 +436,7 @@ remains deferred during the lock pause.
 
 ## Adopted Factory verification after the lead releases the lock
 
-The lead explicitly released the timing lock after the MC-79 grid finished at
+The lead explicitly released the timing lock after the SY-1 grid finished at
 21:34:55. The requested pause is excluded from the limits. One invocation of
 `factory_adjustments_are_rederived_and_match_stored_trims` passed on the
 adopted Factory build on omarchy: 1 passed, 0 failed and 12 filtered out,

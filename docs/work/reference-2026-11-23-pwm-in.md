@@ -51,7 +51,7 @@ previews.
 
 ## Limits, checks, stopping, delivery
 
-As in `docs/work/reference-2026-11-23-hp-peak.md`. AGENTS.md is binding.
+As in `docs/work/reference-2026-11-23-hp-peak.md`. the shared-machine rules is binding.
 
 - Work at nice 19 under ionice with CARGO_BUILD_JOBS=4 and your own small CARGO_TARGET_DIR, deleted at the end.
   /home is near full (17–50 GB free, varying), so check `df` before big builds.

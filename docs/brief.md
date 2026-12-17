@@ -18,9 +18,8 @@ brief once this one is done.
 
 ## How the work is run
 
-A Claude lead keeps the plan, this brief, `docs/decisions.md`, `docs/work/STATUS.md`, every
-review and every merge, and everything said to the owner. Codex workers (GPT-6.1 Sol, extra
-high reasoning) do bounded tasks, each with its own brief in `docs/work/<task>.md`, its own
+A lead keeps the plan, this brief, `docs/decisions.md`, `docs/work/STATUS.md`, every
+review and every merge, and everything said to the owner. Workers do bounded tasks, each with its own brief in `docs/work/<task>.md`, its own
 branch `w/<task>` and its own worktree beside the checkout. At most two workers run at once, and
 at most one of them simulates heavily. The lead looks at each worker at least once an hour and
 stops and re-briefs any that stalls. The lead reviews and merges every branch; the transcription
@@ -28,7 +27,7 @@ and the reference also get reviews with fresh context.
 
 ## Where this starts
 
-An earlier agent worked on the MS-20 from 2026-09-30 to 2026-10-05 and produced no reference.
+An earlier attempt worked on the MS-20 from 2026-09-30 to 2026-10-05 and produced no reference.
 It powered the whole voice from the 120 V mains through the transformer and never got past
 4 ms of audio, tightened tolerances as runs failed, and ran about 40 one-off experiments. Its
 work is kept as an archive in `~/Code/ms20-reference` (`docs/ms20/`, `crates/daw-ms20-lab/`,
@@ -45,17 +44,17 @@ behind the experiments, the probe binaries, the DAW wrappers and the old decisio
 
 ## The precedent to follow
 
-The TR-808 (`~/Code/808-circuit`) finished its reference in about 7.5 hours. Read its
+The TR-808 (`<tr808-lab>`) finished its reference in about 7.5 hours. Read its
 `docs/brief.md` and `docs/decisions.md` first, and copy its shape.
 
-| What | Where in `~/Code/808-circuit` |
+| What | Where in `<tr808-lab>` |
 |---|---|
 | Sources and their hash manifest | `docs/circuit/sources.md`, `docs/circuit/sources/manifest.tsv`, `scripts/fetch-sources.sh` |
 | The unit and revision modelled | `docs/circuit/manifest.md` |
 | Transcription by block, with errata | `docs/circuit/*.md` (for example `bd.md`, `shared.md`) |
-| The transcription as data | `crates/tr808-circuit/src/{circuit,part,panel,devices}.rs` |
+| The transcription as data | `crates/<tr808>/src/{circuit,part,panel,devices}.rs` |
 | Netlists, runs, reference, checks | `crates/tr808-lab/src/{netlist,models,hit,reference,checks,calibrate}.rs` |
-| Device models from data sheets | `docs/circuit/components.md`, `crates/tr808-circuit/src/devices.rs` |
+| Device models from data sheets | `docs/circuit/components.md`, `crates/<tr808>/src/devices.rs` |
 | Numbered assumptions | `docs/circuit/assumptions.md` |
 | Convergence study | `docs/circuit/reference.md`, "Convergence"; its D21 |
 | Calibration on the circuit | `docs/circuit/calibration.md`; its D14 |
@@ -63,7 +62,7 @@ The TR-808 (`~/Code/808-circuit`) finished its reference in about 7.5 hours. Rea
 | Independent review | `docs/circuit/review-transcription.md` |
 | Recordings of real units | `docs/circuit/recordings.md`; its D23 to D31 |
 
-The SY-1's lab (`~/Code/mc-79/docs/circuit/`, start at `README.md`) is the earlier precedent.
+The SY-1's lab (`<sy1-lab>/docs/circuit/`, start at `README.md`) is the earlier precedent.
 You may copy and adapt code from both (the owner's, GPL-3.0-or-later). The ngspice runner is
 `plugin-kit-spice` from `github.com/idlefoundry/plugin-kit`, pinned by commit in `Cargo.toml`;
 a fix to it is made in the kit, never here.
@@ -126,13 +125,13 @@ These are the owner's standing rules.
 - **Device models:** from data sheets, each with its provenance and a confidence rating
   (documented, data-sheet derived, inferred, generic, fitted, unknown), each tested against the
   data-sheet figures it claims before anything long is rendered. No vendor or third-party SPICE
-  model copied. Where `~/Code/mc-79` or `~/Code/808-circuit` has a data-sheet model of the same
+  model copied. Where `<sy1-lab>` or `<tr808-lab>` has a data-sheet model of the same
   part, reuse it, cited.
 - **Values:** read from the best scan in zoomed crops (at most about 1000 x 800 pixels) and
   cross-check each against the parts list. Never give a pot a taper the drawings don't state.
   Never change a drawn value without recording it as an erratum (with evidence) or a deviation
   (with the owner's approval).
-- **The machines are shared** (`AGENTS.md`):
+- **The machines are shared** (the shared-machine rules):
   - Sessions on omarchy start at nice -8, so `nice -n 19` reaches only 11. Workers are started
     at nice 19 (`nice -n 27`), and everything they start inherits it.
   - ngspice only through `plugin-kit-spice` or `scripts/ngspice.sh`: four slots for the whole
@@ -150,7 +149,7 @@ These are the owner's standing rules.
 - **Git:** this repository, `~/Code/ms20-circuit`, with a private remote
   `github.com/idlefoundry/ms20-circuit`. Workers commit on their own branch and never push or
   merge; the lead merges into `main` and pushes `main` and its branches. Small commits; the
-  lead's end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. `.gitattributes`
+  lead's carry its co-author trailer. `.gitattributes`
   keeps text LF.
 - **Trademarks:** "Korg" and "MS-20" may appear in these documents as facts about the instrument
   modelled. Nothing here names a product.
@@ -191,7 +190,7 @@ These are the owner's standing rules.
     manual gives (adjustments, ranges, specifications), measured and tabulated beside it, each
     miss explained as a transcription error, a model limit or a documented spread.
 12. **The independent review of the transcription, before any long render**
-    (`docs/circuit/review-transcription.md`), by an agent of the other vendor with fresh
+    (`docs/circuit/review-transcription.md`), by an independent reviewer with fresh
     context, given only the sources, the transcription and the netlists, at a commit. Its
     findings fixed or recorded.
 13. **A preview the owner can hear** (`docs/circuit/preview.md` and its WAVs): the reference
@@ -205,7 +204,7 @@ These are the owner's standing rules.
     and maximum one at a time around it; every switch position; the owner's manual's patches
     (at least 10); notes across the keyboard; the patch-panel modules' patches. Regeneration
     from a named commit reproduces every hash. Keep the total under about 100 MB, and say how.
-15. **The second review** (`docs/circuit/review-reference.md`): a fresh agent given the sources,
+15. **The second review** (`docs/circuit/review-reference.md`): a fresh reviewer given the sources,
     the transcription and the results checks the chain from drawing to audio.
 16. **Comparison with recordings of real units** (`docs/circuit/recordings.md`), measured with
     the same code that measures the reference.
@@ -228,7 +227,7 @@ These are the owner's standing rules.
   the stuck rule ends a run of them.
 - **Cold starts.** Start each note from a settled operating point (an operating-point analysis,
   then at least 1 ms of settling, longer where a time constant needs it, recorded). Don't
-  simulate power-on. The ARP 2600 agent lost days simulating its keyboard's start-up.
+  simulate power-on. The ARP 2600 lab lost days simulating its keyboard's start-up.
 - **Time-chunking.** Cutting 1 s runs into 120 ms pieces to obey a "2-minute" rule. Run it whole.
 - **Unreadable records.** A 4,400-line decisions section in run-together prose, and about
   35,700 lines left uncommitted. Commit often; keep the records short.

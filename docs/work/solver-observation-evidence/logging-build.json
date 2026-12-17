@@ -2,9 +2,9 @@
   "machine": "omarchy",
   "parent_commit": "2c795b40fe9725cf367df1b4ff6cd58caa4f65bf",
   "source_commit": "20f95e4732350ee204d3e3fa3b9618729e18a3b8",
-  "archive": "/home/idlewile/.cache/ms20-sources/ngspice-source/ngspice-47.tar.gz",
+  "archive": "~/.cache/ms20-sources/ngspice-source/ngspice-47.tar.gz",
   "archive_sha256": "894e649651f1838a14095e5a5439e7d3aa63e87ede14d283173fda4fcdef675f",
-  "source": "/home/idlewile/.cache/ms20-sources/ngspice-source/ngspice-47",
+  "source": "~/.cache/ms20-sources/ngspice-source/ngspice-47",
   "original_source_files": {
     ".gitignore": "b586fca437892969de0fed2a9a5e34c3e008ba4ee2fda48828d91b0b436afa70",
     "ANALYSES": "452f914ade3ac0539989353d5420a9085d29d4858814d4a7b6ce30e5a24c23ad",
@@ -4472,17 +4472,17 @@
   },
   "configure": {
     "argv": [
-      "/home/idlewile/.cache/ms20-solver-observation/logging/source/configure",
+      "~/.cache/ms20-solver-observation/logging/source/configure",
       "--with-x",
       "--enable-cider",
-      "--prefix=/home/idlewile/.cache/ms20-solver-observation/logging/never-installed"
+      "--prefix=~/.cache/ms20-solver-observation/logging/never-installed"
     ],
-    "cwd": "/home/idlewile/.cache/ms20-solver-observation/logging/build",
+    "cwd": "~/.cache/ms20-solver-observation/logging/build",
     "exit_code": 0,
     "wall_seconds": 29.360231787897646,
     "child_user_cpu_seconds": 9.267647,
     "child_system_cpu_seconds": 8.231258,
-    "log": "/home/idlewile/.cache/ms20-solver-observation/logging/configure.log",
+    "log": "~/.cache/ms20-solver-observation/logging/configure.log",
     "log_sha256": "f1a54fbf93dece7dd93e2b897cc8d2a4f27895b14c6d4f8cae4936f74993ac3b"
   },
   "make_build": {
@@ -4490,27 +4490,27 @@
       "make",
       "-j4"
     ],
-    "cwd": "/home/idlewile/.cache/ms20-solver-observation/logging/build",
+    "cwd": "~/.cache/ms20-solver-observation/logging/build",
     "exit_code": 0,
     "wall_seconds": 203.23617702513002,
     "child_user_cpu_seconds": 295.89056,
     "child_system_cpu_seconds": 68.343207,
-    "log": "/home/idlewile/.cache/ms20-solver-observation/logging/make.log",
+    "log": "~/.cache/ms20-solver-observation/logging/make.log",
     "log_sha256": "7e0cc5836b98e68b0f316926e713c7028ffc63cf1b010b791ff1a0a886d970dc"
   },
   "artifacts": {
-    "/home/idlewile/.cache/ms20-solver-observation/logging/build/src/ngspice": "2b2362bc666409ec914ee667010f74b1f696c346453fafe8f065fcfb63682f71",
-    "/home/idlewile/.cache/ms20-solver-observation/logging/build/src/include/ngspice/config.h": "fbdf00691708b3b01e9c26da80d5ea7649d60f4204e1f2cb385587ca4588e4f4",
-    "/home/idlewile/.cache/ms20-solver-observation/logging/build/config.log": "b1f44145787c53decce19589538909cca3be2bdb92607e09d5d7d3b873f749b4",
-    "/home/idlewile/.cache/ms20-solver-observation/logging/build/config.status": "254043549f2c641525f4aadbd615b8f1e75d557a05c99a92563b11005d3dc314",
-    "/home/idlewile/.cache/ms20-solver-observation/logging/runtime/spinit": "6d45fb9cf5c8d7811cf35dc156e5351183d44fcfa8f1a9c17ab4e681e9588f80",
-    "/home/idlewile/.cache/ms20-solver-observation/logging/build/src/xspice/icm/analog/analog.cm": "26ebb436de6f6276b8d9547a9cf02d3362f2a6745fbda2eed6ddd7e50ef25295",
-    "/home/idlewile/.cache/ms20-solver-observation/logging/build/src/xspice/icm/digital/digital.cm": "05cb5f6a85e2e66092042bf5dfd0b7e8541f1d5b5cb3db4c120cb82a87e96c2f",
-    "/home/idlewile/.cache/ms20-solver-observation/logging/build/src/xspice/icm/spice2poly/spice2poly.cm": "c2e47023ca92551a80b51f2dff6f0f27d008008513667b5b5864aa6d13c8554b",
-    "/home/idlewile/.cache/ms20-solver-observation/logging/build/src/xspice/icm/table/table.cm": "24cc9807d5efb5f70bab7634d0f2adf8f5cef01a41a143b76d9ff675a157b4b2",
-    "/home/idlewile/.cache/ms20-solver-observation/logging/build/src/xspice/icm/tlines/tlines.cm": "b2cb467a59cec10bcd070820fd3982022bca744a39650c0efda2badae024a464",
-    "/home/idlewile/.cache/ms20-solver-observation/logging/build/src/xspice/icm/xtradev/xtradev.cm": "6656996f5a5924c68ea5396fbc265bbbc6be67ad3bc4faaed0b049416a3e1ca5",
-    "/home/idlewile/.cache/ms20-solver-observation/logging/build/src/xspice/icm/xtraevt/xtraevt.cm": "7da3c5396e088439c4316938acc776924f894eedb94e08938c21032986de53e6"
+    "~/.cache/ms20-solver-observation/logging/build/src/ngspice": "2b2362bc666409ec914ee667010f74b1f696c346453fafe8f065fcfb63682f71",
+    "~/.cache/ms20-solver-observation/logging/build/src/include/ngspice/config.h": "fbdf00691708b3b01e9c26da80d5ea7649d60f4204e1f2cb385587ca4588e4f4",
+    "~/.cache/ms20-solver-observation/logging/build/config.log": "b1f44145787c53decce19589538909cca3be2bdb92607e09d5d7d3b873f749b4",
+    "~/.cache/ms20-solver-observation/logging/build/config.status": "254043549f2c641525f4aadbd615b8f1e75d557a05c99a92563b11005d3dc314",
+    "~/.cache/ms20-solver-observation/logging/runtime/spinit": "6d45fb9cf5c8d7811cf35dc156e5351183d44fcfa8f1a9c17ab4e681e9588f80",
+    "~/.cache/ms20-solver-observation/logging/build/src/xspice/icm/analog/analog.cm": "26ebb436de6f6276b8d9547a9cf02d3362f2a6745fbda2eed6ddd7e50ef25295",
+    "~/.cache/ms20-solver-observation/logging/build/src/xspice/icm/digital/digital.cm": "05cb5f6a85e2e66092042bf5dfd0b7e8541f1d5b5cb3db4c120cb82a87e96c2f",
+    "~/.cache/ms20-solver-observation/logging/build/src/xspice/icm/spice2poly/spice2poly.cm": "c2e47023ca92551a80b51f2dff6f0f27d008008513667b5b5864aa6d13c8554b",
+    "~/.cache/ms20-solver-observation/logging/build/src/xspice/icm/table/table.cm": "24cc9807d5efb5f70bab7634d0f2adf8f5cef01a41a143b76d9ff675a157b4b2",
+    "~/.cache/ms20-solver-observation/logging/build/src/xspice/icm/tlines/tlines.cm": "b2cb467a59cec10bcd070820fd3982022bca744a39650c0efda2badae024a464",
+    "~/.cache/ms20-solver-observation/logging/build/src/xspice/icm/xtradev/xtradev.cm": "6656996f5a5924c68ea5396fbc265bbbc6be67ad3bc4faaed0b049416a3e1ca5",
+    "~/.cache/ms20-solver-observation/logging/build/src/xspice/icm/xtraevt/xtraevt.cm": "7da3c5396e088439c4316938acc776924f894eedb94e08938c21032986de53e6"
   },
   "approved_source_unchanged": true
 }

@@ -1,7 +1,7 @@
-   Compiling ms20-circuit v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-c90ede71/crates/ms20-circuit)
-   Compiling ms20-lab v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-c90ede71/crates/ms20-lab)
+   Compiling ms20-circuit v0.1.0 (~/worktrees/ms20-circuit/wt-c90ede71/crates/ms20-circuit)
+   Compiling ms20-lab v0.1.0 (~/worktrees/ms20-circuit/wt-c90ede71/crates/ms20-lab)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 24.19s
-     Running unittests src/lib.rs (/home/idlewile/.cache/ms20-target-korg35-devices/debug/deps/ms20_lab-d06dcb657effedcf)
+     Running unittests src/lib.rs (~/.cache/ms20-target-korg35-devices/debug/deps/ms20_lab-d06dcb657effedcf)
 
 running 3 tests
 test block_chain::continuation::tests::refining_one_replay_cut_leaves_other_rate_unchanged ... ok
@@ -10,7 +10,7 @@ test block_chain::continuation::tests::third_unexplained_experiment_blocks_launc
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/devices.rs (/home/idlewile/.cache/ms20-target-korg35-devices/debug/deps/devices-6cf5633118f23069)
+     Running tests/devices.rs (~/.cache/ms20-target-korg35-devices/debug/deps/devices-6cf5633118f23069)
 
 running 33 tests
 CMOS output with input at VIL: 1.4984577332739068e1
@@ -289,7 +289,7 @@ test cd4011_15v_thresholds_drive_loading_protection_and_truth_table ... ok
 
 test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1569.83s
 
-     Running tests/korg35_devices.rs (/home/idlewile/.cache/ms20-target-korg35-devices/debug/deps/korg35_devices-c77a162f3684aa27)
+     Running tests/korg35_devices.rs (~/.cache/ms20-target-korg35-devices/debug/deps/korg35_devices-c77a162f3684aa27)
 
 running 1 test
 test all_sections_outside_korg35_chips_keep_byte_identical_netlists ... ok

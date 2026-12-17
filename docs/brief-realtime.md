@@ -7,7 +7,7 @@ and whether the owner approved it), taking the next free D number only after che
 
 Before anything else: pull the `circuit-plugin` skill, read its `SKILL.md`, then
 `references/realtime-model.md`, `references/conduct.md` and `references/owner.md`. They hold what the
-CA-72, CA-74, MC-79 and TR-808 taught, and this brief does not repeat it.
+CA-72, the SY-1 and the TR-808 taught, and this brief does not repeat it.
 
 ## The goal
 
@@ -35,13 +35,13 @@ PEAK limiters, the VCAs, the envelopes' CMOS switching, the MG). Nothing voiced 
 | What | Where |
 |---|---|
 | The gold standard: quality modes, numerics, every figure against ngspice | the CA-72, `github.com/idlefoundry/ca-72` `main` (on omarchy `~/Code/ca-72`, read with `git show github/main:`): `docs/circuit/numerics.md`, `docs/history.md`, `docs/decisions.md`, `crates/ca72` |
-| A sibling's real-time voice and its scoring | `~/Code/mc-79`: `docs/circuit/fidelity.md`, `cost.md` |
-| A real-time brief of the same shape | `~/Code/808-circuit/docs/brief-realtime.md` |
+| A sibling's real-time voice and its scoring | `<sy1-lab>`: `docs/circuit/fidelity.md`, `cost.md` |
+| A real-time brief of the same shape | `<tr808-lab>/docs/brief-realtime.md` |
 | Measuring renders (pitch, LUFS, spectra, onsets) | `plugin-kit-analysis` |
 | Running ngspice for block tests | `plugin-kit-spice`, already this repository's runner |
 | The worker pool and real-time threads | `plugin-kit-rt` |
 
-You may copy and adapt code from the CA-72 and the MC-79 (the owner's, GPL-3.0-or-later); what the
+You may copy and adapt code from the CA-72 and the SY-1 (the owner's, GPL-3.0-or-later); what the
 plug-ins share comes from plugin-kit and is never copied here.
 
 ## Scope
@@ -110,7 +110,7 @@ expensive settings found by the cost work.
 
 ## Rules
 
-These are the owner's standing rules (`AGENTS.md`).
+These are the owner's standing rules (the shared-machine rules).
 - **The machine is shared:** heavy work at nice 19 under `ionice -c3`, `CARGO_BUILD_JOBS=4`; ngspice
   only through `plugin-kit-spice` or `scripts/ngspice.sh`; timing runs under the timing lock held
   exclusively, with `uptime` before and after. Kill only your own processes, by exact PID, after
@@ -161,7 +161,7 @@ agreed first, host testing and the release runbook. A brief of its own may come.
   contours and audio each with the others held, as its `hifi` does.
 - **Solves stopping at their caps unnoticed** (the CA-72's contours: 20 to 447 times a render): count
   them, require none.
-- **Benchmarks of the default patch only** (the MC-79's hi-hat): the matrix covers the extremes.
+- **Benchmarks of the default patch only** (the SY-1's hi-hat): the matrix covers the extremes.
 - **Spinning at real-time priority froze omarchy:** never spin.
 - **Release builds hid faults that debug builds catch:** test in debug.
 - **Here:** the calibration is provisional and two-headed (REV 1 and REV 2, two VCAs): keep every

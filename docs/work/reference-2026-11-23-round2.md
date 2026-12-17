@@ -69,7 +69,7 @@ Also out of scope: the real-time models, the plug-in, `docs/decisions.md`, `docs
 
 ## Limits, checks and stopping
 
-As in `docs/work/reference-2026-11-23-build.md`: AGENTS.md is binding (nice 19 under ionice, CARGO_BUILD_JOBS=4,
+As in `docs/work/reference-2026-11-23-build.md`: the shared-machine rules is binding (nice 19 under ionice, CARGO_BUILD_JOBS=4,
 ngspice only through the slots, kill only your own PIDs, never push or merge, no downloads, off-limits folders).
 
 - omarchy's /home has about 70 GB free, so keep your target directory and scratch small and delete them at the end.

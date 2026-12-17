@@ -6,7 +6,7 @@ merge only: never push, never merge into any other branch, and don't touch `w/rt
 
 ## Read first
 
-- `AGENTS.md` and `docs/brief-realtime.md` (binding);
+- the shared-machine rules and `docs/brief-realtime.md` (binding);
 - `docs/work/reference-2026-11-23-realtime-report.md`: the real-time task before you. It made the build a
   parameter (`ms20::calibration::Calibration`) and added `hi::pw`, the PW reference from the build's parts;
 - `w/rt-vco-hi-2`'s own reports and its part of `docs/realtime/` (read them with `git show w/rt-vco-hi-2:<path>`
@@ -52,7 +52,7 @@ publishing.
 
 ## Limits, checks, stopping, delivery
 
-AGENTS.md and the real-time brief's rules are binding.
+the shared-machine rules and the real-time brief's rules are binding.
 
 - Work at nice 19 under ionice with CARGO_BUILD_JOBS=4 and your own small CARGO_TARGET_DIR, deleted at the end.
   /home is near full, so check `df`.

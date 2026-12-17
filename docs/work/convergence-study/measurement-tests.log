@@ -1,4 +1,4 @@
-   Compiling ms20-lab v0.1.0 (/home/idlewile/Code/ms20-circuit-w-convergence/crates/ms20-lab)
+   Compiling ms20-lab v0.1.0 (~/Code/ms20-circuit-w-convergence/crates/ms20-lab)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 1.33s
      Running tests/convergence.rs (target/convergence/debug/deps/convergence-0b5301180ff0eb2b)
 

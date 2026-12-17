@@ -1,6 +1,6 @@
-   Compiling ms20-lab v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-6dd8c941/crates/ms20-lab)
+   Compiling ms20-lab v0.1.0 (~/worktrees/ms20-circuit/wt-6dd8c941/crates/ms20-lab)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 4.76s
-     Running tests/patches.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/patches-164251c7c03adc29)
+     Running tests/patches.rs (~/.cache/ms20-target-council-fixes/debug/deps/patches-164251c7c03adc29)
 
 running 13 tests
 test cables_reject_two_plugs_in_a_jack_self_connections_and_excluded_phones ... ok

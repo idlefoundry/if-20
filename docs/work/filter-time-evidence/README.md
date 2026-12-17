@@ -40,7 +40,7 @@ ensures a positive step actually advances time, preserving this rung's ceiling
 and tolerances. It requires investigation and validation outside this task.
 
 The commands below ran at nice 19 under `ionice -c3`. Builds and checks used
-`CARGO_BUILD_JOBS=4`, `CARGO_TARGET_DIR=/home/idlewile/.cache/ms20-target-filter-time`,
+`CARGO_BUILD_JOBS=4`, `CARGO_TARGET_DIR=~/.cache/ms20-target-filter-time`,
 `REQUIRE_NGSPICE=1` and `MS20_CHAIN_SHARE_SLOTS=1`. The simulator used the repository
 wrapper and therefore the same four shared slots and shared timing lock as the kit.
 

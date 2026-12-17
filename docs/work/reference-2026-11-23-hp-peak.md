@@ -37,7 +37,7 @@ The low-pass (read at `lp_out` over `lp_out`, not affected), PWM IN, the FM swit
 
 ## Limits, checks, stopping, delivery
 
-As in `docs/work/reference-2026-11-23-parts.md`. AGENTS.md is binding.
+As in `docs/work/reference-2026-11-23-parts.md`. the shared-machine rules is binding.
 
 - Work at nice 19 under ionice with CARGO_BUILD_JOBS=4 and your own small CARGO_TARGET_DIR, deleted at the end.
 - ngspice only through the slots. Kill only your own PIDs. Never push or merge.

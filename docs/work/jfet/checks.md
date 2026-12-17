@@ -2,7 +2,7 @@
 
 All checks run on omarchy on 2026-10-07 at nice 19, under `ionice -c3`.
 Cargo uses offline mode, `CARGO_BUILD_JOBS=4` and this worktree's own
-`CARGO_TARGET_DIR=/home/idlewile/Code/ms20-circuit-w-jfet/target`.
+`CARGO_TARGET_DIR=~/Code/ms20-circuit-w-jfet/target`.
 The simulator is ngspice 47, started through the kit or `scripts/ngspice.sh`.
 
 `REQUIRE_NGSPICE=1 cargo test -p ms20-lab --test devices j2sk30 -- --nocapture`

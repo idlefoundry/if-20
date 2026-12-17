@@ -5,7 +5,7 @@
     "machine": "omarchy",
     "kernel": "Linux omarchy 7.2.5-3-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
     "ngspice": "ngspice-47",
-    "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
+    "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "cpu_limit_seconds": 30,
     "duration_seconds": 0.00005,
     "setup": {
@@ -530,7 +530,7 @@
     "machine": "omarchy",
     "kernel": "Linux omarchy 7.2.5-3-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
     "ngspice": "ngspice-47",
-    "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
+    "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "cpu_limit_seconds": 30,
     "duration_seconds": 0.00005,
     "setup": {
@@ -1057,7 +1057,7 @@
     "machine": "omarchy",
     "kernel": "Linux omarchy 7.2.5-3-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
     "ngspice": "ngspice-47",
-    "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
+    "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "cpu_limit_seconds": 30,
     "duration_seconds": 0.00005,
     "setup": {
@@ -1585,7 +1585,7 @@
     "machine": "omarchy",
     "kernel": "Linux omarchy 7.2.5-3-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
     "ngspice": "ngspice-47",
-    "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
+    "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "cpu_limit_seconds": 30,
     "duration_seconds": 0.00005,
     "setup": {
@@ -2113,7 +2113,7 @@
     "machine": "omarchy",
     "kernel": "Linux omarchy 7.2.5-3-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
     "ngspice": "ngspice-47",
-    "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
+    "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "cpu_limit_seconds": 30,
     "duration_seconds": 0.00005,
     "setup": {
@@ -2641,7 +2641,7 @@
     "machine": "omarchy",
     "kernel": "Linux omarchy 7.2.5-3-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
     "ngspice": "ngspice-47",
-    "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
+    "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "cpu_limit_seconds": 30,
     "duration_seconds": 0.00005,
     "setup": {
@@ -3169,7 +3169,7 @@
     "machine": "omarchy",
     "kernel": "Linux omarchy 7.2.5-3-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
     "ngspice": "ngspice-47",
-    "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
+    "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "cpu_limit_seconds": 30,
     "duration_seconds": 0.00005,
     "setup": {
@@ -3697,7 +3697,7 @@
     "machine": "omarchy",
     "kernel": "Linux omarchy 7.2.5-3-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
     "ngspice": "ngspice-47",
-    "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
+    "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "cpu_limit_seconds": 30,
     "duration_seconds": 0.00005,
     "setup": {
@@ -4282,7 +4282,7 @@
     "machine": "omarchy",
     "kernel": "Linux omarchy 7.2.5-3-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
     "ngspice": "ngspice-47",
-    "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
+    "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "cpu_limit_seconds": 30,
     "duration_seconds": 0.00005,
     "setup": {
@@ -4811,7 +4811,7 @@
     "machine": "omarchy",
     "kernel": "Linux omarchy 7.2.5-3-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
     "ngspice": "ngspice-47",
-    "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
+    "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "cpu_limit_seconds": 30,
     "duration_seconds": 0.00005,
     "setup": {
@@ -5340,7 +5340,7 @@
     "machine": "omarchy",
     "kernel": "Linux omarchy 7.2.5-3-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
     "ngspice": "ngspice-47",
-    "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
+    "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "cpu_limit_seconds": 30,
     "duration_seconds": 0.00005,
     "setup": {
@@ -5869,7 +5869,7 @@
     "machine": "omarchy",
     "kernel": "Linux omarchy 7.2.5-3-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
     "ngspice": "ngspice-47",
-    "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
+    "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "cpu_limit_seconds": 30,
     "duration_seconds": 0.00005,
     "setup": {

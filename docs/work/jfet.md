@@ -1,6 +1,6 @@
 # Worker brief: the 2SK30A card under the voice's switching JFETs
 
-Written 2026-10-07 by the lead for one Codex worker. Read `AGENTS.md`, `docs/brief.md`,
+Written 2026-10-07 by the lead for one worker. Read the shared-machine rules, `docs/brief.md`,
 `docs/circuit/components.md`, `docs/circuit/convergence.md` and
 `docs/work/convergence-report.md` (on branch `w/convergence`) first.
 
@@ -36,7 +36,7 @@ capacitance anchors (`components.md`).
 
 `docs/decisions.md`, `docs/work/STATUS.md`, `docs/circuit/assumptions.md` (the lead's), the
 sections' parts, the other device cards, the trims, the solver options, `main`, any other branch,
-any remote, `~/Code/ms20-reference`, other repositories, the machine's settings, other agents'
+any remote, `~/Code/ms20-reference`, other repositories, the machine's settings, other users'
 processes. No push, no merge into `main`, no download.
 
 ## Done when

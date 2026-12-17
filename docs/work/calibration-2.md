@@ -1,6 +1,6 @@
 # Worker brief: the pitch adjustments on the block chain's oscillators
 
-Written 2026-11-04 by the lead for one Codex worker. Read `AGENTS.md`, `docs/brief.md`, the
+Written 2026-11-04 by the lead for one worker. Read the shared-machine rules, `docs/brief.md`, the
 last records of `docs/decisions.md` (D37, D41, D45 to D47), `docs/work/calibration.md` (the
 first calibration brief, whose procedures still hold), `docs/circuit/calibration.md`,
 `docs/work/calibration-report.md`, and on `w/block-chain` its `docs/circuit/block-chain.md`,
@@ -34,7 +34,7 @@ those two groups, so they can be run there now.
 Work in your own checkout on a new branch from the unmerged block chain:
 `git switch -c w/calibration-2 w/block-chain`. Use your own `CARGO_TARGET_DIR`
 (`~/.cache/ms20-target-calibration-2`). omarchy only, through the kit's slots; it is heavily
-loaded by other agents, which the slots and the lock handle. Check `nice` first; run builds and
+loaded by other jobs, which the slots and the lock handle. Check `nice` first; run builds and
 simulations so they sit at nice 19 under `ionice -c3`, with `CARGO_BUILD_JOBS=4`. Another
 worker (korg35-devices) simulates at the same time: share the slots, don't wait on each other.
 
@@ -42,7 +42,7 @@ worker (korg35-devices) simulates at the same time: share the slots, don't wait 
 
 `docs/decisions.md`, `docs/work/STATUS.md`, `docs/circuit/assumptions.md` (the lead's), any part
 value or device card, the solver rungs, the start guard, `main`, any other branch, any remote,
-`~/Code/ms20-reference`, other repositories, the machine's settings, other agents' processes. No
+`~/Code/ms20-reference`, other repositories, the machine's settings, other users' processes. No
 push, no merge, no download. Put proposals in your report.
 
 ## Done when

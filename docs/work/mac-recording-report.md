@@ -2,15 +2,15 @@
 
 The owner confirmed K-2 MK II. D83 now orders the session: targeted EG2 diagnostic,
 filters, oscillators, general envelopes. Each short take stands alone.
-The Mac is idlewile-macbook-3.local, user idlewile, macOS 27.0. The attached interface
+The Mac is lab-mac.local, user lab, macOS 27.0. The attached interface
 is an 828ES at 48 kHz, with 28 CoreAudio inputs and 24 outputs. About 11 GiB is free.
 No package, driver, firmware, plug-in or system-audio-default change was made.
 
-Created a dedicated Ohr project at ~/Documents/MS20 Reference 2026-11-06 and rig
-MS20 Capture 828ES (rig_1a1b2f7e5670000). The prior global rig selection was MacBook
+Created a dedicated DAW project at ~/Documents/MS20 Reference 2026-11-06 and rig
+MS20 Capture 828ES (rig_1a1b2f7e5670000). The prior global rig selection was Mac
 Pro Speakers; no-remember selection chooses the MOTU for this capture setup. No
 existing project, process or GUI session was closed. Desktop MS20 Record.command
-runs a Terminal menu through the installed Ohr CLI. It needs no new build/install.
+runs a Terminal menu through the installed DAW's command line. It needs no new build/install.
 
 Fifteen raw mono returns are prepared: Analog 1 (CoreAudio 3), ADAT A 1 to 8
 (inputs 11 to 18), ADAT B 1 to 6 (19 to 24). Monitoring and master are muted.
@@ -29,13 +29,13 @@ required. Privacy settings were opened; no permission database was modified.
 
 WAV inspection verifies mono float32/48 kHz, exact frames and finite samples;
 truncation, wrong frame count and a NaN mutation were each rejected. The patterns live on separate MIDI tracks (overlapping clips on one track replace
-one another in Ohr); all three prepared clips and their 4/1/3 notes were checked
+one another in the DAW); all three prepared clips and their 4/1/3 notes were checked
 present and muted at rest. Port resolution has no gaps/unmatched endpoints.
 The menu checks hardware mapping, disk headroom and capture counters, retains
 receipts and raw takes, and warns on a silent or clipped main-audio file.
 
 The guide is published privately at the existing :8443 listening service, verified
-with the existing audio from oma-laptop. Mac TLS succeeds using the Tailscale IP
+with the existing audio from a second machine. Mac TLS succeeds using the Tailscale IP
 with the correct hostname, but ordinary Mac DNS resolves public Funnel addresses
 and fails at :8443; no DNS settings were changed. A desktop HTML copy is provided.
 No synth capture or new listening preview exists. Readiness is pending the desktop

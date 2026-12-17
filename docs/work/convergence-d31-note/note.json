@@ -5,7 +5,7 @@
       "created_utc": "2026-10-07T07:38:21Z",
       "commit": "082c39220ebc773893f3065114137c00e987fb30",
       "ngspice": "ngspice-47",
-      "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
+      "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
       "machine": {
         "hostname": "omarchy",
         "kernel": "Linux omarchy 7.2.5-3-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
@@ -246,7 +246,7 @@
       "created_utc": "2026-10-07T07:38:26Z",
       "commit": "082c39220ebc773893f3065114137c00e987fb30",
       "ngspice": "ngspice-47",
-      "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
+      "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
       "machine": {
         "hostname": "omarchy",
         "kernel": "Linux omarchy 7.2.5-3-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
@@ -487,7 +487,7 @@
       "created_utc": "2026-10-07T07:38:46Z",
       "commit": "082c39220ebc773893f3065114137c00e987fb30",
       "ngspice": "ngspice-47",
-      "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
+      "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
       "machine": {
         "hostname": "omarchy",
         "kernel": "Linux omarchy 7.2.5-3-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",

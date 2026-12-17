@@ -1,6 +1,6 @@
 # Worker brief: the output group, and the default note as a chain
 
-Written 2026-11-04 by the lead for one Codex worker. Read `AGENTS.md`, `docs/brief.md`, the
+Written 2026-11-04 by the lead for one worker. Read the shared-machine rules, `docs/brief.md`, the
 last records of `docs/decisions.md` (D40, D45 to D56), `docs/work/block-chain.md`,
 `docs/work/block-chain-continuation.md`, `docs/work/filters-l3-report.md`,
 `docs/work/ngspice-mechanism-report.md` and `docs/circuit/block-chain.md` first.
@@ -51,7 +51,7 @@ it. If another project's lead asks the lead for the timing lock, the lead will t
 
 `docs/decisions.md`, `docs/work/STATUS.md`, `docs/circuit/assumptions.md` (the lead's), any part
 value, trim, device card or solver rung, ngspice, `main`, any other branch, any remote,
-`~/Code/ms20-reference`, other repositories, the machine's settings, other agents' processes. No
+`~/Code/ms20-reference`, other repositories, the machine's settings, other users' processes. No
 push, no merge, no download. Put proposals in your report.
 
 ## Done when

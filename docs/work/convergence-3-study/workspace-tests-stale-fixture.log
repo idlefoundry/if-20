@@ -1,5 +1,5 @@
-   Compiling ms20-circuit v0.1.0 (/home/idlewile/Code/ms20-circuit-w-convergence-3/crates/ms20-circuit)
-   Compiling ms20-lab v0.1.0 (/home/idlewile/Code/ms20-circuit-w-convergence-3/crates/ms20-lab)
+   Compiling ms20-circuit v0.1.0 (~/Code/ms20-circuit-w-convergence-3/crates/ms20-circuit)
+   Compiling ms20-lab v0.1.0 (~/Code/ms20-circuit-w-convergence-3/crates/ms20-lab)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 8.14s
      Running unittests src/lib.rs (target/convergence-3/debug/deps/ms20_circuit-361f4e1a136e5f13)
 

@@ -56,7 +56,7 @@ cpu = sum(s['child_cpu_seconds'] for s, _ in records.values())
 add('# Convergence with 1 pF at every node')
 add()
 add(f"The third study records all 28 prescribed runs: {outcome_text}. "
-    f"Total child user plus system cost is {cpu:.3f} CPU s on Windows, DESKTOP-KHN6H8K. "
+    f"Total child user plus system cost is {cpu:.3f} CPU s on Windows, lab-windows. "
     f"Study status is **{STUDY['status']}**.")
 add()
 if 'reference_label' in STUDY:

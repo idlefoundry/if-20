@@ -48,7 +48,7 @@ fallback if the pass can't get there.**
 
 ## Limits, checks, stopping, delivery
 
-AGENTS.md and the real-time brief's rules are binding.
+the shared-machine rules and the real-time brief's rules are binding.
 
 - nice 19 under `ionice -c3`, `CARGO_BUILD_JOBS=4`, your own small `CARGO_TARGET_DIR`, deleted at the end; the
   worktree's `target/` isn't yours.

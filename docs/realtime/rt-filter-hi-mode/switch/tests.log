@@ -1,5 +1,5 @@
     Finished `release` profile [optimized + debuginfo] target(s) in 0.90s
-     Running tests/hi_switch.rs (/home/idlewile/.cache/ms20-target-rt-filter-hi-mode/release/deps/hi_switch-486bb20006d78223)
+     Running tests/hi_switch.rs (~/.cache/ms20-target-rt-filter-hi-mode/release/deps/hi_switch-486bb20006d78223)
 
 running 3 tests
 PEAK 7: changes at [0.25535416666666666, 0.7496875] s, to four [true, false], the pair [32207.62112371136, 31886.127539179146] Hz

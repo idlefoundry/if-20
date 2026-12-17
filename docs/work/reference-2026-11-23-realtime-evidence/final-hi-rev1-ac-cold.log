@@ -1,4 +1,4 @@
-     Running tests/hi_rev1_ac.rs (/home/idlewile/.cache/ms20-rt23/target/debug/deps/hi_rev1_ac-9c2a1c7d4a02fe5b)
+     Running tests/hi_rev1_ac.rs (~/.cache/ms20-rt23/target/debug/deps/hi_rev1_ac-9c2a1c7d4a02fe5b)
 
 running 10 tests
 output 0: stepped 1.061753e-1, linearised 1.061749e-1 (3.81e-6)

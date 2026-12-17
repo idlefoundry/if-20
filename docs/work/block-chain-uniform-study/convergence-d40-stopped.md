@@ -29,7 +29,7 @@ The prior oscillator L3 residual of -56.590509 dB remains an explicit reference 
 
 | Phase | Status | Error |
 | --- | --- | --- |
-| local-control | gap | unaccepted voice diagnostic: doAnalyses: TRAN:  Timestep too small; time = 0.000578063, timestep = 2.5e-18: trouble with j2sk30agr-instance j_keyboard_j23; /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/dc4368c783118e43a1082a3aa6b5fe556c4a151a629f5eb3ac8d80841c57c9e8 |
+| local-control | gap | unaccepted voice diagnostic: doAnalyses: TRAN:  Timestep too small; time = 0.000578063, timestep = 2.5e-18: trouble with j2sk30agr-instance j_keyboard_j23; ~/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/dc4368c783118e43a1082a3aa6b5fe556c4a151a629f5eb3ac8d80841c57c9e8 |
 | local-filter-control | complete | — |
 | control-proof | complete | — |
 | inputs | gap | Task stop rule: three experiments without an identified cause; no further simulation is launched. |

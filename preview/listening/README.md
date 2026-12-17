@@ -15,14 +15,14 @@ Tailscale Serve is configured in background mode on HTTPS port 8443 for that
 static directory. The exact initial setup was:
 
 ```sh
-sudo tailscale serve --bg --https=8443 /home/idlewile/.local/share/ms20-listening
+sudo tailscale serve --bg --https=8443 ~/.local/share/ms20-listening
 ```
 
 Do not reset Serve or change the existing port 443 service. Port 8443 has no
 Funnel permission; it is private to the tailnet. Keep future previews on this
 page, with clear status labels, browser playback and raw downloads.
 
-Before sharing the URL, fetch the page and its actual audio from oma-laptop or
+Before sharing the URL, fetch the page and its actual audio from a second machine or
 another tailnet machine. Check the returned WAV format and served SHA-256
 against `diagnostic/playback.json`. The page and 144558-byte browser WAV were
-verified from oma-laptop on 2026-11-05 with HTTP 200 and a matching hash.
+verified from a second machine on 2026-11-05 with HTTP 200 and a matching hash.

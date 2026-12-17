@@ -12,7 +12,7 @@
   "io_class": 3,
   "nice": 19,
   "cargo_build_jobs": 4,
-  "cargo_target_dir": "/home/idlewile/.cache/ms20-target-lead-diagnostic-listening",
+  "cargo_target_dir": "~/.cache/ms20-target-lead-diagnostic-listening",
   "commands": [
     "cargo test --offline --workspace --examples",
     "cargo clippy --offline --workspace --all-targets -- -D warnings",

@@ -21,12 +21,12 @@
     Checking digest v0.11.3
     Checking sha2 v0.11.0
     Checking plugin-kit-analysis v0.2.0 (https://github.com/idlefoundry/plugin-kit?rev=15e79be7117aa4a047205c07d2a3fed2344bc30e#15e79be7)
-    Checking ms20-circuit v0.1.0 (/home/idlewile/Code/ms20-circuit-lead-alignment-audit/crates/ms20-circuit)
+    Checking ms20-circuit v0.1.0 (~/Code/ms20-circuit-lead-alignment-audit/crates/ms20-circuit)
     Checking bitflags v2.13.2
     Checking rustix v1.1.5
     Checking getrandom v0.4.3
     Checking once_cell v1.21.4
     Checking fastrand v2.5.0
-    Checking ms20-lab v0.1.0 (/home/idlewile/Code/ms20-circuit-lead-alignment-audit/crates/ms20-lab)
+    Checking ms20-lab v0.1.0 (~/Code/ms20-circuit-lead-alignment-audit/crates/ms20-lab)
     Checking tempfile v3.27.0
     Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.70s

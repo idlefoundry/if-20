@@ -30,7 +30,7 @@ replay times, their intervals, the analysis start and the stop are dyadic.
 the common SHA-256 of every fixture byte outside the replays and analysis.
 
 All commands use nice 19, idle I/O priority, CARGO_BUILD_JOBS=4,
-CARGO_TARGET_DIR=/home/idlewile/.cache/ms20-target-dyadic-grid,
+CARGO_TARGET_DIR=~/.cache/ms20-target-dyadic-grid,
 REQUIRE_NGSPICE=1 and MS20_CHAIN_SHARE_SLOTS=1. Cargo is offline throughout.
 The exact preparation invocation is in `preparation.log`.
 

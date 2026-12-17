@@ -1,13 +1,13 @@
-   Compiling ms20-lab v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-320052e4/crates/ms20-lab)
+   Compiling ms20-lab v0.1.0 (~/worktrees/ms20-circuit/wt-320052e4/crates/ms20-lab)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 5.39s
-     Running unittests examples/alignment_audit.rs (/home/idlewile/.cache/ms20-target-chain-joined/debug/examples/alignment_audit-03493955371ae0f7)
+     Running unittests examples/alignment_audit.rs (~/.cache/ms20-target-chain-joined/debug/examples/alignment_audit-03493955371ae0f7)
 
 running 1 test
 test tests::converter_and_alignment_preserve_known_periodic_shapes_across_phase ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.87s
 
-     Running unittests examples/chain_joined.rs (/home/idlewile/.cache/ms20-target-chain-joined/debug/examples/chain_joined-00ed0a01b22e543b)
+     Running unittests examples/chain_joined.rs (~/.cache/ms20-target-chain-joined/debug/examples/chain_joined-00ed0a01b22e543b)
 
 running 4 tests
 test tests::control_fixture_is_the_unchanged_group_and_native_readiness_rejects_bad_vectors ... ok
@@ -17,7 +17,7 @@ test tests::split_preserves_the_oscillator_inventory_and_only_offsets_the_accept
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
 
-     Running unittests examples/chain_note.rs (/home/idlewile/.cache/ms20-target-chain-joined/debug/examples/chain_note-78f152f37b9ae0dd)
+     Running unittests examples/chain_note.rs (~/.cache/ms20-target-chain-joined/debug/examples/chain_note-78f152f37b9ae0dd)
 
 running 5 tests
 test tests::the_full_note_keeps_the_d40_steady_window_and_actual_generator_key_off_separate ... ok
@@ -28,7 +28,7 @@ test tests::every_written_output_and_local_cut_replay_keeps_control_knots_away_f
 
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.76s
 
-     Running unittests examples/dyadic_grid.rs (/home/idlewile/.cache/ms20-target-chain-joined/debug/examples/dyadic_grid-cc80174b4aa6d739)
+     Running unittests examples/dyadic_grid.rs (~/.cache/ms20-target-chain-joined/debug/examples/dyadic_grid-cc80174b4aa6d739)
 
 running 3 tests
 test tests::dyadic_preparation_rejects_nonfinite_short_and_changed_native_endpoints ... ok
@@ -37,7 +37,7 @@ test tests::written_dyadic_knots_and_differences_are_exact_across_clock_boundari
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
 
-     Running unittests examples/filters_l3.rs (/home/idlewile/.cache/ms20-target-chain-joined/debug/examples/filters_l3-12652421f085fb3f)
+     Running unittests examples/filters_l3.rs (~/.cache/ms20-target-chain-joined/debug/examples/filters_l3-12652421f085fb3f)
 
 running 2 tests
 test tests::offset_interval_means_cover_the_native_window_and_reject_invalid_inputs ... ok
@@ -45,7 +45,7 @@ test tests::written_offset_decks_keep_every_control_knot_more_than_one_picosecon
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.64s
 
-     Running unittests examples/start_comparison.rs (/home/idlewile/.cache/ms20-target-chain-joined/debug/examples/start_comparison-0bea317076cb1f8b)
+     Running unittests examples/start_comparison.rs (~/.cache/ms20-target-chain-joined/debug/examples/start_comparison-0bea317076cb1f8b)
 
 running 3 tests
 test tests::native_operating_point_rejects_nan_short_missing_and_nonzero_initial_time ... ok

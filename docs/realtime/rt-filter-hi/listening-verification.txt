@@ -1,4 +1,4 @@
-Verified from Windows, DESKTOP-KHN6H8K, 2026-11-08, through SSH from omarchy.
+Verified from Windows, lab-windows, 2026-11-08, through SSH from omarchy.
 The Mac and laptop were unreachable. No simulation or audio device ran on another machine.
 
 https://[tailnet-host-redacted]:8443/rt-filter-hi.html returned the expected rejected-candidate page.

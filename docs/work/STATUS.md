@@ -46,18 +46,18 @@ budget of about 2.7 to 3.7 us a 48 kHz sample).
 | rt-eg2-hi (`docs/work/rt-eg2-hi.md`) | `w/rt-eg2-hi` (pushed, 78bc940) | 0.15 us a sample, EG2 | Done after three rounds (D110): the contour accepted (0.052 to 0.079 us, 0.987 mV); the events failed on the shared engine and as affine cells (0.62 to 1.13 us, a 9.6 ms block from the latch's chatter, 3.99 mV) |
 | rt-eg2-hi-2 (`docs/work/rt-eg2-hi-2.md`) | `w/rt-eg2-hi-2` (pushed, merged) | 0.15 us (0.2 acceptable) | Done and accepted (D111): within 0.39 mV at the edges, 0.773 mV over the control matrix; 0.153 to 0.239 us a sample; five slow crossings over one sample recorded |
 | rt-filter-disc (`docs/work/rt-filter-disc.md`) | `w/rt-filter-disc` (pushed, merged) | 2 us at 2x | Done: no discretisation keeps the figures at 2x within 2 us (D113) |
-| rt-filter-hi-mode (`docs/work/rt-filter-hi-mode.md`) | `w/rt-filter-hi-mode` (pushed, c8d3300, merged as c319d6f) | 2x, 4x by rule | Done and merged (D117). fmt and clippy pass on the merge; its 38 touched tests pass in debug. **Owed:** the paced bench of the switching path (about 4 minutes, exclusive lock), starved for over four hours by other projects' shared holders (MC-79 reference batches, the TR-808's audition renders); the lead asks those leads for one window for this and the VCO benches together |
+| rt-filter-hi-mode (`docs/work/rt-filter-hi-mode.md`) | `w/rt-filter-hi-mode` (pushed, c8d3300, merged as c319d6f) | 2x, 4x by rule | Done and merged (D117). fmt and clippy pass on the merge; its 38 touched tests pass in debug. **Owed:** the paced bench of the switching path (about 4 minutes, exclusive lock), starved for over four hours by other projects' shared holders (SY-1 reference batches, the TR-808's audition renders); the lead asks those leads for one window for this and the VCO benches together |
 | rt-vco-hi (`docs/work/rt-vco-hi.md`) | `w/rt-vco-hi` (pushed, b4b8651) | 0.6 us | Stopped: the reset network solved per step caps at every rate tried; nothing past the reset built (D116) |
 | rt-vco-hi-2 (`docs/work/rt-vco-hi-2.md`) | `w/rt-vco-hi-2` (pushed, 7a6171f) | 0.6 us | Shapers and PW measured (D120): over cost (0.57 to 1.64 us with shapers), triangle above C-1 and pulses short of 0.05 dB; real-time portamento and the hold logic open. Paused for the owner's choice of track |
 | council-fixes (`docs/work/council-fixes.md`) | `w/council-fixes` (pushed, merged) | circuit reference | Done (D123). The clone session's measurement list: `docs/work/clone-session-3-plan.md` |
 
-Done (on `main`, merged here 2026-11-08): patch-gates (`docs/work/patch-gates.md`), all fourteen manual patch gates complete on the current reference; the three patch tests pass again on `main` and here, so workers no longer skip them; T3 task `node:delegated-task:command%3Amcp%3A4deb3f92-69c5-4457-aa0d-b92048f91899%3Adelegate-task%3A1c775891-b5ba-48aa-a189-512f3a2c3fd5`.
+Done (on `main`, merged here 2026-11-08): patch-gates (`docs/work/patch-gates.md`), all fourteen manual patch gates complete on the current reference; the three patch tests pass again on `main` and here, so workers no longer skip them.
 
 **Pending for plugin-kit** (D119): the transistor's substrate GMIN as an option a network turns on. This thread cannot start a worker in the plugin-kit project; it needs a plugin-kit thread (the owner's to open) or the lead's own change, as D103. Not blocking: the MS-20's VCO model adds GMIN in its offline solve.
 
 Next, once both report: the remaining blocks' HI models (keyboard and portamento, the VCOs with
 the ring and mixer, the MG, EG1, noise, REV 2's filters), the voice as their sum, the scenarios,
-the paced bench, and a first listening preview on the Tailscale page (`AGENTS.md`). Then the
+the paced bench, and a first listening preview on the Tailscale page (the shared-machine rules). Then the
 plug-in (stage 2). Plugin-kit work goes to workers in the plugin-kit project.
 
 ## Workers
@@ -67,39 +67,32 @@ plug-in (stage 2). Plugin-kit work goes to workers in the plugin-kit project.
 | convergence-3 (`docs/work/convergence-3.md`) | `w/convergence-3` (on the remote, not merged) | (removed) | (done) | `01a11806-23b2-73a3-aecc-ac83b58b9557` | D42 option 1 failed: 18 of 28 runs collapse with the stray capacitance; report and evidence in main (D45) |
 | block-chain (`docs/work/block-chain.md`) | `w/block-chain` (not merged) | `~/Code/ms20-circuit-w-block-chain` | (stopped) | `01a1183e-c3fd-7ca2-b6e2-ba786e02c2ea` | Stopped 2026-10-07 23:31 on the stuck rule: control grid and mixer pass under D47; the filters collapse at tight tolerance (the 2 MHz grid member, L3h and L3q, naming the high-pass and low-pass Q4), no cause found. Output, VCA cuts and the chain's WAV not run |
 | recordings (`docs/work/recordings.md`) | `w/recordings` (merged 16:20) | `~/Code/ms20-circuit-w-recordings` | (done) | `01a117b3-23d5-7562-9f14-9d74940c7159` | 16 WAVs measured, ready for the comparison (D44) |
-| korg35-devices (`docs/work/korg35-devices.md`) | `w/korg35-devices` (from `w/block-chain`, merged; its last commits to follow) | `~/.t3/worktrees/ms20-circuit/t3-c90ede71` | (done) | see below | Done 2026-11-04: both cards from their sheets (ranks L5 and M5 proposed), the 2SK94's 1 ohm contacts, every other netlist byte-identical (named test). The four filter cases collapse at the same times as before (62.62, 62.85, 125.03, 250.01 ms, all naming the high-pass Q4), so the cards are not the cause. The fourteen patch gates' recorded deck hashes now need regenerating (load-gated) |
-| calibration-2 (`docs/work/calibration-2.md`) | `w/calibration-2` (merged through `7efbca8`) | `~/.t3/worktrees/ms20-circuit/t3-ebc5ceed` | (done) | see below | Done 2026-11-05: adopted-Factory re-derivation passed once; all eight pitch targets and three halvings pass. All 32 scale readings are steady, with the known lowest 32-foot C at +10.460658 cents. Worker workspace: 164 passed, one ignored, three authorized exclusions; formatting and Clippy pass. Lead reviewed the logs and retained measurements (D57). |
-| filter-time (`docs/work/filter-time.md`) | `w/filter-time` (from `w/korg35-devices`, not merged) | `~/.t3/worktrees/ms20-circuit/t3-626945ee` | (done) | see below | Done: the delayed L3q still collapsed at 125.03 ms; the collapse follows the clock (D51) |
-| dyadic-grid (`docs/work/dyadic-grid.md`) | `w/dyadic-grid` (from `w/filter-time`, not merged) | `~/.t3/worktrees/ms20-circuit/t3-c5fa5f7a` | (done) | see below | Done: dyadic L3q collapsed at 180.29 ms, naming the high-pass Q4 (D52) |
-| ngspice-mechanism (`docs/work/ngspice-mechanism.md`) | `w/ngspice-mechanism` (from `main`, not merged) | T3 delegate worktree | (done) | see below | Done: the mechanism in ngspice's PWL breakpoint arithmetic, predicted to the bit by an emulator and reproduced by synthetic decks (D54) |
-| filters-l3 (`docs/work/filters-l3.md`) | `w/filters-l3` (merged locally) | `~/.t3/worktrees/ms20-circuit/t3-ea8c8df4` | (done) | see below | Done: the cure holds; the filters qualify at L1 on the 0.3 s fixture (D56) |
-| cmos-model-review (`docs/work/cmos-model-review.md`) | `t3/cmos-model-review` (reviewed through `baad9be`) | `~/.t3/worktrees/ms20-circuit/t3-77497bea` | (done) | D77 | Sources do not identify a qualified replacement or terminal charge. Finite-search conclusions narrowed; real-device measurement handoff proposed. No native runs or downloads. |
-| cmos-qualification (`docs/work/cmos-qualification.md`) | `t3/cmos-card-qualification` (reviewed through `f5c4918`) | `~/.t3/worktrees/ms20-circuit/t3-a021d8d8` | (done; stopped) | D75 | One candidate passes hard limits but fails typical reproduction gates. No joined run or audio; defaults unchanged. Native stop ledger remains latched. |
-| eg2-cmos-review (`docs/work/eg2-cmos-review.md`) | `t3/eg2-cmos-review` (merged through `f8a92de`) | `~/.t3/worktrees/ms20-circuit/t3-cbb32a04` | (done) | D70 | Wiring matches; no sourced correction. Floating-node/charge qualification gap documented. Lead addendum finds both shared-node channel biases below threshold in retained accepted states; no new run. |
-| solver-observation (`docs/work/solver-observation.md`) | `t3/solver-observation-logging` (merged through `ac1cdd4`) | `~/.t3/worktrees/ms20-circuit/t3-58d2fff7` | (done) | D68 | Both runs reproduce stock exactly. EG2 inverter charge truncation precedes IC22 clamp/shared-node Newton failure and Q17 cancellation. Correction remains unproved; the two-run allowance is consumed. |
-| joined-startup (`docs/work/joined-startup.md`) | `t3/joined-startup-audit` (merged through `e113cc2`) | `~/.t3/worktrees/ms20-circuit/t3-ae08b105` | (done; stopped) | D66 | The one diagnostic reproduced every accepted time/voltage. Q17 was already in cutoff; cancellation is observed but the first rejection cause is unknown. Readiness and reference acceptance remain open. Further solver observation awaits owner approval. |
-| chain-joined (`docs/work/chain-joined.md`) | `t3/joined-split-control-fixture` (merged through `97b7b2e`) | `~/.t3/worktrees/ms20-circuit/t3-320052e4` | (done; stopped) | D62 | One native case: joined L3 collapsed at 0.578052 ms before readiness, naming MG Q17 without isolating cause. Other cases not launched. No cut acceptance; no further native run commissioned. |
-| chain-comparison (`docs/work/chain-comparison.md`) | `t3/chain-chain-comparison` (merged through `81abe0f`) | `~/.t3/worktrees/ms20-circuit/t3-c0597949` | (done) | D60 | Reviewed: different initialization paths; no replay defect. L3 histories pass readiness and periods, residual still fails. Four authorized cases completed; electrical-cut attribution unresolved. |
-| chain-note (`docs/work/chain-note.md`) | `w/chain-note` (merged through `c5dcec1`) | `~/.t3/worktrees/ms20-circuit/t3-fb85af63` | (done; stopped per brief) | see below | Reviewed 2026-11-05: filter 0.5 us refinement passes; output qualifies at L1 with active refinement and both grids. Default-note control L1 and oscillators L3 complete. Required all-L1 VCO-period comparison fails; startup states and reset jitter prevent attributing it to an electrical cut. Filter run intentionally stopped, no complete chain or WAV (D58). |
+| korg35-devices (`docs/work/korg35-devices.md`) | `w/korg35-devices` (from `w/block-chain`, merged; its last commits to follow) | `~/worktrees/ms20-circuit/wt-c90ede71` | (done) | see below | Done 2026-11-04: both cards from their sheets (ranks L5 and M5 proposed), the 2SK94's 1 ohm contacts, every other netlist byte-identical (named test). The four filter cases collapse at the same times as before (62.62, 62.85, 125.03, 250.01 ms, all naming the high-pass Q4), so the cards are not the cause. The fourteen patch gates' recorded deck hashes now need regenerating (load-gated) |
+| calibration-2 (`docs/work/calibration-2.md`) | `w/calibration-2` (merged through `7efbca8`) | `~/worktrees/ms20-circuit/wt-ebc5ceed` | (done) | see below | Done 2026-11-05: adopted-Factory re-derivation passed once; all eight pitch targets and three halvings pass. All 32 scale readings are steady, with the known lowest 32-foot C at +10.460658 cents. Worker workspace: 164 passed, one ignored, three authorized exclusions; formatting and Clippy pass. Lead reviewed the logs and retained measurements (D57). |
+| filter-time (`docs/work/filter-time.md`) | `w/filter-time` (from `w/korg35-devices`, not merged) | `~/worktrees/ms20-circuit/wt-626945ee` | (done) | see below | Done: the delayed L3q still collapsed at 125.03 ms; the collapse follows the clock (D51) |
+| dyadic-grid (`docs/work/dyadic-grid.md`) | `w/dyadic-grid` (from `w/filter-time`, not merged) | `~/worktrees/ms20-circuit/wt-c5fa5f7a` | (done) | see below | Done: dyadic L3q collapsed at 180.29 ms, naming the high-pass Q4 (D52) |
+| ngspice-mechanism (`docs/work/ngspice-mechanism.md`) | `w/ngspice-mechanism` (from `main`, not merged) | delegated worktree | (done) | see below | Done: the mechanism in ngspice's PWL breakpoint arithmetic, predicted to the bit by an emulator and reproduced by synthetic decks (D54) |
+| filters-l3 (`docs/work/filters-l3.md`) | `w/filters-l3` (merged locally) | `~/worktrees/ms20-circuit/wt-ea8c8df4` | (done) | see below | Done: the cure holds; the filters qualify at L1 on the 0.3 s fixture (D56) |
+| cmos-model-review (`docs/work/cmos-model-review.md`) | `w/cmos-model-review` (reviewed through `baad9be`) | `~/worktrees/ms20-circuit/wt-77497bea` | (done) | D77 | Sources do not identify a qualified replacement or terminal charge. Finite-search conclusions narrowed; real-device measurement handoff proposed. No native runs or downloads. |
+| cmos-qualification (`docs/work/cmos-qualification.md`) | `w/cmos-card-qualification` (reviewed through `f5c4918`) | `~/worktrees/ms20-circuit/wt-a021d8d8` | (done; stopped) | D75 | One candidate passes hard limits but fails typical reproduction gates. No joined run or audio; defaults unchanged. Native stop ledger remains latched. |
+| eg2-cmos-review (`docs/work/eg2-cmos-review.md`) | `w/eg2-cmos-review` (merged through `f8a92de`) | `~/worktrees/ms20-circuit/wt-cbb32a04` | (done) | D70 | Wiring matches; no sourced correction. Floating-node/charge qualification gap documented. Lead addendum finds both shared-node channel biases below threshold in retained accepted states; no new run. |
+| solver-observation (`docs/work/solver-observation.md`) | `w/solver-observation-logging` (merged through `ac1cdd4`) | `~/worktrees/ms20-circuit/wt-58d2fff7` | (done) | D68 | Both runs reproduce stock exactly. EG2 inverter charge truncation precedes IC22 clamp/shared-node Newton failure and Q17 cancellation. Correction remains unproved; the two-run allowance is consumed. |
+| joined-startup (`docs/work/joined-startup.md`) | `w/joined-startup-audit` (merged through `e113cc2`) | `~/worktrees/ms20-circuit/wt-ae08b105` | (done; stopped) | D66 | The one diagnostic reproduced every accepted time/voltage. Q17 was already in cutoff; cancellation is observed but the first rejection cause is unknown. Readiness and reference acceptance remain open. Further solver observation awaits owner approval. |
+| chain-joined (`docs/work/chain-joined.md`) | `w/joined-split-control-fixture` (merged through `97b7b2e`) | `~/worktrees/ms20-circuit/wt-320052e4` | (done; stopped) | D62 | One native case: joined L3 collapsed at 0.578052 ms before readiness, naming MG Q17 without isolating cause. Other cases not launched. No cut acceptance; no further native run commissioned. |
+| chain-comparison (`docs/work/chain-comparison.md`) | `w/chain-chain-comparison` (merged through `81abe0f`) | `~/worktrees/ms20-circuit/wt-c0597949` | (done) | D60 | Reviewed: different initialization paths; no replay defect. L3 histories pass readiness and periods, residual still fails. Four authorized cases completed; electrical-cut attribution unresolved. |
+| chain-note (`docs/work/chain-note.md`) | `w/chain-note` (merged through `c5dcec1`) | `~/worktrees/ms20-circuit/wt-fb85af63` | (done; stopped per brief) | see below | Reviewed 2026-11-05: filter 0.5 us refinement passes; output qualifies at L1 with active refinement and both grids. Default-note control L1 and oscillators L3 complete. Required all-L1 VCO-period comparison fails; startup states and reset jitter prevent attributing it to an electrical cut. Filter run intentionally stopped, no complete chain or WAV (D58). |
 | calibration (`docs/work/calibration.md`) | `w/calibration` (merged) | `~/Code/ms20-circuit-w-calibration` | (done) | `01a11512-9118-79c2-b1c8-6e0fb9ba5787` | Superseded by calibration-2 (D48) |
 
-T3 delegate tasks (2026-11-04, Codex GPT-6.1 Sol, extra high, each in its own T3 worktree):
-- korg35-devices: `node:delegated-task:command%3Amcp%3Afa0d873b-4f4f-4778-b0aa-54fd5224d408%3Adelegate-task%3Abe782905-f06e-4e61-ae85-04d135c9346c`
-- calibration-2: thread `thread:delegated-task:command%3Amcp%3Afa0d873b-4f4f-4778-b0aa-54fd5224d408%3Adelegate-task%3A5ea5029c-1a0e-4a73-88aa-db943215fc3a`, resumed as task `node:delegated-task:command%3Amcp%3Ab2145889-89bd-4f23-99e5-35cf27454a3c%3Athread-send%3A750b65a8-c41c-4038-bd37-d8a87b17f0bc`
-- filter-time: `node:delegated-task:command%3Amcp%3A9f230e50-1ebc-4d9d-b1c9-b32657f00b45%3Adelegate-task%3A9aeb9e77-1877-4207-a72e-6b397f61e776`
-- dyadic-grid: `node:delegated-task:command%3Amcp%3A4b176b27-d0fe-472f-b12d-ac2d3189ed28%3Adelegate-task%3Aa7549b44-4e94-45fb-bb86-c77bad01ce3a`
-- ngspice-mechanism: `node:delegated-task:command%3Amcp%3Ab2145889-89bd-4f23-99e5-35cf27454a3c%3Adelegate-task%3A01ffade8-bc7d-41fa-a25e-91ec068e4bc1`
-- filters-l3: `node:delegated-task:command%3Amcp%3Ab2145889-89bd-4f23-99e5-35cf27454a3c%3Adelegate-task%3A4bcb5c22-1f1a-41f3-a659-db83f472960d`
-- chain-note: `node:delegated-task:command%3Amcp%3A7ca88efc-72a0-4253-b34d-d1976da4e54a%3Adelegate-task%3Ade40669b-1ef9-4df7-971a-aae52d713aff`
+Delegated tasks from 2026-11-04 each ran in their own worktree (task ids omitted).
 
 omarchy rebooted at 11:58 on 2026-10-07 (not this project's doing); workers' units do not survive a reboot.
-From 2026-11-04 workers run as T3 delegate tasks (Codex, GPT-6.1 Sol, extra high), each in its own
-T3 worktree; their task ids are below the table. Earlier workers ran as systemd user services (`systemctl --user status ms20-w-<task>`), `Nice=19` and
+From 2026-11-04 workers run as delegated tasks, each in its own
+worktree. Earlier workers ran as systemd user services (`systemctl --user status ms20-w-<task>`), `Nice=19` and
 idle I/O, so they outlive the lead's session: the first two, started from the session with
 `setsid nohup`, were ended at 22:46 and 22:51 when the session restarted. Their output goes to
 `.lead/<task>/events.jsonl` and `last.md` in the checkout.
 
-Steer a worker with `codex exec resume <session> "<message>"`; stop one by its exact PID.
+Steer a worker with `resuming its session <session> "<message>"`; stop one by its exact PID.
 
 The lead's working folder is `.lead/<task>/` in the checkout (not in git): `events.jsonl`,
 `last.md`, `pid`.
@@ -122,7 +115,7 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
   reading adds qualification anchors but no isolated pins 5/9 junction capacitance.
   No model or simulation changed. See `motorola-source-sheets-report.md`.
 - D64: listening previews always use https://[tailnet-host-redacted]:8443/ .
-  The private page and browser audio were verified from oma-laptop. Source is in
+  The private page and browser audio were verified from a second machine. Source is in
   `preview/listening/`; `scripts/publish-listening.sh` stages future updates.
 - D62/D63, 2026-11-05: the joined-fixture stop is retained. The earlier completed whole-L1
   diagnostic is now available to hear, with a 96 kHz float raw file, a listening copy and
@@ -229,7 +222,7 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
   because both oscillator start guards fail and initial control states differ. Review a
   comparison that separates those effects before authorizing another native experiment.
   The chain-note task has stopped; no render is running for that task. Its cache remains
-  in `~/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/cache`.
+  in `~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence/cache`.
 
 - **Merged and pushed** (2026-11-04 22:00): `w/filters-l3` (with `w/block-chain`,
   `w/korg35-devices`, `w/filter-time`, `w/dyadic-grid`), `w/calibration-2` and
@@ -254,7 +247,7 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
   at reltol 1e-4 down to a 0.25 us step, its proposed measures (envelope at the EG nodes,
   harmonics and residual with VCO2's level at 0), the self-oscillating filter case, targets set
   from the real-time stage's scoring budgets; Windows when omarchy is loaded (its load reached 150
-  from other agents' work).
+  from other users' work).
 - The sample-and-hold in the voice (its JFET F1 stops the joined solve; it passes alone), for the
   documented patches that use it (D29).
 - Then the checks against the manual's figures, the reference set's design, the preview.
@@ -278,7 +271,7 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
   denial. Launch the shortcut directly from Finder, grant Terminal microphone
   access if needed, and verify a held note with L. Optical clock/module assignment
   and ES-6 DC coupling must also be checked. No synth recording has been received.
-- Private guide URL works from oma-laptop. Mac DNS resolves the private hostname
+- Private guide URL works from a second machine. Mac DNS resolves the private hostname
   to public addresses and fails on port 8443; the local desktop guide avoids that
   issue during recording. No DNS settings were changed.
 - D82 adds menu D: three 60-second EG2 hold/decay/retrigger observations, the

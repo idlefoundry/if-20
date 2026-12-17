@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Prepare only the dedicated K-2 capture project through Ohr's public CLI."""
+"""Prepare only the dedicated K-2 capture project through the recording DAW's command-line interface."""
 import json
+import os
 from fractions import Fraction
 from pathlib import Path
 import subprocess
 
 ROOT = Path.home() / 'Code/MS20 Reference 2026-11-06'
-BIN = '/Applications/Ohr.app/Contents/Resources/bin/daw'
+BIN = os.environ.get('K2_DAW_CLI', 'daw')   # the recording DAW's command-line interface
 DEVICE = 'com_motu_driver_proaudio_device:0001f2fffe015df2'
 
 

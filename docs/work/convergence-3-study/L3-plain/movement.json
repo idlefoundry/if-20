@@ -1,6 +1,6 @@
 {
   "directory": "L3-plain",
-  "machine": "DESKTOP-KHN6H8K",
+  "machine": "lab-windows",
   "child_cpu_seconds": 32.34375,
   "statistics": {
     "Total elapsed time (seconds)": 32.276,

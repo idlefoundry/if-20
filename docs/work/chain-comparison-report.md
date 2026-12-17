@@ -24,7 +24,7 @@ The old whole-L1 comparison remains failed. No full filter/output note or WAV wa
 
 The evidence index is docs/work/chain-comparison-evidence/result-index.json; interpretation.md gives limits.
 Hashes, logs, tool, machine, CPU and wall counters are retained; four cases use 238.883114 s of child CPU.
-New native files and complete CSV histories are at /home/idlewile/.cache/ms20-chain-comparison-630a20b.
+New native files and complete CSV histories are at ~/.cache/ms20-chain-comparison-630a20b.
 Next, gate the existing converter/alignment offline on a known identical periodic waveform at different phases.
 Keep -55 dB, the current conversion, grids, window and alignment; record a failure before new native work.
 If that passes, propose a bounded joined-versus-split control/oscillator L3 fixture with full drawn loads,

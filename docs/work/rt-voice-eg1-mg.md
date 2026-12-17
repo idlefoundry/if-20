@@ -15,7 +15,7 @@ ring modulator; don't touch those.
 
 ## Read first
 
-- `AGENTS.md` and `docs/brief-realtime.md` (binding: faithful device-level models where the circuit is
+- the shared-machine rules and `docs/brief-realtime.md` (binding: faithful device-level models where the circuit is
   nonlinear, the exact discrete equivalent where it's linear, scored against ngspice, cost first, the budgets
   and scenarios);
 - D108 and the EG2 records (D110, D111) in `docs/decisions.md`, and `docs/realtime/eg2-hi.md`: EG2's HI model is
@@ -59,7 +59,7 @@ ring modulator; don't touch those.
 
 ## Limits, checks, stopping, delivery
 
-AGENTS.md and the real-time brief's rules are binding.
+the shared-machine rules and the real-time brief's rules are binding.
 
 - nice 19 under `ionice -c3`, `CARGO_BUILD_JOBS=4`, your own small `CARGO_TARGET_DIR`, deleted at the end. The
   machine is busy (load often above 30); be patient, don't raise priority.

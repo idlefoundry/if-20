@@ -1,6 +1,6 @@
 # Worker brief: the transcription's typed shape, and the power supply as a block of its own
 
-Written 2026-10-06 by the lead for one Codex worker. Read `AGENTS.md` and `docs/brief.md` first;
+Written 2026-10-06 by the lead for one worker. Read the shared-machine rules and `docs/brief.md` first;
 they hold the project's rules, and this brief adds to them.
 
 ## The task and why
@@ -12,7 +12,7 @@ supply is its first section, because no other worker touches it: another worker 
 whole voice through ngspice in `crates/ms20-lab/src/blocks/` (the archive's builders, ported),
 and those blocks move into the typed shape afterwards, section by section, on your foundation.
 
-1. **The typed shape, copied from the TR-808** (`~/Code/808-circuit`): `crates/tr808-circuit/
+1. **The typed shape, copied from the TR-808** (`<tr808-lab>`): `crates/<tr808>/
    src/part.rs` (the `Part`, its `Kind`, the `Parts` builder, `Section`, `Board`, `Taper`, the
    unit constants), `src/panel.rs` (the panel's controls and the trimmers), `src/circuit/mod.rs`
    (the sections and how a netlist's parts are gathered), and in the lab `src/netlist.rs` (the
@@ -63,7 +63,7 @@ and those blocks move into the typed shape afterwards, section by section, on yo
 
 `docs/decisions.md`, `docs/work/STATUS.md` (the lead's), `crates/ms20-lab/src/blocks/`, `main`,
 any other branch, any remote, `~/Code/ms20-reference` (read only), other repositories, the
-machine's settings, other agents' processes. No push, no merge, no download.
+machine's settings, other users' processes. No push, no merge, no download.
 
 ## Done when
 

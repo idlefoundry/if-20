@@ -1,6 +1,6 @@
 # Worker brief: KLM-128's modules and the external signal processor as typed data, with the review's fixes
 
-Written 2026-10-07 by the lead for one Codex worker. Read `AGENTS.md`, `docs/brief.md`,
+Written 2026-10-07 by the lead for one worker. Read the shared-machine rules, `docs/brief.md`,
 `docs/circuit/conventions.md` and `docs/circuit/review-transcription.md` first; they hold the
 project's rules, and this brief adds to them.
 
@@ -17,7 +17,7 @@ its shape, its equivalence test and its tables test.
 
 Your sections (`Section` in `part.rs`), on KLM-128 and KLM-129 (service PDF page 6): **Noise**
 (white and pink; the noise itself a seeded, band-limited, inline piecewise-linear source in
-series with the avalanche junction, as the TR-808 did, `~/Code/808-circuit/docs/circuit/
+series with the avalanche junction, as the TR-808 did, `<tr808-lab>/docs/circuit/
 noise.md` and its decisions D11 and D20; never `filesource`), **SampleHold**, **ModulationVca**
 (the photocoupler, the LED driver, the two amplifiers), **Wheel** (the control wheel and the
 momentary switch), and **ExternalSignalProcessor** (KLM-129 whole: preamp, band-pass, envelope
@@ -26,7 +26,7 @@ as a block of its own, never in the voice (D4). Not yours: the EG1 distribution 
 headphone inputs R42 and R47 (another worker's, with EG1 and the output).
 
 1. **Each section as data** in `crates/ms20-circuit/src/circuit/<section>.rs`, in the shape of
-   `power.rs` and the TR-808's sections (`~/Code/808-circuit/crates/tr808-circuit/src/circuit/`):
+   `power.rs` and the TR-808's sections (`<tr808-lab>/crates/<tr808>/src/circuit/`):
    every part by its printed designator, with its value, its nodes in the conventions' terminal
    order, its package pins where it has them, and a note for anything not plainly printed.
    Device models from `crates/ms20-circuit/src/devices.rs` (D15), not the archive's cards.
@@ -77,7 +77,7 @@ it yourself.
 `crates/ms20-lab/src/blocks/`, the sections that are not yours (the pitch side's are merged; another worker
 may be doing the filters, VCA, envelopes and modulation generator), `main`, any
 other branch, any remote, `~/Code/ms20-reference` (read only), other repositories, the machine's
-settings, other agents' processes. No push, no merge, no download.
+settings, other users' processes. No push, no merge, no download.
 
 ## Done when
 

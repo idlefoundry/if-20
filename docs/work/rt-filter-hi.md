@@ -1,6 +1,6 @@
 # Worker brief: the REV 1 filters' HI model, against its CPU slice and ngspice
 
-Written 2026-11-08 by the lead for one Codex worker. Read `AGENTS.md`, `docs/brief-realtime.md`
+Written 2026-11-08 by the lead for one worker. Read the shared-machine rules, `docs/brief-realtime.md`
 (the stage's frozen brief), the last records of `docs/decisions.md` (D100 to D108) and
 `docs/realtime/cost.md` first. Then the CA-72, the gold standard (`~/Code/ca-72`, read with
 `git show github/main:<path>`): `docs/circuit/numerics.md` ("Real-time filter", "Potato",
@@ -58,7 +58,7 @@ worker (EG2) works beside you.
 `docs/decisions.md`, `docs/work/STATUS.md`, `docs/brief-realtime.md`, `docs/circuit/assumptions.md`
 (the lead's), any part value, trim or device card, the reference's netlists, plugin-kit (if it
 needs a change, say so in the report), `main`, any other branch, any remote, other repositories,
-the machine's settings, other agents' processes. No push, no merge, no download. Open no audio
+the machine's settings, other users' processes. No push, no merge, no download. Open no audio
 device.
 
 ## Done when

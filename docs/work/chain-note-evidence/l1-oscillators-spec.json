@@ -85,7 +85,7 @@
   "sources": [
     {
       "kind": "artifact",
-      "root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+      "root": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence",
       "label": "l1-control"
     }
   ],

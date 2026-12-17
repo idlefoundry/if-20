@@ -1,8 +1,8 @@
 Date: 2026-11-08. Machine: omarchy. Baseline: c3cd57b. Branch: w/patch-gates.
-Command: /home/idlewile/.cache/ms20-target-patch-gates/debug/ms20-lab patch-gates /home/idlewile/.t3/worktrees/ms20-circuit/t3-c889e0ad/docs/work/patches-gates
+Command: ~/.cache/ms20-target-patch-gates/debug/ms20-lab patch-gates ~/worktrees/ms20-circuit/wt-c889e0ad/docs/work/patches-gates
 Scheduling: nice 19, ionice -c3. CARGO_BUILD_JOBS=4 for Cargo commands.
-CARGO_TARGET_DIR=/home/idlewile/.cache/ms20-target-patch-gates; CARGO_NET_OFFLINE=true.
-MS20_PATCH_CACHE=/home/idlewile/.cache/ms20-patch-gates-native-c889e0ad for tests.
+CARGO_TARGET_DIR=~/.cache/ms20-target-patch-gates; CARGO_NET_OFFLINE=true.
+MS20_PATCH_CACHE=~/.cache/ms20-patch-gates-native-c889e0ad for tests.
 Exit status: 0.
 
 normal: one 25 ms gate

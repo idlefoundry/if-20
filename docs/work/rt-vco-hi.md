@@ -1,6 +1,6 @@
 # Worker brief: the keyboard and the VCOs' HI model, against its CPU slice and ngspice
 
-Written 2026-11-08 by the lead for one Codex worker. Read `AGENTS.md`, `docs/brief-realtime.md`
+Written 2026-11-08 by the lead for one worker. Read the shared-machine rules, `docs/brief-realtime.md`
 (the stage's frozen brief), the last records of `docs/decisions.md` (D100 to D114),
 `docs/realtime/cost.md` and `docs/realtime/fidelity.md` (the filters' and EG2's HI sections, how
 they were measured and guarded) first. Then the CA-72, the gold standard (`~/Code/ca-72`, read
@@ -34,7 +34,7 @@ scales and MASTER TUNE.** Its slice is **0.6 us a 48 kHz sample** for all of it 
    recorded: one note and both VCOs at the default panel, the highest pitch at 4 feet, fast
    portamento, the narrowest PW; the worst block under 34 % of the period.
 4. Tables in `docs/realtime/cost.md` and `fidelity.md`; a listening comparison with ngspice on the
-   Tailscale page (`AGENTS.md`), labelled with its measured distances, verified from another
+   Tailscale page (the shared-machine rules), labelled with its measured distances, verified from another
    tailnet machine.
 
 If the slice cannot be met faithfully, stop and say by how much and what would change it.
@@ -50,7 +50,7 @@ is short. Another worker (the filters' HI mode) works beside you.
 
 `docs/decisions.md`, `docs/work/STATUS.md`, `docs/brief-realtime.md`, `docs/circuit/assumptions.md`
 (the lead's), any part value, trim or device card, the reference's netlists, plugin-kit, `main`,
-any other branch, any remote, other repositories, the machine's settings, other agents'
+any other branch, any remote, other repositories, the machine's settings, other users'
 processes. No push, no merge, no download. Open no audio device.
 
 ## Done when

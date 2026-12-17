@@ -1,11 +1,11 @@
 {
   "status": "matched incomplete collapse; initiating rejection path established, underlying correction unproved",
   "trace": {
-    "path": "/home/idlewile/.cache/ms20-solver-observation/logging/one-run/ngspice.log",
+    "path": "~/.cache/ms20-solver-observation/logging/one-run/ngspice.log",
     "sha256": "13eb6f87585b6f7ba712b6d8d07c88ec69ff479132da8f2429fa5bb90c5500cf"
   },
   "full_derived_history": {
-    "path": "/home/idlewile/.cache/ms20-solver-observation/observation.json",
+    "path": "~/.cache/ms20-solver-observation/observation.json",
     "sha256": "8c7ce013a5d6a14c7974f1cdd9834e0d1275c5cd8e16932641942a60f09e028a"
   },
   "counts": {

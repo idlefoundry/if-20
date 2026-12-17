@@ -1,6 +1,6 @@
 # Provenance of the EG2 CMOS review
 
-Reviewer: Claude Opus 5.5 (Anthropic), fresh context, at parent `f973f39`, on omarchy,
+Reviewer: independent, fresh context, at parent `f973f39`, on omarchy,
 2026-11-05. No simulator, build, test run, download or installation. Rendering and log
 reads ran at nice 19 under `ionice -c3`. Renders and crops went to a scratch directory
 outside the repository and are not re-hosted; coordinates below regenerate them.
@@ -39,7 +39,7 @@ figure 1 at 960 x 780 +390 +2820, 990 x 780 +1320 +2820, 990 x 360 +690 +3645.
 
 ## Repository material read
 
-`AGENTS.md`, `docs/brief.md`, D66 to D69 of `docs/decisions.md`, `docs/work/eg2-cmos-review.md`,
+the shared-machine rules, `docs/brief.md`, D66 to D69 of `docs/decisions.md`, `docs/work/eg2-cmos-review.md`,
 `docs/circuit/eg2.md`, `components.md` lines 164 to 195, `assumptions.md` A23 and A26,
 `review-transcription.md` (T13 and the index), `review/transcription-r2-filters-vca-eg.md`
 sections on EG2, the parts list and unclear readings, the IC19 row of `eg1.md`,

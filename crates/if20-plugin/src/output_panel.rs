@@ -50,7 +50,7 @@ pub struct OutputReadoutSpec {
     pub unit: String,
 }
 
-/// Which lower hardware expansion drawer is currently open (matches CA-72 / Olifant tabs).
+/// Which lower hardware expansion drawer is currently open (matches the CA-72's tabs).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[repr(u32)]
 pub enum ActiveDrawer {

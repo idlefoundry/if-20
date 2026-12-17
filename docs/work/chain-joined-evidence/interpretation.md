@@ -60,7 +60,7 @@ changing setup or commissioning further native work. The old whole-L1 failure,
 D59 mixer residual and complete-note acceptance remain unresolved.
 
 The executable deck, log and raw hashes are in joined-L3.json; native files
-remain outside git at /home/idlewile/.cache/ms20-chain-joined/native/joined-L3.
+remain outside git at ~/.cache/ms20-chain-joined/native/joined-L3.
 The run used omarchy and ngspice 47 at nice 19 under idle I/O priority through
 scripts/ngspice.sh, its four slots and shared timing lock. Wait4 child CPU is
 1.241936 s, wall is 1.329894 s, and ngspice's separate analysis counter is

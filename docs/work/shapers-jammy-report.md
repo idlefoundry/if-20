@@ -1,8 +1,8 @@
 # ngspice reference portability on Ubuntu 22.04
 
-On legion, I reproduced Linux CI job 146318421588 in Ubuntu 22.04 using the MG
+On the x86-64 laptop, I reproduced Linux CI job 146318421588 in Ubuntu 22.04 using the MG
 lane's ngspice 47 build. It used GCC 11.4.0, `CFLAGS="-m64 -O2"`,
-`LDFLAGS="-m64"`, `--with-x` and `--enable-cider`. Legion's native Arch build
+`LDFLAGS="-m64"`, `--with-x` and `--enable-cider`. The x86-64 laptop's native Arch build
 also used ngspice 47. Both builds selected SPARSE 1.3 by default.
 
 ## Oscillator transient aborts
@@ -119,7 +119,7 @@ I stopped the duplicated lab portion of the combined command after its
 `ms20` tests finished.
 
 The third lab failure was the recordings driver in the local container, which
-lacked Python. CI already runs Python for the notices check. I supplied legion's
+lacked Python. CI already runs Python for the notices check. I supplied the x86-64 laptop's
 existing standalone Python 3.12.16 inside the container and reran the target.
 The repository's existing private-recordings setting still applies.
 

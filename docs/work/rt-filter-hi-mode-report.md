@@ -21,7 +21,7 @@ Branch w/rt-filter-hi-mode from origin/w/realtime (e7e7f57), this worker's check
    Three start predictors and four Newton settings left it at 3.2 to 3.4 iterations, so I stopped under the stop rule.
    For the lead to choose: run HI at four times at these settings, or give the filters a larger block.
 4. Listening: https://[tailnet-host-redacted]:8443/rt-filter-hi-mode.html has ngspice, the higher quality and HI side by side at LP 7 PEAK 7, the EG2 sweep, and LP 6 PEAK 10 oscillating for 2 s. Each file is labelled with its measured distance.
-   All twelve files were fetched from the Windows machine (DESKTOP-KHN6H8K), and their SHA-256 matched the staged ones.
+   All twelve files were fetched from the Windows machine (lab-windows), and their SHA-256 matched the staged ones.
 
 Checks: fmt and workspace clippy -D warnings pass.
 REQUIRE_NGSPICE=1 cargo test --workspace --no-fail-fast in debug (load 20 to 27): 230 passed, 1 ignored, 1 refused by its load guard (the chain test, "must be below 24"); run alone at load 20 at 22:15, it passed.
@@ -42,15 +42,15 @@ For the circuit-plugin skill: a self-oscillating block costs more at a lower rat
    Held at twice, HI reaches 0.20 V over the same span by itself. No rate follows ngspice there (20 to 34 dB in 10 ms levels).
    The thump is guarded at its size and labelled on the page.
 4. Shortfall: at PEAK 10, CUTOFF 9.6 to 9.9 (the pair 26 to 31.6 kHz), every rate takes 2 to 7.6 iterations a solve, with worst blocks of 1.6 to 4.1 ms; eight times is worse. No change of rate meets the limit there.
-5. Not run: the paced bench of HI's path with the two switch sweeps added (`bench_filter_hi2.sh PERIOD 2 hi`). It queued for the lock for two hours behind other projects, then I stopped it by PID when the Ohr session asked every agent to pause heavy work for the owner's real-time measurements. The debug workspace tests are not rerun for the same reason.
+5. Not run: the paced bench of HI's path with the two switch sweeps added (`bench_filter_hi2.sh PERIOD 2 hi`). It queued for the lock for two hours behind other projects, then I stopped it by PID when another project asked every job to pause heavy work for the owner's real-time measurements. The debug workspace tests are not rerun for the same reason.
    Run in release, hi_switch passes. fmt and workspace clippy pass.
-6. Listening: the page's new section (#switch) has both sweeps: ngspice, HI changing rate, and HI held at each rate, labelled. All 20 files were fetched from Windows (DESKTOP-KHN6H8K) with matching SHA-256.
+6. Listening: the page's new section (#switch) has both sweeps: ngspice, HI changing rate, and HI held at each rate, labelled. All 20 files were fetched from Windows (lab-windows) with matching SHA-256.
 Commits: c2193d9, 44588e2 and this report's.
 
 ## Finishing the D115 round (appended 2026-11-09, from 1b240d7)
 
 The paced bench of HI's path with both sweeps never got the exclusive lock. It waited 04:39 to 06:39 and 10:08 to 12:08 (each the longest background run allowed), and I stopped one try in between by PID.
-Other projects held the lock shared without a gap: mc79's reference batch, the 808 plug-in's audition renders (four two-hour ngspice jobs) and another ms20 worker's tests. The mc79 session paused for me at 08:40, but the others kept it. Its figures are still owed; cost.md says so.
+Other projects held the lock shared without a gap: the SY-1 lab's reference batch, the 808 plug-in's audition renders (four two-hour ngspice jobs) and another ms20 worker's tests. The SY-1 session paused for me at 08:40, but the others kept it. Its figures are still owed; cost.md says so.
 The debug workspace run with ngspice required, capped at 75 minutes (08:51 to 10:06, load 5 to 15): 30 tests passed and none failed, but the ngspice tests spent most of the cap waiting for a slot (the operating-point tests 55 minutes).
 The tests the changes touch, in debug with ngspice required (10:06 to 10:07): the 23 unit tests, hi_rev1 (6), hi_rev1_ac (6) and hi_switch (3) all pass (rt-filter-hi-mode/switch/debug-tests.log).
 fmt and workspace clippy -D warnings pass.

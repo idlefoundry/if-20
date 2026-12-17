@@ -22,11 +22,11 @@
    Compiling rustix v1.1.5
    Compiling plugin-kit-analysis v0.2.0 (https://github.com/idlefoundry/plugin-kit?rev=15e79be7117aa4a047205c07d2a3fed2344bc30e#15e79be7)
    Compiling serde_json v1.0.151
-   Compiling ms20-circuit v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/crates/ms20-circuit)
+   Compiling ms20-circuit v0.1.0 (~/worktrees/ms20-circuit/wt-c0597949/crates/ms20-circuit)
    Compiling getrandom v0.4.3
    Compiling fastrand v2.5.0
    Compiling plugin-kit-spice v0.2.0 (https://github.com/idlefoundry/plugin-kit?rev=15e79be7117aa4a047205c07d2a3fed2344bc30e#15e79be7)
    Compiling once_cell v1.21.4
-   Compiling ms20-lab v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-c0597949/crates/ms20-lab)
+   Compiling ms20-lab v0.1.0 (~/worktrees/ms20-circuit/wt-c0597949/crates/ms20-lab)
    Compiling tempfile v3.27.0
     Finished `dev` profile [unoptimized + debuginfo] target(s) in 10.62s

@@ -1,6 +1,6 @@
-   Compiling ms20 v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-7bcad213/crates/ms20)
+   Compiling ms20 v0.1.0 (~/worktrees/ms20-circuit/wt-7bcad213/crates/ms20)
     Finished `release` profile [optimized + debuginfo] target(s) in 0.32s
-     Running tests/vco_core.rs (/home/idlewile/.cache/ms20-target-rt-vco-hi-2/release/deps/vco_core-a7a6015a43856813)
+     Running tests/vco_core.rs (~/.cache/ms20-target-rt-vco-hi-2/release/deps/vco_core-a7a6015a43856813)
 
 running 5 tests
    32.703 Hz: 1:-0.0001 2:-0.0001 3:-0.0000 4:+0.0000 5:+0.0000 6:+0.0000 7:+0.0000 8:+0.0000 9:+0.0000 10:+0.0000 11:+0.0000 12:+0.0001 13:+0.0000 14:+0.0001 15:+0.0001 16:+0.0001 17:+0.0001 18:+0.0001 19:+0.0001 20:+0.0001

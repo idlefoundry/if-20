@@ -3,7 +3,7 @@
   "created_utc": "2026-11-04T18:11:49.571019+00:00",
   "code_commit": "919ba9f320616da5abe65813c805e1fd8d8534c6",
   "environment": {
-    "CARGO_TARGET_DIR": "/home/idlewile/.cache/ms20-target-korg35-devices",
+    "CARGO_TARGET_DIR": "~/.cache/ms20-target-korg35-devices",
     "CARGO_BUILD_JOBS": "4",
     "REQUIRE_NGSPICE": "1",
     "MS20_CHAIN_SHARE_SLOTS": "1",

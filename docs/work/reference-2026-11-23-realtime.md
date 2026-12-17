@@ -6,7 +6,7 @@ you never push or merge.
 
 ## Read first
 
-- `AGENTS.md`;
+- the shared-machine rules;
 - `docs/brief-realtime.md`, the real-time stage's brief and rules. Its rules bind this task: faithful to the
   circuit, scored against ngspice, every calibrated value as data read from `ms20-circuit`, cost first;
 - the D100–D123 records of `docs/decisions.md`, especially D100, D108, D117–D123;
@@ -59,7 +59,7 @@ yet (report them), `docs/decisions.md`, `docs/work/STATUS.md`, pushing and mergi
 
 ## Limits, checks, stopping, delivery
 
-AGENTS.md and the real-time brief's rules are binding.
+the shared-machine rules and the real-time brief's rules are binding.
 
 - Work at nice 19 under ionice with CARGO_BUILD_JOBS=4 and your own small CARGO_TARGET_DIR, deleted at the end.
   /home is near full, so check `df` first.
@@ -70,7 +70,7 @@ AGENTS.md and the real-time brief's rules are binding.
 - Checks: `cargo fmt --all -- --check`, clippy `-D warnings`, and `REQUIRE_NGSPICE=1 cargo test` in debug for every
   crate you touch, now including `ms20`. Report which tests failed only on the load guard.
 - Every new check must be seen failing with its feature broken.
-- Listening previews (AGENTS.md: the private Tailscale page through `scripts/publish-listening.sh`) are wanted if
+- Listening previews (the shared-machine rules: the private Tailscale page through `scripts/publish-listening.sh`) are wanted if
   you can render the new build beside the old one and beside the hardware takes, honestly labelled. If that isn't
   quick, say so and skip it.
 - Stuck rule: three experiments in a row with no identified cause, or two hours on one failure, means stop that

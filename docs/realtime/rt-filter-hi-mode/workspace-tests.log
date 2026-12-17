@@ -103,7 +103,7 @@ test translated_group_readiness_matches_the_public_d28_gate_in_absolute_time ...
 test provisional_d47_applies_only_to_vco_residuals_with_other_budgets_unchanged ... ok
 test group_comparisons_enforce_every_d40_target_and_reject_nan_short_and_missing_measures ... ok
 thread 'native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes' (2574265) panicked at crates/ms20-lab/tests/block_chain.rs:358:25:
-omarchy load must be below 24; /home/idlewile/.cache/rtf2-scratch/tmp/.tmpBrOtLW
+omarchy load must be below 24; ~/.cache/rtf2-scratch/tmp/.tmpBrOtLW
 test result: FAILED. 11 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.89s
 test factory_adjustments_are_rederived_and_match_stored_trims ... ignored, Slow: re-run service manual 7-2 and 7-3 on the proved control and oscillator groups, then check derived and stored pitch targets; report the scale findings. 7-4 awaits the filter group.
 test electrical_trim_solver_fails_closed_and_finds_a_bracketed_target ... ok

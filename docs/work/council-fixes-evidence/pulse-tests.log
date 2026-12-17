@@ -1,6 +1,6 @@
     Blocking waiting for file lock on build directory
     Finished `test` profile [unoptimized + debuginfo] target(s) in 3.59s
-     Running tests/vco2_pulse_study.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/vco2_pulse_study-56c6f1ea3dcc8bde)
+     Running tests/vco2_pulse_study.rs (~/.cache/ms20-target-council-fixes/debug/deps/vco2_pulse_study-56c6f1ea3dcc8bde)
 
 running 3 tests
 test pulse_measurements_reject_nonfinite_short_missing_and_silent_inputs ... ok

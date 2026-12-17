@@ -89,7 +89,7 @@ Owner decisions recorded for this lane:
 
 ## Limits, checks, stopping, delivery
 
-AGENTS.md and `docs/brief-realtime.md` are binding.
+the shared-machine rules and `docs/brief-realtime.md` are binding.
 - Sessions start at nice -8: check `nice` and run heavy work at nice 19 (`nice -n $((19 - $(nice)))`) under
   `ionice -c3`, with `CARGO_BUILD_JOBS=4`.
 - Own small `CARGO_TARGET_DIR` (e.g. `~/.cache/ms20-voice-asm/target`), deleted at the end. Never use the

@@ -412,7 +412,7 @@ struct Ms20Window {
     vfd_message_until: Option<Instant>,
     /// Last `midi_map.version()` copied into the panel.
     midi_version: u32,
-    /// The update check, the armed macro, the clipboard and the agents (`editor_wave5.rs`).
+    /// The update check, the armed macro, the clipboard and the MCP bridge (`editor_wave5.rs`).
     wave5: wave5::Wave5,
     /// A knob's value being typed (Ctrl-click, Cmd-click on macOS).
     typing: Option<crate::typed_entry::TypedEntry>,

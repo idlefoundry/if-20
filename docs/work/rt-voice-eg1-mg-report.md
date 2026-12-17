@@ -119,7 +119,7 @@ any step capped at its shortest), and a capped preparation is an error.
 
 `examples/eg1_mg_cost.rs` via `scripts/realtime/bench_eg1_mg.sh`: paced, 256 frames at 48 kHz,
 394 blocks (2.1 s) a run, three runs, one thread, no audio device, under the exclusive timing
-lock, `uptime` before and after (load 19 to 21 throughout from other agents' non-ngspice work,
+lock, `uptime` before and after (load 19 to 21 throughout from other users' non-ngspice work,
 which the lock does not exclude: the figures are high by that load's share). Least of three, us
 a sample:
 

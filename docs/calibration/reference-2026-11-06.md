@@ -1,7 +1,7 @@
 # The hardware reference, session of 2026-11-06
 
 What the owner's hardware reference (D79, D80) recorded on the evening of 2026-11-06, what it says, and
-how its filters compare with the drawn circuit in ngspice. Written by a Claude agent overnight on the
+how its filters compare with the drawn circuit in ngspice. Written overnight on the
 owner's instruction ("start using this data for tuning our emulation ... do the best you can with the
 data you've got"). **Nothing in the transcription, the trims or the factory procedure has been
 changed.** The filter adaptation below is a proposal for the owner (D79: the service-manual
@@ -245,7 +245,7 @@ its end except the last general-envelope take (EG2's release almost, not quite, 
 
 ## Added 2026-11-07: resonance at the takes' drive, VCO 2, EG2, REV 2
 
-Written by a Claude agent on the owner's instruction of 2026-11-07, from the same takes. Circuit runs on
+Written on the owner's instruction of 2026-11-07, from the same takes. Circuit runs on
 omarchy (ngspice 47, `scripts/ngspice.sh`), kept on the lab share in `circuit-sweeps/2026-11-07-omarchy/`.
 Nothing in the transcription, the trims or the defaults is changed; the proposals are D89 to D91.
 

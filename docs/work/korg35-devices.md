@@ -1,6 +1,6 @@
 # Worker brief: the Korg35's transistors from their sheets, then the filters again
 
-Written 2026-11-04 by the lead for one Codex worker. Read `AGENTS.md`, `docs/brief.md`, the
+Written 2026-11-04 by the lead for one worker. Read the shared-machine rules, `docs/brief.md`, the
 last records of `docs/decisions.md` (D32, D38, D45 to D48), `docs/circuit/components.md`,
 `docs/work/block-chain-continuation.md` and `docs/work/block-chain-report.md` (both on
 `w/block-chain`) first.
@@ -45,7 +45,7 @@ does not depend on them, so use the traces as recorded.
 Work in your own checkout on a new branch from the unmerged block chain:
 `git switch -c w/korg35-devices w/block-chain`. Use your own `CARGO_TARGET_DIR`
 (`~/.cache/ms20-target-korg35-devices`). omarchy only, through the kit's slots; it is heavily
-loaded by other agents, which the slots and the lock handle. Check `nice` first; run builds and
+loaded by other jobs, which the slots and the lock handle. Check `nice` first; run builds and
 simulations so they sit at nice 19 under `ionice -c3`, with `CARGO_BUILD_JOBS=4`. Another
 worker (calibration) simulates at the same time: share the slots, don't wait on each other.
 
@@ -53,7 +53,7 @@ worker (calibration) simulates at the same time: share the slots, don't wait on 
 
 `docs/decisions.md`, `docs/work/STATUS.md`, `docs/circuit/assumptions.md` (the lead's), any part
 value or trim, any device card other than the three named, `main`, any other branch, any remote,
-`~/Code/ms20-reference`, other repositories, the machine's settings, other agents' processes. No
+`~/Code/ms20-reference`, other repositories, the machine's settings, other users' processes. No
 push, no merge, no download. Put proposals in your report.
 
 ## Done when

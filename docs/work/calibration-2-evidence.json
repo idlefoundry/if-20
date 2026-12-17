@@ -9,7 +9,7 @@
     "nice": 19,
     "io_class": "idle",
     "cargo_jobs": 4,
-    "cargo_target_dir": "/home/idlewile/.cache/ms20-target-calibration-2",
+    "cargo_target_dir": "~/.cache/ms20-target-calibration-2",
     "ngspice_runner": "plugin-kit-spice, four shared slots and shared timing lock"
   },
   "trims_factory": "unchanged; no adjustment was reached",

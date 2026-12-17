@@ -56,7 +56,7 @@ to VCO reset-timing noise. The 100/200 kHz control pair passes under D47 and sel
 
 | Phase | Status | Error |
 | --- | --- | --- |
-| local-control | gap | unaccepted voice diagnostic: doAnalyses: TRAN: Timestep too small; time = 0.000578063, timestep = 2.5e-18: trouble with j2sk30agr-instance j_keyboard_j23; /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/dc4368c783118e43a1082a3aa6b5fe556c4a151a629f5eb3ac8d80841c57c9e8 |
+| local-control | gap | unaccepted voice diagnostic: doAnalyses: TRAN: Timestep too small; time = 0.000578063, timestep = 2.5e-18: trouble with j2sk30agr-instance j_keyboard_j23; ~/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/dc4368c783118e43a1082a3aa6b5fe556c4a151a629f5eb3ac8d80841c57c9e8 |
 | local-filter-control | complete | — |
 | local-mixer | complete | — |
 | control-proof | complete | — |
@@ -110,9 +110,9 @@ fixed_input_grid_proved: `true`.
 | --- | --- | --- | --- | --- | --- | --- |
 | L1 | — | — | — | — | — | Unmeasured |
 | L3 | — | — | — | — | — | Unmeasured |
-| L3h | — | — | — | — | — | unaccepted voice diagnostic: doAnalyses: TRAN: Timestep too small; time = 0.25001, timestep = 1.25e-18: trouble with j2sk94-instance j_lp_ic10_q4; ngspice process: ngspice reported errors: doAnalyses: TRAN: Timestep too small; time = 0.25001, timestep = 1.25e-18: trouble with j2sk94-instance j_lp_ic10_q4 tran simulation(s) aborted; /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/cb7ef7964c43937579518470e59963c0db11e34e3aa0d68c15331c7597b1f83c |
-| L3q | — | — | — | — | — | unaccepted voice diagnostic: doAnalyses: TRAN: Timestep too small; time = 0.12503, timestep = 6.25e-19: trouble with j2sk94-instance j_hp_ic9_q4; ngspice process: ngspice reported errors: doAnalyses: TRAN: Timestep too small; time = 0.12503, timestep = 6.25e-19: trouble with j2sk94-instance j_hp_ic9_q4 tran simulation(s) aborted; /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/ec34c29b62d1d586c1f3b110154753705586d1ea8525974c8af806ab9792ad9e |
-| L3e | — | — | — | — | — | unaccepted voice diagnostic: doAnalyses: TRAN: Timestep too small; time = 0.06262, timestep = 3.125e-19: trouble with j2sk94-instance j_hp_ic9_q4; ngspice process: ngspice reported errors: doAnalyses: TRAN: Timestep too small; time = 0.06262, timestep = 3.125e-19: trouble with j2sk94-instance j_hp_ic9_q4 tran simulation(s) aborted; /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/9d0db03a6122fe79288a955fa3e0df16c830617c241e790cea336016c9089483 |
+| L3h | — | — | — | — | — | unaccepted voice diagnostic: doAnalyses: TRAN: Timestep too small; time = 0.25001, timestep = 1.25e-18: trouble with j2sk94-instance j_lp_ic10_q4; ngspice process: ngspice reported errors: doAnalyses: TRAN: Timestep too small; time = 0.25001, timestep = 1.25e-18: trouble with j2sk94-instance j_lp_ic10_q4 tran simulation(s) aborted; ~/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/cb7ef7964c43937579518470e59963c0db11e34e3aa0d68c15331c7597b1f83c |
+| L3q | — | — | — | — | — | unaccepted voice diagnostic: doAnalyses: TRAN: Timestep too small; time = 0.12503, timestep = 6.25e-19: trouble with j2sk94-instance j_hp_ic9_q4; ngspice process: ngspice reported errors: doAnalyses: TRAN: Timestep too small; time = 0.12503, timestep = 6.25e-19: trouble with j2sk94-instance j_hp_ic9_q4 tran simulation(s) aborted; ~/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/ec34c29b62d1d586c1f3b110154753705586d1ea8525974c8af806ab9792ad9e |
+| L3e | — | — | — | — | — | unaccepted voice diagnostic: doAnalyses: TRAN: Timestep too small; time = 0.06262, timestep = 3.125e-19: trouble with j2sk94-instance j_hp_ic9_q4; ngspice process: ngspice reported errors: doAnalyses: TRAN: Timestep too small; time = 0.06262, timestep = 3.125e-19: trouble with j2sk94-instance j_hp_ic9_q4 tran simulation(s) aborted; ~/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/9d0db03a6122fe79288a955fa3e0df16c830617c241e790cea336016c9089483 |
 | L5 | — | — | — | — | — | Not run; the phase did not reach this rung. |
 | L6 | — | — | — | — | — | Not run; the phase did not reach this rung. |
 

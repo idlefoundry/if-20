@@ -1,7 +1,7 @@
 {
   "first": "output-L3h",
   "second": "output-L3e",
-  "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+  "other_root": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence",
   "group": "Output",
   "outputs": {
     "signal_output": {

@@ -1,6 +1,6 @@
-   Compiling ms20 v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-9a156ab0/crates/ms20)
+   Compiling ms20 v0.1.0 (~/worktrees/ms20-circuit/wt-9a156ab0/crates/ms20)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.74s
-     Running tests/vco_reset.rs (/home/idlewile/.cache/ms20-target-rt-vco-hi/debug/deps/vco_reset-58912cd7aac76952)
+     Running tests/vco_reset.rs (~/.cache/ms20-target-rt-vco-hi/debug/deps/vco_reset-58912cd7aac76952)
 
 running 1 test
 

@@ -15,7 +15,7 @@ you never push or merge.
 
 ## Read first
 
-- `AGENTS.md` and `docs/brief-realtime.md` (binding: faithful device-level models where the circuit is nonlinear,
+- the shared-machine rules and `docs/brief-realtime.md` (binding: faithful device-level models where the circuit is nonlinear,
   scored against ngspice, cost first, the four quality modes);
 - D97 (the VCA switch), D100, D108, D117–D123;
 - `docs/realtime/` (cost.md, fidelity.md);
@@ -66,7 +66,7 @@ you never push or merge.
 
 ## Limits, checks, stopping, delivery
 
-AGENTS.md and the real-time brief's rules are binding.
+the shared-machine rules and the real-time brief's rules are binding.
 
 - Work at nice 19 under ionice with CARGO_BUILD_JOBS=4 and your own small CARGO_TARGET_DIR, deleted at the end.
 - ngspice only through the slots. Run timing under the timing lock. Kill only your own PIDs.

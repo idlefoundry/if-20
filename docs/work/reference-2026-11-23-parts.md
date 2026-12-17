@@ -37,7 +37,7 @@ Also these lead's decisions: R69 stays 19.8 kΩ, and REV 2's depth pots keep the
 
 ## Limits, checks, stopping, delivery
 
-As in `docs/work/reference-2026-11-23-round2.md`. AGENTS.md is binding.
+As in `docs/work/reference-2026-11-23-round2.md`. the shared-machine rules is binding.
 
 - Work at nice 19 under ionice with CARGO_BUILD_JOBS=4 and your own small CARGO_TARGET_DIR, deleted at the end.
   /home has about 70 GB free.

@@ -1,18 +1,18 @@
 # Worker brief: the sources, the revision, and what of the archive checks out
 
-Written 2026-10-06 by the lead for one Codex worker. Read `AGENTS.md` and `docs/brief.md` first;
+Written 2026-10-06 by the lead for one worker. Read the shared-machine rules and `docs/brief.md` first;
 they hold the project's rules, and this brief adds to them.
 
 ## The task and why
 
-This project restarts the Korg MS-20's SPICE reference. An earlier agent's work is archived,
+This project restarts the Korg MS-20's SPICE reference. An earlier attempt's work is archived,
 read-only, in `~/Code/ms20-reference` (its `docs/ms20/` and `crates/daw-ms20-lab/src/`). Before
 anything from it is built on, three things are needed:
 
 1. **The sources**, in this repository's shape: the cache `~/.cache/ms20-sources` filled from
    the archive's cache `~/.cache/daw-ms20-sources` (copy, never move; every SHA-256 checked),
    `docs/circuit/sources/manifest.tsv`, `docs/circuit/sources.md` and
-   `scripts/fetch-sources.sh`. Copy the shape of `~/Code/808-circuit`'s files of the same names.
+   `scripts/fetch-sources.sh`. Copy the shape of `<tr808-lab>`'s files of the same names.
    - Keep only the sources this project uses: the service manuals, the owner's manual, Korg's
      Korg35 letter, the Stinchcombe study, the data sheets, the wiring photograph and the
      ngspice manual. Leave out what only served the archive's experiments (the Cargo pages,
@@ -60,7 +60,7 @@ The prose in the archive is dense and abbreviated ("R10515k/R103220" means "R105
 
 `docs/decisions.md`, `docs/work/STATUS.md` (the lead's), the crates, `main`, any other branch,
 any remote, `~/Code/ms20-reference` (read only), `~/.cache/daw-ms20-sources` (read only), other
-repositories, the machine's settings, other agents' processes. No push, no merge, no download.
+repositories, the machine's settings, other users' processes. No push, no merge, no download.
 
 ## Done when
 
