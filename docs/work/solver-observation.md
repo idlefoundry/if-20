@@ -3,7 +3,7 @@
 Written 2026-11-05 by the lead. The owner explicitly approved the bounded
 solver-observation proposal with "yes, proceed". D67 is the exception to D53's
 read-only source rule for this task only. Use the circuit-plugin skill.
-Read AGENTS.md, docs/brief.md, decisions D53 and D58 onward, the approved
+Read the shared-machine rules, docs/brief.md, decisions D53 and D58 onward, the approved
 solver-observation-proposal.md, joined-startup.md, its report, interpretation,
 protocol, source-line provenance and observation evidence before implementation.
 This is one bounded task with no subagents.
@@ -86,8 +86,8 @@ is authorized. The lead reviews the observation and any next remedy separately.
 
 ## Machine, code scope and checks
 
-Use T3's supplied checkout/branch only. Own CARGO_TARGET_DIR is
-~/.cache/ms20-target-solver-observation. omarchy only; check nice. All builds and
+Use the supplied checkout/branch only. Own CARGO_TARGET_DIR is
+~/.cache/ms20-target-solver-observation. Linux workstation only; check nice. All builds and
 heavy analysis run at nice 19 under ionice -c3, CARGO_BUILD_JOBS=4; make uses at
 most four jobs too. No fixed pauses/time chunks. No other processes or settings.
 

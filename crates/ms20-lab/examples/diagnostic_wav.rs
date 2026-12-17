@@ -1,5 +1,5 @@
 //! Export a retained whole-voice diagnostic; this never promotes it to a reference.
-use ms20_lab::{audio, convergence, note, power, voice};
+use ms20_lab::{audio, convergence, note, voice};
 use plugin_kit_spice::Ngspice;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -37,8 +37,8 @@ fn main() -> Result<(), String> {
     let root = Path::new(source);
     let out = Path::new(out);
     let ng = Ngspice::find().map_err(|e| e.to_string())?;
-    if ng.version != plugin_kit_spice::REFERENCE || power::machine() != "omarchy" {
-        return Err("diagnostic source requires omarchy and ngspice 47".into());
+    if ng.version != plugin_kit_spice::REFERENCE || std::env::consts::OS != "linux" {
+        return Err("diagnostic source requires Linux workstation and ngspice 47".into());
     }
     let fixture = read(&root.join("whole-L1-fixture.json"))?;
     let record = read(&root.join("whole-L1.json"))?;
@@ -107,7 +107,7 @@ fn main() -> Result<(), String> {
             "kind":"Unvalidated whole-circuit single-VCO listening diagnostic",
             "validated_reference":false,"qualified_default_chain_preview":false,
             "limitations":"The whole-L1 oscillator readiness and period comparison fail; the qualified two-VCO default chain remains incomplete. This file is provided only to hear the retained diagnostic.",
-            "new_transient_simulations":0,"machine":power::machine(),"ngspice":ng.version,
+            "new_transient_simulations":0,"machine":"lab-linux","ngspice":ng.version,
             "source_root":root,"source_record":record,"fixture":fixture,
             "source_validation":read(&root.join("whole-L1-validation.json"))?,
             "whole_comparison":read(&root.join("whole-comparison.json"))?,

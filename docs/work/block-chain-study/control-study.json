@@ -6,7 +6,7 @@
         "identity": {
           "netlist_sha256": "8972fd984de0715fdbc42f53c7232a44f7bffbc73f76632a6d43b12927976378",
           "input_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "ngspice-47",
           "duration_seconds": 0.3,
           "solver": {
@@ -371,7 +371,7 @@
         "identity": {
           "netlist_sha256": "4ae6161b99772f015aacbb29a28c269eb198cf62140836861c45c2d50c92ca7d",
           "input_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "ngspice-47",
           "duration_seconds": 0.3,
           "solver": {
@@ -710,7 +710,7 @@
         "identity": {
           "netlist_sha256": "4ae6161b99772f015aacbb29a28c269eb198cf62140836861c45c2d50c92ca7d",
           "input_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "ngspice-47",
           "duration_seconds": 0.3,
           "solver": {
@@ -1049,7 +1049,7 @@
         "identity": {
           "netlist_sha256": "4ae6161b99772f015aacbb29a28c269eb198cf62140836861c45c2d50c92ca7d",
           "input_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "ngspice-47",
           "duration_seconds": 0.3,
           "solver": {
@@ -1388,7 +1388,7 @@
         "identity": {
           "netlist_sha256": "4ae6161b99772f015aacbb29a28c269eb198cf62140836861c45c2d50c92ca7d",
           "input_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "ngspice-47",
           "duration_seconds": 0.3,
           "solver": {
@@ -1727,7 +1727,7 @@
         "identity": {
           "netlist_sha256": "9276b68b3e63c17b2acd8f3c4604f78f15e7be164110c602f282807cd6cc3ef0",
           "input_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "ngspice-47",
           "duration_seconds": 0.3,
           "solver": {
@@ -2066,7 +2066,7 @@
         "identity": {
           "netlist_sha256": "fe91dffc887178443ce4ab00e552661dc40e4b9d73ee4bdec42f27700d789807",
           "input_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "ngspice-47",
           "duration_seconds": 0.3,
           "solver": {

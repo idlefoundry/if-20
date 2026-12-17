@@ -3,7 +3,7 @@
 Worker report for `docs/work/rt-voice-eg1-mg.md`. The derivation is in
 `docs/realtime/eg1-mg-hi.md`; the code in `crates/ms20/src/hi/eg1.rs`, `hi/mg.rs` and
 `hi/mg_prep.rs`; the benches in `crates/ms20-lab/src/eg1_mg_hi.rs`; the tests in
-`crates/ms20/tests/eg1.rs` and `tests/mg.rs`. Machine: omarchy (AMD Ryzen 7 7800X3D), ngspice 47
+`crates/ms20/tests/eg1.rs` and `tests/mg.rs`. Machine: lab-linux (AMD Ryzen 7 7800X3D), ngspice 47
 through the slots, every run at nice 19 under `ionice -c3`. Both models take a `Calibration`
 (default `REFERENCE_2026_11_23`) and build from `cal.parts()`; no part, trim or card changed.
 
@@ -39,7 +39,7 @@ through the slots, every run at nice 19 under `ionice -c3`. Both models take a `
   us before the static branch's fold), and follows the prepared device-level transient (512 us:
   both JFETs with charges and gate conduction, the three op-amp macromodels, D14, LED1).
 - **Prepared once a process** (`Grid::shared`): FREQ's eleven marks (the build's law) by 21 WAVE
-  positions, about 40 ms a panel on up to eight threads (1 to 3.3 s measured on omarchy, loaded;
+  positions, about 40 ms a panel on up to eight threads (1 to 3.3 s measured on the Linux workstation, loaded;
   10 times that in a debug build). A panel interpolates bilinearly (the slope through the exact
   chain resistances with a prepared correction); the marks the tests check are grid points.
 - The MG's network is the same on both builds at the same electrical panel; the builds differ
@@ -119,7 +119,7 @@ any step capped at its shortest), and a capped preparation is an error.
 
 `examples/eg1_mg_cost.rs` via `scripts/realtime/bench_eg1_mg.sh`: paced, 256 frames at 48 kHz,
 394 blocks (2.1 s) a run, three runs, one thread, no audio device, under the exclusive timing
-lock, `uptime` before and after (load 19 to 21 throughout from other agents' non-ngspice work,
+lock, `uptime` before and after (load 19 to 21 throughout from other users' non-ngspice work,
 which the lock does not exclude: the figures are high by that load's share). Least of three, us
 a sample:
 
@@ -155,7 +155,7 @@ eg1.set_panel(&panel)?;                    // DELAY, ATTACK, RELEASE: no allocat
 // affine map and source resistance; Node::loaded(env, g, v) applies a load (eg1_vco's 667 ohm
 // into VR16 and R44 moves it about 1 %).
 // MG: the grid is prepared once a process on the first call; Grid::shared(&cal) prepares it
-// off the audio thread (1 to 3 s on omarchy).
+// off the audio thread (1 to 3 s on the Linux workstation).
 let mut mg = Mg::new(&panel, &cal, rate)?;
 let o = mg.step();                         // o.triangle, o.square, o.inverted, o.pulse
 mg.set_panel(&panel)?;                     // FREQ, WAVE: no allocation, immediate
@@ -183,7 +183,7 @@ Both models count work and caps (`counters`, caps required zero) and can record 
 
 ## 6. Checks
 
-- **Machine:** omarchy (AMD Ryzen 7 7800X3D), ngspice 47 through the slots, nice 19 under `ionice -c3`.
+- **Machine:** Linux workstation (AMD Ryzen 7 7800X3D), ngspice 47 through the slots, nice 19 under `ionice -c3`.
 - **Lead verification at `7672b8c`:** `cargo fmt --all -- --check` passed; `cargo clippy --workspace --all-targets -- -D warnings` passed; `REQUIRE_NGSPICE=1 cargo test -p ms20 -p ms20-circuit -p ms20-lab --no-fail-fast` reported 373 passed, 2 failed, 1 ignored:
   - `vco_expo::vco1_converter_matches_ngspice_at_every_scale` failed on the known `run_cached` cold-cache race and passed on a warm rerun (`2 passed, 0 failed`).
   - `eg1::ref23_marks_10_against_ngspice` failed on `delay-10` (aligned 1.128 mV vs 1.0 mV ceiling), introduced by `DRIVE_SPAN_MAX = 0.05` V in `00a3626`.

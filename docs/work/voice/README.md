@@ -1,6 +1,6 @@
 # The typed voice's first note
 
-Made on omarchy with ngspice 47 on 2026-10-07, from the twelve typed voice
+Made on the Linux workstation with ngspice 47 on 2026-10-07, from the twelve typed voice
 sections. This is an uncalibrated first note at default solver tolerances,
 not the later convergence study or reference set. KLM-128's noise,
 sample-and-hold, modulation VCA and wheel are still pending. The phones'

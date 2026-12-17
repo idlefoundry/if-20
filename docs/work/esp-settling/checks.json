@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "merge_commit": "3ba25bb",
   "diagnostic_commit": "f23dc31",
   "cargo_target_dir": "target/convergence",

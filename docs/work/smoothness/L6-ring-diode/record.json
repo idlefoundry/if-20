@@ -15,7 +15,7 @@
   },
   "duration_seconds": 0.05,
   "cpu_limit_seconds": 120,
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "ngspice": "ngspice-47",
   "wall_seconds": 154.797799948,
   "statistics": {

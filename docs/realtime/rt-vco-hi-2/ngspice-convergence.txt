@@ -1,4 +1,4 @@
-# ngspice 47 on omarchy, VCO 1 reset subtotal (vco_reset::parts), ideal current at the ramp; period from falling crossings of 10.5 V
+# ngspice 47 on the Linux workstation, VCO 1 reset subtotal (vco_reset::parts), ideal current at the ramp; period from falling crossings of 10.5 V
 ## c2a: options method=gear maxord=2 reltol=1e-3; i_sink vco1_ramp 0 2e-6; tran 1n 80m 0 100n
 c2a.txt n 3 periods 1.8505078298e-02 1.8506137118e-02 1.8508159267e-02 mean(last 2) 1.8507148192e-02 min 7.522715 max 13.491857
    rise 1.2632 us

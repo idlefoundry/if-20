@@ -1,3 +1,5 @@
 /target
 /tmp/patches/
 /third_party/kit/
+__pycache__/
+*.pyc

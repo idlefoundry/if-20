@@ -1,10 +1,10 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "parent_commit": "2c795b40fe9725cf367df1b4ff6cd58caa4f65bf",
   "source_commit": "2c795b40fe9725cf367df1b4ff6cd58caa4f65bf",
-  "archive": "/home/idlewile/.cache/ms20-sources/ngspice-source/ngspice-47.tar.gz",
+  "archive": "~/.cache/ms20-sources/ngspice-source/ngspice-47.tar.gz",
   "archive_sha256": "894e649651f1838a14095e5a5439e7d3aa63e87ede14d283173fda4fcdef675f",
-  "source": "/home/idlewile/.cache/ms20-sources/ngspice-source/ngspice-47",
+  "source": "~/.cache/ms20-sources/ngspice-source/ngspice-47",
   "original_source_files": {
     ".gitignore": "b586fca437892969de0fed2a9a5e34c3e008ba4ee2fda48828d91b0b436afa70",
     "ANALYSES": "452f914ade3ac0539989353d5420a9085d29d4858814d4a7b6ce30e5a24c23ad",
@@ -4394,17 +4394,17 @@
   "LDFLAGS": "-m64",
   "configure": {
     "argv": [
-      "/home/idlewile/.cache/ms20-solver-observation/baseline/source/configure",
+      "~/.cache/ms20-solver-observation/baseline/source/configure",
       "--with-x",
       "--enable-cider",
-      "--prefix=/home/idlewile/.cache/ms20-solver-observation/baseline/never-installed"
+      "--prefix=~/.cache/ms20-solver-observation/baseline/never-installed"
     ],
-    "cwd": "/home/idlewile/.cache/ms20-solver-observation/baseline/build",
+    "cwd": "~/.cache/ms20-solver-observation/baseline/build",
     "exit_code": 0,
     "wall_seconds": 11.515676214825362,
     "child_user_cpu_seconds": 6.632963999999999,
     "child_system_cpu_seconds": 5.415405,
-    "log": "/home/idlewile/.cache/ms20-solver-observation/baseline/configure.log",
+    "log": "~/.cache/ms20-solver-observation/baseline/configure.log",
     "log_sha256": "f1a54fbf93dece7dd93e2b897cc8d2a4f27895b14c6d4f8cae4936f74993ac3b"
   },
   "make_build": {
@@ -4412,27 +4412,27 @@
       "make",
       "-j4"
     ],
-    "cwd": "/home/idlewile/.cache/ms20-solver-observation/baseline/build",
+    "cwd": "~/.cache/ms20-solver-observation/baseline/build",
     "exit_code": 0,
     "wall_seconds": 98.16617050091736,
     "child_user_cpu_seconds": 213.015122,
     "child_system_cpu_seconds": 50.774786000000006,
-    "log": "/home/idlewile/.cache/ms20-solver-observation/baseline/make.log",
+    "log": "~/.cache/ms20-solver-observation/baseline/make.log",
     "log_sha256": "c0be951329af82952f417af6d361cc34270057d72a4db24513d1c0f684e7cdc9"
   },
   "artifacts": {
-    "/home/idlewile/.cache/ms20-solver-observation/baseline/build/src/ngspice": "087abaabb80ec11071652484c29f72168ffa46b7e2b00af158e08f4296403a7e",
-    "/home/idlewile/.cache/ms20-solver-observation/baseline/build/src/include/ngspice/config.h": "b0ae4b1f22050f185e7e9500183fe70be0913203c692e4e5f1542407f76bdae5",
-    "/home/idlewile/.cache/ms20-solver-observation/baseline/build/config.log": "5521aadeffac8a735f65af87b5237c0119ca718c8dac89ff8cb8041d10b39db3",
-    "/home/idlewile/.cache/ms20-solver-observation/baseline/build/config.status": "ab0db0595c5bc7d3e0bef64105e904739841320a4aa050ac6ca57cea1e4f30af",
-    "/home/idlewile/.cache/ms20-solver-observation/baseline/runtime/spinit": "6ac7a221cc61a4c04d959f7be5e3b1eec58691bcea0371b79c3d414c132334ab",
-    "/home/idlewile/.cache/ms20-solver-observation/baseline/build/src/xspice/icm/analog/analog.cm": "26ebb436de6f6276b8d9547a9cf02d3362f2a6745fbda2eed6ddd7e50ef25295",
-    "/home/idlewile/.cache/ms20-solver-observation/baseline/build/src/xspice/icm/digital/digital.cm": "366a9b82453cf3bd5b40bd22e818b17367d4c188f1bd6657d46b34338a3d0476",
-    "/home/idlewile/.cache/ms20-solver-observation/baseline/build/src/xspice/icm/spice2poly/spice2poly.cm": "c2e47023ca92551a80b51f2dff6f0f27d008008513667b5b5864aa6d13c8554b",
-    "/home/idlewile/.cache/ms20-solver-observation/baseline/build/src/xspice/icm/table/table.cm": "cb09dc7034473ce85f49d103784a97dbbcaa85c6ca34a2d6362c25b9daaa6b45",
-    "/home/idlewile/.cache/ms20-solver-observation/baseline/build/src/xspice/icm/tlines/tlines.cm": "b2cb467a59cec10bcd070820fd3982022bca744a39650c0efda2badae024a464",
-    "/home/idlewile/.cache/ms20-solver-observation/baseline/build/src/xspice/icm/xtradev/xtradev.cm": "6656996f5a5924c68ea5396fbc265bbbc6be67ad3bc4faaed0b049416a3e1ca5",
-    "/home/idlewile/.cache/ms20-solver-observation/baseline/build/src/xspice/icm/xtraevt/xtraevt.cm": "7da3c5396e088439c4316938acc776924f894eedb94e08938c21032986de53e6"
+    "~/.cache/ms20-solver-observation/baseline/build/src/ngspice": "087abaabb80ec11071652484c29f72168ffa46b7e2b00af158e08f4296403a7e",
+    "~/.cache/ms20-solver-observation/baseline/build/src/include/ngspice/config.h": "b0ae4b1f22050f185e7e9500183fe70be0913203c692e4e5f1542407f76bdae5",
+    "~/.cache/ms20-solver-observation/baseline/build/config.log": "5521aadeffac8a735f65af87b5237c0119ca718c8dac89ff8cb8041d10b39db3",
+    "~/.cache/ms20-solver-observation/baseline/build/config.status": "ab0db0595c5bc7d3e0bef64105e904739841320a4aa050ac6ca57cea1e4f30af",
+    "~/.cache/ms20-solver-observation/baseline/runtime/spinit": "6ac7a221cc61a4c04d959f7be5e3b1eec58691bcea0371b79c3d414c132334ab",
+    "~/.cache/ms20-solver-observation/baseline/build/src/xspice/icm/analog/analog.cm": "26ebb436de6f6276b8d9547a9cf02d3362f2a6745fbda2eed6ddd7e50ef25295",
+    "~/.cache/ms20-solver-observation/baseline/build/src/xspice/icm/digital/digital.cm": "366a9b82453cf3bd5b40bd22e818b17367d4c188f1bd6657d46b34338a3d0476",
+    "~/.cache/ms20-solver-observation/baseline/build/src/xspice/icm/spice2poly/spice2poly.cm": "c2e47023ca92551a80b51f2dff6f0f27d008008513667b5b5864aa6d13c8554b",
+    "~/.cache/ms20-solver-observation/baseline/build/src/xspice/icm/table/table.cm": "cb09dc7034473ce85f49d103784a97dbbcaa85c6ca34a2d6362c25b9daaa6b45",
+    "~/.cache/ms20-solver-observation/baseline/build/src/xspice/icm/tlines/tlines.cm": "b2cb467a59cec10bcd070820fd3982022bca744a39650c0efda2badae024a464",
+    "~/.cache/ms20-solver-observation/baseline/build/src/xspice/icm/xtradev/xtradev.cm": "6656996f5a5924c68ea5396fbc265bbbc6be67ad3bc4faaed0b049416a3e1ca5",
+    "~/.cache/ms20-solver-observation/baseline/build/src/xspice/icm/xtraevt/xtraevt.cm": "7da3c5396e088439c4316938acc776924f894eedb94e08938c21032986de53e6"
   },
   "approved_source_unchanged": true
 }

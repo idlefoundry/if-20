@@ -81,7 +81,7 @@
   },
   "duration_seconds": 0.3,
   "cpu_limit_seconds": 1200,
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "ngspice": "ngspice-47",
   "commit": "35e6edfcb2a939397b4a4a2f3f049d2471026746",
   "status": "simulator-failure",

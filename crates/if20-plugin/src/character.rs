@@ -1,5 +1,5 @@
 //! Per-voice analog component spread & living thermal drift for IF-20 ENTROPY,
-//! matching Idle Foundry's CA-72 / CA-74 character model:
+//! matching Idle Foundry's CA-72 character model:
 //! - `0%`: strictly matched digital calibration
 //! - `5%` (default knee): subtle living analog thermal drift & micro-waver
 //! - `5%..=100%`: full discrete vintage multi-card MS-20 pitch & filter cutoff spread.
@@ -22,7 +22,7 @@ pub mod entropy {
     pub const STEP: u32 = 64;
 }
 
-/// How far ENTROPY goes at 100% (CA-72 / CA-74 parity).
+/// How far ENTROPY goes at 100% (CA-72 parity).
 pub const ENTROPY_DEPTH: f64 = 2.0;
 /// Subtle living analog floor at the 5% knee.
 pub const ENTROPY_FLOOR: f64 = 0.75;

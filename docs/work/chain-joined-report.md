@@ -24,9 +24,9 @@ No such experiment was launched. D58, D59 and full-note acceptance remain unreso
 No WAV, waveform export or filter/output note was made.
 
 failure-audit.json retains all initial/final saved states and the actual operating-point path.
-Raw/deck caches are outside git at /home/idlewile/.cache/ms20-chain-joined/native/joined-L3.
+Raw/deck caches are outside git at ~/.cache/ms20-chain-joined/native/joined-L3.
 Hashes, tool and resource counters are retained in docs/work/chain-joined-evidence.
-The only diagnostic used omarchy/ngspice 47, nice 19, idle I/O, shared slots and timing lock.
+The only diagnostic used Linux workstation / ngspice 47, nice 19, idle I/O, shared slots and timing lock.
 It used 1.241936 s of child CPU and 1.329894 s wall; ngspice analysis time was 1.2958 s.
 
 Fmt and all-target offline Clippy pass. Debug workspace tests pass: 168 passed,

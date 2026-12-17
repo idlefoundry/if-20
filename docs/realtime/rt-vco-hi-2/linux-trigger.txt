@@ -1,4 +1,4 @@
-# omarchy, ngspice 47 (plugin-kit-spice), cargo test --release -p ms20 --test trigger, REQUIRE_NGSPICE=1, model at 9650047
+# Linux workstation, ngspice 47 (plugin-kit-spice), cargo test --release -p ms20 --test trigger, REQUIRE_NGSPICE=1, model at 9650047
 falling edge: model 9.4896 ms, ngspice 9.4841 ms (+5.43 us)
 rising edge: model 26.7401 ms, ngspice 26.7428 ms (-2.74 us)
 falling edge: model 36.0731 ms, ngspice 36.0733 ms (-0.23 us)

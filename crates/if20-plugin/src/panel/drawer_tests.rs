@@ -37,7 +37,7 @@ fn every_held_key_changes_mean_luma_at_half_and_full_size() {
         for (i, [x, y, r, b]) in wave4::key_wheels(p.output_y as f32).into_iter().enumerate() {
             assert_eq!(
                 p.hit_test((x + r) / 2., (y + b) / 2.),
-                Some(HitTarget::Wheel(i))
+                Some(HitTarget::KeyWheel(i))
             );
         }
         screen.resize((3840 * p.active_h()) as usize, 0);
@@ -436,6 +436,96 @@ fn every_panel_dial_and_switch_changes_pixels() {
         }
         for (i, control) in p.manifest.switches.iter().enumerate() {
             changed(p.switch_rect(i), &control.id);
+        }
+    }
+}
+
+/// The rail's wheels and the KEYS drawer's wheels drive the same two parameters but are
+/// separate targets: hovering one pair outlines only that pair's wheel, never the other's.
+#[test]
+fn rail_and_keys_wheels_outline_only_their_own_hover() {
+    fn crop(frame: &Pixmap, [x, y, r, b]: [f32; 4]) -> Vec<u8> {
+        let rect = tiny_skia::IntRect::from_ltrb(
+            x.floor() as i32 - 2,
+            y.floor() as i32 - 2,
+            r.ceil() as i32 + 2,
+            b.ceil() as i32 + 2,
+        )
+        .expect("wheel rect");
+        frame
+            .clone_rect(rect)
+            .expect("inside the frame")
+            .data()
+            .to_vec()
+    }
+    let params = Ms20Params::default();
+    let fx = DrawerFixture::new(&params);
+    let get = |id: &str| params.normalized_by_id(id);
+    let mut p = PanelRenderer::new();
+    for theme in [&wave4::THEMES[0], &wave4::THEMES[6]] {
+        p.set_theme(theme.id);
+        p.motion.interval = Some(0.);
+        p.active_drawer = ActiveDrawer::Keys;
+        let rail = crate::output_panel::wheel_rects(&p.output.manifest.bar);
+        let keys = wave4::key_wheels(p.output_y as f32);
+        // Each wheel and the hover target that drives it.
+        let (rail_ids, keys_ids) = (
+            [0, 1].map(HitTarget::Wheel),
+            [0, 1].map(HitTarget::KeyWheel),
+        );
+        for (i, (rail_t, keys_t)) in rail_ids.into_iter().zip(keys_ids).enumerate() {
+            let a = p.hit_test(
+                (rail[i][0] + rail[i][2]) / 2.,
+                (rail[i][1] + rail[i][3]) / 2.,
+            );
+            let b = p.hit_test(
+                (keys[i][0] + keys[i][2]) / 2.,
+                (keys[i][1] + keys[i][3]) / 2.,
+            );
+            assert_eq!((a, b), (Some(rail_t), Some(keys_t)), "{}", theme.id);
+        }
+        let mut shot = |hover: Option<HitTarget>| {
+            p.preset_hover = hover;
+            p.render(get, false, Default::default(), &fx.input());
+            [rail, keys].map(|slots| slots.map(|r| crop(&p.frame, r)))
+        };
+        let idle = shot(None);
+        assert_eq!(shot(None), idle, "{}: a still frame repeats", theme.id);
+        for i in 0..2 {
+            let on_rail = shot(Some(HitTarget::Wheel(i)));
+            assert_ne!(
+                on_rail[0][i], idle[0][i],
+                "{}: rail wheel {i} outlined",
+                theme.id
+            );
+            assert_eq!(
+                on_rail[0][1 - i],
+                idle[0][1 - i],
+                "{}: only that wheel",
+                theme.id
+            );
+            assert_eq!(
+                on_rail[1], idle[1],
+                "{}: rail hover outlines a KEYS wheel",
+                theme.id
+            );
+            let on_keys = shot(Some(HitTarget::KeyWheel(i)));
+            assert_ne!(
+                on_keys[1][i], idle[1][i],
+                "{}: KEYS wheel {i} outlined",
+                theme.id
+            );
+            assert_eq!(
+                on_keys[1][1 - i],
+                idle[1][1 - i],
+                "{}: only that wheel",
+                theme.id
+            );
+            assert_eq!(
+                on_keys[0], idle[0],
+                "{}: KEYS hover outlines a rail wheel",
+                theme.id
+            );
         }
     }
 }

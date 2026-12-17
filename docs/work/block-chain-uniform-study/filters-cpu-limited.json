@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "ngspice": "ngspice-47",
   "phase": "filters",
   "status": "gap",
@@ -9,7 +9,7 @@
         "identity": {
           "netlist_sha256": "77f85e780eb1981a703382c29004f59781550f14262966566efc9a1994c13809",
           "input_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "ngspice-47",
           "duration_seconds": 0.3,
           "solver": {
@@ -276,7 +276,7 @@
         "identity": {
           "netlist_sha256": "25ba7fe72f7c8e1c6e21ad84f57c7addc5268541aceeae7d3564a7dfdc5398ea",
           "input_sha256": "4a91471473fb3302e9b6a83524f1448891af68572e961275fb53c5250ea4f54b",
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "ngspice-47",
           "duration_seconds": 0.3,
           "solver": {
@@ -494,12 +494,12 @@
       }
     },
     "grid-filters-8000000": {
-      "error": "voice transient did not start and finish normally; /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/63b8de98bf491fe6b7ba983d07b38bbf191662d9100629f41fb7f173560f9c12",
+      "error": "voice transient did not start and finish normally; ~/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/63b8de98bf491fe6b7ba983d07b38bbf191662d9100629f41fb7f173560f9c12",
       "failure": {
         "identity": {
           "netlist_sha256": "0c826549e3998cf324573d7d78e54d87e01d4011cac03b2fb1be28e736ee75b6",
           "input_sha256": "f6a61e3835d688bdba8835b25fc71d397e140990ad365e6c047d8a82770ca29f",
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "ngspice-47",
           "duration_seconds": 0.3,
           "solver": {
@@ -611,5 +611,5 @@
   },
   "oscillator_reference_gap": "The first study's L3 residual of -56.590509 dB remains unproved against -60 dB.",
   "fixed_input_origin": "First study's completed L3 native oscillator trace, held fixed for the receiving grid and solver comparisons; it predates the base-current correction.",
-  "error": "voice transient did not start and finish normally; /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/63b8de98bf491fe6b7ba983d07b38bbf191662d9100629f41fb7f173560f9c12"
+  "error": "voice transient did not start and finish normally; ~/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/63b8de98bf491fe6b7ba983d07b38bbf191662d9100629f41fb7f173560f9c12"
 }

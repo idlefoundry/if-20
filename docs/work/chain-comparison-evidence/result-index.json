@@ -1,11 +1,11 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "protocol_commit": "11aa42a",
   "l1_evidence_commit": "41eb4f5",
   "diagnostic_transients_authorized": 4,
   "diagnostic_transients_completed": 4,
   "all_completed_without_collapse": true,
-  "new_cache": "/home/idlewile/.cache/ms20-chain-comparison-630a20b",
+  "new_cache": "~/.cache/ms20-chain-comparison-630a20b",
   "total_child_cpu_seconds": 238.883114,
   "pairs": {
     "L1": {

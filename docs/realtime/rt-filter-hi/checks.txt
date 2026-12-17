@@ -1,5 +1,5 @@
-Machine: omarchy. Date: 2026-11-08. Branch: w/rt-filter-hi. Base: 430ffb4.
-CARGO_TARGET_DIR=/home/idlewile/.cache/ms20-target-rt-filter-hi
+Machine: lab-linux. Date: 2026-11-08. Branch: w/rt-filter-hi. Base: 430ffb4.
+CARGO_TARGET_DIR=~/.cache/ms20-target-rt-filter-hi
 CARGO_BUILD_JOBS=4. All heavy commands ran at nice 19 under ionice -c3.
 
 cargo fmt --all -- --check: exit 0.

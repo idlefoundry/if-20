@@ -9,7 +9,7 @@ No typed part, device card, trim, rail or solver option was changed by the worke
 
 The named test `typed_voice_joins_and_runs_five_ms_after_previous_note_release`
 requests 25.010 ms, covering the hold, release and five further milliseconds.
-It ran in debug on omarchy with ngspice 47 through plugin-kit-spice's four
+It ran in debug on the Linux workstation with ngspice 47 through plugin-kit-spice's four
 slots and shared timing lock, at nice 19 under `ionice -c3`, with a 120 CPU s
 limit. The default patch, provisional trims and seed 19800120 are unchanged.
 The next note would be pressed at 70.010 ms, outside this gate.

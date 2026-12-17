@@ -17,7 +17,7 @@ five successful paths, wrong order, unknown warnings, errors, timestep
 failure, NaN and missing normal exit. All 15 voice tests pass with
 ngspice required; [test output](voice-tests.log) is retained.
 
-The note ran once, on omarchy with ngspice 47, at nice 19 and ionice class
+The note ran once, on the Linux workstation with ngspice 47, at nice 19 and ionice class
 3, through the kit's four slots and shared timing lock. It keeps D28's
 20 ms held start, the thirteen connected sections under D29, default
 controls and provisional trims, default tolerances, Gear order 2 and a

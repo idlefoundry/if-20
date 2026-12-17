@@ -2,7 +2,7 @@
   "identity": {
     "netlist_sha256": "0d6975b405effdb39a337802e3622ce99be653275fff9bbf8b08ad6b218962cf",
     "input_sha256": "69ee5e582c39b9365416ecee060cb90793d785518ebfed1a811b1501ca282d7e",
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "ngspice": "ngspice-47",
     "duration_seconds": 0.3,
     "solver": {
@@ -96,11 +96,11 @@
   "status": "failed",
   "cpu_limit_seconds": 0,
   "source_fixture": {
-    "record": "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/grid-filters-audio-100000-2000000/run.json",
+    "record": "~/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/grid-filters-audio-100000-2000000/run.json",
     "identity": {
       "netlist_sha256": "34e12213c881369fb96c56358e79dd7d076058045ac3bf007a75b96e5d9296a6",
       "input_sha256": "69ee5e582c39b9365416ecee060cb90793d785518ebfed1a811b1501ca282d7e",
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "ngspice": "ngspice-47",
       "duration_seconds": 0.3,
       "solver": {

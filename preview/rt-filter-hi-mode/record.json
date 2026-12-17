@@ -1,6 +1,6 @@
 {
   "kind": "The REV 1 filters and VCA at the higher quality (four times) and HI (twice) beside ngspice 47; a listening derivative",
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "model_commit": "1311ae2",
   "ngspice": "ngspice-47",
   "sample_rate_hz": 48000,

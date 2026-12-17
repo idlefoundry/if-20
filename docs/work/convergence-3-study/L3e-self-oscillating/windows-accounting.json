@@ -1,5 +1,5 @@
 {
-    "machine":  "DESKTOP-KHN6H8K",
+    "machine":  "lab-windows",
     "pid":  2304,
     "command":  "C:\\Spice64\\bin\\ngspice_con.exe -b -o ngspice.log circuit.cir",
     "cpu_limit_seconds":  1200,

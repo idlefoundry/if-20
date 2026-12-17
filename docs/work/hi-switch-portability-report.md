@@ -1,7 +1,7 @@
 # HI rate-switch portability investigation
 
 The unmodified sweep at 951bf724a1cea7ce3c35cb784316dc7bbce976ba reproduces the Mac CI
-failure on an M4 Pro. A single arithmetic path makes the waveform repeatable across Legion
+failure on an M4 Pro. A single arithmetic path makes the waveform repeatable across the x86-64 laptop
 (x86-64 Linux) and Mac (ARM64), but it fails the existing PEAK 10 guards on both. The
 `1e-12` V Newton run still exceeds the second-difference ceiling. Production and test
 code were restored under the stop rule.
@@ -45,7 +45,7 @@ the peak in the preceding 10 ms. It must be below 11.0. The amplitude guard is 0
 
 | Arithmetic | Host | Return-to-2x ratio | Peak amplitude | Sweep |
 |---|---|---:|---:|---|
-| Baseline | Legion | 10.053622 | 0.1825 V | Pass |
+| Baseline | x86-64 | 10.053622 | 0.1825 V | Pass |
 | Baseline | Mac | 16.675402 | 0.1797 V | Fail |
 | Separate multiply and add, platform transcendentals | Mac | 12.802058 | 0.1834 V | Fail |
 | Separate multiply and add, Rust libm throughout Rev1 | Both | 16.620099 | 0.1995 V | Fail |
@@ -75,7 +75,7 @@ failure.
 
 Run `cargo test --release -p ms20 --test hi_switch` with Rust 1.97.1. On Mac the baseline
 used `NGSPICE=/opt/homebrew/bin/ngspice REQUIRE_NGSPICE=1` and failed one of six tests.
-On Legion the sweep was also recorded separately, with
+On the x86-64 laptop the sweep was also recorded separately, with
 `cargo test --release -p ms20 --test hi_switch hi_rate_follows_the_high_pass_pair_through_a_sweep -- --exact --nocapture`
 (equivalently, invoking the compiled baseline test binary with those harness arguments).
 It passed.
@@ -85,10 +85,10 @@ the platform or Rust libm implementation at each Rev1 transcendental. Both hosts
 the same probes and test fixture. The sweep ran on its original three paths. The probe
 selected PEAK 10 for tracing and emitted the hexadecimal input and output words and the
 iteration totals. The tolerance study kept the convergence and waveform assertions in
-place. The local scripts and raw logs are in the Legion scratch directory
-`~/.t3/scratch/if20-lane-hiswitch-artifacts`.
+place. The local scripts and raw logs are in the x86-64 scratch directory
+`~/scratch/if20-lane-hiswitch-artifacts`.
 
-On Legion, `cargo fmt --all -- --check` and
+On the x86-64 laptop, `cargo fmt --all -- --check` and
 `cargo clippy --workspace --all-targets -- -D warnings` passed on the restored tree.
 The baseline package run
 `cargo test --offline --release -p ms20 --no-fail-fast -- --nocapture`
@@ -107,11 +107,11 @@ had a four-solver-step period on Mac, about one host sample. The host-grid offse
 thus probe changes in its trajectory as well as phase. A separate finer sweep used
 both legal 2× grid positions within each host sample.
 
-In the Legion host-grid sweep the old downswitch ratio reached 11.018 at offset 3.
-The tested offsets did not produce a ratio of 16 on Legion with native math. The
-earlier single-arithmetic experiment did reach 16.620 on Legion. On Mac the host-grid
+In the x86-64 host-grid sweep the old downswitch ratio reached 11.018 at offset 3.
+The tested offsets did not produce a ratio of 16 on the x86-64 laptop with native math. The
+earlier single-arithmetic experiment did reach 16.620 on the x86-64 laptop. On Mac the host-grid
 downswitch ranged from 11.082 to 16.675. Phase and rounding affect the size, and the
-original Legion pass was specific to its trajectory and switch instant.
+original x86-64 pass was specific to its trajectory and switch instant.
 
 The old downswitch changed directly from the inner 4× decimator to the delayed ring.
 That ring still held the on-grid half of the 4× waveform. It bypassed the inner
@@ -139,7 +139,7 @@ and the latter also covers all 48 scheduled offsets. The forced upswitch sometim
 selects a different eventual 2× re-lock and raises the full-sweep peak above 0.19 V
 on both versions, as shown below. The forced check measures each moved edge.
 
-The Legion tables give the maximum absolute second difference Δ² in the preceding
+The x86-64 tables give the maximum absolute second difference Δ² in the preceding
 10 ms and following 1 ms for each held path, in that order. HI's ratio divides its
 post-switch Δ² peak by its pre-switch peak. HI peak voltage is from the first
 switch through 50 ms after the second. Arrows compare the original and final
@@ -208,7 +208,7 @@ implementations. The held-path values are the same with both implementations.
 The temporary probe used 24 offsets in consecutive twice-rate steps (0 to 11.5 host
 samples). To select the second half of a host sample it requested the switch at the
 start of that sample and set the existing rate hold to two twice-rate steps. The
-switch remained on the twice-rate grid. The peak original Legion downswitch ratio
+switch remained on the twice-rate grid. The peak original x86-64 downswitch ratio
 was 12.618 at offset 0.5, with 90.027 mV maximum second difference and a 0.1799 V
 full-sweep peak. The held 2× peaks there were 11.218 / 13.762 mV and the held 4×
 peaks were 7.130 / 7.355 mV. The fix lowered that ratio to 10.526. The fixed Mac
@@ -218,10 +218,10 @@ These timing probes did not change production scheduling.
 ## Verification of the handoff
 
 Both builds used Rust 1.97.1 and ngspice 47. The standalone release
-`cargo test --release -p ms20 --test hi_switch` passed all six tests on Legion
+`cargo test --release -p ms20 --test hi_switch` passed all six tests on the x86-64 laptop
 and on M4 Pro with `REQUIRE_NGSPICE=1`.
 
-| Metric | Legion x86-64 | Mac ARM64 |
+| Metric | Linux x86-64 | Mac ARM64 |
 |---|---:|---:|
 | Automatic PEAK 10 ratio at 2× → 4× | 4.070 | 4.069 |
 | Automatic PEAK 10 ratio at 4× → 2× | 5.182 | 10.357 |
@@ -235,7 +235,7 @@ and on M4 Pro with `REQUIRE_NGSPICE=1`.
 | ngspice window-level error at PEAK 7 / 10, 2026-11-06 | 0.95 / 34.40 dB | 0.95 / 34.40 dB |
 | ngspice window-level error at PEAK 7 / 10, 2026-11-23 | 1.00 / 36.32 dB | 1.00 / 36.31 dB |
 
-On Legion, the full release package run (`cargo test --release -p ms20` with
+On the x86-64 laptop, the full release package run (`cargo test --release -p ms20` with
 `--no-fail-fast -- --nocapture`) finished with 250 passed, 0 failed, and 0 ignored.
 The debug `hi_switch` run passed all six tests. Formatting and workspace Clippy
 also passed with `cargo fmt --all -- --check` and

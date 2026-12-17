@@ -9,6 +9,7 @@ use ms20_circuit::{
     Trims,
     circuit::{self, Build},
 };
+use ms20_lab::power;
 use ms20_lab::reference_2026_11_23::{EgTime, Filter};
 mod r {
     //! The lab's benches, with every run's deck patched by `FIT_SET` ("R181=39000,C2=18.7e-9"):
@@ -492,7 +493,7 @@ fn probe_hp_peak_offset(ng: &Ngspice, root: &Path, b: &str) -> Result<(), String
     }
     print(
         &json!({"build": b, "cutoff_fraction": cutoff, "corner_hz": corner,
-        "machine": ms20_lab::power::machine(), "rows": rows}),
+        "machine": power::machine(), "rows": rows}),
     )
 }
 
@@ -1173,5 +1174,5 @@ fn verify(ng: &Ngspice, root: &Path, b: &str, law: &str) -> Result<(), String> {
         }
         _ => return Err("level, pw, portamento, mg, peak-lp, peak-hp, cutoff-lp, cutoff-hp, cutoff-lp-rev2 or eg".into()),
     }
-    print(&json!({"build": b, "law": law, "machine": ms20_lab::power::machine(), "rows": rows}))
+    print(&json!({"build": b, "law": law, "machine": power::machine(), "rows": rows}))
 }

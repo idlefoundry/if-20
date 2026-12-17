@@ -10,7 +10,7 @@ There is no normalization; the listening peak is 0.034538064 sample units.
 The two WAVs total 1180916 bytes and are committed under preview/diagnostic-single-vco.
 Metadata preserves failed readiness, failed whole comparison, settings and source hashes.
 No diagnostic is promoted to a qualified preview or reference; the full chain remains blocked.
-All files were made on omarchy from the existing ngspice 47 source run.
+All files were made on the Linux workstation from the existing ngspice 47 source run.
 Nineteen debug example tests and the named WAV artifact test pass.
 Formatting and all-target Clippy pass; no library or Cargo source changed.
 The worker workspace result remains 168 passed, one ignored and three authorized exclusions.

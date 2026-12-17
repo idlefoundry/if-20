@@ -1,5 +1,5 @@
-The continuation stopped on AGENTS' three-experiment rule; no further simulation was launched.
-All evidence uses omarchy, ngspice 47, nice 19 and idle I/O priority through the kit's slots and timing lock.
+The continuation stopped on the shared-machine rules' three-experiment rule; no further simulation was launched.
+All evidence uses Linux workstation, ngspice 47, nice 19 and idle I/O priority through the kit's slots and timing lock.
 Parts, device cards, trims and lead-owned records are unchanged; nothing is pushed or merged.
 Native traces are integrated into centered uniform interval means and written as PWL sources with full precision.
 The revised defaults are 100/200 kHz for control and 1/2 MHz for audio, with independent rates at each receiving group.

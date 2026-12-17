@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "ngspice": "ngspice-47",
   "source": "retained partial plot0.raw; no new transient",
   "case": "Plain",

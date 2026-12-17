@@ -1,5 +1,5 @@
 {
- "machine": "omarchy",
+ "machine": "lab-linux",
  "case": "joined-L3",
  "status": "completed",
  "executable_deck_sha256": "0816db4250529bd546443fb8f2ec06234728c46b56124300f2f8ca1ea2d859d9",

@@ -8,9 +8,9 @@ import run as driver
 
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parents[3]
-EXAMPLE = Path('/home/idlewile/.cache/ms20-target-filters-l3/debug/examples/filters_l3')
-STUDY = Path('/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study')
-BASELINE = Path('/home/idlewile/.t3/worktrees/ms20-circuit/t3-c90ede71/docs/work/korg35-devices-evidence/cache/3c14e3430c6a63475b3bc866fe11e7cd37600b3192f559fe27dd7159362ec7e7/circuit.cir')
+EXAMPLE = Path('~/.cache/ms20-target-filters-l3/debug/examples/filters_l3')
+STUDY = Path('~/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study')
+BASELINE = Path('~/worktrees/ms20-circuit/wt-c90ede71/docs/work/korg35-devices-evidence/cache/3c14e3430c6a63475b3bc866fe11e7cd37600b3192f559fe27dd7159362ec7e7/circuit.cir')
 
 
 def read(name):
@@ -136,7 +136,7 @@ def continuation(summary):
 def main(phase):
     path = ROOT / 'study.json'
     summary = read('study.json') if path.exists() else {
-        'machine': 'omarchy', 'decision': 'D54 with the lead\'s common 0.25 us offset',
+        'machine': 'lab-linux', 'decision': 'D54 with the lead\'s common 0.25 us offset',
         'status': 'running', 'control_offset_seconds': 0.25e-6,
         'source_commit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=REPO, text=True).strip(),
         'targets': {'period_ppm': 58., 'harmonic_db': 0.1, 'vco_residual_db': -55.}}

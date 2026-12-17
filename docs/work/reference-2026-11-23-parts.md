@@ -1,6 +1,6 @@
 # Task: the owner's second answers on `REFERENCE_2026_11_23` (worker brief)
 
-Branch `w/reference-2026-11-23-build`, worktree `~/Code/ms20-circuit-w-reference-2026-11-23-build` on omarchy. This
+Branch `w/reference-2026-11-23-build`, worktree `~/Code/ms20-circuit-w-reference-2026-11-23-build` on the Linux workstation. This
 continues from bdd14bb, after the build task and its round 2. Read `docs/work/reference-2026-11-23-build-report.md`
 (both parts) first: it found the questions answered here. The lead merges; you never push or merge.
 
@@ -37,7 +37,7 @@ Also these lead's decisions: R69 stays 19.8 kΩ, and REV 2's depth pots keep the
 
 ## Limits, checks, stopping, delivery
 
-As in `docs/work/reference-2026-11-23-round2.md`. AGENTS.md is binding.
+As in `docs/work/reference-2026-11-23-round2.md`. the shared-machine rules is binding.
 
 - Work at nice 19 under ionice with CARGO_BUILD_JOBS=4 and your own small CARGO_TARGET_DIR, deleted at the end.
   /home has about 70 GB free.

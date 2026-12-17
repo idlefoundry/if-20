@@ -1,6 +1,6 @@
 # Required debug checks
 
-The final checks ran on omarchy from this worktree, at nice 19 under
+The final checks ran on the Linux workstation from this worktree, at nice 19 under
 `ionice -c3`, with `CARGO_BUILD_JOBS=4` and the worktree's own
 `CARGO_TARGET_DIR="$PWD/target/convergence-3"`. Cargo used only cached dependencies.
 The source and refreshed patch fixture checked here are committed in `244c07d`.

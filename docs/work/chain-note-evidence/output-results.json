@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "ngspice": "ngspice-47",
   "scope": "Output group on the 0.3 s single-VCO D56 fixture with its retained original inputs. The calibrated full note is a separate run.",
   "chosen_rung": "L1",

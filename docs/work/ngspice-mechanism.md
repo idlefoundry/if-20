@@ -1,6 +1,6 @@
 # Brief: why ngspice stops the replayed filters, from its source
 
-Written 2026-11-04 by the lead for one research agent. Read `AGENTS.md` and the last records of
+Written 2026-11-04 by the lead for one research worker. Read the shared-machine rules and the last records of
 `docs/decisions.md` (D45 to D53) first.
 
 ## The question
@@ -44,4 +44,4 @@ Your own checkout, on a new branch: `git switch -c w/ngspice-mechanism main`. Wr
 `docs/work/ngspice-mechanism-report.md` (at most 60 lines of plain prose, with the references)
 and any synthetic decks under `docs/work/ngspice-mechanism/`; commit them. Don't touch anything
 else, `main`, other branches, remotes, other repositories, the machine's settings or other
-agents' processes. No push, no merge, no download.
+users' processes. No push, no merge, no download.

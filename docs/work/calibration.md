@@ -1,8 +1,8 @@
 # Worker brief: the factory adjustments run on the circuit
 
-Written 2026-10-07 by the lead for one Codex worker. Read `AGENTS.md`, `docs/brief.md`,
+Written 2026-10-07 by the lead for one worker. Read the shared-machine rules, `docs/brief.md`,
 `docs/circuit/conventions.md`, `docs/work/voice-report.md` and the TR-808's
-`~/Code/808-circuit/docs/circuit/calibration.md` (its decision D14) first.
+`<tr808-lab>/docs/circuit/calibration.md` (its decision D14) first.
 
 ## The task and why
 
@@ -51,14 +51,14 @@ adjusted so, and the reference uses the adjusted circuit.
 
 ## Machines
 
-omarchy, through the kit's slots; check `uptime`. Another worker runs the convergence study at
+Linux workstation, through the kit's slots; check `uptime`. Another worker runs the convergence study at
 the same time: share the machine's four slots, don't wait on each other.
 
 ## Don't touch
 
 `docs/decisions.md`, `docs/work/STATUS.md`, `docs/circuit/assumptions.md` (the lead's), the
 sections' parts other than the `Trims` constants, the device cards, `main`, any other branch, any
-remote, `~/Code/ms20-reference`, other repositories, the machine's settings, other agents'
+remote, `~/Code/ms20-reference`, other repositories, the machine's settings, other users'
 processes. No push, no merge, no download.
 
 ## Done when

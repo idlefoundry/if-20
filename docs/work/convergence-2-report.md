@@ -2,7 +2,7 @@
 
 The outcome is **no-choice**. No reference or preview setting qualifies in all four cases.
 All 28 prescribed runs are recorded: 17 complete and 11 collapse, with no CPU-limit outcome.
-They cost 5896.836 child CPU seconds on omarchy, using ngspice 47, nice 19, idle I/O priority,
+They cost 5896.836 child CPU seconds on the Linux workstation, using ngspice 47, nice 19, idle I/O priority,
 the kit's slots and timing lock, and a 1200 CPU-second bound per 300 ms run.
 Rejected fractions range from 6.399480 to 25.967111 percent; every fraction has retained counters.
 

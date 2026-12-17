@@ -1,5 +1,5 @@
 #!/bin/bash
-# run_ac.sh NAME HP_CUT HP_PEAK LP_CUT LP_PEAK [VR7 VR8]: one AC sweep into /tmp/k2ac/runs/NAME.csv (omarchy)
+# run_ac.sh NAME HP_CUT HP_PEAK LP_CUT LP_PEAK [VR7 VR8]: one AC sweep into /tmp/k2ac/runs/NAME.csv (Linux workstation)
 cd ~/Code/ms20-circuit-w-k2-reference
 E=$HOME/.cache/target-ms20-k2/debug/examples/filter_ac
 n=$1; shift; a=("$@")

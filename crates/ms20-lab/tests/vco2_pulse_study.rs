@@ -131,7 +131,7 @@ fn pulse_study_rejects_missing_or_wrong_simulators_and_retains_exact_deck_identi
             row["log_sha256"],
             hash(&std::fs::read(root.join("ngspice.log")).expect("retained log"))
         );
-        assert_eq!(row["machine"], "omarchy");
+        assert_eq!(row["machine"], "lab-linux");
         assert_eq!(row["ngspice"], "ngspice-47");
         assert_eq!(row["status"], "complete");
     }

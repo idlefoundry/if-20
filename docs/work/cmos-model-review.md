@@ -3,7 +3,7 @@
 The owner approved this review after D75: "okay, please proceed". Review parent
 6b5ec80 and this brief with fresh context. This is a source/model assessment,
 not permission to resume D74's stopped native work. Use the circuit-plugin and
-PDF skills. Read AGENTS.md, docs/brief.md and D68 through D75 first.
+PDF skills. Read the shared-machine rules, docs/brief.md and D68 through D75 first.
 
 ## Questions to resolve
 
@@ -41,7 +41,7 @@ PDF skills. Read AGENTS.md, docs/brief.md and D68 through D75 first.
 
 ## Scope and deliverables
 
-Work only in T3's supplied branch/worktree. Write docs/work/cmos-model-review-report.md
+Work only in the supplied branch/worktree. Write docs/work/cmos-model-review-report.md
 in at most 40 lines, with the conclusion, findings, supported/unsupported model
 changes, concrete next path, verification and things not inspected. Put detailed
 source/page citations, equations, source/tool/input hashes and provenance in
@@ -54,7 +54,7 @@ Leave a clean branch. The lead reviews, merges and updates decisions/status.
 No ngspice invocation (including --version), builds, Cargo tests, native cases,
 research builds, downloads, internet fetches, package installation, system settings,
 audio export, listening-page edits, subagents, pushes, merges, other worktrees,
-other branches or other agents' processes. Existing caches, source PDFs and all
+other branches or other users' processes. Existing caches, source PDFs and all
 D74 evidence/ledgers are read-only. No default model, part, trim, tolerance, gate,
 protocol or ledger change. Use CARGO_TARGET_DIR=~/.cache/ms20-target-cmos-model-review
 if a tool requires a target path, but no build is authorized. Rendering/offline

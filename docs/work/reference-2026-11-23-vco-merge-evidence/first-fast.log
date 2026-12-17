@@ -1,6 +1,6 @@
-   Compiling ms20 v0.1.0 (/home/idlewile/Code/ms20-circuit-w-reference-2026-11-23-build/crates/ms20)
+   Compiling ms20 v0.1.0 (~/Code/ms20-circuit-w-reference-2026-11-23-build/crates/ms20)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 5.24s
-     Running tests/keyboard_cv.rs (/home/idlewile/.cache/ms20-vcomerge/target/debug/deps/keyboard_cv-4b42722743d265f3)
+     Running tests/keyboard_cv.rs (~/.cache/ms20-vcomerge/target/debug/deps/keyboard_cv-4b42722743d265f3)
 
 running 2 tests
 key 0: vco1_cv 1.0462364 V (+1.13e-8 V); VCO 1 -0.00012 cents, VCO 2 -0.00009 cents
@@ -24,7 +24,7 @@ test keyboard_cv_into_both_converters_matches_ngspice ... ok
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.76s
 
-     Running tests/pitch_controls.rs (/home/idlewile/.cache/ms20-vcomerge/target/debug/deps/pitch_controls-527b0cb60eb2ac53)
+     Running tests/pitch_controls.rs (~/.cache/ms20-vcomerge/target/debug/deps/pitch_controls-527b0cb60eb2ac53)
 
 running 2 tests
 MASTER TUNE 0, PITCH 0.5: exp_control 3.156821e-3 V (model 3.156822e-3); VCO 1 -0.00014 cents, VCO 2 -0.00010 cents
@@ -62,7 +62,7 @@ failures:
 test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.93s
 
 error: test failed, to rerun pass `-p ms20 --test pitch_controls`
-     Running tests/portamento.rs (/home/idlewile/.cache/ms20-vcomerge/target/debug/deps/portamento-6fb617dac67d0733)
+     Running tests/portamento.rs (~/.cache/ms20-vcomerge/target/debug/deps/portamento-6fb617dac67d0733)
 
 running 2 tests
 portamento 0: model 2.553628e-4 s, ngspice 4.220780e-4 s (-39.499 %), step 2.0943 V to 4.1916 V
@@ -80,7 +80,7 @@ test ref23_portamento_time_constant_matches_ngspice ... ok
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.30s
 
-     Running tests/trigger.rs (/home/idlewile/.cache/ms20-vcomerge/target/debug/deps/trigger-1fd8863ec083d80c)
+     Running tests/trigger.rs (~/.cache/ms20-vcomerge/target/debug/deps/trigger-1fd8863ec083d80c)
 
 running 2 tests
 falling edge: model 9.4896 ms, ngspice 9.4841 ms (+5.43 us)
@@ -98,7 +98,7 @@ test trigger_matches_ngspice ... ok
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.36s
 
-     Running tests/vco_expo.rs (/home/idlewile/.cache/ms20-vcomerge/target/debug/deps/vco_expo-0d128ba8031f0fad)
+     Running tests/vco_expo.rs (~/.cache/ms20-vcomerge/target/debug/deps/vco_expo-0d128ba8031f0fad)
 
 running 8 tests
 vco2 1 sections, exp -0.010 V: 0.50 V 6.6078e-6 A -0.00000 2.50 V 3.3179e-5 A -0.00000 4.50 V 5.9699e-5 A -0.00001 6.50 V 8.6178e-5 A -0.00000 8.50 V 1.1262e-4 A -0.00000
@@ -172,7 +172,7 @@ test ref23_vco2_converter_table_matches_its_offline_solve ... ok
 
 test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.72s
 
-     Running tests/vco_reset.rs (/home/idlewile/.cache/ms20-vcomerge/target/debug/deps/vco_reset-e4989bb5725b45b4)
+     Running tests/vco_reset.rs (~/.cache/ms20-vcomerge/target/debug/deps/vco_reset-e4989bb5725b45b4)
 
 running 1 test
 ngspice subtotal only: {"frequency_hz":538.6786965439863,"periods":15,"maximum_relative_period_spread":0.000171478271794534,"window_seconds":[0.01,0.04]}

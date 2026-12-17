@@ -16,7 +16,7 @@
   },
   "duration_seconds": 0.3,
   "cpu_limit_seconds": 1200,
-  "machine": "windows / DESKTOP-KHN6H8K",
+  "machine": "windows / lab-windows",
   "ngspice": "ngspice-47",
   "wall_seconds": 286.5016915,
   "transport": "native Windows plugin-kit-spice at 15e79be",

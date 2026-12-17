@@ -94,7 +94,7 @@ def build(label):
         committed(HERE / 'logging-protocol.md')
     root = CACHE / label
     root.mkdir(parents=True, exist_ok=False)
-    provenance = {'machine': 'omarchy', 'parent_commit': '2c795b40fe9725cf367df1b4ff6cd58caa4f65bf',
+    provenance = {'machine': 'lab-linux', 'parent_commit': '2c795b40fe9725cf367df1b4ff6cd58caa4f65bf',
         'source_commit': capture(['git', 'rev-parse', 'HEAD'], cwd=REPO),
         'archive': str(ARCHIVE), 'archive_sha256': digest(ARCHIVE),
         'source': str(SOURCE), 'original_source_files': source_hashes(SOURCE),
@@ -206,7 +206,7 @@ def once(label):
     require('ngspice-47' in version and 'Compiled with KLU' in version, 'wrong research tool')
     command = [str(REPO / 'scripts/ngspice.sh'), '-b', '-o', 'ngspice.log', 'circuit.cir']
     run = timed(command, work, env, work / 'console.log')
-    run.update(machine='omarchy', tool=version, environment={k: env[k] for k in ('NGSPICE', 'SPICE_SCRIPTS')},
+    run.update(machine='lab-linux', tool=version, environment={k: env[k] for k in ('NGSPICE', 'SPICE_SCRIPTS')},
         sha256={p.name: digest(p) for p in work.iterdir() if p.is_file()},
         build_record_sha256=digest(HERE / (label + '-build.json')))
     save(HERE / (label + '-run.json'), run)

@@ -19,7 +19,7 @@ D28's start is unchanged: key 24 stays held from 0 to 20 ms, releases over
 10 us, and startup confirmations are measured after 20.010 ms. The moved
 five-millisecond gate requests 25.010 ms; its next press at 70.010 ms is
 outside the requested interval. The default patch and archive trims are
-unchanged. Both runs below are debug tests on omarchy with ngspice 47 at
+unchanged. Both runs below are debug tests on the Linux workstation with ngspice 47 at
 nice 19 under `ionice -c3`, through the kit's four slots and shared timing
 lock, under a 120 CPU s limit.
 

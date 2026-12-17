@@ -1,8 +1,8 @@
 # Worker brief: the circuit against the instrument's own figures
 
-Written 2026-10-07 by the lead for one Codex worker. Read `AGENTS.md`, `docs/brief.md`,
+Written 2026-10-07 by the lead for one worker. Read the shared-machine rules, `docs/brief.md`,
 `docs/circuit/calibration.md`, `docs/circuit/convergence.md` and the TR-808's
-`~/Code/808-circuit/docs/circuit/checks.md` first.
+`<tr808-lab>/docs/circuit/checks.md` first.
 
 ## The task and why
 
@@ -40,16 +40,16 @@ noise was caught only by its manual's own check).
 
 ## Machines
 
-omarchy through the kit's slots (check `uptime`); long runs (the 10 s and 20 s envelopes) may go
+Linux workstation through the kit's slots (check `uptime`); long runs (the 10 s and 20 s envelopes) may go
 to the Windows machine (`ssh windows`; the lab builds there with cargo 1.97.1; clone the
-repository's branch into `C:\Users\idlewile\Code\ms20-circuit-checks`; ngspice 47 at
+repository's branch into `C:\Users\lab\Code\ms20-circuit-checks`; ngspice 47 at
 `C:\Spice64`), recording the machine for each figure.
 
 ## Don't touch
 
 `docs/decisions.md`, `docs/work/STATUS.md`, `docs/circuit/assumptions.md` (the lead's), the
 sections' parts, the device cards, the trims, `main`, any other branch, any remote,
-`~/Code/ms20-reference`, other repositories, the machine's settings, other agents' processes. No
+`~/Code/ms20-reference`, other repositories, the machine's settings, other users' processes. No
 push, no merge, no download.
 
 ## Done when

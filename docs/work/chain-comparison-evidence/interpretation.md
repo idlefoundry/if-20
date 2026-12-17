@@ -1,12 +1,12 @@
 # The bounded comparison's result
 
 The audit and causal protocol were committed in `11aa42a` before any diagnostic
-transient. Exactly four cases completed on omarchy with ngspice 47, at nice 19
+transient. Exactly four cases completed on the Linux workstation with ngspice 47, at nice 19
 under idle I/O priority and the shared wrapper's slots and timing lock. Their
 total wait4 child CPU is 238.883114 s. No diagnostic case was repeated, and no
 new control or whole-voice simulation was made. The executable decks, native
 plots and complete input-history CSV files remain outside git under
-`/home/idlewile/.cache/ms20-chain-comparison-630a20b`.
+`~/.cache/ms20-chain-comparison-630a20b`.
 
 `retained-audit.json` retains the complete source fixtures and run records,
 including full native durations and hashes. It validates every raw column,

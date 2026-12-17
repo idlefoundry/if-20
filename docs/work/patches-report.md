@@ -1,4 +1,4 @@
-Completed on w/patches in the assigned worktree, on omarchy, 2026-10-07.
+Completed on w/patches in the assigned worktree, on the Linux workstation, 2026-10-07.
 The jack inventory covers J1 through J35, with crop coordinates in panel.md.
 Typed cables remove exactly the nine drawn switched normals and join the tip nets
 through D16 contacts. Connected auxiliary sections enter the voice transitively;
@@ -8,7 +8,7 @@ The permanent J9, J15 and J22 connections are retained, including EG1 to MVCA.
 Fourteen manual patches retain all knob readings, chosen fractions, selectors,
 cables and source pages. The ten sound charts, Normal Setting and three page 12
 examples each completed a bounded 25 ms D28 gate with unchanged solver settings.
-The first fourteen gates used 113.55959 analysis CPU seconds in total on omarchy.
+The first fourteen gates used 113.55959 analysis CPU seconds in total on the Linux workstation.
 Their exact decks, logs and settings are retained in patches-gates; native rawfiles
 remain local and ignored. The sample-and-hold gate was slowest, at 22.96290 CPU s.
 

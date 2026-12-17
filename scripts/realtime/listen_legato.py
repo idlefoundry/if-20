@@ -13,7 +13,7 @@ WAVs. The pitch of each from its ramp's falls through 10.5 V; per segment of the
 largest difference in cents after its first 2 ms and, where the device's pitch moves, when each
 is halfway (in cents) from the device's pitch at the segment's start to its pitch at the end.
 """
-import hashlib, json, pathlib, socket, sys, wave
+import hashlib, json, pathlib, sys, wave
 import numpy as np
 
 mpath, dpath, spath, out, commit, device_commit = sys.argv[1:7]
@@ -70,7 +70,7 @@ for label, x in (('model', model), ('device', device)):
     path = out / f'legato-{label}.wav'; write(path, x)
     files[label] = {'file': path.name, 'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
 record = {'kind': "A legato line through the whole pitch path: the keyboard at device level (validated against ngspice on this line) beside the real-time path's first-order portamento; a listening derivative",
-          'processing': __doc__.split('\n\n', 2)[2].strip(), 'model_commit': commit, 'device_run': f'keyboard_play at {device_commit}', 'machine': socket.gethostname(),
+          'processing': __doc__.split('\n\n', 2)[2].strip(), 'model_commit': commit, 'device_run': f'keyboard_play at {device_commit}', 'machine': 'lab-linux' if sys.platform == 'linux' else f'lab-{sys.platform}',
           'portamento': 0.3, 'sequence': ' '.join(seq), 'sample_rate_hz': RATE, 'bits': 16,
           'segments': segments, **files}
 (out / 'record-legato.json').write_text(json.dumps(record, indent=2) + '\n')

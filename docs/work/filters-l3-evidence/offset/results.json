@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "ngspice": "ngspice-47",
   "scope": "The 0.3 s single-VCO filter fixture only. No whole default note, output stage, remaining VCA cuts or full-chain reference is qualified.",
   "chosen_rung": "L1",

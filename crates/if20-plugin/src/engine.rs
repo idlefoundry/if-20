@@ -5,7 +5,7 @@
 //! - Stereo `SCATTER` / `DOUBLE`, `EVEN` / `CENTER`, `WIDTH`, `INNER`, `DETUNE` via `plugin-kit-stereo`
 //! - Post-VCA REV 1 / REV 2 level matching (`REV2_LEVEL_MATCH_GAIN`)
 //! - Pre-filter `DRIVE` (`0..=24 dB`) + calibrated K-weighted `AUTO GAIN` + master `LEVEL`
-//! - 4 CA-72-style LFOs (`LfoBank`) + native Ohr/Olifant `arp-contour` Arpeggiator (`ArpStage`)
+//! - 4 CA-72-style LFOs (`LfoBank`) + native `arp-contour` Arpeggiator (`ArpStage`)
 //! - plugin-kit-pool's voice workers (K-POOL, the CA-72's thread model): pairs of voices played
 //!   on workers held only while more than one pair can sound, never allocating on the audio thread
 //! - Each note's own MIDI expression (MPE, polyphonic aftertouch, velocity CURVE / FLOOR)
@@ -760,7 +760,7 @@ pub struct PolyEngine {
     // Smoothed auto-gain multiplier & dB readout
     auto_gain_lin: f64,
     auto_gain_db_now: f32,
-    // Built-in CA-72 4-LFO bank & Ohr/Olifant arp-contour stage
+    // Built-in CA-72 4-LFO bank & arp-contour stage
     pub lfos: LfoBank,
     pub arp: ArpStage,
     arp_out_buf: Vec<ArpNoteEvent>,

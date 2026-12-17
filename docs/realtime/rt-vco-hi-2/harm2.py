@@ -1,5 +1,5 @@
 import numpy as np
-W='/home/idlewile/.cache/ms20-rt-vco-hi-2/windows/'
+W='~/.cache/ms20-rt-vco-hi-2/windows/'
 cases=[l.split() for l in open(W+'cases.txt') if l.startswith(__import__('sys').argv[1])]
 def fourier(t,y,a,T,n):
     w=2*np.pi*n/T

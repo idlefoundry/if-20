@@ -1,6 +1,6 @@
 # Power task report
 
-Completed on omarchy, 2026-10-07, on w/power. No downloads, pushes, merges or changes to protected files were made.
+Completed on the Linux workstation, 2026-10-07, on w/power. No downloads, pushes, merges or changes to protected files were made.
 The TR-808 shape now supplies Part, Kind, Parts, four boards, eighteen sections, panel controls, trims, node namespaces and generated netlists and tables.
 Only the supply is filled. Unfilled sections fail explicitly; Korg35 instances retain separate local names and drawing references.
 All fifteen drawn supply items are typed: twelve electrical parts and the fuse, switch and transformer as excluded boundary records.

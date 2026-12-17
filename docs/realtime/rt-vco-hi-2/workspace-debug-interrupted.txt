@@ -1,7 +1,7 @@
  23:50:56 up 20 days,  3:58, 10 users,  load average: 4.25, 7.27, 12.25
-   Compiling ms20 v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-7bcad213/crates/ms20)
+   Compiling ms20 v0.1.0 (~/worktrees/ms20-circuit/wt-7bcad213/crates/ms20)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.22s
-     Running unittests src/lib.rs (/home/idlewile/.cache/ms20-target-rt-vco-hi-2/debug/deps/ms20-3a87616dd5d170de)
+     Running unittests src/lib.rs (~/.cache/ms20-target-rt-vco-hi-2/debug/deps/ms20-3a87616dd5d170de)
 
 running 26 tests
 test hi::eg2_events::tests::roots_fail_closed_at_their_cap_and_without_a_bracket ... ok
@@ -33,7 +33,7 @@ test hi::rev1::tests::newton_tolerance_changes_nothing_measurable ... ok
 
 test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.47s
 
-     Running tests/adapt.rs (/home/idlewile/.cache/ms20-target-rt-vco-hi-2/debug/deps/adapt-a6639df4b47db5d7)
+     Running tests/adapt.rs (~/.cache/ms20-target-rt-vco-hi-2/debug/deps/adapt-a6639df4b47db5d7)
 
 running 3 tests
 test eg2_operating_point_matches_ngspice has been running for over 60 seconds
@@ -45,7 +45,7 @@ test rev2_filters_operating_point_matches_ngspice ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 525.95s
 
-     Running tests/eg2_boundary.rs (/home/idlewile/.cache/ms20-target-rt-vco-hi-2/debug/deps/eg2_boundary-4c93a9425d1d5fd5)
+     Running tests/eg2_boundary.rs (~/.cache/ms20-target-rt-vco-hi-2/debug/deps/eg2_boundary-4c93a9425d1d5fd5)
 
 running 4 tests
 test timing_comparison_rejects_nan_short_missing_and_coarse_reference ... ok
@@ -56,7 +56,7 @@ test diagnostic_b_contour_rate_timing_with_ngspice_gate_voltages ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 195.86s
 
-     Running tests/eg2_events.rs (/home/idlewile/.cache/ms20-target-rt-vco-hi-2/debug/deps/eg2_events-91ed4f3d28c08baf)
+     Running tests/eg2_events.rs (~/.cache/ms20-target-rt-vco-hi-2/debug/deps/eg2_events-91ed4f3d28c08baf)
 
 running 4 tests
 test invalid_controls_and_inputs_fail_closed ... ok
@@ -68,7 +68,7 @@ test control_matrix_against_ngspice ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2428.53s
 
-     Running tests/eg2_hybrid.rs (/home/idlewile/.cache/ms20-target-rt-vco-hi-2/debug/deps/eg2_hybrid-3297eb4487d3ecce)
+     Running tests/eg2_hybrid.rs (~/.cache/ms20-target-rt-vco-hi-2/debug/deps/eg2_hybrid-3297eb4487d3ecce)
 
 running 2 tests
 test hybrid_memory_edges_smoke ... ok
@@ -76,7 +76,7 @@ test rejected_hybrid_candidate_bounds_its_fine_edge_shortfall ... ok
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.65s
 
-     Running tests/eg2_timing.rs (/home/idlewile/.cache/ms20-target-rt-vco-hi-2/debug/deps/eg2_timing-49b4fd62912dfeac)
+     Running tests/eg2_timing.rs (~/.cache/ms20-target-rt-vco-hi-2/debug/deps/eg2_timing-49b4fd62912dfeac)
 
 running 2 tests
 test timing_network_rejects_invalid_inputs_and_controls ... ok
@@ -84,7 +84,7 @@ test supplied_gate_edges_and_control_extremes_have_finite_outputs_and_no_caps ..
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
 
-     Running tests/hi_filter.rs (/home/idlewile/.cache/ms20-target-rt-vco-hi-2/debug/deps/hi_filter-c01b2aba8ba3ac9d)
+     Running tests/hi_filter.rs (~/.cache/ms20-target-rt-vco-hi-2/debug/deps/hi_filter-c01b2aba8ba3ac9d)
 
 running 2 tests
 test filter_fidelity_measurements_reject_short_nonfinite_and_silent_inputs ... ok
@@ -93,7 +93,7 @@ test lp_seven_peak_seven_drive_one_has_bounded_harmonic_error_against_ngspice ..
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 252.33s
 
-     Running tests/hi_rev1.rs (/home/idlewile/.cache/ms20-target-rt-vco-hi-2/debug/deps/hi_rev1-453a9a4c6142ab40)
+     Running tests/hi_rev1.rs (~/.cache/ms20-target-rt-vco-hi-2/debug/deps/hi_rev1-453a9a4c6142ab40)
 
 running 3 tests
 test a_cutoff_sweep_follows_ngspice has been running for over 60 seconds
@@ -105,7 +105,7 @@ test self_oscillation_pitch_matches_ngspice ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1419.73s
 
-     Running tests/hi_rev1_ac.rs (/home/idlewile/.cache/ms20-target-rt-vco-hi-2/debug/deps/hi_rev1_ac-e968b93b8521b570)
+     Running tests/hi_rev1_ac.rs (~/.cache/ms20-target-rt-vco-hi-2/debug/deps/hi_rev1_ac-e968b93b8521b570)
 
 running 3 tests
 test small_signal_matches_a_small_sine ... ok

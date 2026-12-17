@@ -1,4 +1,4 @@
-D54's offset cure and the full filter ladder pass on omarchy with ngspice 47.
+D54's offset cure and the full filter ladder pass on the Linux workstation with ngspice 47.
 The chosen setting is L1: Gear order 2, reltol 1e-3, trtol 7 and a 2 us maximum step, with 100 kHz control and 1 MHz audio.
 This qualification covers the 0.3 s single-VCO filter fixture, not the whole 1.570014 s default note or every patch.
 
@@ -35,5 +35,5 @@ I excluded cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_t
 The two offset-grid example tests, two stopping-protocol tests and raw-validation test also pass; offset-checks.json retains commands and hashed logs.
 The branch starts at 5f55f44; implementation commits are 66e20d6, 404ad48 and d020d8b, and a4644d8 records the completed cure.
 Ladder completion is committed through 8b94ad9, the half step in 88c9d98, chosen control grid in b8f8cf9, fixed-input audit in d532d86, requested pause in ec09142, and final audio grid and setting in 04309af.
-No part, trim, device card, solver rung or ngspice installation changed; all heavy work used nice 19, idle I/O priority, four Cargo jobs and the shared slots on omarchy.
+No part, trim, device card, solver rung or ngspice installation changed; all heavy work used nice 19, idle I/O priority, four Cargo jobs and the shared slots on the Linux workstation.
 The output stage and remaining VCA cuts are the next task; CUTS_VALIDATED stays false, and nothing was pushed or merged.

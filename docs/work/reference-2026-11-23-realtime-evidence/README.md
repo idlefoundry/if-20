@@ -1,6 +1,6 @@
 # Evidence: the real-time models on REFERENCE_2026_11_23
 
-All from omarchy, 2026-11-24, ngspice 47 through plugin-kit-spice's slots. The report is
+All from the Linux workstation, 2026-11-24, ngspice 47 through plugin-kit-spice's slots. The report is
 `docs/work/reference-2026-11-23-realtime-report.md`. Every log has plugin-kit-circuit's operating-point notes
 ("an operating point accepted on ngspice's criterion") filtered out.
 

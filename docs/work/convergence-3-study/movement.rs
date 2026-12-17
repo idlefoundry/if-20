@@ -45,7 +45,7 @@ fn prepare(root: &Path) -> Result<(), String> {
         std::fs::write(out.join("input.cir"), deck).map_err(|e| e.to_string())?;
         note::write_json(
             &out.join("settings.json"),
-            &json!({"machine":"DESKTOP-KHN6H8K","ngspice":"ngspice-47", "kind":kind,"phase":phase,"setup":setup,"solver":RUNGS[2].options,"duration_seconds":convergence::DURATION,"stray_capacitance_farads":if phase=="before"{0.}else{voice::STRAY_CAPACITANCE}}),
+            &json!({"machine":"lab-windows","ngspice":"ngspice-47", "kind":kind,"phase":phase,"setup":setup,"solver":RUNGS[2].options,"duration_seconds":convergence::DURATION,"stray_capacitance_farads":if phase=="before"{0.}else{voice::STRAY_CAPACITANCE}}),
         )?;
     }
     Ok(())
@@ -77,7 +77,7 @@ fn measure(root: &Path, kind: &str, phase: &str) -> Result<Value, String> {
         return Err("paired deck differs beyond its stated parasitic".into());
     }
     let account = read(&out.join("windows-accounting.json"))?;
-    if account["machine"] != "DESKTOP-KHN6H8K" || account["child_exit_status"] != 0 {
+    if account["machine"] != "lab-windows" || account["child_exit_status"] != 0 {
         return Err("paired run has wrong machine or exit status".into());
     }
     let log = std::fs::read_to_string(out.join("ngspice.log")).map_err(|e| e.to_string())?;
@@ -157,7 +157,7 @@ fn measure(root: &Path, kind: &str, phase: &str) -> Result<Value, String> {
     Ok(result)
 }
 fn collect(root: &Path) -> Result<(), String> {
-    let mut summary = json!({"vco_shift_cents":[null,null],"solver":RUNGS[2].options,"machine":"DESKTOP-KHN6H8K","duration_seconds":convergence::DURATION,
+    let mut summary = json!({"vco_shift_cents":[null,null],"solver":RUNGS[2].options,"machine":"lab-windows","duration_seconds":convergence::DURATION,
         "policy":"Same machine and identical decks except cshunt. Plain uses the default patch; each filter uses its manual 7-4 self-oscillation fixture. After plain and low-pass reuse the prescribed L3 study runs."});
     for kind in ["plain", "hp", "lp"] {
         let a = measure(root, kind, "before")?;

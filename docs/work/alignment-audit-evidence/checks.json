@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "native_simulations_launched": 0,
   "debug": true,
   "nice": 19,

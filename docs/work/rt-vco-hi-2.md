@@ -1,6 +1,6 @@
 # Worker brief: the VCO cores with the reset as an event, then the pitch path
 
-Written 2026-11-08 by the lead. Read `AGENTS.md`, `docs/brief-realtime.md`, the last records of
+Written 2026-11-08 by the lead. Read the shared-machine rules, `docs/brief-realtime.md`, the last records of
 `docs/decisions.md` (D100 to D116), `docs/work/rt-vco-hi.md` (the first brief, whose scope and
 figures stand) and on `w/rt-vco-hi` its report and `docs/realtime/rt-vco-hi/` first. Then the
 CA-72 (`~/Code/ca-72`, `git show github/main:`): `docs/circuit/numerics.md` ("Real-time
@@ -22,7 +22,7 @@ its 1.3 us discharge).
    CV, trigger and portamento, the waveshapers, PW, PITCH, the scales and MASTER TUNE, as
    `docs/work/rt-vco-hi.md` describes, with its fidelity matrix and guarded figures.
 3. **The cost:** the whole pitch path within **0.6 us a 48 kHz sample**, worst block within 34 %,
-   paced under the exclusive lock at a low load; a listening comparison on the Tailscale page.
+   paced under the exclusive lock at a low load; a listening comparison on the local-network listening page.
 
 Stop if VCO 1's core cannot reach 0.1 cent with the map, after finding why; or by the stop rule.
 Count every attempt, the first included, in the three-experiment tally.

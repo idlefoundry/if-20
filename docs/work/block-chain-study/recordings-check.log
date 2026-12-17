@@ -1,4 +1,4 @@
-   Compiling ms20-lab v0.1.0 (/home/idlewile/Code/ms20-circuit-w-block-chain/crates/ms20-lab)
+   Compiling ms20-lab v0.1.0 (~/Code/ms20-circuit-w-block-chain/crates/ms20-lab)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.13s
      Running tests/recordings.rs (target/block-chain/debug/deps/recordings-861b6ad053cac1f0)
 

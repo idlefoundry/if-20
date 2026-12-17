@@ -20,7 +20,7 @@ fn main() {
     let hold = measurements::voltage_at(&plot, "keyboard_key_storage", 0.020)
         .expect("coverage at previous key release");
     let result = json!({
-        "machine": "omarchy",
+        "machine": "lab-linux",
         "simulator": "ngspice 47",
         "requested_seconds": 0.3,
         "maximum_step_seconds": 2e-6,

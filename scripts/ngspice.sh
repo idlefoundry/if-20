@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs ngspice 47 with the given arguments in one of the machine's four run slots (the same lock
 # files the lab's runs take, plugin_kit_spice::Slot), at nice 19, holding the timing lock shared:
-# the machine's rules (AGENTS.md) for runs made by hand.
+# the machine's rules (the shared-machine rules) for runs made by hand.
 #
 #   scripts/ngspice.sh -b circuit.cir
 #

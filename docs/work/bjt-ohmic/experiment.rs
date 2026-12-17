@@ -187,7 +187,7 @@ fn run(
     record["options"] = json!(options);
     record["duration_seconds"] = json!(DURATION);
     record["cpu_limit_seconds"] = json!(CPU_LIMIT);
-    record["machine"] = json!("windows / DESKTOP-KHN6H8K");
+    record["machine"] = json!("windows / lab-windows");
     record["ngspice"] = json!(ng.version);
     record["wall_seconds"] = json!(start.elapsed().as_secs_f64());
     let accepted_d31 = if native.exists() {

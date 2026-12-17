@@ -1,6 +1,6 @@
 # Provenance
 
-Machine omarchy (session nice 0; all rendering, qpdf and Python ran at nice 19, rendering
+Machine Linux workstation (session nice 0; all rendering, qpdf and Python ran at nice 19, rendering
 and the constraint run also under ionice -c3). Parent 74aeb60. Tools: pdftoppm and pdftotext
 26.08.0 (poppler), qpdf 12.4.1, Python 3.14.7 standard library only. No ngspice, Cargo,
 download, audio or listening-page action. Scratch renders and qpdf output stayed in

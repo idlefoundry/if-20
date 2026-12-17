@@ -1,7 +1,7 @@
 # Worker brief: separate startup and L1 timing from the oscillator cut
 
 Written 2026-11-05 by the lead. The owner authorized this continuation after D58.
-Read AGENTS.md, docs/brief.md, decisions D40, D41 and D45 to D58, the chain-note
+Read the shared-machine rules, docs/brief.md, decisions D40, D41 and D45 to D58, the chain-note
 brief and report, block-chain-continuation.md, and the current block-chain.md first.
 Use the circuit-plugin skill. This is one bounded implementation and measurement task.
 
@@ -49,13 +49,13 @@ Do not claim that passing local voltage projections validates the full chain.
 
 ## Scope and execution
 
-Use the checkout supplied by T3, on its own branch, with
+Use the checkout supplied to you, on its own branch, with
 CARGO_TARGET_DIR=~/.cache/ms20-target-chain-comparison. Do not create a second
-checkout. omarchy only; check nice and run heavy work at nice 19 under ionice -c3,
+checkout. Linux workstation only; check nice and run heavy work at nice 19 under ionice -c3,
 CARGO_BUILD_JOBS=4. ngspice only through plugin-kit-spice or scripts/ngspice.sh,
 under the machine-wide slots and shared timing lock. No fixed pauses or time chunks.
 The prior cache is read-only at
-/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence.
+~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence.
 Its stopped filter case is not reusable as a completed result. Keep new caches
 outside git, retain hashes, tool version, machine and CPU times with the evidence.
 

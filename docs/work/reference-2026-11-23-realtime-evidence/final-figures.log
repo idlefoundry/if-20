@@ -1,4 +1,4 @@
-     Running tests/eg2_events.rs (/home/idlewile/.cache/ms20-rt23/target/debug/deps/eg2_events-0c34d711631869df)
+     Running tests/eg2_events.rs (~/.cache/ms20-rt23/target/debug/deps/eg2_events-0c34d711631869df)
 
 running 6 tests
 test invalid_controls_and_inputs_fail_closed ... ok
@@ -47,7 +47,7 @@ test control_matrix_against_ngspice ... ok
 
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 207.85s
 
-     Running tests/hi_rev1.rs (/home/idlewile/.cache/ms20-rt23/target/debug/deps/hi_rev1-d2c5fb2710fd592a)
+     Running tests/hi_rev1.rs (~/.cache/ms20-rt23/target/debug/deps/hi_rev1-d2c5fb2710fd592a)
 
 running 12 tests
 2026-11-06 cutoff sweep at 96000 Hz: window levels within 0.0393 dB; difference at most -16.7 dB under the window
@@ -121,7 +121,7 @@ test hi_harmonics_at_the_takes_drive_match_ngspice ... ok
 
 test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 323.62s
 
-     Running tests/hi_switch.rs (/home/idlewile/.cache/ms20-rt23/target/debug/deps/hi_switch-1dc6b24c11273bda)
+     Running tests/hi_switch.rs (~/.cache/ms20-rt23/target/debug/deps/hi_switch-1dc6b24c11273bda)
 
 running 6 tests
 test signal_out_is_refused_where_the_vca_has_no_hi_model ... ok

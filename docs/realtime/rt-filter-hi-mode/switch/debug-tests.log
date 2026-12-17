@@ -1,6 +1,6 @@
  10:06:47 up 20 days, 14:14, 10 users,  load average: 14.22, 15.05, 12.85
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.06s
-     Running unittests src/lib.rs (/home/idlewile/.cache/ms20-target-rt-filter-hi-mode/debug/deps/ms20-3a87616dd5d170de)
+     Running unittests src/lib.rs (~/.cache/ms20-target-rt-filter-hi-mode/debug/deps/ms20-3a87616dd5d170de)
 
 running 23 tests
 test hi::eg2::tests::contour_rate_and_step_inputs_fail_closed ... ok
@@ -29,7 +29,7 @@ test hi::rev1::tests::newton_tolerance_changes_nothing_measurable ... ok
 
 test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.69s
 
-     Running tests/hi_rev1.rs (/home/idlewile/.cache/ms20-target-rt-filter-hi-mode/debug/deps/hi_rev1-453a9a4c6142ab40)
+     Running tests/hi_rev1.rs (~/.cache/ms20-target-rt-filter-hi-mode/debug/deps/hi_rev1-453a9a4c6142ab40)
 
 running 6 tests
 test hi_cutoff_sweep_follows_ngspice ... ok
@@ -41,7 +41,7 @@ test harmonics_at_the_takes_drive_match_ngspice ... ok
 
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.14s
 
-     Running tests/hi_rev1_ac.rs (/home/idlewile/.cache/ms20-target-rt-filter-hi-mode/debug/deps/hi_rev1_ac-e968b93b8521b570)
+     Running tests/hi_rev1_ac.rs (~/.cache/ms20-target-rt-filter-hi-mode/debug/deps/hi_rev1_ac-e968b93b8521b570)
 
 running 6 tests
 test vca_law_matches_ngspice ... ok
@@ -53,7 +53,7 @@ test hi_resonance_at_every_cutoff_and_peak_mark_matches_ngspice ... ok
 
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.49s
 
-     Running tests/hi_switch.rs (/home/idlewile/.cache/ms20-target-rt-filter-hi-mode/debug/deps/hi_switch-59d4673e2cf98b56)
+     Running tests/hi_switch.rs (~/.cache/ms20-target-rt-filter-hi-mode/debug/deps/hi_switch-59d4673e2cf98b56)
 
 running 3 tests
 test hi_rate_change_carries_the_state_without_a_step ... ok

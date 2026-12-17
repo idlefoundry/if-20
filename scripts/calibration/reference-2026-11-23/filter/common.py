@@ -18,8 +18,7 @@ import stages23 as S  # noqa: E402  (pure data: the take list)
 FS = 48000
 TAKES = SESSION / 'takes'
 MANIFEST = SESSION / 'manifest.jsonl'
-DOCS = Path('/private/tmp/claude-501/-Users-idlewile-Code-MS20-Reference-2026-11-06/'
-            '3d27db9c-7f49-4ac5-be54-225245ccfd07/scratchpad/ms20docs/docs')
+DOCS = Path(__file__).resolve().parents[4] / 'docs'   # this repository's docs/
 REF1106 = DOCS / 'calibration' / 'reference-2026-11-06'
 
 CH = dict(main=0, eg1=1, eg2=2, eg1r=3, eg2r=4, kbd=5, mgtri=6, trig=7, b2=8, white=9, pink=10, mgsq=11)

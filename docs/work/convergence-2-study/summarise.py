@@ -52,7 +52,7 @@ cpu = sum(s['child_cpu_seconds'] for s, _ in records.values())
 add('# Convergence of the calibrated voice')
 add()
 add(f"The second study records all 28 planned runs: {outcome_text}. "
-    f"Total child user plus system cost is {cpu:.3f} CPU s on omarchy. "
+    f"Total child user plus system cost is {cpu:.3f} CPU s on the Linux workstation. "
     f"Study status is **{STUDY['status']}**.")
 add()
 if 'reference_label' in STUDY:
@@ -75,7 +75,7 @@ add('The voice uses D35\'s R169 4.3k, D37\'s `Trims::FACTORY`, D38\'s transistor
     'the same thirteen electrically connected sections and ideal +15 V, -15 V and +18 V rails. '
     'Every run uses ngspice 47, Gear order 2, nice 19 and idle I/O priority through '
     'plugin-kit-spice\'s four shared slots and shared timing lock. '
-    'The CPU bound is 1,200 s for each run. Comparisons use only omarchy results. '
+    'The CPU bound is 1,200 s for each run. Comparisons use only Linux workstation results. '
     'Child CPU includes user and system time; ngspice\'s reported analysis time is listed separately. '
     'Rejected fraction is rejected / (accepted + rejected).')
 add()
@@ -144,7 +144,7 @@ for (label, case), (s, e) in records.items():
     st = s['statistics']
     steps = s.get('time_steps') or s.get('partial_time_steps') or {}
     minimum = (steps.get('smallest_steps') or [{}])[0].get('step_seconds')
-    rows.append([label, case, s['status'], 'omarchy', number(s['child_cpu_seconds']), number(st.get('Total analysis time (seconds)')),
+    rows.append([label, case, s['status'], 'lab-linux', number(s['child_cpu_seconds']), number(st.get('Total analysis time (seconds)')),
                  number(st.get('Accepted timepoints'), 0), number(st.get('Rejected timepoints'), 0), number(s.get('rejected_step_fraction'), 3, 100),
                  number(minimum, 6, 1e12), s['operating_point'].get('Ok', (s.get('collapse') or {}).get('operating_point_stage', 'Failed'))])
 table(['Rung', 'Case', 'Outcome', 'Machine', 'Child CPU s', 'Analysis time s', 'Accepted', 'Rejected', 'Rejected %', 'Smallest saved step, ps', 'Operating point'], rows)

@@ -2,7 +2,7 @@
 
 All runs use the unchanged D32 cards and the same thirteen connected sections,
 ideal rails, default trims and three panels. Each requests 300 ms under a
-1200 CPU s limit on omarchy, with ngspice 47, nice 19 and ionice class 3.
+1200 CPU s limit on the Linux workstation, with ngspice 47, nice 19 and ionice class 3.
 The kit's four shared simulator slots and timing lock apply. The three cases
 of a rung may run together; all finish before the next rung begins.
 Exact decks, logs, settings and step summaries are retained. Native rawfiles

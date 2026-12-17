@@ -3,7 +3,7 @@
 `state-0.1.0-default.json` and `state-0.1.0-patch.json` are real IF-20 0.1.0 states: the bytes
 the 0.1.0 plug-in (commit 188146c, `origin/main` after Wave 2) wrote through its CLAP state
 extension, with the CLAP stream's eight-byte length prefix removed (what nih-plug's state loader
-reads). Made on legion on 2026-12-06 with a copy of `src/bin/smoke_clap.rs` that saves the state:
+reads). Made on Linux x86-64 on 2026-12-06 with a copy of `src/bin/smoke_clap.rs` that saves the state:
 
 - `default`: a fresh instance.
 - `patch`: a state edited by hand (LPF CUTOFF 4.2, LPF PEAK 7.5, EG2 HOLD 3.5, VOICES 6, REV 2,

@@ -2,7 +2,7 @@
   "build": "ref",
   "cutoff_fraction": 0.59462,
   "corner_hz": 1264.3,
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "rows": [
     {
       "mark": 0,

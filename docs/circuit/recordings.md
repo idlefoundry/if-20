@@ -1,6 +1,6 @@
 # What recordings of original MS-20s show
 
-These are measurements of the owner-approved D36 recordings, made on omarchy on
+These are measurements of the owner-approved D36 recordings, made on the Linux workstation on
 2026-10-07. The reference has not been rendered, so this page supplies the recorded
 side of deliverable 16 and the measurements to use on the eventual reference. It
 makes no change to the circuit, its assumptions, its trims or its solver settings.

@@ -1,6 +1,6 @@
 {
-  "machine": "omarchy",
-  "target": "/home/idlewile/.cache/ms20-target-cmos-qualification",
+  "machine": "lab-linux",
+  "target": "~/.cache/ms20-target-cmos-qualification",
   "priority": "nice 19, ionice -c3, CARGO_BUILD_JOBS=4",
   "checks": [
     {
@@ -46,7 +46,7 @@
     "joined_runs": 0
   },
   "reviewed_inputs_sha256": {
-    "AGENTS.md": "d8ccadd0c8b5dc9f883298b489b8ea6799ae0574dfe45054cb6a8a4b46645643",
+    "the shared-machine rules": "d8ccadd0c8b5dc9f883298b489b8ea6799ae0574dfe45054cb6a8a4b46645643",
     "docs/brief.md": "d3b166c6de4c2b933a08354e397768336d14f32a50006c0412db6264a13cfbda",
     "docs/work/cmos-qualification.md": "a7ab7632ab6cea962cf4d4b7680606c678046edf52e9b93b17f57777668849b2",
     "docs/work/motorola-source-sheets-report.md": "f4c3afe333024a22ccd3e8619e0fd7d88a0c2a32ed93b403a1f43d828d686013",

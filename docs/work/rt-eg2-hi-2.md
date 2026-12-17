@@ -1,6 +1,6 @@
 # Worker brief: EG2's switching events as logic
 
-Written 2026-11-08 by the lead. Read `AGENTS.md`, `docs/brief-realtime.md` (the stage's frozen
+Written 2026-11-08 by the lead. Read the shared-machine rules, `docs/brief-realtime.md` (the stage's frozen
 brief), the last records of `docs/decisions.md` (D99, D108 to D110), and on `w/rt-eg2-hi`:
 `docs/work/rt-eg2-hi-report.md` (three rounds), `docs/realtime/eg2-hi.md`, the EG2 sections of
 `docs/realtime/cost.md` and `fidelity.md`, `crates/ms20/src/hi/eg2.rs` and its tests. Read EG2's
@@ -37,14 +37,14 @@ If it cannot be met faithfully, stop and report the figures; EG2's events then g
 
 Your own checkout, on a new branch from the third round: `git fetch origin && git switch -c
 w/rt-eg2-hi-2 origin/w/rt-eg2-hi`. Your own `CARGO_TARGET_DIR` (`~/.cache/ms20-target-rt-eg2-hi-2`).
-omarchy, at nice 19 under `ionice -c3`, `CARGO_BUILD_JOBS=4`; ngspice only through the lab's
+Linux workstation, at nice 19 under `ionice -c3`, `CARGO_BUILD_JOBS=4`; ngspice only through the lab's
 runner. Another worker (the filters) works beside you.
 
 ## Don't touch
 
 `docs/decisions.md`, `docs/work/STATUS.md`, `docs/brief-realtime.md`, `docs/circuit/assumptions.md`
 (the lead's), any part value, trim or device card, the reference's netlists, plugin-kit, `main`,
-any other branch, any remote, other repositories, the machine's settings, other agents'
+any other branch, any remote, other repositories, the machine's settings, other users'
 processes. No push, no merge, no download. Open no audio device.
 
 ## Done when

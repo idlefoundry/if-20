@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "ngspice": "ngspice-47",
   "group": "Output",
   "setup": {
@@ -96,7 +96,7 @@
     {
       "source": {
         "kind": "recorded",
-        "root": "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study",
+        "root": "~/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study",
         "label": "fixed-control-input"
       },
       "deck_sha256": "c08440a9c9f9cb917960250e989c672b15cf2c63b5ce9597eda5d29a6aee2c7b",
@@ -105,7 +105,7 @@
         "identity": {
           "netlist_sha256": "77f85e780eb1981a703382c29004f59781550f14262966566efc9a1994c13809",
           "input_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "ngspice-47",
           "duration_seconds": 0.3,
           "solver": {
@@ -292,17 +292,17 @@
     {
       "source": {
         "kind": "artifact",
-        "root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-ea8c8df4/docs/work/filters-l3-evidence/offset",
+        "root": "~/worktrees/ms20-circuit/wt-ea8c8df4/docs/work/filters-l3-evidence/offset",
         "label": "L1"
       },
       "deck_sha256": "4f4a00a7ef73582653a6092b2706a6bbb2cb88a34b4c01b3f8c880142c42dc4f",
       "raw_sha256": "9b80ae5648c0936c29aba6ad67fe2d05d24cc6d876fcca926e618d6c78c3c7b5",
       "record": {
-        "machine": "omarchy",
+        "machine": "lab-linux",
         "case": "L1",
         "status": "completed",
         "command": [
-          "/home/idlewile/.t3/worktrees/ms20-circuit/t3-ea8c8df4/scripts/ngspice.sh",
+          "~/worktrees/ms20-circuit/wt-ea8c8df4/scripts/ngspice.sh",
           "-b",
           "-o",
           "ngspice.log",
@@ -415,12 +415,12 @@
     "sources": [
       {
         "kind": "recorded",
-        "root": "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study",
+        "root": "~/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study",
         "label": "fixed-control-input"
       },
       {
         "kind": "artifact",
-        "root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-ea8c8df4/docs/work/filters-l3-evidence/offset",
+        "root": "~/worktrees/ms20-circuit/wt-ea8c8df4/docs/work/filters-l3-evidence/offset",
         "label": "L1"
       }
     ]
@@ -433,7 +433,7 @@
       "f575143c4893da161ca7d86073f9256bbd5dfdf04e4f94944c5c29c4989348ca",
       "9b80ae5648c0936c29aba6ad67fe2d05d24cc6d876fcca926e618d6c78c3c7b5"
     ],
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "ngspice": "ngspice-47"
   },
   "cache_key": "11382bd9d5cf053d4929ecfd63700fe605c2c1c48abb7e10f9d49aba9b15f927"

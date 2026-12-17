@@ -1,6 +1,6 @@
 # Worker brief: EG2's HI model, against its CPU slice and ngspice
 
-Written 2026-11-08 by the lead for one Codex worker. Read `AGENTS.md`, `docs/brief-realtime.md`
+Written 2026-11-08 by the lead for one worker. Read the shared-machine rules, `docs/brief-realtime.md`
 (the stage's frozen brief), the last records of `docs/decisions.md` (D99 to D108; D99 is EG2's
 CMOS cure) and `docs/realtime/cost.md` ("Option 1": EG2's edges) first. Then the CA-72, the gold
 standard (`~/Code/ca-72`, read with `git show github/main:<path>`): `docs/circuit/numerics.md`
@@ -41,7 +41,7 @@ is the owner's decision (the brief).
 
 Your own checkout, on a new branch from the real-time stage:
 `git switch -c w/rt-eg2-hi origin/w/realtime` (fetch first). Your own `CARGO_TARGET_DIR`
-(`~/.cache/ms20-target-rt-eg2-hi`). omarchy; check `nice` first; builds and simulations at nice 19
+(`~/.cache/ms20-target-rt-eg2-hi`). Linux workstation; check `nice` first; builds and simulations at nice 19
 under `ionice -c3`, `CARGO_BUILD_JOBS=4`; ngspice only through the lab's runner. Another worker
 (the filters) works beside you.
 
@@ -50,7 +50,7 @@ under `ionice -c3`, `CARGO_BUILD_JOBS=4`; ngspice only through the lab's runner.
 `docs/decisions.md`, `docs/work/STATUS.md`, `docs/brief-realtime.md`, `docs/circuit/assumptions.md`
 (the lead's), any part value, trim or device card, the reference's netlists, plugin-kit (if it
 needs a change, say so in the report), `main`, any other branch, any remote, other repositories,
-the machine's settings, other agents' processes. No push, no merge, no download. Open no audio
+the machine's settings, other users' processes. No push, no merge, no download. Open no audio
 device.
 
 ## Done when

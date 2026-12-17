@@ -30,7 +30,7 @@ fn current(t: f64, sink: f64) -> f64 {
 fn reference(ng: &Ngspice) -> plugin_kit_spice::Plot {
     let typed = parts(Section::Vco1, &Calibration::REFERENCE_2026_11_06).expect("reset parts");
     let mut deck = String::from(
-        "MS-20 reset subtotal, ideal supplied current; omarchy\n.temp 25\n.options method=gear maxord=2\n",
+        "MS-20 reset subtotal, ideal supplied current; Linux workstation\n.temp 25\n.options method=gear maxord=2\n",
     );
     deck.push_str(&ms20_lab::models::library());
     for (rail, volts) in ms20_circuit::circuit::RAILS {

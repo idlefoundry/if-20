@@ -1,6 +1,6 @@
 {
   "status": "stopped_at_required_native_period_failure",
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "ngspice": "ngspice-47",
   "protocol": {
     "period_and_spectral_window_after_key_on_seconds": [

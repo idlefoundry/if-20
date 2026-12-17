@@ -13,7 +13,7 @@ if len(sys.argv) != 5 or sys.argv[1:3] != ["-b", "-o"]:
 work = Path(sys.argv[4]).resolve().parent
 if work.parent.name != "bjt-ohmic" or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-" for c in work.name):
     raise SystemExit("unexpected run path")
-remote = rf"C:\Users\idlewile\ms20-runs\bjt-ohmic-20261007\{work.name}"
+remote = rf"C:\Users\lab\ms20-runs\bjt-ohmic-20261007\{work.name}"
 subprocess.run(SSH + [f"if (Test-Path '{remote}') {{ throw 'run exists' }}; New-Item -ItemType Directory -Path '{remote}' | Out-Null"], check=True)
 destination = "windows:" + remote.replace("\\", "/") + "/"
 for source in [work / "circuit.cir", Path(__file__).with_suffix(".ps1")]:

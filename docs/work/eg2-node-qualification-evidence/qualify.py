@@ -93,7 +93,7 @@ def prepare():
     require(card(body)==original,'changed model card')
     CACHE.mkdir()  # Exclusive creation prevents reuse or retry of this qualification.
     (CACHE/'circuit.cir').write_text(body)
-    fixture={'machine':'omarchy','source_raw_sha256':provenance['sha256']['plot0.raw'],
+    fixture={'machine':'lab-linux','source_raw_sha256':provenance['sha256']['plot0.raw'],
              'source_time_seconds':row[0],'source_points':summary['points'],'source_width':summary['variables'],
              'bias_volts':bias,'card_sha256':hashlib.sha256(original.encode()).hexdigest(),
              'executable_deck_sha256':digest(CACHE/'circuit.cir'),
@@ -115,7 +115,7 @@ def execute():
     result=subprocess.run(cmd,cwd=CACHE,capture_output=True,text=True)
     after=resource.getrusage(resource.RUSAGE_CHILDREN)
     (CACHE/'console.log').write_text(result.stdout+result.stderr)
-    record={'command':cmd,'returncode':result.returncode,'machine':'omarchy','tool':version.stdout+version.stderr,
+    record={'command':cmd,'returncode':result.returncode,'machine':'lab-linux','tool':version.stdout+version.stderr,
             'wall_seconds':time.monotonic()-start,'child_cpu_seconds':after.ru_utime+after.ru_stime-before.ru_utime-before.ru_stime,
             'status':'unvalidated','sha256':{p.name:digest(p) for p in CACHE.iterdir() if p.is_file()}}
     save(ROOT/'run.json',record)

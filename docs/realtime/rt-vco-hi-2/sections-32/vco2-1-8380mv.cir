@@ -1,4 +1,4 @@
-MS-20 vco2 section, ideal CV; omarchy
+MS-20 vco2 section, ideal CV; Linux workstation
 .temp 25
 .options method=gear maxord=2 reltol=1e-6 abstol=1e-14 vntol=1e-9 chgtol=1e-18 trtol=1
 * MS-20 devices: ms20-circuit::devices, components.md

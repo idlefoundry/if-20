@@ -2,16 +2,31 @@
 import array
 import math
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
-import compare as study
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import compare as study  # noqa: E402
 
 
 def linear():
     return {'time': [0., 0.1, 0.2, 0.3], 'v(vco1_cv)': [0., 0.1, 0.2, 0.3],
             'v(exp_control)': [1., 1.1, 1.2, 1.3]}
+
+
+def synthetic_template():
+    """A small deck with the retained template's layout, for clones without the cache."""
+    def replay(node, values):
+        return f'v_replay_{node} {node} 0 PWL(\n' + ''.join(f'+ {i * 0.1} {v}\n' for i, v in enumerate(values)) + '+ )\n'
+    return ('MS-20 synthetic oscillator template\n.temp 25\n'
+            '.options method=gear maxord=2 reltol=1e-3 trtol=7\n'
+            'r_vco1_ramp vco1_cv vco1_ramp 1k\nc_vco1_ramp vco1_ramp 0 1n\n'
+            'r_vco2_ramp exp_control vco2_ramp 1k\nc_vco2_ramp vco2_ramp 0 1n\n'
+            + replay('vco1_cv', [0, 0.1, 0.2, 0.3]) + replay('exp_control', [1, 1.1, 1.2, 1.3])
+            + '.save v(vco1_cv) v(exp_control) v(vco1_ramp) v(vco2_ramp)\n'
+            '.control\nset filetype=binary\ntran 1u 0.3\nwrite plot0.raw all\nquit\n.endc\n.end\n')
 
 
 class ComparisonTests(unittest.TestCase):
@@ -24,10 +39,10 @@ class ComparisonTests(unittest.TestCase):
             header = b'No. Variables: 3\nNo. Points: 4\nVariables:\n0 time time\n1 v(vco1_cv) voltage\n2 v(exp_control) voltage\nBinary:\n'
             (work / 'plot0.raw').write_bytes(header + array.array('d', [0., 4., 0., 1., 4., 0., 2., 4., 0., 3., 4., 0.]).tobytes())
             (work / 'ngspice.log').write_text('Initial Transient Solution\nvco1_cv 4\nexp_control 0\nNo. of Data Rows : 4\nngspice-47 done\n')
-            record = {'status': 'completed', 'machine': 'omarchy'}
+            record = {'status': 'completed', 'machine': 'lab-linux'}
             for name, key in [('circuit.cir', 'executable_deck_sha256'), ('plot0.raw', 'raw_sha256'), ('ngspice.log', 'log_sha256')]:
                 record[key] = study.digest(work / name)
-            fixture = {'group': 'Output', 'whole_voice': True, 'machine': 'omarchy',
+            fixture = {'group': 'Output', 'whole_voice': True, 'machine': 'lab-linux',
                        'duration_seconds': 3., 'maximum_step_seconds': 1.,
                        'saved_variables': 3, 'executable_deck_sha256': record['executable_deck_sha256']}
             study.save(root / 'whole.json', record)
@@ -88,7 +103,8 @@ class ComparisonTests(unittest.TestCase):
                 study.replay_points(bad, 'vco1_cv')
 
     def test_written_decks_hold_circuit_load_panel_and_inputs_fixed_across_solvers(self):
-        template = (study.OLD / 'cache/l1-oscillators/circuit.cir').read_text()
+        retained = study.OLD / 'cache/l1-oscillators/circuit.cir'
+        template = retained.read_text() if retained.is_file() else synthetic_template()
         decks = [study.make_deck(template, linear(), rung)[0] for rung in ['L1', 'L3']]
         def physical(deck):
             return '\n'.join(line for line in deck.split('v_replay_vco1_cv ', 1)[0].splitlines()
@@ -145,7 +161,7 @@ class ComparisonTests(unittest.TestCase):
                 study.tool_version()
 
     def test_every_command_including_read_only_modes_requires_the_tool_before_cache_access(self):
-        with patch.object(study.socket, 'gethostname', return_value='omarchy'), \
+        with patch.object(study.sys, 'platform', 'linux'), \
              patch.object(study.os, 'nice', return_value=19), \
              patch.object(study, 'tool_version', side_effect=FileNotFoundError('ngspice')), \
              patch.object(study, 'artifact') as cache:

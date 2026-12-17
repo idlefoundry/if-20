@@ -56,7 +56,7 @@ cpu = sum(s['child_cpu_seconds'] for s, _ in records.values())
 add('# Convergence with 1 pF at every node')
 add()
 add(f"The third study records all 28 prescribed runs: {outcome_text}. "
-    f"Total child user plus system cost is {cpu:.3f} CPU s on Windows, DESKTOP-KHN6H8K. "
+    f"Total child user plus system cost is {cpu:.3f} CPU s on Windows, lab-windows. "
     f"Study status is **{STUDY['status']}**.")
 add()
 if 'reference_label' in STUDY:
@@ -270,7 +270,7 @@ add(f'The second study had 11 collapses in 28 runs; this study has {collapsed}. 
     f'Rejected fractions were {100*min(old_rejected):.6f} to {100*max(old_rejected):.6f} percent, '
     f'and are now {100*min(new_rejected):.6f} to {100*max(new_rejected):.6f} percent. '
     f'They fell in {lower_rejections} of the 28 paired case/rung records. '
-    'These historical results use different machines: study 2 used omarchy and study 3 uses Windows. '
+    'These historical results use different machines: study 2 used the Linux workstation and study 3 uses Windows. '
     'They describe the observed outcomes; the machine change prevents attributing all differences to capacitance.')
 add()
 table(['Rung','Case','Study 2 outcome','Study 3 outcome','Study 2 rejected %','Study 3 rejected %','Change in percentage points'],rows)

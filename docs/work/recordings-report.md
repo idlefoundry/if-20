@@ -1,4 +1,4 @@
-Completed the recordings brief on w/recordings, on omarchy, 2026-10-07.
+Completed the recordings brief on w/recordings, on the Linux workstation, 2026-10-07.
 All six downloads matched their manifest SHA-256 hashes and byte counts before decoding.
 The five Polynominal WAVs were read in place; eleven Alchemy WAVs were decoded in memory.
 No audio was extracted to disk, copied to the worktree, changed or committed.
@@ -9,7 +9,7 @@ Every available harmonic through twenty, pitch, cents and the requested waveform
 The pulse trajectory, resonant ridge and apparent widths, modulation proxies and noise slope are retained.
 The reusable Rust measurements take the actual sample rate and are ready for reference signals.
 The driver checks hashes first and regenerates both the JSON and marked tables; its --check fails on drift.
-The data record omarchy and measurement-code commit 03bdb08.
+The data record Linux workstation and measurement-code commit 03bdb08.
 
 Alchemy VCO1 sounds an octave below its centre-note labels; VCO2 follows them.
 The narrowest VCO1 pulse file contains four tones rather than the readme's usual seven.

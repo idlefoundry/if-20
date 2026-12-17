@@ -43,7 +43,7 @@ gap render, with 0.5 s hold, a complete 1 s release trace and WAV trimmed at -60
 
 Grid misses with unresolved causes count toward the three-experiment stop rule.
 Changing the replay rate alone does not identify the cause.
-All AGENTS rules remain. Continuous simulations run as long as needed under the kit's
+All shared-machine rules remain. Continuous simulations run as long as needed under the kit's
 slots and shared timing lock, with the caller's inherited unlimited CPU time.
 The worker's initial 3600 and 7200 CPU-second caps were an execution mistake, not a
 brief requirement. The 8 MHz oscillator replay was terminated at its imposed cap,

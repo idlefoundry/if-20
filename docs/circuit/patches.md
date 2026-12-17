@@ -61,7 +61,7 @@ range retention and rejection of invalid settings.
 
 ## The bounded joining gates
 
-Each patch was attempted once for 25 ms on omarchy, through plugin-kit-spice,
+Each patch was attempted once for 25 ms on the Linux workstation, through plugin-kit-spice,
 with a 120 CPU-second process bound. The unchanged provisional settings are
 ngspice 47, Gear order 2, default tolerances and a 2 us maximum step. D28 holds
 the previous key through 20 ms, releasing it from 20.000 to 20.010 ms; the
@@ -100,7 +100,7 @@ ngspice version and input deck hash, with an exclusive lock per entry. Every
 read checks the current settings and deck, diagnostic log, complete finite
 native vectors, measured statistics and recorded file hashes. Completed native
 runs can be imported only after the same validation. Failed or incomplete
-entries are rejected. A fresh simulation still requires omarchy's load below
+entries are rejected. A fresh simulation still requires the Linux workstation's load below
 24 and the existing kit's slots. The test
 `cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool`
 enforces rejection of a changed deck, warning, truncated rawfile, NaN, changed

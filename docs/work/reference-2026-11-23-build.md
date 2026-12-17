@@ -1,6 +1,6 @@
 # Task: the reference build `REFERENCE_2026_11_23` (worker brief)
 
-Branch `w/reference-2026-11-23-build`, worktree `~/Code/ms20-circuit-w-reference-2026-11-23-build` on omarchy, from
+Branch `w/reference-2026-11-23-build`, worktree `~/Code/ms20-circuit-w-reference-2026-11-23-build` on the Linux workstation, from
 `w/reference-2026-11-23` at 39bf078. The lead merges; you never push or merge.
 
 ## Goal
@@ -11,7 +11,7 @@ Turn the hardware session of 2026-11-23 into a selectable calibration of the cir
 measurements. The drawing stays the transcription's default and stays selectable; D100/D122 (the default sound is
 the clone's calibration) is the lead's to wire, so propose it, don't change the default.
 
-Read first: `AGENTS.md`, `docs/brief.md`, the D86–D123 records of `docs/decisions.md` (D87, D89, D90, D91, D94, D96,
+Read first: the shared-machine rules, `docs/brief.md`, the D86–D123 records of `docs/decisions.md` (D87, D89, D90, D91, D94, D96,
 D97, D100, D117–D123 especially), and the measurements:
 
 - `docs/calibration/reference-2026-11-23.md`: the report, and its section "The calibration `REFERENCE_2026_11_23`",
@@ -58,7 +58,7 @@ Leave the taper mechanism able to take them, but don't fit them now.
 - `docs/decisions.md` and `docs/work/STATUS.md`: they're the lead's, so put your proposals in your report.
 - Listening previews: not needed for this task.
 
-## Limits (from AGENTS.md; they're binding)
+## Limits (from the shared-machine rules; they're binding)
 
 - **Priority:** run heavy work at nice 19 (`nice -n 27` from −8) under `ionice -c3`, with `CARGO_BUILD_JOBS=4` and
   your own `CARGO_TARGET_DIR`.
@@ -66,11 +66,11 @@ Leave the taper mechanism able to take them, but don't fit them now.
 - **Processes:** kill only your own, by exact PID, after reading the command line.
 - **Git:** commit small steps on this branch; leave nothing uncommitted at the end; never push, merge or touch
   another branch or main.
-- **Disk:** omarchy's /home has about 100 GB free and is shared, so keep run outputs small and delete your own
+- **Disk:** the Linux workstation's /home has about 100 GB free and is shared, so keep run outputs small and delete your own
   scratch files.
 - **Off limits:** don't read `~/Code/DAW-v2`, `~/Code/daw-scratch` or `~/Code/daw-corpus-*`; `~/Code/ms20-reference`
   is read-only; no downloads.
-- **When omarchy is loaded:** the Mac (`ssh mac`, Homebrew ngspice 47) may run ngspice when idle. Record which
+- **When Linux workstation is loaded:** the Mac (`ssh mac`, Homebrew ngspice 47) may run ngspice when idle. Record which
   machine made every file.
 
 ## Checks

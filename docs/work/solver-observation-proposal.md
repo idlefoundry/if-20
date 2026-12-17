@@ -35,7 +35,7 @@ Allow at most two diagnostic transients: one with the unmodified research build,
 then one with its logging twin if the baseline reproduces the retained failure.
 Both run the unchanged retained joined-L3 deck via scripts/ngspice.sh with its
 existing NGSPICE executable override, four slots and shared timing lock. Builds
-and runs use nice 19, idle I/O and at most four build jobs on omarchy.
+and runs use nice 19, idle I/O and at most four build jobs on the Linux workstation.
 
 Require the research baseline and observed run to preserve the retained accepted
 time/state sequence and failure. A build or logging mismatch stops the study;

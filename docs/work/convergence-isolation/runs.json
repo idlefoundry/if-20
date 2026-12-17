@@ -2,10 +2,10 @@
   {
     "commit": "6013890b64a49b4774928aabaa891717e1de4718",
     "created_utc": "2026-10-07T06:27:42Z",
-    "machine": "omarchy",
-    "kernel": "Linux omarchy 7.2.5-3-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
+    "machine": "lab-linux",
+    "kernel": "Linux lab-linux 7.2.5-3-linux #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
     "ngspice": "ngspice-47",
-    "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
+    "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "cpu_limit_seconds": 30,
     "duration_seconds": 0.00005,
     "setup": {
@@ -527,10 +527,10 @@
   {
     "commit": "6013890b64a49b4774928aabaa891717e1de4718",
     "created_utc": "2026-10-07T06:27:42Z",
-    "machine": "omarchy",
-    "kernel": "Linux omarchy 7.2.5-3-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
+    "machine": "lab-linux",
+    "kernel": "Linux lab-linux 7.2.5-3-linux #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
     "ngspice": "ngspice-47",
-    "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
+    "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "cpu_limit_seconds": 30,
     "duration_seconds": 0.00005,
     "setup": {
@@ -1054,10 +1054,10 @@
   {
     "commit": "6013890b64a49b4774928aabaa891717e1de4718",
     "created_utc": "2026-10-07T06:30:24Z",
-    "machine": "omarchy",
-    "kernel": "Linux omarchy 7.2.5-3-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
+    "machine": "lab-linux",
+    "kernel": "Linux lab-linux 7.2.5-3-linux #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
     "ngspice": "ngspice-47",
-    "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
+    "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "cpu_limit_seconds": 30,
     "duration_seconds": 0.00005,
     "setup": {
@@ -1582,10 +1582,10 @@
   {
     "commit": "6013890b64a49b4774928aabaa891717e1de4718",
     "created_utc": "2026-10-07T06:30:27Z",
-    "machine": "omarchy",
-    "kernel": "Linux omarchy 7.2.5-3-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
+    "machine": "lab-linux",
+    "kernel": "Linux lab-linux 7.2.5-3-linux #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
     "ngspice": "ngspice-47",
-    "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
+    "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "cpu_limit_seconds": 30,
     "duration_seconds": 0.00005,
     "setup": {
@@ -2110,10 +2110,10 @@
   {
     "commit": "6013890b64a49b4774928aabaa891717e1de4718",
     "created_utc": "2026-10-07T06:30:28Z",
-    "machine": "omarchy",
-    "kernel": "Linux omarchy 7.2.5-3-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
+    "machine": "lab-linux",
+    "kernel": "Linux lab-linux 7.2.5-3-linux #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
     "ngspice": "ngspice-47",
-    "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
+    "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "cpu_limit_seconds": 30,
     "duration_seconds": 0.00005,
     "setup": {
@@ -2638,10 +2638,10 @@
   {
     "commit": "6013890b64a49b4774928aabaa891717e1de4718",
     "created_utc": "2026-10-07T06:30:29Z",
-    "machine": "omarchy",
-    "kernel": "Linux omarchy 7.2.5-3-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
+    "machine": "lab-linux",
+    "kernel": "Linux lab-linux 7.2.5-3-linux #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
     "ngspice": "ngspice-47",
-    "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
+    "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "cpu_limit_seconds": 30,
     "duration_seconds": 0.00005,
     "setup": {
@@ -3166,10 +3166,10 @@
   {
     "commit": "6013890b64a49b4774928aabaa891717e1de4718",
     "created_utc": "2026-10-07T06:30:29Z",
-    "machine": "omarchy",
-    "kernel": "Linux omarchy 7.2.5-3-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
+    "machine": "lab-linux",
+    "kernel": "Linux lab-linux 7.2.5-3-linux #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
     "ngspice": "ngspice-47",
-    "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
+    "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "cpu_limit_seconds": 30,
     "duration_seconds": 0.00005,
     "setup": {
@@ -3694,10 +3694,10 @@
   {
     "commit": "6013890b64a49b4774928aabaa891717e1de4718",
     "created_utc": "2026-10-07T06:30:30Z",
-    "machine": "omarchy",
-    "kernel": "Linux omarchy 7.2.5-3-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
+    "machine": "lab-linux",
+    "kernel": "Linux lab-linux 7.2.5-3-linux #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
     "ngspice": "ngspice-47",
-    "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
+    "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "cpu_limit_seconds": 30,
     "duration_seconds": 0.00005,
     "setup": {
@@ -4279,10 +4279,10 @@
   {
     "commit": "6013890b64a49b4774928aabaa891717e1de4718",
     "created_utc": "2026-10-07T06:31:51Z",
-    "machine": "omarchy",
-    "kernel": "Linux omarchy 7.2.5-3-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
+    "machine": "lab-linux",
+    "kernel": "Linux lab-linux 7.2.5-3-linux #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
     "ngspice": "ngspice-47",
-    "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
+    "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "cpu_limit_seconds": 30,
     "duration_seconds": 0.00005,
     "setup": {
@@ -4808,10 +4808,10 @@
   {
     "commit": "6013890b64a49b4774928aabaa891717e1de4718",
     "created_utc": "2026-10-07T06:32:12Z",
-    "machine": "omarchy",
-    "kernel": "Linux omarchy 7.2.5-3-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
+    "machine": "lab-linux",
+    "kernel": "Linux lab-linux 7.2.5-3-linux #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
     "ngspice": "ngspice-47",
-    "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
+    "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "cpu_limit_seconds": 30,
     "duration_seconds": 0.00005,
     "setup": {
@@ -5337,10 +5337,10 @@
   {
     "commit": "6013890b64a49b4774928aabaa891717e1de4718",
     "created_utc": "2026-10-07T06:32:13Z",
-    "machine": "omarchy",
-    "kernel": "Linux omarchy 7.2.5-3-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
+    "machine": "lab-linux",
+    "kernel": "Linux lab-linux 7.2.5-3-linux #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
     "ngspice": "ngspice-47",
-    "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
+    "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "cpu_limit_seconds": 30,
     "duration_seconds": 0.00005,
     "setup": {
@@ -5866,10 +5866,10 @@
   {
     "commit": "6013890b64a49b4774928aabaa891717e1de4718",
     "created_utc": "2026-10-07T06:32:14Z",
-    "machine": "omarchy",
-    "kernel": "Linux omarchy 7.2.5-3-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
+    "machine": "lab-linux",
+    "kernel": "Linux lab-linux 7.2.5-3-linux #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
     "ngspice": "ngspice-47",
-    "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
+    "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "cpu_limit_seconds": 30,
     "duration_seconds": 0.00005,
     "setup": {

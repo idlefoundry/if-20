@@ -93,10 +93,15 @@ pub fn netlist(setup: Setup) -> Result<String, String> {
     Ok(s)
 }
 
+/// The machine label written into evidence and cache identities. It names the
+/// platform only, never the host, so published records carry no host names.
 pub fn machine() -> String {
-    std::fs::read_to_string("/etc/hostname")
-        .map(|s| s.trim().into())
-        .unwrap_or_else(|_| std::env::consts::OS.into())
+    match std::env::consts::OS {
+        "linux" => "lab-linux".into(),
+        "windows" => "lab-windows".into(),
+        "macos" => "lab-mac".into(),
+        os => format!("lab-{os}"),
+    }
 }
 
 fn digest(text: &str) -> String {

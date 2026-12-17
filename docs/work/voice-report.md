@@ -1,4 +1,4 @@
-The D23 held-key start finishes the note on omarchy with ngspice 47.
+The D23 held-key start finishes the note on the Linux workstation with ngspice 47.
 Commit 5787d4b releases the held key from 10 to 20 us and enforces both
 startup conditions. Commit 9d44c0a fixes the output's periodic pitch estimator.
 Commit f70ad60 records readiness and distinguishes simulation from export.

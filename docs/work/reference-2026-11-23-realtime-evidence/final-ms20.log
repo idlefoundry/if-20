@@ -1,6 +1,6 @@
 Tue Nov 24 06:01:39 EST 2026
  06:01:39 up 3 days,  8:18,  5 users,  load average: 1.89, 3.64, 4.12
-     Running unittests src/lib.rs (/home/idlewile/.cache/ms20-rt23/target/debug/deps/ms20-4aeab308d15b2004)
+     Running unittests src/lib.rs (~/.cache/ms20-rt23/target/debug/deps/ms20-4aeab308d15b2004)
 
 running 29 tests
 test calibration::tests::filter_type_switches_only_the_filters ... ok
@@ -35,7 +35,7 @@ test hi::rev1::tests::newton_tolerance_changes_nothing_measurable ... ok
 
 test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.46s
 
-     Running tests/adapt.rs (/home/idlewile/.cache/ms20-rt23/target/debug/deps/adapt-302ae9d2a852879b)
+     Running tests/adapt.rs (~/.cache/ms20-rt23/target/debug/deps/adapt-302ae9d2a852879b)
 
 running 4 tests
 test eg2_operating_point_matches_ngspice ... ok
@@ -45,7 +45,7 @@ test ref23_operating_points_match_ngspice ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
 
-     Running tests/eg2_boundary.rs (/home/idlewile/.cache/ms20-rt23/target/debug/deps/eg2_boundary-c9f356abdb206a1e)
+     Running tests/eg2_boundary.rs (~/.cache/ms20-rt23/target/debug/deps/eg2_boundary-c9f356abdb206a1e)
 
 running 4 tests
 test timing_comparison_rejects_nan_short_missing_and_coarse_reference ... ok
@@ -55,7 +55,7 @@ test diagnostic_b_timing_network_with_ngspice_gate_voltages ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 22.36s
 
-     Running tests/eg2_events.rs (/home/idlewile/.cache/ms20-rt23/target/debug/deps/eg2_events-0c34d711631869df)
+     Running tests/eg2_events.rs (~/.cache/ms20-rt23/target/debug/deps/eg2_events-0c34d711631869df)
 
 running 6 tests
 test invalid_controls_and_inputs_fail_closed ... ok
@@ -67,7 +67,7 @@ test control_matrix_against_ngspice ... ok
 
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 191.54s
 
-     Running tests/eg2_hybrid.rs (/home/idlewile/.cache/ms20-rt23/target/debug/deps/eg2_hybrid-e001904c73fcce5b)
+     Running tests/eg2_hybrid.rs (~/.cache/ms20-rt23/target/debug/deps/eg2_hybrid-e001904c73fcce5b)
 
 running 2 tests
 test hybrid_memory_edges_smoke ... ok
@@ -75,7 +75,7 @@ test rejected_hybrid_candidate_bounds_its_fine_edge_shortfall ... ok
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.07s
 
-     Running tests/eg2_timing.rs (/home/idlewile/.cache/ms20-rt23/target/debug/deps/eg2_timing-6f57f3f2797db5c5)
+     Running tests/eg2_timing.rs (~/.cache/ms20-rt23/target/debug/deps/eg2_timing-6f57f3f2797db5c5)
 
 running 2 tests
 test timing_network_rejects_invalid_inputs_and_controls ... ok
@@ -83,7 +83,7 @@ test supplied_gate_edges_and_control_extremes_have_finite_outputs_and_no_caps ..
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
 
-     Running tests/hi_filter.rs (/home/idlewile/.cache/ms20-rt23/target/debug/deps/hi_filter-5d39db950feb5c0c)
+     Running tests/hi_filter.rs (~/.cache/ms20-rt23/target/debug/deps/hi_filter-5d39db950feb5c0c)
 
 running 2 tests
 test filter_fidelity_measurements_reject_short_nonfinite_and_silent_inputs ... ok
@@ -91,7 +91,7 @@ test lp_seven_peak_seven_drive_one_has_bounded_harmonic_error_against_ngspice ..
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.57s
 
-     Running tests/hi_rev1.rs (/home/idlewile/.cache/ms20-rt23/target/debug/deps/hi_rev1-d2c5fb2710fd592a)
+     Running tests/hi_rev1.rs (~/.cache/ms20-rt23/target/debug/deps/hi_rev1-d2c5fb2710fd592a)
 
 running 12 tests
 test hi_cutoff_sweep_follows_ngspice ... ok
@@ -109,7 +109,7 @@ test hi_harmonics_at_the_takes_drive_match_ngspice ... ok
 
 test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.87s
 
-     Running tests/hi_rev1_ac.rs (/home/idlewile/.cache/ms20-rt23/target/debug/deps/hi_rev1_ac-9c2a1c7d4a02fe5b)
+     Running tests/hi_rev1_ac.rs (~/.cache/ms20-rt23/target/debug/deps/hi_rev1_ac-9c2a1c7d4a02fe5b)
 
 running 10 tests
 test vca_law_matches_ngspice ... ok
@@ -125,7 +125,7 @@ test ref23_resonance_at_every_cutoff_and_peak_mark_matches_ngspice ... ok
 
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.89s
 
-     Running tests/hi_switch.rs (/home/idlewile/.cache/ms20-rt23/target/debug/deps/hi_switch-1dc6b24c11273bda)
+     Running tests/hi_switch.rs (~/.cache/ms20-rt23/target/debug/deps/hi_switch-1dc6b24c11273bda)
 
 running 6 tests
 test signal_out_is_refused_where_the_vca_has_no_hi_model ... ok
@@ -137,14 +137,14 @@ test hi_rate_change_sweep_follows_ngspice ... ok
 
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 18.82s
 
-     Running tests/lm13600.rs (/home/idlewile/.cache/ms20-rt23/target/debug/deps/lm13600-36b568ef0f0519f2)
+     Running tests/lm13600.rs (~/.cache/ms20-rt23/target/debug/deps/lm13600-36b568ef0f0519f2)
 
 running 1 test
 test the_lm13600_device_follows_its_transistors ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.42s
 
-     Running tests/pw_reference.rs (/home/idlewile/.cache/ms20-rt23/target/debug/deps/pw_reference-86d0738aba6adce3)
+     Running tests/pw_reference.rs (~/.cache/ms20-rt23/target/debug/deps/pw_reference-86d0738aba6adce3)
 
 running 1 test
 test pw_reference_matches_ngspice_on_both_calibrations ... ok

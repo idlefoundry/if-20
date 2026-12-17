@@ -2,7 +2,7 @@
   "kind": "The waveshapers from an ideal CV beside ngspice 47's whole VCO section settled from 1 s; a listening derivative",
   "processing": "NGSPICE_DIR holds the settled references (wrdata, docs/realtime/rt-vco-hi-2/shapers/*.cir, run on the\nWindows machine). ngspice's last whole period is made periodic by its exact Fourier series below\n20 kHz, two seconds; the model is shaper_render's 48 kHz output for two seconds after 1 s. DC\nremoved, one gain a pair for a -3 dBFS peak, 10 ms end fades, 16-bit 48 kHz WAVs.",
   "model_commit": "a74cfe7",
-  "model_machine": "omarchy",
+  "model_machine": "lab-linux",
   "ngspice_machine": "Windows (C:\\Spice64)",
   "ngspice": "ngspice-47",
   "sample_rate_hz": 48000,

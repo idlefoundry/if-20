@@ -17,7 +17,7 @@
       },
       "duration_seconds": 0.05,
       "cpu_limit_seconds": 120,
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "ngspice": "ngspice-47",
       "wall_seconds": 25.084656377,
       "statistics": {
@@ -156,7 +156,7 @@
       },
       "duration_seconds": 0.05,
       "cpu_limit_seconds": 120,
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "ngspice": "ngspice-47",
       "wall_seconds": 28.59335577,
       "statistics": {
@@ -295,7 +295,7 @@
       },
       "duration_seconds": 0.05,
       "cpu_limit_seconds": 120,
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "ngspice": "ngspice-47",
       "wall_seconds": 16.054364732,
       "statistics": {
@@ -428,7 +428,7 @@
       },
       "duration_seconds": 0.05,
       "cpu_limit_seconds": 120,
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "ngspice": "ngspice-47",
       "wall_seconds": 55.440434206,
       "statistics": {
@@ -561,7 +561,7 @@
       },
       "duration_seconds": 0.05,
       "cpu_limit_seconds": 120,
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "ngspice": "ngspice-47",
       "wall_seconds": 132.530074863,
       "statistics": {
@@ -688,7 +688,7 @@
       },
       "duration_seconds": 0.05,
       "cpu_limit_seconds": 120,
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "ngspice": "ngspice-47",
       "wall_seconds": 130.750216011,
       "statistics": {
@@ -815,7 +815,7 @@
       },
       "duration_seconds": 0.05,
       "cpu_limit_seconds": 120,
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "ngspice": "ngspice-47",
       "wall_seconds": 116.103992624,
       "statistics": {
@@ -954,7 +954,7 @@
       },
       "duration_seconds": 0.05,
       "cpu_limit_seconds": 120,
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "ngspice": "ngspice-47",
       "wall_seconds": 234.287766014,
       "statistics": {
@@ -1093,7 +1093,7 @@
       },
       "duration_seconds": 0.05,
       "cpu_limit_seconds": 120,
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "ngspice": "ngspice-47",
       "wall_seconds": 2.195458209,
       "statistics": {
@@ -1220,7 +1220,7 @@
       },
       "duration_seconds": 0.05,
       "cpu_limit_seconds": 120,
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "ngspice": "ngspice-47",
       "wall_seconds": 133.468266462,
       "statistics": {
@@ -1347,7 +1347,7 @@
       },
       "duration_seconds": 0.05,
       "cpu_limit_seconds": 120,
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "ngspice": "ngspice-47",
       "wall_seconds": 34.788244707,
       "statistics": {
@@ -1480,7 +1480,7 @@
       },
       "duration_seconds": 0.05,
       "cpu_limit_seconds": 120,
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "ngspice": "ngspice-47",
       "wall_seconds": 32.918764486,
       "statistics": {
@@ -1613,7 +1613,7 @@
       },
       "duration_seconds": 0.05,
       "cpu_limit_seconds": 120,
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "ngspice": "ngspice-47",
       "wall_seconds": 633.803979493,
       "statistics": {
@@ -1740,7 +1740,7 @@
       },
       "duration_seconds": 0.05,
       "cpu_limit_seconds": 120,
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "ngspice": "ngspice-47",
       "wall_seconds": 10.488781094,
       "statistics": {
@@ -1867,7 +1867,7 @@
       },
       "duration_seconds": 0.05,
       "cpu_limit_seconds": 120,
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "ngspice": "ngspice-47",
       "wall_seconds": 35.647987038,
       "statistics": {
@@ -2000,7 +2000,7 @@
       },
       "duration_seconds": 0.05,
       "cpu_limit_seconds": 120,
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "ngspice": "ngspice-47",
       "wall_seconds": 38.601920644,
       "statistics": {
@@ -2133,7 +2133,7 @@
       },
       "duration_seconds": 0.05,
       "cpu_limit_seconds": 120,
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "ngspice": "ngspice-47",
       "wall_seconds": 48.703203333,
       "statistics": {
@@ -2278,7 +2278,7 @@
       },
       "duration_seconds": 0.05,
       "cpu_limit_seconds": 120,
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "ngspice": "ngspice-47",
       "wall_seconds": 5.680895303,
       "statistics": {
@@ -2405,7 +2405,7 @@
       },
       "duration_seconds": 0.05,
       "cpu_limit_seconds": 120,
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "ngspice": "ngspice-47",
       "wall_seconds": 17.554944312,
       "statistics": {
@@ -2532,7 +2532,7 @@
       },
       "duration_seconds": 0.05,
       "cpu_limit_seconds": 120,
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "ngspice": "ngspice-47",
       "wall_seconds": 413.010227939,
       "statistics": {
@@ -2665,7 +2665,7 @@
       },
       "duration_seconds": 0.05,
       "cpu_limit_seconds": 120,
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "ngspice": "ngspice-47",
       "wall_seconds": 626.154115498,
       "statistics": {
@@ -2798,7 +2798,7 @@
       },
       "duration_seconds": 0.05,
       "cpu_limit_seconds": 120,
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "ngspice": "ngspice-47",
       "wall_seconds": 3.147727422,
       "statistics": {
@@ -2925,7 +2925,7 @@
       },
       "duration_seconds": 0.05,
       "cpu_limit_seconds": 120,
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "ngspice": "ngspice-47",
       "wall_seconds": 0.500377223,
       "statistics": {
@@ -3052,7 +3052,7 @@
       },
       "duration_seconds": 0.05,
       "cpu_limit_seconds": 120,
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "ngspice": "ngspice-47",
       "wall_seconds": 62.111228196,
       "statistics": {
@@ -3185,7 +3185,7 @@
       },
       "duration_seconds": 0.05,
       "cpu_limit_seconds": 120,
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "ngspice": "ngspice-47",
       "wall_seconds": 143.612137243,
       "statistics": {
@@ -3318,7 +3318,7 @@
       },
       "duration_seconds": 0.05,
       "cpu_limit_seconds": 120,
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "ngspice": "ngspice-47",
       "wall_seconds": 89.812103414,
       "statistics": {
@@ -3451,7 +3451,7 @@
       },
       "duration_seconds": 0.05,
       "cpu_limit_seconds": 120,
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "ngspice": "ngspice-47",
       "wall_seconds": 72.181592571,
       "statistics": {

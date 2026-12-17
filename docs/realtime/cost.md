@@ -1,7 +1,7 @@
 # The real-time model's cost: first figures (deliverable 1 of `docs/brief-realtime.md`)
 
 Started 2026-11-07 (D105). **Preliminary:** way A only (device level, unreduced), each figure one
-run on omarchy at nice 19, **not** under the exclusive timing lock; the load average was about 1.5
+run on the Linux workstation at nice 19, **not** under the exclusive timing lock; the load average was about 1.5
 throughout. The brief's measured table (the median of five runs of 2 s or more under the lock, the
 worst block, way B) is still to come. The figures are far enough from the budgets that the lock
 would not change the conclusion.
@@ -81,7 +81,7 @@ The owner's order, 2026-11-07: option 1 first, then option 2, option 3 later. Th
 for speed: the modes packed, Newton over the controls alone with its Jacobian kept while they stay
 near, Woodbury corrections, and Newton by blocks (the Jacobian split where its couplings are under
 0.05). The benches take `--live` (`MS20_LIVE_BLOCKS` for blocks, `MS20_LIVE_RETRY` for the retry
-below). One run each on omarchy at nice 19, not under the lock; the load average was 4 to 25 from
+below). One run each on the Linux workstation at nice 19, not under the lock; the load average was 4 to 25 from
 other work, so these are upper bounds.
 
 | Path | Full stepper | Live | Live, Newton by blocks | Per 48 kHz output sample, best |
@@ -117,7 +117,7 @@ the controls: the LM13600 sections, the CMOS chips' pad and protection diodes, t
 
 ## HI: the REV 1 filters
 
-**Rejected cost-first candidate, omarchy, 2026-11-08.** The fixed-panel prototype in
+**Rejected cost-first candidate, Linux workstation, 2026-11-08.** The fixed-panel prototype in
 `ms20::hi::filter::Prototype` does not meet the 1.2 us a 48 kHz sample slice. No HI quality mode
 has been enabled. Its remaining fidelity work stops at this gate, as the worker brief requires.
 
@@ -178,7 +178,7 @@ are recorded in [fidelity.md](fidelity.md).
 
 ## HI: the REV 1 filters from their own equations (rt-filter-hi-2)
 
-**Measured 2026-11-08 on omarchy; misses the 1.2 us a sample slice about five times at the
+**Measured 2026-11-08 on the Linux workstation; misses the 1.2 us a sample slice about five times at the
 default panel and seventeen times at the costliest settings.** The model is
 [filter-hi.md](filter-hi.md)'s: each Korg35 and the VCA as its linear network reduced onto its
 nonlinear devices' junctions (six controls a filter, two in the VCA), the trapezoidal rule,
@@ -226,7 +226,7 @@ sampled six times a period, so each step's start is far from its solution.
 3. Cheaper devices: the depletion charges' powers by a table exact to 1e-12, or held at their
    step's start; fewer device evaluations by reusing the Jacobian (a chord step).
 4. A slice nearer the measured cost: this model at four times is about 6 us a sample at the
-   default panel on a loaded omarchy, more than the brief's whole HI voice (2.7 to 3.7 us) and
+   default panel on a loaded Linux workstation, more than the brief's whole HI voice (2.7 to 3.7 us) and
    the CA-72's HI voice in its worst case (3.9 to 4.7 us, its `numerics.md`) for these three
    blocks.
 Even all of 1 to 3 together are unlikely to reach 1.2 us without losing the fidelity measured
@@ -307,7 +307,7 @@ costs about 5 % at the ordinary settings, where the filters do not oscillate and
 nothing.
 
 **The best combination** is the model with the period start (now `Options::DEFAULT`): on a quiet
-omarchy (load 1), 5.17 us a sample at the default panel, 5.99 at LP 7 PEAK 7 and 4.44 at both
+Linux workstation (load 1), 5.17 us a sample at the default panel, 5.99 at LP 7 PEAK 7 and 4.44 at both
 PEAKs and CUTOFFs 10 with drive 2, every guarded figure kept. The ordinary settings are where they
 were (the baseline measured 4.8 to 5.1 us there); the costliest falls from 18 to 4.4 us. The
 1.2 us slice is missed 4.3 to 5 times; at twice the rate it would be 2.1 to 2.6 us, outside the
@@ -341,7 +341,7 @@ complete envelope and the individual control ends and middles is **not establish
 
 ### Paced measurement
 
-`examples/eg2_timing_cost.rs`, model commit `a5504f6`, omarchy, AMD Ryzen 7 7800X3D, release
+`examples/eg2_timing_cost.rs`, model commit `a5504f6`, Linux workstation, AMD Ryzen 7 7800X3D, release
 with `debug = 1`, nice 19, `ionice -c3`, `CARGO_BUILD_JOBS=4`, its own target directory.
 The exclusive `~/.cache/daw-timing.lock` was acquired normally and held for all runs.
 Each setting has five independently initialised runs of 394 blocks (2.1013 s), 256 frames
@@ -368,7 +368,7 @@ bound of 34 % of 5.333 ms, or 1.813 ms. The largest supplied-edge block was 0.19
 The 32-iteration cap is exercised by
 `hi::eg2::tests::every_algebraic_iteration_cap_is_counted_and_fails`.
 
-`uptime`, inside the lock before and after (omarchy's local time):
+`uptime`, inside the lock before and after (the Linux workstation's local time):
 
 ```text
 16:02:00 up 19 days, 20:09, 10 users, load average: 0.70, 3.42, 3.93
@@ -420,7 +420,7 @@ not retroactively establish its exact block or scheduler event. The old 2.511 ms
 recorded, not discarded. Subsequent acceptance measurements retain per-block identities,
 CPU time and work, and must themselves meet the 1.813 ms wall-time limit. The selected
 largest wall/CPU/work/delay rows are in `eg2-hi-block-audit-2026-11-08.csv`; the full trace
-is on omarchy at `~/.cache/ms20-rt-eg2-hi/cost-audit.txt`. The exclusive lock covered all
+is on the Linux workstation at `~/.cache/ms20-rt-eg2-hi/cost-audit.txt`. The exclusive lock covered all
 25 paced runs, from 16:17:05 (load 0.99, 3.74, 5.46) to 16:17:58 (0.54, 3.20, 5.18),
 at nice 19 and idle I/O priority as before.
 
@@ -498,7 +498,7 @@ This result rejects this shared-engine event-circuit method, not all possible EG
 Rows and identified worst blocks are in `eg2-hi-logic-sixteen-2026-11-08.csv` and
 `eg2-hi-logic-blocks-2026-11-08.csv`. The lock covered 16:31:58 (load 0.25, 0.77, 2.58)
 to 16:32:19 (0.31, 0.75, 2.53). The fast failure was reproduced under the exclusive lock
-at 16:35:42 (0.20, 0.50, 2.07). The complete logs are on omarchy in
+at 16:35:42 (0.20, 0.50, 2.07). The complete logs are on the Linux workstation in
 `~/.cache/ms20-rt-eg2-hi/{cost-logic-sixteen,logic-fast-failure}.txt`.
 Reproduce with `MS20_EG2_EXAMPLE=eg2_logic_cost MS20_EG2_STRIDE=16 scripts/realtime/bench_eg2_timing.sh`;
 `MS20_EG2_CASE=fast-retriggers` selects the failing case by itself.
@@ -518,7 +518,7 @@ network stepper, retry or integration substep runs in it. Prepared affine RC cel
 commutation regions propagate in closed form; bracketed Brent roots locate their events.
 The circuit derivation and approximations are in [eg2-hi.md](eg2-hi.md).
 
-`eg2_hybrid_cost` measured three independently prepared runs per case on omarchy, Ryzen 7
+`eg2_hybrid_cost` measured three independently prepared runs per case on the Linux workstation, Ryzen 7
 7800X3D, release with `debug = 1`, nice 19, idle I/O priority, four build jobs and the
 worker's own target directory. The exclusive timing lock was acquired normally and held
 through all fifteen runs. Each run is 394 blocks of 256 frames at 48 kHz, paced to block
@@ -557,7 +557,7 @@ Uptime inside the exclusive lock, before and after:
 
 The fifteen runs are in `eg2-hi-hybrid-cost-2026-11-08.csv`; first, worst wall, worst CPU
 and worst source-edge blocks are in `eg2-hi-hybrid-blocks-2026-11-08.csv`. Raw traces remain
-at `~/.cache/ms20-rt-eg2-hi/hybrid-cost{,-blocks}.txt` on omarchy. Reproduce with
+at `~/.cache/ms20-rt-eg2-hi/hybrid-cost{,-blocks}.txt` on the Linux workstation. Reproduce with
 `scripts/realtime/bench_eg2_hybrid.sh`. The retained contour cost is unchanged; this rejects
 the event-cell method at this slice. An integrated event-flow/time-coordinate map that
 crosses entire nonlinear transitions without walking every affine cell would need a
@@ -567,7 +567,7 @@ would still leave the measured worst-block and voltage misses.
 ### Events as logic: the complete EG2 (rt-eg2-hi-2)
 
 `eg2_events_cost` times `hi::eg2_events::Envelope`, the complete EG2 (contour and events),
-on omarchy's Ryzen 7 7800X3D: release with `debug = 1`, nice 19, idle I/O priority, the
+on the Linux workstation's Ryzen 7 7800X3D: release with `debug = 1`, nice 19, idle I/O priority, the
 exclusive timing lock (`scripts/realtime/bench_eg2_timing.sh` with
 `MS20_EG2_EXAMPLE=eg2_events_cost`), three independently prepared runs per case of 394
 blocks of 256 frames at 48 kHz, paced to block deadlines, one thread, no audio device.
@@ -598,7 +598,7 @@ steps of 20 to 100 ns) uses 83 % of it. A second series run at 19:49 was discard
 work raised the load from 6.61 to 16.32 and wall time ran far past thread CPU (8.6 ms
 against 40 us in one block); it is kept as `~/.cache/ms20-rt-eg2-hi-2/cost/paced-2.txt`.
 The runs are `eg2-hi-events-cost-2026-11-08.csv`; the raw log is
-`~/.cache/ms20-rt-eg2-hi-2/cost/paced-1.txt` on omarchy.
+`~/.cache/ms20-rt-eg2-hi-2/cost/paced-1.txt` on the Linux workstation.
 
 By simplification, before the prepared edge: the run-time integrated Q22 edge cost 1.03
 us/sample with fast retriggers (about 43 implicit steps an edge); Q22 at its DC threshold
@@ -732,9 +732,9 @@ helps there. A sweep through the threshold at PEAK 10 passes it.
 at PEAK 7 and PEAK 10 added as cases) has not run. Its first queue for the exclusive lock
 (2026-11-08 23:19 to 01:15) ended when the owner gave another project's real-time measurements
 priority. Then it waited two hours twice on 2026-11-09, 04:39 to 06:39 and 10:08 to 12:08, without
-the lock ever coming free. Other projects held it shared without a gap: mc79's reference batch,
+the lock ever coming free. Other projects held it shared without a gap: the SY-1 lab's reference batch,
 the 808 plug-in's audition renders (four ngspice jobs on two-hour timeouts), and another ms20
-worker's tests. Two other exclusive waiters were starved with it. The mc79 session stopped its
+worker's tests. Two other exclusive waiters were starved with it. The SY-1 session stopped its
 batch for a window at 08:40, but the other holders kept the lock. Until it runs, HI's cost is the
 threshold study above (under the lock at load 1 to 2) and the figures of the fixed rates: at
 twice where HI runs at twice, at four times where it runs at four.
@@ -812,7 +812,7 @@ Within D114's 0.6 us for the path (without the shapers, PW and the trigger, not 
 
 ### Locked, paced (rt-vco-hi-2, 2026-11-09, commit 47192a4)
 
-Under the exclusive timing lock at 256 frames and 48 kHz on omarchy, load 4.1 to 6.5
+Under the exclusive timing lock at 256 frames and 48 kHz on the Linux workstation, load 4.1 to 6.5
 (`rt-vco-hi-2/cost-locked-core-47192a4.csv`, `cost-locked-pitch-47192a4.csv`); no allocations in any
 timed block.
 

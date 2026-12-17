@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "input_hz": 1150,
   "window_seconds": 0.1,
   "settling_limit_volts": 0.001,

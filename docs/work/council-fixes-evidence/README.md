@@ -1,9 +1,9 @@
 # Council pulse study, 2026-11-09
 
-All six runs completed on omarchy with ngspice 47, at nice 19 and idle I/O
+All six runs completed on the Linux workstation with ngspice 47, at nice 19 and idle I/O
 priority through `plugin-kit-spice`'s slots and shared timing lock. The invocation
 was `cargo run -p ms20-lab --example council_pulse --
-/home/idlewile/.cache/ms20-council-pulse-20261109`, with offline Cargo,
+~/.cache/ms20-council-pulse-20261109`, with offline Cargo,
 `CARGO_BUILD_JOBS=4`, `CARGO_TARGET_DIR=~/.cache/ms20-target-council-fixes` and
 `TMPDIR=~/.cache/ms20-council-tmp`, wrapped in `nice -n 19 ionice -c3`.
 The driver refuses an existing output directory, a missing/wrong simulator,

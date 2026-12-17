@@ -1,4 +1,4 @@
-The task stopped with unresolved reset-solver caps on 2026-11-08, on omarchy.
+The task stopped with unresolved reset-solver caps on 2026-11-08, on the Linux workstation.
 There is no completed HI keyboard/VCO path and no claim that its CPU slice is impossible.
 Commit 222a82b retains the rejected reset subtotal and its fail-closed checks.
 The subtotal reads the reset transistors, diode, divider, capacitor and ESR from typed data.
@@ -17,7 +17,7 @@ The requested keyboard/scales, harmonic, PW, portamento and trigger matrix is un
 The 0.6 us average and 34 percent worst-block gates have no accepted measurement.
 The release bench built, but its queued lock request was cancelled before the binary ran.
 No usable audio was produced, so no listening comparison was published or verified.
-The configured page is https://[tailnet-host-redacted]:8443/; it was not checked for this task.
+The configured page is https://[local-host]:8443/; it was not checked for this task.
 The evidence and missing measures are in docs/realtime/rt-vco-hi, cost.md and fidelity.md.
 The proposed next task is a bounded reset-only investigation before integrating the pitch path.
 A circuit-derived event/flow map is a possible method, with no demonstrated result yet.

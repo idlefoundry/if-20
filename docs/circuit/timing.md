@@ -4,7 +4,7 @@ These are first-run measurements, at ngspice's default tolerances with Gear orde
 and a 2 us maximum step, at 25 degrees Celsius. The operating point has no .ic
 or UIC. Each run uses plugin-kit-spice's four slots and shared timing lock.
 
-The machine is omarchy, AMD Ryzen 7 7800X3D 8-Core Processor. The simulator is ngspice-47.
+The machine is the Linux workstation, AMD Ryzen 7 7800X3D 8-Core Processor. The simulator is ngspice-47.
 
 | Simulated seconds | Analysis CPU seconds | CPU seconds per simulated second | Accepted points | Saved steps | CPU limit seconds |
 |---|---|---|---|---|---|
@@ -73,7 +73,7 @@ These are first-run measurements, at ngspice's default tolerances with Gear orde
 and a 2 us maximum step, at 25 degrees Celsius. The operating point has no .ic
 or UIC. Each run uses plugin-kit-spice's four slots and shared timing lock.
 
-The machine is omarchy, AMD Ryzen 7 7800X3D 8-Core Processor. The simulator is ngspice-47.
+The machine is the Linux workstation, AMD Ryzen 7 7800X3D 8-Core Processor. The simulator is ngspice-47.
 
 | Simulated seconds | Analysis CPU seconds | CPU seconds per simulated second | Accepted points | Saved steps | CPU limit seconds |
 |---|---|---|---|---|---|

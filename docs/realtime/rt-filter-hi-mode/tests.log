@@ -1,5 +1,5 @@
     Finished `release` profile [optimized + debuginfo] target(s) in 1.06s
-     Running tests/hi_rev1.rs (/home/idlewile/.cache/ms20-target-rt-filter-hi-mode/release/deps/hi_rev1-e58e6d6fc8766f80)
+     Running tests/hi_rev1.rs (~/.cache/ms20-target-rt-filter-hi-mode/release/deps/hi_rev1-e58e6d6fc8766f80)
 
 running 6 tests
 | 96000 | LP | 2 | 52.544 | -0.139 | +0.009 |
@@ -39,7 +39,7 @@ test harmonics_at_the_takes_drive_match_ngspice ... ok
 
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.05s
 
-     Running tests/hi_rev1_ac.rs (/home/idlewile/.cache/ms20-target-rt-filter-hi-mode/release/deps/hi_rev1_ac-655dab1c4e415cb9)
+     Running tests/hi_rev1_ac.rs (~/.cache/ms20-target-rt-filter-hi-mode/release/deps/hi_rev1_ac-655dab1c4e415cb9)
 
 running 6 tests
 | 0.5 | -38.9734 | -0.000038 |

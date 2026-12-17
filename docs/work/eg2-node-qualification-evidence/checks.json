@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "stock_simulator": true,
   "new_native_invocations": 1,
   "analyses": [

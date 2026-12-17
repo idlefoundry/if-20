@@ -4,7 +4,7 @@ Written 2026-11-07 by the lead. One bounded task of at most a working day.
 
 **On hold (D101), not started.** As written it would build a fourth real-time circuit solver: the owner
 asked that no tooling the other emulators already have be built again, and a survey found three private
-solver lines (the CA-72's `mna.rs`, the MC-79's `nodal.rs` with `eq.rs`, the TR-808's typed-parts pipeline
+solver lines (the CA-72's `mna.rs`, the SY-1's `nodal.rs` with `eq.rs`, the TR-808's typed-parts pipeline
 `tr808/src/{net,dc,ss,red,run,live,la,dev}.rs`) and none in plugin-kit. This brief is rewritten once the
 owner decides where the shared solver lives.
 
@@ -12,7 +12,7 @@ owner decides where the shared solver lives.
 
 - `docs/brief-realtime.md` on branch `w/realtime` (read it from `~/Code/ms20-circuit-w-realtime/docs/`;
   do not edit it): the stage's goal, budgets and rules. This task is its deliverable 1, "the cost first".
-- `AGENTS.md` (the machine is shared; how to run ngspice; git).
+- the shared-machine rules (the machine is shared; how to run ngspice; git).
 - The `circuit-plugin` skill's `references/realtime-model.md`.
 - The gold standard, the CA-72 (read only, with `git -C ~/Code/ca-72 show github/main:<path>`):
   `crates/ca72/src/mna.rs` (a small Newton nodal solver with ngspice's device equations),
@@ -26,7 +26,7 @@ owner decides where the shared solver lives.
 ## The task and why
 
 The CA-72 chose its numerical methods before it knew its CPU budget and spent days of exact work
-ending 3.8 times over it. Here the cost comes first. Measure, on omarchy, what the three costliest
+ending 3.8 times over it. Here the cost comes first. Measure, on the Linux workstation, what the three costliest
 paths of the MS-20's voice cost in real time, two ways each, so the lead can fix the methods and each
 block's slice of the budget before the model is built.
 
@@ -66,7 +66,7 @@ The two ways:
   a fresh ngspice run made through `scripts/ngspice.sh` with `REQUIRE_NGSPICE=1`; report the largest
   differences (harmonics in dB for the filters, volts for EG2) for A and B.
 - **The costs**, in microseconds per 48 kHz output sample (and the share of a core), for each path and
-  way: release build, one thread, on omarchy, under the timing lock held exclusively
+  way: release build, one thread, on the Linux workstation, under the timing lock held exclusively
   (`flock ~/.cache/daw-timing.lock`) at nice 19, `uptime` before and after, each figure the median of at
   least five runs of at least 2 s of audio, with the worst 256-frame block too. Also the counts of Newton
   iterations per sample.
@@ -82,7 +82,7 @@ The two ways:
 
 - **Commit as you go** on your branch; nothing left uncommitted at the end.
 - **Don't touch** `docs/decisions.md`, `docs/work/STATUS.md`, `docs/brief*.md`, other branches, `main`,
-  any remote, other repositories, the machine's settings or other agents' processes. No push, no merge.
+  any remote, other repositories, the machine's settings or other users' processes. No push, no merge.
   Proposals go in your report.
 - **The machine is shared:** `nice -n 19 ionice -c3`, `CARGO_BUILD_JOBS=4`, your own
   `CARGO_TARGET_DIR` (`~/.cache/target-ms20-realtime-cost`), ngspice only through `scripts/ngspice.sh`

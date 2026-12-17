@@ -12,10 +12,10 @@ trtol 1 and 2 us). Each run has a 1,200 user CPU-second Windows job limit.
 Total user plus system CPU time is recorded separately. The lab's pinned kit owns each launch. The baseline's transport also holds
 Windows' four shared slots and timing lock; the after runs use the native
 Windows kit directly, so they occupy only Windows slots.
-The machine is DESKTOP-KHN6H8K, ngspice 47. Omarchy's load exceeded 150 at
+The machine is lab-windows, ngspice 47. The Linux workstation's load exceeded 150 at
 preflight; Windows reported three percent CPU load, no ngspice and 329 GB free.
 All new before and after comparisons use Windows; the historical collapsed
-L4 and L3h runs were made on omarchy and are identified as such.
+L4 and L3h runs were made on the Linux workstation and are identified as such.
 
 Native `@q_vco1_q3[ic]` and `@q_vco2_q10[ic]` saves measure collector current,
 adding no circuit elements. The timing capacitor's bottom terminal is saved
@@ -103,7 +103,7 @@ rejected / (accepted + rejected).
 Before L3q completes dynamic gmin stepping, then collapses at VCO1 Q5:
 `time = 0.134408, timestep = 6.25e-19: trouble with j2sk30ao-instance j_vco1_q5`.
 The last saved point is 134.407950122 ms. This Windows baseline differs from
-the earlier complete omarchy L3q run, so only the new Windows before and after
+the earlier complete Linux workstation L3q run, so only the new Windows before and after
 reset numbers form a controlled comparison.
 
 After L3q and L3h both complete the D31 transient operating-point fallback.
@@ -128,11 +128,11 @@ No raw plot, hold voltage or accepted-step minimum exists for that run.
 Its six rejected points belong to failed startup; the table's 100 percent
 counter fraction is not a measured transient rejection rate.
 
-For historical context only, the old omarchy
+For historical context only, the old Linux workstation
 [L3h](../convergence-d33-study/L3h-plain/settings.json) collapsed at 297.580 ms,
 VCO1 Q5, with a 1.25e-18 s attempted step, 341.947 child CPU seconds,
 866,680 accepted points and 13.422301 percent rejected. Its smallest accepted
-step was 0.008382 ps. The old omarchy
+step was 0.008382 ps. The old Linux workstation
 [L4](../convergence-d33-study/L4-plain/ngspice.log) collapsed at 2.42679 ms,
 VCO1 Q5, with a 2.5e-18 s attempted step and 1.813 child CPU seconds;
 it saved 2,099 points, rejected 21.267817 percent, and its minimum was 0.232357 ps.
@@ -147,7 +147,7 @@ checks are retained in each record.
 
 ### Device qualification and provenance
 
-All 31 device tests pass before and after on omarchy, with ngspice required.
+All 31 device tests pass before and after on the Linux workstation, with ngspice required.
 The target bounds are unchanged. The rank anchors' measured values change
 slightly because the card's knee and series resistance change.
 

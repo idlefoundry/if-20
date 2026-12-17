@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "scope": "Written-deck input audit only; it does not assert that the ongoing final audio run has completed.",
   "grid_pairs": [
     {

@@ -54,7 +54,7 @@ def measure(path):
             break
         persistent = i
     late = [p for p in pairs if p["previous_start_seconds"] >= 0.2]
-    return dict(machine="omarchy", input_hz=INPUT_HZ, window_seconds=WINDOW_SECONDS,
+    return dict(machine="lab-linux", input_hz=INPUT_HZ, window_seconds=WINDOW_SECONDS,
                 settling_limit_volts=SETTLING_LIMIT_VOLTS,
                 first_persistent_pair=pairs[persistent] if persistent < len(pairs) else None,
                 preceding_pair=pairs[persistent - 1] if persistent else None,

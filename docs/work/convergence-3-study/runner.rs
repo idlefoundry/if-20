@@ -5,7 +5,7 @@ use ms20_lab::{
 };
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
-const MACHINE: &str = "DESKTOP-KHN6H8K";
+const MACHINE: &str = "lab-windows";
 
 fn read(path: &Path) -> Result<Value, String> {
     serde_json::from_slice(&std::fs::read(path).map_err(|e| e.to_string())?)

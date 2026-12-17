@@ -1,6 +1,6 @@
 # REV 1 filter candidate evidence
 
-All numeric runs and files in this directory were made on omarchy on 2026-11-08.
+All numeric runs and files in this directory were made on the Linux workstation on 2026-11-08.
 The production code is commit `182fbf4`, based on `430ffb450ed820ca190dce7e68f6694686dd0897`.
 The final report commit tightens the device-Jacobian test's ceiling without changing production
 arithmetic. Rust is 1.97.1; plugin-kit-circuit is pinned at `f3973bea670d984731f75a36402e190da76a485f`.

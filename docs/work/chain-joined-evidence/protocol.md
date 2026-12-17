@@ -1,6 +1,6 @@
 # Matched joined and split fixture protocol
 
-This protocol starts at c03281d on omarchy. The lead has accepted the offline
+This protocol starts at c03281d on the Linux workstation. The lead has accepted the offline
 converter/alignment witness without a measurement change. D58 remains failed.
 The permitted cases, in order, are joined-L3, control-L3 and split-L3, each one
 continuous 0.3 s transient at the existing L3 (Gear order 2, reltol 1e-4,

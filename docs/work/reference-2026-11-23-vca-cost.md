@@ -1,6 +1,6 @@
 # Task: one optimisation pass on the joined low-pass and KLM-307 VCA (worker brief)
 
-Branch `w/reference-2026-11-23-build`, worktree `~/Code/ms20-circuit-w-reference-2026-11-23-build` on omarchy, from
+Branch `w/reference-2026-11-23-build`, worktree `~/Code/ms20-circuit-w-reference-2026-11-23-build` on the Linux workstation, from
 the commit that adds this brief (after `2ba7b67`, the VCA task's report). The lead merges; you never push or merge.
 
 ## The owner's answer (2026-11-24)
@@ -44,11 +44,11 @@ fallback if the pass can't get there.**
 - A cheaper or approximate VCA, a lower rate, or anything that changes fidelity: not chosen.
 - REV 2's HI filters, EG1, the MG, noise, mixer, ring modulator, the voice, the plug-in.
 - `docs/decisions.md`, `docs/work/STATUS.md`, the listening page, pushing and merging.
-- Other lanes run on omarchy in their own worktrees (`w/rt-voice-eg1-mg`, `w/rt-voice-audio`); don't touch them.
+- Other lanes run on the Linux workstation in their own worktrees (`w/rt-voice-eg1-mg`, `w/rt-voice-audio`); don't touch them.
 
 ## Limits, checks, stopping, delivery
 
-AGENTS.md and the real-time brief's rules are binding.
+the shared-machine rules and the real-time brief's rules are binding.
 
 - nice 19 under `ionice -c3`, `CARGO_BUILD_JOBS=4`, your own small `CARGO_TARGET_DIR`, deleted at the end; the
   worktree's `target/` isn't yours.

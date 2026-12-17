@@ -111,7 +111,7 @@ fn context() -> Context<'static> {
     Context {
         plugin: PLUGIN_ID,
         official: &[],
-        official_licence: "GPL-3.0-or-later",
+        official_licence: "Apache-2.0",
         built_in: false,
         test_drawings: true,
         keys: &[],

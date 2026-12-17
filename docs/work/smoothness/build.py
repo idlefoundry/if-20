@@ -6,7 +6,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[3]
 if os.getpriority(os.PRIO_PROCESS, 0) != 19:
-    raise SystemExit("Run at nice 19 under ionice -c3; see AGENTS.md.")
+    raise SystemExit("Run at nice 19 under ionice -c3; see the shared-machine rules.")
 os.chdir(ROOT)
 env = dict(os.environ, CARGO_BUILD_JOBS="4", CARGO_TARGET_DIR=str(ROOT / "target/convergence"))
 subprocess.run(["cargo", "build", "--offline", "-p", "ms20-lab", "--lib"], env=env, check=True)

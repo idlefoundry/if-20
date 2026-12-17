@@ -1,7 +1,7 @@
 //! IF-20: real-time Korg MS-20 REV 1 / REV 2 (`Calibration::REFERENCE_2026_11_23`)
 //! polyphonic stereo synthesizer with 4K 3D Blender Cycles IDLE FOUNDRY UI,
 //! post-VCA REV 1 / REV 2 level matching, CA-72-style 4-LFO modulation matrix,
-//! Ohr/Olifant native `arp-contour` arpeggiator, and `plugin-kit-stereo` Output Stage.
+//! native `arp-contour` arpeggiator, and `plugin-kit-stereo` Output Stage.
 
 pub mod agent;
 pub mod arp;

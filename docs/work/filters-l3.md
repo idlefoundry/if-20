@@ -1,6 +1,6 @@
 # Worker brief: the filters at L3 with a documented accuracy
 
-Written 2026-11-04 by the lead for one Codex worker. Read `AGENTS.md`, `docs/brief.md`, the
+Written 2026-11-04 by the lead for one worker. Read the shared-machine rules, `docs/brief.md`, the
 last records of `docs/decisions.md` (D40, D45 to D53), and on `w/dyadic-grid` (which carries
 the block chain, the Korg35's cards and the two experiments) `docs/work/block-chain-continuation.md`,
 `docs/work/block-chain-report.md` and `docs/work/korg35-devices-report.md` first.
@@ -8,7 +8,7 @@ the block chain, the Korg35's cards and the two experiments) `docs/work/block-ch
 ## The task and why
 
 The filter group collapses at the tight rungs for a numerical reason in ngspice that follows the
-clock (D51, D52); a research agent is reading ngspice's source for the mechanism beside you. The
+clock (D51, D52); a research worker is reading ngspice's source for the mechanism beside you. The
 owner chose to go on meanwhile with the filters at L3 (reltol 1e-4, trtol 1, 2 us maximum step),
 which completed 0.3 s, with a documented accuracy in place of a full proof (D53). On the decimal
 grids (100 kHz control, 1 MHz audio), as the uniform study ran them, with the Korg35's cards of
@@ -32,7 +32,7 @@ depend on them, so use the traces and trims as on `w/dyadic-grid`.
 ## Branch and machine
 
 Your own checkout, on a new branch: `git switch -c w/filters-l3 w/dyadic-grid`. Your own
-`CARGO_TARGET_DIR` (`~/.cache/ms20-target-filters-l3`). omarchy, through the kit's slots, since
+`CARGO_TARGET_DIR` (`~/.cache/ms20-target-filters-l3`). Linux workstation, through the kit's slots, since
 the comparisons are with runs made there (D50). Check `nice` first; builds and simulations at
 nice 19 under `ionice -c3`, with `CARGO_BUILD_JOBS=4`. Another worker (calibration) simulates at
 the same time: share the slots.
@@ -41,7 +41,7 @@ the same time: share the slots.
 
 `docs/decisions.md`, `docs/work/STATUS.md`, `docs/circuit/assumptions.md` (the lead's), any part
 value, trim, device card or solver rung, ngspice, `main`, any other branch, any remote,
-`~/Code/ms20-reference`, other repositories, the machine's settings, other agents' processes. No
+`~/Code/ms20-reference`, other repositories, the machine's settings, other users' processes. No
 push, no merge, no download. Put proposals in your report.
 
 ## Done when

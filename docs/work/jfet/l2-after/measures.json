@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "simulator": "ngspice 47",
   "deck_sha256": "52724375836df53b5ddc731d8f77b0f4ca3a38e81876ffcbe7be407f4c69d0d3",
   "requested_seconds": 0.3,

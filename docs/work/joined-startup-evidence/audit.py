@@ -155,7 +155,7 @@ def audit_retained():
                       ('plot0.raw', 'raw_sha256')]:
         require(digest(ORIGINAL / name) == record[key], 'changed retained ' + name)
     summary, _, _ = raw(ORIGINAL / 'plot0.raw')
-    result = {'machine': 'omarchy', 'new_transients': 0, 'joined': {
+    result = {'machine': 'lab-linux', 'new_transients': 0, 'joined': {
         'path': str(ORIGINAL), 'sha256': file_hashes(ORIGINAL), 'record': record,
         'raw': summary, 'operating_path': operating_path((ORIGINAL / 'ngspice.log').read_text())},
         'comparators': {}}
@@ -216,7 +216,7 @@ def once():
     wall = time.monotonic() - started
     after = resource.getrusage(resource.RUSAGE_CHILDREN)
     log = (work / 'ngspice.log').read_text()
-    record = {'machine': 'omarchy', 'tool': tool, 'command': command, 'start_utc': stamp,
+    record = {'machine': 'lab-linux', 'tool': tool, 'command': command, 'start_utc': stamp,
               'returncode': process.returncode, 'wall_seconds': wall,
               'child_user_cpu_seconds': after.ru_utime - before.ru_utime,
               'child_system_cpu_seconds': after.ru_stime - before.ru_stime,

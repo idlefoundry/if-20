@@ -1,4 +1,4 @@
-On 2026-11-04 on omarchy, w/dyadic-grid started at w/filter-time commit 50d427d after reading main's D45 to D51.
+On 2026-11-04 on the Linux workstation, w/dyadic-grid started at w/filter-time commit 50d427d after reading main's D45 to D51.
 The retained native control and oscillator traces reproduced every original L3q replay byte before resampling.
 The existing centered interval-mean method rebuilt audio at 2^-20 s and both controls at 2^-17 s.
 The named written_dyadic_knots_and_differences_are_exact_across_clock_boundaries test checks every written timestamp, adjacent spacing and selected distant differences.

@@ -2,7 +2,7 @@
 
 Written 2026-11-05 by the lead after reviewing the D59 result and the offline
 alignment gate. The owner authorized continuing toward the listening note.
-Read AGENTS.md, docs/brief.md, decisions D40, D41 and D45 onward, the
+Read the shared-machine rules, docs/brief.md, decisions D40, D41 and D45 onward, the
 chain-comparison brief/report and evidence/interpretation.md, block-chain.md,
 block-chain-continuation.md, and alignment-audit-evidence/results.json first.
 Use the circuit-plugin skill. One bounded implementation/measurement task.
@@ -53,15 +53,15 @@ Do not claim the previous whole-L1 comparison has passed.
 
 ## Scope, machine and checks
 
-Use T3's supplied checkout and branch, no additional checkout, with your own
-CARGO_TARGET_DIR=~/.cache/ms20-target-chain-joined. omarchy only; check nice and
+Use the supplied checkout and branch, no additional checkout, with your own
+CARGO_TARGET_DIR=~/.cache/ms20-target-chain-joined. Linux workstation only; check nice and
 run heavy work at nice 19 under ionice -c3, CARGO_BUILD_JOBS=4. ngspice only
 through plugin-kit-spice or scripts/ngspice.sh with the four machine-wide slots
 and shared timing lock. No fixed pauses or time chunking; this short fixture is
 an independent diagnostic, not stitched pieces of a full reference.
 Read prior caches without modifying the prior worktrees:
-/home/idlewile/.cache/ms20-chain-comparison-630a20b and
-/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence.
+~/.cache/ms20-chain-comparison-630a20b and
+~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence.
 Keep all new raw/deck caches outside git; retain hashes, tool, machine and CPU.
 
 You may add a narrow fixture example, tests, runner, evidence and report. No

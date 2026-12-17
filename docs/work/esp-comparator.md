@@ -1,6 +1,6 @@
 # Worker brief: the comparator card's state node, and the processor's frequency-to-voltage range
 
-Written 2026-10-07 by the lead for one Codex worker. Read `AGENTS.md`, `docs/brief.md`,
+Written 2026-10-07 by the lead for one worker. Read the shared-machine rules, `docs/brief.md`,
 `docs/circuit/esp.md`, `docs/circuit/components.md` and `docs/work/transcribe-aux-report.md`
 first; they hold the project's rules, and this brief adds to them.
 
@@ -35,7 +35,7 @@ stop there with the evidence; don't try another form of the card.
 
 `docs/decisions.md`, `docs/work/STATUS.md`, `docs/circuit/assumptions.md` (the lead's), every
 section's parts, the other device cards, `main`, any other branch, any remote,
-`~/Code/ms20-reference`, other repositories, the machine's settings, other agents' processes. No
+`~/Code/ms20-reference`, other repositories, the machine's settings, other users' processes. No
 push, no merge, no download.
 
 ## Done when

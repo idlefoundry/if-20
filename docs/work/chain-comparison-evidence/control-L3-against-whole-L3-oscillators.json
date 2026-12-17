@@ -73,7 +73,7 @@
   "passes": false,
   "first_deck_sha256": "ffa0adcae51d4d73cfc5f9c5cf0785c398043de018119644be6e02f75d4c8fdc",
   "second_deck_sha256": "345f9f10943b709d887dc68247f7470f49f8cc6b3e72fac598e55036eefd72c0",
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "steady_window_seconds": [
     0.13001400000000002,
     0.185014

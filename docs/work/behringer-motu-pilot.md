@@ -76,5 +76,5 @@ line-input recording and no generation-specific DSP routing instructions.
 - https://cdn-data.motu.com/manuals/usb-c-audio/828_User_Guide.pdf
 
 No capture has been received, analyzed or published. Subsequent listening copies
-must use https://[tailnet-host-redacted]:8443/ and be verified from another
-tailnet machine, with the original and any derived listening version identified.
+must use https://[local-host]:8443/ and be verified from another
+local-network machine, with the original and any derived listening version identified.

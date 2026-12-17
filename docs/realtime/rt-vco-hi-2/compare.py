@@ -1,5 +1,5 @@
 import numpy as np, re, sys
-W='/home/idlewile/.cache/ms20-rt-vco-hi-2/windows/'
+W='~/.cache/ms20-rt-vco-hi-2/windows/'
 cases=[l.split() for l in open(W+'cases.txt')]
 off={}
 for sec in ('vco1','vco2'):

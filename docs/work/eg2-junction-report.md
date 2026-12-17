@@ -34,7 +34,7 @@ The change: `Cmos::junction_c`, 2.5 pF on CD4007 only (CD4069 and CD4011 keep 0,
 their bytes); a `CD4007_JUNCTION` diode card on the nine channel pads. It is the drawn circuit's device
 model, not a departure from the drawing, so every build has it.
 
-## What it does (omarchy, ngspice 47, `scripts/ngspice.sh`)
+## What it does (Linux workstation, ngspice 47, `scripts/ngspice.sh`)
 
 - **The retained failing deck** (`~/.cache/ms20-chain-joined/native/joined-L3`), unchanged, reproduces the
   collapse at 0.000578052 s. With the first version (every pad's diodes charged, inputs included) at
@@ -62,5 +62,5 @@ sheet's typical capacitance, not a measurement of the original chips; it is the 
 and the run completes across the sheet's range, so it does not hang on the value.
 
 Evidence: `eg2-junction-evidence/` (fixtures, run records, validations, comparison, the EG comparisons,
-the native files' hashes). The native decks, logs and rawfiles are in omarchy's
+the native files' hashes). The native decks, logs and rawfiles are in the Linux workstation's
 `~/.cache/k2b-work/eg2fix/`.

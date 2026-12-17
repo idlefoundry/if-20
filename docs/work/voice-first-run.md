@@ -1,13 +1,13 @@
 # Worker brief: the whole voice through ngspice, from ideal rails, timed
 
-Written 2026-10-06 by the lead for one Codex worker. Read `AGENTS.md` and `docs/brief.md` first;
+Written 2026-10-06 by the lead for one worker. Read the shared-machine rules and `docs/brief.md` first;
 they hold the project's rules, and this brief adds to them.
 
 ## The task and why
 
 The brief asks for the whole voice through ngspice on day one, so that everything after it
 (the convergence study, the reference set's size, the machine it runs on) rests on a measured
-run. An earlier agent's per-block netlist builders exist, read-only, in
+run. An earlier attempt's per-block netlist builders exist, read-only, in
 `~/Code/ms20-reference/crates/daw-ms20-lab/src/`. They assemble the voice in `voice.rs`, but
 from a 120 V mains supply through the transformer, with tolerances tightened far past need, and
 that voice never got past 4 ms. Your job is to get that voice running here from ideal rails.
@@ -41,7 +41,7 @@ that voice never got past 4 ms. Your job is to get that voice running here from 
    key pressed 20 ms after the start, held 0.5 s, released, 1.0 s simulated in all. Start from a
    settled operating point: let ngspice compute the operating point (no `uic`), and give any
    oscillator that sits on an unstable point a start with an `.ic` on its timing capacitor, as
-   the TR-808 did for its metal bank (`~/Code/808-circuit/docs/decisions.md` D13). Don't
+   the TR-808 did for its metal bank (`<tr808-lab>/docs/decisions.md` D13). Don't
    simulate power-on.
    - Solver options: start from the TR-808's choice (`method=gear maxord=2 reltol=1e-5
      trtol=0.1`, a maximum step `tmax` of 2 us; its D21), and ngspice's defaults otherwise. The
@@ -71,8 +71,8 @@ characterise it in the report and stop under the stop rule rather than experimen
 
 `docs/decisions.md`, `docs/work/STATUS.md` (the lead's), `crates/ms20-circuit`, `main`, any other
 branch, any remote, `~/Code/ms20-reference` (read only), other repositories, the machine's
-settings, other agents' processes. No push, no merge, no download beyond what `cargo` fetches
-for the locked dependencies. Run on omarchy only.
+settings, other users' processes. No push, no merge, no download beyond what `cargo` fetches
+for the locked dependencies. Run on the Linux workstation only.
 
 ## The machine
 

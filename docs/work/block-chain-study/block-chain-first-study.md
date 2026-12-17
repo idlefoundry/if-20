@@ -3,7 +3,7 @@
 D45 authorizes this study after the whole voice failed to converge. The lab builds every
 group from the unchanged typed sections, device cards and factory trims. It runs ngspice 47
 through plugin-kit-spice, under its four machine-wide slots and shared timing lock. All
-results in this study are made on omarchy, at nice 19 and idle I/O priority. No stray
+results in this study are made on the Linux workstation, at nice 19 and idle I/O priority. No stray
 capacitance, initial condition or unconditional oscillator kick is added.
 
 The control group contains the keyboard, total modulation, modulation generator, EG1,

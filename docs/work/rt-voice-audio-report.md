@@ -4,7 +4,7 @@ Worker report for `docs/work/rt-voice-audio.md`. Code in `crates/ms20/src/hi/noi
 `hi/ring.rs`, `hi/mixer.rs`, plus supporting hooks in `hi/shapers.rs`, `hi/vco_core.rs`, and
 `hi/pitch.rs`. Tests in `crates/ms20/tests/noise.rs`, `tests/ring.rs`, `tests/mixer.rs`, and
 `tests/saw_load.rs`; paced benchmark in `crates/ms20/examples/audio_cost.rs` and
-`scripts/realtime/bench_audio.sh`. Machine: omarchy (AMD Ryzen 7 7800X3D), ngspice 47 through
+`scripts/realtime/bench_audio.sh`. Machine: lab-linux (AMD Ryzen 7 7800X3D), ngspice 47 through
 the slots, every run at nice 19 under `ionice -c3`. All models take a `Calibration` (default
 `REFERENCE_2026_11_23`) and build from `cal.parts()` and panel laws; no part, trim, or card
 changed.
@@ -105,7 +105,7 @@ VCO checksums remain bit-identical (`4a019512263304ac` on 2026-11-23, `6863bf0a0
 
 `examples/audio_cost.rs` via `scripts/realtime/bench_audio.sh`: paced at 48 kHz, three runs per
 case, one thread, no audio device, under the exclusive timing lock (`~/.cache/daw-timing.lock`).
-`uptime` on omarchy: load 11.7 -> 8.1 during the 2026-11-23 run and 9.1 -> 5.0 during 2026-11-06.
+`uptime` on the Linux workstation: load 11.7 -> 8.1 during the 2026-11-23 run and 9.1 -> 5.0 during 2026-11-06.
 Least of three runs (us per 48 kHz sample), zero allocations in every timed block:
 
 | Case | 2026-11-23 wall / CPU (us) | 2026-11-06 wall / CPU (us) | Slice (us) |
@@ -167,7 +167,7 @@ let filter_in = mixer.step(vco1_or_white, vco2_or_ring);
 
 ## 6. Checks
 
-- **Machine:** omarchy (AMD Ryzen 7 7800X3D), ngspice 47 through the slots, nice 19 under
+- **Machine:** Linux workstation (AMD Ryzen 7 7800X3D), ngspice 47 through the slots, nice 19 under
   `ionice -c3`.
 - **Tested commit:** `78c133e` (this commit adds only `docs/work/rt-voice-audio-report.md`).
 - **`cargo fmt --all -- --check`:** passed.

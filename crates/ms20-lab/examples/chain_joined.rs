@@ -1,8 +1,6 @@
 //! Bounded L3 control/oscillator join; no simulator launch or waveform export.
 use ms20_circuit::{circuit, part::Section};
-use ms20_lab::{
-    audio, block_chain as chain, convergence, measurements, netlist, note, power, voice,
-};
+use ms20_lab::{audio, block_chain as chain, convergence, measurements, netlist, note, voice};
 use plugin_kit_spice::{Ngspice, Plot};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -25,8 +23,8 @@ fn read(path: &Path) -> Result<Value, String> {
 }
 fn tool() -> Result<Ngspice, String> {
     let ng = Ngspice::find().map_err(|e| e.to_string())?;
-    if ng.version != plugin_kit_spice::REFERENCE || power::machine() != "omarchy" {
-        return Err("requires omarchy and ngspice 47".into());
+    if ng.version != plugin_kit_spice::REFERENCE || std::env::consts::OS != "linux" {
+        return Err("requires Linux workstation and ngspice 47".into());
     }
     Ok(ng)
 }
@@ -172,7 +170,7 @@ fn artifact(root: &Path, label: &str) -> Result<chain::Run, String> {
     let f = read(&root.join(format!("{label}-fixture.json")))?;
     let record = read(&root.join(format!("{label}.json")))?;
     if record["status"] != "completed"
-        || record["machine"] != "omarchy"
+        || record["machine"] != "lab-linux"
         || f["setup"] != json!(setup())
         || f["solver"] != json!(chain::RUNGS[1].options)
         || f["duration_seconds"] != DURATION
@@ -261,7 +259,7 @@ fn prepare(root: &Path, label: &str) -> Result<(), String> {
         .collect::<Vec<_>>();
     note::write_json(
         &root.join(format!("{label}-fixture.json")),
-        &json!({"machine":power::machine(),"ngspice":ng.version,"group":if label=="control-L3" {chain::Group::Control}else{chain::Group::Oscillators},"joined":label=="joined-L3","whole_voice":false,"setup":setup(),"solver":chain::RUNGS[1].options,"duration_seconds":DURATION,"maximum_step_seconds":step,"saved_nodes":saved,"saved_variables":saved.len()+1,"executable_deck_sha256":hash(deck.as_bytes()),"sources":sources,"inventory":inventory,"external_control_loads_sha256":hash(downstream()?.as_bytes()),"mixer_load_sha256":hash(chain::loads(chain::Group::Oscillators,&setup())?.as_bytes()),"source_commit":std::env::var("CHAIN_JOINED_COMMIT").ok(),"control_hz":chain::CONTROL_REPLAY_HZ,"control_offset_seconds":OFFSET,"has_audio_and_control":false,"spec":{"start_guard_required":true}}),
+        &json!({"machine":"lab-linux","ngspice":ng.version,"group":if label=="control-L3" {chain::Group::Control}else{chain::Group::Oscillators},"joined":label=="joined-L3","whole_voice":false,"setup":setup(),"solver":chain::RUNGS[1].options,"duration_seconds":DURATION,"maximum_step_seconds":step,"saved_nodes":saved,"saved_variables":saved.len()+1,"executable_deck_sha256":hash(deck.as_bytes()),"sources":sources,"inventory":inventory,"external_control_loads_sha256":hash(downstream()?.as_bytes()),"mixer_load_sha256":hash(chain::loads(chain::Group::Oscillators,&setup())?.as_bytes()),"source_commit":std::env::var("CHAIN_JOINED_COMMIT").ok(),"control_hz":chain::CONTROL_REPLAY_HZ,"control_offset_seconds":OFFSET,"has_audio_and_control":false,"spec":{"start_guard_required":true}}),
     )
 }
 fn readiness(plot: &Plot, control: bool, oscillators: bool) -> Result<Value, String> {

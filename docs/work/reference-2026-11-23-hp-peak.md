@@ -1,6 +1,6 @@
 # Task: the high-pass PEAK reading and refit on `REFERENCE_2026_11_23` (worker brief)
 
-Branch `w/reference-2026-11-23-build`, worktree `~/Code/ms20-circuit-w-reference-2026-11-23-build` on omarchy. This
+Branch `w/reference-2026-11-23-build`, worktree `~/Code/ms20-circuit-w-reference-2026-11-23-build` on the Linux workstation. This
 continues from dca3a0b. Read `docs/work/reference-2026-11-23-build-report.md` first, all three parts, especially
 the "Owner's answers" part's finding about the high-pass reading (question 1). The lead merges; you never push or
 merge.
@@ -37,7 +37,7 @@ The low-pass (read at `lp_out` over `lp_out`, not affected), PWM IN, the FM swit
 
 ## Limits, checks, stopping, delivery
 
-As in `docs/work/reference-2026-11-23-parts.md`. AGENTS.md is binding.
+As in `docs/work/reference-2026-11-23-parts.md`. the shared-machine rules is binding.
 
 - Work at nice 19 under ionice with CARGO_BUILD_JOBS=4 and your own small CARGO_TARGET_DIR, deleted at the end.
 - ngspice only through the slots. Kill only your own PIDs. Never push or merge.

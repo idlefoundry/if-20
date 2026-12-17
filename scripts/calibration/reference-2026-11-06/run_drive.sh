@@ -1,6 +1,6 @@
 #!/bin/bash
 # run_drive.sh OUT_DIR NAME FLAGS HP_CUT HP_PEAK LP_CUT LP_PEAK SCALE [TRIMS...]: one driven transient of the filters
-# and VCA (examples/filter_drive.rs) into OUT_DIR/NAME.{cir,log,csv}, through scripts/ngspice.sh (omarchy).
+# and VCA (examples/filter_drive.rs) into OUT_DIR/NAME.{cir,log,csv}, through scripts/ngspice.sh (Linux workstation).
 # FLAGS is --reference, --rev2 or -; TRIMS go to filter_drive after OUT.csv; the drive period is OUT_DIR/period.txt (drive_period.py). Skips a finished run.
 set -u
 cd "$(dirname "$0")/../../.."

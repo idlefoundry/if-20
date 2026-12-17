@@ -1,6 +1,6 @@
 {
-  "machine": "omarchy",
-  "working_directory": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-ea8c8df4",
+  "machine": "lab-linux",
+  "working_directory": "~/worktrees/ms20-circuit/wt-ea8c8df4",
   "source_base_commit": "5f55f44",
   "source_commit": "66e20d6",
   "priority_prefix": [
@@ -11,15 +11,15 @@
     "-c3"
   ],
   "build_environment": {
-    "CARGO_TARGET_DIR": "/home/idlewile/.cache/ms20-target-filters-l3",
+    "CARGO_TARGET_DIR": "~/.cache/ms20-target-filters-l3",
     "CARGO_BUILD_JOBS": "4",
     "REQUIRE_NGSPICE": "1"
   },
   "preparation": [
-    "/home/idlewile/.cache/ms20-target-filters-l3/debug/examples/filters_l3",
+    "~/.cache/ms20-target-filters-l3/debug/examples/filters_l3",
     "prepare-short",
-    "/home/idlewile/.t3/worktrees/ms20-circuit/t3-c90ede71/docs/work/korg35-devices-evidence/cache/3c14e3430c6a63475b3bc866fe11e7cd37600b3192f559fe27dd7159362ec7e7/circuit.cir",
-    "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study",
+    "~/worktrees/ms20-circuit/wt-c90ede71/docs/work/korg35-devices-evidence/cache/3c14e3430c6a63475b3bc866fe11e7cd37600b3192f559fe27dd7159362ec7e7/circuit.cir",
+    "~/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study",
     "docs/work/filters-l3-evidence"
   ],
   "cases": [
@@ -31,7 +31,7 @@
         "grid-1MHz"
       ],
       "readback": [
-        "/home/idlewile/.cache/ms20-target-filters-l3/debug/examples/filters_l3",
+        "~/.cache/ms20-target-filters-l3/debug/examples/filters_l3",
         "validate",
         "docs/work/filters-l3-evidence",
         "grid-1MHz"
@@ -46,7 +46,7 @@
         "grid-2MHz"
       ],
       "readback": [
-        "/home/idlewile/.cache/ms20-target-filters-l3/debug/examples/filters_l3",
+        "~/.cache/ms20-target-filters-l3/debug/examples/filters_l3",
         "validate",
         "docs/work/filters-l3-evidence",
         "grid-2MHz"
@@ -61,7 +61,7 @@
         "half-240ms"
       ],
       "readback": [
-        "/home/idlewile/.cache/ms20-target-filters-l3/debug/examples/filters_l3",
+        "~/.cache/ms20-target-filters-l3/debug/examples/filters_l3",
         "validate",
         "docs/work/filters-l3-evidence",
         "half-240ms"
@@ -76,15 +76,15 @@
         "note-oscillators"
       ],
       "readback": [
-        "/home/idlewile/.cache/ms20-target-filters-l3/debug/examples/filters_l3",
+        "~/.cache/ms20-target-filters-l3/debug/examples/filters_l3",
         "validate",
         "docs/work/filters-l3-evidence",
         "note-oscillators"
       ],
       "preparation": [
-        "/home/idlewile/.cache/ms20-target-filters-l3/debug/examples/filters_l3",
+        "~/.cache/ms20-target-filters-l3/debug/examples/filters_l3",
         "prepare-note-oscillators",
-        "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study",
+        "~/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study",
         "docs/work/filters-l3-evidence"
       ],
       "execution_status": "prepared, never run, set aside by D54"
@@ -97,27 +97,27 @@
         "note-filters"
       ],
       "readback": [
-        "/home/idlewile/.cache/ms20-target-filters-l3/debug/examples/filters_l3",
+        "~/.cache/ms20-target-filters-l3/debug/examples/filters_l3",
         "validate",
         "docs/work/filters-l3-evidence",
         "note-filters"
       ],
       "preparation": [
-        "/home/idlewile/.cache/ms20-target-filters-l3/debug/examples/filters_l3",
+        "~/.cache/ms20-target-filters-l3/debug/examples/filters_l3",
         "prepare-note-filters",
-        "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study",
+        "~/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study",
         "docs/work/filters-l3-evidence"
       ],
       "execution_status": "never prepared or run, set aside by D54"
     }
   ],
   "grid_comparison": [
-    "/home/idlewile/.cache/ms20-target-filters-l3/debug/examples/filters_l3",
+    "~/.cache/ms20-target-filters-l3/debug/examples/filters_l3",
     "grid",
     "docs/work/filters-l3-evidence"
   ],
   "half_step_comparison": [
-    "/home/idlewile/.cache/ms20-target-filters-l3/debug/examples/filters_l3",
+    "~/.cache/ms20-target-filters-l3/debug/examples/filters_l3",
     "half",
     "docs/work/filters-l3-evidence"
   ],

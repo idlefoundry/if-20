@@ -1,7 +1,7 @@
 # The independent review of the transcription
 
-Three Claude reviewers with fresh context, on 2026-10-07, before any long render (the brief's
-deliverable 12). The transcription under review was written by Codex agents (the archive's), so
+Three independent reviewers with fresh context, on 2026-10-07, before any long render (the brief's
+deliverable 12). The transcription under review was written by earlier workers (the archive's), so
 the review is cross-vendor; the archive's own three reviews had all been by the builder's model.
 Each reviewer was given only the scans, the data sheets, the transcription at a commit and the
 writer's notes, never an earlier review or the carry-over audit:

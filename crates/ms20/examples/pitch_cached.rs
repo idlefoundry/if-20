@@ -70,7 +70,7 @@ fn main() -> Result<(), String> {
             let typed =
                 ms20_circuit::circuit::section_with(section, &panel, &cal.trims, cal.build)?;
             let mut deck = format!(
-                "MS-20 {id} section, ideal CV; omarchy\n.temp 25\n.options method=gear maxord=2 reltol=1e-6 abstol=1e-14 vntol=1e-9 chgtol=1e-18 trtol=1\n"
+                "MS-20 {id} section, ideal CV; Linux workstation\n.temp 25\n.options method=gear maxord=2 reltol=1e-6 abstol=1e-14 vntol=1e-9 chgtol=1e-18 trtol=1\n"
             );
             deck.push_str(&ms20_lab::models::library());
             for (rail, volts) in ms20_circuit::circuit::RAILS {

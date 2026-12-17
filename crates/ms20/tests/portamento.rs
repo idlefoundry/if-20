@@ -20,7 +20,7 @@ use ms20_circuit::{
 };
 use std::fmt::Write;
 
-/// A recorded shortfall: ceilings a little above the first figures (2026-11-09, omarchy: -45.3 %
+/// A recorded shortfall: ceilings a little above the first figures (2026-11-09, Linux workstation: -45.3 %
 /// at portamento 0, +3.8, +7.8 and +13.0 % at 0.3, 0.6 and 1). The model's first-order step leaves
 /// out J23's gate network: at 0, R31 and C7 (1 ms) and the hold logic switching J23 set the glide;
 /// above it, J23's gate junction conducts through R31 (10 Mohm) beside VR10 during the glide.
@@ -72,7 +72,7 @@ fn check(cal: Calibration, ceilings: &[(f64, f64)]) {
         let stop = 0.0505 + 8.0 * tau.max(2e-3);
         let step = (tau / 200.0).clamp(1e-6, 1e-4);
         let mut deck = String::from(
-            "MS-20 keyboard portamento into both converters; omarchy\n.temp 25\n.options method=gear maxord=2 reltol=1e-6 vntol=1e-9\n",
+            "MS-20 keyboard portamento into both converters; Linux workstation\n.temp 25\n.options method=gear maxord=2 reltol=1e-6 vntol=1e-9\n",
         );
         deck.push_str(&ms20_lab::models::library());
         for (rail, volts) in circuit::RAILS {

@@ -1,11 +1,11 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "source_commit": "d5b5acf3dcbc4c435c8e4f64be9bcbd5abd0639f",
   "rungs": {
     "L1": {
       "first": "output-L1",
       "second": "output-L3e",
-      "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+      "other_root": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence",
       "group": "Output",
       "outputs": {
         "signal_output": {
@@ -68,12 +68,12 @@
       "passes": true,
       "first_deck_sha256": "6308e89e7f2432b47b887a9376d97b0aa8ef4d5d96d00fc3a7a238afab0763ce",
       "second_deck_sha256": "b4014f0387eaef84020bca134dfd46f072e7a2f9ec9cbf270a50826eaa7ce066",
-      "machine": "omarchy"
+      "machine": "lab-linux"
     },
     "L3": {
       "first": "output-L3",
       "second": "output-L3e",
-      "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+      "other_root": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence",
       "group": "Output",
       "outputs": {
         "signal_output": {
@@ -136,12 +136,12 @@
       "passes": true,
       "first_deck_sha256": "335c70c23548bb5dbbce7852f1f5857a7fd7a839b297f99aa6acb3e61adba387",
       "second_deck_sha256": "b4014f0387eaef84020bca134dfd46f072e7a2f9ec9cbf270a50826eaa7ce066",
-      "machine": "omarchy"
+      "machine": "lab-linux"
     },
     "L3h": {
       "first": "output-L3h",
       "second": "output-L3e",
-      "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+      "other_root": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence",
       "group": "Output",
       "outputs": {
         "signal_output": {
@@ -204,12 +204,12 @@
       "passes": true,
       "first_deck_sha256": "02393a2be97277f4bdd3e59d8f98d4dca96722fc6531e9d0934840775df53f5a",
       "second_deck_sha256": "b4014f0387eaef84020bca134dfd46f072e7a2f9ec9cbf270a50826eaa7ce066",
-      "machine": "omarchy"
+      "machine": "lab-linux"
     },
     "L3q": {
       "first": "output-L3q",
       "second": "output-L3e",
-      "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+      "other_root": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence",
       "group": "Output",
       "outputs": {
         "signal_output": {
@@ -272,12 +272,12 @@
       "passes": true,
       "first_deck_sha256": "d6676fa10ee09243860e80d78eab832a5cd236aae1ee593d84ea9872f139a843",
       "second_deck_sha256": "b4014f0387eaef84020bca134dfd46f072e7a2f9ec9cbf270a50826eaa7ce066",
-      "machine": "omarchy"
+      "machine": "lab-linux"
     },
     "L5": {
       "first": "output-L5",
       "second": "output-L3e",
-      "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+      "other_root": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence",
       "group": "Output",
       "outputs": {
         "signal_output": {
@@ -340,12 +340,12 @@
       "passes": true,
       "first_deck_sha256": "ace5353580df54d56af310c0c21c9d4343e2071fad69108e029da6c6e345e7a9",
       "second_deck_sha256": "b4014f0387eaef84020bca134dfd46f072e7a2f9ec9cbf270a50826eaa7ce066",
-      "machine": "omarchy"
+      "machine": "lab-linux"
     },
     "L6": {
       "first": "output-L6",
       "second": "output-L3e",
-      "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+      "other_root": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence",
       "group": "Output",
       "outputs": {
         "signal_output": {
@@ -408,14 +408,14 @@
       "passes": true,
       "first_deck_sha256": "0478caca61dac88293e406ac57891a5d537ec412711cdff7b31ad0ec8246a8fe",
       "second_deck_sha256": "b4014f0387eaef84020bca134dfd46f072e7a2f9ec9cbf270a50826eaa7ce066",
-      "machine": "omarchy"
+      "machine": "lab-linux"
     }
   },
   "status": "complete",
   "preliminary-control": {
     "first": "output-L3e",
     "second": "output-preliminary-control",
-    "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+    "other_root": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence",
     "group": "Output",
     "outputs": {
       "signal_output": {
@@ -478,12 +478,12 @@
     "passes": true,
     "first_deck_sha256": "b4014f0387eaef84020bca134dfd46f072e7a2f9ec9cbf270a50826eaa7ce066",
     "second_deck_sha256": "3d03aa175cb7b72b388b8699a49732221e544d22d4391cbb3de32a92089eb186",
-    "machine": "omarchy"
+    "machine": "lab-linux"
   },
   "preliminary-audio": {
     "first": "output-L3e",
     "second": "output-preliminary-audio",
-    "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+    "other_root": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence",
     "group": "Output",
     "outputs": {
       "signal_output": {
@@ -546,7 +546,7 @@
     "passes": true,
     "first_deck_sha256": "b4014f0387eaef84020bca134dfd46f072e7a2f9ec9cbf270a50826eaa7ce066",
     "second_deck_sha256": "8c7d554ccf8de0cd8cb3247b5e5e07a14b4123b0f7ac5f229cc7d92e6968e995",
-    "machine": "omarchy"
+    "machine": "lab-linux"
   },
   "half_step_selection": {
     "largest_candidate_accepted_step_seconds": 3.293750001631679e-07,
@@ -561,7 +561,7 @@
   "half_step": {
     "first": "output-L1",
     "second": "output-half",
-    "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+    "other_root": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence",
     "group": "Output",
     "outputs": {
       "signal_output": {
@@ -624,7 +624,7 @@
     "passes": true,
     "first_deck_sha256": "6308e89e7f2432b47b887a9376d97b0aa8ef4d5d96d00fc3a7a238afab0763ce",
     "second_deck_sha256": "504828523877d2125bb0a07b0b40d197f34b84f2f0ea3e2f518cc95acadd9801",
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "steady_window_seconds": [
       0.13001400000000002,
       0.185014
@@ -636,7 +636,7 @@
   "chosen-control": {
     "first": "output-L1",
     "second": "output-chosen-control",
-    "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+    "other_root": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence",
     "group": "Output",
     "outputs": {
       "signal_output": {
@@ -699,7 +699,7 @@
     "passes": true,
     "first_deck_sha256": "6308e89e7f2432b47b887a9376d97b0aa8ef4d5d96d00fc3a7a238afab0763ce",
     "second_deck_sha256": "7324b590dc0f3b84387983040e3c56e9a79bcd90f19ed40e31943a9eb691c855",
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "steady_window_seconds": [
       0.13001400000000002,
       0.185014
@@ -711,7 +711,7 @@
   "chosen-audio": {
     "first": "output-L1",
     "second": "output-chosen-audio",
-    "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+    "other_root": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence",
     "group": "Output",
     "outputs": {
       "signal_output": {
@@ -774,7 +774,7 @@
     "passes": true,
     "first_deck_sha256": "6308e89e7f2432b47b887a9376d97b0aa8ef4d5d96d00fc3a7a238afab0763ce",
     "second_deck_sha256": "1440c79ec28961392f79421c80cc13814b7f114bc4ae3a3530459d4a7167954e",
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "steady_window_seconds": [
       0.13001400000000002,
       0.185014

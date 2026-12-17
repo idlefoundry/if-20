@@ -3,7 +3,7 @@
 Written 2026-11-05 by the lead. The owner approved this bounded diagnosis after
 D62 and the lead's recommendation: existing records first, then one instrumented
 run only if they identify a specific question. Use the circuit-plugin skill.
-Read AGENTS.md, docs/brief.md, decisions D28, D38, D40, D41 and D58 onward,
+Read the shared-machine rules, docs/brief.md, decisions D28, D38, D40, D41 and D58 onward,
 chain-joined.md, its report/protocol/interpretation and failure audit, and the
 chain-comparison report with its initialization audit first.
 
@@ -59,14 +59,14 @@ Do not launch a general convergence campaign or replace the failed comparison.
 
 ## Execution and limits
 
-Use only the checkout and branch supplied by T3, with your own
+Use only the checkout and branch supplied to you, with your own
 CARGO_TARGET_DIR=~/.cache/ms20-target-joined-startup. Check nice; heavy commands
-must run at nice 19 under ionice -c3 and CARGO_BUILD_JOBS=4. omarchy only,
+must run at nice 19 under ionice -c3 and CARGO_BUILD_JOBS=4. Linux workstation only,
 ngspice 47 through plugin-kit-spice or scripts/ngspice.sh, with the machine-wide
 four slots and shared timing lock. No fixed pauses or time-chunking.
-Original cache, read-only: /home/idlewile/.cache/ms20-chain-joined/native/joined-L3.
-Related caches, read-only: /home/idlewile/.cache/ms20-chain-comparison-630a20b and
-/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence.
+Original cache, read-only: ~/.cache/ms20-chain-joined/native/joined-L3.
+Related caches, read-only: ~/.cache/ms20-chain-comparison-630a20b and
+~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence.
 Keep new raw/deck caches outside git; retain hashes, machine, tool and CPU times.
 Existing failed cases retain their status. This is an owner-authorized bounded
 observation of D62, not a reset that permits another series of retries.

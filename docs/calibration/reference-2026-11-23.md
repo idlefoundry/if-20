@@ -120,7 +120,7 @@ As D87 and D97 did, each difference becomes a part, trim or law in the circuit a
 3. **D91: option (b),** the attack's threshold (R181, R176, R182), fitted to 4.80–4.84 V at a 5.05 V sustain top, with D35's R169 kept. Recommendation: (b), as the voltmeter reading D94 waited for shows.
 4. **VCO 2's pulse (D89, D94):** refit the option against the duty at two pitches; the pitch-proportional 23 µs points at the comparator's response. If a single resistor can't do it, the comparator's slew becomes part of the option. Recommendation: refit.
 5. **PINK noise's pole.** The drawing also makes PINK with a single pole (`docs/circuit/noise.md`), but at 32.9 Hz against the clone's 38.6 Hz. Recommendation: on the reference build, move the pole to 38.6 Hz by one capacitor value. The difference is small, but D122 makes the clone the default.
-6. **The VCA:** test `circuit::Vca::Early` and `Klm307` against gain-versus-EG2-volts. This is the agent's work; the result goes to the owner if neither fits.
+6. **The VCA:** test `circuit::Vca::Early` and `Klm307` against gain-versus-EG2-volts. This is the worker's work; the result goes to the owner if neither fits.
 
 
 **The owner's answers (2026-11-23, evening).** The owner chose every recommendation:

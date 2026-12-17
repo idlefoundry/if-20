@@ -1,6 +1,6 @@
 # Task: the open take's dials, then PWM IN on `REFERENCE_2026_11_23` (worker brief)
 
-Branch `w/reference-2026-11-23-build`, worktree `~/Code/ms20-circuit-w-reference-2026-11-23-build` on omarchy. This
+Branch `w/reference-2026-11-23-build`, worktree `~/Code/ms20-circuit-w-reference-2026-11-23-build` on the Linux workstation. This
 continues from 77198bd. Read `docs/work/reference-2026-11-23-build-report.md` first, all four parts. The lead
 merges; you never push or merge.
 
@@ -51,7 +51,7 @@ previews.
 
 ## Limits, checks, stopping, delivery
 
-As in `docs/work/reference-2026-11-23-hp-peak.md`. AGENTS.md is binding.
+As in `docs/work/reference-2026-11-23-hp-peak.md`. the shared-machine rules is binding.
 
 - Work at nice 19 under ionice with CARGO_BUILD_JOBS=4 and your own small CARGO_TARGET_DIR, deleted at the end.
   /home is near full (17–50 GB free, varying), so check `df` before big builds.

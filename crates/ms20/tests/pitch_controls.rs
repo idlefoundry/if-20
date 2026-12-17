@@ -17,10 +17,10 @@ use ms20_circuit::{Panel, circuit, part::Section};
 use std::fmt::Write;
 
 const CV: f64 = 4.191_404_469_946_772_5;
-/// A ceiling a little above the first figure (2026-11-09, omarchy: within 0.0027 cent, at
+/// A ceiling a little above the first figure (2026-11-09, Linux workstation: within 0.0027 cent, at
 /// PITCH's ends, where its shift of `exp_control` is about +-20 mV).
 const CEILING_CENTS: f64 = 0.004;
-/// 2026-11-23, a recorded shortfall: within 0.0060 cent (omarchy, 2026-11-24), at PITCH 0. R55 at
+/// 2026-11-23, a recorded shortfall: within 0.0060 cent (Linux workstation, 2026-11-24), at PITCH 0. R55 at
 /// 36 kohm makes PITCH's shift of `exp_control` +-41.5 mV, against +-20.0 mV, and the shift's error
 /// grows with it (0.145 cent a volt, against 0.135). The cause, by experiment
 /// (`docs/work/reference-2026-11-23-vco-merge-evidence/probe-pitch-own-table.log`): PITCH enters as
@@ -70,7 +70,7 @@ fn check(cal: Calibration, ceiling: f64) {
             parts.extend(vco_expo::parts(section, &panel, &cal).expect("converter"));
         }
         let mut deck = String::from(
-            "MS-20 MASTER TUNE and PITCH into both converters, operating point; omarchy\n.temp 25\n.options reltol=1e-6 abstol=1e-15 vntol=1e-9\n",
+            "MS-20 MASTER TUNE and PITCH into both converters, operating point; Linux workstation\n.temp 25\n.options reltol=1e-6 abstol=1e-15 vntol=1e-9\n",
         );
         deck.push_str(&ms20_lab::models::library());
         for (rail, volts) in circuit::RAILS {

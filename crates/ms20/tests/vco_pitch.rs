@@ -38,7 +38,7 @@ fn rounded(v: f64) -> f64 {
     format!("{v:.6e}").parse().expect("a number")
 }
 
-/// 2026-11-23's case left out: VCO 1 with 1 section at C-4. ngspice 47 on omarchy (KLU) stops
+/// 2026-11-23's case left out: VCO 1 with 1 section at C-4. ngspice 47 on the Linux workstation (KLU) stops
 /// that section at 22.05 ms with "timestep too small" at Q5 (as in `shapers`, whose VCO 1 deck at
 /// C-4 is this one); the reference's solver is not changed to make it run. VCO 1's converter and
 /// core are the same parts on both builds (`vco_expo`, `vco_core`).
@@ -95,7 +95,7 @@ fn check(cal: Calibration, section: Section, ceilings: [f64; 2]) {
                             ""
                         };
                     let mut deck = format!(
-                        "MS-20 {id} section, ideal CV; omarchy\n.temp 25\n.options {linear_solver}method=gear maxord=2 reltol=1e-6 abstol=1e-14 vntol=1e-9 chgtol=1e-18 trtol=1\n"
+                        "MS-20 {id} section, ideal CV; Linux workstation\n.temp 25\n.options {linear_solver}method=gear maxord=2 reltol=1e-6 abstol=1e-14 vntol=1e-9 chgtol=1e-18 trtol=1\n"
                     );
                     deck.push_str(&ms20_lab::models::library());
                     for (rail, volts) in ms20_circuit::circuit::RAILS {

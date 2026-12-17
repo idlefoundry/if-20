@@ -170,7 +170,7 @@ fn run(ng: &Ngspice, case: Case, root: &Path) -> Result<Value, String> {
     let bounded = voice::bounded(ng, &out, CPU_LIMIT)?;
     let mut info = json!({"case":case.id(),"commit":command("git", &["rev-parse","HEAD"])?
         ,"created_utc":command("date", &["-u","+%Y-%m-%dT%H:%M:%SZ"])?
-        ,"machine":power::machine(),"kernel":command("uname", &["-a"])?
+        ,"machine":"lab-linux","kernel":command("uname", &["-srm"])?
         ,"ngspice":ng.version,"ngspice_path":ng.path,"cpu_limit_seconds":CPU_LIMIT
         ,"duration_seconds":DURATION,"options":voice::OPTIONS,"maximum_step_seconds":2e-6
         ,"sections":voice::SECTIONS[..case.sections()].iter().map(|s|s.id()).collect::<Vec<_>>()
@@ -242,7 +242,7 @@ fn execute(root: &Path) -> Result<(), String> {
         .parse::<f64>()
         .map_err(|e| e.to_string())?;
     if !load.is_finite() || load > 24. {
-        return Err("omarchy load exceeds 24".into());
+        return Err("host load exceeds 24".into());
     }
     std::fs::create_dir(root).map_err(|e| e.to_string())?;
     std::fs::write(root.join(".gitignore"), "*.raw\nngspice-bounded.sh\n")

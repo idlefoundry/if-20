@@ -1,8 +1,8 @@
-Date: 2026-11-08. Machine: omarchy. Baseline: c3cd57b. Branch: w/patch-gates.
+Date: 2026-11-08. Machine: lab-linux. Baseline: c3cd57b. Branch: w/patch-gates.
 Command: cargo clippy --workspace --all-targets -- -D warnings
 Scheduling: nice 19, ionice -c3. CARGO_BUILD_JOBS=4 for Cargo commands.
-CARGO_TARGET_DIR=/home/idlewile/.cache/ms20-target-patch-gates; CARGO_NET_OFFLINE=true.
-MS20_PATCH_CACHE=/home/idlewile/.cache/ms20-patch-gates-native-c889e0ad for tests.
+CARGO_TARGET_DIR=~/.cache/ms20-target-patch-gates; CARGO_NET_OFFLINE=true.
+MS20_PATCH_CACHE=~/.cache/ms20-patch-gates-native-c889e0ad for tests.
 Exit status: 0.
 
     Checking typenum v1.20.1
@@ -29,11 +29,11 @@ Exit status: 0.
     Checking digest v0.11.3
     Checking sha2 v0.11.0
     Checking plugin-kit-analysis v0.2.0 (https://github.com/idlefoundry/plugin-kit?rev=15e79be7117aa4a047205c07d2a3fed2344bc30e#15e79be7)
-    Checking ms20-circuit v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-c889e0ad/crates/ms20-circuit)
+    Checking ms20-circuit v0.1.0 (~/worktrees/ms20-circuit/wt-c889e0ad/crates/ms20-circuit)
     Checking linux-raw-sys v0.12.1
     Checking bitflags v2.13.2
     Checking fastrand v2.5.0
     Checking once_cell v1.21.4
-    Checking ms20-lab v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-c889e0ad/crates/ms20-lab)
+    Checking ms20-lab v0.1.0 (~/worktrees/ms20-circuit/wt-c889e0ad/crates/ms20-lab)
     Checking tempfile v3.27.0
     Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.05s

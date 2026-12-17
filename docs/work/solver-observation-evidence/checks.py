@@ -23,7 +23,7 @@ def main():
         'script-tests': [sys.executable, str(research.HERE / 'research.py'), 'test'],
         'patch-scope-tests': [sys.executable, str(research.HERE / 'make_patch.py'), 'test'],
         'analysis-tests': [sys.executable, str(research.HERE / 'analyse.py'), 'test']}
-    record = {'machine': 'omarchy', 'profile': 'debug', 'nice': 19,
+    record = {'machine': 'lab-linux', 'profile': 'debug', 'nice': 19,
         'source_commit': research.capture(['git', 'rev-parse', 'HEAD'], cwd=research.REPO),
         'environment': {k: env[k] for k in ('CARGO_TARGET_DIR', 'CARGO_BUILD_JOBS',
             'REQUIRE_NGSPICE', 'MS20_CHAIN_SHARE_SLOTS', 'PYTHONDONTWRITEBYTECODE')},

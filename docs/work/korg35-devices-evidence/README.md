@@ -1,6 +1,6 @@
 # Korg35 device and filter evidence
 
-All files in this directory were made on omarchy, using ngspice 47 at nice 19
+All files in this directory were made on the Linux workstation, using ngspice 47 at nice 19
 and idle I/O priority through the kit's four shared slots and timing lock.
 No source PDF or rendered crop is committed. The owner supplied the PDFs;
 main's D48 manifest already records them. SHA-256s checked before reading are
@@ -70,9 +70,9 @@ on a busy machine; the older bounded studies retain their load-average gate.
 
 The implementation is f514cb8; the bounded study runner is cb61f0f. From this
 checkout, the recorded command was run with CARGO_BUILD_JOBS=4,
-CARGO_TARGET_DIR=/home/idlewile/.cache/ms20-target-korg35-devices,
+CARGO_TARGET_DIR=~/.cache/ms20-target-korg35-devices,
 REQUIRE_NGSPICE=1 and MS20_KORG35_SOURCE_STUDY set to
-/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study.
+~/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study.
 The command is `cargo run --offline -p ms20-lab --bin ms20-lab -- block-chain-uniform korg35-filters docs/work/korg35-devices-evidence`, under nice 19 and ionice class 3.
 `fixture-checks.json` independently compares all four executable decks, including
 analysis commands: exactly the three permitted model lines differ in each.

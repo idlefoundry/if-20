@@ -1,6 +1,6 @@
 # Why ngspice stops the replayed filters: report
 
-Research agent, 2026-11-04, on omarchy, branch `w/ngspice-mechanism` from main at fcc50da. Source read: ngspice 47 in `~/.cache/ms20-sources/ngspice-source/ngspice-47/src` (paths below are relative to it). The installed ngspice is an XSPICE build (its code models are installed in `~/.local/opt/ngspice-47/lib/ngspice`), so the XSPICE branches of the transient loop apply. Scripts, decks and logs are in `docs/work/ngspice-mechanism/`.
+Research worker, 2026-11-04, on the Linux workstation, branch `w/ngspice-mechanism` from main at fcc50da. Source read: ngspice 47 in `~/.cache/ms20-sources/ngspice-source/ngspice-47/src` (paths below are relative to it). The installed ngspice is an XSPICE build (its code models are installed in `~/.local/opt/ngspice-47/lib/ngspice`), so the XSPICE branches of the transient loop apply. Scripts, decks and logs are in `docs/work/ngspice-mechanism/`.
 
 ## The mechanism
 
@@ -15,7 +15,7 @@ Research agent, 2026-11-04, on omarchy, branch `w/ngspice-mechanism` from main a
 
 `emulate.py` replays steps 1 to 4 and the number reader in Python doubles, without ngspice. It predicts every collapsed run's last accepted time to the bit, as read from the raw files with `raw_tail.py`: 0.06261999999999998 s and 0.06284999999999999 s at 0.25 us, 0.12502999999999997 s at 0.5 us (both the original and the 20 ms delayed deck), 0.25000999999999995 s at 1 us, and 0.18029022216796875 s for the dyadic deck. It also predicts that the L3 decks at 2 us (both audio grids) and the 240 ms half-step deck at 1 us complete. With correctly rounded reading, the emulated dyadic deck completes and the decimal deck does not.
 
-`make_decks.py` writes synthetic decks: a 2SK94 follower and a diode, driven by one audio replay and two control replays that are written as the block chain writes them and are dense only around the collapse. They ran through `scripts/ngspice.sh` on omarchy, each in under 3 s of analysis time. `decimal.cir` stopped at 0.12503 s and `dyadic.cir` at 0.18029 s, each with a step of 6.25e-19 s, 202 iterations and the JFET named, as predicted. `offset.cir` and `samegrid.cir` completed.
+`make_decks.py` writes synthetic decks: a 2SK94 follower and a diode, driven by one audio replay and two control replays that are written as the block chain writes them and are dense only around the collapse. They ran through `scripts/ngspice.sh` on the Linux workstation, each in under 3 s of analysis time. `decimal.cir` stopped at 0.12503 s and `dyadic.cir` at 0.18029 s, each with a step of 6.25e-19 s, 202 iterations and the JFET named, as predicted. `offset.cir` and `samegrid.cir` completed.
 
 ## What I could not establish
 

@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "no_new_transient": true,
   "window_seconds": [
     0.13001400000000002,
@@ -8,11 +8,11 @@
   "sources": {
     "l1-control": {
       "provenance": {
-        "root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+        "root": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence",
         "label": "l1-control",
-        "work": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/cache/by-hash/aebf4e0c7e58d8d597f77d75fb50191d6d719a3376b4bbde400dca3c151dba17",
+        "work": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence/cache/by-hash/aebf4e0c7e58d8d597f77d75fb50191d6d719a3376b4bbde400dca3c151dba17",
         "fixture": {
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "ngspice-47",
           "group": "Control",
           "setup": {
@@ -198,17 +198,17 @@
             "deck_sha256": "3ec694b2599e3ad9a104e7d8a632d753e1445685da302047ff2a0983c1bf84fa",
             "inputs_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
             "native_sources": [],
-            "machine": "omarchy",
+            "machine": "lab-linux",
             "ngspice": "ngspice-47"
           },
           "cache_key": "aebf4e0c7e58d8d597f77d75fb50191d6d719a3376b4bbde400dca3c151dba17"
         },
         "record": {
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "case": "l1-control",
           "status": "completed",
           "command": [
-            "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/scripts/ngspice.sh",
+            "~/worktrees/ms20-circuit/wt-fb85af63/scripts/ngspice.sh",
             "-b",
             "-o",
             "ngspice.log",
@@ -534,7 +534,7 @@
         "v_note_key key_pressed 0 PWL(0 5 20m 5 20.01m 0 7.001400000000e-2 0 7.002400000000e-2 5 5.700140000000e-1 5 5.700240000000e-1 0)"
       ],
       "complete_input_history": {
-        "complete_native_csv": "/home/idlewile/.cache/ms20-chain-comparison-630a20b/l1-control-complete-native-inputs.csv",
+        "complete_native_csv": "~/.cache/ms20-chain-comparison-630a20b/l1-control-complete-native-inputs.csv",
         "sha256": "b0b01a5dacca29cebb24372f8ae144446710f37ada4ee3dde0bbcb18968a4d28",
         "columns": [
           "vco1_cv",
@@ -861,11 +861,11 @@
     },
     "l1-oscillators": {
       "provenance": {
-        "root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+        "root": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence",
         "label": "l1-oscillators",
-        "work": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/cache/by-hash/b00ce3ad2ee11ad23ac55d079f52e08e976cb484728165b1ed87536c753ae730",
+        "work": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence/cache/by-hash/b00ce3ad2ee11ad23ac55d079f52e08e976cb484728165b1ed87536c753ae730",
         "fixture": {
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "ngspice-47",
           "group": "Oscillators",
           "setup": {
@@ -962,17 +962,17 @@
             {
               "source": {
                 "kind": "artifact",
-                "root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+                "root": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence",
                 "label": "l1-control"
               },
               "deck_sha256": "3ec694b2599e3ad9a104e7d8a632d753e1445685da302047ff2a0983c1bf84fa",
               "raw_sha256": "9cbe2faeaa655ce57d78d450bafe903e6a667242b6279f20865cfa6e9bcaca0d",
               "record": {
-                "machine": "omarchy",
+                "machine": "lab-linux",
                 "case": "l1-control",
                 "status": "completed",
                 "command": [
-                  "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/scripts/ngspice.sh",
+                  "~/worktrees/ms20-circuit/wt-fb85af63/scripts/ngspice.sh",
                   "-b",
                   "-o",
                   "ngspice.log",
@@ -1087,7 +1087,7 @@
             "sources": [
               {
                 "kind": "artifact",
-                "root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+                "root": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence",
                 "label": "l1-control"
               }
             ],
@@ -1100,17 +1100,17 @@
             "native_sources": [
               "9cbe2faeaa655ce57d78d450bafe903e6a667242b6279f20865cfa6e9bcaca0d"
             ],
-            "machine": "omarchy",
+            "machine": "lab-linux",
             "ngspice": "ngspice-47"
           },
           "cache_key": "b00ce3ad2ee11ad23ac55d079f52e08e976cb484728165b1ed87536c753ae730"
         },
         "record": {
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "case": "l1-oscillators",
           "status": "completed",
           "command": [
-            "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/scripts/ngspice.sh",
+            "~/worktrees/ms20-circuit/wt-fb85af63/scripts/ngspice.sh",
             "-b",
             "-o",
             "ngspice.log",
@@ -1295,7 +1295,7 @@
       },
       "key_sources": [],
       "complete_input_history": {
-        "complete_native_csv": "/home/idlewile/.cache/ms20-chain-comparison-630a20b/l1-oscillators-complete-native-inputs.csv",
+        "complete_native_csv": "~/.cache/ms20-chain-comparison-630a20b/l1-oscillators-complete-native-inputs.csv",
         "sha256": "a0686feccd3ceb63873d99fb04371134f6e2359f75cd29890125b2e6ed2f3f9b",
         "columns": [
           "vco1_cv",
@@ -1666,11 +1666,11 @@
     },
     "whole-L1": {
       "provenance": {
-        "root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+        "root": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence",
         "label": "whole-L1",
-        "work": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/cache/by-hash/be3875ca207592e4aaef3c1b92398c9ec25430e844db0d3959febbb06017a5d3",
+        "work": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence/cache/by-hash/be3875ca207592e4aaef3c1b92398c9ec25430e844db0d3959febbb06017a5d3",
         "fixture": {
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "ngspice-47",
           "group": "Output",
           "setup": {
@@ -1857,7 +1857,7 @@
             "deck_sha256": "cbdf450ce71e5c0063e8d33c9048b7741a32f907e113d80d284aef0ea8c5a51b",
             "inputs_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
             "native_sources": [],
-            "machine": "omarchy",
+            "machine": "lab-linux",
             "ngspice": "ngspice-47"
           },
           "cache_key": "be3875ca207592e4aaef3c1b92398c9ec25430e844db0d3959febbb06017a5d3",
@@ -1921,11 +1921,11 @@
           }
         },
         "record": {
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "case": "whole-L1",
           "status": "completed",
           "command": [
-            "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/scripts/ngspice.sh",
+            "~/worktrees/ms20-circuit/wt-fb85af63/scripts/ngspice.sh",
             "-b",
             "-o",
             "ngspice.log",
@@ -2424,7 +2424,7 @@
         "v_note_key key_pressed 0 PWL(0 5 20m 5 20.01m 0 7.001400000000e-2 0 7.002400000000e-2 5 5.700140000000e-1 5 5.700240000000e-1 0)"
       ],
       "complete_input_history": {
-        "complete_native_csv": "/home/idlewile/.cache/ms20-chain-comparison-630a20b/whole-L1-complete-native-inputs.csv",
+        "complete_native_csv": "~/.cache/ms20-chain-comparison-630a20b/whole-L1-complete-native-inputs.csv",
         "sha256": "e89ff974372bf38c04742e9df42be6416b485ea45690335c2c28ae2e3b638c0e",
         "columns": [
           "vco1_cv",
@@ -2947,11 +2947,11 @@
     },
     "note-oscillators": {
       "provenance": {
-        "root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+        "root": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence",
         "label": "note-oscillators",
-        "work": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence/cache/by-hash/f735c873923521caf1973ed36899bf958c02e1194cc071e7188763bb58fdf74a",
+        "work": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence/cache/by-hash/f735c873923521caf1973ed36899bf958c02e1194cc071e7188763bb58fdf74a",
         "fixture": {
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "ngspice-47",
           "group": "Oscillators",
           "setup": {
@@ -3048,17 +3048,17 @@
             {
               "source": {
                 "kind": "artifact",
-                "root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+                "root": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence",
                 "label": "note-control"
               },
               "deck_sha256": "3ec694b2599e3ad9a104e7d8a632d753e1445685da302047ff2a0983c1bf84fa",
               "raw_sha256": "9cbe2faeaa655ce57d78d450bafe903e6a667242b6279f20865cfa6e9bcaca0d",
               "record": {
-                "machine": "omarchy",
+                "machine": "lab-linux",
                 "case": "note-control",
                 "status": "completed",
                 "command": [
-                  "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/scripts/ngspice.sh",
+                  "~/worktrees/ms20-circuit/wt-fb85af63/scripts/ngspice.sh",
                   "-b",
                   "-o",
                   "ngspice.log",
@@ -3171,7 +3171,7 @@
             "sources": [
               {
                 "kind": "artifact",
-                "root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+                "root": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence",
                 "label": "note-control"
               }
             ],
@@ -3184,17 +3184,17 @@
             "native_sources": [
               "9cbe2faeaa655ce57d78d450bafe903e6a667242b6279f20865cfa6e9bcaca0d"
             ],
-            "machine": "omarchy",
+            "machine": "lab-linux",
             "ngspice": "ngspice-47"
           },
           "cache_key": "f735c873923521caf1973ed36899bf958c02e1194cc071e7188763bb58fdf74a"
         },
         "record": {
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "case": "note-oscillators",
           "status": "completed",
           "command": [
-            "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/scripts/ngspice.sh",
+            "~/worktrees/ms20-circuit/wt-fb85af63/scripts/ngspice.sh",
             "-b",
             "-o",
             "ngspice.log",

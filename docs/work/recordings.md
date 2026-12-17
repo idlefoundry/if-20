@@ -1,8 +1,8 @@
 # Worker brief: what the recordings of real units show
 
-Written 2026-10-07 by the lead for one Codex worker. Read `AGENTS.md`, `docs/brief.md` (its rule on
+Written 2026-10-07 by the lead for one worker. Read the shared-machine rules, `docs/brief.md` (its rule on
 recordings and deliverable 16), `docs/decisions.md` (D36), `docs/circuit/sources/recordings.tsv` and
-the TR-808's `~/Code/808-circuit/docs/circuit/recordings.md` first.
+the TR-808's `<tr808-lab>/docs/circuit/recordings.md` first.
 
 ## The task and why
 
@@ -44,7 +44,7 @@ The owner approved and the lead downloaded (D36), into `~/.cache/ms20-sources/re
 `docs/decisions.md`, `docs/work/STATUS.md`, `docs/circuit/assumptions.md` (the lead's), the
 sections, cards, trims, solver options, `main`, any other branch, any remote, the recordings
 themselves (read only, never copied into the repository), `~/Code/ms20-reference`, other
-repositories, the machine's settings, other agents' processes. No push, no merge, no download.
+repositories, the machine's settings, other users' processes. No push, no merge, no download.
 
 ## Done when
 

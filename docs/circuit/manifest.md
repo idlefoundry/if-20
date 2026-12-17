@@ -43,7 +43,7 @@ both amplifier inputs there, so omitting that load would change the reference.
 
 ## Supporting pages and the title check
 
-On 2026-10-06, on omarchy, the hashed private PDFs were rendered with `pdftoppm`
+On 2026-10-06, on the Linux workstation, the hashed private PDFs were rendered with `pdftoppm`
 into `/tmp/ms20-sources-audit-2bir0w17`. The service pages were rendered at
 150 dpi; readable crops were at most 1000 by 800 pixels. Small locators were used
 for headings and position, not for uncertain component values. These headings

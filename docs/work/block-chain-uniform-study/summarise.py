@@ -44,7 +44,7 @@ alone by one octave, with unchanged upstream trace and receiving solver.
 The model loads, derivation, fixtures and commands are in [block-chain.md](block-chain.md).
 The original native-replay attempt and whole-voice studies remain below as history.
 
-All runs use omarchy, ngspice 47, Gear order 2, unchanged parts, cards and trims,
+All runs use the Linux workstation, ngspice 47, Gear order 2, unchanged parts, cards and trims,
 ideal rails, nice 19 and idle I/O priority through plugin-kit-spice's slots and timing
 lock. Continuous simulations inherit unlimited CPU time and run as long as needed.
 The initial imposed CPU-limit attempt is retained separately; it cannot supply a

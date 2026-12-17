@@ -9,7 +9,7 @@ seconds. eg2-sweep: 0.05 to 0.35 s once, the sweep itself. ngspice's samples are
 linearly at 1 MHz and resampled to 48 kHz by scipy's resample_poly; the model's are its own 48 kHz
 output, its decimator's delay removed. DC removed, 10 ms end fades, one gain shared by each pair.
 """
-import hashlib, json, pathlib, socket, sys, wave
+import hashlib, json, pathlib, sys, wave
 import numpy as np
 from scipy.signal import resample_poly
 
@@ -17,7 +17,7 @@ src, out, commit = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), sys.arg
 out.mkdir(parents=True, exist_ok=True)
 F0 = 259.8415
 record = {'kind': 'HI REV 1 filters and VCA from their own equations beside ngspice 47; a listening derivative',
-          'machine': socket.gethostname(), 'model_commit': commit, 'ngspice': 'ngspice-47',
+          'machine': 'lab-linux' if sys.platform == 'linux' else f'lab-{sys.platform}', 'model_commit': commit, 'ngspice': 'ngspice-47',
           'sample_rate_hz': 48000, 'bits': 16, 'cases': []}
 
 def model(name):

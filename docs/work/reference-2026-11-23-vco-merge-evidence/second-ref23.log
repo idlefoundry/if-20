@@ -1,6 +1,6 @@
-   Compiling ms20 v0.1.0 (/home/idlewile/Code/ms20-circuit-w-reference-2026-11-23-build/crates/ms20)
+   Compiling ms20 v0.1.0 (~/Code/ms20-circuit-w-reference-2026-11-23-build/crates/ms20)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.27s
-     Running tests/pitch_controls.rs (/home/idlewile/.cache/ms20-vcomerge/target/debug/deps/pitch_controls-527b0cb60eb2ac53)
+     Running tests/pitch_controls.rs (~/.cache/ms20-vcomerge/target/debug/deps/pitch_controls-527b0cb60eb2ac53)
 
 running 1 test
 MASTER TUNE 0, PITCH 0.5: exp_control 3.156821e-3 V (model 3.156822e-3); VCO 1 -0.00014 cents, VCO 2 -0.00010 cents
@@ -17,7 +17,7 @@ test ref23_master_tune_and_pitch_match_ngspice ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 4.79s
 
-     Running tests/shapers.rs (/home/idlewile/.cache/ms20-vcomerge/target/debug/deps/shapers-538179db9710d024)
+     Running tests/shapers.rs (~/.cache/ms20-vcomerge/target/debug/deps/shapers-538179db9710d024)
 
 running 1 test
 vco1 8 sections, 1.0461 V, PW 0: saw harmonics 1 to 20 within 0.0015 dB
@@ -38,7 +38,7 @@ test ref23_shapers_match_ngspice ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 67.38s
 
-     Running tests/vco_pitch.rs (/home/idlewile/.cache/ms20-vcomerge/target/debug/deps/vco_pitch-b091dc57d3a424a6)
+     Running tests/vco_pitch.rs (~/.cache/ms20-vcomerge/target/debug/deps/vco_pitch-b091dc57d3a424a6)
 
 running 2 tests
 vco1 1 sections, 8.3796 V: left out on this calibration

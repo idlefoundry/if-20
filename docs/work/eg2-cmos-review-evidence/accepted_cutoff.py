@@ -46,7 +46,7 @@ def analyse():
     off = [s['time'] for s in states if s['time']>=560e-6 and infer(s)['both_biases_below_card_threshold']]
     result = {'method':'Bias inference for the unchanged LEVEL=1 card at TEMP=TNOM=25 C, GAMMA default 0 and VTO 1.5 V; effective NMOS source is the lower-potential channel terminal.',
               'limitation':'These are accepted node biases, not saved MOS1 device-region flags or rejected iterates. This supports the cutoff hypothesis but does not measure capacitance or establish a correction.',
-              'machine':'omarchy','new_simulations':0,'raw_sha256':provenance['sha256']['plot0.raw'],
+              'machine':'lab-linux','new_simulations':0,'raw_sha256':provenance['sha256']['plot0.raw'],
               'raw_points':summary['points'],'raw_variables':summary['variables'],
               'both_off_accepted_samples_after_560us':len(off),'first_both_off_seconds':min(off),
               'last_both_off_seconds':max(off),'selected_states':selected}

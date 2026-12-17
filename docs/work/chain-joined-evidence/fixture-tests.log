@@ -1,6 +1,6 @@
-   Compiling ms20-lab v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-320052e4/crates/ms20-lab)
+   Compiling ms20-lab v0.1.0 (~/worktrees/ms20-circuit/wt-320052e4/crates/ms20-lab)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.88s
-     Running unittests examples/chain_joined.rs (/home/idlewile/.cache/ms20-target-chain-joined/debug/examples/chain_joined-00ed0a01b22e543b)
+     Running unittests examples/chain_joined.rs (~/.cache/ms20-target-chain-joined/debug/examples/chain_joined-00ed0a01b22e543b)
 
 running 4 tests
 test tests::steady_period_gate_rejects_unstable_nan_short_and_missing_native_data ... ok

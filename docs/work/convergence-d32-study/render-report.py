@@ -115,7 +115,7 @@ these same cards after L7. It stops at L4 plain's simulator collapse. Previous-c
 A measure or start-guard miss disqualifies a rung and continues the ladder.
 A simulator error or timestep collapse stops it. Each transient is bounded
 to 1200 CPU s through the kit's shared slots and timing lock, at nice 19
-and ionice class 3 on omarchy. All comparisons use ngspice 47 on this
+and ionice class 3 on the Linux workstation. All comparisons use ngspice 47 on this
 machine. Exact decks, logs, settings and native step summaries are retained;
 native rawfiles and wrappers remain locally and are ignored.
 Rejected-step fraction means rejected / (accepted + rejected).

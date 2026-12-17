@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "ngspice": "ngspice-47",
   "phase": "inputs",
   "status": "gap",
@@ -9,7 +9,7 @@
         "identity": {
           "netlist_sha256": "77f85e780eb1981a703382c29004f59781550f14262966566efc9a1994c13809",
           "input_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "ngspice-47",
           "duration_seconds": 0.3,
           "solver": {
@@ -272,12 +272,12 @@
       }
     },
     "grid-oscillators-8000000": {
-      "error": "voice transient did not start and finish normally; /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/1357e91fbc0ed98bda8678d0d96171c73c515677aea800c73c763ed8016ab320",
+      "error": "voice transient did not start and finish normally; ~/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/1357e91fbc0ed98bda8678d0d96171c73c515677aea800c73c763ed8016ab320",
       "failure": {
         "identity": {
           "netlist_sha256": "b81785ab50b60f56f2573015a2ae3b180117dec3552ad09470034dece83385a1",
           "input_sha256": "e798088f9b87a3923417735c71eef4c38d34019c49f41c21d6e4c3693886ae5f",
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "ngspice-47",
           "duration_seconds": 0.3,
           "solver": {
@@ -388,5 +388,5 @@
     "residual_db": -60.0
   },
   "oscillator_reference_gap": "The first study's L3 residual of -56.590509 dB remains unproved against -60 dB.",
-  "error": "voice transient did not start and finish normally; /home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/1357e91fbc0ed98bda8678d0d96171c73c515677aea800c73c763ed8016ab320"
+  "error": "voice transient did not start and finish normally; ~/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/cache/1357e91fbc0ed98bda8678d0d96171c73c515677aea800c73c763ed8016ab320"
 }

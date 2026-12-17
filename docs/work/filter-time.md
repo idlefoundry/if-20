@@ -1,6 +1,6 @@
 # Worker brief: does the filter collapse follow the circuit or the clock?
 
-Written 2026-11-04 by the lead for one Codex worker. Read `AGENTS.md`, the last records of
+Written 2026-11-04 by the lead for one worker. Read the shared-machine rules, the last records of
 `docs/decisions.md` (D45 to D50), and on `w/korg35-devices` its
 `docs/work/korg35-devices-report.md` and `docs/work/korg35-devices-evidence/` first.
 
@@ -47,7 +47,7 @@ run. Do not try options one after another.
 ## Branch and machine
 
 Work in your own checkout on a new branch: `git switch -c w/filter-time w/korg35-devices`. Use
-your own `CARGO_TARGET_DIR` (`~/.cache/ms20-target-filter-time`). Run on **omarchy**, through
+your own `CARGO_TARGET_DIR` (`~/.cache/ms20-target-filter-time`). Run on **Linux workstation**, through
 the kit's slots, because the collapses being compared were made there and another machine's
 ngspice build differs in its last bits (D50). Check `nice` first; run builds and simulations so
 they sit at nice 19 under `ionice -c3`, with `CARGO_BUILD_JOBS=4`. Another worker (calibration)
@@ -57,7 +57,7 @@ simulates at the same time: share the slots.
 
 `docs/decisions.md`, `docs/work/STATUS.md`, `docs/circuit/assumptions.md` (the lead's), any part
 value, trim, device card or solver rung, `main`, any other branch, any remote,
-`~/Code/ms20-reference`, other repositories, the machine's settings, other agents' processes. No
+`~/Code/ms20-reference`, other repositories, the machine's settings, other users' processes. No
 push, no merge, no download. Put proposals in your report.
 
 ## Done when

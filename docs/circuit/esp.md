@@ -141,7 +141,7 @@ source-stepping multiplier. There is no reported failing source-stepping
 level or singular node to characterise. The log ends normally with
 `ngspice-47 done` and contains 2508 transient points. The evidence is
 `target/aux-runs/63439df59122354b62502e52029d67be20d5f1dd0c071ec680b470a54af807ae/`,
-made on omarchy with ngspice 47. IC2.a reaches the other valid hysteresis
+made on the Linux workstation with ngspice 47. IC2.a reaches the other valid hysteresis
 state: its collector is +14.3509 V and its internal state is 0 V relative
 to common. IC2.b is on, with collector -14.8889 V and internal state 1 V.
 
@@ -173,7 +173,7 @@ This short test is not calibration or a reference note.
 
 The following earlier results are retained as the pre-Norton measurement record.
 Their named tests also run with the Norton card and warning policy 3.
-These results were made on omarchy with ngspice 47 on 2026-10-07, using
+These results were made on the Linux workstation with ngspice 47 on 2026-10-07, using
 `ms20-lab esp` and `esp_preamp_gain_follows_the_drawn_level_track_feedback_and_coupling`.
 The fixtures use ideal +15/-15/+18 V rails, 25 C, Gear order 2 and default
 simulator tolerances. AC is 200 points per decade from 1 Hz to 100 kHz;
@@ -273,7 +273,7 @@ below uses this policy without a singular exception.
 
 ## Converter tracking with open filter controls
 
-These whole-processor measurements were made on omarchy with ngspice 47 on
+These whole-processor measurements were made on the Linux workstation with ngspice 47 on
 2026-10-07 using D38's generic transistor set, the Norton comparator and
 warning policy 3. No circuit part is removed or bypassed. SIG LEVEL is at
 fraction 0.5, LOW CUT at 0, HIGH CUT at 1 and CV ADJUST at 1; threshold and
@@ -353,7 +353,7 @@ still differing by 2.027549 mV. An isolated later pair can pass the guard
 and then miss it again. These numbers are a measured finding, not an
 acceptance assertion, a calibrated ceiling or an infinite-time claim.
 
-That two-second omarchy run costs 308.325 child CPU seconds, accepts 1691024
+That two-second Linux workstation run costs 308.325 child CPU seconds, accepts 1691024
 points and rejects 500118, or 22.824536% of attempted steps. Its smallest
 saved step is 71.566975 ps. The [deck, log and full window record](../work/esp-settling/README.md)
 retain the evidence. D39 removes the earlier asserted 99% coverage of the
@@ -387,7 +387,7 @@ IC2.b is off and its collector is held at +15 V by R31, corroborating the
 DC path audit. The former warning concerned its internal s node, whose
 absolute DC value is -15 V. Cache directories under `target/aux-runs` hold
 `circuit.cir`, `ngspice.log` and `plot0.raw`; the completed markers record
-omarchy. Accepted short/burst logs start 7cd1019d and c4226caf; accepted
+Linux workstation. Accepted short/burst logs start 7cd1019d and c4226caf; accepted
 50/100/500/1000/2500 Hz logs start c9fec80d, 3fb80e7f, 81d765ad,
 e614b9d1 and 40e2bbe4. Rejected wider checks start 73dbc65a, 4f02a6db
 and 3b18bef6. AC logs start 6abd4ae, 22f23197, 8fa73667 and c4ca470c.

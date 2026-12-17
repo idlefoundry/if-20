@@ -1,6 +1,6 @@
-   Compiling ms20-lab v0.1.0 (/home/idlewile/Code/ms20-circuit-lead-alignment-audit/crates/ms20-lab)
+   Compiling ms20-lab v0.1.0 (~/Code/ms20-circuit-lead-alignment-audit/crates/ms20-lab)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.37s
-     Running unittests examples/alignment_audit.rs (/home/idlewile/.cache/ms20-target-lead-alignment-audit/debug/examples/alignment_audit-03493955371ae0f7)
+     Running unittests examples/alignment_audit.rs (~/.cache/ms20-target-lead-alignment-audit/debug/examples/alignment_audit-03493955371ae0f7)
 
 running 1 test
 test tests::converter_and_alignment_preserve_known_periodic_shapes_across_phase ... ok

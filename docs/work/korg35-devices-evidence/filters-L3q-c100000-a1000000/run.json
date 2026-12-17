@@ -2,7 +2,7 @@
   "identity": {
     "netlist_sha256": "c333492f1a91c782960a2d0dfefdaa6a1def4331e24a18e7875b9a510da98ace",
     "input_sha256": "be5ede1e8abbd9ead864b0ab4bf706619619d08192ab7c1329d0256ce337945b",
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "ngspice": "ngspice-47",
     "duration_seconds": 0.3,
     "solver": {
@@ -96,11 +96,11 @@
   "status": "failed",
   "cpu_limit_seconds": 0,
   "source_fixture": {
-    "record": "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/filters-L3q-c100000-a1000000/run.json",
+    "record": "~/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study/filters-L3q-c100000-a1000000/run.json",
     "identity": {
       "netlist_sha256": "e2a030ee5f9fdb69b4fa057da559e3c53b49028b9fa883b87038200ed5e31287",
       "input_sha256": "be5ede1e8abbd9ead864b0ab4bf706619619d08192ab7c1329d0256ce337945b",
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "ngspice": "ngspice-47",
       "duration_seconds": 0.3,
       "solver": {

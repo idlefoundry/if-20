@@ -1,6 +1,6 @@
 # Task: the KLM-307 VCA in real time, and the default switch (worker brief)
 
-Branch `w/reference-2026-11-23-build`, worktree `~/Code/ms20-circuit-w-reference-2026-11-23-build` on omarchy. This
+Branch `w/reference-2026-11-23-build`, worktree `~/Code/ms20-circuit-w-reference-2026-11-23-build` on the Linux workstation. This
 continues from df136c3: the reference-build line with `w/realtime` and `w/rt-vco-hi-2` merged. The lead merges;
 you never push or merge.
 
@@ -15,7 +15,7 @@ you never push or merge.
 
 ## Read first
 
-- `AGENTS.md` and `docs/brief-realtime.md` (binding: faithful device-level models where the circuit is nonlinear,
+- the shared-machine rules and `docs/brief-realtime.md` (binding: faithful device-level models where the circuit is nonlinear,
   scored against ngspice, cost first, the four quality modes);
 - D97 (the VCA switch), D100, D108, D117–D123;
 - `docs/realtime/` (cost.md, fidelity.md);
@@ -52,7 +52,7 @@ you never push or merge.
    - Keep `REFERENCE_2026_11_06` selectable and its render bit-identical to before, by its existing checksums.
    - Update every test or example that assumed the old default.
 5. **A small extra (the lead's decision on the VCO merge's question 2).** Add a VCO 1 C-4 case at PW 0.5 on
-   2026-11-23 if omarchy's ngspice runs it. If it stops ("timestep too small"), record that and move on. Don't
+   2026-11-23 if the Linux workstation's ngspice runs it. If it stops ("timestep too small"), record that and move on. Don't
    change the reference's solver.
 
 ## Out of scope
@@ -66,7 +66,7 @@ you never push or merge.
 
 ## Limits, checks, stopping, delivery
 
-AGENTS.md and the real-time brief's rules are binding.
+the shared-machine rules and the real-time brief's rules are binding.
 
 - Work at nice 19 under ionice with CARGO_BUILD_JOBS=4 and your own small CARGO_TARGET_DIR, deleted at the end.
 - ngspice only through the slots. Run timing under the timing lock. Kill only your own PIDs.

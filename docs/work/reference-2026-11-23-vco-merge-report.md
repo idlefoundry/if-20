@@ -1,7 +1,7 @@
 # The VCO branch merged, and the VCO models on `REFERENCE_2026_11_23`: worker report
 
-Branch `w/reference-2026-11-23-build` (worktree `~/Code/ms20-circuit-w-reference-2026-11-23-build` on omarchy),
-from fe4a08e. Brief: `docs/work/reference-2026-11-23-vco-merge.md`. Every simulation is ngspice 47 on omarchy
+Branch `w/reference-2026-11-23-build` (worktree `~/Code/ms20-circuit-w-reference-2026-11-23-build` on the Linux workstation),
+from fe4a08e. Brief: `docs/work/reference-2026-11-23-vco-merge.md`. Every simulation is ngspice 47 on the Linux workstation
 through plugin-kit-spice's slots, and every timing run is under the exclusive timing lock. Builds and tests ran
 at nice 19 under `ionice -c3` with `CARGO_BUILD_JOBS=4`, offline, in the task's own `CARGO_TARGET_DIR`
 (`~/.cache/ms20-vcomerge/target`). No other machine ran anything. Evidence is in
@@ -129,7 +129,7 @@ and its spectral null move. Per-harmonic figures are in `probe-shapers-pulse.log
 What remains of each edge's timing (a fraction of a microsecond, the VCO branch's recorded shortfall) weighs
 most near the null. Nothing in the model changed.
 
-**One case left out: VCO 1 with 1 section at C-4 (8.38 V, PW 0) on 2026-11-23.** ngspice on omarchy (KLU) stops
+**One case left out: VCO 1 with 1 section at C-4 (8.38 V, PW 0) on 2026-11-23.** ngspice on the Linux workstation (KLU) stops
 that section at 22.05 ms with "timestep too small" at Q5, the cascode JFET. It does this in both the pitch test
 and the shapers test, which share the deck up to their saves. This is how it stopped 2026-11-06's VCO 1 at C-3
 with PW 0, which the VCO branch left out of `shapers`. On 2026-11-23 VCO 1's section differs from 2026-11-06's
@@ -188,13 +188,13 @@ the worst block's CPU time:
 1. **The listening page.** The merged rt-vco-hi-2 page is now staged by `publish-listening.sh`, beside
    rt-filter-hi-mode. The brief keeps publishing out of scope, so nothing was published, and the page still
    shows 2026-11-06 renders. Publish it as it is, or wait for a 2026-11-23 render?
-2. **VCO 1 at C-4 on 2026-11-23.** ngspice on omarchy can't run that section (section 4). The options:
+2. **VCO 1 at C-4 on 2026-11-23.** ngspice on the Linux workstation can't run that section (section 4). The options:
    - (a) run that one deck on the Windows machine's ngspice 47 (SPARSE), by hand, as the VCO branch did for
-     its own left-out case (its guards still take omarchy's figures only);
+     its own left-out case (its guards still take the Linux workstation's figures only);
    - (b) a VCO 1 case at C-4 with PW 0.5, if KLU runs it;
    - (c) leave it.
 
-   I recommend (b), as a guard, because it stays on omarchy.
+   I recommend (b), as a guard, because it stays on the Linux workstation.
 3. **PITCH as a shift.** The model's error now reaches 0.0060 cent at PITCH's ends, within the brief but above
    2026-11-06's guard. A second-order term in `Table::shift` would likely recover it. I'd do it as a small
    follow-up, if the lead wants the old guard back.
@@ -207,7 +207,7 @@ the worst block's CPU time:
 
 ## 7. Checks, commits, machines and scratch
 
-All in debug on omarchy, at nice 19 under `ionice -c3`, with `CARGO_BUILD_JOBS=4`, offline, in
+All in debug on the Linux workstation, at nice 19 under `ionice -c3`, with `CARGO_BUILD_JOBS=4`, offline, in
 `~/.cache/ms20-vcomerge/target`, `TMPDIR` under it, on 3fec65e's code (the report commit after it changes only
 documents). Logs are in `final/`.
 
@@ -220,7 +220,7 @@ documents). Logs are in `final/`.
   - `ms20-lab`: 215 passed, 1 failed, 1 ignored. The ignored test is the existing slow
     `factory_adjustments_are_rederived_and_match_stored_trims`.
 - **Failed only on the load guard:** `ms20-lab`'s `native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes`
-  ("omarchy load must be below 24"). Rerun alone with `--exact` at 09:21 (load 6.1), it passed (`rerun.log`). No
+  ("host load must be below 24"). Rerun alone with `--exact` at 09:21 (load 6.1), it passed (`rerun.log`). No
   other test failed.
 - No two `ms20` tests sharing one deck raced on the cache in any run.
 - The earlier runs (sections 3 and 4) are in `first-fast.log`, `first-heavy.log` and `second-ref23.log`. The
@@ -242,7 +242,7 @@ Commits on `w/reference-2026-11-23-build`:
 - 3fec65e: the 2026-11-23 ceilings, the left-out case, `vco_parts`, the first runs' evidence;
 - the report commit: the cost and fidelity sections, the bench and final logs, and this report.
 
-Machines: omarchy only (ngspice 47 through plugin-kit-spice's slots; the bench under the exclusive
+Machines: Linux workstation only (ngspice 47 through plugin-kit-spice's slots; the bench under the exclusive
 `~/.cache/daw-timing.lock`). The Mac only edited files and drove ssh. I killed no process, opened no audio device,
 and downloaded, pushed and merged nothing outside this branch. `w/rt-vco-hi-2` is untouched.
 

@@ -9,7 +9,7 @@ The remaining devices are linearised at the operating point; 20 of 43 modes are 
 This reduced shared-engine prototype is not a completed solve using the circuit's structure.
 Controls are held at preparation; moving controls and state transfer remain unfinished.
 
-Two consecutive paced passes on omarchy, 48 kHz and 256 frames, nice 19, idle I/O,
+Two consecutive paced passes on the Linux workstation, 48 kHz and 256 frames, nice 19, idle I/O,
 under the exclusive lock, give default medians 7.365 and 7.400 us a sample,
 and LP 7/PEAK 7 medians 8.359 and 8.371 us, against the 1.2 us slice.
 The larger medians are 6.17 and 6.98 times the slice; worst blocks are 3.126 and 3.472 ms.
@@ -30,7 +30,7 @@ Changing that reference evidence is outside this task; no reference or solver to
 The recommendation is to keep this candidate out of HI and review a new bounded brief for
 a solve using the filter circuit's structure. These figures do not prove every model impossible.
 A larger CPU slice alone would not qualify the approximations or the capped high-PEAK path.
-The labelled diagnostic A/B is at https://[tailnet-host-redacted]:8443/rt-filter-hi.html .
+The labelled diagnostic A/B is at https://[local-host]:8443/rt-filter-hi.html .
 It was staged with publish-listening.sh and its page, hashes and audio checked from Windows.
 No push, merge, download, audio device, other repository or machine setting was touched.
 

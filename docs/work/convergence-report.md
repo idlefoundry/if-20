@@ -6,7 +6,7 @@ It no longer asserts 1150 Hz or the earlier 99% coverage of the manual's voltage
 
 The 1000 Hz mean changes by 0.416106 mV between the final windows and passes.
 The 1050 and 1100 Hz probes complete normally but miss the same guard, changing by -1.049800 and 1.805920 mV.
-Both new traces use omarchy's ngspice 47 through the kit, with a 600 CPU-second limit, nice 19 and ionice class 3.
+Both new traces use the Linux workstation's ngspice 47 through the kit, with a 600 CPU-second limit, nice 19 and ionice class 3.
 They cost 61.491 and 58.483 child CPU seconds, accepting 322925 and 327873 points. The 1000 Hz trace is reused and revalidated.
 Their decks, logs, means, extrema, cache keys, hashes and CPU accounting are in docs/work/esp-d39/.
 These probes select a fixture endpoint; no continuous physical tracking limit is inferred.

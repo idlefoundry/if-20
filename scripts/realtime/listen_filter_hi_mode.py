@@ -12,7 +12,7 @@ rate and held at twice and at four times (fed the drive at 48 kHz, as the plug-i
 and resampled to 48 kHz by scipy's resample_poly; the models' are their own 48 kHz output, the
 decimators' delay removed. DC removed, 10 ms end fades, one gain shared by each case's three.
 """
-import hashlib, json, pathlib, socket, sys, wave
+import hashlib, json, pathlib, sys, wave
 import numpy as np
 from scipy.signal import resample_poly
 
@@ -23,7 +23,7 @@ LABELS = ('ngspice', 'higher', 'hi')
 SWITCH = ('ngspice', 'hi', 'twice', 'four')
 record = {'kind': 'The REV 1 filters and VCA at the higher quality (four times) and HI (twice) '
                   'beside ngspice 47; a listening derivative',
-          'machine': socket.gethostname(), 'model_commit': commit, 'ngspice': 'ngspice-47',
+          'machine': 'lab-linux' if sys.platform == 'linux' else f'lab-{sys.platform}', 'model_commit': commit, 'ngspice': 'ngspice-47',
           'sample_rate_hz': 48000, 'bits': 16, 'cases': []}
 
 

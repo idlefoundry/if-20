@@ -1,4 +1,4 @@
-   Compiling ms20-lab v0.1.0 (/home/idlewile/Code/ms20-circuit-w-convergence/crates/ms20-lab)
+   Compiling ms20-lab v0.1.0 (~/Code/ms20-circuit-w-convergence/crates/ms20-lab)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.48s
      Running unittests examples/start_comparison.rs (target/convergence/debug/examples/start_comparison-d3d2baa4437e9de3)
 

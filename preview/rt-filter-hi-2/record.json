@@ -1,6 +1,6 @@
 {
   "kind": "HI REV 1 filters and VCA from their own equations beside ngspice 47; a listening derivative",
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "model_commit": "13411bb",
   "ngspice": "ngspice-47",
   "sample_rate_hz": 48000,

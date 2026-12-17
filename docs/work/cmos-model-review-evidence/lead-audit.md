@@ -1,6 +1,6 @@
 # Lead acceptance audit
 
-Reviewed baad9be on omarchy, 2026-11-05. All four sheet hashes and all six repository
+Reviewed baad9be on the Linux workstation, 2026-11-05. All four sheet hashes and all six repository
 input hashes in provenance.md match. The nine offline tests pass again at nice 19
 under ionice -c3, with Python bytecode writing disabled. A full repeat of
 `offline_constraints.py fig34-curves.json` reproduces constraints.json structurally

@@ -18,23 +18,23 @@ its first new user; the TR-808 switches to it in a later task, which proves it b
 
 - plugin-kit: `README.md`, `docs/decisions.md` (K1, K2, K-POOL, K-SKIN-PACK), the workspace's
   `Cargo.toml`, an existing crate for the house layout (`crates/plugin-kit-pool`).
-- The source to move, read only: `~/Code/808-plugin` at branch `plugin`, commit `a1a0a9c` (the TR-808
+- The source to move, read only: `~/Code/<tr808-plugin>` at branch `plugin`, commit `a1a0a9c` (the TR-808
   plug-in; its newest engine, with the performance rounds of its D131 to D136):
-  `crates/olifant/src/{la,dev,net,dc,ss,red,run,fast,live,over}.rs` and `crates/olifant/src/live/`, and
-  what they take from `crates/olifant-circuit` (`part.rs`'s parts, kinds and tapers, `devices.rs`'s
-  parameter types, `sim.rs`'s helpers). `~/Code/808-circuit/crates/tr808` is the older copy: don't use it.
+  `crates/<tr808-plugin-engine>/src/{la,dev,net,dc,ss,red,run,fast,live,over}.rs` and `crates/<tr808-plugin-engine>/src/live/`, and
+  what they take from `crates/<tr808-plugin-circuit>` (`part.rs`'s parts, kinds and tapers, `devices.rs`'s
+  parameter types, `sim.rs`'s helpers). `<tr808-lab>/crates/<tr808-old>` is the older copy: don't use it.
   The TR-808's `docs/decisions.md` and `docs/realtime/` explain the engine.
 - The skill `circuit-plugin`: `references/realtime-model.md`, `references/repo.md`, `references/conduct.md`.
 
 ## What to do
 
 1. A crate `crates/plugin-kit-circuit` in the kit's workspace, GPL-3.0-or-later like the rest, holding
-   the engine's generic modules from `olifant`: the linear algebra, the devices' equations, the network,
+   the engine's generic modules from the engine crate: the linear algebra, the devices' equations, the network,
    the operating point, the state space, the reduction, the stepped and fast runs, the live engine, the
    oversampling. Keep each module's code as it is; change only what the boundary below needs and the
    crate's own names. Keep the `prof` feature and any run-time CPU dispatch the engine has.
 2. **The boundary.** The engine must not depend on any instrument's crate. Move into the kit, as the
-   engine's own types, what it reads from `olifant-circuit`: the parts and their kinds and tapers, the
+   engine's own types, what it reads from `<tr808-plugin-circuit>`: the parts and their kinds and tapers, the
    device parameter types (BJT, diode, JFET, op-amp, OTA, Schmitt trigger, comparator) and the helpers
    in `sim.rs`; generalise only what names one instrument (for example a section enum: a string or a type
    parameter), and say in the record how an instrument converts its parts. Where a constant or helper is
@@ -53,7 +53,7 @@ its first new user; the TR-808 switches to it in a later task, which proves it b
 
 - `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and
   `cargo test -p plugin-kit-circuit --all-targets` in debug pass in your worktree.
-- A diff of each moved module against its `olifant` source shows only names and the boundary
+- A diff of each moved module against its engine-crate source shows only names and the boundary
   (`docs/work` doesn't exist in the kit: put the diff summary in your report).
 - Your report, at most 40 lines of plain prose (what was done, the evidence, what failed, the commits,
   and proposals, including what the TR-808's switch and the MS-20's first use will need, and the draft
@@ -65,8 +65,8 @@ its first new user; the TR-808 switches to it in a later task, which proves it b
 
 - **Commit as you go** on your branch; nothing left uncommitted at the end.
 - **Don't touch** plugin-kit's `main`, `docs/decisions.md` (draft K-CIRCUIT in the report), other branches,
-  any remote (no push, no pull request, no merge), and no other repository: `808-plugin`, `808-circuit`,
-  `ms20-circuit`, the CA-72, the MC-79 are read only.
+  any remote (no push, no pull request, no merge), and no other repository: `<tr808-plugin>`, `<tr808-lab>`,
+  `ms20-circuit`, the CA-72, the SY-1 are read only.
 - **The machine is shared:** `nice -n 19 ionice -c3`, `CARGO_BUILD_JOBS=4`, your own `CARGO_TARGET_DIR`
   (`~/.cache/target-plugin-kit-circuit`); kill only your own processes, by exact PID, after reading their
   command lines. No ngspice is needed for this task. Never spin a thread; open no audio device.

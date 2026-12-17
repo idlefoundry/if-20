@@ -3,7 +3,7 @@
 Blender Cycles (native 4K), matching output-face-3d.png pixel for pixel in width, steel, silkscreen,
 AgX look, side cheeks, Phillips corner screws and recessed wells.
 
-The arpeggiator is Ohr's (the `arp-contour` crate Ohr and Olifant both pin); this plate is only its
+The arpeggiator is the shared `arp-contour` crate's; this plate is only its
 static hardware. Everything live (button lamps, LED readouts, the contour, note bars, handles,
 playhead, step tiles) is drawn by `if-20-test/src/arp.rs` on top of it, at the coordinates written
 to arp-manifest.json.

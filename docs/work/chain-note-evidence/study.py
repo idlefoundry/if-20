@@ -11,8 +11,8 @@ import time
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parents[2]
 EXAMPLE = Path.home() / '.cache/ms20-target-chain-note/debug/examples/chain_note'
-OLD = Path('/home/idlewile/.t3/worktrees/ms20-circuit/t3-ea8c8df4/docs/work/filters-l3-evidence/offset')
-STUDY = Path('/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study')
+OLD = Path('~/worktrees/ms20-circuit/wt-ea8c8df4/docs/work/filters-l3-evidence/offset')
+STUDY = Path('~/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study')
 
 
 def read(path):
@@ -101,7 +101,7 @@ def output():
     setup = read(OLD / 'L1-fixture.json')['setup']
     sources = [{'kind': 'recorded', 'root': str(STUDY), 'label': 'fixed-control-input'},
                {'kind': 'artifact', 'root': str(OLD), 'label': 'L1'}]
-    summary = {'machine': 'omarchy', 'source_commit': os.environ['CHAIN_NOTE_COMMIT'], 'rungs': {}, 'status': 'running'}
+    summary = {'machine': 'lab-linux', 'source_commit': os.environ['CHAIN_NOTE_COMMIT'], 'rungs': {}, 'status': 'running'}
     baseline = case('output-L3e', 'Output', setup, SOLVERS['L3e'], sources)
     for name, control, audio in [('preliminary-control', 200000, 1000000), ('preliminary-audio', 100000, 2000000)]:
         case(f'output-{name}', 'Output', setup, SOLVERS['L3e'], sources, control=control, audio=audio)
@@ -182,7 +182,7 @@ if __name__ == '__main__':
         comparisons = {group: comparison(group, f'l1-{group.lower()}', 'whole-L1', ledger=False)
                        for group in ['Control', 'Oscillators', 'Output']}
         required = whole_acceptance(comparisons)
-        summary = {'machine': 'omarchy', 'comparisons': comparisons, 'required_passes': required,
+        summary = {'machine': 'lab-linux', 'comparisons': comparisons, 'required_passes': required,
                    'protocol': read(ROOT / 'measurement-protocol.json'),
                    'native_pitch_projection': read(ROOT / 'whole-L1-pitch-cuts.json'),
                    'passes': all(required.values()),

@@ -1,8 +1,8 @@
-Date: 2026-11-08. Machine: omarchy. Baseline: c3cd57b. Branch: w/patch-gates.
+Date: 2026-11-08. Machine: lab-linux. Baseline: c3cd57b. Branch: w/patch-gates.
 Command: cargo build -p ms20-lab --bin ms20-lab
 Scheduling: nice 19, ionice -c3. CARGO_BUILD_JOBS=4 for Cargo commands.
-CARGO_TARGET_DIR=/home/idlewile/.cache/ms20-target-patch-gates; CARGO_NET_OFFLINE=true.
-MS20_PATCH_CACHE=/home/idlewile/.cache/ms20-patch-gates-native-c889e0ad for tests.
+CARGO_TARGET_DIR=~/.cache/ms20-target-patch-gates; CARGO_NET_OFFLINE=true.
+MS20_PATCH_CACHE=~/.cache/ms20-patch-gates-native-c889e0ad for tests.
 Exit status: 0.
 
    Compiling proc-macro2 v1.0.107
@@ -31,6 +31,6 @@ Exit status: 0.
    Compiling serde_derive v1.0.229
    Compiling plugin-kit-spice v0.2.0 (https://github.com/idlefoundry/plugin-kit?rev=15e79be7117aa4a047205c07d2a3fed2344bc30e#15e79be7)
    Compiling plugin-kit-analysis v0.2.0 (https://github.com/idlefoundry/plugin-kit?rev=15e79be7117aa4a047205c07d2a3fed2344bc30e#15e79be7)
-   Compiling ms20-circuit v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-c889e0ad/crates/ms20-circuit)
-   Compiling ms20-lab v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-c889e0ad/crates/ms20-lab)
+   Compiling ms20-circuit v0.1.0 (~/worktrees/ms20-circuit/wt-c889e0ad/crates/ms20-circuit)
+   Compiling ms20-lab v0.1.0 (~/worktrees/ms20-circuit/wt-c889e0ad/crates/ms20-lab)
     Finished `dev` profile [unoptimized + debuginfo] target(s) in 10.66s

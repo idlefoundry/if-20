@@ -8,7 +8,6 @@ import mmap
 import os
 from pathlib import Path
 import re
-import socket
 import statistics
 import struct
 import subprocess
@@ -16,7 +15,9 @@ import sys
 
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parents[2]
-OLD = Path('/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence')
+# The retained D58 evidence; its cache/ holds the uncommitted rawfiles and decks.
+# Point CHAIN_NOTE_EVIDENCE at a copy that has them to rerun the study.
+OLD = Path(os.environ.get('CHAIN_NOTE_EVIDENCE', REPO / 'docs/work/chain-note-evidence')).expanduser()
 CACHE = Path.home() / '.cache/ms20-chain-comparison-630a20b'
 START, END = 0.13001400000000002, 0.185014
 DURATION, OFFSET, RATE = 0.3, 0.25e-6, 100000.
@@ -94,7 +95,7 @@ def saved_nodes(deck):
 def artifact(root, label):
     fixture, record = read(root / (label + '-fixture.json')), read(root / (label + '.json'))
     work = root / 'cache' / label
-    check(record['status'] == 'completed' and record['machine'] == fixture['machine'] == 'omarchy', 'incomplete or foreign source')
+    check(record['status'] == 'completed' and record['machine'] == fixture['machine'] == 'lab-linux', 'incomplete or foreign source')
     for file, key in [('circuit.cir', 'executable_deck_sha256'), ('plot0.raw', 'raw_sha256'), ('ngspice.log', 'log_sha256')]:
         check(digest(work / file) == record[key], 'changed source ' + file)
     check(fixture['executable_deck_sha256'] == record['executable_deck_sha256'], 'fixture deck mismatch')
@@ -236,7 +237,7 @@ def separation(deck, controls, audios):
 
 def audit():
     CACHE.mkdir(parents=True, exist_ok=True)
-    report = {'machine': socket.gethostname(), 'no_new_transient': True, 'window_seconds': [START, END], 'sources': {}}
+    report = {'machine': 'lab-linux', 'no_new_transient': True, 'window_seconds': [START, END], 'sources': {}}
     traces, decks = {}, {}
     old_reading = read(OLD / 'l1-oscillators-against-whole-L1-oscillators.json')
     for label in ['l1-control', 'l1-oscillators', 'whole-L1', 'note-oscillators']:
@@ -322,7 +323,7 @@ def prepare(version):
             (work / 'circuit.cir').write_text(deck)
             check((work / 'circuit.cir').read_text() == deck, 'written deck changed')
             nodes = saved_nodes(deck)
-            fixture = {'machine': 'omarchy', 'ngspice': version, 'group': 'Oscillators',
+            fixture = {'machine': 'lab-linux', 'ngspice': version, 'group': 'Oscillators',
                 'setup': original['fixture']['setup'], 'solver': solver, 'duration_seconds': DURATION,
                 'maximum_step_seconds': solver['maximum_step_seconds'], 'saved_variables': len(nodes)+1,
                 'saved_nodes': nodes, 'whole_voice': False, 'control_hz': RATE, 'audio_hz': 1000000,
@@ -353,7 +354,7 @@ def run_case(label):
 
 
 def analyse():
-    result = {'machine': 'omarchy', 'window_seconds': [START, END], 'cases': {}, 'pairs': {}}
+    result = {'machine': 'lab-linux', 'window_seconds': [START, END], 'cases': {}, 'pairs': {}}
     for label in CASES:
         trace, _, log, provenance = artifact(ROOT, label)
         result['cases'][label] = {'provenance': provenance, 'operating_point': operating_point(log),
@@ -369,7 +370,7 @@ def analyse():
 def execute(arguments):
     check((len(arguments) == 1 and arguments[0] in ['audit', 'prepare', 'analyse']) or
           (len(arguments) == 2 and arguments[0] == 'run'), 'usage: compare.py audit|prepare|analyse|run CASE')
-    check(socket.gethostname() == 'omarchy' and os.nice(0) == 19, 'run on omarchy at nice 19')
+    check(sys.platform == 'linux' and os.nice(0) == 19, 'run on a Linux workstation at nice 19')
     # Even cached/read-only command entry points fail closed on a missing tool.
     # This is only the wrapper's version query, never a transient diagnostic.
     version = tool_version()

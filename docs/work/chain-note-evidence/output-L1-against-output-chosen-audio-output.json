@@ -1,7 +1,7 @@
 {
   "first": "output-L1",
   "second": "output-chosen-audio",
-  "other_root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-fb85af63/docs/work/chain-note-evidence",
+  "other_root": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence",
   "group": "Output",
   "outputs": {
     "signal_output": {
@@ -64,7 +64,7 @@
   "passes": true,
   "first_deck_sha256": "6308e89e7f2432b47b887a9376d97b0aa8ef4d5d96d00fc3a7a238afab0763ce",
   "second_deck_sha256": "1440c79ec28961392f79421c80cc13814b7f114bc4ae3a3530459d4a7167954e",
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "steady_window_seconds": [
     0.13001400000000002,
     0.185014

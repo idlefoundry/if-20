@@ -1,5 +1,5 @@
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s
-     Running tests/patches.rs (/home/idlewile/.cache/ms20-target-council-fixes/debug/deps/patches-164251c7c03adc29)
+     Running tests/patches.rs (~/.cache/ms20-target-council-fixes/debug/deps/patches-164251c7c03adc29)
 
 running 13 tests
 test cables_reject_two_plugs_in_a_jack_self_connections_and_excluded_phones ... ok

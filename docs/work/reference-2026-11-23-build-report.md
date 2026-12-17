@@ -1,8 +1,8 @@
 # The reference build `REFERENCE_2026_11_23`: worker report
 
 Branch `w/reference-2026-11-23-build` (worktree `~/Code/ms20-circuit-w-reference-2026-11-23-build` on
-omarchy), from `df5a7d1`. Brief: `docs/work/reference-2026-11-23-build.md`. Every simulation is ngspice 47
-on omarchy through plugin-kit-spice's slots and timing lock (the fit driver ran at nice 19 under ionice
+Linux workstation), from `df5a7d1`. Brief: `docs/work/reference-2026-11-23-build.md`. Every simulation is ngspice 47
+on the Linux workstation through plugin-kit-spice's slots and timing lock (the fit driver ran at nice 19 under ionice
 idle); no other machine ran anything. The measurements are `docs/calibration/reference-2026-11-23*`.
 
 ## What was built
@@ -398,14 +398,14 @@ transcription's `22.0 * N` prints differently in the netlist; it was put back.
 
 ## Checks, commit, machines and scratch
 
-All in debug on omarchy, at nice 19 under `ionice -c3` with `CARGO_BUILD_JOBS=4` and the task's own
+All in debug on the Linux workstation, at nice 19 under `ionice -c3` with `CARGO_BUILD_JOBS=4` and the task's own
 `CARGO_TARGET_DIR`, offline:
 
 - `cargo fmt --all -- --check`: passes.
 - `cargo clippy --workspace --all-targets -- -D warnings`: passes (after a full recheck).
 - `REQUIRE_NGSPICE=1 cargo test -p ms20-circuit -p ms20-lab --no-fail-fast` (21:54 to 22:06, load 20 to
   55): 197 passed, 4 failed, 1 ignored (the existing slow `factory_adjustments_are_rederived_and_match_stored_trims`).
-  Three failures were the existing load guards ("omarchy load must be below 24":
+  Three failures were the existing load guards ("host load must be below 24":
   `native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes`,
   `cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool`,
   `every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start`); run alone at load 20.5 at 22:10
@@ -416,7 +416,7 @@ All in debug on omarchy, at nice 19 under `ionice -c3` with `CARGO_BUILD_JOBS=4`
 - The real-time crate `ms20` was not changed; it builds and passes clippy with the new `Build` fields, and
   its tests were not run.
 
-Machines: omarchy only (ngspice 47, `~/.local/opt/ngspice-47`, through plugin-kit-spice's slots); the
+Machines: Linux workstation only (ngspice 47, `~/.local/opt/ngspice-47`, through plugin-kit-spice's slots); the
 Mac only edited files and drove ssh. Scratch: the run cache `~/.cache/ms20-ref23-runs`, the outputs
 `~/.cache/ms20-ref23-out`, the base-commit copy `~/.cache/ms20-ref23-base`, its target
 `~/.cache/ms20-ref23-base-target` and this task's target `~/.cache/ms20-target-ref23-build` were deleted
@@ -426,7 +426,7 @@ after the evidence was copied and the checks passed; none is kept.
 
 Brief: `docs/work/reference-2026-11-23-round2.md`, continuing from 412caf5 on the same branch and worktree.
 The measurements are `docs/calibration/reference-2026-11-23/round2-*.md` and their `laws` objects. Every
-simulation is ngspice 47 on omarchy through plugin-kit-spice's slots and timing lock, at nice 19 under
+simulation is ngspice 47 on the Linux workstation through plugin-kit-spice's slots and timing lock, at nice 19 under
 `ionice -c3`. No other machine ran anything.
 
 | Item | Status | Residual against the measurement |
@@ -818,7 +818,7 @@ The drawn-circuit findings for items 1 to 3 come first.
 
 ## Round 2's checks, commits, machines and scratch
 
-All in debug on omarchy, at nice 19 under `ionice -c3`, with `CARGO_BUILD_JOBS=4` and the task's own
+All in debug on the Linux workstation, at nice 19 under `ionice -c3`, with `CARGO_BUILD_JOBS=4` and the task's own
 `CARGO_TARGET_DIR`, offline, on the code of 47facad (the report commit after it changes only documents):
 
 - `cargo fmt --all -- --check`: passes.
@@ -827,7 +827,7 @@ All in debug on omarchy, at nice 19 under `ionice -c3`, with `CARGO_BUILD_JOBS=4
   60): 206 passed, 1 failed, 1 ignored (the existing slow
   `factory_adjustments_are_rederived_and_match_stored_trims`). Both reference files passed:
   `reference_2026_11_23` 15 of 15 and `reference_2026_11_23_round2` 6 of 6. The one failure was the
-  existing load guard ("omarchy load must be below 24") in
+  existing load guard ("host load must be below 24") in
   `native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes`. Run alone at load 17.9 at 23:42
   (`REQUIRE_NGSPICE=1 cargo test -p ms20-lab --test block_chain -- native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes`),
   it passed.
@@ -839,7 +839,7 @@ Commits on `w/reference-2026-11-23-build`:
 - 47facad: the EG2 bench through R161, the EG2 refits and the evidence;
 - the report commit.
 
-Machines: omarchy only (ngspice 47 through plugin-kit-spice's slots). The Mac only edited files and drove
+Machines: Linux workstation only (ngspice 47 through plugin-kit-spice's slots). The Mac only edited files and drove
 ssh. Scratch was deleted after the evidence was copied and the checks passed: the run cache
 `~/.cache/ms20-r2-runs`, the outputs `~/.cache/ms20-r2-out`, the target `~/.cache/ms20-target-ref23-r2` and
 the helper scripts `~/.cache/ms20-r2-*`. None is kept.
@@ -849,7 +849,7 @@ the helper scripts `~/.cache/ms20-r2-*`. None is kept.
 Brief: `docs/work/reference-2026-11-23-parts.md`, continuing from 22fc367 on the same branch and worktree. The
 owner answered the build's questions 1, 2, 3 and 7 and round 2's question 5 (2026-11-23, late), all on
 `REFERENCE_2026_11_23` and its REV 2 variant only. The lead kept R69 at 19.8 kΩ and REV 2's depth pots on their
-printed letters. Every simulation is ngspice 47 on omarchy through plugin-kit-spice's slots and timing lock, at
+printed letters. Every simulation is ngspice 47 on the Linux workstation through plugin-kit-spice's slots and timing lock, at
 nice 19 under `ionice -c3`. No other machine ran anything.
 
 | Answer | Status | Part | Residual against the measurement |
@@ -1261,7 +1261,7 @@ New file `crates/ms20-lab/tests/reference_2026_11_23_owner.rs`, and the round-1 
 
 ## Checks, commits, machines and scratch
 
-All in debug on omarchy, at nice 19 under `ionice -c3`, with `CARGO_BUILD_JOBS=4` and the task's own
+All in debug on the Linux workstation, at nice 19 under `ionice -c3`, with `CARGO_BUILD_JOBS=4` and the task's own
 `CARGO_TARGET_DIR` (`~/.cache/ms20-ref23-owner/target`), offline, on the code of 992aab6 (the report commit
 after it changes only documents):
 
@@ -1270,7 +1270,7 @@ after it changes only documents):
 - `REQUIRE_NGSPICE=1 cargo test -p ms20-circuit -p ms20-lab --no-fail-fast` (01:55 to 02:05, load 32 to 43):
   212 passed, 1 failed, 1 ignored (the existing slow `factory_adjustments_are_rederived_and_match_stored_trims`).
   The three reference files passed: `reference_2026_11_23` 15 of 15, `reference_2026_11_23_owner` 6 of 6 and
-  `reference_2026_11_23_round2` 6 of 6. The one failure was the existing load guard ("omarchy load must be
+  `reference_2026_11_23_round2` 6 of 6. The one failure was the existing load guard ("Linux workstation load must be
   below 24") in `native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes`. Its rerun alone is given at the end of this part.
 - An earlier full run on 9fd5ead (01:04 to 01:15) failed `peak_marks_match` (REV 1 high-pass PEAK 6 at
   11.147 dB, the open take's load) and `fm_depth_marks_match` (FM MG mark 2, R55); both laws were refitted
@@ -1287,7 +1287,7 @@ Commits on `w/reference-2026-11-23-build`:
 - the report commit, with the evidence in `reference-2026-11-23-build-evidence/owner/` (its README lists the
   files).
 
-Machines: omarchy only (ngspice 47, `~/.local/opt/ngspice-47`, through plugin-kit-spice's slots). The Mac only
+Machines: Linux workstation only (ngspice 47, `~/.local/opt/ngspice-47`, through plugin-kit-spice's slots). The Mac only
 edited files and drove ssh. Scratch was deleted after the evidence was copied and the checks passed: the run
 cache `~/.cache/ms20-ref23-owner/runs`, the target `~/.cache/ms20-ref23-owner/target`, and the helper
 scripts and logs beside them. None is kept.
@@ -1314,7 +1314,7 @@ native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes`), it passed.
 
 Brief: `docs/work/reference-2026-11-23-hp-peak.md`, continuing from 7c4f330 on the same branch and worktree. It
 answers the "Owner's answers" part's question 1 under the owner's decision 1 (measured laws that match the
-hardware). Every simulation is ngspice 47 on omarchy through plugin-kit-spice's slots and timing lock, at nice 19
+hardware). Every simulation is ngspice 47 on the Linux workstation through plugin-kit-spice's slots and timing lock, at nice 19
 under `ionice -c3`, on the loaded bench (LP OUT loaded by the KLM-307 VCA at SUSTAIN 10). No other machine ran
 anything.
 
@@ -1565,7 +1565,7 @@ failed: "HighPass PEAK 4: 7.7819506285437745 dB, measured 7.3". Restored, it pas
 
 ## Checks, commits, machines and scratch
 
-All in debug on omarchy, at nice 19 under `ionice -c3`, with `CARGO_BUILD_JOBS=4` and the task's own
+All in debug on the Linux workstation, at nice 19 under `ionice -c3`, with `CARGO_BUILD_JOBS=4` and the task's own
 `CARGO_TARGET_DIR` (`~/.cache/ms20-hp-peak/target`), offline, on the code of 6c4d17e (the report commit after it
 changes only documents):
 
@@ -1575,7 +1575,7 @@ changes only documents):
   24): 213 passed, 1 failed, 1 ignored (the existing slow `factory_adjustments_are_rederived_and_match_stored_trims`).
   All four reference files passed: `reference_2026_11_23` 15 of 15, `reference_2026_11_23_hp_peak` 1 of 1,
   `reference_2026_11_23_owner` 6 of 6 and `reference_2026_11_23_round2` 6 of 6. The one failure was the existing
-  load guard ("omarchy load must be below 24") in `native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes`.
+  load guard ("host load must be below 24") in `native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes`.
   Run alone at load 20.6 at 03:34
   (`REQUIRE_NGSPICE=1 cargo test -p ms20-lab --test block_chain -- native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes`),
   it passed.
@@ -1593,7 +1593,7 @@ Commits on `w/reference-2026-11-23-build`:
 - the report commit, with the evidence in `reference-2026-11-23-build-evidence/hp-peak/` (the README lists the
   files).
 
-Machines: omarchy only (ngspice 47 through plugin-kit-spice's slots). The Mac only edited files and drove ssh.
+Machines: Linux workstation only (ngspice 47 through plugin-kit-spice's slots). The Mac only edited files and drove ssh.
 Scratch was deleted after the evidence was copied and the checks passed: the run cache `~/.cache/ms20-hp-peak/runs`,
 the target `~/.cache/ms20-hp-peak/target`, and the helper scripts and logs beside them. None is kept. /home had
 17 GB free when the task started.
@@ -1608,7 +1608,7 @@ filters.md, round2-filters.md and their results JSON in this repository.
 
 Brief: `docs/work/reference-2026-11-23-pwm-in.md` (Part A), continuing from ae95a09 on the same branch and worktree.
 It carries out the lead's decision on the "High-pass PEAK reading" part's question 2. Every simulation is ngspice 47
-on omarchy through plugin-kit-spice's slots and timing lock, at nice 19 under `ionice -c3`, on the loaded bench (LP
+on the Linux workstation through plugin-kit-spice's slots and timing lock, at nice 19 under `ionice -c3`, on the loaded bench (LP
 OUT loaded by the KLM-307 VCA at SUSTAIN 10). No other machine ran anything.
 
 | Item | Status | Result |
@@ -1756,7 +1756,7 @@ benches, mark 7 reads −0.056 dB, past `rev2_peak_marks_match`'s 0.05 dB.
 # PWM IN
 
 Brief: `docs/work/reference-2026-11-23-pwm-in.md` (Part B), on the same branch after Part A. Every simulation is
-ngspice 47 on omarchy through plugin-kit-spice's slots and timing lock, at nice 19 under `ionice -c3`. No other machine
+ngspice 47 on the Linux workstation through plugin-kit-spice's slots and timing lock, at nice 19 under `ionice -c3`. No other machine
 ran anything.
 
 | Item | Status | Result |
@@ -1907,7 +1907,7 @@ failed: "PW 4: 8.170006567963027 points per volt against 7.79". Restored, it pas
 
 ## Checks, commits, machines and scratch (both parts)
 
-All in debug on omarchy, at nice 19 under `ionice -c3`, with `CARGO_BUILD_JOBS=4` and the task's own
+All in debug on the Linux workstation, at nice 19 under `ionice -c3`, with `CARGO_BUILD_JOBS=4` and the task's own
 `CARGO_TARGET_DIR` (`~/.cache/ms20-pwm-in/target`), offline, on the code of db483c8 (the report commit after it changes
 only documents):
 
@@ -1933,7 +1933,7 @@ Commits on `w/reference-2026-11-23-build`:
 - the report commit, with the evidence in `reference-2026-11-23-build-evidence/open-take/` and `pwm-in/` (the README
   lists the files).
 
-Machines: omarchy only (ngspice 47, `~/.local/opt/ngspice-47`, through plugin-kit-spice's slots). The Mac only edited
+Machines: Linux workstation only (ngspice 47, `~/.local/opt/ngspice-47`, through plugin-kit-spice's slots). The Mac only edited
 files and drove ssh. Scratch was deleted after the evidence was copied and the checks passed: the run cache
 `~/.cache/ms20-pwm-in/runs`, the target `~/.cache/ms20-pwm-in/target`, and the helper scripts and logs beside them.
 None is kept. /home had 48 GB free when the task started.

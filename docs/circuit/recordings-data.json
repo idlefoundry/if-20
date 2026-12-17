@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "measurement_code_commit": "03bdb080fcd18daa8071c69ac43f53c3a3c5ca5a",
   "measurements": "ms20-lab::measurements; plugin-kit-analysis FFT at the workspace pin",
   "source_manifest_sha256": "25d610c470e81dbe3c4f22b8445e865d17ed6878e05962a1d49c29d775cb62d5",

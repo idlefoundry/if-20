@@ -1,6 +1,6 @@
 # Sources audit report
 
-Completed on omarchy on 2026-10-06, at nice 19, on branch `w/sources-audit`.
+Completed on the Linux workstation on 2026-10-06, at nice 19, on branch `w/sources-audit`.
 The archive inspected was `2c6745690b1088bcb63b0e00da14bc12d3cd5aa3`.
 Twenty-five sources, 43,389,282 bytes, were copied or verified in `~/.cache/ms20-sources`.
 Every source and destination SHA-256 matched; no download, build or simulation ran.

@@ -7,7 +7,7 @@
 //! sections) with PW 0 and 0.5, and C-4 (1 section); VCO 2 at C-1, C-3 and C-4.
 //!
 //! The saws are guarded at the brief's scale (0.02 dB). The triangle and the pulses are guarded at
-//! ceilings a little above this test's first figures on omarchy, a recorded shortfall where above
+//! ceilings a little above this test's first figures on the Linux workstation, a recorded shortfall where above
 //! the brief's 0.05 dB (`docs/work/rt-vco-hi-2-report.md`).
 //!
 //! On both hardware references' calibrations: on 2026-11-23 VCO 1's PW reference is the PWM IN
@@ -42,12 +42,12 @@ struct Case {
     /// KLU carries the stiff VCO 1 reset through the points where SPARSE loses convergence.
     klu: bool,
     /// The triangle's and the pulse's ceilings, dB: a little above this test's first figures on
-    /// omarchy (2026-11-09), a recorded shortfall where above the brief's 0.05.
+    /// Linux workstation (2026-11-09), a recorded shortfall where above the brief's 0.05.
     triangle: f64,
     pulse: f64,
 }
 
-/// VCO 1 at C-3 (2 sections) with PW 0 is left out: ngspice 47 on omarchy (KLU) stops at 0.682 s
+/// VCO 1 at C-3 (2 sections) with PW 0 is left out: ngspice 47 on the Linux workstation (KLU) stops at 0.682 s
 /// with "timestep too small" at Q5 in that deck; on the Windows machine (SPARSE) it ran, and the
 /// model was within 0.17 dB of it (`docs/realtime/rt-vco-hi-2/shapers/round9-cheaper.txt`).
 const CASES: [Case; 6] = [
@@ -108,7 +108,7 @@ const CASES: [Case; 6] = [
     },
 ];
 
-/// 2026-11-23's cases: 2026-11-06's, with two bounded shortfalls and one case left out (omarchy,
+/// 2026-11-23's cases: 2026-11-06's, with two bounded shortfalls and one case left out (Linux workstation,
 /// 2026-11-24; per-harmonic figures in
 /// `docs/work/reference-2026-11-23-vco-merge-evidence/probe-shapers-pulse.log`).
 /// - VCO 2's narrow pulse: R69 at 19.8 kohm moves its spectral null. At C-1 the worst figure is at
@@ -117,7 +117,7 @@ const CASES: [Case; 6] = [
 ///   the 18th (-28.4 dB) and 0.42 dB at the 19th, harmonics 1 to 10 within 0.04 dB, against 0.19 dB
 ///   at the 19th (-26.5 dB) on 2026-11-06. The same recorded mechanism: what remains of each edge's
 ///   timing (a fraction of a microsecond) weighs most near the null. Ceilings 2.1 and 0.55 dB.
-/// - VCO 1 at C-4 (1 section) with PW 0 is left out: ngspice 47 on omarchy (KLU) stops that deck at
+/// - VCO 1 at C-4 (1 section) with PW 0 is left out: ngspice 47 on the Linux workstation (KLU) stops that deck at
 ///   22.05 ms with "timestep too small" at Q5, as it stopped 2026-11-06's VCO 1 at C-3 with PW 0;
 ///   the reference's solver is not changed to make it run. On 2026-11-23 VCO 1's section differs
 ///   from 2026-11-06's only in the PW divider (R10 402 kohm and the PWM IN normal).
@@ -276,7 +276,7 @@ fn ref23_shapers_match_ngspice() {
 }
 
 /// VCO 1 at C-4 (1 section) on 2026-11-23 with PW 0.5, in place of the PW 0 case ngspice on
-/// omarchy cannot run (the lead's decision on the VCO merge's question 2). ngspice 47 on omarchy
+/// Linux workstation cannot run (the lead's decision on the VCO merge's question 2). ngspice 47 on the Linux workstation
 /// (KLU) runs it. Found (2026-11-24): the saw within 0.0151 dB, the triangle 2.7547 dB (the same
 /// figure as 2026-11-06's C-4, its recorded shortfall, ceiling 2.9), the pulse 0.0832 dB.
 const CASE_23_C4: [Case; 1] = [Case {
@@ -346,7 +346,7 @@ fn check(cal: Calibration, cases: &[Case], saw_ceiling: f64) {
                     .expect("section");
                     let linear_solver = if case.klu { "klu " } else { "" };
                     let mut deck = format!(
-                        "MS-20 {id} section and shapers, ideal CV; omarchy\n.temp 25\n.options {linear_solver}method=gear maxord=2 reltol=1e-6 abstol=1e-14 vntol=1e-9 chgtol=1e-18 trtol=1\n"
+                        "MS-20 {id} section and shapers, ideal CV; Linux workstation\n.temp 25\n.options {linear_solver}method=gear maxord=2 reltol=1e-6 abstol=1e-14 vntol=1e-9 chgtol=1e-18 trtol=1\n"
                     );
                     deck.push_str(&ms20_lab::models::library());
                     for (rail, volts) in ms20_circuit::circuit::RAILS {

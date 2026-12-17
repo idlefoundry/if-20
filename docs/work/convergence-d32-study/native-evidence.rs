@@ -72,7 +72,7 @@ fn main() {
         .map(|node| (node.to_string(), json!(plot.vec(node).last())))
         .collect();
     note::write_json(&out.join("failure-evidence.json"),&json!({
-        "machine":"omarchy","ngspice":"ngspice-47","source":"retained partial plot0.raw; no new transient",
+        "machine":"lab-linux","ngspice":"ngspice-47","source":"retained partial plot0.raw; no new transient",
         "case":Case::Plain,"solver":LADDER[4],"requested_duration_seconds":DURATION,"reached_seconds":reached,
         "short_run_rejected":voice::validate_with_step(&plot,DURATION,LADDER[4].maximum_step_seconds).is_err(),
         "hold_voltage_at_20_ms":measurements::voltage_at(&plot,"keyboard_key_storage",voice::PREVIOUS_NOTE_HOLD),

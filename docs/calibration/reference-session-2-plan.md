@@ -14,7 +14,7 @@ moved since the last take ringed in red; the owner sets them, photographs the pa
 No knob turns during a take. Filter, level and waveform takes are the first session's 5 s clip
 (FMARK: MIDI 60 from 1 s to 4 s).
 
-**Before the session (agent, on the Mac, after the OK):**
+**Before the session (worker, on the Mac, after the OK):**
 1. Three new MIDI clips in the capture project, at MIDI 60 as the others: EGT (20 s; a note from
    1 s to 9 s), EGL (60 s; a note from 1 s to 31 s), EGH (30 s; a 0.1 s note at 1 s). `capture.py`
    finds clips by name in `capture-setup.json`, so each is one entry there.

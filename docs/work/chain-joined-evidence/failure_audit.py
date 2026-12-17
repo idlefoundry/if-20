@@ -34,7 +34,7 @@ def audit():
     collapse = re.search(r'Timestep too small; time = ([^,]+), timestep = ([^:]+): trouble with (.+)', log)
     p.check(collapse is not None, 'missing native collapse')
     unavailable = {'passes': False, 'reason': 'Native collapse at 0.578052 ms precedes the 20 ms held check, 70.014 ms readiness deadline and 130.014 ms measurement window.'}
-    result = {'tool': version, 'machine': 'omarchy', 'record': record, 'partial_raw_validation': summary,
+    result = {'tool': version, 'machine': 'lab-linux', 'record': record, 'partial_raw_validation': summary,
         'operating_point': p.operating_point(log), 'all_initial_saved_values': initial,
         'all_final_saved_values': final, 'key_sources': [l for l in deck.splitlines() if l.startswith('v_note_')],
         'fixture_inventory': f['inventory'], 'native_readiness': unavailable,

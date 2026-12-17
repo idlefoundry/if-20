@@ -1,6 +1,6 @@
 # Worker brief: the reference as a chain of blocks
 
-Written 2026-10-07 by the lead for one Codex worker. Read `AGENTS.md`, `docs/brief.md`,
+Written 2026-10-07 by the lead for one worker. Read the shared-machine rules, `docs/brief.md`,
 `docs/decisions.md` (D28 to D44, D42 in particular), `docs/circuit/convergence.md` (the first two
 studies; a third, with a 1 pF stray capacitance on every node, made the collapses worse: 18 of 28
 runs against 11, on branch `w/convergence-3`, not part of this task) and `docs/work/smoothness/README.md` first.
@@ -52,12 +52,12 @@ and measures.
 
 `docs/decisions.md`, `docs/work/STATUS.md`, `docs/circuit/assumptions.md` (the lead's), the
 sections' parts, the device cards, the trims, `main`, any other branch, any remote,
-`~/Code/ms20-reference`, other repositories, the machine's settings, other agents' processes. No
+`~/Code/ms20-reference`, other repositories, the machine's settings, other users' processes. No
 push, no merge, no download.
 
 ## Machines
 
-omarchy when its load is below 24, otherwise the Windows machine through the kit's native slots;
+Linux workstation when its load is below 24, otherwise the Windows machine through the kit's native slots;
 all of one comparison on one machine, recorded.
 
 ## Done when

@@ -1821,7 +1821,7 @@ impl LfoPanelAssets {
         let face = Pixmap::decode_png(LFO_FACE_PNG).expect("lfo-face-3d.png");
         let b = manifest.sprites["illum_btn_xs"].clone();
         let btn = slice_atlas(
-            crate::panel::atlas::mini(),
+            &crate::panel::atlas::mini(),
             b.cell_w,
             b.cell_h,
             b.cols,
@@ -1829,7 +1829,7 @@ impl LfoPanelAssets {
         );
         let k = manifest.sprites["knob_small"].clone();
         let knob_frames = slice_atlas(
-            crate::panel::atlas::small(),
+            &crate::panel::atlas::small(),
             k.cell_w,
             k.cell_h,
             k.cols,
@@ -2735,7 +2735,7 @@ pub fn popup_hover_zone_contains(
 }
 
 /// Draws the CA-72-style floating dark pop-up card with one interactive bipolar depth dial per
-/// LFO modulating `anchor` (matching `ca72-mc79cmp/docs/images/quick-start/05-lfo.png`).
+/// LFO modulating `anchor` (matching the CA-72's quick-start LFO figure).
 pub fn draw_lfo_depth_popup(
     pixmap: &mut Pixmap,
     anchor: KnobAnchor,

@@ -80,19 +80,29 @@ sha() {
     if command -v sha256sum > /dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1
 }
 
+# Unpacks the zip $1 into the current folder with the first extractor that works, in the order
+# unzip, 7z, python3, python, PowerShell's Expand-Archive. One that is installed but fails (a
+# Windows Store python3 stub, a broken 7z) moves on to the next instead of ending the run under
+# set -e; only when every one fails does this return 1. scripts/test-validate-extract.sh tests it.
 extract_zip() {
-    if command -v unzip >/dev/null; then
-        unzip -o -q "$1"
-    elif command -v 7z >/dev/null; then
-        7z x -y "$1" >/dev/null
-    elif command -v python3 >/dev/null; then
-        python3 -m zipfile -e "$1" .
-    elif command -v python >/dev/null; then
-        python -m zipfile -e "$1" .
-    else
-        ZIP_NAME="$1" powershell -NoProfile -NonInteractive -Command \
-            'Expand-Archive -LiteralPath $env:ZIP_NAME -DestinationPath . -Force -ErrorAction Stop'
-    fi
+    local zip="$1" tool
+    for tool in unzip 7z python3 python powershell; do
+        command -v "$tool" >/dev/null || continue
+        if case "$tool" in
+            unzip) unzip -o -q "$zip" ;;
+            7z) 7z x -y "$zip" >/dev/null ;;
+            python3 | python) "$tool" -m zipfile -e "$zip" . ;;
+            powershell)
+                ZIP_NAME="$zip" powershell -NoProfile -NonInteractive -Command \
+                    'Expand-Archive -LiteralPath $env:ZIP_NAME -DestinationPath . -Force -ErrorAction Stop'
+                ;;
+        esac; then
+            return 0
+        fi
+        echo "validate.sh: $tool could not unpack $zip; trying the next extractor" >&2
+    done
+    echo "validate.sh: no extractor could unpack $zip (unzip, 7z, python3, python, PowerShell)" >&2
+    return 1
 }
 
 # A release asset into a folder, checked against its SHA-256 and unpacked.

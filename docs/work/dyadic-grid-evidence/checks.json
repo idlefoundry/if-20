@@ -1,10 +1,10 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "recorded_utc": "2026-11-04T20:45:29.661020+00:00",
   "source_commit": "be3efb2",
   "result_commit": "ad5beee",
   "environment": {
-    "CARGO_TARGET_DIR": "/home/idlewile/.cache/ms20-target-dyadic-grid",
+    "CARGO_TARGET_DIR": "~/.cache/ms20-target-dyadic-grid",
     "CARGO_BUILD_JOBS": "4",
     "REQUIRE_NGSPICE": "1",
     "MS20_CHAIN_SHARE_SLOTS": "1",

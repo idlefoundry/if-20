@@ -1,7 +1,7 @@
 {
   "method": "Bias inference for the unchanged LEVEL=1 card at TEMP=TNOM=25 C, GAMMA default 0 and VTO 1.5 V; effective NMOS source is the lower-potential channel terminal.",
   "limitation": "These are accepted node biases, not saved MOS1 device-region flags or rejected iterates. This supports the cutoff hypothesis but does not measure capacitance or establish a correction.",
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "new_simulations": 0,
   "raw_sha256": "f259df44c244fb8dafc564f6f3829b1c8a6e262891008359cfc216f66a99dec1",
   "raw_points": 680,

@@ -11,9 +11,9 @@ Written 2026-11-08 by the lead, for the worker who built `ms20::hi::rev1`. Read 
    its own test and a ceiling a little above its figure; the four-times tests unchanged.
 3. **Its cost,** paced under the exclusive lock with the load recorded: default, LP 7 PEAK 7, and
    the costliest settings, with the worst block under 34 % of the period.
-4. **A listening comparison** on the Tailscale page: ngspice, the four-times model and HI side by
+4. **A listening comparison** on the local-network listening page: ngspice, the four-times model and HI side by
    side at LP 7 PEAK 7, the EG2 sweep, and a self-oscillating mark (6 or 8), labelled honestly with
-   each one's measured distance; verified from another tailnet machine.
+   each one's measured distance; verified from another local-network machine.
 
 Branch: `git fetch origin && git switch -c w/rt-filter-hi-mode origin/w/realtime` in your
 checkout; the rules as before (nice 19, `ionice -c3`, `CARGO_BUILD_JOBS=4`, the lock for timing,

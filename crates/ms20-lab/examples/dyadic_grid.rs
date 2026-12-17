@@ -106,7 +106,7 @@ fn prepare(baseline: &Path, study: &Path, out: &Path) -> Result<(), String> {
     std::fs::write(path, &deck).map_err(|e| e.to_string())?;
     note::write_json(
         &out.join("fixture.json"),
-        &json!({"machine":"omarchy",
+        &json!({"machine":"lab-linux",
         "baseline_deck":baseline,"baseline_executable_sha256":BASE_HASH,
         "L3q_executable_sha256":hash(deck.as_bytes()),"native_duration_seconds":NATIVE_END,
         "stop_seconds":STOP,"endpoint_extension_seconds":STOP-NATIVE_END,

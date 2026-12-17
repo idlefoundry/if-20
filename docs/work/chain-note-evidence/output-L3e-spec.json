@@ -85,12 +85,12 @@
   "sources": [
     {
       "kind": "recorded",
-      "root": "/home/idlewile/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study",
+      "root": "~/Code/ms20-circuit-w-block-chain/docs/work/block-chain-uniform-study",
       "label": "fixed-control-input"
     },
     {
       "kind": "artifact",
-      "root": "/home/idlewile/.t3/worktrees/ms20-circuit/t3-ea8c8df4/docs/work/filters-l3-evidence/offset",
+      "root": "~/worktrees/ms20-circuit/wt-ea8c8df4/docs/work/filters-l3-evidence/offset",
       "label": "L1"
     }
   ]

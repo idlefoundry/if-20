@@ -63,4 +63,4 @@ Record those differences explicitly rather than attributing them to vintage part
 
 Hash and retain owner-supplied originals with provenance when provided. No file
 has been received or measured yet. Publish any resulting listening previews on
-https://[tailnet-host-redacted]:8443/ and verify from another tailnet machine.
+https://[local-host]:8443/ and verify from another local-network machine.

@@ -97,7 +97,7 @@ for key, trace, reference in [('chain', model, 'first'), ('whole', whole, 'secon
         expected = COMPARISON['outputs']['oscillators'][reference]['periods_seconds'][index]
         assert abs(reading['mean_period_seconds']/expected-1) < 1e-10
         readings[key][node] = reading
-report = {'machine': 'omarchy', 'no_simulation_launched': True, 'window_seconds': [START, END],
+report = {'machine': 'lab-linux', 'no_simulation_launched': True, 'window_seconds': [START, END],
           'native_period_readings': readings,
           'native_input_errors_steady': voltage_errors(model, whole, START, END),
           'native_input_errors_prefix': voltage_errors(model, whole, 0., END),

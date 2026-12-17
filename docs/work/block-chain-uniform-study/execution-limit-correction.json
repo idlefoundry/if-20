@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "attempt_cache_key": "1357e91fbc0ed98bda8678d0d96171c73c515677aea800c73c763ed8016ab320",
   "execution_limit_evidence": {
     "cpu_limit_seconds": 3600,

@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "pairs": {
     "L1": {
       "identical_without_replay_sources": true,

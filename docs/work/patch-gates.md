@@ -1,6 +1,6 @@
 # Worker brief: the fourteen manual patch gates on the current reference
 
-Written 2026-11-08 by the lead for one Codex worker. Read `AGENTS.md`, `docs/brief.md`, the last
+Written 2026-11-08 by the lead for one worker. Read the shared-machine rules, `docs/brief.md`, the last
 records of `docs/decisions.md` (D43, D49, D55, D99) and `docs/work/patches-report.md` first.
 
 ## The task and why
@@ -10,7 +10,7 @@ start) are recorded in `docs/work/patches-gates/` with each deck's hash. Since t
 cards (D49), the factory trims (D55) and the CD4007's junction charge (D99) changed the decks, so
 `retained_manual_gate_records_match_every_current_deck_and_complete_all_14_runs` fails on stale
 hashes, and every worker skips the three patch tests. The gates refuse to run above a load of 24;
-omarchy's load is now about 1.
+the Linux workstation's load is now about 1.
 
 1. Run the fourteen gates on `main` as it is, through the lab's own patch-gate code, and
    regenerate `docs/work/patches-gates/` (its records, logs and `results.json`) with the machine
@@ -25,7 +25,7 @@ omarchy's load is now about 1.
 ## Branch and machine
 
 Your own checkout, on a new branch: `git switch -c w/patch-gates main`. Your own
-`CARGO_TARGET_DIR` (`~/.cache/ms20-target-patch-gates`). omarchy, at nice 19 under `ionice -c3`,
+`CARGO_TARGET_DIR` (`~/.cache/ms20-target-patch-gates`). Linux workstation, at nice 19 under `ionice -c3`,
 `CARGO_BUILD_JOBS=4`, ngspice only through the lab's runner. If the load rises above 24, wait for
 it as the gate requires; never bypass the gate.
 
@@ -33,7 +33,7 @@ it as the gate requires; never bypass the gate.
 
 `docs/decisions.md`, `docs/work/STATUS.md`, `docs/circuit/assumptions.md` (the lead's), any part,
 card, trim, solver setting, tolerance or gate condition, `main`, any other branch, any remote,
-other repositories, the machine's settings, other agents' processes. No push, no merge, no
+other repositories, the machine's settings, other users' processes. No push, no merge, no
 download.
 
 ## Done when
@@ -44,4 +44,4 @@ download.
   recorded as findings.
 - `docs/work/patch-gates-report.md`: at most 25 lines of plain prose, with the commits.
 
-Commit as you go; nothing left uncommitted at the end. Stop rule as `AGENTS.md`.
+Commit as you go; nothing left uncommitted at the end. Stop rule as the shared-machine rules.

@@ -1,4 +1,4 @@
-# omarchy, ngspice 47 (KLU) through plugin-kit-spice, cargo test --release -p ms20 --test shapers, REQUIRE_NGSPICE=1; the references from the first two runs (2026-11-09), this pass from the cache at the commit that adds this file
+# Linux workstation, ngspice 47 (KLU) through plugin-kit-spice, cargo test --release -p ms20 --test shapers, REQUIRE_NGSPICE=1; the references from the first two runs (2026-11-09), this pass from the cache at the commit that adds this file
 vco1 2 sections, 4.1914 V, PW 0.5: saw harmonics 1 to 20 within 0.0055 dB
 vco1 2 sections, 4.1914 V, PW 0.5: triangle harmonics 1 to 20 within 1.1833 dB
 vco1 2 sections, 4.1914 V, PW 0.5: pulse harmonics 1 to 20 within 0.1551 dB

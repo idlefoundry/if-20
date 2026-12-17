@@ -1,11 +1,11 @@
     Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
-     Running unittests src/lib.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/ms20_circuit-361f4e1a136e5f13)
+     Running unittests src/lib.rs (~/.cache/ms20-target-chain-comparison/debug/deps/ms20_circuit-361f4e1a136e5f13)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src/lib.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/ms20_lab-d06dcb657effedcf)
+     Running unittests src/lib.rs (~/.cache/ms20-target-chain-comparison/debug/deps/ms20_lab-d06dcb657effedcf)
 
 running 7 tests
 test block_chain::calibration_endpoint_tests::calibration_stop_matches_replay_and_only_identified_endpoint_failures_are_retried ... ok
@@ -18,19 +18,19 @@ test calibrate::pitch_chain::tests::keyboard_trim_changes_invalidate_control_dec
 
 test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 
-     Running unittests src/bin/measure-recording.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/measure_recording-3c6f5cd162303d22)
+     Running unittests src/bin/measure-recording.rs (~/.cache/ms20-target-chain-comparison/debug/deps/measure_recording-3c6f5cd162303d22)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src/bin/ms20-lab.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/ms20_lab-df5e98c8e4f75da1)
+     Running unittests src/bin/ms20-lab.rs (~/.cache/ms20-target-chain-comparison/debug/deps/ms20_lab-df5e98c8e4f75da1)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/aux_equivalence.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/aux_equivalence-d523555d53d43274)
+     Running tests/aux_equivalence.rs (~/.cache/ms20-target-chain-comparison/debug/deps/aux_equivalence-d523555d53d43274)
 
 running 2 tests
 test auxiliary_equivalence_rejects_mutated_values_nodes_models_helpers_and_inventory ... ok
@@ -38,7 +38,7 @@ test reviewed_auxiliary_and_archive_esp_elements_map_both_ways_with_named_fixes 
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests/aux_runs.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/aux_runs-793770bc7512c429)
+     Running tests/aux_runs.rs (~/.cache/ms20-target-chain-comparison/debug/deps/aux_runs-793770bc7512c429)
 
 running 4 tests
 test auxiliary_runner_fails_on_missing_tool_and_invalid_inputs ... ok
@@ -48,7 +48,7 @@ test seeded_noise_is_inline_repeatable_and_in_series_with_breakdown ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
 
-     Running tests/aux_tables.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/aux_tables-dda6a60e43d95ed1)
+     Running tests/aux_tables.rs (~/.cache/ms20-target-chain-comparison/debug/deps/aux_tables-dda6a60e43d95ed1)
 
 running 4 tests
 test aux_inventory_classes_and_package_pins_match_sources ... ok
@@ -58,7 +58,7 @@ test wheel_track_and_button_states_preserve_the_drawn_total ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/block_chain.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/block_chain-5d1ef06cd139b9a2)
+     Running tests/block_chain.rs (~/.cache/ms20-target-chain-comparison/debug/deps/block_chain-5d1ef06cd139b9a2)
 
 running 12 tests
 test group_comparisons_enforce_every_d40_target_and_reject_nan_short_and_missing_measures ... ok
@@ -76,7 +76,7 @@ test uniform_replay_integrates_irregular_native_traces_without_tiny_breakpoints 
 
 test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.21s
 
-     Running tests/calibration.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/calibration-e1eda320c019001f)
+     Running tests/calibration.rs (~/.cache/ms20-target-chain-comparison/debug/deps/calibration-e1eda320c019001f)
 
 running 13 tests
 test calibration_output_period_rejects_secondary_lobe_crossings_without_relaxing_steadiness ... ok
@@ -95,7 +95,7 @@ test voice_uses_factory_trims_without_archive_overrides ... ok
 
 test result: ok. 12 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests/convergence.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/convergence-8fe47473cf545b55)
+     Running tests/convergence.rs (~/.cache/ms20-target-chain-comparison/debug/deps/convergence-8fe47473cf545b55)
 
 running 16 tests
 test a_completed_rung_can_be_measured_despite_a_failed_start_guard ... ok
@@ -117,7 +117,7 @@ test study_cases_keep_the_connected_voice_and_d28_start ... ok
 
 test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.94s
 
-     Running tests/devices.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/devices-6cf5633118f23069)
+     Running tests/devices.rs (~/.cache/ms20-target-chain-comparison/debug/deps/devices-6cf5633118f23069)
 
 running 33 tests
 test avalanche_breakdown_and_capacitance_assumption_regression ... ok
@@ -156,7 +156,7 @@ test upc339_proxy_response_saturation_sink_and_bias ... ok
 
 test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
 
-     Running tests/esp.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/esp-86395d5e90273256)
+     Running tests/esp.rs (~/.cache/ms20-target-chain-comparison/debug/deps/esp-86395d5e90273256)
 
 running 8 tests
 test esp_ac_guard_rejects_nonfinite_short_missing_and_wrong_frequency_grid ... ok
@@ -170,7 +170,7 @@ test esp_tone_burst_matches_the_drawing_discharge_and_trigger_levels ... ok
 
 test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 129.86s
 
-     Running tests/filters_equivalence.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/filters_equivalence-662afde00efe4e3c)
+     Running tests/filters_equivalence.rs (~/.cache/ms20-target-chain-comparison/debug/deps/filters_equivalence-662afde00efe4e3c)
 
 running 2 tests
 test filter_equivalence_rejects_changed_values_nodes_models_missing_and_extra_parts ... ok
@@ -178,7 +178,7 @@ test reviewed_filter_vca_envelope_mg_elements_and_typed_parts_are_bijective ... 
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests/filters_runs.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/filters_runs-ae68adc40928bf87)
+     Running tests/filters_runs.rs (~/.cache/ms20-target-chain-comparison/debug/deps/filters_runs-ae68adc40928bf87)
 
 running 4 tests
 test each_filter_side_section_and_all_twelve_voice_sections_converge_for_five_ms ... ok
@@ -188,7 +188,7 @@ test filter_runner_fails_on_a_missing_tool ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.19s
 
-     Running tests/filters_tables.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/filters_tables-e7692ff024be920e)
+     Running tests/filters_tables.rs (~/.cache/ms20-target-chain-comparison/debug/deps/filters_tables-e7692ff024be920e)
 
 running 3 tests
 test filter_inventory_classes_and_package_pins_match_sources ... ok
@@ -197,7 +197,7 @@ test review_fixes_rank_alternatives_and_open_readings_remain_explicit ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/isolate.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/isolate-0016eb1d5c956e1d)
+     Running tests/isolate.rs (~/.cache/ms20-target-chain-comparison/debug/deps/isolate-0016eb1d5c956e1d)
 
 running 3 tests
 test diagnostic_slopes_recover_known_signal_and_reject_nan_short_missing_or_bad_time ... ok
@@ -206,14 +206,14 @@ test isolation_runner_rejects_missing_tool_before_using_retained_files ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 
-     Running tests/korg35_devices.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/korg35_devices-c77a162f3684aa27)
+     Running tests/korg35_devices.rs (~/.cache/ms20-target-chain-comparison/debug/deps/korg35_devices-c77a162f3684aa27)
 
 running 1 test
 test all_sections_outside_korg35_chips_keep_byte_identical_netlists ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/patches.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/patches-164251c7c03adc29)
+     Running tests/patches.rs (~/.cache/ms20-target-chain-comparison/debug/deps/patches-164251c7c03adc29)
 
 running 9 tests
 test all_35_jacks_and_exactly_nine_drawn_normals_match_typed_nets ... ok
@@ -228,7 +228,7 @@ test unswitched_jacks_keep_their_permanent_connections_and_no_normal_is_invented
 
 test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.03s
 
-     Running tests/pitch_equivalence.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/pitch_equivalence-9d95a4e2601ff302)
+     Running tests/pitch_equivalence.rs (~/.cache/ms20-target-chain-comparison/debug/deps/pitch_equivalence-9d95a4e2601ff302)
 
 running 2 tests
 test equivalence_rejects_changed_values_nodes_models_missing_and_extra_parts ... ok
@@ -236,7 +236,7 @@ test reviewed_pitch_elements_and_typed_parts_are_bijective_with_named_fixes ... 
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests/pitch_runs.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/pitch_runs-177a81c7244669db)
+     Running tests/pitch_runs.rs (~/.cache/ms20-target-chain-comparison/debug/deps/pitch_runs-177a81c7244669db)
 
 running 3 tests
 test convergence_validation_rejects_nan_short_missing_and_coarse_vectors ... ok
@@ -245,7 +245,7 @@ test pitch_runner_fails_on_a_missing_tool ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.71s
 
-     Running tests/pitch_tables.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/pitch_tables-ecaccdbbad50dfbf)
+     Running tests/pitch_tables.rs (~/.cache/ms20-target-chain-comparison/debug/deps/pitch_tables-ecaccdbbad50dfbf)
 
 running 4 tests
 test keyboard_seventeen_shunt_candidates_remove_only_the_named_interior_shunt ... ok
@@ -255,7 +255,7 @@ test range_and_waveform_contacts_follow_the_drawing ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests/power.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/power-d53bd5479f469487)
+     Running tests/power.rs (~/.cache/ms20-target-chain-comparison/debug/deps/power-d53bd5479f469487)
 
 running 9 tests
 test measurements_reject_nonfinite_missing_short_and_coarse_input ... ok
@@ -270,7 +270,7 @@ test typed_shape_keeps_chip_instances_and_rejects_invalid_data ... ok
 
 test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.47s
 
-     Running tests/recordings.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/recordings-861b6ad053cac1f0)
+     Running tests/recordings.rs (~/.cache/ms20-target-chain-comparison/debug/deps/recordings-861b6ad053cac1f0)
 
 running 15 tests
 test all_recording_measures_reject_nan_short_silent_and_invalid_rate ... ok
@@ -291,7 +291,7 @@ test spectrogram_recovers_a_chirp_and_flags_the_window_width ... ok
 
 test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 20.09s
 
-     Running tests/voice.rs (/home/idlewile/.cache/ms20-target-chain-comparison/debug/deps/voice-4f9d4d7868bb5ae9)
+     Running tests/voice.rs (~/.cache/ms20-target-chain-comparison/debug/deps/voice-4f9d4d7868bb5ae9)
 
 running 15 tests
 test audio_conversion_and_wav_fail_on_invalid_data ... ok

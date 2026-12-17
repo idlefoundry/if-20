@@ -1,8 +1,8 @@
 # Worker brief: the convergence study
 
-Written 2026-10-07 by the lead for one Codex worker. Read `AGENTS.md`, `docs/brief.md`,
+Written 2026-10-07 by the lead for one worker. Read the shared-machine rules, `docs/brief.md`,
 `docs/circuit/timing.md`, `docs/work/voice-report.md` and the TR-808's study
-(`~/Code/808-circuit/docs/circuit/reference.md`, "Convergence", and its decision D21) first.
+(`<tr808-lab>/docs/circuit/reference.md`, "Convergence", and its decision D21) first.
 
 ## The task and why
 
@@ -44,10 +44,10 @@ tolerances with Gear order 2 and a 2 us maximum step, provisionally.
 
 ## Machines
 
-omarchy first (check `uptime`; at most four ngspice runs at once through the kit's slots). If its
+Linux workstation first (check `uptime`; at most four ngspice runs at once through the kit's slots). If its
 load is above 24, you may run on the Windows machine (`ssh windows`; ngspice 47 at
 `C:\Spice64\bin\ngspice_con.exe`; PowerShell, no bash; run the netlists the lab writes, at below
-normal priority, one directory per run under `C:\Users\idlewile\ms20-runs\`) and copy the
+normal priority, one directory per run under `C:\Users\lab\ms20-runs\`) and copy the
 results back; record the machine for every run, since builds differ in their last bits: a
 comparison between two runs is valid only on one machine.
 
@@ -55,7 +55,7 @@ comparison between two runs is valid only on one machine.
 
 `docs/decisions.md`, `docs/work/STATUS.md`, `docs/circuit/assumptions.md` (the lead's), the
 sections' parts and device cards, `main`, any other branch, any remote, `~/Code/ms20-reference`,
-other repositories, the machine's settings, other agents' processes. No push, no merge, no
+other repositories, the machine's settings, other users' processes. No push, no merge, no
 download.
 
 ## Done when

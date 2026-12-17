@@ -4,11 +4,11 @@ This task changes only the board parasitic: the lab's `STRAY_CAPACITANCE` is 1 p
 written as `.option cshunt` in each voice, patch and section deck. Device cards
 and their data-sheet fixtures have no board parasitic.
 
-Omarchy's load exceeded 24 at preflight. Windows, DESKTOP-KHN6H8K, was idle,
+The Linux workstation's load exceeded 24 at preflight. Windows, lab-windows, was idle,
 with three percent CPU load, no simulator and 305 GB free. All study cases and
 all paired movement measurements run on Windows using ngspice 47 at
 `C:\Spice64\bin\ngspice_con.exe`. Their remote root is
-`C:\Users\idlewile\ms20-runs\convergence-3-20261007`. The local runner log is
+`C:\Users\lab\ms20-runs\convergence-3-20261007`. The local runner log is
 `runner.log`, the final selection record is `study.json`. Native rawfiles stay
 local and ignored; exact decks, logs, counters, metadata and accounting remain.
 
@@ -33,7 +33,7 @@ A collapse is retained as a result. No extra remedy follows a target miss.
 All 28 prescribed runs are recorded: ten complete and eighteen collapse, at
 4,139.297 child CPU s total. L3e completes only bright, so there is no eligible
 reference or preview and no half-step proof. Rejected fractions fell in seven
-of 28 historical case/rung comparisons; the second study used omarchy, so the
+of 28 historical case/rung comparisons; the second study used the Linux workstation, so the
 comparison does not isolate capacitance from the machine change. The current
 [convergence tables](../../circuit/convergence.md) contain every outcome and gap.
 
@@ -53,7 +53,7 @@ The movement record contains four additional paired simulations, with the
 capacitance plain and low-pass results reused from L3. It retains the same-machine
 VCO shifts, the unproved high-pass mean shift, and the unavailable envelope and
 low-pass shifts. The [required checks](checks.md) describe the separate short
-section and patch tests on omarchy. The [patch-gate records](patch-gates/results.json)
+section and patch tests on the Linux workstation. The [patch-gate records](patch-gates/results.json)
 were collected from the fourteen completed test runs, without another simulation.
 
 ## Build and reanalyse
@@ -78,7 +78,7 @@ document and restores both historical studies from `a79b734`.
 
 A new experiment must use fresh local and Windows directories. Check the
 machines' load first as the brief requires, and keep all four cases on one
-machine. This native harness requires DESKTOP-KHN6H8K and its recorded ngspice
+machine. This native harness requires lab-windows and its recorded ngspice
 47 path. It refuses an existing per-run Windows directory; it never overwrites
 these retained simulations.
 

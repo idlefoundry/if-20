@@ -1,8 +1,8 @@
 # The VCO cores with the reset as an event (rt-vco-hi-2), 2026-11-08
 
-Branch `w/rt-vco-hi-2`, from `w/rt-vco-hi` at `b4b8651`. The guarded figures are omarchy's
-(ngspice 47 through `plugin-kit-spice`: `omarchy-pitch-and-reset.txt`, `omarchy-vco-core-release.txt`,
-the study's `omarchy` rows). While omarchy's four slots were held by another project's runs,
+Branch `w/rt-vco-hi-2`, from `w/rt-vco-hi` at `b4b8651`. The guarded figures are the Linux workstation's
+(ngspice 47 through `plugin-kit-spice`: `linux-pitch-and-reset.txt`, `linux-vco-core-release.txt`,
+the study's `Linux workstation` rows). While the Linux workstation's four slots were held by another project's runs,
 `examples/vco_core_decks.rs`'s decks ran by hand on the Windows machine (ngspice 47 at
 `C:\Spice64`): `windows-*.txt` and the study's `windows` rows; they found the reference's
 dependence on its longest step and are not the guards. The scripts here (`compare.py`,
@@ -56,10 +56,10 @@ relative). Threshold within 0.02 mV, top within 0.003 mV, the reset's 10 to 90 %
 ## The reference's longest step (`reference-step-study.txt`)
 
 With ngspice's default CHGTOL (1e-14 C) the period followed the longest step (a 2000th against a
-20,000th of the period moved it 0.013 to 0.026 cent on Windows) and omarchy's and the Windows
+20,000th of the period moved it 0.013 to 0.026 cent on Windows) and the Linux workstation's and the Windows
 machine's builds differed by 0.035 cent with the same deck. With CHGTOL 1e-18 and TRTOL 1 a 2000th,
 a 20,000th and a 200,000th agree within 0.004 cent on Windows, and a 2000th and a 20,000th within
-0.010 cent on omarchy; the two machines' converged references still differ by 0.016 cent. The
+0.010 cent on the Linux workstation; the two machines' converged references still differ by 0.016 cent. The
 tests use these options at a 2000th.
 
 ## The band-limiting
@@ -85,13 +85,13 @@ waveshapers, PW, PITCH, the scales and MASTER TUNE were not started.
 
 ## Continued, 2026-11-09
 
-All on omarchy unless named. `omarchy-core-with-buffer-and-cascode.txt`: the core with its buffer
+All on the Linux workstation unless named. `linux-core-with-buffer-and-cascode.txt`: the core with its buffer
 and cascode (started from the reset's steady cycle, no operating point) against ngspice.
-`omarchy-converters.txt`: the converters' DC sweeps. `omarchy-keyboard-cv.txt`,
-`omarchy-master-tune-and-pitch.txt`, `omarchy-portamento.txt`: the keyboard, the bus and PITCH,
-portamento's recorded shortfall. `omarchy-section-steady.txt`: three whole sections and one without
+`linux-converters.txt`: the converters' DC sweeps. `linux-keyboard-cv.txt`,
+`linux-master-tune-and-pitch.txt`, `linux-portamento.txt`: the keyboard, the bus and PITCH,
+portamento's recorded shortfall. `linux-section-steady.txt`: three whole sections and one without
 its converter, run by hand for 0.6 s (the decomposition into the buffer's load, -0.21 cent, and the
-converter in circuit, about +0.24). `omarchy-sections-partial.txt`: the 19 of 32 steady section
+converter in circuit, about +0.24). `linux-sections-partial.txt`: the 19 of 32 steady section
 cases the test completed before the slots were taken. `cost-unlocked-2026-11-08.csv` is the core's
 only cost run; the whole path's preliminary figures are in `cost.md`. `vco_prep-core-attempt.rs.txt`
 is the first part's failed attempt, kept.

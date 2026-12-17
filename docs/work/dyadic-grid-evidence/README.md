@@ -1,6 +1,6 @@
 # Exact dyadic replay experiment
 
-All new evidence is made on omarchy on 2026-11-04. The branch starts at
+All new evidence is made on the Linux workstation on 2026-11-04. The branch starts at
 `w/filter-time`, commit `50d427d`; main's D45 to D51 and the current brief were
 read before switching. Production circuit and solver code is unchanged.
 
@@ -30,7 +30,7 @@ replay times, their intervals, the analysis start and the stop are dyadic.
 the common SHA-256 of every fixture byte outside the replays and analysis.
 
 All commands use nice 19, idle I/O priority, CARGO_BUILD_JOBS=4,
-CARGO_TARGET_DIR=/home/idlewile/.cache/ms20-target-dyadic-grid,
+CARGO_TARGET_DIR=~/.cache/ms20-target-dyadic-grid,
 REQUIRE_NGSPICE=1 and MS20_CHAIN_SHARE_SLOTS=1. Cargo is offline throughout.
 The exact preparation invocation is in `preparation.log`.
 

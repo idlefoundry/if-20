@@ -1,6 +1,6 @@
 # Research baseline gate at parent 2c795b4
 
-Only two research transients are allowed, on omarchy through scripts/ngspice.sh.
+Only two research transients are allowed, on the Linux workstation through scripts/ngspice.sh.
 Each run directory is exclusively created before invocation, permanently consuming
 that allowance even if interrupted. There are no retries or configuration searches.
 First compile the unchanged approved source in a separate cache copy. Stop on a

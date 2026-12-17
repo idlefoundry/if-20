@@ -17,26 +17,26 @@
    Compiling cpufeatures v0.3.1
    Compiling sha2 v0.11.0
    Compiling serde_json v1.0.151
-   Compiling ms20-circuit v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7/crates/ms20-circuit)
+   Compiling ms20-circuit v0.1.0 (~/worktrees/ms20-circuit/wt-58d2fff7/crates/ms20-circuit)
    Compiling plugin-kit-analysis v0.2.0 (https://github.com/idlefoundry/plugin-kit?rev=15e79be7117aa4a047205c07d2a3fed2344bc30e#15e79be7)
    Compiling plugin-kit-spice v0.2.0 (https://github.com/idlefoundry/plugin-kit?rev=15e79be7117aa4a047205c07d2a3fed2344bc30e#15e79be7)
    Compiling libc v0.2.190
    Compiling bitflags v2.13.2
    Compiling linux-raw-sys v0.12.1
-   Compiling ms20-lab v0.1.0 (/home/idlewile/.t3/worktrees/ms20-circuit/t3-58d2fff7/crates/ms20-lab)
+   Compiling ms20-lab v0.1.0 (~/worktrees/ms20-circuit/wt-58d2fff7/crates/ms20-lab)
    Compiling fastrand v2.5.0
    Compiling rustix v1.1.5
    Compiling once_cell v1.21.4
    Compiling getrandom v0.4.3
    Compiling tempfile v3.27.0
     Finished `test` profile [unoptimized + debuginfo] target(s) in 30.75s
-     Running unittests src/lib.rs (/home/idlewile/.cache/ms20-target-solver-observation/debug/deps/ms20_circuit-361f4e1a136e5f13)
+     Running unittests src/lib.rs (~/.cache/ms20-target-solver-observation/debug/deps/ms20_circuit-361f4e1a136e5f13)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src/lib.rs (/home/idlewile/.cache/ms20-target-solver-observation/debug/deps/ms20_lab-d06dcb657effedcf)
+     Running unittests src/lib.rs (~/.cache/ms20-target-solver-observation/debug/deps/ms20_lab-d06dcb657effedcf)
 
 running 7 tests
 test block_chain::continuation::tests::refining_one_replay_cut_leaves_other_rate_unchanged ... ok
@@ -49,19 +49,19 @@ test block_chain::calibration_endpoint_tests::calibration_stop_matches_replay_an
 
 test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running unittests src/bin/measure-recording.rs (/home/idlewile/.cache/ms20-target-solver-observation/debug/deps/measure_recording-3c6f5cd162303d22)
+     Running unittests src/bin/measure-recording.rs (~/.cache/ms20-target-solver-observation/debug/deps/measure_recording-3c6f5cd162303d22)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src/bin/ms20-lab.rs (/home/idlewile/.cache/ms20-target-solver-observation/debug/deps/ms20_lab-df5e98c8e4f75da1)
+     Running unittests src/bin/ms20-lab.rs (~/.cache/ms20-target-solver-observation/debug/deps/ms20_lab-df5e98c8e4f75da1)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/aux_equivalence.rs (/home/idlewile/.cache/ms20-target-solver-observation/debug/deps/aux_equivalence-d523555d53d43274)
+     Running tests/aux_equivalence.rs (~/.cache/ms20-target-solver-observation/debug/deps/aux_equivalence-d523555d53d43274)
 
 running 2 tests
 test reviewed_auxiliary_and_archive_esp_elements_map_both_ways_with_named_fixes ... ok
@@ -69,7 +69,7 @@ test auxiliary_equivalence_rejects_mutated_values_nodes_models_helpers_and_inven
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests/aux_runs.rs (/home/idlewile/.cache/ms20-target-solver-observation/debug/deps/aux_runs-793770bc7512c429)
+     Running tests/aux_runs.rs (~/.cache/ms20-target-solver-observation/debug/deps/aux_runs-793770bc7512c429)
 
 running 4 tests
 test esp_log_accepts_only_ordered_gmin_failures_recovered_by_source_stepping ... ok
@@ -79,7 +79,7 @@ test each_auxiliary_section_converges_for_five_ms ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.52s
 
-     Running tests/aux_tables.rs (/home/idlewile/.cache/ms20-target-solver-observation/debug/deps/aux_tables-dda6a60e43d95ed1)
+     Running tests/aux_tables.rs (~/.cache/ms20-target-solver-observation/debug/deps/aux_tables-dda6a60e43d95ed1)
 
 running 4 tests
 test wheel_track_and_button_states_preserve_the_drawn_total ... ok
@@ -89,7 +89,7 @@ test aux_tables_match_code_and_netlist_part_for_part ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/block_chain.rs (/home/idlewile/.cache/ms20-target-solver-observation/debug/deps/block_chain-5d1ef06cd139b9a2)
+     Running tests/block_chain.rs (~/.cache/ms20-target-solver-observation/debug/deps/block_chain-5d1ef06cd139b9a2)
 
 running 12 tests
 test group_transient_gate_rejects_nan_short_missing_tool_coarse_and_wrong_rails ... ok
@@ -107,7 +107,7 @@ test native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes ... ok
 
 test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.95s
 
-     Running tests/calibration.rs (/home/idlewile/.cache/ms20-target-solver-observation/debug/deps/calibration-e1eda320c019001f)
+     Running tests/calibration.rs (~/.cache/ms20-target-solver-observation/debug/deps/calibration-e1eda320c019001f)
 
 running 13 tests
 test calibration_requires_the_tool_even_with_a_populated_cache ... ok
@@ -126,7 +126,7 @@ test calibration_uses_the_validated_serialized_end_time_and_still_rejects_short_
 
 test result: ok. 12 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests/convergence.rs (/home/idlewile/.cache/ms20-target-solver-observation/debug/deps/convergence-8fe47473cf545b55)
+     Running tests/convergence.rs (~/.cache/ms20-target-solver-observation/debug/deps/convergence-8fe47473cf545b55)
 
 running 16 tests
 test a_cpu_limited_rung_requires_cpu_and_exit_evidence_and_no_simulator_error ... ok
@@ -148,7 +148,7 @@ test comparisons_enforce_node_times_audio_and_pitch_targets_independently ... ok
 
 test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.08s
 
-     Running tests/devices.rs (/home/idlewile/.cache/ms20-target-solver-observation/debug/deps/devices-6cf5633118f23069)
+     Running tests/devices.rs (~/.cache/ms20-target-solver-observation/debug/deps/devices-6cf5633118f23069)
 
 running 33 tests
 test j2sk30ao_terminal_ohmic_assumptions ... ok
@@ -187,7 +187,7 @@ test oatl081_gain_bandwidth_slew_swing_and_bias ... ok
 
 test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.94s
 
-     Running tests/esp.rs (/home/idlewile/.cache/ms20-target-solver-observation/debug/deps/esp-86395d5e90273256)
+     Running tests/esp.rs (~/.cache/ms20-target-solver-observation/debug/deps/esp-86395d5e90273256)
 
 running 8 tests
 test esp_ac_guard_rejects_nonfinite_short_missing_and_wrong_frequency_grid ... ok
@@ -202,7 +202,7 @@ test esp_converter_tracks_settled_points_below_the_manual_cv_ceiling ... ok
 
 test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 145.69s
 
-     Running tests/filters_equivalence.rs (/home/idlewile/.cache/ms20-target-solver-observation/debug/deps/filters_equivalence-662afde00efe4e3c)
+     Running tests/filters_equivalence.rs (~/.cache/ms20-target-solver-observation/debug/deps/filters_equivalence-662afde00efe4e3c)
 
 running 2 tests
 test reviewed_filter_vca_envelope_mg_elements_and_typed_parts_are_bijective ... ok
@@ -210,7 +210,7 @@ test filter_equivalence_rejects_changed_values_nodes_models_missing_and_extra_pa
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests/filters_runs.rs (/home/idlewile/.cache/ms20-target-solver-observation/debug/deps/filters_runs-ae68adc40928bf87)
+     Running tests/filters_runs.rs (~/.cache/ms20-target-solver-observation/debug/deps/filters_runs-ae68adc40928bf87)
 
 running 4 tests
 test filter_convergence_validation_rejects_nan_short_missing_and_coarse_vectors ... ok
@@ -220,7 +220,7 @@ test each_filter_side_section_and_all_twelve_voice_sections_converge_for_five_ms
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.62s
 
-     Running tests/filters_tables.rs (/home/idlewile/.cache/ms20-target-solver-observation/debug/deps/filters_tables-e7692ff024be920e)
+     Running tests/filters_tables.rs (~/.cache/ms20-target-solver-observation/debug/deps/filters_tables-e7692ff024be920e)
 
 running 3 tests
 test filter_inventory_classes_and_package_pins_match_sources ... ok
@@ -229,7 +229,7 @@ test filter_side_tables_match_code_and_netlist_part_for_part ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/isolate.rs (/home/idlewile/.cache/ms20-target-solver-observation/debug/deps/isolate-0016eb1d5c956e1d)
+     Running tests/isolate.rs (~/.cache/ms20-target-solver-observation/debug/deps/isolate-0016eb1d5c956e1d)
 
 running 3 tests
 test diagnostic_slopes_recover_known_signal_and_reject_nan_short_missing_or_bad_time ... ok
@@ -238,14 +238,14 @@ test isolation_decks_preserve_models_options_contacts_and_selected_typed_parts .
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 
-     Running tests/korg35_devices.rs (/home/idlewile/.cache/ms20-target-solver-observation/debug/deps/korg35_devices-c77a162f3684aa27)
+     Running tests/korg35_devices.rs (~/.cache/ms20-target-solver-observation/debug/deps/korg35_devices-c77a162f3684aa27)
 
 running 1 test
 test all_sections_outside_korg35_chips_keep_byte_identical_netlists ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/patches.rs (/home/idlewile/.cache/ms20-target-solver-observation/debug/deps/patches-164251c7c03adc29)
+     Running tests/patches.rs (~/.cache/ms20-target-solver-observation/debug/deps/patches-164251c7c03adc29)
 
 running 9 tests
 test jack_document_matches_inventory ... ok
@@ -260,7 +260,7 @@ test inserting_either_cable_end_opens_exactly_its_drawn_normal ... ok
 
 test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.02s
 
-     Running tests/pitch_equivalence.rs (/home/idlewile/.cache/ms20-target-solver-observation/debug/deps/pitch_equivalence-9d95a4e2601ff302)
+     Running tests/pitch_equivalence.rs (~/.cache/ms20-target-solver-observation/debug/deps/pitch_equivalence-9d95a4e2601ff302)
 
 running 2 tests
 test reviewed_pitch_elements_and_typed_parts_are_bijective_with_named_fixes ... ok
@@ -268,7 +268,7 @@ test equivalence_rejects_changed_values_nodes_models_missing_and_extra_parts ...
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests/pitch_runs.rs (/home/idlewile/.cache/ms20-target-solver-observation/debug/deps/pitch_runs-177a81c7244669db)
+     Running tests/pitch_runs.rs (~/.cache/ms20-target-solver-observation/debug/deps/pitch_runs-177a81c7244669db)
 
 running 3 tests
 test convergence_validation_rejects_nan_short_missing_and_coarse_vectors ... ok
@@ -277,7 +277,7 @@ test each_pitch_section_and_all_six_together_converge_for_five_ms ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.09s
 
-     Running tests/pitch_tables.rs (/home/idlewile/.cache/ms20-target-solver-observation/debug/deps/pitch_tables-ecaccdbbad50dfbf)
+     Running tests/pitch_tables.rs (~/.cache/ms20-target-solver-observation/debug/deps/pitch_tables-ecaccdbbad50dfbf)
 
 running 4 tests
 test range_and_waveform_contacts_follow_the_drawing ... ok
@@ -287,7 +287,7 @@ test keyboard_seventeen_shunt_candidates_remove_only_the_named_interior_shunt ..
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
 
-     Running tests/power.rs (/home/idlewile/.cache/ms20-target-solver-observation/debug/deps/power-d53bd5479f469487)
+     Running tests/power.rs (~/.cache/ms20-target-solver-observation/debug/deps/power-d53bd5479f469487)
 
 running 9 tests
 test power_table_and_netlist_match_each_drawn_part ... ok
@@ -302,7 +302,7 @@ test supply_converges_and_rails_meet_sheet_limits_in_all_four_cases ... ok
 
 test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.12s
 
-     Running tests/recordings.rs (/home/idlewile/.cache/ms20-target-solver-observation/debug/deps/recordings-861b6ad053cac1f0)
+     Running tests/recordings.rs (~/.cache/ms20-target-solver-observation/debug/deps/recordings-861b6ad053cac1f0)
 
 running 15 tests
 test banded_spectrogram_recovers_modulation_beneath_an_audio_component ... ok
@@ -323,7 +323,7 @@ test recording_sources_regenerate_committed_data_and_tables ... ok
 
 test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 23.61s
 
-     Running tests/voice.rs (/home/idlewile/.cache/ms20-target-solver-observation/debug/deps/voice-4f9d4d7868bb5ae9)
+     Running tests/voice.rs (~/.cache/ms20-target-solver-observation/debug/deps/voice-4f9d4d7868bb5ae9)
 
 running 15 tests
 test plain_voice_contains_exactly_the_twelve_sections_and_modulation_vca ... ok

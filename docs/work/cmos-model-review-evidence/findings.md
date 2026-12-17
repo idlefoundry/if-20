@@ -1,6 +1,6 @@
 # Detailed findings of the offline CMOS source/model review
 
-Parent 74aeb60; omarchy; no simulator, build, download or model change. Labels:
+Parent 74aeb60; Linux workstation; no simulator, build, download or model change. Labels:
 SHEET (hash-pinned source page, rendered and read whole), VECTOR (coordinates read
 from the same PDF's content stream by `pdf_paths.py` and `fig34_curves.py`), CODE
 (repository or cached ngspice 47 source), CALC (`offline_constraints.py`, tested by

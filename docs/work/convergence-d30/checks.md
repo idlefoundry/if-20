@@ -1,6 +1,6 @@
 # D30 checks
 
-Checks ran on omarchy in debug at nice 19 under `ionice -c3`, with
+Checks ran on the Linux workstation in debug at nice 19 under `ionice -c3`, with
 `CARGO_BUILD_JOBS=4`, `CARGO_TARGET_DIR=$PWD/target/convergence`, offline
 Cargo and `REQUIRE_NGSPICE=1` for tests. Each simulator inherits the test
 process's `ulimit -t 120`; the voice runner also supplies its own 120 CPU s

@@ -2,6 +2,7 @@
 """Desktop-operated recording menu. No audio/CV outputs; notes use MOTU DIN MIDI."""
 import datetime
 import json
+import os
 import math
 import struct
 import shutil
@@ -10,7 +11,7 @@ from pathlib import Path
 import subprocess
 
 ROOT = Path.home() / 'Code/MS20 Reference 2026-11-06'
-BIN = '/Applications/Ohr.app/Contents/Resources/bin/daw'
+BIN = os.environ.get('K2_DAW_CLI', 'daw')   # the recording DAW's command-line interface
 META = json.loads((ROOT/'capture-setup.json').read_text())
 
 

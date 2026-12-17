@@ -1,5 +1,5 @@
-   Compiling ms20-circuit v0.1.0 (/home/idlewile/Code/ms20-circuit-w-patches/crates/ms20-circuit)
-   Compiling ms20-lab v0.1.0 (/home/idlewile/Code/ms20-circuit-w-patches/crates/ms20-lab)
+   Compiling ms20-circuit v0.1.0 (~/Code/ms20-circuit-w-patches/crates/ms20-circuit)
+   Compiling ms20-lab v0.1.0 (~/Code/ms20-circuit-w-patches/crates/ms20-lab)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 6.28s
      Running unittests src/lib.rs (target/debug/deps/ms20_circuit-361f4e1a136e5f13)
 
@@ -190,7 +190,7 @@ failures:
 ---- every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start stdout ----
 
 thread 'every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start' (334122) panicked at crates/ms20-lab/tests/patches.rs:320:37:
-horn: patch gate requires omarchy load below 24
+horn: patch gate requires host load below 24
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 
 

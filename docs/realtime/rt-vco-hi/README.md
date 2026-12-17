@@ -2,7 +2,7 @@
 
 The implementation is commit `222a82b` on `w/rt-vco-hi`, based on `23c1133` of
 `origin/w/realtime`. This is stop-rule evidence, not a completed keyboard/VCO model.
-All files and measurements here were made on omarchy. No other machine simulated.
+All files and measurements here were made on the Linux workstation. No other machine simulated.
 
 `rejection-check.txt` is the named debug rejection test with ngspice required. It
 contains the reference's frequency statistic and the final source's three failed
@@ -12,7 +12,7 @@ development attempts. The fourth exceeded the three-experiment stop limit. Their
 source was in progress towards `222a82b`; they are not claimed to be builds of
 another committed revision.
 
-The raw ngspice subtotal is cached on omarchy at
+The raw ngspice subtotal is cached on the Linux workstation at
 `~/.cache/ms20-rt-vco-hi/reset/`. `supplied_current_reset_is_rejected_at_its_cap`
 regenerates it from the transcription through the lab's normal runner. It uses
 `MS20_RESET_CACHE` when set. The cache is keyed by deck, analyses, simulator and
@@ -37,4 +37,4 @@ idle I/O priority and four build jobs, with ngspice required and the worker's ow
 target and scratch directories. The two tests' gates were not bypassed.
 
 No new audio or listening comparison was produced or verified. The project's
-configured private listening URL is https://[tailnet-host-redacted]:8443/.
+configured private listening URL is https://[local-host]:8443/.

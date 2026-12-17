@@ -337,9 +337,9 @@
     }
   },
   "deck_sha256": "b97bd242a4ca994a2f4643fa3e16dddf83c1e2225c3607f7f502e1afdbe78b3b",
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "ngspice": "ngspice-47",
-  "ngspice_path": "/home/idlewile/.local/opt/ngspice-47/bin/ngspice",
+  "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
   "duration_seconds": 0.025,
   "options": ".options method=gear maxord=2",
   "maximum_step_seconds": 2e-6,

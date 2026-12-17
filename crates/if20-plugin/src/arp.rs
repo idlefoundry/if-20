@@ -1,6 +1,6 @@
 #![allow(clippy::field_reassign_with_default, clippy::too_many_arguments)]
-//! IF-20's arpeggiator: Ohr's, from the crate Ohr and Olifant both pin (`arp-contour`), so the
-//! three play the same notes. Nothing of the pattern is decided here: what each step plays is
+//! IF-20's arpeggiator, on the shared `arp-contour` crate, so every product that pins the same
+//! revision plays the same notes. Nothing of the pattern is decided here: what each step plays is
 //! `arp_contour::View`'s, the points' rules are `arp_contour::edit_points`, and the kernel is
 //! `arp_contour::Arp`. This module is IF-20's stage around that crate:
 //!
@@ -11,7 +11,7 @@
 //!   counter the audio thread polls lock-free.
 //! - [`ArpStage`]: the audio thread's side. MIDI keys and the CC 64 pedal in, the notes to play
 //!   out (a pass-through while the arpeggiator is off), no allocation per block.
-//! - [`ArpWatch`]: Olifant's seqlock, publishing `arp_contour::Sequence` for a 60 FPS playhead.
+//! - [`ArpWatch`]: a seqlock publishing `arp_contour::Sequence` for a 60 FPS playhead.
 //! - [`ArpPanelAssets`], [`ArpUiState`], [`draw_arp_panel`], [`hit_test_arp`] and the pointer
 //!   handlers: the 4K Cycles panel (`arp-face-3d.png` + `arp-manifest.json`) with the live
 //!   contour display and the step tiles.
@@ -137,8 +137,8 @@ impl ArpParam {
     }
 
     /// Plain `(min, max, default)`. Choices and counts are whole numbers (an `IntParam` or a
-    /// `BoolParam` each); GATE and SWING are percent (`FloatParam`). The defaults are Ohr's
-    /// device with the arpeggiator off.
+    /// `BoolParam` each); GATE and SWING are percent (`FloatParam`). The defaults are the
+    /// contour kernel's own, with the arpeggiator off.
     pub fn range(self) -> (f32, f32, f32) {
         match self {
             ArpParam::Shape => (0.0, 7.0, 0.0),
@@ -252,7 +252,7 @@ impl ArpParamsValues {
         v
     }
 
-    /// `arp_contour::Settings`, read as Ohr's kernel reads its own (`Settings::from_params`
+    /// `arp_contour::Settings`, read as the contour kernel reads its own (`Settings::from_params`
     /// brings every value into range).
     pub fn to_contour_settings(&self) -> Settings {
         let flag = |b: bool| if b { 1.0 } else { 0.0 };
@@ -491,7 +491,7 @@ pub fn copy_records(dst: &mut Records, src: &Records) -> bool {
 }
 
 // =========================================================================================
-// Watch (Olifant's seqlock)
+// Watch (a seqlock for the editor's playhead)
 // =========================================================================================
 
 /// What the arpeggiator is doing, readable from the editor without waiting: the audio thread
@@ -591,7 +591,7 @@ pub struct ArpNoteEvent {
 }
 
 /// The host's transport for the block. The kernel runs its own clock from the first key at
-/// the tempo (as Ohr and Olifant do), so only `bpm` is read; `playing` and `beat_pos` are
+/// the tempo (the contour kernel's convention), so only `bpm` is read; `playing` and `beat_pos` are
 /// carried for hosts that want to gate on them.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ArpTransport {
@@ -1159,7 +1159,7 @@ fn emit_note(
 }
 
 // =========================================================================================
-// The pattern as the editor shows it (Olifant's `Show`, on arp_contour::View)
+// The pattern as the editor shows it (on arp_contour::View)
 // =========================================================================================
 
 /// What the graph shows and edits.
@@ -1409,7 +1409,7 @@ impl<'a> ArpView<'a> {
 }
 
 // -----------------------------------------------------------------------------------------
-// Record edits (off the audio thread; Olifant's gestures on arp_contour's rules)
+// Record edits (off the audio thread; pointer gestures on arp_contour's rules)
 
 const CLOSE: f64 = 0.012;
 const SKETCH: (f64, f64) = (0.008, 0.04);
@@ -1512,7 +1512,7 @@ pub fn remove_point(records: &mut Records, layer: ArpLayer, id: i64) -> bool {
     gone
 }
 
-/// Ohr's freehand sketch between two places (source coordinates): the interior points it
+/// A freehand sketch between two places (source coordinates): the interior points it
 /// passes are replaced, the ends stay. False when the pointer has not travelled far enough.
 pub fn sketch(records: &mut Records, layer: ArpLayer, from: At, to: At, first: bool) -> bool {
     if !first && (to.x - from.x).abs() < SKETCH.0 && (to.y - from.y).abs() < SKETCH.1 {
@@ -1778,8 +1778,8 @@ impl ArpPanelAssets {
             );
             (frames, m.anchor)
         };
-        let (illum_btn, btn_anchor) = atlas(crate::panel::atlas::button(), "illum_btn");
-        let (illum_btn_sm, btn_sm_anchor) = atlas(crate::panel::atlas::short(), "illum_btn_sm");
+        let (illum_btn, btn_anchor) = atlas(&crate::panel::atlas::button(), "illum_btn");
+        let (illum_btn_sm, btn_sm_anchor) = atlas(&crate::panel::atlas::short(), "illum_btn_sm");
         let buttons = manifest
             .buttons
             .iter()
@@ -2799,7 +2799,7 @@ fn draw_arp_buttons(
                 pixmap.draw_pixmap(0, 0, frame.as_ref(), &scaled, t, None);
             }
         }
-        // AUTO and RESTS & TIES do nothing to a drawn shape (Olifant dims them, Ohr hides them).
+        // AUTO and RESTS & TIES do nothing to a drawn shape, so they are dimmed.
         let idle = drawn && matches!(b, ArpButton::Auto | ArpButton::Skip | ArpButton::Wait);
         // The atlases' caps are 80 and 148 px wide: the legend keeps clear of their edges.
         let cap = if s.small { 80.0 } else { 148.0 } * bs;

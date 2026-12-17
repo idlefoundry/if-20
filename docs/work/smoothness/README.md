@@ -4,7 +4,7 @@ This is a diagnostic of the existing thirteen-section plain voice, not a solver 
 model remedy. Production revision `ef6943dd` includes D30, D31 and D32. The production
 parts, cards, trims and options were not edited. [Provenance](provenance.json) records the
 machine and source hashes; [the generated production library](production-models.txt) is
-retained verbatim. All simulations were made on omarchy with ngspice 47, at nice 19 under
+retained verbatim. All simulations were made on the Linux workstation with ngspice 47, at nice 19 under
 `ionice -c3`, through plugin-kit-spice's four shared slots and shared timing lock.
 
 ## Fixtures and bounds
