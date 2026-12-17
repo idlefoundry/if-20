@@ -1,5 +1,4 @@
 $ProgressPreference = "SilentlyContinue"
-hostname
 $b = "https://[local-host]:8443/"
 $files = @("rt-filter-hi-mode.html", "index.html", "rt-filter-hi-mode/record.json")
 foreach ($c in @("lp7-peak7", "eg2-sweep", "lp6-peak10")) { foreach ($l in @("ngspice", "higher", "hi")) { $files += "rt-filter-hi-mode/$c-$l.wav" } }

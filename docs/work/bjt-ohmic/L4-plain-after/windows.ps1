@@ -83,7 +83,7 @@ try {
  $start = [Diagnostics.Stopwatch]::StartNew()
  $process.WaitForExit()
  $record = [ordered]@{
-  machine = $env:COMPUTERNAME
+  machine = 'lab-windows'
   pid = $process.Id
   command = "$($info.FileName) $($info.Arguments)"
   cpu_limit_seconds = 1200

@@ -170,7 +170,7 @@ fn run(ng: &Ngspice, case: Case, root: &Path) -> Result<Value, String> {
     let bounded = voice::bounded(ng, &out, CPU_LIMIT)?;
     let mut info = json!({"case":case.id(),"commit":command("git", &["rev-parse","HEAD"])?
         ,"created_utc":command("date", &["-u","+%Y-%m-%dT%H:%M:%SZ"])?
-        ,"machine":power::machine(),"kernel":command("uname", &["-a"])?
+        ,"machine":"lab-linux","kernel":command("uname", &["-srm"])?
         ,"ngspice":ng.version,"ngspice_path":ng.path,"cpu_limit_seconds":CPU_LIMIT
         ,"duration_seconds":DURATION,"options":voice::OPTIONS,"maximum_step_seconds":2e-6
         ,"sections":voice::SECTIONS[..case.sections()].iter().map(|s|s.id()).collect::<Vec<_>>()

@@ -492,7 +492,7 @@ fn probe_hp_peak_offset(ng: &Ngspice, root: &Path, b: &str) -> Result<(), String
     }
     print(
         &json!({"build": b, "cutoff_fraction": cutoff, "corner_hz": corner,
-        "machine": ms20_lab::power::machine(), "rows": rows}),
+        "machine": "lab-linux", "rows": rows}),
     )
 }
 
@@ -1173,5 +1173,5 @@ fn verify(ng: &Ngspice, root: &Path, b: &str, law: &str) -> Result<(), String> {
         }
         _ => return Err("level, pw, portamento, mg, peak-lp, peak-hp, cutoff-lp, cutoff-hp, cutoff-lp-rev2 or eg".into()),
     }
-    print(&json!({"build": b, "law": law, "machine": ms20_lab::power::machine(), "rows": rows}))
+    print(&json!({"build": b, "law": law, "machine": "lab-linux", "rows": rows}))
 }

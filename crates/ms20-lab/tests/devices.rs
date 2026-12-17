@@ -61,8 +61,7 @@ fn run(ng: &Ngspice, body: &str, analyses: &[&str]) -> Vec<Plot> {
         "MS-20 isolated device test\n.temp 25\n{}\n{body}\n",
         models::library()
     );
-    let machine =
-        std::fs::read_to_string("/etc/hostname").unwrap_or_else(|_| std::env::consts::OS.into());
+    let machine = ms20_lab::power::machine();
     let key: String = Sha256::digest(format!("{}\n{machine}\n{net}\n{analyses:?}", ng.version))
         .iter()
         .map(|b| format!("{b:02x}"))

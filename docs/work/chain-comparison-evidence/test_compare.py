@@ -2,16 +2,31 @@
 import array
 import math
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
-import compare as study
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import compare as study  # noqa: E402
 
 
 def linear():
     return {'time': [0., 0.1, 0.2, 0.3], 'v(vco1_cv)': [0., 0.1, 0.2, 0.3],
             'v(exp_control)': [1., 1.1, 1.2, 1.3]}
+
+
+def synthetic_template():
+    """A small deck with the retained template's layout, for clones without the cache."""
+    def replay(node, values):
+        return f'v_replay_{node} {node} 0 PWL(\n' + ''.join(f'+ {i * 0.1} {v}\n' for i, v in enumerate(values)) + '+ )\n'
+    return ('MS-20 synthetic oscillator template\n.temp 25\n'
+            '.options method=gear maxord=2 reltol=1e-3 trtol=7\n'
+            'r_vco1_ramp vco1_cv vco1_ramp 1k\nc_vco1_ramp vco1_ramp 0 1n\n'
+            'r_vco2_ramp exp_control vco2_ramp 1k\nc_vco2_ramp vco2_ramp 0 1n\n'
+            + replay('vco1_cv', [0, 0.1, 0.2, 0.3]) + replay('exp_control', [1, 1.1, 1.2, 1.3])
+            + '.save v(vco1_cv) v(exp_control) v(vco1_ramp) v(vco2_ramp)\n'
+            '.control\nset filetype=binary\ntran 1u 0.3\nwrite plot0.raw all\nquit\n.endc\n.end\n')
 
 
 class ComparisonTests(unittest.TestCase):
@@ -88,7 +103,8 @@ class ComparisonTests(unittest.TestCase):
                 study.replay_points(bad, 'vco1_cv')
 
     def test_written_decks_hold_circuit_load_panel_and_inputs_fixed_across_solvers(self):
-        template = (study.OLD / 'cache/l1-oscillators/circuit.cir').read_text()
+        retained = study.OLD / 'cache/l1-oscillators/circuit.cir'
+        template = retained.read_text() if retained.is_file() else synthetic_template()
         decks = [study.make_deck(template, linear(), rung)[0] for rung in ['L1', 'L3']]
         def physical(deck):
             return '\n'.join(line for line in deck.split('v_replay_vco1_cv ', 1)[0].splitlines()

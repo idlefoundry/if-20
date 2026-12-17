@@ -97,7 +97,7 @@ pub fn measure_with_options(
         "created_utc": command("date", &["-u", "+%Y-%m-%dT%H:%M:%SZ"])?,
         "commit": command("git", &["rev-parse", "HEAD"])?,
         "ngspice": ng.version, "ngspice_path": ng.path,
-        "machine": {"hostname": command("hostname", &[])?, "kernel": command("uname", &["-a"])?, "cpu": std::fs::read_to_string("/proc/cpuinfo").map_err(|e| e.to_string())?.lines().find_map(|s| s.strip_prefix("model name").and_then(|s| s.split_once(':')).map(|(_,s)|s.trim().to_owned())).ok_or("missing CPU model")?},
+        "machine": {"hostname": crate::power::machine(), "kernel": command("uname", &["-srm"])?, "cpu": std::fs::read_to_string("/proc/cpuinfo").map_err(|e| e.to_string())?.lines().find_map(|s| s.strip_prefix("model name").and_then(|s| s.split_once(':')).map(|(_,s)|s.trim().to_owned())).ok_or("missing CPU model")?},
         "settings_source": "Panel from Controls::default at archive 2c66ae6; current Trims::FACTORY from service manual section 7 (D37); key timing measured here",
         "setup": setup, "cables": [], "sections": voice::sections(&[])?.iter().map(|s|s.id()).collect::<Vec<_>>(),
         "section_selection": "D29: the twelve voice sections plus the permanently connected modulation VCA; cable reachability adds sections for later documented patches",

@@ -15,7 +15,9 @@ import sys
 
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parents[2]
-OLD = Path('~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence')
+# The retained D58 evidence; its cache/ holds the uncommitted rawfiles and decks.
+# Point CHAIN_NOTE_EVIDENCE at a copy that has them to rerun the study.
+OLD = Path(os.environ.get('CHAIN_NOTE_EVIDENCE', REPO / 'docs/work/chain-note-evidence')).expanduser()
 CACHE = Path.home() / '.cache/ms20-chain-comparison-630a20b'
 START, END = 0.13001400000000002, 0.185014
 DURATION, OFFSET, RATE = 0.3, 0.25e-6, 100000.
