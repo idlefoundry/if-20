@@ -1778,8 +1778,8 @@ impl ArpPanelAssets {
             );
             (frames, m.anchor)
         };
-        let (illum_btn, btn_anchor) = atlas(crate::panel::atlas::button(), "illum_btn");
-        let (illum_btn_sm, btn_sm_anchor) = atlas(crate::panel::atlas::short(), "illum_btn_sm");
+        let (illum_btn, btn_anchor) = atlas(&crate::panel::atlas::button(), "illum_btn");
+        let (illum_btn_sm, btn_sm_anchor) = atlas(&crate::panel::atlas::short(), "illum_btn_sm");
         let buttons = manifest
             .buttons
             .iter()

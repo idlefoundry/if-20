@@ -1439,7 +1439,11 @@ impl WindowHandler for Ms20Window {
                         | HitTarget::TabArp
                         | HitTarget::TabKeys),
                     ) => Some(t),
-                    Some(t @ HitTarget::Wheel(_)) if self.panel.themed() => Some(t),
+                    Some(t @ (HitTarget::Wheel(_) | HitTarget::KeyWheel(_)))
+                        if self.panel.themed() =>
+                    {
+                        Some(t)
+                    }
                     _ => None,
                 };
                 self.update_lfo_popup_hover(pt);
@@ -1670,11 +1674,10 @@ impl WindowHandler for Ms20Window {
                         self.click_quality_hi();
                         EventStatus::Captured
                     }
-                    Some(HitTarget::Wheel(w)) => {
+                    Some(t @ (HitTarget::Wheel(w) | HitTarget::KeyWheel(w))) => {
                         let pt = self.to_face_px(self.cursor.0, self.cursor.1);
                         self.wave5.wheels.drag = Some(w);
-                        self.wave5.wheels.on_keys = self.panel.active_drawer == ActiveDrawer::Keys
-                            && pt[1] >= self.panel.output_y as f32;
+                        self.wave5.wheels.on_keys = matches!(t, HitTarget::KeyWheel(_));
                         self.drag_wheel_to(pt[1]);
                         EventStatus::Captured
                     }

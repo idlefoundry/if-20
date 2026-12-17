@@ -257,8 +257,11 @@ pub enum HitTarget {
     QualityLo,
     /// Steel-rail quality toggle, `HI` half.
     QualityHi,
-    /// The PITCH (0) or MOD (1) wheel in the preset display.
+    /// The PITCH (0) or MOD (1) wheel in the rail's preset display.
     Wheel(usize),
+    /// The PITCH (0) or MOD (1) wheel in the KEYS drawer (themed cabinets): the same two
+    /// parameters as [`HitTarget::Wheel`], told apart so each outlines only its own wheel.
+    KeyWheel(usize),
     PresetClearCables,
     TabPanel,
     TabOutput,
@@ -313,6 +316,9 @@ pub struct PanelRenderer {
     switches: Vec<Pixmap>,
     trig: Vec<Pixmap>,
     plugs: Vec<Pixmap>,
+    /// The plug sheet, re-sliced (and re-tinted) on every theme change; the other stock sheets
+    /// are dropped once this editor has its frames.
+    plug_sheet: std::sync::Arc<Pixmap>,
     pub frame: Pixmap,
     pub cables: Vec<Cable>,
     /// Real-time point-to-point cable currently being drawn: (origin_jack_idx, live_cursor_face_px)
@@ -1055,42 +1061,44 @@ impl PanelRenderer {
         let tr_meta = &manifest.sprites["trig_button"];
         let pl_meta = &manifest.sprites["patch_plugs"];
 
+        // Every stock sheet, held only while this editor slices its frames.
+        let stock = atlas::Stock::hold();
         let knob_large = slice_atlas(
-            atlas::large(),
+            &stock.large,
             kl_meta.cell_w.unwrap(),
             kl_meta.cell_h.unwrap(),
             kl_meta.cols.unwrap(),
             kl_meta.frames.unwrap(),
         );
         let knob_detent = slice_atlas(
-            atlas::selector(),
+            &stock.selector,
             kd_meta.cell_w.unwrap(),
             kd_meta.cell_h.unwrap(),
             kd_meta.cols.unwrap(),
             kd_meta.frames.unwrap(),
         );
         let knob_small = slice_atlas(
-            atlas::small(),
+            &stock.small,
             ks_meta.cell_w.unwrap(),
             ks_meta.cell_h.unwrap(),
             ks_meta.cols.unwrap(),
             ks_meta.frames.unwrap(),
         );
         let switches = slice_atlas(
-            atlas::switch(),
+            &stock.switch,
             sw_meta.cell_w.unwrap(),
             sw_meta.cell_h.unwrap(),
             sw_meta.cols.unwrap(),
             sw_meta.frames.unwrap(),
         );
         let trig = slice_atlas(
-            atlas::trigger(),
+            &stock.trigger,
             tr_meta.cell_w.unwrap(),
             tr_meta.cell_h.unwrap(),
             tr_meta.cols.unwrap(),
             tr_meta.frames.unwrap(),
         );
-        let plugs = patch_plugs(pl_meta);
+        let plugs = patch_plugs(&stock.plug, pl_meta);
         let main_face_h = manifest.face.h;
         let (mut output, stacked_face, bar_y, bar_h, output_h) =
             OutputAssets::load_and_stack(&face);
@@ -1099,6 +1107,8 @@ impl PanelRenderer {
 
         let lfo = LfoPanelAssets::new(output_y as f32);
         let arp = ArpPanelAssets::load();
+        let plug_sheet = stock.plug.clone();
+        drop(stock);
         let mut arp_ui = ArpUiState::default();
         arp_ui.origin = [0.0, output_y as f32];
         let knob_anchors =
@@ -1126,6 +1136,7 @@ impl PanelRenderer {
             switches,
             trig,
             plugs,
+            plug_sheet,
             frame,
             cables: Vec::new(),
             pending_jack: None,
@@ -1647,7 +1658,7 @@ impl PanelRenderer {
                     return wave4::key_wheels(self.output_y as f32)
                         .into_iter()
                         .position(in_rect)
-                        .map(HitTarget::Wheel)
+                        .map(HitTarget::KeyWheel)
                 }
                 ActiveDrawer::Lfo => {
                     return self.lfo.hit_test(fx, fy).map(HitTarget::Lfo);
@@ -3421,9 +3432,9 @@ fn draw_jack_ring(
     }
 }
 
-fn patch_plugs(pl_meta: &SpriteMeta) -> Vec<Pixmap> {
+fn patch_plugs(sheet: &Pixmap, pl_meta: &SpriteMeta) -> Vec<Pixmap> {
     slice_atlas(
-        atlas::plug(),
+        sheet,
         pl_meta.cell_w.unwrap(),
         pl_meta.cell_h.unwrap(),
         pl_meta.cols.unwrap(),

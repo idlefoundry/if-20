@@ -225,8 +225,7 @@ impl Finish {
         }
     }
 
-    pub(super) fn rail_base(self, plate: &mut Pixmap, y: u32) {
-        let art = self.hardware();
+    pub(super) fn rail_base(self, art: &hardware::Hardware, plate: &mut Pixmap, y: u32) {
         art.bar(plate, [0., y as f32, 3840., y as f32 + 116.]);
         for x in [45., 3795.] {
             art.screw(plate, x, y as f32 + 58.);
@@ -262,7 +261,7 @@ impl Pack {
             for bay in &assets.manifest.lfos {
                 let [x, y] = bay.jack.pos;
                 let y = y - assets.y_offset;
-                self.finish.hardware().jack(&mut face, x, y);
+                self.hardware.jack(&mut face, x, y);
             }
             face
         })

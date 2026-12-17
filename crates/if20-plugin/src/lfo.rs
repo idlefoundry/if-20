@@ -1821,7 +1821,7 @@ impl LfoPanelAssets {
         let face = Pixmap::decode_png(LFO_FACE_PNG).expect("lfo-face-3d.png");
         let b = manifest.sprites["illum_btn_xs"].clone();
         let btn = slice_atlas(
-            crate::panel::atlas::mini(),
+            &crate::panel::atlas::mini(),
             b.cell_w,
             b.cell_h,
             b.cols,
@@ -1829,7 +1829,7 @@ impl LfoPanelAssets {
         );
         let k = manifest.sprites["knob_small"].clone();
         let knob_frames = slice_atlas(
-            crate::panel::atlas::small(),
+            &crate::panel::atlas::small(),
             k.cell_w,
             k.cell_h,
             k.cols,

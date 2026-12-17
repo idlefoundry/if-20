@@ -102,7 +102,7 @@ impl Hardware {
         dst: &mut Pixmap,
         slots: [[f32; 4]; 2],
         values: [f32; 2],
-        hover: Option<HitTarget>,
+        hovered: Option<usize>,
     ) {
         for (i, rect) in slots.into_iter().enumerate() {
             let v = if values[i].is_finite() { values[i] } else { 0. };
@@ -112,7 +112,7 @@ impl Hardware {
                 &self.wheels[(unit.clamp(0., 1.) * 32.).round() as usize],
                 rect,
             );
-            if hover == Some(HitTarget::Wheel(i)) {
+            if hovered == Some(i) {
                 let [x, y, r, b] = rect;
                 stroke_rrect(
                     dst,
@@ -130,12 +130,14 @@ impl Hardware {
 }
 
 impl Finish {
-    pub(super) fn hardware(self) -> &'static Hardware {
-        let theme = THEMES
+    /// The finish's hardware: an open cabinet ([`Pack::hardware`]) always holds it, so this
+    /// only takes a lock and a reference count while an editor draws.
+    pub(super) fn hardware(self) -> Arc<Hardware> {
+        THEMES
             .iter()
             .find(|t| t.skin == self.skin)
-            .expect("cabinet");
-        (theme.hardware)()
+            .expect("cabinet")
+            .hardware()
     }
 
     pub(crate) fn button(
@@ -260,7 +262,7 @@ pub(crate) fn key_rect(note: u8, origin: u32) -> ([u32; 4], bool) {
 impl Pack {
     fn key(&self, dst: &mut Pixmap, origin: u32, note: u8, down: bool, latched: bool) {
         let ([x, y, r, b], sharp) = key_rect(note, origin);
-        let art = self.finish.hardware();
+        let art = &self.hardware;
         let sprite = if sharp { &art.sharps } else { &art.naturals };
         dst.draw_pixmap(
             x as i32 - if sharp { 12 } else { 0 },
@@ -283,13 +285,13 @@ impl Pack {
             );
         }
         if latched && !down {
-            self.finish.hardware().pilot(dst, cx, b as f32 - 54., true);
+            self.hardware.pilot(dst, cx, b as f32 - 54., true);
         }
     }
     fn key_plate(&self) -> Pixmap {
         let mut plate = Pixmap::new(3840, 900).expect("keybed");
         let f = self.finish;
-        let art = f.hardware();
+        let art = &self.hardware;
         plate.fill(paint(f.plate));
         f.trim_plate(&mut plate, self.skin);
         art.bar(&mut plate, [91., 31., 3749., 119.]);
@@ -323,8 +325,12 @@ impl Pack {
     ) {
         let plate = self.keybed.get_or_init(|| self.key_plate());
         Self::restore_drawer(dst, plate, y as f32);
-        let art = self.finish.hardware();
-        art.wheels(dst, key_wheels(y as f32), wheels, hover);
+        let art = &self.hardware;
+        let hovered = match hover {
+            Some(HitTarget::KeyWheel(i)) => Some(i),
+            _ => None,
+        };
+        art.wheels(dst, key_wheels(y as f32), wheels, hovered);
         art.pilot(dst, 557., y as f32 + 75., !down.is_empty());
         let mut line = StackStr::<64>::new();
         let _ = write!(
@@ -361,8 +367,8 @@ impl Pack {
 fn wheel_positions_are_distinct_on_each_cabinet() {
     for theme in THEMES {
         let mut wheel = Pixmap::new(400, 300).expect("wheels");
-        let art = (theme.hardware)();
-        assert!(std::ptr::eq(art, (theme.hardware)()));
+        let art = theme.hardware();
+        assert!(Arc::ptr_eq(&art, &theme.hardware()));
         let slots = [[0., 0., 136., 272.], [200., 0., 336., 272.]];
         let mut previous = wheel.clone();
         for i in 0..=32 {

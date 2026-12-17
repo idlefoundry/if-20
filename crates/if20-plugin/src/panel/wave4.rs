@@ -1,6 +1,7 @@
 //! Table-driven 7-skin animated Cycles panel runtime (3840-wide face pixels).
-//! Editors share one cabinet while it is open. The large plates are reclaimed
-//! on close. Hardware sheets decode once, only for selected finishes.
+//! Editors share one cabinet (its plate, cells and cut hardware) while it is open, through
+//! weak caches: nothing is decoded per frame, and the last editor to close frees it all.
+//! The strip sheet is dropped as soon as its cells are cut.
 mod finish;
 pub(crate) mod hardware;
 use super::*;
@@ -11,7 +12,7 @@ use smallvec::SmallVec;
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use std::fmt::Write as _;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Skin {
@@ -32,8 +33,9 @@ pub struct Theme {
     layout: &'static str,
     art: fn() -> (&'static [u8], &'static [u8]),
     cache: Mutex<Weak<Pack>>,
-    strip: OnceLock<Pixmap>,
-    hardware: fn() -> &'static hardware::Hardware,
+    hardware_png: fn() -> &'static [u8],
+    /// The cut drawer hardware, shared by every open cabinet of this finish.
+    parts: Mutex<Weak<hardware::Hardware>>,
     header: OnceLock<Header>,
 }
 const TRAINS: [(f32, f32, f32, f32, &str); 4] = [
@@ -58,15 +60,13 @@ macro_rules! themes {
                 img
             },
             cache: Mutex::new(Weak::new()), header: OnceLock::new(),
-            strip: OnceLock::new(),
-            hardware: {
-                fn parts() -> &'static hardware::Hardware {
-                    static ART: OnceLock<hardware::Hardware> = OnceLock::new();
-                    ART.get_or_init(|| hardware::Hardware::load(include_bytes!(
-                        concat!("../../vst-pack/wave4/", $id, "/hardware.png")
-                    )))
+            parts: Mutex::new(Weak::new()),
+            hardware_png: {
+                #[inline(never)]
+                fn png() -> &'static [u8] {
+                    include_bytes!(concat!("../../vst-pack/wave4/", $id, "/hardware.png"))
                 }
-                parts
+                png
             },
         }
     ),*]};
@@ -194,6 +194,8 @@ pub(crate) struct Pack {
     pub(super) plate: Pixmap,
     cells: Vec<Cell>,
     keybed: OnceLock<Pixmap>,
+    /// Keeps this finish's cut hardware alive while the cabinet is open.
+    hardware: Arc<hardware::Hardware>,
 }
 pub(crate) fn theme_index(id: &str) -> u32 {
     THEMES
@@ -216,38 +218,44 @@ pub fn main_height(id: &str) -> u32 {
     header(theme_index(id)).main_h
 }
 #[cfg(test)]
-thread_local! { static DECODES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }
+thread_local! {
+    static DECODES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static HARDWARE_DECODES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
 
 impl Theme {
     fn pack(&self) -> Arc<Pack> {
-        let mut slot = self.cache.lock().unwrap_or_else(PoisonError::into_inner);
-        slot.upgrade().unwrap_or_else(|| {
-            let p = Arc::new(self.decode());
-            *slot = Arc::downgrade(&p);
-            p
+        crate::panel::atlas::shared(&self.cache, || self.decode())
+    }
+    /// This finish's cut drawer hardware, decoded only when no open cabinet holds it.
+    fn hardware(&self) -> Arc<hardware::Hardware> {
+        crate::panel::atlas::shared(&self.parts, || {
+            #[cfg(test)]
+            HARDWARE_DECODES.with(|n| n.set(n.get() + 1));
+            hardware::Hardware::load((self.hardware_png)())
         })
     }
     fn decode(&self) -> Pack {
         #[cfg(test)]
         DECODES.with(|n| n.set(n.get() + 1));
         let layout: Layout = serde_json::from_str(self.layout).expect("Wave 4 layout");
-        (self.hardware)();
+        let art = self.hardware();
         let (bg, strip) = (self.art)();
         let mut plate = Pixmap::decode_png(bg).expect("face");
-        let sheet = self
-            .strip
-            .get_or_init(|| Pixmap::decode_png(strip).expect("strip"));
+        // Only the cells are kept: the decoded strip sheet is freed here.
+        let sheet = Pixmap::decode_png(strip).expect("strip");
         let n = sheet.height() / 160 * 10;
-        let cells = slice_atlas(sheet, 160, 160, 10, n)
+        let cells = slice_atlas(&sheet, 160, 160, 10, n)
             .into_iter()
             .map(Cell::from_image)
             .collect();
+        drop(sheet);
         let st = 3840 * 4;
         if let Some(h) = layout.native_h {
             // The old four-tab highlight strip is outside the visible cabinet.
             plate.data_mut()[h as usize * st..].fill(0);
         } else {
-            self.finish().rail_base(&mut plate, layout.main_h);
+            self.finish().rail_base(&art, &mut plate, layout.main_h);
         }
         let (id, skin, damage) = (self.id, self.skin, self.damage);
         Pack {
@@ -261,6 +269,7 @@ impl Theme {
             plate,
             cells,
             keybed: OnceLock::new(),
+            hardware: art,
         }
     }
 }
@@ -286,7 +295,7 @@ impl PanelRenderer {
         m.switches.append(&mut out.switches);
         let mut anc = knob_anchors_from_manifests(MANIFEST_JSON, OUTPUT_MANIFEST_JSON, oy as f32);
         let plugs = m.sprites.get_mut("patch_plugs").expect("plug atlas");
-        self.plugs = patch_plugs(plugs);
+        self.plugs = patch_plugs(&self.plug_sheet, plugs);
         if let Some(p) = &pack {
             p.finish.cords(plugs, &mut self.plugs);
             p.relayout(&mut m, &mut out, &mut anc);
@@ -974,11 +983,14 @@ impl Pack {
             line(dst, hint.as_str(), cy + 14., 2.4, f.text);
         } else {
             line(dst, lb.as_str(), cy, 3.7, f.lamp);
-            f.hardware().wheels(
+            self.hardware.wheels(
                 dst,
                 crate::output_panel::wheel_rects(bar),
                 v.wheels,
-                v.hover,
+                match v.hover {
+                    Some(H::Wheel(i)) => Some(i),
+                    _ => None,
+                },
             );
             draw_chevron(
                 dst,
@@ -1685,5 +1697,77 @@ mod tests {
             drop(t.pack());
             assert_eq!(decodes(), before + 2);
         }
+    }
+    fn hardware_decodes() -> usize {
+        HARDWARE_DECODES.with(std::cell::Cell::get)
+    }
+    /// Two holders of one cabinet share one plate and one set of cut hardware; frames drawn
+    /// while either is open decode nothing; the first close keeps everything, the last frees
+    /// the plate, the cells and the hardware, and the weak caches hold nothing.
+    #[test]
+    fn two_holders_share_one_cabinet_and_its_hardware_until_the_last_closes() {
+        use arp_contour::KeySet;
+        for t in themes! {
+            ("if20-brass-orrery", "BRASS ORRERY", [255, 195, 96], Orrery, &[]),
+            ("if20-eastern-bloc-v2", "EASTERN BLOC V2", [255, 123, 55], Bloc, &[]),
+        } {
+            let (packs, parts) = (decodes(), hardware_decodes());
+            let (first, second) = (t.pack(), t.pack());
+            assert!(Arc::ptr_eq(&first, &second));
+            assert!(Arc::ptr_eq(&first.hardware, &second.hardware));
+            assert!(Arc::ptr_eq(&first.hardware, &t.hardware()));
+            assert_eq!((decodes(), hardware_decodes()), (packs + 1, parts + 1));
+            let mut dst = Pixmap::new(3840, 900).expect("keys drawer");
+            for frame in 0..8u8 {
+                let holder = if frame % 2 == 0 { &first } else { &second };
+                let wheels = [frame as f32 / 4. - 1., frame as f32 / 8.];
+                let (none, hover) = (KeySet::default(), Some(HitTarget::KeyWheel(1)));
+                holder.draw_keys(&mut dst, 0, none, none, wheels, hover);
+                let _ = holder.finish.hardware();
+            }
+            assert_eq!((decodes(), hardware_decodes()), (packs + 1, parts + 1));
+            let (pack, hardware) = (Arc::downgrade(&first), Arc::downgrade(&first.hardware));
+            drop(first);
+            assert!(pack.upgrade().is_some() && hardware.upgrade().is_some());
+            drop(second);
+            assert!(pack.upgrade().is_none() && hardware.upgrade().is_none());
+            assert!(t.cache.lock().unwrap().upgrade().is_none());
+            assert!(t.parts.lock().unwrap().upgrade().is_none());
+        }
+    }
+    /// Two open editors on one theme: one shared cabinet, and no PNG decoded by any frame of
+    /// either, the KEYS drawer included (counted on this test's own thread).
+    #[test]
+    fn open_editors_render_frames_without_decoding_any_png() {
+        let params = crate::params::Ms20Params::default();
+        let fx = crate::panel::tests::DrawerFixture::new(&params);
+        let (mut a, mut b) = (PanelRenderer::new(), PanelRenderer::new());
+        let id = THEMES[5].id;
+        a.set_theme(id);
+        b.set_theme(id);
+        let (pa, pb) = (a.wave.clone().unwrap(), b.wave.clone().unwrap());
+        assert!(Arc::ptr_eq(&pa, &pb) && Arc::ptr_eq(&pa.hardware, &pb.hardware));
+        let count = || {
+            (
+                decodes(),
+                hardware_decodes(),
+                crate::panel::atlas::SHEET_DECODES.with(std::cell::Cell::get),
+            )
+        };
+        let before = count();
+        for drawer in [ActiveDrawer::Output, ActiveDrawer::Keys, ActiveDrawer::Lfo] {
+            for p in [&mut a, &mut b] {
+                p.active_drawer = drawer;
+                p.render(
+                    |id| params.normalized_by_id(id),
+                    false,
+                    LedLevels::default(),
+                    &fx.input(),
+                );
+            }
+        }
+        assert_eq!(count(), before, "a frame decoded a PNG");
+        drop((pa, pb, a));
+        assert!(b.wave.as_ref().is_some_and(|p| Arc::strong_count(p) >= 1));
     }
 }

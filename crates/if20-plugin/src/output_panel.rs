@@ -212,14 +212,14 @@ impl OutputAssets {
         let b_meta = &manifest.sprites["illum_btn"];
         let bs_meta = &manifest.sprites["illum_btn_sm"];
         let illum_btn = slice_atlas(
-            crate::panel::atlas::button(),
+            &crate::panel::atlas::button(),
             b_meta.cell_w.unwrap(),
             b_meta.cell_h.unwrap(),
             b_meta.cols.unwrap(),
             b_meta.frames.unwrap(),
         );
         let illum_btn_sm = slice_atlas(
-            crate::panel::atlas::short(),
+            &crate::panel::atlas::short(),
             bs_meta.cell_w.unwrap(),
             bs_meta.cell_h.unwrap(),
             bs_meta.cols.unwrap(),
